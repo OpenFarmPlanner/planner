@@ -48,6 +48,8 @@ test.describe('Anbaupläne table', () => {
 
     const header = page.getByRole('columnheader', { name: 'Kultur (Sorte)' });
     await expect(header).toBeVisible();
+    // The body only scrolls once the season's plans are rendered.
+    await expect(page.locator('[role="row"][data-id]').first()).toBeVisible();
     const before = await boxOf(header);
 
     const scroller = page.locator('.MuiDataGrid-virtualScroller');
