@@ -130,10 +130,11 @@ its positions alongside the existing beds.
 Pachtacker Lindenhof → Schlag Nord (North Plot) holds two beds that show dated
 geometry ([#1634](https://github.com/OpenFarmPlanner/planner/issues/1634)).
 **Erweitertes Beet** (Widened bed) was 10 × 1 m in the previous season and is
-10 × 1.5 m from the current season's start under the same ID. Its previous
-season's potatoes keep their 8 m², and the current plan needs the 15 m².
+10 × 1.5 m from the current season's start under the same ID; its previous
+season's peas keep their 8 m² on the 10 m² bed.
 **Stillgelegtes Beet** (Retired bed) is retired from the next season; its
-previous season's potatoes stay. Select each season in Growing Areas → List to
+previous season's peas stay. Both beds have previous-season plans only, so the
+current season's yield, seed, young-plant and rotation stories are unchanged. Select each season in Growing Areas → List to
 compare: the widened bed shows 10 then 15 m², and the retired bed shows
 *Stillgelegt* in the next season and no longer appears in the bed picker there.
 Both carry explanatory notes in every demo language; Italian, Portuguese and

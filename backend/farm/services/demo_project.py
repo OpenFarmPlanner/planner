@@ -128,40 +128,40 @@ GEOMETRY_DEMO_BEDS = {
 GEOMETRY_DEMO_NOTES = {
     'de': (
         'Seit dieser Saison 1,5 statt 1 m breit: 15 statt 10 m². '
-        'Die Kartoffeln der Vorsaison behalten ihre 10 m².',
-        'Ab der nächsten Saison stillgelegt. Die Kartoffeln der Vorsaison bleiben erhalten.',
+        'Für die Erbsen der Vorsaison behält das Beet seine 10 m².',
+        'Ab der nächsten Saison stillgelegt. Die Erbsen der Vorsaison bleiben erhalten.',
     ),
     'en': (
         'Since this season 1.5 instead of 1 m wide: 15 instead of 10 m². '
-        'Last season’s potatoes keep their 10 m².',
-        'Retired from next season. Last season’s potatoes are kept.',
+        'For last season’s peas the bed keeps its 10 m².',
+        'Retired from next season. Last season’s peas are kept.',
     ),
     'fr': (
         'Depuis cette saison, 1,5 m de large au lieu de 1 m : 15 m² au lieu de 10. '
-        'Les pommes de terre de la saison précédente gardent leurs 10 m².',
+        'Pour les pois de la saison précédente, la planche garde ses 10 m².',
         'Désaffectée à partir de la saison prochaine. '
-        'Les pommes de terre de la saison précédente sont conservées.',
+        'Les pois de la saison précédente sont conservés.',
     ),
     'es': (
         'Desde esta temporada mide 1,5 m de ancho en lugar de 1 m: 15 m² en lugar de 10. '
-        'Las patatas de la temporada anterior conservan sus 10 m².',
+        'Para los guisantes de la temporada anterior, el bancal conserva sus 10 m².',
         'Retirado a partir de la próxima temporada. '
-        'Las patatas de la temporada anterior se conservan.',
+        'Los guisantes de la temporada anterior se conservan.',
     ),
     'it': (
         'Da questa stagione è largo 1,5 m invece di 1 m: 15 m² invece di 10. '
-        'Le patate della stagione precedente mantengono i loro 10 m².',
-        'Dismessa dalla prossima stagione. Le patate della stagione precedente restano.',
+        'Per i piselli della stagione precedente l’aiuola mantiene i suoi 10 m².',
+        'Dismessa dalla prossima stagione. I piselli della stagione precedente restano.',
     ),
     'pt': (
         'Desde esta época tem 1,5 m de largura em vez de 1 m: 15 m² em vez de 10. '
-        'As batatas da época anterior mantêm os seus 10 m².',
-        'Desativado a partir da próxima época. As batatas da época anterior mantêm-se.',
+        'Para as ervilhas da época anterior, o canteiro mantém os seus 10 m².',
+        'Desativado a partir da próxima época. As ervilhas da época anterior mantêm-se.',
     ),
     'nl': (
         'Sinds dit seizoen 1,5 in plaats van 1 m breed: 15 in plaats van 10 m². '
-        'De aardappelen van vorig seizoen houden hun 10 m².',
-        'Vanaf volgend seizoen buiten gebruik. De aardappelen van vorig seizoen blijven bewaard.',
+        'Voor de erwten van vorig seizoen houdt het bed zijn 10 m².',
+        'Vanaf volgend seizoen buiten gebruik. De erwten van vorig seizoen blijven bewaard.',
     ),
 }
 
@@ -1261,14 +1261,13 @@ def _create_demo_geometry_history(
     ])
     for bed, x in ((widened, 8), (retired, 44)):
         BedLayout.objects.create(bed=bed, location=parcel.location, project=project, x=x, y=432)
-    for bed, season, crop, planted, area in (
-        (widened, previous, crops['kartoffel'], date(year - 1, 4, 20), '8'),
-        (widened, current, crops['kartoffel'], date(year, 4, 20), '14'),
-        (retired, previous, crops['kartoffel'], date(year - 1, 4, 10), '10'),
-    ):
+    # Previous-season peas only: no rotation finding, and the current season's
+    # yield, seed and young-plant stories stay unchanged.
+    for bed, area in ((widened, '8'), (retired, '10')):
         PlantingPlan.objects.create(
-            project=project, season=season, crop=crop, bed=bed, planting_date=planted,
-            area_usage_sqm=Decimal(area), created_by=owner,
+            project=project, season=previous, crop=crops['erbse'], bed=bed,
+            planting_date=date(year - 1, 4, 5), cultivation_type='direct_sowing',
+            area_usage_sqm=Decimal(area), created_by=owner, updated_by=owner,
         )
 
 
