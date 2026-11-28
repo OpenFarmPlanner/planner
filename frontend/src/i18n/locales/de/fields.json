@@ -204,7 +204,10 @@
       "remove": "Flächen entfernen",
       "clear": "Auswahl aufheben",
       "start": "Mehrere auswählen"
-    }
+    },
+    "planCreated": "Anbauplan für „{{bed}}“ angelegt.",
+    "openPlan": "Anbauplan öffnen",
+    "duplicated": "„{{name}}“ angelegt und auf einem freien Platz angeordnet."
   },
   "commands": {
     "showList": "Listenansicht anzeigen",

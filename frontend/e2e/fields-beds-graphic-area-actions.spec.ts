@@ -154,3 +154,86 @@ test('selects beds of one kind with Shift and removes them together with one Und
   await expect(target(beds[0].id)).toHaveCount(1);
   await expect(target(beds[1].id)).toHaveCount(1);
 });
+
+test('creates a planting plan for the exact bed from its Graphic menu without leaving Graphic', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphic-plan-create', { loginAsAdmin: true });
+  const year = new Date().getFullYear();
+  await apiRequest(page, 'POST', '/seasons/', { start_date: `${year}-01-01`, end_date: `${year}-12-31` });
+  const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+    name: 'Grafiksalat', cultivation_types: ['direct_sowing'], cultivation_type: 'direct_sowing',
+    growth_duration_days: 50, harvest_duration_days: 10,
+  });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: LOCATION });
+  const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    name: PARCEL, location: location.id, length_m: 20, width_m: 10,
+  });
+  const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+    name: 'Planbeet', field: field.id, length_m: 5, width_m: 1.2,
+  });
+  await openGraphic(page, location.id);
+  const url = page.url();
+
+  await page.locator(`[data-graphical-object-target="bed:${bed.id}"]`).press('Shift+F10');
+  await page.getByRole('menu', { name: 'Planbeet' }).getByRole('menuitem', { name: 'Anbauplan hinzufügen' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Anbauplan hinzufügen' });
+  await expect(dialog.getByRole('combobox').filter({ hasText: 'Planbeet' })).toBeVisible();
+  await dialog.getByRole('combobox').first().click();
+  await page.getByRole('option', { name: 'Grafiksalat' }).click();
+  await dialog.getByRole('combobox').filter({ hasText: /Anzucht|Vorkultur/ }).click();
+  await page.getByRole('option', { name: /Direktsaat/ }).click();
+  await dialog.getByRole('textbox', { name: 'Pflanztermin', exact: true }).fill(`15.5.${year}`);
+  await dialog.getByRole('textbox', { name: /Fläche/ }).first().fill('2');
+  const created = page.waitForResponse(response => (
+    new URL(response.url()).pathname === '/api/planting-plans/' && response.request().method() === 'POST'
+  ));
+  await dialog.getByRole('button', { name: 'Hinzufügen' }).click();
+  expect((await created).status()).toBe(201);
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText('Anbauplan für „Planbeet“ angelegt.')).toBeVisible();
+  expect(page.url()).toBe(url);
+  const plans = await apiRequest<{ results: Array<{ bed: number; crop: number }> }>(
+    page, 'GET', `/planting-plans/?bed=${bed.id}`,
+  );
+  expect(plans.results).toEqual([expect.objectContaining({ bed: bed.id, crop: crop.id })]);
+});
+
+test('duplicates a bed and a parcel from Graphic and places the copies beside the originals', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphic-area-duplicate', { loginAsAdmin: true });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: LOCATION });
+  const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    name: PARCEL, location: location.id, length_m: 20, width_m: 10,
+  });
+  const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+    name: 'Vorlagebeet', field: field.id, length_m: 5, width_m: 1.2, light_condition: 'partial_shade',
+  });
+  await openGraphic(page, location.id);
+  const url = page.url();
+  const box = async (key: string) => (await page.locator(`[data-graphical-object-target="${key}"]`).boundingBox())!;
+  const overlaps = (a: { x: number; y: number; width: number; height: number }, b: typeof a) =>
+    a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+  await page.locator(`[data-graphical-object-target="bed:${bed.id}"]`).press('Shift+F10');
+  await page.getByRole('menu', { name: 'Vorlagebeet' }).getByRole('menuitem', { name: 'Beet duplizieren' }).click();
+  await expect(page.getByText('„Vorlagebeet 2“ angelegt und auf einem freien Platz angeordnet.')).toBeVisible();
+  const beds = await apiRequest<{ results: Array<{ id: number; name: string; length_m: number; light_condition: string }> }>(
+    page, 'GET', `/beds/?field=${field.id}`,
+  );
+  const copy = beds.results.find(item => item.name === 'Vorlagebeet 2')!;
+  expect(copy).toMatchObject({ length_m: 5, light_condition: 'partial_shade' });
+  await expect(page.getByTestId('graphical-object-preview')).toHaveAccessibleName('Vorlagebeet 2');
+  expect(overlaps(await box(`bed:${copy.id}`), await box(`bed:${bed.id}`))).toBe(false);
+
+  await page.keyboard.press('Escape');
+  await page.locator(`[data-graphical-object-target="field:${field.id}"]`).press('Shift+F10');
+  await page.getByRole('menu', { name: PARCEL }).getByRole('menuitem', { name: 'Parzelle duplizieren' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Parzelle duplizieren' });
+  await dialog.getByRole('button', { name: 'Duplizieren' }).click();
+  await expect(dialog).toBeHidden();
+  const fields = await apiRequest<{ results: Array<{ id: number; name: string; location: number }> }>(page, 'GET', '/fields/');
+  const parcelCopy = fields.results.find(item => item.location === location.id && item.id !== field.id)!;
+  await expect(page.getByTestId('graphical-object-preview')).toHaveAccessibleName(parcelCopy.name);
+  expect(overlaps(await box(`field:${parcelCopy.id}`), await box(`field:${field.id}`))).toBe(false);
+  expect(page.url()).toBe(url);
+});

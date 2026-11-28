@@ -204,7 +204,10 @@
       "remove": "Remove areas",
       "clear": "Clear selection",
       "start": "Select several"
-    }
+    },
+    "planCreated": "Planting plan for “{{bed}}” created.",
+    "openPlan": "Open planting plan",
+    "duplicated": "“{{name}}” created and placed in a free spot."
   },
   "commands": {
     "showList": "Show list view",

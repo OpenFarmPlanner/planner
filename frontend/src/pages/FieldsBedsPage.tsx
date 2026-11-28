@@ -709,6 +709,7 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
             onFullscreenChange={setGraphicFullscreen}
             canEditIndividualPlants={Boolean(activeProjectMembership)}
             canEditAreas={Boolean(activeProjectMembership)}
+            canRevertHistory={activeProjectMembership?.role === 'admin'}
             bedDefaults={bedDefaults}
             requestedIndividualPlan={requestedIndividualPlan}
             editRequestedIndividualPlan={editRequestedIndividualPlan}
