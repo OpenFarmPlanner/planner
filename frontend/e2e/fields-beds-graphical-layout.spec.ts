@@ -1954,8 +1954,9 @@ test('projects demo crops by date, preserves real task urgency and remembers the
   await expect.poll(async () => (await shape(harvest)).phase).toBe('harvest');
   await expect.poll(async () => (await shape(mixed)).phase).toBe('mixed');
   await expect.poll(async () => (await shape(free)).phase).toBeNull();
+  // Task urgency arrives with the task request, independently of the crop phases.
+  await expect.poll(async () => (await shape(harvest)).urgency).toBeTruthy();
   const harvestUrgency = (await shape(harvest)).urgency;
-  expect(harvestUrgency).toBeTruthy();
   const combinedHarvest = await shape(harvest);
   const normalFill = (await shape(free)).fill;
   expect(combinedHarvest.fill).not.toBe(normalFill);
