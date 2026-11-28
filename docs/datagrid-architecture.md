@@ -712,14 +712,18 @@ plan) and deletion last, each present only when the surface passes a handler.
 The List, the mobile list and Graphic's object menus build from it, so order,
 labels, icons and groups match; Graphic adds its own "Zoom to selection" after
 details and omits actions it cannot yet perform in place (adding a single
-parcel or bed waits for drawing in #1635, duplication for explicit placement).
+parcel or bed waits for drawing in #1635). Duplicating a bed or parcel keeps
+the List's options (site conditions; parcel name, beds and renaming) and
+places the copy in a free spot beside the existing areas, never over them;
+Graphic then selects the copy so its preview shows where it went.
 "Add planting plan" on a bed opens the planting plans page's form dialog in
 Graphic (`GraphicalPlanCreateDialog`), prefilled with that bed; validation,
 area input and date rules come from `pages/planFormRules.ts`, which the
 planting plans page uses too. Clipboard actions stay List-only. In Graphic, deleting runs the checked
 removal (`AreaRemovalDialog`): the server previews per area whether it is
 deleted or retired from the selected season, the confirmation applies the
-whole set or nothing, and the success message offers Undo. The trash button
+whole set or nothing, and the success message offers Undo to project admins,
+the only role the history revert allows. The trash button
 of the selected area, its menu and the Delete key on a focused area start it.
 
 Use `components/contextMenu/CustomContextMenu.tsx` for the rendered menu

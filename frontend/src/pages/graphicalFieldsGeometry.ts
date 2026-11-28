@@ -69,6 +69,8 @@ export interface GraphicalFieldsProps {
   canEditIndividualPlants?: boolean;
   /** Project members may create and remove growing areas from Graphic's menus (#1637). */
   canEditAreas?: boolean;
+  /** Project admins may undo from history; others get no Undo action (it would be refused). */
+  canRevertHistory?: boolean;
   /** Default dimensions for new beds, as in the List. */
   bedDefaults?: BedDimensions;
   requestedIndividualPlan?: number;

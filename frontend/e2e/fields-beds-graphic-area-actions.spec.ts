@@ -197,3 +197,43 @@ test('creates a planting plan for the exact bed from its Graphic menu without le
   );
   expect(plans.results).toEqual([expect.objectContaining({ bed: bed.id, crop: crop.id })]);
 });
+
+test('duplicates a bed and a parcel from Graphic and places the copies beside the originals', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphic-area-duplicate', { loginAsAdmin: true });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: LOCATION });
+  const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    name: PARCEL, location: location.id, length_m: 20, width_m: 10,
+  });
+  const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+    name: 'Vorlagebeet', field: field.id, length_m: 5, width_m: 1.2, light_condition: 'partial_shade',
+  });
+  await openGraphic(page, location.id);
+  const url = page.url();
+  const box = async (key: string) => (await page.locator(`[data-graphical-object-target="${key}"]`).boundingBox())!;
+  const overlaps = (a: { x: number; y: number; width: number; height: number }, b: typeof a) =>
+    a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+  await page.locator(`[data-graphical-object-target="bed:${bed.id}"]`).press('Shift+F10');
+  await page.getByRole('menu', { name: 'Vorlagebeet' }).getByRole('menuitem', { name: 'Beet duplizieren' }).click();
+  await expect(page.getByText('„Vorlagebeet 2“ angelegt und auf einem freien Platz angeordnet.')).toBeVisible();
+  const beds = await apiRequest<{ results: Array<{ id: number; name: string; length_m: number; light_condition: string }> }>(
+    page, 'GET', `/beds/?field=${field.id}`,
+  );
+  const copy = beds.results.find(item => item.name === 'Vorlagebeet 2')!;
+  expect(copy).toMatchObject({ length_m: 5, light_condition: 'partial_shade' });
+  await expect(page.getByTestId('graphical-object-preview')).toHaveAccessibleName('Vorlagebeet 2');
+  expect(overlaps(await box(`bed:${copy.id}`), await box(`bed:${bed.id}`))).toBe(false);
+
+  await page.keyboard.press('Escape');
+  await page.locator(`[data-graphical-object-target="field:${field.id}"]`).press('Shift+F10');
+  await page.getByRole('menu', { name: PARCEL }).getByRole('menuitem', { name: 'Parzelle duplizieren' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Parzelle duplizieren' });
+  await dialog.getByRole('button', { name: 'Duplizieren' }).click();
+  await expect(dialog).toBeHidden();
+  const fields = await apiRequest<{ results: Array<{ id: number; name: string; location: number }> }>(page, 'GET', '/fields/');
+  const parcelCopy = fields.results.find(item => item.location === location.id && item.id !== field.id)!;
+  await expect(page.getByTestId('graphical-object-preview')).toHaveAccessibleName(parcelCopy.name);
+  expect(overlaps(await box(`field:${parcelCopy.id}`), await box(`field:${field.id}`))).toBe(false);
+  expect(page.url()).toBe(url);
+});

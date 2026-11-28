@@ -206,7 +206,8 @@
       "start": "Meerdere selecteren"
     },
     "planCreated": "Teelt voor ‘{{bed}}’ aangemaakt.",
-    "openPlan": "Teelt openen"
+    "openPlan": "Teelt openen",
+    "duplicated": "‘{{name}}’ aangemaakt en op een vrije plek geplaatst."
   },
   "commands": {
     "showList": "Lijstweergave tonen",

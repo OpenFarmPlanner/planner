@@ -212,7 +212,8 @@
       "start": "Selezionane diverse"
     },
     "planCreated": "Serie per «{{bed}}» creata.",
-    "openPlan": "Apri serie"
+    "openPlan": "Apri serie",
+    "duplicated": "«{{name}}» creata e posizionata in uno spazio libero."
   },
   "commands": {
     "showList": "Mostra vista elenco",

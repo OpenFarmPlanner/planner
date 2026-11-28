@@ -15,6 +15,8 @@ import useEventCallback from '@mui/utils/useEventCallback';
 import type { KonvaEventObject } from "konva/lib/Node";
 import { useHierarchyData } from "../components/hierarchy/hooks/useHierarchyData";
 import { useBedOperations } from "../components/hierarchy/hooks/useBedOperations";
+import { useFieldDuplication } from "../components/hierarchy/hooks/useFieldDuplication";
+import { nextFreeName } from "../components/hierarchy/utils/bedNaming";
 import { BulkBedCreateDialog } from "../components/hierarchy/BulkBedCreateDialog";
 import { cropAPI } from "../api/api";
 import type { AreaRemovalReceipt } from "../api/types";
@@ -153,6 +155,7 @@ export default function GraphicalFields({
   individualSeason,
   canEditIndividualPlants = false,
   canEditAreas = false,
+  canRevertHistory = false,
   bedDefaults,
   requestedIndividualPlan,
   editRequestedIndividualPlan,
@@ -179,7 +182,7 @@ export default function GraphicalFields({
   const hierarchy = hierarchyData ?? internalHierarchyData;
   const { loading, error, locations, fields, beds } = hierarchy;
   const { t: tHierarchy } = useTranslation(["hierarchy", "common", "crops"]);
-  const { bulkCreateBeds } = useBedOperations(hierarchy.setBeds, hierarchy.setError, tHierarchy);
+  const { bulkCreateBeds, duplicateBed } = useBedOperations(hierarchy.setBeds, hierarchy.setError, tHierarchy);
   const [bulkCreateFieldId, setBulkCreateFieldId] = useState<number | null>(null);
   const [areaRemoval, setAreaRemoval] = useState<AreaRemovalRequest | null>(null);
   const [planCreateBed, setPlanCreateBed] = useState<{ id: number; label: string } | null>(null);
@@ -698,6 +701,45 @@ export default function GraphicalFields({
   }, [areaRemoval, currentAreaSelection.keys.length, currentAreaSelection.mode, selectionScope]);
   const closeObjectOverlays = objects.close;
   // Removal stays in Graphic (#1637): refresh the hierarchy and layouts in place, keep the camera.
+  // A duplicate is placed beside the existing areas, never over them; selecting
+  // it once the layout has reloaded shows where it went (#1637).
+  const revealedDuplicate = useRef<string | null>(null);
+  const selectObject = objects.select;
+  useEffect(() => {
+    const key = revealedDuplicate.current;
+    if (!key || !layoutReady || !areaObjects.has(key)) return;
+    // Re-enabling the interaction after the reload clears the selection in a
+    // microtask, so select once that has run.
+    const timer = window.setTimeout(() => {
+      if (revealedDuplicate.current !== key) return;
+      revealedDuplicate.current = null;
+      selectObject(key);
+    });
+    return () => window.clearTimeout(timer);
+  }, [areaObjects, layoutReady, selectObject]);
+  const { openDuplicateField, dialog: duplicateFieldDialog } = useFieldDuplication({
+    fields, setFields: hierarchy.setFields, setBeds: hierarchy.setBeds,
+    getFieldBeds: fieldId => beds.filter(bed => bed.field === fieldId), ensureExpanded: () => undefined,
+    onDuplicated: (_sourceId, field) => {
+      revealedDuplicate.current = `field:${field.id}`;
+      setLayoutAttempt(attempt => attempt + 1);
+    },
+    t: tHierarchy,
+  });
+  const duplicateBedInPlace = async (bedId: number) => {
+    const source = beds.find(bed => bed.id === bedId);
+    if (!source) return;
+    const siblings = beds.filter(bed => bed.field === source.field).map(bed => bed.name);
+    try {
+      const created = await duplicateBed(source, nextFreeName(source.name, siblings));
+      if (created?.id === undefined) return;
+      revealedDuplicate.current = `bed:${created.id}`;
+      setLayoutAttempt(attempt => attempt + 1);
+      showGlobalSnackbar({ severity: 'success', message: t('fields:graphical.duplicated', { name: created.name }) });
+    } catch {
+      // duplicateBed already reported the error.
+    }
+  };
   const refreshAreas = () => {
     void hierarchy.fetchData({ showLoading: false });
     setLayoutAttempt(attempt => attempt + 1);
@@ -713,16 +755,19 @@ export default function GraphicalFields({
       }) : receipt.targets[0]?.outcome === 'retire'
         ? tHierarchy('crops:history.batch.areaRetirement', { name: receipt.name, season: receipt.season_label })
         : tHierarchy('removal.saved', { name: receipt.name }),
-      actionLabel: tHierarchy('common:actions.undo'),
-      onAction: async () => {
-        try {
-          await cropAPI.revertBatch(receipt.batch_id);
-          showGlobalSnackbar({ severity: 'success', message: tHierarchy('removal.undone') });
-        } catch {
-          showGlobalSnackbar({ severity: 'error', message: tHierarchy('removal.undoFailed') });
-        }
-        refreshAreas();
-      },
+      // Undo reverts a history batch, which the server allows project admins only.
+      ...(canRevertHistory ? {
+        actionLabel: tHierarchy('common:actions.undo'),
+        onAction: async () => {
+          try {
+            await cropAPI.revertBatch(receipt.batch_id);
+            showGlobalSnackbar({ severity: 'success', message: tHierarchy('removal.undone') });
+          } catch {
+            showGlobalSnackbar({ severity: 'error', message: tHierarchy('removal.undoFailed') });
+          }
+          refreshAreas();
+        },
+      } : {}),
     });
   };
   const activePlantKey = objects.menu?.key.startsWith('plant:') ? objects.menu.key : selectedPlantKey;
@@ -1939,11 +1984,13 @@ export default function GraphicalFields({
                     openDetails={details} onOpenCrop={onOpenIndividualCrop} onFocusObject={focusArea} onZoomObject={zoomToArea}
                     zoomOnly={areaZoomOnly}
                     canEditPlant={canEditPlant} onEditPlant={editPlant}
-                    areaActionHandlers={canEditAreas ? object => (object.type === 'field'
-                      ? { bulkCreateBeds: () => setBulkCreateFieldId(object.id) }
-                      : object.type === 'bed'
-                        ? { createPlantingPlan: () => setPlanCreateBed({ id: object.id, label: object.name }) } : {})
-                      : undefined}
+                    areaActionHandlers={canEditAreas ? object => (object.type === 'field' ? {
+                      bulkCreateBeds: () => setBulkCreateFieldId(object.id),
+                      duplicate: () => openDuplicateField(object.id),
+                    } : object.type === 'bed' ? {
+                      createPlantingPlan: () => setPlanCreateBed({ id: object.id, label: object.name }),
+                      duplicate: () => { void duplicateBedInPlace(object.id); },
+                    } : {}) : undefined}
                     areaMultiSelect={selectAreas ? {
                       active: currentAreaSelection.mode, selected: selectedAreaKeys,
                       toggle: key => { clearPlantSelection(); toggleAreaSelection(key); },
@@ -1988,6 +2035,7 @@ export default function GraphicalFields({
                       setLayoutAttempt(attempt => attempt + 1);
                     }} />
                 )}
+                {duplicateFieldDialog}
                 {planCreateBed && (
                   <GraphicalPlanCreateDialog bed={planCreateBed} season={individualSeason}
                     onClose={() => setPlanCreateBed(null)}
