@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from 'react';
-import { Box, Button, IconButton, ListItemIcon, MenuItem, Paper, Stack, Typography } from '@mui/material';
-import { individualPlantCreationAction } from '../planting-plans/individualPlantActions';
+import { Box, Button, IconButton, MenuItem, Paper, Stack, Typography } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined';
 import { AppTooltip } from '../components/AppTooltip';
@@ -8,6 +7,8 @@ import ZoomInMapOutlinedIcon from '@mui/icons-material/ZoomInMapOutlined';
 import { ContextMenuHint } from '../components/data-grid/ContextMenuHint';
 import { CustomContextMenu } from '../components/contextMenu/CustomContextMenu';
 import { renderGroupedContextMenuActions } from '../components/contextMenu/contextMenuGroups';
+import { ContextMenuActionItem } from '../components/contextMenu/ContextMenuActionItem';
+import { growingAreaActions, type GrowingAreaActionHandlers } from '../components/hierarchy/growingAreaActions';
 import { useContextMenuOpenRegistration } from '../components/contextMenu/contextMenuOpenState';
 import { useCloseCustomContextMenuOnNativeContextMenu } from '../utils/contextMenu';
 import { GraphicalCropPreview, type CropPreviewData } from './GraphicalCropPreview';
@@ -96,6 +97,8 @@ interface OverlayProps {
   openDetails: (object: GraphicalObject) => void;
   onOpenCrop?: (id: number) => void;
   onStartIndividualPlan?: (object: GraphicalAreaObject) => void;
+  /** Surface handlers for the shared growing-area actions (#1637); absent ones are omitted. */
+  areaActionHandlers?: (object: GraphicalAreaObject) => GrowingAreaActionHandlers;
   canEditPlant: (plant: GraphicalIndividualPlant) => boolean;
   onEditPlant: (plant: GraphicalIndividualPlant, action: IndividualPlacementAction) => void;
   /** Starts the validated removal of the selected plant; absent for read-only access. */
@@ -155,7 +158,7 @@ const objectTargetsSx = {
 
 export function GraphicalObjectOverlays({
   interaction, objects, viewport, stageWidth, stageHeight, root, openDetails, onOpenCrop, onStartIndividualPlan,
-  canEditPlant, onEditPlant, onRemovePlant, plantMultiSelect, onFocusObject, onZoomObject, zoomOnly, bedTasks, plantTasks, cropPreview, cropReference, hoverLayerData, seasonId,
+  areaActionHandlers, canEditPlant, onEditPlant, onRemovePlant, plantMultiSelect, onFocusObject, onZoomObject, zoomOnly, bedTasks, plantTasks, cropPreview, cropReference, hoverLayerData, seasonId,
   canComplete, showLocationLabel,
 }: OverlayProps) {
   const { t, i18n } = useTranslation(['fields', 'hierarchy', 'common', 'dashboard', 'plantingPlans']);
@@ -169,9 +172,6 @@ export function GraphicalObjectOverlays({
   const menu = interaction.menu;
   const candidate = menu ? objects.get(menu.key) : null;
   const menuObject = zoomOnly && candidate?.type === 'location' ? null : candidate;
-  const zoomTarget = menuObject?.type === 'bed' || menuObject?.type === 'field' ? menuObject.rect : null;
-  const individualAction = !zoomOnly && menuObject && menuObject.type !== 'plant' && onStartIndividualPlan
-    ? individualPlantCreationAction(t, () => onStartIndividualPlan(menuObject)) : null;
   const [keyboardPlants, setKeyboardPlants] = useState<Record<number, string>>({});
   const plantsByPlan = useMemo(() => {
     const result = new Map<number, GraphicalIndividualPlant[]>();
@@ -280,6 +280,24 @@ export function GraphicalObjectOverlays({
         activate: () => { close(); onRemovePlant(plant); } }] : []),
     ];
   };
+
+  const zoomToMenuObject = (rect: Rect) => {
+    if (menu) zoomFocus.current = menu.trigger ?? targets.current.get(menu.key) ?? null;
+    onZoomObject(rect);
+    close();
+  };
+  // The same actions, order and labels as the List (#1637); zoom is Graphic's own.
+  const areaMenuActions = (object: GraphicalAreaObject) => growingAreaActions(object.type, {
+    ...(zoomOnly ? {} : {
+      openDetails: () => openDetails(object),
+      addIndividualPlants: onStartIndividualPlan ? () => onStartIndividualPlan(object) : undefined,
+      ...areaActionHandlers?.(object),
+    }),
+    extraDetails: object.rect && object.type !== 'location' ? [{
+      id: 'zoom', group: 'details', label: t('graphical.zoomToArea'),
+      icon: <ZoomInMapOutlinedIcon fontSize="small" />, onClick: () => zoomToMenuObject(object.rect!),
+    }] : [],
+  }, t);
 
   // Delete (Entf) removes only the exact focused or selected plant, never from a text field or a held key.
   const removeWithDeleteKey = (event: KeyboardEvent<HTMLElement>, plant: GraphicalIndividualPlant) => {
@@ -530,19 +548,16 @@ export function GraphicalObjectOverlays({
         listLabel={menuObject?.name}>
         {menuObject?.type === 'plant' ? renderGroupedContextMenuActions(plantMenuActions(menuObject), action => (
           <MenuItem key={action.id} disabled={action.disabled} onClick={action.activate}>{action.label}</MenuItem>
-        )) : [
-          !zoomOnly && <MenuItem key="details" onClick={() => { if (menuObject) openDetails(menuObject); }}>{detailsLabel}</MenuItem>,
-          zoomTarget && <MenuItem key="zoom" onClick={() => {
-            if (menu) zoomFocus.current = menu.trigger ?? targets.current.get(menu.key) ?? null;
-            onZoomObject(zoomTarget);
-            close();
-          }}>
-            <ListItemIcon><ZoomInMapOutlinedIcon fontSize="small" /></ListItemIcon>{t('graphical.zoomToArea')}
-          </MenuItem>,
-          individualAction && <MenuItem key={individualAction.id} onClick={individualAction.onClick}>
-            <ListItemIcon>{individualAction.icon}</ListItemIcon>{individualAction.label}
-          </MenuItem>,
-        ]}
+        )) : menuObject ? renderGroupedContextMenuActions(areaMenuActions(menuObject), action => (
+          <ContextMenuActionItem key={action.id} label={action.label} icon={action.icon}
+            color={action.color === 'error' ? 'error' : undefined} emphasized={action.emphasized}
+            shortcutHint={action.shortcutHint} renderPlainWhenUnadorned
+            onClick={() => {
+              // Zoom restores focus after the camera moves; other actions start from the target.
+              if (action.id !== 'zoom') closeMenu();
+              action.onClick();
+            }} />
+        )) : null}
       </CustomContextMenu>
     </>
   );

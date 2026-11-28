@@ -1,0 +1,36 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { TFunction } from 'i18next';
+import { growingAreaActions } from '../growingAreaActions';
+
+const t = ((key: string, options?: { ns?: string }) => (options?.ns ? `${options.ns}:${key}` : key)) as unknown as TFunction;
+const all = () => ({
+  openDetails: vi.fn(), addChild: vi.fn(), bulkCreateBeds: vi.fn(), addIndividualPlants: vi.fn(),
+  duplicate: vi.fn(), createPlantingPlan: vi.fn(), remove: vi.fn(),
+});
+
+describe('growingAreaActions', () => {
+  it('orders each kind like the List: details, creation, destructive last', () => {
+    expect(growingAreaActions('location', all(), t).map(action => action.id))
+      .toEqual(['details', 'add-field', 'add-individual-plants', 'delete']);
+    expect(growingAreaActions('field', all(), t).map(action => action.id))
+      .toEqual(['details', 'add-bed', 'bulk-create-beds', 'add-individual-plants', 'duplicate-field', 'delete']);
+    expect(growingAreaActions('bed', all(), t).map(action => action.id))
+      .toEqual(['details', 'duplicate-bed', 'create-planting-plan', 'add-individual-plants', 'delete']);
+  });
+
+  it('omits actions a surface does not offer and places its own after details', () => {
+    const zoom = { id: 'zoom', group: 'details' as const, label: 'Zoom', onClick: vi.fn() };
+    const actions = growingAreaActions('field', { openDetails: vi.fn(), bulkCreateBeds: vi.fn(), extraDetails: [zoom] }, t);
+    expect(actions.map(action => action.id)).toEqual(['details', 'zoom', 'bulk-create-beds']);
+  });
+
+  it('labels from the hierarchy namespace and marks deletion destructive', () => {
+    const handlers = all();
+    const actions = growingAreaActions('bed', handlers, t);
+    expect(actions[0].label).toBe('hierarchy:details.open.bed');
+    const remove = actions.at(-1)!;
+    expect(remove).toMatchObject({ group: 'destructive', color: 'error', label: 'common:actions.delete' });
+    remove.onClick();
+    expect(handlers.remove).toHaveBeenCalledOnce();
+  });
+});

@@ -4,6 +4,7 @@
  */
 
 import type { HierarchyDataState } from "../components/hierarchy/hooks/useHierarchyData";
+import type { BedDimensions } from "../components/hierarchy/utils/bedDimensions";
 import type { ViewportPadding, ViewportState } from "./graphicalViewport";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
 import type { GraphicalRotation } from "./graphicalLayoutUtils";
@@ -66,6 +67,10 @@ export interface GraphicalFieldsProps {
   onFullscreenChange?: (fullscreen: boolean) => void;
   individualSeason?: Season;
   canEditIndividualPlants?: boolean;
+  /** Project members may create and remove growing areas from Graphic's menus (#1637). */
+  canEditAreas?: boolean;
+  /** Default dimensions for new beds, as in the List. */
+  bedDefaults?: BedDimensions;
   requestedIndividualPlan?: number;
   editRequestedIndividualPlan?: boolean;
   individualCreationTarget?: IndividualCreationTarget | null;

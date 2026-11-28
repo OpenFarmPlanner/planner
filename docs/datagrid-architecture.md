@@ -705,6 +705,16 @@ caller-supplied row actions (duplicate/delete by default) plus
 "copy row"/"copy table" (see below). Closing the menu restores keyboard
 focus to whatever opened it.
 
+Growing areas define their actions once in
+`components/hierarchy/growingAreaActions.tsx` (#1637): details, creation
+(add parcel or bed, several beds, individual plants, duplicate, planting
+plan) and deletion last, each present only when the surface passes a handler.
+The List, the mobile list and Graphic's object menus build from it, so order,
+labels, icons and groups match; Graphic adds its own "Zoom to selection" after
+details and omits actions it cannot yet perform in place (adding a single
+parcel or bed waits for drawing in #1635, duplication for explicit placement).
+Clipboard actions stay List-only.
+
 Use `components/contextMenu/CustomContextMenu.tsx` for the rendered menu
 shell instead of repeating MUI's `hideBackdrop`, pointer-events, paper class,
 `anchorReference`, and optional list-focus props in each page. Pass

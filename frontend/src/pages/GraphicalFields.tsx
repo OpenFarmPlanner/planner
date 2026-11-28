@@ -14,6 +14,8 @@ import { alpha } from "@mui/material/styles";
 import useEventCallback from '@mui/utils/useEventCallback';
 import type { KonvaEventObject } from "konva/lib/Node";
 import { useHierarchyData } from "../components/hierarchy/hooks/useHierarchyData";
+import { useBedOperations } from "../components/hierarchy/hooks/useBedOperations";
+import { BulkBedCreateDialog } from "../components/hierarchy/BulkBedCreateDialog";
 import { getLocationPathSpacing } from "../components/hierarchy/utils/locationPathSpacing";
 import {
   layoutAPI,
@@ -139,6 +141,8 @@ export default function GraphicalFields({
   onFullscreenChange,
   individualSeason,
   canEditIndividualPlants = false,
+  canEditAreas = false,
+  bedDefaults,
   requestedIndividualPlan,
   editRequestedIndividualPlan,
   individualCreationTarget,
@@ -161,7 +165,12 @@ export default function GraphicalFields({
     return { ...outline, dash: outline.dash?.map(length => length / scale), strokeScaleEnabled: false };
   };
   const internalHierarchyData = useHierarchyData(hierarchyData === undefined);
-  const { loading, error, locations, fields, beds } = hierarchyData ?? internalHierarchyData;
+  const hierarchy = hierarchyData ?? internalHierarchyData;
+  const { loading, error, locations, fields, beds } = hierarchy;
+  const { t: tHierarchy } = useTranslation(["hierarchy", "common"]);
+  const { bulkCreateBeds } = useBedOperations(hierarchy.setBeds, hierarchy.setError, tHierarchy);
+  const [bulkCreateFieldId, setBulkCreateFieldId] = useState<number | null>(null);
+  const bulkCreateField = fields.find(field => field.id === bulkCreateFieldId) ?? null;
   const activeLocationId = locations.find(location => location.id === selectedLocationId)?.id
     ?? locations.find(location => typeof location.id === 'number' && location.id > 0)?.id ?? null;
   const individualPlants = useIndividualPlants(
@@ -1838,6 +1847,8 @@ export default function GraphicalFields({
                     openDetails={details} onOpenCrop={onOpenIndividualCrop} onFocusObject={focusArea} onZoomObject={zoomToArea}
                     zoomOnly={areaZoomOnly}
                     canEditPlant={canEditPlant} onEditPlant={editPlant}
+                    areaActionHandlers={canEditAreas ? object => (object.type === 'field'
+                      ? { bulkCreateBeds: () => setBulkCreateFieldId(object.id) } : {}) : undefined}
                     onRemovePlant={individualPlants.canEdit ? requestPlantRemoval : undefined}
                     plantMultiSelect={browseIndividualPlants ? {
                       active: currentPlantSelection.mode, selected: selectedPlantKeys,
@@ -1861,6 +1872,19 @@ export default function GraphicalFields({
                     } : undefined}
                     seasonId={activeSeasonId} canComplete={canCompleteTasks} showLocationLabel={showFallbackLocationLabel} />}
                 </Box>
+                {bulkCreateField?.location === locationId && (
+                  // Mounted per opening so its defaults follow the parcel's beds at that moment.
+                  <BulkBedCreateDialog key={bulkCreateField.id} open field={bulkCreateField}
+                    fieldBeds={beds.filter(bed => bed.field === bulkCreateField.id)} layoutBeds={beds}
+                    location={location} rotation={rotationByLocation[locationId] ?? DEFAULT_GRAPHICAL_ROTATION}
+                    bedDefaults={bedDefaults} onClose={() => setBulkCreateFieldId(null)}
+                    onCreate={async payload => {
+                      await bulkCreateBeds(payload);
+                      setBulkCreateFieldId(null);
+                      // The new beds carry their placements; reload the layouts in place.
+                      setLayoutAttempt(attempt => attempt + 1);
+                    }} />
+                )}
                 {removingPlants.length > 0 && (
                   <IndividualPlantRemovalDialog plants={removingPlants} onCancel={() => setRemovingPlants([])}
                     onConfirm={mode => {

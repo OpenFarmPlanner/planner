@@ -384,7 +384,7 @@ test('selects the deepest object, keeps the native blank-canvas menu and support
   await keyboardBed.press('Shift+F10');
   const bedMenu = page.getByRole('menu', { name: 'Lernbeet' });
   await expect(bedMenu).toBeVisible();
-  await bedMenu.getByRole('menuitem', { name: 'Details anzeigen' }).press('Enter');
+  await bedMenu.getByRole('menuitem', { name: 'Beetdetails' }).press('Enter');
   await expect(page).toHaveURL(new RegExp(`/fields-beds/beds/${bed.id}$`));
   await page.getByRole('button', { name: 'Zurück zur Grafik' }).click();
   await expect(card).toBeVisible();
@@ -407,7 +407,7 @@ test('selects the deepest object, keeps the native blank-canvas menu and support
   const fullscreenMenu = page.getByRole('menu', { name: 'Lernhof' });
   await expect(fullscreenMenu).toBeVisible();
   expect(await fullscreenMenu.evaluate(node => document.fullscreenElement?.contains(node))).toBe(true);
-  await fullscreenMenu.getByRole('menuitem', { name: 'Details anzeigen' }).click();
+  await fullscreenMenu.getByRole('menuitem', { name: 'Standortdetails' }).click();
   await expect(page).toHaveURL(new RegExp(`/fields-beds/locations/${location.id}$`));
   await expect(page.getByTestId('detail-remaining-area')).toContainText('552 m²');
   await expect(page.getByRole('img', { name: /552 m²/ })).toBeVisible();
@@ -719,14 +719,14 @@ test.describe('location spacing in a touch-capable browser', () => {
     // toolbar and the popover in the selected language.
     const scaleNames = { de: 'Maßstab', en: 'Metric scale', fr: 'Échelle métrique', es: 'Escala métrica',
       it: 'Scala metrica', pt: 'Escala métrica', nl: 'Metrische schaal' };
-    for (const [locale, button, layerLabel, edit, shift, details, workspaceLabel, modeLabel] of [
-      ['de', 'Grafikeinstellungen', 'Ebenen', 'Grafik bearbeiten', /Umschalttaste/, 'Details anzeigen', 'Arbeitsbereichsmenü', 'Kulturen & Aufgaben'],
-      ['en', 'Graphic settings', 'Layers', 'Edit graphic', /Hold Shift/, 'View details', 'Workspace menu', 'Crops & tasks'],
-      ['fr', 'Paramètres du graphique', 'Couches', 'Modifier le graphique', /Maintenez Maj/, 'Voir les détails', 'Menu de l’espace de travail', 'Cultures et tâches'],
-      ['es', 'Ajustes del gráfico', 'Capas', 'Editar gráfico', /tecla Mayús/, 'Ver detalles', 'Menú del área de trabajo', 'Cultivos y tareas'],
-      ['it', 'Impostazioni grafiche', 'Livelli', 'Modifica grafica', /premuto Maiusc/, 'Visualizza dettagli', 'Menu dell’area di lavoro', 'Colture e attività'],
-      ['pt', 'Definições do gráfico', 'Camadas', 'Editar gráfico', /tecla Shift/, 'Ver detalhes', 'Menu da área de trabalho', 'Culturas e tarefas'],
-      ['nl', 'Grafiekinstellingen', 'Lagen', 'Grafische weergave bewerken', /Houd Shift/, 'Details bekijken', 'Werkruimtemenu', 'Gewassen en taken'],
+    for (const [locale, button, layerLabel, edit, shift, details, workspaceLabel, modeLabel, locationDetails] of [
+      ['de', 'Grafikeinstellungen', 'Ebenen', 'Grafik bearbeiten', /Umschalttaste/, 'Details anzeigen', 'Arbeitsbereichsmenü', 'Kulturen & Aufgaben', 'Standortdetails'],
+      ['en', 'Graphic settings', 'Layers', 'Edit graphic', /Hold Shift/, 'View details', 'Workspace menu', 'Crops & tasks', 'Location details'],
+      ['fr', 'Paramètres du graphique', 'Couches', 'Modifier le graphique', /Maintenez Maj/, 'Voir les détails', 'Menu de l’espace de travail', 'Cultures et tâches', 'Détails du site'],
+      ['es', 'Ajustes del gráfico', 'Capas', 'Editar gráfico', /tecla Mayús/, 'Ver detalles', 'Menú del área de trabajo', 'Cultivos y tareas', 'Detalles de la ubicación'],
+      ['it', 'Impostazioni grafiche', 'Livelli', 'Modifica grafica', /premuto Maiusc/, 'Visualizza dettagli', 'Menu dell’area di lavoro', 'Colture e attività', 'Dettagli del sito'],
+      ['pt', 'Definições do gráfico', 'Camadas', 'Editar gráfico', /tecla Shift/, 'Ver detalhes', 'Menu da área de trabalho', 'Culturas e tarefas', 'Detalhes da exploração'],
+      ['nl', 'Grafiekinstellingen', 'Lagen', 'Grafische weergave bewerken', /Houd Shift/, 'Details bekijken', 'Werkruimtemenu', 'Gewassen en taken', 'Locatiedetails'],
     ] as const) {
       await apiRequest(page, 'PUT', '/auth/account/language/', { ui_language: locale });
       await page.setViewportSize({ width: 375, height: 800 });
@@ -791,7 +791,7 @@ test.describe('location spacing in a touch-capable browser', () => {
       await expect(objectPreview.getByRole('button', { name: details })).toBeVisible();
       await page.keyboard.press('Escape');
       await locationTarget.press('Shift+F10');
-      await expect(page.getByRole('menuitem', { name: details })).toBeVisible();
+      await expect(page.getByRole('menuitem', { name: locationDetails })).toBeVisible();
       await page.keyboard.press('Escape');
     }
   });

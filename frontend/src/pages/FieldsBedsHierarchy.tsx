@@ -44,11 +44,6 @@ import type {
   GridRowParams,
 } from "@mui/x-data-grid";
 import { Box, Alert, useMediaQuery } from "@mui/material";
-import AgricultureIcon from "@mui/icons-material/Agriculture";
-import ControlPointDuplicateIcon from "@mui/icons-material/ControlPointDuplicate";
-import PlaylistAddIcon from "@mui/icons-material/PlaylistAdd";
-import DeleteIcon from "@mui/icons-material/Delete";
-import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import { GridPreferencePanelsValue } from "@mui/x-data-grid";
 import { useColumnVisibility } from "../hooks/useColumnVisibility";
 import { useGrowingAreaSearch } from "../components/hierarchy/hooks/useGrowingAreaSearch";
@@ -64,7 +59,6 @@ import { ContextMenuActionItem } from "../components/contextMenu/ContextMenuActi
 import { CustomContextMenu } from "../components/contextMenu/CustomContextMenu";
 import { renderGroupedContextMenuActions } from "../components/contextMenu/contextMenuGroups";
 import { ConfirmationDialog } from "../components/feedback/ConfirmationDialog";
-import { HierarchyAddIcon } from "../components/hierarchy/HierarchyAddIcon";
 import { BulkBedCreateDialog } from "../components/hierarchy/BulkBedCreateDialog";
 import { getNewBedDimensions, type BedDimensions } from "../components/hierarchy/utils/bedDimensions";
 import { useFieldDuplication } from "../components/hierarchy/hooks/useFieldDuplication";
@@ -156,6 +150,7 @@ import {
   PARCEL_ROTATION_COLUMN_FIELD,
 } from "../components/hierarchy/rotation/parcelRotationColumn";
 import { ParcelRotationManageButton } from "../components/hierarchy/rotation/ParcelRotationManageButton";
+import { growingAreaActions, type HierarchyRowAction } from "../components/hierarchy/growingAreaActions";
 import type { GraphicalRotation } from "./graphicalLayoutUtils";
 
 interface FieldsBedsHierarchyProps {
@@ -177,17 +172,6 @@ interface FieldsBedsHierarchyProps {
   activeSeasonId?: number;
   onOpenDetails?: (path: string, position: GrowingAreaListPosition) => void;
   restoredPosition?: GrowingAreaListPosition;
-}
-
-interface HierarchyRowAction {
-  id: string;
-  label: string;
-  group: "details" | "create" | "destructive";
-  color?: "default" | "error";
-  onClick: () => void;
-  emphasized?: boolean;
-  icon?: React.ReactNode;
-  shortcutHint?: string;
 }
 
 const DEFAULT_HIDDEN_COLUMN_FIELDS = [PARCEL_ROTATION_COLUMN_FIELD, ...SITE_CONDITION_COLUMN_FIELDS, INDIVIDUAL_PLANT_COUNT_FIELD];
@@ -1515,93 +1499,23 @@ function FieldsBedsHierarchy({
   });
 
   const getHierarchyRowActions = useCallback((row: HierarchyRow): HierarchyRowAction[] => {
-    if (row.type === 'individualPlan') return individualPlanRowActions(row, t, navigate, Boolean(onAddIndividualPlants));
-    const addIndividuals = individualPlantCreationForRow(row, t, onAddIndividualPlants);
-    const createActions: HierarchyRowAction[] = [];
+    if (row.type === "individualPlan") return individualPlanRowActions(row, t, navigate, Boolean(onAddIndividualPlants));
     const detailPath = row.isNew ? null : getHierarchyDetailPath(row);
-    const detailActions: HierarchyRowAction[] = detailPath ? [{
-      id: "details",
-      label: t(`details.open.${row.type}`),
-      group: "details",
-      icon: <InfoOutlinedIcon fontSize="small" />,
-      onClick: () => openRowDetails(detailPath, row.id),
-    }] : [];
-
-    if (row.type === "location" && row.locationId) {
-      createActions.push({
-        id: "add-field",
-        label: t("actions.addField"),
-        group: "create",
-        onClick: () => handleAddField(row.locationId!),
-        emphasized: true,
-        icon: <HierarchyAddIcon interactive={false} ariaHidden />,
-        shortcutHint: t("actions.addShortcutHint"),
-      });
-      if (addIndividuals) createActions.push(addIndividuals);
-    }
-
-    if (row.type === "field" && row.fieldId) {
-      createActions.push({
-        id: "add-bed",
-        label: t("actions.addBed"),
-        group: "create",
-        onClick: () => handleAddBed(row.fieldId!),
-        emphasized: true,
-        icon: <HierarchyAddIcon interactive={false} ariaHidden />,
-        shortcutHint: t("actions.addShortcutHint"),
-      });
-      createActions.push({
-        id: "bulk-create-beds",
-        label: t("actions.bulkCreateBeds"),
-        group: "create",
-        onClick: () => setBulkCreateFieldId(row.fieldId!),
-        icon: <PlaylistAddIcon fontSize="small" />,
-      });
-      if (addIndividuals) createActions.push(addIndividuals);
-      createActions.push({
-        id: "duplicate-field",
-        label: t("actions.duplicateField"),
-        group: "create",
-        onClick: () => openDuplicateField(row.fieldId!),
-        icon: <ControlPointDuplicateIcon fontSize="small" />,
-      });
-    }
-
-    if (row.type === "bed" && row.bedId) {
-      createActions.push({
-        id: "duplicate-bed",
-        label: t("actions.duplicateBed"),
-        group: "create",
-        icon: <ControlPointDuplicateIcon fontSize="small" />,
-        onClick: () => {
-          void handleDuplicateBed(row.bedId!);
-        },
-        shortcutHint: isApplePlatform()
-          ? t("actions.duplicateShortcutHintMac")
-          : t("actions.duplicateShortcutHint"),
-      });
-      createActions.push({
-        id: "create-planting-plan",
-        label: t("createPlantingPlan"),
-        group: "create",
-        icon: <AgricultureIcon fontSize="small" />,
-        onClick: () => handleCreatePlantingPlan(row.bedId!),
-      });
-      if (addIndividuals) createActions.push(addIndividuals);
-    }
-
-    const destructiveActions: HierarchyRowAction[] = [{
-      id: "delete",
-      label: t("common:actions.delete"),
-      group: "destructive",
-      color: "error",
-      icon: <DeleteIcon fontSize="small" sx={{ color: "error.main" }} />,
-      onClick: () => {
-        void deleteHierarchyRowWithUndo(row);
-      },
-    }];
-
-    return [...detailActions, ...createActions, ...destructiveActions];
+    const addIndividuals = individualPlantCreationForRow(row, t, onAddIndividualPlants);
+    const { locationId, fieldId, bedId } = row;
+    return growingAreaActions(row.type, {
+      openDetails: detailPath ? () => openRowDetails(detailPath, row.id) : undefined,
+      addChild: row.type === "location" && locationId ? () => handleAddField(locationId)
+        : row.type === "field" && fieldId ? () => handleAddBed(fieldId) : undefined,
+      bulkCreateBeds: row.type === "field" && fieldId ? () => setBulkCreateFieldId(fieldId) : undefined,
+      addIndividualPlants: addIndividuals?.onClick,
+      duplicate: row.type === "field" && fieldId ? () => openDuplicateField(fieldId)
+        : row.type === "bed" && bedId ? () => { void handleDuplicateBed(bedId); } : undefined,
+      duplicateShortcutHint: row.type === "bed"
+        ? t(isApplePlatform() ? "actions.duplicateShortcutHintMac" : "actions.duplicateShortcutHint") : undefined,
+      createPlantingPlan: row.type === "bed" && bedId ? () => handleCreatePlantingPlan(bedId) : undefined,
+      remove: () => { void deleteHierarchyRowWithUndo(row); },
+    }, t);
   }, [
     navigate,
     openRowDetails,
