@@ -139,7 +139,9 @@
     "duplicateShortcutHint": "Ctrl+D",
     "duplicateShortcutHintMac": "⌘D",
     "bulkCreateBeds": "Añadir varios bancales",
-    "duplicateField": "Duplicar parcela"
+    "duplicateField": "Duplicar parcela",
+    "drawField": "Dibujar parcela",
+    "drawBed": "Dibujar bancal"
   },
   "dialogs": {
     "addField": {

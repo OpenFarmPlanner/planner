@@ -134,7 +134,9 @@
     "duplicateShortcutHint": "Ctrl+D",
     "duplicateShortcutHintMac": "⌘D",
     "bulkCreateBeds": "Meerdere bedden toevoegen",
-    "duplicateField": "Perceel dupliceren"
+    "duplicateField": "Perceel dupliceren",
+    "drawField": "Perceel tekenen",
+    "drawBed": "Bed tekenen"
   },
   "dialogs": {
     "addField": {

@@ -113,3 +113,33 @@ export function GraphicalAreaDraftPanel({ draft, blockedReason, saving, error, o
     </Paper>
   );
 }
+
+/**
+ * The instruction shown while a parcel or bed is drawn on the canvas (#1635),
+ * with the live metric size of the rectangle and a way out.
+ */
+export function GraphicalDrawingBanner({ title, sizeLabel, onCancel }: {
+  title: string;
+  /** The live length, width and area of the rectangle, once drawing has started. */
+  sizeLabel: string | null;
+  onCancel: () => void;
+}) {
+  const { t } = useTranslation(['fields', 'common']);
+  return (
+    <Paper component="section" aria-label={title} data-graphical-annotation-obstacle data-testid="graphical-draw-banner"
+      elevation={4}
+      sx={{ position: 'absolute', zIndex: 3, top: 48, left: 12, width: 'min(340px, calc(100% - 88px))', px: 1.5, py: 1 }}>
+      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={{ xs: 0.5, sm: 1 }} sx={{ alignItems: { xs: 'stretch', sm: 'center' } }}>
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Typography component="h2" variant="subtitle2" sx={{ overflowWrap: 'anywhere' }}>{title}</Typography>
+          {/* Short phone landscape keeps the canvas free: the hint is also in the action name. */}
+          <Typography variant="body2" color="text.secondary"
+            sx={{ '@media (max-height: 500px)': { display: 'none' } }}>{t('graphical.draw.hint')}</Typography>
+          <Typography variant="body2" role="status" aria-live="polite" sx={{ minHeight: '1.5em' }}>{sizeLabel}</Typography>
+        </Box>
+        <Button autoFocus onClick={onCancel} sx={{ minHeight: 44, flexShrink: 0, alignSelf: { xs: 'flex-end', sm: 'center' } }}>
+          {t('common:actions.cancel')}</Button>
+      </Stack>
+    </Paper>
+  );
+}

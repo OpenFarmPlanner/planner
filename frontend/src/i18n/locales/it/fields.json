@@ -225,6 +225,12 @@
       "unmeasuredParcel": "Inserisci prima lunghezza e larghezza dell’appezzamento per posizionare le aiuole in scala.",
       "created": "«{{name}}» creata.",
       "saveError": "Non è stato possibile salvare la superficie."
+    },
+    "draw": {
+      "parcel": "Traccia un appezzamento in «{{parent}}»",
+      "bed": "Traccia un’aiuola in «{{parent}}»",
+      "hint": "Trascina o tocca due angoli. Esc annulla.",
+      "size": "{{length}} × {{width}} m ({{area}} m²)"
     }
   },
   "commands": {

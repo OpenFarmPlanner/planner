@@ -219,6 +219,12 @@
       "unmeasuredParcel": "Trage zuerst Länge und Breite der Parzelle ein, um Beete maßstabsgetreu zu platzieren.",
       "created": "„{{name}}“ angelegt.",
       "saveError": "Die Fläche konnte nicht gespeichert werden."
+    },
+    "draw": {
+      "parcel": "Parzelle in „{{parent}}“ aufziehen",
+      "bed": "Beet in „{{parent}}“ aufziehen",
+      "hint": "Ziehen oder zwei Ecken antippen. Esc bricht ab.",
+      "size": "{{length}} × {{width}} m ({{area}} m²)"
     }
   },
   "commands": {

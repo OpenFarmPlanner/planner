@@ -5,6 +5,7 @@ import { defaultLocationPathSpacing } from '../components/hierarchy/utils/locati
 import { analyzeGraphicalGeometry, getGraphicalBedLayout, getSavedLocationCoverage, getSavedParcelCoverage, getSchematicFieldSize, getSchematicLocationLayout } from '../pages/graphicalAreaGeometry';
 import { rotateRect, rotateRectBetweenSizes, type GraphicalRotation } from '../pages/graphicalLayoutUtils';
 import { canvasToStem, stemToCanvas } from '../pages/individualPlantGeometry';
+import { unsavedBedPositions, unsavedFieldPositions, withBedDraft, withFieldDraft, type AreaDraft } from '../pages/graphicalAreaDraft';
 
 const location: Location = { id: 1, name: 'Farm', width_m: 30, length_m: 30 };
 const field: Field = { id: 1, name: 'Plot', location: 1, width_m: 10, length_m: 10 };
@@ -142,5 +143,50 @@ describe('saved coverage for detail pages', () => {
     const theme = createTheme({ palette: { mode } });
     expect(freeAreaColor(theme, 'site')).toBe(alpha(theme.palette.info.main, 0.12));
     expect(freeAreaColor(theme, 'parcel')).toBe(alpha(theme.palette.success.main, 0.16));
+  });
+});
+
+describe('creating an area next to unsaved ones (#1635)', () => {
+  const open: Location = { id: 1, name: 'Farm' };
+  const plots: Field[] = [
+    { id: 1, name: 'A', location: 1, width_m: 10, length_m: 20 },
+    { id: 2, name: 'B', location: 1, width_m: 8, length_m: 12 },
+  ];
+  const draft = (kind: AreaDraft['kind'], position: { x: number; y: number } | null): AreaDraft => ({
+    kind, locationId: 1, parentId: 1, name: 'New', lengthM: 4, widthM: 3, position,
+  });
+
+  it.each<GraphicalRotation>([0, 90, 180, 270])('keeps unsaved parcels in place at %s degrees', rotation => {
+    const before = getSchematicLocationLayout(open, plots, {}, null, rotation, 1440, 900);
+    const pinned = unsavedFieldPositions(before, {});
+    expect(Object.keys(pinned)).toEqual(['1', '2']);
+    for (const position of [null, { x: 50, y: 50 }]) {
+      const [fields, layouts] = withFieldDraft(plots, pinned, draft('field', position));
+      const after = getSchematicLocationLayout(open, fields, layouts, null, rotation, 1440, 900);
+      expect(after.fieldViewModels.slice(0, 2)).toEqual(before.fieldViewModels);
+    }
+    // Without pinning the first saved parcel repacks the others.
+    const [fields, layouts] = withFieldDraft(plots, {}, draft('field', { x: 50, y: 50 }));
+    expect(getSchematicLocationLayout(open, fields, layouts, null, rotation, 1440, 900).fieldViewModels.slice(0, 2))
+      .not.toEqual(before.fieldViewModels);
+  });
+
+  it.each<GraphicalRotation>([0, 90, 180, 270])('keeps unsaved beds in place at %s degrees', rotation => {
+    const plot = { ...plots[0], width_m: 6, length_m: 10 };
+    const unsaved: Bed[] = [
+      { id: 5, field: 1, name: 'B1', width_m: 1.2, length_m: 4 },
+      { id: 6, field: 1, name: 'B2', width_m: 1.2, length_m: 4 },
+    ];
+    const before = getGraphicalBedLayout(plot, unsaved, {}, rotation);
+    const pinned = unsavedBedPositions(before, rotation, 1, {});
+    expect(Object.keys(pinned)).toEqual(['5', '6']);
+    for (const position of [null, { x: 0, y: 0 }]) {
+      const [withDraft, layouts] = withBedDraft(unsaved, pinned, draft('bed', position));
+      const after = getGraphicalBedLayout(plot, withDraft, layouts, rotation);
+      after.bedRects.slice(0, 2).forEach((rect, index) => {
+        expect(rect.x).toBeCloseTo(before.bedRects[index].x);
+        expect(rect.y).toBeCloseTo(before.bedRects[index].y);
+      });
+    }
   });
 });

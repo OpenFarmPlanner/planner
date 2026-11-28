@@ -139,7 +139,9 @@
     "duplicateShortcutHint": "Ctrl+D",
     "duplicateShortcutHintMac": "⌘D",
     "bulkCreateBeds": "Ajouter plusieurs planches",
-    "duplicateField": "Dupliquer la parcelle"
+    "duplicateField": "Dupliquer la parcelle",
+    "drawField": "Dessiner une parcelle",
+    "drawBed": "Dessiner une planche"
   },
   "dialogs": {
     "addField": {

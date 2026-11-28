@@ -1,5 +1,7 @@
 import type { Bed, BedLayoutEntry, Field, FieldLayoutEntry } from '../api/types';
+import type { getGraphicalBedLayout, getSchematicLocationLayout } from './graphicalAreaGeometry';
 import type { Point } from './graphicalFieldsGeometry';
+import { rotateRect, rotateRectBetweenSizes, type GraphicalRotation } from './graphicalLayoutUtils';
 
 /**
  * A parcel or bed being created in Graphic (#1635). It joins the layout model
@@ -47,4 +49,31 @@ export function withBedDraft(
   return [[...beds, bed], draft.position ? {
     ...layouts, [DRAFT_AREA_ID]: { bed: DRAFT_AREA_ID, location: draft.locationId, ...draft.position },
   } : layouts];
+}
+
+const inverse = (rotation: GraphicalRotation) => ((360 - rotation) % 360) as GraphicalRotation;
+
+/*
+ * Parcels and beds without a saved position are packed around the saved ones,
+ * so a new saved area would move them. While an area is created they keep the
+ * stored position shown before, and saving persists exactly that (#1635).
+ */
+export function unsavedFieldPositions(
+  layout: ReturnType<typeof getSchematicLocationLayout>, saved: Readonly<Record<number, FieldLayoutEntry>>,
+): Record<number, FieldLayoutEntry> {
+  const bounds = { width: layout.contentWidth, height: layout.contentHeight };
+  return Object.fromEntries(layout.fieldViewModels.filter(rect => !saved[rect.id]).map(rect => {
+    const stored = rotateRect(rect, bounds, inverse(layout.rotation));
+    return [rect.id, { field: rect.id, location: layout.location.id!, x: stored.x, y: stored.y }];
+  }));
+}
+
+export function unsavedBedPositions(
+  layout: ReturnType<typeof getGraphicalBedLayout>, rotation: GraphicalRotation, locationId: number,
+  saved: Readonly<Record<number, BedLayoutEntry>>,
+): Record<number, BedLayoutEntry> {
+  return Object.fromEntries(layout.bedRects.filter(rect => !saved[rect.id]).map(rect => {
+    const stored = rotateRectBetweenSizes(rect, layout.usableArea, layout.storedUsableArea, inverse(rotation));
+    return [rect.id, { bed: rect.id, location: locationId, x: stored.x, y: stored.y }];
+  }));
 }

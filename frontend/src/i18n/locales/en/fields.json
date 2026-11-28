@@ -219,6 +219,12 @@
       "unmeasuredParcel": "Enter the plot’s length and width first to place beds to scale.",
       "created": "“{{name}}” created.",
       "saveError": "The area could not be saved."
+    },
+    "draw": {
+      "parcel": "Draw a plot in “{{parent}}”",
+      "bed": "Draw a bed in “{{parent}}”",
+      "hint": "Drag or tap two corners. Esc cancels.",
+      "size": "{{length}} × {{width}} m ({{area}} m²)"
     }
   },
   "commands": {

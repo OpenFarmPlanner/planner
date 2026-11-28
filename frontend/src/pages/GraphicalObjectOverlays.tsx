@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSPrope
 import { Box, Button, IconButton, MenuItem, Paper, Stack, Typography } from '@mui/material';
 import useEventCallback from '@mui/utils/useEventCallback';
 import CloseIcon from '@mui/icons-material/Close';
+import MoreVertIcon from '@mui/icons-material/MoreVert';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined';
 import { AppTooltip } from '../components/AppTooltip';
 import ZoomInMapOutlinedIcon from '@mui/icons-material/ZoomInMapOutlined';
@@ -530,6 +531,15 @@ export function GraphicalObjectOverlays({
                   <IconButton size="small" color="error" aria-label={t('common:actions.delete')} aria-keyshortcuts="Delete"
                     onClick={() => onRemoveArea(selection)} sx={{ width: 36, height: 36 }}>
                     <DeleteOutlineIcon fontSize="small" />
+                  </IconButton>
+                </AppTooltip>
+              )}
+              {selection.type !== 'plant' && !(zoomOnly && selection.type === 'location') && (
+                <AppTooltip title={t('common:actions.moreActions')}>
+                  <IconButton size="small" aria-label={t('common:actions.moreActions')} aria-haspopup="menu"
+                    aria-expanded={menuObject?.key === selection.key}
+                    onClick={event => openMenuFromTarget(event.currentTarget, selection.key)} sx={{ width: 36, height: 36 }}>
+                    <MoreVertIcon fontSize="small" />
                   </IconButton>
                 </AppTooltip>
               )}

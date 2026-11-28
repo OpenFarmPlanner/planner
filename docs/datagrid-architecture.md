@@ -716,7 +716,15 @@ form in Graphic (#1635): name and exact length and width put a measured,
 dashed draft rectangle into the layout at a free spot, where it gets the same
 overlap and boundary warnings as a saved area; it is dragged or moved with the
 arrow keys and saved together with its position in one request. Beds need a
-measured parcel. Duplicating a bed or parcel keeps
+measured parcel. "Draw parcel" / "Draw bed" (also in the "⋮" of the area
+preview) starts a temporary drawing mode with an instruction and Cancel: a drag,
+or two clicks or taps, pulls a Konva rectangle inside the parent with its live
+metric size; while drawing, one finger draws instead of panning and a second
+finger zooms and restarts the rectangle. Release opens the same form, prefilled; a changed length or width
+keeps the visible top-left corner. Parcels and beds without a saved position
+are packed around saved ones, so while a draft is open they keep the place
+shown, and saving first stores exactly those positions. Escape or Cancel
+leaves without a write and returns focus to the parent. Duplicating a bed or parcel keeps
 the List's options (site conditions; parcel name, beds and renaming) and
 places the copy in a free spot beside the existing areas, never over them;
 Graphic then selects the copy so its preview shows where it went.

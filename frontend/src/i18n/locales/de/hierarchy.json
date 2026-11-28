@@ -134,7 +134,9 @@
     "duplicateShortcutHint": "Strg+D",
     "duplicateShortcutHintMac": "⌘D",
     "bulkCreateBeds": "Mehrere Beete anlegen",
-    "duplicateField": "Parzelle duplizieren"
+    "duplicateField": "Parzelle duplizieren",
+    "drawField": "Parzelle zeichnen",
+    "drawBed": "Beet zeichnen"
   },
   "dialogs": {
     "addField": {

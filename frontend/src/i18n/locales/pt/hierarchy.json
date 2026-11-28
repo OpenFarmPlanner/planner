@@ -139,7 +139,9 @@
     "duplicateShortcutHint": "Ctrl+D",
     "duplicateShortcutHintMac": "⌘D",
     "bulkCreateBeds": "Adicionar vários canteiros",
-    "duplicateField": "Duplicar parcela"
+    "duplicateField": "Duplicar parcela",
+    "drawField": "Desenhar parcela",
+    "drawBed": "Desenhar canteiro"
   },
   "dialogs": {
     "addField": {

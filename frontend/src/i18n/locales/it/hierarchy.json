@@ -139,7 +139,9 @@
     "duplicateShortcutHint": "Ctrl+D",
     "duplicateShortcutHintMac": "⌘D",
     "bulkCreateBeds": "Aggiungi più aiuole",
-    "duplicateField": "Duplica appezzamento"
+    "duplicateField": "Duplica appezzamento",
+    "drawField": "Disegna appezzamento",
+    "drawBed": "Disegna aiuola"
   },
   "dialogs": {
     "addField": {
