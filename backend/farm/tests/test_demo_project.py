@@ -515,7 +515,7 @@ class DemoProjectServiceTests(TestCase):
             )
         self.assertEqual(Bed.objects.filter(project=result.project).count(), 26)
         self.assertEqual(Crop.objects.filter(project=result.project).count(), 32)
-        self.assertEqual(PlantingPlan.objects.filter(project=result.project).count(), 78)
+        self.assertEqual(PlantingPlan.objects.filter(project=result.project).count(), 77)
         self.assertEqual(Supplier.objects.filter(project=result.project).count(), 3)
         self.assertEqual(FieldLayout.objects.filter(project=result.project).count(), 6)
         self.assertEqual(BedLayout.objects.filter(project=result.project).count(), 26)
@@ -583,7 +583,7 @@ class DemoProjectServiceTests(TestCase):
         graphic_plans = plans.filter(bed__name__in=GRAPHIC_DEMO_BEDS['de'])
         other_plans = plans.exclude(pk__in=graphic_plans)
         self.assertEqual(
-            [other_plans.filter(season=season).count() for season in seasons], [1, 21, 25, 26, 0],
+            [other_plans.filter(season=season).count() for season in seasons], [1, 21, 25, 25, 0],
         )
         self.assertEqual(graphic_plans.count(), 5)
         for plan in graphic_plans.select_related('season'):
@@ -680,6 +680,13 @@ class DemoProjectServiceTests(TestCase):
                 self.assertTrue(PlantingPlan.objects.filter(
                     bed=retired, season=seasons[year - 1],
                 ).exists())
+                # Previous-season plans only, each with its cultivation type, so
+                # the current season's demo stories are unchanged.
+                geometry_plans = PlantingPlan.objects.filter(bed__in=[widened, retired])
+                self.assertEqual(
+                    set(geometry_plans.values_list('season', flat=True)), {seasons[year - 1].pk},
+                )
+                self.assertFalse(geometry_plans.filter(cultivation_type='').exists())
                 self.assertTrue(widened.notes and retired.notes)
 
     def test_long_running_beds_have_planting_history(self) -> None:
@@ -876,7 +883,7 @@ class DemoProjectServiceTests(TestCase):
         user = User.objects.get(email='command-demo@example.local')
         self.assertEqual(project.name, 'Solawi Sonnenacker')
         self.assertTrue(ProjectMembership.objects.filter(project=project, user=user, role='admin').exists())
-        self.assertEqual(PlantingPlan.objects.filter(project=project).count(), 78)
+        self.assertEqual(PlantingPlan.objects.filter(project=project).count(), 77)
         public_entries = PublicCrop.objects.filter(source_project=project, seed_packages=[])
         self.assertEqual(public_entries.count(), 32)
         self.assertTrue(PublicCrop.objects.filter(source_project=project, name='Tomate', variety='Roma', row_spacing_m=0.70).exists())
@@ -898,7 +905,7 @@ class DemoProjectServiceTests(TestCase):
         self.assertEqual(Location.objects.filter(project=result.project).count(), 3)
         self.assertEqual(Bed.objects.filter(project=result.project).count(), 26)
         self.assertEqual(Crop.objects.filter(project=result.project).count(), 32)
-        self.assertEqual(PlantingPlan.objects.filter(project=result.project).count(), 78)
+        self.assertEqual(PlantingPlan.objects.filter(project=result.project).count(), 77)
 
     def test_seeding_marks_when_it_finished_after_its_own_revisions(self) -> None:
         """The dashboard tells seed revisions from user changes by this marker."""

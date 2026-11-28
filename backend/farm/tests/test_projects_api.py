@@ -611,7 +611,7 @@ class ProjectsApiTests(APITestCase):
         self.assertTrue(crops.filter(name='Tomate', variety='').exists())
         self.assertTrue(crops.filter(name='Tomate', variety='Roma').exists())
         plans = PlantingPlan.objects.filter(project=project)
-        self.assertEqual(plans.count(), 78)
+        self.assertEqual(plans.count(), 77)
         orchard = plans.get(parcel__isnull=False)
         self.assertEqual(orchard.crop.variety, 'Topaz')
         self.assertEqual(len(orchard.individual_positions), 3)
