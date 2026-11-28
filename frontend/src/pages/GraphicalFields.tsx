@@ -18,11 +18,15 @@ import { useBedOperations } from "../components/hierarchy/hooks/useBedOperations
 import { useFieldDuplication } from "../components/hierarchy/hooks/useFieldDuplication";
 import { nextFreeName } from "../components/hierarchy/utils/bedNaming";
 import { BulkBedCreateDialog } from "../components/hierarchy/BulkBedCreateDialog";
-import { cropAPI } from "../api/api";
-import type { AreaRemovalReceipt } from "../api/types";
+import { bedAPI, cropAPI, fieldAPI } from "../api/api";
+import { extractApiErrorMessage } from "../api/errors";
+import type { AreaRemovalReceipt, Bed, Field } from "../api/types";
 import { showGlobalSnackbar } from "../utils/globalSnackbar";
 import { AreaRemovalDialog, type AreaRemovalRequest } from "../components/hierarchy/geometryChange/AreaRemovalDialog";
 import { GraphicalPlanCreateDialog } from "./GraphicalPlanCreateDialog";
+import { DRAFT_AREA_ID, withBedDraft, withFieldDraft, type AreaDraft } from "./graphicalAreaDraft";
+import { GraphicalAreaDraftPanel } from "./GraphicalAreaDraftPanel";
+import { getNewBedDimensions } from "../components/hierarchy/utils/bedDimensions";
 import { getLocationPathSpacing } from "../components/hierarchy/utils/locationPathSpacing";
 import {
   layoutAPI,
@@ -216,6 +220,14 @@ export default function GraphicalFields({
   const [layoutsByField, setLayoutsByField] = useState<
     Record<number, FieldLayoutEntry>
   >({});
+  // A parcel or bed being created in Graphic (#1635), part of the layout until saved.
+  const [areaDraft, setAreaDraft] = useState<AreaDraft | null>(null);
+  const [layoutFields, layoutFieldPositions] = useMemo(
+    () => withFieldDraft(fields, layoutsByField, areaDraft), [fields, layoutsByField, areaDraft],
+  );
+  const [layoutBeds, layoutBedPositions] = useMemo(
+    () => withBedDraft(beds, layoutsByBed, areaDraft), [beds, layoutsByBed, areaDraft],
+  );
   const [boundaryOriginByLocation, setBoundaryOriginByLocation] = useState<
     Record<number, LocationBoundaryOrigin | null>
   >({});
@@ -541,14 +553,14 @@ export default function GraphicalFields({
     if (!location.id) return [];
     return [getSchematicLocationLayout(
       location,
-      fields.filter(field => field.location === location.id && field.id !== undefined),
-      layoutsByField,
+      layoutFields.filter(field => field.location === location.id && field.id !== undefined),
+      layoutFieldPositions,
       boundaryOriginByLocation[location.id] ?? null,
       rotationByLocation[location.id] ?? DEFAULT_GRAPHICAL_ROTATION,
       stageWidth,
       stageHeight,
     )];
-  }), [locations, fields, layoutsByField, boundaryOriginByLocation, rotationByLocation, stageWidth, stageHeight]);
+  }), [locations, layoutFields, layoutFieldPositions, boundaryOriginByLocation, rotationByLocation, stageWidth, stageHeight]);
 
   const bedsById = useMemo(() => new Map(beds.map(bed => [bed.id, bed])), [beds]);
   const activeLayout = locationLayouts.find(layout => layout.location.id === activeLocationId);
@@ -561,7 +573,7 @@ export default function GraphicalFields({
       const rect = fieldRectsById.get(field.id!);
       if (!rect) return [];
       return [{ field, rect, layout: getGraphicalBedLayout(
-        field, beds.filter(bed => bed.field === rect.id), layoutsByBed, rotation,
+        field, layoutBeds.filter(bed => bed.field === rect.id), layoutBedPositions, rotation,
       ) }];
     });
     const spacing = getLocationPathSpacing(location);
@@ -569,7 +581,7 @@ export default function GraphicalFields({
     const bedBounds = parcels.flatMap(parcel => parcel.layout.bedRects.map(bed => getBedWorldRect(parcel, bed)));
     const contentBounds = getContentBoundsFromRects([...(boundary ? [boundary] : []), ...fieldViewModels, ...bedBounds]);
     return { parcels, fieldRectsById, spacing, savedGeometry, contentBounds };
-  }, [activeLayout, beds, layoutsByBed]);
+  }, [activeLayout, layoutBeds, layoutBedPositions]);
   const hasMetricGeometry = Boolean(activeLayout?.boundary || activeScene?.parcels.some(parcel => parcel.layout.pixelsPerMeter));
   const hasApproximateGeometry = !activeLayout?.boundary || Boolean(activeScene?.parcels.some(({ layout }) =>
     !layout.pixelsPerMeter || layout.bedRects.some(bed => !bed.supportsMetricSpacing)));
@@ -619,6 +631,8 @@ export default function GraphicalFields({
     }]]);
     for (const parcel of parcels) {
       const { field, rect, layout } = parcel;
+      // A parcel being created is no object yet: no preview, menu or target.
+      if (rect.id === DRAFT_AREA_ID) continue;
       const fieldKey = graphicalObjectKey('field', rect.id);
       model.set(fieldKey, { key: fieldKey, id: rect.id, type: 'field', name: field.name,
         parent: location.name, metrics: field, rect: { ...rect, ...previewPosition(rect, livePreview, 'field') },
@@ -740,6 +754,75 @@ export default function GraphicalFields({
     }
   };
   // Removal stays in Graphic (#1637): refresh the hierarchy and layouts in place, keep the camera.
+  // Creating a parcel or bed in Graphic (#1635): a draft placed in the layout, saved with its position.
+  const [draftSaving, setDraftSaving] = useState(false);
+  const [draftError, setDraftError] = useState<string | null>(null);
+  const startAreaDraft = (kind: AreaDraft['kind'], parentId: number) => {
+    if (activeLocationId === null) return;
+    objects.close();
+    clearAreaSelection();
+    setDraftError(null);
+    if (kind === 'field') {
+      setAreaDraft({ kind, locationId: activeLocationId, parentId, name: '', lengthM: null, widthM: null, position: null });
+      return;
+    }
+    const siblings = beds.filter(bed => bed.field === parentId);
+    const lastBed = siblings.at(-1);
+    const dimensions = getNewBedDimensions(bedDefaults, lastBed);
+    setAreaDraft({
+      kind, locationId: activeLocationId, parentId, position: null,
+      name: lastBed ? nextFreeName(lastBed.name, siblings.map(bed => bed.name)) : '',
+      lengthM: dimensions.length_m, widthM: dimensions.width_m,
+    });
+  };
+  const draftParcel = areaDraft?.kind === 'bed'
+    ? activeScene?.parcels.find(parcel => parcel.field.id === areaDraft.parentId) : undefined;
+  const draftBlockedReason = draftParcel && !draftParcel.layout.pixelsPerMeter
+    ? t('fields:graphical.draft.unmeasuredParcel') : null;
+  /** The draft's stored-frame position after moving it on screen by the given meters. */
+  const draftStoredPosition = (dxM = 0, dyM = 0): { x: number; y: number } | null => {
+    if (!areaDraft || !activeLayout || !activeScene) return null;
+    const inverseRotation = ((360 - activeLayout.rotation) % 360) as GraphicalRotation;
+    const dx = dxM * FIELD_WORLD_PX_PER_METER;
+    const dy = dyM * FIELD_WORLD_PX_PER_METER;
+    if (areaDraft.kind === 'field') {
+      const rect = activeScene.fieldRectsById.get(DRAFT_AREA_ID);
+      if (!rect) return null;
+      const bounds = { width: activeLayout.contentWidth, height: activeLayout.contentHeight };
+      const moved = clampInsideParent({ x: rect.x + dx, y: rect.y + dy }, rect, bounds);
+      const stored = rotateRect({ ...rect, ...moved }, bounds, inverseRotation);
+      return { x: Math.max(0, stored.x), y: Math.max(0, stored.y) };
+    }
+    const bed = draftParcel?.layout.bedRects.find(item => item.id === DRAFT_AREA_ID);
+    if (!draftParcel || !bed) return null;
+    const { usableArea, storedUsableArea } = draftParcel.layout;
+    const moved = clampInsideParent({ x: bed.x + dx, y: bed.y + dy }, bed, usableArea);
+    const stored = rotateRectBetweenSizes({ ...bed, ...moved }, usableArea, storedUsableArea, inverseRotation);
+    return { x: Math.max(0, stored.x), y: Math.max(0, stored.y) };
+  };
+  const saveAreaDraft = async () => {
+    const position = draftStoredPosition();
+    if (!areaDraft || !position || !areaDraft.lengthM || !areaDraft.widthM || !activeLayout) return;
+    setDraftSaving(true);
+    setDraftError(null);
+    const values = { name: areaDraft.name.trim(), length_m: areaDraft.lengthM, width_m: areaDraft.widthM, layout: position };
+    try {
+      const created = areaDraft.kind === 'field'
+        ? (await fieldAPI.create({
+          ...values, location: areaDraft.parentId,
+          ...(activeLayout.unsavedBoundaryOrigin ? { location_boundary: activeLayout.unsavedBoundaryOrigin } : {}),
+        } as unknown as Field)).data
+        : (await bedAPI.create({ ...values, field: areaDraft.parentId } as unknown as Bed)).data;
+      revealedDuplicate.current = graphicalObjectKey(areaDraft.kind, created.id!);
+      setAreaDraft(null);
+      refreshAreas();
+      showGlobalSnackbar({ severity: 'success', message: t('fields:graphical.draft.created', { name: created.name }) });
+    } catch (failure) {
+      setDraftError(extractApiErrorMessage(failure, tHierarchy, t('fields:graphical.draft.saveError')));
+    } finally {
+      setDraftSaving(false);
+    }
+  };
   const refreshAreas = () => {
     void hierarchy.fetchData({ showLoading: false });
     setLayoutAttempt(attempt => attempt + 1);
@@ -1113,7 +1196,8 @@ export default function GraphicalFields({
     unsavedBoundaryOrigin: LocationBoundaryOrigin | null,
     snapping: DragSnapping,
   ): KonvaNodeEvents & { draggable: boolean } => {
-    if (!isLocationEditMode(locationId)) return { draggable: false };
+    const isDraft = fieldId === DRAFT_AREA_ID;
+    if (!isDraft && !isLocationEditMode(locationId)) return { draggable: false };
 
     // Plots stay on the workspace and, when the location has a boundary,
     // inside it; plots without a boundary keep the workspace-only clamp.
@@ -1133,6 +1217,10 @@ export default function GraphicalFields({
       onDrop: position => {
         const inverseRotation = ((360 - rotation) % 360) as GraphicalRotation;
         const stored = rotateRect({ ...currentFieldRect, ...position }, contentBounds, inverseRotation);
+        if (isDraft) {
+          setAreaDraft(draft => draft && { ...draft, position: { x: stored.x, y: stored.y } });
+          return;
+        }
         saveFieldLayout(locationId, {
           field: fieldId, location: locationId, x: stored.x, y: stored.y, version: 1,
         }, unsavedBoundaryOrigin);
@@ -1155,7 +1243,8 @@ export default function GraphicalFields({
     rotation: GraphicalRotation,
     snapping: DragSnapping,
   ): KonvaNodeEvents & { draggable: boolean } => {
-    if (!isLocationEditMode(locationId)) return { draggable: false };
+    const isDraft = bedVm.id === DRAFT_AREA_ID;
+    if (!isDraft && !isLocationEditMode(locationId)) return { draggable: false };
 
     const drag: AreaDragOptions = {
       area: bedVm,
@@ -1179,6 +1268,10 @@ export default function GraphicalFields({
       onDrop: position => {
         const inverseRotation = ((360 - rotation) % 360) as GraphicalRotation;
         const stored = rotateRectBetweenSizes({ ...bedVm, ...position }, fieldInnerSize, storedFieldInnerSize, inverseRotation);
+        if (isDraft) {
+          setAreaDraft(draft => draft && { ...draft, position: { x: stored.x, y: stored.y } });
+          return;
+        }
         const nextLayout: BedLayoutEntry = {
           ...layoutsByBed[bedVm.id], bed: bedVm.id, location: locationId, x: stored.x, y: stored.y, version: 1,
         };
@@ -1876,6 +1969,7 @@ export default function GraphicalFields({
                               width={currentFieldRect.width}
                               height={currentFieldRect.height}
                               {...getOutlineProps(fieldWarning, theme.palette.primary.main, 2, viewport.scale, !pixelsPerMeter)}
+                              {...(fieldId === DRAFT_AREA_ID ? { dash: [8 / viewport.scale, 4 / viewport.scale] } : {})}
                               data-geometry-issue={fieldWarning}
                               data-testid={`field-rect-${fieldId}`}
                               data-outside-location={fieldsOutsideBoundary.has(fieldId) || undefined}
@@ -1907,6 +2001,7 @@ export default function GraphicalFields({
                                       fill={fill ?? theme.palette.info.light}
                                       {...getOutlineProps(bedWarnings.get(bedVm.id), theme.palette.info.main, 1,
                                         viewport.scale, !bedVm.supportsMetricSpacing)}
+                                      {...(bedVm.id === DRAFT_AREA_ID ? { dash: [6 / viewport.scale, 4 / viewport.scale] } : {})}
                                       data-geometry-issue={bedWarnings.get(bedVm.id)}
                                       data-task-urgency={urgency}
                                       data-crop-phase={phase ?? (entries.length > 1 ? 'mixed' : undefined)}
@@ -1975,6 +2070,16 @@ export default function GraphicalFields({
                       count={selectedPlantKeys.size} onClear={clearPlantSelection}
                       onRemove={individualPlants.canEdit ? () => requestPlantRemoval() : undefined} />
                   )}
+                  {areaDraft?.locationId === locationId && (
+                    <GraphicalAreaDraftPanel key={`${areaDraft.kind}-${areaDraft.parentId}`} draft={areaDraft}
+                      blockedReason={draftBlockedReason} saving={draftSaving} error={draftError}
+                      onChange={values => setAreaDraft(draft => draft && { ...draft, ...values })}
+                      onNudge={(dxM, dyM) => {
+                        const position = draftStoredPosition(dxM, dyM);
+                        if (position) setAreaDraft(draft => draft && { ...draft, position });
+                      }}
+                      onSave={() => { void saveAreaDraft(); }} onCancel={() => setAreaDraft(null)} />
+                  )}
                   {selectAreas && (currentAreaSelection.mode || selectedAreaKeys.size > 0) && (
                     <GraphicalSelectionBar texts="graphical.areaSelection" testId="graphical-area-selection"
                       count={selectedAreaKeys.size} onClear={clearAreaSelection} onRemove={requestAreaSelectionRemoval} />
@@ -1984,7 +2089,10 @@ export default function GraphicalFields({
                     openDetails={details} onOpenCrop={onOpenIndividualCrop} onFocusObject={focusArea} onZoomObject={zoomToArea}
                     zoomOnly={areaZoomOnly}
                     canEditPlant={canEditPlant} onEditPlant={editPlant}
-                    areaActionHandlers={canEditAreas ? object => (object.type === 'field' ? {
+                    areaActionHandlers={canEditAreas ? object => (object.type === 'location' ? {
+                      addChild: () => startAreaDraft('field', object.id),
+                    } : object.type === 'field' ? {
+                      addChild: () => startAreaDraft('bed', object.id),
                       bulkCreateBeds: () => setBulkCreateFieldId(object.id),
                       duplicate: () => openDuplicateField(object.id),
                     } : object.type === 'bed' ? {

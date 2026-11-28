@@ -27,6 +27,7 @@ from farm.planning.individual_planting import (
 from farm.project_context import get_active_project_or_400, resolve_season_id_from_request
 from farm.services.bed_layouts import (
     create_bed_layout,
+    create_field_layout,
     extract_layout_payloads,
     lock_layout_parcels,
     move_bed_layouts,
@@ -218,11 +219,20 @@ class FieldViewSet(
         super().perform_destroy(instance)
 
     def perform_create(self, serializer):
+        placement = serializer.validated_data.pop('layout', None)
+        boundary = serializer.validated_data.pop('location_boundary', None)
         try:
             with creation_season(self.request):
                 instance = serializer.save(project=self.request.active_project)
         except IntegrityError as exc:
             raise DRFValidationError({'name': [FIELD_NAME_DUPLICATE_MESSAGE]}) from exc
+        if placement is not None:
+            # The request is atomic: the parcel and its placement are saved together,
+            # before the revision so its project version includes the placement.
+            create_field_layout(
+                instance, placement, boundary=boundary,
+                user_name=_current_actor_label(self.request),
+            )
         self.record_revision(instance, EntityRevision.ACTION_CREATED)
 
     @transaction.atomic
@@ -325,11 +335,16 @@ class BedViewSet(
         super().perform_destroy(instance)
 
     def perform_create(self, serializer):
+        placement = serializer.validated_data.pop('layout', None)
         try:
             with creation_season(self.request):
                 instance = serializer.save(project=self.request.active_project)
         except IntegrityError as exc:
             raise DRFValidationError({'name': [BED_NAME_DUPLICATE_MESSAGE]}) from exc
+        if placement is not None:
+            # The request is atomic: the bed and its placement are saved together,
+            # before the revision so its project version includes the placement.
+            create_bed_layout(instance, placement, user_name=_current_actor_label(self.request))
         self.record_revision(instance, EntityRevision.ACTION_CREATED)
 
     @transaction.atomic

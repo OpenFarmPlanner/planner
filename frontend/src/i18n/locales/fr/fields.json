@@ -213,7 +213,19 @@
     },
     "planCreated": "Série pour « {{bed}} » créée.",
     "openPlan": "Ouvrir la série",
-    "duplicated": "« {{name}} » créée et placée sur un emplacement libre."
+    "duplicated": "« {{name}} » créée et placée sur un emplacement libre.",
+    "draft": {
+      "newParcel": "Nouvelle parcelle",
+      "newBed": "Nouvelle planche",
+      "name": "Nom",
+      "area": "Surface : {{area}} m²",
+      "enterDimensions": "Saisissez la longueur et la largeur pour placer la surface.",
+      "move": "Déplacer la position",
+      "moveHint": "Faites glisser le rectangle ou utilisez les flèches ici (avec Maj par pas de 10 cm).",
+      "unmeasuredParcel": "Saisissez d’abord la longueur et la largeur de la parcelle pour placer les planches à l’échelle.",
+      "created": "« {{name}} » créée.",
+      "saveError": "La surface n’a pas pu être enregistrée."
+    }
   },
   "commands": {
     "showList": "Afficher la vue liste",

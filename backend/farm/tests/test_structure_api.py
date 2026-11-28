@@ -373,6 +373,56 @@ class StructureApiTest(ProjectApiTestCase):
         self.assertIn('area_sqm', response.data)
 
 
+class GraphicCreationApiTest(ProjectApiTestCase):
+    """A parcel or bed created in Graphic is saved with its placement in one request (#1635)."""
+
+    def test_a_parcel_is_created_with_its_placement_and_the_first_boundary_origin(self):
+        response = self.client.post('/openfarmplanner/api/fields/', {
+            'name': 'Gezeichnet', 'location': self.location.id, 'length_m': 12, 'width_m': 4.5,
+            'layout': {'x': 120.5, 'y': 64}, 'location_boundary': {'x': 40, 'y': 30},
+        }, format='json')
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        layout = FieldLayout.objects.get(field_id=response.data['id'])
+        self.assertEqual((layout.x, layout.y, layout.location_id), (120.5, 64, self.location.id))
+        self.location.refresh_from_db()
+        self.assertEqual((self.location.boundary_x, self.location.boundary_y), (40, 30))
+        self.assertNotIn('layout', response.data)
+
+    def test_a_bed_is_created_inside_its_parcel(self):
+        response = self.client.post('/openfarmplanner/api/beds/', {
+            'name': 'Gezeichnetes Beet', 'field': self.field.id, 'length_m': 5, 'width_m': 1.2,
+            'layout': {'x': 18, 'y': 36},
+        }, format='json')
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        layout = BedLayout.objects.get(bed_id=response.data['id'])
+        self.assertEqual((layout.x, layout.y, layout.location_id), (18, 36, self.location.id))
+
+    def test_an_invalid_placement_creates_nothing(self):
+        response = self.client.post('/openfarmplanner/api/beds/', {
+            'name': 'Ungültig', 'field': self.field.id, 'length_m': 5, 'width_m': 1.2,
+            'layout': {'x': -1, 'y': 36},
+        }, format='json')
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(Bed.objects.filter(name='Ungültig').exists())
+
+    def test_a_failed_placement_rolls_the_area_back(self):
+        with mock.patch(
+            'farm.structure.views.create_bed_layout', side_effect=RuntimeError('layout failed'),
+        ), self.assertRaises(RuntimeError):
+            self.client.post('/openfarmplanner/api/beds/', {
+                'name': 'Halb', 'field': self.field.id, 'length_m': 5, 'width_m': 1.2,
+                'layout': {'x': 18, 'y': 36},
+            }, format='json')
+        self.assertFalse(Bed.objects.filter(name='Halb').exists())
+
+    def test_a_placement_is_not_changed_by_an_update(self):
+        response = self.client.patch(f'/openfarmplanner/api/beds/{self.bed.id}/', {
+            'layout': {'x': 1, 'y': 2},
+        }, format='json')
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(BedLayout.objects.filter(bed=self.bed).exists())
+
+
 class BedBulkCreateApiTest(ProjectApiTestCase):
     """POST /beds/bulk-create/ creates a whole series of beds atomically."""
 

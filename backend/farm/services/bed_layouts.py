@@ -58,6 +58,23 @@ def create_bed_layout(bed: Bed, placement: dict, *, user_name: str) -> BedLayout
     return layout
 
 
+def create_field_layout(
+    parcel: Field, placement: dict, *, user_name: str, boundary: dict | None = None,
+) -> FieldLayout:
+    """Place a new parcel in Graphic (#1635); a first parcel may also fix the boundary origin."""
+    layout = FieldLayout.objects.create(
+        field=parcel, project=parcel.project, location=parcel.location, **placement,
+    )
+    _record_layout_revision(layout, None, user_name=user_name)
+    location = parcel.location
+    if boundary is not None and location.boundary_x is None and location.boundary_y is None:
+        previous = _serialize_instance(location)
+        location.boundary_x, location.boundary_y = boundary['x'], boundary['y']
+        location.save(update_fields=['boundary_x', 'boundary_y', 'updated_at'])
+        _record_layout_revision(location, previous, user_name=user_name)
+    return layout
+
+
 def lock_layout_parcels(project_id: int, parcel_ids: set[int]) -> QuerySet[Field]:
     """Lock parcels in a consistent order before validating or moving layouts."""
     return Field.objects.select_for_update(no_key=True).filter(

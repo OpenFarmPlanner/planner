@@ -207,7 +207,19 @@
     },
     "planCreated": "Anbauplan für „{{bed}}“ angelegt.",
     "openPlan": "Anbauplan öffnen",
-    "duplicated": "„{{name}}“ angelegt und auf einem freien Platz angeordnet."
+    "duplicated": "„{{name}}“ angelegt und auf einem freien Platz angeordnet.",
+    "draft": {
+      "newParcel": "Neue Parzelle",
+      "newBed": "Neues Beet",
+      "name": "Name",
+      "area": "Fläche: {{area}} m²",
+      "enterDimensions": "Länge und Breite eingeben, um die Fläche zu platzieren.",
+      "move": "Position verschieben",
+      "moveHint": "Rechteck ziehen oder hier Pfeiltasten drücken (mit Umschalttaste in 10-cm-Schritten).",
+      "unmeasuredParcel": "Trage zuerst Länge und Breite der Parzelle ein, um Beete maßstabsgetreu zu platzieren.",
+      "created": "„{{name}}“ angelegt.",
+      "saveError": "Die Fläche konnte nicht gespeichert werden."
+    }
   },
   "commands": {
     "showList": "Listenansicht anzeigen",

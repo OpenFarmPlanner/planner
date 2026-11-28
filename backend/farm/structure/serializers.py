@@ -149,8 +149,34 @@ class LocationSerializer(DatedGeometrySerializerMixin, serializers.ModelSerializ
         read_only_fields = ['project', 'boundary_x', 'boundary_y']
 
 
+class GraphicPlacementSerializer(serializers.Serializer):
+    """A schematic position in Graphic's stored (unrotated) frame, in world pixels."""
+
+    x = serializers.FloatField(min_value=0)
+    y = serializers.FloatField(min_value=0)
+
+    def validate(self, attrs):
+        if not all(math.isfinite(attrs[axis]) for axis in ('x', 'y')):
+            raise serializers.ValidationError('Layout coordinates must be finite.')
+        return attrs
+
+
+class BedPlacementSerializer(GraphicPlacementSerializer):
+    """A bed's position inside its parcel, and whether it runs across the parcel."""
+
+    runs_across_parcel = serializers.BooleanField(default=False)
+
+
+PLACEMENT_ON_CREATE_ONLY = (
+    'A placement is set when the area is created; move it through the layouts.'
+)
+
+
 class FieldSerializer(DatedGeometrySerializerMixin, serializers.ModelSerializer):
     location_name = serializers.CharField(source='location.name', read_only=True)
+    # Graphic creates a parcel together with its placement (#1635).
+    layout = GraphicPlacementSerializer(write_only=True, required=False)
+    location_boundary = GraphicPlacementSerializer(write_only=True, required=False)
     effective_site_conditions = serializers.SerializerMethodField(
         help_text=EFFECTIVE_SITE_CONDITIONS_HELP,
     )
@@ -202,6 +228,8 @@ class FieldSerializer(DatedGeometrySerializerMixin, serializers.ModelSerializer)
         return value
 
     def validate(self, attrs):
+        if self.instance is not None and ({'layout', 'location_boundary'} & attrs.keys()):
+            raise serializers.ValidationError({'layout': [PLACEMENT_ON_CREATE_ONLY]})
         attrs = super().validate(attrs)
         project = _resolve_active_project_from_serializer(self)
         location = attrs.get('location') or getattr(self.instance, 'location', None)
@@ -219,6 +247,8 @@ class FieldSerializer(DatedGeometrySerializerMixin, serializers.ModelSerializer)
 
 class BedSerializer(DatedGeometrySerializerMixin, serializers.ModelSerializer):
     field_name = serializers.CharField(source='field.name', read_only=True)
+    # Graphic creates a bed together with its placement in the parcel (#1635).
+    layout = BedPlacementSerializer(write_only=True, required=False)
     effective_site_conditions = serializers.SerializerMethodField(
         help_text=EFFECTIVE_SITE_CONDITIONS_HELP,
     )
@@ -270,6 +300,8 @@ class BedSerializer(DatedGeometrySerializerMixin, serializers.ModelSerializer):
         return value
 
     def validate(self, attrs):
+        if self.instance is not None and ({'layout', 'location_boundary'} & attrs.keys()):
+            raise serializers.ValidationError({'layout': [PLACEMENT_ON_CREATE_ONLY]})
         attrs = super().validate(attrs)
         project = _resolve_active_project_from_serializer(self)
         field = attrs.get('field') or getattr(self.instance, 'field', None)
@@ -288,15 +320,8 @@ class BedSerializer(DatedGeometrySerializerMixin, serializers.ModelSerializer):
 MAX_BULK_BED_COUNT = 200
 
 
-class BulkBedPlacementSerializer(serializers.Serializer):
-    x = serializers.FloatField(min_value=0)
-    y = serializers.FloatField(min_value=0)
-    runs_across_parcel = serializers.BooleanField(default=False)
-
-    def validate(self, attrs):
-        if not all(math.isfinite(attrs[axis]) for axis in ('x', 'y')):
-            raise serializers.ValidationError('Layout coordinates must be finite.')
-        return attrs
+# Bulk creation places each bed like a single creation in Graphic.
+BulkBedPlacementSerializer = BedPlacementSerializer
 
 
 class BulkBedItemSerializer(serializers.Serializer):

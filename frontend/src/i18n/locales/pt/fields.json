@@ -213,7 +213,19 @@
     },
     "planCreated": "Série para «{{bed}}» criada.",
     "openPlan": "Abrir série",
-    "duplicated": "«{{name}}» criada e colocada num espaço livre."
+    "duplicated": "«{{name}}» criada e colocada num espaço livre.",
+    "draft": {
+      "newParcel": "Nova parcela",
+      "newBed": "Novo canteiro",
+      "name": "Nome",
+      "area": "Área: {{area}} m²",
+      "enterDimensions": "Introduza o comprimento e a largura para posicionar a área.",
+      "move": "Mover posição",
+      "moveHint": "Arraste o retângulo ou prima aqui as setas (com Shift em passos de 10 cm).",
+      "unmeasuredParcel": "Introduza primeiro o comprimento e a largura da parcela para posicionar os canteiros à escala.",
+      "created": "«{{name}}» criada.",
+      "saveError": "Não foi possível guardar a área."
+    }
   },
   "commands": {
     "showList": "Mostrar vista de lista",
