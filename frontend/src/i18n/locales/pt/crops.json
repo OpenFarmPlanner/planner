@@ -642,7 +642,11 @@
       "countUpdated_many": "{{count}} séries atualizadas",
       "undo": "Anular esta ação",
       "geometryChange": "Medidas de {{name}} alteradas",
-      "areaRetirement": "Desativação de {{name}} a partir da época {{season}}"
+      "areaRetirement": "Desativação de {{name}} a partir da época {{season}}",
+      "areaRemoval": "{{name}} removida",
+      "areaRemovalMany_one": "{{formatted}} área de cultivo removida",
+      "areaRemovalMany_many": "{{formatted}} áreas de cultivo removidas",
+      "areaRemovalMany_other": "{{formatted}} áreas de cultivo removidas"
     },
     "import": {
       "colorInheritRequiresVariety": "Apenas as variedades aceitam o valor inherit na coluna de cor.",

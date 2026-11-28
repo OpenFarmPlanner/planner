@@ -1,0 +1,188 @@
+"""Checked removal of one or several growing areas from Graphic (#1637)."""
+from datetime import date, timedelta
+from decimal import Decimal
+from uuid import uuid4
+
+from farm.models import (
+    BatchOperation,
+    Bed,
+    BedLayout,
+    Crop,
+    Field,
+    GrowingAreaGeometryVersion,
+    Location,
+    PlantingPlan,
+    Project,
+    Season,
+)
+from farm.services.growing_area_geometry import resolve_geometry
+from farm.tests.api_base import ProjectApiTestCase
+
+Version = GrowingAreaGeometryVersion
+PREVIEW_URL = '/openfarmplanner/api/growing-area-removal/preview/'
+CONFIRM_URL = '/openfarmplanner/api/growing-area-removal/confirm/'
+NEXT_YEAR = date.today().year + 1
+
+
+class AreaRemovalTestCase(ProjectApiTestCase):
+    def setUp(self):
+        super().setUp()
+        self.next_season = Season.objects.create(
+            project=self.project, start_date=date(NEXT_YEAR, 1, 1),
+            end_date=date(NEXT_YEAR, 12, 31),
+        )
+        self.crop_ = Crop.objects.create(
+            name='Salat', project=self.project, growth_duration_days=60, harvest_duration_days=10,
+        )
+        self.other = Bed.objects.create(
+            name='Zweitbeet', field=self.field, project=self.project, length_m=4, width_m=1,
+        )
+
+    def plan(self, bed: Bed, start: date, end: date) -> PlantingPlan:
+        return PlantingPlan.objects.create(
+            project=self.project, crop=self.crop_, bed=bed, planting_date=start,
+            harvest_date=end - timedelta(days=5), harvest_end_date=end,
+            area_usage_sqm=Decimal('2'),
+        )
+
+    def preview(self, kind: str, ids: list[int], season: Season | None = None):
+        body = {'kind': kind, 'ids': ids, 'season': (season or self.next_season).pk}
+        return self.client.post(PREVIEW_URL, body, format='json')
+
+    def confirm(self, preview, request_id=None):
+        return self.client.post(CONFIRM_URL, {
+            'token': preview.data['token'], 'request_id': str(request_id or uuid4()),
+        }, format='json')
+
+    def undo(self):
+        batch = BatchOperation.objects.get(
+            project=self.project, operation_type=BatchOperation.TYPE_AREA_REMOVAL,
+        )
+        return self.client.post(f'/openfarmplanner/api/history/batch/{batch.pk}/revert/')
+
+
+class UnusedAreaRemovalTest(AreaRemovalTestCase):
+    def test_several_unused_beds_are_deleted_and_undo_restores_ids_layouts_and_geometry(self):
+        BedLayout.objects.create(
+            bed=self.bed, location=self.location, project=self.project, x=12, y=34,
+        )
+        versions_before = sorted(Version.objects.filter(
+            project=self.project, bed__in=[self.bed, self.other],
+        ).values_list('pk', 'bed_id', 'effective_from'))
+        preview = self.preview('bed', [self.bed.pk, self.other.pk])
+        self.assertEqual(preview.status_code, 200, preview.data)
+        self.assertTrue(preview.data['can_confirm'])
+        outcomes = [item['outcome'] for item in preview.data['targets']]
+        self.assertEqual(outcomes, ['delete', 'delete'])
+
+        response = self.confirm(preview)
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertFalse(Bed.objects.filter(pk__in=[self.bed.pk, self.other.pk]).exists())
+        self.assertEqual(response.data['count'], 2)
+        self.assertEqual(
+            response.data['batch_id'],
+            BatchOperation.objects.get(operation_type=BatchOperation.TYPE_AREA_REMOVAL).pk,
+        )
+
+        undo = self.undo()
+        self.assertEqual(undo.status_code, 200, undo.data)
+        self.assertEqual(Bed.objects.filter(pk__in=[self.bed.pk, self.other.pk]).count(), 2)
+        layout = BedLayout.objects.get(bed_id=self.bed.pk)
+        self.assertEqual((layout.x, layout.y), (12, 34))
+        versions_after = sorted(Version.objects.filter(
+            project=self.project, bed_id__in=[self.bed.pk, self.other.pk],
+        ).values_list('pk', 'bed_id', 'effective_from'))
+        self.assertEqual(versions_after, versions_before)
+
+    def test_an_unused_parcel_takes_its_beds_and_comes_back_with_them(self):
+        preview = self.preview('field', [self.field.pk])
+        target = preview.data['targets'][0]
+        self.assertEqual(target['outcome'], 'delete')
+        self.assertEqual(target['descendants'], {'field': 0, 'bed': 2})
+        self.assertEqual(self.confirm(preview).status_code, 200)
+        self.assertFalse(Field.objects.filter(pk=self.field.pk).exists())
+        self.assertEqual(self.undo().status_code, 200)
+        self.assertEqual(Bed.objects.filter(field_id=self.field.pk).count(), 2)
+        self.assertEqual(self.undo().status_code, 409)
+
+    def test_the_last_location_is_never_removed(self):
+        Location.objects.filter(project=self.project).exclude(pk=self.location.pk).delete()
+        preview = self.preview('location', [self.location.pk])
+        self.assertFalse(preview.data['can_confirm'])
+        self.assertIsNone(preview.data['token'])
+        self.assertIn('area_last_location', [item['code'] for item in preview.data['conflicts']])
+
+
+class UsedAreaRemovalTest(AreaRemovalTestCase):
+    def test_a_used_bed_is_retired_from_the_season_and_undo_makes_it_available(self):
+        self.plan(self.bed, date(NEXT_YEAR - 1, 5, 1), date(NEXT_YEAR - 1, 8, 1))
+        preview = self.preview('bed', [self.bed.pk])
+        self.assertEqual(preview.data['targets'][0]['outcome'], 'retire')
+        self.assertEqual(preview.data['targets'][0]['effective_from'], date(NEXT_YEAR, 1, 1))
+        self.assertEqual(self.confirm(preview).status_code, 200)
+        self.assertTrue(Bed.objects.filter(pk=self.bed.pk).exists())
+        later = resolve_geometry(self.project, date(NEXT_YEAR, 3, 1), beds=[self.bed.pk])
+        self.assertEqual(later.get('bed', self.bed.pk).status, 'retired')
+
+        self.assertEqual(self.undo().status_code, 200)
+        later = resolve_geometry(self.project, date(NEXT_YEAR, 3, 1), beds=[self.bed.pk])
+        self.assertEqual(later.get('bed', self.bed.pk).status, 'active')
+
+    def test_a_mixed_set_deletes_unused_and_retires_used_beds_in_one_undoable_step(self):
+        self.plan(self.bed, date(NEXT_YEAR - 1, 5, 1), date(NEXT_YEAR - 1, 8, 1))
+        preview = self.preview('bed', [self.other.pk, self.bed.pk])
+        outcomes = [item['outcome'] for item in preview.data['targets']]
+        self.assertEqual(outcomes, ['delete', 'retire'])
+        self.assertEqual(self.confirm(preview).status_code, 200)
+        self.assertFalse(Bed.objects.filter(pk=self.other.pk).exists())
+        removals = BatchOperation.objects.filter(
+            operation_type=BatchOperation.TYPE_AREA_REMOVAL,
+        )
+        self.assertEqual(removals.count(), 1)
+
+        self.assertEqual(self.undo().status_code, 200)
+        self.assertTrue(Bed.objects.filter(pk=self.other.pk).exists())
+        later = resolve_geometry(
+            self.project, date(NEXT_YEAR, 3, 1), beds=[self.bed.pk, self.other.pk],
+        )
+        self.assertEqual(later.get('bed', self.bed.pk).status, 'active')
+        self.assertEqual(later.get('bed', self.other.pk).status, 'active')
+        self.assertEqual(self.undo().status_code, 409)
+
+    def test_one_blocked_target_blocks_the_whole_set(self):
+        self.plan(self.bed, date(NEXT_YEAR, 4, 1), date(NEXT_YEAR, 7, 1))
+        preview = self.preview('bed', [self.other.pk, self.bed.pk])
+        self.assertFalse(preview.data['can_confirm'])
+        self.assertEqual(
+            {item['area_id'] for item in preview.data['conflicts']}, {self.bed.pk},
+        )
+        self.assertTrue(Bed.objects.filter(pk=self.other.pk).exists())
+
+
+class RemovalContractTest(AreaRemovalTestCase):
+    def test_a_change_after_the_preview_needs_a_fresh_check(self):
+        preview = self.preview('bed', [self.other.pk])
+        self.plan(self.other, date(NEXT_YEAR - 1, 5, 1), date(NEXT_YEAR - 1, 8, 1))
+        response = self.confirm(preview)
+        self.assertEqual(response.status_code, 409, response.data)
+        self.assertEqual(response.data['code'], 'geometry_preview_stale')
+        self.assertTrue(Bed.objects.filter(pk=self.other.pk).exists())
+
+    def test_the_same_request_id_replays_the_receipt(self):
+        preview = self.preview('bed', [self.other.pk])
+        request_id = uuid4()
+        first = self.confirm(preview, request_id)
+        again = self.confirm(preview, request_id)
+        self.assertEqual(again.status_code, 200, again.data)
+        self.assertEqual(again.data, first.data)
+
+    def test_targets_are_validated_and_project_scoped(self):
+        foreign = Project.objects.create(name='Fremd', slug='fremd')
+        foreign_location = Location.objects.create(name='Fremd', project=foreign)
+        foreign_bed = Bed.objects.create(
+            name='Fremdbeet', project=foreign,
+            field=Field.objects.create(name='Fremd', location=foreign_location, project=foreign),
+        )
+        self.assertEqual(self.preview('bed', [foreign_bed.pk]).status_code, 404)
+        self.assertEqual(self.preview('bed', [self.bed.pk, self.bed.pk]).status_code, 409)
+        self.assertEqual(self.preview('plant', [self.bed.pk]).status_code, 400)

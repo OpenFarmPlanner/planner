@@ -528,5 +528,33 @@
     "retired": "Retirada",
     "not_yet_available": "Aún no creada",
     "unavailableForPlan": "Esta superficie de cultivo no está disponible en la fecha de plantación."
+  },
+  "removal": {
+    "title": "¿Quitar «{{name}}»?",
+    "titleMany_one": "¿Quitar {{formatted}} superficie de cultivo?",
+    "titleMany_many": "¿Quitar {{formatted}} superficies de cultivo?",
+    "titleMany_other": "¿Quitar {{formatted}} superficies de cultivo?",
+    "explanation": "Las superficies sin usar se eliminan. Las superficies con planes de cultivo o tareas conservan su historial y se retiran a partir de la temporada elegida.",
+    "deleted": "se elimina",
+    "deletedWithInside_one": "se elimina con {{formatted}} superficie que contiene",
+    "deletedWithInside_many": "se elimina con {{formatted}} superficies que contiene",
+    "deletedWithInside_other": "se elimina con {{formatted}} superficies que contiene",
+    "retired": "se retira a partir del {{date}}",
+    "retiredWithInside_one": "se retira a partir del {{date}} con {{formatted}} superficie que contiene",
+    "retiredWithInside_many": "se retira a partir del {{date}} con {{formatted}} superficies que contiene",
+    "retiredWithInside_other": "se retira a partir del {{date}} con {{formatted}} superficies que contiene",
+    "more_one": "y {{formatted}} más",
+    "more_many": "y {{formatted}} más",
+    "more_other": "y {{formatted}} más",
+    "confirm": "Quitar",
+    "saved": "«{{name}}» quitada.",
+    "savedMany_one": "{{formatted}} superficie de cultivo quitada.",
+    "savedMany_many": "{{formatted}} superficies de cultivo quitadas.",
+    "savedMany_other": "{{formatted}} superficies de cultivo quitadas.",
+    "undone": "Se deshizo la eliminación.",
+    "undoFailed": "Ya no se puede deshacer porque las superficies han cambiado desde entonces.",
+    "findings": {
+      "area_last_location": "El proyecto conserva al menos una ubicación."
+    }
   }
 }

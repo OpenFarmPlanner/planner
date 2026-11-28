@@ -708,6 +708,8 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
             fullscreenWorkspaceControls={fullscreenWorkspaceControls}
             onFullscreenChange={setGraphicFullscreen}
             canEditIndividualPlants={Boolean(activeProjectMembership)}
+            canEditAreas={Boolean(activeProjectMembership)}
+            bedDefaults={bedDefaults}
             requestedIndividualPlan={requestedIndividualPlan}
             editRequestedIndividualPlan={editRequestedIndividualPlan}
             individualCreationTarget={individualCreationTarget}

@@ -1317,6 +1317,36 @@ export interface GeometryFinding {
   [detail: string]: unknown;
 }
 
+/** One target of a growing-area removal (#1637): deleted when unused, else retired. */
+export interface AreaRemovalTarget {
+  id: number;
+  name: string;
+  outcome: 'delete' | 'retire';
+  /** Deleted parcels and beds below a deleted area, or the retired descendants' total. */
+  descendants: { field?: number; bed?: number; total?: number };
+  effective_from: string | null;
+  conflicts: GeometryFinding[];
+}
+
+export interface AreaRemovalPreview {
+  kind: GrowingAreaKind;
+  season: number | null;
+  season_label: string;
+  targets: AreaRemovalTarget[];
+  conflicts: GeometryFinding[];
+  can_confirm: boolean;
+  token: string | null;
+}
+
+export interface AreaRemovalReceipt {
+  kind: GrowingAreaKind;
+  name: string;
+  count: number;
+  targets: Array<{ id: number; name: string; outcome: 'delete' | 'retire' }>;
+  season_label: string;
+  batch_id: number;
+}
+
 export interface GeometryChangePreview {
   kind: GrowingAreaKind;
   id: number;

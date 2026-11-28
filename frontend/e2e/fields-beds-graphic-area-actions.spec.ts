@@ -1,0 +1,156 @@
+import { expect, test, type Page } from '@playwright/test';
+import { apiRequest, loginWithDeterministicProject } from './utils';
+
+// Graphic's parcel and bed menus offer the List's actions from one shared
+// definition (#1637); creation keeps the user in Graphic.
+
+test.use({ serviceWorkers: 'block' });
+
+const LOCATION = 'Aktionshof';
+const PARCEL = 'Aktionsparzelle';
+
+async function openGraphic(page: Page, locationId: number) {
+  await page.goto('/app/fields-beds');
+  const layouts = page.waitForResponse(response => response.url().endsWith(`/locations/${locationId}/layouts/`));
+  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
+  await page.getByRole('option', { name: LOCATION, exact: true }).click();
+  await layouts;
+  await page.waitForLoadState('networkidle');
+}
+
+const menuLabels = (page: Page, name: string) => page.getByRole('menu', { name })
+  .getByRole('menuitem').allTextContents();
+
+test('parcel and bed menus share the List actions and create beds without leaving Graphic', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphic-area-actions', { loginAsAdmin: true });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: LOCATION });
+  const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    name: PARCEL, location: location.id, length_m: 20, width_m: 10,
+  });
+  const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+    name: 'Aktionsbeet', field: field.id, length_m: 5, width_m: 1.2,
+  });
+  await openGraphic(page, location.id);
+
+  const parcelTarget = page.locator(`[data-graphical-object-target="field:${field.id}"]`);
+  await parcelTarget.press('Shift+F10');
+  const parcelMenu = await menuLabels(page, PARCEL);
+  expect(parcelMenu[0]).toBe('Parzellendetails');
+  expect(parcelMenu).toContain('Auf Auswahl zoomen');
+  expect(parcelMenu.indexOf('Mehrere Beete anlegen')).toBeGreaterThan(parcelMenu.indexOf('Auf Auswahl zoomen'));
+  // List-only clipboard actions stay in the List.
+  expect(parcelMenu.join(' ')).not.toMatch(/Zeile kopieren|Tabelle kopieren/);
+  await page.keyboard.press('Escape');
+  await expect(parcelTarget).toBeFocused();
+
+  const bedTarget = page.locator(`[data-graphical-object-target="bed:${bed.id}"]`);
+  await bedTarget.press('Shift+F10');
+  const bedMenu = await menuLabels(page, 'Aktionsbeet');
+  expect(bedMenu.slice(0, 2)).toEqual(['Beetdetails', 'Auf Auswahl zoomen']);
+  await page.keyboard.press('Escape');
+
+  const url = page.url();
+  await parcelTarget.press('Shift+F10');
+  await page.getByRole('menu', { name: PARCEL }).getByRole('menuitem', { name: 'Mehrere Beete anlegen' }).click();
+  const dialog = page.getByRole('dialog', { name: `Mehrere Beete anlegen in ${PARCEL}` });
+  await dialog.getByRole('spinbutton', { name: 'Anzahl Beete' }).fill('2');
+  await dialog.getByRole('button', { name: '2 Beete anlegen' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('[data-graphical-object-target^="bed:"]')).toHaveCount(3);
+  expect(page.url()).toBe(url);
+  await expect(page.getByRole('region', { name: `Standort: ${LOCATION}`, exact: true })).toBeVisible();
+  const beds = await apiRequest<{ results: Array<{ field: number }> }>(page, 'GET', `/beds/?field=${field.id}`);
+  expect(beds.results.filter(item => item.field === field.id)).toHaveLength(3);
+});
+
+test('removes an unused bed with Delete and undoes it, and retires a used bed from the season', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphic-area-removal', { loginAsAdmin: true });
+  const year = new Date().getFullYear();
+  const current = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+    start_date: `${year}-01-01`, end_date: `${year}-12-31`,
+  });
+  const later = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+    start_date: `${year + 1}-01-01`, end_date: `${year + 1}-12-31`,
+  });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: LOCATION });
+  const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    name: PARCEL, location: location.id, length_m: 20, width_m: 10,
+  });
+  const unused = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+    name: 'Leeres Beet', field: field.id, length_m: 5, width_m: 1.2,
+  });
+  const used = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+    name: 'Genutztes Beet', field: field.id, length_m: 5, width_m: 1.2,
+  });
+  await apiRequest(page, 'POST', '/planting-plans/', { bed: used.id, season: current.id });
+  await page.goto('/app/fields-beds');
+  await page.evaluate((id) => {
+    localStorage.setItem(`activeSeasonId:${localStorage.getItem('activeProjectId')}`, String(id));
+  }, later.id);
+  await openGraphic(page, location.id);
+
+  const unusedTarget = page.locator(`[data-graphical-object-target="bed:${unused.id}"]`);
+  await unusedTarget.press('Delete');
+  const removal = page.getByRole('dialog', { name: '„Leeres Beet“ entfernen?' });
+  await expect(removal).toContainText('Leeres Beet · wird gelöscht');
+  await removal.getByRole('button', { name: 'Entfernen', exact: true }).click();
+  await expect(removal).toBeHidden();
+  await expect(unusedTarget).toHaveCount(0);
+  await page.getByRole('button', { name: 'Rückgängig' }).click();
+  await expect(page.getByText('Entfernen rückgängig gemacht.')).toBeVisible();
+  await expect(unusedTarget).toHaveCount(1);
+
+  const usedTarget = page.locator(`[data-graphical-object-target="bed:${used.id}"]`);
+  await usedTarget.press('Shift+F10');
+  await page.getByRole('menu', { name: 'Genutztes Beet' }).getByRole('menuitem', { name: 'Löschen' }).click();
+  const retirement = page.getByRole('dialog', { name: '„Genutztes Beet“ entfernen?' });
+  await expect(retirement).toContainText(`Genutztes Beet · wird ab 1.1.${year + 1} stillgelegt`);
+  await retirement.getByRole('button', { name: 'Entfernen', exact: true }).click();
+  await expect(retirement).toBeHidden();
+  await expect(page.getByText(`Genutztes Beet ab Saison ${year + 1} stillgelegt`)).toBeVisible();
+  const saved = await apiRequest<{ id: number }>(page, 'GET', `/beds/${used.id}/`);
+  expect(saved.id).toBe(used.id);
+});
+
+test('selects beds of one kind with Shift and removes them together with one Undo', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphic-area-multi-removal', { loginAsAdmin: true });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: LOCATION });
+  const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    name: PARCEL, location: location.id, length_m: 20, width_m: 10,
+  });
+  const beds = [];
+  for (const name of ['Beet Nord', 'Beet Mitte', 'Beet Süd']) {
+    beds.push(await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+      name, field: field.id, length_m: 5, width_m: 1.2,
+    }));
+  }
+  await openGraphic(page, location.id);
+  const target = (id: number, kind = 'bed') => page.locator(`[data-graphical-object-target="${kind}:${id}"]`);
+  await target(beds[0].id).press('Shift+Enter');
+  await target(beds[1].id).press('Shift+Enter');
+  // A parcel would make the batch ambiguous; it is not added.
+  await target(field.id, 'field').press('Shift+Enter');
+  const bar = page.getByTestId('graphical-area-selection');
+  await expect(bar.getByRole('status')).toHaveText('2 Anbauflächen ausgewählt');
+  await expect(target(beds[0].id)).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('graphical-object-preview')).toHaveCount(0);
+
+  await bar.getByRole('button', { name: 'Flächen entfernen' }).click();
+  const removal = page.getByRole('dialog', { name: '2 Anbauflächen entfernen?' });
+  await expect(removal.getByRole('listitem')).toHaveCount(2);
+  await removal.getByRole('button', { name: 'Entfernen', exact: true }).click();
+  await expect(removal).toBeHidden();
+  await expect(page.getByText('2 Anbauflächen entfernt.')).toBeVisible();
+  await expect(target(beds[0].id)).toHaveCount(0);
+  await expect(target(beds[1].id)).toHaveCount(0);
+  await expect(target(beds[2].id)).toHaveCount(1);
+  await expect(bar).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Rückgängig' }).click();
+  await expect(target(beds[0].id)).toHaveCount(1);
+  await expect(target(beds[1].id)).toHaveCount(1);
+});

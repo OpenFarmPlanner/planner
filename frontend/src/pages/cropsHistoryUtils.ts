@@ -430,6 +430,11 @@ function batchBaseText(
   if (operationType === 'crop_bulk_undelete') {
     return t('bulkDelete.recoveredCount', { count: Number(context.restored_count ?? 0) });
   }
+  if (operationType === 'area_removal') {
+    const count = Number(context.count ?? 1);
+    return count > 1 ? t('history.batch.areaRemovalMany', { count, formatted: String(count) })
+      : t('history.batch.areaRemoval', { name: String(context.name ?? '') });
+  }
   if (operationType === 'geometry_change' && context.action === 'retirement') {
     return t('history.batch.areaRetirement', {
       name: String(context.name ?? ''), season: String(context.season_label ?? ''),

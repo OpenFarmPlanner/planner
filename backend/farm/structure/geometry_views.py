@@ -24,6 +24,7 @@ from farm.history import _current_actor_label
 from farm.history.project_restore import ensure_project_checkpoint
 from farm.models import Bed, Field, GrowingAreaGeometryVersion
 from farm.project_context import get_active_project_or_400, resolve_season_id_from_request
+from farm.services.area_removal import MAX_TARGETS, confirm_area_removal, preview_area_removal
 from farm.services.geometry_changes import (
     ACTION_CORRECTION,
     ACTION_PHYSICAL_CHANGE,
@@ -347,6 +348,57 @@ class GrowingAreaGeometryConfirmView(APIView):
         ensure_project_checkpoint(project, user_name=_current_actor_label(request))
         try:
             result = confirm_geometry_change(
+                project, serializer.validated_data['token'],
+                serializer.validated_data['request_id'],
+                user_id=request.user.pk, actor_label=_current_actor_label(request),
+            )
+        except GeometryChangeConflict as error:
+            return _conflict_response(error)
+        return Response(result)
+
+
+class AreaRemovalSerializer(serializers.Serializer):
+    kind = serializers.ChoiceField(choices=['location', 'field', 'bed'])
+    ids = serializers.ListField(
+        child=serializers.IntegerField(min_value=1), min_length=1, max_length=MAX_TARGETS,
+    )
+    season = serializers.IntegerField(min_value=1, required=False, allow_null=True)
+
+
+class GrowingAreaRemovalPreviewView(APIView):
+    """POST areas of one kind; reports which are deleted and which retired (#1637)."""
+
+    def post(self, request: Request) -> Response:
+        project = get_active_project_or_400(request)
+        serializer = AreaRemovalSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        season = None
+        if data.get('season'):
+            season = project_season(project, data['season'])
+            if season is None:
+                return _conflict_response(
+                    GeometryChangeConflict('invalid_geometry_season', 'The season does not exist.'),
+                )
+        try:
+            preview = preview_area_removal(
+                project, data['kind'], data['ids'], season, user_id=request.user.pk,
+            )
+        except GeometryChangeConflict as error:
+            return _conflict_response(error)
+        return Response(preview)
+
+
+class GrowingAreaRemovalConfirmView(APIView):
+    """POST a removal preview token and request ID to remove exactly those areas."""
+
+    def post(self, request: Request) -> Response:
+        project = get_active_project_or_400(request)
+        serializer = GeometryConfirmSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        ensure_project_checkpoint(project, user_name=_current_actor_label(request))
+        try:
+            result = confirm_area_removal(
                 project, serializer.validated_data['token'],
                 serializer.validated_data['request_id'],
                 user_id=request.user.pk, actor_label=_current_actor_label(request),

@@ -528,5 +528,33 @@
     "retired": "Dismessa",
     "not_yet_available": "Non ancora creata",
     "unavailableForPlan": "Questa superficie coltivata non è disponibile alla data di impianto."
+  },
+  "removal": {
+    "title": "Rimuovere «{{name}}»?",
+    "titleMany_one": "Rimuovere {{formatted}} superficie coltivata?",
+    "titleMany_many": "Rimuovere {{formatted}} superfici coltivate?",
+    "titleMany_other": "Rimuovere {{formatted}} superfici coltivate?",
+    "explanation": "Le superfici inutilizzate vengono eliminate. Quelle con piani colturali o attività mantengono la loro cronologia e vengono dismesse dalla stagione scelta.",
+    "deleted": "viene eliminata",
+    "deletedWithInside_one": "viene eliminata con {{formatted}} superficie contenuta",
+    "deletedWithInside_many": "viene eliminata con {{formatted}} superfici contenute",
+    "deletedWithInside_other": "viene eliminata con {{formatted}} superfici contenute",
+    "retired": "viene dismessa dal {{date}}",
+    "retiredWithInside_one": "viene dismessa dal {{date}} con {{formatted}} superficie contenuta",
+    "retiredWithInside_many": "viene dismessa dal {{date}} con {{formatted}} superfici contenute",
+    "retiredWithInside_other": "viene dismessa dal {{date}} con {{formatted}} superfici contenute",
+    "more_one": "e {{formatted}} altra",
+    "more_many": "e altre {{formatted}}",
+    "more_other": "e altre {{formatted}}",
+    "confirm": "Rimuovi",
+    "saved": "«{{name}}» rimossa.",
+    "savedMany_one": "{{formatted}} superficie coltivata rimossa.",
+    "savedMany_many": "{{formatted}} superfici coltivate rimosse.",
+    "savedMany_other": "{{formatted}} superfici coltivate rimosse.",
+    "undone": "Rimozione annullata.",
+    "undoFailed": "Non è più possibile annullare, perché le superfici sono state modificate nel frattempo.",
+    "findings": {
+      "area_last_location": "Il progetto mantiene almeno un sito."
+    }
   }
 }

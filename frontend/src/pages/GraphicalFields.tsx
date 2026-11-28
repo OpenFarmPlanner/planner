@@ -14,6 +14,12 @@ import { alpha } from "@mui/material/styles";
 import useEventCallback from '@mui/utils/useEventCallback';
 import type { KonvaEventObject } from "konva/lib/Node";
 import { useHierarchyData } from "../components/hierarchy/hooks/useHierarchyData";
+import { useBedOperations } from "../components/hierarchy/hooks/useBedOperations";
+import { BulkBedCreateDialog } from "../components/hierarchy/BulkBedCreateDialog";
+import { cropAPI } from "../api/api";
+import type { AreaRemovalReceipt } from "../api/types";
+import { showGlobalSnackbar } from "../utils/globalSnackbar";
+import { AreaRemovalDialog, type AreaRemovalRequest } from "../components/hierarchy/geometryChange/AreaRemovalDialog";
 import { getLocationPathSpacing } from "../components/hierarchy/utils/locationPathSpacing";
 import {
   layoutAPI,
@@ -48,7 +54,7 @@ import { getIndividualPlantLabels, groupPlantsByPlan, individualPlantObjectKey, 
   type GraphicalIndividualPlant } from "./graphicalIndividualPlants";
 import { GraphicalIndividualPlantsPanel } from "./GraphicalIndividualPlantsPanel";
 import { IndividualPlantRemovalDialog } from "./IndividualPlantRemovalDialog";
-import { GraphicalPlantSelectionBar } from "./GraphicalPlantSelectionBar";
+import { GraphicalSelectionBar } from "./GraphicalSelectionBar";
 import { GraphicalFreePlantPlacement } from "./GraphicalFreePlantPlacement";
 import { GraphicalAreaAnnotations } from './GraphicalAreaAnnotations';
 import { useGraphicalAnnotationOverlays } from './useGraphicalAnnotationOverlays';
@@ -119,6 +125,12 @@ const canvasPanOffsets = {
   up: [0, PAN_STEP], down: [0, -PAN_STEP], left: [PAN_STEP, 0], right: [-PAN_STEP, 0],
 } as const;
 
+/** Object keys look like `bed:12`; an area selection holds one kind and no plants (#1637). */
+function sameAreaKind(first: string, second: string): boolean {
+  const kind = (key: string) => key.slice(0, key.indexOf(':'));
+  return kind(first) !== 'plant' && kind(first) === kind(second);
+}
+
 function createCanvasTextMeasurer(font: string) {
   const context = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(1, 1).getContext('2d')
     : typeof CanvasRenderingContext2D !== 'undefined' ? document.createElement('canvas').getContext('2d') : null;
@@ -139,6 +151,8 @@ export default function GraphicalFields({
   onFullscreenChange,
   individualSeason,
   canEditIndividualPlants = false,
+  canEditAreas = false,
+  bedDefaults,
   requestedIndividualPlan,
   editRequestedIndividualPlan,
   individualCreationTarget,
@@ -161,7 +175,13 @@ export default function GraphicalFields({
     return { ...outline, dash: outline.dash?.map(length => length / scale), strokeScaleEnabled: false };
   };
   const internalHierarchyData = useHierarchyData(hierarchyData === undefined);
-  const { loading, error, locations, fields, beds } = hierarchyData ?? internalHierarchyData;
+  const hierarchy = hierarchyData ?? internalHierarchyData;
+  const { loading, error, locations, fields, beds } = hierarchy;
+  const { t: tHierarchy } = useTranslation(["hierarchy", "common", "crops"]);
+  const { bulkCreateBeds } = useBedOperations(hierarchy.setBeds, hierarchy.setError, tHierarchy);
+  const [bulkCreateFieldId, setBulkCreateFieldId] = useState<number | null>(null);
+  const [areaRemoval, setAreaRemoval] = useState<AreaRemovalRequest | null>(null);
+  const bulkCreateField = fields.find(field => field.id === bulkCreateFieldId) ?? null;
   const activeLocationId = locations.find(location => location.id === selectedLocationId)?.id
     ?? locations.find(location => typeof location.id === 'number' && location.id > 0)?.id ?? null;
   const individualPlants = useIndividualPlants(
@@ -240,10 +260,31 @@ export default function GraphicalFields({
     return { ...base, keys: start.includes(key) ? start.filter(item => item !== key) : [...start, key] };
   });
   const clearPlantSelection = () => setPlantSelection({ scope: selectionScope, keys: [], mode: false });
+  // Multi-selection of growing areas of one kind (#1637), for one checked removal.
+  const selectAreas = objectInteractionEnabled && canEditAreas;
+  const [areaSelection, setAreaSelection] = useState({ scope: selectionScope, keys: [] as string[], mode: false });
+  const currentAreaSelection = areaSelection.scope === selectionScope && selectAreas
+    ? areaSelection : { scope: selectionScope, keys: [] as string[], mode: false };
+  const toggleAreaSelection = (key: string, previewed: string | null = null) => setAreaSelection(value => {
+    const base = value.scope === selectionScope ? value : { scope: selectionScope, keys: [], mode: false };
+    const start = !base.keys.length && previewed && previewed !== key && sameAreaKind(previewed, key)
+      ? [previewed] : base.keys;
+    // Another kind would make the batch ambiguous, so it is not added.
+    if (start.length && !sameAreaKind(start[0], key)) return { ...base, keys: start };
+    return { ...base, keys: start.includes(key) ? start.filter(item => item !== key) : [...start, key] };
+  });
+  const clearAreaSelection = () => setAreaSelection({ scope: selectionScope, keys: [], mode: false });
   const objects = useGraphicalObjectInteraction(areaInteractionEnabled, activeLocationId, displayMode, areaZoomOnly,
     (key, additive, previewed) => {
-      if (!browseIndividualPlants || !key.startsWith('plant:') || !(additive || currentPlantSelection.mode)) return false;
-      togglePlantSelection(key, previewed);
+      if (key.startsWith('plant:')) {
+        if (!browseIndividualPlants || !(additive || currentPlantSelection.mode)) return false;
+        clearAreaSelection();
+        togglePlantSelection(key, previewed);
+        return true;
+      }
+      if (!selectAreas || !(additive || currentAreaSelection.mode || currentAreaSelection.keys.length)) return false;
+      clearPlantSelection();
+      toggleAreaSelection(key, previewed);
       return true;
     });
   const selectedBedId = objects.selection?.startsWith('bed:') ? Number(objects.selection.slice(4)) : null;
@@ -621,6 +662,16 @@ export default function GraphicalFields({
   // Selected plants that are no longer shown (other date, location or display mode) drop out.
   const selectedPlantKeys = useMemo(() => new Set(currentPlantSelection.keys.filter(key => plantObjects.has(key))),
     [currentPlantSelection.keys, plantObjects]);
+  const selectedAreaKeys = useMemo(() => new Set(currentAreaSelection.keys.filter(key => areaObjects.has(key))),
+    [currentAreaSelection.keys, areaObjects]);
+  const requestAreaSelectionRemoval = () => {
+    const selected = [...selectedAreaKeys].flatMap(key => areaObjects.get(key) ?? []);
+    if (!selected.length) return;
+    setAreaRemoval({
+      kind: selected[0].type, targets: selected.map(object => ({ id: object.id, name: object.name })),
+      season: activeSeasonId ?? null,
+    });
+  };
   const requestPlantRemoval = (plant?: GraphicalIndividualPlant) => {
     const selected = [...selectedPlantKeys].flatMap(key => plantObjects.get(key) ?? []);
     setRemovingPlants(selected.length ? selected : plant ? [plant] : []);
@@ -634,7 +685,44 @@ export default function GraphicalFields({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [currentPlantSelection.keys.length, currentPlantSelection.mode, removingPlants.length, selectionScope]);
+  useEffect(() => {
+    if (!currentAreaSelection.keys.length && !currentAreaSelection.mode) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || areaRemoval) return;
+      setAreaSelection({ scope: selectionScope, keys: [], mode: false });
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [areaRemoval, currentAreaSelection.keys.length, currentAreaSelection.mode, selectionScope]);
   const closeObjectOverlays = objects.close;
+  // Removal stays in Graphic (#1637): refresh the hierarchy and layouts in place, keep the camera.
+  const refreshAreas = () => {
+    void hierarchy.fetchData({ showLoading: false });
+    setLayoutAttempt(attempt => attempt + 1);
+  };
+  const finishAreaRemoval = (receipt: AreaRemovalReceipt) => {
+    closeObjectOverlays();
+    clearAreaSelection();
+    refreshAreas();
+    showGlobalSnackbar({
+      severity: 'success',
+      message: receipt.count > 1 ? tHierarchy('removal.savedMany', {
+        count: receipt.count, formatted: formatLocalizedNumber(receipt.count, getActiveFormattingLocale()),
+      }) : receipt.targets[0]?.outcome === 'retire'
+        ? tHierarchy('crops:history.batch.areaRetirement', { name: receipt.name, season: receipt.season_label })
+        : tHierarchy('removal.saved', { name: receipt.name }),
+      actionLabel: tHierarchy('common:actions.undo'),
+      onAction: async () => {
+        try {
+          await cropAPI.revertBatch(receipt.batch_id);
+          showGlobalSnackbar({ severity: 'success', message: tHierarchy('removal.undone') });
+        } catch {
+          showGlobalSnackbar({ severity: 'error', message: tHierarchy('removal.undoFailed') });
+        }
+        refreshAreas();
+      },
+    });
+  };
   const activePlantKey = objects.menu?.key.startsWith('plant:') ? objects.menu.key : selectedPlantKey;
   useEffect(() => {
     if (activePlantKey && !objectModel.has(activePlantKey)) queueMicrotask(closeObjectOverlays);
@@ -1800,6 +1888,12 @@ export default function GraphicalFields({
                       {highlight && <Rect {...highlight} listening={false} cornerRadius={3} strokeWidth={3}
                         strokeScaleEnabled={false} stroke={theme.palette.success.dark}
                         data-testid="graphical-object-highlight" />}
+                      {[...selectedAreaKeys].map(key => {
+                        const rect = areaObjects.get(key)?.rect;
+                        return rect && <Rect key={`selected-${key}`} {...rect} listening={false} cornerRadius={3}
+                          strokeWidth={3} strokeScaleEnabled={false} stroke={theme.palette.primary.main} dash={[6, 4]}
+                          data-testid="graphical-area-selection-highlight" />;
+                      })}
                       <GraphicalSnapGuides guides={activeGuides} scale={viewport.scale} />
                       {activePlantGuide && <GraphicalPlantDistanceGuide guide={activePlantGuide} scale={viewport.scale} />}
                     </Layer>
@@ -1830,14 +1924,29 @@ export default function GraphicalFields({
                     )}
                   />
                   {browseIndividualPlants && (currentPlantSelection.mode || selectedPlantKeys.size > 0) && (
-                    <GraphicalPlantSelectionBar count={selectedPlantKeys.size} onClear={clearPlantSelection}
+                    <GraphicalSelectionBar texts="individualPlants.selection" testId="individual-plant-selection"
+                      count={selectedPlantKeys.size} onClear={clearPlantSelection}
                       onRemove={individualPlants.canEdit ? () => requestPlantRemoval() : undefined} />
+                  )}
+                  {selectAreas && (currentAreaSelection.mode || selectedAreaKeys.size > 0) && (
+                    <GraphicalSelectionBar texts="graphical.areaSelection" testId="graphical-area-selection"
+                      count={selectedAreaKeys.size} onClear={clearAreaSelection} onRemove={requestAreaSelectionRemoval} />
                   )}
                   {areaInteractionEnabled && <GraphicalObjectOverlays interaction={objects} objects={objectModel}
                     viewport={viewport} stageWidth={stageWidth} stageHeight={stageHeight} root={activeCanvasRef}
                     openDetails={details} onOpenCrop={onOpenIndividualCrop} onFocusObject={focusArea} onZoomObject={zoomToArea}
                     zoomOnly={areaZoomOnly}
                     canEditPlant={canEditPlant} onEditPlant={editPlant}
+                    areaActionHandlers={canEditAreas ? object => (object.type === 'field'
+                      ? { bulkCreateBeds: () => setBulkCreateFieldId(object.id) } : {}) : undefined}
+                    areaMultiSelect={selectAreas ? {
+                      active: currentAreaSelection.mode, selected: selectedAreaKeys,
+                      toggle: key => { clearPlantSelection(); toggleAreaSelection(key); },
+                      start: key => { clearPlantSelection(); setAreaSelection({ scope: selectionScope, keys: [key], mode: true }); },
+                    } : undefined}
+                    onRemoveArea={canEditAreas ? object => setAreaRemoval({
+                      kind: object.type, targets: [{ id: object.id, name: object.name }], season: activeSeasonId ?? null,
+                    }) : undefined}
                     onRemovePlant={individualPlants.canEdit ? requestPlantRemoval : undefined}
                     plantMultiSelect={browseIndividualPlants ? {
                       active: currentPlantSelection.mode, selected: selectedPlantKeys,
@@ -1861,6 +1970,25 @@ export default function GraphicalFields({
                     } : undefined}
                     seasonId={activeSeasonId} canComplete={canCompleteTasks} showLocationLabel={showFallbackLocationLabel} />}
                 </Box>
+                {bulkCreateField?.location === locationId && (
+                  // Mounted per opening so its defaults follow the parcel's beds at that moment.
+                  <BulkBedCreateDialog key={bulkCreateField.id} open field={bulkCreateField}
+                    fieldBeds={beds.filter(bed => bed.field === bulkCreateField.id)} layoutBeds={beds}
+                    location={location} rotation={rotationByLocation[locationId] ?? DEFAULT_GRAPHICAL_ROTATION}
+                    bedDefaults={bedDefaults} onClose={() => setBulkCreateFieldId(null)}
+                    onCreate={async payload => {
+                      await bulkCreateBeds(payload);
+                      setBulkCreateFieldId(null);
+                      // The new beds carry their placements; reload the layouts in place.
+                      setLayoutAttempt(attempt => attempt + 1);
+                    }} />
+                )}
+                {areaRemoval && (
+                  <AreaRemovalDialog request={areaRemoval} onDone={receipt => {
+                    setAreaRemoval(null);
+                    if (receipt) finishAreaRemoval(receipt);
+                  }} />
+                )}
                 {removingPlants.length > 0 && (
                   <IndividualPlantRemovalDialog plants={removingPlants} onCancel={() => setRemovingPlants([])}
                     onConfirm={mode => {

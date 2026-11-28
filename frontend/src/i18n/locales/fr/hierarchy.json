@@ -528,5 +528,33 @@
     "retired": "Désaffectée",
     "not_yet_available": "Pas encore créée",
     "unavailableForPlan": "Cette surface de culture n’est pas disponible à la date de plantation."
+  },
+  "removal": {
+    "title": "Retirer « {{name}} » ?",
+    "titleMany_one": "Retirer {{formatted}} surface de culture ?",
+    "titleMany_many": "Retirer {{formatted}} surfaces de culture ?",
+    "titleMany_other": "Retirer {{formatted}} surfaces de culture ?",
+    "explanation": "Les surfaces inutilisées sont supprimées. Les surfaces avec des séries ou des tâches conservent leur historique et sont désaffectées à partir de la saison choisie.",
+    "deleted": "sera supprimée",
+    "deletedWithInside_one": "sera supprimée avec {{formatted}} surface qu’elle contient",
+    "deletedWithInside_many": "sera supprimée avec {{formatted}} surfaces qu’elle contient",
+    "deletedWithInside_other": "sera supprimée avec {{formatted}} surfaces qu’elle contient",
+    "retired": "sera désaffectée à partir du {{date}}",
+    "retiredWithInside_one": "sera désaffectée à partir du {{date}} avec {{formatted}} surface qu’elle contient",
+    "retiredWithInside_many": "sera désaffectée à partir du {{date}} avec {{formatted}} surfaces qu’elle contient",
+    "retiredWithInside_other": "sera désaffectée à partir du {{date}} avec {{formatted}} surfaces qu’elle contient",
+    "more_one": "et {{formatted}} autre",
+    "more_many": "et {{formatted}} autres",
+    "more_other": "et {{formatted}} autres",
+    "confirm": "Retirer",
+    "saved": "« {{name}} » retirée.",
+    "savedMany_one": "{{formatted}} surface de culture retirée.",
+    "savedMany_many": "{{formatted}} surfaces de culture retirées.",
+    "savedMany_other": "{{formatted}} surfaces de culture retirées.",
+    "undone": "Retrait annulé.",
+    "undoFailed": "L’annulation n’est plus possible, car les surfaces ont été modifiées entre-temps.",
+    "findings": {
+      "area_last_location": "Le projet conserve au moins un site."
+    }
   }
 }
