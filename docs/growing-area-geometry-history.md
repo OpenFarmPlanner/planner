@@ -60,7 +60,7 @@ Delivery of [#1634](https://github.com/OpenFarmPlanner/planner/issues/1634) foll
 | Retire from season | used (or any) | Preview/confirm `retirement`; offered on delete. |
 | Delete | unused only | Ordinary delete; removes the setup record. |
 | Remove in Graphic | one or several of one kind | Preview/confirm removal (`/api/growing-area-removal/`): unused areas are deleted with their subtree, used ones retired from the season; all or nothing, one batch (#1637). |
-| Undo | geometry change, retirement or removal | Checked inverse from version history; a removal restores deleted rows with their IDs, layouts and dated geometry. |
+| Undo | geometry change, retirement or removal | Checked inverse from version history, once per operation; a removal restores deleted rows with their IDs, layouts and dated geometry. |
 
 **Remaining blockers.** These stay unavailable:
 
