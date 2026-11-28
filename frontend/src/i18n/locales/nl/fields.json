@@ -195,7 +195,16 @@
     },
     "location": "Locatie",
     "parentField": "Perceel",
-    "area": "Oppervlakte"
+    "area": "Oppervlakte",
+    "areaSelection": {
+      "label": "Selectie van teeltoppervlakken",
+      "count_one": "{{formatted}} teeltoppervlak geselecteerd",
+      "count_other": "{{formatted}} teeltoppervlakken geselecteerd",
+      "hint": "Tik of klik op oppervlakken van hetzelfde soort om ze te selecteren",
+      "remove": "Oppervlakken verwijderen",
+      "clear": "Selectie wissen",
+      "start": "Meerdere selecteren"
+    }
   },
   "commands": {
     "showList": "Lijstweergave tonen",

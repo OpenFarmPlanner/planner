@@ -195,7 +195,16 @@
     },
     "location": "Standort",
     "parentField": "Parzelle",
-    "area": "Fläche"
+    "area": "Fläche",
+    "areaSelection": {
+      "label": "Auswahl von Anbauflächen",
+      "count_one": "{{formatted}} Anbaufläche ausgewählt",
+      "count_other": "{{formatted}} Anbauflächen ausgewählt",
+      "hint": "Flächen derselben Art antippen oder anklicken, um sie auszuwählen",
+      "remove": "Flächen entfernen",
+      "clear": "Auswahl aufheben",
+      "start": "Mehrere auswählen"
+    }
   },
   "commands": {
     "showList": "Listenansicht anzeigen",

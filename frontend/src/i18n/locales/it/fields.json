@@ -200,7 +200,17 @@
     },
     "location": "Sito",
     "parentField": "Appezzamento",
-    "area": "Superficie"
+    "area": "Superficie",
+    "areaSelection": {
+      "label": "Selezione di superfici coltivate",
+      "count_one": "{{formatted}} superficie coltivata selezionata",
+      "count_many": "{{formatted}} superfici coltivate selezionate",
+      "count_other": "{{formatted}} superfici coltivate selezionate",
+      "hint": "Tocca o fai clic su superfici dello stesso tipo per selezionarle",
+      "remove": "Rimuovi superfici",
+      "clear": "Annulla selezione",
+      "start": "Selezionane diverse"
+    }
   },
   "commands": {
     "showList": "Mostra vista elenco",

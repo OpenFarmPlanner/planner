@@ -200,7 +200,17 @@
     },
     "location": "Ubicación",
     "parentField": "Parcela",
-    "area": "Superficie"
+    "area": "Superficie",
+    "areaSelection": {
+      "label": "Selección de superficies de cultivo",
+      "count_one": "{{formatted}} superficie de cultivo seleccionada",
+      "count_many": "{{formatted}} superficies de cultivo seleccionadas",
+      "count_other": "{{formatted}} superficies de cultivo seleccionadas",
+      "hint": "Toca o haz clic en superficies del mismo tipo para seleccionarlas",
+      "remove": "Quitar superficies",
+      "clear": "Borrar selección",
+      "start": "Seleccionar varias"
+    }
   },
   "commands": {
     "showList": "Mostrar vista de lista",

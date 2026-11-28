@@ -200,7 +200,17 @@
     },
     "location": "Exploração",
     "parentField": "Parcela",
-    "area": "Área"
+    "area": "Área",
+    "areaSelection": {
+      "label": "Seleção de áreas de cultivo",
+      "count_one": "{{formatted}} área de cultivo selecionada",
+      "count_many": "{{formatted}} áreas de cultivo selecionadas",
+      "count_other": "{{formatted}} áreas de cultivo selecionadas",
+      "hint": "Toque ou clique em áreas do mesmo tipo para as selecionar",
+      "remove": "Remover áreas",
+      "clear": "Limpar seleção",
+      "start": "Selecionar várias"
+    }
   },
   "commands": {
     "showList": "Mostrar vista de lista",

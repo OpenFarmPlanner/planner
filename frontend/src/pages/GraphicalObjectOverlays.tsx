@@ -102,6 +102,13 @@ interface OverlayProps {
   areaActionHandlers?: (object: GraphicalAreaObject) => GrowingAreaActionHandlers;
   /** Starts the checked removal of an area (#1637); absent for read-only access. */
   onRemoveArea?: (object: GraphicalAreaObject) => void;
+  /** Multi-selection of areas of one kind: Shift+click or Shift+Enter, or any click while active. */
+  areaMultiSelect?: {
+    active: boolean;
+    selected: ReadonlySet<string>;
+    toggle: (key: string) => void;
+    start: (key: string) => void;
+  };
   canEditPlant: (plant: GraphicalIndividualPlant) => boolean;
   onEditPlant: (plant: GraphicalIndividualPlant, action: IndividualPlacementAction) => void;
   /** Starts the validated removal of the selected plant; absent for read-only access. */
@@ -161,7 +168,7 @@ const objectTargetsSx = {
 
 export function GraphicalObjectOverlays({
   interaction, objects, viewport, stageWidth, stageHeight, root, openDetails, onOpenCrop, onStartIndividualPlan,
-  areaActionHandlers, onRemoveArea, canEditPlant, onEditPlant, onRemovePlant, plantMultiSelect, onFocusObject, onZoomObject, zoomOnly, bedTasks, plantTasks, cropPreview, cropReference, hoverLayerData, seasonId,
+  areaActionHandlers, onRemoveArea, areaMultiSelect, canEditPlant, onEditPlant, onRemovePlant, plantMultiSelect, onFocusObject, onZoomObject, zoomOnly, bedTasks, plantTasks, cropPreview, cropReference, hoverLayerData, seasonId,
   canComplete, showLocationLabel,
 }: OverlayProps) {
   const { t, i18n } = useTranslation(['fields', 'hierarchy', 'common', 'dashboard', 'plantingPlans']);
@@ -379,7 +386,8 @@ export function GraphicalObjectOverlays({
         const rect = object.rect ? projectViewportRect(object.rect, viewport) : null;
         const visibleLabel = object.type === 'location' && showLocationLabel;
         const active = selection?.key === object.key || menuObject?.key === object.key
-          || Boolean(object.type === 'plant' && plantMultiSelect?.selected.has(object.key));
+          || Boolean(object.type === 'plant' && plantMultiSelect?.selected.has(object.key))
+          || Boolean(object.type !== 'plant' && areaMultiSelect?.selected.has(object.key));
         const x = visibleLabel ? 12 : Math.max(0, Math.min(stageWidth - 36, rect?.x ?? 12));
         const y = visibleLabel ? 50 : Math.max(36, Math.min(stageHeight - 36, rect?.y ?? 50));
         return (
@@ -414,6 +422,11 @@ export function GraphicalObjectOverlays({
               if (object.type === 'plant' && plantMultiSelect
                 && (plantMultiSelect.active || event.shiftKey || plantMultiSelect.selected.size > 0)) {
                 plantMultiSelect.toggle(object.key);
+                return;
+              }
+              if (object.type !== 'plant' && areaMultiSelect && !visibleLabel
+                && (areaMultiSelect.active || event.shiftKey || areaMultiSelect.selected.size > 0)) {
+                areaMultiSelect.toggle(object.key);
                 return;
               }
               keyboardPreview.current = event.currentTarget;
@@ -557,6 +570,10 @@ export function GraphicalObjectOverlays({
                     {t('individualPlants.placePending')}</Button>
                 )}
               </Stack>
+            )}
+            {areaMultiSelect && selection.type !== 'plant' && (
+              <Button size="small" onClick={() => { areaMultiSelect.start(selection.key); close(); }}
+                sx={{ alignSelf: 'flex-start', minHeight: 44 }}>{t('graphical.areaSelection.start')}</Button>
             )}
             {onStartIndividualPlan && selection.type !== 'plant' && (
               <Button size="small" onClick={() => onStartIndividualPlan(selection)}

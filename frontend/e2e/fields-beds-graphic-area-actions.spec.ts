@@ -114,3 +114,43 @@ test('removes an unused bed with Delete and undoes it, and retires a used bed fr
   const saved = await apiRequest<{ id: number }>(page, 'GET', `/beds/${used.id}/`);
   expect(saved.id).toBe(used.id);
 });
+
+test('selects beds of one kind with Shift and removes them together with one Undo', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphic-area-multi-removal', { loginAsAdmin: true });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: LOCATION });
+  const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    name: PARCEL, location: location.id, length_m: 20, width_m: 10,
+  });
+  const beds = [];
+  for (const name of ['Beet Nord', 'Beet Mitte', 'Beet Süd']) {
+    beds.push(await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+      name, field: field.id, length_m: 5, width_m: 1.2,
+    }));
+  }
+  await openGraphic(page, location.id);
+  const target = (id: number, kind = 'bed') => page.locator(`[data-graphical-object-target="${kind}:${id}"]`);
+  await target(beds[0].id).press('Shift+Enter');
+  await target(beds[1].id).press('Shift+Enter');
+  // A parcel would make the batch ambiguous; it is not added.
+  await target(field.id, 'field').press('Shift+Enter');
+  const bar = page.getByTestId('graphical-area-selection');
+  await expect(bar.getByRole('status')).toHaveText('2 Anbauflächen ausgewählt');
+  await expect(target(beds[0].id)).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('graphical-object-preview')).toHaveCount(0);
+
+  await bar.getByRole('button', { name: 'Flächen entfernen' }).click();
+  const removal = page.getByRole('dialog', { name: '2 Anbauflächen entfernen?' });
+  await expect(removal.getByRole('listitem')).toHaveCount(2);
+  await removal.getByRole('button', { name: 'Entfernen', exact: true }).click();
+  await expect(removal).toBeHidden();
+  await expect(page.getByText('2 Anbauflächen entfernt.')).toBeVisible();
+  await expect(target(beds[0].id)).toHaveCount(0);
+  await expect(target(beds[1].id)).toHaveCount(0);
+  await expect(target(beds[2].id)).toHaveCount(1);
+  await expect(bar).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Rückgängig' }).click();
+  await expect(target(beds[0].id)).toHaveCount(1);
+  await expect(target(beds[1].id)).toHaveCount(1);
+});

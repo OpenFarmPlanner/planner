@@ -195,7 +195,16 @@
     },
     "location": "Location",
     "parentField": "Field",
-    "area": "Area"
+    "area": "Area",
+    "areaSelection": {
+      "label": "Growing area selection",
+      "count_one": "{{formatted}} growing area selected",
+      "count_other": "{{formatted}} growing areas selected",
+      "hint": "Tap or click areas of the same kind to select them",
+      "remove": "Remove areas",
+      "clear": "Clear selection",
+      "start": "Select several"
+    }
   },
   "commands": {
     "showList": "Show list view",

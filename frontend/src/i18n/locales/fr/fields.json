@@ -200,7 +200,17 @@
     },
     "location": "Site",
     "parentField": "Parcelle",
-    "area": "Surface"
+    "area": "Surface",
+    "areaSelection": {
+      "label": "Sélection de surfaces de culture",
+      "count_one": "{{formatted}} surface de culture sélectionnée",
+      "count_many": "{{formatted}} surfaces de culture sélectionnées",
+      "count_other": "{{formatted}} surfaces de culture sélectionnées",
+      "hint": "Touchez ou cliquez des surfaces du même type pour les sélectionner",
+      "remove": "Retirer les surfaces",
+      "clear": "Effacer la sélection",
+      "start": "En sélectionner plusieurs"
+    }
   },
   "commands": {
     "showList": "Afficher la vue liste",
