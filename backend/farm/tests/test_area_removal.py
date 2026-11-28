@@ -103,6 +103,7 @@ class UnusedAreaRemovalTest(AreaRemovalTestCase):
         self.assertFalse(Field.objects.filter(pk=self.field.pk).exists())
         self.assertEqual(self.undo().status_code, 200)
         self.assertEqual(Bed.objects.filter(field_id=self.field.pk).count(), 2)
+        self.assertEqual(self.undo().status_code, 409)
 
     def test_the_last_location_is_never_removed(self):
         Location.objects.filter(project=self.project).exclude(pk=self.location.pk).delete()

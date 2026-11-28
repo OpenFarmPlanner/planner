@@ -339,9 +339,14 @@ def undo_area_removal(project: Project, batch: BatchOperation, *, actor_label: s
     """Restore deleted areas with their geometry and make retired ones available again."""
     from farm.history.restore import revert_batch_operation
 
+    if batch.reverted_at is not None:
+        raise GeometryChangeConflict('geometry_undo_done', 'This removal was already undone.')
     context = batch.context
     with transaction.atomic():
         lock_crop_project(project.pk)
+        batch.refresh_from_db(fields=['reverted_at'])
+        if batch.reverted_at is not None:
+            raise GeometryChangeConflict('geometry_undo_done', 'This removal was already undone.')
         retired = _checked_retirements(project, batch)
         Version.objects.filter(pk__in=context['version_ids']).delete()
         deletions = batch.revisions.filter(action=EntityRevision.ACTION_DELETED)
