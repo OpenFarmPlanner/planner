@@ -700,7 +700,6 @@ export default function GraphicalFields({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [areaRemoval, currentAreaSelection.keys.length, currentAreaSelection.mode, selectionScope]);
   const closeObjectOverlays = objects.close;
-  // Removal stays in Graphic (#1637): refresh the hierarchy and layouts in place, keep the camera.
   // A duplicate is placed beside the existing areas, never over them; selecting
   // it once the layout has reloaded shows where it went (#1637).
   const revealedDuplicate = useRef<string | null>(null);
@@ -740,6 +739,7 @@ export default function GraphicalFields({
       // duplicateBed already reported the error.
     }
   };
+  // Removal stays in Graphic (#1637): refresh the hierarchy and layouts in place, keep the camera.
   const refreshAreas = () => {
     void hierarchy.fetchData({ showLoading: false });
     setLayoutAttempt(attempt => attempt + 1);
