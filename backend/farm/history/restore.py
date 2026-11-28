@@ -715,7 +715,9 @@ def _batch_revert_rows(
     return to_delete, to_write
 
 
-def revert_batch_operation(project: Project, batch, *, user_name: str = '') -> None:
+def revert_batch_operation(
+    project: Project, batch, *, user_name: str = '', revisions=None,
+):
     """Undo a whole `BatchOperation`: every entity it touched goes back to its
     state just before the batch. `created` entities are deleted, `deleted` ones
     recreated, `updated`/`restored` ones rolled back to the prior revision.
@@ -731,7 +733,9 @@ def revert_batch_operation(project: Project, batch, *, user_name: str = '') -> N
         record_project_checkpoint,
     )
 
-    revisions = list(batch.revisions.exclude(
+    # A caller undoing part of a batch itself (a growing-area retirement) passes
+    # only the revisions this generic revert should roll back.
+    revisions = list(revisions) if revisions is not None else list(batch.revisions.exclude(
         entity_type='project', snapshot__has_key=CHECKPOINT_KEY,
     ))
     if not revisions:
@@ -820,3 +824,4 @@ def revert_batch_operation(project: Project, batch, *, user_name: str = '') -> N
             project, result,
             user_name=user_name, batch_operation=revert_batch, restore_from=current,
         )
+    return revert_batch

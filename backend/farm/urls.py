@@ -6,6 +6,8 @@ from farm.structure.geometry_views import (
     GrowingAreaGeometryPreviewView,
     GrowingAreaGeometryTimelineView,
     GrowingAreaGeometryView,
+    GrowingAreaRemovalConfirmView,
+    GrowingAreaRemovalPreviewView,
 )
 from farm.structure.parcel_rotation import ParcelRotationGroupViewSet
 
@@ -184,6 +186,14 @@ urlpatterns = [
     path(
         'growing-area-geometry/confirm/', GrowingAreaGeometryConfirmView.as_view(),
         name='growing-area-geometry-confirm',
+    ),
+    path(
+        'growing-area-removal/preview/', GrowingAreaRemovalPreviewView.as_view(),
+        name='growing-area-removal-preview',
+    ),
+    path(
+        'growing-area-removal/confirm/', GrowingAreaRemovalConfirmView.as_view(),
+        name='growing-area-removal-confirm',
     ),
     path('projects-bootstrap/', MyProjectsView.as_view(), name='projects-bootstrap'),
     path('projects-switch/', ProjectSwitchView.as_view(), name='projects-switch'),
