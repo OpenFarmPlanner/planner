@@ -134,11 +134,20 @@ import { PlantingPlanSearchEmptyState } from "../components/planting-plans/searc
 import { getEffectiveCropValue, resolveSpacingEditCropId } from "../crops/varietyValueSource";
 import {
   getExplicitPropagationStart,
-  getPlanPropagationInfo,
   getPlanSowingSchedule,
   getPlantingDateFromSowingDate,
   PURCHASED_TRANSPLANT,
 } from "./planSowingDate";
+import {
+  areaPlanInput,
+  findPlanCrop,
+  planFormProblem,
+  plantingDateFromSowingDate,
+  plantsPerSqmOf,
+  propagationChange,
+  sowingDateDisabledReason,
+  sowingDateFromPlantingDate,
+} from "./planFormRules";
 
 import { useAreaValidationDialog, type AreaValidationDialogState } from "./useAreaValidationDialog";
 import { AreaValidationDialog } from "../components/planting-plans/AreaValidationDialog";
@@ -1512,14 +1521,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     return fallback?.label ?? "—";
   };
 
-  const getPlantsPerSqmForCrop = (cropId: string): number | null => {
-    const numericCropId = Number(cropId);
-    const crop = crops.find((item) => item.id === numericCropId);
-    if (!crop || !crop.plants_per_m2 || crop.plants_per_m2 <= 0) {
-      return null;
-    }
-    return crop.plants_per_m2;
-  };
+  const getPlantsPerSqmForCrop = (cropId: string): number | null => plantsPerSqmOf(findPlanCrop(crops, cropId));
 
   /**
    * Whether the given cell currently shows the "live-carried coupled
@@ -1641,60 +1643,14 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     setLinkedPartnerHighlight({ rowId: params.id, field: partnerField });
   };
 
-  /**
-   * Why the mobile dialog's Aussaattermin field cannot be computed for the
-   * form's current crop/cultivation_type (bought-in plants, or Anzucht
-   * without a resolvable propagation duration), independent of whether a
-   * planting date has been entered yet; null when it can.
-   */
-  const getMobileSowingDateDisabledReason = (form: MobileCreateFormState): string | null => {
-    const crop = crops.find((item) => item.id === Number(form.crop));
-    if (getExplicitPropagationStart(form, crop)) {
-      return null;
-    }
-    const propagationInfo = getPlanPropagationInfo(form, crop);
-    if (propagationInfo.isPurchasedTransplant) {
-      return t("plantingPlans:tooltips.noOwnPropagation");
-    }
-    if (propagationInfo.isPreCultivation && propagationInfo.propagationDurationDays === null) {
-      return t("plantingPlans:tooltips.missingPropagationDuration");
-    }
-    return null;
-  };
-
-  /** Recomputes the Aussaattermin text from the form's current planting date. */
-  const getMobileSowingDateFromPlantingDate = (form: MobileCreateFormState): string => {
-    const crop = crops.find((item) => item.id === Number(form.crop));
-    if (getExplicitPropagationStart(form, crop)) {
-      return form.sowing_date;
-    }
-    const plantingDateIso = toIsoDateString(parseGermanDateText(form.planting_date));
-    if (!plantingDateIso) {
-      return "";
-    }
-    const schedule = getPlanSowingSchedule({ ...form, planting_date: plantingDateIso }, crop);
-    return formatDateAsGerman(schedule?.sowingDate ?? null);
-  };
-
-  /** Recomputes the planting date from the form's current Aussaattermin text. */
-  const getMobilePlantingDateFromSowingDate = (form: MobileCreateFormState): string => {
-    const crop = crops.find((item) => item.id === Number(form.crop));
-    if (getExplicitPropagationStart(form, crop)) {
-      return form.planting_date;
-    }
-    const sowingDateIso = toIsoDateString(parseGermanDateText(form.sowing_date));
-    if (!sowingDateIso) {
-      return form.planting_date;
-    }
-    return formatDateAsGerman(getPlantingDateFromSowingDate(sowingDateIso, form, crop));
-  };
-
-  const getMobilePropagationChange = (form: MobileCreateFormState): Partial<PlantingPlan> => {
-    const crop = crops.find(item => item.id === Number(form.crop));
-    const previous = getExplicitPropagationStart(form, crop);
-    const next = previous && toIsoDateString(parseGermanDateText(form.sowing_date));
-    return next && next !== previous ? { planned_propagation_start_date: next } : {};
-  };
+  const getMobileSowingDateDisabledReason = (form: MobileCreateFormState): string | null =>
+    sowingDateDisabledReason(form, findPlanCrop(crops, form.crop), t);
+  const getMobileSowingDateFromPlantingDate = (form: MobileCreateFormState): string =>
+    sowingDateFromPlantingDate(form, findPlanCrop(crops, form.crop));
+  const getMobilePlantingDateFromSowingDate = (form: MobileCreateFormState): string =>
+    plantingDateFromSowingDate(form, findPlanCrop(crops, form.crop));
+  const getMobilePropagationChange = (form: MobileCreateFormState): Partial<PlantingPlan> =>
+    propagationChange(form, findPlanCrop(crops, form.crop));
 
   const getDisplayArea = (row: PlantingPlanRow): string => {
     if (isIndividualPlacement(row)) return "—";
@@ -2211,56 +2167,13 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
   );
 
   const validateMobileForm = (): boolean => {
-    const individual = readIndividualPlacementChoice(mobileCreateForm.bed);
-    if (!mobileCreateForm.crop || !mobileCreateForm.bed || !mobileCreateForm.planting_date) {
-      setMobileCreateError(t("plantingPlans:validation.requiredFields", {
-        fields: [
-          t("plantingPlans:columns.crop"),
-          t("plantingPlans:columns.bed"),
-          t("plantingPlans:columns.plantingDate"),
-        ].join(", "),
-      }));
-      return false;
-    }
-    if (!parseGermanDateText(mobileCreateForm.planting_date)) {
-      setMobileCreateError(t("plantingPlans:validation.plantingDateRequired"));
-      return false;
-    }
-    const crop = crops.find(item => item.id === Number(mobileCreateForm.crop));
-    if (getExplicitPropagationStart(mobileCreateForm, crop) && !parseGermanDateText(mobileCreateForm.sowing_date)) {
-      setMobileCreateError(t('plantingPlans:validation.requiredFields', { fields: t('plantingPlans:columns.sowingDate') }));
-      return false;
-    }
-    if (
-      seasonBounds &&
-      !isPlantingDateWithinSeason(
-        toIsoDateString(parseGermanDateText(mobileCreateForm.planting_date)),
-      )
-    ) {
-      setMobileCreateError(
-        t("plantingPlans:validation.plantingDateOutsideSeason", {
-          start: seasonBounds.startLabel,
-          end: seasonBounds.endLabel,
-        }),
-      );
-      return false;
-    }
-    if (
-      !individual && mobileCreateForm.area_m2.trim() !== "" &&
-      mobileCreateForm.area_m2.trim().toLowerCase() !== t("plantingPlans:placeholders.maxKeyword").toLowerCase() &&
-      parseLocalizedNumber(mobileCreateForm.area_m2, numberLocale) === null
-    ) {
-      setMobileCreateError(t("plantingPlans:errors.save"));
-      return false;
-    }
-    if (
-      !individual && mobileCreateForm.plants_count.trim() !== "" &&
-      parseLocalizedNumber(mobileCreateForm.plants_count, numberLocale) === null
-    ) {
-      setMobileCreateError(t("plantingPlans:errors.save"));
-      return false;
-    }
-    return true;
+    const problem = planFormProblem(
+      mobileCreateForm, findPlanCrop(crops, mobileCreateForm.crop),
+      { bounds: seasonBounds, contains: isPlantingDateWithinSeason }, numberLocale, t,
+      { individual: Boolean(readIndividualPlacementChoice(mobileCreateForm.bed)) },
+    );
+    if (problem) setMobileCreateError(problem);
+    return problem === null;
   };
 
   // Once the plan just created is in the list (first, see useCreatedPlanPin),
@@ -2325,25 +2238,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       }
       return;
     }
-    const normalizedMobileArea = mobileCreateForm.area_m2.trim().toLowerCase();
-    const maxKeyword = t("plantingPlans:placeholders.maxKeyword").toLowerCase();
-    const isMaxAreaKeyword = normalizedMobileArea === maxKeyword;
-    const hasAreaInput = mobileCreateForm.area_m2.trim() !== "" && !isMaxAreaKeyword;
-    const hasPlantsInput = mobileCreateForm.plants_count.trim() !== "";
-    const parsedArea = isMaxAreaKeyword ? null : parseLocalizedNumber(mobileCreateForm.area_m2, numberLocale);
-    const parsedPlants = parseLocalizedNumber(mobileCreateForm.plants_count, numberLocale);
-    const usePlantsInput =
-      mobileLastEditedField === "plants_count" ||
-      (!mobileLastEditedField && !hasAreaInput && hasPlantsInput);
-    let areaPayload: Partial<PlantingPlan> = {};
-    if (hasAreaInput || hasPlantsInput) {
-      areaPayload = {
-        area_input_value: usePlantsInput
-          ? parsedPlants ?? undefined
-          : parsedArea ?? undefined,
-        area_input_unit: usePlantsInput ? "PLANTS" : "M2",
-      };
-    }
+    const areaPayload = areaPlanInput(mobileCreateForm, mobileLastEditedField, numberLocale, t);
 
     const plantingDateIso = toIsoDateString(parseGermanDateText(mobileCreateForm.planting_date)) ?? mobileCreateForm.planting_date;
 
