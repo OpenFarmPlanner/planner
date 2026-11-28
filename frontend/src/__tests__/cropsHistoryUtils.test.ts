@@ -331,6 +331,15 @@ describe('getBatchSummary', () => {
     }), t)).toBe('Maße von Beet 3 geändert');
   });
 
+  it('names a growing-area removal by its area or count', () => {
+    expect(getBatchSummary(buildEntry({
+      is_batch: true, batch_operation_type: 'area_removal', batch_context: { name: 'Beet 3', count: 1 },
+    }), t)).toBe('Beet 3 entfernt');
+    expect(getBatchSummary(buildEntry({
+      is_batch: true, batch_operation_type: 'area_removal', batch_context: { name: '', count: 3 },
+    }), t)).toBe('3 Anbauflächen entfernt');
+  });
+
   it('falls back for an operation type it does not know', () => {
     expect(getBatchSummary(buildEntry({ is_batch: true, batch_operation_type: 'etwas_neues' }), t))
       .toBe('Mehrere Änderungen');

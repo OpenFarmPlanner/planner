@@ -64,3 +64,53 @@ test('parcel and bed menus share the List actions and create beds without leavin
   const beds = await apiRequest<{ results: Array<{ field: number }> }>(page, 'GET', `/beds/?field=${field.id}`);
   expect(beds.results.filter(item => item.field === field.id)).toHaveLength(3);
 });
+
+test('removes an unused bed with Delete and undoes it, and retires a used bed from the season', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphic-area-removal', { loginAsAdmin: true });
+  const year = new Date().getFullYear();
+  const current = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+    start_date: `${year}-01-01`, end_date: `${year}-12-31`,
+  });
+  const later = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+    start_date: `${year + 1}-01-01`, end_date: `${year + 1}-12-31`,
+  });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: LOCATION });
+  const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    name: PARCEL, location: location.id, length_m: 20, width_m: 10,
+  });
+  const unused = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+    name: 'Leeres Beet', field: field.id, length_m: 5, width_m: 1.2,
+  });
+  const used = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+    name: 'Genutztes Beet', field: field.id, length_m: 5, width_m: 1.2,
+  });
+  await apiRequest(page, 'POST', '/planting-plans/', { bed: used.id, season: current.id });
+  await page.goto('/app/fields-beds');
+  await page.evaluate((id) => {
+    localStorage.setItem(`activeSeasonId:${localStorage.getItem('activeProjectId')}`, String(id));
+  }, later.id);
+  await openGraphic(page, location.id);
+
+  const unusedTarget = page.locator(`[data-graphical-object-target="bed:${unused.id}"]`);
+  await unusedTarget.press('Delete');
+  const removal = page.getByRole('dialog', { name: '„Leeres Beet“ entfernen?' });
+  await expect(removal).toContainText('Leeres Beet · wird gelöscht');
+  await removal.getByRole('button', { name: 'Entfernen', exact: true }).click();
+  await expect(removal).toBeHidden();
+  await expect(unusedTarget).toHaveCount(0);
+  await page.getByRole('button', { name: 'Rückgängig' }).click();
+  await expect(page.getByText('Entfernen rückgängig gemacht.')).toBeVisible();
+  await expect(unusedTarget).toHaveCount(1);
+
+  const usedTarget = page.locator(`[data-graphical-object-target="bed:${used.id}"]`);
+  await usedTarget.press('Shift+F10');
+  await page.getByRole('menu', { name: 'Genutztes Beet' }).getByRole('menuitem', { name: 'Löschen' }).click();
+  const retirement = page.getByRole('dialog', { name: '„Genutztes Beet“ entfernen?' });
+  await expect(retirement).toContainText(`Genutztes Beet · wird ab 1.1.${year + 1} stillgelegt`);
+  await retirement.getByRole('button', { name: 'Entfernen', exact: true }).click();
+  await expect(retirement).toBeHidden();
+  await expect(page.getByText(`Genutztes Beet ab Saison ${year + 1} stillgelegt`)).toBeVisible();
+  const saved = await apiRequest<{ id: number }>(page, 'GET', `/beds/${used.id}/`);
+  expect(saved.id).toBe(used.id);
+});

@@ -628,7 +628,10 @@
       "reverted": "Wiederhergestellt: {{what}}",
       "undo": "Diese Aktion rückgängig machen",
       "geometryChange": "Maße von {{name}} geändert",
-      "areaRetirement": "{{name}} ab Saison {{season}} stillgelegt"
+      "areaRetirement": "{{name}} ab Saison {{season}} stillgelegt",
+      "areaRemoval": "{{name}} entfernt",
+      "areaRemovalMany_one": "{{formatted}} Anbaufläche entfernt",
+      "areaRemovalMany_other": "{{formatted}} Anbauflächen entfernt"
     },
     "import": {
       "colorInheritRequiresVariety": "Nur Sorten können in der Farbspalte den Wert inherit verwenden.",

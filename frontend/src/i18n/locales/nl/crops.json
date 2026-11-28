@@ -628,7 +628,10 @@
       "reverted": "Hersteld: {{what}}",
       "undo": "Deze actie ongedaan maken",
       "geometryChange": "Maten van {{name}} gewijzigd",
-      "areaRetirement": "{{name}} buiten gebruik vanaf seizoen {{season}}"
+      "areaRetirement": "{{name}} buiten gebruik vanaf seizoen {{season}}",
+      "areaRemoval": "{{name}} verwijderd",
+      "areaRemovalMany_one": "{{formatted}} teeltoppervlak verwijderd",
+      "areaRemovalMany_other": "{{formatted}} teeltoppervlakken verwijderd"
     },
     "import": {
       "colorInheritRequiresVariety": "Alleen rassen accepteren de waarde inherit in de kleurkolom.",

@@ -528,5 +528,33 @@
     "retired": "Desativada",
     "not_yet_available": "Ainda não criada",
     "unavailableForPlan": "Esta área de cultivo não está disponível na data de plantação."
+  },
+  "removal": {
+    "title": "Remover «{{name}}»?",
+    "titleMany_one": "Remover {{formatted}} área de cultivo?",
+    "titleMany_many": "Remover {{formatted}} áreas de cultivo?",
+    "titleMany_other": "Remover {{formatted}} áreas de cultivo?",
+    "explanation": "As áreas não utilizadas são eliminadas. As áreas com planos de cultivo ou tarefas mantêm o seu histórico e são desativadas a partir da época escolhida.",
+    "deleted": "é eliminada",
+    "deletedWithInside_one": "é eliminada com {{formatted}} área que contém",
+    "deletedWithInside_many": "é eliminada com {{formatted}} áreas que contém",
+    "deletedWithInside_other": "é eliminada com {{formatted}} áreas que contém",
+    "retired": "é desativada a partir de {{date}}",
+    "retiredWithInside_one": "é desativada a partir de {{date}} com {{formatted}} área que contém",
+    "retiredWithInside_many": "é desativada a partir de {{date}} com {{formatted}} áreas que contém",
+    "retiredWithInside_other": "é desativada a partir de {{date}} com {{formatted}} áreas que contém",
+    "more_one": "e mais {{formatted}}",
+    "more_many": "e mais {{formatted}}",
+    "more_other": "e mais {{formatted}}",
+    "confirm": "Remover",
+    "saved": "«{{name}}» removida.",
+    "savedMany_one": "{{formatted}} área de cultivo removida.",
+    "savedMany_many": "{{formatted}} áreas de cultivo removidas.",
+    "savedMany_other": "{{formatted}} áreas de cultivo removidas.",
+    "undone": "Remoção anulada.",
+    "undoFailed": "Já não é possível anular, porque as áreas foram entretanto alteradas.",
+    "findings": {
+      "area_last_location": "O projeto mantém pelo menos uma exploração."
+    }
   }
 }

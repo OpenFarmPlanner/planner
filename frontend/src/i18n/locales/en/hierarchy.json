@@ -500,5 +500,28 @@
     "retired": "Retired",
     "not_yet_available": "Not set up yet",
     "unavailableForPlan": "This growing area is not available on the planting date."
+  },
+  "removal": {
+    "title": "Remove “{{name}}”?",
+    "titleMany_one": "Remove {{formatted}} growing area?",
+    "titleMany_other": "Remove {{formatted}} growing areas?",
+    "explanation": "Unused areas are deleted. Areas with planting plans or tasks keep their history and are retired from the selected season.",
+    "deleted": "is deleted",
+    "deletedWithInside_one": "is deleted with {{formatted}} area inside it",
+    "deletedWithInside_other": "is deleted with {{formatted}} areas inside it",
+    "retired": "is retired from {{date}}",
+    "retiredWithInside_one": "is retired from {{date}} with {{formatted}} area inside it",
+    "retiredWithInside_other": "is retired from {{date}} with {{formatted}} areas inside it",
+    "more_one": "and {{formatted}} more",
+    "more_other": "and {{formatted}} more",
+    "confirm": "Remove",
+    "saved": "“{{name}}” removed.",
+    "savedMany_one": "{{formatted}} growing area removed.",
+    "savedMany_other": "{{formatted}} growing areas removed.",
+    "undone": "Removal undone.",
+    "undoFailed": "Undo is no longer possible because the areas have changed since.",
+    "findings": {
+      "area_last_location": "The project keeps at least one location."
+    }
   }
 }

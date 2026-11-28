@@ -642,7 +642,11 @@
       "countUpdated_many": "{{count}} serie aggiornate",
       "undo": "Annulla questa azione",
       "geometryChange": "Misure di {{name}} modificate",
-      "areaRetirement": "Dismissione di {{name}} dalla stagione {{season}}"
+      "areaRetirement": "Dismissione di {{name}} dalla stagione {{season}}",
+      "areaRemoval": "{{name}} rimossa",
+      "areaRemovalMany_one": "{{formatted}} superficie coltivata rimossa",
+      "areaRemovalMany_many": "{{formatted}} superfici coltivate rimosse",
+      "areaRemovalMany_other": "{{formatted}} superfici coltivate rimosse"
     },
     "import": {
       "colorInheritRequiresVariety": "Solo le varietà accettano il valore inherit nella colonna del colore.",

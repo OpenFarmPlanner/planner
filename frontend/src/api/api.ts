@@ -9,6 +9,9 @@ import type {
   ApiTokenCreatePayload,
   ApiTokenCreated,
   BulkBedCreatePayload,
+  AreaRemovalPreview,
+  AreaRemovalReceipt,
+  GrowingAreaKind,
   GeometryChangePreview,
   GeometryChangeRequest,
   CropLibraryToken,
@@ -505,6 +508,14 @@ export const growingAreaGeometryAPI = {
     http.post<Record<string, unknown>>('/growing-area-geometry/confirm/', {
       token, request_id: requestId,
     }),
+};
+
+/** Checked removal of one or several growing areas of one kind (#1637). */
+export const growingAreaRemovalAPI = {
+  preview: (data: { kind: GrowingAreaKind; ids: number[]; season?: number | null }) =>
+    http.post<AreaRemovalPreview>('/growing-area-removal/preview/', data),
+  confirm: (token: string, requestId: string) =>
+    http.post<AreaRemovalReceipt>('/growing-area-removal/confirm/', { token, request_id: requestId }),
 };
 
 export const harvestAPI = {

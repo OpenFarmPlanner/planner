@@ -500,5 +500,28 @@
     "retired": "Stillgelegt",
     "not_yet_available": "Noch nicht angelegt",
     "unavailableForPlan": "Diese Anbaufläche steht zum Pflanztermin nicht zur Verfügung."
+  },
+  "removal": {
+    "title": "„{{name}}“ entfernen?",
+    "titleMany_one": "{{formatted}} Anbaufläche entfernen?",
+    "titleMany_other": "{{formatted}} Anbauflächen entfernen?",
+    "explanation": "Ungenutzte Flächen werden gelöscht. Flächen mit Anbauplänen oder Aufgaben bleiben mit ihrer Geschichte erhalten und werden ab der gewählten Saison stillgelegt.",
+    "deleted": "wird gelöscht",
+    "deletedWithInside_one": "wird mit {{formatted}} enthaltenen Fläche gelöscht",
+    "deletedWithInside_other": "wird mit {{formatted}} enthaltenen Flächen gelöscht",
+    "retired": "wird ab {{date}} stillgelegt",
+    "retiredWithInside_one": "wird mit {{formatted}} enthaltenen Fläche ab {{date}} stillgelegt",
+    "retiredWithInside_other": "wird mit {{formatted}} enthaltenen Flächen ab {{date}} stillgelegt",
+    "more_one": "und {{formatted}} weitere",
+    "more_other": "und {{formatted}} weitere",
+    "confirm": "Entfernen",
+    "saved": "„{{name}}“ entfernt.",
+    "savedMany_one": "{{formatted}} Anbaufläche entfernt.",
+    "savedMany_other": "{{formatted}} Anbauflächen entfernt.",
+    "undone": "Entfernen rückgängig gemacht.",
+    "undoFailed": "Rückgängig ist nicht mehr möglich, weil die Flächen inzwischen geändert wurden.",
+    "findings": {
+      "area_last_location": "Das Projekt behält mindestens einen Standort."
+    }
   }
 }

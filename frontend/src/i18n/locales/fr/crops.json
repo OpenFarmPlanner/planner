@@ -643,7 +643,11 @@
       "reverted": "Restauré : {{what}}",
       "undo": "Annuler cette action",
       "geometryChange": "Dimensions de {{name}} modifiées",
-      "areaRetirement": "Désaffectation de {{name}} à partir de la saison {{season}}"
+      "areaRetirement": "Désaffectation de {{name}} à partir de la saison {{season}}",
+      "areaRemoval": "{{name}} retirée",
+      "areaRemovalMany_one": "{{formatted}} surface de culture retirée",
+      "areaRemovalMany_many": "{{formatted}} surfaces de culture retirées",
+      "areaRemovalMany_other": "{{formatted}} surfaces de culture retirées"
     },
     "import": {
       "colorInheritRequiresVariety": "Seules les variétés acceptent la valeur inherit dans la colonne de couleur.",

@@ -628,7 +628,10 @@
       "reverted": "Restored: {{what}}",
       "undo": "Undo this action",
       "geometryChange": "Measurements of {{name}} changed",
-      "areaRetirement": "{{name}} retired from season {{season}}"
+      "areaRetirement": "{{name}} retired from season {{season}}",
+      "areaRemoval": "{{name}} removed",
+      "areaRemovalMany_one": "{{formatted}} growing area removed",
+      "areaRemovalMany_other": "{{formatted}} growing areas removed"
     },
     "import": {
       "colorInheritRequiresVariety": "Only varieties can use inherit in the color column.",
