@@ -713,7 +713,10 @@ The List, the mobile list and Graphic's object menus build from it, so order,
 labels, icons and groups match; Graphic adds its own "Zoom to selection" after
 details and omits actions it cannot yet perform in place (adding a single
 parcel or bed waits for drawing in #1635, duplication for explicit placement).
-Clipboard actions stay List-only. In Graphic, deleting runs the checked
+"Add planting plan" on a bed opens the planting plans page's form dialog in
+Graphic (`GraphicalPlanCreateDialog`), prefilled with that bed; validation,
+area input and date rules come from `pages/planFormRules.ts`, which the
+planting plans page uses too. Clipboard actions stay List-only. In Graphic, deleting runs the checked
 removal (`AreaRemovalDialog`): the server previews per area whether it is
 deleted or retired from the selected season, the confirmation applies the
 whole set or nothing, and the success message offers Undo. The trash button

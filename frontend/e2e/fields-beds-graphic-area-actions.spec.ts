@@ -154,3 +154,46 @@ test('selects beds of one kind with Shift and removes them together with one Und
   await expect(target(beds[0].id)).toHaveCount(1);
   await expect(target(beds[1].id)).toHaveCount(1);
 });
+
+test('creates a planting plan for the exact bed from its Graphic menu without leaving Graphic', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphic-plan-create', { loginAsAdmin: true });
+  const year = new Date().getFullYear();
+  await apiRequest(page, 'POST', '/seasons/', { start_date: `${year}-01-01`, end_date: `${year}-12-31` });
+  const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+    name: 'Grafiksalat', cultivation_types: ['direct_sowing'], cultivation_type: 'direct_sowing',
+    growth_duration_days: 50, harvest_duration_days: 10,
+  });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: LOCATION });
+  const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    name: PARCEL, location: location.id, length_m: 20, width_m: 10,
+  });
+  const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+    name: 'Planbeet', field: field.id, length_m: 5, width_m: 1.2,
+  });
+  await openGraphic(page, location.id);
+  const url = page.url();
+
+  await page.locator(`[data-graphical-object-target="bed:${bed.id}"]`).press('Shift+F10');
+  await page.getByRole('menu', { name: 'Planbeet' }).getByRole('menuitem', { name: 'Anbauplan hinzufügen' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Anbauplan hinzufügen' });
+  await expect(dialog.getByRole('combobox').filter({ hasText: 'Planbeet' })).toBeVisible();
+  await dialog.getByRole('combobox').first().click();
+  await page.getByRole('option', { name: 'Grafiksalat' }).click();
+  await dialog.getByRole('combobox').filter({ hasText: /Anzucht|Vorkultur/ }).click();
+  await page.getByRole('option', { name: /Direktsaat/ }).click();
+  await dialog.getByRole('textbox', { name: 'Pflanztermin', exact: true }).fill(`15.5.${year}`);
+  await dialog.getByRole('textbox', { name: /Fläche/ }).first().fill('2');
+  const created = page.waitForResponse(response => (
+    new URL(response.url()).pathname === '/api/planting-plans/' && response.request().method() === 'POST'
+  ));
+  await dialog.getByRole('button', { name: 'Hinzufügen' }).click();
+  expect((await created).status()).toBe(201);
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText('Anbauplan für „Planbeet“ angelegt.')).toBeVisible();
+  expect(page.url()).toBe(url);
+  const plans = await apiRequest<{ results: Array<{ bed: number; crop: number }> }>(
+    page, 'GET', `/planting-plans/?bed=${bed.id}`,
+  );
+  expect(plans.results).toEqual([expect.objectContaining({ bed: bed.id, crop: crop.id })]);
+});

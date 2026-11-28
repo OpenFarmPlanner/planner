@@ -210,7 +210,9 @@
       "remove": "Remover áreas",
       "clear": "Limpar seleção",
       "start": "Selecionar várias"
-    }
+    },
+    "planCreated": "Série para «{{bed}}» criada.",
+    "openPlan": "Abrir série"
   },
   "commands": {
     "showList": "Mostrar vista de lista",

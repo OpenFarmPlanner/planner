@@ -22,6 +22,7 @@ import { resolveLocaleFromLanguage } from '../utils/numberLocalization';
 import { collectHierarchyAvailability } from '../components/planting-plans/areaHierarchySelection';
 import { BED_PATH_SEPARATOR } from '../components/planting-plans/bedPickerOptions';
 import type { SearchableSelectOption } from '../components/data-grid';
+import type { TFunction } from 'i18next';
 import { useTranslation } from '../i18n';
 import { formatCropDisplayName } from '../crops/cropDisplay';
 import { widthForHeaderTitles } from '../components/data-grid/columnHeaderWidth';
@@ -58,6 +59,15 @@ const CULTIVATION_TYPE_OPTIONS = [
     shortLabelKey: 'plantingPlans:cultivationTypes.purchasedTransplant',
   },
 ] as const;
+
+/** The localized cultivation types, shared with Graphic's plan creation (#1637). */
+export function cultivationTypeSelectOptions(t: TFunction): CultivationTypeSelectOption[] {
+  return CULTIVATION_TYPE_OPTIONS.map((option) => ({
+    value: option.value,
+    label: t(option.labelKey),
+    shortLabel: t(option.shortLabelKey),
+  }));
+}
 
 // Size dates from their visible table labels; form/export labels stay explicit.
 // German and English retain their existing widths.
@@ -213,11 +223,7 @@ export function usePlantingPlanHierarchy(shouldShowProjectRequiredState: boolean
   );
 
   const cultivationTypeOptions: CultivationTypeSelectOption[] = useMemo(
-    () => CULTIVATION_TYPE_OPTIONS.map((option) => ({
-      value: option.value,
-      label: t(option.labelKey),
-      shortLabel: t(option.shortLabelKey),
-    })),
+    () => cultivationTypeSelectOptions(t),
     [t],
   );
 

@@ -20,6 +20,7 @@ import { cropAPI } from "../api/api";
 import type { AreaRemovalReceipt } from "../api/types";
 import { showGlobalSnackbar } from "../utils/globalSnackbar";
 import { AreaRemovalDialog, type AreaRemovalRequest } from "../components/hierarchy/geometryChange/AreaRemovalDialog";
+import { GraphicalPlanCreateDialog } from "./GraphicalPlanCreateDialog";
 import { getLocationPathSpacing } from "../components/hierarchy/utils/locationPathSpacing";
 import {
   layoutAPI,
@@ -181,6 +182,7 @@ export default function GraphicalFields({
   const { bulkCreateBeds } = useBedOperations(hierarchy.setBeds, hierarchy.setError, tHierarchy);
   const [bulkCreateFieldId, setBulkCreateFieldId] = useState<number | null>(null);
   const [areaRemoval, setAreaRemoval] = useState<AreaRemovalRequest | null>(null);
+  const [planCreateBed, setPlanCreateBed] = useState<{ id: number; label: string } | null>(null);
   const bulkCreateField = fields.find(field => field.id === bulkCreateFieldId) ?? null;
   const activeLocationId = locations.find(location => location.id === selectedLocationId)?.id
     ?? locations.find(location => typeof location.id === 'number' && location.id > 0)?.id ?? null;
@@ -1938,7 +1940,10 @@ export default function GraphicalFields({
                     zoomOnly={areaZoomOnly}
                     canEditPlant={canEditPlant} onEditPlant={editPlant}
                     areaActionHandlers={canEditAreas ? object => (object.type === 'field'
-                      ? { bulkCreateBeds: () => setBulkCreateFieldId(object.id) } : {}) : undefined}
+                      ? { bulkCreateBeds: () => setBulkCreateFieldId(object.id) }
+                      : object.type === 'bed'
+                        ? { createPlantingPlan: () => setPlanCreateBed({ id: object.id, label: object.name }) } : {})
+                      : undefined}
                     areaMultiSelect={selectAreas ? {
                       active: currentAreaSelection.mode, selected: selectedAreaKeys,
                       toggle: key => { clearPlantSelection(); toggleAreaSelection(key); },
@@ -1981,6 +1986,21 @@ export default function GraphicalFields({
                       setBulkCreateFieldId(null);
                       // The new beds carry their placements; reload the layouts in place.
                       setLayoutAttempt(attempt => attempt + 1);
+                    }} />
+                )}
+                {planCreateBed && (
+                  <GraphicalPlanCreateDialog bed={planCreateBed} season={individualSeason}
+                    onClose={() => setPlanCreateBed(null)}
+                    onCreated={plan => {
+                      setPlanCreateBed(null);
+                      locationPlans.refresh();
+                      selectedPlans.refresh();
+                      showGlobalSnackbar({
+                        severity: 'success', message: t('fields:graphical.planCreated', { bed: planCreateBed.label }),
+                        ...(plan.id && onOpenIndividualPlan ? {
+                          actionLabel: t('fields:graphical.openPlan'), onAction: () => onOpenIndividualPlan(plan.id!),
+                        } : {}),
+                      });
                     }} />
                 )}
                 {areaRemoval && (

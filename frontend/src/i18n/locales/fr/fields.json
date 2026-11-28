@@ -210,7 +210,9 @@
       "remove": "Retirer les surfaces",
       "clear": "Effacer la sélection",
       "start": "En sélectionner plusieurs"
-    }
+    },
+    "planCreated": "Série pour « {{bed}} » créée.",
+    "openPlan": "Ouvrir la série"
   },
   "commands": {
     "showList": "Afficher la vue liste",

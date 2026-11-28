@@ -204,7 +204,9 @@
       "remove": "Oppervlakken verwijderen",
       "clear": "Selectie wissen",
       "start": "Meerdere selecteren"
-    }
+    },
+    "planCreated": "Teelt voor ‘{{bed}}’ aangemaakt.",
+    "openPlan": "Teelt openen"
   },
   "commands": {
     "showList": "Lijstweergave tonen",
