@@ -8,7 +8,7 @@ import {
   useTheme,
   useMediaQuery,
 } from "@mui/material";
-import { Group, Layer, Rect, Stage, type KonvaNodeEvents } from "react-konva";
+import { Group, Layer, Rect, Stage, Text, type KonvaNodeEvents } from "react-konva";
 import type Konva from "konva";
 import { alpha } from "@mui/material/styles";
 import useEventCallback from '@mui/utils/useEventCallback';
@@ -24,8 +24,10 @@ import type { AreaRemovalReceipt, Bed, Field } from "../api/types";
 import { showGlobalSnackbar } from "../utils/globalSnackbar";
 import { AreaRemovalDialog, type AreaRemovalRequest } from "../components/hierarchy/geometryChange/AreaRemovalDialog";
 import { GraphicalPlanCreateDialog } from "./GraphicalPlanCreateDialog";
-import { DRAFT_AREA_ID, withBedDraft, withFieldDraft, type AreaDraft } from "./graphicalAreaDraft";
-import { GraphicalAreaDraftPanel } from "./GraphicalAreaDraftPanel";
+import {
+  DRAFT_AREA_ID, unsavedBedPositions, unsavedFieldPositions, withBedDraft, withFieldDraft, type AreaDraft,
+} from "./graphicalAreaDraft";
+import { GraphicalAreaDraftPanel, GraphicalDrawingBanner } from "./GraphicalAreaDraftPanel";
 import { getNewBedDimensions } from "../components/hierarchy/utils/bedDimensions";
 import { getLocationPathSpacing } from "../components/hierarchy/utils/locationPathSpacing";
 import {
@@ -78,6 +80,7 @@ import {
   isRectOutsideBoundary,
   rectsOverlap,
   DEFAULT_GRAPHICAL_ROTATION,
+  isGraphicalLengthHorizontal,
   rotateRect,
   rotateRectBetweenSizes,
   turnRotation,
@@ -222,12 +225,10 @@ export default function GraphicalFields({
   >({});
   // A parcel or bed being created in Graphic (#1635), part of the layout until saved.
   const [areaDraft, setAreaDraft] = useState<AreaDraft | null>(null);
-  const [layoutFields, layoutFieldPositions] = useMemo(
-    () => withFieldDraft(fields, layoutsByField, areaDraft), [fields, layoutsByField, areaDraft],
-  );
-  const [layoutBeds, layoutBedPositions] = useMemo(
-    () => withBedDraft(beds, layoutsByBed, areaDraft), [beds, layoutsByBed, areaDraft],
-  );
+  // Drawing a parcel or bed (#1635): a rectangle between two corners opens the draft form.
+  const [drawing, setDrawing] = useState<{
+    kind: AreaDraft['kind']; locationId: number; parentId: number; start: Point | null; current: Point | null;
+  } | null>(null);
   const [boundaryOriginByLocation, setBoundaryOriginByLocation] = useState<
     Record<number, LocationBoundaryOrigin | null>
   >({});
@@ -263,7 +264,7 @@ export default function GraphicalFields({
   };
   const areaZoomOnly = globalEditMode || editableLocationId === activeLocationId;
   const areaInteractionEnabled = Boolean(activeLocationId && !loading && !error && layoutReady && !layoutFailed
-    && !individualPlants.editor.placing);
+    && !individualPlants.editor.placing && !drawing);
   const objectInteractionEnabled = areaInteractionEnabled && !areaZoomOnly;
   const browseIndividualPlants = objectInteractionEnabled && !individualPlants.editor.draft;
   // Multi-selection of individual plants (#1727): Shift+click, or taps while its mode is on.
@@ -549,6 +550,34 @@ export default function GraphicalFields({
     });
   };
 
+  // While an area is created, unsaved siblings keep their place (see unsavedFieldPositions).
+  const draftFieldLocation = areaDraft?.kind === 'field'
+    ? locations.find(location => location.id === areaDraft.locationId) : undefined;
+  const pinnedFieldPositions = useMemo(() => (draftFieldLocation ? unsavedFieldPositions(getSchematicLocationLayout(
+    draftFieldLocation, fields.filter(field => field.location === draftFieldLocation.id && field.id !== undefined),
+    layoutsByField, boundaryOriginByLocation[draftFieldLocation.id!] ?? null,
+    rotationByLocation[draftFieldLocation.id!] ?? DEFAULT_GRAPHICAL_ROTATION, stageWidth, stageHeight,
+  ), layoutsByField) : {}), [
+    draftFieldLocation, fields, layoutsByField, boundaryOriginByLocation, rotationByLocation, stageWidth, stageHeight,
+  ]);
+  const draftBedParcel = areaDraft?.kind === 'bed' ? fields.find(field => field.id === areaDraft.parentId) : undefined;
+  const draftBedLocationId = areaDraft?.kind === 'bed' ? areaDraft.locationId : null;
+  const pinnedBedPositions = useMemo(() => {
+    if (!draftBedParcel || draftBedLocationId === null) return {};
+    const rotation = rotationByLocation[draftBedLocationId] ?? DEFAULT_GRAPHICAL_ROTATION;
+    const layout = getGraphicalBedLayout(draftBedParcel, beds.filter(bed => bed.field === draftBedParcel.id),
+      layoutsByBed, rotation);
+    return unsavedBedPositions(layout, rotation, draftBedLocationId, layoutsByBed);
+  }, [draftBedParcel, draftBedLocationId, beds, layoutsByBed, rotationByLocation]);
+  const [layoutFields, layoutFieldPositions] = useMemo(
+    () => withFieldDraft(fields, { ...pinnedFieldPositions, ...layoutsByField }, areaDraft),
+    [fields, pinnedFieldPositions, layoutsByField, areaDraft],
+  );
+  const [layoutBeds, layoutBedPositions] = useMemo(
+    () => withBedDraft(beds, { ...pinnedBedPositions, ...layoutsByBed }, areaDraft),
+    [beds, pinnedBedPositions, layoutsByBed, areaDraft],
+  );
+
   const locationLayouts = useMemo(() => locations.flatMap(location => {
     if (!location.id) return [];
     return [getSchematicLocationLayout(
@@ -762,6 +791,7 @@ export default function GraphicalFields({
     objects.close();
     clearAreaSelection();
     setDraftError(null);
+    setDrawing(null);
     if (kind === 'field') {
       setAreaDraft({ kind, locationId: activeLocationId, parentId, name: '', lengthM: null, widthM: null, position: null });
       return;
@@ -779,26 +809,61 @@ export default function GraphicalFields({
     ? activeScene?.parcels.find(parcel => parcel.field.id === areaDraft.parentId) : undefined;
   const draftBlockedReason = draftParcel && !draftParcel.layout.pixelsPerMeter
     ? t('fields:graphical.draft.unmeasuredParcel') : null;
-  /** The draft's stored-frame position after moving it on screen by the given meters. */
-  const draftStoredPosition = (dxM = 0, dyM = 0): { x: number; y: number } | null => {
-    if (!areaDraft || !activeLayout || !activeScene) return null;
+  /** The draft's rectangle on screen, in canvas content coordinates (beds: within their parcel). */
+  const draftViewRect = (): PlacementRect | null => (areaDraft?.kind === 'field'
+    ? activeScene?.fieldRectsById.get(DRAFT_AREA_ID)
+    : draftParcel?.layout.bedRects.find(item => item.id === DRAFT_AREA_ID)) ?? null;
+  /** The stored-frame position of a rectangle on screen, clamped inside the draft's parent. */
+  const storedDraftPosition = (view: PlacementRect): Point | null => {
+    if (!areaDraft || !activeLayout) return null;
     const inverseRotation = ((360 - activeLayout.rotation) % 360) as GraphicalRotation;
-    const dx = dxM * FIELD_WORLD_PX_PER_METER;
-    const dy = dyM * FIELD_WORLD_PX_PER_METER;
+    let stored: PlacementRect;
     if (areaDraft.kind === 'field') {
-      const rect = activeScene.fieldRectsById.get(DRAFT_AREA_ID);
-      if (!rect) return null;
       const bounds = { width: activeLayout.contentWidth, height: activeLayout.contentHeight };
-      const moved = clampInsideParent({ x: rect.x + dx, y: rect.y + dy }, rect, bounds);
-      const stored = rotateRect({ ...rect, ...moved }, bounds, inverseRotation);
-      return { x: Math.max(0, stored.x), y: Math.max(0, stored.y) };
+      stored = rotateRect({ ...view, ...clampInsideParent(view, view, bounds) }, bounds, inverseRotation);
+    } else {
+      if (!draftParcel) return null;
+      const { usableArea, storedUsableArea } = draftParcel.layout;
+      stored = rotateRectBetweenSizes({ ...view, ...clampInsideParent(view, view, usableArea) },
+        usableArea, storedUsableArea, inverseRotation);
     }
-    const bed = draftParcel?.layout.bedRects.find(item => item.id === DRAFT_AREA_ID);
-    if (!draftParcel || !bed) return null;
-    const { usableArea, storedUsableArea } = draftParcel.layout;
-    const moved = clampInsideParent({ x: bed.x + dx, y: bed.y + dy }, bed, usableArea);
-    const stored = rotateRectBetweenSizes({ ...bed, ...moved }, usableArea, storedUsableArea, inverseRotation);
     return { x: Math.max(0, stored.x), y: Math.max(0, stored.y) };
+  };
+  /** The draft's stored-frame position after moving it on screen by the given meters. */
+  const draftStoredPosition = (dxM = 0, dyM = 0): Point | null => {
+    const view = draftViewRect();
+    return view && storedDraftPosition({
+      ...view, x: view.x + dxM * FIELD_WORLD_PX_PER_METER, y: view.y + dyM * FIELD_WORLD_PX_PER_METER,
+    });
+  };
+  /** New measurements keep the draft's visible top-left corner where it was placed or drawn. */
+  const resizeAreaDraft = (values: Pick<AreaDraft, 'name' | 'lengthM' | 'widthM'>) => {
+    const view = draftViewRect();
+    const { lengthM, widthM } = values;
+    let position = areaDraft?.position ?? null;
+    if (position && view && activeLayout && lengthM && widthM) {
+      const across = isGraphicalLengthHorizontal(activeLayout.rotation);
+      position = storedDraftPosition({
+        x: view.x, y: view.y,
+        width: (across ? lengthM : widthM) * FIELD_WORLD_PX_PER_METER,
+        height: (across ? widthM : lengthM) * FIELD_WORLD_PX_PER_METER,
+      }) ?? position;
+    }
+    setAreaDraft(draft => draft && { ...draft, ...values, position });
+  };
+  /** Saves the shown positions of unsaved siblings, so the new saved area does not repack them. */
+  const keepUnsavedSiblingsInPlace = async (draft: AreaDraft) => {
+    if (draft.kind === 'field') {
+      const fieldLayouts = Object.values(pinnedFieldPositions);
+      if (!fieldLayouts.length) return;
+      await layoutAPI.saveByLocation(draft.locationId, { field_layouts: fieldLayouts, bed_layouts: [] });
+      setLayoutsByField(previous => ({ ...pinnedFieldPositions, ...previous }));
+      return;
+    }
+    const bedLayouts = Object.values(pinnedBedPositions);
+    if (!bedLayouts.length) return;
+    await layoutAPI.saveByLocation(draft.locationId, { field_layouts: [], bed_layouts: bedLayouts });
+    setLayoutsByBed(previous => ({ ...pinnedBedPositions, ...previous }));
   };
   const saveAreaDraft = async () => {
     const position = draftStoredPosition();
@@ -807,6 +872,7 @@ export default function GraphicalFields({
     setDraftError(null);
     const values = { name: areaDraft.name.trim(), length_m: areaDraft.lengthM, width_m: areaDraft.widthM, layout: position };
     try {
+      await keepUnsavedSiblingsInPlace(areaDraft);
       const created = areaDraft.kind === 'field'
         ? (await fieldAPI.create({
           ...values, location: areaDraft.parentId,
@@ -823,6 +889,141 @@ export default function GraphicalFields({
       setDraftSaving(false);
     }
   };
+  const drawPress = useRef<Point | null>(null);
+  const startDrawing = (kind: AreaDraft['kind'], parentId: number) => {
+    if (activeLocationId === null) return;
+    const parcel = kind === 'bed' ? activeScene?.parcels.find(item => item.field.id === parentId) : undefined;
+    if (kind === 'bed' && !parcel?.layout.pixelsPerMeter) {
+      // Without measurements a parcel has no metric frame to draw in; the form explains why.
+      startAreaDraft(kind, parentId);
+      return;
+    }
+    objects.close();
+    clearAreaSelection();
+    setAreaDraft(null);
+    setDrawing({ kind, locationId: activeLocationId, parentId, start: null, current: null });
+  };
+  const drawingParcel = drawing?.kind === 'bed'
+    ? activeScene?.parcels.find(parcel => parcel.field.id === drawing.parentId) : undefined;
+  /** Where the rectangle may be drawn, in canvas content coordinates. */
+  const drawingLimit = (): PlacementRect | null => {
+    if (!drawing || !activeLayout) return null;
+    if (drawing.kind === 'field') {
+      return activeLayout.boundary ?? { x: 0, y: 0, width: activeLayout.contentWidth, height: activeLayout.contentHeight };
+    }
+    if (!drawingParcel) return null;
+    const { rect, layout } = drawingParcel;
+    return { ...layout.usableArea, x: rect.x + layout.usableArea.x, y: rect.y + layout.usableArea.y };
+  };
+  const drawingPoint = (locationId: number): Point | null => {
+    const limit = drawingLimit();
+    const pointer = stageRefs.current[locationId]?.getRelativePointerPosition();
+    if (!limit || !pointer) return null;
+    return {
+      x: Math.min(limit.x + limit.width, Math.max(limit.x, pointer.x)),
+      y: Math.min(limit.y + limit.height, Math.max(limit.y, pointer.y)),
+    };
+  };
+  const drawnRect = drawing?.start && drawing.current ? {
+    x: Math.min(drawing.start.x, drawing.current.x), y: Math.min(drawing.start.y, drawing.current.y),
+    width: Math.abs(drawing.current.x - drawing.start.x), height: Math.abs(drawing.current.y - drawing.start.y),
+  } : null;
+  const drawnMeters = drawnRect && activeLayout ? (() => {
+    const across = Math.round(drawnRect.width / FIELD_WORLD_PX_PER_METER * 10) / 10;
+    const down = Math.round(drawnRect.height / FIELD_WORLD_PX_PER_METER * 10) / 10;
+    return isGraphicalLengthHorizontal(activeLayout.rotation)
+      ? { lengthM: across, widthM: down } : { lengthM: down, widthM: across };
+  })() : null;
+  const drawnSizeLabel = drawnMeters ? (() => {
+    const format = (value: number, digits: number) =>
+      formatLocalizedNumber(value, getActiveFormattingLocale(), { maximumFractionDigits: digits });
+    return t('fields:graphical.draw.size', {
+      length: format(drawnMeters.lengthM, 1), width: format(drawnMeters.widthM, 1),
+      area: format(drawnMeters.lengthM * drawnMeters.widthM, 2),
+    });
+  })() : null;
+  const finishDrawing = () => {
+    if (!drawing || !drawnRect || !drawnMeters || !activeLayout || drawnMeters.lengthM < 0.1 || drawnMeters.widthM < 0.1) return;
+    const inverseRotation = ((360 - activeLayout.rotation) % 360) as GraphicalRotation;
+    let position: Point;
+    if (drawing.kind === 'field') {
+      const bounds = { width: activeLayout.contentWidth, height: activeLayout.contentHeight };
+      const stored = rotateRect(drawnRect, bounds, inverseRotation);
+      position = { x: Math.max(0, stored.x), y: Math.max(0, stored.y) };
+    } else {
+      if (!drawingParcel) return;
+      const { rect, layout } = drawingParcel;
+      const inside = { ...drawnRect, x: drawnRect.x - rect.x - layout.usableArea.x, y: drawnRect.y - rect.y - layout.usableArea.y };
+      const stored = rotateRectBetweenSizes(inside, layout.usableArea, layout.storedUsableArea, inverseRotation);
+      position = { x: Math.max(0, stored.x), y: Math.max(0, stored.y) };
+    }
+    const siblings = drawing.kind === 'bed' ? beds.filter(bed => bed.field === drawing.parentId) : [];
+    const lastBed = siblings.at(-1);
+    setDrawing(null);
+    setDraftError(null);
+    setAreaDraft({
+      kind: drawing.kind, locationId: drawing.locationId, parentId: drawing.parentId, position, ...drawnMeters,
+      name: lastBed ? nextFreeName(lastBed.name, siblings.map(bed => bed.name)) : '',
+    });
+  };
+  /** Stage pointer handling while drawing; true when the event belongs to the drawing. */
+  const drawPointerDown = (locationId: number, event: KonvaEventObject<MouseEvent | TouchEvent>): boolean => {
+    if (!drawing) return false;
+    if ('touches' in event.evt && event.evt.touches.length > 1) {
+      // A second finger zooms instead of drawing: the rectangle starts over.
+      drawPress.current = null;
+      setDrawing(current => current && { ...current, start: null, current: null });
+      return false;
+    }
+    if ('button' in event.evt && event.evt.button !== 0) return true;
+    const point = drawingPoint(locationId);
+    if (!point) return true;
+    drawPress.current = point;
+    // A second tap completes a two-corner rectangle; otherwise this is the first corner.
+    if (!drawing.start) setDrawing(current => current && { ...current, start: point, current: point });
+    else setDrawing(current => current && { ...current, current: point });
+    return true;
+  };
+  const drawPointerMove = (locationId: number): boolean => {
+    if (!drawing) return false;
+    // After the first corner the rectangle follows the pointer, pressed or not.
+    if (!drawing.start) return true;
+    const point = drawingPoint(locationId);
+    if (point) setDrawing(current => current && { ...current, current: point });
+    return true;
+  };
+  const drawPointerUp = (): boolean => {
+    if (!drawing) return false;
+    if (drawPress.current) finishDrawing();
+    drawPress.current = null;
+    return true;
+  };
+  /** Cancelling returns focus to the parent the creation started from. */
+  const focusCreationParent = (kind: AreaDraft['kind'], parentId: number) => {
+    const key = graphicalObjectKey(kind === 'field' ? 'location' : 'field', parentId);
+    window.setTimeout(() => activeCanvasRef.current
+      ?.querySelector<HTMLElement>(`[data-graphical-object-target="${key}"]`)?.focus({ preventScroll: true }));
+  };
+  const cancelDrawing = useEventCallback(() => {
+    if (drawing) focusCreationParent(drawing.kind, drawing.parentId);
+    drawPress.current = null;
+    setDrawing(null);
+  });
+  const cancelAreaDraft = () => {
+    if (areaDraft) focusCreationParent(areaDraft.kind, areaDraft.parentId);
+    setAreaDraft(null);
+  };
+  const isDrawing = Boolean(drawing);
+  useEffect(() => {
+    if (!isDrawing) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      cancelDrawing();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isDrawing, cancelDrawing]);
   const refreshAreas = () => {
     void hierarchy.fetchData({ showLoading: false });
     setLayoutAttempt(attempt => attempt + 1);
@@ -1109,6 +1310,11 @@ export default function GraphicalFields({
     if (!stage) {
       return;
     }
+    if (drawing && touches.length === 1) {
+      event.evt.preventDefault();
+      if (!activePinches.current.has(locationId)) drawPointerMove(locationId);
+      return;
+    }
 
     if (touches.length === 1) {
       pinchStateRef.current[locationId] = null;
@@ -1153,6 +1359,7 @@ export default function GraphicalFields({
     viewport: ViewportState,
     event: KonvaEventObject<MouseEvent>,
   ): void => {
+    if (drawPointerDown(locationId, event)) return;
     objects.beginStage(event);
     beginPanSession(locationId, viewport, event);
   };
@@ -1161,11 +1368,13 @@ export default function GraphicalFields({
     locationId: number,
     event: KonvaEventObject<MouseEvent>,
   ): void => {
+    if (drawPointerMove(locationId)) return;
     objects.moveStage(event);
     continuePanSession(locationId, event);
   };
 
   const handleStageMouseUp = (locationId: number): void => {
+    drawPointerUp();
     endPanSession(locationId);
   };
 
@@ -1175,6 +1384,7 @@ export default function GraphicalFields({
     event: KonvaEventObject<TouchEvent>,
   ): void => {
     const touches = event.evt.touches;
+    if (drawPointerDown(locationId, event)) return;
     objects.beginStage(event);
     if (touches.length === 1) {
       beginPanSession(locationId, viewport, event);
@@ -1197,7 +1407,7 @@ export default function GraphicalFields({
     snapping: DragSnapping,
   ): KonvaNodeEvents & { draggable: boolean } => {
     const isDraft = fieldId === DRAFT_AREA_ID;
-    if (!isDraft && !isLocationEditMode(locationId)) return { draggable: false };
+    if (drawing || (!isDraft && !isLocationEditMode(locationId))) return { draggable: false };
 
     // Plots stay on the workspace and, when the location has a boundary,
     // inside it; plots without a boundary keep the workspace-only clamp.
@@ -1244,7 +1454,7 @@ export default function GraphicalFields({
     snapping: DragSnapping,
   ): KonvaNodeEvents & { draggable: boolean } => {
     const isDraft = bedVm.id === DRAFT_AREA_ID;
-    if (!isDraft && !isLocationEditMode(locationId)) return { draggable: false };
+    if (drawing || (!isDraft && !isLocationEditMode(locationId))) return { draggable: false };
 
     const drag: AreaDragOptions = {
       area: bedVm,
@@ -1286,6 +1496,8 @@ export default function GraphicalFields({
   };
 
   const handleStageTouchEnd = (locationId: number, remainingTouches: number): void => {
+    if (remainingTouches === 0 && !activePinches.current.has(locationId)) drawPointerUp();
+    else if (drawing) drawPress.current = null;
     endPanSession(locationId);
     pinchStateRef.current[locationId] = null;
     // Konva can emit tap after touchend in the same event.
@@ -2038,6 +2250,16 @@ export default function GraphicalFields({
                       })}
                       <GraphicalSnapGuides guides={activeGuides} scale={viewport.scale} />
                       {activePlantGuide && <GraphicalPlantDistanceGuide guide={activePlantGuide} scale={viewport.scale} />}
+                      {drawing?.locationId === locationId && drawnRect && (
+                        <Group listening={false}>
+                          <Rect {...drawnRect} strokeWidth={2} strokeScaleEnabled={false}
+                            stroke={theme.palette.primary.main} fill={alpha(theme.palette.primary.main, 0.12)}
+                            dash={[6 / viewport.scale, 4 / viewport.scale]} data-testid="graphical-draw-rect" />
+                          {drawnSizeLabel && <Text text={drawnSizeLabel} x={drawnRect.x}
+                            y={drawnRect.y + drawnRect.height + 4 / viewport.scale} fontSize={12 / viewport.scale}
+                            fontStyle="bold" fill={theme.palette.primary.dark} />}
+                        </Group>
+                      )}
                     </Layer>
                     <GraphicalAreaAnnotations labels={annotations} viewport={viewport} />
                   </Stage>
@@ -2070,15 +2292,24 @@ export default function GraphicalFields({
                       count={selectedPlantKeys.size} onClear={clearPlantSelection}
                       onRemove={individualPlants.canEdit ? () => requestPlantRemoval() : undefined} />
                   )}
+                  {drawing?.locationId === locationId && (
+                    <GraphicalDrawingBanner
+                      title={t(drawing.kind === 'field' ? 'fields:graphical.draw.parcel' : 'fields:graphical.draw.bed', {
+                        parent: drawing.kind === 'field'
+                          ? locations.find(item => item.id === drawing.parentId)?.name ?? ''
+                          : drawingParcel?.field.name ?? '',
+                      })}
+                      sizeLabel={drawnSizeLabel} onCancel={cancelDrawing} />
+                  )}
                   {areaDraft?.locationId === locationId && (
                     <GraphicalAreaDraftPanel key={`${areaDraft.kind}-${areaDraft.parentId}`} draft={areaDraft}
                       blockedReason={draftBlockedReason} saving={draftSaving} error={draftError}
-                      onChange={values => setAreaDraft(draft => draft && { ...draft, ...values })}
+                      onChange={resizeAreaDraft}
                       onNudge={(dxM, dyM) => {
                         const position = draftStoredPosition(dxM, dyM);
                         if (position) setAreaDraft(draft => draft && { ...draft, position });
                       }}
-                      onSave={() => { void saveAreaDraft(); }} onCancel={() => setAreaDraft(null)} />
+                      onSave={() => { void saveAreaDraft(); }} onCancel={cancelAreaDraft} />
                   )}
                   {selectAreas && (currentAreaSelection.mode || selectedAreaKeys.size > 0) && (
                     <GraphicalSelectionBar texts="graphical.areaSelection" testId="graphical-area-selection"
@@ -2091,8 +2322,10 @@ export default function GraphicalFields({
                     canEditPlant={canEditPlant} onEditPlant={editPlant}
                     areaActionHandlers={canEditAreas ? object => (object.type === 'location' ? {
                       addChild: () => startAreaDraft('field', object.id),
+                      drawChild: () => startDrawing('field', object.id),
                     } : object.type === 'field' ? {
                       addChild: () => startAreaDraft('bed', object.id),
+                      drawChild: () => startDrawing('bed', object.id),
                       bulkCreateBeds: () => setBulkCreateFieldId(object.id),
                       duplicate: () => openDuplicateField(object.id),
                     } : object.type === 'bed' ? {

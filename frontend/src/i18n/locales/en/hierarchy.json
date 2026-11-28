@@ -134,7 +134,9 @@
     "duplicateShortcutHint": "Ctrl+D",
     "duplicateShortcutHintMac": "⌘D",
     "bulkCreateBeds": "Add multiple beds",
-    "duplicateField": "Duplicate field"
+    "duplicateField": "Duplicate field",
+    "drawField": "Draw plot",
+    "drawBed": "Draw bed"
   },
   "dialogs": {
     "addField": {

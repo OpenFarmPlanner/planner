@@ -5,6 +5,7 @@ import ControlPointDuplicateIcon from "@mui/icons-material/ControlPointDuplicate
 import PlaylistAddIcon from "@mui/icons-material/PlaylistAdd";
 import DeleteIcon from "@mui/icons-material/Delete";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
+import HighlightAltIcon from "@mui/icons-material/HighlightAlt";
 import { HierarchyAddIcon } from "./HierarchyAddIcon";
 import { individualPlantCreationAction } from "../../planting-plans/individualPlantActions";
 
@@ -41,6 +42,8 @@ export interface GrowingAreaActionHandlers {
   detailsCloseSheet?: boolean;
   /** "Add parcel" on a location, "Add bed" on a parcel. */
   addChild?: () => void;
+  /** "Draw parcel" / "Draw bed": Graphic's rectangle drawing (#1635). */
+  drawChild?: () => void;
   bulkCreateBeds?: () => void;
   addIndividualPlants?: () => void;
   duplicate?: () => void;
@@ -74,6 +77,11 @@ export function growingAreaActions(
     <HierarchyAddIcon interactive={false} ariaHidden />, handlers.addChild,
     { emphasized: true, shortcutHint: t("actions.addShortcutHint", HIERARCHY) },
   );
+  const drawChild = kind === "bed" ? [] : action(
+    kind === "location" ? "draw-field" : "draw-bed",
+    t(kind === "location" ? "actions.drawField" : "actions.drawBed", HIERARCHY), "create",
+    <HighlightAltIcon fontSize="small" />, handlers.drawChild,
+  );
   const individual = handlers.addIndividualPlants
     ? [individualPlantCreationAction(t, handlers.addIndividualPlants)] : [];
   const duplicate = kind === "location" ? [] : action(
@@ -84,10 +92,11 @@ export function growingAreaActions(
   );
   let create: HierarchyRowAction[];
   if (kind === "location") {
-    create = [...addChild, ...individual];
+    create = [...addChild, ...drawChild, ...individual];
   } else if (kind === "field") {
     create = [
       ...addChild,
+      ...drawChild,
       ...action("bulk-create-beds", t("actions.bulkCreateBeds", HIERARCHY), "create",
         <PlaylistAddIcon fontSize="small" />, handlers.bulkCreateBeds),
       ...individual,

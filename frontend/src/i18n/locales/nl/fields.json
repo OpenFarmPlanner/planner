@@ -219,6 +219,12 @@
       "unmeasuredParcel": "Voer eerst de lengte en breedte van het perceel in om bedden op schaal te plaatsen.",
       "created": "‘{{name}}’ aangemaakt.",
       "saveError": "Het oppervlak kon niet worden opgeslagen."
+    },
+    "draw": {
+      "parcel": "Perceel tekenen in ‘{{parent}}’",
+      "bed": "Bed tekenen in ‘{{parent}}’",
+      "hint": "Sleep of tik twee hoeken aan. Esc annuleert.",
+      "size": "{{length}} × {{width}} m ({{area}} m²)"
     }
   },
   "commands": {

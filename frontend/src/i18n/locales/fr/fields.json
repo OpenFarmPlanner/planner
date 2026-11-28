@@ -225,6 +225,12 @@
       "unmeasuredParcel": "Saisissez d’abord la longueur et la largeur de la parcelle pour placer les planches à l’échelle.",
       "created": "« {{name}} » créée.",
       "saveError": "La surface n’a pas pu être enregistrée."
+    },
+    "draw": {
+      "parcel": "Tracer une parcelle dans « {{parent}} »",
+      "bed": "Tracer une planche dans « {{parent}} »",
+      "hint": "Faites glisser ou touchez deux coins. Échap annule.",
+      "size": "{{length}} × {{width}} m ({{area}} m²)"
     }
   },
   "commands": {

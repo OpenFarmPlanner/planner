@@ -225,6 +225,12 @@
       "unmeasuredParcel": "Introduza primeiro o comprimento e a largura da parcela para posicionar os canteiros à escala.",
       "created": "«{{name}}» criada.",
       "saveError": "Não foi possível guardar a área."
+    },
+    "draw": {
+      "parcel": "Traçar uma parcela em «{{parent}}»",
+      "bed": "Traçar um canteiro em «{{parent}}»",
+      "hint": "Arraste ou toque em dois cantos. Esc cancela.",
+      "size": "{{length}} × {{width}} m ({{area}} m²)"
     }
   },
   "commands": {

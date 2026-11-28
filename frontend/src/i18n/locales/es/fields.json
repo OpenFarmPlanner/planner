@@ -225,6 +225,12 @@
       "unmeasuredParcel": "Introduce primero el largo y el ancho de la parcela para colocar los bancales a escala.",
       "created": "«{{name}}» creada.",
       "saveError": "No se pudo guardar la superficie."
+    },
+    "draw": {
+      "parcel": "Trazar una parcela en «{{parent}}»",
+      "bed": "Trazar un bancal en «{{parent}}»",
+      "hint": "Arrastra o toca dos esquinas. Esc cancela.",
+      "size": "{{length}} × {{width}} m ({{area}} m²)"
     }
   },
   "commands": {
