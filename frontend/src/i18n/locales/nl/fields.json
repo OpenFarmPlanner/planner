@@ -207,7 +207,19 @@
     },
     "planCreated": "Teelt voor ‘{{bed}}’ aangemaakt.",
     "openPlan": "Teelt openen",
-    "duplicated": "‘{{name}}’ aangemaakt en op een vrije plek geplaatst."
+    "duplicated": "‘{{name}}’ aangemaakt en op een vrije plek geplaatst.",
+    "draft": {
+      "newParcel": "Nieuw perceel",
+      "newBed": "Nieuw bed",
+      "name": "Naam",
+      "area": "Oppervlakte: {{area}} m²",
+      "enterDimensions": "Voer lengte en breedte in om het oppervlak te plaatsen.",
+      "move": "Positie verplaatsen",
+      "moveHint": "Sleep de rechthoek of druk hier op de pijltoetsen (met Shift in stappen van 10 cm).",
+      "unmeasuredParcel": "Voer eerst de lengte en breedte van het perceel in om bedden op schaal te plaatsen.",
+      "created": "‘{{name}}’ aangemaakt.",
+      "saveError": "Het oppervlak kon niet worden opgeslagen."
+    }
   },
   "commands": {
     "showList": "Lijstweergave tonen",

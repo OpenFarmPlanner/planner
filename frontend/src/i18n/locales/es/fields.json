@@ -213,7 +213,19 @@
     },
     "planCreated": "Serie para «{{bed}}» creada.",
     "openPlan": "Abrir serie",
-    "duplicated": "«{{name}}» creada y colocada en un espacio libre."
+    "duplicated": "«{{name}}» creada y colocada en un espacio libre.",
+    "draft": {
+      "newParcel": "Nueva parcela",
+      "newBed": "Nuevo bancal",
+      "name": "Nombre",
+      "area": "Superficie: {{area}} m²",
+      "enterDimensions": "Introduce el largo y el ancho para colocar la superficie.",
+      "move": "Mover posición",
+      "moveHint": "Arrastra el rectángulo o pulsa aquí las flechas (con Mayús en pasos de 10 cm).",
+      "unmeasuredParcel": "Introduce primero el largo y el ancho de la parcela para colocar los bancales a escala.",
+      "created": "«{{name}}» creada.",
+      "saveError": "No se pudo guardar la superficie."
+    }
   },
   "commands": {
     "showList": "Mostrar vista de lista",

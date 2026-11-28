@@ -213,7 +213,19 @@
     },
     "planCreated": "Serie per «{{bed}}» creata.",
     "openPlan": "Apri serie",
-    "duplicated": "«{{name}}» creata e posizionata in uno spazio libero."
+    "duplicated": "«{{name}}» creata e posizionata in uno spazio libero.",
+    "draft": {
+      "newParcel": "Nuovo appezzamento",
+      "newBed": "Nuova aiuola",
+      "name": "Nome",
+      "area": "Superficie: {{area}} m²",
+      "enterDimensions": "Inserisci lunghezza e larghezza per posizionare la superficie.",
+      "move": "Sposta posizione",
+      "moveHint": "Trascina il rettangolo o premi qui le frecce (con Maiusc a passi di 10 cm).",
+      "unmeasuredParcel": "Inserisci prima lunghezza e larghezza dell’appezzamento per posizionare le aiuole in scala.",
+      "created": "«{{name}}» creata.",
+      "saveError": "Non è stato possibile salvare la superficie."
+    }
   },
   "commands": {
     "showList": "Mostra vista elenco",

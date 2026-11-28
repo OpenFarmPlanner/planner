@@ -711,8 +711,12 @@ Growing areas define their actions once in
 plan) and deletion last, each present only when the surface passes a handler.
 The List, the mobile list and Graphic's object menus build from it, so order,
 labels, icons and groups match; Graphic adds its own "Zoom to selection" after
-details and omits actions it cannot yet perform in place (adding a single
-parcel or bed waits for drawing in #1635). Duplicating a bed or parcel keeps
+details. "Add parcel" on a location and "Add bed" on a parcel open a compact
+form in Graphic (#1635): name and exact length and width put a measured,
+dashed draft rectangle into the layout at a free spot, where it gets the same
+overlap and boundary warnings as a saved area; it is dragged or moved with the
+arrow keys and saved together with its position in one request. Beds need a
+measured parcel. Duplicating a bed or parcel keeps
 the List's options (site conditions; parcel name, beds and renaming) and
 places the copy in a free spot beside the existing areas, never over them;
 Graphic then selects the copy so its preview shows where it went.
