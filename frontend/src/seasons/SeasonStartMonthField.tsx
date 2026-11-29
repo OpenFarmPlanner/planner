@@ -7,16 +7,19 @@ const MONTH_KEYS = [
   'july', 'august', 'september', 'october', 'november', 'december',
 ];
 
-export function SeasonStartMonthField({ month, onChange, disabled }: {
+export function SeasonStartMonthField({ month, onChange, disabled, label: customLabel, size }: {
   month: number;
   onChange: (month: number) => void;
   disabled?: boolean;
+  /** Defaults to the recurring pattern's label. */
+  label?: string;
+  size?: 'small' | 'medium';
 }) {
   const { t } = useTranslation('navigation');
   const id = useId();
-  const label = t('seasonPattern.monthLabel');
+  const label = customLabel ?? t('seasonPattern.monthLabel');
   return (
-    <FormControl fullWidth disabled={disabled}>
+    <FormControl fullWidth disabled={disabled} size={size}>
       <InputLabel id={id}>{label}</InputLabel>
       <Select labelId={id} label={label} value={month} onChange={event => onChange(Number(event.target.value))}>
         {MONTH_KEYS.map((key, index) => (

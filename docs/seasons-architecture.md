@@ -779,9 +779,17 @@ decides once, at the point the concrete season is actually created.
      angelegt: …"). If either period matches a soft-deleted season it is
      resurrected and its hard-deleted planting plans are restored, same as the
      `POST /seasons/` resurrection path and the `undelete` action.
-  3. manual start date — the field is prefilled with the seamless date
-     (last season's `end_date` + 1 day, i.e. the date that closes the gap /
-     avoids the overlap completely) and stays freely editable. The end is
+  3. manual start — month-first (#1728): a start year and a start month
+     (`SeasonManualStartField`, `seasons/seasonManualStart.ts`), so the season
+     begins on the first of that month. An "exact start date" checkbox is the
+     compact exception for a start inside a month. The choice is prefilled
+     from the seamless date (last season's `end_date` + 1 day, i.e. the date
+     that closes the gap / avoids the overlap completely): a first of month
+     opens the month controls; a date inside a month (a legacy season ending
+     mid-month) opens the exact date with a note, so it is never silently
+     rounded into a gap, and the month alternative is the following month.
+     Both values are kept while switching, and the effective start drives the
+     period, residual hint and copy preview. The end is
      **not** the short transition end: `compute_manual_season_period` runs the
      season from the chosen start through the *end of the following full
      pattern period* (start 2026-09-01, pattern Jan 1 → end 2027-12-31), so it

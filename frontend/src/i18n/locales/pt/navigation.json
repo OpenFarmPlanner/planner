@@ -117,9 +117,12 @@
         },
         "transition": "Criar uma época de transição (liga-se à última época sem intervalo)",
         "transitionTwoSeasons": "Serão criadas duas épocas: a época de transição {{transitionPeriod}} e {{followupLabel}} ({{followupPeriod}}).",
-        "manual": "Definir a data de início manualmente",
+        "manual": "Escolher o início manualmente",
         "manualCaption": "A época preenche o intervalo a partir da data escolhida e prolonga-se até ao fim do período regular seguinte do padrão.",
         "manualStartLabel": "Data de início",
+        "manualMonthLabel": "Mês de início",
+        "manualExact": "Data de início exata (não no dia 1)",
+        "manualSeamlessExact": "A última época termina a {{date}}. Com a data exata, a nova época segue sem interrupção.",
         "manualPeriod": "Período: {{period}}",
         "residualClosed": {
           "gap": "O intervalo fica totalmente preenchido.",

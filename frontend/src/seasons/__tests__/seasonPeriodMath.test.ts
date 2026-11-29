@@ -38,6 +38,9 @@ describe('seasonPeriodMath', () => {
     expect(computeManualSeasonEnd('2026-09-01', 1, 1)).toBe('2027-12-31');
     expect(computeManualSeasonEnd('2026-04-15', 1, 1)).toBe('2027-12-31');
     expect(computeManualSeasonEnd('2025-05-01', 1, 9)).toBe('2026-08-31');
+    // An exact mid-month start (#1728) across the year end and into a leap year.
+    expect(computeManualSeasonEnd('2026-12-15', 1, 1)).toBe('2027-12-31');
+    expect(computeManualSeasonEnd('2027-02-15', 1, 3)).toBe('2028-02-29');
   });
 
   it('classifies gaps, overlaps and seamless joins', () => {

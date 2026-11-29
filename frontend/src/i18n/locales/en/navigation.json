@@ -117,9 +117,12 @@
         },
         "transition": "Create a transition season (joins the last season seamlessly)",
         "transitionTwoSeasons": "Two seasons will be created: transition season {{transitionPeriod}} and {{followupLabel}} ({{followupPeriod}}).",
-        "manual": "Set the start date manually",
+        "manual": "Choose the start manually",
         "manualCaption": "The season closes the gap from the chosen date and runs through the end of the following regular pattern period.",
         "manualStartLabel": "Start date",
+        "manualMonthLabel": "Start month",
+        "manualExact": "Exact start date (not on the 1st)",
+        "manualSeamlessExact": "The last season ends on {{date}}. With the exact date the new season follows it seamlessly.",
         "manualPeriod": "Period: {{period}}",
         "residualClosed": {
           "gap": "The gap is fully closed.",

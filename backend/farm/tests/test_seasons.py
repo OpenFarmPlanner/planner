@@ -154,6 +154,20 @@ class SeasonTransitionMathTest(ProjectApiTestCase):
         _, end_date = compute_manual_season_period(pattern, date(2026, 5, 1))
         self.assertEqual(end_date, date(2027, 8, 31))
 
+    def test_manual_season_period_from_an_exact_mid_month_start(self):
+        # An exact start that is not a first of month (#1728), across the year end
+        # and into a leap year; the frontend mirror is pinned to the same cases.
+        january = SeasonPattern(project=self.project, start_day=1, start_month=1)
+        self.assertEqual(
+            compute_manual_season_period(january, date(2026, 12, 15)),
+            (date(2026, 12, 15), date(2027, 12, 31)),
+        )
+        march = SeasonPattern(project=self.project, start_day=1, start_month=3)
+        self.assertEqual(
+            compute_manual_season_period(march, date(2027, 2, 15)),
+            (date(2027, 2, 15), date(2028, 2, 29)),
+        )
+
     def test_whole_year_offset_into_period_picks_the_year_that_fits(self):
         # Same calendar-year target: April plan -> the following April.
         self.assertEqual(

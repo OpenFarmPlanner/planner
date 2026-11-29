@@ -117,9 +117,12 @@
         },
         "transition": "Crea una stagione di transizione (si collega senza interruzioni all'ultima stagione)",
         "transitionTwoSeasons": "Verranno create due stagioni: stagione di transizione {{transitionPeriod}} e {{followupLabel}} ({{followupPeriod}}).",
-        "manual": "Imposta manualmente la data di inizio",
+        "manual": "Scegli manualmente l’inizio",
         "manualCaption": "La stagione chiude l'intervallo vuoto dalla data scelta e continua fino alla fine del periodo regolare successivo del modello.",
         "manualStartLabel": "Data di inizio",
+        "manualMonthLabel": "Mese di inizio",
+        "manualExact": "Data di inizio esatta (non il primo del mese)",
+        "manualSeamlessExact": "L’ultima stagione termina il {{date}}. Con la data esatta la nuova stagione segue senza interruzioni.",
         "manualPeriod": "Periodo: {{period}}",
         "residualClosed": {
           "gap": "L'intervallo vuoto viene chiuso completamente.",
