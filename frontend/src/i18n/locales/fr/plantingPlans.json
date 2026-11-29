@@ -58,7 +58,7 @@
   "tooltips": {
     "coupledFields": "Surface occupée : liée au nombre de plants. Toute modification met automatiquement à jour l'autre valeur.",
     "areaAutoMax": "Vide ou « max » utilise automatiquement la surface restante maximale disponible.",
-    "plantsFromSpacing": "Le nombre de plants et la surface occupée s’ajustent ensemble.",
+    "plantsFromSpacing": "Estimé à partir de la surface (≈), calculé à partir des rangs ou compté individuellement, selon le mode de planification. Pour une estimation par la surface, le nombre et la surface s’ajustent ensemble.",
     "calculatedHarvestStartDate": "Calculé automatiquement à partir de la date de plantation et de la durée de culture. Pour les cultures vivaces avec une période de récolte, les dates correspondent à la saison sélectionnée.",
     "calculatedHarvestEndDate": "Calculé automatiquement à partir du début de récolte et de la durée de récolte de la culture. Pour les cultures vivaces avec une période de récolte, les dates correspondent à la saison sélectionnée.",
     "missingGrowthDuration": "Calcul impossible, car aucune durée de culture n'est indiquée pour cette culture.",
@@ -640,5 +640,54 @@
       "continues": "Pousse avant, pendant et après cette saison.",
       "ends": "A démarré avant cette saison et se termine pendant celle-ci."
     }
+  },
+  "rows": {
+    "title": "Nombre de plants",
+    "method": "Calcul",
+    "methods": {
+      "area": "Estimation par la surface",
+      "rows": "Rangs"
+    },
+    "layout": "Rangs",
+    "layoutValue": "{{rows}} × {{length}} m",
+    "rowMetres": "Longueur totale des rangs",
+    "metres": "{{value}} m",
+    "centimetres": "{{value}} cm",
+    "inRowSpacing": "Espacement sur le rang",
+    "rowSpacing": "Espacement entre les rangs",
+    "fromCrop": "De la culture",
+    "fromCropValue": "De la culture : {{value}}",
+    "ownValue": "Pour ce plan de culture",
+    "plants": "Plants",
+    "estimate": "≈ {{value}}",
+    "missing": {
+      "inRowSpacing": "Manquant : espacement sur le rang",
+      "rowLength": "Manquant : longueur de rang"
+    },
+    "add": "Définir les rangs",
+    "edit": "Modifier les rangs",
+    "remove": "Supprimer les rangs",
+    "fields": {
+      "rowCount": "Nombre de rangs",
+      "rowLength": "Longueur de rang (m)",
+      "inRowSpacing": "Espacement sur le rang (cm)",
+      "rowSpacing": "Espacement entre les rangs (cm)"
+    },
+    "required": "Nécessaire pour le nombre de plants",
+    "invalid": {
+      "rowCount": "Nombre entier à partir de 1",
+      "positive": "Valeur supérieure à 0"
+    },
+    "previewMetres": "{{value}} m de rangs",
+    "previewPlants_one": "{{formatted}} plant",
+    "previewPlants_many": "{{formatted}} plants",
+    "previewPlants_other": "{{formatted}} plants",
+    "previewPrevious": "auparavant {{value}}",
+    "removeTitle": "Supprimer les rangs ?",
+    "removeMessage": "Le nombre de plants sera de nouveau estimé à partir de la surface : ≈ {{estimate}} au lieu de {{current}}.",
+    "removeMessageNoEstimate": "Le nombre de plants sera de nouveau estimé à partir de la surface. Il manque encore pour cela la surface ou l’espacement des plants.",
+    "saveFailed": "Les rangs n’ont pas pu être enregistrés.",
+    "unsaved": "Votre modification des rangs n’a pas encore été enregistrée.",
+    "countFromRows": "Calculé à partir des rangs. Modifiez-les dans les détails du plan de culture."
   }
 }

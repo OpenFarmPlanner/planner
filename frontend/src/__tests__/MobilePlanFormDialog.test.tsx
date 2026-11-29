@@ -59,7 +59,10 @@ const initialForm: MobileCreateFormState = {
   notes: "",
 };
 
-function renderDialog(form: MobileCreateFormState = initialForm) {
+function renderDialog(
+  form: MobileCreateFormState = initialForm,
+  options: { plantsFromRows?: boolean; getPlantsPerSqm?: (cropId: string) => number | null } = {},
+) {
   function Wrapper() {
     const [currentForm, setForm] = useState(form);
     return (
@@ -81,7 +84,8 @@ function renderDialog(form: MobileCreateFormState = initialForm) {
           { value: "purchased_transplant", label: "Pflanzung mit gekauften Pflanzen", shortLabel: "Pfl. Zukauf" },
         ]}
         numberLocale="de-DE"
-        getPlantsPerSqm={() => null}
+        getPlantsPerSqm={options.getPlantsPerSqm ?? (() => null)}
+        plantsFromRows={options.plantsFromRows}
         getSowingDateDisabledReason={getSowingDateDisabledReason}
         getSowingDateFromPlantingDate={getSowingDateFromPlantingDate}
         getPlantingDateFromSowingDate={getPlantingDateFromSowingDate}
@@ -96,6 +100,16 @@ function renderDialog(form: MobileCreateFormState = initialForm) {
 }
 
 describe("MobilePlanFormDialog", () => {
+  it("keeps the count of a plan with explicit rows out of the area link", () => {
+    renderDialog({ ...initialForm, area_m2: "4", plants_count: "48" }, { plantsFromRows: true, getPlantsPerSqm: () => 80 });
+
+    const plants = screen.getByRole("textbox", { name: "Pflanzen (≈)" });
+    expect(plants).toBeDisabled();
+    expect(screen.getByText("Aus den Reihen berechnet. Ändere sie in den Details des Anbauplans.")).toBeInTheDocument();
+    fireEvent.change(screen.getByRole("textbox", { name: "Fläche (m²)" }), { target: { value: "5" } });
+    expect(plants).toHaveValue("48");
+  });
+
   it("opens a native picker for planting date and writes selected dates as German text", async () => {
     const user = userEvent.setup();
     renderDialog();

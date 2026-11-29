@@ -58,7 +58,7 @@
   "tooltips": {
     "coupledFields": "Superficie ocupada: vinculada al número de plantas. Los cambios actualizan automáticamente el otro valor.",
     "areaAutoMax": "Si se deja vacío o se escribe «max», se usa automáticamente la superficie restante máxima disponible.",
-    "plantsFromSpacing": "El número de plantas y la superficie ocupada se ajustan juntos.",
+    "plantsFromSpacing": "Estimado a partir de la superficie (≈), calculado a partir de las filas o contado individualmente, según el método de planificación. En una estimación por superficie, el número y la superficie se ajustan juntos.",
     "calculatedHarvestStartDate": "Calculado automáticamente a partir de la fecha de plantación y de la duración del cultivo. Para los cultivos perennes con un periodo anual de cosecha se muestran las fechas de la temporada seleccionada.",
     "calculatedHarvestEndDate": "Calculado automáticamente a partir del inicio de cosecha y de la duración de la cosecha del cultivo. Para los cultivos perennes con un periodo anual de cosecha se muestran las fechas de la temporada seleccionada.",
     "missingGrowthDuration": "No se puede calcular porque este cultivo no tiene duración del cultivo.",
@@ -640,5 +640,54 @@
       "continues": "Crece antes, durante y después de esta temporada.",
       "ends": "Empezó antes de esta temporada y termina durante ella."
     }
+  },
+  "rows": {
+    "title": "Número de plantas",
+    "method": "Cálculo",
+    "methods": {
+      "area": "Estimación por superficie",
+      "rows": "Filas"
+    },
+    "layout": "Filas",
+    "layoutValue": "{{rows}} × {{length}} m",
+    "rowMetres": "Longitud total de filas",
+    "metres": "{{value}} m",
+    "centimetres": "{{value}} cm",
+    "inRowSpacing": "Distancia entre plantas",
+    "rowSpacing": "Distancia entre filas",
+    "fromCrop": "Del cultivo",
+    "fromCropValue": "Del cultivo: {{value}}",
+    "ownValue": "Para este plan de cultivo",
+    "plants": "Plantas",
+    "estimate": "≈ {{value}}",
+    "missing": {
+      "inRowSpacing": "Falta: distancia entre plantas",
+      "rowLength": "Falta: longitud de fila"
+    },
+    "add": "Definir filas",
+    "edit": "Editar filas",
+    "remove": "Quitar filas",
+    "fields": {
+      "rowCount": "Número de filas",
+      "rowLength": "Longitud de fila (m)",
+      "inRowSpacing": "Distancia entre plantas (cm)",
+      "rowSpacing": "Distancia entre filas (cm)"
+    },
+    "required": "Necesario para el número de plantas",
+    "invalid": {
+      "rowCount": "Número entero desde 1",
+      "positive": "Valor mayor que 0"
+    },
+    "previewMetres": "{{value}} m de filas",
+    "previewPlants_one": "{{formatted}} planta",
+    "previewPlants_many": "{{formatted}} plantas",
+    "previewPlants_other": "{{formatted}} plantas",
+    "previewPrevious": "antes {{value}}",
+    "removeTitle": "¿Quitar filas?",
+    "removeMessage": "El número de plantas se volverá a estimar a partir de la superficie: ≈ {{estimate}} en lugar de {{current}}.",
+    "removeMessageNoEstimate": "El número de plantas se volverá a estimar a partir de la superficie. Para ello aún falta la superficie o la distancia entre plantas.",
+    "saveFailed": "No se pudieron guardar las filas.",
+    "unsaved": "Tu cambio en las filas aún no se ha guardado.",
+    "countFromRows": "Calculado a partir de las filas. Cámbialas en los detalles del plan de cultivo."
   }
 }

@@ -74,6 +74,16 @@ def planned_row_metres(plan: PlantingPlan) -> Decimal | None:
     return Decimal(plan.row_count) * Decimal(str(plan.row_length_m))
 
 
+def plants_in_rows(row_count: int, row_length_m: Decimal, in_row_spacing_m: Decimal) -> int:
+    """Whole plants in equal rows; each takes one in-row spacing, half of it at each end.
+
+    The frontend twin (``planting-plans/explicitRows.ts``) is pinned to this by
+    ``tests/fixtures/explicit_rows.json``.
+    """
+    # A tiny tolerance keeps 5 m at 0.25 m spacing at exactly 20 plants per row.
+    return row_count * math.floor(row_length_m / in_row_spacing_m + Decimal('1e-9'))
+
+
 def _row_plant_count(
     plan: PlantingPlan, general_crop_index: GeneralCropIndex | None,
 ) -> PlantCountResult:
@@ -85,9 +95,26 @@ def _row_plant_count(
         blockers.append(PLANT_COUNT_BLOCKER_MISSING_PLANT_SPACING)
     if blockers:
         return PlantCountResult(count=None, blockers=tuple(blockers))
-    # A tiny tolerance keeps 5 m at 0.25 m spacing at exactly 20 plants per row.
-    per_row = math.floor(Decimal(str(plan.row_length_m)) / spacing + Decimal('1e-9'))
-    return PlantCountResult(count=plan.row_count * per_row)
+    return PlantCountResult(
+        count=plants_in_rows(plan.row_count, Decimal(str(plan.row_length_m)), spacing),
+    )
+
+
+def area_estimate_plant_count(
+    plan: PlantingPlan,
+    general_crop_index: GeneralCropIndex | None = None,
+) -> PlantCountResult:
+    """The estimate from the plan's area and the crop's plants per m², whatever its rows."""
+    blockers: list[str] = []
+    area = Decimal(str(plan.area_usage_sqm)) if plan.area_usage_sqm else Decimal('0')
+    if not area.is_finite() or area <= 0:
+        blockers.append(PLANT_COUNT_BLOCKER_MISSING_AREA)
+    plants_per_m2 = resolve_plants_per_m2(plan.crop, general_crop_index)
+    if not plants_per_m2 or plants_per_m2 <= 0:
+        blockers.append(PLANT_COUNT_BLOCKER_MISSING_PLANT_SPACING)
+    if blockers:
+        return PlantCountResult(count=None, blockers=tuple(blockers))
+    return PlantCountResult(count=round(area * plants_per_m2))
 
 
 def compute_plan_plant_count(
@@ -100,13 +127,4 @@ def compute_plan_plant_count(
         return PlantCountResult(count=plan.individual_total)
     if method == PLANT_COUNT_METHOD_ROWS:
         return _row_plant_count(plan, general_crop_index)
-    blockers: list[str] = []
-    area = Decimal(str(plan.area_usage_sqm)) if plan.area_usage_sqm else Decimal('0')
-    if not area.is_finite() or area <= 0:
-        blockers.append(PLANT_COUNT_BLOCKER_MISSING_AREA)
-    plants_per_m2 = resolve_plants_per_m2(plan.crop, general_crop_index)
-    if not plants_per_m2 or plants_per_m2 <= 0:
-        blockers.append(PLANT_COUNT_BLOCKER_MISSING_PLANT_SPACING)
-    if blockers:
-        return PlantCountResult(count=None, blockers=tuple(blockers))
-    return PlantCountResult(count=round(area * plants_per_m2))
+    return area_estimate_plant_count(plan, general_crop_index)

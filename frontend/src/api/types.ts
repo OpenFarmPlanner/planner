@@ -1650,6 +1650,18 @@ export interface PlantingPlan extends PlantingPlanActualDates {
   harvest_actual_occurrences?: HarvestActualOccurrence[] | null;
   quantity?: number;
   plants_count?: number | null;
+  /** Read-only: what decides plants_count; never the current view (#961). */
+  plant_count_method?: PlantCountMethod;
+  /**
+   * Optional explicit rows (#961): their count, common length and plan-local
+   * spacings in metres (decimal strings; null spacing = the crop's value).
+   */
+  row_count?: number | null;
+  row_length_m?: string | number | null;
+  row_spacing_m?: string | number | null;
+  in_row_spacing_m?: string | number | null;
+  /** Read-only: row count × row length for a plan with explicit rows. */
+  planned_row_metres?: number | null;
   area_usage_sqm?: number;
   // Write-only input used on create/update.
   area_input_value?: number;
@@ -1681,6 +1693,8 @@ export interface PlantingPlan extends PlantingPlanActualDates {
   updated_at?: string;
 }
 
+export type PlantCountMethod = 'individual' | 'rows' | 'area';
+
 export interface PlantingPlanDetail extends PlantingPlan {
   id: number;
   field_name: string | null;
@@ -1691,6 +1705,11 @@ export interface PlantingPlanDetail extends PlantingPlan {
   harvest_windows_by_year?: HarvestWindowPage | null;
   observed_first_harvest_date?: string | null;
   record_season_ids?: number[];
+  /** The crop's effective spacings in metres, suggested for explicit rows. */
+  crop_row_spacing_m?: number | null;
+  crop_in_row_spacing_m?: number | null;
+  /** The area estimate's plant count, i.e. of the plan without explicit rows. */
+  area_estimate_plants_count?: number | null;
 }
 
 export type PlantingPlanPreviousSeasonReference = { available: false } | {

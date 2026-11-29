@@ -57,7 +57,7 @@
   "tooltips": {
     "coupledFields": "Genutzte Fläche: Mit Pflanzenanzahl gekoppelt. Änderungen aktualisieren automatisch den anderen Wert.",
     "areaAutoMax": "Leer oder „max“ verwendet automatisch die maximal verfügbare Restfläche.",
-    "plantsFromSpacing": "Pflanzenanzahl und genutzte Fläche passen sich gegenseitig an.",
+    "plantsFromSpacing": "Aus der Fläche geschätzt (≈), aus den Reihen berechnet oder einzeln gezählt – je nach Planungsart. Bei einer Flächenschätzung passen sich Anzahl und Fläche gegenseitig an.",
     "calculatedHarvestStartDate": "Wird automatisch aus Pflanztermin und Wachstumszeit der Kultur berechnet. Bei mehrjährigen Kulturen mit Erntefenster gelten die Termine der gewählten Saison.",
     "calculatedHarvestEndDate": "Wird automatisch aus Erntebeginn und Erntezeit der Kultur berechnet. Bei mehrjährigen Kulturen mit Erntefenster gelten die Termine der gewählten Saison.",
     "missingGrowthDuration": "Nicht berechenbar, da für diese Kultur keine Wachstumszeit hinterlegt ist.",
@@ -624,5 +624,53 @@
       "continues": "Wächst vor, während und nach dieser Saison.",
       "ends": "Begann vor dieser Saison und endet in dieser Saison."
     }
+  },
+  "rows": {
+    "title": "Pflanzenanzahl",
+    "method": "Berechnung",
+    "methods": {
+      "area": "Flächenschätzung",
+      "rows": "Reihen"
+    },
+    "layout": "Reihen",
+    "layoutValue": "{{rows}} × {{length}} m",
+    "rowMetres": "Reihenlänge gesamt",
+    "metres": "{{value}} m",
+    "centimetres": "{{value}} cm",
+    "inRowSpacing": "Abstand in der Reihe",
+    "rowSpacing": "Reihenabstand",
+    "fromCrop": "Aus der Kultur",
+    "fromCropValue": "Aus der Kultur: {{value}}",
+    "ownValue": "Für diesen Anbauplan",
+    "plants": "Pflanzen",
+    "estimate": "≈ {{value}}",
+    "missing": {
+      "inRowSpacing": "Fehlt: Abstand in der Reihe",
+      "rowLength": "Fehlt: Reihenlänge"
+    },
+    "add": "Reihen festlegen",
+    "edit": "Reihen bearbeiten",
+    "remove": "Reihen entfernen",
+    "fields": {
+      "rowCount": "Reihenanzahl",
+      "rowLength": "Reihenlänge (m)",
+      "inRowSpacing": "Abstand in der Reihe (cm)",
+      "rowSpacing": "Reihenabstand (cm)"
+    },
+    "required": "Nötig für die Pflanzenanzahl",
+    "invalid": {
+      "rowCount": "Ganze Zahl ab 1",
+      "positive": "Wert über 0"
+    },
+    "previewMetres": "{{value}} m Reihen",
+    "previewPlants_one": "{{formatted}} Pflanze",
+    "previewPlants_other": "{{formatted}} Pflanzen",
+    "previewPrevious": "bisher {{value}}",
+    "removeTitle": "Reihen entfernen?",
+    "removeMessage": "Die Pflanzenanzahl wird danach wieder aus der Fläche geschätzt: ≈ {{estimate}} statt {{current}}.",
+    "removeMessageNoEstimate": "Die Pflanzenanzahl wird danach wieder aus der Fläche geschätzt. Dafür fehlen noch Fläche oder Pflanzabstände.",
+    "saveFailed": "Die Reihen konnten nicht gespeichert werden.",
+    "unsaved": "Deine Änderung an den Reihen wurde noch nicht gespeichert.",
+    "countFromRows": "Aus den Reihen berechnet. Ändere sie in den Details des Anbauplans."
   }
 }

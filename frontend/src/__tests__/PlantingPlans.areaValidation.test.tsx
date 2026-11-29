@@ -603,6 +603,29 @@ describe("PlantingPlans save-time area validation", () => {
     expect(plantsColumn.headerClassName).toBe("coupled-field-header coupled-field-header-end");
   });
 
+  it("shows a count from explicit rows exactly and keeps it out of inline entry", async () => {
+    render(<MemoryRouter><PlantingPlans /></MemoryRouter>);
+    await waitForPlansToLoad();
+
+    const latestProps = commandApiSpies.gridProps.mock.calls.at(-1)?.[0];
+    const plantsColumn = (latestProps?.columns ?? []).find((column: { field: string }) => column.field === "plants_count");
+    const areaPlan = { id: 1, crop: 2, bed: 101, area_m2: 4, plants_count: 320, plant_count_method: "area" };
+    const rowPlan = { ...areaPlan, id: 2, plants_count: 1048, plant_count_method: "rows", row_count: 3, row_length_m: "5.00" };
+
+    expect(plantsColumn.valueFormatter(320, areaPlan)).toBe("≈ 320");
+    expect(plantsColumn.valueFormatter(1048, rowPlan)).toBe("1.048");
+    expect(latestProps?.getCellReadOnlyReason(areaPlan, "plants_count")).toBeFalsy();
+    expect(latestProps?.getCellReadOnlyReason(rowPlan, "plants_count")).toBe(
+      "Aus den Reihen berechnet. Ändere sie in den Details des Anbauplans.",
+    );
+    expect(latestProps?.getCellReadOnlyReason(rowPlan, "area_m2")).toBeFalsy();
+    // A duplicate keeps its source's rows instead of silently becoming an area estimate.
+    const duplicate = { ...rowPlan, id: -5, isNew: true, in_row_spacing_m: "0.300", row_spacing_m: null };
+    expect(await latestProps?.mapToApiData?.(duplicate)).toEqual(expect.objectContaining({
+      row_count: 3, row_length_m: "5.00", in_row_spacing_m: "0.300", row_spacing_m: null,
+    }));
+  });
+
   describe("coupled-field header line with a hidden partner column", () => {
     afterEach(() => {
       window.localStorage.removeItem("tableColumns.plantingPlans");

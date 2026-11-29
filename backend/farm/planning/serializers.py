@@ -45,6 +45,7 @@ from farm.services.germination_check import check_germination
 from farm.services.growing_area_geometry import AvailabilityIndex
 from farm.services.harvests import HarvestTotals, plan_harvest_totals
 from farm.services.plant_count import (
+    area_estimate_plant_count,
     compute_plan_plant_count,
     planned_row_metres,
     plant_count_method,
@@ -895,6 +896,32 @@ class PlantingPlanDetailSerializer(PlantingPlanSerializer):
     harvest_windows_by_year = serializers.SerializerMethodField()
     observed_first_harvest_date = serializers.SerializerMethodField()
     record_season_ids = serializers.SerializerMethodField()
+    crop_row_spacing_m = serializers.SerializerMethodField(
+        help_text=(
+            "The crop's effective distance between rows in metres, suggested for explicit rows."
+        ),
+    )
+    crop_in_row_spacing_m = serializers.SerializerMethodField(
+        help_text="The crop's effective in-row spacing in metres, suggested for explicit rows.",
+    )
+    area_estimate_plants_count = serializers.SerializerMethodField(
+        help_text='Plant count of the area estimate, i.e. of the plan without its explicit rows.',
+    )
+
+    def get_crop_row_spacing_m(self, obj: PlantingPlan) -> float | None:
+        return self._positive_crop_value(obj, 'row_spacing_m')
+
+    def get_crop_in_row_spacing_m(self, obj: PlantingPlan) -> float | None:
+        return self._positive_crop_value(obj, 'distance_within_row_m')
+
+    def _positive_crop_value(self, obj: PlantingPlan, field: str) -> float | None:
+        value = self._effective_crop_value(obj, field)
+        return float(value) if value and isfinite(value) and value > 0 else None
+
+    def get_area_estimate_plants_count(self, obj: PlantingPlan) -> int | None:
+        if obj.crop is None or obj.is_individual:
+            return None
+        return area_estimate_plant_count(obj, self._general_crop_index(obj)).count
 
     def get_field_name(self, obj: PlantingPlan) -> str | None:
         parcel = obj.growing_area_parcel

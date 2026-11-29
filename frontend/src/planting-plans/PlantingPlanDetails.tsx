@@ -35,6 +35,7 @@ import { PerennialHarvestWindows } from './PerennialHarvestWindows';
 import { CropLosses } from './CropLosses';
 import { PreviousSeasonReference } from './PreviousSeasonReference';
 import { PlantingPlanTasks } from './PlantingPlanTasks';
+import { PlantingPlanRows } from './PlantingPlanRows';
 
 interface PlantingPlanDetailsProps {
   planId: number | null;
@@ -67,6 +68,7 @@ export function PlantingPlanDetails({ planId, onBack, onChanged, onExpand }: Pla
   const [plantingDatesDirty, setPlantingDatesDirty] = useState(false);
   const [dirtyHarvestYears, setDirtyHarvestYears] = useState<Set<number | null>>(new Set());
   const [clearingDateDirty, setClearingDateDirty] = useState(false);
+  const [rowsDirty, setRowsDirty] = useState(false);
   const [harvestSelection, setHarvestSelection] = useState<HarvestWindowSelection>({
     seasonId: activeSeasonId, dirty: false,
   });
@@ -85,9 +87,10 @@ export function PlantingPlanDetails({ planId, onBack, onChanged, onExpand }: Pla
   const hasUnsavedNotes = editorOpen && draft !== (loadedPlan?.notes ?? '');
 
   const datesDirty = plantingDatesDirty || dirtyHarvestYears.size > 0;
-  useNavigationBlocker(hasUnsavedNotes || datesDirty || clearingDateDirty || harvestWindowDirty, hasUnsavedNotes
+  useNavigationBlocker(hasUnsavedNotes || datesDirty || clearingDateDirty || harvestWindowDirty || rowsDirty, hasUnsavedNotes
     ? t('common:notesDrawer.unsavedDialog.message')
-    : t(harvestWindowDirty ? 'harvestWindows.unsaved' : clearingDateDirty ? 'perennial.unsaved' : 'actualDates.unsaved'));
+    : t(harvestWindowDirty ? 'harvestWindows.unsaved' : clearingDateDirty ? 'perennial.unsaved'
+      : rowsDirty ? 'rows.unsaved' : 'actualDates.unsaved'));
 
   useEffect(() => {
     titleRef.current?.focus({ preventScroll: true });
@@ -269,6 +272,11 @@ export function PlantingPlanDetails({ planId, onBack, onChanged, onExpand }: Pla
                 </Box>)}
               </Box>
             </DetailSection>}
+            <PlantingPlanRows key={`rows:${loadedPlan.id}`} plan={loadedPlan} editable={canEditPlan} locale={locale}
+              onDirtyChange={setRowsDirty} onSaved={() => {
+                setAttempt(value => value + 1);
+                onChanged();
+              }} />
             {isIndividualPlacement(loadedPlan) && loadedPlan.parcel_location_id && (
               <DetailSection title={t('fields:individualPlants.title')} outlined>
                 <Stack spacing={1} sx={{ alignItems: 'flex-start' }}>
