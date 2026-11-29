@@ -119,9 +119,12 @@
         },
         "transition": "Crear una temporada de transición (enlaza sin interrupción con la última temporada)",
         "transitionTwoSeasons": "Se crearán dos temporadas: la temporada de transición {{transitionPeriod}} y {{followupLabel}} ({{followupPeriod}}).",
-        "manual": "Definir la fecha de inicio manualmente",
+        "manual": "Elegir el inicio manualmente",
         "manualCaption": "La temporada cierra el hueco a partir de la fecha elegida y dura hasta el final del siguiente periodo regular del patrón.",
         "manualStartLabel": "Fecha de inicio",
+        "manualMonthLabel": "Mes de inicio",
+        "manualExact": "Fecha de inicio exacta (no el día 1)",
+        "manualSeamlessExact": "La última temporada termina el {{date}}. Con la fecha exacta, la nueva temporada continúa sin interrupción.",
         "manualPeriod": "Periodo: {{period}}",
         "residualClosed": {
           "gap": "El hueco queda completamente cerrado.",

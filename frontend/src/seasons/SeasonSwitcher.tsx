@@ -42,6 +42,8 @@ import { SeasonPatternHintButton } from './SeasonPatternHintButton';
 import { DisabledActionTooltip } from '../components/DisabledActionTooltip';
 import { computeSeasonLabel, formatSeasonPeriod, resolveSeasonDateLocale } from './formatSeasonDate';
 import { addDaysIso, analyzePeriodTransition, computeManualSeasonEnd } from './seasonPeriodMath';
+import { defaultManualSeasonStart, manualSeasonStartDate, type ManualSeasonStart } from './seasonManualStart';
+import { SeasonManualStartField } from './SeasonManualStartField';
 import { SEASON_SWITCHER_EMOJI } from '../navigation/navigationIconEmoji';
 import { NavEmojiIcon } from '../navigation/NavEmojiIcon';
 import { DeleteUndoSnackbar } from '../components/data-grid/DeleteUndoSnackbar';
@@ -152,7 +154,9 @@ function SuggestedSeasonDialog({
   const creatingSuggestedRef = useRef(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const [gapChoice, setGapChoice] = useState<'adopt' | 'transition' | 'manual' | ''>('');
-  const [manualStartDate, setManualStartDate] = useState('');
+  // Month-first, with an exact date as the exception (#1728).
+  const [manualStart, setManualStart] = useState<ManualSeasonStart | null>(null);
+  const manualStartDate = manualSeasonStartDate(manualStart);
   const [remoteCopyOptions, setRemoteCopyOptions] = useState<{
     key: string;
     start: string;
@@ -272,14 +276,13 @@ function SuggestedSeasonDialog({
     setRotateParcelsChoice(null);
     setUseActualDates(false);
     setGapChoice('');
-    setManualStartDate('');
+    setManualStart(null);
     setRemoteCopyOptions(null);
   };
 
-  const updateManualStart = (start: string) => {
-    if (start === manualStartDate) return;
-    setManualStartDate(start);
-    setRemoteCopyOptions(null);
+  const updateManualStart = (start: ManualSeasonStart) => {
+    if (manualSeasonStartDate(start) !== manualStartDate) setRemoteCopyOptions(null);
+    setManualStart(start);
   };
 
   const handleClose = () => {
@@ -422,8 +425,8 @@ function SuggestedSeasonDialog({
                     const choice = event.target.value as typeof gapChoice;
                     setGapChoice(choice);
                     setCopyPreviewRevision(current => current + 1);
-                    if (choice === 'manual' && !manualStartDate && seamlessStartDate) {
-                      updateManualStart(seamlessStartDate);
+                    if (choice === 'manual' && !manualStart && seamlessStartDate) {
+                      updateManualStart(defaultManualSeasonStart(seamlessStartDate));
                     }
                   }}
                 >
@@ -484,17 +487,11 @@ function SuggestedSeasonDialog({
                   />
                 </RadioGroup>
               </FormControl>
-              {gapChoice === 'manual' ? (
+              {gapChoice === 'manual' && manualStart ? (
                 <Stack spacing={1} sx={{ pl: 4 }}>
-                  <TextField
-                    type="date"
-                    size="small"
-                    disabled={creatingSuggested}
-                    label={t('navigation:seasonSwitcher.suggestion.gap.manualStartLabel')}
-                    value={manualStartDate}
-                    onChange={(event) => updateManualStart(event.target.value)}
-                    slotProps={{ inputLabel: { shrink: true } }}
-                  />
+                  <SeasonManualStartField value={manualStart} onChange={updateManualStart}
+                    disabled={creatingSuggested} lastSeasonEnd={lastSeason.end_date}
+                    seamlessDate={seamlessStartDate} locale={locale} />
                   {manualValid ? (
                     <>
                       <Typography variant="body2" color="text.secondary">

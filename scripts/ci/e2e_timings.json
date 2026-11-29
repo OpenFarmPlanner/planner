@@ -363,6 +363,10 @@
       "tests": 8,
       "duration_ms": 41930
     },
+    "e2e/season-transition-start.spec.ts": {
+      "tests": 2,
+      "duration_ms": 20000
+    },
     "e2e/season-copy-source.spec.ts": {
       "tests": 7,
       "duration_ms": 65000

@@ -117,9 +117,12 @@
         },
         "transition": "Overgangsseizoen maken (sluit naadloos aan op het laatste seizoen)",
         "transitionTwoSeasons": "Er worden twee seizoenen gemaakt: overgangsseizoen {{transitionPeriod}} en {{followupLabel}} ({{followupPeriod}}).",
-        "manual": "Begindatum handmatig instellen",
+        "manual": "Begin handmatig kiezen",
         "manualCaption": "Het seizoen sluit het gat vanaf de gekozen datum en loopt tot het einde van de volgende reguliere patroonperiode.",
         "manualStartLabel": "Begindatum",
+        "manualMonthLabel": "Startmaand",
+        "manualExact": "Exacte begindatum (niet op de 1e)",
+        "manualSeamlessExact": "Het laatste seizoen eindigt op {{date}}. Met de exacte datum sluit het nieuwe seizoen naadloos aan.",
         "manualPeriod": "Periode: {{period}}",
         "residualClosed": {
           "gap": "Het gat is volledig gesloten.",
