@@ -22,7 +22,7 @@ import { bedAPI, cropAPI, fieldAPI, locationAPI } from "../api/api";
 import { pickInlineSiteConditions } from "../components/hierarchy/utils/siteConditions";
 import { normalizeAreaValue } from "../components/hierarchy/utils/hierarchyAreaParsing";
 import { extractApiErrorMessage } from "../api/errors";
-import type { AreaRemovalReceipt, Bed, Field } from "../api/types";
+import type { AreaRemovalReceipt, Bed, Field, PlantingPlan } from "../api/types";
 import { showGlobalSnackbar } from "../utils/globalSnackbar";
 import { AreaRemovalDialog, type AreaRemovalRequest } from "../components/hierarchy/geometryChange/AreaRemovalDialog";
 import { GraphicalPlanCreateDialog } from "./GraphicalPlanCreateDialog";
@@ -41,6 +41,7 @@ import {
 } from "../api/api";
 import { isTypingInEditableElement, useKeyboardShortcuts } from "../hooks/useKeyboardShortcuts";
 import { useTranslation } from "../i18n";
+import { GraphicalCropLayouts, type CropLayoutEntry } from "./GraphicalCropLayouts";
 import {
   GraphicalObjectHint, GraphicalObjectOverlays, GraphicalOptionalPlanningHint, type GraphicalAreaObject, type GraphicalObject,
 } from "./GraphicalObjectOverlays";
@@ -326,6 +327,9 @@ export default function GraphicalFields({
   const showTasks = includesTasks(displayMode);
   const loadLocationPlans = showCrops || showTasks;
   const locationPlans = useAreaPlantingPlans('location', loadLocationPlans ? activeLocationId : null, activeSeasonId);
+  // Planting details draws placed crop layouts (#1582) without the crop modes' requests.
+  const layoutPlanRequest = useAreaPlantingPlans('location',
+    displayMode === 'areas' && !loadLocationPlans ? activeLocationId : null, activeSeasonId);
   const selectedPlans = useAreaPlantingPlans('bed', loadLocationPlans ? null : selectedBedId, activeSeasonId);
   const bedTasks = useBedTasks('location', showTasks || selectedPlantKey || (showCrops && selectedBedId !== null) ? activeLocationId : null,
     activeSeasonId, { sharedPlans: locationPlans });
@@ -342,6 +346,22 @@ export default function GraphicalFields({
     if (!cropReference || !individualSeason) return new Map();
     return new Map(Array.from(plansByBed, ([id, plans]) => [id, projectBedCultivation(plans, cropReference, individualSeason)]));
   }, [cropReference, individualSeason, plansByBed]);
+  const layoutSourcePlans = loadLocationPlans ? locationPlans.plans : layoutPlanRequest.plans;
+  const cropLayoutsByBed = useMemo(() => {
+    const result = new Map<number, CropLayoutEntry[]>();
+    if (!cropReference || !individualSeason) return result;
+    const placed = layoutSourcePlans.filter((plan): plan is PlantingPlan & { id: number } => (
+      Boolean(plan.layout) && typeof plan.id === 'number'));
+    const byId = new Map(placed.map(plan => [plan.id, plan]));
+    for (const [bedId, cultivations] of indexBedCultivations(placed)) {
+      result.set(bedId, projectBedCultivation(cultivations, cropReference, individualSeason)
+        .flatMap(entry => {
+          const plan = byId.get(entry.plan.id);
+          return plan ? [{ plan, phase: entry.phase }] : [];
+        }));
+    }
+    return result;
+  }, [cropReference, individualSeason, layoutSourcePlans]);
   const openTasksByBed = useMemo(() => new Map(Array.from(bedTasks.tasksByBed,
     ([id, tasks]) => [id, orderBedTasks(tasks.filter(isOpenTask))])), [bedTasks.tasksByBed]);
   const { today, upcomingEnd } = bedTaskDateBounds(new Date());
@@ -2544,6 +2564,12 @@ export default function GraphicalFields({
                                       data-testid={`bed-rect-${bedVm.id}`}
                                       data-graphical-object-key={graphicalObjectKey('bed', bedVm.id)}
                                     />
+                                    {bed && !locationIsEditable && displayMode !== 'tasks' && (
+                                      <GraphicalCropLayouts entries={cropLayoutsByBed.get(bedVm.id) ?? []} bed={bed}
+                                        surface={{ x: 0, y: 0, width: bedVm.width, height: bedVm.height }}
+                                        rotation={bedVm.placementRotation} detailed={displayMode === 'areas'}
+                                        scale={viewport.scale} />
+                                    )}
                                     {visibility.showBedLabels && <GraphicalBedLabels bed={bedVm} scale={viewport.scale}
                                       mode={shownMode} detailedArea={visibility.showDetailedBedLabels}
                                       crops={entries} tasks={tasks} urgency={urgency} />}

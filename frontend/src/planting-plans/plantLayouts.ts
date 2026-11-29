@@ -36,3 +36,44 @@ export function generateRows({ widthM, lengthM, direction, inRowSpacingM, rowSpa
   if (!plantsPerRow || !rowCount) return { rowCount: 0, plantsPerRow: 0, rowLengthM: 0 };
   return { rowCount, plantsPerRow, rowLengthM: plantsPerRow * inRowSpacingM };
 }
+
+export interface LayoutRect { x: number; y: number; width: number; height: number }
+export interface RowSegment { x1: number; y1: number; x2: number; y2: number }
+
+const metres = (value: string | number | null | undefined): number => Number(value ?? 0);
+
+/** The layout rectangle in the bed frame (x across the width, y along the length). */
+export function layoutRect(layout: {
+  x_m: string | number; y_m: string | number; width_m: string | number; length_m: string | number;
+}): LayoutRect {
+  return { x: metres(layout.x_m), y: metres(layout.y_m), width: metres(layout.width_m), height: metres(layout.length_m) };
+}
+
+/**
+ * The generated rows of a layout as segments in the bed frame: row centre
+ * lines at the row spacing, each as long as its plants occupy, both centred
+ * in the rectangle like the backend's whole-plant fit.
+ */
+export function layoutRowSegments(layout: {
+  x_m: string | number; y_m: string | number; width_m: string | number; length_m: string | number;
+  direction?: RowDirection; margin_m?: string | number | null;
+}, spacing: { in_row_m: number; row_m: number }): RowSegment[] {
+  const rect = layoutRect(layout);
+  const direction = layout.direction ?? 'along_length';
+  const rows = generateRows({
+    widthM: rect.width, lengthM: rect.height, direction,
+    inRowSpacingM: spacing.in_row_m, rowSpacingM: spacing.row_m,
+    marginM: layout.margin_m === null || layout.margin_m === undefined ? null : Number(layout.margin_m),
+  });
+  if (!rows.rowCount) return [];
+  const alongLength = direction === 'along_length';
+  const [along, across] = alongLength ? [rect.height, rect.width] : [rect.width, rect.height];
+  const firstRow = (across - (rows.rowCount - 1) * spacing.row_m) / 2;
+  const start = (along - rows.rowLengthM) / 2;
+  return Array.from({ length: rows.rowCount }, (_, index) => {
+    const offset = firstRow + index * spacing.row_m;
+    return alongLength
+      ? { x1: rect.x + offset, y1: rect.y + start, x2: rect.x + offset, y2: rect.y + start + rows.rowLengthM }
+      : { x1: rect.x + start, y1: rect.y + offset, x2: rect.x + start + rows.rowLengthM, y2: rect.y + offset };
+  });
+}
