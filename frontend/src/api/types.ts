@@ -1673,6 +1673,8 @@ export interface PlantingPlan extends PlantingPlanActualDates {
   in_row_spacing_m?: string | number | null;
   /** Read-only: row count × row length for a plan with explicit rows. */
   planned_row_metres?: number | null;
+  /** Optional graphical placement in the bed (#1582); null when unplaced or to remove it. */
+  layout?: PlantLayout | null;
   area_usage_sqm?: number;
   // Write-only input used on create/update.
   area_input_value?: number;
@@ -1705,6 +1707,21 @@ export interface PlantingPlan extends PlantingPlanActualDates {
 }
 
 export type PlantCountMethod = 'individual' | 'rows' | 'area';
+
+/**
+ * A crop layout in the bed frame (#1582): x and width across the bed width,
+ * y and length along its length, metres as decimal strings when read.
+ * Rows also carry their direction and the least margin to the edge.
+ */
+export interface PlantLayout {
+  kind: 'area' | 'rows';
+  x_m: string | number;
+  y_m: string | number;
+  width_m: string | number;
+  length_m: string | number;
+  direction?: 'along_length' | 'across_width';
+  margin_m?: string | number | null;
+}
 
 export interface PlantingPlanDetail extends PlantingPlan {
   id: number;

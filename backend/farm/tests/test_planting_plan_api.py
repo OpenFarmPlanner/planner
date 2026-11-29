@@ -1,4 +1,5 @@
 from datetime import date, timedelta
+from decimal import Decimal
 
 import pytest
 from django.contrib.auth import get_user_model
@@ -683,6 +684,145 @@ def test_explicit_rows_are_validated_and_cleared_together():
     plan.refresh_from_db()
     assert (plan.row_count, plan.row_length_m, plan.row_spacing_m) == (None, None, None)
     assert cleared.json()['plants_count'] == 800
+
+
+def _measured_bed(bed: Bed, width: str = '1.2', length: str = '3') -> Bed:
+    """Give the bed its measured dimensions."""
+    bed.width_m, bed.length_m = Decimal(width), Decimal(length)
+    bed.save(update_fields=['width_m', 'length_m'])
+    return bed
+
+
+def _with_season(client: APIClient, project: Project) -> None:
+    season = Season.objects.create(
+        project=project, start_date=date(2026, 1, 1), end_date=date(2026, 12, 31),
+    )
+    client.defaults['HTTP_X_SEASON_ID'] = str(season.id)
+
+
+@pytest.mark.django_db
+def test_generated_rows_fill_a_drawn_layout_and_count_through_the_explicit_rows():
+    """A drawn row layout (#1582) stores whole rows that #961's count reads unchanged."""
+    client, project, sorte, bed = _inheritance_fixture('layout-rows')
+    _with_season(client, project)
+    _measured_bed(bed)
+    created = client.post('/openfarmplanner/api/planting-plans/', {
+        'crop': sorte.id, 'bed': bed.id, 'planting_date': '2026-04-01',
+        'layout': {'kind': 'rows', 'x_m': 0, 'y_m': 0, 'width_m': 1.2, 'length_m': 3},
+    }, format='json')
+    assert created.status_code == 201, created.content
+    data = created.json()
+    # Inherited 5 cm in the row and 25 cm between rows: 4 rows of 60 plants, along the length.
+    assert data['layout'] == {
+        'kind': 'rows', 'x_m': '0.00', 'y_m': '0.00', 'width_m': '1.20', 'length_m': '3.00',
+        'direction': 'along_length', 'margin_m': None,
+    }
+    assert (data['row_count'], data['row_length_m'], data['plants_count']) == (4, '3.000', 240)
+    assert (data['plant_count_method'], data['planned_row_metres'], data['area_usage_sqm']) == (
+        'rows', 12.0, '3.60',
+    )
+
+    plan_url = f"/openfarmplanner/api/planting-plans/{data['id']}/"
+    across_width = {**data['layout'], 'direction': 'across_width'}
+    across = client.patch(plan_url, {'layout': across_width}, format='json')
+    assert across.status_code == 200, across.content
+    assert (across.json()['row_count'], across.json()['plants_count']) == (12, 288)
+    # A changed spacing regenerates the rows inside the same area.
+    respaced = client.patch(plan_url, {'in_row_spacing_m': '0.1'}, format='json')
+    assert respaced.status_code == 200, respaced.content
+    assert (respaced.json()['row_count'], respaced.json()['plants_count']) == (12, 144)
+
+    # Removing the placement keeps the numeric rows and their count.
+    unplaced = client.patch(plan_url, {'layout': None}, format='json')
+    assert unplaced.status_code == 200, unplaced.content
+    assert unplaced.json()['layout'] is None
+    assert (unplaced.json()['row_count'], unplaced.json()['plants_count']) == (12, 144)
+    plan = PlantingPlan.objects.get(pk=data['id'])
+    assert plan.layout == {}
+
+
+@pytest.mark.django_db
+def test_a_generated_tomato_block_recounts_whole_plants_when_resized():
+    """Owner's regression: 1.2 × 1.2 m at 0.6 m, 0.3 m margins holds 4; 0.9 × 0.9 m holds 1."""
+    client, project, sorte, bed = _inheritance_fixture('layout-tomato')
+    _with_season(client, project)
+    _measured_bed(bed, '1.2', '3')
+    block = {'kind': 'rows', 'x_m': 0, 'y_m': 0, 'width_m': 1.2, 'length_m': 1.2, 'margin_m': 0.3}
+    created = client.post('/openfarmplanner/api/planting-plans/', {
+        'crop': sorte.id, 'bed': bed.id, 'planting_date': '2026-05-01',
+        'in_row_spacing_m': '0.6', 'row_spacing_m': '0.6', 'layout': block,
+    }, format='json')
+    assert created.status_code == 201, created.content
+    assert created.json()['plants_count'] == 4
+    smaller = client.patch(
+        f"/openfarmplanner/api/planting-plans/{created.json()['id']}/",
+        {'layout': {**block, 'width_m': 0.9, 'length_m': 0.9}}, format='json',
+    )
+    assert smaller.status_code == 200, smaller.content
+    assert (smaller.json()['plants_count'], smaller.json()['area_usage_sqm']) == (1, '0.81')
+
+
+@pytest.mark.django_db
+def test_a_placed_area_keeps_the_area_estimate_of_its_footprint():
+    client, project, sorte, bed = _inheritance_fixture('layout-area')
+    _measured_bed(bed)
+    plan = PlantingPlan.objects.create(
+        crop=sorte, bed=bed, planting_date=date(2026, 4, 1), area_usage_sqm=10, project=project,
+    )
+    placed = client.patch(f'/openfarmplanner/api/planting-plans/{plan.id}/', {
+        'layout': {
+            'kind': 'area', 'x_m': 0.2, 'y_m': 1, 'width_m': 1, 'length_m': 1.5, 'margin_m': 0.1,
+        },
+    }, format='json')
+    assert placed.status_code == 200, placed.content
+    data = placed.json()
+    assert data['layout'] == {
+        'kind': 'area', 'x_m': '0.20', 'y_m': '1.00', 'width_m': '1.00', 'length_m': '1.50',
+    }
+    # 1.5 m² at 80 plants per m²; still an estimate, no rows invented.
+    assert (data['area_usage_sqm'], data['plants_count'], data['plant_count_method']) == (
+        '1.50', 120, 'area',
+    )
+    assert data['row_count'] is None
+
+
+@pytest.mark.django_db
+def test_layouts_are_rejected_with_a_stable_code_instead_of_guessed():
+    client, project, sorte, bed = _inheritance_fixture('layout-errors')
+    _with_season(client, project)
+    url = '/openfarmplanner/api/planting-plans/'
+    rows = {'kind': 'rows', 'x_m': 0, 'y_m': 0, 'width_m': 1, 'length_m': 1}
+
+    def code(response) -> str:
+        assert response.status_code == 400, response.content
+        return response.json()['code']
+
+    plan = {'crop': sorte.id, 'bed': bed.id, 'planting_date': '2026-04-01'}
+    def post(layout: dict, **extra: object) -> str:
+        return code(client.post(url, {**plan, **extra, 'layout': layout}, format='json'))
+
+    assert post(rows) == 'layout_needs_measured_bed'
+    _measured_bed(bed)
+    assert post({**rows, 'x_m': 0.5}) == 'layout_outside_bed'
+    assert post({**rows, 'margin_m': 0.6}) == 'layout_does_not_fit'
+    assert post({**rows, 'kind': 'area'}, row_count=2, row_length_m='1') == (
+        'layout_area_needs_area_plan'
+    )
+    individual = PlantingPlan.objects.create(
+        crop=sorte, bed=bed, individual_bed=True, planting_date=date(2026, 4, 1), project=project,
+        season=Season.objects.get(project=project),
+    )
+    individual_url = f'{url}{individual.id}/'
+    assert code(client.patch(individual_url, {'layout': rows}, format='json')) == 'layout_needs_bed'
+
+    placed = client.post(url, {**plan, 'layout': rows}, format='json').json()
+    other_bed = Bed.objects.create(name='Beet B', field=bed.field, project=project)
+    assert code(client.patch(f"{url}{placed['id']}/", {'bed': other_bed.id}, format='json')) == (
+        'layout_bed_changed'
+    )
+    assert code(client.patch(f"{url}{placed['id']}/", {'row_count': 9}, format='json')) == (
+        'layout_rows_follow_layout'
+    )
 
 
 @pytest.mark.django_db

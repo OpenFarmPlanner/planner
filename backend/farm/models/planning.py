@@ -142,9 +142,10 @@ class PlantingPlan(TimestampedModel):
         null=True, blank=True, validators=[MinValueValidator(1)],
         help_text='Number of planting rows in the bed for this plan; null estimates from the area.',
     )
+    # Millimetres, so a generated layout's plants × in-row spacing is exact (#1582).
     row_length_m = models.DecimalField(
-        max_digits=7, decimal_places=2, null=True, blank=True,
-        validators=[MinValueValidator(Decimal('0.01'))],
+        max_digits=8, decimal_places=3, null=True, blank=True,
+        validators=[MinValueValidator(Decimal('0.001'))],
         help_text='Planned length of each row in metres.',
     )
     row_spacing_m = models.DecimalField(
@@ -158,6 +159,15 @@ class PlantingPlan(TimestampedModel):
         help_text=(
             'Distance between plants within a row in metres for this plan; '
             'null uses the crop value.'
+        ),
+    )
+    # Optional graphical placement in the bed (#1582); farm/services/plant_layouts.py.
+    layout = models.JSONField(
+        default=dict, blank=True,
+        help_text=(
+            'Optional placement in the bed: kind (area or rows), a rectangle in metres in the '
+            'bed frame (x_m and width_m across the width, y_m and length_m along the length), '
+            'and for rows their direction and the margin to the edge. Empty when unplaced.'
         ),
     )
     parcel_rotation_basis = models.JSONField(
