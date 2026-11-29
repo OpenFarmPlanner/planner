@@ -224,6 +224,10 @@ Deploy scripts, cron/scheduling config, and infra are **not** in this repo — t
   [Preserve space for primary content](docs/ux-principles.md#preserve-space-for-primary-content).
 - Before adding or keeping a tooltip, apply the relevant
   [tooltip role](docs/ux-principles.md#tooltip-roles) and check the control's accessible name.
+- Keep UI copy concise: before adding or keeping explanatory text, apply
+  [Prefer concise UI copy](docs/ux-principles.md#prefer-concise-ui-copy) — no
+  paragraphs or new info icons by default, details in page help, essentials
+  visible.
 - Follow the existing OpenFarmPlanner design language for UI elements,
   especially info boxes, warning boxes, validation messages, confirmation
   dialogs, empty states, snackbars, undo messages, context menus, hover
