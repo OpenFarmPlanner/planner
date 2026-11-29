@@ -229,6 +229,14 @@ crop-date navigator stays in the workspace toolbar for every mode with plants,
 that is all except Tasks (#1582). The first visit to Graphic shows a one-time
 note that graphical planning is optional, in the slot of the context-menu hint
 so the two never stack; the account's hint reset shows it again.
+Selecting a measured location, parcel or bed in Edit graphic, or the *Edit
+dimensions* command, opens a contextual toolbar above the drawing area
+(`GraphicalContextToolbar`, #1776) with its name, length, width, area and
+Save/Cancel. Selection alone takes no focus and writes nothing; the command
+focuses the inputs. The toolbar shortens the drawn stage instead of the page,
+and the camera follows so the picture stays put, except that a selection near
+the top moves down just enough to stay uncovered. Escape first drops unsaved
+values, then clears the selection; leaving Edit graphic clears an unchanged one.
 The location's spacing toggle and Shift bypass also apply to individual stems.
 Plant snapping projects eligible neighbours into the metric layout and uses the
 moving crop's effective within-row distance. Eligibility uses intersecting

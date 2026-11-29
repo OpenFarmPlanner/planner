@@ -183,3 +183,79 @@ test('in a rotated view an edge handle changes the dimension that runs along it'
   await expect(panel).toBeHidden();
   expect(await apiRequest(page, 'GET', `/fields/${field.id}/`)).toMatchObject({ length_m: savedLength, width_m: 10 });
 });
+
+// Selecting an area shows its measurements in a toolbar above the canvas: the
+// area stays where it was and uncovered, the focus stays on the canvas and
+// nothing is written until Save (#1776).
+test('selecting an area opens the dimension toolbar above the canvas without moving or covering it', async ({ page, request }) => {
+  const { location, field, bed } = await setup(page, request, 'graphic-resize-toolbar');
+  await openGraphicEditor(page, location.id);
+  let writes = 0;
+  page.on('request', item => { if (['PUT', 'PATCH', 'POST'].includes(item.method())) writes += 1; });
+
+  const parcel = (await shapeBox(page, `field-rect-${field.id}`))!;
+  await page.mouse.click(parcel.x + parcel.width * 0.85, parcel.y + parcel.height * 0.85);
+  const toolbar = page.getByRole('region', { name: 'Abmessungen von „Griffparzelle“' });
+  await expect(toolbar).toBeVisible();
+  const length = toolbar.getByRole('textbox', { name: 'Länge (m)' });
+  await expect(length).not.toBeFocused();
+  await expect(toolbar.getByRole('button', { name: 'Speichern' })).toBeDisabled();
+  // Outside the drawing area. The parcel sits at the top of the site, so it moves down only
+  // as far as needed to stay uncovered: at most by the toolbar's height.
+  const bar = (await toolbar.boundingBox())!;
+  const canvas = (await page.locator('.konvajs-content').first().boundingBox())!;
+  expect(bar.y + bar.height).toBeLessThanOrEqual(canvas.y + 1);
+  const selected = (await shapeBox(page, `field-rect-${field.id}`))!;
+  expect(selected.y).toBeGreaterThanOrEqual(canvas.y);
+  expect(selected.y - parcel.y).toBeLessThanOrEqual(bar.height + 1);
+  await expect.poll(() => handle(page, 'middle-right')).not.toBeNull();
+
+  // Unsaved measurements keep the selection: another area cannot be selected meanwhile.
+  await dragHandle(page, 'middle-right', 1, 0);
+  await expectMeters(length, 21);
+  const bedBox = (await shapeBox(page, `bed-rect-${bed.id}`))!;
+  await page.mouse.click(bedBox.x + bedBox.width / 2, bedBox.y + bedBox.height / 2);
+  await expect(toolbar).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Abmessungen von „Griffbeet“' })).toHaveCount(0);
+
+  // Escape drops the unsaved size, a second Escape clears the selection.
+  await page.keyboard.press('Escape');
+  await expect(length).toHaveValue('20');
+  await page.keyboard.press('Escape');
+  await expect(toolbar).toHaveCount(0);
+  await expect.poll(async () => Math.abs((await shapeBox(page, `field-rect-${field.id}`))!.y - parcel.y)).toBeLessThan(1);
+
+  // Leaving Edit graphic clears an unchanged selection.
+  const bedNow = (await shapeBox(page, `bed-rect-${bed.id}`))!;
+  await page.mouse.click(bedNow.x + bedNow.width / 2, bedNow.y + bedNow.height / 2);
+  await expect(page.getByRole('region', { name: 'Abmessungen von „Griffbeet“' })).toBeVisible();
+  await page.getByRole('button', { name: 'Grafik bearbeiten' }).click();
+  await expect(page.getByRole('region', { name: 'Abmessungen von „Griffbeet“' })).toHaveCount(0);
+  expect(writes).toBe(0);
+});
+
+test('on a phone the dimension command opens a wrapped toolbar inside the screen', async ({ page, request }) => {
+  const { location, field } = await setup(page, request, 'graphic-resize-toolbar-phone');
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.goto('/app/fields-beds');
+  const layouts = page.waitForResponse(response => response.url().endsWith(`/locations/${location.id}/layouts/`));
+  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
+  await page.getByRole('option', { name: LOCATION, exact: true }).click();
+  await layouts;
+  await page.waitForLoadState('networkidle');
+
+  // A deliberate command, unlike a tap, moves the focus to the inputs.
+  await page.locator(`[data-graphical-object-target="field:${field.id}"]`).press('Shift+F10');
+  await page.getByRole('menu', { name: 'Griffparzelle' }).getByRole('menuitem', { name: 'Abmessungen bearbeiten' }).click();
+  const toolbar = page.getByRole('region', { name: 'Abmessungen von „Griffparzelle“' });
+  await expect(toolbar.getByRole('textbox', { name: 'Länge (m)' })).toBeFocused();
+  for (const control of [toolbar.getByRole('textbox', { name: 'Breite (m)' }), toolbar.getByRole('button', { name: 'Speichern' })]) {
+    const box = (await control.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(375);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  await toolbar.getByRole('button', { name: 'Abbrechen' }).click();
+  await expect(toolbar).toHaveCount(0);
+});

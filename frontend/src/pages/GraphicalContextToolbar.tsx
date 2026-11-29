@@ -1,0 +1,45 @@
+import { forwardRef, type KeyboardEvent, type ReactNode } from 'react';
+import { Box, Stack, Typography } from '@mui/material';
+
+/**
+ * A selection-dependent toolbar above the Graphic drawing area (#1776): the
+ * selected object's name, its editable values and the actions that apply.
+ * It is only rendered while something is selected, sits outside the canvas
+ * so it never covers the object or its handles, and wraps on narrow screens.
+ */
+export const GraphicalContextToolbar = forwardRef<HTMLElement, {
+  /** The accessible name of the toolbar region. */
+  label: string;
+  /** The visible name of the selected object. */
+  title: string;
+  /** A short secondary text below the title; hidden on phones and in short landscape. */
+  hint?: string | null;
+  testId?: string;
+  children?: ReactNode;
+  /** The actions, aligned to the end. */
+  actions: ReactNode;
+  /** A full-width row below, such as an error. */
+  footer?: ReactNode;
+  onKeyDown?: (event: KeyboardEvent<HTMLElement>) => void;
+}>(function GraphicalContextToolbar({ label, title, hint, testId, children, actions, footer, onKeyDown }, ref) {
+  return (
+    <Box ref={ref} component="section" aria-label={label} data-testid={testId} onKeyDown={onKeyDown}
+      sx={{
+        display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 1.5, rowGap: 1,
+        px: 1.5, py: 1, borderBottom: '1px solid', borderColor: 'divider', bgcolor: 'background.paper',
+      }}>
+      {/* The name gives way first; on phones the values move to a row below name and actions. */}
+      <Box sx={{ order: 1, minWidth: 96, flex: '1 1 0', maxWidth: { sm: 280 } }}>
+        <Typography component="h2" variant="subtitle2" noWrap title={title}>{title}</Typography>
+        {hint && <Typography variant="caption" color="text.secondary" component="p" sx={{
+          display: { xs: 'none', md: 'block' }, '@media (max-height: 500px)': { display: 'none' },
+        }}>{hint}</Typography>}
+      </Box>
+      <Box sx={{ order: { xs: 3, sm: 2 }, flex: { xs: '1 1 100%', sm: '0 0 auto' }, minWidth: 0 }}>{children}</Box>
+      <Stack direction="row" spacing={1} sx={{ order: { xs: 2, sm: 3 }, ml: 'auto', alignItems: 'center' }}>
+        {actions}
+      </Stack>
+      {footer && <Box sx={{ order: 4, flex: '1 1 100%' }}>{footer}</Box>}
+    </Box>
+  );
+});

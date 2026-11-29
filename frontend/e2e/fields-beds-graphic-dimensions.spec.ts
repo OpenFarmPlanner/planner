@@ -76,7 +76,7 @@ test('edits the dimensions of a parcel and a site with a live preview', async ({
   await expect(site).toBeHidden();
   expect(await apiRequest(page, 'GET', `/locations/${location.id}/`)).toMatchObject({ length_m: 40, width_m: 30 });
 
-  // Escape leaves without a write and restores the original preview.
+  // Escape first drops the unsaved values, then leaves; nothing is written (#1776).
   let writes = 0;
   page.on('request', item => { if (item.method() === 'PUT') writes += 1; });
   await openDimensions(page, `field:${field.id}`, 'Bestandsparzelle');
@@ -85,8 +85,10 @@ test('edits the dimensions of a parcel and a site with a live preview', async ({
   await again.getByRole('textbox', { name: 'Länge (m)' }).fill('30');
   await expect.poll(async () => (await canvasRect(page, `field-rect-${field.id}`))!.width).toBeGreaterThan(width);
   await again.getByRole('textbox', { name: 'Länge (m)' }).press('Escape');
-  await expect(again).toHaveCount(0);
+  await expect(again.getByRole('textbox', { name: 'Länge (m)' })).toHaveValue('22,5');
   await expect.poll(async () => Math.abs((await canvasRect(page, `field-rect-${field.id}`))!.width - width)).toBeLessThan(1);
+  await again.getByRole('textbox', { name: 'Länge (m)' }).press('Escape');
+  await expect(again).toHaveCount(0);
   await expect(page.locator(`[data-graphical-object-target="field:${field.id}"]`)).toBeFocused();
   expect(writes).toBe(0);
 });
