@@ -386,6 +386,15 @@ erDiagram
   estimates from its area (`plant_count_method` in the API). The area
   allocation stays the basis of per-area figures and capacity; rows and
   individual plants never combine (`explicit_rows_are_not_individual_plants`).
+  Rows are set only in the plan details, never in inline table entry: count,
+  common length and spacings in cm, with the crop's effective spacings
+  (`crop_row_spacing_m`, `crop_in_row_spacing_m`) suggested and a live result.
+  The table shows a row plan's count exactly and read-only (`≈` marks only the
+  area estimate) and no longer derives an area from it; a duplicate keeps its
+  source's rows. Removing the rows (`row_count: null`) first previews the area
+  estimate (`area_estimate_plants_count`). The frontend preview
+  (`planting-plans/explicitRows.ts`) is pinned to the service by
+  `tests/fixtures/explicit_rows.json`.
   Graphic placement resolves the deepest containing measured area from the
   stem centre. One placement operation groups compatible stems by parent and
   records their plans atomically. A deliberate cross-parent drag transfers the

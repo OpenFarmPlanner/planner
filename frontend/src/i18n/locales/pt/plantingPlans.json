@@ -58,7 +58,7 @@
   "tooltips": {
     "coupledFields": "Área utilizada: associada ao número de plantas. As alterações atualizam automaticamente o outro valor.",
     "areaAutoMax": "Um valor vazio ou «máx.» utiliza automaticamente a área restante máxima disponível.",
-    "plantsFromSpacing": "O número de plantas e a área ocupada ajustam-se em conjunto.",
+    "plantsFromSpacing": "Estimado a partir da área (≈), calculado a partir das linhas ou contado individualmente, consoante o método de planeamento. Numa estimativa pela área, o número e a área ajustam-se em conjunto.",
     "calculatedHarvestStartDate": "Calculado automaticamente a partir da data de transplantação e da duração da cultura da cultura. Para as culturas perenes com um período de colheita, são apresentadas as datas da época selecionada.",
     "calculatedHarvestEndDate": "Calculado automaticamente a partir do início e da duração da colheita da cultura. Para as culturas perenes com um período de colheita, são apresentadas as datas da época selecionada.",
     "missingGrowthDuration": "Não é possível calcular porque esta cultura não tem duração de crescimento definida.",
@@ -640,5 +640,54 @@
       "continues": "Cresce antes, durante e depois desta época.",
       "ends": "Começou antes desta época e termina durante a época."
     }
+  },
+  "rows": {
+    "title": "Número de plantas",
+    "method": "Cálculo",
+    "methods": {
+      "area": "Estimativa pela área",
+      "rows": "Linhas"
+    },
+    "layout": "Linhas",
+    "layoutValue": "{{rows}} × {{length}} m",
+    "rowMetres": "Comprimento total das linhas",
+    "metres": "{{value}} m",
+    "centimetres": "{{value}} cm",
+    "inRowSpacing": "Distância entre plantas",
+    "rowSpacing": "Distância entre linhas",
+    "fromCrop": "Da cultura",
+    "fromCropValue": "Da cultura: {{value}}",
+    "ownValue": "Para este plano de cultivo",
+    "plants": "Plantas",
+    "estimate": "≈ {{value}}",
+    "missing": {
+      "inRowSpacing": "Em falta: distância entre plantas",
+      "rowLength": "Em falta: comprimento da linha"
+    },
+    "add": "Definir linhas",
+    "edit": "Editar linhas",
+    "remove": "Remover linhas",
+    "fields": {
+      "rowCount": "Número de linhas",
+      "rowLength": "Comprimento da linha (m)",
+      "inRowSpacing": "Distância entre plantas (cm)",
+      "rowSpacing": "Distância entre linhas (cm)"
+    },
+    "required": "Necessário para o número de plantas",
+    "invalid": {
+      "rowCount": "Número inteiro a partir de 1",
+      "positive": "Valor superior a 0"
+    },
+    "previewMetres": "{{value}} m de linhas",
+    "previewPlants_one": "{{formatted}} planta",
+    "previewPlants_many": "{{formatted}} plantas",
+    "previewPlants_other": "{{formatted}} plantas",
+    "previewPrevious": "antes {{value}}",
+    "removeTitle": "Remover linhas?",
+    "removeMessage": "O número de plantas voltará a ser estimado a partir da área: ≈ {{estimate}} em vez de {{current}}.",
+    "removeMessageNoEstimate": "O número de plantas voltará a ser estimado a partir da área. Para isso ainda falta a área ou a distância entre plantas.",
+    "saveFailed": "Não foi possível guardar as linhas.",
+    "unsaved": "A alteração das linhas ainda não foi guardada.",
+    "countFromRows": "Calculado a partir das linhas. Altere-as nos detalhes do plano de cultivo."
   }
 }

@@ -162,6 +162,7 @@ import {
   type PlacementParent,
 } from "./individualPlantGeometry";
 import { individualPlantGraphicPath } from "../planting-plans/individualPlantRoutes";
+import { explicitRowFields, hasExplicitRows, type ExplicitRowFields } from "../planting-plans/explicitRows";
 import { useIndividualPlanGeneration } from '../planting-plans/useIndividualPlanGeneration';
 import { IndividualPlanGenerationRequest } from '../planting-plans/IndividualPlanGenerationRequest';
 import {
@@ -417,6 +418,8 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
   const [mobileLastEditedField, setMobileLastEditedField] = useState<
     "area_m2" | "plants_count" | null
   >(null);
+  // Explicit rows of the plan being edited or duplicated: they decide its count.
+  const [mobileFormRows, setMobileFormRows] = useState<ExplicitRowFields | null>(null);
   const [mobileActionMenuAnchor, setMobileActionMenuAnchor] = useState<HTMLElement | null>(null);
   const [mobileActionMenuRow, setMobileActionMenuRow] = useState<PlantingPlanRow | null>(null);
   const mobilePrefillHandledRef = useRef(false);
@@ -1392,7 +1395,9 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         },
         valueFormatter: (value, row) => {
           if (typeof value === "number" && !isNaN(value)) {
-            if (isIndividualPlacement(row as PlantingPlanRow)) return formatLocalizedNumber(value, numberLocale);
+            if (isIndividualPlacement(row as PlantingPlanRow) || hasExplicitRows(row as PlantingPlanRow)) {
+              return formatLocalizedNumber(value, numberLocale);
+            }
             return `≈ ${Math.round(value)}`;
           }
           if (typeof value === 'string' && row?.isNew && isIndividualPlacement(row)) return value;
@@ -1554,7 +1559,8 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     setLinkedPartnerHighlight(null);
     const row = params.row as PlantingPlanRow;
     const plantsPerSqm = getPlantsPerSqmForCrop(String(row.crop ?? ""));
-    if (!plantsPerSqm) {
+    // Explicit rows decide the count; the area stays the plan's allocation only.
+    if (!plantsPerSqm || hasExplicitRows(row)) {
       return;
     }
 
@@ -1658,7 +1664,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     if (explicitArea !== null) {
       return formatAreaM2(explicitArea, numberLocale);
     }
-    if (typeof row.plants_count === "number") {
+    if (typeof row.plants_count === "number" && !hasExplicitRows(row)) {
       const plantsPerSqm = getPlantsPerSqmForCrop(String(row.crop));
       if (plantsPerSqm) {
         return formatAreaM2(row.plants_count / plantsPerSqm, numberLocale);
@@ -1741,7 +1747,8 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
 
   const getPlantsCountLabel = (row: PlantingPlanRow): string => (
     typeof row.plants_count === "number" && !Number.isNaN(row.plants_count)
-      ? isIndividualPlacement(row) ? formatLocalizedNumber(row.plants_count, numberLocale) : `≈ ${Math.round(row.plants_count)}`
+      ? isIndividualPlacement(row) || hasExplicitRows(row)
+        ? formatLocalizedNumber(row.plants_count, numberLocale) : `≈ ${Math.round(row.plants_count)}`
       : "—"
   );
 
@@ -1922,6 +1929,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     setIsMobileCreateOpen(false);
     setMobileCreateError("");
     setMobileEditId(null);
+    setMobileFormRows(null);
     setMobileLastEditedField(null);
   };
 
@@ -2011,7 +2019,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     if (explicitArea !== null) {
       return explicitArea;
     }
-    if (typeof row.plants_count !== "number") {
+    if (typeof row.plants_count !== "number" || hasExplicitRows(row)) {
       return null;
     }
     const plantsPerSqm = getPlantsPerSqmForCrop(String(row.crop ?? ""));
@@ -2238,7 +2246,9 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       }
       return;
     }
-    const areaPayload = areaPlanInput(mobileCreateForm, mobileLastEditedField, numberLocale, t);
+    const areaPayload = mobileFormRows
+      ? { ...areaPlanInput({ ...mobileCreateForm, plants_count: "" }, "area_m2", numberLocale, t), ...mobileFormRows }
+      : areaPlanInput(mobileCreateForm, mobileLastEditedField, numberLocale, t);
 
     const plantingDateIso = toIsoDateString(parseGermanDateText(mobileCreateForm.planting_date)) ?? mobileCreateForm.planting_date;
 
@@ -2270,6 +2280,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     const derivedArea = getDerivedAreaFromRow(row);
     setMobileCreateError("");
     setMobileEditId(row.id);
+    setMobileFormRows(explicitRowFields(row));
     resetRotationAcceptance(
       row,
       buildRotationKey(String(row.crop ?? ""), String(row.bed ?? ""), formatDateAsGerman(row.planting_date)),
@@ -2354,6 +2365,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     const derivedArea = getDerivedAreaFromRow(row);
     setMobileCreateError("");
     setMobileEditId(null);
+    setMobileFormRows(explicitRowFields(row));
     resetRotationAcceptance(null, "");
     setMobileCreateForm({
       crop: String(row.crop ?? ""),
@@ -2386,11 +2398,11 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     const hasPlantsInput = mobileCreateForm.plants_count.trim() !== "";
     const parsedArea = parseLocalizedNumber(mobileCreateForm.area_m2, numberLocale);
     const parsedPlants = parseLocalizedNumber(mobileCreateForm.plants_count, numberLocale);
-    const usePlantsInput =
+    const usePlantsInput = !mobileFormRows && (
       mobileLastEditedField === "plants_count" ||
-      (!mobileLastEditedField && !hasAreaInput && hasPlantsInput);
+      (!mobileLastEditedField && !hasAreaInput && hasPlantsInput));
     let areaPayload: Partial<PlantingPlan> = {};
-    if (hasAreaInput || hasPlantsInput) {
+    if (hasAreaInput || (hasPlantsInput && usePlantsInput)) {
       areaPayload = {
         area_input_value: usePlantsInput
           ? parsedPlants ?? undefined
@@ -2768,7 +2780,9 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
             isStandaloneEditCell={isActualDateEditor}
             getCellReadOnlyReason={(row, field) => isIndividualPlacement(row) && (field === 'area_m2'
               || (!row.isNew && field === 'bed'))
-              ? t('fields:individualPlants.editInGraphic') : getDateReadOnlyReason(row, field)}
+              ? t('fields:individualPlants.editInGraphic')
+              : field === 'plants_count' && hasExplicitRows(row)
+                ? t('plantingPlans:rows.countFromRows') : getDateReadOnlyReason(row, field)}
             focusableReadOnlyFields={FOCUSABLE_SUMMARY_FIELDS}
             commandApiRef={gridCommandApiRef}
             onSelectedRowChange={setSelectedPlan}
@@ -2894,6 +2908,8 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
               quantity: isIndividualPlacement(row) ? undefined : row.quantity,
               notes: row.notes || "",
               cultivation_type: row.cultivation_type ?? "",
+              // A duplicate keeps the explicit rows of its source plan.
+              ...(row.isNew && !isIndividualPlacement(row) ? explicitRowFields(row) : null),
             };
             if (isIndividualPlacement(row)) {
               const countWasEdited = lastEditedFieldRef.current === 'plants_count';
@@ -3178,6 +3194,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         getSowingDateFromPlantingDate={getMobileSowingDateFromPlantingDate}
         getPlantingDateFromSowingDate={getMobilePlantingDateFromSowingDate}
         onLinkedFieldEdited={handleMobileLinkedFieldEdited}
+        plantsFromRows={mobileFormRows !== null}
         rotation={{
           planId: mobileEditId,
           cultureLabel: cropOptions.find((option) => String(option.value) === mobileCreateForm.crop)?.label ?? "",

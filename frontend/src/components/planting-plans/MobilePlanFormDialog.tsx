@@ -84,6 +84,8 @@ interface MobilePlanFormDialogProps {
   getPlantingDateFromSowingDate: (form: MobileCreateFormState) => string;
   /** Called when the user edits one of the two linked area/plants inputs. */
   onLinkedFieldEdited: (field: "area_m2" | "plants_count") => void;
+  /** The plan has explicit rows: they decide the count, so area and count are not linked. */
+  plantsFromRows?: boolean;
   /** Crop rotation check and bed suggestions; omitted, the dialog shows neither. */
   rotation?: MobilePlanRotationProps;
   onClose: () => void;
@@ -114,6 +116,7 @@ export function MobilePlanFormDialog({
   getSowingDateFromPlantingDate,
   getPlantingDateFromSowingDate,
   onLinkedFieldEdited,
+  plantsFromRows = false,
   rotation,
   onClose,
   onSubmit,
@@ -423,7 +426,7 @@ export function MobilePlanFormDialog({
                   ...previous,
                   area_m2: nextArea,
                   plants_count:
-                    plantsPerSqm && parsedArea !== null
+                    !plantsFromRows && plantsPerSqm && parsedArea !== null
                       ? formatLocalizedNumberForInput(
                           Math.round(parsedArea * plantsPerSqm),
                           numberLocale,
@@ -443,6 +446,8 @@ export function MobilePlanFormDialog({
               inputMode="numeric"
               label={t(individual ? 'fields:individualPlants.countOrMax' : 'plantingPlans:columns.plantsCount')}
               value={form.plants_count}
+              disabled={plantsFromRows && !individual}
+              helperText={plantsFromRows && !individual ? t('plantingPlans:rows.countFromRows') : undefined}
               onChange={(event) => {
                 const nextPlants = event.target.value;
                 const plantsPerSqm = getPlantsPerSqm(form.crop);

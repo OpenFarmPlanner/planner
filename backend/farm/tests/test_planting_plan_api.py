@@ -638,6 +638,26 @@ def test_explicit_rows_count_their_planned_plants_beside_an_area_estimate():
 
 
 @pytest.mark.django_db
+def test_plan_details_suggest_the_crop_spacings_and_preview_the_area_estimate():
+    """The row editor (#961) suggests inherited spacings and previews going back to the area."""
+    client, project, sorte, bed = _inheritance_fixture('explicit-rows-details')
+    plan = PlantingPlan.objects.create(
+        crop=sorte, bed=bed, planting_date=date(2026, 7, 1), area_usage_sqm=4, project=project,
+        row_count=3, row_length_m=5, in_row_spacing_m='0.3',
+    )
+
+    details = client.get(f'/openfarmplanner/api/planting-plans/{plan.id}/').json()
+
+    # The Sorte overrides nothing: both spacings come from its general Kultur.
+    assert details['crop_row_spacing_m'] == 0.25
+    assert details['crop_in_row_spacing_m'] == 0.05
+    assert details['in_row_spacing_m'] == '0.300'
+    assert details['plants_count'] == 48
+    # 4 m² at 80 plants per m², the count the plan has once its rows are removed.
+    assert details['area_estimate_plants_count'] == 320
+
+
+@pytest.mark.django_db
 def test_explicit_rows_are_validated_and_cleared_together():
     client, project, sorte, bed = _inheritance_fixture('explicit-rows-validation')
     plan = PlantingPlan.objects.create(

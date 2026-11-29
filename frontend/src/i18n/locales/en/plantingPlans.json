@@ -57,7 +57,7 @@
   "tooltips": {
     "coupledFields": "Area used: coupled with plant count. Changes automatically update the other value.",
     "areaAutoMax": "Empty or \"max\" automatically uses the maximum available remaining area.",
-    "plantsFromSpacing": "Plant count and used area update together.",
+    "plantsFromSpacing": "Estimated from the area (≈), calculated from the rows or counted individually, depending on the planning method. For an area estimate, count and area update together.",
     "calculatedHarvestStartDate": "Calculated automatically from the planting date and the crop's growth duration. Perennials with a harvest window show the dates for the selected season.",
     "calculatedHarvestEndDate": "Calculated automatically from the harvest start and the crop's harvest duration. Perennials with a harvest window show the dates for the selected season.",
     "missingGrowthDuration": "Cannot be calculated because this crop has no growth duration.",
@@ -624,5 +624,53 @@
       "continues": "Grows before, during and after this season.",
       "ends": "Started before this season and ends in this season."
     }
+  },
+  "rows": {
+    "title": "Plant count",
+    "method": "Calculation",
+    "methods": {
+      "area": "Area estimate",
+      "rows": "Rows"
+    },
+    "layout": "Rows",
+    "layoutValue": "{{rows}} × {{length}} m",
+    "rowMetres": "Total row length",
+    "metres": "{{value}} m",
+    "centimetres": "{{value}} cm",
+    "inRowSpacing": "In-row spacing",
+    "rowSpacing": "Row spacing",
+    "fromCrop": "From crop",
+    "fromCropValue": "From crop: {{value}}",
+    "ownValue": "For this planting plan",
+    "plants": "Plants",
+    "estimate": "≈ {{value}}",
+    "missing": {
+      "inRowSpacing": "Missing: in-row spacing",
+      "rowLength": "Missing: row length"
+    },
+    "add": "Set rows",
+    "edit": "Edit rows",
+    "remove": "Remove rows",
+    "fields": {
+      "rowCount": "Number of rows",
+      "rowLength": "Row length (m)",
+      "inRowSpacing": "In-row spacing (cm)",
+      "rowSpacing": "Row spacing (cm)"
+    },
+    "required": "Needed for the plant count",
+    "invalid": {
+      "rowCount": "Whole number from 1",
+      "positive": "Value above 0"
+    },
+    "previewMetres": "{{value}} m of rows",
+    "previewPlants_one": "{{formatted}} plant",
+    "previewPlants_other": "{{formatted}} plants",
+    "previewPrevious": "previously {{value}}",
+    "removeTitle": "Remove rows?",
+    "removeMessage": "The plant count will be estimated from the area again: ≈ {{estimate}} instead of {{current}}.",
+    "removeMessageNoEstimate": "The plant count will be estimated from the area again. The area or plant spacing is still missing for that.",
+    "saveFailed": "The rows could not be saved.",
+    "unsaved": "Your change to the rows has not been saved yet.",
+    "countFromRows": "Calculated from the rows. Change them in the planting plan details."
   }
 }

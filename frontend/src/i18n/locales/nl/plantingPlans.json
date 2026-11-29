@@ -57,7 +57,7 @@
   "tooltips": {
     "coupledFields": "Gebruikte oppervlakte: gekoppeld aan het aantal planten. Wijzigingen werken de andere waarde automatisch bij.",
     "areaAutoMax": "Leeg of ‘max’ gebruikt automatisch de maximaal beschikbare resterende oppervlakte.",
-    "plantsFromSpacing": "Het aantal planten en het gebruikte oppervlak veranderen samen.",
+    "plantsFromSpacing": "Geschat op basis van de oppervlakte (≈), berekend uit de rijen of afzonderlijk geteld, afhankelijk van de planningsmethode. Bij een schatting op oppervlakte veranderen aantal en oppervlakte samen.",
     "calculatedHarvestStartDate": "Automatisch berekend uit de plantdatum en de groeiduur van het gewas. Bij meerjarige gewassen met een oogstperiode staan hier de datums voor het gekozen seizoen.",
     "calculatedHarvestEndDate": "Automatisch berekend uit het begin van de oogst en de oogstduur van het gewas. Bij meerjarige gewassen met een oogstperiode staan hier de datums voor het gekozen seizoen.",
     "missingGrowthDuration": "Kan niet worden berekend omdat dit gewas geen groeiduur heeft.",
@@ -624,5 +624,53 @@
       "continues": "Groeit vóór, tijdens en na dit seizoen.",
       "ends": "Begon vóór dit seizoen en eindigt tijdens dit seizoen."
     }
+  },
+  "rows": {
+    "title": "Aantal planten",
+    "method": "Berekening",
+    "methods": {
+      "area": "Schatting op oppervlakte",
+      "rows": "Rijen"
+    },
+    "layout": "Rijen",
+    "layoutValue": "{{rows}} × {{length}} m",
+    "rowMetres": "Totale rijlengte",
+    "metres": "{{value}} m",
+    "centimetres": "{{value}} cm",
+    "inRowSpacing": "Plantafstand in de rij",
+    "rowSpacing": "Rijafstand",
+    "fromCrop": "Van gewas",
+    "fromCropValue": "Van gewas: {{value}}",
+    "ownValue": "Voor dit teeltplan",
+    "plants": "Planten",
+    "estimate": "≈ {{value}}",
+    "missing": {
+      "inRowSpacing": "Ontbreekt: plantafstand in de rij",
+      "rowLength": "Ontbreekt: rijlengte"
+    },
+    "add": "Rijen instellen",
+    "edit": "Rijen bewerken",
+    "remove": "Rijen verwijderen",
+    "fields": {
+      "rowCount": "Aantal rijen",
+      "rowLength": "Rijlengte (m)",
+      "inRowSpacing": "Plantafstand in de rij (cm)",
+      "rowSpacing": "Rijafstand (cm)"
+    },
+    "required": "Nodig voor het aantal planten",
+    "invalid": {
+      "rowCount": "Geheel getal vanaf 1",
+      "positive": "Waarde boven 0"
+    },
+    "previewMetres": "{{value}} m rijen",
+    "previewPlants_one": "{{formatted}} plant",
+    "previewPlants_other": "{{formatted}} planten",
+    "previewPrevious": "eerder {{value}}",
+    "removeTitle": "Rijen verwijderen?",
+    "removeMessage": "Het aantal planten wordt daarna weer op basis van de oppervlakte geschat: ≈ {{estimate}} in plaats van {{current}}.",
+    "removeMessageNoEstimate": "Het aantal planten wordt daarna weer op basis van de oppervlakte geschat. Daarvoor ontbreken nog de oppervlakte of de plantafstanden.",
+    "saveFailed": "De rijen konden niet worden opgeslagen.",
+    "unsaved": "Je wijziging aan de rijen is nog niet opgeslagen.",
+    "countFromRows": "Berekend uit de rijen. Wijzig ze in de details van het teeltplan."
   }
 }
