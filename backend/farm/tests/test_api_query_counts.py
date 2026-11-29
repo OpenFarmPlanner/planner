@@ -728,6 +728,25 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
         """One inheritance index for all rows, not a general-Kultur lookup per Sorte."""
         self.assert_list_query_count('/openfarmplanner/api/seed-demand/', 7)
 
+    def test_seed_demand_counts_explicit_rows_from_the_shared_index(self):
+        """Explicit-row plans (#961) count their plants without a lookup per plan.
+
+        Each Sorte inherits its in-row spacing from a general Kultur, so a count
+        that ignored the page-wide inheritance index would query one per plan.
+        """
+        sorten = [crop for crop in self.crops if crop.variety]
+        for crop in sorten:
+            Crop.objects.create(
+                name=crop.name, variety='', crop_species=crop.crop_species, project=self.project,
+                growth_duration_days=30, harvest_duration_days=5, distance_within_row_m=0.25,
+            )
+        Crop.objects.filter(pk__in=[crop.pk for crop in self.crops]).update(
+            seed_rate_value=2, seed_rate_unit='seeds_per_plant', distance_within_row_m=0.25,
+        )
+        Crop.objects.filter(pk__in=[crop.pk for crop in sorten]).update(distance_within_row_m=None)
+        PlantingPlan.objects.filter(project=self.project).update(row_count=2, row_length_m=5)
+        self.assert_list_query_count('/openfarmplanner/api/seed-demand/', 7)
+
     def test_seed_packages_list_query_count(self):
         self.assert_list_query_count('/openfarmplanner/api/seed-packages/', 5)
 
