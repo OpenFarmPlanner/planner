@@ -6,7 +6,17 @@ from django.contrib.auth import get_user_model
 from rest_framework.test import APIClient
 
 from crops.models import CropSpecies, CropSpeciesTranslation
-from farm.models import Location, Field, Bed, Crop, CropSupplierData, PlantingPlan, Project, ProjectMembership, Supplier
+from farm.models import (
+    Bed,
+    Crop,
+    CropSupplierData,
+    Field,
+    Location,
+    PlantingPlan,
+    Project,
+    ProjectMembership,
+    Supplier,
+)
 from farm.seed_units import (
     SEED_PACKAGE_UNIT_GRAMS,
     SEED_PACKAGE_UNIT_SEEDS,
@@ -18,6 +28,7 @@ from farm.seed_units import (
 from farm.services.seed_demand import (
     CALCULATION_BLOCKER_MISSING_AREA,
     CALCULATION_BLOCKER_MISSING_PLANT_QUANTITY,
+    CALCULATION_BLOCKER_MISSING_ROW_LENGTH,
     CALCULATION_BLOCKER_MISSING_ROW_SPACING,
     CALCULATION_BLOCKER_MISSING_SEED_RATE,
     CALCULATION_BLOCKER_UNSUPPORTED_SEED_RATE_UNIT,
@@ -803,6 +814,40 @@ def test_compute_plan_requirement_divides_area_by_row_spacing_for_an_lfm_rate():
     result = compute_plan_requirement(plan)
     assert result.value == Decimal('40')
     assert result.unit == SEED_PACKAGE_UNIT_GRAMS
+
+
+@pytest.mark.django_db
+def test_compute_plan_requirement_uses_planned_rows_for_an_lfm_rate():
+    # Explicit rows (#961): 3 rows of 5 m are 15 running metres at 2 g, whatever the area.
+    crop = Crop(seed_rate_value=2, seed_rate_unit=SEED_RATE_UNIT_G_PER_LFM, row_spacing_m=0.5)
+    plan = PlantingPlan(crop=crop, area_usage_sqm=10, row_count=3, row_length_m=Decimal('5'))
+    result = compute_plan_requirement(plan)
+    assert (result.value, result.unit, result.blockers) == (
+        Decimal('30'), SEED_PACKAGE_UNIT_GRAMS, (),
+    )
+
+
+@pytest.mark.django_db
+def test_compute_plan_requirement_blocks_planned_rows_without_a_length():
+    crop = Crop(seed_rate_value=2, seed_rate_unit=SEED_RATE_UNIT_G_PER_LFM, row_spacing_m=0.5)
+    plan = PlantingPlan(crop=crop, area_usage_sqm=10, row_count=3)
+    result = compute_plan_requirement(plan)
+    assert result.value is None
+    assert result.blockers == (CALCULATION_BLOCKER_MISSING_ROW_LENGTH,)
+
+
+@pytest.mark.django_db
+def test_compute_plan_requirement_counts_planned_row_plants_for_a_per_plant_rate():
+    # 2 rows of 5 m at 25 cm in the row are 40 plants; a legacy quantity does not count.
+    crop = Crop(
+        seed_rate_value=2, seed_rate_unit=SEED_RATE_UNIT_SEEDS_PER_PLANT,
+        distance_within_row_m=0.25,
+    )
+    plan = PlantingPlan(
+        crop=crop, area_usage_sqm=10, row_count=2, row_length_m=Decimal('5'), quantity=999,
+    )
+    result = compute_plan_requirement(plan)
+    assert result.value == Decimal('80')
 
 
 def test_compute_plan_requirement_blocks_an_lfm_rate_without_row_spacing():

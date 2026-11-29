@@ -522,6 +522,8 @@ class PlanSpec:
     notes: str = ''
     rotation_conflict_accepted: bool = False
     actual_dates: dict[str, date] | None = None
+    # Optional explicit rows (#961): row count and the length of each row in metres.
+    rows: tuple[int, Decimal] | None = None
 
 
 def demo_current_year() -> int:
@@ -2110,7 +2112,11 @@ def _create_planting_plans(
         ),
         # Not checkable: "Karotten 2" is newly established this season and
         # deliberately has no planting history.
-        PlanSpec('karotte', 'karotte-2', 'direct_sowing', date(current, 5, 18), Decimal('16.0')),
+        # The one plan with explicit rows; every other demo plan estimates from its area.
+        PlanSpec(
+            'karotte', 'karotte-2', 'direct_sowing', date(current, 5, 18), Decimal('16.0'),
+            rows=(4, Decimal('10.00')),
+        ),
         PlanSpec('rote-bete', 'rote-bete', 'direct_sowing', date(current, 4, 10), Decimal('15.0')),
         PlanSpec('kohlrabi', 'kohlrabi', 'pre_cultivation', date(current, 3, 28), Decimal('14.0'), 180),
         PlanSpec(
@@ -2168,6 +2174,8 @@ def _create_planting_plans(
             clearing_date=draft.suggested_clearing_date() if crop.standing_time_years else None,
             area_usage_sqm=spec.area_usage_sqm,
             quantity=spec.quantity,
+            row_count=spec.rows[0] if spec.rows else None,
+            row_length_m=spec.rows[1] if spec.rows else None,
             notes=spec.notes,
             created_by=author,
             updated_by=author,

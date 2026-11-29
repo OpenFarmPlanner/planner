@@ -478,6 +478,7 @@
       "missingArea": "área do canteiro em falta",
       "missingPlantQuantity": "número de plantas em falta",
       "missingRowSpacing": "distância entre linhas em falta",
+      "missingRowLength": "comprimento das linhas em falta",
       "missingTkg": "PMS em falta",
       "unsupportedSeedRateUnit": "unidade da dose de sementeira não suportada",
       "missingData": "informações obrigatórias em falta"

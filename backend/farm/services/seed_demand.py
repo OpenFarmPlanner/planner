@@ -38,6 +38,12 @@ from farm.services.crop_inheritance import (
     build_general_crop_index,
     resolve_crop_field,
 )
+from farm.services.plant_count import (
+    PLANT_COUNT_METHOD_ROWS,
+    compute_plan_plant_count,
+    planned_row_metres,
+    plant_count_method,
+)
 from farm.services.seed_packages import PackageOption, compute_seed_package_suggestion
 
 REQUIRED_AMOUNT_WARNING_MISSING_TKG = 'missing_tkg'
@@ -45,6 +51,7 @@ REQUIRED_AMOUNT_WARNING_MISSING_TKG = 'missing_tkg'
 CALCULATION_BLOCKER_MISSING_SEED_RATE = 'missing_seed_rate'
 CALCULATION_BLOCKER_MISSING_AREA = 'missing_area'
 CALCULATION_BLOCKER_MISSING_ROW_SPACING = 'missing_row_spacing'
+CALCULATION_BLOCKER_MISSING_ROW_LENGTH = 'missing_row_length'
 CALCULATION_BLOCKER_MISSING_PLANT_QUANTITY = 'missing_plant_quantity'
 CALCULATION_BLOCKER_MISSING_TKG = 'missing_tkg'
 CALCULATION_BLOCKER_UNSUPPORTED_SEED_RATE_UNIT = 'unsupported_seed_rate_unit'
@@ -313,6 +320,21 @@ def _lfm_based_requirement(
     return PlanRequirementResult(value=lfm * value, unit=amount_unit)
 
 
+def _planned_row_requirement(
+    unit: str, value: Decimal, row_metres: Decimal | None,
+) -> PlanRequirementResult:
+    """Per-row-metre rates on the planned rows of a plan with explicit rows (#961)."""
+    if not row_metres:
+        return PlanRequirementResult(
+            value=None, unit=None, blockers=(CALCULATION_BLOCKER_MISSING_ROW_LENGTH,),
+            warning='Missing row length for the planned rows.',
+        )
+    amount_unit = (
+        SEED_PACKAGE_UNIT_GRAMS if unit == SEED_RATE_UNIT_G_PER_LFM else SEED_PACKAGE_UNIT_SEEDS
+    )
+    return PlanRequirementResult(value=row_metres * value, unit=amount_unit)
+
+
 def compute_plan_requirement(
     plan: PlantingPlan, crop: Crop | EffectiveCrop | None = None,
 ) -> PlanRequirementResult:
@@ -332,13 +354,20 @@ def compute_plan_requirement(
         )
 
     area = Decimal(str(plan.area_usage_sqm or 0))
-    quantity = Decimal(plan.individual_total if plan.is_individual else plan.quantity or 0)
-    row_spacing = Decimal(str(crop.row_spacing_m or 0))
+    method = plant_count_method(plan)
+    if method == PLANT_COUNT_METHOD_ROWS:
+        # Explicit rows (#961) count their own plants; per-area rates keep the area allocation.
+        quantity = Decimal(compute_plan_plant_count(plan).count or 0)
+    else:
+        quantity = Decimal(plan.individual_total if plan.is_individual else plan.quantity or 0)
+    row_spacing = Decimal(str(plan.row_spacing_m or crop.row_spacing_m or 0))
 
     if unit in {SEED_RATE_UNIT_G_PER_M2, SEED_RATE_UNIT_SEEDS_PER_M2}:
         return _m2_based_requirement(unit, value, area)
 
     if unit in {SEED_RATE_UNIT_G_PER_LFM, SEED_RATE_UNIT_SEEDS_PER_LFM}:
+        if method == PLANT_COUNT_METHOD_ROWS:
+            return _planned_row_requirement(unit, value, planned_row_metres(plan))
         return _lfm_based_requirement(unit, value, area, row_spacing)
 
     if unit == SEED_RATE_UNIT_SEEDS_PER_PLANT:

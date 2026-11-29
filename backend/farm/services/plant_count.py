@@ -1,20 +1,35 @@
-"""Plant count of a planting plan from its positions or area and crop spacing.
+"""Plant count of a planting plan from its positions, explicit rows or area.
 
 One implementation for every consumer: the ``plants_count`` column of the
-planting-plans API and the young-plant demand
-(``farm.services.young_plant_demand``). Inherited Sorte spacing is resolved
-through the general Kultur, like everywhere else.
+planting-plans API, seed and young-plant demand
+(``farm.services.young_plant_demand``) and the yield calendar. Inherited Sorte
+spacing is resolved through the general Kultur, like everywhere else.
+
+A plan has one representation (#961): individual plants count exactly; a plan
+with explicit rows counts ``rows × floor(row length / in-row spacing)``, each
+plant taking one in-row spacing with half of it at each end of the row; every
+other plan estimates from its area and the crop's plants per m².
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from decimal import Decimal
 
 from farm.models import PlantingPlan
-from farm.services.crop_inheritance import GeneralCropIndex, resolve_plants_per_m2
+from farm.services.crop_inheritance import (
+    GeneralCropIndex,
+    resolve_crop_field,
+    resolve_plants_per_m2,
+)
 
 PLANT_COUNT_BLOCKER_MISSING_AREA = 'missing_area'
 PLANT_COUNT_BLOCKER_MISSING_PLANT_SPACING = 'missing_plant_spacing'
+PLANT_COUNT_BLOCKER_MISSING_ROW_LENGTH = 'missing_row_length'
+
+PLANT_COUNT_METHOD_INDIVIDUAL = 'individual'
+PLANT_COUNT_METHOD_ROWS = 'rows'
+PLANT_COUNT_METHOD_AREA = 'area'
 
 
 @dataclass(frozen=True)
@@ -25,13 +40,66 @@ class PlantCountResult:
     blockers: tuple[str, ...] = ()
 
 
+def plant_count_method(plan: PlantingPlan) -> str:
+    """The representation that decides a plan's quantity, whatever the view."""
+    if plan.is_individual:
+        return PLANT_COUNT_METHOD_INDIVIDUAL
+    return PLANT_COUNT_METHOD_ROWS if plan.row_count else PLANT_COUNT_METHOD_AREA
+
+
+def effective_in_row_spacing_m(
+    plan: PlantingPlan, general_crop_index: GeneralCropIndex | None = None,
+) -> Decimal | None:
+    """The plan's own in-row spacing, otherwise the crop's effective one."""
+    if plan.in_row_spacing_m:
+        return Decimal(str(plan.in_row_spacing_m))
+    value = resolve_crop_field(plan.crop, 'distance_within_row_m', general_crop_index)
+    return Decimal(str(value)) if value else None
+
+
+def effective_row_spacing_m(
+    plan: PlantingPlan, general_crop_index: GeneralCropIndex | None = None,
+) -> Decimal | None:
+    """The plan's own distance between rows, otherwise the crop's effective one."""
+    if plan.row_spacing_m:
+        return Decimal(str(plan.row_spacing_m))
+    value = resolve_crop_field(plan.crop, 'row_spacing_m', general_crop_index)
+    return Decimal(str(value)) if value else None
+
+
+def planned_row_metres(plan: PlantingPlan) -> Decimal | None:
+    """Planned row length in total for a plan with explicit rows, else None."""
+    if plant_count_method(plan) != PLANT_COUNT_METHOD_ROWS or not plan.row_length_m:
+        return None
+    return Decimal(plan.row_count) * Decimal(str(plan.row_length_m))
+
+
+def _row_plant_count(
+    plan: PlantingPlan, general_crop_index: GeneralCropIndex | None,
+) -> PlantCountResult:
+    blockers: list[str] = []
+    if not plan.row_length_m:
+        blockers.append(PLANT_COUNT_BLOCKER_MISSING_ROW_LENGTH)
+    spacing = effective_in_row_spacing_m(plan, general_crop_index)
+    if not spacing or spacing <= 0:
+        blockers.append(PLANT_COUNT_BLOCKER_MISSING_PLANT_SPACING)
+    if blockers:
+        return PlantCountResult(count=None, blockers=tuple(blockers))
+    # A tiny tolerance keeps 5 m at 0.25 m spacing at exactly 20 plants per row.
+    per_row = math.floor(Decimal(str(plan.row_length_m)) / spacing + Decimal('1e-9'))
+    return PlantCountResult(count=plan.row_count * per_row)
+
+
 def compute_plan_plant_count(
     plan: PlantingPlan,
     general_crop_index: GeneralCropIndex | None = None,
 ) -> PlantCountResult:
-    """Read the exact individual total, or derive the count for an area-based plan."""
-    if plan.is_individual:
+    """Read the exact individual total, count the explicit rows, or estimate from the area."""
+    method = plant_count_method(plan)
+    if method == PLANT_COUNT_METHOD_INDIVIDUAL:
         return PlantCountResult(count=plan.individual_total)
+    if method == PLANT_COUNT_METHOD_ROWS:
+        return _row_plant_count(plan, general_crop_index)
     blockers: list[str] = []
     area = Decimal(str(plan.area_usage_sqm)) if plan.area_usage_sqm else Decimal('0')
     if not area.is_finite() or area <= 0:
