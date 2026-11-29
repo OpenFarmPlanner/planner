@@ -6,7 +6,8 @@ import { analyzeGraphicalGeometry, getGraphicalBedLayout, getSavedLocationCovera
 import { rotateRect, rotateRectBetweenSizes, type GraphicalRotation } from '../pages/graphicalLayoutUtils';
 import { canvasToStem, stemToCanvas } from '../pages/individualPlantGeometry';
 import {
-  unsavedBedPositions, unsavedFieldPositions, withBedDraft, withEditedDimensions, withFieldDraft, type AreaDraft, type DimensionEdit,
+  dimensionEditChanged, unsavedBedPositions, unsavedFieldPositions, withBedDraft, withEditedDimensions, withFieldDraft,
+  type AreaDraft, type DimensionEdit,
 } from '../pages/graphicalAreaDraft';
 
 const location: Location = { id: 1, name: 'Farm', width_m: 30, length_m: 30 };
@@ -206,6 +207,12 @@ describe('previewing edited dimensions (#1636)', () => {
     expect(withEditedDimensions(fields, 'bed', edit('field', 12.5, 4))).toBe(fields);
     expect(withEditedDimensions([location], 'location', edit('location', 40, 30))[0])
       .toMatchObject({ length_m: 40, width_m: 30 });
+  });
+
+  it('counts a moved position or new measurements as a change', () => {
+    expect(dimensionEditChanged(edit('field', 10, 10))).toBe(false);
+    expect(dimensionEditChanged(edit('field', 10.5, 10))).toBe(true);
+    expect(dimensionEditChanged({ ...edit('field', 10, 10), position: { x: 18, y: 0 } })).toBe(true);
   });
 
   it('keeps the stored measurements while an entry is incomplete', () => {

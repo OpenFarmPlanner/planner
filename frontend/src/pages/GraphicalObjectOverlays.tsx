@@ -299,7 +299,8 @@ export function GraphicalObjectOverlays({
   });
   // The same actions, order and labels as the List (#1637); zoom is Graphic's own.
   const areaMenuActions = (object: GraphicalAreaObject) => growingAreaActions(object.type, {
-    ...(zoomOnly ? {} : {
+    // Edit graphic keeps its menu to zoom and the measurements (#1636).
+    ...(zoomOnly ? { editDimensions: areaActionHandlers?.(object).editDimensions } : {
       openDetails: () => openDetails(object),
       addIndividualPlants: onStartIndividualPlan ? () => onStartIndividualPlan(object) : undefined,
       remove: onRemoveArea ? () => onRemoveArea(object) : undefined,

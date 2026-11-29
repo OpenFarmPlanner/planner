@@ -415,9 +415,59 @@ class GraphicCreationApiTest(ProjectApiTestCase):
             }, format='json')
         self.assertFalse(Bed.objects.filter(name='Halb').exists())
 
-    def test_a_placement_is_not_changed_by_an_update(self):
+    def test_a_resize_moves_the_parcel_with_its_measurements(self):
+        response = self.client.patch(f'/openfarmplanner/api/fields/{self.field.id}/', {
+            'length_m': 22.5, 'width_m': 10, 'layout': {'x': 80, 'y': 44.5},
+        }, format='json')
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.field.refresh_from_db()
+        self.assertEqual((self.field.length_m, self.field.width_m), (22.5, 10))
+        layout = FieldLayout.objects.get(field=self.field)
+        self.assertEqual((layout.x, layout.y, layout.location_id), (80, 44.5, self.location.id))
+        moved = self.client.patch(f'/openfarmplanner/api/fields/{self.field.id}/', {
+            'layout': {'x': 90, 'y': 44.5},
+        }, format='json')
+        self.assertEqual(moved.status_code, status.HTTP_200_OK, moved.data)
+        self.assertEqual(FieldLayout.objects.get(field=self.field).x, 90)
+        self.assertEqual(FieldLayout.objects.filter(field=self.field).count(), 1)
+
+    def test_a_resize_keeps_a_bed_orientation_it_is_given(self):
+        BedLayout.objects.create(
+            bed=self.bed, location=self.location, project=self.project, x=10, y=10,
+            runs_across_parcel=True,
+        )
         response = self.client.patch(f'/openfarmplanner/api/beds/{self.bed.id}/', {
-            'layout': {'x': 1, 'y': 2},
+            'length_m': 4, 'width_m': 1.2,
+            'layout': {'x': 18, 'y': 7.2, 'runs_across_parcel': True},
+        }, format='json')
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        layout = BedLayout.objects.get(bed=self.bed)
+        self.assertEqual((layout.x, layout.y, layout.runs_across_parcel), (18, 7.2, True))
+
+    def test_a_resize_moves_the_site_boundary_origin(self):
+        response = self.client.patch(f'/openfarmplanner/api/locations/{self.location.id}/', {
+            'length_m': 40, 'width_m': 30, 'location_boundary': {'x': 12, 'y': 8},
+        }, format='json')
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.location.refresh_from_db()
+        location = self.location
+        self.assertEqual(
+            (location.length_m, location.width_m, location.boundary_x, location.boundary_y),
+            (40, 30, 12, 8),
+        )
+        self.assertNotIn('location_boundary', response.data)
+
+    def test_a_parcel_update_does_not_set_the_boundary_origin(self):
+        response = self.client.patch(f'/openfarmplanner/api/fields/{self.field.id}/', {
+            'location_boundary': {'x': 1, 'y': 2},
+        }, format='json')
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.location.refresh_from_db()
+        self.assertIsNone(self.location.boundary_x)
+
+    def test_an_invalid_resize_placement_changes_nothing(self):
+        response = self.client.patch(f'/openfarmplanner/api/beds/{self.bed.id}/', {
+            'width_m': 2, 'layout': {'x': -1, 'y': 3},
         }, format='json')
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertFalse(BedLayout.objects.filter(bed=self.bed).exists())

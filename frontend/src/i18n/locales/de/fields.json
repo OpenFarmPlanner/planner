@@ -232,7 +232,8 @@
       "notMeasured": "Noch keine Maße erfasst. Länge und Breite eingeben.",
       "locationNotMeasured": "Noch keine Maße erfasst. Mit Länge und Breite erhält der Standort eine Grenze in der Grafik.",
       "anchor": "Die Position bleibt; die Fläche wächst oder schrumpft von ihrer gespeicherten Ecke aus.",
-      "saveError": "Die Abmessungen konnten nicht gespeichert werden."
+      "saveError": "Die Abmessungen konnten nicht gespeichert werden.",
+      "handles": "Ziehe die Griffe an Ecken und Kanten oder gib die Maße ein."
     }
   },
   "commands": {

@@ -729,7 +729,16 @@ on a location, parcel or bed (#1636) opens the same form without the name: the
 canvas previews the new length and width from the area's stored corner, the
 camera stays put, and Save sends the List's update request. A used area
 therefore goes through the season preview/confirm dialog; cancelling it keeps
-the form open with "The measurements were not changed". Duplicating a bed or parcel keeps
+the form open with "The measurements were not changed". In Edit graphic a click
+or tap without a drag on a parcel, bed or site boundary (or the same menu
+action) selects it for resizing: a Konva Transformer on a proxy of its
+footprint shows corner and edge handles, larger on touch, with the live size
+beside it. The handles and the inputs edit one draft in 10 cm steps; children,
+stems and labels are never scaled, and keep their positions relative to the
+parent. Dragging a left or top edge moves the stored position, which the save
+sends with the measurements in the same request (`layout` for a parcel or bed,
+`location_boundary` for a site), so the season preview applies to both at
+once. Unsaved changes stay selected until saved or cancelled. Duplicating a bed or parcel keeps
 the List's options (site conditions; parcel name, beds and renaming) and
 places the copy in a free spot beside the existing areas, never over them;
 Graphic then selects the copy so its preview shows where it went.

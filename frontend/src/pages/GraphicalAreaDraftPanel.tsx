@@ -58,6 +58,13 @@ export function GraphicalAreaDraftPanel({
     const parsed = parseLocalizedNumber(value, locale);
     return parsed !== null && parsed > 0 ? parsed : null;
   };
+  // Values changed elsewhere, by the resize handles (#1636), replace what the inputs show.
+  const [shown, setShown] = useState({ lengthM: values.lengthM, widthM: values.widthM });
+  if (shown.lengthM !== values.lengthM || shown.widthM !== values.widthM) {
+    setShown({ lengthM: values.lengthM, widthM: values.widthM });
+    if (values.lengthM !== null && parse(length) !== values.lengthM) setLength(toInput(values.lengthM, locale));
+    if (values.widthM !== null && parse(width) !== values.widthM) setWidth(toInput(values.widthM, locale));
+  }
   const lengthM = parse(length);
   const widthM = parse(width);
   const measured = lengthM !== null && widthM !== null;
