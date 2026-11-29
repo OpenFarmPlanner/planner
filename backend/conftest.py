@@ -63,7 +63,12 @@ def ensure_seeded_crop_species(snapshot: str) -> None:
 @pytest.fixture(scope='session')
 def _migrated_crop_species(django_db_setup, django_db_blocker):
     with django_db_blocker.unblock():
-        return snapshot_seeded_crop_species()
+        try:
+            return snapshot_seeded_crop_species()
+        except DatabaseError:
+            # A run that collects no database test gets no test database
+            # (pytest-django), so there is no taxonomy to keep either.
+            return '[]'
 
 
 @pytest.fixture(autouse=True, scope='class')

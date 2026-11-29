@@ -1,6 +1,8 @@
 """DRF serializers for the planning domain (planting plans and tasks)."""
 
+from collections.abc import Callable
 from datetime import date
+from decimal import Decimal
 from math import isfinite
 from typing import Any
 
@@ -8,6 +10,7 @@ from django.core.exceptions import ValidationError
 from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 from rest_framework import serializers
+from rest_framework.exceptions import APIException
 
 from config.languages import DEFAULT_LANGUAGE_CODE, resolve_request_language
 from crops.models import CropSpecies
@@ -15,7 +18,7 @@ from farm.common.serializer_fields import (
     AuditUserSerializer,
     _resolve_active_project_from_serializer,
 )
-from farm.models import Crop, Field, Location, PlantingPlan, Season, Task
+from farm.models import Bed, Crop, Field, Location, PlantingPlan, Season, Task
 from farm.planning.individual_planting import (
     MAX_INDIVIDUAL_POSITIONS,
     IndividualPlantParentField,
@@ -47,8 +50,17 @@ from farm.services.harvests import HarvestTotals, plan_harvest_totals
 from farm.services.plant_count import (
     area_estimate_plant_count,
     compute_plan_plant_count,
+    effective_in_row_spacing_m,
+    effective_row_spacing_m,
     planned_row_metres,
     plant_count_method,
+)
+from farm.services.plant_layouts import (
+    DIRECTION_ALONG_LENGTH,
+    LAYOUT_KINDS,
+    LAYOUT_ROWS,
+    ROW_DIRECTIONS,
+    generate_rows,
 )
 from farm.services.seasonal_harvest import (
     HarvestActualOccurrencePayload,
@@ -70,6 +82,69 @@ ROWS_NEED_A_ROW_COUNT = 'Enter the number of rows to plan explicit rows.'
 ROWS_NOT_FOR_INDIVIDUAL_PLANTS = (
     'Individual plants are counted exactly; rows apply to an area plan.'
 )
+# Graphical layouts (#1582): stable codes for the frontend's localized messages.
+LAYOUT_ERRORS = {
+    'layout_needs_bed': 'A crop layout is placed in a bed of an area plan.',
+    'layout_needs_measured_bed': 'Enter the bed length and width before placing a crop layout.',
+    'layout_outside_bed': 'The crop layout must lie inside the bed.',
+    'layout_needs_spacing': 'Generated rows need an in-row spacing and a row spacing.',
+    'layout_does_not_fit': 'No whole row fits this area with the chosen spacing and margin.',
+    'layout_area_needs_area_plan': (
+        'A plan with explicit rows is placed as rows; remove the rows to place it as an area.'
+    ),
+    'layout_bed_changed': 'Remove the graphical placement before moving the plan to another bed.',
+    'layout_rows_follow_layout': (
+        'The rows of a placed layout follow its area; edit the layout or remove its placement.'
+    ),
+}
+LAYOUT_TOLERANCE_M = Decimal('0.005')
+
+
+class LayoutRejected(APIException):
+    """A crop layout that cannot be saved, as the ``{code, detail}`` envelope (#1582)."""
+
+    status_code = 400
+
+
+def _layout_error(code: str) -> LayoutRejected:
+    return LayoutRejected({'code': code, 'detail': LAYOUT_ERRORS[code]})
+
+
+class PlantLayoutSerializer(serializers.Serializer):
+    """A crop layout in the bed frame: x across the width, y along the length (#1582)."""
+
+    kind = serializers.ChoiceField(choices=LAYOUT_KINDS)
+    x_m = serializers.DecimalField(max_digits=7, decimal_places=2, min_value=Decimal('0'))
+    y_m = serializers.DecimalField(max_digits=7, decimal_places=2, min_value=Decimal('0'))
+    width_m = serializers.DecimalField(max_digits=7, decimal_places=2, min_value=Decimal('0.01'))
+    length_m = serializers.DecimalField(max_digits=7, decimal_places=2, min_value=Decimal('0.01'))
+    direction = serializers.ChoiceField(choices=ROW_DIRECTIONS, required=False)
+    margin_m = serializers.DecimalField(
+        max_digits=6, decimal_places=3, min_value=Decimal('0'), required=False, allow_null=True,
+        help_text=(
+            'Least distance from the edge to the outer plant centres; null keeps half a spacing.'
+        ),
+    )
+
+    def get_attribute(self, instance: Any) -> Any:
+        # An unplaced plan stores an empty object and is served as null.
+        return super().get_attribute(instance) or None
+
+    def to_representation(self, instance: Any) -> dict[str, Any]:
+        data = super().to_representation(instance)
+        if data.get('kind') != LAYOUT_ROWS:
+            data.pop('direction', None)
+            data.pop('margin_m', None)
+        return data
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        if attrs['kind'] == LAYOUT_ROWS:
+            attrs.setdefault('direction', DIRECTION_ALONG_LENGTH)
+            attrs.setdefault('margin_m', None)
+        else:
+            attrs.pop('direction', None)
+            attrs.pop('margin_m', None)
+        return attrs
 
 
 class PlantingPlanSerializer(serializers.ModelSerializer):
@@ -113,6 +188,10 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
     )
     recommended_plant_spacing_m = serializers.SerializerMethodField()
     recommended_within_row_spacing_m = serializers.SerializerMethodField()
+    layout = PlantLayoutSerializer(
+        required=False, allow_null=True,
+        help_text='Optional graphical placement in the bed; null removes it (#1582).',
+    )
     harvest_date = serializers.SerializerMethodField(read_only=True)
     harvest_end_date = serializers.SerializerMethodField(read_only=True)
     seasonal_harvest = serializers.SerializerMethodField(
@@ -527,6 +606,7 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         self._resolve_clearing_date(attrs)
         self._apply_planned_propagation_dates(attrs)
         self._apply_area_input_conversion(attrs)
+        self._apply_layout(attrs)
         self._apply_rotation_acceptance(attrs)
         self._run_model_clean(attrs)
         return attrs
@@ -543,7 +623,9 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         if 'row_count' in attrs and attrs['row_count'] is None:
             attrs.update({name: None for name in ROW_DETAIL_FIELDS})
             return
-        if current('row_count') is None:
+        layout = attrs['layout'] if 'layout' in attrs else getattr(self.instance, 'layout', None)
+        generated = (layout or {}).get('kind') == LAYOUT_ROWS
+        if current('row_count') is None and not generated:
             detail = {
                 name: [ROWS_NEED_A_ROW_COUNT]
                 for name in ROW_DETAIL_FIELDS if attrs.get(name) is not None
@@ -551,12 +633,97 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
             if detail:
                 raise serializers.ValidationError(detail)
             return
+        if generated and 'layout' in attrs:
+            return  # The layout's own validation rejects it for individual plants.
         individual = (
             bool(current('individual_bed'))
             or current('parcel') is not None or current('site') is not None
         )
         if individual:
             raise serializers.ValidationError({'row_count': [ROWS_NOT_FOR_INDIVIDUAL_PLANTS]})
+
+    def _apply_layout(self, attrs: dict[str, Any]) -> None:
+        """Validate a crop layout and derive its footprint area and generated rows (#1582)."""
+        layout = self._requested_layout(attrs)
+        if layout is None:
+            return
+
+        def value(name: str) -> Any:
+            return attrs[name] if name in attrs else getattr(self.instance, name, None)
+
+        bed = value('bed')
+        individual = bool(value('individual_bed')) or any(
+            value(name) is not None for name in ('parcel', 'site')
+        )
+        if bed is None or individual:
+            raise _layout_error('layout_needs_bed')
+        self._check_inside_bed(layout, bed)
+        attrs['area_usage_sqm'] = (layout['width_m'] * layout['length_m']).quantize(Decimal('0.01'))
+        if layout['kind'] == LAYOUT_ROWS:
+            self._generate_layout_rows(attrs, layout, value)
+        elif value('row_count') is not None:
+            raise _layout_error('layout_area_needs_area_plan')
+        attrs['layout'] = {
+            name: float(item) if isinstance(item, Decimal) else item
+            for name, item in layout.items()
+        }
+
+    def _requested_layout(self, attrs: dict[str, Any]) -> dict[str, Any] | None:
+        """The layout to validate, or None when there is nothing to (re)check.
+
+        Without a layout in the request, a placed plan keeps its layout: its bed
+        and numeric rows then follow the layout, and changed spacings or a
+        changed crop regenerate the rows inside the same area.
+        """
+        if 'layout' in attrs:
+            if attrs['layout'] is None:
+                attrs['layout'] = {}
+            return attrs['layout'] or None
+        current = getattr(self.instance, 'layout', None) or {}
+        if not current:
+            return None
+        if attrs.get('bed', self.instance.bed) != self.instance.bed:
+            raise _layout_error('layout_bed_changed')
+        if any(name in attrs for name in ('row_count', 'row_length_m')):
+            raise _layout_error('layout_rows_follow_layout')
+        regenerate = any(name in attrs for name in ('row_spacing_m', 'in_row_spacing_m', 'crop'))
+        if current.get('kind') != LAYOUT_ROWS or not regenerate:
+            return None
+        margin = current.get('margin_m')
+        return {
+            **current,
+            **{name: Decimal(str(current[name])) for name in ('x_m', 'y_m', 'width_m', 'length_m')},
+            'margin_m': None if margin is None else Decimal(str(margin)),
+        }
+
+    @staticmethod
+    def _check_inside_bed(layout: dict[str, Any], bed: Bed) -> None:
+        if not bed.width_m or not bed.length_m:
+            raise _layout_error('layout_needs_measured_bed')
+        width = Decimal(str(bed.width_m)) + LAYOUT_TOLERANCE_M
+        length = Decimal(str(bed.length_m)) + LAYOUT_TOLERANCE_M
+        if layout['x_m'] + layout['width_m'] > width or layout['y_m'] + layout['length_m'] > length:
+            raise _layout_error('layout_outside_bed')
+
+    def _generate_layout_rows(
+        self, attrs: dict[str, Any], layout: dict[str, Any], value: Callable[[str], Any],
+    ) -> None:
+        probe = PlantingPlan(
+            crop=value('crop'), in_row_spacing_m=value('in_row_spacing_m'),
+            row_spacing_m=value('row_spacing_m'),
+        )
+        in_row = effective_in_row_spacing_m(probe)
+        between = effective_row_spacing_m(probe)
+        if not in_row or not between or in_row <= 0 or between <= 0:
+            raise _layout_error('layout_needs_spacing')
+        rows = generate_rows(
+            width_m=layout['width_m'], length_m=layout['length_m'], direction=layout['direction'],
+            in_row_spacing_m=in_row, row_spacing_m=between, margin_m=layout.get('margin_m'),
+        )
+        if not rows.fits:
+            raise _layout_error('layout_does_not_fit')
+        attrs['row_count'] = rows.row_count
+        attrs['row_length_m'] = rows.row_length_m
 
     def _resolve_clearing_date(self, attrs: dict[str, Any]) -> None:
         current = self.instance

@@ -1,0 +1,74 @@
+"""Positioned crop layouts in a bed (#1582): a placed area or generated rows.
+
+A layout is a rectangle in the bed's own frame, the frame of individual plants:
+``x_m`` across the bed width and ``y_m`` along its length, in metres from the
+unrotated origin. Generated rows run along the bed length (the default) or
+across its width. Each outer plant centre keeps at least the margin to the
+rectangle's edge; without a margin it keeps half a spacing, which is #961's
+numeric rule (``floor(length / spacing)`` plants per row). A generated layout
+therefore stores ``row_count`` and ``row_length_m = plants per row × in-row
+spacing``, and ``plants_in_rows()`` stays the one count authority.
+
+The frontend twin (``planting-plans/plantLayouts.ts``) is pinned to this by
+``tests/fixtures/plant_layouts.json``.
+"""
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+from decimal import Decimal
+
+LAYOUT_AREA = 'area'
+LAYOUT_ROWS = 'rows'
+LAYOUT_KINDS = (LAYOUT_AREA, LAYOUT_ROWS)
+DIRECTION_ALONG_LENGTH = 'along_length'
+DIRECTION_ACROSS_WIDTH = 'across_width'
+ROW_DIRECTIONS = (DIRECTION_ALONG_LENGTH, DIRECTION_ACROSS_WIDTH)
+_TOLERANCE = Decimal('1e-9')
+
+
+@dataclass(frozen=True)
+class GeneratedRows:
+    """Whole rows and plants that fit a layout rectangle; zero when nothing fits."""
+
+    row_count: int
+    plants_per_row: int
+    in_row_spacing_m: Decimal
+
+    @property
+    def row_length_m(self) -> Decimal:
+        """Occupied length of one row: one in-row spacing per plant."""
+        return self.plants_per_row * self.in_row_spacing_m
+
+    @property
+    def fits(self) -> bool:
+        return self.row_count > 0 and self.plants_per_row > 0
+
+
+def _fitting(extent: Decimal, spacing: Decimal, margin: Decimal) -> int:
+    """Plant centres from ``margin`` to ``extent - margin`` at ``spacing`` apart."""
+    free = extent - 2 * margin
+    if free < -_TOLERANCE:
+        return 0
+    return math.floor(max(free, Decimal(0)) / spacing + _TOLERANCE) + 1
+
+
+def generate_rows(
+    *,
+    width_m: Decimal,
+    length_m: Decimal,
+    direction: str,
+    in_row_spacing_m: Decimal,
+    row_spacing_m: Decimal,
+    margin_m: Decimal | None = None,
+) -> GeneratedRows:
+    """The whole rows of a layout rectangle; a null margin keeps half a spacing."""
+    along_length = direction == DIRECTION_ALONG_LENGTH
+    along, across = (length_m, width_m) if along_length else (width_m, length_m)
+    along_margin = in_row_spacing_m / 2 if margin_m is None else margin_m
+    across_margin = row_spacing_m / 2 if margin_m is None else margin_m
+    per_row = _fitting(along, in_row_spacing_m, along_margin)
+    rows = _fitting(across, row_spacing_m, across_margin)
+    if not per_row or not rows:
+        return GeneratedRows(row_count=0, plants_per_row=0, in_row_spacing_m=in_row_spacing_m)
+    return GeneratedRows(row_count=rows, plants_per_row=per_row, in_row_spacing_m=in_row_spacing_m)
