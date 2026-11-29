@@ -48,6 +48,17 @@ Look for repeated action labels and excessive help. Check tooltip placement,
 overlap with nearby content and access to record previews. Check the explanatory
 hover delay alongside the responsiveness of data previews.
 
+For new or changed text, apply [Prefer concise UI copy](../../../docs/ux-principles.md#prefer-concise-ui-copy)
+in the affected detail, form, table and dialog states at each captured breakpoint.
+
+- Look for explanatory paragraphs, text that repeats a label or value, and info
+  icons added beside labels, headers or cells. Check what they cost in vertical
+  space and column width, and whether a tooltip on the existing label or page
+  help would do.
+- Check that errors, required inputs, actionable warnings and consequences of
+  destructive actions remain visible, and that data previews and accessible
+  names are unchanged.
+
 For changes to persistent controls or layout, compare the rendered before and
 after views using [Preserve space for primary content](../../../docs/ux-principles.md#preserve-space-for-primary-content).
 

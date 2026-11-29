@@ -10,7 +10,7 @@ These principles apply when drafting/reviewing issues and implementing user-faci
 
 2. **Use the active UI language for UI-owned workflows.** Labels, help, generated filenames and language-dependent UI output should follow the current UI language. **Do not introduce a language picker into ordinary culture publishing, import or export flows by default.** This does *not* mean erasing translated content, choosing the language of arbitrary third-party source files, or suppressing a needed per-translation editor. When source language is genuinely ambiguous and affects data correctness, use existing data semantics or document a specific need for an explicit choice. Preserve confirmed format contracts; JSON exports can contain multilingual data independently of the UI language.
 
-3. **Progressive disclosure, not hidden essentials.** Show only relevant read-only information, but make all editable fields discoverable when editing. Avoid global “Show all fields” / “Alle Angaben anzeigen” switches unless an established, validated workflow genuinely needs one. Put rarely used actions into contextual menus or secondary sections; keep the primary action obvious. Do not hide errors, destructive consequences or requirements behind tooltips. Short supporting explanations belong in contextual information controls (the established info icon), not large paragraphs.
+3. **Progressive disclosure, not hidden essentials.** Show only relevant read-only information, but make all editable fields discoverable when editing. Avoid global “Show all fields” / “Alle Angaben anzeigen” switches unless an established, validated workflow genuinely needs one. Put rarely used actions into contextual menus or secondary sections; keep the primary action obvious. Do not hide errors, destructive consequences or requirements behind tooltips. Keep supporting explanations short and out of the way, as described in [Prefer concise UI copy](#prefer-concise-ui-copy): no paragraphs, and no new info icon by default.
 
 4. **Reuse existing concepts and controls.** Before adding a new dialog, toolbar, view or selector, inspect the closest comparable workflow and shared components. Align labels, ordering, defaults, validation and results across project cultures, public library, growing areas and planting plans. Do not introduce a second way of configuring the same preference without an explicit reason.
 
@@ -30,9 +30,28 @@ Give controls space and prominence in proportion to their importance and frequen
 
 For occasional settings such as a table's date display mode, consider a useful default and a compact selector alongside Search, Filter or Columns. Use an established contextual menu when users can still find the action easily. Keep primary actions visible and allow controls to wrap or use an extra row when the viewport, readable translations or accessible touch and keyboard targets need the space.
 
+## Prefer concise UI copy
+
+Clear labels and compact facts usually explain enough. Every sentence of explanation costs reading time, vertical space or column width, so add one only when the user would otherwise go wrong.
+
+- **Labels and facts first.** Use clear domain-specific labels and compact label/value pairs. Leave out text that repeats a heading, field, value or obvious action. Detail views, forms, cards, tables, dialogs and inspectors carry no paragraphs of routine background, formulas or examples: a detail view is not a help article.
+- **A short tooltip on what is already there.** When a detail is genuinely not obvious, put a short explanatory tooltip on the existing label, column header or control. Do not add a separate info icon or persistent space for it. A header tooltip keeps the column's measured width, sorting, column menu, resizing and keyboard navigation; the same explanation stays reachable on touch and keyboard through page help, without an extra header icon.
+- **Full explanations in page help.** Formulas, examples, background and workflow instructions belong in the existing page help (the question mark beside the page title), not in a new help system. A record's details show its own facts, at most a short source of a calculated value, not the general theory repeated for every record.
+- **Essentials stay visible.** Errors, required inputs, actionable warnings, destructive or high-impact consequences and informed consent stay visible and concise at the decision they concern; never move them into a tooltip. An intentional short first-use hint can be right ([#1582](https://github.com/OpenFarmPlanner/planner/issues/1582)); keep approved onboarding.
+- **Narrow exceptions.** Keep an explicit contextual control where no existing element can carry the explanation and a concrete accessibility need justifies it. Never remove essential action icons, data previews, meaningful affordances or accessible names in the name of brevity. There is no character limit and no license to delete useful content wholesale; the [tooltip roles](#tooltip-roles) and all seven languages still apply.
+
+Examples:
+
+| Situation | Concise default | Instead of |
+| --- | --- | --- |
+| Planting-plan details | "Plant count: 240 (area × density)" | A paragraph on all three ways a plant count can be calculated |
+| Plant count column | A tooltip on the header label naming the three calculation methods | An info icon in the header or in every cell, widening the column |
+| How plant counts are calculated | The formulas and a worked example in the planting plans page help | The same text in each detail view or dialog |
+| Removing beds in Graphic | The confirmation lists visibly which beds are deleted and which are retired from the season | The consequences hidden in a tooltip |
+
 ## Tooltip roles
 
-- **Explanatory help.** Use a brief, optional explanation for genuinely non-obvious behavior, such as how a sowing date is derived. Put longer explanations in the existing page help opened from the question mark beside the page title. Where appropriate, delay the explanatory tooltip by about 600 ms on pointer entry to avoid triggering it as the pointer passes over the control. Keep the explanation usable on keyboard focus and touch.
+- **Explanatory help.** Use a brief, optional explanation for genuinely non-obvious behavior, such as how a sowing date is derived. Attach it to the existing label, header or control rather than to a separate info icon ([Prefer concise UI copy](#prefer-concise-ui-copy)). Put longer explanations in the existing page help opened from the question mark beside the page title. Where appropriate, delay the explanatory tooltip by about 600 ms on pointer entry to avoid triggering it as the pointer passes over the control. Keep the explanation usable on keyboard focus and touch.
 - **Action identification.** Give icon-only controls a concise hover and focus label when their action needs clarification, and give each control an accessible name. A text button's visible label generally provides the action name on its own. Keep shortcut reminders in the existing keyboard-shortcuts help. Owner-approved exception: the Growing Areas List row quick actions (add, delete, the three-dot Actions button) show no tooltip; their icons, accessible names and the labelled context menu identify them ([#1576](https://github.com/OpenFarmPlanner/planner/issues/1576)).
 - **Data previews.** Keep previews that reveal record details, such as planting dates and plan information in the Crop Calendar. Preserve their responsive hover behavior and make the same details available with keyboard focus and touch.
 
@@ -45,6 +64,7 @@ When creating or revising a user-facing issue, review the **whole flow** rather 
 - Identify the user's goal and the shortest safe happy path. Count added choices, dialogs, confirmations and steps; justify each.
 - Compare with the current application and adjacent issues/epics. Check prerequisites, shared patterns, ownership and explicit owner decisions. Inspect current code or screenshots when the existing behavior matters; do not assume a described UI exists.
 - Check defaults, use of UI language, import/export round trips, consistency of labels/actions, empty and error states, undo and data preservation.
+- Check each planned explanation against [Prefer concise UI copy](#prefer-concise-ui-copy): can it be left out, shortened, carried by an existing label's tooltip or moved to page help? Plan no paragraph or new info icon by default, and keep essentials visible.
 - Check mobile/touch/keyboard behavior, multilingual text lengths and accessibility. Consider new-user discoverability **and** efficient repeat use.
 - Specify the minimum necessary acceptance criteria and relevant tests. Avoid deciding domain ambiguities through a generic UX rule.
 - For a material user-facing feature (a new capability or a substantial change
