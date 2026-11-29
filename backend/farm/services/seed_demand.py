@@ -88,6 +88,10 @@ class EffectiveCrop:
         self._crop = crop
         self._index = index
 
+    @property
+    def index(self) -> GeneralCropIndex | None:
+        return self._index
+
     def __getattr__(self, name: str) -> Any:
         if name in CROP_INHERITABLE_FIELDS:
             return resolve_crop_field(self._crop, name, self._index)
@@ -357,7 +361,8 @@ def compute_plan_requirement(
     method = plant_count_method(plan)
     if method == PLANT_COUNT_METHOD_ROWS:
         # Explicit rows (#961) count their own plants; per-area rates keep the area allocation.
-        quantity = Decimal(compute_plan_plant_count(plan).count or 0)
+        index = crop.index if isinstance(crop, EffectiveCrop) else None
+        quantity = Decimal(compute_plan_plant_count(plan, index).count or 0)
     else:
         quantity = Decimal(plan.individual_total if plan.is_individual else plan.quantity or 0)
     row_spacing = Decimal(str(plan.row_spacing_m or crop.row_spacing_m or 0))
