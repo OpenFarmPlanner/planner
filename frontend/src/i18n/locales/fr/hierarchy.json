@@ -141,7 +141,8 @@
     "bulkCreateBeds": "Ajouter plusieurs planches",
     "duplicateField": "Dupliquer la parcelle",
     "drawField": "Dessiner une parcelle",
-    "drawBed": "Dessiner une planche"
+    "drawBed": "Dessiner une planche",
+    "editDimensions": "Modifier les dimensions"
   },
   "dialogs": {
     "addField": {

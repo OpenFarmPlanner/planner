@@ -5,7 +5,9 @@ import { defaultLocationPathSpacing } from '../components/hierarchy/utils/locati
 import { analyzeGraphicalGeometry, getGraphicalBedLayout, getSavedLocationCoverage, getSavedParcelCoverage, getSchematicFieldSize, getSchematicLocationLayout } from '../pages/graphicalAreaGeometry';
 import { rotateRect, rotateRectBetweenSizes, type GraphicalRotation } from '../pages/graphicalLayoutUtils';
 import { canvasToStem, stemToCanvas } from '../pages/individualPlantGeometry';
-import { unsavedBedPositions, unsavedFieldPositions, withBedDraft, withFieldDraft, type AreaDraft } from '../pages/graphicalAreaDraft';
+import {
+  unsavedBedPositions, unsavedFieldPositions, withBedDraft, withEditedDimensions, withFieldDraft, type AreaDraft, type DimensionEdit,
+} from '../pages/graphicalAreaDraft';
 
 const location: Location = { id: 1, name: 'Farm', width_m: 30, length_m: 30 };
 const field: Field = { id: 1, name: 'Plot', location: 1, width_m: 10, length_m: 10 };
@@ -188,5 +190,27 @@ describe('creating an area next to unsaved ones (#1635)', () => {
         expect(rect.y).toBeCloseTo(before.bedRects[index].y);
       });
     }
+  });
+});
+
+describe('previewing edited dimensions (#1636)', () => {
+  const edit = (kind: DimensionEdit['kind'], lengthM: number | null, widthM: number | null): DimensionEdit => ({
+    kind, id: 1, locationId: 1, name: 'Plot', original: { lengthM: 10, widthM: 10 }, lengthM, widthM,
+  });
+
+  it('applies complete measurements to the edited area of that kind only', () => {
+    const fields: Field[] = [field, { ...field, id: 2 }];
+    const [edited, other] = withEditedDimensions(fields, 'field', edit('field', 12.5, 4));
+    expect(edited).toMatchObject({ id: 1, length_m: 12.5, width_m: 4 });
+    expect(other).toBe(fields[1]);
+    expect(withEditedDimensions(fields, 'bed', edit('field', 12.5, 4))).toBe(fields);
+    expect(withEditedDimensions([location], 'location', edit('location', 40, 30))[0])
+      .toMatchObject({ length_m: 40, width_m: 30 });
+  });
+
+  it('keeps the stored measurements while an entry is incomplete', () => {
+    const fields: Field[] = [field];
+    expect(withEditedDimensions(fields, 'field', edit('field', null, 4))).toBe(fields);
+    expect(withEditedDimensions(fields, 'field', null)).toBe(fields);
   });
 });

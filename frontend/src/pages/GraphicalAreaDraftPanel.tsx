@@ -5,7 +5,6 @@ import { useTranslation } from '../i18n';
 import {
   formatLocalizedNumber, formatLocalizedNumberForInput, getActiveFormattingLocale, parseLocalizedNumber,
 } from '../utils/numberLocalization';
-import type { AreaDraft } from './graphicalAreaDraft';
 
 const NUDGE_M = 1;
 const FINE_NUDGE_M = 0.1;
@@ -16,27 +15,45 @@ const ARROWS: Record<string, [number, number]> = {
 const toInput = (value: number | null, locale: string) =>
   value === null ? '' : formatLocalizedNumberForInput(value, locale, { maximumFractionDigits: 2 });
 
+export interface AreaMeasurements {
+  name: string;
+  lengthM: number | null;
+  widthM: number | null;
+}
+
 /**
- * The compact form of a parcel or bed being created in Graphic (#1635): name
- * and exact dimensions; the rectangle on the canvas follows them and can be
- * dragged or moved with the arrow keys before anything is saved.
+ * The compact measurement form of Graphic: a parcel or bed being created
+ * (#1635) with its name, or the length and width of an existing area (#1636).
+ * The rectangle on the canvas follows the values before anything is saved; a
+ * new area can also be dragged or moved with the arrow keys.
  */
-export function GraphicalAreaDraftPanel({ draft, blockedReason, saving, error, onChange, onNudge, onSave, onCancel }: {
-  draft: AreaDraft;
-  /** Why the draft cannot be placed (an unmeasured parcel), or null. */
+export function GraphicalAreaDraftPanel({
+  title, values, nameEditable = true, notice = null, blockedReason, saving, error, unchanged = false,
+  testId = 'graphical-area-draft', onChange, onNudge, onSave, onCancel,
+}: {
+  title: string;
+  values: AreaMeasurements;
+  /** Only a new area takes its name here. */
+  nameEditable?: boolean;
+  /** A short explanation above the actions, such as how a resize is anchored. */
+  notice?: string | null;
+  /** Why the area cannot be placed (an unmeasured parcel), or null. */
   blockedReason: string | null;
   saving: boolean;
   error: string | null;
-  onChange: (values: Pick<AreaDraft, 'name' | 'lengthM' | 'widthM'>) => void;
-  /** Move the draft on screen, in meters. */
-  onNudge: (dxM: number, dyM: number) => void;
+  /** Nothing to save yet. */
+  unchanged?: boolean;
+  testId?: string;
+  onChange: (values: AreaMeasurements) => void;
+  /** Move the draft on screen, in meters; absent for an existing area. */
+  onNudge?: (dxM: number, dyM: number) => void;
   onSave: () => void;
   onCancel: () => void;
 }) {
   const { t } = useTranslation(['fields', 'hierarchy', 'common']);
   const locale = getActiveFormattingLocale();
-  const [length, setLength] = useState(() => toInput(draft.lengthM, locale));
-  const [width, setWidth] = useState(() => toInput(draft.widthM, locale));
+  const [length, setLength] = useState(() => toInput(values.lengthM, locale));
+  const [width, setWidth] = useState(() => toInput(values.widthM, locale));
   const parse = (value: string) => {
     const parsed = parseLocalizedNumber(value, locale);
     return parsed !== null && parsed > 0 ? parsed : null;
@@ -44,21 +61,19 @@ export function GraphicalAreaDraftPanel({ draft, blockedReason, saving, error, o
   const lengthM = parse(length);
   const widthM = parse(width);
   const measured = lengthM !== null && widthM !== null;
-  const canSave = draft.name.trim() !== '' && measured && !blockedReason && !saving;
-  const title = t(draft.kind === 'field' ? 'graphical.draft.newParcel' : 'graphical.draft.newBed');
+  const canSave = (!nameEditable || values.name.trim() !== '') && measured && !blockedReason && !saving && !unchanged;
 
-  const update = (values: Partial<Pick<AreaDraft, 'name' | 'lengthM' | 'widthM'>>) =>
-    onChange({ name: draft.name, lengthM, widthM, ...values });
+  const update = (changed: Partial<AreaMeasurements>) => onChange({ name: values.name, lengthM, widthM, ...changed });
   const nudge = (event: KeyboardEvent<HTMLElement>) => {
     const arrow = ARROWS[event.key];
-    if (!arrow) return;
+    if (!arrow || !onNudge) return;
     event.preventDefault();
     const step = event.shiftKey ? FINE_NUDGE_M : NUDGE_M;
     onNudge(arrow[0] * step, arrow[1] * step);
   };
 
   return (
-    <Paper component="section" aria-label={title} data-graphical-annotation-obstacle data-testid="graphical-area-draft"
+    <Paper component="section" aria-label={title} data-graphical-annotation-obstacle data-testid={testId}
       elevation={4}
       onKeyDown={event => {
         if (event.key !== 'Escape') return;
@@ -75,11 +90,11 @@ export function GraphicalAreaDraftPanel({ draft, blockedReason, saving, error, o
         event.preventDefault();
         if (canSave) onSave();
       }}>
-        <Typography component="h2" variant="subtitle2">{title}</Typography>
-        <TextField size="small" required autoFocus label={t('graphical.draft.name')} value={draft.name}
-          onChange={event => update({ name: event.target.value })} />
+        <Typography component="h2" variant="subtitle2" sx={{ overflowWrap: 'anywhere' }}>{title}</Typography>
+        {nameEditable && <TextField size="small" required autoFocus label={t('graphical.draft.name')} value={values.name}
+          onChange={event => update({ name: event.target.value })} />}
         <Stack direction="row" spacing={1}>
-          <TextField size="small" required label={t('hierarchy:columns.length')} value={length}
+          <TextField size="small" required autoFocus={!nameEditable} label={t('hierarchy:columns.length')} value={length}
             slotProps={{ htmlInput: { inputMode: 'decimal' } }}
             onChange={event => { setLength(event.target.value); update({ lengthM: parse(event.target.value) }); }} />
           <TextField size="small" required label={t('hierarchy:columns.width')} value={width}
@@ -91,7 +106,9 @@ export function GraphicalAreaDraftPanel({ draft, blockedReason, saving, error, o
             area: formatLocalizedNumber(lengthM * widthM, locale, { maximumFractionDigits: 2 }),
           }) : t('graphical.draft.enterDimensions')}
         </Typography>
-        {blockedReason ? <Alert severity="info">{blockedReason}</Alert> : (
+        {notice && <Typography variant="caption" color="text.secondary" component="p"
+          sx={{ '@media (max-height: 500px)': { display: 'none' } }}>{notice}</Typography>}
+        {blockedReason ? <Alert severity="info">{blockedReason}</Alert> : onNudge && (
           <Box>
             <Button size="small" variant="outlined" startIcon={<OpenWithIcon fontSize="small" />} disabled={!measured}
               onKeyDown={nudge} aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Shift+ArrowLeft"

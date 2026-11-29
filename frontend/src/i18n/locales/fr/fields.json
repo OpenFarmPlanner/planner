@@ -231,6 +231,14 @@
       "bed": "Tracer une planche dans « {{parent}} »",
       "hint": "Faites glisser ou touchez deux coins. Échap annule.",
       "size": "{{length}} × {{width}} m ({{area}} m²)"
+    },
+    "dimensions": {
+      "title": "Dimensions de « {{name}} »",
+      "saved": "Dimensions de « {{name}} » enregistrées.",
+      "notMeasured": "Aucune mesure enregistrée. Saisissez la longueur et la largeur.",
+      "locationNotMeasured": "Aucune mesure enregistrée. Avec une longueur et une largeur, le site reçoit une limite dans le graphique.",
+      "anchor": "La position reste ; la surface s’agrandit ou se réduit à partir de son coin enregistré.",
+      "saveError": "Les dimensions n’ont pas pu être enregistrées."
     }
   },
   "commands": {

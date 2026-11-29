@@ -225,6 +225,14 @@
       "bed": "Beet in „{{parent}}“ aufziehen",
       "hint": "Ziehen oder zwei Ecken antippen. Esc bricht ab.",
       "size": "{{length}} × {{width}} m ({{area}} m²)"
+    },
+    "dimensions": {
+      "title": "Abmessungen von „{{name}}“",
+      "saved": "Abmessungen von „{{name}}“ gespeichert.",
+      "notMeasured": "Noch keine Maße erfasst. Länge und Breite eingeben.",
+      "locationNotMeasured": "Noch keine Maße erfasst. Mit Länge und Breite erhält der Standort eine Grenze in der Grafik.",
+      "anchor": "Die Position bleibt; die Fläche wächst oder schrumpft von ihrer gespeicherten Ecke aus.",
+      "saveError": "Die Abmessungen konnten nicht gespeichert werden."
     }
   },
   "commands": {

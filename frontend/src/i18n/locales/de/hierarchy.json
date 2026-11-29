@@ -136,7 +136,8 @@
     "bulkCreateBeds": "Mehrere Beete anlegen",
     "duplicateField": "Parzelle duplizieren",
     "drawField": "Parzelle zeichnen",
-    "drawBed": "Beet zeichnen"
+    "drawBed": "Beet zeichnen",
+    "editDimensions": "Abmessungen bearbeiten"
   },
   "dialogs": {
     "addField": {

@@ -136,7 +136,8 @@
     "bulkCreateBeds": "Meerdere bedden toevoegen",
     "duplicateField": "Perceel dupliceren",
     "drawField": "Perceel tekenen",
-    "drawBed": "Bed tekenen"
+    "drawBed": "Bed tekenen",
+    "editDimensions": "Maten bewerken"
   },
   "dialogs": {
     "addField": {

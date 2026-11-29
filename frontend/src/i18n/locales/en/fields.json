@@ -225,6 +225,14 @@
       "bed": "Draw a bed in “{{parent}}”",
       "hint": "Drag or tap two corners. Esc cancels.",
       "size": "{{length}} × {{width}} m ({{area}} m²)"
+    },
+    "dimensions": {
+      "title": "Dimensions of “{{name}}”",
+      "saved": "Dimensions of “{{name}}” saved.",
+      "notMeasured": "No measurements recorded yet. Enter the length and width.",
+      "locationNotMeasured": "No measurements recorded yet. With a length and width the site gets a boundary in the graphic.",
+      "anchor": "The position stays; the area grows or shrinks from its saved corner.",
+      "saveError": "The dimensions could not be saved."
     }
   },
   "commands": {

@@ -18,14 +18,16 @@ import { useBedOperations } from "../components/hierarchy/hooks/useBedOperations
 import { useFieldDuplication } from "../components/hierarchy/hooks/useFieldDuplication";
 import { nextFreeName } from "../components/hierarchy/utils/bedNaming";
 import { BulkBedCreateDialog } from "../components/hierarchy/BulkBedCreateDialog";
-import { bedAPI, cropAPI, fieldAPI } from "../api/api";
+import { bedAPI, cropAPI, fieldAPI, locationAPI } from "../api/api";
+import { pickInlineSiteConditions } from "../components/hierarchy/utils/siteConditions";
 import { extractApiErrorMessage } from "../api/errors";
 import type { AreaRemovalReceipt, Bed, Field } from "../api/types";
 import { showGlobalSnackbar } from "../utils/globalSnackbar";
 import { AreaRemovalDialog, type AreaRemovalRequest } from "../components/hierarchy/geometryChange/AreaRemovalDialog";
 import { GraphicalPlanCreateDialog } from "./GraphicalPlanCreateDialog";
 import {
-  DRAFT_AREA_ID, unsavedBedPositions, unsavedFieldPositions, withBedDraft, withFieldDraft, type AreaDraft,
+  DRAFT_AREA_ID, unsavedBedPositions, unsavedFieldPositions, withBedDraft, withEditedDimensions, withFieldDraft,
+  type AreaDraft, type DimensionEdit,
 } from "./graphicalAreaDraft";
 import { GraphicalAreaDraftPanel, GraphicalDrawingBanner } from "./GraphicalAreaDraftPanel";
 import { getNewBedDimensions } from "../components/hierarchy/utils/bedDimensions";
@@ -225,6 +227,8 @@ export default function GraphicalFields({
   >({});
   // A parcel or bed being created in Graphic (#1635), part of the layout until saved.
   const [areaDraft, setAreaDraft] = useState<AreaDraft | null>(null);
+  // The length and width of an existing area being edited (#1636), previewed until saved.
+  const [dimensionEdit, setDimensionEdit] = useState<DimensionEdit | null>(null);
   // Drawing a parcel or bed (#1635): a rectangle between two corners opens the draft form.
   const [drawing, setDrawing] = useState<{
     kind: AreaDraft['kind']; locationId: number; parentId: number; start: Point | null; current: Point | null;
@@ -550,35 +554,39 @@ export default function GraphicalFields({
     });
   };
 
-  // While an area is created, unsaved siblings keep their place (see unsavedFieldPositions).
-  const draftFieldLocation = areaDraft?.kind === 'field'
-    ? locations.find(location => location.id === areaDraft.locationId) : undefined;
-  const pinnedFieldPositions = useMemo(() => (draftFieldLocation ? unsavedFieldPositions(getSchematicLocationLayout(
-    draftFieldLocation, fields.filter(field => field.location === draftFieldLocation.id && field.id !== undefined),
-    layoutsByField, boundaryOriginByLocation[draftFieldLocation.id!] ?? null,
-    rotationByLocation[draftFieldLocation.id!] ?? DEFAULT_GRAPHICAL_ROTATION, stageWidth, stageHeight,
+  // While an area is created or resized, unsaved siblings keep their place (see unsavedFieldPositions).
+  const pinFieldLocationId = areaDraft?.kind === 'field' ? areaDraft.locationId
+    : dimensionEdit?.kind === 'field' ? dimensionEdit.locationId : null;
+  const pinFieldLocation = pinFieldLocationId === null ? undefined
+    : locations.find(location => location.id === pinFieldLocationId);
+  const pinnedFieldPositions = useMemo(() => (pinFieldLocation ? unsavedFieldPositions(getSchematicLocationLayout(
+    pinFieldLocation, fields.filter(field => field.location === pinFieldLocation.id && field.id !== undefined),
+    layoutsByField, boundaryOriginByLocation[pinFieldLocation.id!] ?? null,
+    rotationByLocation[pinFieldLocation.id!] ?? DEFAULT_GRAPHICAL_ROTATION, stageWidth, stageHeight,
   ), layoutsByField) : {}), [
-    draftFieldLocation, fields, layoutsByField, boundaryOriginByLocation, rotationByLocation, stageWidth, stageHeight,
+    pinFieldLocation, fields, layoutsByField, boundaryOriginByLocation, rotationByLocation, stageWidth, stageHeight,
   ]);
-  const draftBedParcel = areaDraft?.kind === 'bed' ? fields.find(field => field.id === areaDraft.parentId) : undefined;
-  const draftBedLocationId = areaDraft?.kind === 'bed' ? areaDraft.locationId : null;
+  const pinBedParcelId = areaDraft?.kind === 'bed' ? areaDraft.parentId
+    : dimensionEdit?.kind === 'bed' ? beds.find(bed => bed.id === dimensionEdit.id)?.field ?? null : null;
+  const pinBedParcel = pinBedParcelId === null ? undefined : fields.find(field => field.id === pinBedParcelId);
   const pinnedBedPositions = useMemo(() => {
-    if (!draftBedParcel || draftBedLocationId === null) return {};
-    const rotation = rotationByLocation[draftBedLocationId] ?? DEFAULT_GRAPHICAL_ROTATION;
-    const layout = getGraphicalBedLayout(draftBedParcel, beds.filter(bed => bed.field === draftBedParcel.id),
+    if (!pinBedParcel) return {};
+    const rotation = rotationByLocation[pinBedParcel.location] ?? DEFAULT_GRAPHICAL_ROTATION;
+    const layout = getGraphicalBedLayout(pinBedParcel, beds.filter(bed => bed.field === pinBedParcel.id),
       layoutsByBed, rotation);
-    return unsavedBedPositions(layout, rotation, draftBedLocationId, layoutsByBed);
-  }, [draftBedParcel, draftBedLocationId, beds, layoutsByBed, rotationByLocation]);
-  const [layoutFields, layoutFieldPositions] = useMemo(
-    () => withFieldDraft(fields, { ...pinnedFieldPositions, ...layoutsByField }, areaDraft),
-    [fields, pinnedFieldPositions, layoutsByField, areaDraft],
-  );
-  const [layoutBeds, layoutBedPositions] = useMemo(
-    () => withBedDraft(beds, { ...pinnedBedPositions, ...layoutsByBed }, areaDraft),
-    [beds, pinnedBedPositions, layoutsByBed, areaDraft],
+    return unsavedBedPositions(layout, rotation, pinBedParcel.location, layoutsByBed);
+  }, [pinBedParcel, beds, layoutsByBed, rotationByLocation]);
+  const [layoutFields, layoutFieldPositions] = useMemo(() => withFieldDraft(
+    withEditedDimensions(fields, 'field', dimensionEdit), { ...pinnedFieldPositions, ...layoutsByField }, areaDraft,
+  ), [fields, dimensionEdit, pinnedFieldPositions, layoutsByField, areaDraft]);
+  const [layoutBeds, layoutBedPositions] = useMemo(() => withBedDraft(
+    withEditedDimensions(beds, 'bed', dimensionEdit), { ...pinnedBedPositions, ...layoutsByBed }, areaDraft,
+  ), [beds, dimensionEdit, pinnedBedPositions, layoutsByBed, areaDraft]);
+  const layoutLocations = useMemo(
+    () => withEditedDimensions(locations, 'location', dimensionEdit), [locations, dimensionEdit],
   );
 
-  const locationLayouts = useMemo(() => locations.flatMap(location => {
+  const locationLayouts = useMemo(() => layoutLocations.flatMap(location => {
     if (!location.id) return [];
     return [getSchematicLocationLayout(
       location,
@@ -589,7 +597,7 @@ export default function GraphicalFields({
       stageWidth,
       stageHeight,
     )];
-  }), [locations, layoutFields, layoutFieldPositions, boundaryOriginByLocation, rotationByLocation, stageWidth, stageHeight]);
+  }), [layoutLocations, layoutFields, layoutFieldPositions, boundaryOriginByLocation, rotationByLocation, stageWidth, stageHeight]);
 
   const bedsById = useMemo(() => new Map(beds.map(bed => [bed.id, bed])), [beds]);
   const activeLayout = locationLayouts.find(layout => layout.location.id === activeLocationId);
@@ -759,6 +767,19 @@ export default function GraphicalFields({
     });
     return () => window.clearTimeout(timer);
   }, [areaObjects, layoutReady, selectObject]);
+  // After a save, focus returns to the edited area once the reload has replaced its target.
+  const focusAfterReload = useRef<string | null>(null);
+  useEffect(() => {
+    const key = focusAfterReload.current;
+    if (!key || !layoutReady || !areaObjects.has(key)) return;
+    const timer = window.setTimeout(() => {
+      const target = activeCanvasRef.current?.querySelector<HTMLElement>(`[data-graphical-object-target="${key}"]`);
+      if (focusAfterReload.current !== key || !target) return;
+      focusAfterReload.current = null;
+      target.focus({ preventScroll: true });
+    });
+    return () => window.clearTimeout(timer);
+  }, [areaObjects, layoutReady]);
   const { openDuplicateField, dialog: duplicateFieldDialog } = useFieldDuplication({
     fields, setFields: hierarchy.setFields, setBeds: hierarchy.setBeds,
     getFieldBeds: fieldId => beds.filter(bed => bed.field === fieldId), ensureExpanded: () => undefined,
@@ -790,8 +811,10 @@ export default function GraphicalFields({
     if (activeLocationId === null) return;
     objects.close();
     clearAreaSelection();
+    holdCamera(activeLocationId);
     setDraftError(null);
     setDrawing(null);
+    setDimensionEdit(null);
     if (kind === 'field') {
       setAreaDraft({ kind, locationId: activeLocationId, parentId, name: '', lengthM: null, widthM: null, position: null });
       return;
@@ -852,17 +875,17 @@ export default function GraphicalFields({
     setAreaDraft(draft => draft && { ...draft, ...values, position });
   };
   /** Saves the shown positions of unsaved siblings, so the new saved area does not repack them. */
-  const keepUnsavedSiblingsInPlace = async (draft: AreaDraft) => {
-    if (draft.kind === 'field') {
+  const keepUnsavedSiblingsInPlace = async (kind: DimensionEdit['kind'], locationId: number) => {
+    if (kind === 'field') {
       const fieldLayouts = Object.values(pinnedFieldPositions);
       if (!fieldLayouts.length) return;
-      await layoutAPI.saveByLocation(draft.locationId, { field_layouts: fieldLayouts, bed_layouts: [] });
+      await layoutAPI.saveByLocation(locationId, { field_layouts: fieldLayouts, bed_layouts: [] });
       setLayoutsByField(previous => ({ ...pinnedFieldPositions, ...previous }));
       return;
     }
     const bedLayouts = Object.values(pinnedBedPositions);
-    if (!bedLayouts.length) return;
-    await layoutAPI.saveByLocation(draft.locationId, { field_layouts: [], bed_layouts: bedLayouts });
+    if (kind !== 'bed' || !bedLayouts.length) return;
+    await layoutAPI.saveByLocation(locationId, { field_layouts: [], bed_layouts: bedLayouts });
     setLayoutsByBed(previous => ({ ...pinnedBedPositions, ...previous }));
   };
   const saveAreaDraft = async () => {
@@ -872,7 +895,7 @@ export default function GraphicalFields({
     setDraftError(null);
     const values = { name: areaDraft.name.trim(), length_m: areaDraft.lengthM, width_m: areaDraft.widthM, layout: position };
     try {
-      await keepUnsavedSiblingsInPlace(areaDraft);
+      await keepUnsavedSiblingsInPlace(areaDraft.kind, areaDraft.locationId);
       const created = areaDraft.kind === 'field'
         ? (await fieldAPI.create({
           ...values, location: areaDraft.parentId,
@@ -889,6 +912,65 @@ export default function GraphicalFields({
       setDraftSaving(false);
     }
   };
+  const [dimensionSaving, setDimensionSaving] = useState(false);
+  const [dimensionError, setDimensionError] = useState<string | null>(null);
+  const startDimensionEdit = (kind: DimensionEdit['kind'], id: number) => {
+    if (activeLocationId === null) return;
+    const area = kind === 'location' ? locations.find(item => item.id === id)
+      : kind === 'field' ? fields.find(item => item.id === id) : beds.find(item => item.id === id);
+    if (!area) return;
+    const original = { lengthM: area.length_m ?? null, widthM: area.width_m ?? null };
+    objects.close();
+    clearAreaSelection();
+    holdCamera(activeLocationId);
+    setAreaDraft(null);
+    setDrawing(null);
+    setDimensionError(null);
+    setDimensionEdit({ kind, id, locationId: activeLocationId, name: area.name, original, ...original });
+  };
+  const cancelDimensionEdit = () => {
+    if (dimensionEdit) focusAreaTarget(graphicalObjectKey(dimensionEdit.kind, dimensionEdit.id));
+    setDimensionEdit(null);
+  };
+  /** One save like the List's: a used area goes through the season preview/confirm dialog (#1634). */
+  const saveDimensions = async () => {
+    const edit = dimensionEdit;
+    if (!edit?.lengthM || !edit.widthM) return;
+    const values = { length_m: edit.lengthM, width_m: edit.widthM };
+    setDimensionSaving(true);
+    setDimensionError(null);
+    try {
+      await keepUnsavedSiblingsInPlace(edit.kind, edit.locationId);
+      if (edit.kind === 'location') {
+        const location = locations.find(item => item.id === edit.id)!;
+        await locationAPI.update(edit.id, { ...location, ...values });
+      } else if (edit.kind === 'field') {
+        const field = fields.find(item => item.id === edit.id)!;
+        await fieldAPI.update(edit.id, {
+          name: field.name, location: field.location, notes: field.notes, area_sqm: values.length_m * values.width_m,
+          ...values, ...pickInlineSiteConditions(field),
+        });
+      } else {
+        const bed = beds.find(item => item.id === edit.id)!;
+        await bedAPI.update(edit.id, {
+          name: bed.name, field: bed.field, notes: bed.notes, area_sqm: values.length_m * values.width_m,
+          ...values, ...pickInlineSiteConditions(bed),
+        });
+      }
+      setDimensionEdit(null);
+      focusAfterReload.current = graphicalObjectKey(edit.kind, edit.id);
+      refreshAreas();
+      showGlobalSnackbar({ severity: 'success', message: t('fields:graphical.dimensions.saved', { name: edit.name }) });
+    } catch (failure) {
+      setDimensionError(extractApiErrorMessage(failure, tHierarchy, t('fields:graphical.dimensions.saveError')));
+    } finally {
+      setDimensionSaving(false);
+    }
+  };
+  const dimensionNotice = !dimensionEdit ? null
+    : dimensionEdit.original.lengthM && dimensionEdit.original.widthM ? t('fields:graphical.dimensions.anchor')
+      : t(dimensionEdit.kind === 'location'
+        ? 'fields:graphical.dimensions.locationNotMeasured' : 'fields:graphical.dimensions.notMeasured');
   const drawPress = useRef<Point | null>(null);
   const startDrawing = (kind: AreaDraft['kind'], parentId: number) => {
     if (activeLocationId === null) return;
@@ -900,7 +982,9 @@ export default function GraphicalFields({
     }
     objects.close();
     clearAreaSelection();
+    holdCamera(activeLocationId);
     setAreaDraft(null);
+    setDimensionEdit(null);
     setDrawing({ kind, locationId: activeLocationId, parentId, start: null, current: null });
   };
   const drawingParcel = drawing?.kind === 'bed'
@@ -998,12 +1082,13 @@ export default function GraphicalFields({
     drawPress.current = null;
     return true;
   };
-  /** Cancelling returns focus to the parent the creation started from. */
-  const focusCreationParent = (kind: AreaDraft['kind'], parentId: number) => {
-    const key = graphicalObjectKey(kind === 'field' ? 'location' : 'field', parentId);
+  /** Closing a form returns focus to the area it started from. */
+  const focusAreaTarget = (key: string) => {
     window.setTimeout(() => activeCanvasRef.current
       ?.querySelector<HTMLElement>(`[data-graphical-object-target="${key}"]`)?.focus({ preventScroll: true }));
   };
+  const focusCreationParent = (kind: AreaDraft['kind'], parentId: number) =>
+    focusAreaTarget(graphicalObjectKey(kind === 'field' ? 'location' : 'field', parentId));
   const cancelDrawing = useEventCallback(() => {
     if (drawing) focusCreationParent(drawing.kind, drawing.parentId);
     drawPress.current = null;
@@ -1170,6 +1255,13 @@ export default function GraphicalFields({
         && Math.abs(clamped.y - current.y) < 1e-8) return prev;
       return { ...prev, [locationId]: clamped };
     });
+  };
+
+  /** While an area is previewed the content bounds change; the camera stays where the user sees it. */
+  const holdCamera = (locationId: number): void => {
+    const overview = fitCanvas(getContentBoundsForLocation(locationId));
+    setViewportByLocation(previous => (isValidViewport(previous[locationId]) && previous[locationId].scale <= zoomCeiling
+      ? previous : { ...previous, [locationId]: overview }));
   };
 
   const handleZoom = (locationId: number, factor: number, anchor = { x: stageWidth / 2, y: stageHeight / 2 }): void => {
@@ -2248,6 +2340,12 @@ export default function GraphicalFields({
                           strokeWidth={3} strokeScaleEnabled={false} stroke={theme.palette.primary.main} dash={[6, 4]}
                           data-testid="graphical-area-selection-highlight" />;
                       })}
+                      {dimensionEdit?.locationId === locationId && (() => {
+                        const rect = areaObjects.get(graphicalObjectKey(dimensionEdit.kind, dimensionEdit.id))?.rect;
+                        return rect && <Rect {...rect} listening={false} cornerRadius={3} strokeWidth={3}
+                          strokeScaleEnabled={false} stroke={theme.palette.primary.main} dash={[6, 4]}
+                          data-testid="graphical-dimension-preview" />;
+                      })()}
                       <GraphicalSnapGuides guides={activeGuides} scale={viewport.scale} />
                       {activePlantGuide && <GraphicalPlantDistanceGuide guide={activePlantGuide} scale={viewport.scale} />}
                       {drawing?.locationId === locationId && drawnRect && (
@@ -2302,7 +2400,8 @@ export default function GraphicalFields({
                       sizeLabel={drawnSizeLabel} onCancel={cancelDrawing} />
                   )}
                   {areaDraft?.locationId === locationId && (
-                    <GraphicalAreaDraftPanel key={`${areaDraft.kind}-${areaDraft.parentId}`} draft={areaDraft}
+                    <GraphicalAreaDraftPanel key={`${areaDraft.kind}-${areaDraft.parentId}`} values={areaDraft}
+                      title={t(areaDraft.kind === 'field' ? 'fields:graphical.draft.newParcel' : 'fields:graphical.draft.newBed')}
                       blockedReason={draftBlockedReason} saving={draftSaving} error={draftError}
                       onChange={resizeAreaDraft}
                       onNudge={(dxM, dyM) => {
@@ -2310,6 +2409,16 @@ export default function GraphicalFields({
                         if (position) setAreaDraft(draft => draft && { ...draft, position });
                       }}
                       onSave={() => { void saveAreaDraft(); }} onCancel={cancelAreaDraft} />
+                  )}
+                  {dimensionEdit?.locationId === locationId && (
+                    <GraphicalAreaDraftPanel key={`dimensions-${dimensionEdit.kind}-${dimensionEdit.id}`}
+                      testId="graphical-area-dimensions" nameEditable={false} values={dimensionEdit}
+                      title={t('fields:graphical.dimensions.title', { name: dimensionEdit.name })}
+                      notice={dimensionNotice} blockedReason={null} saving={dimensionSaving} error={dimensionError}
+                      unchanged={dimensionEdit.lengthM === dimensionEdit.original.lengthM
+                        && dimensionEdit.widthM === dimensionEdit.original.widthM}
+                      onChange={({ lengthM, widthM }) => setDimensionEdit(edit => edit && { ...edit, lengthM, widthM })}
+                      onSave={() => { void saveDimensions(); }} onCancel={cancelDimensionEdit} />
                   )}
                   {selectAreas && (currentAreaSelection.mode || selectedAreaKeys.size > 0) && (
                     <GraphicalSelectionBar texts="graphical.areaSelection" testId="graphical-area-selection"
@@ -2320,18 +2429,21 @@ export default function GraphicalFields({
                     openDetails={details} onOpenCrop={onOpenIndividualCrop} onFocusObject={focusArea} onZoomObject={zoomToArea}
                     zoomOnly={areaZoomOnly}
                     canEditPlant={canEditPlant} onEditPlant={editPlant}
-                    areaActionHandlers={canEditAreas ? object => (object.type === 'location' ? {
-                      addChild: () => startAreaDraft('field', object.id),
-                      drawChild: () => startDrawing('field', object.id),
-                    } : object.type === 'field' ? {
-                      addChild: () => startAreaDraft('bed', object.id),
-                      drawChild: () => startDrawing('bed', object.id),
-                      bulkCreateBeds: () => setBulkCreateFieldId(object.id),
-                      duplicate: () => openDuplicateField(object.id),
-                    } : object.type === 'bed' ? {
-                      createPlantingPlan: () => setPlanCreateBed({ id: object.id, label: object.name }),
-                      duplicate: () => { void duplicateBedInPlace(object.id); },
-                    } : {}) : undefined}
+                    areaActionHandlers={canEditAreas ? object => ({
+                      editDimensions: () => startDimensionEdit(object.type, object.id),
+                      ...(object.type === 'location' ? {
+                        addChild: () => startAreaDraft('field', object.id),
+                        drawChild: () => startDrawing('field', object.id),
+                      } : object.type === 'field' ? {
+                        addChild: () => startAreaDraft('bed', object.id),
+                        drawChild: () => startDrawing('bed', object.id),
+                        bulkCreateBeds: () => setBulkCreateFieldId(object.id),
+                        duplicate: () => openDuplicateField(object.id),
+                      } : {
+                        createPlantingPlan: () => setPlanCreateBed({ id: object.id, label: object.name }),
+                        duplicate: () => { void duplicateBedInPlace(object.id); },
+                      }),
+                    }) : undefined}
                     areaMultiSelect={selectAreas ? {
                       active: currentAreaSelection.mode, selected: selectedAreaKeys,
                       toggle: key => { clearPlantSelection(); toggleAreaSelection(key); },

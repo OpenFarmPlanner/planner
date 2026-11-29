@@ -231,6 +231,14 @@
       "bed": "Trazar un bancal en «{{parent}}»",
       "hint": "Arrastra o toca dos esquinas. Esc cancela.",
       "size": "{{length}} × {{width}} m ({{area}} m²)"
+    },
+    "dimensions": {
+      "title": "Medidas de «{{name}}»",
+      "saved": "Medidas de «{{name}}» guardadas.",
+      "notMeasured": "Aún no hay medidas. Introduce la longitud y la anchura.",
+      "locationNotMeasured": "Aún no hay medidas. Con longitud y anchura, la ubicación obtiene un límite en el gráfico.",
+      "anchor": "La posición se mantiene; la superficie crece o se reduce desde su esquina guardada.",
+      "saveError": "No se han podido guardar las medidas."
     }
   },
   "commands": {
