@@ -1664,6 +1664,8 @@ export interface PlantingPlan extends PlantingPlanActualDates {
   planned_row_metres?: number | null;
   /** Optional graphical placement in the bed (#1582); null when unplaced or to remove it. */
   layout?: PlantLayout | null;
+  /** Read-only: effective spacings in metres for drawing a rows layout's rows. */
+  layout_spacing?: { in_row_m: number; row_m: number } | null;
   area_usage_sqm?: number;
   // Write-only input used on create/update.
   area_input_value?: number;

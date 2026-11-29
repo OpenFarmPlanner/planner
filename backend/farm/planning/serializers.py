@@ -192,6 +192,12 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         required=False, allow_null=True,
         help_text='Optional graphical placement in the bed; null removes it (#1582).',
     )
+    layout_spacing = serializers.SerializerMethodField(
+        help_text=(
+            'Effective in-row and between-row spacing in metres of a rows layout '
+            '(in_row_m, row_m), for drawing its rows; null otherwise.'
+        ),
+    )
     harvest_date = serializers.SerializerMethodField(read_only=True)
     harvest_end_date = serializers.SerializerMethodField(read_only=True)
     seasonal_harvest = serializers.SerializerMethodField(
@@ -583,6 +589,14 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         if not obj.crop:
             return None
         return compute_plan_plant_count(obj, self._general_crop_index(obj)).count
+
+    def get_layout_spacing(self, obj: PlantingPlan) -> dict[str, float] | None:
+        if (obj.layout or {}).get('kind') != LAYOUT_ROWS:
+            return None
+        index = self._general_crop_index(obj) if obj.crop_id else None
+        in_row = effective_in_row_spacing_m(obj, index)
+        between = effective_row_spacing_m(obj, index)
+        return {'in_row_m': float(in_row), 'row_m': float(between)} if in_row and between else None
 
     def get_plant_count_method(self, obj: PlantingPlan) -> str:
         return plant_count_method(obj)
