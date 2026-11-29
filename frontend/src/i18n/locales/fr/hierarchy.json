@@ -520,11 +520,16 @@
     "confirm": "Désaffecter",
     "saved": "« {{name}} » est désaffectée à partir du {{date}}.",
     "inUse": "Cette surface est utilisée et ne peut pas être supprimée.",
+    "suggestedSeason": "Possible à partir de la saison {{season}} ({{date}}).",
+    "useSuggestedSeason": "Choisir la saison {{season}}",
     "findings": {
       "geometry_retirement_plans_one": "{{formatted}} série s’étend sur cette saison ou au-delà. Déplacez-la ou supprimez-la d’abord.",
       "geometry_retirement_plans_many": "{{formatted}} séries s’étendent sur cette saison ou au-delà. Déplacez-les ou supprimez-les d’abord.",
       "geometry_retirement_plans_other": "{{formatted}} séries s’étendent sur cette saison ou au-delà. Déplacez-les ou supprimez-les d’abord.",
-      "geometry_retirement_later_versions": "D’autres dimensions sont déjà enregistrées à partir du {{date}}. Choisissez une saison ultérieure."
+      "geometry_retirement_later_versions": "D’autres dimensions sont déjà enregistrées à partir du {{date}}. Choisissez une saison ultérieure.",
+      "geometry_retirement_before_record": "Les dimensions ne sont enregistrées qu’à partir du {{date}}. La surface ne peut pas être désaffectée avant.",
+      "geometry_retirement_before_creation": "La surface n’existe qu’à partir du {{date}}. Elle ne peut pas être désaffectée avant.",
+      "geometry_area_retired": "La surface est déjà désaffectée à ce début de saison."
     }
   },
   "geometryStatus": {

@@ -493,10 +493,15 @@
     "confirm": "Retire",
     "saved": "“{{name}}” is retired from {{date}}.",
     "inUse": "This area is in use and cannot be deleted.",
+    "suggestedSeason": "Possible from season {{season}} ({{date}}).",
+    "useSuggestedSeason": "Choose season {{season}}",
     "findings": {
       "geometry_retirement_plans_one": "{{formatted}} planting plan reaches into this season or later. Move or delete it first.",
       "geometry_retirement_plans_other": "{{formatted}} planting plans reach into this season or later. Move or delete them first.",
-      "geometry_retirement_later_versions": "Further measurements are already recorded from {{date}}. Choose a later season."
+      "geometry_retirement_later_versions": "Further measurements are already recorded from {{date}}. Choose a later season.",
+      "geometry_retirement_before_record": "Measurements are only recorded from {{date}}. The area cannot be retired before then.",
+      "geometry_retirement_before_creation": "The area was only set up from {{date}}. It cannot be retired before then.",
+      "geometry_area_retired": "The area is already retired at this season start."
     }
   },
   "geometryStatus": {

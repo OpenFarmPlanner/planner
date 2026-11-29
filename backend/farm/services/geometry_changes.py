@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
@@ -128,6 +128,10 @@ class GeometryPreview:
     check_from: date | None = None
     # Retirement: each descendant's timeline, retired together with the area.
     descendants: dict[tuple[AreaKind, int], list[Version]] = field(default_factory=dict)
+    # Retirement: the area's own timeline, for the chronology checks.
+    timeline: list[Version] = field(default_factory=list)
+    # Retirement: the first later season the same checks allow, if any.
+    suggested_season: Season | None = None
     conflicts: list[dict[str, Any]] = field(default_factory=list)
     warnings: list[dict[str, Any]] = field(default_factory=list)
     fingerprint: str = ''
@@ -158,6 +162,7 @@ class GeometryPreview:
                 'results': [_plan_summary(plan) for plan in self.plans[:MAX_LISTED_PLANS]],
             },
             'descendant_count': self.descendant_count,
+            'suggested_season': _season_summary(self.suggested_season),
             'conflicts': self.conflicts,
             'warnings': self.warnings,
             'can_confirm': self.can_confirm,
@@ -182,6 +187,12 @@ def _facts_from_dict(data: dict[str, Any]) -> GeometryFacts:
         data['length_m'], data['width_m'], Decimal(str(area)) if area is not None else None,
         data['measurement_basis'], data['parent_id'],
     )
+
+
+def _season_summary(season: Season | None) -> dict[str, Any] | None:
+    if season is None:
+        return None
+    return {'id': season.pk, 'label': season.label, 'start_date': season.start_date}
 
 
 def _version_summary(version: GrowingAreaGeometryVersion | None) -> dict[str, Any] | None:
@@ -309,6 +320,8 @@ def _locate(request: GeometryChangeRequest, versions: list[Version]) -> tuple[Ve
             'geometry_season_required', 'A physical change needs a season.',
         )
     effective_from = request.season.start_date
+    if request.action == ACTION_RETIREMENT:
+        return _locate_retirement(versions, effective_from), effective_from
     in_effect = [version for version in versions if version.effective_from <= effective_from]
     if not in_effect:
         raise GeometryChangeConflict(
@@ -333,6 +346,23 @@ def _locate(request: GeometryChangeRequest, versions: list[Version]) -> tuple[Ve
             'geometry_version_changed', 'The geometry changed since it was loaded.',
         )
     return target, effective_from
+
+
+def _locate_retirement(versions: list[Version], effective_from: date) -> Version:
+    """The interval a retirement ends; chronology conflicts are checked later.
+
+    Unlike a physical change, a retirement never asks for a measurement
+    correction: a version on or after the date becomes a retirement-specific
+    conflict with a later season to choose instead.
+    """
+    if not versions:
+        raise GeometryChangeConflict(
+            'geometry_not_recorded_at_date',
+            'No measurements are recorded for this area at the season start.',
+            effective_from=effective_from,
+        )
+    in_effect = [version for version in versions if version.effective_from <= effective_from]
+    return in_effect[-1] if in_effect else versions[0]
 
 
 def _following(versions: list[Version], effective_from: date) -> Version | None:
@@ -456,17 +486,51 @@ def _parent_conflict(project: Project, preview: GeometryPreview, facts: Geometry
         preview.conflicts.append({'code': 'geometry_parent_invalid'})
 
 
+RETIREMENT_BEFORE_RECORD = 'geometry_retirement_before_record'
+RETIREMENT_BEFORE_CREATION = 'geometry_retirement_before_creation'
+RETIREMENT_LATER_VERSIONS = 'geometry_retirement_later_versions'
+_CHRONOLOGY_CODES = (
+    RETIREMENT_BEFORE_RECORD, RETIREMENT_BEFORE_CREATION, RETIREMENT_LATER_VERSIONS,
+)
+MAX_SUGGESTED_SEASONS = 12
+
+
+def _chronology_code(version: Version, timeline: list[Version], day: date) -> str:
+    """Why a version on or after the retirement date makes that date invalid."""
+    if any(item.effective_from < day for item in timeline):
+        return RETIREMENT_LATER_VERSIONS
+    if version.origin == Version.ORIGIN_NEW_AREA:
+        return RETIREMENT_BEFORE_CREATION
+    if version.origin == Version.ORIGIN_LEGACY_OBSERVATION:
+        return RETIREMENT_BEFORE_RECORD
+    return RETIREMENT_LATER_VERSIONS
+
+
+def _chronology_conflicts(preview: GeometryPreview) -> list[dict[str, Any]]:
+    """Recorded versions on or after the date: retiring would contradict them.
+
+    A first record after the date (a legacy observation or a later creation)
+    shows the area existed then, so it is never backdated or overwritten.
+    """
+    day = preview.effective_from
+    earliest: dict[str, date] = {}
+    for timeline in [preview.timeline, *preview.descendants.values()]:
+        for version in timeline:
+            if version.effective_from < day:
+                continue
+            code = _chronology_code(version, timeline, day)
+            earliest[code] = min(earliest.get(code, version.effective_from), version.effective_from)
+    return [{'code': code, 'effective_from': value} for code, value in earliest.items()]
+
+
 def _retirement_checks(project: Project, preview: GeometryPreview) -> None:
-    later = [preview.following] if preview.following else []
-    later += [
-        version for versions in preview.descendants.values() for version in versions
-        if version.effective_from >= preview.effective_from
-    ]
-    if later:
+    target = preview.target
+    if target.effective_from <= preview.effective_from and target.state != Version.STATE_ACTIVE:
         preview.conflicts.append({
-            'code': 'geometry_retirement_later_versions',
-            'effective_from': min(version.effective_from for version in later),
+            'code': 'geometry_area_retired', 'effective_from': target.effective_from,
         })
+        return
+    preview.conflicts.extend(_chronology_conflicts(preview))
     undated = PlantingPlan.objects.filter(
         _subtree_plan_filter(preview.request.kind, preview.area.pk), project=project,
         planting_date__isnull=True, season__start_date__gte=preview.effective_from,
@@ -591,10 +655,38 @@ def _build_preview(
         descendants=(
             _descendant_timelines(project, request.kind, area.pk, lock=lock) if retiring else {}
         ),
+        timeline=versions if retiring else [],
     )
     _run_checks(project, preview, request.facts)
     preview.fingerprint = _fingerprint(preview, versions)
     return preview
+
+
+_SUGGESTIBLE_CODES = (*_CHRONOLOGY_CODES, 'geometry_retirement_plans')
+
+
+def suggest_retirement_season(project: Project, preview: GeometryPreview) -> None:
+    """Name the first later season from which the same checks allow the retirement.
+
+    Only chronology and plan conflicts can clear with time; nothing is written
+    and the user still has to choose and confirm that season explicitly.
+    """
+    request = preview.request
+    if request.action != ACTION_RETIREMENT or not preview.conflicts or any(
+        conflict['code'] not in _SUGGESTIBLE_CODES for conflict in preview.conflicts
+    ):
+        return
+    later = Season.objects.filter(
+        project=project, start_date__gt=preview.effective_from,
+    ).order_by('start_date', 'pk')[:MAX_SUGGESTED_SEASONS]
+    for season in later:
+        try:
+            candidate = _build_preview(project, replace(request, season=season), lock=False)
+        except GeometryChangeConflict:
+            continue
+        if candidate.can_confirm:
+            preview.suggested_season = season
+            return
 
 
 def preview_geometry_change(
@@ -602,6 +694,7 @@ def preview_geometry_change(
 ) -> dict[str, Any]:
     """Dry run: what the change would do, and a token to confirm exactly that."""
     preview = _build_preview(project, request, lock=False)
+    suggest_retirement_season(project, preview)
     token = _token(project, request, preview, user_id) if preview.can_confirm else None
     return preview.as_dict(token)
 

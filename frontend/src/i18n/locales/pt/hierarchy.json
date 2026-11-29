@@ -520,11 +520,16 @@
     "confirm": "Desativar",
     "saved": "«{{name}}» fica desativada a partir de {{date}}.",
     "inUse": "Esta área está em uso e não pode ser eliminada.",
+    "suggestedSeason": "Possível a partir da época {{season}} ({{date}}).",
+    "useSuggestedSeason": "Escolher a época {{season}}",
     "findings": {
       "geometry_retirement_plans_one": "{{formatted}} série estende-se a esta época ou mais tarde. Mova-a ou elimine-a primeiro.",
       "geometry_retirement_plans_many": "{{formatted}} séries estendem-se a esta época ou mais tarde. Mova-as ou elimine-as primeiro.",
       "geometry_retirement_plans_other": "{{formatted}} séries estendem-se a esta época ou mais tarde. Mova-as ou elimine-as primeiro.",
-      "geometry_retirement_later_versions": "Já existem outras medidas registadas a partir de {{date}}. Escolha uma época posterior."
+      "geometry_retirement_later_versions": "Já existem outras medidas registadas a partir de {{date}}. Escolha uma época posterior.",
+      "geometry_retirement_before_record": "As medidas só estão registadas a partir de {{date}}. A área não pode ser desativada antes disso.",
+      "geometry_retirement_before_creation": "A área só existe a partir de {{date}}. Não pode ser desativada antes disso.",
+      "geometry_area_retired": "A área já está desativada neste início de época."
     }
   },
   "geometryStatus": {

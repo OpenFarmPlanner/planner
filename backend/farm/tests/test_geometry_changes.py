@@ -405,6 +405,76 @@ class RetirementTest(GeometryChangeTestCase):
         self.assertEqual(preview.data['conflicts'][0]['code'], 'geometry_retirement_later_versions')
 
 
+class RetirementChronologyTest(RetirementTest):
+    """Retirement-specific conflicts instead of measurement corrections (#1774)."""
+
+    def setUp(self):
+        super().setUp()
+        self.plan(date(NEXT_YEAR - 2, 3, 1), date(NEXT_YEAR - 2, 6, 1), '5')
+
+    def season(self, start: date, end: date) -> Season:
+        return Season.objects.create(project=self.project, start_date=start, end_date=end)
+
+    def codes(self, preview):
+        return [item['code'] for item in preview.data['conflicts']]
+
+    def test_a_season_before_the_first_legacy_observation_explains_the_record(self):
+        earlier = self.season(date(NEXT_YEAR - 1, 10, 1), date(NEXT_YEAR, 9, 30))
+        Version.objects.filter(bed=self.bed).update(effective_from=date(NEXT_YEAR, 1, 1))
+        october = self.after(NEXT_YEAR)
+        preview = self.retire(season=earlier)
+        self.assertEqual(preview.status_code, 200, preview.data)
+        self.assertEqual(self.codes(preview), ['geometry_retirement_before_record'])
+        self.assertEqual(preview.data['conflicts'][0]['effective_from'], date(NEXT_YEAR, 1, 1))
+        # The calendar-year season starts on the observation date itself.
+        self.assertEqual(preview.data['suggested_season']['id'], october.pk)
+
+    def after(self, year: int) -> Season:
+        return self.season(date(year, 10, 1), date(year + 1, 9, 30))
+
+    def test_a_version_starting_on_the_season_boundary_is_a_retirement_conflict(self):
+        self.confirm(self.preview(width_m=1.5))
+        preview = self.retire()
+        self.assertEqual(self.codes(preview), ['geometry_retirement_later_versions'])
+        self.assertEqual(preview.data['conflicts'][0]['effective_from'], date(NEXT_YEAR, 1, 1))
+        self.assertIsNone(preview.data['suggested_season'])
+        later = self.after(NEXT_YEAR)
+        self.assertEqual(self.retire().data['suggested_season']['id'], later.pk)
+
+    def test_a_genuinely_new_area_explains_when_it_was_set_up(self):
+        created = self.client.post('/openfarmplanner/api/beds/', {
+            'name': 'Neu', 'field': self.field.pk, 'length_m': 5, 'width_m': 1,
+        }, format='json', HTTP_X_SEASON_ID=str(self.next_season.pk))
+        self.assertEqual(created.status_code, 201, created.data)
+        bed = Bed.objects.get(pk=created.data['id'])
+        self.plan(date(NEXT_YEAR, 3, 1), date(NEXT_YEAR, 5, 1), '1', bed=bed)
+        earlier = self.season(date(NEXT_YEAR - 1, 1, 1), date(NEXT_YEAR - 1, 12, 31))
+        preview = self.retire(area_id=bed.pk, season=earlier)
+        self.assertEqual(
+            sorted(self.codes(preview)),
+            ['geometry_retirement_before_creation', 'geometry_retirement_plans'],
+        )
+
+    def test_an_already_retired_area_offers_no_other_season(self):
+        self.confirm(self.retire())
+        self.after(NEXT_YEAR)
+        preview = self.retire()
+        self.assertEqual(self.codes(preview), ['geometry_area_retired'])
+        self.assertIsNone(preview.data['suggested_season'])
+        self.assertIsNone(preview.data['token'])
+
+    def test_a_valid_retirement_is_unchanged(self):
+        preview = self.retire()
+        self.assertTrue(preview.data['can_confirm'], preview.data)
+        self.assertIsNone(preview.data['suggested_season'])
+
+    def test_physical_changes_keep_their_measurement_conflicts(self):
+        self.confirm(self.preview(width_m=1.5))
+        again = self.preview(width_m=2)
+        self.assertEqual(again.status_code, 409)
+        self.assertEqual(again.data['code'], 'geometry_version_exists_on_date')
+
+
 class DeletionProtectionTest(GeometryChangeTestCase):
     def test_used_areas_answer_with_the_retirement_context(self):
         self.plan(date.today(), date.today() + timedelta(days=20), '1')

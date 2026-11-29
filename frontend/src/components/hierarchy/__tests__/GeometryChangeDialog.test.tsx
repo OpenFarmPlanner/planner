@@ -3,7 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { AxiosError, AxiosHeaders } from 'axios';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { GeometryChangePreview, GeometryPreviewRequired } from '../../../api/types';
+import type { AreaRemovalPreview, GeometryChangePreview, GeometryPreviewRequired } from '../../../api/types';
+import { AreaRemovalDialog } from '../geometryChange/AreaRemovalDialog';
 import { AreaRetirementDialog } from '../geometryChange/AreaRetirementDialog';
 import { GeometryChangeDialog } from '../geometryChange/GeometryChangeDialog';
 import {
@@ -14,9 +15,12 @@ import {
   retireInsteadOfDelete,
 } from '../geometryChange/geometryChangeBridge';
 
-const { previewMock, confirmMock } = vi.hoisted(() => ({ previewMock: vi.fn(), confirmMock: vi.fn() }));
+const { previewMock, confirmMock, removalPreviewMock, removalConfirmMock } = vi.hoisted(() => ({
+  previewMock: vi.fn(), confirmMock: vi.fn(), removalPreviewMock: vi.fn(), removalConfirmMock: vi.fn(),
+}));
 vi.mock('../../../api/api', () => ({
   growingAreaGeometryAPI: { preview: previewMock, confirm: confirmMock },
+  growingAreaRemovalAPI: { preview: removalPreviewMock, confirm: removalConfirmMock },
 }));
 
 const facts = (width: number) => ({
@@ -142,6 +146,22 @@ describe('AreaRetirementDialog', () => {
     expect(screen.getByRole('button', { name: 'Stilllegen' })).toBeDisabled();
   });
 
+  it('explains a record after the season start and checks the suggested later season', async () => {
+    previewMock.mockResolvedValueOnce({ data: preview({
+      action: 'retirement', can_confirm: false, token: null,
+      conflicts: [{ code: 'geometry_retirement_before_record', effective_from: '2026-11-28' }],
+      suggested_season: { id: 10, label: '27/28', start_date: '2027-10-01' },
+    }) }).mockResolvedValueOnce({ data: preview({ action: 'retirement', effective_from: '2027-10-01' }) });
+    render(<AreaRetirementDialog request={inUse} onDone={vi.fn()} />);
+    expect(await screen.findByText(/Maße sind erst ab 28\.11\.2026 erfasst/)).toBeInTheDocument();
+    expect(screen.queryByText(/Korrigiere/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Stilllegen' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Saison 27/28 wählen' }));
+    expect(previewMock).toHaveBeenLastCalledWith({ kind: 'bed', id: 42, action: 'retirement', season: 10 });
+    expect(await screen.findByText(/Stilllegen ab Saison 27\/28/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Stilllegen' })).toBeEnabled());
+  });
+
   it('offers retirement only for a refused deletion of a used area', async () => {
     const refused = new AxiosError('Conflict', '409', undefined, undefined, {
       status: 409, statusText: 'Conflict', data: inUse, headers: {},
@@ -152,5 +172,60 @@ describe('AreaRetirementDialog', () => {
     const unregister = registerAreaRetirementHandler(async () => true);
     expect(await retireInsteadOfDelete(refused)).toBe(true);
     unregister();
+  });
+});
+
+describe('AreaRemovalDialog', () => {
+  const removal = (overrides: Partial<AreaRemovalPreview> = {}): AreaRemovalPreview => ({
+    kind: 'field', season: 9, season_label: '2026',
+    targets: [{
+      id: 5, name: 'Frühbeete Nord', outcome: 'retire', descendants: { total: 2 },
+      effective_from: '2026-01-01', suggested_season: null, conflicts: [],
+    }],
+    conflicts: [], can_confirm: true, suggested_season: null, token: 'signed', ...overrides,
+  });
+
+  beforeEach(() => {
+    removalPreviewMock.mockReset();
+    removalConfirmMock.mockReset();
+  });
+
+  it('names the real conflict and rechecks from the suggested season without a measurement edit', async () => {
+    removalPreviewMock.mockResolvedValueOnce({ data: removal({
+      can_confirm: false, token: null,
+      conflicts: [{ code: 'geometry_retirement_before_record', effective_from: '2026-11-28', area_id: 5 }],
+      suggested_season: { id: 10, label: '2027', start_date: '2027-01-01' },
+    }) }).mockResolvedValueOnce({ data: removal({
+      season: 10,
+      targets: [{
+        id: 5, name: 'Frühbeete Nord', outcome: 'retire', descendants: { total: 2 },
+        effective_from: '2027-01-01', suggested_season: null, conflicts: [],
+      }],
+    }) });
+    removalConfirmMock.mockResolvedValue({ data: { batch_id: 1 } });
+    const onDone = vi.fn();
+    render(<AreaRemovalDialog request={{ kind: 'field', targets: [{ id: 5, name: 'Frühbeete Nord' }], season: 9 }}
+      onDone={onDone} />);
+    expect(await screen.findByText(/Maße sind erst ab 28\.11\.2026 erfasst/)).toBeInTheDocument();
+    expect(screen.queryByText(/Korrigiere/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Entfernen' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Saison 2027 wählen' }));
+    expect(removalPreviewMock).toHaveBeenLastCalledWith({ kind: 'field', ids: [5], season: 10 });
+    expect(await screen.findByText(/ab 1\.1\.2027 stillgelegt/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Entfernen' })).toBeEnabled());
+    await userEvent.click(screen.getByRole('button', { name: 'Entfernen' }));
+    await waitFor(() => expect(onDone).toHaveBeenCalledWith({ batch_id: 1 }));
+    expect(removalConfirmMock).toHaveBeenCalledWith('signed', expect.any(String));
+  });
+
+  it('shows no season choice when no later season is valid', async () => {
+    removalPreviewMock.mockResolvedValue({ data: removal({
+      can_confirm: false, token: null,
+      conflicts: [{ code: 'geometry_retirement_plans', count: 1, area_id: 5 }],
+    }) });
+    render(<AreaRemovalDialog request={{ kind: 'field', targets: [{ id: 5, name: 'Frühbeete Nord' }], season: 9 }}
+      onDone={vi.fn()} />);
+    expect(await screen.findByText(/1 Anbauplan reicht in diese Saison/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /wählen/ })).not.toBeInTheDocument();
   });
 });

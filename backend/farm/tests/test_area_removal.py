@@ -159,6 +159,86 @@ class UsedAreaRemovalTest(AreaRemovalTestCase):
         self.assertTrue(Bed.objects.filter(pk=self.other.pk).exists())
 
 
+class RemovalChronologyTest(AreaRemovalTestCase):
+    """Removal never asks for a measurement correction (#1774)."""
+
+    def setUp(self):
+        super().setUp()
+        today = date.today()
+        # The areas were created without a season: first recorded today.
+        self.this_season = Season.objects.create(
+            project=self.project, start_date=date(today.year, 1, 1),
+            end_date=date(today.year, 12, 31),
+        )
+
+    def codes(self, preview):
+        return [item['code'] for item in preview.data['conflicts']]
+
+    def test_an_unused_bed_first_recorded_after_the_season_start_is_deleted(self):
+        preview = self.preview('bed', [self.other.pk], self.this_season)
+        self.assertEqual(preview.status_code, 200, preview.data)
+        self.assertTrue(preview.data['can_confirm'], preview.data)
+        self.assertEqual(preview.data['targets'][0]['outcome'], 'delete')
+        self.assertEqual(self.confirm(preview).status_code, 200)
+        self.assertFalse(Bed.objects.filter(pk=self.other.pk).exists())
+        self.assertEqual(self.undo().status_code, 200)
+        self.assertTrue(Version.objects.filter(bed_id=self.other.pk).exists())
+
+    def test_a_used_bed_first_recorded_later_explains_and_names_a_later_season(self):
+        self.plan(self.bed, date(NEXT_YEAR - 2, 5, 1), date(NEXT_YEAR - 2, 8, 1))
+        versions_before = list(Version.objects.filter(bed=self.bed).values())
+        preview = self.preview('bed', [self.bed.pk], self.this_season)
+        self.assertEqual(preview.status_code, 200, preview.data)
+        self.assertFalse(preview.data['can_confirm'])
+        self.assertEqual(self.codes(preview), ['geometry_retirement_before_record'])
+        self.assertEqual(preview.data['conflicts'][0]['effective_from'], date.today())
+        self.assertEqual(preview.data['targets'][0]['suggested_season']['id'], self.next_season.pk)
+        self.assertEqual(preview.data['suggested_season']['id'], self.next_season.pk)
+        self.assertEqual(list(Version.objects.filter(bed=self.bed).values()), versions_before)
+
+        later = self.preview('bed', [self.bed.pk], self.next_season)
+        self.assertTrue(later.data['can_confirm'], later.data)
+        self.assertEqual(self.confirm(later).status_code, 200)
+        state = resolve_geometry(self.project, date(NEXT_YEAR, 3, 1), beds=[self.bed.pk])
+        self.assertEqual(state.get('bed', self.bed.pk).status, 'retired')
+        self.assertEqual(self.undo().status_code, 200)
+        self.assertEqual(list(Version.objects.filter(bed=self.bed).values()), versions_before)
+
+    def test_a_parcel_with_later_recorded_beds_gets_the_same_guidance(self):
+        self.plan(self.bed, date(NEXT_YEAR - 2, 5, 1), date(NEXT_YEAR - 2, 8, 1))
+        preview = self.preview('field', [self.field.pk], self.this_season)
+        self.assertEqual(self.codes(preview), ['geometry_retirement_before_record'])
+        self.assertEqual(preview.data['suggested_season']['id'], self.next_season.pk)
+
+    def test_a_continuing_plan_moves_the_suggestion_past_it(self):
+        after_next = Season.objects.create(
+            project=self.project, start_date=date(NEXT_YEAR + 1, 1, 1),
+            end_date=date(NEXT_YEAR + 1, 12, 31),
+        )
+        self.plan(self.bed, date(NEXT_YEAR, 4, 1), date(NEXT_YEAR, 7, 1))
+        preview = self.preview('bed', [self.bed.pk], self.this_season)
+        self.assertEqual(
+            sorted(self.codes(preview)),
+            ['geometry_retirement_before_record', 'geometry_retirement_plans'],
+        )
+        self.assertEqual(preview.data['suggested_season']['id'], after_next.pk)
+
+    def test_no_suggestion_without_a_valid_later_season(self):
+        self.plan(self.bed, date(NEXT_YEAR, 4, 1), date(NEXT_YEAR, 7, 1))
+        preview = self.preview('bed', [self.bed.pk], self.this_season)
+        self.assertFalse(preview.data['can_confirm'])
+        self.assertIsNone(preview.data['suggested_season'])
+        self.assertIsNone(preview.data['targets'][0]['suggested_season'])
+
+    def test_a_set_is_suggested_only_when_every_target_fits_the_same_season(self):
+        self.plan(self.bed, date(NEXT_YEAR - 2, 5, 1), date(NEXT_YEAR - 2, 8, 1))
+        self.plan(self.other, date(NEXT_YEAR, 4, 1), date(NEXT_YEAR, 7, 1))
+        preview = self.preview('bed', [self.bed.pk, self.other.pk], self.this_season)
+        self.assertFalse(preview.data['can_confirm'])
+        self.assertIsNone(preview.data['suggested_season'])
+        self.assertTrue(Bed.objects.filter(pk__in=[self.bed.pk, self.other.pk]).count() == 2)
+
+
 class RemovalContractTest(AreaRemovalTestCase):
     def test_a_change_after_the_preview_needs_a_fresh_check(self):
         preview = self.preview('bed', [self.other.pk])
