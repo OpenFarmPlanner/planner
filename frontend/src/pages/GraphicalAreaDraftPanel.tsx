@@ -23,11 +23,6 @@ export interface AreaMeasurements {
 }
 
 /**
- * The form of a parcel or bed being created in Graphic (#1635): name, length
- * and width. The rectangle on the canvas follows the values before anything is
- * saved, and can be dragged or moved with the arrow keys.
- */
-/**
  * Length and width inputs with the derived area, shared by the new-area form
  * and the dimension toolbar. Values changed elsewhere, by the resize handles
  * (#1636), replace what the inputs show; a typed value that does not parse
@@ -78,6 +73,11 @@ export function MeasurementFields({ lengthM, widthM, autoFocus = false, compact 
   );
 }
 
+/**
+ * The form of a parcel or bed being created in Graphic (#1635): name, length
+ * and width. The rectangle on the canvas follows the values before anything is
+ * saved, and can be dragged or moved with the arrow keys.
+ */
 export function GraphicalAreaDraftPanel({
   title, values, blockedReason, saving, error, onChange, onNudge, onSave, onCancel,
 }: {
