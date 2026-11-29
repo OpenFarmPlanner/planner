@@ -206,9 +206,9 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
         onEscape();
       }}
       actions={<>
-        <Button onClick={onCancel} sx={{ minHeight: 40 }}>{t('common:actions.cancel')}</Button>
+        <Button onClick={onCancel} sx={{ minHeight: 44 }}>{t('common:actions.cancel')}</Button>
         <Button type="submit" form="graphical-dimension-form" variant="contained" disabled={!canSave}
-          sx={{ minHeight: 40 }}>{t('common:actions.save')}</Button>
+          sx={{ minHeight: 44 }}>{t('common:actions.save')}</Button>
       </>}>
       <Stack id="graphical-dimension-form" component="form" noValidate direction="row" spacing={1.5}
         sx={{ alignItems: 'center', minWidth: 0 }}
