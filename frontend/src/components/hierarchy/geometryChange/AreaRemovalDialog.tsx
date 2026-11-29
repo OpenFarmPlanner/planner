@@ -4,11 +4,13 @@ import axios from 'axios';
 import { growingAreaRemovalAPI } from '../../../api/api';
 import type {
   AreaRemovalPreview, AreaRemovalReceipt, AreaRemovalTarget, GeometryFinding, GrowingAreaKind,
+  SuggestedSeason,
 } from '../../../api/types';
 import { useTranslation } from '../../../i18n';
 import { formatSeasonDate } from '../../../seasons/formatSeasonDate';
 import { formatLocalizedNumber, resolveLocaleFromLanguage } from '../../../utils/numberLocalization';
 import { ConfirmationDialog } from '../../feedback/ConfirmationDialog';
+import { SuggestedSeasonAlert } from './SuggestedSeasonAlert';
 
 const LISTED_TARGETS = 8;
 
@@ -45,14 +47,26 @@ export function AreaRemovalDialog({ request, onDone }: {
     defaultValue: t('geometryChange.errors.generic'),
   }), [t]);
 
-  useEffect(() => {
-    if (loaded.current) return;
-    loaded.current = true;
+  const load = useCallback((season: number | null) => {
     growingAreaRemovalAPI.preview({
-      kind: request.kind, ids: request.targets.map(target => target.id), season: request.season ?? null,
+      kind: request.kind, ids: request.targets.map(target => target.id), season,
     }).then(({ data }) => setPreview(data), error => setProblem(failure(error)))
       .finally(() => setBusy(false));
   }, [failure, request]);
+
+  useEffect(() => {
+    if (loaded.current) return;
+    loaded.current = true;
+    load(request.season ?? null);
+  }, [load, request.season]);
+
+  // Checks the whole set again from a later season; the page's season stays as it is.
+  const chooseSeason = (season: SuggestedSeason) => {
+    setPreview(null);
+    setProblem(null);
+    setBusy(true);
+    load(season.id);
+  };
 
   const finding = (item: GeometryFinding) => {
     const text = item.code === 'area_last_location' ? t('removal.findings.area_last_location')
@@ -108,6 +122,8 @@ export function AreaRemovalDialog({ request, onDone }: {
         {preview?.conflicts.map((item, index) => (
           <Alert severity="error" key={`${item.code}-${String(item.area_id ?? index)}`}>{finding(item)}</Alert>
         ))}
+        {preview?.suggested_season && !preview.can_confirm && <SuggestedSeasonAlert
+          season={preview.suggested_season} formatDate={date} disabled={busy} onChoose={chooseSeason} />}
         {problem && <Alert severity="error">{problem}</Alert>}
       </Stack>}
       cancelLabel={t('common:actions.cancel')}

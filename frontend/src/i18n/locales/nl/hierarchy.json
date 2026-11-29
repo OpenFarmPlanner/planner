@@ -493,10 +493,15 @@
     "confirm": "Buiten gebruik stellen",
     "saved": "‘{{name}}’ is vanaf {{date}} buiten gebruik.",
     "inUse": "Dit oppervlak wordt gebruikt en kan niet worden verwijderd.",
+    "suggestedSeason": "Mogelijk vanaf seizoen {{season}} ({{date}}).",
+    "useSuggestedSeason": "Seizoen {{season}} kiezen",
     "findings": {
       "geometry_retirement_plans_one": "{{formatted}} teelt loopt door in dit seizoen of later. Verplaats of verwijder die eerst.",
       "geometry_retirement_plans_other": "{{formatted}} teelten lopen door in dit seizoen of later. Verplaats of verwijder die eerst.",
-      "geometry_retirement_later_versions": "Vanaf {{date}} zijn al andere maten vastgelegd. Kies een later seizoen."
+      "geometry_retirement_later_versions": "Vanaf {{date}} zijn al andere maten vastgelegd. Kies een later seizoen.",
+      "geometry_retirement_before_record": "Maten zijn pas vanaf {{date}} vastgelegd. Daarvoor kan het oppervlak niet buiten gebruik worden gesteld.",
+      "geometry_retirement_before_creation": "Het oppervlak bestaat pas vanaf {{date}}. Daarvoor kan het niet buiten gebruik worden gesteld.",
+      "geometry_area_retired": "Het oppervlak is bij dit seizoensbegin al buiten gebruik."
     }
   },
   "geometryStatus": {

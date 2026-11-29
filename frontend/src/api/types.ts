@@ -1318,6 +1318,13 @@ export interface GeometryFinding {
   [detail: string]: unknown;
 }
 
+/** The first later season from which a blocked retirement or removal is possible (#1774). */
+export interface SuggestedSeason {
+  id: number;
+  label: string;
+  start_date: string;
+}
+
 /** One target of a growing-area removal (#1637): deleted when unused, else retired. */
 export interface AreaRemovalTarget {
   id: number;
@@ -1326,6 +1333,7 @@ export interface AreaRemovalTarget {
   /** Deleted parcels and beds below a deleted area, or the retired descendants' total. */
   descendants: { field?: number; bed?: number; total?: number };
   effective_from: string | null;
+  suggested_season: SuggestedSeason | null;
   conflicts: GeometryFinding[];
 }
 
@@ -1336,6 +1344,7 @@ export interface AreaRemovalPreview {
   targets: AreaRemovalTarget[];
   conflicts: GeometryFinding[];
   can_confirm: boolean;
+  suggested_season: SuggestedSeason | null;
   token: string | null;
 }
 
@@ -1364,6 +1373,8 @@ export interface GeometryChangePreview {
     results: Array<{ id: number; label: string; start: string; end: string | null }>;
   };
   descendant_count: number;
+  /** Retirement only: the first later season the same checks allow. */
+  suggested_season?: SuggestedSeason | null;
   conflicts: GeometryFinding[];
   warnings: GeometryFinding[];
   can_confirm: boolean;

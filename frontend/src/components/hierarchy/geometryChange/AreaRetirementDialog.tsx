@@ -2,12 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, CircularProgress, Stack, Typography } from '@mui/material';
 import axios from 'axios';
 import { growingAreaGeometryAPI } from '../../../api/api';
-import type { AreaInUse, GeometryChangePreview, GeometryFinding } from '../../../api/types';
+import type { AreaInUse, GeometryChangePreview, GeometryFinding, SuggestedSeason } from '../../../api/types';
 import { useTranslation } from '../../../i18n';
 import { formatSeasonDate } from '../../../seasons/formatSeasonDate';
 import { showGlobalSnackbar } from '../../../utils/globalSnackbar';
 import { formatLocalizedNumber, resolveLocaleFromLanguage } from '../../../utils/numberLocalization';
 import { ConfirmationDialog } from '../../feedback/ConfirmationDialog';
+import { SuggestedSeasonAlert } from './SuggestedSeasonAlert';
 
 function errorCode(error: unknown): string | null {
   if (!axios.isAxiosError(error)) return null;
@@ -26,6 +27,10 @@ export function AreaRetirementDialog({ request, onDone }: {
   const [problem, setProblem] = useState<string | null>(request.season ? null
     : t('hierarchy:geometryChange.errors.geometry_season_required'));
   const [busy, setBusy] = useState(Boolean(request.season));
+  // Starts at the selected season; a suggested later season replaces it here only.
+  const [season, setSeason] = useState({
+    id: request.season, label: request.season_label ?? '', start: request.season_start,
+  });
   const loaded = useRef(false);
 
   const date = useCallback((value: string) => formatSeasonDate(value, locale), [locale]);
@@ -36,10 +41,10 @@ export function AreaRetirementDialog({ request, onDone }: {
     defaultValue: t('hierarchy:geometryChange.findings.fallback'),
   }), [date, locale, t]);
 
-  const fetchPreview = useCallback(async () => {
+  const fetchPreview = useCallback(async (seasonId: number | null) => {
     try {
       const { data } = await growingAreaGeometryAPI.preview({
-        kind: request.kind, id: request.id, action: 'retirement', season: request.season,
+        kind: request.kind, id: request.id, action: 'retirement', season: seasonId,
       });
       setPreview(data);
     } catch (error) {
@@ -54,8 +59,16 @@ export function AreaRetirementDialog({ request, onDone }: {
   useEffect(() => {
     if (!request.season || loaded.current) return;
     loaded.current = true;
-    void fetchPreview();
+    void fetchPreview(request.season);
   }, [fetchPreview, request.season]);
+
+  const chooseSeason = (suggested: SuggestedSeason) => {
+    setSeason({ id: suggested.id, label: suggested.label, start: suggested.start_date });
+    setPreview(null);
+    setProblem(null);
+    setBusy(true);
+    void fetchPreview(suggested.id);
+  };
 
   const confirm = async () => {
     if (!preview?.token) return;
@@ -81,8 +94,8 @@ export function AreaRetirementDialog({ request, onDone }: {
       messageTypographyProps={{ component: 'div' }}
       message={<Stack spacing={1.5}>
         <Typography variant="body2">{t('hierarchy:retirement.explanation', { name: request.name })}</Typography>
-        {request.season_start && <Typography variant="body2">{t('hierarchy:retirement.fromSeason', {
-          season: request.season_label ?? '', date: date(request.season_start),
+        {season.start && <Typography variant="body2">{t('hierarchy:retirement.fromSeason', {
+          season: season.label, date: date(season.start),
         })}</Typography>}
         {busy && !preview && <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
           <CircularProgress size={16} />
@@ -94,6 +107,8 @@ export function AreaRetirementDialog({ request, onDone }: {
             formatted: formatLocalizedNumber(preview.descendant_count, locale),
           })}</Typography>}
         {preview?.conflicts.map(item => <Alert severity="error" key={item.code}>{finding(item)}</Alert>)}
+        {preview?.suggested_season && !preview.can_confirm && <SuggestedSeasonAlert
+          season={preview.suggested_season} formatDate={date} disabled={busy} onChoose={chooseSeason} />}
         {problem && <Alert severity="error">{problem}</Alert>}
       </Stack>}
       cancelLabel={t('common:actions.cancel')}

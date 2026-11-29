@@ -520,11 +520,16 @@
     "confirm": "Retirar",
     "saved": "«{{name}}» queda retirada a partir del {{date}}.",
     "inUse": "Esta superficie está en uso y no se puede eliminar.",
+    "suggestedSeason": "Posible a partir de la temporada {{season}} ({{date}}).",
+    "useSuggestedSeason": "Elegir la temporada {{season}}",
     "findings": {
       "geometry_retirement_plans_one": "{{formatted}} serie llega a esta temporada o más allá. Muévela o elimínala primero.",
       "geometry_retirement_plans_many": "{{formatted}} series llegan a esta temporada o más allá. Muévelas o elimínalas primero.",
       "geometry_retirement_plans_other": "{{formatted}} series llegan a esta temporada o más allá. Muévelas o elimínalas primero.",
-      "geometry_retirement_later_versions": "Ya hay otras medidas registradas a partir del {{date}}. Elige una temporada posterior."
+      "geometry_retirement_later_versions": "Ya hay otras medidas registradas a partir del {{date}}. Elige una temporada posterior.",
+      "geometry_retirement_before_record": "Las medidas solo están registradas a partir del {{date}}. La superficie no puede retirarse antes.",
+      "geometry_retirement_before_creation": "La superficie solo existe a partir del {{date}}. No puede retirarse antes.",
+      "geometry_area_retired": "La superficie ya está retirada en este inicio de temporada."
     }
   },
   "geometryStatus": {
