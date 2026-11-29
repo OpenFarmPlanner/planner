@@ -6,7 +6,7 @@ import { analyzeGraphicalGeometry, getGraphicalBedLayout, getSavedLocationCovera
 import { rotateRect, rotateRectBetweenSizes, type GraphicalRotation } from '../pages/graphicalLayoutUtils';
 import { canvasToStem, stemToCanvas } from '../pages/individualPlantGeometry';
 import {
-  dimensionEditChanged, unsavedBedPositions, unsavedFieldPositions, withBedDraft, withEditedDimensions, withFieldDraft,
+  dimensionEditChanged, revertedDimensionEdit, unsavedBedPositions, unsavedFieldPositions, withBedDraft, withEditedDimensions, withFieldDraft,
   type AreaDraft, type DimensionEdit,
 } from '../pages/graphicalAreaDraft';
 
@@ -213,6 +213,12 @@ describe('previewing edited dimensions (#1636)', () => {
     expect(dimensionEditChanged(edit('field', 10, 10))).toBe(false);
     expect(dimensionEditChanged(edit('field', 10.5, 10))).toBe(true);
     expect(dimensionEditChanged({ ...edit('field', 10, 10), position: { x: 18, y: 0 } })).toBe(true);
+  });
+
+  it('reverts unsaved measurements and a moved position but keeps the selection', () => {
+    const reverted = revertedDimensionEdit({ ...edit('field', 12, 8), position: { x: 18, y: 0 }, focusInputs: true });
+    expect(dimensionEditChanged(reverted)).toBe(false);
+    expect(reverted).toMatchObject({ kind: 'field', lengthM: 10, widthM: 10, position: null, focusInputs: true });
   });
 
   it('keeps the stored measurements while an entry is incomplete', () => {

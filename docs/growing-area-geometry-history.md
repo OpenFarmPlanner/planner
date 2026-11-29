@@ -49,7 +49,7 @@ Delivery of [#1634](https://github.com/OpenFarmPlanner/planner/issues/1634) foll
   - **Parcel rotation:** sizes come from each side's own date (the source bed when the plan grew there, the target bed when the copy occupies it). An unavailable target bed is reported as `bed_unavailable`.
 - **Demo.** Pachtacker Lindenhof → Schlag Nord holds two examples ([demo project](./demo-project.md#dated-growing-area-geometry)). One bed grew from 10 to 15 m² at the current season's start and keeps the previous season's plan. The other is retired from the next season with its earlier plan kept.
 
-**Enabled operations.** On the List, the detail pages, the Locations page and Graphic. Graphic's *Edit dimensions* ([#1636](https://github.com/OpenFarmPlanner/planner/issues/1636)) saves length and width with the same request as the List, so a used area gets the same preview dialog. A resize with
+**Enabled operations.** On the List, the detail pages, the Locations page and Graphic. Graphic's *Edit dimensions* ([#1636](https://github.com/OpenFarmPlanner/planner/issues/1636), in the contextual toolbar of [#1776](https://github.com/OpenFarmPlanner/planner/issues/1776)) saves length and width with the same request as the List, so a used area gets the same preview dialog. A resize with
 the handles in Edit graphic adds the moved position to that request (`layout`, or
 `location_boundary` for a site); a refused or cancelled preview therefore moves nothing:
 

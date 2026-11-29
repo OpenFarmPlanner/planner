@@ -38,7 +38,14 @@ export interface DimensionEdit {
   position?: Point | null;
   /** A bed's orientation in its parcel, kept with a moved position. */
   runsAcross?: boolean;
+  /** Started by a deliberate command, which moves the focus to the inputs (#1776). */
+  focusInputs?: boolean;
 }
+
+/** The edit with its unsaved measurements and position dropped. */
+export const revertedDimensionEdit = (edit: DimensionEdit): DimensionEdit => ({
+  ...edit, ...edit.original, position: null,
+});
 
 /** Whether the edit changes anything yet. */
 export const dimensionEditChanged = (edit: DimensionEdit): boolean => Boolean(edit.position)

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
   Box,
@@ -28,9 +28,9 @@ import { AreaRemovalDialog, type AreaRemovalRequest } from "../components/hierar
 import { GraphicalPlanCreateDialog } from "./GraphicalPlanCreateDialog";
 import {
   DRAFT_AREA_ID, unsavedBedPositions, unsavedFieldPositions, withBedDraft, withEditedDimensions, withFieldDraft,
-  dimensionEditChanged, type AreaDraft, type DimensionEdit,
+  dimensionEditChanged, revertedDimensionEdit, type AreaDraft, type DimensionEdit,
 } from "./graphicalAreaDraft";
-import { GraphicalAreaDraftPanel, GraphicalDrawingBanner } from "./GraphicalAreaDraftPanel";
+import { GraphicalAreaDraftPanel, GraphicalDimensionToolbar, GraphicalDrawingBanner } from "./GraphicalAreaDraftPanel";
 import { getNewBedDimensions } from "../components/hierarchy/utils/bedDimensions";
 import { getLocationPathSpacing } from "../components/hierarchy/utils/locationPathSpacing";
 import {
@@ -138,6 +138,8 @@ import { formatLocalizedNumber, getActiveFormattingLocale } from "../utils/numbe
 import LoadRetryButton from '../components/LoadRetryButton';
 import { hasPendingFieldLayout, saveTrackedBedLayout, saveTrackedFieldLayout, waitForLocationLayoutSaves } from './graphicalLayoutRequests';
 
+/** Space kept between the dimension toolbar and an area selected near the top of the canvas (#1776). */
+const TOOLBAR_SELECTION_MARGIN = 8;
 const canvasPanOffsets = {
   up: [0, PAN_STEP], down: [0, -PAN_STEP], left: [PAN_STEP, 0], right: [-PAN_STEP, 0],
 } as const;
@@ -943,7 +945,8 @@ export default function GraphicalFields({
   };
   const [dimensionSaving, setDimensionSaving] = useState(false);
   const [dimensionError, setDimensionError] = useState<string | null>(null);
-  const startDimensionEdit = (kind: DimensionEdit['kind'], id: number) => {
+  /** Selecting an area only shows its toolbar; a deliberate command also focuses the inputs (#1776). */
+  const startDimensionEdit = (kind: DimensionEdit['kind'], id: number, focusInputs = false) => {
     if (activeLocationId === null) return;
     const area = kind === 'location' ? locations.find(item => item.id === id)
       : kind === 'field' ? fields.find(item => item.id === id) : beds.find(item => item.id === id);
@@ -956,7 +959,7 @@ export default function GraphicalFields({
     setDrawing(null);
     setDimensionError(null);
     setDimensionEdit({
-      kind, id, locationId: activeLocationId, name: area.name, original, ...original,
+      kind, id, locationId: activeLocationId, name: area.name, original, ...original, focusInputs,
       ...(kind === 'bed' ? { runsAcross: Boolean(layoutsByBed[id]?.runs_across_parcel) } : {}),
     });
   };
@@ -964,6 +967,17 @@ export default function GraphicalFields({
     if (dimensionEdit) focusAreaTarget(graphicalObjectKey(dimensionEdit.kind, dimensionEdit.id));
     setDimensionEdit(null);
   };
+  /** Escape first drops unsaved measurements, then clears the selection. */
+  const escapeDimensionEdit = () => {
+    if (dimensionEdit && dimensionEditChanged(dimensionEdit)) setDimensionEdit(revertedDimensionEdit(dimensionEdit));
+    else cancelDimensionEdit();
+  };
+  // Leaving Edit graphic clears an unchanged selection; unsaved measurements stay until saved or cancelled.
+  const [dimensionMode, setDimensionMode] = useState(interactionMode);
+  if (dimensionMode !== interactionMode) {
+    setDimensionMode(interactionMode);
+    if (dimensionMode === 'edit' && dimensionEdit && !dimensionEditChanged(dimensionEdit)) setDimensionEdit(null);
+  }
   /** One save like the List's: a used area goes through the season preview/confirm dialog (#1634). */
   const saveDimensions = async () => {
     const edit = dimensionEdit;
@@ -1207,6 +1221,18 @@ export default function GraphicalFields({
   };
   const focusCreationParent = (kind: AreaDraft['kind'], parentId: number) =>
     focusAreaTarget(graphicalObjectKey(kind === 'field' ? 'location' : 'field', parentId));
+  useEffect(() => {
+    if (!dimensionEdit) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target instanceof Element ? event.target : document.activeElement;
+      if (event.key !== 'Escape' || event.defaultPrevented || areaRemoval
+        || target?.closest('[role="menu"], [role="listbox"], [aria-modal="true"], [data-testid="graphical-area-dimensions"]')
+        || isTypingInEditableElement(target)) return;
+      escapeDimensionEdit();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
   const cancelDrawing = useEventCallback(() => {
     if (drawing) focusCreationParent(drawing.kind, drawing.parentId);
     drawPress.current = null;
@@ -1428,6 +1454,49 @@ export default function GraphicalFields({
       y: current.y + deltaY,
     }));
   };
+
+  // The dimension toolbar (#1776) takes its height from the drawing area, never from the page,
+  // so layouts and the fitted overview keep the measured stage size.
+  const [contextToolbarHeight, setContextToolbarHeight] = useState(0);
+  const contextToolbarObserver = useRef<ResizeObserver | null>(null);
+  const contextToolbarRef = useCallback((node: HTMLElement | null) => {
+    contextToolbarObserver.current?.disconnect();
+    contextToolbarObserver.current = null;
+    if (!node) {
+      setContextToolbarHeight(0);
+      return;
+    }
+    const measure = () => setContextToolbarHeight(node.offsetHeight);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    contextToolbarObserver.current = new ResizeObserver(measure);
+    contextToolbarObserver.current.observe(node);
+  }, []);
+  const drawingHeight = Math.max(1, stageHeight - contextToolbarHeight);
+  // While the toolbar is open the drawing starts lower. The camera follows, so the picture
+  // stays where it was, except that a selected area near the top moves down just enough to
+  // stay uncovered. Closing the toolbar undoes the same shift.
+  const toolbarShift = useRef({ height: 0, offset: 0 });
+  useLayoutEffect(() => {
+    const previous = toolbarShift.current;
+    if (contextToolbarHeight === previous.height || activeLocationId === null) return;
+    const overview = fitCanvas(getContentBoundsForLocation(activeLocationId));
+    const current = readViewport(viewportByLocation[activeLocationId], overview);
+    let offset = 0;
+    if (contextToolbarHeight > 0) {
+      const key = dimensionEdit ? graphicalObjectKey(dimensionEdit.kind, dimensionEdit.id) : null;
+      const rect = key ? areaObjects.get(key)?.rect : undefined;
+      const top = rect ? current.y + rect.y * current.scale : Infinity;
+      offset = previous.height > 0 ? previous.offset
+        : Math.min(contextToolbarHeight, Math.max(0, top - TOOLBAR_SELECTION_MARGIN));
+    }
+    toolbarShift.current = { height: contextToolbarHeight, offset };
+    // Not clamped like a pan: the picture moves by exactly this difference.
+    const dy = previous.offset - offset;
+    if (dy) setViewportByLocation(viewports => ({ ...viewports, [activeLocationId]: { ...current, y: current.y + dy } }));
+  // Runs only when the toolbar opens, closes or wraps.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [contextToolbarHeight]);
 
   const handleStageWheel = (
     locationId: number,
@@ -2202,7 +2271,6 @@ export default function GraphicalFields({
                 <Box
                   ref={(node: HTMLDivElement | null) => {
                     locationCanvasRefs.current[locationId] = node;
-                    activeCanvasRef.current = node;
                   }}
                   sx={{
                     width: "100%",
@@ -2219,8 +2287,20 @@ export default function GraphicalFields({
                         : undefined,
                   }}
                 >
+                  {/* Outside the drawing area, so it never covers the selection or its handles (#1776). */}
+                  {dimensionEdit?.locationId === locationId && (
+                    <GraphicalDimensionToolbar ref={contextToolbarRef}
+                      key={`dimensions-${dimensionEdit.kind}-${dimensionEdit.id}`}
+                      name={dimensionEdit.name} values={dimensionEdit} notice={dimensionNotice}
+                      saving={dimensionSaving} error={dimensionError} unchanged={!dimensionEditChanged(dimensionEdit)}
+                      focusInputs={Boolean(dimensionEdit.focusInputs)}
+                      onChange={(lengthM, widthM) => setDimensionEdit(edit => edit && { ...edit, lengthM, widthM })}
+                      onSave={() => { void saveDimensions(); }} onCancel={cancelDimensionEdit} onEscape={escapeDimensionEdit} />
+                  )}
+                  <Box ref={(node: HTMLDivElement | null) => { activeCanvasRef.current = node; }}
+                    sx={{ position: "relative" }}>
                   <GraphicalCanvasTools key={activeSeasonId ?? 'no-season'}
-                    width={stageWidth} height={stageHeight} fullscreen={fullscreenLocationId === locationId}
+                    width={stageWidth} height={drawingHeight} fullscreen={fullscreenLocationId === locationId}
                     layers={onDisplayModeChange && <GraphicalLayersControl mode={displayMode} onMode={onDisplayModeChange} />}
                     bottomInset={scaleClearance} atZoomLimit={{ in: viewport.scale >= zoomLimits.max, out: viewport.scale <= zoomLimits.min }}
                     onTriggerChange={button => { canvasToolsRefs.current[locationId] = button; }}
@@ -2288,7 +2368,7 @@ export default function GraphicalFields({
                   <Stage
                     key={`stage-${locationId}-${interactionMode}-${locationIsEditable ? "edit" : "view"}`}
                     width={stageWidth}
-                    height={stageHeight}
+                    height={drawingHeight}
                     draggable={false}
                     x={viewport.x}
                     y={viewport.y}
@@ -2449,7 +2529,7 @@ export default function GraphicalFields({
                         );
                       })}
                       {boundary && renderPlacement({ kind: 'location', id: locationId }, location, boundary, rotation)}
-                      {placingStems && <GraphicalFreePlantPlacement viewport={viewport} size={{ width: stageWidth, height: stageHeight }}
+                      {placingStems && <GraphicalFreePlantPlacement viewport={viewport} size={{ width: stageWidth, height: drawingHeight }}
                         surface={localPlacement?.surface} point={cursorPoint} preview={placementPreview}
                         onPreview={previewPlacement} onPlace={(point, bypass) => {
                           if (!activePinches.current.has(locationId)) addStemAt(point, bypass);
@@ -2553,26 +2633,17 @@ export default function GraphicalFields({
                       }}
                       onSave={() => { void saveAreaDraft(); }} onCancel={cancelAreaDraft} />
                   )}
-                  {dimensionEdit?.locationId === locationId && (
-                    <GraphicalAreaDraftPanel key={`dimensions-${dimensionEdit.kind}-${dimensionEdit.id}`}
-                      testId="graphical-area-dimensions" nameEditable={false} values={dimensionEdit}
-                      title={t('fields:graphical.dimensions.title', { name: dimensionEdit.name })}
-                      notice={dimensionNotice} blockedReason={null} saving={dimensionSaving} error={dimensionError}
-                      unchanged={!dimensionEditChanged(dimensionEdit)}
-                      onChange={({ lengthM, widthM }) => setDimensionEdit(edit => edit && { ...edit, lengthM, widthM })}
-                      onSave={() => { void saveDimensions(); }} onCancel={cancelDimensionEdit} />
-                  )}
                   {selectAreas && (currentAreaSelection.mode || selectedAreaKeys.size > 0) && (
                     <GraphicalSelectionBar texts="graphical.areaSelection" testId="graphical-area-selection"
                       count={selectedAreaKeys.size} onClear={clearAreaSelection} onRemove={requestAreaSelectionRemoval} />
                   )}
                   {areaInteractionEnabled && <GraphicalObjectOverlays interaction={objects} objects={objectModel}
-                    viewport={viewport} stageWidth={stageWidth} stageHeight={stageHeight} root={activeCanvasRef}
+                    viewport={viewport} stageWidth={stageWidth} stageHeight={drawingHeight} root={activeCanvasRef}
                     openDetails={details} onOpenCrop={onOpenIndividualCrop} onFocusObject={focusArea} onZoomObject={zoomToArea}
                     zoomOnly={areaZoomOnly}
                     canEditPlant={canEditPlant} onEditPlant={editPlant}
                     areaActionHandlers={canEditAreas ? object => ({
-                      editDimensions: () => startDimensionEdit(object.type, object.id),
+                      editDimensions: () => startDimensionEdit(object.type, object.id, true),
                       ...(object.type === 'location' ? {
                         addChild: () => startAreaDraft('field', object.id),
                         drawChild: () => startDrawing('field', object.id),
@@ -2616,6 +2687,7 @@ export default function GraphicalFields({
                       cropFailed: showCrops && locationPlans.failed,
                     } : undefined}
                     seasonId={activeSeasonId} canComplete={canCompleteTasks} showLocationLabel={showFallbackLocationLabel} />}
+                  </Box>
                 </Box>
                 {bulkCreateField?.location === locationId && (
                   // Mounted per opening so its defaults follow the parcel's beds at that moment.

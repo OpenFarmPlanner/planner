@@ -1,7 +1,8 @@
-import { useState, type KeyboardEvent } from 'react';
+import { forwardRef, useEffect, useRef, useState, type KeyboardEvent, type Ref } from 'react';
 import { Alert, Box, Button, Paper, Stack, TextField, Typography } from '@mui/material';
 import OpenWithIcon from '@mui/icons-material/OpenWith';
 import { useTranslation } from '../i18n';
+import { GraphicalContextToolbar } from './GraphicalContextToolbar';
 import {
   formatLocalizedNumber, formatLocalizedNumberForInput, getActiveFormattingLocale, parseLocalizedNumber,
 } from '../utils/numberLocalization';
@@ -22,65 +23,92 @@ export interface AreaMeasurements {
 }
 
 /**
- * The compact measurement form of Graphic: a parcel or bed being created
- * (#1635) with its name, or the length and width of an existing area (#1636).
- * The rectangle on the canvas follows the values before anything is saved; a
- * new area can also be dragged or moved with the arrow keys.
+ * Length and width inputs with the derived area, shared by the new-area form
+ * and the dimension toolbar. Values changed elsewhere, by the resize handles
+ * (#1636), replace what the inputs show; a typed value that does not parse
+ * stays visible and reports null.
  */
-export function GraphicalAreaDraftPanel({
-  title, values, nameEditable = true, notice = null, blockedReason, saving, error, unchanged = false,
-  testId = 'graphical-area-draft', onChange, onNudge, onSave, onCancel,
-}: {
-  title: string;
-  values: AreaMeasurements;
-  /** Only a new area takes its name here. */
-  nameEditable?: boolean;
-  /** A short explanation above the actions, such as how a resize is anchored. */
-  notice?: string | null;
-  /** Why the area cannot be placed (an unmeasured parcel), or null. */
-  blockedReason: string | null;
-  saving: boolean;
-  error: string | null;
-  /** Nothing to save yet. */
-  unchanged?: boolean;
-  testId?: string;
-  onChange: (values: AreaMeasurements) => void;
-  /** Move the draft on screen, in meters; absent for an existing area. */
-  onNudge?: (dxM: number, dyM: number) => void;
-  onSave: () => void;
-  onCancel: () => void;
+export function MeasurementFields({ lengthM, widthM, autoFocus = false, compact = false, lengthInputRef, onChange }: {
+  lengthM: number | null;
+  widthM: number | null;
+  autoFocus?: boolean;
+  lengthInputRef?: Ref<HTMLInputElement>;
+  /** Narrow inputs for a toolbar row. */
+  compact?: boolean;
+  onChange: (lengthM: number | null, widthM: number | null) => void;
 }) {
-  const { t } = useTranslation(['fields', 'hierarchy', 'common']);
+  const { t } = useTranslation(['fields', 'hierarchy']);
   const locale = getActiveFormattingLocale();
-  const [length, setLength] = useState(() => toInput(values.lengthM, locale));
-  const [width, setWidth] = useState(() => toInput(values.widthM, locale));
+  const [length, setLength] = useState(() => toInput(lengthM, locale));
+  const [width, setWidth] = useState(() => toInput(widthM, locale));
   const parse = (value: string) => {
     const parsed = parseLocalizedNumber(value, locale);
     return parsed !== null && parsed > 0 ? parsed : null;
   };
-  // Values changed elsewhere, by the resize handles (#1636), replace what the inputs show.
-  const [shown, setShown] = useState({ lengthM: values.lengthM, widthM: values.widthM });
-  if (shown.lengthM !== values.lengthM || shown.widthM !== values.widthM) {
-    setShown({ lengthM: values.lengthM, widthM: values.widthM });
-    if (values.lengthM !== null && parse(length) !== values.lengthM) setLength(toInput(values.lengthM, locale));
-    if (values.widthM !== null && parse(width) !== values.widthM) setWidth(toInput(values.widthM, locale));
+  const [shown, setShown] = useState({ lengthM, widthM });
+  if (shown.lengthM !== lengthM || shown.widthM !== widthM) {
+    setShown({ lengthM, widthM });
+    if (lengthM !== null && parse(length) !== lengthM) setLength(toInput(lengthM, locale));
+    if (widthM !== null && parse(width) !== widthM) setWidth(toInput(widthM, locale));
   }
-  const lengthM = parse(length);
-  const widthM = parse(width);
+  const parsedLength = parse(length);
+  const parsedWidth = parse(width);
+  return (
+    <>
+      <Stack direction="row" spacing={1}>
+        <TextField size="small" required autoFocus={autoFocus} inputRef={lengthInputRef}
+          label={t('hierarchy:columns.length')} value={length}
+          slotProps={{ htmlInput: { inputMode: 'decimal' } }} sx={{ minWidth: 0, width: compact ? 112 : undefined }}
+          onChange={event => { setLength(event.target.value); onChange(parse(event.target.value), parsedWidth); }} />
+        <TextField size="small" required label={t('hierarchy:columns.width')} value={width}
+          slotProps={{ htmlInput: { inputMode: 'decimal' } }} sx={{ minWidth: 0, width: compact ? 112 : undefined }}
+          onChange={event => { setWidth(event.target.value); onChange(parsedLength, parse(event.target.value)); }} />
+      </Stack>
+      <Typography variant="body2" role="status" sx={{ whiteSpace: 'nowrap' }}>
+        {parsedLength !== null && parsedWidth !== null ? t('graphical.draft.area', {
+          area: formatLocalizedNumber(parsedLength * parsedWidth, locale, { maximumFractionDigits: 2 }),
+        }) : t('graphical.draft.enterDimensions')}
+      </Typography>
+    </>
+  );
+}
+
+/**
+ * The form of a parcel or bed being created in Graphic (#1635): name, length
+ * and width. The rectangle on the canvas follows the values before anything is
+ * saved, and can be dragged or moved with the arrow keys.
+ */
+export function GraphicalAreaDraftPanel({
+  title, values, blockedReason, saving, error, onChange, onNudge, onSave, onCancel,
+}: {
+  title: string;
+  values: AreaMeasurements;
+  /** Why the area cannot be placed (an unmeasured parcel), or null. */
+  blockedReason: string | null;
+  saving: boolean;
+  error: string | null;
+  onChange: (values: AreaMeasurements) => void;
+  /** Move the draft on screen, in meters. */
+  onNudge: (dxM: number, dyM: number) => void;
+  onSave: () => void;
+  onCancel: () => void;
+}) {
+  const { t } = useTranslation(['fields', 'hierarchy', 'common']);
+  const { lengthM, widthM } = values;
   const measured = lengthM !== null && widthM !== null;
-  const canSave = (!nameEditable || values.name.trim() !== '') && measured && !blockedReason && !saving && !unchanged;
+  const canSave = values.name.trim() !== '' && measured && !blockedReason && !saving;
 
   const update = (changed: Partial<AreaMeasurements>) => onChange({ name: values.name, lengthM, widthM, ...changed });
   const nudge = (event: KeyboardEvent<HTMLElement>) => {
     const arrow = ARROWS[event.key];
-    if (!arrow || !onNudge) return;
+    if (!arrow) return;
     event.preventDefault();
     const step = event.shiftKey ? FINE_NUDGE_M : NUDGE_M;
     onNudge(arrow[0] * step, arrow[1] * step);
   };
 
   return (
-    <Paper component="section" aria-label={title} data-graphical-annotation-obstacle data-testid={testId}
+    <Paper component="section" aria-label={title} data-graphical-annotation-obstacle data-testid="graphical-area-draft"
       elevation={4}
       onKeyDown={event => {
         if (event.key !== 'Escape') return;
@@ -98,24 +126,11 @@ export function GraphicalAreaDraftPanel({
         if (canSave) onSave();
       }}>
         <Typography component="h2" variant="subtitle2" sx={{ overflowWrap: 'anywhere' }}>{title}</Typography>
-        {nameEditable && <TextField size="small" required autoFocus label={t('graphical.draft.name')} value={values.name}
-          onChange={event => update({ name: event.target.value })} />}
-        <Stack direction="row" spacing={1}>
-          <TextField size="small" required autoFocus={!nameEditable} label={t('hierarchy:columns.length')} value={length}
-            slotProps={{ htmlInput: { inputMode: 'decimal' } }}
-            onChange={event => { setLength(event.target.value); update({ lengthM: parse(event.target.value) }); }} />
-          <TextField size="small" required label={t('hierarchy:columns.width')} value={width}
-            slotProps={{ htmlInput: { inputMode: 'decimal' } }}
-            onChange={event => { setWidth(event.target.value); update({ widthM: parse(event.target.value) }); }} />
-        </Stack>
-        <Typography variant="body2" role="status">
-          {measured ? t('graphical.draft.area', {
-            area: formatLocalizedNumber(lengthM * widthM, locale, { maximumFractionDigits: 2 }),
-          }) : t('graphical.draft.enterDimensions')}
-        </Typography>
-        {notice && <Typography variant="caption" color="text.secondary" component="p"
-          sx={{ '@media (max-height: 500px)': { display: 'none' } }}>{notice}</Typography>}
-        {blockedReason ? <Alert severity="info">{blockedReason}</Alert> : onNudge && (
+        <TextField size="small" required autoFocus label={t('graphical.draft.name')} value={values.name}
+          onChange={event => update({ name: event.target.value })} />
+        <MeasurementFields lengthM={lengthM} widthM={widthM}
+          onChange={(nextLength, nextWidth) => update({ lengthM: nextLength, widthM: nextWidth })} />
+        {blockedReason ? <Alert severity="info">{blockedReason}</Alert> : (
           <Box>
             <Button size="small" variant="outlined" startIcon={<OpenWithIcon fontSize="small" />} disabled={!measured}
               onKeyDown={nudge} aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Shift+ArrowLeft"
@@ -137,6 +152,76 @@ export function GraphicalAreaDraftPanel({
     </Paper>
   );
 }
+
+/**
+ * The measurements of a selected location, parcel or bed in the contextual
+ * toolbar above the canvas (#1776). Selecting an area shows it without taking
+ * the focus; the inputs and the resize handles (#1636) edit the same draft.
+ */
+export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
+  name: string;
+  values: { lengthM: number | null; widthM: number | null };
+  /** How a resize is anchored, or that the area has no measurements yet. */
+  notice: string | null;
+  saving: boolean;
+  error: string | null;
+  /** Nothing to save yet. */
+  unchanged: boolean;
+  /** Only a deliberate command, never a selection, moves the focus to the inputs. */
+  focusInputs: boolean;
+  onChange: (lengthM: number | null, widthM: number | null) => void;
+  onSave: () => void;
+  onCancel: () => void;
+  onEscape: () => void;
+}>(function GraphicalDimensionToolbar({
+  name, values, notice, saving, error, unchanged, focusInputs, onChange, onSave, onCancel, onEscape,
+}, ref) {
+  const { t } = useTranslation(['fields', 'common']);
+  const lengthInput = useRef<HTMLInputElement>(null);
+  // The command comes from a context menu, whose focus trap holds the focus until it has closed.
+  useEffect(() => {
+    if (!focusInputs) return;
+    const started = performance.now();
+    let frame = 0;
+    const attempt = () => {
+      if (document.querySelector('[role="menu"]') && performance.now() - started < 1000) {
+        frame = requestAnimationFrame(attempt);
+        return;
+      }
+      lengthInput.current?.focus();
+    };
+    attempt();
+    return () => cancelAnimationFrame(frame);
+  }, [focusInputs]);
+  const measured = values.lengthM !== null && values.widthM !== null;
+  const canSave = measured && !saving && !unchanged;
+  return (
+    <GraphicalContextToolbar ref={ref} label={t('graphical.dimensions.title', { name })} title={name}
+      hint={notice} testId="graphical-area-dimensions"
+      footer={error && <Alert severity="error" sx={{ py: 0 }}>{error}</Alert>}
+      onKeyDown={event => {
+        if (event.key !== 'Escape') return;
+        event.preventDefault();
+        event.stopPropagation();
+        onEscape();
+      }}
+      actions={<>
+        <Button onClick={onCancel} sx={{ minHeight: 44 }}>{t('common:actions.cancel')}</Button>
+        <Button type="submit" form="graphical-dimension-form" variant="contained" disabled={!canSave}
+          sx={{ minHeight: 44 }}>{t('common:actions.save')}</Button>
+      </>}>
+      <Stack id="graphical-dimension-form" component="form" noValidate direction="row" spacing={1.5}
+        sx={{ alignItems: 'center', minWidth: 0 }}
+        onSubmit={event => {
+          event.preventDefault();
+          if (canSave) onSave();
+        }}>
+        <MeasurementFields lengthM={values.lengthM} widthM={values.widthM} lengthInputRef={lengthInput}
+          compact onChange={onChange} />
+      </Stack>
+    </GraphicalContextToolbar>
+  );
+});
 
 /**
  * The instruction shown while a parcel or bed is drawn on the canvas (#1635),
