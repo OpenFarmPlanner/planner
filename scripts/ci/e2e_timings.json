@@ -398,6 +398,10 @@
     "e2e/planting-plan-explicit-rows.spec.ts": {
       "tests": 2,
       "duration_ms": 14000
+    },
+    "e2e/fields-beds-graphic-optional-planning.spec.ts": {
+      "tests": 3,
+      "duration_ms": 16000
     }
   }
 }

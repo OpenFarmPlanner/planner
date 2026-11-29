@@ -55,6 +55,7 @@ export {
   clearContextMenuHintDismissals,
   shouldShowContextMenuHint,
   useContextMenuHint,
+  useFirstUseHint,
 } from './useContextMenuHint';
 export { buildTsv, copyRowsToClipboard, copyTextToClipboard, copyTextToClipboardSilently, formatClipboardValue } from './tableClipboard';
 export type { TableClipboardRow } from './tableClipboard';

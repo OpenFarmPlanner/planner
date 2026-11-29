@@ -1,10 +1,16 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import type Konva from 'konva';
 import { individualPlantsPanel, activateCanvasTool, apiRequest, canvasInteractionPoint, expectGraphicDisplayMode, graphicDisplayButton, graphicLegendButton, graphicWorkspaceMenu, loginWithDeterministicProject, openGraphicLegend, selectGraphicDisplay, toggleGraphicEdit } from './utils';
 
 // Layout failure/delay fixtures must intercept the browser's requests directly.
 test.use({ serviceWorkers: 'block' });
 
+async function dismissOptionalPlanningHint(card: Locator) {
+  const note = card.getByRole('note').filter({ hasText: 'Die grafische Planung ist optional.' });
+  await expect(note).toContainText('Du kannst deinen gesamten Anbau auch ohne grafische Ansicht planen.');
+  await note.getByRole('button', { name: 'Schließen' }).click();
+  await expect(note).toHaveCount(0);
+}
 async function canvasRects(page: Page, prefix: string) {
   return page.evaluate(prefix => {
     const konva = (window as unknown as { Konva?: { stages: Konva.Stage[] } }).Konva;
@@ -326,6 +332,9 @@ test('selects the deepest object, keeps the native blank-canvas menu and support
   const { location, parcel, bed, card } = await selectionFixture(page);
   const preview = page.getByTestId('graphical-object-preview');
   const hint = card.getByText(/Rechtsklick auf einen Standort/);
+  // The optional-planning hint comes first; the gesture hint takes its place (#1582).
+  await expect(hint).toHaveCount(0);
+  await dismissOptionalPlanningHint(card);
   await expect(hint).toBeVisible();
 
   const at = async (id: string, x?: number, y?: number) => shapePoint((await canvasRects(page, id))[0], x, y);
@@ -442,6 +451,7 @@ test.describe('graphical object touch gestures', () => {
     const touch = await page.context().newCDPSession(page);
     const preview = page.getByTestId('graphical-object-preview');
     const hint = card.getByText(/Standort, Parzelle oder Beet gedrückt halten/);
+    await dismissOptionalPlanningHint(card);
     await expect(hint).toBeVisible();
     await expect(card.getByText(/Rechtsklick auf einen Standort/)).toHaveCount(0);
     const points = [
@@ -998,6 +1008,7 @@ test('keeps graphical controls reachable and the canvas inside the viewport as t
   await page.getByRole('button', { name: 'Grafik', exact: true }).click();
   await selectLocation(page, longLocationName);
   const contextHint = page.getByRole('note').filter({ hasText: /Kontextmenü öffnen|öffnet das Kontextmenü/ });
+  await dismissOptionalPlanningHint(page.locator('body'));
   await expect(contextHint).toBeVisible();
   for (const viewport of [
     { width: 2240, height: 1080 }, { width: 1920, height: 1080 }, { width: 1440, height: 900 },
@@ -1721,7 +1732,7 @@ test('uses one metric zoom range for fitting a large site and working on a small
   await page.mouse.wheel(0, -120);
   await page.keyboard.press('+');
   expect(await activeCamera(page)).toEqual(detail);
-  for (const mode of ['Anbauflächen', 'Kulturen', 'Aufgaben', 'Kulturen & Aufgaben']) {
+  for (const mode of ['Pflanzdetails', 'Kulturen', 'Aufgaben', 'Kulturen & Aufgaben']) {
     await selectGraphicDisplay(page, mode);
     expect(await activeCamera(page)).toEqual(detail);
   }
@@ -2059,10 +2070,11 @@ test('projects demo crops by date, preserves real task urgency and remembers the
   await expect(page.getByRole('menuitemradio', { name: 'Kulturen & Aufgaben' })).toHaveAttribute('aria-checked', 'true');
   await page.screenshot({ path: testInfo.outputPath('graphic-display-dropdown-375.png') });
   await page.keyboard.press('Escape');
-  await selectGraphicDisplay(page, 'Anbauflächen');
+  await selectGraphicDisplay(page, 'Pflanzdetails');
   await page.reload();
-  await expectGraphicDisplayMode(page, 'Anbauflächen');
-  await expect(dateButton).toHaveCount(0);
+  await expectGraphicDisplayMode(page, 'Pflanzdetails');
+  // Planting details shows plants, so it follows the crop date like the crop modes (#1582).
+  await expect(dateButton).toHaveAccessibleName(/^Stichtag für Kulturen · Heute · .*2026$/);
   await target(harvest).press('Enter');
   await expect(preview).toContainText('Geplante Ernte');
   await expect(preview.getByText(/offene Aufgaben?/)).toBeVisible();

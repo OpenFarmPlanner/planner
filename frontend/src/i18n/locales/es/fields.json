@@ -34,11 +34,12 @@
       "title": "Vista del gráfico",
       "layers": "Capas",
       "mode": {
-        "areas": "Zonas de cultivo",
+        "areas": "Detalles de plantación",
         "crops": "Cultivos",
         "tasks": "Tareas",
         "cropsAndTasks": "Cultivos y tareas"
       },
+      "geometry": "Zonas de cultivo",
       "date": "Fecha de referencia de los cultivos",
       "specificDate": "Fecha concreta",
       "dateRange": "Intervalo de fechas",
@@ -240,6 +241,10 @@
       "anchor": "La posición se mantiene; la superficie crece o se reduce desde su esquina guardada.",
       "saveError": "No se han podido guardar las medidas.",
       "handles": "Arrastra los tiradores de las esquinas y los bordes, o introduce las medidas."
+    },
+    "optionalPlanning": {
+      "title": "La planificación gráfica es opcional.",
+      "body": "Puedes planificar todo tu cultivo solo con las tablas. La vista gráfica es una forma opcional de representar las zonas de cultivo y situar los cultivos."
     }
   },
   "commands": {

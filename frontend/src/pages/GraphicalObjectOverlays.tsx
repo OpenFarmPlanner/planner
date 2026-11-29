@@ -631,6 +631,18 @@ export function GraphicalObjectHint({ device, onClose }: {
     }} />;
 }
 
+/** First visit to Graphic: tables alone are enough to plan (#1582). */
+export function GraphicalOptionalPlanningHint({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation('fields');
+  return <ContextMenuHint compact variant="info" message={t('graphical.optionalPlanning.title')}
+    secondary={t('graphical.optionalPlanning.body')} onClose={onClose} sx={{
+      position: 'absolute', bottom: 52, left: 0, pointerEvents: 'auto',
+      maxWidth: 'min(680px, calc(100% - 112px))',
+      // Short phone landscape keeps the canvas visible; page help has the explanation.
+      '@media (max-height: 500px)': { '& .MuiTypography-caption': { display: 'none' } },
+    }} />;
+}
+
 function PlantCounts({ plant }: { plant: GraphicalIndividualPlant }) {
   const { t } = useTranslation('fields');
   const positioned = plant.plan.individual_positions?.length ?? plant.count;

@@ -1,4 +1,5 @@
 import CloseIcon from '@mui/icons-material/Close';
+import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import MouseOutlinedIcon from '@mui/icons-material/MouseOutlined';
 import TouchAppOutlinedIcon from '@mui/icons-material/TouchAppOutlined';
 import { Box, IconButton, Typography, useMediaQuery, type SxProps, type Theme } from '@mui/material';
@@ -20,9 +21,10 @@ interface ContextMenuHintProps {
    * (mouse/trackpad) pointer. 'touch' is the long-press hint, shown only on
    * a coarse (touch) pointer — the two are mutually exclusive by device, so
    * a page can render both unconditionally and exactly one (or neither, if
-   * already dismissed) ever appears.
+   * already dismissed) ever appears. 'info' is a first-use hint for any
+   * input; the caller decides when it is shown.
    */
-  variant?: 'desktop' | 'touch';
+  variant?: 'desktop' | 'touch' | 'info';
   /** The caller selected exactly one hint based on the active input. */
   ignorePointerAndViewport?: boolean;
 }
@@ -48,7 +50,7 @@ export function ContextMenuHint({
     ? (isCoarsePointer || isMobileViewport)
     : !isCoarsePointer;
 
-  if (!ignorePointerAndViewport && shouldHideHint) {
+  if (!ignorePointerAndViewport && variant !== 'info' && shouldHideHint) {
     return null;
   }
 
@@ -86,7 +88,9 @@ export function ContextMenuHint({
           bgcolor: prominent ? 'success.100' : 'success.50',
         }}
       >
-        {variant === 'touch' ? (
+        {variant === 'info' ? (
+          <InfoOutlinedIcon sx={{ fontSize: compact ? 15 : 16 }} />
+        ) : variant === 'touch' ? (
           <TouchAppOutlinedIcon sx={{ fontSize: compact ? 15 : 16 }} />
         ) : (
           <MouseOutlinedIcon sx={{ fontSize: compact ? 15 : 16 }} />

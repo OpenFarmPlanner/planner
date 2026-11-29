@@ -34,11 +34,12 @@
       "title": "Grafiekweergave",
       "layers": "Lagen",
       "mode": {
-        "areas": "Teeltgebieden",
+        "areas": "Plantdetails",
         "crops": "Gewassen",
         "tasks": "Taken",
         "cropsAndTasks": "Gewassen en taken"
       },
+      "geometry": "Teeltgebieden",
       "date": "Peildatum voor gewassen",
       "specificDate": "Specifieke datum",
       "dateRange": "Datumbereik",
@@ -234,6 +235,10 @@
       "anchor": "De positie blijft; het oppervlak groeit of krimpt vanuit de opgeslagen hoek.",
       "saveError": "De maten konden niet worden opgeslagen.",
       "handles": "Sleep de grepen op hoeken en randen of voer de maten in."
+    },
+    "optionalPlanning": {
+      "title": "Grafisch plannen is optioneel.",
+      "body": "Je kunt al je teelten ook alleen met de tabellen plannen. De grafische weergave is een optionele manier om teeltgebieden weer te geven en gewassen te plaatsen."
     }
   },
   "commands": {

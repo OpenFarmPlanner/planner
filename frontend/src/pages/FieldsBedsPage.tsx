@@ -10,7 +10,7 @@ import { CompactViewSwitch } from '../components/buttons/CompactViewSwitch';
 import { ACTION_LABEL_BREAKPOINT } from '../components/buttons/segmentedControlStyles';
 import { GraphicalCropDateControl } from './GraphicalDisplayControls';
 import {
-  GRAPHICAL_DISPLAY_MODES, getCropReference, includesCrops, readCropDateSelection, type CropDateSelection, type GraphicalDisplayMode,
+  GRAPHICAL_DISPLAY_MODES, getCropReference, readCropDateSelection, usesCropTime, type CropDateSelection, type GraphicalDisplayMode,
 } from './graphicalCultivation';
 import { clearSeasonSwitchState, peekSeasonSwitchState, registerSeasonSwitchState } from '../seasons/seasonSwitchState';
 import { AddBedIcon } from '../components/hierarchy/AddBedIcon';
@@ -181,7 +181,7 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
   const projectedCropReference = deferredProjection.seasonId === projection.seasonId
     ? deferredProjection.reference : cropReference;
   const [graphicFullscreen, setGraphicFullscreen] = useState(false);
-  const cropDateControl = useMemo(() => activeSeason && cropReference && includesCrops(displayMode)
+  const cropDateControl = useMemo(() => activeSeason && cropReference && usesCropTime(displayMode)
     ? { season: activeSeason, reference: cropReference, onDate: setCropDate }
     : null, [activeSeason, cropReference, displayMode]);
   const reloadActiveSeason = outletContext?.reloadActiveSeason;

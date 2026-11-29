@@ -41,14 +41,18 @@ import {
 } from "../api/api";
 import { isTypingInEditableElement, useKeyboardShortcuts } from "../hooks/useKeyboardShortcuts";
 import { useTranslation } from "../i18n";
-import { GraphicalObjectHint, GraphicalObjectOverlays, type GraphicalAreaObject, type GraphicalObject } from "./GraphicalObjectOverlays";
+import {
+  GraphicalObjectHint, GraphicalObjectOverlays, GraphicalOptionalPlanningHint, type GraphicalAreaObject, type GraphicalObject,
+} from "./GraphicalObjectOverlays";
 import { graphicalObjectKey, useGraphicalObjectInteraction } from "./useGraphicalObjectInteraction";
-import { useContextMenuHint } from "../components/data-grid/useContextMenuHint";
+import { useContextMenuHint, useFirstUseHint } from "../components/data-grid/useContextMenuHint";
 import { useTouchOnly } from '../hooks/useTouchOnly';
 import { GraphicalFreeRectangles } from "./GraphicalFreeAreas";
 import { GraphicalDisplayLegend } from "./GraphicalDisplayLegend";
 import { GraphicalBedLabels } from "./GraphicalBedLabels";
-import { bedCropDisplayName, bedCropPhaseLabel, includesCrops, includesTasks, indexBedCultivations, projectBedCultivation } from "./graphicalCultivation";
+import {
+  bedCropDisplayName, bedCropPhaseLabel, includesCrops, includesTasks, indexBedCultivations, projectBedCultivation, usesCropTime,
+} from "./graphicalCultivation";
 import { graphicalBedCropFill, graphicalCropPhaseColor, graphicalGeometryOutline } from './graphicalDisplayStyle';
 import { GraphicalCanvasTools } from "./GraphicalCanvasTools";
 import { GraphicalLayersControl } from './GraphicalDisplayControls';
@@ -217,7 +221,7 @@ export default function GraphicalFields({
     requestId: string; raw: Point; target: string | null; preview: (bypass: boolean) => GraphicPlacementResolution | null;
   } | null>(null);
   const showCrops = includesCrops(displayMode);
-  const plantCropReference = showCrops ? cropReference : undefined;
+  const plantCropReference = usesCropTime(displayMode) ? cropReference : undefined;
   const focusedPlanId = individualPlants.editor.draft ? individualPlants.editor.draft.planId ?? null : null;
   const measureText = useMemo(() => ({
     plant: createCanvasTextMeasurer('11px Arial, sans-serif'),
@@ -362,6 +366,8 @@ export default function GraphicalFields({
     isDesktop: device === 'desktop',
     isTouch: device === 'touch',
   });
+  // Shown once, before the context-menu hint, so the two never stack (#1582).
+  const optionalPlanningHint = useFirstUseHint('growing-areas-graphic-optional-planning');
   const usedHintGestures = useRef(new Set<'desktop' | 'touch'>());
   const menuGesture = objects.menu?.gesture;
   const objectMenuOpen = Boolean(objects.menu);
@@ -2497,6 +2503,7 @@ export default function GraphicalFields({
                   </Stage>
                   <GraphicalDisplayLegend
                     mode={locationIsEditable ? 'areas' : displayMode}
+                    geometryOnly={locationIsEditable}
                     compact={stageWidth < theme.breakpoints.values.md}
                     hasBoundary={Boolean(boundary)}
                     hasBeds={parcels.some(({ layout }) => layout.bedRects.length > 0)}
@@ -2508,9 +2515,11 @@ export default function GraphicalFields({
                     hasCanopies={hasCanopies}
                     scaleIndicator={<GraphicalScaleIndicator scale={viewport.scale} compact={stageWidth < 600}
                       measured={hasMetricGeometry} approximate={hasApproximateGeometry} />}
-                    canvasHint={device && !objects.selection && (device === 'touch' ? showTouchContextMenuHint : showContextMenuHint) && (
-                      <GraphicalObjectHint device={device} onClose={device === 'touch' ? closeTouchContextMenuHint : closeContextMenuHint} />
-                    )}
+                    canvasHint={optionalPlanningHint.show
+                      ? <GraphicalOptionalPlanningHint onClose={optionalPlanningHint.close} />
+                      : device && !objects.selection && (device === 'touch' ? showTouchContextMenuHint : showContextMenuHint) && (
+                        <GraphicalObjectHint device={device} onClose={device === 'touch' ? closeTouchContextMenuHint : closeContextMenuHint} />
+                      )}
                     boundaryWarning={fieldsOutsideBoundary.size > 0 && (
                       <Typography variant="caption" color="warning.dark" data-graphical-annotation-obstacle data-testid="location-boundary-overflow-hint"
                         sx={{ minWidth: 0, px: 1, py: 0.5, borderRadius: 2, overflowWrap: 'anywhere',

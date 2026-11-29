@@ -222,8 +222,13 @@ Edit graphic and the Graphic settings gear are directly available on wider
 layouts. The compact workspace menu contains the same editing and settings
 actions. The Path spacing section in Graphic settings shows the Shift hint
 for keyboard interaction. The canvas Layers button opens the four display
-modes and shows the current choice. The crop-date navigator stays in the
-workspace toolbar for modes with crops.
+modes and shows the current choice. Planting details (stored as `areas`, the
+former Growing areas mode, so saved preferences carry over) shows placed plants
+over the physical areas; Edit graphic keeps its geometry-only legend. The
+crop-date navigator stays in the workspace toolbar for every mode with plants,
+that is all except Tasks (#1582). The first visit to Graphic shows a one-time
+note that graphical planning is optional, in the slot of the context-menu hint
+so the two never stack; the account's hint reset shows it again.
 The location's spacing toggle and Shift bypass also apply to individual stems.
 Plant snapping projects eligible neighbours into the metric layout and uses the
 moving crop's effective within-row distance. Eligibility uses intersecting

@@ -280,7 +280,8 @@
         {
           "title": "How this connects to other pages",
           "points": [
-            "The graphical view shows the same areas as the list view."
+            "The graphical view shows the same areas as the list view.",
+            "Graphical planning is optional: you can plan your entire cultivation in the tables. Both views use the same data; positions are never added automatically. The “Planting details” layer shows the placed plants on the selected date."
           ]
         }
       ],

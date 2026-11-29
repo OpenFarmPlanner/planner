@@ -280,7 +280,8 @@
         {
           "title": "Samenhang met andere pagina's",
           "points": [
-            "De grafische weergave toont dezelfde oppervlakken als de lijstweergave."
+            "De grafische weergave toont dezelfde oppervlakken als de lijstweergave.",
+            "Grafisch plannen is optioneel: je kunt al je teelten in de tabellen plannen. Beide weergaven gebruiken dezelfde gegevens; posities worden nooit automatisch toegevoegd. De laag ‘Plantdetails’ toont de geplaatste planten op de gekozen datum."
           ]
         }
       ],

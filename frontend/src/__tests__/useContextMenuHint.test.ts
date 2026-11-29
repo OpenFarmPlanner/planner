@@ -7,6 +7,7 @@ import {
   clearContextMenuHintDismissals,
   shouldShowContextMenuHint,
   useContextMenuHint,
+  useFirstUseHint,
 } from '../components/data-grid/useContextMenuHint';
 
 const createAuthValue = (userId: number): AuthContextValue => ({
@@ -377,5 +378,37 @@ describe('useContextMenuHint — touch (long-press) hint independence', () => {
 
     await waitFor(() => expect(result.current.showTouchContextMenuHint).toBe(true));
     expect(result.current.showContextMenuHint).toBe(false);
+  });
+});
+
+describe('useFirstUseHint', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
+  it('stays dismissed per user for any input until the hints are reset', async () => {
+    const wrapper = createAuthWrapper(createAuthValue(7));
+    const first = renderHook(() => useFirstUseHint('graphic-optional'), { wrapper });
+    expect(first.result.current.show).toBe(true);
+    act(() => first.result.current.close());
+    expect(first.result.current.show).toBe(false);
+    expect(window.localStorage.getItem(`${CONTEXT_MENU_HINT_STORAGE_KEY}:user:7:context:graphic-optional`)).toBe('1');
+
+    // Another account still sees it; a remount of the same account does not.
+    expect(renderHook(() => useFirstUseHint('graphic-optional'), {
+      wrapper: createAuthWrapper(createAuthValue(8)),
+    }).result.current.show).toBe(true);
+    const again = renderHook(() => useFirstUseHint('graphic-optional'), { wrapper });
+    expect(again.result.current.show).toBe(false);
+
+    act(() => clearContextMenuHintDismissals(7));
+    await waitFor(() => expect(again.result.current.show).toBe(true));
+  });
+
+  it('is hidden while disabled', () => {
+    const { result } = renderHook(() => useFirstUseHint('graphic-optional', false), {
+      wrapper: createAuthWrapper(createAuthValue(7)),
+    });
+    expect(result.current.show).toBe(false);
   });
 });
