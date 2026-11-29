@@ -232,7 +232,8 @@
       "notMeasured": "No measurements recorded yet. Enter the length and width.",
       "locationNotMeasured": "No measurements recorded yet. With a length and width the site gets a boundary in the graphic.",
       "anchor": "The position stays; the area grows or shrinks from its saved corner.",
-      "saveError": "The dimensions could not be saved."
+      "saveError": "The dimensions could not be saved.",
+      "handles": "Drag the handles on the corners and edges, or enter the measurements."
     }
   },
   "commands": {

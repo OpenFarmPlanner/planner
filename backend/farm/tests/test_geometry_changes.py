@@ -260,6 +260,25 @@ class DatedStructureContractTest(GeometryChangeTestCase):
         self.assertEqual(response.data['proposed']['area_sqm'], 20.0)
         self.assertIsInstance(response.data['version_id'], int)
 
+    def test_a_used_area_resize_moves_only_after_the_preview(self):
+        # A resize in Graphic sends the new position with the measurements (#1636).
+        self.plan(date.today(), date.today() + timedelta(days=30), '2')
+        record_project_checkpoint(self.project, capture_project_state(self.project))
+        body = {'width_m': 2, 'layout': {'x': 18, 'y': 36, 'runs_across_parcel': False}}
+        refused = self.client.patch(self.url, body, format='json')
+        self.assertEqual(refused.status_code, 409)
+        self.assertFalse(BedLayout.objects.filter(bed=self.bed).exists())
+        preview = self.client.post(PREVIEW_URL, {
+            'kind': 'bed', 'id': self.bed.pk, 'action': 'correction', 'width_m': 2,
+            'version_id': refused.data['version_id'], 'revision': refused.data['revision'],
+        }, format='json')
+        self.assertEqual(preview.status_code, 200, preview.data)
+        self.confirm(preview)
+        repeated = self.client.patch(self.url, body, format='json')
+        self.assertEqual(repeated.status_code, 200, repeated.data)
+        layout = BedLayout.objects.get(bed=self.bed)
+        self.assertEqual((layout.x, self.bed_at(date.today()).width_m), (18, 2))
+
     def test_an_unused_area_corrects_the_viewed_interval_directly(self):
         response = self.client.patch(self.url, {'width_m': 1.8}, format='json',
                                      HTTP_X_SEASON_ID=str(self.next_season.pk))

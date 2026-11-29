@@ -8,7 +8,7 @@ import {
   useTheme,
   useMediaQuery,
 } from "@mui/material";
-import { Group, Layer, Rect, Stage, Text, type KonvaNodeEvents } from "react-konva";
+import { Group, Layer, Rect, Stage, Text, Transformer, type KonvaNodeEvents } from "react-konva";
 import type Konva from "konva";
 import { alpha } from "@mui/material/styles";
 import useEventCallback from '@mui/utils/useEventCallback';
@@ -20,6 +20,7 @@ import { nextFreeName } from "../components/hierarchy/utils/bedNaming";
 import { BulkBedCreateDialog } from "../components/hierarchy/BulkBedCreateDialog";
 import { bedAPI, cropAPI, fieldAPI, locationAPI } from "../api/api";
 import { pickInlineSiteConditions } from "../components/hierarchy/utils/siteConditions";
+import { normalizeAreaValue } from "../components/hierarchy/utils/hierarchyAreaParsing";
 import { extractApiErrorMessage } from "../api/errors";
 import type { AreaRemovalReceipt, Bed, Field } from "../api/types";
 import { showGlobalSnackbar } from "../utils/globalSnackbar";
@@ -27,7 +28,7 @@ import { AreaRemovalDialog, type AreaRemovalRequest } from "../components/hierar
 import { GraphicalPlanCreateDialog } from "./GraphicalPlanCreateDialog";
 import {
   DRAFT_AREA_ID, unsavedBedPositions, unsavedFieldPositions, withBedDraft, withEditedDimensions, withFieldDraft,
-  type AreaDraft, type DimensionEdit,
+  dimensionEditChanged, type AreaDraft, type DimensionEdit,
 } from "./graphicalAreaDraft";
 import { GraphicalAreaDraftPanel, GraphicalDrawingBanner } from "./GraphicalAreaDraftPanel";
 import { getNewBedDimensions } from "../components/hierarchy/utils/bedDimensions";
@@ -149,6 +150,10 @@ function createCanvasTextMeasurer(font: string) {
   if (context) context.font = font;
   return (value: string) => context?.measureText(value).width ?? Array.from(value).length * 6.5;
 }
+
+const RESIZE_ANCHORS = [
+  'top-left', 'top-center', 'top-right', 'middle-left', 'middle-right', 'bottom-left', 'bottom-center', 'bottom-right',
+];
 
 export default function GraphicalFields({
   showTitle = true,
@@ -576,15 +581,33 @@ export default function GraphicalFields({
       layoutsByBed, rotation);
     return unsavedBedPositions(layout, rotation, pinBedParcel.location, layoutsByBed);
   }, [pinBedParcel, beds, layoutsByBed, rotationByLocation]);
+  // A resize with the handles also previews where the area moved (#1636).
+  const movedArea = useMemo(
+    () => (dimensionEdit?.position ? { ...dimensionEdit, position: dimensionEdit.position } : null), [dimensionEdit],
+  );
   const [layoutFields, layoutFieldPositions] = useMemo(() => withFieldDraft(
-    withEditedDimensions(fields, 'field', dimensionEdit), { ...pinnedFieldPositions, ...layoutsByField }, areaDraft,
-  ), [fields, dimensionEdit, pinnedFieldPositions, layoutsByField, areaDraft]);
+    withEditedDimensions(fields, 'field', dimensionEdit), {
+      ...pinnedFieldPositions, ...layoutsByField,
+      ...(movedArea?.kind === 'field' ? {
+        [movedArea.id]: { field: movedArea.id, location: movedArea.locationId, ...movedArea.position },
+      } : {}),
+    }, areaDraft,
+  ), [fields, dimensionEdit, movedArea, pinnedFieldPositions, layoutsByField, areaDraft]);
   const [layoutBeds, layoutBedPositions] = useMemo(() => withBedDraft(
-    withEditedDimensions(beds, 'bed', dimensionEdit), { ...pinnedBedPositions, ...layoutsByBed }, areaDraft,
-  ), [beds, dimensionEdit, pinnedBedPositions, layoutsByBed, areaDraft]);
+    withEditedDimensions(beds, 'bed', dimensionEdit), {
+      ...pinnedBedPositions, ...layoutsByBed,
+      ...(movedArea?.kind === 'bed' ? { [movedArea.id]: {
+        bed: movedArea.id, location: movedArea.locationId, ...movedArea.position,
+        runs_across_parcel: Boolean(movedArea.runsAcross),
+      } } : {}),
+    }, areaDraft,
+  ), [beds, dimensionEdit, movedArea, pinnedBedPositions, layoutsByBed, areaDraft]);
   const layoutLocations = useMemo(
     () => withEditedDimensions(locations, 'location', dimensionEdit), [locations, dimensionEdit],
   );
+  const layoutBoundaryOrigins = useMemo(() => (movedArea?.kind === 'location'
+    ? { ...boundaryOriginByLocation, [movedArea.id]: movedArea.position } : boundaryOriginByLocation
+  ), [boundaryOriginByLocation, movedArea]);
 
   const locationLayouts = useMemo(() => layoutLocations.flatMap(location => {
     if (!location.id) return [];
@@ -592,12 +615,12 @@ export default function GraphicalFields({
       location,
       layoutFields.filter(field => field.location === location.id && field.id !== undefined),
       layoutFieldPositions,
-      boundaryOriginByLocation[location.id] ?? null,
+      layoutBoundaryOrigins[location.id] ?? null,
       rotationByLocation[location.id] ?? DEFAULT_GRAPHICAL_ROTATION,
       stageWidth,
       stageHeight,
     )];
-  }), [layoutLocations, layoutFields, layoutFieldPositions, boundaryOriginByLocation, rotationByLocation, stageWidth, stageHeight]);
+  }), [layoutLocations, layoutFields, layoutFieldPositions, layoutBoundaryOrigins, rotationByLocation, stageWidth, stageHeight]);
 
   const bedsById = useMemo(() => new Map(beds.map(bed => [bed.id, bed])), [beds]);
   const activeLayout = locationLayouts.find(layout => layout.location.id === activeLocationId);
@@ -926,7 +949,10 @@ export default function GraphicalFields({
     setAreaDraft(null);
     setDrawing(null);
     setDimensionError(null);
-    setDimensionEdit({ kind, id, locationId: activeLocationId, name: area.name, original, ...original });
+    setDimensionEdit({
+      kind, id, locationId: activeLocationId, name: area.name, original, ...original,
+      ...(kind === 'bed' ? { runsAcross: Boolean(layoutsByBed[id]?.runs_across_parcel) } : {}),
+    });
   };
   const cancelDimensionEdit = () => {
     if (dimensionEdit) focusAreaTarget(graphicalObjectKey(dimensionEdit.kind, dimensionEdit.id));
@@ -937,25 +963,31 @@ export default function GraphicalFields({
     const edit = dimensionEdit;
     if (!edit?.lengthM || !edit.widthM) return;
     const values = { length_m: edit.lengthM, width_m: edit.widthM };
+    // The area takes the List's one decimal; the server refuses more.
+    const area = normalizeAreaValue(edit.lengthM * edit.widthM);
     setDimensionSaving(true);
     setDimensionError(null);
     try {
       await keepUnsavedSiblingsInPlace(edit.kind, edit.locationId);
+      // A resize with the handles saves the moved position in the same request (#1636).
       if (edit.kind === 'location') {
         const location = locations.find(item => item.id === edit.id)!;
-        await locationAPI.update(edit.id, { ...location, ...values });
+        await locationAPI.update(edit.id, {
+          ...location, ...values, ...(edit.position ? { location_boundary: edit.position } : {}),
+        } as Parameters<typeof locationAPI.update>[1]);
       } else if (edit.kind === 'field') {
         const field = fields.find(item => item.id === edit.id)!;
         await fieldAPI.update(edit.id, {
-          name: field.name, location: field.location, notes: field.notes, area_sqm: values.length_m * values.width_m,
-          ...values, ...pickInlineSiteConditions(field),
-        });
+          name: field.name, location: field.location, notes: field.notes, area_sqm: area,
+          ...values, ...pickInlineSiteConditions(field), ...(edit.position ? { layout: edit.position } : {}),
+        } as Field);
       } else {
         const bed = beds.find(item => item.id === edit.id)!;
         await bedAPI.update(edit.id, {
-          name: bed.name, field: bed.field, notes: bed.notes, area_sqm: values.length_m * values.width_m,
+          name: bed.name, field: bed.field, notes: bed.notes, area_sqm: area,
           ...values, ...pickInlineSiteConditions(bed),
-        });
+          ...(edit.position ? { layout: { ...edit.position, runs_across_parcel: Boolean(edit.runsAcross) } } : {}),
+        } as Bed);
       }
       setDimensionEdit(null);
       focusAfterReload.current = graphicalObjectKey(edit.kind, edit.id);
@@ -967,10 +999,97 @@ export default function GraphicalFields({
       setDimensionSaving(false);
     }
   };
+  // Resizing with handles in Edit graphic (#1636): a Konva Transformer on a proxy of the selected
+  // area's footprint, so children, stems and labels never scale. Its scale becomes metres and,
+  // when a left or top edge moves, a new stored position; nothing persists a visual scale.
+  const resizeProxyRef = useRef<Konva.Rect | null>(null);
+  const resizeTransformerRef = useRef<Konva.Transformer | null>(null);
+  const resizeKey = dimensionEdit ? graphicalObjectKey(dimensionEdit.kind, dimensionEdit.id) : null;
+  const resizeRect = dimensionEdit && resizeKey && isLocationEditMode(dimensionEdit.locationId)
+    && dimensionEdit.lengthM && dimensionEdit.widthM ? areaObjects.get(resizeKey)?.rect ?? null : null;
+  const resizeParcel = dimensionEdit?.kind === 'bed'
+    ? activeScene?.parcels.find(parcel => parcel.layout.bedRects.some(bed => bed.id === dimensionEdit.id)) : undefined;
+  /** The measurements and stored position of a handle-resized rectangle, in 10 cm steps. */
+  const resizeFromView = (view: PlacementRect, anchor: string) => {
+    if (!dimensionEdit || !activeLayout) return null;
+    const step = FIELD_WORLD_PX_PER_METER / 10;
+    const width = Math.max(step, Math.round(view.width / step) * step);
+    const height = Math.max(step, Math.round(view.height / step) * step);
+    const snapped = {
+      x: anchor.includes('left') ? view.x + view.width - width : view.x,
+      y: anchor.includes('top') ? view.y + view.height - height : view.y, width, height,
+    };
+    const across = Math.round(width / step) / 10;
+    const down = Math.round(height / step) / 10;
+    const inverseRotation = ((360 - activeLayout.rotation) % 360) as GraphicalRotation;
+    let stored: PlacementRect;
+    let sizeRotation = activeLayout.rotation;
+    if (dimensionEdit.kind === 'bed') {
+      if (!resizeParcel) return null;
+      const { rect, layout } = resizeParcel;
+      sizeRotation = layout.bedRects.find(bed => bed.id === dimensionEdit.id)?.placementRotation ?? sizeRotation;
+      stored = rotateRectBetweenSizes({
+        ...snapped, x: snapped.x - rect.x - layout.usableArea.x, y: snapped.y - rect.y - layout.usableArea.y,
+      }, layout.usableArea, layout.storedUsableArea, inverseRotation);
+    } else {
+      stored = rotateRect(snapped, { width: activeLayout.contentWidth, height: activeLayout.contentHeight },
+        inverseRotation);
+    }
+    const lengthAcross = isGraphicalLengthHorizontal(sizeRotation);
+    return {
+      snapped, lengthM: lengthAcross ? across : down, widthM: lengthAcross ? down : across,
+      position: { x: Math.max(0, stored.x), y: Math.max(0, stored.y) },
+    };
+  };
+  const handleResizeTransform = () => {
+    const node = resizeProxyRef.current;
+    const transformer = resizeTransformerRef.current;
+    if (!node || !transformer) return;
+    const next = resizeFromView({
+      x: node.x(), y: node.y(), width: node.width() * node.scaleX(), height: node.height() * node.scaleY(),
+    }, transformer.getActiveAnchor() ?? '');
+    node.scale({ x: 1, y: 1 });
+    if (!next) return;
+    node.setAttrs(next.snapped);
+    setDimensionEdit(edit => edit && {
+      ...edit, lengthM: next.lengthM, widthM: next.widthM, position: next.position,
+    });
+  };
+  useEffect(() => {
+    const transformer = resizeTransformerRef.current;
+    if (!transformer) return;
+    transformer.nodes(resizeProxyRef.current ? [resizeProxyRef.current] : []);
+    transformer.getLayer()?.batchDraw();
+  }, [resizeKey, resizeRect]);
+  /** In Edit graphic a click or tap without a drag selects a measured area for resizing. */
+  const selectForResize = (
+    kind: DimensionEdit['kind'], id: number, event: KonvaEventObject<MouseEvent | TouchEvent | PointerEvent>,
+  ) => {
+    const key = graphicalObjectKey(kind, id);
+    if ((event.target as Konva.Node).getAttr('data-graphical-object-key') !== key) return;
+    event.cancelBubble = true;
+    // A long press opens the menu; its tap does not also select.
+    if (activeLocationId === null || activePinches.current.has(activeLocationId) || objects.didLongPress()
+      || individualPlants.editor.placing) return;
+    // Unsaved changes stay until they are saved or cancelled.
+    if (dimensionEdit && (dimensionEditChanged(dimensionEdit) || (dimensionEdit.kind === kind && dimensionEdit.id === id))) return;
+    startDimensionEdit(kind, id);
+  };
+  const resizeSelection = (kind: DimensionEdit['kind'], id: number): KonvaNodeEvents => ({
+    onClick: event => selectForResize(kind, id, event),
+    onTap: event => selectForResize(kind, id, event),
+  });
   const dimensionNotice = !dimensionEdit ? null
-    : dimensionEdit.original.lengthM && dimensionEdit.original.widthM ? t('fields:graphical.dimensions.anchor')
-      : t(dimensionEdit.kind === 'location'
-        ? 'fields:graphical.dimensions.locationNotMeasured' : 'fields:graphical.dimensions.notMeasured');
+    : !(dimensionEdit.original.lengthM && dimensionEdit.original.widthM) ? t(dimensionEdit.kind === 'location'
+      ? 'fields:graphical.dimensions.locationNotMeasured' : 'fields:graphical.dimensions.notMeasured')
+      : t(resizeRect ? 'fields:graphical.dimensions.handles' : 'fields:graphical.dimensions.anchor');
+  const areaSizeLabel = (lengthM: number, widthM: number) => {
+    const format = (value: number, digits: number) =>
+      formatLocalizedNumber(value, getActiveFormattingLocale(), { maximumFractionDigits: digits });
+    return t('fields:graphical.draw.size', {
+      length: format(lengthM, 2), width: format(widthM, 2), area: format(lengthM * widthM, 2),
+    });
+  };
   const drawPress = useRef<Point | null>(null);
   const startDrawing = (kind: AreaDraft['kind'], parentId: number) => {
     if (activeLocationId === null) return;
@@ -1018,14 +1137,7 @@ export default function GraphicalFields({
     return isGraphicalLengthHorizontal(activeLayout.rotation)
       ? { lengthM: across, widthM: down } : { lengthM: down, widthM: across };
   })() : null;
-  const drawnSizeLabel = drawnMeters ? (() => {
-    const format = (value: number, digits: number) =>
-      formatLocalizedNumber(value, getActiveFormattingLocale(), { maximumFractionDigits: digits });
-    return t('fields:graphical.draw.size', {
-      length: format(drawnMeters.lengthM, 1), width: format(drawnMeters.widthM, 1),
-      area: format(drawnMeters.lengthM * drawnMeters.widthM, 2),
-    });
-  })() : null;
+  const drawnSizeLabel = drawnMeters ? areaSizeLabel(drawnMeters.lengthM, drawnMeters.widthM) : null;
   const finishDrawing = () => {
     if (!drawing || !drawnRect || !drawnMeters || !activeLayout || drawnMeters.lengthM < 0.1 || drawnMeters.widthM < 0.1) return;
     const inverseRotation = ((360 - activeLayout.rotation) % 360) as GraphicalRotation;
@@ -1500,6 +1612,8 @@ export default function GraphicalFields({
   ): KonvaNodeEvents & { draggable: boolean } => {
     const isDraft = fieldId === DRAFT_AREA_ID;
     if (drawing || (!isDraft && !isLocationEditMode(locationId))) return { draggable: false };
+    // While its handles are shown the area only resizes; it moves again after Save or Cancel.
+    if (dimensionEdit?.kind === 'field' && dimensionEdit.id === fieldId) return { draggable: false };
 
     // Plots stay on the workspace and, when the location has a boundary,
     // inside it; plots without a boundary keep the workspace-only clamp.
@@ -1530,6 +1644,7 @@ export default function GraphicalFields({
     };
     return {
       draggable: true,
+      ...(isDraft ? {} : resizeSelection('field', fieldId)),
       onDragMove: event => areaDrag.move(event, drag),
       onDragEnd: event => areaDrag.end(event, drag),
     };
@@ -1547,6 +1662,7 @@ export default function GraphicalFields({
   ): KonvaNodeEvents & { draggable: boolean } => {
     const isDraft = bedVm.id === DRAFT_AREA_ID;
     if (drawing || (!isDraft && !isLocationEditMode(locationId))) return { draggable: false };
+    if (dimensionEdit?.kind === 'bed' && dimensionEdit.id === bedVm.id) return { draggable: false };
 
     const drag: AreaDragOptions = {
       area: bedVm,
@@ -1582,6 +1698,7 @@ export default function GraphicalFields({
     };
     return {
       draggable: true,
+      ...(isDraft ? {} : resizeSelection('bed', bedVm.id)),
       onDragMove: event => areaDrag.move(event, drag),
       onDragEnd: event => areaDrag.end(event, drag),
     };
@@ -2224,8 +2341,9 @@ export default function GraphicalFields({
                             strokeWidth={2}
                             strokeScaleEnabled={false}
                             dash={[8 / viewport.scale, 6 / viewport.scale]}
-                            listening={objectInteractionEnabled}
+                            listening={objectInteractionEnabled || locationIsEditable}
                             hitStrokeWidth={8 / viewport.scale}
+                            {...(locationIsEditable ? resizeSelection('location', locationId) : {})}
                             data-graphical-object-key={locationKey}
                             data-testid={`location-boundary-${locationId}`}
                           />
@@ -2346,6 +2464,22 @@ export default function GraphicalFields({
                           strokeScaleEnabled={false} stroke={theme.palette.primary.main} dash={[6, 4]}
                           data-testid="graphical-dimension-preview" />;
                       })()}
+                      {resizeRect && dimensionEdit?.locationId === locationId && (
+                        <>
+                          <Rect ref={resizeProxyRef} {...resizeRect} listening={false} data-testid="graphical-resize-proxy" />
+                          <Text text={areaSizeLabel(dimensionEdit.lengthM!, dimensionEdit.widthM!)} listening={false}
+                            x={resizeRect.x} y={resizeRect.y + resizeRect.height + 6 / viewport.scale}
+                            fontSize={12 / viewport.scale} fontStyle="bold" fill={theme.palette.primary.dark}
+                            data-testid="graphical-resize-size" />
+                          <Transformer ref={resizeTransformerRef} rotateEnabled={false} flipEnabled={false}
+                            keepRatio={false} enabledAnchors={RESIZE_ANCHORS} ignoreStroke
+                            anchorSize={coarsePointer ? 22 : 11} anchorCornerRadius={2}
+                            borderStroke={theme.palette.primary.main} anchorStroke={theme.palette.primary.main}
+                            anchorFill={theme.palette.background.paper}
+                            boundBoxFunc={(oldBox, newBox) => (newBox.width < 4 || newBox.height < 4 ? oldBox : newBox)}
+                            onTransform={handleResizeTransform} onTransformEnd={handleResizeTransform} />
+                        </>
+                      )}
                       <GraphicalSnapGuides guides={activeGuides} scale={viewport.scale} />
                       {activePlantGuide && <GraphicalPlantDistanceGuide guide={activePlantGuide} scale={viewport.scale} />}
                       {drawing?.locationId === locationId && drawnRect && (
@@ -2415,8 +2549,7 @@ export default function GraphicalFields({
                       testId="graphical-area-dimensions" nameEditable={false} values={dimensionEdit}
                       title={t('fields:graphical.dimensions.title', { name: dimensionEdit.name })}
                       notice={dimensionNotice} blockedReason={null} saving={dimensionSaving} error={dimensionError}
-                      unchanged={dimensionEdit.lengthM === dimensionEdit.original.lengthM
-                        && dimensionEdit.widthM === dimensionEdit.original.widthM}
+                      unchanged={!dimensionEditChanged(dimensionEdit)}
                       onChange={({ lengthM, widthM }) => setDimensionEdit(edit => edit && { ...edit, lengthM, widthM })}
                       onSave={() => { void saveDimensions(); }} onCancel={cancelDimensionEdit} />
                   )}

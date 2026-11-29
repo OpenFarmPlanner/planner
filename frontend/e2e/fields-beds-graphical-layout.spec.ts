@@ -1730,7 +1730,8 @@ test('uses one metric zoom range for fitting a large site and working on a small
   await canvasInteractionPoint(page, `bed-rect-${bed.id}`);
   await toggleGraphicEdit(page);
   await page.getByRole('button', { name: 'Beet · Kleines Messbeet' }).press('Shift+F10');
-  await expect(page.getByRole('menuitem')).toHaveCount(1);
+  // Edit graphic keeps its menu to zoom and the measurements (#1636).
+  await expect(page.getByRole('menuitem')).toHaveText(['Auf Auswahl zoomen', 'Abmessungen bearbeiten']);
   await zoomTo.press('Enter');
   await expect(page.getByRole('button', { name: 'Grafik bearbeiten', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await toggleGraphicEdit(page);

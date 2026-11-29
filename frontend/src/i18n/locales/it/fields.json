@@ -238,7 +238,8 @@
       "notMeasured": "Nessuna misura registrata. Inserisci lunghezza e larghezza.",
       "locationNotMeasured": "Nessuna misura registrata. Con lunghezza e larghezza il sito riceve un confine nel grafico.",
       "anchor": "La posizione resta; la superficie cresce o si riduce dal suo angolo salvato.",
-      "saveError": "Non è stato possibile salvare le misure."
+      "saveError": "Non è stato possibile salvare le misure.",
+      "handles": "Trascina le maniglie su angoli e bordi oppure inserisci le misure."
     }
   },
   "commands": {

@@ -238,7 +238,8 @@
       "notMeasured": "Ainda não há medidas. Introduza o comprimento e a largura.",
       "locationNotMeasured": "Ainda não há medidas. Com comprimento e largura, o local recebe um limite no gráfico.",
       "anchor": "A posição mantém-se; a área cresce ou diminui a partir do seu canto guardado.",
-      "saveError": "Não foi possível guardar as medidas."
+      "saveError": "Não foi possível guardar as medidas.",
+      "handles": "Arraste as pegas nos cantos e nas arestas ou introduza as medidas."
     }
   },
   "commands": {

@@ -75,6 +75,19 @@ def create_field_layout(
     return layout
 
 
+def place_area_layout(area: Field | Bed, placement: dict, *, user_name: str) -> None:
+    """Store where a resized parcel or bed now sits, with its new measurements (#1636)."""
+    if isinstance(area, Field):
+        model, owner, location = FieldLayout, {'field': area}, area.location
+    else:
+        model, owner, location = BedLayout, {'bed': area}, area.field.location
+    previous = model.objects.filter(**owner).values().first()
+    layout, _ = model.objects.update_or_create(**owner, defaults={
+        'location': location, 'project': area.project, **placement,
+    })
+    _record_layout_revision(layout, previous, user_name=user_name)
+
+
 def lock_layout_parcels(project_id: int, parcel_ids: set[int]) -> QuerySet[Field]:
     """Lock parcels in a consistent order before validating or moving layouts."""
     return Field.objects.select_for_update(no_key=True).filter(

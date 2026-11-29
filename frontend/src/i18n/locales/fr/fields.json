@@ -238,7 +238,8 @@
       "notMeasured": "Aucune mesure enregistrée. Saisissez la longueur et la largeur.",
       "locationNotMeasured": "Aucune mesure enregistrée. Avec une longueur et une largeur, le site reçoit une limite dans le graphique.",
       "anchor": "La position reste ; la surface s’agrandit ou se réduit à partir de son coin enregistré.",
-      "saveError": "Les dimensions n’ont pas pu être enregistrées."
+      "saveError": "Les dimensions n’ont pas pu être enregistrées.",
+      "handles": "Faites glisser les poignées des coins et des bords, ou saisissez les dimensions."
     }
   },
   "commands": {

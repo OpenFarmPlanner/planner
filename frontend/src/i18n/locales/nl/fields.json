@@ -232,7 +232,8 @@
       "notMeasured": "Nog geen maten vastgelegd. Voer lengte en breedte in.",
       "locationNotMeasured": "Nog geen maten vastgelegd. Met lengte en breedte krijgt de locatie een grens in de grafiek.",
       "anchor": "De positie blijft; het oppervlak groeit of krimpt vanuit de opgeslagen hoek.",
-      "saveError": "De maten konden niet worden opgeslagen."
+      "saveError": "De maten konden niet worden opgeslagen.",
+      "handles": "Sleep de grepen op hoeken en randen of voer de maten in."
     }
   },
   "commands": {

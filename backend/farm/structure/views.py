@@ -32,6 +32,7 @@ from farm.services.bed_layouts import (
     lock_layout_parcels,
     move_bed_layouts,
     parse_location_boundary,
+    place_area_layout,
     preserve_relocated_bed_layouts,
     save_location_boundary,
     save_location_layouts,
@@ -173,17 +174,24 @@ class LocationViewSet(
     ensure_default_location = True
 
     def perform_create(self, serializer):
+        boundary = serializer.validated_data.pop('location_boundary', None)
         with creation_season(self.request):
             instance = serializer.save(project=self.request.active_project)
+        if boundary is not None:
+            save_location_boundary(instance, boundary, user_name=_current_actor_label(self.request))
         self.record_revision(instance, EntityRevision.ACTION_CREATED)
 
     @transaction.atomic
     def perform_update(self, serializer):
+        boundary = serializer.validated_data.pop('location_boundary', None)
         serializer.instance = lock_placement_parent(serializer.instance)
         guard_geometry_update(self.request, serializer.instance, serializer.validated_data)
         validate_individual_site_dimensions(serializer.instance, serializer.validated_data)
         previous_snapshot = _serialize_instance(serializer.instance)
         instance = serializer.save()
+        if boundary is not None:
+            # A resize in Graphic moves the origin with the measurements, in one request (#1636).
+            save_location_boundary(instance, boundary, user_name=_current_actor_label(self.request))
         self.record_revision(instance, EntityRevision.ACTION_UPDATED, previous_snapshot=previous_snapshot)
 
     @transaction.atomic
@@ -237,6 +245,7 @@ class FieldViewSet(
 
     @transaction.atomic
     def perform_update(self, serializer):
+        placement = serializer.validated_data.pop('layout', None)
         serializer.instance = lock_individual_parcel(serializer.instance)
         guard_geometry_update(self.request, serializer.instance, serializer.validated_data)
         validate_individual_parcel_dimensions(serializer.instance, serializer.validated_data)
@@ -251,6 +260,9 @@ class FieldViewSet(
                 BedLayout.objects.filter(project_id=instance.project_id, bed__field=instance),
                 instance.location_id, user_name=_current_actor_label(self.request),
             )
+        if placement is not None:
+            # A resize in Graphic moves the parcel with its measurements, in one request (#1636).
+            place_area_layout(instance, placement, user_name=_current_actor_label(self.request))
         self.record_revision(instance, EntityRevision.ACTION_UPDATED, previous_snapshot=previous_snapshot)
 
     @action(detail=True, methods=['post'], url_path='duplicate')
@@ -349,6 +361,7 @@ class BedViewSet(
 
     @transaction.atomic
     def perform_update(self, serializer):
+        placement = serializer.validated_data.pop('layout', None)
         bed = get_object_or_404(
             Bed.objects.select_for_update(no_key=True),
             pk=serializer.instance.pk, project_id=self.request.active_project.pk,
@@ -379,6 +392,9 @@ class BedViewSet(
                 BedLayout.objects.filter(project_id=instance.project_id, bed=instance),
                 destination.location_id, user_name=_current_actor_label(self.request),
             )
+        if placement is not None:
+            # A resize in Graphic moves the bed with its measurements, in one request (#1636).
+            place_area_layout(instance, placement, user_name=_current_actor_label(self.request))
         self.record_revision(
             instance, EntityRevision.ACTION_UPDATED, previous_snapshot=previous_snapshot,
         )

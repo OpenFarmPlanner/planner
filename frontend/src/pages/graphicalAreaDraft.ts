@@ -31,7 +31,18 @@ export interface DimensionEdit {
   original: { lengthM: number | null; widthM: number | null };
   lengthM: number | null;
   widthM: number | null;
+  /**
+   * Where a resize with the handles moved the area: the stored-frame position
+   * of a parcel or bed, the boundary origin of a site; null keeps it.
+   */
+  position?: Point | null;
+  /** A bed's orientation in its parcel, kept with a moved position. */
+  runsAcross?: boolean;
 }
+
+/** Whether the edit changes anything yet. */
+export const dimensionEditChanged = (edit: DimensionEdit): boolean => Boolean(edit.position)
+  || edit.lengthM !== edit.original.lengthM || edit.widthM !== edit.original.widthM;
 
 /** The areas of one kind with the edited area's measurements previewed. */
 export function withEditedDimensions<T extends { id?: number; length_m?: number | null; width_m?: number | null }>(

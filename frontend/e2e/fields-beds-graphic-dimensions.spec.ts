@@ -49,7 +49,9 @@ test('edits the dimensions of a parcel and a site with a live preview', async ({
   const before = (await canvasRect(page, `field-rect-${field.id}`))!;
   // The default view runs the length across the screen; the preview follows before saving.
   await panel.getByRole('textbox', { name: 'Länge (m)' }).fill('22,5');
-  await expect(panel.getByRole('status')).toHaveText('Fläche: 225 m²');
+  // Two decimals of area are still saved: the area takes the List's one decimal.
+  await panel.getByRole('textbox', { name: 'Breite (m)' }).fill('10,1');
+  await expect(panel.getByRole('status')).toHaveText('Fläche: 227,25 m²');
   await expect.poll(async () => (await canvasRect(page, `field-rect-${field.id}`))!.width / before.width)
     .toBeCloseTo(22.5 / 20, 1);
   await expect.poll(() => canvasRect(page, 'graphical-dimension-preview')).not.toBeNull();
@@ -59,7 +61,7 @@ test('edits the dimensions of a parcel and a site with a live preview', async ({
   expect((await saved).status()).toBe(200);
   await expect(panel).toBeHidden();
   await expect(page.getByText('Abmessungen von „Bestandsparzelle“ gespeichert.')).toBeVisible();
-  expect(await apiRequest(page, 'GET', `/fields/${field.id}/`)).toMatchObject({ length_m: 22.5, width_m: 10 });
+  expect(await apiRequest(page, 'GET', `/fields/${field.id}/`)).toMatchObject({ length_m: 22.5, width_m: 10.1 });
   await expect(page.locator(`[data-graphical-object-target="field:${field.id}"]`)).toBeFocused();
 
   // A site without measurements gets them here, and with them its boundary.
