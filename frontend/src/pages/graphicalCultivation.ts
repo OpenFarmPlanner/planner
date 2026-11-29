@@ -2,6 +2,7 @@ import type { PlantingPlan, Season, SeasonalHarvestPeriod } from '../api/types';
 import { addUtcDays, formatDateToAPI, formatIsoDate, parseIsoDate } from '../utils/isoDate';
 import { getPlanPropagationInfo } from './planSowingDate';
 
+// 'areas' is the stored key of Planting details (formerly Growing areas, #1582).
 export const GRAPHICAL_DISPLAY_MODES = ['areas', 'crops', 'tasks', 'cropsAndTasks'] as const;
 export type GraphicalDisplayMode = typeof GRAPHICAL_DISPLAY_MODES[number];
 export type CropDateRange = { kind: 'range'; start: string; end: string };
@@ -25,6 +26,8 @@ type SeasonBounds = Pick<Season, 'start_date' | 'end_date'>;
 
 export const includesCrops = (mode: GraphicalDisplayMode) => mode === 'crops' || mode === 'cropsAndTasks';
 export const includesTasks = (mode: GraphicalDisplayMode) => mode === 'tasks' || mode === 'cropsAndTasks';
+/** Every mode with plants follows the crop date; Tasks alone uses today's urgency. */
+export const usesCropTime = (mode: GraphicalDisplayMode) => mode !== 'tasks';
 
 export function isCropDateInSeason(date: string, season: SeasonBounds): boolean {
   if (date < season.start_date || date > season.end_date) return false;

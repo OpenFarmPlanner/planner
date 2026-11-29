@@ -280,7 +280,8 @@
         {
           "title": "Collegamenti con le altre pagine",
           "points": [
-            "La vista grafica mostra le stesse superfici della vista elenco."
+            "La vista grafica mostra le stesse superfici della vista elenco.",
+            "La pianificazione grafica è facoltativa: puoi pianificare tutte le colture nelle tabelle. Entrambe le viste usano gli stessi dati; le posizioni non vengono mai aggiunte automaticamente. Il livello «Dettagli di impianto» mostra le piante collocate alla data scelta."
           ]
         }
       ],

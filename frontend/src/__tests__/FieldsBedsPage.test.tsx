@@ -400,7 +400,7 @@ describe('FieldsBedsPage', () => {
     const view = render(workspace());
     const layerName = 'Ebenen · Kulturen & Aufgaben';
     await user.click(await screen.findByRole('button', { name: layerName }));
-    await user.click(screen.getByRole('menuitemradio', { name: 'Anbauflächen' }));
+    await user.click(screen.getByRole('menuitemradio', { name: 'Pflanzdetails' }));
     expect(window.localStorage.getItem('growingAreas.graphic.displayMode:user:71')).toBe('areas');
 
     projectRequirementState.userId = 72;
@@ -408,7 +408,7 @@ describe('FieldsBedsPage', () => {
     expect(await screen.findByRole('button', { name: layerName })).toBeInTheDocument();
     projectRequirementState.userId = 71;
     view.rerender(workspace());
-    expect(await screen.findByRole('button', { name: 'Ebenen · Anbauflächen' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Ebenen · Pflanzdetails' })).toBeInTheDocument();
     expect(within(screen.getByTestId('test-workspace-controls')).queryByRole('button', { name: /^Ebenen/ })).not.toBeInTheDocument();
   });
 

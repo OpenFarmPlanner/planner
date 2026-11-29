@@ -22,6 +22,8 @@ interface Props {
   hasStems: boolean;
   hasCanopies: boolean;
   canvasHint?: ReactNode;
+  /** Edit graphic shows only the physical growing areas. */
+  geometryOnly?: boolean;
   boundaryWarning?: ReactNode;
   scaleIndicator?: ReactNode;
 }
@@ -41,6 +43,7 @@ const legendList = { p: 0, m: 0, listStyle: 'none' };
 
 export function GraphicalDisplayLegend({
   mode, compact, hasBoundary, hasBeds, freeSite, freeParcel, geometryOutlines, hasStems, hasCanopies, canvasHint, boundaryWarning, scaleIndicator,
+  geometryOnly = false,
 }: Props) {
   const { t } = useTranslation(['fields', 'dashboard', 'hierarchy', 'help']);
   const theme = useTheme();
@@ -95,7 +98,7 @@ export function GraphicalDisplayLegend({
             pointerEvents: 'auto', borderRadius: 2, outline: 'none' }}>
           <Stack spacing={1.25} sx={{ p: 2, overflowWrap: 'anywhere' }}>
             <Typography id={`${id}-title`} component="h2" variant="subtitle1" sx={{ fontWeight: 600 }}>{title}</Typography>
-            <Typography variant="subtitle2">{t(`graphical.display.mode.${mode}`)}</Typography>
+            <Typography variant="subtitle2">{geometryOnly ? t('graphical.display.geometry') : t(`graphical.display.mode.${mode}`)}</Typography>
             {showCrops && <Stack spacing={0.5}>
               <Typography variant="body2">{t(showTasks ? 'graphical.display.combinedCropLegend' : 'graphical.display.cropLegend')}</Typography>
               {!showTasks && <Stack component="ul" spacing={0.5} sx={legendList}>

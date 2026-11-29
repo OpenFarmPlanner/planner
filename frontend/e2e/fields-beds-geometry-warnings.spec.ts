@@ -269,7 +269,7 @@ for (const mobile of [false, true]) {
       const getNeighbor = () => findShape(page, `bed-rect-${neighborId}`);
       const display = graphicDisplayButton(page);
       await expectGraphicDisplayMode(page, 'Kulturen & Aufgaben');
-      await selectGraphicDisplay(page, 'Anbauflächen');
+      await selectGraphicDisplay(page, 'Pflanzdetails');
       await expect.poll(async () => (await getBed())?.issue).toBe('shortGap');
       const ordinaryFill = (await getBed())?.fill;
       await expect.poll(() => findShape(page, 'graphical-free-area-site')).not.toBeNull();
@@ -279,7 +279,7 @@ for (const mobile of [false, true]) {
       await display.press('Enter');
       await expect(page.getByRole('menuitemradio')).toHaveCount(4);
       await expect(page.getByRole('menuitem')).toHaveCount(0);
-      await expect(page.getByRole('menuitemradio', { name: 'Anbauflächen', exact: true, checked: true })).toBeVisible();
+      await expect(page.getByRole('menuitemradio', { name: 'Pflanzdetails', exact: true, checked: true })).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(display).toBeFocused();
       const triggerBounds = (await legendButton.boundingBox())!;
@@ -316,7 +316,7 @@ for (const mobile of [false, true]) {
       await page.keyboard.press('Escape');
       const preview = page.getByTestId('graphical-object-preview');
       const bedTarget = page.locator(`[data-graphical-object-target="bed:${bedId}"]`);
-      for (const mode of ['Anbauflächen', 'Kulturen', 'Kulturen & Aufgaben']) {
+      for (const mode of ['Pflanzdetails', 'Kulturen', 'Kulturen & Aufgaben']) {
         await selectGraphicDisplay(page, mode);
         await bedTarget.press('Enter');
         await expect(preview).toHaveAccessibleName('Südbeet');
@@ -327,7 +327,7 @@ for (const mobile of [false, true]) {
         await expect(preview.getByText('Bewässerung abgebrochen')).toHaveCount(0);
         await expect(preview.getByRole('button', { name: '„Überfällige Kontrolle“ als erledigt markieren' })).toBeVisible();
         await expect(preview.getByRole('button', { name: 'Details anzeigen' })).toBeVisible();
-        if (mode === 'Anbauflächen') await expect.poll(async () => (await getBed())?.fill).toBe(ordinaryFill);
+        if (mode === 'Pflanzdetails') await expect.poll(async () => (await getBed())?.fill).toBe(ordinaryFill);
         await page.keyboard.press('Escape');
         await expect(preview).toHaveCount(0);
       }

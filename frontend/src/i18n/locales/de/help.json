@@ -280,7 +280,8 @@
         {
           "title": "Zusammenhang mit anderen Seiten",
           "points": [
-            "Die grafische Ansicht zeigt dieselben Flächen wie die Listenansicht."
+            "Die grafische Ansicht zeigt dieselben Flächen wie die Listenansicht.",
+            "Die grafische Planung ist optional: Du kannst deinen gesamten Anbau auch in den Tabellen planen. Beide Ansichten nutzen dieselben Daten; ungeplante Positionen werden nie automatisch ergänzt. Die Ebene „Pflanzdetails“ zeigt die platzierten Pflanzen zum gewählten Stichtag."
           ]
         }
       ],

@@ -34,11 +34,12 @@
       "title": "Darstellung der Grafik",
       "layers": "Ebenen",
       "mode": {
-        "areas": "Anbauflächen",
+        "areas": "Pflanzdetails",
         "crops": "Kulturen",
         "tasks": "Aufgaben",
         "cropsAndTasks": "Kulturen & Aufgaben"
       },
+      "geometry": "Anbauflächen",
       "date": "Stichtag für Kulturen",
       "specificDate": "Stichtag",
       "dateRange": "Zeitraum",
@@ -234,6 +235,10 @@
       "anchor": "Die Position bleibt; die Fläche wächst oder schrumpft von ihrer gespeicherten Ecke aus.",
       "saveError": "Die Abmessungen konnten nicht gespeichert werden.",
       "handles": "Ziehe die Griffe an Ecken und Kanten oder gib die Maße ein."
+    },
+    "optionalPlanning": {
+      "title": "Die grafische Planung ist optional.",
+      "body": "Du kannst deinen gesamten Anbau auch ohne grafische Ansicht planen. Die Grafik hilft dir, Anbauflächen und Kulturen räumlich darzustellen."
     }
   },
   "commands": {

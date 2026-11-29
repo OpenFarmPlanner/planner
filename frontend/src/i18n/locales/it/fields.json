@@ -34,11 +34,12 @@
       "title": "Visualizzazione del grafico",
       "layers": "Livelli",
       "mode": {
-        "areas": "Aree di coltivazione",
+        "areas": "Dettagli di impianto",
         "crops": "Colture",
         "tasks": "Attività",
         "cropsAndTasks": "Colture e attività"
       },
+      "geometry": "Aree di coltivazione",
       "date": "Data di riferimento delle colture",
       "specificDate": "Data specifica",
       "dateRange": "Intervallo di date",
@@ -240,6 +241,10 @@
       "anchor": "La posizione resta; la superficie cresce o si riduce dal suo angolo salvato.",
       "saveError": "Non è stato possibile salvare le misure.",
       "handles": "Trascina le maniglie su angoli e bordi oppure inserisci le misure."
+    },
+    "optionalPlanning": {
+      "title": "La pianificazione grafica è facoltativa.",
+      "body": "Puoi pianificare tutte le tue colture usando solo le tabelle. La vista grafica è un modo facoltativo per rappresentare le aree di coltivazione e collocare le colture."
     }
   },
   "commands": {

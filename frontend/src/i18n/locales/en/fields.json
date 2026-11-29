@@ -34,11 +34,12 @@
       "title": "Graphic display",
       "layers": "Layers",
       "mode": {
-        "areas": "Growing areas",
+        "areas": "Planting details",
         "crops": "Crops",
         "tasks": "Tasks",
         "cropsAndTasks": "Crops & tasks"
       },
+      "geometry": "Growing areas",
       "date": "Crop reference date",
       "specificDate": "Specific date",
       "dateRange": "Date range",
@@ -234,6 +235,10 @@
       "anchor": "The position stays; the area grows or shrinks from its saved corner.",
       "saveError": "The dimensions could not be saved.",
       "handles": "Drag the handles on the corners and edges, or enter the measurements."
+    },
+    "optionalPlanning": {
+      "title": "Graphical planning is optional.",
+      "body": "You can plan your entire cultivation using the tables alone. The graphical view is an optional way to visualize growing areas and place crop layouts."
     }
   },
   "commands": {

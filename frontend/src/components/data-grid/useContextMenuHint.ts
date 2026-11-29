@@ -229,3 +229,16 @@ export function useContextMenuHint({
     markTouchContextMenuHintUsed: touch.markUsed,
   };
 }
+
+/**
+ * A one-time informational hint that is not tied to an input mode, stored
+ * with the context-menu hints so the account's "show hints again" reset
+ * brings it back too.
+ */
+export function useFirstUseHint(contextKey: string, enabled = true): { show: boolean; close: () => void } {
+  const authContext = useContext(AuthContext);
+  const userId = authContext?.user?.id;
+  const storageKey = useMemo(() => getContextMenuHintStorageKey(contextKey, userId), [contextKey, userId]);
+  const { hasDismissedHint, close } = useHintDismissal(storageKey);
+  return { show: enabled && !hasDismissedHint, close };
+}

@@ -34,11 +34,12 @@
       "title": "Affichage du graphique",
       "layers": "Couches",
       "mode": {
-        "areas": "Surfaces de culture",
+        "areas": "Détails de plantation",
         "crops": "Cultures",
         "tasks": "Tâches",
         "cropsAndTasks": "Cultures et tâches"
       },
+      "geometry": "Surfaces de culture",
       "date": "Date de référence des cultures",
       "specificDate": "Date précise",
       "dateRange": "Période",
@@ -240,6 +241,10 @@
       "anchor": "La position reste ; la surface s’agrandit ou se réduit à partir de son coin enregistré.",
       "saveError": "Les dimensions n’ont pas pu être enregistrées.",
       "handles": "Faites glisser les poignées des coins et des bords, ou saisissez les dimensions."
+    },
+    "optionalPlanning": {
+      "title": "La planification graphique est facultative.",
+      "body": "Vous pouvez planifier toutes vos cultures avec les seuls tableaux. La vue graphique est un moyen facultatif de représenter les surfaces de culture et d’y placer les cultures."
     }
   },
   "commands": {

@@ -34,11 +34,12 @@
       "title": "Modo de visualização",
       "layers": "Camadas",
       "mode": {
-        "areas": "Áreas de cultivo",
+        "areas": "Detalhes de plantação",
         "crops": "Culturas",
         "tasks": "Tarefas",
         "cropsAndTasks": "Culturas e tarefas"
       },
+      "geometry": "Áreas de cultivo",
       "date": "Data de referência das culturas",
       "specificDate": "Data específica",
       "dateRange": "Intervalo de datas",
@@ -240,6 +241,10 @@
       "anchor": "A posição mantém-se; a área cresce ou diminui a partir do seu canto guardado.",
       "saveError": "Não foi possível guardar as medidas.",
       "handles": "Arraste as pegas nos cantos e nas arestas ou introduza as medidas."
+    },
+    "optionalPlanning": {
+      "title": "O planeamento gráfico é opcional.",
+      "body": "Pode planear todo o cultivo apenas com as tabelas. A vista gráfica é uma forma opcional de representar as áreas de cultivo e posicionar as culturas."
     }
   },
   "commands": {
