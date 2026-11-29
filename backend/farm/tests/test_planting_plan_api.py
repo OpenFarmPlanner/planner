@@ -599,3 +599,81 @@ def test_stored_harvest_dates_stay_a_snapshot_until_the_plan_is_saved_again():
     plan.save()
     plan.refresh_from_db()
     assert plan.harvest_date == date(2026, 4, 1) + timedelta(days=70)
+
+
+@pytest.mark.django_db
+def test_explicit_rows_count_their_planned_plants_beside_an_area_estimate():
+    """Explicit rows (#961) decide their plan's count; an area-only plan keeps its estimate."""
+    client, project, sorte, bed = _inheritance_fixture('explicit-rows')
+    area_plan = PlantingPlan.objects.create(
+        crop=sorte, bed=bed, planting_date=date(2026, 4, 1), area_usage_sqm=10, project=project,
+    )
+    row_plan = PlantingPlan.objects.create(
+        crop=sorte, bed=bed, planting_date=date(2026, 7, 1), area_usage_sqm=4, project=project,
+        row_count=3, row_length_m=5,
+    )
+    spaced = PlantingPlan.objects.create(
+        crop=sorte, bed=bed, planting_date=date(2026, 8, 1), area_usage_sqm=4, project=project,
+        row_count=3, row_length_m=5, in_row_spacing_m='0.3',
+    )
+    incomplete = PlantingPlan.objects.create(
+        crop=sorte, bed=bed, planting_date=date(2026, 9, 1), area_usage_sqm=4, project=project,
+        row_count=2,
+    )
+
+    listed = client.get('/openfarmplanner/api/planting-plans/').json()['results']
+    rows = {item['id']: item for item in listed}
+
+    assert rows[area_plan.id]['plants_count'] == 800
+    assert rows[area_plan.id]['plant_count_method'] == 'area'
+    assert rows[area_plan.id]['planned_row_metres'] is None
+    # 5 m at the inherited 5 cm in-row spacing -> 100 plants per row, three rows.
+    assert rows[row_plan.id]['plants_count'] == 300
+    assert rows[row_plan.id]['plant_count_method'] == 'rows'
+    assert rows[row_plan.id]['planned_row_metres'] == 15.0
+    # A plan-local spacing wins; whole plants only: floor(5 / 0.3) = 16 per row.
+    assert rows[spaced.id]['plants_count'] == 48
+    # Missing row length: no guessed count.
+    assert rows[incomplete.id]['plants_count'] is None
+
+
+@pytest.mark.django_db
+def test_explicit_rows_are_validated_and_cleared_together():
+    client, project, sorte, bed = _inheritance_fixture('explicit-rows-validation')
+    plan = PlantingPlan.objects.create(
+        crop=sorte, bed=bed, planting_date=date(2026, 4, 1), area_usage_sqm=10, project=project,
+    )
+    url = f'/openfarmplanner/api/planting-plans/{plan.id}/'
+
+    orphan = client.patch(url, {'row_length_m': '5'}, format='json')
+    assert orphan.status_code == 400
+    assert 'row_length_m' in orphan.json()
+    assert client.patch(url, {'row_count': 0}, format='json').status_code == 400
+
+    saved = client.patch(
+        url, {'row_count': 3, 'row_length_m': '5', 'row_spacing_m': '0.3'}, format='json',
+    )
+    assert saved.status_code == 200, saved.content
+    assert saved.json()['plants_count'] == 300
+    plan.refresh_from_db()
+    assert (plan.row_count, plan.area_usage_sqm) == (3, 10)
+
+    cleared = client.patch(url, {'row_count': None}, format='json')
+    assert cleared.status_code == 200, cleared.content
+    plan.refresh_from_db()
+    assert (plan.row_count, plan.row_length_m, plan.row_spacing_m) == (None, None, None)
+    assert cleared.json()['plants_count'] == 800
+
+
+@pytest.mark.django_db
+def test_individual_plants_take_no_explicit_rows():
+    client, project, sorte, bed = _inheritance_fixture('explicit-rows-individual')
+    plan = PlantingPlan.objects.create(
+        crop=sorte, bed=bed, individual_bed=True, planting_date=date(2026, 4, 1), project=project,
+    )
+    response = client.patch(
+        f'/openfarmplanner/api/planting-plans/{plan.id}/',
+        {'row_count': 2, 'row_length_m': '3'}, format='json',
+    )
+    assert response.status_code == 400
+    assert 'row_count' in response.json()

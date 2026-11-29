@@ -478,6 +478,7 @@
       "missingArea": "superficie dell'aiuola mancante",
       "missingPlantQuantity": "numero di piante mancante",
       "missingRowSpacing": "distanza tra le file mancante",
+      "missingRowLength": "lunghezza delle file mancante",
       "missingTkg": "peso di mille semi mancante",
       "unsupportedSeedRateUnit": "unità della dose di semina non supportata",
       "missingData": "dati necessari mancanti"

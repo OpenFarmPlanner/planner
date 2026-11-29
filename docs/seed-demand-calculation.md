@@ -61,9 +61,13 @@ not inheritable and stay the Sorte's own.
    legacy single rate field). Convert to a quantity using whichever unit the
    rate is expressed in:
    - `g_per_m2` / `seeds_per_m2` → `plan.area_usage_sqm × rate`
-   - `g_per_lfm` / `seeds_per_lfm` → `(area_usage_sqm / crop.row_spacing_m) × rate`
-   - `seeds_per_plant` → `plan.quantity × rate` for an area-based plan or
-     confirmed stem count × rate for an individual plant plan
+   - `g_per_lfm` / `seeds_per_lfm` → `(area_usage_sqm / crop.row_spacing_m) × rate`;
+     a plan with explicit rows (#961) uses its planned row metres instead,
+     `row_count × row_length_m × rate` (a missing row length blocks it as
+     `missing_row_length`)
+   - `seeds_per_plant` → `plan.quantity × rate` for an area-based plan, the
+     counted row plants × rate for a plan with explicit rows, or confirmed
+     stem count × rate for an individual plant plan
 
    If the plan's `cultivation_type` is set but isn't (or is no longer) one of
    the crop's enabled `cultivation_types`, the plan is silently excluded

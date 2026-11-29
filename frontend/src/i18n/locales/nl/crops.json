@@ -469,6 +469,7 @@
       "missingArea": "bedoppervlakte ontbreekt",
       "missingPlantQuantity": "aantal planten ontbreekt",
       "missingRowSpacing": "rijafstand ontbreekt",
+      "missingRowLength": "rijlengte ontbreekt",
       "missingTkg": "DKG ontbreekt",
       "unsupportedSeedRateUnit": "eenheid voor de zaaihoeveelheid wordt niet ondersteund",
       "missingData": "verplichte gegevens ontbreken"

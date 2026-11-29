@@ -7,6 +7,7 @@ const CALCULATION_BLOCKER_PRIORITY = [
   'missing_area',
   'missing_plant_quantity',
   'missing_row_spacing',
+  'missing_row_length',
   'missing_tkg',
   'unsupported_seed_rate_unit',
 ] as const;
@@ -25,6 +26,7 @@ const BLOCKER_LABEL_KEYS: Record<string, string> = {
   missing_area: 'seedDemand.calculationBlockers.missingArea',
   missing_plant_quantity: 'seedDemand.calculationBlockers.missingPlantQuantity',
   missing_row_spacing: 'seedDemand.calculationBlockers.missingRowSpacing',
+  missing_row_length: 'seedDemand.calculationBlockers.missingRowLength',
   missing_tkg: 'seedDemand.calculationBlockers.missingTkg',
   unsupported_seed_rate_unit: 'seedDemand.calculationBlockers.unsupportedSeedRateUnit',
 };

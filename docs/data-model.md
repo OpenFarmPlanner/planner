@@ -378,6 +378,14 @@ erDiagram
   count. Estimated canopy diameter is an optional value in metres. A project
   crop may supply an initial estimate that growers can override or clear.
   Geometry edits use the plan's `updated_at` to reject a stale replacement.
+  An area plan may instead record explicit rows (#961): `row_count`, the
+  common `row_length_m` and optional plan-local `row_spacing_m` and
+  `in_row_spacing_m` (null takes the crop's effective value). The
+  representation decides the quantity: individual plans count exactly, row
+  plans count `rows × floor(row length / in-row spacing)` and every other plan
+  estimates from its area (`plant_count_method` in the API). The area
+  allocation stays the basis of per-area figures and capacity; rows and
+  individual plants never combine (`explicit_rows_are_not_individual_plants`).
   Graphic placement resolves the deepest containing measured area from the
   stem centre. One placement operation groups compatible stems by parent and
   records their plans atomically. A deliberate cross-parent drag transfers the

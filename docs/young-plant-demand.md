@@ -63,7 +63,7 @@ because of the third option. Every option therefore has a **short label**
 
 | Piece | File |
 |---|---|
-| Plant count of one plan (area × plants per m² from the effective spacing) | `backend/farm/services/plant_count.py`, `compute_plan_plant_count()` |
+| Plant count of one plan (exact individual total, explicit rows × plants per row, or area × plants per m² from the effective spacing) | `backend/farm/services/plant_count.py`, `compute_plan_plant_count()` |
 | Grouping, sums, reserve | `backend/farm/services/young_plant_demand.py`, `build_young_plant_demand_rows()` |
 | HTTP layer (`GET /young-plant-demand/?reserve_percent=…`) | `backend/farm/crops/views/young_plant_demand.py` |
 | Response shape | `backend/farm/crops/serializers/young_plant_demand.py` |

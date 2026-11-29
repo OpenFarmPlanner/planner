@@ -1160,6 +1160,7 @@ export interface SeedDemand {
     | 'missing_seed_rate'
     | 'missing_area'
     | 'missing_row_spacing'
+    | 'missing_row_length'
     | 'missing_plant_quantity'
     | 'missing_tkg'
     | 'unsupported_seed_rate_unit'

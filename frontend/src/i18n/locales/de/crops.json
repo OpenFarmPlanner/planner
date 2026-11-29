@@ -469,6 +469,7 @@
       "missingArea": "Beetfläche fehlt",
       "missingPlantQuantity": "Pflanzenanzahl fehlt",
       "missingRowSpacing": "Reihenabstand fehlt",
+      "missingRowLength": "Reihenlänge fehlt",
       "missingTkg": "TKG fehlt",
       "unsupportedSeedRateUnit": "Einheit der Aussaatmenge wird nicht unterstützt",
       "missingData": "notwendige Angaben fehlen"

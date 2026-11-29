@@ -479,6 +479,7 @@
       "missingArea": "surface de la planche manquante",
       "missingPlantQuantity": "nombre de plants manquant",
       "missingRowSpacing": "espacement entre les rangs manquant",
+      "missingRowLength": "longueur des rangs manquante",
       "missingTkg": "PMG manquant",
       "unsupportedSeedRateUnit": "l'unité de la dose de semis n'est pas prise en charge",
       "missingData": "des informations nécessaires manquent"

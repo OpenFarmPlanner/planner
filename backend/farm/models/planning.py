@@ -136,6 +136,30 @@ class PlantingPlan(TimestampedModel):
         blank=True,
         help_text="Area in square meters used by this planting plan"
     )
+    # Optional explicit rows (#961). Null keeps the area-based estimate; the
+    # recorded area allocation stays the basis of per-area figures either way.
+    row_count = models.PositiveSmallIntegerField(
+        null=True, blank=True, validators=[MinValueValidator(1)],
+        help_text='Number of planting rows in the bed for this plan; null estimates from the area.',
+    )
+    row_length_m = models.DecimalField(
+        max_digits=7, decimal_places=2, null=True, blank=True,
+        validators=[MinValueValidator(Decimal('0.01'))],
+        help_text='Planned length of each row in metres.',
+    )
+    row_spacing_m = models.DecimalField(
+        max_digits=6, decimal_places=3, null=True, blank=True,
+        validators=[MinValueValidator(Decimal('0.001'))],
+        help_text='Distance between the rows in metres for this plan; null uses the crop value.',
+    )
+    in_row_spacing_m = models.DecimalField(
+        max_digits=6, decimal_places=3, null=True, blank=True,
+        validators=[MinValueValidator(Decimal('0.001'))],
+        help_text=(
+            'Distance between plants within a row in metres for this plan; '
+            'null uses the crop value.'
+        ),
+    )
     parcel_rotation_basis = models.JSONField(
         default=dict, blank=True, editable=False,
         help_text='Reference areas and last applied areas in square metres for parcel rotation.',
@@ -450,6 +474,12 @@ class PlantingPlan(TimestampedModel):
                     Q(individual_bed=True) | Q(parcel__isnull=False) | Q(site__isnull=False)
                 ),
                 name='exact_plant_count_requires_individual_plan',
+            ),
+            models.CheckConstraint(
+                condition=Q(row_count__isnull=True) | Q(
+                    row_count__gte=1, individual_bed=False, parcel__isnull=True, site__isnull=True,
+                ),
+                name='explicit_rows_are_not_individual_plants',
             ),
         ]
         indexes = [

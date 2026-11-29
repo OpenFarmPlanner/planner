@@ -1,6 +1,7 @@
 """Tests for the seasons domain: label computation, pattern math, CRUD, copy-data, and setup."""
 
 from datetime import date
+from decimal import Decimal
 from unittest.mock import patch
 
 from django.core.files.base import ContentFile
@@ -587,6 +588,28 @@ class SeasonCopyServiceTest(ProjectApiTestCase):
         target_plans = PlantingPlan.objects.filter(season=target)
         self.assertEqual(target_plans.count(), 2)
         self.assertTrue(target_plans.filter(pk=existing_target_plan.pk).exists())
+
+    def test_copy_keeps_explicit_rows_unchanged(self):
+        # Explicit rows (#961) travel with the plan; nothing rescales them.
+        source = Season.objects.create(
+            project=self.project, start_date=date(2026, 1, 1), end_date=date(2026, 12, 31),
+        )
+        target = Season.objects.create(
+            project=self.project, start_date=date(2027, 1, 1), end_date=date(2027, 12, 31),
+        )
+        PlantingPlan.objects.create(
+            crop=self.crop, bed=self.bed, project=self.project, season=source,
+            planting_date=date(2026, 4, 1), area_usage_sqm=Decimal('4'),
+            row_count=3, row_length_m=Decimal('5'), in_row_spacing_m=Decimal('0.3'),
+        )
+
+        copy_planting_plans(source_season=source, target_season=target)
+
+        copied = PlantingPlan.objects.get(season=target)
+        self.assertEqual(
+            (copied.row_count, copied.row_length_m, copied.in_row_spacing_m, copied.area_usage_sqm),
+            (3, Decimal('5'), Decimal('0.3'), Decimal('4')),
+        )
 
     def test_copy_shifts_dates_into_the_target_seasons_year(self):
         source = Season.objects.create(project=self.project, start_date=date(2025, 9, 1), end_date=date(2026, 8, 31))

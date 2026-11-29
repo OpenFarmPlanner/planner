@@ -469,6 +469,7 @@
       "missingArea": "bed area missing",
       "missingPlantQuantity": "plant count missing",
       "missingRowSpacing": "row spacing missing",
+      "missingRowLength": "row length missing",
       "missingTkg": "TKW missing",
       "unsupportedSeedRateUnit": "seed rate unit is not supported",
       "missingData": "required details are missing"

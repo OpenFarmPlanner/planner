@@ -479,6 +479,7 @@
       "missingArea": "falta la superficie del bancal",
       "missingPlantQuantity": "falta el número de plantas",
       "missingRowSpacing": "falta la distancia entre filas",
+      "missingRowLength": "falta la longitud de las filas",
       "missingTkg": "falta el PMS",
       "unsupportedSeedRateUnit": "la unidad de la dosis de siembra no se admite",
       "missingData": "faltan datos necesarios"

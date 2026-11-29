@@ -44,7 +44,11 @@ from farm.services.demo_project import find_demo_crop_species, is_demo_project_d
 from farm.services.germination_check import check_germination
 from farm.services.growing_area_geometry import AvailabilityIndex
 from farm.services.harvests import HarvestTotals, plan_harvest_totals
-from farm.services.plant_count import compute_plan_plant_count
+from farm.services.plant_count import (
+    compute_plan_plant_count,
+    planned_row_metres,
+    plant_count_method,
+)
 from farm.services.seasonal_harvest import (
     HarvestActualOccurrencePayload,
     HarvestOccurrencesPage,
@@ -59,6 +63,12 @@ from farm.services.seasonal_harvest import (
 )
 from farm.services.site_suitability import check_site_suitability
 from farm.services.timing_window_check import TimingWindowChecker
+
+ROW_DETAIL_FIELDS = ('row_length_m', 'row_spacing_m', 'in_row_spacing_m')
+ROWS_NEED_A_ROW_COUNT = 'Enter the number of rows to plan explicit rows.'
+ROWS_NOT_FOR_INDIVIDUAL_PLANTS = (
+    'Individual plants are counted exactly; rows apply to an area plan.'
+)
 
 
 class PlantingPlanSerializer(serializers.ModelSerializer):
@@ -111,6 +121,15 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         help_text='Harvest occurrences with actual dates in the selected season.',
     )
     plants_count = serializers.SerializerMethodField(read_only=True)
+    plant_count_method = serializers.SerializerMethodField(
+        help_text=(
+            'What decides the plant count: individual (exact), rows (explicit rows) '
+            'or area (estimate).'
+        ),
+    )
+    planned_row_metres = serializers.SerializerMethodField(
+        help_text='Total planned row length in metres for a plan with explicit rows, else null.',
+    )
     positioned_plants_count = serializers.SerializerMethodField()
     pending_plants_count = serializers.SerializerMethodField()
     note_attachment_count = serializers.IntegerField(read_only=True)
@@ -485,6 +504,13 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
             return None
         return compute_plan_plant_count(obj, self._general_crop_index(obj)).count
 
+    def get_plant_count_method(self, obj: PlantingPlan) -> str:
+        return plant_count_method(obj)
+
+    def get_planned_row_metres(self, obj: PlantingPlan) -> float | None:
+        metres = planned_row_metres(obj)
+        return float(metres) if metres is not None else None
+
     def validate(self, attrs):
         actual_dates_only = self.instance is not None and self.is_actual_date_update(attrs)
         if not actual_dates_only:
@@ -493,6 +519,7 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         if actual_dates_only:
             return attrs
         validate_individual_planting(attrs, self.instance)
+        self._validate_explicit_rows(attrs)
         self._validate_create_has_active_season(attrs)
         self._validate_planting_date_within_season(attrs)
         self._validate_growing_area_available(attrs)
@@ -502,6 +529,33 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         self._apply_rotation_acceptance(attrs)
         self._run_model_clean(attrs)
         return attrs
+
+    def _validate_explicit_rows(self, attrs: dict[str, Any]) -> None:
+        """Explicit rows (#961) belong to an area plan and need their row count.
+
+        Clearing the row count returns the plan to the area estimate and clears
+        the row details with it, so no stale row data stays behind.
+        """
+        def current(name: str) -> Any:
+            return attrs[name] if name in attrs else getattr(self.instance, name, None)
+
+        if 'row_count' in attrs and attrs['row_count'] is None:
+            attrs.update({name: None for name in ROW_DETAIL_FIELDS})
+            return
+        if current('row_count') is None:
+            detail = {
+                name: [ROWS_NEED_A_ROW_COUNT]
+                for name in ROW_DETAIL_FIELDS if attrs.get(name) is not None
+            }
+            if detail:
+                raise serializers.ValidationError(detail)
+            return
+        individual = (
+            bool(current('individual_bed'))
+            or current('parcel') is not None or current('site') is not None
+        )
+        if individual:
+            raise serializers.ValidationError({'row_count': [ROWS_NOT_FOR_INDIVIDUAL_PLANTS]})
 
     def _resolve_clearing_date(self, attrs: dict[str, Any]) -> None:
         current = self.instance
