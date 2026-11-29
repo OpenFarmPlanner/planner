@@ -6,6 +6,7 @@ import PlaylistAddIcon from "@mui/icons-material/PlaylistAdd";
 import DeleteIcon from "@mui/icons-material/Delete";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import HighlightAltIcon from "@mui/icons-material/HighlightAlt";
+import StraightenIcon from "@mui/icons-material/Straighten";
 import { HierarchyAddIcon } from "./HierarchyAddIcon";
 import { individualPlantCreationAction } from "../../planting-plans/individualPlantActions";
 
@@ -44,6 +45,8 @@ export interface GrowingAreaActionHandlers {
   addChild?: () => void;
   /** "Draw parcel" / "Draw bed": Graphic's rectangle drawing (#1635). */
   drawChild?: () => void;
+  /** Graphic's numeric length and width editor (#1636). */
+  editDimensions?: () => void;
   bulkCreateBeds?: () => void;
   addIndividualPlants?: () => void;
   duplicate?: () => void;
@@ -70,6 +73,8 @@ export function growingAreaActions(
       <InfoOutlinedIcon fontSize="small" />, handlers.openDetails,
       handlers.detailsCloseSheet ? { closeSheetBeforeRun: true } : {}),
     ...(handlers.extraDetails ?? []),
+    ...action("edit-dimensions", t("actions.editDimensions", HIERARCHY), "details",
+      <StraightenIcon fontSize="small" />, handlers.editDimensions),
   ];
   const addChild = kind === "bed" ? [] : action(
     kind === "location" ? "add-field" : "add-bed",

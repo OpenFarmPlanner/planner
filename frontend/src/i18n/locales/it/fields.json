@@ -231,6 +231,14 @@
       "bed": "Traccia un’aiuola in «{{parent}}»",
       "hint": "Trascina o tocca due angoli. Esc annulla.",
       "size": "{{length}} × {{width}} m ({{area}} m²)"
+    },
+    "dimensions": {
+      "title": "Misure di «{{name}}»",
+      "saved": "Misure di «{{name}}» salvate.",
+      "notMeasured": "Nessuna misura registrata. Inserisci lunghezza e larghezza.",
+      "locationNotMeasured": "Nessuna misura registrata. Con lunghezza e larghezza il sito riceve un confine nel grafico.",
+      "anchor": "La posizione resta; la superficie cresce o si riduce dal suo angolo salvato.",
+      "saveError": "Non è stato possibile salvare le misure."
     }
   },
   "commands": {

@@ -724,7 +724,12 @@ finger zooms and restarts the rectangle. Release opens the same form, prefilled;
 keeps the visible top-left corner. Parcels and beds without a saved position
 are packed around saved ones, so while a draft is open they keep the place
 shown, and saving first stores exactly those positions. Escape or Cancel
-leaves without a write and returns focus to the parent. Duplicating a bed or parcel keeps
+leaves without a write and returns focus to the parent. "Edit dimensions"
+on a location, parcel or bed (#1636) opens the same form without the name: the
+canvas previews the new length and width from the area's stored corner, the
+camera stays put, and Save sends the List's update request. A used area
+therefore goes through the season preview/confirm dialog; cancelling it keeps
+the form open with "The measurements were not changed". Duplicating a bed or parcel keeps
 the List's options (site conditions; parcel name, beds and renaming) and
 places the copy in a free spot beside the existing areas, never over them;
 Graphic then selects the copy so its preview shows where it went.

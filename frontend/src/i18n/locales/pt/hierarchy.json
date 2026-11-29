@@ -141,7 +141,8 @@
     "bulkCreateBeds": "Adicionar vários canteiros",
     "duplicateField": "Duplicar parcela",
     "drawField": "Desenhar parcela",
-    "drawBed": "Desenhar canteiro"
+    "drawBed": "Desenhar canteiro",
+    "editDimensions": "Editar medidas"
   },
   "dialogs": {
     "addField": {

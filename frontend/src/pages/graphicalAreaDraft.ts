@@ -22,6 +22,29 @@ export interface AreaDraft {
   position: Point | null;
 }
 
+/** The length and width of an existing area being edited in Graphic (#1636). */
+export interface DimensionEdit {
+  kind: 'location' | 'field' | 'bed';
+  id: number;
+  locationId: number;
+  name: string;
+  original: { lengthM: number | null; widthM: number | null };
+  lengthM: number | null;
+  widthM: number | null;
+}
+
+/** The areas of one kind with the edited area's measurements previewed. */
+export function withEditedDimensions<T extends { id?: number; length_m?: number | null; width_m?: number | null }>(
+  areas: T[], kind: DimensionEdit['kind'], edit: DimensionEdit | null,
+): T[] {
+  const lengthM = edit?.lengthM ?? 0;
+  const widthM = edit?.widthM ?? 0;
+  if (edit?.kind !== kind || lengthM <= 0 || widthM <= 0) return areas;
+  return areas.map(area => (area.id === edit.id ? {
+    ...area, length_m: lengthM, width_m: widthM, ...('area_sqm' in area ? { area_sqm: lengthM * widthM } : {}),
+  } : area));
+}
+
 const measured = (draft: AreaDraft): draft is AreaDraft & { lengthM: number; widthM: number } =>
   (draft.lengthM ?? 0) > 0 && (draft.widthM ?? 0) > 0;
 

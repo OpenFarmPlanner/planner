@@ -231,6 +231,14 @@
       "bed": "Traçar um canteiro em «{{parent}}»",
       "hint": "Arraste ou toque em dois cantos. Esc cancela.",
       "size": "{{length}} × {{width}} m ({{area}} m²)"
+    },
+    "dimensions": {
+      "title": "Medidas de «{{name}}»",
+      "saved": "Medidas de «{{name}}» guardadas.",
+      "notMeasured": "Ainda não há medidas. Introduza o comprimento e a largura.",
+      "locationNotMeasured": "Ainda não há medidas. Com comprimento e largura, o local recebe um limite no gráfico.",
+      "anchor": "A posição mantém-se; a área cresce ou diminui a partir do seu canto guardado.",
+      "saveError": "Não foi possível guardar as medidas."
     }
   },
   "commands": {

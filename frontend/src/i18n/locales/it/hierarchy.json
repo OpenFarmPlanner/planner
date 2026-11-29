@@ -141,7 +141,8 @@
     "bulkCreateBeds": "Aggiungi più aiuole",
     "duplicateField": "Duplica appezzamento",
     "drawField": "Disegna appezzamento",
-    "drawBed": "Disegna aiuola"
+    "drawBed": "Disegna aiuola",
+    "editDimensions": "Modifica misure"
   },
   "dialogs": {
     "addField": {

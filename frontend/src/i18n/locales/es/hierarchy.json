@@ -141,7 +141,8 @@
     "bulkCreateBeds": "Añadir varios bancales",
     "duplicateField": "Duplicar parcela",
     "drawField": "Dibujar parcela",
-    "drawBed": "Dibujar bancal"
+    "drawBed": "Dibujar bancal",
+    "editDimensions": "Editar medidas"
   },
   "dialogs": {
     "addField": {

@@ -136,7 +136,8 @@
     "bulkCreateBeds": "Add multiple beds",
     "duplicateField": "Duplicate field",
     "drawField": "Draw plot",
-    "drawBed": "Draw bed"
+    "drawBed": "Draw bed",
+    "editDimensions": "Edit dimensions"
   },
   "dialogs": {
     "addField": {
