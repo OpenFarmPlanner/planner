@@ -5,7 +5,10 @@ import { AppTooltip } from '../AppTooltip';
 import { getStandardActionButtonSx } from './segmentedControlStyles';
 
 interface ResponsiveToolbarActionProps extends Omit<ButtonProps, 'children' | 'sx' | 'startIcon'> {
+  /** The accessible name and tooltip. */
   label: string;
+  /** A shorter visible text when the label is long; the tooltip keeps the full label. */
+  visibleLabel?: string;
   icon: ReactNode;
   labelQuery?: string;
   labelBreakpoint?: Breakpoint;
@@ -20,7 +23,7 @@ export const WORKSPACE_TOOLBAR_LABEL_QUERY = '@container workspace-topbar (min-w
 export const TOOLBAR_ACTION_MIN_HEIGHT = 44;
 
 export function ResponsiveToolbarAction({
-  label, icon, labelQuery, labelBreakpoint, iconOnly, help, disabledReason, onClick, ref, ...buttonProps
+  label, visibleLabel, icon, labelQuery, labelBreakpoint, iconOnly, help, disabledReason, onClick, ref, ...buttonProps
 }: ResponsiveToolbarActionProps) {
   const [tooltipOpen, setTooltipOpen] = useState(false);
   const activated = useRef(false);
@@ -69,7 +72,7 @@ export function ResponsiveToolbarAction({
           })}
         >
           {icon}
-          <Box component="span" data-toolbar-action-label aria-hidden="true">{label}</Box>
+          <Box component="span" data-toolbar-action-label aria-hidden="true">{visibleLabel ?? label}</Box>
         </Button>
       </Box>
     </AppTooltip>

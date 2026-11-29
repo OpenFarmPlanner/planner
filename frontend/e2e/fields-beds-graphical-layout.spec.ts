@@ -608,8 +608,11 @@ test.describe('responsive canvas tools', () => {
     const chosenCrop = await plants.getByRole('combobox', { name: 'Kultur (Sorte)', exact: true }).textContent();
     await addPlants.press('Enter');
     await expect(plants.getByRole('combobox', { name: 'Kultur (Sorte)', exact: true })).toHaveText(chosenCrop!);
+    // The open draft is left with its own actions, not by switching to Edit graphic (#1777).
+    await expect(page.getByRole('button', { name: 'Grafik bearbeiten' })).toHaveCount(0);
     await plants.getByRole('button', { name: 'Schließen' }).tap();
     await expect(plants).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Grafik bearbeiten' })).toBeVisible();
     await expect(directRotation).toBeVisible();
     await expect(page.getByRole('tooltip')).toHaveCount(0);
     await page.screenshot({ path: testInfo.outputPath('canvas-tools-wide.png'), animations: 'disabled' });
@@ -2080,4 +2083,49 @@ test('projects demo crops by date, preserves real task urgency and remembers the
   await expect(preview.getByText(/offene Aufgaben?/)).toBeVisible();
   expect(writes).toEqual([]);
   await page.keyboard.press('Escape');
+});
+
+// The general workspace toolbar stays compact (#1777): a short plant action,
+// a neutral date control, a secondary Add location, and in Edit graphic only
+// the actions that belong to physical editing.
+test('keeps the Graphic workspace toolbar compact and focused on the current mode', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphic-compact-toolbar', { loginAsAdmin: true });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: 'Kompakthof', length_m: 60, width_m: 40 });
+  await apiRequest(page, 'POST', '/locations/', { name: 'Zweithof', length_m: 30, width_m: 20 });
+  const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    name: 'Kompaktparzelle', location: location.id, length_m: 20, width_m: 10,
+  });
+  await apiRequest(page, 'POST', '/beds/', { name: 'Kompaktbeet', field: field.id, length_m: 5, width_m: 1.2 });
+  await apiRequest(page, 'POST', '/seasons/', { start_date: '2026-01-01', end_date: '2026-12-31' });
+  await page.goto('/app/fields-beds');
+  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
+  await page.getByRole('option', { name: 'Kompakthof', exact: true }).click();
+  await page.waitForLoadState('networkidle');
+
+  const plants = page.getByRole('button', { name: 'Einzelpflanzen hinzufügen', exact: true });
+  await expect(plants).toHaveText('Einzelpflanzen');
+  const date = page.getByTestId('graphical-crop-date');
+  await expect(date).toBeVisible();
+  const addLocation = page.getByRole('button', { name: /^Standort hinzufügen/ });
+  await expect(addLocation).toHaveClass(/MuiButton-outlined/);
+  // Everything fits without horizontal scrolling.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1440);
+
+  // Edit graphic keeps navigation, settings and Add location, without plant creation or the crop date.
+  await page.getByRole('button', { name: 'Grafik bearbeiten' }).click();
+  await expect(plants).toHaveCount(0);
+  await expect(date).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Grafik bearbeiten' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(addLocation).toBeVisible();
+  await page.getByRole('button', { name: 'Grafik bearbeiten' }).click();
+  await expect(plants).toBeVisible();
+  await expect(date).toBeVisible();
+
+  // On a smaller desktop Add location is icon-only and keeps its name.
+  await page.setViewportSize({ width: 1024, height: 900 });
+  await expect(addLocation).toBeVisible();
+  await expect.poll(async () => (await addLocation.boundingBox())?.width ?? 0).toBeLessThan(60);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1024);
 });

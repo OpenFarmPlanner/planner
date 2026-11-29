@@ -80,10 +80,12 @@ export function GraphicalCropDateControl({ season, reference, onDate, compact = 
 
   return (
     <>
-      <Button variant="outlined" aria-label={dateLabel} title={compact || fullscreen ? dateLabel : undefined} aria-haspopup="dialog"
+      {/* A secondary control: neutral, so the editing actions keep the emphasis (#1777). */}
+      <Button variant="outlined" color="inherit" aria-label={dateLabel} title={compact || fullscreen ? dateLabel : undefined} aria-haspopup="dialog"
         aria-expanded={Boolean(anchor)} aria-controls={anchor ? dateId : undefined}
         data-testid="graphical-crop-date" data-graphical-crop-time="" onClick={event => setAnchor(event.currentTarget)}
-        sx={{ ...touchTarget, px: compact ? 0.5 : 1, gap: compact ? 0.5 : 0.75, flexShrink: 0 }}>
+        sx={{ ...touchTarget, px: compact ? 0.5 : 1, gap: compact ? 0.5 : 0.75, flexShrink: 0,
+          borderColor: 'divider', color: 'text.primary' }}>
         <CalendarMonthOutlinedIcon fontSize="small" aria-hidden />
         {!compact && <Box component="span" aria-hidden sx={fullscreen
           ? { display: 'none', '@media (min-width: 740px)': { display: 'inline' } } : undefined}>

@@ -220,7 +220,14 @@ shows a location selector when the project has multiple locations. The same mech
 shared-topbar work in #930, including Cultures; other pages keep their action layouts.
 Edit graphic and the Graphic settings gear are directly available on wider
 layouts. The compact workspace menu contains the same editing and settings
-actions. The Path spacing section in Graphic settings shows the Shift hint
+actions. The workspace toolbar stays one compact row of general controls
+(#1777): the plant action shows the short label *Individual plants* (full
+name in its tooltip and accessible name), the crop-date control is neutral,
+and in Graphic the page's *Add location* is outlined and icon-only below the
+large breakpoint. Edit graphic hides plant creation and the crop date, which
+belong to plant views, and an open plant draft hides Edit graphic, so it ends
+through its own save or cancel. Selection-specific controls live in the
+contextual toolbar above the canvas (#1776). The Path spacing section in Graphic settings shows the Shift hint
 for keyboard interaction. The canvas Layers button opens the four display
 modes and shows the current choice. Planting details (stored as `areas`, the
 former Growing areas mode, so saved preferences carry over) shows placed plants

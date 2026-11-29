@@ -65,6 +65,8 @@ export interface GraphicalFieldsProps {
   cropReference?: CropReference;
   fullscreenWorkspaceControls?: ReactNode;
   onFullscreenChange?: (fullscreen: boolean) => void;
+  /** Whether an individual-plant draft is open, so the page can step back its unrelated actions (#1777). */
+  onPlantDraftChange?: (active: boolean) => void;
   individualSeason?: Season;
   canEditIndividualPlants?: boolean;
   /** Project members may create and remove growing areas from Graphic's menus (#1637). */
