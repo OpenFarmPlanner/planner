@@ -677,6 +677,7 @@
     "label": "Anordnung im Beet",
     "area": "Fläche",
     "rows": "Reihen",
+    "continueToPlacement": "Weiter zum Platzieren",
     "rowsPreview_one": "{{rows}} Reihe à {{length}} m · {{plants}} Pflanzen",
     "rowsPreview_other": "{{rows}} Reihen à {{length}} m · {{plants}} Pflanzen",
     "needsMeasuredBed": "Für Reihen braucht das Beet Länge und Breite.",

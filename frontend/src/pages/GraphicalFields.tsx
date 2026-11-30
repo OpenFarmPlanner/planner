@@ -2761,7 +2761,7 @@ export default function GraphicalFields({
                         bulkCreateBeds: () => setBulkCreateFieldId(object.id),
                         duplicate: () => openDuplicateField(object.id),
                       } : {
-                        createPlantingPlan: () => {
+                        addPlants: () => {
                           const bed = beds.find(item => item.id === object.id);
                           setPlanCreateBed({
                             id: object.id, label: object.name, widthM: bed?.width_m ?? null, lengthM: bed?.length_m ?? null,
@@ -2820,6 +2820,14 @@ export default function GraphicalFields({
                 {planCreateBed && (
                   <GraphicalPlanCreateDialog bed={planCreateBed} season={individualSeason}
                     onClose={() => setPlanCreateBed(null)}
+                    onIndividual={individualSeason && individualPlants.canEdit && !individualPlants.editor.draft ? start => {
+                      const bedId = planCreateBed.id;
+                      setPlanCreateBed(null);
+                      startAutomaticIndividualPlan({ kind: 'bed', id: bedId });
+                      individualPlants.updateDraft({
+                        crop: start.crop, date: start.plantingDate, cultivation: start.cultivation,
+                      });
+                    } : undefined}
                     onCreated={plan => {
                       setPlanCreateBed(null);
                       locationPlans.refresh();

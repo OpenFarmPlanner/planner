@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { FormControl, FormControlLabel, FormHelperText, FormLabel, Radio, RadioGroup, Typography } from '@mui/material';
 import { plantingPlanAPI } from '../api/api';
 import { extractApiErrorMessage } from '../api/errors';
-import type { Crop, PlantingPlan, Season } from '../api/types';
+import type { Crop, PlanCultivationType, PlantingPlan, Season } from '../api/types';
 import { MobilePlanFormDialog } from '../components/planting-plans/MobilePlanFormDialog';
 import {
   buildRotationKey, useRotationAcceptanceDraft,
@@ -21,7 +21,14 @@ import { buildMobileCreateForm, getSupplementalPlannedDates } from './plantingPl
 import { cultivationTypeSelectOptions } from './usePlantingPlanHierarchy';
 import { usePlacementCrops } from './usePlacementCrops';
 
-type Placement = 'area' | 'rows';
+type Placement = 'area' | 'rows' | 'individual';
+
+/** What the individual plant editor starts with when "Individual plants" is chosen. */
+export interface IndividualPlantStart {
+  crop: number;
+  plantingDate: string;
+  cultivation: PlanCultivationType | '';
+}
 
 const positive = (value: unknown): number | null => {
   const number = Number(value);
@@ -42,12 +49,16 @@ function cropSpacing(crop: Crop | undefined): { inRowM: number; rowM: number } |
  * prefilled with the exact bed and validated by the same rules. A measured
  * bed can instead take generated rows over its whole area (#1582): the
  * preview uses the shared row fit, and the server derives area and count.
+ * With `onIndividual` it is Graphic's one "Add plants" entry: individual
+ * plants hand crop, date and cultivation to the individual plant editor,
+ * which places them and saves the plan.
  */
-export function GraphicalPlanCreateDialog({ bed, season, onClose, onCreated }: {
+export function GraphicalPlanCreateDialog({ bed, season, onClose, onCreated, onIndividual }: {
   bed: { id: number; label: string; widthM?: number | null; lengthM?: number | null };
   season?: Season;
   onClose: () => void;
   onCreated: (plan: PlantingPlan) => void;
+  onIndividual?: (start: IndividualPlantStart) => void;
 }) {
   const { t, i18n } = useTranslation(['plantingPlans', 'common', 'fields']);
   const numberLocale = resolveLocaleFromLanguage(i18n.language);
@@ -84,10 +95,20 @@ export function GraphicalPlanCreateDialog({ bed, season, onClose, onCreated }: {
     : !form.crop ? null : !spacing ? t('plantingPlans:placement.needsSpacing')
       : !rows?.rowCount ? t('plantingPlans:placement.noFit') : null;
   const asRows = placement === 'rows' && !rowsUnavailable && Boolean(rows?.rowCount);
+  const asIndividual = placement === 'individual' && Boolean(onIndividual);
   const number = (value: number, digits = 2) => formatLocalizedNumber(value, numberLocale, { maximumFractionDigits: digits });
 
   const submit = async () => {
-    const problem = planFormProblem(form, crop, { bounds: seasonBounds, contains }, numberLocale, t, { individual: asRows });
+    const problem = planFormProblem(form, crop, { bounds: seasonBounds, contains }, numberLocale, t, {
+      individual: asRows || asIndividual,
+    });
+    if (asIndividual && !problem) {
+      onIndividual!({
+        crop: Number(form.crop), cultivation: form.cultivation_type,
+        plantingDate: toIsoDateString(parseGermanDateText(form.planting_date)) ?? form.planting_date,
+      });
+      return;
+    }
     if (problem) {
       setError(problem);
       return;
@@ -117,6 +138,8 @@ export function GraphicalPlanCreateDialog({ bed, season, onClose, onCreated }: {
 
   return (
     <MobilePlanFormDialog open isEdit={false} form={form} setForm={setForm} error={error}
+      title={t('fields:individualPlants.addTitle')}
+      submitLabel={asIndividual ? t('plantingPlans:placement.continueToPlacement') : undefined}
       cropOptions={cropOptions} bedOptions={[{ value: bed.id, label: bed.label }]}
       cultivationTypeOptions={cultivationTypeOptions} numberLocale={numberLocale}
       plantingDateHelperText={seasonBounds ? t('plantingPlans:hints.plantingDateSeasonRange', {
@@ -127,16 +150,20 @@ export function GraphicalPlanCreateDialog({ bed, season, onClose, onCreated }: {
       getSowingDateFromPlantingDate={value => sowingDateFromPlantingDate(value, findPlanCrop(cropList, value.crop))}
       getPlantingDateFromSowingDate={value => plantingDateFromSowingDate(value, findPlanCrop(cropList, value.crop))}
       onLinkedFieldEdited={setLastEdited}
-      placementAreaSqm={asRows ? bedWidth! * bedLength! : null}
+      // Individual plants get their count from the placement and take no area share.
+      placementAreaSqm={asRows ? bedWidth! * bedLength! : asIndividual ? 0 : null}
       placement={
         <FormControl>
           <FormLabel id={`plan-placement-${bed.id}`} sx={{ typography: 'body2' }}>
             {t('plantingPlans:placement.label')}</FormLabel>
-          <RadioGroup row aria-labelledby={`plan-placement-${bed.id}`} value={asRows ? 'rows' : 'area'}
+          <RadioGroup row aria-labelledby={`plan-placement-${bed.id}`}
+            value={asRows ? 'rows' : asIndividual ? 'individual' : 'area'}
             onChange={event => setPlacement(event.target.value as Placement)}>
             <FormControlLabel value="area" control={<Radio size="small" />} label={t('plantingPlans:placement.area')} />
             <FormControlLabel value="rows" control={<Radio size="small" />} label={t('plantingPlans:placement.rows')}
               disabled={Boolean(rowsUnavailable) || !rows?.rowCount} />
+            {onIndividual && <FormControlLabel value="individual" control={<Radio size="small" />}
+              label={t('fields:individualPlants.title')} />}
           </RadioGroup>
           {asRows && rows ? (
             <Typography variant="body2" role="status" data-testid="plan-rows-preview">
@@ -145,7 +172,7 @@ export function GraphicalPlanCreateDialog({ bed, season, onClose, onCreated }: {
                 plants: number(rows.rowCount * rows.plantsPerRow, 0),
               })}
             </Typography>
-          ) : rowsUnavailable ? <FormHelperText sx={{ mx: 0 }}>{rowsUnavailable}</FormHelperText> : null}
+          ) : rowsUnavailable && !asIndividual ? <FormHelperText sx={{ mx: 0 }}>{rowsUnavailable}</FormHelperText> : null}
         </FormControl>
       }
       rotation={{

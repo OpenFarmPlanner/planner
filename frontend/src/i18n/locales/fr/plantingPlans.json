@@ -694,6 +694,7 @@
     "label": "Disposition dans la planche",
     "area": "Surface",
     "rows": "Rangs",
+    "continueToPlacement": "Continuer vers le placement",
     "rowsPreview_one": "{{rows}} rang de {{length}} m · {{plants}} plantes",
     "rowsPreview_many": "{{rows}} rangs de {{length}} m · {{plants}} plantes",
     "rowsPreview_other": "{{rows}} rangs de {{length}} m · {{plants}} plantes",

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { apiRequest, loginWithDeterministicProject, selectGraphicDisplay, toggleGraphicEdit } from './utils';
+import { apiRequest, individualPlantsPanel, loginWithDeterministicProject, selectGraphicDisplay, toggleGraphicEdit } from './utils';
 
 // A placed crop layout (#1582) appears in its bed: Planting details draws the
 // generated rows at their spacing, the crop modes only the region.
@@ -84,8 +84,8 @@ test('adds a planting plan as rows over the whole bed from its Graphic menu', as
   await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
   await page.getByRole('option', { name: 'Reihenhof', exact: true }).click();
   await page.locator(`[data-graphical-object-target="bed:${bed.id}"]`).press('Shift+F10');
-  await page.getByRole('menu', { name: 'Reihenbeet' }).getByRole('menuitem', { name: 'Anbauplan hinzufügen' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Anbauplan hinzufügen' });
+  await page.getByRole('menu', { name: 'Reihenbeet' }).getByRole('menuitem', { name: 'Pflanzen hinzufügen' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Pflanzen hinzufügen' });
   await dialog.getByRole('combobox').first().click();
   await page.getByRole('option', { name: 'Reihensalat' }).click();
   await dialog.getByRole('textbox', { name: 'Pflanztermin', exact: true }).fill(`15.5.${year}`);
@@ -258,4 +258,48 @@ test('opens a placed crop layout from the bed menu with the keyboard alone', asy
   await expect(page.getByText('Anordnung von „Reihenmöhre“ gespeichert.')).toBeVisible();
   const saved = await apiRequest<{ layout: { length_m: string } }>(page, 'GET', `/planting-plans/${plan.id}/`);
   expect(Number(saved.layout.length_m)).toBe(2);
+});
+
+test('hands a crop chosen in Add plants to the individual plant editor', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphic-add-plants-individual', { loginAsAdmin: true });
+  const year = new Date().getFullYear();
+  await apiRequest(page, 'POST', '/seasons/', { start_date: `${year}-01-01`, end_date: `${year}-12-31` });
+  await apiRequest(page, 'POST', '/crops/', {
+    name: 'Einzelkohl', cultivation_types: ['direct_sowing'], cultivation_type: 'direct_sowing',
+    growth_duration_days: 80, harvest_duration_days: 10,
+  });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: 'Reihenhof' });
+  const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    name: 'Reihenparzelle', location: location.id, length_m: 6, width_m: 4,
+  });
+  const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+    name: 'Reihenbeet', field: field.id, length_m: 3, width_m: 1.2,
+  });
+
+  await page.goto('/app/fields-beds');
+  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
+  await page.getByRole('option', { name: 'Reihenhof', exact: true }).click();
+  const menuTarget = page.locator(`[data-graphical-object-target="bed:${bed.id}"]`);
+  await menuTarget.press('Shift+F10');
+  const menu = page.getByRole('menu', { name: 'Reihenbeet' });
+  // One entry for area, rows and individual plants on a bed.
+  await expect(menu.getByRole('menuitem', { name: 'Anbauplan hinzufügen' })).toHaveCount(0);
+  await expect(menu.getByRole('menuitem', { name: 'Einzelpflanzen hinzufügen' })).toHaveCount(0);
+  await menu.getByRole('menuitem', { name: 'Pflanzen hinzufügen' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Pflanzen hinzufügen' });
+  await dialog.getByRole('combobox').first().click();
+  await page.getByRole('option', { name: 'Einzelkohl' }).click();
+  await dialog.getByRole('textbox', { name: 'Pflanztermin', exact: true }).fill(`15.5.${year}`);
+  await dialog.getByRole('radio', { name: 'Einzelpflanzen' }).check();
+  await expect(dialog.getByRole('textbox', { name: /Fläche/ })).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Weiter zum Platzieren' }).click();
+
+  await expect(dialog).toBeHidden();
+  const panel = individualPlantsPanel(page);
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole('combobox', { name: 'Kultur (Sorte)' })).toContainText('Einzelkohl');
+  const plans = await apiRequest<{ results: unknown[] }>(page, 'GET', `/planting-plans/?bed=${bed.id}`);
+  expect(plans.results).toHaveLength(0);
 });
