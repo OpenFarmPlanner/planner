@@ -267,6 +267,10 @@
     "optionalPlanning": {
       "title": "Grafisch plannen is optioneel.",
       "body": "Je kunt al je teelten ook alleen met de tabellen plannen."
+    },
+    "selectionBox": {
+      "tool": "Selecteren met een kader",
+      "mixedParents": "Bedden van verschillende percelen kunnen niet samen worden verplaatst."
     }
   },
   "commands": {

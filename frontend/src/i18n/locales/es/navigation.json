@@ -415,7 +415,9 @@
         "showList": "Mostrar vista de lista",
         "showGraphical": "Mostrar vista gráfica",
         "toggleGraphicalEdit": "Activar/desactivar la edición gráfica",
-        "selectAllOfKind": "Seleccionar en el gráfico todas las superficies de cultivo del mismo tipo (Mayús- o Ctrl-clic amplía la selección)"
+        "selectAllOfKind": "Seleccionar en el gráfico todas las superficies de cultivo del mismo tipo (Mayús- o Ctrl-clic amplía la selección)",
+        "moveSelection": "Mover los bancales o parcelas seleccionados en «Editar gráfico» (con Mayús, 1 m)",
+        "selectionBox": "En «Editar gráfico», mantener Mayús y trazar un recuadro desde un espacio libre para seleccionar bancales o parcelas"
       },
       "plans": {
         "title": "Plan de cultivos",

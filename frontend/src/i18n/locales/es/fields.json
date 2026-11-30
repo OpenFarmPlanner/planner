@@ -277,6 +277,10 @@
     "optionalPlanning": {
       "title": "La planificación gráfica es opcional.",
       "body": "Puedes planificar todo tu cultivo solo con las tablas."
+    },
+    "selectionBox": {
+      "tool": "Seleccionar con un recuadro",
+      "mixedParents": "Los bancales de parcelas distintas no se pueden mover juntos."
     }
   },
   "commands": {

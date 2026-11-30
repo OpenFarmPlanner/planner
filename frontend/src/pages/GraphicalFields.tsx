@@ -48,7 +48,7 @@ import { GraphicalCropLayoutToolbar } from "./GraphicalCropLayoutToolbar";
 import OpenWithIcon from "@mui/icons-material/OpenWith";
 import { isPrimaryModifierOnly } from "../utils/platform";
 import {
-  storedDelta, useGraphicalMoveSelection, type MoveSelection, type MoveSelectionItem,
+  pickBoxedAreas, storedDelta, useGraphicalMoveSelection, type BoxableArea, type MoveSelection, type MoveSelectionItem,
 } from "./useGraphicalMoveSelection";
 import { GraphicalContextToolbar } from "./GraphicalContextToolbar";
 import SpaceDashboardOutlinedIcon from "@mui/icons-material/SpaceDashboardOutlined";
@@ -324,6 +324,11 @@ export default function GraphicalFields({
   const clearAreaSelection = () => setAreaSelection({ scope: selectionScope, keys: [], mode: false });
   // Beds moved together in Edit graphic (#1779): a draft until Save writes them in one request.
   const moveSelection = useGraphicalMoveSelection();
+  // The selection box (#1779): one box from the tool, or Shift+drag from empty canvas space.
+  const [boxToolLocation, setBoxToolLocation] = useState<number | null>(null);
+  const [selectionBox, setSelectionBox] = useState<{
+    locationId: number; start: Point; current: Point; additive: boolean;
+  } | null>(null);
   const objects = useGraphicalObjectInteraction(areaInteractionEnabled, activeLocationId, displayMode, areaZoomOnly,
     (key, additive, previewed) => {
       if (key.startsWith('plant:')) {
@@ -980,6 +985,8 @@ export default function GraphicalFields({
   if (shownMoveScope !== moveScope) {
     setShownMoveScope(moveScope);
     if (moveSelection.selection) moveSelection.clear();
+    setBoxToolLocation(null);
+    setSelectionBox(null);
   }
   const closeObjectOverlays = objects.close;
   // A duplicate is placed beside the existing areas, never over them; selecting
@@ -1839,6 +1846,7 @@ export default function GraphicalFields({
     event: KonvaEventObject<MouseEvent>,
   ): void => {
     if (drawPointerDown(locationId, event)) return;
+    if (boxPointerDown(locationId, event)) return;
     objects.beginStage(event);
     beginPanSession(locationId, viewport, event);
   };
@@ -1848,12 +1856,14 @@ export default function GraphicalFields({
     event: KonvaEventObject<MouseEvent>,
   ): void => {
     if (drawPointerMove(locationId)) return;
+    if (boxPointerMove(locationId)) return;
     objects.moveStage(event);
     continuePanSession(locationId, event);
   };
 
   const handleStageMouseUp = (locationId: number): void => {
     drawPointerUp();
+    finishSelectionBox();
     endPanSession(locationId);
   };
 
@@ -1874,6 +1884,74 @@ export default function GraphicalFields({
     }
   };
 
+  type MoveTargetDescription = () => { target: Omit<MoveSelection, 'items' | 'dx' | 'dy'>; item: MoveSelectionItem };
+  // Filled while the areas render, so a selection box can describe what it picks like a click does.
+  const moveTargets = new Map<string, MoveTargetDescription>();
+  const boxPoint = (locationId: number) => stageRefs.current[locationId]?.getRelativePointerPosition() ?? null;
+  const boxPointerDown = (locationId: number, event: KonvaEventObject<MouseEvent>): boolean => {
+    if (drawing || !isLocationEditMode(locationId) || event.evt.button !== 0) return false;
+    const fromTool = boxToolLocation === locationId;
+    if (!fromTool && !(event.evt.shiftKey && event.target === event.target.getStage())) return false;
+    const point = boxPoint(locationId);
+    if (!point) return false;
+    setSelectionBox({ locationId, start: point, current: point, additive: isAdditiveClick(event.evt) });
+    return true;
+  };
+  const boxPointerMove = (locationId: number): boolean => {
+    if (selectionBox?.locationId !== locationId) return false;
+    const point = boxPoint(locationId);
+    if (point) setSelectionBox(current => current && { ...current, current: point });
+    return true;
+  };
+  const boxRect = (box: NonNullable<typeof selectionBox>) => ({
+    x: Math.min(box.start.x, box.current.x), y: Math.min(box.start.y, box.current.y),
+    width: Math.abs(box.current.x - box.start.x), height: Math.abs(box.current.y - box.start.y),
+  });
+  /** Selects the fully contained beds of one parcel, or parcels; nothing is written. */
+  const finishSelectionBox = (): boolean => {
+    const box = selectionBox;
+    if (!box) return false;
+    setSelectionBox(null);
+    setBoxToolLocation(null);
+    const areas: BoxableArea[] = [];
+    for (const area of areaObjects.values()) {
+      if (area.type !== 'bed' && area.type !== 'field') continue;
+      const parentId = area.type === 'field' ? box.locationId : bedsById.get(area.id)?.field;
+      if (parentId === undefined || !area.rect || !moveTargets.has(area.key)) continue;
+      areas.push({ kind: area.type, id: area.id, parentId, rect: area.rect });
+    }
+    const picked = pickBoxedAreas(boxRect(box), areas);
+    if (!picked) {
+      if (!box.additive && !moveSelection.moved) moveSelection.clear();
+      return true;
+    }
+    if ('mixedParents' in picked) {
+      showGlobalSnackbar({ severity: 'info', message: t('fields:graphical.selectionBox.mixedParents') });
+      return true;
+    }
+    const described = picked.ids.map(id => moveTargets.get(graphicalObjectKey(picked.kind, id))!());
+    setDimensionEdit(null);
+    moveSelection.select(described[0].target, described.map(entry => entry.item), box.additive);
+    return true;
+  };
+  const toggleSelectionBoxTool = (locationId: number) => {
+    setSelectionBox(null);
+    setBoxToolLocation(current => (current === locationId ? null : locationId));
+  };
+  // Escape first ends the selection-box tool, before it reaches the move draft.
+  useEffect(() => {
+    if (boxToolLocation === null && !selectionBox) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || isTypingInEditableElement(event.target as Element | null)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setSelectionBox(null);
+      setBoxToolLocation(null);
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [boxToolLocation, selectionBox]);
+
   /**
    * Shift or Ctrl/⌘+click adds an area to the areas moved together (#1779); a plain click
    * selects it for resizing, but leaves a moved draft alone.
@@ -1882,6 +1960,7 @@ export default function GraphicalFields({
     kind: MoveSelection['kind'], id: number,
     describe: () => { target: Omit<MoveSelection, 'items' | 'dx' | 'dy'>; item: MoveSelectionItem },
   ): KonvaNodeEvents => {
+    moveTargets.set(graphicalObjectKey(kind, id), describe);
     const toggle = (event: KonvaEventObject<MouseEvent | TouchEvent | PointerEvent>) => {
       if (!('shiftKey' in event.evt) || !isAdditiveClick(event.evt)) return false;
       if ((event.target as Konva.Node).getAttr('data-graphical-object-key') !== graphicalObjectKey(kind, id)) return false;
@@ -1948,7 +2027,6 @@ export default function GraphicalFields({
     snapping: DragSnapping,
   ): KonvaNodeEvents & { draggable: boolean } => {
     const isDraft = fieldId === DRAFT_AREA_ID;
-    if (drawing || (!isDraft && !isLocationEditMode(locationId))) return { draggable: false };
     const selectionEvents: KonvaNodeEvents = isDraft ? {} : moveSelectionEvents('field', fieldId, () => {
       const inverseRotation = ((360 - rotation) % 360) as GraphicalRotation;
       const stored = rotateRect({ ...currentFieldRect }, contentBounds, inverseRotation);
@@ -1959,6 +2037,7 @@ export default function GraphicalFields({
         item: { id: fieldId, x: stored.x, y: stored.y, width: stored.width, height: stored.height },
       };
     });
+    if (drawing || boxToolLocation === locationId || (!isDraft && !isLocationEditMode(locationId))) return { draggable: false };
     if (!isDraft && isMoveSelected('field', fieldId)) return { ...selectionEvents, ...moveSelectionDrag() };
     // While its handles are shown the area only resizes; it moves again after Save or Cancel.
     if (dimensionEdit?.kind === 'field' && dimensionEdit.id === fieldId) return { draggable: false };
@@ -2010,7 +2089,6 @@ export default function GraphicalFields({
     fieldId: number,
   ): KonvaNodeEvents & { draggable: boolean } => {
     const isDraft = bedVm.id === DRAFT_AREA_ID;
-    if (drawing || (!isDraft && !isLocationEditMode(locationId))) return { draggable: false };
     const selectionEvents: KonvaNodeEvents = isDraft ? {} : moveSelectionEvents('bed', bedVm.id, () => {
       const inverseRotation = ((360 - rotation) % 360) as GraphicalRotation;
       const stored = rotateRectBetweenSizes({ ...bedVm }, fieldInnerSize, storedFieldInnerSize, inverseRotation);
@@ -2022,6 +2100,7 @@ export default function GraphicalFields({
         item: { id: bedVm.id, x: stored.x, y: stored.y, width: stored.width, height: stored.height },
       };
     });
+    if (drawing || boxToolLocation === locationId || (!isDraft && !isLocationEditMode(locationId))) return { draggable: false };
     if (!isDraft && isMoveSelected('bed', bedVm.id)) return { ...selectionEvents, ...moveSelectionDrag() };
     if (dimensionEdit?.kind === 'bed' && dimensionEdit.id === bedVm.id) return { draggable: false };
 
@@ -2627,6 +2706,9 @@ export default function GraphicalFields({
                     }}
                     warnings={<GraphicalGeometryWarnings t={t} parcels={parcels} analysis={geometry}
                       outsideParcels={fieldsOutsideBoundary} focusArea={focusArea} />}
+                    selectionBox={locationIsEditable ? {
+                      active: boxToolLocation === locationId, toggle: () => toggleSelectionBoxTool(locationId),
+                    } : undefined}
                     individualPlants={individualSeason && individualPlants.canEdit && !individualPlantsInWorkspaceToolbar
                       && !locationIsEditable && fullscreenLocationId !== locationId ? {
                       active: Boolean(showIndividualPanel),
@@ -2880,6 +2962,11 @@ export default function GraphicalFields({
                           strokeScaleEnabled={false} stroke={theme.palette.primary.main}
                           data-testid="graphical-move-selection-highlight" />;
                       })}
+                      {selectionBox?.locationId === locationId && (
+                        <Rect {...boxRect(selectionBox)} listening={false} strokeWidth={1} strokeScaleEnabled={false}
+                          stroke={theme.palette.primary.main} dash={[6, 4]} fill={alpha(theme.palette.primary.main, 0.08)}
+                          data-testid="graphical-selection-box" />
+                      )}
                       {dimensionEdit?.locationId === locationId && (() => {
                         const rect = areaObjects.get(graphicalObjectKey(dimensionEdit.kind, dimensionEdit.id))?.rect;
                         return rect && <Rect {...rect} listening={false} cornerRadius={3} strokeWidth={3}

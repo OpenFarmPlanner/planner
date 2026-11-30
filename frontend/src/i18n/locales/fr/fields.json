@@ -277,6 +277,10 @@
     "optionalPlanning": {
       "title": "La planification graphique est facultative.",
       "body": "Vous pouvez planifier toutes vos cultures avec les seuls tableaux."
+    },
+    "selectionBox": {
+      "tool": "Sélectionner avec un cadre",
+      "mixedParents": "Les planches de parcelles différentes ne peuvent pas être déplacées ensemble."
     }
   },
   "commands": {

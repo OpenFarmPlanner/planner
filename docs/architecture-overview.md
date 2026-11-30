@@ -337,6 +337,13 @@ shown on the canvas and a toolbar saves every position in one location-layouts
 request or cancels; like a single parcel drop, the first saved parcel position
 also stores the location boundary's origin. Escape, leaving Edit graphic or the
 location drop the draft.
+A selection box picks areas the same way: the "Select with a box" canvas tool
+draws one box, and Shift+drag from empty canvas space does so without the tool
+(Shift on an area keeps its snapping meaning). Only fully contained footprints
+count; whole parcels win over their beds, and beds of several parcels are
+refused with a notice instead of being split. A box replaces an unmoved
+selection, adds to it with Shift or Ctrl/⌘, never replaces a moved draft and
+writes nothing (`pickBoxedAreas`).
 
 Removing the selected plant or plants (trash, the last context-menu action,
 the bar, or Delete) opens one confirmation that groups them by plan with
