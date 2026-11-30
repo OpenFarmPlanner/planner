@@ -11,6 +11,7 @@ import { graphicalPlantColors } from './graphicalDisplayStyle';
 import { FIELD_WORLD_PX_PER_METER } from './graphicalFieldsGeometry';
 import { hasShift } from './graphicalAreaDrag';
 import { canvasToStem, stemToCanvas, type PlacementDimensions } from './individualPlantGeometry';
+import { aggregateDenseStems, aggregateZoomTarget } from './individualPlantAggregation';
 import type { GraphicalRotation, Position, Rect as CanvasRect } from './graphicalLayoutUtils';
 import type { PlantSnapResult } from './individualPlantSnapping';
 
@@ -28,50 +29,6 @@ export interface CanvasStem extends StemCoordinates {
 }
 
 type Press = KonvaEventObject<MouseEvent | TouchEvent>;
-
-/** Fewer stems of a plan are always drawn one by one. */
-const AGGREGATE_MIN_STEMS = 12;
-/** Mean screen distance between a plan's stems below which they are drawn as one count. */
-const AGGREGATE_MAX_SPACING_PX = 6;
-
-interface StemAggregate {
-  planId: number;
-  count: number;
-  centre: Position;
-  bounds: CanvasRect;
-  stem: CanvasStem;
-}
-
-/**
- * Dense genuine plants of one plan at low zoom (#1582): one marker with their count
- * instead of a pile of overlapping points. Only a display; nothing is stored, and a
- * plan being edited, dragged, saved or with a selected stem is always drawn in full.
- */
-function aggregateDenseStems(stems: readonly CanvasStem[], toCanvas: (stem: CanvasStem) => Position | null,
-  zoom: number, keepPlan: (planId: number) => boolean): Map<number, StemAggregate> {
-  const byPlan = new Map<number, { stem: CanvasStem; point: Position }[]>();
-  for (const stem of stems) {
-    if (stem.planId === null) continue;
-    const point = toCanvas(stem);
-    if (!point) continue;
-    byPlan.set(stem.planId, [...(byPlan.get(stem.planId) ?? []), { stem, point }]);
-  }
-  const result = new Map<number, StemAggregate>();
-  for (const [planId, items] of byPlan) {
-    if (items.length < AGGREGATE_MIN_STEMS || keepPlan(planId) || items.some(item => item.stem.selected)) continue;
-    const xs = items.map(item => item.point.x);
-    const ys = items.map(item => item.point.y);
-    const bounds = { x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs),
-      height: Math.max(...ys) - Math.min(...ys) };
-    const spacing = Math.sqrt(Math.max(bounds.width * bounds.height, 1) / items.length) * zoom;
-    if (spacing >= AGGREGATE_MAX_SPACING_PX) continue;
-    result.set(planId, {
-      planId, count: items.length, bounds, stem: items[0].stem,
-      centre: { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 },
-    });
-  }
-  return result;
-}
 
 const setCursor = (event: KonvaEventObject<MouseEvent>, cursor: string) => {
   const container = event.target.getStage()?.container();
@@ -161,7 +118,8 @@ export function GraphicalIndividualPlantsLayer({
           event.cancelBubble = true;
           const area = (event.currentTarget as Konva.Group).findOne('.aggregate-bounds');
           const layer = event.currentTarget.getLayer();
-          if (area && layer) onZoomTo(area.getClientRect({ relativeTo: layer, skipStroke: true }));
+          if (!area || !layer) return;
+          onZoomTo(aggregateZoomTarget(area.getClientRect({ relativeTo: layer, skipStroke: true })));
         } : undefined;
         return <Group key={`aggregate-${aggregate.planId}`} onClick={zoomTo} onTap={zoomTo}
           data-testid={`individual-aggregate-${aggregate.planId}`} data-count={aggregate.count}>
