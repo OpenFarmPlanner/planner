@@ -38,10 +38,12 @@ export function aggregateDenseStems<T extends AggregatedStem>(stems: readonly T[
   const result = new Map<number, StemAggregate<T>>();
   for (const [planId, items] of byPlan) {
     if (items.length < AGGREGATE_MIN_STEMS || keepPlan(planId) || items.some(item => item.stem.selected)) continue;
-    const xs = items.map(item => item.point.x);
-    const ys = items.map(item => item.point.y);
-    const bounds = { x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs),
-      height: Math.max(...ys) - Math.min(...ys) };
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const { point } of items) {
+      minX = Math.min(minX, point.x); maxX = Math.max(maxX, point.x);
+      minY = Math.min(minY, point.y); maxY = Math.max(maxY, point.y);
+    }
+    const bounds = { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
     // A single row has no area, so its length per plant bounds the spacing from below.
     const spacing = Math.max(Math.sqrt(bounds.width * bounds.height / items.length),
       Math.max(bounds.width, bounds.height) / items.length) * zoom;
