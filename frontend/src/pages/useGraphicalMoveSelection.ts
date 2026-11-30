@@ -67,6 +67,8 @@ export function useGraphicalMoveSelection() {
     }
     const present = selection.items.some(current => current.id === item.id);
     const items = present ? selection.items.filter(current => current.id !== item.id) : [...selection.items, item];
+    // A bed added after the draft moved must also fit inside its parent at the current delta.
+    if (!present && !moveFits({ bounds: selection.bounds, items }, selection.dx, selection.dy)) return false;
     setSelection(items.length ? { ...selection, items } : null);
     return true;
   };

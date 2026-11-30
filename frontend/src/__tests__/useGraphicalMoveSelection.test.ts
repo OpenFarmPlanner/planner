@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { act, renderHook } from '@testing-library/react';
 import { rotateRect, type GraphicalRotation } from '../pages/graphicalLayoutUtils';
-import { moveFits, storedDelta } from '../pages/useGraphicalMoveSelection';
+import { moveFits, storedDelta, useGraphicalMoveSelection } from '../pages/useGraphicalMoveSelection';
 
 describe('storedDelta', () => {
   it.each([0, 90, 180, 270] as GraphicalRotation[])('moves the drawn rectangle in the pressed direction at %i°', rotation => {
@@ -24,5 +25,18 @@ describe('moveFits', () => {
     expect(moveFits(selection, 10.01, 0)).toBe(false);
     expect(moveFits(selection, -10.01, 0)).toBe(false);
     expect(moveFits(selection, 0, 5.01)).toBe(false);
+  });
+});
+
+describe('useGraphicalMoveSelection toggle', () => {
+  it('refuses an added area that would leave its parent at the current delta', () => {
+    const { result } = renderHook(() => useGraphicalMoveSelection());
+    const target = { locationId: 1, kind: 'bed' as const, parentId: 2, bounds: { width: 100, height: 50 }, rotation: 0 as GraphicalRotation };
+    act(() => { result.current.toggle(target, { id: 1, x: 10, y: 10, width: 20, height: 5 }); });
+    act(() => { result.current.nudge(10, 0); });
+    let added = true;
+    act(() => { added = result.current.toggle(target, { id: 2, x: 75, y: 10, width: 20, height: 5 }); });
+    expect(added).toBe(false);
+    expect(result.current.selection?.items).toHaveLength(1);
   });
 });
