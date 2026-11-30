@@ -1,17 +1,22 @@
 import type { Position, Rect as CanvasRect } from './graphicalLayoutUtils';
-import type { CanvasStem } from './GraphicalIndividualPlantsLayer';
+
+/** What the aggregation reads from a drawn stem. */
+interface AggregatedStem {
+  planId: number | null;
+  selected: boolean;
+}
 
 /** Fewer stems of a plan are always drawn one by one. */
 const AGGREGATE_MIN_STEMS = 12;
 /** Mean screen distance between a plan's stems below which they are drawn as one count. */
 const AGGREGATE_MAX_SPACING_PX = 6;
 
-export interface StemAggregate {
+export interface StemAggregate<T extends AggregatedStem = AggregatedStem> {
   planId: number;
   count: number;
   centre: Position;
   bounds: CanvasRect;
-  stem: CanvasStem;
+  stem: T;
 }
 
 /**
@@ -19,9 +24,9 @@ export interface StemAggregate {
  * instead of a pile of overlapping points. Only a display; nothing is stored, and a
  * plan being edited, dragged, saved or with a selected stem is always drawn in full.
  */
-export function aggregateDenseStems(stems: readonly CanvasStem[], toCanvas: (stem: CanvasStem) => Position | null,
-  zoom: number, keepPlan: (planId: number) => boolean): Map<number, StemAggregate> {
-  const byPlan = new Map<number, { stem: CanvasStem; point: Position }[]>();
+export function aggregateDenseStems<T extends AggregatedStem>(stems: readonly T[], toCanvas: (stem: T) => Position | null,
+  zoom: number, keepPlan: (planId: number) => boolean): Map<number, StemAggregate<T>> {
+  const byPlan = new Map<number, { stem: T; point: Position }[]>();
   for (const stem of stems) {
     if (stem.planId === null) continue;
     const point = toCanvas(stem);
@@ -30,7 +35,7 @@ export function aggregateDenseStems(stems: readonly CanvasStem[], toCanvas: (ste
     items.push({ stem, point });
     byPlan.set(stem.planId, items);
   }
-  const result = new Map<number, StemAggregate>();
+  const result = new Map<number, StemAggregate<T>>();
   for (const [planId, items] of byPlan) {
     if (items.length < AGGREGATE_MIN_STEMS || keepPlan(planId) || items.some(item => item.stem.selected)) continue;
     const xs = items.map(item => item.point.x);
