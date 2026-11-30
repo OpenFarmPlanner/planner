@@ -2823,10 +2823,14 @@ export default function GraphicalFields({
                     onIndividual={individualSeason && individualPlants.canEdit && !individualPlants.editor.draft ? start => {
                       const bedId = planCreateBed.id;
                       setPlanCreateBed(null);
-                      startAutomaticIndividualPlan({ kind: 'bed', id: bedId });
-                      individualPlants.updateDraft({
-                        crop: start.crop, date: start.plantingDate, cultivation: start.cultivation,
-                      });
+                      const begin = () => {
+                        startAutomaticIndividualPlan({ kind: 'bed', id: bedId });
+                        individualPlants.updateDraft({
+                          crop: start.crop, date: start.plantingDate, cultivation: start.cultivation,
+                        });
+                      };
+                      if (fullscreenLocationId === locationId) void toggleFullscreen(locationId).then(begin);
+                      else begin();
                     } : undefined}
                     onCreated={plan => {
                       setPlanCreateBed(null);
