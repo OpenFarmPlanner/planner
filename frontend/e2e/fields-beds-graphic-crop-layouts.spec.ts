@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { apiRequest, loginWithDeterministicProject, selectGraphicDisplay } from './utils';
+import { apiRequest, loginWithDeterministicProject, selectGraphicDisplay, toggleGraphicEdit } from './utils';
 
 // A placed crop layout (#1582) appears in its bed: Planting details draws the
 // generated rows at their spacing, the crop modes only the region.
@@ -173,6 +173,12 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   );
   expect([saved.plants_count, Number(saved.layout.y_m), Number(saved.layout.length_m)]).toEqual([148, 1, 1.5]);
 
+  await clickRegion();
+  await expect(toolbar).toBeVisible();
+  // Edit graphic is for the areas' geometry: entering it closes the layout toolbar.
+  await toggleGraphicEdit(page);
+  await expect(toolbar).toBeHidden();
+  await toggleGraphicEdit(page);
   await clickRegion();
   await toolbar.getByRole('button', { name: 'Platzierung entfernen' }).click();
   await expect(page.getByText('Platzierung von „Reihenmöhre“ entfernt. Fläche und Reihen bleiben.')).toBeVisible();
