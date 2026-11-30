@@ -123,7 +123,7 @@ export function PlantingPlanRows({ plan, editable, locale, onSaved, onDirtyChang
   const remove = async () => {
     setConfirmRemove(false);
     focusAction.current = true;
-    await patch({ row_count: null });
+    if (!(await patch({ row_count: null }))) focusAction.current = false;
   };
 
   const preview = (() => {
