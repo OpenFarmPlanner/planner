@@ -175,8 +175,8 @@ test('creates a planting plan for the exact bed from its Graphic menu without le
   const url = page.url();
 
   await page.locator(`[data-graphical-object-target="bed:${bed.id}"]`).press('Shift+F10');
-  await page.getByRole('menu', { name: 'Planbeet' }).getByRole('menuitem', { name: 'Anbauplan hinzufügen' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Anbauplan hinzufügen' });
+  await page.getByRole('menu', { name: 'Planbeet' }).getByRole('menuitem', { name: 'Pflanzen hinzufügen' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Pflanzen hinzufügen' });
   await expect(dialog.getByRole('combobox').filter({ hasText: 'Planbeet' })).toBeVisible();
   await dialog.getByRole('combobox').first().click();
   await page.getByRole('option', { name: 'Grafiksalat' }).click();

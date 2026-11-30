@@ -52,6 +52,12 @@ export interface GrowingAreaActionHandlers {
   duplicate?: () => void;
   duplicateShortcutHint?: string;
   createPlantingPlan?: () => void;
+  /**
+   * Graphic's one "Add plants" entry for a bed (#1582): area, rows or individual
+   * plants in one dialog. When given, it replaces the bed's separate planting
+   * plan and individual plants entries.
+   */
+  addPlants?: () => void;
   remove?: () => void;
   /** Surface-specific actions that belong after details, such as Graphic's zoom. */
   extraDetails?: HierarchyRowAction[];
@@ -106,6 +112,12 @@ export function growingAreaActions(
         <PlaylistAddIcon fontSize="small" />, handlers.bulkCreateBeds),
       ...individual,
       ...duplicate,
+    ];
+  } else if (handlers.addPlants) {
+    create = [
+      ...duplicate,
+      ...action("add-plants", t("fields:individualPlants.addTitle"), "create",
+        <AgricultureIcon fontSize="small" />, handlers.addPlants),
     ];
   } else {
     create = [

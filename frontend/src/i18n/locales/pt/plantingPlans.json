@@ -694,6 +694,7 @@
     "label": "Disposição no canteiro",
     "area": "Área",
     "rows": "Linhas",
+    "continueToPlacement": "Continuar para o posicionamento",
     "rowsPreview_one": "{{rows}} linha de {{length}} m · {{plants}} plantas",
     "rowsPreview_many": "{{rows}} linhas de {{length}} m · {{plants}} plantas",
     "rowsPreview_other": "{{rows}} linhas de {{length}} m · {{plants}} plantas",

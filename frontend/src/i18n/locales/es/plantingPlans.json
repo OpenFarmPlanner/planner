@@ -694,6 +694,7 @@
     "label": "Disposición en el bancal",
     "area": "Superficie",
     "rows": "Hileras",
+    "continueToPlacement": "Continuar con la ubicación",
     "rowsPreview_one": "{{rows}} hilera de {{length}} m · {{plants}} plantas",
     "rowsPreview_many": "{{rows}} hileras de {{length}} m · {{plants}} plantas",
     "rowsPreview_other": "{{rows}} hileras de {{length}} m · {{plants}} plantas",

@@ -18,6 +18,15 @@ describe('growingAreaActions', () => {
       .toEqual(['details', 'duplicate-bed', 'create-planting-plan', 'add-individual-plants', 'delete']);
   });
 
+  it('offers one Add plants entry on a bed where the surface passes it', () => {
+    const handlers = { ...all(), addPlants: vi.fn() };
+    const actions = growingAreaActions('bed', handlers, t);
+    expect(actions.map(action => action.id)).toEqual(['details', 'duplicate-bed', 'add-plants', 'delete']);
+    actions.find(action => action.id === 'add-plants')!.onClick();
+    expect(handlers.addPlants).toHaveBeenCalledOnce();
+    expect(growingAreaActions('field', handlers, t).map(action => action.id)).toContain('add-individual-plants');
+  });
+
   it('omits actions a surface does not offer and places its own after details', () => {
     const zoom = { id: 'zoom', group: 'details' as const, label: 'Zoom', onClick: vi.fn() };
     const actions = growingAreaActions('field', { openDetails: vi.fn(), bulkCreateBeds: vi.fn(), extraDetails: [zoom] }, t);

@@ -59,6 +59,9 @@ interface MobilePlanFormDialogProps {
   open: boolean;
   /** Edit mode changes only the title and submit label; the form is shared. */
   isEdit: boolean;
+  /** A surface's own title and submit label, such as Graphic's "Add plants" (#1582). */
+  title?: string;
+  submitLabel?: string;
   form: MobileCreateFormState;
   setForm: Dispatch<SetStateAction<MobileCreateFormState>>;
   error: string;
@@ -109,6 +112,8 @@ interface MobilePlanFormDialogProps {
 export function MobilePlanFormDialog({
   open,
   isEdit,
+  title,
+  submitLabel,
   form,
   setForm,
   error,
@@ -202,7 +207,7 @@ export function MobilePlanFormDialog({
   return (
     <Dialog open={open} onClose={submitting ? undefined : onClose} fullWidth maxWidth={showSuggestions ? "md" : "sm"}>
       <DialogTitle>
-        {isEdit ? t("plantingPlans:mobile.editTitle") : t("plantingPlans:mobile.createTitle")}
+        {title ?? (isEdit ? t("plantingPlans:mobile.editTitle") : t("plantingPlans:mobile.createTitle"))}
       </DialogTitle>
       <DialogContent>
         {/* Bed suggestions sit beside the form on desktop and below it on
@@ -521,7 +526,7 @@ export function MobilePlanFormDialog({
       <DialogActions>
         <Button onClick={onClose}>{t("common:actions.cancel")}</Button>
         <Button onClick={onSubmit} disabled={submitting} variant="contained">
-          {isEdit ? t("common:actions.save") : t("common:actions.add")}
+          {submitLabel ?? (isEdit ? t("common:actions.save") : t("common:actions.add"))}
         </Button>
       </DialogActions>
     </Dialog>

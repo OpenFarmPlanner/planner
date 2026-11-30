@@ -413,7 +413,10 @@ erDiagram
   area. Rejections answer `{code, detail}` with a `layout_*` code.
   Season copies keep a layout only where it still fits the same bed
   ([details](growing-area-geometry-history.md)).
-  Graphic's *Add planting plan* on a measured bed offers *Area* or *Rows*:
+  Graphic's bed menu has one *Add plants* entry (#1582), replacing its separate
+  planting plan and individual plants entries there (the List keeps both). It
+  offers *Area*, *Rows* or *Individual plants*; the last hands crop, date and
+  cultivation to the individual plant editor, which places and saves the plan.
   Rows sends a row layout over the whole bed instead of area and count,
   previews rows, row length and plants with the frontend twin, and is
   disabled with its reason when the bed is unmeasured, the crop lacks row or

@@ -2761,11 +2761,14 @@ export default function GraphicalFields({
                         bulkCreateBeds: () => setBulkCreateFieldId(object.id),
                         duplicate: () => openDuplicateField(object.id),
                       } : {
-                        createPlantingPlan: () => {
+                        addPlants: () => {
                           const bed = beds.find(item => item.id === object.id);
-                          setPlanCreateBed({
+                          const open = () => setPlanCreateBed({
                             id: object.id, label: object.name, widthM: bed?.width_m ?? null, lengthM: bed?.length_m ?? null,
                           });
+                          // The dialog renders outside the fullscreen canvas and would stay hidden behind it.
+                          if (fullscreenLocationId === locationId) void toggleFullscreen(locationId).then(open);
+                          else open();
                         },
                         duplicate: () => { void duplicateBedInPlace(object.id); },
                         extraDetails: cropLayoutMenuActions(object.id),
@@ -2820,6 +2823,18 @@ export default function GraphicalFields({
                 {planCreateBed && (
                   <GraphicalPlanCreateDialog bed={planCreateBed} season={individualSeason}
                     onClose={() => setPlanCreateBed(null)}
+                    onIndividual={individualSeason && individualPlants.canEdit && !individualPlants.editor.draft ? start => {
+                      const bedId = planCreateBed.id;
+                      setPlanCreateBed(null);
+                      const begin = () => {
+                        startAutomaticIndividualPlan({ kind: 'bed', id: bedId });
+                        individualPlants.updateDraft({
+                          crop: start.crop, date: start.plantingDate, cultivation: start.cultivation,
+                        });
+                      };
+                      if (fullscreenLocationId === locationId) void toggleFullscreen(locationId).then(begin);
+                      else begin();
+                    } : undefined}
                     onCreated={plan => {
                       setPlanCreateBed(null);
                       locationPlans.refresh();

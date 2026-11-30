@@ -694,6 +694,7 @@
     "label": "Disposizione nell’aiuola",
     "area": "Superficie",
     "rows": "File",
+    "continueToPlacement": "Continua con il posizionamento",
     "rowsPreview_one": "{{rows}} fila da {{length}} m · {{plants}} piante",
     "rowsPreview_many": "{{rows}} file da {{length}} m · {{plants}} piante",
     "rowsPreview_other": "{{rows}} file da {{length}} m · {{plants}} piante",
