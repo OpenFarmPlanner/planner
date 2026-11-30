@@ -121,6 +121,7 @@ export function SeasonCopyDataDialog({ targetSeason, seasons, onClose, onConfirm
     && sameCopies(request, previewState.request) ? previewState.data : null);
   const continuingCount = preview?.continuing_count ?? 0;
   const unconfiguredCount = preview?.unconfigured_perennial_count ?? 0;
+  const unplacedLayoutCount = preview?.unplaced_layout_count ?? 0;
   const previewFailure = result && 'error' in result ? result : null;
   const previewErrorCode = extractApiErrorCode(previewFailure?.error);
   const sourceChanged = (options.sourceId !== null && !source) || isStaleSourceError(previewErrorCode);
@@ -272,6 +273,11 @@ export function SeasonCopyDataDialog({ targetSeason, seasons, onClose, onConfirm
             {unconfiguredCount > 0 && (
               <Typography variant="body2" color="text.secondary">
                 {t('navigation:seasonSwitcher.copyDialog.unconfiguredPerennials', { count: unconfiguredCount })}
+              </Typography>
+            )}
+            {unplacedLayoutCount > 0 && (
+              <Typography variant="body2" color="text.secondary" data-testid="season-copy-unplaced-layouts">
+                {t('navigation:seasonSwitcher.copyDialog.unplacedLayouts', { count: unplacedLayoutCount })}
               </Typography>
             )}
           </SeasonCopyPreviewSection>

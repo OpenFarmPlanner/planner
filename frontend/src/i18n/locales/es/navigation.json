@@ -230,7 +230,10 @@
       "continuingPlans_many": "{{count}} series continúan y permanecen en sus temporadas de origen.",
       "unconfiguredPerennials_one": "Se omitirá un cultivo perenne cuyas fechas o vida útil falten o no sean válidas.",
       "unconfiguredPerennials_other": "Se omitirán {{count, number}} cultivos perennes cuyas fechas o vida útil falten o no sean válidas.",
-      "unconfiguredPerennials_many": "Se omitirán {{count, number}} cultivos perennes cuyas fechas o vida útil falten o no sean válidas."
+      "unconfiguredPerennials_many": "Se omitirán {{count, number}} cultivos perennes cuyas fechas o vida útil falten o no sean válidas.",
+      "unplacedLayouts_one": "{{count}} serie se copia sin su ubicación porque su disposición ya no cabe en el bancal.",
+      "unplacedLayouts_many": "{{count}} series se copian sin su ubicación porque su disposición ya no cabe en el bancal.",
+      "unplacedLayouts_other": "{{count}} series se copian sin su ubicación porque su disposición ya no cabe en el bancal."
     }
   },
   "seasonSetup": {

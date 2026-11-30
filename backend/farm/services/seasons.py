@@ -448,17 +448,52 @@ def _keep_available_area(
     return True
 
 
-def keep_fitting_layouts(pairs: list[tuple[PlantingPlan, PlantingPlan]]) -> None:
+def retain_after_rotation_conflicts(
+    target_season: Season,
+    pairs: list[tuple[PlantingPlan, PlantingPlan]],
+    *,
+    rotation_conflicts: str,
+    language_code: str = 'de',
+) -> list[tuple[PlantingPlan, PlantingPlan]]:
+    """The copies a season copy really creates under its rotation-conflict treatment.
+
+    Conflicting copies are dropped (`skip`) or lose their bed (`without_bed`).
+    """
+    if rotation_conflicts == 'keep' or not pairs:
+        return pairs
+    from farm.services.crop_rotation import (
+        COPY_CONFLICTS_WITHOUT_BED,
+        RotationService,
+        check_season_copies,
+    )
+
+    service = RotationService(
+        target_season.project_id, language_code=language_code,
+        region=target_season.project.region or '',
+    )
+    retained = []
+    for pair, result in zip(pairs, check_season_copies(service, pairs), strict=True):
+        copy = pair[1]
+        if not result.is_conflict:
+            retained.append(pair)
+        elif rotation_conflicts == COPY_CONFLICTS_WITHOUT_BED and not copy.individual_bed:
+            copy.bed = None
+            retained.append(pair)
+    return retained
+
+
+def keep_fitting_layouts(pairs: list[tuple[PlantingPlan, PlantingPlan]]) -> int:
     """Copies keep their crop layout only where it still fits unchanged (#1582).
 
     A layout is bed-relative: it travels with a copy that stays in the source
     bed when that bed's recorded width and length on the copy's date still
     hold the rectangle. Otherwise the copy is unplaced; its area and numeric
-    rows travel as they are. Nothing is ever scaled or moved.
+    rows travel as they are. Nothing is ever scaled or moved. Returns how many
+    placed plans are copied without their placement, for the copy preview.
     """
     placed = [(source, copy) for source, copy in pairs if source.layout]
     if not placed:
-        return
+        return 0
     availability = AvailabilityIndex(
         placed[0][1].project, beds={source.bed_id for source, _ in placed if source.bed_id},
     )
@@ -468,6 +503,7 @@ def keep_fitting_layouts(pairs: list[tuple[PlantingPlan, PlantingPlan]]) -> None
             copy.bed_id and copy.bed_id == source.bed_id and not copy.individual_bed
         ) else None
         copy.layout = dict(source.layout) if size and layout_inside(source.layout, *size) else {}
+    return sum(1 for _, copy in placed if not copy.layout)
 
 
 def _has_perennial_copy_defaults(plan: PlantingPlan, crop_index: GeneralCropIndex) -> bool:
@@ -541,27 +577,11 @@ def copy_planting_plans(
     if source_season == predecessor:
         for source, copy in pairs:
             copy.copied_from_plan_id = source.pk
-    new_plans = [copy for _, copy in pairs]
-    if rotation_conflicts != 'keep' and pairs:
-        from farm.services.crop_rotation import (
-            COPY_CONFLICTS_WITHOUT_BED,
-            RotationService,
-            check_season_copies,
-        )
-
-        service = RotationService(
-            target_season.project_id, language_code=language_code,
-            region=target_season.project.region or '',
-        )
-        new_plans = []
-        for (_, copy), result in zip(pairs, check_season_copies(service, pairs), strict=True):
-            if not result.is_conflict:
-                new_plans.append(copy)
-            elif rotation_conflicts == COPY_CONFLICTS_WITHOUT_BED and not copy.individual_bed:
-                copy.bed = None
-                new_plans.append(copy)
-    kept = {id(copy) for copy in new_plans}
-    keep_fitting_layouts([(source, copy) for source, copy in pairs if id(copy) in kept])
+    retained = retain_after_rotation_conflicts(
+        target_season, pairs, rotation_conflicts=rotation_conflicts, language_code=language_code,
+    )
+    keep_fitting_layouts(retained)
+    new_plans = [copy for _, copy in retained]
     created = PlantingPlan.objects.bulk_create(new_plans)
     generate_tasks_for_plans(created)
     return created, skipped_count, continuing_count, unconfigured_count
