@@ -169,6 +169,7 @@
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out",
     "zoomToArea": "Zoom to area",
+    "planBed": "Plan bed",
     "scaleBar": {
       "label": "Metric scale",
       "measuredOnly": "Measured areas only",

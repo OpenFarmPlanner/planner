@@ -1,5 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
-import { apiRequest, individualPlantsPanel, loginWithDeterministicProject, selectGraphicDisplay, toggleGraphicEdit } from './utils';
+import {
+  apiRequest, expectGraphicDisplayMode, individualPlantsPanel, loginWithDeterministicProject, selectGraphicDisplay,
+  toggleGraphicEdit,
+} from './utils';
 
 // A placed crop layout (#1582) appears in its bed: Planting details draws the
 // generated rows at their spacing, the crop modes only the region.
@@ -307,4 +310,37 @@ test('hands a crop chosen in Add plants to the individual plant editor', async (
   await expect(panel.getByRole('combobox', { name: 'Kultur (Sorte)' })).toContainText('Einzelkohl');
   const plans = await apiRequest<{ results: unknown[] }>(page, 'GET', `/planting-plans/?bed=${bed.id}`);
   expect(plans.results).toHaveLength(0);
+});
+
+test('plans a bed from its menu: Planting details, zoomed to that bed', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphic-plan-bed', { loginAsAdmin: true });
+  const year = new Date().getFullYear();
+  await apiRequest(page, 'POST', '/seasons/', { start_date: `${year}-01-01`, end_date: `${year}-12-31` });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: 'Reihenhof' });
+  const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    name: 'Reihenparzelle', location: location.id, length_m: 30, width_m: 20,
+  });
+  const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+    name: 'Reihenbeet', field: field.id, length_m: 3, width_m: 1.2,
+  });
+
+  await page.goto('/app/fields-beds');
+  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
+  await page.getByRole('option', { name: 'Reihenhof', exact: true }).click();
+  await selectGraphicDisplay(page, 'Kulturen');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[role="menu"]')).toHaveCount(0);
+  const zoomLabel = page.getByRole('region', { name: 'Standort: Reihenhof', exact: true }).getByText(/^Zoom: /);
+  const zoom = async () => Number.parseFloat((await zoomLabel.innerText()).replace('Zoom: ', ''));
+  const before = await zoom();
+
+  await page.locator(`[data-graphical-object-target="bed:${bed.id}"]`).press('Shift+F10');
+  await page.getByRole('menu', { name: 'Reihenbeet' }).getByRole('menuitem', { name: 'Beet planen' }).click();
+  await expectGraphicDisplayMode(page, 'Pflanzdetails');
+  await expect.poll(zoom).toBeGreaterThan(before * 2);
+  // Back to the whole site with the existing fit control.
+  await page.getByRole('button', { name: 'Alles einpassen' }).click();
+  await expect.poll(zoom).toBeLessThan(before * 1.5);
 });
