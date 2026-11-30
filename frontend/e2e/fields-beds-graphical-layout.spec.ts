@@ -8,7 +8,10 @@ test.use({ serviceWorkers: 'block' });
 async function dismissOptionalPlanningHint(card: Locator) {
   const note = card.getByRole('note').filter({ hasText: 'Die grafische Planung ist optional.' });
   await expect(note).toContainText('Du kannst deinen gesamten Anbau auch ohne grafische Ansicht planen.');
-  await note.getByRole('button', { name: 'Schließen' }).click();
+  // By keyboard: the note sits above the canvas, so a click would leave the pointer over
+  // the canvas tools that move up into its place and open their tooltip.
+  await note.getByRole('button', { name: 'Schließen' }).focus();
+  await note.page().keyboard.press('Enter');
   await expect(note).toHaveCount(0);
 }
 async function canvasRects(page: Page, prefix: string) {

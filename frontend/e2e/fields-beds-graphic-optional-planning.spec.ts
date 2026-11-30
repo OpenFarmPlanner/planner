@@ -88,6 +88,11 @@ test.describe('on a phone', () => {
     await test.info().attach('graphic-optional-planning-phone', {
       body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png',
     });
+    // Short landscape keeps its little height for the canvas: the note waits, unread, for a taller view.
+    await page.setViewportSize({ width: 800, height: 375 });
+    await expect(note).toBeHidden();
+    await page.setViewportSize({ width: 375, height: 800 });
+    await expect(note).toBeVisible();
     await note.getByRole('button', { name: 'Schließen' }).tap();
     await expect(note).toHaveCount(0);
     await expect(page.getByText(/gedrückt halten, um das Kontextmenü zu öffnen/)).toBeVisible();
