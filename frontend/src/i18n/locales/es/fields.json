@@ -213,6 +213,17 @@
       "clear": "Borrar selección",
       "start": "Seleccionar varias"
     },
+    "moveSelection": {
+      "label": "Mover bancales",
+      "title_one": "Mover {{count}} bancal",
+      "title_many": "Mover {{count}} bancales",
+      "title_other": "Mover {{count}} bancales",
+      "hint": "Las flechas mueven 10 cm, con Mayús 1 m.",
+      "saved_one": "{{count}} bancal movido.",
+      "saved_many": "{{count}} bancales movidos.",
+      "saved_other": "{{count}} bancales movidos.",
+      "saveError": "No se pudieron guardar las posiciones."
+    },
     "planCreated": "Serie para «{{bed}}» creada.",
     "openPlan": "Abrir serie",
     "duplicated": "«{{name}}» creada y colocada en un espacio libre.",

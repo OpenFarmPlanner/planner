@@ -207,6 +207,15 @@
       "clear": "Selectie wissen",
       "start": "Meerdere selecteren"
     },
+    "moveSelection": {
+      "label": "Bedden verplaatsen",
+      "title_one": "{{count}} bed verplaatsen",
+      "title_other": "{{count}} bedden verplaatsen",
+      "hint": "Pijltoetsen verplaatsen 10 cm, met Shift 1 m.",
+      "saved_one": "{{count}} bed verplaatst.",
+      "saved_other": "{{count}} bedden verplaatst.",
+      "saveError": "De posities konden niet worden opgeslagen."
+    },
     "planCreated": "Teelt voor ‘{{bed}}’ aangemaakt.",
     "openPlan": "Teelt openen",
     "duplicated": "‘{{name}}’ aangemaakt en op een vrije plek geplaatst.",

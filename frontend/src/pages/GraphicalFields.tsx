@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import {
   Alert,
   Box,
+  Button,
   CircularProgress,
   Stack,
   Typography,
@@ -46,12 +47,14 @@ import { GraphicalCropLayouts, type CropLayoutEntry } from "./GraphicalCropLayou
 import { GraphicalCropLayoutToolbar } from "./GraphicalCropLayoutToolbar";
 import OpenWithIcon from "@mui/icons-material/OpenWith";
 import { isPrimaryModifierOnly } from "../utils/platform";
+import { storedDelta, useGraphicalMoveSelection } from "./useGraphicalMoveSelection";
+import { GraphicalContextToolbar } from "./GraphicalContextToolbar";
 import SpaceDashboardOutlinedIcon from "@mui/icons-material/SpaceDashboardOutlined";
 import { cropLayoutRect, useCropLayoutEdit } from "./useCropLayoutEdit";
 import {
   GraphicalObjectHint, GraphicalObjectOverlays, GraphicalOptionalPlanningHint, type GraphicalAreaObject, type GraphicalObject,
 } from "./GraphicalObjectOverlays";
-import { graphicalObjectKey, useGraphicalObjectInteraction } from "./useGraphicalObjectInteraction";
+import { graphicalObjectKey, isAdditiveClick, useGraphicalObjectInteraction } from "./useGraphicalObjectInteraction";
 import { useContextMenuHint, useFirstUseHint } from "../components/data-grid/useContextMenuHint";
 import { useTouchOnly } from '../hooks/useTouchOnly';
 import { GraphicalFreeRectangles } from "./GraphicalFreeAreas";
@@ -317,6 +320,8 @@ export default function GraphicalFields({
     return { ...base, keys: start.includes(key) ? start.filter(item => item !== key) : [...start, key] };
   });
   const clearAreaSelection = () => setAreaSelection({ scope: selectionScope, keys: [], mode: false });
+  // Beds moved together in Edit graphic (#1779): a draft until Save writes them in one request.
+  const moveSelection = useGraphicalMoveSelection();
   const objects = useGraphicalObjectInteraction(areaInteractionEnabled, activeLocationId, displayMode, areaZoomOnly,
     (key, additive, previewed) => {
       if (key.startsWith('plant:')) {
@@ -890,6 +895,72 @@ export default function GraphicalFields({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   });
+  /** The draft offset of a moved bed in the rendered frame, or null when it is not moved. */
+  const moveOffsetFor = (kind: 'bed' | 'field', id: number) => {
+    const current = moveSelection.selection;
+    if (!current || current.kind !== kind || !current.items.some(item => item.id === id)) return null;
+    return storedDelta(current.dx, current.dy, ((360 - current.rotation) % 360) as GraphicalRotation);
+  };
+  const [moveSaving, setMoveSaving] = useState(false);
+  const [moveError, setMoveError] = useState<string | null>(null);
+  const cancelMoveSelection = () => {
+    moveSelection.clear();
+    setMoveError(null);
+  };
+  /** One request for every moved bed; nothing is written per key press (#1779). */
+  const saveMoveSelection = async () => {
+    const current = moveSelection.selection;
+    if (!current || !moveSelection.moved || moveSaving) return;
+    const entries: BedLayoutEntry[] = current.items.map(item => ({
+      ...layoutsByBed[item.id], bed: item.id, location: current.locationId,
+      x: item.x + current.dx, y: item.y + current.dy, version: 1,
+    }));
+    setMoveSaving(true);
+    setMoveError(null);
+    try {
+      await layoutAPI.saveByLocation(current.locationId, { bed_layouts: entries, field_layouts: [] });
+      setLayoutsByBed(previous => ({
+        ...previous, ...Object.fromEntries(entries.map(entry => [entry.bed, entry])),
+      }));
+      for (const entry of entries) latestSavedBedLayouts.current.set(entry.bed, entry);
+      moveSelection.clear();
+      showGlobalSnackbar({ severity: 'success', message: t('fields:graphical.moveSelection.saved', { count: entries.length }) });
+    } catch (failure) {
+      setMoveError(extractApiErrorMessage(failure, tHierarchy, t('fields:graphical.moveSelection.saveError')));
+    } finally {
+      setMoveSaving(false);
+    }
+  };
+  // Arrow keys move the selected beds in the visual direction: 10 cm, with Shift 1 m. Escape
+  // drops the draft. Never from a text field or dialog.
+  useEffect(() => {
+    if (!moveSelection.selection) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]')) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        cancelMoveSelection();
+        return;
+      }
+      const direction = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as const)[
+        event.key as 'ArrowLeft' | 'ArrowRight' | 'ArrowUp' | 'ArrowDown'];
+      if (!direction || event.altKey || event.ctrlKey || event.metaKey || moveSaving) return;
+      event.preventDefault();
+      const step = (event.shiftKey ? 1 : 0.1) * FIELD_WORLD_PX_PER_METER;
+      const delta = storedDelta(direction[0] * step, direction[1] * step, moveSelection.selection!.rotation);
+      moveSelection.nudge(delta.dx, delta.dy);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
+  // Leaving Edit graphic or the location drops an unsaved move.
+  const moveScope = `${interactionMode}:${activeLocationId}:${editableLocationId}`;
+  const [shownMoveScope, setShownMoveScope] = useState(moveScope);
+  if (shownMoveScope !== moveScope) {
+    setShownMoveScope(moveScope);
+    if (moveSelection.selection) moveSelection.clear();
+  }
   const closeObjectOverlays = objects.close;
   // A duplicate is placed beside the existing areas, never over them; selecting
   // it once the layout has reloaded shows where it went (#1637).
@@ -1843,9 +1914,30 @@ export default function GraphicalFields({
     storedFieldInnerSize: RectSize,
     rotation: GraphicalRotation,
     snapping: DragSnapping,
+    fieldId: number,
   ): KonvaNodeEvents & { draggable: boolean } => {
     const isDraft = bedVm.id === DRAFT_AREA_ID;
     if (drawing || (!isDraft && !isLocationEditMode(locationId))) return { draggable: false };
+    // Shift or Ctrl/⌘+click adds the bed to the beds moved together (#1779).
+    const moveClick = (event: KonvaEventObject<MouseEvent | TouchEvent | PointerEvent>) => {
+      if (isDraft || !('shiftKey' in event.evt) || !isAdditiveClick(event.evt)) return false;
+      if ((event.target as Konva.Node).getAttr('data-graphical-object-key') !== graphicalObjectKey('bed', bedVm.id)) return false;
+      event.cancelBubble = true;
+      if (dimensionEdit && dimensionEditChanged(dimensionEdit)) return true;
+      const inverseRotation = ((360 - rotation) % 360) as GraphicalRotation;
+      const stored = rotateRectBetweenSizes({ ...bedVm }, fieldInnerSize, storedFieldInnerSize, inverseRotation);
+      setDimensionEdit(null);
+      moveSelection.toggle(
+        { locationId, kind: 'bed', parentId: fieldId, bounds: { ...storedFieldInnerSize }, rotation },
+        { id: bedVm.id, x: stored.x, y: stored.y, width: stored.width, height: stored.height },
+      );
+      return true;
+    };
+    const selectionEvents: KonvaNodeEvents = isDraft ? {} : {
+      onClick: event => { if (!moveClick(event)) selectForResize('bed', bedVm.id, event); },
+      onTap: event => selectForResize('bed', bedVm.id, event),
+    };
+    if (moveSelection.selection?.items.some(item => item.id === bedVm.id)) return { draggable: false, ...selectionEvents };
     if (dimensionEdit?.kind === 'bed' && dimensionEdit.id === bedVm.id) return { draggable: false };
 
     const drag: AreaDragOptions = {
@@ -1882,7 +1974,7 @@ export default function GraphicalFields({
     };
     return {
       draggable: true,
-      ...(isDraft ? {} : resizeSelection('bed', bedVm.id)),
+      ...selectionEvents,
       onDragMove: event => areaDrag.move(event, drag),
       onDragEnd: event => areaDrag.end(event, drag),
     };
@@ -2401,6 +2493,19 @@ export default function GraphicalFields({
                     <GraphicalOptionalPlanningHint ref={optionalHintRef} onClose={optionalPlanningHint.close} />
                   )}
                   {/* Outside the drawing area, so it never covers the selection or its handles (#1776). */}
+                  {moveSelection.selection?.locationId === locationId && !dimensionEdit && (
+                    <GraphicalContextToolbar ref={contextToolbarRef} testId="graphical-move-selection"
+                      label={t('fields:graphical.moveSelection.label')}
+                      title={t('fields:graphical.moveSelection.title', { count: moveSelection.selection.items.length })}
+                      hint={t('fields:graphical.moveSelection.hint')}
+                      footer={moveError && <Alert severity="error" sx={{ py: 0 }}>{moveError}</Alert>}
+                      actions={<>
+                        <Button onClick={cancelMoveSelection} disabled={moveSaving} sx={{ minHeight: 44 }}>
+                          {t('common:actions.cancel')}</Button>
+                        <Button variant="contained" disabled={!moveSelection.moved || moveSaving} sx={{ minHeight: 44 }}
+                          onClick={() => { void saveMoveSelection(); }}>{t('common:actions.save')}</Button>
+                      </>} />
+                  )}
                   {cropLayout.edit?.locationId === locationId && !dimensionEdit && (
                     <GraphicalCropLayoutToolbar ref={contextToolbarRef} key={`crop-layout-${cropLayout.edit.plan.id}`}
                       edit={cropLayout.edit} saving={cropLayout.saving} error={cropLayout.error}
@@ -2618,10 +2723,11 @@ export default function GraphicalFields({
                                 const bed = bedsById.get(bedVm.id);
                                 return (
                                   <Group key={bedVm.id} name="graphical-editable" data-testid={`bed-group-${bedVm.id}`}
-                                    x={fieldUsableArea.x + bedVm.x} y={fieldUsableArea.y + bedVm.y}
+                                    x={fieldUsableArea.x + bedVm.x + (moveOffsetFor('bed', bedVm.id)?.dx ?? 0)}
+                                    y={fieldUsableArea.y + bedVm.y + (moveOffsetFor('bed', bedVm.id)?.dy ?? 0)}
                                     {...getBedInteractionProps(
                                       bedVm, currentFieldRect, fieldUsableArea, bedRects, locationId, storedUsableArea,
-                                      rotation, { ...snapping, thresholdPx: SNAP_THRESHOLD, spacing: bedSpacing },
+                                      rotation, { ...snapping, thresholdPx: SNAP_THRESHOLD, spacing: bedSpacing }, fieldId,
                                     )}>
                                     <Rect
                                       width={bedVm.width}
@@ -2677,6 +2783,14 @@ export default function GraphicalFields({
                         return rect && <Rect key={`selected-${key}`} {...rect} listening={false} cornerRadius={3}
                           strokeWidth={3} strokeScaleEnabled={false} stroke={theme.palette.primary.main} dash={[6, 4]}
                           data-testid="graphical-area-selection-highlight" />;
+                      })}
+                      {moveSelection.selection?.locationId === locationId && moveSelection.selection.items.map(item => {
+                        const rect = areaObjects.get(graphicalObjectKey(moveSelection.selection!.kind, item.id))?.rect;
+                        const offset = moveOffsetFor(moveSelection.selection!.kind, item.id);
+                        return rect && <Rect key={`moving-${item.id}`} {...rect} x={rect.x + (offset?.dx ?? 0)}
+                          y={rect.y + (offset?.dy ?? 0)} listening={false} cornerRadius={3} strokeWidth={3}
+                          strokeScaleEnabled={false} stroke={theme.palette.primary.main}
+                          data-testid="graphical-move-selection-highlight" />;
                       })}
                       {dimensionEdit?.locationId === locationId && (() => {
                         const rect = areaObjects.get(graphicalObjectKey(dimensionEdit.kind, dimensionEdit.id))?.rect;

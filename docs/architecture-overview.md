@@ -326,6 +326,11 @@ meaning while placing or dragging, where no selection is possible.
 Ctrl/⌘+A, with the focus on the canvas, selects the growing areas of one kind at
 the active location: the kind of the current selection, else of the selected
 growing area, else beds (also when a plant is selected). In text fields and dialogs the browser's own select-all stays.
+In Edit graphic, Shift or Ctrl/⌘+click adds beds of one parcel to a move
+selection (`useGraphicalMoveSelection`); arrow keys move them together in the
+drawn direction, 10 cm or with Shift 1 m, never out of the parcel. The draft is
+shown on the canvas and a toolbar saves every position in one location-layouts
+request or cancels; Escape, leaving Edit graphic or the location drop it.
 
 Removing the selected plant or plants (trash, the last context-menu action,
 the bar, or Delete) opens one confirmation that groups them by plan with

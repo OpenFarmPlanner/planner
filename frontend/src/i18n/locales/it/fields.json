@@ -213,6 +213,17 @@
       "clear": "Annulla selezione",
       "start": "Selezionane diverse"
     },
+    "moveSelection": {
+      "label": "Sposta aiuole",
+      "title_one": "Sposta {{count}} aiuola",
+      "title_many": "Sposta {{count}} aiuole",
+      "title_other": "Sposta {{count}} aiuole",
+      "hint": "Le frecce spostano di 10 cm, con Maiusc di 1 m.",
+      "saved_one": "{{count}} aiuola spostata.",
+      "saved_many": "{{count}} aiuole spostate.",
+      "saved_other": "{{count}} aiuole spostate.",
+      "saveError": "Impossibile salvare le posizioni."
+    },
     "planCreated": "Serie per «{{bed}}» creata.",
     "openPlan": "Apri serie",
     "duplicated": "«{{name}}» creata e posizionata in uno spazio libero.",

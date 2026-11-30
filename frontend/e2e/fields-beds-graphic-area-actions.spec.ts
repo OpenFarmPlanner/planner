@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { apiRequest, canvasInteractionPoint, loginWithDeterministicProject } from './utils';
+import { apiRequest, canvasInteractionPoint, loginWithDeterministicProject, toggleGraphicEdit } from './utils';
 
 // Graphic's parcel and bed menus offer the List's actions from one shared
 // definition (#1637); creation keeps the user in Graphic.
@@ -199,6 +199,61 @@ test('adds beds with Ctrl+click and selects all beds of the kind with Ctrl+A', a
   await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).focus();
   await page.keyboard.press('ControlOrMeta+A');
   await expect(bar).toHaveCount(0);
+});
+
+test('moves several beds together with the arrow keys in Edit graphic and saves them at once', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphic-area-move-together', { loginAsAdmin: true });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: LOCATION });
+  const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    name: PARCEL, location: location.id, length_m: 20, width_m: 10,
+  });
+  const beds = [];
+  for (const name of ['Beet Nord', 'Beet Mitte', 'Beet Süd']) {
+    beds.push(await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+      name, field: field.id, length_m: 5, width_m: 1.2,
+    }));
+  }
+  await openGraphic(page, location.id);
+  await toggleGraphicEdit(page);
+  const shiftClick = async (id: number) => {
+    const point = await canvasInteractionPoint(page, `bed-rect-${id}`);
+    await page.keyboard.down('Shift');
+    await page.mouse.click(point.x, point.y);
+    await page.keyboard.up('Shift');
+  };
+  const position = (id: number) => canvasInteractionPoint(page, `bed-rect-${id}`);
+  await shiftClick(beds[0].id);
+  await shiftClick(beds[1].id);
+  const toolbar = page.getByRole('region', { name: 'Beete verschieben' });
+  await expect(toolbar).toContainText('2 Beete verschieben');
+  await expect(toolbar.getByRole('button', { name: 'Speichern' })).toBeDisabled();
+  const before = [await position(beds[0].id), await position(beds[1].id), await position(beds[2].id)];
+
+  for (let step = 0; step < 3; step += 1) await page.keyboard.press('ArrowRight');
+  await expect.poll(async () => (await position(beds[0].id)).x - before[0].x).toBeGreaterThan(1);
+  const after = [await position(beds[0].id), await position(beds[1].id), await position(beds[2].id)];
+  // One common delta: relative offsets stay, the unselected bed stays.
+  expect(Math.abs((after[0].x - before[0].x) - (after[1].x - before[1].x))).toBeLessThan(0.5);
+  expect(Math.abs(after[0].y - before[0].y)).toBeLessThan(0.5);
+  expect(Math.abs(after[2].x - before[2].x)).toBeLessThan(0.5);
+
+  const saved = page.waitForResponse(response => response.url().endsWith(`/locations/${location.id}/layouts/`)
+    && response.request().method() === 'PUT');
+  await toolbar.getByRole('button', { name: 'Speichern' }).click();
+  const body = (await saved).request().postDataJSON() as { bed_layouts: { bed: number }[] };
+  expect(body.bed_layouts.map(entry => entry.bed).sort()).toEqual([beds[0].id, beds[1].id].sort());
+  await expect(page.getByText('2 Beete verschoben.')).toBeVisible();
+  await expect(toolbar).toHaveCount(0);
+
+  // Escape drops a draft without writing anything.
+  const third = await position(beds[2].id);
+  await shiftClick(beds[2].id);
+  await page.keyboard.press('ArrowLeft');
+  await expect.poll(async () => Math.abs((await position(beds[2].id)).x - third.x)).toBeGreaterThan(1);
+  await page.keyboard.press('Escape');
+  await expect(toolbar).toHaveCount(0);
+  await expect.poll(async () => Math.abs((await position(beds[2].id)).x - third.x)).toBeLessThan(0.5);
 });
 
 test('creates a planting plan for the exact bed from its Graphic menu without leaving Graphic', async ({ page, request }) => {

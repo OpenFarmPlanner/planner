@@ -207,6 +207,15 @@
       "clear": "Auswahl aufheben",
       "start": "Mehrere auswählen"
     },
+    "moveSelection": {
+      "label": "Beete verschieben",
+      "title_one": "{{count}} Beet verschieben",
+      "title_other": "{{count}} Beete verschieben",
+      "hint": "Pfeiltasten verschieben um 10 cm, mit Umschalttaste um 1 m.",
+      "saved_one": "{{count}} Beet verschoben.",
+      "saved_other": "{{count}} Beete verschoben.",
+      "saveError": "Die Positionen konnten nicht gespeichert werden."
+    },
     "planCreated": "Anbauplan für „{{bed}}“ angelegt.",
     "openPlan": "Anbauplan öffnen",
     "duplicated": "„{{name}}“ angelegt und auf einem freien Platz angeordnet.",

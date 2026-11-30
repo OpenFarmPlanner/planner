@@ -207,6 +207,15 @@
       "clear": "Clear selection",
       "start": "Select several"
     },
+    "moveSelection": {
+      "label": "Move beds",
+      "title_one": "Move {{count}} bed",
+      "title_other": "Move {{count}} beds",
+      "hint": "Arrow keys move by 10 cm, with Shift by 1 m.",
+      "saved_one": "{{count}} bed moved.",
+      "saved_other": "{{count}} beds moved.",
+      "saveError": "The positions could not be saved."
+    },
     "planCreated": "Planting plan for “{{bed}}” created.",
     "openPlan": "Open planting plan",
     "duplicated": "“{{name}}” created and placed in a free spot.",
