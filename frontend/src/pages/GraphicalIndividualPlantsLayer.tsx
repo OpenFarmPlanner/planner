@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { useTheme } from '@mui/material/styles';
 import { Circle, Group, Rect, Text } from 'react-konva';
+import type Konva from 'konva';
 import type { KonvaEventObject } from 'konva/lib/Node';
 import type { StemCoordinates } from '../api/types';
 import type { BedTaskUrgency } from '../components/tasks/bedTaskUrgency';
@@ -10,6 +11,7 @@ import { graphicalPlantColors } from './graphicalDisplayStyle';
 import { FIELD_WORLD_PX_PER_METER } from './graphicalFieldsGeometry';
 import { hasShift } from './graphicalAreaDrag';
 import { canvasToStem, stemToCanvas, type PlacementDimensions } from './individualPlantGeometry';
+import { aggregateDenseStems, aggregateZoomTarget } from './individualPlantAggregation';
 import type { GraphicalRotation, Position, Rect as CanvasRect } from './graphicalLayoutUtils';
 import type { PlantSnapResult } from './individualPlantSnapping';
 
@@ -35,7 +37,7 @@ const setCursor = (event: KonvaEventObject<MouseEvent>, cursor: string) => {
 
 export function GraphicalIndividualPlantsLayer({
   field, surface, rotation, stems, zoom, editablePlanId, draggablePlanIds, captureStems, onSelect, onMove, onMoveWorld, onDragPreview,
-  resolveDragPoint, onDragReapply, shouldCancelDrag, visibleRect, activeDragKey, pendingPlanIds,
+  resolveDragPoint, onDragReapply, shouldCancelDrag, visibleRect, activeDragKey, pendingPlanIds, onZoomTo,
 }: {
   field: PlacementDimensions;
   surface: CanvasRect;
@@ -61,6 +63,8 @@ export function GraphicalIndividualPlantsLayer({
   resolveDragPoint?: (stem: CanvasStem, raw: Position, previous: string | null, bypass: boolean) => PlantSnapResult;
   onDragReapply?: (apply: ((bypass: boolean) => void) | null) => void;
   shouldCancelDrag?: () => boolean;
+  /** Zooms to a world rectangle; a dense plan's count marker zooms to its plants. */
+  onZoomTo?: (rect: CanvasRect) => void;
 }) {
   const theme = useTheme();
   const press = useRef<{ target: Press['target']; position: Position } | null>(null);
@@ -101,9 +105,35 @@ export function GraphicalIndividualPlantsLayer({
     }
   };
 
+  const dragKeyPlan = stems.find(stem => stem.key === activeDragKey)?.planId ?? null;
+  const aggregates = aggregateDenseStems(stems, stem => stemToCanvas(stem, field, surface, rotation), zoom,
+    planId => planId === editablePlanId || planId === dragKeyPlan || Boolean(draggablePlanIds?.has(planId))
+      || Boolean(pendingPlanIds?.has(planId)));
+
   return (
     <Group>
+      {[...aggregates.values()].map(aggregate => {
+        const colors = graphicalPlantColors(theme, aggregate.stem.phaseColor, null, aggregate.stem.neutralCrop);
+        const zoomTo = onZoomTo ? (event: Press) => {
+          event.cancelBubble = true;
+          const area = (event.currentTarget as Konva.Group).findOne('.aggregate-bounds');
+          const layer = event.currentTarget.getLayer();
+          if (!area || !layer) return;
+          onZoomTo(aggregateZoomTarget(area.getClientRect({ relativeTo: layer, skipStroke: true })));
+        } : undefined;
+        return <Group key={`aggregate-${aggregate.planId}`} onClick={zoomTo} onTap={zoomTo}
+          data-testid={`individual-aggregate-${aggregate.planId}`} data-count={aggregate.count}>
+          <Rect name="aggregate-bounds" {...aggregate.bounds} listening={false} />
+          <Group {...aggregate.centre} scaleX={1 / zoom} scaleY={1 / zoom}>
+            <Circle radius={12} fill={colors.stem} stroke={theme.palette.common.white} strokeWidth={2}
+              listening={Boolean(onZoomTo)} />
+            <Text x={-12} y={-6} width={24} height={12} text={String(aggregate.count)} fontSize={10}
+              fontStyle="bold" align="center" fill={theme.palette.common.white} listening={false} />
+          </Group>
+        </Group>;
+      })}
       {stems.map(stem => {
+        if (stem.planId !== null && aggregates.has(stem.planId)) return null;
         const stored = stemToCanvas(stem, field, surface, rotation);
         if (!stored) return null;
         const drop = stem.planId !== null && pendingPlanIds?.has(stem.planId) ? dropped[stem.key] : undefined;

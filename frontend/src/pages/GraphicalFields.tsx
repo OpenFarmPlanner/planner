@@ -2305,7 +2305,7 @@ export default function GraphicalFields({
             const footprint = areaObjects.get(parentKey)?.rect;
             const visibleRect = footprint && !geometryPreview ? { ...plantViewport,
               x: plantViewport.x - footprint.x + surface.x, y: plantViewport.y - footprint.y + surface.y } : undefined;
-            return <GraphicalIndividualPlantsLayer field={dimensions} surface={surface}
+            return <GraphicalIndividualPlantsLayer field={dimensions} surface={surface} onZoomTo={zoomToArea}
               rotation={placementRotation} zoom={viewport.scale} stems={stems} visibleRect={visibleRect}
               activeDragKey={movingStem?.key}
               shouldCancelDrag={() => activePinches.current.has(locationId)}

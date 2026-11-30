@@ -251,6 +251,10 @@ selects its bed as before and opens the same kind of toolbar for the layout
 (`GraphicalCropLayoutToolbar`, `useCropLayoutEdit`): length, width and offsets
 in the bed with a live draft and row preview, Save, Cancel and *Remove
 placement*, which keeps the plan's area and rows; the server regenerates rows.
+At low zoom, twelve or more genuine plants of one plan that would sit closer than
+about 6 screen pixels apart are drawn as one marker with their count (#1582);
+clicking it zooms to them. A plan being edited, dragged, saved or with a selected
+plant is always drawn in full, and nothing is stored.
 *Plan bed* in a bed's menu switches to Planting details and zooms the same
 canvas to that bed; *Fit to view* returns to the whole location.
 The bed's context menu offers the same per layout (*Edit layout of …*), which
