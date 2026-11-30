@@ -61,6 +61,7 @@ from farm.services.plant_layouts import (
     LAYOUT_ROWS,
     ROW_DIRECTIONS,
     generate_rows,
+    layout_inside,
 )
 from farm.services.seasonal_harvest import (
     HarvestActualOccurrencePayload,
@@ -97,7 +98,6 @@ LAYOUT_ERRORS = {
         'The rows of a placed layout follow its area; edit the layout or remove its placement.'
     ),
 }
-LAYOUT_TOLERANCE_M = Decimal('0.005')
 
 
 class LayoutRejected(APIException):
@@ -714,9 +714,7 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
     def _check_inside_bed(layout: dict[str, Any], bed: Bed) -> None:
         if not bed.width_m or not bed.length_m:
             raise _layout_error('layout_needs_measured_bed')
-        width = Decimal(str(bed.width_m)) + LAYOUT_TOLERANCE_M
-        length = Decimal(str(bed.length_m)) + LAYOUT_TOLERANCE_M
-        if layout['x_m'] + layout['width_m'] > width or layout['y_m'] + layout['length_m'] > length:
+        if not layout_inside(layout, bed.width_m, bed.length_m):
             raise _layout_error('layout_outside_bed')
 
     def _generate_layout_rows(

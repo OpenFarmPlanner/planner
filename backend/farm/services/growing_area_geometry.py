@@ -508,6 +508,23 @@ class AvailabilityIndex:
             return True
         return parent_id is not None and self.available(parent_kind, parent_id, day)
 
+    def dimensions(self, kind: AreaKind, area_id: int, day: date) -> tuple[float, float] | None:
+        """The recorded ``(width_m, length_m)`` in effect on ``day``, or None when unknown.
+
+        Before the first observation the size is unknown; present values are
+        never read back onto earlier dates (#916).
+        """
+        in_effect = [
+            version for version in self._timelines.get((kind, area_id), [])
+            if version.effective_from <= day
+        ]
+        if not in_effect or in_effect[-1].state != Version.STATE_ACTIVE:
+            return None
+        current = in_effect[-1]
+        if not current.width_m or not current.length_m:
+            return None
+        return current.width_m, current.length_m
+
 
 def geometry_view_date(season: Season | None, today: date | None = None) -> date:
     """The date List, Graphic and Map resolve for a season view.

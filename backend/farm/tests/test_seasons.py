@@ -14,8 +14,10 @@ from rest_framework.exceptions import ValidationError
 
 from farm.models import (
     BatchOperation,
+    Bed,
     Crop,
     EntityRevision,
+    GrowingAreaGeometryVersion,
     NoteAttachment,
     PlantingPlan,
     Project,
@@ -36,6 +38,7 @@ from farm.services.seasons import (
     compute_preview_periods,
     compute_season_period,
     copy_planting_plans,
+    distribute_planting_plans,
     find_due_but_missing_season,
     whole_year_offset_into_period,
 )
@@ -610,6 +613,99 @@ class SeasonCopyServiceTest(ProjectApiTestCase):
             (copied.row_count, copied.row_length_m, copied.in_row_spacing_m, copied.area_usage_sqm),
             (3, Decimal('5'), Decimal('0.3'), Decimal('4')),
         )
+
+    def _placed_plan(self, source: Season) -> tuple[Bed, PlantingPlan]:
+        """A measured 1.2 × 3 m bed since 2020 with a rows layout over its whole area."""
+        bed = Bed.objects.create(
+            name='Reihenbeet', field=self.field, project=self.project, length_m=3, width_m=1.2,
+        )
+        GrowingAreaGeometryVersion.objects.filter(bed=bed).update(effective_from=date(2020, 1, 1))
+        layout = {
+            'kind': 'rows', 'x_m': 0.0, 'y_m': 0.0, 'width_m': 1.2, 'length_m': 3.0,
+            'direction': 'along_length', 'margin_m': None,
+        }
+        plan = PlantingPlan.objects.create(
+            crop=self.crop, bed=bed, project=self.project, season=source,
+            planting_date=date(2026, 4, 1), area_usage_sqm=Decimal('3.6'),
+            row_count=4, row_length_m=Decimal('3'), layout=layout,
+        )
+        return bed, plan
+
+    def _seasons(self) -> tuple[Season, Season]:
+        return (
+            Season.objects.create(
+                project=self.project, start_date=date(2026, 1, 1), end_date=date(2026, 12, 31),
+            ),
+            Season.objects.create(
+                project=self.project, start_date=date(2027, 1, 1), end_date=date(2027, 12, 31),
+            ),
+        )
+
+    def test_copy_keeps_a_crop_layout_that_still_fits_its_bed(self):
+        source, target = self._seasons()
+        _, plan = self._placed_plan(source)
+
+        copy_planting_plans(source_season=source, target_season=target)
+
+        copied = PlantingPlan.objects.get(season=target)
+        self.assertEqual(copied.layout, plan.layout)
+        self.assertEqual((copied.row_count, copied.row_length_m), (4, Decimal('3')))
+
+    def test_copy_unplaces_a_layout_that_no_longer_fits_the_recorded_bed(self):
+        # The bed is recorded narrower from 2027: the copy is not squeezed or
+        # moved, it keeps its quantities without a placement; the source stays.
+        source, target = self._seasons()
+        bed, plan = self._placed_plan(source)
+        GrowingAreaGeometryVersion.objects.create(
+            project=self.project, bed=bed, parent_field=self.field,
+            effective_from=date(2027, 1, 1),
+            origin=GrowingAreaGeometryVersion.ORIGIN_PHYSICAL_CHANGE,
+            length_m=3, width_m=0.8, confirmed_area_sqm=Decimal('2.4'),
+            measurement_basis=GrowingAreaGeometryVersion.BASIS_DIMENSIONS,
+        )
+
+        copy_planting_plans(source_season=source, target_season=target)
+
+        copied = PlantingPlan.objects.get(season=target)
+        self.assertEqual(copied.layout, {})
+        self.assertEqual(
+            (copied.bed_id, copied.row_count, copied.row_length_m, copied.area_usage_sqm),
+            (bed.pk, 4, Decimal('3'), Decimal('3.6')),
+        )
+        plan.refresh_from_db()
+        self.assertEqual(plan.layout['width_m'], 1.2)
+
+    def test_copy_without_its_bed_drops_the_layout(self):
+        source, target = self._seasons()
+        self._placed_plan(source)
+
+        with patch('farm.services.crop_rotation.check_season_copies') as check:
+            conflict = type('Conflict', (), {'is_conflict': True})()
+            check.side_effect = lambda service, pairs: [conflict] * len(pairs)
+            copy_planting_plans(
+                source_season=source, target_season=target, rotation_conflicts='without_bed',
+            )
+
+        copied = PlantingPlan.objects.get(season=target)
+        self.assertEqual((copied.bed_id, copied.layout), (None, {}))
+
+    def test_distributed_copy_keeps_a_fitting_layout(self):
+        source = Season.objects.create(
+            project=self.project, start_date=date(2026, 1, 1), end_date=date(2026, 12, 31),
+        )
+        transition = Season.objects.create(
+            project=self.project, start_date=date(2027, 1, 1), end_date=date(2027, 6, 30),
+        )
+        followup = Season.objects.create(
+            project=self.project, start_date=date(2027, 7, 1), end_date=date(2028, 6, 30),
+        )
+        _, plan = self._placed_plan(source)
+
+        created = distribute_planting_plans(
+            source_season=source, transition_season=transition, followup_season=followup,
+        )
+
+        self.assertEqual([copy.layout for copy in created['transition']], [plan.layout])
 
     def test_copy_shifts_dates_into_the_target_seasons_year(self):
         source = Season.objects.create(project=self.project, start_date=date(2025, 9, 1), end_date=date(2026, 8, 31))
