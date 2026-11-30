@@ -344,3 +344,60 @@ test('plans a bed from its menu: Planting details, zoomed to that bed', async ({
   await page.getByRole('button', { name: 'Alles einpassen' }).click();
   await expect.poll(zoom).toBeLessThan(before * 1.5);
 });
+
+test('draws dense individual plants of a plan as one count at low zoom and zooms in on it', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphic-dense-plants', { loginAsAdmin: true });
+  const year = new Date().getFullYear();
+  const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+    start_date: `${year}-01-01`, end_date: `${year}-12-31`,
+  });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: 'Reihenhof' });
+  const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    name: 'Reihenparzelle', location: location.id, length_m: 30, width_m: 20,
+  });
+  const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+    name: 'Reihenbeet', field: field.id, length_m: 3, width_m: 1.2,
+  });
+  const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+    name: 'Dichtsalat', growth_duration_days: 300, harvest_duration_days: 10,
+  });
+  // 40 plants 5 cm apart: genuine positions, dense at the whole-site zoom.
+  const positions = Array.from({ length: 40 }, (_, index) => ({
+    x_m: (30 + (index % 8) * 5) / 100, y_m: (100 + Math.floor(index / 8) * 5) / 100,
+  }));
+  const plan = await apiRequest<{ id: number }>(page, 'POST', '/planting-plans/', {
+    season: season.id, crop: crop.id, bed: bed.id, planting_date: `${year}-01-02`,
+    placement_mode: 'individual_bed', cultivation_type: 'direct_sowing', individual_positions: positions,
+  });
+
+  await page.clock.setFixedTime(new Date(year, 3, 1, 12));
+  await page.goto('/app/fields-beds');
+  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
+  await page.getByRole('option', { name: 'Reihenhof', exact: true }).click();
+  const groups = (prefix: string) => page.evaluate(start => {
+    const stage = (window as unknown as { Konva?: { stages: Array<{ container(): HTMLElement; find(selector: string): Array<{
+      getAttr(name: string): unknown; getClientRect(): { x: number; y: number; width: number; height: number };
+    }> }> } }).Konva?.stages.find(item => item.container()?.isConnected);
+    if (!stage) return [];
+    const box = stage.container().getBoundingClientRect();
+    return stage.find('Group, Circle').filter(node => String(node.getAttr('data-testid') ?? '').startsWith(start))
+      .map(node => {
+        const rect = node.getClientRect();
+        return { count: node.getAttr('data-count') as number | undefined,
+          x: box.x + rect.x + rect.width / 2, y: box.y + rect.y + rect.height / 2 };
+      });
+  }, prefix);
+
+  await expect.poll(async () => (await groups(`individual-aggregate-${plan.id}`)).map(item => item.count)).toEqual([40]);
+  expect(await groups('individual-stem-')).toHaveLength(0);
+  // The count zooms in on the plants, where they are drawn one by one again; nothing is saved.
+  const [marker] = await groups(`individual-aggregate-${plan.id}`);
+  await page.keyboard.press('Escape');
+  await page.mouse.click(marker.x, marker.y);
+  await expect.poll(async () => (await groups('individual-stem-')).length).toBe(40);
+  expect(await groups(`individual-aggregate-${plan.id}`)).toHaveLength(0);
+  const saved = await apiRequest<{ individual_positions: unknown[] }>(page, 'GET', `/planting-plans/${plan.id}/`);
+  expect(saved.individual_positions).toHaveLength(40);
+});
