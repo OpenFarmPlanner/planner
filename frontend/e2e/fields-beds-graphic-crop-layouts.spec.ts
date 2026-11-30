@@ -55,8 +55,9 @@ test('draws a generated row layout at its spacing in Planting details', async ({
   expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThan(1);
 
   await selectGraphicDisplay(page, 'Kulturen');
-  await expect.poll(async () => (await shapes(page, `crop-layout-row-${plan.id}`)).length).toBe(0);
-  expect(await shapes(page, `crop-layout-region-${plan.id}`)).toHaveLength(1);
+  // The crop modes load their own plans: wait for the simplified region, then check it has no rows.
+  await expect.poll(async () => (await shapes(page, `crop-layout-region-${plan.id}`)).length).toBe(1);
+  expect(await shapes(page, `crop-layout-row-${plan.id}`)).toHaveLength(0);
   await selectGraphicDisplay(page, 'Aufgaben');
   await expect.poll(async () => (await shapes(page, `crop-layout-region-${plan.id}`)).length).toBe(0);
 });
