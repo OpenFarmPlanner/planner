@@ -50,4 +50,15 @@ describe('clampDelta', () => {
     expect(clampDelta(selection, 30, -30)).toEqual({ dx: 10, dy: -10 });
     expect(clampDelta(selection, -30, 3)).toEqual({ dx: -10, dy: 3 });
   });
+
+  it('keeps parcels inside a location boundary that does not start at the origin', () => {
+    const selection = {
+      bounds: { x: 20, y: 10, width: 100, height: 50 },
+      items: [{ id: 1, x: 30, y: 20, width: 20, height: 10 }],
+    };
+    expect(clampDelta(selection, -30, -30)).toEqual({ dx: -10, dy: -10 });
+    expect(clampDelta(selection, 100, 100)).toEqual({ dx: 70, dy: 30 });
+    expect(moveFits(selection, -10, -10)).toBe(true);
+    expect(moveFits(selection, -10.01, 0)).toBe(false);
+  });
 });

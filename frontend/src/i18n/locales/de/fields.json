@@ -214,7 +214,14 @@
       "hint": "Pfeiltasten verschieben um 10 cm, mit Umschalttaste um 1 m.",
       "saved_one": "{{count}} Beet verschoben.",
       "saved_other": "{{count}} Beete verschoben.",
-      "saveError": "Die Positionen konnten nicht gespeichert werden."
+      "saveError": "Die Positionen konnten nicht gespeichert werden.",
+      "parcels": {
+        "label": "Parzellen verschieben",
+        "title_one": "{{count}} Parzelle verschieben",
+        "title_other": "{{count}} Parzellen verschieben",
+        "saved_one": "{{count}} Parzelle verschoben.",
+        "saved_other": "{{count}} Parzellen verschoben."
+      }
     },
     "planCreated": "Anbauplan für „{{bed}}“ angelegt.",
     "openPlan": "Anbauplan öffnen",

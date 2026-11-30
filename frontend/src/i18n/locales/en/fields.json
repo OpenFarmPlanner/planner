@@ -214,7 +214,14 @@
       "hint": "Arrow keys move by 10 cm, with Shift by 1 m.",
       "saved_one": "{{count}} bed moved.",
       "saved_other": "{{count}} beds moved.",
-      "saveError": "The positions could not be saved."
+      "saveError": "The positions could not be saved.",
+      "parcels": {
+        "label": "Move plots",
+        "title_one": "Move {{count}} plot",
+        "title_other": "Move {{count}} plots",
+        "saved_one": "{{count}} plot moved.",
+        "saved_other": "{{count}} plots moved."
+      }
     },
     "planCreated": "Planting plan for “{{bed}}” created.",
     "openPlan": "Open planting plan",
