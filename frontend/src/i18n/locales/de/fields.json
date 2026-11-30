@@ -238,7 +238,7 @@
     },
     "optionalPlanning": {
       "title": "Die grafische Planung ist optional.",
-      "body": "Du kannst deinen gesamten Anbau auch ohne grafische Ansicht planen. Die Grafik hilft dir, Anbauflächen und Kulturen räumlich darzustellen."
+      "body": "Du kannst deinen gesamten Anbau auch ohne grafische Ansicht planen."
     }
   },
   "commands": {

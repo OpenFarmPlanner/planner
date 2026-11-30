@@ -244,7 +244,7 @@
     },
     "optionalPlanning": {
       "title": "La pianificazione grafica è facoltativa.",
-      "body": "Puoi pianificare tutte le tue colture usando solo le tabelle. La vista grafica è un modo facoltativo per rappresentare le aree di coltivazione e collocare le colture."
+      "body": "Puoi pianificare tutte le tue colture usando solo le tabelle."
     }
   },
   "commands": {

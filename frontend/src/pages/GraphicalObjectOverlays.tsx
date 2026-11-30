@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from 'react';
+import { forwardRef, useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from 'react';
 import { Box, Button, IconButton, MenuItem, Paper, Stack, Typography } from '@mui/material';
 import useEventCallback from '@mui/utils/useEventCallback';
 import CloseIcon from '@mui/icons-material/Close';
@@ -631,17 +631,27 @@ export function GraphicalObjectHint({ device, onClose }: {
     }} />;
 }
 
-/** First visit to Graphic: tables alone are enough to plan (#1582). */
-export function GraphicalOptionalPlanningHint({ onClose }: { onClose: () => void }) {
-  const { t } = useTranslation('fields');
-  return <ContextMenuHint compact variant="info" message={t('graphical.optionalPlanning.title')}
-    secondary={t('graphical.optionalPlanning.body')} onClose={onClose} sx={{
-      position: 'absolute', bottom: 52, left: 0, pointerEvents: 'auto',
-      maxWidth: 'min(680px, calc(100% - 112px))',
-      // Short phone landscape keeps the canvas visible; page help has the explanation.
-      '@media (max-height: 500px)': { '& .MuiTypography-caption': { display: 'none' } },
-    }} />;
-}
+/**
+ * First visit to Graphic: tables alone are enough to plan (#1582). Shown in
+ * a row above the drawing area, never over the geometry, legend or
+ * navigation; closing it gives the canvas its space back (#1778).
+ */
+export const GraphicalOptionalPlanningHint = forwardRef<HTMLDivElement, { onClose: () => void }>(
+  function GraphicalOptionalPlanningHint({ onClose }, ref) {
+    const { t } = useTranslation('fields');
+    return (
+      <Box ref={ref} data-testid="graphical-optional-planning"
+        sx={{ px: 1.5, py: 1, borderBottom: '1px solid', borderColor: 'divider', bgcolor: 'background.paper' }}>
+        <ContextMenuHint compact variant="info" message={t('graphical.optionalPlanning.title')}
+          secondary={t('graphical.optionalPlanning.body')} onClose={onClose} sx={{
+            boxShadow: 'none',
+            // Short phone landscape keeps the canvas visible; page help has the explanation.
+            '@media (max-height: 500px)': { '& .MuiTypography-caption': { display: 'none' } },
+          }} />
+      </Box>
+    );
+  },
+);
 
 function PlantCounts({ plant }: { plant: GraphicalIndividualPlant }) {
   const { t } = useTranslation('fields');

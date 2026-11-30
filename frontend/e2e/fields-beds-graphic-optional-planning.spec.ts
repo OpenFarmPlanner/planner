@@ -30,6 +30,12 @@ test('shows the optional-planning note once on the first visit to Graphic', asyn
 
   await page.getByRole('button', { name: 'Grafik', exact: true }).click();
   await expect(optionalNote(page)).toContainText('Du kannst deinen gesamten Anbau auch ohne grafische Ansicht planen.');
+  // Above the drawing area, never over the geometry, legend or navigation (#1778).
+  const canvas = page.locator('.konvajs-content').first();
+  const noteBox = (await optionalNote(page).boundingBox())!;
+  const canvasBefore = (await canvas.boundingBox())!;
+  expect(noteBox.y + noteBox.height).toBeLessThanOrEqual(canvasBefore.y);
+  await expect(optionalNote(page)).not.toBeFocused();
   // The gesture hint waits until this note is gone, so the two never stack.
   await expect(page.getByText(/Rechtsklick auf einen Standort/)).toHaveCount(0);
 
@@ -43,6 +49,8 @@ test('shows the optional-planning note once on the first visit to Graphic', asyn
   await page.keyboard.press('Enter');
   await expect(optionalNote(page)).toHaveCount(0);
   await expect(page.getByText(/Rechtsklick auf einen Standort/)).toBeVisible();
+  // Closing it gives the drawing area its space back.
+  await expect.poll(async () => (await canvas.boundingBox())!.height).toBeGreaterThan(canvasBefore.height);
 
   await page.reload();
   await expectGraphicDisplayMode(page, 'Aufgaben');
@@ -76,6 +84,7 @@ test.describe('on a phone', () => {
     const box = (await note.boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(375);
+    expect(box.y + box.height).toBeLessThanOrEqual((await page.locator('.konvajs-content').first().boundingBox())!.y);
     await test.info().attach('graphic-optional-planning-phone', {
       body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png',
     });

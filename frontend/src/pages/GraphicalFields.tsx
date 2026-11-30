@@ -401,12 +401,30 @@ export default function GraphicalFields({
   const activePinches = useRef(new Set<number>());
   const {
     stageWidth,
-    stageHeight,
+    stageHeight: measuredStageHeight,
     fullscreenLocationId,
     containerRef,
     locationCanvasRefs,
     toggleFullscreen,
   } = useGraphicalStageSize(activeLocationId, !loading && layoutReady && !layoutFailed);
+  // The first-use note sits above the drawing area (#1778): the canvas is that much shorter,
+  // for layout and fit alike, until the note is closed.
+  const [optionalHintHeight, setOptionalHintHeight] = useState(0);
+  const optionalHintObserver = useRef<ResizeObserver | null>(null);
+  const optionalHintRef = useCallback((node: HTMLDivElement | null) => {
+    optionalHintObserver.current?.disconnect();
+    optionalHintObserver.current = null;
+    if (!node) {
+      setOptionalHintHeight(0);
+      return;
+    }
+    const measure = () => setOptionalHintHeight(node.offsetHeight);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    optionalHintObserver.current = new ResizeObserver(measure);
+    optionalHintObserver.current.observe(node);
+  }, []);
+  const stageHeight = Math.max(1, measuredStageHeight - optionalHintHeight);
   useEffect(() => {
     onFullscreenChange?.(fullscreenLocationId !== null);
   }, [fullscreenLocationId, onFullscreenChange]);
@@ -2293,6 +2311,9 @@ export default function GraphicalFields({
                         : undefined,
                   }}
                 >
+                  {optionalPlanningHint.show && locationId === activeLocationId && (
+                    <GraphicalOptionalPlanningHint ref={optionalHintRef} onClose={optionalPlanningHint.close} />
+                  )}
                   {/* Outside the drawing area, so it never covers the selection or its handles (#1776). */}
                   {dimensionEdit?.locationId === locationId && (
                     <GraphicalDimensionToolbar ref={contextToolbarRef}
@@ -2601,9 +2622,7 @@ export default function GraphicalFields({
                     hasCanopies={hasCanopies}
                     scaleIndicator={<GraphicalScaleIndicator scale={viewport.scale} compact={stageWidth < 600}
                       measured={hasMetricGeometry} approximate={hasApproximateGeometry} />}
-                    canvasHint={optionalPlanningHint.show
-                      ? <GraphicalOptionalPlanningHint onClose={optionalPlanningHint.close} />
-                      : device && !objects.selection && (device === 'touch' ? showTouchContextMenuHint : showContextMenuHint) && (
+                    canvasHint={!optionalPlanningHint.show && device && !objects.selection && (device === 'touch' ? showTouchContextMenuHint : showContextMenuHint) && (
                         <GraphicalObjectHint device={device} onClose={device === 'touch' ? closeTouchContextMenuHint : closeContextMenuHint} />
                       )}
                     boundaryWarning={fieldsOutsideBoundary.size > 0 && (

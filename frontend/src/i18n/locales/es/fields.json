@@ -244,7 +244,7 @@
     },
     "optionalPlanning": {
       "title": "La planificación gráfica es opcional.",
-      "body": "Puedes planificar todo tu cultivo solo con las tablas. La vista gráfica es una forma opcional de representar las zonas de cultivo y situar los cultivos."
+      "body": "Puedes planificar todo tu cultivo solo con las tablas."
     }
   },
   "commands": {
