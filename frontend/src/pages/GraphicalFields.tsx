@@ -2227,6 +2227,7 @@ export default function GraphicalFields({
               editablePlanId={(draft || added.length) && !individualPlants.editor.saving && !placingStems
                 ? stemDraft?.planId ?? null : undefined}
               draggablePlanIds={draggableStemPlans}
+              pendingPlanIds={individualPlants.movingPlans}
               captureStems={locationIsEditable && individualPlants.canEdit}
               onDragPreview={(key, point) => {
                 setDraggedStem(point && { location: locationId, key, point });
