@@ -71,6 +71,7 @@ from farm.services.seasons import (
     preceding_season_copy_source,
     restore_season_contents,
     resurrect_season,
+    retain_after_rotation_conflicts,
     season_pattern_for_planning,
     serialize_period_transition,
     synchronize_season_harvest_tasks,
@@ -396,7 +397,11 @@ class SeasonViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.ModelView
             'continuing_count': continuing_count,
             'unconfigured_perennial_count': unconfigured_count,
             # Placed crop layouts (#1582) that no longer fit their bed are copied unplaced.
-            'unplaced_layout_count': keep_fitting_layouts(parcel_rotation.pairs),
+            'unplaced_layout_count': keep_fitting_layouts(retain_after_rotation_conflicts(
+                target_season, parcel_rotation.pairs,
+                rotation_conflicts=options.validated_data['rotation_conflicts'],
+                language_code=resolve_request_language(request),
+            )),
             'source_season_id': source_season.pk,
             'source_season_label': source_season.label,
             'is_preceding_source': source_season == preceding,

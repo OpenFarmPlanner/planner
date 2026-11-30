@@ -712,6 +712,25 @@ class SeasonCopyServiceTest(ProjectApiTestCase):
         plan.refresh_from_db()
         self.assertEqual(plan.layout['width_m'], 1.2)
 
+    def test_copy_preview_layout_count_follows_the_rotation_conflict_policy(self):
+        source, target = self._seasons()
+        self._placed_plan(source)
+        url = f'/openfarmplanner/api/seasons/{target.pk}/copy-preview/'
+        conflict = type(
+            'Conflict', (), {'is_conflict': True, 'status': 'conflict', 'findings': []},
+        )()
+
+        counts = {}
+        for policy in ('skip', 'without_bed'):
+            with patch('farm.services.crop_rotation.check_season_copies') as check:
+                check.side_effect = lambda service, pairs: [conflict] * len(pairs)
+                response = self.client.get(
+                    url, {'source_season_id': source.pk, 'rotation_conflicts': policy},
+                )
+            self.assertEqual(response.status_code, 200, response.data)
+            counts[policy] = response.data['unplaced_layout_count']
+        self.assertEqual(counts, {'skip': 0, 'without_bed': 1})
+
     def test_distributed_copy_keeps_a_fitting_layout(self):
         source = Season.objects.create(
             project=self.project, start_date=date(2026, 1, 1), end_date=date(2026, 12, 31),

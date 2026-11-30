@@ -448,6 +448,40 @@ def _keep_available_area(
     return True
 
 
+def retain_after_rotation_conflicts(
+    target_season: Season,
+    pairs: list[tuple[PlantingPlan, PlantingPlan]],
+    *,
+    rotation_conflicts: str,
+    language_code: str = 'de',
+) -> list[tuple[PlantingPlan, PlantingPlan]]:
+    """The copies a season copy really creates under its rotation-conflict treatment.
+
+    Conflicting copies are dropped (`skip`) or lose their bed (`without_bed`).
+    """
+    if rotation_conflicts == 'keep' or not pairs:
+        return pairs
+    from farm.services.crop_rotation import (
+        COPY_CONFLICTS_WITHOUT_BED,
+        RotationService,
+        check_season_copies,
+    )
+
+    service = RotationService(
+        target_season.project_id, language_code=language_code,
+        region=target_season.project.region or '',
+    )
+    retained = []
+    for pair, result in zip(pairs, check_season_copies(service, pairs), strict=True):
+        copy = pair[1]
+        if not result.is_conflict:
+            retained.append(pair)
+        elif rotation_conflicts == COPY_CONFLICTS_WITHOUT_BED and not copy.individual_bed:
+            copy.bed = None
+            retained.append(pair)
+    return retained
+
+
 def keep_fitting_layouts(pairs: list[tuple[PlantingPlan, PlantingPlan]]) -> int:
     """Copies keep their crop layout only where it still fits unchanged (#1582).
 
@@ -543,27 +577,11 @@ def copy_planting_plans(
     if source_season == predecessor:
         for source, copy in pairs:
             copy.copied_from_plan_id = source.pk
-    new_plans = [copy for _, copy in pairs]
-    if rotation_conflicts != 'keep' and pairs:
-        from farm.services.crop_rotation import (
-            COPY_CONFLICTS_WITHOUT_BED,
-            RotationService,
-            check_season_copies,
-        )
-
-        service = RotationService(
-            target_season.project_id, language_code=language_code,
-            region=target_season.project.region or '',
-        )
-        new_plans = []
-        for (_, copy), result in zip(pairs, check_season_copies(service, pairs), strict=True):
-            if not result.is_conflict:
-                new_plans.append(copy)
-            elif rotation_conflicts == COPY_CONFLICTS_WITHOUT_BED and not copy.individual_bed:
-                copy.bed = None
-                new_plans.append(copy)
-    kept = {id(copy) for copy in new_plans}
-    keep_fitting_layouts([(source, copy) for source, copy in pairs if id(copy) in kept])
+    retained = retain_after_rotation_conflicts(
+        target_season, pairs, rotation_conflicts=rotation_conflicts, language_code=language_code,
+    )
+    keep_fitting_layouts(retained)
+    new_plans = [copy for _, copy in retained]
     created = PlantingPlan.objects.bulk_create(new_plans)
     generate_tasks_for_plans(created)
     return created, skipped_count, continuing_count, unconfigured_count
