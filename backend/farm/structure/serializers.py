@@ -333,6 +333,19 @@ class BulkBedItemSerializer(serializers.Serializer):
     length_m = serializers.FloatField(min_value=0, help_text='Bed length in meters (> 0).')
     width_m = serializers.FloatField(min_value=0, help_text='Bed width in meters (> 0).')
     layout = BulkBedPlacementSerializer(required=False)
+    # Structured site conditions, so a batch can duplicate beds like "Beet duplizieren" does.
+    light_condition = serializers.ChoiceField(
+        choices=Bed._meta.get_field('light_condition').choices, required=False, allow_null=True,
+    )
+    soil_moisture = serializers.ChoiceField(
+        choices=Bed._meta.get_field('soil_moisture').choices, required=False, allow_null=True,
+    )
+    irrigation = serializers.ChoiceField(
+        choices=Bed._meta.get_field('irrigation').choices, required=False, allow_null=True,
+    )
+    soil_type = serializers.ChoiceField(
+        choices=Bed._meta.get_field('soil_type').choices, required=False, allow_null=True,
+    )
 
     def validate(self, attrs: dict) -> dict:
         attrs = super().validate(attrs)

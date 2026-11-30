@@ -1439,7 +1439,12 @@ export interface BulkBedPlacement {
 export interface BulkBedCreatePayload {
   field: number;
   /** Dimensions in meters; both are required and > 0. */
-  beds: Array<{ name: string; length_m: number; width_m: number; layout?: BulkBedPlacement }>;
+  beds: Array<{
+    name: string; length_m: number; width_m: number; layout?: BulkBedPlacement;
+    /** Structured site conditions of a duplicated bed; omitted or null leaves them inherited. */
+    light_condition?: Bed['light_condition']; soil_moisture?: Bed['soil_moisture'];
+    irrigation?: Bed['irrigation']; soil_type?: Bed['soil_type'];
+  }>;
 }
 
 export interface FieldDuplicatePayload {

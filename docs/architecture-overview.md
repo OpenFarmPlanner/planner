@@ -344,6 +344,13 @@ count; whole parcels win over their beds, and beds of several parcels are
 refused with a notice instead of being split. A box replaces an unmoved
 selection, adds to it with Shift or Ctrl/⌘, never replaces a moved draft and
 writes nothing (`pickBoxedAreas`).
+Ctrl/⌘+D, with the focus on the canvas, duplicates the move selection, else the
+multi-selection, else the selected area, with the existing operations: one bed
+in place, one parcel through its duplicate dialog, and several beds of one
+parcel in one undoable `beds/bulk-create` batch that copies dimensions and
+site conditions and selects the copies. Several parcels, beds of several
+parcels and beds without both dimensions are refused with a notice; a moved
+draft and a held key duplicate nothing.
 
 Removing the selected plant or plants (trash, the last context-menu action,
 the bar, or Delete) opens one confirmation that groups them by plan with

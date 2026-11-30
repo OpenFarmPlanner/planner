@@ -425,6 +425,10 @@ class BedViewSet(
                         name=entry['name'],
                         length_m=entry['length_m'],
                         width_m=entry['width_m'],
+                        light_condition=entry.get('light_condition'),
+                        soil_moisture=entry.get('soil_moisture'),
+                        irrigation=entry.get('irrigation'),
+                        soil_type=entry.get('soil_type'),
                     )
                     layout = None
                     if 'layout' in entry:

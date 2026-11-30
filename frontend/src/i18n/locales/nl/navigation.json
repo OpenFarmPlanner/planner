@@ -396,7 +396,8 @@
         "toggleGraphicalEdit": "Grafisch bewerken in- of uitschakelen",
         "selectAllOfKind": "Alle teeltoppervlakken van hetzelfde soort in de grafiek selecteren (Shift- of Ctrl-klik vult de selectie aan)",
         "moveSelection": "Geselecteerde bedden of percelen verplaatsen in „Grafische weergave bewerken” (met Shift 1 m)",
-        "selectionBox": "In „Grafische weergave bewerken” met Shift ingedrukt een kader vanuit een lege plek trekken om bedden of percelen te selecteren"
+        "selectionBox": "In „Grafische weergave bewerken” met Shift ingedrukt een kader vanuit een lege plek trekken om bedden of percelen te selecteren",
+        "duplicateSelection": "Geselecteerde teeltoppervlakken in de grafiek dupliceren"
       },
       "plans": {
         "title": "Teeltplan",

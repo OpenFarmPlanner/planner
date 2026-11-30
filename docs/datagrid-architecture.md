@@ -906,7 +906,9 @@ names are unique per field in the backend).
   `POST /api/beds/bulk-create/` (`BedViewSet.bulk_create`). The session-only
   endpoint saves up to 200 beds with their `BedLayout` rows in one transaction
   and records their revisions. `runs_across_parcel` tells the Graphic how to
-  orient the stored dimensions. Undo uses the signed response token and
+  orient the stored dimensions. Optional per-bed site conditions
+  (`light_condition`, `soil_moisture`, `irrigation`, `soil_type`) let Graphic's
+  Ctrl/⌘+D duplicate several beds in one batch. Undo uses the signed response token and
   removes the batch in one transaction if its beds and layouts are unchanged
   and none of the beds has a planting plan.
 - **"Parzelle duplizieren" (field row, desktop and mobile)** opens

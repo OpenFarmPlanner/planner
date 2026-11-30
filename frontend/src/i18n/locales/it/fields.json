@@ -281,6 +281,11 @@
     "selectionBox": {
       "tool": "Seleziona con un riquadro",
       "mixedParents": "Le aiuole di appezzamenti diversi non si possono spostare insieme."
+    },
+    "duplicateSelection": {
+      "parcelsOneByOne": "Gli appezzamenti si possono duplicare solo uno alla volta.",
+      "mixedParents": "Le aiuole di appezzamenti diversi non si possono duplicare insieme.",
+      "unmeasured": "Le aiuole senza lunghezza e larghezza si possono duplicare solo una alla volta."
     }
   },
   "commands": {

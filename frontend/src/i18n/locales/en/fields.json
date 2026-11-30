@@ -271,6 +271,11 @@
     "selectionBox": {
       "tool": "Select with a box",
       "mixedParents": "Beds of different plots can't be moved together."
+    },
+    "duplicateSelection": {
+      "parcelsOneByOne": "Plots can only be duplicated one at a time.",
+      "mixedParents": "Beds of different plots can't be duplicated together.",
+      "unmeasured": "Beds without length and width can only be duplicated one at a time."
     }
   },
   "commands": {

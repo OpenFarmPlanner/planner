@@ -271,6 +271,11 @@
     "selectionBox": {
       "tool": "Mit Rahmen auswählen",
       "mixedParents": "Beete verschiedener Parzellen lassen sich nicht gemeinsam verschieben."
+    },
+    "duplicateSelection": {
+      "parcelsOneByOne": "Parzellen lassen sich nur einzeln duplizieren.",
+      "mixedParents": "Beete verschiedener Parzellen lassen sich nicht gemeinsam duplizieren.",
+      "unmeasured": "Beete ohne Länge und Breite lassen sich nur einzeln duplizieren."
     }
   },
   "commands": {
