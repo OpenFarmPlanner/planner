@@ -42,6 +42,8 @@ import {
 import { isTypingInEditableElement, useKeyboardShortcuts } from "../hooks/useKeyboardShortcuts";
 import { useTranslation } from "../i18n";
 import { GraphicalCropLayouts, type CropLayoutEntry } from "./GraphicalCropLayouts";
+import { GraphicalCropLayoutToolbar } from "./GraphicalCropLayoutToolbar";
+import { cropLayoutRect, useCropLayoutEdit } from "./useCropLayoutEdit";
 import {
   GraphicalObjectHint, GraphicalObjectOverlays, GraphicalOptionalPlanningHint, type GraphicalAreaObject, type GraphicalObject,
 } from "./GraphicalObjectOverlays";
@@ -364,6 +366,27 @@ export default function GraphicalFields({
     }
     return result;
   }, [cropReference, individualSeason, layoutSourcePlans]);
+  const cropLayout = useCropLayoutEdit(() => (loadLocationPlans ? locationPlans : layoutPlanRequest).refresh());
+  // Layouts are edited in Planting details outside Edit graphic; leaving either closes the toolbar.
+  const cropLayoutScope = `${displayMode}:${interactionMode}:${activeLocationId}:${activeSeasonId}`;
+  const [shownCropLayoutScope, setShownCropLayoutScope] = useState(cropLayoutScope);
+  if (shownCropLayoutScope !== cropLayoutScope) {
+    setShownCropLayoutScope(cropLayoutScope);
+    if (cropLayout.edit) cropLayout.close();
+  }
+  /** A click or tap on a placed layout in Planting details opens it for editing (#1582). */
+  const selectCropLayout = (target: Konva.Node, locationId: number) => {
+    const planId = target.getAttr('data-crop-layout-plan');
+    if (typeof planId !== 'number' || displayMode !== 'areas' || globalEditMode) return;
+    for (const [bedId, entries] of cropLayoutsByBed) {
+      const entry = entries.find(item => item.plan.id === planId);
+      const bed = entry && beds.find(item => item.id === bedId);
+      if (entry && bed) {
+        cropLayout.start(entry.plan, { widthM: Number(bed.width_m), lengthM: Number(bed.length_m) }, locationId);
+        return;
+      }
+    }
+  };
   const openTasksByBed = useMemo(() => new Map(Array.from(bedTasks.tasksByBed,
     ([id, tasks]) => [id, orderBedTasks(tasks.filter(isOpenTask))])), [bedTasks.tasksByBed]);
   const { today, upcomingEnd } = bedTaskDateBounds(new Date());
@@ -2338,6 +2361,13 @@ export default function GraphicalFields({
                     <GraphicalOptionalPlanningHint ref={optionalHintRef} onClose={optionalPlanningHint.close} />
                   )}
                   {/* Outside the drawing area, so it never covers the selection or its handles (#1776). */}
+                  {cropLayout.edit?.locationId === locationId && !dimensionEdit && (
+                    <GraphicalCropLayoutToolbar ref={contextToolbarRef} key={`crop-layout-${cropLayout.edit.plan.id}`}
+                      edit={cropLayout.edit} saving={cropLayout.saving} error={cropLayout.error}
+                      problem={cropLayout.problem} onChange={cropLayout.change}
+                      onSave={() => { void cropLayout.save(); }} onRemove={() => { void cropLayout.remove(); }}
+                      onCancel={cropLayout.close} onEscape={cropLayout.escape} />
+                  )}
                   {dimensionEdit?.locationId === locationId && (
                     <GraphicalDimensionToolbar ref={contextToolbarRef}
                       key={`dimensions-${dimensionEdit.kind}-${dimensionEdit.id}`}
@@ -2436,8 +2466,8 @@ export default function GraphicalFields({
                       objects.cancelPress();
                       objects.clearHover();
                     }}
-                    onClick={objects.releaseStage}
-                    onTap={objects.releaseStage}
+                    onClick={(event) => { selectCropLayout(event.target, locationId); objects.releaseStage(event); }}
+                    onTap={(event) => { selectCropLayout(event.target, locationId); objects.releaseStage(event); }}
                     onContextMenu={objects.contextStage}
                     onWheel={(event) => handleStageWheel(locationId, event)}
                     onDblTap={() => {
@@ -2570,7 +2600,11 @@ export default function GraphicalFields({
                                       <GraphicalCropLayouts entries={cropLayoutsByBed.get(bedVm.id) ?? []} bed={bed}
                                         surface={{ x: 0, y: 0, width: bedVm.width, height: bedVm.height }}
                                         rotation={bedVm.placementRotation} detailed={displayMode === 'areas'}
-                                        scale={viewport.scale} />
+                                        scale={viewport.scale}
+                                        selected={cropLayout.edit && {
+                                          planId: cropLayout.edit.plan.id, rect: cropLayoutRect(cropLayout.edit.values),
+                                        }}
+                                        objectKey={displayMode === 'areas' ? graphicalObjectKey('bed', bedVm.id) : undefined} />
                                     )}
                                     {visibility.showBedLabels && <GraphicalBedLabels bed={bedVm} scale={viewport.scale}
                                       mode={shownMode} detailedArea={visibility.showDetailedBedLabels}

@@ -242,6 +242,16 @@
       "saveError": "Non è stato possibile salvare le misure.",
       "handles": "Trascina le maniglie su angoli e bordi oppure inserisci le misure."
     },
+    "cropLayout": {
+      "title": "Disposizione di «{{name}}»",
+      "offsetAlong": "Distanza in lunghezza (m)",
+      "offsetAcross": "Distanza in larghezza (m)",
+      "remove": "Rimuovi posizionamento",
+      "saved": "Disposizione di «{{name}}» salvata.",
+      "removed": "Posizionamento di «{{name}}» rimosso. Superficie e file restano.",
+      "saveError": "Impossibile salvare la disposizione.",
+      "outside": "La disposizione deve trovarsi nell’aiuola."
+    },
     "optionalPlanning": {
       "title": "La pianificazione grafica è facoltativa.",
       "body": "Puoi pianificare tutte le tue colture usando solo le tabelle."
