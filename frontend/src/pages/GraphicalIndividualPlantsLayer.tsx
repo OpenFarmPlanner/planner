@@ -30,7 +30,6 @@ export interface CanvasStem extends StemCoordinates {
 
 type Press = KonvaEventObject<MouseEvent | TouchEvent>;
 
-
 const setCursor = (event: KonvaEventObject<MouseEvent>, cursor: string) => {
   const container = event.target.getStage()?.container();
   if (container) container.style.cursor = cursor;
@@ -119,7 +118,13 @@ export function GraphicalIndividualPlantsLayer({
           event.cancelBubble = true;
           const area = (event.currentTarget as Konva.Group).findOne('.aggregate-bounds');
           const layer = event.currentTarget.getLayer();
-          if (area && layer) onZoomTo(area.getClientRect({ relativeTo: layer, skipStroke: true }));
+          if (!area || !layer) return;
+          const rect = area.getClientRect({ relativeTo: layer, skipStroke: true });
+          // A single straight row has no extent across; give it one so the zoom target is valid.
+          const minExtent = Math.max(1, Math.max(rect.width, rect.height) / 4);
+          const width = Math.max(rect.width, minExtent);
+          const height = Math.max(rect.height, minExtent);
+          onZoomTo({ x: rect.x - (width - rect.width) / 2, y: rect.y - (height - rect.height) / 2, width, height });
         } : undefined;
         return <Group key={`aggregate-${aggregate.planId}`} onClick={zoomTo} onTap={zoomTo}
           data-testid={`individual-aggregate-${aggregate.planId}`} data-count={aggregate.count}>
