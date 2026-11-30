@@ -254,6 +254,17 @@ test('moves several beds together with the arrow keys in Edit graphic and saves 
   await page.keyboard.press('Escape');
   await expect(toolbar).toHaveCount(0);
   await expect.poll(async () => Math.abs((await position(beds[2].id)).x - third.x)).toBeLessThan(0.5);
+
+  // A plain click while the draft has moved keeps the draft and its toolbar.
+  await shiftClick(beds[2].id);
+  await page.keyboard.press('ArrowLeft');
+  await expect(toolbar.getByRole('button', { name: 'Speichern' })).toBeEnabled();
+  const other = await position(beds[0].id);
+  await page.mouse.click(other.x, other.y);
+  await expect(toolbar).toContainText('1 Beet verschieben');
+  await expect(toolbar.getByRole('button', { name: 'Speichern' })).toBeEnabled();
+  await page.keyboard.press('Escape');
+  await expect(toolbar).toHaveCount(0);
 });
 
 test('creates a planting plan for the exact bed from its Graphic menu without leaving Graphic', async ({ page, request }) => {
