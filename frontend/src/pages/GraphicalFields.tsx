@@ -45,6 +45,7 @@ import { useTranslation } from "../i18n";
 import { GraphicalCropLayouts, type CropLayoutEntry } from "./GraphicalCropLayouts";
 import { GraphicalCropLayoutToolbar } from "./GraphicalCropLayoutToolbar";
 import OpenWithIcon from "@mui/icons-material/OpenWith";
+import { isPrimaryModifierOnly } from "../utils/platform";
 import SpaceDashboardOutlinedIcon from "@mui/icons-material/SpaceDashboardOutlined";
 import { cropLayoutRect, useCropLayoutEdit } from "./useCropLayoutEdit";
 import {
@@ -867,6 +868,27 @@ export default function GraphicalFields({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [areaRemoval, currentAreaSelection.keys.length, currentAreaSelection.mode, selectionScope]);
+  // Ctrl/Cmd+A selects the areas of one kind at the active location (#1779): the kind of the
+  // current selection, else of the selected object, else beds. Only from the canvas, never
+  // from a text field or dialog, where the browser's own select-all stays.
+  useEffect(() => {
+    if (!selectAreas) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== 'a' || !isPrimaryModifierOnly(event)) return;
+      const target = event.target as HTMLElement | null;
+      if (!target || !activeCanvasRef.current?.contains(target)
+        || target.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]')) return;
+      const reference = currentAreaSelection.keys[0] ?? objects.selection ?? 'bed:';
+      const kind = reference.split(':')[0];
+      const keys = [...areaObjects.keys()].filter(key => key.startsWith(`${kind}:`));
+      if (!keys.length) return;
+      event.preventDefault();
+      clearPlantSelection();
+      setAreaSelection({ scope: selectionScope, keys, mode: false });
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
   const closeObjectOverlays = objects.close;
   // A duplicate is placed beside the existing areas, never over them; selecting
   // it once the layout has reloaded shows where it went (#1637).

@@ -29,7 +29,7 @@ import { resolveSeasonDateLocale } from '../seasons/formatSeasonDate';
 import type { useBedTasks } from '../components/tasks/useBedTasks';
 import type { Rect } from './graphicalLayoutUtils';
 import { projectViewportRect, type ViewportState } from './graphicalViewport';
-import { graphicalObjectKey, type GraphicalObjectInteraction } from './useGraphicalObjectInteraction';
+import { graphicalObjectKey, isAdditiveClick, type GraphicalObjectInteraction } from './useGraphicalObjectInteraction';
 import type { BedCultivationEntry, CropReference } from './graphicalCultivation';
 import { formatCropOccupation } from './graphicalCropTimeLabels';
 import { getGraphicalPortalContainer } from './useGraphicalStageSize';
@@ -429,12 +429,12 @@ export function GraphicalObjectOverlays({
               }
               if (event.detail !== 0 && visibleLabel) return;
               if (object.type === 'plant' && plantMultiSelect
-                && (plantMultiSelect.active || event.shiftKey || plantMultiSelect.selected.size > 0)) {
+                && (plantMultiSelect.active || isAdditiveClick(event) || plantMultiSelect.selected.size > 0)) {
                 plantMultiSelect.toggle(object.key);
                 return;
               }
               if (object.type !== 'plant' && areaMultiSelect && !visibleLabel
-                && (areaMultiSelect.active || event.shiftKey || areaMultiSelect.selected.size > 0)) {
+                && (areaMultiSelect.active || isAdditiveClick(event) || areaMultiSelect.selected.size > 0)) {
                 areaMultiSelect.toggle(object.key);
                 return;
               }

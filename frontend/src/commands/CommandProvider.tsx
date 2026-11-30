@@ -86,6 +86,7 @@ const PAGE_SHORTCUT_HELP_GROUPS: PageShortcutHelpGroup[] = [
       { labelKey: 'commandPalette.allPageShortcuts.areas.showList', shortcutHint: 'L' },
       { labelKey: 'commandPalette.allPageShortcuts.areas.showGraphical', shortcutHint: 'G' },
       { labelKey: 'commandPalette.allPageShortcuts.areas.toggleGraphicalEdit', shortcutHint: 'Alt+E' },
+      { labelKey: 'commandPalette.allPageShortcuts.areas.selectAllOfKind', shortcutHint: 'Ctrl+A' },
     ],
   },
   {

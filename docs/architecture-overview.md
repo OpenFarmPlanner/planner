@@ -311,13 +311,17 @@ positions" and a trash action. Deep links to a plan open that inspector, or
 the position editor when no plant is positioned yet. The editor keeps the
 per-plant list ("Plant 1") behind a collapsed disclosure.
 
-Shift+click adds or removes a plant from a multi-selection; "Select
+Shift+click, or Ctrl/⌘+click on the canvas (#1779), adds or removes a plant
+or growing area from a multi-selection; "Select
 several" in the inspector starts the same selection for touch and keyboard,
 where taps and Enter then toggle plants. Selected markers stay highlighted,
 a compact on-canvas bar shows the count with remove and clear actions, and
 Escape clears it. The selection never broadens through the hierarchy and
 drops plants that are no longer shown. Shift keeps its snapping-bypass
 meaning while placing or dragging, where no selection is possible.
+Ctrl/⌘+A, with the focus on the canvas, selects the growing areas of one kind at
+the active location: the kind of the current selection, else of the selected
+object, else beds. In text fields and dialogs the browser's own select-all stays.
 
 Removing the selected plant or plants (trash, the last context-menu action,
 the bar, or Delete) opens one confirmation that groups them by plan with
