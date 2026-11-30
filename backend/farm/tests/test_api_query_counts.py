@@ -842,6 +842,29 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             {row['id']: row['crop_display_color'] for row in rows if row['id'] in colors}, colors,
         )
 
+    def test_planting_plans_list_draws_row_layouts_from_the_shared_index(self):
+        """Rows layouts (#1582) resolve their inherited spacings without per-row queries."""
+        url = '/openfarmplanner/api/planting-plans/'
+        sorten = [crop for crop in self.crops if crop.variety]
+        for crop in sorten:
+            Crop.objects.create(
+                name=crop.name, variety='', crop_species=crop.crop_species, project=self.project,
+                distance_within_row_m=0.05, row_spacing_m=0.25,
+            )
+        Crop.objects.filter(pk__in=[crop.pk for crop in self.crops if not crop.variety]).update(
+            distance_within_row_m=0.05, row_spacing_m=0.25,
+        )
+        layout = {'kind': 'rows', 'x_m': 0, 'y_m': 0, 'width_m': 1, 'length_m': 2,
+                  'direction': 'along_length', 'margin_m': None}
+        PlantingPlan.objects.filter(project=self.project).update(
+            layout=layout, row_count=4, row_length_m=2,
+        )
+        with self.assertNumQueries(17):
+            response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        spacings = {str(row['layout_spacing']) for row in response.data['results']}
+        self.assertEqual(spacings, {str({'in_row_m': 0.05, 'row_m': 0.25})})
+
     def test_planting_plans_list_query_count_with_perennial_plans(self):
         """Perennial plans resolve life cycle, standing time and the suggested
         removal date from the shared crop index, never per row."""

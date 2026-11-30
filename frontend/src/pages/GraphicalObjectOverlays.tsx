@@ -641,13 +641,14 @@ export const GraphicalOptionalPlanningHint = forwardRef<HTMLDivElement, { onClos
     const { t } = useTranslation('fields');
     return (
       <Box ref={ref} data-testid="graphical-optional-planning"
-        sx={{ px: 1.5, py: 1, borderBottom: '1px solid', borderColor: 'divider', bgcolor: 'background.paper' }}>
+        sx={{
+          px: 1.5, py: 1, borderBottom: '1px solid', borderColor: 'divider', bgcolor: 'background.paper',
+          // Short phone landscape leaves no room beside the canvas tools: the note waits for a
+          // taller view (it stays unread), and page help has the explanation meanwhile.
+          '@media (max-height: 500px)': { display: 'none' },
+        }}>
         <ContextMenuHint compact variant="info" message={t('graphical.optionalPlanning.title')}
-          secondary={t('graphical.optionalPlanning.body')} onClose={onClose} sx={{
-            boxShadow: 'none',
-            // Short phone landscape keeps the canvas visible; page help has the explanation.
-            '@media (max-height: 500px)': { '& .MuiTypography-caption': { display: 'none' } },
-          }} />
+          secondary={t('graphical.optionalPlanning.body')} onClose={onClose} sx={{ boxShadow: 'none' }} />
       </Box>
     );
   },

@@ -395,6 +395,22 @@ erDiagram
   estimate (`area_estimate_plants_count`). The frontend preview
   (`planting-plans/explicitRows.ts`) is pinned to the service by
   `tests/fixtures/explicit_rows.json`.
+  An area plan in a measured bed may also carry an optional graphical
+  `layout` (#1582): `kind` `area` (a placed sub-area) or `rows` (generated
+  rows), a rectangle in metres in the bed frame of individual plants (`x_m`
+  and `width_m` across the bed width, `y_m` and `length_m` along its length),
+  and for rows their `direction` (`along_length`, the default, or
+  `across_width`) and `margin_m`. The footprint sets `area_usage_sqm`; a
+  placed area keeps the area estimate. Generated rows put the outer plant
+  centres at least the margin from the edge, without a margin half a spacing
+  (#961's rule), and store `row_count` and `row_length_m` = plants per row ×
+  in-row spacing, so the plant count still comes from `plants_in_rows()`
+  (`farm/services/plant_layouts.py`, frontend twin
+  `planting-plans/plantLayouts.ts`, pinned by `tests/fixtures/plant_layouts.json`).
+  `row_length_m` therefore has millimetre precision. While placed, a plan's
+  bed and numeric rows follow the layout and changed spacings regenerate its
+  rows; `layout: null` removes the placement and keeps the numeric rows and
+  area. Rejections answer `{code, detail}` with a `layout_*` code.
   Graphic placement resolves the deepest containing measured area from the
   stem centre. One placement operation groups compatible stems by parent and
   records their plans atomically. A deliberate cross-parent drag transfers the
