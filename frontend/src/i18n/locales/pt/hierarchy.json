@@ -485,6 +485,7 @@
     "findings": {
       "geometry_capacity_exceeded": "As séries ocupam aqui até {{used}} m², mas a área teria apenas {{area}} m².",
       "geometry_positions_outside": "Algumas plantas individuais ficariam fora das novas medidas.",
+      "geometry_layouts_outside": "Algumas disposições de culturas ficariam fora das novas medidas.",
       "geometry_children_exceed_area": "As áreas que contém somam {{children}} m², mas teria apenas {{area}} m².",
       "geometry_relocation_unsupported": "Ainda não é possível mudar para outra área de cultivo.",
       "geometry_parent_invalid": "A área superior escolhida já não existe.",

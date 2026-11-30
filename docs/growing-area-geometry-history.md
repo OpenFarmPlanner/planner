@@ -24,6 +24,7 @@ Delivery of [#1634](https://github.com/OpenFarmPlanner/planner/issues/1634) foll
 - **Checks.** The preview checks the affected interval up to the next version. Correcting a first legacy observation also checks the earlier plans, which keep using it. Blocking conflicts:
   - firm bed occupancy above the new area (the existing succession rules);
   - stem positions outside the new dimensions;
+  - placed crop layouts (#1582) of the bed outside its new width or length (`geometry_layouts_outside`);
   - used children whose dated areas no longer fit;
   - a missing parent.
   Warnings report unknown capacity, unused children that no longer fit and a later version that stays in force. Plans' areas, counts, harvests and references are never changed.

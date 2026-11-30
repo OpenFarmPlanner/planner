@@ -485,6 +485,7 @@
     "findings": {
       "geometry_capacity_exceeded": "Les séries occupent ici jusqu’à {{used}} m², mais la surface n’aurait que {{area}} m².",
       "geometry_positions_outside": "Des plantes individuelles se trouveraient en dehors des nouvelles dimensions.",
+      "geometry_layouts_outside": "Des dispositions de cultures se trouveraient en dehors des nouvelles dimensions.",
       "geometry_children_exceed_area": "Les surfaces qu’elle contient totalisent {{children}} m², mais elle n’aurait que {{area}} m².",
       "geometry_relocation_unsupported": "Le déplacement vers une autre surface de culture n’est pas encore possible.",
       "geometry_parent_invalid": "La surface parente choisie n’existe plus.",

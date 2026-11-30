@@ -91,6 +91,23 @@ class PhysicalChangeTest(GeometryChangeTestCase):
         self.assertNotIn('_request_hash', confirmed.data)
         self.assertTrue(batch.revisions.filter(entity_type='bed', object_id=self.bed.pk).exists())
 
+    def test_a_bed_cannot_shrink_below_a_placed_crop_layout(self):
+        # #1582: a placed layout must still lie inside the new measurements.
+        placed = self.plan(date(NEXT_YEAR - 1, 12, 1), date(NEXT_YEAR, 3, 1), '1')
+        placed.layout = {'kind': 'area', 'x_m': 0.0, 'y_m': 8.0, 'width_m': 0.5, 'length_m': 2.0}
+        placed.save(update_fields=['layout'])
+
+        shorter = self.preview(length_m=9.5)
+        self.assertFalse(shorter.data['can_confirm'])
+        self.assertIn(
+            {'code': 'geometry_layouts_outside', 'plans': [placed.pk]}, shorter.data['conflicts'],
+        )
+        # Wider, or shorter but still holding the layout, stays possible.
+        self.assertTrue(self.preview(width_m=1.5).data['can_confirm'])
+        narrower = self.preview(length_m=10.0, width_m=0.6)
+        codes = [conflict['code'] for conflict in narrower.data['conflicts']]
+        self.assertNotIn('geometry_layouts_outside', codes)
+
     def test_a_smaller_area_conflicts_with_a_continuing_plan(self):
         self.plan(date(NEXT_YEAR - 1, 12, 1), date(NEXT_YEAR, 3, 1), '8')
         preview = self.preview(width_m=0.5)
