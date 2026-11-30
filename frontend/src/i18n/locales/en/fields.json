@@ -267,6 +267,10 @@
     "optionalPlanning": {
       "title": "Graphical planning is optional.",
       "body": "You can plan your entire cultivation using the tables alone."
+    },
+    "selectionBox": {
+      "tool": "Select with a box",
+      "mixedParents": "Beds of different plots can't be moved together."
     }
   },
   "commands": {

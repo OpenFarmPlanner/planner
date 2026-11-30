@@ -84,6 +84,29 @@ export function useGraphicalMoveSelection() {
     return true;
   };
 
+  /**
+   * Selects several areas at once, as a selection box does. Added to a selection of the same kind
+   * and parent, they must fit at its current delta; otherwise they replace an unmoved selection.
+   * A moved draft is never replaced, and false is returned.
+   */
+  const select = (
+    target: Omit<MoveSelection, 'items' | 'dx' | 'dy'>, items: MoveSelectionItem[], additive = true,
+  ): boolean => {
+    if (!items.length) return false;
+    const compatible = selection && selection.locationId === target.locationId && selection.kind === target.kind
+      && selection.parentId === target.parentId;
+    if (compatible && (additive || selection.dx || selection.dy)) {
+      const added = items.filter(item => !selection.items.some(current => current.id === item.id));
+      const merged = [...selection.items, ...added];
+      if (!moveFits({ bounds: selection.bounds, items: merged }, selection.dx, selection.dy)) return false;
+      setSelection({ ...selection, items: merged });
+      return true;
+    }
+    if (selection && (selection.dx || selection.dy)) return false;
+    setSelection({ ...target, items, dx: 0, dy: 0 });
+    return true;
+  };
+
   /** Moves the draft by a stored delta; a step that would leave the parent is refused as a whole. */
   const nudge = (dx: number, dy: number): boolean => {
     if (!selection || !moveFits(selection, selection.dx + dx, selection.dy + dy)) return false;
@@ -102,5 +125,35 @@ export function useGraphicalMoveSelection() {
   const clear = () => setSelection(null);
   const moved = Boolean(selection && (selection.dx || selection.dy));
 
-  return { selection, moved, toggle, nudge, moveTo, clear };
+  return { selection, moved, toggle, select, nudge, moveTo, clear };
+}
+
+/** A growing area that a selection box may pick, with its drawn rectangle. */
+export interface BoxableArea {
+  kind: MoveSelection['kind'];
+  id: number;
+  /** The parcel of a bed, or the location of a parcel. */
+  parentId: number;
+  rect: { x: number; y: number; width: number; height: number };
+}
+
+export type BoxedAreas =
+  | { kind: MoveSelection['kind']; parentId: number; ids: number[] }
+  | { kind: 'bed'; mixedParents: true };
+
+/**
+ * The areas a selection box picks (#1779): only fully contained footprints. Whole parcels win
+ * over their beds, since moving a parcel moves its beds; beds of several parcels cannot be
+ * moved as one batch and are refused instead of being split silently.
+ */
+export function pickBoxedAreas(box: BoxableArea['rect'], areas: readonly BoxableArea[]): BoxedAreas | null {
+  const tolerance = 1e-6;
+  const inside = areas.filter(({ rect }) => rect.x >= box.x - tolerance && rect.y >= box.y - tolerance
+    && rect.x + rect.width <= box.x + box.width + tolerance && rect.y + rect.height <= box.y + box.height + tolerance);
+  const fields = inside.filter(area => area.kind === 'field');
+  const picked = fields.length ? fields : inside.filter(area => area.kind === 'bed');
+  if (!picked.length) return null;
+  const parents = new Set(picked.map(area => area.parentId));
+  if (parents.size > 1) return picked[0].kind === 'bed' ? { kind: 'bed', mixedParents: true } : null;
+  return { kind: picked[0].kind, parentId: picked[0].parentId, ids: picked.map(area => area.id) };
 }

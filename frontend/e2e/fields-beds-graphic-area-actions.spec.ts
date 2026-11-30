@@ -319,6 +319,70 @@ test('moves several parcels together in Edit graphic and saves them at once', as
   await expect(toolbar).toHaveCount(0);
 });
 
+/** The drawn rectangle of a canvas node in page coordinates. */
+async function screenRect(page: Page, testId: string) {
+  return page.evaluate(id => {
+    const stage = (window as unknown as { Konva?: { stages: import('konva/lib/Stage').Stage[] } }).Konva?.stages
+      .find(item => item.container()?.isConnected);
+    const node = stage?.findOne((item: { getAttr: (name: string) => unknown }) => item.getAttr('data-testid') === id);
+    if (!stage || !node) throw new Error(`No canvas node ${id}`);
+    const rect = node.getClientRect();
+    const container = stage.container().getBoundingClientRect();
+    return { x: container.x + rect.x, y: container.y + rect.y, width: rect.width, height: rect.height };
+  }, testId);
+}
+
+test('selects beds or whole parcels with a selection box in Edit graphic', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphic-area-selection-box', { loginAsAdmin: true });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: LOCATION });
+  const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    name: PARCEL, location: location.id, length_m: 20, width_m: 10,
+  });
+  const beds = [];
+  for (const name of ['Beet Nord', 'Beet Mitte', 'Beet Süd']) {
+    beds.push(await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+      name, field: field.id, length_m: 5, width_m: 1.2,
+    }));
+  }
+  await openGraphic(page, location.id);
+  await toggleGraphicEdit(page);
+  await canvasInteractionPoint(page, `bed-rect-${beds[0].id}`);
+  const rects = (await Promise.all(beds.map(bed => screenRect(page, `bed-rect-${bed.id}`))))
+    .sort((a, b) => a.y - b.y);
+  const left = Math.min(...rects.map(rect => rect.x)) - 8;
+  const right = Math.max(...rects.map(rect => rect.x + rect.width)) + 8;
+  const drag = async (from: { x: number; y: number }, to: { x: number; y: number }) => {
+    // The closing tool menu keeps its backdrop over the canvas for its transition.
+    await expect.poll(() => page.evaluate(point => document.elementFromPoint(point.x, point.y)?.tagName, from))
+      .toBe('CANVAS');
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 5 });
+    await page.mouse.up();
+  };
+  const writes: string[] = [];
+  page.on('request', item => { if (item.url().includes('/layouts/') && item.method() !== 'GET') writes.push(item.method()); });
+
+  // The tool box picks the two fully contained beds and writes nothing.
+  await page.getByRole('button', { name: 'Weitere Grafikwerkzeuge' }).click();
+  await page.getByRole('menuitem', { name: 'Mit Rahmen auswählen' }).click();
+  await drag({ x: left, y: rects[0].y - 8 }, { x: right, y: (rects[1].y + rects[1].height + rects[2].y) / 2 });
+  const bedToolbar = page.getByRole('region', { name: 'Beete verschieben' });
+  await expect(bedToolbar).toContainText('2 Beete verschieben');
+  await page.keyboard.press('Escape');
+  await expect(bedToolbar).toHaveCount(0);
+
+  // Shift+drag from empty canvas space around the whole parcel picks the parcel, not its beds.
+  const parcel = await screenRect(page, `field-rect-${field.id}`);
+  await page.keyboard.down('Shift');
+  await drag({ x: parcel.x - 12, y: parcel.y - 12 },
+    { x: parcel.x + parcel.width + 12, y: parcel.y + parcel.height + 12 });
+  await page.keyboard.up('Shift');
+  await expect(page.getByRole('region', { name: 'Parzellen verschieben' })).toContainText('1 Parzelle verschieben');
+  expect(writes).toEqual([]);
+});
+
 test('creates a planting plan for the exact bed from its Graphic menu without leaving Graphic', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, 'graphic-plan-create', { loginAsAdmin: true });

@@ -277,6 +277,10 @@
     "optionalPlanning": {
       "title": "O planeamento gráfico é opcional.",
       "body": "Pode planear todo o cultivo apenas com as tabelas."
+    },
+    "selectionBox": {
+      "tool": "Selecionar com uma caixa",
+      "mixedParents": "Canteiros de parcelas diferentes não podem ser movidos juntos."
     }
   },
   "commands": {

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { rotateRect, type GraphicalRotation } from '../pages/graphicalLayoutUtils';
-import { clampDelta, moveFits, storedDelta, useGraphicalMoveSelection } from '../pages/useGraphicalMoveSelection';
+import {
+  clampDelta, moveFits, pickBoxedAreas, storedDelta, useGraphicalMoveSelection,
+} from '../pages/useGraphicalMoveSelection';
 
 describe('storedDelta', () => {
   it.each([0, 90, 180, 270] as GraphicalRotation[])('moves the drawn rectangle in the pressed direction at %i°', rotation => {
@@ -60,5 +62,46 @@ describe('clampDelta', () => {
     expect(clampDelta(selection, 100, 100)).toEqual({ dx: 70, dy: 30 });
     expect(moveFits(selection, -10, -10)).toBe(true);
     expect(moveFits(selection, -10.01, 0)).toBe(false);
+  });
+});
+
+describe('pickBoxedAreas', () => {
+  const bed = (id: number, parentId: number, x: number, y: number) => ({
+    kind: 'bed' as const, id, parentId, rect: { x, y, width: 10, height: 5 },
+  });
+  const parcel = (id: number, x: number, y: number) => ({
+    kind: 'field' as const, id, parentId: 1, rect: { x, y, width: 50, height: 40 },
+  });
+  const areas = [parcel(10, 0, 0), bed(101, 10, 5, 5), bed(102, 10, 30, 5), parcel(20, 100, 0), bed(201, 20, 105, 5)];
+
+  it('picks only fully contained beds of one parcel', () => {
+    expect(pickBoxedAreas({ x: 0, y: 0, width: 41, height: 11 }, areas)).toEqual({ kind: 'bed', parentId: 10, ids: [101, 102] });
+    expect(pickBoxedAreas({ x: 0, y: 0, width: 39, height: 11 }, areas)).toEqual({ kind: 'bed', parentId: 10, ids: [101] });
+  });
+
+  it('prefers whole parcels over their beds', () => {
+    expect(pickBoxedAreas({ x: -1, y: -1, width: 52, height: 42 }, areas)).toEqual({ kind: 'field', parentId: 1, ids: [10] });
+  });
+
+  it('refuses beds of several parcels and picks nothing from an empty box', () => {
+    expect(pickBoxedAreas({ x: 0, y: 0, width: 120, height: 11 }, areas)).toEqual({ kind: 'bed', mixedParents: true });
+    expect(pickBoxedAreas({ x: 60, y: 60, width: 5, height: 5 }, areas)).toBeNull();
+  });
+});
+
+describe('select', () => {
+  const target = { locationId: 1, kind: 'bed' as const, parentId: 10, bounds: { width: 100, height: 50 }, rotation: 0 as const };
+  const item = (id: number, x: number) => ({ id, x, y: 0, width: 10, height: 5 });
+
+  it('adds boxed areas to a compatible selection and keeps a moved draft from being replaced', () => {
+    const { result } = renderHook(() => useGraphicalMoveSelection());
+    act(() => { result.current.select(target, [item(1, 0)]); });
+    act(() => { result.current.select(target, [item(1, 0), item(2, 20)]); });
+    expect(result.current.selection?.items.map(current => current.id)).toEqual([1, 2]);
+    act(() => { result.current.nudge(5, 0); });
+    let replaced = true;
+    act(() => { replaced = result.current.select({ ...target, parentId: 11 }, [item(3, 0)]); });
+    expect(replaced).toBe(false);
+    expect(result.current.selection?.parentId).toBe(10);
   });
 });

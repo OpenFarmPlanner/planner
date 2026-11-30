@@ -5,6 +5,7 @@ import CheckIcon from '@mui/icons-material/Check';
 import FitScreenIcon from '@mui/icons-material/FitScreen';
 import FullscreenExitIcon from '@mui/icons-material/FullscreenExit';
 import FullscreenIcon from '@mui/icons-material/Fullscreen';
+import HighlightAltIcon from '@mui/icons-material/HighlightAlt';
 import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
 import KeyboardArrowLeftIcon from '@mui/icons-material/KeyboardArrowLeft';
 import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight';
@@ -37,6 +38,8 @@ interface CanvasToolsProps {
   layers?: ReactNode;
   bottomInset?: number;
   individualPlants?: { active: boolean; toggle: () => void; add?: () => void };
+  /** The selection-box tool of Edit graphic (#1779). */
+  selectionBox?: { active: boolean; toggle: () => void };
 }
 
 interface Tool {
@@ -65,7 +68,7 @@ function CanvasToolButton({ label, icon, active, disabled, ref, onClick, ...butt
 
 export function GraphicalCanvasTools({
   width, height, fullscreen, onZoom, atZoomLimit, onFit, onFullscreen, onRotate, onPan, onTriggerChange,
-  warnings, layers, bottomInset = 12, individualPlants,
+  warnings, layers, bottomInset = 12, individualPlants, selectionBox,
 }: CanvasToolsProps) {
   const { t } = useTranslation('fields');
   const theme = useTheme();
@@ -96,6 +99,10 @@ export function GraphicalCanvasTools({
       icon: fullscreen ? <FullscreenExitIcon fontSize="small" /> : <FullscreenIcon fontSize="small" />, action: onFullscreen },
   ];
   const additional: Tool[] = [];
+  if (selectionBox) additional.push({
+    label: t('graphical.selectionBox.tool'), icon: <HighlightAltIcon fontSize="small" />,
+    active: selectionBox.active, action: selectionBox.toggle,
+  });
   if (individualPlants) additional.push({
     label: t(individualPlants.add ? 'individualPlants.addPlants' : 'individualPlants.title'),
     icon: <ParkOutlinedIcon fontSize="small" />, active: individualPlants.active, opensPanel: true,

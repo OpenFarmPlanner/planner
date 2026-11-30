@@ -267,6 +267,10 @@
     "optionalPlanning": {
       "title": "Die grafische Planung ist optional.",
       "body": "Du kannst deinen gesamten Anbau auch ohne grafische Ansicht planen."
+    },
+    "selectionBox": {
+      "tool": "Mit Rahmen auswählen",
+      "mixedParents": "Beete verschiedener Parzellen lassen sich nicht gemeinsam verschieben."
     }
   },
   "commands": {
