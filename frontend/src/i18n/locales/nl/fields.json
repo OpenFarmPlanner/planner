@@ -214,7 +214,14 @@
       "hint": "Pijltoetsen verplaatsen 10 cm, met Shift 1 m.",
       "saved_one": "{{count}} bed verplaatst.",
       "saved_other": "{{count}} bedden verplaatst.",
-      "saveError": "De posities konden niet worden opgeslagen."
+      "saveError": "De posities konden niet worden opgeslagen.",
+      "parcels": {
+        "label": "Percelen verplaatsen",
+        "title_one": "{{count}} perceel verplaatsen",
+        "title_other": "{{count}} percelen verplaatsen",
+        "saved_one": "{{count}} perceel verplaatst.",
+        "saved_other": "{{count}} percelen verplaatst."
+      }
     },
     "planCreated": "Teelt voor ‘{{bed}}’ aangemaakt.",
     "openPlan": "Teelt openen",

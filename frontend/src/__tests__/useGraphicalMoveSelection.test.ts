@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { rotateRect, type GraphicalRotation } from '../pages/graphicalLayoutUtils';
-import { moveFits, storedDelta, useGraphicalMoveSelection } from '../pages/useGraphicalMoveSelection';
+import { clampDelta, moveFits, storedDelta, useGraphicalMoveSelection } from '../pages/useGraphicalMoveSelection';
 
 describe('storedDelta', () => {
   it.each([0, 90, 180, 270] as GraphicalRotation[])('moves the drawn rectangle in the pressed direction at %i°', rotation => {
@@ -38,5 +38,27 @@ describe('useGraphicalMoveSelection toggle', () => {
     act(() => { added = result.current.toggle(target, { id: 2, x: 75, y: 10, width: 20, height: 5 }); });
     expect(added).toBe(false);
     expect(result.current.selection?.items).toHaveLength(1);
+  });
+});
+
+describe('clampDelta', () => {
+  it('stops a drag at the parent edge per axis instead of refusing it', () => {
+    const selection = {
+      bounds: { width: 100, height: 50 },
+      items: [{ id: 1, x: 10, y: 10, width: 20, height: 5 }, { id: 2, x: 70, y: 40, width: 20, height: 5 }],
+    };
+    expect(clampDelta(selection, 30, -30)).toEqual({ dx: 10, dy: -10 });
+    expect(clampDelta(selection, -30, 3)).toEqual({ dx: -10, dy: 3 });
+  });
+
+  it('keeps parcels inside a location boundary that does not start at the origin', () => {
+    const selection = {
+      bounds: { x: 20, y: 10, width: 100, height: 50 },
+      items: [{ id: 1, x: 30, y: 20, width: 20, height: 10 }],
+    };
+    expect(clampDelta(selection, -30, -30)).toEqual({ dx: -10, dy: -10 });
+    expect(clampDelta(selection, 100, 100)).toEqual({ dx: 70, dy: 30 });
+    expect(moveFits(selection, -10, -10)).toBe(true);
+    expect(moveFits(selection, -10.01, 0)).toBe(false);
   });
 });

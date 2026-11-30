@@ -326,12 +326,17 @@ meaning while placing or dragging, where no selection is possible.
 Ctrl/⌘+A, with the focus on the canvas, selects the growing areas of one kind at
 the active location: the kind of the current selection, else of the selected
 growing area, else beds (also when a plant is selected). In text fields and dialogs the browser's own select-all stays.
-In Edit graphic, Shift or Ctrl/⌘+click adds beds of one parcel to a move
-selection (`useGraphicalMoveSelection`); arrow keys move them together in the
-drawn direction, 10 cm or with Shift 1 m, never out of the parcel; a bed added
+In Edit graphic, Shift or Ctrl/⌘+click adds beds of one parcel, or parcels of
+one location, to a move selection (`useGraphicalMoveSelection`); one selection
+never mixes the two. Arrow keys move them together in the
+drawn direction, 10 cm or with Shift 1 m, and dragging one of them moves all on a
+1 cm grid, held at the edge: beds stay in their parcel, parcels on the workspace
+and inside the location boundary when there is one. A bed or parcel added
 after the draft moved must also fit at the current offset, or it is not added. The draft is
 shown on the canvas and a toolbar saves every position in one location-layouts
-request or cancels; Escape, leaving Edit graphic or the location drop it.
+request or cancels; like a single parcel drop, the first saved parcel position
+also stores the location boundary's origin. Escape, leaving Edit graphic or the
+location drop the draft.
 
 Removing the selected plant or plants (trash, the last context-menu action,
 the bar, or Delete) opens one confirmation that groups them by plan with

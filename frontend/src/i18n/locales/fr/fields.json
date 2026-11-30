@@ -222,7 +222,16 @@
       "saved_one": "{{count}} planche déplacée.",
       "saved_many": "{{count}} planches déplacées.",
       "saved_other": "{{count}} planches déplacées.",
-      "saveError": "Les positions n’ont pas pu être enregistrées."
+      "saveError": "Les positions n’ont pas pu être enregistrées.",
+      "parcels": {
+        "label": "Déplacer des parcelles",
+        "title_one": "Déplacer {{count}} parcelle",
+        "title_many": "Déplacer {{count}} parcelles",
+        "title_other": "Déplacer {{count}} parcelles",
+        "saved_one": "{{count}} parcelle déplacée.",
+        "saved_many": "{{count}} parcelles déplacées.",
+        "saved_other": "{{count}} parcelles déplacées."
+      }
     },
     "planCreated": "Série pour « {{bed}} » créée.",
     "openPlan": "Ouvrir la série",
