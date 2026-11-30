@@ -2620,7 +2620,11 @@ export default function GraphicalFields({
                                         selected={cropLayout.edit && {
                                           planId: cropLayout.edit.plan.id, rect: cropLayoutRect(cropLayout.edit.values),
                                         }}
-                                        objectKey={displayMode === 'areas' ? graphicalObjectKey('bed', bedVm.id) : undefined} />
+                                        objectKey={displayMode === 'areas' ? graphicalObjectKey('bed', bedVm.id) : undefined}
+                                        coarse={coarsePointer}
+                                        onDraft={cropLayout.saving ? undefined : rect => cropLayout.change({
+                                          xM: rect.x, yM: rect.y, widthM: rect.width, lengthM: rect.height,
+                                        })} />
                                     )}
                                     {visibility.showBedLabels && <GraphicalBedLabels bed={bedVm} scale={viewport.scale}
                                       mode={shownMode} detailedArea={visibility.showDetailedBedLabels}

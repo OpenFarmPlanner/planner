@@ -161,6 +161,27 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   await toolbar.getByRole('textbox', { name: 'Länge (m)' }).fill('1,5');
   await expect(toolbar.getByTestId('crop-layout-rows')).toHaveText('4 Reihen à 1,48 m · 148 Pflanzen');
   await expect(toolbar.getByRole('button', { name: 'Speichern' })).toBeEnabled();
+  // Dragging the edited layout along the bed moves it on a 1 cm grid, never out of the bed.
+  const centres = await page.evaluate(bedTestId => {
+    const stage = (window as unknown as { Konva: { stages: Array<{ container(): HTMLElement; find(selector: string): Array<{
+      getAttr(name: string): unknown; getClientRect(): { x: number; y: number; width: number; height: number };
+    }> }> } }).Konva.stages.find(item => item.container()?.isConnected)!;
+    const box = stage.container().getBoundingClientRect();
+    const centre = (testId: string) => {
+      const rect = stage.find('Rect').find(node => node.getAttr('data-testid') === testId)!.getClientRect();
+      return { x: box.x + rect.x + rect.width / 2, y: box.y + rect.y + rect.height / 2 };
+    };
+    return { proxy: centre('crop-layout-drag-proxy'), bed: centre(bedTestId) };
+  }, `bed-rect-${bed.id}`);
+  // Toward the bed's centre, which lies along its length from the layout at offset 0.
+  await page.mouse.move(centres.proxy.x, centres.proxy.y);
+  await page.mouse.down();
+  await page.mouse.move(centres.bed.x, centres.bed.y, { steps: 5 });
+  await page.mouse.up();
+  const offset = toolbar.getByRole('textbox', { name: 'Abstand längs (m)' });
+  await expect(offset).not.toHaveValue('0');
+  expect(Number((await offset.inputValue()).replace(',', '.'))).toBeGreaterThan(0.5);
+  await expect(toolbar).toBeVisible();
   await toolbar.getByRole('textbox', { name: 'Abstand längs (m)' }).fill('2');
   await expect(toolbar.getByText('Die Anordnung muss im Beet liegen.')).toBeVisible();
   await expect(toolbar.getByRole('button', { name: 'Speichern' })).toBeDisabled();

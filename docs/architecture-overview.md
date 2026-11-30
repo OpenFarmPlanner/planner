@@ -253,6 +253,9 @@ in the bed with a live draft and row preview, Save, Cancel and *Remove
 placement*, which keeps the plan's area and rows; the server regenerates rows.
 The bed's context menu offers the same per layout (*Edit layout of …*), which
 focuses the length input, so the route also works by keyboard and touch.
+While open, the layout can also be dragged and resized on the canvas: a proxy
+without an object key (so a drag never pans) and a Transformer report the
+rectangle in bed metres, clamped to the bed on a 1 cm grid, into the toolbar.
 The location's spacing toggle and Shift bypass also apply to individual stems.
 Plant snapping projects eligible neighbours into the metric layout and uses the
 moving crop's effective within-row distance. Eligibility uses intersecting
