@@ -689,5 +689,16 @@
     "saveFailed": "Não foi possível guardar as linhas.",
     "unsaved": "A alteração das linhas ainda não foi guardada.",
     "countFromRows": "Calculado a partir das linhas. Altere-as nos detalhes do plano de cultivo."
+  },
+  "placement": {
+    "label": "Disposição no canteiro",
+    "area": "Área",
+    "rows": "Linhas",
+    "rowsPreview_one": "{{rows}} linha de {{length}} m · {{plants}} plantas",
+    "rowsPreview_many": "{{rows}} linhas de {{length}} m · {{plants}} plantas",
+    "rowsPreview_other": "{{rows}} linhas de {{length}} m · {{plants}} plantas",
+    "needsMeasuredBed": "As linhas precisam do comprimento e da largura do canteiro.",
+    "needsSpacing": "As linhas precisam do espaçamento entre linhas e na linha da cultura.",
+    "noFit": "Com estes espaçamentos nenhuma linha cabe no canteiro."
   }
 }
