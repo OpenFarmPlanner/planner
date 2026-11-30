@@ -49,6 +49,15 @@ export function moveFits(selection: Pick<MoveSelection, 'bounds' | 'items'>, dx:
     && item.y + dy + item.height <= selection.bounds.height + tolerance);
 }
 
+/** The delta closest to the wanted one that keeps every area inside its parent, per axis. */
+export function clampDelta(selection: Pick<MoveSelection, 'bounds' | 'items'>, dx: number, dy: number) {
+  const minX = Math.max(...selection.items.map(item => -item.x));
+  const maxX = Math.min(...selection.items.map(item => selection.bounds.width - item.x - item.width));
+  const minY = Math.max(...selection.items.map(item => -item.y));
+  const maxY = Math.min(...selection.items.map(item => selection.bounds.height - item.y - item.height));
+  return { dx: Math.min(maxX, Math.max(minX, dx)), dy: Math.min(maxY, Math.max(minY, dy)) };
+}
+
 export function useGraphicalMoveSelection() {
   const [selection, setSelection] = useState<MoveSelection | null>(null);
 
@@ -80,8 +89,16 @@ export function useGraphicalMoveSelection() {
     return true;
   };
 
+  /** Places the draft at a stored delta, held inside the parent, as a drag does. */
+  const moveTo = (dx: number, dy: number) => {
+    if (!selection) return null;
+    const delta = clampDelta(selection, dx, dy);
+    setSelection({ ...selection, ...delta });
+    return delta;
+  };
+
   const clear = () => setSelection(null);
   const moved = Boolean(selection && (selection.dx || selection.dy));
 
-  return { selection, moved, toggle, nudge, clear };
+  return { selection, moved, toggle, nudge, moveTo, clear };
 }

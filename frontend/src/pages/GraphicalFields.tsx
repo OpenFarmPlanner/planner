@@ -902,6 +902,7 @@ export default function GraphicalFields({
     return storedDelta(current.dx, current.dy, ((360 - current.rotation) % 360) as GraphicalRotation);
   };
   const [moveSaving, setMoveSaving] = useState(false);
+  const moveDrag = useRef<{ x: number; y: number; dx: number; dy: number } | null>(null);
   const [moveError, setMoveError] = useState<string | null>(null);
   const cancelMoveSelection = () => {
     moveSelection.clear();
@@ -1943,7 +1944,36 @@ export default function GraphicalFields({
       onClick: event => { if (!moveClick(event)) plainSelect(event); },
       onTap: plainSelect,
     };
-    if (moveSelection.selection?.items.some(item => item.id === bedVm.id)) return { draggable: false, ...selectionEvents };
+    if (moveSelection.selection?.items.some(item => item.id === bedVm.id)) {
+      // Dragging one selected bed moves the whole selection by one delta, on a 1 cm grid (#1779).
+      const step = FIELD_WORLD_PX_PER_METER / 100;
+      return {
+        ...selectionEvents,
+        draggable: !moveSaving,
+        onDragStart: event => {
+          event.cancelBubble = true;
+          const current = moveSelection.selection!;
+          moveDrag.current = { x: event.target.x(), y: event.target.y(), dx: current.dx, dy: current.dy };
+        },
+        onDragMove: event => {
+          event.cancelBubble = true;
+          const start = moveDrag.current;
+          const current = moveSelection.selection;
+          if (!start || !current) return;
+          const moved = storedDelta(event.target.x() - start.x, event.target.y() - start.y, current.rotation);
+          const applied = moveSelection.moveTo(
+            Math.round((start.dx + moved.dx) / step) * step, Math.round((start.dy + moved.dy) / step) * step,
+          ) ?? { dx: start.dx, dy: start.dy };
+          const shown = storedDelta(applied.dx - start.dx, applied.dy - start.dy,
+            ((360 - current.rotation) % 360) as GraphicalRotation);
+          event.target.position({ x: start.x + shown.dx, y: start.y + shown.dy });
+        },
+        onDragEnd: event => {
+          event.cancelBubble = true;
+          moveDrag.current = null;
+        },
+      };
+    }
     if (dimensionEdit?.kind === 'bed' && dimensionEdit.id === bedVm.id) return { draggable: false };
 
     const drag: AreaDragOptions = {

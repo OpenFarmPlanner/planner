@@ -328,7 +328,8 @@ the active location: the kind of the current selection, else of the selected
 growing area, else beds (also when a plant is selected). In text fields and dialogs the browser's own select-all stays.
 In Edit graphic, Shift or Ctrl/⌘+click adds beds of one parcel to a move
 selection (`useGraphicalMoveSelection`); arrow keys move them together in the
-drawn direction, 10 cm or with Shift 1 m, never out of the parcel; a bed added
+drawn direction, 10 cm or with Shift 1 m, and dragging one of them moves all on a
+1 cm grid, held at the parcel edge; never out of the parcel; a bed added
 after the draft moved must also fit at the current offset, or it is not added. The draft is
 shown on the canvas and a toolbar saves every position in one location-layouts
 request or cancels; Escape, leaving Edit graphic or the location drop it.
