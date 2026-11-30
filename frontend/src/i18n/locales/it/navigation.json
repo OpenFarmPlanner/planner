@@ -229,7 +229,10 @@
       "continuingPlans_many": "{{count}} serie proseguono e rimangono nelle loro stagioni di origine.",
       "unconfiguredPerennials_one": "Verrà saltata una coltura perenne con date o durata produttiva mancanti o non valide.",
       "unconfiguredPerennials_other": "Verranno saltate {{count, number}} colture perenni con date o durata produttiva mancanti o non valide.",
-      "unconfiguredPerennials_many": "Verranno saltate {{count, number}} colture perenni con date o durata produttiva mancanti o non valide."
+      "unconfiguredPerennials_many": "Verranno saltate {{count, number}} colture perenni con date o durata produttiva mancanti o non valide.",
+      "unplacedLayouts_one": "{{count}} serie viene copiata senza posizionamento perché la sua disposizione non entra più nell’aiuola.",
+      "unplacedLayouts_many": "{{count}} serie vengono copiate senza posizionamento perché la loro disposizione non entra più nell’aiuola.",
+      "unplacedLayouts_other": "{{count}} serie vengono copiate senza posizionamento perché la loro disposizione non entra più nell’aiuola."
     },
     "planCount_many": "{{count}} serie"
   },

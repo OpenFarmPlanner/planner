@@ -2037,6 +2037,8 @@ export interface SeasonCopyPreview {
   skipped_count: number;
   continuing_count?: number;
   unconfigured_perennial_count?: number;
+  /** Placed crop layouts (#1582) that no longer fit their bed and are copied unplaced. */
+  unplaced_layout_count?: number;
   source_season_id: number;
   source_season_label: string;
   is_preceding_source: boolean;

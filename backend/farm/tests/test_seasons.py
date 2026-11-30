@@ -689,6 +689,48 @@ class SeasonCopyServiceTest(ProjectApiTestCase):
         copied = PlantingPlan.objects.get(season=target)
         self.assertEqual((copied.bed_id, copied.layout), (None, {}))
 
+    def test_copy_preview_counts_layouts_that_will_be_copied_unplaced(self):
+        source, target = self._seasons()
+        bed, plan = self._placed_plan(source)
+        url = f'/openfarmplanner/api/seasons/{target.pk}/copy-preview/'
+
+        fitting = self.client.get(url, {'source_season_id': source.pk})
+        self.assertEqual(fitting.status_code, 200, fitting.data)
+        self.assertEqual(fitting.data['unplaced_layout_count'], 0)
+
+        GrowingAreaGeometryVersion.objects.create(
+            project=self.project, bed=bed, parent_field=self.field,
+            effective_from=date(2027, 1, 1),
+            origin=GrowingAreaGeometryVersion.ORIGIN_PHYSICAL_CHANGE,
+            length_m=3, width_m=0.8, confirmed_area_sqm=Decimal('2.4'),
+            measurement_basis=GrowingAreaGeometryVersion.BASIS_DIMENSIONS,
+        )
+        narrower = self.client.get(url, {'source_season_id': source.pk})
+        self.assertEqual(narrower.data['unplaced_layout_count'], 1)
+        # The preview writes nothing.
+        self.assertFalse(PlantingPlan.objects.filter(season=target).exists())
+        plan.refresh_from_db()
+        self.assertEqual(plan.layout['width_m'], 1.2)
+
+    def test_copy_preview_layout_count_follows_the_rotation_conflict_policy(self):
+        source, target = self._seasons()
+        self._placed_plan(source)
+        url = f'/openfarmplanner/api/seasons/{target.pk}/copy-preview/'
+        conflict = type(
+            'Conflict', (), {'is_conflict': True, 'status': 'conflict', 'findings': []},
+        )()
+
+        counts = {}
+        for policy in ('skip', 'without_bed'):
+            with patch('farm.services.crop_rotation.check_season_copies') as check:
+                check.side_effect = lambda service, pairs: [conflict] * len(pairs)
+                response = self.client.get(
+                    url, {'source_season_id': source.pk, 'rotation_conflicts': policy},
+                )
+            self.assertEqual(response.status_code, 200, response.data)
+            counts[policy] = response.data['unplaced_layout_count']
+        self.assertEqual(counts, {'skip': 0, 'without_bed': 1})
+
     def test_distributed_copy_keeps_a_fitting_layout(self):
         source = Season.objects.create(
             project=self.project, start_date=date(2026, 1, 1), end_date=date(2026, 12, 31),

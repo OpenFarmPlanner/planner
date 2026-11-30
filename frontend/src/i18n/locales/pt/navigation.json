@@ -229,7 +229,10 @@
       "continuingPlans_many": "{{count}} séries continuam e permanecem nas respetivas épocas de origem.",
       "unconfiguredPerennials_one": "Será ignorada uma cultura perene com datas ou vida útil em falta ou inválidas.",
       "unconfiguredPerennials_other": "Serão ignoradas {{count, number}} culturas perenes com datas ou vida útil em falta ou inválidas.",
-      "unconfiguredPerennials_many": "Serão ignoradas {{count, number}} culturas perenes com datas ou vida útil em falta ou inválidas."
+      "unconfiguredPerennials_many": "Serão ignoradas {{count, number}} culturas perenes com datas ou vida útil em falta ou inválidas.",
+      "unplacedLayouts_one": "{{count}} série é copiada sem posicionamento porque a sua disposição já não cabe no canteiro.",
+      "unplacedLayouts_many": "{{count}} séries são copiadas sem posicionamento porque a sua disposição já não cabe no canteiro.",
+      "unplacedLayouts_other": "{{count}} séries são copiadas sem posicionamento porque a sua disposição já não cabe no canteiro."
     },
     "planCount_many": "{{count}} séries"
   },
