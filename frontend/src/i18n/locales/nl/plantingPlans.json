@@ -672,5 +672,15 @@
     "saveFailed": "De rijen konden niet worden opgeslagen.",
     "unsaved": "Je wijziging aan de rijen is nog niet opgeslagen.",
     "countFromRows": "Berekend uit de rijen. Wijzig ze in de details van het teeltplan."
+  },
+  "placement": {
+    "label": "Indeling in het bed",
+    "area": "Oppervlakte",
+    "rows": "Rijen",
+    "rowsPreview_one": "{{rows}} rij van {{length}} m · {{plants}} planten",
+    "rowsPreview_other": "{{rows}} rijen van {{length}} m · {{plants}} planten",
+    "needsMeasuredBed": "Voor rijen heeft het bed een lengte en breedte nodig.",
+    "needsSpacing": "Voor rijen heeft het gewas een rij- en plantafstand nodig.",
+    "noFit": "Bij deze afstanden past er geen rij in het bed."
   }
 }

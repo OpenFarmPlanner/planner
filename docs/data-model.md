@@ -411,6 +411,11 @@ erDiagram
   bed and numeric rows follow the layout and changed spacings regenerate its
   rows; `layout: null` removes the placement and keeps the numeric rows and
   area. Rejections answer `{code, detail}` with a `layout_*` code.
+  Graphic's *Add planting plan* on a measured bed offers *Area* or *Rows*:
+  Rows sends a row layout over the whole bed instead of area and count,
+  previews rows, row length and plants with the frontend twin, and is
+  disabled with its reason when the bed is unmeasured, the crop lacks row or
+  in-row spacing, or no row fits.
   Graphic placement resolves the deepest containing measured area from the
   stem centre. One placement operation groups compatible stems by parent and
   records their plans atomically. A deliberate cross-parent drag transfers the

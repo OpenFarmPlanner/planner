@@ -689,5 +689,16 @@
     "saveFailed": "No se pudieron guardar las filas.",
     "unsaved": "Tu cambio en las filas aún no se ha guardado.",
     "countFromRows": "Calculado a partir de las filas. Cámbialas en los detalles del plan de cultivo."
+  },
+  "placement": {
+    "label": "Disposición en el bancal",
+    "area": "Superficie",
+    "rows": "Hileras",
+    "rowsPreview_one": "{{rows}} hilera de {{length}} m · {{plants}} plantas",
+    "rowsPreview_many": "{{rows}} hileras de {{length}} m · {{plants}} plantas",
+    "rowsPreview_other": "{{rows}} hileras de {{length}} m · {{plants}} plantas",
+    "needsMeasuredBed": "Las hileras necesitan el largo y el ancho del bancal.",
+    "needsSpacing": "Las hileras necesitan la distancia entre hileras y entre plantas del cultivo.",
+    "noFit": "Con estas distancias no cabe ninguna hilera en el bancal."
   }
 }

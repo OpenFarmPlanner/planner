@@ -61,3 +61,47 @@ test('draws a generated row layout at its spacing in Planting details', async ({
   await selectGraphicDisplay(page, 'Aufgaben');
   await expect.poll(async () => (await shapes(page, `crop-layout-region-${plan.id}`)).length).toBe(0);
 });
+
+test('adds a planting plan as rows over the whole bed from its Graphic menu', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphic-crop-layout-create', { loginAsAdmin: true });
+  const year = new Date().getFullYear();
+  await apiRequest(page, 'POST', '/seasons/', { start_date: `${year}-01-01`, end_date: `${year}-12-31` });
+  await apiRequest(page, 'POST', '/crops/', {
+    name: 'Reihensalat', cultivation_types: ['direct_sowing'], cultivation_type: 'direct_sowing',
+    growth_duration_days: 50, harvest_duration_days: 10, row_spacing_m: 0.25, distance_within_row_m: 0.04,
+  });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: 'Reihenhof' });
+  const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    name: 'Reihenparzelle', location: location.id, length_m: 6, width_m: 4,
+  });
+  const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+    name: 'Reihenbeet', field: field.id, length_m: 3, width_m: 1.2,
+  });
+
+  await page.goto('/app/fields-beds');
+  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
+  await page.getByRole('option', { name: 'Reihenhof', exact: true }).click();
+  await page.locator(`[data-graphical-object-target="bed:${bed.id}"]`).press('Shift+F10');
+  await page.getByRole('menu', { name: 'Reihenbeet' }).getByRole('menuitem', { name: 'Anbauplan hinzufügen' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Anbauplan hinzufügen' });
+  await dialog.getByRole('combobox').first().click();
+  await page.getByRole('option', { name: 'Reihensalat' }).click();
+  await dialog.getByRole('textbox', { name: 'Pflanztermin', exact: true }).fill(`15.5.${year}`);
+
+  await dialog.getByRole('radio', { name: 'Reihen' }).check();
+  await expect(dialog.getByTestId('plan-rows-preview')).toHaveText('4 Reihen à 3 m · 300 Pflanzen');
+  // Rows decide area and count, so their inputs are left out.
+  await expect(dialog.getByRole('textbox', { name: /Fläche/ })).toHaveCount(0);
+  const created = page.waitForResponse(response => (
+    new URL(response.url()).pathname === '/api/planting-plans/' && response.request().method() === 'POST'
+  ));
+  await dialog.getByRole('button', { name: 'Hinzufügen' }).click();
+  expect((await created).status()).toBe(201);
+  await expect(dialog).toBeHidden();
+  const plans = await apiRequest<{ results: Array<{ plants_count: number; layout: { kind: string } | null }> }>(
+    page, 'GET', `/planting-plans/?bed=${bed.id}`,
+  );
+  expect(plans.results).toEqual([expect.objectContaining({ plants_count: 300, layout: expect.objectContaining({ kind: 'rows' }) })]);
+});

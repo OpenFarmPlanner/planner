@@ -86,6 +86,10 @@ interface MobilePlanFormDialogProps {
   onLinkedFieldEdited: (field: "area_m2" | "plants_count") => void;
   /** The plan has explicit rows: they decide the count, so area and count are not linked. */
   plantsFromRows?: boolean;
+  /** Extra placement choice shown below the quantities, e.g. rows in a measured bed (#1582). */
+  placement?: ReactNode;
+  /** The placement decides area and count, so their inputs are left out. */
+  hideQuantities?: boolean;
   /** Crop rotation check and bed suggestions; omitted, the dialog shows neither. */
   rotation?: MobilePlanRotationProps;
   onClose: () => void;
@@ -117,6 +121,8 @@ export function MobilePlanFormDialog({
   getPlantingDateFromSowingDate,
   onLinkedFieldEdited,
   plantsFromRows = false,
+  placement,
+  hideQuantities = false,
   rotation,
   onClose,
   onSubmit,
@@ -410,6 +416,7 @@ export function MobilePlanFormDialog({
                 pointerEvents: "none",
               }}
             />
+            {!hideQuantities && <>
             <TextField
               type="text"
               inputMode="decimal"
@@ -467,7 +474,9 @@ export function MobilePlanFormDialog({
               slotProps={{ htmlInput: { inputMode: individual ? 'text' : 'numeric' } }}
               sx={compactFieldSx}
             />
+            </>}
           </Box>
+          {placement}
           <HarvestOverlapAlert overlaps={harvestOverlapCheck.data?.harvest_overlaps} />
           <GerminationInfo
             germination_findings={timingWindowCheck.data?.germination_findings}

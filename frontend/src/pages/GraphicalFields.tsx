@@ -207,7 +207,9 @@ export default function GraphicalFields({
   const { bulkCreateBeds, duplicateBed } = useBedOperations(hierarchy.setBeds, hierarchy.setError, tHierarchy);
   const [bulkCreateFieldId, setBulkCreateFieldId] = useState<number | null>(null);
   const [areaRemoval, setAreaRemoval] = useState<AreaRemovalRequest | null>(null);
-  const [planCreateBed, setPlanCreateBed] = useState<{ id: number; label: string } | null>(null);
+  const [planCreateBed, setPlanCreateBed] = useState<{
+    id: number; label: string; widthM?: number | null; lengthM?: number | null;
+  } | null>(null);
   const bulkCreateField = fields.find(field => field.id === bulkCreateFieldId) ?? null;
   const activeLocationId = locations.find(location => location.id === selectedLocationId)?.id
     ?? locations.find(location => typeof location.id === 'number' && location.id > 0)?.id ?? null;
@@ -2705,7 +2707,12 @@ export default function GraphicalFields({
                         bulkCreateBeds: () => setBulkCreateFieldId(object.id),
                         duplicate: () => openDuplicateField(object.id),
                       } : {
-                        createPlantingPlan: () => setPlanCreateBed({ id: object.id, label: object.name }),
+                        createPlantingPlan: () => {
+                          const bed = beds.find(item => item.id === object.id);
+                          setPlanCreateBed({
+                            id: object.id, label: object.name, widthM: bed?.width_m ?? null, lengthM: bed?.length_m ?? null,
+                          });
+                        },
                         duplicate: () => { void duplicateBedInPlace(object.id); },
                       }),
                     }) : undefined}
