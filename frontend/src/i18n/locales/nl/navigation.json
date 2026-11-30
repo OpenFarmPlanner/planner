@@ -393,7 +393,8 @@
         "delete": "Geselecteerd teeltoppervlak verwijderen",
         "showList": "Lijstweergave tonen",
         "showGraphical": "Grafische weergave tonen",
-        "toggleGraphicalEdit": "Grafisch bewerken in- of uitschakelen"
+        "toggleGraphicalEdit": "Grafisch bewerken in- of uitschakelen",
+        "selectAllOfKind": "Alle teeltoppervlakken van hetzelfde soort in de grafiek selecteren (Shift- of Ctrl-klik vult de selectie aan)"
       },
       "plans": {
         "title": "Teeltplan",

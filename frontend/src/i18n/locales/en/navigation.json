@@ -393,7 +393,8 @@
         "delete": "Delete selected growing area",
         "showList": "Show list view",
         "showGraphical": "Show graphical view",
-        "toggleGraphicalEdit": "Toggle graphical editing"
+        "toggleGraphicalEdit": "Toggle graphical editing",
+        "selectAllOfKind": "Select all growing areas of the same kind in the graphic (Shift- or Ctrl-click adds to the selection)"
       },
       "plans": {
         "title": "Planting plans",

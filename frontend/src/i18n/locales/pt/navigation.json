@@ -414,7 +414,8 @@
         "delete": "Eliminar área de cultivo selecionada",
         "showList": "Mostrar vista de lista",
         "showGraphical": "Mostrar vista gráfica",
-        "toggleGraphicalEdit": "Alternar edição gráfica"
+        "toggleGraphicalEdit": "Alternar edição gráfica",
+        "selectAllOfKind": "Selecionar no gráfico todas as áreas de cultivo do mesmo tipo (Shift- ou Ctrl-clique acrescenta à seleção)"
       },
       "plans": {
         "title": "Plano de cultivo",

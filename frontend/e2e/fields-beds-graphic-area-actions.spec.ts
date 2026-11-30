@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { apiRequest, loginWithDeterministicProject } from './utils';
+import { apiRequest, canvasInteractionPoint, loginWithDeterministicProject } from './utils';
 
 // Graphic's parcel and bed menus offer the List's actions from one shared
 // definition (#1637); creation keeps the user in Graphic.
@@ -153,6 +153,52 @@ test('selects beds of one kind with Shift and removes them together with one Und
   await page.getByRole('button', { name: 'Rückgängig' }).click();
   await expect(target(beds[0].id)).toHaveCount(1);
   await expect(target(beds[1].id)).toHaveCount(1);
+});
+
+test('adds beds with Ctrl+click and selects all beds of the kind with Ctrl+A', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphic-area-select-all', { loginAsAdmin: true });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: LOCATION });
+  const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    name: PARCEL, location: location.id, length_m: 20, width_m: 10,
+  });
+  const beds = [];
+  for (const name of ['Beet Nord', 'Beet Mitte', 'Beet Süd']) {
+    beds.push(await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+      name, field: field.id, length_m: 5, width_m: 1.2,
+    }));
+  }
+  await openGraphic(page, location.id);
+  const target = (id: number, kind = 'bed') => page.locator(`[data-graphical-object-target="${kind}:${id}"]`);
+  const bar = page.getByTestId('graphical-area-selection');
+
+  // Ctrl/Cmd+click on the canvas adds and removes, like Shift+click.
+  const ctrlClick = async (id: number) => {
+    const point = await canvasInteractionPoint(page, `bed-rect-${id}`);
+    await page.keyboard.down('ControlOrMeta');
+    await page.mouse.click(point.x, point.y);
+    await page.keyboard.up('ControlOrMeta');
+  };
+  await ctrlClick(beds[0].id);
+  await expect(bar.getByRole('status')).toHaveText('1 Anbaufläche ausgewählt');
+  await ctrlClick(beds[1].id);
+  await expect(bar.getByRole('status')).toHaveText('2 Anbauflächen ausgewählt');
+  await ctrlClick(beds[1].id);
+  await expect(bar.getByRole('status')).toHaveText('1 Anbaufläche ausgewählt');
+
+  // All beds of the active location, never the parcel or location.
+  await target(beds[0].id).focus();
+  await page.keyboard.press('ControlOrMeta+A');
+  await expect(bar.getByRole('status')).toHaveText('3 Anbauflächen ausgewählt');
+  for (const bed of beds) await expect(target(bed.id)).toHaveAttribute('aria-pressed', 'true');
+  await expect(target(field.id, 'field')).not.toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  await expect(bar).toHaveCount(0);
+
+  // Outside the canvas the browser's own select-all stays.
+  await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).focus();
+  await page.keyboard.press('ControlOrMeta+A');
+  await expect(bar).toHaveCount(0);
 });
 
 test('creates a planting plan for the exact bed from its Graphic menu without leaving Graphic', async ({ page, request }) => {

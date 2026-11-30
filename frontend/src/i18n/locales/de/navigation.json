@@ -393,7 +393,8 @@
         "delete": "Ausgewählte Anbaufläche löschen",
         "showList": "Listenansicht anzeigen",
         "showGraphical": "Grafikansicht anzeigen",
-        "toggleGraphicalEdit": "Grafik-Bearbeitung ein-/ausschalten"
+        "toggleGraphicalEdit": "Grafik-Bearbeitung ein-/ausschalten",
+        "selectAllOfKind": "In der Grafik alle Anbauflächen derselben Art auswählen (Umschalt- oder Strg-Klick ergänzt die Auswahl)"
       },
       "plans": {
         "title": "Anbaupläne",

@@ -414,7 +414,8 @@
         "delete": "Supprimer la surface de culture sélectionnée",
         "showList": "Afficher la vue liste",
         "showGraphical": "Afficher la vue graphique",
-        "toggleGraphicalEdit": "Activer/désactiver l'édition graphique"
+        "toggleGraphicalEdit": "Activer/désactiver l'édition graphique",
+        "selectAllOfKind": "Sélectionner dans le graphique toutes les surfaces de culture du même type (Maj- ou Ctrl-clic complète la sélection)"
       },
       "plans": {
         "title": "Plan de culture",

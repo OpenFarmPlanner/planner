@@ -414,7 +414,8 @@
         "delete": "Elimina superficie coltivata selezionata",
         "showList": "Mostra vista elenco",
         "showGraphical": "Mostra vista grafica",
-        "toggleGraphicalEdit": "Attiva/disattiva modifica grafica"
+        "toggleGraphicalEdit": "Attiva/disattiva modifica grafica",
+        "selectAllOfKind": "Seleziona nel grafico tutte le superfici coltivate dello stesso tipo (Maiusc- o Ctrl-clic amplia la selezione)"
       },
       "plans": {
         "title": "Piano colturale",
