@@ -90,6 +90,8 @@ test('adds a planting plan as rows over the whole bed from its Graphic menu', as
   await page.getByRole('option', { name: 'Reihensalat' }).click();
   await dialog.getByRole('textbox', { name: 'Pflanztermin', exact: true }).fill(`15.5.${year}`);
 
+  // Text left in the area input must not block a rows placement once it is hidden.
+  await dialog.getByRole('textbox', { name: /Fläche/ }).first().fill('abc');
   await dialog.getByRole('radio', { name: 'Reihen' }).check();
   await expect(dialog.getByTestId('plan-rows-preview')).toHaveText('4 Reihen à 3 m · 300 Pflanzen');
   // Rows decide area and count, so their inputs are left out.
