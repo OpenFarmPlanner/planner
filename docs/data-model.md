@@ -411,6 +411,8 @@ erDiagram
   bed and numeric rows follow the layout and changed spacings regenerate its
   rows; `layout: null` removes the placement and keeps the numeric rows and
   area. Rejections answer `{code, detail}` with a `layout_*` code.
+  Season copies keep a layout only where it still fits the same bed
+  ([details](growing-area-geometry-history.md)).
   Graphic's *Add planting plan* on a measured bed offers *Area* or *Rows*:
   Rows sends a row layout over the whole bed instead of area and count,
   previews rows, row length and plants with the frontend twin, and is

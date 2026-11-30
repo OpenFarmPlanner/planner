@@ -26,6 +26,7 @@ from farm.services.parcel_rotation_copy import (
     apply_confirmed_parcel_rotation,
     preview_parcel_rotation,
 )
+from farm.services.plant_layouts import layout_inside
 from farm.services.tasks import (
     generate_tasks_for_plans,
     plan_event_dates,
@@ -447,6 +448,28 @@ def _keep_available_area(
     return True
 
 
+def keep_fitting_layouts(pairs: list[tuple[PlantingPlan, PlantingPlan]]) -> None:
+    """Copies keep their crop layout only where it still fits unchanged (#1582).
+
+    A layout is bed-relative: it travels with a copy that stays in the source
+    bed when that bed's recorded width and length on the copy's date still
+    hold the rectangle. Otherwise the copy is unplaced; its area and numeric
+    rows travel as they are. Nothing is ever scaled or moved.
+    """
+    placed = [(source, copy) for source, copy in pairs if source.layout]
+    if not placed:
+        return
+    availability = AvailabilityIndex(
+        placed[0][1].project, beds={source.bed_id for source, _ in placed if source.bed_id},
+    )
+    for source, copy in placed:
+        day = copy.planting_date or copy.season.start_date
+        size = availability.dimensions('bed', copy.bed_id, day) if (
+            copy.bed_id and copy.bed_id == source.bed_id and not copy.individual_bed
+        ) else None
+        copy.layout = dict(source.layout) if size and layout_inside(source.layout, *size) else {}
+
+
 def _has_perennial_copy_defaults(plan: PlantingPlan, crop_index: GeneralCropIndex) -> bool:
     if resolve_crop_field(plan.crop, 'life_cycle', crop_index) != 'perennial':
         return True
@@ -537,6 +560,8 @@ def copy_planting_plans(
             elif rotation_conflicts == COPY_CONFLICTS_WITHOUT_BED and not copy.individual_bed:
                 copy.bed = None
                 new_plans.append(copy)
+    kept = {id(copy) for copy in new_plans}
+    keep_fitting_layouts([(source, copy) for source, copy in pairs if id(copy) in kept])
     created = PlantingPlan.objects.bulk_create(new_plans)
     generate_tasks_for_plans(created)
     return created, skipped_count, continuing_count, unconfigured_count
@@ -721,6 +746,7 @@ def distribute_planting_plans(
             for source, copy in pairs:
                 copy.copied_from_plan_id = source.pk
 
+    keep_fitting_layouts([*per_target['first'], *per_target['second']])
     created = {
         'transition': PlantingPlan.objects.bulk_create([copy for _, copy in per_target['first']]),
         'followup': PlantingPlan.objects.bulk_create([copy for _, copy in per_target['second']]),
