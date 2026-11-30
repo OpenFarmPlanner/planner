@@ -112,6 +112,28 @@ class DemoFeatureCoverageTests(TestCase):
         cls.today = date(2031, 5, 15)
         cls.season = Season.objects.get(project=cls.project, start_date__year=2031)
 
+    def test_placed_crop_layouts_show_rows_and_a_placed_area(self) -> None:
+        # #1582: a generated rows layout and a placed area, both inside their measured beds.
+        placed = {
+            plan.bed.name: plan for plan in PlantingPlan.objects.filter(
+                project=self.project, season=self.season,
+            ).exclude(layout={}).select_related("bed")
+        }
+        self.assertEqual(set(placed), {"Karotten 1", "Rote Bete"})
+        carrots = placed["Karotten 1"]
+        self.assertEqual(carrots.layout["kind"], "rows")
+        # Three rows of 20 m at the inherited 4 cm in-row spacing: 1,500 plants.
+        self.assertEqual(
+            (carrots.row_count, carrots.row_length_m, carrots.area_usage_sqm),
+            (3, Decimal("20.000"), Decimal("15.00")),
+        )
+        beets = placed["Rote Bete"]
+        self.assertEqual((beets.layout["kind"], beets.row_count), ("area", None))
+        for plan in placed.values():
+            layout = plan.layout
+            self.assertLessEqual(layout["x_m"] + layout["width_m"], plan.bed.width_m)
+            self.assertLessEqual(layout["y_m"] + layout["length_m"], plan.bed.length_m)
+
     def test_tasks_populate_all_origins_statuses_and_dashboard_date_groups(self) -> None:
         tasks = Task.objects.filter(project=self.project)
         self.assertEqual(

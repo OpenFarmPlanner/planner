@@ -51,6 +51,8 @@ from farm.services.demo_features import (
     populate_demo_crop_features,
     populate_demo_tasks,
 )
+from farm.services.plant_count import effective_in_row_spacing_m, effective_row_spacing_m
+from farm.services.plant_layouts import LAYOUT_ROWS, generate_rows
 from farm.services.project_users import get_or_create_project_user
 from farm.services.seasons import assign_unassigned_planting_plans, get_or_create_season_for_date
 
@@ -524,6 +526,8 @@ class PlanSpec:
     actual_dates: dict[str, date] | None = None
     # Optional explicit rows (#961): row count and the length of each row in metres.
     rows: tuple[int, Decimal] | None = None
+    # Optional graphical placement in the bed (#1582): kind and rectangle in metres.
+    layout: dict[str, Any] | None = None
 
 
 def demo_current_year() -> int:
@@ -2106,9 +2110,13 @@ def _create_planting_plans(
         # young-plant demand list (docs/young-plant-demand.md).
         PlanSpec('tomate', 'tomate-2', 'purchased_transplant', date(current, 5, 2), Decimal('14.0'), 35),
         PlanSpec('gurke', 'gurke', 'pre_cultivation', date(current, 5, 10), Decimal('12.0'), 38),
+        # Placed rows (#1582): three rows over 20 m of the bed, generated from the
+        # inherited 25 cm row and 4 cm in-row spacing (1,500 plants).
         PlanSpec(
-            'karotte', 'karotte-1', 'direct_sowing', date(current, 3, 12), Decimal('16.0'),
+            'karotte', 'karotte-1', 'direct_sowing', date(current, 3, 12), Decimal('15.0'),
             actual_dates={'actual_sowing_date': date(current, 3, 12)},
+            layout={'kind': 'rows', 'x_m': 0.0, 'y_m': 0.0, 'width_m': 0.75, 'length_m': 20.0,
+                    'direction': 'along_length', 'margin_m': None},
         ),
         # Not checkable: "Karotten 2" is newly established this season and
         # deliberately has no planting history.
@@ -2117,7 +2125,11 @@ def _create_planting_plans(
             'karotte', 'karotte-2', 'direct_sowing', date(current, 5, 18), Decimal('16.0'),
             rows=(4, Decimal('10.00')),
         ),
-        PlanSpec('rote-bete', 'rote-bete', 'direct_sowing', date(current, 4, 10), Decimal('15.0')),
+        # A placed area (#1582): a 20 m block after the first 5 m, still estimated from its area.
+        PlanSpec(
+            'rote-bete', 'rote-bete', 'direct_sowing', date(current, 4, 10), Decimal('15.0'),
+            layout={'kind': 'area', 'x_m': 0.0, 'y_m': 5.0, 'width_m': 0.75, 'length_m': 20.0},
+        ),
         PlanSpec('kohlrabi', 'kohlrabi', 'pre_cultivation', date(current, 3, 28), Decimal('14.0'), 180),
         PlanSpec(
             'zucchini', 'zucchini', 'pre_cultivation', date(current, 5, 18), Decimal('18.0'), 18,
@@ -2166,6 +2178,7 @@ def _create_planting_plans(
         season = get_or_create_season_for_date(project, spec.planting_date, created_by=author)
         crop = crops[spec.crop_key]
         draft = PlantingPlan(crop=crop, planting_date=spec.planting_date)
+        rows = _demo_layout_rows(draft, spec.layout) or spec.rows
         PlantingPlan.objects.create(
             crop=crop,
             bed=beds[spec.bed_key],
@@ -2174,8 +2187,9 @@ def _create_planting_plans(
             clearing_date=draft.suggested_clearing_date() if crop.standing_time_years else None,
             area_usage_sqm=spec.area_usage_sqm,
             quantity=spec.quantity,
-            row_count=spec.rows[0] if spec.rows else None,
-            row_length_m=spec.rows[1] if spec.rows else None,
+            row_count=rows[0] if rows else None,
+            row_length_m=rows[1] if rows else None,
+            layout=spec.layout or {},
             notes=spec.notes,
             created_by=author,
             updated_by=author,
@@ -2186,6 +2200,19 @@ def _create_planting_plans(
             **(spec.actual_dates or {}),
         )
 
+
+def _demo_layout_rows(
+    plan: PlantingPlan, layout: dict[str, Any] | None,
+) -> tuple[int, Decimal] | None:
+    """The rows a placed rows layout generates, as the planting-plan API derives them (#1582)."""
+    if not layout or layout['kind'] != LAYOUT_ROWS:
+        return None
+    rows = generate_rows(
+        width_m=Decimal(str(layout['width_m'])), length_m=Decimal(str(layout['length_m'])),
+        direction=layout['direction'], in_row_spacing_m=effective_in_row_spacing_m(plan),
+        row_spacing_m=effective_row_spacing_m(plan),
+    )
+    return rows.row_count, rows.row_length_m
 
 def _create_demo_harvests(project: Project, crops, beds, language: str, year: int) -> None:
     """Seed measured, estimated, split and unassigned records in every demo locale."""
