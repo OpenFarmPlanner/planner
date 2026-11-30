@@ -242,6 +242,16 @@
       "saveError": "Les dimensions n’ont pas pu être enregistrées.",
       "handles": "Faites glisser les poignées des coins et des bords, ou saisissez les dimensions."
     },
+    "cropLayout": {
+      "title": "Disposition de « {{name}} »",
+      "offsetAlong": "Décalage en longueur (m)",
+      "offsetAcross": "Décalage en largeur (m)",
+      "remove": "Retirer le placement",
+      "saved": "Disposition de « {{name}} » enregistrée.",
+      "removed": "Placement de « {{name}} » retiré. La surface et les rangs restent.",
+      "saveError": "La disposition n’a pas pu être enregistrée.",
+      "outside": "La disposition doit se trouver dans la planche."
+    },
     "optionalPlanning": {
       "title": "La planification graphique est facultative.",
       "body": "Vous pouvez planifier toutes vos cultures avec les seuls tableaux."

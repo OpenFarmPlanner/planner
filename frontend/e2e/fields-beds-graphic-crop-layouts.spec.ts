@@ -107,3 +107,79 @@ test('adds a planting plan as rows over the whole bed from its Graphic menu', as
   );
   expect(plans.results).toEqual([expect.objectContaining({ plants_count: 300, layout: expect.objectContaining({ kind: 'rows' }) })]);
 });
+
+test('edits and removes a placed crop layout from its contextual toolbar', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphic-crop-layout-edit', { loginAsAdmin: true });
+  const year = new Date().getFullYear();
+  const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+    start_date: `${year}-01-01`, end_date: `${year}-12-31`,
+  });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: 'Reihenhof' });
+  const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    name: 'Reihenparzelle', location: location.id, length_m: 6, width_m: 4,
+  });
+  const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+    name: 'Reihenbeet', field: field.id, length_m: 3, width_m: 1.2,
+  });
+  const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+    name: 'Reihenmöhre', cultivation_type: 'direct_sowing', growth_duration_days: 300,
+    row_spacing_m: 0.25, distance_within_row_m: 0.04,
+  });
+  const plan = await apiRequest<{ id: number }>(page, 'POST', '/planting-plans/', {
+    season: season.id, bed: bed.id, crop: crop.id, planting_date: `${year}-01-02`, cultivation_type: 'direct_sowing',
+    layout: { kind: 'rows', x_m: 0, y_m: 0, width_m: 1.2, length_m: 3 },
+  });
+
+  await page.clock.setFixedTime(new Date(year, 3, 1, 12));
+  await page.goto('/app/fields-beds');
+  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
+  await page.getByRole('option', { name: 'Reihenhof', exact: true }).click();
+  await selectGraphicDisplay(page, 'Pflanzdetails');
+  await expect.poll(async () => (await shapes(page, `crop-layout-region-${plan.id}`)).length).toBe(1);
+  // The Layers menu stays open after the choice; close it before using the canvas.
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[role="menu"]')).toHaveCount(0);
+  const clickRegion = async () => {
+    const point = await page.evaluate(testId => {
+      const stage = (window as unknown as { Konva: { stages: Array<{ container(): HTMLElement; find(selector: string): Array<{
+        getAttr(name: string): unknown; getClientRect(): { x: number; y: number; width: number; height: number };
+      }> }> } }).Konva.stages.find(item => item.container()?.isConnected)!;
+      const region = stage.find('Rect').find(node => node.getAttr('data-testid') === testId)!.getClientRect();
+      const box = stage.container().getBoundingClientRect();
+      return { x: box.x + region.x + region.width / 2, y: box.y + region.y + region.height / 3 };
+    }, `crop-layout-region-${plan.id}`);
+    await page.mouse.click(point.x, point.y);
+  };
+  await clickRegion();
+
+  // Selecting shows the values and writes nothing; the bed stays selectable underneath.
+  const toolbar = page.getByRole('region', { name: 'Anordnung von „Reihenmöhre“' });
+  await expect(toolbar.getByRole('textbox', { name: 'Länge (m)' })).toHaveValue('3');
+  await expect(toolbar.getByRole('button', { name: 'Speichern' })).toBeDisabled();
+  await toolbar.getByRole('textbox', { name: 'Länge (m)' }).fill('1,5');
+  await expect(toolbar.getByTestId('crop-layout-rows')).toHaveText('4 Reihen à 1,48 m · 148 Pflanzen');
+  await expect(toolbar.getByRole('button', { name: 'Speichern' })).toBeEnabled();
+  await toolbar.getByRole('textbox', { name: 'Abstand längs (m)' }).fill('2');
+  await expect(toolbar.getByText('Die Anordnung muss im Beet liegen.')).toBeVisible();
+  await expect(toolbar.getByRole('button', { name: 'Speichern' })).toBeDisabled();
+  await toolbar.getByRole('textbox', { name: 'Abstand längs (m)' }).fill('1');
+  await toolbar.getByRole('button', { name: 'Speichern' }).click();
+  await expect(page.getByText('Anordnung von „Reihenmöhre“ gespeichert.')).toBeVisible();
+  await expect(toolbar).toBeHidden();
+  const saved = await apiRequest<{ plants_count: number; layout: { y_m: string; length_m: string } }>(
+    page, 'GET', `/planting-plans/${plan.id}/`,
+  );
+  expect([saved.plants_count, Number(saved.layout.y_m), Number(saved.layout.length_m)]).toEqual([148, 1, 1.5]);
+
+  await clickRegion();
+  await toolbar.getByRole('button', { name: 'Platzierung entfernen' }).click();
+  await expect(page.getByText('Platzierung von „Reihenmöhre“ entfernt. Fläche und Reihen bleiben.')).toBeVisible();
+  await expect.poll(async () => (await shapes(page, `crop-layout-region-${plan.id}`)).length).toBe(0);
+  const removed = await apiRequest<{ plants_count: number; layout: object | null }>(
+    page, 'GET', `/planting-plans/${plan.id}/`,
+  );
+  expect(removed.plants_count).toBe(148);
+  expect(removed.layout ?? {}).toEqual({});
+});

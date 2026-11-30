@@ -246,6 +246,11 @@ focuses the inputs. The toolbar shortens the drawn stage instead of the page,
 and the camera follows so the picture stays put, except that a selection near
 the top moves down just enough to stay uncovered. Escape first drops unsaved
 values, then clears the selection; leaving Edit graphic clears an unchanged one.
+In Planting details (outside Edit graphic), clicking a placed crop layout (#1582)
+selects its bed as before and opens the same kind of toolbar for the layout
+(`GraphicalCropLayoutToolbar`, `useCropLayoutEdit`): length, width and offsets
+in the bed with a live draft and row preview, Save, Cancel and *Remove
+placement*, which keeps the plan's area and rows; the server regenerates rows.
 The location's spacing toggle and Shift bypass also apply to individual stems.
 Plant snapping projects eligible neighbours into the metric layout and uses the
 moving crop's effective within-row distance. Eligibility uses intersecting

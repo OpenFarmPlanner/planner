@@ -236,6 +236,16 @@
       "saveError": "Die Abmessungen konnten nicht gespeichert werden.",
       "handles": "Ziehe die Griffe an Ecken und Kanten oder gib die Maße ein."
     },
+    "cropLayout": {
+      "title": "Anordnung von „{{name}}“",
+      "offsetAlong": "Abstand längs (m)",
+      "offsetAcross": "Abstand quer (m)",
+      "remove": "Platzierung entfernen",
+      "saved": "Anordnung von „{{name}}“ gespeichert.",
+      "removed": "Platzierung von „{{name}}“ entfernt. Fläche und Reihen bleiben.",
+      "saveError": "Die Anordnung konnte nicht gespeichert werden.",
+      "outside": "Die Anordnung muss im Beet liegen."
+    },
     "optionalPlanning": {
       "title": "Die grafische Planung ist optional.",
       "body": "Du kannst deinen gesamten Anbau auch ohne grafische Ansicht planen."

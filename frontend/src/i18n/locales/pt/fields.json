@@ -242,6 +242,16 @@
       "saveError": "Não foi possível guardar as medidas.",
       "handles": "Arraste as pegas nos cantos e nas arestas ou introduza as medidas."
     },
+    "cropLayout": {
+      "title": "Disposição de «{{name}}»",
+      "offsetAlong": "Distância no comprimento (m)",
+      "offsetAcross": "Distância na largura (m)",
+      "remove": "Remover posicionamento",
+      "saved": "Disposição de «{{name}}» guardada.",
+      "removed": "Posicionamento de «{{name}}» removido. A área e as linhas mantêm-se.",
+      "saveError": "Não foi possível guardar a disposição.",
+      "outside": "A disposição tem de ficar dentro do canteiro."
+    },
     "optionalPlanning": {
       "title": "O planeamento gráfico é opcional.",
       "body": "Pode planear todo o cultivo apenas com as tabelas."

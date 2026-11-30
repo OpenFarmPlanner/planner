@@ -242,6 +242,16 @@
       "saveError": "No se han podido guardar las medidas.",
       "handles": "Arrastra los tiradores de las esquinas y los bordes, o introduce las medidas."
     },
+    "cropLayout": {
+      "title": "Disposición de «{{name}}»",
+      "offsetAlong": "Distancia a lo largo (m)",
+      "offsetAcross": "Distancia a lo ancho (m)",
+      "remove": "Quitar ubicación",
+      "saved": "Disposición de «{{name}}» guardada.",
+      "removed": "Ubicación de «{{name}}» quitada. La superficie y las hileras se mantienen.",
+      "saveError": "No se pudo guardar la disposición.",
+      "outside": "La disposición debe quedar dentro del bancal."
+    },
     "optionalPlanning": {
       "title": "La planificación gráfica es opcional.",
       "body": "Puedes planificar todo tu cultivo solo con las tablas."

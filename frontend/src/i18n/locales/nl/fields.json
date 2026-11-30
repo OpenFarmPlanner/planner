@@ -236,6 +236,16 @@
       "saveError": "De maten konden niet worden opgeslagen.",
       "handles": "Sleep de grepen op hoeken en randen of voer de maten in."
     },
+    "cropLayout": {
+      "title": "Indeling van ‘{{name}}’",
+      "offsetAlong": "Afstand in de lengte (m)",
+      "offsetAcross": "Afstand in de breedte (m)",
+      "remove": "Plaatsing verwijderen",
+      "saved": "Indeling van ‘{{name}}’ opgeslagen.",
+      "removed": "Plaatsing van ‘{{name}}’ verwijderd. Oppervlakte en rijen blijven.",
+      "saveError": "De indeling kon niet worden opgeslagen.",
+      "outside": "De indeling moet binnen het bed liggen."
+    },
     "optionalPlanning": {
       "title": "Grafisch plannen is optioneel.",
       "body": "Je kunt al je teelten ook alleen met de tabellen plannen."

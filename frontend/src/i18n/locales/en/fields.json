@@ -236,6 +236,16 @@
       "saveError": "The dimensions could not be saved.",
       "handles": "Drag the handles on the corners and edges, or enter the measurements."
     },
+    "cropLayout": {
+      "title": "Layout of “{{name}}”",
+      "offsetAlong": "Offset along (m)",
+      "offsetAcross": "Offset across (m)",
+      "remove": "Remove placement",
+      "saved": "Layout of “{{name}}” saved.",
+      "removed": "Placement of “{{name}}” removed. Area and rows stay.",
+      "saveError": "The layout could not be saved.",
+      "outside": "The layout must lie inside the bed."
+    },
     "optionalPlanning": {
       "title": "Graphical planning is optional.",
       "body": "You can plan your entire cultivation using the tables alone."
