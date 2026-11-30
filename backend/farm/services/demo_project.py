@@ -2214,6 +2214,7 @@ def _demo_layout_rows(
     )
     return rows.row_count, rows.row_length_m
 
+
 def _create_demo_harvests(project: Project, crops, beds, language: str, year: int) -> None:
     """Seed measured, estimated, split and unassigned records in every demo locale."""
     tomato = crops['tomate']
