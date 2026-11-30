@@ -234,8 +234,10 @@ former Growing areas mode, so saved preferences carry over) shows placed plants
 over the physical areas; Edit graphic keeps its geometry-only legend. The
 crop-date navigator stays in the workspace toolbar for every mode with plants,
 that is all except Tasks (#1582). The first visit to Graphic shows a one-time
-note that graphical planning is optional, in the slot of the context-menu hint
-so the two never stack; the account's hint reset shows it again.
+note that graphical planning is optional, in a row above the drawing area
+(#1778): the canvas is shorter by that row for layout and fit until the note
+is closed, and the context-menu gesture hint only follows afterwards, so the
+two never stack; the account's hint reset shows it again.
 Selecting a measured location, parcel or bed in Edit graphic, or the *Edit
 dimensions* command, opens a contextual toolbar above the drawing area
 (`GraphicalContextToolbar`, #1776) with its name, length, width, area and

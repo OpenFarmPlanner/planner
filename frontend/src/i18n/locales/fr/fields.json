@@ -244,7 +244,7 @@
     },
     "optionalPlanning": {
       "title": "La planification graphique est facultative.",
-      "body": "Vous pouvez planifier toutes vos cultures avec les seuls tableaux. La vue graphique est un moyen facultatif de représenter les surfaces de culture et d’y placer les cultures."
+      "body": "Vous pouvez planifier toutes vos cultures avec les seuls tableaux."
     }
   },
   "commands": {

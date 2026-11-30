@@ -238,7 +238,7 @@
     },
     "optionalPlanning": {
       "title": "Graphical planning is optional.",
-      "body": "You can plan your entire cultivation using the tables alone. The graphical view is an optional way to visualize growing areas and place crop layouts."
+      "body": "You can plan your entire cultivation using the tables alone."
     }
   },
   "commands": {
