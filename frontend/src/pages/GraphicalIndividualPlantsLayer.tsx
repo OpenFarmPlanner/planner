@@ -63,7 +63,9 @@ function aggregateDenseStems(stems: readonly CanvasStem[], toCanvas: (stem: Canv
     const ys = items.map(item => item.point.y);
     const bounds = { x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs),
       height: Math.max(...ys) - Math.min(...ys) };
-    const spacing = Math.sqrt(Math.max(bounds.width * bounds.height, 1) / items.length) * zoom;
+    // A single row has no area, so its length per plant bounds the spacing from below.
+    const spacing = Math.max(Math.sqrt(bounds.width * bounds.height / items.length),
+      Math.max(bounds.width, bounds.height) / items.length) * zoom;
     if (spacing >= AGGREGATE_MAX_SPACING_PX) continue;
     result.set(planId, {
       planId, count: items.length, bounds, stem: items[0].stem,
