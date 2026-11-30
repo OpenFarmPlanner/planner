@@ -1,3 +1,4 @@
+import { isAdditiveClick } from './useGraphicalObjectInteraction';
 import { useRef, useState } from 'react';
 import { useTheme } from '@mui/material/styles';
 import { Circle, Group, Rect, Text } from 'react-konva';
@@ -56,7 +57,8 @@ export function GraphicalIndividualPlantsLayer({
    * saving or the plan has a panel draft), so they never reach the bed or parcel below.
    */
   captureStems?: boolean;
-  onSelect?: (stem: CanvasStem) => void;
+  /** `additive`: Shift or Ctrl/⌘ held, to add the stem to a selection of draft stems (#1779). */
+  onSelect?: (stem: CanvasStem, additive: boolean) => void;
   onMove: (key: string, position: StemCoordinates) => void;
   onMoveWorld?: (key: string, point: Position) => void;
   onDragPreview?: (key: string, point: Position | null) => void;
@@ -146,7 +148,8 @@ export function GraphicalIndividualPlantsLayer({
         const canDrag = (editablePlanId !== undefined && editablePlanId === stem.planId)
           || (stem.planId !== null && Boolean(draggablePlanIds?.has(stem.planId)));
         const freeDrag = canDrag ? onMoveWorld : undefined;
-        const selectStem = !stem.objectKey && onSelect ? () => onSelect(stem) : undefined;
+        const selectStem = !stem.objectKey && onSelect ? (event: Press) => onSelect(stem,
+          'shiftKey' in event.evt && isAdditiveClick(event.evt)) : undefined;
         const capturePress = captureStems && !canDrag;
         const taskColors = stem.urgency ? bedTaskColors(theme, stem.urgency) : null;
         const colors = graphicalPlantColors(theme, stem.phaseColor, taskColors, stem.neutralCrop);
@@ -231,8 +234,8 @@ export function GraphicalIndividualPlantsLayer({
             onTouchMove={selectStem ? move : undefined}
             onMouseEnter={canDrag ? event => setCursor(event, 'move') : undefined}
             onMouseLeave={canDrag ? event => setCursor(event, '') : undefined}
-            onClick={selectStem ? event => click(event, selectStem) : undefined}
-            onTap={selectStem ? event => click(event, selectStem) : undefined} />
+            onClick={selectStem ? event => click(event, () => selectStem(event)) : undefined}
+            onTap={selectStem ? event => click(event, () => selectStem(event)) : undefined} />
           {stem.urgency && <Text x={-radius / zoom} y={-4 / zoom} width={radius * 2} height={8}
             text={BED_TASK_SYMBOLS[stem.urgency]} fontSize={8} fontStyle="bold" align="center"
             fill={theme.palette.common.white} listening={false} scaleX={1 / zoom} scaleY={1 / zoom} />}

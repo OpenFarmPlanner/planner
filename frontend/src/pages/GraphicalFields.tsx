@@ -72,7 +72,7 @@ import { bedTaskColors } from "./graphicalBedTaskStyle";
 import { bedTaskDateBounds, orderBedTasks, summarizeBedTasks } from "../components/tasks/bedTaskUrgency";
 import { useAreaPlantingPlans, useBedTasks } from "../components/tasks/useBedTasks";
 import { isOpenTask } from "../components/tasks/taskBoard";
-import { getDirectlyDraggableStemPlans, readyForPlacement, useIndividualPlants, type IndividualPlacementAction } from "./useIndividualPlants";
+import { getDirectlyDraggableStemPlans, readyForPlacement, useIndividualPlants, type IndividualPlacementAction, type PointToAdd } from "./useIndividualPlants";
 import { matchesPlacementParent, parcelMeters, planPlacementParent, roundStemInside, stemToCanvas, type PlacementDimensions, type PlacementParent } from "./individualPlantGeometry";
 import { individualCropSpacings, individualPlacementPeriod, intersectsPlantingPeriod, type PlantingPeriod } from './individualPlantGeneration';
 import { snapIndividualStem, type PlantDistanceGuide, type PlantSnapResult } from './individualPlantSnapping';
@@ -324,6 +324,8 @@ export default function GraphicalFields({
   const clearAreaSelection = () => setAreaSelection({ scope: selectionScope, keys: [], mode: false });
   // Beds moved together in Edit graphic (#1779): a draft until Save writes them in one request.
   const moveSelection = useGraphicalMoveSelection();
+  // Several stems of the open position-editor draft, moved together by the arrow keys (#1779).
+  const [draftStemSelection, setDraftStemSelection] = useState<{ requestId: string; keys: string[] } | null>(null);
   // The selection box (#1779): one box from the tool, or Shift+drag from empty canvas space.
   const [boxToolLocation, setBoxToolLocation] = useState<number | null>(null);
   const [selectionBox, setSelectionBox] = useState<{
@@ -765,6 +767,59 @@ export default function GraphicalFields({
     boundaryOriginByLocation[activeLayout.location.id!] ?? activeLayout.unsavedBoundaryOrigin,
     activeLayout.rotation, activeScene.parcels,
   ) : null, [activeLayout, activeScene, boundaryOriginByLocation]);
+  const selectedDraftStems = activeDraft && draftStemSelection?.requestId === activeDraft.requestId
+    ? draftStemSelection.keys : [];
+  /** Shift or Ctrl/⌘+click adds a draft stem to the stems moved together; a plain click selects one. */
+  const selectDraftStem = (stem: { key: string; planId: number | null }, parent: PlacementParent, additive: boolean) => {
+    if (additive && activeDraft) {
+      const selectedKey = individualPlants.editor.selectedKey;
+      const base = selectedDraftStems.length ? selectedDraftStems : selectedKey ? [selectedKey] : [];
+      const keys = base.includes(stem.key) ? base.filter(key => key !== stem.key) : [...base, stem.key];
+      setDraftStemSelection({ requestId: activeDraft.requestId, keys });
+      return;
+    }
+    setDraftStemSelection(null);
+    individualPlants.select(stem.planId, parent, stem.key);
+  };
+  // Arrow keys move the selected draft stems by one common metric delta in the drawn direction,
+  // 10 cm or with Shift 1 m; a step that would leave a stem without a valid place moves none.
+  useEffect(() => {
+    if (!activeDraft || selectedDraftStems.length < 2 || !placementContext || !activeLayout) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      const direction = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as const)[
+        event.key as 'ArrowLeft' | 'ArrowRight' | 'ArrowUp' | 'ArrowDown'];
+      if (!direction || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('input, textarea, select, [contenteditable="true"], [role="dialog"], [role="menu"]')) return;
+      event.preventDefault();
+      const step = event.shiftKey ? 1 : 0.1;
+      const delta = storedDelta(direction[0] * step, direction[1] * step, activeLayout.rotation);
+      const changes = new Map<string, PointToAdd>();
+      for (const key of selectedDraftStems) {
+        const stem = activeDraft.stems.find(item => item.key === key);
+        if (!stem) continue;
+        const start = stem.graphic ?? placementContext.resolveLocal(activeDraft.parent, stem);
+        const metric = 'parent' in start ? start : 'point' in start ? start.point : null;
+        if (!metric) {
+          if ('error' in start) individualPlants.update({ error: start.error });
+          return;
+        }
+        const resolution = placementContext.resolveMetric({ x: metric.x_m + delta.dx, y: metric.y_m + delta.dy });
+        if ('error' in resolution) {
+          individualPlants.update({ error: resolution.error });
+          return;
+        }
+        if (stem.id && matchesPlacementParent(activeDraft.parent, resolution.frame.parent)) {
+          const { across, width, height } = resolution.frame;
+          const dimensions = across ? { width: height, height: width } : { width, height };
+          changes.set(key, { ...roundStemInside(resolution.local, dimensions), graphic: undefined });
+        } else changes.set(key, { ...resolution.local, graphic: resolution.point });
+      }
+      individualPlants.changeStems(changes);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
   const plantSnapPlans = useMemo(() => individualPlants.plans.flatMap(plan => {
     const parent = planPlacementParent(plan);
     const period = individualPlacementPeriod(plan.planting_date ?? '', undefined, plan);
@@ -2642,7 +2697,8 @@ export default function GraphicalFields({
             });
             const added = stemDraft?.stems.filter(stem => matchesPlacementParent(stem.graphic?.parent ?? stemDraft.parent, parent)) ?? [];
             stems.push(...added.map(stem => ({ ...stem, planId: stemDraft?.planId ?? null,
-              canopy: Number(stemDraft?.canopy ?? 0), selected: stem.key === individualPlants.editor.selectedKey })));
+              canopy: Number(stemDraft?.canopy ?? 0),
+              selected: stem.key === individualPlants.editor.selectedKey || selectedDraftStems.includes(stem.key) })));
             if (!stems.length) return null;
             const dragPlacement = placementContext ?? (draggableStemPlans && pathSpacing.snap_to_path_spacing
               ? createParentLocalPlacement(parent, parcels, rotation) : null);
@@ -2707,7 +2763,7 @@ export default function GraphicalFields({
                 if (plan?.id) void individualPlants.moveSavedStem(plan.id, key, position);
               }}
               onSelect={draft && !locationIsEditable && fullscreenLocationId !== locationId
-                ? stem => individualPlants.select(stem.planId, parent, stem.key) : undefined} />;
+                ? (stem, additive) => selectDraftStem(stem, parent, additive) : undefined} />;
           };
 
           return (

@@ -11,7 +11,7 @@ import {
 } from './individualPlantGeometry';
 import { individualPositionLimit } from './individualPlantGeneration';
 
-type PointToAdd = StemCoordinates & { graphic?: GraphicStemPoint };
+export type PointToAdd = StemCoordinates & { graphic?: GraphicStemPoint };
 export type DraftStem = PointToAdd & { id?: string; key: string };
 export type IndividualPlacementAction = 'edit' | 'add' | 'remove';
 export type IndividualStemSelection = readonly { planId: number; stemIds: readonly string[] }[];
@@ -197,6 +197,16 @@ export function useIndividualPlants(
     };
   });
 
+  /** Moves several draft stems in one step, so one keypress is one change (#1779). */
+  const changeStems = (changes: ReadonlyMap<string, PointToAdd>) => update(value => {
+    if (!value.draft) return {};
+    const stems = value.draft.stems.map(stem => {
+      const point = changes.get(stem.key);
+      return point ? { ...stem, ...point } : stem;
+    });
+    return { draft: { ...value.draft, stems }, error: null };
+  });
+
   const save = async (scene?: GraphicPlacementScene) => {
     const draft = editor.draft;
     if (!canEdit || !draft || saving.current) return;
@@ -329,7 +339,7 @@ export function useIndividualPlants(
   };
 
   return {
-    plans, editor, canEdit, update, removeSavedStems, updateDraft, select, startDraft, addStem, addStems, changeStem, save,
+    plans, editor, canEdit, update, removeSavedStems, updateDraft, select, startDraft, addStem, addStems, changeStem, changeStems, save,
     moveSavedStem, movingPlans, moveError: moveFailure?.scope === scope ? moveFailure.error : null,
     reportMoveError: (error: PlacementError) => setMoveFailure({ scope, error }),
     loading: Boolean(scope) && !current, failed: current?.failed ?? false,

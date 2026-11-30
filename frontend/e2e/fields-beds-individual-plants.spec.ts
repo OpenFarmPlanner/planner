@@ -1185,3 +1185,71 @@ test('keeps a dropped stem in place while its move saves and restores it when th
   await expectCanopyCentered(page, tree.id);
   expect((await individualPlans(page, location.id))[0].individual_positions[0]).toMatchObject(stored);
 });
+
+test('moves several selected draft stems together with the arrow keys in Edit positions (#1779)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.clock.setFixedTime(new Date(2026, 4, 15, 12));
+  await loginWithDeterministicProject(page, request, 'individual-plants-batch-nudge', { loginAsAdmin: true });
+  const { results: [site] } = await apiRequest<{ results: { id: number }[] }>(page, 'GET', '/locations/');
+  await apiRequest(page, 'PATCH', `/locations/${site.id}/`, { width_m: 24, length_m: 26 });
+  const plot = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    location: site.id, name: 'Stammparzelle', width_m: 18, length_m: 18,
+  });
+  const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+    field: plot.id, name: 'Stammbeet', width_m: 5, length_m: 8,
+  });
+  const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+    start_date: '2026-01-01', end_date: '2026-12-31',
+  });
+  const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', { name: 'Stammkultur' });
+  const plan = await apiRequest<Plan>(page, 'POST', '/planting-plans/', {
+    season: season.id, crop: crop.id, bed: bed.id, planting_date: '2026-05-15',
+    placement_mode: 'individual_bed', cultivation_type: 'purchased_transplant',
+    individual_positions: [{ x_m: 1, y_m: 2 }, { x_m: 2, y_m: 4 }, { x_m: 3, y_m: 6 }],
+  });
+  const [first, second, third] = plan.individual_positions;
+
+  await page.goto('/app/fields-beds');
+  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  const firstMarker = await canvasInteractionPoint(page, `individual-stem-${first.id}`);
+  await page.mouse.click(firstMarker.x, firstMarker.y);
+  await page.getByTestId('graphical-object-preview').getByRole('button', { name: 'Positionen bearbeiten' }).click();
+  const panel = individualPlantsPanel(page);
+  await expect(panel).toHaveAccessibleName('Positionen bearbeiten');
+
+  const click = async (id: string, additive = false) => {
+    const marker = await canvasInteractionPoint(page, `individual-stem-${id}`);
+    if (additive) await page.keyboard.down('Shift');
+    await page.mouse.click(marker.x, marker.y);
+    if (additive) await page.keyboard.up('Shift');
+  };
+  await click(first.id);
+  await click(second.id, true);
+  const coordinates = async (id: string) => {
+    const node = (await shape(page, `individual-stem-${id}`))!;
+    return { x: Number(node.x_m), y: Number(node.y_m) };
+  };
+  const before = await Promise.all([first.id, second.id, third.id].map(coordinates));
+  await page.keyboard.press('Shift+ArrowRight');
+  await expect.poll(async () => {
+    const now = await coordinates(first.id);
+    return Math.abs(now.x - before[0].x) + Math.abs(now.y - before[0].y);
+  }).toBeGreaterThan(0.9);
+  const after = await Promise.all([first.id, second.id, third.id].map(coordinates));
+  // One common delta for the selected stems; the third stays.
+  expect(after[1].x - before[1].x).toBeCloseTo(after[0].x - before[0].x, 2);
+  expect(after[1].y - before[1].y).toBeCloseTo(after[0].y - before[0].y, 2);
+  expect(after[2]).toEqual(before[2]);
+
+  const [saved] = await Promise.all([
+    page.waitForResponse(response => ['POST', 'PUT', 'PATCH'].includes(response.request().method())
+      && new URL(response.url()).pathname.startsWith(`/api/planting-plans/${plan.id}/`)),
+    panel.getByRole('button', { name: 'Speichern', exact: true }).click(),
+  ]);
+  expect(saved.status()).toBe(200);
+  const stored = (await individualPlans(page, site.id)).find(item => item.id === plan.id)!;
+  const storedById = new Map(stored.individual_positions.map(stem => [stem.id, stem]));
+  expect(storedById.get(first.id)).toMatchObject({ x_m: after[0].x, y_m: after[0].y });
+  expect(storedById.get(second.id)).toMatchObject({ x_m: after[1].x, y_m: after[1].y });
+  expect(storedById.get(third.id)).toMatchObject({ x_m: third.x_m, y_m: third.y_m });
+});
