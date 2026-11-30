@@ -1,8 +1,9 @@
-import { forwardRef, useEffect, useRef, useState, type KeyboardEvent, type Ref } from 'react';
+import { forwardRef, useRef, useState, type KeyboardEvent, type Ref } from 'react';
 import { Alert, Box, Button, Paper, Stack, TextField, Typography } from '@mui/material';
 import OpenWithIcon from '@mui/icons-material/OpenWith';
 import { useTranslation } from '../i18n';
 import { GraphicalContextToolbar } from './GraphicalContextToolbar';
+import { useFocusAfterMenu } from './useFocusAfterMenu';
 import {
   formatLocalizedNumber, formatLocalizedNumberForInput, getActiveFormattingLocale, parseLocalizedNumber,
 } from '../utils/numberLocalization';
@@ -178,21 +179,7 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
 }, ref) {
   const { t } = useTranslation(['fields', 'common']);
   const lengthInput = useRef<HTMLInputElement>(null);
-  // The command comes from a context menu, whose focus trap holds the focus until it has closed.
-  useEffect(() => {
-    if (!focusInputs) return;
-    const started = performance.now();
-    let frame = 0;
-    const attempt = () => {
-      if (document.querySelector('[role="menu"]') && performance.now() - started < 1000) {
-        frame = requestAnimationFrame(attempt);
-        return;
-      }
-      lengthInput.current?.focus();
-    };
-    attempt();
-    return () => cancelAnimationFrame(frame);
-  }, [focusInputs]);
+  useFocusAfterMenu(lengthInput, focusInputs);
   const measured = values.lengthM !== null && values.widthM !== null;
   const canSave = measured && !saving && !unchanged;
   return (

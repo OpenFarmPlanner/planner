@@ -238,6 +238,7 @@
     },
     "cropLayout": {
       "title": "Indeling van ‘{{name}}’",
+      "edit": "Indeling van ‘{{name}}’ bewerken",
       "offsetAlong": "Afstand in de lengte (m)",
       "offsetAcross": "Afstand in de breedte (m)",
       "remove": "Plaatsing verwijderen",

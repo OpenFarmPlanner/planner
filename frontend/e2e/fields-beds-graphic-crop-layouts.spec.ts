@@ -189,3 +189,50 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   expect(removed.plants_count).toBe(148);
   expect(removed.layout ?? {}).toEqual({});
 });
+
+test('opens a placed crop layout from the bed menu with the keyboard alone', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphic-crop-layout-keyboard', { loginAsAdmin: true });
+  const year = new Date().getFullYear();
+  const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+    start_date: `${year}-01-01`, end_date: `${year}-12-31`,
+  });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: 'Reihenhof' });
+  const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    name: 'Reihenparzelle', location: location.id, length_m: 6, width_m: 4,
+  });
+  const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+    name: 'Reihenbeet', field: field.id, length_m: 3, width_m: 1.2,
+  });
+  const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+    name: 'Reihenmöhre', cultivation_type: 'direct_sowing', growth_duration_days: 300,
+    row_spacing_m: 0.25, distance_within_row_m: 0.04,
+  });
+  const plan = await apiRequest<{ id: number }>(page, 'POST', '/planting-plans/', {
+    season: season.id, bed: bed.id, crop: crop.id, planting_date: `${year}-01-02`, cultivation_type: 'direct_sowing',
+    layout: { kind: 'rows', x_m: 0, y_m: 0, width_m: 1.2, length_m: 3 },
+  });
+
+  await page.clock.setFixedTime(new Date(year, 3, 1, 12));
+  await page.goto('/app/fields-beds');
+  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
+  await page.getByRole('option', { name: 'Reihenhof', exact: true }).click();
+  await selectGraphicDisplay(page, 'Pflanzdetails');
+  await expect.poll(async () => (await shapes(page, `crop-layout-region-${plan.id}`)).length).toBe(1);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[role="menu"]')).toHaveCount(0);
+
+  await page.locator(`[data-graphical-object-target="bed:${bed.id}"]`).press('Shift+F10');
+  await page.getByRole('menu', { name: 'Reihenbeet' })
+    .getByRole('menuitem', { name: 'Anordnung von „Reihenmöhre“ bearbeiten' }).press('Enter');
+  const toolbar = page.getByRole('region', { name: 'Anordnung von „Reihenmöhre“' });
+  const length = toolbar.getByRole('textbox', { name: 'Länge (m)' });
+  await expect(length).toBeFocused();
+  await page.keyboard.press('ControlOrMeta+A');
+  await page.keyboard.type('2');
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Anordnung von „Reihenmöhre“ gespeichert.')).toBeVisible();
+  const saved = await apiRequest<{ layout: { length_m: string } }>(page, 'GET', `/planting-plans/${plan.id}/`);
+  expect(Number(saved.layout.length_m)).toBe(2);
+});

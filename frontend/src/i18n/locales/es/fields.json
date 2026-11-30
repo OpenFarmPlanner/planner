@@ -244,6 +244,7 @@
     },
     "cropLayout": {
       "title": "Disposición de «{{name}}»",
+      "edit": "Editar la disposición de «{{name}}»",
       "offsetAlong": "Distancia a lo largo (m)",
       "offsetAcross": "Distancia a lo ancho (m)",
       "remove": "Quitar ubicación",

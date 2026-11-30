@@ -18,6 +18,7 @@ import { useBedOperations } from "../components/hierarchy/hooks/useBedOperations
 import { useFieldDuplication } from "../components/hierarchy/hooks/useFieldDuplication";
 import { nextFreeName } from "../components/hierarchy/utils/bedNaming";
 import { BulkBedCreateDialog } from "../components/hierarchy/BulkBedCreateDialog";
+import type { HierarchyRowAction } from "../components/hierarchy/growingAreaActions";
 import { bedAPI, cropAPI, fieldAPI, locationAPI } from "../api/api";
 import { pickInlineSiteConditions } from "../components/hierarchy/utils/siteConditions";
 import { normalizeAreaValue } from "../components/hierarchy/utils/hierarchyAreaParsing";
@@ -43,6 +44,7 @@ import { isTypingInEditableElement, useKeyboardShortcuts } from "../hooks/useKey
 import { useTranslation } from "../i18n";
 import { GraphicalCropLayouts, type CropLayoutEntry } from "./GraphicalCropLayouts";
 import { GraphicalCropLayoutToolbar } from "./GraphicalCropLayoutToolbar";
+import OpenWithIcon from "@mui/icons-material/OpenWith";
 import { cropLayoutRect, useCropLayoutEdit } from "./useCropLayoutEdit";
 import {
   GraphicalObjectHint, GraphicalObjectOverlays, GraphicalOptionalPlanningHint, type GraphicalAreaObject, type GraphicalObject,
@@ -374,19 +376,33 @@ export default function GraphicalFields({
     setShownCropLayoutScope(cropLayoutScope);
     if (cropLayout.edit) cropLayout.close();
   }
-  /** A click or tap on a placed layout in Planting details opens it for editing (#1582). */
+  /** Opens a placed layout of Planting details for editing (#1582); never in Edit graphic. */
+  const openCropLayout = (bedId: number, entry: CropLayoutEntry, locationId: number, focusInputs = false) => {
+    const bed = beds.find(item => item.id === bedId);
+    if (!bed || displayMode !== 'areas' || globalEditMode) return;
+    cropLayout.start(entry.plan, { widthM: Number(bed.width_m), lengthM: Number(bed.length_m) }, locationId, focusInputs);
+  };
+  /** A click or tap on a placed layout selects its bed and opens the layout. */
   const selectCropLayout = (target: Konva.Node, locationId: number) => {
     const planId = target.getAttr('data-crop-layout-plan');
-    if (typeof planId !== 'number' || displayMode !== 'areas' || globalEditMode) return;
+    if (typeof planId !== 'number') return;
     for (const [bedId, entries] of cropLayoutsByBed) {
       const entry = entries.find(item => item.plan.id === planId);
-      const bed = entry && beds.find(item => item.id === bedId);
-      if (entry && bed) {
-        cropLayout.start(entry.plan, { widthM: Number(bed.width_m), lengthM: Number(bed.length_m) }, locationId);
+      if (entry) {
+        openCropLayout(bedId, entry, locationId);
         return;
       }
     }
   };
+  /** The keyboard and touch route: one bed menu command per placed layout. */
+  const cropLayoutMenuActions = (bedId: number): HierarchyRowAction[] => (
+    displayMode !== 'areas' || activeLocationId === null ? [] : (cropLayoutsByBed.get(bedId) ?? []).map(entry => ({
+      id: `crop-layout-${entry.plan.id}`, group: 'details' as const,
+      label: t('fields:graphical.cropLayout.edit', { name: entry.plan.crop_name }),
+      icon: <OpenWithIcon fontSize="small" />,
+      onClick: () => openCropLayout(bedId, entry, activeLocationId, true),
+    }))
+  );
   const openTasksByBed = useMemo(() => new Map(Array.from(bedTasks.tasksByBed,
     ([id, tasks]) => [id, orderBedTasks(tasks.filter(isOpenTask))])), [bedTasks.tasksByBed]);
   const { today, upcomingEnd } = bedTaskDateBounds(new Date());
@@ -2748,6 +2764,7 @@ export default function GraphicalFields({
                           });
                         },
                         duplicate: () => { void duplicateBedInPlace(object.id); },
+                        extraDetails: cropLayoutMenuActions(object.id),
                       }),
                     }) : undefined}
                     areaMultiSelect={selectAreas ? {
