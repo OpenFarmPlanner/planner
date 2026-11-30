@@ -213,6 +213,17 @@
       "clear": "Effacer la sélection",
       "start": "En sélectionner plusieurs"
     },
+    "moveSelection": {
+      "label": "Déplacer des planches",
+      "title_one": "Déplacer {{count}} planche",
+      "title_many": "Déplacer {{count}} planches",
+      "title_other": "Déplacer {{count}} planches",
+      "hint": "Les flèches déplacent de 10 cm, avec Maj de 1 m.",
+      "saved_one": "{{count}} planche déplacée.",
+      "saved_many": "{{count}} planches déplacées.",
+      "saved_other": "{{count}} planches déplacées.",
+      "saveError": "Les positions n’ont pas pu être enregistrées."
+    },
     "planCreated": "Série pour « {{bed}} » créée.",
     "openPlan": "Ouvrir la série",
     "duplicated": "« {{name}} » créée et placée sur un emplacement libre.",

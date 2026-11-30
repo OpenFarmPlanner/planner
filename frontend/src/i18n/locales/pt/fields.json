@@ -213,6 +213,17 @@
       "clear": "Limpar seleção",
       "start": "Selecionar várias"
     },
+    "moveSelection": {
+      "label": "Mover canteiros",
+      "title_one": "Mover {{count}} canteiro",
+      "title_many": "Mover {{count}} canteiros",
+      "title_other": "Mover {{count}} canteiros",
+      "hint": "As setas movem 10 cm, com Shift 1 m.",
+      "saved_one": "{{count}} canteiro movido.",
+      "saved_many": "{{count}} canteiros movidos.",
+      "saved_other": "{{count}} canteiros movidos.",
+      "saveError": "Não foi possível guardar as posições."
+    },
     "planCreated": "Série para «{{bed}}» criada.",
     "openPlan": "Abrir série",
     "duplicated": "«{{name}}» criada e colocada num espaço livre.",
