@@ -87,7 +87,7 @@ export function GraphicalPlanCreateDialog({ bed, season, onClose, onCreated }: {
   const number = (value: number, digits = 2) => formatLocalizedNumber(value, numberLocale, { maximumFractionDigits: digits });
 
   const submit = async () => {
-    const problem = planFormProblem(form, crop, { bounds: seasonBounds, contains }, numberLocale, t);
+    const problem = planFormProblem(form, crop, { bounds: seasonBounds, contains }, numberLocale, t, { individual: asRows });
     if (problem) {
       setError(problem);
       return;
