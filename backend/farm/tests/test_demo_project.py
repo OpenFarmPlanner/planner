@@ -82,6 +82,7 @@ from farm.services.demo_project import (
 from farm.services.germination_check import check_germination
 from farm.services.growing_area_geometry import resolve_geometry
 from farm.services.parcel_rotation_copy import preview_parcel_rotation
+from farm.services.plant_count import compute_plan_plant_count
 from farm.services.seasons import build_planting_plan_copies
 from farm.services.seed_demand import build_seed_demand_rows
 from farm.services.tasks import generate_tasks_for_plans
@@ -127,6 +128,7 @@ class DemoFeatureCoverageTests(TestCase):
             (carrots.row_count, carrots.row_length_m, carrots.area_usage_sqm),
             (3, Decimal("20.000"), Decimal("15.00")),
         )
+        self.assertEqual(compute_plan_plant_count(carrots).count, 1500)
         beets = placed["Rote Bete"]
         self.assertEqual((beets.layout["kind"], beets.row_count), ("area", None))
         for plan in placed.values():
