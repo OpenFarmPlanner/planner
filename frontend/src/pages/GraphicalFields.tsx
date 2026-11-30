@@ -45,6 +45,7 @@ import { useTranslation } from "../i18n";
 import { GraphicalCropLayouts, type CropLayoutEntry } from "./GraphicalCropLayouts";
 import { GraphicalCropLayoutToolbar } from "./GraphicalCropLayoutToolbar";
 import OpenWithIcon from "@mui/icons-material/OpenWith";
+import SpaceDashboardOutlinedIcon from "@mui/icons-material/SpaceDashboardOutlined";
 import { cropLayoutRect, useCropLayoutEdit } from "./useCropLayoutEdit";
 import {
   GraphicalObjectHint, GraphicalObjectOverlays, GraphicalOptionalPlanningHint, type GraphicalAreaObject, type GraphicalObject,
@@ -2771,7 +2772,18 @@ export default function GraphicalFields({
                           else open();
                         },
                         duplicate: () => { void duplicateBedInPlace(object.id); },
-                        extraDetails: cropLayoutMenuActions(object.id),
+                        extraDetails: [
+                          // "Plan bed" (#1582): the same canvas in Planting details, zoomed to this bed.
+                          ...(onDisplayModeChange && object.rect ? [{
+                            id: 'plan-bed', group: 'details' as const, label: t('fields:graphical.planBed'),
+                            icon: <SpaceDashboardOutlinedIcon fontSize="small" />,
+                            onClick: () => {
+                              if (displayMode !== 'areas') onDisplayModeChange('areas');
+                              zoomToArea(object.rect!);
+                            },
+                          }] : []),
+                          ...cropLayoutMenuActions(object.id),
+                        ],
                       }),
                     }) : undefined}
                     areaMultiSelect={selectAreas ? {
