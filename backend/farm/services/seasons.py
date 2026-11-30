@@ -448,17 +448,18 @@ def _keep_available_area(
     return True
 
 
-def keep_fitting_layouts(pairs: list[tuple[PlantingPlan, PlantingPlan]]) -> None:
+def keep_fitting_layouts(pairs: list[tuple[PlantingPlan, PlantingPlan]]) -> int:
     """Copies keep their crop layout only where it still fits unchanged (#1582).
 
     A layout is bed-relative: it travels with a copy that stays in the source
     bed when that bed's recorded width and length on the copy's date still
     hold the rectangle. Otherwise the copy is unplaced; its area and numeric
-    rows travel as they are. Nothing is ever scaled or moved.
+    rows travel as they are. Nothing is ever scaled or moved. Returns how many
+    placed plans are copied without their placement, for the copy preview.
     """
     placed = [(source, copy) for source, copy in pairs if source.layout]
     if not placed:
-        return
+        return 0
     availability = AvailabilityIndex(
         placed[0][1].project, beds={source.bed_id for source, _ in placed if source.bed_id},
     )
@@ -468,6 +469,7 @@ def keep_fitting_layouts(pairs: list[tuple[PlantingPlan, PlantingPlan]]) -> None
             copy.bed_id and copy.bed_id == source.bed_id and not copy.individual_bed
         ) else None
         copy.layout = dict(source.layout) if size and layout_inside(source.layout, *size) else {}
+    return sum(1 for _, copy in placed if not copy.layout)
 
 
 def _has_perennial_copy_defaults(plan: PlantingPlan, crop_index: GeneralCropIndex) -> bool:

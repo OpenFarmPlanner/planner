@@ -213,7 +213,9 @@
       "continuingPlans_one": "{{count}} Anbauplan läuft weiter und bleibt in seiner ursprünglichen Saison.",
       "continuingPlans_other": "{{count}} Anbaupläne laufen weiter und bleiben in ihrer ursprünglichen Saison.",
       "unconfiguredPerennials_one": "Ein mehrjähriger Anbauplan mit fehlenden oder ungültigen Terminen oder fehlender Standzeit wird ausgelassen.",
-      "unconfiguredPerennials_other": "{{count, number}} mehrjährige Anbaupläne mit fehlenden oder ungültigen Terminen oder fehlender Standzeit werden ausgelassen."
+      "unconfiguredPerennials_other": "{{count, number}} mehrjährige Anbaupläne mit fehlenden oder ungültigen Terminen oder fehlender Standzeit werden ausgelassen.",
+      "unplacedLayouts_one": "{{count}} Anbauplan wird ohne Platzierung kopiert, weil seine Anordnung nicht mehr ins Beet passt.",
+      "unplacedLayouts_other": "{{count}} Anbaupläne werden ohne Platzierung kopiert, weil ihre Anordnung nicht mehr ins Beet passt."
     }
   },
   "seasonSetup": {

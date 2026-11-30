@@ -81,6 +81,17 @@ describe('SeasonCopyDataDialog', () => {
     expect(onConfirm).toHaveBeenCalledWith(2, 1, undefined, true);
   });
 
+  it('says how many placed crop layouts will be copied without their placement', async () => {
+    copyPreviewMock.mockResolvedValue({
+      data: { ...emptyPreview, total: 2, conflict_free_count: 2, unplaced_layout_count: 2 },
+    });
+    render(<SeasonCopyDataDialog seasons={eligibleSeasons} targetSeason={targetSeason} onClose={vi.fn()} onConfirm={vi.fn()} />);
+
+    expect(await screen.findByText(
+      '2 Anbaupläne werden ohne Platzierung kopiert, weil ihre Anordnung nicht mehr ins Beet passt.',
+    )).toBeVisible();
+  });
+
   it('explains when there is no earlier season and does not request a preview', () => {
     render(
       <SeasonCopyDataDialog
