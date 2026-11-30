@@ -127,7 +127,7 @@ export function GraphicalPlanCreateDialog({ bed, season, onClose, onCreated }: {
       getSowingDateFromPlantingDate={value => sowingDateFromPlantingDate(value, findPlanCrop(cropList, value.crop))}
       getPlantingDateFromSowingDate={value => plantingDateFromSowingDate(value, findPlanCrop(cropList, value.crop))}
       onLinkedFieldEdited={setLastEdited}
-      hideQuantities={asRows}
+      placementAreaSqm={asRows ? bedWidth! * bedLength! : null}
       placement={
         <FormControl>
           <FormLabel id={`plan-placement-${bed.id}`} sx={{ typography: 'body2' }}>

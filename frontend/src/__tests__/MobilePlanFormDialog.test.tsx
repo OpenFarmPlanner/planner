@@ -12,6 +12,12 @@ import {
   getPlantingDateFromSowingDate as resolvePlantingDateFromSowingDate,
 } from "../pages/planSowingDate";
 import { parseGermanDateText, toIsoDateString, formatDateAsGerman } from "../components/data-grid/dateEditCellUtils";
+import { useHarvestOverlapCheck } from "../components/planting-plans/rotation/useRotationQueries";
+
+vi.mock("../components/planting-plans/rotation/useRotationQueries", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../components/planting-plans/rotation/useRotationQueries")>();
+  return { ...original, useHarvestOverlapCheck: vi.fn(original.useHarvestOverlapCheck) };
+});
 
 const anzuchtCrop: Crop = { id: 1, name: "Tomate", cultivation_types: ["pre_cultivation"], propagation_duration_days: 20 };
 const anzuchtCropWithoutDuration: Crop = { id: 2, name: "Mystery", cultivation_types: ["pre_cultivation"] };
@@ -61,7 +67,11 @@ const initialForm: MobileCreateFormState = {
 
 function renderDialog(
   form: MobileCreateFormState = initialForm,
-  options: { plantsFromRows?: boolean; getPlantsPerSqm?: (cropId: string) => number | null } = {},
+  options: {
+    plantsFromRows?: boolean;
+    getPlantsPerSqm?: (cropId: string) => number | null;
+    placementAreaSqm?: number | null;
+  } = {},
 ) {
   function Wrapper() {
     const [currentForm, setForm] = useState(form);
@@ -86,6 +96,7 @@ function renderDialog(
         numberLocale="de-DE"
         getPlantsPerSqm={options.getPlantsPerSqm ?? (() => null)}
         plantsFromRows={options.plantsFromRows}
+        placementAreaSqm={options.placementAreaSqm}
         getSowingDateDisabledReason={getSowingDateDisabledReason}
         getSowingDateFromPlantingDate={getSowingDateFromPlantingDate}
         getPlantingDateFromSowingDate={getPlantingDateFromSowingDate}
@@ -100,6 +111,13 @@ function renderDialog(
 }
 
 describe("MobilePlanFormDialog", () => {
+  it("checks bed capacity with the placement's area when the placement decides the quantities", () => {
+    renderDialog({ ...initialForm, area_m2: "" }, { placementAreaSqm: 3.6 });
+
+    expect(screen.queryByRole("textbox", { name: "Fläche (m²)" })).not.toBeInTheDocument();
+    expect(vi.mocked(useHarvestOverlapCheck)).toHaveBeenLastCalledWith(expect.objectContaining({ areaSqm: 3.6 }));
+  });
+
   it("keeps the count of a plan with explicit rows out of the area link", () => {
     renderDialog({ ...initialForm, area_m2: "4", plants_count: "48" }, { plantsFromRows: true, getPlantsPerSqm: () => 80 });
 

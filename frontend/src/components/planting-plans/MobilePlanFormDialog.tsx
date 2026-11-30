@@ -88,8 +88,11 @@ interface MobilePlanFormDialogProps {
   plantsFromRows?: boolean;
   /** Extra placement choice shown below the quantities, e.g. rows in a measured bed (#1582). */
   placement?: ReactNode;
-  /** The placement decides area and count, so their inputs are left out. */
-  hideQuantities?: boolean;
+  /**
+   * The area the placement occupies, in m². When set, the placement decides area
+   * and count: their inputs are left out and this area feeds the capacity check.
+   */
+  placementAreaSqm?: number | null;
   /** Crop rotation check and bed suggestions; omitted, the dialog shows neither. */
   rotation?: MobilePlanRotationProps;
   onClose: () => void;
@@ -122,7 +125,7 @@ export function MobilePlanFormDialog({
   onLinkedFieldEdited,
   plantsFromRows = false,
   placement,
-  hideQuantities = false,
+  placementAreaSqm = null,
   rotation,
   onClose,
   onSubmit,
@@ -147,7 +150,7 @@ export function MobilePlanFormDialog({
     plantingDate: toIsoDateString(parseGermanDateText(form.planting_date)),
     planId: rotation?.planId ?? null,
     cultivationType: form.cultivation_type,
-    areaSqm: toAreaNumericValue(form.area_m2, numberLocale),
+    areaSqm: placementAreaSqm ?? toAreaNumericValue(form.area_m2, numberLocale),
   };
   const individual = Boolean(readIndividualPlacementChoice(form.bed));
   const showSuggestions = Boolean(rotation) && !individual && isSuggestionsOpen;
@@ -416,7 +419,7 @@ export function MobilePlanFormDialog({
                 pointerEvents: "none",
               }}
             />
-            {!hideQuantities && <>
+            {placementAreaSqm == null && <>
             <TextField
               type="text"
               inputMode="decimal"
