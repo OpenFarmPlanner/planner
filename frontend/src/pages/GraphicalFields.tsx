@@ -879,7 +879,8 @@ export default function GraphicalFields({
       if (!target || !activeCanvasRef.current?.contains(target)
         || target.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]')) return;
       const reference = currentAreaSelection.keys[0] ?? objects.selection ?? 'bed:';
-      const kind = reference.split(':')[0];
+      const referenceKind = reference.split(':')[0];
+      const kind = referenceKind === 'plant' ? 'bed' : referenceKind;
       const keys = [...areaObjects.keys()].filter(key => key.startsWith(`${kind}:`));
       if (!keys.length) return;
       event.preventDefault();
