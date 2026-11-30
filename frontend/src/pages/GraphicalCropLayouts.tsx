@@ -57,8 +57,8 @@ function CropLayoutHandles({ region, surface, size, rotation, coarse, onDraft }:
       height: Math.max(SNAP_M, Math.min(size.height, snap(metres.height))),
       x: 0, y: 0,
     };
-    rect.x = Math.max(0, Math.min(size.width - rect.width, snap(metres.x)));
-    rect.y = Math.max(0, Math.min(size.height - rect.height, snap(metres.y)));
+    rect.x = snap(Math.max(0, Math.min(size.width - rect.width, metres.x)));
+    rect.y = snap(Math.max(0, Math.min(size.height - rect.height, metres.y)));
     onDraft(rect);
   };
   return <>

@@ -181,6 +181,8 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   const offset = toolbar.getByRole('textbox', { name: 'Abstand längs (m)' });
   await expect(offset).not.toHaveValue('0');
   expect(Number((await offset.inputValue()).replace(',', '.'))).toBeGreaterThan(0.5);
+  // Whole centimetres, never floating-point noise.
+  await expect(offset).toHaveValue(/^\d+(,\d{1,2})?$/);
   await expect(toolbar).toBeVisible();
   await toolbar.getByRole('textbox', { name: 'Abstand längs (m)' }).fill('2');
   await expect(toolbar.getByText('Die Anordnung muss im Beet liegen.')).toBeVisible();
