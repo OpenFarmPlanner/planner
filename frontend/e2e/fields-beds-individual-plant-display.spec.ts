@@ -268,10 +268,6 @@ test('selects plants across plans with Shift and removes them in one validated b
   await openGraphic(page);
   const bar = page.getByTestId('individual-plant-selection');
   const read = (id: number) => apiRequest<SavedPlantPlan>(page, 'GET', `/planting-plans/${id}/`);
-  await apiRequest(page, 'POST', '/crop-losses/', {
-    planting_plan: orchard.id, date: '2026-05-10', loss_type: 'partial', cause: 'frost',
-  });
-  const orchardBefore = await read(orchard.id);
   const removals: string[] = [];
   page.on('request', item => { if (item.url().endsWith('/individual-removal/')) removals.push(item.method()); });
 
@@ -285,8 +281,13 @@ test('selects plants across plans with Shift and removes them in one validated b
   await bar.getByRole('button', { name: 'Pflanzen entfernen' }).click();
   const removal = page.getByRole('dialog', { name: '2 Pflanzen entfernen' });
   await expect(removal.getByRole('listitem')).toHaveCount(2);
-  // The orchard's loss lies outside the active season, so only the server's check sees it:
-  // it rejects the whole batch, and neither plan changes.
+  // A loss recorded after the dialog opened is only seen by the server's check: it rejects the
+  // whole batch, and neither plan changes. Recorded earlier, a reload of Graphic may already
+  // show it and offer only position removal.
+  await apiRequest(page, 'POST', '/crop-losses/', {
+    planting_plan: orchard.id, date: '2026-05-10', loss_type: 'partial', cause: 'frost',
+  });
+  const orchardBefore = await read(orchard.id);
   await removal.getByRole('button', { name: 'Pflanzen entfernen' }).click();
   await expect(page.getByText('Für einen der Anbaupläne sind Ernten oder Ausfälle erfasst. Es wurde nichts entfernt.')).toBeVisible();
   expect((await read(plan.id)).individual_positions).toEqual(plan.individual_positions);
