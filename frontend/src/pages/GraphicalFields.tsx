@@ -1934,9 +1934,15 @@ export default function GraphicalFields({
       );
       return true;
     };
+    // A plain click must not open the size editor, which hides the move toolbar, while a move draft is pending.
+    const plainSelect = (event: KonvaEventObject<MouseEvent | TouchEvent | PointerEvent>) => {
+      if (!moveSelection.selection) { selectForResize('bed', bedVm.id, event); return; }
+      event.cancelBubble = true;
+      if (!moveSelection.moved) moveSelection.clear();
+    };
     const selectionEvents: KonvaNodeEvents = isDraft ? {} : {
-      onClick: event => { if (!moveClick(event)) selectForResize('bed', bedVm.id, event); },
-      onTap: event => selectForResize('bed', bedVm.id, event),
+      onClick: event => { if (!moveClick(event)) plainSelect(event); },
+      onTap: plainSelect,
     };
     if (moveSelection.selection?.items.some(item => item.id === bedVm.id)) {
       // Dragging one selected bed moves the whole selection by one delta, on a 1 cm grid (#1779).
