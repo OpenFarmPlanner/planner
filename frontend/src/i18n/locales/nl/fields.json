@@ -211,7 +211,7 @@
       "label": "Bedden verplaatsen",
       "title_one": "{{count}} bed verplaatsen",
       "title_other": "{{count}} bedden verplaatsen",
-      "hint": "Pijltoetsen verplaatsen 10 cm, met Shift 1 m.",
+      "hint": "Tik of Shift-klik op meer vlakken. Sleep of gebruik de pijltoetsen om ze allemaal te verplaatsen (10 cm, met Shift 1 m).",
       "saved_one": "{{count}} bed verplaatst.",
       "saved_other": "{{count}} bedden verplaatst.",
       "saveError": "De posities konden niet worden opgeslagen.",
@@ -221,7 +221,8 @@
         "title_other": "{{count}} percelen verplaatsen",
         "saved_one": "{{count}} perceel verplaatst.",
         "saved_other": "{{count}} percelen verplaatst."
-      }
+      },
+      "start": "Meerdere verplaatsen"
     },
     "planCreated": "Teelt voor ‘{{bed}}’ aangemaakt.",
     "openPlan": "Teelt openen",

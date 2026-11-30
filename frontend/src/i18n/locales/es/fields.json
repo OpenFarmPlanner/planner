@@ -218,7 +218,7 @@
       "title_one": "Mover {{count}} bancal",
       "title_many": "Mover {{count}} bancales",
       "title_other": "Mover {{count}} bancales",
-      "hint": "Las flechas mueven 10 cm, con Mayús 1 m.",
+      "hint": "Toca o haz clic con Mayús en más superficies. Arrastra o usa las flechas para moverlas todas (10 cm, con Mayús 1 m).",
       "saved_one": "{{count}} bancal movido.",
       "saved_many": "{{count}} bancales movidos.",
       "saved_other": "{{count}} bancales movidos.",
@@ -231,7 +231,8 @@
         "saved_one": "{{count}} parcela movida.",
         "saved_many": "{{count}} parcelas movidas.",
         "saved_other": "{{count}} parcelas movidas."
-      }
+      },
+      "start": "Mover varias"
     },
     "planCreated": "Serie para «{{bed}}» creada.",
     "openPlan": "Abrir serie",

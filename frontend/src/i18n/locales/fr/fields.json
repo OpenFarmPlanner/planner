@@ -218,7 +218,7 @@
       "title_one": "Déplacer {{count}} planche",
       "title_many": "Déplacer {{count}} planches",
       "title_other": "Déplacer {{count}} planches",
-      "hint": "Les flèches déplacent de 10 cm, avec Maj de 1 m.",
+      "hint": "Touchez ou cliquez avec Maj d’autres surfaces. Faites glisser ou utilisez les flèches pour toutes les déplacer (10 cm, avec Maj 1 m).",
       "saved_one": "{{count}} planche déplacée.",
       "saved_many": "{{count}} planches déplacées.",
       "saved_other": "{{count}} planches déplacées.",
@@ -231,7 +231,8 @@
         "saved_one": "{{count}} parcelle déplacée.",
         "saved_many": "{{count}} parcelles déplacées.",
         "saved_other": "{{count}} parcelles déplacées."
-      }
+      },
+      "start": "Déplacer plusieurs"
     },
     "planCreated": "Série pour « {{bed}} » créée.",
     "openPlan": "Ouvrir la série",

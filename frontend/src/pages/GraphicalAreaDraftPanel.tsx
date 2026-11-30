@@ -174,8 +174,10 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
   onSave: () => void;
   onCancel: () => void;
   onEscape: () => void;
+  /** Starts moving this area together with others: the touch route to a move selection (#1779). */
+  onMoveSeveral?: () => void;
 }>(function GraphicalDimensionToolbar({
-  name, values, notice, saving, error, unchanged, focusInputs, onChange, onSave, onCancel, onEscape,
+  name, values, notice, saving, error, unchanged, focusInputs, onChange, onSave, onCancel, onEscape, onMoveSeveral,
 }, ref) {
   const { t } = useTranslation(['fields', 'common']);
   const lengthInput = useRef<HTMLInputElement>(null);
@@ -193,6 +195,9 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
         onEscape();
       }}
       actions={<>
+        {onMoveSeveral && unchanged && (
+          <Button onClick={onMoveSeveral} sx={{ minHeight: 44 }}>{t('graphical.moveSelection.start')}</Button>
+        )}
         <Button onClick={onCancel} sx={{ minHeight: 44 }}>{t('common:actions.cancel')}</Button>
         <Button type="submit" form="graphical-dimension-form" variant="contained" disabled={!canSave}
           sx={{ minHeight: 44 }}>{t('common:actions.save')}</Button>
