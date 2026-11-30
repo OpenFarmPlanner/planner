@@ -222,7 +222,16 @@
       "saved_one": "{{count}} bancal movido.",
       "saved_many": "{{count}} bancales movidos.",
       "saved_other": "{{count}} bancales movidos.",
-      "saveError": "No se pudieron guardar las posiciones."
+      "saveError": "No se pudieron guardar las posiciones.",
+      "parcels": {
+        "label": "Mover parcelas",
+        "title_one": "Mover {{count}} parcela",
+        "title_many": "Mover {{count}} parcelas",
+        "title_other": "Mover {{count}} parcelas",
+        "saved_one": "{{count}} parcela movida.",
+        "saved_many": "{{count}} parcelas movidas.",
+        "saved_other": "{{count}} parcelas movidas."
+      }
     },
     "planCreated": "Serie para «{{bed}}» creada.",
     "openPlan": "Abrir serie",

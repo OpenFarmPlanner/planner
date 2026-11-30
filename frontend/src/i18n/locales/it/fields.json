@@ -222,7 +222,16 @@
       "saved_one": "{{count}} aiuola spostata.",
       "saved_many": "{{count}} aiuole spostate.",
       "saved_other": "{{count}} aiuole spostate.",
-      "saveError": "Impossibile salvare le posizioni."
+      "saveError": "Impossibile salvare le posizioni.",
+      "parcels": {
+        "label": "Sposta appezzamenti",
+        "title_one": "Sposta {{count}} appezzamento",
+        "title_many": "Sposta {{count}} appezzamenti",
+        "title_other": "Sposta {{count}} appezzamenti",
+        "saved_one": "{{count}} appezzamento spostato.",
+        "saved_many": "{{count}} appezzamenti spostati.",
+        "saved_other": "{{count}} appezzamenti spostati."
+      }
     },
     "planCreated": "Serie per «{{bed}}» creata.",
     "openPlan": "Apri serie",

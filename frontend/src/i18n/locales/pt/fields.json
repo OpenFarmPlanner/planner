@@ -222,7 +222,16 @@
       "saved_one": "{{count}} canteiro movido.",
       "saved_many": "{{count}} canteiros movidos.",
       "saved_other": "{{count}} canteiros movidos.",
-      "saveError": "Não foi possível guardar as posições."
+      "saveError": "Não foi possível guardar as posições.",
+      "parcels": {
+        "label": "Mover parcelas",
+        "title_one": "Mover {{count}} parcela",
+        "title_many": "Mover {{count}} parcelas",
+        "title_other": "Mover {{count}} parcelas",
+        "saved_one": "{{count}} parcela movida.",
+        "saved_many": "{{count}} parcelas movidas.",
+        "saved_other": "{{count}} parcelas movidas."
+      }
     },
     "planCreated": "Série para «{{bed}}» criada.",
     "openPlan": "Abrir série",

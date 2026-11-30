@@ -278,6 +278,47 @@ test('moves several beds together with the arrow keys in Edit graphic and saves 
   await expect(toolbar).toHaveCount(0);
 });
 
+test('moves several parcels together in Edit graphic and saves them at once', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphic-area-move-parcels', { loginAsAdmin: true });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: LOCATION });
+  const parcels = [];
+  for (const name of ['Parzelle West', 'Parzelle Ost', 'Parzelle Rand']) {
+    parcels.push(await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+      name, location: location.id, length_m: 10, width_m: 6,
+    }));
+  }
+  await openGraphic(page, location.id);
+  await toggleGraphicEdit(page);
+  const position = (id: number) => canvasInteractionPoint(page, `field-rect-${id}`);
+  const shiftClick = async (id: number) => {
+    const point = await position(id);
+    await page.keyboard.down('Shift');
+    await page.mouse.click(point.x, point.y);
+    await page.keyboard.up('Shift');
+  };
+  await shiftClick(parcels[0].id);
+  await shiftClick(parcels[1].id);
+  const toolbar = page.getByRole('region', { name: 'Parzellen verschieben' });
+  await expect(toolbar).toContainText('2 Parzellen verschieben');
+  const before = [await position(parcels[0].id), await position(parcels[1].id), await position(parcels[2].id)];
+
+  await page.keyboard.press('Shift+ArrowDown');
+  await expect.poll(async () => (await position(parcels[0].id)).y - before[0].y).toBeGreaterThan(1);
+  const after = [await position(parcels[0].id), await position(parcels[1].id), await position(parcels[2].id)];
+  expect(Math.abs((after[0].y - before[0].y) - (after[1].y - before[1].y))).toBeLessThan(0.5);
+  expect(Math.abs(after[2].y - before[2].y)).toBeLessThan(0.5);
+
+  const saved = page.waitForResponse(response => response.url().endsWith(`/locations/${location.id}/layouts/`)
+    && response.request().method() === 'PUT');
+  await toolbar.getByRole('button', { name: 'Speichern' }).click();
+  const body = (await saved).request().postDataJSON() as { field_layouts: { field: number }[]; bed_layouts: unknown[] };
+  expect(body.field_layouts.map(entry => entry.field).sort()).toEqual([parcels[0].id, parcels[1].id].sort());
+  expect(body.bed_layouts).toEqual([]);
+  await expect(page.getByText('2 Parzellen verschoben.')).toBeVisible();
+  await expect(toolbar).toHaveCount(0);
+});
+
 test('creates a planting plan for the exact bed from its Graphic menu without leaving Graphic', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, 'graphic-plan-create', { loginAsAdmin: true });
