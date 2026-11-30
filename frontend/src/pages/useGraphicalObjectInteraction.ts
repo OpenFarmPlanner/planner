@@ -6,6 +6,7 @@ import { useContextMenuOpenSnapshot } from '../components/contextMenu/contextMen
 import type { HierarchyEntityType } from '../components/hierarchy/details/hierarchyDetailRoutes';
 import type { Point } from './graphicalFieldsGeometry';
 import type { GraphicalDisplayMode } from './graphicalCultivation';
+import { isApplePlatform } from '../utils/platform';
 
 type Device = 'desktop' | 'touch';
 type StagePressEvent = KonvaEventObject<MouseEvent | TouchEvent>;
@@ -17,6 +18,11 @@ export function graphicalObjectKey(type: HierarchyEntityType, id: number): strin
 // Read the single Konva hit. Decorative paint is non-listening, so nested beds
 // and plant controls keep their own target instead of activating a parent.
 const OBJECT_ATTR = 'data-graphical-object-key';
+
+/** Shift or the primary modifier (Ctrl, ⌘ on Apple) adds to or removes from a selection (#1779). */
+export function isAdditiveClick(event: { shiftKey?: boolean; ctrlKey?: boolean; metaKey?: boolean }): boolean {
+  return Boolean(event.shiftKey || (isApplePlatform() ? event.metaKey : event.ctrlKey));
+}
 
 function objectAt(event: StagePressEvent): string | null {
   return event.target === event.target.getStage() ? null : event.target.getAttrs()[OBJECT_ATTR] ?? null;
@@ -184,7 +190,7 @@ export function useGraphicalObjectInteraction(
     releaseStage: (event: StagePressEvent) => {
       if (!enabled) return;
       const point = eventPoint(event.evt);
-      if (point) release(objectAt(event), point, 'shiftKey' in event.evt && event.evt.shiftKey);
+      if (point) release(objectAt(event), point, isAdditiveClick(event.evt));
     },
     contextStage: (event: KonvaEventObject<MouseEvent>) => {
       if (!enabled) return;

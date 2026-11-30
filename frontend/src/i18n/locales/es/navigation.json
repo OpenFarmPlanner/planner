@@ -414,7 +414,8 @@
         "delete": "Eliminar la superficie de cultivo seleccionada",
         "showList": "Mostrar vista de lista",
         "showGraphical": "Mostrar vista gráfica",
-        "toggleGraphicalEdit": "Activar/desactivar la edición gráfica"
+        "toggleGraphicalEdit": "Activar/desactivar la edición gráfica",
+        "selectAllOfKind": "Seleccionar en el gráfico todas las superficies de cultivo del mismo tipo (Mayús- o Ctrl-clic amplía la selección)"
       },
       "plans": {
         "title": "Plan de cultivos",
