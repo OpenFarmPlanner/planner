@@ -11,7 +11,7 @@ import { graphicalPlantColors } from './graphicalDisplayStyle';
 import { FIELD_WORLD_PX_PER_METER } from './graphicalFieldsGeometry';
 import { hasShift } from './graphicalAreaDrag';
 import { canvasToStem, stemToCanvas, type PlacementDimensions } from './individualPlantGeometry';
-import { aggregateDenseStems } from './individualPlantAggregation';
+import { aggregateDenseStems, aggregateZoomTarget } from './individualPlantAggregation';
 import type { GraphicalRotation, Position, Rect as CanvasRect } from './graphicalLayoutUtils';
 import type { PlantSnapResult } from './individualPlantSnapping';
 
@@ -119,12 +119,7 @@ export function GraphicalIndividualPlantsLayer({
           const area = (event.currentTarget as Konva.Group).findOne('.aggregate-bounds');
           const layer = event.currentTarget.getLayer();
           if (!area || !layer) return;
-          const rect = area.getClientRect({ relativeTo: layer, skipStroke: true });
-          // A single straight row has no extent across; give it one so the zoom target is valid.
-          const minExtent = Math.max(1, Math.max(rect.width, rect.height) / 4);
-          const width = Math.max(rect.width, minExtent);
-          const height = Math.max(rect.height, minExtent);
-          onZoomTo({ x: rect.x - (width - rect.width) / 2, y: rect.y - (height - rect.height) / 2, width, height });
+          onZoomTo(aggregateZoomTarget(area.getClientRect({ relativeTo: layer, skipStroke: true })));
         } : undefined;
         return <Group key={`aggregate-${aggregate.planId}`} onClick={zoomTo} onTap={zoomTo}
           data-testid={`individual-aggregate-${aggregate.planId}`} data-count={aggregate.count}>

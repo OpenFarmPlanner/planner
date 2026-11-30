@@ -55,3 +55,14 @@ export function aggregateDenseStems<T extends AggregatedStem>(stems: readonly T[
   }
   return result;
 }
+
+/**
+ * Where a count marker zooms to: the plants' bounds, given some extent across when
+ * they stand in one straight row, whose zero-size bounds would not be a zoom target.
+ */
+export function aggregateZoomTarget(rect: CanvasRect): CanvasRect {
+  const minExtent = Math.max(1, Math.max(rect.width, rect.height) / 4);
+  const width = Math.max(rect.width, minExtent);
+  const height = Math.max(rect.height, minExtent);
+  return { x: rect.x - (width - rect.width) / 2, y: rect.y - (height - rect.height) / 2, width, height };
+}

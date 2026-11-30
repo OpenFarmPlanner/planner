@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CanvasStem } from '../pages/GraphicalIndividualPlantsLayer';
-import { aggregateDenseStems } from '../pages/individualPlantAggregation';
+import { aggregateDenseStems, aggregateZoomTarget } from '../pages/individualPlantAggregation';
 
 const stem = (planId: number, index: number, x: number, y: number, selected = false): CanvasStem => ({
   key: `${planId}-${index}`, id: `${planId}-${index}`, x_m: x, y_m: y, planId, canopy: 0, selected,
@@ -32,5 +32,13 @@ describe('aggregateDenseStems', () => {
     const row = Array.from({ length: 20 }, (_, index) => stem(1, index, index * 2, 0));
     expect(aggregateDenseStems(row, toCanvas, 4, keepNone).size).toBe(0);
     expect(aggregateDenseStems(row, toCanvas, 1, keepNone).size).toBe(1);
+  });
+});
+
+describe('aggregateZoomTarget', () => {
+  it('gives a straight row some extent across, centred on it, and leaves an area alone', () => {
+    expect(aggregateZoomTarget({ x: 10, y: 20, width: 40, height: 0 })).toEqual({ x: 10, y: 15, width: 40, height: 10 });
+    expect(aggregateZoomTarget({ x: 0, y: 0, width: 0, height: 0 })).toEqual({ x: -0.5, y: -0.5, width: 1, height: 1 });
+    expect(aggregateZoomTarget({ x: 0, y: 0, width: 8, height: 4 })).toEqual({ x: 0, y: 0, width: 8, height: 4 });
   });
 });
