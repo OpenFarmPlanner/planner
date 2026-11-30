@@ -459,6 +459,7 @@
     "findings": {
       "geometry_capacity_exceeded": "The planting plans here use up to {{used}} m², but the area would only have {{area}} m².",
       "geometry_positions_outside": "Individual plants would lie outside the new measurements.",
+      "geometry_layouts_outside": "Crop layouts would lie outside the new measurements.",
       "geometry_children_exceed_area": "The areas inside it add up to {{children}} m², but it would only have {{area}} m².",
       "geometry_relocation_unsupported": "Moving it to another growing area is not possible yet.",
       "geometry_parent_invalid": "The selected parent area no longer exists.",

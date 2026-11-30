@@ -459,6 +459,7 @@
     "findings": {
       "geometry_capacity_exceeded": "De teelten gebruiken hier tot {{used}} m², maar het oppervlak zou maar {{area}} m² hebben.",
       "geometry_positions_outside": "Individuele planten zouden buiten de nieuwe maten liggen.",
+      "geometry_layouts_outside": "Gewasindelingen zouden buiten de nieuwe maten liggen.",
       "geometry_children_exceed_area": "De oppervlakken erbinnen zijn samen {{children}} m², maar het zou maar {{area}} m² hebben.",
       "geometry_relocation_unsupported": "Verplaatsen naar een ander teeltoppervlak is nog niet mogelijk.",
       "geometry_parent_invalid": "Het gekozen bovenliggende oppervlak bestaat niet meer.",

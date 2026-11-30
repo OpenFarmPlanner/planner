@@ -71,6 +71,7 @@ from farm.services.growing_area_geometry import (
     resolve_geometry,
     write_present_facts,
 )
+from farm.services.plant_layouts import layout_inside
 
 Version = GrowingAreaGeometryVersion
 ACTION_CORRECTION = 'correction'
@@ -426,6 +427,28 @@ def _positions_conflict(
         })
 
 
+def _layouts_conflict(
+    project: Project, preview: GeometryPreview, facts: GeometryFacts,
+) -> None:
+    """Placed crop layouts (#1582) must still lie inside the bed's new measurements."""
+    if preview.request.kind != 'bed':
+        return
+    bed_id = preview.area.pk
+    dated = [plan for plan in preview.plans
+             if plan.layout and plan.bed_id == bed_id and not plan.individual_bed]
+    dateless = PlantingPlan.objects.filter(
+        project=project, bed_id=bed_id, planting_date__isnull=True,
+    ).exclude(layout={})
+    measured = facts.width_m and facts.length_m
+    outside = [plan for plan in [*dated, *dateless]
+               if not measured or not layout_inside(plan.layout, facts.width_m, facts.length_m)]
+    if outside:
+        preview.conflicts.append({
+            'code': 'geometry_layouts_outside',
+            'plans': [plan.pk for plan in outside],
+        })
+
+
 def _children_conflict(preview: GeometryPreview, facts: GeometryFacts) -> None:
     kind = preview.request.kind
     if kind == 'bed' or facts.area_sqm is None:
@@ -555,6 +578,7 @@ def _run_checks(project: Project, preview: GeometryPreview, facts: GeometryFacts
         _area_capacity_conflict(project, preview, facts)
     _children_conflict(preview, facts)
     _positions_conflict(project, preview, facts)
+    _layouts_conflict(project, preview, facts)
     if preview.following is not None:
         preview.warnings.append({
             'code': 'geometry_later_version_kept',

@@ -459,6 +459,7 @@
     "findings": {
       "geometry_capacity_exceeded": "Die Anbaupläne belegen hier bis zu {{used}} m², die Fläche hätte nur {{area}} m².",
       "geometry_positions_outside": "Einzelpflanzen lägen außerhalb der neuen Maße.",
+      "geometry_layouts_outside": "Kulturanordnungen lägen außerhalb der neuen Maße.",
       "geometry_children_exceed_area": "Die enthaltenen Flächen sind zusammen {{children}} m² groß, die Fläche hätte nur {{area}} m².",
       "geometry_relocation_unsupported": "Das Verlegen auf eine andere Fläche ist noch nicht möglich.",
       "geometry_parent_invalid": "Die gewählte übergeordnete Fläche gibt es nicht mehr.",
