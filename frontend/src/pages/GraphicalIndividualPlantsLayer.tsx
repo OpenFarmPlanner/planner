@@ -54,7 +54,9 @@ function aggregateDenseStems(stems: readonly CanvasStem[], toCanvas: (stem: Canv
     if (stem.planId === null) continue;
     const point = toCanvas(stem);
     if (!point) continue;
-    byPlan.set(stem.planId, [...(byPlan.get(stem.planId) ?? []), { stem, point }]);
+    const items = byPlan.get(stem.planId) ?? [];
+    items.push({ stem, point });
+    byPlan.set(stem.planId, items);
   }
   const result = new Map<number, StemAggregate>();
   for (const [planId, items] of byPlan) {
