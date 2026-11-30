@@ -56,6 +56,22 @@ it('shows an area plan as an estimate and sets rows with a live result', async (
   expect(onDirtyChange).toHaveBeenLastCalledWith(false);
 });
 
+it('returns focus to the rows action after saving even when a frame runs before the render', async () => {
+  // A frame that runs before React commits must not lose the focus (nightly E2E flake).
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => { callback(0); return 0; });
+  try {
+    renderRows(areaPlan);
+    fireEvent.click(screen.getByRole('button', { name: 'Reihen festlegen' }));
+    const form = within(screen.getByRole('form', { name: 'Reihen festlegen' }));
+    fireEvent.change(form.getByRole('textbox', { name: 'Reihenanzahl' }), { target: { value: '3' } });
+    fireEvent.change(form.getByRole('textbox', { name: 'Reihenlänge (m)' }), { target: { value: '5' } });
+    fireEvent.click(form.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Reihen festlegen' })).toHaveFocus());
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 it('validates a whole row count and a positive length before saving', () => {
   renderRows(areaPlan);
   fireEvent.click(screen.getByRole('button', { name: 'Reihen festlegen' }));

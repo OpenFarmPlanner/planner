@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Alert, Box, Button, Stack, TextField, Typography } from '@mui/material';
 import { plantingPlanAPI } from '../api/api';
 import type { PlantingPlan, PlantingPlanDetail } from '../api/types';
@@ -59,6 +59,14 @@ export function PlantingPlanRows({ plan, editable, locale, onSaved, onDirtyChang
   const [saveError, setSaveError] = useState('');
   const [confirmRemove, setConfirmRemove] = useState(false);
   const actionRef = useRef<HTMLButtonElement>(null);
+  // Focus returns to the action once the render that shows it again has committed and it is enabled;
+  // an animation frame can run before that commit.
+  const focusAction = useRef(false);
+  useEffect(() => {
+    if (!focusAction.current || !actionRef.current || actionRef.current.disabled) return;
+    focusAction.current = false;
+    actionRef.current.focus();
+  });
   if (plan.plant_count_method === 'individual') return null;
 
   const rows = hasExplicitRows(plan);
@@ -80,7 +88,7 @@ export function PlantingPlanRows({ plan, editable, locale, onSaved, onDirtyChang
   const close = () => {
     changeDraft(null);
     setSaveError('');
-    requestAnimationFrame(() => actionRef.current?.focus());
+    focusAction.current = true;
   };
   const patch = async (payload: Partial<PlantingPlan>) => {
     setSaving(true);
@@ -114,7 +122,8 @@ export function PlantingPlanRows({ plan, editable, locale, onSaved, onDirtyChang
   };
   const remove = async () => {
     setConfirmRemove(false);
-    if (await patch({ row_count: null })) requestAnimationFrame(() => actionRef.current?.focus());
+    focusAction.current = true;
+    await patch({ row_count: null });
   };
 
   const preview = (() => {
