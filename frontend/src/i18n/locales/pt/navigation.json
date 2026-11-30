@@ -417,7 +417,8 @@
         "toggleGraphicalEdit": "Alternar edição gráfica",
         "selectAllOfKind": "Selecionar no gráfico todas as áreas de cultivo do mesmo tipo (Shift- ou Ctrl-clique acrescenta à seleção)",
         "moveSelection": "Mover os canteiros ou parcelas selecionados em «Editar gráfico» (com Shift, 1 m)",
-        "selectionBox": "Em «Editar gráfico», manter Shift e desenhar uma caixa a partir de um espaço livre para selecionar canteiros ou parcelas"
+        "selectionBox": "Em «Editar gráfico», manter Shift e desenhar uma caixa a partir de um espaço livre para selecionar canteiros ou parcelas",
+        "duplicateSelection": "Duplicar no gráfico as áreas de cultivo selecionadas"
       },
       "plans": {
         "title": "Plano de cultivo",

@@ -396,7 +396,8 @@
         "toggleGraphicalEdit": "Toggle graphical editing",
         "selectAllOfKind": "Select all growing areas of the same kind in the graphic (Shift- or Ctrl-click adds to the selection)",
         "moveSelection": "Move the selected beds or plots in Edit graphic (with Shift by 1 m)",
-        "selectionBox": "In Edit graphic, hold Shift and drag a box from empty space to select beds or plots"
+        "selectionBox": "In Edit graphic, hold Shift and drag a box from empty space to select beds or plots",
+        "duplicateSelection": "Duplicate the selected growing areas in the graphic"
       },
       "plans": {
         "title": "Planting plans",

@@ -201,6 +201,58 @@ test('adds beds with Ctrl+click and selects all beds of the kind with Ctrl+A', a
   await expect(bar).toHaveCount(0);
 });
 
+test('duplicates the selected beds with Ctrl+D in one batch and selects the copies', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphic-area-duplicate', { loginAsAdmin: true });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: LOCATION });
+  const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    name: PARCEL, location: location.id, length_m: 20, width_m: 10,
+  });
+  const beds = [];
+  for (const name of ['Beet Nord', 'Beet Mitte', 'Beet Süd']) {
+    beds.push(await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+      name, field: field.id, length_m: 5, width_m: 1.2, ...(name === 'Beet Nord' ? { light_condition: 'sunny' } : {}),
+    }));
+  }
+  await openGraphic(page, location.id);
+  const target = (id: number) => page.locator(`[data-graphical-object-target="bed:${id}"]`);
+  const bar = page.getByTestId('graphical-area-selection');
+  const ctrlClick = async (id: number) => {
+    const point = await canvasInteractionPoint(page, `bed-rect-${id}`);
+    await page.keyboard.down('ControlOrMeta');
+    await page.mouse.click(point.x, point.y);
+    await page.keyboard.up('ControlOrMeta');
+  };
+  await ctrlClick(beds[0].id);
+  await ctrlClick(beds[1].id);
+  await expect(bar.getByRole('status')).toHaveText('2 Anbauflächen ausgewählt');
+
+  const batch = page.waitForResponse(response => response.url().endsWith('/beds/bulk-create/')
+    && response.request().method() === 'POST');
+  await target(beds[0].id).focus();
+  await page.keyboard.press('ControlOrMeta+D');
+  const sent = (await batch).request().postDataJSON() as {
+    field: number; beds: { name: string; light_condition: string | null }[];
+  };
+  expect(sent.field).toBe(field.id);
+  expect(sent.beds.map(bed => bed.name)).toEqual(['Beet Nord 2', 'Beet Mitte 2']);
+  expect(sent.beds[0].light_condition).toBe('sunny');
+  await expect(page.getByText('2 Beete angelegt.')).toBeVisible();
+  // The copies are the selection now, placed beside the existing beds.
+  await expect(bar.getByRole('status')).toHaveText('2 Anbauflächen ausgewählt');
+  await expect(page.getByRole('button', { name: 'Beet · Beet Nord 2' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(target(beds[0].id)).not.toHaveAttribute('aria-pressed', 'true');
+
+  // One selected bed is duplicated in place, as from its menu.
+  await page.keyboard.press('Escape');
+  await expect(bar).toHaveCount(0);
+  await target(beds[2].id).press('Enter');
+  await expect(page.getByTestId('graphical-object-preview')).toBeVisible();
+  await target(beds[2].id).focus();
+  await page.keyboard.press('ControlOrMeta+D');
+  await expect(page.getByText('„Beet Süd 2“ angelegt und auf einem freien Platz angeordnet.')).toBeVisible();
+});
+
 test('moves several beds together with the arrow keys in Edit graphic and saves them at once', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, 'graphic-area-move-together', { loginAsAdmin: true });

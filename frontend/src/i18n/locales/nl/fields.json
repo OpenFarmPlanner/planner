@@ -271,6 +271,11 @@
     "selectionBox": {
       "tool": "Selecteren met een kader",
       "mixedParents": "Bedden van verschillende percelen kunnen niet samen worden verplaatst."
+    },
+    "duplicateSelection": {
+      "parcelsOneByOne": "Percelen kunnen alleen één voor één worden gedupliceerd.",
+      "mixedParents": "Bedden van verschillende percelen kunnen niet samen worden gedupliceerd.",
+      "unmeasured": "Bedden zonder lengte en breedte kunnen alleen één voor één worden gedupliceerd."
     }
   },
   "commands": {

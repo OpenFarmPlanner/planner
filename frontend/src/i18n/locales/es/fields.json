@@ -281,6 +281,11 @@
     "selectionBox": {
       "tool": "Seleccionar con un recuadro",
       "mixedParents": "Los bancales de parcelas distintas no se pueden mover juntos."
+    },
+    "duplicateSelection": {
+      "parcelsOneByOne": "Las parcelas solo se pueden duplicar de una en una.",
+      "mixedParents": "Los bancales de parcelas distintas no se pueden duplicar juntos.",
+      "unmeasured": "Los bancales sin largo y ancho solo se pueden duplicar de uno en uno."
     }
   },
   "commands": {

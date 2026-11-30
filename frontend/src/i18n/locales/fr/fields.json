@@ -281,6 +281,11 @@
     "selectionBox": {
       "tool": "Sélectionner avec un cadre",
       "mixedParents": "Les planches de parcelles différentes ne peuvent pas être déplacées ensemble."
+    },
+    "duplicateSelection": {
+      "parcelsOneByOne": "Les parcelles ne peuvent être dupliquées qu’une par une.",
+      "mixedParents": "Les planches de parcelles différentes ne peuvent pas être dupliquées ensemble.",
+      "unmeasured": "Les planches sans longueur ni largeur ne peuvent être dupliquées qu’une par une."
     }
   },
   "commands": {

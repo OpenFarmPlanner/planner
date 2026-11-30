@@ -499,6 +499,29 @@ class BedBulkCreateApiTest(ProjectApiTestCase):
             self.assertEqual(bed.project_id, self.project.id)
             self.assertEqual(float(bed.area_sqm), 12.0)
 
+    def test_copies_given_site_conditions_and_rejects_unknown_values(self):
+        payload = self._payload(['E 1', 'E 2'])
+        payload['beds'][0].update({
+            'light_condition': 'sunny', 'soil_moisture': 'moist', 'irrigation': 'available',
+            'soil_type': 'loam',
+        })
+        response = self.client.post(self.url, payload, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        first = Bed.objects.get(field=self.field, name='E 1')
+        self.assertEqual(
+            (first.light_condition, first.soil_moisture, first.irrigation, first.soil_type),
+            ('sunny', 'moist', 'available', 'loam'),
+        )
+        second = Bed.objects.get(field=self.field, name='E 2')
+        self.assertIsNone(second.light_condition)
+
+        payload = self._payload(['E 3'])
+        payload['beds'][0]['light_condition'] = 'moonlight'
+        rejected = self.client.post(self.url, payload, format='json')
+        self.assertEqual(rejected.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(Bed.objects.filter(field=self.field, name='E 3').exists())
+
     def test_records_one_created_revision_per_bed(self):
         response = self.client.post(self.url, self._payload(['E 1', 'E 2']), format='json')
 

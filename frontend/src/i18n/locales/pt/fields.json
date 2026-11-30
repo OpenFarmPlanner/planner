@@ -281,6 +281,11 @@
     "selectionBox": {
       "tool": "Selecionar com uma caixa",
       "mixedParents": "Canteiros de parcelas diferentes não podem ser movidos juntos."
+    },
+    "duplicateSelection": {
+      "parcelsOneByOne": "As parcelas só podem ser duplicadas uma de cada vez.",
+      "mixedParents": "Canteiros de parcelas diferentes não podem ser duplicados juntos.",
+      "unmeasured": "Canteiros sem comprimento e largura só podem ser duplicados um de cada vez."
     }
   },
   "commands": {

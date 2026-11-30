@@ -1041,6 +1041,78 @@ export default function GraphicalFields({
       // duplicateBed already reported the error.
     }
   };
+  /**
+   * Ctrl/⌘+D duplicates the selected areas with the existing operations (#1779): one bed in place,
+   * one parcel through its dialog, several beds of one parcel in one undoable batch whose copies
+   * become the selection. Combinations those operations cannot copy faithfully are refused.
+   */
+  const duplicateSelectedAreas = async (keys: readonly string[]) => {
+    const kinds = new Set(keys.map(key => key.split(':')[0]));
+    const ids = keys.map(key => Number(key.split(':')[1]));
+    if (kinds.size !== 1 || !ids.length) return;
+    if (kinds.has('field')) {
+      if (ids.length === 1) openDuplicateField(ids[0]);
+      else showGlobalSnackbar({ severity: 'info', message: t('fields:graphical.duplicateSelection.parcelsOneByOne') });
+      return;
+    }
+    if (!kinds.has('bed')) return;
+    if (ids.length === 1) {
+      await duplicateBedInPlace(ids[0]);
+      return;
+    }
+    const sources = ids.map(id => beds.find(bed => bed.id === id)).filter((bed): bed is Bed => Boolean(bed));
+    const fieldIds = new Set(sources.map(bed => bed.field));
+    if (fieldIds.size !== 1) {
+      showGlobalSnackbar({ severity: 'info', message: t('fields:graphical.duplicateSelection.mixedParents') });
+      return;
+    }
+    if (sources.some(bed => !bed.length_m || !bed.width_m)) {
+      showGlobalSnackbar({ severity: 'info', message: t('fields:graphical.duplicateSelection.unmeasured') });
+      return;
+    }
+    const taken = beds.filter(bed => bed.field === sources[0].field).map(bed => bed.name);
+    const copies = sources.map(source => {
+      const name = nextFreeName(source.name, taken);
+      taken.push(name);
+      return {
+        name, length_m: source.length_m!, width_m: source.width_m!,
+        light_condition: source.light_condition ?? null, soil_moisture: source.soil_moisture ?? null,
+        irrigation: source.irrigation ?? null, soil_type: source.soil_type ?? null,
+      };
+    });
+    try {
+      const created = await bulkCreateBeds({ field: sources[0].field, beds: copies });
+      if (moveSelection.selection && !moveSelection.moved) moveSelection.clear();
+      setAreaSelection({ scope: selectionScope, keys: created.map(bed => graphicalObjectKey('bed', bed.id!)), mode: false });
+      setLayoutAttempt(attempt => attempt + 1);
+    } catch (failure) {
+      showGlobalSnackbar({ severity: 'error', message: extractApiErrorMessage(failure, tHierarchy, tHierarchy('errors.saveBed')) });
+    }
+  };
+  // The keys Ctrl/⌘+D acts on: the move selection, else the multi-selection, else the selected area.
+  const duplicationKeys = (): string[] => {
+    const current = moveSelection.selection;
+    if (current) return moveSelection.moved ? [] : current.items.map(item => graphicalObjectKey(current.kind, item.id));
+    if (currentAreaSelection.keys.length) return currentAreaSelection.keys;
+    return objects.selection && /^(bed|field):/.test(objects.selection) ? [objects.selection] : [];
+  };
+  useEffect(() => {
+    if (!canEditAreas) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== 'd' || !isPrimaryModifierOnly(event)) return;
+      const target = event.target as HTMLElement | null;
+      if (!target || !activeCanvasRef.current?.contains(target)
+        || target.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]')) return;
+      const keys = duplicationKeys();
+      if (!keys.length) return;
+      event.preventDefault();
+      // A held key would duplicate again on every repeat.
+      if (event.repeat) return;
+      void duplicateSelectedAreas(keys);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
   // Removal stays in Graphic (#1637): refresh the hierarchy and layouts in place, keep the camera.
   // Creating a parcel or bed in Graphic (#1635): a draft placed in the layout, saved with its position.
   const [draftSaving, setDraftSaving] = useState(false);

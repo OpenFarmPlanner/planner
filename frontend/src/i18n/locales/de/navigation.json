@@ -396,7 +396,8 @@
         "toggleGraphicalEdit": "Grafik-Bearbeitung ein-/ausschalten",
         "selectAllOfKind": "In der Grafik alle Anbauflächen derselben Art auswählen (Umschalt- oder Strg-Klick ergänzt die Auswahl)",
         "moveSelection": "In „Grafik bearbeiten“ ausgewählte Beete oder Parzellen verschieben (mit Umschalttaste um 1 m)",
-        "selectionBox": "In „Grafik bearbeiten“ mit gedrückter Umschalttaste auf freier Fläche einen Rahmen ziehen, um Beete oder Parzellen auszuwählen"
+        "selectionBox": "In „Grafik bearbeiten“ mit gedrückter Umschalttaste auf freier Fläche einen Rahmen ziehen, um Beete oder Parzellen auszuwählen",
+        "duplicateSelection": "Ausgewählte Anbauflächen in der Grafik duplizieren"
       },
       "plans": {
         "title": "Anbaupläne",
