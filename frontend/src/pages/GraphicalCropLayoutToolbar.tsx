@@ -1,10 +1,11 @@
-import { forwardRef, useState } from 'react';
+import { forwardRef, useRef, useState, type Ref } from 'react';
 import { Alert, Button, Stack, TextField, Typography } from '@mui/material';
 import { useTranslation } from '../i18n';
 import {
   formatLocalizedNumber, formatLocalizedNumberForInput, getActiveFormattingLocale, parseLocalizedNumber,
 } from '../utils/numberLocalization';
 import { GraphicalContextToolbar } from './GraphicalContextToolbar';
+import { useFocusAfterMenu } from './useFocusAfterMenu';
 import {
   cropLayoutChanged, cropLayoutRows, type CropLayoutEdit, type CropLayoutValues,
 } from './useCropLayoutEdit';
@@ -13,8 +14,9 @@ const toInput = (value: number | null, locale: string) =>
   value === null ? '' : formatLocalizedNumberForInput(value, locale, { maximumFractionDigits: 3 });
 
 /** A metre input that keeps unparsed text visible and reports null for it. */
-function MetreField({ label, value, minimum, wide = false, onChange }: {
+function MetreField({ label, value, minimum, wide = false, inputRef, onChange }: {
   label: string;
+  inputRef?: Ref<HTMLInputElement>;
   /** Room for a longer label. */
   wide?: boolean;
   value: number | null;
@@ -35,7 +37,7 @@ function MetreField({ label, value, minimum, wide = false, onChange }: {
     if (value !== null && parse(text) !== value) setText(toInput(value, locale));
   }
   return (
-    <TextField size="small" required label={label} value={text}
+    <TextField size="small" required label={label} value={text} inputRef={inputRef}
       slotProps={{ htmlInput: { inputMode: 'decimal' } }} sx={{ minWidth: 0, width: wide ? 152 : 112 }}
       onChange={event => { setText(event.target.value); onChange(parse(event.target.value)); }} />
   );
@@ -60,6 +62,8 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
 }, ref) {
   const { t } = useTranslation(['fields', 'hierarchy', 'plantingPlans', 'common']);
   const locale = getActiveFormattingLocale();
+  const lengthInput = useRef<HTMLInputElement>(null);
+  useFocusAfterMenu(lengthInput, edit.focusInputs);
   const { values } = edit;
   const complete = Object.values(values).every(value => value !== null);
   const canSave = complete && !problem && !saving && cropLayoutChanged(edit);
@@ -91,7 +95,7 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
           if (canSave) onSave();
         }}>
         <MetreField label={t('hierarchy:columns.length')} value={values.lengthM} minimum="positive"
-          onChange={set('lengthM')} />
+          inputRef={lengthInput} onChange={set('lengthM')} />
         <MetreField label={t('hierarchy:columns.width')} value={values.widthM} minimum="positive"
           onChange={set('widthM')} />
         <MetreField label={t('fields:graphical.cropLayout.offsetAlong')} value={values.yM} minimum="zero" wide

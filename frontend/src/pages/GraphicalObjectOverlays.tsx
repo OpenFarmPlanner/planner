@@ -298,19 +298,26 @@ export function GraphicalObjectOverlays({
     close();
   });
   // The same actions, order and labels as the List (#1637); zoom is Graphic's own.
-  const areaMenuActions = (object: GraphicalAreaObject) => growingAreaActions(object.type, {
-    // Edit graphic keeps its menu to zoom and the measurements (#1636).
-    ...(zoomOnly ? { editDimensions: areaActionHandlers?.(object).editDimensions } : {
-      openDetails: () => openDetails(object),
-      addIndividualPlants: onStartIndividualPlan ? () => onStartIndividualPlan(object) : undefined,
-      remove: onRemoveArea ? () => onRemoveArea(object) : undefined,
-      ...areaActionHandlers?.(object),
-    }),
-    extraDetails: object.rect && object.type !== 'location' ? [{
-      id: 'zoom', group: 'details', label: t('graphical.zoomToArea'),
-      icon: <ZoomInMapOutlinedIcon fontSize="small" />, onClick: () => zoomToMenuObject(object.rect!),
-    }] : [],
-  }, t);
+  const areaMenuActions = (object: GraphicalAreaObject) => {
+    const handlers = areaActionHandlers?.(object);
+    return growingAreaActions(object.type, {
+      // Edit graphic keeps its menu to zoom and the measurements (#1636).
+      ...(zoomOnly ? { editDimensions: handlers?.editDimensions } : {
+        openDetails: () => openDetails(object),
+        addIndividualPlants: onStartIndividualPlan ? () => onStartIndividualPlan(object) : undefined,
+        remove: onRemoveArea ? () => onRemoveArea(object) : undefined,
+        ...handlers,
+      }),
+      // Zoom first, then the surface's own details such as editing a placed crop layout (#1582).
+      extraDetails: [
+        ...(object.rect && object.type !== 'location' ? [{
+          id: 'zoom', group: 'details' as const, label: t('graphical.zoomToArea'),
+          icon: <ZoomInMapOutlinedIcon fontSize="small" />, onClick: () => zoomToMenuObject(object.rect!),
+        }] : []),
+        ...(zoomOnly ? [] : handlers?.extraDetails ?? []),
+      ],
+    }, t);
+  };
 
   // Delete (Entf) removes only the exact focused or selected plant, never from a text field or a held key.
   const removeWithDeleteKey = (event: KeyboardEvent<HTMLElement>, plant: GraphicalIndividualPlant) => {

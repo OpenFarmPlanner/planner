@@ -21,6 +21,8 @@ export interface CropLayoutEdit {
   bed: { widthM: number; lengthM: number };
   original: CropLayoutValues;
   values: CropLayoutValues;
+  /** A deliberate command, not a selection, moves the focus to the inputs. */
+  focusInputs: boolean;
 }
 
 /** Rounding slack when a layout ends exactly at the bed edge, as on the server. */
@@ -64,12 +66,16 @@ export function useCropLayoutEdit(onSaved: () => void) {
   const [error, setError] = useState<string | null>(null);
 
   const start = (plan: PlantingPlan & { id: number }, bed: { widthM: number; lengthM: number },
-    locationId: number) => {
-    if (!plan.layout || edit?.plan.id === plan.id) return;
+    locationId: number, focusInputs = false) => {
+    if (!plan.layout) return;
+    if (edit?.plan.id === plan.id) {
+      if (focusInputs) setEdit({ ...edit, focusInputs });
+      return;
+    }
     const rect = layoutRect(plan.layout);
     const original = { xM: rect.x, yM: rect.y, widthM: rect.width, lengthM: rect.height };
     setError(null);
-    setEdit({ plan, name: plan.crop_name ?? '', locationId, bed, original, values: original });
+    setEdit({ plan, name: plan.crop_name ?? '', locationId, bed, original, values: original, focusInputs });
   };
   const change = (values: CropLayoutValues) => setEdit(current => current && { ...current, values });
   const close = () => {

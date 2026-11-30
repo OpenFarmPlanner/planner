@@ -238,6 +238,7 @@
     },
     "cropLayout": {
       "title": "Layout of “{{name}}”",
+      "edit": "Edit layout of “{{name}}”",
       "offsetAlong": "Offset along (m)",
       "offsetAcross": "Offset across (m)",
       "remove": "Remove placement",

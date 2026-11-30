@@ -251,6 +251,8 @@ selects its bed as before and opens the same kind of toolbar for the layout
 (`GraphicalCropLayoutToolbar`, `useCropLayoutEdit`): length, width and offsets
 in the bed with a live draft and row preview, Save, Cancel and *Remove
 placement*, which keeps the plan's area and rows; the server regenerates rows.
+The bed's context menu offers the same per layout (*Edit layout of …*), which
+focuses the length input, so the route also works by keyboard and touch.
 The location's spacing toggle and Shift bypass also apply to individual stems.
 Plant snapping projects eligible neighbours into the metric layout and uses the
 moving crop's effective within-row distance. Eligibility uses intersecting
