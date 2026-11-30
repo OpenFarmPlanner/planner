@@ -197,9 +197,14 @@ export function GraphicalObjectOverlays({
   const tabKeys = useMemo(() => new Map([...plantsByPlan].map(([id, plants]) => [id,
     (plants.find(plant => plant.key === keyboardPlants[id]) ?? plants[0]).key])), [plantsByPlan, keyboardPlants]);
   const { close } = interaction;
+  // The menu's focus trap can hold the focus until its exit transition ends, so the target is
+  // focused again then, unless an action has moved the focus on (e.g. into a dialog).
+  const menuReturnFocus = useRef<HTMLElement | null>(null);
   const closeMenu = () => {
     close();
-    if (menu) (menu.trigger ?? targets.current.get(menu.key))?.focus({ preventScroll: true });
+    const target = menu ? menu.trigger ?? targets.current.get(menu.key) : undefined;
+    target?.focus({ preventScroll: true });
+    menuReturnFocus.current = target ?? null;
   };
   useContextMenuOpenRegistration(Boolean(menuObject));
   useCloseCustomContextMenuOnNativeContextMenu(Boolean(menuObject), closeMenu, isGraphicalMenu);
@@ -605,7 +610,15 @@ export function GraphicalObjectOverlays({
         onTransitionExited={() => {
           const target = zoomFocus.current;
           zoomFocus.current = null;
+          const returnTarget = menuReturnFocus.current;
+          menuReturnFocus.current = null;
           if (target?.isConnected) target.focus({ preventScroll: true });
+          else if (returnTarget?.isConnected) {
+            const active = document.activeElement;
+            if (!active || active === document.body || active.closest('.ofp-custom-context-menu')) {
+              returnTarget.focus({ preventScroll: true });
+            }
+          }
         }}
         listLabel={menuObject?.name}>
         {menuObject?.type === 'plant' ? renderGroupedContextMenuActions(plantMenuActions(menuObject), action => (
