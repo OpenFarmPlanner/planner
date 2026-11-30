@@ -291,15 +291,18 @@ test('moves several beds together with the arrow keys in Edit graphic and saves 
   expect(Math.abs(after[2].x - before[2].x)).toBeLessThan(0.5);
 
   // Dragging one selected bed moves the whole selection by the same delta.
+  // Unrounded drawn positions: the pointer targets are rounded to whole pixels.
+  const drawn = () => Promise.all(beds.map(bed => screenRect(page, `bed-rect-${bed.id}`)));
+  const beforeDrag = await drawn();
   const grip = await position(beds[0].id);
   await page.mouse.move(grip.x, grip.y);
   await page.mouse.down();
   await page.mouse.move(grip.x, grip.y + 40, { steps: 6 });
   await page.mouse.up();
-  const dragged = [await position(beds[0].id), await position(beds[1].id), await position(beds[2].id)];
-  expect(dragged[0].y - after[0].y).toBeGreaterThan(10);
-  expect(Math.abs((dragged[0].y - after[0].y) - (dragged[1].y - after[1].y))).toBeLessThan(0.5);
-  expect(Math.abs(dragged[2].y - after[2].y)).toBeLessThan(0.5);
+  const dragged = await drawn();
+  expect(dragged[0].y - beforeDrag[0].y).toBeGreaterThan(10);
+  expect(Math.abs((dragged[0].y - beforeDrag[0].y) - (dragged[1].y - beforeDrag[1].y))).toBeLessThan(0.5);
+  expect(Math.abs(dragged[2].y - beforeDrag[2].y)).toBeLessThan(0.5);
 
   const saved = page.waitForResponse(response => response.url().endsWith(`/locations/${location.id}/layouts/`)
     && response.request().method() === 'PUT');
@@ -433,6 +436,43 @@ test('selects beds or whole parcels with a selection box in Edit graphic', async
   await page.keyboard.up('Shift');
   await expect(page.getByRole('region', { name: 'Parzellen verschieben' })).toContainText('1 Parzelle verschieben');
   expect(writes).toEqual([]);
+});
+
+test.describe('moving several areas on touch', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 800 } });
+
+  test('starts a move selection from the size toolbar and adds beds by tapping', async ({ page, request }, testInfo) => {
+    await loginWithDeterministicProject(page, request, 'graphic-area-move-touch', { loginAsAdmin: true });
+    const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: LOCATION });
+    const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+      name: PARCEL, location: location.id, length_m: 20, width_m: 10,
+    });
+    const beds = [];
+    for (const name of ['Beet Nord', 'Beet Mitte']) {
+      beds.push(await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+        name, field: field.id, length_m: 5, width_m: 1.2,
+      }));
+    }
+    await openGraphic(page, location.id);
+    await toggleGraphicEdit(page, 'touch');
+    const tap = async (id: number) => {
+      const point = await canvasInteractionPoint(page, `bed-rect-${id}`);
+      await page.touchscreen.tap(point.x, point.y);
+    };
+    await tap(beds[0].id);
+    const sizes = page.getByTestId('graphical-area-dimensions');
+    await sizes.getByRole('button', { name: 'Mehrere verschieben' }).tap();
+    await expect(sizes).toHaveCount(0);
+    const toolbar = page.getByRole('region', { name: 'Beete verschieben' });
+    await expect(toolbar).toContainText('1 Beet verschieben');
+    await page.screenshot({ path: testInfo.outputPath('move-several-touch.png'), animations: 'disabled' });
+    await tap(beds[1].id);
+    await expect(toolbar).toContainText('2 Beete verschieben');
+    await tap(beds[1].id);
+    await expect(toolbar).toContainText('1 Beet verschieben');
+    await toolbar.getByRole('button', { name: 'Abbrechen' }).tap();
+    await expect(toolbar).toHaveCount(0);
+  });
 });
 
 test('creates a planting plan for the exact bed from its Graphic menu without leaving Graphic', async ({ page, request }) => {

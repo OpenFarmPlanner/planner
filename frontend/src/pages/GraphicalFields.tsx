@@ -2024,6 +2024,14 @@ export default function GraphicalFields({
     return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [boxToolLocation, selectionBox]);
 
+  /** "Move several" in the size toolbar: the selected area starts a move selection, then taps add more. */
+  const startMoveSeveral = (edit: { kind: DimensionEdit['kind']; id: number }) => {
+    const describe = moveTargets.get(graphicalObjectKey(edit.kind, edit.id));
+    if (!describe) return;
+    const { target, item } = describe();
+    setDimensionEdit(null);
+    moveSelection.select(target, [item], false);
+  };
   /**
    * Shift or Ctrl/⌘+click adds an area to the areas moved together (#1779); a plain click
    * selects it for resizing, but leaves a moved draft alone.
@@ -2049,9 +2057,17 @@ export default function GraphicalFields({
       event.cancelBubble = true;
       if (!moveSelection.moved) moveSelection.clear();
     };
+    // Touch has no modifier keys: while a move selection exists, a tap adds or removes the area.
+    const tap = (event: KonvaEventObject<MouseEvent | TouchEvent | PointerEvent>) => {
+      if (!moveSelection.selection) { selectForResize(kind, id, event); return; }
+      if ((event.target as Konva.Node).getAttr('data-graphical-object-key') !== graphicalObjectKey(kind, id)) return;
+      event.cancelBubble = true;
+      const { target, item } = describe();
+      moveSelection.toggle(target, item);
+    };
     return {
       onClick: event => { if (!toggle(event)) plainSelect(event); },
-      onTap: plainSelect,
+      onTap: tap,
     };
   };
   const isMoveSelected = (kind: MoveSelection['kind'], id: number) => (
@@ -2759,7 +2775,8 @@ export default function GraphicalFields({
                       saving={dimensionSaving} error={dimensionError} unchanged={!dimensionEditChanged(dimensionEdit)}
                       focusInputs={Boolean(dimensionEdit.focusInputs)}
                       onChange={(lengthM, widthM) => setDimensionEdit(edit => edit && { ...edit, lengthM, widthM })}
-                      onSave={() => { void saveDimensions(); }} onCancel={cancelDimensionEdit} onEscape={escapeDimensionEdit} />
+                      onSave={() => { void saveDimensions(); }} onCancel={cancelDimensionEdit} onEscape={escapeDimensionEdit}
+                      onMoveSeveral={dimensionEdit.kind === 'location' ? undefined : () => startMoveSeveral(dimensionEdit)} />
                   )}
                   <Box ref={(node: HTMLDivElement | null) => { activeCanvasRef.current = node; }}
                     sx={{ position: "relative" }}>

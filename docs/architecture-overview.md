@@ -351,6 +351,10 @@ parcel in one undoable `beds/bulk-create` batch that copies dimensions and
 site conditions and selects the copies. Several parcels, beds of several
 parcels and beds without both dimensions are refused with a notice; a moved
 draft and a held key duplicate nothing.
+On touch, "Move several" in the size toolbar of a bed or parcel starts the move
+selection with that area; while a move selection exists, a tap adds or removes
+an area of the same kind and parent, dragging one moves all, and the move
+toolbar's Cancel ends it.
 
 Removing the selected plant or plants (trash, the last context-menu action,
 the bar, or Delete) opens one confirmation that groups them by plan with

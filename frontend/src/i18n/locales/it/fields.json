@@ -218,7 +218,7 @@
       "title_one": "Sposta {{count}} aiuola",
       "title_many": "Sposta {{count}} aiuole",
       "title_other": "Sposta {{count}} aiuole",
-      "hint": "Le frecce spostano di 10 cm, con Maiusc di 1 m.",
+      "hint": "Tocca o fai clic con Maiusc su altre superfici. Trascina o usa le frecce per spostarle tutte (10 cm, con Maiusc 1 m).",
       "saved_one": "{{count}} aiuola spostata.",
       "saved_many": "{{count}} aiuole spostate.",
       "saved_other": "{{count}} aiuole spostate.",
@@ -231,7 +231,8 @@
         "saved_one": "{{count}} appezzamento spostato.",
         "saved_many": "{{count}} appezzamenti spostati.",
         "saved_other": "{{count}} appezzamenti spostati."
-      }
+      },
+      "start": "Sposta più elementi"
     },
     "planCreated": "Serie per «{{bed}}» creata.",
     "openPlan": "Apri serie",

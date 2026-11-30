@@ -211,7 +211,7 @@
       "label": "Move beds",
       "title_one": "Move {{count}} bed",
       "title_other": "Move {{count}} beds",
-      "hint": "Arrow keys move by 10 cm, with Shift by 1 m.",
+      "hint": "Tap or Shift-click more areas. Drag or use the arrow keys to move them all (10 cm, with Shift 1 m).",
       "saved_one": "{{count}} bed moved.",
       "saved_other": "{{count}} beds moved.",
       "saveError": "The positions could not be saved.",
@@ -221,7 +221,8 @@
         "title_other": "Move {{count}} plots",
         "saved_one": "{{count}} plot moved.",
         "saved_other": "{{count}} plots moved."
-      }
+      },
+      "start": "Move several"
     },
     "planCreated": "Planting plan for “{{bed}}” created.",
     "openPlan": "Open planting plan",

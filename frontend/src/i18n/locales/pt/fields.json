@@ -218,7 +218,7 @@
       "title_one": "Mover {{count}} canteiro",
       "title_many": "Mover {{count}} canteiros",
       "title_other": "Mover {{count}} canteiros",
-      "hint": "As setas movem 10 cm, com Shift 1 m.",
+      "hint": "Toque ou clique com Shift noutras áreas. Arraste ou use as setas para as mover todas (10 cm, com Shift 1 m).",
       "saved_one": "{{count}} canteiro movido.",
       "saved_many": "{{count}} canteiros movidos.",
       "saved_other": "{{count}} canteiros movidos.",
@@ -231,7 +231,8 @@
         "saved_one": "{{count}} parcela movida.",
         "saved_many": "{{count}} parcelas movidas.",
         "saved_other": "{{count}} parcelas movidas."
-      }
+      },
+      "start": "Mover várias"
     },
     "planCreated": "Série para «{{bed}}» criada.",
     "openPlan": "Abrir série",
