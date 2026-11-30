@@ -238,6 +238,17 @@ test('moves several beds together with the arrow keys in Edit graphic and saves 
   expect(Math.abs(after[0].y - before[0].y)).toBeLessThan(0.5);
   expect(Math.abs(after[2].x - before[2].x)).toBeLessThan(0.5);
 
+  // Dragging one selected bed moves the whole selection by the same delta.
+  const grip = await position(beds[0].id);
+  await page.mouse.move(grip.x, grip.y);
+  await page.mouse.down();
+  await page.mouse.move(grip.x, grip.y + 40, { steps: 6 });
+  await page.mouse.up();
+  const dragged = [await position(beds[0].id), await position(beds[1].id), await position(beds[2].id)];
+  expect(dragged[0].y - after[0].y).toBeGreaterThan(10);
+  expect(Math.abs((dragged[0].y - after[0].y) - (dragged[1].y - after[1].y))).toBeLessThan(0.5);
+  expect(Math.abs(dragged[2].y - after[2].y)).toBeLessThan(0.5);
+
   const saved = page.waitForResponse(response => response.url().endsWith(`/locations/${location.id}/layouts/`)
     && response.request().method() === 'PUT');
   await toolbar.getByRole('button', { name: 'Speichern' }).click();
