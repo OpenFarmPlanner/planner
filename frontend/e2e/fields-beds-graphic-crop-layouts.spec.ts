@@ -281,6 +281,9 @@ test('hands a crop chosen in Add plants to the individual plant editor', async (
   await page.getByRole('button', { name: 'Grafik', exact: true }).click();
   await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
   await page.getByRole('option', { name: 'Reihenhof', exact: true }).click();
+  // From fullscreen too: Add plants leaves it, so neither the dialog nor the editor hides behind the canvas.
+  await page.getByRole('button', { name: 'Vollbild öffnen' }).click();
+  await expect(page.getByRole('button', { name: 'Vollbild schließen' })).toBeVisible();
   const menuTarget = page.locator(`[data-graphical-object-target="bed:${bed.id}"]`);
   await menuTarget.press('Shift+F10');
   const menu = page.getByRole('menu', { name: 'Reihenbeet' });
@@ -289,6 +292,8 @@ test('hands a crop chosen in Add plants to the individual plant editor', async (
   await expect(menu.getByRole('menuitem', { name: 'Einzelpflanzen hinzufügen' })).toHaveCount(0);
   await menu.getByRole('menuitem', { name: 'Pflanzen hinzufügen' }).click();
   const dialog = page.getByRole('dialog', { name: 'Pflanzen hinzufügen' });
+  await expect(dialog).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Vollbild schließen' })).toHaveCount(0);
   await dialog.getByRole('combobox').first().click();
   await page.getByRole('option', { name: 'Einzelkohl' }).click();
   await dialog.getByRole('textbox', { name: 'Pflanztermin', exact: true }).fill(`15.5.${year}`);

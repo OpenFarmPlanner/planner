@@ -2763,9 +2763,12 @@ export default function GraphicalFields({
                       } : {
                         addPlants: () => {
                           const bed = beds.find(item => item.id === object.id);
-                          setPlanCreateBed({
+                          const open = () => setPlanCreateBed({
                             id: object.id, label: object.name, widthM: bed?.width_m ?? null, lengthM: bed?.length_m ?? null,
                           });
+                          // The dialog renders outside the fullscreen canvas and would stay hidden behind it.
+                          if (fullscreenLocationId === locationId) void toggleFullscreen(locationId).then(open);
+                          else open();
                         },
                         duplicate: () => { void duplicateBedInPlace(object.id); },
                         extraDetails: cropLayoutMenuActions(object.id),
