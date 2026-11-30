@@ -1108,3 +1108,80 @@ test.describe('individual plants on a phone', () => {
     expect(await french.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
   });
 });
+
+// On release a saved stem and its canopy stay where they were dropped while the move
+// saves, with no frame at the old position; a failed save restores the stored one (#1787).
+test('keeps a dropped stem in place while its move saves and restores it when the save fails', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.clock.setFixedTime(new Date(2026, 4, 15, 12));
+  await loginWithDeterministicProject(page, request, 'individual-plants-drop-continuity', { loginAsAdmin: true });
+  // A measured site: drops resolve their parent through the graphic move, as in the demo orchard.
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', {
+    name: 'Obsthof', length_m: 40, width_m: 30,
+  });
+  const plot = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    location: location.id, name: 'Obstwiese', width_m: 14, length_m: 20,
+  });
+  const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', { start_date: '2026-01-01', end_date: '2026-12-31' });
+  const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+    name: 'Apfel', life_cycle: 'perennial', standing_time_years: 15,
+    distance_within_row_cm: 400, estimated_canopy_diameter_m: 3.8, cultivation_types: ['pre_cultivation'],
+  });
+  const created = await apiRequest<Plan>(page, 'POST', '/planting-plans/', {
+    season: season.id, crop: crop.id, parcel: plot.id, planting_date: '2026-05-01', cultivation_type: 'pre_cultivation',
+    estimated_canopy_diameter_m: 3.8, individual_positions: [{ x_m: 4, y_m: 4 }],
+  });
+  const [tree] = created.individual_positions;
+  await page.goto('/app/fields-beds');
+  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
+  await page.getByRole('option', { name: 'Obsthof', exact: true }).click();
+  await page.getByRole('button', { name: 'Grafik bearbeiten', exact: true }).click();
+  await expect.poll(() => shape(page, `individual-stem-${tree.id}`)).toMatchObject({ listened: true });
+
+  // Hold the successful save until the positions have been checked.
+  let release: () => void = () => undefined;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route(/\/planting-plans\/\d+\/(graphic-move|individual-placement)\/$/, async route => {
+    await held;
+    await route.continue();
+  });
+  const start = await expectCanopyCentered(page, tree.id);
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x + 60, start.y + 40, { steps: 6 });
+  await page.mouse.up();
+  for (let frame = 0; frame < 5; frame += 1) {
+    const marker = await expectCanopyCentered(page, tree.id);
+    expect(Math.abs(marker.x - (start.x + 60))).toBeLessThan(4);
+    expect(Math.abs(marker.y - (start.y + 40))).toBeLessThan(4);
+    await page.waitForTimeout(100);
+  }
+  release();
+  await expect.poll(async () => (await individualPlans(page, location.id))[0].individual_positions[0].x_m)
+    .not.toBe(tree.x_m);
+  const saved = await expectCanopyCentered(page, tree.id);
+  expect(Math.abs(saved.x - (start.x + 60))).toBeLessThan(4);
+  await page.unroute(/\/planting-plans\/\d+\/(graphic-move|individual-placement)\/$/);
+  const stored = (await individualPlans(page, location.id))[0].individual_positions[0];
+  await page.reload();
+  await expect.poll(async () => (await shape(page, `individual-stem-${tree.id}`))?.x_m).toBe(stored.x_m);
+
+  // A failed save puts the tree back where it is stored and explains why.
+  await page.getByRole('button', { name: 'Grafik bearbeiten', exact: true }).click();
+  await expect.poll(() => shape(page, `individual-stem-${tree.id}`)).toMatchObject({ listened: true });
+  await page.route(/\/planting-plans\/\d+\/(graphic-move|individual-placement)\/$/, route => route.fulfill({
+    status: 500, contentType: 'application/json', body: '{}',
+  }));
+  const before = await expectCanopyCentered(page, tree.id);
+  await page.mouse.move(before.x, before.y);
+  await page.mouse.down();
+  await page.mouse.move(before.x - 50, before.y + 30, { steps: 6 });
+  await page.mouse.up();
+  await expect(page.getByRole('alert')).toBeVisible();
+  // The error notice above the canvas reflows it, so compare the stored metres, not pixels.
+  await expect.poll(async () => (await shape(page, `individual-stem-${tree.id}`))?.x_m).toBe(stored.x_m);
+  expect((await shape(page, `individual-stem-${tree.id}`))?.y_m).toBe(stored.y_m);
+  await expectCanopyCentered(page, tree.id);
+  expect((await individualPlans(page, location.id))[0].individual_positions[0]).toMatchObject(stored);
+});

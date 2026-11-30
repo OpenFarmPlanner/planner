@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { useTheme } from '@mui/material/styles';
 import { Circle, Group, Rect, Text } from 'react-konva';
 import type { KonvaEventObject } from 'konva/lib/Node';
@@ -35,7 +35,7 @@ const setCursor = (event: KonvaEventObject<MouseEvent>, cursor: string) => {
 
 export function GraphicalIndividualPlantsLayer({
   field, surface, rotation, stems, zoom, editablePlanId, draggablePlanIds, captureStems, onSelect, onMove, onMoveWorld, onDragPreview,
-  resolveDragPoint, onDragReapply, shouldCancelDrag, visibleRect, activeDragKey,
+  resolveDragPoint, onDragReapply, shouldCancelDrag, visibleRect, activeDragKey, pendingPlanIds,
 }: {
   field: PlacementDimensions;
   surface: CanvasRect;
@@ -47,6 +47,8 @@ export function GraphicalIndividualPlantsLayer({
   editablePlanId?: number | null;
   /** Saved plans whose stems can be dragged directly, in graphic edit mode (#1579). */
   draggablePlanIds?: ReadonlySet<number>;
+  /** Saved plans whose move is being saved; a dropped stem stays where it was dropped meanwhile (#1787). */
+  pendingPlanIds?: ReadonlySet<number>;
   /**
    * Every stem takes its own pointer gestures, even while it cannot be dragged (a move is
    * saving or the plan has a panel draft), so they never reach the bed or parcel below.
@@ -63,6 +65,16 @@ export function GraphicalIndividualPlantsLayer({
   const theme = useTheme();
   const press = useRef<{ target: Press['target']; position: Position } | null>(null);
   const drag = useRef<{ key: string; target: string | null; apply: (bypass: boolean) => void } | null>(null);
+  // Where a saved stem was dropped, shown until its plan's save settles: the confirmed
+  // data then takes over, or the restored one after a failure. No frame at the old place.
+  const [dropped, setDropped] = useState<Record<string, { planId: number; position: Position }>>({});
+  const [settledPending, setSettledPending] = useState(pendingPlanIds);
+  if (settledPending !== pendingPlanIds) {
+    setSettledPending(pendingPlanIds);
+    if (Object.values(dropped).some(item => !pendingPlanIds?.has(item.planId))) {
+      setDropped(Object.fromEntries(Object.entries(dropped).filter(([, item]) => pendingPlanIds?.has(item.planId))));
+    }
+  }
 
   const beginPress = (event: Press) => {
     const position = event.target.getStage()?.getPointerPosition();
@@ -92,8 +104,10 @@ export function GraphicalIndividualPlantsLayer({
   return (
     <Group>
       {stems.map(stem => {
-        const point = stemToCanvas(stem, field, surface, rotation);
-        if (!point) return null;
+        const stored = stemToCanvas(stem, field, surface, rotation);
+        if (!stored) return null;
+        const drop = stem.planId !== null && pendingPlanIds?.has(stem.planId) ? dropped[stem.key] : undefined;
+        const point = drop?.position ?? stored;
         const canopyRadius = stem.canopy > 0 ? stem.canopy * FIELD_WORLD_PX_PER_METER / 2 : 0;
         // Keep the canopy visible at an edge even when its stem has left the viewport.
         if (visibleRect && !stem.selected && activeDragKey !== stem.key
@@ -152,11 +166,16 @@ export function GraphicalIndividualPlantsLayer({
             onDragReapply?.(null);
             const stage = node.getStage();
             const world = stage && freeDrag ? node.getAbsolutePosition(stage) : null;
-            const position = canvasToStem(node.position(), field, surface, rotation);
+            const droppedAt = node.position();
+            const position = canvasToStem(droppedAt, field, surface, rotation);
             // Reset the shared drag transform. React applies the confirmed rounded position to both shapes.
             node.position(point);
             onDragPreview?.(stem.key, null);
             if (canceled) return;
+            // A saved stem keeps its drop position while the move saves; a draft updates at once.
+            if (stem.planId !== null && editablePlanId !== stem.planId) {
+              setDropped({ [stem.key]: { planId: stem.planId, position: droppedAt } });
+            }
             if (world && freeDrag) freeDrag(stem.key, world);
             else if (position) onMove(stem.key, position);
           } : undefined}>
