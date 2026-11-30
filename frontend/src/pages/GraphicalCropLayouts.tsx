@@ -19,7 +19,7 @@ interface Surface { x: number; y: number; width: number; height: number }
 
 /** Drawn layouts snap to whole centimetres. */
 const SNAP_M = 0.01;
-const snap = (value: number) => Math.round(value / SNAP_M) * SNAP_M;
+const snap = (value: number) => Number((Math.round(value / SNAP_M) * SNAP_M).toFixed(2));
 
 /**
  * Drag and resize handles of the edited layout. They sit on a proxy without an
