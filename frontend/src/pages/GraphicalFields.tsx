@@ -377,7 +377,7 @@ export default function GraphicalFields({
   /** A click or tap on a placed layout in Planting details opens it for editing (#1582). */
   const selectCropLayout = (target: Konva.Node, locationId: number) => {
     const planId = target.getAttr('data-crop-layout-plan');
-    if (typeof planId !== 'number' || displayMode !== 'areas') return;
+    if (typeof planId !== 'number' || displayMode !== 'areas' || globalEditMode) return;
     for (const [bedId, entries] of cropLayoutsByBed) {
       const entry = entries.find(item => item.plan.id === planId);
       const bed = entry && beds.find(item => item.id === bedId);
