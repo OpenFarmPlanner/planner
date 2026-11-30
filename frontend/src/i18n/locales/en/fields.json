@@ -301,6 +301,7 @@
     "edit": "Edit positions",
     "details": "Open planting plan",
     "addPlants": "Add individual plants",
+    "addPlantsShort": "Individual plants",
     "editPlants": "Edit individual plants",
     "inBed": "Individual plants in this bed",
     "onParcel": "Individual plants on this parcel",

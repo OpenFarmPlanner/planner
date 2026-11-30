@@ -172,6 +172,7 @@ export default function GraphicalFields({
   cropReference,
   fullscreenWorkspaceControls,
   onFullscreenChange,
+  onPlantDraftChange,
   individualSeason,
   canEditIndividualPlants = false,
   canEditAreas = false,
@@ -409,6 +410,11 @@ export default function GraphicalFields({
   useEffect(() => {
     onFullscreenChange?.(fullscreenLocationId !== null);
   }, [fullscreenLocationId, onFullscreenChange]);
+  const plantDraftActive = Boolean(individualPlants.editor.draft);
+  useEffect(() => {
+    onPlantDraftChange?.(plantDraftActive);
+  }, [plantDraftActive, onPlantDraftChange]);
+  useEffect(() => () => onPlantDraftChange?.(false), [onPlantDraftChange]);
   const resetTransientInteractionState = (): void => {
     setActiveGuides([]);
     setGeometryPreview(null);

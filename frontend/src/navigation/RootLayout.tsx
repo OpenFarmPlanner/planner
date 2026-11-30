@@ -797,6 +797,7 @@ function RootLayout() {
     return <Navigate to="/app/project-selection" replace />;
   }
 
+  const secondaryTopbarAction = isFieldsBedsGraphicalViewActive && !isPhone;
   const primaryActionButton = (
     topbarPrimaryAction ? (
             topbarPrimaryAction.menuActions && topbarPrimaryAction.menuActions.length > 0 ? (
@@ -828,6 +829,24 @@ function RootLayout() {
               </ButtonGroup>
             ) : (
               <AppTooltip title={topbarPrimaryAction.tooltip ?? (isPhone ? topbarPrimaryAction.label : '')}>
+                {secondaryTopbarAction ? (
+                  // In Graphic, adding a location is secondary to the canvas work (#1777):
+                  // outlined, and icon-only below the large breakpoint.
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    color="success"
+                    onClick={handleTopbarPrimaryAction}
+                    aria-label={topbarPrimaryAction.tooltip ?? topbarPrimaryAction.label}
+                    sx={{ textTransform: 'none', whiteSpace: 'nowrap', minWidth: 44, minHeight: 44, px: { xs: 0.75, lg: 1.25 },
+                      gap: 0.75, flexShrink: 0 }}
+                  >
+                    <AddIcon fontSize="small" />
+                    <Box component="span" aria-hidden sx={{ display: { xs: 'none', lg: 'inline' } }}>
+                      {topbarPrimaryAction.label}
+                    </Box>
+                  </Button>
+                ) : (
                 <Button
                   size="small"
                   variant="contained"
@@ -838,6 +857,7 @@ function RootLayout() {
                 >
                   {isPhone ? <AddIcon fontSize="small" /> : topbarPrimaryAction.label}
                 </Button>
+                )}
               </AppTooltip>
             )
           ) : null

@@ -86,7 +86,6 @@ const CONTENT_ALIGNED_EMPTY_STATE_SX: SxProps<Theme> = {
 type ViewMode = 'table' | 'graphical';
 
 // The add action keeps its label only where the workspace toolbar still fits on one row.
-const INDIVIDUAL_PLANTS_LABEL_QUERY = '@container workspace-topbar (min-width: 86rem)';
 
 export default function FieldsBedsPage() {
   const { activeProjectId } = useProjectRequirement();
@@ -223,6 +222,7 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
   }, [location.key, navigate, projectId]);
   const restoredListPosition = restoredWorkspace?.view === 'list' ? restoredWorkspace.position : undefined;
   const [isEditingGraphic, setIsEditingGraphic] = useState(false);
+  const [plantDraftActive, setPlantDraftActive] = useState(false);
   const graphicalLocations = useMemo(() => locations.filter(item => typeof item.id === 'number' && item.id > 0), [locations]);
   const selectedLocation = graphicalLocations.find(item => item.id === locationSelection.id) ?? graphicalLocations[0];
   // Retain the actual selected ID when new/renamed/removed locations change order.
@@ -265,15 +265,18 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
       ? { ...item, ...getLocationPathSpacing(data) }
       : item));
   }, [setLocations]);
+  const hasSelectedGraphicalFields = fields.some(field => field.location === selectedLocation?.id && hasPersistedEntityId(field.id));
+  const canEditGraphic = Boolean(activeProjectMembership && hasSelectedGraphicalFields);
+  const graphicEditing = isEditingGraphic && canEditGraphic;
   const fullscreenWorkspaceControls = useMemo(() => selectedLocation && (activeProjectMembership || cropDateControl) ? (
     <Stack direction="row" spacing={1}>
-      {cropDateControl && <GraphicalCropDateControl {...cropDateControl} fullscreen />}
+      {cropDateControl && !graphicEditing && <GraphicalCropDateControl {...cropDateControl} fullscreen />}
       {activeProjectMembership && (
         <GraphicalSettingsControl key={selectedLocation.id} compact={false}
           location={selectedLocation} onSave={saveLocationPathSpacing} />
       )}
     </Stack>
-  ) : null, [activeProjectMembership, cropDateControl, saveLocationPathSpacing, selectedLocation]);
+  ) : null, [activeProjectMembership, cropDateControl, graphicEditing, saveLocationPathSpacing, selectedLocation]);
 
 
   useCommandContextTag('areas');
@@ -434,9 +437,6 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
     ? 0
     : pendingHierarchyDeletionCount;
   const shouldShowAreasEmptyState = hasAreaDataLoaded && !isAreaDataLoading && !areaDataError && !hasLocations;
-  const hasSelectedGraphicalFields = fields.some(field => field.location === selectedLocation?.id && hasPersistedEntityId(field.id));
-  const canEditGraphic = Boolean(activeProjectMembership && hasSelectedGraphicalFields);
-  const graphicEditing = isEditingGraphic && canEditGraphic;
   const toggleGraphicEditing = useCallback(() => {
     if (canEditGraphic) setIsEditingGraphic(value => !value);
   }, [canEditGraphic]);
@@ -527,7 +527,8 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
           ))}
         </TextField>
       )}
-      {!compactWorkspace && activeProjectMembership && <ResponsiveToolbarAction
+      {/* An open plant draft is left with its own save or cancel, not by switching to Edit graphic (#1777). */}
+      {!compactWorkspace && activeProjectMembership && !plantDraftActive && <ResponsiveToolbarAction
         label={t('fields:graphical.locationEditModeAction')}
         labelQuery={WORKSPACE_TOOLBAR_LABEL_QUERY}
         labelBreakpoint={ACTION_LABEL_BREAKPOINT}
@@ -540,9 +541,11 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
         aria-pressed={graphicEditing}
         onClick={toggleGraphicEditing}
       />}
-      {!compactWorkspace && onAddIndividualPlants && selectedLocation.id !== undefined && <ResponsiveToolbarAction
+      {/* Edit graphic changes the physical areas only; plant creation and the crop date return after it (#1777). */}
+      {!compactWorkspace && !graphicEditing && onAddIndividualPlants && selectedLocation.id !== undefined && <ResponsiveToolbarAction
         label={t('fields:individualPlants.addPlants')}
-        labelQuery={INDIVIDUAL_PLANTS_LABEL_QUERY}
+        visibleLabel={t('fields:individualPlants.addPlantsShort')}
+        labelQuery={WORKSPACE_TOOLBAR_LABEL_QUERY}
         labelBreakpoint={ACTION_LABEL_BREAKPOINT}
         icon={<ParkOutlinedIcon fontSize="small" />}
         variant="outlined"
@@ -575,9 +578,9 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
           )}
         </GraphicalSettingsControl>
       )}
-      {cropDateControl && <GraphicalCropDateControl {...cropDateControl} compact={compactWorkspace} />}
+      {cropDateControl && !graphicEditing && <GraphicalCropDateControl {...cropDateControl} compact={compactWorkspace} />}
     </>;
-  }, [activeProjectMembership, canEditGraphic, compactWorkspace, effectiveViewMode, graphicEditing, hasSelectedGraphicalFields,
+  }, [activeProjectMembership, canEditGraphic, compactWorkspace, effectiveViewMode, graphicEditing, hasSelectedGraphicalFields, plantDraftActive,
     cropDateControl, graphicFullscreen, graphicalLocations, mobileListControls, onAddIndividualPlants, saveLocationPathSpacing, selectLocation,
     selectedLocation, shouldShowProjectRequiredState, t, toggleGraphicEditing]);
   useTopbarWorkspaceControls(outletContext?.setTopbarWorkspaceControls, workspaceControls);
@@ -707,6 +710,7 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
             cropReference={projectedCropReference}
             fullscreenWorkspaceControls={fullscreenWorkspaceControls}
             onFullscreenChange={setGraphicFullscreen}
+            onPlantDraftChange={setPlantDraftActive}
             canEditIndividualPlants={Boolean(activeProjectMembership)}
             canEditAreas={Boolean(activeProjectMembership)}
             canRevertHistory={activeProjectMembership?.role === 'admin'}
