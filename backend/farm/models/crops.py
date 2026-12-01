@@ -3,6 +3,8 @@
 import json
 import math
 import re
+from collections.abc import Iterable
+from datetime import date
 from decimal import Decimal
 from typing import Any
 from urllib.parse import urlparse
@@ -922,6 +924,10 @@ class Crop(TimestampedModel):
         'seeding_requirement_type', 'supplier_id', 'supplier_product_url', 'image_file_id',
         'selected_seed_demand_supplier_id',
     }
+    _RECORDED_BED_START_FIELDS = {
+        'life_cycle', 'annual_harvest_window', 'cultivation_type', 'cultivation_types',
+        'crop_species_id', 'variety_normalized', 'deleted_at',
+    }
 
     @transaction.atomic
     def save(self, *args: Any, record_history: bool = True, **kwargs: Any) -> None:
@@ -960,7 +966,7 @@ class Crop(TimestampedModel):
             if update_fields is not None:
                 kwargs['update_fields'] = set(update_fields) | {'display_color'}
 
-        previous, current = self._save_crop_row(previous, *args, **kwargs)
+        previous, current, previous_starts = self._save_crop_row(previous, *args, **kwargs)
         changed_fields = self._compute_changed_fields(previous, current)
         previous_image = (
             previous.get('image_file_id') if previous and previous['deleted_at'] is None else None
@@ -979,20 +985,24 @@ class Crop(TimestampedModel):
         ]
         if timing_changed_fields:
             self._recalculate_related_planting_plan_dates(timing_changed_fields)
+        if previous_starts:
+            from farm.services.bed_capacity import check_crop_recorded_bed_starts
+
+            check_crop_recorded_bed_starts(self, previous_starts)
         self._synchronize_harvest_tasks(previous, current, changed_fields)
         if record_history:
             self._record_save_revision(current, previous, changed_fields)
 
     def _save_crop_row(
         self, previous: dict[str, Any] | None, *args: Any, **kwargs: Any,
-    ) -> tuple[dict[str, Any] | None, dict[str, Any]]:
+    ) -> tuple[dict[str, Any] | None, dict[str, Any], dict[int, date]]:
+        from farm.services.bed_capacity import crop_recorded_bed_starts
+
         lifecycle_fields = {'life_cycle', 'crop_species_id', 'variety_normalized', 'deleted_at'}
-        if previous and any(previous[field] != getattr(self, field) for field in lifecycle_fields):
-            from farm.services.crop_inheritance import lock_crop_project
-
-            lock_crop_project(self.project_id)
-            previous = Crop.all_objects.filter(pk=self.pk).values().get()
-
+        previous, check_recorded_starts = self._lock_crop_allocation_inputs(
+            previous, kwargs.get('update_fields'),
+        )
+        previous_starts = crop_recorded_bed_starts(self, previous) if check_recorded_starts else {}
         previous_windows = self.timing_window_snapshot() if previous else []
         super().save(*args, **kwargs)
 
@@ -1004,7 +1014,31 @@ class Crop(TimestampedModel):
         current['timing_windows'] = self._save_pending_timing_windows(previous_windows)
         if previous:
             previous['timing_windows'] = previous_windows
-        return previous, current
+        return previous, current, previous_starts
+
+    def _lock_crop_allocation_inputs(
+        self, previous: dict[str, Any] | None, update_fields: Iterable[str] | None,
+    ) -> tuple[dict[str, Any] | None, bool]:
+        from farm.services.crop_inheritance import lock_crop_project
+
+        if previous is None:
+            new_general = self.crop_species_id is not None and self.variety_normalized is None
+            if new_general:
+                lock_crop_project(self.project_id)
+            return None, new_general
+
+        fields = self._RECORDED_BED_START_FIELDS | {'growth_duration_days', 'harvest_duration_days'}
+        if update_fields is not None:
+            names = set(update_fields)
+            fields = {
+                field for field in fields if field in names or field.removesuffix('_id') in names
+            }
+        changed = {field for field in fields if previous[field] != getattr(self, field)}
+        if not changed:
+            return previous, False
+        lock_crop_project(self.project_id)
+        previous = Crop.all_objects.filter(pk=self.pk).values().get()
+        return previous, not changed.isdisjoint(self._RECORDED_BED_START_FIELDS)
 
     def _synchronize_harvest_tasks(
         self, previous: dict[str, Any] | None, current: dict[str, Any], changed_fields: list[str],
@@ -1151,11 +1185,19 @@ class Crop(TimestampedModel):
 
     def _recalculate_related_planting_plan_dates(self, changed_timing_fields: list[str]) -> None:
         """Update stored planting-plan harvest dates after crop timing changes."""
+        from farm.services.bed_capacity import (
+            SuccessionRule,
+            check_crop_layout_allocations,
+            harvest_timing_expands_bed_occupancy,
+        )
+
         from .planning import PlantingPlan
 
         plans_to_update = []
+        extended_allocations = []
         date_changes: dict[int, list[str]] = {}
         now = timezone.now()
+        rule = SuccessionRule.for_project(self.project)
         plans = self._planting_plans_affected_by_timing_change(changed_timing_fields)
         for plan in plans:
             # These plans are this crop's by definition. Handing them the
@@ -1174,6 +1216,10 @@ class Crop(TimestampedModel):
             ):
                 plan.updated_at = now
                 plans_to_update.append(plan)
+                if harvest_timing_expands_bed_occupancy(
+                    plan, rule, previous_harvest_date, previous_harvest_end_date,
+                ):
+                    extended_allocations.append(plan)
                 date_changes[plan.pk] = [
                     field
                     for field, before in (
@@ -1188,6 +1234,7 @@ class Crop(TimestampedModel):
                 plans_to_update,
                 ["harvest_date", "harvest_end_date", "updated_at"],
             )
+            check_crop_layout_allocations(extended_allocations, self.project)
             self._record_recalculated_plan_dates(date_changes)
 
     def _record_recalculated_plan_dates(self, changes: dict[int, list[str]]) -> None:

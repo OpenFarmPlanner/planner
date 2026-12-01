@@ -843,7 +843,7 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
         )
 
     def test_planting_plans_list_draws_row_layouts_from_the_shared_index(self):
-        """Rows layouts (#1582) resolve their inherited spacings without per-row queries."""
+        """Rows layouts resolve their suggested spacing before overrides in a fixed query count."""
         url = '/openfarmplanner/api/planting-plans/'
         sorten = [crop for crop in self.crops if crop.variety]
         for crop in sorten:
@@ -857,13 +857,17 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
         layout = {'kind': 'rows', 'x_m': 0, 'y_m': 0, 'width_m': 1, 'length_m': 2,
                   'direction': 'along_length', 'margin_m': None}
         PlantingPlan.objects.filter(project=self.project).update(
-            layout=layout, row_count=4, row_length_m=2,
+            layout=layout, row_count=4, row_length_m=2, in_row_spacing_m=0.1, row_spacing_m=0.3,
         )
         with self.assertNumQueries(17):
             response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
         spacings = {str(row['layout_spacing']) for row in response.data['results']}
-        self.assertEqual(spacings, {str({'in_row_m': 0.05, 'row_m': 0.25})})
+        self.assertEqual(spacings, {str({'in_row_m': 0.1, 'row_m': 0.3})})
+        recommendations = {
+            str(row['layout_recommended_spacing']) for row in response.data['results']
+        }
+        self.assertEqual(recommendations, {str({'in_row_m': 0.05, 'row_m': 0.25})})
 
     def test_planting_plans_list_query_count_with_perennial_plans(self):
         """Perennial plans resolve life cycle, standing time and the suggested

@@ -13,11 +13,17 @@ import { GraphicalRowSpacingFields } from './GraphicalRowSpacingFields';
 import { useFocusAfterMenu } from './useFocusAfterMenu';
 import { getGraphicalPortalContainer } from './useGraphicalStageSize';
 import {
-  cropLayoutChanged, cropLayoutRows, type CropLayoutEdit, type CropLayoutValues,
+  cropLayoutChanged, cropLayoutRows, cropLayoutSpacing, type CropLayoutEdit, type CropLayoutValues,
 } from './useCropLayoutEdit';
 
 const toInput = (value: number | null, locale: string) =>
   value === null ? '' : formatLocalizedNumberForInput(value, locale, { maximumFractionDigits: 3 });
+
+// Match the backend's decimal allocation and plant-count rounding at exact halves.
+function roundHalfEven(value: number): number {
+  const floor = Math.floor(value);
+  return Math.abs(value - floor - 0.5) <= 1e-8 ? floor + floor % 2 : Math.round(value);
+}
 
 /** A metre input that keeps unparsed text visible and reports null for it. */
 function MetreField({ label, value, minimum, wide = false, disabled, inputRef, onChange }: {
@@ -84,18 +90,27 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   useFocusAfterMenu(lengthInput, edit.focusInputs);
   const { values } = edit;
   const complete = Object.values(values).every(value => value !== null);
-  const canSave = complete && !problem && !saving && (edit.placingExisting || cropLayoutChanged(edit));
+  const placing = edit.placingExisting || Boolean(edit.creation);
+  const canSave = complete && !problem && !saving && (placing || cropLayoutChanged(edit));
   const rows = cropLayoutRows(edit);
+  const area = values.widthM !== null && values.lengthM !== null
+    ? roundHalfEven(values.widthM * values.lengthM * 100) / 100 : null;
+  const density = edit.creation?.plantsPerSqm;
+  const spacing = cropLayoutSpacing(values);
+  const recommendedSpacing = edit.plan.layout_recommended_spacing;
+  const tighter = spacing && recommendedSpacing
+    && (spacing.in_row_m < recommendedSpacing.in_row_m || spacing.row_m < recommendedSpacing.row_m);
   const set = (name: Exclude<keyof CropLayoutValues, 'direction'>) => (value: number | null) => onChange({ ...values, [name]: value });
   const number = (value: number, digits = 2) => formatLocalizedNumber(value, locale, { maximumFractionDigits: digits });
   const changeText = (before: string | number | null, after: string | number | null, digits?: number) => (
     [before, after].map(value => value === null ? '—' : number(Number(value), digits)).join(' → ')
   );
   return <>
-    <GraphicalContextToolbar ref={ref} label={edit.placingExisting ? t('fields:graphical.cropLayout.place')
+    <GraphicalContextToolbar ref={ref} label={placing ? t('fields:graphical.cropLayout.place')
       : t('fields:graphical.cropLayout.title', { name: edit.name })}
       title={edit.name} testId="graphical-crop-layout"
-      footer={(error || problem) && <Alert severity="error" sx={{ py: 0 }}>{error ?? problem}</Alert>}
+      footer={error || problem ? <Alert severity="error" sx={{ py: 0 }}>{error ?? problem}</Alert> : tighter &&
+        <Typography variant="body2" color="text.secondary">{t('fields:graphical.cropLayout.tighterSpacing')}</Typography>}
       onKeyDown={event => {
         if (event.key !== 'Escape' || spacingAnchor) return;
         event.preventDefault();
@@ -118,7 +133,7 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
           event.preventDefault();
           if (canSave) onSave();
         }}>
-        {edit.placingExisting && edit.plan.planting_date && <Typography variant="body2" color="text.secondary">
+        {placing && edit.plan.planting_date && <Typography variant="body2" color="text.secondary">
           {formatSeasonDate(edit.plan.planting_date, locale)}
         </Typography>}
         <MetreField label={t('hierarchy:columns.length')} value={values.lengthM} minimum="positive" disabled={saving}
@@ -139,14 +154,16 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
             slotProps={{ paper: { role: 'dialog', id: spacingId, 'aria-label': t('fields:graphical.cropLayout.spacing'),
               sx: { p: 1.5, maxWidth: 'calc(100vw - 32px)' } } }}>
             <GraphicalRowSpacingFields values={{ inRowSpacingM: values.inRowSpacingM ?? null, rowSpacingM: values.rowSpacingM ?? null }}
-              disabled={saving} onChange={(field, value) => onChange({ ...values, [field]: value })} />
+              disabled={saving} onChange={(field, value) => onChange({ ...values, [field]: value })}
+              margin={{ value: values.marginM, onChange: marginM => onChange({ ...values, marginM }) }} />
           </Popover>
         </>}
-        {edit.placingExisting && values.widthM !== null && values.lengthM !== null && (
-          <Typography variant="body2">{t('fields:graphical.cropLayout.allocationArea', {
-            value: number(values.widthM * values.lengthM),
-          })}</Typography>
-        )}
+        {placing && area !== null && <Typography variant="body2">
+          {t('fields:graphical.cropLayout.allocationArea', { value: number(area) })}
+          {edit.plan.layout?.kind === 'area' && area > 0 && density ? ` · ${t('fields:graphical.cropLayout.allocationPlants', {
+            value: number(roundHalfEven(area * density), 0),
+          })}` : null}
+        </Typography>}
         {rows && rows.rowCount > 0 && (
           <Typography variant="body2" role="status" data-testid="crop-layout-rows" sx={{ whiteSpace: 'nowrap' }}>
             {t('plantingPlans:placement.rowsPreview', {

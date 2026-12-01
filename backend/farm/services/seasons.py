@@ -15,6 +15,7 @@ from django.db import transaction
 from django.db.models import Q
 
 from farm.models import EntityRevision, PlantingPlan, Project, Season, SeasonPattern, Task
+from farm.services.bed_capacity import check_crop_layout_allocations, lock_crop_layout_project
 from farm.services.crop_inheritance import (
     GeneralCropIndex,
     build_general_crop_index,
@@ -524,6 +525,7 @@ def _prepare_perennial_copy(plan: PlantingPlan, crop_index: GeneralCropIndex) ->
     return plan.clearing_date is not None and plan.clearing_date >= plan.planting_date
 
 
+@transaction.atomic
 def copy_planting_plans(
     *,
     source_season: Season,
@@ -561,6 +563,7 @@ def copy_planting_plans(
     this only ever appends copies of the source season's plans. Returns
     created plans and separate out-of-period, continuing, and unconfigured counts.
     """
+    lock_crop_layout_project(target_season.project_id)
     pairs, skipped_count, continuing_count, unconfigured_count = build_planting_plan_copies(
         source_season=source_season,
         target_season=target_season,
@@ -583,6 +586,7 @@ def copy_planting_plans(
     keep_fitting_layouts(retained)
     new_plans = [copy for _, copy in retained]
     created = PlantingPlan.objects.bulk_create(new_plans)
+    check_crop_layout_allocations(created, target_season.project)
     generate_tasks_for_plans(created)
     return created, skipped_count, continuing_count, unconfigured_count
 
@@ -730,6 +734,7 @@ def _build_distributed_plan_copies(
     return per_target, skipped_count, continuing_count, unconfigured_count
 
 
+@transaction.atomic
 def distribute_planting_plans(
     *,
     source_season: Season,
@@ -740,6 +745,7 @@ def distribute_planting_plans(
     language_code: str = 'de',
 ) -> dict:
     """Copy the selected source across the transition and follow-up periods."""
+    lock_crop_layout_project(transition_season.project_id)
     per_target, skipped_count, continuing_count, unconfigured_count = (
         _build_distributed_plan_copies(
             source_season=source_season, transition_season=transition_season,
@@ -774,7 +780,9 @@ def distribute_planting_plans(
         'continuing_count': continuing_count,
         'unconfigured_perennial_count': unconfigured_count,
     }
-    generate_tasks_for_plans([*created['transition'], *created['followup']])
+    copies = [*created['transition'], *created['followup']]
+    check_crop_layout_allocations(copies, transition_season.project)
+    generate_tasks_for_plans(copies)
     return created
 
 

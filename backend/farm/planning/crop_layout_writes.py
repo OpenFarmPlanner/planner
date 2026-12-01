@@ -18,13 +18,17 @@ from farm.history.records import (
     unchanged_batch_revision,
 )
 from farm.models import BatchOperation, Bed, EntityRevision, PlantingPlan, Project
-from farm.services.crop_inheritance import lock_crop_project
+from farm.services.bed_capacity import (
+    SuccessionRule,
+    crop_layout_capacity_issue,
+    lock_crop_layout_project,
+)
 from farm.services.plant_count import (
     compute_plan_plant_count,
     effective_in_row_spacing_m,
     effective_row_spacing_m,
 )
-from farm.services.plant_layouts import layout_inside
+from farm.services.plant_layouts import layout_bounds, layout_inside
 
 SPACING_FIELDS = ('in_row_spacing_m', 'row_spacing_m')
 LAYOUT_FIELDS = ('layout', 'area_usage_sqm', 'row_count', 'row_length_m', *SPACING_FIELDS)
@@ -74,7 +78,7 @@ def commit_crop_layout(view, before: PlantingPlan, proposed: PlantingPlan, field
 
 @transaction.atomic
 def undo_crop_layout(project: Project, batch: BatchOperation, *, actor_label: str) -> None:
-    lock_crop_project(project.pk)
+    lock_crop_layout_project(project.pk)
     batch = BatchOperation.objects.select_for_update().get(pk=batch.pk, project=project)
     if batch.reverted_at is not None:
         raise CropLayoutUndoConflict(undone=True)
@@ -108,6 +112,13 @@ def undo_crop_layout(project: Project, batch: BatchOperation, *, actor_label: st
     if not restored.crop_id or restored.crop.deleted_at is not None:
         raise CropLayoutUndoConflict()
     if _allocation_basis(restored) != batch.context.get('_basis'):
+        raise CropLayoutUndoConflict()
+    footprint_changed = restored.layout and (
+        not plan.layout or layout_bounds(restored.layout) != layout_bounds(plan.layout)
+    )
+    if footprint_changed and crop_layout_capacity_issue(
+        restored, bed, SuccessionRule.for_project(project),
+    ):
         raise CropLayoutUndoConflict()
 
     ensure_project_checkpoint(project)

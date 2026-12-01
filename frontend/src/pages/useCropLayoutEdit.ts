@@ -22,6 +22,18 @@ export interface CropLayoutValues extends CropLayoutDimensions {
   direction?: RowDirection;
   inRowSpacingM?: number | null;
   rowSpacingM?: number | null;
+  /** Undefined uses the crop's spacing. Null means the entered margin is invalid. */
+  marginM?: number | null;
+}
+
+export interface CropLayoutCreation {
+  input: PlantingPlan;
+  layout: PlantLayout;
+  name: string;
+  bed: { widthM: number; lengthM: number };
+  spacing?: PlantingPlan['layout_spacing'];
+  recommendedSpacing?: PlantingPlan['layout_spacing'];
+  plantsPerSqm?: number | null;
 }
 
 export interface CropLayoutEdit {
@@ -32,6 +44,7 @@ export interface CropLayoutEdit {
   original: CropLayoutValues;
   values: CropLayoutValues;
   placingExisting?: boolean;
+  creation?: CropLayoutCreation;
   /** A deliberate command, not a selection, moves the focus to the inputs. */
   focusInputs: boolean;
   /** Undo and redo of the draft (#1780): one step per drag, resize or field's typed value. */
@@ -43,7 +56,7 @@ const TOLERANCE_M = 0.005;
 
 const sameValues = (a: CropLayoutValues, b: CropLayoutValues) => (
   a.xM === b.xM && a.yM === b.yM && a.widthM === b.widthM && a.lengthM === b.lengthM && a.direction === b.direction
-  && a.inRowSpacingM === b.inRowSpacingM && a.rowSpacingM === b.rowSpacingM
+  && a.inRowSpacingM === b.inRowSpacingM && a.rowSpacingM === b.rowSpacingM && a.marginM === b.marginM
 );
 
 export const cropLayoutChanged = (edit: CropLayoutEdit) => !sameValues(edit.values, edit.original);
@@ -59,12 +72,11 @@ export function cropLayoutRect(values: CropLayoutValues) {
 export function cropLayoutRows(edit: CropLayoutEdit) {
   const rect = cropLayoutRect(edit.values);
   const spacing = cropLayoutSpacing(edit.values);
-  if (edit.plan.layout?.kind !== 'rows' || !rect || !spacing) return null;
-  const margin = edit.plan.layout.margin_m;
+  if (edit.plan.layout?.kind !== 'rows' || !rect || !spacing || edit.values.marginM === null) return null;
   return generateRows({
     widthM: rect.width, lengthM: rect.height, direction: edit.values.direction ?? 'along_length',
     inRowSpacingM: spacing.in_row_m, rowSpacingM: spacing.row_m,
-    marginM: margin === null || margin === undefined ? null : Number(margin),
+    marginM: edit.values.marginM,
   });
 }
 
@@ -78,6 +90,7 @@ export function cropLayoutSpacing({ inRowSpacingM, rowSpacingM }: CropLayoutValu
  * rectangle, Remove placement keeps the plan with its area and rows.
  */
 type SavedCropLayout = (batchId: number | null, message: string) => void;
+const NEW_CROP_LAYOUT_ID = -1;
 
 export function useCropLayoutEdit() {
   const { t } = useTranslation(['fields', 'plantingPlans']);
@@ -91,7 +104,7 @@ export function useCropLayoutEdit() {
   const gestureStart = useRef<CropLayoutValues | null>(null);
 
   const start = (plan: PlantingPlan & { id: number }, bed: { widthM: number; lengthM: number },
-    locationId: number, focusInputs = false, placingExisting = false) => {
+    locationId: number, focusInputs = false, placingExisting = false, creation?: CropLayoutCreation) => {
     if (placingExisting) plan = { ...plan, layout: proposeCropLayout(plan, bed) };
     if (!plan.layout) return;
     if (edit?.plan.id === plan.id) {
@@ -105,12 +118,19 @@ export function useCropLayoutEdit() {
         direction: plan.layout.direction ?? 'along_length',
         inRowSpacingM: plan.layout_spacing?.in_row_m ?? null,
         rowSpacingM: plan.layout_spacing?.row_m ?? null,
+        marginM: plan.layout.margin_m == null ? undefined : Number(plan.layout.margin_m),
       }),
     };
     typing.current = false;
     setError(null);
     setConfirmation(null);
-    setEdit({ plan, name: formatCropDisplayName(plan), locationId, bed, original, values: original, focusInputs, placingExisting });
+    setEdit({ plan, name: creation?.name ?? formatCropDisplayName(plan), locationId, bed, original, values: original,
+      focusInputs, placingExisting, creation });
+  };
+  const startCreation = (creation: CropLayoutCreation, locationId: number) => {
+    const { input, layout, spacing, recommendedSpacing, bed } = creation;
+    start({ ...input, id: NEW_CROP_LAYOUT_ID, layout, layout_spacing: spacing, layout_recommended_spacing: recommendedSpacing },
+      bed, locationId, true, false, creation);
   };
   const withStep = (current: CropLayoutEdit, before: CropLayoutValues, values: CropLayoutValues): CropLayoutEdit => (
     sameValues(before, values) ? { ...current, values }
@@ -175,6 +195,26 @@ export function useCropLayoutEdit() {
     return rows && !rows.rowCount ? t('plantingPlans:placement.noFit') : null;
   })();
 
+  const create = async (layout: PlantLayout, onCreated: (plan: PlantingPlan) => void) => {
+    if (!edit?.creation || saving) return;
+    const { inRowSpacingM, rowSpacingM } = edit.values;
+    setSaving(true);
+    setError(null);
+    try {
+      const { data } = await plantingPlanAPI.create({
+        ...edit.creation.input, layout,
+        ...(inRowSpacingM && inRowSpacingM !== edit.original.inRowSpacingM && { in_row_spacing_m: inRowSpacingM }),
+        ...(rowSpacingM && rowSpacingM !== edit.original.rowSpacingM && { row_spacing_m: rowSpacingM }),
+      });
+      close();
+      onCreated(data);
+    } catch (failure) {
+      setError(extractApiErrorMessage(failure, t, t('fields:graphical.cropLayout.saveError')));
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const write = async (layout: PlantLayout, confirm: boolean, onSaved: SavedCropLayout) => {
     if (!edit?.plan.updated_at || saving) return;
     const { id, updated_at } = edit.plan;
@@ -204,17 +244,18 @@ export function useCropLayoutEdit() {
       setSaving(false);
     }
   };
-  const save = (onSaved: SavedCropLayout, confirm = false) => {
+  const save = (onSaved: SavedCropLayout, confirm = false, onCreated?: (plan: PlantingPlan) => void) => {
     const rect = edit && cropLayoutRect(edit.values);
-    if (!edit?.plan.layout || !rect || problem) return Promise.resolve();
-    return write({
+    if (!edit?.plan.layout || !rect || problem || edit.values.marginM === null) return Promise.resolve();
+    const layout = {
       ...edit.plan.layout, x_m: rect.x, y_m: rect.y, width_m: rect.width, length_m: rect.height,
-      ...(edit.plan.layout.kind === 'rows' && { direction: edit.values.direction ?? 'along_length' }),
-    }, confirm, onSaved);
+      ...(edit.plan.layout.kind === 'rows' && { direction: edit.values.direction ?? 'along_length', margin_m: edit.values.marginM ?? null }),
+    };
+    return onCreated && edit.creation ? create(layout, onCreated) : write(layout, confirm, onSaved);
   };
 
   return {
-    edit, saving, error, problem, start, change, changeDirection, endTyping, beginGesture, changeByGesture, endGesture, close, escape,
+    edit, saving, error, problem, start, startCreation, change, changeDirection, endTyping, beginGesture, changeByGesture, endGesture, close, escape,
     confirmation, dismissConfirmation: () => setConfirmation(null),
     save, undo: () => step('undo'), redo: () => step('redo'),
     canUndo: Boolean(edit?.history?.past.length), canRedo: Boolean(edit?.history?.future.length),

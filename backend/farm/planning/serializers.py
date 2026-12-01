@@ -1,6 +1,7 @@
 """DRF serializers for the planning domain (planting plans and tasks)."""
 
 from collections.abc import Callable
+from copy import copy
 from datetime import date
 from decimal import Decimal
 from math import isfinite
@@ -18,7 +19,7 @@ from farm.common.serializer_fields import (
     AuditUserSerializer,
     _resolve_active_project_from_serializer,
 )
-from farm.models import Bed, Crop, Field, Location, PlantingPlan, Season, Task
+from farm.models import Bed, Crop, Field, Location, PlantingPlan, Project, Season, Task
 from farm.planning.individual_planting import (
     MAX_INDIVIDUAL_POSITIONS,
     IndividualPlantParentField,
@@ -28,10 +29,14 @@ from farm.planning.individual_planting import (
 from farm.project_context import resolve_season_id_from_request
 from farm.services.actual_harvest import harvest_actual_occurrences, unscoped_harvest_actuals
 from farm.services.bed_capacity import (
+    LAYOUT_CAPACITY_ERRORS,
     HarvestOverlap,
     HarvestOverlapIndex,
     SuccessionRule,
     actual_harvest_end,
+    crop_layout_capacity_issue,
+    lock_crop_layout_project,
+    same_bed_occupancy_start,
 )
 from farm.services.crop_companions import CompanionService
 from farm.services.crop_display import format_crop_label, resolve_crop_display_name
@@ -61,6 +66,7 @@ from farm.services.plant_layouts import (
     LAYOUT_ROWS,
     ROW_DIRECTIONS,
     generate_rows,
+    layout_bounds,
     layout_inside,
 )
 from farm.services.seasonal_harvest import (
@@ -83,6 +89,10 @@ ROWS_NEED_A_ROW_COUNT = 'Enter the number of rows to plan explicit rows.'
 ROWS_NOT_FOR_INDIVIDUAL_PLANTS = (
     'Individual plants are counted exactly; rows apply to an area plan.'
 )
+BED_ALLOCATION_FIELDS = (
+    'bed', 'crop', 'planting_date', 'clearing_date', 'cultivation_type', 'area_usage_sqm',
+)
+RECORDED_BED_START_FIELDS = ('actual_sowing_date', 'actual_transplanting_date')
 # Graphical layouts (#1582): stable codes for the frontend's localized messages.
 LAYOUT_ERRORS = {
     'layout_needs_bed': 'A crop layout is placed in a bed of an area plan.',
@@ -90,10 +100,14 @@ LAYOUT_ERRORS = {
     'layout_outside_bed': 'The crop layout must lie inside the bed.',
     'layout_needs_spacing': 'Generated rows need an in-row spacing and a row spacing.',
     'layout_does_not_fit': 'No whole row fits this area with the chosen spacing and margin.',
+    **LAYOUT_CAPACITY_ERRORS,
     'layout_area_needs_area_plan': (
         'A plan with explicit rows is placed as rows; remove the rows to place it as an area.'
     ),
     'layout_bed_changed': 'Remove the graphical placement before moving the plan to another bed.',
+    'layout_area_follows_layout': (
+        'Edit the footprint to change the area or remove its graphical placement.'
+    ),
     'layout_rows_follow_layout': (
         'The rows of a placed layout follow its area; edit the layout or remove its placement.'
     ),
@@ -108,6 +122,26 @@ class LayoutRejected(APIException):
 
 def _layout_error(code: str) -> LayoutRejected:
     return LayoutRejected({'code': code, 'detail': LAYOUT_ERRORS[code]})
+
+
+def _planned_bed_allocation_changed(before: PlantingPlan | None, after: PlantingPlan) -> bool:
+    if before is None or any(
+        getattr(before, field) != getattr(after, field) for field in BED_ALLOCATION_FIELDS
+    ):
+        return True
+    return bool(after.layout) and (
+        not before.layout or layout_bounds(before.layout) != layout_bounds(after.layout)
+    )
+
+
+def _earlier_recorded_date_changed(before: PlantingPlan | None, after: PlantingPlan) -> bool:
+    if not before or not after.planting_date:
+        return False
+    for field in RECORDED_BED_START_FIELDS:
+        old, new = getattr(before, field), getattr(after, field)
+        if old != new and any(day and day < after.planting_date for day in (old, new)):
+            return True
+    return False
 
 
 class PlantLayoutSerializer(serializers.Serializer):
@@ -225,6 +259,9 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
             'Effective in-row and between-row spacing in metres of a numeric row plan '
             'or rows layout (in_row_m, row_m); null otherwise.'
         ),
+    )
+    layout_recommended_spacing = serializers.SerializerMethodField(
+        help_text='Crop-derived in-row and between-row spacing before per-plan overrides.',
     )
     layout_location_id = serializers.SerializerMethodField(
         help_text='Location of a measured bed eligible for graphical crop layout editing.',
@@ -629,6 +666,12 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         between = effective_row_spacing_m(obj, index)
         return {'in_row_m': float(in_row), 'row_m': float(between)} if in_row and between else None
 
+    def get_layout_recommended_spacing(self, obj: PlantingPlan) -> dict[str, float] | None:
+        if not obj.crop_id or not obj.row_count:
+            return None
+        probe = PlantingPlan(crop=obj.crop, project_id=obj.project_id, row_count=obj.row_count)
+        return self.get_layout_spacing(probe)
+
     def get_layout_location_id(self, obj: PlantingPlan) -> int | None:
         bed, season = obj.bed, obj.season
         if (obj.is_individual or not obj.crop_id or obj.crop.deleted_at is not None
@@ -746,6 +789,8 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
             return None
         if attrs.get('bed', self.instance.bed) != self.instance.bed:
             raise _layout_error('layout_bed_changed')
+        if 'area_usage_sqm' in attrs and attrs['area_usage_sqm'] != self.instance.area_usage_sqm:
+            raise _layout_error('layout_area_follows_layout')
         if any(name in attrs for name in ('row_count', 'row_length_m')):
             raise _layout_error('layout_rows_follow_layout')
         regenerate = any(name in attrs for name in ('row_spacing_m', 'in_row_spacing_m', 'crop'))
@@ -757,6 +802,57 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
             **{name: Decimal(str(current[name])) for name in ('x_m', 'y_m', 'width_m', 'length_m')},
             'margin_m': None if margin is None else Decimal(str(margin)),
         }
+
+    def check_layout_occupancy(self, project: Project, locked_bed: Bed | None = None) -> None:
+        """Verify changed bed allocations, including unplaced plans sharing a measured bed."""
+        current = self.instance
+        data = self.validated_data
+        proposed = copy(current) if current else PlantingPlan(project=project)
+        for field in (*BED_ALLOCATION_FIELDS, *RECORDED_BED_START_FIELDS, 'layout'):
+            if field in data:
+                setattr(proposed, field, data[field])
+        has_allocation = proposed.layout or proposed.area_usage_sqm
+        if not (proposed.bed_id and proposed.planting_date and has_allocation):
+            return
+        planned_changed = _planned_bed_allocation_changed(current, proposed)
+        if not planned_changed and not _earlier_recorded_date_changed(current, proposed):
+            return
+        if locked_bed is None:
+            # Serialize located and unlocated bookings and all changes that could
+            # alter an early recorded start, even before a crop has a schedule.
+            self._lock_layout_allocation_inputs(project, proposed)
+        if not planned_changed and same_bed_occupancy_start(current, proposed):
+            return
+        self._refresh_layout_harvest_dates(current, proposed)
+        if locked_bed is None:
+            locked_bed = Bed.objects.select_for_update().get(pk=proposed.bed_id)
+        if proposed.layout:
+            self._check_inside_bed(proposed.layout, locked_bed)
+        rule = SuccessionRule.for_project(project)
+        issue = crop_layout_capacity_issue(proposed, locked_bed, rule)
+        if issue:
+            raise _layout_error(issue)
+
+    def _lock_layout_allocation_inputs(self, project: Project, proposed: PlantingPlan) -> None:
+        lock_crop_layout_project(project.pk)
+        if not proposed.crop_id:
+            return
+        crop = Crop.all_objects.get(pk=proposed.crop_id, project=project)
+        proposed.crop = crop
+        if 'crop' in self.validated_data:
+            self.validated_data['crop'] = crop
+        if self.instance and self.instance.crop_id == proposed.crop_id:
+            self.instance.crop = crop
+
+    @staticmethod
+    def _refresh_layout_harvest_dates(current: PlantingPlan | None, proposed: PlantingPlan) -> None:
+        if current:
+            crop_changed = proposed.crop_id != current.crop_id
+            if not crop_changed and proposed.planting_date == current.planting_date:
+                return
+            if crop_changed:
+                proposed.harvest_date_is_explicit = proposed.harvest_end_date_is_explicit = False
+        proposed.recalculate_harvest_dates()
 
     @staticmethod
     def _check_inside_bed(layout: dict[str, Any], bed: Bed) -> None:

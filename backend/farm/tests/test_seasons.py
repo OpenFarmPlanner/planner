@@ -25,6 +25,7 @@ from farm.models import (
     SeasonPattern,
     Task,
 )
+from farm.services.bed_capacity import CropLayoutCapacityConflict
 from farm.services.demo_project import demo_current_year, populate_demo_project
 from farm.services.hint_test_project import populate_hint_test_project
 from farm.services.seasons import (
@@ -650,6 +651,11 @@ class SeasonCopyServiceTest(ProjectApiTestCase):
         copied = PlantingPlan.objects.get(season=target)
         self.assertEqual(copied.layout, plan.layout)
         self.assertEqual((copied.row_count, copied.row_length_m), (4, Decimal('3')))
+
+        with self.assertRaises(CropLayoutCapacityConflict) as error:
+            copy_planting_plans(source_season=source, target_season=target)
+        self.assertEqual(error.exception.detail['code'], 'layout_overlapping_footprint')
+        self.assertEqual(PlantingPlan.objects.get(season=target).pk, copied.pk)
 
     def test_copy_unplaces_a_layout_that_no_longer_fits_the_recorded_bed(self):
         # The bed is recorded narrower from 2027: the copy is not squeezed or

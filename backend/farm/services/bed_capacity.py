@@ -32,11 +32,18 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
 
-from django.db.models import Q, QuerySet
+from django.db.models import F, Q, QuerySet
+from rest_framework.exceptions import APIException
 
 from farm.models import Bed, Crop, PlantingPlan, Project
-from farm.services.crop_inheritance import GeneralCropIndex, build_general_crop_index
+from farm.services.crop_inheritance import (
+    GeneralCropIdentityConflict,
+    GeneralCropIndex,
+    build_general_crop_index,
+    lock_crop_project,
+)
 from farm.services.growing_area_geometry import AreaTimeline, bed_area_timelines
+from farm.services.plant_layouts import layouts_intersect
 from farm.services.seasonal_harvest import (
     early_recorded_planting_candidates,
     recurring_harvest_schedule,
@@ -48,6 +55,37 @@ MAX_SUCCESSION_MIN_DAYS = 365
 
 ROLE_PREDECESSOR = 'predecessor'
 ROLE_SUCCESSOR = 'successor'
+LAYOUT_CAPACITY_ERRORS = {
+    'layout_overlapping_footprint': (
+        'Another crop occupies part of this footprint during the same period.'
+    ),
+    'layout_bed_capacity': 'The bed has insufficient area for these plans during this period.',
+}
+
+
+class CropLayoutCapacityConflict(APIException):
+    """An indirect plan change would conflict with existing bed allocations."""
+
+    status_code = 409
+
+    def __init__(self, code: str) -> None:
+        super().__init__({'code': code, 'detail': LAYOUT_CAPACITY_ERRORS[code]})
+
+
+class CropLayoutAllocationBusy(APIException):
+    status_code = 409
+    default_detail = {
+        'code': 'layout_allocation_busy',
+        'detail': 'Another change is saving in this project. Try saving again.',
+    }
+
+
+def lock_crop_layout_project(project_id: int) -> None:
+    """Use the shared project lock and report contention as a retryable allocation conflict."""
+    try:
+        lock_crop_project(project_id)
+    except GeneralCropIdentityConflict as exc:
+        raise CropLayoutAllocationBusy() from exc
 
 
 @dataclass(frozen=True)
@@ -248,6 +286,46 @@ def _occupancy_start(plan: PlantingPlan, crop_indexes: dict[int, GeneralCropInde
     return schedule.occupied_from if schedule is not None else planted
 
 
+def same_bed_occupancy_start(before: PlantingPlan, after: PlantingPlan) -> bool:
+    """Whether both versions of a plan occupy the bed from the same day."""
+    if not before.planting_date or not after.planting_date:
+        return before.planting_date == after.planting_date
+    crop_indexes: dict[int, GeneralCropIndex] = {}
+    return _occupancy_start(before, crop_indexes) == _occupancy_start(after, crop_indexes)
+
+
+def crop_recorded_bed_starts(crop: Crop, previous: dict[str, Any] | None) -> dict[int, date]:
+    """Snapshot effective starts potentially affected by a crop or its inherited defaults."""
+    species_ids = set()
+    if crop.crop_species_id and not crop.variety_normalized:
+        species_ids.add(crop.crop_species_id)
+    if previous and previous['crop_species_id'] and not previous['variety_normalized']:
+        species_ids.add(previous['crop_species_id'])
+    relevant = Q(crop_id=crop.pk) | Q(
+        crop__crop_species_id__in=species_ids, crop__variety_normalized__isnull=False,
+    )
+    plans = PlantingPlan.objects.filter(
+        relevant, project_id=crop.project_id, crop_id__isnull=False, bed_id__isnull=False,
+        season__deleted_at__isnull=True,
+    ).filter(
+        Q(actual_sowing_date__lt=F('planting_date'))
+        | Q(actual_transplanting_date__lt=F('planting_date')),
+    ).filter(Q(area_usage_sqm__gt=ZERO_AREA) | ~Q(layout={})).select_related('crop')
+    crop_indexes: dict[int, GeneralCropIndex] = {}
+    return {plan.pk: _occupancy_start(plan, crop_indexes) for plan in plans}
+
+
+def check_crop_recorded_bed_starts(crop: Crop, previous_starts: dict[int, date]) -> None:
+    if not previous_starts:
+        return
+    crop_indexes: dict[int, GeneralCropIndex] = {}
+    plans = PlantingPlan.objects.filter(project_id=crop.project_id, pk__in=previous_starts)
+    check_crop_layout_allocations([
+        plan for plan in plans.select_related('crop')
+        if _occupancy_start(plan, crop_indexes) < previous_starts[plan.pk]
+    ], crop.project)
+
+
 def _binding_slice(
     timeline: AreaTimeline, occupancies: list[BedOccupancy], start: date, end: date,
 ) -> tuple[Decimal | None, Decimal]:
@@ -357,6 +435,80 @@ def calculate_bed_capacity(
         exclude_plan_id=exclude_plan_id, rule=rule,
     )
     return capacities[bed.pk]
+
+
+def crop_layout_capacity_issue(plan: PlantingPlan, bed: Bed, rule: SuccessionRule) -> str | None:
+    """Check exclusive space and measured area against the same succession calendar."""
+    if not plan.planting_date:
+        return None
+    crop_indexes: dict[int, GeneralCropIndex] = {}
+    start = _occupancy_start(plan, crop_indexes)
+    end = max(start, plan.occupancy_end_date or start)
+    harvest_start = None if plan.clearing_date else plan.harvest_date
+    firm_end = rule.firm_end(start, harvest_start, end)
+    candidates = _occupancy_candidates_in_period(
+        bed_ids=[bed.pk], start=start, end=firm_end, exclude_plan_id=plan.pk,
+    ).exclude(layout={}).filter(season__deleted_at__isnull=True).select_related('crop')
+    has_placed_plan = bool(plan.layout)
+    for existing in candidates:
+        if not existing.layout:
+            continue
+        existing_start = _occupancy_start(existing, crop_indexes)
+        existing_harvest = None if existing.clearing_date else existing.harvest_date
+        existing_end = rule.firm_end(
+            existing_start, existing_harvest, max(existing_start, existing.occupied_until),
+        )
+        if existing_start <= firm_end and start <= existing_end:
+            has_placed_plan = True
+            if plan.layout and layouts_intersect(plan.layout, existing.layout):
+                return 'layout_overlapping_footprint'
+    if not has_placed_plan:
+        return None
+    capacity = calculate_bed_capacity(
+        bed, start=start, end=end, harvest_start=harvest_start, exclude_plan_id=plan.pk, rule=rule,
+    )
+    # Individual plans can have unknown area. Their presence does not increase
+    # the measured area available for explicit footprints.
+    remaining = capacity.unallocated_measured_area_sqm
+    if remaining is not None and (plan.area_usage_sqm or ZERO_AREA) > remaining:
+        return 'layout_bed_capacity'
+    return None
+
+
+def harvest_timing_expands_bed_occupancy(
+    plan: PlantingPlan,
+    rule: SuccessionRule,
+    previous_start: date | None,
+    previous_end: date | None,
+) -> bool:
+    planting = plan.planting_date
+    if not planting or plan.clearing_date:
+        return False
+    previous_firm_end = rule.firm_end(
+        planting, previous_start, previous_end or previous_start or planting,
+    )
+    firm_end = rule.firm_end(planting, plan.harvest_date, plan.occupancy_end_date or planting)
+    return firm_end > previous_firm_end
+
+
+def check_crop_layout_allocations(plans: Iterable[PlantingPlan], project: Project) -> None:
+    """Verify a newly written cohort before its transaction commits."""
+    allocations = [plan for plan in plans if plan.bed_id and (plan.layout or plan.area_usage_sqm)]
+    bed_ids = {plan.bed_id for plan in allocations}
+    if not bed_ids:
+        return
+    positioned_beds = PlantingPlan.objects.filter(
+        project=project, bed_id__in=bed_ids, season__deleted_at__isnull=True,
+    ).exclude(layout={}).values_list('bed_id', flat=True)
+    beds = {
+        bed.pk: bed for bed in Bed.objects.select_for_update()
+        .filter(project=project, pk__in=positioned_beds).order_by('pk')
+    }
+    rule = SuccessionRule.for_project(project)
+    for plan in allocations:
+        bed = beds.get(plan.bed_id)
+        if bed is not None and (issue := crop_layout_capacity_issue(plan, bed, rule)):
+            raise CropLayoutCapacityConflict(issue)
 
 
 @dataclass(frozen=True)

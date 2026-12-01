@@ -408,9 +408,21 @@ erDiagram
   (`farm/services/plant_layouts.py`, frontend twin
   `planting-plans/plantLayouts.ts`, pinned by `tests/fixtures/plant_layouts.json`).
   `row_length_m` therefore has millimetre precision. While placed, a plan's
-  bed and numeric rows follow the layout and changed spacings regenerate its
+  bed, area and numeric rows follow the layout and changed spacings regenerate its
   rows; `layout: null` removes the placement and keeps the numeric rows and
   area. Rejections answer `{code, detail}` with a `layout_*` code.
+  New or moved footprints and changed occupancy periods use the existing bed
+  succession calendar. Exclusive rectangles may touch or share a footprint in
+  successive periods. During the same firm occupancy period their interiors
+  must be disjoint, and the sum of located and unlocated area allocations must
+  fit the measured bed. The same check applies when an unlocated plan changes
+  its allocation or occupancy period alongside a placed plan. Crop timing and
+  recurring schedule edits that extend occupancy, and season copies, check all
+  affected allocations before saving. Concurrent safe writes can retry after
+  the other change finishes saving. Checked undo also checks space occupied
+  since the edit.
+  An earlier recorded perennial planting is checked when it advances effective
+  bed occupancy under the recurring-harvest rules.
   For an existing plan, Graphic and planting-plan details use
   `POST /planting-plans/{id}/layout-placement/` with `expected_updated_at` and
   the draft `layout`. The first request returns the current and proposed area,
@@ -428,10 +440,12 @@ erDiagram
   The separate individual planting and ordinary planning actions remain in List.
   The Graphic flow offers *Area*, *Rows* or *Individual plants*. The last hands crop, date and
   cultivation to the individual plant editor, which places and saves the plan.
-  Rows sends a row layout over the whole bed instead of area and count,
-  previews rows, row length and plants with the frontend twin. The grower can
-  adjust crop spacing as part of the planting draft. Saving requires measured
-  geometry, both spacings and at least one whole row.
+  Rows proposes a whole-bed layout and previews rows, row length and plants with
+  the frontend twin. A new area or row plan can open a graphical draft before
+  saving to adjust its footprint on the bed. The draft can change crop spacing
+  and edge margins. A shorter spacing than the crop recommendation is advisory.
+  A saved rows layout requires measured geometry, both spacings and at least one
+  whole row.
   Graphic placement resolves the deepest containing measured area from the
   stem centre. One placement operation groups compatible stems by parent and
   records their plans atomically. A deliberate cross-parent drag transfers the
