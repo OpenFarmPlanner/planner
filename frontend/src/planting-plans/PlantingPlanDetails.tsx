@@ -23,6 +23,7 @@ import { useProjectRequirement } from '../hooks/useProjectRequirement';
 import { useTranslation } from '../i18n';
 import { isIndividualPlacement, planPlacementParent } from "../pages/individualPlantGeometry";
 import { individualPlantGraphicPath } from './individualPlantRoutes';
+import { canPlaceCropLayout, cropLayoutGraphicPath } from './cropLayoutPlacement';
 import type { RootLayoutOutletContext } from '../navigation/topbarTypes';
 import {
   DIRECT_SOWING, getPlanPropagationInfo, PRE_CULTIVATION, PURCHASED_TRANSPLANT,
@@ -50,7 +51,7 @@ type HarvestWindowSelection = { seasonId: number | undefined; year?: number; dir
 
 export function PlantingPlanDetails({ planId, onBack, onChanged, onExpand }: PlantingPlanDetailsProps) {
   const { t, i18n } = useTranslation(['plantingPlans', 'common', 'harvests', 'fields']);
-  const { activeProjectId, isAuthLoading, missingProjectReason } = useProjectRequirement();
+  const { activeProjectId, activeProjectMembership, isAuthLoading, missingProjectReason } = useProjectRequirement();
   const context = useOutletContext<RootLayoutOutletContext | null>();
   const activeSeasonId = context?.activeSeason?.id;
   const recordSeasonControlId = useId();
@@ -250,6 +251,11 @@ export function PlantingPlanDetails({ planId, onBack, onChanged, onExpand }: Pla
               )}
               {loadedPlan.bed !== null && (
                 <Button component={RouterLink} to={getEntityDetailPath('bed', loadedPlan.bed)}>{t('details.openBed')}</Button>
+              )}
+              {activeProjectMembership && loadedPlan.layout_location_id && canPlaceCropLayout(loadedPlan, activeSeasonId) && (
+                <Button component={RouterLink} to={cropLayoutGraphicPath(loadedPlan.id, loadedPlan.layout_location_id)}>
+                  {t('fields:graphical.cropLayout.place')}
+                </Button>
               )}
             </Stack>
             {otherSeason && season && (

@@ -60,6 +60,7 @@ import { GraphicalArrangeMenu } from "./GraphicalArrangeMenu";
 import type { ArrangeMoves, ArrangeRect } from "./graphicalArrangement";
 import SpaceDashboardOutlinedIcon from "@mui/icons-material/SpaceDashboardOutlined";
 import { cropLayoutRect, useCropLayoutEdit } from "./useCropLayoutEdit";
+import { canPlaceCropLayout } from '../planting-plans/cropLayoutPlacement';
 import {
   GraphicalObjectHint, GraphicalObjectOverlays, GraphicalOptionalPlanningHint, type GraphicalAreaObject, type GraphicalObject,
 } from "./GraphicalObjectOverlays";
@@ -200,6 +201,7 @@ export default function GraphicalFields({
   bedDefaults,
   requestedIndividualPlan,
   editRequestedIndividualPlan,
+  requestedCropLayout,
   individualCreationTarget,
   onIndividualCreationHandled,
   individualPlantsInWorkspaceToolbar = false,
@@ -480,12 +482,17 @@ export default function GraphicalFields({
     ([id, tasks]) => [id, summarizeBedTasks(tasks, { today, upcomingEnd })])), [bedTasks.tasksByBed, today, upcomingEnd]);
   const plantTaskSummaries = useMemo(() => new Map(Array.from(bedTasks.tasksByPlan,
     ([id, tasks]) => [id, summarizeBedTasks(tasks, { today, upcomingEnd })])), [bedTasks.tasksByPlan, today, upcomingEnd]);
+  const placeableBedPlans = canEditIndividualPlants && !cropDraftActive && !areaZoomOnly && selectedBedId !== null
+    ? new Set(planRequest.plans.flatMap(plan => plan.bed === selectedBedId && canPlaceCropLayout(plan, activeSeasonId)
+      ? [plan.id] : [])) : undefined;
   const cropPreview = cropReference && selectedBedId !== null ? {
     reference: cropReference,
     entries: cropsByBed.get(selectedBedId) ?? [],
     loading: planRequest.loading,
     failed: planRequest.failed,
     refresh: planRequest.refresh,
+    placePlans: placeableBedPlans,
+    onPlacePlan: (id: number) => openExistingCropLayout(id),
   } : undefined;
   const coarsePointer = useMediaQuery('(pointer: coarse)');
   const finePointer = useMediaQuery('(pointer: fine)');
@@ -1885,6 +1892,28 @@ export default function GraphicalFields({
     individualPlants.startDraft(reference ?? { kind: 'location', id: activeLocationId });
   });
   const focusRequestedIndividualPlan = useEventCallback(focusIndividualParent);
+  const openExistingCropLayout = useEventCallback((planId: number) => {
+    if (activeLocationId === null || !canEditIndividualPlants || !objectInteractionEnabled || cropDraftActive) return false;
+    const plan = locationPlans.plans.find(item => item.id === planId);
+    if (!plan || plan.layout_location_id !== activeLocationId || !canPlaceCropLayout(plan, activeSeasonId)) return false;
+    const bed = beds.find(item => item.id === plan.bed);
+    if (!bed?.id || !Number(bed.width_m) || !Number(bed.length_m)) return false;
+    objects.select(graphicalObjectKey('bed', bed.id));
+    focusIndividualParent({ kind: 'bed', id: bed.id });
+    cropLayout.start(plan, { widthM: Number(bed.width_m), lengthM: Number(bed.length_m) }, activeLocationId, true, true);
+    return true;
+  });
+  const handledCropLayout = useRef<string | null>(null);
+  useEffect(() => {
+    if (!requestedCropLayout || requestedCropLayout.locationId !== activeLocationId || !objectInteractionEnabled
+      || activeSeasonId === undefined || locationPlans.loading || locationPlans.failed || cropDraftActive) return;
+    if (handledCropLayout.current === requestedCropLayout.requestKey) return;
+    handledCropLayout.current = requestedCropLayout.requestKey;
+    if (!openExistingCropLayout(requestedCropLayout.planId)) {
+      showGlobalSnackbar({ severity: 'info', message: t('fields:graphical.cropLayout.unavailable') });
+    }
+  }, [requestedCropLayout, activeLocationId, activeSeasonId, objectInteractionEnabled, locationPlans.loading,
+    locationPlans.failed, cropDraftActive, openExistingCropLayout, t]);
   const focusedRequest = useRef<string | null>(null);
   useEffect(() => {
     if (!individualCreationTarget || !individualSeason || !canEditIndividualPlants || loading || !layoutReady
@@ -2024,6 +2053,20 @@ export default function GraphicalFields({
   useLayoutEffect(() => {
     const previous = toolbarShift.current;
     if (contextToolbarHeight === previous.height || activeLocationId === null) return;
+    // Fit a newly placed plan after the editor's height is known. Fitting the
+    // larger browsing canvas can put the footprint behind the controls on phones.
+    const placementBed = cropLayout.edit?.placingExisting ? cropLayout.edit.plan.bed : null;
+    if (contextToolbarHeight > 0 && previous.height === 0 && placementBed != null) {
+      const rect = areaObjects.get(graphicalObjectKey('bed', placementBed))?.rect;
+      const bounds = rect && getContentBoundsFromRects([rect]);
+      if (bounds) {
+        const padding = getFitViewportPadding(stageWidth, drawingHeight);
+        const next = fitBoundsToStage(bounds, { width: stageWidth, height: drawingHeight }, padding, zoomCeiling);
+        toolbarShift.current = { height: contextToolbarHeight, offset: 0 };
+        setViewportByLocation(viewports => ({ ...viewports, [activeLocationId]: next }));
+        return;
+      }
+    }
     const overview = fitCanvas(getContentBoundsForLocation(activeLocationId));
     const current = readViewport(viewportByLocation[activeLocationId], overview);
     let offset = 0;
@@ -3053,6 +3096,8 @@ export default function GraphicalFields({
                       history={{ canUndo: cropLayout.canUndo, canRedo: cropLayout.canRedo,
                         onUndo: cropLayout.undo, onRedo: cropLayout.redo }}
                       onSave={() => { void cropLayout.save(); }} onRemove={() => { void cropLayout.remove(); }}
+                      confirmation={cropLayout.confirmation} onConfirm={() => { void cropLayout.save(true); }}
+                      onDismissConfirmation={cropLayout.dismissConfirmation}
                       onCancel={cropLayout.close} onEscape={cropLayout.escape} />
                   )}
                   {dimensionEdit?.locationId === locationId && (

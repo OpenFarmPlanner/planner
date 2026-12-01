@@ -255,6 +255,14 @@
       "handles": "Sleep de grepen op hoeken en randen of voer de maten in."
     },
     "cropLayout": {
+      "place": "Plaatsen in de grafische weergave",
+      "confirmAllocation": "Wijzigingen aan het teeltplan bevestigen",
+      "allocationArea": "Oppervlakte: {{value}} m²",
+      "allocationRows": "Rijen: {{count}} ({{metres}} m totaal)",
+      "allocationPlants": "Planten voor de berekening van de behoefte: {{value}}",
+      "previewStale": "Het plan is gewijzigd. Laad het opnieuw en controleer de plaatsing.",
+      "unavailable": "Dit plan kan niet in de grafische weergave worden geplaatst.",
+      "protectedAllocation": "De teeltwaarden kunnen niet wijzigen omdat er al werk is geregistreerd.",
       "title": "Indeling van ‘{{name}}’",
       "edit": "Indeling van ‘{{name}}’ bewerken",
       "switchDirection": "Rijrichting wijzigen",

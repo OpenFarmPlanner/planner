@@ -265,6 +265,14 @@
       "handles": "Trascina le maniglie su angoli e bordi oppure inserisci le misure."
     },
     "cropLayout": {
+      "place": "Posiziona nella vista grafica",
+      "confirmAllocation": "Conferma le modifiche alla coltivazione",
+      "allocationArea": "Superficie: {{value}} m²",
+      "allocationRows": "File: {{count}} ({{metres}} m in totale)",
+      "allocationPlants": "Piante usate per calcolare il fabbisogno: {{value}}",
+      "previewStale": "Il piano è cambiato. Ricaricalo e verifica il posizionamento.",
+      "unavailable": "Questo piano non può essere posizionato nella vista grafica.",
+      "protectedAllocation": "I valori colturali non possono cambiare perché sono già state registrate delle attività.",
       "title": "Disposizione di «{{name}}»",
       "edit": "Modifica la disposizione di «{{name}}»",
       "switchDirection": "Inverti la direzione delle file",

@@ -99,12 +99,13 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
   const [restoredWorkspace] = useState(() => getGrowingAreaWorkspacePosition(projectId, location.key));
   const query = new URLSearchParams(location.search);
   const requestedIndividualPlan = Number(query.get('individualPlan')) || undefined;
-  const requestedIndividualLocation = requestedIndividualPlan ? Number(query.get('locationId')) || null : null;
+  const requestedCropLayoutPlan = Number(query.get('cropLayoutPlan')) || undefined;
+  const requestedPlanLocation = requestedIndividualPlan || requestedCropLayoutPlan ? Number(query.get('locationId')) || null : null;
   const editRequestedIndividualPlan = query.get('editIndividualPlan') === 'true';
   const [viewMode, setViewMode] = useState<ViewMode>(() => {
     const stored = window.localStorage.getItem(VIEW_MODE_STORAGE_KEY);
     if (restoredWorkspace) return restoredWorkspace.view === 'graphic' ? 'graphical' : 'table';
-    return requestedIndividualPlan || stored === 'graphical' ? 'graphical' : 'table';
+    return requestedIndividualPlan || requestedCropLayoutPlan || stored === 'graphical' ? 'graphical' : 'table';
   });
   // A `?highlight=` deep link (e.g. "Beet/Parzelle/Standort öffnen" from the
   // Gantt calendar) only has scroll-to/flash support in the table view
@@ -208,7 +209,7 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
   const setTopbarContextActions = outletContext?.setTopbarContextActions;
   const setTopbarTitleActions = outletContext?.setTopbarTitleActions;
   const [locationSelection, setLocationSelection] = useState(() => {
-    let id = requestedIndividualLocation;
+    let id = requestedPlanLocation;
     try { const stored = Number(sessionStorage.getItem(`graphicalLocation.${projectId}`)); id ??= stored > 0 ? stored : null; }
     catch { /* Storage may be disabled. */ }
     return { locations, id };
@@ -246,21 +247,22 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
     try { sessionStorage.setItem(`graphicalLocation.${projectId}`, String(id)); } catch { /* Storage may be disabled. */ }
   }, [projectId]);
   useEffect(() => {
-    if (!requestedIndividualPlan || !requestedIndividualLocation) return;
-    selectLocation(requestedIndividualLocation);
+    if (!requestedPlanLocation) return;
+    selectLocation(requestedPlanLocation);
     showGraphicalView();
-  }, [requestedIndividualPlan, requestedIndividualLocation, editRequestedIndividualPlan, selectLocation, showGraphicalView]);
+  }, [requestedIndividualPlan, requestedCropLayoutPlan, requestedPlanLocation, editRequestedIndividualPlan, selectLocation, showGraphicalView]);
   const showTableView = useCallback(() => {
     setIsEditingGraphic(false);
     setViewMode('table');
-    if (requestedIndividualPlan) {
+    if (requestedIndividualPlan || requestedCropLayoutPlan) {
       const next = new URLSearchParams(location.search);
       next.delete('individualPlan');
       next.delete('editIndividualPlan');
+      next.delete('cropLayoutPlan');
       next.delete('locationId');
       void navigate({ search: next.toString() }, { replace: true });
     }
-  }, [requestedIndividualPlan, location.search, navigate]);
+  }, [requestedIndividualPlan, requestedCropLayoutPlan, location.search, navigate]);
   const [individualCreationTarget, setIndividualCreationTarget] = useState<IndividualCreationTarget | null>(null);
   const openIndividualCreation = useCallback((target: IndividualCreationTarget) => {
     selectLocation(target.locationId);
@@ -728,6 +730,9 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
             bedDefaults={bedDefaults}
             requestedIndividualPlan={requestedIndividualPlan}
             editRequestedIndividualPlan={editRequestedIndividualPlan}
+            requestedCropLayout={requestedCropLayoutPlan && requestedPlanLocation ? {
+              planId: requestedCropLayoutPlan, locationId: requestedPlanLocation, requestKey: location.key,
+            } : undefined}
             individualCreationTarget={individualCreationTarget}
             individualPlantsInWorkspaceToolbar={!compactWorkspace}
             onIndividualCreationHandled={finishIndividualCreationRequest}

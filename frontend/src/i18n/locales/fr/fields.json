@@ -265,6 +265,14 @@
       "handles": "Faites glisser les poignées des coins et des bords, ou saisissez les dimensions."
     },
     "cropLayout": {
+      "place": "Placer dans le plan graphique",
+      "confirmAllocation": "Confirmer les changements de plantation",
+      "allocationArea": "Surface : {{value}} m²",
+      "allocationRows": "Rangs : {{count}} ({{metres}} m au total)",
+      "allocationPlants": "Plants pris en compte dans le calcul des besoins : {{value}}",
+      "previewStale": "Le plan a changé. Rechargez-le et vérifiez le placement.",
+      "unavailable": "Ce plan ne peut pas être placé dans le plan graphique.",
+      "protectedAllocation": "Les valeurs de plantation ne peuvent pas changer, car des travaux ont déjà été enregistrés.",
       "title": "Disposition de « {{name}} »",
       "edit": "Modifier la disposition de « {{name}} »",
       "switchDirection": "Changer le sens des rangs",
