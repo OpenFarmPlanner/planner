@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import {
-  Alert, Box, Button, Divider, IconButton, MenuItem, Paper, Stack, TextField, Typography,
+  Alert, Box, Button, Checkbox, Divider, FormControlLabel, IconButton, MenuItem, Paper, Stack, TextField, Typography,
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined';
@@ -27,7 +27,8 @@ import {
   collectOccupiedPlantPositions, individualCropSpacings, individualPlacementPeriod,
   individualPositionLimit,
 } from './individualPlantGeneration';
-import { readyForPlacement, type IndividualPlantsController } from './useIndividualPlants';
+import { newGraphicPlacementInput, readyForPlacement, type IndividualPlantsController } from './useIndividualPlants';
+import { placementParentKey, useGraphicAppendPreview } from './useGraphicAppendPreview';
 import type { usePlacementCrops } from './usePlacementCrops';
 
 const cultivationLabels = {
@@ -154,7 +155,7 @@ export function GraphicalIndividualPlantsPanel({
   const validCount = draft?.count == null || Number.isInteger(draft.count)
     && draft.count >= stems.length && draft.count > 0 && draft.count <= 2147483647;
   const canRecordPending = draft?.allowCountOnly && validCount && Boolean(draft.count);
-  const canSave = Boolean(draft && validCount && validCanopy && !saving && (
+  const validDraft = Boolean(draft && validCount && validCanopy && (
     draft.planId ? draft.expectedUpdatedAt : draft.crop && draft.cultivation && (stems.length > 0 || canRecordPending)
       && draft.date >= season.start_date && draft.date <= season.end_date
   ));
@@ -164,11 +165,16 @@ export function GraphicalIndividualPlantsPanel({
   for (const stem of draft?.stems ?? []) {
     if (!stem.graphic) continue;
     const { parent } = stem.graphic;
-    const key = `${parent.kind}:${parent.id}`;
+    const key = placementParentKey(parent);
     const group = groups.get(key);
     if (group) group.count += 1;
     else groups.set(key, { parent, count: 1 });
   }
+
+  const scene = placementContext?.scene;
+  const append = useGraphicAppendPreview(validDraft && draft && creating && scene && groups.size
+    ? newGraphicPlacementInput(draft, scene) : null);
+  const canSave = validDraft && !saving && append.ready;
 
   const selectCrop = (cropId: number) => {
     const chosen = crops?.find(item => item.id === cropId);
@@ -326,9 +332,34 @@ export function GraphicalIndividualPlantsPanel({
               onKeyboardPlacement(directions[event.key], event.shiftKey);
             }}>{tr('placeAtCursor')}</Button>}
             {groups.size > 0 && <Box component="ul" aria-label={tr('parentSummary')} sx={{ my: 0, pl: 3 }}>
-              {[...groups].map(([key, { parent, count }]) => <Typography component="li" key={key} variant="body2">
-                {containerFor(parent)?.name} · {number(count, 0)}
-              </Typography>)}
+              {(append.groups ?? [...groups.values()]).map(group => {
+                const { parent } = group;
+                const count = 'added' in group ? group.added : group.count;
+                const candidates = 'candidates' in group ? group.candidates : [];
+                const chosen = 'candidates' in group
+                  ? candidates.find(item => item.plan === append.selected(group)) : undefined;
+                const planLabel = (planId: number) => t('fields:individualPlants.appendPlan', {
+                  id: number(planId, 0), date: draft.date ? formatSeasonDate(draft.date, locale) : '',
+                });
+                return <Box component="li" key={placementParentKey(parent)} sx={{ mb: 0.5 }}>
+                  <Typography variant="body2">{containerFor(parent)?.name} · {number(count, 0)}</Typography>
+                  {'candidates' in group && candidates.length === 1 && <FormControlLabel
+                    label={tr('appendExisting')} control={<Checkbox checked={Boolean(chosen)} disabled={saving}
+                      onChange={event => append.choose(group, event.target.checked ? candidates[0].plan : null)} />} />}
+                  {'candidates' in group && candidates.length > 1 && (
+                    <TextField select size="small" fullWidth disabled={saving} label={tr('appendExisting')}
+                      value={chosen?.plan ?? ''} onChange={event => append.choose(group, event.target.value ? Number(event.target.value) : null)}>
+                      <MenuItem value="">{tr('appendNew')}</MenuItem>
+                      {candidates.map(item => <MenuItem key={item.plan} value={item.plan}>
+                        {planLabel(item.plan)} · {number(item.positioned, 0)}/{number(item.total, 0)}
+                      </MenuItem>)}
+                    </TextField>
+                  )}
+                  {chosen && <Typography variant="body2" color="text.secondary">
+                    {planLabel(chosen.plan)} · {number(chosen.total, 0)} + {number(count, 0)} = {number(chosen.total + count, 0)}
+                  </Typography>}
+                </Box>;
+              })}
             </Box>}
             {recommended !== null && (
               <Typography variant="body2">{t('fields:individualPlants.spacing', { distance: number(recommended) })}</Typography>
@@ -393,9 +424,16 @@ export function GraphicalIndividualPlantsPanel({
             )}
           </Stack>
         </>}
+        {append.failed && <Alert severity="error" action={<LoadRetryButton onClick={() => {
+          onRefreshGeometry();
+          append.retry();
+        }} />}>
+          {tr('appendPreviewFailed')}
+        </Alert>}
         {editor.error && (
           <Alert severity="error" action={editor.error === 'geometryChanged'
-            ? <LoadRetryButton onClick={() => { onRefreshGeometry(); update({ error: null }); }} /> : editor.error === 'changedElsewhere'
+            ? <LoadRetryButton onClick={() => { onRefreshGeometry(); update({ error: null }); }} /> : editor.error === 'appendChanged'
+            ? <LoadRetryButton onClick={() => { append.retry(); update({ error: null }); }} /> : editor.error === 'changedElsewhere'
             ? <LoadRetryButton onClick={() => {
                 update({ open: false, draft: null, placing: null, error: null });
                 setInvalidCanopy(false);
@@ -409,8 +447,8 @@ export function GraphicalIndividualPlantsPanel({
               setCanopyShown(false);
               update({ open: false, draft: null, error: null, placing: null });
             }}>{t('common:actions.cancel')}</Button>
-            <Button variant="contained" disabled={!canSave}
-              onClick={() => { void controller.save(placementContext?.scene); }}>
+            <Button variant="contained" disabled={!canSave || editor.error === 'appendChanged'}
+              onClick={() => { void controller.save(scene, append.choices); }}>
               {t('common:actions.save')}
             </Button>
           </Stack>

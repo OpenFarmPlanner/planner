@@ -20,6 +20,14 @@ class IndividualGraphicConflict(APIException):
         super().__init__({'code': code})
 
 
+def plan_parent_key(plan):
+    if plan.individual_bed:
+        return 'bed', plan.bed_id
+    if plan.parcel_id is not None:
+        return 'field', plan.parcel_id
+    return 'location', plan.site_id
+
+
 def geometry_changed():
     return IndividualGraphicConflict('individual_geometry_changed')
 

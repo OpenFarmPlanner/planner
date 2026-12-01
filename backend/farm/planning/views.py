@@ -47,6 +47,7 @@ from farm.planning.individual_graphic_writes import (
     GraphicMoveRequestSerializer,
     GraphicPlacementRequestSerializer,
     move_graphic_stem,
+    preview_graphic_placement,
     save_graphic_placement,
 )
 from farm.planning.individual_planting import (
@@ -698,6 +699,15 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
             source = get_object_or_404(self.get_queryset(), pk=source_id)
         plans = save_graphic_placement(self, data, source)
         return Response({'plans': self.get_serializer(plans, many=True).data})
+
+    @extend_schema(request=GraphicPlacementRequestSerializer)
+    @action(detail=False, methods=['post'], url_path='graphic-placement-preview')
+    @transaction.atomic
+    def graphic_placement_preview(self, request) -> Response:
+        """Show compatible plans for each actual parent before a free-placement save."""
+        payload = GraphicPlacementRequestSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        return Response({'groups': preview_graphic_placement(self, payload.validated_data)})
 
     @extend_schema(request=GraphicMoveRequestSerializer)
     @action(detail=True, methods=['post'], url_path='graphic-move')

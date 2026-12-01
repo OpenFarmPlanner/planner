@@ -1594,6 +1594,19 @@ export interface GraphicPlacementScene {
   footprints: (IndividualPlacementParent & { x: number; y: number; width: number; height: number })[];
 }
 
+export interface GraphicAppendChoice {
+  parent: IndividualPlacementParent;
+  plan: number | null;
+  match_token: string;
+}
+
+export interface GraphicAppendGroup {
+  parent: IndividualPlacementParent;
+  match_token: string;
+  added: number;
+  candidates: { plan: number; total: number; positioned: number }[];
+}
+
 export interface GraphicPlacementInput {
   request_id: string;
   scene: GraphicPlacementScene;
@@ -1607,6 +1620,7 @@ export interface GraphicPlacementInput {
   existing_positions?: IndividualPlacementInput['individual_positions'];
   individual_count?: number | null;
   pending_parent?: IndividualPlacementParent;
+  append_choices?: GraphicAppendChoice[];
 }
 
 export type IndividualPlantPlanSummary = Pick<PlantingPlan,

@@ -325,8 +325,14 @@ sidebar. "Add individual plants" sits in the workspace toolbar on wide
 layouts and in the canvas tools on compact ones; every entry point,
 including List and Graphic object menus, starts the same contextual "Add
 plants" panel. Free placement from the toolbar keeps the camera and locks no
-parent; the deepest measured parent is still classified per stem. A request
-while a draft is open only reveals that draft. Plans that still have
+parent; the deepest measured parent is still classified per stem. The preview
+checks each parent for compatible plans in the originating season. A unique
+match is selected by default, with a choice to create a separate plan.
+Multiple matches require an explicit choice to add to one of them. The
+preview shows the existing and new planned counts, and adding stems preserves
+the number already pending. Save checks the displayed matches again and
+applies every parent group in one transaction. A request while a draft is open
+only reveals that draft. Plans that still have
 unpositioned plants are listed in the panel and open the same plan's
 position editor without changing its total. Selecting a saved marker opens
 the existing object preview as the plant inspector: positioned, total and
