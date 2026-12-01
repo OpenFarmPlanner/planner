@@ -4,7 +4,7 @@ import { useTranslation } from '../i18n';
 import {
   formatLocalizedNumber, formatLocalizedNumberForInput, getActiveFormattingLocale, parseLocalizedNumber,
 } from '../utils/numberLocalization';
-import { GraphicalContextToolbar } from './GraphicalContextToolbar';
+import { DraftHistoryButtons, GraphicalContextToolbar } from './GraphicalContextToolbar';
 import { useFocusAfterMenu } from './useFocusAfterMenu';
 import {
   cropLayoutChanged, cropLayoutRows, type CropLayoutEdit, type CropLayoutValues,
@@ -57,8 +57,12 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   onRemove: () => void;
   onCancel: () => void;
   onEscape: () => void;
+  /** Undo and redo of the draft (#1780). */
+  history?: { canUndo: boolean; canRedo: boolean; onUndo: () => void; onRedo: () => void };
+  /** An input lost the focus: its typed value ends as one step. */
+  onInputsBlur?: () => void;
 }>(function GraphicalCropLayoutToolbar({
-  edit, saving, error, problem, onChange, onSave, onRemove, onCancel, onEscape,
+  edit, saving, error, problem, onChange, onSave, onRemove, onCancel, onEscape, history, onInputsBlur,
 }, ref) {
   const { t } = useTranslation(['fields', 'hierarchy', 'plantingPlans', 'common']);
   const locale = getActiveFormattingLocale();
@@ -81,6 +85,10 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
         onEscape();
       }}
       actions={<>
+        {history && (history.canUndo || history.canRedo) && (
+          <DraftHistoryButtons canUndo={history.canUndo} canRedo={history.canRedo} disabled={saving}
+            onUndo={history.onUndo} onRedo={history.onRedo} />
+        )}
         <Button onClick={onRemove} disabled={saving} sx={{ minHeight: 44 }}>
           {t('fields:graphical.cropLayout.remove')}
         </Button>
@@ -90,6 +98,7 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
       </>}>
       <Stack id="graphical-crop-layout-form" component="form" noValidate direction="row"
         sx={{ alignItems: 'center', flexWrap: 'wrap', columnGap: 1, rowGap: 1, minWidth: 0 }}
+        onBlur={() => onInputsBlur?.()}
         onSubmit={event => {
           event.preventDefault();
           if (canSave) onSave();
