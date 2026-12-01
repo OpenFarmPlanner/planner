@@ -133,7 +133,7 @@
     },
     "areas": {
       "title": "Ayuda: Superficies de cultivo - vista de lista",
-      "intro": "Gestiona aquí la estructura de superficies de tu explotación: desde las ubicaciones, pasando por las parcelas, hasta cada bancal.\n\nLas nuevas ubicaciones, parcelas y bancales se añaden con el icono {{addIcon}} que aparece al pasar el ratón sobre un elemento.\n\nLas entradas se pueden editar directamente en la tabla. El icono {{createPlanIcon}} de un bancal crea al instante una serie para él. Otras acciones, como cambiar el nombre o eliminar, están en el menú contextual del clic derecho.\n\nEn el menú contextual de una parcela, «Añadir varios bancales» crea de una vez bancales del mismo tamaño, y «Duplicar parcela» la copia junto con sus bancales.",
+      "intro": "Gestiona aquí la estructura de superficies de tu explotación: desde las ubicaciones, pasando por las parcelas, hasta cada bancal.\n\nLas nuevas ubicaciones, parcelas y bancales se añaden con el icono {{addIcon}} que aparece al pasar el ratón sobre un elemento.\n\nLas entradas se pueden editar directamente en la tabla. El icono {{createPlanIcon}} de un bancal crea al instante una serie para él. Otras acciones, como cambiar el nombre o retirar una superficie, están en el menú contextual del clic derecho. Al retirar una superficie a partir de una temporada, se conservan los datos de cultivo anteriores.\n\nEn el menú contextual de una parcela, «Añadir varios bancales» crea de una vez bancales del mismo tamaño, y «Duplicar parcela» la copia junto con sus bancales.",
       "symbolsTitle": "Iconos y controles",
       "symbols": {
         "expandToggle": "Desplegar o contraer la sección",
