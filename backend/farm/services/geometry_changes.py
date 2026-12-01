@@ -625,7 +625,10 @@ def _finished_plans_before(
     for plan in plans:
         last_planting = max(
             (
-                day for day in (plan.actual_sowing_date, plan.actual_transplanting_date)
+                day for day in (
+                    plan.actual_sowing_date, plan.actual_transplanting_date,
+                    plan.actual_harvest_start_date,
+                )
                 if day is not None and day < boundary
             ),
             default=plan.planting_date,
@@ -645,10 +648,15 @@ def _recorded_use(
 ) -> bool:
     scope = _subtree_plan_filter(kind, area_id)
     plans = PlantingPlan.objects.filter(scope, project=project)
+    harvest_spans_interval = (
+        Q(actual_harvest_start_date__lte=end, recorded_harvest_end_date__gte=start)
+        if end is not None else Q()
+    )
     if plans.filter(
         _during('actual_sowing_date', start, end) | _during('actual_transplanting_date', start, end)
         | _during('actual_harvest_start_date', start, end)
         | _during('recorded_harvest_end_date', start, end)
+        | harvest_spans_interval
         | (_during('harvest_allocations__harvest__date', start, end)
            & Q(harvest_allocations__project=project))
         | (_during('crop_losses__date', start, end) & Q(crop_losses__project=project)),
@@ -657,12 +665,15 @@ def _recorded_use(
     actuals = plans.exclude(harvest_occurrence_actuals={}).values_list(
         'harvest_occurrence_actuals', flat=True,
     )
-    if any(day and start <= day and (end is None or day <= end) for storage in actuals.iterator()
-           for actual in recorded_occurrence_dates(storage).values()
-           for day in (actual.start_date, actual.end_date)):
-        return True
+    for storage in actuals.iterator():
+        for actual in recorded_occurrence_dates(storage).values():
+            first = actual.start_date or actual.end_date
+            last = actual.end_date or actual.start_date
+            if first and last and start <= last and (end is None or first <= end):
+                return True
     established = list(plans.filter(
-        Q(actual_sowing_date__lt=start) | Q(actual_transplanting_date__lt=start),
+        Q(actual_sowing_date__lt=start) | Q(actual_transplanting_date__lt=start)
+        | Q(actual_harvest_start_date__lt=start, recorded_harvest_end_date__isnull=True),
     ).select_related('crop'))
     if len(established) > len(_finished_plans_before(established, project.pk, start)):
         return True

@@ -355,6 +355,30 @@ class SeasonalPhysicalChangeTest(GeometryChangeTestCase):
         self.assertTrue(preview.data['can_confirm'], preview.data)
         self.assertEqual(preview.data['affected_plans']['results'][0]['id'], plan.pk)
 
+    def test_recorded_harvests_spanning_the_entire_interval_protect_its_geometry(self):
+        plan = self.plan(self.start - timedelta(days=90), self.start - timedelta(days=30), '2')
+        following = self.confirm(self.preview(width_m=2))
+        self.assertEqual(following.status_code, 200, following.data)
+        harvest_start = self.start - timedelta(days=5)
+        harvest_end = self.next_season.start_date + timedelta(days=5)
+        for recorded in (
+            {'actual_harvest_start_date': harvest_start, 'recorded_harvest_end_date': harvest_end},
+            {'harvest_occurrence_actuals': {'occurrences': {str(harvest_start.year): {
+                'start_date': harvest_start.isoformat(), 'end_date': harvest_end.isoformat(),
+            }}}},
+        ):
+            with self.subTest(recorded=recorded):
+                PlantingPlan.objects.filter(pk=plan.pk).update(
+                    **{'actual_harvest_start_date': None, 'recorded_harvest_end_date': None,
+                       'harvest_occurrence_actuals': {}, **recorded},
+                )
+                blocked = self.preview(season=self.season.pk, width_m=1.5)
+                self.assertEqual(blocked.data['conflicts'], [{'code': 'geometry_physical_use'}])
+                self.assertIsNone(blocked.data['token'])
+                self.assertEqual(
+                    blocked.data['continues_after']['id'], following.data['version_id'],
+                )
+
     def test_executed_task_protects_its_interval_but_leaves_earlier_changes_possible(self):
         self.field.length_m, self.field.width_m = 20, 10
         self.field.save()
