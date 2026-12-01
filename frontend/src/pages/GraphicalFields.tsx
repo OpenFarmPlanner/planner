@@ -4041,7 +4041,9 @@ export default function GraphicalFields({
                   onCancel={() => setDeletingCropLayoutPlan(null)}
                   onConfirm={() => { void deleteCropLayoutPlan(deletingCropLayoutPlan); }} />}
                 {removingPlants.length > 0 && (
-                  <IndividualPlantRemovalDialog plants={removingPlants} onCancel={() => setRemovingPlants([])}
+                  <IndividualPlantRemovalDialog plants={removingPlants}
+                    locked={removingPlants.some(plant => isPositionLocked(`plant:${plant.stemId}`))}
+                    onCancel={() => setRemovingPlants([])}
                     onConfirm={mode => {
                       const selection = groupPlantsByPlan(removingPlants).map(group => ({
                         planId: group.plan.id!, stemIds: group.plants.map(plant => plant.stemId),

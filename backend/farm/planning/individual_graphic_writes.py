@@ -360,7 +360,7 @@ def save_graphic_placement(view, data, source):
     if source is not None:
         _check_source(source, scene, data['placement_updated_at'])
         require_unlocked_stem_edits(
-            source, data.get('existing_positions', []), reparented=data['points'],
+            source, data.get('existing_positions'), reparented=data['points'],
         )
     groups = _validated_groups(scene, data)
     prepared = _prepare_new_plans(view, data, groups) if source is None else None

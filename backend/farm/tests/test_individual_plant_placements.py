@@ -439,6 +439,46 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
         self.assertEqual(PlantingPlan.objects.get(pk=exact['id']).individual_count, 4)
         self.assertEqual(BatchOperation.objects.filter(request_id=request_id).count(), 1)
 
+    def test_locked_stem_cannot_be_removed_by_replacement_or_in_a_batch(self):
+        scene = self.graphic_scene()
+        plan = self.create_plan(individual_count=4).json()
+        other = self.create_plan(planting_date='2026-05-18').json()
+        first, second = plan['individual_positions']
+        url = f"{URL}{plan['id']}/individual-placement/"
+        lock_url = f'/openfarmplanner/api/locations/{self.location.pk}/position-locks/'
+        lock = {'target': f"plant:{first['id']}", 'plan_id': plan['id'], 'locked': True}
+        self.assertEqual(self.client.patch(lock_url, lock, format='json').status_code, 200)
+
+        rejected = self.client.patch(url, {
+            'individual_positions': [second], 'placement_updated_at': plan['updated_at'],
+        }, format='json')
+        self.assertEqual(rejected.status_code, 409, rejected.data)
+        self.assertEqual(rejected.data['code'], 'graphic_position_locked')
+        composite = self.client.post(f'{URL}graphic-placement/', {
+            'request_id': str(uuid4()), 'plan': plan['id'], 'scene': scene,
+            'placement_updated_at': plan['updated_at'], 'existing_positions': [second],
+            'points': [self.graphic_point(self.field, 5, 6)],
+        }, format='json')
+        self.assertEqual(composite.status_code, 409, composite.data)
+        self.assertEqual(composite.data['code'], 'graphic_position_locked')
+
+        selection = [(other, [other['individual_positions'][0]['id']]), (plan, [first['id']])]
+        for mode in ('plant', 'position'):
+            rejected = self.removal(selection, mode=mode)
+            self.assertEqual(rejected.status_code, 409, rejected.data)
+            self.assertEqual(rejected.data['code'], 'graphic_position_locked')
+        for original in (plan, other):
+            current = self.client.get(f"{URL}{original['id']}/").json()
+            self.assertEqual(current['individual_positions'], original['individual_positions'])
+        self.assertFalse(BatchOperation.objects.filter(
+            operation_type=BatchOperation.TYPE_INDIVIDUAL_REMOVAL,
+        ).exists())
+        self.assertEqual(self.client.patch(
+            lock_url, {**lock, 'locked': False}, format='json',
+        ).status_code, 200)
+        restored = self.removal(selection, mode='position')
+        self.assertEqual(restored.status_code, 200, restored.data)
+
     def test_checked_undo_restores_a_whole_removal_and_cannot_replay_it(self):
         exact = self.create_plan(individual_count=5).json()
         derived = self.create_plan(individual_positions=[

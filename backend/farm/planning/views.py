@@ -776,7 +776,7 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
             )
         serializer = self.get_serializer(plan, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
-        require_unlocked_stem_edits(plan, serializer.validated_data.get('individual_positions', []))
+        require_unlocked_stem_edits(plan, serializer.validated_data.get('individual_positions'))
         self.perform_update(serializer)
         return Response(serializer.data)
 
@@ -883,7 +883,7 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
     @staticmethod
     def _check_ordinary_position_edit(plan, data):
         if 'individual_positions' in data:
-            require_unlocked_stem_edits(plan, data['individual_positions'], preserve_placed=True)
+            require_unlocked_stem_edits(plan, data['individual_positions'])
         layout_changes = {
             name for name in ('bed', *LAYOUT_FIELDS)
             if name in data and data[name] != getattr(plan, name)

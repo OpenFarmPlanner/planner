@@ -72,17 +72,15 @@ def clear_crop_layout_lock_on_placement_change(plan, before_layout):
         ).delete()
 
 
-def require_unlocked_stem_edits(plan, positions, *, reparented=(), preserve_placed=False):
+def require_unlocked_stem_edits(plan, positions=None, *, reparented=()):
     originals = {stem['id']: (stem['x_m'], stem['y_m']) for stem in plan.individual_positions}
-    moved = {str(stem['id']) for stem in reparented if str(stem.get('id')) in originals}
-    if preserve_placed:
-        moved.update(originals.keys() - {stem['id'] for stem in positions})
-    for stem in positions:
-        stem_id = str(stem.get('id'))
-        if stem_id in originals and (stem['x_m'], stem['y_m']) != originals[stem_id]:
-            moved.add(stem_id)
-    if moved and (location := plan.growing_area_location):
-        require_unlocked_positions(location.pk, [f'plant:{stem}' for stem in moved])
+    changed = {str(stem['id']) for stem in reparented if str(stem.get('id')) in originals}
+    if positions is not None:
+        replacement = {str(stem.get('id')): (stem['x_m'], stem['y_m']) for stem in positions}
+        changed.update(stem_id for stem_id, point in originals.items()
+                       if replacement.get(stem_id) != point)
+    if changed and (location := plan.growing_area_location):
+        require_unlocked_positions(location.pk, [f'plant:{stem}' for stem in changed])
 
 
 def _target_is_placed(location, data):

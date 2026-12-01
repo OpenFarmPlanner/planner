@@ -378,6 +378,8 @@ export function GraphicalIndividualPlantsPanel({
                 sx={{ listStyle: 'none', p: 0, m: 0, maxHeight: 180, overflowY: 'auto' }}>
                 {stems.map((stem, index) => {
                   const label = t('fields:individualPlants.positionIndex', { index: number(index + 1, 0) });
+                  const removalDisabled = saving || lockedPositions?.has(`plant:${stem.key}`)
+                    || Boolean(draft?.planId && !canRemoveIndividualStem(stems.length, draft.count));
                   return <Stack key={stem.key} component="li" direction="row" sx={{ alignItems: 'center',
                     contentVisibility: 'auto', containIntrinsicSize: 'auto 44px' }}>
                     <Button disabled={saving} aria-pressed={stem.key === selectedKey} onClick={() => update({ selectedKey: stem.key })}
@@ -385,7 +387,7 @@ export function GraphicalIndividualPlantsPanel({
                         bgcolor: stem.key === selectedKey ? 'action.selected' : undefined }}>
                       {label}
                     </Button>
-                    {draft && <IconButton disabled={saving || Boolean(draft.planId && !canRemoveIndividualStem(stems.length, draft.count))}
+                    {draft && <IconButton disabled={removalDisabled}
                       color="error" aria-label={`${tr('removePosition')} · ${label}`}
                       sx={{ width: 44, height: 44 }} onClick={() => changeStem(stem.key, null)}>
                       <DeleteOutlineIcon fontSize="small" />
