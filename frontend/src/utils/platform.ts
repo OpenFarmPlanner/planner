@@ -17,3 +17,16 @@ export function isPrimaryModifierOnly(event: KeyboardEvent): boolean {
     ? event.metaKey && !event.ctrlKey
     : event.ctrlKey && !event.metaKey;
 }
+
+/**
+ * The drawing-editor history shortcut of a key press (#1780): Ctrl/⌘+Z undoes, Ctrl/⌘+Y and
+ * Ctrl/⌘+Shift+Z redo. Null for anything else, including Alt combinations.
+ */
+export function undoRedoShortcut(event: KeyboardEvent): 'undo' | 'redo' | null {
+  const primary = isApplePlatform() ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
+  if (!primary || event.altKey) return null;
+  const key = event.key.toLowerCase();
+  if (key === 'z') return event.shiftKey ? 'redo' : 'undo';
+  if (key === 'y' && !event.shiftKey) return 'redo';
+  return null;
+}

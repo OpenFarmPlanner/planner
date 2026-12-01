@@ -324,6 +324,18 @@ test('moves several beds together with the arrow keys in Edit graphic and saves 
   // Dragging one selected bed moves the whole selection by the same delta.
   // Unrounded drawn positions: the pointer targets are rounded to whole pixels.
   const drawn = () => Promise.all(beds.map(bed => screenRect(page, `bed-rect-${bed.id}`)));
+  // Ctrl/⌘+Z undoes one arrow step, Ctrl/⌘+Shift+Z and the toolbar redo it (#1780).
+  const stepped = (await drawn())[0].x;
+  await page.keyboard.press('ControlOrMeta+Z');
+  await expect.poll(async () => (await drawn())[0].x).toBeLessThan(stepped - 0.5);
+  const undone = (await drawn())[0].x;
+  await page.keyboard.press('ControlOrMeta+Shift+Z');
+  await expect.poll(async () => Math.abs((await drawn())[0].x - stepped)).toBeLessThan(0.5);
+  await toolbar.getByRole('button', { name: 'Rückgängig' }).click();
+  await expect.poll(async () => Math.abs((await drawn())[0].x - undone)).toBeLessThan(0.5);
+  await toolbar.getByRole('button', { name: 'Wiederholen' }).click();
+  await expect.poll(async () => Math.abs((await drawn())[0].x - stepped)).toBeLessThan(0.5);
+  await expect(toolbar.getByRole('button', { name: 'Wiederholen' })).toBeDisabled();
   const beforeDrag = await drawn();
   const grip = await position(beds[0].id);
   await page.mouse.move(grip.x, grip.y);

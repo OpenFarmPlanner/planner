@@ -8,6 +8,7 @@
     "duplicate": "Duplicate",
     "delete": "Delete",
     "undo": "Undo",
+    "redo": "Redo",
     "copyRow": "Copy row",
     "copyTable": "Copy table",
     "save": "Save",

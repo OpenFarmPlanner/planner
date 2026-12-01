@@ -337,6 +337,12 @@ shown on the canvas and a toolbar saves every position in one location-layouts
 request or cancels; like a single parcel drop, the first saved parcel position
 also stores the location boundary's origin. Escape, leaving Edit graphic or the
 location drop the draft.
+The draft keeps its own bounded undo history (`draftHistory.ts`, #1780): every
+arrow-key step and every whole drag is one step, Ctrl/⌘+Z undoes it,
+Ctrl/⌘+Y or Ctrl/⌘+Shift+Z redoes it, a new step clears the redo branch, and the
+move toolbar offers Undo (and Redo from tablet width). It never writes anything;
+Save, Cancel or leaving the draft ends the history. Text fields keep their own
+native undo.
 A selection box picks areas the same way: the "Select with a box" canvas tool
 draws one box, and Shift+drag from empty canvas space does so without the tool
 (Shift on an area keeps its snapping meaning). Only fully contained footprints

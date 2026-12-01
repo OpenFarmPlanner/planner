@@ -1,5 +1,8 @@
 import { useState } from 'react';
 import type { GraphicalRotation } from './graphicalLayoutUtils';
+import {
+  emptyDraftHistory, recordDraftStep, redoDraftStep, undoDraftStep, type DraftHistory,
+} from './draftHistory';
 
 /** One area of a move selection: its stored position and size, in stored layout units. */
 export interface MoveSelectionItem {
@@ -29,7 +32,12 @@ export interface MoveSelection {
   /** The common draft delta, in stored layout units. */
   dx: number;
   dy: number;
+  /** Undo and redo of the delta (#1780): one step per arrow key or per whole drag. */
+  history: DraftHistory<{ dx: number; dy: number }>;
 }
+
+/** What a move selection is about: the location, kind, parent, bounds and rotation. */
+export type MoveTarget = Omit<MoveSelection, 'items' | 'dx' | 'dy' | 'history'>;
 
 /** A visual nudge in the stored frame of a canvas turned by `rotation`. */
 export function storedDelta(dx: number, dy: number, rotation: GraphicalRotation): { dx: number; dy: number } {
@@ -68,12 +76,12 @@ export function useGraphicalMoveSelection() {
    * the batch ambiguous, so it is not added and false is returned.
    */
   const toggle = (
-    target: Omit<MoveSelection, 'items' | 'dx' | 'dy'>, item: MoveSelectionItem,
+    target: MoveTarget, item: MoveSelectionItem,
   ): boolean => {
     if (selection && (selection.locationId !== target.locationId || selection.kind !== target.kind
       || selection.parentId !== target.parentId)) return false;
     if (!selection) {
-      setSelection({ ...target, items: [item], dx: 0, dy: 0 });
+      setSelection({ ...target, items: [item], dx: 0, dy: 0, history: emptyDraftHistory() });
       return true;
     }
     const present = selection.items.some(current => current.id === item.id);
@@ -90,7 +98,7 @@ export function useGraphicalMoveSelection() {
    * A moved draft is never replaced, and false is returned.
    */
   const select = (
-    target: Omit<MoveSelection, 'items' | 'dx' | 'dy'>, items: MoveSelectionItem[], additive = true,
+    target: MoveTarget, items: MoveSelectionItem[], additive = true,
   ): boolean => {
     if (!items.length) return false;
     const compatible = selection && selection.locationId === target.locationId && selection.kind === target.kind
@@ -103,14 +111,17 @@ export function useGraphicalMoveSelection() {
       return true;
     }
     if (selection && (selection.dx || selection.dy)) return false;
-    setSelection({ ...target, items, dx: 0, dy: 0 });
+    setSelection({ ...target, items, dx: 0, dy: 0, history: emptyDraftHistory() });
     return true;
   };
 
   /** Moves the draft by a stored delta; a step that would leave the parent is refused as a whole. */
   const nudge = (dx: number, dy: number): boolean => {
     if (!selection || !moveFits(selection, selection.dx + dx, selection.dy + dy)) return false;
-    setSelection({ ...selection, dx: selection.dx + dx, dy: selection.dy + dy });
+    setSelection({
+      ...selection, dx: selection.dx + dx, dy: selection.dy + dy,
+      history: recordDraftStep(selection.history, { dx: selection.dx, dy: selection.dy }),
+    });
     return true;
   };
 
@@ -122,10 +133,31 @@ export function useGraphicalMoveSelection() {
     return delta;
   };
 
+  /** Ends a drag that started at `start`: the whole drag is one step, a drag that did not move none. */
+  const finishDrag = (start: { dx: number; dy: number }) => setSelection(current => (
+    current && (current.dx !== start.dx || current.dy !== start.dy)
+      ? { ...current, history: recordDraftStep(current.history, start) } : current));
+
+  /** Undoes or redoes one step of the delta, if the areas still fit there. */
+  const step = (direction: 'undo' | 'redo'): boolean => {
+    if (!selection) return false;
+    const current = { dx: selection.dx, dy: selection.dy };
+    const result = direction === 'undo' ? undoDraftStep(selection.history, current) : redoDraftStep(selection.history, current);
+    if (!result || !moveFits(selection, result.value.dx, result.value.dy)) return false;
+    setSelection({ ...selection, ...result.value, history: result.history });
+    return true;
+  };
+
   const clear = () => setSelection(null);
   const moved = Boolean(selection && (selection.dx || selection.dy));
 
-  return { selection, moved, toggle, select, nudge, moveTo, clear };
+  const canUndo = Boolean(selection?.history.past.length);
+  const canRedo = Boolean(selection?.history.future.length);
+
+  return {
+    selection, moved, toggle, select, nudge, moveTo, finishDrag, clear,
+    undo: () => step('undo'), redo: () => step('redo'), canUndo, canRedo,
+  };
 }
 
 /** A growing area that a selection box may pick, with its drawn rectangle. */
