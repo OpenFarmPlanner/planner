@@ -250,12 +250,13 @@ export function GraphicalObjectOverlays({
     if (!selection) return;
     const onPointerDown = (event: PointerEvent) => {
       if (!(event.target instanceof Element) || preview.current?.contains(event.target)) return;
-      if (event.target.closest('[data-graphical-crop-time]')) return;
+      if (event.target.closest('[data-graphical-crop-time], [role="menu"], [role="dialog"]')) return;
       keyboardPreview.current = null;
       if (!event.target.closest('.konvajs-content, [data-graphical-object-target]')) close();
     };
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.defaultPrevented || event.key !== 'Escape') return;
+      if (event.target instanceof Element && event.target.closest('[role="menu"], [role="dialog"]')) return;
       event.preventDefault();
       close();
       keyboardPreview.current?.focus({ preventScroll: true });
