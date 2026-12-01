@@ -6,8 +6,8 @@ import { useCommittedGraphicUndo } from '../pages/useCommittedGraphicUndo';
 const api = vi.hoisted(() => ({ revertBatch: vi.fn() }));
 vi.mock('../api/api', () => ({ cropAPI: api }));
 
-const conflict = () => new AxiosError('conflict', '409', undefined, undefined, {
-  status: 409, statusText: 'Conflict', data: { code: 'geometry_undo_later_versions' }, headers: {},
+const conflict = (code = 'geometry_undo_later_versions') => new AxiosError('conflict', '409', undefined, undefined, {
+  status: 409, statusText: 'Conflict', data: { code }, headers: {},
   config: { headers: new AxiosHeaders() },
 });
 
@@ -36,6 +36,22 @@ describe('useCommittedGraphicUndo', () => {
     await act(async () => { outcome = await result.current.undoLast(); });
     expect(outcome).toBe('conflict');
     expect(result.current.canUndo).toBe(false);
+  });
+
+  it('keeps the inverse available when undo or redo is blocked by a lock', async () => {
+    api.revertBatch.mockRejectedValueOnce(conflict('graphic_position_locked'))
+      .mockResolvedValueOnce({ data: { batch_id: 12 } })
+      .mockRejectedValueOnce(conflict('graphic_position_locked'))
+      .mockResolvedValueOnce({ data: { batch_id: 13 } });
+    const { result } = renderHook(() => useCommittedGraphicUndo(true));
+    act(() => { result.current.record(11); });
+    await act(async () => { expect(await result.current.undoLast()).toBe('locked'); });
+    expect(result.current.canUndo).toBe(true);
+    await act(async () => { expect(await result.current.undoLast()).toBe('undone'); });
+    await act(async () => { expect(await result.current.redoLast()).toBe('locked'); });
+    expect(result.current.canRedo).toBe(true);
+    await act(async () => { expect(await result.current.redoLast()).toBe('redone'); });
+    expect(api.revertBatch.mock.calls).toEqual([[11], [11], [12], [12]]);
   });
 
   it('uses the checked inverse receipt for redo and for the next undo', async () => {

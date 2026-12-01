@@ -85,7 +85,22 @@ class GraphicAreaMoveTest(ProjectApiTestCase):
         self.assertEqual(self.positions(), (30, 150, 280))
         child.refresh_from_db()
         self.assertEqual((child.x, child.y), (4, 2))
-        self.assertEqual(self.revert(moved).status_code, 200)
+        parcel_lock = {'target': parcel_key, 'locked': True}
+        self.assertEqual(self.client.patch(url, parcel_lock, format='json').status_code, 200)
+        blocked = self.revert(moved)
+        self.assertEqual(blocked.status_code, 409, blocked.data)
+        self.assertEqual(blocked.data['code'], 'graphic_position_locked')
+        self.assertEqual(self.positions(), (30, 150, 280))
+        self.client.patch(url, {**parcel_lock, 'locked': False}, format='json')
+        undone = self.revert(moved)
+        self.assertEqual(undone.status_code, 200, undone.data)
+        self.assertEqual(self.positions(), (0, 120, 280))
+        self.assertEqual(self.client.patch(url, parcel_lock, format='json').status_code, 200)
+        self.assertEqual(self.revert(undone).data['code'], 'graphic_position_locked')
+        self.assertEqual(self.positions(), (0, 120, 280))
+        self.client.patch(url, {**parcel_lock, 'locked': False}, format='json')
+        self.assertEqual(self.revert(undone).status_code, 200)
+        self.assertEqual(self.positions(), (30, 150, 280))
         self.assertEqual(self.client.get(self.url).data['position_locks'], [bed_key])
 
     def test_position_lock_rejects_targets_from_another_location(self):

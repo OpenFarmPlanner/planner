@@ -628,7 +628,22 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   expect(movedOffset).not.toBe(1);
   await expect(saveButton).toBeDisabled();
   await expect(toolbar.getByRole('button', { name: 'Rückgängig' })).toBeEnabled();
+  await apiRequest(page, 'PATCH', `/locations/${location.id}/position-locks/`, {
+    target: `layout:${plan.id}`, locked: true,
+  });
+  const deniedUndo = page.waitForResponse(item =>
+    item.request().method() === 'POST' && /\/history\/batch\/\d+\/revert\/$/.test(item.url()));
   await page.keyboard.press('ControlOrMeta+Z');
+  expect((await deniedUndo).status()).toBe(409);
+  await expect(page.getByRole('alert').filter({ hasText: 'Entsperre die Position' })).toBeVisible();
+  await expect(toolbar.getByRole('img', { name: 'Position gesperrt' })).toBeVisible();
+  await expect(toolbar.getByRole('button', { name: 'Rückgängig' })).toBeEnabled();
+  expect(await storedOffset()).toBe(movedOffset);
+  await toolbar.getByRole('button', { name: 'Abbrechen' }).click();
+  await setLock('Position entsperren');
+  await editLayout.click();
+
+  await toolbar.getByRole('button', { name: 'Rückgängig' }).click();
   await expect(offset).toHaveValue('1');
   expect(await storedOffset()).toBe(1);
   await toolbar.getByRole('button', { name: 'Wiederholen' }).click();

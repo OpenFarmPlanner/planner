@@ -23,7 +23,10 @@ from farm.services.bed_capacity import (
     crop_layout_capacity_issue,
     lock_crop_layout_project,
 )
-from farm.services.graphic_position_locks import clear_crop_layout_lock_on_placement_change
+from farm.services.graphic_position_locks import (
+    clear_crop_layout_lock_on_placement_change,
+    require_unlocked_crop_layout_edit,
+)
 from farm.services.plant_count import (
     compute_plan_plant_count,
     effective_in_row_spacing_m,
@@ -160,6 +163,7 @@ def undo_crop_layout(
     )
     if not matches:
         raise CropLayoutUndoConflict()
+    require_unlocked_crop_layout_edit(plan, before)
     restored, fields = _restore_layout_values(project, plan, before, batch.context.get('_basis'))
 
     ensure_project_checkpoint(project)

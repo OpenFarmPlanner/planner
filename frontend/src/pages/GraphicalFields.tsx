@@ -1960,7 +1960,7 @@ export default function GraphicalFields({
     if (outcome === 'busy') return;
     showGlobalSnackbar({
       severity: outcome === 'undone' || outcome === 'redone' ? 'success' : outcome === 'alreadyUndone' ? 'info' : 'error',
-      message: t(`fields:graphical.committedUndo.${outcome}`),
+      message: outcome === 'locked' ? t('fields:graphical.positionLock.blocked') : t(`fields:graphical.committedUndo.${outcome}`),
     });
   };
   const finishPlantBatch = useEventCallback((batchId: number, message: string, scope: string) => {
@@ -1979,6 +1979,7 @@ export default function GraphicalFields({
         onAction: async () => {
           const outcome = await committedUndo.revert(batchId);
           showCommittedUndoOutcome(outcome);
+          if (outcome === 'locked' && activeLocationId !== null) await refreshPositionLocks(activeLocationId);
           if (outcome !== 'busy') refreshPlantPlans();
         },
       } : {}),

@@ -227,10 +227,11 @@ erDiagram
   target identifies a parcel, bed, stem UUID, or planting plan with a crop
   layout. The editor preference is stored separately from layouts, geometry
   versions, and project history. Position changes honor the current preference
-  across Graphic moves, dated resize confirmation, and ordinary saves. A parent
-  move carries descendants at the same relative offsets. Reassigning an area to
-  another location requires unlocking its descendants first. Removing a crop layout
-  clears its lock so a later placement starts unlocked.
+  across Graphic moves, their checked undo and redo, dated resize confirmation,
+  and ordinary saves. A parent move carries descendants at the same relative
+  offsets. Reassigning an area to another location requires unlocking its
+  descendants first. Removing a crop layout clears its lock so a later
+  placement starts unlocked.
   For local acceptance, `seed_graphical_layout_acceptance --username USER
   --database-name LOCAL_DATABASE` previews an isolated project with three plots
   and long bed names (from `backend/` via `pdm run python manage.py`). After
