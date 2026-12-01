@@ -18,8 +18,11 @@ from farm.history.records import (
     unchanged_batch_revision,
 )
 from farm.models import BatchOperation, Bed, EntityRevision, PlantingPlan, Project
-from farm.services.bed_capacity import SuccessionRule, crop_layout_capacity_issue
-from farm.services.crop_inheritance import lock_crop_project
+from farm.services.bed_capacity import (
+    SuccessionRule,
+    crop_layout_capacity_issue,
+    lock_crop_layout_project,
+)
 from farm.services.plant_count import (
     compute_plan_plant_count,
     effective_in_row_spacing_m,
@@ -75,7 +78,7 @@ def commit_crop_layout(view, before: PlantingPlan, proposed: PlantingPlan, field
 
 @transaction.atomic
 def undo_crop_layout(project: Project, batch: BatchOperation, *, actor_label: str) -> None:
-    lock_crop_project(project.pk)
+    lock_crop_layout_project(project.pk)
     batch = BatchOperation.objects.select_for_update().get(pk=batch.pk, project=project)
     if batch.reverted_at is not None:
         raise CropLayoutUndoConflict(undone=True)

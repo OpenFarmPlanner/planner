@@ -74,13 +74,13 @@ from farm.services.bed_capacity import (
     HarvestOverlapIndex,
     SuccessionRule,
     calculate_bed_capacity,
+    lock_crop_layout_project,
 )
 from farm.services.crop_companions import CompanionService
 from farm.services.crop_display import format_crop_label
 from farm.services.crop_inheritance import (
     GeneralCropIndex,
     build_general_crop_index,
-    lock_crop_project,
     resolve_crop_field,
 )
 from farm.services.crop_rotation import RotationService, suggest_beds
@@ -679,7 +679,7 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
         payload = CropLayoutPlacementSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         data = payload.validated_data
-        lock_crop_project(request.active_project.pk)
+        lock_crop_layout_project(request.active_project.pk)
         self._lock_plan()
         plan = self.get_object()
         if plan.updated_at != data['expected_updated_at']:

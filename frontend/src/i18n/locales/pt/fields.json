@@ -284,6 +284,7 @@
       "allocationRows": "Linhas: {{count}} ({{metres}} m no total)",
       "allocationPlants": "Plantas usadas para calcular a necessidade: {{value}}",
       "previewStale": "O plano mudou. Recarrega-o e revê o posicionamento.",
+      "allocationBusy": "Está a ser guardada outra alteração neste projeto. Tenta novamente.",
       "overlap": "Outra cultura ocupa parte deste espaço no mesmo período.",
       "capacity": "A área do canteiro é insuficiente para esta disposição e os outros planos neste período.",
       "areaFollowsLayout": "Edite o contorno para alterar a área ou remova a colocação gráfica.",

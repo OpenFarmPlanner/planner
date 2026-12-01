@@ -284,6 +284,7 @@
       "allocationRows": "File: {{count}} ({{metres}} m in totale)",
       "allocationPlants": "Piante usate per calcolare il fabbisogno: {{value}}",
       "previewStale": "Il piano è cambiato. Ricaricalo e verifica il posizionamento.",
+      "allocationBusy": "È in corso il salvataggio di un’altra modifica in questo progetto. Riprova.",
       "overlap": "Un’altra coltura occupa parte di questo spazio nello stesso periodo.",
       "capacity": "La superficie dell’aiuola non basta per questa disposizione e gli altri piani nello stesso periodo.",
       "areaFollowsLayout": "Modifica il tracciato per cambiare la superficie oppure rimuovi il posizionamento grafico.",

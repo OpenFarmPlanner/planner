@@ -15,11 +15,10 @@ from django.db import transaction
 from django.db.models import Q
 
 from farm.models import EntityRevision, PlantingPlan, Project, Season, SeasonPattern, Task
-from farm.services.bed_capacity import check_crop_layout_allocations
+from farm.services.bed_capacity import check_crop_layout_allocations, lock_crop_layout_project
 from farm.services.crop_inheritance import (
     GeneralCropIndex,
     build_general_crop_index,
-    lock_crop_project,
     plan_cultivation_type,
     resolve_crop_field,
 )
@@ -564,7 +563,7 @@ def copy_planting_plans(
     this only ever appends copies of the source season's plans. Returns
     created plans and separate out-of-period, continuing, and unconfigured counts.
     """
-    lock_crop_project(target_season.project_id)
+    lock_crop_layout_project(target_season.project_id)
     pairs, skipped_count, continuing_count, unconfigured_count = build_planting_plan_copies(
         source_season=source_season,
         target_season=target_season,
@@ -746,7 +745,7 @@ def distribute_planting_plans(
     language_code: str = 'de',
 ) -> dict:
     """Copy the selected source across the transition and follow-up periods."""
-    lock_crop_project(transition_season.project_id)
+    lock_crop_layout_project(transition_season.project_id)
     per_target, skipped_count, continuing_count, unconfigured_count = (
         _build_distributed_plan_copies(
             source_season=source_season, transition_season=transition_season,

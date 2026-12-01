@@ -32,11 +32,16 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
 
-from django.db.models import Q, QuerySet
+from django.db.models import F, Q, QuerySet
 from rest_framework.exceptions import APIException
 
 from farm.models import Bed, Crop, PlantingPlan, Project
-from farm.services.crop_inheritance import GeneralCropIndex, build_general_crop_index
+from farm.services.crop_inheritance import (
+    GeneralCropIdentityConflict,
+    GeneralCropIndex,
+    build_general_crop_index,
+    lock_crop_project,
+)
 from farm.services.growing_area_geometry import AreaTimeline, bed_area_timelines
 from farm.services.plant_layouts import layouts_intersect
 from farm.services.seasonal_harvest import (
@@ -65,6 +70,22 @@ class CropLayoutCapacityConflict(APIException):
 
     def __init__(self, code: str) -> None:
         super().__init__({'code': code, 'detail': LAYOUT_CAPACITY_ERRORS[code]})
+
+
+class CropLayoutAllocationBusy(APIException):
+    status_code = 409
+    default_detail = {
+        'code': 'layout_allocation_busy',
+        'detail': 'Another change is saving in this project. Try saving again.',
+    }
+
+
+def lock_crop_layout_project(project_id: int) -> None:
+    """Use the shared project lock and report contention as a retryable allocation conflict."""
+    try:
+        lock_crop_project(project_id)
+    except GeneralCropIdentityConflict as exc:
+        raise CropLayoutAllocationBusy() from exc
 
 
 @dataclass(frozen=True)
@@ -271,6 +292,38 @@ def same_bed_occupancy_start(before: PlantingPlan, after: PlantingPlan) -> bool:
         return before.planting_date == after.planting_date
     crop_indexes: dict[int, GeneralCropIndex] = {}
     return _occupancy_start(before, crop_indexes) == _occupancy_start(after, crop_indexes)
+
+
+def crop_recorded_bed_starts(crop: Crop, previous: dict[str, Any] | None) -> dict[int, date]:
+    """Snapshot effective starts potentially affected by a crop or its inherited defaults."""
+    species_ids = set()
+    if crop.crop_species_id and not crop.variety_normalized:
+        species_ids.add(crop.crop_species_id)
+    if previous and previous['crop_species_id'] and not previous['variety_normalized']:
+        species_ids.add(previous['crop_species_id'])
+    relevant = Q(crop_id=crop.pk) | Q(
+        crop__crop_species_id__in=species_ids, crop__variety_normalized__isnull=False,
+    )
+    plans = PlantingPlan.objects.filter(
+        relevant, project_id=crop.project_id, crop_id__isnull=False, bed_id__isnull=False,
+        season__deleted_at__isnull=True,
+    ).filter(
+        Q(actual_sowing_date__lt=F('planting_date'))
+        | Q(actual_transplanting_date__lt=F('planting_date')),
+    ).filter(Q(area_usage_sqm__gt=ZERO_AREA) | ~Q(layout={})).select_related('crop')
+    crop_indexes: dict[int, GeneralCropIndex] = {}
+    return {plan.pk: _occupancy_start(plan, crop_indexes) for plan in plans}
+
+
+def check_crop_recorded_bed_starts(crop: Crop, previous_starts: dict[int, date]) -> None:
+    if not previous_starts:
+        return
+    crop_indexes: dict[int, GeneralCropIndex] = {}
+    plans = PlantingPlan.objects.filter(project_id=crop.project_id, pk__in=previous_starts)
+    check_crop_layout_allocations([
+        plan for plan in plans.select_related('crop')
+        if _occupancy_start(plan, crop_indexes) < previous_starts[plan.pk]
+    ], crop.project)
 
 
 def _binding_slice(

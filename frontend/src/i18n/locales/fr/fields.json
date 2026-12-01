@@ -284,6 +284,7 @@
       "allocationRows": "Rangs : {{count}} ({{metres}} m au total)",
       "allocationPlants": "Plants pris en compte dans le calcul des besoins : {{value}}",
       "previewStale": "Le plan a changé. Rechargez-le et vérifiez le placement.",
+      "allocationBusy": "Une autre modification est en cours d’enregistrement dans ce projet. Réessayez.",
       "overlap": "Une autre culture occupe une partie de cet espace sur la même période.",
       "capacity": "La surface de la planche est insuffisante pour ce tracé et les autres plans sur cette période.",
       "areaFollowsLayout": "Modifiez l’emprise pour changer la surface ou retirez le placement graphique.",

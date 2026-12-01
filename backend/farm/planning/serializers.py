@@ -35,13 +35,13 @@ from farm.services.bed_capacity import (
     SuccessionRule,
     actual_harvest_end,
     crop_layout_capacity_issue,
+    lock_crop_layout_project,
     same_bed_occupancy_start,
 )
 from farm.services.crop_companions import CompanionService
 from farm.services.crop_display import format_crop_label, resolve_crop_display_name
 from farm.services.crop_inheritance import (
     build_general_crop_index,
-    lock_crop_project,
     plan_cultivation_type,
     resolve_crop_display_color,
     resolve_crop_field,
@@ -124,19 +124,24 @@ def _layout_error(code: str) -> LayoutRejected:
     return LayoutRejected({'code': code, 'detail': LAYOUT_ERRORS[code]})
 
 
-def _bed_allocation_changed(before: PlantingPlan | None, after: PlantingPlan) -> bool:
+def _planned_bed_allocation_changed(before: PlantingPlan | None, after: PlantingPlan) -> bool:
     if before is None or any(
         getattr(before, field) != getattr(after, field) for field in BED_ALLOCATION_FIELDS
     ):
         return True
-    if after.layout and (
+    return bool(after.layout) and (
         not before.layout or layout_bounds(before.layout) != layout_bounds(after.layout)
-    ):
-        return True
-    dates_changed = any(
-        getattr(before, field) != getattr(after, field) for field in RECORDED_BED_START_FIELDS
     )
-    return dates_changed and not same_bed_occupancy_start(before, after)
+
+
+def _earlier_recorded_date_changed(before: PlantingPlan | None, after: PlantingPlan) -> bool:
+    if not before or not after.planting_date:
+        return False
+    for field in RECORDED_BED_START_FIELDS:
+        old, new = getattr(before, field), getattr(after, field)
+        if old != new and any(day and day < after.planting_date for day in (old, new)):
+            return True
+    return False
 
 
 class PlantLayoutSerializer(serializers.Serializer):
@@ -809,18 +814,17 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         has_allocation = proposed.layout or proposed.area_usage_sqm
         if not (proposed.bed_id and proposed.planting_date and has_allocation):
             return
-        if not _bed_allocation_changed(current, proposed):
+        planned_changed = _planned_bed_allocation_changed(current, proposed)
+        if not planned_changed and not _earlier_recorded_date_changed(current, proposed):
             return
-        timing_changed = not current or (
-            proposed.crop_id != current.crop_id or proposed.planting_date != current.planting_date
-        )
-        if timing_changed:
-            if current and proposed.crop_id != current.crop_id:
-                proposed.harvest_date_is_explicit = proposed.harvest_end_date_is_explicit = False
-            proposed.recalculate_harvest_dates()
         if locked_bed is None:
-            # Serialize located and unlocated bookings, including the first placement on a bed.
-            lock_crop_project(project.pk)
+            # Serialize located and unlocated bookings and all changes that could
+            # alter an early recorded start, even before a crop has a schedule.
+            self._lock_layout_allocation_inputs(project, proposed)
+        if not planned_changed and same_bed_occupancy_start(current, proposed):
+            return
+        self._refresh_layout_harvest_dates(current, proposed)
+        if locked_bed is None:
             locked_bed = Bed.objects.select_for_update().get(pk=proposed.bed_id)
         if proposed.layout:
             self._check_inside_bed(proposed.layout, locked_bed)
@@ -828,6 +832,27 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         issue = crop_layout_capacity_issue(proposed, locked_bed, rule)
         if issue:
             raise _layout_error(issue)
+
+    def _lock_layout_allocation_inputs(self, project: Project, proposed: PlantingPlan) -> None:
+        lock_crop_layout_project(project.pk)
+        if not proposed.crop_id:
+            return
+        crop = Crop.all_objects.get(pk=proposed.crop_id, project=project)
+        proposed.crop = crop
+        if 'crop' in self.validated_data:
+            self.validated_data['crop'] = crop
+        if self.instance and self.instance.crop_id == proposed.crop_id:
+            self.instance.crop = crop
+
+    @staticmethod
+    def _refresh_layout_harvest_dates(current: PlantingPlan | None, proposed: PlantingPlan) -> None:
+        if current:
+            crop_changed = proposed.crop_id != current.crop_id
+            if not crop_changed and proposed.planting_date == current.planting_date:
+                return
+            if crop_changed:
+                proposed.harvest_date_is_explicit = proposed.harvest_end_date_is_explicit = False
+        proposed.recalculate_harvest_dates()
 
     @staticmethod
     def _check_inside_bed(layout: dict[str, Any], bed: Bed) -> None:

@@ -18,6 +18,7 @@ from farm.models import (
     ProjectMembership,
     Season,
 )
+from farm.services.crop_inheritance import GeneralCropIdentityConflict
 from farm.services.demo_project import DEMO_PROJECT_DESCRIPTION
 
 User = get_user_model()
@@ -1079,6 +1080,74 @@ def test_crop_timing_update_cannot_extend_a_layout_into_a_successor():
     assert first_crop.growth_duration_days == 9
     plan = PlantingPlan.objects.get(pk=first.json()['id'])
     assert plan.harvest_date == date(2026, 4, 10)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('inherited', [False, True])
+def test_configuring_perennial_schedule_rechecks_earlier_recorded_start(inherited):
+    client, project, variety, bed = _inheritance_fixture(f'layout-crop-schedule-{inherited}')
+    general = Crop.objects.get(project=project, crop_species=variety.crop_species, variety='')
+    general.life_cycle = 'perennial'
+    general.standing_time_years = 5
+    general.save(update_fields=['life_cycle', 'standing_time_years'])
+    annual = Crop.objects.create(name='Earlier crop', project=project, growth_duration_days=9)
+    _measured_bed(bed)
+    _with_season(client, project)
+    plan_url = '/openfarmplanner/api/planting-plans/'
+    footprint = {
+        'bed': bed.pk,
+        'layout': {'kind': 'area', 'x_m': 0, 'y_m': 0, 'width_m': 0.5, 'length_m': 2},
+    }
+    first = client.post(plan_url, {
+        **footprint, 'crop': annual.pk, 'planting_date': '2026-04-01',
+    }, format='json')
+    assert first.status_code == 201, first.content
+    following = client.post(plan_url, {
+        **footprint, 'crop': variety.pk if inherited else general.pk, 'planting_date': '2026-04-11',
+        'cultivation_type': 'pre_cultivation',
+    }, format='json')
+    assert following.status_code == 201, following.content
+    plan_detail = f"{plan_url}{following.json()['id']}/"
+    recorded = client.patch(plan_detail, {'actual_transplanting_date': '2026-04-10'}, format='json')
+    assert recorded.status_code == 200, recorded.content
+
+    crop_url = f'/openfarmplanner/api/crops/{general.pk}/'
+    payload = {'annual_harvest_window': '06-01/07-31'}
+    conflict = client.patch(crop_url, payload, format='json')
+    assert conflict.status_code == 409, conflict.content
+    assert conflict.json()['code'] == 'layout_overlapping_footprint'
+    general.refresh_from_db()
+    assert general.annual_harvest_window == ''
+    assert client.get(plan_detail).json()['actual_transplanting_date'] == '2026-04-10'
+
+    assert client.delete(f"{plan_url}{first.json()['id']}/").status_code == 204
+    valid = client.patch(crop_url, payload, format='json')
+    assert valid.status_code == 200, valid.content
+    assert valid.json()['annual_harvest_window'] == payload['annual_harvest_window']
+
+
+@pytest.mark.django_db
+def test_concurrent_layout_save_returns_retryable_allocation_conflict(monkeypatch):
+    client, project, crop, bed = _inheritance_fixture('layout-project-locked')
+    _measured_bed(bed)
+    _with_season(client, project)
+    url = '/openfarmplanner/api/planting-plans/'
+    payload = {
+        'bed': bed.pk, 'crop': crop.pk, 'planting_date': '2026-04-01',
+        'layout': {'kind': 'area', 'x_m': 0, 'y_m': 0, 'width_m': 0.5, 'length_m': 2},
+    }
+
+    def project_busy(_project_id):
+        raise GeneralCropIdentityConflict()
+
+    with monkeypatch.context() as locked:
+        locked.setattr('farm.services.bed_capacity.lock_crop_project', project_busy)
+        rejected = client.post(url, payload, format='json')
+    assert rejected.status_code == 409, rejected.content
+    assert rejected.json()['code'] == 'layout_allocation_busy'
+    assert not PlantingPlan.objects.filter(project=project).exists()
+    retried = client.post(url, payload, format='json')
+    assert retried.status_code == 201, retried.content
 
 
 @pytest.mark.django_db

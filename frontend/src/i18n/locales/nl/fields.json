@@ -274,6 +274,7 @@
       "allocationRows": "Rijen: {{count}} ({{metres}} m totaal)",
       "allocationPlants": "Planten voor de berekening van de behoefte: {{value}}",
       "previewStale": "Het plan is gewijzigd. Laad het opnieuw en controleer de plaatsing.",
+      "allocationBusy": "Er wordt een andere wijziging opgeslagen in dit project. Probeer het opnieuw.",
       "overlap": "Een ander gewas neemt in dezelfde periode een deel van deze ruimte in.",
       "capacity": "Het bed biedt in deze periode te weinig ruimte voor deze indeling en de andere teeltplannen.",
       "areaFollowsLayout": "Bewerk de begrenzing om de oppervlakte te wijzigen of verwijder de grafische plaatsing.",
