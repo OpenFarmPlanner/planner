@@ -9,7 +9,7 @@ import type {
 } from '../api/types';
 import { formatDateToAPI } from '../utils/isoDate';
 import {
-  canRemoveIndividualStem, individualRemovalBlock, placementParentFields, planPlacementParent,
+  canRemoveIndividualStem, individualRemovalBlock, matchesPlacementParent, placementParentFields, planPlacementParent,
   type IndividualRemovalMode, type PlacementParent,
 } from './individualPlantGeometry';
 import { individualPositionLimit } from './individualPlantGeneration';
@@ -68,16 +68,21 @@ interface Editor {
   draft: Draft | null;
   placing: 'add' | null;
   saving: boolean;
+  positionSave: boolean;
   error: PlacementError | null;
 }
 
 const initialEditor: Editor = {
   open: false, parent: null, planId: null, selectedKey: null,
-  draft: null, placing: null, saving: false, error: null,
+  draft: null, placing: null, saving: false, positionSave: false, error: null,
 };
 
-type PlanResult = { key: string; plans: PlantingPlan[]; failed: boolean };
+type PlanResult = { scope: string; plans: PlantingPlan[]; failed: boolean };
 const NO_PLANS: PlantingPlan[] = [];
+
+function latestPlan(known: PlantingPlan | undefined, incoming: PlantingPlan) {
+  return known?.updated_at && incoming.updated_at && known.updated_at > incoming.updated_at ? known : incoming;
+}
 
 function placementDraft(parent: PlacementParent, season: Season, plan?: PlantingPlan, allowCountOnly = false): Draft {
   const today = formatDateToAPI(new Date());
@@ -90,6 +95,20 @@ function placementDraft(parent: PlacementParent, season: Season, plan?: Planting
     requestId: crypto.randomUUID(),
     stems: plan?.individual_positions?.map(stem => ({ ...stem, key: stem.id })) ?? [],
   };
+}
+
+function matchesSavedPlacement(draft: Draft, plan: PlantingPlan | undefined) {
+  const positions = plan?.individual_positions ?? [];
+  const savedParent = plan && planPlacementParent(plan);
+  if (!plan || !savedParent || !draft.expectedUpdatedAt || draft.expectedUpdatedAt !== plan.updated_at
+    || !matchesPlacementParent(draft.parent, savedParent) || draft.stems.length !== positions.length
+    || draft.count !== plan.individual_count || Number(draft.canopy ?? 0) !== Number(plan.estimated_canopy_diameter_m ?? 0)
+    || draft.crop !== plan.crop || draft.date !== plan.planting_date || draft.cultivation !== plan.cultivation_type) return false;
+  const saved = new Map(positions.map(stem => [stem.id, stem]));
+  return draft.stems.every(stem => {
+    const position = stem.id ? saved.get(stem.id) : undefined;
+    return position && !stem.graphic && stem.x_m === position.x_m && stem.y_m === position.y_m;
+  });
 }
 
 export function newGraphicPlacementInput(draft: Draft, scene: GraphicPlacementScene): GraphicPlacementInput {
@@ -107,27 +126,38 @@ export function useIndividualPlants(
 ) {
   const scope = location && season?.id ? `${location}:${season.id}` : '';
   const [attempt, setAttempt] = useState(0);
-  const key = `${scope}:${attempt}`;
   const [result, setResult] = useState<PlanResult | null>(null);
   const [state, setState] = useState({ scope, editor: initialEditor });
   const nextStemId = useRef(0);
   const revealedPlan = useRef<string | null>(null);
-  // Bumped on every completed load: writes only update the load they started from.
   const loadGeneration = useRef(0);
+  const scopeGeneration = useRef(0);
+  const mutationGeneration = useRef(0);
   const saving = useRef(false);
   const [movingPlans, setMovingPlans] = useState<ReadonlySet<number>>(new Set());
   if (state.scope !== scope) setState({ scope, editor: initialEditor });
   const editor = state.scope === scope ? state.editor : initialEditor;
-  const current = result?.key === key ? result : null;
+  const current = result?.scope === scope ? result : null;
   const plans = current?.plans ?? NO_PLANS;
 
+  useEffect(() => { scopeGeneration.current += 1; }, [scope]);
   useEffect(() => {
     if (!location || !scope || !season) return;
     const abort = new AbortController();
+    const mutationAtStart = mutationGeneration.current;
     void plantingPlanAPI.listIndividualAtLocation(location, abort.signal).then(({ results }) => {
       if (abort.signal.aborted) return;
+      // A pre-write list can still include replaced positions or miss a newly created plan.
+      if (mutationAtStart !== mutationGeneration.current) {
+        setAttempt(value => value + 1);
+        return;
+      }
       loadGeneration.current += 1;
-      setResult({ key, plans: results, failed: false });
+      setResult(value => {
+        const previous = new Map((value?.scope === scope ? value.plans : []).map(plan => [plan.id, plan]));
+        const plans = results.map(plan => latestPlan(previous.get(plan.id), plan));
+        return { scope, plans, failed: false };
+      });
       const requestKey = requestedPlan ? `${scope}:${requestedPlan}:${requestedEdit}` : null;
       const requested = requestKey && requestKey !== revealedPlan.current
         ? results.find(plan => plan.id === requestedPlan) : undefined;
@@ -143,10 +173,12 @@ export function useIndividualPlants(
         },
       } : value);
     }).catch(() => {
-      if (!abort.signal.aborted) setResult({ key, plans: [], failed: true });
+      if (!abort.signal.aborted) setResult(value => ({
+        scope, plans: value?.scope === scope ? value.plans : [], failed: true,
+      }));
     });
     return () => abort.abort();
-  }, [location, scope, key, requestedPlan, requestedEdit, canEdit, season]);
+  }, [location, scope, attempt, requestedPlan, requestedEdit, canEdit, season]);
 
   const update = (changes: Partial<Editor> | ((source: Editor) => Partial<Editor>)) => {
     setState(value => {
@@ -159,6 +191,18 @@ export function useIndividualPlants(
   const updateDraft = (changes: Partial<Draft>) => update(value => ({
     draft: value.draft ? { ...value.draft, ...changes } : null, error: null,
   }));
+
+  const mergeConfirmedPlans = (saved: readonly PlantingPlan[], generation: number, mutation = false) => {
+    if (scopeGeneration.current !== generation) return false;
+    if (mutation) mutationGeneration.current += 1;
+    setResult(value => {
+      if (value?.scope !== scope) return value;
+      const byId = new Map(value.plans.map(plan => [plan.id, plan]));
+      for (const plan of saved) byId.set(plan.id, latestPlan(byId.get(plan.id), plan));
+      return { ...value, plans: [...byId.values()] };
+    });
+    return true;
+  };
 
   const select = (planId: number | null, parent: PlacementParent | null, selectedKey: string | null = null) => {
     update(value => value.draft
@@ -241,7 +285,7 @@ export function useIndividualPlants(
   const save = async (scene?: GraphicPlacementScene, appendChoices?: GraphicAppendChoice[]) => {
     const draft = editor.draft;
     if (!canEdit || !draft || saving.current) return;
-    const generation = loadGeneration.current;
+    const generation = scopeGeneration.current;
     const updateSavingDraft = (changes: Partial<Editor>) => update(value => (
       value.draft?.requestId === draft.requestId ? changes : {}
     ));
@@ -271,9 +315,7 @@ export function useIndividualPlants(
         } : { ...newGraphicPlacementInput(draft, scene), append_choices: appendChoices },
       )).data : { plans: [await saveLegacy()] };
       const saved = placement.plans;
-      setResult(value => value?.key === key && loadGeneration.current === generation ? {
-        ...value, plans: [...value.plans.filter(item => !saved.some(plan => item.id === plan.id)), ...saved],
-      } : value);
+      if (!mergeConfirmedPlans(saved, generation, true)) return;
       const plan = saved.find(item => item.id === draft.planId) ?? saved[0];
       updateSavingDraft({
         draft: null, open: false, saving: false, planId: plan?.id ?? null,
@@ -290,6 +332,61 @@ export function useIndividualPlants(
 
   const [moveFailure, setMoveFailure] = useState<{ scope: string; error: PlacementError } | null>(null);
 
+  const purePositionEdit = Boolean(editor.draft && matchesSavedPlacement(editor.draft,
+    plans.find(plan => plan.id === editor.draft?.planId)));
+  const translate = (changes: ReadonlyMap<string, PointToAdd>, delta: { dx_m: number; dy_m: number },
+    scene?: GraphicPlacementScene) => {
+    const draft = editor.draft;
+    if (!draft?.planId || !draft.expectedUpdatedAt || !purePositionEdit || !canEdit || saving.current) return null;
+    const ids = draft.stems.flatMap(stem => stem.id && changes.has(stem.key) ? [stem.id] : []);
+    if (!ids.length || ids.length !== changes.size || [...changes.values()].some(point => point.graphic)) return null;
+    if (!delta.dx_m && !delta.dy_m) return Promise.resolve(null);
+    const generation = scopeGeneration.current;
+    const planId = draft.planId;
+    const updateSameDraft = (changes: Partial<Editor>) => update(value => (
+      value.draft?.requestId === draft.requestId ? changes : {}
+    ));
+    const preview = draft.stems.map(stem => ({ ...stem, ...changes.get(stem.key) }));
+    saving.current = true;
+    updateSameDraft({ saving: true, positionSave: true, error: null, draft: { ...draft, stems: preview } });
+    return (async () => {
+      try {
+        const { data } = await plantingPlanAPI.translateIndividualStems(planId, {
+          placement_updated_at: draft.expectedUpdatedAt!, stems: ids, ...delta, ...(scene && { scene }),
+        });
+        const plan = data.plan;
+        if (!mergeConfirmedPlans([plan], generation, true)) return null;
+        updateSameDraft({ saving: false, positionSave: false, draft: { ...draft, expectedUpdatedAt: plan.updated_at,
+          stems: plan.individual_positions?.map(stem => ({ ...stem, key: stem.id })) ?? [], history: undefined } });
+        return data.batch_id;
+      } catch (error) {
+        if (scopeGeneration.current !== generation) return null;
+        updateSameDraft({ draft, error: saveError(error) });
+        await refreshSavedStemDraft();
+        updateSameDraft({ saving: false, positionSave: false });
+        return null;
+      } finally {
+        saving.current = false;
+      }
+    })();
+  };
+  const refreshSavedStemDraft = async () => {
+    const draft = editor.draft;
+    if (!draft?.planId || !season || !purePositionEdit) return;
+    const generation = loadGeneration.current;
+    const initialScope = scopeGeneration.current;
+    try {
+      const { data } = await plantingPlanAPI.get(draft.planId);
+      const savedParent = planPlacementParent(data);
+      if (!mergeConfirmedPlans([data], initialScope)) return;
+      update(value => {
+        if (value.draft !== draft || loadGeneration.current !== generation) return {};
+        if (!savedParent || !matchesPlacementParent(draft.parent, savedParent)) return { draft: null, placing: null };
+        return { draft: { ...placementDraft(savedParent, season, data), requestId: draft.requestId } };
+      });
+    } catch { /* The edit can still show its last confirmed positions and action error. */ }
+  };
+
   // Removes selected saved plants, or only their positions, across plans in one validated
   // batch (#1727): every plan is checked first, and a single blocked plan saves nothing.
   const removeSavedStems = async (selection: IndividualStemSelection, mode: IndividualRemovalMode) => {
@@ -301,7 +398,7 @@ export function useIndividualPlants(
     if (targets.some(({ plan, stemIds }) => !plan.updated_at || movingPlans.has(plan.id!)
       || individualRemovalBlock(plan, stemIds.length, mode))) return null;
     const ids = targets.map(({ plan }) => plan.id!);
-    const generation = loadGeneration.current;
+    const generation = scopeGeneration.current;
     setMoveFailure(null);
     setMovingPlans(value => new Set([...value, ...ids]));
     try {
@@ -311,12 +408,9 @@ export function useIndividualPlants(
           plan: plan.id!, placement_updated_at: plan.updated_at!, stems: [...stemIds],
         })),
       });
-      setResult(value => value?.key === key && loadGeneration.current === generation ? {
-        ...value, plans: value.plans.map(item => data.plans.find(saved => saved.id === item.id) ?? item),
-      } : value);
-      return data.batch_id;
+      return mergeConfirmedPlans(data.plans, generation, true) ? data.batch_id : null;
     } catch (error) {
-      if (loadGeneration.current !== generation) return null;
+      if (scopeGeneration.current !== generation) return null;
       setMoveFailure({ scope, error: saveError(error) });
       if (isAxiosError(error) && error.response?.status === 409) setAttempt(value => value + 1);
       return null;
@@ -330,7 +424,7 @@ export function useIndividualPlants(
   };
 
   return {
-    plans, editor, canEdit, update, removeSavedStems, updateDraft, select, startDraft, addStem, addStems, changeStem, changeStems, save,
+    plans, editor, canEdit, update, translate, purePositionEdit, refreshSavedStemDraft, removeSavedStems, updateDraft, select, startDraft, addStem, addStems, changeStem, changeStems, save,
     undoStems: () => stepStems('undo'), redoStems: () => stepStems('redo'),
     canUndoStems: Boolean(editor.draft?.history?.past.length), canRedoStems: Boolean(editor.draft?.history?.future.length),
     movingPlans, moveError: moveFailure?.scope === scope ? moveFailure.error : null,

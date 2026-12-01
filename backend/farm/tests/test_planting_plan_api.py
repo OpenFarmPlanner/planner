@@ -1232,6 +1232,54 @@ def test_crop_layout_placement_and_undo_recheck_other_plans_on_the_bed():
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize('representation', ['area', 'rows'])
+def test_pure_crop_layout_moves_have_checked_undo_and_redo(representation):
+    client, project, crop, bed = _inheritance_fixture(f'layout-pure-move-{representation}')
+    today = timezone.localdate()
+    season = Season.objects.create(
+        project=project, start_date=today, end_date=today + timedelta(days=180),
+    )
+    client.defaults['HTTP_X_SEASON_ID'] = str(season.pk)
+    _measured_bed(bed)
+    root = '/openfarmplanner/api/planting-plans/'
+    initial = {'kind': representation, 'x_m': 0, 'y_m': 0, 'width_m': 0.5, 'length_m': 2}
+    created = client.post(root, {
+        'crop': crop.pk, 'bed': bed.pk, 'planting_date': today.isoformat(), 'layout': initial,
+    }, format='json')
+    assert created.status_code == 201, created.content
+    url = f"{root}{created.json()['id']}/"
+
+    def move(y):
+        current = client.get(url).json()
+        payload = {'layout': {**current['layout'], 'y_m': y},
+                   'expected_updated_at': current['updated_at']}
+        preview = client.post(f'{url}layout-placement/', payload, format='json')
+        assert preview.status_code == 200, preview.content
+        assert preview.json()['before'] == preview.json()['after']
+        response = client.post(f'{url}layout-placement/', {
+            **payload, 'confirmed_allocation': preview.json()['after'],
+        }, format='json')
+        assert response.status_code == 200, response.content
+        return response.json()['undo_batch_id']
+
+    def revert(receipt):
+        return client.post(f'/openfarmplanner/api/history/batch/{receipt}/revert/')
+
+    first, second = move(0.2), move(0.4)
+    assert revert(first).status_code == 409
+    undo_second = revert(second)
+    assert undo_second.status_code == 200, undo_second.content
+    undo_first = revert(first)
+    assert undo_first.status_code == 200, undo_first.content
+    assert float(client.get(url).json()['layout']['y_m']) == 0
+    assert revert(undo_first.json()['batch_id']).status_code == 200
+    assert revert(undo_second.json()['batch_id']).status_code == 200
+    final = client.get(url).json()
+    assert float(final['layout']['y_m']) == 0.4
+    assert final['plants_count'] == created.json()['plants_count']
+
+
+@pytest.mark.django_db
 def test_layouts_are_rejected_with_a_stable_code_instead_of_guessed():
     client, project, sorte, bed = _inheritance_fixture('layout-errors')
     _with_season(client, project)

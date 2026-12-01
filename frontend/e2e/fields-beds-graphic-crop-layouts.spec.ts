@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
-  apiRequest, expectGraphicDisplayMode, individualPlantsPanel, loginWithDeterministicProject, selectGraphicDisplay,
+  apiRequest, canvasInteractionPoint, expectGraphicDisplayMode, individualPlantsPanel, loginWithDeterministicProject, selectGraphicDisplay,
   toggleGraphicEdit,
 } from './utils';
 
@@ -575,6 +575,34 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
 
   await openEdit();
   await expect(toolbar.getByRole('textbox', { name: 'Länge (m)' })).toHaveValue('1,5');
+  const path = `/planting-plans/${plan.id}/layout-placement/`;
+  const isCommit = (response: import('@playwright/test').Response) => response.url().endsWith(path)
+    && response.request().method() === 'POST' && response.request().postDataJSON().confirmed_allocation !== undefined;
+  const storedOffset = async () => Number((await apiRequest<typeof saved>(page, 'GET', `/planting-plans/${plan.id}/`)).layout.y_m);
+  const start = await canvasInteractionPoint(page, 'crop-layout-drag-proxy');
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x + 25, start.y, { steps: 6 });
+  await expect(offset).not.toHaveValue('1');
+  expect(await storedOffset()).toBe(1);
+  const drop = page.waitForResponse(isCommit);
+  await page.mouse.up();
+  const dropped = await drop;
+  expect(dropped.ok()).toBe(true);
+  const moved = await dropped.json() as typeof saved;
+  expect(moved.plants_count).toBe(148);
+  expect(Number(moved.layout.length_m)).toBe(1.5);
+  const movedOffset = Number(moved.layout.y_m);
+  expect(movedOffset).not.toBe(1);
+  await expect(saveButton).toBeDisabled();
+  await expect(toolbar.getByRole('button', { name: 'Rückgängig' })).toBeEnabled();
+  await page.keyboard.press('ControlOrMeta+Z');
+  await expect(offset).toHaveValue('1');
+  expect(await storedOffset()).toBe(1);
+  await toolbar.getByRole('button', { name: 'Wiederholen' }).click();
+  await expect.poll(storedOffset).toBe(movedOffset);
+  await toolbar.getByRole('button', { name: 'Rückgängig' }).click();
+  await expect(offset).toHaveValue('1');
   // Editing physical areas is unavailable while a crop draft is open.
   await expect(page.getByRole('button', { name: 'Grafik bearbeiten', exact: true })).toHaveCount(0);
   await toolbar.getByRole('button', { name: 'Abbrechen' }).click();

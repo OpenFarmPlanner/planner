@@ -30,6 +30,8 @@ from farm.services.plant_count import (
 )
 from farm.services.plant_layouts import layout_bounds, layout_inside
 
+from .position_history import current_position_revision, position_fingerprint
+
 SPACING_FIELDS = ('in_row_spacing_m', 'row_spacing_m')
 LAYOUT_FIELDS = ('layout', 'area_usage_sqm', 'row_count', 'row_length_m', *SPACING_FIELDS)
 
@@ -54,12 +56,30 @@ def _allocation_basis(plan: PlantingPlan) -> dict:
     return basis
 
 
+def _position_only(before, after):
+    if not before.layout or not after.layout or before.layout == after.layout:
+        return False
+    same_shape = all(
+        before.layout.get(key) == after.layout.get(key)
+        for key in before.layout.keys() | after.layout.keys()
+        if key not in {'x_m', 'y_m'}
+    )
+    return same_shape and all(
+        getattr(before, name) == getattr(after, name) for name in LAYOUT_FIELDS if name != 'layout'
+    )
+
+
 def commit_crop_layout(view, before: PlantingPlan, proposed: PlantingPlan, fields: dict) -> int:
     previous = _serialize_instance(before)
+    position_before = (
+        current_position_revision(before, snapshot=previous) if _position_only(before, proposed)
+        else None
+    )
     batch = start_batch_operation(
         project=view.request.active_project,
         operation_type=BatchOperation.TYPE_CROP_LAYOUT_CHANGE,
         user_name=_current_actor_label(view.request),
+        initiated_by_id=view.request.user.pk,
         context={
             'plan': before.pk,
             '_before': {field: previous[field] for field in LAYOUT_FIELDS},
@@ -71,30 +91,17 @@ def commit_crop_layout(view, before: PlantingPlan, proposed: PlantingPlan, field
     view.record_revision(
         proposed, EntityRevision.ACTION_UPDATED, previous_snapshot=previous, batch_operation=batch,
     )
+    if position_before is not None:
+        batch.context.update(
+            _position_before=position_before,
+            _position_after=position_fingerprint(_serialize_instance(proposed)),
+        )
     batch.completed_at = timezone.now()
-    batch.save(update_fields=['completed_at'])
+    batch.save(update_fields=['context', 'completed_at'])
     return batch.pk
 
 
-@transaction.atomic
-def undo_crop_layout(project: Project, batch: BatchOperation, *, actor_label: str) -> None:
-    lock_crop_layout_project(project.pk)
-    batch = BatchOperation.objects.select_for_update().get(pk=batch.pk, project=project)
-    if batch.reverted_at is not None:
-        raise CropLayoutUndoConflict(undone=True)
-    before = batch.context.get('_before')
-    plan = PlantingPlan.objects.select_for_update().filter(
-        pk=batch.context.get('plan'), project=project,
-    ).first()
-    if (
-        not batch.completed_at or not before or plan is None or plan.is_individual
-        or not plan.bed_id
-        or not plan.season_id or plan.season.deleted_at is not None
-        or not unchanged_batch_revision(plan, batch)
-        or plan.harvest_allocations.filter(updated_at__gt=batch.completed_at).exists()
-        or plan.crop_losses.filter(updated_at__gt=batch.completed_at).exists()
-    ):
-        raise CropLayoutUndoConflict()
+def _restore_layout_values(project, plan, before, basis):
     bed = Bed.objects.select_for_update().get(pk=plan.bed_id)
     if before['layout'] and (
         not bed.width_m or not bed.length_m
@@ -111,7 +118,7 @@ def undo_crop_layout(project: Project, batch: BatchOperation, *, actor_label: st
         setattr(restored, field, value)
     if not restored.crop_id or restored.crop.deleted_at is not None:
         raise CropLayoutUndoConflict()
-    if _allocation_basis(restored) != batch.context.get('_basis'):
+    if _allocation_basis(restored) != basis:
         raise CropLayoutUndoConflict()
     footprint_changed = restored.layout and (
         not plan.layout or layout_bounds(restored.layout) != layout_bounds(plan.layout)
@@ -121,16 +128,60 @@ def undo_crop_layout(project: Project, batch: BatchOperation, *, actor_label: st
     ):
         raise CropLayoutUndoConflict()
 
+    return restored, fields
+
+
+@transaction.atomic
+def undo_crop_layout(
+    project: Project, batch: BatchOperation, *, actor_label: str, user=None,
+) -> int | None:
+    lock_crop_layout_project(project.pk)
+    batch = BatchOperation.objects.select_for_update().get(pk=batch.pk, project=project)
+    if batch.reverted_at is not None:
+        raise CropLayoutUndoConflict(undone=True)
+    before = batch.context.get('_before')
+    position_after = batch.context.get('_position_after')
+    plan = PlantingPlan.objects.select_for_update().filter(
+        pk=batch.context.get('plan'), project=project,
+    ).first()
+    if (
+        not batch.completed_at or not before or plan is None or plan.is_individual
+        or not plan.bed_id
+        or not plan.season_id or plan.season.deleted_at is not None
+        or plan.harvest_allocations.filter(updated_at__gt=batch.completed_at).exists()
+        or plan.crop_losses.filter(updated_at__gt=batch.completed_at).exists()
+    ):
+        raise CropLayoutUndoConflict()
+    matches = (
+        current_position_revision(plan) == position_after if position_after
+        else unchanged_batch_revision(plan, batch)
+    )
+    if not matches:
+        raise CropLayoutUndoConflict()
+    restored, fields = _restore_layout_values(project, plan, before, batch.context.get('_basis'))
+
     ensure_project_checkpoint(project)
+    previous = _serialize_instance(plan)
     revision = start_batch_operation(
-        project=project, operation_type=BatchOperation.TYPE_REVERTED, user_name=actor_label,
+        project=project,
+        operation_type=batch.operation_type if position_after else BatchOperation.TYPE_REVERTED,
+        user_name=actor_label,
+        initiated_by_id=user.pk if user is not None else None,
         context={
             'plan': plan.pk,
             'reverted_operation_type': batch.operation_type,
             'reverted_batch_id': batch.pk,
+            **({
+                '_before': {field: previous[field] for field in LAYOUT_FIELDS},
+                '_basis': _allocation_basis(plan),
+                '_position_before': position_after,
+                '_position_after': batch.context['_position_before'],
+            } if position_after else {}),
         },
     )
-    previous = _serialize_instance(plan)
+    if user is not None:
+        restored.updated_by = user
+        fields.append('updated_by')
     restored.save(update_fields=[*fields, 'updated_at'])
     snapshot = _serialize_instance(restored)
     record_entity_revision(
@@ -143,3 +194,4 @@ def undo_crop_layout(project: Project, batch: BatchOperation, *, actor_label: st
     revision.completed_at = batch.reverted_at = timezone.now()
     revision.save(update_fields=['completed_at'])
     batch.save(update_fields=['reverted_at'])
+    return revision.pk if position_after else None

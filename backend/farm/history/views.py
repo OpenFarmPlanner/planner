@@ -18,6 +18,7 @@ from farm.models import BatchOperation, Crop, EntityRevision
 from farm.planning.crop_layout_writes import undo_crop_layout
 from farm.planning.individual_placement_undo import undo_individual_placement
 from farm.planning.individual_removal import undo_individual_removal
+from farm.planning.individual_translation import undo_individual_translation
 from farm.project_context import get_active_project_or_400, require_project_admin
 from farm.services.area_removal import undo_area_removal
 from farm.services.crop_deletion import BulkCropDeletionConflict, recover_crop_deletion
@@ -134,7 +135,7 @@ class ProjectHistoryListView(APIView):
                 if batch.operation_type in (
                     BatchOperation.TYPE_CROP_BULK_DELETE, BatchOperation.TYPE_INDIVIDUAL_REMOVAL,
                     BatchOperation.TYPE_CROP_LAYOUT_CHANGE, BatchOperation.TYPE_AREA_MOVE,
-                ) or '_placement_undo' in batch.context:
+                ) or '_placement_undo' in batch.context or batch.context.get('position_only'):
                     group["batch_context"]["is_reverted"] = batch.reverted_at is not None
                 groups_by_batch[batch.id] = group
                 payload.append(group)
@@ -239,7 +240,6 @@ _CHECKED_UNDO = {
     BatchOperation.TYPE_GEOMETRY_CHANGE: undo_geometry_change,
     BatchOperation.TYPE_AREA_REMOVAL: undo_area_removal,
     BatchOperation.TYPE_INDIVIDUAL_REMOVAL: undo_individual_removal,
-    BatchOperation.TYPE_CROP_LAYOUT_CHANGE: undo_crop_layout,
 }
 
 
@@ -272,17 +272,41 @@ class BatchOperationRevertView(APIView):
             BatchOperation.objects.filter(project=active_project),
             id=batch_id,
         )
+        is_individual_move = (
+            batch.operation_type == BatchOperation.TYPE_INDIVIDUAL_PLACEMENT
+            and batch.context.get('position_only')
+        )
+        can_reapply = (
+            batch.operation_type == BatchOperation.TYPE_AREA_MOVE or is_individual_move or (
+                batch.operation_type == BatchOperation.TYPE_CROP_LAYOUT_CHANGE
+                and batch.context.get('_position_after')
+            )
+        )
+        if not can_reapply or batch.initiated_by_id != request.user.pk:
+            require_project_admin(request.user, active_project.id, request=request)
+        if is_individual_move or batch.operation_type in (
+            BatchOperation.TYPE_AREA_MOVE, BatchOperation.TYPE_CROP_LAYOUT_CHANGE,
+        ):
+            return self._revert_graphic(request, active_project, batch)
+        return self._revert(request, active_project, batch)
+
+    @staticmethod
+    def _revert_graphic(request, project, batch):
+        actor = _current_actor_label(request)
         if batch.operation_type == BatchOperation.TYPE_AREA_MOVE:
-            if batch.initiated_by_id != request.user.pk:
-                require_project_admin(request.user, active_project.id, request=request)
             scene, inverse = revert_graphic_area_move(
-                active_project, batch, user=request.user, actor_label=_current_actor_label(request),
+                project, batch, user=request.user, actor_label=actor,
             )
             return Response({
                 'detail': 'Reverted.', 'batch_id': inverse.pk, 'location_id': scene.location.pk,
             })
-        require_project_admin(request.user, active_project.id, request=request)
-        return self._revert(request, active_project, batch)
+        if batch.operation_type == BatchOperation.TYPE_INDIVIDUAL_PLACEMENT:
+            inverse = undo_individual_translation(
+                project, batch, user=request.user, actor_label=actor,
+            )
+            return Response({'detail': 'Reverted.', 'batch_id': inverse.pk})
+        inverse_id = undo_crop_layout(project, batch, user=request.user, actor_label=actor)
+        return Response({'detail': 'Reverted.', **({'batch_id': inverse_id} if inverse_id else {})})
 
     @staticmethod
     def _revert(request, active_project, batch):

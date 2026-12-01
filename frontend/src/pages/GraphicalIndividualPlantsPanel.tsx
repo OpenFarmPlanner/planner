@@ -81,7 +81,7 @@ function CoordinateEditor({
 const sectionTitleSx = { fontWeight: 600 } as const;
 
 export function GraphicalIndividualPlantsPanel({
-  location, fields, beds, season, controller, cropOptions, placementContext, preview,
+  location, fields, beds, season, controller, cropOptions, placementContext, preview, committedHistory, historyPending,
   onKeyboardPlacement, onRefreshGeometry, onFocusParent, onPlacementSaved, onClose,
 }: {
   location: Location;
@@ -89,6 +89,8 @@ export function GraphicalIndividualPlantsPanel({
   beds: Bed[];
   season: Season;
   controller: IndividualPlantsController;
+  committedHistory?: { canUndo: boolean; canRedo: boolean; onUndo: () => void; onRedo: () => void };
+  historyPending: boolean;
   cropOptions: ReturnType<typeof usePlacementCrops>;
   placementContext: GraphicPlacementContext | null;
   preview: GraphicPlacementResolution | null;
@@ -109,7 +111,10 @@ export function GraphicalIndividualPlantsPanel({
     panel.current?.scrollIntoView({ block: 'nearest' });
   }, []);
   const { editor, plans, update, updateDraft, startDraft, changeStem, addStem } = controller;
-  const { draft, placing, saving, selectedKey } = editor;
+  const { draft, placing, selectedKey } = editor;
+  const saving = editor.saving || historyPending;
+  const history = committedHistory ?? { canUndo: controller.canUndoStems, canRedo: controller.canRedoStems,
+    onUndo: controller.undoStems, onRedo: controller.redoStems };
   const parent = editor.parent;
   const containerFor = (reference: PlacementParent | null) => {
     if (reference?.kind === 'location') return reference.id === location.id ? location : undefined;
@@ -299,10 +304,9 @@ export function GraphicalIndividualPlantsPanel({
             ))}
             {/* Placements, moves and removals share one draft history (#1780); before the first
                 step only the last placement can be taken back, as before. */}
-            {controller.canUndoStems || controller.canRedoStems ? (
+            {history.canUndo || history.canRedo ? (
               <Stack direction="row" sx={{ alignSelf: 'flex-start' }}>
-                <DraftHistoryButtons canUndo={controller.canUndoStems} canRedo={controller.canRedoStems}
-                  disabled={saving} onUndo={controller.undoStems} onRedo={controller.redoStems} />
+                <DraftHistoryButtons {...history} disabled={saving} />
               </Stack>
             ) : lastAdded && (
               <Button variant="text" startIcon={<UndoIcon />} disabled={saving} sx={{ alignSelf: 'flex-start' }}
@@ -437,7 +441,7 @@ export function GraphicalIndividualPlantsPanel({
                 controller.refresh();
               }} /> : undefined}>{tr(editor.error)}</Alert>
         )}
-        {draft && (
+        {draft && !editor.positionSave && (!controller.purePositionEdit || !validCanopy) && (
           <Stack direction="row" sx={{ gap: 1, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
             <Button disabled={saving} onClick={() => {
               setInvalidCanopy(false);

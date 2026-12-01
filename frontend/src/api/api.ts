@@ -581,6 +581,10 @@ export const plantingPlanAPI = {
     mode: 'plant' | 'position';
     plans: { plan: number; placement_updated_at: string; stems: string[] }[];
   }) => http.post<{ batch_id: number; plans: PlantingPlan[] }>('/planting-plans/individual-removal/', data),
+  translateIndividualStems: (id: number, data: {
+    placement_updated_at: string; stems: string[]; dx_m: number; dy_m: number;
+    scene?: import('./types').GraphicPlacementScene;
+  }) => http.post<{ plan: PlantingPlan; batch_id: number | null }>(`/planting-plans/${id}/graphic-translation/`, data),
   previewGraphicPlacement: (data: import('./types').GraphicPlacementInput, signal?: AbortSignal) =>
     http.post<{ groups: import('./types').GraphicAppendGroup[] }>('/planting-plans/graphic-placement-preview/', data, { signal }),
   saveGraphicPlacement: (data: import('./types').GraphicPlacementInput) =>

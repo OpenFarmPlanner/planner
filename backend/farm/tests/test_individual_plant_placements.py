@@ -95,6 +95,61 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
         kind = {Location: 'location', Field: 'field', Bed: 'bed'}[type(parent)]
         return {'x_m': x, 'y_m': y, 'parent': {'kind': kind, 'id': parent.pk}}
 
+    def test_graphic_translation_is_atomic_and_undoes_one_selection_as_a_member(self):
+        scene = self.graphic_scene()
+        original = self.create_plan(individual_count=5, individual_positions=[
+            {'x_m': 4, 'y_m': 4}, {'x_m': 4, 'y_m': 9}, {'x_m': 6, 'y_m': 6},
+        ]).json()
+        original_positions = original['individual_positions']
+        first, second, third = original_positions
+        detail = f"{URL}{original['id']}/"
+        endpoint = f'{detail}graphic-translation/'
+        membership = ProjectMembership.objects.filter(project=self.project, user=self.user)
+        membership.update(role=ProjectMembership.ROLE_MEMBER)
+        data = {'placement_updated_at': original['updated_at'], 'scene': scene,
+                'stems': [first['id'], second['id']], 'dx_m': -2, 'dy_m': 0.4}
+
+        # The first stem would enter the bed while the second would remain in the parcel.
+        crossing = self.client.post(endpoint, data, format='json')
+        self.assertEqual(crossing.status_code, 409, crossing.data)
+        self.assertEqual(self.client.get(detail).json()['individual_positions'], original_positions)
+        self.assertFalse(BatchOperation.objects.filter(context__position_only=True).exists())
+
+        data['dx_m'] = 0.3
+        moved = self.client.post(endpoint, data, format='json')
+        self.assertEqual(moved.status_code, 200, moved.data)
+        result = moved.json()
+        expected = [{**first, 'x_m': 4.3, 'y_m': 4.4}, {**second, 'x_m': 4.3, 'y_m': 9.4}, third]
+        self.assertEqual(result['plan']['individual_positions'], expected)
+        for field in ('id', 'parcel', 'plants_count', 'individual_count', 'pending_plants_count'):
+            self.assertEqual(result['plan'][field], original[field])
+        self.assertEqual(self.client.post(endpoint, data, format='json').status_code, 409)
+        self.assertEqual(BatchOperation.objects.filter(context__position_only=True).count(), 1)
+
+        undone = self.client.post(f"{HISTORY_BATCH_URL}{result['batch_id']}/revert/")
+        self.assertEqual(undone.status_code, 200, undone.data)
+        self.assertEqual(self.client.get(detail).json()['individual_positions'], original_positions)
+        redone = self.client.post(f"{HISTORY_BATCH_URL}{undone.data['batch_id']}/revert/")
+        self.assertEqual(redone.status_code, 200, redone.data)
+        self.assertEqual(self.client.get(detail).json()['individual_positions'], expected)
+
+    def test_legacy_same_parent_translation_rejects_stale_undo_without_moving_any_stem(self):
+        original = self.create_plan().json()
+        first, second = original['individual_positions']
+        detail = f"{URL}{original['id']}/"
+        moved = self.client.post(f'{detail}graphic-translation/', {
+            'placement_updated_at': original['updated_at'],
+            'stems': [first['id']], 'dx_m': 0.25, 'dy_m': 0,
+        }, format='json')
+        self.assertEqual(moved.status_code, 200, moved.data)
+        expected = [{**first, 'x_m': 2.25}, second]
+        self.assertEqual(moved.json()['plan']['individual_positions'], expected)
+        changed = self.client.patch(detail, {'notes': 'A later edit'}, format='json')
+        self.assertEqual(changed.status_code, 200, changed.data)
+        undone = self.client.post(f"{HISTORY_BATCH_URL}{moved.data['batch_id']}/revert/")
+        self.assertEqual(undone.status_code, 409, undone.data)
+        self.assertEqual(self.client.get(detail).json()['individual_positions'], expected)
+
     def test_graphic_atomically_groups_distinct_parents_and_replays_without_duplicates(self):
         data = {
             'request_id': str(uuid4()), 'scene': self.graphic_scene(), 'crop': self.apple.id,
