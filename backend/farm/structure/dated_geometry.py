@@ -140,7 +140,9 @@ def _strip(kind: AreaKind, validated_data: dict[str, Any]) -> None:
             validated_data.pop(key, None)
 
 
-def guard_geometry_update(request: Any, instance: Model, validated_data: dict[str, Any]) -> None:
+def guard_geometry_update(
+    request: Any, instance: Model, validated_data: dict[str, Any], *, graphic_position_edit=False,
+) -> None:
     """Route a structure PATCH/PUT through the dated geometry contract.
 
     Call it inside the update transaction, after locking ``instance``.
@@ -183,6 +185,7 @@ def guard_geometry_update(request: Any, instance: Model, validated_data: dict[st
         'season_label': season.label if season else None,
         'previous': facts_as_dict(base),
         'proposed': facts_as_dict(proposed),
+        **({'graphic_position_edit': True} if graphic_position_edit else {}),
     })
 
 

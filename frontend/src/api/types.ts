@@ -1282,6 +1282,7 @@ export interface GeometryPreviewRequired {
   season_label?: string | null;
   previous: GeometryFactsPayload;
   proposed: GeometryFactsPayload;
+  graphic_position_edit?: boolean;
 }
 
 /** The 409 body of a refused deletion of a used area (#1634). */
@@ -1311,6 +1312,7 @@ export interface GeometryChangeRequest {
   width_m?: number | null;
   area_sqm?: number | null;
   parent_id?: number | null;
+  graphic_position_edit?: boolean;
 }
 
 export interface GeometryFinding {

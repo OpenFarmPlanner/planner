@@ -103,6 +103,7 @@ erDiagram
     Field ||--o{ Bed : "has (Beet)"
     Bed ||--o| BedLayout : "1:1 map position"
     Field ||--o| FieldLayout : "1:1 map position"
+    Location ||--o{ GraphicPositionLock : "editor safeguard"
     Location ||--o{ GrowingAreaGeometryVersion : "dated geometry"
     Field ||--o{ GrowingAreaGeometryVersion : "dated geometry"
     Bed ||--o{ GrowingAreaGeometryVersion : "dated geometry"
@@ -222,6 +223,12 @@ erDiagram
   The legend provides a keyboard-accessible bed picker and status description.
   The bed detail route lists its tasks in due date order and uses the existing
   task status update to mark them complete.
+  `GraphicPositionLock` records one lock per location and placed target. The
+  target identifies a parcel, bed, stem UUID, or planting plan with a crop
+  layout. The editor preference is stored separately from layouts, geometry
+  versions, and project history. Checked Graphic moves and resizes honor the
+  current preference, including after a dated resize preview. A parent move
+  carries descendants at the same relative offsets.
   For local acceptance, `seed_graphical_layout_acceptance --username USER
   --database-name LOCAL_DATABASE` previews an isolated project with three plots
   and long bed names (from `backend/` via `pdm run python manage.py`). After

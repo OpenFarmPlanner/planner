@@ -96,6 +96,24 @@ class GraphicAreaMoveTest(ProjectApiTestCase):
         self.assertEqual(response.status_code, 404, response.data)
         self.assertEqual(self.client.get(self.url).data['position_locks'], [])
 
+    def test_position_lock_blocks_stale_graphic_resizes_and_keeps_list_edits(self):
+        locks = f'/openfarmplanner/api/locations/{self.location.pk}/position-locks/'
+        for kind, plural, area in (('bed', 'beds', self.bed), ('field', 'fields', self.field)):
+            with self.subTest(kind=kind):
+                original_width = area.width_m
+                lock = {'target': f'{kind}:{area.pk}', 'locked': True}
+                self.assertEqual(self.client.patch(locks, lock, format='json').status_code, 200)
+                url = f'/openfarmplanner/api/{plural}/{area.pk}/'
+                for data in ({'graphic_position_edit': True}, {'layout': {'x': 10, 'y': 10}}):
+                    rejected = self.client.patch(url, {'width_m': 5, **data}, format='json')
+                    self.assertEqual(rejected.status_code, 409, rejected.data)
+                    self.assertEqual(rejected.data['code'], 'graphic_position_locked')
+                area.refresh_from_db()
+                self.assertEqual(area.width_m, original_width)
+                self.assertEqual(self.positions(), (0, 120, 280))
+                renamed = self.client.patch(url, {'name': f'Renamed {kind}'}, format='json')
+                self.assertEqual(renamed.status_code, 200, renamed.data)
+
     def test_group_move_and_checked_undo_redo_chain_preserve_geometry(self):
         child = BedLayout.objects.create(
             bed=self.bed, project=self.project, location=self.location, x=4, y=2,

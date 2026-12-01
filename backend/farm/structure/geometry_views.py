@@ -275,6 +275,7 @@ class GeometryChangeSerializer(serializers.Serializer):
         max_digits=10, decimal_places=1, required=False, allow_null=True,
     )
     parent_id = serializers.IntegerField(min_value=1, required=False, allow_null=True)
+    graphic_position_edit = serializers.BooleanField(required=False)
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         attrs = super().validate(attrs)
@@ -302,6 +303,7 @@ def change_request(project, data: dict[str, Any]) -> GeometryChangeRequest:
     return GeometryChangeRequest(
         kind=kind, area_id=data['id'], action=data['action'], season=season,
         version_id=data.get('version_id'), revision=data.get('revision'),
+        graphic_position_edit=data.get('graphic_position_edit', False),
         facts=merge_facts(kind, current, values),
     )
 

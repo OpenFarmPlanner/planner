@@ -25,6 +25,7 @@ from farm.planning.individual_planting import (
     validate_individual_site_dimensions,
 )
 from farm.project_context import get_active_project_or_400, resolve_season_id_from_request
+from farm.services.bed_capacity import lock_crop_layout_project
 from farm.services.bed_layouts import (
     create_bed_layout,
     create_field_layout,
@@ -53,6 +54,7 @@ from farm.services.graphic_area_moves import (
 from farm.services.graphic_position_locks import (
     GraphicPositionLockSerializer,
     graphic_position_locks,
+    require_unlocked_area_edit,
     set_graphic_position_lock,
 )
 from farm.services.growing_area_geometry import (
@@ -100,6 +102,13 @@ def _layout_scene_payload(scene: GraphicAreaScene) -> dict:
         'move_revision': scene.revision,
         'position_locks': graphic_position_locks(scene.location.pk),
     }
+
+
+def _begin_area_position_edit(serializer, placement):
+    graphic = serializer.validated_data.pop('graphic_position_edit', False) or placement is not None
+    if graphic:
+        lock_crop_layout_project(serializer.instance.project_id)
+    return graphic
 
 
 class BedLayoutByLocationView(APIView):
@@ -259,6 +268,7 @@ class FieldViewSet(
     def perform_create(self, serializer):
         placement = serializer.validated_data.pop('layout', None)
         boundary = serializer.validated_data.pop('location_boundary', None)
+        serializer.validated_data.pop('graphic_position_edit', None)
         try:
             with creation_season(self.request):
                 instance = serializer.save(project=self.request.active_project)
@@ -276,8 +286,14 @@ class FieldViewSet(
     @transaction.atomic
     def perform_update(self, serializer):
         placement = serializer.validated_data.pop('layout', None)
+        graphic = _begin_area_position_edit(serializer, placement)
         serializer.instance = lock_individual_parcel(serializer.instance)
-        guard_geometry_update(self.request, serializer.instance, serializer.validated_data)
+        if graphic:
+            require_unlocked_area_edit(serializer.instance)
+        guard_geometry_update(
+            self.request, serializer.instance, serializer.validated_data,
+            graphic_position_edit=graphic,
+        )
         validate_individual_parcel_dimensions(serializer.instance, serializer.validated_data)
         previous_snapshot = _serialize_instance(serializer.instance)
         previous_location_id = serializer.instance.location_id
@@ -378,6 +394,7 @@ class BedViewSet(
 
     def perform_create(self, serializer):
         placement = serializer.validated_data.pop('layout', None)
+        serializer.validated_data.pop('graphic_position_edit', None)
         try:
             with creation_season(self.request):
                 instance = serializer.save(project=self.request.active_project)
@@ -392,12 +409,17 @@ class BedViewSet(
     @transaction.atomic
     def perform_update(self, serializer):
         placement = serializer.validated_data.pop('layout', None)
+        graphic = _begin_area_position_edit(serializer, placement)
         bed = get_object_or_404(
             Bed.objects.select_for_update(no_key=True),
             pk=serializer.instance.pk, project_id=self.request.active_project.pk,
         )
         serializer.instance = bed
-        guard_geometry_update(self.request, bed, serializer.validated_data)
+        if graphic:
+            require_unlocked_area_edit(bed)
+        guard_geometry_update(
+            self.request, bed, serializer.validated_data, graphic_position_edit=graphic,
+        )
         validate_individual_bed_dimensions(bed, serializer.validated_data)
         previous_snapshot = _serialize_instance(bed)
         destination = serializer.validated_data.get('field')

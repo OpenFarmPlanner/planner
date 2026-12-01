@@ -51,6 +51,13 @@ def require_unlocked_positions(location_id, targets):
         raise GraphicPositionLocked()
 
 
+def require_unlocked_area_edit(area):
+    if isinstance(area, Bed):
+        require_unlocked_positions(area.field.location_id, [f'bed:{area.pk}'])
+    elif isinstance(area, Field):
+        require_unlocked_positions(area.location_id, [f'field:{area.pk}'])
+
+
 def require_unlocked_crop_layout_edit(plan, layout):
     if plan.layout and layout and (location := plan.growing_area_location):
         require_unlocked_positions(location.pk, [f'layout:{plan.pk}'])

@@ -1659,14 +1659,14 @@ export default function GraphicalFields({
         await fieldAPI.update(edit.id, {
           name: field.name, location: field.location, notes: field.notes, area_sqm: area,
           ...values, ...pickInlineSiteConditions(field), ...(edit.position ? { layout: edit.position } : {}),
-        } as Field);
+        } as Field, { graphicPositionEdit: true });
       } else {
         const bed = beds.find(item => item.id === edit.id)!;
         await bedAPI.update(edit.id, {
           name: bed.name, field: bed.field, notes: bed.notes, area_sqm: area,
           ...values, ...pickInlineSiteConditions(bed),
           ...(edit.position ? { layout: { ...edit.position, runs_across_parcel: Boolean(edit.runsAcross) } } : {}),
-        } as Bed);
+        } as Bed, { graphicPositionEdit: true });
       }
       setDimensionEdit(null);
       focusAfterReload.current = graphicalObjectKey(edit.kind, edit.id);
@@ -1674,6 +1674,7 @@ export default function GraphicalFields({
       showGlobalSnackbar({ severity: 'success', message: t('fields:graphical.dimensions.saved', { name: edit.name }) });
     } catch (failure) {
       setDimensionError(extractApiErrorMessage(failure, tHierarchy, t('fields:graphical.dimensions.saveError')));
+      if (extractApiErrorCode(failure) === 'graphic_position_locked') await refreshLocationAfterMove(edit.locationId);
     } finally {
       setDimensionSaving(false);
     }

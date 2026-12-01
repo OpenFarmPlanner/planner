@@ -286,6 +286,17 @@ test('locks a bed without losing selection and unlocks it after reload (#1781)',
   const moved = page.waitForResponse(item => item.url().endsWith(layoutsPath) && item.request().method() === 'PATCH');
   await page.keyboard.press('ArrowRight');
   expect((await moved).ok()).toBe(true);
+
+  // Another editor can lock the bed after this tab has already opened its measurements.
+  const bedPath = `/beds/${bed.id}/`;
+  const dimensions = await apiRequest<{ width_m: number }>(page, 'GET', bedPath);
+  await toolbar.getByRole('textbox', { name: 'Breite (m)' }).fill('2,5');
+  await apiRequest(page, 'PATCH', lockPath, { target: `bed:${bed.id}`, locked: true });
+  const denied = page.waitForResponse(item => item.url().endsWith(bedPath) && item.request().method() === 'PUT');
+  await toolbar.getByRole('button', { name: 'Speichern', exact: true }).click();
+  expect((await denied).status()).toBe(409);
+  await expect(toolbar.getByRole('alert')).toContainText('Entsperre die Position');
+  expect((await apiRequest<typeof dimensions>(page, 'GET', bedPath)).width_m).toBe(dimensions.width_m);
 });
 
 test('keeps growing-area annotations clear of dense beds and preserves access to suppressed names', async ({ page, request }, testInfo) => {
