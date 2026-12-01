@@ -65,6 +65,9 @@
         "overlap": "Overlapping areas",
         "shortGap": "Insufficient path space"
       },
+      "legendLayoutDetail": "Positioned crop footprint. Zoom in to see rows.",
+      "legendLayoutTasks": "Positioned crop footprint with its task urgency.",
+      "legendLayoutCrop": "Positioned crop footprint in its crop color.",
       "legendStem": "The dot marks the stem.",
       "legendStemTasks": "On individual plants, the symbol shows the urgency of the plan’s task.",
       "legendCropGrowth": "Projected growth or occupancy",

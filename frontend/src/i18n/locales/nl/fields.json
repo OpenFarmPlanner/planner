@@ -65,6 +65,9 @@
         "overlap": "Overlappende oppervlakken",
         "shortGap": "Onvoldoende ruimte voor paden"
       },
+      "legendLayoutDetail": "Geplaatst teeltoppervlak. Zoom in om de rijen te zien.",
+      "legendLayoutTasks": "Geplaatst teeltoppervlak met de urgentie van de taken.",
+      "legendLayoutCrop": "Geplaatst teeltoppervlak in de kleur van het gewas.",
       "legendStem": "De stip markeert de stengel.",
       "legendStemTasks": "Bij afzonderlijke planten toont het symbool hoe dringend de taak van het plan is.",
       "legendCropGrowth": "Verwachte groei of bezetting",

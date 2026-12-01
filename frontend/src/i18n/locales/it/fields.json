@@ -65,6 +65,9 @@
         "overlap": "Aree sovrapposte",
         "shortGap": "Spazio insufficiente per i passaggi"
       },
+      "legendLayoutDetail": "Superficie della coltura posizionata. Ingrandisci per vedere le file.",
+      "legendLayoutTasks": "Superficie della coltura posizionata con l’urgenza delle sue attività.",
+      "legendLayoutCrop": "Superficie della coltura posizionata con il colore della coltura.",
       "legendStem": "Il punto indica il fusto.",
       "legendStemTasks": "Sulle singole piante, il simbolo indica l’urgenza dell’attività del piano.",
       "legendCropGrowth": "Crescita o occupazione prevista",

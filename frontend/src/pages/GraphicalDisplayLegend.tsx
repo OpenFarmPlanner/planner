@@ -21,6 +21,7 @@ interface Props {
   geometryOutlines: ReadonlySet<OutlineKind>;
   hasStems: boolean;
   hasCanopies: boolean;
+  hasCropLayouts?: boolean;
   canvasHint?: ReactNode;
   /** Edit graphic shows only the physical growing areas. */
   geometryOnly?: boolean;
@@ -43,7 +44,7 @@ const legendList = { p: 0, m: 0, listStyle: 'none' };
 
 export function GraphicalDisplayLegend({
   mode, compact, hasBoundary, hasBeds, freeSite, freeParcel, geometryOutlines, hasStems, hasCanopies, canvasHint, boundaryWarning, scaleIndicator,
-  geometryOnly = false,
+  geometryOnly = false, hasCropLayouts = false,
 }: Props) {
   const { t } = useTranslation(['fields', 'dashboard', 'hierarchy', 'help']);
   const theme = useTheme();
@@ -135,6 +136,11 @@ export function GraphicalDisplayLegend({
               </>
             )}
             <Stack component="ul" spacing={0.5} sx={legendList}>
+              {!geometryOnly && hasCropLayouts && <LegendItem marker={<Box sx={{ width: 20, height: 14,
+                border: '1px solid', borderColor: 'text.secondary', borderRadius: 0.5 }} />}>
+                {t(mode === 'areas' ? 'graphical.display.legendLayoutDetail'
+                  : showTasks ? 'graphical.display.legendLayoutTasks' : 'graphical.display.legendLayoutCrop')}
+              </LegendItem>}
               {mode === 'areas' && <>
                 {hasBoundary && <LegendItem marker={<Box sx={{ width: 20, height: 14, border: '1px dashed', borderColor: 'text.secondary' }} />}>
                   {t('graphical.display.legendBoundary')}

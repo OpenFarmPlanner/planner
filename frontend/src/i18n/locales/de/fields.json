@@ -65,6 +65,9 @@
         "overlap": "Überlappung",
         "shortGap": "Zu wenig Platz für Wege"
       },
+      "legendLayoutDetail": "Platzierte Pflanzfläche. Beim Zoomen werden die Reihen sichtbar.",
+      "legendLayoutTasks": "Platzierte Pflanzfläche mit der Dringlichkeit ihrer Aufgaben.",
+      "legendLayoutCrop": "Platzierte Pflanzfläche mit Kulturfarbe.",
       "legendStem": "Der Punkt markiert den Stängel.",
       "legendStemTasks": "Bei Einzelpflanzen zeigt das Symbol die Dringlichkeit der Planaufgabe.",
       "legendCropGrowth": "Voraussichtliches Wachstum oder Belegung",

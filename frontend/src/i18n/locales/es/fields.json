@@ -65,6 +65,9 @@
         "overlap": "Zonas superpuestas",
         "shortGap": "Espacio insuficiente para caminos"
       },
+      "legendLayoutDetail": "Superficie de cultivo colocada. Acércate para ver las filas.",
+      "legendLayoutTasks": "Superficie de cultivo colocada con la urgencia de sus tareas.",
+      "legendLayoutCrop": "Superficie de cultivo colocada con el color del cultivo.",
       "legendStem": "El punto marca el tallo.",
       "legendStemTasks": "En las plantas individuales, el símbolo indica la urgencia de la tarea del plan.",
       "legendCropGrowth": "Crecimiento u ocupación previstos",

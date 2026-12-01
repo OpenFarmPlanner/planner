@@ -7,7 +7,7 @@ import type { KonvaEventObject } from 'konva/lib/Node';
 import type { StemCoordinates } from '../api/types';
 import type { BedTaskUrgency } from '../components/tasks/bedTaskUrgency';
 import { bedTaskColors, BED_TASK_SYMBOLS } from './graphicalBedTaskStyle';
-import type { BedCultivationEntry } from './graphicalCultivation';
+import type { BedCultivationEntry, GraphicalDisplayMode } from './graphicalCultivation';
 import { graphicalPlantColors } from './graphicalDisplayStyle';
 import { FIELD_WORLD_PX_PER_METER } from './graphicalFieldsGeometry';
 import { hasShift } from './graphicalAreaDrag';
@@ -24,6 +24,7 @@ export interface CanvasStem extends StemCoordinates {
   draft?: boolean;
   objectKey?: string;
   urgency?: BedTaskUrgency;
+  taskCount?: number;
   phase?: BedCultivationEntry['phase'];
   phaseColor?: string;
   neutralCrop?: boolean;
@@ -38,7 +39,7 @@ const setCursor = (event: KonvaEventObject<MouseEvent>, cursor: string) => {
 };
 
 export function GraphicalIndividualPlantsLayer({
-  field, surface, rotation, stems, zoom, canDragDraft, onSelect, onMove, onMoveWorld, onDragPreview,
+  field, surface, rotation, stems, zoom, mode = 'areas', canDragDraft, onSelect, onMove, onMoveWorld, onDragPreview,
   resolveDragPoint, onDragReapply, shouldCancelDrag, visibleRect, activeDragKey, onZoomTo,
 }: {
   field: PlacementDimensions;
@@ -46,6 +47,7 @@ export function GraphicalIndividualPlantsLayer({
   rotation: GraphicalRotation;
   stems: CanvasStem[];
   zoom: number;
+  mode?: GraphicalDisplayMode;
   visibleRect?: CanvasRect;
   activeDragKey?: string;
   canDragDraft: boolean;
@@ -89,14 +91,24 @@ export function GraphicalIndividualPlantsLayer({
   };
 
   const draftPlanId = stems.find(stem => stem.draft)?.planId;
-  const aggregates = aggregateDenseStems(stems, stem => stemToCanvas(stem, field, surface, rotation), zoom,
-    planId => planId === draftPlanId);
+  const canopyPlans = new Set(stems.flatMap(stem => stem.canopy > 0 && stem.planId !== null ? [stem.planId] : []));
+  const detail = mode === 'areas';
+  // Browsing keeps dense patterns condensed even when the map is magnified.
+  const aggregates = aggregateDenseStems(stems, stem => stemToCanvas(stem, field, surface, rotation),
+    detail ? zoom : Math.min(zoom, 1), planId => planId === draftPlanId || canopyPlans.has(planId),
+    { preserveSelection: detail, ...(mode === 'tasks' && { minimum: 2, maximumSpacing: Infinity }) });
+  const shownTaskBadges = new Set<number>();
 
   return (
     <Group>
       {[...aggregates.values()].map(aggregate => {
-        const colors = graphicalPlantColors(theme, aggregate.stem.phaseColor, null, aggregate.stem.neutralCrop);
-        const zoomTo = onZoomTo ? (event: Press) => {
+        const { stem } = aggregate;
+        const urgency = stem.urgency;
+        const colors = graphicalPlantColors(theme, stem.phaseColor, urgency ? bedTaskColors(theme, urgency) : null, stem.neutralCrop);
+        const objectKey = detail ? undefined : stem.objectKey;
+        const text = mode === 'tasks' && urgency ? `${BED_TASK_SYMBOLS[urgency]} ${stem.taskCount ?? ''}` : String(aggregate.count);
+        const radius = Math.max(12, 4 + text.length * 3);
+        const zoomTo = onZoomTo && !objectKey ? (event: Press) => {
           event.cancelBubble = true;
           const area = (event.currentTarget as Konva.Group).findOne('.aggregate-bounds');
           const layer = event.currentTarget.getLayer();
@@ -104,12 +116,14 @@ export function GraphicalIndividualPlantsLayer({
           onZoomTo(aggregateZoomTarget(area.getClientRect({ relativeTo: layer, skipStroke: true })));
         } : undefined;
         return <Group key={`aggregate-${aggregate.planId}`} onClick={zoomTo} onTap={zoomTo}
-          data-testid={`individual-aggregate-${aggregate.planId}`} data-count={aggregate.count}>
+          data-testid={`individual-aggregate-${aggregate.planId}`} data-count={aggregate.count}
+          data-task-urgency={urgency} data-task-count={stem.taskCount}>
           <Rect name="aggregate-bounds" {...aggregate.bounds} listening={false} />
           <Group {...aggregate.centre} scaleX={1 / zoom} scaleY={1 / zoom}>
-            <Circle radius={12} fill={colors.stem} stroke={theme.palette.common.white} strokeWidth={2}
-              listening={Boolean(onZoomTo)} />
-            <Text x={-12} y={-6} width={24} height={12} text={String(aggregate.count)} fontSize={10}
+            <Circle radius={radius} fill={colors.stem} stroke={theme.palette.common.white} strokeWidth={2}
+              data-testid={`individual-aggregate-marker-${aggregate.planId}`}
+              data-graphical-object-key={objectKey} listening={Boolean(objectKey || zoomTo)} />
+            <Text x={-radius} y={-6} width={radius * 2} height={12} text={text} fontSize={10}
               fontStyle="bold" align="center" fill={theme.palette.common.white} listening={false} />
           </Group>
         </Group>;
@@ -129,6 +143,8 @@ export function GraphicalIndividualPlantsLayer({
           'shiftKey' in event.evt && isAdditiveClick(event.evt)) : undefined;
         const taskColors = stem.urgency ? bedTaskColors(theme, stem.urgency) : null;
         const colors = graphicalPlantColors(theme, stem.phaseColor, taskColors, stem.neutralCrop);
+        const taskBadge = stem.urgency && stem.planId !== null && !shownTaskBadges.has(stem.planId) ? stem.urgency : null;
+        if (taskBadge && stem.planId !== null) shownTaskBadges.add(stem.planId);
         const radius = stem.urgency || stem.selected ? 6 : 4.5;
         const label = stem.label;
         return <Group key={stem.key} {...point} draggable={canDrag} dragDistance={8}
@@ -192,7 +208,8 @@ export function GraphicalIndividualPlantsLayer({
             stroke={stem.selected ? theme.palette.primary.dark : theme.palette.common.white}
             strokeWidth={2} strokeScaleEnabled={false}
             listening={Boolean(stem.objectKey || selectStem || canDrag)} hitStrokeWidth={canDrag ? 26 / zoom : 10 / zoom}
-            data-graphical-object-key={stem.objectKey} data-task-urgency={stem.urgency} data-crop-phase={stem.phase ?? undefined}
+            data-graphical-object-key={stem.objectKey} data-task-urgency={taskBadge} data-task-count={taskBadge ? stem.taskCount : undefined}
+            data-crop-phase={stem.phase ?? undefined}
             data-testid={`individual-stem-${stem.key}`} data-x-m={stem.x_m} data-y-m={stem.y_m}
             onMouseDown={selectStem ? beginPress : undefined}
             onTouchStart={selectStem ? beginPress : undefined}
@@ -201,8 +218,8 @@ export function GraphicalIndividualPlantsLayer({
             onMouseLeave={canDrag ? event => setCursor(event, '') : undefined}
             onClick={selectStem ? event => click(event, () => selectStem(event)) : undefined}
             onTap={selectStem ? event => click(event, () => selectStem(event)) : undefined} />
-          {stem.urgency && <Text x={-radius / zoom} y={-4 / zoom} width={radius * 2} height={8}
-            text={BED_TASK_SYMBOLS[stem.urgency]} fontSize={8} fontStyle="bold" align="center"
+          {taskBadge && <Text x={-radius / zoom} y={-4 / zoom} width={radius * 2} height={8}
+            text={BED_TASK_SYMBOLS[taskBadge]} fontSize={8} fontStyle="bold" align="center"
             fill={theme.palette.common.white} listening={false} scaleX={1 / zoom} scaleY={1 / zoom} />}
           {label && <Group x={label.x / zoom} y={label.y / zoom} scaleX={1 / zoom} scaleY={1 / zoom}
             listening={false} data-testid={`individual-label-${stem.key}`}>

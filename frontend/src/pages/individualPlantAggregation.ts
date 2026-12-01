@@ -25,7 +25,11 @@ export interface StemAggregate<T extends AggregatedStem = AggregatedStem> {
  * plan being edited, dragged, saved or with a selected stem is always drawn in full.
  */
 export function aggregateDenseStems<T extends AggregatedStem>(stems: readonly T[], toCanvas: (stem: T) => Position | null,
-  zoom: number, keepPlan: (planId: number) => boolean): Map<number, StemAggregate<T>> {
+  zoom: number, keepPlan: (planId: number) => boolean, options: {
+    minimum?: number;
+    maximumSpacing?: number;
+    preserveSelection?: boolean;
+  } = {}): Map<number, StemAggregate<T>> {
   const byPlan = new Map<number, { stem: T; point: Position }[]>();
   for (const stem of stems) {
     if (stem.planId === null) continue;
@@ -36,8 +40,9 @@ export function aggregateDenseStems<T extends AggregatedStem>(stems: readonly T[
     byPlan.set(stem.planId, items);
   }
   const result = new Map<number, StemAggregate<T>>();
+  const { minimum = AGGREGATE_MIN_STEMS, maximumSpacing = AGGREGATE_MAX_SPACING_PX, preserveSelection = true } = options;
   for (const [planId, items] of byPlan) {
-    if (items.length < AGGREGATE_MIN_STEMS || keepPlan(planId) || items.some(item => item.stem.selected)) continue;
+    if (items.length < minimum || keepPlan(planId) || preserveSelection && items.some(item => item.stem.selected)) continue;
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     for (const { point } of items) {
       minX = Math.min(minX, point.x); maxX = Math.max(maxX, point.x);
@@ -47,7 +52,7 @@ export function aggregateDenseStems<T extends AggregatedStem>(stems: readonly T[
     // A single row has no area, so its length per plant bounds the spacing from below.
     const spacing = Math.max(Math.sqrt(bounds.width * bounds.height / items.length),
       Math.max(bounds.width, bounds.height) / items.length) * zoom;
-    if (spacing >= AGGREGATE_MAX_SPACING_PX) continue;
+    if (spacing >= maximumSpacing) continue;
     result.set(planId, {
       planId, count: items.length, bounds, stem: items[0].stem,
       centre: { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 },

@@ -57,7 +57,7 @@ export function layoutRect(layout: {
 export function layoutRowSegments(layout: {
   x_m: string | number; y_m: string | number; width_m: string | number; length_m: string | number;
   direction?: RowDirection; margin_m?: string | number | null;
-}, spacing: { in_row_m: number; row_m: number }): RowSegment[] {
+}, spacing: { in_row_m: number; row_m: number }, visible?: LayoutRect): RowSegment[] {
   const rect = layoutRect(layout);
   const direction = layout.direction ?? 'along_length';
   const rows = generateRows({
@@ -70,8 +70,13 @@ export function layoutRowSegments(layout: {
   const [along, across] = alongLength ? [rect.height, rect.width] : [rect.width, rect.height];
   const firstRow = (across - (rows.rowCount - 1) * spacing.row_m) / 2;
   const start = (along - rows.rowLengthM) / 2;
-  return Array.from({ length: rows.rowCount }, (_, index) => {
-    const offset = firstRow + index * spacing.row_m;
+  const acrossOrigin = alongLength ? rect.x : rect.y;
+  const visibleStart = visible ? (alongLength ? visible.x : visible.y) - acrossOrigin : 0;
+  const visibleEnd = visible ? visibleStart + (alongLength ? visible.width : visible.height) : across;
+  const firstIndex = Math.max(0, Math.ceil((visibleStart - firstRow) / spacing.row_m - TOLERANCE));
+  const lastIndex = Math.min(rows.rowCount - 1, Math.floor((visibleEnd - firstRow) / spacing.row_m + TOLERANCE));
+  return Array.from({ length: Math.max(0, lastIndex - firstIndex + 1) }, (_, index) => {
+    const offset = firstRow + (firstIndex + index) * spacing.row_m;
     return alongLength
       ? { x1: rect.x + offset, y1: rect.y + start, x2: rect.x + offset, y2: rect.y + start + rows.rowLengthM }
       : { x1: rect.x + start, y1: rect.y + offset, x2: rect.x + start + rows.rowLengthM, y2: rect.y + offset };
