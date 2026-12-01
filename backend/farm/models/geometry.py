@@ -16,6 +16,11 @@ from .seasons import Season
 from .structure import Bed, Field, Location
 
 
+class GeometryVersionQuerySet(models.QuerySet):
+    def applicable(self):
+        return self.filter(superseded=False)
+
+
 class GrowingAreaGeometryVersion(TimestampedModel):
     """One dated, sparse physical-geometry record of a growing-area identity."""
 
@@ -96,6 +101,12 @@ class GrowingAreaGeometryVersion(TimestampedModel):
     revision = models.PositiveIntegerField(
         default=1, help_text='Incremented by every correction; a stale preview names an older one.',
     )
+    superseded = models.BooleanField(
+        default=False,
+        help_text='Keep the original setup evidence outside the applicable geometry timeline.',
+    )
+
+    objects = GeometryVersionQuerySet.as_manager()
 
     class Meta:
         ordering = ['effective_from', 'pk']
@@ -127,16 +138,22 @@ class GrowingAreaGeometryVersion(TimestampedModel):
                 ),
                 name='geometry_version_positive_measurements',
             ),
+            models.CheckConstraint(
+                condition=Q(superseded=False) | Q(origin__in=['legacy_observation', 'new_area']),
+                name='geometry_superseded_setup_only',
+            ),
             models.UniqueConstraint(
-                fields=['location', 'effective_from'], condition=Q(location__isnull=False),
+                fields=['location', 'effective_from'],
+                condition=Q(location__isnull=False, superseded=False),
                 name='unique_location_geometry_effective_from',
             ),
             models.UniqueConstraint(
-                fields=['field', 'effective_from'], condition=Q(field__isnull=False),
+                fields=['field', 'effective_from'],
+                condition=Q(field__isnull=False, superseded=False),
                 name='unique_field_geometry_effective_from',
             ),
             models.UniqueConstraint(
-                fields=['bed', 'effective_from'], condition=Q(bed__isnull=False),
+                fields=['bed', 'effective_from'], condition=Q(bed__isnull=False, superseded=False),
                 name='unique_bed_geometry_effective_from',
             ),
         ]

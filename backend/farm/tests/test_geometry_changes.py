@@ -478,15 +478,42 @@ class RetirementChronologyTest(RetirementTest):
         return [item['code'] for item in preview.data['conflicts']]
 
     def test_a_season_before_the_first_legacy_observation_explains_the_record(self):
-        earlier = self.season(date(NEXT_YEAR - 1, 10, 1), date(NEXT_YEAR, 9, 30))
+        earlier = self.season(date(NEXT_YEAR - 2, 10, 1), date(NEXT_YEAR - 1, 9, 30))
         Version.objects.filter(bed=self.bed).update(effective_from=date(NEXT_YEAR, 1, 1))
-        october = self.after(NEXT_YEAR)
         preview = self.retire(season=earlier)
         self.assertEqual(preview.status_code, 200, preview.data)
         self.assertEqual(self.codes(preview), ['geometry_retirement_before_record'])
         self.assertEqual(preview.data['conflicts'][0]['effective_from'], date(NEXT_YEAR, 1, 1))
-        # The calendar-year season starts on the observation date itself.
-        self.assertEqual(preview.data['suggested_season']['id'], october.pk)
+        # A first observation on the proposed start date can be retained as evidence.
+        self.assertEqual(preview.data['suggested_season']['id'], self.next_season.pk)
+
+    def test_removal_preserves_setup_evidence_set_on_the_same_boundary(self):
+        created = self.client.post('/openfarmplanner/api/beds/', {
+            'name': 'New bed', 'field': self.field.pk, 'length_m': 5, 'width_m': 1,
+        }, format='json', HTTP_X_SEASON_ID=str(self.next_season.pk))
+        self.assertEqual(created.status_code, 201, created.data)
+        bed_id = created.data['id']
+        setup = Version.objects.get(bed_id=bed_id)
+        start = self.next_season.start_date
+
+        def status_at(day):
+            return resolve_geometry(self.project, day, beds=[bed_id]).get('bed', bed_id).status
+
+        preview = self.retire(area_id=bed_id)
+        self.assertTrue(preview.data['can_confirm'], preview.data)
+        confirmed = self.confirm(preview)
+        self.assertEqual(confirmed.status_code, 200, confirmed.data)
+        setup.refresh_from_db()
+        self.assertTrue(setup.superseded)
+        self.assertEqual((setup.effective_from, setup.origin), (start, Version.ORIGIN_NEW_AREA))
+        self.assertEqual(status_at(start - timedelta(days=1)), 'not_yet_available')
+        self.assertEqual(status_at(start), 'retired')
+        undo_url = f"/openfarmplanner/api/history/batch/{confirmed.data['batch_id']}/revert/"
+        undo = self.client.post(undo_url)
+        self.assertEqual(undo.status_code, 200, undo.data)
+        setup.refresh_from_db()
+        self.assertFalse(setup.superseded)
+        self.assertEqual(status_at(start), 'active')
 
     def after(self, year: int) -> Season:
         return self.season(date(year, 10, 1), date(year + 1, 9, 30))

@@ -10,10 +10,13 @@ from farm.models import (
     Crop,
     Field,
     GrowingAreaGeometryVersion,
+    HarvestAllocation,
+    HarvestRecord,
     Location,
     PlantingPlan,
     Project,
     Season,
+    Task,
 )
 from farm.services.growing_area_geometry import resolve_geometry
 from farm.tests.api_base import ProjectApiTestCase
@@ -184,30 +187,80 @@ class RemovalChronologyTest(AreaRemovalTestCase):
         self.assertEqual(self.undo().status_code, 200)
         self.assertTrue(Version.objects.filter(bed_id=self.other.pk).exists())
 
-    def test_a_used_bed_first_recorded_later_explains_and_names_a_later_season(self):
-        self.plan(self.bed, date(NEXT_YEAR - 2, 5, 1), date(NEXT_YEAR - 2, 8, 1))
+    def test_a_late_observation_in_the_same_season_does_not_block_safe_removal(self):
+        plan = self.plan(self.bed, date(NEXT_YEAR - 2, 5, 1), date(NEXT_YEAR - 2, 8, 1))
+        season = Season.objects.create(
+            project=self.project, start_date=date(NEXT_YEAR - 2, 10, 1),
+            end_date=date(NEXT_YEAR - 1, 9, 30),
+        )
+        observed = date(NEXT_YEAR - 2, 11, 6)
+        Version.objects.filter(bed=self.bed).update(effective_from=observed)
         versions_before = list(Version.objects.filter(bed=self.bed).values())
-        preview = self.preview('bed', [self.bed.pk], self.this_season)
+        preview = self.preview('bed', [self.bed.pk], season)
         self.assertEqual(preview.status_code, 200, preview.data)
-        self.assertFalse(preview.data['can_confirm'])
-        self.assertEqual(self.codes(preview), ['geometry_retirement_before_record'])
-        self.assertEqual(preview.data['conflicts'][0]['effective_from'], date.today())
-        self.assertEqual(preview.data['targets'][0]['suggested_season']['id'], self.next_season.pk)
-        self.assertEqual(preview.data['suggested_season']['id'], self.next_season.pk)
+        self.assertTrue(preview.data['can_confirm'], preview.data)
         self.assertEqual(list(Version.objects.filter(bed=self.bed).values()), versions_before)
-
-        later = self.preview('bed', [self.bed.pk], self.next_season)
-        self.assertTrue(later.data['can_confirm'], later.data)
-        self.assertEqual(self.confirm(later).status_code, 200)
-        state = resolve_geometry(self.project, date(NEXT_YEAR, 3, 1), beds=[self.bed.pk])
-        self.assertEqual(state.get('bed', self.bed.pk).status, 'retired')
+        confirmed = self.confirm(preview)
+        self.assertEqual(confirmed.status_code, 200, confirmed.data)
+        preserved = Version.objects.values().get(pk=versions_before[0]['id'])
+        self.assertEqual(preserved, {**versions_before[0], 'superseded': True})
+        for day, expected in (
+            (season.start_date - timedelta(days=1), 'unknown'),
+            (season.start_date, 'retired'), (observed + timedelta(days=1), 'retired'),
+        ):
+            state = resolve_geometry(self.project, day, beds=[self.bed.pk]).get('bed', self.bed.pk)
+            self.assertEqual(state.status, expected)
+        plan.refresh_from_db()
+        self.assertEqual(plan.bed_id, self.bed.pk)
+        self.assertEqual(plan.area_usage_sqm, Decimal('2'))
         self.assertEqual(self.undo().status_code, 200)
         self.assertEqual(list(Version.objects.filter(bed=self.bed).values()), versions_before)
 
-    def test_a_parcel_with_later_recorded_beds_gets_the_same_guidance(self):
+    def test_a_parcel_removal_keeps_its_beds_late_observations(self):
         self.plan(self.bed, date(NEXT_YEAR - 2, 5, 1), date(NEXT_YEAR - 2, 8, 1))
         preview = self.preview('field', [self.field.pk], self.this_season)
-        self.assertEqual(self.codes(preview), ['geometry_retirement_before_record'])
+        self.assertTrue(preview.data['can_confirm'], preview.data)
+        self.assertEqual(self.confirm(preview).status_code, 200)
+        self.assertEqual(Version.objects.filter(
+            bed__in=[self.bed.pk, self.other.pk], superseded=True,
+        ).count(), 2)
+        self.assertEqual(self.undo().status_code, 200)
+        self.assertFalse(Version.objects.filter(
+            bed__in=[self.bed.pk, self.other.pk], superseded=True,
+        ).exists())
+
+    def test_a_recorded_harvest_after_the_planned_interval_protects_the_season(self):
+        plan = self.plan(self.bed, date(NEXT_YEAR - 2, 5, 1), date(NEXT_YEAR - 2, 8, 1))
+        stale = self.preview('field', [self.field.pk], self.this_season)
+        self.assertTrue(stale.data['can_confirm'], stale.data)
+        harvest = HarvestRecord.objects.create(
+            project=self.project, crop=self.crop_, date=date.today(),
+            quantity=Decimal('2'), unit='kg',
+        )
+        HarvestAllocation.objects.create(
+            project=self.project, planting_plan=plan, harvest=harvest, quantity=Decimal('2'),
+        )
+        preview = self.preview('field', [self.field.pk], self.this_season)
+        self.assertEqual(self.codes(preview), ['geometry_retirement_recorded_use'])
+        self.assertEqual(preview.data['suggested_season']['id'], self.next_season.pk)
+        self.assertIsNone(preview.data['token'])
+        rejected = self.confirm(stale)
+        self.assertEqual(rejected.status_code, 409, rejected.data)
+        self.assertEqual(rejected.data['code'], 'geometry_preview_stale')
+        self.assertFalse(Version.objects.filter(superseded=True).exists())
+        self.assertEqual(HarvestAllocation.objects.get(harvest=harvest).planting_plan_id, plan.pk)
+
+    def test_a_completed_parcel_task_also_protects_the_season(self):
+        task = Task.objects.create(
+            project=self.project, field=self.field, title='Hoeing completed',
+            due_date=self.this_season.start_date - timedelta(days=1), status='pending',
+        )
+        before = self.preview('field', [self.field.pk], self.this_season)
+        self.assertTrue(before.data['can_confirm'], before.data)
+        task.status = 'completed'
+        task.save(update_fields=['status', 'updated_at'])
+        preview = self.preview('field', [self.field.pk], self.this_season)
+        self.assertEqual(self.codes(preview), ['geometry_retirement_recorded_use'])
         self.assertEqual(preview.data['suggested_season']['id'], self.next_season.pk)
 
     def test_a_continuing_plan_moves_the_suggestion_past_it(self):
@@ -217,10 +270,7 @@ class RemovalChronologyTest(AreaRemovalTestCase):
         )
         self.plan(self.bed, date(NEXT_YEAR, 4, 1), date(NEXT_YEAR, 7, 1))
         preview = self.preview('bed', [self.bed.pk], self.this_season)
-        self.assertEqual(
-            sorted(self.codes(preview)),
-            ['geometry_retirement_before_record', 'geometry_retirement_plans'],
-        )
+        self.assertEqual(self.codes(preview), ['geometry_retirement_plans'])
         self.assertEqual(preview.data['suggested_season']['id'], after_next.pk)
 
     def test_no_suggestion_without_a_valid_later_season(self):

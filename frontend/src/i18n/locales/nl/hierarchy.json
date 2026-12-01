@@ -497,6 +497,7 @@
     "suggestedSeason": "Mogelijk vanaf seizoen {{season}} ({{date}}).",
     "useSuggestedSeason": "Seizoen {{season}} kiezen",
     "findings": {
+      "geometry_retirement_recorded_use": "Er zijn werkzaamheden vastgelegd in dit seizoen of later.",
       "geometry_retirement_plans_one": "{{formatted}} teelt loopt door in dit seizoen of later. Verplaats of verwijder die eerst.",
       "geometry_retirement_plans_other": "{{formatted}} teelten lopen door in dit seizoen of later. Verplaats of verwijder die eerst.",
       "geometry_retirement_later_versions": "Vanaf {{date}} zijn al andere maten vastgelegd. Kies een later seizoen.",

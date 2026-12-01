@@ -524,6 +524,7 @@
     "suggestedSeason": "Possível a partir da época {{season}} ({{date}}).",
     "useSuggestedSeason": "Escolher a época {{season}}",
     "findings": {
+      "geometry_retirement_recorded_use": "Há trabalhos registados nesta época ou depois.",
       "geometry_retirement_plans_one": "{{formatted}} série estende-se a esta época ou mais tarde. Mova-a ou elimine-a primeiro.",
       "geometry_retirement_plans_many": "{{formatted}} séries estendem-se a esta época ou mais tarde. Mova-as ou elimine-as primeiro.",
       "geometry_retirement_plans_other": "{{formatted}} séries estendem-se a esta época ou mais tarde. Mova-as ou elimine-as primeiro.",

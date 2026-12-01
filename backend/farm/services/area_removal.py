@@ -55,6 +55,7 @@ from farm.services.geometry_changes import (
     _sync_mirror_after,
     area_is_used,
     proposed_base,
+    restore_superseded_setup,
     suggest_retirement_season,
 )
 from farm.services.growing_area_geometry import AREA_MODELS, AreaKind
@@ -336,11 +337,15 @@ def confirm_area_removal(
                 'geometry_request_changed', 'This request ID belongs to another change.',
             ) from exc
         retired: list[int] = []
+        replaced_setup: list[int] = []
         deleted_versions: list[str] = []
         with revision_batch(batch):
             for item in items:
                 if item.outcome == OUTCOME_RETIRE:
                     retired += [version.pk for version in _retire(item.retirement)]
+                    replaced_setup += [
+                        setup.pk for setup in item.retirement.replaced_setup.values()
+                    ]
                     changed = _sync_mirror_after(item.area, item.kind, actor_label=actor_label)
                     _record(project, item.area, changed, actor_label=actor_label, batch=batch)
                 else:
@@ -355,6 +360,7 @@ def confirm_area_removal(
             'count': len(items),
             'season_label': season.label if season else '',
             'version_ids': retired,
+            '_superseded_setup_ids': replaced_setup,
             '_deleted_versions': deleted_versions,
             '_request_hash': _request_hash(token),
         }
@@ -378,6 +384,7 @@ def undo_area_removal(project: Project, batch: BatchOperation, *, actor_label: s
             raise GeometryChangeConflict('geometry_undo_done', 'This removal was already undone.')
         retired = _checked_retirements(project, batch)
         Version.objects.filter(pk__in=context['version_ids']).delete()
+        restore_superseded_setup(project, batch)
         deletions = batch.revisions.filter(action=EntityRevision.ACTION_DELETED)
         if deletions.exists():
             # Recreates the deleted rows with their IDs and layouts.
