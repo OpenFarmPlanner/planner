@@ -402,6 +402,7 @@ const BATCH_OPERATION_BASE_KEYS: Record<string, string> = {
   individual_placement: 'history.batch.individualPlacement',
   individual_removal: 'history.batch.individualRemoval',
   geometry_change: 'history.batch.geometryChange',
+  crop_layout_change: 'history.batch.cropLayoutChange',
 };
 
 const BATCH_COUNT_KEYS: Record<string, string> = {

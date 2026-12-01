@@ -1,9 +1,15 @@
 import type { PlantLayout, PlantingPlan } from '../api/types';
 import { generateRows, type RowDirection } from './plantLayouts';
 
-export function canPlaceCropLayout(plan: PlantingPlan, seasonId: number | undefined): plan is PlantingPlan & { id: number } {
+export type EditableCropLayoutPlan = PlantingPlan & { id: number; updated_at: string; layout_location_id: number };
+
+export function canModifyCropLayout(plan: PlantingPlan, seasonId: number | undefined): plan is EditableCropLayoutPlan {
   return typeof plan.id === 'number' && Boolean(plan.layout_location_id && plan.updated_at)
-    && Boolean(seasonId) && plan.season === seasonId && !plan.carried_over && !plan.layout
+    && Boolean(seasonId) && plan.season === seasonId && !plan.carried_over;
+}
+
+export function canPlaceCropLayout(plan: PlantingPlan, seasonId: number | undefined): plan is EditableCropLayoutPlan {
+  return canModifyCropLayout(plan, seasonId) && !plan.layout
     && (!plan.row_count || Boolean(plan.layout_spacing));
 }
 

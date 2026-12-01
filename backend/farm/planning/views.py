@@ -44,6 +44,7 @@ from farm.models import (
     Season,
     Task,
 )
+from farm.planning.crop_layout_writes import LAYOUT_FIELDS, commit_crop_layout
 from farm.planning.individual_graphic_writes import (
     GraphicMoveRequestSerializer,
     GraphicPlacementRequestSerializer,
@@ -79,6 +80,7 @@ from farm.services.crop_display import format_crop_label
 from farm.services.crop_inheritance import (
     GeneralCropIndex,
     build_general_crop_index,
+    lock_crop_project,
     resolve_crop_field,
 )
 from farm.services.crop_rotation import RotationService, suggest_beds
@@ -672,13 +674,14 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
     @action(detail=True, methods=['post'], url_path='layout-placement')
     @transaction.atomic
     def layout_placement(self, request, pk: str | None = None) -> Response:
-        """Preview and attach a footprint to this exact existing plan (#1582)."""
+        """Preview and change the footprint of this exact existing plan (#1582)."""
         payload = CropLayoutPlacementSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         data = payload.validated_data
+        lock_crop_project(request.active_project.pk)
         self._lock_plan()
         plan = self.get_object()
-        if plan.updated_at != data['expected_updated_at'] or plan.layout:
+        if plan.updated_at != data['expected_updated_at']:
             return api_error_response(
                 code='layout_preview_stale',
                 detail='The plan changed. Reload it and review the placement.',
@@ -696,14 +699,17 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
                 detail='This plan cannot be placed in Graphic.',
                 status_code=status.HTTP_409_CONFLICT,
             )
-        if data['layout']['kind'] != ('rows' if plan.row_count else 'area'):
+        layout = data['layout']
+        if layout is None and not plan.layout:
+            raise serializers.ValidationError({'layout': 'This plan has no graphical placement.'})
+        if layout is not None and layout['kind'] != ('rows' if plan.row_count else 'area'):
             raise serializers.ValidationError({
                 'layout': 'Place the existing area or rows representation.',
             })
         serializer.is_valid(raise_exception=True)
         values = {
             name: value for name, value in serializer.validated_data.items()
-            if name in {'layout', 'area_usage_sqm', 'row_count', 'row_length_m'}
+            if name in LAYOUT_FIELDS and value != getattr(plan, name)
         }
         proposed = copy(plan)
         for name, value in values.items():
@@ -732,11 +738,8 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
                 detail='The allocation changed. Reload it and review the placement.',
                 status_code=status.HTTP_409_CONFLICT,
             )
-        previous = _serialize_instance(plan)
-        proposed.updated_by = request.user
-        proposed.save(update_fields=[*values, 'updated_by', 'updated_at'])
-        self.record_revision(proposed, EntityRevision.ACTION_UPDATED, previous_snapshot=previous)
-        return Response(self.get_serializer(proposed).data)
+        batch_id = commit_crop_layout(self, plan, proposed, values) if values else None
+        return Response({**self.get_serializer(proposed).data, 'undo_batch_id': batch_id})
 
     @action(detail=True, methods=['patch'], url_path='individual-placement')
     @transaction.atomic

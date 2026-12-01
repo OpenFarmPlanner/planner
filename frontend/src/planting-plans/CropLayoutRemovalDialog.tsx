@@ -1,0 +1,49 @@
+import { useId, useState } from 'react';
+import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Typography } from '@mui/material';
+import { plantingPlanAPI } from '../api/api';
+import { extractApiErrorMessage } from '../api/errors';
+import { formatCropDisplayName } from '../crops/cropDisplay';
+import { useTranslation } from '../i18n';
+import type { EditableCropLayoutPlan } from './cropLayoutPlacement';
+
+export function CropLayoutRemovalDialog({ plan, onCancel, onRemoved }: {
+  plan: EditableCropLayoutPlan;
+  onCancel: () => void;
+  onRemoved: (batchId: number | null, message: string) => void;
+}) {
+  const { t } = useTranslation(['fields', 'common']);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string>();
+  const titleId = useId();
+  const descriptionId = useId();
+  const name = formatCropDisplayName(plan);
+  const remove = async () => {
+    setSaving(true);
+    setError(undefined);
+    try {
+      const { id, updated_at } = plan;
+      const preview = await plantingPlanAPI.previewCropLayoutPlacement(id, null, updated_at);
+      const result = await plantingPlanAPI.saveCropLayoutPlacement(id, null, updated_at, preview.data.after);
+      onRemoved(result.data.undo_batch_id, t('graphical.cropLayout.removed', { name }));
+    } catch (failure) {
+      setError(extractApiErrorMessage(failure, t, t('graphical.cropLayout.saveError')));
+      setSaving(false);
+    }
+  };
+  return (
+    <Dialog open aria-labelledby={titleId} aria-describedby={descriptionId}
+      onClose={saving ? undefined : onCancel}>
+      <DialogTitle id={titleId}>{t('graphical.cropLayout.remove')}</DialogTitle>
+      <DialogContent>
+        <Typography id={descriptionId}>{t('graphical.cropLayout.confirmRemove', { name })}</Typography>
+        {error && <Alert severity="error" sx={{ mt: 1 }}>{error}</Alert>}
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onCancel} disabled={saving} autoFocus>{t('common:actions.cancel')}</Button>
+        <Button disabled={saving} variant="contained" color="warning" onClick={() => { void remove(); }}>
+          {t('graphical.cropLayout.remove')}
+        </Button>
+      </DialogActions>
+    </Dialog>
+  );
+}

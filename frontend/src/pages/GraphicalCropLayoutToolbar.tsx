@@ -165,7 +165,9 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
       </DialogContent>
       <DialogActions>
         <Button onClick={onDismissConfirmation} autoFocus>{t('common:actions.cancel')}</Button>
-        <Button onClick={onConfirm} variant="contained" disabled={saving}>{t('fields:graphical.cropLayout.place')}</Button>
+        <Button onClick={onConfirm} variant="contained" disabled={saving}>
+          {edit.placingExisting ? t('fields:graphical.cropLayout.place') : t('common:actions.save')}
+        </Button>
       </DialogActions>
     </Dialog>}
   </>;

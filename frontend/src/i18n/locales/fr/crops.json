@@ -643,6 +643,7 @@
       "countUpdated_many": "{{count}} séries mises à jour",
       "reverted": "Restauré : {{what}}",
       "undo": "Annuler cette action",
+      "cropLayoutChange": "Disposition graphique de plantation modifiée",
       "geometryChange": "Dimensions de {{name}} modifiées",
       "areaRetirement": "Désaffectation de {{name}} à partir de la saison {{season}}",
       "areaRemoval": "{{name}} retirée",

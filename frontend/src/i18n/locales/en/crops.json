@@ -628,6 +628,7 @@
       "countUpdated_other": "{{count}} planting plans updated",
       "reverted": "Restored: {{what}}",
       "undo": "Undo this action",
+      "cropLayoutChange": "Graphical planting layout changed",
       "geometryChange": "Measurements of {{name}} changed",
       "areaRetirement": "{{name}} retired from season {{season}}",
       "areaRemoval": "{{name}} removed",

@@ -294,6 +294,8 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   await expect(toolbar.getByRole('button', { name: 'Speichern' })).toBeDisabled();
   await toolbar.getByRole('textbox', { name: 'Abstand längs (m)' }).fill('1');
   await toolbar.getByRole('button', { name: 'Speichern' }).click();
+  const allocation = page.getByRole('dialog', { name: 'Geänderte Anbauwerte bestätigen' });
+  await allocation.getByRole('button', { name: 'Speichern' }).click();
   await expect(page.getByText('Anordnung von „Reihenmöhre“ gespeichert.')).toBeVisible();
   await expect(toolbar).toBeHidden();
   const saved = await apiRequest<{ plants_count: number; layout: { y_m: string; length_m: string } }>(
@@ -326,6 +328,7 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   await expect(direction).toHaveValue('along_length');
   await direction.selectOption('across_width');
   await toolbar.getByRole('button', { name: 'Speichern' }).click();
+  await allocation.getByRole('button', { name: 'Speichern' }).click();
   await expect(toolbar).toBeHidden();
   const rotated = await apiRequest<{ plants_count: number; layout: { direction: string } }>(
     page, 'GET', `/planting-plans/${plan.id}/`,
@@ -333,14 +336,30 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   expect(rotated).toMatchObject({ plants_count: 180, layout: { direction: 'across_width' } });
 
   await clickRegion();
-  await toolbar.getByRole('button', { name: 'Platzierung entfernen' }).click();
-  await expect(page.getByText('Platzierung von „Reihenmöhre“ entfernt. Fläche und Reihen bleiben.')).toBeVisible();
+  const removeName = 'Grafische Platzierung entfernen';
+  const removal = page.getByRole('dialog', { name: removeName });
+  await toolbar.getByRole('button', { name: removeName }).click();
+  await removal.getByRole('button', { name: 'Abbrechen' }).click();
+  await expect(toolbar).toBeVisible();
+  await toolbar.getByRole('button', { name: removeName }).click();
+  await removal.getByRole('button', { name: removeName }).click();
+  const toast = page.getByRole('alert').filter({ hasText: 'Platzierung von „Reihenmöhre“ entfernt.' });
+  await expect(toast).toBeVisible();
   await expect.poll(async () => (await shapes(page, `crop-layout-region-${plan.id}`)).length).toBe(0);
   const removed = await apiRequest<{ plants_count: number; layout: object | null }>(
     page, 'GET', `/planting-plans/${plan.id}/`,
   );
   expect(removed.plants_count).toBe(180);
   expect(removed.layout ?? {}).toEqual({});
+  await toast.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect.poll(async () => (await shapes(page, `crop-layout-region-${plan.id}`)).length).toBe(1);
+
+  await page.goto(`/app/planting-plans/${plan.id}`);
+  await page.getByRole('button', { name: removeName }).click();
+  await removal.getByRole('button', { name: removeName }).click();
+  await expect(page.getByRole('link', { name: 'Grafisch platzieren', exact: true })).toBeVisible();
+  await toast.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect(page.getByRole('button', { name: removeName })).toBeVisible();
 });
 
 test('temporarily shows planting details for a layout opened from the bed menu', async ({ page, request }) => {
@@ -393,11 +412,11 @@ test('temporarily shows planting details for a layout opened from the bed menu',
   await expect(date).toHaveAccessibleName(new RegExp(`31\\.12\\.${year}`));
   await expect.poll(async () => (await shapes(page, `crop-layout-row-${plan.id}`)).length).toBe(4);
 
-  const planPath = `**/api/planting-plans/${plan.id}/`;
-  await page.route(planPath, route => route.request().method() === 'PATCH'
+  const planPath = `**/api/planting-plans/${plan.id}/layout-placement/`;
+  await page.route(planPath, route => route.request().method() === 'POST'
     ? route.fulfill({ status: 400, json: {} }) : route.fallback());
-  const failedSave = page.waitForResponse(response => response.url().endsWith(`/api/planting-plans/${plan.id}/`)
-    && response.request().method() === 'PATCH');
+  const failedSave = page.waitForResponse(response => response.url().endsWith(`/api/planting-plans/${plan.id}/layout-placement/`)
+    && response.request().method() === 'POST');
   await length.fill('2');
   await length.press('Enter');
   expect((await failedSave).status()).toBe(400);
@@ -406,6 +425,8 @@ test('temporarily shows planting details for a layout opened from the bed menu',
   await expect(length).toHaveValue('2');
   await page.unroute(planPath);
   await length.press('Enter');
+  await page.getByRole('dialog', { name: 'Geänderte Anbauwerte bestätigen' })
+    .getByRole('button', { name: 'Speichern' }).click();
   await expect(page.getByText('Anordnung von „Reihenmöhre“ gespeichert.')).toBeVisible();
   await expectGraphicDisplayMode(page, 'Kulturen');
   await expect(date).toHaveAccessibleName(browsingDate);

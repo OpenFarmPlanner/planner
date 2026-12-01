@@ -155,7 +155,7 @@ class CropLayoutAllocationSerializer(serializers.Serializer):
 
 
 class CropLayoutPlacementSerializer(serializers.Serializer):
-    layout = PlantLayoutSerializer()
+    layout = PlantLayoutSerializer(allow_null=True)
     expected_updated_at = serializers.DateTimeField()
     confirmed_allocation = CropLayoutAllocationSerializer(required=False)
 

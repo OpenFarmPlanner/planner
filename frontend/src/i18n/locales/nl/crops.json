@@ -628,6 +628,7 @@
       "countUpdated_other": "{{count}} teelten bijgewerkt",
       "reverted": "Hersteld: {{what}}",
       "undo": "Deze actie ongedaan maken",
+      "cropLayoutChange": "Grafisch plantpatroon gewijzigd",
       "geometryChange": "Maten van {{name}} gewijzigd",
       "areaRetirement": "{{name}} buiten gebruik vanaf seizoen {{season}}",
       "areaRemoval": "{{name}} verwijderd",
