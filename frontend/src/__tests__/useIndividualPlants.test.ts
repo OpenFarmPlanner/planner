@@ -83,7 +83,7 @@ describe('useIndividualPlants position drafts', () => {
 
     act(() => result.current.startDraft({ kind: 'field', id: 11 }, result.current.plans[0]));
     act(() => result.current.changeStem('b', { x_m: 4, y_m: 5 }));
-    let save: Promise<void> = Promise.resolve();
+    let save: Promise<unknown> = Promise.resolve();
     act(() => { save = result.current.save(); });
     rerender({ location: 6 });
     await waitFor(() => expect(result.current.plans).toHaveLength(0));

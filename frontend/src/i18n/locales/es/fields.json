@@ -336,6 +336,7 @@
     "appendPlan": "Plan de cultivo n.º {{id}} · {{date}}",
     "appendPreviewFailed": "No se pudieron cargar los planes de cultivo compatibles.",
     "appendChanged": "Los planes de cultivo compatibles han cambiado. Vuelve a cargar y revisa las opciones.",
+    "placementSaved": "Ubicación de las plantas guardada.",
     "geometryUnknown": "Faltan las dimensiones medidas de esta área de cultivo.",
     "outsideLocation": "Coloca la planta dentro del límite de la ubicación.",
     "parentAmbiguous": "Este punto está en áreas de cultivo superpuestas. Elige una posición inequívoca.",

@@ -262,14 +262,15 @@ export function useIndividualPlants(
         updateSavingDraft({ error: 'geometryChanged', saving: false });
         return;
       }
-      const saved = scene && positions.length ? (await plantingPlanAPI.saveGraphicPlacement(
+      const placement = scene && positions.length ? (await plantingPlanAPI.saveGraphicPlacement(
         draft.planId ? {
           request_id: draft.requestId, scene, points: positions,
           estimated_canopy_diameter_m: draft.canopy, plan: draft.planId,
           placement_updated_at: draft.expectedUpdatedAt, existing_positions: data.individual_positions,
           individual_count: draft.count,
         } : { ...newGraphicPlacementInput(draft, scene), append_choices: appendChoices },
-      )).data.plans : [await saveLegacy()];
+      )).data : { plans: [await saveLegacy()] };
+      const saved = placement.plans;
       setResult(value => value?.key === key && loadGeneration.current === generation ? {
         ...value, plans: [...value.plans.filter(item => !saved.some(plan => item.id === plan.id)), ...saved],
       } : value);
@@ -279,6 +280,7 @@ export function useIndividualPlants(
         parent: plan ? planPlacementParent(plan) : null,
         selectedKey: plan?.individual_positions?.[0]?.id ?? null,
       });
+      return placement.undo_batch_id;
     } catch (error) {
       updateSavingDraft({ saving: false, error: saveError(error) });
     } finally {

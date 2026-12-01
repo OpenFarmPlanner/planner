@@ -13,6 +13,7 @@ from farm.history.records import (
     record_entity_revision,
     revision_batch,
     start_batch_operation,
+    unchanged_batch_revision,
 )
 from farm.models import BatchOperation, EntityRevision, PlantingPlan, Project
 from farm.services.crop_inheritance import lock_crop_project
@@ -163,15 +164,8 @@ def _before_removal(
     plan: PlantingPlan, batch: BatchOperation,
 ) -> tuple[list[dict], int | None] | None:
     """Require the removal to still be the plan's latest state."""
-    revisions = EntityRevision.objects.filter(
-        project_id=plan.project_id, entity_type='planting_plan', object_id=plan.pk,
-    )
-    after = revisions.order_by('-id').first()
-    if (
-        after is None
-        or after.batch_operation_id != batch.pk
-        or after.snapshot != _serialize_instance(plan)
-    ):
+    after = unchanged_batch_revision(plan, batch)
+    if after is None:
         return None
     versions = batch.context.get('_versions')
     key = str(plan.pk)
@@ -190,7 +184,9 @@ def _before_removal(
         return positions, previous['individual_count']
 
     # Older batches kept only their revisions. Require a removal-only change.
-    prior = revisions.filter(id__lt=after.id).order_by('-id').first()
+    prior = EntityRevision.objects.filter(
+        project_id=plan.project_id, entity_type='planting_plan', object_id=plan.pk, id__lt=after.id,
+    ).order_by('-id').first()
     if prior is None or prior.action == EntityRevision.ACTION_DELETED:
         return None
     fields = {'individual_positions', 'individual_count', 'updated_at', 'updated_by_id'}

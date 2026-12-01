@@ -120,11 +120,13 @@ export function ProjectHistoryDialog({
     const isImport = entry.batch_operation_type === 'crop_import';
     const action = entryAction(entry);
     const hideRevert = entry.batch_operation_type === 'crop_bulk_undelete'
-      || ((entry.batch_operation_type === 'crop_bulk_delete' || entry.batch_operation_type === 'individual_removal')
-        && entry.batch_context?.is_reverted)
+      || ((entry.batch_operation_type === 'crop_bulk_delete' || entry.batch_operation_type === 'individual_removal'
+        || entry.batch_operation_type === 'individual_placement') && entry.batch_context?.is_reverted)
       || (entry.batch_operation_type === 'batch_reverted'
         && (entry.batch_context?.reverted_operation_type === 'crop_import'
-          || entry.batch_context?.reverted_operation_type === 'individual_removal'));
+          || entry.batch_context?.reverted_operation_type === 'individual_removal'
+          || (entry.batch_context?.reverted_operation_type === 'individual_placement'
+            && Boolean(entry.batch_context?.reverted_batch_id))));
     const menuButton = hideRevert ? null : (
         <IconButton aria-label={isImport ? tCrops('history.import.actions') : t('globalMenu.moreActions')}
           sx={{ minWidth: { xs: 48, sm: 40 }, minHeight: { xs: 48, sm: 40 } }}

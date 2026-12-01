@@ -141,6 +141,10 @@ test('previews adding fresh stems to a compatible plan while preserving its pend
   const chosen = await saveStemDraft(page, 'graphic-placement');
   const { plans: [matched] } = await chosen.json() as { plans: Plan[] };
   expect(matched).toMatchObject({ id: created.id, plants_count: 2 });
+  const placementToast = page.getByRole('alert').filter({ hasText: 'Pflanzenplatzierung gespeichert.' });
+  await placementToast.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect.poll(async () => (await individualPlans(page, site.id)).find(item => item.id === created.id)?.plants_count)
+    .toBe(1);
   await page.reload();
   const after = await individualPlans(page, site.id);
   expect(after).toHaveLength(2);

@@ -15,6 +15,7 @@ from farm.models import (
     Project,
     ProjectMembership,
     Season,
+    Task,
 )
 from farm.services.bed_capacity import calculate_bed_capacity
 from farm.services.harvests import eligible_harvest_plans
@@ -166,6 +167,68 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
             self.assertEqual(created['bed'], self.bed.pk)
         self.assertEqual(PlantingPlan.objects.filter(project=self.project).count(), 2)
         self.assertEqual(BatchOperation.objects.filter(request_id=data['request_id']).count(), 1)
+
+    @patch('farm.planning.individual_append.localdate', return_value=date(2026, 5, 15))
+    def test_undo_restores_a_mixed_placement_and_removes_its_new_plan_tasks(self, _today):
+        plan = self.create_plan(individual_count=5).json()
+        data = self.append_data(
+            self.graphic_point(self.field, 7, 7), self.graphic_point(self.bed, 2, 3),
+        )
+        field, bed = self.append_preview(data)
+        data['append_choices'] = [
+            {'parent': group['parent'], 'match_token': group['match_token'], 'plan': selected}
+            for group, selected in ((field, plan['id']), (bed, None))
+        ]
+        saved = self.client.post(f'{URL}graphic-placement/', data, format='json')
+        self.assertEqual(saved.status_code, 200, saved.data)
+        created = saved.json()['plans'][1]
+        generated = list(
+            Task.objects.filter(planting_plan_id=created['id']).values_list('pk', flat=True)
+        )
+        self.assertTrue(generated)
+        receipt = saved.json()['undo_batch_id']
+        undo_url = f'{HISTORY_BATCH_URL}{receipt}/revert/'
+        undone = self.client.post(undo_url)
+        self.assertEqual(undone.status_code, 200, undone.data)
+        current = self.client.get(f"{URL}{plan['id']}/").json()
+        self.assertEqual(current['individual_positions'], plan['individual_positions'])
+        self.assertEqual(current['individual_count'], 5)
+        self.assertEqual(current['pending_plants_count'], plan['pending_plants_count'])
+        self.assertFalse(PlantingPlan.objects.filter(pk=created['id']).exists())
+        self.assertFalse(Task.objects.filter(pk__in=generated).exists())
+
+        repeat = self.client.post(undo_url)
+        self.assertEqual(repeat.status_code, 409)
+        self.assertEqual(repeat.data['code'], 'individual_placement_undo_done')
+        replay = self.client.post(f'{URL}graphic-placement/', data, format='json')
+        self.assertEqual(replay.status_code, 409, replay.data)
+        self.assertEqual(PlantingPlan.objects.filter(project=self.project).count(), 1)
+
+    @patch('farm.planning.individual_append.localdate', return_value=date(2026, 5, 15))
+    def test_placement_undo_preserves_later_task_edits_and_the_entire_batch(self, _today):
+        plan = self.create_plan(individual_count=5).json()
+        data = self.append_data(
+            self.graphic_point(self.field, 7, 7), self.graphic_point(self.bed, 2, 3),
+        )
+        field, bed = self.append_preview(data)
+        data['append_choices'] = [
+            {'parent': group['parent'], 'match_token': group['match_token'], 'plan': selected}
+            for group, selected in ((field, plan['id']), (bed, None))
+        ]
+        saved = self.client.post(f'{URL}graphic-placement/', data, format='json')
+        self.assertEqual(saved.status_code, 200, saved.data)
+        created = saved.json()['plans'][1]
+        task = Task.objects.filter(planting_plan_id=created['id']).first()
+        self.assertIsNotNone(task)
+        Task.objects.filter(pk=task.pk).update(title='Updated after placement')
+        receipt = saved.json()['undo_batch_id']
+        response = self.client.post(f'{HISTORY_BATCH_URL}{receipt}/revert/')
+        self.assertEqual(response.status_code, 409, response.data)
+        self.assertEqual(response.data['code'], 'individual_placement_undo_changed')
+        self.assertEqual(PlantingPlan.objects.get(pk=plan['id']).individual_count, 6)
+        self.assertEqual(PlantingPlan.objects.filter(project=self.project).count(), 2)
+        task.refresh_from_db()
+        self.assertEqual(task.title, 'Updated after placement')
 
     @patch('farm.planning.individual_append.localdate', return_value=date(2026, 5, 15))
     def test_graphic_rejects_stale_append_instead_of_creating_any_of_the_groups(self, _today):
