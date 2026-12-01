@@ -403,9 +403,10 @@ test('selects the deepest object, keeps the native blank-canvas menu and support
   await expect(hint).toHaveCount(0);
 
   const center = await at(`bed-rect-${bed.id}`);
-  const scale = (await activeCamera(page)).scale;
+  const beforeDoubleClick = await activeCamera(page);
   await page.mouse.dblclick(center.x, center.y);
-  await expect.poll(async () => (await activeCamera(page)).scale).toBeGreaterThan(scale);
+  expect(await activeCamera(page)).toEqual(beforeDoubleClick);
+  await page.keyboard.press('Escape');
   await expect(preview).toHaveCount(0);
   await expect(page).toHaveURL(/fields-beds$/);
   await selectGraphicDisplay(page, 'Aufgaben');
