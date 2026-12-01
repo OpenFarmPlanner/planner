@@ -222,6 +222,7 @@ export default function GraphicalFields({
   fullscreenWorkspaceControls,
   onFullscreenChange,
   onCropDraftChange,
+  onDimensionDraftChange,
   onTemporaryPlantingDetailsChange,
   individualSeason,
   canEditIndividualPlants = false,
@@ -311,6 +312,12 @@ export default function GraphicalFields({
   // The length and width of an existing area being edited (#1636), previewed until saved.
   const [dimensionEdit, setDimensionEdit] = useState<DimensionEdit | null>(null);
   const [dimensionSaving, setDimensionSaving] = useState(false);
+  const dimensionDraftStatus = dimensionSaving ? 'saving'
+    : dimensionEdit && dimensionEditChanged(dimensionEdit) ? 'dirty' : 'clean';
+  useEffect(() => {
+    onDimensionDraftChange?.(dimensionDraftStatus);
+  }, [dimensionDraftStatus, onDimensionDraftChange]);
+  useEffect(() => () => onDimensionDraftChange?.('clean'), [onDimensionDraftChange]);
   const typingStep = useRef(false);
   const resizeStart = useRef<DimensionSnapshot | null>(null);
   // Drawing a parcel or bed (#1635): a rectangle between two corners opens the draft form.

@@ -99,6 +99,11 @@ test('resizes a parcel with edge handles, keeps its beds and saves with the new 
   await dragHandle(page, 'top-center', 0, -1);
   await expectMeters(width, 11);
   const savedWidth = Number((await width.inputValue()).replace(',', '.'));
+  await page.getByRole('button', { name: 'Liste', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Änderungen verwerfen?' })
+    .getByRole('button', { name: 'Weiter bearbeiten' }).click();
+  await expectMeters(width, savedWidth);
+  expect(await apiRequest(page, 'GET', `/fields/${field.id}/`)).toMatchObject({ length_m: 20, width_m: 10 });
   // Only the parcel grows; its bed keeps its size.
   const bedAfter = (await shapeBox(page, `bed-rect-${bed.id}`))!;
   expect(Math.abs(bedAfter.width - bedBefore.width)).toBeLessThan(1);
@@ -288,6 +293,22 @@ test('keeps every measurement visible on narrow screens and in fullscreen', asyn
         expect(textBounds.bottom).toBeLessThanOrEqual(canvasBounds.y + 1);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(profile.width);
         await page.screenshot({ path: testInfo.outputPath(`${profile.language}-${profile.width}-${mode}.png`), animations: 'disabled' });
+        if (profile.width === 320) {
+          await length.fill('19,5');
+          if (mode === 'fullscreen') {
+            await toolbar.getByRole('button', { name: profile.cancel }).focus();
+            await page.keyboard.press('l');
+          } else {
+            await page.getByRole('button', { name: 'Liste', exact: true }).click();
+          }
+          const discard = page.getByRole('dialog', { name: 'Änderungen verwerfen?' });
+          await expect(discard).toBeVisible();
+          if (mode === 'fullscreen') {
+            expect(await discard.evaluate(element => document.fullscreenElement?.contains(element))).toBe(true);
+          }
+          await discard.getByRole('button', { name: 'Weiter bearbeiten' }).click();
+          await expect(length).toHaveValue('19,5');
+        }
         await toolbar.getByRole('button', { name: profile.cancel }).click();
         await expect(toolbar).toHaveCount(0);
       };

@@ -475,3 +475,8 @@ Set the length to 17.5 m in the first and only the width to 14.5 m in the
 second. Save the first tab, then try saving the second. It keeps the proposed
 width and offers **Aktuelle Maße prüfen**. The saved parcel is still 17.5 m
 × 15 m. Review the saved dimensions and save again to get 17.5 m × 14.5 m.
+
+To check leaving an unsaved draft, enter a new length and click **Liste**, or
+press **L** while focus is outside a text input. **Weiter bearbeiten** returns
+to the draft and keeps the value. **Verwerfen** opens List and the saved
+dimensions remain in place. Reopen Graphic to start from those measurements.
