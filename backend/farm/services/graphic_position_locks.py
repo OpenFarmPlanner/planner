@@ -52,8 +52,8 @@ def require_unlocked_positions(location_id, targets):
 
 
 def require_unlocked_crop_layout_edit(plan, layout):
-    if plan.layout and layout:
-        require_unlocked_positions(plan.growing_area_location.pk, [f'layout:{plan.pk}'])
+    if plan.layout and layout and (location := plan.growing_area_location):
+        require_unlocked_positions(location.pk, [f'layout:{plan.pk}'])
 
 
 def require_unlocked_stem_edits(plan, positions, *, reparented=()):

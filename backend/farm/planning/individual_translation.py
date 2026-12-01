@@ -124,9 +124,8 @@ def translate_individual_stems(project, plan, data, *, user, actor_label):
         raise PlacementConflict()
     submitted = data.get('scene')
     parent, scene, area = _position_frame(project, plan, submitted)
-    require_unlocked_positions(
-        plan.growing_area_location.pk, [f'plant:{stem}' for stem in selected],
-    )
+    if location := plan.growing_area_location:
+        require_unlocked_positions(location.pk, [f'plant:{stem}' for stem in selected])
     dx, dy = data['dx_m'], data['dy_m']
     if area is not None and area.across:
         dx, dy = dy, -dx
