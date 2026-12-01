@@ -646,6 +646,8 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
     page, 'GET', `/planting-plans/${plan.id}/`,
   );
   expect(rotated).toMatchObject({ plants_count: 180, layout: { direction: 'across_width' } });
+  await setLock('Position sperren');
+  await page.keyboard.press('Escape');
 
   const removeName = 'Grafische Platzierung entfernen';
   const removal = page.getByRole('dialog', { name: removeName });
@@ -670,8 +672,14 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   );
   expect(removed.plants_count).toBe(180);
   expect(removed.layout ?? {}).toEqual({});
+  const { position_locks: locks } = await apiRequest<{ position_locks: string[] }>(
+    page, 'GET', `/locations/${location.id}/layouts/`,
+  );
+  expect(locks).toEqual([]);
   await toast.getByRole('button', { name: 'Rückgängig', exact: true }).click();
   await expect.poll(async () => (await shapes(page, `crop-layout-region-${plan.id}`)).length).toBe(1);
+  await clickRegion();
+  await expect(editLayout).toBeVisible();
 
   await page.goto(`/app/planting-plans/${plan.id}`);
   await page.getByRole('button', { name: removeName }).click();

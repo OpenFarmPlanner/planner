@@ -63,6 +63,13 @@ def require_unlocked_crop_layout_edit(plan, layout):
         require_unlocked_positions(location.pk, [f'layout:{plan.pk}'])
 
 
+def clear_crop_layout_lock_on_placement_change(plan, before_layout):
+    if bool(before_layout) != bool(plan.layout):
+        GraphicPositionLock.objects.filter(
+            location__project_id=plan.project_id, target=f'layout:{plan.pk}',
+        ).delete()
+
+
 def require_unlocked_stem_edits(plan, positions, *, reparented=()):
     originals = {stem['id']: (stem['x_m'], stem['y_m']) for stem in plan.individual_positions}
     moved = {str(stem['id']) for stem in reparented if str(stem.get('id')) in originals}

@@ -91,6 +91,7 @@ from farm.services.crop_inheritance import (
 from farm.services.crop_rotation import RotationService, suggest_beds
 from farm.services.germination_check import check_germination
 from farm.services.graphic_position_locks import (
+    clear_crop_layout_lock_on_placement_change,
     require_unlocked_crop_layout_edit,
     require_unlocked_stem_edits,
 )
@@ -865,6 +866,7 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
         actual_dates_only = serializer.is_actual_date_update(serializer.validated_data)
         save_legacy_occurrence = actual_dates_only and self._apply_legacy_harvest_patch(serializer)
         instance = serializer.save(updated_by=current_user)
+        clear_crop_layout_lock_on_placement_change(instance, previous_snapshot['layout'])
         if save_legacy_occurrence:
             instance.save(update_fields=['harvest_occurrence_actuals', 'updated_at'])
         if not actual_dates_only:

@@ -346,7 +346,8 @@ export default function GraphicalFields({
   // a temporary mode switch so the exact layout stays available to the editor.
   const locationPlans = useAreaPlantingPlans('location', activeLocationId, activeSeasonId);
   const cropLayout = useCropLayoutEdit();
-  const cropLayoutLocked = Boolean(cropLayout.edit && isPositionLocked(`layout:${cropLayout.edit.plan.id}`));
+  const cropLayoutLocked = Boolean(cropLayout.edit && !cropLayout.edit.placingExisting
+    && isPositionLocked(`layout:${cropLayout.edit.plan.id}`));
   const layoutMoveKeys = useRef(new Set<string>());
   const [removingCropLayout, setRemovingCropLayout] = useState<EditableCropLayoutPlan | null>(null);
   const [deletingCropLayoutPlan, setDeletingCropLayoutPlan] = useState<EditableCropLayoutPlan | null>(null);
@@ -4029,6 +4030,7 @@ export default function GraphicalFields({
                   onCancel={() => setRemovingCropLayout(null)} onRemoved={(batchId, message) => {
                     setRemovingCropLayout(null);
                     cropLayout.close();
+                    setLayoutAttempt(attempt => attempt + 1);
                     finishCropLayoutChange(batchId, message);
                   }} />}
                 {deletingCropLayoutPlan && <ConfirmationDialog open container={getGraphicalPortalContainer()}

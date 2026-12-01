@@ -1290,6 +1290,25 @@ def test_pure_crop_layout_moves_have_checked_undo_and_redo(representation):
     assert float(final['layout']['y_m']) == 0.4
     assert final['plants_count'] == created.json()['plants_count']
 
+    assert client.patch(lock_url, lock, format='json').status_code == 200
+    remove_data = {'layout': None, 'expected_updated_at': final['updated_at']}
+    preview = client.post(f'{url}layout-placement/', remove_data, format='json')
+    assert preview.status_code == 200, preview.content
+    removed = client.post(f'{url}layout-placement/', {
+        **remove_data, 'confirmed_allocation': preview.json()['after'],
+    }, format='json')
+    assert removed.status_code == 200, removed.content
+    layouts_url = lock_url.replace('position-locks/', 'layouts/')
+    assert client.get(layouts_url).json()['position_locks'] == []
+    place_data = {'layout': initial, 'expected_updated_at': removed.json()['updated_at']}
+    preview = client.post(f'{url}layout-placement/', place_data, format='json')
+    assert preview.status_code == 200, preview.content
+    placed = client.post(f'{url}layout-placement/', {
+        **place_data, 'confirmed_allocation': preview.json()['after'],
+    }, format='json')
+    assert placed.status_code == 200, placed.content
+    assert client.get(layouts_url).json()['position_locks'] == []
+
 
 @pytest.mark.django_db
 def test_layouts_are_rejected_with_a_stable_code_instead_of_guessed():

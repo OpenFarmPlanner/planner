@@ -228,7 +228,8 @@ erDiagram
   layout. The editor preference is stored separately from layouts, geometry
   versions, and project history. Checked Graphic moves and resizes honor the
   current preference, including after a dated resize preview. A parent move
-  carries descendants at the same relative offsets.
+  carries descendants at the same relative offsets. Removing a crop layout
+  clears its lock so a later placement starts unlocked.
   For local acceptance, `seed_graphical_layout_acceptance --username USER
   --database-name LOCAL_DATABASE` previews an isolated project with three plots
   and long bed names (from `backend/` via `pdm run python manage.py`). After
