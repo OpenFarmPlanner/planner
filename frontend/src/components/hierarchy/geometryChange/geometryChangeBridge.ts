@@ -7,7 +7,7 @@ import type { AreaInUse, AreaRemovalReceipt, GeometryPreviewRequired, GrowingAre
  * write (List, detail pages, Graphic) reaches the same preview/confirm
  * workflow without its own handling.
  */
-export type GeometryChangeResult = boolean | 'later_season';
+export type GeometryChangeResult = boolean | 'later_season' | { failure: unknown };
 export type GeometryChangeHandler = (request: GeometryPreviewRequired) => Promise<GeometryChangeResult>;
 
 let activeHandler: GeometryChangeHandler | null = null;

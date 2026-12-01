@@ -13,7 +13,7 @@ from farm.services.site_conditions import (
     effective_conditions_for_field,
     effective_conditions_for_location,
 )
-from farm.structure.dated_geometry import DatedGeometrySerializerMixin
+from farm.structure.dated_geometry import DatedGeometrySerializerMixin, GeometryEditMatchSerializer
 
 MAX_LOCATION_DIMENSION_M = 100_000.0
 LOCATION_PATH_GAP_FIELDS = ('bed_path_spacing_m', 'parcel_path_spacing_m')
@@ -60,6 +60,7 @@ BOUNDARY_ON_CREATE_ONLY = (
 class LocationSerializer(DatedGeometrySerializerMixin, serializers.ModelSerializer):
     # A resize in Graphic may move the site's boundary origin with its measurements (#1636).
     location_boundary = GraphicPlacementSerializer(write_only=True, required=False)
+    expected_geometry = GeometryEditMatchSerializer(write_only=True, required=False)
     bed_path_spacing_cm = CentimetersField(
         source='bed_path_spacing_m', required=False,
         help_text='Recommended path between sibling beds in centimetres.',
@@ -180,6 +181,7 @@ class FieldSerializer(DatedGeometrySerializerMixin, serializers.ModelSerializer)
     # Graphic creates or resizes a parcel together with its placement (#1635, #1636).
     layout = GraphicPlacementSerializer(write_only=True, required=False)
     graphic_position_edit = serializers.BooleanField(write_only=True, required=False)
+    expected_geometry = GeometryEditMatchSerializer(write_only=True, required=False)
     location_boundary = GraphicPlacementSerializer(write_only=True, required=False)
     effective_site_conditions = serializers.SerializerMethodField(
         help_text=EFFECTIVE_SITE_CONDITIONS_HELP,
@@ -255,6 +257,7 @@ class BedSerializer(DatedGeometrySerializerMixin, serializers.ModelSerializer):
     # Graphic creates or resizes a bed together with its placement in the parcel (#1635, #1636).
     layout = BedPlacementSerializer(write_only=True, required=False)
     graphic_position_edit = serializers.BooleanField(write_only=True, required=False)
+    expected_geometry = GeometryEditMatchSerializer(write_only=True, required=False)
     effective_site_conditions = serializers.SerializerMethodField(
         help_text=EFFECTIVE_SITE_CONDITIONS_HELP,
     )

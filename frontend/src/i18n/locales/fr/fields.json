@@ -275,6 +275,12 @@
       "locationNotMeasured": "Aucune mesure enregistrée. Avec une longueur et une largeur, le site reçoit une limite dans le graphique.",
       "anchor": "La position reste ; la surface s’agrandit ou se réduit à partir de son coin enregistré.",
       "saveError": "Les dimensions n’ont pas pu être enregistrées.",
+      "stale": "Les dimensions enregistrées ont changé. Votre brouillon est toujours disponible.",
+      "reviewCurrent": "Vérifier les dimensions enregistrées",
+      "reviewed": "Les dimensions enregistrées sont de {{length}} × {{width}} m. Vérifiez votre brouillon avant de l’enregistrer.",
+      "reviewedHandle": "Réglez à nouveau la position avec les poignées si nécessaire.",
+      "reviewedMissing": "Les dimensions enregistrées sont incomplètes. Vérifiez votre brouillon avant de l’enregistrer.",
+      "loadFailed": "Impossible de charger les dimensions actuelles.",
       "handles": "Faites glisser les poignées des coins et des bords, ou saisissez les dimensions."
     },
     "cropLayout": {

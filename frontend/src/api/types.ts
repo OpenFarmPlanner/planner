@@ -1260,6 +1260,26 @@ export interface GrowingAreaGeometry {
   reference: boolean;
 }
 
+export type GeometryEditMatch = Pick<GrowingAreaGeometry, 'as_of' | 'version_id' | 'revision'> & {
+  updated_at: string;
+  scene_revision?: string;
+};
+
+export interface GraphicMeasurementUpdate {
+  length_m: number;
+  width_m: number;
+  area_sqm?: number;
+  expected_geometry: GeometryEditMatch;
+  layout?: { x: number; y: number; runs_across_parcel?: boolean };
+  location_boundary?: { x: number; y: number };
+}
+
+export interface PreviewedGraphicResize {
+  expected_geometry: GeometryEditMatch;
+  placement: GraphicMeasurementUpdate['layout'] | null;
+  view_season: number | null;
+}
+
 export interface GeometryFactsPayload {
   length_m: number | null;
   width_m: number | null;
@@ -1283,6 +1303,7 @@ export interface GeometryPreviewRequired {
   previous: GeometryFactsPayload;
   proposed: GeometryFactsPayload;
   graphic_position_edit?: boolean;
+  graphic_resize?: PreviewedGraphicResize;
   physical_change_available?: boolean;
 }
 
@@ -1314,6 +1335,7 @@ export interface GeometryChangeRequest {
   area_sqm?: number | null;
   parent_id?: number | null;
   graphic_position_edit?: boolean;
+  graphic_resize?: PreviewedGraphicResize;
 }
 
 export interface GeometryFinding {
@@ -1518,6 +1540,7 @@ export interface GraphicAreaMovePayload {
 }
 
 export interface LocationLayoutsPayload {
+  pin_missing_only?: boolean;
   bed_layouts: BedLayoutEntry[];
   field_layouts: FieldLayoutEntry[];
   /** Omit to keep the stored origin; null clears it. */

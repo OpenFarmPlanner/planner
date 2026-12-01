@@ -267,6 +267,12 @@
       "locationNotMeasured": "No measurements recorded yet. With a length and width the site gets a boundary in the graphic.",
       "anchor": "The position stays; the area grows or shrinks from its saved corner.",
       "saveError": "The dimensions could not be saved.",
+      "stale": "The saved measurements changed. Your draft is still here.",
+      "reviewCurrent": "Review saved measurements",
+      "reviewed": "The saved dimensions are {{length}} × {{width}} m. Review your draft before saving.",
+      "reviewedHandle": "Use the handles to set the position again if needed.",
+      "reviewedMissing": "The saved measurements are incomplete. Review your draft before saving.",
+      "loadFailed": "The current measurements could not be loaded.",
       "handles": "Drag the handles on the corners and edges, or enter the measurements."
     },
     "cropLayout": {

@@ -275,6 +275,12 @@
       "locationNotMeasured": "Ainda não há medidas. Com comprimento e largura, o local recebe um limite no gráfico.",
       "anchor": "A posição mantém-se; a área cresce ou diminui a partir do seu canto guardado.",
       "saveError": "Não foi possível guardar as medidas.",
+      "stale": "As medidas guardadas mudaram. O teu rascunho continua aqui.",
+      "reviewCurrent": "Rever as medidas guardadas",
+      "reviewed": "As medidas guardadas são {{length}} × {{width}} m. Revê o rascunho antes de o guardar.",
+      "reviewedHandle": "Se necessário, volta a ajustar a posição com as alças.",
+      "reviewedMissing": "As medidas guardadas estão incompletas. Revê o rascunho antes de o guardar.",
+      "loadFailed": "Não foi possível carregar as medidas atuais.",
       "handles": "Arraste as pegas nos cantos e nas arestas ou introduza as medidas."
     },
     "cropLayout": {

@@ -177,7 +177,8 @@ class LayoutSaveOutcome:
 
 
 def save_location_layouts(
-    location: Location, bed_payload: list, field_payload: list, *, user_name: str = ''
+    location: Location, bed_payload: list, field_payload: list, *,
+    user_name: str = '', pin_missing_only: bool = False,
 ) -> LayoutSaveOutcome:
     """Upsert the graphical layout entries for all beds/fields of a location."""
     bed_ids = [
@@ -220,6 +221,8 @@ def save_location_layouts(
             if error_detail:
                 return LayoutSaveOutcome(error_detail=error_detail, changed_count=changed_count)
             bed = beds[item['bed']]
+            if pin_missing_only and bed.pk in previous_beds:
+                continue
             bed.field = fields[bed.field_id]
             defaults = _layout_defaults(location, item)
             _check_locked_placement(
@@ -241,6 +244,8 @@ def save_location_layouts(
             if error_detail:
                 return LayoutSaveOutcome(error_detail=error_detail, changed_count=changed_count)
             field_obj = fields[item['field']]
+            if pin_missing_only and field_obj.pk in previous_fields:
+                continue
             defaults = _layout_defaults(location, item)
             _check_locked_placement(
                 position_locks, f'field:{field_obj.pk}', previous_fields.get(field_obj.pk),

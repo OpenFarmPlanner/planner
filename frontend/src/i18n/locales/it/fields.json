@@ -275,6 +275,12 @@
       "locationNotMeasured": "Nessuna misura registrata. Con lunghezza e larghezza il sito riceve un confine nel grafico.",
       "anchor": "La posizione resta; la superficie cresce o si riduce dal suo angolo salvato.",
       "saveError": "Non è stato possibile salvare le misure.",
+      "stale": "Le misure salvate sono cambiate. La tua bozza è ancora disponibile.",
+      "reviewCurrent": "Verifica le misure salvate",
+      "reviewed": "Le misure salvate sono {{length}} × {{width}} m. Controlla la bozza prima di salvarla.",
+      "reviewedHandle": "Se necessario, imposta di nuovo la posizione con le maniglie.",
+      "reviewedMissing": "Le misure salvate sono incomplete. Controlla la bozza prima di salvarla.",
+      "loadFailed": "Impossibile caricare le misure attuali.",
       "handles": "Trascina le maniglie su angoli e bordi oppure inserisci le misure."
     },
     "cropLayout": {

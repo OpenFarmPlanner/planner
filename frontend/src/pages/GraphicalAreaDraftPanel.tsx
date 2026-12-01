@@ -168,6 +168,7 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
   notice: string | null;
   saving: boolean;
   error: string | null;
+  reviewCurrent?: () => void;
   /** Nothing to save yet. */
   unchanged: boolean;
   locked?: boolean;
@@ -185,18 +186,25 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
   onInputsBlur?: () => void;
 }>(function GraphicalDimensionToolbar({
   name, values, notice, saving, error, unchanged, focusInputs, onChange, onSave, onCancel, onEscape, onMoveSeveral,
-  history, onInputsBlur, locked,
+  history, onInputsBlur, locked, reviewCurrent,
 }, ref) {
   const { t } = useTranslation(['fields', 'common']);
   const lengthInput = useRef<HTMLInputElement>(null);
   useFocusAfterMenu(lengthInput, focusInputs && !locked);
   const measured = values.lengthM !== null && values.widthM !== null;
-  const canSave = measured && !saving && !unchanged && !locked;
+  const canSave = measured && !saving && !unchanged && !locked && !reviewCurrent;
   const moveSeveralLabel = t('graphical.moveSelection.start');
   return (
     <GraphicalContextToolbar ref={ref} label={t('graphical.dimensions.title', { name })} title={name}
       hint={notice} locked={locked} testId="graphical-area-dimensions"
-      footer={error && <Alert severity="error" sx={{ py: 0 }}>{error}</Alert>}
+      footer={error && <Alert severity="error" sx={{ py: 0 }}>
+        {error}
+        {reviewCurrent && <Box>
+          <Button color="inherit" onClick={reviewCurrent} disabled={saving} sx={{ minHeight: 44 }}>
+            {t('graphical.dimensions.reviewCurrent')}
+          </Button>
+        </Box>}
+      </Alert>}
       onKeyDown={event => {
         if (event.key !== 'Escape') return;
         event.preventDefault();

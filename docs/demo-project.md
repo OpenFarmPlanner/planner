@@ -457,3 +457,21 @@ Open the carrot plans and choose **Reihen festlegen** in plan details. The
 The 1.2 m × 3 m bed is fully allocated, giving four 3 m rows and 300 plants.
 Switch direction, change a spacing, restore defaults and cancel. Reopen to
 check the original allocation and try saving and reloading the draft.
+
+### Measurements in two Graphic tabs
+
+Use an existing active local user and the exact configured local database name
+or path. From `backend`, preview the project and repeat the command with
+`--apply` to create it. Running it again preserves your changes.
+
+```bash
+DJANGO_ENV=development OFP_LOCAL_TEST_DATA=1 pdm run python manage.py \
+  seed_graphic_measurement_acceptance --username LOCAL_USER --database-name LOCAL_DB
+```
+
+In `Grafikmaße in zwei Tabs`, open **Anbauflächen → Grafik → Maßhof** in two
+tabs. Choose **Abmessungen bearbeiten** on `Zwei-Tab-Parzelle` in both tabs.
+Set the length to 17.5 m in the first and only the width to 14.5 m in the
+second. Save the first tab, then try saving the second. It keeps the proposed
+width and offers **Aktuelle Maße prüfen**. The saved parcel is still 17.5 m
+× 15 m. Review the saved dimensions and save again to get 17.5 m × 14.5 m.

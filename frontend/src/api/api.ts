@@ -12,6 +12,7 @@ import type {
   AreaRemovalPreview,
   AreaRemovalReceipt,
   GrowingAreaKind,
+  GraphicMeasurementUpdate,
   GeometryChangePreview,
   GeometryChangeRequest,
   CropLibraryToken,
@@ -507,6 +508,10 @@ export const bedAPI = {
 };
 
 export const growingAreaGeometryAPI = {
+  updateFromGraphic: (kind: GrowingAreaKind, id: number, data: GraphicMeasurementUpdate) =>
+    http.patch<Bed | Field | Location>(`/${{ bed: 'beds', field: 'fields', location: 'locations' }[kind]}/${id}/`, {
+      ...data, ...(kind !== 'location' && { graphic_position_edit: true }),
+    }),
   preview: (data: GeometryChangeRequest) =>
     http.post<GeometryChangePreview>('/growing-area-geometry/preview/', data),
   confirm: (token: string, requestId: string) =>

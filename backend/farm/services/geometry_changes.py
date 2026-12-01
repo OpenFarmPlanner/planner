@@ -68,6 +68,7 @@ from farm.services.crop_inheritance import (
     lock_crop_project,
     resolve_crop_field,
 )
+from farm.services.graphic_measurements import apply_measurement_placement, check_measurement_match
 from farm.services.graphic_position_locks import (
     require_unlocked_area_edit,
     require_unlocked_area_reparent,
@@ -122,6 +123,7 @@ class GeometryChangeRequest:
     version_id: int | None = None
     revision: int | None = None
     graphic_position_edit: bool = False
+    graphic_resize: dict[str, Any] | None = None
 
 
 @dataclass
@@ -951,8 +953,17 @@ def _build_preview(
 ) -> GeometryPreview:
     area = _load_area(project, request.kind, request.area_id, lock=lock)
     versions = _timeline(request.kind, area.pk, lock=lock)
+    if resize := request.graphic_resize:
+        expected = resize['expected_geometry']
+        as_of = date.fromisoformat(expected['as_of'])
+        recorded = next((item for item in reversed(versions) if item.effective_from <= as_of), None)
+        check_measurement_match(area, recorded, as_of, expected)
     target, effective_from = _locate(request, versions)
     previous = GeometryFacts.from_version(target)
+    if request.graphic_resize and request.facts.parent_id != previous.parent_id:
+        raise GeometryChangeConflict(
+            'geometry_resize_parent', 'Review measurements within their saved area.',
+        )
     _check_position_locks(request, area, previous)
     if (
         request.action == ACTION_CORRECTION and request.revision is not None
@@ -1048,6 +1059,7 @@ def _token_payload(
         'facts': json.loads(json.dumps(facts_as_dict(request.facts))),
         'fingerprint': preview.fingerprint,
         **({'graphic_position_edit': True} if request.graphic_position_edit else {}),
+        **({'graphic_resize': request.graphic_resize} if request.graphic_resize else {}),
     }
 
 
@@ -1088,6 +1100,7 @@ def _request_from_token(project: Project, payload: dict[str, Any]) -> GeometryCh
         facts=_facts_from_dict(payload['facts']), season=season,
         version_id=payload['version'], revision=payload['revision'],
         graphic_position_edit=payload.get('graphic_position_edit', False),
+        graphic_resize=payload.get('graphic_resize'),
     )
 
 
@@ -1245,6 +1258,7 @@ def confirm_geometry_change(
             created = [version]
         with revision_batch(batch):
             changed = _sync_mirror_after(preview.area, request.kind, actor_label=actor_label)
+            _apply_previewed_resize_placement(request, preview.area, actor_label)
             _record(project, preview.area, changed, actor_label=actor_label, batch=batch)
         batch.context = {
             'kind': request.kind, 'id': preview.area.pk, 'name': preview.area.name,
@@ -1265,6 +1279,18 @@ def confirm_geometry_change(
         batch.save(update_fields=['context', 'completed_at'])
     # The batch ID lets the client undo exactly this change through the checked revert (#1780).
     return {**_public_context(batch.context), 'batch_id': batch.pk}
+
+
+def _apply_previewed_resize_placement(
+    request: GeometryChangeRequest, area: Model, actor_label: str,
+) -> None:
+    resize = request.graphic_resize
+    if not resize or not resize['placement']:
+        return
+    if request.action == ACTION_CORRECTION or (
+        request.season is not None and request.season.pk == resize['view_season']
+    ):
+        apply_measurement_placement(area, resize['placement'], actor_label=actor_label)
 
 
 # --- Checked inverse ----------------------------------------------------------

@@ -153,9 +153,19 @@ class BedLayoutByLocationView(APIView):
 
         lock_crop_layout_project(active_project.pk)
         ensure_project_checkpoint(active_project)
-        outcome = save_location_layouts(
-            location, bed_payload, field_payload, user_name=_current_actor_label(request)
+        pin_missing_only = (
+            isinstance(request.data, dict) and request.data.get('pin_missing_only') is True
         )
+        if pin_missing_only and boundary_present:
+            raise DRFValidationError({
+                'location_boundary': 'Only missing placements can be pinned.',
+            })
+        outcome = save_location_layouts(
+            location, bed_payload, field_payload, user_name=_current_actor_label(request),
+            pin_missing_only=pin_missing_only,
+        )
+        if pin_missing_only and outcome.error_detail:
+            raise DRFValidationError({'layout': outcome.error_detail})
         if boundary_present and not outcome.error_detail and save_location_boundary(
             location, boundary_origin, user_name=_current_actor_label(request)
         ):
@@ -226,8 +236,12 @@ class LocationViewSet(
     @transaction.atomic
     def perform_update(self, serializer):
         boundary = serializer.validated_data.pop('location_boundary', None)
+        if 'expected_geometry' in serializer.validated_data:
+            lock_crop_layout_project(serializer.instance.project_id)
         serializer.instance = lock_placement_parent(serializer.instance)
-        guard_geometry_update(self.request, serializer.instance, serializer.validated_data)
+        guard_geometry_update(
+            self.request, serializer.instance, serializer.validated_data, placement=boundary,
+        )
         validate_individual_site_dimensions(serializer.instance, serializer.validated_data)
         previous_snapshot = _serialize_instance(serializer.instance)
         instance = serializer.save()
@@ -297,7 +311,7 @@ class FieldViewSet(
             require_unlocked_area_edit(serializer.instance)
         guard_geometry_update(
             self.request, serializer.instance, serializer.validated_data,
-            graphic_position_edit=graphic,
+            graphic_position_edit=graphic, placement=placement,
         )
         validate_individual_parcel_dimensions(serializer.instance, serializer.validated_data)
         previous_snapshot = _serialize_instance(serializer.instance)
@@ -424,7 +438,8 @@ class BedViewSet(
         if graphic:
             require_unlocked_area_edit(bed)
         guard_geometry_update(
-            self.request, bed, serializer.validated_data, graphic_position_edit=graphic,
+            self.request, bed, serializer.validated_data,
+            graphic_position_edit=graphic, placement=placement,
         )
         validate_individual_bed_dimensions(bed, serializer.validated_data)
         previous_snapshot = _serialize_instance(bed)
