@@ -287,6 +287,12 @@
       "parcelsOneByOne": "Gli appezzamenti si possono duplicare solo uno alla volta.",
       "mixedParents": "Le aiuole di appezzamenti diversi non si possono duplicare insieme.",
       "unmeasured": "Le aiuole senza lunghezza e larghezza si possono duplicare solo una alla volta."
+    },
+    "committedUndo": {
+      "undone": "Modifica salvata annullata.",
+      "alreadyUndone": "Questa modifica è già stata annullata.",
+      "conflict": "La modifica non si può più annullare perché modifiche successive dipendono da essa.",
+      "failed": "Non è stato possibile annullare la modifica."
     }
   },
   "commands": {

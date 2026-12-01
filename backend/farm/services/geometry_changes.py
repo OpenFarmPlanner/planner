@@ -789,7 +789,7 @@ def _replayed(existing: BatchOperation, project: Project, user_id: int, token: s
         raise GeometryChangeConflict(
             'geometry_request_changed', 'This request ID belongs to another change.',
         )
-    return _public_context(existing.context)
+    return {**_public_context(existing.context), 'batch_id': existing.pk}
 
 
 def _public_context(context: dict[str, Any]) -> dict[str, Any]:
@@ -934,7 +934,8 @@ def confirm_geometry_change(
         }
         batch.completed_at = timezone.now()
         batch.save(update_fields=['context', 'completed_at'])
-    return _public_context(batch.context)
+    # The batch ID lets the client undo exactly this change through the checked revert (#1780).
+    return {**_public_context(batch.context), 'batch_id': batch.pk}
 
 
 # --- Checked inverse ----------------------------------------------------------

@@ -15,6 +15,7 @@ import { formatSeasonDate } from '../../../seasons/formatSeasonDate';
 import { showGlobalSnackbar } from '../../../utils/globalSnackbar';
 import { formatLocalizedNumber, resolveLocaleFromLanguage } from '../../../utils/numberLocalization';
 import { ConfirmationDialog } from '../../feedback/ConfirmationDialog';
+import { announceGeometryChange } from './geometryChangeBridge';
 
 const LISTED_PLANS = 5;
 const STALE_CODES = new Set(['geometry_preview_stale', 'geometry_version_changed']);
@@ -108,7 +109,8 @@ export function GeometryChangeDialog({ request, onDone }: {
     if (!preview?.token) return;
     setBusy(true);
     try {
-      await growingAreaGeometryAPI.confirm(preview.token, crypto.randomUUID());
+      const { data } = await growingAreaGeometryAPI.confirm(preview.token, crypto.randomUUID());
+      announceGeometryChange(data);
       showGlobalSnackbar({
         severity: 'success',
         message: action === 'physical_change'

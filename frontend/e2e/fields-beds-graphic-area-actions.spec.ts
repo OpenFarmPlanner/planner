@@ -155,6 +155,44 @@ test('selects beds of one kind with Shift and removes them together with one Und
   await expect(target(beds[1].id)).toHaveCount(1);
 });
 
+test('undoes a saved removal with Ctrl+Z through the checked revert, and only once (#1780)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphic-area-committed-undo', { loginAsAdmin: true });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: LOCATION });
+  const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    name: PARCEL, location: location.id, length_m: 20, width_m: 10,
+  });
+  const removed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+    name: 'Kurzes Beet', field: field.id, length_m: 5, width_m: 1.2,
+  });
+  const kept = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+    name: 'Bleibendes Beet', field: field.id, length_m: 5, width_m: 1.2,
+  });
+  await openGraphic(page, location.id);
+  const target = (id: number) => page.locator(`[data-graphical-object-target="bed:${id}"]`);
+  await target(removed.id).press('Delete');
+  const dialog = page.getByRole('dialog', { name: '„Kurzes Beet“ entfernen?' });
+  await dialog.getByRole('button', { name: 'Entfernen', exact: true }).click();
+  await expect(target(removed.id)).toHaveCount(0);
+  const snackbarUndo = page.getByRole('button', { name: 'Rückgängig' });
+  await expect(snackbarUndo).toBeVisible();
+
+  const reverts: string[] = [];
+  page.on('request', item => { if (item.url().includes('/history/batch/')) reverts.push(item.url()); });
+  await target(kept.id).focus();
+  await page.keyboard.press('ControlOrMeta+Z');
+  await expect(page.getByText('Gespeicherte Änderung rückgängig gemacht.')).toBeVisible();
+  await expect(target(removed.id)).toHaveCount(1);
+  // The confirmation replaces the removal's snackbar, so its Undo cannot revert a second time.
+  await expect(snackbarUndo).toHaveCount(0);
+  expect(reverts).toHaveLength(1);
+  // Nothing saved is left to undo, and saved changes are never redone.
+  await page.keyboard.press('ControlOrMeta+Z');
+  await page.keyboard.press('ControlOrMeta+Y');
+  expect(reverts).toHaveLength(1);
+  await expect(target(removed.id)).toHaveCount(1);
+});
+
 test('adds beds with Ctrl+click and selects all beds of the kind with Ctrl+A', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, 'graphic-area-select-all', { loginAsAdmin: true });

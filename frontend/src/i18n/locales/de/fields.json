@@ -277,6 +277,12 @@
       "parcelsOneByOne": "Parzellen lassen sich nur einzeln duplizieren.",
       "mixedParents": "Beete verschiedener Parzellen lassen sich nicht gemeinsam duplizieren.",
       "unmeasured": "Beete ohne Länge und Breite lassen sich nur einzeln duplizieren."
+    },
+    "committedUndo": {
+      "undone": "Gespeicherte Änderung rückgängig gemacht.",
+      "alreadyUndone": "Diese Änderung wurde bereits rückgängig gemacht.",
+      "conflict": "Die Änderung lässt sich nicht mehr rückgängig machen, weil danach weiter geändert wurde.",
+      "failed": "Die Änderung konnte nicht rückgängig gemacht werden."
     }
   },
   "commands": {

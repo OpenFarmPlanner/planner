@@ -348,6 +348,17 @@ Ctrl/⌘+Y or Ctrl/⌘+Shift+Z redoes it, a new step clears the redo branch, and
 move toolbar offers Undo (and Redo from tablet width). It never writes anything;
 Save, Cancel or leaving the draft ends the history. Text fields keep their own
 native undo.
+Without an open draft, Ctrl/⌘+Z in the Graphic workspace undoes the newest
+growing-area change this session has saved, through the same checked
+server-side revert as its Undo snackbar (`useCommittedGraphicUndo`): area
+removals and geometry changes or retirements, whose confirm responses name
+their `batch_id` (the geometry dialogs announce it with the
+`ofp:geometry-change-committed` window event). Only users who may revert
+history get it; a batch is reverted at most once, so the snackbar's Undo cannot
+repeat a shortcut undo; a conflict with later edits leaves the data unchanged,
+explains why and stops the session's remaining steps. Saved changes are never
+redone, and other saves (layout moves, plant placements and removals) are not
+offered, because their generic revert does not check later edits.
 A selection box picks areas the same way: the "Select with a box" canvas tool
 draws one box, and Shift+drag from empty canvas space does so without the tool
 (Shift on an area keeps its snapping meaning). Only fully contained footprints

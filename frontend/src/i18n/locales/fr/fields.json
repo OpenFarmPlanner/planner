@@ -287,6 +287,12 @@
       "parcelsOneByOne": "Les parcelles ne peuvent être dupliquées qu’une par une.",
       "mixedParents": "Les planches de parcelles différentes ne peuvent pas être dupliquées ensemble.",
       "unmeasured": "Les planches sans longueur ni largeur ne peuvent être dupliquées qu’une par une."
+    },
+    "committedUndo": {
+      "undone": "Modification enregistrée annulée.",
+      "alreadyUndone": "Cette modification a déjà été annulée.",
+      "conflict": "La modification ne peut plus être annulée, car des changements ultérieurs en dépendent.",
+      "failed": "La modification n’a pas pu être annulée."
     }
   },
   "commands": {

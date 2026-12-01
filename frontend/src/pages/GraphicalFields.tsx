@@ -20,13 +20,15 @@ import { useFieldDuplication } from "../components/hierarchy/hooks/useFieldDupli
 import { nextFreeName } from "../components/hierarchy/utils/bedNaming";
 import { BulkBedCreateDialog } from "../components/hierarchy/BulkBedCreateDialog";
 import type { HierarchyRowAction } from "../components/hierarchy/growingAreaActions";
-import { bedAPI, cropAPI, fieldAPI, locationAPI } from "../api/api";
+import { bedAPI, fieldAPI, locationAPI } from "../api/api";
 import { pickInlineSiteConditions } from "../components/hierarchy/utils/siteConditions";
 import { normalizeAreaValue } from "../components/hierarchy/utils/hierarchyAreaParsing";
 import { extractApiErrorMessage } from "../api/errors";
 import type { AreaRemovalReceipt, Bed, Field, PlantingPlan } from "../api/types";
 import { showGlobalSnackbar } from "../utils/globalSnackbar";
 import { AreaRemovalDialog, type AreaRemovalRequest } from "../components/hierarchy/geometryChange/AreaRemovalDialog";
+import { GEOMETRY_CHANGE_COMMITTED_EVENT } from "../components/hierarchy/geometryChange/geometryChangeBridge";
+import { useCommittedGraphicUndo } from "./useCommittedGraphicUndo";
 import { GraphicalPlanCreateDialog } from "./GraphicalPlanCreateDialog";
 import {
   DRAFT_AREA_ID, unsavedBedPositions, unsavedFieldPositions, withBedDraft, withEditedDimensions, withFieldDraft,
@@ -327,6 +329,18 @@ export default function GraphicalFields({
   const clearAreaSelection = () => setAreaSelection({ scope: selectionScope, keys: [], mode: false });
   // Beds moved together in Edit graphic (#1779): a draft until Save writes them in one request.
   const moveSelection = useGraphicalMoveSelection();
+  // Ctrl/⌘+Z for saved growing-area changes of this Graphic session (#1780).
+  const committedUndo = useCommittedGraphicUndo(canRevertHistory);
+  const [undoLocation, setUndoLocation] = useState(activeLocationId);
+  if (undoLocation !== activeLocationId) {
+    setUndoLocation(activeLocationId);
+    committedUndo.reset();
+  }
+  useEffect(() => {
+    const onCommitted = (event: Event) => committedUndo.record((event as CustomEvent<{ batchId: number }>).detail.batchId);
+    window.addEventListener(GEOMETRY_CHANGE_COMMITTED_EVENT, onCommitted);
+    return () => window.removeEventListener(GEOMETRY_CHANGE_COMMITTED_EVENT, onCommitted);
+  });
   // Several stems of the open position-editor draft, moved together by the arrow keys (#1779).
   const [draftStemSelection, setDraftStemSelection] = useState<{ requestId: string; keys: string[] } | null>(null);
   // The selection box (#1779): one box from the tool, or Shift+drag from empty canvas space.
@@ -1653,6 +1667,7 @@ export default function GraphicalFields({
     closeObjectOverlays();
     clearAreaSelection();
     refreshAreas();
+    committedUndo.record(receipt.batch_id);
     showGlobalSnackbar({
       severity: 'success',
       message: receipt.count > 1 ? tHierarchy('removal.savedMany', {
@@ -1664,17 +1679,41 @@ export default function GraphicalFields({
       ...(canRevertHistory ? {
         actionLabel: tHierarchy('common:actions.undo'),
         onAction: async () => {
-          try {
-            await cropAPI.revertBatch(receipt.batch_id);
-            showGlobalSnackbar({ severity: 'success', message: tHierarchy('removal.undone') });
-          } catch {
-            showGlobalSnackbar({ severity: 'error', message: tHierarchy('removal.undoFailed') });
-          }
+          // The same checked revert as Ctrl/⌘+Z, so the removal is never undone twice (#1780).
+          const outcome = await committedUndo.revert(receipt.batch_id);
+          if (outcome === 'undone') showGlobalSnackbar({ severity: 'success', message: tHierarchy('removal.undone') });
+          else if (outcome === 'alreadyUndone') {
+            showGlobalSnackbar({ severity: 'info', message: t('fields:graphical.committedUndo.alreadyUndone') });
+          } else if (outcome !== 'busy') showGlobalSnackbar({ severity: 'error', message: tHierarchy('removal.undoFailed') });
           refreshAreas();
         },
       } : {}),
     });
   };
+  // Without an open draft, Ctrl/⌘+Z undoes the newest saved growing-area change of this session
+  // through the checked revert (#1780); saved changes are never redone.
+  useEffect(() => {
+    if (!committedUndo.canUndo || activeDraft || moveSelection.selection || dimensionEdit || areaDraft || drawing
+      || cropLayout.edit) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (undoRedoShortcut(event) !== 'undo' || event.defaultPrevented) return;
+      const target = event.target instanceof Element ? event.target : document.activeElement;
+      const inWorkspace = !target || target === document.body || Boolean(activeCanvasRef.current?.contains(target));
+      if (!inWorkspace || isTypingInEditableElement(target)
+        || target?.closest('[role="menu"], [role="listbox"], [aria-modal="true"]')) return;
+      event.preventDefault();
+      void committedUndo.undoLast()?.then(outcome => {
+        if (outcome === 'busy') return;
+        showGlobalSnackbar({
+          severity: outcome === 'undone' ? 'success' : outcome === 'alreadyUndone' ? 'info' : 'error',
+          message: t(`fields:graphical.committedUndo.${outcome}`),
+        });
+        refreshAreas();
+      });
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
   const activePlantKey = objects.menu?.key.startsWith('plant:') ? objects.menu.key : selectedPlantKey;
   useEffect(() => {
     if (activePlantKey && !objectModel.has(activePlantKey)) queueMicrotask(closeObjectOverlays);
