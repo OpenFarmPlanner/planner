@@ -1,15 +1,16 @@
 import { useId, useState } from 'react';
-import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Typography } from '@mui/material';
+import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Typography, type DialogProps } from '@mui/material';
 import { plantingPlanAPI } from '../api/api';
 import { extractApiErrorMessage } from '../api/errors';
 import { formatCropDisplayName } from '../crops/cropDisplay';
 import { useTranslation } from '../i18n';
 import type { EditableCropLayoutPlan } from './cropLayoutPlacement';
 
-export function CropLayoutRemovalDialog({ plan, onCancel, onRemoved }: {
+export function CropLayoutRemovalDialog({ plan, onCancel, onRemoved, container }: {
   plan: EditableCropLayoutPlan;
   onCancel: () => void;
   onRemoved: (batchId: number | null, message: string) => void;
+  container?: DialogProps['container'];
 }) {
   const { t } = useTranslation(['fields', 'common']);
   const [saving, setSaving] = useState(false);
@@ -31,7 +32,7 @@ export function CropLayoutRemovalDialog({ plan, onCancel, onRemoved }: {
     }
   };
   return (
-    <Dialog open aria-labelledby={titleId} aria-describedby={descriptionId}
+    <Dialog open aria-labelledby={titleId} aria-describedby={descriptionId} container={container}
       onClose={saving ? undefined : onCancel}>
       <DialogTitle id={titleId}>{t('graphical.cropLayout.remove')}</DialogTitle>
       <DialogContent>

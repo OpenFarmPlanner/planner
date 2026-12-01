@@ -10,7 +10,7 @@ import { ContextMenuHint } from '../components/data-grid/ContextMenuHint';
 import { CustomContextMenu } from '../components/contextMenu/CustomContextMenu';
 import { renderGroupedContextMenuActions } from '../components/contextMenu/contextMenuGroups';
 import { ContextMenuActionItem } from '../components/contextMenu/ContextMenuActionItem';
-import { growingAreaActions, type GrowingAreaActionHandlers } from '../components/hierarchy/growingAreaActions';
+import { growingAreaActions, type GrowingAreaActionHandlers, type HierarchyRowAction } from '../components/hierarchy/growingAreaActions';
 import { useContextMenuOpenRegistration } from '../components/contextMenu/contextMenuOpenState';
 import { useCloseCustomContextMenuOnNativeContextMenu } from '../utils/contextMenu';
 import { GraphicalCropPreview, type CropPreviewData } from './GraphicalCropPreview';
@@ -25,7 +25,8 @@ import type { MetricCoverage } from '../components/hierarchy/utils/growingAreaGe
 import { useTranslation } from '../i18n';
 import { formatDateToAPI } from '../utils/isoDate';
 import { formatLocalizedNumber, getActiveFormattingLocale } from '../utils/numberLocalization';
-import { resolveSeasonDateLocale } from '../seasons/formatSeasonDate';
+import { formatSeasonDate, resolveSeasonDateLocale } from '../seasons/formatSeasonDate';
+import { formatCropDisplayName } from '../crops/cropDisplay';
 import type { useBedTasks } from '../components/tasks/useBedTasks';
 import type { Rect } from './graphicalLayoutUtils';
 import { projectViewportRect, type ViewportState } from './graphicalViewport';
@@ -36,6 +37,7 @@ import { getGraphicalPortalContainer } from './useGraphicalStageSize';
 import type { GraphicalIndividualPlant } from './graphicalIndividualPlants';
 import type { IndividualPlacementAction } from './useIndividualPlants';
 import { individualPositionLimit } from './individualPlantGeneration';
+import type { CropLayoutEntry } from './GraphicalCropLayouts';
 
 export interface GraphicalAreaObject {
   key: string;
@@ -49,6 +51,30 @@ export interface GraphicalAreaObject {
 }
 
 export type GraphicalObject = GraphicalAreaObject | GraphicalIndividualPlant;
+
+function CropLayoutFacts({ crop }: { crop: CropLayoutEntry }) {
+  const { t, i18n } = useTranslation(['fields', 'plantingPlans']);
+  const locale = resolveSeasonDateLocale(i18n);
+  const { plan } = crop;
+  const format = (value: number | string, maximumFractionDigits = 3) => (
+    formatLocalizedNumber(Number(value), locale, { maximumFractionDigits })
+  );
+  return <Stack spacing={0.25}>
+    {plan.planting_date && <Typography variant="body2">
+      {t('plantingPlans:columns.plantingDate')} · {formatSeasonDate(plan.planting_date, locale)}
+    </Typography>}
+    {plan.area_usage_sqm != null && <Typography variant="body2">
+      {t('graphical.cropLayout.allocationArea', { value: format(plan.area_usage_sqm, 2) })}
+    </Typography>}
+    {plan.row_count != null && plan.planned_row_metres != null && <Typography variant="body2">
+      {t('graphical.cropLayout.allocationRows', { count: format(plan.row_count, 0), metres: format(plan.planned_row_metres) })}
+    </Typography>}
+    {plan.plants_count != null && <Typography variant="body2">
+      {t('plantingPlans:rows.plants')} · {plan.plant_count_method === 'area'
+        ? t('plantingPlans:rows.estimate', { value: format(plan.plants_count, 0) }) : format(plan.plants_count, 0)}
+    </Typography>}
+  </Stack>;
+}
 
 const positive = (value: unknown): number | null => {
   const number = Number(value);
@@ -128,6 +154,11 @@ interface OverlayProps {
   bedTasks: ReturnType<typeof useBedTasks>;
   plantTasks: ReturnType<typeof useBedTasks>;
   cropPreview?: CropPreviewData;
+  cropLayout?: CropLayoutEntry;
+  cropLayoutRect?: Rect;
+  cropLayoutMenu?: { name: string; actions: HierarchyRowAction[] };
+  onEditCropLayout?: () => void;
+  onOpenCropLayoutPlan?: (id: number) => void;
   cropReference?: CropReference;
   hoverLayerData?: {
     byBed: ReadonlyMap<number, readonly Task[]>;
@@ -171,7 +202,7 @@ const objectTargetsSx = {
 export function GraphicalObjectOverlays({
   interaction, objects, viewport, stageWidth, stageHeight, root, openDetails, onOpenCrop, onStartIndividualPlan,
   areaActionHandlers, onRemoveArea, areaMultiSelect, canEditPlant, onEditPlant, onRemovePlant, plantMultiSelect, onFocusObject, onZoomObject, zoomOnly, hidePreview = false, bedTasks, plantTasks, cropPreview, cropReference, hoverLayerData, seasonId,
-  canComplete, showLocationLabel,
+  canComplete, showLocationLabel, cropLayout, cropLayoutRect, cropLayoutMenu, onEditCropLayout, onOpenCropLayoutPlan,
 }: OverlayProps) {
   const { t, i18n } = useTranslation(['fields', 'hierarchy', 'common', 'dashboard', 'plantingPlans']);
   const titleId = useId();
@@ -202,7 +233,7 @@ export function GraphicalObjectOverlays({
   // focused again then, unless an action has moved the focus on (e.g. into a dialog).
   const menuReturnFocus = useRef<HTMLElement | null>(null);
   const closeMenu = () => {
-    close();
+    interaction.closeMenu();
     const target = menu ? menu.trigger ?? targets.current.get(menu.key) : undefined;
     target?.focus({ preventScroll: true });
     menuReturnFocus.current = target ?? null;
@@ -238,10 +269,11 @@ export function GraphicalObjectOverlays({
     };
   }, [selection, close]);
 
-  const openMenuFromTarget = (trigger: HTMLButtonElement, key: string) => {
+  const openMenuFromTarget = (trigger: HTMLButtonElement, key: string, cropLayoutId?: number) => {
     const anchor = trigger.getBoundingClientRect();
     keyboardPreview.current = null;
-    interaction.openMenu(key, { x: anchor.left, y: anchor.bottom }, trigger);
+    interaction.openMenu(key, { x: anchor.left, y: anchor.bottom }, trigger, undefined,
+      cropLayoutId === undefined ? undefined : [cropLayoutId]);
   };
   const keyboardMenu = (event: KeyboardEvent<HTMLButtonElement>, key: string) => {
     if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return;
@@ -345,11 +377,12 @@ export function GraphicalObjectOverlays({
 
   const detailsLabel = t('graphical.objects.viewDetails');
   const noPlantTasks = t('individualPlants.noOpenTasks');
-  const selectedRect = selection?.rect ? projectViewportRect(selection.rect, viewport) : null;
+  const selectionBounds = cropLayoutRect ?? selection?.rect;
+  const selectedRect = selectionBounds ? projectViewportRect(selectionBounds, viewport) : null;
   const narrow = stageWidth < 650 || interaction.device === 'touch';
   const cropDateDiffers = cropPreview && (cropPreview.reference.kind !== 'date'
     || cropPreview.reference.date !== formatDateToAPI(new Date()));
-  const previewWidth = Math.min(320, Math.max(124, stageWidth - (narrow && selection?.type === 'plant' ? 72 : 120)));
+  const previewWidth = Math.min(320, Math.max(124, stageWidth - (narrow && (cropLayout || selection?.type === 'plant') ? 72 : 120)));
   const cx = selectedRect ? selectedRect.x + selectedRect.width / 2 : 12;
   const below = selectedRect ? selectedRect.y + selectedRect.height + 8 : 50;
   const previewLeft = narrow ? 8 : Math.max(8, Math.min(stageWidth - previewWidth - 110, cx - previewWidth / 2));
@@ -522,7 +555,7 @@ export function GraphicalObjectOverlays({
         <Paper ref={preview} tabIndex={-1} role="region" aria-labelledby={titleId} data-testid="graphical-object-preview"
           onKeyDown={event => {
             if (selection.type === 'plant') removeWithDeleteKey(event, selection);
-            else removeAreaWithDeleteKey(event, selection);
+            else if (!cropLayout) removeAreaWithDeleteKey(event, selection);
           }}
           elevation={6} sx={{
             position: 'absolute', zIndex: 3, width: previewWidth, left: beside ? rightOfObject : previewLeft, p: 1.5,
@@ -531,7 +564,9 @@ export function GraphicalObjectOverlays({
           }}>
           <Stack spacing={0.5}>
             <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
-              <Typography id={titleId} component="h2" variant="subtitle2" sx={{ overflowWrap: 'anywhere', flex: 1 }}>{selection.name}</Typography>
+              <Typography id={titleId} component="h2" variant="subtitle2" sx={{ overflowWrap: 'anywhere', flex: 1 }}>
+                {cropLayout ? formatCropDisplayName(cropLayout.plan) : selection.name}
+              </Typography>
               {selection.type === 'plant' && onRemovePlant && canEditPlant(selection) && (
                 <AppTooltip title={t('individualPlants.removal.title')}>
                   <IconButton size="small" color="error" aria-label={t('individualPlants.removal.title')} aria-keyshortcuts="Delete"
@@ -540,7 +575,7 @@ export function GraphicalObjectOverlays({
                   </IconButton>
                 </AppTooltip>
               )}
-              {selection.type !== 'plant' && onRemoveArea && !zoomOnly && (
+              {selection.type !== 'plant' && !cropLayout && onRemoveArea && !zoomOnly && (
                 <AppTooltip title={t('common:actions.delete')}>
                   <IconButton size="small" color="error" aria-label={t('common:actions.delete')} aria-keyshortcuts="Delete"
                     onClick={() => onRemoveArea(selection)} sx={{ width: 36, height: 36 }}>
@@ -552,7 +587,8 @@ export function GraphicalObjectOverlays({
                 <AppTooltip title={t('common:actions.moreActions')}>
                   <IconButton size="small" aria-label={t('common:actions.moreActions')} aria-haspopup="menu"
                     aria-expanded={menuObject?.key === selection.key}
-                    onClick={event => openMenuFromTarget(event.currentTarget, selection.key)} sx={{ width: 36, height: 36 }}>
+                    onClick={event => openMenuFromTarget(event.currentTarget, selection.key, cropLayout?.plan.id)}
+                    sx={{ width: 36, height: 36 }}>
                     <MoreVertIcon fontSize="small" />
                   </IconButton>
                 </AppTooltip>
@@ -563,9 +599,13 @@ export function GraphicalObjectOverlays({
                 keyboardPreview.current = null;
               }} sx={{ width: 36, height: 36 }}><CloseIcon fontSize="small" /></IconButton>
             </Stack>
-            {selection.type === 'plant' ? plantFacts(selection) : <ObjectFacts object={selection} />}
-            {selection.type === 'bed' && cropPreview && <GraphicalCropPreview {...cropPreview} />}
-            {selection.type === 'bed' && seasonId !== undefined && (
+            {cropLayout ? <>
+              <CropLayoutFacts crop={cropLayout} />
+              {onEditCropLayout && <Button onClick={onEditCropLayout} size="small" variant="outlined"
+                sx={{ minHeight: 44, alignSelf: 'flex-start' }}>{t('graphical.cropLayout.editAction')}</Button>}
+            </> : selection.type === 'plant' ? plantFacts(selection) : <ObjectFacts object={selection} />}
+            {selection.type === 'bed' && !cropLayout && cropPreview && <GraphicalCropPreview {...cropPreview} />}
+            {selection.type === 'bed' && !cropLayout && seasonId !== undefined && (
               <>
                 {cropDateDiffers && <Typography variant="caption" color="text.secondary">
                   {t('graphical.display.taskDateNote')}
@@ -579,8 +619,12 @@ export function GraphicalObjectOverlays({
               tasks={plantTasks.tasksByPlan.get(selection.id) ?? []} loading={plantTasks.planTasksLoading}
               failed={plantTasks.planTasksFailed} refresh={plantTasks.refresh} canComplete={canComplete}
               noOpenTasksLabel={noPlantTasks} onOpenDetails={() => openDetails(selection)} />}
-            <Button size="small" onClick={() => openDetails(selection)} sx={{ alignSelf: 'flex-start', minHeight: 44 }}>
-              {selection.type === 'plant' ? t('plantingPlans:details.title') : detailsLabel}</Button>
+            {cropLayout && seasonId !== undefined && <BedTaskList key={`crop:${cropLayout.plan.id}:${seasonId}`}
+              tasks={plantTasks.tasksByPlan.get(cropLayout.plan.id) ?? []} loading={plantTasks.planTasksLoading}
+              failed={plantTasks.planTasksFailed} refresh={plantTasks.refresh} canComplete={canComplete}
+              noOpenTasksLabel={noPlantTasks} onOpenDetails={() => onOpenCropLayoutPlan?.(cropLayout.plan.id)} />}
+            {!cropLayout && <Button size="small" onClick={() => openDetails(selection)} sx={{ alignSelf: 'flex-start', minHeight: 44 }}>
+              {selection.type === 'plant' ? t('plantingPlans:details.title') : detailsLabel}</Button>}
             {selection.type === 'plant' && canEditPlant(selection) && (
               <Stack direction="row" sx={{ flexWrap: 'wrap', alignItems: 'center', gap: 0.5 }}>
                 <Button size="small" variant="outlined" onClick={() => onEditPlant(selection, 'edit')}
@@ -595,11 +639,11 @@ export function GraphicalObjectOverlays({
                 )}
               </Stack>
             )}
-            {areaMultiSelect && selection.type !== 'plant' && (
+            {areaMultiSelect && selection.type !== 'plant' && !cropLayout && (
               <Button size="small" onClick={() => { areaMultiSelect.start(selection.key); close(); }}
                 sx={{ alignSelf: 'flex-start', minHeight: 44 }}>{t('graphical.areaSelection.start')}</Button>
             )}
-            {onStartIndividualPlan && selection.type !== 'plant' && (
+            {onStartIndividualPlan && selection.type !== 'plant' && !cropLayout && (
               <Button size="small" onClick={() => onStartIndividualPlan(selection)}
                 sx={{ alignSelf: 'flex-start', minHeight: 44 }}>{t('individualPlants.addPlants')}</Button>
             )}
@@ -621,10 +665,10 @@ export function GraphicalObjectOverlays({
             }
           }
         }}
-        listLabel={menuObject?.name}>
+        listLabel={cropLayoutMenu?.name ?? menuObject?.name}>
         {menuObject?.type === 'plant' ? renderGroupedContextMenuActions(plantMenuActions(menuObject), action => (
           <MenuItem key={action.id} disabled={action.disabled} onClick={action.activate}>{action.label}</MenuItem>
-        )) : menuObject ? renderGroupedContextMenuActions(areaMenuActions(menuObject), action => (
+        )) : menuObject ? renderGroupedContextMenuActions(cropLayoutMenu?.actions ?? areaMenuActions(menuObject), action => (
           <ContextMenuActionItem key={action.id} label={action.label} icon={action.icon}
             color={action.color === 'error' ? 'error' : undefined} emphasized={action.emphasized}
             shortcutHint={action.shortcutHint} renderPlainWhenUnadorned

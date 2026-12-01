@@ -142,6 +142,71 @@ test('draws a generated row layout at its spacing in Planting details', async ({
   await expect.poll(async () => (await shapes(page, `crop-layout-region-${plan.id}`)).length).toBe(0);
 });
 
+test('asks which overlapping layout to inspect and deletes only the selected planting plan', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphic-layout-overlap', { loginAsAdmin: true });
+  const year = new Date().getFullYear();
+  const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+    start_date: `${year}-01-01`, end_date: `${year}-12-31`,
+  });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: 'Überlappungshof' });
+  const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    name: 'Überlappungsparzelle', location: location.id, length_m: 6, width_m: 4,
+  });
+  const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+    name: 'Überlappungsbeet', field: field.id, length_m: 3, width_m: 1.2,
+  });
+  const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+    name: 'Zweifache Möhre', cultivation_type: 'direct_sowing', growth_duration_days: 300,
+    row_spacing_m: 0.25, distance_within_row_m: 0.04,
+  });
+  const planData = {
+    season: season.id, bed: bed.id, crop: crop.id, cultivation_type: 'direct_sowing',
+    layout: { kind: 'area', x_m: 0, y_m: 0, width_m: 0.7, length_m: 1.8 },
+  };
+  const first = await apiRequest<{ id: number }>(page, 'POST', '/planting-plans/', { ...planData, planting_date: `${year}-02-01` });
+  const second = await apiRequest<{ id: number }>(page, 'POST', '/planting-plans/', { ...planData, planting_date: `${year}-02-02` });
+  await page.clock.setFixedTime(new Date(year, 3, 1, 12));
+  await page.goto('/app/fields-beds');
+  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
+  await page.getByRole('option', { name: 'Überlappungshof', exact: true }).click();
+  await selectGraphicDisplay(page, 'Pflanzdetails');
+  await expect.poll(async () => (await shapes(page, 'crop-layout-region-')).length).toBe(2);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[role="menu"]')).toHaveCount(0);
+  const [region] = await shapes(page, `crop-layout-region-${first.id}`);
+  const canvas = (await page.locator('.konvajs-content').boundingBox())!;
+  await page.mouse.click(canvas.x + region.x + region.width / 2, canvas.y + region.y + region.height / 2, { button: 'right' });
+  const chooser = page.getByRole('menu', { name: 'Anbauplan auswählen' });
+  await expect(chooser.getByRole('menuitem')).toHaveCount(2);
+  await chooser.getByRole('menuitem', { name: new RegExp(`Anbauplan ${first.id}$`) }).click();
+
+  const inspector = page.getByRole('region', { name: 'Zweifache Möhre', exact: true });
+  await expect(inspector.getByText(`1.2.${year}`, { exact: false })).toBeVisible();
+  await expect(page.getByTestId('graphical-crop-layout')).toHaveCount(0);
+  const moreActions = inspector.getByRole('button', { name: 'Weitere Aktionen' });
+  await moreActions.click();
+  const actions = page.getByRole('menu', { name: 'Zweifache Möhre', exact: true });
+  await actions.getByRole('menuitem', { name: 'Zur Kultur zoomen' }).click();
+  await expect(inspector).toBeVisible();
+  await moreActions.click();
+  const deleteName = 'Anbauplan löschen';
+  await actions.getByRole('menuitem', { name: deleteName, exact: true }).click();
+  const deleteDialog = page.getByRole('dialog', { name: deleteName });
+  await expect(deleteDialog.getByRole('button', { name: 'Abbrechen' })).toBeFocused();
+  await deleteDialog.getByRole('button', { name: 'Abbrechen' }).click();
+  expect((await apiRequest<{ id: number }>(page, 'GET', `/planting-plans/${first.id}/`)).id).toBe(first.id);
+  await moreActions.click();
+  await actions.getByRole('menuitem', { name: deleteName, exact: true }).click();
+  const deleted = page.waitForResponse(response => response.url().endsWith(`/api/planting-plans/${first.id}/`)
+    && response.request().method() === 'DELETE');
+  await deleteDialog.getByRole('button', { name: deleteName, exact: true }).click();
+  expect((await deleted).status()).toBe(204);
+  await expect.poll(async () => (await shapes(page, 'crop-layout-region-')).map(shape => shape.id))
+    .toEqual([`crop-layout-region-${second.id}`]);
+});
+
 test('adds a planting plan as rows over the whole bed from its Graphic menu', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, 'graphic-crop-layout-create', { loginAsAdmin: true });
@@ -244,10 +309,20 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
     }, `crop-layout-region-${plan.id}`);
     await page.mouse.click(point.x, point.y, { button });
   };
-  await clickRegion();
-
-  // Selecting shows the values and writes nothing; the bed stays selectable underneath.
   const toolbar = page.getByRole('region', { name: 'Anordnung von „Reihenmöhre“' });
+  const inspector = page.getByRole('region', { name: 'Reihenmöhre', exact: true });
+  const editLayout = inspector.getByRole('button', { name: 'Pflanzmuster bearbeiten' });
+  const openEdit = async () => {
+    await clickRegion();
+    await expect(inspector).toBeVisible();
+    await editLayout.click();
+  };
+  await clickRegion();
+  await expect(inspector).toBeVisible();
+  await expect(inspector.getByText('Pflanzen · 300')).toBeVisible();
+  await expect(toolbar).toHaveCount(0);
+  await expect.poll(async () => (await shapes(page, 'crop-layout-drag-proxy')).length).toBe(0);
+  await editLayout.click();
   await expect(toolbar.getByRole('textbox', { name: 'Länge (m)' })).toHaveValue('3');
   await expect(toolbar.getByRole('button', { name: 'Speichern' })).toBeDisabled();
   await toolbar.getByRole('textbox', { name: 'Länge (m)' }).fill('1,5');
@@ -303,7 +378,7 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   );
   expect([saved.plants_count, Number(saved.layout.y_m), Number(saved.layout.length_m)]).toEqual([148, 1, 1.5]);
 
-  await clickRegion();
+  await openEdit();
   await expect(toolbar).toBeVisible();
   // Editing physical areas is unavailable while a crop draft is open.
   await expect(page.getByRole('button', { name: 'Grafik bearbeiten', exact: true })).toHaveCount(0);
@@ -313,7 +388,7 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   await expect(toolbar).toHaveCount(0);
   await toggleGraphicEdit(page);
   await clickRegion('right');
-  await page.getByRole('menu', { name: 'Reihenbeet' })
+  await page.getByRole('menu', { name: 'Reihenmöhre' })
     .getByRole('menuitem', { name: 'Reihenrichtung wechseln' }).click();
   const direction = toolbar.getByLabel('Reihenrichtung');
   await expect(direction).toHaveValue('across_width');
@@ -324,7 +399,7 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   await expect.poll(async () => (await shapes(page, `crop-layout-row-${plan.id}`)).length).toBe(4);
   await direction.selectOption('across_width');
   await toolbar.getByRole('button', { name: 'Abbrechen' }).click();
-  await clickRegion();
+  await openEdit();
   await expect(direction).toHaveValue('along_length');
   await direction.selectOption('across_width');
   await toolbar.getByRole('button', { name: 'Speichern' }).click();
@@ -335,13 +410,17 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   );
   expect(rotated).toMatchObject({ plants_count: 180, layout: { direction: 'across_width' } });
 
-  await clickRegion();
   const removeName = 'Grafische Platzierung entfernen';
   const removal = page.getByRole('dialog', { name: removeName });
-  await toolbar.getByRole('button', { name: removeName }).click();
+  const cropMenu = page.getByRole('menu', { name: 'Reihenmöhre' });
+  const openRemove = async () => {
+    await clickRegion('right');
+    await cropMenu.getByRole('menuitem', { name: removeName }).click();
+  };
+  await openRemove();
   await removal.getByRole('button', { name: 'Abbrechen' }).click();
-  await expect(toolbar).toBeVisible();
-  await toolbar.getByRole('button', { name: removeName }).click();
+  await expect(removal).toBeHidden();
+  await openRemove();
   await removal.getByRole('button', { name: removeName }).click();
   const toast = page.getByRole('alert').filter({ hasText: 'Platzierung von „Reihenmöhre“ entfernt.' });
   await expect(toast).toBeVisible();

@@ -13,9 +13,13 @@ export interface CropPreviewData {
   refresh: () => void;
   placePlans?: ReadonlySet<number>;
   onPlacePlan?: (id: number) => void;
+  positionedPlans?: ReadonlyMap<number, string>;
+  onSelectLayout?: (id: number) => void;
 }
 
-export function GraphicalCropPreview({ reference, entries, loading, failed, refresh, placePlans, onPlacePlan }: CropPreviewData) {
+export function GraphicalCropPreview({
+  reference, entries, loading, failed, refresh, placePlans, onPlacePlan, positionedPlans, onSelectLayout,
+}: CropPreviewData) {
   const { t, i18n } = useTranslation(['fields', 'common', 'ganttChart']);
   const locale = resolveSeasonDateLocale(i18n);
   const dateText = (date: string) => formatSeasonDate(date, locale);
@@ -36,7 +40,10 @@ export function GraphicalCropPreview({ reference, entries, loading, failed, refr
           const phase = bedCropPhaseLabel(entry, t);
           const period = formatCropOccupation(plan, locale, t);
           return <Box component="li" key={plan.id} sx={{ mb: 0.5, overflowWrap: 'anywhere' }}>
-            <Typography variant="body2">{bedCropDisplayName(plan, t)}</Typography>
+            {positionedPlans?.has(plan.id) ? <Button size="small" onClick={() => onSelectLayout?.(plan.id)}
+              sx={{ minHeight: 44, textAlign: 'start', justifyContent: 'start', maxWidth: '100%' }}>
+              {positionedPlans.get(plan.id)}
+            </Button> : <Typography variant="body2">{bedCropDisplayName(plan, t)}</Typography>}
             {phase && <Typography component="div" variant="caption" color="text.secondary">
               {phase}
               {harvest && ` · ${interval(harvest.start_date, harvest.end_date)}`}

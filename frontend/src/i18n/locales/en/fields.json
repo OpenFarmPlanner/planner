@@ -255,6 +255,13 @@
       "handles": "Drag the handles on the corners and edges, or enter the measurements."
     },
     "cropLayout": {
+      "editAction": "Edit planting layout",
+      "editPlan": "Edit planting plan",
+      "zoomToCrop": "Zoom to crop",
+      "choosePlan": "Choose a planting plan",
+      "planNumber": "Plan {{id}}",
+      "deletePlan": "Delete planting plan",
+      "deletedPlan": "Planting plan deleted.",
       "place": "Place in Graphic",
       "confirmAllocation": "Confirm changes to the planting allocation",
       "allocationArea": "Area: {{value}} m²",

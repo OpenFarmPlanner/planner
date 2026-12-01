@@ -265,6 +265,13 @@
       "handles": "Arraste as pegas nos cantos e nas arestas ou introduza as medidas."
     },
     "cropLayout": {
+      "editAction": "Editar a disposição da plantação",
+      "editPlan": "Editar o plano de cultivo",
+      "zoomToCrop": "Aproximar a cultura",
+      "choosePlan": "Escolher um plano de cultivo",
+      "planNumber": "Plano {{id}}",
+      "deletePlan": "Eliminar o plano de cultivo",
+      "deletedPlan": "Plano de cultivo eliminado.",
       "place": "Posicionar na vista gráfica",
       "confirmAllocation": "Confirmar alterações ao plano de cultivo",
       "allocationArea": "Área: {{value}} m²",
