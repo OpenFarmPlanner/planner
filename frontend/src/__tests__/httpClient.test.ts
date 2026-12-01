@@ -3,8 +3,10 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { AxiosError, type AxiosAdapter } from 'axios';
 import { API_REQUEST_TIMEOUT_MS } from '../api/requestTimeout';
 import { computeBaseURL, computeProdApiPath, normalizeDevApiBaseURL, validateBaseURL } from '../api/httpClient';
+import { registerGeometryChangeHandler } from '../components/hierarchy/geometryChange/geometryChangeBridge';
 
 describe('httpClient', () => {
   describe('computeBaseURL', () => {
@@ -152,6 +154,34 @@ describe('httpClient', () => {
 
       expect(adapter.mock.calls[0][0].timeout).toBe(API_REQUEST_TIMEOUT_MS);
       expect(adapter.mock.calls[1][0].timeout).toBe(0);
+    });
+
+    it('retries only metadata when the grower saves the dimensions for a later season', async () => {
+      const { default: httpClient } = await import('../api/httpClient');
+      const adapter = vi.fn<AxiosAdapter>()
+        .mockImplementationOnce(async config => {
+          throw new AxiosError('Conflict', '409', config, undefined, {
+            config, status: 409, statusText: 'Conflict', headers: {},
+            data: { code: 'geometry_preview_required', kind: 'bed', id: 3, season: 9 },
+          });
+        })
+        .mockImplementationOnce(async config => ({ config, status: 200, statusText: 'OK', headers: {},
+          data: { name: 'Renamed bed', width_m: 1 } }));
+      const unregister = registerGeometryChangeHandler(async () => 'later_season');
+      try {
+        const { data } = await httpClient.put('/beds/3/', {
+          name: 'Renamed bed', soil_type: 'loam', notes: 'Mulched',
+          width_m: 1.5, length_m: 10, area_sqm: '15.0', field: 4, graphic_position_edit: true,
+          layout: { x: 18, y: 30, runs_across_parcel: true },
+        }, { adapter });
+        expect(data.width_m).toBe(1);
+        expect(adapter).toHaveBeenCalledTimes(2);
+        const retry = adapter.mock.calls[1][0];
+        expect(retry).toMatchObject({ method: 'patch', url: '/beds/3/' });
+        expect(JSON.parse(retry.data)).toEqual({ name: 'Renamed bed', soil_type: 'loam', notes: 'Mulched' });
+      } finally {
+        unregister();
+      }
     });
 
     it('should have interceptors object', async () => {

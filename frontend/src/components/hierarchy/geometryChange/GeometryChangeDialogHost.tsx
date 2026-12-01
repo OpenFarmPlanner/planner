@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import type { AreaInUse, GeometryPreviewRequired } from '../../../api/types';
 import { AreaRetirementDialog } from './AreaRetirementDialog';
 import { GeometryChangeDialog } from './GeometryChangeDialog';
-import { registerAreaRetirementHandler, registerGeometryChangeHandler } from './geometryChangeBridge';
+import {
+  registerAreaRetirementHandler, registerGeometryChangeHandler, type GeometryChangeResult,
+} from './geometryChangeBridge';
 
 type PendingRequest =
-  | { type: 'change'; request: GeometryPreviewRequired; resolve: (confirmed: boolean) => void }
+  | { type: 'change'; request: GeometryPreviewRequired; resolve: (result: GeometryChangeResult) => void }
   | { type: 'retirement'; request: AreaInUse; resolve: (confirmed: boolean) => void };
 
 /** Mounted once in the app shell so every area save or delete can reach its dialog. */
@@ -23,7 +25,7 @@ export function GeometryChangeDialogHost() {
       pendingRef.current = next;
       setPending(next);
     };
-    const unregisterChange = registerGeometryChangeHandler(request => new Promise<boolean>(
+    const unregisterChange = registerGeometryChangeHandler(request => new Promise<GeometryChangeResult>(
       resolve => open({ type: 'change', request, resolve }),
     ));
     const unregisterRetirement = registerAreaRetirementHandler(request => new Promise<boolean>(
@@ -36,13 +38,18 @@ export function GeometryChangeDialogHost() {
   }, []);
 
   if (!pending) return null;
-  const done = (confirmed: boolean): void => {
+  const close = (): void => {
     pendingRef.current = null;
     setPending(null);
-    pending.resolve(confirmed);
   };
   const key = `${pending.type}-${pending.request.kind}-${pending.request.id}`;
   return pending.type === 'change'
-    ? <GeometryChangeDialog key={key} request={pending.request} onDone={done} />
-    : <AreaRetirementDialog key={key} request={pending.request} onDone={done} />;
+    ? <GeometryChangeDialog key={key} request={pending.request} onDone={result => {
+      close();
+      pending.resolve(result);
+    }} />
+    : <AreaRetirementDialog key={key} request={pending.request} onDone={confirmed => {
+      close();
+      pending.resolve(confirmed);
+    }} />;
 }

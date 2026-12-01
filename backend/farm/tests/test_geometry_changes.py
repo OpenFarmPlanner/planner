@@ -1,7 +1,8 @@
 """Preview/confirm geometry writes, the dated structure contract and checked Undo (#1634)."""
 
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
+from unittest.mock import patch
 from uuid import uuid4
 
 from farm.history.project_restore import (
@@ -17,10 +18,13 @@ from farm.models import (
     EntityRevision,
     Field,
     GrowingAreaGeometryVersion,
+    HarvestAllocation,
+    HarvestRecord,
     Location,
     PlantingPlan,
     Project,
     Season,
+    Task,
 )
 from farm.services.bed_capacity import calculate_bed_capacity
 from farm.services.growing_area_geometry import resolve_geometry
@@ -30,6 +34,7 @@ Version = GrowingAreaGeometryVersion
 PREVIEW_URL = '/openfarmplanner/api/growing-area-geometry/preview/'
 CONFIRM_URL = '/openfarmplanner/api/growing-area-geometry/confirm/'
 NEXT_YEAR = date.today().year + 1
+NOVEMBER_END = date(NEXT_YEAR - 1, 11, 30)
 
 
 class GeometryChangeTestCase(ProjectApiTestCase):
@@ -49,6 +54,7 @@ class GeometryChangeTestCase(ProjectApiTestCase):
         return PlantingPlan.objects.create(
             project=self.project, crop=self.crop_, bed=bed or self.bed, planting_date=start,
             harvest_date=end - timedelta(days=5), harvest_end_date=end,
+            harvest_date_is_explicit=True, harvest_end_date_is_explicit=True,
             area_usage_sqm=Decimal(area),
         )
 
@@ -67,7 +73,8 @@ class GeometryChangeTestCase(ProjectApiTestCase):
 
 
 class PhysicalChangeTest(GeometryChangeTestCase):
-    def test_a_resize_from_a_season_keeps_the_earlier_interval(self):
+    @patch('farm.services.geometry_changes.timezone.localdate', return_value=NOVEMBER_END)
+    def test_a_resize_from_a_season_keeps_the_earlier_interval(self, _localdate):
         earlier = self.plan(date(NEXT_YEAR - 1, 12, 1), date(NEXT_YEAR, 2, 1), '8')
         preview = self.preview(width_m=1.5)
         self.assertEqual(preview.status_code, 200, preview.data)
@@ -93,7 +100,7 @@ class PhysicalChangeTest(GeometryChangeTestCase):
 
     def test_a_bed_cannot_shrink_below_a_placed_crop_layout(self):
         # #1582: a placed layout must still lie inside the new measurements.
-        placed = self.plan(date(NEXT_YEAR - 1, 12, 1), date(NEXT_YEAR, 3, 1), '1')
+        placed = self.plan(date(NEXT_YEAR, 1, 1), date(NEXT_YEAR, 3, 1), '1')
         placed.layout = {'kind': 'area', 'x_m': 0.0, 'y_m': 8.0, 'width_m': 0.5, 'length_m': 2.0}
         placed.save(update_fields=['layout'])
 
@@ -108,8 +115,8 @@ class PhysicalChangeTest(GeometryChangeTestCase):
         codes = [conflict['code'] for conflict in narrower.data['conflicts']]
         self.assertNotIn('geometry_layouts_outside', codes)
 
-    def test_a_smaller_area_conflicts_with_a_continuing_plan(self):
-        self.plan(date(NEXT_YEAR - 1, 12, 1), date(NEXT_YEAR, 3, 1), '8')
+    def test_a_smaller_area_conflicts_with_a_future_plan(self):
+        self.plan(date(NEXT_YEAR, 1, 1), date(NEXT_YEAR, 3, 1), '8')
         preview = self.preview(width_m=0.5)
         self.assertFalse(preview.data['can_confirm'])
         self.assertIsNone(preview.data['token'])
@@ -181,6 +188,163 @@ class PhysicalChangeTest(GeometryChangeTestCase):
         for body in ({'width_m': -1}, {'width_m': 0}, {'area_sqm': '20000'}):
             with self.subTest(body=body):
                 self.assertEqual(self.preview(**body).status_code, 400)
+
+
+class SeasonalPhysicalChangeTest(GeometryChangeTestCase):
+    def setUp(self):
+        super().setUp()
+        self.start = date(NEXT_YEAR - 1, 10, 1)
+        self.season = Season.objects.create(
+            project=self.project, start_date=self.start, end_date=date(NEXT_YEAR - 1, 12, 31),
+        )
+        self.observed = self.start + timedelta(days=40)
+        self.setup = Version.objects.get(bed=self.bed)
+        Version.objects.filter(pk=self.setup.pk).update(effective_from=self.observed)
+        self.url = f'/openfarmplanner/api/beds/{self.bed.pk}/'
+
+    def test_first_late_observation_is_kept_with_a_subsequent_explicit_version(self):
+        # A previous season's plan still has its original capacity and no dated measurements.
+        earlier = self.plan(self.start - timedelta(days=60), self.start - timedelta(days=1), '8')
+        following = self.confirm(self.preview(width_m=2))
+        self.assertEqual(following.status_code, 200, following.data)
+        edit = self.client.patch(self.url, {'width_m': 1.5}, format='json',
+                                 HTTP_X_SEASON_ID=str(self.season.pk))
+        self.assertEqual(edit.status_code, 409, edit.data)
+        self.assertTrue(edit.data['physical_change_available'])
+        preview = self.preview(season=self.season.pk, width_m=1.5)
+        self.assertTrue(preview.data['can_confirm'], preview.data)
+        self.assertEqual(preview.data['previous']['width_m'], 1.0)
+        self.assertEqual(preview.data['continues_after']['id'], following.data['version_id'])
+        receipt = self.confirm(preview)
+        self.assertEqual(receipt.status_code, 200, receipt.data)
+        self.setup.refresh_from_db()
+        self.assertTrue(self.setup.superseded)
+        self.assertEqual((self.setup.effective_from, self.setup.width_m), (self.observed, 1.0))
+        previous_day = self.start - timedelta(days=1)
+        self.assertEqual(self.bed_at(previous_day).status, 'unknown')
+        self.assertEqual(calculate_bed_capacity(self.bed, start=previous_day, end=previous_day)
+                         .bed_area_sqm, Decimal('10.0'))
+        self.assertEqual(self.bed_at(self.start).width_m, 1.5)
+        self.assertEqual(self.bed_at(self.next_season.start_date).width_m, 2.0)
+        earlier.refresh_from_db()
+        self.assertEqual((earlier.bed_id, earlier.area_usage_sqm), (self.bed.pk, Decimal('8')))
+
+        undo_url = f"/openfarmplanner/api/history/batch/{receipt.data['batch_id']}/revert/"
+        undo = self.client.post(undo_url)
+        self.assertEqual(undo.status_code, 200, undo.data)
+        self.setup.refresh_from_db()
+        self.assertFalse(self.setup.superseded)
+        self.assertEqual(self.bed_at(self.start).status, 'unknown')
+        self.assertEqual(self.bed_at(self.observed).version_id, self.setup.pk)
+        self.assertEqual(self.bed_at(self.next_season.start_date).width_m, 2.0)
+
+    def test_new_setup_can_change_on_its_boundary_but_keeps_earlier_unavailability(self):
+        created = self.client.post('/openfarmplanner/api/beds/', {
+            'name': 'New bed', 'field': self.field.pk, 'length_m': 5, 'width_m': 1,
+        }, format='json', HTTP_X_SEASON_ID=str(self.next_season.pk))
+        self.assertEqual(created.status_code, 201, created.data)
+        self.bed = Bed.objects.get(pk=created.data['id'])
+        setup = Version.objects.get(bed=self.bed)
+        early = self.preview(season=self.season.pk, width_m=1.5)
+        self.assertEqual(early.data['code'], 'geometry_not_recorded_at_date')
+        receipt = self.confirm(self.preview(width_m=1.5))
+        self.assertEqual(receipt.status_code, 200, receipt.data)
+        setup.refresh_from_db()
+        self.assertTrue(setup.superseded)
+        self.assertEqual(self.bed_at(self.start).status, 'not_yet_available')
+        self.assertEqual(self.bed_at(self.next_season.start_date).width_m, 1.5)
+
+    @patch('farm.services.geometry_changes.timezone.localdate', return_value=NOVEMBER_END)
+    def test_a_continuing_plan_without_actuals_is_protected(self, _localdate):
+        plan = self.plan(self.start - timedelta(days=10), self.start + timedelta(days=60), '2')
+        blocked = self.preview(season=self.season.pk, width_m=1.5)
+        self.assertEqual(blocked.data['conflicts'], [{'code': 'geometry_physical_use'}])
+        self.assertEqual(blocked.data['affected_plans']['results'][0]['id'], plan.pk)
+        self.assertEqual(blocked.data['suggested_season']['id'], self.next_season.pk)
+        self.assertIsNone(blocked.data['token'])
+
+    def test_late_harvest_on_a_descendant_protects_the_season_and_correction_preserves_it(self):
+        self.field.length_m, self.field.width_m = 20, 10
+        self.field.save()
+        Version.objects.filter(field=self.field).update(effective_from=self.observed)
+        plan = self.plan(self.start - timedelta(days=60), self.start - timedelta(days=1), '8')
+        harvest = HarvestRecord.objects.create(
+            project=self.project, crop=self.crop_, date=self.start + timedelta(days=1),
+            quantity=Decimal('2'), unit='kg',
+        )
+        allocation = HarvestAllocation.objects.create(
+            project=self.project, harvest=harvest, planting_plan=plan, quantity=Decimal('2'),
+        )
+        blocked = self.preview(kind='field', id=self.field.pk, season=self.season.pk, width_m=12)
+        self.assertEqual(blocked.data['conflicts'], [{'code': 'geometry_physical_use'}])
+        self.assertEqual(blocked.data['suggested_season']['id'], self.next_season.pk)
+        setup = Version.objects.get(field=self.field)
+        correction = self.preview(kind='field', id=self.field.pk, action='correction', season=None,
+                                  version_id=setup.pk, revision=setup.revision, width_m=12)
+        self.assertEqual(self.confirm(correction).status_code, 200)
+        allocation.refresh_from_db()
+        plan.refresh_from_db()
+        self.assertEqual(allocation.quantity, Decimal('2'))
+        self.assertEqual(allocation.planting_plan_id, plan.pk)
+        self.assertEqual((plan.bed_id, plan.area_usage_sqm), (self.bed.pk, Decimal('8')))
+        receipt = self.confirm(self.preview(kind='field', id=self.field.pk, width_m=14))
+        self.assertEqual(receipt.status_code, 200, receipt.data)
+
+    def test_suggested_season_must_also_pass_the_capacity_check(self):
+        plant = self.plan(self.start, self.start + timedelta(days=40), '2')
+        PlantingPlan.objects.filter(pk=plant.pk).update(actual_sowing_date=self.start)
+        next_start = self.next_season.start_date
+        self.plan(next_start, next_start + timedelta(days=60), '8')
+        later = Season.objects.create(
+            project=self.project, start_date=date(NEXT_YEAR + 1, 1, 1),
+            end_date=date(NEXT_YEAR + 1, 12, 31),
+        )
+        blocked = self.preview(season=self.season.pk, width_m=0.5)
+        self.assertEqual(blocked.data['conflicts'], [{'code': 'geometry_physical_use'}])
+        self.assertEqual(blocked.data['suggested_season']['id'], later.pk)
+
+    def test_executed_task_protects_its_interval_but_leaves_earlier_changes_possible(self):
+        self.field.length_m, self.field.width_m = 20, 10
+        self.field.save()
+        Version.objects.filter(field=self.field).update(effective_from=self.observed)
+        task = Task.objects.create(
+            project=self.project, field=self.field, status='pending', title='Hoeing',
+            due_date=self.next_season.start_date + timedelta(days=4),
+        )
+        self.assertEqual(self.confirm(self.preview(kind='field', id=self.field.pk, width_m=12))
+                         .status_code, 200)
+        Task.objects.filter(pk=task.pk).update(
+            status='completed',
+            updated_at=datetime.combine(task.due_date, time(hour=12), tzinfo=UTC),
+        )
+        earlier = self.preview(kind='field', id=self.field.pk, season=self.season.pk, width_m=11)
+        self.assertTrue(earlier.data['can_confirm'], earlier.data)
+        self.assertEqual(
+            earlier.data['interval_end'], self.next_season.start_date - timedelta(days=1),
+        )
+        later = Season.objects.create(
+            project=self.project, start_date=date(NEXT_YEAR + 1, 1, 1),
+            end_date=date(NEXT_YEAR + 1, 12, 31),
+        )
+        later_preview = self.preview(kind='field', id=self.field.pk, season=later.pk, width_m=15)
+        self.assertTrue(later_preview.data['can_confirm'], later_preview.data)
+
+    def test_actual_added_after_preview_blocks_confirmation_or_a_later_undo(self):
+        start = self.next_season.start_date
+        plan = self.plan(start + timedelta(days=30), start + timedelta(days=60), '2')
+        preview = self.preview(width_m=1.5)
+        self.assertTrue(preview.data['can_confirm'])
+        PlantingPlan.objects.filter(pk=plan.pk).update(actual_sowing_date=start)
+        stale = self.confirm(preview)
+        self.assertEqual((stale.status_code, stale.data['code']), (409, 'geometry_preview_stale'))
+        PlantingPlan.objects.filter(pk=plan.pk).update(actual_sowing_date=None)
+        receipt = self.confirm(self.preview(width_m=1.5))
+        self.assertEqual(receipt.status_code, 200, receipt.data)
+        PlantingPlan.objects.filter(pk=plan.pk).update(actual_sowing_date=start)
+        undo_url = f"/openfarmplanner/api/history/batch/{receipt.data['batch_id']}/revert/"
+        undo = self.client.post(undo_url)
+        self.assertEqual((undo.status_code, undo.data['code']), (409, 'geometry_undo_blocked'))
+        self.assertEqual(self.bed_at(start).width_m, 1.5)
 
 
 class CorrectionAndUndoTest(GeometryChangeTestCase):

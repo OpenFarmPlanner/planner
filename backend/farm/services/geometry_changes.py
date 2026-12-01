@@ -137,9 +137,9 @@ class GeometryPreview:
     descendants: dict[tuple[AreaKind, int], list[Version]] = field(default_factory=dict)
     # Retirement: the area's own timeline, for the chronology checks.
     timeline: list[Version] = field(default_factory=list)
-    # First setup observations that remain as provenance after removal.
+    # First setup observations preserved as provenance outside the applicable timeline.
     replaced_setup: dict[tuple[AreaKind, int], Version] = field(default_factory=dict)
-    # Retirement: the first later season the same checks allow, if any.
+    # The first later season the same checks allow, if any.
     suggested_season: Season | None = None
     conflicts: list[dict[str, Any]] = field(default_factory=list)
     warnings: list[dict[str, Any]] = field(default_factory=list)
@@ -259,7 +259,10 @@ def _plans_in_interval(
     if start is not None:
         plans = plans.filter(occupied_until__gte=start)
     if end is not None:
-        plans = plans.filter(planting_date__lte=end)
+        plans = plans.filter(
+            Q(planting_date__lte=end) | Q(actual_sowing_date__lte=end)
+            | Q(actual_transplanting_date__lte=end),
+        )
     return plans.select_related('crop', 'bed', 'parcel', 'site').order_by('planting_date', 'pk')
 
 
@@ -295,6 +298,9 @@ def proposed_base(
         version = versions.filter(effective_from__lte=season.start_date).order_by(
             '-effective_from', '-pk',
         ).first()
+        if version is None:
+            first = list(versions.order_by('effective_from', 'pk')[:1])
+            version = _replaceable_setup(first, season)
     if version is None and version_id is None:
         version = mirror_version(kind, area_id)
     if version is None or version.owner_id != area_id or version.project_id != project.pk:
@@ -331,30 +337,39 @@ def _locate(request: GeometryChangeRequest, versions: list[Version]) -> tuple[Ve
     effective_from = request.season.start_date
     if request.action == ACTION_RETIREMENT:
         return _locate_retirement(versions, effective_from), effective_from
-    in_effect = [version for version in versions if version.effective_from <= effective_from]
-    if not in_effect:
-        raise GeometryChangeConflict(
-            'geometry_not_recorded_at_date',
-            'No measurements are recorded for this area at the season start.',
-            effective_from=effective_from,
-        )
-    target = in_effect[-1]
-    if target.effective_from == effective_from:
-        raise GeometryChangeConflict(
-            'geometry_version_exists_on_date',
-            'A version already starts on this date; correct it instead.',
-            version_id=target.pk, revision=target.revision, effective_from=effective_from,
-        )
-    if target.state != Version.STATE_ACTIVE:
-        raise GeometryChangeConflict(
-            'geometry_area_retired', 'The area is retired at the season start.',
-            effective_from=effective_from,
-        )
+    target = _physical_target(versions, request.season)
     if request.version_id is not None and request.version_id != target.pk:
         raise GeometryChangeConflict(
             'geometry_version_changed', 'The geometry changed since it was loaded.',
         )
     return target, effective_from
+
+
+def _physical_target(versions: list[Version], season: Season) -> Version:
+    effective_from = season.start_date
+    setup = _replaceable_setup(versions, season)
+    target = next(
+        (version for version in reversed(versions) if version.effective_from <= effective_from),
+        setup,
+    )
+    if target is None:
+        raise GeometryChangeConflict(
+            'geometry_not_recorded_at_date',
+            'No measurements are recorded for this area at the season start.',
+            effective_from=effective_from,
+        )
+    if target.state != Version.STATE_ACTIVE:
+        raise GeometryChangeConflict(
+            'geometry_area_retired', 'The area is unavailable at the season start.',
+            effective_from=effective_from,
+        )
+    if target.effective_from == effective_from and target != setup:
+        raise GeometryChangeConflict(
+            'geometry_version_exists_on_date',
+            'A version already starts on this date; correct it instead.',
+            version_id=target.pk, revision=target.revision, effective_from=effective_from,
+        )
+    return target
 
 
 def _locate_retirement(versions: list[Version], effective_from: date) -> Version:
@@ -395,6 +410,17 @@ def _replaceable_setup(versions: list[Version], season: Season) -> Version | Non
     if first.origin == Version.ORIGIN_NEW_AREA and first.effective_from == season.start_date:
         return first
     return None
+
+
+def can_change_from_season(versions: QuerySet[Version], season: Season | None) -> bool:
+    """Whether a season can start a physical version on the current timeline."""
+    if season is None:
+        return False
+    try:
+        _physical_target(list(versions.order_by('effective_from', 'pk')), season)
+    except GeometryChangeConflict:
+        return False
+    return True
 
 
 # --- Checks -----------------------------------------------------------------
@@ -570,20 +596,31 @@ def _chronology_conflicts(preview: GeometryPreview) -> list[dict[str, Any]]:
     return [{'code': code, 'effective_from': value} for code, value in earliest.items()]
 
 
-def _recorded_use_after(project: Project, kind: AreaKind, area_id: int, start: date) -> bool:
+def _during(field: str, start: date, end: date | None) -> Q:
+    bounds = {f'{field}__gte': start}
+    if end is not None:
+        bounds[f'{field}__lte'] = end
+    return Q(**bounds)
+
+
+def _recorded_use(
+    project: Project, kind: AreaKind, area_id: int, start: date, end: date | None = None,
+) -> bool:
     scope = _subtree_plan_filter(kind, area_id)
     plans = PlantingPlan.objects.filter(scope, project=project)
     if plans.filter(
-        Q(actual_sowing_date__gte=start) | Q(actual_transplanting_date__gte=start)
-        | Q(actual_harvest_start_date__gte=start) | Q(recorded_harvest_end_date__gte=start)
-        | Q(harvest_allocations__harvest__date__gte=start, harvest_allocations__project=project)
-        | Q(crop_losses__date__gte=start, crop_losses__project=project),
+        _during('actual_sowing_date', start, end) | _during('actual_transplanting_date', start, end)
+        | _during('actual_harvest_start_date', start, end)
+        | _during('recorded_harvest_end_date', start, end)
+        | (_during('harvest_allocations__harvest__date', start, end)
+           & Q(harvest_allocations__project=project))
+        | (_during('crop_losses__date', start, end) & Q(crop_losses__project=project)),
     ).exists():
         return True
     actuals = plans.exclude(harvest_occurrence_actuals={}).values_list(
         'harvest_occurrence_actuals', flat=True,
     )
-    if any(day and day >= start for storage in actuals.iterator()
+    if any(day and start <= day and (end is None or day <= end) for storage in actuals.iterator()
            for actual in recorded_occurrence_dates(storage).values()
            for day in (actual.start_date, actual.end_date)):
         return True
@@ -593,12 +630,29 @@ def _recorded_use_after(project: Project, kind: AreaKind, area_id: int, start: d
         tasks |= Q(field_id=area_id)
     elif kind == 'location':
         tasks |= Q(field__location_id=area_id)
+    timeframe = Q(due_date__isnull=True, season__end_date__gte=start)
+    if end is not None:
+        timeframe &= Q(season__start_date__lte=end)
     return Task.objects.filter(
         tasks, project=project, status__in=('in_progress', 'completed'), deleted_at__isnull=True,
     ).filter(
-        Q(updated_at__date__gte=start) | Q(due_date__gte=start)
-        | Q(due_date__isnull=True, season__end_date__gte=start)
+        _during('updated_at__date', start, end) | _during('due_date', start, end) | timeframe,
     ).exists()
+
+
+def _physical_use_conflict(project: Project, preview: GeometryPreview) -> bool:
+    today = timezone.localdate()
+    if any(
+        any(day is not None and day <= today for day in (
+            plan.planting_date, plan.actual_sowing_date, plan.actual_transplanting_date,
+        ))
+        for plan in preview.plans
+    ):
+        return True
+    return _recorded_use(
+        project, preview.request.kind, preview.area.pk, preview.effective_from,
+        preview.interval_end,
+    )
 
 
 def _retirement_checks(project: Project, preview: GeometryPreview) -> None:
@@ -609,11 +663,12 @@ def _retirement_checks(project: Project, preview: GeometryPreview) -> None:
         })
         return
     preview.conflicts.extend(_chronology_conflicts(preview))
-    if _recorded_use_after(project, preview.request.kind, preview.area.pk, preview.effective_from):
+    kind, area_id = preview.request.kind, preview.area.pk
+    if _recorded_use(project, kind, area_id, preview.effective_from):
         preview.conflicts.append({'code': 'geometry_retirement_recorded_use'})
         return
     undated = PlantingPlan.objects.filter(
-        _subtree_plan_filter(preview.request.kind, preview.area.pk), project=project,
+        _subtree_plan_filter(kind, area_id), project=project,
         planting_date__isnull=True, season__start_date__gte=preview.effective_from,
     ).count()
     if preview.plans or undated:
@@ -630,6 +685,10 @@ def _run_checks(project: Project, preview: GeometryPreview, facts: GeometryFacts
         return
     if facts == preview.previous:
         preview.conflicts.append({'code': 'geometry_unchanged'})
+        return
+    physical = preview.request.action == ACTION_PHYSICAL_CHANGE
+    if physical and _physical_use_conflict(project, preview):
+        preview.conflicts.append({'code': 'geometry_physical_use'})
         return
     _parent_conflict(project, preview, facts)
     if preview.request.kind == 'bed':
@@ -658,7 +717,8 @@ def _fingerprint(preview: GeometryPreview, versions: list[Version]) -> str:
             for (kind, area_id), versions in preview.descendants.items()
         ),
     }
-    if any(item['code'] == 'geometry_retirement_recorded_use' for item in preview.conflicts):
+    if any(item['code'] in {'geometry_retirement_recorded_use', 'geometry_physical_use'}
+           for item in preview.conflicts):
         state['recorded_use'] = True
     return hashlib.sha256(json.dumps(state, sort_keys=True).encode()).hexdigest()
 
@@ -708,13 +768,13 @@ def _descendant_timelines(
     return timelines
 
 
-def _retirement_setups(
+def _replaced_setups(
     request: GeometryChangeRequest,
     versions: list[Version],
     descendants: dict[tuple[AreaKind, int], list[Version]],
 ) -> dict[tuple[AreaKind, int], Version]:
     season = request.season
-    if season is None:
+    if season is None or request.action == ACTION_CORRECTION:
         return {}
     timelines = {(request.kind, request.area_id): versions, **descendants}
     return {
@@ -751,7 +811,7 @@ def _build_preview(
     descendants = (
         _descendant_timelines(project, request.kind, area.pk, lock=lock) if retiring else {}
     )
-    setups = _retirement_setups(request, versions, descendants) if retiring else {}
+    setups = _replaced_setups(request, versions, descendants)
     following = _following(versions, effective_from, setups.get((request.kind, area.pk)))
     interval_end = following.effective_from - timedelta(days=1) if following else None
     # Dates before a first legacy observation keep using it (as capacity does),
@@ -780,15 +840,17 @@ _SUGGESTIBLE_CODES = (
 )
 
 
-def suggest_retirement_season(project: Project, preview: GeometryPreview) -> None:
-    """Name the first later season from which the same checks allow the retirement.
+def suggest_change_season(project: Project, preview: GeometryPreview) -> None:
+    """Name the first later season from which the same checks allow a change.
 
-    Only chronology and plan conflicts can clear with time; nothing is written
-    and the user still has to choose and confirm that season explicitly.
+    The user still has to choose and confirm that season explicitly.
     """
     request = preview.request
-    if request.action != ACTION_RETIREMENT or not preview.conflicts or any(
-        conflict['code'] not in _SUGGESTIBLE_CODES for conflict in preview.conflicts
+    suggestible = (
+        _SUGGESTIBLE_CODES if request.action == ACTION_RETIREMENT else ('geometry_physical_use',)
+    )
+    if not preview.conflicts or any(
+        conflict['code'] not in suggestible for conflict in preview.conflicts
     ):
         return
     later = Season.objects.filter(
@@ -796,7 +858,8 @@ def suggest_retirement_season(project: Project, preview: GeometryPreview) -> Non
     ).order_by('start_date', 'pk')[:MAX_SUGGESTED_SEASONS]
     for season in later:
         try:
-            candidate = _build_preview(project, replace(request, season=season), lock=False)
+            choice = replace(request, season=season, version_id=None, revision=None)
+            candidate = _build_preview(project, choice, lock=False)
         except GeometryChangeConflict:
             continue
         if candidate.can_confirm:
@@ -809,7 +872,7 @@ def preview_geometry_change(
 ) -> dict[str, Any]:
     """Dry run: what the change would do, and a token to confirm exactly that."""
     preview = _build_preview(project, request, lock=False)
-    suggest_retirement_season(project, preview)
+    suggest_change_season(project, preview)
     token = _token(project, request, preview, user_id) if preview.can_confirm else None
     return preview.as_dict(token)
 
@@ -895,9 +958,7 @@ def _retire(preview: GeometryPreview) -> list[Version]:
     Each retirement record keeps the facts and parent of the interval it ends.
     """
     request = preview.request
-    Version.objects.filter(pk__in=[
-        setup.pk for setup in preview.replaced_setup.values()
-    ]).update(superseded=True)
+    _supersede_setup(preview)
     owners: list[tuple[AreaKind, int, Version | None]] = [
         (request.kind, preview.area.pk, preview.target),
     ]
@@ -923,11 +984,18 @@ def _retire(preview: GeometryPreview) -> list[Version]:
     return created
 
 
+def _supersede_setup(preview: GeometryPreview) -> None:
+    Version.objects.filter(pk__in=[
+        setup.pk for setup in preview.replaced_setup.values()
+    ]).update(superseded=True)
+
+
 def _apply(preview: GeometryPreview, facts: GeometryFacts) -> Version:
     request = preview.request
     if request.action == ACTION_RETIREMENT:
         return _retire(preview)[0]
     if request.action == ACTION_PHYSICAL_CHANGE:
+        _supersede_setup(preview)
         version = Version(
             project_id=preview.area.project_id, effective_from=preview.effective_from,
             origin=Version.ORIGIN_PHYSICAL_CHANGE, original_season=request.season,
@@ -1079,6 +1147,8 @@ def undo_geometry_change(project: Project, batch: BatchOperation, *, actor_label
             version_id=version.pk, revision=version.revision,
         )
         preview = _build_preview(project, inverse, lock=True)
+        if context['action'] == ACTION_PHYSICAL_CHANGE and _physical_use_conflict(project, preview):
+            preview.conflicts.append({'code': 'geometry_physical_use'})
         if not preview.can_confirm:
             raise GeometryChangeConflict(
                 'geometry_undo_blocked', 'Current plans no longer fit the previous measurements.',
@@ -1092,6 +1162,7 @@ def undo_geometry_change(project: Project, batch: BatchOperation, *, actor_label
         )
         if context['action'] == ACTION_PHYSICAL_CHANGE:
             version.delete()
+            restore_superseded_setup(project, batch)
         else:
             _apply(preview, previous)
         with revision_batch(revert):

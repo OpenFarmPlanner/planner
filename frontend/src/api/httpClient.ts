@@ -159,6 +159,18 @@ interface RetriableRequestConfig extends InternalAxiosRequestConfig {
   _geometryChangeConfirmed?: boolean;
 }
 
+function retryMetadataAfterLaterGeometryChange(config: RetriableRequestConfig) {
+  const data = typeof config.data === 'string' ? JSON.parse(config.data) : config.data;
+  const metadata = { ...data };
+  for (const key of [
+    'length_m', 'width_m', 'area_sqm', 'field', 'location', 'layout', 'location_boundary',
+    'graphic_position_edit',
+  ]) {
+    delete metadata[key];
+  }
+  return httpClient({ ...config, method: 'patch', data: metadata });
+}
+
 httpClient.interceptors.response.use(
   (response) => response,
   async (error) => {
@@ -189,14 +201,14 @@ httpClient.interceptors.response.use(
       return httpClient(config);
     }
 
-    // A used area's measurements change only through preview/confirm (#1634):
-    // the dialog writes the dated version, then the original save repeats
-    // with values that no longer differ.
+    // The preview writes the dated version. After a later-season change only
+    // retry metadata, since the current view still has its original dimensions.
     const geometryRequest = geometryPreviewRequest(error);
     if (config && geometryRequest && !config._geometryChangeConfirmed) {
-      if (await requestGeometryChange(geometryRequest)) {
+      const result = await requestGeometryChange(geometryRequest);
+      if (result) {
         config._geometryChangeConfirmed = true;
-        return httpClient(config);
+        return result === 'later_season' ? retryMetadataAfterLaterGeometryChange(config) : httpClient(config);
       }
     }
 

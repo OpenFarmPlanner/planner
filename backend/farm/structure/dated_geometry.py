@@ -22,7 +22,7 @@ from rest_framework.exceptions import APIException
 
 from farm.models import GrowingAreaGeometryVersion
 from farm.project_context import resolve_season_id_from_request
-from farm.services.geometry_changes import area_is_used, facts_as_dict
+from farm.services.geometry_changes import area_is_used, can_change_from_season, facts_as_dict
 from farm.services.graphic_position_locks import require_unlocked_area_reparent
 from farm.services.growing_area_geometry import (
     AreaKind,
@@ -186,6 +186,7 @@ def guard_geometry_update(
         'season': season.pk if season else None,
         'season_start': season.start_date if season else None,
         'season_label': season.label if season else None,
+        'physical_change_available': can_change_from_season(versions, season),
         'previous': facts_as_dict(base),
         'proposed': facts_as_dict(proposed),
         **({'graphic_position_edit': True} if graphic_position_edit else {}),

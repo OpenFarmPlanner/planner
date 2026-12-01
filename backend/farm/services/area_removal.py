@@ -56,7 +56,7 @@ from farm.services.geometry_changes import (
     area_is_used,
     proposed_base,
     restore_superseded_setup,
-    suggest_retirement_season,
+    suggest_change_season,
 )
 from farm.services.growing_area_geometry import AREA_MODELS, AreaKind
 
@@ -151,7 +151,7 @@ def _item(
     )
     preview = _build_preview(project, request, lock=lock)
     if suggest:
-        suggest_retirement_season(project, preview)
+        suggest_change_season(project, preview)
     return RemovalItem(
         kind=kind, area=area, outcome=OUTCOME_RETIRE, retirement=preview,
         descendants={'total': preview.descendant_count},
