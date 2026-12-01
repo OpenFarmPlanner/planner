@@ -132,6 +132,7 @@ class ProjectHistoryListView(APIView):
                 }
                 if batch.operation_type in (
                     BatchOperation.TYPE_CROP_BULK_DELETE, BatchOperation.TYPE_INDIVIDUAL_REMOVAL,
+                    BatchOperation.TYPE_CROP_LAYOUT_CHANGE,
                 ) or '_placement_undo' in batch.context:
                     group["batch_context"]["is_reverted"] = batch.reverted_at is not None
                 groups_by_batch[batch.id] = group

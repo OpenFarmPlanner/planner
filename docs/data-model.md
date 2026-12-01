@@ -411,6 +411,15 @@ erDiagram
   bed and numeric rows follow the layout and changed spacings regenerate its
   rows; `layout: null` removes the placement and keeps the numeric rows and
   area. Rejections answer `{code, detail}` with a `layout_*` code.
+  For an existing plan, Graphic and planting-plan details use
+  `POST /planting-plans/{id}/layout-placement/` with `expected_updated_at` and
+  the draft `layout`. The first request returns the current and proposed area,
+  row count, row metres and plant count. Saving submits `confirmed_allocation`
+  with those proposed values. The server checks the plan version, originating
+  season, measured bed and allocation again. A null draft removes the layout
+  while retaining the exact plan, allocation, linked tasks and recorded work.
+  An allocation change is refused when it would affect recorded work. A saved
+  change returns an `undo_batch_id` for [checked undo](versioning-and-history.md#graphical-planting-layouts).
   Season copies keep a layout only where it still fits the same bed
   ([details](growing-area-geometry-history.md)).
   Graphic's bed menu has one *Add plants* entry (#1582), replacing its separate

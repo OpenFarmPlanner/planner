@@ -925,6 +925,15 @@ def test_unplace_generated_rows_preserves_numeric_plan_and_checks_undo(undo_can_
         assert undo.status_code == 200, undo.content
         assert plan.layout == previous_layout
         assert client.post(undo_url).json()['code'] == 'crop_layout_undo_done'
+        history = client.get('/openfarmplanner/api/history/project/').json()
+        original = next(row for row in history if row.get('batch_id') == batch.pk)
+        assert original['batch_context']['is_reverted'] is True
+        reverse = next(
+            row for row in history if row.get('batch_operation_type') == 'batch_reverted'
+        )
+        assert reverse['batch_context']['reverted_operation_type'] == 'crop_layout_change'
+        reverse_url = f"/openfarmplanner/api/history/batch/{reverse['batch_id']}/revert/"
+        assert client.post(reverse_url).json()['code'] == 'batch_not_revertible'
     else:
         assert undo.status_code == 409, undo.content
         assert undo.json()['code'] == 'crop_layout_undo_changed'
