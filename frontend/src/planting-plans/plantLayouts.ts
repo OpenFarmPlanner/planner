@@ -7,6 +7,10 @@
  */
 export type RowDirection = 'along_length' | 'across_width';
 
+export function preferredRowDirection(lengthM: number | null, widthM: number | null): RowDirection {
+  return widthM !== null && (lengthM === null || widthM > lengthM) ? 'across_width' : 'along_length';
+}
+
 export interface GeneratedRows {
   rowCount: number;
   plantsPerRow: number;
@@ -22,6 +26,10 @@ function fitting(extent: number, spacing: number, margin: number): number {
   return Math.floor(Math.max(free, 0) / spacing + TOLERANCE) + 1;
 }
 
+export function fitRowCount(across: number, rowSpacingM: number, marginM: number | null = null): number {
+  return fitting(across, rowSpacingM, marginM ?? rowSpacingM / 2);
+}
+
 export function generateRows({ widthM, lengthM, direction, inRowSpacingM, rowSpacingM, marginM = null }: {
   widthM: number;
   lengthM: number;
@@ -32,7 +40,7 @@ export function generateRows({ widthM, lengthM, direction, inRowSpacingM, rowSpa
 }): GeneratedRows {
   const [along, across] = direction === 'along_length' ? [lengthM, widthM] : [widthM, lengthM];
   const plantsPerRow = fitting(along, inRowSpacingM, marginM ?? inRowSpacingM / 2);
-  const rowCount = fitting(across, rowSpacingM, marginM ?? rowSpacingM / 2);
+  const rowCount = fitRowCount(across, rowSpacingM, marginM);
   if (!plantsPerRow || !rowCount) return { rowCount: 0, plantsPerRow: 0, rowLengthM: 0 };
   return { rowCount, plantsPerRow, rowLengthM: plantsPerRow * inRowSpacingM };
 }

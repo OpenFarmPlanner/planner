@@ -1,5 +1,5 @@
 import type { PlantLayout, PlantingPlan } from '../api/types';
-import { generateRows, type RowDirection } from './plantLayouts';
+import { generateRows, preferredRowDirection, type RowDirection } from './plantLayouts';
 
 export type EditableCropLayoutPlan = PlantingPlan & { id: number; updated_at: string; layout_location_id: number };
 
@@ -40,8 +40,9 @@ export function proposeCropLayout(plan: PlantingPlan, bed: { widthM: number; len
     const plannedPlants = plan.plants_count ?? plan.row_count * Math.floor(rowLength / spacing.in_row_m + 1e-9);
     const plannedMetres = plan.row_count * rowLength;
     const plantDifference = Math.abs(across.plants - plannedPlants) - Math.abs(along.plants - plannedPlants);
-    return plantDifference < 0 || (plantDifference === 0
-      && Math.abs(across.rowMetres - plannedMetres) < Math.abs(along.rowMetres - plannedMetres))
+    const metreDifference = Math.abs(across.rowMetres - plannedMetres) - Math.abs(along.rowMetres - plannedMetres);
+    const difference = plantDifference || metreDifference;
+    return difference < 0 || (difference === 0 && preferredRowDirection(length, width) === 'across_width')
       ? across.layout : along.layout;
   }
   const area = Math.min(Number(plan.area_usage_sqm) || width * length, width * length);

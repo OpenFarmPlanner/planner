@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Alert, Box, Button, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, IconButton, Stack, TextField, Typography } from '@mui/material';
+import Rotate90DegreesCcwIcon from '@mui/icons-material/Rotate90DegreesCcw';
 import { plantingPlanAPI } from '../api/api';
 import type { PlantingPlan, PlantingPlanDetail } from '../api/types';
+import { AppTooltip } from '../components/AppTooltip';
 import { ConfirmationDialog } from '../components/feedback/ConfirmationDialog';
 import { LocalizedDecimalField } from '../components/inputs/LocalizedDecimalField';
 import { DetailGrid, DetailRow, DetailSection } from '../components/layout/DetailPrimitives';
 import { useTranslation } from '../i18n';
 import { formatLocalizedNumber } from '../utils/numberLocalization';
-import { hasExplicitRows, plantsInRows, toPositiveNumber } from './explicitRows';
+import { hasExplicitRows, plantsInRows, suggestNumericRows, toPositiveNumber } from './explicitRows';
+import { preferredRowDirection, type RowDirection } from './plantLayouts';
 
 interface PlantingPlanRowsProps {
   plan: PlantingPlanDetail;
@@ -24,13 +27,21 @@ interface RowDraft {
   rowSpacingCm: number | null;
 }
 
-// The API stores metres with two (length) and three (spacing) decimals.
+type SpacingField = 'inRowSpacingCm' | 'rowSpacingCm';
+
+interface RowEditor {
+  values: RowDraft;
+  direction: RowDirection;
+  inherited: Record<SpacingField, boolean>;
+}
+
+// The API stores row lengths and plan-local spacings to the millimetre.
 const MAX_ROW_COUNT = 32767;
 const toCentimetres = (metres: number | null): number | null => (
-  metres === null ? null : Number((metres * 100).toFixed(1))
+  metres === null ? null : Number((metres * 100).toFixed(6))
 );
-const toMetres = (centimetres: number | null, digits: number): number | null => (
-  centimetres === null ? null : Number((centimetres / 100).toFixed(digits))
+const toMetres = (centimetres: number | null): number | null => (
+  centimetres === null ? null : Number((centimetres / 100).toFixed(3))
 );
 
 const draftOf = (plan: PlantingPlan): RowDraft => ({
@@ -53,8 +64,8 @@ const parseRowCount = (value: string): number | null => {
  * the area estimate. Individual plants have their own section.
  */
 export function PlantingPlanRows({ plan, editable, locale, onSaved, onDirtyChange }: PlantingPlanRowsProps) {
-  const { t } = useTranslation(['plantingPlans', 'common']);
-  const [draft, setDraft] = useState<RowDraft | null>(null);
+  const { t } = useTranslation(['plantingPlans', 'common', 'fields']);
+  const [editor, setEditor] = useState<RowEditor | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [confirmRemove, setConfirmRemove] = useState(false);
@@ -73,20 +84,64 @@ export function PlantingPlanRows({ plan, editable, locale, onSaved, onDirtyChang
   const number = (value: number) => formatLocalizedNumber(value, locale);
   const metres = (value: number) => t('rows.metres', { value: number(value) });
   const centimetres = (value: number) => t('rows.centimetres', { value: number(value) });
-  const cropInRowCm = toCentimetres(toPositiveNumber(plan.crop_in_row_spacing_m));
-  const cropRowCm = toCentimetres(toPositiveNumber(plan.crop_row_spacing_m));
+  const cropInRowM = toPositiveNumber(plan.crop_in_row_spacing_m);
+  const cropRowM = toPositiveNumber(plan.crop_row_spacing_m);
+  const cropInRowCm = toCentimetres(cropInRowM);
+  const cropRowCm = toCentimetres(cropRowM);
+  const bedLength = toPositiveNumber(plan.bed_dimensions?.length_m);
+  const bedWidth = toPositiveNumber(plan.bed_dimensions?.width_m);
+  const allocation = toPositiveNumber(plan.area_usage_sqm);
+  const defaultDirection = preferredRowDirection(bedLength, bedWidth);
+  const canSwitch = bedLength !== null && bedWidth !== null;
+  const draft = editor?.values ?? null;
   const plantsLabel = (count: number | null | undefined, method = plan.plant_count_method) => (
     count === null || count === undefined ? '—'
       : method === 'rows' ? number(count) : t('rows.estimate', { value: number(count) })
   );
 
   const initial = draftOf(plan);
-  const changeDraft = (next: RowDraft | null) => {
-    setDraft(next);
-    onDirtyChange(next !== null && JSON.stringify(next) !== JSON.stringify(initial));
+  const changeEditor = (next: RowEditor | null) => {
+    setEditor(next);
+    onDirtyChange(next !== null && JSON.stringify(next.values) !== JSON.stringify(initial));
+  };
+  const rowSuggestion = (direction: RowDirection, rowSpacingCm: number | null) => suggestNumericRows(
+    bedLength, bedWidth, direction, allocation, toPositiveNumber(toMetres(rowSpacingCm) ?? cropRowM),
+  );
+  const suggestedDraft = (values: RowDraft, direction: RowDirection, keepUnknown = false): RowDraft => {
+    const suggestion = rowSuggestion(direction, values.rowSpacingCm);
+    const count = suggestion.count === null && keepUnknown ? values.rowCount
+      : suggestion.count ? String(Math.min(suggestion.count, MAX_ROW_COUNT)) : '';
+    return { ...values, rowLength: suggestion.length ?? (keepUnknown ? values.rowLength : null), rowCount: count };
+  };
+  const changeDraft = (values: RowDraft) => {
+    if (editor) changeEditor({ ...editor, values });
+  };
+  const open = () => {
+    setSaveError('');
+    changeEditor({ values: rows ? initial : suggestedDraft(initial, defaultDirection), direction: defaultDirection,
+      inherited: { inRowSpacingCm: initial.inRowSpacingCm === null, rowSpacingCm: initial.rowSpacingCm === null } });
+  };
+  const switchDirection = () => {
+    if (!editor) return;
+    const direction = editor.direction === 'along_length' ? 'across_width' : 'along_length';
+    changeEditor({ ...editor, values: suggestedDraft(editor.values, direction), direction });
+  };
+  const defaults = suggestedDraft({ ...initial,
+    inRowSpacingCm: cropInRowCm === null ? initial.inRowSpacingCm : null,
+    rowSpacingCm: cropRowCm === null ? initial.rowSpacingCm : null,
+  }, defaultDirection, true);
+  const restoreDefaults = () => changeEditor({ values: defaults, direction: defaultDirection,
+    inherited: { inRowSpacingCm: defaults.inRowSpacingCm === null, rowSpacingCm: defaults.rowSpacingCm === null } });
+  const changeSpacing = (field: SpacingField, value: number | null, cropValue: number | null) => {
+    if (!editor) return;
+    const inherits = value === null || editor.inherited[field];
+    changeEditor({ ...editor,
+      inherited: { ...editor.inherited, [field]: inherits },
+      values: { ...editor.values, [field]: inherits && value === cropValue ? null : value },
+    });
   };
   const close = () => {
-    changeDraft(null);
+    changeEditor(null);
     setSaveError('');
     focusAction.current = true;
   };
@@ -106,18 +161,23 @@ export function PlantingPlanRows({ plan, editable, locale, onSaved, onDirtyChang
   };
 
   const rowCount = draft ? parseRowCount(draft.rowCount) : null;
-  const rowLength = draft?.rowLength && draft.rowLength > 0 ? draft.rowLength : null;
+  const rowLength = draft?.rowLength == null ? null : toPositiveNumber(Number(draft.rowLength.toFixed(3)));
   const inRowSpacingCm = draft?.inRowSpacingCm ?? cropInRowCm;
+  const rowSpacingCm = draft?.rowSpacingCm ?? cropRowCm;
+  const suggestion = editor ? rowSuggestion(editor.direction, editor.values.rowSpacingCm) : null;
+  const noRowsFit = suggestion?.count === 0 && draft?.rowCount === '' && rowLength === suggestion.length;
+  const canReset = bedLength !== null || bedWidth !== null || cropInRowCm !== null || cropRowCm !== null;
+  const ownInRowM = toMetres(draft?.inRowSpacingCm ?? null);
+  const ownRowM = toMetres(draft?.rowSpacingCm ?? null);
   const draftInvalid = !draft || rowCount === null || rowLength === null
-    || [draft.inRowSpacingCm, draft.rowSpacingCm].some(value => value !== null && value <= 0);
+    || [ownInRowM, ownRowM].some(value => value !== null && value <= 0);
   const unchanged = draft !== null && JSON.stringify(draft) === JSON.stringify(initial);
 
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!draft || draftInvalid || unchanged || saving || rowCount === null || rowLength === null) return;
+    if (!draft || draftInvalid || unchanged || saving || plan.layout || rowCount === null || rowLength === null) return;
     if (await patch({
-      row_count: rowCount, row_length_m: Number(rowLength.toFixed(2)),
-      in_row_spacing_m: toMetres(draft.inRowSpacingCm, 3), row_spacing_m: toMetres(draft.rowSpacingCm, 3),
+      row_count: rowCount, row_length_m: rowLength, in_row_spacing_m: ownInRowM, row_spacing_m: ownRowM,
     })) close();
   };
   const remove = async () => {
@@ -129,7 +189,7 @@ export function PlantingPlanRows({ plan, editable, locale, onSaved, onDirtyChang
   const preview = (() => {
     if (rowCount === null || rowLength === null) return '';
     const parts = [t('rows.previewMetres', { value: number(rowCount * rowLength) })];
-    const spacing = inRowSpacingCm && inRowSpacingCm > 0 ? inRowSpacingCm / 100 : null;
+    const spacing = toPositiveNumber(ownInRowM ?? cropInRowM);
     const planned = spacing ? plantsInRows(rowCount, rowLength, spacing) : null;
     parts.push(planned === null ? t('rows.missing.inRowSpacing')
       : t('rows.previewPlants', { count: planned, formatted: number(planned) }));
@@ -141,14 +201,14 @@ export function PlantingPlanRows({ plan, editable, locale, onSaved, onDirtyChang
 
   const spacingRow = (label: string, own: number | null, crop: number | null) => {
     const value = own ?? crop;
-    return value === null ? null : <DetailRow label={label} value={centimetres(value)}
-      caption={own === null ? t('rows.fromCrop') : t('rows.ownValue')} />;
+    return value === null ? null : <DetailRow label={label} value={centimetres(value)} />;
   };
-  const spacingHelper = (own: number | null, crop: number | null, required: boolean) => (
-    own !== null ? t('rows.ownValue')
-      : crop !== null ? t('rows.fromCropValue', { value: centimetres(crop) })
-        : required ? t('rows.required') : undefined
-  );
+  const usesCropSpacing = (inRowSpacingCm !== null && draft?.inRowSpacingCm === null)
+    || (rowSpacingCm !== null && draft?.rowSpacingCm === null);
+  const hint = [
+    suggestion?.count != null ? t('rows.suggestionsArea') : suggestion?.length != null ? t('rows.suggestionsBed') : '',
+    usesCropSpacing ? t('rows.inheritedSpacing') : '',
+  ].filter(Boolean).join(' ');
   const positiveError = (value: number | null) => value !== null && value <= 0;
 
   return (
@@ -169,47 +229,58 @@ export function PlantingPlanRows({ plan, editable, locale, onSaved, onDirtyChang
             <DetailRow label={t('rows.plants')} value={plantsLabel(plan.plants_count)} testId="plan-plants-count" />
           </DetailGrid>
         </Box>
-        {draft ? (
+        {draft && editable && !plan.layout ? (
           <Stack component="form" spacing={1.5} sx={{ width: '100%' }} onSubmit={event => { void save(event); }}
             aria-label={t(rows ? 'rows.edit' : 'rows.add')}>
-            <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' } }}>
-              <TextField size="small" label={t('rows.fields.rowCount')} value={draft.rowCount} autoFocus
+            <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))' } }}>
+              <TextField size="small" label={t('rows.fields.rowCount')} value={draft.rowCount} autoFocus required
                 disabled={saving} error={draft.rowCount.trim() !== '' && rowCount === null}
                 helperText={draft.rowCount.trim() !== '' && rowCount === null ? t('rows.invalid.rowCount') : undefined}
                 onChange={event => changeDraft({ ...draft, rowCount: event.target.value })}
                 slotProps={{ htmlInput: { inputMode: 'numeric' } }} />
-              <LocalizedDecimalField size="small" label={t('rows.fields.rowLength')} value={draft.rowLength}
-                disabled={saving} error={positiveError(draft.rowLength)}
-                helperText={positiveError(draft.rowLength) ? t('rows.invalid.positive') : undefined}
-                onValueChange={value => changeDraft({ ...draft, rowLength: value })} />
-              <LocalizedDecimalField size="small" label={t('rows.fields.inRowSpacing')} value={draft.inRowSpacingCm}
-                disabled={saving} error={positiveError(draft.inRowSpacingCm)}
-                placeholder={cropInRowCm === null ? undefined : number(cropInRowCm)}
-                helperText={positiveError(draft.inRowSpacingCm) ? t('rows.invalid.positive')
-                  : spacingHelper(draft.inRowSpacingCm, cropInRowCm, true)}
-                onValueChange={value => changeDraft({ ...draft, inRowSpacingCm: value })} />
-              <LocalizedDecimalField size="small" label={t('rows.fields.rowSpacing')} value={draft.rowSpacingCm}
-                disabled={saving} error={positiveError(draft.rowSpacingCm)}
-                placeholder={cropRowCm === null ? undefined : number(cropRowCm)}
-                helperText={positiveError(draft.rowSpacingCm) ? t('rows.invalid.positive')
-                  : spacingHelper(draft.rowSpacingCm, cropRowCm, false)}
-                onValueChange={value => changeDraft({ ...draft, rowSpacingCm: value })} />
+              <Stack direction="row" spacing={0.5} sx={{ alignItems: 'flex-start', minWidth: 0 }}>
+                <LocalizedDecimalField size="small" fullWidth required label={t('rows.fields.rowLength')} value={draft.rowLength}
+                  disabled={saving} error={draft.rowLength !== null && rowLength === null}
+                  helperText={draft.rowLength !== null && rowLength === null ? t('rows.invalid.positive') : undefined}
+                  onValueChange={value => changeDraft({ ...draft, rowLength: value })} />
+                {canSwitch && <AppTooltip title={t('fields:graphical.cropLayout.switchDirection')} describeChild>
+                  <span>
+                    <IconButton aria-label={t('fields:graphical.cropLayout.switchDirection')} disabled={saving}
+                      onClick={switchDirection} sx={{ minWidth: 44, minHeight: 44 }}>
+                      <Rotate90DegreesCcwIcon fontSize="small" />
+                    </IconButton>
+                  </span>
+                </AppTooltip>}
+              </Stack>
+              <LocalizedDecimalField size="small" label={t('rows.fields.inRowSpacing')} value={inRowSpacingCm}
+                disabled={saving} error={positiveError(ownInRowM)}
+                helperText={positiveError(ownInRowM) ? t('rows.invalid.positive')
+                  : inRowSpacingCm === null ? t('rows.required') : undefined}
+                onValueChange={value => changeSpacing('inRowSpacingCm', value, cropInRowCm)} />
+              <LocalizedDecimalField size="small" label={t('rows.fields.rowSpacing')} value={rowSpacingCm}
+                disabled={saving} error={positiveError(ownRowM)}
+                helperText={positiveError(ownRowM) ? t('rows.invalid.positive') : undefined}
+                onValueChange={value => changeSpacing('rowSpacingCm', value, cropRowCm)} />
             </Box>
+            {hint && <Typography variant="body2" color="text.secondary">{hint}</Typography>}
+            {noRowsFit && <Alert severity="info">{t('rows.noFullRow')}</Alert>}
             <Typography role="status" variant="body2">{preview}</Typography>
             {saveError && <Alert severity="error">{saveError}</Alert>}
-            <Stack direction="row" spacing={1}>
+            <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
+              {canReset && <Button onClick={restoreDefaults} disabled={saving || JSON.stringify(draft) === JSON.stringify(defaults)}>
+                {t('rows.restoreDefaults')}
+              </Button>}
               <Button onClick={close} disabled={saving}>{t('common:actions.cancel')}</Button>
               <Button type="submit" variant="contained" disabled={saving || draftInvalid || unchanged}>
                 {t('common:actions.save')}
               </Button>
             </Stack>
           </Stack>
+        ) : editable && plan.layout ? (
+          <Typography variant="body2" color="text.secondary">{t('rows.placed')}</Typography>
         ) : editable && (
           <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
-            <Button ref={actionRef} disabled={saving} onClick={() => {
-              setSaveError('');
-              changeDraft(initial);
-            }}>{t(rows ? 'rows.edit' : 'rows.add')}</Button>
+            <Button ref={actionRef} disabled={saving} onClick={open}>{t(rows ? 'rows.edit' : 'rows.add')}</Button>
             {rows && <Button disabled={saving} onClick={() => setConfirmRemove(true)}>{t('rows.remove')}</Button>}
           </Stack>
         )}

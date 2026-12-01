@@ -1786,6 +1786,7 @@ export interface PlantingPlanDetail extends PlantingPlan {
   location_name: string | null;
   crop_available: boolean;
   bed_area_sqm?: number | null;
+  bed_dimensions?: { length_m: number | null; width_m: number | null } | null;
   previous_season_reference?: PlantingPlanPreviousSeasonReference | null;
   harvest_windows_by_year?: HarvestWindowPage | null;
   observed_first_harvest_date?: string | null;
