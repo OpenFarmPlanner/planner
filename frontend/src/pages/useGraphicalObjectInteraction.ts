@@ -160,7 +160,7 @@ export function useGraphicalObjectInteraction(
       return;
     }
     const point = eventPoint(event.evt);
-    if (point) begin(key, point, input, cropLayoutAt(event));
+    if (point) begin(key, point, input, key ? cropLayoutAt(event) : undefined);
   };
 
   return {
