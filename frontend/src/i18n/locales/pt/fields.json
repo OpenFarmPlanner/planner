@@ -425,6 +425,8 @@
     "positionedOfTotal": "{{positioned}} de {{total}} posicionadas",
     "canopyValue": "Diâmetro estimado da copa: {{distance}} m",
     "removal": {
+      "savedPlants": "Plantas individuais removidas.",
+      "savedPositions": "Posições das plantas removidas.",
       "title": "Remover planta",
       "plant": "Remover planta",
       "plantHint": "O número previsto desce de {{from}} para {{to}}.",

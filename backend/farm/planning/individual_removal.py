@@ -6,13 +6,19 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from farm.history.project_restore import ensure_project_checkpoint
-from farm.history.records import revision_batch, start_batch_operation
-from farm.models import BatchOperation, PlantingPlan
+from farm.history.records import (
+    _diff_changed_fields, _entity_display_name, _serialize_instance,
+    record_entity_revision, revision_batch, start_batch_operation,
+)
+from farm.models import BatchOperation, EntityRevision, PlantingPlan, Project
+from farm.services.crop_inheritance import lock_crop_project
 from farm.services.tasks import synchronize_plan_tasks
 
 from .individual_graphic import IndividualGraphicConflict
 from .individual_graphic_writes import _request_hash, _update_plan
-from .individual_planting import MAX_INDIVIDUAL_POSITIONS, PlacementConflict
+from .individual_planting import (
+    MAX_INDIVIDUAL_POSITIONS, PlacementConflict, lock_placement_parent, positions_fit_parent,
+)
 
 MAX_REMOVAL_PLANS = 100
 REMOVE_PLANT = 'plant'
@@ -73,7 +79,7 @@ def _planned_change(
     return remaining, None if plan.individual_count is None else plan.individual_count - removed
 
 
-def _completed_removal(existing: BatchOperation, project, user, expected_hash: str) -> list[int]:
+def _completed_removal(existing: BatchOperation, project, user, expected_hash: str) -> BatchOperation:
     if (
         existing.project_id != project.pk
         or existing.initiated_by_id != user.pk
@@ -82,10 +88,10 @@ def _completed_removal(existing: BatchOperation, project, user, expected_hash: s
         or existing.context.get('_request_hash') != expected_hash
     ):
         raise IndividualGraphicConflict('individual_request_changed')
-    return list(existing.context['plans'])
+    return existing
 
 
-def remove_individual_stems(view, data: dict, visible: QuerySet[PlantingPlan]) -> list[int]:
+def remove_individual_stems(view, data: dict, visible: QuerySet[PlantingPlan]) -> BatchOperation:
     """Validate every plan first, then save all of them as one reversible batch, or none."""
     project, user = view.request.active_project, view.request.user
     expected_hash = _request_hash(data)
@@ -108,6 +114,10 @@ def remove_individual_stems(view, data: dict, visible: QuerySet[PlantingPlan]) -
         stems = {str(stem) for stem in item['stems']}
         remaining, count = _planned_change(plan, stems, data['mode'])
         updates.append((plan, remaining, count))
+    before = {
+        str(plan.pk): {'individual_positions': plan.individual_positions, 'individual_count': plan.individual_count}
+        for plan, _, _ in updates
+    }
     ensure_project_checkpoint(project)
     try:
         with transaction.atomic():
@@ -128,7 +138,85 @@ def remove_individual_stems(view, data: dict, visible: QuerySet[PlantingPlan]) -
         'removed_count': sum(len(item['stems']) for item in data['plans']),
         'mode': data['mode'],
         '_request_hash': expected_hash,
+        '_before': before,
+        '_versions': {str(plan.pk): plan.updated_at.isoformat() for plan, _, _ in updates},
     }
     batch.completed_at = timezone.now()
     batch.save(update_fields=['context', 'completed_at'])
-    return ids
+    return batch
+
+
+def _legacy_before(plan: PlantingPlan, batch: BatchOperation) -> dict | None:
+    """Recover older receipts only when their plan revisions prove a removal-only change."""
+    revisions = EntityRevision.objects.filter(
+        project_id=plan.project_id, entity_type='planting_plan', object_id=plan.pk,
+    )
+    after = revisions.order_by('-id').first()
+    if after is None or after.batch_operation_id != batch.pk or after.snapshot != _serialize_instance(plan):
+        return None
+    prior = revisions.filter(id__lt=after.id).order_by('-id').first()
+    if prior is None or prior.action == EntityRevision.ACTION_DELETED:
+        return None
+    fields = {'individual_positions', 'individual_count', 'updated_at', 'updated_by_id'}
+    if {key: value for key, value in prior.snapshot.items() if key not in fields} != {
+        key: value for key, value in after.snapshot.items() if key not in fields
+    }:
+        return None
+    return prior.snapshot
+
+
+@transaction.atomic
+def undo_individual_removal(project: Project, batch: BatchOperation, *, actor_label: str) -> None:
+    """Restore the selected plants or positions from one committed removal."""
+    lock_crop_project(project.pk)
+    batch = BatchOperation.objects.select_for_update().get(pk=batch.pk, project=project)
+    if batch.reverted_at is not None:
+        raise IndividualGraphicConflict('individual_removal_undo_done')
+    ids = batch.context.get('plans', [])
+    if not ids or batch.completed_at is None:
+        raise IndividualGraphicConflict('individual_removal_undo_changed')
+    plans = list(PlantingPlan.objects.select_for_update().filter(project=project, pk__in=ids).order_by('pk'))
+    if len(plans) != len(ids):
+        raise IndividualGraphicConflict('individual_removal_undo_changed')
+
+    versions = batch.context.get('_versions')
+    before = batch.context.get('_before', {})
+    updates = []
+    for plan in plans:
+        key = str(plan.pk)
+        previous = _legacy_before(plan, batch) if versions is None else before.get(key)
+        if (
+            previous is None
+            or versions is not None and versions.get(key) != plan.updated_at.isoformat()
+            or not plan.is_individual
+            or not plan.season_id or plan.season.deleted_at is not None
+            or plan.harvest_allocations.filter(updated_at__gt=batch.completed_at).exists()
+            or plan.crop_losses.filter(updated_at__gt=batch.completed_at).exists()
+        ):
+            raise IndividualGraphicConflict('individual_removal_undo_changed')
+        positions = previous['individual_positions']
+        parent = lock_placement_parent(plan.placement_parent)
+        if not positions_fit_parent(parent, positions):
+            raise IndividualGraphicConflict('individual_removal_undo_changed')
+        updates.append((plan, positions, previous['individual_count']))
+
+    ensure_project_checkpoint(project)
+    revert = start_batch_operation(
+        project=project, operation_type=BatchOperation.TYPE_REVERTED, user_name=actor_label,
+        context={**batch.context, 'reverted_operation_type': batch.operation_type, 'reverted_batch_id': batch.pk},
+    )
+    with revision_batch(revert):
+        for plan, positions, count in updates:
+            previous = _serialize_instance(plan)
+            plan.individual_positions = positions
+            plan.individual_count = count
+            plan.save(update_fields=['individual_positions', 'individual_count', 'updated_at'])
+            snapshot = _serialize_instance(plan)
+            record_entity_revision(
+                project=project, entity_type='planting_plan', object_id=plan.pk,
+                action=EntityRevision.ACTION_UPDATED, snapshot=snapshot,
+                display_name=_entity_display_name(plan), changed_fields=_diff_changed_fields(previous, snapshot),
+            )
+    revert.completed_at = batch.reverted_at = timezone.now()
+    revert.save(update_fields=['completed_at'])
+    batch.save(update_fields=['reverted_at'])

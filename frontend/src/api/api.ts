@@ -578,7 +578,7 @@ export const plantingPlanAPI = {
     request_id: string;
     mode: 'plant' | 'position';
     plans: { plan: number; placement_updated_at: string; stems: string[] }[];
-  }) => http.post<{ plans: PlantingPlan[] }>('/planting-plans/individual-removal/', data),
+  }) => http.post<{ batch_id: number; plans: PlantingPlan[] }>('/planting-plans/individual-removal/', data),
   saveGraphicPlacement: (data: import('./types').GraphicPlacementInput) =>
     http.post<{ plans: PlantingPlan[] }>('/planting-plans/graphic-placement/', data),
   update: (id: number, data: PlantingPlan) => http.put<PlantingPlan>(`/planting-plans/${id}/`, withActiveProject(data)),

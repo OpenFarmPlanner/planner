@@ -135,6 +135,7 @@ interface SnackbarState {
   open: boolean;
   message: string;
   severity: 'success' | 'error' | 'info';
+  autoHideDuration?: number;
   actionLabel?: string;
   onAction?: () => void | Promise<void>;
 }
@@ -308,8 +309,11 @@ function RootLayout() {
     message: '',
     severity: 'success',
   });
-  const showSnackbar = useCallback((message: string, severity: 'success' | 'error' | 'info', actionLabel?: string, onAction?: () => void | Promise<void>) => {
-    setSnackbar({ open: true, message, severity, actionLabel, onAction });
+  const showSnackbar = useCallback((
+    message: string, severity: SnackbarState['severity'], actionLabel?: string,
+    onAction?: SnackbarState['onAction'], autoHideDuration?: number,
+  ) => {
+    setSnackbar({ open: true, message, severity, actionLabel, onAction, autoHideDuration });
     // `setSnackbar` is listed because the compiler infers it as a dependency.
     // useState setters are stable, so this does not change the callback identity.
   }, [setSnackbar]);
@@ -320,7 +324,7 @@ function RootLayout() {
       if (!detail?.message) {
         return;
       }
-      showSnackbar(detail.message, detail.severity ?? 'success', detail.actionLabel, detail.onAction);
+      showSnackbar(detail.message, detail.severity ?? 'success', detail.actionLabel, detail.onAction, detail.autoHideDuration);
     };
 
     window.addEventListener(GLOBAL_SNACKBAR_EVENT, handleGlobalSnackbar);
@@ -2126,11 +2130,13 @@ function RootLayout() {
 
       <AlertSnackbar
         open={snackbar.open}
+        autoHideDuration={snackbar.autoHideDuration}
         onClose={() => setSnackbar((prev) => ({ ...prev, open: false }))}
         message={snackbar.message}
         severity={snackbar.severity}
         closeText={t('common:actions.close')}
         alertSx={{ width: '100%' }}
+        snackbarSx={snackbar.onAction ? theme => ({ zIndex: theme.zIndex.snackbar + 1 }) : undefined}
         action={snackbar.actionLabel && snackbar.onAction ? (
           <Button
             color="inherit"

@@ -413,6 +413,8 @@
     "positionedOfTotal": "{{positioned}} of {{total}} positioned",
     "canopyValue": "Estimated canopy diameter: {{distance}} m",
     "removal": {
+      "savedPlants": "Individual plants removed.",
+      "savedPositions": "Plant positions removed.",
       "title": "Remove plant",
       "plant": "Remove plant",
       "plantHint": "The planned number drops from {{from}} to {{to}}.",

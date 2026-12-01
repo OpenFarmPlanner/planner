@@ -266,6 +266,9 @@ test('selects plants across plans with Shift and removes them in one validated b
   const [first, second] = plan.individual_positions;
   const [tree] = orchard.individual_positions;
   await openGraphic(page);
+  const positionBeforeUndo = await stem(page, first.id);
+  const cropDate = page.getByRole('button', { name: /^Stichtag für Kulturen · / });
+  const dateBeforeUndo = await cropDate.textContent();
   const bar = page.getByTestId('individual-plant-selection');
   const read = (id: number) => apiRequest<SavedPlantPlan>(page, 'GET', `/planting-plans/${id}/`);
   const removals: string[] = [];
@@ -304,6 +307,14 @@ test('selects plants across plans with Shift and removes them in one validated b
   expect(removals).toEqual(['POST', 'POST']);
   await expect(bar).toHaveCount(0);
 
+  const positionToast = page.getByRole('alert').filter({ hasText: 'Pflanzenpositionen entfernt.' });
+  await positionToast.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect.poll(async () => (await read(plan.id)).individual_positions).toEqual(plan.individual_positions);
+  expect((await read(orchard.id)).individual_positions).toEqual(orchardBefore.individual_positions);
+  await expect(stemTarget(page, first.id)).toBeVisible();
+  await expect.poll(() => stem(page, first.id)).toEqual(positionBeforeUndo);
+  await expect(cropDate).toHaveText(dateBeforeUndo!);
+
   // Delete inside the selection removes the selected plant itself; Escape clears a selection.
   await page.keyboard.down('Shift');
   await clickStem(page, second.id);
@@ -315,7 +326,11 @@ test('selects plants across plans with Shift and removes them in one validated b
   await expect(single).toContainText('Die geplante Anzahl sinkt von 2 auf 1.');
   await single.getByRole('button', { name: 'Pflanze entfernen' }).click();
   await expect.poll(async () => (await read(plan.id)).plants_count).toBe(1);
-  expect(await read(plan.id)).toMatchObject({ individual_positions: [], pending_plants_count: 1 });
+  expect(await read(plan.id)).toMatchObject({ individual_positions: [first], pending_plants_count: 0 });
+  const plantToast = page.getByRole('alert').filter({ hasText: 'Einzelpflanzen entfernt.' });
+  await plantToast.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect.poll(async () => (await read(plan.id)).individual_positions).toEqual(plan.individual_positions);
+  await expect(stemTarget(page, second.id)).toBeVisible();
 
   const [other] = (await read(orchard.id)).individual_positions;
   await page.keyboard.down('Shift');
