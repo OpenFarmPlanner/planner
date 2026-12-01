@@ -9,7 +9,7 @@ it.each(['light', 'dark'] as const)('keeps the workspace action and edit state a
   render(<ThemeProvider theme={createTheme({ palette: { mode } })}>
     <GrowingAreaWorkspaceMenu editing description="Bearbeitungsmodus">
       {select => <MenuItem role="menuitemcheckbox" aria-checked="true" onClick={() => select(finishEditing)}>
-        Grafikbearbeitung beenden
+        Flächenbearbeitung beenden
       </MenuItem>}
     </GrowingAreaWorkspaceMenu>
   </ThemeProvider>);
@@ -18,7 +18,7 @@ it.each(['light', 'dark'] as const)('keeps the workspace action and edit state a
   expect(trigger).toHaveClass('MuiButton-contained', 'MuiButton-colorSuccess');
   fireEvent.click(trigger);
   expect(trigger).toHaveAttribute('aria-expanded', 'true');
-  fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Grafikbearbeitung beenden', checked: true }));
+  fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Flächenbearbeitung beenden', checked: true }));
   await waitFor(() => expect(finishEditing).toHaveBeenCalledTimes(1));
   expect(trigger).toHaveFocus();
 });

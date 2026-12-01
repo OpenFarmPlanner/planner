@@ -414,10 +414,10 @@
         "delete": "Eliminar la superficie de cultivo seleccionada",
         "showList": "Mostrar vista de lista",
         "showGraphical": "Mostrar vista gráfica",
-        "toggleGraphicalEdit": "Activar/desactivar la edición gráfica",
+        "toggleGraphicalEdit": "Activar o desactivar la edición de superficies",
         "selectAllOfKind": "Seleccionar en el gráfico todas las superficies de cultivo del mismo tipo (Mayús- o Ctrl-clic amplía la selección)",
-        "moveSelection": "Mover los bancales o parcelas seleccionados en «Editar gráfico» (con Mayús, 1 m)",
-        "selectionBox": "En «Editar gráfico», mantener Mayús y trazar un recuadro desde un espacio libre para seleccionar bancales o parcelas",
+        "moveSelection": "Mover los bancales o parcelas seleccionados en «Editar superficies» (con Mayús, 1 m)",
+        "selectionBox": "En «Editar superficies», mantener Mayús y trazar un recuadro desde un espacio libre para seleccionar bancales o parcelas",
         "duplicateSelection": "Duplicar en el gráfico las superficies de cultivo seleccionadas"
       },
       "plans": {

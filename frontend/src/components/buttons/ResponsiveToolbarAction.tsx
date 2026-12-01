@@ -19,7 +19,7 @@ interface ResponsiveToolbarActionProps extends Omit<ButtonProps, 'children' | 's
 }
 
 export const LIST_TOOLBAR_LABEL_QUERY = '@container list-toolbar (min-width: 52rem)';
-export const WORKSPACE_TOOLBAR_LABEL_QUERY = '@container workspace-topbar (min-width: 70rem)';
+export const GRAPHIC_TOOLBAR_LABEL_QUERY = '@container growing-areas-toolbar (min-width: 68rem)';
 export const TOOLBAR_ACTION_MIN_HEIGHT = 44;
 
 export function ResponsiveToolbarAction({

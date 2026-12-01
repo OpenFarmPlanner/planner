@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type Konva from 'konva';
 import type { LocationLayoutsResponse, PaginatedResponse, YoungPlantDemand } from '../src/api/types';
-import { activateCanvasTool, apiRequest, canvasInteractionPoint, graphicWorkspaceMenu, loginWithDeterministicProject, toggleGraphicEdit, individualPlantsPanel, openAddIndividualPlants, continueIndividualPlacement } from './utils';
+import { activateCanvasTool, apiRequest, canvasInteractionPoint, graphicWorkspaceToolbar, loginWithDeterministicProject, toggleGraphicEdit, individualPlantsPanel, openAddIndividualPlants, continueIndividualPlacement } from './utils';
 
 type Stem = { id: string; x_m: number; y_m: number };
 type Plan = {
@@ -860,7 +860,7 @@ test('places annual beans in a mixed bed and moves the bed separately from parce
   // Editing positions zooms to the plan's bed; fit the whole location again for the layout drag.
   await activateCanvasTool(page, 'Alles einpassen');
 
-  await page.getByRole('button', { name: 'Grafik bearbeiten', exact: true }).click();
+  await page.getByRole('button', { name: 'Flächen bearbeiten', exact: true }).click();
   const testId = `bed-rect-${bed.id}`;
   const before = (await shape(page, testId))!;
   const stemBefore = (await shape(page, `individual-stem-${first.id}`))!.world;
@@ -1013,8 +1013,19 @@ test.describe('individual plants on a phone', () => {
     const [stem] = orchard.individual_positions;
     await page.goto(`/app/fields-beds?individualPlan=${orchard.id}&locationId=${site.id}`);
     const panel = individualPlantsPanel(page);
+    const banner = page.getByRole('banner');
+    const addLocation = banner.getByRole('button', { name: /^Standort hinzufügen/ });
+    await expect(addLocation).toBeVisible();
+    const headerGeometry = async () => {
+      const [header, add] = await Promise.all([banner.boundingBox(), addLocation.boundingBox()]);
+      return header && add && { headerHeight: header.height, add: { ...add, y: add.y - header.y } };
+    };
+    const browseGeometry = await headerGeometry();
     await page.getByTestId('graphical-object-preview').getByRole('button', { name: 'Positionen bearbeiten' }).tap();
     await expect(panel).toHaveAccessibleName('Positionen bearbeiten');
+    await expect(graphicWorkspaceToolbar(page).getByRole('button', { name: 'Flächen bearbeiten', exact: true })).toHaveCount(0);
+    await expect.poll(headerGeometry).toEqual(browseGeometry);
+
     await activateCanvasTool(page, 'Alles einpassen', 'touch');
     const touch = await page.context().newCDPSession(page);
     const dragStart = async (snapping: boolean) => {
@@ -1048,8 +1059,7 @@ test.describe('individual plants on a phone', () => {
     await expect.poll(() => distanceGuide(page)).toBeNull();
     expect(writes).toBe(0);
 
-    await graphicWorkspaceMenu(page).tap();
-    await page.getByRole('menuitem', { name: 'Grafikeinstellungen', exact: true }).tap();
+    await graphicWorkspaceToolbar(page).getByRole('button', { name: 'Grafikeinstellungen', exact: true }).tap();
     const spacing = page.getByRole('dialog', { name: 'Grafikeinstellungen', exact: true });
     const snap = spacing.getByRole('checkbox', { name: 'Pflanzen und Flächen an Abständen einrasten' });
     await expect(snap).toBeChecked();

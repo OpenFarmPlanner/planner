@@ -414,10 +414,10 @@
         "delete": "Elimina superficie coltivata selezionata",
         "showList": "Mostra vista elenco",
         "showGraphical": "Mostra vista grafica",
-        "toggleGraphicalEdit": "Attiva/disattiva modifica grafica",
+        "toggleGraphicalEdit": "Attiva o termina la modifica delle superfici",
         "selectAllOfKind": "Seleziona nel grafico tutte le superfici coltivate dello stesso tipo (Maiusc- o Ctrl-clic amplia la selezione)",
-        "moveSelection": "Spostare le aiuole o gli appezzamenti selezionati in «Modifica grafica» (con Maiusc di 1 m)",
-        "selectionBox": "In «Modifica grafica», tenere premuto Maiusc e tracciare un riquadro da uno spazio libero per selezionare aiuole o appezzamenti",
+        "moveSelection": "Spostare le aiuole o gli appezzamenti selezionati in «Modifica superfici» (con Maiusc di 1 m)",
+        "selectionBox": "In «Modifica superfici», tenere premuto Maiusc e tracciare un riquadro da uno spazio libero per selezionare aiuole o appezzamenti",
         "duplicateSelection": "Duplicare nel grafico le superfici coltivate selezionate"
       },
       "plans": {

@@ -104,7 +104,7 @@ function dragMockNode(node: (typeof mockKonvaNodes)[string], position: LocationB
 }
 
 const LOCATION_EDIT_MODE_BANNER =
-  "Grafikbearbeitung aktiv: Parzellen und Beete dieses Standorts können verschoben werden.";
+  "Flächenbearbeitung aktiv: Parzellen und Beete dieses Standorts können verschoben werden.";
 
 const createTouchLikeEvent = (
   type: string,
@@ -490,7 +490,7 @@ describe("GraphicalFields", async () => {
     for (let angle = 90; angle < rotation; angle += 90) {
       fireEvent.click(screen.getByRole("button", { name: "Ansicht um 90° nach rechts drehen" }));
     }
-    fireEvent.click(screen.getByRole("button", { name: "Bearbeiten" }));
+    fireEvent.click(screen.getByRole("button", { name: "Flächen bearbeiten" }));
     const drag = (id: string) => {
       const node = mockKonvaNodes[id];
       const start = node.getPosition();
@@ -567,7 +567,7 @@ describe("GraphicalFields", async () => {
   it("moves the usable area along with a dragged field", async () => {
     await renderGraphic(<GraphicalFields canEditAreas />);
     act(() => {
-      fireEvent.click(screen.getByRole("button", { name: "Bearbeiten" }));
+      fireEvent.click(screen.getByRole("button", { name: "Flächen bearbeiten" }));
     });
     await screen.findByTestId("field-rect-10");
     const node = mockKonvaNodes["field-group-10"];
@@ -593,7 +593,7 @@ describe("GraphicalFields", async () => {
     try {
       await renderGraphic(<GraphicalFields canEditAreas />);
       await screen.findByTestId("bed-rect-100");
-      fireEvent.click(screen.getByRole("button", { name: "Bearbeiten" }));
+      fireEvent.click(screen.getByRole("button", { name: "Flächen bearbeiten" }));
       const node = mockKonvaNodes["field-group-10"];
       const from = node.getPosition();
       const bedOffset = mockKonvaNodes["bed-group-100"].getPosition();
@@ -625,7 +625,7 @@ describe("GraphicalFields", async () => {
   it("handles cancellation and ignores a bed drag bubbling through its parcel", async () => {
     await renderGraphic(<GraphicalFields canEditAreas />);
     await screen.findByTestId("bed-rect-100");
-    fireEvent.click(screen.getByRole("button", { name: "Bearbeiten" }));
+    fireEvent.click(screen.getByRole("button", { name: "Flächen bearbeiten" }));
     const { getPosition, handlers } = mockKonvaNodes["field-group-10"];
     const from = getPosition();
     const target = { current: { x: from.x + 40, y: from.y + 25 } };
@@ -652,7 +652,7 @@ describe("GraphicalFields", async () => {
     }));
     const firstView = await renderGraphic(<GraphicalFields canEditAreas />);
     await screen.findByTestId("field-group-10");
-    fireEvent.click(screen.getByRole("button", { name: "Bearbeiten" }));
+    fireEvent.click(screen.getByRole("button", { name: "Flächen bearbeiten" }));
     const node = mockKonvaNodes["field-group-10"];
     const from = node.getPosition();
     dragMockNode(node, { x: from.x + 40, y: from.y + 25 });
@@ -671,25 +671,25 @@ describe("GraphicalFields", async () => {
   it("renders the edit mode toggle and allows toggling it by click", async () => {
     await renderGraphic(<GraphicalFields canEditAreas />);
 
-    expect(await screen.findByRole("button", { name: "Bearbeiten" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Flächen bearbeiten" })).toBeInTheDocument();
     expect(
       screen.queryByText(
         LOCATION_EDIT_MODE_BANNER,
       ),
     ).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Bearbeiten" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: "Flächen bearbeiten" })).toHaveAttribute("aria-pressed", "false");
 
     act(() => {
-      fireEvent.click(screen.getByRole("button", { name: "Bearbeiten" }));
+      fireEvent.click(screen.getByRole("button", { name: "Flächen bearbeiten" }));
     });
 
-    expect(screen.getByRole("button", { name: "Bearbeiten" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Flächen bearbeiten" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.queryByText(LOCATION_EDIT_MODE_BANNER)).not.toBeInTheDocument();
   }, 15000);
 
   it("renders fit-to-view and zoom controls", async () => {
     await renderGraphic(<GraphicalFields canEditAreas />);
-    expect(await screen.findByRole("button", { name: "Bearbeiten" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Flächen bearbeiten" })).toBeInTheDocument();
 
     expect(screen.getByRole("button", { name: "Hineinzoomen" })).toBeInTheDocument();
     expect(
@@ -742,7 +742,7 @@ describe("GraphicalFields", async () => {
   it("keeps dragging and the pressed state consistent with the edit mode toggle", async () => {
     await renderGraphic(<GraphicalFields canEditAreas />);
 
-    expect(screen.getByRole("button", { name: "Bearbeiten" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: "Flächen bearbeiten" })).toHaveAttribute("aria-pressed", "false");
     expect(await screen.findByTestId("field-group-10")).toHaveAttribute(
       "draggable",
       "false",
@@ -753,11 +753,11 @@ describe("GraphicalFields", async () => {
     );
 
     act(() => {
-      fireEvent.click(screen.getByRole("button", { name: "Bearbeiten" }));
+      fireEvent.click(screen.getByRole("button", { name: "Flächen bearbeiten" }));
     });
 
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: "Bearbeiten" })).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByRole("button", { name: "Flächen bearbeiten" })).toHaveAttribute("aria-pressed", "true");
       expect(screen.getByTestId("field-group-10")).toHaveAttribute(
         "draggable",
         "true",
@@ -890,7 +890,7 @@ describe("GraphicalFields", async () => {
     expect(movedY).toBeGreaterThanOrEqual(initialY);
 
     act(() => {
-      fireEvent.click(screen.getByRole("button", { name: "Bearbeiten" }));
+      fireEvent.click(screen.getByRole("button", { name: "Flächen bearbeiten" }));
       fireEvent.click(screen.getByRole("button", { name: "Ansicht" }));
     });
 
@@ -910,7 +910,7 @@ describe("GraphicalFields", async () => {
   it("allows panning in edit mode when gesture starts on empty canvas and keeps object coordinates unchanged", async () => {
     await renderGraphic(<GraphicalFields canEditAreas />);
     act(() => {
-      fireEvent.click(screen.getByRole("button", { name: "Bearbeiten" }));
+      fireEvent.click(screen.getByRole("button", { name: "Flächen bearbeiten" }));
     });
 
     act(() => {
@@ -947,7 +947,7 @@ describe("GraphicalFields", async () => {
   it("does not start panning in edit mode when pointer down starts on an interactive object", async () => {
     await renderGraphic(<GraphicalFields canEditAreas />);
     act(() => {
-      fireEvent.click(screen.getByRole("button", { name: "Bearbeiten" }));
+      fireEvent.click(screen.getByRole("button", { name: "Flächen bearbeiten" }));
     });
 
     const stage = screen.getByTestId("konva-stage");
@@ -983,7 +983,7 @@ describe("GraphicalFields", async () => {
   it("supports one-finger touch panning on empty canvas in edit mode", async () => {
     await renderGraphic(<GraphicalFields canEditAreas />);
     act(() => {
-      fireEvent.click(screen.getByRole("button", { name: "Bearbeiten" }));
+      fireEvent.click(screen.getByRole("button", { name: "Flächen bearbeiten" }));
     });
 
     act(() => {
@@ -1058,7 +1058,7 @@ describe("GraphicalFields", async () => {
   it("allows object dragging in edit mode and persists the updated position", async () => {
     await renderGraphic(<GraphicalFields canEditAreas />);
     act(() => {
-      fireEvent.click(screen.getByRole("button", { name: "Bearbeiten" }));
+      fireEvent.click(screen.getByRole("button", { name: "Flächen bearbeiten" }));
     });
 
     const fieldRect = await screen.findByTestId("field-group-10");
@@ -1100,7 +1100,7 @@ describe("GraphicalFields", async () => {
       await waitFor(() => expect(screen.getByTestId('field-group-10')).toHaveAttribute('draggable', 'true'));
       return storedLayouts.get(1)!.field_layouts[0];
     };
-    const enterEditMode = () => fireEvent.click(screen.getByRole("button", { name: "Bearbeiten" }));
+    const enterEditMode = () => fireEvent.click(screen.getByRole("button", { name: "Flächen bearbeiten" }));
 
     it.each([0, 90] as const)("keeps a dragged plot inside the fixed boundary at %s degrees", async (rotation) => {
       withLocationSize(30, 60);
@@ -1240,7 +1240,7 @@ describe("GraphicalFields", async () => {
   it("supports large horizontal and vertical placement range without early boundary clipping", async () => {
     await renderGraphic(<GraphicalFields canEditAreas />);
     act(() => {
-      fireEvent.click(screen.getByRole("button", { name: "Bearbeiten" }));
+      fireEvent.click(screen.getByRole("button", { name: "Flächen bearbeiten" }));
     });
 
     const node = mockKonvaNodes["field-group-10"];
@@ -1278,7 +1278,7 @@ describe("GraphicalFields", async () => {
     });
 
     act(() => {
-      fireEvent.click(screen.getByRole("button", { name: "Bearbeiten" }));
+      fireEvent.click(screen.getByRole("button", { name: "Flächen bearbeiten" }));
     });
 
     const editNode = mockKonvaNodes["field-group-10"];
@@ -1293,7 +1293,7 @@ describe("GraphicalFields", async () => {
   it("stops active edit interactions cleanly when switching back to view mode", async () => {
     await renderGraphic(<GraphicalFields canEditAreas />);
     act(() => {
-      fireEvent.click(screen.getByRole("button", { name: "Bearbeiten" }));
+      fireEvent.click(screen.getByRole("button", { name: "Flächen bearbeiten" }));
     });
 
     const node = mockKonvaNodes["field-group-10"];
@@ -1323,14 +1323,14 @@ describe("GraphicalFields", async () => {
 
   it("toggles edit mode via Alt+E but ignores the shortcut while typing in an input", async () => {
     await renderGraphic(<GraphicalFields canEditAreas />);
-    await screen.findByRole("button", { name: "Bearbeiten" });
-    expect(screen.getByRole("button", { name: "Bearbeiten" })).toHaveAttribute("aria-pressed", "false");
+    await screen.findByRole("button", { name: "Flächen bearbeiten" });
+    expect(screen.getByRole("button", { name: "Flächen bearbeiten" })).toHaveAttribute("aria-pressed", "false");
 
     act(() => {
       fireEvent.keyDown(window, { key: "e", altKey: true });
     });
 
-    expect(screen.getByRole("button", { name: "Bearbeiten" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Flächen bearbeiten" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.queryByText(LOCATION_EDIT_MODE_BANNER)).not.toBeInTheDocument();
 
     const input = document.createElement("input");
@@ -1341,7 +1341,7 @@ describe("GraphicalFields", async () => {
       fireEvent.keyDown(window, { key: "e", altKey: true });
     });
 
-    expect(screen.getByRole("button", { name: "Bearbeiten" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Flächen bearbeiten" })).toHaveAttribute("aria-pressed", "true");
 
     input.blur();
     document.body.removeChild(input);

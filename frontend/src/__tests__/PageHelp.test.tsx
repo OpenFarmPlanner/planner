@@ -50,14 +50,14 @@ describe('PageHelp', () => {
     expect(screen.queryByText(/•/)).not.toBeInTheDocument();
   });
 
-  it('renders graphical fields help for the selected-location workspace and topbar editing action', async () => {
+  it('renders graphical fields help for the location selector and editing action above the drawing', async () => {
     render(<PageHelp pageKey="graphical" />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Hilfe anzeigen' }));
 
-    expect(await screen.findByText('Wähle in der Kopfleiste neben Liste/Grafik einen Standort.', { exact: false })).toBeInTheDocument();
-    expect(screen.getByText('Mit „Grafik bearbeiten“ änderst du die Anordnung des gewählten Standorts.', { exact: false })).toBeInTheDocument();
-    expect(screen.getByText('Grafik bearbeiten: Beete und Parzellen eines Standorts per Drag-and-Drop verschieben und anordnen')).toBeInTheDocument();
+    expect(await screen.findByText('Wähle den Standort in der Werkzeugleiste über der Grafik.', { exact: false })).toBeInTheDocument();
+    expect(screen.getByText('Mit „Flächen bearbeiten“ änderst du seine Anordnung.', { exact: false })).toBeInTheDocument();
+    expect(screen.getByText('Flächen bearbeiten und per Drag-and-Drop verschieben')).toBeInTheDocument();
     expect(screen.getByTestId('EditOutlinedIcon')).toBeInTheDocument();
     // The stem/canopy explanation moved here from the individual-plant panel (#1575).
     expect(screen.getByText('Der Punkt zeigt die Stammposition. Der durchscheinende Kreis zeigt die geschätzte Krone.'))

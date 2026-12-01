@@ -18,7 +18,7 @@ async function openGraphicEditor(page: Page, locationId: number) {
   await page.getByRole('option', { name: LOCATION, exact: true }).click();
   await layouts;
   await page.waitForLoadState('networkidle');
-  await page.getByRole('button', { name: 'Grafik bearbeiten' }).click();
+  await page.getByRole('button', { name: 'Flächen bearbeiten' }).click();
 }
 
 type Box = { x: number; y: number; width: number; height: number };
@@ -234,7 +234,7 @@ test('selecting an area opens the dimension toolbar above the canvas without mov
   const bedNow = (await shapeBox(page, `bed-rect-${bed.id}`))!;
   await page.mouse.click(bedNow.x + bedNow.width / 2, bedNow.y + bedNow.height / 2);
   await expect(page.getByRole('region', { name: 'Abmessungen von „Griffbeet“' })).toBeVisible();
-  await page.getByRole('button', { name: 'Grafik bearbeiten' }).click();
+  await page.getByRole('button', { name: 'Flächen bearbeiten' }).click();
   await expect(page.getByRole('region', { name: 'Abmessungen von „Griffbeet“' })).toHaveCount(0);
   expect(writes).toBe(0);
 });

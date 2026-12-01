@@ -78,7 +78,6 @@ export function GraphicalCropDateControl({ season, reference, onDate, compact = 
   const dateText = today ? t('graphical.display.today') : dateValue;
   const dateLabel = [t('graphical.display.date'), reference.kind === 'range' ? t('graphical.display.dateRange') : null,
     dateText, today ? dateValue : null].filter(Boolean).join(' · ');
-  const compactLabelWidth = reference.kind === 'range' ? '28rem' : '23rem';
 
   return (
     <>
@@ -93,9 +92,10 @@ export function GraphicalCropDateControl({ season, reference, onDate, compact = 
           ? { display: 'none', '@media (min-width: 740px)': { display: 'inline' } } : undefined}>
           {dateText}
         </Box>}
-        {compact && reference.kind !== 'season' && !today && <Box component="span" aria-hidden
-          sx={{ display: 'none', [`@container workspace-topbar (min-width: ${compactLabelWidth})`]: { display: 'inline' } }}>
-          {formatCropReference(reference, locale, t, true)}
+        {compact && <Box component="span" aria-hidden
+          sx={{ display: 'none', whiteSpace: 'nowrap',
+            '@container growing-areas-toolbar (min-width: 22rem)': { display: 'inline' } }}>
+          {today ? dateText : formatCropReference(reference, locale, t, true)}
         </Box>}
       </Button>
       <GraphicalCropTimePopover anchor={anchor} onClose={() => setAnchor(null)}
