@@ -243,6 +243,7 @@ def undo_individual_removal(project: Project, batch: BatchOperation, *, actor_la
                 display_name=_entity_display_name(plan),
                 changed_fields=_diff_changed_fields(previous, snapshot),
             )
+            synchronize_plan_tasks(plan)
     revert.completed_at = batch.reverted_at = timezone.now()
     revert.save(update_fields=['completed_at'])
     batch.save(update_fields=['reverted_at'])
