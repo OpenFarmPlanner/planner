@@ -267,6 +267,12 @@
       "locationNotMeasured": "Noch keine Maße erfasst. Mit Länge und Breite erhält der Standort eine Grenze in der Grafik.",
       "anchor": "Die Position bleibt; die Fläche wächst oder schrumpft von ihrer gespeicherten Ecke aus.",
       "saveError": "Die Abmessungen konnten nicht gespeichert werden.",
+      "stale": "Die gespeicherten Maße haben sich geändert. Dein Entwurf ist noch da.",
+      "reviewCurrent": "Aktuelle Maße prüfen",
+      "reviewed": "Gespeichert sind {{length}} × {{width}} m. Prüfe deinen Entwurf vor dem Speichern.",
+      "reviewedHandle": "Setze bei Bedarf die Position erneut mit den Griffen.",
+      "reviewedMissing": "Die gespeicherten Maße sind unvollständig. Prüfe deinen Entwurf vor dem Speichern.",
+      "loadFailed": "Die aktuellen Maße konnten nicht geladen werden.",
       "handles": "Ziehe die Griffe an Ecken und Kanten oder gib die Maße ein."
     },
     "cropLayout": {

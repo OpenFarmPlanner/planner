@@ -1252,12 +1252,34 @@ export interface GrowingAreaGeometry {
   assignable: boolean;
   version_id: number | null;
   revision: number | null;
+  timeline_revision?: string;
   effective_from: string | null;
   next_effective_from: string | null;
   measurement_basis: 'dimensions' | 'declared_area' | 'unknown';
   origin: string | null;
   /** True when no geometry is recorded for the date and the present values are shown. */
   reference: boolean;
+}
+
+export type GeometryEditMatch = Pick<GrowingAreaGeometry, 'as_of' | 'version_id' | 'revision'> & {
+  timeline_revision: string;
+  updated_at: string;
+  scene_revision?: string;
+};
+
+export interface GraphicMeasurementUpdate {
+  length_m: number;
+  width_m: number;
+  area_sqm?: number;
+  expected_geometry: GeometryEditMatch;
+  layout?: { x: number; y: number; runs_across_parcel?: boolean };
+  location_boundary?: { x: number; y: number };
+}
+
+export interface PreviewedGraphicResize {
+  expected_geometry: GeometryEditMatch;
+  placement: GraphicMeasurementUpdate['layout'] | null;
+  view_season: number | null;
 }
 
 export interface GeometryFactsPayload {
@@ -1283,6 +1305,7 @@ export interface GeometryPreviewRequired {
   previous: GeometryFactsPayload;
   proposed: GeometryFactsPayload;
   graphic_position_edit?: boolean;
+  graphic_resize?: PreviewedGraphicResize;
   physical_change_available?: boolean;
 }
 
@@ -1314,6 +1337,7 @@ export interface GeometryChangeRequest {
   area_sqm?: number | null;
   parent_id?: number | null;
   graphic_position_edit?: boolean;
+  graphic_resize?: PreviewedGraphicResize;
 }
 
 export interface GeometryFinding {
@@ -1518,6 +1542,7 @@ export interface GraphicAreaMovePayload {
 }
 
 export interface LocationLayoutsPayload {
+  pin_missing_only?: boolean;
   bed_layouts: BedLayoutEntry[];
   field_layouts: FieldLayoutEntry[];
   /** Omit to keep the stored origin; null clears it. */

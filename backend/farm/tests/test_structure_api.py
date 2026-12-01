@@ -1175,6 +1175,26 @@ class CropLayoutApiTest(DRFAPITestCase):
         layout = BedLayout.objects.get(bed=bed)
         self.assertEqual((layout.x, layout.y, layout.version), (9.0, 8.0, 3))
 
+    def test_pinning_automatic_layouts_preserves_existing_placements_and_rolls_back_errors(self):
+        location, parcel, placed = self._location_with_bed('Pinning location')
+        missing = Bed.objects.create(project=self.project, field=parcel, name='Unplaced bed')
+        self._put_layouts(location, {
+            'bed_layouts': [{'bed': placed.pk, 'x': 1, 'y': 2}], 'field_layouts': [],
+        })
+        payload = {
+            'pin_missing_only': True,
+            'bed_layouts': [
+                {'bed': placed.pk, 'x': 9, 'y': 8}, {'bed': missing.pk, 'x': 3, 'y': 4},
+            ],
+            'field_layouts': [],
+        }
+        invalid = self._put_layouts(location, {**payload, 'field_layouts': [{'field': 99999}]})
+        self.assertEqual(invalid.status_code, 400, invalid.data)
+        self.assertFalse(BedLayout.objects.filter(bed=missing).exists())
+        self.assertEqual(self._put_layouts(location, payload).status_code, 200)
+        self.assertEqual(BedLayout.objects.get(bed=placed).x, 1)
+        self.assertEqual(BedLayout.objects.get(bed=missing).x, 3)
+
     def test_layouts_fill_in_defaults_for_omitted_position_fields(self):
         location, _, bed = self._location_with_bed('Defaults location')
 

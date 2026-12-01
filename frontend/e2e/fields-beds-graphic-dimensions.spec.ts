@@ -30,17 +30,30 @@ const canvasRect = (page: Page, testId: string) => page.evaluate(id => {
 async function openDimensions(page: Page, key: string, menuName: string) {
   await page.locator(`[data-graphical-object-target="${key}"]`).press('Shift+F10');
   await page.getByRole('menu', { name: menuName }).getByRole('menuitem', { name: 'Abmessungen bearbeiten' }).click();
+  const panel = page.getByRole('region', { name: `Abmessungen von „${menuName}“` });
+  await expect(panel.getByRole('textbox', { name: 'Länge (m)' })).toBeFocused();
 }
 
-test('edits the dimensions of a parcel and a site with a live preview', async ({ page, request }) => {
+test('edits the dimensions of a parcel and a site with a live preview', async ({ page, request, context }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, 'graphic-dimensions', { loginAsAdmin: true });
   const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: LOCATION });
   const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
-    name: 'Bestandsparzelle', location: location.id, length_m: 20, width_m: 10,
+    name: 'Bestandsparzelle', location: location.id, length_m: 20, width_m: 10, notes: 'Bestand',
   });
   await openGraphic(page, location.id);
+  const secondTab = await context.newPage();
+  await secondTab.setViewportSize({ width: 1440, height: 900 });
+  await secondTab.goto('/app/fields-beds');
+  const graphic = secondTab.getByRole('button', { name: 'Grafik', exact: true });
+  if (await graphic.getAttribute('aria-pressed') !== 'true') await graphic.click();
+  await secondTab.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
+  await secondTab.getByRole('option', { name: LOCATION, exact: true }).click();
+  await openDimensions(secondTab, `field:${field.id}`, 'Bestandsparzelle');
+  const stalePanel = secondTab.getByRole('region', { name: 'Abmessungen von „Bestandsparzelle“' });
+  await stalePanel.getByRole('textbox', { name: 'Breite (m)' }).fill('10,2');
 
+  await page.bringToFront();
   await openDimensions(page, `field:${field.id}`, 'Bestandsparzelle');
   const panel = page.getByRole('region', { name: 'Abmessungen von „Bestandsparzelle“' });
   await expect(panel.getByRole('textbox', { name: 'Länge (m)' })).toHaveValue('20');
@@ -56,7 +69,7 @@ test('edits the dimensions of a parcel and a site with a live preview', async ({
     .toBeCloseTo(22.5 / 20, 1);
   await expect.poll(() => canvasRect(page, 'graphical-dimension-preview')).not.toBeNull();
   const saved = page.waitForResponse(response => new URL(response.url()).pathname === `/api/fields/${field.id}/`
-    && response.request().method() === 'PUT');
+    && response.request().method() === 'PATCH');
   await panel.getByRole('button', { name: 'Speichern' }).click();
   expect((await saved).status()).toBe(200);
   await expect(panel).toBeHidden();
@@ -64,7 +77,37 @@ test('edits the dimensions of a parcel and a site with a live preview', async ({
   expect(await apiRequest(page, 'GET', `/fields/${field.id}/`)).toMatchObject({ length_m: 22.5, width_m: 10.1 });
   await expect(page.locator(`[data-graphical-object-target="field:${field.id}"]`)).toBeFocused();
 
+  await apiRequest(page, 'PATCH', `/fields/${field.id}/`, { notes: 'Ergänzte Notiz' });
+  const rejected = secondTab.waitForResponse(response => new URL(response.url()).pathname === `/api/fields/${field.id}/`
+    && response.request().method() === 'PATCH');
+  const unintendedWrites: string[] = [];
+  secondTab.on('request', item => {
+    if (item.method() === 'PUT' && new URL(item.url()).pathname.endsWith('/layouts/')) unintendedWrites.push(item.url());
+  });
+  await secondTab.bringToFront();
+  await stalePanel.getByRole('button', { name: 'Speichern' }).click();
+  expect((await rejected).status()).toBe(409);
+  await expect(stalePanel.getByRole('alert')).toContainText('Die gespeicherten Maße haben sich geändert.');
+  await expect(stalePanel.getByRole('textbox', { name: 'Breite (m)' })).toHaveValue('10,2');
+  await expect(stalePanel.getByRole('button', { name: 'Speichern' })).toBeDisabled();
+  await expect(secondTab.getByText('Abmessungen von „Bestandsparzelle“ gespeichert.')).toHaveCount(0);
+  expect(unintendedWrites).toEqual([]);
+  expect(await apiRequest(page, 'GET', `/fields/${field.id}/`)).toMatchObject({
+    length_m: 22.5, width_m: 10.1, notes: 'Ergänzte Notiz',
+  });
+  await stalePanel.getByRole('button', { name: 'Aktuelle Maße prüfen' }).click();
+  await expect(stalePanel).toContainText('Gespeichert sind 22,5 × 10,1 m.');
+  await expect(stalePanel.getByRole('textbox', { name: 'Länge (m)' })).toHaveValue('22,5');
+  await expect(stalePanel.getByRole('textbox', { name: 'Breite (m)' })).toHaveValue('10,2');
+  await stalePanel.getByRole('button', { name: 'Speichern' }).click();
+  await expect(stalePanel).toBeHidden();
+  await secondTab.reload();
+  expect(await apiRequest(secondTab, 'GET', `/fields/${field.id}/`)).toMatchObject({
+    length_m: 22.5, width_m: 10.2, area_sqm: '229.5', notes: 'Ergänzte Notiz',
+  });
+
   // A site without measurements gets them here, and with them its boundary.
+  await page.bringToFront();
   await openDimensions(page, `location:${location.id}`, LOCATION);
   const site = page.getByRole('region', { name: `Abmessungen von „${LOCATION}“` });
   await expect(site).toContainText('Noch keine Maße erfasst.');
@@ -78,7 +121,7 @@ test('edits the dimensions of a parcel and a site with a live preview', async ({
 
   // Escape first drops the unsaved values, then leaves; nothing is written (#1776).
   let writes = 0;
-  page.on('request', item => { if (item.method() === 'PUT') writes += 1; });
+  page.on('request', item => { if (['PUT', 'PATCH'].includes(item.method())) writes += 1; });
   await openDimensions(page, `field:${field.id}`, 'Bestandsparzelle');
   const again = page.getByRole('region', { name: 'Abmessungen von „Bestandsparzelle“' });
   const width = (await canvasRect(page, `field-rect-${field.id}`))!.width;
@@ -126,9 +169,29 @@ test('a used bed changes its dimensions only through the season preview', async 
 
   await panel.getByRole('button', { name: 'Speichern' }).click();
   await dialog.getByRole('radio', { name: 'Maße korrigieren' }).check();
+  await expect(dialog.getByRole('button', { name: 'Maße speichern' })).toBeEnabled();
+  const savedBed = await apiRequest<{ geometry: { version_id: number; revision: number } }>(
+    page, 'GET', `/beds/${bed.id}/`,
+  );
+  const otherPreview = await apiRequest<{ token: string }>(page, 'POST', '/growing-area-geometry/preview/', {
+    kind: 'bed', id: bed.id, action: 'correction', length_m: 11,
+    version_id: savedBed.geometry.version_id, revision: savedBed.geometry.revision,
+  });
+  await apiRequest(page, 'POST', '/growing-area-geometry/confirm/', {
+    token: otherPreview.token, request_id: crypto.randomUUID(),
+  });
+  await dialog.getByRole('button', { name: 'Maße speichern' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(panel.getByRole('button', { name: 'Aktuelle Maße prüfen' })).toBeVisible();
+  expect(await apiRequest(page, 'GET', `/beds/${bed.id}/`)).toMatchObject({ length_m: 11, width_m: 1 });
+  await panel.getByRole('button', { name: 'Aktuelle Maße prüfen' }).click();
+  await expect(panel.getByRole('textbox', { name: 'Länge (m)' })).toHaveValue('11');
+  await expect(panel.getByRole('textbox', { name: 'Breite (m)' })).toHaveValue('1,5');
+  await panel.getByRole('button', { name: 'Speichern' }).click();
+  await dialog.getByRole('radio', { name: 'Maße korrigieren' }).check();
   await dialog.getByRole('button', { name: 'Maße speichern' }).click();
   await expect(panel).toBeHidden();
-  expect(await apiRequest(page, 'GET', `/beds/${bed.id}/`)).toMatchObject({ length_m: 10, width_m: 1.5 });
+  expect(await apiRequest(page, 'GET', `/beds/${bed.id}/`)).toMatchObject({ length_m: 11, width_m: 1.5 });
 });
 
 test('undoes and redoes typed measurements as one step each (#1780)', async ({ page, request }) => {

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Box, Button, CircularProgress, FormControlLabel, Radio, RadioGroup, Stack, Typography } from '@mui/material';
 import axios from 'axios';
+import useEventCallback from '@mui/utils/useEventCallback';
 import { growingAreaGeometryAPI } from '../../../api/api';
 import type {
   GeometryChangeAction,
@@ -34,6 +35,7 @@ function changeRequest(
     kind: request.kind, id: request.id, action,
     length_m: proposed.length_m, width_m: proposed.width_m,
     ...(request.graphic_position_edit && { graphic_position_edit: true }),
+    ...(request.graphic_resize && { graphic_resize: request.graphic_resize }),
   };
   if (proposed.measurement_basis === 'declared_area') body.area_sqm = proposed.area_sqm;
   if (request.kind !== 'location') body.parent_id = proposed.parent_id;
@@ -70,6 +72,7 @@ export function GeometryChangeDialog({ request, onDone }: {
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(true);
   const loadId = useRef(0);
+  const reportStaleDraft = useEventCallback((error: unknown) => onDone({ failure: error }));
 
   const number = useCallback(
     (value: number) => formatLocalizedNumber(value, locale, { maximumFractionDigits: 2 }), [locale],
@@ -104,12 +107,14 @@ export function GeometryChangeDialog({ request, onDone }: {
       if (id === loadId.current) setPreview(data);
     } catch (error) {
       if (id === loadId.current) {
-        setProblem(errorMessage(errorCode(error)));
+        const code = errorCode(error);
+        if (code === 'geometry_edit_stale') reportStaleDraft(error);
+        else setProblem(errorMessage(code));
       }
     } finally {
       if (id === loadId.current) setBusy(false);
     }
-  }, [request, errorMessage]);
+  }, [request, errorMessage, reportStaleDraft]);
 
   const reload = (
     nextAction: MeasurementAction, season: SuggestedSeason | null = null, notice: string | null = null,
@@ -143,6 +148,10 @@ export function GeometryChangeDialog({ request, onDone }: {
     } catch (error) {
       const code = errorCode(error);
       setBusy(false);
+      if (code === 'geometry_edit_stale') {
+        reportStaleDraft(error);
+        return;
+      }
       if (code && STALE_CODES.has(code)) {
         reload(action, laterSeason, t('hierarchy:geometryChange.errors.refreshed'));
         return;

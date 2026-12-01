@@ -17,7 +17,7 @@ from typing import Any
 
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db.models import Model
-from rest_framework import status
+from rest_framework import serializers, status
 from rest_framework.exceptions import APIException
 
 from farm.models import GrowingAreaGeometryVersion
@@ -29,6 +29,7 @@ from farm.services.geometry_changes import (
     facts_as_dict,
     keeps_location,
 )
+from farm.services.graphic_measurements import check_measurement_match
 from farm.services.graphic_position_locks import require_unlocked_area_reparent
 from farm.services.growing_area_geometry import (
     AreaKind,
@@ -58,6 +59,25 @@ class GeometryPreviewRequired(APIException):
         super().__init__()
         # Keep numbers and dates as JSON values instead of DRF's error strings.
         self.detail = json.loads(json.dumps(payload, cls=DjangoJSONEncoder))
+
+
+class GeometryEditMatchSerializer(serializers.Serializer):
+    """The structure row and dated geometry the editor originally displayed."""
+
+    as_of = serializers.DateField()
+    version_id = serializers.IntegerField(min_value=1, allow_null=True)
+    revision = serializers.IntegerField(min_value=1, allow_null=True)
+    timeline_revision = serializers.RegexField(r'^[0-9a-f]{64}$')
+    updated_at = serializers.DateTimeField()
+    scene_revision = serializers.RegexField(r'^[0-9a-f]{64}$', required=False)
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        required = ('as_of', 'version_id', 'revision', 'timeline_revision', 'updated_at')
+        missing = {name: 'This field is required.' for name in required if name not in attrs}
+        if missing:
+            raise serializers.ValidationError(missing)
+        return {**attrs, 'as_of': attrs['as_of'].isoformat(),
+                'updated_at': attrs['updated_at'].isoformat()}
 
 
 def request_view_date(request: Any) -> tuple[date, Any]:
@@ -91,6 +111,11 @@ def _area_number(value: Decimal | None, kind: AreaKind) -> Any:
 class DatedGeometrySerializerMixin:
     """Swap the present measurements for those recorded at the view date."""
 
+    def validate_expected_geometry(self, match: dict[str, Any]) -> dict[str, Any]:
+        if self.instance is None:
+            raise serializers.ValidationError('A geometry match applies only when editing an area.')
+        return match
+
     def to_representation(self, instance: Model) -> dict[str, Any]:
         data = super().to_representation(instance)
         request = self.context.get('request')
@@ -119,6 +144,7 @@ def _geometry_block(entry: ResolvedGeometry, as_of: date, recorded: bool) -> dic
         'assignable': entry.assignable,
         'version_id': entry.version_id,
         'revision': entry.revision,
+        'timeline_revision': entry.timeline_revision,
         'effective_from': entry.effective_from,
         'next_effective_from': entry.next_effective_from,
         'measurement_basis': entry.measurement_basis,
@@ -148,7 +174,8 @@ def _strip(kind: AreaKind, validated_data: dict[str, Any]) -> None:
 
 
 def guard_geometry_update(
-    request: Any, instance: Model, validated_data: dict[str, Any], *, graphic_position_edit=False,
+    request: Any, instance: Model, validated_data: dict[str, Any], *,
+    graphic_position_edit=False, placement: dict[str, Any] | None = None,
 ) -> None:
     """Route a structure PATCH/PUT through the dated geometry contract.
 
@@ -157,10 +184,20 @@ def guard_geometry_update(
     kind = area_kind(instance)
     as_of, season = request_view_date(request)
     versions = GrowingAreaGeometryVersion.objects.applicable().filter(**{f'{kind}_id': instance.pk})
-    target = (
-        versions.filter(effective_from__lte=as_of).order_by('-effective_from', '-pk').first()
-        or mirror_version(kind, instance.pk)
-    )
+    match = validated_data.pop('expected_geometry', None)
+    if match is not None:
+        if placement is not None and not match.get('scene_revision'):
+            raise serializers.ValidationError({
+                'expected_geometry': 'A handle edit needs its scene revision.',
+            })
+        recorded = check_measurement_match(
+            instance, list(versions.order_by('effective_from', 'pk')), as_of, match,
+        )
+    else:
+        recorded = (
+            versions.filter(effective_from__lte=as_of).order_by('-effective_from', '-pk').first()
+        )
+    target = recorded or mirror_version(kind, instance.pk)
     base = GeometryFacts.from_version(target) if target else GeometryFacts.from_area(instance)
     proposed = _proposed_facts(kind, base, validated_data)
     if proposed == base:
@@ -204,6 +241,8 @@ def guard_geometry_update(
         'previous': facts_as_dict(base),
         'proposed': facts_as_dict(proposed),
         **({'graphic_position_edit': True} if graphic_position_edit else {}),
+        **({'graphic_resize': {'expected_geometry': match, 'placement': placement,
+                             'view_season': season.pk if season else None}} if match else {}),
     })
 
 

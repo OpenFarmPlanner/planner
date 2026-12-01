@@ -74,9 +74,18 @@ Delivery of [#1634](https://github.com/OpenFarmPlanner/planner/issues/1634) foll
   - **Parcel rotation:** sizes come from each side's own date (the source bed when the plan grew there, the target bed when the copy occupies it). An unavailable target bed is reported as `bed_unavailable`.
 - **Demo.** Pachtacker Lindenhof → Schlag Nord holds two examples. One bed grew from 10 to 15 m² at the current season's start and keeps the previous season's plan. The other is removed from the next season with its earlier plan kept. [Demo project](./demo-project.md#dated-growing-area-geometry)
 
-**Enabled operations.** On the List, the detail pages, the Locations page and Graphic. Graphic's *Edit dimensions* ([#1636](https://github.com/OpenFarmPlanner/planner/issues/1636), in the contextual toolbar of [#1776](https://github.com/OpenFarmPlanner/planner/issues/1776)) saves length and width with the same request as the List, so a used area gets the same preview dialog. A resize with
-the handles in Edit graphic adds the moved position to that request (`layout`, or
-`location_boundary` for a site); a refused or cancelled preview therefore moves nothing:
+**Enabled operations.** List, details, Locations and Graphic use the dated
+structure endpoints. **Edit dimensions** in Graphic sends a measurement-only
+PATCH with the view date, the geometry and timeline revisions, and the structure
+row timestamp captured when the editor opened. A resize with handles also sends
+the scene revision and proposed position. The server checks the baseline under
+lock, including versions scheduled for a later season. A stale editor keeps its
+draft and can review the saved measurements before applying its intended changes
+again. For used areas the shared preview
+and confirmation carry the same baseline. A handle position is saved with the
+confirmed measurements when the change applies to the displayed season.
+Automatic sibling positions are pinned only after a successful resize and only
+where a position is still missing. [#1636](https://github.com/OpenFarmPlanner/planner/issues/1636) · [#1877](https://github.com/OpenFarmPlanner/planner/issues/1877)
 
 | Operation | Area | Write path |
 | --- | --- | --- |

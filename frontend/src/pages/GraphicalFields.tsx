@@ -20,8 +20,7 @@ import { useFieldDuplication } from "../components/hierarchy/hooks/useFieldDupli
 import { nextFreeName } from "../components/hierarchy/utils/bedNaming";
 import { BulkBedCreateDialog } from "../components/hierarchy/BulkBedCreateDialog";
 import type { HierarchyRowAction } from "../components/hierarchy/growingAreaActions";
-import { bedAPI, fieldAPI, locationAPI, plantingPlanAPI } from "../api/api";
-import { pickInlineSiteConditions } from "../components/hierarchy/utils/siteConditions";
+import { bedAPI, fieldAPI, growingAreaGeometryAPI, locationAPI, plantingPlanAPI } from "../api/api";
 import { normalizeAreaValue } from "../components/hierarchy/utils/hierarchyAreaParsing";
 import { extractApiErrorCode, extractApiErrorMessage } from "../api/errors";
 import type { AreaRemovalReceipt, Bed, Field, PlantingPlan } from "../api/types";
@@ -33,7 +32,8 @@ import { useCommittedGraphicUndo } from "./useCommittedGraphicUndo";
 import { GraphicalPlanCreateDialog } from "./GraphicalPlanCreateDialog";
 import {
   DRAFT_AREA_ID, unsavedBedPositions, unsavedFieldPositions, withBedDraft, withEditedDimensions, withFieldDraft,
-  dimensionEditChanged, dimensionSnapshot, recordDimensionStep, revertedDimensionEdit, stepDimensionEdit,
+  dimensionEditBasis, dimensionEditChanged, dimensionSnapshot, recordDimensionStep, reviewDimensionEdit,
+  revertedDimensionEdit, stepDimensionEdit,
   type AreaDraft, type DimensionEdit, type DimensionSnapshot,
 } from "./graphicalAreaDraft";
 import { GraphicalAreaDraftPanel, GraphicalDimensionToolbar, GraphicalDrawingBanner } from "./GraphicalAreaDraftPanel";
@@ -700,7 +700,8 @@ export default function GraphicalFields({
       const lockVersion = lockReadVersions.current.get(locationId);
       const { data } = await layoutAPI.listByLocation(locationId);
       if (activeLocationRef.current === locationId) applyLocationLayouts(locationId, data, lockVersion);
-    } catch { /* The last authoritative positions are still on screen. */ }
+      return data;
+    } catch { return null; }
   };
 
   const refreshAreas = () => {
@@ -1573,17 +1574,18 @@ export default function GraphicalFields({
     setAreaDraft(draft => draft && { ...draft, ...values, position });
   };
   /** Saves the shown positions of unsaved siblings, so the new saved area does not repack them. */
-  const keepUnsavedSiblingsInPlace = async (kind: DimensionEdit['kind'], locationId: number) => {
+  const keepUnsavedSiblingsInPlace = async (kind: DimensionEdit['kind'], locationId: number, missingOnly = false) => {
+    const pin = missingOnly ? { pin_missing_only: true } : {};
     if (kind === 'field') {
       const fieldLayouts = Object.values(pinnedFieldPositions);
       if (!fieldLayouts.length) return;
-      await layoutAPI.saveByLocation(locationId, { field_layouts: fieldLayouts, bed_layouts: [] });
+      await layoutAPI.saveByLocation(locationId, { ...pin, field_layouts: fieldLayouts, bed_layouts: [] });
       setLayoutsByField(previous => ({ ...pinnedFieldPositions, ...previous }));
       return;
     }
     const bedLayouts = Object.values(pinnedBedPositions);
     if (kind !== 'bed' || !bedLayouts.length) return;
-    await layoutAPI.saveByLocation(locationId, { field_layouts: [], bed_layouts: bedLayouts });
+    await layoutAPI.saveByLocation(locationId, { ...pin, field_layouts: [], bed_layouts: bedLayouts });
     setLayoutsByBed(previous => ({ ...pinnedBedPositions, ...previous }));
   };
   const saveAreaDraft = async () => {
@@ -1611,22 +1613,27 @@ export default function GraphicalFields({
     }
   };
   const [dimensionError, setDimensionError] = useState<string | null>(null);
+  const [dimensionStale, setDimensionStale] = useState(false);
+  const [reviewedMeasurements, setReviewedMeasurements] = useState<string | null>(null);
   /** Selecting an area only shows its toolbar; a deliberate command also focuses the inputs (#1776). */
   const startDimensionEdit = (kind: DimensionEdit['kind'], id: number, focusInputs = false) => {
     if (activeLocationId === null) return;
     const area = kind === 'location' ? locations.find(item => item.id === id)
       : kind === 'field' ? fields.find(item => item.id === id) : beds.find(item => item.id === id);
     if (!area) return;
-    const original = { lengthM: area.length_m ?? null, widthM: area.width_m ?? null };
+    const basis = dimensionEditBasis(area);
     objects.close();
     clearAreaSelection();
     holdCamera(activeLocationId);
     setAreaDraft(null);
     setDrawing(null);
     setDimensionError(null);
+    setDimensionStale(false);
+    setReviewedMeasurements(null);
     typingStep.current = false;
     setDimensionEdit({
-      kind, id, locationId: activeLocationId, name: area.name, original, ...original, focusInputs,
+      kind, id, locationId: activeLocationId, name: area.name, ...basis, ...basis.original, focusInputs,
+      sceneRevision: layoutMoveRevisions.current.get(activeLocationId),
       ...(kind === 'bed' ? { runsAcross: Boolean(layoutsByBed[id]?.runs_across_parcel) } : {}),
     });
   };
@@ -1647,45 +1654,80 @@ export default function GraphicalFields({
     setDimensionMode(interactionMode);
     if (dimensionMode === 'edit' && dimensionEdit && !dimensionEditChanged(dimensionEdit)) setDimensionEdit(null);
   }
+  const loadCurrentDimensions = useEventCallback(async () => {
+    const edit = dimensionEdit;
+    if (!edit || dimensionSaving) return;
+    setDimensionSaving(true);
+    try {
+      const api = edit.kind === 'location' ? locationAPI : edit.kind === 'field' ? fieldAPI : bedAPI;
+      const { data } = await api.get(edit.id);
+      const next = reviewDimensionEdit(edit, data);
+      if (!next.expectedGeometry) throw new Error('Missing saved geometry.');
+      const layout = await refreshLocationAfterMove(edit.locationId);
+      next.sceneRevision = layout?.move_revision;
+      if (edit.kind === 'bed') {
+        next.runsAcross = layout?.bed_layouts.find(item => item.bed === edit.id)?.runs_across_parcel ?? edit.runsAcross;
+      }
+      typingStep.current = false;
+      setDimensionEdit(current => current === edit ? next : current);
+      const { lengthM, widthM } = next.original;
+      const saved = lengthM !== null && widthM !== null ? t('fields:graphical.dimensions.reviewed', {
+        length: formatLocalizedNumber(lengthM, getActiveFormattingLocale()),
+        width: formatLocalizedNumber(widthM, getActiveFormattingLocale()),
+      }) : t('fields:graphical.dimensions.reviewedMissing');
+      setReviewedMeasurements(edit.position ? `${saved} ${t('fields:graphical.dimensions.reviewedHandle')}` : saved);
+      setDimensionError(null);
+      setDimensionStale(false);
+    } catch {
+      setDimensionError(t('fields:graphical.dimensions.loadFailed'));
+    } finally {
+      setDimensionSaving(false);
+    }
+  });
   /** One save like the List's: a used area goes through the season preview/confirm dialog (#1634). */
   const saveDimensions = useEventCallback(async () => {
     const edit = dimensionEdit;
-    if (!edit?.lengthM || !edit.widthM) return;
+    if (!edit?.lengthM || !edit.widthM || dimensionSaving || dimensionStale) return;
     if (lockWritePending.current || isPositionLocked(graphicalObjectKey(edit.kind, edit.id))) return;
-    const values = { length_m: edit.lengthM, width_m: edit.widthM };
+    if (!edit.expectedGeometry || (edit.position && !edit.sceneRevision)) {
+      setDimensionStale(true);
+      setDimensionError(t('fields:graphical.dimensions.stale'));
+      return;
+    }
     // The area takes the List's one decimal; the server refuses more.
     const area = normalizeAreaValue(edit.lengthM * edit.widthM);
     setDimensionSaving(true);
     setDimensionError(null);
     try {
-      await keepUnsavedSiblingsInPlace(edit.kind, edit.locationId);
       // A resize with the handles saves the moved position in the same request (#1636).
-      if (edit.kind === 'location') {
-        const location = locations.find(item => item.id === edit.id)!;
-        await locationAPI.update(edit.id, {
-          ...location, ...values, ...(edit.position ? { location_boundary: edit.position } : {}),
-        } as Parameters<typeof locationAPI.update>[1]);
-      } else if (edit.kind === 'field') {
-        const field = fields.find(item => item.id === edit.id)!;
-        await fieldAPI.update(edit.id, {
-          name: field.name, location: field.location, notes: field.notes, area_sqm: area,
-          ...values, ...pickInlineSiteConditions(field), ...(edit.position ? { layout: edit.position } : {}),
-        } as Field, { graphicPositionEdit: true });
-      } else {
-        const bed = beds.find(item => item.id === edit.id)!;
-        await bedAPI.update(edit.id, {
-          name: bed.name, field: bed.field, notes: bed.notes, area_sqm: area,
-          ...values, ...pickInlineSiteConditions(bed),
-          ...(edit.position ? { layout: { ...edit.position, runs_across_parcel: Boolean(edit.runsAcross) } } : {}),
-        } as Bed, { graphicPositionEdit: true });
+      const { data } = await growingAreaGeometryAPI.updateFromGraphic(edit.kind, edit.id, {
+        length_m: edit.lengthM, width_m: edit.widthM,
+        expected_geometry: { ...edit.expectedGeometry, ...(edit.position && { scene_revision: edit.sceneRevision }) },
+        ...(edit.kind === 'location' ? { location_boundary: edit.position ?? undefined } : {
+          area_sqm: area,
+          ...(edit.position && { layout: { ...edit.position,
+            ...(edit.kind === 'bed' && { runs_across_parcel: Boolean(edit.runsAcross) }),
+          } }),
+        }),
+      });
+      // Pin automatic positions only after the measurements were accepted, and only where still missing.
+      if (data.length_m === edit.lengthM && data.width_m === edit.widthM) {
+        try { await keepUnsavedSiblingsInPlace(edit.kind, edit.locationId, true); } catch { /* Reload saved positions below. */ }
       }
       setDimensionEdit(null);
       focusAfterReload.current = graphicalObjectKey(edit.kind, edit.id);
       refreshAreas();
       showGlobalSnackbar({ severity: 'success', message: t('fields:graphical.dimensions.saved', { name: edit.name }) });
     } catch (failure) {
-      setDimensionError(extractApiErrorMessage(failure, tHierarchy, t('fields:graphical.dimensions.saveError')));
-      if (extractApiErrorCode(failure) === 'graphic_position_locked') await refreshLocationAfterMove(edit.locationId);
+      const code = extractApiErrorCode(failure);
+      if (code === 'geometry_edit_stale') {
+        setDimensionStale(true);
+        setReviewedMeasurements(null);
+        setDimensionError(t('fields:graphical.dimensions.stale'));
+      } else {
+        setDimensionError(extractApiErrorMessage(failure, tHierarchy, t('fields:graphical.dimensions.saveError')));
+      }
+      if (code === 'graphic_position_locked') await refreshLocationAfterMove(edit.locationId);
     } finally {
       setDimensionSaving(false);
     }
@@ -3485,9 +3527,10 @@ export default function GraphicalFields({
                   {dimensionEdit?.locationId === locationId && (
                     <GraphicalDimensionToolbar ref={contextToolbarRef}
                       key={`dimensions-${dimensionEdit.kind}-${dimensionEdit.id}`}
-                      name={dimensionEdit.name} values={dimensionEdit} notice={dimensionNotice}
+                      name={dimensionEdit.name} values={dimensionEdit} notice={reviewedMeasurements ?? dimensionNotice}
                       locked={resizeLocked}
                       saving={dimensionSaving || moveSaving} error={dimensionError} unchanged={!dimensionEditChanged(dimensionEdit)}
+                      reviewCurrent={dimensionStale ? () => { void loadCurrentDimensions(); } : undefined}
                       focusInputs={Boolean(dimensionEdit.focusInputs)}
                       onChange={changeDimensionValues} onInputsBlur={() => { typingStep.current = false; }}
                       history={dimensionHasDraftHistory ? {

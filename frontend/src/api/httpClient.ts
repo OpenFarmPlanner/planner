@@ -206,8 +206,11 @@ httpClient.interceptors.response.use(
     const geometryRequest = geometryPreviewRequest(error);
     if (config && geometryRequest && !config._geometryChangeConfirmed) {
       const result = await requestGeometryChange(geometryRequest);
+      if (typeof result === 'object') return Promise.reject(result.failure);
       if (result) {
         config._geometryChangeConfirmed = true;
+        // Confirmation already saved the checked Graphic resize and any handle placement.
+        if (geometryRequest.graphic_resize) return httpClient({ ...config, method: 'get', data: undefined });
         return result === 'later_season' ? retryMetadataAfterLaterGeometryChange(config) : httpClient(config);
       }
     }

@@ -267,6 +267,12 @@
       "locationNotMeasured": "Nog geen maten vastgelegd. Met lengte en breedte krijgt de locatie een grens in de grafiek.",
       "anchor": "De positie blijft; het oppervlak groeit of krimpt vanuit de opgeslagen hoek.",
       "saveError": "De maten konden niet worden opgeslagen.",
+      "stale": "De opgeslagen afmetingen zijn gewijzigd. Je concept is er nog.",
+      "reviewCurrent": "Opgeslagen afmetingen bekijken",
+      "reviewed": "De opgeslagen afmetingen zijn {{length}} × {{width}} m. Controleer je concept voordat je het opslaat.",
+      "reviewedHandle": "Gebruik de handgrepen om zo nodig de positie opnieuw in te stellen.",
+      "reviewedMissing": "De opgeslagen afmetingen zijn onvolledig. Controleer je concept voordat je het opslaat.",
+      "loadFailed": "De huidige afmetingen konden niet worden geladen.",
       "handles": "Sleep de grepen op hoeken en randen of voer de maten in."
     },
     "cropLayout": {

@@ -1,4 +1,4 @@
-import type { Bed, BedLayoutEntry, Field, FieldLayoutEntry } from '../api/types';
+import type { Bed, BedLayoutEntry, Field, FieldLayoutEntry, GeometryEditMatch, Location } from '../api/types';
 import {
   emptyDraftHistory, recordDraftStep, redoDraftStep, undoDraftStep, type DraftHistory,
 } from './draftHistory';
@@ -32,6 +32,8 @@ export interface DimensionEdit {
   locationId: number;
   name: string;
   original: { lengthM: number | null; widthM: number | null };
+  expectedGeometry?: GeometryEditMatch;
+  sceneRevision?: string;
   lengthM: number | null;
   widthM: number | null;
   /**
@@ -45,6 +47,27 @@ export interface DimensionEdit {
   focusInputs?: boolean;
   /** Undo and redo of the unsaved measurements (#1780): one step per resize or typing burst. */
   history?: DraftHistory<DimensionSnapshot>;
+}
+
+export function dimensionEditBasis(area: Pick<Location, 'geometry' | 'updated_at' | 'length_m' | 'width_m'>) {
+  const { geometry, updated_at } = area;
+  return {
+    original: { lengthM: area.length_m ?? null, widthM: area.width_m ?? null },
+    expectedGeometry: geometry?.timeline_revision && updated_at ? {
+      as_of: geometry.as_of, version_id: geometry.version_id, revision: geometry.revision,
+      timeline_revision: geometry.timeline_revision, updated_at,
+    } : undefined,
+  };
+}
+
+/** Review a fresh baseline while keeping each side the editor deliberately changed. */
+export function reviewDimensionEdit(edit: DimensionEdit, area: Location | Field | Bed): DimensionEdit {
+  const basis = dimensionEditBasis(area);
+  return {
+    ...revertedDimensionEdit(edit), ...basis, name: area.name, focusInputs: true,
+    lengthM: edit.lengthM === edit.original.lengthM ? basis.original.lengthM : edit.lengthM,
+    widthM: edit.widthM === edit.original.widthM ? basis.original.widthM : edit.widthM,
+  };
 }
 
 /** The parts of a size draft that undo and redo restore. */

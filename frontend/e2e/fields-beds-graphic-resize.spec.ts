@@ -109,7 +109,7 @@ test('resizes a parcel with edge handles, keeps its beds and saves with the new 
     .toBeCloseTo(22.5 / 20, 1);
 
   const saved = page.waitForResponse(response => new URL(response.url()).pathname === `/api/fields/${field.id}/`
-    && response.request().method() === 'PUT');
+    && response.request().method() === 'PATCH');
   await panel.getByRole('button', { name: 'Speichern' }).click();
   const body = (await saved).request().postDataJSON() as { layout?: { x: number; y: number } };
   expect(body.layout).toBeDefined();
@@ -140,7 +140,7 @@ test('resizes a bed and a site, and Cancel restores the original size', async ({
   await expectMeters(bedPanel.getByRole('textbox', { name: 'Länge (m)' }), 6);
   await expectMeters(bedPanel.getByRole('textbox', { name: 'Breite (m)' }), 1.7);
   let writes = 0;
-  page.on('request', item => { if (item.method() === 'PUT') writes += 1; });
+  page.on('request', item => { if (['PUT', 'PATCH'].includes(item.method())) writes += 1; });
   await bedPanel.getByRole('button', { name: 'Abbrechen' }).click();
   await expect(bedPanel).toHaveCount(0);
   await expect.poll(async () => Math.abs((await shapeBox(page, `bed-rect-${bed.id}`))!.width - bedBox.width))

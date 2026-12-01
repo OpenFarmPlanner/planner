@@ -77,6 +77,64 @@ class GeometryChangeTestCase(ProjectApiTestCase):
     def bed_at(self, day: date):
         return resolve_geometry(self.project, day, beds=[self.bed.pk]).get('bed', self.bed.pk)
 
+    def measurement_match(self, url, *, with_position=False, **headers):
+        current = self.client.get(url, **headers).json()
+        keys = ('as_of', 'version_id', 'revision', 'timeline_revision')
+        match = {key: current['geometry'][key] for key in keys}
+        match['updated_at'] = current['updated_at']
+        if with_position:
+            layouts_url = f'/openfarmplanner/api/locations/{self.location.pk}/layouts/'
+            scene = self.client.get(layouts_url)
+            match['scene_revision'] = scene.data['move_revision']
+        return match
+
+
+class GraphicMeasurementMatchTest(GeometryChangeTestCase):
+    def test_stale_dimensions_and_handle_positions_are_atomic_for_each_area_kind(self):
+        areas = (('locations', self.location), ('fields', self.field), ('beds', self.bed))
+        for name, area in areas:
+            with self.subTest(area=name):
+                url = f'/openfarmplanner/api/{name}/{area.pk}/'
+                position_key = 'location_boundary' if name == 'locations' else 'layout'
+                start = self.client.patch(url, {'length_m': 18, 'width_m': 15}, format='json')
+                self.assertEqual(start.status_code, 200, start.data)
+                expected = self.measurement_match(url, with_position=True)
+                first = self.client.patch(url, {
+                    'length_m': 17.5, 'width_m': 15, 'notes': 'Saved in the first editor',
+                    'expected_geometry': expected, position_key: {'x': 18, 'y': 36},
+                }, format='json')
+                self.assertEqual(first.status_code, 200, first.data)
+                scene_url = f'/openfarmplanner/api/locations/{self.location.pk}/layouts/'
+                saved_scene = self.client.get(scene_url).json()
+                revisions = EntityRevision.objects.filter(project=self.project)
+                revision_count = revisions.count()
+                stale = self.client.patch(url, {
+                    'length_m': 18, 'width_m': 14.5, 'notes': 'An older note',
+                    'expected_geometry': expected, position_key: {'x': 54, 'y': 72},
+                }, format='json')
+                self.assertEqual(stale.status_code, 409, stale.data)
+                self.assertEqual(stale.data['code'], 'geometry_edit_stale')
+                saved = self.client.get(url).json()
+                self.assertEqual((saved['length_m'], saved['width_m']), (17.5, 15))
+                self.assertEqual(float(saved['area_sqm']), 262.5)
+                self.assertEqual(saved['notes'], 'Saved in the first editor')
+                self.assertEqual(self.client.get(scene_url).json(), saved_scene)
+                self.assertEqual(revisions.count(), revision_count)
+
+    def test_an_intervening_layout_move_blocks_a_handle_edit_with_the_same_measurements(self):
+        url = f'/openfarmplanner/api/beds/{self.bed.pk}/'
+        expected = self.measurement_match(url, with_position=True)
+        BedLayout.objects.create(
+            bed=self.bed, location=self.location, project=self.project, x=9, y=18,
+        )
+        stale = self.client.patch(url, {
+            'length_m': 10, 'width_m': 2, 'layout': {'x': 18, 'y': 36},
+            'expected_geometry': expected,
+        }, format='json')
+        self.assertEqual((stale.status_code, stale.data['code']), (409, 'geometry_edit_stale'))
+        self.assertEqual(self.bed_at(date.today()).width_m, 1)
+        self.assertEqual(BedLayout.objects.get(bed=self.bed).x, 9)
+
 
 class PhysicalChangeTest(GeometryChangeTestCase):
     @patch('farm.services.geometry_changes.timezone.localdate', return_value=NOVEMBER_END)
@@ -355,6 +413,35 @@ class SeasonalPhysicalChangeTest(GeometryChangeTestCase):
         self.assertEqual(blocked.data['affected_plans']['results'][0]['id'], plan.pk)
         self.assertEqual(blocked.data['suggested_season']['id'], self.next_season.pk)
         self.assertIsNone(blocked.data['token'])
+
+    @patch('farm.services.geometry_changes.timezone.localdate', return_value=NOVEMBER_END)
+    def test_a_later_season_save_invalidates_an_open_graphic_resize(self, _localdate):
+        self.plan(self.start - timedelta(days=10), self.start + timedelta(days=60), '2')
+        record_project_checkpoint(self.project, capture_project_state(self.project))
+        headers = {'HTTP_X_SEASON_ID': str(self.season.pk)}
+        original = self.measurement_match(self.url, **headers)
+        current = self.client.get(self.url, **headers).json()
+        drafts = []
+        for width in (1.5, 2):
+            edit = self.client.patch(self.url, {'width_m': width, 'expected_geometry': original},
+                                     format='json', **headers)
+            self.assertEqual(edit.status_code, 409, edit.data)
+            resize = edit.data['graphic_resize']
+            earlier = self.preview(season=self.season.pk, width_m=width, graphic_resize=resize)
+            self.assertEqual(earlier.data['suggested_season']['id'], self.next_season.pk)
+            drafts.append(resize)
+
+        first_preview = self.preview(width_m=1.5, graphic_resize=drafts[0])
+        receipt = self.confirm(first_preview)
+        self.assertEqual(receipt.status_code, 200, receipt.data)
+        # A future version changes neither the displayed version nor the present row.
+        after = self.client.get(self.url, **headers).json()
+        self.assertEqual(after['geometry']['version_id'], current['geometry']['version_id'])
+        self.assertEqual(after['updated_at'], current['updated_at'])
+        self.assertNotEqual(after['geometry']['timeline_revision'], original['timeline_revision'])
+        stale = self.preview(width_m=2, graphic_resize=drafts[1])
+        self.assertEqual((stale.status_code, stale.data['code']), (409, 'geometry_edit_stale'))
+        self.assertEqual(self.bed_at(self.next_season.start_date).width_m, 1.5)
 
     def test_late_harvest_on_a_descendant_protects_the_season_and_correction_preserves_it(self):
         self.field.length_m, self.field.width_m = 20, 10
@@ -638,7 +725,8 @@ class DatedStructureContractTest(GeometryChangeTestCase):
         # A resize in Graphic sends the new position with the measurements (#1636).
         self.plan(date.today(), date.today() + timedelta(days=30), '2')
         record_project_checkpoint(self.project, capture_project_state(self.project))
-        body = {'width_m': 2, 'layout': {'x': 18, 'y': 36, 'runs_across_parcel': False}}
+        body = {'width_m': 2, 'layout': {'x': 18, 'y': 36, 'runs_across_parcel': False},
+                'expected_geometry': self.measurement_match(self.url, with_position=True)}
         refused = self.client.patch(self.url, body, format='json')
         self.assertEqual(refused.status_code, 409)
         self.assertTrue(refused.data['graphic_position_edit'])
@@ -647,6 +735,7 @@ class DatedStructureContractTest(GeometryChangeTestCase):
             'kind': 'bed', 'id': self.bed.pk, 'action': 'correction', 'width_m': 2,
             'version_id': refused.data['version_id'], 'revision': refused.data['revision'],
             'graphic_position_edit': refused.data['graphic_position_edit'],
+            'graphic_resize': refused.data['graphic_resize'],
         }, format='json')
         self.assertEqual(preview.status_code, 200, preview.data)
         locks = f'/openfarmplanner/api/locations/{self.location.pk}/position-locks/'
@@ -660,10 +749,30 @@ class DatedStructureContractTest(GeometryChangeTestCase):
         self.assertEqual(unlocked.status_code, 200, unlocked.data)
         confirmed = self.confirm(preview)
         self.assertEqual(confirmed.status_code, 200, confirmed.data)
-        repeated = self.client.patch(self.url, body, format='json')
-        self.assertEqual(repeated.status_code, 200, repeated.data)
         layout = BedLayout.objects.get(bed=self.bed)
         self.assertEqual((layout.x, self.bed_at(date.today()).width_m), (18, 2))
+
+    def test_two_used_area_editors_cannot_confirm_over_one_another(self):
+        self.plan(date.today(), date.today() + timedelta(days=30), '2')
+        record_project_checkpoint(self.project, capture_project_state(self.project))
+        expected = self.measurement_match(self.url, with_position=True)
+        changes = self.client.patch(self.url, {
+            'length_m': 10, 'width_m': 2, 'layout': {'x': 18, 'y': 36, 'runs_across_parcel': True},
+            'expected_geometry': expected,
+        }, format='json')
+        options = {'action': 'correction', 'season': None, 'version_id': changes.data['version_id'],
+                   'revision': changes.data['revision']}
+        later = self.preview(**options, width_m=2, graphic_resize=changes.data['graphic_resize'])
+        self.assertEqual(later.status_code, 200, later.data)
+        first = self.confirm(self.preview(**options, length_m=11))
+        self.assertEqual(first.status_code, 200, first.data)
+        batches = BatchOperation.objects.filter(project=self.project).count()
+        refused = self.confirm(later)
+        self.assertEqual((refused.status_code, refused.data['code']), (409, 'geometry_edit_stale'))
+        current = self.bed_at(date.today())
+        self.assertEqual((current.length_m, current.width_m), (11, 1))
+        self.assertFalse(BedLayout.objects.filter(bed=self.bed).exists())
+        self.assertEqual(BatchOperation.objects.filter(project=self.project).count(), batches)
 
     def test_an_unused_area_needs_a_preview_to_correct_a_scheduled_change(self):
         response = self.client.patch(self.url, {'width_m': 1.8}, format='json',

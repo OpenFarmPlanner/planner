@@ -48,7 +48,8 @@ from farm.services.growing_area_geometry import (
     project_season,
     resolve_geometry,
 )
-from farm.structure.serializers import MAX_LOCATION_DIMENSION_M
+from farm.structure.dated_geometry import GeometryEditMatchSerializer
+from farm.structure.serializers import MAX_LOCATION_DIMENSION_M, BedPlacementSerializer
 
 MAX_REQUESTED_IDS = 1000
 MAX_TIMELINE_VERSIONS = 500
@@ -260,6 +261,21 @@ def validate_measurements(kind: str, attrs: dict[str, Any]) -> None:
         raise serializers.ValidationError(errors)
 
 
+class GraphicResizeSerializer(serializers.Serializer):
+    """Keep a checked Graphic editor's baseline and any handle placement through confirmation."""
+
+    expected_geometry = GeometryEditMatchSerializer()
+    placement = BedPlacementSerializer(allow_null=True)
+    view_season = serializers.IntegerField(min_value=1, allow_null=True)
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        if attrs['placement'] and not attrs['expected_geometry'].get('scene_revision'):
+            raise serializers.ValidationError({
+                'expected_geometry': 'A handle edit needs its scene revision.',
+            })
+        return attrs
+
+
 class GeometryChangeSerializer(serializers.Serializer):
     """Input of a geometry change preview; limits match the area serializers."""
 
@@ -276,6 +292,7 @@ class GeometryChangeSerializer(serializers.Serializer):
     )
     parent_id = serializers.IntegerField(min_value=1, required=False, allow_null=True)
     graphic_position_edit = serializers.BooleanField(required=False)
+    graphic_resize = GraphicResizeSerializer(required=False)
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         attrs = super().validate(attrs)
@@ -284,6 +301,8 @@ class GeometryChangeSerializer(serializers.Serializer):
         dated = attrs['action'] in (ACTION_PHYSICAL_CHANGE, ACTION_RETIREMENT)
         if dated and not attrs.get('season'):
             raise serializers.ValidationError({'season': 'This change needs a season.'})
+        if attrs['action'] == ACTION_RETIREMENT and 'graphic_resize' in attrs:
+            raise serializers.ValidationError({'graphic_resize': 'A resize changes measurements.'})
         validate_measurements(attrs['kind'], attrs)
         return attrs
 
@@ -303,7 +322,8 @@ def change_request(project, data: dict[str, Any]) -> GeometryChangeRequest:
     return GeometryChangeRequest(
         kind=kind, area_id=data['id'], action=data['action'], season=season,
         version_id=data.get('version_id'), revision=data.get('revision'),
-        graphic_position_edit=data.get('graphic_position_edit', False),
+        graphic_position_edit=data.get('graphic_position_edit', False) or 'graphic_resize' in data,
+        graphic_resize=data.get('graphic_resize'),
         facts=merge_facts(kind, current, values),
     )
 
