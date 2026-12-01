@@ -957,4 +957,8 @@ test('draws dense individual plants of a plan as one count at low zoom and zooms
   expect(wholePlan.count).toBe(2);
   const [wholePlanMarker] = await groups(`individual-aggregate-marker-${separated.id}`);
   expect(onCanvas(wholePlanMarker)).toBe(true);
+  await page.mouse.click(wholePlanMarker.x, wholePlanMarker.y, { button: 'right' });
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await page.mouse.click(wholePlanMarker.x, wholePlanMarker.y);
+  await expect(page).toHaveURL(new RegExp(`/app/planting-plans/${separated.id}$`));
 });

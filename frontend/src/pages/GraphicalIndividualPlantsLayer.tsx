@@ -40,7 +40,7 @@ const setCursor = (event: KonvaEventObject<MouseEvent>, cursor: string) => {
 
 export function GraphicalIndividualPlantsLayer({
   field, surface, rotation, stems, zoom, mode = 'areas', canDragDraft, onSelect, onMove, onMoveWorld, onDragPreview,
-  resolveDragPoint, onDragReapply, shouldCancelDrag, visibleRect, activeDragKey, onZoomTo,
+  resolveDragPoint, onDragReapply, shouldCancelDrag, visibleRect, activeDragKey, onZoomTo, onOpenPlan,
 }: {
   field: PlacementDimensions;
   surface: CanvasRect;
@@ -61,6 +61,7 @@ export function GraphicalIndividualPlantsLayer({
   shouldCancelDrag?: () => boolean;
   /** Zooms to a world rectangle; a dense plan's count marker zooms to its plants. */
   onZoomTo?: (rect: CanvasRect) => void;
+  onOpenPlan?: (planId: number) => void;
 }) {
   const theme = useTheme();
   const press = useRef<{ target: Press['target']; position: Position } | null>(null);
@@ -107,24 +108,28 @@ export function GraphicalIndividualPlantsLayer({
         const { stem } = aggregate;
         const urgency = stem.urgency;
         const colors = graphicalPlantColors(theme, stem.phaseColor, urgency ? bedTaskColors(theme, urgency) : null, stem.neutralCrop);
-        const objectKey = detail ? undefined : stem.objectKey;
         const text = mode === 'tasks' && urgency ? `${BED_TASK_SYMBOLS[urgency]} ${stem.taskCount ?? ''}` : String(aggregate.count);
         const radius = Math.max(12, 4 + text.length * 3);
-        const zoomTo = onZoomTo && !objectKey ? (event: Press) => {
+        const openPlan = detail ? undefined : onOpenPlan;
+        const activate = openPlan || onZoomTo ? (event: Press) => {
           event.cancelBubble = true;
+          if (openPlan) {
+            openPlan(aggregate.planId);
+            return;
+          }
           const area = (event.currentTarget as Konva.Group).findOne('.aggregate-bounds');
           const layer = event.currentTarget.getLayer();
-          if (!area || !layer) return;
-          onZoomTo(aggregateZoomTarget(area.getClientRect({ relativeTo: layer, skipStroke: true })));
+          if (area && layer) onZoomTo?.(aggregateZoomTarget(area.getClientRect({ relativeTo: layer, skipStroke: true })));
         } : undefined;
-        return <Group key={`aggregate-${aggregate.planId}`} onClick={zoomTo} onTap={zoomTo}
+        return <Group key={`aggregate-${aggregate.planId}`} onClick={activate} onTap={activate}
+          onContextMenu={event => { event.evt.preventDefault(); event.cancelBubble = true; }}
           data-testid={`individual-aggregate-${aggregate.planId}`} data-count={aggregate.count}
           data-task-urgency={urgency} data-task-count={stem.taskCount}>
           <Rect name="aggregate-bounds" {...aggregate.bounds} listening={false} />
           <Group {...aggregate.centre} scaleX={1 / zoom} scaleY={1 / zoom}>
             <Circle radius={radius} fill={colors.stem} stroke={theme.palette.common.white} strokeWidth={2}
               data-testid={`individual-aggregate-marker-${aggregate.planId}`}
-              data-graphical-object-key={objectKey} listening={Boolean(objectKey || zoomTo)} />
+              listening={Boolean(activate)} />
             <Text x={-radius} y={-6} width={radius * 2} height={12} text={text} fontSize={10}
               fontStyle="bold" align="center" fill={theme.palette.common.white} listening={false} />
           </Group>

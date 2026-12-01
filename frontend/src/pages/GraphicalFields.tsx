@@ -3129,6 +3129,7 @@ export default function GraphicalFields({
             const visibleRect = footprint && !geometryPreview ? { ...plantViewport,
               x: plantViewport.x - footprint.x + surface.x, y: plantViewport.y - footprint.y + surface.y } : undefined;
             return <GraphicalIndividualPlantsLayer field={dimensions} surface={surface} onZoomTo={locationIsEditable ? undefined : zoomToArea}
+              onOpenPlan={objectInteractionEnabled ? onOpenIndividualPlan : undefined}
               rotation={placementRotation} zoom={viewport.scale} stems={stems} visibleRect={visibleRect}
               mode={locationIsEditable ? 'areas' : displayMode}
               activeDragKey={movingStem?.key}
