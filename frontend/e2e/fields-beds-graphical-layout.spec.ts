@@ -148,6 +148,8 @@ test('fits unsaved plots together and shows readable beds in the schematic view'
   expect(zoomedLabel.bounds.x + zoomedLabel.bounds.width).toBeLessThanOrEqual(zoomedLabel.stage.width);
   await page.screenshot({ path: testInfo.outputPath('graphical-mobile-zoomed.png'), animations: 'disabled' });
   await page.setViewportSize({ width: 1600, height: 900 });
+  await expect.poll(async () => (await canvasRects(page, `field-rect-${fieldIds[0]}`))[0].stage.width)
+    .toBeGreaterThan(1000);
   await card.getByRole('button', { name: 'Alles einpassen', exact: true }).click();
   await page.getByRole('region', { name: 'Standort: Grafik913', exact: true }).scrollIntoViewIfNeeded();
   const original = (await canvasRects(page, `field-rect-${fieldIds[0]}`))[0];
@@ -1832,8 +1834,9 @@ test('uses one metric zoom range for fitting a large site and working on a small
   await canvasInteractionPoint(page, `bed-rect-${bed.id}`);
   await toggleGraphicEdit(page);
   await page.getByRole('button', { name: 'Beet · Kleines Messbeet' }).press('Shift+F10');
-  // Edit graphic keeps its menu to zoom and the measurements (#1636).
-  await expect(page.getByRole('menuitem')).toHaveText(['Auf Auswahl zoomen', 'Abmessungen bearbeiten']);
+  await expect(page.getByRole('menuitem')).toHaveText([
+    'Auf Auswahl zoomen', 'Position sperren', 'Abmessungen bearbeiten',
+  ]);
   await zoomTo.press('Enter');
   await expect(page.getByRole('button', { name: 'Grafik bearbeiten', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await toggleGraphicEdit(page);
