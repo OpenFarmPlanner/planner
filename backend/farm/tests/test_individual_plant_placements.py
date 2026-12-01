@@ -1,5 +1,6 @@
 from datetime import date
 from decimal import Decimal
+from unittest.mock import patch
 from uuid import UUID, uuid4
 
 from crops.models import CropSpecies
@@ -121,6 +122,121 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
         self.assertEqual({plan['id'] for plan in again.json()['plans']},
                          {plan['id'] for plan in members.values()})
         self.assertEqual(PlantingPlan.objects.filter(project=self.project).count(), 3)
+
+    def append_preview(self, data):
+        response = self.client.post(f'{URL}graphic-placement-preview/', data, format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+        return response.json()['groups']
+
+    def append_data(self, *points):
+        return {
+            'request_id': str(uuid4()), 'scene': self.graphic_scene(), 'crop': self.apple.id,
+            'cultivation_type': BOUGHT_IN, 'planting_date': '2026-04-18', 'points': points,
+        }
+
+    @patch('farm.planning.individual_append.localdate', return_value=date(2026, 5, 15))
+    def test_graphic_appends_three_plants_and_keeps_two_pending_in_a_mixed_batch(self, _today):
+        plan = self.create_plan(individual_count=5, individual_positions=[
+            {'x_m': 6, 'y_m': 6}, {'x_m': 6, 'y_m': 7}, {'x_m': 6, 'y_m': 8},
+        ]).json()
+        data = self.append_data(
+            *(self.graphic_point(self.field, 7, y) for y in (6, 7, 8)),
+            self.graphic_point(self.bed, 2, 3),
+        )
+        field, bed = self.append_preview(data)
+        self.assertEqual(field['candidates'], [{'plan': plan['id'], 'total': 5, 'positioned': 3}])
+        self.assertEqual(bed['candidates'], [])
+        data['append_choices'] = [
+            {'parent': group['parent'], 'match_token': group['match_token'], 'plan': selected}
+            for group, selected in ((field, plan['id']), (bed, None))
+        ]
+        for _ in range(2):
+            response = self.client.post(f'{URL}graphic-placement/', data, format='json')
+            self.assertEqual(response.status_code, 200, response.data)
+            saved, created = response.json()['plans']
+            self.assertEqual(saved['id'], plan['id'])
+            self.assertEqual(saved['individual_positions'][:3], plan['individual_positions'])
+            self.assertEqual(
+                (
+                    saved['plants_count'], saved['positioned_plants_count'],
+                    saved['pending_plants_count'],
+                ),
+                (8, 6, 2),
+            )
+            self.assertEqual(created['bed'], self.bed.pk)
+        self.assertEqual(PlantingPlan.objects.filter(project=self.project).count(), 2)
+        self.assertEqual(BatchOperation.objects.filter(request_id=data['request_id']).count(), 1)
+
+    @patch('farm.planning.individual_append.localdate', return_value=date(2026, 5, 15))
+    def test_graphic_rejects_stale_append_instead_of_creating_any_of_the_groups(self, _today):
+        plan = self.create_plan(individual_count=5).json()
+        data = self.append_data(
+            self.graphic_point(self.field, 7, 7), self.graphic_point(self.bed, 2, 3),
+        )
+        field, bed = self.append_preview(data)
+        self.assertEqual([item['plan'] for item in field['candidates']], [plan['id']])
+        data['append_choices'] = [
+            {'parent': group['parent'], 'match_token': group['match_token'], 'plan': selected}
+            for group, selected in ((field, plan['id']), (bed, None))
+        ]
+        updated = self.client.patch(f"{URL}{plan['id']}/", {'notes': 'Manual plan'}, format='json')
+        self.assertEqual(updated.status_code, 200, updated.data)
+        response = self.client.post(f'{URL}graphic-placement/', data, format='json')
+        self.assertEqual(response.status_code, 409, response.data)
+        self.assertEqual(response.data['code'], 'individual_append_changed')
+        self.assertEqual(PlantingPlan.objects.filter(project=self.project).count(), 1)
+        self.assertFalse(BatchOperation.objects.filter(request_id=data['request_id']).exists())
+
+    @patch('farm.planning.individual_append.localdate', return_value=date(2026, 5, 15))
+    def test_graphic_offers_ambiguous_matches_and_a_separate_plan(self, _today):
+        first = self.create_plan().json()
+        second = self.create_plan().json()
+        self.create_plan(estimated_canopy_diameter_m='7.50')
+        self.create_plan(planting_date='2026-04-19')
+        self.create_plan(cultivation_type='pre_cultivation')
+        self.create_plan(notes='Manual commitment')
+        protected = self.create_plan().json()
+        loss = self.client.post('/openfarmplanner/api/crop-losses/', {
+            'planting_plan': protected['id'], 'date': '2026-05-01',
+            'loss_type': 'partial', 'cause': 'frost',
+        }, format='json')
+        self.assertEqual(loss.status_code, 201, loss.data)
+        data = self.append_data(self.graphic_point(self.field, 7, 7))
+        group, = self.append_preview(data)
+        self.assertEqual(
+            [match['plan'] for match in group['candidates']], [first['id'], second['id']],
+        )
+        data['append_choices'] = [{
+            'parent': group['parent'], 'match_token': group['match_token'], 'plan': None,
+        }]
+        response = self.client.post(f'{URL}graphic-placement/', data, format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+        created, = response.json()['plans']
+        self.assertNotIn(created['id'], (first['id'], second['id'], protected['id']))
+        self.assertEqual(created['plants_count'], 1)
+
+    def test_graphic_placement_preview_keeps_ended_season_plans_out_of_automatic_append(self):
+        plan = self.create_plan().json()
+        data = self.append_data(self.graphic_point(self.field, 7, 7))
+        with patch('farm.planning.individual_append.localdate', return_value=date(2026, 12, 31)):
+            initial, = self.append_preview(data)
+        self.assertEqual([item['plan'] for item in initial['candidates']], [plan['id']])
+
+        data['append_choices'] = [{
+            'parent': initial['parent'], 'match_token': initial['match_token'], 'plan': plan['id'],
+        }]
+        with patch('farm.planning.individual_append.localdate', return_value=date(2027, 1, 1)):
+            rejected = self.client.post(f'{URL}graphic-placement/', data, format='json')
+            self.assertEqual(rejected.status_code, 409, rejected.data)
+            data.pop('append_choices')
+            ended, = self.append_preview(data)
+            self.assertEqual(ended['candidates'], [])
+            data['append_choices'] = [{
+                'parent': ended['parent'], 'match_token': ended['match_token'], 'plan': None,
+            }]
+            created = self.client.post(f'{URL}graphic-placement/', data, format='json')
+        self.assertEqual(created.status_code, 200, created.data)
+        self.assertNotEqual(created.json()['plans'][0]['id'], plan['id'])
 
     def removal(self, plans, mode='plant', request_id=None):
         return self.client.post(f'{URL}individual-removal/', {

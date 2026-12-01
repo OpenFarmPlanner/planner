@@ -67,6 +67,86 @@ async function distanceGuide(page: Page) {
 
 test.use({ serviceWorkers: 'block' });
 
+test('previews adding fresh stems to a compatible plan while preserving its pending plants', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const year = new Date().getFullYear();
+  await page.clock.setFixedTime(new Date(year, 4, 15, 12));
+  await loginWithDeterministicProject(page, request, 'graphic-append-individuals', { loginAsAdmin: true });
+  const { results: [site] } = await apiRequest<PaginatedResponse<{ id: number }>>(page, 'GET', '/locations/');
+  await apiRequest(page, 'PATCH', `/locations/${site.id}/`, { length_m: 12, width_m: 10 });
+  const parcel = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    name: 'Parzelle für neue Pflanzen', location: site.id, length_m: 8, width_m: 6,
+  });
+  const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+    start_date: `${year}-01-01`, end_date: `${year}-12-31`,
+  });
+  const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+    name: 'Einzelpflanzen zum Ergänzen', life_cycle: 'annual', growth_duration_days: 60,
+    cultivation_types: ['direct_sowing'],
+  });
+  const existing = await apiRequest<Plan>(page, 'POST', '/planting-plans/', {
+    season: season.id, crop: crop.id, parcel: parcel.id, planting_date: `${year}-05-15`,
+    cultivation_type: 'direct_sowing', individual_count: 5,
+    individual_positions: [{ x_m: 1, y_m: 1 }, { x_m: 2, y_m: 1 }, { x_m: 3, y_m: 1 }],
+  });
+  await page.goto('/app/fields-beds');
+  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  const panel = individualPlantsPanel(page);
+  const append = panel.getByRole('checkbox', { name: 'Zum bestehenden Anbauplan hinzufügen' });
+  const place = async (positions: number[]) => {
+    await openAddIndividualPlants(page);
+    await panel.getByRole('combobox', { name: 'Kultur (Sorte)', exact: true }).click();
+    await page.getByRole('option', { name: 'Einzelpflanzen zum Ergänzen', exact: true }).click();
+    await activateCanvasTool(page, 'Alles einpassen');
+    const plotId = `field-rect-${parcel.id}`;
+    await expect.poll(() => shape(page, plotId)).not.toBeNull();
+    const { screen } = (await shape(page, plotId))!;
+    for (const fraction of positions) {
+      const at = { x: screen.x + screen.width * fraction, y: screen.y + screen.height * 0.62 };
+      await expect.poll(() => page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.tagName, at)).toBe('CANVAS');
+      await page.mouse.move(at.x, at.y);
+      await expect(panel.getByRole('status').filter({ hasText: 'Anbaufläche · Parzelle für neue Pflanzen' })).toBeVisible();
+      await page.mouse.click(at.x, at.y);
+    }
+    await panel.getByRole('button', { name: 'Platzierung beenden', exact: true }).click();
+  };
+  await place([0.3, 0.5, 0.7]);
+  await expect(append).toBeChecked();
+  await expect(panel.getByText('5 + 3 = 8', { exact: false })).toBeVisible();
+  const before = await individualPlans(page, site.id);
+  expect(before).toHaveLength(1);
+  expect(before[0].individual_positions).toEqual(existing.individual_positions);
+  const response = await saveStemDraft(page, 'graphic-placement');
+  const { plans: [updated] } = await response.json();
+  expect(updated).toMatchObject({ id: existing.id, plants_count: 8, pending_plants_count: 2 });
+  expect(updated.individual_positions).toHaveLength(6);
+  expect(updated.individual_positions.slice(0, 3)).toEqual(existing.individual_positions);
+
+  await place([0.38]);
+  await expect(append).toBeChecked();
+  await append.uncheck();
+  const separate = await saveStemDraft(page, 'graphic-placement');
+  const { plans: [created] } = await separate.json() as { plans: Plan[] };
+  expect(created.id).not.toBe(existing.id);
+  expect(created.plants_count).toBe(1);
+
+  await place([0.57]);
+  const choose = panel.getByRole('combobox', { name: 'Zum bestehenden Anbauplan hinzufügen' });
+  await expect(choose).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Speichern', exact: true })).toBeDisabled();
+  await choose.click();
+  await expect(page.getByRole('option', { name: 'Neuen Anbauplan anlegen' })).toBeVisible();
+  const createdLabel = `Anbauplan Nr. ${new Intl.NumberFormat('de-DE').format(created.id)} ·`;
+  await page.getByRole('option').filter({ hasText: createdLabel }).click();
+  const chosen = await saveStemDraft(page, 'graphic-placement');
+  const { plans: [matched] } = await chosen.json() as { plans: Plan[] };
+  expect(matched).toMatchObject({ id: created.id, plants_count: 2 });
+  await page.reload();
+  const after = await individualPlans(page, site.id);
+  expect(after).toHaveLength(2);
+  expect(after.find(item => item.id === existing.id)?.individual_positions).toEqual(updated.individual_positions);
+});
+
 test('snaps and moves an individual stem with centimetre precision at the metric limit', async ({ page, request }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.clock.setFixedTime(new Date(2026, 4, 15, 12));
@@ -187,8 +267,10 @@ test('places stems at three actual parents in one operation and reassigns a drag
     await expect(panel.getByRole('status').filter({ hasText: `Anbaufläche · ${name}` })).toBeVisible();
     await page.mouse.click(at.x, at.y);
   }
-  await expect(panel.getByRole('list', { name: 'Pflanzen nach Anbaufläche' }).getByRole('listitem')).toHaveCount(3);
+  const groups = panel.getByRole('list', { name: 'Pflanzen nach Anbaufläche' });
+  await expect(groups.getByRole('listitem')).toHaveCount(3);
   await panel.getByRole('button', { name: 'Platzierung beenden', exact: true }).click();
+  await expect(groups.getByText('Neuen Anbauplan anlegen', { exact: true })).toHaveCount(3);
   const save = page.waitForResponse(response => response.request().method() === 'POST' && response.url().endsWith('/graphic-placement/'));
   await panel.getByRole('button', { name: 'Speichern', exact: true }).click();
   const saved = await save;

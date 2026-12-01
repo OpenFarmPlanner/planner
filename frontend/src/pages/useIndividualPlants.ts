@@ -5,7 +5,7 @@ import {
 import { isAxiosError } from 'axios';
 import { plantingPlanAPI } from '../api/api';
 import type {
-  GraphicPlacementScene, GraphicStemPoint, IndividualPlacementInput, PlantingPlan, PlanCultivationType, Season, StemCoordinates,
+  GraphicAppendChoice, GraphicPlacementInput, GraphicPlacementScene, GraphicStemPoint, IndividualPlacementInput, PlantingPlan, PlanCultivationType, Season, StemCoordinates,
 } from '../api/types';
 import { formatDateToAPI } from '../utils/isoDate';
 import {
@@ -45,7 +45,7 @@ const collisionErrors = {
   individual_parent_ambiguous: 'parentAmbiguous', individual_outside_location: 'outsideLocation',
   individual_split_protected: 'splitProtected', individual_count_exhausted: 'countExhausted',
   individual_removal_last_plant: 'removalLastPlant', individual_removal_protected: 'removalProtected',
-  individual_request_changed: 'changedElsewhere', individual_placement_changed: 'changedElsewhere',
+  individual_append_changed: 'appendChanged', individual_request_changed: 'changedElsewhere', individual_placement_changed: 'changedElsewhere',
 } as const;
 type PlacementError = (typeof collisionErrors)[keyof typeof collisionErrors] | 'saveFailed';
 
@@ -89,6 +89,16 @@ function placementDraft(parent: PlacementParent, season: Season, plan?: Planting
     count: plan?.individual_count, allowCountOnly,
     requestId: crypto.randomUUID(),
     stems: plan?.individual_positions?.map(stem => ({ ...stem, key: stem.id })) ?? [],
+  };
+}
+
+export function newGraphicPlacementInput(draft: Draft, scene: GraphicPlacementScene): GraphicPlacementInput {
+  return {
+    request_id: draft.requestId, scene,
+    points: draft.stems.flatMap(stem => stem.graphic ? [stem.graphic] : []),
+    crop: draft.crop ?? undefined, planting_date: draft.date, cultivation_type: draft.cultivation,
+    estimated_canopy_diameter_m: draft.canopy,
+    ...(draft.count == null ? {} : { individual_count: draft.count, pending_parent: draft.parent }),
   };
 }
 
@@ -228,7 +238,7 @@ export function useIndividualPlants(
     return { draft: { ...value.draft, stems: result.value, history: result.history }, error: null, selectedKey };
   });
 
-  const save = async (scene?: GraphicPlacementScene) => {
+  const save = async (scene?: GraphicPlacementScene, appendChoices?: GraphicAppendChoice[]) => {
     const draft = editor.draft;
     if (!canEdit || !draft || saving.current) return;
     const generation = loadGeneration.current;
@@ -252,14 +262,14 @@ export function useIndividualPlants(
         updateSavingDraft({ error: 'geometryChanged', saving: false });
         return;
       }
-      const saved = scene && positions.length ? (await plantingPlanAPI.saveGraphicPlacement({
-        request_id: draft.requestId, scene, points: positions,
-        estimated_canopy_diameter_m: draft.canopy,
-        ...(draft.planId ? { plan: draft.planId, placement_updated_at: draft.expectedUpdatedAt,
-          existing_positions: data.individual_positions, individual_count: draft.count }
-          : { crop: draft.crop ?? undefined, planting_date: draft.date, cultivation_type: draft.cultivation,
-            ...(draft.count == null ? {} : { individual_count: draft.count, pending_parent: draft.parent }) }),
-      })).data.plans : [await saveLegacy()];
+      const saved = scene && positions.length ? (await plantingPlanAPI.saveGraphicPlacement(
+        draft.planId ? {
+          request_id: draft.requestId, scene, points: positions,
+          estimated_canopy_diameter_m: draft.canopy, plan: draft.planId,
+          placement_updated_at: draft.expectedUpdatedAt, existing_positions: data.individual_positions,
+          individual_count: draft.count,
+        } : { ...newGraphicPlacementInput(draft, scene), append_choices: appendChoices },
+      )).data.plans : [await saveLegacy()];
       setResult(value => value?.key === key && loadGeneration.current === generation ? {
         ...value, plans: [...value.plans.filter(item => !saved.some(plan => item.id === plan.id)), ...saved],
       } : value);

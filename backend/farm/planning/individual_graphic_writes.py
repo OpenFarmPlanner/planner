@@ -17,12 +17,18 @@ from farm.services.crop_inheritance import lock_crop_project
 from farm.services.seasons import PLANTING_PLAN_COPY_FIELDS
 from farm.services.tasks import generate_plan_tasks
 
+from .individual_append import (
+    append_candidates,
+    describe_append_candidates,
+    verified_append_targets,
+)
 from .individual_graphic import (
     GraphicParentSerializer,
     GraphicPointSerializer,
     GraphicSceneSerializer,
     IndividualGraphicConflict,
     lock_graphic_scene,
+    plan_parent_key,
 )
 from .individual_planting import (
     MAX_INDIVIDUAL_POSITIONS,
@@ -34,6 +40,12 @@ from .individual_planting import (
 
 class GraphicPlacementPointSerializer(GraphicPointSerializer):
     id = serializers.UUIDField(required=False)
+
+
+class GraphicAppendDecisionSerializer(serializers.Serializer):
+    parent = GraphicParentSerializer()
+    plan = serializers.IntegerField(min_value=1, allow_null=True)
+    match_token = serializers.RegexField(r'^[0-9a-f]{64}$')
 
 
 class GraphicPlacementRequestSerializer(serializers.Serializer):
@@ -63,10 +75,14 @@ class GraphicPlacementRequestSerializer(serializers.Serializer):
         required=False,
     )
 
+    append_choices = GraphicAppendDecisionSerializer(
+        many=True, required=False, allow_empty=False, max_length=MAX_INDIVIDUAL_POSITIONS,
+    )
+
     def validate(self, attrs):
         crop_inputs = {'crop', 'planting_date', 'cultivation_type'}
         if 'plan' in attrs:
-            unexpected = (crop_inputs | {'pending_parent'}) & attrs.keys()
+            unexpected = (crop_inputs | {'pending_parent', 'append_choices'}) & attrs.keys()
             if 'placement_updated_at' not in attrs or unexpected:
                 raise serializers.ValidationError(
                     'Supply the current plan version when filling its positions.'
@@ -108,14 +124,6 @@ def _group_points(scene, points):
         key = area.parent['kind'], area.entity.pk
         groups.setdefault(key, []).append(stem)
     return groups
-
-
-def _plan_parent(plan):
-    if plan.individual_bed:
-        return 'bed', plan.bed_id
-    if plan.parcel_id is not None:
-        return 'field', plan.parcel_id
-    return 'location', plan.site_id
 
 
 def _parent_options(key):
@@ -190,7 +198,7 @@ def _split_plan(view, plan, key, stems, *, exact_count, canopy):
     return result
 
 
-def _new_plans(view, data, groups):
+def _prepare_new_plans(view, data, groups):
     metadata = {
         field: data[field]
         for field in (
@@ -211,7 +219,7 @@ def _new_plans(view, data, groups):
         parent = data['pending_parent']['kind'], data['pending_parent']['id']
         if pending:
             groups.setdefault(parent, [])
-    plans = []
+    prepared = []
     for key, stems in groups.items():
         count = len(stems) + (pending if key == parent else 0)
         serializer = view.get_serializer(
@@ -221,8 +229,28 @@ def _new_plans(view, data, groups):
             }
         )
         serializer.is_valid(raise_exception=True)
-        view.perform_create(serializer)
-        plans.append(serializer.instance)
+        prepared.append((key, stems, serializer))
+    return prepared
+
+
+def _new_plans(view, prepared, targets):
+    plans = []
+    for key, stems, serializer in prepared:
+        target = targets.get(key)
+        if target is None:
+            view.perform_create(serializer)
+            plans.append(serializer.instance)
+            continue
+        new_total = serializer.validated_data.get('individual_count')
+        count = (
+            target.individual_total + (new_total or len(stems))
+            if target.individual_count is not None or new_total is not None
+            else None
+        )
+        plans.append(_update_plan(
+            view, target, individual_count=count,
+            individual_positions=[*target.individual_positions, *_with_ids(stems)],
+        ))
     return plans
 
 
@@ -236,7 +264,7 @@ def _fill_plan(view, source, groups, data):
         old_positions = _normalize_positions(
             data['existing_positions'], old_positions, source.placement_parent
         )
-    source_key = _plan_parent(source)
+    source_key = plan_parent_key(source)
     within_parent = groups.pop(source_key, [])
     cross_parent_count = sum(len(stems) for stems in groups.values())
     added = len(within_parent) + cross_parent_count
@@ -294,6 +322,28 @@ def _completed_plans(existing, project, user, expected_hash):
     return list(PlantingPlan.objects.filter(project=project, pk__in=existing.context['plans']))
 
 
+def _validated_groups(scene, data):
+    pending = data.get('pending_parent')
+    if pending and not any(
+        area.parent == pending for area in (
+            scene.site, *scene.parcels.values(),
+            *(bed for beds in scene.beds_by_field.values() for bed in beds),
+        )
+    ):
+        raise IndividualGraphicConflict('individual_geometry_changed')
+    return _group_points(scene, data['points'])
+
+
+def preview_graphic_placement(view, data):
+    if 'plan' in data or 'append_choices' in data:
+        raise serializers.ValidationError('Preview a new free placement before choosing any plans.')
+    project = view.request.active_project
+    lock_crop_project(project.pk)
+    scene = lock_graphic_scene(project, data['scene'])
+    prepared = _prepare_new_plans(view, data, _validated_groups(scene, data))
+    return describe_append_candidates(prepared, append_candidates(view.request, prepared))
+
+
 def save_graphic_placement(view, data, source):
     project, user = view.request.active_project, view.request.user
     lock_crop_project(project.pk)
@@ -304,15 +354,12 @@ def save_graphic_placement(view, data, source):
     scene = lock_graphic_scene(project, data['scene'])
     if source is not None:
         _check_source(source, scene, data['placement_updated_at'])
-    pending = data.get('pending_parent')
-    if pending and not any(
-        area.parent == pending for area in (
-            scene.site, *scene.parcels.values(),
-            *(bed for beds in scene.beds_by_field.values() for bed in beds),
-        )
-    ):
-        raise IndividualGraphicConflict('individual_geometry_changed')
-    groups = _group_points(scene, data['points'])
+    groups = _validated_groups(scene, data)
+    prepared = _prepare_new_plans(view, data, groups) if source is None else None
+    targets = {}
+    if prepared and 'append_choices' in data:
+        matches = append_candidates(view.request, prepared, lock=True)
+        targets = verified_append_targets(data['append_choices'], matches)
     ensure_project_checkpoint(project)
     try:
         with transaction.atomic():
@@ -326,8 +373,8 @@ def save_graphic_placement(view, data, source):
         raise IndividualGraphicConflict('individual_request_changed') from exc
     with revision_batch(batch):
         plans = (
-            _new_plans(view, data, groups)
-            if source is None
+            _new_plans(view, prepared, targets)
+            if prepared is not None
             else _fill_plan(view, source, groups, data)
         )
     batch.context = {'plans': [plan.pk for plan in plans], '_request_hash': expected_hash}
@@ -356,7 +403,7 @@ def move_graphic_stem(view, plan, data):
         raise PlacementConflict()
     key = area.parent['kind'], area.entity.pk
     others = [item for item in plan.individual_positions if item['id'] != stem['id']]
-    if key == _plan_parent(plan):
+    if key == plan_parent_key(plan):
         updated = [stem if item['id'] == stem['id'] else item for item in plan.individual_positions]
         return [_update_plan(view, plan, individual_positions=updated)]
     if plan.individual_total == 1:
