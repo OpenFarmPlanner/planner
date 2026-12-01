@@ -174,6 +174,81 @@ class UsedAreaRemovalTest(AreaRemovalTestCase):
         self.assertTrue(Bed.objects.filter(pk=self.other.pk).exists())
 
 
+class HistoricalParentRemovalTest(AreaRemovalTestCase):
+    def setUp(self):
+        super().setUp()
+        self.destination = Location.objects.create(project=self.project, name='Neuer Standort')
+        self.prior_season = Season.objects.create(
+            project=self.project, start_date=date(NEXT_YEAR - 1, 1, 1),
+            end_date=date(NEXT_YEAR - 1, 12, 31),
+        )
+        self.move_date = date(NEXT_YEAR - 1, 7, 1)
+
+    def move_bed(self):
+        destination = Field.objects.create(
+            project=self.project, location=self.destination, name='Neue Parzelle',
+        )
+        Version.objects.filter(project=self.project).update(
+            effective_from=self.prior_season.start_date - timedelta(days=1),
+        )
+        setup = Version.objects.get(bed=self.bed)
+        Version.objects.create(
+            project=self.project, bed=self.bed, parent_field=destination,
+            effective_from=self.move_date, origin=Version.ORIGIN_PHYSICAL_CHANGE,
+        )
+        Bed.objects.filter(pk=self.bed.pk).update(field=destination)
+        return setup, destination
+
+    def check_removal_keeps_parent(self, kind, parent):
+        response = self.client.delete(
+            f'/openfarmplanner/api/{kind}s/{parent.pk}/',
+            HTTP_X_SEASON_ID=str(self.next_season.pk),
+        )
+        self.assertEqual((response.status_code, response.data['code']), (409, 'area_in_use'))
+        early = self.preview(kind, [parent.pk], self.prior_season)
+        self.assertEqual(early.status_code, 200, early.data)
+        self.assertFalse(early.data['can_confirm'])
+        self.assertEqual(early.data['conflicts'][0]['code'], 'geometry_retirement_recorded_parent')
+        self.assertEqual(early.data['suggested_season']['id'], self.next_season.pk)
+
+        later = self.preview(kind, [parent.pk])
+        self.assertTrue(later.data['can_confirm'], later.data)
+        self.assertEqual(later.data['targets'][0]['outcome'], 'retire')
+        confirmed = self.confirm(later)
+        self.assertEqual(confirmed.status_code, 200, confirmed.data)
+        self.assertTrue(type(parent).objects.filter(pk=parent.pk).exists())
+
+    def test_a_parcel_is_retired_only_after_its_former_bed_moves(self):
+        setup, destination = self.move_bed()
+        self.check_removal_keeps_parent('field', self.field)
+        setup.refresh_from_db()
+        self.assertEqual((setup.parent_field_id, setup.superseded), (self.field.pk, False))
+        latest = resolve_geometry(self.project, self.next_season.start_date, beds=[self.bed.pk])
+        entry = latest.get('bed', self.bed.pk)
+        self.assertEqual((entry.parent_id, entry.assignable), (destination.pk, True))
+        self.assertEqual(self.undo().status_code, 200)
+        self.assertTrue(Version.objects.filter(pk=setup.pk, parent_field=self.field).exists())
+
+    def test_a_location_keeps_a_parcel_referenced_by_a_bed_that_moved(self):
+        setup, destination = self.move_bed()
+        self.check_removal_keeps_parent('location', self.location)
+        self.assertTrue(Version.objects.filter(pk=setup.pk, parent_field=self.field).exists())
+        self.assertTrue(Field.objects.filter(pk=destination.pk, location=self.destination).exists())
+
+    def test_a_location_keeps_the_setup_of_a_parcel_that_moved(self):
+        Version.objects.filter(project=self.project).update(
+            effective_from=self.prior_season.start_date - timedelta(days=1),
+        )
+        setup = Version.objects.get(field=self.field)
+        Version.objects.create(
+            project=self.project, field=self.field, parent_location=self.destination,
+            effective_from=self.move_date, origin=Version.ORIGIN_PHYSICAL_CHANGE,
+        )
+        Field.objects.filter(pk=self.field.pk).update(location=self.destination)
+        self.check_removal_keeps_parent('location', self.location)
+        self.assertTrue(Version.objects.filter(pk=setup.pk, parent_location=self.location).exists())
+
+
 class RemovalChronologyTest(AreaRemovalTestCase):
     """Removal never asks for a measurement correction (#1774)."""
 

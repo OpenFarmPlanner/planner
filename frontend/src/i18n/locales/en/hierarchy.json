@@ -529,6 +529,7 @@
       "geometry_retirement_plans_other": "{{formatted}} planting plans extend into this season or later. Edit, move, or delete them.",
       "geometry_retirement_pending_tasks_one": "{{formatted}} open task falls in this season or later. Edit or reschedule it.",
       "geometry_retirement_pending_tasks_other": "{{formatted}} open tasks fall in this season or later. Edit or reschedule them.",
+      "geometry_retirement_recorded_parent": "A parcel or bed is still recorded under this area for this period or later.",
       "geometry_retirement_later_versions": "Another change to this area is already effective from {{date}}.",
       "geometry_retirement_before_record": "This area is first documented on {{date}}.",
       "geometry_retirement_before_creation": "This area is set up from {{date}}.",

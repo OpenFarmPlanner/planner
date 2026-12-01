@@ -27,7 +27,7 @@ from uuid import UUID
 
 from django.core import signing
 from django.db import IntegrityError, transaction
-from django.db.models import Max, Model, Q, QuerySet
+from django.db.models import Exists, Max, Model, OuterRef, Q, QuerySet
 from django.utils import timezone
 
 from farm.history.records import (
@@ -259,18 +259,31 @@ def area_is_used(project: Project, kind: AreaKind, area_id: int) -> bool:
     return Task.objects.filter(task_filter, project=project).exists()
 
 
+def _geometry_subtree(kind: AreaKind, area_id: int) -> tuple[Q, Q]:
+    """Versions that would cascade, and versions outside the subtree that reference it."""
+    if kind == 'location':
+        owners = (
+            Q(location_id=area_id) | Q(field__location_id=area_id)
+            | Q(bed__field__location_id=area_id)
+        )
+        parents = Q(parent_location_id=area_id) | Q(parent_field__location_id=area_id)
+    elif kind == 'field':
+        owners = Q(field_id=area_id) | Q(bed__field_id=area_id)
+        parents = Q(parent_field_id=area_id)
+    else:
+        return Q(bed_id=area_id), Q(pk__in=[])
+    return owners, parents & ~owners
+
+
 def area_removal_preserves_records(project: Project, kind: AreaKind, area_id: int) -> bool:
-    """Keep identities that carry cultivation or explicit geometry on any descendant."""
+    """Keep cultivation, dated changes and parent references from outside the subtree."""
     if area_is_used(project, kind, area_id):
         return True
-    owners = Q(**{f'{kind}_id': area_id})
-    if kind == 'location':
-        owners |= Q(field__location_id=area_id) | Q(bed__field__location_id=area_id)
-    elif kind == 'field':
-        owners |= Q(bed__field_id=area_id)
-    return Version.objects.filter(owners, project=project).exclude(
-        origin__in=(Version.ORIGIN_LEGACY_OBSERVATION, Version.ORIGIN_NEW_AREA),
-    ).exists()
+    owners, former_children = _geometry_subtree(kind, area_id)
+    explicit_history = owners & ~Q(origin__in=(
+        Version.ORIGIN_LEGACY_OBSERVATION, Version.ORIGIN_NEW_AREA,
+    ))
+    return Version.objects.filter(explicit_history | former_children, project=project).exists()
 
 
 def keeps_location(project: Project, area_ids: list[int]) -> bool:
@@ -607,6 +620,7 @@ def _parent_conflict(project: Project, preview: GeometryPreview, facts: Geometry
 RETIREMENT_BEFORE_RECORD = 'geometry_retirement_before_record'
 RETIREMENT_BEFORE_CREATION = 'geometry_retirement_before_creation'
 RETIREMENT_LATER_VERSIONS = 'geometry_retirement_later_versions'
+RETIREMENT_RECORDED_PARENT = 'geometry_retirement_recorded_parent'
 _CHRONOLOGY_CODES = (
     RETIREMENT_BEFORE_RECORD, RETIREMENT_BEFORE_CREATION, RETIREMENT_LATER_VERSIONS,
 )
@@ -766,6 +780,19 @@ def _pending_removal_tasks(
     )
 
 
+def _recorded_parent_in_use(project: Project, kind: AreaKind, area_id: int, boundary: date) -> bool:
+    """A former child's active interval may still use the parent on or after the boundary."""
+    _, former_children = _geometry_subtree(kind, area_id)
+    versions = Version.objects.applicable().filter(project=project)
+    superseding = versions.filter(
+        effective_from__gt=OuterRef('effective_from'), effective_from__lte=boundary,
+    )
+    return versions.filter(former_children, state=Version.STATE_ACTIVE).filter(
+        ~Exists(superseding.filter(field_id=OuterRef('field_id'))),
+        ~Exists(superseding.filter(bed_id=OuterRef('bed_id'))),
+    ).exists()
+
+
 def _retirement_checks(project: Project, preview: GeometryPreview) -> None:
     target = preview.target
     kind, area_id = preview.request.kind, preview.area.pk
@@ -778,6 +805,8 @@ def _retirement_checks(project: Project, preview: GeometryPreview) -> None:
         })
         return
     preview.conflicts.extend(_chronology_conflicts(preview))
+    if kind != 'bed' and _recorded_parent_in_use(project, kind, area_id, preview.effective_from):
+        preview.conflicts.append({'code': RETIREMENT_RECORDED_PARENT})
     if _recorded_use(project, kind, area_id, preview.effective_from):
         preview.conflicts.append({'code': 'geometry_retirement_recorded_use'})
         return
@@ -965,7 +994,8 @@ def _build_preview(
 
 
 _SUGGESTIBLE_CODES = (
-    *_CHRONOLOGY_CODES, 'geometry_retirement_plans', 'geometry_retirement_recorded_use',
+    *_CHRONOLOGY_CODES, RETIREMENT_RECORDED_PARENT, 'geometry_retirement_plans',
+    'geometry_retirement_recorded_use',
     'geometry_retirement_uncertain_use', 'geometry_retirement_pending_tasks',
 )
 

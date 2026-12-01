@@ -52,6 +52,8 @@ Delivery of [#1634](https://github.com/OpenFarmPlanner/planner/issues/1634) foll
   use that may have started preserve that season's geometry and availability.
   Recorded harvests, losses and task execution count even when the plan's
   scheduled dates put its use in an earlier season.
+  A parent referenced by a moved parcel or bed keeps its identity. Removal begins
+  only after the recorded intervals that depend on the parent have ended.
   A subsequent explicit version still blocks removal
   (`geometry_retirement_later_versions`). An area's first legacy observation in the
   selected season and first setup on the season boundary can be superseded by a

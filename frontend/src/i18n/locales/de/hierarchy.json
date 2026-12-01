@@ -529,6 +529,7 @@
       "geometry_retirement_plans_other": "{{formatted}} Anbaupläne reichen in diese oder eine spätere Saison. Bearbeite, verschiebe oder lösche sie.",
       "geometry_retirement_pending_tasks_one": "{{formatted}} offene Aufgabe betrifft den Zeitraum ab dieser Saison. Bearbeite oder verschiebe sie.",
       "geometry_retirement_pending_tasks_other": "{{formatted}} offene Aufgaben betreffen den Zeitraum ab dieser Saison. Bearbeite oder verschiebe sie.",
+      "geometry_retirement_recorded_parent": "Eine Parzelle oder ein Beet ist für diesen oder einen späteren Zeitraum noch dieser Fläche zugeordnet.",
       "geometry_retirement_later_versions": "Für den {{date}} gibt es bereits eine weitere Änderung an der Fläche.",
       "geometry_retirement_before_record": "Die Fläche ist erst ab {{date}} dokumentiert.",
       "geometry_retirement_before_creation": "Die Fläche ist erst ab {{date}} angelegt.",

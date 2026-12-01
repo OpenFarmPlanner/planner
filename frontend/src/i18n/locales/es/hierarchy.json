@@ -562,6 +562,7 @@
       "geometry_retirement_pending_tasks_one": "{{formatted}} tarea pendiente corresponde a esta temporada o a una posterior. Edítala o cambia su fecha.",
       "geometry_retirement_pending_tasks_other": "{{formatted}} tareas pendientes corresponden a esta temporada o a una posterior. Edítalas o cambia su fecha.",
       "geometry_retirement_pending_tasks_many": "{{formatted}} tareas pendientes corresponden a esta temporada o a una posterior. Edítalas o cambia su fecha.",
+      "geometry_retirement_recorded_parent": "Una parcela o un bancal sigue registrado en esta superficie para este período o uno posterior.",
       "geometry_retirement_later_versions": "Ya hay otro cambio de esta superficie con efecto desde el {{date}}.",
       "geometry_retirement_before_record": "Esta superficie está documentada desde el {{date}}.",
       "geometry_retirement_before_creation": "Esta superficie existe desde el {{date}}.",

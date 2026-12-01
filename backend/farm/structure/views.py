@@ -266,6 +266,7 @@ class FieldViewSet(
 
     @transaction.atomic
     def perform_destroy(self, instance):
+        lock_crop_project(instance.project_id)
         guard_area_deletion(self.request, instance)
         super().perform_destroy(instance)
 
@@ -393,6 +394,7 @@ class BedViewSet(
 
     @transaction.atomic
     def perform_destroy(self, instance):
+        lock_crop_project(instance.project_id)
         guard_area_deletion(self.request, instance)
         super().perform_destroy(instance)
 

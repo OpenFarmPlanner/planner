@@ -529,6 +529,7 @@
       "geometry_retirement_plans_other": "{{formatted}} teeltplannen lopen door in dit seizoen of later. Bewerk, verplaats of verwijder ze.",
       "geometry_retirement_pending_tasks_one": "{{formatted}} openstaande taak valt in dit seizoen of later. Bewerk of verplaats die taak.",
       "geometry_retirement_pending_tasks_other": "{{formatted}} openstaande taken vallen in dit seizoen of later. Bewerk of verplaats ze.",
+      "geometry_retirement_recorded_parent": "Een perceel of bed is voor deze of een latere periode nog aan dit oppervlak gekoppeld.",
       "geometry_retirement_later_versions": "Vanaf {{date}} geldt al een andere wijziging voor dit oppervlak.",
       "geometry_retirement_before_record": "Dit oppervlak is voor het eerst vastgelegd op {{date}}.",
       "geometry_retirement_before_creation": "Dit oppervlak bestaat vanaf {{date}}.",

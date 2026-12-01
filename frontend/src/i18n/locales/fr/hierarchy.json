@@ -562,6 +562,7 @@
       "geometry_retirement_pending_tasks_one": "{{formatted}} tâche ouverte concerne cette saison ou après. Modifiez-la ou reprogrammez-la.",
       "geometry_retirement_pending_tasks_other": "{{formatted}} tâches ouvertes concernent cette saison ou après. Modifiez-les ou reprogrammez-les.",
       "geometry_retirement_pending_tasks_many": "{{formatted}} tâches ouvertes concernent cette saison ou après. Modifiez-les ou reprogrammez-les.",
+      "geometry_retirement_recorded_parent": "Une parcelle ou une planche est encore rattachée à cette surface pour cette période ou une période ultérieure.",
       "geometry_retirement_later_versions": "Un autre changement de cette surface prend déjà effet le {{date}}.",
       "geometry_retirement_before_record": "Cette surface est documentée pour la première fois le {{date}}.",
       "geometry_retirement_before_creation": "Cette surface est créée le {{date}}.",
