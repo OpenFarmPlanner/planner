@@ -469,15 +469,22 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   await page.keyboard.press('Escape');
   await expect(page.locator('[role="menu"]')).toHaveCount(0);
   const clickRegion = async (button: 'left' | 'right' = 'left') => {
-    const point = await page.evaluate(testId => {
-      const stage = (window as unknown as { Konva: { stages: Array<{ container(): HTMLElement; find(selector: string): Array<{
-        getAttr(name: string): unknown; getClientRect(): { x: number; y: number; width: number; height: number };
-      }> }> } }).Konva.stages.find(item => item.container()?.isConnected)!;
-      const region = stage.find('Rect').find(node => node.getAttr('data-testid') === testId)!.getClientRect();
-      const box = stage.container().getBoundingClientRect();
-      return { x: box.x + region.x + region.width / 2, y: box.y + region.y + region.height / 3 };
-    }, `crop-layout-region-${plan.id}`);
-    await page.mouse.click(point.x, point.y, { button });
+    await expect(async () => {
+      const point = await page.evaluate(testId => {
+        const konva = (window as unknown as { Konva: { stages: import('konva').default.Stage[] } }).Konva;
+        const stage = konva.stages.find(item => item.container()?.isConnected);
+        const shape = stage?.find('Rect').find(node => node.getAttr('data-testid') === testId);
+        if (!stage || !shape) return null;
+        const region = shape.getClientRect();
+        const hit = { x: region.x + region.width / 2, y: region.y + region.height / 3 };
+        const box = stage.container().getBoundingClientRect();
+        const screen = { x: box.x + hit.x, y: box.y + hit.y };
+        return stage.getIntersection(hit) === shape && document.elementFromPoint(screen.x, screen.y)?.tagName === 'CANVAS'
+          ? screen : null;
+      }, `crop-layout-region-${plan.id}`);
+      expect(point).not.toBeNull();
+      if (point) await page.mouse.click(point.x, point.y, { button });
+    }).toPass({ timeout: 10_000 });
   };
   const toolbar = page.getByRole('region', { name: 'Anordnung von „Reihenmöhre“' });
   const inspector = page.getByRole('region', { name: 'Reihenmöhre', exact: true });
@@ -558,7 +565,7 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   expect([saved.plants_count, Number(saved.layout.y_m), Number(saved.layout.length_m)]).toEqual([148, 1, 1.5]);
 
   await openEdit();
-  await expect(toolbar).toBeVisible();
+  await expect(toolbar.getByRole('textbox', { name: 'Länge (m)' })).toHaveValue('1,5');
   // Editing physical areas is unavailable while a crop draft is open.
   await expect(page.getByRole('button', { name: 'Grafik bearbeiten', exact: true })).toHaveCount(0);
   await toolbar.getByRole('button', { name: 'Abbrechen' }).click();

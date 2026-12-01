@@ -1756,7 +1756,7 @@ export default function GraphicalFields({
   };
   const refreshPlantPlans = () => {
     individualPlants.refresh();
-    locationPlans.refresh();
+    locationPlans.invalidate();
     selectedPlans.refresh();
   };
   const showCommittedUndoOutcome = (outcome: Awaited<ReturnType<typeof committedUndo.revert>>) => {
@@ -1770,7 +1770,7 @@ export default function GraphicalFields({
     if (scope !== selectionScope) return;
     objects.close();
     clearPlantSelection();
-    locationPlans.refresh();
+    locationPlans.invalidate();
     selectedPlans.refresh();
     committedUndo.record(batchId);
     showGlobalSnackbar({
@@ -1796,7 +1796,7 @@ export default function GraphicalFields({
   };
   const finishCropPlanCreation = (plan: PlantingPlan) => {
     setPlanCreateTarget(null);
-    locationPlans.refresh();
+    locationPlans.invalidate();
     selectedPlans.refresh();
     bedTasks.refresh();
     showGlobalSnackbar({
