@@ -100,10 +100,26 @@ export async function continueIndividualPlacement(page: Page, crop: string) {
 
 /** Starts adding plants from the workspace toolbar on wide layouts, otherwise from the canvas tools. */
 export async function openAddIndividualPlants(page: Page, crop: string, input: 'mouse' | 'touch' = 'mouse') {
-  const workspaceAction = page.getByRole('button', { name: 'Pflanzen hinzufügen', exact: true })
-    .and(page.locator(':not([data-testid="graphical-canvas-tools"] *)'));
-  if (await workspaceAction.first().isVisible()) await workspaceAction.first()[input === 'touch' ? 'tap' : 'click']();
-  else await activateCanvasTool(page, 'Pflanzen hinzufügen', input);
+  const action = page.getByRole('button', { name: 'Pflanzen hinzufügen', exact: true }).first();
+  const toolbar = page.getByTestId('graphical-canvas-tools');
+  const menu = page.getByRole('menu', { name: 'Weitere Grafikwerkzeuge' });
+  const menuItem = menu.getByRole('menuitem', { name: 'Pflanzen hinzufügen', exact: true });
+  const activate = input === 'touch' ? 'tap' : 'click';
+  await expect(async () => {
+    if (await action.isVisible()) {
+      await action[activate]({ timeout: 1000 });
+      return;
+    }
+    await toolbar.getByRole('button', { name: 'Weitere Grafikwerkzeuge' })[activate]({ timeout: 1000 });
+    await expect(menu).toBeVisible();
+    if (await menuItem.isVisible()) {
+      await menuItem[activate]({ timeout: 1000 });
+      return;
+    }
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+    throw new Error('Add plants is still loading.');
+  }).toPass({ timeout: 10_000 });
   await continueIndividualPlacement(page, crop);
 }
 
