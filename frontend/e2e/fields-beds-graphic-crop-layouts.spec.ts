@@ -19,7 +19,7 @@ const shapes = (page: Page, prefix: string) => page.evaluate(start => {
 }, prefix);
 
 test('places the exact existing area and numeric row plans from details and bed preview', async ({ page, request }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize({ width: 800, height: 375 });
   await loginWithDeterministicProject(page, request, 'graphic-place-existing-layout', { loginAsAdmin: true });
   const year = new Date().getFullYear();
   const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
@@ -57,6 +57,11 @@ test('places the exact existing area and numeric row plans from details and bed 
   await expectGraphicDisplayMode(page, 'Pflanzdetails');
   await expect(editor.getByRole('textbox', { name: 'Länge (m)' })).toHaveValue('1,25');
   await expect.poll(async () => (await shapes(page, `crop-layout-region-${areaPlan.id}`)).length).toBe(1);
+  await expect.poll(async () => {
+    const [region] = await shapes(page, `crop-layout-region-${areaPlan.id}`);
+    const canvas = await page.locator('.konvajs-content').boundingBox();
+    return Boolean(region && canvas && region.y >= 0 && region.y + region.height <= canvas.height);
+  }).toBe(true);
   await editor.getByRole('button', { name: 'Abbrechen' }).click();
   await expect(editor).toBeHidden();
   expect((await getPlan(areaPlan.id)).layout).toBeNull();

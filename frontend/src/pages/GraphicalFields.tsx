@@ -2053,6 +2053,20 @@ export default function GraphicalFields({
   useLayoutEffect(() => {
     const previous = toolbarShift.current;
     if (contextToolbarHeight === previous.height || activeLocationId === null) return;
+    // Fit a newly placed plan after the editor's height is known. Fitting the
+    // larger browsing canvas can put the footprint behind the controls on phones.
+    const placementBed = cropLayout.edit?.placingExisting ? cropLayout.edit.plan.bed : null;
+    if (contextToolbarHeight > 0 && previous.height === 0 && placementBed != null) {
+      const rect = areaObjects.get(graphicalObjectKey('bed', placementBed))?.rect;
+      const bounds = rect && getContentBoundsFromRects([rect]);
+      if (bounds) {
+        const padding = getFitViewportPadding(stageWidth, drawingHeight);
+        const next = fitBoundsToStage(bounds, { width: stageWidth, height: drawingHeight }, padding, zoomCeiling);
+        toolbarShift.current = { height: contextToolbarHeight, offset: 0 };
+        setViewportByLocation(viewports => ({ ...viewports, [activeLocationId]: next }));
+        return;
+      }
+    }
     const overview = fitCanvas(getContentBoundsForLocation(activeLocationId));
     const current = readViewport(viewportByLocation[activeLocationId], overview);
     let offset = 0;
