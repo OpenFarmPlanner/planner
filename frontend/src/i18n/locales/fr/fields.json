@@ -284,6 +284,8 @@
       "allocationRows": "Rangs : {{count}} ({{metres}} m au total)",
       "allocationPlants": "Plants pris en compte dans le calcul des besoins : {{value}}",
       "previewStale": "Le plan a changé. Rechargez-le et vérifiez le placement.",
+      "overlap": "Une autre culture occupe une partie de cet espace sur la même période.",
+      "capacity": "La surface de la planche est insuffisante pour ce tracé et les autres plans sur cette période.",
       "unavailable": "Ce plan ne peut pas être placé dans le plan graphique.",
       "protectedAllocation": "Les valeurs de plantation ne peuvent pas changer, car des travaux ont déjà été enregistrés.",
       "title": "Disposition de « {{name}} »",

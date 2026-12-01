@@ -274,6 +274,8 @@
       "allocationRows": "Rows: {{count}} ({{metres}} m total)",
       "allocationPlants": "Plants used to calculate demand: {{value}}",
       "previewStale": "The plan changed. Reload it and review the placement.",
+      "overlap": "Another crop occupies part of this space during the same period.",
+      "capacity": "There is not enough bed area for this layout and the other plans in this period.",
       "unavailable": "This plan cannot be placed in Graphic.",
       "protectedAllocation": "The allocation cannot change because work has already been recorded.",
       "title": "Layout of “{{name}}”",

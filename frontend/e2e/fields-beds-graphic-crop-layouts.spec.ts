@@ -33,7 +33,7 @@ test('places the exact existing area and numeric row plans from details and bed 
     name: 'Platzierungsbeet', field: field.id, length_m: 3, width_m: 1.2,
   });
   const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
-    name: 'Platzierungsmöhre', cultivation_type: 'direct_sowing', growth_duration_days: 300,
+    name: 'Platzierungsmöhre', cultivation_type: 'direct_sowing', growth_duration_days: 50,
     row_spacing_m: 0.25, distance_within_row_m: 0.04,
   });
   const planData = {
@@ -44,7 +44,7 @@ test('places the exact existing area and numeric row plans from details and bed 
     ...planData, area_usage_sqm: '1.50', notes: 'Bestehende Notiz',
   });
   const rowPlan = await apiRequest<Plan>(page, 'POST', '/planting-plans/', {
-    ...planData, planting_date: `${year}-01-03`, area_usage_sqm: '2.00', row_count: 10, row_length_m: '2.700',
+    ...planData, planting_date: `${year}-03-01`, area_usage_sqm: '2.00', row_count: 10, row_length_m: '2.700',
   });
   const getPlan = (id: number) => apiRequest<Plan>(page, 'GET', `/planting-plans/${id}/`);
 
@@ -142,7 +142,7 @@ test('draws a generated row layout at its spacing in Planting details', async ({
   await expect.poll(async () => (await shapes(page, `crop-layout-region-${plan.id}`)).length).toBe(0);
 });
 
-test('asks which overlapping layout to inspect and deletes only the selected planting plan', async ({ page, request }) => {
+test('asks which succession layout to inspect and deletes only the selected planting plan', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, 'graphic-layout-overlap', { loginAsAdmin: true });
   const year = new Date().getFullYear();
@@ -157,7 +157,7 @@ test('asks which overlapping layout to inspect and deletes only the selected pla
     name: 'Überlappungsbeet', field: field.id, length_m: 3, width_m: 1.2,
   });
   const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
-    name: 'Zweifache Möhre', cultivation_type: 'direct_sowing', growth_duration_days: 300,
+    name: 'Zweifache Möhre', cultivation_type: 'direct_sowing', growth_duration_days: 20,
     row_spacing_m: 0.25, distance_within_row_m: 0.04,
   });
   const planData = {
@@ -165,13 +165,15 @@ test('asks which overlapping layout to inspect and deletes only the selected pla
     layout: { kind: 'area', x_m: 0, y_m: 0, width_m: 0.7, length_m: 1.8 },
   };
   const first = await apiRequest<{ id: number }>(page, 'POST', '/planting-plans/', { ...planData, planting_date: `${year}-02-01` });
-  const second = await apiRequest<{ id: number }>(page, 'POST', '/planting-plans/', { ...planData, planting_date: `${year}-02-02` });
+  const second = await apiRequest<{ id: number }>(page, 'POST', '/planting-plans/', { ...planData, planting_date: `${year}-03-01` });
   await page.clock.setFixedTime(new Date(year, 3, 1, 12));
   await page.goto('/app/fields-beds');
   await page.getByRole('button', { name: 'Grafik', exact: true }).click();
   await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
   await page.getByRole('option', { name: 'Überlappungshof', exact: true }).click();
   await selectGraphicDisplay(page, 'Pflanzdetails');
+  await page.getByTestId('graphical-crop-date').click();
+  await page.getByRole('button', { name: 'Ganze Saison' }).click();
   await expect.poll(async () => (await shapes(page, 'crop-layout-region-')).length).toBe(2);
   await page.keyboard.press('Escape');
   await expect(page.locator('[role="menu"]')).toHaveCount(0);

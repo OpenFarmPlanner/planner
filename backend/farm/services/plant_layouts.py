@@ -76,12 +76,23 @@ def generate_rows(
     return GeneratedRows(row_count=rows, plants_per_row=per_row, in_row_spacing_m=in_row_spacing_m)
 
 
+def layout_bounds(layout: dict) -> tuple[Decimal, Decimal, Decimal, Decimal]:
+    """The two corners of a placed rectangle in the bed's frame."""
+    x, y, width, length = (
+        Decimal(str(layout[key])) for key in ('x_m', 'y_m', 'width_m', 'length_m')
+    )
+    return x, y, x + width, y + length
+
+
 def layout_inside(layout: dict, width_m: object, length_m: object) -> bool:
     """Whether a layout rectangle lies inside a bed of ``width_m`` × ``length_m``."""
     width = Decimal(str(width_m)) + LAYOUT_TOLERANCE_M
     length = Decimal(str(length_m)) + LAYOUT_TOLERANCE_M
-    x, y = Decimal(str(layout['x_m'])), Decimal(str(layout['y_m']))
-    return (
-        x + Decimal(str(layout['width_m'])) <= width
-        and y + Decimal(str(layout['length_m'])) <= length
-    )
+    _, _, right, bottom = layout_bounds(layout)
+    return right <= width and bottom <= length
+
+
+def layouts_intersect(a: dict, b: dict) -> bool:
+    left, top, right, bottom = layout_bounds(a)
+    other_left, other_top, other_right, other_bottom = layout_bounds(b)
+    return left < other_right and other_left < right and top < other_bottom and other_top < bottom

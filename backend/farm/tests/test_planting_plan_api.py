@@ -984,6 +984,87 @@ def test_crop_layout_spacing_preview_save_and_undo_restore_inheritance():
 
 
 @pytest.mark.django_db
+def test_crop_layouts_respect_space_and_time_alongside_unlocated_plans():
+    client, project, crop, bed = _inheritance_fixture('layout-capacity')
+    Crop.objects.filter(pk=crop.pk).update(growth_duration_days=9, harvest_duration_days=0)
+    _measured_bed(bed)
+    _with_season(client, project)
+    url = '/openfarmplanner/api/planting-plans/'
+    layout = {'kind': 'area', 'x_m': 0, 'y_m': 0, 'width_m': 0.5, 'length_m': 2}
+    first_plan = {
+        'bed': bed.pk, 'crop': crop.pk, 'planting_date': '2026-04-01',
+        'layout': layout,
+    }
+    first = client.post(url, first_plan, format='json')
+    assert first.status_code == 201, first.content
+    adjacent = client.post(url, {**first_plan, 'layout': {**layout, 'x_m': 0.5}}, format='json')
+    assert adjacent.status_code == 201, adjacent.content
+
+    overlapping = client.post(url, {**first_plan, 'layout': {**layout, 'x_m': 0.25}}, format='json')
+    assert overlapping.status_code == 400, overlapping.content
+    assert overlapping.json()['code'] == 'layout_overlapping_footprint'
+    succession = client.post(url, {
+        **first_plan, 'planting_date': '2026-04-11',
+    }, format='json')
+    assert succession.status_code == 201, succession.content
+    bad_date = client.patch(f"{url}{succession.json()['id']}/", {
+        'planting_date': '2026-04-10',
+    }, format='json')
+    assert bad_date.status_code == 400, bad_date.content
+    assert bad_date.json()['code'] == 'layout_overlapping_footprint'
+
+    # Unlocated allocations constrain area without acquiring exclusive geometry.
+    ordinary = {**first_plan, 'planting_date': '2026-04-11', 'layout': None}
+    booked = client.post(url, {**ordinary, 'area_usage_sqm': '2.00'}, format='json')
+    assert booked.status_code == 201, booked.content
+    too_much = client.post(url, {**ordinary, 'layout': {**layout, 'x_m': 0.5}}, format='json')
+    assert too_much.status_code == 400, too_much.content
+    assert too_much.json()['code'] == 'layout_bed_capacity'
+
+
+@pytest.mark.django_db
+def test_crop_layout_placement_and_undo_recheck_other_plans_on_the_bed():
+    client, project, crop, bed = _inheritance_fixture('layout-concurrent-space')
+    today = timezone.localdate()
+    season = Season.objects.create(
+        project=project, start_date=today, end_date=today + timedelta(days=180),
+    )
+    client.defaults['HTTP_X_SEASON_ID'] = str(season.pk)
+    _measured_bed(bed)
+    url = '/openfarmplanner/api/planting-plans/'
+    left = {'kind': 'area', 'x_m': 0, 'y_m': 0, 'width_m': 0.5, 'length_m': 2}
+    right = {**left, 'x_m': 0.5}
+    same_day = {'bed': bed.pk, 'crop': crop.pk, 'planting_date': today.isoformat()}
+    created = client.post(url, {**same_day, 'layout': left}, format='json')
+    assert created.status_code == 201, created.content
+    plan = PlantingPlan.objects.get(pk=created.json()['id'])
+    placement = f'{url}{plan.pk}/layout-placement/'
+    payload = {'layout': right, 'expected_updated_at': plan.updated_at.isoformat()}
+    preview = client.post(placement, payload, format='json')
+    assert preview.status_code == 200, preview.content
+
+    other_plan = client.post(url, {**same_day, 'layout': right}, format='json')
+    assert other_plan.status_code == 201, other_plan.content
+    save_input = {**payload, 'confirmed_allocation': preview.json()['after']}
+    rejected = client.post(placement, save_input, format='json')
+    assert rejected.status_code == 400, rejected.content
+    assert rejected.json()['code'] == 'layout_overlapping_footprint'
+    plan.refresh_from_db()
+    assert plan.layout == left
+    assert client.delete(f"{url}{other_plan.json()['id']}/").status_code == 204
+
+    moved = client.post(placement, save_input, format='json')
+    assert moved.status_code == 200, moved.content
+    assert client.post(url, {**same_day, 'layout': left}, format='json').status_code == 201
+    undo_url = f"/openfarmplanner/api/history/batch/{moved.json()['undo_batch_id']}/revert/"
+    undo = client.post(undo_url)
+    assert undo.status_code == 409, undo.content
+    assert undo.json()['code'] == 'crop_layout_undo_changed'
+    plan.refresh_from_db()
+    assert plan.layout == right
+
+
+@pytest.mark.django_db
 def test_layouts_are_rejected_with_a_stable_code_instead_of_guessed():
     client, project, sorte, bed = _inheritance_fixture('layout-errors')
     _with_season(client, project)

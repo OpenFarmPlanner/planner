@@ -1,6 +1,7 @@
 """DRF serializers for the planning domain (planting plans and tasks)."""
 
 from collections.abc import Callable
+from copy import copy
 from datetime import date
 from decimal import Decimal
 from math import isfinite
@@ -18,7 +19,7 @@ from farm.common.serializer_fields import (
     AuditUserSerializer,
     _resolve_active_project_from_serializer,
 )
-from farm.models import Bed, Crop, Field, Location, PlantingPlan, Season, Task
+from farm.models import Bed, Crop, Field, Location, PlantingPlan, Project, Season, Task
 from farm.planning.individual_planting import (
     MAX_INDIVIDUAL_POSITIONS,
     IndividualPlantParentField,
@@ -32,11 +33,13 @@ from farm.services.bed_capacity import (
     HarvestOverlapIndex,
     SuccessionRule,
     actual_harvest_end,
+    crop_layout_capacity_issue,
 )
 from farm.services.crop_companions import CompanionService
 from farm.services.crop_display import format_crop_label, resolve_crop_display_name
 from farm.services.crop_inheritance import (
     build_general_crop_index,
+    lock_crop_project,
     plan_cultivation_type,
     resolve_crop_display_color,
     resolve_crop_field,
@@ -61,6 +64,7 @@ from farm.services.plant_layouts import (
     LAYOUT_ROWS,
     ROW_DIRECTIONS,
     generate_rows,
+    layout_bounds,
     layout_inside,
 )
 from farm.services.seasonal_harvest import (
@@ -90,6 +94,10 @@ LAYOUT_ERRORS = {
     'layout_outside_bed': 'The crop layout must lie inside the bed.',
     'layout_needs_spacing': 'Generated rows need an in-row spacing and a row spacing.',
     'layout_does_not_fit': 'No whole row fits this area with the chosen spacing and margin.',
+    'layout_overlapping_footprint': (
+        'Another crop occupies part of this footprint during the same period.'
+    ),
+    'layout_bed_capacity': 'The bed has insufficient area for these plans during this period.',
     'layout_area_needs_area_plan': (
         'A plan with explicit rows is placed as rows; remove the rows to place it as an area.'
     ),
@@ -766,6 +774,43 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
             **{name: Decimal(str(current[name])) for name in ('x_m', 'y_m', 'width_m', 'length_m')},
             'margin_m': None if margin is None else Decimal(str(margin)),
         }
+
+    def check_layout_occupancy(self, project: Project, locked_bed: Bed | None = None) -> None:
+        """Recheck a changed footprint or occupancy period while holding the bed lock."""
+        current = self.instance
+        data = self.validated_data
+        layout = data.get('layout', getattr(current, 'layout', None))
+        if not layout:
+            return
+        fields = ('bed', 'crop', 'planting_date', 'clearing_date', 'cultivation_type')
+        proposed = copy(current) if current else PlantingPlan(project=project)
+        for field in (*fields, 'area_usage_sqm'):
+            if field in data:
+                setattr(proposed, field, data[field])
+        proposed.layout = layout
+        same_footprint = (
+            current and current.layout and layout_bounds(current.layout) == layout_bounds(layout)
+        )
+        if same_footprint and all(
+            getattr(current, field) == getattr(proposed, field) for field in fields
+        ):
+            return
+        timing_changed = not current or (
+            proposed.crop_id != current.crop_id or proposed.planting_date != current.planting_date
+        )
+        if timing_changed:
+            if current and proposed.crop_id != current.crop_id:
+                proposed.harvest_date_is_explicit = proposed.harvest_end_date_is_explicit = False
+            proposed.recalculate_harvest_dates()
+        if locked_bed is None:
+            # The project lock fails fast if another layout writer already holds it.
+            lock_crop_project(project.pk)
+            locked_bed = Bed.objects.select_for_update().get(pk=proposed.bed_id)
+        self._check_inside_bed(layout, locked_bed)
+        rule = SuccessionRule.for_project(project)
+        issue = crop_layout_capacity_issue(proposed, locked_bed, rule)
+        if issue:
+            raise _layout_error(issue)
 
     @staticmethod
     def _check_inside_bed(layout: dict[str, Any], bed: Bed) -> None:

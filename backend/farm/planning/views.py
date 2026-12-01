@@ -647,6 +647,7 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
     @transaction.atomic
     def perform_create(self, serializer: PlantingPlanSerializer) -> None:
         data = serializer.validated_data
+        serializer.check_layout_occupancy(self.request.active_project)
         direct_parent = data.get('parcel') or data.get('site')
         parent = data.get('bed') if data.get('individual_bed') else direct_parent
         if parent is not None:
@@ -708,6 +709,7 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
                 'layout': 'Place the existing area or rows representation.',
             })
         serializer.is_valid(raise_exception=True)
+        serializer.check_layout_occupancy(request.active_project, locked_bed=plan.bed)
         values = {
             name: value for name, value in serializer.validated_data.items()
             if name in LAYOUT_FIELDS and value != getattr(plan, name)
@@ -820,6 +822,7 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
     @transaction.atomic
     def perform_update(self, serializer: PlantingPlanSerializer) -> None:
         data = serializer.validated_data
+        serializer.check_layout_occupancy(self.request.active_project)
         crop = data.get('crop')
         plan = serializer.instance
         if plan.is_individual and crop is not None and crop.pk != plan.crop_id:

@@ -274,6 +274,8 @@
       "allocationRows": "Rijen: {{count}} ({{metres}} m totaal)",
       "allocationPlants": "Planten voor de berekening van de behoefte: {{value}}",
       "previewStale": "Het plan is gewijzigd. Laad het opnieuw en controleer de plaatsing.",
+      "overlap": "Een ander gewas neemt in dezelfde periode een deel van deze ruimte in.",
+      "capacity": "Het bed biedt in deze periode te weinig ruimte voor deze indeling en de andere teeltplannen.",
       "unavailable": "Dit plan kan niet in de grafische weergave worden geplaatst.",
       "protectedAllocation": "De teeltwaarden kunnen niet wijzigen omdat er al werk is geregistreerd.",
       "title": "Indeling van ‘{{name}}’",

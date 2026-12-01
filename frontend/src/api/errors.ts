@@ -95,6 +95,8 @@ const backendMessageMap: Record<string, string> = {
   'individual_plant_lifecycle_conflict': 'crops:siteHealth.individualPlantLifecycleConflict',
   'bed_contains_individual_positions': 'fields:individualPlants.bedDimensionsConflict',
   'layout_preview_stale': 'fields:graphical.cropLayout.previewStale',
+  'layout_overlapping_footprint': 'fields:graphical.cropLayout.overlap',
+  'layout_bed_capacity': 'fields:graphical.cropLayout.capacity',
   'layout_placement_unavailable': 'fields:graphical.cropLayout.unavailable',
   'layout_placement_protected': 'fields:graphical.cropLayout.protectedAllocation',
   'parcel_contains_individual_positions': 'fields:individualPlants.dimensionsConflict',

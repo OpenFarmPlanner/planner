@@ -411,6 +411,11 @@ erDiagram
   bed and numeric rows follow the layout and changed spacings regenerate its
   rows; `layout: null` removes the placement and keeps the numeric rows and
   area. Rejections answer `{code, detail}` with a `layout_*` code.
+  New or moved footprints and changed occupancy periods use the existing bed
+  succession calendar. Exclusive rectangles may touch or share a footprint in
+  successive periods. During the same firm occupancy period their interiors
+  must be disjoint, and the sum of located and unlocated area allocations must
+  fit the measured bed. Checked undo also checks space occupied since the edit.
   For an existing plan, Graphic and planting-plan details use
   `POST /planting-plans/{id}/layout-placement/` with `expected_updated_at` and
   the draft `layout`. The first request returns the current and proposed area,

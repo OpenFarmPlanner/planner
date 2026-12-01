@@ -37,6 +37,7 @@ from django.db.models import Q, QuerySet
 from farm.models import Bed, Crop, PlantingPlan, Project
 from farm.services.crop_inheritance import GeneralCropIndex, build_general_crop_index
 from farm.services.growing_area_geometry import AreaTimeline, bed_area_timelines
+from farm.services.plant_layouts import layouts_intersect
 from farm.services.seasonal_harvest import (
     early_recorded_planting_candidates,
     recurring_harvest_schedule,
@@ -357,6 +358,36 @@ def calculate_bed_capacity(
         exclude_plan_id=exclude_plan_id, rule=rule,
     )
     return capacities[bed.pk]
+
+
+def crop_layout_capacity_issue(plan: PlantingPlan, bed: Bed, rule: SuccessionRule) -> str | None:
+    """Check exclusive space and measured area against the same succession calendar."""
+    if not plan.planting_date or not plan.layout:
+        return None
+    crop_indexes: dict[int, GeneralCropIndex] = {}
+    start = _occupancy_start(plan, crop_indexes)
+    end = max(start, plan.occupancy_end_date or start)
+    harvest_start = None if plan.clearing_date else plan.harvest_date
+    firm_end = rule.firm_end(start, harvest_start, end)
+    candidates = _occupancy_candidates_in_period(
+        bed_ids=[bed.pk], start=start, end=firm_end, exclude_plan_id=plan.pk,
+    ).exclude(layout={}).filter(season__deleted_at__isnull=True).select_related('crop')
+    for existing in candidates:
+        if not existing.layout or not layouts_intersect(plan.layout, existing.layout):
+            continue
+        existing_start = _occupancy_start(existing, crop_indexes)
+        existing_harvest = None if existing.clearing_date else existing.harvest_date
+        existing_end = rule.firm_end(
+            existing_start, existing_harvest, max(existing_start, existing.occupied_until),
+        )
+        if existing_start <= firm_end and start <= existing_end:
+            return 'layout_overlapping_footprint'
+    capacity = calculate_bed_capacity(
+        bed, start=start, end=end, harvest_start=harvest_start, exclude_plan_id=plan.pk, rule=rule,
+    )
+    if not capacity.has_room_for(plan.area_usage_sqm):
+        return 'layout_bed_capacity'
+    return None
 
 
 @dataclass(frozen=True)
