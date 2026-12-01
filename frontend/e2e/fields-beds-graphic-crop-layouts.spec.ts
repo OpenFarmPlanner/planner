@@ -15,8 +15,27 @@ const shapes = (page: Page, prefix: string) => page.evaluate(start => {
   }> }> } }).Konva?.stages.find(item => item.container()?.isConnected);
   return (stage?.find('Rect, Line') ?? [])
     .filter(node => String(node.getAttr('data-testid') ?? '').startsWith(start))
-    .map(node => ({ id: String(node.getAttr('data-testid')), kind: node.getAttr('data-layout-kind'), ...node.getClientRect() }));
+    .map(node => ({ id: String(node.getAttr('data-testid')), kind: node.getAttr('data-layout-kind'),
+      urgency: node.getAttr('data-task-urgency'), fill: node.getAttr('fill'), ...node.getClientRect() }));
 }, prefix);
+
+async function whileTasksRefresh(page: Page, check: () => Promise<void>) {
+  const tasksUrl = /\/api\/tasks\/(?:\?|$)/;
+  let release = () => {};
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route(tasksUrl, async route => {
+    await held;
+    await route.continue();
+  }, { times: 1 });
+  const requested = page.waitForRequest(tasksUrl);
+  try {
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await requested;
+    await check();
+  } finally {
+    release();
+  }
+}
 
 test('places the exact existing area and numeric row plans from details and bed preview', async ({ page, request }) => {
   await page.setViewportSize({ width: 800, height: 375 });
@@ -138,8 +157,16 @@ test('draws a generated row layout at its spacing in Planting details', async ({
   // The crop modes load their own plans: wait for the simplified region, then check it has no rows.
   await expect.poll(async () => (await shapes(page, `crop-layout-region-${plan.id}`)).length).toBe(1);
   expect(await shapes(page, `crop-layout-row-${plan.id}`)).toHaveLength(0);
+  expect((await shapes(page, `crop-layout-region-${plan.id}`))[0].urgency).toBeUndefined();
+  await selectGraphicDisplay(page, 'Kulturen & Aufgaben');
+  await expect.poll(async () => (await shapes(page, `crop-layout-region-${plan.id}`))[0]?.urgency).toBe('overdue');
+  expect(await shapes(page, `crop-layout-row-${plan.id}`)).toHaveLength(0);
   await selectGraphicDisplay(page, 'Aufgaben');
-  await expect.poll(async () => (await shapes(page, `crop-layout-region-${plan.id}`)).length).toBe(0);
+  await expect.poll(async () => (await shapes(page, `crop-layout-region-${plan.id}`))[0]?.urgency).toBe('overdue');
+  expect(await shapes(page, `crop-layout-row-${plan.id}`)).toHaveLength(0);
+  await whileTasksRefresh(page, async () => {
+    expect((await shapes(page, `crop-layout-region-${plan.id}`))[0]?.urgency).toBe('overdue');
+  });
 });
 
 test('asks which succession layout to inspect and deletes only the selected planting plan', async ({ page, request }) => {
@@ -175,12 +202,26 @@ test('asks which succession layout to inspect and deletes only the selected plan
   const date = page.getByTestId('graphical-crop-date');
   await date.click();
   const dateDialog = page.getByRole('dialog', { name: 'Stichtag für Kulturen' });
+  await dateDialog.getByRole('button', { name: 'Stichtag', exact: true }).click();
+  await dateDialog.getByLabel('Stichtag', { exact: true }).fill(`${year}-02-10`);
+  const firstLayoutFill = async () => (await shapes(page, `crop-layout-region-${first.id}`))[0]?.fill;
+  await expect.poll(firstLayoutFill).toBeTruthy();
+  const dateFill = await firstLayoutFill();
+  await dateDialog.getByRole('button', { name: 'Zeitraum', exact: true }).click();
+  await expect(dateDialog.getByLabel('Von', { exact: true })).toHaveValue(`${year}-02-10`);
+  await expect(dateDialog.getByLabel('Bis', { exact: true })).toHaveValue(`${year}-02-10`);
+  await expect.poll(firstLayoutFill).toBe(dateFill);
   await dateDialog.getByRole('button', { name: 'Ganze Saison' }).click();
   await expect(date).toHaveAccessibleName('Stichtag für Kulturen · Ganze Saison');
   await expect.poll(async () => (await shapes(page, 'crop-layout-region-')).length).toBe(2);
   await page.keyboard.press('Escape');
   await expect(page.locator('[role="menu"]')).toHaveCount(0);
   await expect(dateDialog).toHaveCount(0);
+  await page.getByRole('button', { name: 'Legende', exact: true }).click();
+  const legend = page.getByRole('dialog', { name: 'Legende', exact: true });
+  await expect(legend.getByText('Kulturflächen zu unterschiedlichen Zeiten in diesem Zeitraum.')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(legend).toHaveCount(0);
   const layoutTarget = () => page.evaluate(planId => {
     const konva = (window as unknown as { Konva: { stages: import('konva').default.Stage[] } }).Konva;
     const stage = konva.stages.find(item => item.container()?.isConnected);
@@ -437,15 +478,22 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   await page.keyboard.press('Escape');
   await expect(page.locator('[role="menu"]')).toHaveCount(0);
   const clickRegion = async (button: 'left' | 'right' = 'left') => {
-    const point = await page.evaluate(testId => {
-      const stage = (window as unknown as { Konva: { stages: Array<{ container(): HTMLElement; find(selector: string): Array<{
-        getAttr(name: string): unknown; getClientRect(): { x: number; y: number; width: number; height: number };
-      }> }> } }).Konva.stages.find(item => item.container()?.isConnected)!;
-      const region = stage.find('Rect').find(node => node.getAttr('data-testid') === testId)!.getClientRect();
-      const box = stage.container().getBoundingClientRect();
-      return { x: box.x + region.x + region.width / 2, y: box.y + region.y + region.height / 3 };
-    }, `crop-layout-region-${plan.id}`);
-    await page.mouse.click(point.x, point.y, { button });
+    await expect(async () => {
+      const point = await page.evaluate(testId => {
+        const konva = (window as unknown as { Konva: { stages: import('konva').default.Stage[] } }).Konva;
+        const stage = konva.stages.find(item => item.container()?.isConnected);
+        const shape = stage?.find('Rect').find(node => node.getAttr('data-testid') === testId);
+        if (!stage || !shape) return null;
+        const region = shape.getClientRect();
+        const hit = { x: region.x + region.width / 2, y: region.y + region.height / 3 };
+        const box = stage.container().getBoundingClientRect();
+        const screen = { x: box.x + hit.x, y: box.y + hit.y };
+        return stage.getIntersection(hit) === shape && document.elementFromPoint(screen.x, screen.y)?.tagName === 'CANVAS'
+          ? screen : null;
+      }, `crop-layout-region-${plan.id}`);
+      expect(point).not.toBeNull();
+      if (point) await page.mouse.click(point.x, point.y, { button });
+    }).toPass({ timeout: 10_000 });
   };
   const toolbar = page.getByRole('region', { name: 'Anordnung von „Reihenmöhre“' });
   const inspector = page.getByRole('region', { name: 'Reihenmöhre', exact: true });
@@ -526,7 +574,7 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   expect([saved.plants_count, Number(saved.layout.y_m), Number(saved.layout.length_m)]).toEqual([148, 1, 1.5]);
 
   await openEdit();
-  await expect(toolbar).toBeVisible();
+  await expect(toolbar.getByRole('textbox', { name: 'Länge (m)' })).toHaveValue('1,5');
   // Editing physical areas is unavailable while a crop draft is open.
   await expect(page.getByRole('button', { name: 'Grafik bearbeiten', exact: true })).toHaveCount(0);
   await toolbar.getByRole('button', { name: 'Abbrechen' }).click();
@@ -781,9 +829,40 @@ test('draws dense individual plants of a plan as one count at low zoom and zooms
   const positions = Array.from({ length: 40 }, (_, index) => ({
     x_m: (30 + (index % 8) * 5) / 100, y_m: (100 + Math.floor(index / 8) * 5) / 100,
   }));
-  const plan = await apiRequest<{ id: number }>(page, 'POST', '/planting-plans/', {
+  type IndividualPlan = { id: number; individual_positions: { id: string }[] };
+  const plan = await apiRequest<IndividualPlan>(page, 'POST', '/planting-plans/', {
     season: season.id, crop: crop.id, bed: bed.id, planting_date: `${year}-01-02`,
     placement_mode: 'individual_bed', cultivation_type: 'direct_sowing', individual_positions: positions,
+  });
+  await apiRequest(page, 'POST', '/tasks/', {
+    title: 'Dichtsalat pflegen', due_date: `${year}-04-01`, status: 'pending', season: season.id, planting_plan: plan.id,
+  });
+  const sparse = await apiRequest<IndividualPlan>(page, 'POST', '/planting-plans/', {
+    season: season.id, crop: crop.id, bed: bed.id, planting_date: `${year}-01-02`,
+    placement_mode: 'individual_bed', cultivation_type: 'direct_sowing',
+    individual_positions: [{ x_m: 0.9, y_m: 1.8 }, { x_m: 0.9, y_m: 2.5 }],
+  });
+  const orchardCrop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+    name: 'Kronenapfel', life_cycle: 'perennial', standing_time_years: 15,
+    estimated_canopy_diameter_m: 3.8, cultivation_types: ['pre_cultivation'],
+  });
+  const orchard = await apiRequest<IndividualPlan>(page, 'POST', '/planting-plans/', {
+    season: season.id, crop: orchardCrop.id, parcel: field.id, planting_date: `${year}-01-02`,
+    cultivation_type: 'purchased_transplant', estimated_canopy_diameter_m: 3.8,
+    individual_positions: [{ x_m: 6, y_m: 8 }, { x_m: 11, y_m: 8 }],
+  });
+  await apiRequest(page, 'POST', '/tasks/', {
+    title: 'Apfel pflegen', due_date: `${year}-04-01`, season: season.id, planting_plan: orchard.id,
+  });
+  const separated = await apiRequest<IndividualPlan>(page, 'POST', '/planting-plans/', {
+    season: season.id, crop: crop.id, parcel: field.id, planting_date: `${year}-01-02`,
+    cultivation_type: 'direct_sowing', individual_positions: [{ x_m: 0.25, y_m: 8.5 }, { x_m: 9, y_m: 8.5 }],
+  });
+  await apiRequest(page, 'POST', '/tasks/', {
+    title: 'Parzellensalat pflegen', due_date: `${year}-04-01`, season: season.id, planting_plan: separated.id,
+  });
+  const unlocated = await apiRequest<{ id: number }>(page, 'POST', '/planting-plans/', {
+    season: season.id, crop: crop.id, bed: bed.id, planting_date: `${year}-01-03`, area_usage_sqm: '0.30',
   });
 
   await page.clock.setFixedTime(new Date(year, 3, 1, 12));
@@ -797,22 +876,98 @@ test('draws dense individual plants of a plan as one count at low zoom and zooms
     }> }> } }).Konva?.stages.find(item => item.container()?.isConnected);
     if (!stage) return [];
     const box = stage.container().getBoundingClientRect();
-    return stage.find('Group, Circle').filter(node => String(node.getAttr('data-testid') ?? '').startsWith(start))
+    return stage.find('Group, Circle, Text').filter(node => String(node.getAttr('data-testid') ?? '').startsWith(start))
       .map(node => {
         const rect = node.getClientRect();
-        return { count: node.getAttr('data-count') as number | undefined,
+        return { id: node.getAttr('data-testid') as string, count: node.getAttr('data-count') as number | undefined,
+          urgency: node.getAttr('data-task-urgency') as string | undefined,
+          text: node.getAttr('text') as string | undefined,
           x: box.x + rect.x + rect.width / 2, y: box.y + rect.y + rect.height / 2 };
       });
   }, prefix);
 
-  await expect.poll(async () => (await groups(`individual-aggregate-${plan.id}`)).map(item => item.count)).toEqual([40]);
-  expect(await groups('individual-stem-')).toHaveLength(0);
+  const denseStems = new Set(plan.individual_positions.map(stem => `individual-stem-${stem.id}`));
+  const visibleDenseStems = async () => (await groups('individual-stem-')).filter(stem => denseStems.has(stem.id));
+  for (const mode of ['Pflanzdetails', 'Kulturen', 'Kulturen & Aufgaben', 'Aufgaben']) {
+    await selectGraphicDisplay(page, mode);
+    await expect.poll(async () => (await groups(`individual-aggregate-${plan.id}`)).map(item => item.count)).toEqual([40]);
+    expect(await visibleDenseStems()).toHaveLength(0);
+    expect(await shapes(page, `bed-rect-${bed.id}`)).toHaveLength(1);
+    expect(await shapes(page, `crop-layout-region-${unlocated.id}`)).toHaveLength(0);
+    const canopyKeys = new Set(orchard.individual_positions.map(stem => `individual-canopy-${stem.id}`));
+    expect((await groups('individual-canopy-')).filter(node => canopyKeys.has(node.id))).toHaveLength(2);
+    const orchardStemKeys = new Set(orchard.individual_positions.map(stem => `individual-stem-${stem.id}`));
+    expect((await groups('individual-stem-')).filter(node => orchardStemKeys.has(node.id) && node.urgency))
+      .toHaveLength(mode.includes('Aufgaben') ? 1 : 0);
+    const orchardTaskMarkers = await groups(`individual-task-count-${orchard.id}`);
+    if (mode.includes('Aufgaben')) {
+      expect(orchardTaskMarkers.map(marker => marker.text)).toEqual([expect.stringMatching(/^[!◷→…] [1-9]\d*$/)]);
+    } else {
+      expect(orchardTaskMarkers).toHaveLength(0);
+    }
+    if (mode !== 'Aufgaben') {
+      for (const stem of sparse.individual_positions) expect(await groups(`individual-stem-${stem.id}`)).toHaveLength(1);
+    }
+  }
+  await whileTasksRefresh(page, async () => {
+    expect((await groups(`individual-aggregate-${plan.id}`)).map(item => item.count)).toEqual([40]);
+    expect(await groups(`individual-task-count-${orchard.id}`)).toHaveLength(1);
+  });
+  await selectGraphicDisplay(page, 'Pflanzdetails');
   // The count zooms in on the plants, where they are drawn one by one again; nothing is saved.
-  const [marker] = await groups(`individual-aggregate-${plan.id}`);
   await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  const [marker] = await groups(`individual-aggregate-marker-${plan.id}`);
+  await expect.poll(() => page.evaluate(({ x, y }) => {
+    const konva = (window as unknown as { Konva: { stages: import('konva').default.Stage[] } }).Konva;
+    const stage = konva.stages.find(item => item.container()?.isConnected)!;
+    const box = stage.container().getBoundingClientRect();
+    const hit = stage.getIntersection({ x: x - box.x, y: y - box.y });
+    return { id: hit?.getAttr('data-testid'), target: document.elementFromPoint(x, y)?.tagName };
+  }, marker)).toEqual({ id: `individual-aggregate-marker-${plan.id}`, target: 'CANVAS' });
   await page.mouse.click(marker.x, marker.y);
-  await expect.poll(async () => (await groups('individual-stem-')).length).toBe(40);
+  await expect.poll(async () => (await visibleDenseStems()).length).toBe(40);
   expect(await groups(`individual-aggregate-${plan.id}`)).toHaveLength(0);
+  for (const mode of ['Kulturen', 'Kulturen & Aufgaben', 'Aufgaben']) {
+    await selectGraphicDisplay(page, mode);
+    await expect.poll(async () => (await groups(`individual-aggregate-${plan.id}`)).map(item => item.count)).toEqual([40]);
+    expect(await visibleDenseStems()).toHaveLength(0);
+  }
   const saved = await apiRequest<{ individual_positions: unknown[] }>(page, 'GET', `/planting-plans/${plan.id}/`);
   expect(saved.individual_positions).toHaveLength(40);
+
+  // Zoom around the second tree until the first stem is clipped but its canopy is still drawn.
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Alles einpassen' }).click();
+  const [firstTree, secondTree] = orchard.individual_positions;
+  const treeCentres = async () => Promise.all([firstTree, secondTree].map(async stem =>
+    (await groups(`individual-stem-${stem.id}`))[0]));
+  await expect.poll(async () => (await treeCentres()).filter(Boolean).length).toBe(2);
+  const bounds = (await page.locator('.konvajs-content').boundingBox())!;
+  const onCanvas = (point: { x: number; y: number }) => point.x >= bounds.x && point.x <= bounds.x + bounds.width
+    && point.y >= bounds.y && point.y <= bounds.y + bounds.height;
+  let [earlier, later] = await treeCentres();
+  for (let step = 0; step < 12 && onCanvas(earlier); step += 1) {
+    const distance = Math.hypot(earlier.x - later.x, earlier.y - later.y);
+    await page.mouse.move(later.x, later.y);
+    await page.mouse.wheel(0, -100);
+    await expect.poll(async () => {
+      [earlier, later] = await treeCentres();
+      return earlier && later ? Math.hypot(earlier.x - later.x, earlier.y - later.y) : 0;
+    }).toBeGreaterThan(distance);
+  }
+  expect(onCanvas(earlier)).toBe(false);
+  expect(onCanvas(later)).toBe(true);
+  expect(await groups(`individual-canopy-${firstTree.id}`)).toHaveLength(1);
+  const [visibleTaskBadge] = await groups(`individual-task-count-${orchard.id}`);
+  expect(visibleTaskBadge.x).toBeCloseTo(later.x, 0);
+  expect(visibleTaskBadge.y).toBeCloseTo(later.y, 0);
+  const [wholePlan] = await groups(`individual-aggregate-${separated.id}`);
+  expect(wholePlan.count).toBe(2);
+  const [wholePlanMarker] = await groups(`individual-aggregate-marker-${separated.id}`);
+  expect(onCanvas(wholePlanMarker)).toBe(true);
+  await page.mouse.click(wholePlanMarker.x, wholePlanMarker.y, { button: 'right' });
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await page.mouse.click(wholePlanMarker.x, wholePlanMarker.y);
+  await expect(page).toHaveURL(new RegExp(`/app/planting-plans/${separated.id}$`));
 });

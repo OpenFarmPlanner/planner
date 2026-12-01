@@ -1,18 +1,22 @@
 import { useEffect, useRef } from 'react';
 import type Konva from 'konva';
-import { Group, Line, Rect, Transformer } from 'react-konva';
+import { Group, Line, Rect, Text, Transformer } from 'react-konva';
 import { useTheme } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import type { PlantingPlan } from '../api/types';
 import { layoutRect, layoutRowSegments, type LayoutRect, type RowDirection } from '../planting-plans/plantLayouts';
 import { projectRectInParent, rotateRectBetweenSizes, type GraphicalRotation } from './graphicalLayoutUtils';
 import { graphicalCropPhaseColor } from './graphicalDisplayStyle';
-import type { BedCultivationEntry } from './graphicalCultivation';
+import { includesTasks, type BedCultivationEntry, type GraphicalDisplayMode } from './graphicalCultivation';
 import type { PlacementDimensions } from './individualPlantGeometry';
+import type { BedTaskSummary } from '../components/tasks/bedTaskUrgency';
+import { bedTaskColors, BED_TASK_SYMBOLS } from './graphicalBedTaskStyle';
+import { formatCropDisplayName } from '../crops/cropDisplay';
 
 export interface CropLayoutEntry {
   plan: PlantingPlan & { id: number };
   phase: BedCultivationEntry['phase'];
+  taskOnly?: boolean;
 }
 
 interface Surface { x: number; y: number; width: number; height: number }
@@ -86,14 +90,18 @@ function CropLayoutHandles({ region, surface, size, rotation, coarse, onDraft, o
  * open it for editing; the edited one draws its draft.
  */
 export function GraphicalCropLayouts({
-  entries, bed, surface, rotation, detailed, scale, selected, highlightedPlanId, objectKey, onDraft, onGesture, coarse = false,
+  entries, bed, surface, rotation, mode, taskSummaries, visibleRect, scale, selected, highlightedPlanId, timeRange,
+  objectKey, onDraft, onGesture, coarse = false,
 }: {
   entries: readonly CropLayoutEntry[];
   bed: PlacementDimensions;
   surface: Surface;
   rotation: GraphicalRotation;
-  detailed: boolean;
+  mode: GraphicalDisplayMode;
+  taskSummaries: ReadonlyMap<number, BedTaskSummary>;
+  visibleRect?: LayoutRect;
   scale: number;
+  timeRange?: boolean;
   highlightedPlanId?: number;
   /** The layout being edited and its unsaved rectangle in metres, if complete. */
   selected?: { planId: number; rect: LayoutRect | null; direction?: RowDirection;
@@ -108,32 +116,58 @@ export function GraphicalCropLayouts({
   const theme = useTheme();
   const size = { width: Number(bed.width_m), height: Number(bed.length_m) };
   if (!(size.width > 0 && size.height > 0)) return null;
+  const detailed = mode === 'areas';
+  const taskLayer = includesTasks(mode);
   const toCanvas = (rect: LayoutRect) => projectRectInParent(rect, size, surface, rotation);
+  const inverse = ((360 - rotation) % 360) as GraphicalRotation;
+  const visible = visibleRect && rotateRectBetweenSizes({
+    ...visibleRect, x: visibleRect.x - surface.x, y: visibleRect.y - surface.y,
+  }, surface, size, inverse);
   const activeId = selected?.planId ?? highlightedPlanId;
   const active = entries.find(entry => entry.plan.id === activeId);
   const renderOrder = active ? [...entries.filter(entry => entry !== active), active] : entries;
-  return <>{renderOrder.map(({ plan, phase }) => {
+  return <>{renderOrder.map(({ plan, phase, taskOnly }) => {
     if (!plan.layout) return null;
-    const color = phase ? graphicalCropPhaseColor(theme, phase, plan.crop_display_color)
+    const task = taskSummaries.get(plan.id);
+    const urgency = taskLayer && task?.outstanding ? task.urgency : null;
+    if (mode === 'tasks' && !urgency) return null;
+    const taskColors = urgency ? bedTaskColors(theme, urgency) : undefined;
+    const color = taskLayer ? taskColors?.glyph ?? theme.palette.text.secondary
+      : phase ? graphicalCropPhaseColor(theme, phase, plan.crop_display_color)
       : plan.crop_display_color || theme.palette.success.main;
     const isSelected = selected?.planId === plan.id;
     const highlighted = isSelected || highlightedPlanId === plan.id;
+    const succession = timeRange && !isSelected;
     const draft = isSelected && selected.rect;
     const layout = draft ? {
       ...plan.layout, direction: selected.direction, margin_m: selected.marginM ?? null,
       x_m: draft.x, y_m: draft.y, width_m: draft.width, length_m: draft.height,
     } : plan.layout;
     const region = toCanvas(layoutRect(layout));
-    const spacing = isSelected ? selected.marginM === null ? null : selected.spacing : plan.layout_spacing;
-    const rows = detailed && layout.kind === 'rows' && spacing ? layoutRowSegments(layout, spacing) : [];
+    const spacing = isSelected && selected.marginM === null ? null : isSelected ? selected.spacing : plan.layout_spacing;
+    const acrossRowIsHorizontal = (layout.direction !== 'across_width') === (rotation % 180 === 0);
+    const acrossPixels = (acrossRowIsHorizontal ? region.width : region.height) * scale;
+    const acrossMetres = Number(layout.direction === 'across_width' ? layout.length_m : layout.width_m);
+    const rowGap = spacing && spacing.row_m * acrossPixels / acrossMetres;
+    const rows = detailed && layout.kind === 'rows' && spacing && rowGap && rowGap >= 5
+      ? layoutRowSegments(layout, spacing, visible) : [];
+    const taskLabel = urgency && task ? `${BED_TASK_SYMBOLS[urgency]} ${task.outstanding}` : '';
+    const label = mode === 'tasks' || taskOnly ? taskLabel : formatCropDisplayName(plan);
+    const showLabel = label && region.width * scale >= (mode === 'tasks' || taskOnly ? 30 : 54)
+      && region.height * scale >= 20 && !isSelected && (!detailed || !rows.length);
     return (
       <Group key={plan.id} listening={Boolean(objectKey)} data-testid={`crop-layout-${plan.id}`}>
-        <Rect {...region} fill={alpha(color, detailed ? 0.18 : 0.4)}
+        <Rect {...region} fill={taskColors?.fill ?? alpha(color, succession ? 0.08 : detailed || taskLayer ? 0.18 : 0.4)}
           stroke={highlighted ? theme.palette.primary.main : alpha(color, 0.9)}
-          strokeWidth={(highlighted ? 3 : 1.5) / scale} dash={layout.kind === 'area' ? [6 / scale, 4 / scale] : undefined}
+          strokeWidth={(highlighted ? 3 : 1.5) / scale}
+          dash={layout.kind === 'area' || succession ? [6 / scale, 4 / scale] : undefined}
           data-graphical-object-key={objectKey} data-crop-layout-plan={plan.id}
           data-testid={`crop-layout-region-${plan.id}`} data-layout-kind={layout.kind}
+          data-task-urgency={urgency ?? undefined} data-task-count={urgency ? task?.outstanding : undefined}
           data-selected={highlighted || undefined} />
+        {showLabel && <Text x={region.x} y={region.y} width={region.width} height={region.height}
+          fontSize={12 / scale} padding={4 / scale} align="center" verticalAlign="middle" wrap="none" ellipsis
+          text={label} fill={taskColors?.glyph ?? theme.palette.text.primary} listening={false} />}
         {rows.map((row, index) => {
           const start = toCanvas({ x: row.x1, y: row.y1, width: 0, height: 0 });
           const end = toCanvas({ x: row.x2, y: row.y2, width: 0, height: 0 });

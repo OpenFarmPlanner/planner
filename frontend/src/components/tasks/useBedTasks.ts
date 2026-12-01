@@ -10,10 +10,15 @@ const NO_PLANS: readonly PlantingPlan[] = [];
 export function useScopedRead<T>(
   scope: string | null, load: (signal: AbortSignal) => Promise<{ results: T[] }>,
 ) {
-  const [attempt, setAttempt] = useState(0);
+  const [{ attempt, invalidatedAt }, setRequest] = useState({ attempt: 0, invalidatedAt: 0 });
   const query = useMemo(() => scope === null ? null : { scope, attempt }, [scope, attempt]);
   const [result, setResult] = useState<{ query: NonNullable<typeof query>; rows: readonly T[] | null } | null>(null);
-  const refresh = useCallback(() => setAttempt(value => value + 1), []);
+  const refresh = useCallback(() => setRequest(current => ({ ...current, attempt: current.attempt + 1 })), []);
+  // A local write makes the preceding rows stale even if focus triggers another refresh.
+  const invalidate = useCallback(() => setRequest(current => {
+    const next = current.attempt + 1;
+    return { attempt: next, invalidatedAt: next };
+  }), []);
 
   useEffect(() => {
     if (query === null) return;
@@ -36,10 +41,12 @@ export function useScopedRead<T>(
   const current = result?.query === query ? result : null;
   return {
     rows: current?.rows ?? null,
-    previousRows: current === null && query && result?.query.scope === query.scope ? result.rows : null,
+    previousRows: current === null && query && result?.query.scope === query.scope
+      && result.query.attempt >= invalidatedAt ? result.rows : null,
     loading: query !== null && current === null,
     failed: current?.rows === null,
     refresh,
+    invalidate,
   };
 }
 

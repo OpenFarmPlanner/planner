@@ -68,6 +68,7 @@ import { GraphicalArrangeMenu } from "./GraphicalArrangeMenu";
 import type { ArrangeMoves, ArrangeRect } from "./graphicalArrangement";
 import SpaceDashboardOutlinedIcon from "@mui/icons-material/SpaceDashboardOutlined";
 import { cropLayoutRect, cropLayoutSpacing, useCropLayoutEdit } from "./useCropLayoutEdit";
+import { AGGREGATE_MIN_STEMS, AGGREGATE_MIN_TASK_STEMS } from "./individualPlantAggregation";
 import { canModifyCropLayout, canPlaceCropLayout, type EditableCropLayoutPlan } from '../planting-plans/cropLayoutPlacement';
 import { CropLayoutRemovalDialog } from '../planting-plans/CropLayoutRemovalDialog';
 import {
@@ -80,8 +81,8 @@ import { GraphicalFreeRectangles } from "./GraphicalFreeAreas";
 import { GraphicalDisplayLegend } from "./GraphicalDisplayLegend";
 import { GraphicalBedLabels } from "./GraphicalBedLabels";
 import {
-  bedCropDisplayName, bedCropPhaseLabel, includesCrops, includesTasks, indexBedCultivations, projectBedCultivation, usesCropTime,
-  type BedCultivationEntry,
+  bedCropDisplayName, bedCropPhaseLabel, cropReferenceDate, includesCrops, includesTasks,
+  indexBedCultivations, projectBedCultivation, usesCropTime, type BedCultivationEntry,
 } from "./graphicalCultivation";
 import { graphicalBedCropFill, graphicalCropPhaseColor, graphicalGeometryOutline } from './graphicalDisplayStyle';
 import { GraphicalCanvasTools } from "./GraphicalCanvasTools";
@@ -425,7 +426,7 @@ export default function GraphicalFields({
     if (!cropReference || !individualSeason) return new Map();
     return new Map(Array.from(plansByBed, ([id, plans]) => [id, projectBedCultivation(plans, cropReference, individualSeason)]));
   }, [cropReference, individualSeason, plansByBed]);
-  const layoutSourcePlans = locationPlans.plans;
+  const layoutSourcePlans = locationPlans.previousRows ?? locationPlans.plans;
   const editedLayoutPlan = cropLayout.edit?.plan;
   const cropLayoutsByBed = useMemo(() => {
     const result = new Map<number, CropLayoutEntry[]>();
@@ -440,6 +441,15 @@ export default function GraphicalFields({
           return plan ? [{ plan, phase: entry.phase }] : [];
         }));
     }
+    if (taskPlans) {
+      for (const plan of placed) {
+        if (plan.bed === null || !taskPlans.get(plan.id)?.some(isOpenTask)) continue;
+        const current = result.get(plan.bed) ?? [];
+        if (!current.some(entry => entry.plan.id === plan.id)) {
+          result.set(plan.bed, [...current, { plan, phase: null, taskOnly: true }]);
+        }
+      }
+    }
     if (typeof editedLayoutPlan?.bed === 'number') {
       const current = result.get(editedLayoutPlan.bed) ?? [];
       if (!current.some(entry => entry.plan.id === editedLayoutPlan.id)) {
@@ -447,7 +457,7 @@ export default function GraphicalFields({
       }
     }
     return result;
-  }, [cropReference, editedLayoutPlan, individualSeason, layoutSourcePlans]);
+  }, [cropReference, editedLayoutPlan, individualSeason, layoutSourcePlans, taskPlans]);
   const selectedCropLayoutId = objects.selectedCropLayoutIds?.length === 1 ? objects.selectedCropLayoutIds[0] : undefined;
   const selectedCropLayout = selectedBedId !== null && selectedCropLayoutId !== undefined
     ? cropLayoutsByBed.get(selectedBedId)?.find(entry => entry.plan.id === selectedCropLayoutId) : undefined;
@@ -484,8 +494,8 @@ export default function GraphicalFields({
   const { today, upcomingEnd } = bedTaskDateBounds(new Date());
   const taskSummaries = useMemo(() => new Map(Array.from(bedTasks.tasksByBed,
     ([id, tasks]) => [id, summarizeBedTasks(tasks, { today, upcomingEnd })])), [bedTasks.tasksByBed, today, upcomingEnd]);
-  const plantTaskSummaries = useMemo(() => new Map(Array.from(bedTasks.tasksByPlan,
-    ([id, tasks]) => [id, summarizeBedTasks(tasks, { today, upcomingEnd })])), [bedTasks.tasksByPlan, today, upcomingEnd]);
+  const plantTaskSummaries = useMemo(() => new Map(Array.from(bedTasks.taskTargetPlans,
+    ([id, tasks]) => [id, summarizeBedTasks(tasks, { today, upcomingEnd })])), [bedTasks.taskTargetPlans, today, upcomingEnd]);
   const placeableBedPlans = canEditIndividualPlants && !cropDraftActive && !areaZoomOnly && selectedBedId !== null
     ? new Set(planRequest.plans.flatMap(plan => plan.bed === selectedBedId && canPlaceCropLayout(plan, activeSeasonId)
       ? [plan.id] : [])) : undefined;
@@ -1746,7 +1756,7 @@ export default function GraphicalFields({
   };
   const refreshPlantPlans = () => {
     individualPlants.refresh();
-    locationPlans.refresh();
+    locationPlans.invalidate();
     selectedPlans.refresh();
   };
   const showCommittedUndoOutcome = (outcome: Awaited<ReturnType<typeof committedUndo.revert>>) => {
@@ -1760,7 +1770,7 @@ export default function GraphicalFields({
     if (scope !== selectionScope) return;
     objects.close();
     clearPlantSelection();
-    locationPlans.refresh();
+    locationPlans.invalidate();
     selectedPlans.refresh();
     committedUndo.record(batchId);
     showGlobalSnackbar({
@@ -1786,7 +1796,7 @@ export default function GraphicalFields({
   };
   const finishCropPlanCreation = (plan: PlantingPlan) => {
     setPlanCreateTarget(null);
-    locationPlans.refresh();
+    locationPlans.invalidate();
     selectedPlans.refresh();
     bedTasks.refresh();
     showGlobalSnackbar({
@@ -2896,21 +2906,26 @@ export default function GraphicalFields({
               y: start.y + direction.y * FIELD_WORLD_PX_PER_METER / 2 }, bypass);
             else addStemAt(start, bypass);
           };
+          const taskTargetsOnly = displayMode === 'tasks' && !locationIsEditable;
+          const cropTimeRange = !taskTargetsOnly && cropReference != null && cropReferenceDate(cropReference) === null;
           const renderedPlantPlans = [...plansByParent].flatMap(([key, plans]) => {
             const area = areaObjects.get(key);
             if (!area?.rect || !parcelMeters(area.metrics)) return [];
-            return plans.filter(({ plan }) => plan.id !== stemDraft?.planId && plan.individual_positions?.length);
+            return plans.filter(({ plan }) => plan.id !== stemDraft?.planId && plan.individual_positions?.length
+              && (!taskTargetsOnly || (typeof plan.id === 'number' && plantTaskSummaries.get(plan.id)?.outstanding)));
           });
           const hasDraftStems = Boolean(stemDraft?.stems.length);
           const hasCanopies = (hasDraftStems && Number(stemDraft?.canopy ?? 0) > 0)
             || renderedPlantPlans.some(({ plan }) => Number(plan.estimated_canopy_diameter_m ?? 0) > 0);
+          const hasPotentialStemGroups = renderedPlantPlans.some(({ plan }) => (
+            Number(plan.estimated_canopy_diameter_m ?? 0) <= 0
+            && (plan.individual_positions?.length ?? 0) >= (displayMode === 'tasks' ? AGGREGATE_MIN_TASK_STEMS : AGGREGATE_MIN_STEMS)
+          ));
           const overview = fitCanvas(contentBounds);
           const viewport = readViewport(viewportByLocation[locationId], overview);
           const zoomLimits = getZoomLimits(overview.scale, zoomCeiling, viewport.scale);
-          const markerMargin = 32 / viewport.scale;
-          const plantViewport = { x: -viewport.x / viewport.scale - markerMargin,
-            y: -viewport.y / viewport.scale - markerMargin, width: stageWidth / viewport.scale + 2 * markerMargin,
-            height: stageHeight / viewport.scale + 2 * markerMargin };
+          const plantViewport = { x: -viewport.x / viewport.scale, y: -viewport.y / viewport.scale,
+            width: stageWidth / viewport.scale, height: drawingHeight / viewport.scale };
           const visibility = getVisibleElements(viewport.scale);
           const locationKey = graphicalObjectKey('location', locationId);
           const details = (object: GraphicalObject) => {
@@ -3089,15 +3104,16 @@ export default function GraphicalFields({
               if (plan.id === draft?.planId) return [];
               const summary = showTasks && !locationIsEditable ? plantTaskSummaries.get(plan.id) : undefined;
               const urgency = summary?.outstanding ? summary.urgency ?? undefined : undefined;
+              if (displayMode === 'tasks' && !urgency && !locationIsEditable) return [];
               const phase = showCrops && !locationIsEditable ? crop.phase : undefined;
               const phaseColor = phase && !showTasks ? graphicalCropPhaseColor(theme, phase, crop.plan.color) : undefined;
-              const neutralCrop = !locationIsEditable && plantCropReference !== undefined
+              const neutralCrop = showTasks || !locationIsEditable && plantCropReference !== undefined
                 && (!cropProjected || (plantCropReference.kind === 'range' && !phase));
               return (plan.individual_positions ?? []).map(stem => {
                 const key = individualPlantObjectKey(stem.id);
                 const object = plantObjects.get(key);
                 const label = plantLabels?.get(stem.id);
-                return { ...stem, key: stem.id, planId: plan.id, phase, phaseColor, urgency, neutralCrop,
+                return { ...stem, key: stem.id, planId: plan.id, phase, phaseColor, urgency, neutralCrop, taskCount: summary?.outstanding,
                   objectKey: browseIndividualPlants ? object?.key : undefined, canopy: Number(plan.estimated_canopy_diameter_m ?? 0),
                   label: label && object ? { ...label, name: object.name } : undefined,
                   selected: key === overlayKey || selectedPlantKeys.has(key)
@@ -3113,7 +3129,9 @@ export default function GraphicalFields({
             const visibleRect = footprint && !geometryPreview ? { ...plantViewport,
               x: plantViewport.x - footprint.x + surface.x, y: plantViewport.y - footprint.y + surface.y } : undefined;
             return <GraphicalIndividualPlantsLayer field={dimensions} surface={surface} onZoomTo={locationIsEditable ? undefined : zoomToArea}
+              onOpenPlan={objectInteractionEnabled ? onOpenIndividualPlan : undefined}
               rotation={placementRotation} zoom={viewport.scale} stems={stems} visibleRect={visibleRect}
+              mode={locationIsEditable ? 'areas' : displayMode}
               activeDragKey={movingStem?.key}
               shouldCancelDrag={() => activePinches.current.has(locationId)}
               canDragDraft={!individualPlants.editor.saving && !placingStems}
@@ -3424,14 +3442,31 @@ export default function GraphicalFields({
                               || plansByParent.has(graphicalObjectKey('bed', bedVm.id))
                             ).map((bedVm) => {
                                 const shownMode = locationIsEditable ? 'areas' : displayMode;
-                                const entries = showCrops && !locationIsEditable ? cropsByBed.get(bedVm.id) ?? [] : [];
-                                const tasks = showTasks && !locationIsEditable ? openTasksByBed.get(bedVm.id) ?? [] : [];
-                                const urgency = tasks.length ? taskSummaries.get(bedVm.id)?.urgency : undefined;
+                                const bedKey = graphicalObjectKey('bed', bedVm.id);
+                                const bed = bedsById.get(bedVm.id);
+                                const measured = bed && parcelMeters(bed);
+                                const cropLayouts = measured ? cropLayoutsByBed.get(bedVm.id) ?? [] : [];
+                                const positionedIds = new Set(cropLayouts.map(entry => entry.plan.id));
+                                const entries = showCrops && !locationIsEditable ? (cropsByBed.get(bedVm.id) ?? [])
+                                  .filter(entry => !positionedIds.has(entry.plan.id)) : [];
+                                const targetIds = new Set(positionedIds);
+                                for (const { plan } of measured ? plansByParent.get(bedKey) ?? [] : []) {
+                                  if (plan.individual_positions?.length) targetIds.add(plan.id);
+                                }
+                                // The bed marker owns only tasks whose target is the bed.
+                                const tasks = showTasks && !locationIsEditable ? (openTasksByBed.get(bedVm.id) ?? [])
+                                  .filter(task => !task.planting_plan || !targetIds.has(task.planting_plan)) : [];
+                                const urgency = tasks.length ? summarizeBedTasks(tasks, { today, upcomingEnd }).urgency : undefined;
                                 const taskColors = urgency ? bedTaskColors(theme, urgency) : null;
                                 const phase = entries.length === 1 ? entries[0].phase : null;
                                 const cropFill = entries.length ? graphicalBedCropFill(theme, phase, entries[0].plan.color) : undefined;
                                 const fill = includesTasks(shownMode) ? taskColors?.fill : cropFill;
-                                const bed = bedsById.get(bedVm.id);
+                                const worldRect = areaObjects.get(bedKey)?.rect;
+                                const layoutViewport = worldRect ? {
+                                  x: -viewport.x / viewport.scale - worldRect.x,
+                                  y: -viewport.y / viewport.scale - worldRect.y,
+                                  width: stageWidth / viewport.scale, height: drawingHeight / viewport.scale,
+                                } : undefined;
                                 return (
                                   <Group key={bedVm.id} name="graphical-editable" data-testid={`bed-group-${bedVm.id}`}
                                     x={fieldUsableArea.x + bedVm.x + (moveOffsetFor('bed', bedVm.id)?.dx ?? 0)}
@@ -3453,10 +3488,11 @@ export default function GraphicalFields({
                                       data-testid={`bed-rect-${bedVm.id}`}
                                       data-graphical-object-key={graphicalObjectKey('bed', bedVm.id)}
                                     />
-                                    {bed && !locationIsEditable && displayMode !== 'tasks' && (
-                                      <GraphicalCropLayouts entries={cropLayoutsByBed.get(bedVm.id) ?? []} bed={bed}
+                                    {bed && !locationIsEditable && (
+                                      <GraphicalCropLayouts entries={cropLayouts} bed={bed}
                                         surface={{ x: 0, y: 0, width: bedVm.width, height: bedVm.height }}
-                                        rotation={bedVm.placementRotation} detailed={displayMode === 'areas'}
+                                        rotation={bedVm.placementRotation} mode={displayMode} timeRange={cropTimeRange}
+                                        taskSummaries={plantTaskSummaries} visibleRect={layoutViewport}
                                         scale={viewport.scale}
                                         highlightedPlanId={selectedCropLayout?.plan.id}
                                         selected={cropLayout.edit && {
@@ -3465,7 +3501,7 @@ export default function GraphicalFields({
                                           spacing: cropLayoutSpacing(cropLayout.edit.values),
                                           marginM: cropLayout.edit.values.marginM,
                                         }}
-                                        objectKey={objectInteractionEnabled ? graphicalObjectKey('bed', bedVm.id) : undefined}
+                                        objectKey={objectInteractionEnabled ? bedKey : undefined}
                                         coarse={coarsePointer}
                                         onDraft={cropLayout.saving ? undefined : rect => cropLayout.changeByGesture({
                                           xM: rect.x, yM: rect.y, widthM: rect.width, lengthM: rect.height,
@@ -3572,6 +3608,9 @@ export default function GraphicalFields({
                     geometryOutlines={new Set([...parcelWarnings.values(), ...bedWarnings.values()])}
                     hasStems={hasDraftStems || renderedPlantPlans.length > 0}
                     hasCanopies={hasCanopies}
+                    hasStemGroups={hasPotentialStemGroups}
+                    hasCropLayouts={[...cropLayoutsByBed.values()].some(entries => entries.length > 0)}
+                    timeRange={cropTimeRange}
                     scaleIndicator={<GraphicalScaleIndicator scale={viewport.scale} compact={stageWidth < 600}
                       measured={hasMetricGeometry} approximate={hasApproximateGeometry} />}
                     canvasHint={!optionalPlanningHint.show && device && !objects.selection && (device === 'touch' ? showTouchContextMenuHint : showContextMenuHint) && (

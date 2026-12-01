@@ -65,7 +65,13 @@
         "overlap": "Chevauchement",
         "shortGap": "Espace insuffisant pour les allées"
       },
+      "legendLayoutDetail": "Surface de culture placée. Zoomez pour voir les rangs.",
+      "legendLayoutRange": "Emprises des cultures à différents moments de cette période.",
+      "legendLayoutTasks": "Surface de culture placée avec le degré d’urgence de ses tâches.",
+      "legendLayoutCrop": "Surface de culture placée dans la couleur de la culture.",
       "legendStem": "Le point indique la tige.",
+      "legendStemGroup": "Nombre de plants dans le groupe",
+      "legendTaskGroup": "Tâches ouvertes pour le groupe de plants",
       "legendStemTasks": "Sur les plants individuels, le symbole indique l’urgence de la tâche du plan.",
       "legendCropGrowth": "Croissance ou occupation prévue",
       "legendCropMixed": "Plans mixtes ou incertains",

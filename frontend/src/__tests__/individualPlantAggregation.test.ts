@@ -35,6 +35,34 @@ describe('aggregateDenseStems', () => {
   });
 });
 
+describe('aggregateDenseStems options', () => {
+  it('keeps the minimum count and spacing limits independent', () => {
+    const few = grid(1, 3, 10);
+    expect(aggregateDenseStems(few, toCanvas, 1, keepNone).size).toBe(0);
+    expect(aggregateDenseStems(few, toCanvas, 1, keepNone, { minimum: 2 }).size).toBe(0);
+    expect(aggregateDenseStems(few, toCanvas, 1, keepNone, { maximumSpacing: Infinity }).size).toBe(0);
+    const taskGroups = aggregateDenseStems(few, toCanvas, 1, keepNone, { minimum: 2, maximumSpacing: Infinity });
+    expect(taskGroups.get(1)?.count).toBe(3);
+  });
+
+  it('aggregates a plan with a selected plant unless the selection is preserved', () => {
+    const selected = grid(1, 40, 1);
+    selected[3] = { ...selected[3], selected: true };
+    expect(aggregateDenseStems(selected, toCanvas, 1, keepNone, { preserveSelection: false }).size).toBe(1);
+    expect(aggregateDenseStems(selected, toCanvas, 1, keepNone, { preserveSelection: true }).size).toBe(0);
+  });
+
+  it('uses a visible stem for an offscreen marker while retaining the whole plan count and bounds', () => {
+    const stems = [stem(1, 0, 100, 4), stem(1, 1, 5, 6), stem(1, 2, 80, 5)];
+    const groups = aggregateDenseStems(stems, toCanvas, 1, keepNone, {
+      minimum: 2, maximumSpacing: Infinity, viewport: { x: 0, y: 0, width: 20, height: 20 },
+    });
+    expect(groups.get(1)).toMatchObject({
+      count: 3, centre: { x: 5, y: 6 }, bounds: { x: 5, y: 4, width: 95, height: 2 }, stem: stems[1],
+    });
+  });
+});
+
 describe('aggregateZoomTarget', () => {
   it('gives a straight row some extent across, centred on it, and leaves an area alone', () => {
     expect(aggregateZoomTarget({ x: 10, y: 20, width: 40, height: 0 })).toEqual({ x: 10, y: 15, width: 40, height: 10 });
