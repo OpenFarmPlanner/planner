@@ -245,7 +245,8 @@ test('adds a planting plan as rows over the whole bed from its Graphic menu', as
   await expect(dialog.getByTestId('plan-rows-preview')).toHaveText('4 Reihen à 3 m · 300 Pflanzen');
   const rowSpacing = dialog.getByRole('textbox', { name: 'Reihenabstand (m)' });
   await expect(rowSpacing).toHaveValue('0,25');
-  await rowSpacing.fill('0,4');
+  await rowSpacing.clear();
+  await rowSpacing.pressSequentially('0,4');
   await expect(dialog.getByTestId('plan-rows-preview')).toHaveText('3 Reihen à 3 m · 225 Pflanzen');
   await dialog.getByRole('button', { name: 'Rückgängig', exact: true }).click();
   await expect(dialog.getByTestId('plan-rows-preview')).toHaveText('4 Reihen à 3 m · 300 Pflanzen');

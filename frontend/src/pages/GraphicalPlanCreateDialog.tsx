@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { FormControl, FormControlLabel, FormHelperText, FormLabel, Radio, RadioGroup, Typography } from '@mui/material';
 import { plantingPlanAPI } from '../api/api';
 import { extractApiErrorMessage } from '../api/errors';
@@ -93,6 +93,7 @@ export function GraphicalPlanCreateDialog({ bed, beds, season, onClose, onCreate
   const [lastEdited, setLastEdited] = useState<LinkedPlanField | null>(null);
   const [saving, setSaving] = useState(false);
   const [pickedCultivation, setPickedCultivation] = useState<PlanCultivationType>();
+  const typingSpacing = useRef(false);
   const rotation = useRotationAcceptanceDraft();
   const cropList = useMemo(() => crops ?? [], [crops]);
   const cropOptions = useMemo(() => cropList.filter(crop => crop.id != null)
@@ -128,11 +129,13 @@ export function GraphicalPlanCreateDialog({ bed, beds, season, onClose, onCreate
       return { ...next, sowing_date: sowingDateFromPlantingDate(next, crop) };
     });
   };
-  const changeDraft = (values: Partial<CreationPlacement>) => {
+  const changeDraft = (values: Partial<CreationPlacement>, startStep = true) => {
     if (values.placement) updatePlacement(values.placement);
-    setDraft(current => ({ value: { ...current.value, ...values }, history: recordDraftStep(current.history, current.value) }));
+    setDraft(current => ({ value: { ...current.value, ...values },
+      history: startStep ? recordDraftStep(current.history, current.value) : current.history }));
   };
   const step = (direction: 'undo' | 'redo') => {
+    typingSpacing.current = false;
     const result = (direction === 'undo' ? undoDraftStep : redoDraftStep)(draft.history, draft.value);
     if (!result) return;
     if (result.value.placement !== draft.value.placement) updatePlacement(result.value.placement);
@@ -234,9 +237,12 @@ export function GraphicalPlanCreateDialog({ bed, beds, season, onClose, onCreate
           </RadioGroup>
           {asRows && <>
             <GraphicalRowDirectionField direction={direction} disabled={saving} onChange={direction => changeDraft({ direction })} />
-            <GraphicalRowSpacingFields values={spacing} disabled={saving} onChange={(field, value) => changeDraft({
-              spacing: { crop: form.crop, values: { ...spacing, [field]: value } },
-            })} />
+            <GraphicalRowSpacingFields values={spacing} disabled={saving} onBlur={() => { typingSpacing.current = false; }}
+              onChange={(field, value) => {
+                const startStep = !typingSpacing.current;
+                typingSpacing.current = true;
+                changeDraft({ spacing: { crop: form.crop, values: { ...spacing, [field]: value } } }, startStep);
+              }} />
           </>}
           {asRows && rows && rows.rowCount > 0 ? (
             <Typography variant="body2" role="status" data-testid="plan-rows-preview">

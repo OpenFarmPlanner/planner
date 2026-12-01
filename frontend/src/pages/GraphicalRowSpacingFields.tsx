@@ -36,14 +36,15 @@ function SpacingField({ label, value, disabled, onChange }: {
     }} />;
 }
 
-export function GraphicalRowSpacingFields({ values, disabled, onChange }: {
+export function GraphicalRowSpacingFields({ values, disabled, onChange, onBlur }: {
   values: RowSpacingDraft;
   disabled?: boolean;
   onChange: (field: keyof RowSpacingDraft, value: number | null) => void;
+  onBlur?: () => void;
 }) {
   const { t } = useTranslation(['plantingPlans', 'fields']);
   const label = (name: 'rows.inRowSpacing' | 'rows.rowSpacing') => t('fields:graphical.cropLayout.spacingInMetres', { name: t(name) });
-  return <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} useFlexGap sx={{ py: 0.75 }}>
+  return <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} useFlexGap sx={{ py: 0.75 }} onBlur={onBlur}>
     <SpacingField label={label('rows.inRowSpacing')} value={values.inRowSpacingM} disabled={disabled}
       onChange={value => onChange('inRowSpacingM', value)} />
     <SpacingField label={label('rows.rowSpacing')} value={values.rowSpacingM} disabled={disabled}
