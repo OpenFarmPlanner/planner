@@ -36,10 +36,13 @@ describe('aggregateDenseStems', () => {
 });
 
 describe('aggregateDenseStems options', () => {
-  it('aggregates small or sparse plans when the minimum and spacing limit are relaxed', () => {
+  it('keeps the minimum count and spacing limits independent', () => {
     const few = grid(1, 3, 10);
     expect(aggregateDenseStems(few, toCanvas, 1, keepNone).size).toBe(0);
-    expect(aggregateDenseStems(few, toCanvas, 1, keepNone, { minimum: 2, maximumSpacing: Infinity }).size).toBe(1);
+    expect(aggregateDenseStems(few, toCanvas, 1, keepNone, { minimum: 2 }).size).toBe(0);
+    expect(aggregateDenseStems(few, toCanvas, 1, keepNone, { maximumSpacing: Infinity }).size).toBe(0);
+    const taskGroups = aggregateDenseStems(few, toCanvas, 1, keepNone, { minimum: 2, maximumSpacing: Infinity });
+    expect(taskGroups.get(1)?.count).toBe(3);
   });
 
   it('aggregates a plan with a selected plant unless the selection is preserved', () => {

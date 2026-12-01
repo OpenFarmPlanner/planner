@@ -19,6 +19,24 @@ const shapes = (page: Page, prefix: string) => page.evaluate(start => {
       urgency: node.getAttr('data-task-urgency'), ...node.getClientRect() }));
 }, prefix);
 
+async function whileTasksRefresh(page: Page, check: () => Promise<void>) {
+  const tasksUrl = /\/api\/tasks\/(?:\?|$)/;
+  let release = () => {};
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route(tasksUrl, async route => {
+    await held;
+    await route.continue();
+  }, { times: 1 });
+  const requested = page.waitForRequest(tasksUrl);
+  try {
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await requested;
+    await check();
+  } finally {
+    release();
+  }
+}
+
 test('places the exact existing area and numeric row plans from details and bed preview', async ({ page, request }) => {
   await page.setViewportSize({ width: 800, height: 375 });
   await loginWithDeterministicProject(page, request, 'graphic-place-existing-layout', { loginAsAdmin: true });
@@ -146,6 +164,9 @@ test('draws a generated row layout at its spacing in Planting details', async ({
   await selectGraphicDisplay(page, 'Aufgaben');
   await expect.poll(async () => (await shapes(page, `crop-layout-region-${plan.id}`))[0]?.urgency).toBe('overdue');
   expect(await shapes(page, `crop-layout-row-${plan.id}`)).toHaveLength(0);
+  await whileTasksRefresh(page, async () => {
+    expect((await shapes(page, `crop-layout-region-${plan.id}`))[0]?.urgency).toBe('overdue');
+  });
 });
 
 test('asks which succession layout to inspect and deletes only the selected planting plan', async ({ page, request }) => {
@@ -865,6 +886,10 @@ test('draws dense individual plants of a plan as one count at low zoom and zooms
       for (const stem of sparse.individual_positions) expect(await groups(`individual-stem-${stem.id}`)).toHaveLength(1);
     }
   }
+  await whileTasksRefresh(page, async () => {
+    expect((await groups(`individual-aggregate-${plan.id}`)).map(item => item.count)).toEqual([40]);
+    expect(await groups(`individual-task-count-${orchard.id}`)).toHaveLength(1);
+  });
   await selectGraphicDisplay(page, 'Pflanzdetails');
   // The count zooms in on the plants, where they are drawn one by one again; nothing is saved.
   await page.keyboard.press('Escape');

@@ -426,7 +426,7 @@ export default function GraphicalFields({
     if (!cropReference || !individualSeason) return new Map();
     return new Map(Array.from(plansByBed, ([id, plans]) => [id, projectBedCultivation(plans, cropReference, individualSeason)]));
   }, [cropReference, individualSeason, plansByBed]);
-  const layoutSourcePlans = locationPlans.plans;
+  const layoutSourcePlans = locationPlans.previousRows ?? locationPlans.plans;
   const editedLayoutPlan = cropLayout.edit?.plan;
   const cropLayoutsByBed = useMemo(() => {
     const result = new Map<number, CropLayoutEntry[]>();
@@ -441,9 +441,9 @@ export default function GraphicalFields({
           return plan ? [{ plan, phase: entry.phase }] : [];
         }));
     }
-    if (showTasks) {
+    if (taskPlans) {
       for (const plan of placed) {
-        if (plan.bed === null || !bedTasks.tasksByPlan.get(plan.id)?.some(isOpenTask)) continue;
+        if (plan.bed === null || !taskPlans.get(plan.id)?.some(isOpenTask)) continue;
         const current = result.get(plan.bed) ?? [];
         if (!current.some(entry => entry.plan.id === plan.id)) {
           result.set(plan.bed, [...current, { plan, phase: null, taskOnly: true }]);
@@ -457,7 +457,7 @@ export default function GraphicalFields({
       }
     }
     return result;
-  }, [cropReference, editedLayoutPlan, individualSeason, layoutSourcePlans, showTasks, bedTasks.tasksByPlan]);
+  }, [cropReference, editedLayoutPlan, individualSeason, layoutSourcePlans, taskPlans]);
   const selectedCropLayoutId = objects.selectedCropLayoutIds?.length === 1 ? objects.selectedCropLayoutIds[0] : undefined;
   const selectedCropLayout = selectedBedId !== null && selectedCropLayoutId !== undefined
     ? cropLayoutsByBed.get(selectedBedId)?.find(entry => entry.plan.id === selectedCropLayoutId) : undefined;
@@ -494,8 +494,8 @@ export default function GraphicalFields({
   const { today, upcomingEnd } = bedTaskDateBounds(new Date());
   const taskSummaries = useMemo(() => new Map(Array.from(bedTasks.tasksByBed,
     ([id, tasks]) => [id, summarizeBedTasks(tasks, { today, upcomingEnd })])), [bedTasks.tasksByBed, today, upcomingEnd]);
-  const plantTaskSummaries = useMemo(() => new Map(Array.from(bedTasks.tasksByPlan,
-    ([id, tasks]) => [id, summarizeBedTasks(tasks, { today, upcomingEnd })])), [bedTasks.tasksByPlan, today, upcomingEnd]);
+  const plantTaskSummaries = useMemo(() => new Map(Array.from(bedTasks.taskTargetPlans,
+    ([id, tasks]) => [id, summarizeBedTasks(tasks, { today, upcomingEnd })])), [bedTasks.taskTargetPlans, today, upcomingEnd]);
   const placeableBedPlans = canEditIndividualPlants && !cropDraftActive && !areaZoomOnly && selectedBedId !== null
     ? new Set(planRequest.plans.flatMap(plan => plan.bed === selectedBedId && canPlaceCropLayout(plan, activeSeasonId)
       ? [plan.id] : [])) : undefined;
