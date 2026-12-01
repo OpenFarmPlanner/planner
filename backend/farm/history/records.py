@@ -151,6 +151,19 @@ def _serialize_instance(instance) -> dict[str, Any]:
     return json.loads(json.dumps(row, cls=DjangoJSONEncoder))
 
 
+def unchanged_batch_revision(instance, batch: BatchOperation) -> EntityRevision | None:
+    """Return a receipt's latest revision only when the current record matches it."""
+    revision = EntityRevision.objects.filter(
+        project=batch.project, entity_type=_entity_type_for(instance), object_id=instance.pk,
+    ).order_by('-id').first()
+    if revision is None or revision.batch_operation_id != batch.pk:
+        return None
+    snapshot = {
+        name: value for name, value in revision.snapshot.items() if not name.startswith('_')
+    }
+    return revision if snapshot == _serialize_instance(instance) else None
+
+
 def _diff_changed_fields(previous: dict[str, Any], current: dict[str, Any]) -> list[str]:
     return [
         key for key, value in current.items()

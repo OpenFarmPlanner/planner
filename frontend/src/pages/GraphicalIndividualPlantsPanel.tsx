@@ -82,7 +82,7 @@ const sectionTitleSx = { fontWeight: 600 } as const;
 
 export function GraphicalIndividualPlantsPanel({
   location, fields, beds, season, controller, cropOptions, placementContext, preview,
-  onKeyboardPlacement, onRefreshGeometry, onFocusParent, onClose,
+  onKeyboardPlacement, onRefreshGeometry, onFocusParent, onPlacementSaved, onClose,
 }: {
   location: Location;
   fields: Field[];
@@ -95,6 +95,7 @@ export function GraphicalIndividualPlantsPanel({
   onKeyboardPlacement: (direction: Position | null, bypass?: boolean) => void;
   onRefreshGeometry: () => void;
   onFocusParent: (parent: PlacementParent) => void;
+  onPlacementSaved: (batchId: number) => void;
   onClose: () => void;
 }) {
   const { t, i18n } = useTranslation(['fields', 'plantingPlans', 'common']);
@@ -452,7 +453,11 @@ export function GraphicalIndividualPlantsPanel({
               update({ open: false, draft: null, error: null, placing: null });
             }}>{t('common:actions.cancel')}</Button>
             <Button variant="contained" disabled={!canSave || editor.error === 'appendChanged'}
-              onClick={() => { void controller.save(scene, append.choices); }}>
+              onClick={() => {
+                void controller.save(scene, append.choices).then(batchId => {
+                  if (batchId != null) onPlacementSaved(batchId);
+                });
+              }}>
               {t('common:actions.save')}
             </Button>
           </Stack>

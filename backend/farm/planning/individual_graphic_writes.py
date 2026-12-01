@@ -316,6 +316,7 @@ def _completed_plans(existing, project, user, expected_hash):
         or existing.initiated_by_id != user.pk
         or existing.operation_type != BatchOperation.TYPE_INDIVIDUAL_PLACEMENT
         or not existing.completed_at
+        or (existing.reverted_at is not None and '_placement_undo' in existing.context)
         or existing.context.get('_request_hash') != expected_hash
     ):
         raise IndividualGraphicConflict('individual_request_changed')
@@ -350,7 +351,7 @@ def save_graphic_placement(view, data, source):
     expected_hash = _request_hash(data)
     previous = BatchOperation.objects.filter(request_id=data['request_id']).first()
     if previous is not None:
-        return _completed_plans(previous, project, user, expected_hash)
+        return _completed_plans(previous, project, user, expected_hash), previous
     scene = lock_graphic_scene(project, data['scene'])
     if source is not None:
         _check_source(source, scene, data['placement_updated_at'])
@@ -360,6 +361,10 @@ def save_graphic_placement(view, data, source):
     if prepared and 'append_choices' in data:
         matches = append_candidates(view.request, prepared, lock=True)
         targets = verified_append_targets(data['append_choices'], matches)
+    appended_before = {
+        str(plan.pk): [len(plan.individual_positions), plan.individual_count]
+        for plan in targets.values()
+    }
     ensure_project_checkpoint(project)
     try:
         with transaction.atomic():
@@ -378,9 +383,14 @@ def save_graphic_placement(view, data, source):
             else _fill_plan(view, source, groups, data)
         )
     batch.context = {'plans': [plan.pk for plan in plans], '_request_hash': expected_hash}
+    if prepared is not None:
+        batch.context['_placement_undo'] = {
+            'appended': appended_before,
+            'versions': {str(plan.pk): plan.updated_at.isoformat() for plan in plans},
+        }
     batch.completed_at = timezone.now()
     batch.save(update_fields=['context', 'completed_at'])
-    return plans
+    return plans, batch
 
 
 def _check_source(plan, scene, expected):

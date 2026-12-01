@@ -582,7 +582,7 @@ export const plantingPlanAPI = {
   previewGraphicPlacement: (data: import('./types').GraphicPlacementInput, signal?: AbortSignal) =>
     http.post<{ groups: import('./types').GraphicAppendGroup[] }>('/planting-plans/graphic-placement-preview/', data, { signal }),
   saveGraphicPlacement: (data: import('./types').GraphicPlacementInput) =>
-    http.post<{ plans: PlantingPlan[] }>('/planting-plans/graphic-placement/', data),
+    http.post<{ plans: PlantingPlan[]; undo_batch_id?: number | null }>('/planting-plans/graphic-placement/', data),
   update: (id: number, data: PlantingPlan) => http.put<PlantingPlan>(`/planting-plans/${id}/`, withActiveProject(data)),
   patch: (id: number, data: Partial<PlantingPlan>) => http.patch<PlantingPlan>(`/planting-plans/${id}/`, withActiveProject(data)),
   saveHarvestActualDates: (id: number, recordSeasonId: number, data: HarvestActualDateUpdate) =>

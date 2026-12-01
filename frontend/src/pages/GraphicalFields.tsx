@@ -80,7 +80,7 @@ import { bedTaskDateBounds, orderBedTasks, summarizeBedTasks } from "../componen
 import { useAreaPlantingPlans, useBedTasks } from "../components/tasks/useBedTasks";
 import { isOpenTask } from "../components/tasks/taskBoard";
 import { readyForPlacement, useIndividualPlants, type IndividualPlacementAction, type PointToAdd } from "./useIndividualPlants";
-import { matchesPlacementParent, parcelMeters, planPlacementParent, roundStemInside, stemToCanvas, type IndividualRemovalMode, type PlacementDimensions, type PlacementParent } from "./individualPlantGeometry";
+import { matchesPlacementParent, parcelMeters, planPlacementParent, roundStemInside, stemToCanvas, type PlacementDimensions, type PlacementParent } from "./individualPlantGeometry";
 import { individualCropSpacings, individualPlacementPeriod, intersectsPlantingPeriod, type PlantingPeriod } from './individualPlantGeneration';
 import { snapIndividualStem, type PlantDistanceGuide, type PlantSnapResult } from './individualPlantSnapping';
 import { usePlacementCrops } from './usePlacementCrops';
@@ -1742,7 +1742,7 @@ export default function GraphicalFields({
       message: t(`fields:graphical.committedUndo.${outcome}`),
     });
   };
-  const finishPlantRemoval = useEventCallback((batchId: number, mode: IndividualRemovalMode, scope: string) => {
+  const finishPlantBatch = useEventCallback((batchId: number, message: string, scope: string) => {
     if (scope !== selectionScope) return;
     objects.close();
     clearPlantSelection();
@@ -1751,8 +1751,7 @@ export default function GraphicalFields({
     committedUndo.record(batchId);
     showGlobalSnackbar({
       severity: 'success',
-      message: t(mode === 'position'
-        ? 'fields:individualPlants.removal.savedPositions' : 'fields:individualPlants.removal.savedPlants'),
+      message,
       ...(canRevertHistory ? {
         autoHideDuration: DELETE_UNDO_DURATION_MS,
         actionLabel: t('common:actions.undo'),
@@ -3586,7 +3585,10 @@ export default function GraphicalFields({
                       }));
                       setRemovingPlants([]);
                       void individualPlants.removeSavedStems(selection, mode).then(batchId => {
-                        if (batchId != null) finishPlantRemoval(batchId, mode, selectionScope);
+                        if (batchId == null) return;
+                        const message = t(mode === 'position'
+                          ? 'fields:individualPlants.removal.savedPositions' : 'fields:individualPlants.removal.savedPlants');
+                        finishPlantBatch(batchId, message, selectionScope);
                       });
                     }} />
                 )}
@@ -3595,6 +3597,9 @@ export default function GraphicalFields({
                     season={individualSeason} controller={individualPlants} cropOptions={cropOptions}
                     placementContext={draftPlacement} preview={placementPreview} onKeyboardPlacement={keyboardPlacement}
                     onRefreshGeometry={() => setLayoutAttempt(attempt => attempt + 1)}
+                    onPlacementSaved={batchId => finishPlantBatch(
+                      batchId, t('fields:individualPlants.placementSaved'), selectionScope,
+                    )}
                     onClose={() => canvasToolsRefs.current[locationId]?.focus({ preventScroll: true })}
                     onFocusParent={focusIndividualParent} />
                 )}

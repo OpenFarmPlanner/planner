@@ -326,6 +326,7 @@
     "appendPlan": "Planting plan #{{id}} · {{date}}",
     "appendPreviewFailed": "Could not load compatible planting plans.",
     "appendChanged": "The compatible planting plans changed. Reload and review the choices.",
+    "placementSaved": "Plant placement saved.",
     "geometryUnknown": "Measured dimensions are missing for this growing area.",
     "outsideLocation": "Place the stem inside the location boundary.",
     "parentAmbiguous": "This point lies in overlapping growing areas. Choose a clear position.",

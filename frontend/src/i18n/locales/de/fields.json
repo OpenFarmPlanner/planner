@@ -326,6 +326,7 @@
     "appendPlan": "Anbauplan Nr. {{id}} · {{date}}",
     "appendPreviewFailed": "Passende Anbaupläne konnten nicht geladen werden.",
     "appendChanged": "Die passenden Anbaupläne haben sich geändert. Auswahl neu laden und prüfen.",
+    "placementSaved": "Pflanzenplatzierung gespeichert.",
     "geometryUnknown": "Für diese Anbaufläche fehlen gemessene Maße.",
     "outsideLocation": "Setze die Pflanze innerhalb der Standortgrenze.",
     "parentAmbiguous": "Der Punkt liegt in überlappenden Anbauflächen. Wähle eine eindeutige Position.",

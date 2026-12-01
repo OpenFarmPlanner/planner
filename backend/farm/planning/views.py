@@ -697,8 +697,11 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
         if source_id is not None:
             self._lock_plan(source_id)
             source = get_object_or_404(self.get_queryset(), pk=source_id)
-        plans = save_graphic_placement(self, data, source)
-        return Response({'plans': self.get_serializer(plans, many=True).data})
+        plans, batch = save_graphic_placement(self, data, source)
+        return Response({
+            'plans': self.get_serializer(plans, many=True).data,
+            'undo_batch_id': batch.pk if '_placement_undo' in batch.context else None,
+        })
 
     @extend_schema(request=GraphicPlacementRequestSerializer)
     @action(detail=False, methods=['post'], url_path='graphic-placement-preview')

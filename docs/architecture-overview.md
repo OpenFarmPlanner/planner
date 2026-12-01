@@ -384,13 +384,17 @@ native undo.
 Without an open draft, Ctrl/⌘+Z in Graphic undoes the newest checked change
 saved in this session through the same server operation as its Undo snackbar
 (`useCommittedGraphicUndo`). Area removals, geometry changes, retirements and
-removals of individual plants or positions return a `batch_id`. The geometry
+removals of individual plants or positions return a batch receipt. New
+individual placements return a receipt that covers every created and
+appended plan. The geometry
 dialogs announce it with the `ofp:geometry-change-committed` window event.
 Project admins can undo each batch once. A later change that conflicts with
 the restoration leaves the data in place and clears the session's remaining
 undo steps. Plant removals restore the planned count and exact stem IDs and
 coordinates. Position-only removals restore the positions an existing plan
-was already counting. The batch also remains available in project history.
+was already counting. Undoing newly placed plants restores appended plans
+and removes the plans and generated tasks created by that batch. The batch
+also remains available in project history.
 A selection box picks areas the same way: the "Select with a box" canvas tool
 draws one box, and Shift+drag from empty canvas space does so without the tool
 (Shift on an area keeps its snapping meaning). Only fully contained footprints

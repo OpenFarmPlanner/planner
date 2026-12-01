@@ -326,6 +326,7 @@
     "appendPlan": "Teeltplan nr. {{id}} · {{date}}",
     "appendPreviewFailed": "Geschikte teeltplannen konden niet worden geladen.",
     "appendChanged": "De geschikte teeltplannen zijn gewijzigd. Laad de opties opnieuw en controleer ze.",
+    "placementSaved": "Plantposities opgeslagen.",
     "geometryUnknown": "De gemeten afmetingen van dit teeltgebied ontbreken.",
     "outsideLocation": "Plaats de plant binnen de grens van de locatie.",
     "parentAmbiguous": "Dit punt ligt in overlappende teeltgebieden. Kies een eenduidige positie.",
