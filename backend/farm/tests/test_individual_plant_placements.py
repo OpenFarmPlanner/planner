@@ -157,7 +157,10 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
             self.assertEqual(saved['id'], plan['id'])
             self.assertEqual(saved['individual_positions'][:3], plan['individual_positions'])
             self.assertEqual(
-                (saved['plants_count'], saved['positioned_plants_count'], saved['pending_plants_count']),
+                (
+                    saved['plants_count'], saved['positioned_plants_count'],
+                    saved['pending_plants_count'],
+                ),
                 (8, 6, 2),
             )
             self.assertEqual(created['bed'], self.bed.pk)
@@ -167,7 +170,9 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
     @patch('farm.planning.individual_append.localdate', return_value=date(2026, 5, 15))
     def test_graphic_rejects_stale_append_instead_of_creating_any_of_the_groups(self, _today):
         plan = self.create_plan(individual_count=5).json()
-        data = self.append_data(self.graphic_point(self.field, 7, 7), self.graphic_point(self.bed, 2, 3))
+        data = self.append_data(
+            self.graphic_point(self.field, 7, 7), self.graphic_point(self.bed, 2, 3),
+        )
         field, bed = self.append_preview(data)
         self.assertEqual([item['plan'] for item in field['candidates']], [plan['id']])
         data['append_choices'] = [
@@ -183,7 +188,7 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
         self.assertFalse(BatchOperation.objects.filter(request_id=data['request_id']).exists())
 
     @patch('farm.planning.individual_append.localdate', return_value=date(2026, 5, 15))
-    def test_graphic_offers_ambiguous_matches_and_explicit_new_plan_excludes_other_plans(self, _today):
+    def test_graphic_offers_ambiguous_matches_and_a_separate_plan(self, _today):
         first = self.create_plan().json()
         second = self.create_plan().json()
         self.create_plan(estimated_canopy_diameter_m='7.50')
@@ -198,7 +203,9 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
         self.assertEqual(loss.status_code, 201, loss.data)
         data = self.append_data(self.graphic_point(self.field, 7, 7))
         group, = self.append_preview(data)
-        self.assertEqual([match['plan'] for match in group['candidates']], [first['id'], second['id']])
+        self.assertEqual(
+            [match['plan'] for match in group['candidates']], [first['id'], second['id']],
+        )
         data['append_choices'] = [{
             'parent': group['parent'], 'match_token': group['match_token'], 'plan': None,
         }]
