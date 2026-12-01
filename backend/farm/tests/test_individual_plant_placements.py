@@ -26,6 +26,7 @@ URL = '/openfarmplanner/api/planting-plans/'
 GEOMETRY_PREVIEW_URL = '/openfarmplanner/api/growing-area-geometry/preview/'
 GEOMETRY_CONFIRM_URL = '/openfarmplanner/api/growing-area-geometry/confirm/'
 CROP_URL = '/openfarmplanner/api/crops/'
+HISTORY_BATCH_URL = '/openfarmplanner/api/history/batch/'
 BOUGHT_IN = PlantingPlan.CULTIVATION_TYPE_PURCHASED_TRANSPLANT
 
 
@@ -164,11 +165,13 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
         removal = self.removal(selected, request_id=request_id)
         self.assertEqual(removal.status_code, 200, removal.data)
         receipt = removal.json()
-        undo_url = f"/openfarmplanner/api/history/batch/{receipt['batch_id']}/revert/"
+        undo_url = f"{HISTORY_BATCH_URL}{receipt['batch_id']}/revert/"
         self.assertEqual(self.client.post(undo_url).status_code, 200)
         for previous, removed in zip((exact, derived), receipt['plans'], strict=True):
             stored = self.client.get(f"{URL}{previous['id']}/").json()
-            for field in ('individual_count', 'plants_count', 'pending_plants_count', 'individual_positions'):
+            for field in (
+                'individual_count', 'plants_count', 'pending_plants_count', 'individual_positions',
+            ):
                 self.assertEqual(stored[field], previous[field])
             self.assertNotEqual(stored['updated_at'], removed['updated_at'])
 
@@ -178,22 +181,26 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
         replay = self.removal(selected, request_id=request_id)
         self.assertEqual(replay.status_code, 200, replay.data)
         self.assertEqual(replay.json()['batch_id'], receipt['batch_id'])
-        self.assertEqual(replay.json()['plans'][0]['individual_positions'], exact['individual_positions'])
+        self.assertEqual(
+            replay.json()['plans'][0]['individual_positions'], exact['individual_positions'],
+        )
         undo = BatchOperation.objects.get(operation_type=BatchOperation.TYPE_REVERTED)
-        self.assertEqual(self.client.post(f"/openfarmplanner/api/history/batch/{undo.pk}/revert/").status_code, 422)
+        self.assertEqual(self.client.post(f"{HISTORY_BATCH_URL}{undo.pk}/revert/").status_code, 422)
 
     def test_undo_position_removal_checks_permission_and_later_edits_for_the_whole_batch(self):
         first = self.create_plan(individual_count=5).json()
         second = self.create_plan().json()
         selection = [(plan, [plan['individual_positions'][0]['id']]) for plan in (first, second)]
         receipt = self.removal(selection, mode='position').json()
-        undo_url = f"/openfarmplanner/api/history/batch/{receipt['batch_id']}/revert/"
+        undo_url = f"{HISTORY_BATCH_URL}{receipt['batch_id']}/revert/"
         membership = ProjectMembership.objects.filter(project=self.project, user=self.user)
         membership.update(role=ProjectMembership.ROLE_MEMBER)
         self.assertEqual(self.client.post(undo_url).status_code, 403)
         membership.update(role=ProjectMembership.ROLE_ADMIN)
 
-        update = self.client.patch(f"{URL}{second['id']}/", {'notes': 'A later edit'}, format='json')
+        update = self.client.patch(
+            f"{URL}{second['id']}/", {'notes': 'A later edit'}, format='json',
+        )
         self.assertEqual(update.status_code, 200, update.data)
         response = self.client.post(undo_url)
         self.assertEqual(response.status_code, 409, response.data)
@@ -213,7 +220,7 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
         batch.context.pop('_versions')
         batch.save(update_fields=['context'])
 
-        response = self.client.post(f"/openfarmplanner/api/history/batch/{batch.pk}/revert/")
+        response = self.client.post(f"{HISTORY_BATCH_URL}{batch.pk}/revert/")
         self.assertEqual(response.status_code, 200, response.data)
         stored = self.client.get(f"{URL}{plan['id']}/").json()
         self.assertEqual(stored['individual_positions'], plan['individual_positions'])
@@ -225,7 +232,7 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
         receipt = self.removal(selected, mode='position').json()
         self.confirm_geometry(self.correct_geometry('field', self.field, length_m=6))
 
-        response = self.client.post(f"/openfarmplanner/api/history/batch/{receipt['batch_id']}/revert/")
+        response = self.client.post(f"{HISTORY_BATCH_URL}{receipt['batch_id']}/revert/")
         self.assertEqual(response.status_code, 409, response.data)
         self.assertEqual(response.data['code'], 'individual_removal_undo_changed')
         stored = self.client.get(f"{URL}{plan['id']}/").json()

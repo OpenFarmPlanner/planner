@@ -128,7 +128,9 @@ class ProjectHistoryListView(APIView):
                     "summary": f"{batch.operation_type} #{batch.id}",
                     "children": [],
                 }
-                if batch.operation_type in (BatchOperation.TYPE_CROP_BULK_DELETE, BatchOperation.TYPE_INDIVIDUAL_REMOVAL):
+                if batch.operation_type in (
+                    BatchOperation.TYPE_CROP_BULK_DELETE, BatchOperation.TYPE_INDIVIDUAL_REMOVAL,
+                ):
                     group["batch_context"]["is_reverted"] = batch.reverted_at is not None
                 groups_by_batch[batch.id] = group
                 payload.append(group)
@@ -236,6 +238,15 @@ _CHECKED_UNDO = {
 }
 
 
+def _revert_other_batch(project, batch: BatchOperation, *, user_name: str) -> None:
+    if (
+        batch.operation_type == BatchOperation.TYPE_REVERTED
+        and batch.context.get('reverted_operation_type') == BatchOperation.TYPE_INDIVIDUAL_REMOVAL
+    ):
+        raise BatchRevertError("individual removal undo cannot be reapplied")
+    revert_batch_operation(project, batch, user_name=user_name)
+
+
 class BatchOperationRevertView(APIView):
     """Undo a whole `BatchOperation` — the single revert action behind a
     grouped history entry."""
@@ -267,19 +278,12 @@ class BatchOperationRevertView(APIView):
                 return Response({"detail": "Restored.", "restored_count": restored})
             elif batch.operation_type == BatchOperation.TYPE_CROP_BULK_UNDELETE:
                 raise BatchRevertError("crop recovery can be reversed from project history")
-            elif (
-                batch.operation_type == BatchOperation.TYPE_REVERTED
-                and batch.context.get('reverted_operation_type') == BatchOperation.TYPE_INDIVIDUAL_REMOVAL
-            ):
-                raise BatchRevertError("individual removal undo cannot be reapplied")
             elif batch.operation_type in _CHECKED_UNDO:
                 _CHECKED_UNDO[batch.operation_type](
                     active_project, batch, actor_label=_current_actor_label(request),
                 )
             else:
-                revert_batch_operation(
-                    active_project, batch, user_name=_current_actor_label(request)
-                )
+                _revert_other_batch(active_project, batch, user_name=_current_actor_label(request))
         except BulkCropDeletionConflict as exc:
             return bulk_crop_deletion_error(exc)
         except GeometryChangeConflict as exc:
