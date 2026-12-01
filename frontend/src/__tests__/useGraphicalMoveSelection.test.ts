@@ -105,3 +105,37 @@ describe('select', () => {
     expect(result.current.selection?.parentId).toBe(10);
   });
 });
+
+describe('move draft history', () => {
+  const target = { locationId: 1, kind: 'bed' as const, parentId: 10, bounds: { width: 100, height: 50 }, rotation: 0 as const };
+  const item = { id: 1, x: 10, y: 10, width: 10, height: 5 };
+
+  it('undoes and redoes nudges one step at a time, and a new step clears redo', () => {
+    const { result } = renderHook(() => useGraphicalMoveSelection());
+    act(() => { result.current.select(target, [item]); });
+    act(() => { result.current.nudge(2, 0); });
+    act(() => { result.current.nudge(2, 0); });
+    act(() => { result.current.undo(); });
+    expect(result.current.selection?.dx).toBe(2);
+    expect(result.current.canRedo).toBe(true);
+    act(() => { result.current.redo(); });
+    expect(result.current.selection?.dx).toBe(4);
+    act(() => { result.current.undo(); });
+    act(() => { result.current.nudge(0, 3); });
+    expect(result.current.canRedo).toBe(false);
+    expect(result.current.selection).toMatchObject({ dx: 2, dy: 3 });
+  });
+
+  it('records a whole drag as one step and a drag that did not move as none', () => {
+    const { result } = renderHook(() => useGraphicalMoveSelection());
+    act(() => { result.current.select(target, [item]); });
+    act(() => { result.current.moveTo(5, 0); });
+    act(() => { result.current.moveTo(9, 4); });
+    act(() => { result.current.finishDrag({ dx: 0, dy: 0 }); });
+    act(() => { result.current.finishDrag({ dx: 9, dy: 4 }); });
+    expect(result.current.selection?.history.past).toEqual([{ dx: 0, dy: 0 }]);
+    act(() => { result.current.undo(); });
+    expect(result.current.selection).toMatchObject({ dx: 0, dy: 0 });
+    expect(result.current.canUndo).toBe(false);
+  });
+});

@@ -8,6 +8,7 @@
     "duplicate": "Dupliquer",
     "delete": "Supprimer",
     "undo": "Annuler",
+    "redo": "Rétablir",
     "copyRow": "Copier la ligne",
     "copyTable": "Copier le tableau",
     "save": "Enregistrer",

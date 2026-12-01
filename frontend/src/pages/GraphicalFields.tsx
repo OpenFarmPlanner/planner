@@ -4,6 +4,7 @@ import {
   Box,
   Button,
   CircularProgress,
+  IconButton,
   Stack,
   Typography,
   useTheme,
@@ -12,6 +13,9 @@ import {
 import { Group, Layer, Rect, Stage, Text, Transformer, type KonvaNodeEvents } from "react-konva";
 import type Konva from "konva";
 import { alpha } from "@mui/material/styles";
+import RedoIcon from "@mui/icons-material/Redo";
+import UndoIcon from "@mui/icons-material/Undo";
+import { AppTooltip } from "../components/AppTooltip";
 import useEventCallback from '@mui/utils/useEventCallback';
 import type { KonvaEventObject } from "konva/lib/Node";
 import { useHierarchyData } from "../components/hierarchy/hooks/useHierarchyData";
@@ -46,9 +50,9 @@ import { useTranslation } from "../i18n";
 import { GraphicalCropLayouts, type CropLayoutEntry } from "./GraphicalCropLayouts";
 import { GraphicalCropLayoutToolbar } from "./GraphicalCropLayoutToolbar";
 import OpenWithIcon from "@mui/icons-material/OpenWith";
-import { isPrimaryModifierOnly } from "../utils/platform";
+import { isPrimaryModifierOnly, undoRedoShortcut } from "../utils/platform";
 import {
-  pickBoxedAreas, storedDelta, useGraphicalMoveSelection, type BoxableArea, type MoveSelection, type MoveSelectionItem,
+  pickBoxedAreas, storedDelta, useGraphicalMoveSelection, type BoxableArea, type MoveSelection, type MoveSelectionItem, type MoveTarget,
 } from "./useGraphicalMoveSelection";
 import { GraphicalContextToolbar } from "./GraphicalContextToolbar";
 import SpaceDashboardOutlinedIcon from "@mui/icons-material/SpaceDashboardOutlined";
@@ -1023,6 +1027,13 @@ export default function GraphicalFields({
       if (event.key === 'Escape') {
         event.preventDefault();
         cancelMoveSelection();
+        return;
+      }
+      // Ctrl/⌘+Z and Ctrl/⌘+Y or Ctrl/⌘+Shift+Z step through the unsaved move (#1780).
+      const history = undoRedoShortcut(event);
+      if (history) {
+        event.preventDefault();
+        if (!moveSaving) moveSelection[history]();
         return;
       }
       const direction = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as const)[
@@ -2013,7 +2024,7 @@ export default function GraphicalFields({
     }
   };
 
-  type MoveTargetDescription = () => { target: Omit<MoveSelection, 'items' | 'dx' | 'dy'>; item: MoveSelectionItem };
+  type MoveTargetDescription = () => { target: MoveTarget; item: MoveSelectionItem };
   // Filled while the areas render, so a selection box can describe what it picks like a click does.
   const moveTargets = new Map<string, MoveTargetDescription>();
   const boxPoint = (locationId: number) => stageRefs.current[locationId]?.getRelativePointerPosition() ?? null;
@@ -2138,7 +2149,7 @@ export default function GraphicalFields({
    */
   const moveSelectionEvents = (
     kind: MoveSelection['kind'], id: number,
-    describe: () => { target: Omit<MoveSelection, 'items' | 'dx' | 'dy'>; item: MoveSelectionItem },
+    describe: () => { target: MoveTarget; item: MoveSelectionItem },
   ): KonvaNodeEvents => {
     moveTargets.set(graphicalObjectKey(kind, id), describe);
     const toggle = (event: KonvaEventObject<MouseEvent | TouchEvent | PointerEvent>) => {
@@ -2198,7 +2209,9 @@ export default function GraphicalFields({
       },
       onDragEnd: event => {
         event.cancelBubble = true;
+        const start = moveDrag.current;
         moveDrag.current = null;
+        if (start) moveSelection.finishDrag({ dx: start.dx, dy: start.dy });
       },
     };
   };
@@ -2856,6 +2869,19 @@ export default function GraphicalFields({
                       hint={t('fields:graphical.moveSelection.hint')}
                       footer={moveError && <Alert severity="error" sx={{ py: 0 }}>{moveError}</Alert>}
                       actions={<>
+                        <AppTooltip title={t('common:actions.undo')}>
+                          <span><IconButton aria-label={t('common:actions.undo')} aria-keyshortcuts="Control+Z Meta+Z"
+                            disabled={!moveSelection.canUndo || moveSaving} onClick={() => { moveSelection.undo(); }}
+                            sx={{ width: 44, height: 44 }}><UndoIcon fontSize="small" /></IconButton></span>
+                        </AppTooltip>
+                        {/* Phones keep the actions in one row: Undo only, Redo stays on Ctrl/⌘+Y. */}
+                        <AppTooltip title={t('common:actions.redo')}>
+                          <Box component="span" sx={{ display: { xs: 'none', sm: 'inline-flex' } }}>
+                            <IconButton aria-label={t('common:actions.redo')} aria-keyshortcuts="Control+Y Meta+Shift+Z"
+                              disabled={!moveSelection.canRedo || moveSaving} onClick={() => { moveSelection.redo(); }}
+                              sx={{ width: 44, height: 44 }}><RedoIcon fontSize="small" /></IconButton>
+                          </Box>
+                        </AppTooltip>
                         <Button onClick={cancelMoveSelection} disabled={moveSaving} sx={{ minHeight: 44 }}>
                           {t('common:actions.cancel')}</Button>
                         <Button variant="contained" disabled={!moveSelection.moved || moveSaving} sx={{ minHeight: 44 }}
