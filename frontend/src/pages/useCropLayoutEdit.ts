@@ -1,7 +1,9 @@
 import { useRef, useState } from 'react';
 import { plantingPlanAPI } from '../api/api';
 import { extractApiErrorMessage } from '../api/errors';
-import type { PlantingPlan } from '../api/types';
+import type { CropLayoutPlacementPreview, PlantingPlan } from '../api/types';
+import { formatCropDisplayName } from '../crops/cropDisplay';
+import { proposeCropLayout } from '../planting-plans/cropLayoutPlacement';
 import { showGlobalSnackbar } from '../utils/globalSnackbar';
 import { useTranslation } from '../i18n';
 import { generateRows, layoutRect, type RowDirection } from '../planting-plans/plantLayouts';
@@ -28,6 +30,7 @@ export interface CropLayoutEdit {
   bed: { widthM: number; lengthM: number };
   original: CropLayoutValues;
   values: CropLayoutValues;
+  placingExisting?: boolean;
   /** A deliberate command, not a selection, moves the focus to the inputs. */
   focusInputs: boolean;
   /** Undo and redo of the draft (#1780): one step per drag, resize or field's typed value. */
@@ -73,13 +76,15 @@ export function useCropLayoutEdit(onSaved: () => void) {
   const [edit, setEdit] = useState<CropLayoutEdit | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmation, setConfirmation] = useState<CropLayoutPlacementPreview | null>(null);
 
   // A typed value is one step until its input loses the focus; a gesture is one step from start to end.
   const typing = useRef(false);
   const gestureStart = useRef<CropLayoutValues | null>(null);
 
   const start = (plan: PlantingPlan & { id: number }, bed: { widthM: number; lengthM: number },
-    locationId: number, focusInputs = false) => {
+    locationId: number, focusInputs = false, placingExisting = false) => {
+    if (placingExisting) plan = { ...plan, layout: proposeCropLayout(plan, bed) };
     if (!plan.layout) return;
     if (edit?.plan.id === plan.id) {
       if (focusInputs) setEdit({ ...edit, focusInputs });
@@ -92,7 +97,8 @@ export function useCropLayoutEdit(onSaved: () => void) {
     };
     typing.current = false;
     setError(null);
-    setEdit({ plan, name: plan.crop_name ?? '', locationId, bed, original, values: original, focusInputs });
+    setConfirmation(null);
+    setEdit({ plan, name: formatCropDisplayName(plan), locationId, bed, original, values: original, focusInputs, placingExisting });
   };
   const withStep = (current: CropLayoutEdit, before: CropLayoutValues, values: CropLayoutValues): CropLayoutEdit => (
     sameValues(before, values) ? { ...current, values }
@@ -137,6 +143,7 @@ export function useCropLayoutEdit(onSaved: () => void) {
     typing.current = false;
     setEdit(null);
     setError(null);
+    setConfirmation(null);
   };
   /** Escape first drops unsaved values and their history, then closes. */
   const escape = () => {
@@ -155,12 +162,27 @@ export function useCropLayoutEdit(onSaved: () => void) {
     return rows && !rows.rowCount ? t('plantingPlans:placement.noFit') : null;
   })();
 
-  const write = async (layout: PlantingPlan['layout'], message: string) => {
-    if (!edit) return;
+  const write = async (layout: PlantingPlan['layout'], message: string, confirm = false) => {
+    if (!edit || saving) return;
     setSaving(true);
     setError(null);
     try {
-      await plantingPlanAPI.patch(edit.plan.id, { layout });
+      if (edit.placingExisting && layout && edit.plan.updated_at) {
+        const { id, updated_at } = edit.plan;
+        const preview = confirm && confirmation
+          ? confirmation : (await plantingPlanAPI.previewCropLayoutPlacement(id, layout, updated_at)).data;
+        const { before, after } = preview;
+        const changed = before.area_sqm !== after.area_sqm || before.row_count !== after.row_count
+          || before.row_metres !== after.row_metres || before.plants !== after.plants;
+        if (changed && !confirm) {
+          setConfirmation(preview);
+          return;
+        }
+        setConfirmation(null);
+        await plantingPlanAPI.saveCropLayoutPlacement(id, layout, updated_at, after);
+      } else {
+        await plantingPlanAPI.patch(edit.plan.id, { layout });
+      }
       close();
       onSaved();
       showGlobalSnackbar({ severity: 'success', message });
@@ -170,19 +192,20 @@ export function useCropLayoutEdit(onSaved: () => void) {
       setSaving(false);
     }
   };
-  const save = () => {
+  const save = (confirm = false) => {
     const rect = edit && cropLayoutRect(edit.values);
     if (!edit?.plan.layout || !rect || problem) return Promise.resolve();
     return write({
       ...edit.plan.layout, x_m: rect.x, y_m: rect.y, width_m: rect.width, length_m: rect.height,
       ...(edit.plan.layout.kind === 'rows' && { direction: edit.values.direction ?? 'along_length' }),
-    }, t('fields:graphical.cropLayout.saved', { name: edit.name }));
+    }, t('fields:graphical.cropLayout.saved', { name: edit.name }), confirm);
   };
   const remove = () => (edit
     ? write(null, t('fields:graphical.cropLayout.removed', { name: edit.name })) : Promise.resolve());
 
   return {
     edit, saving, error, problem, start, change, changeDirection, endTyping, beginGesture, changeByGesture, endGesture, close, escape,
+    confirmation, dismissConfirmation: () => setConfirmation(null),
     save, remove, undo: () => step('undo'), redo: () => step('redo'),
     canUndo: Boolean(edit?.history?.past.length), canRedo: Boolean(edit?.history?.future.length),
   };

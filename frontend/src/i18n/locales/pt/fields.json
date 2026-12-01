@@ -265,6 +265,14 @@
       "handles": "Arraste as pegas nos cantos e nas arestas ou introduza as medidas."
     },
     "cropLayout": {
+      "place": "Posicionar na vista gráfica",
+      "confirmAllocation": "Confirmar alterações ao plano de cultivo",
+      "allocationArea": "Área: {{value}} m²",
+      "allocationRows": "Linhas: {{count}} ({{metres}} m no total)",
+      "allocationPlants": "Plantas usadas para calcular a necessidade: {{value}}",
+      "previewStale": "O plano mudou. Recarrega-o e revê o posicionamento.",
+      "unavailable": "Este plano não pode ser posicionado na vista gráfica.",
+      "protectedAllocation": "Os valores do cultivo não podem mudar porque já foi registado trabalho.",
       "title": "Disposição de «{{name}}»",
       "edit": "Editar a disposição de «{{name}}»",
       "switchDirection": "Mudar a direção das linhas",

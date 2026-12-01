@@ -1,4 +1,4 @@
-import { Alert, Box, Stack, Typography } from '@mui/material';
+import { Alert, Box, Button, Stack, Typography } from '@mui/material';
 import LoadRetryButton from '../components/LoadRetryButton';
 import { useTranslation } from '../i18n';
 import { formatSeasonDate, resolveSeasonDateLocale } from '../seasons/formatSeasonDate';
@@ -11,9 +11,11 @@ export interface CropPreviewData {
   loading: boolean;
   failed: boolean;
   refresh: () => void;
+  placePlans?: ReadonlySet<number>;
+  onPlacePlan?: (id: number) => void;
 }
 
-export function GraphicalCropPreview({ reference, entries, loading, failed, refresh }: CropPreviewData) {
+export function GraphicalCropPreview({ reference, entries, loading, failed, refresh, placePlans, onPlacePlan }: CropPreviewData) {
   const { t, i18n } = useTranslation(['fields', 'common', 'ganttChart']);
   const locale = resolveSeasonDateLocale(i18n);
   const dateText = (date: string) => formatSeasonDate(date, locale);
@@ -52,6 +54,9 @@ export function GraphicalCropPreview({ reference, entries, loading, failed, refr
             {(!plan.start || !plan.end || !plan.crop) && <Typography component="div" variant="caption" color="text.secondary">
               {t('graphical.display.incompletePlan')}
             </Typography>}
+            {placePlans?.has(plan.id) && <Button size="small" sx={{ minHeight: 44 }} onClick={() => onPlacePlan?.(plan.id)}>
+              {t('graphical.cropLayout.place')}
+            </Button>}
           </Box>;
         })}
       </Box> : <Typography variant="caption" color="text.secondary">{t('graphical.display.noPlans')}</Typography>)}

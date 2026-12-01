@@ -255,6 +255,14 @@
       "handles": "Ziehe die Griffe an Ecken und Kanten oder gib die Maße ein."
     },
     "cropLayout": {
+      "place": "Grafisch platzieren",
+      "confirmAllocation": "Geänderte Anbauwerte bestätigen",
+      "allocationArea": "Fläche: {{value}} m²",
+      "allocationRows": "Reihen: {{count}} ({{metres}} m insgesamt)",
+      "allocationPlants": "Pflanzen für die Bedarfsberechnung: {{value}}",
+      "previewStale": "Der Plan wurde geändert. Lade ihn neu und prüfe die Platzierung.",
+      "unavailable": "Dieser Plan kann nicht grafisch platziert werden.",
+      "protectedAllocation": "Die Anbauwerte können wegen bereits erfasster Arbeiten nicht geändert werden.",
       "title": "Anordnung von „{{name}}“",
       "edit": "Anordnung von „{{name}}“ bearbeiten",
       "switchDirection": "Reihenrichtung wechseln",

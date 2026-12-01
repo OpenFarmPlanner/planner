@@ -18,6 +18,78 @@ const shapes = (page: Page, prefix: string) => page.evaluate(start => {
     .map(node => ({ id: String(node.getAttr('data-testid')), kind: node.getAttr('data-layout-kind'), ...node.getClientRect() }));
 }, prefix);
 
+test('places the exact existing area and numeric row plans from details and bed preview', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphic-place-existing-layout', { loginAsAdmin: true });
+  const year = new Date().getFullYear();
+  const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+    start_date: `${year}-01-01`, end_date: `${year}-12-31`,
+  });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: 'Platzierungshof' });
+  const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    name: 'Platzierungsparzelle', location: location.id, length_m: 6, width_m: 4,
+  });
+  const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+    name: 'Platzierungsbeet', field: field.id, length_m: 3, width_m: 1.2,
+  });
+  const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+    name: 'Platzierungsmöhre', cultivation_type: 'direct_sowing', growth_duration_days: 300,
+    row_spacing_m: 0.25, distance_within_row_m: 0.04,
+  });
+  const planData = {
+    season: season.id, bed: bed.id, crop: crop.id, planting_date: `${year}-01-02`, cultivation_type: 'direct_sowing',
+  };
+  type Plan = { id: number; layout: { kind: string } | null; plants_count: number; area_usage_sqm: string; notes: string };
+  const areaPlan = await apiRequest<Plan>(page, 'POST', '/planting-plans/', {
+    ...planData, area_usage_sqm: '1.50', notes: 'Bestehende Notiz',
+  });
+  const rowPlan = await apiRequest<Plan>(page, 'POST', '/planting-plans/', {
+    ...planData, planting_date: `${year}-01-03`, area_usage_sqm: '2.00', row_count: 10, row_length_m: '2.700',
+  });
+  const getPlan = (id: number) => apiRequest<Plan>(page, 'GET', `/planting-plans/${id}/`);
+
+  await page.clock.setFixedTime(new Date(year, 3, 1, 12));
+  await page.goto(`/app/planting-plans/${areaPlan.id}`);
+  const detailsLink = page.getByRole('link', { name: 'Grafisch platzieren', exact: true });
+  await detailsLink.click();
+  const editor = page.getByTestId('graphical-crop-layout');
+  await expect(editor).toBeVisible();
+  await expectGraphicDisplayMode(page, 'Pflanzdetails');
+  await expect(editor.getByRole('textbox', { name: 'Länge (m)' })).toHaveValue('1,25');
+  await expect.poll(async () => (await shapes(page, `crop-layout-region-${areaPlan.id}`)).length).toBe(1);
+  await editor.getByRole('button', { name: 'Abbrechen' }).click();
+  await expect(editor).toBeHidden();
+  expect((await getPlan(areaPlan.id)).layout).toBeNull();
+  await page.goto(`/app/planting-plans/${areaPlan.id}`);
+  await detailsLink.click();
+  await editor.getByRole('button', { name: 'Speichern' }).click();
+  await expect(editor).toBeHidden();
+  expect(await getPlan(areaPlan.id)).toMatchObject({
+    id: areaPlan.id, layout: { kind: 'area' }, area_usage_sqm: '1.50', plants_count: areaPlan.plants_count,
+    notes: 'Bestehende Notiz',
+  });
+
+  await selectGraphicDisplay(page, 'Kulturen');
+  await page.keyboard.press('Escape');
+  await page.locator(`[data-graphical-object-target="bed:${bed.id}"]`).press('Enter');
+  await page.getByTestId('graphical-object-preview').getByRole('button', { name: 'Grafisch platzieren', exact: true }).click();
+  await expect(editor).toBeVisible();
+  await editor.getByRole('button', { name: 'Speichern' }).click();
+  const confirmation = page.getByRole('dialog', { name: 'Geänderte Anbauwerte bestätigen' });
+  await expect(confirmation).toBeVisible();
+  await expect(confirmation.getByText('Pflanzen für die Bedarfsberechnung: 670 → 300')).toBeVisible();
+  expect((await getPlan(rowPlan.id)).layout).toBeNull();
+  await confirmation.getByRole('button', { name: 'Abbrechen' }).click();
+  await expect(editor).toBeVisible();
+  await editor.getByRole('button', { name: 'Speichern' }).click();
+  await confirmation.getByRole('button', { name: 'Grafisch platzieren' }).click();
+  await expect(editor).toBeHidden();
+  await expectGraphicDisplayMode(page, 'Kulturen');
+  expect(await getPlan(rowPlan.id)).toMatchObject({ id: rowPlan.id, layout: { kind: 'rows' }, plants_count: 300 });
+  const plans = await apiRequest<{ results: Plan[] }>(page, 'GET', `/planting-plans/?bed=${bed.id}`);
+  expect(plans.results.map(plan => plan.id).sort()).toEqual([areaPlan.id, rowPlan.id].sort());
+});
+
 test('draws a generated row layout at its spacing in Planting details', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, 'graphic-crop-layouts', { loginAsAdmin: true });

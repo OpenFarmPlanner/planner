@@ -1,6 +1,8 @@
 import { forwardRef, useRef, useState, type Ref } from 'react';
-import { Alert, Button, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, TextField, Typography } from '@mui/material';
+import type { CropLayoutPlacementPreview } from '../api/types';
 import { useTranslation } from '../i18n';
+import { formatSeasonDate } from '../seasons/formatSeasonDate';
 import {
   formatLocalizedNumber, formatLocalizedNumberForInput, getActiveFormattingLocale, parseLocalizedNumber,
 } from '../utils/numberLocalization';
@@ -16,11 +18,12 @@ const toInput = (value: number | null, locale: string) =>
   value === null ? '' : formatLocalizedNumberForInput(value, locale, { maximumFractionDigits: 3 });
 
 /** A metre input that keeps unparsed text visible and reports null for it. */
-function MetreField({ label, value, minimum, wide = false, inputRef, onChange }: {
+function MetreField({ label, value, minimum, wide = false, disabled, inputRef, onChange }: {
   label: string;
   inputRef?: Ref<HTMLInputElement>;
   /** Room for a longer label. */
   wide?: boolean;
+  disabled: boolean;
   value: number | null;
   /** The smallest valid value: 0 for an offset, above 0 for a size. */
   minimum: 'zero' | 'positive';
@@ -30,7 +33,7 @@ function MetreField({ label, value, minimum, wide = false, inputRef, onChange }:
   const [text, setText] = useState(() => toInput(value, locale));
   const parse = (input: string) => {
     const parsed = parseLocalizedNumber(input, locale);
-    if (parsed === null) return null;
+    if (parsed === null || Math.abs(parsed * 100 - Math.round(parsed * 100)) > 1e-8) return null;
     return minimum === 'zero' ? (parsed >= 0 ? parsed : null) : (parsed > 0 ? parsed : null);
   };
   const [shown, setShown] = useState(value);
@@ -39,7 +42,8 @@ function MetreField({ label, value, minimum, wide = false, inputRef, onChange }:
     if (value !== null && parse(text) !== value) setText(toInput(value, locale));
   }
   return (
-    <TextField size="small" required label={label} value={text} inputRef={inputRef}
+    <TextField size="small" required label={label} value={text} inputRef={inputRef} disabled={disabled}
+      error={value === null && text !== ''}
       slotProps={{ htmlInput: { inputMode: 'decimal' } }} sx={{ minWidth: 0, width: wide ? 152 : 112 }}
       onChange={event => { setText(event.target.value); onChange(parse(event.target.value)); }} />
   );
@@ -60,12 +64,16 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   onRemove: () => void;
   onCancel: () => void;
   onEscape: () => void;
+  confirmation: CropLayoutPlacementPreview | null;
+  onConfirm: () => void;
+  onDismissConfirmation: () => void;
   /** Undo and redo of the draft (#1780). */
   history?: { canUndo: boolean; canRedo: boolean; onUndo: () => void; onRedo: () => void };
   /** An input lost the focus: its typed value ends as one step. */
   onInputsBlur?: () => void;
 }>(function GraphicalCropLayoutToolbar({
   edit, saving, error, problem, onChange, onChangeDirection, onSave, onRemove, onCancel, onEscape, history, onInputsBlur,
+  confirmation, onConfirm, onDismissConfirmation,
 }, ref) {
   const { t } = useTranslation(['fields', 'hierarchy', 'plantingPlans', 'common']);
   const locale = getActiveFormattingLocale();
@@ -73,29 +81,33 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   useFocusAfterMenu(lengthInput, edit.focusInputs);
   const { values } = edit;
   const complete = Object.values(values).every(value => value !== null);
-  const canSave = complete && !problem && !saving && cropLayoutChanged(edit);
+  const canSave = complete && !problem && !saving && (edit.placingExisting || cropLayoutChanged(edit));
   const rows = cropLayoutRows(edit);
   const set = (name: Exclude<keyof CropLayoutValues, 'direction'>) => (value: number | null) => onChange({ ...values, [name]: value });
   const number = (value: number, digits = 2) => formatLocalizedNumber(value, locale, { maximumFractionDigits: digits });
-  return (
-    <GraphicalContextToolbar ref={ref} label={t('fields:graphical.cropLayout.title', { name: edit.name })}
+  const changeText = (before: string | number | null, after: string | number | null, digits?: number) => (
+    [before, after].map(value => value === null ? '—' : number(Number(value), digits)).join(' → ')
+  );
+  return <>
+    <GraphicalContextToolbar ref={ref} label={edit.placingExisting ? t('fields:graphical.cropLayout.place')
+      : t('fields:graphical.cropLayout.title', { name: edit.name })}
       title={edit.name} testId="graphical-crop-layout"
       footer={(error || problem) && <Alert severity="error" sx={{ py: 0 }}>{error ?? problem}</Alert>}
       onKeyDown={event => {
         if (event.key !== 'Escape') return;
         event.preventDefault();
         event.stopPropagation();
-        onEscape();
+        if (!saving) onEscape();
       }}
       actions={<>
         {history && (history.canUndo || history.canRedo) && (
           <DraftHistoryButtons canUndo={history.canUndo} canRedo={history.canRedo} disabled={saving}
             onUndo={history.onUndo} onRedo={history.onRedo} />
         )}
-        <Button onClick={onRemove} disabled={saving} sx={{ minHeight: 44 }}>
+        {!edit.placingExisting && <Button onClick={onRemove} disabled={saving} sx={{ minHeight: 44 }}>
           {t('fields:graphical.cropLayout.remove')}
-        </Button>
-        <Button onClick={onCancel} sx={{ minHeight: 44 }}>{t('common:actions.cancel')}</Button>
+        </Button>}
+        <Button onClick={onCancel} disabled={saving} sx={{ minHeight: 44 }}>{t('common:actions.cancel')}</Button>
         <Button type="submit" form="graphical-crop-layout-form" variant="contained" disabled={!canSave}
           sx={{ minHeight: 44 }}>{t('common:actions.save')}</Button>
       </>}>
@@ -106,16 +118,24 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
           event.preventDefault();
           if (canSave) onSave();
         }}>
-        <MetreField label={t('hierarchy:columns.length')} value={values.lengthM} minimum="positive"
+        {edit.placingExisting && edit.plan.planting_date && <Typography variant="body2" color="text.secondary">
+          {formatSeasonDate(edit.plan.planting_date, locale)}
+        </Typography>}
+        <MetreField label={t('hierarchy:columns.length')} value={values.lengthM} minimum="positive" disabled={saving}
           inputRef={lengthInput} onChange={set('lengthM')} />
-        <MetreField label={t('hierarchy:columns.width')} value={values.widthM} minimum="positive"
+        <MetreField label={t('hierarchy:columns.width')} value={values.widthM} minimum="positive" disabled={saving}
           onChange={set('widthM')} />
-        <MetreField label={t('fields:graphical.cropLayout.offsetAlong')} value={values.yM} minimum="zero" wide
+        <MetreField label={t('fields:graphical.cropLayout.offsetAlong')} value={values.yM} minimum="zero" wide disabled={saving}
           onChange={set('yM')} />
-        <MetreField label={t('fields:graphical.cropLayout.offsetAcross')} value={values.xM} minimum="zero" wide
+        <MetreField label={t('fields:graphical.cropLayout.offsetAcross')} value={values.xM} minimum="zero" wide disabled={saving}
           onChange={set('xM')} />
         {values.direction && <GraphicalRowDirectionField direction={values.direction} disabled={saving}
           onChange={onChangeDirection} />}
+        {edit.placingExisting && values.widthM !== null && values.lengthM !== null && (
+          <Typography variant="body2">{t('fields:graphical.cropLayout.allocationArea', {
+            value: number(values.widthM * values.lengthM),
+          })}</Typography>
+        )}
         {rows && rows.rowCount > 0 && (
           <Typography variant="body2" role="status" data-testid="crop-layout-rows" sx={{ whiteSpace: 'nowrap' }}>
             {t('plantingPlans:placement.rowsPreview', {
@@ -126,5 +146,27 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
         )}
       </Stack>
     </GraphicalContextToolbar>
-  );
+    {confirmation && <Dialog open onClose={onDismissConfirmation} aria-labelledby="crop-layout-allocation-title">
+      <DialogTitle id="crop-layout-allocation-title">{t('fields:graphical.cropLayout.confirmAllocation')}</DialogTitle>
+      <DialogContent>
+        <Stack spacing={0.75}>
+          <Typography>{edit.name}</Typography>
+          <Typography>{t('fields:graphical.cropLayout.allocationArea', {
+            value: changeText(confirmation.before.area_sqm, confirmation.after.area_sqm),
+          })}</Typography>
+          {confirmation.after.row_count !== null && <Typography>{t('fields:graphical.cropLayout.allocationRows', {
+            count: changeText(confirmation.before.row_count, confirmation.after.row_count, 0),
+            metres: changeText(confirmation.before.row_metres, confirmation.after.row_metres, 3),
+          })}</Typography>}
+          <Typography>{t('fields:graphical.cropLayout.allocationPlants', {
+            value: changeText(confirmation.before.plants, confirmation.after.plants, 0),
+          })}</Typography>
+        </Stack>
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onDismissConfirmation} autoFocus>{t('common:actions.cancel')}</Button>
+        <Button onClick={onConfirm} variant="contained" disabled={saving}>{t('fields:graphical.cropLayout.place')}</Button>
+      </DialogActions>
+    </Dialog>}
+  </>;
 });

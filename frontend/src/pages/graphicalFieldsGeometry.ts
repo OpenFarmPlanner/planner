@@ -79,6 +79,7 @@ export interface GraphicalFieldsProps {
   bedDefaults?: BedDimensions;
   requestedIndividualPlan?: number;
   editRequestedIndividualPlan?: boolean;
+  requestedCropLayout?: { planId: number; locationId: number; requestKey: string };
   individualCreationTarget?: IndividualCreationTarget | null;
   /** The workspace toolbar offers "Add individual plants", so the canvas tools omit it. */
   individualPlantsInWorkspaceToolbar?: boolean;

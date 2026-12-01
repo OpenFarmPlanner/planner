@@ -255,6 +255,14 @@
       "handles": "Drag the handles on the corners and edges, or enter the measurements."
     },
     "cropLayout": {
+      "place": "Place in Graphic",
+      "confirmAllocation": "Confirm changes to the planting allocation",
+      "allocationArea": "Area: {{value}} m²",
+      "allocationRows": "Rows: {{count}} ({{metres}} m total)",
+      "allocationPlants": "Plants used to calculate demand: {{value}}",
+      "previewStale": "The plan changed. Reload it and review the placement.",
+      "unavailable": "This plan cannot be placed in Graphic.",
+      "protectedAllocation": "The allocation cannot change because work has already been recorded.",
       "title": "Layout of “{{name}}”",
       "edit": "Edit layout of “{{name}}”",
       "switchDirection": "Switch row direction",

@@ -265,6 +265,14 @@
       "handles": "Arrastra los tiradores de las esquinas y los bordes, o introduce las medidas."
     },
     "cropLayout": {
+      "place": "Colocar en el gráfico",
+      "confirmAllocation": "Confirmar los cambios del plan de cultivo",
+      "allocationArea": "Superficie: {{value}} m²",
+      "allocationRows": "Filas: {{count}} ({{metres}} m en total)",
+      "allocationPlants": "Plantas para calcular la demanda: {{value}}",
+      "previewStale": "El plan ha cambiado. Vuelve a cargarlo y revisa la colocación.",
+      "unavailable": "Este plan no se puede colocar en el gráfico.",
+      "protectedAllocation": "No se pueden cambiar los valores porque ya hay trabajos registrados.",
       "title": "Disposición de «{{name}}»",
       "edit": "Editar la disposición de «{{name}}»",
       "switchDirection": "Cambiar la dirección de las filas",

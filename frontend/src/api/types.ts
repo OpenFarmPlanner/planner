@@ -1694,8 +1694,9 @@ export interface PlantingPlan extends PlantingPlanActualDates {
   planned_row_metres?: number | null;
   /** Optional graphical placement in the bed (#1582); null when unplaced or to remove it. */
   layout?: PlantLayout | null;
-  /** Read-only: effective spacings in metres for drawing a rows layout's rows. */
+  /** Read-only: effective spacings in metres for numeric or positioned rows. */
   layout_spacing?: { in_row_m: number; row_m: number } | null;
+  layout_location_id?: number | null;
   area_usage_sqm?: number;
   // Write-only input used on create/update.
   area_input_value?: number;
@@ -1742,6 +1743,18 @@ export interface PlantLayout {
   length_m: string | number;
   direction?: 'along_length' | 'across_width';
   margin_m?: string | number | null;
+}
+
+export interface CropLayoutAllocation {
+  area_sqm: string | null;
+  row_count: number | null;
+  row_metres: string | null;
+  plants: number | null;
+}
+
+export interface CropLayoutPlacementPreview {
+  before: CropLayoutAllocation;
+  after: CropLayoutAllocation;
 }
 
 export interface PlantingPlanDetail extends PlantingPlan {
