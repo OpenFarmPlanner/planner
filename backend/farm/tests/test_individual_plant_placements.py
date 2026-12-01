@@ -164,6 +164,18 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
         self.assertEqual(undone.status_code, 409, undone.data)
         self.assertEqual(self.client.get(detail).json()['individual_positions'], expected)
 
+    def test_position_lock_requires_the_exact_planting_plan_for_a_stem(self):
+        source = self.create_plan().json()
+        other = self.create_plan(planting_date='2026-05-18').json()
+        stem = source['individual_positions'][0]
+        url = f'/openfarmplanner/api/locations/{self.location.pk}/position-locks/'
+        lock = {'target': f"plant:{stem['id']}", 'plan_id': other['id'], 'locked': True}
+        wrong_plan = self.client.patch(url, lock, format='json')
+        self.assertEqual(wrong_plan.status_code, 404, wrong_plan.data)
+        response = self.client.patch(url, {**lock, 'plan_id': source['id']}, format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data['position_locks'], [lock['target']])
+
     def test_graphic_atomically_groups_distinct_parents_and_replays_without_duplicates(self):
         data = {
             'request_id': str(uuid4()), 'scene': self.graphic_scene(), 'crop': self.apple.id,
