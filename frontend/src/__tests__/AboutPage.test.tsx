@@ -60,4 +60,20 @@ describe('AboutPage', () => {
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
   });
+
+  it('links to public discussions before the private email path', () => {
+    renderAboutPage();
+
+    const article = within(screen.getByRole('main'));
+    const community = article.getByRole('link', { name: 'Ideen diskutieren und mitwirken' });
+    const mail = article.getByRole('link', { name: 'info@openfarmplanner.org' });
+    const footer = within(screen.getByRole('contentinfo')).getByRole('link', { name: 'Community' });
+    for (const link of [community, footer]) {
+      expect(link).toHaveAttribute('href', 'https://github.com/OpenFarmPlanner/planner/discussions');
+      expect(link).toHaveAttribute('target', '_blank');
+      expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    }
+    expect(community.compareDocumentPosition(mail) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(mail).toHaveAttribute('href', 'mailto:info@openfarmplanner.org');
+  });
 });

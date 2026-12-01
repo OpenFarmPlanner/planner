@@ -1,6 +1,11 @@
 {
   "dialog": {
     "title": "Enviar comentarios",
+    "community": {
+      "text": "Haz preguntas y comparte ideas en público. Para publicar necesitas una cuenta de GitHub.",
+      "link": "Abrir GitHub Discussions"
+    },
+    "privateTitle": "Comentarios privados",
     "subtitle": "Leemos personalmente cada mensaje: gracias por ayudarnos a dar forma a OpenFarmPlanner.",
     "categoryLabel": "Categoría (opcional)",
     "categoryAriaLabel": "Categoría de los comentarios",

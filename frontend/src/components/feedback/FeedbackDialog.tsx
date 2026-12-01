@@ -16,6 +16,7 @@ import {
   DialogContent,
   DialogTitle,
   FormControlLabel,
+  Link,
   Stack,
   TextField,
   Typography,
@@ -30,6 +31,7 @@ import MailOutlineIcon from '@mui/icons-material/MailOutlineOutlined';
 import MoreHorizIcon from '@mui/icons-material/MoreHoriz';
 import type { SvgIconComponent } from '@mui/icons-material';
 import { feedbackAPI, type FeedbackCategory } from '../../api/api';
+import { GITHUB_DISCUSSIONS_URL } from '../../utils/discussionsUrl';
 import { useTranslation } from '../../i18n';
 import { DisabledActionTooltip } from '../DisabledActionTooltip';
 
@@ -141,6 +143,14 @@ export function FeedbackDialog({ open, projectName, route, userEmail, onClose }:
       <Box component="form" onSubmit={handleSubmit}>
         <DialogTitle id={titleId} sx={{ pb: 0.5 }}>{t('dialog.title')}</DialogTitle>
         <DialogContent>
+          <Stack spacing={0.5} sx={{ mb: 1.5, p: 1.25, border: 1, borderColor: 'divider', borderRadius: 1 }}>
+            <Typography variant="body2" color="text.secondary">{t('dialog.community.text')}</Typography>
+            <Link href={GITHUB_DISCUSSIONS_URL} target="_blank" rel="noopener noreferrer" variant="body2"
+              sx={{ alignSelf: 'flex-start' }}>
+              {t('dialog.community.link')}
+            </Link>
+          </Stack>
+          <Typography variant="subtitle1" component="h3">{t('dialog.privateTitle')}</Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
             {t('dialog.subtitle')}
           </Typography>

@@ -222,6 +222,7 @@
     "title": "Deine Daten gehören dir.",
     "description": "OpenFarmPlanner ist freie Software unter der AGPL. Keine Werbung und kein Weiterverkauf von Betriebsdaten.",
     "sourceButton": "Quellcode auf GitHub",
+    "communityButton": "Community & Ideen",
     "boxes": {
       "agpl": {
         "title": "AGPL-3.0",
@@ -263,7 +264,9 @@
     },
     "contributeSection": {
       "title": "Mitmachen",
-      "text": "Am einfachsten trägst du bei, indem du deine Kulturdaten in der Kulturbibliothek teilst. Jede geteilte Kultur erspart anderen Betrieben die Recherche und macht die Bibliothek besser. Auch Feedback, Ideen oder Hilfe bei der Entwicklung sind jederzeit willkommen:"
+      "text": "Am einfachsten trägst du bei, indem du deine Kulturdaten in der Kulturbibliothek teilst. Jede geteilte Kultur erspart anderen Betrieben die Recherche und macht die Bibliothek besser. Auch Feedback, Ideen oder Hilfe bei der Entwicklung sind jederzeit willkommen.",
+      "communityLink": "Ideen diskutieren und mitwirken",
+      "privateContact": "Für private Rückmeldungen schreib an"
     },
     "closing": {
       "name": "Martin Stipsitz, Villach"
@@ -274,6 +277,7 @@
     "privacy": "Datenschutzerklärung",
     "terms": "Nutzungsbedingungen",
     "apiDocs": "API für Entwickler",
+    "community": "Community",
     "contactLabel": "Kontakt: {{email}}",
     "contactEmail": "info@openfarmplanner.org"
   },

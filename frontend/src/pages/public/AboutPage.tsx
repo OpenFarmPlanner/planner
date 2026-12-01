@@ -4,6 +4,7 @@ import { useTranslation } from '../../i18n';
 import { usePublicPagePath } from '../../seo/usePublicPagePath';
 import PublicTopbar from '../../components/layout/PublicTopbar';
 import PublicFooter from '../../components/layout/PublicFooter';
+import { GITHUB_DISCUSSIONS_URL } from '../../utils/discussionsUrl';
 import { publicAssetUrl } from '../../utils/publicAssetUrl';
 
 /** The GeLaWi Zwiebelzopf community-supported farm this page links to. */
@@ -97,8 +98,13 @@ export default function AboutPage() {
                 <Typography variant="h5" component="h2" sx={{ fontWeight: 600 }}>
                   {t('about.contributeSection.title')}
                 </Typography>
+                <Typography sx={{ lineHeight: 1.75 }}>{t('about.contributeSection.text')}</Typography>
+                <Link href={GITHUB_DISCUSSIONS_URL} target="_blank" rel="noopener noreferrer"
+                  sx={{ alignSelf: 'flex-start' }}>
+                  {t('about.contributeSection.communityLink')}
+                </Link>
                 <Typography sx={{ lineHeight: 1.75 }}>
-                  {t('about.contributeSection.text')}{' '}
+                  {t('about.contributeSection.privateContact')}{' '}
                   <Link href={`mailto:${t('footer.contactEmail')}`} color="primary">
                     {t('footer.contactEmail')}
                   </Link>

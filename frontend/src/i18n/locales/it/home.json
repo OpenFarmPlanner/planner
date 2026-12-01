@@ -226,6 +226,7 @@
     "title": "I tuoi dati appartengono a te.",
     "description": "OpenFarmPlanner è software libero con licenza AGPL. Nessuna pubblicità né rivendita dei dati aziendali.",
     "sourceButton": "Codice sorgente su GitHub",
+    "communityButton": "Comunità e idee",
     "boxes": {
       "agpl": {
         "title": "AGPL-3.0",
@@ -267,7 +268,9 @@
     },
     "contributeSection": {
       "title": "Partecipa",
-      "text": "Il modo più semplice per contribuire è condividere i dati colturali nella biblioteca. Ogni coltura condivisa evita ricerche ad altre aziende e migliora la biblioteca. Feedback, idee o aiuto nello sviluppo sono sempre benvenuti:"
+      "text": "Il modo più semplice per contribuire è condividere i dati colturali nella biblioteca. Ogni coltura condivisa evita ricerche ad altre aziende e migliora la biblioteca. Feedback, idee o aiuto nello sviluppo sono sempre benvenuti.",
+      "communityLink": "Discuti le idee e contribuisci",
+      "privateContact": "Per un feedback privato, scrivi a"
     },
     "closing": {
       "name": "Martin Stipsitz, Villach"
@@ -278,6 +281,7 @@
     "privacy": "Informativa sulla privacy",
     "terms": "Condizioni d'uso",
     "apiDocs": "API per sviluppatori",
+    "community": "Comunità",
     "contactLabel": "Contatto: {{email}}",
     "contactEmail": "info@openfarmplanner.org"
   },

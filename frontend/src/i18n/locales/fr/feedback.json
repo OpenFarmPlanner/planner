@@ -1,6 +1,11 @@
 {
   "dialog": {
     "title": "Envoyer un retour",
+    "community": {
+      "text": "Posez des questions et partagez vos idées publiquement. Un compte GitHub est nécessaire pour publier.",
+      "link": "Ouvrir GitHub Discussions"
+    },
+    "privateTitle": "Retour privé",
     "subtitle": "Nous lisons personnellement chaque message — merci de contribuer à façonner OpenFarmPlanner.",
     "categoryLabel": "Catégorie (facultatif)",
     "categoryAriaLabel": "Catégorie du retour",

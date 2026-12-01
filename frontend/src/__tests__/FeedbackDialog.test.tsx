@@ -42,6 +42,32 @@ describe('FeedbackDialog', () => {
     expect(submit).toBeEnabled();
   });
 
+  it('opens the public community link without submitting or clearing a private draft', async () => {
+    const user = userEvent.setup();
+    render(<FeedbackDialog {...baseProps} />);
+
+    const message = screen.getByRole('textbox');
+    const consent = screen.getByRole('checkbox');
+    const category = screen.getByRole('button', { name: 'Fehler' });
+    await user.click(category);
+    await user.type(message, 'Mein privater Entwurf');
+    await user.click(consent);
+
+    const link = screen.getByRole('link', { name: 'GitHub Discussions öffnen' });
+    const privateTitle = screen.getByRole('heading', { name: 'Privates Feedback' });
+    expect(link.compareDocumentPosition(privateTitle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(link).toHaveAttribute('href', 'https://github.com/OpenFarmPlanner/planner/discussions');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    link.focus();
+    await user.keyboard('{Enter}');
+
+    expect(submitMock).not.toHaveBeenCalled();
+    expect(message).toHaveValue('Mein privater Entwurf');
+    expect(consent).toBeChecked();
+    expect(category).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('only reveals and sends the account email when contact is allowed', async () => {
     render(<FeedbackDialog {...baseProps} />);
 
