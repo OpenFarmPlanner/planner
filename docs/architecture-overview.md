@@ -373,17 +373,16 @@ Ctrl/⌘+Y or Ctrl/⌘+Shift+Z redoes it, a new step clears the redo branch, and
 move toolbar offers Undo (and Redo from tablet width). It never writes anything;
 Save, Cancel or leaving the draft ends the history. Text fields keep their own
 native undo.
-Without an open draft, Ctrl/⌘+Z in the Graphic workspace undoes the newest
-growing-area change this session has saved, through the same checked
-server-side revert as its Undo snackbar (`useCommittedGraphicUndo`): area
-removals and geometry changes or retirements, whose confirm responses name
-their `batch_id` (the geometry dialogs announce it with the
-`ofp:geometry-change-committed` window event). Only users who may revert
-history get it; a batch is reverted at most once, so the snackbar's Undo cannot
-repeat a shortcut undo; a conflict with later edits leaves the data unchanged,
-explains why and stops the session's remaining steps. Saved changes are never
-redone, and other saves (layout moves, plant placements and removals) are not
-offered, because their generic revert does not check later edits.
+Without an open draft, Ctrl/⌘+Z in Graphic undoes the newest checked change
+saved in this session through the same server operation as its Undo snackbar
+(`useCommittedGraphicUndo`). Area removals, geometry changes, retirements and
+removals of individual plants or positions return a `batch_id`. The geometry
+dialogs announce it with the `ofp:geometry-change-committed` window event.
+Project admins can undo each batch once. A later change that conflicts with
+the restoration leaves the data in place and clears the session's remaining
+undo steps. Plant removals restore the planned count and exact stem IDs and
+coordinates. Position-only removals restore the positions an existing plan
+was already counting. The batch also remains available in project history.
 A selection box picks areas the same way: the "Select with a box" canvas tool
 draws one box, and Shift+drag from empty canvas space does so without the tool
 (Shift on an area keeps its snapping meaning). Only fully contained footprints

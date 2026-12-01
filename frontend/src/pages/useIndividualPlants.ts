@@ -285,9 +285,9 @@ export function useIndividualPlants(
       const plan = plans.find(item => item.id === planId);
       return plan ? [{ plan, stemIds }] : [];
     });
-    if (!canEdit || saving.current || editor.draft || !targets.length || targets.length !== selection.length) return false;
+    if (!canEdit || saving.current || editor.draft || !targets.length || targets.length !== selection.length) return null;
     if (targets.some(({ plan, stemIds }) => !plan.updated_at || movingPlans.has(plan.id!)
-      || individualRemovalBlock(plan, stemIds.length, mode))) return false;
+      || individualRemovalBlock(plan, stemIds.length, mode))) return null;
     const ids = targets.map(({ plan }) => plan.id!);
     const generation = loadGeneration.current;
     setMoveFailure(null);
@@ -302,12 +302,12 @@ export function useIndividualPlants(
       setResult(value => value?.key === key && loadGeneration.current === generation ? {
         ...value, plans: value.plans.map(item => data.plans.find(saved => saved.id === item.id) ?? item),
       } : value);
-      return true;
+      return data.batch_id;
     } catch (error) {
-      if (loadGeneration.current !== generation) return false;
+      if (loadGeneration.current !== generation) return null;
       setMoveFailure({ scope, error: saveError(error) });
       if (isAxiosError(error) && error.response?.status === 409) setAttempt(value => value + 1);
-      return false;
+      return null;
     } finally {
       setMovingPlans(value => {
         const next = new Set(value);

@@ -26,6 +26,7 @@ import { normalizeAreaValue } from "../components/hierarchy/utils/hierarchyAreaP
 import { extractApiErrorMessage } from "../api/errors";
 import type { AreaRemovalReceipt, Bed, Field, PlantingPlan } from "../api/types";
 import { showGlobalSnackbar } from "../utils/globalSnackbar";
+import { DELETE_UNDO_DURATION_MS } from "../components/data-grid/DeleteUndoSnackbar";
 import { AreaRemovalDialog, type AreaRemovalRequest } from "../components/hierarchy/geometryChange/AreaRemovalDialog";
 import { GEOMETRY_CHANGE_COMMITTED_EVENT } from "../components/hierarchy/geometryChange/geometryChangeBridge";
 import { useCommittedGraphicUndo } from "./useCommittedGraphicUndo";
@@ -79,7 +80,7 @@ import { bedTaskDateBounds, orderBedTasks, summarizeBedTasks } from "../componen
 import { useAreaPlantingPlans, useBedTasks } from "../components/tasks/useBedTasks";
 import { isOpenTask } from "../components/tasks/taskBoard";
 import { readyForPlacement, useIndividualPlants, type IndividualPlacementAction, type PointToAdd } from "./useIndividualPlants";
-import { matchesPlacementParent, parcelMeters, planPlacementParent, roundStemInside, stemToCanvas, type PlacementDimensions, type PlacementParent } from "./individualPlantGeometry";
+import { matchesPlacementParent, parcelMeters, planPlacementParent, roundStemInside, stemToCanvas, type IndividualRemovalMode, type PlacementDimensions, type PlacementParent } from "./individualPlantGeometry";
 import { individualCropSpacings, individualPlacementPeriod, intersectsPlantingPeriod, type PlantingPeriod } from './individualPlantGeneration';
 import { snapIndividualStem, type PlantDistanceGuide, type PlantSnapResult } from './individualPlantSnapping';
 import { usePlacementCrops } from './usePlacementCrops';
@@ -351,7 +352,7 @@ export default function GraphicalFields({
   const clearAreaSelection = () => setAreaSelection({ scope: selectionScope, keys: [], mode: false });
   // Beds moved together in Edit graphic (#1779): a draft until Save writes them in one request.
   const moveSelection = useGraphicalMoveSelection();
-  // Ctrl/⌘+Z for saved growing-area changes of this Graphic session (#1780).
+  // Ctrl/⌘+Z for checked saved changes of this Graphic session (#1780).
   const committedUndo = useCommittedGraphicUndo(canRevertHistory);
   const [undoLocation, setUndoLocation] = useState(activeLocationId);
   if (undoLocation !== activeLocationId) {
@@ -1729,6 +1730,40 @@ export default function GraphicalFields({
     void hierarchy.fetchData({ showLoading: false });
     setLayoutAttempt(attempt => attempt + 1);
   };
+  const refreshPlantPlans = () => {
+    individualPlants.refresh();
+    locationPlans.refresh();
+    selectedPlans.refresh();
+  };
+  const showCommittedUndoOutcome = (outcome: Awaited<ReturnType<typeof committedUndo.revert>>) => {
+    if (outcome === 'busy') return;
+    showGlobalSnackbar({
+      severity: outcome === 'undone' ? 'success' : outcome === 'alreadyUndone' ? 'info' : 'error',
+      message: t(`fields:graphical.committedUndo.${outcome}`),
+    });
+  };
+  const finishPlantRemoval = useEventCallback((batchId: number, mode: IndividualRemovalMode, scope: string) => {
+    if (scope !== selectionScope) return;
+    objects.close();
+    clearPlantSelection();
+    locationPlans.refresh();
+    selectedPlans.refresh();
+    committedUndo.record(batchId);
+    showGlobalSnackbar({
+      severity: 'success',
+      message: t(mode === 'position'
+        ? 'fields:individualPlants.removal.savedPositions' : 'fields:individualPlants.removal.savedPlants'),
+      ...(canRevertHistory ? {
+        autoHideDuration: DELETE_UNDO_DURATION_MS,
+        actionLabel: t('common:actions.undo'),
+        onAction: async () => {
+          const outcome = await committedUndo.revert(batchId);
+          showCommittedUndoOutcome(outcome);
+          if (outcome !== 'busy') refreshPlantPlans();
+        },
+      } : {}),
+    });
+  });
   const finishAreaRemoval = (receipt: AreaRemovalReceipt) => {
     closeObjectOverlays();
     clearAreaSelection();
@@ -1756,7 +1791,7 @@ export default function GraphicalFields({
       } : {}),
     });
   };
-  // Without an open draft, Ctrl/⌘+Z undoes the newest saved growing-area change of this session
+  // Without an open draft, Ctrl/⌘+Z undoes the newest checked change of this session
   // through the checked revert (#1780); saved changes are never redone.
   useEffect(() => {
     if (!committedUndo.canUndo || activeDraft || moveSelection.selection || dimensionEdit || areaDraft || drawing
@@ -1770,11 +1805,9 @@ export default function GraphicalFields({
       event.preventDefault();
       void committedUndo.undoLast()?.then(outcome => {
         if (outcome === 'busy') return;
-        showGlobalSnackbar({
-          severity: outcome === 'undone' ? 'success' : outcome === 'alreadyUndone' ? 'info' : 'error',
-          message: t(`fields:graphical.committedUndo.${outcome}`),
-        });
+        showCommittedUndoOutcome(outcome);
         refreshAreas();
+        refreshPlantPlans();
       });
     };
     window.addEventListener('keydown', onKeyDown);
@@ -3552,10 +3585,8 @@ export default function GraphicalFields({
                         planId: group.plan.id!, stemIds: group.plants.map(plant => plant.stemId),
                       }));
                       setRemovingPlants([]);
-                      void individualPlants.removeSavedStems(selection, mode).then(removed => {
-                        if (!removed) return;
-                        objects.close();
-                        clearPlantSelection();
+                      void individualPlants.removeSavedStems(selection, mode).then(batchId => {
+                        if (batchId != null) finishPlantRemoval(batchId, mode, selectionScope);
                       });
                     }} />
                 )}

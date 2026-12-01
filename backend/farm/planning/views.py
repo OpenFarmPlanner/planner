@@ -717,9 +717,9 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
         """Remove selected saved plants, or only their positions, across plans as one batch."""
         payload = IndividualRemovalRequestSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
-        ids = remove_individual_stems(self, payload.validated_data, self.get_queryset())
-        plans = self.get_queryset().filter(pk__in=ids).order_by('pk')
-        return Response({'plans': self.get_serializer(plans, many=True).data})
+        batch = remove_individual_stems(self, payload.validated_data, self.get_queryset())
+        plans = self.get_queryset().filter(pk__in=batch.context['plans']).order_by('pk')
+        return Response({'batch_id': batch.pk, 'plans': self.get_serializer(plans, many=True).data})
 
     def _lock_plan(self, plan_id=None) -> PlantingPlan:
         return generics.get_object_or_404(

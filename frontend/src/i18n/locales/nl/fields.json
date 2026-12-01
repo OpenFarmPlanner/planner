@@ -413,6 +413,8 @@
     "positionedOfTotal": "{{positioned}} van {{total}} geplaatst",
     "canopyValue": "Geschatte kroondiameter: {{distance}} m",
     "removal": {
+      "savedPlants": "Individuele planten verwijderd.",
+      "savedPositions": "Plantposities verwijderd.",
       "title": "Plant verwijderen",
       "plant": "Plant verwijderen",
       "plantHint": "Het geplande aantal daalt van {{from}} naar {{to}}.",

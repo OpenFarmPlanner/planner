@@ -104,17 +104,17 @@ describe('useIndividualPlants plant removal (#1727)', () => {
 
   it('removes plants across plans in one batch with each plan version, or only their positions', async () => {
     listMock.mockResolvedValue({ results: [plan({ individual_count: 5 }), plan({ id: 8, updated_at: '2026-05-02T10:00:00Z' })] });
-    removeMock.mockImplementation(data => Promise.resolve({ data: { plans: data.plans.map(
+    removeMock.mockImplementation(data => Promise.resolve({ data: { batch_id: 21, plans: data.plans.map(
       (entry: { plan: number }) => plan({ id: entry.plan, individual_count: entry.plan === 7 ? 4 : null,
         individual_positions: [{ id: 'a', x_m: 1, y_m: 1 }] })) } }));
     const { result } = renderHook(() => useIndividualPlants(5, season, true));
     await waitFor(() => expect(result.current.plans).toHaveLength(2));
 
-    let removed = false;
+    let removed: number | null = null;
     await act(async () => {
       removed = await result.current.removeSavedStems([{ planId: 7, stemIds: ['b'] }, { planId: 8, stemIds: ['b'] }], 'plant');
     });
-    expect(removed).toBe(true);
+    expect(removed).toBe(21);
     expect(removeMock).toHaveBeenLastCalledWith({
       request_id: expect.any(String), mode: 'plant',
       plans: [
@@ -138,8 +138,8 @@ describe('useIndividualPlants plant removal (#1727)', () => {
     await waitFor(() => expect(result.current.plans).toHaveLength(3));
 
     await act(async () => {
-      expect(await result.current.removeSavedStems([{ planId: 9, stemIds: ['a'] }, { planId: 7, stemIds: ['a'] }], 'plant')).toBe(false);
-      expect(await result.current.removeSavedStems([{ planId: 9, stemIds: ['a'] }, { planId: 8, stemIds: ['a'] }], 'plant')).toBe(false);
+      expect(await result.current.removeSavedStems([{ planId: 9, stemIds: ['a'] }, { planId: 7, stemIds: ['a'] }], 'plant')).toBeNull();
+      expect(await result.current.removeSavedStems([{ planId: 9, stemIds: ['a'] }, { planId: 8, stemIds: ['a'] }], 'plant')).toBeNull();
     });
     expect(removeMock).not.toHaveBeenCalled();
   });

@@ -425,6 +425,8 @@
     "positionedOfTotal": "{{positioned}} di {{total}} posizionate",
     "canopyValue": "Diametro stimato della chioma: {{distance}} m",
     "removal": {
+      "savedPlants": "Piante singole rimosse.",
+      "savedPositions": "Posizioni delle piante rimosse.",
       "title": "Rimuovi pianta",
       "plant": "Rimuovi pianta",
       "plantHint": "Il numero previsto scende da {{from}} a {{to}}.",

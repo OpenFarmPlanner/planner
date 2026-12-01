@@ -5,6 +5,7 @@ export type GlobalSnackbarSeverity = 'success' | 'error' | 'info';
 export interface GlobalSnackbarDetail {
   message: string;
   severity?: GlobalSnackbarSeverity;
+  autoHideDuration?: number;
   actionLabel?: string;
   onAction?: () => void | Promise<void>;
 }

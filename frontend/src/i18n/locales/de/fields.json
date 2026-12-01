@@ -413,6 +413,8 @@
     "positionedOfTotal": "{{positioned}} von {{total}} positioniert",
     "canopyValue": "Kronendurchmesser (geschätzt): {{distance}} m",
     "removal": {
+      "savedPlants": "Einzelpflanzen entfernt.",
+      "savedPositions": "Pflanzenpositionen entfernt.",
       "title": "Pflanze entfernen",
       "plant": "Pflanze entfernen",
       "plantHint": "Die geplante Anzahl sinkt von {{from}} auf {{to}}.",

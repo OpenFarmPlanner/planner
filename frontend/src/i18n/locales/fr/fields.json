@@ -425,6 +425,8 @@
     "positionedOfTotal": "{{positioned}} sur {{total}} positionnés",
     "canopyValue": "Diamètre estimé du houppier : {{distance}} m",
     "removal": {
+      "savedPlants": "Plantes individuelles supprimées.",
+      "savedPositions": "Positions des plantes supprimées.",
       "title": "Supprimer le plant",
       "plant": "Supprimer le plant",
       "plantHint": "Le nombre prévu passe de {{from}} à {{to}}.",

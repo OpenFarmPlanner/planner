@@ -12,6 +12,7 @@ from farm.models import (
     Location,
     PlantingPlan,
     Project,
+    ProjectMembership,
     Season,
 )
 from farm.services.bed_capacity import calculate_bed_capacity
@@ -25,6 +26,7 @@ URL = '/openfarmplanner/api/planting-plans/'
 GEOMETRY_PREVIEW_URL = '/openfarmplanner/api/growing-area-geometry/preview/'
 GEOMETRY_CONFIRM_URL = '/openfarmplanner/api/growing-area-geometry/confirm/'
 CROP_URL = '/openfarmplanner/api/crops/'
+HISTORY_BATCH_URL = '/openfarmplanner/api/history/batch/'
 BOUGHT_IN = PlantingPlan.CULTIVATION_TYPE_PURCHASED_TRANSPLANT
 
 
@@ -154,6 +156,96 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
         self.assertEqual(again.status_code, 200, again.data)
         self.assertEqual(PlantingPlan.objects.get(pk=exact['id']).individual_count, 4)
         self.assertEqual(BatchOperation.objects.filter(request_id=request_id).count(), 1)
+
+    def test_checked_undo_restores_a_whole_removal_and_cannot_replay_it(self):
+        exact = self.create_plan(individual_count=5).json()
+        derived = self.create_plan(individual_positions=[
+            {'x_m': 5, 'y_m': 1}, {'x_m': 6, 'y_m': 2}, {'x_m': 7, 'y_m': 3},
+        ]).json()
+        request_id = str(uuid4())
+        selected = [
+            (exact, [exact['individual_positions'][0]['id']]),
+            (derived, [derived['individual_positions'][index]['id'] for index in (0, 2)]),
+        ]
+        removal = self.removal(selected, request_id=request_id)
+        self.assertEqual(removal.status_code, 200, removal.data)
+        receipt = removal.json()
+        undo_url = f"{HISTORY_BATCH_URL}{receipt['batch_id']}/revert/"
+        batch = BatchOperation.objects.get(pk=receipt['batch_id'])
+        self.assertEqual(batch.context['_before'][str(derived['id'])]['removed'], [
+            [0, derived['individual_positions'][0]], [2, derived['individual_positions'][2]],
+        ])
+        self.assertEqual(self.client.post(undo_url).status_code, 200)
+        for previous, removed in zip((exact, derived), receipt['plans'], strict=True):
+            stored = self.client.get(f"{URL}{previous['id']}/").json()
+            for field in (
+                'individual_count', 'plants_count', 'pending_plants_count', 'individual_positions',
+            ):
+                self.assertEqual(stored[field], previous[field])
+            self.assertNotEqual(stored['updated_at'], removed['updated_at'])
+
+        repeat = self.client.post(undo_url)
+        self.assertEqual(repeat.status_code, 409)
+        self.assertEqual(repeat.data['code'], 'individual_removal_undo_done')
+        replay = self.removal(selected, request_id=request_id)
+        self.assertEqual(replay.status_code, 200, replay.data)
+        self.assertEqual(replay.json()['batch_id'], receipt['batch_id'])
+        self.assertEqual(
+            replay.json()['plans'][0]['individual_positions'], exact['individual_positions'],
+        )
+        undo = BatchOperation.objects.get(operation_type=BatchOperation.TYPE_REVERTED)
+        self.assertEqual(self.client.post(f"{HISTORY_BATCH_URL}{undo.pk}/revert/").status_code, 422)
+
+    def test_undo_position_removal_checks_permission_and_later_edits_for_the_whole_batch(self):
+        first = self.create_plan(individual_count=5).json()
+        second = self.create_plan().json()
+        selection = [(plan, [plan['individual_positions'][0]['id']]) for plan in (first, second)]
+        receipt = self.removal(selection, mode='position').json()
+        undo_url = f"{HISTORY_BATCH_URL}{receipt['batch_id']}/revert/"
+        membership = ProjectMembership.objects.filter(project=self.project, user=self.user)
+        membership.update(role=ProjectMembership.ROLE_MEMBER)
+        self.assertEqual(self.client.post(undo_url).status_code, 403)
+        membership.update(role=ProjectMembership.ROLE_ADMIN)
+
+        update = self.client.patch(
+            f"{URL}{second['id']}/", {'notes': 'A later edit'}, format='json',
+        )
+        self.assertEqual(update.status_code, 200, update.data)
+        response = self.client.post(undo_url)
+        self.assertEqual(response.status_code, 409, response.data)
+        self.assertEqual(response.data['code'], 'individual_removal_undo_changed')
+        self.assertEqual(
+            self.client.get(f"{URL}{first['id']}/").json()['individual_positions'],
+            receipt['plans'][0]['individual_positions'],
+        )
+        self.assertEqual(self.client.get(f"{URL}{second['id']}/").json()['notes'], 'A later edit')
+
+    def test_older_removal_uses_its_plan_revisions_to_restore_positions(self):
+        plan = self.create_plan().json()
+        selected = [(plan, [plan['individual_positions'][0]['id']])]
+        receipt = self.removal(selected, mode='position').json()
+        batch = BatchOperation.objects.get(pk=receipt['batch_id'])
+        batch.context.pop('_before')
+        batch.context.pop('_versions')
+        batch.save(update_fields=['context'])
+
+        response = self.client.post(f"{HISTORY_BATCH_URL}{batch.pk}/revert/")
+        self.assertEqual(response.status_code, 200, response.data)
+        stored = self.client.get(f"{URL}{plan['id']}/").json()
+        self.assertEqual(stored['individual_positions'], plan['individual_positions'])
+        self.assertIsNone(stored['individual_count'])
+
+    def test_undo_rejects_restoring_a_position_outside_new_measurements(self):
+        plan = self.create_plan().json()
+        selected = [(plan, [plan['individual_positions'][1]['id']])]
+        receipt = self.removal(selected, mode='position').json()
+        self.confirm_geometry(self.correct_geometry('field', self.field, length_m=6))
+
+        response = self.client.post(f"{HISTORY_BATCH_URL}{receipt['batch_id']}/revert/")
+        self.assertEqual(response.status_code, 409, response.data)
+        self.assertEqual(response.data['code'], 'individual_removal_undo_changed')
+        stored = self.client.get(f"{URL}{plan['id']}/").json()
+        self.assertEqual(stored['individual_positions'], plan['individual_positions'][:1])
 
     def test_removing_only_positions_keeps_the_planned_plants_pending(self):
         plan = self.create_plan().json()
