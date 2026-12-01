@@ -35,6 +35,21 @@ describe('aggregateDenseStems', () => {
   });
 });
 
+describe('aggregateDenseStems options', () => {
+  it('aggregates small or sparse plans when the minimum and spacing limit are relaxed', () => {
+    const few = grid(1, 3, 10);
+    expect(aggregateDenseStems(few, toCanvas, 1, keepNone).size).toBe(0);
+    expect(aggregateDenseStems(few, toCanvas, 1, keepNone, { minimum: 2, maximumSpacing: Infinity }).size).toBe(1);
+  });
+
+  it('aggregates a plan with a selected plant unless the selection is preserved', () => {
+    const selected = grid(1, 40, 1);
+    selected[3] = { ...selected[3], selected: true };
+    expect(aggregateDenseStems(selected, toCanvas, 1, keepNone, { preserveSelection: false }).size).toBe(1);
+    expect(aggregateDenseStems(selected, toCanvas, 1, keepNone, { preserveSelection: true }).size).toBe(0);
+  });
+});
+
 describe('aggregateZoomTarget', () => {
   it('gives a straight row some extent across, centred on it, and leaves an area alone', () => {
     expect(aggregateZoomTarget({ x: 10, y: 20, width: 40, height: 0 })).toEqual({ x: 10, y: 15, width: 40, height: 10 });
