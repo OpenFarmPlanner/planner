@@ -873,10 +873,10 @@ test.describe('location spacing in a touch-capable browser', () => {
         await expect(spacingButton).toBeFocused();
         await locationTarget.focus();
         await expect(locationTarget).toBeFocused();
+        const locationKey = await locationTarget.getAttribute('data-graphical-object-target');
         await page.keyboard.press('Alt+k');
         await expect(page.getByRole('textbox', { name: 'Aktionssuche' })).toBeFocused();
-        const focusReturn = await locationTarget.evaluateHandle(target => {
-          const objectKey = target.getAttribute('data-graphical-object-target');
+        const focusReturn = await page.evaluateHandle(objectKey => {
           let returned = false;
           let recaptured = false;
           const trackFocus = (event: FocusEvent) => {
@@ -889,7 +889,7 @@ test.describe('location spacing in a touch-capable browser', () => {
             document.removeEventListener('focusin', trackFocus);
             return { returned, recaptured };
           };
-        });
+        }, locationKey);
         await page.keyboard.press('Escape');
         await expect(locationTarget).toBeFocused();
         expect(await focusReturn.evaluate(stopTracking => stopTracking())).toEqual({ returned: true, recaptured: false });
