@@ -53,6 +53,37 @@ describe('useIndividualPlants position drafts', () => {
     expect(result.current.editor.draft).toBeNull();
   });
 
+  it.each(['placement', 'removal'])('keeps a confirmed %s through an older list reload', async action => {
+    const original = plan();
+    const [first, second] = original.individual_positions!;
+    const saved = plan({ updated_at: '2026-05-01T10:05:00Z', individual_positions: action === 'placement'
+      ? [{ ...first, x_m: 2, y_m: 4 }, second] : [first] });
+    let finishReload: () => void = () => undefined;
+    listMock.mockResolvedValueOnce({ results: [original] }).mockReturnValueOnce(new Promise(resolve => {
+      finishReload = () => resolve({ results: [original] });
+    })).mockResolvedValue({ results: [saved] });
+    const { result } = renderHook(() => useIndividualPlants(5, season, true));
+    await waitFor(() => expect(result.current.plans).toEqual([original]));
+
+    act(() => result.current.refresh());
+    await waitFor(() => expect(listMock).toHaveBeenCalledTimes(2));
+    if (action === 'placement') {
+      saveMock.mockResolvedValueOnce({ data: saved });
+      act(() => result.current.startDraft({ kind: 'field', id: 11 }, original));
+      act(() => result.current.changeStem('a', { x_m: 2, y_m: 4 }));
+      await act(async () => { await result.current.save(); });
+    } else {
+      removeMock.mockResolvedValueOnce({ data: { batch_id: 21, plans: [saved] } });
+      await act(async () => {
+        expect(await result.current.removeSavedStems([{ planId: 7, stemIds: ['b'] }], 'position')).toBe(21);
+      });
+    }
+    expect(result.current.plans).toEqual([saved]);
+    await act(async () => { finishReload(); });
+    await waitFor(() => expect(listMock).toHaveBeenCalledTimes(3));
+    expect(result.current.plans).toEqual([saved]);
+  });
+
   it('preserves the draft when the stored plan has changed elsewhere', async () => {
     listMock.mockResolvedValue({ results: [plan()] });
     saveMock.mockRejectedValueOnce(conflict());

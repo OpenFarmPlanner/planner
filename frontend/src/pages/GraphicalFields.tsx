@@ -404,7 +404,7 @@ export default function GraphicalFields({
   // Ctrl/⌘+Z for checked saved changes of this Graphic session (#1780).
   const committedUndo = useCommittedGraphicUndo(canRevertHistory);
   const resetCommittedHistory = committedUndo.reset;
-  useEffect(() => { queueMicrotask(resetCommittedHistory); }, [activeLocationId, resetCommittedHistory]);
+  useEffect(() => { queueMicrotask(resetCommittedHistory); }, [selectionScope, resetCommittedHistory]);
   useEffect(() => {
     const onCommitted = (event: Event) => committedUndo.record((event as CustomEvent<{ batchId: number }>).detail.batchId);
     window.addEventListener(GEOMETRY_CHANGE_COMMITTED_EVENT, onCommitted);
@@ -621,6 +621,11 @@ export default function GraphicalFields({
   const resetTransientInteractionState = useEventCallback((): void => {
     moveDrag.current = null;
     moveKeys.current = null;
+    stemMoveKeys.current = null;
+    setStemKeyPreview(null);
+    setDraggedStem(null);
+    layoutMoveKeys.current.clear();
+    cropLayout.cancelGesture();
     areaDrag.cancel();
     setMoveOverlapping(false);
     setActiveGuides([]);
@@ -874,6 +879,12 @@ export default function GraphicalFields({
     activeDraft && activeLayout && stemMoveContext
       ? proposeStemMove(activeDraft.stems, keys, activeDraft.parent, stemMoveContext, delta, activeLayout.rotation) : null
   );
+  const finishCheckedPlantMove = useEventCallback((batchId: number | null, scope: string) => {
+    if (batchId === null || scope !== selectionScope) return;
+    committedUndo.record(batchId, true);
+    locationPlans.invalidate();
+    selectedPlans.refresh();
+  });
   const finishStemTranslation = useEventCallback((proposal: StemMoveProposal | null) => {
     if (!proposal) return;
     if ('error' in proposal) {
@@ -886,12 +897,7 @@ export default function GraphicalFields({
       individualPlants.changeStems(changes);
       return;
     }
-    void pending.then(batchId => {
-      if (batchId === null) return;
-      committedUndo.record(batchId, true);
-      locationPlans.invalidate();
-      selectedPlans.refresh();
-    });
+    void pending.then(batchId => finishCheckedPlantMove(batchId, selectionScope));
   });
   const planStemDrag = (key: string, point: Point) => {
     const stem = activeDraft?.stems.find(candidate => candidate.key === key);
@@ -1902,8 +1908,7 @@ export default function GraphicalFields({
   });
   const finishCropLayoutChange = (batchId: number | null, message: string, automatic = false) => {
     if (automatic) {
-      if (batchId !== null) committedUndo.record(batchId, true);
-      refreshPlantPlans();
+      finishCheckedPlantMove(batchId, selectionScope);
       return;
     }
     if (batchId !== null) finishPlantBatch(batchId, message, selectionScope);
