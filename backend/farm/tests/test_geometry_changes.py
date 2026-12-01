@@ -414,6 +414,11 @@ class RetirementTest(GeometryChangeTestCase):
 
     def test_a_later_scheduled_version_blocks_retirement(self):
         self.confirm(self.preview(width_m=1.5))
+        # The first record is observed on the test day; in December the earlier season would start
+        # on that day and the retirement would precede the record instead of a later version.
+        Version.objects.filter(bed=self.bed, origin=Version.ORIGIN_LEGACY_OBSERVATION).update(
+            effective_from=date(NEXT_YEAR - 2, 1, 1),
+        )
         earlier = Season.objects.create(
             project=self.project, start_date=date(NEXT_YEAR - 1, 12, 1),
             end_date=date(NEXT_YEAR - 1, 12, 31),
