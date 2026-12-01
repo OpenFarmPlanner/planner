@@ -256,6 +256,10 @@ selects its bed as before and opens the same kind of toolbar for the layout
 (`GraphicalCropLayoutToolbar`, `useCropLayoutEdit`): length, width and offsets
 in the bed with a live draft and row preview, Save, Cancel and *Remove
 placement*, which keeps the plan's area and rows; the server regenerates rows.
+The layout draft has the same local undo history (#1780): a whole drag or resize
+with the handles and each field's typed value are one step each, Ctrl/⌘+Z,
+Ctrl/⌘+Y or Ctrl/⌘+Shift+Z and the toolbar's Undo/Redo step through them, and
+Escape drops the values with their history.
 At low zoom, twelve or more genuine plants of one plan that would sit closer than
 about 6 screen pixels apart are drawn as one marker with their count (#1582);
 clicking it zooms to them. A plan being edited, dragged, saved or with a selected

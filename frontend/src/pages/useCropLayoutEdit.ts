@@ -1,10 +1,13 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { plantingPlanAPI } from '../api/api';
 import { extractApiErrorMessage } from '../api/errors';
 import type { PlantingPlan } from '../api/types';
 import { showGlobalSnackbar } from '../utils/globalSnackbar';
 import { useTranslation } from '../i18n';
 import { generateRows, layoutRect } from '../planting-plans/plantLayouts';
+import {
+  emptyDraftHistory, recordDraftStep, redoDraftStep, undoDraftStep, type DraftHistory,
+} from './draftHistory';
 
 /** A layout rectangle in metres in the bed frame; null while an input does not parse. */
 export interface CropLayoutValues {
@@ -23,6 +26,8 @@ export interface CropLayoutEdit {
   values: CropLayoutValues;
   /** A deliberate command, not a selection, moves the focus to the inputs. */
   focusInputs: boolean;
+  /** Undo and redo of the draft (#1780): one step per drag, resize or field's typed value. */
+  history?: DraftHistory<CropLayoutValues>;
 }
 
 /** Rounding slack when a layout ends exactly at the bed edge, as on the server. */
@@ -65,6 +70,10 @@ export function useCropLayoutEdit(onSaved: () => void) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // A typed value is one step until its input loses the focus; a gesture is one step from start to end.
+  const typing = useRef(false);
+  const gestureStart = useRef<CropLayoutValues | null>(null);
+
   const start = (plan: PlantingPlan & { id: number }, bed: { widthM: number; lengthM: number },
     locationId: number, focusInputs = false) => {
     if (!plan.layout) return;
@@ -74,17 +83,49 @@ export function useCropLayoutEdit(onSaved: () => void) {
     }
     const rect = layoutRect(plan.layout);
     const original = { xM: rect.x, yM: rect.y, widthM: rect.width, lengthM: rect.height };
+    typing.current = false;
     setError(null);
     setEdit({ plan, name: plan.crop_name ?? '', locationId, bed, original, values: original, focusInputs });
   };
-  const change = (values: CropLayoutValues) => setEdit(current => current && { ...current, values });
+  const withStep = (current: CropLayoutEdit, before: CropLayoutValues, values: CropLayoutValues): CropLayoutEdit => (
+    sameValues(before, values) ? { ...current, values }
+      : { ...current, values, history: recordDraftStep(current.history ?? emptyDraftHistory(), before) });
+  /** A value typed in the toolbar. */
+  const change = (values: CropLayoutValues) => {
+    const startsStep = !typing.current;
+    typing.current = true;
+    setEdit(current => current && (startsStep ? withStep(current, current.values, values) : { ...current, values }));
+  };
+  const endTyping = () => { typing.current = false; };
+  const beginGesture = () => {
+    typing.current = false;
+    gestureStart.current = edit?.values ?? null;
+  };
+  /** A drag or resize on the canvas, recorded as one step when it ends. */
+  const changeByGesture = (values: CropLayoutValues) => setEdit(current => current && { ...current, values });
+  const endGesture = () => {
+    const before = gestureStart.current;
+    gestureStart.current = null;
+    if (before) setEdit(current => current && withStep({ ...current, values: before }, before, current.values));
+  };
+  const step = (direction: 'undo' | 'redo') => {
+    typing.current = false;
+    setEdit(current => {
+      if (!current) return current;
+      const history = current.history ?? emptyDraftHistory<CropLayoutValues>();
+      const result = direction === 'undo' ? undoDraftStep(history, current.values) : redoDraftStep(history, current.values);
+      return result ? { ...current, values: result.value, history: result.history } : current;
+    });
+  };
   const close = () => {
+    typing.current = false;
     setEdit(null);
     setError(null);
   };
-  /** Escape first drops unsaved values, then closes. */
+  /** Escape first drops unsaved values and their history, then closes. */
   const escape = () => {
-    if (edit && cropLayoutChanged(edit)) change(edit.original);
+    typing.current = false;
+    if (edit && cropLayoutChanged(edit)) setEdit({ ...edit, values: edit.original, history: undefined });
     else close();
   };
   const problem = (() => {
@@ -123,5 +164,9 @@ export function useCropLayoutEdit(onSaved: () => void) {
   const remove = () => (edit
     ? write(null, t('fields:graphical.cropLayout.removed', { name: edit.name })) : Promise.resolve());
 
-  return { edit, saving, error, problem, start, change, close, escape, save, remove };
+  return {
+    edit, saving, error, problem, start, change, endTyping, beginGesture, changeByGesture, endGesture, close, escape,
+    save, remove, undo: () => step('undo'), redo: () => step('redo'),
+    canUndo: Boolean(edit?.history?.past.length), canRedo: Boolean(edit?.history?.future.length),
+  };
 }

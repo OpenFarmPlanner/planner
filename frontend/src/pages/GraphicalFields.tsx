@@ -803,7 +803,7 @@ export default function GraphicalFields({
   // Ctrl/⌘+Z and Ctrl/⌘+Y or Ctrl/⌘+Shift+Z step through the position draft's placements,
   // moves and removals (#1780); the move and size drafts handle their own steps.
   useEffect(() => {
-    if (!activeDraft || moveSelection.selection || dimensionEdit) return;
+    if (!activeDraft || moveSelection.selection || dimensionEdit || cropLayout.edit) return;
     const onKeyDown = (event: KeyboardEvent) => {
       const shortcut = undoRedoShortcut(event);
       const target = event.target instanceof Element ? event.target : document.activeElement;
@@ -1710,6 +1710,20 @@ export default function GraphicalFields({
         });
         refreshAreas();
       });
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
+  // Ctrl/⌘+Z and Ctrl/⌘+Y or Ctrl/⌘+Shift+Z step through the open crop-layout draft (#1780).
+  useEffect(() => {
+    if (!cropLayout.edit) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      const shortcut = undoRedoShortcut(event);
+      const target = event.target instanceof Element ? event.target : document.activeElement;
+      if (!shortcut || event.defaultPrevented || isTypingInEditableElement(target)
+        || target?.closest('[role="menu"], [role="listbox"], [aria-modal="true"]')) return;
+      event.preventDefault();
+      if (!cropLayout.saving) cropLayout[shortcut]();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -2964,7 +2978,9 @@ export default function GraphicalFields({
                   {cropLayout.edit?.locationId === locationId && !dimensionEdit && (
                     <GraphicalCropLayoutToolbar ref={contextToolbarRef} key={`crop-layout-${cropLayout.edit.plan.id}`}
                       edit={cropLayout.edit} saving={cropLayout.saving} error={cropLayout.error}
-                      problem={cropLayout.problem} onChange={cropLayout.change}
+                      problem={cropLayout.problem} onChange={cropLayout.change} onInputsBlur={cropLayout.endTyping}
+                      history={{ canUndo: cropLayout.canUndo, canRedo: cropLayout.canRedo,
+                        onUndo: cropLayout.undo, onRedo: cropLayout.redo }}
                       onSave={() => { void cropLayout.save(); }} onRemove={() => { void cropLayout.remove(); }}
                       onCancel={cropLayout.close} onEscape={cropLayout.escape} />
                   )}
@@ -3215,9 +3231,10 @@ export default function GraphicalFields({
                                         }}
                                         objectKey={displayMode === 'areas' ? graphicalObjectKey('bed', bedVm.id) : undefined}
                                         coarse={coarsePointer}
-                                        onDraft={cropLayout.saving ? undefined : rect => cropLayout.change({
+                                        onDraft={cropLayout.saving ? undefined : rect => cropLayout.changeByGesture({
                                           xM: rect.x, yM: rect.y, widthM: rect.width, lengthM: rect.height,
-                                        })} />
+                                        })}
+                                        onGesture={phase => (phase === 'start' ? cropLayout.beginGesture() : cropLayout.endGesture())} />
                                     )}
                                     {visibility.showBedLabels && <GraphicalBedLabels bed={bedVm} scale={viewport.scale}
                                       mode={shownMode} detailedArea={visibility.showDetailedBedLabels}
