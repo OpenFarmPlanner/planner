@@ -256,6 +256,8 @@ export default function GraphicalFields({
   const [areaDraft, setAreaDraft] = useState<AreaDraft | null>(null);
   // The length and width of an existing area being edited (#1636), previewed until saved.
   const [dimensionEdit, setDimensionEdit] = useState<DimensionEdit | null>(null);
+  const typingStep = useRef(false);
+  const resizeStart = useRef<DimensionSnapshot | null>(null);
   // Drawing a parcel or bed (#1635): a rectangle between two corners opens the draft form.
   const [drawing, setDrawing] = useState<{
     kind: AreaDraft['kind']; locationId: number; parentId: number; start: Point | null; current: Point | null;
@@ -1302,6 +1304,7 @@ export default function GraphicalFields({
     setAreaDraft(null);
     setDrawing(null);
     setDimensionError(null);
+    typingStep.current = false;
     setDimensionEdit({
       kind, id, locationId: activeLocationId, name: area.name, original, ...original, focusInputs,
       ...(kind === 'bed' ? { runsAcross: Boolean(layoutsByBed[id]?.runs_across_parcel) } : {}),
@@ -1313,8 +1316,10 @@ export default function GraphicalFields({
   };
   /** Escape first drops unsaved measurements, then clears the selection. */
   const escapeDimensionEdit = () => {
-    if (dimensionEdit && dimensionEditChanged(dimensionEdit)) setDimensionEdit(revertedDimensionEdit(dimensionEdit));
-    else cancelDimensionEdit();
+    if (dimensionEdit && dimensionEditChanged(dimensionEdit)) {
+      typingStep.current = false;
+      setDimensionEdit(revertedDimensionEdit(dimensionEdit));
+    } else cancelDimensionEdit();
   };
   // Leaving Edit graphic clears an unchanged selection; unsaved measurements stay until saved or cancelled.
   const [dimensionMode, setDimensionMode] = useState(interactionMode);
@@ -1566,8 +1571,6 @@ export default function GraphicalFields({
   const focusCreationParent = (kind: AreaDraft['kind'], parentId: number) =>
     focusAreaTarget(graphicalObjectKey(kind === 'field' ? 'location' : 'field', parentId));
   // Undo and redo of the unsaved measurements (#1780): a resize or a typing burst is one step.
-  const typingStep = useRef(false);
-  const resizeStart = useRef<DimensionSnapshot | null>(null);
   const stepDimension = (direction: 'undo' | 'redo') => {
     typingStep.current = false;
     setDimensionEdit(edit => edit && (stepDimensionEdit(edit, direction) ?? edit));
