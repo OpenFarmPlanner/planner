@@ -45,7 +45,7 @@ export function GeometryChangeDialog({ request, onDone }: {
   request: GeometryPreviewRequired;
   onDone: (confirmed: boolean) => void;
 }) {
-  const { t, i18n } = useTranslation(['hierarchy', 'common']);
+  const { t, i18n } = useTranslation(['hierarchy', 'common', 'fields']);
   const language = i18n.resolvedLanguage ?? i18n.language;
   const locale = resolveLocaleFromLanguage(language);
   const canChangeFromSeason = Boolean(
@@ -78,11 +78,13 @@ export function GeometryChangeDialog({ request, onDone }: {
     date: typeof item.effective_from === 'string' ? date(item.effective_from) : '',
     defaultValue: t('hierarchy:geometryChange.findings.fallback'),
   }), [date, number, t]);
-  const errorMessage = useCallback((code: string | null) => code === 'graphic_position_locked'
-    ? t('fields:graphical.positionLock.blocked')
-    : t(`hierarchy:geometryChange.errors.${code ?? 'generic'}`, {
+  const errorMessage = useCallback((code: string | null) => {
+    if (code === 'graphic_position_locked') return t('fields:graphical.positionLock.blocked');
+    if (code === 'graphic_descendant_position_locked') return t('fields:graphical.positionLock.descendantsBlocked');
+    return t(`hierarchy:geometryChange.errors.${code ?? 'generic'}`, {
       defaultValue: t('hierarchy:geometryChange.errors.generic'),
-    }), [t]);
+    });
+  }, [t]);
 
   const fetchPreview = useCallback(async (nextAction: GeometryChangeAction) => {
     const id = ++loadId.current;
