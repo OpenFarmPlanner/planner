@@ -497,6 +497,7 @@
     "suggestedSeason": "Möglich ab Saison {{season}} ({{date}}).",
     "useSuggestedSeason": "Saison {{season}} wählen",
     "findings": {
+      "geometry_retirement_recorded_use": "Erfasster Anbau reicht in diese Saison oder darüber hinaus.",
       "geometry_retirement_plans_one": "{{formatted}} Anbauplan reicht in diese Saison oder später. Verschiebe oder lösche ihn zuerst.",
       "geometry_retirement_plans_other": "{{formatted}} Anbaupläne reichen in diese Saison oder später. Verschiebe oder lösche sie zuerst.",
       "geometry_retirement_later_versions": "Ab {{date}} sind bereits weitere Maße erfasst. Wähle eine spätere Saison.",

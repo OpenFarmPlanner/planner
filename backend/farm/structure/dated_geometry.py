@@ -150,7 +150,7 @@ def guard_geometry_update(
     """
     kind = area_kind(instance)
     as_of, season = request_view_date(request)
-    versions = GrowingAreaGeometryVersion.objects.filter(**{f'{kind}_id': instance.pk})
+    versions = GrowingAreaGeometryVersion.objects.applicable().filter(**{f'{kind}_id': instance.pk})
     target = (
         versions.filter(effective_from__lte=as_of).order_by('-effective_from', '-pk').first()
         or mirror_version(kind, instance.pk)
@@ -217,7 +217,7 @@ def guard_area_deletion(request: Any, instance: Model) -> None:
     if not area_is_used(request.active_project, kind, instance.pk):
         return
     _as_of, season = request_view_date(request)
-    versions = GrowingAreaGeometryVersion.objects.filter(**{f'{kind}_id': instance.pk})
+    versions = GrowingAreaGeometryVersion.objects.applicable().filter(**{f'{kind}_id': instance.pk})
     start = season.start_date if season else None
     target = (
         versions.filter(effective_from__lte=start).order_by('-effective_from', '-pk').first()

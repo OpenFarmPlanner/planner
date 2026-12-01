@@ -118,9 +118,11 @@ erDiagram
   [`archive/FIELD_BED_AREA_IMPLEMENTATION.md`](./archive/FIELD_BED_AREA_IMPLEMENTATION.md)
   for the historical rationale and the intended future geometry extension
 - `GrowingAreaGeometryVersion` is the dated physical timeline of a location,
-  parcel or bed (#1634): one sparse row per identity and `effective_from`, with
-  the interval's parent, recorded measurements, measurement basis, state and
-  origin. The present measurement fields on `Location`/`Field`/`Bed` stay a
+  parcel or bed (#1634). Each identity has at most one applicable row per
+  `effective_from` date, with the interval's parent, measurements, basis,
+  state and origin. Superseded setup rows preserve their original date and
+  measurements outside the applicable timeline. Checked Undo reactivates them.
+  The present measurement fields on `Location`/`Field`/`Bed` stay a
   compatibility mirror. Dated reads go through `resolve_geometry` and
   `/api/growing-area-geometry/`. Contract, migration and enabled operations:
   [growing-area-geometry-history.md](./growing-area-geometry-history.md#implementation-status)

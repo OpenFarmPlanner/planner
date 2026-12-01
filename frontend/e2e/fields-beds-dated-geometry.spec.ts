@@ -62,17 +62,17 @@ test('a physical change from a later season keeps the earlier season unchanged',
   expect(saved.width_m).toBe(1);
 });
 
-test('deleting a used bed offers retiring it from the selected season instead', async ({ page, request }) => {
+test('a late observation does not block removing a used bed from the selected season', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, 'fields-beds-dated-geometry-retire', { loginAsAdmin: true });
   await page.goto('/app/fields-beds');
   await page.waitForLoadState('networkidle');
   const year = new Date().getFullYear();
+  const previous = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+    start_date: `${year - 1}-01-01`, end_date: `${year - 1}-12-31`,
+  });
   const current = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
     start_date: `${year}-01-01`, end_date: `${year}-12-31`,
-  });
-  const later = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
-    start_date: `${year + 1}-01-01`, end_date: `${year + 1}-12-31`,
   });
   const locations = await apiRequest<{ results: Array<{ id: number }> }>(page, 'GET', '/locations/');
   const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
@@ -81,20 +81,24 @@ test('deleting a used bed offers retiring it from the selected season instead', 
   const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
     name: BED, field: field.id, length_m: 10, width_m: 1,
   });
-  await apiRequest(page, 'POST', '/planting-plans/', { bed: bed.id, season: current.id });
+  const plan = await apiRequest<{ id: number }>(page, 'POST', '/planting-plans/', {
+    bed: bed.id, season: previous.id,
+  });
 
-  await selectSeason(page, later.id);
+  await selectSeason(page, current.id);
   const row = page.locator(`[role="row"][data-id="${bed.id}"]`);
   await row.click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Löschen', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: `„${BED}“ stilllegen?` });
-  await expect(dialog).toContainText(`Stilllegen ab Saison ${year + 1}`);
+  await expect(dialog).toContainText(`Stilllegen ab Saison ${year}`);
   await dialog.getByRole('button', { name: 'Stilllegen', exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(bedCell(page, 'area_sqm')).toContainText('Stillgelegt');
 
-  await selectSeason(page, current.id);
+  await selectSeason(page, previous.id);
   await expect(bedCell(page, 'area_sqm')).toContainText('10');
   const saved = await apiRequest<{ id: number }>(page, 'GET', `/beds/${bed.id}/`);
   expect(saved.id).toBe(bed.id);
+  const retained = await apiRequest<{ bed: number }>(page, 'GET', `/planting-plans/${plan.id}/`);
+  expect(retained.bed).toBe(bed.id);
 });

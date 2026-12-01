@@ -524,6 +524,7 @@
     "suggestedSeason": "Possibile dalla stagione {{season}} ({{date}}).",
     "useSuggestedSeason": "Scegli la stagione {{season}}",
     "findings": {
+      "geometry_retirement_recorded_use": "Ci sono lavori registrati in questa stagione o in una successiva.",
       "geometry_retirement_plans_one": "{{formatted}} serie arriva in questa stagione o oltre. Spostala o eliminala prima.",
       "geometry_retirement_plans_many": "{{formatted}} serie arrivano in questa stagione o oltre. Spostale o eliminale prima.",
       "geometry_retirement_plans_other": "{{formatted}} serie arrivano in questa stagione o oltre. Spostale o eliminale prima.",

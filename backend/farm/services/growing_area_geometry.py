@@ -248,6 +248,8 @@ def _resolve_one(
     current = None
     upcoming = None
     for version in versions:  # ordered by effective_from
+        if version.superseded:
+            continue
         if version.effective_from <= as_of:
             current = version
         else:
@@ -427,14 +429,25 @@ class AreaTimeline:
 
 
 def _timeline_slices(versions: list[GrowingAreaGeometryVersion]) -> list[AreaSlice]:
-    first = versions[0]
+    applicable = [version for version in versions if not version.superseded]
+    if not applicable:
+        return []
+    first = applicable[0]
     # Before an area's first observation its recorded size is unknown. Capacity
     # keeps using that observation there, as every check did before the
     # timeline existed; the dated reads still report those dates as unknown.
-    before = first.confirmed_area_sqm if first.origin == Version.ORIGIN_LEGACY_OBSERVATION else None
+    observation = next(
+        (
+            version for version in versions
+            if version.origin == Version.ORIGIN_LEGACY_OBSERVATION
+            and (version is first or version.superseded)
+        ),
+        None,
+    )
+    before = observation.confirmed_area_sqm if observation else None
     slices = [AreaSlice(None, first.effective_from - timedelta(days=1), before)]
-    for index, version in enumerate(versions):
-        following = versions[index + 1] if index + 1 < len(versions) else None
+    for index, version in enumerate(applicable):
+        following = applicable[index + 1] if index + 1 < len(applicable) else None
         area = version.confirmed_area_sqm if version.state == Version.STATE_ACTIVE else None
         end = following.effective_from - timedelta(days=1) if following else None
         slices.append(AreaSlice(version.effective_from, end, area))
@@ -493,7 +506,10 @@ class AvailabilityIndex:
         if key not in self._timelines:
             return False
         versions = self._timelines[key]
-        in_effect = [version for version in versions if version.effective_from <= day]
+        in_effect = [
+            version for version in versions
+            if not version.superseded and version.effective_from <= day
+        ]
         if in_effect:
             current = in_effect[-1]
             if current.state != Version.STATE_ACTIVE:
@@ -516,7 +532,7 @@ class AvailabilityIndex:
         """
         in_effect = [
             version for version in self._timelines.get((kind, area_id), [])
-            if version.effective_from <= day
+            if not version.superseded and version.effective_from <= day
         ]
         if not in_effect or in_effect[-1].state != Version.STATE_ACTIVE:
             return None
@@ -545,7 +561,7 @@ def area_timeline(
 ) -> list[GrowingAreaGeometryVersion]:
     """Return one area's versions in chronological order, bounded by ``limit``."""
     return list(
-        Version.objects.filter(project=project, **{f'{kind}_id': area_id})
+        Version.objects.applicable().filter(project=project, **{f'{kind}_id': area_id})
         .select_related('original_season')
         .order_by('effective_from', 'pk')[:limit]
     )
@@ -612,7 +628,7 @@ def mirror_version(
 ) -> GrowingAreaGeometryVersion | None:
     """The version the present row mirrors: in effect today, else the first one."""
     today = today or date.today()
-    queryset = Version.objects.filter(**{f'{kind}_id': area_id})
+    queryset = Version.objects.applicable().filter(**{f'{kind}_id': area_id})
     if lock:
         queryset = queryset.select_for_update()
     current = queryset.filter(effective_from__lte=today).order_by('-effective_from', '-pk').first()
@@ -671,7 +687,7 @@ def reconcile_project_geometry(project: Project) -> None:
         created: list[Version] = []
         for row in rows:
             facts = GeometryFacts.from_area(row)
-            timeline = versions[row.pk]
+            timeline = [version for version in versions[row.pk] if not version.superseded]
             if not timeline:
                 created.append(_initial_version(row, kind, facts))
                 continue
@@ -697,7 +713,7 @@ def refresh_present_mirrors(project: Project, *, actor_label: str = '') -> None:
 
     today = date.today()
     owners = set(
-        Version.objects.filter(project=project, effective_from__lte=today)
+        Version.objects.applicable().filter(project=project, effective_from__lte=today)
         .exclude(origin__in=_SETUP_ORIGINS)
         .values_list('location_id', 'field_id', 'bed_id'),
     )
@@ -745,7 +761,7 @@ def scheduled_dimensions(area: Model) -> list[tuple[float | None, float | None]]
     """Width and length of the area's active versions that start after today."""
     kind = area_kind(area)
     return list(
-        Version.objects.filter(
+        Version.objects.applicable().filter(
             **{f'{kind}_id': area.pk}, effective_from__gt=date.today(),
             state=Version.STATE_ACTIVE,
         ).values_list('width_m', 'length_m'),

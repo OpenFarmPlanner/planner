@@ -76,6 +76,7 @@ from farm.services.growing_area_geometry import (
     write_present_facts,
 )
 from farm.services.plant_layouts import layout_inside
+from farm.services.seasonal_harvest import recorded_occurrence_dates
 
 Version = GrowingAreaGeometryVersion
 ACTION_CORRECTION = 'correction'
@@ -136,6 +137,8 @@ class GeometryPreview:
     descendants: dict[tuple[AreaKind, int], list[Version]] = field(default_factory=dict)
     # Retirement: the area's own timeline, for the chronology checks.
     timeline: list[Version] = field(default_factory=list)
+    # First setup observations that remain as provenance after removal.
+    replaced_setup: dict[tuple[AreaKind, int], Version] = field(default_factory=dict)
     # Retirement: the first later season the same checks allow, if any.
     suggested_season: Season | None = None
     conflicts: list[dict[str, Any]] = field(default_factory=list)
@@ -284,7 +287,7 @@ def proposed_base(
     """The facts a request starts from when it only names some measurements."""
     if not AREA_MODELS[kind].objects.filter(project=project, pk=area_id).exists():
         raise GeometryChangeConflict('not_found', 'The area does not exist.')
-    versions = Version.objects.filter(project=project, **{f'{kind}_id': area_id})
+    versions = Version.objects.applicable().filter(project=project, **{f'{kind}_id': area_id})
     version = None
     if version_id is not None:
         version = versions.filter(pk=version_id).first()
@@ -302,7 +305,7 @@ def proposed_base(
 
 
 def _timeline(area_kind_: AreaKind, area_id: int, *, lock: bool) -> list[Version]:
-    queryset = Version.objects.filter(**{f'{area_kind_}_id': area_id})
+    queryset = Version.objects.applicable().filter(**{f'{area_kind_}_id': area_id})
     if lock:
         queryset = queryset.select_for_update()
     return list(queryset.order_by('effective_from', 'pk'))
@@ -371,8 +374,27 @@ def _locate_retirement(versions: list[Version], effective_from: date) -> Version
     return in_effect[-1] if in_effect else versions[0]
 
 
-def _following(versions: list[Version], effective_from: date) -> Version | None:
-    return next((version for version in versions if version.effective_from > effective_from), None)
+def _following(
+    versions: list[Version], effective_from: date, excluded: Version | None = None,
+) -> Version | None:
+    return next((
+        version for version in versions
+        if version != excluded and version.effective_from > effective_from
+    ), None)
+
+
+def _replaceable_setup(versions: list[Version], season: Season) -> Version | None:
+    if not versions or versions[0].state != Version.STATE_ACTIVE:
+        return None
+    first = versions[0]
+    if (
+        first.origin == Version.ORIGIN_LEGACY_OBSERVATION
+        and season.start_date <= first.effective_from <= season.end_date
+    ):
+        return first
+    if first.origin == Version.ORIGIN_NEW_AREA and first.effective_from == season.start_date:
+        return first
+    return None
 
 
 # --- Checks -----------------------------------------------------------------
@@ -535,20 +557,49 @@ def _chronology_code(version: Version, timeline: list[Version], day: date) -> st
 
 
 def _chronology_conflicts(preview: GeometryPreview) -> list[dict[str, Any]]:
-    """Recorded versions on or after the date: retiring would contradict them.
-
-    A first record after the date (a legacy observation or a later creation)
-    shows the area existed then, so it is never backdated or overwritten.
-    """
+    """A later explicit version or a later season's setup still blocks removal."""
     day = preview.effective_from
+    replaced = {version.pk for version in preview.replaced_setup.values()}
     earliest: dict[str, date] = {}
     for timeline in [preview.timeline, *preview.descendants.values()]:
         for version in timeline:
-            if version.effective_from < day:
+            if version.effective_from < day or version.pk in replaced:
                 continue
             code = _chronology_code(version, timeline, day)
             earliest[code] = min(earliest.get(code, version.effective_from), version.effective_from)
     return [{'code': code, 'effective_from': value} for code, value in earliest.items()]
+
+
+def _recorded_use_after(project: Project, kind: AreaKind, area_id: int, start: date) -> bool:
+    scope = _subtree_plan_filter(kind, area_id)
+    plans = PlantingPlan.objects.filter(scope, project=project)
+    if plans.filter(
+        Q(actual_sowing_date__gte=start) | Q(actual_transplanting_date__gte=start)
+        | Q(actual_harvest_start_date__gte=start) | Q(recorded_harvest_end_date__gte=start)
+        | Q(harvest_allocations__harvest__date__gte=start, harvest_allocations__project=project)
+        | Q(crop_losses__date__gte=start, crop_losses__project=project),
+    ).exists():
+        return True
+    actuals = plans.exclude(harvest_occurrence_actuals={}).values_list(
+        'harvest_occurrence_actuals', flat=True,
+    )
+    if any(day and day >= start for storage in actuals.iterator()
+           for actual in recorded_occurrence_dates(storage).values()
+           for day in (actual.start_date, actual.end_date)):
+        return True
+
+    tasks = Q(planting_plan_id__in=plans.order_by().values('pk'))
+    if kind == 'field':
+        tasks |= Q(field_id=area_id)
+    elif kind == 'location':
+        tasks |= Q(field__location_id=area_id)
+    return Task.objects.filter(
+        tasks, project=project, status__in=('in_progress', 'completed'), deleted_at__isnull=True,
+    ).filter(
+        Q(due_date__gte=start)
+        | Q(due_date__isnull=True, season__end_date__gte=start)
+        | Q(due_date__isnull=True, season__isnull=True, updated_at__date__gte=start),
+    ).exists()
 
 
 def _retirement_checks(project: Project, preview: GeometryPreview) -> None:
@@ -559,6 +610,9 @@ def _retirement_checks(project: Project, preview: GeometryPreview) -> None:
         })
         return
     preview.conflicts.extend(_chronology_conflicts(preview))
+    if _recorded_use_after(project, preview.request.kind, preview.area.pk, preview.effective_from):
+        preview.conflicts.append({'code': 'geometry_retirement_recorded_use'})
+        return
     undated = PlantingPlan.objects.filter(
         _subtree_plan_filter(preview.request.kind, preview.area.pk), project=project,
         planting_date__isnull=True, season__start_date__gte=preview.effective_from,
@@ -598,11 +652,15 @@ def _fingerprint(preview: GeometryPreview, versions: list[Version]) -> str:
             [plan.pk, plan.updated_at.isoformat()] for plan in preview.plans
         ],
         'descendants': preview.descendant_count,
+        **({'replaced_setup': sorted(version.pk for version in preview.replaced_setup.values())}
+           if preview.replaced_setup else {}),
         'descendant_versions': sorted(
             [kind, area_id, *(v.pk for v in versions), *(v.revision for v in versions)]
             for (kind, area_id), versions in preview.descendants.items()
         ),
     }
+    if any(item['code'] == 'geometry_retirement_recorded_use' for item in preview.conflicts):
+        state['recorded_use'] = True
     return hashlib.sha256(json.dumps(state, sort_keys=True).encode()).hexdigest()
 
 
@@ -640,7 +698,7 @@ def _descendant_timelines(
         parcels = Field.objects.filter(project=project, location_id=area_id)
         keys += [('field', pk) for pk in parcels.values_list('pk', flat=True)]
     timelines: dict[tuple[AreaKind, int], list[Version]] = {key: [] for key in keys}
-    versions = Version.objects.filter(project=project).filter(
+    versions = Version.objects.applicable().filter(project=project).filter(
         Q(bed_id__in=[pk for child_kind, pk in keys if child_kind == 'bed'])
         | Q(field_id__in=[pk for child_kind, pk in keys if child_kind == 'field']),
     ).order_by('effective_from', 'pk')
@@ -649,6 +707,21 @@ def _descendant_timelines(
     for version in versions:
         timelines[(version.kind, version.owner_id)].append(version)
     return timelines
+
+
+def _retirement_setups(
+    request: GeometryChangeRequest,
+    versions: list[Version],
+    descendants: dict[tuple[AreaKind, int], list[Version]],
+) -> dict[tuple[AreaKind, int], Version]:
+    season = request.season
+    if season is None:
+        return {}
+    timelines = {(request.kind, request.area_id): versions, **descendants}
+    return {
+        key: setup for key, timeline in timelines.items()
+        if (setup := _replaceable_setup(timeline, season)) is not None
+    }
 
 
 def _check_position_locks(request, area, previous):
@@ -675,7 +748,12 @@ def _build_preview(
         raise GeometryChangeConflict(
             'geometry_version_changed', 'The geometry changed since it was loaded.',
         )
-    following = _following(versions, effective_from)
+    retiring = request.action == ACTION_RETIREMENT
+    descendants = (
+        _descendant_timelines(project, request.kind, area.pk, lock=lock) if retiring else {}
+    )
+    setups = _retirement_setups(request, versions, descendants) if retiring else {}
+    following = _following(versions, effective_from, setups.get((request.kind, area.pk)))
     interval_end = following.effective_from - timedelta(days=1) if following else None
     # Dates before a first legacy observation keep using it (as capacity does),
     # so correcting that observation also checks the earlier plans.
@@ -683,7 +761,6 @@ def _build_preview(
         None if target is versions[0] and target.origin == Version.ORIGIN_LEGACY_OBSERVATION
         and request.action == ACTION_CORRECTION else effective_from
     )
-    retiring = request.action == ACTION_RETIREMENT
     plans = list(_plans_in_interval(
         project, request.kind, area.pk, compat_start, None if retiring else interval_end,
     ))
@@ -692,17 +769,16 @@ def _build_preview(
         target=target, following=following, previous=previous,
         plans=plans, descendant_count=_descendant_count(project, request.kind, area.pk),
         check_from=compat_start,
-        descendants=(
-            _descendant_timelines(project, request.kind, area.pk, lock=lock) if retiring else {}
-        ),
-        timeline=versions if retiring else [],
+        descendants=descendants, timeline=versions if retiring else [], replaced_setup=setups,
     )
     _run_checks(project, preview, request.facts)
     preview.fingerprint = _fingerprint(preview, versions)
     return preview
 
 
-_SUGGESTIBLE_CODES = (*_CHRONOLOGY_CODES, 'geometry_retirement_plans')
+_SUGGESTIBLE_CODES = (
+    *_CHRONOLOGY_CODES, 'geometry_retirement_plans', 'geometry_retirement_recorded_use',
+)
 
 
 def suggest_retirement_season(project: Project, preview: GeometryPreview) -> None:
@@ -820,12 +896,15 @@ def _retire(preview: GeometryPreview) -> list[Version]:
     Each retirement record keeps the facts and parent of the interval it ends.
     """
     request = preview.request
+    Version.objects.filter(pk__in=[
+        setup.pk for setup in preview.replaced_setup.values()
+    ]).update(superseded=True)
     owners: list[tuple[AreaKind, int, Version | None]] = [
         (request.kind, preview.area.pk, preview.target),
     ]
     for (kind, area_id), versions in preview.descendants.items():
         in_effect = [item for item in versions if item.effective_from <= preview.effective_from]
-        current = in_effect[-1] if in_effect else None
+        current = in_effect[-1] if in_effect else preview.replaced_setup.get((kind, area_id))
         if current is None or current.state == Version.STATE_ACTIVE:
             owners.append((kind, area_id, current))
     created = []
@@ -948,6 +1027,7 @@ def confirm_geometry_change(
             'proposed': facts_as_dict(request.facts),
             'revision_after': version.revision,
             'version_ids': [item.pk for item in created],
+            '_superseded_setup_ids': [setup.pk for setup in preview.replaced_setup.values()],
             '_request_hash': _request_hash(token),
         }
         batch.completed_at = timezone.now()
@@ -957,6 +1037,15 @@ def confirm_geometry_change(
 
 
 # --- Checked inverse ----------------------------------------------------------
+
+def restore_superseded_setup(project: Project, batch: BatchOperation) -> None:
+    ids = batch.context.get('_superseded_setup_ids', [])
+    updated = Version.objects.filter(project=project, pk__in=ids, superseded=True).update(
+        superseded=False,
+    )
+    if updated != len(ids):
+        raise GeometryChangeConflict('geometry_undo_changed', 'The original setup changed.')
+
 
 def undo_geometry_change(project: Project, batch: BatchOperation, *, actor_label: str) -> None:
     """Undo one confirmed change when nothing since then relies on it.
@@ -1046,6 +1135,7 @@ def _undo_retirement(project: Project, batch: BatchOperation, *, actor_label: st
             user_name=actor_label,
         )
         Version.objects.filter(pk__in=context['version_ids']).delete()
+        restore_superseded_setup(project, batch)
         with revision_batch(revert):
             changed = _sync_mirror_after(area, context['kind'], actor_label=actor_label)
             _record(project, area, changed, actor_label=actor_label, batch=revert)
