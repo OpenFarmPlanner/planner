@@ -102,7 +102,7 @@ export function useIndividualPlants(
   const [state, setState] = useState({ scope, editor: initialEditor });
   const nextStemId = useRef(0);
   const revealedPlan = useRef<string | null>(null);
-  // Bumped on every completed load: a direct move only writes into the load it started from.
+  // Bumped on every completed load: writes only update the load they started from.
   const loadGeneration = useRef(0);
   const saving = useRef(false);
   const [movingPlans, setMovingPlans] = useState<ReadonlySet<number>>(new Set());
@@ -159,7 +159,7 @@ export function useIndividualPlants(
   const startDraft = (parent: PlacementParent, plan?: PlantingPlan, selection?: {
     action: IndividualPlacementAction; stemId: string;
   }, allowCountOnly = false) => {
-    // A direct move of this plan is still saving: a draft would start from a version about to change.
+    // A pending removal changes this plan version, so wait before opening a draft.
     if (!canEdit || !season || saving.current || (plan?.id && movingPlans.has(plan.id))) return;
     const draft = placementDraft(parent, season, plan, allowCountOnly);
     const action = selection?.action;
@@ -231,6 +231,10 @@ export function useIndividualPlants(
   const save = async (scene?: GraphicPlacementScene) => {
     const draft = editor.draft;
     if (!canEdit || !draft || saving.current) return;
+    const generation = loadGeneration.current;
+    const updateSavingDraft = (changes: Partial<Editor>) => update(value => (
+      value.draft?.requestId === draft.requestId ? changes : {}
+    ));
     saving.current = true;
     update({ saving: true, error: null, placing: null });
     const positions = draft.stems.flatMap(({ graphic, id }) => graphic ? [{ ...graphic, id }] : []);
@@ -245,7 +249,7 @@ export function useIndividualPlants(
         : (await plantingPlanAPI.createIndividual({ ...data, ...placementParentFields(draft.parent),
           crop: draft.crop, planting_date: draft.date, cultivation_type: draft.cultivation })).data;
       if (positions.length && !scene) {
-        update({ error: 'geometryChanged', saving: false });
+        updateSavingDraft({ error: 'geometryChanged', saving: false });
         return;
       }
       const saved = scene && positions.length ? (await plantingPlanAPI.saveGraphicPlacement({
@@ -256,69 +260,23 @@ export function useIndividualPlants(
           : { crop: draft.crop ?? undefined, planting_date: draft.date, cultivation_type: draft.cultivation,
             ...(draft.count == null ? {} : { individual_count: draft.count, pending_parent: draft.parent }) }),
       })).data.plans : [await saveLegacy()];
-      setResult(value => value?.key === key ? {
+      setResult(value => value?.key === key && loadGeneration.current === generation ? {
         ...value, plans: [...value.plans.filter(item => !saved.some(plan => item.id === plan.id)), ...saved],
       } : value);
       const plan = saved.find(item => item.id === draft.planId) ?? saved[0];
-      update({
+      updateSavingDraft({
         draft: null, open: false, saving: false, planId: plan?.id ?? null,
         parent: plan ? planPlacementParent(plan) : null,
         selectedKey: plan?.individual_positions?.[0]?.id ?? null,
       });
     } catch (error) {
-      update({
-        saving: false,
-        error: saveError(error),
-      });
+      updateSavingDraft({ saving: false, error: saveError(error) });
     } finally {
       saving.current = false;
     }
   };
 
-  // Graphic edit mode moves an already saved stem directly (#1579): the position is
-  // saved on drop like a bed or parcel, and restored when the save fails.
   const [moveFailure, setMoveFailure] = useState<{ scope: string; error: PlacementError } | null>(null);
-  const moveSavedStem = async (planId: number, stemId: string, point: StemCoordinates,
-    resolved?: { scene: GraphicPlacementScene; point: GraphicStemPoint }) => {
-    const plan = plans.find(item => item.id === planId);
-    if (!canEdit || !plan?.updated_at || movingPlans.has(planId)) return;
-    const positions = (plan.individual_positions ?? []).map(stem => (
-      stem.id === stemId ? { ...stem, ...point } : stem));
-    const generation = loadGeneration.current;
-    const replacePlan = (next: PlantingPlan) => setResult(value => (
-      value?.key === key && loadGeneration.current === generation) ? {
-      ...value, plans: value.plans.map(item => item.id === planId ? next : item),
-    } : value);
-    setMoveFailure(null);
-    setMovingPlans(value => new Set(value).add(planId));
-    if (!resolved) replacePlan({ ...plan, individual_positions: positions });
-    try {
-      if (resolved) {
-        const { data } = await plantingPlanAPI.moveGraphicStem(planId, stemId, plan.updated_at, resolved.scene, resolved.point);
-        setResult(value => value?.key === key && loadGeneration.current === generation ? {
-          ...value, plans: [...value.plans.filter(item => !data.plans.some(saved => saved.id === item.id)), ...data.plans],
-        } : value);
-      } else {
-        const { data } = await plantingPlanAPI.saveIndividualPlacement(planId, plan.updated_at, {
-          individual_positions: positions.map(({ id, x_m, y_m }) => ({ id, x_m, y_m })),
-        });
-        replacePlan(data);
-      }
-    } catch (error) {
-      // A failure from a load the user has since left neither reports nor refreshes anything.
-      if (loadGeneration.current !== generation) return;
-      replacePlan(plan);
-      setMoveFailure({ scope, error: saveError(error) });
-      // The plan changed elsewhere: reload it so the next drag uses its current version.
-      if (isAxiosError(error) && error.response?.status === 409) setAttempt(value => value + 1);
-    } finally {
-      setMovingPlans(value => {
-        const next = new Set(value);
-        next.delete(planId);
-        return next;
-      });
-    }
-  };
 
   // Removes selected saved plants, or only their positions, across plans in one validated
   // batch (#1727): every plan is checked first, and a single blocked plan saves nothing.
@@ -363,25 +321,10 @@ export function useIndividualPlants(
     plans, editor, canEdit, update, removeSavedStems, updateDraft, select, startDraft, addStem, addStems, changeStem, changeStems, save,
     undoStems: () => stepStems('undo'), redoStems: () => stepStems('redo'),
     canUndoStems: Boolean(editor.draft?.history?.past.length), canRedoStems: Boolean(editor.draft?.history?.future.length),
-    moveSavedStem, movingPlans, moveError: moveFailure?.scope === scope ? moveFailure.error : null,
-    reportMoveError: (error: PlacementError) => setMoveFailure({ scope, error }),
+    movingPlans, moveError: moveFailure?.scope === scope ? moveFailure.error : null,
     loading: Boolean(scope) && !current, failed: current?.failed ?? false,
     refresh: () => setAttempt(value => value + 1),
   };
 }
 
 export type IndividualPlantsController = ReturnType<typeof useIndividualPlants>;
-
-/**
- * Saved plans whose stems graphic edit mode may drag and save directly (#1579): not while a
- * move of that plan is saving, and not for a plan with an open (possibly hidden) panel draft,
- * whose edits stay in that draft.
- */
-export function getDirectlyDraggableStemPlans(
-  controller: Pick<IndividualPlantsController, 'canEdit' | 'plans' | 'movingPlans' | 'editor'>,
-): ReadonlySet<number> {
-  if (!controller.canEdit) return new Set();
-  return new Set(controller.plans.flatMap(plan => (
-    plan.id && !controller.movingPlans.has(plan.id) && plan.id !== controller.editor.draft?.planId
-      ? [plan.id] : [])));
-}

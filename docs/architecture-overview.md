@@ -333,7 +333,11 @@ the existing object preview as the plant inspector: positioned, total and
 pending counts, canopy, spacing, site hints, tasks, plan details, "Edit
 positions" and a trash action. Deep links to a plan open that inspector, or
 the position editor when no plant is positioned yet. The editor keeps the
-per-plant list ("Plant 1") behind a collapsed disclosure.
+per-plant list ("Plant 1") behind a collapsed disclosure. Dragging a stem
+updates the draft, with the canopy following the stem and the destination
+resolved from measured areas. Saving applies the new positions, while Cancel
+discards them. Edit graphic handles area geometry and leaves the saved
+plant markers visible as references.
 
 Shift+click, or Ctrl/⌘+click on the canvas (#1779), adds or removes a plant
 or growing area from a multi-selection; "Select

@@ -581,9 +581,6 @@ export const plantingPlanAPI = {
   }) => http.post<{ plans: PlantingPlan[] }>('/planting-plans/individual-removal/', data),
   saveGraphicPlacement: (data: import('./types').GraphicPlacementInput) =>
     http.post<{ plans: PlantingPlan[] }>('/planting-plans/graphic-placement/', data),
-  moveGraphicStem: (id: number, stem: string, placement_updated_at: string,
-    scene: import('./types').GraphicPlacementScene, point: import('./types').GraphicStemPoint) =>
-    http.post<{ plans: PlantingPlan[] }>(`/planting-plans/${id}/graphic-move/`, { stem, placement_updated_at, scene, point }),
   update: (id: number, data: PlantingPlan) => http.put<PlantingPlan>(`/planting-plans/${id}/`, withActiveProject(data)),
   patch: (id: number, data: Partial<PlantingPlan>) => http.patch<PlantingPlan>(`/planting-plans/${id}/`, withActiveProject(data)),
   saveHarvestActualDates: (id: number, recordSeasonId: number, data: HarvestActualDateUpdate) =>

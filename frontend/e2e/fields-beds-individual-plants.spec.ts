@@ -38,6 +38,24 @@ async function individualPlans(page: Page, locationId: number) {
   return data.results;
 }
 
+async function openStemDraft(page: Page, stemId: string) {
+  await page.locator(`[data-graphical-object-target="plant:${stemId}"]`).press('Enter');
+  await page.getByTestId('graphical-object-preview').getByRole('button', { name: 'Positionen bearbeiten' }).click();
+  const panel = individualPlantsPanel(page);
+  await expect(panel).toHaveAccessibleName('Positionen bearbeiten');
+  return panel;
+}
+
+async function saveStemDraft(page: Page, endpoint: 'graphic-placement' | 'individual-placement') {
+  const [response] = await Promise.all([
+    page.waitForResponse(item => item.request().method() !== 'GET' && item.url().endsWith(`/${endpoint}/`)),
+    individualPlantsPanel(page).getByRole('button', { name: 'Speichern', exact: true }).click(),
+  ]);
+  expect(response.status(), await response.text()).toBe(200);
+  await expect(individualPlantsPanel(page)).toHaveCount(0);
+  return response;
+}
+
 async function distanceGuide(page: Page) {
   return page.evaluate(() => {
     const konva = (window as unknown as { Konva?: { stages: Konva.Stage[] } }).Konva;
@@ -113,10 +131,8 @@ test('snaps and moves an individual stem with centimetre precision at the metric
   const [stem] = placed.individual_positions;
   expect(Math.hypot(stem.x_m - anchor.x_m, stem.y_m - anchor.y_m)).toBeCloseTo(0.2, 2);
   await page.reload();
-  await focusBed();
-  await toggleGraphicEdit(page);
+  await openStemDraft(page, stem.id);
   const start = await canvasInteractionPoint(page, `individual-stem-${stem.id}`);
-  const moved = page.waitForResponse(response => response.request().method() === 'POST' && response.url().endsWith('/graphic-move/'));
   await page.keyboard.down('Shift');
   await page.mouse.move(start.x, start.y);
   await page.mouse.down();
@@ -124,7 +140,7 @@ test('snaps and moves an individual stem with centimetre precision at the metric
   await page.mouse.move(start.x + 5, start.y, { steps: 2 });
   await page.mouse.up();
   await page.keyboard.up('Shift');
-  expect((await moved).status()).toBe(200);
+  await saveStemDraft(page, 'individual-placement');
   const updated = await apiRequest<Plan>(page, 'GET', `/planting-plans/${placed.id}/`);
   const [next] = updated.individual_positions;
   expect(updated.bed).toBe(bed.id);
@@ -181,16 +197,16 @@ test('places stems at three actual parents in one operation and reassigns a drag
   expect(plans.map(plan => plan.placement_mode)).toEqual(['individual_site', 'individual_parcel', 'individual_bed']);
   const original = plans[0];
   const stem = original.individual_positions[0];
-  await toggleGraphicEdit(page);
+  await openStemDraft(page, stem.id);
+  await activateCanvasTool(page, 'Alles einpassen');
   const from = await scenePoint(`individual-stem-${stem.id}`, 0.5, 0.5);
   const to = await scenePoint(`field-rect-${parcel.id}`, 0.25, 0.72);
-  const moving = page.waitForResponse(response => response.request().method() === 'POST' && response.url().endsWith('/graphic-move/'));
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
   await page.mouse.move(to.x, to.y, { steps: 12 });
   await page.mouse.up();
-  const moved = await moving;
-  expect(moved.status(), await moved.text()).toBe(200);
+  expect((await apiRequest<Plan>(page, 'GET', `/planting-plans/${original.id}/`)).site).toBe(site.id);
+  await saveStemDraft(page, 'graphic-placement');
   const updated = await apiRequest<Plan>(page, 'GET', `/planting-plans/${original.id}/`);
   expect(updated).toMatchObject({ placement_mode: 'individual_parcel', parcel: parcel.id, site: null, plants_count: 1 });
   expect(updated.individual_positions[0].id).toBe(stem.id);
@@ -274,21 +290,17 @@ test('snaps to an occupied neighbouring bed, previews its parent and supports Sh
   const persisted = await apiRequest<Plan>(page, 'GET', `/planting-plans/${placed.id}/`);
   expect(persisted.individual_positions).toEqual([point]);
 
-  const reloadedPanel = panel.getByRole('button', { name: 'Schließen', exact: true });
-  if (await reloadedPanel.isVisible()) await reloadedPanel.click();
-  await toggleGraphicEdit(page);
+  await openStemDraft(page, point.id);
   await activateCanvasTool(page, 'Alles einpassen');
   const placedTestId = `individual-stem-${point.id}`;
   const original = await canvasInteractionPoint(page, placedTestId);
   const parcel = (await shape(page, `field-rect-${bed.field}`))!.screen;
   const free = { x: parcel.x + 0.25 * parcel.width, y: parcel.y + 0.65 * parcel.height };
-  const waitForMove = () => page.waitForResponse(response => response.request().method() === 'POST'
-    && response.url().endsWith(`/planting-plans/${placed.id}/graphic-move/`));
-  const firstMove = waitForMove();
   await dragScreen(page, original, { x: free.x - original.x, y: free.y - original.y });
-  const firstResponse = await firstMove;
-  expect(firstResponse.status(), await firstResponse.text()).toBe(200);
+  const firstResponse = await saveStemDraft(page, 'graphic-placement');
   expect((await firstResponse.json()).plans[0]).toMatchObject({ parcel: bed.field, bed: null });
+  await openStemDraft(page, point.id);
+  await activateCanvasTool(page, 'Alles einpassen');
   const movedStem = await canvasInteractionPoint(page, placedTestId);
   pointer = await nearBed();
   await page.mouse.move(movedStem.x, movedStem.y);
@@ -296,10 +308,8 @@ test('snaps to an occupied neighbouring bed, previews its parent and supports Sh
   await page.mouse.move(pointer.x, pointer.y, { steps: 12 });
   await expect.poll(() => distanceGuide(page)).toEqual({ snapped: true, label: '2,1 m' });
   await expectCanopyCentered(page, point.id);
-  const secondMove = waitForMove();
   await page.mouse.up();
-  const secondResponse = await secondMove;
-  expect(secondResponse.status(), await secondResponse.text()).toBe(200);
+  const secondResponse = await saveStemDraft(page, 'graphic-placement');
   const movedBack = (await secondResponse.json()).plans[0] as Plan;
   expect(movedBack).toMatchObject({ id: placed.id, bed: bed.id, parcel: null, plants_count: 1 });
   const [afterDrag] = movedBack.individual_positions;
@@ -598,14 +608,18 @@ test('creates, drags and edits stems with the keyboard and keeps the parcel offs
   await inspector.getByRole('button', { name: 'Schließen', exact: true }).click();
   await expect(inspector).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Grafik bearbeiten', exact: true }).click();
   const bareStem = otherPlan.individual_positions[0];
-  const bareShape = await shape(page, `individual-stem-${bareStem.id}`);
-  expect(bareShape).not.toBeNull();
+  await openStemDraft(page, bareStem.id);
+  await activateCanvasTool(page, 'Alles einpassen');
   expect(await shape(page, `individual-canopy-${bareStem.id}`)).toBeNull();
-  await dragScreen(page, centre(bareShape!.screen), { x: 22, y: 14 });
-  await expect.poll(async () => (await readBackend<Plan>(otherPlanPath)).individual_positions[0].x_m).not.toBe(bareStem.x_m);
+  const bareStart = await canvasInteractionPoint(page, `individual-stem-${bareStem.id}`);
+  await dragScreen(page, bareStart, { x: 22, y: 14 });
+  expect((await readBackend<Plan>(otherPlanPath)).individual_positions[0]).toEqual(bareStem);
+  await saveStemDraft(page, 'individual-placement');
+  expect((await readBackend<Plan>(otherPlanPath)).individual_positions[0].x_m).not.toBe(bareStem.x_m);
   expect(await shape(page, `individual-canopy-${bareStem.id}`)).toBeNull();
+
+  await toggleGraphicEdit(page);
   const root = await shape(page, `field-rect-${plot.id}`);
   const oldStem = await shape(page, `individual-stem-${first.id}`);
   const oldBed = await shape(page, `bed-rect-${adjacentBed.id}`);
@@ -635,15 +649,6 @@ test('creates, drags and edits stems with the keyboard and keeps the parcel offs
   await expect(page.getByText('Einzelpflanzen', { exact: true })).toBeVisible();
   await expect(page.locator(`[data-task-id="plan-${saved.id}-occupancy"]`)).toBeVisible();
 });
-
-async function worldBox(page: Page, testId: string) {
-  return page.evaluate(testId => {
-    const { stages } = (window as unknown as { Konva: { stages: Konva.Stage[] } }).Konva;
-    const stage = stages.find(item => item.container()?.isConnected);
-    const node = stage?.find('Circle, Rect').find(item => item.getAttr('data-testid') === testId);
-    return stage && node ? node.getClientRect({ relativeTo: stage }) : null;
-  }, testId);
-}
 
 async function dragScreen(page: Page, from: { x: number; y: number }, by: { x: number; y: number }) {
   await page.mouse.move(from.x, from.y);
@@ -811,7 +816,7 @@ test('places annual beans in a mixed bed and moves the bed separately from parce
   expect(savedPlans.find(item => item.id === direct.id)?.individual_positions).toEqual(direct.individual_positions);
 });
 
-test('drags a placed stem in graphic edit mode without moving the bed or parcel below it (#1579)', async ({ page, request }, testInfo) => {
+test('edits beds through saved stem markers in Edit graphic and moves stems in Edit positions', async ({ page, request }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.clock.setFixedTime(new Date(2026, 4, 15, 12));
   await loginWithDeterministicProject(page, request, 'individual-plants-stem-drag', { loginAsAdmin: true });
@@ -828,142 +833,70 @@ test('drags a placed stem in graphic edit mode without moving the bed or parcel 
     distance_within_row_cm: 400, estimated_canopy_diameter_m: 3.8, cultivation_types: ['pre_cultivation'],
   });
   const created = await apiRequest<Plan>(page, 'POST', '/planting-plans/', {
-    season: season.id, crop: crop.id, parcel: plot.id, planting_date: '2026-05-01', cultivation_type: 'pre_cultivation',
-    estimated_canopy_diameter_m: 3.8, individual_positions: [{ x_m: 1, y_m: 1 }, { x_m: 2, y_m: 3 }],
+    season: season.id, crop: crop.id, bed: bed.id, placement_mode: 'individual_bed', planting_date: '2026-05-01', cultivation_type: 'pre_cultivation',
+    estimated_canopy_diameter_m: 3.8, individual_positions: [{ x_m: 0.6, y_m: 1 }, { x_m: 0.6, y_m: 3 }],
   });
-  const [free, overBed] = created.individual_positions;
-
-  // Calibrate metres to canvas units from the two stems, then put the second one on the bed's centre.
+  const [neighbor, tree] = created.individual_positions;
+  const stemId = `individual-stem-${tree.id}`;
+  const bedId = `bed-rect-${bed.id}`;
+  const parcelId = `field-rect-${plot.id}`;
   await page.goto('/app/fields-beds');
   await page.getByRole('button', { name: 'Grafik', exact: true }).click();
-  await expect.poll(() => worldBox(page, `individual-stem-${overBed.id}`)).not.toBeNull();
-  const a = centre((await worldBox(page, `individual-stem-${free.id}`))!);
-  const b = centre((await worldBox(page, `individual-stem-${overBed.id}`))!);
-  const perMetre = { x: (b.x - a.x) / 1, y: (b.y - a.y) / 2 };
-  const bedCentre = centre((await worldBox(page, `bed-rect-${bed.id}`))!);
-  // The placement endpoint reads plans of the active season, which apiRequest does not send.
-  const placed = await page.evaluate(async ({ planId, seasonId, body }) => {
-    const csrf = document.cookie.split('; ').find(row => row.startsWith('csrftoken='))?.split('=')[1] ?? '';
-    const response = await fetch(`/api/planting-plans/${planId}/individual-placement/`, {
-      method: 'PATCH', credentials: 'include', body: JSON.stringify(body),
-      headers: {
-        'Content-Type': 'application/json', 'X-CSRFToken': csrf, 'X-Season-Id': String(seasonId),
-        'X-Project-Id': String(window.localStorage.getItem('activeProjectId')),
-      },
-    });
-    return response.ok ? true : `${response.status} ${await response.text()}`;
-  }, {
-    planId: created.id, seasonId: season.id, body: {
-      placement_updated_at: created.updated_at,
-      individual_positions: [
-        { id: free.id, x_m: free.x_m, y_m: free.y_m },
-        {
-          id: overBed.id,
-          x_m: Number((1 + (bedCentre.x - a.x) / perMetre.x).toFixed(2)),
-          y_m: Number((1 + (bedCentre.y - a.y) / perMetre.y).toFixed(2)),
-        },
-      ],
-    },
-  });
-  expect(placed).toBe(true);
-  await page.reload();
-  await page.getByRole('button', { name: 'Grafik bearbeiten', exact: true }).click();
-  await expect.poll(() => shape(page, `individual-stem-${overBed.id}`)).toMatchObject({ listened: true });
-  const [placedPlan] = await individualPlans(page, location.id);
-  const parcelBefore = (await shape(page, `field-rect-${plot.id}`))!.world;
-  const bedBefore = (await shape(page, `bed-rect-${bed.id}`))!.world;
-
-  // A stem over a bed: the stem moves, the bed and parcel stay.
-  const stemOnBed = await expectCanopyCentered(page, overBed.id);
-  const neighborBefore = (await shape(page, `individual-stem-${free.id}`))!.world;
-  await page.mouse.move(stemOnBed.x, stemOnBed.y);
-  await page.mouse.down();
-  for (const step of [18, 36]) {
-    await page.mouse.move(stemOnBed.x + step, stemOnBed.y + step * 2 / 3, { steps: 3 });
-    expect((await expectCanopyCentered(page, overBed.id)).x).toBeCloseTo(stemOnBed.x + step, 0);
-    expect((await shape(page, `individual-stem-${free.id}`))!.world).toEqual(neighborBefore);
-    expect((await shape(page, `bed-rect-${bed.id}`))!.world).toEqual(bedBefore);
-  }
-  await testInfo.attach('canopy-during-mouse-drag', { body: await page.screenshot(), contentType: 'image/png' });
-  await page.mouse.up();
-  await expect.poll(async () => (await individualPlans(page, location.id))[0].individual_positions[1].x_m)
-    .not.toBe(placedPlan.individual_positions[1].x_m);
-  expect((await shape(page, `bed-rect-${bed.id}`))!.world).toEqual(bedBefore);
-  expect((await shape(page, `field-rect-${plot.id}`))!.world).toEqual(parcelBefore);
-
-  // A stem over empty parcel space.
-  const stemFree = (await shape(page, `individual-stem-${free.id}`))!.screen;
-  await dragScreen(page, centre(stemFree), { x: 30, y: 30 });
-  await expect.poll(async () => (await individualPlans(page, location.id))[0].individual_positions[0].x_m)
-    .not.toBe(free.x_m);
-  expect((await shape(page, `field-rect-${plot.id}`))!.world).toEqual(parcelBefore);
-  const afterStemDrags = (await individualPlans(page, location.id))[0].individual_positions;
-  await testInfo.attach('individual-stem-drag-edit-mode', { body: await page.screenshot(), contentType: 'image/png' });
-
-  // After a reload the saved positions are shown and the bed is where it was.
-  await page.reload();
-  await page.getByRole('button', { name: 'Grafik bearbeiten', exact: true }).click();
-  await expect.poll(async () => (await shape(page, `individual-stem-${overBed.id}`))?.x_m)
-    .toBe(afterStemDrags[1].x_m);
-  await expectCanopyCentered(page, overBed.id);
-  expect((await shape(page, `bed-rect-${bed.id}`))!.world).toEqual(bedBefore);
-
-  // Inside the canopy but outside the stem, the bed below keeps its own drag.
-  const bedBox = (await shape(page, `bed-rect-${bed.id}`))!.screen;
-  const stemBox = (await shape(page, `individual-stem-${overBed.id}`))!.screen;
-  const stemPoint = centre(stemBox);
-  const vertical = bedBox.height >= bedBox.width;
-  const canopyPoint = vertical
-    ? { x: centre(bedBox).x, y: stemPoint.y < centre(bedBox).y ? stemPoint.y + 26 : stemPoint.y - 26 }
-    : { x: stemPoint.x < centre(bedBox).x ? stemPoint.x + 26 : stemPoint.x - 26, y: centre(bedBox).y };
-  await dragScreen(page, canopyPoint, { x: 20, y: 20 });
-  await expect.poll(async () => (await shape(page, `bed-rect-${bed.id}`))?.world).not.toEqual(bedBefore);
-  expect((await individualPlans(page, location.id))[0].individual_positions).toEqual(afterStemDrags);
-
-  // Escape during a stem drag cancels it without saving (#1579).
+  await toggleGraphicEdit(page);
+  await expect.poll(() => shape(page, stemId)).toMatchObject({ listened: false });
+  const bedBefore = (await shape(page, bedId))!.world;
+  const parcelBefore = (await shape(page, parcelId))!.world;
   let placementWrites = 0;
   page.on('request', request => {
-    if (request.method() === 'PATCH' && request.url().includes('/individual-placement/')) placementWrites += 1;
+    if (request.method() !== 'GET' && /\/(individual-placement|graphic-placement|graphic-move)\/$/.test(request.url())) {
+      placementWrites += 1;
+    }
   });
-  const beforeEscape = (await shape(page, `individual-stem-${free.id}`))!;
-  const escapeFrom = centre(beforeEscape.screen);
-  await page.mouse.move(escapeFrom.x, escapeFrom.y);
-  await page.mouse.down();
-  await page.mouse.move(escapeFrom.x + 40, escapeFrom.y + 20, { steps: 6 });
-  expect((await expectCanopyCentered(page, free.id)).x).not.toBeCloseTo(escapeFrom.x, 0);
+  const start = centre((await shape(page, stemId))!.screen);
+  await dragScreen(page, start, { x: 45, y: 30 });
+  await expect.poll(async () => (await shape(page, bedId))?.world).not.toEqual(bedBefore);
+  expect((await shape(page, parcelId))?.world).toEqual(parcelBefore);
+  expect((await individualPlans(page, location.id))[0].individual_positions).toEqual(created.individual_positions);
+  expect(placementWrites).toBe(0);
+  await toggleGraphicEdit(page);
+
+  await openStemDraft(page, tree.id);
+  await activateCanvasTool(page, 'Alles einpassen');
+  const bedAfter = (await shape(page, bedId))!.world;
+  const neighborBefore = (await shape(page, `individual-stem-${neighbor.id}`))!.world;
+  const origin = await canvasInteractionPoint(page, stemId);
+  const bedBox = (await shape(page, bedId))!.screen;
+  const by = bedBox.height > bedBox.width ? { x: 0, y: 25 } : { x: 25, y: 0 };
+  const drag = async () => {
+    await page.mouse.move(origin.x, origin.y);
+    await page.mouse.down();
+    await page.mouse.move(origin.x + by.x, origin.y + by.y, { steps: 6 });
+  };
+  await drag();
+  expect(await expectCanopyCentered(page, tree.id)).not.toEqual(origin);
+  await testInfo.attach('canopy-in-position-draft', { body: await page.screenshot(), contentType: 'image/png' });
   await page.keyboard.press('Escape');
   await page.mouse.up();
-  await expect.poll(async () => (await shape(page, `individual-stem-${free.id}`))?.world).toEqual(beforeEscape.world);
-  await expectCanopyCentered(page, free.id);
+  await expect.poll(() => shape(page, stemId)).toMatchObject({ x_m: tree.x_m, y_m: tree.y_m });
+
+  await drag();
+  await page.mouse.up();
+  expect((await shape(page, bedId))?.world).toEqual(bedAfter);
+  expect((await shape(page, parcelId))?.world).toEqual(parcelBefore);
+  expect((await shape(page, `individual-stem-${neighbor.id}`))?.world).toEqual(neighborBefore);
+  expect((await individualPlans(page, location.id))[0].individual_positions).toEqual(created.individual_positions);
   expect(placementWrites).toBe(0);
-  expect((await individualPlans(page, location.id))[0].individual_positions).toEqual(afterStemDrags);
-
-  // While one stem's save is pending, its plan's other stem still takes the gesture: the parcel stays.
-  let releasePending: () => void = () => undefined;
-  const placementUrl = (url: URL) => url.pathname.endsWith('/individual-placement/');
-  await page.route(placementUrl, async route => {
-    await new Promise<void>(resolve => { releasePending = resolve; });
-    await route.continue();
+  await saveStemDraft(page, 'individual-placement');
+  const saved = (await individualPlans(page, location.id))[0];
+  expect(saved).toMatchObject({ id: created.id, bed: bed.id, plants_count: 2 });
+  expect(saved.individual_positions[0]).toEqual(neighbor);
+  expect(saved.individual_positions[1]).not.toEqual(tree);
+  expect(placementWrites).toBe(1);
+  await page.reload();
+  await expect.poll(() => shape(page, stemId)).toMatchObject({
+    x_m: saved.individual_positions[1].x_m, y_m: saved.individual_positions[1].y_m,
   });
-  const parcelBeforePending = (await shape(page, `field-rect-${plot.id}`))!.world;
-  await dragScreen(page, centre((await shape(page, `individual-stem-${free.id}`))!.screen), { x: 20, y: 20 });
-  await dragScreen(page, centre((await shape(page, `individual-stem-${overBed.id}`))!.screen), { x: 40, y: 30 });
-  expect((await shape(page, `field-rect-${plot.id}`))!.world).toEqual(parcelBeforePending);
-  releasePending();
-  await expect.poll(async () => (await individualPlans(page, location.id))[0].individual_positions[0].x_m)
-    .not.toBe(afterStemDrags[0].x_m);
-  await page.unroute(placementUrl);
-  const afterPending = (await individualPlans(page, location.id))[0].individual_positions;
-  expect(afterPending[1]).toEqual(afterStemDrags[1]);
-
-  // A failed save restores the stem and reports the error.
-  await page.route(placementUrl, route => route.fulfill({ status: 500, json: {} }));
-  const beforeFailure = (await shape(page, `individual-stem-${free.id}`))!;
-  await dragScreen(page, centre(beforeFailure.screen), { x: 30, y: -20 });
-  await expect(page.getByText('Die Einzelpflanzen konnten nicht gespeichert werden.')).toBeVisible();
-  await expect.poll(async () => (await shape(page, `individual-stem-${free.id}`))?.x_m).toBe(beforeFailure.x_m);
-  await expectCanopyCentered(page, free.id);
-  expect((await individualPlans(page, location.id))[0].individual_positions).toEqual(afterPending);
+  await expectCanopyCentered(page, tree.id);
 });
 
 test.describe('individual plants on a phone', () => {
@@ -979,8 +912,9 @@ test.describe('individual plants on a phone', () => {
     const orchard = (await individualPlans(page, site.id)).find(plan => plan.placement_mode === 'individual_parcel')!;
     const [stem] = orchard.individual_positions;
     await page.goto(`/app/fields-beds?individualPlan=${orchard.id}&locationId=${site.id}`);
-    await page.getByTestId('graphical-object-preview').getByRole('button', { name: 'Schließen' }).tap();
-    await toggleGraphicEdit(page, 'touch');
+    const panel = individualPlantsPanel(page);
+    await page.getByTestId('graphical-object-preview').getByRole('button', { name: 'Positionen bearbeiten' }).tap();
+    await expect(panel).toHaveAccessibleName('Positionen bearbeiten');
     await activateCanvasTool(page, 'Alles einpassen', 'touch');
     const touch = await page.context().newCDPSession(page);
     const dragStart = async (snapping: boolean) => {
@@ -1005,7 +939,7 @@ test.describe('individual plants on a phone', () => {
     };
     let writes = 0;
     page.on('request', request => {
-      if (request.method() === 'POST' && request.url().endsWith('/graphic-move/')) writes += 1;
+      if (request.method() !== 'GET' && /\/(individual-placement|graphic-placement|graphic-move)\/$/.test(request.url())) writes += 1;
     });
     const original = await dragStart(true);
     await testInfo.attach('canopy-during-touch-drag', { body: await page.screenshot(), contentType: 'image/png' });
@@ -1023,11 +957,9 @@ test.describe('individual plants on a phone', () => {
     await spacing.getByRole('button', { name: 'Übernehmen', exact: true }).tap();
     await expect(spacing).toBeHidden();
     await dragStart(false);
-    const saved = page.waitForResponse(response => response.request().method() === 'POST'
-      && new URL(response.url()).pathname === `/api/planting-plans/${orchard.id}/graphic-move/`);
     await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    const response = await saved;
-    expect(response.status(), await response.text()).toBe(200);
+    expect(writes).toBe(0);
+    await saveStemDraft(page, 'individual-placement');
     const persisted = (await individualPlans(page, site.id)).flatMap(plan => plan.individual_positions);
     const moved = persisted.find(position => position.id === stem.id)!;
     expect(moved).not.toEqual(stem);
@@ -1109,13 +1041,10 @@ test.describe('individual plants on a phone', () => {
   });
 });
 
-// On release a saved stem and its canopy stay where they were dropped while the move
-// saves, with no frame at the old position; a failed save restores the stored one (#1787).
-test('keeps a dropped stem in place while its move saves and restores it when the save fails', async ({ page, request }) => {
+test('keeps the dropped stem in place while saving and after a failed save until Cancel', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.clock.setFixedTime(new Date(2026, 4, 15, 12));
   await loginWithDeterministicProject(page, request, 'individual-plants-drop-continuity', { loginAsAdmin: true });
-  // A measured site: drops resolve their parent through the graphic move, as in the demo orchard.
   const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', {
     name: 'Obsthof', length_m: 40, width_m: 30,
   });
@@ -1136,13 +1065,13 @@ test('keeps a dropped stem in place while its move saves and restores it when th
   await page.getByRole('button', { name: 'Grafik', exact: true }).click();
   await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
   await page.getByRole('option', { name: 'Obsthof', exact: true }).click();
-  await page.getByRole('button', { name: 'Grafik bearbeiten', exact: true }).click();
-  await expect.poll(() => shape(page, `individual-stem-${tree.id}`)).toMatchObject({ listened: true });
+  const panel = await openStemDraft(page, tree.id);
+  await activateCanvasTool(page, 'Alles einpassen');
 
   // Hold the successful save until the positions have been checked.
   let release: () => void = () => undefined;
   const held = new Promise<void>(resolve => { release = resolve; });
-  await page.route(/\/planting-plans\/\d+\/(graphic-move|individual-placement)\/$/, async route => {
+  await page.route(/\/planting-plans\/\d+\/individual-placement\/$/, async route => {
     await held;
     await route.continue();
   });
@@ -1151,6 +1080,9 @@ test('keeps a dropped stem in place while its move saves and restores it when th
   await page.mouse.down();
   await page.mouse.move(start.x + 60, start.y + 40, { steps: 6 });
   await page.mouse.up();
+  expect((await individualPlans(page, location.id))[0].individual_positions[0]).toEqual(tree);
+  await panel.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(panel.getByRole('button', { name: 'Abbrechen', exact: true })).toBeDisabled();
   for (let frame = 0; frame < 5; frame += 1) {
     const marker = await expectCanopyCentered(page, tree.id);
     expect(Math.abs(marker.x - (start.x + 60))).toBeLessThan(4);
@@ -1160,17 +1092,17 @@ test('keeps a dropped stem in place while its move saves and restores it when th
   release();
   await expect.poll(async () => (await individualPlans(page, location.id))[0].individual_positions[0].x_m)
     .not.toBe(tree.x_m);
-  const saved = await expectCanopyCentered(page, tree.id);
-  expect(Math.abs(saved.x - (start.x + 60))).toBeLessThan(4);
-  await page.unroute(/\/planting-plans\/\d+\/(graphic-move|individual-placement)\/$/);
+  await expect(panel).toHaveCount(0);
+  await expectCanopyCentered(page, tree.id);
+  await page.unroute(/\/planting-plans\/\d+\/individual-placement\/$/);
   const stored = (await individualPlans(page, location.id))[0].individual_positions[0];
   await page.reload();
   await expect.poll(async () => (await shape(page, `individual-stem-${tree.id}`))?.x_m).toBe(stored.x_m);
 
-  // A failed save puts the tree back where it is stored and explains why.
-  await page.getByRole('button', { name: 'Grafik bearbeiten', exact: true }).click();
-  await expect.poll(() => shape(page, `individual-stem-${tree.id}`)).toMatchObject({ listened: true });
-  await page.route(/\/planting-plans\/\d+\/(graphic-move|individual-placement)\/$/, route => route.fulfill({
+  // A failed save keeps the draft intact. Cancel restores the confirmed coordinates.
+  await openStemDraft(page, tree.id);
+  await activateCanvasTool(page, 'Alles einpassen');
+  await page.route(/\/planting-plans\/\d+\/individual-placement\/$/, route => route.fulfill({
     status: 500, contentType: 'application/json', body: '{}',
   }));
   const before = await expectCanopyCentered(page, tree.id);
@@ -1178,8 +1110,14 @@ test('keeps a dropped stem in place while its move saves and restores it when th
   await page.mouse.down();
   await page.mouse.move(before.x - 50, before.y + 30, { steps: 6 });
   await page.mouse.up();
-  await expect(page.getByRole('alert')).toBeVisible();
-  // The error notice above the canvas reflows it, so compare the stored metres, not pixels.
+  const failedDraft = await shape(page, `individual-stem-${tree.id}`);
+  expect(failedDraft?.x_m).not.toBe(stored.x_m);
+  await panel.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(panel.getByRole('alert')).toContainText('Die Einzelpflanzen konnten nicht gespeichert werden.');
+  await expect.poll(() => shape(page, `individual-stem-${tree.id}`)).toMatchObject({
+    x_m: failedDraft?.x_m, y_m: failedDraft?.y_m,
+  });
+  await panel.getByRole('button', { name: 'Abbrechen', exact: true }).click();
   await expect.poll(async () => (await shape(page, `individual-stem-${tree.id}`))?.x_m).toBe(stored.x_m);
   expect((await shape(page, `individual-stem-${tree.id}`))?.y_m).toBe(stored.y_m);
   await expectCanopyCentered(page, tree.id);
