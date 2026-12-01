@@ -2,7 +2,7 @@ import { forwardRef, useRef, useState, type KeyboardEvent, type Ref } from 'reac
 import { Alert, Box, Button, Paper, Stack, TextField, Typography } from '@mui/material';
 import OpenWithIcon from '@mui/icons-material/OpenWith';
 import { useTranslation } from '../i18n';
-import { GraphicalContextToolbar } from './GraphicalContextToolbar';
+import { DraftHistoryButtons, GraphicalContextToolbar } from './GraphicalContextToolbar';
 import { useFocusAfterMenu } from './useFocusAfterMenu';
 import {
   formatLocalizedNumber, formatLocalizedNumberForInput, getActiveFormattingLocale, parseLocalizedNumber,
@@ -176,8 +176,13 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
   onEscape: () => void;
   /** Starts moving this area together with others: the touch route to a move selection (#1779). */
   onMoveSeveral?: () => void;
+  /** Undo and redo of the unsaved measurements (#1780). */
+  history?: { canUndo: boolean; canRedo: boolean; onUndo: () => void; onRedo: () => void };
+  /** A measurement input lost the focus: its typing burst ends as one step. */
+  onInputsBlur?: () => void;
 }>(function GraphicalDimensionToolbar({
   name, values, notice, saving, error, unchanged, focusInputs, onChange, onSave, onCancel, onEscape, onMoveSeveral,
+  history, onInputsBlur,
 }, ref) {
   const { t } = useTranslation(['fields', 'common']);
   const lengthInput = useRef<HTMLInputElement>(null);
@@ -195,6 +200,10 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
         onEscape();
       }}
       actions={<>
+        {history && (history.canUndo || history.canRedo) && (
+          <DraftHistoryButtons canUndo={history.canUndo} canRedo={history.canRedo} disabled={saving}
+            onUndo={history.onUndo} onRedo={history.onRedo} />
+        )}
         {onMoveSeveral && unchanged && (
           <Button onClick={onMoveSeveral} sx={{ minHeight: 44 }}>{t('graphical.moveSelection.start')}</Button>
         )}
@@ -204,6 +213,7 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
       </>}>
       <Stack id="graphical-dimension-form" component="form" noValidate direction="row" spacing={1.5}
         sx={{ alignItems: 'center', minWidth: 0 }}
+        onBlur={() => onInputsBlur?.()}
         onSubmit={event => {
           event.preventDefault();
           if (canSave) onSave();

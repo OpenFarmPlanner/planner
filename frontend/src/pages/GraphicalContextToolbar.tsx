@@ -1,5 +1,9 @@
 import { forwardRef, type KeyboardEvent, type ReactNode } from 'react';
-import { Box, Stack, Typography } from '@mui/material';
+import { Box, IconButton, Stack, Typography } from '@mui/material';
+import RedoIcon from '@mui/icons-material/Redo';
+import UndoIcon from '@mui/icons-material/Undo';
+import { AppTooltip } from '../components/AppTooltip';
+import { useTranslation } from '../i18n';
 
 /**
  * A selection-dependent toolbar above the Graphic drawing area (#1776): the
@@ -45,3 +49,31 @@ export const GraphicalContextToolbar = forwardRef<HTMLElement, {
     </Box>
   );
 });
+
+/**
+ * Undo and redo of an unsaved draft in a contextual toolbar (#1780), the same steps as
+ * Ctrl/⌘+Z and Ctrl/⌘+Y. Phones keep the actions in one row: Undo only, Redo stays on the keyboard.
+ */
+export function DraftHistoryButtons({ canUndo, canRedo, disabled = false, onUndo, onRedo }: {
+  canUndo: boolean;
+  canRedo: boolean;
+  disabled?: boolean;
+  onUndo: () => void;
+  onRedo: () => void;
+}) {
+  const { t } = useTranslation('common');
+  return <>
+    <AppTooltip title={t('actions.undo')}>
+      <span><IconButton aria-label={t('actions.undo')} aria-keyshortcuts="Control+Z Meta+Z"
+        disabled={!canUndo || disabled} onClick={onUndo} sx={{ width: 44, height: 44 }}>
+        <UndoIcon fontSize="small" /></IconButton></span>
+    </AppTooltip>
+    <AppTooltip title={t('actions.redo')}>
+      <Box component="span" sx={{ display: { xs: 'none', sm: 'inline-flex' } }}>
+        <IconButton aria-label={t('actions.redo')} aria-keyshortcuts="Control+Y Meta+Shift+Z"
+          disabled={!canRedo || disabled} onClick={onRedo} sx={{ width: 44, height: 44 }}>
+          <RedoIcon fontSize="small" /></IconButton>
+      </Box>
+    </AppTooltip>
+  </>;
+}

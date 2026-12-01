@@ -130,3 +130,42 @@ test('a used bed changes its dimensions only through the season preview', async 
   await expect(panel).toBeHidden();
   expect(await apiRequest(page, 'GET', `/beds/${bed.id}/`)).toMatchObject({ length_m: 10, width_m: 1.5 });
 });
+
+test('undoes and redoes typed measurements as one step each (#1780)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphic-dimensions-undo', { loginAsAdmin: true });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: LOCATION });
+  const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    name: 'Rückgängigparzelle', location: location.id, length_m: 20, width_m: 10,
+  });
+  await openGraphic(page, location.id);
+  await openDimensions(page, `field:${field.id}`, 'Rückgängigparzelle');
+  const panel = page.getByRole('region', { name: 'Abmessungen von „Rückgängigparzelle“' });
+  const length = panel.getByRole('textbox', { name: 'Länge (m)' });
+  const width = panel.getByRole('textbox', { name: 'Breite (m)' });
+  const undo = panel.getByRole('button', { name: 'Rückgängig' });
+  await expect(undo).toHaveCount(0);
+
+  // Two typed values: each field's typing burst is one step once the focus leaves the inputs.
+  await length.fill('22');
+  await length.press('Tab');
+  await width.fill('12');
+  await undo.focus();
+  await expect(undo).toBeEnabled();
+  await page.keyboard.press('ControlOrMeta+Z');
+  await expect(length).toHaveValue('22');
+  await expect(width).toHaveValue('10');
+  await undo.click();
+  await expect(length).toHaveValue('20');
+  await expect(undo).toBeDisabled();
+  await page.keyboard.press('ControlOrMeta+Shift+Z');
+  await expect(length).toHaveValue('22');
+  await panel.getByRole('button', { name: 'Wiederholen' }).click();
+  await expect(width).toHaveValue('12');
+  // A new value after an undo clears the redo branch.
+  await page.keyboard.press('ControlOrMeta+Z');
+  await width.fill('11');
+  await length.focus();
+  await expect(panel.getByRole('button', { name: 'Wiederholen' })).toBeDisabled();
+  await expect(panel.getByRole('button', { name: 'Speichern' })).toBeEnabled();
+});
