@@ -997,6 +997,7 @@ def test_crop_layouts_respect_space_and_time_alongside_unlocated_plans():
     client, project, crop, bed = _inheritance_fixture('layout-capacity')
     Crop.objects.filter(pk=crop.pk).update(growth_duration_days=9, harvest_duration_days=0)
     _measured_bed(bed)
+    other_bed = Bed.objects.create(name='Other bed', field=bed.field, project=project)
     _with_season(client, project)
     url = '/openfarmplanner/api/planting-plans/'
     layout = {'kind': 'area', 'x_m': 0, 'y_m': 0, 'width_m': 0.5, 'length_m': 2}
@@ -1024,8 +1025,23 @@ def test_crop_layouts_respect_space_and_time_alongside_unlocated_plans():
 
     # Unlocated allocations constrain area without acquiring exclusive geometry.
     ordinary = {**first_plan, 'planting_date': '2026-04-11', 'layout': None}
+    overbooked = client.post(url, {**ordinary, 'area_usage_sqm': '3.00'}, format='json')
+    assert overbooked.status_code == 400, overbooked.content
+    assert overbooked.json()['code'] == 'layout_bed_capacity'
     booked = client.post(url, {**ordinary, 'area_usage_sqm': '2.00'}, format='json')
     assert booked.status_code == 201, booked.content
+    enlarged = client.patch(
+        f"{url}{booked.json()['id']}/", {'area_usage_sqm': '3.00'}, format='json',
+    )
+    assert enlarged.status_code == 400, enlarged.content
+    assert enlarged.json()['code'] == 'layout_bed_capacity'
+    elsewhere = client.post(
+        url, {**ordinary, 'bed': other_bed.pk, 'area_usage_sqm': '3.00'}, format='json',
+    )
+    assert elsewhere.status_code == 201, elsewhere.content
+    moved = client.patch(f"{url}{elsewhere.json()['id']}/", {'bed': bed.pk}, format='json')
+    assert moved.status_code == 400, moved.content
+    assert moved.json()['code'] == 'layout_bed_capacity'
     stem = client.post(url, {
         **ordinary, 'placement_mode': 'individual_bed', 'individual_count': 1,
     }, format='json')

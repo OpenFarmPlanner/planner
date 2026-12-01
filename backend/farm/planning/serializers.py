@@ -88,6 +88,10 @@ ROWS_NEED_A_ROW_COUNT = 'Enter the number of rows to plan explicit rows.'
 ROWS_NOT_FOR_INDIVIDUAL_PLANTS = (
     'Individual plants are counted exactly; rows apply to an area plan.'
 )
+BED_ALLOCATION_FIELDS = (
+    'bed', 'crop', 'planting_date', 'clearing_date', 'cultivation_type', 'area_usage_sqm',
+)
+RECORDED_BED_START_FIELDS = ('actual_sowing_date', 'actual_transplanting_date')
 # Graphical layouts (#1582): stable codes for the frontend's localized messages.
 LAYOUT_ERRORS = {
     'layout_needs_bed': 'A crop layout is placed in a bed of an area plan.',
@@ -120,6 +124,21 @@ class LayoutRejected(APIException):
 
 def _layout_error(code: str) -> LayoutRejected:
     return LayoutRejected({'code': code, 'detail': LAYOUT_ERRORS[code]})
+
+
+def _bed_allocation_changed(before: PlantingPlan | None, after: PlantingPlan) -> bool:
+    if before is None or any(
+        getattr(before, field) != getattr(after, field) for field in BED_ALLOCATION_FIELDS
+    ):
+        return True
+    if after.layout and (
+        not before.layout or layout_bounds(before.layout) != layout_bounds(after.layout)
+    ):
+        return True
+    dates_changed = any(
+        getattr(before, field) != getattr(after, field) for field in RECORDED_BED_START_FIELDS
+    )
+    return dates_changed and not same_bed_occupancy_start(before, after)
 
 
 class PlantLayoutSerializer(serializers.Serializer):
@@ -782,30 +801,18 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         }
 
     def check_layout_occupancy(self, project: Project, locked_bed: Bed | None = None) -> None:
-        """Recheck a changed footprint or occupancy period while holding the bed lock."""
+        """Verify changed bed allocations, including unplaced plans sharing a measured bed."""
         current = self.instance
         data = self.validated_data
-        layout = data.get('layout', getattr(current, 'layout', None))
-        if not layout:
-            return
-        planned_fields = ('bed', 'crop', 'planting_date', 'clearing_date', 'cultivation_type')
-        actual_fields = ('actual_sowing_date', 'actual_transplanting_date')
         proposed = copy(current) if current else PlantingPlan(project=project)
-        for field in (*planned_fields, *actual_fields, 'area_usage_sqm'):
+        for field in (*BED_ALLOCATION_FIELDS, *RECORDED_BED_START_FIELDS, 'layout'):
             if field in data:
                 setattr(proposed, field, data[field])
-        proposed.layout = layout
-        same_footprint = (
-            current and current.layout and layout_bounds(current.layout) == layout_bounds(layout)
-        )
-        if same_footprint and current.area_usage_sqm == proposed.area_usage_sqm and all(
-            getattr(current, field) == getattr(proposed, field) for field in planned_fields
-        ):
-            actual_changed = any(
-                getattr(current, field) != getattr(proposed, field) for field in actual_fields
-            )
-            if not actual_changed or same_bed_occupancy_start(current, proposed):
-                return
+        has_allocation = proposed.layout or proposed.area_usage_sqm
+        if not (proposed.bed_id and proposed.planting_date and has_allocation):
+            return
+        if not _bed_allocation_changed(current, proposed):
+            return
         timing_changed = not current or (
             proposed.crop_id != current.crop_id or proposed.planting_date != current.planting_date
         )
@@ -814,10 +821,11 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
                 proposed.harvest_date_is_explicit = proposed.harvest_end_date_is_explicit = False
             proposed.recalculate_harvest_dates()
         if locked_bed is None:
-            # The project lock fails fast if another layout writer already holds it.
+            # Serialize located and unlocated bookings, including the first placement on a bed.
             lock_crop_project(project.pk)
             locked_bed = Bed.objects.select_for_update().get(pk=proposed.bed_id)
-        self._check_inside_bed(layout, locked_bed)
+        if proposed.layout:
+            self._check_inside_bed(proposed.layout, locked_bed)
         rule = SuccessionRule.for_project(project)
         issue = crop_layout_capacity_issue(proposed, locked_bed, rule)
         if issue:

@@ -370,7 +370,7 @@ def calculate_bed_capacity(
 
 def crop_layout_capacity_issue(plan: PlantingPlan, bed: Bed, rule: SuccessionRule) -> str | None:
     """Check exclusive space and measured area against the same succession calendar."""
-    if not plan.planting_date or not plan.layout:
+    if not plan.planting_date:
         return None
     crop_indexes: dict[int, GeneralCropIndex] = {}
     start = _occupancy_start(plan, crop_indexes)
@@ -380,8 +380,9 @@ def crop_layout_capacity_issue(plan: PlantingPlan, bed: Bed, rule: SuccessionRul
     candidates = _occupancy_candidates_in_period(
         bed_ids=[bed.pk], start=start, end=firm_end, exclude_plan_id=plan.pk,
     ).exclude(layout={}).filter(season__deleted_at__isnull=True).select_related('crop')
+    has_placed_plan = bool(plan.layout)
     for existing in candidates:
-        if not existing.layout or not layouts_intersect(plan.layout, existing.layout):
+        if not existing.layout:
             continue
         existing_start = _occupancy_start(existing, crop_indexes)
         existing_harvest = None if existing.clearing_date else existing.harvest_date
@@ -389,7 +390,11 @@ def crop_layout_capacity_issue(plan: PlantingPlan, bed: Bed, rule: SuccessionRul
             existing_start, existing_harvest, max(existing_start, existing.occupied_until),
         )
         if existing_start <= firm_end and start <= existing_end:
-            return 'layout_overlapping_footprint'
+            has_placed_plan = True
+            if plan.layout and layouts_intersect(plan.layout, existing.layout):
+                return 'layout_overlapping_footprint'
+    if not has_placed_plan:
+        return None
     capacity = calculate_bed_capacity(
         bed, start=start, end=end, harvest_start=harvest_start, exclude_plan_id=plan.pk, rule=rule,
     )
