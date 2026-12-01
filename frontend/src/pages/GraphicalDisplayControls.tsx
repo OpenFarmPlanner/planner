@@ -18,9 +18,10 @@ import { formatCropReference } from './graphicalCropTimeLabels';
 
 const touchTarget = { minHeight: 44, minWidth: 44 };
 
-export function GraphicalLayersControl({ mode, onMode }: {
+export function GraphicalLayersControl({ mode, onMode, locked = false }: {
   mode: GraphicalDisplayMode;
   onMode: (mode: GraphicalDisplayMode) => void;
+  locked?: boolean;
 }) {
   const { t } = useTranslation('fields');
   const menuId = useId();
@@ -48,6 +49,7 @@ export function GraphicalLayersControl({ mode, onMode }: {
           paper: { sx: { maxWidth: 'calc(100% - 32px)' } } }}>
         {GRAPHICAL_DISPLAY_MODES.map(value => (
           <MenuItem key={value} role="menuitemradio" aria-checked={mode === value} selected={mode === value}
+            disabled={locked && value !== mode}
             sx={{ minHeight: 44, gap: 1, whiteSpace: 'normal', overflowWrap: 'anywhere' }}
             onClick={() => { onMode(value); setAnchor(null); }}>
             <ListItemText primary={t(`graphical.display.mode.${value}`)} />

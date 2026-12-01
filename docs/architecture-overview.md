@@ -270,8 +270,13 @@ At low zoom, twelve or more genuine plants of one plan that would sit closer tha
 about 6 screen pixels apart are drawn as one marker with their count (#1582);
 clicking it zooms to them. A plan being edited, dragged, saved or with a selected
 plant is always drawn in full, and nothing is stored.
-*Plan bed* in a bed's menu switches to Planting details and zooms the same
-canvas to that bed; *Fit to view* returns to the whole location.
+*Plan bed* temporarily shows Planting details and zooms the canvas to that bed.
+*Fit to view* or Escape returns to the whole location and the previous layers.
+Adding plants, editing a layout and editing individual positions also show
+Planting details for the draft, with the edited layout visible even outside the
+selected crop date. The temporary date and layer leave the browsing preference
+alone. Saving or canceling restores the browsing view, and a failed save keeps
+the draft and its preview.
 The bed's context menu offers the same per layout (*Edit layout of …*), which
 focuses the length input, so the route also works by keyboard and touch.
 While open, the layout can also be dragged and resized on the canvas: a proxy
