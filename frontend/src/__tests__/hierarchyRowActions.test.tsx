@@ -77,7 +77,7 @@ describe('a location row', () => {
   it('offers adding a field, deleting, and the overflow menu', () => {
     setup(location());
 
-    expect(buttonNames()).toEqual(['Parzelle', 'Löschen', 'Aktionen']);
+    expect(buttonNames()).toEqual(['Parzelle', 'Entfernen', 'Aktionen']);
   });
 
   it('adds a field to that location', async () => {
@@ -93,7 +93,7 @@ describe('a location row', () => {
     const user = userEvent.setup();
     const { onDeleteLocation, onDeleteField, onDeleteBed } = setup(location());
 
-    await user.click(button('Löschen'));
+    await user.click(button('Entfernen'));
 
     expect(onDeleteLocation).toHaveBeenCalledWith(1);
     expect(onDeleteField).not.toHaveBeenCalled();
@@ -123,7 +123,7 @@ describe('a field row', () => {
   it('offers adding a bed, deleting, and the overflow menu', () => {
     setup(field());
 
-    expect(buttonNames()).toEqual(['Beet für diese Parzelle hinzufügen', 'Löschen', 'Aktionen']);
+    expect(buttonNames()).toEqual(['Beet für diese Parzelle hinzufügen', 'Entfernen', 'Aktionen']);
   });
 
   it('adds a bed to that field', async () => {
@@ -139,7 +139,7 @@ describe('a field row', () => {
     const user = userEvent.setup();
     const { onDeleteField, onDeleteLocation, onDeleteBed } = setup(field());
 
-    await user.click(button('Löschen'));
+    await user.click(button('Entfernen'));
 
     expect(onDeleteField).toHaveBeenCalledWith(2);
     expect(onDeleteLocation).not.toHaveBeenCalled();
@@ -155,9 +155,9 @@ describe('a field row', () => {
 
 describe('row quick-action tooltips (#1576)', () => {
   it.each([
-    ['location', location(), ['Parzelle', 'Löschen', 'Aktionen']],
-    ['field', field(), ['Beet für diese Parzelle hinzufügen', 'Löschen', 'Aktionen']],
-    ['bed', bed(), ['Löschen', 'Aktionen']],
+    ['location', location(), ['Parzelle', 'Entfernen', 'Aktionen']],
+    ['field', field(), ['Beet für diese Parzelle hinzufügen', 'Entfernen', 'Aktionen']],
+    ['bed', bed(), ['Entfernen', 'Aktionen']],
   ] as const)('shows no identification tooltip on the %s add/delete/actions icons', async (_type, row, names) => {
     const user = userEvent.setup();
     // Standalone keeps the indicator interactive without a grid row to hover.
@@ -181,7 +181,7 @@ describe('a bed row', () => {
     // offers the thing a bed is for.
     setup(bed());
 
-    expect(buttonNames()).toEqual(['Anbauplan hinzufügen', 'Löschen', 'Aktionen']);
+    expect(buttonNames()).toEqual(['Anbauplan hinzufügen', 'Entfernen', 'Aktionen']);
   });
 
   it('names the planting-plan action in its tooltip too', async () => {
@@ -219,7 +219,7 @@ describe('a bed row', () => {
     const user = userEvent.setup();
     const { onDeleteBed, onDeleteLocation, onDeleteField } = setup(bed());
 
-    await user.click(button('Löschen'));
+    await user.click(button('Entfernen'));
 
     expect(onDeleteBed).toHaveBeenCalledWith(3);
     expect(onDeleteLocation).not.toHaveBeenCalled();
@@ -236,10 +236,10 @@ describe('a bed row', () => {
 describe('not competing with the row itself', () => {
   it.each([
     ['location', location(), 'Parzelle'],
-    ['location delete', location(), 'Löschen'],
+    ['location delete', location(), 'Entfernen'],
     ['field', field(), 'Beet für diese Parzelle hinzufügen'],
     ['bed plan', bed(), 'Anbauplan hinzufügen'],
-    ['bed delete', bed(), 'Löschen'],
+    ['bed delete', bed(), 'Entfernen'],
   ])('%s does not also trigger the row', async (_label, row, name) => {
     // The whole row is clickable to select it. Without stopping propagation
     // every action would also move the selection underneath the dialog it

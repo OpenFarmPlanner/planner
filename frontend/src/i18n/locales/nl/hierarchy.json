@@ -475,7 +475,7 @@
       "refreshed": "Het oppervlak of de teelten zijn intussen gewijzigd. De controle is bijgewerkt.",
       "geometry_version_exists_on_date": "Vanaf dit seizoensbegin zijn al maten vastgelegd. Corrigeer die in plaats daarvan.",
       "geometry_not_recorded_at_date": "Voor dit seizoensbegin zijn nog geen maten vastgelegd. Corrigeer de bestaande maten.",
-      "geometry_area_retired": "Het oppervlak is bij dit seizoensbegin buiten gebruik.",
+      "geometry_area_retired": "Het oppervlak is aan het begin van dit seizoen al niet meer beschikbaar.",
       "geometry_version_changed": "De maten zijn intussen gewijzigd. Laad de pagina opnieuw en probeer het nog eens.",
       "geometry_preview_stale": "De controle is verlopen. Controleer de wijziging opnieuw.",
       "geometry_change_blocked": "De wijziging past niet bij de bestaande teelten.",
@@ -487,29 +487,11 @@
       "not_found": "Dit oppervlak bestaat niet meer."
     }
   },
-  "retirement": {
-    "title": "‘{{name}}’ buiten gebruik stellen?",
-    "explanation": "‘{{name}}’ wordt door teelten gebruikt en wordt daarom niet verwijderd. Een oppervlak dat buiten gebruik is, houdt zijn eerdere teelten maar krijgt geen nieuwe meer.",
-    "fromSeason": "Buiten gebruik stellen vanaf seizoen {{season}} ({{date}}).",
-    "descendants_one": "{{formatted}} oppervlak erbinnen wordt ook buiten gebruik gesteld.",
-    "descendants_other": "De {{formatted}} oppervlakken erbinnen worden ook buiten gebruik gesteld.",
-    "confirm": "Buiten gebruik stellen",
-    "saved": "‘{{name}}’ is vanaf {{date}} buiten gebruik.",
-    "inUse": "Dit oppervlak wordt gebruikt en kan niet worden verwijderd.",
-    "suggestedSeason": "Mogelijk vanaf seizoen {{season}} ({{date}}).",
-    "useSuggestedSeason": "Seizoen {{season}} kiezen",
-    "findings": {
-      "geometry_retirement_recorded_use": "Er zijn werkzaamheden vastgelegd in dit seizoen of later.",
-      "geometry_retirement_plans_one": "{{formatted}} teelt loopt door in dit seizoen of later. Verplaats of verwijder die eerst.",
-      "geometry_retirement_plans_other": "{{formatted}} teelten lopen door in dit seizoen of later. Verplaats of verwijder die eerst.",
-      "geometry_retirement_later_versions": "Vanaf {{date}} zijn al andere maten vastgelegd. Kies een later seizoen.",
-      "geometry_retirement_before_record": "Maten zijn pas vanaf {{date}} vastgelegd. Daarvoor kan het oppervlak niet buiten gebruik worden gesteld.",
-      "geometry_retirement_before_creation": "Het oppervlak bestaat pas vanaf {{date}}. Daarvoor kan het niet buiten gebruik worden gesteld.",
-      "geometry_area_retired": "Het oppervlak is bij dit seizoensbegin al buiten gebruik."
-    }
-  },
   "geometryStatus": {
-    "retired": "Buiten gebruik",
+    "reference": "Referentie",
+    "currentReference": "Huidige maten als referentie",
+    "unknown": "Maten voor dit seizoen onbekend",
+    "retired": "Niet meer beschikbaar",
     "not_yet_available": "Nog niet aangelegd",
     "unavailableForPlan": "Dit teeltoppervlak is op de plantdatum niet beschikbaar."
   },
@@ -517,13 +499,13 @@
     "title": "‘{{name}}’ verwijderen?",
     "titleMany_one": "{{formatted}} teeltoppervlak verwijderen?",
     "titleMany_other": "{{formatted}} teeltoppervlakken verwijderen?",
-    "explanation": "Ongebruikte oppervlakken worden verwijderd. Oppervlakken met teeltplannen of taken behouden hun geschiedenis en worden vanaf het gekozen seizoen buiten gebruik gesteld.",
+    "explanation": "In eerdere seizoenen blijven het teeltoppervlak en de teeltgegevens behouden.",
     "deleted": "wordt verwijderd",
     "deletedWithInside_one": "wordt verwijderd met {{formatted}} oppervlak erbinnen",
     "deletedWithInside_other": "wordt verwijderd met {{formatted}} oppervlakken erbinnen",
-    "retired": "wordt vanaf {{date}} buiten gebruik gesteld",
-    "retiredWithInside_one": "wordt vanaf {{date}} buiten gebruik gesteld met {{formatted}} oppervlak erbinnen",
-    "retiredWithInside_other": "wordt vanaf {{date}} buiten gebruik gesteld met {{formatted}} oppervlakken erbinnen",
+    "retired": "Verwijderd vanaf seizoen {{season}}.",
+    "retiredWithInside_one": "Verwijderd vanaf seizoen {{season}}, samen met {{formatted}} onderliggend oppervlak.",
+    "retiredWithInside_other": "Verwijderd vanaf seizoen {{season}}, samen met {{formatted}} onderliggende oppervlakken.",
     "more_one": "en nog {{formatted}}",
     "more_other": "en nog {{formatted}}",
     "confirm": "Verwijderen",
@@ -532,8 +514,27 @@
     "savedMany_other": "{{formatted}} teeltoppervlakken verwijderd.",
     "undone": "Verwijderen ongedaan gemaakt.",
     "undoFailed": "Ongedaan maken is niet meer mogelijk, omdat de oppervlakken intussen zijn gewijzigd.",
+    "suggestedSeason": "Mogelijk vanaf seizoen {{season}} ({{date}}).",
+    "useSuggestedSeason": "Seizoen {{season}} kiezen",
+    "savedFromSeason": "‘{{name}}’ verwijderd vanaf seizoen {{season}}.",
+    "inUse": "Dit teeltoppervlak heeft teeltgegevens of wijzigingen die bewaard blijven.",
+    "recheck": "Opnieuw controleren",
+    "rechecked": "Het oppervlak of de gegevens zijn gewijzigd. Het voorbeeld is bijgewerkt.",
+    "noLaterSeason": "Voeg een later seizoen toe of bekijk doorlopende teeltplannen en taken.",
     "findings": {
-      "area_last_location": "Het project houdt minstens één locatie."
+      "area_last_location": "Het project houdt minstens één locatie.",
+      "geometry_retirement_recorded_use": "Er is teelt of werk vastgelegd in dit seizoen of later. Het oppervlak blijft voor die periode beschikbaar.",
+      "geometry_retirement_uncertain_use": "De teelt is mogelijk al begonnen en loopt misschien door. Het oppervlak blijft voor die periode beschikbaar.",
+      "geometry_retirement_plans_one": "{{formatted}} teeltplan loopt door in dit seizoen of later. Bewerk, verplaats of verwijder het.",
+      "geometry_retirement_plans_other": "{{formatted}} teeltplannen lopen door in dit seizoen of later. Bewerk, verplaats of verwijder ze.",
+      "geometry_retirement_pending_tasks_one": "{{formatted}} openstaande taak valt in dit seizoen of later. Bewerk of verplaats die taak.",
+      "geometry_retirement_pending_tasks_other": "{{formatted}} openstaande taken vallen in dit seizoen of later. Bewerk of verplaats ze.",
+      "geometry_retirement_recorded_parent": "Een perceel of bed is voor deze of een latere periode nog aan dit oppervlak gekoppeld.",
+      "geometry_retirement_later_versions": "Vanaf {{date}} geldt al een andere wijziging voor dit oppervlak.",
+      "geometry_retirement_before_record": "Dit oppervlak is voor het eerst vastgelegd op {{date}}.",
+      "geometry_retirement_before_creation": "Dit oppervlak bestaat vanaf {{date}}.",
+      "geometry_area_retired": "Het oppervlak is aan het begin van dit seizoen al niet meer beschikbaar.",
+      "geometry_season_required": "Kies het seizoen vanaf wanneer je het oppervlak wilt verwijderen."
     }
   }
 }

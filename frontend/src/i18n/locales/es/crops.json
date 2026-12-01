@@ -646,7 +646,7 @@
       "cropLayoutChange": "Se modificó la disposición gráfica de la plantación",
       "graphicAreaMove": "Superficies de cultivo movidas en el gráfico",
       "geometryChange": "Medidas de {{name}} cambiadas",
-      "areaRetirement": "Retirada de {{name}} a partir de la temporada {{season}}",
+      "areaRetirement": "{{name}} retirada a partir de la temporada {{season}}",
       "areaRemoval": "{{name}} quitada",
       "areaRemovalMany_one": "{{formatted}} superficie de cultivo quitada",
       "areaRemovalMany_many": "{{formatted}} superficies de cultivo quitadas",

@@ -27,7 +27,7 @@ from uuid import UUID
 
 from django.core import signing
 from django.db import IntegrityError, transaction
-from django.db.models import Max, Model, Q, QuerySet
+from django.db.models import Exists, Max, Model, OuterRef, Q, QuerySet
 from django.utils import timezone
 
 from farm.history.records import (
@@ -77,6 +77,7 @@ from farm.services.growing_area_geometry import (
     STATUS_ACTIVE,
     AreaKind,
     GeometryFacts,
+    correct_version,
     mirror_version,
     resolve_geometry,
     write_present_facts,
@@ -172,10 +173,7 @@ class GeometryPreview:
             'continues_after': _version_summary(self.following),
             'previous': facts_as_dict(self.previous),
             'proposed': facts_as_dict(self.request.facts),
-            'affected_plans': {
-                'count': len(self.plans),
-                'results': [_plan_summary(plan) for plan in self.plans[:MAX_LISTED_PLANS]],
-            },
+            'affected_plans': affected_plan_summary(self.plans),
             'descendant_count': self.descendant_count,
             'suggested_season': _season_summary(self.suggested_season),
             'conflicts': self.conflicts,
@@ -226,9 +224,16 @@ def _plan_summary(plan: PlantingPlan) -> dict[str, Any]:
         'id': plan.pk,
         'label': _entity_display_name(plan),
         'start': plan.planting_date,
-        'end': plan.occupied_until,
+        'end': plan.occupancy_end_date,
         'area_usage_sqm': float(plan.area_usage_sqm) if plan.area_usage_sqm is not None else None,
         'individual_count': len(plan.individual_positions or []),
+    }
+
+
+def affected_plan_summary(plans: list[PlantingPlan]) -> dict[str, Any]:
+    return {
+        'count': len(plans),
+        'results': [_plan_summary(plan) for plan in plans[:MAX_LISTED_PLANS]],
     }
 
 
@@ -254,6 +259,37 @@ def area_is_used(project: Project, kind: AreaKind, area_id: int) -> bool:
     return Task.objects.filter(task_filter, project=project).exists()
 
 
+def _geometry_subtree(kind: AreaKind, area_id: int) -> tuple[Q, Q]:
+    """Versions that would cascade, and versions outside the subtree that reference it."""
+    if kind == 'location':
+        owners = (
+            Q(location_id=area_id) | Q(field__location_id=area_id)
+            | Q(bed__field__location_id=area_id)
+        )
+        parents = Q(parent_location_id=area_id) | Q(parent_field__location_id=area_id)
+    elif kind == 'field':
+        owners = Q(field_id=area_id) | Q(bed__field_id=area_id)
+        parents = Q(parent_field_id=area_id)
+    else:
+        return Q(bed_id=area_id), Q(pk__in=[])
+    return owners, parents & ~owners
+
+
+def area_removal_preserves_records(project: Project, kind: AreaKind, area_id: int) -> bool:
+    """Keep cultivation, dated changes and parent references from outside the subtree."""
+    if area_is_used(project, kind, area_id):
+        return True
+    owners, former_children = _geometry_subtree(kind, area_id)
+    explicit_history = owners & ~Q(origin__in=(
+        Version.ORIGIN_LEGACY_OBSERVATION, Version.ORIGIN_NEW_AREA,
+    ))
+    return Version.objects.filter(explicit_history | former_children, project=project).exists()
+
+
+def keeps_location(project: Project, area_ids: list[int]) -> bool:
+    return Location.objects.filter(project=project).exclude(pk__in=area_ids).exists()
+
+
 def _plans_in_interval(
     project: Project, kind: AreaKind, area_id: int, start: date | None, end: date | None,
 ) -> QuerySet[PlantingPlan]:
@@ -270,6 +306,16 @@ def _plans_in_interval(
             | Q(actual_transplanting_date__lte=end),
         )
     return plans.select_related('crop', 'bed', 'parcel', 'site').order_by('planting_date', 'pk')
+
+
+def _undated_removal_plans(
+    project: Project, kind: AreaKind, area_id: int, start: date,
+) -> QuerySet[PlantingPlan]:
+    return PlantingPlan.objects.filter(
+        _subtree_plan_filter(kind, area_id), project=project, planting_date__isnull=True,
+    ).filter(
+        Q(season__end_date__gte=start) | Q(season__isnull=True),
+    ).select_related('crop', 'bed', 'parcel', 'site').order_by('season__start_date', 'pk')
 
 
 def _dateless_positions(project: Project, kind: AreaKind, area_id: int) -> QuerySet:
@@ -369,7 +415,10 @@ def _physical_target(versions: list[Version], season: Season) -> Version:
             'geometry_area_retired', 'The area is unavailable at the season start.',
             effective_from=effective_from,
         )
-    if target.effective_from == effective_from and target != setup:
+    if (
+        target.effective_from == effective_from and target != setup
+        and target.origin != Version.ORIGIN_PHYSICAL_CHANGE
+    ):
         raise GeometryChangeConflict(
             'geometry_version_exists_on_date',
             'A version already starts on this date; correct it instead.',
@@ -571,6 +620,7 @@ def _parent_conflict(project: Project, preview: GeometryPreview, facts: Geometry
 RETIREMENT_BEFORE_RECORD = 'geometry_retirement_before_record'
 RETIREMENT_BEFORE_CREATION = 'geometry_retirement_before_creation'
 RETIREMENT_LATER_VERSIONS = 'geometry_retirement_later_versions'
+RETIREMENT_RECORDED_PARENT = 'geometry_retirement_recorded_parent'
 _CHRONOLOGY_CODES = (
     RETIREMENT_BEFORE_RECORD, RETIREMENT_BEFORE_CREATION, RETIREMENT_LATER_VERSIONS,
 )
@@ -643,6 +693,16 @@ def _finished_plans_before(
     return finished
 
 
+def _tasks_on_area(project: Project, kind: AreaKind, area_id: int) -> QuerySet[Task]:
+    plans = PlantingPlan.objects.filter(_subtree_plan_filter(kind, area_id), project=project)
+    scope = Q(planting_plan_id__in=plans.order_by().values('pk'))
+    if kind == 'field':
+        scope |= Q(field_id=area_id)
+    elif kind == 'location':
+        scope |= Q(field__location_id=area_id)
+    return Task.objects.filter(scope, project=project, deleted_at__isnull=True)
+
+
 def _recorded_use(
     project: Project, kind: AreaKind, area_id: int, start: date, end: date | None = None,
 ) -> bool:
@@ -678,28 +738,27 @@ def _recorded_use(
     if len(established) > len(_finished_plans_before(established, project.pk, start)):
         return True
 
-    tasks = Q(planting_plan_id__in=plans.order_by().values('pk'))
-    if kind == 'field':
-        tasks |= Q(field_id=area_id)
-    elif kind == 'location':
-        tasks |= Q(field__location_id=area_id)
     timeframe = Q(due_date__isnull=True, season__end_date__gte=start)
     if end is not None:
         timeframe &= Q(season__start_date__lte=end)
-    return Task.objects.filter(
-        tasks, project=project, status__in=('in_progress', 'completed'), deleted_at__isnull=True,
+    return _tasks_on_area(project, kind, area_id).filter(
+        status__in=('in_progress', 'completed'),
     ).filter(
         _during('updated_at__date', start, end) | _during('due_date', start, end) | timeframe,
     ).exists()
 
 
-def _physical_use_conflict(project: Project, preview: GeometryPreview) -> bool:
+def _plans_that_may_have_started(plans: list[PlantingPlan]) -> list[PlantingPlan]:
     today = timezone.localdate()
-    may_have_started = [
-        plan for plan in preview.plans if any(day is not None and day <= today for day in (
+    return [
+        plan for plan in plans if any(day is not None and day <= today for day in (
             plan.planting_date, plan.actual_sowing_date, plan.actual_transplanting_date,
         ))
     ]
+
+
+def _physical_use_conflict(project: Project, preview: GeometryPreview) -> bool:
+    may_have_started = _plans_that_may_have_started(preview.plans)
     if len(may_have_started) > len(_finished_plans_before(
         may_have_started, project.pk, preview.effective_from,
     )):
@@ -710,25 +769,63 @@ def _physical_use_conflict(project: Project, preview: GeometryPreview) -> bool:
     )
 
 
+def _pending_removal_tasks(
+    project: Project, kind: AreaKind, area_id: int, start: date,
+) -> QuerySet[Task]:
+    return _tasks_on_area(project, kind, area_id).filter(
+        status='pending', suppressed_by_harvest_configuration=False,
+    ).filter(
+        Q(due_date__gte=start) |
+        (Q(due_date__isnull=True) & (Q(season__end_date__gte=start) | Q(season__isnull=True))),
+    )
+
+
+def _recorded_parent_in_use(project: Project, kind: AreaKind, area_id: int, boundary: date) -> bool:
+    """A former child's active interval may still use the parent on or after the boundary."""
+    _, former_children = _geometry_subtree(kind, area_id)
+    versions = Version.objects.applicable().filter(project=project)
+    superseding = versions.filter(
+        effective_from__gt=OuterRef('effective_from'), effective_from__lte=boundary,
+    )
+    return versions.filter(former_children, state=Version.STATE_ACTIVE).filter(
+        ~Exists(superseding.filter(field_id=OuterRef('field_id'))),
+        ~Exists(superseding.filter(bed_id=OuterRef('bed_id'))),
+    ).exists()
+
+
 def _retirement_checks(project: Project, preview: GeometryPreview) -> None:
     target = preview.target
+    kind, area_id = preview.request.kind, preview.area.pk
+    if kind == 'location' and not keeps_location(project, [area_id]):
+        preview.conflicts.append({'code': 'area_last_location'})
+        return
     if target.effective_from <= preview.effective_from and target.state != Version.STATE_ACTIVE:
         preview.conflicts.append({
             'code': 'geometry_area_retired', 'effective_from': target.effective_from,
         })
         return
     preview.conflicts.extend(_chronology_conflicts(preview))
-    kind, area_id = preview.request.kind, preview.area.pk
+    if kind != 'bed' and _recorded_parent_in_use(project, kind, area_id, preview.effective_from):
+        preview.conflicts.append({'code': RETIREMENT_RECORDED_PARENT})
     if _recorded_use(project, kind, area_id, preview.effective_from):
         preview.conflicts.append({'code': 'geometry_retirement_recorded_use'})
         return
-    undated = PlantingPlan.objects.filter(
-        _subtree_plan_filter(kind, area_id), project=project,
-        planting_date__isnull=True, season__start_date__gte=preview.effective_from,
-    ).count()
-    if preview.plans or undated:
+    if _plans_that_may_have_started(preview.plans):
+        preview.conflicts.append({'code': 'geometry_retirement_uncertain_use'})
+        return
+    if preview.plans:
         preview.conflicts.append({
-            'code': 'geometry_retirement_plans', 'count': len(preview.plans) + undated,
+            'code': 'geometry_retirement_plans', 'count': len(preview.plans),
+        })
+    tasks = _pending_removal_tasks(project, kind, area_id, preview.effective_from).exclude(
+        planting_plan_id__in=[plan.pk for plan in preview.plans],
+        origin__in=('automatic', 'template'),
+    )
+    task_count = tasks.count()
+    if task_count:
+        preview.conflicts.append({
+            'code': 'geometry_retirement_pending_tasks', 'count': task_count,
+            'tasks': list(tasks.values('id', 'title')[:MAX_LISTED_PLANS]),
         })
 
 
@@ -775,6 +872,8 @@ def _fingerprint(preview: GeometryPreview, versions: list[Version]) -> str:
     if any(item['code'] in {'geometry_retirement_recorded_use', 'geometry_physical_use'}
            for item in preview.conflicts):
         state['recorded_use'] = True
+    if preview.request.action == ACTION_RETIREMENT and preview.conflicts:
+        state['retirement_conflicts'] = [item['code'] for item in preview.conflicts]
     return hashlib.sha256(json.dumps(state, sort_keys=True).encode()).hexdigest()
 
 
@@ -878,6 +977,10 @@ def _build_preview(
     plans = list(_plans_in_interval(
         project, request.kind, area.pk, compat_start, None if retiring else interval_end,
     ))
+    if retiring:
+        plans.extend(_undated_removal_plans(project, request.kind, area.pk, effective_from))
+        finished = _finished_plans_before(plans, project.pk, effective_from)
+        plans = [plan for plan in plans if plan.pk not in finished]
     preview = GeometryPreview(
         request=request, area=area, effective_from=effective_from, interval_end=interval_end,
         target=target, following=following, previous=previous,
@@ -891,7 +994,9 @@ def _build_preview(
 
 
 _SUGGESTIBLE_CODES = (
-    *_CHRONOLOGY_CODES, 'geometry_retirement_plans', 'geometry_retirement_recorded_use',
+    *_CHRONOLOGY_CODES, RETIREMENT_RECORDED_PARENT, 'geometry_retirement_plans',
+    'geometry_retirement_recorded_use',
+    'geometry_retirement_uncertain_use', 'geometry_retirement_pending_tasks',
 )
 
 
@@ -1049,7 +1154,11 @@ def _apply(preview: GeometryPreview, facts: GeometryFacts) -> Version:
     request = preview.request
     if request.action == ACTION_RETIREMENT:
         return _retire(preview)[0]
-    if request.action == ACTION_PHYSICAL_CHANGE:
+    target = preview.target
+    if request.action == ACTION_PHYSICAL_CHANGE and (
+        target.origin != Version.ORIGIN_PHYSICAL_CHANGE
+        or target.effective_from != preview.effective_from
+    ):
         _supersede_setup(preview)
         version = Version(
             project_id=preview.area.project_id, effective_from=preview.effective_from,
@@ -1059,11 +1168,8 @@ def _apply(preview: GeometryPreview, facts: GeometryFacts) -> Version:
         facts.apply_to(version, request.kind)
         version.save()
         return version
-    version = preview.target
-    facts.apply_to(version, request.kind)
-    version.revision += 1
-    version.save()
-    return version
+    correct_version(target, facts)
+    return target
 
 
 def _sync_mirror_after(area: Model, kind: AreaKind, *, actor_label: str) -> list[str]:
@@ -1150,6 +1256,9 @@ def confirm_geometry_change(
             'revision_after': version.revision,
             'version_ids': [item.pk for item in created],
             '_superseded_setup_ids': [setup.pk for setup in preview.replaced_setup.values()],
+            '_updated_existing_physical_version': (
+                request.action == ACTION_PHYSICAL_CHANGE and version.pk == preview.target.pk
+            ),
             '_request_hash': _request_hash(token),
         }
         batch.completed_at = timezone.now()
@@ -1169,6 +1278,25 @@ def restore_superseded_setup(project: Project, batch: BatchOperation) -> None:
         raise GeometryChangeConflict('geometry_undo_changed', 'The original setup changed.')
 
 
+def _continue_checked_undo(project: Project, batch: BatchOperation, version: Version) -> None:
+    """Rebase the preceding batch only if it owned the revision we restored."""
+    preceding = BatchOperation.objects.filter(
+        project=project, operation_type=BatchOperation.TYPE_GEOMETRY_CHANGE,
+        pk__lt=batch.pk, completed_at__isnull=False, reverted_at__isnull=True,
+        context__version_id=version.pk,
+    ).order_by('-pk').first()
+    if preceding is None:
+        return
+    context = preceding.context
+    previous_revision = batch.context['revision_after'] - 1
+    if (
+        context.get('_undo_revision', context['revision_after']) == previous_revision
+        and context['proposed'] == batch.context['previous']
+    ):
+        context['_undo_revision'] = version.revision
+        preceding.save(update_fields=['context'])
+
+
 def undo_geometry_change(project: Project, batch: BatchOperation, *, actor_label: str) -> None:
     """Undo one confirmed change when nothing since then relies on it.
 
@@ -1185,10 +1313,15 @@ def undo_geometry_change(project: Project, batch: BatchOperation, *, actor_label
         return
     with transaction.atomic():
         lock_crop_project(project.pk)
+        batch.refresh_from_db(fields=['context', 'reverted_at'])
+        if batch.reverted_at is not None:
+            raise GeometryChangeConflict('geometry_undo_done', 'This change was already undone.')
+        context = batch.context
         area = _load_area(project, kind, context['id'], lock=True)
         versions = _timeline(kind, area.pk, lock=True)
         version = next((item for item in versions if item.pk == context['version_id']), None)
-        if version is None or version.revision != context['revision_after']:
+        expected_revision = context.get('_undo_revision', context['revision_after'])
+        if version is None or version.revision != expected_revision:
             raise GeometryChangeConflict(
                 'geometry_undo_changed', 'The geometry changed after this action.',
             )
@@ -1215,11 +1348,14 @@ def undo_geometry_change(project: Project, batch: BatchOperation, *, actor_label
                      **_public_context(context)},
             user_name=actor_label,
         )
-        if context['action'] == ACTION_PHYSICAL_CHANGE:
+        if context['action'] == ACTION_PHYSICAL_CHANGE and not context.get(
+            '_updated_existing_physical_version',
+        ):
             version.delete()
             restore_superseded_setup(project, batch)
         else:
-            _apply(preview, previous)
+            correct_version(version, previous)
+            _continue_checked_undo(project, batch, version)
         with revision_batch(revert):
             changed = _sync_mirror_after(area, kind, actor_label=actor_label)
             _record(project, area, changed, actor_label=actor_label, batch=revert)

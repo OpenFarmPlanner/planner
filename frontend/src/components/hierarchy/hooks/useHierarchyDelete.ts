@@ -281,7 +281,7 @@ export function useHierarchyDelete({
       }
     } catch (err) {
       // A used area is retired from a season instead of deleted (#1634).
-      const retired = await retireInsteadOfDelete(err);
+      const retired = await retireInsteadOfDelete(err, () => fetchData({ showLoading: false }));
       if (retired !== null) {
         // The row stays in place; only its status changes, so refresh without the spinner.
         await fetchData({ showLoading: false });

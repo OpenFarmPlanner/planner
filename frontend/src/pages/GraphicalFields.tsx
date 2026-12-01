@@ -27,8 +27,8 @@ import { extractApiErrorCode, extractApiErrorMessage } from "../api/errors";
 import type { AreaRemovalReceipt, Bed, Field, PlantingPlan } from "../api/types";
 import { showGlobalSnackbar } from "../utils/globalSnackbar";
 import { DELETE_UNDO_DURATION_MS } from "../components/data-grid/DeleteUndoSnackbar";
-import { AreaRemovalDialog, type AreaRemovalRequest } from "../components/hierarchy/geometryChange/AreaRemovalDialog";
-import { GEOMETRY_CHANGE_COMMITTED_EVENT } from "../components/hierarchy/geometryChange/geometryChangeBridge";
+import { AreaRemovalDialog } from "../components/hierarchy/geometryChange/AreaRemovalDialog";
+import { GEOMETRY_CHANGE_COMMITTED_EVENT, type AreaRemovalRequest } from "../components/hierarchy/geometryChange/geometryChangeBridge";
 import { useCommittedGraphicUndo } from "./useCommittedGraphicUndo";
 import { GraphicalPlanCreateDialog } from "./GraphicalPlanCreateDialog";
 import {
@@ -1893,6 +1893,8 @@ export default function GraphicalFields({
   };
   const focusCreationParent = (kind: AreaDraft['kind'], parentId: number) =>
     focusAreaTarget(graphicalObjectKey(kind === 'field' ? 'location' : 'field', parentId));
+  const dimensionHasDraftHistory = Boolean(dimensionEdit && (dimensionEditChanged(dimensionEdit)
+    || dimensionEdit.history?.future.length));
   // Undo and redo of the unsaved measurements (#1780): a resize or a typing burst is one step.
   const stepDimension = (direction: 'undo' | 'redo') => {
     typingStep.current = false;
@@ -1917,7 +1919,7 @@ export default function GraphicalFields({
       const shortcut = undoRedoShortcut(event);
       if (shortcut) {
         // Text fields keep their own undo; menus and dialogs are not the drawing.
-        if (event.defaultPrevented || areaRemoval || isTypingInEditableElement(target)
+        if (!dimensionHasDraftHistory || event.defaultPrevented || areaRemoval || isTypingInEditableElement(target)
           || target?.closest('[role="menu"], [role="listbox"], [aria-modal="true"]')) return;
         event.preventDefault();
         if (!dimensionSaving) stepDimension(shortcut);
@@ -2030,7 +2032,7 @@ export default function GraphicalFields({
       message: receipt.count > 1 ? tHierarchy('removal.savedMany', {
         count: receipt.count, formatted: formatLocalizedNumber(receipt.count, getActiveFormattingLocale()),
       }) : receipt.targets[0]?.outcome === 'retire'
-        ? tHierarchy('crops:history.batch.areaRetirement', { name: receipt.name, season: receipt.season_label })
+        ? tHierarchy('removal.savedFromSeason', { name: receipt.name, season: receipt.season_label })
         : tHierarchy('removal.saved', { name: receipt.name }),
       // Undo reverts a history batch, which the server allows project admins only.
       ...(canRevertHistory ? {
@@ -2078,8 +2080,7 @@ export default function GraphicalFields({
   useEffect(() => {
     if ((!committedUndo.canUndo && !committedUndo.canRedo) || areaDraft || drawing
       || (activeDraft && (!individualPlants.purePositionEdit || individualPlants.canRedoStems || individualPlants.editor.saving))
-      || cropLayoutHasDraft || cropLayout.saving || (dimensionEdit && (dimensionEditChanged(dimensionEdit)
-        || dimensionEdit.history?.future.length))) return;
+      || cropLayoutHasDraft || cropLayout.saving || dimensionHasDraftHistory) return;
     const onKeyDown = (event: KeyboardEvent) => {
       const direction = undoRedoShortcut(event);
       if (!direction || event.defaultPrevented) return;
@@ -3489,7 +3490,7 @@ export default function GraphicalFields({
                       saving={dimensionSaving || moveSaving} error={dimensionError} unchanged={!dimensionEditChanged(dimensionEdit)}
                       focusInputs={Boolean(dimensionEdit.focusInputs)}
                       onChange={changeDimensionValues} onInputsBlur={() => { typingStep.current = false; }}
-                      history={dimensionEditChanged(dimensionEdit) || dimensionEdit.history?.future.length ? {
+                      history={dimensionHasDraftHistory ? {
                         canUndo: Boolean(dimensionEdit.history?.past.length), canRedo: Boolean(dimensionEdit.history?.future.length),
                         onUndo: () => stepDimension('undo'), onRedo: () => stepDimension('redo'),
                       } : committedControls}

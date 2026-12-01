@@ -188,7 +188,7 @@ describe('hierarchy components and behaviors', () => {
     expect(screen.queryByLabelText('Pflanzplan erstellen')).not.toBeInTheDocument();
     await user.click(addBedButton!);
     expect(addBed).toHaveBeenCalledWith(10);
-    const deleteFieldButton = screen.getAllByRole('button', { name: 'Löschen' })[0];
+    const deleteFieldButton = screen.getAllByRole('button', { name: 'Entfernen' })[0];
     const fieldActionsButton = screen.getAllByRole('button', { name: 'Aktionen' })[0];
     expect(deleteFieldButton).toBeDefined();
     expect(fieldActionsButton).toBeDefined();
@@ -211,7 +211,7 @@ describe('hierarchy components and behaviors', () => {
     const createPlantingPlanButton = screen.getByRole('button', { name: 'Pflanzplan erstellen' });
     await user.click(createPlantingPlanButton);
     expect(createPlan).toHaveBeenCalledWith(100);
-    const deleteBedButton = screen.getAllByRole('button', { name: 'Löschen' })[0];
+    const deleteBedButton = screen.getAllByRole('button', { name: 'Entfernen' })[0];
     const bedActionsButton = screen.getAllByRole('button', { name: 'Aktionen' })[0];
     expect(deleteBedButton).toBeDefined();
     expect(bedActionsButton).toBeDefined();
@@ -375,7 +375,7 @@ describe('hierarchy components and behaviors', () => {
       '.MuiDataGrid-row--editing &': { display: 'none' },
     });
     expect(screen.getByRole('button', { name: 'Aktionen' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Löschen' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Entfernen' })).toBeInTheDocument();
   });
 
   it('keeps actions outside the layout of an empty unsaved row', () => {
@@ -417,7 +417,7 @@ describe('hierarchy components and behaviors', () => {
       '.MuiDataGrid-row--editing &': { display: 'none' },
     });
     expect(screen.getByRole('button', { name: 'Aktionen' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Löschen' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Entfernen' })).toBeInTheDocument();
   });
 
   it('reveals the full hierarchy name in a tooltip only while it is truncated', async () => {

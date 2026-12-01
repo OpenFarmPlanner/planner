@@ -62,7 +62,7 @@ test('keeps parcel names in place under the row actions and moves rotation into 
   expect(actionsBox.x).toBeGreaterThan(after.x);
   expect(actionsBox.x + actionsBox.width).toBeLessThanOrEqual(cellBox.x + cellBox.width);
   // The quick actions are identified by their icons; no tooltip appears over them.
-  for (const label of ['Beet für diese Parzelle hinzufügen', 'Löschen', 'Aktionen']) {
+  for (const label of ['Beet für diese Parzelle hinzufügen', 'Entfernen', 'Aktionen']) {
     await actions.getByRole('button', { name: label }).hover();
     await page.waitForTimeout(400);
     await expect(page.getByRole('tooltip')).toHaveCount(0);

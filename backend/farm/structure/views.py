@@ -39,6 +39,7 @@ from farm.services.bed_layouts import (
     save_location_layouts,
     serialize_location_boundary,
 )
+from farm.services.crop_inheritance import lock_crop_project
 from farm.services.field_duplication import (
     BedNameConflictError,
     FieldNameTakenError,
@@ -237,6 +238,7 @@ class LocationViewSet(
 
     @transaction.atomic
     def perform_destroy(self, instance):
+        lock_crop_project(instance.project_id)
         guard_area_deletion(self.request, instance)
         preserve_relocated_bed_layouts(instance, user_name=_current_actor_label(self.request))
         super().perform_destroy(instance)
@@ -264,6 +266,7 @@ class FieldViewSet(
 
     @transaction.atomic
     def perform_destroy(self, instance):
+        lock_crop_project(instance.project_id)
         guard_area_deletion(self.request, instance)
         super().perform_destroy(instance)
 
@@ -391,6 +394,7 @@ class BedViewSet(
 
     @transaction.atomic
     def perform_destroy(self, instance):
+        lock_crop_project(instance.project_id)
         guard_area_deletion(self.request, instance)
         super().perform_destroy(instance)
 

@@ -359,7 +359,7 @@ const addNewBed = async (): Promise<void> => {
 
 const deleteRowViaContextMenu = (row: HTMLElement): void => {
   fireEvent.contextMenu(row);
-  fireEvent.click(screen.getByRole('menuitem', { name: 'Löschen' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Entfernen' }));
 };
 
 const useMultipleLocations = (): void => {
@@ -958,7 +958,7 @@ describe('FieldsBedsHierarchy edit cancellation', () => {
     await user.click(screen.getByRole('button', { name: 'Escape -1700000000000' }));
 
     expect(screen.getAllByRole('button', { name: 'Aktionen' }).length).toBeGreaterThan(0);
-    expect(screen.getAllByRole('button', { name: 'Löschen' }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('button', { name: 'Entfernen' }).length).toBeGreaterThan(0);
   });
 
   it('filters rows by search and inherited conditions while keeping parent rows', async () => {
@@ -1012,7 +1012,7 @@ describe('FieldsBedsHierarchy edit cancellation', () => {
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
       'Standortdetails',
       'Parzelle hinzufügenEinfg',
-      'Löschen',
+      'Entfernen',
       'actions.copyRow',
       'actions.copyTable',
     ]);
@@ -1031,7 +1031,7 @@ describe('FieldsBedsHierarchy edit cancellation', () => {
       'Beet hinzufügenEinfg',
       'Mehrere Beete anlegen',
       'Parzelle duplizieren',
-      'Löschen',
+      'Entfernen',
       'actions.copyRow',
       'actions.copyTable',
     ]);
@@ -1049,7 +1049,7 @@ describe('FieldsBedsHierarchy edit cancellation', () => {
       'Beet hinzufügenEinfg',
       'Mehrere Beete anlegen',
       'Parzelle duplizieren',
-      'Löschen',
+      'Entfernen',
       'actions.copyRow',
       'actions.copyTable',
     ]);
@@ -1070,7 +1070,7 @@ describe('FieldsBedsHierarchy edit cancellation', () => {
       'Beetdetails',
       'Beet duplizierenStrg+D',
       'Pflanzplan erstellen',
-      'Löschen',
+      'Entfernen',
       'actions.copyRow',
       'actions.copyTable',
     ]);

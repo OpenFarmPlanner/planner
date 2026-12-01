@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { resolveGrowingAreaEntity } from '../components/hierarchy/details/growingAreaEntity';
+import { registerAreaRemovalHandler } from '../components/hierarchy/geometryChange/geometryChangeBridge';
 import { GrowingAreaCoverageRows } from '../pages/GrowingAreaCoverageRows';
 import GrowingAreaDetailPage from '../pages/GrowingAreaDetailPage';
 import { hasPendingFieldLayout, saveTrackedBedLayout, saveTrackedFieldLayout } from '../pages/graphicalLayoutRequests';
@@ -283,6 +284,41 @@ describe('GrowingAreaDetailPage', () => {
       name: 'Tomate 1',
     })));
     expect(await screen.findByTestId('detail-light_condition')).toHaveTextContent('Übernommen vom Standort „Hofgarten“');
+  });
+
+  it('returns to the growing-area list after removing an unused area', async () => {
+    const unregister = registerAreaRemovalHandler(async () => ({
+      kind: 'bed', name: 'Tomate 1', count: 1, season_label: '', batch_id: 44,
+      targets: [{ id: 100, name: 'Tomate 1', outcome: 'delete' }],
+    }));
+    try {
+      renderDetail('/app/fields-beds/beds/100');
+      const remove = await screen.findByRole('button', { name: 'Entfernen' });
+      apiMocks.beds.mockResolvedValue(page([]).data);
+      await userEvent.click(remove);
+      expect(await screen.findByTestId('list-page')).toBeVisible();
+    } finally {
+      unregister();
+    }
+  });
+
+  it('keeps the detail visible after removal from a season', async () => {
+    const unregister = registerAreaRemovalHandler(async () => ({
+      kind: 'bed', name: 'Tomate 1', count: 1, season_label: '2026', batch_id: 45,
+      targets: [{ id: 100, name: 'Tomate 1', outcome: 'retire' }],
+    }));
+    try {
+      renderSeasonDetail('/app/fields-beds/beds/100');
+      const remove = await screen.findByRole('button', { name: 'Entfernen' });
+      apiMocks.beds.mockResolvedValue(page([
+        { id: 100, name: 'Tomate 1', field: 10, geometry: { status: 'retired' } },
+      ]).data);
+      await userEvent.click(remove);
+      await waitFor(() => expect(remove).not.toBeInTheDocument());
+      expect(screen.getByTestId('growing-area-detail')).toBeVisible();
+    } finally {
+      unregister();
+    }
   });
 
   it('shows the parcel environment and its beds', async () => {

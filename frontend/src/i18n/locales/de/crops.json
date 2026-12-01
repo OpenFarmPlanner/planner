@@ -631,7 +631,7 @@
       "cropLayoutChange": "Grafisches Pflanzmuster geändert",
       "graphicAreaMove": "Anbauflächen in der Grafik verschoben",
       "geometryChange": "Maße von {{name}} geändert",
-      "areaRetirement": "{{name}} ab Saison {{season}} stillgelegt",
+      "areaRetirement": "{{name}} ab Saison {{season}} entfernt",
       "areaRemoval": "{{name}} entfernt",
       "areaRemovalMany_one": "{{formatted}} Anbaufläche entfernt",
       "areaRemovalMany_other": "{{formatted}} Anbauflächen entfernt"

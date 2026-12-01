@@ -1,6 +1,7 @@
 """Checked removal of one or several growing areas from Graphic (#1637)."""
 from datetime import date, timedelta
 from decimal import Decimal
+from unittest.mock import patch
 from uuid import uuid4
 
 from farm.models import (
@@ -18,6 +19,7 @@ from farm.models import (
     Season,
     Task,
 )
+from farm.services.crop_inheritance import lock_crop_project
 from farm.services.growing_area_geometry import resolve_geometry
 from farm.tests.api_base import ProjectApiTestCase
 
@@ -82,6 +84,9 @@ class UnusedAreaRemovalTest(AreaRemovalTestCase):
         self.assertEqual(response.status_code, 200, response.data)
         self.assertFalse(Bed.objects.filter(pk__in=[self.bed.pk, self.other.pk]).exists())
         self.assertEqual(response.data['count'], 2)
+        self.assertEqual([target['id'] for target in response.data['targets']], [
+            self.bed.pk, self.other.pk,
+        ])
         self.assertEqual(
             response.data['batch_id'],
             BatchOperation.objects.get(operation_type=BatchOperation.TYPE_AREA_REMOVAL).pk,
@@ -114,6 +119,13 @@ class UnusedAreaRemovalTest(AreaRemovalTestCase):
         self.assertFalse(preview.data['can_confirm'])
         self.assertIsNone(preview.data['token'])
         self.assertIn('area_last_location', [item['code'] for item in preview.data['conflicts']])
+        with patch(
+            'farm.structure.views.lock_crop_project', wraps=lock_crop_project,
+        ) as project_lock:
+            deleted = self.client.delete(f'/openfarmplanner/api/locations/{self.location.pk}/')
+        project_lock.assert_called_once_with(self.project.pk)
+        self.assertEqual((deleted.status_code, deleted.data['code']), (409, 'area_last_location'))
+        self.assertTrue(Location.objects.filter(pk=self.location.pk).exists())
 
 
 class UsedAreaRemovalTest(AreaRemovalTestCase):
@@ -160,6 +172,81 @@ class UsedAreaRemovalTest(AreaRemovalTestCase):
             {item['area_id'] for item in preview.data['conflicts']}, {self.bed.pk},
         )
         self.assertTrue(Bed.objects.filter(pk=self.other.pk).exists())
+
+
+class HistoricalParentRemovalTest(AreaRemovalTestCase):
+    def setUp(self):
+        super().setUp()
+        self.destination = Location.objects.create(project=self.project, name='Neuer Standort')
+        self.prior_season = Season.objects.create(
+            project=self.project, start_date=date(NEXT_YEAR - 1, 1, 1),
+            end_date=date(NEXT_YEAR - 1, 12, 31),
+        )
+        self.move_date = date(NEXT_YEAR - 1, 7, 1)
+
+    def move_bed(self):
+        destination = Field.objects.create(
+            project=self.project, location=self.destination, name='Neue Parzelle',
+        )
+        Version.objects.filter(project=self.project).update(
+            effective_from=self.prior_season.start_date - timedelta(days=1),
+        )
+        setup = Version.objects.get(bed=self.bed)
+        Version.objects.create(
+            project=self.project, bed=self.bed, parent_field=destination,
+            effective_from=self.move_date, origin=Version.ORIGIN_PHYSICAL_CHANGE,
+        )
+        Bed.objects.filter(pk=self.bed.pk).update(field=destination)
+        return setup, destination
+
+    def check_removal_keeps_parent(self, kind, parent):
+        response = self.client.delete(
+            f'/openfarmplanner/api/{kind}s/{parent.pk}/',
+            HTTP_X_SEASON_ID=str(self.next_season.pk),
+        )
+        self.assertEqual((response.status_code, response.data['code']), (409, 'area_in_use'))
+        early = self.preview(kind, [parent.pk], self.prior_season)
+        self.assertEqual(early.status_code, 200, early.data)
+        self.assertFalse(early.data['can_confirm'])
+        self.assertEqual(early.data['conflicts'][0]['code'], 'geometry_retirement_recorded_parent')
+        self.assertEqual(early.data['suggested_season']['id'], self.next_season.pk)
+
+        later = self.preview(kind, [parent.pk])
+        self.assertTrue(later.data['can_confirm'], later.data)
+        self.assertEqual(later.data['targets'][0]['outcome'], 'retire')
+        confirmed = self.confirm(later)
+        self.assertEqual(confirmed.status_code, 200, confirmed.data)
+        self.assertTrue(type(parent).objects.filter(pk=parent.pk).exists())
+
+    def test_a_parcel_is_retired_only_after_its_former_bed_moves(self):
+        setup, destination = self.move_bed()
+        self.check_removal_keeps_parent('field', self.field)
+        setup.refresh_from_db()
+        self.assertEqual((setup.parent_field_id, setup.superseded), (self.field.pk, False))
+        latest = resolve_geometry(self.project, self.next_season.start_date, beds=[self.bed.pk])
+        entry = latest.get('bed', self.bed.pk)
+        self.assertEqual((entry.parent_id, entry.assignable), (destination.pk, True))
+        self.assertEqual(self.undo().status_code, 200)
+        self.assertTrue(Version.objects.filter(pk=setup.pk, parent_field=self.field).exists())
+
+    def test_a_location_keeps_a_parcel_referenced_by_a_bed_that_moved(self):
+        setup, destination = self.move_bed()
+        self.check_removal_keeps_parent('location', self.location)
+        self.assertTrue(Version.objects.filter(pk=setup.pk, parent_field=self.field).exists())
+        self.assertTrue(Field.objects.filter(pk=destination.pk, location=self.destination).exists())
+
+    def test_a_location_keeps_the_setup_of_a_parcel_that_moved(self):
+        Version.objects.filter(project=self.project).update(
+            effective_from=self.prior_season.start_date - timedelta(days=1),
+        )
+        setup = Version.objects.get(field=self.field)
+        Version.objects.create(
+            project=self.project, field=self.field, parent_location=self.destination,
+            effective_from=self.move_date, origin=Version.ORIGIN_PHYSICAL_CHANGE,
+        )
+        Field.objects.filter(pk=self.field.pk).update(location=self.destination)
+        self.check_removal_keeps_parent('location', self.location)
+        self.assertTrue(Version.objects.filter(pk=setup.pk, parent_location=self.location).exists())
 
 
 class RemovalChronologyTest(AreaRemovalTestCase):
@@ -268,10 +355,88 @@ class RemovalChronologyTest(AreaRemovalTestCase):
             project=self.project, start_date=date(NEXT_YEAR + 1, 1, 1),
             end_date=date(NEXT_YEAR + 1, 12, 31),
         )
-        self.plan(self.bed, date(NEXT_YEAR, 4, 1), date(NEXT_YEAR, 7, 1))
+        plan = self.plan(self.bed, date(NEXT_YEAR, 4, 1), date(NEXT_YEAR, 7, 1))
         preview = self.preview('bed', [self.bed.pk], self.this_season)
         self.assertEqual(self.codes(preview), ['geometry_retirement_plans'])
         self.assertEqual(preview.data['suggested_season']['id'], after_next.pk)
+        affected = preview.data['targets'][0]['affected_plans']
+        self.assertEqual(affected['count'], 1)
+        self.assertEqual(affected['results'][0]['id'], plan.pk)
+        self.assertIn(self.crop_.name, affected['results'][0]['label'])
+
+    def test_an_undated_future_draft_is_named_without_detaching_it(self):
+        plan = PlantingPlan.objects.create(
+            project=self.project, bed=self.bed, crop=self.crop_, season=self.next_season,
+        )
+        preview = self.preview('bed', [self.bed.pk], self.this_season)
+        self.assertEqual(self.codes(preview), ['geometry_retirement_plans'])
+        self.assertEqual(preview.data['targets'][0]['affected_plans']['results'][0]['id'], plan.pk)
+        self.assertIsNone(preview.data['token'])
+        plan.refresh_from_db()
+        self.assertEqual(plan.bed_id, self.bed.pk)
+
+    def test_a_completed_earlier_plan_is_not_offered_for_removal_or_reassignment(self):
+        start = self.this_season.start_date
+        plan = self.plan(self.bed, start - timedelta(days=10), start + timedelta(days=30))
+        PlantingPlan.objects.filter(pk=plan.pk).update(
+            actual_sowing_date=start - timedelta(days=10),
+            recorded_harvest_end_date=start - timedelta(days=1),
+        )
+        preview = self.preview('bed', [self.bed.pk], self.this_season)
+        self.assertTrue(preview.data['can_confirm'], preview.data)
+        self.assertEqual(preview.data['targets'][0]['affected_plans']['count'], 0)
+        self.assertEqual(self.confirm(preview).status_code, 200)
+        self.assertTrue(PlantingPlan.objects.filter(pk=plan.pk, bed=self.bed).exists())
+
+    def test_a_scheduled_task_is_named_and_cannot_be_removed_implicitly(self):
+        task = Task.objects.create(
+            project=self.project, field=self.field, title='Prepare the north beds',
+            due_date=self.this_season.start_date + timedelta(days=2),
+        )
+        preview = self.preview('field', [self.field.pk], self.this_season)
+        self.assertEqual(self.codes(preview), ['geometry_retirement_pending_tasks'])
+        self.assertEqual(
+            preview.data['conflicts'][0]['tasks'], [{'id': task.pk, 'title': task.title}],
+        )
+        self.assertEqual(preview.data['suggested_season']['id'], self.next_season.pk)
+        self.assertIsNone(preview.data['token'])
+        task.refresh_from_db()
+        self.assertEqual((task.status, task.field_id), ('pending', self.field.pk))
+
+    def test_work_generated_from_a_blocking_plan_is_not_listed_again(self):
+        planting = date(NEXT_YEAR, 4, 1)
+        plan = self.plan(self.bed, planting, planting + timedelta(days=70))
+        Task.objects.create(
+            project=self.project, planting_plan=plan, title='Generated sowing', due_date=planting,
+            origin='automatic',
+        )
+        task = Task.objects.create(
+            project=self.project, field=self.field, title='Prepare irrigation', due_date=planting,
+        )
+        preview = self.preview('field', [self.field.pk], self.this_season)
+        self.assertEqual(self.codes(preview),
+                         ['geometry_retirement_plans', 'geometry_retirement_pending_tasks'])
+        self.assertEqual(
+            preview.data['conflicts'][1]['tasks'], [{'id': task.pk, 'title': task.title}],
+        )
+        self.assertIsNone(preview.data['token'])
+
+    def test_geometry_history_on_a_descendant_prevents_parent_hard_deletion(self):
+        explicit = Version.objects.create(
+            project=self.project, bed=self.bed, parent_field=self.field,
+            effective_from=self.this_season.start_date - timedelta(days=1),
+            origin=Version.ORIGIN_PHYSICAL_CHANGE,
+        )
+        url = f'/openfarmplanner/api/fields/{self.field.pk}/'
+        deleted = self.client.delete(url, HTTP_X_SEASON_ID=str(self.next_season.pk))
+        self.assertEqual((deleted.status_code, deleted.data['code']), (409, 'area_in_use'))
+        preview = self.preview('field', [self.field.pk], self.next_season)
+        self.assertTrue(preview.data['can_confirm'], preview.data)
+        self.assertEqual(preview.data['targets'][0]['outcome'], 'retire')
+        receipt = self.confirm(preview)
+        self.assertEqual(receipt.status_code, 200, receipt.data)
+        self.assertTrue(Version.objects.filter(pk=explicit.pk, bed=self.bed).exists())
+        self.assertTrue(Field.objects.filter(pk=self.field.pk).exists())
 
     def test_no_suggestion_without_a_valid_later_season(self):
         self.plan(self.bed, date(NEXT_YEAR, 4, 1), date(NEXT_YEAR, 7, 1))
@@ -290,6 +455,20 @@ class RemovalChronologyTest(AreaRemovalTestCase):
 
 
 class RemovalContractTest(AreaRemovalTestCase):
+    def test_preview_uses_the_selected_season_when_the_body_has_no_season(self):
+        self.plan(self.bed, date(NEXT_YEAR - 1, 4, 1), date(NEXT_YEAR - 1, 8, 1))
+        body = {'kind': 'bed', 'ids': [self.bed.pk]}
+        selected = {'HTTP_X_SEASON_ID': str(self.next_season.pk)}
+        preview = self.client.post(PREVIEW_URL, body, format='json', **selected)
+        self.assertEqual(preview.data['season'], self.next_season.pk)
+        self.assertTrue(preview.data['can_confirm'], preview.data)
+        self.assertEqual(preview.data['targets'][0]['outcome'], 'retire')
+        no_season = self.client.post(
+            PREVIEW_URL, {**body, 'season': None}, format='json', **selected,
+        )
+        self.assertFalse(no_season.data['can_confirm'])
+        self.assertEqual(no_season.data['conflicts'][0]['code'], 'geometry_season_required')
+
     def test_a_change_after_the_preview_needs_a_fresh_check(self):
         preview = self.preview('bed', [self.other.pk])
         self.plan(self.other, date(NEXT_YEAR - 1, 5, 1), date(NEXT_YEAR - 1, 8, 1))
@@ -303,6 +482,8 @@ class RemovalContractTest(AreaRemovalTestCase):
         request_id = uuid4()
         first = self.confirm(preview, request_id)
         again = self.confirm(preview, request_id)
+        self.assertEqual(first.status_code, 200, first.data)
+        self.assertEqual(first.data['targets'][0]['id'], self.other.pk)
         self.assertEqual(again.status_code, 200, again.data)
         self.assertEqual(again.data, first.data)
 

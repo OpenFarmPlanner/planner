@@ -1,5 +1,5 @@
 import axios from 'axios';
-import type { AreaInUse, GeometryPreviewRequired } from '../../../api/types';
+import type { AreaInUse, AreaRemovalReceipt, GeometryPreviewRequired, GrowingAreaKind } from '../../../api/types';
 
 /**
  * Lets the HTTP client hand a `geometry_preview_required` conflict to the
@@ -33,16 +33,26 @@ export async function requestGeometryChange(request: GeometryPreviewRequired): P
   return activeHandler ? activeHandler(request) : false;
 }
 
-/** Offers retirement for a used area whose deletion was refused (#1634). */
-export type AreaRetirementHandler = (request: AreaInUse) => Promise<boolean>;
+export interface AreaRemovalRequest {
+  kind: GrowingAreaKind;
+  targets: ReadonlyArray<{ id: number; name: string }>;
+  season?: number | null;
+  onUndone?: () => void | Promise<void>;
+}
 
-let retirementHandler: AreaRetirementHandler | null = null;
+export type AreaRemovalHandler = (request: AreaRemovalRequest) => Promise<AreaRemovalReceipt | null>;
 
-export function registerAreaRetirementHandler(handler: AreaRetirementHandler): () => void {
-  retirementHandler = handler;
+let removalHandler: AreaRemovalHandler | null = null;
+
+export function registerAreaRemovalHandler(handler: AreaRemovalHandler): () => void {
+  removalHandler = handler;
   return () => {
-    if (retirementHandler === handler) retirementHandler = null;
+    if (removalHandler === handler) removalHandler = null;
   };
+}
+
+export async function requestAreaRemoval(request: AreaRemovalRequest): Promise<AreaRemovalReceipt | null> {
+  return removalHandler ? removalHandler(request) : null;
 }
 
 export function areaInUseRequest(error: unknown): AreaInUse | null {
@@ -55,13 +65,18 @@ export function areaInUseRequest(error: unknown): AreaInUse | null {
 }
 
 /**
- * For a refused deletion of a used area, offers retirement instead.
- * Returns null for any other error, otherwise whether the area was retired.
+ * Routes deletions of areas with protected records to the checked removal dialog.
+ * Returns null when the error is unrelated, or whether the area was removed.
  */
-export async function retireInsteadOfDelete(error: unknown): Promise<boolean | null> {
+export async function retireInsteadOfDelete(
+  error: unknown, onUndone?: AreaRemovalRequest['onUndone'],
+): Promise<boolean | null> {
   const request = areaInUseRequest(error);
   if (!request) return null;
-  return retirementHandler ? retirementHandler(request) : false;
+  const receipt = await requestAreaRemoval({
+    kind: request.kind, targets: [{ id: request.id, name: request.name }], season: request.season, onUndone,
+  });
+  return Boolean(receipt);
 }
 
 /**

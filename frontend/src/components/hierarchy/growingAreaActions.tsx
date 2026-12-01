@@ -126,7 +126,7 @@ export function growingAreaActions(
       ...plants,
     ];
   }
-  const destructive = action("delete", t("common:actions.delete"), "destructive",
+  const destructive = action("delete", t("removal.confirm", HIERARCHY), "destructive",
     <DeleteIcon fontSize="small" sx={{ color: "error.main" }} />, handlers.remove, { color: "error" });
   return [...details, ...create, ...destructive];
 }

@@ -54,7 +54,7 @@ export interface HierarchyDataState {
   fetchGeneration: number;
 }
 
-export const BULK_BEDS_UNDONE_EVENT = 'ofp:bulk-beds-undone';
+export const GROWING_AREA_UNDONE_EVENT = 'ofp:growing-area-undone';
 
 export function useHierarchyData(enabled = true): HierarchyDataState {
   const { t } = useTranslation('hierarchy');
@@ -139,8 +139,8 @@ export function useHierarchyData(enabled = true): HierarchyDataState {
 
     void fetchData();
     const refreshAfterUndo = () => { void fetchData({ showLoading: false }); };
-    window.addEventListener(BULK_BEDS_UNDONE_EVENT, refreshAfterUndo);
-    return () => window.removeEventListener(BULK_BEDS_UNDONE_EVENT, refreshAfterUndo);
+    window.addEventListener(GROWING_AREA_UNDONE_EVENT, refreshAfterUndo);
+    return () => window.removeEventListener(GROWING_AREA_UNDONE_EVENT, refreshAfterUndo);
   }, [enabled, fetchData]);
 
   return {

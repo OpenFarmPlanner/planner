@@ -631,7 +631,7 @@
       "cropLayoutChange": "Grafisch plantpatroon gewijzigd",
       "graphicAreaMove": "Teeltgebieden verplaatst in de grafische weergave",
       "geometryChange": "Maten van {{name}} gewijzigd",
-      "areaRetirement": "{{name}} buiten gebruik vanaf seizoen {{season}}",
+      "areaRetirement": "{{name}} verwijderd vanaf seizoen {{season}}",
       "areaRemoval": "{{name}} verwijderd",
       "areaRemovalMany_one": "{{formatted}} teeltoppervlak verwijderd",
       "areaRemovalMany_other": "{{formatted}} teeltoppervlakken verwijderd"

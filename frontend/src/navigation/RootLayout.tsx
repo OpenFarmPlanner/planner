@@ -2051,7 +2051,7 @@ function RootLayout() {
         />
       )}
 
-      <GeometryChangeDialogHost />
+      <GeometryChangeDialogHost canUndoRemoval={activeMembership?.role === 'admin'} />
       <ProjectHistoryDialog
         open={projectHistory.open}
         items={projectHistory.items}

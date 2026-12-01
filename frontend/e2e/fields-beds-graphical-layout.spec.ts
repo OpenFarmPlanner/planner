@@ -2042,7 +2042,7 @@ test('shows the location selector only while there is a choice of locations', as
   await addedRow.click({ button: 'right' });
   const deleted = page.waitForResponse(response => response.url().endsWith(`/locations/${addedId}/`)
     && response.request().method() === 'DELETE');
-  await page.getByRole('menuitem', { name: 'Löschen', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Entfernen', exact: true }).click();
   expect((await deleted).ok()).toBe(true);
   await expect(addedRow).toHaveCount(0);
   await page.getByRole('button', { name: 'Grafik', exact: true }).click();

@@ -10,7 +10,7 @@ import { confirmAction } from '../../../utils/confirmAction';
 import { showGlobalSnackbar } from '../../../utils/globalSnackbar';
 import type { HierarchyRow } from '../utils/types';
 import { matchesHierarchyRowPrefill } from '../utils/hierarchyRowDraft';
-import { BULK_BEDS_UNDONE_EVENT } from './useHierarchyData';
+import { GROWING_AREA_UNDONE_EVENT } from './useHierarchyData';
 import { retireInsteadOfDelete } from '../geometryChange/geometryChangeBridge';
 
 /** Values a new bed row starts with ("Beet hinzufügen" after an existing bed). */
@@ -154,7 +154,7 @@ export function useBedOperations(
           try {
             await bedAPI.undoBulkCreate(token);
             setBeds(previous => previous.filter(bed => !createdIds.has(bed.id)));
-            window.dispatchEvent(new Event(BULK_BEDS_UNDONE_EVENT));
+            window.dispatchEvent(new Event(GROWING_AREA_UNDONE_EVENT));
           } catch {
             showGlobalSnackbar({ message: t('dialogs.bulkCreateBeds.undoError'), severity: 'error' });
           }

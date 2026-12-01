@@ -34,7 +34,6 @@ from farm.models import (
     Bed,
     EntityRevision,
     Field,
-    Location,
     Project,
     Season,
 )
@@ -45,6 +44,7 @@ from farm.services.bed_layouts import preserve_relocated_bed_layouts
 from farm.services.crop_inheritance import lock_crop_project
 from farm.services.geometry_changes import (
     ACTION_RETIREMENT,
+    MAX_SUGGESTED_SEASONS,
     GeometryChangeConflict,
     GeometryChangeRequest,
     GeometryPreview,
@@ -53,7 +53,9 @@ from farm.services.geometry_changes import (
     _retire,
     _season_summary,
     _sync_mirror_after,
-    area_is_used,
+    affected_plan_summary,
+    area_removal_preserves_records,
+    keeps_location,
     proposed_base,
     restore_superseded_setup,
     suggest_change_season,
@@ -89,6 +91,9 @@ class RemovalItem:
             'effective_from': self.retirement.effective_from if self.retirement else None,
             'suggested_season': _season_summary(
                 self.retirement.suggested_season if self.retirement else None,
+            ),
+            'affected_plans': affected_plan_summary(
+                self.retirement.plans if self.retirement else [],
             ),
             'conflicts': self.conflicts,
         }
@@ -133,7 +138,7 @@ def _item(
     project: Project, kind: AreaKind, area: Model, season: Season | None, *, lock: bool,
     suggest: bool,
 ) -> RemovalItem:
-    if not area_is_used(project, kind, area.pk):
+    if not area_removal_preserves_records(project, kind, area.pk):
         fields, beds = _subtree(project, kind, area.pk)
         return RemovalItem(
             kind=kind, area=area, outcome=OUTCOME_DELETE,
@@ -182,8 +187,9 @@ def _build(
     areas = _load_targets(project, kind, ids, lock=lock)
     items = [_item(project, kind, area, season, lock=lock, suggest=suggest) for area in areas]
     conflicts = [conflict for item in items for conflict in item.conflicts]
-    remaining = Location.objects.filter(project=project).exclude(pk__in=ids).exists()
-    if kind == 'location' and not remaining:
+    if kind == 'location' and not keeps_location(project, ids) and not any(
+        conflict['code'] == 'area_last_location' for conflict in conflicts
+    ):
         # The project keeps at least one location; one would be recreated anyway.
         conflicts.append({'code': 'area_last_location'})
     return items, conflicts
@@ -231,12 +237,18 @@ def _common_suggestion(
         item.retirement is None or item.retirement.suggested_season is None for item in blocked
     ):
         return None
-    latest = max(
+    first_possible = max(
         (item.retirement.suggested_season for item in blocked),
         key=lambda season: (season.start_date, season.pk),
     )
-    _, later_conflicts = _build(project, kind, ids, latest, lock=False)
-    return None if later_conflicts else latest
+    candidates = Season.objects.filter(
+        project=project, start_date__gte=first_possible.start_date, deleted_at__isnull=True,
+    ).order_by('start_date', 'pk')[:MAX_SUGGESTED_SEASONS]
+    for candidate in candidates:
+        _, later_conflicts = _build(project, kind, ids, candidate, lock=False)
+        if not later_conflicts:
+            return candidate
+    return None
 
 
 def _read_token(token: str, project: Project, user_id: int) -> dict[str, Any]:
@@ -339,6 +351,10 @@ def confirm_area_removal(
         retired: list[int] = []
         replaced_setup: list[int] = []
         deleted_versions: list[str] = []
+        targets = [
+            {'id': item.area.pk, 'name': item.area.name, 'outcome': item.outcome}
+            for item in items
+        ]
         with revision_batch(batch):
             for item in items:
                 if item.outcome == OUTCOME_RETIRE:
@@ -352,10 +368,7 @@ def confirm_area_removal(
                     deleted_versions.append(_delete(project, item, batch, actor_label))
         batch.context = {
             'kind': payload['kind'],
-            'targets': [
-                {'id': item.area.pk, 'name': item.area.name, 'outcome': item.outcome}
-                for item in items
-            ],
+            'targets': targets,
             'name': items[0].area.name if len(items) == 1 else '',
             'count': len(items),
             'season_label': season.label if season else '',

@@ -475,7 +475,7 @@
       "refreshed": "Die Fläche oder ihre Anbaupläne haben sich inzwischen geändert. Die Prüfung wurde aktualisiert.",
       "geometry_version_exists_on_date": "Ab diesem Saisonbeginn sind bereits Maße erfasst. Korrigiere sie stattdessen.",
       "geometry_not_recorded_at_date": "Für diesen Saisonbeginn sind noch keine Maße erfasst. Korrigiere die vorhandenen Maße.",
-      "geometry_area_retired": "Die Fläche ist zu diesem Saisonbeginn stillgelegt.",
+      "geometry_area_retired": "Die Fläche ist zum Beginn dieser Saison bereits nicht mehr verfügbar.",
       "geometry_version_changed": "Die Maße wurden inzwischen geändert. Lade die Seite neu und versuche es erneut.",
       "geometry_preview_stale": "Die Prüfung ist abgelaufen. Prüfe die Änderung erneut.",
       "geometry_change_blocked": "Die Änderung passt nicht zu den bestehenden Anbauplänen.",
@@ -487,29 +487,11 @@
       "not_found": "Diese Fläche gibt es nicht mehr."
     }
   },
-  "retirement": {
-    "title": "„{{name}}“ stilllegen?",
-    "explanation": "„{{name}}“ wird von Anbauplänen genutzt und wird deshalb nicht gelöscht. Stillgelegt bleibt die Fläche mit ihren bisherigen Anbauplänen erhalten, nimmt aber keine neuen mehr auf.",
-    "fromSeason": "Stilllegen ab Saison {{season}} ({{date}}).",
-    "descendants_one": "{{formatted}} enthaltene Fläche wird ebenfalls stillgelegt.",
-    "descendants_other": "Die {{formatted}} enthaltenen Flächen werden ebenfalls stillgelegt.",
-    "confirm": "Stilllegen",
-    "saved": "„{{name}}“ ist ab {{date}} stillgelegt.",
-    "inUse": "Diese Fläche wird genutzt und kann nicht gelöscht werden.",
-    "suggestedSeason": "Möglich ab Saison {{season}} ({{date}}).",
-    "useSuggestedSeason": "Saison {{season}} wählen",
-    "findings": {
-      "geometry_retirement_recorded_use": "Erfasster Anbau reicht in diese Saison oder darüber hinaus.",
-      "geometry_retirement_plans_one": "{{formatted}} Anbauplan reicht in diese Saison oder später. Verschiebe oder lösche ihn zuerst.",
-      "geometry_retirement_plans_other": "{{formatted}} Anbaupläne reichen in diese Saison oder später. Verschiebe oder lösche sie zuerst.",
-      "geometry_retirement_later_versions": "Ab {{date}} sind bereits weitere Maße erfasst. Wähle eine spätere Saison.",
-      "geometry_retirement_before_record": "Maße sind erst ab {{date}} erfasst. Davor kann die Fläche nicht stillgelegt werden.",
-      "geometry_retirement_before_creation": "Die Fläche ist erst ab {{date}} angelegt. Davor kann sie nicht stillgelegt werden.",
-      "geometry_area_retired": "Die Fläche ist zu diesem Saisonbeginn bereits stillgelegt."
-    }
-  },
   "geometryStatus": {
-    "retired": "Stillgelegt",
+    "reference": "Referenz",
+    "currentReference": "Aktuelle Maße als Referenz",
+    "unknown": "Maße dieser Saison unbekannt",
+    "retired": "Nicht mehr verfügbar",
     "not_yet_available": "Noch nicht angelegt",
     "unavailableForPlan": "Diese Anbaufläche steht zum Pflanztermin nicht zur Verfügung."
   },
@@ -517,13 +499,13 @@
     "title": "„{{name}}“ entfernen?",
     "titleMany_one": "{{formatted}} Anbaufläche entfernen?",
     "titleMany_other": "{{formatted}} Anbauflächen entfernen?",
-    "explanation": "Ungenutzte Flächen werden gelöscht. Flächen mit Anbauplänen oder Aufgaben bleiben mit ihrer Geschichte erhalten und werden ab der gewählten Saison stillgelegt.",
+    "explanation": "In früheren Saisons bleibt die Fläche mit ihren Anbaudaten erhalten.",
     "deleted": "wird gelöscht",
     "deletedWithInside_one": "wird mit {{formatted}} enthaltenen Fläche gelöscht",
     "deletedWithInside_other": "wird mit {{formatted}} enthaltenen Flächen gelöscht",
-    "retired": "wird ab {{date}} stillgelegt",
-    "retiredWithInside_one": "wird mit {{formatted}} enthaltenen Fläche ab {{date}} stillgelegt",
-    "retiredWithInside_other": "wird mit {{formatted}} enthaltenen Flächen ab {{date}} stillgelegt",
+    "retired": "Wird ab Saison {{season}} entfernt.",
+    "retiredWithInside_one": "Wird mit {{formatted}} enthaltener Fläche ab Saison {{season}} entfernt.",
+    "retiredWithInside_other": "Wird mit {{formatted}} enthaltenen Flächen ab Saison {{season}} entfernt.",
     "more_one": "und {{formatted}} weitere",
     "more_other": "und {{formatted}} weitere",
     "confirm": "Entfernen",
@@ -532,8 +514,27 @@
     "savedMany_other": "{{formatted}} Anbauflächen entfernt.",
     "undone": "Entfernen rückgängig gemacht.",
     "undoFailed": "Rückgängig ist nicht mehr möglich, weil die Flächen inzwischen geändert wurden.",
+    "suggestedSeason": "Möglich ab Saison {{season}} ({{date}}).",
+    "useSuggestedSeason": "Saison {{season}} wählen",
+    "savedFromSeason": "„{{name}}“ ab Saison {{season}} entfernt.",
+    "inUse": "Diese Fläche hat Anbaudaten oder Änderungen, die erhalten bleiben müssen.",
+    "recheck": "Erneut prüfen",
+    "rechecked": "Die Fläche oder ihre Anbaudaten wurden geändert. Die Prüfung wurde aktualisiert.",
+    "noLaterSeason": "Lege bei Bedarf eine spätere Saison an oder prüfe weiterlaufende Anbaupläne und Aufgaben.",
     "findings": {
-      "area_last_location": "Das Projekt behält mindestens einen Standort."
+      "area_last_location": "Das Projekt behält mindestens einen Standort.",
+      "geometry_retirement_recorded_use": "Für diese oder eine spätere Saison sind Anbau oder Arbeiten erfasst. Die Fläche bleibt für diesen Zeitraum erhalten.",
+      "geometry_retirement_uncertain_use": "Ein Anbauplan könnte schon begonnen haben und weiterlaufen. Die Fläche bleibt für diesen Zeitraum erhalten.",
+      "geometry_retirement_plans_one": "{{formatted}} Anbauplan reicht in diese oder eine spätere Saison. Bearbeite, verschiebe oder lösche ihn.",
+      "geometry_retirement_plans_other": "{{formatted}} Anbaupläne reichen in diese oder eine spätere Saison. Bearbeite, verschiebe oder lösche sie.",
+      "geometry_retirement_pending_tasks_one": "{{formatted}} offene Aufgabe betrifft den Zeitraum ab dieser Saison. Bearbeite oder verschiebe sie.",
+      "geometry_retirement_pending_tasks_other": "{{formatted}} offene Aufgaben betreffen den Zeitraum ab dieser Saison. Bearbeite oder verschiebe sie.",
+      "geometry_retirement_recorded_parent": "Eine Parzelle oder ein Beet ist für diesen oder einen späteren Zeitraum noch dieser Fläche zugeordnet.",
+      "geometry_retirement_later_versions": "Für den {{date}} gibt es bereits eine weitere Änderung an der Fläche.",
+      "geometry_retirement_before_record": "Die Fläche ist erst ab {{date}} dokumentiert.",
+      "geometry_retirement_before_creation": "Die Fläche ist erst ab {{date}} angelegt.",
+      "geometry_area_retired": "Die Fläche ist zum Beginn dieser Saison bereits nicht mehr verfügbar.",
+      "geometry_season_required": "Wähle die Saison, ab der die Fläche entfernt werden soll."
     }
   }
 }
