@@ -1079,6 +1079,10 @@ supplies `test-data/round-sync.txt` and `round-refresh.txt` as its task instruct
 Use the project's Python, PDM and Node/npm prerequisites and Git credentials
 with read access to `origin`.
 
+QA cards use full-viewport screenshots at their original resolution. Open
+an image to review the layout, then use the viewer’s zoom to read labels,
+values and dialog text.
+
 The launcher fetches `origin/main` at startup and every five minutes while QA
 is running. Use `ofp-qa update` for an immediate check. The dashboard stays on
 port 4174. The QA app on port 5274 and its backend on port 8274 serve the same

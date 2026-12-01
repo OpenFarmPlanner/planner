@@ -156,6 +156,8 @@ the checked-out tree as arguments.
    (`http://127.0.0.1:5274`). Use the workspace's synthetic reviewer credentials
    only on that local app origin. Keep credentials out of commands printed to
    output, screenshot evidence and card data.
+   Capture the full viewport at its original resolution so the reviewer can
+   see the layout and use the dashboard viewer to zoom in on text.
    Recheck the app's commit after capturing evidence because the launcher can
    update the release during a check. Repeat any check affected by a change.
    Canvas/graphical UI renders via Konva, not DOM nodes — click by coordinate,
@@ -216,6 +218,10 @@ After writing:
   starting fixtures the card calls for. If a target cannot be reached, correct
   its mapping, route or instructions and retry. If it remains unavailable,
   record the blocked manual check in `problems` and mark the card `Partial`.
+- Open each new screenshot from its card. Check the layout in the fitted
+  view, then use the viewer’s zoom to read the message or value that decides
+  acceptance. If the original is blurry, recapture the full viewport at
+  native resolution.
 - Verify `curl http://127.0.0.1:4174/api` shows the new cards with the
   expected statuses, and that re-running `build()` does not duplicate rows.
 - `.qa-review/dashboard/app.js`'s "Discuss with ChatGPT" links point to the
