@@ -53,8 +53,9 @@ export function dimensionEditBasis(area: Pick<Location, 'geometry' | 'updated_at
   const { geometry, updated_at } = area;
   return {
     original: { lengthM: area.length_m ?? null, widthM: area.width_m ?? null },
-    expectedGeometry: geometry && updated_at ? {
-      as_of: geometry.as_of, version_id: geometry.version_id, revision: geometry.revision, updated_at,
+    expectedGeometry: geometry?.timeline_revision && updated_at ? {
+      as_of: geometry.as_of, version_id: geometry.version_id, revision: geometry.revision,
+      timeline_revision: geometry.timeline_revision, updated_at,
     } : undefined,
   };
 }

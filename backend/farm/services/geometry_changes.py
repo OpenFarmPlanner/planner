@@ -956,8 +956,7 @@ def _build_preview(
     if resize := request.graphic_resize:
         expected = resize['expected_geometry']
         as_of = date.fromisoformat(expected['as_of'])
-        recorded = next((item for item in reversed(versions) if item.effective_from <= as_of), None)
-        check_measurement_match(area, recorded, as_of, expected)
+        check_measurement_match(area, versions, as_of, expected)
     target, effective_from = _locate(request, versions)
     previous = GeometryFacts.from_version(target)
     if request.graphic_resize and request.facts.parent_id != previous.parent_id:

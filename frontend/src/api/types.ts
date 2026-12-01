@@ -1252,6 +1252,7 @@ export interface GrowingAreaGeometry {
   assignable: boolean;
   version_id: number | null;
   revision: number | null;
+  timeline_revision?: string;
   effective_from: string | null;
   next_effective_from: string | null;
   measurement_basis: 'dimensions' | 'declared_area' | 'unknown';
@@ -1261,6 +1262,7 @@ export interface GrowingAreaGeometry {
 }
 
 export type GeometryEditMatch = Pick<GrowingAreaGeometry, 'as_of' | 'version_id' | 'revision'> & {
+  timeline_revision: string;
   updated_at: string;
   scene_revision?: string;
 };

@@ -76,11 +76,12 @@ Delivery of [#1634](https://github.com/OpenFarmPlanner/planner/issues/1634) foll
 
 **Enabled operations.** List, details, Locations and Graphic use the dated
 structure endpoints. **Edit dimensions** in Graphic sends a measurement-only
-PATCH with the view date, geometry version and revision, and the structure row
-timestamp captured when the editor opened. A resize with handles also sends
+PATCH with the view date, the geometry and timeline revisions, and the structure
+row timestamp captured when the editor opened. A resize with handles also sends
 the scene revision and proposed position. The server checks the baseline under
-lock. A stale editor keeps its draft and can review the saved measurements
-before applying its intended changes again. For used areas the shared preview
+lock, including versions scheduled for a later season. A stale editor keeps its
+draft and can review the saved measurements before applying its intended changes
+again. For used areas the shared preview
 and confirmation carry the same baseline. A handle position is saved with the
 confirmed measurements when the change applies to the displayed season.
 Automatic sibling positions are pinned only after a successful resize and only

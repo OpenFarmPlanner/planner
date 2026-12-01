@@ -77,9 +77,10 @@ class GeometryChangeTestCase(ProjectApiTestCase):
     def bed_at(self, day: date):
         return resolve_geometry(self.project, day, beds=[self.bed.pk]).get('bed', self.bed.pk)
 
-    def measurement_match(self, url, *, with_position=False):
-        current = self.client.get(url).json()
-        match = {key: current['geometry'][key] for key in ('as_of', 'version_id', 'revision')}
+    def measurement_match(self, url, *, with_position=False, **headers):
+        current = self.client.get(url, **headers).json()
+        keys = ('as_of', 'version_id', 'revision', 'timeline_revision')
+        match = {key: current['geometry'][key] for key in keys}
         match['updated_at'] = current['updated_at']
         if with_position:
             layouts_url = f'/openfarmplanner/api/locations/{self.location.pk}/layouts/'
@@ -412,6 +413,35 @@ class SeasonalPhysicalChangeTest(GeometryChangeTestCase):
         self.assertEqual(blocked.data['affected_plans']['results'][0]['id'], plan.pk)
         self.assertEqual(blocked.data['suggested_season']['id'], self.next_season.pk)
         self.assertIsNone(blocked.data['token'])
+
+    @patch('farm.services.geometry_changes.timezone.localdate', return_value=NOVEMBER_END)
+    def test_a_later_season_save_invalidates_an_open_graphic_resize(self, _localdate):
+        self.plan(self.start - timedelta(days=10), self.start + timedelta(days=60), '2')
+        record_project_checkpoint(self.project, capture_project_state(self.project))
+        headers = {'HTTP_X_SEASON_ID': str(self.season.pk)}
+        original = self.measurement_match(self.url, **headers)
+        current = self.client.get(self.url, **headers).json()
+        drafts = []
+        for width in (1.5, 2):
+            edit = self.client.patch(self.url, {'width_m': width, 'expected_geometry': original},
+                                     format='json', **headers)
+            self.assertEqual(edit.status_code, 409, edit.data)
+            resize = edit.data['graphic_resize']
+            earlier = self.preview(season=self.season.pk, width_m=width, graphic_resize=resize)
+            self.assertEqual(earlier.data['suggested_season']['id'], self.next_season.pk)
+            drafts.append(resize)
+
+        first_preview = self.preview(width_m=1.5, graphic_resize=drafts[0])
+        receipt = self.confirm(first_preview)
+        self.assertEqual(receipt.status_code, 200, receipt.data)
+        # A future version changes neither the displayed version nor the present row.
+        after = self.client.get(self.url, **headers).json()
+        self.assertEqual(after['geometry']['version_id'], current['geometry']['version_id'])
+        self.assertEqual(after['updated_at'], current['updated_at'])
+        self.assertNotEqual(after['geometry']['timeline_revision'], original['timeline_revision'])
+        stale = self.preview(width_m=2, graphic_resize=drafts[1])
+        self.assertEqual((stale.status_code, stale.data['code']), (409, 'geometry_edit_stale'))
+        self.assertEqual(self.bed_at(self.next_season.start_date).width_m, 1.5)
 
     def test_late_harvest_on_a_descendant_protects_the_season_and_correction_preserves_it(self):
         self.field.length_m, self.field.width_m = 20, 10

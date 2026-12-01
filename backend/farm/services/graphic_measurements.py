@@ -9,6 +9,7 @@ from rest_framework.exceptions import APIException
 from farm.models import Bed, Field, GrowingAreaGeometryVersion, Location
 from farm.services.bed_layouts import place_area_layout, save_location_boundary
 from farm.services.graphic_area_moves import load_graphic_area_scene
+from farm.services.growing_area_geometry import geometry_timeline_revision
 
 
 class GraphicMeasurementsChanged(APIException):
@@ -23,16 +24,18 @@ class GraphicMeasurementsChanged(APIException):
 
 def check_measurement_match(
     area: Bed | Field | Location,
-    recorded: GrowingAreaGeometryVersion | None,
+    versions: list[GrowingAreaGeometryVersion],
     as_of: date,
     expected: dict[str, Any],
-) -> None:
+) -> GrowingAreaGeometryVersion | None:
     """Call under the area lock before saving a checked resize."""
+    recorded = next((row for row in reversed(versions) if row.effective_from <= as_of), None)
     if (
         expected['as_of'] != as_of.isoformat()
         or parse_datetime(expected['updated_at']) != area.updated_at
         or expected['version_id'] != (recorded.pk if recorded else None)
         or expected['revision'] != (recorded.revision if recorded else None)
+        or expected['timeline_revision'] != geometry_timeline_revision(versions)
     ):
         raise GraphicMeasurementsChanged()
     if revision := expected.get('scene_revision'):
@@ -41,6 +44,7 @@ def check_measurement_match(
         )
         if load_graphic_area_scene(location).revision != revision:
             raise GraphicMeasurementsChanged()
+    return recorded
 
 
 def apply_measurement_placement(

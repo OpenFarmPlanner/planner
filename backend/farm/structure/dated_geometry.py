@@ -67,11 +67,12 @@ class GeometryEditMatchSerializer(serializers.Serializer):
     as_of = serializers.DateField()
     version_id = serializers.IntegerField(min_value=1, allow_null=True)
     revision = serializers.IntegerField(min_value=1, allow_null=True)
+    timeline_revision = serializers.RegexField(r'^[0-9a-f]{64}$')
     updated_at = serializers.DateTimeField()
     scene_revision = serializers.RegexField(r'^[0-9a-f]{64}$', required=False)
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
-        required = ('as_of', 'version_id', 'revision', 'updated_at')
+        required = ('as_of', 'version_id', 'revision', 'timeline_revision', 'updated_at')
         missing = {name: 'This field is required.' for name in required if name not in attrs}
         if missing:
             raise serializers.ValidationError(missing)
@@ -143,6 +144,7 @@ def _geometry_block(entry: ResolvedGeometry, as_of: date, recorded: bool) -> dic
         'assignable': entry.assignable,
         'version_id': entry.version_id,
         'revision': entry.revision,
+        'timeline_revision': entry.timeline_revision,
         'effective_from': entry.effective_from,
         'next_effective_from': entry.next_effective_from,
         'measurement_basis': entry.measurement_basis,
@@ -182,14 +184,19 @@ def guard_geometry_update(
     kind = area_kind(instance)
     as_of, season = request_view_date(request)
     versions = GrowingAreaGeometryVersion.objects.applicable().filter(**{f'{kind}_id': instance.pk})
-    recorded = versions.filter(effective_from__lte=as_of).order_by('-effective_from', '-pk').first()
     match = validated_data.pop('expected_geometry', None)
     if match is not None:
         if placement is not None and not match.get('scene_revision'):
             raise serializers.ValidationError({
                 'expected_geometry': 'A handle edit needs its scene revision.',
             })
-        check_measurement_match(instance, recorded, as_of, match)
+        recorded = check_measurement_match(
+            instance, list(versions.order_by('effective_from', 'pk')), as_of, match,
+        )
+    else:
+        recorded = (
+            versions.filter(effective_from__lte=as_of).order_by('-effective_from', '-pk').first()
+        )
     target = recorded or mirror_version(kind, instance.pk)
     base = GeometryFacts.from_version(target) if target else GeometryFacts.from_area(instance)
     proposed = _proposed_facts(kind, base, validated_data)

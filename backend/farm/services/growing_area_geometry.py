@@ -16,6 +16,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
+from hashlib import sha256
 from typing import Any, Literal
 
 from django.db.models import Model
@@ -191,6 +192,7 @@ class ResolvedGeometry:
     origin: str | None
     revision: int | None
     assignable: bool
+    timeline_revision: str
 
     @property
     def capacity_known(self) -> bool:
@@ -238,6 +240,15 @@ def _status_before_first(first: GrowingAreaGeometryVersion) -> str:
     return STATUS_UNKNOWN
 
 
+def geometry_timeline_revision(versions: Iterable[Version]) -> str:
+    """The revisions and order of the applicable versions, including scheduled changes."""
+    basis = '|'.join(
+        f'{row.pk}:{row.revision}:{row.effective_from.isoformat()}:{row.state}'
+        for row in versions if not row.superseded
+    )
+    return sha256(basis.encode()).hexdigest()
+
+
 def _resolve_one(
     kind: AreaKind,
     area_id: int,
@@ -256,18 +267,19 @@ def _resolve_one(
             upcoming = version
             break
     next_from = upcoming.effective_from if upcoming else None
+    timeline_revision = geometry_timeline_revision(versions)
     if current is None:
         status = _status_before_first(versions[0]) if versions else STATUS_UNKNOWN
         return ResolvedGeometry(
             kind, area_id, status, None, None, next_from, current_parent_id,
-            None, None, None, Version.BASIS_UNKNOWN, None, None, False,
+            None, None, None, Version.BASIS_UNKNOWN, None, None, False, timeline_revision,
         )
     status = STATUS_ACTIVE if current.state == Version.STATE_ACTIVE else STATUS_RETIRED
     return ResolvedGeometry(
         kind, area_id, status, current.pk, current.effective_from, next_from,
         current.parent_id if kind != 'location' else None,
         current.length_m, current.width_m, current.confirmed_area_sqm,
-        current.measurement_basis, current.origin, current.revision, False,
+        current.measurement_basis, current.origin, current.revision, False, timeline_revision,
     )
 
 
