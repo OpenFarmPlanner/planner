@@ -253,6 +253,37 @@ test('duplicates the selected beds with Ctrl+D in one batch and selects the copi
   await expect(page.getByText('„Beet Süd 2“ angelegt und auf einem freien Platz angeordnet.')).toBeVisible();
 });
 
+test('selects beds with Shift+drag outside Edit graphic for the area selection', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphic-area-box-browse', { loginAsAdmin: true });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: LOCATION });
+  const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    name: PARCEL, location: location.id, length_m: 20, width_m: 10,
+  });
+  const beds = [];
+  for (const name of ['Beet Nord', 'Beet Mitte', 'Beet Süd']) {
+    beds.push(await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+      name, field: field.id, length_m: 5, width_m: 1.2,
+    }));
+  }
+  await openGraphic(page, location.id);
+  await canvasInteractionPoint(page, `bed-rect-${beds[0].id}`);
+  const rects = (await Promise.all(beds.map(bed => screenRect(page, `bed-rect-${bed.id}`)))).sort((a, b) => a.y - b.y);
+  const parcel = await screenRect(page, `field-rect-${field.id}`);
+  const from = { x: parcel.x - 12, y: rects[0].y - 8 };
+  const to = { x: Math.max(...rects.map(rect => rect.x + rect.width)) + 8, y: (rects[1].y + rects[1].height + rects[2].y) / 2 };
+  await expect.poll(() => page.evaluate(point => document.elementFromPoint(point.x, point.y)?.tagName, from)).toBe('CANVAS');
+  await page.keyboard.down('Shift');
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 5 });
+  await page.mouse.up();
+  await page.keyboard.up('Shift');
+  const bar = page.getByTestId('graphical-area-selection');
+  await expect(bar.getByRole('status')).toHaveText('2 Anbauflächen ausgewählt');
+  await expect(page.locator(`[data-graphical-object-target="field:${field.id}"]`)).not.toHaveAttribute('aria-pressed', 'true');
+});
+
 test('moves several beds together with the arrow keys in Edit graphic and saves them at once', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, 'graphic-area-move-together', { loginAsAdmin: true });

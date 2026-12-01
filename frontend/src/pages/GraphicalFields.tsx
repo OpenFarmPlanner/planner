@@ -330,6 +330,8 @@ export default function GraphicalFields({
   const [boxToolLocation, setBoxToolLocation] = useState<number | null>(null);
   const [selectionBox, setSelectionBox] = useState<{
     locationId: number; start: Point; current: Point; additive: boolean;
+    /** In Edit graphic the box feeds the move selection, otherwise the plant or area multi-selection. */
+    target: 'move' | 'select';
   } | null>(null);
   const objects = useGraphicalObjectInteraction(areaInteractionEnabled, activeLocationId, displayMode, areaZoomOnly,
     (key, additive, previewed) => {
@@ -2016,13 +2018,53 @@ export default function GraphicalFields({
   const moveTargets = new Map<string, MoveTargetDescription>();
   const boxPoint = (locationId: number) => stageRefs.current[locationId]?.getRelativePointerPosition() ?? null;
   const boxPointerDown = (locationId: number, event: KonvaEventObject<MouseEvent>): boolean => {
-    if (drawing || !isLocationEditMode(locationId) || event.evt.button !== 0) return false;
-    const fromTool = boxToolLocation === locationId;
-    if (!fromTool && !(event.evt.shiftKey && event.target === event.target.getStage())) return false;
+    if (drawing || event.evt.button !== 0) return false;
+    const editing = isLocationEditMode(locationId);
+    const fromTool = editing && boxToolLocation === locationId;
+    // Empty space is the canvas itself or the free area inside the location boundary.
+    const key = (event.target as Konva.Node).getAttr('data-graphical-object-key') as string | undefined;
+    const fromEmptySpace = event.evt.shiftKey
+      && (event.target === event.target.getStage() || Boolean(key?.startsWith('location:')));
+    if (!fromTool && !fromEmptySpace) return false;
+    // Outside Edit graphic, Shift+drag selects plants or areas like Shift+click does.
+    if (!editing && !browseIndividualPlants && !selectAreas) return false;
     const point = boxPoint(locationId);
     if (!point) return false;
-    setSelectionBox({ locationId, start: point, current: point, additive: isAdditiveClick(event.evt) });
+    setSelectionBox({
+      locationId, start: point, current: point, additive: isAdditiveClick(event.evt), target: editing ? 'move' : 'select',
+    });
     return true;
+  };
+  /**
+   * Outside Edit graphic a box picks the plants whose stem lies inside it, else the fully contained
+   * parcels, else beds, for the existing multi-selections (#1727, #1637); nothing is written.
+   */
+  const finishSelectBox = (rect: PlacementRect, additive: boolean) => {
+    const inside = (point: Point) => point.x >= rect.x && point.y >= rect.y
+      && point.x <= rect.x + rect.width && point.y <= rect.y + rect.height;
+    const plants = browseIndividualPlants ? [...plantObjects.values()].filter(plant => inside({
+      x: plant.rect.x + plant.rect.width / 2, y: plant.rect.y + plant.rect.height / 2,
+    })).map(plant => plant.key) : [];
+    if (plants.length) {
+      clearAreaSelection();
+      setPlantSelection(value => {
+        const base = additive && value.scope === selectionScope ? value.keys : [];
+        return { scope: selectionScope, keys: [...new Set([...base, ...plants])], mode: false };
+      });
+      return;
+    }
+    if (!selectAreas) return;
+    const contained = [...areaObjects.values()].filter(area => (area.type === 'bed' || area.type === 'field') && area.rect
+      && inside(area.rect) && inside({ x: area.rect.x + area.rect.width, y: area.rect.y + area.rect.height }));
+    const fields = contained.filter(area => area.type === 'field');
+    const picked = (fields.length ? fields : contained).map(area => area.key);
+    if (!picked.length) return;
+    clearPlantSelection();
+    setAreaSelection(value => {
+      const base = additive && value.scope === selectionScope && value.keys.every(key => sameAreaKind(key, picked[0]))
+        ? value.keys : [];
+      return { scope: selectionScope, keys: [...new Set([...base, ...picked])], mode: false };
+    });
   };
   const boxPointerMove = (locationId: number): boolean => {
     if (selectionBox?.locationId !== locationId) return false;
@@ -2040,6 +2082,10 @@ export default function GraphicalFields({
     if (!box) return false;
     setSelectionBox(null);
     setBoxToolLocation(null);
+    if (box.target === 'select') {
+      finishSelectBox(boxRect(box), box.additive);
+      return true;
+    }
     const areas: BoxableArea[] = [];
     for (const area of areaObjects.values()) {
       if (area.type !== 'bed' && area.type !== 'field') continue;
