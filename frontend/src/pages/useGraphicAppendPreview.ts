@@ -37,19 +37,22 @@ export function useGraphicAppendPreview(input: GraphicPlacementInput | null) {
   const selected = (group: GraphicAppendGroup) => {
     const chosen = decisions[decisionKey(group)];
     if (chosen !== undefined) return chosen;
-    return group.candidates.length === 1 ? group.candidates[0].plan : null;
+    if (group.candidates.length > 1) return undefined;
+    return group.candidates[0]?.plan ?? null;
   };
+  const choices = groups?.flatMap(group => {
+    const plan = selected(group);
+    return plan === undefined ? [] : [{ parent: group.parent, match_token: group.match_token, plan }];
+  });
   return {
     groups,
-    ready: !request || Boolean(groups),
+    ready: !request || Boolean(groups && choices?.length === groups.length),
     failed: Boolean(current && !groups),
     retry: () => setAttempt(value => value + 1),
     selected,
     choose: (group: GraphicAppendGroup, plan: number | null) => {
       setDecisions(value => ({ ...value, [decisionKey(group)]: plan }));
     },
-    choices: groups?.map(group => ({
-      parent: group.parent, match_token: group.match_token, plan: selected(group),
-    })),
+    choices,
   };
 }

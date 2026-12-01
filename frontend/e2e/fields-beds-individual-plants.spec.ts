@@ -132,8 +132,10 @@ test('previews adding fresh stems to a compatible plan while preserving its pend
 
   await place([0.57]);
   const choose = panel.getByRole('combobox', { name: 'Zum bestehenden Anbauplan hinzufügen' });
-  await expect(choose).toHaveText('Neuen Anbauplan anlegen');
+  await expect(choose).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Speichern', exact: true })).toBeDisabled();
   await choose.click();
+  await expect(page.getByRole('option', { name: 'Neuen Anbauplan anlegen' })).toBeVisible();
   const createdLabel = `Anbauplan Nr. ${new Intl.NumberFormat('de-DE').format(created.id)} ·`;
   await page.getByRole('option').filter({ hasText: createdLabel }).click();
   const chosen = await saveStemDraft(page, 'graphic-placement');

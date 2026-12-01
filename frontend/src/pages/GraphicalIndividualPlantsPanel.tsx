@@ -336,8 +336,8 @@ export function GraphicalIndividualPlantsPanel({
                 const { parent } = group;
                 const count = 'added' in group ? group.added : group.count;
                 const candidates = 'candidates' in group ? group.candidates : [];
-                const chosen = 'candidates' in group
-                  ? candidates.find(item => item.plan === append.selected(group)) : undefined;
+                const selection = 'candidates' in group ? append.selected(group) : undefined;
+                const chosen = candidates.find(item => item.plan === selection);
                 const planLabel = (planId: number) => t('fields:individualPlants.appendPlan', {
                   id: number(planId, 0), date: draft.date ? formatSeasonDate(draft.date, locale) : '',
                 });
@@ -347,8 +347,8 @@ export function GraphicalIndividualPlantsPanel({
                     label={tr('appendExisting')} control={<Checkbox checked={Boolean(chosen)} disabled={saving}
                       onChange={event => append.choose(group, event.target.checked ? candidates[0].plan : null)} />} />}
                   {'candidates' in group && candidates.length > 1 && (
-                    <TextField select size="small" fullWidth disabled={saving} label={tr('appendExisting')}
-                      value={chosen?.plan ?? 'new'}
+                    <TextField select required size="small" fullWidth disabled={saving} label={tr('appendExisting')}
+                      value={selection === null ? 'new' : selection ?? ''}
                       onChange={event => append.choose(group, event.target.value === 'new' ? null : Number(event.target.value))}>
                       <MenuItem value="new">{tr('appendNew')}</MenuItem>
                       {candidates.map(item => <MenuItem key={item.plan} value={item.plan}>
