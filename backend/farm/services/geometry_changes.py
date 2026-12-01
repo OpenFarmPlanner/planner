@@ -609,32 +609,35 @@ def _during(field: str, start: date, end: date | None) -> Q:
     return Q(**bounds)
 
 
-def _recorded_planting_may_continue(
-    plans: QuerySet[PlantingPlan], project_id: int, boundary: date,
-) -> bool:
-    established = list(plans.filter(
-        Q(actual_sowing_date__lt=boundary) | Q(actual_transplanting_date__lt=boundary),
-    ).select_related('crop'))
-    if not established:
-        return False
+def _finished_plans_before(
+    plans: list[PlantingPlan], project_id: int, boundary: date,
+) -> set[int]:
+    if not plans:
+        return set()
     total_losses = dict(CropLoss.objects.filter(
-        project_id=project_id, planting_plan_id__in=[plan.pk for plan in established],
+        project_id=project_id, planting_plan_id__in=[plan.pk for plan in plans],
         loss_type=CropLossType.TOTAL, date__lt=boundary,
     ).order_by().values('planting_plan_id').annotate(
         last_loss=Max('date'),
     ).values_list('planting_plan_id', 'last_loss'))
     crop_index = build_general_crop_index(project_id)
-    for plan in established:
+    finished = set()
+    for plan in plans:
         last_planting = max(
-            day for day in (plan.actual_sowing_date, plan.actual_transplanting_date)
-            if day is not None and day < boundary
+            (
+                day for day in (plan.actual_sowing_date, plan.actual_transplanting_date)
+                if day is not None and day < boundary
+            ),
+            default=plan.planting_date,
         )
+        if last_planting is None or last_planting >= boundary:
+            continue
         endings = [plan.clearing_date, total_losses.get(plan.pk)]
         if resolve_crop_field(plan.crop, 'life_cycle', crop_index) != 'perennial':
             endings.append(plan.recorded_harvest_end_date)
-        if not any(day is not None and last_planting <= day < boundary for day in endings):
-            return True
-    return False
+        if any(day is not None and last_planting <= day < boundary for day in endings):
+            finished.add(plan.pk)
+    return finished
 
 
 def _recorded_use(
@@ -658,7 +661,10 @@ def _recorded_use(
            for actual in recorded_occurrence_dates(storage).values()
            for day in (actual.start_date, actual.end_date)):
         return True
-    if _recorded_planting_may_continue(plans, project.pk, start):
+    established = list(plans.filter(
+        Q(actual_sowing_date__lt=start) | Q(actual_transplanting_date__lt=start),
+    ).select_related('crop'))
+    if len(established) > len(_finished_plans_before(established, project.pk, start)):
         return True
 
     tasks = Q(planting_plan_id__in=plans.order_by().values('pk'))
@@ -678,12 +684,14 @@ def _recorded_use(
 
 def _physical_use_conflict(project: Project, preview: GeometryPreview) -> bool:
     today = timezone.localdate()
-    if any(
-        any(day is not None and day <= today for day in (
+    may_have_started = [
+        plan for plan in preview.plans if any(day is not None and day <= today for day in (
             plan.planting_date, plan.actual_sowing_date, plan.actual_transplanting_date,
         ))
-        for plan in preview.plans
-    ):
+    ]
+    if len(may_have_started) > len(_finished_plans_before(
+        may_have_started, project.pk, preview.effective_from,
+    )):
         return True
     return _recorded_use(
         project, preview.request.kind, preview.area.pk, preview.effective_from,

@@ -344,6 +344,17 @@ class SeasonalPhysicalChangeTest(GeometryChangeTestCase):
         completed = self.preview(season=self.season.pk, width_m=1.5)
         self.assertTrue(completed.data['can_confirm'], completed.data)
 
+    @patch('farm.services.geometry_changes.timezone.localdate', return_value=NOVEMBER_END)
+    def test_recorded_completion_overrides_a_nominally_continuing_schedule(self, _localdate):
+        planting = self.start - timedelta(days=30)
+        plan = self.plan(planting, self.start + timedelta(days=35), '2')
+        PlantingPlan.objects.filter(pk=plan.pk).update(
+            actual_sowing_date=planting, recorded_harvest_end_date=self.start - timedelta(days=5),
+        )
+        preview = self.preview(season=self.season.pk, width_m=1.5)
+        self.assertTrue(preview.data['can_confirm'], preview.data)
+        self.assertEqual(preview.data['affected_plans']['results'][0]['id'], plan.pk)
+
     def test_executed_task_protects_its_interval_but_leaves_earlier_changes_possible(self):
         self.field.length_m, self.field.width_m = 20, 10
         self.field.save()
