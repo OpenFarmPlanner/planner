@@ -116,6 +116,7 @@ def remove_individual_stems(view, data: dict, visible: QuerySet[PlantingPlan]) -
     if len(locked) != len(ids) or visible_ids != set(ids):
         raise PlacementConflict()
     updates = []
+    before = {}
     for item in data['plans']:
         plan = locked[item['plan']]
         if plan.updated_at != item['placement_updated_at']:
@@ -123,13 +124,13 @@ def remove_individual_stems(view, data: dict, visible: QuerySet[PlantingPlan]) -
         stems = {str(stem) for stem in item['stems']}
         remaining, count = _planned_change(plan, stems, data['mode'])
         updates.append((plan, remaining, count))
-    before = {
-        str(plan.pk): {
-            'individual_positions': plan.individual_positions,
+        before[str(plan.pk)] = {
             'individual_count': plan.individual_count,
+            'removed': [
+                (index, stem) for index, stem in enumerate(plan.individual_positions)
+                if str(stem['id']) in stems
+            ],
         }
-        for plan, _, _ in updates
-    }
     ensure_project_checkpoint(project)
     try:
         with transaction.atomic():
@@ -158,7 +159,9 @@ def remove_individual_stems(view, data: dict, visible: QuerySet[PlantingPlan]) -
     return batch
 
 
-def _before_removal(plan: PlantingPlan, batch: BatchOperation) -> dict | None:
+def _before_removal(
+    plan: PlantingPlan, batch: BatchOperation,
+) -> tuple[list[dict], int | None] | None:
     """Require the removal to still be the plan's latest state."""
     revisions = EntityRevision.objects.filter(
         project_id=plan.project_id, entity_type='planting_plan', object_id=plan.pk,
@@ -175,7 +178,16 @@ def _before_removal(plan: PlantingPlan, batch: BatchOperation) -> dict | None:
     if versions is not None:
         if versions.get(key) != plan.updated_at.isoformat():
             return None
-        return batch.context['_before'].get(key)
+        previous = batch.context['_before'].get(key)
+        if previous is None:
+            return None
+        removed = dict(previous['removed'])
+        remaining = iter(plan.individual_positions)
+        positions = [
+            removed[index] if index in removed else next(remaining)
+            for index in range(len(plan.individual_positions) + len(removed))
+        ]
+        return positions, previous['individual_count']
 
     # Older batches kept only their revisions. Require a removal-only change.
     prior = revisions.filter(id__lt=after.id).order_by('-id').first()
@@ -186,7 +198,7 @@ def _before_removal(plan: PlantingPlan, batch: BatchOperation) -> dict | None:
         key: value for key, value in after.snapshot.items() if key not in fields
     }:
         return None
-    return prior.snapshot
+    return prior.snapshot['individual_positions'], prior.snapshot['individual_count']
 
 
 @transaction.atomic
@@ -216,17 +228,18 @@ def undo_individual_removal(project: Project, batch: BatchOperation, *, actor_la
             or plan.crop_losses.filter(updated_at__gt=batch.completed_at).exists()
         ):
             raise IndividualGraphicConflict('individual_removal_undo_changed')
-        positions = previous['individual_positions']
+        positions, count = previous
         parent = lock_placement_parent(plan.placement_parent)
         if not positions_fit_parent(parent, positions):
             raise IndividualGraphicConflict('individual_removal_undo_changed')
-        updates.append((plan, positions, previous['individual_count']))
+        updates.append((plan, positions, count))
 
     ensure_project_checkpoint(project)
     revert = start_batch_operation(
         project=project, operation_type=BatchOperation.TYPE_REVERTED, user_name=actor_label,
         context={
-            **batch.context, 'reverted_operation_type': batch.operation_type,
+            **{name: value for name, value in batch.context.items() if not name.startswith('_')},
+            'reverted_operation_type': batch.operation_type,
             'reverted_batch_id': batch.pk,
         },
     )

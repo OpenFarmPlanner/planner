@@ -159,13 +159,22 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
 
     def test_checked_undo_restores_a_whole_removal_and_cannot_replay_it(self):
         exact = self.create_plan(individual_count=5).json()
-        derived = self.create_plan().json()
+        derived = self.create_plan(individual_positions=[
+            {'x_m': 5, 'y_m': 1}, {'x_m': 6, 'y_m': 2}, {'x_m': 7, 'y_m': 3},
+        ]).json()
         request_id = str(uuid4())
-        selected = [(plan, [plan['individual_positions'][0]['id']]) for plan in (exact, derived)]
+        selected = [
+            (exact, [exact['individual_positions'][0]['id']]),
+            (derived, [derived['individual_positions'][index]['id'] for index in (0, 2)]),
+        ]
         removal = self.removal(selected, request_id=request_id)
         self.assertEqual(removal.status_code, 200, removal.data)
         receipt = removal.json()
         undo_url = f"{HISTORY_BATCH_URL}{receipt['batch_id']}/revert/"
+        batch = BatchOperation.objects.get(pk=receipt['batch_id'])
+        self.assertEqual(batch.context['_before'][str(derived['id'])]['removed'], [
+            [0, derived['individual_positions'][0]], [2, derived['individual_positions'][2]],
+        ])
         self.assertEqual(self.client.post(undo_url).status_code, 200)
         for previous, removed in zip((exact, derived), receipt['plans'], strict=True):
             stored = self.client.get(f"{URL}{previous['id']}/").json()
