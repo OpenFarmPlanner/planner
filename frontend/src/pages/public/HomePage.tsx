@@ -33,6 +33,7 @@ import { Link as RouterLink, useLocation, useNavigationType } from 'react-router
 import { useTranslation } from '../../i18n';
 import { usePublicPagePath } from '../../seo/usePublicPagePath';
 import { API_DOCS_URL } from '../../api/apiDocsUrl';
+import { GITHUB_DISCUSSIONS_URL } from '../../utils/discussionsUrl';
 import HeroImage from '../../components/HeroImage';
 import PublicTopbar from '../../components/layout/PublicTopbar';
 import PublicFooter from '../../components/layout/PublicFooter';
@@ -719,18 +720,41 @@ export default function HomePage() {
                 <Typography sx={{ maxWidth: 480, lineHeight: 1.65 }}>
                   {t('openSource.description')}
                 </Typography>
-                <Button
-                  href={githubUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  variant="contained"
-                  color="inherit"
-                  size="large"
-                  startIcon={<GitHubIcon />}
-                  sx={{ bgcolor: 'common.white', color: 'primary.dark', '&:hover': { bgcolor: 'grey.100', color: 'primary.dark' } }}
-                >
-                  {t('openSource.sourceButton')}
-                </Button>
+                <Stack direction="row" useFlexGap sx={{ gap: 1.25, flexWrap: 'wrap' }}>
+                  <Button
+                    href={githubUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    variant="contained"
+                    color="inherit"
+                    size="large"
+                    startIcon={<GitHubIcon />}
+                    sx={{ bgcolor: 'common.white', color: 'primary.dark', '&:hover': { bgcolor: 'grey.100', color: 'primary.dark' } }}
+                  >
+                    {t('openSource.sourceButton')}
+                  </Button>
+                  <Button
+                    href={GITHUB_DISCUSSIONS_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    variant="outlined"
+                    color="inherit"
+                    size="large"
+                    disableRipple
+                    sx={theme => ({
+                      color: 'brandDark.text',
+                      borderColor: 'brandDark.text',
+                      '&:visited': { color: 'brandDark.text' },
+                      '&:hover, &:active, &.Mui-focusVisible': {
+                        color: 'common.white', borderColor: 'common.white',
+                        backgroundColor: alpha(theme.palette.common.white, 0.1),
+                      },
+                      '&.Mui-focusVisible': { outline: '2px solid', outlineColor: 'common.white', outlineOffset: 2 },
+                    })}
+                  >
+                    {t('openSource.communityButton')}
+                  </Button>
+                </Stack>
               </Stack>
 
               <Box

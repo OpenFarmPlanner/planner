@@ -1,6 +1,11 @@
 {
   "dialog": {
     "title": "Feedback versturen",
+    "community": {
+      "text": "Stel vragen en deel ideeën in het openbaar. Om iets te plaatsen heb je een GitHub-account nodig.",
+      "link": "Open GitHub Discussions"
+    },
+    "privateTitle": "Privéfeedback",
     "subtitle": "We lezen elk bericht persoonlijk. Bedankt dat je OpenFarmPlanner helpt vormgeven.",
     "categoryLabel": "Categorie (optioneel)",
     "categoryAriaLabel": "Feedbackcategorie",

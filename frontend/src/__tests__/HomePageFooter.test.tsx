@@ -20,4 +20,21 @@ describe('HomePage footer', () => {
 
     expect(apiLink.getAttribute('href')).toMatch(/\/api\/docs\/$/);
   });
+
+  it('links to the same community from Open source and the shared footer', () => {
+    render(<MemoryRouter><HomePage /></MemoryRouter>);
+
+    const section = within(screen.getByRole('region', { name: 'Deine Daten gehören dir.' }));
+    expect(section.getByRole('link', { name: 'Quellcode auf GitHub' })).toBeVisible();
+    const links = [
+      section.getByRole('link', { name: 'Community & Ideen' }),
+      within(screen.getByRole('contentinfo')).getByRole('link', { name: 'Community' }),
+    ];
+    for (const link of links) {
+      expect(link).toHaveAttribute('href', 'https://github.com/OpenFarmPlanner/planner/discussions');
+      expect(link).toHaveAttribute('target', '_blank');
+      expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    }
+    expect(within(screen.getByRole('banner')).queryByRole('link', { name: /Community/ })).toBeNull();
+  });
 });

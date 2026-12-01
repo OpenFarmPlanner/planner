@@ -222,6 +222,7 @@
     "title": "Your data belongs to you.",
     "description": "OpenFarmPlanner is free software under the AGPL. No advertising and no reselling of farm data.",
     "sourceButton": "Source code on GitHub",
+    "communityButton": "Community & ideas",
     "boxes": {
       "agpl": {
         "title": "AGPL-3.0",
@@ -263,7 +264,9 @@
     },
     "contributeSection": {
       "title": "Get involved",
-      "text": "The easiest way to contribute is by sharing your crop data in the crop library. Every shared crop saves other farms the research and makes the library better. Feedback, ideas, or help with development are always welcome:"
+      "text": "The easiest way to contribute is by sharing your crop data in the crop library. Every shared crop saves other farms the research and makes the library better. Feedback, ideas, or help with development are always welcome.",
+      "communityLink": "Discuss ideas and contribute",
+      "privateContact": "For private feedback, email"
     },
     "closing": {
       "name": "Martin Stipsitz, Villach"
@@ -274,6 +277,7 @@
     "privacy": "Privacy policy",
     "terms": "Terms of service",
     "apiDocs": "API for developers",
+    "community": "Community",
     "contactLabel": "Contact: {{email}}",
     "contactEmail": "info@openfarmplanner.org"
   },

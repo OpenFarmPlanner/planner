@@ -222,6 +222,7 @@
     "title": "Je gegevens zijn van jou.",
     "description": "OpenFarmPlanner is vrije software onder de AGPL. Geen advertenties en geen doorverkoop van bedrijfsgegevens.",
     "sourceButton": "Broncode op GitHub",
+    "communityButton": "Community en ideeën",
     "boxes": {
       "agpl": {
         "title": "AGPL-3.0",
@@ -263,7 +264,9 @@
     },
     "contributeSection": {
       "title": "Meedoen",
-      "text": "De eenvoudigste manier om bij te dragen is je gewasgegevens in de gewassenbibliotheek te delen. Elk gedeeld gewas bespaart andere bedrijven uitzoekwerk en maakt de bibliotheek beter. Feedback, ideeën of hulp bij de ontwikkeling zijn altijd welkom:"
+      "text": "De eenvoudigste manier om bij te dragen is je gewasgegevens in de gewassenbibliotheek te delen. Elk gedeeld gewas bespaart andere bedrijven uitzoekwerk en maakt de bibliotheek beter. Feedback, ideeën of hulp bij de ontwikkeling zijn altijd welkom.",
+      "communityLink": "Bespreek ideeën en draag bij",
+      "privateContact": "Voor privéfeedback kun je mailen naar"
     },
     "closing": {
       "name": "Martin Stipsitz, Villach"
@@ -274,6 +277,7 @@
     "privacy": "Privacyverklaring",
     "terms": "Gebruiksvoorwaarden",
     "apiDocs": "API voor ontwikkelaars",
+    "community": "Community",
     "contactLabel": "Contact: {{email}}",
     "contactEmail": "info@openfarmplanner.org"
   },

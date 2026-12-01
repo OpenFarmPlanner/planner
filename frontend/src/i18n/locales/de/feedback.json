@@ -1,6 +1,11 @@
 {
   "dialog": {
     "title": "Feedback geben",
+    "community": {
+      "text": "Stell Fragen und teile Ideen öffentlich. Zum Schreiben brauchst du ein GitHub-Konto.",
+      "link": "GitHub Discussions öffnen"
+    },
+    "privateTitle": "Privates Feedback",
     "subtitle": "Danke, dass du OpenFarmPlanner mitgestaltest.",
     "categoryLabel": "Kategorie (optional)",
     "categoryAriaLabel": "Kategorie des Feedbacks",
