@@ -2099,20 +2099,24 @@ export default function GraphicalFields({
   // While the toolbar is open the drawing starts lower. The camera follows, so the picture
   // stays where it was, except that a selected area near the top moves down just enough to
   // stay uncovered. Closing the toolbar undoes the same shift.
-  const toolbarShift = useRef({ height: 0, offset: 0 });
+  const toolbarShift = useRef({ height: 0, offset: 0, stageWidth: 0, stageHeight: 0 });
   useLayoutEffect(() => {
     const previous = toolbarShift.current;
-    if (contextToolbarHeight === previous.height || activeLocationId === null) return;
-    // Fit a newly placed plan after the editor's height is known. Fitting the
-    // larger browsing canvas can put the footprint behind the controls on phones.
-    const placementBed = cropLayout.edit?.placingExisting || cropLayout.edit?.creation ? cropLayout.edit.plan.bed : null;
-    if (contextToolbarHeight > 0 && previous.height === 0 && placementBed != null) {
+    const stageResized = previous.stageWidth !== stageWidth || previous.stageHeight !== stageHeight;
+    if ((!stageResized && contextToolbarHeight === previous.height) || activeLocationId === null) return;
+    const measurement = { height: contextToolbarHeight, stageWidth, stageHeight };
+    // Fit after the toolbar is measured and when the available canvas changes size.
+    const placementBed = cropLayout.edit?.plan.bed;
+    const openingPlacement = previous.height === 0 && (cropLayout.edit?.placingExisting || cropLayout.edit?.creation);
+    if (contextToolbarHeight > 0 && placementBed != null && (stageResized || openingPlacement)) {
       const rect = areaObjects.get(graphicalObjectKey('bed', placementBed))?.rect;
       const bounds = rect && getContentBoundsFromRects([rect]);
       if (bounds) {
         const padding = getFitViewportPadding(stageWidth, drawingHeight);
-        const next = fitBoundsToStage(bounds, { width: stageWidth, height: drawingHeight }, padding, zoomCeiling);
-        toolbarShift.current = { height: contextToolbarHeight, offset: 0 };
+        const next = fitBoundsToStage(bounds, { width: stageWidth, height: drawingHeight }, {
+          ...padding, top: Math.min(padding.top, drawingHeight * 0.2),
+        }, zoomCeiling);
+        toolbarShift.current = { ...measurement, offset: 0 };
         setViewportByLocation(viewports => ({ ...viewports, [activeLocationId]: next }));
         return;
       }
@@ -2127,13 +2131,13 @@ export default function GraphicalFields({
       offset = previous.height > 0 ? previous.offset
         : Math.min(contextToolbarHeight, Math.max(0, top - TOOLBAR_SELECTION_MARGIN));
     }
-    toolbarShift.current = { height: contextToolbarHeight, offset };
+    toolbarShift.current = { ...measurement, offset };
     // Not clamped like a pan: the picture moves by exactly this difference.
     const dy = previous.offset - offset;
     if (dy) setViewportByLocation(viewports => ({ ...viewports, [activeLocationId]: { ...current, y: current.y + dy } }));
-  // Runs only when the toolbar opens, closes or wraps.
+  // Runs when the toolbar opens, closes or wraps, or the stage changes size.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [contextToolbarHeight]);
+  }, [contextToolbarHeight, stageWidth, stageHeight]);
 
   const handleStageWheel = (
     locationId: number,

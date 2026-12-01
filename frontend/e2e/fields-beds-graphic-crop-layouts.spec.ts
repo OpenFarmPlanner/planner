@@ -379,6 +379,16 @@ test('previews a new crop footprint and its margins before creating a plan', asy
   await expect(width).toHaveValue('1,2');
   await width.fill('0,9');
   expect((await plans()).results).toEqual([]);
+  for (const viewport of [{ width: 375, height: 800 }, { width: 800, height: 375 }]) {
+    await page.setViewportSize(viewport);
+    await expect.poll(async () => {
+      const [footprint] = await shapes(page, 'crop-layout-drag-proxy');
+      const canvas = await page.locator('.konvajs-content').boundingBox();
+      return Boolean(footprint && canvas && footprint.x >= 0 && footprint.y >= 0 && footprint.height >= 24
+        && footprint.x + footprint.width <= canvas.width && footprint.y + footprint.height <= canvas.height);
+    }).toBe(true);
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.screenshot({ path: testInfo.outputPath('new-footprint-row-preview.png'), animations: 'disabled' });
   const created = page.waitForResponse(response => new URL(response.url()).pathname === '/api/planting-plans/'
     && response.request().method() === 'POST');
