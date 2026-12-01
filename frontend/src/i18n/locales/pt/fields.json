@@ -66,6 +66,7 @@
         "shortGap": "Espaço insuficiente para caminhos"
       },
       "legendLayoutDetail": "Área de cultivo posicionada. Aproxima para ver as linhas.",
+      "legendLayoutRange": "Áreas das culturas em momentos diferentes deste período.",
       "legendLayoutTasks": "Área de cultivo posicionada com a urgência das suas tarefas.",
       "legendLayoutCrop": "Área de cultivo posicionada com a cor da cultura.",
       "legendStem": "O ponto marca o caule.",

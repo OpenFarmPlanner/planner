@@ -90,7 +90,7 @@ function CropLayoutHandles({ region, surface, size, rotation, coarse, onDraft, o
  * open it for editing; the edited one draws its draft.
  */
 export function GraphicalCropLayouts({
-  entries, bed, surface, rotation, mode, taskSummaries, visibleRect, scale, selected, highlightedPlanId,
+  entries, bed, surface, rotation, mode, taskSummaries, visibleRect, scale, selected, highlightedPlanId, timeRange,
   objectKey, onDraft, onGesture, coarse = false,
 }: {
   entries: readonly CropLayoutEntry[];
@@ -101,6 +101,7 @@ export function GraphicalCropLayouts({
   taskSummaries: ReadonlyMap<number, BedTaskSummary>;
   visibleRect?: LayoutRect;
   scale: number;
+  timeRange?: boolean;
   highlightedPlanId?: number;
   /** The layout being edited and its unsaved rectangle in metres, if complete. */
   selected?: { planId: number; rect: LayoutRect | null; direction?: RowDirection;
@@ -136,6 +137,7 @@ export function GraphicalCropLayouts({
       : plan.crop_display_color || theme.palette.success.main;
     const isSelected = selected?.planId === plan.id;
     const highlighted = isSelected || highlightedPlanId === plan.id;
+    const succession = timeRange && !isSelected;
     const draft = isSelected && selected.rect;
     const layout = draft ? {
       ...plan.layout, direction: selected.direction, margin_m: selected.marginM ?? null,
@@ -155,9 +157,10 @@ export function GraphicalCropLayouts({
       && region.height * scale >= 20 && !isSelected && (!detailed || !rows.length);
     return (
       <Group key={plan.id} listening={Boolean(objectKey)} data-testid={`crop-layout-${plan.id}`}>
-        <Rect {...region} fill={taskColors?.fill ?? alpha(color, detailed || taskLayer ? 0.18 : 0.4)}
+        <Rect {...region} fill={taskColors?.fill ?? alpha(color, succession ? 0.08 : detailed || taskLayer ? 0.18 : 0.4)}
           stroke={highlighted ? theme.palette.primary.main : alpha(color, 0.9)}
-          strokeWidth={(highlighted ? 3 : 1.5) / scale} dash={layout.kind === 'area' ? [6 / scale, 4 / scale] : undefined}
+          strokeWidth={(highlighted ? 3 : 1.5) / scale}
+          dash={layout.kind === 'area' || succession ? [6 / scale, 4 / scale] : undefined}
           data-graphical-object-key={objectKey} data-crop-layout-plan={plan.id}
           data-testid={`crop-layout-region-${plan.id}`} data-layout-kind={layout.kind}
           data-task-urgency={urgency ?? undefined} data-task-count={urgency ? task?.outstanding : undefined}

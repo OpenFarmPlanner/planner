@@ -187,6 +187,11 @@ test('asks which succession layout to inspect and deletes only the selected plan
   await page.keyboard.press('Escape');
   await expect(page.locator('[role="menu"]')).toHaveCount(0);
   await expect(dateDialog).toHaveCount(0);
+  await page.getByRole('button', { name: 'Legende', exact: true }).click();
+  const legend = page.getByRole('dialog', { name: 'Legende', exact: true });
+  await expect(legend.getByText('Kulturflächen zu unterschiedlichen Zeiten in diesem Zeitraum.')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(legend).toHaveCount(0);
   const layoutTarget = () => page.evaluate(planId => {
     const konva = (window as unknown as { Konva: { stages: import('konva').default.Stage[] } }).Konva;
     const stage = konva.stages.find(item => item.container()?.isConnected);

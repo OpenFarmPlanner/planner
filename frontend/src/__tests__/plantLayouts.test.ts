@@ -39,4 +39,13 @@ describe('row segments of a layout', () => {
     expect(layoutRowSegments({ x_m: 0, y_m: 0, width_m: 0.1, length_m: 0.1, margin_m: 0.2 },
       { in_row_m: 0.3, row_m: 0.3 })).toEqual([]);
   });
+
+  it('only enumerates rows intersecting the visible part of a large layout', () => {
+    const layout = { x_m: 1, y_m: 2, width_m: 10, length_m: 20 };
+    const spacing = { in_row_m: 0.1, row_m: 0.2 };
+    const visible = { x: 2.3, y: 3, width: 0.4, height: 5 };
+    const whole = layoutRowSegments(layout, spacing);
+    expect(layoutRowSegments(layout, spacing, visible)).toEqual(whole.slice(6, 9));
+    expect(layoutRowSegments(layout, spacing, { ...visible, y: 23 })).toEqual([]);
+  });
 });

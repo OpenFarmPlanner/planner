@@ -66,6 +66,7 @@
         "shortGap": "Insufficient path space"
       },
       "legendLayoutDetail": "Positioned crop footprint. Zoom in to see rows.",
+      "legendLayoutRange": "Crop footprints at different times in this period.",
       "legendLayoutTasks": "Positioned crop footprint with its task urgency.",
       "legendLayoutCrop": "Positioned crop footprint in its crop color.",
       "legendStem": "The dot marks the stem.",

@@ -70,6 +70,11 @@ export function layoutRowSegments(layout: {
   const [along, across] = alongLength ? [rect.height, rect.width] : [rect.width, rect.height];
   const firstRow = (across - (rows.rowCount - 1) * spacing.row_m) / 2;
   const start = (along - rows.rowLengthM) / 2;
+  if (visible) {
+    const rowStart = (alongLength ? rect.y : rect.x) + start;
+    const [viewStart, viewLength] = alongLength ? [visible.y, visible.height] : [visible.x, visible.width];
+    if (viewStart > rowStart + rows.rowLengthM || viewStart + viewLength < rowStart) return [];
+  }
   const acrossOrigin = alongLength ? rect.x : rect.y;
   const visibleStart = visible ? (alongLength ? visible.x : visible.y) - acrossOrigin : 0;
   const visibleEnd = visible ? visibleStart + (alongLength ? visible.width : visible.height) : across;

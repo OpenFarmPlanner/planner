@@ -66,6 +66,7 @@
         "shortGap": "Onvoldoende ruimte voor paden"
       },
       "legendLayoutDetail": "Geplaatst teeltoppervlak. Zoom in om de rijen te zien.",
+      "legendLayoutRange": "Gewasvlakken op verschillende momenten in deze periode.",
       "legendLayoutTasks": "Geplaatst teeltoppervlak met de urgentie van de taken.",
       "legendLayoutCrop": "Geplaatst teeltoppervlak in de kleur van het gewas.",
       "legendStem": "De stip markeert de stengel.",

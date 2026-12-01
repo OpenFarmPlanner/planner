@@ -66,6 +66,7 @@
         "shortGap": "Zu wenig Platz für Wege"
       },
       "legendLayoutDetail": "Platzierte Pflanzfläche. Beim Zoomen werden die Reihen sichtbar.",
+      "legendLayoutRange": "Kulturflächen zu unterschiedlichen Zeiten in diesem Zeitraum.",
       "legendLayoutTasks": "Platzierte Pflanzfläche mit der Dringlichkeit ihrer Aufgaben.",
       "legendLayoutCrop": "Platzierte Pflanzfläche mit Kulturfarbe.",
       "legendStem": "Der Punkt markiert den Stängel.",

@@ -66,6 +66,7 @@
         "shortGap": "Espacio insuficiente para caminos"
       },
       "legendLayoutDetail": "Superficie de cultivo colocada. Acércate para ver las filas.",
+      "legendLayoutRange": "Zonas de cultivo en distintos momentos de este periodo.",
       "legendLayoutTasks": "Superficie de cultivo colocada con la urgencia de sus tareas.",
       "legendLayoutCrop": "Superficie de cultivo colocada con el color del cultivo.",
       "legendStem": "El punto marca el tallo.",

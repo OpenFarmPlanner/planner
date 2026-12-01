@@ -2907,6 +2907,7 @@ export default function GraphicalFields({
             else addStemAt(start, bypass);
           };
           const taskTargetsOnly = displayMode === 'tasks' && !locationIsEditable;
+          const cropTimeRange = !taskTargetsOnly && cropReference != null && cropReference.kind !== 'date';
           const renderedPlantPlans = [...plansByParent].flatMap(([key, plans]) => {
             const area = areaObjects.get(key);
             if (!area?.rect || !parcelMeters(area.metrics)) return [];
@@ -3490,7 +3491,7 @@ export default function GraphicalFields({
                                     {bed && !locationIsEditable && (
                                       <GraphicalCropLayouts entries={cropLayouts} bed={bed}
                                         surface={{ x: 0, y: 0, width: bedVm.width, height: bedVm.height }}
-                                        rotation={bedVm.placementRotation} mode={displayMode}
+                                        rotation={bedVm.placementRotation} mode={displayMode} timeRange={cropTimeRange}
                                         taskSummaries={plantTaskSummaries} visibleRect={layoutViewport}
                                         scale={viewport.scale}
                                         highlightedPlanId={selectedCropLayout?.plan.id}
@@ -3609,6 +3610,7 @@ export default function GraphicalFields({
                     hasCanopies={hasCanopies}
                     hasStemGroups={hasPotentialStemGroups}
                     hasCropLayouts={[...cropLayoutsByBed.values()].some(entries => entries.length > 0)}
+                    timeRange={cropTimeRange}
                     scaleIndicator={<GraphicalScaleIndicator scale={viewport.scale} compact={stageWidth < 600}
                       measured={hasMetricGeometry} approximate={hasApproximateGeometry} />}
                     canvasHint={!optionalPlanningHint.show && device && !objects.selection && (device === 'touch' ? showTouchContextMenuHint : showContextMenuHint) && (
