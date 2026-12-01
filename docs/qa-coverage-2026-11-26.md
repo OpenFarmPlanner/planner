@@ -17,6 +17,8 @@ gesture alternatives and localized dimension toolbars at 320, 375, 768,
 screenshots, limits and issue links. The all-route baseline below still
 applies outside this targeted follow-up.
 
+A paired List/Graphic follow-up on `d5d552266` exercised editing both bed dimensions with unused, historical-only, planned, spatially placed and harvested crops, seasonal changes versus corrections, cancellation, capacity and layout conflicts, cross-view readback, duplicate, removal and undo. The same report includes the paired evidence for #1868.
+
 ## Baseline for the next sweep
 
 This sweep replaces the full-sweep anchor `a2caf390` (1,604 commits earlier)
