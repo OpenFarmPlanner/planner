@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import type Konva from 'konva';
-import { individualPlantsPanel, activateCanvasTool, apiRequest, canvasInteractionPoint, expectGraphicDisplayMode, graphicDisplayButton, graphicLegendButton, graphicWorkspaceMenu, loginWithDeterministicProject, openGraphicLegend, selectGraphicDisplay, toggleGraphicEdit } from './utils';
+import { activateCanvasTool, apiRequest, canvasInteractionPoint, expectGraphicDisplayMode, graphicDisplayButton, graphicLegendButton, graphicWorkspaceMenu, loginWithDeterministicProject, openGraphicLegend, selectGraphicDisplay, toggleGraphicEdit } from './utils';
 
 // Layout failure/delay fixtures must intercept the browser's requests directly.
 test.use({ serviceWorkers: 'block' });
@@ -530,7 +530,7 @@ test.describe('responsive canvas tools', () => {
     const toolbar = page.getByTestId('graphical-canvas-tools');
     const trigger = toolbar.getByRole('button', { name: 'Weitere Grafikwerkzeuge' });
     const menu = page.getByRole('menu', { name: 'Weitere Grafikwerkzeuge' });
-    const individualPlants = toolbar.getByRole('button', { name: /^(Einzelpflanzen|Einzelpflanzen hinzufügen)$/ });
+    const individualPlants = toolbar.getByRole('button', { name: /^(Pflanzen|Pflanzen hinzufügen)$/ });
     const rotate = 'Ansicht um 90° nach rechts drehen';
     const directRotation = toolbar.getByRole('button', { name: rotate, exact: true });
 
@@ -600,23 +600,23 @@ test.describe('responsive canvas tools', () => {
     await expect(trigger).toHaveCount(0);
     // On wide layouts the workspace toolbar offers the add action instead of the canvas tools (#1727).
     await expect(individualPlants).toHaveCount(0);
-    const addPlants = page.getByRole('button', { name: 'Einzelpflanzen hinzufügen', exact: true });
+    const addPlants = page.getByRole('button', { name: 'Pflanzen hinzufügen', exact: true });
     await addPlants.press('Enter');
-    const plants = individualPlantsPanel(page);
-    await expect(plants).toHaveAccessibleName('Pflanzen hinzufügen');
-    await expect(plants).toBeFocused();
-    // A repeated request keeps the open draft instead of replacing it.
-    await plants.getByRole('combobox', { name: 'Kultur (Sorte)', exact: true }).click();
+    const plants = page.getByRole('dialog', { name: 'Pflanzen hinzufügen', exact: true });
+    await expect(plants).toBeVisible();
+    const crop = plants.getByRole('combobox').first();
+    await crop.click();
     await page.getByRole('option').first().click();
-    const chosenCrop = await plants.getByRole('combobox', { name: 'Kultur (Sorte)', exact: true }).textContent();
-    await addPlants.press('Enter');
-    await expect(plants.getByRole('combobox', { name: 'Kultur (Sorte)', exact: true })).toHaveText(chosenCrop!);
-    // The open draft is left with its own actions, not by switching to Edit graphic (#1777).
+    await expect(plants.getByRole('radio', { name: 'Fläche' })).toBeVisible();
+    await expect(plants.getByRole('radio', { name: 'Einzelpflanzen' })).toBeVisible();
+    // The open draft owns the Save and Cancel controls (#1777).
+    await expect(addPlants).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Grafik bearbeiten' })).toHaveCount(0);
-    await plants.getByRole('button', { name: 'Schließen' }).tap();
+    await plants.getByRole('button', { name: 'Abbrechen' }).tap();
     await expect(plants).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Grafik bearbeiten' })).toBeVisible();
     await expect(directRotation).toBeVisible();
+    await page.getByRole('heading', { name: 'Anbauflächen', exact: true }).hover();
     await expect(page.getByRole('tooltip')).toHaveCount(0);
     await page.screenshot({ path: testInfo.outputPath('canvas-tools-wide.png'), animations: 'disabled' });
 
@@ -638,7 +638,7 @@ test.describe('responsive canvas tools', () => {
     await trigger.tap();
     await expect(menu).toBeVisible();
     expect(await menu.evaluate(element => document.fullscreenElement?.contains(element))).toBe(true);
-    await expect(menu.getByRole('menuitem', { name: /^(Einzelpflanzen|Einzelpflanzen hinzufügen)$/ })).toHaveCount(0);
+    await expect(menu.getByRole('menuitem', { name: /^(Pflanzen|Pflanzen hinzufügen)$/ })).toHaveCount(0);
     await expect(menu.getByRole('menuitem', { name: 'Aufgaben im Beet' })).toHaveCount(0);
     await page.keyboard.press('Escape');
     const display = graphicDisplayButton(page);
@@ -2107,8 +2107,8 @@ test('keeps the Graphic workspace toolbar compact and focused on the current mod
   await page.getByRole('option', { name: 'Kompakthof', exact: true }).click();
   await page.waitForLoadState('networkidle');
 
-  const plants = page.getByRole('button', { name: 'Einzelpflanzen hinzufügen', exact: true });
-  await expect(plants).toHaveText('Einzelpflanzen');
+  const plants = page.getByRole('button', { name: 'Pflanzen hinzufügen', exact: true });
+  await expect(plants).toHaveText('Pflanzen');
   const date = page.getByTestId('graphical-crop-date');
   await expect(date).toBeVisible();
   const addLocation = page.getByRole('button', { name: /^Standort hinzufügen/ });

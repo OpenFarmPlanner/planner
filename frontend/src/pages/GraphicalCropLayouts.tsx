@@ -96,7 +96,7 @@ export function GraphicalCropLayouts({
   scale: number;
   highlightedPlanId?: number;
   /** The layout being edited and its unsaved rectangle in metres, if complete. */
-  selected?: { planId: number; rect: LayoutRect | null; direction?: RowDirection } | null;
+  selected?: { planId: number; rect: LayoutRect | null; direction?: RowDirection; spacing?: PlantingPlan['layout_spacing'] } | null;
   /** The bed's graphical object key; set only where layouts can be selected. */
   objectKey?: string;
   /** Lets the edited layout be dragged and resized on the canvas. */
@@ -122,8 +122,8 @@ export function GraphicalCropLayouts({
       ...plan.layout, direction: selected.direction, x_m: draft.x, y_m: draft.y, width_m: draft.width, length_m: draft.height,
     } : plan.layout;
     const region = toCanvas(layoutRect(layout));
-    const rows = detailed && layout.kind === 'rows' && plan.layout_spacing
-      ? layoutRowSegments(layout, plan.layout_spacing) : [];
+    const spacing = isSelected ? selected.spacing : plan.layout_spacing;
+    const rows = detailed && layout.kind === 'rows' && spacing ? layoutRowSegments(layout, spacing) : [];
     return (
       <Group key={plan.id} listening={Boolean(objectKey)} data-testid={`crop-layout-${plan.id}`}>
         <Rect {...region} fill={alpha(color, detailed ? 0.18 : 0.4)}

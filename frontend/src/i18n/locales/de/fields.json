@@ -255,6 +255,9 @@
       "handles": "Ziehe die Griffe an Ecken und Kanten oder gib die Maße ein."
     },
     "cropLayout": {
+      "spacingInMetres": "{{name}} (m)",
+      "addShort": "Pflanzen",
+      "spacing": "Abstände",
       "editAction": "Pflanzmuster bearbeiten",
       "editPlan": "Anbauplan bearbeiten",
       "zoomToCrop": "Zur Kultur zoomen",

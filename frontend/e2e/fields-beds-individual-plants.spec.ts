@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type Konva from 'konva';
 import type { LocationLayoutsResponse, PaginatedResponse, YoungPlantDemand } from '../src/api/types';
-import { activateCanvasTool, apiRequest, canvasInteractionPoint, graphicWorkspaceMenu, loginWithDeterministicProject, toggleGraphicEdit, individualPlantsPanel, openAddIndividualPlants } from './utils';
+import { activateCanvasTool, apiRequest, canvasInteractionPoint, graphicWorkspaceMenu, loginWithDeterministicProject, toggleGraphicEdit, individualPlantsPanel, openAddIndividualPlants, continueIndividualPlacement } from './utils';
 
 type Stem = { id: string; x_m: number; y_m: number };
 type Plan = {
@@ -94,9 +94,7 @@ test('previews adding fresh stems to a compatible plan while preserving its pend
   const panel = individualPlantsPanel(page);
   const append = panel.getByRole('checkbox', { name: 'Zum bestehenden Anbauplan hinzufügen' });
   const place = async (positions: number[]) => {
-    await openAddIndividualPlants(page);
-    await panel.getByRole('combobox', { name: 'Kultur (Sorte)', exact: true }).click();
-    await page.getByRole('option', { name: 'Einzelpflanzen zum Ergänzen', exact: true }).click();
+    await openAddIndividualPlants(page, 'Einzelpflanzen zum Ergänzen');
     await activateCanvasTool(page, 'Alles einpassen');
     const plotId = `field-rect-${parcel.id}`;
     await expect.poll(() => shape(page, plotId)).not.toBeNull();
@@ -182,10 +180,8 @@ test('snaps and moves an individual stem with centimetre precision at the metric
     await expect(page.getByRole('button', { name: 'Hineinzoomen', exact: true })).toBeDisabled();
   };
   await focusBed();
-  await openAddIndividualPlants(page);
+  await openAddIndividualPlants(page, 'Zentimetergenaue Kultur');
   const panel = individualPlantsPanel(page);
-  await panel.getByRole('combobox', { name: 'Kultur (Sorte)', exact: true }).click();
-  await page.getByRole('option', { name: 'Zentimetergenaue Kultur', exact: true }).click();
   await page.getByRole('button', { name: 'Alles einpassen', exact: true }).focus();
   const referenceShape = `individual-stem-${anchor.id}`;
   await expect.poll(() => shape(page, referenceShape)).not.toBeNull();
@@ -251,10 +247,8 @@ test('places stems at three actual parents in one operation and reassigns a drag
   await page.getByRole('button', { name: 'Grafik', exact: true }).click();
   await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
   await page.getByRole('option', { name: 'Hofgarten', exact: true }).click();
-  await openAddIndividualPlants(page);
+  await openAddIndividualPlants(page, 'Einzelpflanzen für freie Platzierung');
   const panel = individualPlantsPanel(page);
-  await panel.getByRole('combobox', { name: 'Kultur (Sorte)', exact: true }).click();
-  await page.getByRole('option', { name: 'Einzelpflanzen für freie Platzierung', exact: true }).click();
   const scenePoint = async (id: string, relativeX: number, relativeY: number) => {
     await expect.poll(() => shape(page, id)).not.toBeNull();
     const { screen } = (await shape(page, id))!;
@@ -329,9 +323,7 @@ test('snaps to an occupied neighbouring bed, previews its parent and supports Sh
   await expect(page.getByTestId('graphical-object-preview')).toBeVisible();
   await page.keyboard.press('Escape');
   const panel = individualPlantsPanel(page);
-  await openAddIndividualPlants(page);
-  await panel.getByRole('combobox', { name: 'Kultur (Sorte)', exact: true }).click();
-  await page.getByRole('option', { name: 'Kultur mit Pflanzabstand', exact: true }).click();
+  await openAddIndividualPlants(page, 'Kultur mit Pflanzabstand');
   await activateCanvasTool(page, 'Alles einpassen');
   const status = panel.getByRole('status').filter({ hasText: 'Anbaufläche ·' });
   const stemTestId = `individual-stem-${anchor.individual_positions[0].id}`;
@@ -529,7 +521,8 @@ test('creates, drags and edits stems with the keyboard and keeps the parcel offs
   const panel = individualPlantsPanel(page);
   const plotTarget = page.locator(`[data-graphical-object-target="field:${plot.id}"]`);
   await plotTarget.press('Shift+F10');
-  await page.getByRole('menuitem', { name: 'Einzelpflanzen hinzufügen', exact: true }).press('Enter');
+  await page.getByRole('menuitem', { name: 'Pflanzen hinzufügen', exact: true }).press('Enter');
+  await continueIndividualPlacement(page, 'Rhabarber');
   // Adding plants is not plan administration: no location row and no plan section.
   await expect(panel).toHaveAccessibleName('Pflanzen hinzufügen');
   await expect(panel.getByTestId('individual-plants-parcel')).toHaveCount(0);
@@ -537,8 +530,6 @@ test('creates, drags and edits stems with the keyboard and keeps the parcel offs
   await expect(panel.getByText(/Der Punkt zeigt die Stammposition/)).toHaveCount(0);
   await expect(panel.getByRole('heading', { name: 'Platzierung', level: 3 })).toBeVisible();
   // A crop without a canopy estimate keeps the diameter behind an optional disclosure.
-  await panel.getByRole('combobox', { name: 'Kultur (Sorte)', exact: true }).click();
-  await page.getByRole('option', { name: 'Rhabarber', exact: true }).click();
   await expect(panel.getByRole('textbox', { name: /Kronendurchmesser/ })).toHaveCount(0);
   await panel.getByRole('button', { name: 'Kronendurchmesser angeben (optional)' }).click();
   await expect(panel.getByRole('textbox', { name: /Kronendurchmesser/ })).toHaveValue('');
@@ -616,9 +607,7 @@ test('creates, drags and edits stems with the keyboard and keeps the parcel offs
   await page.keyboard.press('Escape');
 
   // After saving, the next draft starts with the optional canopy disclosure collapsed again.
-  await openAddIndividualPlants(page);
-  await panel.getByRole('combobox', { name: 'Kultur (Sorte)', exact: true }).click();
-  await page.getByRole('option', { name: 'Rhabarber', exact: true }).click();
+  await openAddIndividualPlants(page, 'Rhabarber');
   await expect(panel.getByRole('textbox', { name: /Kronendurchmesser/ })).toHaveCount(0);
   await expect(panel.getByRole('button', { name: 'Kronendurchmesser angeben (optional)' })).toBeVisible();
   await panel.getByRole('button', { name: 'Abbrechen', exact: true }).click();
@@ -811,12 +800,11 @@ test('places annual beans in a mixed bed and moves the bed separately from parce
   const panel = individualPlantsPanel(page);
   await expect(panel).toHaveCount(0);
   expect(await shape(page, surfaceId)).toBeNull();
-  await page.getByTestId('graphical-object-preview').getByRole('button', { name: 'Einzelpflanzen hinzufügen', exact: true }).click();
-  await expect(panel).toHaveAccessibleName('Pflanzen hinzufügen');
-  await expect(panel.getByText(/Wähle eine Kultur, eine Anbauart/)).toBeVisible();
+  await page.getByTestId('graphical-object-preview').getByRole('button', { name: 'Pflanzen hinzufügen', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Pflanzen hinzufügen', exact: true })).toBeVisible();
   expect(await shape(page, surfaceId)).toBeNull();
-  await panel.getByRole('combobox', { name: 'Kultur (Sorte)', exact: true }).click();
-  await page.getByRole('option', { name: 'Stangenbohne', exact: true }).click();
+  await continueIndividualPlacement(page, 'Stangenbohne');
+  await expect(panel).toHaveAccessibleName('Pflanzen hinzufügen');
   await expect.poll(() => shape(page, surfaceId)).not.toBeNull();
   const box = (await shape(page, `bed-rect-${bed.id}`))!.screen;
   const point = (left: number, top: number) => ({

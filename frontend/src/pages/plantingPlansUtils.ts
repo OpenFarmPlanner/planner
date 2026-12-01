@@ -74,6 +74,19 @@ export function getAllowedCultivationTypesForCrop(
     : allowedValues;
 }
 
+/** Defaults shared by Graphic's crop picker and its individual position editor. */
+export function individualCropDefaults(cropId: number, crops: readonly Crop[]) {
+  const crop = crops.find(item => item.id === cropId);
+  const general = crop?.variety && crop.crop_species
+    ? crops.find(item => item.crop_species === crop.crop_species && !item.variety) : undefined;
+  const allowed = getAllowedCultivationTypesForCrop(crop);
+  return {
+    crop: cropId,
+    canopy: crop?.estimated_canopy_diameter_m ?? general?.estimated_canopy_diameter_m,
+    cultivation: allowed.includes('purchased_transplant') ? 'purchased_transplant' as const : allowed[0],
+  };
+}
+
 export function normalizeCultivationType(
   value: unknown,
 ): PlanCultivationType | undefined {

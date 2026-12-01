@@ -265,6 +265,9 @@
       "handles": "Trascina le maniglie su angoli e bordi oppure inserisci le misure."
     },
     "cropLayout": {
+      "spacingInMetres": "{{name}} (m)",
+      "addShort": "Piante",
+      "spacing": "Distanze",
       "editAction": "Modifica la disposizione della coltura",
       "editPlan": "Modifica il piano di coltivazione",
       "zoomToCrop": "Ingrandisci la coltura",

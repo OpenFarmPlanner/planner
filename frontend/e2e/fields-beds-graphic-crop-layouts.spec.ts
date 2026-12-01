@@ -243,6 +243,13 @@ test('adds a planting plan as rows over the whole bed from its Graphic menu', as
   await dialog.getByRole('textbox', { name: /Fläche/ }).first().fill('abc');
   await dialog.getByRole('radio', { name: 'Reihen' }).check();
   await expect(dialog.getByTestId('plan-rows-preview')).toHaveText('4 Reihen à 3 m · 300 Pflanzen');
+  const rowSpacing = dialog.getByRole('textbox', { name: 'Reihenabstand (m)' });
+  await expect(rowSpacing).toHaveValue('0,25');
+  await rowSpacing.clear();
+  await rowSpacing.pressSequentially('0,4');
+  await expect(dialog.getByTestId('plan-rows-preview')).toHaveText('3 Reihen à 3 m · 225 Pflanzen');
+  await dialog.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect(dialog.getByTestId('plan-rows-preview')).toHaveText('4 Reihen à 3 m · 300 Pflanzen');
   const direction = dialog.getByLabel('Reihenrichtung');
   await expect(direction).toHaveValue('along_length');
   await direction.selectOption('across_width');
@@ -325,6 +332,15 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   await editLayout.click();
   await expect(toolbar.getByRole('textbox', { name: 'Länge (m)' })).toHaveValue('3');
   await expect(toolbar.getByRole('button', { name: 'Speichern' })).toBeDisabled();
+  await toolbar.getByRole('button', { name: 'Abstände' }).click();
+  const spacing = page.getByRole('dialog', { name: 'Abstände' });
+  const betweenRows = spacing.getByRole('textbox', { name: 'Reihenabstand (m)' });
+  await expect(betweenRows).toHaveValue('0,25');
+  await betweenRows.fill('0,4');
+  await betweenRows.press('Escape');
+  await expect(toolbar.getByTestId('crop-layout-rows')).toHaveText('3 Reihen à 3 m · 225 Pflanzen');
+  await toolbar.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect(toolbar.getByTestId('crop-layout-rows')).toHaveText('4 Reihen à 3 m · 300 Pflanzen');
   await toolbar.getByRole('textbox', { name: 'Länge (m)' }).fill('1,5');
   await expect(toolbar.getByTestId('crop-layout-rows')).toHaveText('4 Reihen à 1,48 m · 148 Pflanzen');
   await expect(page.getByTestId('graphical-object-preview')).toHaveCount(0);
@@ -522,7 +538,7 @@ test('hands a crop chosen in Add plants to the individual plant editor', async (
   const year = new Date().getFullYear();
   await apiRequest(page, 'POST', '/seasons/', { start_date: `${year}-01-01`, end_date: `${year}-12-31` });
   await apiRequest(page, 'POST', '/crops/', {
-    name: 'Einzelkohl', cultivation_types: ['direct_sowing'], cultivation_type: 'direct_sowing',
+    name: 'Einzelkohl', cultivation_types: ['direct_sowing', 'pre_cultivation'], cultivation_type: 'pre_cultivation',
     growth_duration_days: 80, harvest_duration_days: 10,
   });
   const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: 'Reihenhof' });
@@ -554,9 +570,14 @@ test('hands a crop chosen in Add plants to the individual plant editor', async (
   await expect(page.getByRole('button', { name: 'Vollbild schließen' })).toHaveCount(0);
   await dialog.getByRole('combobox').first().click();
   await page.getByRole('option', { name: 'Einzelkohl' }).click();
+  const missingSpacing = dialog.getByText('Für Reihen braucht die Kultur Reihen- und Pflanzabstand.');
+  await expect(missingSpacing).toHaveCount(0);
+  await dialog.getByRole('radio', { name: 'Reihen' }).check();
+  await expect(missingSpacing).toBeVisible();
   await dialog.getByRole('textbox', { name: 'Pflanztermin', exact: true }).fill(`15.5.${year}`);
   await dialog.getByRole('radio', { name: 'Einzelpflanzen' }).check();
   await expect(dialog.getByRole('textbox', { name: /Fläche/ })).toHaveCount(0);
+  await expect(missingSpacing).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Weiter zum Platzieren' }).click();
 
   await expect(dialog).toBeHidden();
@@ -564,6 +585,7 @@ test('hands a crop chosen in Add plants to the individual plant editor', async (
   await expect(panel).toBeVisible();
   await expectGraphicDisplayMode(page, 'Pflanzdetails');
   await expect(panel.getByRole('combobox', { name: 'Kultur (Sorte)' })).toContainText('Einzelkohl');
+  await expect(panel.getByRole('combobox', { name: 'Anbauart' })).toContainText('Pflanzung mit gekauften Pflanzen');
   const plans = await apiRequest<{ results: unknown[] }>(page, 'GET', `/planting-plans/?bed=${bed.id}`);
   expect(plans.results).toHaveLength(0);
   await panel.getByRole('button', { name: 'Abbrechen', exact: true }).click();

@@ -124,7 +124,7 @@ interface OverlayProps {
   root: RefObject<HTMLDivElement | null>;
   openDetails: (object: GraphicalObject) => void;
   onOpenCrop?: (id: number) => void;
-  onStartIndividualPlan?: (object: GraphicalAreaObject) => void;
+  onStartCropPlan?: (object: GraphicalAreaObject) => void;
   /** Surface handlers for the shared growing-area actions (#1637); absent ones are omitted. */
   areaActionHandlers?: (object: GraphicalAreaObject) => GrowingAreaActionHandlers;
   /** Starts the checked removal of an area (#1637); absent for read-only access. */
@@ -200,7 +200,7 @@ const objectTargetsSx = {
 } as const;
 
 export function GraphicalObjectOverlays({
-  interaction, objects, viewport, stageWidth, stageHeight, root, openDetails, onOpenCrop, onStartIndividualPlan,
+  interaction, objects, viewport, stageWidth, stageHeight, root, openDetails, onOpenCrop, onStartCropPlan,
   areaActionHandlers, onRemoveArea, areaMultiSelect, canEditPlant, onEditPlant, onRemovePlant, plantMultiSelect, onFocusObject, onZoomObject, zoomOnly, hidePreview = false, bedTasks, plantTasks, cropPreview, cropReference, hoverLayerData, seasonId,
   canComplete, showLocationLabel, cropLayout, cropLayoutRect, cropLayoutMenu, onEditCropLayout, onOpenCropLayoutPlan,
 }: OverlayProps) {
@@ -343,7 +343,7 @@ export function GraphicalObjectOverlays({
       // Edit graphic keeps its menu to zoom and the measurements (#1636).
       ...(zoomOnly ? { editDimensions: handlers?.editDimensions } : {
         openDetails: () => openDetails(object),
-        addIndividualPlants: onStartIndividualPlan ? () => onStartIndividualPlan(object) : undefined,
+        addPlants: onStartCropPlan ? () => onStartCropPlan(object) : undefined,
         remove: onRemoveArea ? () => onRemoveArea(object) : undefined,
         ...handlers,
       }),
@@ -644,9 +644,9 @@ export function GraphicalObjectOverlays({
               <Button size="small" onClick={() => { areaMultiSelect.start(selection.key); close(); }}
                 sx={{ alignSelf: 'flex-start', minHeight: 44 }}>{t('graphical.areaSelection.start')}</Button>
             )}
-            {onStartIndividualPlan && selection.type !== 'plant' && !cropLayout && (
-              <Button size="small" onClick={() => onStartIndividualPlan(selection)}
-                sx={{ alignSelf: 'flex-start', minHeight: 44 }}>{t('individualPlants.addPlants')}</Button>
+            {onStartCropPlan && selection.type !== 'plant' && !cropLayout && (
+              <Button size="small" onClick={() => onStartCropPlan(selection)}
+                sx={{ alignSelf: 'flex-start', minHeight: 44 }}>{t('individualPlants.addTitle')}</Button>
             )}
           </Stack>
         </Paper>

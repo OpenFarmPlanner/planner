@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { PlantingPlan } from '../src/api/types';
-import { apiRequest, loginWithDeterministicProject, individualPlantsPanel } from './utils';
+import { apiRequest, loginWithDeterministicProject, individualPlantsPanel, continueIndividualPlacement } from './utils';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -62,8 +62,8 @@ test('previews and saves the same bed grid alongside area and individual plans',
   await page.goto('/app/fields-beds');
   await page.getByRole('button', { name: 'Grafik', exact: true }).click();
   await page.locator(`[data-graphical-object-target="bed:${bed.id}"]`).press('Enter');
-  await page.getByTestId('graphical-object-preview').getByRole('button', { name: 'Einzelpflanzen hinzufügen', exact: true }).click();
-  await choose(page, panel(page).getByRole('combobox', { name: 'Kultur (Sorte)', exact: true }), 'Stangenbohne');
+  await page.getByTestId('graphical-object-preview').getByRole('button', { name: 'Pflanzen hinzufügen', exact: true }).click();
+  await continueIndividualPlacement(page, 'Stangenbohne');
 
   const dialog = await configureBedPreview(page);
   await testInfo.attach('bed-grid-preview', { body: await dialog.screenshot(), contentType: 'image/png' });

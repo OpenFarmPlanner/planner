@@ -203,8 +203,8 @@ snapshot replay; see
 
 Attaching, editing or unplacing the footprint of an existing plan through
 Graphic writes one `crop_layout_change` batch with a single planting-plan
-revision. The receipt keeps the previous footprint, area, row count and row
-length plus the allocation basis used to check restoration. Unplacing a layout
+revision. The receipt keeps the previous footprint, area, row count, row
+length and plan-local spacings plus the allocation basis used to check restoration. Unplacing a layout
 leaves the plan's existing allocation and linked records intact.
 
 Administrators can undo the committed change from Graphic or Project History.

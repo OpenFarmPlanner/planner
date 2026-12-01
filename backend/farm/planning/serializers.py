@@ -156,8 +156,23 @@ class CropLayoutAllocationSerializer(serializers.Serializer):
 
 class CropLayoutPlacementSerializer(serializers.Serializer):
     layout = PlantLayoutSerializer(allow_null=True)
+    in_row_spacing_m = serializers.DecimalField(
+        max_digits=6, decimal_places=3, min_value=Decimal('0.001'), required=False,
+    )
+    row_spacing_m = serializers.DecimalField(
+        max_digits=6, decimal_places=3, min_value=Decimal('0.001'), required=False,
+    )
     expected_updated_at = serializers.DateTimeField()
     confirmed_allocation = CropLayoutAllocationSerializer(required=False)
+
+    def validate(self, attrs):
+        if attrs.keys() & {'in_row_spacing_m', 'row_spacing_m'} and (
+            attrs.get('layout') or {}
+        ).get('kind') != LAYOUT_ROWS:
+            raise serializers.ValidationError({
+                'layout': 'Spacing applies to a graphical rows layout.',
+            })
+        return attrs
 
 
 class PlantingPlanSerializer(serializers.ModelSerializer):

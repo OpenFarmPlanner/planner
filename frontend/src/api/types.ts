@@ -1757,6 +1757,11 @@ export interface CropLayoutPlacementPreview {
   after: CropLayoutAllocation;
 }
 
+export interface CropLayoutSpacingInput {
+  in_row_spacing_m?: number;
+  row_spacing_m?: number;
+}
+
 export interface PlantingPlanDetail extends PlantingPlan {
   id: number;
   field_name: string | null;

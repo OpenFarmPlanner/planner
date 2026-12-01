@@ -255,6 +255,9 @@
       "handles": "Sleep de grepen op hoeken en randen of voer de maten in."
     },
     "cropLayout": {
+      "spacingInMetres": "{{name}} (m)",
+      "addShort": "Planten",
+      "spacing": "Afstanden",
       "editAction": "Plantpatroon bewerken",
       "editPlan": "Teeltplan bewerken",
       "zoomToCrop": "Inzoomen op het gewas",

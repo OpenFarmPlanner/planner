@@ -265,6 +265,9 @@
       "handles": "Faites glisser les poignées des coins et des bords, ou saisissez les dimensions."
     },
     "cropLayout": {
+      "spacingInMetres": "{{name}} (m)",
+      "addShort": "Plants",
+      "spacing": "Espacements",
       "editAction": "Modifier la disposition de plantation",
       "editPlan": "Modifier le plan de culture",
       "zoomToCrop": "Zoomer sur la culture",

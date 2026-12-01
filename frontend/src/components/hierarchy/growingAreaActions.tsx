@@ -53,9 +53,8 @@ export interface GrowingAreaActionHandlers {
   duplicateShortcutHint?: string;
   createPlantingPlan?: () => void;
   /**
-   * Graphic's one "Add plants" entry for a bed (#1582): area, rows or individual
-   * plants in one dialog. When given, it replaces the bed's separate planting
-   * plan and individual plants entries.
+   * Graphic's "Add plants" entry (#1582) chooses area, rows or individual plants.
+   * When given, it replaces the separate planting-plan and individual actions.
    */
   addPlants?: () => void;
   remove?: () => void;
@@ -93,7 +92,8 @@ export function growingAreaActions(
     t(kind === "location" ? "actions.drawField" : "actions.drawBed", HIERARCHY), "create",
     <HighlightAltIcon fontSize="small" />, handlers.drawChild,
   );
-  const individual = handlers.addIndividualPlants
+  const plants = handlers.addPlants ? action("add-plants", t("fields:individualPlants.addTitle"), "create",
+    <AgricultureIcon fontSize="small" />, handlers.addPlants) : handlers.addIndividualPlants
     ? [individualPlantCreationAction(t, handlers.addIndividualPlants)] : [];
   const duplicate = kind === "location" ? [] : action(
     kind === "field" ? "duplicate-field" : "duplicate-bed",
@@ -103,28 +103,27 @@ export function growingAreaActions(
   );
   let create: HierarchyRowAction[];
   if (kind === "location") {
-    create = [...addChild, ...drawChild, ...individual];
+    create = [...addChild, ...drawChild, ...plants];
   } else if (kind === "field") {
     create = [
       ...addChild,
       ...drawChild,
       ...action("bulk-create-beds", t("actions.bulkCreateBeds", HIERARCHY), "create",
         <PlaylistAddIcon fontSize="small" />, handlers.bulkCreateBeds),
-      ...individual,
+      ...plants,
       ...duplicate,
     ];
   } else if (handlers.addPlants) {
     create = [
       ...duplicate,
-      ...action("add-plants", t("fields:individualPlants.addTitle"), "create",
-        <AgricultureIcon fontSize="small" />, handlers.addPlants),
+      ...plants,
     ];
   } else {
     create = [
       ...duplicate,
       ...action("create-planting-plan", t("createPlantingPlan", HIERARCHY), "create",
         <AgricultureIcon fontSize="small" />, handlers.createPlantingPlan),
-      ...individual,
+      ...plants,
     ];
   }
   const destructive = action("delete", t("common:actions.delete"), "destructive",

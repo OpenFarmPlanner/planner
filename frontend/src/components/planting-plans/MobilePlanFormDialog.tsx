@@ -69,11 +69,14 @@ interface MobilePlanFormDialogProps {
   errorAction?: ReactNode;
   cropOptions: SearchableSelectOption[];
   bedOptions: { value: string | number; label: string }[];
+  hideBed?: boolean;
   cultivationTypeOptions: CultivationTypeSelectOption[];
   numberLocale: string;
   /** Shown under the planting-date field to signal the active season's range. */
   plantingDateHelperText?: string;
   getPlantsPerSqm: (cropId: string) => number | null;
+  cultivationForCrop?: (cropId: string, value: MobileCreateFormState['cultivation_type']) => MobileCreateFormState['cultivation_type'];
+  onCultivationChange?: (method: PlanCultivationType) => void;
   /**
    * Why the Aussaattermin field cannot be computed at all for the form's
    * current crop/cultivation_type (bought-in plants, or Anzucht without a
@@ -89,8 +92,9 @@ interface MobilePlanFormDialogProps {
   onLinkedFieldEdited: (field: "area_m2" | "plants_count") => void;
   /** The plan has explicit rows: they decide the count, so area and count are not linked. */
   plantsFromRows?: boolean;
-  /** Extra placement choice shown below the quantities, e.g. rows in a measured bed (#1582). */
+  /** Placement choice shown after the crop, before inputs that depend on the representation. */
   placement?: ReactNode;
+  draftActions?: ReactNode;
   /**
    * The area the placement occupies, in m². When set, the placement decides area
    * and count: their inputs are left out and this area feeds the capacity check.
@@ -121,6 +125,7 @@ export function MobilePlanFormDialog({
   errorAction,
   cropOptions,
   bedOptions,
+  hideBed = false,
   cultivationTypeOptions,
   numberLocale,
   plantingDateHelperText,
@@ -131,6 +136,9 @@ export function MobilePlanFormDialog({
   onLinkedFieldEdited,
   plantsFromRows = false,
   placement,
+  draftActions,
+  cultivationForCrop,
+  onCultivationChange,
   placementAreaSqm = null,
   rotation,
   onClose,
@@ -251,6 +259,7 @@ export function MobilePlanFormDialog({
                     ...previous,
                     ...(crop !== previous.crop ? clearSupplementalPlannedDates : {}),
                     crop,
+                    cultivation_type: cultivationForCrop?.(crop, previous.cultivation_type) ?? previous.cultivation_type,
                   };
                   return { ...next, sowing_date: getSowingDateFromPlantingDate(next) };
                 })
@@ -261,7 +270,8 @@ export function MobilePlanFormDialog({
               ))}
             </Select>
           </FormControl>
-          <FormControl sx={wideSingleColumnFieldSx}>
+          {placement}
+          {!hideBed && <FormControl sx={wideSingleColumnFieldSx}>
             <InputLabel>{t("plantingPlans:columns.bed")}</InputLabel>
             <Select
               fullWidth
@@ -293,24 +303,25 @@ export function MobilePlanFormDialog({
                   : t("plantingPlans:rotation.suggestions.show")}
               </Link>
             ) : null}
-          </FormControl>
+          </FormControl>}
           <FormControl sx={smallStackedFieldSx}>
             <InputLabel>{t("plantingPlans:columns.cultivationType")}</InputLabel>
             <Select
               fullWidth
               value={form.cultivation_type}
               label={t("plantingPlans:columns.cultivationType")}
-              onChange={(event) =>
+              onChange={(event) => {
+                const cultivationType = event.target.value as PlanCultivationType;
+                onCultivationChange?.(cultivationType);
                 setForm((previous) => {
-                  const cultivationType = event.target.value as PlanCultivationType;
                   const next = {
                     ...previous,
                     ...(cultivationType !== previous.cultivation_type ? clearSupplementalPlannedDates : {}),
                     cultivation_type: cultivationType,
                   };
                   return { ...next, sowing_date: getSowingDateFromPlantingDate(next) };
-                })
-              }
+                });
+              }}
             >
               {cultivationTypeOptions.map((option) => (
                 <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>
@@ -486,7 +497,6 @@ export function MobilePlanFormDialog({
             />
             </>}
           </Box>
-          {placement}
           <HarvestOverlapAlert overlaps={harvestOverlapCheck.data?.harvest_overlaps} />
           <GerminationInfo
             germination_findings={timingWindowCheck.data?.germination_findings}
@@ -526,6 +536,7 @@ export function MobilePlanFormDialog({
         </Box>
       </DialogContent>
       <DialogActions>
+        {draftActions}
         <Button onClick={onClose}>{t("common:actions.cancel")}</Button>
         <Button onClick={onSubmit} disabled={submitting || submitDisabled} variant="contained">
           {submitLabel ?? (isEdit ? t("common:actions.save") : t("common:actions.add"))}

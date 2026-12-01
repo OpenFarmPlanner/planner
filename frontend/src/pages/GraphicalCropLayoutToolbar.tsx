@@ -1,5 +1,5 @@
-import { forwardRef, useRef, useState, type Ref } from 'react';
-import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, TextField, Typography } from '@mui/material';
+import { forwardRef, useId, useRef, useState, type Ref } from 'react';
+import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Popover, Stack, TextField, Typography } from '@mui/material';
 import type { CropLayoutPlacementPreview } from '../api/types';
 import { useTranslation } from '../i18n';
 import { formatSeasonDate } from '../seasons/formatSeasonDate';
@@ -9,6 +9,7 @@ import {
 import { DraftHistoryButtons, GraphicalContextToolbar } from './GraphicalContextToolbar';
 import type { RowDirection } from '../planting-plans/plantLayouts';
 import { GraphicalRowDirectionField } from './GraphicalRowDirectionField';
+import { GraphicalRowSpacingFields } from './GraphicalRowSpacingFields';
 import { useFocusAfterMenu } from './useFocusAfterMenu';
 import { getGraphicalPortalContainer } from './useGraphicalStageSize';
 import {
@@ -78,6 +79,8 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   const { t } = useTranslation(['fields', 'hierarchy', 'plantingPlans', 'common']);
   const locale = getActiveFormattingLocale();
   const lengthInput = useRef<HTMLInputElement>(null);
+  const spacingId = useId();
+  const [spacingAnchor, setSpacingAnchor] = useState<HTMLButtonElement | null>(null);
   useFocusAfterMenu(lengthInput, edit.focusInputs);
   const { values } = edit;
   const complete = Object.values(values).every(value => value !== null);
@@ -94,7 +97,7 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
       title={edit.name} testId="graphical-crop-layout"
       footer={(error || problem) && <Alert severity="error" sx={{ py: 0 }}>{error ?? problem}</Alert>}
       onKeyDown={event => {
-        if (event.key !== 'Escape') return;
+        if (event.key !== 'Escape' || spacingAnchor) return;
         event.preventDefault();
         event.stopPropagation();
         if (!saving) onEscape();
@@ -126,8 +129,19 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
           onChange={set('yM')} />
         <MetreField label={t('fields:graphical.cropLayout.offsetAcross')} value={values.xM} minimum="zero" wide disabled={saving}
           onChange={set('xM')} />
-        {values.direction && <GraphicalRowDirectionField direction={values.direction} disabled={saving}
-          onChange={onChangeDirection} />}
+        {values.direction && <>
+          <GraphicalRowDirectionField direction={values.direction} disabled={saving} onChange={onChangeDirection} />
+          <Button size="small" sx={{ minHeight: 44 }} disabled={saving} aria-haspopup="dialog"
+            aria-expanded={Boolean(spacingAnchor)} aria-controls={spacingAnchor ? spacingId : undefined}
+            onClick={event => setSpacingAnchor(event.currentTarget)}>{t('fields:graphical.cropLayout.spacing')}</Button>
+          <Popover open={Boolean(spacingAnchor)} anchorEl={spacingAnchor} onClose={() => setSpacingAnchor(null)}
+            anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }} container={getGraphicalPortalContainer()}
+            slotProps={{ paper: { role: 'dialog', id: spacingId, 'aria-label': t('fields:graphical.cropLayout.spacing'),
+              sx: { p: 1.5, maxWidth: 'calc(100vw - 32px)' } } }}>
+            <GraphicalRowSpacingFields values={{ inRowSpacingM: values.inRowSpacingM ?? null, rowSpacingM: values.rowSpacingM ?? null }}
+              disabled={saving} onChange={(field, value) => onChange({ ...values, [field]: value })} />
+          </Popover>
+        </>}
         {edit.placingExisting && values.widthM !== null && values.lengthM !== null && (
           <Typography variant="body2">{t('fields:graphical.cropLayout.allocationArea', {
             value: number(values.widthM * values.lengthM),

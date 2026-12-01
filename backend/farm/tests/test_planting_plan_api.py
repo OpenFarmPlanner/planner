@@ -912,6 +912,10 @@ def test_unplace_generated_rows_preserves_numeric_plan_and_checks_undo(undo_can_
     assert removed.json()['layout'] is None
     assert removed.json()['plant_count_method'] == 'rows'
     assert set(plan.tasks.values_list('pk', flat=True)) == tasks
+    # Batches saved before the spacing editor did not record these optional fields.
+    batch.context['_before'].pop('in_row_spacing_m')
+    batch.context['_before'].pop('row_spacing_m')
+    batch.save(update_fields=['context'])
     if not undo_can_restore:
         # A concurrent bed change can make the exact original footprint invalid.
         _measured_bed(bed, '1.2', '2.5')
@@ -939,6 +943,44 @@ def test_unplace_generated_rows_preserves_numeric_plan_and_checks_undo(undo_can_
         assert undo.json()['code'] == 'crop_layout_undo_changed'
         assert plan.layout == {}
     assert set(plan.tasks.values_list('pk', flat=True)) == tasks
+
+
+@pytest.mark.django_db
+def test_crop_layout_spacing_preview_save_and_undo_restore_inheritance():
+    client, project, crop, bed = _inheritance_fixture('layout-spacing')
+    today = timezone.localdate()
+    season = Season.objects.create(
+        project=project, start_date=today, end_date=today + timedelta(days=180),
+    )
+    client.defaults['HTTP_X_SEASON_ID'] = str(season.id)
+    _measured_bed(bed)
+    layout = {'kind': 'rows', 'x_m': 0, 'y_m': 0, 'width_m': 1.2, 'length_m': 3}
+    created = client.post('/openfarmplanner/api/planting-plans/', {
+        'bed': bed.id, 'crop': crop.id, 'planting_date': today.isoformat(), 'layout': layout,
+    }, format='json')
+    assert created.status_code == 201, created.content
+    plan = PlantingPlan.objects.get(pk=created.json()['id'])
+    url = f'/openfarmplanner/api/planting-plans/{plan.pk}/layout-placement/'
+    payload = {
+        'layout': layout, 'expected_updated_at': plan.updated_at.isoformat(),
+        'in_row_spacing_m': '0.100', 'row_spacing_m': '0.400',
+    }
+    preview = client.post(url, payload, format='json')
+    assert preview.status_code == 200, preview.content
+    before, after = preview.json()['before'], preview.json()['after']
+    assert (before['row_count'], before['plants'], after['row_count'], after['plants']) == (
+        4, 240, 3, 90,
+    )
+    assert before['area_sqm'] == after['area_sqm'] == '3.60'
+    plan.refresh_from_db()
+    assert (plan.row_spacing_m, plan.in_row_spacing_m) == (None, None)
+    saved = client.post(url, {**payload, 'confirmed_allocation': after}, format='json')
+    assert saved.status_code == 200, saved.content
+    assert saved.json()['layout_spacing'] == {'in_row_m': 0.1, 'row_m': 0.4}
+    batch_id = saved.json()['undo_batch_id']
+    assert client.post(f'/openfarmplanner/api/history/batch/{batch_id}/revert/').status_code == 200
+    plan.refresh_from_db()
+    assert (plan.row_count, plan.row_spacing_m, plan.in_row_spacing_m) == (4, None, None)
 
 
 @pytest.mark.django_db
