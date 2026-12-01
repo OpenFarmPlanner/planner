@@ -305,6 +305,10 @@
         "bottom": "Aligner en bas"
       },
       "distribute": {
+        "x": "Répartir horizontalement",
+        "y": "Répartir verticalement"
+      },
+      "distributeMetric": {
         "x": "Répartir horizontalement (écart de {{gap}} m)",
         "y": "Répartir verticalement (écart de {{gap}} m)"
       },

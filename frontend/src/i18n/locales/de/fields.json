@@ -295,6 +295,10 @@
         "bottom": "Unten ausrichten"
       },
       "distribute": {
+        "x": "Waagrecht gleich verteilen",
+        "y": "Senkrecht gleich verteilen"
+      },
+      "distributeMetric": {
         "x": "Waagrecht gleich verteilen ({{gap}} m Abstand)",
         "y": "Senkrecht gleich verteilen ({{gap}} m Abstand)"
       },

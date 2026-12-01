@@ -609,6 +609,38 @@ test('aligns and distributes beds of unequal sizes in Edit graphic and saves the
   const body = (await saved).request().postDataJSON() as { bed_layouts: { bed: number }[] };
   expect(body.bed_layouts.map(entry => entry.bed).sort()).toEqual(beds.map(bed => bed.id).sort());
   await expect(page.getByText('3 Beete verschoben.')).toBeVisible();
+
+  // Saving and rebuilding the geometry must preserve the aligned edges and equal gaps.
+  await page.reload();
+  await expect(page.locator(`[data-graphical-object-target="bed:${beds[0].id}"]`)).toBeAttached();
+  await expect.poll(async () => {
+    const rects = (await drawn()).sort((a, b) => a.y - b.y);
+    const xs = rects.map(rect => rect.x);
+    const gaps = [rects[1].y - rects[0].y - rects[0].height, rects[2].y - rects[1].y - rects[1].height];
+    return Math.max(Math.max(...xs) - Math.min(...xs), Math.abs(gaps[0] - gaps[1]));
+  }).toBeLessThan(0.5);
+});
+
+test('shows no metric gap for schematic parcels', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphic-schematic-arrangement', { loginAsAdmin: true });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: LOCATION });
+  const parcels = [];
+  for (const name of ['Nord', 'Mitte', 'Süd']) {
+    parcels.push(await apiRequest<{ id: number }>(page, 'POST', '/fields/', { name, location: location.id }));
+  }
+  await openGraphic(page, location.id);
+  await toggleGraphicEdit(page);
+  for (const parcel of parcels) {
+    const point = await canvasInteractionPoint(page, `field-rect-${parcel.id}`);
+    await page.keyboard.down('Shift');
+    await page.mouse.click(point.x, point.y);
+    await page.keyboard.up('Shift');
+  }
+  await page.getByRole('button', { name: 'Ausrichten und verteilen' }).click();
+  const menu = page.getByRole('menu', { name: 'Ausrichten und verteilen' });
+  await expect(menu.getByRole('menuitem', { name: 'Waagrecht gleich verteilen', exact: true })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: 'Senkrecht gleich verteilen', exact: true })).toBeVisible();
 });
 
 test('creates a planting plan for the exact bed from its Graphic menu without leaving Graphic', async ({ page, request }) => {

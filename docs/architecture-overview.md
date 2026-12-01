@@ -346,6 +346,12 @@ shown on the canvas and a toolbar saves every position in one location-layouts
 request or cancels; like a single parcel drop, the first saved parcel position
 also stores the location boundary's origin. Escape, leaving Edit graphic or the
 location drop the draft.
+Align and distribute (#1781) uses the drawn edges and centers and, for three
+or more areas, equal edge-to-edge gaps. The toolbar previews the distance
+when all selected footprints have a metric scale. Bed moves project their
+displayed offsets into the parcel's stored frame so saving preserves the
+preview. An arrangement that would move an area outside its parent is refused
+as a whole and a successful arrangement is one undo step.
 The draft keeps its own bounded undo history (`draftHistory.ts`, #1780): every
 arrow-key step and every whole drag is one step, Ctrl/⌘+Z undoes it,
 Ctrl/⌘+Y or Ctrl/⌘+Shift+Z redoes it, a new step clears the redo branch, and the

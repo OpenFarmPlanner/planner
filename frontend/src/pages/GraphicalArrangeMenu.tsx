@@ -30,12 +30,12 @@ const DISTRIBUTE: Array<{ axis: DistributeAxis; icon: typeof ViewWeekIcon }> = [
 
 /**
  * Align and distribute for the areas of a move draft (#1781), in the move toolbar. Works on the
- * drawn rectangles; distribution names the equal gap it produces in metres before it is applied.
+ * drawn rectangles and previews the distribution gap when the drawing has a metric scale.
  */
 export function GraphicalArrangeMenu({ rects, pxPerMeter, disabled = false, onArrange }: {
   /** The selected areas as drawn, with the draft applied. */
   rects: readonly ArrangeRect[];
-  pxPerMeter: number;
+  pxPerMeter: number | null;
   disabled?: boolean;
   onArrange: (moves: ArrangeMoves) => void;
 }) {
@@ -63,11 +63,15 @@ export function GraphicalArrangeMenu({ rects, pxPerMeter, disabled = false, onAr
       ))}
       {rects.length >= 3 && <Divider />}
       {rects.length >= 3 && DISTRIBUTE.map(({ axis, icon: Icon }) => {
-        const gap = formatLocalizedNumber(distributionGap(rects, axis) / pxPerMeter, locale, { maximumFractionDigits: 2 });
+        const label = pxPerMeter === null
+          ? t(`graphical.arrange.distribute.${axis}`)
+          : t(`graphical.arrange.distributeMetric.${axis}`, {
+            gap: formatLocalizedNumber(distributionGap(rects, axis) / pxPerMeter, locale, { maximumFractionDigits: 2 }),
+          });
         return (
           <MenuItem key={axis} onClick={() => apply(distributeRects(rects, axis))} sx={{ minHeight: 44 }}>
             <ListItemIcon><Icon fontSize="small" /></ListItemIcon>
-            <ListItemText primary={t(`graphical.arrange.distribute.${axis}`, { gap })} />
+            <ListItemText primary={label} />
           </MenuItem>
         );
       })}

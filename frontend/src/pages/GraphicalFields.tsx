@@ -51,7 +51,7 @@ import { GraphicalCropLayoutToolbar } from "./GraphicalCropLayoutToolbar";
 import OpenWithIcon from "@mui/icons-material/OpenWith";
 import { isPrimaryModifierOnly, undoRedoShortcut } from "../utils/platform";
 import {
-  effectiveItems, pickBoxedAreas, storedDelta, useGraphicalMoveSelection, type BoxableArea, type MoveSelection, type MoveSelectionItem, type MoveTarget,
+  effectiveItems, moveDeltaToStored, moveDeltaToView, pickBoxedAreas, storedDelta, useGraphicalMoveSelection, type BoxableArea, type MoveSelection, type MoveSelectionItem, type MoveTarget,
 } from "./useGraphicalMoveSelection";
 import { DraftHistoryButtons, GraphicalContextToolbar } from "./GraphicalContextToolbar";
 import { GraphicalArrangeMenu } from "./GraphicalArrangeMenu";
@@ -96,7 +96,7 @@ import { createGraphicPlacementContext, createParentLocalPlacement, type Graphic
 import { GraphicalGeometryWarnings } from "./GraphicalGeometryWarnings";
 import { GraphicalScaleIndicator, QUALIFIED_SCALE_INDICATOR_CLEARANCE, SCALE_INDICATOR_CLEARANCE } from './GraphicalScaleIndicator';
 import { GraphicalPlantDistanceGuide, GraphicalSnapGuides } from "./GraphicalSnapGuides";
-import { analyzeGraphicalGeometry, getBedWorldRect, getGeometryOutlines, getGraphicalBedLayout, getGraphicalFreeRects, getSchematicLocationLayout, previewPosition, type GeometryPreview, type GraphicalParcel, type OutlineKind } from "./graphicalAreaGeometry";
+import { analyzeGraphicalGeometry, getBedWorldRect, getGeometryOutlines, getMeasuredArea, getGraphicalBedLayout, getGraphicalFreeRects, getSchematicLocationLayout, previewPosition, type GeometryPreview, type GraphicalParcel, type OutlineKind } from "./graphicalAreaGeometry";
 import ModeToggle from "../components/ModeToggle";
 import {
   clampInsideBoundary,
@@ -1002,8 +1002,7 @@ export default function GraphicalFields({
     if (!current || !item) return null;
     // An arranged area (#1781) moves by its own offset before the common delta.
     const spot = current.arranged?.[id] ?? item;
-    return storedDelta(spot.x - item.x + current.dx, spot.y - item.y + current.dy,
-      ((360 - current.rotation) % 360) as GraphicalRotation);
+    return moveDeltaToView(current, spot.x - item.x + current.dx, spot.y - item.y + current.dy);
   };
   const [moveSaving, setMoveSaving] = useState(false);
   const moveDrag = useRef<{ x: number; y: number; dx: number; dy: number } | null>(null);
@@ -1061,11 +1060,18 @@ export default function GraphicalFields({
     return rect ? [{ id: item.id, x: rect.x + (offset?.dx ?? 0), y: rect.y + (offset?.dy ?? 0),
       width: rect.width, height: rect.height }] : [];
   });
+  const arrangementScale = (selection: MoveSelection): number | null => {
+    const measured = selection.kind === 'bed'
+      ? activeScene?.parcels.find(parcel => parcel.field.id === selection.parentId)?.layout.pixelsPerMeter
+        && selection.items.every(item => getMeasuredArea(bedsById.get(item.id) ?? {}) !== null)
+      : selection.items.every(item => activeScene?.fieldRectsById.get(item.id)?.supportsMetricSpacing);
+    return measured ? FIELD_WORLD_PX_PER_METER : null;
+  };
   /** Applies drawn moves as one draft step, or none when an area would leave its parent. */
   const arrangeMoveSelection = (moves: ArrangeMoves) => {
     const current = moveSelection.selection;
     if (!current) return;
-    const stored = new Map([...moves].map(([id, move]) => [id, storedDelta(move.dx, move.dy, current.rotation)]));
+    const stored = new Map([...moves].map(([id, move]) => [id, moveDeltaToStored(current, move.dx, move.dy)]));
     if (!moveSelection.arrange(stored)) {
       showGlobalSnackbar({ severity: 'info', message: t('fields:graphical.arrange.refused') });
     }
@@ -1073,10 +1079,11 @@ export default function GraphicalFields({
   // Arrow keys move the selected areas in the visual direction: 10 cm, with Shift 1 m. Escape
   // drops the draft. Never from a text field or dialog.
   useEffect(() => {
-    if (!moveSelection.selection) return;
+    const selection = moveSelection.selection;
+    if (!selection) return;
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
-      if (target?.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]')) return;
+      if (event.defaultPrevented || target?.closest('input, textarea, select, [contenteditable="true"], [role="dialog"], [role="menu"]')) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         cancelMoveSelection();
@@ -1094,7 +1101,7 @@ export default function GraphicalFields({
       if (!direction || event.altKey || event.ctrlKey || event.metaKey || moveSaving) return;
       event.preventDefault();
       const step = (event.shiftKey ? 1 : 0.1) * FIELD_WORLD_PX_PER_METER;
-      const delta = storedDelta(direction[0] * step, direction[1] * step, moveSelection.selection!.rotation);
+      const delta = moveDeltaToStored(selection, direction[0] * step, direction[1] * step);
       moveSelection.nudge(delta.dx, delta.dy);
     };
     window.addEventListener('keydown', onKeyDown);
@@ -2320,12 +2327,11 @@ export default function GraphicalFields({
         const start = moveDrag.current;
         const selection = moveSelection.selection;
         if (!start || !selection) return;
-        const moved = storedDelta(event.target.x() - start.x, event.target.y() - start.y, selection.rotation);
+        const moved = moveDeltaToStored(selection, event.target.x() - start.x, event.target.y() - start.y);
         const applied = moveSelection.moveTo(
           Math.round((start.dx + moved.dx) / step) * step, Math.round((start.dy + moved.dy) / step) * step,
         ) ?? { dx: start.dx, dy: start.dy };
-        const shown = storedDelta(applied.dx - start.dx, applied.dy - start.dy,
-          ((360 - selection.rotation) % 360) as GraphicalRotation);
+        const shown = moveDeltaToView(selection, applied.dx - start.dx, applied.dy - start.dy);
         event.target.position({ x: start.x + shown.dx, y: start.y + shown.dy });
       },
       onDragEnd: event => {
@@ -2416,7 +2422,7 @@ export default function GraphicalFields({
       const stored = rotateRectBetweenSizes({ ...bedVm }, fieldInnerSize, storedFieldInnerSize, inverseRotation);
       return {
         target: {
-          locationId, kind: 'bed', parentId: fieldId, rotation,
+          locationId, kind: 'bed', parentId: fieldId, rotation, viewSize: fieldInnerSize,
           bounds: { width: storedFieldInnerSize.width, height: storedFieldInnerSize.height },
         },
         item: { id: bedVm.id, x: stored.x, y: stored.y, width: stored.width, height: stored.height },
@@ -2993,7 +2999,7 @@ export default function GraphicalFields({
                         <DraftHistoryButtons canUndo={moveSelection.canUndo} canRedo={moveSelection.canRedo}
                           disabled={moveSaving} onUndo={() => { moveSelection.undo(); }} onRedo={() => { moveSelection.redo(); }} />
                         <GraphicalArrangeMenu rects={arrangeRects(moveSelection.selection)}
-                          pxPerMeter={FIELD_WORLD_PX_PER_METER} disabled={moveSaving} onArrange={arrangeMoveSelection} />
+                          pxPerMeter={arrangementScale(moveSelection.selection)} disabled={moveSaving} onArrange={arrangeMoveSelection} />
                         <Button onClick={cancelMoveSelection} disabled={moveSaving} sx={{ minHeight: 44 }}>
                           {t('common:actions.cancel')}</Button>
                         <Button variant="contained" disabled={!moveSelection.moved || moveSaving} sx={{ minHeight: 44 }}

@@ -295,6 +295,10 @@
         "bottom": "Align bottom"
       },
       "distribute": {
+        "x": "Distribute horizontally",
+        "y": "Distribute vertically"
+      },
+      "distributeMetric": {
         "x": "Distribute horizontally ({{gap}} m apart)",
         "y": "Distribute vertically ({{gap}} m apart)"
       },

@@ -305,6 +305,10 @@
         "bottom": "Allinea in basso"
       },
       "distribute": {
+        "x": "Distribuisci orizzontalmente",
+        "y": "Distribuisci verticalmente"
+      },
+      "distributeMetric": {
         "x": "Distribuisci orizzontalmente ({{gap}} m di distanza)",
         "y": "Distribuisci verticalmente ({{gap}} m di distanza)"
       },

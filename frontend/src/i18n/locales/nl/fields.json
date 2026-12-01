@@ -295,6 +295,10 @@
         "bottom": "Onder uitlijnen"
       },
       "distribute": {
+        "x": "Horizontaal gelijk verdelen",
+        "y": "Verticaal gelijk verdelen"
+      },
+      "distributeMetric": {
         "x": "Horizontaal gelijk verdelen ({{gap}} m tussenruimte)",
         "y": "Verticaal gelijk verdelen ({{gap}} m tussenruimte)"
       },

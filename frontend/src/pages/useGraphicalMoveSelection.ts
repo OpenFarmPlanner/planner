@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { GraphicalRotation } from './graphicalLayoutUtils';
+import type { GraphicalRotation, RectSize } from './graphicalLayoutUtils';
 import {
   emptyDraftHistory, recordDraftStep, redoDraftStep, undoDraftStep, type DraftHistory,
 } from './draftHistory';
@@ -28,6 +28,8 @@ export interface MoveSelection {
   bounds: { x?: number; y?: number; width: number; height: number };
   /** How the parent's stored frame is turned on the canvas; arrow keys follow what is drawn. */
   rotation: GraphicalRotation;
+  /** Beds are drawn in a different parent frame from the one used for saved offsets. */
+  viewSize?: RectSize;
   items: MoveSelectionItem[];
   /** The common draft delta, in stored layout units. */
   dx: number;
@@ -74,6 +76,20 @@ export function storedDelta(dx: number, dy: number, rotation: GraphicalRotation)
     case 270: return { dx: -dy, dy: dx };
     default: return { dx, dy };
   }
+}
+
+/** Projects a canvas displacement through the same scaling and rotation as a single bed drop. */
+export function moveDeltaToStored({ bounds, rotation, viewSize }: MoveTarget, dx: number, dy: number) {
+  if (!viewSize) return storedDelta(dx, dy, rotation);
+  const local = storedDelta(dx / viewSize.width, dy / viewSize.height, rotation);
+  return { dx: local.dx * bounds.width, dy: local.dy * bounds.height };
+}
+
+export function moveDeltaToView({ bounds, rotation, viewSize }: MoveTarget, dx: number, dy: number) {
+  const inverse = ((360 - rotation) % 360) as GraphicalRotation;
+  if (!viewSize) return storedDelta(dx, dy, inverse);
+  const view = storedDelta(dx / bounds.width, dy / bounds.height, inverse);
+  return { dx: view.dx * viewSize.width, dy: view.dy * viewSize.height };
 }
 
 /** Whether every area stays inside its parent after moving by the delta. */
