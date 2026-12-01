@@ -1241,6 +1241,17 @@ test('moves several selected draft stems together with the arrow keys in Edit po
   expect(after[1].y - before[1].y).toBeCloseTo(after[0].y - before[0].y, 2);
   expect(after[2]).toEqual(before[2]);
 
+  // The step is one history entry: Ctrl/⌘+Z restores both stems, Ctrl/⌘+Shift+Z and the panel redo it (#1780).
+  await page.keyboard.press('ControlOrMeta+Z');
+  await expect.poll(() => coordinates(first.id)).toEqual(before[0]);
+  expect(await coordinates(second.id)).toEqual(before[1]);
+  await page.keyboard.press('ControlOrMeta+Shift+Z');
+  await expect.poll(() => coordinates(first.id)).toEqual(after[0]);
+  await panel.getByRole('button', { name: 'Rückgängig' }).click();
+  await expect.poll(() => coordinates(second.id)).toEqual(before[1]);
+  await panel.getByRole('button', { name: 'Wiederholen' }).click();
+  await expect.poll(() => coordinates(second.id)).toEqual(after[1]);
+
   const [saved] = await Promise.all([
     page.waitForResponse(response => ['POST', 'PUT', 'PATCH'].includes(response.request().method())
       && new URL(response.url()).pathname.startsWith(`/api/planting-plans/${plan.id}/`)),

@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import {
+  emptyDraftHistory, recordDraftStep, redoDraftStep, undoDraftStep, type DraftHistory,
+} from './draftHistory';
 import { isAxiosError } from 'axios';
 import { plantingPlanAPI } from '../api/api';
 import type {
@@ -28,7 +31,14 @@ interface Draft {
   allowCountOnly: boolean;
   requestId: string;
   stems: DraftStem[];
+  /** Undo and redo of placements, moves and removals in this draft (#1780). */
+  history?: DraftHistory<DraftStem[]>;
 }
+
+/** The draft with `stems` as one recorded step. */
+const withStems = (draft: Draft, stems: DraftStem[]): Draft => ({
+  ...draft, stems, history: recordDraftStep(draft.history ?? emptyDraftHistory(), draft.stems),
+});
 
 const collisionErrors = {
   individual_geometry_changed: 'geometryChanged', individual_geometry_unknown: 'geometryUnknown',
@@ -178,7 +188,7 @@ export function useIndividualPlants(
       const limit = individualPositionLimit(value.draft.count);
       if (value.draft.stems.length + added.length > limit) return { error: 'countExhausted' };
       return {
-        draft: { ...value.draft, stems: [...value.draft.stems, ...added] },
+        draft: withStems(value.draft, [...value.draft.stems, ...added]),
         selectedKey: added[added.length - 1].key, error: null,
       };
     });
@@ -192,7 +202,7 @@ export function useIndividualPlants(
       ? value.draft.stems.map(stem => stem.key === stemKey ? { ...stem, ...point } : stem)
       : value.draft.stems.filter(stem => stem.key !== stemKey);
     return {
-      draft: { ...value.draft, stems }, error: null,
+      draft: withStems(value.draft, stems), error: null,
       selectedKey: point ? stemKey : stems[0]?.key ?? null,
     };
   });
@@ -204,7 +214,18 @@ export function useIndividualPlants(
       const point = changes.get(stem.key);
       return point ? { ...stem, ...point } : stem;
     });
-    return { draft: { ...value.draft, stems }, error: null };
+    return { draft: withStems(value.draft, stems), error: null };
+  });
+
+  /** Undoes or redoes one placement, move or removal of the draft. */
+  const stepStems = (direction: 'undo' | 'redo') => update(value => {
+    if (!value.draft) return {};
+    const history = value.draft.history ?? emptyDraftHistory<DraftStem[]>();
+    const result = direction === 'undo' ? undoDraftStep(history, value.draft.stems) : redoDraftStep(history, value.draft.stems);
+    if (!result) return {};
+    const selectedKey = result.value.some(stem => stem.key === value.selectedKey)
+      ? value.selectedKey : result.value[0]?.key ?? null;
+    return { draft: { ...value.draft, stems: result.value, history: result.history }, error: null, selectedKey };
   });
 
   const save = async (scene?: GraphicPlacementScene) => {
@@ -340,6 +361,8 @@ export function useIndividualPlants(
 
   return {
     plans, editor, canEdit, update, removeSavedStems, updateDraft, select, startDraft, addStem, addStems, changeStem, changeStems, save,
+    undoStems: () => stepStems('undo'), redoStems: () => stepStems('redo'),
+    canUndoStems: Boolean(editor.draft?.history?.past.length), canRedoStems: Boolean(editor.draft?.history?.future.length),
     moveSavedStem, movingPlans, moveError: moveFailure?.scope === scope ? moveFailure.error : null,
     reportMoveError: (error: PlacementError) => setMoveFailure({ scope, error }),
     loading: Boolean(scope) && !current, failed: current?.failed ?? false,

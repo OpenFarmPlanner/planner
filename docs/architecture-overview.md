@@ -375,6 +375,10 @@ a selection; arrow keys move the selected stems by one common metric delta in th
 drawn direction (10 cm, Shift 1 m). Each stem is resolved again at its new spot,
 taking the deepest parent there, and a step that would leave any of them without
 a valid place moves none. The draft is saved or cancelled as before.
+Its placements, moves (single, dragged or batched) and removals share the same
+local undo history as the area drafts (#1780): Ctrl/⌘+Z, Ctrl/⌘+Y or
+Ctrl/⌘+Shift+Z and the panel's Undo/Redo step through them, one action per step;
+the panel's former "Undo last placement" only remains before the first step.
 
 Removing the selected plant or plants (trash, the last context-menu action,
 the bar, or Delete) opens one confirmation that groups them by plan with

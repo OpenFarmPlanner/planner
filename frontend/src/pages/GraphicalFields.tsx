@@ -786,6 +786,23 @@ export default function GraphicalFields({
     setDraftStemSelection(null);
     individualPlants.select(stem.planId, parent, stem.key);
   };
+  // Ctrl/⌘+Z and Ctrl/⌘+Y or Ctrl/⌘+Shift+Z step through the position draft's placements,
+  // moves and removals (#1780); the move and size drafts handle their own steps.
+  useEffect(() => {
+    if (!activeDraft || moveSelection.selection || dimensionEdit) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      const shortcut = undoRedoShortcut(event);
+      const target = event.target instanceof Element ? event.target : document.activeElement;
+      if (!shortcut || event.defaultPrevented || isTypingInEditableElement(target)
+        || target?.closest('[role="menu"], [role="listbox"], [aria-modal="true"]')) return;
+      event.preventDefault();
+      if (individualPlants.editor.saving) return;
+      if (shortcut === 'undo') individualPlants.undoStems();
+      else individualPlants.redoStems();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
   // Arrow keys move the selected draft stems by one common metric delta in the drawn direction,
   // 10 cm or with Shift 1 m; a step that would leave a stem without a valid place moves none.
   useEffect(() => {
