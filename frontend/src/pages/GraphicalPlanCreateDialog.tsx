@@ -17,7 +17,9 @@ import {
   areaPlanInput, findPlanCrop, planFormProblem, plantingDateFromSowingDate, plantsPerSqmOf,
   propagationChange, sowingDateDisabledReason, sowingDateFromPlantingDate, type LinkedPlanField,
 } from './planFormRules';
-import { buildMobileCreateForm, getSupplementalPlannedDates, individualCropDefaults } from './plantingPlansUtils';
+import {
+  buildMobileCreateForm, getAllowedCultivationTypesForCrop, getSupplementalPlannedDates, individualCropDefaults,
+} from './plantingPlansUtils';
 import { cultivationTypeSelectOptions } from './usePlantingPlanHierarchy';
 import { GraphicalRowDirectionField } from './GraphicalRowDirectionField';
 import { GraphicalRowSpacingFields, type RowSpacingDraft } from './GraphicalRowSpacingFields';
@@ -105,6 +107,7 @@ export function GraphicalPlanCreateDialog({ bed, beds, season, onClose, onCreate
     || (isoDate >= season.start_date && isoDate <= season.end_date);
   const rotationKey = buildRotationKey(form.crop, form.bed, form.planting_date);
   const crop = findPlanCrop(cropList, form.crop);
+  const allowedCultivation = getAllowedCultivationTypesForCrop(crop);
   const [draft, setDraft] = useState(() => ({
     value: { placement: beds.length ? 'area' : 'individual', direction: 'along_length' } as CreationPlacement,
     history: emptyDraftHistory<CreationPlacement>(),
@@ -180,7 +183,12 @@ export function GraphicalPlanCreateDialog({ bed, beds, season, onClose, onCreate
       submitLabel={asIndividual ? t('plantingPlans:placement.continueToPlacement') : undefined}
       cropOptions={cropOptions} bedOptions={beds.map(option => ({ value: option.id, label: option.label }))}
       hideBed={asIndividual}
-      cultivationTypeOptions={cultivationTypeOptions} numberLocale={numberLocale}
+      cultivationTypeOptions={cultivationTypeOptions.filter(option => allowedCultivation.includes(option.value))}
+      cultivationForCrop={(cropId, method) => {
+        const allowed = getAllowedCultivationTypesForCrop(findPlanCrop(cropList, cropId));
+        return method && allowed.includes(method) ? method : allowed[0];
+      }}
+      numberLocale={numberLocale}
       plantingDateHelperText={seasonBounds ? t('plantingPlans:hints.plantingDateSeasonRange', {
         start: seasonBounds.startLabel, end: seasonBounds.endLabel,
       }) : undefined}

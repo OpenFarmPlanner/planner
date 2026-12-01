@@ -75,6 +75,7 @@ interface MobilePlanFormDialogProps {
   /** Shown under the planting-date field to signal the active season's range. */
   plantingDateHelperText?: string;
   getPlantsPerSqm: (cropId: string) => number | null;
+  cultivationForCrop?: (cropId: string, value: MobileCreateFormState['cultivation_type']) => MobileCreateFormState['cultivation_type'];
   /**
    * Why the Aussaattermin field cannot be computed at all for the form's
    * current crop/cultivation_type (bought-in plants, or Anzucht without a
@@ -135,6 +136,7 @@ export function MobilePlanFormDialog({
   plantsFromRows = false,
   placement,
   draftActions,
+  cultivationForCrop,
   placementAreaSqm = null,
   rotation,
   onClose,
@@ -255,6 +257,7 @@ export function MobilePlanFormDialog({
                     ...previous,
                     ...(crop !== previous.crop ? clearSupplementalPlannedDates : {}),
                     crop,
+                    cultivation_type: cultivationForCrop?.(crop, previous.cultivation_type) ?? previous.cultivation_type,
                   };
                   return { ...next, sowing_date: getSowingDateFromPlantingDate(next) };
                 })
