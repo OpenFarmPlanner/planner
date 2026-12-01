@@ -114,6 +114,8 @@ export function CommandPalette({ open, commands, onClose }: CommandPaletteProps)
     <Dialog
       open={open}
       onClose={onClose}
+      disableRestoreFocus
+      data-command-palette
       fullWidth
       maxWidth="sm"
       slotProps={{

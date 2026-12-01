@@ -864,22 +864,46 @@ test.describe('location spacing in a touch-capable browser', () => {
       await page.screenshot({ path: testInfo.outputPath(`location-spacing-${locale}.png`), animations: 'disabled' });
       await page.keyboard.press('Escape');
       await expect(spacingButton).toBeFocused();
+      const locationTarget = page.locator('[data-graphical-object-target^="location:"]');
       if (locale === 'de') {
         expect(await page.evaluate(() => localStorage.getItem('ofp.shortcutHintSeen'))).toBeNull();
         await spacingButton.press('Enter');
         await expect(translated.getByText(shift)).toBeVisible();
         await page.keyboard.press('Escape');
         await expect(spacingButton).toBeFocused();
+        await locationTarget.focus();
+        await expect(locationTarget).toBeFocused();
+        const locationKey = await locationTarget.getAttribute('data-graphical-object-target');
         await page.keyboard.press('Alt+k');
-        await expect(page.getByRole('textbox', { name: 'Aktionssuche' })).toBeVisible();
+        await expect(page.getByRole('textbox', { name: 'Aktionssuche' })).toBeFocused();
+        const focusReturn = await page.evaluateHandle(objectKey => {
+          let returned = false;
+          let recaptured = false;
+          const trackFocus = (event: FocusEvent) => {
+            if (!(event.target instanceof Element)) return;
+            if (event.target.getAttribute('data-graphical-object-target') === objectKey) returned = true;
+            else if (returned && event.target.closest('[role="dialog"]')) recaptured = true;
+          };
+          document.addEventListener('focusin', trackFocus);
+          return () => {
+            document.removeEventListener('focusin', trackFocus);
+            return { returned, recaptured };
+          };
+        }, locationKey);
         await page.keyboard.press('Escape');
+        await expect(locationTarget).toBeFocused();
+        expect(await focusReturn.evaluate(stopTracking => stopTracking())).toEqual({ returned: true, recaptured: false });
+      } else {
+        await locationTarget.focus();
       }
-      const locationTarget = page.locator('[data-graphical-object-target^="location:"]');
-      await locationTarget.press('Enter');
+      await page.keyboard.press('Enter');
       const objectPreview = page.getByTestId('graphical-object-preview');
       await expect(objectPreview).toHaveAccessibleName('Acker am Bach');
+      await expect(objectPreview).toBeFocused();
       await expect(objectPreview.getByRole('button', { name: details })).toBeVisible();
       await page.keyboard.press('Escape');
+      await expect(objectPreview).toHaveCount(0);
+      await expect(locationTarget).toBeFocused();
       await locationTarget.press('Shift+F10');
       await expect(page.getByRole('menuitem', { name: locationDetails })).toBeVisible();
       await page.keyboard.press('Escape');

@@ -261,7 +261,8 @@ export function CommandProvider({ children }: { children: React.ReactNode }) {
   const [commandsByScope, setCommandsByScope] = useState<Record<string, CommandSpec[]>>({});
   const [createActionsByScope, setCreateActionsByScope] = useState<Record<string, CreateAction[]>>({});
   const [contextTagMap, setContextTagMap] = useState<Record<CommandContextTag, boolean>>({ global: true } as Record<CommandContextTag, boolean>);
-  const previouslyFocusedElementRef = useRef<HTMLElement | null>(null);
+  const paletteTriggerRef = useRef<{ element: HTMLElement; url: string } | null>(null);
+  const shortcutsHelpTriggerRef = useRef<HTMLElement | null>(null);
 
   const currentContextTags = useMemo(
     () => Object.entries(contextTagMap).filter(([, active]) => active).map(([tag]) => tag as CommandContextTag),
@@ -328,23 +329,68 @@ export function CommandProvider({ children }: { children: React.ReactNode }) {
   }, [currentContextTags, touchOnly]);
 
   const openPalette = useCallback(() => {
-    previouslyFocusedElementRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const focused = document.activeElement;
+    paletteTriggerRef.current = focused instanceof HTMLElement ? { element: focused, url: window.location.href } : null;
     setPaletteOpen(true);
   }, []);
 
   const closePalette = useCallback(() => {
     setPaletteOpen(false);
-    previouslyFocusedElementRef.current?.focus();
   }, []);
 
+  useEffect(() => {
+    if (paletteOpen) return;
+    const trigger = paletteTriggerRef.current;
+    paletteTriggerRef.current = null;
+    const canRestore = () => {
+      const focused = document.activeElement;
+      return trigger?.url === window.location.href
+        && (!focused || focused === document.body || Boolean(focused.closest('[data-command-palette]')));
+    };
+    // FocusTrap has released focus. A command may already have focused its own control.
+    if (!trigger || !canRestore()) return;
+    const { element } = trigger;
+    const target = element.isConnected ? element : document.getElementById(element.id);
+    if (target) {
+      target.focus({ preventScroll: true });
+      return;
+    }
+    if (!element.id) return;
+
+    // The canvas may still be loading the same location when the palette closes.
+    const observer = new MutationObserver(() => {
+      if (!canRestore()) {
+        stopWaiting();
+        return;
+      }
+      const replacement = document.getElementById(element.id);
+      if (replacement) {
+        stopWaiting();
+        replacement.focus({ preventScroll: true });
+      }
+    });
+    function stopWaiting() {
+      observer.disconnect();
+      document.removeEventListener('focusin', cancelOnFocus);
+      document.removeEventListener('pointerdown', stopWaiting, true);
+    }
+    function cancelOnFocus() {
+      if (!canRestore()) stopWaiting();
+    }
+    observer.observe(document.body, { childList: true, subtree: true });
+    document.addEventListener('focusin', cancelOnFocus);
+    document.addEventListener('pointerdown', stopWaiting, true);
+    return stopWaiting;
+  }, [paletteOpen]);
+
   const openShortcutsHelp = useCallback(() => {
-    previouslyFocusedElementRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    shortcutsHelpTriggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setHelpOpen(true);
   }, []);
 
   const closeShortcutsHelp = useCallback(() => {
     setHelpOpen(false);
-    previouslyFocusedElementRef.current?.focus();
+    shortcutsHelpTriggerRef.current?.focus();
   }, []);
 
   const registerCommands = useCallback((scope: string, commands: CommandSpec[]) => {

@@ -457,7 +457,7 @@ export function GraphicalObjectOverlays({
         const x = visibleLabel ? 12 : Math.max(0, Math.min(stageWidth - 36, rect?.x ?? 12));
         const y = visibleLabel ? 50 : Math.max(36, Math.min(stageHeight - 36, rect?.y ?? 50));
         return (
-          <button type="button" key={object.key}
+          <button type="button" key={object.key} id={`graphical-object-${object.key}`}
             ref={(node: HTMLButtonElement | null) => {
               if (node) targets.current.set(object.key, node);
               else targets.current.delete(object.key);
