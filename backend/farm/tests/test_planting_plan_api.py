@@ -1017,9 +1017,52 @@ def test_crop_layouts_respect_space_and_time_alongside_unlocated_plans():
     ordinary = {**first_plan, 'planting_date': '2026-04-11', 'layout': None}
     booked = client.post(url, {**ordinary, 'area_usage_sqm': '2.00'}, format='json')
     assert booked.status_code == 201, booked.content
+    stem = client.post(url, {
+        **ordinary, 'placement_mode': 'individual_bed', 'individual_count': 1,
+    }, format='json')
+    assert stem.status_code == 201, stem.content
     too_much = client.post(url, {**ordinary, 'layout': {**layout, 'x_m': 0.5}}, format='json')
     assert too_much.status_code == 400, too_much.content
     assert too_much.json()['code'] == 'layout_bed_capacity'
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(('method', 'actual_field'), [
+    ('direct_sowing', 'actual_sowing_date'),
+    ('pre_cultivation', 'actual_transplanting_date'),
+])
+def test_recorded_perennial_start_rechecks_placed_footprint(method, actual_field):
+    client, project, annual, bed = _inheritance_fixture(f'layout-actual-{method}')
+    Crop.objects.filter(pk=annual.pk).update(growth_duration_days=9, harvest_duration_days=0)
+    perennial = Crop.objects.create(
+        name='Perennial', project=project, life_cycle='perennial', standing_time_years=5,
+        annual_harvest_window='06-01/07-31', cultivation_type=method, cultivation_types=[method],
+    )
+    _measured_bed(bed)
+    _with_season(client, project)
+    url = '/openfarmplanner/api/planting-plans/'
+    footprint = {
+        'bed': bed.pk,
+        'layout': {'kind': 'area', 'x_m': 0, 'y_m': 0, 'width_m': 0.5, 'length_m': 2},
+    }
+    first = client.post(url, {
+        **footprint, 'crop': annual.pk, 'planting_date': '2026-04-01',
+    }, format='json')
+    assert first.status_code == 201, first.content
+    following = client.post(url, {
+        **footprint, 'crop': perennial.pk, 'planting_date': '2026-04-11',
+        'cultivation_type': method,
+    }, format='json')
+    assert following.status_code == 201, following.content
+    detail = f"{url}{following.json()['id']}/"
+
+    blocked = client.patch(detail, {actual_field: '2026-04-10'}, format='json')
+    assert blocked.status_code == 400, blocked.content
+    assert blocked.json()['code'] == 'layout_overlapping_footprint'
+    assert client.get(detail).json()[actual_field] is None
+    valid = client.patch(detail, {actual_field: '2026-04-12'}, format='json')
+    assert valid.status_code == 200, valid.content
+    assert valid.json()[actual_field] == '2026-04-12'
 
 
 @pytest.mark.django_db

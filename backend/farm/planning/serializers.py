@@ -34,6 +34,7 @@ from farm.services.bed_capacity import (
     SuccessionRule,
     actual_harvest_end,
     crop_layout_capacity_issue,
+    same_bed_occupancy_start,
 )
 from farm.services.crop_companions import CompanionService
 from farm.services.crop_display import format_crop_label, resolve_crop_display_name
@@ -782,9 +783,10 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         layout = data.get('layout', getattr(current, 'layout', None))
         if not layout:
             return
-        fields = ('bed', 'crop', 'planting_date', 'clearing_date', 'cultivation_type')
+        planned_fields = ('bed', 'crop', 'planting_date', 'clearing_date', 'cultivation_type')
+        actual_fields = ('actual_sowing_date', 'actual_transplanting_date')
         proposed = copy(current) if current else PlantingPlan(project=project)
-        for field in (*fields, 'area_usage_sqm'):
+        for field in (*planned_fields, *actual_fields, 'area_usage_sqm'):
             if field in data:
                 setattr(proposed, field, data[field])
         proposed.layout = layout
@@ -792,9 +794,13 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
             current and current.layout and layout_bounds(current.layout) == layout_bounds(layout)
         )
         if same_footprint and all(
-            getattr(current, field) == getattr(proposed, field) for field in fields
+            getattr(current, field) == getattr(proposed, field) for field in planned_fields
         ):
-            return
+            actual_changed = any(
+                getattr(current, field) != getattr(proposed, field) for field in actual_fields
+            )
+            if not actual_changed or same_bed_occupancy_start(current, proposed):
+                return
         timing_changed = not current or (
             proposed.crop_id != current.crop_id or proposed.planting_date != current.planting_date
         )

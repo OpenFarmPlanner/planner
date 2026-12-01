@@ -416,6 +416,8 @@ erDiagram
   successive periods. During the same firm occupancy period their interiors
   must be disjoint, and the sum of located and unlocated area allocations must
   fit the measured bed. Checked undo also checks space occupied since the edit.
+  An earlier recorded perennial planting is checked when it advances effective
+  bed occupancy under the recurring-harvest rules.
   For an existing plan, Graphic and planting-plan details use
   `POST /planting-plans/{id}/layout-placement/` with `expected_updated_at` and
   the draft `layout`. The first request returns the current and proposed area,

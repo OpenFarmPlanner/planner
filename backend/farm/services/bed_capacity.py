@@ -249,6 +249,14 @@ def _occupancy_start(plan: PlantingPlan, crop_indexes: dict[int, GeneralCropInde
     return schedule.occupied_from if schedule is not None else planted
 
 
+def same_bed_occupancy_start(before: PlantingPlan, after: PlantingPlan) -> bool:
+    """Whether both versions of a plan occupy the bed from the same day."""
+    if not before.planting_date or not after.planting_date:
+        return before.planting_date == after.planting_date
+    crop_indexes: dict[int, GeneralCropIndex] = {}
+    return _occupancy_start(before, crop_indexes) == _occupancy_start(after, crop_indexes)
+
+
 def _binding_slice(
     timeline: AreaTimeline, occupancies: list[BedOccupancy], start: date, end: date,
 ) -> tuple[Decimal | None, Decimal]:
@@ -385,7 +393,10 @@ def crop_layout_capacity_issue(plan: PlantingPlan, bed: Bed, rule: SuccessionRul
     capacity = calculate_bed_capacity(
         bed, start=start, end=end, harvest_start=harvest_start, exclude_plan_id=plan.pk, rule=rule,
     )
-    if not capacity.has_room_for(plan.area_usage_sqm):
+    # Individual plans can have unknown area. Their presence does not increase
+    # the measured area available for explicit footprints.
+    remaining = capacity.unallocated_measured_area_sqm
+    if remaining is not None and (plan.area_usage_sqm or ZERO_AREA) > remaining:
         return 'layout_bed_capacity'
     return None
 
