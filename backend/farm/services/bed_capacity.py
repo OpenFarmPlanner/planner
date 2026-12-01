@@ -33,6 +33,7 @@ from decimal import Decimal
 from typing import Any
 
 from django.db.models import Q, QuerySet
+from rest_framework.exceptions import APIException
 
 from farm.models import Bed, Crop, PlantingPlan, Project
 from farm.services.crop_inheritance import GeneralCropIndex, build_general_crop_index
@@ -49,6 +50,21 @@ MAX_SUCCESSION_MIN_DAYS = 365
 
 ROLE_PREDECESSOR = 'predecessor'
 ROLE_SUCCESSOR = 'successor'
+LAYOUT_CAPACITY_ERRORS = {
+    'layout_overlapping_footprint': (
+        'Another crop occupies part of this footprint during the same period.'
+    ),
+    'layout_bed_capacity': 'The bed has insufficient area for these plans during this period.',
+}
+
+
+class CropLayoutCapacityConflict(APIException):
+    """An indirect plan change would conflict with existing bed allocations."""
+
+    status_code = 409
+
+    def __init__(self, code: str) -> None:
+        super().__init__({'code': code, 'detail': LAYOUT_CAPACITY_ERRORS[code]})
 
 
 @dataclass(frozen=True)
@@ -404,6 +420,42 @@ def crop_layout_capacity_issue(plan: PlantingPlan, bed: Bed, rule: SuccessionRul
     if remaining is not None and (plan.area_usage_sqm or ZERO_AREA) > remaining:
         return 'layout_bed_capacity'
     return None
+
+
+def harvest_timing_expands_bed_occupancy(
+    plan: PlantingPlan,
+    rule: SuccessionRule,
+    previous_start: date | None,
+    previous_end: date | None,
+) -> bool:
+    planting = plan.planting_date
+    if not planting or plan.clearing_date:
+        return False
+    previous_firm_end = rule.firm_end(
+        planting, previous_start, previous_end or previous_start or planting,
+    )
+    firm_end = rule.firm_end(planting, plan.harvest_date, plan.occupancy_end_date or planting)
+    return firm_end > previous_firm_end
+
+
+def check_crop_layout_allocations(plans: Iterable[PlantingPlan], project: Project) -> None:
+    """Verify a newly written cohort before its transaction commits."""
+    allocations = [plan for plan in plans if plan.bed_id and (plan.layout or plan.area_usage_sqm)]
+    bed_ids = {plan.bed_id for plan in allocations}
+    if not bed_ids:
+        return
+    positioned_beds = PlantingPlan.objects.filter(
+        project=project, bed_id__in=bed_ids, season__deleted_at__isnull=True,
+    ).exclude(layout={}).values_list('bed_id', flat=True)
+    beds = {
+        bed.pk: bed for bed in Bed.objects.select_for_update()
+        .filter(project=project, pk__in=positioned_beds).order_by('pk')
+    }
+    rule = SuccessionRule.for_project(project)
+    for plan in allocations:
+        bed = beds.get(plan.bed_id)
+        if bed is not None and (issue := crop_layout_capacity_issue(plan, bed, rule)):
+            raise CropLayoutCapacityConflict(issue)
 
 
 @dataclass(frozen=True)

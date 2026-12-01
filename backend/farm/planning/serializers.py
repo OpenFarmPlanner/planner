@@ -29,6 +29,7 @@ from farm.planning.individual_planting import (
 from farm.project_context import resolve_season_id_from_request
 from farm.services.actual_harvest import harvest_actual_occurrences, unscoped_harvest_actuals
 from farm.services.bed_capacity import (
+    LAYOUT_CAPACITY_ERRORS,
     HarvestOverlap,
     HarvestOverlapIndex,
     SuccessionRule,
@@ -99,10 +100,7 @@ LAYOUT_ERRORS = {
     'layout_outside_bed': 'The crop layout must lie inside the bed.',
     'layout_needs_spacing': 'Generated rows need an in-row spacing and a row spacing.',
     'layout_does_not_fit': 'No whole row fits this area with the chosen spacing and margin.',
-    'layout_overlapping_footprint': (
-        'Another crop occupies part of this footprint during the same period.'
-    ),
-    'layout_bed_capacity': 'The bed has insufficient area for these plans during this period.',
+    **LAYOUT_CAPACITY_ERRORS,
     'layout_area_needs_area_plan': (
         'A plan with explicit rows is placed as rows; remove the rows to place it as an area.'
     ),

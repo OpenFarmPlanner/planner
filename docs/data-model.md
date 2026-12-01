@@ -416,8 +416,10 @@ erDiagram
   successive periods. During the same firm occupancy period their interiors
   must be disjoint, and the sum of located and unlocated area allocations must
   fit the measured bed. The same check applies when an unlocated plan changes
-  its allocation or occupancy period alongside a placed plan. Checked undo
-  also checks space occupied since the edit.
+  its allocation or occupancy period alongside a placed plan. Crop timing
+  edits that extend an occupancy period and season copies check all affected
+  allocations before saving. Checked undo also checks space occupied since
+  the edit.
   An earlier recorded perennial planting is checked when it advances effective
   bed occupancy under the recurring-harvest rules.
   For an existing plan, Graphic and planting-plan details use

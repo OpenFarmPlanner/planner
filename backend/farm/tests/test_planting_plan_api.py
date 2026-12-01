@@ -1052,6 +1052,36 @@ def test_crop_layouts_respect_space_and_time_alongside_unlocated_plans():
 
 
 @pytest.mark.django_db
+def test_crop_timing_update_cannot_extend_a_layout_into_a_successor():
+    client, project, successor, bed = _inheritance_fixture('layout-crop-timing')
+    first_crop = Crop.objects.create(name='First crop', project=project, growth_duration_days=9)
+    _measured_bed(bed)
+    _with_season(client, project)
+    area = {
+        'bed': bed.pk,
+        'layout': {'kind': 'area', 'x_m': 0, 'y_m': 0, 'width_m': 0.5, 'length_m': 2},
+    }
+    plan_url = '/openfarmplanner/api/planting-plans/'
+    first = client.post(plan_url, {
+        **area, 'crop': first_crop.pk, 'planting_date': '2026-04-01',
+    }, format='json')
+    assert first.status_code == 201, first.content
+    following = client.post(plan_url, {
+        **area, 'crop': successor.pk, 'planting_date': '2026-04-11',
+    }, format='json')
+    assert following.status_code == 201, following.content
+
+    crop_url = f'/openfarmplanner/api/crops/{first_crop.pk}/'
+    conflict = client.patch(crop_url, {'growth_duration_days': 10}, format='json')
+    assert conflict.status_code == 409, conflict.content
+    assert conflict.json()['code'] == 'layout_overlapping_footprint'
+    first_crop.refresh_from_db()
+    assert first_crop.growth_duration_days == 9
+    plan = PlantingPlan.objects.get(pk=first.json()['id'])
+    assert plan.harvest_date == date(2026, 4, 10)
+
+
+@pytest.mark.django_db
 @pytest.mark.parametrize(('method', 'actual_field'), [
     ('direct_sowing', 'actual_sowing_date'),
     ('pre_cultivation', 'actual_transplanting_date'),

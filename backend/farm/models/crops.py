@@ -987,7 +987,8 @@ class Crop(TimestampedModel):
         self, previous: dict[str, Any] | None, *args: Any, **kwargs: Any,
     ) -> tuple[dict[str, Any] | None, dict[str, Any]]:
         lifecycle_fields = {'life_cycle', 'crop_species_id', 'variety_normalized', 'deleted_at'}
-        if previous and any(previous[field] != getattr(self, field) for field in lifecycle_fields):
+        allocation_fields = lifecycle_fields | {'growth_duration_days', 'harvest_duration_days'}
+        if previous and any(previous[field] != getattr(self, field) for field in allocation_fields):
             from farm.services.crop_inheritance import lock_crop_project
 
             lock_crop_project(self.project_id)
@@ -1151,11 +1152,19 @@ class Crop(TimestampedModel):
 
     def _recalculate_related_planting_plan_dates(self, changed_timing_fields: list[str]) -> None:
         """Update stored planting-plan harvest dates after crop timing changes."""
+        from farm.services.bed_capacity import (
+            SuccessionRule,
+            check_crop_layout_allocations,
+            harvest_timing_expands_bed_occupancy,
+        )
+
         from .planning import PlantingPlan
 
         plans_to_update = []
+        extended_allocations = []
         date_changes: dict[int, list[str]] = {}
         now = timezone.now()
+        rule = SuccessionRule.for_project(self.project)
         plans = self._planting_plans_affected_by_timing_change(changed_timing_fields)
         for plan in plans:
             # These plans are this crop's by definition. Handing them the
@@ -1174,6 +1183,10 @@ class Crop(TimestampedModel):
             ):
                 plan.updated_at = now
                 plans_to_update.append(plan)
+                if harvest_timing_expands_bed_occupancy(
+                    plan, rule, previous_harvest_date, previous_harvest_end_date,
+                ):
+                    extended_allocations.append(plan)
                 date_changes[plan.pk] = [
                     field
                     for field, before in (
@@ -1188,6 +1201,7 @@ class Crop(TimestampedModel):
                 plans_to_update,
                 ["harvest_date", "harvest_end_date", "updated_at"],
             )
+            check_crop_layout_allocations(extended_allocations, self.project)
             self._record_recalculated_plan_dates(date_changes)
 
     def _record_recalculated_plan_dates(self, changes: dict[int, list[str]]) -> None:
