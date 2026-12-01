@@ -276,6 +276,7 @@
       "previewStale": "Der Plan wurde geändert. Lade ihn neu und prüfe die Platzierung.",
       "overlap": "Eine andere Kultur belegt einen Teil dieser Fläche im selben Zeitraum.",
       "capacity": "Die Beetfläche reicht in diesem Zeitraum nicht für dieses Pflanzmuster und die anderen Anbaupläne aus.",
+      "areaFollowsLayout": "Ändere das Pflanzmuster, um die Fläche zu ändern, oder entferne die grafische Platzierung.",
       "unavailable": "Dieser Plan kann nicht grafisch platziert werden.",
       "protectedAllocation": "Die Anbauwerte können wegen bereits erfasster Arbeiten nicht geändert werden.",
       "title": "Anordnung von „{{name}}“",

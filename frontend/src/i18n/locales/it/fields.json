@@ -286,6 +286,7 @@
       "previewStale": "Il piano è cambiato. Ricaricalo e verifica il posizionamento.",
       "overlap": "Un’altra coltura occupa parte di questo spazio nello stesso periodo.",
       "capacity": "La superficie dell’aiuola non basta per questa disposizione e gli altri piani nello stesso periodo.",
+      "areaFollowsLayout": "Modifica il tracciato per cambiare la superficie oppure rimuovi il posizionamento grafico.",
       "unavailable": "Questo piano non può essere posizionato nella vista grafica.",
       "protectedAllocation": "I valori colturali non possono cambiare perché sono già state registrate delle attività.",
       "title": "Disposizione di «{{name}}»",

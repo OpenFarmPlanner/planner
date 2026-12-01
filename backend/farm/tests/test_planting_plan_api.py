@@ -786,6 +786,15 @@ def test_a_placed_area_keeps_the_area_estimate_of_its_footprint():
         '1.50', 120, 'area',
     )
     assert data['row_count'] is None
+    url = f'/openfarmplanner/api/planting-plans/{plan.id}/'
+    for allocation in (
+        {'area_usage_sqm': 5}, {'area_input_unit': 'PLANTS', 'area_input_value': 400},
+    ):
+        edited = client.patch(url, allocation, format='json')
+        assert edited.status_code == 400, edited.content
+        assert edited.json()['code'] == 'layout_area_follows_layout'
+    plan.refresh_from_db()
+    assert plan.area_usage_sqm == Decimal('1.50')
 
 
 @pytest.mark.django_db

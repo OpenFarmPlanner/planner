@@ -103,6 +103,9 @@ LAYOUT_ERRORS = {
         'A plan with explicit rows is placed as rows; remove the rows to place it as an area.'
     ),
     'layout_bed_changed': 'Remove the graphical placement before moving the plan to another bed.',
+    'layout_area_follows_layout': (
+        'Edit the footprint to change the area or remove its graphical placement.'
+    ),
     'layout_rows_follow_layout': (
         'The rows of a placed layout follow its area; edit the layout or remove its placement.'
     ),
@@ -764,6 +767,8 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
             return None
         if attrs.get('bed', self.instance.bed) != self.instance.bed:
             raise _layout_error('layout_bed_changed')
+        if 'area_usage_sqm' in attrs and attrs['area_usage_sqm'] != self.instance.area_usage_sqm:
+            raise _layout_error('layout_area_follows_layout')
         if any(name in attrs for name in ('row_count', 'row_length_m')):
             raise _layout_error('layout_rows_follow_layout')
         regenerate = any(name in attrs for name in ('row_spacing_m', 'in_row_spacing_m', 'crop'))
@@ -793,7 +798,7 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         same_footprint = (
             current and current.layout and layout_bounds(current.layout) == layout_bounds(layout)
         )
-        if same_footprint and all(
+        if same_footprint and current.area_usage_sqm == proposed.area_usage_sqm and all(
             getattr(current, field) == getattr(proposed, field) for field in planned_fields
         ):
             actual_changed = any(

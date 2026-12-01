@@ -408,7 +408,7 @@ erDiagram
   (`farm/services/plant_layouts.py`, frontend twin
   `planting-plans/plantLayouts.ts`, pinned by `tests/fixtures/plant_layouts.json`).
   `row_length_m` therefore has millimetre precision. While placed, a plan's
-  bed and numeric rows follow the layout and changed spacings regenerate its
+  bed, area and numeric rows follow the layout and changed spacings regenerate its
   rows; `layout: null` removes the placement and keeps the numeric rows and
   area. Rejections answer `{code, detail}` with a `layout_*` code.
   New or moved footprints and changed occupancy periods use the existing bed

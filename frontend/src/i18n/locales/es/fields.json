@@ -286,6 +286,7 @@
       "previewStale": "El plan ha cambiado. Vuelve a cargarlo y revisa la colocación.",
       "overlap": "Otro cultivo ocupa parte de este espacio durante el mismo periodo.",
       "capacity": "La superficie del bancal no basta para esta distribución y los otros planes durante este periodo.",
+      "areaFollowsLayout": "Edita la zona para cambiar la superficie o elimina su colocación gráfica.",
       "unavailable": "Este plan no se puede colocar en el gráfico.",
       "protectedAllocation": "No se pueden cambiar los valores porque ya hay trabajos registrados.",
       "title": "Disposición de «{{name}}»",
