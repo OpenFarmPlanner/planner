@@ -13,7 +13,7 @@ const plan = {
 
 describe('crop-layout draft history', () => {
   it('counts a whole gesture and each typed field as one step', () => {
-    const { result } = renderHook(() => useCropLayoutEdit(() => undefined));
+    const { result } = renderHook(() => useCropLayoutEdit());
     act(() => { result.current.start(plan, { widthM: 2, lengthM: 4 }, 1); });
     act(() => { result.current.beginGesture(); });
     act(() => { result.current.changeByGesture({ xM: 0.2, yM: 0, widthM: 1, lengthM: 2 }); });
@@ -32,7 +32,7 @@ describe('crop-layout draft history', () => {
   });
 
   it('records nothing for a gesture that did not move, and Escape drops the history', () => {
-    const { result } = renderHook(() => useCropLayoutEdit(() => undefined));
+    const { result } = renderHook(() => useCropLayoutEdit());
     act(() => { result.current.start(plan, { widthM: 2, lengthM: 4 }, 1); });
     act(() => { result.current.beginGesture(); });
     act(() => { result.current.endGesture(); });

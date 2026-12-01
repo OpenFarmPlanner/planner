@@ -296,7 +296,7 @@ export default function GraphicalFields({
   // The location already supplies placed layouts in every layer. Keep its request across
   // a temporary mode switch so the exact layout stays available to the editor.
   const locationPlans = useAreaPlantingPlans('location', activeLocationId, activeSeasonId);
-  const cropLayout = useCropLayoutEdit((batchId, message) => finishCropLayoutChange(batchId, message));
+  const cropLayout = useCropLayoutEdit();
   const [removingCropLayout, setRemovingCropLayout] = useState<EditableCropLayoutPlan | null>(null);
   const cropLayoutScope = `${browsingMode}:${interactionMode}:${editableLocationId}:${activeLocationId}:${activeSeasonId}`;
   const [shownCropLayoutScope, setShownCropLayoutScope] = useState(cropLayoutScope);
@@ -3107,12 +3107,13 @@ export default function GraphicalFields({
                       problem={cropLayout.problem} onChange={cropLayout.change} onChangeDirection={cropLayout.changeDirection} onInputsBlur={cropLayout.endTyping}
                       history={{ canUndo: cropLayout.canUndo, canRedo: cropLayout.canRedo,
                         onUndo: cropLayout.undo, onRedo: cropLayout.redo }}
-                      onSave={() => { void cropLayout.save(); }} onRemove={() => {
+                      onSave={() => { void cropLayout.save(finishCropLayoutChange); }} onRemove={() => {
                         if (cropLayout.edit && canModifyCropLayout(cropLayout.edit.plan, activeSeasonId)) {
                           setRemovingCropLayout(cropLayout.edit.plan);
                         }
                       }}
-                      confirmation={cropLayout.confirmation} onConfirm={() => { void cropLayout.save(true); }}
+                      confirmation={cropLayout.confirmation}
+                      onConfirm={() => { void cropLayout.save(finishCropLayoutChange, true); }}
                       onDismissConfirmation={cropLayout.dismissConfirmation}
                       onCancel={cropLayout.close} onEscape={cropLayout.escape} />
                   )}

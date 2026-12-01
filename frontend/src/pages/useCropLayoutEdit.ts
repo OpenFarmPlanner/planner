@@ -70,7 +70,9 @@ export function cropLayoutRows(edit: CropLayoutEdit) {
  * values above the canvas and writes nothing; Save sends the moved or resized
  * rectangle, Remove placement keeps the plan with its area and rows.
  */
-export function useCropLayoutEdit(onSaved: (batchId: number | null, message: string) => void) {
+type SavedCropLayout = (batchId: number | null, message: string) => void;
+
+export function useCropLayoutEdit() {
   const { t } = useTranslation(['fields', 'plantingPlans']);
   const [edit, setEdit] = useState<CropLayoutEdit | null>(null);
   const [saving, setSaving] = useState(false);
@@ -161,7 +163,7 @@ export function useCropLayoutEdit(onSaved: (batchId: number | null, message: str
     return rows && !rows.rowCount ? t('plantingPlans:placement.noFit') : null;
   })();
 
-  const write = async (layout: PlantLayout, confirm: boolean) => {
+  const write = async (layout: PlantLayout, confirm: boolean, onSaved: SavedCropLayout) => {
     if (!edit?.plan.updated_at || saving) return;
     const { id, updated_at } = edit.plan;
     setSaving(true);
@@ -186,13 +188,13 @@ export function useCropLayoutEdit(onSaved: (batchId: number | null, message: str
       setSaving(false);
     }
   };
-  const save = (confirm = false) => {
+  const save = (onSaved: SavedCropLayout, confirm = false) => {
     const rect = edit && cropLayoutRect(edit.values);
     if (!edit?.plan.layout || !rect || problem) return Promise.resolve();
     return write({
       ...edit.plan.layout, x_m: rect.x, y_m: rect.y, width_m: rect.width, length_m: rect.height,
       ...(edit.plan.layout.kind === 'rows' && { direction: edit.values.direction ?? 'along_length' }),
-    }, confirm);
+    }, confirm, onSaved);
   };
 
   return {
