@@ -427,7 +427,7 @@ describe('FieldsBedsPage', () => {
     expect(screen.getByTestId('location-order')).toHaveTextContent('Hof Nord, Hof Süd');
     act(() => registeredUiState.titleActions.find(action => action.id === 'fields-view-mode-graphical')?.onClick?.());
     expect(await screen.findByTestId('selected-graphical-location')).toHaveTextContent('2');
-    await user.click(await screen.findByRole('button', { name: 'Grafik bearbeiten' }));
+    await user.click(await screen.findByRole('button', { name: 'Flächen bearbeiten' }));
     expect(screen.getByText('EditMode-edit')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Remove displayed location' }));
     expect(screen.getByTestId('selected-graphical-location')).toHaveTextContent('1');
@@ -436,7 +436,7 @@ describe('FieldsBedsPage', () => {
     expect(within(screen.getByTestId('test-workspace-controls')).queryByText(/Hof Nord/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Grafikeinstellungen' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Remove displayed location' }));
-    expect(screen.queryByRole('button', { name: 'Grafik bearbeiten' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Flächen bearbeiten' })).not.toBeInTheDocument();
     expect(screen.getByText('Standort fehlt')).toBeInTheDocument();
   });
 
@@ -445,7 +445,7 @@ describe('FieldsBedsPage', () => {
     window.localStorage.setItem('fieldsBedsViewMode', 'graphical');
     const user = userEvent.setup();
     const view = render(workspace());
-    await user.click(await screen.findByRole('button', { name: 'Grafik bearbeiten' }));
+    await user.click(await screen.findByRole('button', { name: 'Flächen bearbeiten' }));
     expect(screen.getByText('EditMode-edit')).toBeInTheDocument();
     projectRequirementState.activeProjectId = 2;
     projectRequirementState.activeProjectMembership = { project_id: 2 };
@@ -463,7 +463,7 @@ describe('FieldsBedsPage', () => {
     window.localStorage.setItem('fieldsBedsViewMode', 'graphical');
     render(workspace());
     expect(await screen.findByText('EditMode-view')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Grafik bearbeiten' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Flächen bearbeiten' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Grafikeinstellungen' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Ebenen · Kulturen & Aufgaben' })).toBeInTheDocument();
   });

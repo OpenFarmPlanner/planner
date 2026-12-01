@@ -1,12 +1,11 @@
-import { Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, ListItemIcon, ListItemText, MenuItem, Stack, TextField, useMediaQuery } from '@mui/material';
+import { Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Stack, TextField, useMediaQuery } from '@mui/material';
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useLocation, useNavigate, useOutletContext } from 'react-router';
 import FieldsBedsHierarchy from './FieldsBedsHierarchy';
 import FieldsBedsHierarchyMobile from './FieldsBedsHierarchyMobile';
 import GraphicalFields from './GraphicalFields';
 import { GraphicalSettingsControl } from './GraphicalSettingsControl';
-import { ResponsiveToolbarAction, WORKSPACE_TOOLBAR_LABEL_QUERY } from '../components/buttons/ResponsiveToolbarAction';
-import { CompactViewSwitch } from '../components/buttons/CompactViewSwitch';
+import { ResponsiveToolbarAction, GRAPHIC_TOOLBAR_LABEL_QUERY } from '../components/buttons/ResponsiveToolbarAction';
 import { ACTION_LABEL_BREAKPOINT } from '../components/buttons/segmentedControlStyles';
 import { GraphicalCropDateControl } from './GraphicalDisplayControls';
 import {
@@ -36,20 +35,16 @@ import ProjectRequiredState from '../components/project/ProjectRequiredState';
 import EmptyStateCard, { type EmptyStateAction } from '../components/project/EmptyStateCard';
 import { getProjectSetupAction } from './requirementFlow';
 import type { RootLayoutOutletContext, TopbarContextAction } from '../navigation/topbarTypes';
-import { type SxProps, type Theme } from '@mui/material/styles';
+import { useTheme, type SxProps, type Theme } from '@mui/material/styles';
 import AddIcon from '@mui/icons-material/Add';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import ParkOutlinedIcon from '@mui/icons-material/ParkOutlined';
-import CheckIcon from '@mui/icons-material/Check';
-import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
-import { GrowingAreaWorkspaceMenu } from '../components/hierarchy/GrowingAreaWorkspaceMenu';
 import { useHierarchyData } from '../components/hierarchy/hooks/useHierarchyData';
 import { useIsMobileHierarchyLayout } from '../components/hierarchy/hooks/useIsMobileHierarchyLayout';
 import { hasPersistedEntityId } from '../components/hierarchy/utils/hierarchyUtils';
 import { keywordList } from '../commands/keywordList';
 import { DisabledActionTooltip } from '../components/DisabledActionTooltip';
 import LoadRetryButton from '../components/LoadRetryButton';
-import { useTopbarWorkspaceControls } from '../hooks/useTopbarWorkspaceControls';
 import type { DimensionDraftStatus, GraphicalCameraState } from './graphicalFieldsGeometry';
 import { TruncatedTextWithTooltip } from '../components/TruncatedTextWithTooltip';
 import type { IndividualCreationTarget } from '../planting-plans/individualPlantActions';
@@ -61,7 +56,6 @@ import { getGraphicalPortalContainer } from './useGraphicalStageSize';
 const VIEW_MODE_STORAGE_KEY = 'fieldsBedsViewMode';
 const CROP_TIME_SWITCH_KEY = 'growingAreasCropTime';
 const ADD_PARCEL_ACTION = 'add-parcel';
-const NO_TITLE_ACTIONS: TopbarContextAction[] = [];
 
 function savedDisplayMode(key: string): GraphicalDisplayMode {
   try {
@@ -86,8 +80,6 @@ const CONTENT_ALIGNED_EMPTY_STATE_SX: SxProps<Theme> = {
 };
 
 type ViewMode = 'table' | 'graphical';
-
-// The add action keeps its label only where the workspace toolbar still fits on one row.
 
 export default function FieldsBedsPage() {
   const { activeProjectId } = useProjectRequirement();
@@ -151,7 +143,8 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
     beds,
   } = hierarchyData;
   const outletContext = useOutletContext<RootLayoutOutletContext | null>();
-  const compactWorkspace = isMobileHierarchyLayout || Boolean(outletContext?.topbarWorkspaceNarrow);
+  const theme = useTheme();
+  const compactGraphicToolbar = useMediaQuery(theme.breakpoints.down('lg'));
   const activeSeason = outletContext?.activeSeason ?? undefined;
   const individualList = useGrowingAreaIndividualPlans(effectiveViewMode === 'table' ? projectId : null, activeSeason?.id);
   const individualHierarchy = useMemo(() => indexIndividualHierarchy(individualList.plans, fields, beds, locations.length > 0),
@@ -523,94 +516,84 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
       ]
   ), [openAddLocationDialog, shouldShowProjectRequiredState, t]);
 
-  const mobileListControls = isMobileHierarchyLayout && effectiveViewMode === 'table'
-    && !shouldShowProjectRequiredState && !isAreaDataLoading && shouldRenderHierarchy;
   useTopbarContextActions(setTopbarContextActions, contextActions);
-  useTopbarTitleActions(setTopbarTitleActions, mobileListControls ? NO_TITLE_ACTIONS : viewModeActions);
-  const workspaceControls = useMemo(() => {
-    if (shouldShowProjectRequiredState || mobileListControls || graphicFullscreen) return null;
-    if (effectiveViewMode !== 'graphical' || !selectedLocation) return <></>;
-    const locationLabel = t('fields:graphical.locationSelector');
-    const compactLocationSx = { flex: '1 1 6rem', minWidth: 'min(6rem, 100%)', maxWidth: '100%' };
-    return <>
-      {graphicalLocations.length > 1 && (
-        <TextField select label={locationLabel} value={selectedLocation.id}
-          onChange={event => selectLocation(Number(event.target.value))}
-          size={compactWorkspace ? 'small' : 'medium'}
-          slotProps={{ select: {
-            renderValue: () => <TruncatedTextWithTooltip text={selectedLocation.name} />,
-            SelectDisplayProps: compactWorkspace ? {
-              'aria-labelledby': undefined, 'aria-label': `${locationLabel} · ${selectedLocation.name}`,
-            } : undefined,
-          } }}
-          sx={compactWorkspace ? {
-            ...compactLocationSx,
-            '& .MuiSelect-select.MuiSelect-select': { minHeight: 44, boxSizing: 'border-box', alignContent: 'center' },
-          } : { width: { xs: 220, sm: 180, md: 220 }, maxWidth: '100%', flexShrink: 0 }}>
-          {graphicalLocations.map(item => (
-            <MenuItem key={item.id} value={item.id} sx={{ minHeight: compactWorkspace ? 44 : undefined,
-              whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{item.name}</MenuItem>
-          ))}
-        </TextField>
-      )}
-      {/* An open crop draft is left with its own save or cancel, not by switching to Edit graphic (#1777). */}
-      {!compactWorkspace && activeProjectMembership && !cropDraftActive && <ResponsiveToolbarAction
-        label={t('fields:graphical.locationEditModeAction')}
-        labelQuery={WORKSPACE_TOOLBAR_LABEL_QUERY}
-        labelBreakpoint={ACTION_LABEL_BREAKPOINT}
-        icon={<EditOutlinedIcon fontSize="small" />}
-        help={t('fields:graphical.locationEditModeHelp')}
-        disabled={!hasSelectedGraphicalFields}
-        disabledReason={t('fields:graphical.noFields')}
-        variant={graphicEditing ? 'contained' : 'outlined'}
-        color="success"
-        aria-pressed={graphicEditing}
-        onClick={toggleGraphicEditing}
-      />}
-      {/* Edit graphic changes the physical areas only; plant creation and the crop date return after it (#1777). */}
-      {!compactWorkspace && !graphicEditing && !cropDraftActive && activeProjectMembership && activeSeason && selectedLocation.id !== undefined && <ResponsiveToolbarAction
-        label={t('fields:individualPlants.addTitle')}
-        visibleLabel={t('fields:graphical.cropLayout.addShort')}
-        labelQuery={WORKSPACE_TOOLBAR_LABEL_QUERY}
-        labelBreakpoint={ACTION_LABEL_BREAKPOINT}
-        icon={<ParkOutlinedIcon fontSize="small" />}
-        variant="outlined"
-        color="success"
-        onClick={() => {
-          setIsEditingGraphic(false);
-          setCropCreationLocation(selectedLocation.id!);
-        }}
-      />}
-      {activeProjectMembership && (
-        <GraphicalSettingsControl key={`${selectedLocation.id}:${compactWorkspace}`} location={selectedLocation}
-          onSave={saveLocationPathSpacing} compact={compactWorkspace}>
-          {openSettings => compactWorkspace && (
-            <GrowingAreaWorkspaceMenu editing={graphicEditing}
-              description={graphicEditing ? t('fields:graphical.editMode') : undefined}>
-              {select => [
-                <MenuItem key="edit" role="menuitemcheckbox" aria-checked={graphicEditing} selected={graphicEditing}
-                  disabled={!canEditGraphic || cropDraftActive} onClick={() => select(toggleGraphicEditing)} sx={{ minHeight: 44 }}>
-                  <ListItemIcon><EditOutlinedIcon fontSize="small" /></ListItemIcon>
-                  <ListItemText primary={t(graphicEditing ? 'fields:graphical.locationEditModeExit' : 'fields:graphical.locationEditModeAction')} />
-                  {graphicEditing && <CheckIcon fontSize="small" aria-hidden />}
-                </MenuItem>,
-                <MenuItem key="settings" aria-haspopup="dialog" sx={{ minHeight: 44 }}
-                  onClick={event => select(openSettings, event.detail === 0)}>
-                  <ListItemIcon><SettingsOutlinedIcon fontSize="small" /></ListItemIcon>
-                  <ListItemText primary={t('fields:graphical.settings')} />
-                </MenuItem>,
-              ]}
-            </GrowingAreaWorkspaceMenu>
-          )}
-        </GraphicalSettingsControl>
-      )}
-      {cropDateControl && !graphicEditing && <GraphicalCropDateControl {...cropDateControl} compact={compactWorkspace} />}
-    </>;
-  }, [activeProjectMembership, canEditGraphic, compactWorkspace, effectiveViewMode, graphicEditing, hasSelectedGraphicalFields, cropDraftActive,
-    cropDateControl, graphicFullscreen, graphicalLocations, mobileListControls, onAddIndividualPlants, saveLocationPathSpacing, selectLocation,
-    selectedLocation, shouldShowProjectRequiredState, t, toggleGraphicEditing]);
-  useTopbarWorkspaceControls(outletContext?.setTopbarWorkspaceControls, workspaceControls);
-
+  useTopbarTitleActions(setTopbarTitleActions, viewModeActions);
+  const locationLabel = t('fields:graphical.locationSelector');
+  const hasLocationChoice = graphicalLocations.length > 1;
+  const showGraphicNavigation = hasLocationChoice || Boolean(cropDateControl);
+  const graphicToolbar = selectedLocation && !graphicFullscreen && (showGraphicNavigation || activeProjectMembership) && (
+    <Stack direction="row" role="toolbar" aria-label={t('fields:representation.graphical')}
+      data-testid="graphical-workspace-controls"
+      sx={{ alignItems: 'center', gap: { xs: 0.75, sm: 1.25 }, minHeight: 44, minWidth: 0, mb: 1,
+        containerType: 'inline-size', containerName: 'growing-areas-toolbar' }}>
+      {showGraphicNavigation && <Stack direction="row" sx={{ alignItems: 'center', gap: 0.75, minWidth: 0 }}>
+        {hasLocationChoice && (
+          <TextField select label={locationLabel} value={selectedLocation.id}
+            onChange={event => selectLocation(Number(event.target.value))}
+            size="small"
+            slotProps={{ select: {
+              renderValue: () => <TruncatedTextWithTooltip text={selectedLocation.name} />,
+              SelectDisplayProps: compactGraphicToolbar ? {
+                'aria-labelledby': undefined, 'aria-label': `${locationLabel} · ${selectedLocation.name}`,
+              } : undefined,
+            } }}
+            sx={{ width: { xs: 144, sm: 180, md: 200 }, minWidth: 0,
+              '& .MuiSelect-select.MuiSelect-select': { minHeight: 44, boxSizing: 'border-box', alignContent: 'center' },
+            }}>
+            {graphicalLocations.map(item => (
+              <MenuItem key={item.id} value={item.id} sx={{ minHeight: 44,
+                whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{item.name}</MenuItem>
+            ))}
+          </TextField>
+        )}
+        {/* Leave the date slot in place while editing so Edit areas stays under the pointer. */}
+        {cropDateControl && <Box sx={{ width: compactGraphicToolbar ? 44 : 220, flexShrink: 0,
+          ...(compactGraphicToolbar && { '@container growing-areas-toolbar (min-width: 22rem)': { width: 98 } }),
+          '& > button': { width: '100%' }, '& > button > span': { overflow: 'hidden', textOverflow: 'ellipsis' } }}>
+          {!graphicEditing && <GraphicalCropDateControl {...cropDateControl} compact={compactGraphicToolbar} />}
+        </Box>}
+      </Stack>}
+      {activeProjectMembership && <>
+        <Stack direction="row" inert={cropDraftActive || undefined}
+          sx={{ alignItems: 'center', gap: 0.75, flexShrink: 0, visibility: cropDraftActive ? 'hidden' : 'visible',
+            '& .MuiButton-contained': { border: '1px solid transparent' } }}>
+          <ResponsiveToolbarAction
+            label={t('fields:graphical.locationEditModeAction')}
+            labelQuery={GRAPHIC_TOOLBAR_LABEL_QUERY}
+            labelBreakpoint={ACTION_LABEL_BREAKPOINT}
+            icon={<EditOutlinedIcon fontSize="small" />}
+            help={t('fields:graphical.locationEditModeHelp')}
+            disabled={!hasSelectedGraphicalFields}
+            disabledReason={t('fields:graphical.noFields')}
+            variant={graphicEditing ? 'contained' : 'outlined'}
+            color="success"
+            aria-pressed={graphicEditing}
+            onClick={toggleGraphicEditing}
+          />
+          {activeSeason && selectedLocation.id !== undefined && <Box inert={graphicEditing || undefined}
+            sx={{ visibility: graphicEditing ? 'hidden' : 'inherit' }}>
+            <ResponsiveToolbarAction
+              label={t('fields:individualPlants.addTitle')}
+              visibleLabel={t('fields:graphical.cropLayout.addShort')}
+              labelQuery={GRAPHIC_TOOLBAR_LABEL_QUERY}
+              labelBreakpoint={ACTION_LABEL_BREAKPOINT}
+              icon={<ParkOutlinedIcon fontSize="small" />}
+              variant="outlined"
+              color="success"
+              onClick={() => {
+                setIsEditingGraphic(false);
+                setCropCreationLocation(selectedLocation.id!);
+              }}
+            />
+          </Box>}
+        </Stack>
+        <Box sx={{ ml: 'auto', flexShrink: 0 }}>
+          <GraphicalSettingsControl key={selectedLocation.id} location={selectedLocation}
+            onSave={saveLocationPathSpacing} compact={false} />
+        </Box>
+      </>}
+    </Stack>
+  );
 
   const createActions = useMemo(() => {
     if (shouldShowProjectRequiredState) {
@@ -721,45 +704,48 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
       <Box>
         {!shouldShowProjectRequiredState && !isAreaDataLoading && shouldRenderHierarchy
           && selectedLocation && effectiveViewMode === 'graphical' ? (
-          <GraphicalFields
-            selectedLocationId={selectedLocation?.id}
-            cameraState={cameraState}
-            onCameraStateChange={setCameraState}
-            interactionMode={graphicEditing ? 'edit' : 'view'}
-            onInteractionModeChange={mode => setIsEditingGraphic(canEditGraphic && mode === 'edit')}
-            showTitle={false}
-            showModeToggle={false}
-            activeSeasonId={activeSeason?.id}
-            individualSeason={activeSeason}
-            displayMode={displayMode}
-            onDisplayModeChange={setDisplayMode}
-            cropReference={projectedCropReference}
-            fullscreenWorkspaceControls={fullscreenWorkspaceControls}
-            onFullscreenChange={setGraphicFullscreen}
-            onCropDraftChange={setCropDraftActive}
-            onDimensionDraftChange={setDimensionDraftStatus}
-            onTemporaryPlantingDetailsChange={onTemporaryPlantingDetailsChange}
-            canEditIndividualPlants={Boolean(activeProjectMembership)}
-            canEditAreas={Boolean(activeProjectMembership)}
-            canRevertHistory={activeProjectMembership?.role === 'admin'}
-            bedDefaults={bedDefaults}
-            requestedIndividualPlan={requestedIndividualPlan}
-            editRequestedIndividualPlan={editRequestedIndividualPlan}
-            requestedCropLayout={requestedCropLayoutPlan && requestedPlanLocation ? {
-              planId: requestedCropLayoutPlan, locationId: requestedPlanLocation, requestKey: location.key,
-            } : undefined}
-            individualCreationTarget={individualCreationTarget}
-            cropCreationLocation={cropCreationLocation}
-            onCropCreationHandled={finishCropCreationRequest}
-            individualPlantsInWorkspaceToolbar={!compactWorkspace}
-            onIndividualCreationHandled={finishIndividualCreationRequest}
-            onOpenDetails={openGraphicalDetails}
-            onOpenIndividualPlan={id => void navigate(plantingPlanDetailPath(id))}
-            onEditPlantingPlan={id => void navigate(`/app/planting-plans?planId=${id}&edit=true`)}
-            onOpenIndividualCrop={id => void navigate(`/app/crops?cropId=${id}`)}
-            canCompleteTasks={Boolean(activeProjectMembership)}
-            hierarchyData={hierarchyData}
-          />
+          <>
+            {graphicToolbar}
+            <GraphicalFields
+              selectedLocationId={selectedLocation?.id}
+              cameraState={cameraState}
+              onCameraStateChange={setCameraState}
+              interactionMode={graphicEditing ? 'edit' : 'view'}
+              onInteractionModeChange={mode => setIsEditingGraphic(canEditGraphic && mode === 'edit')}
+              showTitle={false}
+              showModeToggle={false}
+              activeSeasonId={activeSeason?.id}
+              individualSeason={activeSeason}
+              displayMode={displayMode}
+              onDisplayModeChange={setDisplayMode}
+              cropReference={projectedCropReference}
+              fullscreenWorkspaceControls={fullscreenWorkspaceControls}
+              onFullscreenChange={setGraphicFullscreen}
+              onCropDraftChange={setCropDraftActive}
+              onDimensionDraftChange={setDimensionDraftStatus}
+              onTemporaryPlantingDetailsChange={onTemporaryPlantingDetailsChange}
+              canEditIndividualPlants={Boolean(activeProjectMembership)}
+              canEditAreas={Boolean(activeProjectMembership)}
+              canRevertHistory={activeProjectMembership?.role === 'admin'}
+              bedDefaults={bedDefaults}
+              requestedIndividualPlan={requestedIndividualPlan}
+              editRequestedIndividualPlan={editRequestedIndividualPlan}
+              requestedCropLayout={requestedCropLayoutPlan && requestedPlanLocation ? {
+                planId: requestedCropLayoutPlan, locationId: requestedPlanLocation, requestKey: location.key,
+              } : undefined}
+              individualCreationTarget={individualCreationTarget}
+              cropCreationLocation={cropCreationLocation}
+              onCropCreationHandled={finishCropCreationRequest}
+              individualPlantsInWorkspaceToolbar
+              onIndividualCreationHandled={finishIndividualCreationRequest}
+              onOpenDetails={openGraphicalDetails}
+              onOpenIndividualPlan={id => void navigate(plantingPlanDetailPath(id))}
+              onEditPlantingPlan={id => void navigate(`/app/planting-plans?planId=${id}&edit=true`)}
+              onOpenIndividualCrop={id => void navigate(`/app/crops?cropId=${id}`)}
+              canCompleteTasks={Boolean(activeProjectMembership)}
+              hierarchyData={hierarchyData}
+            />
+          </>
         ) : null}
         {!shouldShowProjectRequiredState && !isAreaDataLoading && shouldRenderHierarchy && effectiveViewMode !== 'graphical' ? (
           <PageContainer variant="workspacePage">{isMobileHierarchyLayout ? (
@@ -777,7 +763,6 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
               onAddIndividualPlants={onAddIndividualPlants}
               individualHierarchy={individualHierarchy}
               individualHierarchyLoading={individualList.loading}
-              viewSwitch={<CompactViewSwitch actions={viewModeActions} label={t('fields:representation.ariaLabel')} />}
             />
           ) : (
             <FieldsBedsHierarchy

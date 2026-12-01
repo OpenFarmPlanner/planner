@@ -266,13 +266,13 @@
     },
     "graphical": {
       "title": "Help: Growing areas - graphical view",
-      "intro": "Choose a location in the topbar beside List/Graphic. Its fields and beds use one large canvas; each location retains its zoom and pan when you switch locations or representations. Use Edit graphic there to change the selected location’s layout.",
+      "intro": "Choose a location in the toolbar above Graphic. Each location keeps its zoom and pan. Use Edit areas to change its layout.",
       "sections": [
         {
           "title": "How to use it",
           "points": [
             "Click a bed or field to show details.",
-            "Move elements in “Edit” mode.",
+            "Use Edit areas to move beds and parcels.",
             "Drag empty space to pan the view.",
             "Zoom with the mouse wheel or a pinch gesture."
           ]
@@ -293,7 +293,7 @@
         "zoomOut": "Zoom out",
         "fit": "Fit whole view",
         "fullscreen": "Show fullscreen",
-        "editToggle": "Edit layout: drag and drop to move and arrange a location's beds and fields",
+        "editToggle": "Edit areas and move them with drag and drop",
         "freeSite": "Light blue shows free area outside parcels.",
         "freeParcel": "Light green shows free area inside parcels and outside beds.",
         "individualPlant": "The dot marks the stem position. The translucent circle shows the estimated canopy."

@@ -266,13 +266,13 @@
     },
     "graphical": {
       "title": "Hilfe: Anbauflächen – Grafische Ansicht",
-      "intro": "Wähle in der Kopfleiste neben Liste/Grafik einen Standort. Seine Parzellen und Beete nutzen eine große Zeichenfläche; Zoom und Verschiebung bleiben beim Standort- und Ansichtswechsel erhalten. Mit „Grafik bearbeiten“ änderst du die Anordnung des gewählten Standorts.",
+      "intro": "Wähle den Standort in der Werkzeugleiste über der Grafik. Zoom und Verschiebung bleiben je Standort erhalten. Mit „Flächen bearbeiten“ änderst du seine Anordnung.",
       "sections": [
         {
           "title": "Bedienung",
           "points": [
             "Klicke auf ein Beet oder eine Parzelle, um Details anzuzeigen.",
-            "Aktiviere „Grafik bearbeiten“ bei einem Standort, um dessen Beete und Parzellen zu verschieben und anzuordnen.",
+            "Aktiviere „Flächen bearbeiten“, um Beete und Parzellen zu verschieben.",
             "Ziehe auf eine freie Fläche, um die Ansicht zu verschieben.",
             "Zoome mit Mausrad oder Pinch-Geste."
           ]
@@ -293,7 +293,7 @@
         "zoomOut": "Herauszoomen",
         "fit": "Gesamte Ansicht einpassen",
         "fullscreen": "Im Vollbild anzeigen",
-        "editToggle": "Grafik bearbeiten: Beete und Parzellen eines Standorts per Drag-and-Drop verschieben und anordnen",
+        "editToggle": "Flächen bearbeiten und per Drag-and-Drop verschieben",
         "freeSite": "Hellblau zeigt freie Fläche außerhalb von Parzellen.",
         "freeParcel": "Hellgrün zeigt freie Fläche innerhalb von Parzellen, außerhalb der Beete.",
         "individualPlant": "Der Punkt zeigt die Stammposition. Der durchscheinende Kreis zeigt die geschätzte Krone."

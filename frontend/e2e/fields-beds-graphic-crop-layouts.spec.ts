@@ -396,7 +396,19 @@ test('previews a new crop footprint and its margins before creating a plan', asy
   expect((await plans()).results).toEqual([]);
   await page.getByRole('button', { name: 'Vollbild schließen' }).click();
 
+  const banner = page.getByRole('banner');
+  const sharedControls = ['Liste', 'Grafik', /^Standort hinzufügen/].map(name => banner.getByRole('button', { name }));
+  const sharedPositions = () => Promise.all([banner, ...sharedControls].map(control => control.boundingBox()));
+  const graphicControls = page.getByTestId('graphical-workspace-controls');
+  const editAreas = graphicControls.getByRole('button', { name: 'Flächen bearbeiten', exact: true });
+  const settings = graphicControls.getByRole('button', { name: 'Grafikeinstellungen', exact: true });
+  const browsePositions = await sharedPositions();
+  const settingsPosition = await settings.boundingBox();
   await openNewFootprint(true);
+  await expect(editAreas).toHaveCount(0);
+  await expect.poll(sharedPositions).toEqual(browsePositions);
+  await expect.poll(() => settings.boundingBox()).toEqual(settingsPosition);
+
   await expect.poll(async () => (await shapes(page, 'crop-layout-drag-proxy')).length).toBe(1);
   const openSpacing = toolbar.getByRole('button', { name: 'Abstände' });
   await openSpacing.click();
@@ -659,7 +671,7 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   await toolbar.getByRole('button', { name: 'Rückgängig' }).click();
   await expect(offset).toHaveValue('1');
   // Editing physical areas is unavailable while a crop draft is open.
-  await expect(page.getByRole('button', { name: 'Grafik bearbeiten', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Flächen bearbeiten', exact: true })).toHaveCount(0);
   await toolbar.getByRole('button', { name: 'Abbrechen' }).click();
   await expect(toolbar).toBeHidden();
   await toggleGraphicEdit(page);

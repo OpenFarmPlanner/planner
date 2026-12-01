@@ -212,46 +212,43 @@ provide pointer targets for the location preview in view mode
 
 Pages can register labelled controls through `setTopbarWorkspaceControls` and
 `useTopbarWorkspaceControls`. RootLayout renders them beside its existing title
-actions when measured content fits; `useResponsiveTopbarControls` moves them
+actions when measured content fits. `useResponsiveTopbarControls` moves them
 and the primary action into a shared wrapping row otherwise. Route resets
-clear the slot before the next page's registration. Growing areas uses this
-wrapping in both representations so its view switch stays reachable. Graphic
-shows a location selector when the project has multiple locations. The same mechanism is available for the remaining
-shared-topbar work in #930, including Cultures; other pages keep their action layouts.
-Edit graphic and the Graphic settings gear are directly available on wider
-layouts. The compact workspace menu contains the same editing and settings
-actions. The workspace toolbar stays one compact row of general controls
-(#1777): the plant action shows the short label *Individual plants* (full
-name in its tooltip and accessible name), the crop-date control is neutral,
-and in Graphic the page's *Add location* is outlined and icon-only below the
-large breakpoint. Edit graphic hides plant creation and the crop date, which
-belong to plant views, and an open plant draft hides Edit graphic, so it ends
-through its own save or cancel. Selection-specific controls live in the
-contextual toolbar above the canvas (#1776). The Path spacing section in Graphic settings shows the Shift hint
+clear the slot before the next page's registration.
+
+Growing Areas keeps List, Graphic and Add location in the shared title row
+across views and editing modes (#1884). The Graphic content toolbar above the
+canvas groups the location selector and crop date, Edit areas and Add plants,
+then Graphic settings at the far right. The selector appears when there are
+multiple locations, and controls use compact icon buttons as space tightens.
+Edit areas hides plant creation and the crop date. A plant draft hides physical
+editing until the draft is saved or cancelled. The remaining controls keep
+their positions. Selection-specific controls live in a separate contextual
+toolbar above the canvas (#1776). The Path spacing section in Graphic settings shows the Shift hint
 for keyboard interaction. The canvas Layers button opens the four display
 modes and shows the current choice. Planting details (stored as `areas`, the
 former Growing areas mode, so saved preferences carry over) shows placed plants
-over the physical areas; Edit graphic keeps its geometry-only legend. The
+over the physical areas; Edit areas keeps its geometry-only legend. The
 crop-date navigator stays in the workspace toolbar for every mode with plants,
 that is all except Tasks (#1582). The first visit to Graphic shows a one-time
 note that graphical planning is optional, in a row above the drawing area
 (#1778): the canvas is shorter by that row for layout and fit until the note
 is closed (short phone landscape defers the unread note to a taller view), and the context-menu gesture hint only follows afterwards, so the
 two never stack; the account's hint reset shows it again.
-Selecting a measured location, parcel or bed in Edit graphic, or the *Edit
+Selecting a measured location, parcel or bed in Edit areas, or the *Edit
 dimensions* command, opens a contextual toolbar above the drawing area
 (`GraphicalContextToolbar`, #1776) with its name, length, width, area and
 Save/Cancel. Selection alone takes no focus and writes nothing; the command
 focuses the inputs. The toolbar shortens the drawn stage instead of the page,
 and the camera follows so the picture stays put, except that a selection near
 the top moves down just enough to stay uncovered. Escape first drops unsaved
-values, then clears the selection; leaving Edit graphic clears an unchanged one.
+values, then clears the selection; leaving Edit areas clears an unchanged one.
 The unsaved measurements keep the same local undo history as the move draft
 (#1780): a whole resize with the handles and each field's typed value (until the
 input loses the focus) are one step each; Ctrl/⌘+Z, Ctrl/⌘+Y or Ctrl/⌘+Shift+Z
 and the toolbar's Undo/Redo step through them, while focus in an input keeps the
 browser's own text undo. Escape drops the values together with the history.
-In Planting details (outside Edit graphic), clicking a placed crop layout (#1582)
+In Planting details (outside Edit areas), clicking a placed crop layout (#1582)
 selects its bed as before and opens the same kind of toolbar for the layout
 (`GraphicalCropLayoutToolbar`, `useCropLayoutEdit`): length, width and offsets
 in the bed with a live draft and row preview, Save, Cancel and *Remove
@@ -321,10 +318,9 @@ It groups multiple actions in More canvas tools and disappears when there
 are none.
 
 Individual plants are canvas-first (#1727). Normal Graphic has no plant
-sidebar. "Add individual plants" sits in the workspace toolbar on wide
-layouts and in the canvas tools on compact ones; every entry point,
-including List and Graphic object menus, starts the same contextual "Add
-plants" panel. Free placement from the toolbar keeps the camera and locks no
+sidebar. Add plants is available directly in the Graphic content toolbar at
+all widths. It starts the same contextual panel as the List and Graphic object
+menus. Free placement from the toolbar keeps the camera and locks no
 parent; the deepest measured parent is still classified per stem. The preview
 checks each parent for compatible plans in the originating season. Past
 seasons keep their existing plans out of automatic append. Each group with
@@ -344,7 +340,7 @@ the position editor when no plant is positioned yet. The editor keeps the
 per-plant list ("Plant 1") behind a collapsed disclosure. Dragging a stem
 updates the draft, with the canopy following the stem and the destination
 resolved from measured areas. Saving applies the new positions, while Cancel
-discards them. Edit graphic handles area geometry and leaves the saved
+discards them. Edit areas handles area geometry and leaves the saved
 plant markers visible as references.
 
 Shift+click, or Ctrl/⌘+click on the canvas (#1779), adds or removes a plant
@@ -358,7 +354,7 @@ meaning while placing or dragging, where no selection is possible.
 Ctrl/⌘+A, with the focus on the canvas, selects the growing areas of one kind at
 the active location: the kind of the current selection, else of the selected
 growing area, else beds (also when a plant is selected). In text fields and dialogs the browser's own select-all stays.
-In Edit graphic, Shift or Ctrl/⌘+click adds beds of one parcel, or parcels of
+In Edit areas, Shift or Ctrl/⌘+click adds beds of one parcel, or parcels of
 one location, to a move selection (`useGraphicalMoveSelection`). Dragging any
 member translates the group by the same delta. Arrow keys move the selection
 in the drawn direction, 10 cm per repeat or 1 m with Shift. Pointer release or
@@ -399,7 +395,7 @@ count; whole parcels win over their beds, and beds of several parcels are
 refused with a notice instead of being split. A box replaces an unmoved
 selection, adds to it with Shift or Ctrl/⌘, leaves a move gesture in progress alone and
 writes nothing (`pickBoxedAreas`).
-Outside Edit graphic, Shift+drag from empty canvas space (also the free area
+Outside Edit areas, Shift+drag from empty canvas space (also the free area
 inside the location boundary) draws the same box for the existing
 multi-selections: it picks the plants whose stem point lies inside it, else the
 fully contained parcels, else beds, and adds to a selection of the same kind.

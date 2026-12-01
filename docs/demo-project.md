@@ -41,7 +41,7 @@ Open Growing areas → Graphic in a personal or guest demo. The topbar location
 selector exposes the same three locations as the list hierarchy: Acker am Bach,
 Hofgarten and Pachtacker Lindenhof (translated in localized demos). One location
 fills the available canvas. Select another, zoom/pan/rotate, then switch between
-List and Graphic: the selected location and its camera stay intact. Edit graphic
+List and Graphic: the selected location and its camera stay intact. Edit areas
 in the same topbar applies to the selected location only; Add location remains
 available through the existing add action/menu. Fullscreen stays optional.
 Use the Graphic display dropdown in Pachtacker Lindenhof to compare all four
@@ -58,7 +58,7 @@ All three locations carry outer dimensions (Hofgarten 24 × 42 m, Acker am Bach
 20 × 50 m, Pachtacker Lindenhof 24 × 55 m), so the graphic draws each location's
 dashed boundary with free space around the saved plot positions and the list
 shows their gross area (#1190). Each boundary origin is seeded 1 m above and
-left of the plots, so in Edit graphic every plot can be dragged within its site
+left of the plots, so in Edit areas every plot can be dragged within its site
 but not past the dashed line.
 
 For a parcel drag, choose Hofgarten and drag a parcel from its title strip.
@@ -66,15 +66,14 @@ Watch its beds follow while the pointer is still down. Drop it, switch to List
 and back to Graphic, then reload to check that each bed kept its position
 within its parcel. Escape during another drag restores the whole parcel.
 
-Open the Graphic settings gear beside Edit graphic or in the phone workspace
-menu. Path spacing shows 30 cm between beds and 75 cm between parcels in
+Open the Graphic settings gear at the right end of the toolbar above the canvas. Path spacing shows 30 cm between beds and 75 cm between parcels in
 Hofgarten. Acker am Bach demonstrates 45 cm and 100 cm.
 Move a bed or parcel near its neighbour and check the gap shown on the canvas.
 Hold Shift while dragging to place it freely. Restore defaults and Apply
 changes the selected location's settings for later drags.
 
 For layout warnings, choose Hofgarten in the local demo. Its three early beds
-start with two clear paths. In Edit graphic, hold Shift and move the middle
+start with two clear paths. In Edit areas, hold Shift and move the middle
 bed (Salat 2) towards a neighbour. Move a little to narrow the path and move
 farther to overlap. The outline changes during the drag, and the Layout checks
 button names the affected beds after the drop. To demonstrate a saved overflow,

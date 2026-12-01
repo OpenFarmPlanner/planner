@@ -266,13 +266,13 @@
     },
     "graphical": {
       "title": "Hulp: Teeltoppervlakken - grafische weergave",
-      "intro": "Kies een locatie in de bovenbalk naast Lijst/Grafisch. De percelen en bedden gebruiken één groot tekenvlak; zoom en verschuiving blijven per locatie behouden wanneer je van locatie of weergave wisselt. Gebruik Grafische weergave bewerken om de indeling van de gekozen locatie te wijzigen.",
+      "intro": "Kies een locatie in de werkbalk boven de grafische weergave. Elke locatie behoudt haar zoomniveau en positie. Gebruik Oppervlakten bewerken om de indeling te wijzigen.",
       "sections": [
         {
           "title": "Zo gebruik je het",
           "points": [
             "Klik op een bed of perceel om details te tonen.",
-            "Verplaats elementen in de modus ‘Bewerken’.",
+            "Gebruik Oppervlakten bewerken om bedden en percelen te verplaatsen.",
             "Sleep in de lege ruimte om de weergave te verschuiven.",
             "Zoom met het muiswiel of een knijpbeweging."
           ]
@@ -293,7 +293,7 @@
         "zoomOut": "Uitzoomen",
         "fit": "Hele weergave inpassen",
         "fullscreen": "Volledig scherm tonen",
-        "editToggle": "Indeling bewerken: versleep bedden en percelen van een locatie om ze te verplaatsen en te ordenen",
+        "editToggle": "Oppervlakten bewerken en verslepen",
         "freeSite": "Lichtblauw toont vrije oppervlakte buiten percelen.",
         "freeParcel": "Lichtgroen toont vrije oppervlakte binnen percelen en buiten bedden.",
         "individualPlant": "De stip geeft de stampositie aan. De doorschijnende cirkel toont de geschatte kroon."

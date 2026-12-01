@@ -393,10 +393,10 @@
         "delete": "Delete selected growing area",
         "showList": "Show list view",
         "showGraphical": "Show graphical view",
-        "toggleGraphicalEdit": "Toggle graphical editing",
+        "toggleGraphicalEdit": "Toggle area editing",
         "selectAllOfKind": "Select all growing areas of the same kind in the graphic (Shift- or Ctrl-click adds to the selection)",
-        "moveSelection": "Move the selected beds or plots in Edit graphic (with Shift by 1 m)",
-        "selectionBox": "In Edit graphic, hold Shift and drag a box from empty space to select beds or plots",
+        "moveSelection": "Move the selected beds or plots in Edit areas (with Shift by 1 m)",
+        "selectionBox": "In Edit areas, hold Shift and drag a box from empty space to select beds or plots",
         "duplicateSelection": "Duplicate the selected growing areas in the graphic"
       },
       "plans": {

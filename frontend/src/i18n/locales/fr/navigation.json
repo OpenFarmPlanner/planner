@@ -414,10 +414,10 @@
         "delete": "Supprimer la surface de culture sélectionnée",
         "showList": "Afficher la vue liste",
         "showGraphical": "Afficher la vue graphique",
-        "toggleGraphicalEdit": "Activer/désactiver l'édition graphique",
+        "toggleGraphicalEdit": "Activer ou quitter la modification des surfaces",
         "selectAllOfKind": "Sélectionner dans le graphique toutes les surfaces de culture du même type (Maj- ou Ctrl-clic complète la sélection)",
-        "moveSelection": "Déplacer les planches ou parcelles sélectionnées dans « Modifier le graphique » (avec Maj de 1 m)",
-        "selectionBox": "Dans « Modifier le graphique », maintenir Maj et tracer un cadre depuis un espace libre pour sélectionner des planches ou des parcelles",
+        "moveSelection": "Déplacer les planches ou parcelles sélectionnées dans « Modifier les surfaces » (avec Maj de 1 m)",
+        "selectionBox": "Dans « Modifier les surfaces », maintenir Maj et tracer un cadre depuis un espace libre pour sélectionner des planches ou des parcelles",
         "duplicateSelection": "Dupliquer dans le graphique les surfaces de culture sélectionnées"
       },
       "plans": {

@@ -266,13 +266,13 @@
     },
     "graphical": {
       "title": "Ayuda: Superficies de cultivo - vista gráfica",
-      "intro": "Elige una ubicación en la barra superior, junto a Lista/Gráfico. Sus parcelas y bancales usan un lienzo amplio; el zoom y el desplazamiento de cada ubicación se conservan al cambiar de ubicación o de vista. Usa Editar gráfico para cambiar la distribución de la ubicación seleccionada.",
+      "intro": "Elige una ubicación en la barra de herramientas sobre el gráfico. Cada ubicación conserva el zoom y el desplazamiento. Usa Editar superficies para cambiar su distribución.",
       "sections": [
         {
           "title": "Cómo se usa",
           "points": [
             "Haz clic en un bancal o una parcela para mostrar sus detalles.",
-            "Mueve los elementos en el modo «Editar».",
+            "Usa Editar superficies para mover bancales y parcelas.",
             "Arrastra un espacio vacío para desplazar la vista.",
             "Amplía con la rueda del ratón o pellizcando."
           ]
@@ -293,7 +293,7 @@
         "zoomOut": "Reducir",
         "fit": "Ajustar a la vista completa",
         "fullscreen": "Mostrar en pantalla completa",
-        "editToggle": "Editar disposición: arrastrar y soltar para mover y ordenar los bancales y parcelas de una ubicación",
+        "editToggle": "Editar superficies y moverlas arrastrando",
         "freeSite": "El azul claro indica la superficie libre fuera de las parcelas.",
         "freeParcel": "El verde claro indica la superficie libre dentro de las parcelas y fuera de los bancales.",
         "individualPlant": "El punto indica la posición del tronco. El círculo translúcido muestra la copa estimada."

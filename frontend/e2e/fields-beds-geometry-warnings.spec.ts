@@ -180,10 +180,10 @@ test('shows scoped open task titles, dates and urgency as the task state and zoo
   await expect(tooltip).not.toContainText(/Nur Parzelle|Diese Aufgabe wurde/);
   expect(reads).toBe(settledReads);
 
-  await page.getByRole('button', { name: 'Grafik bearbeiten', exact: true }).click();
+  await page.getByRole('button', { name: 'Flächen bearbeiten', exact: true }).click();
   await hoverBed();
   await expect(tooltip).toHaveCount(0);
-  await page.getByRole('button', { name: 'Grafik bearbeiten', exact: true }).click();
+  await page.getByRole('button', { name: 'Flächen bearbeiten', exact: true }).click();
   await activateCanvasTool(page, 'Ansicht um 90° nach rechts drehen');
   for (let step = 0; step < 6; step += 1) {
     await page.getByRole('button', { name: 'Hineinzoomen', exact: true }).click();

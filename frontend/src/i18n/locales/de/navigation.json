@@ -393,10 +393,10 @@
         "delete": "Ausgewählte Anbaufläche löschen",
         "showList": "Listenansicht anzeigen",
         "showGraphical": "Grafikansicht anzeigen",
-        "toggleGraphicalEdit": "Grafik-Bearbeitung ein-/ausschalten",
+        "toggleGraphicalEdit": "Flächenbearbeitung ein-/ausschalten",
         "selectAllOfKind": "In der Grafik alle Anbauflächen derselben Art auswählen (Umschalt- oder Strg-Klick ergänzt die Auswahl)",
-        "moveSelection": "In „Grafik bearbeiten“ ausgewählte Beete oder Parzellen verschieben (mit Umschalttaste um 1 m)",
-        "selectionBox": "In „Grafik bearbeiten“ mit gedrückter Umschalttaste auf freier Fläche einen Rahmen ziehen, um Beete oder Parzellen auszuwählen",
+        "moveSelection": "In „Flächen bearbeiten“ ausgewählte Beete oder Parzellen verschieben (mit Umschalttaste um 1 m)",
+        "selectionBox": "In „Flächen bearbeiten“ mit gedrückter Umschalttaste auf freier Fläche einen Rahmen ziehen, um Beete oder Parzellen auszuwählen",
         "duplicateSelection": "Ausgewählte Anbauflächen in der Grafik duplizieren"
       },
       "plans": {

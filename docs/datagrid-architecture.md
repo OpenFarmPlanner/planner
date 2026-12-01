@@ -729,7 +729,7 @@ on a location, parcel or bed (#1636) opens the same form without the name: the
 canvas previews the new length and width from the area's stored corner, the
 camera stays put, and Save sends the List's update request. A used area
 therefore goes through the season preview/confirm dialog; cancelling it keeps
-the form open with "The measurements were not changed". In Edit graphic a click
+the form open with "The measurements were not changed". In Edit areas a click
 or tap without a drag on a parcel, bed or site boundary (or the same menu
 action) selects it for resizing: a Konva Transformer on a proxy of its
 footprint shows corner and edge handles, larger on touch, with the live size

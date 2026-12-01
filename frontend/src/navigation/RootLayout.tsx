@@ -801,7 +801,7 @@ function RootLayout() {
     return <Navigate to="/app/project-selection" replace />;
   }
 
-  const secondaryTopbarAction = isFieldsBedsGraphicalViewActive && !isPhone;
+  const secondaryTopbarAction = isFieldsBedsPage && !isPhone;
   const primaryActionButton = (
     topbarPrimaryAction ? (
             topbarPrimaryAction.menuActions && topbarPrimaryAction.menuActions.length > 0 ? (
@@ -832,21 +832,22 @@ function RootLayout() {
                 </Button>
               </ButtonGroup>
             ) : (
-              <AppTooltip title={topbarPrimaryAction.tooltip ?? (isPhone ? topbarPrimaryAction.label : '')}>
+              <AppTooltip title={topbarPrimaryAction.tooltip ?? (isPhone ? topbarPrimaryAction.label : '')}
+                disableInteractive={isFieldsBedsPage}>
                 {secondaryTopbarAction ? (
-                  // In Graphic, adding a location is secondary to the canvas work (#1777):
-                  // outlined, and icon-only below the large breakpoint.
+                  // Growing Areas keeps the same location action in List and Graphic.
                   <Button
                     size="small"
                     variant="outlined"
                     color="success"
                     onClick={handleTopbarPrimaryAction}
                     aria-label={topbarPrimaryAction.tooltip ?? topbarPrimaryAction.label}
-                    sx={{ textTransform: 'none', whiteSpace: 'nowrap', minWidth: 44, minHeight: 44, px: { xs: 0.75, lg: 1.25 },
+                    sx={{ textTransform: 'none', whiteSpace: 'nowrap', minWidth: 44, minHeight: 44, px: 0.75, '@container growing-areas-topbar (min-width: 66rem)': { px: 1.25 },
                       gap: 0.75, flexShrink: 0 }}
                   >
                     <AddIcon fontSize="small" />
-                    <Box component="span" aria-hidden sx={{ display: { xs: 'none', lg: 'inline' } }}>
+                    <Box component="span" aria-hidden sx={{ display: 'none',
+                      '@container growing-areas-topbar (min-width: 66rem)': { display: 'inline' } }}>
                       {topbarPrimaryAction.label}
                     </Box>
                   </Button>
@@ -868,7 +869,7 @@ function RootLayout() {
   );
   const titleActionButtons = (
     topbarTitleActions.length > 0 ? (
-              isCompactTopbar || (isFieldsBedsGraphicalViewActive && isLowHeightNarrowViewport) ? (
+              isCompactTopbar || (isFieldsBedsPage && !isLargeDesktop) ? (
                 <CompactViewSwitch
                   actions={topbarTitleActions}
                   label={isCalendarPage ? t('ganttChart:modeAriaLabel') : t('fields:representation.ariaLabel')}
@@ -891,7 +892,9 @@ function RootLayout() {
                       aria-label={action.ariaLabel ?? action.label}
                       aria-pressed={action.active}
                       disabled={action.disabled}
-                      sx={getSegmentedActionButtonSx({ active: Boolean(action.active), hidden: Boolean(action.hidden) })}
+                      sx={{ ...getSegmentedActionButtonSx({ active: Boolean(action.active), hidden: Boolean(action.hidden) }),
+                        ...(isFieldsBedsPage && action.active ? { borderWidth: 1, borderStyle: 'solid' } : {}),
+                      }}
                     >
                       {action.label}
                     </Button>
@@ -909,7 +912,7 @@ function RootLayout() {
     <Box ref={workspaceControlsRef} role="toolbar" aria-label={currentPageTitle}
       data-testid="topbar-workspace-controls"
       sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap',
-        width: topbarWorkspaceNarrow && isFieldsBedsGraphicalViewActive ? '100%' : 'max-content',
+        width: 'max-content',
         maxWidth: '100%', minWidth: 0 }}>
       {titleActionButtons}{topbarWorkspaceControls}
       {workspaceControlsWrapped && !isCompactTopbar ? primaryActionButton : null}
@@ -1032,6 +1035,7 @@ function RootLayout() {
           borderBottom: '1px solid', borderColor: 'surface.surfaceBorder',
           bgcolor: 'surface.topbarBackground', backdropFilter: 'saturate(120%) blur(2px)',
           ...(topbarWorkspaceControls ? { containerType: 'inline-size', containerName: 'workspace-topbar' } : {}),
+          ...(isFieldsBedsPage ? { containerType: 'inline-size', containerName: 'growing-areas-topbar' } : {}),
         }}
       >
         <Toolbar
@@ -1065,7 +1069,7 @@ function RootLayout() {
             // From 1024px the topbar has room for the longest title plus the
             // calendar mode toggle (fr/es/en); below that md keeps its 400px cap.
             [`@media (min-width: 1024px) and (max-width: ${theme.breakpoints.values.lg - 0.05}px)`]: { maxWidth: 500 },
-            flex: { xs: '0 1 max-content', md: '0 0 max-content' },
+            flex: { xs: '0 1 max-content', md: isFieldsBedsPage ? '0 1 max-content' : '0 0 max-content' },
             flexWrap: 'nowrap',
             overflow: topbarWorkspaceControls ? 'visible' : 'hidden',
             ...(topbarWorkspaceControls ? { maxWidth: 'none' } : {}),
@@ -1127,8 +1131,8 @@ function RootLayout() {
             {topbarWorkspaceControls ? (!workspaceControlsWrapped ? workspaceTitleGroup : null) : titleActionButtons}
           </Box>
           {!isCompactTopbar ? (
-          <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', minWidth: 0, maxWidth: '100%', flex: 1, position: 'relative', zIndex: 1 }}>
-            <Box ref={pageActionsRef} sx={{ display: 'flex', alignItems: 'center', gap: TOPBAR_ACTION_GROUP_GAP, minWidth: 0, flex: 1, justifyContent: 'flex-end', pr: 0.5 }}>
+          <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', minWidth: 0, maxWidth: '100%', flex: isFieldsBedsPage ? '1 1 auto' : 1, position: 'relative', zIndex: 1 }}>
+            <Box ref={pageActionsRef} sx={{ display: 'flex', alignItems: 'center', gap: TOPBAR_ACTION_GROUP_GAP, minWidth: isFieldsBedsPage ? 'max-content' : 0, flex: 1, justifyContent: 'flex-end', pr: 0.5 }}>
           {isCropsPage ? (
             <>
               {showCropImportExportButton || isMobile ? (
@@ -1355,13 +1359,13 @@ function RootLayout() {
               ))}
             </Menu>
           ) : null}
-            <Box ref={globalControlsRef} sx={{ display: 'flex', alignItems: 'center', gap: TOPBAR_OVERFLOW_MENU_GAP, ml: TOPBAR_ACTION_GROUP_GAP, flexShrink: 0 }}>
+            <Box ref={globalControlsRef} sx={{ display: 'flex', alignItems: 'center', gap: TOPBAR_OVERFLOW_MENU_GAP, ml: TOPBAR_ACTION_GROUP_GAP, flexShrink: isFieldsBedsPage ? 1 : 0, minWidth: isFieldsBedsPage ? 0 : undefined }}>
           {/* Season switcher, project switcher, and the notification bell
               read as one "status" cluster — tighter gap than the group's own
               separation from the primary action button before it (this Box's
               ml plus the action group's pr) and from the "Mehr" overflow menu
               after it. */}
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: TOPBAR_STATUS_CLUSTER_GAP }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: TOPBAR_STATUS_CLUSTER_GAP, minWidth: isFieldsBedsPage ? 0 : undefined }}>
           {hasActiveProject ? (
             <SeasonSwitcher
               buttonRef={seasonSwitcherButtonRef}
@@ -1383,7 +1387,7 @@ function RootLayout() {
             sx={{
               color: 'text.primary',
               textTransform: 'none',
-              maxWidth: { xs: 210, sm: 190, md: 240, lg: 320 },
+              maxWidth: isFieldsBedsPage ? { xs: 120, md: 155, lg: 320 } : { xs: 210, sm: 190, md: 240, lg: 320 },
               minWidth: 0,
               px: TOPBAR_STATUS_BUTTON_PX,
             }}
@@ -1626,7 +1630,7 @@ function RootLayout() {
                     </ToggleButtonGroup>
                   ) : null}
                   {isFieldsBedsPage && fieldsGlobalAddAction ? (
-                    <AppTooltip title={fieldsGlobalAddAction.ariaLabel ?? fieldsGlobalAddAction.label} enterTouchDelay={0}>
+                    <AppTooltip title={fieldsGlobalAddAction.ariaLabel ?? fieldsGlobalAddAction.label} enterTouchDelay={0} disableInteractive>
                       <IconButton
                         size="small"
                         aria-label={fieldsGlobalAddAction.ariaLabel ?? fieldsGlobalAddAction.label}
@@ -1660,7 +1664,7 @@ function RootLayout() {
                 </Box>
               ) : null}
               {topbarPrimaryAction && !showMobileTopbarViewActions ? (
-                <AppTooltip title={topbarPrimaryAction.tooltip ?? topbarPrimaryAction.label}>
+                <AppTooltip title={topbarPrimaryAction.tooltip ?? topbarPrimaryAction.label} disableInteractive={isFieldsBedsPage}>
                   <Button
                     size="small"
                     variant="contained"
@@ -2000,8 +2004,8 @@ function RootLayout() {
           width: '100%',
           // Global outer page gutter (single source of truth for workspace pages).
           // Uses smaller desktop gutters on wide monitors while keeping clear edge spacing.
-          px: topbarWorkspaceControls && isFieldsBedsGraphicalViewActive ? { xs: 1, md: 2 } : { xs: 0, sm: isLowHeightNarrowViewport ? 0 : 2, md: 2.5, lg: 2.25, xl: 2 },
-          py: topbarWorkspaceControls && isFieldsBedsGraphicalViewActive ? { xs: 1, md: 2 } : { xs: 1.5, md: 2.5 },
+          px: isFieldsBedsGraphicalViewActive ? { xs: 1, md: 2 } : { xs: 0, sm: isLowHeightNarrowViewport ? 0 : 2, md: 2.5, lg: 2.25, xl: 2 },
+          py: isFieldsBedsGraphicalViewActive ? { xs: 1, md: 2 } : { xs: 1.5, md: 2.5 },
           display: 'flex',
           flexDirection: 'column',
           gap: 2,

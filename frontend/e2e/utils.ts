@@ -44,8 +44,7 @@ const e2eApiBase = process.env.PLAYWRIGHT_E2E_API_BASE ?? `http://127.0.0.1:${de
 const e2eToken = process.env.E2E_TEST_TOKEN || 'openfarmplanner-e2e-token';
 
 export const graphicDisplayButton = (page: Page) => page.getByTestId('graphical-display-mode');
-export const graphicWorkspaceMenu = (page: Page) => page.getByTestId('topbar-workspace-controls')
-  .getByRole('button', { name: 'Arbeitsbereichsmenü', exact: true });
+export const graphicWorkspaceToolbar = (page: Page) => page.getByTestId('graphical-workspace-controls');
 export const graphicLegendButton = (page: Page) => page.getByRole('button', { name: 'Legende', exact: true });
 
 export async function expectGraphicDisplayMode(page: Page, mode: string) {
@@ -62,17 +61,9 @@ export async function selectGraphicDisplay(page: Page, mode: string) {
 }
 
 export async function toggleGraphicEdit(page: Page, input: 'mouse' | 'touch' = 'mouse') {
-  const direct = page.getByRole('button', { name: 'Grafik bearbeiten', exact: true });
-  const activate = input === 'touch' ? 'tap' : 'click';
-  const trigger = graphicWorkspaceMenu(page);
-  await expect(direct.or(trigger).filter({ visible: true }).first()).toBeVisible();
-  if (await direct.isVisible()) await direct[activate]();
-  else {
-    await trigger[activate]();
-    const menu = page.getByRole('menu', { name: 'Arbeitsbereichsmenü' });
-    await menu.getByRole('menuitemcheckbox', { name: /^(Grafik bearbeiten|Grafikbearbeitung beenden)$/ })[activate]();
-    await expect(menu).toHaveCount(0);
-  }
+  const button = graphicWorkspaceToolbar(page).getByRole('button', { name: 'Flächen bearbeiten', exact: true });
+  if (input === 'touch') await button.tap();
+  else await button.click();
 }
 
 export async function openGraphicLegend(page: Page, input: 'keyboard' | 'touch' = 'keyboard') {
