@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
-import { rotateRect, type GraphicalRotation } from '../pages/graphicalLayoutUtils';
+import { rotateRect, rotateRectBetweenSizes, type GraphicalRotation } from '../pages/graphicalLayoutUtils';
 import {
-  clampDelta, moveFits, pickBoxedAreas, storedDelta, useGraphicalMoveSelection,
+  clampDelta, moveDeltaToStored, moveDeltaToView, moveFits, pickBoxedAreas, storedDelta, useGraphicalMoveSelection,
 } from '../pages/useGraphicalMoveSelection';
 
 describe('storedDelta', () => {
@@ -13,6 +13,26 @@ describe('storedDelta', () => {
     const delta = storedDelta(3, -2, rotation);
     const moved = rotateRect({ ...stored, x: stored.x + delta.dx, y: stored.y + delta.dy }, parent, rotation);
     expect({ dx: moved.x - drawn.x, dy: moved.y - drawn.y }).toEqual({ dx: 3, dy: -2 });
+  });
+});
+
+describe('bed displacement', () => {
+  it.each([0, 90, 180, 270] as GraphicalRotation[])('round trips through unequal parent frames at %i°', rotation => {
+    const bounds = { width: 160, height: 316 };
+    const upright = { width: 180, height: 360 };
+    const viewSize = rotateRect({ ...upright, x: 0, y: 0 }, upright, rotation);
+    const target = { locationId: 1, kind: 'bed' as const, parentId: 2, bounds, viewSize, rotation };
+    const stored = { x: 20, y: 30, width: 10, height: 40 };
+    const drawn = rotateRectBetweenSizes(stored, bounds, viewSize, rotation);
+    const delta = moveDeltaToStored(target, 18, -36);
+    const moved = rotateRectBetweenSizes({
+      ...stored, x: stored.x + delta.dx, y: stored.y + delta.dy,
+    }, bounds, viewSize, rotation);
+    expect(moved.x - drawn.x).toBeCloseTo(18);
+    expect(moved.y - drawn.y).toBeCloseTo(-36);
+    const restored = moveDeltaToView(target, delta.dx, delta.dy);
+    expect(restored.dx).toBeCloseTo(18);
+    expect(restored.dy).toBeCloseTo(-36);
   });
 });
 
@@ -164,6 +184,25 @@ describe('arranged move drafts (#1781)', () => {
     act(() => { result.current.select(target, items); });
     act(() => { result.current.arrange(new Map([[1, { dx: 0, dy: 0 }], [2, { dx: 0, dy: 0 }]])); });
     expect(result.current.canUndo).toBe(false);
+    expect(result.current.moved).toBe(false);
+  });
+
+  it('discards deselected positions through undo and redo before the area is reselected', () => {
+    const { result } = renderHook(() => useGraphicalMoveSelection());
+    const second = items[1];
+    act(() => { result.current.select(target, items); });
+    act(() => { result.current.arrange(new Map([[second.id, { dx: -10, dy: 0 }]])); });
+    act(() => { result.current.arrange(new Map([[second.id, { dx: -10, dy: 0 }]])); });
+    act(() => { result.current.arrange(new Map([[second.id, { dx: -10, dy: 0 }]])); });
+    act(() => { result.current.undo(); });
+    act(() => { result.current.toggle(target, second); });
+    act(() => { result.current.undo(); });
+    expect(result.current.selection?.arranged?.[second.id]).toBeUndefined();
+    act(() => { result.current.redo(); });
+    act(() => { result.current.redo(); });
+    act(() => { result.current.toggle(target, second); });
+    expect(result.current.selection?.items).toEqual(items);
+    expect(result.current.selection?.arranged?.[second.id]).toBeUndefined();
     expect(result.current.moved).toBe(false);
   });
 });

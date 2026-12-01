@@ -131,10 +131,22 @@ export function useGraphicalMoveSelection() {
     const items = present ? selection.items.filter(current => current.id !== item.id) : [...selection.items, item];
     // A bed added after the draft moved must also fit inside its parent at the current delta.
     if (!present && !draftFits(selection, draftState(selection), items)) return false;
-    const arranged = present && selection.arranged
-      ? Object.fromEntries(Object.entries(selection.arranged).filter(([id]) => Number(id) !== item.id))
-      : selection.arranged;
-    setSelection(items.length ? { ...selection, items, arranged } : null);
+    if (!present) {
+      setSelection({ ...selection, items });
+      return true;
+    }
+    const withoutItem = (state: MoveDraftState): MoveDraftState => {
+      if (!state.arranged || !Object.hasOwn(state.arranged, item.id)) return state;
+      const arranged = { ...state.arranged };
+      delete arranged[item.id];
+      return { ...state, arranged };
+    };
+    setSelection(items.length ? {
+      ...selection,
+      ...withoutItem(selection),
+      items,
+      history: { past: selection.history.past.map(withoutItem), future: selection.history.future.map(withoutItem) },
+    } : null);
     return true;
   };
 

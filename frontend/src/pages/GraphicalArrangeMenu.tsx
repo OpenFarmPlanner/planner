@@ -54,7 +54,12 @@ export function GraphicalArrangeMenu({ rects, pxPerMeter, disabled = false, onAr
         <AlignHorizontalLeftIcon fontSize="small" /></IconButton></span>
     </AppTooltip>
     <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={() => setAnchor(null)}
-      slotProps={{ list: { 'aria-label': t('graphical.arrange.label') } }}>
+      slotProps={{
+        list: {
+          'aria-label': t('graphical.arrange.label'),
+          sx: { '& .MuiMenuItem-root': { whiteSpace: 'normal', overflowWrap: 'anywhere' } },
+        },
+      }}>
       {ALIGN.map(({ edge, icon: Icon }) => (
         <MenuItem key={edge} onClick={() => apply(alignRects(rects, edge))} sx={{ minHeight: 44 }}>
           <ListItemIcon><Icon fontSize="small" /></ListItemIcon>
