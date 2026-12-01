@@ -158,4 +158,12 @@ describe('arranged move drafts (#1781)', () => {
     act(() => { result.current.redo(); });
     expect(result.current.selection?.arranged?.[2]).toEqual({ x: 10, y: 20 });
   });
+
+  it('records no undo step when the arrangement changes nothing', () => {
+    const { result } = renderHook(() => useGraphicalMoveSelection());
+    act(() => { result.current.select(target, items); });
+    act(() => { result.current.arrange(new Map([[1, { dx: 0, dy: 0 }], [2, { dx: 0, dy: 0 }]])); });
+    expect(result.current.canUndo).toBe(false);
+    expect(result.current.moved).toBe(false);
+  });
 });

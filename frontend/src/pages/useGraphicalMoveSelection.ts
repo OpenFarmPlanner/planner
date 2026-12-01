@@ -183,6 +183,12 @@ export function useGraphicalMoveSelection() {
     }
     const next = { ...draftState(selection), arranged };
     if (!draftFits(selection, next)) return false;
+    // An arrangement that changes nothing (already aligned) adds no undo step.
+    const unchanged = effectiveItems(selection).every(item => {
+      const spot = arranged[item.id];
+      return !spot || (spot.x === item.x && spot.y === item.y);
+    });
+    if (unchanged) return true;
     setSelection({ ...selection, arranged, history: recordDraftStep(selection.history, draftState(selection)) });
     return true;
   };
