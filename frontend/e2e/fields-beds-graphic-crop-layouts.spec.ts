@@ -176,7 +176,12 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   await toolbar.getByRole('textbox', { name: 'Länge (m)' }).fill('1,5');
   await expect(toolbar.getByTestId('crop-layout-rows')).toHaveText('4 Reihen à 1,48 m · 148 Pflanzen');
   await expect(page.getByTestId('graphical-object-preview')).toHaveCount(0);
-  await expect(toolbar.getByRole('button', { name: 'Speichern' })).toBeEnabled();
+  const saveButton = toolbar.getByRole('button', { name: 'Speichern' });
+  await expect(saveButton).toBeEnabled();
+  await saveButton.focus();
+  await page.keyboard.press('Alt+e');
+  await expect(toolbar.getByRole('textbox', { name: 'Länge (m)' })).toHaveValue('1,5');
+  await expect(saveButton).toBeEnabled();
   // Dragging the edited layout along the bed moves it on a 1 cm grid, never out of the bed.
   const centres = await page.evaluate(bedTestId => {
     const stage = (window as unknown as { Konva: { stages: Array<{ container(): HTMLElement; find(selector: string): Array<{

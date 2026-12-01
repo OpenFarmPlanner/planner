@@ -654,6 +654,7 @@ export default function GraphicalFields({
         title: t("fields:graphical.editMode"),
         keys: { alt: true, key: "e" },
         contexts: [],
+        when: () => !cropDraftActive,
         action: () => {
           if (showModeToggle || controlledInteractionMode !== undefined) {
             setInteractionMode(interactionMode === "edit" ? "view" : "edit");
