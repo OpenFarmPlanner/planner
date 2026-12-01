@@ -151,6 +151,39 @@ class GraphicAreaMoveTest(ProjectApiTestCase):
                 renamed = self.client.patch(url, {'name': f'Renamed {kind}'}, format='json')
                 self.assertEqual(renamed.status_code, 200, renamed.data)
 
+    def test_position_lock_blocks_reparenting_without_blocking_unchanged_parent_fields(self):
+        destination = Location.objects.create(project=self.project, name='New location')
+        bed_url = f'/openfarmplanner/api/beds/{self.bed.pk}/'
+        field_url = f'/openfarmplanner/api/fields/{self.field.pk}/'
+        locks = self.url.replace('layouts/', 'position-locks/')
+        bed_lock = {'target': f'bed:{self.bed.pk}', 'locked': True}
+        field_lock = {'target': f'field:{self.field.pk}', 'locked': True}
+        for lock in (bed_lock, field_lock):
+            self.assertEqual(self.client.patch(locks, lock, format='json').status_code, 200)
+
+        renamed = self.client.patch(
+            bed_url, {'name': 'Updated bed', 'field': self.field.pk}, format='json',
+        )
+        self.assertEqual(renamed.status_code, 200, renamed.data)
+        for url, data in (
+            (bed_url, {'field': self.second.field_id}), (field_url, {'location': destination.pk}),
+        ):
+            result = self.client.patch(url, data, format='json')
+            self.assertEqual(result.status_code, 409, result.data)
+            self.assertEqual(result.data['code'], 'graphic_position_locked')
+
+        self.client.patch(locks, {**field_lock, 'locked': False}, format='json')
+        blocked = self.client.patch(field_url, {'location': destination.pk}, format='json')
+        self.assertEqual(blocked.status_code, 409, blocked.data)
+        self.assertEqual(blocked.data['code'], 'graphic_descendant_position_locked')
+        self.field.refresh_from_db()
+        self.bed.refresh_from_db()
+        self.assertEqual(self.field.location_id, self.location.pk)
+        self.assertEqual(self.bed.field_id, self.field.pk)
+        self.client.patch(locks, {**bed_lock, 'locked': False}, format='json')
+        moved = self.client.patch(field_url, {'location': destination.pk}, format='json')
+        self.assertEqual(moved.status_code, 200, moved.data)
+
     def test_group_move_and_checked_undo_redo_chain_preserve_geometry(self):
         child = BedLayout.objects.create(
             bed=self.bed, project=self.project, location=self.location, x=4, y=2,

@@ -96,6 +96,7 @@ const backendMessageMap: Record<string, string> = {
   'bed_contains_individual_positions': 'fields:individualPlants.bedDimensionsConflict',
   'layout_preview_stale': 'fields:graphical.cropLayout.previewStale',
   'graphic_position_locked': 'fields:graphical.positionLock.blocked',
+  'graphic_descendant_position_locked': 'fields:graphical.positionLock.descendantsBlocked',
   'layout_allocation_busy': 'fields:graphical.cropLayout.allocationBusy',
   'layout_overlapping_footprint': 'fields:graphical.cropLayout.overlap',
   'layout_bed_capacity': 'fields:graphical.cropLayout.capacity',

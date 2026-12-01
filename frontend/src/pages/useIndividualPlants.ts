@@ -124,6 +124,7 @@ export function newGraphicPlacementInput(draft: Draft, scene: GraphicPlacementSc
 
 export function useIndividualPlants(
   location: number | null, season: Season | undefined, canEdit: boolean, requestedPlan?: number, requestedEdit = false,
+  onPositionLocked?: (locationId: number) => Promise<void>,
 ) {
   const scope = location && season?.id ? `${location}:${season.id}` : '';
   const [attempt, setAttempt] = useState(0);
@@ -140,6 +141,12 @@ export function useIndividualPlants(
   const editor = state.scope === scope ? state.editor : initialEditor;
   const current = result?.scope === scope ? result : null;
   const plans = current?.plans ?? NO_PLANS;
+
+  const reportSaveError = (error: unknown) => {
+    const reason = saveError(error);
+    if (reason === 'positionLocked' && location !== null) void onPositionLocked?.(location);
+    return reason;
+  };
 
   useEffect(() => { scopeGeneration.current += 1; }, [scope]);
   useEffect(() => {
@@ -325,7 +332,9 @@ export function useIndividualPlants(
       });
       return placement.undo_batch_id;
     } catch (error) {
-      updateSavingDraft({ saving: false, error: saveError(error) });
+      if (scopeGeneration.current === generation) {
+        updateSavingDraft({ saving: false, error: reportSaveError(error) });
+      }
     } finally {
       saving.current = false;
     }
@@ -362,7 +371,7 @@ export function useIndividualPlants(
         return data.batch_id;
       } catch (error) {
         if (scopeGeneration.current !== generation) return null;
-        updateSameDraft({ draft, error: saveError(error) });
+        updateSameDraft({ draft, error: reportSaveError(error) });
         await refreshSavedStemDraft();
         updateSameDraft({ saving: false, positionSave: false });
         return null;
@@ -412,7 +421,7 @@ export function useIndividualPlants(
       return mergeConfirmedPlans(data.plans, generation, true) ? data.batch_id : null;
     } catch (error) {
       if (scopeGeneration.current !== generation) return null;
-      setMoveFailure({ scope, error: saveError(error) });
+      setMoveFailure({ scope, error: reportSaveError(error) });
       if (isAxiosError(error) && error.response?.status === 409) setAttempt(value => value + 1);
       return null;
     } finally {

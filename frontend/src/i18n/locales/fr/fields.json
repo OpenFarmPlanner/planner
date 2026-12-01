@@ -35,6 +35,7 @@
       "unlock": "Déverrouiller la position",
       "locked": "Position verrouillée",
       "blocked": "Déverrouillez la position pour la modifier.",
+      "descendantsBlocked": "Déverrouillez les positions de cette zone avant de la déplacer vers un autre site.",
       "saveFailed": "Impossible d’enregistrer le verrouillage de la position."
     },
     "display": {

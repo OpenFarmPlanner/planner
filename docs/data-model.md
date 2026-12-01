@@ -228,7 +228,8 @@ erDiagram
   layout. The editor preference is stored separately from layouts, geometry
   versions, and project history. Position changes honor the current preference
   across Graphic moves, dated resize confirmation, and ordinary saves. A parent
-  move carries descendants at the same relative offsets. Removing a crop layout
+  move carries descendants at the same relative offsets. Reassigning an area to
+  another location requires unlocking its descendants first. Removing a crop layout
   clears its lock so a later placement starts unlocked.
   For local acceptance, `seed_graphical_layout_acceptance --username USER
   --database-name LOCAL_DATABASE` previews an isolated project with three plots

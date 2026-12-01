@@ -204,11 +204,33 @@ class CorrectionAndUndoTest(GeometryChangeTestCase):
         layout = BedLayout.objects.create(
             project=self.project, location=self.location, bed=self.bed, x=4, y=2,
         )
-        self.plan(date.today(), date.today() + timedelta(days=10), '1')
+        placed = self.plan(date.today(), date.today() + timedelta(days=10), '1')
+        placed.layout = {'kind': 'area', 'x_m': 0, 'y_m': 0, 'width_m': 0.5, 'length_m': 2}
+        placed.save(update_fields=['layout'])
         version = Version.objects.get(bed=self.bed)
-        moved = self.confirm(self.preview(
+        preview = self.preview(
             action='correction', season=None, version_id=version.pk, parent_id=other_parcel.pk,
-        ))
+        )
+        locks = f'/openfarmplanner/api/locations/{self.location.pk}/position-locks/'
+        lock = {'target': f'bed:{self.bed.pk}', 'locked': True}
+        self.assertEqual(self.client.patch(locks, lock, format='json').status_code, 200)
+        stale = self.confirm(preview)
+        self.assertEqual(stale.status_code, 409, stale.data)
+        self.assertEqual(stale.data['code'], 'graphic_position_locked')
+        self.bed.refresh_from_db()
+        self.assertEqual(self.bed.field_id, self.field.pk)
+        self.assertEqual(self.client.patch(
+            locks, {**lock, 'locked': False}, format='json',
+        ).status_code, 200)
+        crop_lock = {'target': f'layout:{placed.pk}', 'locked': True}
+        self.assertEqual(self.client.patch(locks, crop_lock, format='json').status_code, 200)
+        blocked = self.confirm(preview)
+        self.assertEqual(blocked.status_code, 409, blocked.data)
+        self.assertEqual(blocked.data['code'], 'graphic_descendant_position_locked')
+        self.assertEqual(self.client.patch(
+            locks, {**crop_lock, 'locked': False}, format='json',
+        ).status_code, 200)
+        moved = self.confirm(preview)
         self.assertEqual(moved.status_code, 200, moved.data)
         self.bed.refresh_from_db()
         layout.refresh_from_db()

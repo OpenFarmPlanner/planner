@@ -41,6 +41,13 @@ class GraphicPositionLocked(APIException):
     }
 
 
+class DescendantPositionLocked(GraphicPositionLocked):
+    default_detail = {
+        'code': 'graphic_descendant_position_locked',
+        'detail': 'Unlock the positions in this area before moving it to another location.',
+    }
+
+
 def graphic_position_locks(location_id):
     return list(GraphicPositionLock.objects.filter(location_id=location_id)
                 .order_by('target').values_list('target', flat=True))
@@ -56,6 +63,41 @@ def require_unlocked_area_edit(area):
         require_unlocked_positions(area.field.location_id, [f'bed:{area.pk}'])
     elif isinstance(area, Field):
         require_unlocked_positions(area.location_id, [f'field:{area.pk}'])
+
+
+def require_unlocked_area_reparent(area, parent_id):
+    require_unlocked_area_edit(area)
+    if isinstance(area, Bed):
+        location_id = area.field.location_id
+        if Field.objects.filter(
+            project_id=area.project_id, pk=parent_id, location_id=location_id,
+        ).exists():
+            return
+        beds = Bed.objects.none()
+        plan_scope = Q(bed_id=area.pk)
+    elif isinstance(area, Field):
+        location_id = area.location_id
+        if parent_id == location_id:
+            return
+        beds = Bed.objects.filter(project_id=area.project_id, field_id=area.pk)
+        plan_scope = Q(parcel_id=area.pk) | Q(bed__field_id=area.pk)
+    else:
+        return
+    locks = set(graphic_position_locks(location_id))
+    if locks and _has_locked_descendants(area.project_id, locks, beds, plan_scope):
+        raise DescendantPositionLocked()
+
+
+def _has_locked_descendants(project_id, locks, beds, plan_scope):
+    if any(f'bed:{pk}' in locks for pk in beds.values_list('pk', flat=True)):
+        return True
+    plans = PlantingPlan.objects.filter(plan_scope, project_id=project_id)
+    for pk, positions, layout in plans.values_list('pk', 'individual_positions', 'layout'):
+        if layout and f'layout:{pk}' in locks:
+            return True
+        if any(f"plant:{stem['id']}" in locks for stem in positions):
+            return True
+    return False
 
 
 def require_unlocked_crop_layout_edit(plan, changes, *, allow_unplacement=False):

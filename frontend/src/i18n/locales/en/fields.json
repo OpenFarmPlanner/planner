@@ -35,6 +35,7 @@
       "unlock": "Unlock position",
       "locked": "Position locked",
       "blocked": "Unlock the position to change it.",
+      "descendantsBlocked": "Unlock the positions in this area before moving it to another location.",
       "saveFailed": "Could not save the position lock."
     },
     "display": {

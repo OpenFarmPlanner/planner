@@ -33,6 +33,22 @@ describe('useIndividualPlants position drafts', () => {
     saveMock.mockReset();
   });
 
+  it('refreshes the location lock state after a stale draft save', async () => {
+    listMock.mockResolvedValue({ results: [plan()] });
+    saveMock.mockRejectedValue(new AxiosError('conflict', '409', undefined, undefined, {
+      status: 409, statusText: 'Conflict', data: { code: 'graphic_position_locked' }, headers: {},
+      config: { headers: new AxiosHeaders() },
+    }));
+    const refresh = vi.fn().mockResolvedValue(undefined);
+    const { result } = renderHook(() => useIndividualPlants(5, season, true, undefined, false, refresh));
+    await waitFor(() => expect(result.current.plans).toHaveLength(1));
+    act(() => result.current.startDraft({ kind: 'field', id: 11 }, result.current.plans[0]));
+    act(() => result.current.changeStem('b', { x_m: 4, y_m: 5 }));
+    await act(async () => { await result.current.save(); });
+    expect(result.current.editor.error).toBe('positionLocked');
+    expect(refresh).toHaveBeenCalledExactlyOnceWith(5);
+  });
+
   it('saves a moved stem with the plan version and keeps the other stems', async () => {
     listMock.mockResolvedValue({ results: [plan()] });
     saveMock.mockImplementation((_id, _version, data) => Promise.resolve({

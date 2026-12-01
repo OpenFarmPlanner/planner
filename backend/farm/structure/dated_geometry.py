@@ -23,6 +23,7 @@ from rest_framework.exceptions import APIException
 from farm.models import GrowingAreaGeometryVersion
 from farm.project_context import resolve_season_id_from_request
 from farm.services.geometry_changes import area_is_used, facts_as_dict
+from farm.services.graphic_position_locks import require_unlocked_area_reparent
 from farm.services.growing_area_geometry import (
     AreaKind,
     GeometryFacts,
@@ -159,6 +160,8 @@ def guard_geometry_update(
     if proposed == base:
         _strip(kind, validated_data)
         return
+    if proposed.parent_id != base.parent_id:
+        require_unlocked_area_reparent(instance, proposed.parent_id)
     if target is not None and target.state != GrowingAreaGeometryVersion.STATE_ACTIVE:
         raise GeometryPreviewRequired({
             'code': 'geometry_area_retired',

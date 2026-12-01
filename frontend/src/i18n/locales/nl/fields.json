@@ -35,6 +35,7 @@
       "unlock": "Positie ontgrendelen",
       "locked": "Positie vergrendeld",
       "blocked": "Ontgrendel de positie om deze te wijzigen.",
+      "descendantsBlocked": "Ontgrendel de posities in dit teeltgebied voordat je het naar een andere locatie verplaatst.",
       "saveFailed": "De positievergrendeling kon niet worden opgeslagen."
     },
     "display": {

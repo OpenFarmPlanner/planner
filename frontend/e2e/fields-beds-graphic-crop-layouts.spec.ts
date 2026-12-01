@@ -592,6 +592,24 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   const path = `/planting-plans/${plan.id}/layout-placement/`;
   const isCommit = (response: import('@playwright/test').Response) => response.url().endsWith(path)
     && response.request().method() === 'POST' && response.request().postDataJSON().confirmed_allocation !== undefined;
+  const lengthInEdit = toolbar.getByRole('textbox', { name: 'Länge (m)' });
+  await lengthInEdit.fill('1,25');
+  await saveButton.click();
+  await expect(allocation).toBeVisible();
+  await apiRequest(page, 'PATCH', `/locations/${location.id}/position-locks/`, {
+    target: `layout:${plan.id}`, locked: true,
+  });
+  const stale = page.waitForResponse(isCommit);
+  await allocation.getByRole('button', { name: 'Speichern' }).click();
+  expect((await stale).status()).toBe(409);
+  await expect(allocation).toBeHidden();
+  await expect(lengthInEdit).toBeDisabled();
+  await expect(toolbar.getByRole('img', { name: 'Position gesperrt' })).toBeVisible();
+  await expect(toolbar.getByRole('alert')).toContainText('Entsperre die Position');
+  await toolbar.getByRole('button', { name: 'Abbrechen' }).click();
+  await setLock('Position entsperren');
+  await editLayout.click();
+
   const storedOffset = async () => Number((await apiRequest<typeof saved>(page, 'GET', `/planting-plans/${plan.id}/`)).layout.y_m);
   const start = await canvasInteractionPoint(page, 'crop-layout-drag-proxy');
   await page.mouse.move(start.x, start.y);

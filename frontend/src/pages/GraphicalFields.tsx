@@ -266,6 +266,7 @@ export default function GraphicalFields({
     ?? locations.find(location => typeof location.id === 'number' && location.id > 0)?.id ?? null;
   const individualPlants = useIndividualPlants(
     activeLocationId, individualSeason, canEditIndividualPlants, requestedIndividualPlan, editRequestedIndividualPlan,
+    locationId => refreshLocationAfterMove(locationId),
   );
   const activeDraft = individualPlants.editor.draft;
   const cropOptions = usePlacementCrops(activeDraft && !activeDraft.planId ? 'all' : activeDraft?.crop ?? null);
@@ -345,7 +346,7 @@ export default function GraphicalFields({
   // The location already supplies placed layouts in every layer. Keep its request across
   // a temporary mode switch so the exact layout stays available to the editor.
   const locationPlans = useAreaPlantingPlans('location', activeLocationId, activeSeasonId);
-  const cropLayout = useCropLayoutEdit();
+  const cropLayout = useCropLayoutEdit(locationId => refreshLocationAfterMove(locationId));
   const cropLayoutLocked = Boolean(cropLayout.edit && !cropLayout.edit.placingExisting
     && isPositionLocked(`layout:${cropLayout.edit.plan.id}`));
   const layoutMoveKeys = useRef(new Set<string>());

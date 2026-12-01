@@ -104,9 +104,9 @@ def _layout_scene_payload(scene: GraphicAreaScene) -> dict:
     }
 
 
-def _begin_area_position_edit(serializer, placement):
+def _begin_area_position_edit(serializer, placement, parent_field):
     graphic = serializer.validated_data.pop('graphic_position_edit', False) or placement is not None
-    if graphic:
+    if graphic or parent_field in serializer.validated_data:
         lock_crop_layout_project(serializer.instance.project_id)
     return graphic
 
@@ -288,7 +288,7 @@ class FieldViewSet(
     @transaction.atomic
     def perform_update(self, serializer):
         placement = serializer.validated_data.pop('layout', None)
-        graphic = _begin_area_position_edit(serializer, placement)
+        graphic = _begin_area_position_edit(serializer, placement, 'location')
         serializer.instance = lock_individual_parcel(serializer.instance)
         if graphic:
             require_unlocked_area_edit(serializer.instance)
@@ -411,7 +411,7 @@ class BedViewSet(
     @transaction.atomic
     def perform_update(self, serializer):
         placement = serializer.validated_data.pop('layout', None)
-        graphic = _begin_area_position_edit(serializer, placement)
+        graphic = _begin_area_position_edit(serializer, placement, 'field')
         bed = get_object_or_404(
             Bed.objects.select_for_update(no_key=True),
             pk=serializer.instance.pk, project_id=self.request.active_project.pk,
