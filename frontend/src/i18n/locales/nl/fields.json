@@ -30,6 +30,13 @@
     "graphical": "Grafisch"
   },
   "graphical": {
+    "positionLock": {
+      "lock": "Positie vergrendelen",
+      "unlock": "Positie ontgrendelen",
+      "locked": "Positie vergrendeld",
+      "blocked": "Ontgrendel de positie om deze te wijzigen.",
+      "saveFailed": "De positievergrendeling kon niet worden opgeslagen."
+    },
     "display": {
       "title": "Grafiekweergave",
       "layers": "Lagen",

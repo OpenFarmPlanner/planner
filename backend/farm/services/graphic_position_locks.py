@@ -1,0 +1,102 @@
+"""Persist independent positioning safeguards for the Graphic editor."""
+
+from uuid import UUID
+
+from django.db import transaction
+from django.db.models import Q
+from django.http import Http404
+from rest_framework import serializers
+from rest_framework.exceptions import APIException
+
+from farm.models import Bed, Field, GraphicPositionLock, PlantingPlan
+from farm.services.bed_capacity import lock_crop_layout_project
+
+
+class GraphicPositionLockSerializer(serializers.Serializer):
+    target = serializers.CharField(max_length=42)
+    plan_id = serializers.IntegerField(min_value=1, required=False)
+    locked = serializers.BooleanField()
+
+    def validate(self, attrs):
+        kind, _, key = attrs['target'].partition(':')
+        if kind == 'plant' and attrs.get('plan_id'):
+            try:
+                stem_id = UUID(key)
+            except ValueError:
+                pass
+            else:
+                if str(stem_id) == key:
+                    return attrs
+        if kind in {'field', 'bed', 'layout'} and 'plan_id' not in attrs:
+            if key.isascii() and key.isdecimal() and not key.startswith('0') and len(key) <= 19:
+                return attrs
+        raise serializers.ValidationError({'target': 'Choose an existing Graphic placement.'})
+
+
+class GraphicPositionLocked(APIException):
+    status_code = 409
+    default_detail = {
+        'code': 'graphic_position_locked',
+        'detail': 'Unlock the selected position before changing it.',
+    }
+
+
+def graphic_position_locks(location_id):
+    return list(GraphicPositionLock.objects.filter(location_id=location_id)
+                .order_by('target').values_list('target', flat=True))
+
+
+def require_unlocked_positions(location_id, targets):
+    if GraphicPositionLock.objects.filter(location_id=location_id, target__in=targets).exists():
+        raise GraphicPositionLocked()
+
+
+def require_unlocked_crop_layout_edit(plan, layout):
+    if plan.layout and layout:
+        require_unlocked_positions(plan.growing_area_location.pk, [f'layout:{plan.pk}'])
+
+
+def require_unlocked_stem_edits(plan, positions, *, reparented=()):
+    originals = {stem['id']: (stem['x_m'], stem['y_m']) for stem in plan.individual_positions}
+    moved = {str(stem['id']) for stem in reparented if str(stem.get('id')) in originals}
+    for stem in positions:
+        stem_id = str(stem.get('id'))
+        if stem_id in originals and (stem['x_m'], stem['y_m']) != originals[stem_id]:
+            moved.add(stem_id)
+    if moved and (location := plan.growing_area_location):
+        require_unlocked_positions(location.pk, [f'plant:{stem}' for stem in moved])
+
+
+def _target_is_placed(location, data):
+    kind, key = data['target'].split(':')
+    if kind == 'field':
+        return Field.objects.filter(
+            project_id=location.project_id, location=location, pk=key,
+        ).exists()
+    if kind == 'bed':
+        return Bed.objects.filter(
+            project_id=location.project_id, field__project_id=location.project_id,
+            field__location=location, pk=key,
+        ).exists()
+    plans = PlantingPlan.objects.filter(project_id=location.project_id).filter(
+        Q(site=location) | Q(parcel__location=location) | Q(bed__field__location=location),
+    )
+    if kind == 'layout':
+        return plans.filter(pk=key, layout__isnull=False).exclude(layout={}).exists()
+    positions = plans.filter(pk=data['plan_id']).values_list(
+        'individual_positions', flat=True,
+    ).first()
+    return any(stem['id'] == key for stem in positions or [])
+
+
+@transaction.atomic
+def set_graphic_position_lock(location, data):
+    lock_crop_layout_project(location.project_id)
+    if not _target_is_placed(location, data):
+        raise Http404
+    targets = GraphicPositionLock.objects.filter(location=location, target=data['target'])
+    if data['locked']:
+        targets.get_or_create(location=location, target=data['target'])
+    else:
+        targets.delete()
+    return graphic_position_locks(location.pk)

@@ -14,6 +14,10 @@ from farm.history.project_restore import ensure_project_checkpoint
 from farm.history.records import revision_batch, start_batch_operation
 from farm.models import BatchOperation, EntityRevision, PlantingPlan
 from farm.services.crop_inheritance import lock_crop_project
+from farm.services.graphic_position_locks import (
+    require_unlocked_positions,
+    require_unlocked_stem_edits,
+)
 from farm.services.seasons import PLANTING_PLAN_COPY_FIELDS
 from farm.services.tasks import generate_plan_tasks
 
@@ -355,6 +359,9 @@ def save_graphic_placement(view, data, source):
     scene = lock_graphic_scene(project, data['scene'])
     if source is not None:
         _check_source(source, scene, data['placement_updated_at'])
+        require_unlocked_stem_edits(
+            source, data.get('existing_positions', []), reparented=data['points'],
+        )
     groups = _validated_groups(scene, data)
     prepared = _prepare_new_plans(view, data, groups) if source is None else None
     targets = {}
@@ -411,6 +418,7 @@ def move_graphic_stem(view, plan, data):
     stem['id'] = str(data['stem'])
     if not any(item['id'] == stem['id'] for item in plan.individual_positions):
         raise PlacementConflict()
+    require_unlocked_positions(scene.site.entity.pk, [f"plant:{stem['id']}"])
     key = area.parent['kind'], area.entity.pk
     others = [item for item in plan.individual_positions if item['id'] != stem['id']]
     if key == plan_parent_key(plan):

@@ -229,6 +229,65 @@ async function selectionFixture(page: Page) {
   return { location, parcel, bed, card };
 }
 
+test('locks a bed without losing selection and unlocks it after reload (#1781)', async ({ page, request }, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphic-position-lock', { loginAsAdmin: true });
+  const { location, bed } = await selectionFixture(page);
+  const target = page.locator(`[data-graphical-object-target="bed:${bed.id}"]`);
+  const lockPath = `/locations/${location.id}/position-locks/`;
+  const layoutsPath = `/locations/${location.id}/layouts/`;
+  const changeLock = async (label: string, locked: boolean) => {
+    await target.press('Shift+F10');
+    const saved = page.waitForResponse(item => item.url().endsWith(lockPath) && item.request().method() === 'PATCH');
+    await page.getByRole('menuitem', { name: label, exact: true }).press('Enter');
+    const result = await saved;
+    expect(result.ok(), await result.text()).toBe(true);
+    expect((await result.json()).position_locks).toEqual(locked ? [`bed:${bed.id}`] : []);
+  };
+
+  await changeLock('Position sperren', true);
+  await page.reload();
+  await target.press('Enter');
+  const badge = page.getByRole('img', { name: 'Position gesperrt', exact: true });
+  await expect(page.getByTestId('graphical-object-preview')).toHaveAccessibleName('Lernbeet');
+  await expect(badge).toBeVisible();
+  await page.keyboard.press('Escape');
+  await activateCanvasTool(page, 'Ansicht um 90° nach rechts drehen');
+  await activateCanvasTool(page, 'Hineinzoomen');
+  await toggleGraphicEdit(page);
+  const before = await apiRequest(page, 'GET', layoutsPath);
+  const testId = `bed-rect-${bed.id}`;
+  const point = await canvasInteractionPoint(page, testId);
+  await page.mouse.click(point.x, point.y);
+  const toolbar = page.getByTestId('graphical-area-dimensions');
+  await expect(toolbar.getByRole('img', { name: 'Position gesperrt' })).toBeVisible();
+  await expect(toolbar.getByRole('textbox', { name: 'Länge (m)' })).toBeDisabled();
+  await page.keyboard.press('ArrowRight');
+  const drag = await canvasInteractionPoint(page, testId);
+  await page.mouse.move(drag.x, drag.y);
+  await page.mouse.down();
+  await page.mouse.move(drag.x + 25, drag.y + 20, { steps: 4 });
+  await page.mouse.up();
+  expect(await apiRequest(page, 'GET', layoutsPath)).toEqual(before);
+
+  await page.setViewportSize({ width: 320, height: 800 });
+  await activateCanvasTool(page, 'Alles einpassen');
+  const mobile = await canvasInteractionPoint(page, testId);
+  await page.mouse.click(mobile.x, mobile.y);
+  await expect(toolbar.getByRole('img', { name: 'Position gesperrt' })).toBeVisible();
+  expect(await toolbar.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+  await testInfo.attach('locked-bed-320', { body: await page.screenshot(), contentType: 'image/png' });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await changeLock('Position entsperren', false);
+  await activateCanvasTool(page, 'Alles einpassen');
+  const unlocked = await canvasInteractionPoint(page, testId);
+  await page.mouse.click(unlocked.x, unlocked.y);
+  await expect(toolbar.getByRole('textbox', { name: 'Länge (m)' })).toBeEnabled();
+  const moved = page.waitForResponse(item => item.url().endsWith(layoutsPath) && item.request().method() === 'PATCH');
+  await page.keyboard.press('ArrowRight');
+  expect((await moved).ok()).toBe(true);
+});
+
 test('keeps growing-area annotations clear of dense beds and preserves access to suppressed names', async ({ page, request }, testInfo) => {
   await page.setViewportSize({ width: 1060, height: 900 });
   await loginWithDeterministicProject(page, request, `annotation-layout-${testInfo.workerIndex}`, {
@@ -451,7 +510,7 @@ test.describe('graphical object touch gestures', () => {
 
   test('separates taps, long presses and cancelled presses, with a persistent touch hint', async ({ page, request }, testInfo) => {
     await loginWithDeterministicProject(page, request, `graphic-touch-${testInfo.workerIndex}`, { loginAsAdmin: true });
-    const { parcel, bed, card } = await selectionFixture(page);
+    const { location, parcel, bed, card } = await selectionFixture(page);
     const touch = await page.context().newCDPSession(page);
     const preview = page.getByTestId('graphical-object-preview');
     const hint = card.getByText(/Standort, Parzelle oder Beet gedrückt halten/);
@@ -479,7 +538,14 @@ test.describe('graphical object touch gestures', () => {
       await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
       await expect(menu).toBeVisible();
       await expect(preview).toHaveCount(0);
-      await page.keyboard.press('Escape');
+      if (name === 'Lernbeet') {
+        const saved = page.waitForResponse(item => item.url().endsWith(`/locations/${location.id}/position-locks/`)
+          && item.request().method() === 'PATCH');
+        await menu.getByRole('menuitem', { name: 'Position sperren', exact: true }).tap();
+        expect((await saved).ok()).toBe(true);
+      } else {
+        await page.keyboard.press('Escape');
+      }
       await expect(menu).toHaveCount(0);
       await expect(hint).toHaveCount(0);
     }
@@ -501,6 +567,9 @@ test.describe('graphical object touch gestures', () => {
     await page.reload();
     await expect(card).toBeVisible();
     await expect(hint).toHaveCount(0);
+    const bedPoint = await canvasInteractionPoint(page, `bed-rect-${bed.id}`);
+    await page.touchscreen.tap(bedPoint.x, bedPoint.y);
+    await expect(preview.getByRole('img', { name: 'Position gesperrt' })).toBeVisible();
   });
 });
 
@@ -1540,6 +1609,9 @@ for (const input of ['mouse', 'touch'] as const) {
         field_layouts: [{ field: field.id, x: 1000, y: 700, version: 1 }],
         bed_layouts: bedIds.map((bed, index) => ({ bed, x: 20 + index * 55, y: 30 + index * 15, version: 1 })),
       });
+      await apiRequest(page, 'PATCH', `/locations/${location.id}/position-locks/`, {
+        target: `bed:${bedIds[0]}`, locked: true,
+      });
       const initialLayouts = await apiRequest<{ bed_layouts: unknown[] }>(page, 'GET', layoutsPath);
       const fieldPrefix = `field-rect-${field.id}`;
       const plot = async () => (await canvasRects(page, fieldPrefix))[0];
@@ -1615,8 +1687,9 @@ for (const input of ['mouse', 'touch'] as const) {
       const response = await save;
       expect(response.ok()).toBe(true);
       expect(response.request().postDataJSON()).toMatchObject({ kind: 'field', ids: [field.id] });
-      const saved = await apiRequest<{ bed_layouts: unknown[] }>(page, 'GET', layoutsPath);
+      const saved = await apiRequest<{ bed_layouts: unknown[]; position_locks: string[] }>(page, 'GET', layoutsPath);
       expect(saved.bed_layouts).toEqual(initialLayouts.bed_layouts);
+      expect(saved.position_locks).toEqual([`bed:${bedIds[0]}`]);
       await activate('Liste');
       await activate('Grafik');
       await expect.poll(async () => (await plot())?.x ?? NaN).toBeCloseTo(droppedX, 7);

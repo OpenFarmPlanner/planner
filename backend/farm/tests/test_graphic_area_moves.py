@@ -2,7 +2,16 @@
 
 from django.contrib.auth import get_user_model
 
-from farm.models import BatchOperation, Bed, BedLayout, Field, FieldLayout, ProjectMembership
+from farm.models import (
+    BatchOperation,
+    Bed,
+    BedLayout,
+    EntityRevision,
+    Field,
+    FieldLayout,
+    Location,
+    ProjectMembership,
+)
 
 from .api_base import ProjectApiTestCase
 
@@ -46,6 +55,46 @@ class GraphicAreaMoveTest(ProjectApiTestCase):
     def revert(self, receipt):
         url = f'/openfarmplanner/api/history/batch/{receipt.data["batch_id"]}/revert/'
         return self.client.post(url, {}, format='json')
+
+    def test_position_lock_blocks_the_whole_selection_but_preserves_child_offsets(self):
+        child = BedLayout.objects.create(
+            bed=self.bed, project=self.project, location=self.location, x=4, y=2,
+        )
+        url = f'/openfarmplanner/api/locations/{self.location.pk}/position-locks/'
+        parcel_key, bed_key = f'field:{self.field.pk}', f'bed:{self.bed.pk}'
+        untouched = EntityRevision.objects.count()
+        revision = self.client.get(self.url).data['move_revision']
+        for key in (parcel_key, bed_key, parcel_key):
+            changed = self.client.patch(url, {'target': key, 'locked': True}, format='json')
+            self.assertEqual(changed.status_code, 200, changed.data)
+        self.assertEqual(changed.data['position_locks'], [bed_key, parcel_key])
+        scene = self.client.get(self.url).data
+        self.assertEqual(scene['move_revision'], revision)
+        self.assertEqual(scene['position_locks'], [bed_key, parcel_key])
+        self.assertEqual(EntityRevision.objects.count(), untouched)
+
+        blocked = self.move(30)
+        self.assertEqual(blocked.status_code, 409, blocked.data)
+        self.assertEqual(blocked.data['code'], 'graphic_position_locked')
+        self.assertEqual(self.positions(), (0, 120, 280))
+        self.assertFalse(BatchOperation.objects.filter(operation_type=BatchOperation.TYPE_AREA_MOVE).exists())
+        unlocked = self.client.patch(url, {'target': parcel_key, 'locked': False}, format='json')
+        self.assertEqual(unlocked.data['position_locks'], [bed_key])
+        moved = self.move(30)
+        self.assertEqual(moved.status_code, 200, moved.data)
+        self.assertEqual(self.positions(), (30, 150, 280))
+        child.refresh_from_db()
+        self.assertEqual((child.x, child.y), (4, 2))
+        self.assertEqual(self.revert(moved).status_code, 200)
+        self.assertEqual(self.client.get(self.url).data['position_locks'], [bed_key])
+
+    def test_position_lock_rejects_targets_from_another_location(self):
+        other = Location.objects.create(project=self.project, name='Other location')
+        url = f'/openfarmplanner/api/locations/{other.pk}/position-locks/'
+        data = {'target': f'bed:{self.bed.pk}', 'locked': True}
+        response = self.client.patch(url, data, format='json')
+        self.assertEqual(response.status_code, 404, response.data)
+        self.assertEqual(self.client.get(self.url).data['position_locks'], [])
 
     def test_group_move_and_checked_undo_redo_chain_preserve_geometry(self):
         child = BedLayout.objects.create(

@@ -116,6 +116,20 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
         self.assertFalse(BatchOperation.objects.filter(context__position_only=True).exists())
 
         data['dx_m'] = 0.3
+        lock_url = f'/openfarmplanner/api/locations/{self.location.pk}/position-locks/'
+        lock = {'target': f"plant:{first['id']}", 'plan_id': original['id'], 'locked': True}
+        self.assertEqual(self.client.patch(lock_url, lock, format='json').status_code, 200)
+        blocked = self.client.post(endpoint, data, format='json')
+        self.assertEqual(blocked.status_code, 409, blocked.data)
+        self.assertEqual(blocked.data['code'], 'graphic_position_locked')
+        self.assertEqual(self.client.get(detail).json()['individual_positions'], original_positions)
+        coordinates = [{**first, 'x_m': 5}, second, third]
+        blocked_coordinates = self.client.patch(f'{detail}individual-placement/', {
+            'individual_positions': coordinates, 'placement_updated_at': original['updated_at'],
+        }, format='json')
+        self.assertEqual(blocked_coordinates.data['code'], 'graphic_position_locked')
+        unlocked = self.client.patch(lock_url, {**lock, 'locked': False}, format='json')
+        self.assertEqual(unlocked.status_code, 200, unlocked.data)
         moved = self.client.post(endpoint, data, format='json')
         self.assertEqual(moved.status_code, 200, moved.data)
         result = moved.json()

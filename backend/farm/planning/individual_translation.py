@@ -14,6 +14,7 @@ from farm.history.records import (
 )
 from farm.models import BatchOperation, EntityRevision, PlantingPlan
 from farm.services.crop_inheritance import lock_crop_project
+from farm.services.graphic_position_locks import require_unlocked_positions
 
 from .individual_graphic import (
     FiniteCoordinate,
@@ -123,6 +124,9 @@ def translate_individual_stems(project, plan, data, *, user, actor_label):
         raise PlacementConflict()
     submitted = data.get('scene')
     parent, scene, area = _position_frame(project, plan, submitted)
+    require_unlocked_positions(
+        plan.growing_area_location.pk, [f'plant:{stem}' for stem in selected],
+    )
     dx, dy = data['dx_m'], data['dy_m']
     if area is not None and area.across:
         dx, dy = dy, -dx

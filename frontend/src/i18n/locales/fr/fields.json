@@ -30,6 +30,13 @@
     "graphical": "Graphique"
   },
   "graphical": {
+    "positionLock": {
+      "lock": "Verrouiller la position",
+      "unlock": "Déverrouiller la position",
+      "locked": "Position verrouillée",
+      "blocked": "Déverrouillez la position pour la modifier.",
+      "saveFailed": "Impossible d’enregistrer le verrouillage de la position."
+    },
     "display": {
       "title": "Affichage du graphique",
       "layers": "Couches",

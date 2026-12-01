@@ -170,6 +170,7 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
   error: string | null;
   /** Nothing to save yet. */
   unchanged: boolean;
+  locked?: boolean;
   /** Only a deliberate command, never a selection, moves the focus to the inputs. */
   focusInputs: boolean;
   onChange: (lengthM: number | null, widthM: number | null) => void;
@@ -184,17 +185,17 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
   onInputsBlur?: () => void;
 }>(function GraphicalDimensionToolbar({
   name, values, notice, saving, error, unchanged, focusInputs, onChange, onSave, onCancel, onEscape, onMoveSeveral,
-  history, onInputsBlur,
+  history, onInputsBlur, locked,
 }, ref) {
   const { t } = useTranslation(['fields', 'common']);
   const lengthInput = useRef<HTMLInputElement>(null);
-  useFocusAfterMenu(lengthInput, focusInputs);
+  useFocusAfterMenu(lengthInput, focusInputs && !locked);
   const measured = values.lengthM !== null && values.widthM !== null;
-  const canSave = measured && !saving && !unchanged;
+  const canSave = measured && !saving && !unchanged && !locked;
   const moveSeveralLabel = t('graphical.moveSelection.start');
   return (
     <GraphicalContextToolbar ref={ref} label={t('graphical.dimensions.title', { name })} title={name}
-      hint={notice} testId="graphical-area-dimensions"
+      hint={notice} locked={locked} testId="graphical-area-dimensions"
       footer={error && <Alert severity="error" sx={{ py: 0 }}>{error}</Alert>}
       onKeyDown={event => {
         if (event.key !== 'Escape') return;
@@ -207,7 +208,7 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
           <DraftHistoryButtons canUndo={history.canUndo} canRedo={history.canRedo} disabled={saving}
             onUndo={history.onUndo} onRedo={history.onRedo} />
         )}
-        {onMoveSeveral && unchanged && (
+        {onMoveSeveral && unchanged && !locked && (
           <AppTooltip title={moveSeveralLabel}>
             <Button onClick={onMoveSeveral} disabled={saving} aria-label={moveSeveralLabel}
               sx={{ minHeight: 44, minWidth: { xs: 44, sm: 64 }, px: { xs: 0, sm: 2 } }}>
@@ -217,8 +218,8 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
           </AppTooltip>
         )}
         <Button onClick={onCancel} sx={{ minHeight: 44, px: { xs: 1, sm: 2 } }}>{t('common:actions.cancel')}</Button>
-        <Button type="submit" form="graphical-dimension-form" variant="contained" disabled={!canSave}
-          sx={{ minHeight: 44, px: { xs: 1, sm: 2 } }}>{t('common:actions.save')}</Button>
+        {!locked && <Button type="submit" form="graphical-dimension-form" variant="contained" disabled={!canSave}
+          sx={{ minHeight: 44, px: { xs: 1, sm: 2 } }}>{t('common:actions.save')}</Button>}
       </>}>
       <Stack id="graphical-dimension-form" component="form" noValidate direction="row"
         sx={{ alignItems: 'center', flexWrap: 'wrap', columnGap: 1.5, rowGap: 0.5, minWidth: 0 }}
@@ -228,7 +229,7 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
           if (canSave) onSave();
         }}>
         <MeasurementFields lengthM={values.lengthM} widthM={values.widthM} lengthInputRef={lengthInput}
-          compact disabled={saving} onChange={onChange} />
+          compact disabled={saving || locked} onChange={onChange} />
       </Stack>
     </GraphicalContextToolbar>
   );

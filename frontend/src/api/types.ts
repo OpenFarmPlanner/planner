@@ -1499,6 +1499,7 @@ export interface LocationLayoutsResponse {
   /** Null until the origin is saved; the boundary then starts at the plots' top-left corner. */
   location_boundary?: LocationBoundaryOrigin | null;
   move_revision?: string;
+  position_locks?: string[];
 }
 
 export interface GraphicAreaMovePayload {

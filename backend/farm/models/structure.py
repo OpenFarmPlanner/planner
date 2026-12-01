@@ -415,3 +415,15 @@ class FieldLayout(TimestampedModel):
 
     class Meta:
         ordering = ['location', 'field']
+
+
+class GraphicPositionLock(models.Model):
+    """An editor preference attached to one placed object at a location."""
+
+    location = models.ForeignKey(Location, on_delete=models.CASCADE, related_name='position_locks')
+    target = models.CharField(max_length=42)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(
+            fields=['location', 'target'], name='unique_graphic_position_lock',
+        )]

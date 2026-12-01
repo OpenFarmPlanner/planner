@@ -1265,6 +1265,18 @@ def test_pure_crop_layout_moves_have_checked_undo_and_redo(representation):
     def revert(receipt):
         return client.post(f'/openfarmplanner/api/history/batch/{receipt}/revert/')
 
+    lock_url = f'/openfarmplanner/api/locations/{bed.field.location_id}/position-locks/'
+    lock = {'target': f"layout:{created.json()['id']}", 'locked': True}
+    assert client.patch(lock_url, lock, format='json').status_code == 200
+    before = client.get(url).json()
+    rejected = client.post(f'{url}layout-placement/', {
+        'layout': {**before['layout'], 'y_m': 0.2}, 'expected_updated_at': before['updated_at'],
+    }, format='json')
+    assert rejected.status_code == 409, rejected.content
+    assert rejected.json()['code'] == 'graphic_position_locked'
+    assert client.get(url).json()['layout'] == before['layout']
+    assert client.patch(lock_url, {**lock, 'locked': False}, format='json').status_code == 200
+
     first, second = move(0.2), move(0.4)
     assert revert(first).status_code == 409
     undo_second = revert(second)

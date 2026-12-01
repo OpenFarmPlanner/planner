@@ -41,6 +41,7 @@ const withStems = (draft: Draft, stems: DraftStem[]): Draft => ({
 });
 
 const collisionErrors = {
+  graphic_position_locked: 'positionLocked',
   individual_geometry_changed: 'geometryChanged', individual_geometry_unknown: 'geometryUnknown',
   individual_parent_ambiguous: 'parentAmbiguous', individual_outside_location: 'outsideLocation',
   individual_split_protected: 'splitProtected', individual_count_exhausted: 'countExhausted',

@@ -428,6 +428,13 @@ unplacing and other allocation changes retain their existing preview and
 confirmation. Undo and redo recheck the plan and the destination footprint
 before saving either inverse.
 
+In Graphic, Lock position and Unlock position are available in the placed
+object's context menu. A selected locked object shows a padlock and its
+measurements remain readable. The location stores the preference separately
+from geometry and project versions. The checked move endpoints reject a group
+when it includes a locked target. Moving a parent still carries its descendants
+with their existing offsets. Explicit history restoration remains available.
+
 Removing the selected plant or plants (trash, the last context-menu action,
 the bar, or Delete) opens one confirmation that groups them by plan with
 the resulting totals and two explicit outcomes: "Remove plant(s)" lowers

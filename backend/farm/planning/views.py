@@ -90,6 +90,10 @@ from farm.services.crop_inheritance import (
 )
 from farm.services.crop_rotation import RotationService, suggest_beds
 from farm.services.germination_check import check_germination
+from farm.services.graphic_position_locks import (
+    require_unlocked_crop_layout_edit,
+    require_unlocked_stem_edits,
+)
 from farm.services.seasonal_harvest import (
     early_recorded_perennial_plan_ids,
     harvest_occurrence_page,
@@ -720,6 +724,7 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
             name: value for name, value in serializer.validated_data.items()
             if name in LAYOUT_FIELDS and value != getattr(plan, name)
         }
+        require_unlocked_crop_layout_edit(plan, values.get('layout'))
         proposed = copy(plan)
         for name, value in values.items():
             setattr(proposed, name, value)
@@ -754,6 +759,7 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
     @transaction.atomic
     def individual_placement(self, request, pk: str | None = None) -> Response:
         """Edit geometry on an individual plan visible in the selected season."""
+        lock_crop_project(request.active_project.pk)
         self._lock_plan()
         plan = self.get_object()
         fields = {'individual_positions', 'estimated_canopy_diameter_m', 'individual_count'}
@@ -766,6 +772,7 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
             )
         serializer = self.get_serializer(plan, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
+        require_unlocked_stem_edits(plan, serializer.validated_data.get('individual_positions', []))
         self.perform_update(serializer)
         return Response(serializer.data)
 

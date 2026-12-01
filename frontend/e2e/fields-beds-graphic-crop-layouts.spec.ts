@@ -508,6 +508,20 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   await expect(inspector.getByText('Pflanzen · 300')).toBeVisible();
   await expect(toolbar).toHaveCount(0);
   await expect.poll(async () => (await shapes(page, 'crop-layout-drag-proxy')).length).toBe(0);
+  const setLock = async (label: string) => {
+    await page.keyboard.press('Escape');
+    await clickRegion('right');
+    const saved = page.waitForResponse(item => item.url().endsWith(`/locations/${location.id}/position-locks/`)
+      && item.request().method() === 'PATCH');
+    await page.getByRole('menuitem', { name: label, exact: true }).click();
+    expect((await saved).ok()).toBe(true);
+    await clickRegion();
+  };
+  await setLock('Position sperren');
+  await expect(inspector.getByRole('img', { name: 'Position gesperrt' })).toBeVisible();
+  await expect(editLayout).toHaveCount(0);
+  await expect(inspector.getByText('Pflanzen · 300')).toBeVisible();
+  await setLock('Position entsperren');
   await editLayout.click();
   await expect(toolbar.getByRole('textbox', { name: 'Länge (m)' })).toHaveValue('3');
   await expect(toolbar.getByRole('button', { name: 'Speichern' })).toBeDisabled();

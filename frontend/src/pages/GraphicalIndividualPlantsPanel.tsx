@@ -5,7 +5,7 @@ import {
 import CloseIcon from '@mui/icons-material/Close';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined';
 import UndoIcon from '@mui/icons-material/Undo';
-import { DraftHistoryButtons } from './GraphicalContextToolbar';
+import { DraftHistoryButtons, GraphicalPositionLockIndicator } from './GraphicalContextToolbar';
 import { Link } from 'react-router';
 import type { Bed, Field, Location, PlantingPlan, PlanCultivationType, Season, StemCoordinates } from '../api/types';
 import { Disclosure } from '../components/Disclosure';
@@ -46,10 +46,11 @@ function positive(value: unknown): number | null {
 }
 
 function CoordinateEditor({
-  initial, field, onApply,
+  initial, field, onApply, locked,
 }: {
   initial: StemCoordinates | null;
   field: PlacementDimensions;
+  locked?: boolean;
   onApply: (point: StemCoordinates) => void;
 }) {
   const { t, i18n } = useTranslation('fields');
@@ -66,14 +67,14 @@ function CoordinateEditor({
         length: formatLocalizedNumber(dimensions.height, locale, { maximumFractionDigits: 2 }),
       })}</Typography>}
       <Stack direction="row" spacing={1}>
-        <LocalizedDecimalField fullWidth size="small" label={t('individualPlants.x')} value={x}
+        <LocalizedDecimalField fullWidth size="small" label={t('individualPlants.x')} value={x} disabled={locked}
           onValueChange={setX} onInvalidValue={() => setX(null)} />
-        <LocalizedDecimalField fullWidth size="small" label={t('individualPlants.y')} value={y}
+        <LocalizedDecimalField fullWidth size="small" label={t('individualPlants.y')} value={y} disabled={locked}
           onValueChange={setY} onInvalidValue={() => setY(null)} />
       </Stack>
-      <Button variant="outlined" disabled={!within} onClick={() => {
+      {!locked && <Button variant="outlined" disabled={!within} onClick={() => {
         if (within && x !== null && y !== null) onApply({ x_m: roundMeters(x), y_m: roundMeters(y) });
-      }}>{t(initial ? 'individualPlants.applyCoordinates' : 'individualPlants.addCoordinates')}</Button>
+      }}>{t(initial ? 'individualPlants.applyCoordinates' : 'individualPlants.addCoordinates')}</Button>}
     </Stack>
   );
 }
@@ -81,7 +82,7 @@ function CoordinateEditor({
 const sectionTitleSx = { fontWeight: 600 } as const;
 
 export function GraphicalIndividualPlantsPanel({
-  location, fields, beds, season, controller, cropOptions, placementContext, preview, committedHistory, historyPending,
+  location, fields, beds, season, controller, cropOptions, placementContext, preview, committedHistory, historyPending, lockedPositions,
   onKeyboardPlacement, onRefreshGeometry, onFocusParent, onPlacementSaved, onClose,
 }: {
   location: Location;
@@ -91,6 +92,7 @@ export function GraphicalIndividualPlantsPanel({
   controller: IndividualPlantsController;
   committedHistory?: { canUndo: boolean; canRedo: boolean; onUndo: () => void; onRedo: () => void };
   historyPending: boolean;
+  lockedPositions?: ReadonlySet<string>;
   cropOptions: ReturnType<typeof usePlacementCrops>;
   placementContext: GraphicPlacementContext | null;
   preview: GraphicPlacementResolution | null;
@@ -127,6 +129,7 @@ export function GraphicalIndividualPlantsPanel({
   const plan = plans.find(item => item.id === editor.planId);
   const stems = draft?.stems ?? (plan?.individual_positions ?? []).map(stem => ({ ...stem, key: stem.id }));
   const selected = stems.find(stem => stem.key === selectedKey);
+  const selectedLocked = selected && lockedPositions?.has(`plant:${selected.key}`);
   const selectedGraphic = selected && 'graphic' in selected ? selected.graphic : undefined;
   const coordinatesParent = selectedGraphic?.parent ?? parent;
   const coordinatesContainer = containerFor(coordinatesParent);
@@ -204,6 +207,7 @@ export function GraphicalIndividualPlantsPanel({
       <Stack spacing={1.5}>
         <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', gap: 1 }}>
           <Typography id={titleId} variant="h6" component="h2">{tr(creating ? 'addTitle' : 'edit')}</Typography>
+          {selectedLocked && <GraphicalPositionLockIndicator />}
           <IconButton aria-label={t('common:actions.close')} onClick={closeEditor} disabled={saving}
             sx={{ width: 44, height: 44 }}><CloseIcon /></IconButton>
         </Stack>
@@ -405,7 +409,7 @@ export function GraphicalIndividualPlantsPanel({
                         {(selected || canAdd) && (
                           <CoordinateEditor
                             key={selected ? `${selected.key}:${selected.x_m}:${selected.y_m}` : 'new'}
-                            initial={selected ?? null} field={coordinatesContainer}
+                            initial={selected ?? null} field={coordinatesContainer} locked={selectedLocked}
                             onApply={point => {
                               if (selected && !selectedGraphic) {
                                 changeStem(selected.key, point);
@@ -432,14 +436,14 @@ export function GraphicalIndividualPlantsPanel({
           {tr('appendPreviewFailed')}
         </Alert>}
         {editor.error && (
-          <Alert severity="error" action={editor.error === 'geometryChanged'
+          <Alert severity="error" action={editor.error === 'geometryChanged' || editor.error === 'positionLocked'
             ? <LoadRetryButton onClick={() => { onRefreshGeometry(); update({ error: null }); }} /> : editor.error === 'appendChanged'
             ? <LoadRetryButton onClick={() => { append.retry(); update({ error: null }); }} /> : editor.error === 'changedElsewhere'
             ? <LoadRetryButton onClick={() => {
                 update({ open: false, draft: null, placing: null, error: null });
                 setInvalidCanopy(false);
                 controller.refresh();
-              }} /> : undefined}>{tr(editor.error)}</Alert>
+              }} /> : undefined}>{editor.error === 'positionLocked' ? t('fields:graphical.positionLock.blocked') : tr(editor.error)}</Alert>
         )}
         {draft && !editor.positionSave && (!controller.purePositionEdit || !validCanopy) && (
           <Stack direction="row" sx={{ gap: 1, justifyContent: 'flex-end', flexWrap: 'wrap' }}>

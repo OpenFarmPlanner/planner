@@ -743,6 +743,10 @@ export const layoutAPI = {
     http.put<LocationLayoutsResponse>(`/locations/${locationId}/layouts/`, payload),
   moveByLocation: (locationId: number, payload: GraphicAreaMovePayload) =>
     http.patch<LocationLayoutsResponse & { batch_id: number }>(`/locations/${locationId}/layouts/`, payload),
+  setPositionLock: (locationId: number, target: string, locked: boolean, planId?: number) =>
+    http.patch<{ position_locks: string[] }>(`/locations/${locationId}/position-locks/`, {
+      target, locked, ...(planId === undefined ? {} : { plan_id: planId }),
+    }),
 };
 
 

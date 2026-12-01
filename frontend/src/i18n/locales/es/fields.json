@@ -30,6 +30,13 @@
     "graphical": "Gráfico"
   },
   "graphical": {
+    "positionLock": {
+      "lock": "Bloquear posición",
+      "unlock": "Desbloquear posición",
+      "locked": "Posición bloqueada",
+      "blocked": "Desbloquea la posición para cambiarla.",
+      "saveFailed": "No se pudo guardar el bloqueo de la posición."
+    },
     "display": {
       "title": "Vista del gráfico",
       "layers": "Capas",
