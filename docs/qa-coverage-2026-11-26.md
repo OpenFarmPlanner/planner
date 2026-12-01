@@ -6,6 +6,19 @@ Full exploratory sweep of main `bae8f26c5e82d6dcc0e398f07ea3c25acaeb9d08`
 the targeted acceptance runs of 16–24 November, is in
 [the archive](qa-archive/qa-coverage-2026-11-16.md).
 
+## Targeted follow-up on 2026-12-01 — Growing Areas Graphic
+
+The [German interaction audit](qa-archive/qa-report-2026-12-01.md) covers
+`59fdebec077cbad210ffc1d60e995d7843392a83` (v1.284.0). It adds browser
+coverage of single and group moves, selection and shortcuts, draft and
+persisted changes, concurrent measurement editors, planting layouts,
+gesture alternatives and localized dimension toolbars at 320, 375, 768,
+800 landscape, 1024 and 1440 CSS px. The report lists reproductions,
+screenshots, limits and issue links. The all-route baseline below still
+applies outside this targeted follow-up.
+
+A paired List/Graphic follow-up on `d5d552266` exercised editing both bed dimensions with unused, historical-only, planned, spatially placed and harvested crops, seasonal changes versus corrections, cancellation, capacity and layout conflicts, cross-view readback, duplicate, removal and undo. The same report includes the paired evidence for #1868.
+
 ## Baseline for the next sweep
 
 This sweep replaces the full-sweep anchor `a2caf390` (1,604 commits earlier)
