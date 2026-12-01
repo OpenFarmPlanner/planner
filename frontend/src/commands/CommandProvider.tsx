@@ -261,7 +261,8 @@ export function CommandProvider({ children }: { children: React.ReactNode }) {
   const [commandsByScope, setCommandsByScope] = useState<Record<string, CommandSpec[]>>({});
   const [createActionsByScope, setCreateActionsByScope] = useState<Record<string, CreateAction[]>>({});
   const [contextTagMap, setContextTagMap] = useState<Record<CommandContextTag, boolean>>({ global: true } as Record<CommandContextTag, boolean>);
-  const previouslyFocusedElementRef = useRef<HTMLElement | null>(null);
+  const paletteTriggerRef = useRef<HTMLElement | null>(null);
+  const shortcutsHelpTriggerRef = useRef<HTMLElement | null>(null);
 
   const currentContextTags = useMemo(
     () => Object.entries(contextTagMap).filter(([, active]) => active).map(([tag]) => tag as CommandContextTag),
@@ -328,23 +329,35 @@ export function CommandProvider({ children }: { children: React.ReactNode }) {
   }, [currentContextTags, touchOnly]);
 
   const openPalette = useCallback(() => {
-    previouslyFocusedElementRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const focused = document.activeElement;
+    paletteTriggerRef.current = focused instanceof HTMLElement ? focused : null;
     setPaletteOpen(true);
   }, []);
 
   const closePalette = useCallback(() => {
     setPaletteOpen(false);
-    previouslyFocusedElementRef.current?.focus();
   }, []);
 
+  useEffect(() => {
+    if (paletteOpen) return;
+    let trigger = paletteTriggerRef.current;
+    paletteTriggerRef.current = null;
+    if (trigger?.id && !trigger.isConnected) trigger = document.getElementById(trigger.id);
+    const focused = document.activeElement;
+    // FocusTrap has released focus. A command may already have focused its own control.
+    if (trigger?.isConnected && (focused === document.body || focused?.closest('[data-command-palette]'))) {
+      trigger.focus({ preventScroll: true });
+    }
+  }, [paletteOpen]);
+
   const openShortcutsHelp = useCallback(() => {
-    previouslyFocusedElementRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    shortcutsHelpTriggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setHelpOpen(true);
   }, []);
 
   const closeShortcutsHelp = useCallback(() => {
     setHelpOpen(false);
-    previouslyFocusedElementRef.current?.focus();
+    shortcutsHelpTriggerRef.current?.focus();
   }, []);
 
   const registerCommands = useCallback((scope: string, commands: CommandSpec[]) => {
