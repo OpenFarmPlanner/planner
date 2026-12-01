@@ -316,26 +316,6 @@
       "alreadyUndone": "Diese Änderung wurde bereits rückgängig gemacht.",
       "conflict": "Die Änderung lässt sich nicht mehr rückgängig machen, weil danach weiter geändert wurde.",
       "failed": "Die Änderung konnte nicht rückgängig gemacht werden."
-    },
-    "arrange": {
-      "label": "Ausrichten und verteilen",
-      "align": {
-        "left": "Links ausrichten",
-        "centerX": "Horizontal zentrieren",
-        "right": "Rechts ausrichten",
-        "top": "Oben ausrichten",
-        "centerY": "Vertikal zentrieren",
-        "bottom": "Unten ausrichten"
-      },
-      "distribute": {
-        "x": "Waagrecht gleich verteilen",
-        "y": "Senkrecht gleich verteilen"
-      },
-      "distributeMetric": {
-        "x": "Waagrecht gleich verteilen ({{gap}} m Abstand)",
-        "y": "Senkrecht gleich verteilen ({{gap}} m Abstand)"
-      },
-      "refused": "Die neue Lage passt nicht in die Fläche."
     }
   },
   "commands": {

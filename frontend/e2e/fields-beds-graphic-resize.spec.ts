@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { apiRequest, loginWithDeterministicProject } from './utils';
+import { activateCanvasTool, apiRequest, loginWithDeterministicProject } from './utils';
 
 // In Edit graphic a selected parcel, bed or site gets resize handles. Dragging
 // an edge changes that dimension in 10 cm steps; the form follows, contained
@@ -234,28 +234,70 @@ test('selecting an area opens the dimension toolbar above the canvas without mov
   expect(writes).toBe(0);
 });
 
-test('on a phone the dimension command opens a wrapped toolbar inside the screen', async ({ page, request }) => {
-  const { location, field } = await setup(page, request, 'graphic-resize-toolbar-phone');
-  await page.setViewportSize({ width: 375, height: 800 });
-  await page.goto('/app/fields-beds');
-  const layouts = page.waitForResponse(response => response.url().endsWith(`/locations/${location.id}/layouts/`));
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
-  await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
-  await page.getByRole('option', { name: LOCATION, exact: true }).click();
-  await layouts;
-  await page.waitForLoadState('networkidle');
-
-  // A deliberate command, unlike a tap, moves the focus to the inputs.
-  await page.locator(`[data-graphical-object-target="field:${field.id}"]`).press('Shift+F10');
-  await page.getByRole('menu', { name: 'Griffparzelle' }).getByRole('menuitem', { name: 'Abmessungen bearbeiten' }).click();
-  const toolbar = page.getByRole('region', { name: 'Abmessungen von „Griffparzelle“' });
-  await expect(toolbar.getByRole('textbox', { name: 'Länge (m)' })).toBeFocused();
-  for (const control of [toolbar.getByRole('textbox', { name: 'Breite (m)' }), toolbar.getByRole('button', { name: 'Speichern' })]) {
-    const box = (await control.boundingBox())!;
-    expect(box.x).toBeGreaterThanOrEqual(0);
-    expect(box.x + box.width).toBeLessThanOrEqual(375);
+test('keeps every measurement visible on narrow screens and in fullscreen', async ({ page, request }, testInfo) => {
+  const { field } = await setup(page, request, 'graphic-resize-toolbar-phone');
+  const profiles = [
+    { language: 'de', width: 320, height: 800, graphic: 'Grafik', site: 'Standort', edit: 'Abmessungen bearbeiten',
+      length: 'Länge (m)', widthLabel: 'Breite (m)', area: 'Fläche: 200 m²', cancel: 'Abbrechen' },
+    { language: 'fr', width: 375, height: 800, graphic: 'Graphique', site: 'Site', edit: 'Modifier les dimensions',
+      length: 'Longueur (m)', widthLabel: 'Largeur (m)', area: 'Surface : 200 m²', cancel: 'Annuler' },
+    { language: 'es', width: 375, height: 800, graphic: 'Gráfico', site: 'Ubicación', edit: 'Editar medidas',
+      length: 'Longitud (m)', widthLabel: 'Anchura (m)', area: 'Superficie: 200 m²', cancel: 'Cancelar' },
+    { language: 'de', width: 667, height: 320, graphic: 'Grafik', site: 'Standort', edit: 'Abmessungen bearbeiten',
+      length: 'Länge (m)', widthLabel: 'Breite (m)', area: 'Fläche: 200 m²', cancel: 'Abbrechen' },
+  ];
+  for (const profile of profiles) {
+    await test.step(`${profile.language} ${profile.width} × ${profile.height}`, async () => {
+      await apiRequest(page, 'PUT', '/auth/account/language/', { ui_language: profile.language });
+      await page.setViewportSize({ width: profile.width, height: profile.height });
+      await page.goto('/app/fields-beds');
+      await page.getByRole('button', { name: profile.graphic, exact: true }).click();
+      await page.getByRole('combobox', { name: new RegExp(`^${profile.site}(?: · .+)?$`) }).click();
+      await page.getByRole('option', { name: LOCATION, exact: true }).click();
+      const target = page.locator(`[data-graphical-object-target="field:${field.id}"]`);
+      const toolbar = page.getByTestId('graphical-area-dimensions');
+      const canvas = page.locator('.konvajs-content');
+      const checkToolbar = async (mode: string) => {
+        // Unlike ordinary selection, the explicit keyboard command focuses the first input.
+        await target.press('Shift+F10');
+        await page.getByRole('menu', { name: 'Griffparzelle' }).getByRole('menuitem', { name: profile.edit }).click();
+        const length = toolbar.getByRole('textbox', { name: profile.length });
+        await expect(length).toBeFocused();
+        const width = toolbar.getByRole('textbox', { name: profile.widthLabel });
+        await expect(width).toHaveValue('10');
+        const area = toolbar.getByRole('status');
+        await expect(area).toHaveText(profile.area);
+        const bounds = (await toolbar.boundingBox())!;
+        const canvasBounds = (await canvas.boundingBox())!;
+        expect(bounds.y + bounds.height).toBeLessThanOrEqual(canvasBounds.y + 1);
+        expect(canvasBounds.height).toBeGreaterThan(0);
+        for (const control of [length, width, ...await toolbar.locator('label').all(), ...await toolbar.getByRole('button').all()]) {
+          const box = (await control.boundingBox())!;
+          expect(box.x).toBeGreaterThanOrEqual(bounds.x);
+          expect(box.x + box.width).toBeLessThanOrEqual(bounds.x + bounds.width + 1);
+        }
+        // Measure the rendered text, including m², so visual overflow cannot pass on layout width alone.
+        const textBounds = await area.evaluate(element => {
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          const { left, right, bottom } = range.getBoundingClientRect();
+          return { left, right, bottom };
+        });
+        expect(textBounds.left).toBeGreaterThanOrEqual(bounds.x);
+        expect(textBounds.right).toBeLessThanOrEqual(Math.min(bounds.x + bounds.width, profile.width));
+        expect(textBounds.bottom).toBeLessThanOrEqual(canvasBounds.y + 1);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(profile.width);
+        await page.screenshot({ path: testInfo.outputPath(`${profile.language}-${profile.width}-${mode}.png`), animations: 'disabled' });
+        await toolbar.getByRole('button', { name: profile.cancel }).click();
+        await expect(toolbar).toHaveCount(0);
+      };
+      await checkToolbar('windowed');
+      if (profile.width === 320) {
+        await activateCanvasTool(page, 'Vollbild öffnen');
+        await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
+        await checkToolbar('fullscreen');
+        await activateCanvasTool(page, 'Vollbild schließen');
+      }
+    });
   }
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
-  await toolbar.getByRole('button', { name: 'Abbrechen' }).click();
-  await expect(toolbar).toHaveCount(0);
 });
