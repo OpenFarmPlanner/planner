@@ -8,6 +8,7 @@ interface AreaDragSession {
   raw: Point;
   targets: string[];
   preview: (bypass: boolean) => void;
+  cancel: () => void;
 }
 
 export interface DragSnapping {
@@ -22,6 +23,7 @@ export interface AreaDragOptions {
   neighbors: readonly RectViewModel[];
   snapping: DragSnapping;
   constrain: (point: Point) => Point;
+  acceptSnap?: (point: Point) => boolean;
   onGuides: (guides: GuideLine[]) => void;
   onPreview: (position: Point | null) => void;
   onDrop: (position: Point) => void;
@@ -36,13 +38,14 @@ function resolvePosition(options: AreaDragOptions, raw: Point, bypass: boolean, 
   const { area, neighbors, snapping, constrain } = options;
   const position = constrain(raw);
   if (!snapping.enabled || bypass) return { ...position, guides: [] };
-  return snapToNeighbors(area.id, position, area, neighbors, {
+  const snapped = snapToNeighbors(area.id, position, area, neighbors, {
     thresholdPx: snapping.thresholdPx,
     zoom: snapping.zoom,
     spacing: area.supportsMetricSpacing ? snapping.spacing : undefined,
     previousTargets,
     constrain,
   });
+  return options.acceptSnap?.(snapped) === false ? { ...position, guides: [] } : snapped;
 }
 
 const noOffset = { x: 0, y: 0 };
@@ -55,6 +58,11 @@ export function useAreaDrag() {
   const sessions = useRef<AreaDragSession | null>(null);
   return useMemo(() => ({
     preview: (bypass: boolean) => sessions.current?.preview(bypass),
+    cancel: () => {
+      const session = sessions.current;
+      sessions.current = null;
+      session?.cancel();
+    },
     move: (event: KonvaEventObject<Event>, options: AreaDragOptions): void => {
       const node = event.target;
       if (node !== event.currentTarget) return;
@@ -68,6 +76,11 @@ export function useAreaDrag() {
         node,
         raw: readPosition(node, offset),
         targets: previous?.node === node ? previous.targets : [],
+        cancel: () => {
+          writePosition(node, offset, options.area);
+          options.onGuides([]);
+          options.onPreview(null);
+        },
         preview: bypass => {
           const result = resolvePosition(options, session.raw, bypass, session.targets);
           writePosition(node, offset, result);

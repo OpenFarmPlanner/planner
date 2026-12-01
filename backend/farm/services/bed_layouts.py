@@ -54,7 +54,7 @@ def create_bed_layout(bed: Bed, placement: dict, *, user_name: str) -> BedLayout
     layout = BedLayout.objects.create(
         bed=bed, project=bed.project, location=bed.field.location, **placement,
     )
-    _record_layout_revision(layout, None, user_name=user_name)
+    record_layout_revision(layout, None, user_name=user_name)
     return layout
 
 
@@ -65,13 +65,13 @@ def create_field_layout(
     layout = FieldLayout.objects.create(
         field=parcel, project=parcel.project, location=parcel.location, **placement,
     )
-    _record_layout_revision(layout, None, user_name=user_name)
+    record_layout_revision(layout, None, user_name=user_name)
     location = parcel.location
     if boundary is not None and location.boundary_x is None and location.boundary_y is None:
         previous = _serialize_instance(location)
         location.boundary_x, location.boundary_y = boundary['x'], boundary['y']
         location.save(update_fields=['boundary_x', 'boundary_y', 'updated_at'])
-        _record_layout_revision(location, previous, user_name=user_name)
+        record_layout_revision(location, previous, user_name=user_name)
     return layout
 
 
@@ -85,7 +85,7 @@ def place_area_layout(area: Field | Bed, placement: dict, *, user_name: str) -> 
     layout, _ = model.objects.update_or_create(**owner, defaults={
         'location': location, 'project': area.project, **placement,
     })
-    _record_layout_revision(layout, previous, user_name=user_name)
+    record_layout_revision(layout, previous, user_name=user_name)
 
 
 def lock_layout_parcels(project_id: int, parcel_ids: set[int]) -> QuerySet[Field]:
@@ -101,7 +101,7 @@ def move_bed_layouts(layouts: QuerySet[BedLayout], location_id: int, *, user_nam
         previous = _serialize_instance(layout)
         layout.location_id = location_id
         layout.save(update_fields=['location', 'updated_at'])
-        _record_layout_revision(layout, previous, user_name=user_name)
+        record_layout_revision(layout, previous, user_name=user_name)
 
 
 def preserve_relocated_bed_layouts(location: Location, *, user_name: str) -> None:
@@ -161,7 +161,7 @@ def save_location_boundary(
     location.boundary_x = new_x
     location.boundary_y = new_y
     location.save(update_fields=['boundary_x', 'boundary_y', 'updated_at'])
-    _record_layout_revision(location, previous, user_name=user_name)
+    record_layout_revision(location, previous, user_name=user_name)
     return True
 
 
@@ -224,7 +224,7 @@ def save_location_layouts(
                 defaults=_layout_defaults(location, item),
             )
             layout.bed = bed
-            previous_beds[bed.pk], changed = _record_layout_revision(
+            previous_beds[bed.pk], changed = record_layout_revision(
                 layout, previous_beds.get(bed.pk), user_name=user_name
             )
             changed_count += changed
@@ -239,7 +239,7 @@ def save_location_layouts(
                 field=field_obj,
                 defaults=_layout_defaults(location, item),
             )
-            previous_fields[field_obj.pk], changed = _record_layout_revision(
+            previous_fields[field_obj.pk], changed = record_layout_revision(
                 layout, previous_fields.get(field_obj.pk), user_name=user_name
             )
             changed_count += changed
@@ -251,7 +251,7 @@ def save_location_layouts(
     )
 
 
-def _record_layout_revision(
+def record_layout_revision(
     layout: BedLayout | FieldLayout | Location, previous: dict | None, *, user_name: str,
 ) -> tuple[dict, bool]:
     snapshot = _serialize_instance(layout)

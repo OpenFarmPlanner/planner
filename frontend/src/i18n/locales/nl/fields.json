@@ -218,15 +218,16 @@
       "title_one": "{{count}} bed verplaatsen",
       "title_other": "{{count}} bedden verplaatsen",
       "hint": "Tik of Shift-klik op meer vlakken. Sleep of gebruik de pijltoetsen om ze allemaal te verplaatsen (10 cm, met Shift 1 m).",
-      "saved_one": "{{count}} bed verplaatst.",
-      "saved_other": "{{count}} bedden verplaatst.",
       "saveError": "De posities konden niet worden opgeslagen.",
+      "clear": "Selectie wissen",
+      "overlap": "Deze positie overlapt met een aangrenzend teeltgebied.",
+      "changed": "De teeltgebieden zijn gewijzigd. Controleer de bijgewerkte weergave en probeer het opnieuw.",
+      "busy": "Er wordt een andere wijziging opgeslagen in dit project. Probeer het opnieuw.",
+      "outside": "Houd de selectie binnen het bovenliggende gebied.",
       "parcels": {
         "label": "Percelen verplaatsen",
         "title_one": "{{count}} perceel verplaatsen",
-        "title_other": "{{count}} percelen verplaatsen",
-        "saved_one": "{{count}} perceel verplaatst.",
-        "saved_other": "{{count}} percelen verplaatst."
+        "title_other": "{{count}} percelen verplaatsen"
       },
       "start": "Meerdere verplaatsen"
     },
@@ -312,6 +313,7 @@
       "unmeasured": "Bedden zonder lengte en breedte kunnen alleen één voor één worden gedupliceerd."
     },
     "committedUndo": {
+      "redone": "Opgeslagen wijziging opnieuw uitgevoerd.",
       "undone": "Opgeslagen wijziging ongedaan gemaakt.",
       "alreadyUndone": "Deze wijziging is al ongedaan gemaakt.",
       "conflict": "De wijziging kan niet meer ongedaan worden gemaakt, omdat latere wijzigingen ervan afhangen.",

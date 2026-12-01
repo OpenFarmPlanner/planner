@@ -86,6 +86,7 @@ import type {
   FieldLayoutEntry,
   LocationLayoutsResponse,
   LocationLayoutsPayload,
+  GraphicAreaMovePayload,
   LocationBoundaryOrigin,
   CompanionImportPreview,
   CropImportApplyResult,
@@ -215,7 +216,8 @@ export const cropAPI = {
     http.get<ProjectRestorePreview>('/history/project/restore-preview/', { params: { history_id }, signal }),
   projectRestore: (history_id: number, preview_token?: string) =>
     http.post<{ detail: string }>('/history/project/restore/', { history_id, preview_token }),
-  revertBatch: (batch_id: number) => http.post<{ detail: string }>(`/history/batch/${batch_id}/revert/`, {}),
+  revertBatch: (batch_id: number) =>
+    http.post<{ detail: string; batch_id?: number }>(`/history/batch/${batch_id}/revert/`, {}),
   importUndoPreview: (batchId: number) => http.post<{
     created_count: number; updated_count: number;
     conflicts: Array<{ code: string; object_type: string; object_id: number; object_display_name?: string }>;
@@ -735,6 +737,8 @@ export const layoutAPI = {
   },
   saveByLocation: (locationId: number, payload: LocationLayoutsPayload) =>
     http.put<LocationLayoutsResponse>(`/locations/${locationId}/layouts/`, payload),
+  moveByLocation: (locationId: number, payload: GraphicAreaMovePayload) =>
+    http.patch<LocationLayoutsResponse & { batch_id: number }>(`/locations/${locationId}/layouts/`, payload),
 };
 
 

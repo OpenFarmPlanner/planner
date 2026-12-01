@@ -225,18 +225,17 @@
       "title_many": "Mover {{count}} bancales",
       "title_other": "Mover {{count}} bancales",
       "hint": "Toca o haz clic con Mayús en más superficies. Arrastra o usa las flechas para moverlas todas (10 cm, con Mayús 1 m).",
-      "saved_one": "{{count}} bancal movido.",
-      "saved_many": "{{count}} bancales movidos.",
-      "saved_other": "{{count}} bancales movidos.",
       "saveError": "No se pudieron guardar las posiciones.",
+      "clear": "Borrar selección",
+      "overlap": "Esta posición se superpone con una superficie de cultivo vecina.",
+      "changed": "Las superficies de cultivo han cambiado. Revisa el gráfico actualizado e inténtalo de nuevo.",
+      "busy": "Se está guardando otro cambio en este proyecto. Inténtalo de nuevo.",
+      "outside": "Mantén la selección dentro de la superficie que la contiene.",
       "parcels": {
         "label": "Mover parcelas",
         "title_one": "Mover {{count}} parcela",
         "title_many": "Mover {{count}} parcelas",
-        "title_other": "Mover {{count}} parcelas",
-        "saved_one": "{{count}} parcela movida.",
-        "saved_many": "{{count}} parcelas movidas.",
-        "saved_other": "{{count}} parcelas movidas."
+        "title_other": "Mover {{count}} parcelas"
       },
       "start": "Mover varias"
     },
@@ -322,6 +321,7 @@
       "unmeasured": "Los bancales sin largo y ancho solo se pueden duplicar de uno en uno."
     },
     "committedUndo": {
+      "redone": "Se ha rehecho el cambio guardado.",
       "undone": "Cambio guardado deshecho.",
       "alreadyUndone": "Este cambio ya se ha deshecho.",
       "conflict": "El cambio ya no se puede deshacer porque hay cambios posteriores que dependen de él.",

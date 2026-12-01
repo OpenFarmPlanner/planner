@@ -629,6 +629,7 @@
       "reverted": "Restored: {{what}}",
       "undo": "Undo this action",
       "cropLayoutChange": "Graphical planting layout changed",
+      "graphicAreaMove": "Growing areas moved in Graphic",
       "geometryChange": "Measurements of {{name}} changed",
       "areaRetirement": "{{name}} retired from season {{season}}",
       "areaRemoval": "{{name}} removed",

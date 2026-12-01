@@ -16,7 +16,7 @@ from farm.common.mixins import ProjectRevisionMixin, ProjectScopedMixin
 from farm.history import _current_actor_label, _serialize_instance, record_entity_revision
 from farm.history.project_restore import ensure_project_checkpoint
 from farm.history.records import internal_project_versions
-from farm.models import Bed, BedLayout, EntityRevision, Field, FieldLayout, Location, PlantingPlan
+from farm.models import Bed, BedLayout, EntityRevision, Field, Location, PlantingPlan
 from farm.planning.individual_planting import (
     lock_individual_parcel,
     lock_placement_parent,
@@ -43,6 +43,12 @@ from farm.services.field_duplication import (
     FieldNameTakenError,
     InvalidBedNameError,
     duplicate_field,
+)
+from farm.services.graphic_area_moves import (
+    GraphicAreaMoveSerializer,
+    GraphicAreaScene,
+    load_graphic_area_scene,
+    move_graphic_areas,
 )
 from farm.services.growing_area_geometry import (
     batched_initial_versions,
@@ -81,25 +87,32 @@ def creation_season(request):
 BULK_BED_UNDO_SALT = 'farm.bulk_bed_create.undo'
 BULK_BED_UNDO_HEADER = 'X-Bulk-Bed-Undo'
 
+def _layout_scene_payload(scene: GraphicAreaScene) -> dict:
+    return {
+        'bed_layouts': BedLayoutSerializer(scene.bed_layouts.values(), many=True).data,
+        'field_layouts': FieldLayoutSerializer(scene.field_layouts.values(), many=True).data,
+        'location_boundary': serialize_location_boundary(scene.location),
+        'move_revision': scene.revision,
+    }
+
+
 class BedLayoutByLocationView(APIView):
-    """GET/PUT bed and field layout entries for a given location."""
+    """List layouts, write legacy placements, or commit a checked Graphic move."""
 
     def get(self, request, location_id: int):
         active_project = get_active_project_or_400(request)
         location = get_object_or_404(Location, pk=location_id, project=active_project)
-        # Bed offsets are relative to their parcel and survive a parcel move.
-        bed_layouts = BedLayout.objects.filter(
-            project=active_project, bed__project=active_project,
-            bed__field__project=active_project, bed__field__location=location,
-        ).select_related('bed__field')
-        field_layouts = FieldLayout.objects.filter(location=location).select_related('field')
-        return Response(
-            {
-                'bed_layouts': BedLayoutSerializer(bed_layouts, many=True).data,
-                'field_layouts': FieldLayoutSerializer(field_layouts, many=True).data,
-                'location_boundary': serialize_location_boundary(location),
-            }
+        return Response(_layout_scene_payload(load_graphic_area_scene(location)))
+
+    def patch(self, request, location_id: int):
+        project = get_active_project_or_400(request)
+        payload = GraphicAreaMoveSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        scene, batch = move_graphic_areas(
+            project, location_id, payload.validated_data,
+            user=request.user, actor_label=_current_actor_label(request),
         )
+        return Response({**_layout_scene_payload(scene), 'batch_id': batch.pk})
 
     def put(self, request, location_id: int):
         active_project = get_active_project_or_400(request)

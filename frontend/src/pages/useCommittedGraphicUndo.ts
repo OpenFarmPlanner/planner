@@ -1,48 +1,66 @@
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import axios from 'axios';
 import { cropAPI } from '../api/api';
 
-export type CommittedUndoResult = 'undone' | 'alreadyUndone' | 'conflict' | 'failed' | 'busy';
+export type CommittedUndoResult = 'undone' | 'redone' | 'alreadyUndone' | 'conflict' | 'failed' | 'busy';
 
 const MAX_STEPS = 20;
+const ALREADY_REVERTED = new Set([
+  'individual_removal_undo_done', 'individual_placement_undo_done', 'crop_layout_undo_done', 'graphic_area_move_undo_done',
+]);
 
-/**
- * Ctrl/⌘+Z for changes Graphic has already saved (#1780): only the history batches whose
- * server-side undo is checked are offered, newest
- * first. Each is reverted through the same checked revert as its Undo snackbar, at most once.
- * Saved changes are never redone: replaying an old request could overwrite newer work.
- */
+interface CommittedHistory {
+  past: number[];
+  future: number[];
+}
+
+/** Saved moves are redone by reversing the server's checked inverse receipt. */
 export function useCommittedGraphicUndo(enabled: boolean) {
-  const [steps, setSteps] = useState<readonly number[]>([]);
+  const [history, setHistory] = useState<CommittedHistory>({ past: [], future: [] });
   const reverted = useRef(new Set<number>());
   const pending = useRef(false);
+  const scope = useRef(0);
 
-  const record = (batchId: number) => {
-    if (!enabled || reverted.current.has(batchId)) return;
-    setSteps(current => [...current.filter(id => id !== batchId), batchId].slice(-MAX_STEPS));
+  const record = (batchId: number, canReapply = false) => {
+    if ((!enabled && !canReapply) || reverted.current.has(batchId)) return;
+    setHistory(current => ({ past: [...current.past.filter(id => id !== batchId), batchId].slice(-MAX_STEPS), future: [] }));
   };
 
-  const revert = async (batchId: number): Promise<CommittedUndoResult> => {
+  const step = async (batchId: number, direction: 'undo' | 'redo'): Promise<CommittedUndoResult> => {
     if (reverted.current.has(batchId)) return 'alreadyUndone';
     if (pending.current) return 'busy';
     pending.current = true;
-    reverted.current.add(batchId);
+    const revision = scope.current;
     try {
-      await cropAPI.revertBatch(batchId);
-      setSteps(current => current.filter(id => id !== batchId));
-      return 'undone';
+      const { data } = await cropAPI.revertBatch(batchId);
+      if (revision !== scope.current) return 'busy';
+      reverted.current.add(batchId);
+      setHistory(current => {
+        if (direction === 'redo') return {
+          future: current.future.filter(id => id !== batchId),
+          past: data.batch_id === undefined ? current.past : [...current.past, data.batch_id].slice(-MAX_STEPS),
+        };
+        return {
+          past: current.past.filter(id => id !== batchId),
+          future: data.batch_id === undefined ? [] : [...current.future, data.batch_id].slice(-MAX_STEPS),
+        };
+      });
+      return direction === 'redo' ? 'redone' : 'undone';
     } catch (error) {
-      reverted.current.delete(batchId);
+      if (revision !== scope.current) return 'busy';
       const response = axios.isAxiosError(error) ? error.response : undefined;
       const code = response?.data?.code;
-      if (code === 'individual_removal_undo_done' || code === 'individual_placement_undo_done' || code === 'crop_layout_undo_done') {
+      if (ALREADY_REVERTED.has(code)) {
         reverted.current.add(batchId);
-        setSteps(current => current.filter(id => id !== batchId));
+        setHistory(current => ({
+          past: current.past.filter(id => id !== batchId), future: current.future.filter(id => id !== batchId),
+        }));
         return 'alreadyUndone';
       }
+      if (code === 'graphic_area_move_busy') return 'failed';
       if (response?.status === 409 || response?.status === 422) {
-        // A later edit blocks it; undoing older steps past it would be out of order.
-        setSteps([]);
+        // A later edit blocks it; stepping past it would be out of order.
+        setHistory({ past: [], future: [] });
         return 'conflict';
       }
       return 'failed';
@@ -51,7 +69,19 @@ export function useCommittedGraphicUndo(enabled: boolean) {
     }
   };
 
-  const undoLast = () => (steps.length ? revert(steps[steps.length - 1]) : null);
+  const last = (direction: 'undo' | 'redo') => {
+    const batch = (direction === 'undo' ? history.past : history.future).at(-1);
+    return batch === undefined ? null : step(batch, direction);
+  };
+  const reset = useCallback(() => {
+    scope.current += 1;
+    reverted.current.clear();
+    setHistory({ past: [], future: [] });
+  }, []);
 
-  return { canUndo: enabled && steps.length > 0, record, revert, undoLast, reset: () => setSteps([]) };
+  return {
+    canUndo: history.past.length > 0, canRedo: history.future.length > 0, record,
+    isPending: () => pending.current,
+    revert: (batchId: number) => step(batchId, 'undo'), undoLast: () => last('undo'), redoLast: () => last('redo'), reset,
+  };
 }

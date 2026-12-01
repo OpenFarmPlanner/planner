@@ -218,15 +218,16 @@
       "title_one": "{{count}} Beet verschieben",
       "title_other": "{{count}} Beete verschieben",
       "hint": "Weitere Flächen antippen oder mit Umschalt anklicken. Ziehen oder Pfeiltasten verschieben alle (10 cm, mit Umschalt 1 m).",
-      "saved_one": "{{count}} Beet verschoben.",
-      "saved_other": "{{count}} Beete verschoben.",
       "saveError": "Die Positionen konnten nicht gespeichert werden.",
+      "clear": "Auswahl aufheben",
+      "overlap": "Die Position überschneidet sich mit einer benachbarten Anbaufläche.",
+      "changed": "Die Anbauflächen wurden inzwischen geändert. Prüfe die aktualisierte Grafik und verschiebe die Auswahl erneut.",
+      "busy": "Im Projekt wird gerade eine andere Änderung gespeichert. Versuche es erneut.",
+      "outside": "Die Auswahl muss innerhalb ihrer Anbaufläche bleiben.",
       "parcels": {
         "label": "Parzellen verschieben",
         "title_one": "{{count}} Parzelle verschieben",
-        "title_other": "{{count}} Parzellen verschieben",
-        "saved_one": "{{count}} Parzelle verschoben.",
-        "saved_other": "{{count}} Parzellen verschoben."
+        "title_other": "{{count}} Parzellen verschieben"
       },
       "start": "Mehrere verschieben"
     },
@@ -312,6 +313,7 @@
       "unmeasured": "Beete ohne Länge und Breite lassen sich nur einzeln duplizieren."
     },
     "committedUndo": {
+      "redone": "Gespeicherte Änderung wiederholt.",
       "undone": "Gespeicherte Änderung rückgängig gemacht.",
       "alreadyUndone": "Diese Änderung wurde bereits rückgängig gemacht.",
       "conflict": "Die Änderung lässt sich nicht mehr rückgängig machen, weil danach weiter geändert wurde.",

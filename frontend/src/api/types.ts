@@ -1498,6 +1498,17 @@ export interface LocationLayoutsResponse {
   field_layouts: FieldLayoutEntry[];
   /** Null until the origin is saved; the boundary then starts at the plots' top-left corner. */
   location_boundary?: LocationBoundaryOrigin | null;
+  move_revision?: string;
+}
+
+export interface GraphicAreaMovePayload {
+  kind: 'field' | 'bed';
+  parent: number;
+  revision: string;
+  ids: number[];
+  inferred: { id: number; x: number; y: number }[];
+  dx: number;
+  dy: number;
 }
 
 export interface LocationLayoutsPayload {

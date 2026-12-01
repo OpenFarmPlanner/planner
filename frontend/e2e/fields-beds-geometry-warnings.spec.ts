@@ -446,7 +446,7 @@ for (const input of ['mouse', 'touch'] as const) {
   test.describe(`geometric checks with ${input}`, () => {
     test.use({ hasTouch: input === 'touch' });
 
-    test('warns about specific conflicts during drag and after saving the same geometry', async ({ page, request }, testInfo) => {
+    test('warns during a drag and rejects a new overlap without changing an advisory gap', async ({ page, request }, testInfo) => {
       await page.setViewportSize(input === 'touch' ? { width: 390, height: 844 } : { width: 1440, height: 900 });
       await loginWithDeterministicProject(page, request, `geometry-warnings-${input}`, { loginAsAdmin: true });
       const { bedId, fieldId, fullBedId, fullFieldId, path } = await seedGeometry(page);
@@ -497,16 +497,18 @@ for (const input of ['mouse', 'touch'] as const) {
       expect((await getField())?.world).toEqual(parcel.world);
       const readLayouts = () => apiRequest<{ bed_layouts: { bed: number; x: number }[] }>(page, 'GET', path);
       expect((await readLayouts()).bed_layouts.find(layout => layout.bed === bedId)?.x).toBe(52);
-      const saved = page.waitForResponse(response => response.url().endsWith(path) && response.request().method() === 'PUT');
+      const writes: string[] = [];
+      page.on('request', item => { if (item.url().endsWith(path) && item.method() !== 'GET') writes.push(item.method()); });
       if (touch) await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
       else await page.mouse.up();
-      expect((await saved).ok()).toBe(true);
-      expect((await readLayouts()).bed_layouts.find(layout => layout.bed === bedId)?.x).toBeLessThan(48);
-      await expect.poll(async () => (await getBed())?.issue).toBe('overlap');
+      await expect(page.getByRole('alert').filter({ hasText: 'Die Position überschneidet sich' })).toBeVisible();
+      expect((await readLayouts()).bed_layouts.find(layout => layout.bed === bedId)?.x).toBe(52);
+      await expect.poll(async () => (await getBed())?.issue).toBe('shortGap');
+      expect(writes).toEqual([]);
 
       if (input === 'touch') await review.tap();
       else await review.click();
-      await expect(warnings.getByText('Nordbeet überlappt Südbeet.')).toBeVisible();
+      await expect(warnings.getByText('Zwischen Nordbeet und Südbeet liegen 25 cm. Empfohlen sind 30 cm.')).toBeVisible();
       await warnings.getByRole('button', { name: 'Südbeet in der Grafik anzeigen' }).click();
       await expect(warnings).toHaveCount(0);
       await expect.poll(async () => {

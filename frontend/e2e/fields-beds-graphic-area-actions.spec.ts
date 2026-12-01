@@ -322,7 +322,7 @@ test('selects beds with Shift+drag outside Edit graphic for the area selection',
   await expect(page.locator(`[data-graphical-object-target="field:${field.id}"]`)).not.toHaveAttribute('aria-pressed', 'true');
 });
 
-test('moves several beds together with the arrow keys in Edit graphic and saves them at once', async ({ page, request }) => {
+test('coalesces keyboard repeats into one checked bed move with undo and redo', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, 'graphic-area-move-together', { loginAsAdmin: true });
   const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: LOCATION });
@@ -335,137 +335,164 @@ test('moves several beds together with the arrow keys in Edit graphic and saves 
       name, field: field.id, length_m: 5, width_m: 1.2,
     }));
   }
+  const route = `/locations/${location.id}/layouts/`;
+  const writes: unknown[] = [];
+  page.on('request', request => {
+    if (request.method() === 'PATCH' && request.url().endsWith(route)) writes.push(request.postDataJSON());
+  });
   await openGraphic(page, location.id);
   await toggleGraphicEdit(page);
-  const shiftClick = async (id: number) => {
+  const toolbar = page.getByRole('region', { name: 'Beete verschieben' });
+  for (const [index, { id }] of beds.slice(0, 2).entries()) {
     const point = await canvasInteractionPoint(page, `bed-rect-${id}`);
     await page.keyboard.down('Shift');
     await page.mouse.click(point.x, point.y);
     await page.keyboard.up('Shift');
-  };
-  const position = (id: number) => canvasInteractionPoint(page, `bed-rect-${id}`);
-  await shiftClick(beds[0].id);
-  await shiftClick(beds[1].id);
-  const toolbar = page.getByRole('region', { name: 'Beete verschieben' });
+    await expect(toolbar).toContainText(index === 0 ? '1 Beet verschieben' : '2 Beete verschieben');
+  }
+  await expect(toolbar.getByRole('button', { name: 'Speichern' })).toHaveCount(0);
+  await expect(toolbar.getByRole('button', { name: 'Abbrechen' })).toHaveCount(0);
+  const drawn = () => Promise.all(beds.map(bed => screenRect(page, `bed-rect-${bed.id}`, true)));
+  const before = await drawn();
+  const beforeLayouts = await apiRequest(page, 'GET', route);
+  expect(writes).toEqual([]);
+
+  await page.keyboard.down('ArrowDown');
+  await expect.poll(async () => (await drawn())[0].y - before[0].y).toBeGreaterThan(0.5);
+  await page.keyboard.press('Escape');
+  await page.keyboard.up('ArrowDown');
+  await expect.poll(drawn).toEqual(before);
+  expect(await apiRequest(page, 'GET', route)).toEqual(beforeLayouts);
+
+  for (let step = 0; step < 3; step++) await page.keyboard.down('ArrowDown');
+  const during = await drawn();
+  expect(during[0].y - before[0].y).toBeGreaterThan(1);
+  expect(during[0].y - before[0].y).toBeCloseTo(during[1].y - before[1].y, 4);
+  expect(during[2]).toEqual(before[2]);
+  expect(writes).toEqual([]);
+  const nextWrite = page.waitForResponse(response => response.url().endsWith(route) && response.request().method() === 'PATCH');
+  await page.keyboard.up('ArrowDown');
+  expect((await nextWrite).ok()).toBe(true);
+  await expect(toolbar.getByRole('button', { name: 'Rückgängig' })).toBeEnabled();
+  expect(writes).toEqual([expect.objectContaining({ kind: 'bed', ids: [beds[0].id, beds[1].id] })]);
   await expect(toolbar).toContainText('2 Beete verschieben');
-  await expect(toolbar.getByRole('button', { name: 'Speichern' })).toBeDisabled();
-  const before = [await position(beds[0].id), await position(beds[1].id), await position(beds[2].id)];
+  await expect.poll(drawn).toEqual(during);
 
-  for (let step = 0; step < 3; step += 1) await page.keyboard.press('ArrowRight');
-  await expect.poll(async () => (await position(beds[0].id)).x - before[0].x).toBeGreaterThan(1);
-  const after = [await position(beds[0].id), await position(beds[1].id), await position(beds[2].id)];
-  // One common delta: relative offsets stay, the unselected bed stays.
-  expect(Math.abs((after[0].x - before[0].x) - (after[1].x - before[1].x))).toBeLessThan(0.5);
-  expect(Math.abs(after[0].y - before[0].y)).toBeLessThan(0.5);
-  expect(Math.abs(after[2].x - before[2].x)).toBeLessThan(0.5);
-
-  // Dragging one selected bed moves the whole selection by the same delta.
-  // Unrounded drawn positions: the pointer targets are rounded to whole pixels.
-  const drawn = () => Promise.all(beds.map(bed => screenRect(page, `bed-rect-${bed.id}`)));
-  // Ctrl/⌘+Z undoes one arrow step, Ctrl/⌘+Shift+Z and the toolbar redo it (#1780).
-  const stepped = (await drawn())[0].x;
   await page.keyboard.press('ControlOrMeta+Z');
-  await expect.poll(async () => (await drawn())[0].x).toBeLessThan(stepped - 0.5);
-  const undone = (await drawn())[0].x;
-  await page.keyboard.press('ControlOrMeta+Shift+Z');
-  await expect.poll(async () => Math.abs((await drawn())[0].x - stepped)).toBeLessThan(0.5);
-  await toolbar.getByRole('button', { name: 'Rückgängig' }).click();
-  await expect.poll(async () => Math.abs((await drawn())[0].x - undone)).toBeLessThan(0.5);
+  await expect.poll(drawn).toEqual(before);
   await toolbar.getByRole('button', { name: 'Wiederholen' }).click();
-  await expect.poll(async () => Math.abs((await drawn())[0].x - stepped)).toBeLessThan(0.5);
-  await expect(toolbar.getByRole('button', { name: 'Wiederholen' })).toBeDisabled();
-  const beforeDrag = await drawn();
-  const grip = await position(beds[0].id);
-  await page.mouse.move(grip.x, grip.y);
-  await page.mouse.down();
-  await page.mouse.move(grip.x, grip.y + 40, { steps: 6 });
-  await page.mouse.up();
-  const dragged = await drawn();
-  expect(dragged[0].y - beforeDrag[0].y).toBeGreaterThan(10);
-  expect(Math.abs((dragged[0].y - beforeDrag[0].y) - (dragged[1].y - beforeDrag[1].y))).toBeLessThan(0.5);
-  expect(Math.abs(dragged[2].y - beforeDrag[2].y)).toBeLessThan(0.5);
-
-  const saved = page.waitForResponse(response => response.url().endsWith(`/locations/${location.id}/layouts/`)
-    && response.request().method() === 'PUT');
-  await toolbar.getByRole('button', { name: 'Speichern' }).click();
-  const body = (await saved).request().postDataJSON() as { bed_layouts: { bed: number }[] };
-  expect(body.bed_layouts.map(entry => entry.bed).sort()).toEqual([beds[0].id, beds[1].id].sort());
-  await expect(page.getByText('2 Beete verschoben.')).toBeVisible();
-  await expect(toolbar).toHaveCount(0);
-
-  // Escape drops a draft without writing anything.
-  const third = await position(beds[2].id);
-  await shiftClick(beds[2].id);
-  await page.keyboard.press('ArrowLeft');
-  await expect.poll(async () => Math.abs((await position(beds[2].id)).x - third.x)).toBeGreaterThan(1);
-  await page.keyboard.press('Escape');
-  await expect(toolbar).toHaveCount(0);
-  await expect.poll(async () => Math.abs((await position(beds[2].id)).x - third.x)).toBeLessThan(0.5);
-
-  // A plain click while the draft has moved keeps the draft and its toolbar.
-  await shiftClick(beds[2].id);
-  await page.keyboard.press('ArrowLeft');
-  await expect(toolbar.getByRole('button', { name: 'Speichern' })).toBeEnabled();
-  const other = await position(beds[0].id);
-  await page.mouse.click(other.x, other.y);
-  await expect(toolbar).toContainText('1 Beet verschieben');
-  await expect(toolbar.getByRole('button', { name: 'Speichern' })).toBeEnabled();
-  await page.keyboard.press('Escape');
-  await expect(toolbar).toHaveCount(0);
+  await expect.poll(drawn).toEqual(during);
+  const persisted = await apiRequest(page, 'GET', route);
+  await page.reload();
+  await canvasInteractionPoint(page, `bed-rect-${beds[0].id}`);
+  expect(await apiRequest(page, 'GET', route)).toEqual(persisted);
 });
 
-test('moves several parcels together in Edit graphic and saves them at once', async ({ page, request }) => {
+test('saves a parcel group on release, retains its pending preview and rejects a stale move', async ({ page, request }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, 'graphic-area-move-parcels', { loginAsAdmin: true });
-  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: LOCATION });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', {
+    name: LOCATION, width_m: 40, length_m: 30, parcel_path_spacing_cm: 75, snap_to_path_spacing: true,
+  });
   const parcels = [];
   for (const name of ['Parzelle West', 'Parzelle Ost', 'Parzelle Rand']) {
     parcels.push(await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
-      name, location: location.id, length_m: 10, width_m: 6,
+      name, location: location.id, length_m: 4, width_m: 4,
     }));
   }
+  const path = `/locations/${location.id}/layouts/`;
+  await apiRequest(page, 'PUT', path, {
+    bed_layouts: [], location_boundary: { x: 0, y: 0 },
+    field_layouts: parcels.map((parcel, index) => ({ field: parcel.id, x: 120 + 125 * index, y: 160 })),
+  });
+  let release!: () => void;
+  const pendingWrite = new Promise<void>(resolve => { release = resolve; });
+  let writes = 0;
+  await page.route(url => url.pathname.endsWith(path), async route => {
+    if (route.request().method() === 'PATCH') {
+      writes += 1;
+      if (writes === 1) await pendingWrite;
+    }
+    await route.continue();
+  });
   await openGraphic(page, location.id);
   await toggleGraphicEdit(page);
-  const position = (id: number) => canvasInteractionPoint(page, `field-rect-${id}`);
-  const shiftClick = async (id: number) => {
-    const point = await position(id);
+  for (const { id } of parcels.slice(0, 2)) {
+    const target = await canvasInteractionPoint(page, `field-rect-${id}`);
     await page.keyboard.down('Shift');
-    await page.mouse.click(point.x, point.y);
+    await page.mouse.click(target.x, target.y);
     await page.keyboard.up('Shift');
-  };
-  await shiftClick(parcels[0].id);
-  await shiftClick(parcels[1].id);
+  }
   const toolbar = page.getByRole('region', { name: 'Parzellen verschieben' });
   await expect(toolbar).toContainText('2 Parzellen verschieben');
-  const before = [await position(parcels[0].id), await position(parcels[1].id), await position(parcels[2].id)];
+  await expect(toolbar.getByRole('button', { name: 'Speichern' })).toHaveCount(0);
+  const drawn = () => Promise.all(parcels.map(parcel => screenRect(page, `field-rect-${parcel.id}`)));
+  const before = await drawn();
+  const startDrag = async (dx: number, dy = 0, id = parcels[0].id) => {
+    const target = await canvasInteractionPoint(page, `field-rect-${id}`);
+    await page.mouse.move(target.x, target.y);
+    await page.mouse.down();
+    await page.mouse.move(target.x + dx, target.y + dy, { steps: 6 });
+  };
+  // The scene starts a quarter turn from the stored frame. Move the second plot
+  // towards the stationary third plot to land near the configured path gap.
+  const gap = before[2].y - before[1].y - before[1].height;
+  await startDrag(0, Math.sign(gap) * (Math.abs(gap) - before[1].height * 0.75 / 4 + 2), parcels[1].id);
+  await expect.poll(() => page.evaluate(() => {
+    const stage = (window as unknown as { Konva: { stages: import('konva/lib/Stage').Stage[] } }).Konva.stages
+      .find(item => item.container()?.isConnected);
+    return stage?.find('Text').flatMap(node => node.getAttr('data-testid') === 'graphical-snap-gap' ? [node.getAttr('text')] : []);
+  })).toContain('75 cm');
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await expect.poll(drawn).toEqual(before);
+  expect(writes).toBe(0);
 
-  await page.keyboard.press('Shift+ArrowDown');
-  await expect.poll(async () => (await position(parcels[0].id)).y - before[0].y).toBeGreaterThan(1);
-  const after = [await position(parcels[0].id), await position(parcels[1].id), await position(parcels[2].id)];
-  expect(Math.abs((after[0].y - before[0].y) - (after[1].y - before[1].y))).toBeLessThan(0.5);
-  expect(Math.abs(after[2].y - before[2].y)).toBeLessThan(0.5);
+  await startDrag(38);
+  const preview = await drawn();
+  expect(preview[0].x - before[0].x).toBeGreaterThan(10);
+  expect(preview[0].x - before[0].x).toBeCloseTo(preview[1].x - before[1].x, 4);
+  expect(preview[2]).toEqual(before[2]);
+  expect(writes).toBe(0);
+  await page.screenshot({ path: testInfo.outputPath('group-move-preview.png'), animations: 'disabled' });
+  const saved = page.waitForResponse(response => response.url().endsWith(path) && response.request().method() === 'PATCH');
+  await page.mouse.up();
+  await expect.poll(() => writes).toBe(1);
+  expect(await drawn()).toEqual(preview);
+  release();
+  const response = await saved;
+  expect(response.ok()).toBe(true);
+  expect(response.request().postDataJSON()).toMatchObject({ kind: 'field', ids: [parcels[0].id, parcels[1].id] });
+  await expect(toolbar.getByRole('button', { name: 'Rückgängig' })).toBeEnabled();
+  await expect.poll(drawn).toEqual(preview);
 
-  const saved = page.waitForResponse(response => response.url().endsWith(`/locations/${location.id}/layouts/`)
-    && response.request().method() === 'PUT');
-  await toolbar.getByRole('button', { name: 'Speichern' }).click();
-  const body = (await saved).request().postDataJSON() as { field_layouts: { field: number }[]; bed_layouts: unknown[] };
-  expect(body.field_layouts.map(entry => entry.field).sort()).toEqual([parcels[0].id, parcels[1].id].sort());
-  expect(body.bed_layouts).toEqual([]);
-  await expect(page.getByText('2 Parzellen verschoben.')).toBeVisible();
-  await expect(toolbar).toHaveCount(0);
+  await apiRequest(page, 'PATCH', `/fields/${parcels[2].id}/`, { name: 'Umbenannte Parzelle' });
+  const persisted = await apiRequest(page, 'GET', path);
+  await startDrag(-20);
+  const stale = page.waitForResponse(item => item.url().endsWith(path) && item.request().method() === 'PATCH');
+  await page.mouse.up();
+  expect((await stale).status()).toBe(409);
+  await expect(page.getByRole('region', { name: `Standort: ${LOCATION}` }).getByRole('alert'))
+    .toContainText('Die Anbauflächen wurden inzwischen geändert.');
+  expect(await apiRequest(page, 'GET', path)).toEqual(persisted);
+  await expect.poll(async () => (await drawn()).map(rect => rect.x)).toEqual(preview.map(rect => rect.x));
 });
 
 /** The drawn rectangle of a canvas node in page coordinates. */
-async function screenRect(page: Page, testId: string) {
-  return page.evaluate(id => {
+async function screenRect(page: Page, testId: string, world = false) {
+  return page.evaluate(({ id, world }) => {
     const stage = (window as unknown as { Konva?: { stages: import('konva/lib/Stage').Stage[] } }).Konva?.stages
       .find(item => item.container()?.isConnected);
     const node = stage?.findOne((item: { getAttr: (name: string) => unknown }) => item.getAttr('data-testid') === id);
     if (!stage || !node) throw new Error(`No canvas node ${id}`);
-    const rect = node.getClientRect();
+    const rect = node.getClientRect(world ? { relativeTo: stage } : undefined);
+    if (world) return {
+      x: Number(rect.x.toFixed(6)), y: Number(rect.y.toFixed(6)),
+      width: Number(rect.width.toFixed(6)), height: Number(rect.height.toFixed(6)),
+    };
     const container = stage.container().getBoundingClientRect();
     return { x: container.x + rect.x, y: container.y + rect.y, width: rect.width, height: rect.height };
-  }, testId);
+  }, { id: testId, world });
 }
 
 test('selects beds or whole parcels with a selection box in Edit graphic', async ({ page, request }) => {
@@ -551,7 +578,7 @@ test.describe('moving several areas on touch', () => {
     await expect(toolbar).toContainText('2 Beete verschieben');
     await tap(beds[1].id);
     await expect(toolbar).toContainText('1 Beet verschieben');
-    await toolbar.getByRole('button', { name: 'Abbrechen' }).tap();
+    await toolbar.getByRole('button', { name: 'Auswahl aufheben' }).tap();
     await expect(toolbar).toHaveCount(0);
   });
 });

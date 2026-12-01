@@ -30,10 +30,11 @@ export interface AreaMeasurements {
  * (#1636), replace what the inputs show; a typed value that does not parse
  * stays visible and reports null.
  */
-export function MeasurementFields({ lengthM, widthM, autoFocus = false, compact = false, lengthInputRef, onChange }: {
+export function MeasurementFields({ lengthM, widthM, autoFocus = false, compact = false, disabled = false, lengthInputRef, onChange }: {
   lengthM: number | null;
   widthM: number | null;
   autoFocus?: boolean;
+  disabled?: boolean;
   lengthInputRef?: Ref<HTMLInputElement>;
   /** Narrow inputs for a toolbar row. */
   compact?: boolean;
@@ -58,11 +59,11 @@ export function MeasurementFields({ lengthM, widthM, autoFocus = false, compact 
   return (
     <>
       <Stack direction="row" spacing={1} sx={{ maxWidth: '100%' }}>
-        <TextField size="small" required autoFocus={autoFocus} inputRef={lengthInputRef}
+        <TextField size="small" required disabled={disabled} autoFocus={autoFocus} inputRef={lengthInputRef}
           label={t('hierarchy:columns.length')} value={length}
           slotProps={{ htmlInput: { inputMode: 'decimal' } }} sx={{ minWidth: 0, width: compact ? 112 : undefined }}
           onChange={event => { setLength(event.target.value); onChange(parse(event.target.value), parsedWidth); }} />
-        <TextField size="small" required label={t('hierarchy:columns.width')} value={width}
+        <TextField size="small" required disabled={disabled} label={t('hierarchy:columns.width')} value={width}
           slotProps={{ htmlInput: { inputMode: 'decimal' } }} sx={{ minWidth: 0, width: compact ? 112 : undefined }}
           onChange={event => { setWidth(event.target.value); onChange(parsedLength, parse(event.target.value)); }} />
       </Stack>
@@ -208,7 +209,7 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
         )}
         {onMoveSeveral && unchanged && (
           <AppTooltip title={moveSeveralLabel}>
-            <Button onClick={onMoveSeveral} aria-label={moveSeveralLabel}
+            <Button onClick={onMoveSeveral} disabled={saving} aria-label={moveSeveralLabel}
               sx={{ minHeight: 44, minWidth: { xs: 44, sm: 64 }, px: { xs: 0, sm: 2 } }}>
               <OpenWithIcon sx={{ display: { xs: 'block', sm: 'none' } }} fontSize="small" />
               <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>{moveSeveralLabel}</Box>
@@ -227,7 +228,7 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
           if (canSave) onSave();
         }}>
         <MeasurementFields lengthM={values.lengthM} widthM={values.widthM} lengthInputRef={lengthInput}
-          compact onChange={onChange} />
+          compact disabled={saving} onChange={onChange} />
       </Stack>
     </GraphicalContextToolbar>
   );
