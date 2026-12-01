@@ -96,3 +96,62 @@ class TestGrowingAreaGeometryVersionMigration(MigrationTestBase):
         contradictory = beds.get(pk=self.contradictory_bed.pk)
         assert contradictory.area_sqm == Decimal('9.0')
         assert (contradictory.length_m, contradictory.width_m) == (4, 1)
+
+
+@pytest.mark.django_db(transaction=True)
+class TestSupersededGeometrySetupMigration(MigrationTestBase):
+    migrate_from: ClassVar = [('farm', '0183_graphic_position_lock')]
+    migrate_to: ClassVar = [('farm', '0184_preserve_superseded_geometry_setup')]
+
+    @classmethod
+    def seed_before_migration(cls, apps: Apps) -> None:
+        cls.project = apps.get_model('farm', 'Project').objects.create(
+            name='Older geometry', slug='older-geometry',
+        )
+        location = apps.get_model('farm', 'Location').objects.create(
+            project=cls.project, name='Farm',
+        )
+        parcel = apps.get_model('farm', 'Field').objects.create(
+            project=cls.project, location=location, name='Parcel',
+        )
+        cls.initial = []
+        for name, origin, observed in (
+            ('Setup', 'new_area', date(2026, 10, 1)),
+            ('Observation', 'legacy_observation', date(2026, 11, 6)),
+        ):
+            bed = apps.get_model('farm', 'Bed').objects.create(
+                project=cls.project, field=parcel, name=name,
+            )
+            cls.initial.append(apps.get_model('farm', 'GrowingAreaGeometryVersion').objects.create(
+                project=cls.project, bed=bed, parent_field=parcel, effective_from=observed,
+                origin=origin, length_m=4, width_m=2, confirmed_area_sqm=Decimal('8'),
+                measurement_basis='dimensions',
+            ))
+
+    def test_rollback_preserves_the_applicable_timeline_and_reupgrade_restores_the_evidence(self):
+        versions = self.new_apps.get_model('farm', 'GrowingAreaGeometryVersion').objects
+        setup_ids = [setup.pk for setup in self.initial]
+        versions.filter(pk__in=setup_ids).update(superseded=True)
+        evidence = list(versions.filter(pk__in=setup_ids).order_by('pk').values())
+        retired_ids = []
+        for setup in self.initial:
+            retired = versions.create(
+                project_id=self.project.pk, bed_id=setup.bed_id,
+                parent_field_id=setup.parent_field_id, effective_from=date(2026, 10, 1),
+                state='retired', origin='retirement', length_m=4, width_m=2,
+                confirmed_area_sqm=Decimal('8'), measurement_basis='dimensions',
+            )
+            retired_ids.append(retired.pk)
+
+        old_apps = self.migrate_to_state(self.migrate_from)
+        old_versions = old_apps.get_model('farm', 'GrowingAreaGeometryVersion').objects
+        old_timeline = old_versions.filter(project_id=self.project.pk).order_by('pk')
+        assert list(old_timeline.values_list('pk', flat=True)) == retired_ids
+        assert set(old_timeline.values_list('state', flat=True)) == {'retired'}
+
+        new_apps = self.migrate_to_state(self.migrate_to)
+        new_versions = new_apps.get_model('farm', 'GrowingAreaGeometryVersion').objects
+        restored = new_versions.filter(pk__in=setup_ids).order_by('pk')
+        applicable = new_versions.filter(pk__in=retired_ids, state='retired', superseded=False)
+        assert list(restored.values()) == evidence
+        assert applicable.count() == 2

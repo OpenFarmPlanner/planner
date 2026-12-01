@@ -596,9 +596,8 @@ def _recorded_use_after(project: Project, kind: AreaKind, area_id: int, start: d
     return Task.objects.filter(
         tasks, project=project, status__in=('in_progress', 'completed'), deleted_at__isnull=True,
     ).filter(
-        Q(due_date__gte=start)
+        Q(updated_at__date__gte=start) | Q(due_date__gte=start)
         | Q(due_date__isnull=True, season__end_date__gte=start)
-        | Q(due_date__isnull=True, season__isnull=True, updated_at__date__gte=start),
     ).exists()
 
 

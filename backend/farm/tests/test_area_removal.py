@@ -251,10 +251,14 @@ class RemovalChronologyTest(AreaRemovalTestCase):
         self.assertEqual(HarvestAllocation.objects.get(harvest=harvest).planting_plan_id, plan.pk)
 
     def test_a_completed_parcel_task_also_protects_the_season(self):
-        Task.objects.create(
+        task = Task.objects.create(
             project=self.project, field=self.field, title='Hoeing completed',
-            season=self.this_season, due_date=date.today(), status='completed',
+            due_date=self.this_season.start_date - timedelta(days=1), status='pending',
         )
+        before = self.preview('field', [self.field.pk], self.this_season)
+        self.assertTrue(before.data['can_confirm'], before.data)
+        task.status = 'completed'
+        task.save(update_fields=['status', 'updated_at'])
         preview = self.preview('field', [self.field.pk], self.this_season)
         self.assertEqual(self.codes(preview), ['geometry_retirement_recorded_use'])
         self.assertEqual(preview.data['suggested_season']['id'], self.next_season.pk)
