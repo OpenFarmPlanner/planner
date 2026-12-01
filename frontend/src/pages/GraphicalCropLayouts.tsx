@@ -26,7 +26,7 @@ const snap = (value: number) => Number((Math.round(value / SNAP_M) * SNAP_M).toF
  * object key, so a drag moves the layout instead of panning the canvas, and
  * report the rectangle in bed metres, inside the bed and on a 1 cm grid.
  */
-function CropLayoutHandles({ region, surface, size, rotation, coarse, onDraft }: {
+function CropLayoutHandles({ region, surface, size, rotation, coarse, onDraft, onGesture }: {
   region: Surface;
   surface: Surface;
   size: { width: number; height: number };
@@ -34,6 +34,8 @@ function CropLayoutHandles({ region, surface, size, rotation, coarse, onDraft }:
   /** Larger handles for touch. */
   coarse: boolean;
   onDraft: (rect: LayoutRect) => void;
+  /** A drag or resize starts or ends, so it can count as one undo step (#1780). */
+  onGesture?: (phase: 'start' | 'end') => void;
 }) {
   const theme = useTheme();
   const proxy = useRef<Konva.Rect | null>(null);
@@ -63,13 +65,15 @@ function CropLayoutHandles({ region, surface, size, rotation, coarse, onDraft }:
   };
   return <>
     <Rect ref={proxy} {...region} fill="transparent" draggable data-testid="crop-layout-drag-proxy"
-      onDragMove={report} onDragEnd={report} />
+      onDragStart={() => onGesture?.('start')} onDragMove={report}
+      onDragEnd={() => { report(); onGesture?.('end'); }} />
     <Transformer ref={transformer} rotateEnabled={false} flipEnabled={false} keepRatio={false} ignoreStroke
       anchorSize={coarse ? 22 : 11} anchorCornerRadius={2}
       borderStroke={theme.palette.primary.main} anchorStroke={theme.palette.primary.main}
       anchorFill={theme.palette.background.paper}
       boundBoxFunc={(oldBox, newBox) => (newBox.width < 4 || newBox.height < 4 ? oldBox : newBox)}
-      onTransform={report} onTransformEnd={report} />
+      onTransformStart={() => onGesture?.('start')} onTransform={report}
+      onTransformEnd={() => { report(); onGesture?.('end'); }} />
   </>;
 }
 
@@ -82,7 +86,7 @@ function CropLayoutHandles({ region, surface, size, rotation, coarse, onDraft }:
  * open it for editing; the edited one draws its draft.
  */
 export function GraphicalCropLayouts({
-  entries, bed, surface, rotation, detailed, scale, selected, objectKey, onDraft, coarse = false,
+  entries, bed, surface, rotation, detailed, scale, selected, objectKey, onDraft, onGesture, coarse = false,
 }: {
   entries: readonly CropLayoutEntry[];
   bed: PlacementDimensions;
@@ -96,6 +100,7 @@ export function GraphicalCropLayouts({
   objectKey?: string;
   /** Lets the edited layout be dragged and resized on the canvas. */
   onDraft?: (rect: LayoutRect) => void;
+  onGesture?: (phase: 'start' | 'end') => void;
   coarse?: boolean;
 }) {
   const theme = useTheme();
@@ -133,7 +138,7 @@ export function GraphicalCropLayouts({
         })}
         {isSelected && onDraft && (
           <CropLayoutHandles region={region} surface={surface} size={size} rotation={rotation}
-            coarse={coarse} onDraft={onDraft} />
+            coarse={coarse} onDraft={onDraft} onGesture={onGesture} />
         )}
       </Group>
     );

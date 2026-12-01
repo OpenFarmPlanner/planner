@@ -187,6 +187,13 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   // Whole centimetres, never floating-point noise.
   await expect(offset).toHaveValue(/^\d+(,\d{1,2})?$/);
   await expect(toolbar).toBeVisible();
+  // The whole drag is one undo step; the typed length before it is the next (#1780).
+  const dragged = await offset.inputValue();
+  await toolbar.getByRole('button', { name: 'Rückgängig' }).click();
+  await expect(offset).toHaveValue('0');
+  await expect(toolbar.getByRole('textbox', { name: 'Länge (m)' })).toHaveValue('1,5');
+  await toolbar.getByRole('button', { name: 'Wiederholen' }).click();
+  await expect(offset).toHaveValue(dragged);
   await toolbar.getByRole('textbox', { name: 'Abstand längs (m)' }).fill('2');
   await expect(toolbar.getByText('Die Anordnung muss im Beet liegen.')).toBeVisible();
   await expect(toolbar.getByRole('button', { name: 'Speichern' })).toBeDisabled();
