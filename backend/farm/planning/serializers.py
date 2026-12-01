@@ -147,6 +147,34 @@ class PlantLayoutSerializer(serializers.Serializer):
         return attrs
 
 
+class CropLayoutAllocationSerializer(serializers.Serializer):
+    area_sqm = serializers.DecimalField(max_digits=10, decimal_places=2, allow_null=True)
+    row_count = serializers.IntegerField(allow_null=True)
+    row_metres = serializers.DecimalField(max_digits=14, decimal_places=3, allow_null=True)
+    plants = serializers.IntegerField(allow_null=True)
+
+
+class CropLayoutPlacementSerializer(serializers.Serializer):
+    layout = PlantLayoutSerializer(allow_null=True)
+    in_row_spacing_m = serializers.DecimalField(
+        max_digits=6, decimal_places=3, min_value=Decimal('0.001'), required=False,
+    )
+    row_spacing_m = serializers.DecimalField(
+        max_digits=6, decimal_places=3, min_value=Decimal('0.001'), required=False,
+    )
+    expected_updated_at = serializers.DateTimeField()
+    confirmed_allocation = CropLayoutAllocationSerializer(required=False)
+
+    def validate(self, attrs):
+        if attrs.keys() & {'in_row_spacing_m', 'row_spacing_m'} and (
+            attrs.get('layout') or {}
+        ).get('kind') != LAYOUT_ROWS:
+            raise serializers.ValidationError({
+                'layout': 'Spacing applies to a graphical rows layout.',
+            })
+        return attrs
+
+
 class PlantingPlanSerializer(serializers.ModelSerializer):
     # allow_null=True lets DRF's dotted-source lookup gracefully return None
     # instead of raising when `crop` itself is null (draft plans without
@@ -194,9 +222,12 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
     )
     layout_spacing = serializers.SerializerMethodField(
         help_text=(
-            'Effective in-row and between-row spacing in metres of a rows layout '
-            '(in_row_m, row_m), for drawing its rows; null otherwise.'
+            'Effective in-row and between-row spacing in metres of a numeric row plan '
+            'or rows layout (in_row_m, row_m); null otherwise.'
         ),
+    )
+    layout_location_id = serializers.SerializerMethodField(
+        help_text='Location of a measured bed eligible for graphical crop layout editing.',
     )
     harvest_date = serializers.SerializerMethodField(read_only=True)
     harvest_end_date = serializers.SerializerMethodField(read_only=True)
@@ -591,12 +622,29 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         return compute_plan_plant_count(obj, self._general_crop_index(obj)).count
 
     def get_layout_spacing(self, obj: PlantingPlan) -> dict[str, float] | None:
-        if (obj.layout or {}).get('kind') != LAYOUT_ROWS:
+        if not obj.row_count and (obj.layout or {}).get('kind') != LAYOUT_ROWS:
             return None
         index = self._general_crop_index(obj) if obj.crop_id else None
         in_row = effective_in_row_spacing_m(obj, index)
         between = effective_row_spacing_m(obj, index)
         return {'in_row_m': float(in_row), 'row_m': float(between)} if in_row and between else None
+
+    def get_layout_location_id(self, obj: PlantingPlan) -> int | None:
+        bed, season = obj.bed, obj.season
+        if (obj.is_individual or not obj.crop_id or obj.crop.deleted_at is not None
+                or not bed or (bed.width_m or 0) < 0.01 or (bed.length_m or 0) < 0.01
+                or not season or season.deleted_at is not None
+                or season.end_date < timezone.localdate()):
+            return None
+        return bed.field.location_id
+
+    def crop_layout_allocation(self, plan: PlantingPlan) -> dict:
+        return {
+            'area_sqm': plan.area_usage_sqm,
+            'row_count': plan.row_count,
+            'row_metres': planned_row_metres(plan),
+            'plants': self.get_plants_count(plan),
+        }
 
     def get_plant_count_method(self, obj: PlantingPlan) -> str:
         return plant_count_method(obj)

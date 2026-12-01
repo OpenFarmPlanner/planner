@@ -15,6 +15,7 @@ from config.responses import api_error_response
 from farm.crops.serializers import CropSerializer
 from farm.crops.views.bulk_deletion import bulk_crop_deletion_error
 from farm.models import BatchOperation, Crop, EntityRevision
+from farm.planning.crop_layout_writes import undo_crop_layout
 from farm.planning.individual_placement_undo import undo_individual_placement
 from farm.planning.individual_removal import undo_individual_removal
 from farm.project_context import get_active_project_or_400, require_project_admin
@@ -131,6 +132,7 @@ class ProjectHistoryListView(APIView):
                 }
                 if batch.operation_type in (
                     BatchOperation.TYPE_CROP_BULK_DELETE, BatchOperation.TYPE_INDIVIDUAL_REMOVAL,
+                    BatchOperation.TYPE_CROP_LAYOUT_CHANGE,
                 ) or '_placement_undo' in batch.context:
                     group["batch_context"]["is_reverted"] = batch.reverted_at is not None
                 groups_by_batch[batch.id] = group
@@ -236,6 +238,7 @@ _CHECKED_UNDO = {
     BatchOperation.TYPE_GEOMETRY_CHANGE: undo_geometry_change,
     BatchOperation.TYPE_AREA_REMOVAL: undo_area_removal,
     BatchOperation.TYPE_INDIVIDUAL_REMOVAL: undo_individual_removal,
+    BatchOperation.TYPE_CROP_LAYOUT_CHANGE: undo_crop_layout,
 }
 
 
@@ -245,9 +248,10 @@ def _revert_other_batch(project, batch: BatchOperation, *, user_name: str) -> No
         and batch.context.get('reverted_batch_id')
         and batch.context.get('reverted_operation_type') in {
             BatchOperation.TYPE_INDIVIDUAL_REMOVAL, BatchOperation.TYPE_INDIVIDUAL_PLACEMENT,
+            BatchOperation.TYPE_CROP_LAYOUT_CHANGE,
         }
     ):
-        raise BatchRevertError("individual placement undo cannot be reapplied")
+        raise BatchRevertError("this checked undo cannot be reapplied")
     if (
         batch.operation_type == BatchOperation.TYPE_INDIVIDUAL_PLACEMENT
         and '_placement_undo' in batch.context

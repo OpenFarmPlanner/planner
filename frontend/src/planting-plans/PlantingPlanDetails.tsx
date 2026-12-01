@@ -14,6 +14,7 @@ import { DetailPageActions } from '../components/layout/DetailPageActions';
 import { DetailSection } from '../components/layout/DetailPrimitives';
 import { detailHeaderRowSx, detailHeaderTitleColumnSx, detailHeaderTitleTextSx } from '../components/layout/detailHeaderStyles';
 import LoadRetryButton from '../components/LoadRetryButton';
+import { DELETE_UNDO_DURATION_MS } from '../components/data-grid/DeleteUndoSnackbar';
 import { SiteSuitabilityHints } from '../components/planting-plans/rotation/SiteSuitabilityHints';
 import ProjectRequiredState from '../components/project/ProjectRequiredState';
 import { formatCropDisplayName } from '../crops/cropDisplay';
@@ -23,6 +24,10 @@ import { useProjectRequirement } from '../hooks/useProjectRequirement';
 import { useTranslation } from '../i18n';
 import { isIndividualPlacement, planPlacementParent } from "../pages/individualPlantGeometry";
 import { individualPlantGraphicPath } from './individualPlantRoutes';
+import { canModifyCropLayout, canPlaceCropLayout, cropLayoutGraphicPath, type EditableCropLayoutPlan } from './cropLayoutPlacement';
+import { CropLayoutRemovalDialog } from './CropLayoutRemovalDialog';
+import { useCommittedGraphicUndo } from '../pages/useCommittedGraphicUndo';
+import { showGlobalSnackbar } from '../utils/globalSnackbar';
 import type { RootLayoutOutletContext } from '../navigation/topbarTypes';
 import {
   DIRECT_SOWING, getPlanPropagationInfo, PRE_CULTIVATION, PURCHASED_TRANSPLANT,
@@ -50,7 +55,7 @@ type HarvestWindowSelection = { seasonId: number | undefined; year?: number; dir
 
 export function PlantingPlanDetails({ planId, onBack, onChanged, onExpand }: PlantingPlanDetailsProps) {
   const { t, i18n } = useTranslation(['plantingPlans', 'common', 'harvests', 'fields']);
-  const { activeProjectId, isAuthLoading, missingProjectReason } = useProjectRequirement();
+  const { activeProjectId, activeProjectMembership, isAuthLoading, missingProjectReason } = useProjectRequirement();
   const context = useOutletContext<RootLayoutOutletContext | null>();
   const activeSeasonId = context?.activeSeason?.id;
   const recordSeasonControlId = useId();
@@ -58,6 +63,9 @@ export function PlantingPlanDetails({ planId, onBack, onChanged, onExpand }: Pla
   const [selectedRecordSeasonId, setSelectedRecordSeasonId] = useState<number>();
   const [recordLoadError, setRecordLoadError] = useState<number>();
   const [attempt, setAttempt] = useState(0);
+  const [removingCropLayout, setRemovingCropLayout] = useState<EditableCropLayoutPlan | null>(null);
+  const canUndoCropLayout = activeProjectMembership?.role === 'admin';
+  const cropLayoutUndo = useCommittedGraphicUndo(canUndoCropLayout);
   const [attachments, setAttachments] = useState<NoteAttachment[]>();
   const [attachmentLoadFailed, setAttachmentLoadFailed] = useState(false);
   const [attachmentRevision, setAttachmentRevision] = useState(0);
@@ -251,7 +259,40 @@ export function PlantingPlanDetails({ planId, onBack, onChanged, onExpand }: Pla
               {loadedPlan.bed !== null && (
                 <Button component={RouterLink} to={getEntityDetailPath('bed', loadedPlan.bed)}>{t('details.openBed')}</Button>
               )}
+              {activeProjectMembership && loadedPlan.layout_location_id && canPlaceCropLayout(loadedPlan, activeSeasonId) && (
+                <Button component={RouterLink} to={cropLayoutGraphicPath(loadedPlan.id, loadedPlan.layout_location_id)}>
+                  {t('fields:graphical.cropLayout.place')}
+                </Button>
+              )}
+              {activeProjectMembership && loadedPlan.layout && canModifyCropLayout(loadedPlan, activeSeasonId) && (
+                <Button onClick={() => setRemovingCropLayout(loadedPlan)}>{t('fields:graphical.cropLayout.remove')}</Button>
+              )}
             </Stack>
+            {removingCropLayout && removingCropLayout.id === loadedPlan.id && (
+              <CropLayoutRemovalDialog plan={removingCropLayout} onCancel={() => setRemovingCropLayout(null)}
+                onRemoved={(batchId, message) => {
+                  setRemovingCropLayout(null);
+                  setAttempt(value => value + 1);
+                  onChanged();
+                  showGlobalSnackbar({
+                    severity: 'success', message,
+                    ...(canUndoCropLayout && batchId !== null ? {
+                      autoHideDuration: DELETE_UNDO_DURATION_MS,
+                      actionLabel: t('common:actions.undo'),
+                      onAction: async () => {
+                        const result = await cropLayoutUndo.revert(batchId);
+                        if (result === 'busy') return;
+                        showGlobalSnackbar({
+                          severity: result === 'undone' ? 'success' : result === 'alreadyUndone' ? 'info' : 'error',
+                          message: t(`fields:graphical.committedUndo.${result}`),
+                        });
+                        setAttempt(value => value + 1);
+                        onChanged();
+                      },
+                    } : {}),
+                  });
+                }} />
+            )}
             {otherSeason && season && (
               <Stack direction="row" spacing={0.5} useFlexGap sx={{ flexWrap: 'wrap', alignItems: 'center' }}>
                 <Typography variant="body2" color="text.secondary">

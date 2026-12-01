@@ -411,16 +411,27 @@ erDiagram
   bed and numeric rows follow the layout and changed spacings regenerate its
   rows; `layout: null` removes the placement and keeps the numeric rows and
   area. Rejections answer `{code, detail}` with a `layout_*` code.
+  For an existing plan, Graphic and planting-plan details use
+  `POST /planting-plans/{id}/layout-placement/` with `expected_updated_at` and
+  the draft `layout`. The first request returns the current and proposed area,
+  row count, row metres and plant count. Saving submits `confirmed_allocation`
+  with those proposed values. A graphical rows draft can also submit plan-local
+  row spacing and in-row spacing. The server checks the plan version, originating
+  season, measured bed and allocation again. A null draft removes the layout
+  while retaining the exact plan, allocation, linked tasks and recorded work.
+  An allocation change is refused when it would affect recorded work. A saved
+  change returns an `undo_batch_id` for [checked undo](versioning-and-history.md#graphical-planting-layouts).
   Season copies keep a layout only where it still fits the same bed
   ([details](growing-area-geometry-history.md)).
-  Graphic's bed menu has one *Add plants* entry (#1582), replacing its separate
-  planting plan and individual plants entries there (the List keeps both). It
-  offers *Area*, *Rows* or *Individual plants*; the last hands crop, date and
+  Graphic's workspace toolbar and growing-area menus use one *Add plants* flow
+  (#1582). The area and rows choices use a bed from the current growing area.
+  The separate individual planting and ordinary planning actions remain in List.
+  The Graphic flow offers *Area*, *Rows* or *Individual plants*. The last hands crop, date and
   cultivation to the individual plant editor, which places and saves the plan.
   Rows sends a row layout over the whole bed instead of area and count,
-  previews rows, row length and plants with the frontend twin, and is
-  disabled with its reason when the bed is unmeasured, the crop lacks row or
-  in-row spacing, or no row fits.
+  previews rows, row length and plants with the frontend twin. The grower can
+  adjust crop spacing as part of the planting draft. Saving requires measured
+  geometry, both spacings and at least one whole row.
   Graphic placement resolves the deepest containing measured area from the
   stem centre. One placement operation groups compatible stems by parent and
   records their plans atomically. A deliberate cross-parent drag transfers the

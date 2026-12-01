@@ -79,12 +79,16 @@ export interface GraphicalFieldsProps {
   bedDefaults?: BedDimensions;
   requestedIndividualPlan?: number;
   editRequestedIndividualPlan?: boolean;
+  requestedCropLayout?: { planId: number; locationId: number; requestKey: string };
+  cropCreationLocation?: number | null;
+  onCropCreationHandled?: () => void;
   individualCreationTarget?: IndividualCreationTarget | null;
   /** The workspace toolbar offers "Add individual plants", so the canvas tools omit it. */
   individualPlantsInWorkspaceToolbar?: boolean;
   onIndividualCreationHandled?: () => void;
   onOpenDetails?: (type: HierarchyEntityType, id: number) => void;
   onOpenIndividualPlan?: (id: number) => void;
+  onEditPlantingPlan?: (id: number) => void;
   onOpenIndividualCrop?: (id: number) => void;
   canCompleteTasks?: boolean;
   hierarchyData?: HierarchyDataState;

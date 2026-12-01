@@ -583,6 +583,16 @@ export const plantingPlanAPI = {
     http.post<{ groups: import('./types').GraphicAppendGroup[] }>('/planting-plans/graphic-placement-preview/', data, { signal }),
   saveGraphicPlacement: (data: import('./types').GraphicPlacementInput) =>
     http.post<{ plans: PlantingPlan[]; undo_batch_id?: number | null }>('/planting-plans/graphic-placement/', data),
+  previewCropLayoutPlacement: (id: number, layout: import('./types').PlantLayout | null, expected_updated_at: string,
+    spacing?: import('./types').CropLayoutSpacingInput) =>
+    http.post<import('./types').CropLayoutPlacementPreview>(`/planting-plans/${id}/layout-placement/`, {
+      layout, expected_updated_at, ...spacing,
+    }),
+  saveCropLayoutPlacement: (id: number, layout: import('./types').PlantLayout | null, expected_updated_at: string,
+    confirmed_allocation: import('./types').CropLayoutAllocation, spacing?: import('./types').CropLayoutSpacingInput) =>
+    http.post<PlantingPlan & { undo_batch_id: number | null }>(`/planting-plans/${id}/layout-placement/`, {
+      layout, expected_updated_at, confirmed_allocation, ...spacing,
+    }),
   update: (id: number, data: PlantingPlan) => http.put<PlantingPlan>(`/planting-plans/${id}/`, withActiveProject(data)),
   patch: (id: number, data: Partial<PlantingPlan>) => http.patch<PlantingPlan>(`/planting-plans/${id}/`, withActiveProject(data)),
   saveHarvestActualDates: (id: number, recordSeasonId: number, data: HarvestActualDateUpdate) =>

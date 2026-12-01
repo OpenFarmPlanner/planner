@@ -62,6 +62,12 @@ export function rotateRectBetweenSizes<T extends Rect>(
   };
 }
 
+/** Project a rectangle from its parent's metric frame into the rendered parent. */
+export function projectRectInParent(rect: Rect, size: RectSize, parent: Rect, rotation: GraphicalRotation): Rect {
+  const mapped = rotateRectBetweenSizes(rect, size, parent, rotation);
+  return { ...mapped, x: mapped.x + parent.x, y: mapped.y + parent.y };
+}
+
 /**
  * Default gap (in world pixels) to keep between graphical objects when
  * searching for a collision-free placement position.

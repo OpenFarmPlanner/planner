@@ -35,7 +35,7 @@ export function useCommittedGraphicUndo(enabled: boolean) {
       reverted.current.delete(batchId);
       const response = axios.isAxiosError(error) ? error.response : undefined;
       const code = response?.data?.code;
-      if (code === 'individual_removal_undo_done' || code === 'individual_placement_undo_done') {
+      if (code === 'individual_removal_undo_done' || code === 'individual_placement_undo_done' || code === 'crop_layout_undo_done') {
         reverted.current.add(batchId);
         setSteps(current => current.filter(id => id !== batchId));
         return 'alreadyUndone';

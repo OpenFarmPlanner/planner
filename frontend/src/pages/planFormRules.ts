@@ -68,12 +68,14 @@ const isMaxKeyword = (value: string, t: TFunction) =>
 /** The first problem that blocks saving the form, or null. */
 export function planFormProblem(
   form: MobileCreateFormState, crop: Crop | undefined, season: PlanFormSeason,
-  numberLocale: string, t: TFunction, { individual = false }: { individual?: boolean } = {},
+  numberLocale: string, t: TFunction,
+  { individual = false, requiresBed = true }: { individual?: boolean; requiresBed?: boolean } = {},
 ): string | null {
-  if (!form.crop || !form.bed || !form.planting_date) {
+  if (!form.crop || (requiresBed && !form.bed) || !form.planting_date) {
     return t('plantingPlans:validation.requiredFields', {
       fields: [
-        t('plantingPlans:columns.crop'), t('plantingPlans:columns.bed'), t('plantingPlans:columns.plantingDate'),
+        t('plantingPlans:columns.crop'), ...(requiresBed ? [t('plantingPlans:columns.bed')] : []),
+        t('plantingPlans:columns.plantingDate'),
       ].join(', '),
     });
   }

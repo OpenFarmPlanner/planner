@@ -642,6 +642,7 @@
       "countRestored_many": "{{count}} séries restauradas",
       "countUpdated_many": "{{count}} séries atualizadas",
       "undo": "Anular esta ação",
+      "cropLayoutChange": "Disposição gráfica da plantação alterada",
       "geometryChange": "Medidas de {{name}} alteradas",
       "areaRetirement": "Desativação de {{name}} a partir da época {{season}}",
       "areaRemoval": "{{name}} removida",
