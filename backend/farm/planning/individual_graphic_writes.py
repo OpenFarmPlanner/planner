@@ -233,7 +233,6 @@ def _prepare_new_plans(view, data, groups):
     return prepared
 
 
-
 def _new_plans(view, prepared, targets):
     plans = []
     for key, stems, serializer in prepared:
@@ -253,6 +252,7 @@ def _new_plans(view, prepared, targets):
             individual_positions=[*target.individual_positions, *_with_ids(stems)],
         ))
     return plans
+
 
 def _fill_plan(view, source, groups, data):
     moved_ids = [stem['id'] for stems in groups.values() for stem in stems if 'id' in stem]
