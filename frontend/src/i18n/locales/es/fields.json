@@ -293,6 +293,26 @@
       "alreadyUndone": "Este cambio ya se ha deshecho.",
       "conflict": "El cambio ya no se puede deshacer porque hay cambios posteriores que dependen de él.",
       "failed": "No se ha podido deshacer el cambio."
+    },
+    "arrange": {
+      "label": "Alinear y distribuir",
+      "align": {
+        "left": "Alinear a la izquierda",
+        "centerX": "Centrar horizontalmente",
+        "right": "Alinear a la derecha",
+        "top": "Alinear arriba",
+        "centerY": "Centrar verticalmente",
+        "bottom": "Alinear abajo"
+      },
+      "distribute": {
+        "x": "Distribuir horizontalmente",
+        "y": "Distribuir verticalmente"
+      },
+      "distributeMetric": {
+        "x": "Distribuir horizontalmente ({{gap}} m de separación)",
+        "y": "Distribuir verticalmente ({{gap}} m de separación)"
+      },
+      "refused": "Las nuevas posiciones no caben en la superficie."
     }
   },
   "commands": {

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { GraphicalRotation } from './graphicalLayoutUtils';
+import type { GraphicalRotation, RectSize } from './graphicalLayoutUtils';
 import {
   emptyDraftHistory, recordDraftStep, redoDraftStep, undoDraftStep, type DraftHistory,
 } from './draftHistory';
@@ -28,16 +28,45 @@ export interface MoveSelection {
   bounds: { x?: number; y?: number; width: number; height: number };
   /** How the parent's stored frame is turned on the canvas; arrow keys follow what is drawn. */
   rotation: GraphicalRotation;
+  /** Beds are drawn in a different parent frame from the one used for saved offsets. */
+  viewSize?: RectSize;
   items: MoveSelectionItem[];
   /** The common draft delta, in stored layout units. */
   dx: number;
   dy: number;
-  /** Undo and redo of the delta (#1780): one step per arrow key or per whole drag. */
-  history: DraftHistory<{ dx: number; dy: number }>;
+  /** Positions set by align or distribute (#1781), per area, before the common delta. */
+  arranged?: Readonly<Record<number, { x: number; y: number }>>;
+  /** Undo and redo (#1780): one step per arrow key, whole drag or arrangement. */
+  history: DraftHistory<MoveDraftState>;
 }
 
+/** What undo and redo restore of a move draft. */
+export interface MoveDraftState {
+  dx: number;
+  dy: number;
+  arranged?: MoveSelection['arranged'];
+}
+
+/** The areas at their arranged positions, before the common delta. */
+export const effectiveItems = (selection: Pick<MoveSelection, 'items' | 'arranged'>): MoveSelectionItem[] => (
+  selection.items.map(item => (selection.arranged?.[item.id] ? { ...item, ...selection.arranged[item.id] } : item)));
+
+const draftState = (selection: MoveSelection): MoveDraftState => (
+  { dx: selection.dx, dy: selection.dy, arranged: selection.arranged });
+
+/** Whether the draft moves any area from where it is stored. */
+export const draftMoved = (selection: MoveSelection): boolean => Boolean(selection.dx || selection.dy
+  || Object.entries(selection.arranged ?? {}).some(([id, spot]) => {
+    const item = selection.items.find(current => current.id === Number(id));
+    return item && (item.x !== spot.x || item.y !== spot.y);
+  }));
+
+/** Whether the draft fits its parent with these areas, arrangement and delta. */
+const draftFits = (selection: MoveSelection, state: MoveDraftState, items = selection.items) => moveFits(
+  { bounds: selection.bounds, items: effectiveItems({ items, arranged: state.arranged }) }, state.dx, state.dy);
+
 /** What a move selection is about: the location, kind, parent, bounds and rotation. */
-export type MoveTarget = Omit<MoveSelection, 'items' | 'dx' | 'dy' | 'history'>;
+export type MoveTarget = Omit<MoveSelection, 'items' | 'dx' | 'dy' | 'history' | 'arranged'>;
 
 /** A visual nudge in the stored frame of a canvas turned by `rotation`. */
 export function storedDelta(dx: number, dy: number, rotation: GraphicalRotation): { dx: number; dy: number } {
@@ -47,6 +76,20 @@ export function storedDelta(dx: number, dy: number, rotation: GraphicalRotation)
     case 270: return { dx: -dy, dy: dx };
     default: return { dx, dy };
   }
+}
+
+/** Projects a canvas displacement through the same scaling and rotation as a single bed drop. */
+export function moveDeltaToStored({ bounds, rotation, viewSize }: MoveTarget, dx: number, dy: number) {
+  if (!viewSize) return storedDelta(dx, dy, rotation);
+  const local = storedDelta(dx / viewSize.width, dy / viewSize.height, rotation);
+  return { dx: local.dx * bounds.width, dy: local.dy * bounds.height };
+}
+
+export function moveDeltaToView({ bounds, rotation, viewSize }: MoveTarget, dx: number, dy: number) {
+  const inverse = ((360 - rotation) % 360) as GraphicalRotation;
+  if (!viewSize) return storedDelta(dx, dy, inverse);
+  const view = storedDelta(dx / bounds.width, dy / bounds.height, inverse);
+  return { dx: view.dx * viewSize.width, dy: view.dy * viewSize.height };
 }
 
 /** Whether every area stays inside its parent after moving by the delta. */
@@ -87,8 +130,41 @@ export function useGraphicalMoveSelection() {
     const present = selection.items.some(current => current.id === item.id);
     const items = present ? selection.items.filter(current => current.id !== item.id) : [...selection.items, item];
     // A bed added after the draft moved must also fit inside its parent at the current delta.
-    if (!present && !moveFits({ bounds: selection.bounds, items }, selection.dx, selection.dy)) return false;
-    setSelection(items.length ? { ...selection, items } : null);
+    if (!present && !draftFits(selection, draftState(selection), items)) return false;
+    if (!present) {
+      setSelection({ ...selection, items });
+      return true;
+    }
+    const withoutItem = (state: MoveDraftState): MoveDraftState => {
+      if (!state.arranged || !Object.hasOwn(state.arranged, item.id)) return state;
+      const arranged = { ...state.arranged };
+      delete arranged[item.id];
+      return { ...state, arranged };
+    };
+    const current = withoutItem(draftState(selection));
+    const remainingSteps = (snapshots: readonly MoveDraftState[]): MoveDraftState[] => {
+      const steps: MoveDraftState[] = [];
+      let neighbor = current;
+      // The end of each stack is the next step from the current state.
+      for (let index = snapshots.length - 1; index >= 0; index--) {
+        const step = withoutItem(snapshots[index]);
+        const same = step.dx === neighbor.dx && step.dy === neighbor.dy && items.every(area => {
+          const left = step.arranged?.[area.id] ?? area;
+          const right = neighbor.arranged?.[area.id] ?? area;
+          return left.x === right.x && left.y === right.y;
+        });
+        if (same) continue;
+        steps.push(step);
+        neighbor = step;
+      }
+      return steps.reverse();
+    };
+    setSelection(items.length ? {
+      ...selection,
+      ...current,
+      items,
+      history: { past: remainingSteps(selection.history.past), future: remainingSteps(selection.history.future) },
+    } : null);
     return true;
   };
 
@@ -103,32 +179,54 @@ export function useGraphicalMoveSelection() {
     if (!items.length) return false;
     const compatible = selection && selection.locationId === target.locationId && selection.kind === target.kind
       && selection.parentId === target.parentId;
-    if (compatible && (additive || selection.dx || selection.dy)) {
+    if (compatible && (additive || draftMoved(selection))) {
       const added = items.filter(item => !selection.items.some(current => current.id === item.id));
       const merged = [...selection.items, ...added];
-      if (!moveFits({ bounds: selection.bounds, items: merged }, selection.dx, selection.dy)) return false;
+      if (!draftFits(selection, draftState(selection), merged)) return false;
       setSelection({ ...selection, items: merged });
       return true;
     }
-    if (selection && (selection.dx || selection.dy)) return false;
+    if (selection && draftMoved(selection)) return false;
     setSelection({ ...target, items, dx: 0, dy: 0, history: emptyDraftHistory() });
     return true;
   };
 
   /** Moves the draft by a stored delta; a step that would leave the parent is refused as a whole. */
   const nudge = (dx: number, dy: number): boolean => {
-    if (!selection || !moveFits(selection, selection.dx + dx, selection.dy + dy)) return false;
-    setSelection({
-      ...selection, dx: selection.dx + dx, dy: selection.dy + dy,
-      history: recordDraftStep(selection.history, { dx: selection.dx, dy: selection.dy }),
+    if (!selection) return false;
+    const next = { ...draftState(selection), dx: selection.dx + dx, dy: selection.dy + dy };
+    if (!draftFits(selection, next)) return false;
+    setSelection({ ...selection, ...next, history: recordDraftStep(selection.history, draftState(selection)) });
+    return true;
+  };
+
+  /**
+   * Moves single areas by stored offsets, as align and distribute do (#1781): one step, refused as a
+   * whole when an area would leave the parent.
+   */
+  const arrange = (moves: ReadonlyMap<number, { dx: number; dy: number }>): boolean => {
+    if (!selection) return false;
+    const arranged = { ...selection.arranged };
+    for (const item of effectiveItems(selection)) {
+      const move = moves.get(item.id);
+      if (move) arranged[item.id] = { x: item.x + move.dx, y: item.y + move.dy };
+    }
+    const next = { ...draftState(selection), arranged };
+    if (!draftFits(selection, next)) return false;
+    // An arrangement that changes nothing (already aligned) adds no undo step.
+    const unchanged = effectiveItems(selection).every(item => {
+      const spot = arranged[item.id];
+      return !spot || (spot.x === item.x && spot.y === item.y);
     });
+    if (unchanged) return true;
+    setSelection({ ...selection, arranged, history: recordDraftStep(selection.history, draftState(selection)) });
     return true;
   };
 
   /** Places the draft at a stored delta, held inside the parent, as a drag does. */
   const moveTo = (dx: number, dy: number) => {
     if (!selection) return null;
-    const delta = clampDelta(selection, dx, dy);
+    const delta = clampDelta({ bounds: selection.bounds, items: effectiveItems(selection) }, dx, dy);
     setSelection({ ...selection, ...delta });
     return delta;
   };
@@ -136,26 +234,26 @@ export function useGraphicalMoveSelection() {
   /** Ends a drag that started at `start`: the whole drag is one step, a drag that did not move none. */
   const finishDrag = (start: { dx: number; dy: number }) => setSelection(current => (
     current && (current.dx !== start.dx || current.dy !== start.dy)
-      ? { ...current, history: recordDraftStep(current.history, start) } : current));
+      ? { ...current, history: recordDraftStep(current.history, { ...start, arranged: current.arranged }) } : current));
 
   /** Undoes or redoes one step of the delta, if the areas still fit there. */
   const step = (direction: 'undo' | 'redo'): boolean => {
     if (!selection) return false;
-    const current = { dx: selection.dx, dy: selection.dy };
+    const current = draftState(selection);
     const result = direction === 'undo' ? undoDraftStep(selection.history, current) : redoDraftStep(selection.history, current);
-    if (!result || !moveFits(selection, result.value.dx, result.value.dy)) return false;
-    setSelection({ ...selection, ...result.value, history: result.history });
+    if (!result || !draftFits(selection, result.value)) return false;
+    setSelection({ ...selection, dx: result.value.dx, dy: result.value.dy, arranged: result.value.arranged, history: result.history });
     return true;
   };
 
   const clear = () => setSelection(null);
-  const moved = Boolean(selection && (selection.dx || selection.dy));
+  const moved = Boolean(selection && draftMoved(selection));
 
   const canUndo = Boolean(selection?.history.past.length);
   const canRedo = Boolean(selection?.history.future.length);
 
   return {
-    selection, moved, toggle, select, nudge, moveTo, finishDrag, clear,
+    selection, moved, toggle, select, nudge, arrange, moveTo, finishDrag, clear,
     undo: () => step('undo'), redo: () => step('redo'), canUndo, canRedo,
   };
 }

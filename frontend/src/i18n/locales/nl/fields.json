@@ -283,6 +283,26 @@
       "alreadyUndone": "Deze wijziging is al ongedaan gemaakt.",
       "conflict": "De wijziging kan niet meer ongedaan worden gemaakt, omdat latere wijzigingen ervan afhangen.",
       "failed": "De wijziging kon niet ongedaan worden gemaakt."
+    },
+    "arrange": {
+      "label": "Uitlijnen en verdelen",
+      "align": {
+        "left": "Links uitlijnen",
+        "centerX": "Horizontaal centreren",
+        "right": "Rechts uitlijnen",
+        "top": "Boven uitlijnen",
+        "centerY": "Verticaal centreren",
+        "bottom": "Onder uitlijnen"
+      },
+      "distribute": {
+        "x": "Horizontaal gelijk verdelen",
+        "y": "Verticaal gelijk verdelen"
+      },
+      "distributeMetric": {
+        "x": "Horizontaal gelijk verdelen ({{gap}} m tussenruimte)",
+        "y": "Verticaal gelijk verdelen ({{gap}} m tussenruimte)"
+      },
+      "refused": "De nieuwe posities passen niet in de oppervlakte."
     }
   },
   "commands": {
