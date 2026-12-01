@@ -9,6 +9,7 @@ import { showGlobalSnackbar } from '../../../utils/globalSnackbar';
 import { formatLocalizedNumber, resolveLocaleFromLanguage } from '../../../utils/numberLocalization';
 import { ConfirmationDialog } from '../../feedback/ConfirmationDialog';
 import { SuggestedSeasonAlert } from './SuggestedSeasonAlert';
+import { announceGeometryChange } from './geometryChangeBridge';
 
 function errorCode(error: unknown): string | null {
   if (!axios.isAxiosError(error)) return null;
@@ -74,7 +75,8 @@ export function AreaRetirementDialog({ request, onDone }: {
     if (!preview?.token) return;
     setBusy(true);
     try {
-      await growingAreaGeometryAPI.confirm(preview.token, crypto.randomUUID());
+      const { data } = await growingAreaGeometryAPI.confirm(preview.token, crypto.randomUUID());
+      announceGeometryChange(data);
       showGlobalSnackbar({
         severity: 'success',
         message: t('hierarchy:retirement.saved', { name: request.name, date: date(preview.effective_from) }),

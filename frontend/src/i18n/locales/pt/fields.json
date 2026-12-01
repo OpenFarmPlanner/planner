@@ -287,6 +287,12 @@
       "parcelsOneByOne": "As parcelas só podem ser duplicadas uma de cada vez.",
       "mixedParents": "Canteiros de parcelas diferentes não podem ser duplicados juntos.",
       "unmeasured": "Canteiros sem comprimento e largura só podem ser duplicados um de cada vez."
+    },
+    "committedUndo": {
+      "undone": "Alteração guardada anulada.",
+      "alreadyUndone": "Esta alteração já foi anulada.",
+      "conflict": "A alteração já não pode ser anulada, porque há alterações posteriores que dependem dela.",
+      "failed": "Não foi possível anular a alteração."
     }
   },
   "commands": {

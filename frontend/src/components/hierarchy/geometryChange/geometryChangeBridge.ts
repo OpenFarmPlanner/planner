@@ -62,3 +62,15 @@ export async function retireInsteadOfDelete(error: unknown): Promise<boolean | n
   if (!request) return null;
   return retirementHandler ? retirementHandler(request) : false;
 }
+
+/**
+ * Fired on `window` after a geometry change or retirement was confirmed, with the batch to
+ * undo it by (#1780). Graphic offers that batch to Ctrl/⌘+Z; other screens ignore it.
+ */
+export const GEOMETRY_CHANGE_COMMITTED_EVENT = 'ofp:geometry-change-committed';
+
+export function announceGeometryChange(data: unknown): void {
+  const batchId = (data as { batch_id?: unknown } | null)?.batch_id;
+  if (typeof batchId !== 'number') return;
+  window.dispatchEvent(new CustomEvent<{ batchId: number }>(GEOMETRY_CHANGE_COMMITTED_EVENT, { detail: { batchId } }));
+}

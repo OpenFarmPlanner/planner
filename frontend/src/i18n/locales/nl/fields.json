@@ -277,6 +277,12 @@
       "parcelsOneByOne": "Percelen kunnen alleen één voor één worden gedupliceerd.",
       "mixedParents": "Bedden van verschillende percelen kunnen niet samen worden gedupliceerd.",
       "unmeasured": "Bedden zonder lengte en breedte kunnen alleen één voor één worden gedupliceerd."
+    },
+    "committedUndo": {
+      "undone": "Opgeslagen wijziging ongedaan gemaakt.",
+      "alreadyUndone": "Deze wijziging is al ongedaan gemaakt.",
+      "conflict": "De wijziging kan niet meer ongedaan worden gemaakt, omdat latere wijzigingen ervan afhangen.",
+      "failed": "De wijziging kon niet ongedaan worden gemaakt."
     }
   },
   "commands": {

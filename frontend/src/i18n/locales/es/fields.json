@@ -287,6 +287,12 @@
       "parcelsOneByOne": "Las parcelas solo se pueden duplicar de una en una.",
       "mixedParents": "Los bancales de parcelas distintas no se pueden duplicar juntos.",
       "unmeasured": "Los bancales sin largo y ancho solo se pueden duplicar de uno en uno."
+    },
+    "committedUndo": {
+      "undone": "Cambio guardado deshecho.",
+      "alreadyUndone": "Este cambio ya se ha deshecho.",
+      "conflict": "El cambio ya no se puede deshacer porque hay cambios posteriores que dependen de él.",
+      "failed": "No se ha podido deshacer el cambio."
     }
   },
   "commands": {

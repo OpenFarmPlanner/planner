@@ -124,6 +124,9 @@ class PhysicalChangeTest(GeometryChangeTestCase):
         replay = self.confirm(preview, request_id)
         self.assertEqual(replay.status_code, 200)
         self.assertEqual(replay.data, first.data)
+        # Both name the batch, so the client can undo exactly this change (#1780).
+        batch = BatchOperation.objects.get(operation_type=BatchOperation.TYPE_GEOMETRY_CHANGE)
+        self.assertEqual(first.data['batch_id'], batch.pk)
         self.assertEqual(Version.objects.filter(bed=self.bed).count(), 2)
         other = self.preview(season=None, action='correction', version_id=first.data['version_id'],
                              width_m=1.6)
