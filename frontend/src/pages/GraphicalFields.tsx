@@ -264,9 +264,23 @@ export default function GraphicalFields({
   const bulkCreateField = fields.find(field => field.id === bulkCreateFieldId) ?? null;
   const activeLocationId = locations.find(location => location.id === selectedLocationId)?.id
     ?? locations.find(location => typeof location.id === 'number' && location.id > 0)?.id ?? null;
+  const [positionLocks, setPositionLocks] = useState<ReadonlyMap<number, ReadonlySet<string>>>(new Map());
+  const lockReadVersions = useRef(new Map<number, number>());
+  const rememberPositionLocks = useCallback((locationId: number, keys: string[]) => setPositionLocks(previous => (
+    new Map(previous).set(locationId, new Set(keys))
+  )), []);
+  const refreshPositionLocks = useCallback(async (locationId: number) => {
+    const lockVersion = lockReadVersions.current.get(locationId);
+    try {
+      const { data } = await layoutAPI.listByLocation(locationId);
+      if (data.position_locks && lockReadVersions.current.get(locationId) === lockVersion) {
+        rememberPositionLocks(locationId, data.position_locks);
+      }
+    } catch { /* Keep the last known locks when the location cannot be refreshed. */ }
+  }, [rememberPositionLocks]);
   const individualPlants = useIndividualPlants(
     activeLocationId, individualSeason, canEditIndividualPlants, requestedIndividualPlan, editRequestedIndividualPlan,
-    locationId => refreshLocationAfterMove(locationId),
+    refreshPositionLocks,
   );
   const activeDraft = individualPlants.editor.draft;
   const cropOptions = usePlacementCrops(activeDraft && !activeDraft.planId ? 'all' : activeDraft?.crop ?? null);
@@ -309,8 +323,6 @@ export default function GraphicalFields({
   const [layoutAttempt, setLayoutAttempt] = useState(0);
   const [layoutLoad, setLayoutLoad] = useState({ locationId: null as number | null, attempt: -1, error: false });
   const layoutMoveRevisions = useRef(new Map<number, string>());
-  const [positionLocks, setPositionLocks] = useState<ReadonlyMap<number, ReadonlySet<string>>>(new Map());
-  const lockReadVersions = useRef(new Map<number, number>());
   const lockWritePending = useRef(false);
   const [positionLockSaving, setPositionLockSaving] = useState(false);
   const activePositionLocks = activeLocationId === null ? undefined : positionLocks.get(activeLocationId);
@@ -346,7 +358,7 @@ export default function GraphicalFields({
   // The location already supplies placed layouts in every layer. Keep its request across
   // a temporary mode switch so the exact layout stays available to the editor.
   const locationPlans = useAreaPlantingPlans('location', activeLocationId, activeSeasonId);
-  const cropLayout = useCropLayoutEdit(locationId => refreshLocationAfterMove(locationId));
+  const cropLayout = useCropLayoutEdit(refreshPositionLocks);
   const cropLayoutLocked = Boolean(cropLayout.edit && !cropLayout.edit.placingExisting
     && isPositionLocked(`layout:${cropLayout.edit.plan.id}`));
   const layoutMoveKeys = useRef(new Set<string>());
@@ -666,9 +678,6 @@ export default function GraphicalFields({
     });
   };
 
-  const rememberPositionLocks = useCallback((locationId: number, keys: string[]) => setPositionLocks(previous => (
-    new Map(previous).set(locationId, new Set(keys))
-  )), []);
   const applyLocationLayouts = useCallback((locationId: number, data: LocationLayoutsResponse, lockVersion: number | undefined) => {
     if (data.move_revision) layoutMoveRevisions.current.set(locationId, data.move_revision);
     if (data.position_locks && lockReadVersions.current.get(locationId) === lockVersion) {
