@@ -19,6 +19,12 @@ import {
 const toInput = (value: number | null, locale: string) =>
   value === null ? '' : formatLocalizedNumberForInput(value, locale, { maximumFractionDigits: 3 });
 
+// Match the backend's decimal allocation and plant-count rounding at exact halves.
+function roundHalfEven(value: number): number {
+  const floor = Math.floor(value);
+  return Math.abs(value - floor - 0.5) <= 1e-8 ? floor + floor % 2 : Math.round(value);
+}
+
 /** A metre input that keeps unparsed text visible and reports null for it. */
 function MetreField({ label, value, minimum, wide = false, disabled, inputRef, onChange }: {
   label: string;
@@ -87,7 +93,8 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   const placing = edit.placingExisting || Boolean(edit.creation);
   const canSave = complete && !problem && !saving && (placing || cropLayoutChanged(edit));
   const rows = cropLayoutRows(edit);
-  const area = values.widthM !== null && values.lengthM !== null ? values.widthM * values.lengthM : null;
+  const area = values.widthM !== null && values.lengthM !== null
+    ? roundHalfEven(values.widthM * values.lengthM * 100) / 100 : null;
   const density = edit.creation?.plantsPerSqm;
   const spacing = cropLayoutSpacing(values);
   const recommendedSpacing = edit.plan.layout_recommended_spacing;
@@ -153,8 +160,8 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
         </>}
         {placing && area !== null && <Typography variant="body2">
           {t('fields:graphical.cropLayout.allocationArea', { value: number(area) })}
-          {edit.plan.layout?.kind === 'area' && density ? ` · ${t('fields:graphical.cropLayout.allocationPlants', {
-            value: number(Math.round(area * 100) / 100 * density, 0),
+          {edit.plan.layout?.kind === 'area' && area > 0 && density ? ` · ${t('fields:graphical.cropLayout.allocationPlants', {
+            value: number(roundHalfEven(area * density), 0),
           })}` : null}
         </Typography>}
         {rows && rows.rowCount > 0 && (

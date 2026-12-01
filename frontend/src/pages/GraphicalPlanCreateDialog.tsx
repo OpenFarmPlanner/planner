@@ -216,10 +216,19 @@ export function GraphicalPlanCreateDialog({ bed, beds, season, onClose, onCreate
     if (place && onPlace && bedWidth && bedLength) {
       const { area_input_unit, area_input_value, ...positionedInput } = input;
       const density = plantsPerSqmOf(crop);
-      const area = area_input_unit === 'PLANTS' && density ? Number(area_input_value) / density : area_input_value;
+      const requestedArea = area_input_value == null ? null : Number(area_input_value);
+      if (requestedArea !== null && requestedArea <= 0) {
+        setError(t('common:validation.areaInputPositive'));
+        return;
+      }
+      if (requestedArea !== null && area_input_unit === 'PLANTS' && !density) {
+        setError(t('common:validation.areaInputPlantsSpacingMissing'));
+        return;
+      }
+      const area = requestedArea !== null && area_input_unit === 'PLANTS' && density ? requestedArea / density : requestedArea;
       const bed = { widthM: bedWidth, lengthM: bedLength };
       onPlace({ input: positionedInput, bed, name: crop ? formatCropDisplayName(crop) : '', plantsPerSqm: density,
-        layout: layout ?? proposeCropLayout({ ...input, area_usage_sqm: area }, bed),
+        layout: layout ?? proposeCropLayout({ ...input, area_usage_sqm: area ?? undefined }, bed),
         spacing: spacing.inRowSpacingM && spacing.rowSpacingM
           ? { in_row_m: spacing.inRowSpacingM, row_m: spacing.rowSpacingM } : null,
         recommendedSpacing: suggested.inRowSpacingM && suggested.rowSpacingM
