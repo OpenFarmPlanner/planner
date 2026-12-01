@@ -51,6 +51,16 @@ describe('aggregateDenseStems options', () => {
     expect(aggregateDenseStems(selected, toCanvas, 1, keepNone, { preserveSelection: false }).size).toBe(1);
     expect(aggregateDenseStems(selected, toCanvas, 1, keepNone, { preserveSelection: true }).size).toBe(0);
   });
+
+  it('uses a visible stem for an offscreen marker while retaining the whole plan count and bounds', () => {
+    const stems = [stem(1, 0, 100, 4), stem(1, 1, 5, 6), stem(1, 2, 80, 5)];
+    const groups = aggregateDenseStems(stems, toCanvas, 1, keepNone, {
+      minimum: 2, maximumSpacing: Infinity, viewport: { x: 0, y: 0, width: 20, height: 20 },
+    });
+    expect(groups.get(1)).toMatchObject({
+      count: 3, centre: { x: 5, y: 6 }, bounds: { x: 5, y: 4, width: 95, height: 2 }, stem: stems[1],
+    });
+  });
 });
 
 describe('aggregateZoomTarget', () => {

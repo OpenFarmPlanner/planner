@@ -845,6 +845,13 @@ test('draws dense individual plants of a plan as one count at low zoom and zooms
   await apiRequest(page, 'POST', '/tasks/', {
     title: 'Apfel pflegen', due_date: `${year}-04-01`, season: season.id, planting_plan: orchard.id,
   });
+  const separated = await apiRequest<IndividualPlan>(page, 'POST', '/planting-plans/', {
+    season: season.id, crop: crop.id, parcel: field.id, planting_date: `${year}-01-02`,
+    cultivation_type: 'direct_sowing', individual_positions: [{ x_m: 0.25, y_m: 8.5 }, { x_m: 9, y_m: 8.5 }],
+  });
+  await apiRequest(page, 'POST', '/tasks/', {
+    title: 'Parzellensalat pflegen', due_date: `${year}-04-01`, season: season.id, planting_plan: separated.id,
+  });
   const unlocated = await apiRequest<{ id: number }>(page, 'POST', '/planting-plans/', {
     season: season.id, crop: crop.id, bed: bed.id, planting_date: `${year}-01-03`, area_usage_sqm: '0.30',
   });
@@ -946,4 +953,8 @@ test('draws dense individual plants of a plan as one count at low zoom and zooms
   const [visibleTaskBadge] = await groups(`individual-task-count-${orchard.id}`);
   expect(visibleTaskBadge.x).toBeCloseTo(later.x, 0);
   expect(visibleTaskBadge.y).toBeCloseTo(later.y, 0);
+  const [wholePlan] = await groups(`individual-aggregate-${separated.id}`);
+  expect(wholePlan.count).toBe(2);
+  const [wholePlanMarker] = await groups(`individual-aggregate-marker-${separated.id}`);
+  expect(onCanvas(wholePlanMarker)).toBe(true);
 });
