@@ -23,6 +23,7 @@ from rest_framework.exceptions import APIException
 from farm.models import GrowingAreaGeometryVersion
 from farm.project_context import resolve_season_id_from_request
 from farm.services.geometry_changes import area_is_used, facts_as_dict
+from farm.services.graphic_position_locks import require_unlocked_area_reparent
 from farm.services.growing_area_geometry import (
     AreaKind,
     GeometryFacts,
@@ -140,7 +141,9 @@ def _strip(kind: AreaKind, validated_data: dict[str, Any]) -> None:
             validated_data.pop(key, None)
 
 
-def guard_geometry_update(request: Any, instance: Model, validated_data: dict[str, Any]) -> None:
+def guard_geometry_update(
+    request: Any, instance: Model, validated_data: dict[str, Any], *, graphic_position_edit=False,
+) -> None:
     """Route a structure PATCH/PUT through the dated geometry contract.
 
     Call it inside the update transaction, after locking ``instance``.
@@ -157,6 +160,8 @@ def guard_geometry_update(request: Any, instance: Model, validated_data: dict[st
     if proposed == base:
         _strip(kind, validated_data)
         return
+    if proposed.parent_id != base.parent_id:
+        require_unlocked_area_reparent(instance, proposed.parent_id)
     if target is not None and target.state != GrowingAreaGeometryVersion.STATE_ACTIVE:
         raise GeometryPreviewRequired({
             'code': 'geometry_area_retired',
@@ -183,6 +188,7 @@ def guard_geometry_update(request: Any, instance: Model, validated_data: dict[st
         'season_label': season.label if season else None,
         'previous': facts_as_dict(base),
         'proposed': facts_as_dict(proposed),
+        **({'graphic_position_edit': True} if graphic_position_edit else {}),
     })
 
 

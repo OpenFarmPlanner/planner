@@ -499,7 +499,10 @@ export const bedAPI = {
   /** Creates a whole series of beds in one field atomically (all or none). */
   bulkCreate: (data: BulkBedCreatePayload) => http.post<Bed[]>('/beds/bulk-create/', data),
   undoBulkCreate: (token: string) => http.post('/beds/undo-bulk-create/', { token }),
-  update: (id: number, data: Bed) => http.put<Bed>(`/beds/${id}/`, withActiveProject(data)),
+  update: (id: number, data: Bed, options?: { graphicPositionEdit: boolean }) =>
+    http.put<Bed>(`/beds/${id}/`, withActiveProject({
+      ...data, ...(options?.graphicPositionEdit && { graphic_position_edit: true }),
+    })),
   delete: (id: number) => http.delete(`/beds/${id}/`),
 };
 
@@ -743,6 +746,10 @@ export const layoutAPI = {
     http.put<LocationLayoutsResponse>(`/locations/${locationId}/layouts/`, payload),
   moveByLocation: (locationId: number, payload: GraphicAreaMovePayload) =>
     http.patch<LocationLayoutsResponse & { batch_id: number }>(`/locations/${locationId}/layouts/`, payload),
+  setPositionLock: (locationId: number, target: string, locked: boolean, planId?: number) =>
+    http.patch<{ position_locks: string[] }>(`/locations/${locationId}/position-locks/`, {
+      target, locked, ...(planId === undefined ? {} : { plan_id: planId }),
+    }),
 };
 
 
@@ -820,7 +827,10 @@ export const fieldAPI = {
   listAll: () => fetchAllPaginated<Field>('/fields/'),
   get: (id: number) => http.get<Field>(`/fields/${id}/`),
   create: (data: Field) => http.post<Field>('/fields/', withActiveProject(data)),
-  update: (id: number, data: Field) => http.put<Field>(`/fields/${id}/`, withActiveProject(data)),
+  update: (id: number, data: Field, options?: { graphicPositionEdit: boolean }) =>
+    http.put<Field>(`/fields/${id}/`, withActiveProject({
+      ...data, ...(options?.graphicPositionEdit && { graphic_position_edit: true }),
+    })),
   duplicate: (id: number, data: FieldDuplicatePayload) =>
     http.post<FieldDuplicateResponse>(`/fields/${id}/duplicate/`, data),
   delete: (id: number) => http.delete(`/fields/${id}/`),

@@ -179,6 +179,7 @@ class FieldSerializer(DatedGeometrySerializerMixin, serializers.ModelSerializer)
     location_name = serializers.CharField(source='location.name', read_only=True)
     # Graphic creates or resizes a parcel together with its placement (#1635, #1636).
     layout = GraphicPlacementSerializer(write_only=True, required=False)
+    graphic_position_edit = serializers.BooleanField(write_only=True, required=False)
     location_boundary = GraphicPlacementSerializer(write_only=True, required=False)
     effective_site_conditions = serializers.SerializerMethodField(
         help_text=EFFECTIVE_SITE_CONDITIONS_HELP,
@@ -253,6 +254,7 @@ class BedSerializer(DatedGeometrySerializerMixin, serializers.ModelSerializer):
     field_name = serializers.CharField(source='field.name', read_only=True)
     # Graphic creates or resizes a bed together with its placement in the parcel (#1635, #1636).
     layout = BedPlacementSerializer(write_only=True, required=False)
+    graphic_position_edit = serializers.BooleanField(write_only=True, required=False)
     effective_site_conditions = serializers.SerializerMethodField(
         help_text=EFFECTIVE_SITE_CONDITIONS_HELP,
     )

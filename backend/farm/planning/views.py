@@ -90,6 +90,11 @@ from farm.services.crop_inheritance import (
 )
 from farm.services.crop_rotation import RotationService, suggest_beds
 from farm.services.germination_check import check_germination
+from farm.services.graphic_position_locks import (
+    clear_crop_layout_lock_on_placement_change,
+    require_unlocked_crop_layout_edit,
+    require_unlocked_stem_edits,
+)
 from farm.services.seasonal_harvest import (
     early_recorded_perennial_plan_ids,
     harvest_occurrence_page,
@@ -673,6 +678,9 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
 
     @transaction.atomic
     def update(self, request, *args, **kwargs):
+        placement_fields = {'individual_positions', 'bed', 'crop', *LAYOUT_FIELDS}
+        if isinstance(request.data, dict) and request.data.keys() & placement_fields:
+            lock_crop_layout_project(request.active_project.pk)
         # Serialize ordinary edits with amendments to the same plan's forecast.
         self._lock_plan()
         return super().update(request, *args, **kwargs)
@@ -715,11 +723,12 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
                 'layout': 'Place the existing area or rows representation.',
             })
         serializer.is_valid(raise_exception=True)
-        serializer.check_layout_occupancy(request.active_project, locked_bed=plan.bed)
         values = {
             name: value for name, value in serializer.validated_data.items()
             if name in LAYOUT_FIELDS and value != getattr(plan, name)
         }
+        require_unlocked_crop_layout_edit(plan, values, allow_unplacement=True)
+        serializer.check_layout_occupancy(request.active_project, locked_bed=plan.bed)
         proposed = copy(plan)
         for name, value in values.items():
             setattr(proposed, name, value)
@@ -754,6 +763,7 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
     @transaction.atomic
     def individual_placement(self, request, pk: str | None = None) -> Response:
         """Edit geometry on an individual plan visible in the selected season."""
+        lock_crop_project(request.active_project.pk)
         self._lock_plan()
         plan = self.get_object()
         fields = {'individual_positions', 'estimated_canopy_diameter_m', 'individual_count'}
@@ -766,6 +776,7 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
             )
         serializer = self.get_serializer(plan, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
+        require_unlocked_stem_edits(plan, serializer.validated_data.get('individual_positions'))
         self.perform_update(serializer)
         return Response(serializer.data)
 
@@ -846,9 +857,11 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
     @transaction.atomic
     def perform_update(self, serializer: PlantingPlanSerializer) -> None:
         data = serializer.validated_data
+        plan = serializer.instance
+        if self.action in {'update', 'partial_update'}:
+            self._check_ordinary_position_edit(plan, data)
         serializer.check_layout_occupancy(self.request.active_project)
         crop = data.get('crop')
-        plan = serializer.instance
         if plan.is_individual and crop is not None and crop.pk != plan.crop_id:
             lock_and_check_individual_crop(crop)
         if plan.is_individual and 'individual_positions' in data:
@@ -858,6 +871,7 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
         actual_dates_only = serializer.is_actual_date_update(serializer.validated_data)
         save_legacy_occurrence = actual_dates_only and self._apply_legacy_harvest_patch(serializer)
         instance = serializer.save(updated_by=current_user)
+        clear_crop_layout_lock_on_placement_change(instance, previous_snapshot['layout'])
         if save_legacy_occurrence:
             instance.save(update_fields=['harvest_occurrence_actuals', 'updated_at'])
         if not actual_dates_only:
@@ -865,6 +879,16 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
         elif {'actual_sowing_date', 'actual_transplanting_date'} & serializer.validated_data.keys():
             synchronize_recurring_harvest_tasks(PlantingPlan.objects.filter(pk=instance.pk))
         self.record_revision(instance, EntityRevision.ACTION_UPDATED, previous_snapshot=previous_snapshot)
+
+    @staticmethod
+    def _check_ordinary_position_edit(plan, data):
+        if 'individual_positions' in data:
+            require_unlocked_stem_edits(plan, data['individual_positions'])
+        layout_changes = {
+            name for name in ('bed', *LAYOUT_FIELDS)
+            if name in data and data[name] != getattr(plan, name)
+        }
+        require_unlocked_crop_layout_edit(plan, layout_changes)
 
     def _apply_legacy_harvest_patch(self, serializer: PlantingPlanSerializer) -> bool:
         fields = serializer.validated_data

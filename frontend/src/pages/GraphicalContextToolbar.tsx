@@ -2,6 +2,7 @@ import { forwardRef, type KeyboardEvent, type ReactNode } from 'react';
 import { Box, IconButton, Stack, Typography } from '@mui/material';
 import RedoIcon from '@mui/icons-material/Redo';
 import UndoIcon from '@mui/icons-material/Undo';
+import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import { AppTooltip } from '../components/AppTooltip';
 import { useTranslation } from '../i18n';
 
@@ -16,6 +17,7 @@ export const GraphicalContextToolbar = forwardRef<HTMLElement, {
   label: string;
   /** The visible name of the selected object. */
   title: string;
+  locked?: boolean;
   /** A short secondary text below the title; hidden on phones and in short landscape. */
   hint?: string | null;
   testId?: string;
@@ -25,7 +27,7 @@ export const GraphicalContextToolbar = forwardRef<HTMLElement, {
   /** A full-width row below, such as an error. */
   footer?: ReactNode;
   onKeyDown?: (event: KeyboardEvent<HTMLElement>) => void;
-}>(function GraphicalContextToolbar({ label, title, hint, testId, children, actions, footer, onKeyDown }, ref) {
+}>(function GraphicalContextToolbar({ label, title, locked, hint, testId, children, actions, footer, onKeyDown }, ref) {
   return (
     <Box ref={ref} component="section" aria-label={label} data-testid={testId} onKeyDown={onKeyDown}
       sx={{
@@ -34,7 +36,10 @@ export const GraphicalContextToolbar = forwardRef<HTMLElement, {
       }}>
       {/* The name gives way first; on phones the values move to a row below name and actions. */}
       <Box sx={{ order: 1, minWidth: 96, flex: '1 1 0', maxWidth: { sm: 280 } }}>
-        <Typography component="h2" variant="subtitle2" noWrap title={title}>{title}</Typography>
+        <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', minWidth: 0 }}>
+          {locked && <GraphicalPositionLockIndicator />}
+          <Typography component="h2" variant="subtitle2" noWrap title={title}>{title}</Typography>
+        </Stack>
         {hint && <Typography variant="caption" color="text.secondary" component="p" sx={{
           display: { xs: 'none', md: 'block' }, '@media (max-height: 500px)': { display: 'none' },
         }}>{hint}</Typography>}
@@ -51,6 +56,11 @@ export const GraphicalContextToolbar = forwardRef<HTMLElement, {
     </Box>
   );
 });
+
+export function GraphicalPositionLockIndicator() {
+  const { t } = useTranslation('fields');
+  return <LockOutlinedIcon titleAccess={t('graphical.positionLock.locked')} fontSize="small" sx={{ flexShrink: 0 }} />;
+}
 
 /**
  * Undo and redo of an unsaved draft in a contextual toolbar (#1780), the same steps as

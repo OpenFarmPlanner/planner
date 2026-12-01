@@ -30,6 +30,14 @@
     "graphical": "Gráfico"
   },
   "graphical": {
+    "positionLock": {
+      "lock": "Bloquear posição",
+      "unlock": "Desbloquear posição",
+      "locked": "Posição bloqueada",
+      "blocked": "Desbloqueie a posição para a alterar.",
+      "descendantsBlocked": "Desbloqueie as posições nesta área antes de a mover para outro local.",
+      "saveFailed": "Não foi possível guardar o bloqueio da posição."
+    },
     "display": {
       "title": "Modo de visualização",
       "layers": "Camadas",

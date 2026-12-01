@@ -6,7 +6,7 @@ import { FIELD_WORLD_PX_PER_METER, type Point } from './graphicalFieldsGeometry'
 import type { GraphicalRotation } from './graphicalLayoutUtils';
 import { storedDelta } from './useGraphicalMoveSelection';
 
-export type StemMoveProposal = { error: GraphicPlacementError | 'geometryChanged' }
+export type StemMoveProposal = { error: GraphicPlacementError | 'geometryChanged' | 'positionLocked' }
   | { changes: Map<string, PointToAdd>; dx_m: number; dy_m: number };
 
 /** Resolve every point from the same world delta before any selected stem moves. */

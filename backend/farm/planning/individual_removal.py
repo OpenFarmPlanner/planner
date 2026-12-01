@@ -17,6 +17,7 @@ from farm.history.records import (
 )
 from farm.models import BatchOperation, EntityRevision, PlantingPlan, Project
 from farm.services.crop_inheritance import lock_crop_project
+from farm.services.graphic_position_locks import require_unlocked_stem_edits
 from farm.services.tasks import synchronize_plan_tasks
 
 from .individual_graphic import IndividualGraphicConflict
@@ -104,6 +105,7 @@ def _completed_removal(
 def remove_individual_stems(view, data: dict, visible: QuerySet[PlantingPlan]) -> BatchOperation:
     """Validate every plan first, then save all of them as one reversible batch, or none."""
     project, user = view.request.active_project, view.request.user
+    lock_crop_project(project.pk)
     expected_hash = _request_hash(data)
     previous = BatchOperation.objects.filter(request_id=data['request_id']).first()
     if previous is not None:
@@ -124,6 +126,7 @@ def remove_individual_stems(view, data: dict, visible: QuerySet[PlantingPlan]) -
             raise PlacementConflict()
         stems = {str(stem) for stem in item['stems']}
         remaining, count = _planned_change(plan, stems, data['mode'])
+        require_unlocked_stem_edits(plan, remaining)
         updates.append((plan, remaining, count))
         before[str(plan.pk)] = {
             'individual_count': plan.individual_count,

@@ -1,9 +1,13 @@
 from datetime import date
 from decimal import Decimal
+from types import SimpleNamespace
 from unittest.mock import patch
 from uuid import UUID, uuid4
 
+from django.test import SimpleTestCase
+
 from crops.models import CropSpecies
+from farm.history.project_restore import apply_project_state, capture_project_state
 from farm.models import (
     BatchOperation,
     Bed,
@@ -18,6 +22,7 @@ from farm.models import (
     Task,
 )
 from farm.services.bed_capacity import calculate_bed_capacity
+from farm.services.graphic_position_locks import require_unlocked_stem_edits
 from farm.services.harvests import eligible_harvest_plans
 from farm.services.parcel_rotation_copy import preview_parcel_rotation
 from farm.services.seasons import build_planting_plan_copies, copy_planting_plans
@@ -116,6 +121,20 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
         self.assertFalse(BatchOperation.objects.filter(context__position_only=True).exists())
 
         data['dx_m'] = 0.3
+        lock_url = f'/openfarmplanner/api/locations/{self.location.pk}/position-locks/'
+        lock = {'target': f"plant:{first['id']}", 'plan_id': original['id'], 'locked': True}
+        self.assertEqual(self.client.patch(lock_url, lock, format='json').status_code, 200)
+        blocked = self.client.post(endpoint, data, format='json')
+        self.assertEqual(blocked.status_code, 409, blocked.data)
+        self.assertEqual(blocked.data['code'], 'graphic_position_locked')
+        self.assertEqual(self.client.get(detail).json()['individual_positions'], original_positions)
+        coordinates = [{**first, 'x_m': 5}, second, third]
+        blocked_coordinates = self.client.patch(f'{detail}individual-placement/', {
+            'individual_positions': coordinates, 'placement_updated_at': original['updated_at'],
+        }, format='json')
+        self.assertEqual(blocked_coordinates.data['code'], 'graphic_position_locked')
+        unlocked = self.client.patch(lock_url, {**lock, 'locked': False}, format='json')
+        self.assertEqual(unlocked.status_code, 200, unlocked.data)
         moved = self.client.post(endpoint, data, format='json')
         self.assertEqual(moved.status_code, 200, moved.data)
         result = moved.json()
@@ -126,10 +145,22 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
         self.assertEqual(self.client.post(endpoint, data, format='json').status_code, 409)
         self.assertEqual(BatchOperation.objects.filter(context__position_only=True).count(), 1)
 
-        undone = self.client.post(f"{HISTORY_BATCH_URL}{result['batch_id']}/revert/")
+        undo_url = f"{HISTORY_BATCH_URL}{result['batch_id']}/revert/"
+        self.assertEqual(self.client.patch(lock_url, lock, format='json').status_code, 200)
+        refused = self.client.post(undo_url)
+        self.assertEqual(refused.status_code, 409, refused.data)
+        self.assertEqual(refused.data['code'], 'graphic_position_locked')
+        self.assertEqual(self.client.get(detail).json()['individual_positions'], expected)
+        self.client.patch(lock_url, {**lock, 'locked': False}, format='json')
+        undone = self.client.post(undo_url)
         self.assertEqual(undone.status_code, 200, undone.data)
         self.assertEqual(self.client.get(detail).json()['individual_positions'], original_positions)
-        redone = self.client.post(f"{HISTORY_BATCH_URL}{undone.data['batch_id']}/revert/")
+        redo_url = f"{HISTORY_BATCH_URL}{undone.data['batch_id']}/revert/"
+        self.assertEqual(self.client.patch(lock_url, lock, format='json').status_code, 200)
+        self.assertEqual(self.client.post(redo_url).data['code'], 'graphic_position_locked')
+        self.assertEqual(self.client.get(detail).json()['individual_positions'], original_positions)
+        self.client.patch(lock_url, {**lock, 'locked': False}, format='json')
+        redone = self.client.post(redo_url)
         self.assertEqual(redone.status_code, 200, redone.data)
         self.assertEqual(self.client.get(detail).json()['individual_positions'], expected)
 
@@ -149,6 +180,70 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
         undone = self.client.post(f"{HISTORY_BATCH_URL}{moved.data['batch_id']}/revert/")
         self.assertEqual(undone.status_code, 409, undone.data)
         self.assertEqual(self.client.get(detail).json()['individual_positions'], expected)
+
+    def test_position_lock_requires_the_exact_planting_plan_for_a_stem(self):
+        source = self.create_plan().json()
+        other = self.create_plan(planting_date='2026-05-18').json()
+        stem = source['individual_positions'][0]
+        url = f'/openfarmplanner/api/locations/{self.location.pk}/position-locks/'
+        lock = {'target': f"plant:{stem['id']}", 'plan_id': other['id'], 'locked': True}
+        wrong_plan = self.client.patch(url, lock, format='json')
+        self.assertEqual(wrong_plan.status_code, 404, wrong_plan.data)
+        response = self.client.patch(url, {**lock, 'plan_id': source['id']}, format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data['position_locks'], [lock['target']])
+        removed = self.client.delete(f"{URL}{source['id']}/")
+        self.assertEqual(removed.status_code, 204, removed.data)
+        self.assertEqual(
+            self.client.get(url.replace('position-locks/', 'layouts/')).data['position_locks'], [],
+        )
+        self.assertEqual(self.client.get(f"{URL}{other['id']}/").status_code, 200)
+
+    def test_position_lock_guards_replacements_in_ordinary_full_plan_saves(self):
+        plan = self.create_plan().json()
+        first, second = plan['individual_positions']
+        url = f"{URL}{plan['id']}/"
+        lock_url = f'/openfarmplanner/api/locations/{self.location.pk}/position-locks/'
+        lock = {'target': f"plant:{first['id']}", 'plan_id': plan['id'], 'locked': True}
+        self.assertEqual(self.client.patch(lock_url, lock, format='json').status_code, 200)
+        for positions in ([{**first, 'x_m': 2.5}, second], [second]):
+            with self.subTest(positions=positions):
+                result = self.client.put(url, self.payload(
+                    individual_positions=positions, placement_updated_at=plan['updated_at'],
+                ), format='json')
+                self.assertEqual(result.status_code, 409, result.data)
+                self.assertEqual(result.data['code'], 'graphic_position_locked')
+        saved = self.client.put(url, self.payload(
+            individual_positions=plan['individual_positions'],
+            notes='A note about the same plants', placement_updated_at=plan['updated_at'],
+        ), format='json')
+        self.assertEqual(saved.status_code, 200, saved.data)
+        self.assertEqual(saved.json()['individual_positions'], plan['individual_positions'])
+        self.assertEqual(saved.data['notes'], 'A note about the same plants')
+
+    def test_project_restore_keeps_locks_only_for_stems_that_remain_placed(self):
+        plan = self.create_plan(individual_count=4).json()
+        snapshot = capture_project_state(self.project)
+        url = f"{URL}{plan['id']}/individual-placement/"
+        appended = self.client.patch(url, {
+            'individual_positions': [*plan['individual_positions'], {'x_m': 6, 'y_m': 4}],
+            'placement_updated_at': plan['updated_at'],
+        }, format='json')
+        self.assertEqual(appended.status_code, 200, appended.data)
+        first, _, last = appended.json()['individual_positions']
+        layouts_url = f'/openfarmplanner/api/locations/{self.location.pk}/layouts/'
+        lock_url = layouts_url.replace('layouts/', 'position-locks/')
+        for stem in (first, last):
+            locked = self.client.patch(lock_url, {
+                'target': f"plant:{stem['id']}", 'plan_id': plan['id'], 'locked': True,
+            }, format='json')
+            self.assertEqual(locked.status_code, 200, locked.data)
+        apply_project_state(self.project, snapshot, capture_project_state(self.project))
+        restored = self.client.get(f"{URL}{plan['id']}/").json()
+        self.assertEqual(restored['individual_positions'], plan['individual_positions'])
+        self.assertEqual(
+            self.client.get(layouts_url).data['position_locks'], [f"plant:{first['id']}"],
+        )
 
     def test_graphic_atomically_groups_distinct_parents_and_replays_without_duplicates(self):
         data = {
@@ -243,6 +338,16 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
         self.assertTrue(generated)
         receipt = saved.json()['undo_batch_id']
         undo_url = f'{HISTORY_BATCH_URL}{receipt}/revert/'
+        lock_url = f'/openfarmplanner/api/locations/{self.location.pk}/position-locks/'
+        created_stem = created['individual_positions'][0]['id']
+        lock = {'target': f'plant:{created_stem}', 'plan_id': created['id'], 'locked': True}
+        self.assertEqual(self.client.patch(lock_url, lock, format='json').status_code, 200)
+        blocked = self.client.post(undo_url)
+        self.assertEqual(blocked.status_code, 409, blocked.data)
+        self.assertEqual(blocked.data['code'], 'graphic_position_locked')
+        self.assertEqual(PlantingPlan.objects.get(pk=plan['id']).individual_count, 6)
+        self.assertTrue(Task.objects.filter(pk__in=generated).exists())
+        self.client.patch(lock_url, {**lock, 'locked': False}, format='json')
         undone = self.client.post(undo_url)
         self.assertEqual(undone.status_code, 200, undone.data)
         current = self.client.get(f"{URL}{plan['id']}/").json()
@@ -390,6 +495,61 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
         self.assertEqual(again.status_code, 200, again.data)
         self.assertEqual(PlantingPlan.objects.get(pk=exact['id']).individual_count, 4)
         self.assertEqual(BatchOperation.objects.filter(request_id=request_id).count(), 1)
+
+    def test_locked_stem_cannot_be_removed_by_replacement_or_in_a_batch(self):
+        scene = self.graphic_scene()
+        plan = self.create_plan(individual_count=4, individual_positions=[
+            {'x_m': 2.15, 'y_m': 4.12}, {'x_m': 2, 'y_m': 9},
+        ]).json()
+        other = self.create_plan(planting_date='2026-05-18').json()
+        first, second = plan['individual_positions']
+        url = f"{URL}{plan['id']}/individual-placement/"
+        lock_url = f'/openfarmplanner/api/locations/{self.location.pk}/position-locks/'
+        lock = {'target': f"plant:{first['id']}", 'plan_id': plan['id'], 'locked': True}
+        self.assertEqual(self.client.patch(lock_url, lock, format='json').status_code, 200)
+
+        rejected = self.client.patch(url, {
+            'individual_positions': [second], 'placement_updated_at': plan['updated_at'],
+        }, format='json')
+        self.assertEqual(rejected.status_code, 409, rejected.data)
+        self.assertEqual(rejected.data['code'], 'graphic_position_locked')
+        placement = {
+            'request_id': str(uuid4()), 'plan': plan['id'], 'scene': scene,
+            'placement_updated_at': plan['updated_at'],
+            'points': [self.graphic_point(self.field, 5, 6)],
+        }
+        composite = self.client.post(f'{URL}graphic-placement/', {
+            **placement, 'existing_positions': [second],
+        }, format='json')
+        self.assertEqual(composite.status_code, 409, composite.data)
+        self.assertEqual(composite.data['code'], 'graphic_position_locked')
+
+        selection = [(other, [other['individual_positions'][0]['id']]), (plan, [first['id']])]
+        for mode in ('plant', 'position'):
+            rejected = self.removal(selection, mode=mode)
+            self.assertEqual(rejected.status_code, 409, rejected.data)
+            self.assertEqual(rejected.data['code'], 'graphic_position_locked')
+        for original in (plan, other):
+            current = self.client.get(f"{URL}{original['id']}/").json()
+            self.assertEqual(current['individual_positions'], original['individual_positions'])
+        self.assertFalse(BatchOperation.objects.filter(
+            operation_type=BatchOperation.TYPE_INDIVIDUAL_REMOVAL,
+        ).exists())
+
+        # A combined placement can save while keeping the locked stem unchanged.
+        appended = self.client.post(f'{URL}graphic-placement/', {
+            **placement, 'existing_positions': [first, second],
+        }, format='json')
+        self.assertEqual(appended.status_code, 200, appended.data)
+        updated = appended.json()['plans'][0]
+        self.assertEqual(updated['individual_positions'][:2], [first, second])
+        self.assertEqual(len(updated['individual_positions']), 3)
+
+        self.assertEqual(self.client.patch(
+            lock_url, {**lock, 'locked': False}, format='json',
+        ).status_code, 200)
+        removed = self.removal([selection[0], (updated, [first['id']])], mode='position')
+        self.assertEqual(removed.status_code, 200, removed.data)
 
     def test_checked_undo_restores_a_whole_removal_and_cannot_replay_it(self):
         exact = self.create_plan(individual_count=5).json()
@@ -1262,3 +1422,17 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
         self.assertEqual(compute_plan_requirement(plan).value, Decimal(4))
         plan.individual_positions = []
         self.assertEqual(compute_plan_requirement(plan).value, Decimal(0))
+
+
+class StemLockComparisonTests(SimpleTestCase):
+    def test_decimal_coordinates_equal_to_stored_floats_are_unchanged(self):
+        stem = str(uuid4())
+        plan = SimpleNamespace(
+            individual_positions=[{'id': stem, 'x_m': 0.1, 'y_m': 0.7}],
+            growing_area_location=SimpleNamespace(pk=1),
+        )
+        with patch('farm.services.graphic_position_locks.require_unlocked_positions') as check:
+            require_unlocked_stem_edits(
+                plan, [{'id': UUID(stem), 'x_m': Decimal('0.10'), 'y_m': Decimal('0.70')}],
+            )
+        check.assert_not_called()

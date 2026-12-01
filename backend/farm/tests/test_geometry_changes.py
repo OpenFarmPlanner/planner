@@ -204,11 +204,33 @@ class CorrectionAndUndoTest(GeometryChangeTestCase):
         layout = BedLayout.objects.create(
             project=self.project, location=self.location, bed=self.bed, x=4, y=2,
         )
-        self.plan(date.today(), date.today() + timedelta(days=10), '1')
+        placed = self.plan(date.today(), date.today() + timedelta(days=10), '1')
+        placed.layout = {'kind': 'area', 'x_m': 0, 'y_m': 0, 'width_m': 0.5, 'length_m': 2}
+        placed.save(update_fields=['layout'])
         version = Version.objects.get(bed=self.bed)
-        moved = self.confirm(self.preview(
+        preview = self.preview(
             action='correction', season=None, version_id=version.pk, parent_id=other_parcel.pk,
-        ))
+        )
+        locks = f'/openfarmplanner/api/locations/{self.location.pk}/position-locks/'
+        lock = {'target': f'bed:{self.bed.pk}', 'locked': True}
+        self.assertEqual(self.client.patch(locks, lock, format='json').status_code, 200)
+        stale = self.confirm(preview)
+        self.assertEqual(stale.status_code, 409, stale.data)
+        self.assertEqual(stale.data['code'], 'graphic_position_locked')
+        self.bed.refresh_from_db()
+        self.assertEqual(self.bed.field_id, self.field.pk)
+        self.assertEqual(self.client.patch(
+            locks, {**lock, 'locked': False}, format='json',
+        ).status_code, 200)
+        crop_lock = {'target': f'layout:{placed.pk}', 'locked': True}
+        self.assertEqual(self.client.patch(locks, crop_lock, format='json').status_code, 200)
+        blocked = self.confirm(preview)
+        self.assertEqual(blocked.status_code, 409, blocked.data)
+        self.assertEqual(blocked.data['code'], 'graphic_descendant_position_locked')
+        self.assertEqual(self.client.patch(
+            locks, {**crop_lock, 'locked': False}, format='json',
+        ).status_code, 200)
+        moved = self.confirm(preview)
         self.assertEqual(moved.status_code, 200, moved.data)
         self.bed.refresh_from_db()
         layout.refresh_from_db()
@@ -287,13 +309,25 @@ class DatedStructureContractTest(GeometryChangeTestCase):
         body = {'width_m': 2, 'layout': {'x': 18, 'y': 36, 'runs_across_parcel': False}}
         refused = self.client.patch(self.url, body, format='json')
         self.assertEqual(refused.status_code, 409)
+        self.assertTrue(refused.data['graphic_position_edit'])
         self.assertFalse(BedLayout.objects.filter(bed=self.bed).exists())
         preview = self.client.post(PREVIEW_URL, {
             'kind': 'bed', 'id': self.bed.pk, 'action': 'correction', 'width_m': 2,
             'version_id': refused.data['version_id'], 'revision': refused.data['revision'],
+            'graphic_position_edit': refused.data['graphic_position_edit'],
         }, format='json')
         self.assertEqual(preview.status_code, 200, preview.data)
-        self.confirm(preview)
+        locks = f'/openfarmplanner/api/locations/{self.location.pk}/position-locks/'
+        lock = {'target': f'bed:{self.bed.pk}', 'locked': True}
+        self.assertEqual(self.client.patch(locks, lock, format='json').status_code, 200)
+        blocked = self.confirm(preview)
+        self.assertEqual(blocked.status_code, 409, blocked.data)
+        self.assertEqual(blocked.data['code'], 'graphic_position_locked')
+        self.assertEqual(self.bed_at(date.today()).width_m, 1)
+        unlocked = self.client.patch(locks, {**lock, 'locked': False}, format='json')
+        self.assertEqual(unlocked.status_code, 200, unlocked.data)
+        confirmed = self.confirm(preview)
+        self.assertEqual(confirmed.status_code, 200, confirmed.data)
         repeated = self.client.patch(self.url, body, format='json')
         self.assertEqual(repeated.status_code, 200, repeated.data)
         layout = BedLayout.objects.get(bed=self.bed)

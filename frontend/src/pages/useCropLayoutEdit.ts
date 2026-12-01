@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { plantingPlanAPI } from '../api/api';
-import { extractApiErrorMessage } from '../api/errors';
+import { extractApiErrorCode, extractApiErrorMessage } from '../api/errors';
 import type { CropLayoutPlacementPreview, CropLayoutSpacingInput, PlantLayout, PlantingPlan } from '../api/types';
 import { formatCropDisplayName } from '../crops/cropDisplay';
 import { proposeCropLayout } from '../planting-plans/cropLayoutPlacement';
@@ -108,7 +108,7 @@ function layoutValues(plan: PlantingPlan): CropLayoutValues | null {
   return original;
 }
 
-export function useCropLayoutEdit() {
+export function useCropLayoutEdit(onPositionLocked?: (locationId: number) => Promise<void>) {
   const { t } = useTranslation(['fields', 'plantingPlans']);
   const [edit, setEdit] = useState<CropLayoutEdit | null>(null);
   const [saving, setSaving] = useState(false);
@@ -292,6 +292,10 @@ export function useCropLayoutEdit() {
       onSaved(result.data.undo_batch_id, t('fields:graphical.cropLayout.saved', { name: currentEdit.name }), automatic);
     } catch (failure) {
       setError(extractApiErrorMessage(failure, t, t('fields:graphical.cropLayout.saveError')));
+      if (extractApiErrorCode(failure) === 'graphic_position_locked') {
+        setConfirmation(null);
+        await onPositionLocked?.(currentEdit.locationId);
+      }
       if (automatic) {
         setEdit(current => current?.plan.id === id ? { ...current, values: current.original } : current);
         await refreshSaved(id);

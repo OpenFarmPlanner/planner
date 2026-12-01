@@ -19,6 +19,7 @@ from farm.history.records import (
 )
 from farm.models import BatchOperation, EntityRevision, PlantingPlan, Project, Task
 from farm.services.crop_inheritance import lock_crop_project
+from farm.services.graphic_position_locks import require_unlocked_stem_edits
 
 from .individual_graphic import IndividualGraphicConflict
 from .individual_removal import has_recorded_outcomes
@@ -93,6 +94,10 @@ def undo_individual_placement(project: Project, batch: BatchOperation, *, actor_
     if batch.completed_at is None:
         raise _placement_changed()
     appended, created = _check_plans(project, batch)
+    for plan, positions, _ in appended:
+        require_unlocked_stem_edits(plan, positions)
+    for plan in created:
+        require_unlocked_stem_edits(plan, [])
     tasks = _check_generated_tasks(project, batch, created)
 
     ensure_project_checkpoint(project)

@@ -30,6 +30,14 @@
     "graphical": "Grafik"
   },
   "graphical": {
+    "positionLock": {
+      "lock": "Position sperren",
+      "unlock": "Position entsperren",
+      "locked": "Position gesperrt",
+      "blocked": "Entsperre die Position, um sie zu ändern.",
+      "descendantsBlocked": "Entsperre die Positionen in dieser Fläche, bevor du sie an einen anderen Standort verschiebst.",
+      "saveFailed": "Die Positionssperre konnte nicht gespeichert werden."
+    },
     "display": {
       "title": "Darstellung der Grafik",
       "layers": "Ebenen",

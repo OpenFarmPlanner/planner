@@ -14,6 +14,9 @@ from farm.agent_api.authentication import (
 from farm.models import (
     API_TOKEN_PREFIX,
     Crop,
+    Field,
+    GraphicPositionLock,
+    Location,
     Project,
     ProjectApiToken,
     ProjectMembership,
@@ -479,6 +482,18 @@ class ApiTokenForbiddenSurfaceTests(ApiTokenTestBase):
             '/api/history/project/restore/', {'history_id': 1}, format='json'
         )
         self.assertEqual(response.status_code, 403)
+
+    def test_graphic_position_lock_is_session_only(self):
+        location = Location.objects.create(project=self.project, name='Located plot')
+        parcel = Field.objects.create(project=self.project, location=location, name='Parcel')
+        url = f'/api/locations/{location.pk}/position-locks/'
+        body = {'target': f'field:{parcel.pk}', 'locked': True}
+        for scope in (ProjectApiToken.SCOPE_READ, ProjectApiToken.SCOPE_WRITE):
+            with self.subTest(scope=scope):
+                _, raw_token = self.issue_token(scope=scope)
+                response = self.bearer_client(raw_token).patch(url, body, format='json')
+                self.assertEqual(response.status_code, 403, response.data)
+        self.assertFalse(GraphicPositionLock.objects.filter(location=location).exists())
 
 
 class ApiTokenProjectIsolationTests(ApiTokenTestBase):

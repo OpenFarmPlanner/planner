@@ -62,6 +62,10 @@ from farm.services.bed_capacity import (
 )
 from farm.services.bed_layouts import move_bed_layouts
 from farm.services.crop_inheritance import lock_crop_project
+from farm.services.graphic_position_locks import (
+    require_unlocked_area_edit,
+    require_unlocked_area_reparent,
+)
 from farm.services.growing_area_geometry import (
     AREA_MODELS,
     STATUS_ACTIVE,
@@ -109,6 +113,7 @@ class GeometryChangeRequest:
     season: Season | None = None
     version_id: int | None = None
     revision: int | None = None
+    graphic_position_edit: bool = False
 
 
 @dataclass
@@ -646,12 +651,23 @@ def _descendant_timelines(
     return timelines
 
 
+def _check_position_locks(request, area, previous):
+    if request.action == ACTION_RETIREMENT:
+        return
+    if request.action == ACTION_CORRECTION and request.facts.parent_id != previous.parent_id:
+        require_unlocked_area_reparent(area, request.facts.parent_id)
+    elif request.graphic_position_edit:
+        require_unlocked_area_edit(area)
+
+
 def _build_preview(
     project: Project, request: GeometryChangeRequest, *, lock: bool,
 ) -> GeometryPreview:
     area = _load_area(project, request.kind, request.area_id, lock=lock)
     versions = _timeline(request.kind, area.pk, lock=lock)
     target, effective_from = _locate(request, versions)
+    previous = GeometryFacts.from_version(target)
+    _check_position_locks(request, area, previous)
     if (
         request.action == ACTION_CORRECTION and request.revision is not None
         and request.revision != target.revision
@@ -673,7 +689,7 @@ def _build_preview(
     ))
     preview = GeometryPreview(
         request=request, area=area, effective_from=effective_from, interval_end=interval_end,
-        target=target, following=following, previous=GeometryFacts.from_version(target),
+        target=target, following=following, previous=previous,
         plans=plans, descendant_count=_descendant_count(project, request.kind, area.pk),
         check_from=compat_start,
         descendants=(
@@ -733,6 +749,7 @@ def _token_payload(
         'effective_from': preview.effective_from.isoformat(),
         'facts': json.loads(json.dumps(facts_as_dict(request.facts))),
         'fingerprint': preview.fingerprint,
+        **({'graphic_position_edit': True} if request.graphic_position_edit else {}),
     }
 
 
@@ -772,6 +789,7 @@ def _request_from_token(project: Project, payload: dict[str, Any]) -> GeometryCh
         kind=payload['kind'], area_id=payload['id'], action=payload['action'],
         facts=_facts_from_dict(payload['facts']), season=season,
         version_id=payload['version'], revision=payload['revision'],
+        graphic_position_edit=payload.get('graphic_position_edit', False),
     )
 
 

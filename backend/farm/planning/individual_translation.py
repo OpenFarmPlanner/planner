@@ -14,6 +14,10 @@ from farm.history.records import (
 )
 from farm.models import BatchOperation, EntityRevision, PlantingPlan
 from farm.services.crop_inheritance import lock_crop_project
+from farm.services.graphic_position_locks import (
+    require_unlocked_positions,
+    require_unlocked_stem_edits,
+)
 
 from .individual_graphic import (
     FiniteCoordinate,
@@ -123,6 +127,8 @@ def translate_individual_stems(project, plan, data, *, user, actor_label):
         raise PlacementConflict()
     submitted = data.get('scene')
     parent, scene, area = _position_frame(project, plan, submitted)
+    if location := plan.growing_area_location:
+        require_unlocked_positions(location.pk, [f'plant:{stem}' for stem in selected])
     dx, dy = data['dx_m'], data['dy_m']
     if area is not None and area.across:
         dx, dy = dy, -dx
@@ -155,6 +161,7 @@ def undo_individual_translation(project, batch, *, user, actor_label):
     if not plan or current_position_revision(plan) != batch.context['_position_after']:
         raise IndividualGraphicConflict('individual_placement_undo_changed')
     positions = batch.context['_positions']
+    require_unlocked_stem_edits(plan, positions)
     submitted = batch.context['_scene']
     try:
         parent, scene, area = _position_frame(project, plan, submitted)

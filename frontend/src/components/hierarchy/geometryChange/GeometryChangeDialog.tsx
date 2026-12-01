@@ -25,6 +25,7 @@ function changeRequest(request: GeometryPreviewRequired, action: GeometryChangeA
   const body: GeometryChangeRequest = {
     kind: request.kind, id: request.id, action,
     length_m: proposed.length_m, width_m: proposed.width_m,
+    ...(request.graphic_position_edit && { graphic_position_edit: true }),
   };
   if (proposed.measurement_basis === 'declared_area') body.area_sqm = proposed.area_sqm;
   if (request.kind !== 'location') body.parent_id = proposed.parent_id;
@@ -44,7 +45,7 @@ export function GeometryChangeDialog({ request, onDone }: {
   request: GeometryPreviewRequired;
   onDone: (confirmed: boolean) => void;
 }) {
-  const { t, i18n } = useTranslation(['hierarchy', 'common']);
+  const { t, i18n } = useTranslation(['hierarchy', 'common', 'fields']);
   const language = i18n.resolvedLanguage ?? i18n.language;
   const locale = resolveLocaleFromLanguage(language);
   const canChangeFromSeason = Boolean(
@@ -77,6 +78,13 @@ export function GeometryChangeDialog({ request, onDone }: {
     date: typeof item.effective_from === 'string' ? date(item.effective_from) : '',
     defaultValue: t('hierarchy:geometryChange.findings.fallback'),
   }), [date, number, t]);
+  const errorMessage = useCallback((code: string | null) => {
+    if (code === 'graphic_position_locked') return t('fields:graphical.positionLock.blocked');
+    if (code === 'graphic_descendant_position_locked') return t('fields:graphical.positionLock.descendantsBlocked');
+    return t(`hierarchy:geometryChange.errors.${code ?? 'generic'}`, {
+      defaultValue: t('hierarchy:geometryChange.errors.generic'),
+    });
+  }, [t]);
 
   const fetchPreview = useCallback(async (nextAction: GeometryChangeAction) => {
     const id = ++loadId.current;
@@ -85,14 +93,12 @@ export function GeometryChangeDialog({ request, onDone }: {
       if (id === loadId.current) setPreview(data);
     } catch (error) {
       if (id === loadId.current) {
-        setProblem(t(`hierarchy:geometryChange.errors.${errorCode(error) ?? 'generic'}`, {
-          defaultValue: t('hierarchy:geometryChange.errors.generic'),
-        }));
+        setProblem(errorMessage(errorCode(error)));
       }
     } finally {
       if (id === loadId.current) setBusy(false);
     }
-  }, [request, t]);
+  }, [request, errorMessage]);
 
   const reload = (nextAction: GeometryChangeAction, notice: string | null = null) => {
     actionRef.current = nextAction;
@@ -126,9 +132,7 @@ export function GeometryChangeDialog({ request, onDone }: {
         reload(action, t('hierarchy:geometryChange.errors.refreshed'));
         return;
       }
-      setProblem(t(`hierarchy:geometryChange.errors.${code ?? 'generic'}`, {
-        defaultValue: t('hierarchy:geometryChange.errors.generic'),
-      }));
+      setProblem(errorMessage(code));
     }
   };
 

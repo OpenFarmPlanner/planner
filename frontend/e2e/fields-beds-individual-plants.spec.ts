@@ -1252,6 +1252,33 @@ test('commits several selected stems together on arrow key release in Edit posit
 
   await page.goto('/app/fields-beds');
   await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  const lockPath = `/locations/${site.id}/position-locks/`;
+  const firstTarget = page.locator(`[data-graphical-object-target="plant:${first.id}"]`);
+  const setLock = async (label: string) => {
+    await firstTarget.press('Shift+F10');
+    const saved = page.waitForResponse(item => item.url().endsWith(lockPath) && item.request().method() === 'PATCH');
+    await page.getByRole('menuitem', { name: label, exact: true }).click();
+    expect((await saved).ok()).toBe(true);
+  };
+  await setLock('Position sperren');
+  const locked = await openStemDraft(page, first.id);
+  await expect(locked.getByRole('img', { name: 'Position gesperrt' })).toBeVisible();
+  await page.keyboard.press('ArrowRight');
+  await expect(locked.getByRole('alert')).toContainText('Entsperre die Position');
+  expect((await individualPlans(page, site.id)).find(item => item.id === plan.id)?.individual_positions)
+    .toEqual(plan.individual_positions);
+  await locked.getByRole('button', { name: 'Pflanzen (3)', exact: true }).click();
+  await expect(locked.getByRole('button', { name: 'Position entfernen · Pflanze 1' })).toBeDisabled();
+  await expect(locked.getByRole('button', { name: 'Position entfernen · Pflanze 2' })).toBeEnabled();
+  await locked.getByRole('button', { name: 'Schließen', exact: true }).click();
+  await firstTarget.press('Shift+F10');
+  await page.getByRole('menuitem', { name: 'Pflanze entfernen', exact: true }).click();
+  const removal = page.getByRole('dialog', { name: 'Pflanze entfernen', exact: true });
+  await expect(removal.getByRole('alert')).toContainText('Entsperre die Position');
+  await expect(removal.getByRole('button', { name: 'Pflanze entfernen', exact: true })).toBeDisabled();
+  await removal.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await setLock('Position entsperren');
+  await activateCanvasTool(page, 'Alles einpassen');
   const firstMarker = await canvasInteractionPoint(page, `individual-stem-${first.id}`);
   await page.mouse.click(firstMarker.x, firstMarker.y);
   await page.getByTestId('graphical-object-preview').getByRole('button', { name: 'Positionen bearbeiten' }).click();

@@ -22,6 +22,7 @@ export interface CanvasStem extends StemCoordinates {
   canopy: number;
   selected: boolean;
   draft?: boolean;
+  locked?: boolean;
   objectKey?: string;
   urgency?: BedTaskUrgency;
   taskCount?: number;
@@ -145,7 +146,7 @@ export function GraphicalIndividualPlantsLayer({
         if (visibleRect && !stem.selected && activeDragKey !== stem.key
           && (point.x + extent < visibleRect.x || point.x - extent > visibleRect.x + visibleRect.width
             || point.y + extent < visibleRect.y || point.y - extent > visibleRect.y + visibleRect.height)) return null;
-        const canDrag = Boolean(stem.draft && canDragDraft);
+        const canDrag = Boolean(stem.draft && canDragDraft && !stem.locked);
         const freeDrag = canDrag ? onMoveWorld : undefined;
         const selectStem = stem.draft && onSelect ? (event: Press) => onSelect(stem,
           'shiftKey' in event.evt && isAdditiveClick(event.evt)) : undefined;

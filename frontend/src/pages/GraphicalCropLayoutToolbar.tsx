@@ -64,6 +64,7 @@ function MetreField({ label, value, minimum, wide = false, disabled, inputRef, o
 export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   edit: CropLayoutEdit;
   saving: boolean;
+  locked?: boolean;
   error: string | null;
   problem: string | null;
   onChange: (values: CropLayoutValues) => void;
@@ -80,18 +81,19 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   onInputsBlur?: () => void;
 }>(function GraphicalCropLayoutToolbar({
   edit, saving, error, problem, onChange, onChangeDirection, onSave, onCancel, onEscape, history, onInputsBlur,
-  confirmation, onConfirm, onDismissConfirmation,
+  confirmation, onConfirm, onDismissConfirmation, locked = false,
 }, ref) {
   const { t } = useTranslation(['fields', 'hierarchy', 'plantingPlans', 'common']);
   const locale = getActiveFormattingLocale();
   const lengthInput = useRef<HTMLInputElement>(null);
   const spacingId = useId();
   const [spacingAnchor, setSpacingAnchor] = useState<HTMLButtonElement | null>(null);
-  useFocusAfterMenu(lengthInput, edit.focusInputs);
+  useFocusAfterMenu(lengthInput, edit.focusInputs && !locked);
   const { values } = edit;
   const complete = Object.values(values).every(value => value !== null);
   const placing = edit.placingExisting || Boolean(edit.creation);
-  const canSave = complete && !problem && !saving && (placing || cropLayoutChanged(edit));
+  const canSave = complete && !problem && !saving && !locked && (placing || cropLayoutChanged(edit));
+  const inputsDisabled = saving || locked;
   const rows = cropLayoutRows(edit);
   const area = values.widthM !== null && values.lengthM !== null
     ? roundHalfEven(values.widthM * values.lengthM * 100) / 100 : null;
@@ -108,7 +110,7 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   return <>
     <GraphicalContextToolbar ref={ref} label={placing ? t('fields:graphical.cropLayout.place')
       : t('fields:graphical.cropLayout.title', { name: edit.name })}
-      title={edit.name} testId="graphical-crop-layout"
+      title={edit.name} locked={locked} testId="graphical-crop-layout"
       footer={error || problem ? <Alert severity="error" sx={{ py: 0 }}>{error ?? problem}</Alert> : tighter &&
         <Typography variant="body2" color="text.secondary">{t('fields:graphical.cropLayout.tighterSpacing')}</Typography>}
       onKeyDown={event => {
@@ -123,8 +125,8 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
             onUndo={history.onUndo} onRedo={history.onRedo} />
         )}
         <Button onClick={onCancel} disabled={saving} sx={{ minHeight: 44 }}>{t('common:actions.cancel')}</Button>
-        <Button type="submit" form="graphical-crop-layout-form" variant="contained" disabled={!canSave}
-          sx={{ minHeight: 44 }}>{t('common:actions.save')}</Button>
+        {!locked && <Button type="submit" form="graphical-crop-layout-form" variant="contained" disabled={!canSave}
+          sx={{ minHeight: 44 }}>{t('common:actions.save')}</Button>}
       </>}>
       <Stack id="graphical-crop-layout-form" component="form" noValidate direction="row"
         sx={{ alignItems: 'center', flexWrap: 'wrap', columnGap: 1, rowGap: 1, minWidth: 0 }}
@@ -136,17 +138,17 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
         {placing && edit.plan.planting_date && <Typography variant="body2" color="text.secondary">
           {formatSeasonDate(edit.plan.planting_date, locale)}
         </Typography>}
-        <MetreField label={t('hierarchy:columns.length')} value={values.lengthM} minimum="positive" disabled={saving}
+        <MetreField label={t('hierarchy:columns.length')} value={values.lengthM} minimum="positive" disabled={inputsDisabled}
           inputRef={lengthInput} onChange={set('lengthM')} />
-        <MetreField label={t('hierarchy:columns.width')} value={values.widthM} minimum="positive" disabled={saving}
+        <MetreField label={t('hierarchy:columns.width')} value={values.widthM} minimum="positive" disabled={inputsDisabled}
           onChange={set('widthM')} />
-        <MetreField label={t('fields:graphical.cropLayout.offsetAlong')} value={values.yM} minimum="zero" wide disabled={saving}
+        <MetreField label={t('fields:graphical.cropLayout.offsetAlong')} value={values.yM} minimum="zero" wide disabled={inputsDisabled}
           onChange={set('yM')} />
-        <MetreField label={t('fields:graphical.cropLayout.offsetAcross')} value={values.xM} minimum="zero" wide disabled={saving}
+        <MetreField label={t('fields:graphical.cropLayout.offsetAcross')} value={values.xM} minimum="zero" wide disabled={inputsDisabled}
           onChange={set('xM')} />
         {values.direction && <>
-          <GraphicalRowDirectionField direction={values.direction} disabled={saving} onChange={onChangeDirection} />
-          <Button size="small" sx={{ minHeight: 44 }} disabled={saving} aria-haspopup="dialog"
+          <GraphicalRowDirectionField direction={values.direction} disabled={inputsDisabled} onChange={onChangeDirection} />
+          <Button size="small" sx={{ minHeight: 44 }} disabled={inputsDisabled} aria-haspopup="dialog"
             aria-expanded={Boolean(spacingAnchor)} aria-controls={spacingAnchor ? spacingId : undefined}
             onClick={event => setSpacingAnchor(event.currentTarget)}>{t('fields:graphical.cropLayout.spacing')}</Button>
           <Popover open={Boolean(spacingAnchor)} anchorEl={spacingAnchor} onClose={() => setSpacingAnchor(null)}
@@ -154,7 +156,7 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
             slotProps={{ paper: { role: 'dialog', id: spacingId, 'aria-label': t('fields:graphical.cropLayout.spacing'),
               sx: { p: 1.5, maxWidth: 'calc(100vw - 32px)' } } }}>
             <GraphicalRowSpacingFields values={{ inRowSpacingM: values.inRowSpacingM ?? null, rowSpacingM: values.rowSpacingM ?? null }}
-              disabled={saving} onChange={(field, value) => onChange({ ...values, [field]: value })}
+              disabled={inputsDisabled} onChange={(field, value) => onChange({ ...values, [field]: value })}
               margin={{ value: values.marginM, onChange: marginM => onChange({ ...values, marginM }) }} />
           </Popover>
         </>}
@@ -194,7 +196,7 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
       </DialogContent>
       <DialogActions>
         <Button onClick={onDismissConfirmation} autoFocus>{t('common:actions.cancel')}</Button>
-        <Button onClick={onConfirm} variant="contained" disabled={saving}>
+        <Button onClick={onConfirm} variant="contained" disabled={inputsDisabled}>
           {edit.placingExisting ? t('fields:graphical.cropLayout.place') : t('common:actions.save')}
         </Button>
       </DialogActions>

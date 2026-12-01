@@ -22,6 +22,7 @@ from farm.services.bed_layouts import (
     save_location_boundary,
 )
 from farm.services.crop_inheritance import GeneralCropIdentityConflict, lock_crop_project
+from farm.services.graphic_position_locks import require_unlocked_positions
 
 WORLD_UNITS_PER_METER = 18
 POSITION_TOLERANCE = 1e-6
@@ -282,6 +283,7 @@ def move_graphic_areas(project, location_id, data, *, user, actor_label):
     inferred = {row['id']: (row['x'], row['y']) for row in data['inferred']}
     if not selected <= siblings.keys() or inferred.keys() != siblings.keys() - layouts.keys():
         raise GraphicAreaMoveConflict('graphic_area_move_changed')
+    require_unlocked_positions(location_id, [f'{kind}:{pk}' for pk in selected])
     starts = {pk: (layout.x, layout.y) for pk, layout in layouts.items()} | inferred
     origin = (0, 0)
     boundary = None
@@ -313,9 +315,13 @@ def revert_graphic_area_move(project, batch, *, user, actor_label):
     current_logical = _current_logical_revision(project, scene.location.pk, scene.revision)
     if current_logical != context['_after_logical']:
         raise GraphicAreaMoveConflict('graphic_area_move_changed')
+    kind, before, after = context['kind'], context['_before'], context['_after']
+    require_unlocked_positions(scene.location.pk, [
+        f'{kind}:{pk}' for pk, point in before.items() if point != after[pk]
+    ])
     return _record_move(
-        project, scene, context['kind'], context['parent'],
-        {int(pk): point for pk, point in context['_after'].items()},
-        {int(pk): point for pk, point in context['_before'].items()},
+        project, scene, kind, context['parent'],
+        {int(pk): point for pk, point in after.items()},
+        {int(pk): point for pk, point in before.items()},
         user=user, actor_label=actor_label, prior_batch=batch,
     )
