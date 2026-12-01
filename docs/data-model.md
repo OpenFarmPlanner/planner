@@ -226,9 +226,9 @@ erDiagram
   `GraphicPositionLock` records one lock per location and placed target. The
   target identifies a parcel, bed, stem UUID, or planting plan with a crop
   layout. The editor preference is stored separately from layouts, geometry
-  versions, and project history. Checked Graphic moves and resizes honor the
-  current preference, including after a dated resize preview. A parent move
-  carries descendants at the same relative offsets. Removing a crop layout
+  versions, and project history. Position changes honor the current preference
+  across Graphic moves, dated resize confirmation, and ordinary saves. A parent
+  move carries descendants at the same relative offsets. Removing a crop layout
   clears its lock so a later placement starts unlocked.
   For local acceptance, `seed_graphical_layout_acceptance --username USER
   --database-name LOCAL_DATABASE` previews an isolated project with three plots

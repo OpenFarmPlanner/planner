@@ -1274,7 +1274,27 @@ def test_pure_crop_layout_moves_have_checked_undo_and_redo(representation):
     }, format='json')
     assert rejected.status_code == 409, rejected.content
     assert rejected.json()['code'] == 'graphic_position_locked'
+    for stale_layout in ({**before['layout'], 'y_m': 0.2}, None):
+        rejected = client.put(url, {
+            'crop': crop.pk, 'bed': bed.pk, 'planting_date': today.isoformat(),
+            'layout': stale_layout,
+        }, format='json')
+        assert rejected.status_code == 409, rejected.content
+        assert rejected.json()['code'] == 'graphic_position_locked'
+    if representation == 'rows':
+        rejected = client.post(f'{url}layout-placement/', {
+            'layout': before['layout'], 'expected_updated_at': before['updated_at'],
+            'in_row_spacing_m': 0.1,
+        }, format='json')
+        assert rejected.status_code == 409, rejected.content
+        assert rejected.json()['code'] == 'graphic_position_locked'
     assert client.get(url).json()['layout'] == before['layout']
+    saved = client.put(url, {
+        'crop': crop.pk, 'bed': bed.pk, 'planting_date': today.isoformat(),
+        'layout': before['layout'], 'notes': 'The same layout',
+    }, format='json')
+    assert saved.status_code == 200, saved.content
+    assert saved.json()['layout'] == before['layout']
     assert client.patch(lock_url, {**lock, 'locked': False}, format='json').status_code == 200
 
     first, second = move(0.2), move(0.4)

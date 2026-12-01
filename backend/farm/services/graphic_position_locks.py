@@ -58,8 +58,10 @@ def require_unlocked_area_edit(area):
         require_unlocked_positions(area.location_id, [f'field:{area.pk}'])
 
 
-def require_unlocked_crop_layout_edit(plan, layout):
-    if plan.layout and layout and (location := plan.growing_area_location):
+def require_unlocked_crop_layout_edit(plan, changes, *, allow_unplacement=False):
+    if not changes or (allow_unplacement and not changes.get('layout', plan.layout)):
+        return
+    if plan.layout and (location := plan.growing_area_location):
         require_unlocked_positions(location.pk, [f'layout:{plan.pk}'])
 
 
@@ -70,9 +72,11 @@ def clear_crop_layout_lock_on_placement_change(plan, before_layout):
         ).delete()
 
 
-def require_unlocked_stem_edits(plan, positions, *, reparented=()):
+def require_unlocked_stem_edits(plan, positions, *, reparented=(), preserve_placed=False):
     originals = {stem['id']: (stem['x_m'], stem['y_m']) for stem in plan.individual_positions}
     moved = {str(stem['id']) for stem in reparented if str(stem.get('id')) in originals}
+    if preserve_placed:
+        moved.update(originals.keys() - {stem['id'] for stem in positions})
     for stem in positions:
         stem_id = str(stem.get('id'))
         if stem_id in originals and (stem['x_m'], stem['y_m']) != originals[stem_id]:

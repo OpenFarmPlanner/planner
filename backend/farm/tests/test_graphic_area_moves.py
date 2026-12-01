@@ -96,6 +96,43 @@ class GraphicAreaMoveTest(ProjectApiTestCase):
         self.assertEqual(response.status_code, 404, response.data)
         self.assertEqual(self.client.get(self.url).data['position_locks'], [])
 
+    def test_legacy_layout_put_cannot_move_a_locked_bed_or_parcel(self):
+        child = BedLayout.objects.create(
+            bed=self.bed, project=self.project, location=self.location, x=4, y=2, scale=1,
+        )
+        locks = self.url.replace('layouts/', 'position-locks/')
+        bed, field = f'bed:{self.bed.pk}', f'field:{self.field.pk}'
+        for target in (bed, field):
+            result = self.client.patch(locks, {'target': target, 'locked': True}, format='json')
+            self.assertEqual(result.status_code, 200, result.data)
+        payload = {
+            'bed_layouts': [{'bed': self.bed.pk, 'x': '4', 'y': '2', 'scale': '1'}],
+            'field_layouts': [
+                {'field': self.field.pk, 'x': 0}, {'field': self.second.field_id, 'x': 140},
+            ],
+        }
+        unrelated = self.client.put(self.url, payload, format='json')
+        self.assertEqual(unrelated.status_code, 200, unrelated.data)
+        for collection in ('bed_layouts', 'field_layouts'):
+            with self.subTest(collection=collection):
+                attempted = {
+                    **payload, collection: [
+                        {**payload[collection][0], 'x': 20}, *payload[collection][1:],
+                    ],
+                    'location_boundary': {'x': 10, 'y': 5},
+                }
+                attempted['field_layouts'] = [
+                    {'field': self.third.field_id, 'x': 300}, *attempted['field_layouts'],
+                ]
+                rejected = self.client.put(self.url, attempted, format='json')
+                self.assertEqual(rejected.status_code, 409, rejected.data)
+                self.assertEqual(rejected.data['code'], 'graphic_position_locked')
+                child.refresh_from_db()
+                self.location.refresh_from_db()
+                self.assertEqual((child.x, child.y), (4, 2))
+                self.assertEqual(self.positions(), (0, 140, 280))
+                self.assertEqual((self.location.boundary_x, self.location.boundary_y), (0, 0))
+
     def test_position_lock_blocks_stale_graphic_resizes_and_keeps_list_edits(self):
         locks = f'/openfarmplanner/api/locations/{self.location.pk}/position-locks/'
         for kind, plural, area in (('bed', 'beds', self.bed), ('field', 'fields', self.field)):

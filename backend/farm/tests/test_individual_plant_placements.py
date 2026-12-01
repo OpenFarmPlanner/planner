@@ -176,6 +176,28 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
         self.assertEqual(response.status_code, 200, response.data)
         self.assertEqual(response.data['position_locks'], [lock['target']])
 
+    def test_position_lock_guards_replacements_in_ordinary_full_plan_saves(self):
+        plan = self.create_plan().json()
+        first, second = plan['individual_positions']
+        url = f"{URL}{plan['id']}/"
+        lock_url = f'/openfarmplanner/api/locations/{self.location.pk}/position-locks/'
+        lock = {'target': f"plant:{first['id']}", 'plan_id': plan['id'], 'locked': True}
+        self.assertEqual(self.client.patch(lock_url, lock, format='json').status_code, 200)
+        for positions in ([{**first, 'x_m': 2.5}, second], [second]):
+            with self.subTest(positions=positions):
+                result = self.client.put(url, self.payload(
+                    individual_positions=positions, placement_updated_at=plan['updated_at'],
+                ), format='json')
+                self.assertEqual(result.status_code, 409, result.data)
+                self.assertEqual(result.data['code'], 'graphic_position_locked')
+        saved = self.client.put(url, self.payload(
+            individual_positions=plan['individual_positions'],
+            notes='A note about the same plants', placement_updated_at=plan['updated_at'],
+        ), format='json')
+        self.assertEqual(saved.status_code, 200, saved.data)
+        self.assertEqual(saved.json()['individual_positions'], plan['individual_positions'])
+        self.assertEqual(saved.data['notes'], 'A note about the same plants')
+
     def test_graphic_atomically_groups_distinct_parents_and_replays_without_duplicates(self):
         data = {
             'request_id': str(uuid4()), 'scene': self.graphic_scene(), 'crop': self.apple.id,

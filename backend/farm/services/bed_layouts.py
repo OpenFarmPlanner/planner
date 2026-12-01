@@ -22,6 +22,7 @@ from farm.history import (
     record_entity_revision,
 )
 from farm.models import Bed, BedLayout, EntityRevision, Field, FieldLayout, Location
+from farm.services.graphic_position_locks import GraphicPositionLocked, graphic_position_locks
 
 
 def extract_layout_payloads(data: object) -> tuple[object, object]:
@@ -192,6 +193,7 @@ def save_location_layouts(
     changed_count = 0
 
     with transaction.atomic():
+        position_locks = set(graphic_position_locks(location.pk))
         # Parent changes take the same locks before repointing bed layouts.
         beds = {
             bed.pk: bed for bed in Bed.objects.select_for_update(no_key=True).filter(
@@ -219,9 +221,13 @@ def save_location_layouts(
                 return LayoutSaveOutcome(error_detail=error_detail, changed_count=changed_count)
             bed = beds[item['bed']]
             bed.field = fields[bed.field_id]
+            defaults = _layout_defaults(location, item)
+            _check_locked_placement(
+                position_locks, f'bed:{bed.pk}', previous_beds.get(bed.pk), defaults,
+            )
             layout, _ = BedLayout.objects.update_or_create(
                 bed=bed,
-                defaults=_layout_defaults(location, item),
+                defaults=defaults,
             )
             layout.bed = bed
             previous_beds[bed.pk], changed = record_layout_revision(
@@ -235,9 +241,14 @@ def save_location_layouts(
             if error_detail:
                 return LayoutSaveOutcome(error_detail=error_detail, changed_count=changed_count)
             field_obj = fields[item['field']]
+            defaults = _layout_defaults(location, item)
+            _check_locked_placement(
+                position_locks, f'field:{field_obj.pk}', previous_fields.get(field_obj.pk),
+                defaults,
+            )
             layout, _ = FieldLayout.objects.update_or_create(
                 field=field_obj,
-                defaults=_layout_defaults(location, item),
+                defaults=defaults,
             )
             previous_fields[field_obj.pk], changed = record_layout_revision(
                 layout, previous_fields.get(field_obj.pk), user_name=user_name
@@ -249,6 +260,14 @@ def save_location_layouts(
         bed_layouts=saved_bed_layouts, field_layouts=saved_field_layouts,
         changed_count=changed_count,
     )
+
+
+def _check_locked_placement(position_locks, target, previous, defaults):
+    if target in position_locks and (
+        previous is None
+        or any(previous[key] != defaults[key] for key in ('x', 'y', 'scale'))
+    ):
+        raise GraphicPositionLocked()
 
 
 def record_layout_revision(
@@ -269,12 +288,13 @@ def record_layout_revision(
 
 
 def _layout_defaults(location: Location, item: dict) -> dict:
+    scale = item.get('scale')
     return {
         'location': location,
         'project': location.project,
         'x': float(item.get('x', 0.0)),
         'y': float(item.get('y', 0.0)),
-        'scale': item.get('scale'),
+        'scale': float(scale) if scale is not None else None,
         'version': int(item.get('version', 1)),
     }
 

@@ -129,6 +129,7 @@ class BedLayoutByLocationView(APIView):
         )
         return Response({**_layout_scene_payload(scene), 'batch_id': batch.pk})
 
+    @transaction.atomic
     def put(self, request, location_id: int):
         active_project = get_active_project_or_400(request)
         location = get_object_or_404(Location, pk=location_id, project=active_project)
@@ -149,6 +150,7 @@ class BedLayoutByLocationView(APIView):
                 status_code=status.HTTP_400_BAD_REQUEST,
             )
 
+        lock_crop_layout_project(active_project.pk)
         ensure_project_checkpoint(active_project)
         outcome = save_location_layouts(
             location, bed_payload, field_payload, user_name=_current_actor_label(request)
