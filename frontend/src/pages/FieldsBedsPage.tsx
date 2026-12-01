@@ -19,6 +19,7 @@ import { useCommandContextTag, useRegisterCommands, useRegisterCreateActions } f
 import type { CommandSpec } from '../commands/types';
 import { useTranslation } from '../i18n';
 import PageContainer from '../components/layout/PageContainer';
+import { ConfirmationDialog } from '../components/feedback/ConfirmationDialog';
 import { locationAPI } from '../api/api';
 import type { LocationPathSpacing } from '../api/types';
 import { useParcelRotationGroups } from '../components/hierarchy/rotation/useParcelRotationGroups';
@@ -49,12 +50,13 @@ import { keywordList } from '../commands/keywordList';
 import { DisabledActionTooltip } from '../components/DisabledActionTooltip';
 import LoadRetryButton from '../components/LoadRetryButton';
 import { useTopbarWorkspaceControls } from '../hooks/useTopbarWorkspaceControls';
-import type { GraphicalCameraState } from './graphicalFieldsGeometry';
+import type { DimensionDraftStatus, GraphicalCameraState } from './graphicalFieldsGeometry';
 import { TruncatedTextWithTooltip } from '../components/TruncatedTextWithTooltip';
 import type { IndividualCreationTarget } from '../planting-plans/individualPlantActions';
 import { plantingPlanDetailPath } from '../planting-plans/plantingPlanDetailRoutes';
 import { useGrowingAreaIndividualPlans } from '../components/hierarchy/hooks/useGrowingAreaIndividualPlans';
 import { indexIndividualHierarchy } from '../components/hierarchy/utils/individualHierarchyRows';
+import { getGraphicalPortalContainer } from './useGraphicalStageSize';
 
 const VIEW_MODE_STORAGE_KEY = 'fieldsBedsViewMode';
 const CROP_TIME_SWITCH_KEY = 'growingAreasCropTime';
@@ -234,6 +236,8 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
   const restoredListPosition = restoredWorkspace?.view === 'list' ? restoredWorkspace.position : undefined;
   const [isEditingGraphic, setIsEditingGraphic] = useState(false);
   const [cropDraftActive, setCropDraftActive] = useState(false);
+  const [dimensionDraftStatus, setDimensionDraftStatus] = useState<DimensionDraftStatus>('clean');
+  const [pendingListAction, setPendingListAction] = useState<(() => void) | null>(null);
   const graphicalLocations = useMemo(() => locations.filter(item => typeof item.id === 'number' && item.id > 0), [locations]);
   const selectedLocation = graphicalLocations.find(item => item.id === locationSelection.id) ?? graphicalLocations[0];
   // Retain the actual selected ID when new/renamed/removed locations change order.
@@ -251,7 +255,7 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
     selectLocation(requestedPlanLocation);
     showGraphicalView();
   }, [requestedIndividualPlan, requestedCropLayoutPlan, requestedPlanLocation, editRequestedIndividualPlan, selectLocation, showGraphicalView]);
-  const showTableView = useCallback(() => {
+  const switchToTable = useCallback(() => {
     setIsEditingGraphic(false);
     setViewMode('table');
     if (requestedIndividualPlan || requestedCropLayoutPlan) {
@@ -263,6 +267,12 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
       void navigate({ search: next.toString() }, { replace: true });
     }
   }, [requestedIndividualPlan, requestedCropLayoutPlan, location.search, navigate]);
+  const enterList = useCallback((action: () => void) => {
+    if (dimensionDraftStatus === 'saving') return;
+    if (dimensionDraftStatus === 'dirty') setPendingListAction(() => action);
+    else action();
+  }, [dimensionDraftStatus]);
+  const showTableView = useCallback(() => enterList(switchToTable), [enterList, switchToTable]);
   const [individualCreationTarget, setIndividualCreationTarget] = useState<IndividualCreationTarget | null>(null);
   const openIndividualCreation = useCallback((target: IndividualCreationTarget) => {
     selectLocation(target.locationId);
@@ -304,7 +314,7 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
       shortcutHint: 'L',
       keys: { key: 'l' },
       contextTags: ['areas'],
-      isEnabled: () => effectiveViewMode !== 'table',
+      isEnabled: () => effectiveViewMode !== 'table' && dimensionDraftStatus !== 'saving',
       action: showTableView,
     },
     {
@@ -318,7 +328,7 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
       isEnabled: () => effectiveViewMode !== 'graphical',
       action: showGraphicalView,
     },
-  ], [t, effectiveViewMode, showGraphicalView, showTableView]);
+  ], [t, effectiveViewMode, dimensionDraftStatus, showGraphicalView, showTableView]);
 
   useRegisterCommands('areas-view-switch', commands);
 
@@ -333,12 +343,13 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
       return;
     }
 
-    setViewMode('table');
-    if (hasActiveFieldDraft || createFieldRequest > 0) {
-      return;
-    }
-    setCreateFieldRequest((currentRequest) => currentRequest + 1);
-  }, [createFieldRequest, hasActiveFieldDraft, hasAddFieldTarget, t]);
+    enterList(() => {
+      setViewMode('table');
+      if (!hasActiveFieldDraft && createFieldRequest === 0) {
+        setCreateFieldRequest((currentRequest) => currentRequest + 1);
+      }
+    });
+  }, [createFieldRequest, enterList, hasActiveFieldDraft, hasAddFieldTarget, t]);
 
   const openAddLocationDialog = useCallback((): void => {
     setNewLocationName('');
@@ -484,6 +495,7 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
       id: 'fields-view-mode-list',
       label: t('fields:representation.table'),
       onClick: showTableView,
+      disabled: dimensionDraftStatus === 'saving',
       active: effectiveViewMode === 'table',
       groupId: 'fields-view-mode',
     },
@@ -494,7 +506,7 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
       active: effectiveViewMode === 'graphical',
       groupId: 'fields-view-mode',
     },
-  ]), [effectiveViewMode, showGraphicalView, showTableView, t]);
+  ]), [effectiveViewMode, dimensionDraftStatus, showGraphicalView, showTableView, t]);
 
   const contextActions = useMemo<TopbarContextAction[]>(() => (
     shouldShowProjectRequiredState
@@ -700,7 +712,7 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
             title={shouldShowMissingFieldsState ? t('hierarchy:emptyAreas.missingFieldTitle') : t('hierarchy:emptyAreas.missingLocationTitle')}
             description={effectiveViewMode === 'graphical' && hasLocations ? t('fields:graphical.noFields') : emptyAreasDescription}
             actions={effectiveViewMode === 'graphical' && hasLocations
-              ? [{ label: t('fields:representation.table'), onClick: () => setViewMode('table') }] : emptyAreaActions}
+              ? [{ label: t('fields:representation.table'), onClick: showTableView }] : emptyAreaActions}
             containerSx={CONTENT_ALIGNED_EMPTY_STATE_SX}
           />
         ) : null}
@@ -725,6 +737,7 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
             fullscreenWorkspaceControls={fullscreenWorkspaceControls}
             onFullscreenChange={setGraphicFullscreen}
             onCropDraftChange={setCropDraftActive}
+            onDimensionDraftChange={setDimensionDraftStatus}
             onTemporaryPlantingDetailsChange={onTemporaryPlantingDetailsChange}
             canEditIndividualPlants={Boolean(activeProjectMembership)}
             canEditAreas={Boolean(activeProjectMembership)}
@@ -790,6 +803,22 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
         ) : null}
       </Box>
       </Box>
+      <ConfirmationDialog
+        open={pendingListAction !== null}
+        container={getGraphicalPortalContainer}
+        title={t('hierarchy:mobile.sheet.discardTitle')}
+        message={t('hierarchy:mobile.sheet.discardMessage')}
+        cancelLabel={t('hierarchy:mobile.sheet.discardKeep')}
+        confirmLabel={t('hierarchy:mobile.sheet.discardConfirm')}
+        cancelButtonProps={{ variant: 'contained' }}
+        confirmButtonProps={{ color: 'error' }}
+        disableBackdropClose
+        onCancel={() => setPendingListAction(null)}
+        onConfirm={() => {
+          setPendingListAction(null);
+          pendingListAction?.();
+        }}
+      />
       <Dialog open={addLocationDialogOpen} onClose={() => setAddLocationDialogOpen(false)} fullWidth maxWidth="xs">
         <Box component="form" onSubmit={handleAdditionalLocationSubmit}>
           <DialogTitle>{t('hierarchy:dialogs.addAdditionalLocation.title')}</DialogTitle>

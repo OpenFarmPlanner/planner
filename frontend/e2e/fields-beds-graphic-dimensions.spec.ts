@@ -207,7 +207,34 @@ test('undoes and redoes typed measurements as one step each (#1780)', async ({ p
   const length = panel.getByRole('textbox', { name: 'Länge (m)' });
   const width = panel.getByRole('textbox', { name: 'Breite (m)' });
   const undo = panel.getByRole('button', { name: 'Rückgängig' });
+  const list = page.getByRole('button', { name: 'Liste', exact: true });
+  const graphic = page.getByRole('button', { name: 'Grafik', exact: true });
+  const discard = page.getByRole('dialog', { name: 'Änderungen verwerfen?' });
   await expect(undo).toHaveCount(0);
+
+  await list.click();
+  await expect(list).toHaveAttribute('aria-pressed', 'true');
+  await expect(discard).toHaveCount(0);
+  await page.keyboard.press('g');
+  await expect(graphic).toHaveAttribute('aria-pressed', 'true');
+  await openDimensions(page, `field:${field.id}`, 'Rückgängigparzelle');
+
+  await length.fill('17,5');
+  await list.click();
+  await expect(discard.getByRole('button', { name: 'Weiter bearbeiten' })).toBeFocused();
+  await discard.getByRole('button', { name: 'Weiter bearbeiten' }).press('Enter');
+  await expect(discard).toBeHidden();
+  await expect(length).toHaveValue('17,5');
+  await expect(panel.getByRole('status')).toHaveText('Fläche: 175 m²');
+  await list.focus();
+  await page.keyboard.press('l');
+  await discard.getByRole('button', { name: 'Verwerfen', exact: true }).click();
+  await expect(list).toHaveAttribute('aria-pressed', 'true');
+  await expect(panel).toHaveCount(0);
+  expect(await apiRequest(page, 'GET', `/fields/${field.id}/`)).toMatchObject({ length_m: 20, width_m: 10 });
+  await graphic.click();
+  await openDimensions(page, `field:${field.id}`, 'Rückgängigparzelle');
+  await expect(length).toHaveValue('20');
 
   // Two typed values: each field's typing burst is one step once the focus leaves the inputs.
   await length.fill('22');
@@ -231,4 +258,8 @@ test('undoes and redoes typed measurements as one step each (#1780)', async ({ p
   await length.focus();
   await expect(panel.getByRole('button', { name: 'Wiederholen' })).toBeDisabled();
   await expect(panel.getByRole('button', { name: 'Speichern' })).toBeEnabled();
+  await panel.getByRole('button', { name: 'Abbrechen' }).click();
+  await list.click();
+  await expect(list).toHaveAttribute('aria-pressed', 'true');
+  await expect(discard).toHaveCount(0);
 });
