@@ -225,18 +225,17 @@
       "title_many": "Déplacer {{count}} planches",
       "title_other": "Déplacer {{count}} planches",
       "hint": "Touchez ou cliquez avec Maj d’autres surfaces. Faites glisser ou utilisez les flèches pour toutes les déplacer (10 cm, avec Maj 1 m).",
-      "saved_one": "{{count}} planche déplacée.",
-      "saved_many": "{{count}} planches déplacées.",
-      "saved_other": "{{count}} planches déplacées.",
       "saveError": "Les positions n’ont pas pu être enregistrées.",
+      "clear": "Effacer la sélection",
+      "overlap": "Cette position chevauche une surface de culture voisine.",
+      "changed": "Les surfaces de culture ont changé. Vérifiez le graphique actualisé puis réessayez.",
+      "busy": "Une autre modification est en cours d’enregistrement dans ce projet. Réessayez.",
+      "outside": "Gardez la sélection dans la surface qui la contient.",
       "parcels": {
         "label": "Déplacer des parcelles",
         "title_one": "Déplacer {{count}} parcelle",
         "title_many": "Déplacer {{count}} parcelles",
-        "title_other": "Déplacer {{count}} parcelles",
-        "saved_one": "{{count}} parcelle déplacée.",
-        "saved_many": "{{count}} parcelles déplacées.",
-        "saved_other": "{{count}} parcelles déplacées."
+        "title_other": "Déplacer {{count}} parcelles"
       },
       "start": "Déplacer plusieurs"
     },
@@ -322,6 +321,7 @@
       "unmeasured": "Les planches sans longueur ni largeur ne peuvent être dupliquées qu’une par une."
     },
     "committedUndo": {
+      "redone": "Modification enregistrée rétablie.",
       "undone": "Modification enregistrée annulée.",
       "alreadyUndone": "Cette modification a déjà été annulée.",
       "conflict": "La modification ne peut plus être annulée, car des changements ultérieurs en dépendent.",

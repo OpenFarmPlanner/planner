@@ -1,0 +1,321 @@
+"""Checked translations of sibling parcels or beds in the schematic editor."""
+
+from dataclasses import dataclass
+from hashlib import sha256
+from json import dumps
+from math import floor, isfinite
+
+from django.db import transaction
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
+from rest_framework import serializers
+from rest_framework.exceptions import APIException
+
+from farm.history import _serialize_instance, record_entity_revision
+from farm.history.project_restore import ensure_project_checkpoint
+from farm.history.records import revision_batch, start_batch_operation
+from farm.models import BatchOperation, Bed, BedLayout, EntityRevision, Field, FieldLayout, Location
+from farm.services.bed_layouts import (
+    create_bed_layout,
+    create_field_layout,
+    record_layout_revision,
+    save_location_boundary,
+)
+from farm.services.crop_inheritance import GeneralCropIdentityConflict, lock_crop_project
+
+WORLD_UNITS_PER_METER = 18
+POSITION_TOLERANCE = 1e-6
+
+
+class GraphicAreaMoveConflict(APIException):
+    status_code = 409
+
+    def __init__(self, code):
+        super().__init__({'code': code})
+
+
+class _Coordinate(serializers.FloatField):
+    def to_internal_value(self, value):
+        result = super().to_internal_value(value)
+        if not isfinite(result) or abs(result) > 1e9:
+            raise serializers.ValidationError('Enter a finite layout coordinate.')
+        return result
+
+
+class _InferredPosition(serializers.Serializer):
+    id = serializers.IntegerField(min_value=1)
+    x = _Coordinate()
+    y = _Coordinate()
+
+
+class GraphicAreaMoveSerializer(serializers.Serializer):
+    kind = serializers.ChoiceField(choices=('field', 'bed'))
+    parent = serializers.IntegerField(min_value=1)
+    revision = serializers.RegexField(r'^[0-9a-f]{64}$')
+    ids = serializers.ListField(
+        child=serializers.IntegerField(min_value=1), allow_empty=False, max_length=1000,
+    )
+    inferred = _InferredPosition(many=True, max_length=10000)
+    dx = _Coordinate()
+    dy = _Coordinate()
+
+    def validate(self, attrs):
+        ids = attrs['ids']
+        inferred = attrs['inferred']
+        if len(set(ids)) != len(ids) or len({entry['id'] for entry in inferred}) != len(inferred):
+            raise serializers.ValidationError('Each area can occur only once in the move.')
+        if not attrs['dx'] and not attrs['dy']:
+            raise serializers.ValidationError('Enter a nonzero translation.')
+        return attrs
+
+
+@dataclass(frozen=True)
+class GraphicAreaScene:
+    location: Location
+    fields: dict[int, Field]
+    beds: dict[int, Bed]
+    field_layouts: dict[int, FieldLayout]
+    bed_layouts: dict[int, BedLayout]
+
+    @property
+    def revision(self):
+        """Revision of the authoritative rows represented by the GET or commit response."""
+        location = self.location
+        state = (
+            (location.pk, location.width_m, location.length_m,
+             location.boundary_x, location.boundary_y),
+            [(row.pk, row.updated_at.isoformat(), row.width_m, row.length_m, str(row.area_sqm))
+             for row in self.fields.values()],
+            [(row.pk, row.field_id, row.updated_at.isoformat(), row.width_m, row.length_m,
+              str(row.area_sqm)) for row in self.beds.values()],
+            [(row.pk, row.updated_at.isoformat(), row.x, row.y, row.version, row.scale)
+             for row in self.field_layouts.values()],
+            [(row.pk, row.updated_at.isoformat(), row.x, row.y, row.version, row.scale,
+              row.runs_across_parcel) for row in self.bed_layouts.values()],
+        )
+        return sha256(dumps(state, separators=(',', ':')).encode()).hexdigest()
+
+    def siblings(self, kind, parent):
+        if kind == 'field' and parent == self.location.pk:
+            return self.fields, self.field_layouts, self.location
+        if kind == 'bed' and parent in self.fields:
+            beds = {pk: bed for pk, bed in self.beds.items() if bed.field_id == parent}
+            layouts = {pk: layout for pk, layout in self.bed_layouts.items() if pk in beds}
+            return beds, layouts, self.fields[parent]
+        raise GraphicAreaMoveConflict('graphic_area_move_changed')
+
+
+def load_graphic_area_scene(location, *, lock=False):
+    project = location.project_id
+    beds = Bed.objects.filter(
+        project_id=project, field__project_id=project, field__location=location,
+    ).order_by('pk')
+    fields = Field.objects.filter(project_id=project, location=location).order_by('pk')
+    # Structure changes take the bed locks before parcel locks.
+    if lock:
+        beds = beds.select_for_update(of=('self',), no_key=True)
+        fields = fields.select_for_update(no_key=True)
+    bed_rows = {row.pk: row for row in beds}
+    field_rows = {row.pk: row for row in fields}
+    bed_layouts = BedLayout.objects.filter(project_id=project, bed_id__in=bed_rows).order_by('pk')
+    field_layouts = FieldLayout.objects.filter(
+        project_id=project, field_id__in=field_rows, location=location,
+    ).order_by('pk')
+    if lock:
+        bed_layouts = bed_layouts.select_for_update(of=('self',), no_key=True)
+        field_layouts = field_layouts.select_for_update(no_key=True)
+    return GraphicAreaScene(
+        location, field_rows, bed_rows,
+        {row.field_id: row for row in field_layouts},
+        {row.bed_id: row for row in bed_layouts.select_related('bed__field')},
+    )
+
+
+def _locked_scene(project, location_id):
+    try:
+        lock_crop_project(project.pk)
+    except GeneralCropIdentityConflict as exc:
+        raise GraphicAreaMoveConflict('graphic_area_move_busy') from exc
+    location = get_object_or_404(
+        Location.objects.select_for_update(no_key=True), project=project, pk=location_id,
+    )
+    return load_graphic_area_scene(location, lock=True)
+
+
+def _dimensions(area, *, across=False):
+    width, length = area.width_m, area.length_m
+    if not all(value and value > 0 and isfinite(value) for value in (width, length)):
+        return None
+    return (length, width) if across else (width, length)
+
+
+def _units_per_meter(kind, parent_size):
+    if kind == 'field' or parent_size is None:
+        return WORLD_UNITS_PER_METER, WORLD_UNITS_PER_METER
+    # Bed offsets are stored in the editor's original, padded parcel frame.
+    width, height = (max(1, value * WORLD_UNITS_PER_METER) for value in parent_size)
+    short_side = min(width, height)
+    if short_side < 72:
+        factor = 72 / short_side
+        width, height = floor(width * factor + 0.5), floor(height * factor + 0.5)
+    return (width - 20) / parent_size[0], (height - 44) / parent_size[1]
+
+
+def _overlap(first, second):
+    x, y, width, height = first
+    other_x, other_y, other_width, other_height = second
+    across = min(x + width, other_x + other_width) - max(x, other_x)
+    along = min(y + height, other_y + other_height) - max(y, other_y)
+    if across <= POSITION_TOLERANCE or along <= POSITION_TOLERANCE:
+        return 0
+    return across * along
+
+
+def _inside_axis(position, extent, parent_origin, parent_extent):
+    far = parent_origin + parent_extent - extent
+    # An existing oversized area can move along the axis while spanning the parent.
+    return min(parent_origin, far) - POSITION_TOLERANCE <= position <= max(
+        parent_origin, far,
+    ) + POSITION_TOLERANCE
+
+
+def _check_translation(kind, parent, siblings, layouts, before, moved, dx, dy, origin):
+    parent_size = _dimensions(parent)
+    sx, sy = _units_per_meter(kind, parent_size)
+    shift_x, shift_y = dx / sx, dy / sy
+    rects = {}
+    for pk, area in siblings.items():
+        size = _dimensions(area, across=getattr(layouts.get(pk), 'runs_across_parcel', False))
+        if size:
+            x, y = before[pk]
+            rects[pk] = (x / sx, y / sy, *size)
+    stationary = [rect for pk, rect in rects.items() if pk not in moved]
+    for pk in moved & rects.keys():
+        x, y, width, height = old = rects[pk]
+        x, y = x + shift_x, y + shift_y
+        if parent_size is not None:
+            left, top = origin[0] / sx, origin[1] / sy
+            if (
+                not _inside_axis(x, width, left, parent_size[0])
+                or not _inside_axis(y, height, top, parent_size[1])
+            ):
+                raise GraphicAreaMoveConflict('graphic_area_move_outside')
+        new = x, y, width, height
+        if any(
+            _overlap(new, sibling) > _overlap(old, sibling) + POSITION_TOLERANCE
+            for sibling in stationary
+        ):
+            raise GraphicAreaMoveConflict('graphic_area_move_overlap')
+
+
+def _current_logical_revision(project, location_id, revision):
+    # Undo/redo writes receive a new database revision while returning to a
+    # previously verified geometry state. An intervening ordinary edit breaks
+    # this chain, even if its final coordinates look identical.
+    context = BatchOperation.objects.filter(
+        project=project, operation_type=BatchOperation.TYPE_AREA_MOVE,
+        context__location_id=location_id, completed_at__isnull=False,
+    ).order_by('-pk').values_list('context', flat=True).first()
+    if context and context['_after_revision'] == revision:
+        return context['_after_logical']
+    return revision
+
+
+def _apply(kind, siblings, layouts, positions, *, actor_label):
+    for pk, point in sorted(positions.items()):
+        if pk not in layouts:
+            coords = dict(zip(('x', 'y'), point, strict=True))
+            create = create_field_layout if kind == 'field' else create_bed_layout
+            create(siblings[pk], coords, user_name=actor_label)
+        else:
+            layout = layouts[pk]
+            if (layout.x, layout.y) == tuple(point):
+                continue
+            previous = _serialize_instance(layout)
+            layout.x, layout.y = point
+            layout.save(update_fields=['x', 'y', 'updated_at'])
+            record_layout_revision(layout, previous, user_name=actor_label)
+
+
+def _record_move(project, scene, kind, parent, before, after, *, user, actor_label,
+                 boundary=None, prior_batch=None):
+    siblings, layouts, _ = scene.siblings(kind, parent)
+    before_logical = _current_logical_revision(project, scene.location.pk, scene.revision)
+    batch = start_batch_operation(
+        project=project, operation_type=BatchOperation.TYPE_AREA_MOVE,
+        initiated_by_id=user.pk, user_name=actor_label,
+    )
+    with revision_batch(batch):
+        _apply(kind, siblings, layouts, after, actor_label=actor_label)
+        if boundary is not None:
+            save_location_boundary(scene.location, boundary, user_name=actor_label)
+        record_entity_revision(
+            project=project, entity_type='project', object_id=project.pk,
+            action=EntityRevision.ACTION_UPDATED, snapshot={},
+            display_name=project.name, user_name=actor_label,
+        )
+    result = load_graphic_area_scene(scene.location)
+    after_logical = prior_batch.context['_before_logical'] if prior_batch else result.revision
+    batch.context = {
+        'location_id': scene.location.pk, 'kind': kind, 'parent': parent,
+        '_before': before, '_after': after, '_before_logical': before_logical,
+        '_after_revision': result.revision,
+        '_after_logical': after_logical,
+    }
+    if prior_batch:
+        batch.context['reverted_batch_id'] = prior_batch.pk
+        prior_batch.reverted_at = timezone.now()
+        prior_batch.save(update_fields=['reverted_at'])
+    batch.completed_at = timezone.now()
+    batch.save(update_fields=['context', 'completed_at'])
+    return result, batch
+
+
+@transaction.atomic
+def move_graphic_areas(project, location_id, data, *, user, actor_label):
+    scene = _locked_scene(project, location_id)
+    if scene.revision != data['revision']:
+        raise GraphicAreaMoveConflict('graphic_area_move_changed')
+    kind, parent_id, dx, dy = data['kind'], data['parent'], data['dx'], data['dy']
+    siblings, layouts, parent = scene.siblings(kind, parent_id)
+    selected = set(data['ids'])
+    inferred = {row['id']: (row['x'], row['y']) for row in data['inferred']}
+    if not selected <= siblings.keys() or inferred.keys() != siblings.keys() - layouts.keys():
+        raise GraphicAreaMoveConflict('graphic_area_move_changed')
+    starts = {pk: (layout.x, layout.y) for pk, layout in layouts.items()} | inferred
+    origin = (0, 0)
+    boundary = None
+    if kind == 'field':
+        if parent.boundary_x is not None and parent.boundary_y is not None:
+            origin = parent.boundary_x, parent.boundary_y
+        elif _dimensions(parent):
+            origin = tuple(map(min, zip(*starts.values(), strict=True)))
+            boundary = dict(zip(('x', 'y'), origin, strict=True))
+    _check_translation(kind, parent, siblings, layouts, starts, selected, dx, dy, origin)
+    after = {pk: (starts[pk][0] + dx, starts[pk][1] + dy) for pk in selected}
+    # Materialize previously inferred positions in the same commit, so the
+    # editor's automatic packing cannot move stationary siblings on reload.
+    before = {pk: starts[pk] for pk in selected | inferred.keys()}
+    ensure_project_checkpoint(project)
+    return _record_move(project, scene, kind, parent_id, before, inferred | after,
+                        user=user, actor_label=actor_label, boundary=boundary)
+
+
+@transaction.atomic
+def revert_graphic_area_move(project, batch, *, user, actor_label):
+    # Read the batch again under the scene lock to synchronize with a second
+    # undo of the same receipt and with movements in the same location.
+    context = batch.context
+    scene = _locked_scene(project, context['location_id'])
+    batch.refresh_from_db(fields=['reverted_at'])
+    if batch.reverted_at is not None:
+        raise GraphicAreaMoveConflict('graphic_area_move_undo_done')
+    current_logical = _current_logical_revision(project, scene.location.pk, scene.revision)
+    if current_logical != context['_after_logical']:
+        raise GraphicAreaMoveConflict('graphic_area_move_changed')
+    return _record_move(
+        project, scene, context['kind'], context['parent'],
+        {int(pk): point for pk, point in context['_after'].items()},
+        {int(pk): point for pk, point in context['_before'].items()},
+        user=user, actor_label=actor_label, prior_batch=batch,
+    )

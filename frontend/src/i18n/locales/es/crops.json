@@ -644,6 +644,7 @@
       "reverted": "Restaurado: {{what}}",
       "undo": "Deshacer esta acción",
       "cropLayoutChange": "Se modificó la disposición gráfica de la plantación",
+      "graphicAreaMove": "Superficies de cultivo movidas en el gráfico",
       "geometryChange": "Medidas de {{name}} cambiadas",
       "areaRetirement": "Retirada de {{name}} a partir de la temporada {{season}}",
       "areaRemoval": "{{name}} quitada",

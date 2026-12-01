@@ -281,7 +281,7 @@ export function analyzeGraphicalGeometry(
   rotation: GraphicalRotation,
   drag: GeometryPreview | null,
   includeFreeRects = false,
-  saved?: GraphicalGeometryAnalysis,
+  saved?: Partial<GraphicalGeometryAnalysis>,
 ): GraphicalGeometryAnalysis {
   const preview = drag?.locationId === location.id ? drag : null;
   let locationReport = preview?.type !== 'field' ? saved?.locationReport : undefined;
@@ -291,7 +291,7 @@ export function analyzeGraphicalGeometry(
   }
   const parcelReports = new Map(parcels.map(({ rect, layout }) => {
     const movingBed = preview?.type === 'bed' && layout.bedRects.some(bed => bed.id === preview.id);
-    const previous = movingBed ? undefined : saved?.parcelReports.get(rect.id);
+    const previous = movingBed ? undefined : saved?.parcelReports?.get(rect.id);
     if (previous) return [rect.id, previous] as const;
     const { bounds, footprints } = getParcelMetricGeometry(layout, preview);
     return [rect.id, validateAreaGeometry(bounds, footprints, spacing.bed_path_spacing_cm / 100, includeFreeRects)] as const;

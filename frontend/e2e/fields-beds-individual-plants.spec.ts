@@ -703,7 +703,7 @@ test('creates, drags and edits stems with the keyboard and keeps the parcel offs
   await page.mouse.move(start.x, start.y);
   await page.mouse.down();
   await page.mouse.move(start.x + 45, start.y + 35, { steps: 7 });
-  const layoutWrite = page.waitForResponse(response => response.request().method() === 'PUT'
+  const layoutWrite = page.waitForResponse(response => response.request().method() === 'PATCH'
     && new URL(response.url()).pathname === `/api${layoutsPath}`);
   await page.mouse.up();
   await expect.poll(async () => (await shape(page, `field-rect-${plot.id}`))?.world).not.toEqual(root!.world);
@@ -869,15 +869,24 @@ test('places annual beans in a mixed bed and moves the bed separately from parce
   await expect.poll(async () => (await shape(page, `individual-stem-${first.id}`))?.world).toEqual(stemBefore);
 
   const layoutPath = `/api/locations/${site.id}/layouts/`;
-  await page.route(url => url.pathname === layoutPath, route => route.request().method() === 'PUT'
+  await page.route(url => url.pathname === layoutPath, route => route.request().method() === 'PATCH'
     ? route.fulfill({ status: 500, json: {} }) : route.continue(), { times: 1 });
-  const write = (by: { x: number; y: number }) => Promise.all([
-    page.waitForResponse(response => response.request().method() === 'PUT' && new URL(response.url()).pathname === layoutPath),
-    dragScreen(page, origin, by),
-  ]).then(([response]) => response);
+  const write = async (by: { x: number; y: number }) => {
+    const current = (await shape(page, testId))!.screen;
+    const response = page.waitForResponse(item => item.request().method() === 'PATCH' && new URL(item.url()).pathname === layoutPath);
+    await dragScreen(page, { x: current.x + 10, y: current.y + 15 }, by);
+    return response;
+  };
+  const recovered = page.waitForResponse(item => item.request().method() === 'GET' && new URL(item.url()).pathname === layoutPath);
   expect((await write({ x: 44, y: 28 })).ok()).toBe(false);
   await expect.poll(async () => (await shape(page, testId))?.world).toEqual(before.world);
   await expect.poll(async () => (await shape(page, `individual-stem-${first.id}`))?.world).toEqual(stemBefore);
+  await recovered;
+  await expect.poll(() => page.evaluate(testId => {
+    const stage = (window as unknown as { Konva: { stages: import('konva/lib/Stage').Stage[] } }).Konva.stages
+      .find(item => item.container()?.isConnected);
+    return stage?.findOne(node => node.getAttr('data-testid') === testId)?.getParent()?.draggable();
+  }, testId)).toBe(true);
   expect((await write({ x: 44, y: 28 })).ok()).toBe(true);
   const persisted = (await shape(page, testId))!.world;
   expect(persisted).not.toEqual(before.world);

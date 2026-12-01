@@ -629,6 +629,7 @@
       "reverted": "Hersteld: {{what}}",
       "undo": "Deze actie ongedaan maken",
       "cropLayoutChange": "Grafisch plantpatroon gewijzigd",
+      "graphicAreaMove": "Teeltgebieden verplaatst in de grafische weergave",
       "geometryChange": "Maten van {{name}} gewijzigd",
       "areaRetirement": "{{name}} buiten gebruik vanaf seizoen {{season}}",
       "areaRemoval": "{{name}} verwijderd",

@@ -121,7 +121,8 @@ export function ProjectHistoryDialog({
     const action = entryAction(entry);
     const hideRevert = entry.batch_operation_type === 'crop_bulk_undelete'
       || ((entry.batch_operation_type === 'crop_bulk_delete' || entry.batch_operation_type === 'individual_removal'
-        || entry.batch_operation_type === 'individual_placement' || entry.batch_operation_type === 'crop_layout_change')
+        || entry.batch_operation_type === 'individual_placement' || entry.batch_operation_type === 'crop_layout_change'
+        || entry.batch_operation_type === 'graphic_area_move')
         && entry.batch_context?.is_reverted)
       || (entry.batch_operation_type === 'batch_reverted'
         && (entry.batch_context?.reverted_operation_type === 'crop_import'

@@ -38,6 +38,21 @@ describe('useCommittedGraphicUndo', () => {
     expect(result.current.canUndo).toBe(false);
   });
 
+  it('uses the checked inverse receipt for redo and for the next undo', async () => {
+    api.revertBatch.mockResolvedValueOnce({ data: { batch_id: 12 } })
+      .mockResolvedValueOnce({ data: { batch_id: 13 } });
+    const { result } = renderHook(() => useCommittedGraphicUndo(false));
+    act(() => { result.current.record(11, true); });
+    await act(async () => { expect(await result.current.undoLast()).toBe('undone'); });
+    expect(result.current.canUndo).toBe(false);
+    expect(result.current.canRedo).toBe(true);
+    await act(async () => { expect(await result.current.redoLast()).toBe('redone'); });
+    expect(result.current.canRedo).toBe(false);
+    expect(result.current.canUndo).toBe(true);
+    await act(async () => { expect(await result.current.undoLast()).toBe('undone'); });
+    expect(api.revertBatch.mock.calls).toEqual([[11], [12], [13]]);
+  });
+
   it('offers nothing without the right to revert history', () => {
     const { result } = renderHook(() => useCommittedGraphicUndo(false));
     act(() => { result.current.record(1); });

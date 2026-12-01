@@ -643,6 +643,7 @@
       "countUpdated_many": "{{count}} séries atualizadas",
       "undo": "Anular esta ação",
       "cropLayoutChange": "Disposição gráfica da plantação alterada",
+      "graphicAreaMove": "Áreas de cultivo movidas na vista gráfica",
       "geometryChange": "Medidas de {{name}} alteradas",
       "areaRetirement": "Desativação de {{name}} a partir da época {{season}}",
       "areaRemoval": "{{name}} removida",

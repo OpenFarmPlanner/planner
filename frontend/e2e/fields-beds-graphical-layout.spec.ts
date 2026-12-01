@@ -862,7 +862,7 @@ test('snaps real bed and parcel edges and permits closer placement with Shift or
     await page.mouse.move(x + (targetX - rect.x) * scale, y, { steps: 10 });
   };
   const finishDrag = async () => {
-    const saved = page.waitForResponse(response => response.url().endsWith(layouts) && response.request().method() === 'PUT');
+    const saved = page.waitForResponse(response => response.url().endsWith(layouts) && response.request().method() === 'PATCH');
     await page.mouse.up();
     expect((await saved).ok()).toBe(true);
   };
@@ -1476,8 +1476,8 @@ test('keeps a dragged plot inside the location boundary at any zoom and viewport
     await page.mouse.move(Math.max(1, Math.min(viewport.width - 2, start.x + dx)),
       Math.max(1, Math.min(viewport.height - 2, start.y + dy)), { steps: 12 });
     const saved = page.waitForResponse(response => response.url().endsWith(`/locations/${location.id}/layouts/`)
-      && response.request().method() === 'PUT'
-      && (response.request().postDataJSON() as { field_layouts: unknown[] }).field_layouts.length > 0);
+      && response.request().method() === 'PATCH'
+      && response.request().postDataJSON().kind === 'field');
     await page.mouse.up();
     await saved;
   };
@@ -1606,7 +1606,7 @@ for (const input of ['mouse', 'touch'] as const) {
       await beginDrag();
       const droppedX = (await plot()).x;
       await page.screenshot({ path: testInfo.outputPath(`plot-drag-${input}.png`), animations: 'disabled' });
-      const save = page.waitForResponse(response => response.url().endsWith(layoutsPath) && response.request().method() === 'PUT');
+      const save = page.waitForResponse(response => response.url().endsWith(layoutsPath) && response.request().method() === 'PATCH');
       if (touch) {
         await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
       } else {
@@ -1614,7 +1614,7 @@ for (const input of ['mouse', 'touch'] as const) {
       }
       const response = await save;
       expect(response.ok()).toBe(true);
-      expect(response.request().postDataJSON().bed_layouts).toEqual([]);
+      expect(response.request().postDataJSON()).toMatchObject({ kind: 'field', ids: [field.id] });
       const saved = await apiRequest<{ bed_layouts: unknown[] }>(page, 'GET', layoutsPath);
       expect(saved.bed_layouts).toEqual(initialLayouts.bed_layouts);
       await activate('Liste');

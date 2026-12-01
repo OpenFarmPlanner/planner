@@ -22,6 +22,7 @@ from farm.project_context import get_active_project_or_400, require_project_admi
 from farm.services.area_removal import undo_area_removal
 from farm.services.crop_deletion import BulkCropDeletionConflict, recover_crop_deletion
 from farm.services.geometry_changes import GeometryChangeConflict, undo_geometry_change
+from farm.services.graphic_area_moves import revert_graphic_area_move
 
 from .import_operations import ImportOperationConflict, import_undo_preview, undo_crop_import
 from .payloads import build_crop_history_payload
@@ -132,7 +133,7 @@ class ProjectHistoryListView(APIView):
                 }
                 if batch.operation_type in (
                     BatchOperation.TYPE_CROP_BULK_DELETE, BatchOperation.TYPE_INDIVIDUAL_REMOVAL,
-                    BatchOperation.TYPE_CROP_LAYOUT_CHANGE,
+                    BatchOperation.TYPE_CROP_LAYOUT_CHANGE, BatchOperation.TYPE_AREA_MOVE,
                 ) or '_placement_undo' in batch.context:
                     group["batch_context"]["is_reverted"] = batch.reverted_at is not None
                 groups_by_batch[batch.id] = group
@@ -267,11 +268,24 @@ class BatchOperationRevertView(APIView):
 
     def post(self, request, batch_id):
         active_project = get_active_project_or_400(request)
-        require_project_admin(request.user, active_project.id, request=request)
         batch = get_object_or_404(
             BatchOperation.objects.filter(project=active_project),
             id=batch_id,
         )
+        if batch.operation_type == BatchOperation.TYPE_AREA_MOVE:
+            if batch.initiated_by_id != request.user.pk:
+                require_project_admin(request.user, active_project.id, request=request)
+            scene, inverse = revert_graphic_area_move(
+                active_project, batch, user=request.user, actor_label=_current_actor_label(request),
+            )
+            return Response({
+                'detail': 'Reverted.', 'batch_id': inverse.pk, 'location_id': scene.location.pk,
+            })
+        require_project_admin(request.user, active_project.id, request=request)
+        return self._revert(request, active_project, batch)
+
+    @staticmethod
+    def _revert(request, active_project, batch):
         try:
             if batch.operation_type == BatchOperation.TYPE_CROP_IMPORT:
                 preview = undo_crop_import(

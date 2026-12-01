@@ -359,22 +359,22 @@ Ctrl/⌘+A, with the focus on the canvas, selects the growing areas of one kind 
 the active location: the kind of the current selection, else of the selected
 growing area, else beds (also when a plant is selected). In text fields and dialogs the browser's own select-all stays.
 In Edit graphic, Shift or Ctrl/⌘+click adds beds of one parcel, or parcels of
-one location, to a move selection (`useGraphicalMoveSelection`); one selection
-never mixes the two. Arrow keys move them together in the
-drawn direction, 10 cm or with Shift 1 m, and dragging one of them moves all on a
-1 cm grid, held at the edge: beds stay in their parcel, parcels on the workspace
-and inside the location boundary when there is one. A bed or parcel added
-after the draft moved must also fit at the current offset, or it is not added. The draft is
-shown on the canvas and a toolbar saves every position in one location-layouts
-request or cancels; like a single parcel drop, the first saved parcel position
-also stores the location boundary's origin. Escape, leaving Edit graphic or the
-location drop the draft.
-The draft keeps its own bounded undo history (`draftHistory.ts`, #1780): every
-arrow-key step and every whole drag is one step, Ctrl/⌘+Z undoes it,
-Ctrl/⌘+Y or Ctrl/⌘+Shift+Z redoes it, a new step clears the redo branch, and the
-move toolbar offers Undo (and Redo from tablet width). It never writes anything;
-Save, Cancel or leaving the draft ends the history. Text fields keep their own
-native undo.
+one location, to a move selection (`useGraphicalMoveSelection`). Dragging any
+member translates the group by the same delta. Arrow keys move the selection
+in the drawn direction, 10 cm per repeat or 1 m with Shift. Pointer release or
+release of the last held arrow key commits the move. Escape cancels a gesture
+before release. Dimension changes keep their Save and Cancel actions and their
+local draft history. Text fields keep native undo.
+
+The `PATCH` to the location's layouts endpoint checks the loaded geometry and
+layout revision under locks. It saves the selected offsets and preserves
+previously inferred sibling positions in a single transaction. Beds stay in
+their parcel, and parcels stay inside the location boundary where one is
+measured. Edge and path-gap snapping uses the existing spacing setting and
+Shift bypass. A new or worsened sibling overlap cancels the drop. The updated
+positions stay on screen while the commit is pending. A rejected write restores
+the last confirmed positions and refreshes the layout.
+
 Without an open draft, Ctrl/⌘+Z in Graphic undoes the newest checked change
 saved in this session through the same server operation as its Undo snackbar
 (`useCommittedGraphicUndo`). Area removals, geometry changes, retirements and
@@ -382,9 +382,11 @@ removals of individual plants or positions return a batch receipt. New
 individual placements return a receipt that covers every created and
 appended plan. The geometry
 dialogs announce it with the `ofp:geometry-change-committed` window event.
-Project admins can undo each batch once. A later change that conflicts with
-the restoration leaves the data in place and clears the session's remaining
-undo steps. Plant removals restore the planned count and exact stem IDs and
+Project admins can undo history batches. Members can also undo their own
+committed growing-area moves. The server returns a checked inverse receipt for
+these moves, so Ctrl/⌘+Y or Ctrl/⌘+Shift+Z can redo them. The toolbar also offers
+Undo on touch. A conflicting later edit leaves the data in place and ends the
+session's undo and redo chain. Plant removals restore the planned count and exact stem IDs and
 coordinates. Position-only removals restore the positions an existing plan
 was already counting. Undoing newly placed plants restores appended plans
 and removes the plans and generated tasks created by that batch. The batch
@@ -394,7 +396,7 @@ draws one box, and Shift+drag from empty canvas space does so without the tool
 (Shift on an area keeps its snapping meaning). Only fully contained footprints
 count; whole parcels win over their beds, and beds of several parcels are
 refused with a notice instead of being split. A box replaces an unmoved
-selection, adds to it with Shift or Ctrl/⌘, never replaces a moved draft and
+selection, adds to it with Shift or Ctrl/⌘, leaves a move gesture in progress alone and
 writes nothing (`pickBoxedAreas`).
 Outside Edit graphic, Shift+drag from empty canvas space (also the free area
 inside the location boundary) draws the same box for the existing

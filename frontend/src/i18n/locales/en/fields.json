@@ -218,15 +218,16 @@
       "title_one": "Move {{count}} bed",
       "title_other": "Move {{count}} beds",
       "hint": "Tap or Shift-click more areas. Drag or use the arrow keys to move them all (10 cm, with Shift 1 m).",
-      "saved_one": "{{count}} bed moved.",
-      "saved_other": "{{count}} beds moved.",
       "saveError": "The positions could not be saved.",
+      "clear": "Clear selection",
+      "overlap": "This position overlaps a neighboring growing area.",
+      "changed": "The growing areas changed. Check the updated Graphic and try the move again.",
+      "busy": "Another change is saving in this project. Try again.",
+      "outside": "Keep the selection inside its parent area.",
       "parcels": {
         "label": "Move plots",
         "title_one": "Move {{count}} plot",
-        "title_other": "Move {{count}} plots",
-        "saved_one": "{{count}} plot moved.",
-        "saved_other": "{{count}} plots moved."
+        "title_other": "Move {{count}} plots"
       },
       "start": "Move several"
     },
@@ -312,6 +313,7 @@
       "unmeasured": "Beds without length and width can only be duplicated one at a time."
     },
     "committedUndo": {
+      "redone": "Saved change redone.",
       "undone": "Saved change undone.",
       "alreadyUndone": "This change has already been undone.",
       "conflict": "The change can't be undone anymore because later changes depend on it.",

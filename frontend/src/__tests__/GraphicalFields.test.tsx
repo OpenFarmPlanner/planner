@@ -5,24 +5,49 @@ import { createTheme, ThemeProvider } from '@mui/material/styles';
 import { GraphicalCanvasTools } from '../pages/GraphicalCanvasTools';
 import GraphicalFields from "../pages/GraphicalFields";
 import type { BedLayoutEntry, FieldLayoutEntry, LocationBoundaryOrigin } from "../api/api";
+import type { GraphicAreaMovePayload } from "../api/types";
 import type { GraphicalCameraState } from "../pages/graphicalFieldsGeometry";
 
 interface LayoutData {
   bed_layouts: BedLayoutEntry[];
   field_layouts: FieldLayoutEntry[];
   location_boundary?: LocationBoundaryOrigin | null;
+  move_revision?: string;
 }
 
 const mockUseHierarchyData = vi.fn();
 const listAreaPlansMock = vi.hoisted(() => vi.fn());
-const { listByLocationMock, saveByLocationMock } = vi.hoisted(() => ({
+const { listByLocationMock, moveByLocationMock } = vi.hoisted(() => ({
   listByLocationMock: vi.fn(async (): Promise<{ data: LayoutData }> => ({
     data: { bed_layouts: [], field_layouts: [] },
   })),
-  saveByLocationMock: vi.fn<(locationId: number, body: LayoutData) => Promise<{ data: LayoutData }>>(async () => ({
-    data: { bed_layouts: [], field_layouts: [] },
-  })),
+  moveByLocationMock: vi.fn<(locationId: number, body: GraphicAreaMovePayload) => Promise<{
+    data: LayoutData & { batch_id: number };
+  }>>(),
 }));
+const storedLayouts = new Map<number, LayoutData>();
+
+function committedLayout(locationId: number, body: GraphicAreaMovePayload): LayoutData & { batch_id: number } {
+  const previous = storedLayouts.get(locationId)!;
+  const position = (id: number, old: LocationBoundaryOrigin) => body.ids.includes(id)
+    ? { x: old.x + body.dx, y: old.y + body.dy } : old;
+  const location = mockUseHierarchyData().locations.find((row: { id: number }) => row.id === locationId);
+  const fields = [...previous.field_layouts, ...(body.kind === 'field' ? body.inferred.map(({ id, x, y }) => (
+    { field: id, location: locationId, x, y })) : [])];
+  const beds = [...previous.bed_layouts, ...(body.kind === 'bed' ? body.inferred.map(({ id, x, y }) => (
+    { bed: id, location: locationId, x, y })) : [])];
+  const locationBoundary = previous.location_boundary ?? (body.kind === 'field' && location?.width_m && location?.length_m
+    ? { x: Math.min(...fields.map(row => row.x)), y: Math.min(...fields.map(row => row.y)) } : null);
+  const result = {
+    bed_layouts: body.kind === 'bed' ? beds.map(row => ({ ...row, ...position(row.bed, row) })) : beds,
+    field_layouts: body.kind === 'field' ? fields.map(row => ({ ...row, ...position(row.field, row) })) : fields,
+    location_boundary: locationBoundary,
+    move_revision: body.revision,
+    batch_id: 1,
+  };
+  storedLayouts.set(locationId, result);
+  return result;
+}
 const mockStageApi = {
   pointer: { x: 0, y: 0 },
   handlers: {} as {
@@ -42,6 +67,7 @@ type MockDragTarget = {
   position: (position: { x: number; y: number }) => void;
   x: () => number;
   y: () => number;
+  stopDrag: () => void;
 };
 type MockDragEvent = { evt?: Event; target: MockDragTarget; currentTarget?: MockDragTarget };
 
@@ -49,6 +75,7 @@ const mockKonvaNodes: Record<string, {
   getPosition: () => { x: number; y: number };
   setPosition: (position: { x: number; y: number }) => void;
   handlers: {
+    onDragStart?: (event: MockDragEvent) => void;
     onDragMove?: (event: MockDragEvent) => void;
     onDragEnd?: (event: MockDragEvent) => void;
   };
@@ -62,7 +89,18 @@ const createKonvaTarget = (positionRef: {
   },
   x: () => positionRef.current.x,
   y: () => positionRef.current.y,
+  stopDrag: () => undefined,
 });
+
+function dragMockNode(node: (typeof mockKonvaNodes)[string], position: LocationBoundaryOrigin) {
+  const target = createKonvaTarget({ current: node.getPosition() });
+  act(() => {
+    node.handlers.onDragStart?.({ evt: new Event('dragstart'), target });
+    target.position(position);
+    node.handlers.onDragMove?.({ evt: new Event('mousemove'), target });
+    node.handlers.onDragEnd?.({ evt: new Event('mouseup'), target });
+  });
+}
 
 const LOCATION_EDIT_MODE_BANNER =
   "Grafikbearbeitung aktiv: Parzellen und Beete dieses Standorts können verschoben werden.";
@@ -91,8 +129,13 @@ vi.mock("../api/api", async () => {
     plantingPlanAPI: { ...actual.plantingPlanAPI, listForArea: listAreaPlansMock },
     layoutAPI: {
       ...actual.layoutAPI,
-      listByLocation: listByLocationMock,
-      saveByLocation: saveByLocationMock,
+      listByLocation: async (id: number) => {
+        const { data } = await listByLocationMock();
+        const layouts = { move_revision: 'layout-revision', ...data };
+        storedLayouts.set(id, layouts);
+        return { data: layouts };
+      },
+      moveByLocation: moveByLocationMock,
     },
   };
 });
@@ -111,6 +154,7 @@ vi.mock("react-konva", async () => {
         scaleX,
         scaleY,
         onTap,
+        onDragStart,
         onDragMove,
         onDragEnd,
         onDblTap,
@@ -149,6 +193,8 @@ vi.mock("react-konva", async () => {
             positionRef.current = position;
           },
           handlers: {
+            onDragStart: typeof onDragStart === "function" ? ((event: MockDragEvent) =>
+              (onDragStart as (event: MockDragEvent) => void)({ currentTarget: event.target, ...event })) : undefined,
             onDragMove: typeof onDragMove === "function" ? ((event: MockDragEvent) =>
               (onDragMove as (event: MockDragEvent) => void)({ currentTarget: event.target, ...event })) : undefined,
             onDragEnd: typeof onDragEnd === "function" ? ((event: MockDragEvent) =>
@@ -158,7 +204,7 @@ vi.mock("react-konva", async () => {
         return () => {
           delete mockKonvaNodes[testId];
         };
-      }, [testId, onDragMove, onDragEnd]);
+      }, [testId, onDragStart, onDragMove, onDragEnd]);
 
       return (
         <div
@@ -209,6 +255,7 @@ vi.mock("react-konva", async () => {
 
       React.useImperativeHandle(ref, () => ({
         getPointerPosition: () => mockStageApi.pointer,
+        x: () => Number(x ?? 0), y: () => Number(y ?? 0), scaleX: () => Number(scaleX ?? 1),
         stopDrag: () => undefined,
         find: () => [],
         batchDraw: () => undefined,
@@ -327,11 +374,13 @@ describe("GraphicalFields", async () => {
     mockStageApi.handlers = {};
     listByLocationMock.mockClear();
     listAreaPlansMock.mockReset().mockResolvedValue({ results: [] });
-    saveByLocationMock.mockClear();
+    storedLayouts.clear();
+    moveByLocationMock.mockReset().mockImplementation(async (id, body) => ({ data: committedLayout(id, body) }));
     Object.keys(mockKonvaNodes).forEach((key) => delete mockKonvaNodes[key]);
     mockUseHierarchyData.mockReturnValue({
       loading: false,
       error: null,
+      fetchData: vi.fn().mockResolvedValue(undefined),
       locations: [{ id: 1, name: "Hof Nord" }],
       fields: [
         {
@@ -358,7 +407,7 @@ describe("GraphicalFields", async () => {
 
   it('opens a non-modal bed preview from the keyboard and only navigates through Details', async () => {
     const onOpenDetails = vi.fn();
-    await renderGraphic(<GraphicalFields onOpenDetails={onOpenDetails} />);
+    await renderGraphic(<GraphicalFields canEditAreas onOpenDetails={onOpenDetails} />);
     const bed = await screen.findByRole('button', { name: 'Beet · Beet 1' });
     fireEvent.click(bed);
     expect(screen.getByRole('region', { name: 'Beet 1' })).toHaveFocus();
@@ -374,7 +423,7 @@ describe("GraphicalFields", async () => {
 
   it("keeps field world geometry identical between desktop and mobile viewport sizes", async () => {
     setViewportSize(1280, 900);
-    const desktopRender = await renderGraphic(<GraphicalFields />);
+    const desktopRender = await renderGraphic(<GraphicalFields canEditAreas />);
 
     const desktopField = await screen.findByTestId("field-rect-10");
     const desktopGeometry = {
@@ -386,7 +435,7 @@ describe("GraphicalFields", async () => {
     desktopRender.unmount();
 
     setViewportSize(375, 812);
-    await renderGraphic(<GraphicalFields />);
+    await renderGraphic(<GraphicalFields canEditAreas />);
 
     const mobileField = await screen.findByTestId("field-rect-10");
     const mobileGeometry = {
@@ -400,7 +449,7 @@ describe("GraphicalFields", async () => {
   });
 
   it("defaults to horizontal lengths and restores the layout after four turns without saving", async () => {
-    await renderGraphic(<GraphicalFields />);
+    await renderGraphic(<GraphicalFields canEditAreas />);
     const field = await screen.findByTestId("field-rect-10");
     const bed = screen.getByTestId("bed-rect-100");
     expect(Number(field.getAttribute("width"))).toBeGreaterThan(Number(field.getAttribute("height")));
@@ -413,7 +462,7 @@ describe("GraphicalFields", async () => {
     }
     expect(mockKonvaNodes["bed-group-100"].getPosition()).toEqual(initial);
     expect(screen.getByTestId("bed-rect-100")).toHaveAttribute("width", originalWidth);
-    expect(saveByLocationMock).not.toHaveBeenCalled();
+    expect(moveByLocationMock).not.toHaveBeenCalled();
   });
 
   it.each([0, 90, 180, 270] as const)("saves field and bed drags in stored coordinates at %s degrees", async rotation => {
@@ -421,7 +470,7 @@ describe("GraphicalFields", async () => {
       field_layouts: [{ field: 10, location: 1, x: 1200, y: 800, version: 1 }],
       bed_layouts: [{ bed: 100, location: 1, x: 100, y: 100, version: 1 }],
     } });
-    await renderGraphic(<GraphicalFields />);
+    await renderGraphic(<GraphicalFields canEditAreas />);
     await waitFor(() => expect(mockKonvaNodes["field-group-10"].getPosition().y).toBe(1200));
     if (rotation === 0) fireEvent.click(screen.getByRole("button", { name: "Ansicht um 90° nach links drehen" }));
     for (let angle = 90; angle < rotation; angle += 90) {
@@ -431,20 +480,16 @@ describe("GraphicalFields", async () => {
     const drag = (id: string) => {
       const node = mockKonvaNodes[id];
       const start = node.getPosition();
-      act(() => node.handlers.onDragEnd?.({
-        evt: new Event("dragend"),
-        target: createKonvaTarget({ current: { x: start.x + 30, y: start.y + 10 } }),
-      }));
+      dragMockNode(node, { x: start.x + 30, y: start.y + 10 });
     };
     drag("field-group-10");
     const [dx, dy] = ({ 0: [30, 10], 90: [10, -30], 180: [-30, -10], 270: [-10, 30] })[rotation]!;
-    await waitFor(() => expect(saveByLocationMock).toHaveBeenCalledWith(1, {
-      field_layouts: [expect.objectContaining({ field: 10, x: 1200 + dx, y: 800 + dy })], bed_layouts: [],
-    }));
+    await waitFor(() => expect(storedLayouts.get(1)?.field_layouts[0]).toMatchObject({ field: 10, x: 1200 + dx, y: 800 + dy }));
+    await waitFor(() => expect(screen.getByTestId("bed-group-100")).toHaveAttribute('draggable', 'true'));
     drag("bed-group-100");
-    await waitFor(() => expect(saveByLocationMock.mock.calls.some(([, body]) => body.bed_layouts.length > 0)).toBe(true));
-    const body = saveByLocationMock.mock.calls.findLast(([, body]) => body.bed_layouts.length > 0)![1];
-    const saved = body.bed_layouts[0];
+    await waitFor(() => expect(moveByLocationMock).toHaveBeenLastCalledWith(1,
+      expect.objectContaining({ kind: 'bed', ids: [100], revision: 'layout-revision' })));
+    const saved = storedLayouts.get(1)!.bed_layouts[0];
     const quarterTurn = rotation === 90 || rotation === 270;
     const surface = screen.getByTestId("field-usable-area-10");
     const width = Number(surface.getAttribute("width"));
@@ -460,7 +505,7 @@ describe("GraphicalFields", async () => {
   it.each(['light', 'dark'] as const)("uses the same physical outline and %s theme surface in view mode", async mode => {
     const paper = mode === 'light' ? '#fafafa' : '#121212';
     const theme = createTheme({ palette: { mode, background: { paper } } });
-    await renderGraphic(<ThemeProvider theme={theme}><GraphicalFields /></ThemeProvider>);
+    await renderGraphic(<ThemeProvider theme={theme}><GraphicalFields canEditAreas /></ThemeProvider>);
 
     const field = await screen.findByTestId("field-rect-10");
     const usable = screen.getByTestId("field-usable-area-10");
@@ -488,7 +533,7 @@ describe("GraphicalFields", async () => {
       location_boundary: { x: 120, y: 120 }, bed_layouts: [],
       field_layouts: [{ field: 10, location: 1, x: 120, y: 1200 }, { field: 11, location: 1, x: 120, y: 650 }],
     } });
-    await renderGraphic(<GraphicalFields interactionMode="edit" />);
+    await renderGraphic(<GraphicalFields canEditAreas interactionMode="edit" />);
     const first = await screen.findByTestId('field-label-10');
     const second = screen.getByTestId('field-label-11');
     const site = screen.getByTestId('location-boundary-label-1');
@@ -506,7 +551,7 @@ describe("GraphicalFields", async () => {
   });
 
   it("moves the usable area along with a dragged field", async () => {
-    await renderGraphic(<GraphicalFields />);
+    await renderGraphic(<GraphicalFields canEditAreas />);
     act(() => {
       fireEvent.click(screen.getByRole("button", { name: "Bearbeiten" }));
     });
@@ -515,10 +560,7 @@ describe("GraphicalFields", async () => {
     const start = node.getPosition();
     const target = { current: { x: start.x + 40, y: start.y + 25 } };
 
-    act(() => {
-      node.handlers.onDragMove?.({ evt: new Event("drag"), target: createKonvaTarget(target) });
-      node.handlers.onDragEnd?.({ evt: new Event("dragend"), target: createKonvaTarget(target) });
-    });
+    dragMockNode(node, target.current);
 
     await waitFor(() => {
       const field = screen.getByTestId("field-rect-10");
@@ -533,9 +575,9 @@ describe("GraphicalFields", async () => {
   it("keeps beds at their local offsets during the drag and restores a rejected drop", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     let rejectSave!: (error: Error) => void;
-    saveByLocationMock.mockImplementationOnce(() => new Promise((_, reject) => { rejectSave = reject; }));
+    moveByLocationMock.mockImplementationOnce(() => new Promise((_, reject) => { rejectSave = reject; }));
     try {
-      await renderGraphic(<GraphicalFields />);
+      await renderGraphic(<GraphicalFields canEditAreas />);
       await screen.findByTestId("bed-rect-100");
       fireEvent.click(screen.getByRole("button", { name: "Bearbeiten" }));
       const node = mockKonvaNodes["field-group-10"];
@@ -543,30 +585,31 @@ describe("GraphicalFields", async () => {
       const bedOffset = mockKonvaNodes["bed-group-100"].getPosition();
       const target = { current: { ...from } };
       const drag = createKonvaTarget(target);
+      act(() => node.handlers.onDragStart?.({ evt: new Event('dragstart'), target: drag }));
       for (const delta of [20, 40]) {
         target.current = { x: from.x + delta, y: from.y + delta };
         act(() => node.handlers.onDragMove?.({ evt: new Event("mousemove"), target: drag }));
         expect(target.current).not.toEqual(from);
         expect(mockKonvaNodes["bed-group-100"].getPosition()).toEqual(bedOffset);
         expect(screen.getByTestId("field-group-10")).toContainElement(screen.getByTestId("bed-rect-100"));
-        expect(saveByLocationMock).not.toHaveBeenCalled();
+        expect(moveByLocationMock).not.toHaveBeenCalled();
       }
       act(() => node.handlers.onDragEnd?.({ evt: new Event("mouseup"), target: drag }));
       expect(mockKonvaNodes["field-group-10"].getPosition()).not.toEqual(from);
-      expect(saveByLocationMock).toHaveBeenCalledTimes(1);
-      expect(saveByLocationMock.mock.calls[0][1].bed_layouts).toEqual([]);
+      expect(moveByLocationMock).toHaveBeenCalledTimes(1);
+      expect(moveByLocationMock).toHaveBeenLastCalledWith(1, expect.objectContaining({ kind: 'field', ids: [10] }));
 
       await act(async () => rejectSave(new Error("Save rejected")));
       expect(mockKonvaNodes["field-group-10"].getPosition()).toEqual(from);
       expect(mockKonvaNodes["bed-group-100"].getPosition()).toEqual(bedOffset);
-      expect(screen.getByText("Fehler beim Speichern der Parzelle")).toBeInTheDocument();
+      expect(screen.getByText("Die Positionen konnten nicht gespeichert werden.")).toBeInTheDocument();
     } finally {
       log.mockRestore();
     }
   });
 
   it("handles cancellation and ignores a bed drag bubbling through its parcel", async () => {
-    await renderGraphic(<GraphicalFields />);
+    await renderGraphic(<GraphicalFields canEditAreas />);
     await screen.findByTestId("bed-rect-100");
     fireEvent.click(screen.getByRole("button", { name: "Bearbeiten" }));
     const { getPosition, handlers } = mockKonvaNodes["field-group-10"];
@@ -575,32 +618,34 @@ describe("GraphicalFields", async () => {
     const field = createKonvaTarget(target);
     const bed = createKonvaTarget({ current: { x: 10, y: 40 } });
     act(() => {
+      handlers.onDragStart?.({ evt: new Event('dragstart'), target: field });
+      handlers.onDragMove?.({ evt: new Event('touchmove'), target: field });
       handlers.onDragEnd?.({ evt: new Event("mouseup"), target: bed, currentTarget: field });
       handlers.onDragEnd?.({ evt: new Event("touchcancel"), target: field });
     });
     expect(target.current).toEqual(from);
-    expect(saveByLocationMock).not.toHaveBeenCalled();
+    expect(moveByLocationMock).not.toHaveBeenCalled();
   });
 
   it("waits for a dropped parcel to save when returning to the graphic", async () => {
     let completeSave!: () => void;
-    saveByLocationMock.mockImplementationOnce((_, data) => new Promise((resolve) => {
+    moveByLocationMock.mockImplementationOnce((id, request) => new Promise((resolve) => {
       completeSave = () => {
+        const data = committedLayout(id, request);
         listByLocationMock.mockResolvedValueOnce({ data });
         resolve({ data });
       };
     }));
-    const firstView = await renderGraphic(<GraphicalFields />);
+    const firstView = await renderGraphic(<GraphicalFields canEditAreas />);
     await screen.findByTestId("field-group-10");
     fireEvent.click(screen.getByRole("button", { name: "Bearbeiten" }));
     const node = mockKonvaNodes["field-group-10"];
     const from = node.getPosition();
-    const target = createKonvaTarget({ current: { x: from.x + 40, y: from.y + 25 } });
-    act(() => node.handlers.onDragEnd?.({ evt: new Event("mouseup"), target }));
+    dragMockNode(node, { x: from.x + 40, y: from.y + 25 });
     const dropped = node.getPosition();
     firstView.unmount();
 
-    render(<GraphicalFields />);
+    render(<GraphicalFields canEditAreas />);
     expect(screen.getByRole("progressbar")).toBeInTheDocument();
     expect(listByLocationMock).toHaveBeenCalledTimes(1);
     await act(async () => completeSave());
@@ -610,7 +655,7 @@ describe("GraphicalFields", async () => {
   });
 
   it("renders the edit mode toggle and allows toggling it by click", async () => {
-    await renderGraphic(<GraphicalFields />);
+    await renderGraphic(<GraphicalFields canEditAreas />);
 
     expect(await screen.findByRole("button", { name: "Bearbeiten" })).toBeInTheDocument();
     expect(
@@ -629,7 +674,7 @@ describe("GraphicalFields", async () => {
   }, 15000);
 
   it("renders fit-to-view and zoom controls", async () => {
-    await renderGraphic(<GraphicalFields />);
+    await renderGraphic(<GraphicalFields canEditAreas />);
     expect(await screen.findByRole("button", { name: "Bearbeiten" })).toBeInTheDocument();
 
     expect(screen.getByRole("button", { name: "Hineinzoomen" })).toBeInTheDocument();
@@ -645,7 +690,7 @@ describe("GraphicalFields", async () => {
   }, 15000);
 
   it("supports viewport movement via pan buttons and arrow keys", async () => {
-    await renderGraphic(<GraphicalFields />);
+    await renderGraphic(<GraphicalFields canEditAreas />);
 
     const stage = screen.getByTestId("konva-stage");
     act(() => {
@@ -681,7 +726,7 @@ describe("GraphicalFields", async () => {
   }, 15000);
 
   it("keeps dragging and the pressed state consistent with the edit mode toggle", async () => {
-    await renderGraphic(<GraphicalFields />);
+    await renderGraphic(<GraphicalFields canEditAreas />);
 
     expect(screen.getByRole("button", { name: "Bearbeiten" })).toHaveAttribute("aria-pressed", "false");
     expect(await screen.findByTestId("field-group-10")).toHaveAttribute(
@@ -713,18 +758,18 @@ describe("GraphicalFields", async () => {
       locations: [...data.locations, { id: 2, name: 'Hof Süd' }],
       fields: [...data.fields, { ...data.fields[0], id: 20, name: 'Parzelle B', location: 2 }],
     });
-    const view = await renderGraphic(<GraphicalFields showModeToggle={false} selectedLocationId={2} interactionMode="view" />);
+    const view = await renderGraphic(<GraphicalFields canEditAreas showModeToggle={false} selectedLocationId={2} interactionMode="view" />);
     expect(await screen.findByTestId('field-group-20')).toHaveAttribute('draggable', 'false');
     expect(screen.queryByTestId('field-rect-10')).not.toBeInTheDocument();
     expect(screen.getAllByTestId('konva-stage')).toHaveLength(1);
     expect(view.container.querySelector('.MuiAccordion-root')).toBeNull();
-    view.rerender(<GraphicalFields showModeToggle={false} selectedLocationId={2} interactionMode="edit" />);
+    view.rerender(<GraphicalFields canEditAreas showModeToggle={false} selectedLocationId={2} interactionMode="edit" />);
     expect(screen.getByTestId('field-group-20')).toHaveAttribute('draggable', 'true');
     expect(screen.queryByText(LOCATION_EDIT_MODE_BANNER)).not.toBeInTheDocument();
   });
 
   it("renders compact overlay zoom controls inside the graphic container", async () => {
-    await renderGraphic(<GraphicalFields />);
+    await renderGraphic(<GraphicalFields canEditAreas />);
 
     expect(screen.queryByText("Hineinzoomen")).not.toBeInTheDocument();
     expect(screen.queryByText("Herauszoomen")).not.toBeInTheDocument();
@@ -739,7 +784,7 @@ describe("GraphicalFields", async () => {
   }, 15000);
 
   it("allows viewport panning in view mode when dragging on empty canvas", async () => {
-    await renderGraphic(<GraphicalFields />);
+    await renderGraphic(<GraphicalFields canEditAreas />);
 
     act(() => {
       for (let i = 0; i < 12; i += 1) fireEvent.click(screen.getByRole("button", { name: "Hineinzoomen" }));
@@ -785,7 +830,7 @@ describe("GraphicalFields", async () => {
   }, 15000);
 
   it("changes fit-to-view only on explicit trigger and keeps the viewport when switching modes", async () => {
-    await renderGraphic(<GraphicalFields />);
+    await renderGraphic(<GraphicalFields canEditAreas />);
 
     act(() => {
       for (let i = 0; i < 12; i += 1) fireEvent.click(screen.getByRole("button", { name: "Hineinzoomen" }));
@@ -849,7 +894,7 @@ describe("GraphicalFields", async () => {
   }, 15000);
 
   it("allows panning in edit mode when gesture starts on empty canvas and keeps object coordinates unchanged", async () => {
-    await renderGraphic(<GraphicalFields />);
+    await renderGraphic(<GraphicalFields canEditAreas />);
     act(() => {
       fireEvent.click(screen.getByRole("button", { name: "Bearbeiten" }));
     });
@@ -886,7 +931,7 @@ describe("GraphicalFields", async () => {
   }, 15000);
 
   it("does not start panning in edit mode when pointer down starts on an interactive object", async () => {
-    await renderGraphic(<GraphicalFields />);
+    await renderGraphic(<GraphicalFields canEditAreas />);
     act(() => {
       fireEvent.click(screen.getByRole("button", { name: "Bearbeiten" }));
     });
@@ -922,7 +967,7 @@ describe("GraphicalFields", async () => {
   }, 15000);
 
   it("supports one-finger touch panning on empty canvas in edit mode", async () => {
-    await renderGraphic(<GraphicalFields />);
+    await renderGraphic(<GraphicalFields canEditAreas />);
     act(() => {
       fireEvent.click(screen.getByRole("button", { name: "Bearbeiten" }));
     });
@@ -959,7 +1004,7 @@ describe("GraphicalFields", async () => {
   }, 15000);
 
   it("prevents object dragging in view mode and keeps the object position unchanged", async () => {
-    await renderGraphic(<GraphicalFields />);
+    await renderGraphic(<GraphicalFields canEditAreas />);
 
     const fieldRect = await screen.findByTestId("field-group-10");
     expect(fieldRect).toHaveAttribute("draggable", "false");
@@ -997,7 +1042,7 @@ describe("GraphicalFields", async () => {
   }, 15000);
 
   it("allows object dragging in edit mode and persists the updated position", async () => {
-    await renderGraphic(<GraphicalFields />);
+    await renderGraphic(<GraphicalFields canEditAreas />);
     act(() => {
       fireEvent.click(screen.getByRole("button", { name: "Bearbeiten" }));
     });
@@ -1012,16 +1057,7 @@ describe("GraphicalFields", async () => {
       current: { x: startPosition.x + 40, y: startPosition.y + 25 },
     };
 
-    act(() => {
-      node.handlers.onDragMove?.({
-        evt: new Event("drag"),
-        target: createKonvaTarget(dragTargetRef),
-      });
-      node.handlers.onDragEnd?.({
-        evt: new Event("dragend"),
-        target: createKonvaTarget(dragTargetRef),
-      });
-    });
+    dragMockNode(node, dragTargetRef.current);
 
     await waitFor(() => {
       const moved = screen.getByTestId("field-group-10");
@@ -1043,17 +1079,12 @@ describe("GraphicalFields", async () => {
     const dragField = (dx: number, dy: number) => {
       const node = mockKonvaNodes["field-group-10"];
       const start = node.getPosition();
-      const target = { current: { x: start.x + dx, y: start.y + dy } };
-      act(() => {
-        node.handlers.onDragMove?.({ evt: new Event("drag"), target: createKonvaTarget(target) });
-        node.handlers.onDragEnd?.({ evt: new Event("dragend"), target: createKonvaTarget(target) });
-      });
+      dragMockNode(node, { x: start.x + dx, y: start.y + dy });
     };
     const lastSavedField = async (): Promise<FieldLayoutEntry> => {
-      await waitFor(() =>
-        expect(saveByLocationMock.mock.calls.some(([, body]) => body.field_layouts.length > 0)).toBe(true),
-      );
-      return saveByLocationMock.mock.calls.findLast(([, body]) => body.field_layouts.length > 0)![1].field_layouts[0];
+      await waitFor(() => expect(moveByLocationMock).toHaveBeenLastCalledWith(1, expect.objectContaining({ kind: 'field' })));
+      await waitFor(() => expect(screen.getByTestId('field-group-10')).toHaveAttribute('draggable', 'true'));
+      return storedLayouts.get(1)!.field_layouts[0];
     };
     const enterEditMode = () => fireEvent.click(screen.getByRole("button", { name: "Bearbeiten" }));
 
@@ -1064,7 +1095,7 @@ describe("GraphicalFields", async () => {
         bed_layouts: [{ bed: 100, location: 1, x: 40, y: 40, version: 1 }],
         location_boundary: { x: 1000, y: 700 },
       } });
-      await renderGraphic(<GraphicalFields />);
+      await renderGraphic(<GraphicalFields canEditAreas />);
       await screen.findByTestId("location-boundary-1");
       if (rotation === 0) fireEvent.click(screen.getByRole("button", { name: "Ansicht um 90° nach links drehen" }));
       const boundaryBefore = screen.getByTestId("location-boundary-1").outerHTML;
@@ -1072,14 +1103,14 @@ describe("GraphicalFields", async () => {
 
       // Boundary 540 × 1080 at (1000, 700): x may run 1000..1180, y 700..1060.
       for (const [dx, dy] of [[5000, 5000], [-5000, -5000], [5000, -5000], [-5000, 5000]] as const) {
-        saveByLocationMock.mockClear();
+        moveByLocationMock.mockClear();
         dragField(dx, dy);
         const saved = await lastSavedField();
         expect([1000, 1180]).toContain(Math.round(saved.x));
         expect([700, 1060]).toContain(Math.round(saved.y));
       }
       // A saved origin is never re-sent and the boundary does not move.
-      expect(saveByLocationMock.mock.calls.some(([, body]) => "location_boundary" in body)).toBe(false);
+      expect(moveByLocationMock.mock.calls.some(([, body]) => "location_boundary" in body)).toBe(false);
       expect(screen.getByTestId("location-boundary-1").outerHTML).toBe(boundaryBefore);
       expect(screen.queryByTestId("location-boundary-overflow-hint")).not.toBeInTheDocument();
     });
@@ -1091,7 +1122,7 @@ describe("GraphicalFields", async () => {
         bed_layouts: [{ bed: 100, location: 1, x: 40, y: 40, version: 1 }],
         location_boundary: { x: 1000, y: 700 },
       } });
-      await renderGraphic(<GraphicalFields />);
+      await renderGraphic(<GraphicalFields canEditAreas />);
       await screen.findByTestId("location-boundary-1");
       const offset = () => mockKonvaNodes["bed-group-100"].getPosition();
       expect(screen.getByTestId("field-group-10")).toContainElement(screen.getByTestId("bed-rect-100"));
@@ -1100,7 +1131,7 @@ describe("GraphicalFields", async () => {
       dragField(5000, 5000);
       await lastSavedField();
       await waitFor(() => expect(offset()).toEqual(before));
-      expect(saveByLocationMock.mock.calls.every(([, body]) => body.bed_layouts.length === 0)).toBe(true);
+      expect(moveByLocationMock.mock.calls.every(([, body]) => body.kind === 'field')).toBe(true);
     });
 
     it("fixes the boundary where it is drawn the first time a plot moves", async () => {
@@ -1109,27 +1140,23 @@ describe("GraphicalFields", async () => {
         field_layouts: [{ field: 10, location: 1, x: 1100, y: 800, version: 1 }],
         bed_layouts: [],
       } });
-      await renderGraphic(<GraphicalFields />);
+      await renderGraphic(<GraphicalFields canEditAreas />);
       await screen.findByTestId("location-boundary-1");
       enterEditMode();
 
       // Without a saved origin the boundary starts at the plot (1100, 800).
       dragField(5000, 5000);
-      await waitFor(() => expect(saveByLocationMock).toHaveBeenCalledWith(1, {
-        bed_layouts: [],
-        field_layouts: [expect.objectContaining({ field: 10 })],
-        location_boundary: { x: 1100, y: 800 },
-      }));
+      await waitFor(() => expect(storedLayouts.get(1)?.location_boundary).toEqual({ x: 1100, y: 800 }));
       // At the default quarter turn view +x/+y is stored -y/+x; boundary 540 × 1080.
       const saved = await lastSavedField();
       expect([Math.round(saved.x), Math.round(saved.y)]).toEqual([1280, 800]);
 
       // The plot left the corner, yet the boundary stays put: it can reach x 1100 again.
-      saveByLocationMock.mockClear();
+      moveByLocationMock.mockClear();
       dragField(-5000, -5000);
       const back = await lastSavedField();
       expect([Math.round(back.x), Math.round(back.y)]).toEqual([1100, 1160]);
-      expect(saveByLocationMock.mock.calls.some(([, body]) => "location_boundary" in body)).toBe(false);
+      expect(moveByLocationMock.mock.calls.some(([, body]) => "location_boundary" in body)).toBe(false);
     });
 
     it("flags but does not move a plot that lies outside, and pulls it in once dragged", async () => {
@@ -1139,11 +1166,11 @@ describe("GraphicalFields", async () => {
         bed_layouts: [],
         location_boundary: { x: 1000, y: 700 },
       } });
-      await renderGraphic(<GraphicalFields />);
+      await renderGraphic(<GraphicalFields canEditAreas />);
       const field = await screen.findByTestId("field-rect-10");
       expect(field).toHaveAttribute("data-outside-location", "true");
       expect(screen.getByTestId("location-boundary-overflow-hint")).toBeInTheDocument();
-      expect(saveByLocationMock).not.toHaveBeenCalled();
+      expect(moveByLocationMock).not.toHaveBeenCalled();
 
       enterEditMode();
       dragField(1, 1);
@@ -1159,18 +1186,18 @@ describe("GraphicalFields", async () => {
       // 10 m wide (180 units) is narrower than the 360-unit plot.
       withLocationSize(10, 60);
       listByLocationMock.mockResolvedValueOnce({ data: {
-        field_layouts: [{ field: 10, location: 1, x: 1000, y: 800, version: 1 }],
+        field_layouts: [{ field: 10, location: 1, x: 910, y: 800, version: 1 }],
         bed_layouts: [],
         location_boundary: { x: 1000, y: 700 },
       } });
-      await renderGraphic(<GraphicalFields />);
+      await renderGraphic(<GraphicalFields canEditAreas />);
       await screen.findByTestId("location-boundary-1");
       expect(screen.getByTestId("field-rect-10")).toHaveAttribute("data-outside-location", "true");
       fireEvent.click(screen.getByRole("button", { name: "Ansicht um 90° nach links drehen" }));
       enterEditMode();
 
       for (const dx of [5000, -5000]) {
-        saveByLocationMock.mockClear();
+        moveByLocationMock.mockClear();
         dragField(dx, 0);
         const saved = await lastSavedField();
         // Allowed x: 1000 + 180 - 360 = 820 up to 1000.
@@ -1184,7 +1211,7 @@ describe("GraphicalFields", async () => {
         field_layouts: [{ field: 10, location: 1, x: 1100, y: 800, version: 1 }],
         bed_layouts: [],
       } });
-      await renderGraphic(<GraphicalFields />);
+      await renderGraphic(<GraphicalFields canEditAreas />);
       await screen.findByTestId("field-rect-10");
       expect(screen.queryByTestId("location-boundary-1")).not.toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: "Ansicht um 90° nach links drehen" }));
@@ -1192,12 +1219,12 @@ describe("GraphicalFields", async () => {
       dragField(3000, 2000);
       const saved = await lastSavedField();
       expect([Math.round(saved.x), Math.round(saved.y)]).toEqual([4100, 2800]);
-      expect(saveByLocationMock.mock.calls.some(([, body]) => "location_boundary" in body)).toBe(false);
+      expect(moveByLocationMock.mock.calls.some(([, body]) => "location_boundary" in body)).toBe(false);
     });
   });
 
   it("supports large horizontal and vertical placement range without early boundary clipping", async () => {
-    await renderGraphic(<GraphicalFields />);
+    await renderGraphic(<GraphicalFields canEditAreas />);
     act(() => {
       fireEvent.click(screen.getByRole("button", { name: "Bearbeiten" }));
     });
@@ -1207,12 +1234,7 @@ describe("GraphicalFields", async () => {
       current: { x: 10000, y: 120 },
     };
 
-    act(() => {
-      node.handlers.onDragEnd?.({
-        evt: new Event("dragend"),
-        target: createKonvaTarget(dragTargetRef),
-      });
-    });
+    dragMockNode(node, dragTargetRef.current);
 
     await waitFor(() => {
       const moved = screen.getByTestId("field-group-10");
@@ -1222,7 +1244,7 @@ describe("GraphicalFields", async () => {
   }, 15000);
 
   it("persists layout changes only in edit mode", async () => {
-    await renderGraphic(<GraphicalFields />);
+    await renderGraphic(<GraphicalFields canEditAreas />);
 
     const viewNode = mockKonvaNodes["field-group-10"];
     act(() => {
@@ -1238,7 +1260,7 @@ describe("GraphicalFields", async () => {
     });
 
     await waitFor(() => {
-      expect(saveByLocationMock).not.toHaveBeenCalled();
+      expect(moveByLocationMock).not.toHaveBeenCalled();
     });
 
     act(() => {
@@ -1246,25 +1268,16 @@ describe("GraphicalFields", async () => {
     });
 
     const editNode = mockKonvaNodes["field-group-10"];
-    act(() => {
-      editNode.handlers.onDragEnd?.({
-        evt: new Event("dragend"),
-        target: createKonvaTarget({
-          current: {
-            x: editNode.getPosition().x + 25,
-            y: editNode.getPosition().y + 15,
-          },
-        }),
-      });
-    });
+    const position = editNode.getPosition();
+    dragMockNode(editNode, { x: position.x + 25, y: position.y + 15 });
 
     await waitFor(() => {
-      expect(saveByLocationMock).toHaveBeenCalledTimes(1);
+      expect(moveByLocationMock).toHaveBeenCalledTimes(1);
     });
   }, 15000);
 
   it("stops active edit interactions cleanly when switching back to view mode", async () => {
-    await renderGraphic(<GraphicalFields />);
+    await renderGraphic(<GraphicalFields canEditAreas />);
     act(() => {
       fireEvent.click(screen.getByRole("button", { name: "Bearbeiten" }));
     });
@@ -1295,7 +1308,7 @@ describe("GraphicalFields", async () => {
   }, 15000);
 
   it("toggles edit mode via Alt+E but ignores the shortcut while typing in an input", async () => {
-    await renderGraphic(<GraphicalFields />);
+    await renderGraphic(<GraphicalFields canEditAreas />);
     await screen.findByRole("button", { name: "Bearbeiten" });
     expect(screen.getByRole("button", { name: "Bearbeiten" })).toHaveAttribute("aria-pressed", "false");
 
@@ -1332,7 +1345,7 @@ describe("GraphicalFields", async () => {
       return <>
         <button onClick={() => select(id => id === 1 ? 2 : 1)}>Switch location</button>
         <button onClick={() => show(value => !value)}>Switch representation</button>
-        {visible ? <GraphicalFields selectedLocationId={selected} cameraState={camera} onCameraStateChange={setCamera} /> : null}
+        {visible ? <GraphicalFields canEditAreas selectedLocationId={selected} cameraState={camera} onCameraStateChange={setCamera} /> : null}
       </>;
     }
     render(<Workspace />);
@@ -1360,22 +1373,22 @@ describe("GraphicalFields", async () => {
     await screen.findByTestId('field-rect-10');
     expect(camera()).toEqual(firstCamera);
     expect(screen.getByTestId('field-rect-10').getAttribute('width')).toBe(firstGeometry);
-    expect(saveByLocationMock).not.toHaveBeenCalled();
+    expect(moveByLocationMock).not.toHaveBeenCalled();
   });
 
   it('falls back to an available location when the selected location was removed', async () => {
-    await renderGraphic(<GraphicalFields selectedLocationId={99} />);
+    await renderGraphic(<GraphicalFields canEditAreas selectedLocationId={99} />);
     expect(await screen.findByTestId('field-rect-10')).toBeInTheDocument();
     expect(screen.getAllByTestId('konva-stage')).toHaveLength(1);
     expect(screen.getByRole('region', { name: 'Standort: Hof Nord' })).toBeInTheDocument();
-    expect(saveByLocationMock).not.toHaveBeenCalled();
+    expect(moveByLocationMock).not.toHaveBeenCalled();
   });
 
   it('waits for saved layouts before showing a remembered camera', async () => {
     let release: (result: { data: LayoutData }) => void = () => {};
     const pending = new Promise<{ data: LayoutData }>(resolve => { release = resolve; });
     listByLocationMock.mockReturnValueOnce(pending);
-    render(<GraphicalFields cameraState={{ viewports: { 1: { scale: 2, x: -100, y: -200 } }, rotations: {} }} />);
+    render(<GraphicalFields canEditAreas cameraState={{ viewports: { 1: { scale: 2, x: -100, y: -200 } }, rotations: {} }} />);
     expect(screen.getByRole('progressbar')).toBeInTheDocument();
     expect(screen.queryByTestId('konva-stage')).not.toBeInTheDocument();
     await act(async () => { release({ data: { bed_layouts: [], field_layouts: [] } }); });
@@ -1387,13 +1400,13 @@ describe("GraphicalFields", async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
       listByLocationMock.mockRejectedValueOnce(new Error('Temporary layout failure'));
-      render(<GraphicalFields interactionMode="edit" />);
+      render(<GraphicalFields canEditAreas interactionMode="edit" />);
       expect(await screen.findByRole('alert')).toHaveTextContent('Die Grafik konnte nicht geladen werden. Versuche es erneut.');
       expect(screen.queryByTestId('konva-stage')).not.toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }));
       expect(await screen.findByTestId('konva-stage')).toBeInTheDocument();
       expect(listByLocationMock).toHaveBeenCalledTimes(2);
-      expect(saveByLocationMock).not.toHaveBeenCalled();
+      expect(moveByLocationMock).not.toHaveBeenCalled();
     } finally { log.mockRestore(); }
   });
 
