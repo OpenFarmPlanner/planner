@@ -355,6 +355,11 @@ On touch, "Move several" in the size toolbar of a bed or parcel starts the move
 selection with that area; while a move selection exists, a tap adds or removes
 an area of the same kind and parent, dragging one moves all, and the move
 toolbar's Cancel ends it.
+In the position editor (Edit positions), Shift or Ctrl/⌘+click adds draft stems to
+a selection; arrow keys move the selected stems by one common metric delta in the
+drawn direction (10 cm, Shift 1 m). Each stem is resolved again at its new spot,
+taking the deepest parent there, and a step that would leave any of them without
+a valid place moves none. The draft is saved or cancelled as before.
 
 Removing the selected plant or plants (trash, the last context-menu action,
 the bar, or Delete) opens one confirmation that groups them by plan with

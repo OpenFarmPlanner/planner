@@ -135,7 +135,7 @@ export function createGraphicPlacementContext(location: Location, boundary: Rect
     const point = localToMetric(parent, stem);
     return point ? stemToCanvas({ x_m: point.x, y_m: point.y }, location, boundary, rotation) : null;
   };
-  return { scene, resolveWorld, resolveLocal, generationGeometry, projectBetweenParents, projectToWorld };
+  return { scene, resolveWorld, resolveLocal, resolveMetric, generationGeometry, projectBetweenParents, projectToWorld };
 }
 
 /** Preserve measured-parent placement for sites that predate location dimensions. */
