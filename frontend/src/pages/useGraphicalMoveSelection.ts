@@ -141,11 +141,29 @@ export function useGraphicalMoveSelection() {
       delete arranged[item.id];
       return { ...state, arranged };
     };
+    const current = withoutItem(draftState(selection));
+    const remainingSteps = (snapshots: readonly MoveDraftState[]): MoveDraftState[] => {
+      const steps: MoveDraftState[] = [];
+      let neighbor = current;
+      // The end of each stack is the next step from the current state.
+      for (let index = snapshots.length - 1; index >= 0; index--) {
+        const step = withoutItem(snapshots[index]);
+        const same = step.dx === neighbor.dx && step.dy === neighbor.dy && items.every(area => {
+          const left = step.arranged?.[area.id] ?? area;
+          const right = neighbor.arranged?.[area.id] ?? area;
+          return left.x === right.x && left.y === right.y;
+        });
+        if (same) continue;
+        steps.push(step);
+        neighbor = step;
+      }
+      return steps.reverse();
+    };
     setSelection(items.length ? {
       ...selection,
-      ...withoutItem(selection),
+      ...current,
       items,
-      history: { past: selection.history.past.map(withoutItem), future: selection.history.future.map(withoutItem) },
+      history: { past: remainingSteps(selection.history.past), future: remainingSteps(selection.history.future) },
     } : null);
     return true;
   };

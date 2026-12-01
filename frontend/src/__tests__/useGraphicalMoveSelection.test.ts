@@ -187,22 +187,38 @@ describe('arranged move drafts (#1781)', () => {
     expect(result.current.moved).toBe(false);
   });
 
-  it('discards deselected positions through undo and redo before the area is reselected', () => {
+  it('keeps arrangement history for remaining areas when an area is deselected', () => {
     const { result } = renderHook(() => useGraphicalMoveSelection());
-    const second = items[1];
+    const [first, second] = items;
     act(() => { result.current.select(target, items); });
-    act(() => { result.current.arrange(new Map([[second.id, { dx: -10, dy: 0 }]])); });
-    act(() => { result.current.arrange(new Map([[second.id, { dx: -10, dy: 0 }]])); });
-    act(() => { result.current.arrange(new Map([[second.id, { dx: -10, dy: 0 }]])); });
+    for (let step = 0; step < 3; step++) {
+      act(() => { result.current.arrange(new Map([[first.id, { dx: 2, dy: 0 }], [second.id, { dx: -10, dy: 0 }]])); });
+    }
     act(() => { result.current.undo(); });
     act(() => { result.current.toggle(target, second); });
     act(() => { result.current.undo(); });
+    expect(result.current.selection?.arranged?.[first.id]?.x).toBe(first.x + 2);
     expect(result.current.selection?.arranged?.[second.id]).toBeUndefined();
     act(() => { result.current.redo(); });
     act(() => { result.current.redo(); });
     act(() => { result.current.toggle(target, second); });
     expect(result.current.selection?.items).toEqual(items);
+    expect(result.current.selection?.arranged?.[first.id]?.x).toBe(first.x + 6);
     expect(result.current.selection?.arranged?.[second.id]).toBeUndefined();
+  });
+
+  it('drops empty undo and redo steps when only the deselected area moved', () => {
+    const { result } = renderHook(() => useGraphicalMoveSelection());
+    const second = items[1];
+    act(() => { result.current.select(target, items); });
+    act(() => { result.current.arrange(new Map([[second.id, { dx: -10, dy: 0 }]])); });
+    act(() => { result.current.arrange(new Map([[second.id, { dx: -10, dy: 0 }]])); });
+    act(() => { result.current.undo(); });
+    expect(result.current.canUndo).toBe(true);
+    expect(result.current.canRedo).toBe(true);
+    act(() => { result.current.toggle(target, second); });
+    expect(result.current.canUndo).toBe(false);
+    expect(result.current.canRedo).toBe(false);
     expect(result.current.moved).toBe(false);
   });
 });
