@@ -146,6 +146,8 @@ export function GraphicalIndividualPlantsLayer({
         const taskBadge = stem.urgency && stem.planId !== null && !shownTaskBadges.has(stem.planId) ? stem.urgency : null;
         if (taskBadge && stem.planId !== null) shownTaskBadges.add(stem.planId);
         const radius = stem.urgency || stem.selected ? 6 : 4.5;
+        const taskLabel = taskBadge && `${BED_TASK_SYMBOLS[taskBadge]} ${stem.taskCount}`;
+        const taskLabelWidth = taskLabel ? Math.max(19, taskLabel.length * 6 + 8) : 0;
         const label = stem.label;
         return <Group key={stem.key} {...point} draggable={canDrag} dragDistance={8}
           // Only the listening stem hits this group. The canopy follows without intercepting gestures.
@@ -218,9 +220,13 @@ export function GraphicalIndividualPlantsLayer({
             onMouseLeave={canDrag ? event => setCursor(event, '') : undefined}
             onClick={selectStem ? event => click(event, () => selectStem(event)) : undefined}
             onTap={selectStem ? event => click(event, () => selectStem(event)) : undefined} />
-          {taskBadge && <Text x={-radius / zoom} y={-4 / zoom} width={radius * 2} height={8}
-            text={BED_TASK_SYMBOLS[taskBadge]} fontSize={8} fontStyle="bold" align="center"
-            fill={theme.palette.common.white} listening={false} scaleX={1 / zoom} scaleY={1 / zoom} />}
+          {taskLabel && <Group x={-taskLabelWidth / (2 * zoom)} y={-7 / zoom}
+            listening={false} scaleX={1 / zoom} scaleY={1 / zoom}>
+            <Rect width={taskLabelWidth} height={14} cornerRadius={7} fill={colors.stem} />
+            <Text width={taskLabelWidth} height={14} text={taskLabel} fontSize={10} fontStyle="bold"
+              align="center" verticalAlign="middle" fill={theme.palette.common.white}
+              data-testid={`individual-task-count-${stem.planId}`} />
+          </Group>}
           {label && <Group x={label.x / zoom} y={label.y / zoom} scaleX={1 / zoom} scaleY={1 / zoom}
             listening={false} data-testid={`individual-label-${stem.key}`}>
             <Rect width={label.width} height={label.height} cornerRadius={3} fill={theme.palette.background.paper}

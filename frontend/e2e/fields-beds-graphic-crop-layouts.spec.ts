@@ -832,11 +832,12 @@ test('draws dense individual plants of a plan as one count at low zoom and zooms
     }> }> } }).Konva?.stages.find(item => item.container()?.isConnected);
     if (!stage) return [];
     const box = stage.container().getBoundingClientRect();
-    return stage.find('Group, Circle').filter(node => String(node.getAttr('data-testid') ?? '').startsWith(start))
+    return stage.find('Group, Circle, Text').filter(node => String(node.getAttr('data-testid') ?? '').startsWith(start))
       .map(node => {
         const rect = node.getClientRect();
         return { id: node.getAttr('data-testid') as string, count: node.getAttr('data-count') as number | undefined,
           urgency: node.getAttr('data-task-urgency') as string | undefined,
+          text: node.getAttr('text') as string | undefined,
           x: box.x + rect.x + rect.width / 2, y: box.y + rect.y + rect.height / 2 };
       });
   }, prefix);
@@ -854,6 +855,12 @@ test('draws dense individual plants of a plan as one count at low zoom and zooms
     const orchardStemKeys = new Set(orchard.individual_positions.map(stem => `individual-stem-${stem.id}`));
     expect((await groups('individual-stem-')).filter(node => orchardStemKeys.has(node.id) && node.urgency))
       .toHaveLength(mode.includes('Aufgaben') ? 1 : 0);
+    const orchardTaskMarkers = await groups(`individual-task-count-${orchard.id}`);
+    if (mode.includes('Aufgaben')) {
+      expect(orchardTaskMarkers.map(marker => marker.text)).toEqual([expect.stringMatching(/^[!◷→…] [1-9]\d*$/)]);
+    } else {
+      expect(orchardTaskMarkers).toHaveLength(0);
+    }
     if (mode !== 'Aufgaben') {
       for (const stem of sparse.individual_positions) expect(await groups(`individual-stem-${stem.id}`)).toHaveLength(1);
     }

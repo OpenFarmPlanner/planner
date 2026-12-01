@@ -3444,12 +3444,14 @@ export default function GraphicalFields({
                             ).map((bedVm) => {
                                 const shownMode = locationIsEditable ? 'areas' : displayMode;
                                 const bedKey = graphicalObjectKey('bed', bedVm.id);
-                                const cropLayouts = cropLayoutsByBed.get(bedVm.id) ?? [];
+                                const bed = bedsById.get(bedVm.id);
+                                const measured = bed && parcelMeters(bed);
+                                const cropLayouts = measured ? cropLayoutsByBed.get(bedVm.id) ?? [] : [];
                                 const positionedIds = new Set(cropLayouts.map(entry => entry.plan.id));
                                 const entries = showCrops && !locationIsEditable ? (cropsByBed.get(bedVm.id) ?? [])
                                   .filter(entry => !positionedIds.has(entry.plan.id)) : [];
                                 const targetIds = new Set(positionedIds);
-                                for (const { plan } of plansByParent.get(bedKey) ?? []) {
+                                for (const { plan } of measured ? plansByParent.get(bedKey) ?? [] : []) {
                                   if (plan.individual_positions?.length) targetIds.add(plan.id);
                                 }
                                 // The bed marker owns only tasks whose target is the bed.
@@ -3460,7 +3462,6 @@ export default function GraphicalFields({
                                 const phase = entries.length === 1 ? entries[0].phase : null;
                                 const cropFill = entries.length ? graphicalBedCropFill(theme, phase, entries[0].plan.color) : undefined;
                                 const fill = includesTasks(shownMode) ? taskColors?.fill : cropFill;
-                                const bed = bedsById.get(bedVm.id);
                                 const worldRect = areaObjects.get(bedKey)?.rect;
                                 const layoutViewport = worldRect ? {
                                   x: -viewport.x / viewport.scale - worldRect.x,
