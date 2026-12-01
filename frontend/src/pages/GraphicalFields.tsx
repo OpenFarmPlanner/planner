@@ -27,8 +27,8 @@ import { extractApiErrorCode, extractApiErrorMessage } from "../api/errors";
 import type { AreaRemovalReceipt, Bed, Field, PlantingPlan } from "../api/types";
 import { showGlobalSnackbar } from "../utils/globalSnackbar";
 import { DELETE_UNDO_DURATION_MS } from "../components/data-grid/DeleteUndoSnackbar";
-import { AreaRemovalDialog, type AreaRemovalRequest } from "../components/hierarchy/geometryChange/AreaRemovalDialog";
-import { GEOMETRY_CHANGE_COMMITTED_EVENT } from "../components/hierarchy/geometryChange/geometryChangeBridge";
+import { AreaRemovalDialog } from "../components/hierarchy/geometryChange/AreaRemovalDialog";
+import { GEOMETRY_CHANGE_COMMITTED_EVENT, type AreaRemovalRequest } from "../components/hierarchy/geometryChange/geometryChangeBridge";
 import { useCommittedGraphicUndo } from "./useCommittedGraphicUndo";
 import { GraphicalPlanCreateDialog } from "./GraphicalPlanCreateDialog";
 import {
