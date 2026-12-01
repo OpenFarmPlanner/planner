@@ -7,6 +7,7 @@ from uuid import UUID, uuid4
 from django.test import SimpleTestCase
 
 from crops.models import CropSpecies
+from farm.history.project_restore import apply_project_state, capture_project_state
 from farm.models import (
     BatchOperation,
     Bed,
@@ -219,6 +220,30 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
         self.assertEqual(saved.status_code, 200, saved.data)
         self.assertEqual(saved.json()['individual_positions'], plan['individual_positions'])
         self.assertEqual(saved.data['notes'], 'A note about the same plants')
+
+    def test_project_restore_keeps_locks_only_for_stems_that_remain_placed(self):
+        plan = self.create_plan(individual_count=4).json()
+        snapshot = capture_project_state(self.project)
+        url = f"{URL}{plan['id']}/individual-placement/"
+        appended = self.client.patch(url, {
+            'individual_positions': [*plan['individual_positions'], {'x_m': 6, 'y_m': 4}],
+            'placement_updated_at': plan['updated_at'],
+        }, format='json')
+        self.assertEqual(appended.status_code, 200, appended.data)
+        first, _, last = appended.json()['individual_positions']
+        layouts_url = f'/openfarmplanner/api/locations/{self.location.pk}/layouts/'
+        lock_url = layouts_url.replace('layouts/', 'position-locks/')
+        for stem in (first, last):
+            locked = self.client.patch(lock_url, {
+                'target': f"plant:{stem['id']}", 'plan_id': plan['id'], 'locked': True,
+            }, format='json')
+            self.assertEqual(locked.status_code, 200, locked.data)
+        apply_project_state(self.project, snapshot, capture_project_state(self.project))
+        restored = self.client.get(f"{URL}{plan['id']}/").json()
+        self.assertEqual(restored['individual_positions'], plan['individual_positions'])
+        self.assertEqual(
+            self.client.get(layouts_url).data['position_locks'], [f"plant:{first['id']}"],
+        )
 
     def test_graphic_atomically_groups_distinct_parents_and_replays_without_duplicates(self):
         data = {

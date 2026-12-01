@@ -23,6 +23,7 @@ from farm.models import (
     CropSupplierData,
     CropTaskTemplate,
     EntityRevision,
+    GraphicPositionLock,
     MediaFile,
     ParcelRotationGroup,
     ParcelRotationMember,
@@ -36,6 +37,7 @@ from farm.models import (
 )
 from farm.services.crop_inheritance import lock_crop_project
 from farm.services.crop_media import reconcile_media_orphans
+from farm.services.graphic_position_locks import prune_unplaced_position_locks
 from farm.services.growing_area_geometry import (
     GeometryHistoryConflict,
     reconcile_project_geometry,
@@ -504,6 +506,8 @@ def _validate_collected(project: Project, collector: Collector) -> None:
     for model, objects in collected:
         if model._meta.model_name == "croptimingwindow":
             continue
+        if model is GraphicPositionLock and _scoped_position_locks(objects, project.pk):
+            continue
         if removable_with_area(model, objects, project.pk):
             continue
         if model not in _MODELS.values() or any(obj.project_id != project.pk for obj in objects):
@@ -514,6 +518,14 @@ def _validate_collected(project: Project, collector: Collector) -> None:
                 type(obj) not in _MODELS.values() or obj.project_id != project.pk for obj in objects
             ):
                 raise ProjectRestoreConflict("external dependent data")
+
+
+def _scoped_position_locks(objects, project_id: int) -> bool:
+    # Preferences follow deletions in the restored project and are kept
+    # outside the checkpoint's cultivation and geometry history.
+    if isinstance(objects, models.QuerySet):
+        return not objects.exclude(location__project_id=project_id).exists()
+    return all(lock.location.project_id == project_id for lock in objects)
 
 
 def _validated_target(
@@ -562,6 +574,7 @@ def apply_project_state(
         reconcile_project_geometry(project)
     except GeometryHistoryConflict as exc:
         raise ProjectRestoreConflict("restore would rewrite dated geometry history") from exc
+    prune_unplaced_position_locks(project.pk)
     reconcile_media_orphans(project.pk)
 
 

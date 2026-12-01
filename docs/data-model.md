@@ -235,6 +235,7 @@ erDiagram
   offsets. Reassigning an area to another location requires unlocking its
   descendants first. A deleted parcel, bed, or planting plan loses its locks.
   Removing a crop layout clears its lock so a later placement starts unlocked.
+  Project restore keeps the locks for placements that survive the restore.
   For local acceptance, `seed_graphical_layout_acceptance --username USER
   --database-name LOCAL_DATABASE` previews an isolated project with three plots
   and long bed names (from `backend/` via `pdm run python manage.py`). After

@@ -139,6 +139,32 @@ def _placed_target_owner(location, data):
     return {'plan_id': plan_id} if any(stem['id'] == key for stem in positions or []) else None
 
 
+def _lock_matches_current_placement(lock):
+    if lock.field_id:
+        return lock.field.location_id == lock.location_id
+    if lock.bed_id:
+        return lock.bed.field.location_id == lock.location_id
+    plan = lock.plan
+    location = plan.growing_area_location
+    if not location or location.pk != lock.location_id:
+        return False
+    kind, key = lock.target.split(':')
+    if kind == 'layout':
+        return bool(plan.layout)
+    return any(stem['id'] == key for stem in plan.individual_positions)
+
+
+def prune_unplaced_position_locks(project_id):
+    """Keep preferences only for surviving placements after a project restore."""
+    locks = GraphicPositionLock.objects.filter(location__project_id=project_id)
+    scoped = locks.select_related(
+        'field', 'bed__field', 'plan__site', 'plan__parcel__location', 'plan__bed__field__location',
+    )
+    stale = [lock.pk for lock in scoped.iterator() if not _lock_matches_current_placement(lock)]
+    if stale:
+        locks.filter(pk__in=stale).delete()
+
+
 @transaction.atomic
 def set_graphic_position_lock(location, data):
     lock_crop_layout_project(location.project_id)
