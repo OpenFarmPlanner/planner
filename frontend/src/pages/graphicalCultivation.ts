@@ -9,6 +9,11 @@ export type CropDateRange = { kind: 'range'; start: string; end: string };
 export type CropDateSelection = { kind: 'today' | 'season' } | { kind: 'date'; date: string } | CropDateRange;
 export type CropReference = { kind: 'season' } | { kind: 'date'; date: string; today: boolean } | CropDateRange;
 
+export function cropReferenceDate(reference: CropReference): string | null {
+  if (reference.kind === 'date') return reference.date;
+  return reference.kind === 'range' && reference.start === reference.end ? reference.start : null;
+}
+
 export function readCropDateSelection(value: unknown): CropDateSelection | null {
   if (!value || typeof value !== 'object' || !('kind' in value)) return null;
   if (value.kind === 'today' || value.kind === 'season') return { kind: value.kind };
@@ -155,8 +160,7 @@ export function projectBedCultivation(
   reference: CropReference,
   season: SeasonBounds,
 ): BedCultivationEntry[] {
-  const date = reference.kind === 'date' ? reference.date
-    : reference.kind === 'range' && reference.start === reference.end ? reference.start : null;
+  const date = cropReferenceDate(reference);
   const range = reference.kind === 'range' ? { start_date: reference.start, end_date: reference.end }
     : date ? { start_date: date, end_date: date } : season;
   return plans.flatMap<BedCultivationEntry>(plan => {

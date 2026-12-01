@@ -16,7 +16,7 @@ const shapes = (page: Page, prefix: string) => page.evaluate(start => {
   return (stage?.find('Rect, Line') ?? [])
     .filter(node => String(node.getAttr('data-testid') ?? '').startsWith(start))
     .map(node => ({ id: String(node.getAttr('data-testid')), kind: node.getAttr('data-layout-kind'),
-      urgency: node.getAttr('data-task-urgency'), ...node.getClientRect() }));
+      urgency: node.getAttr('data-task-urgency'), fill: node.getAttr('fill'), ...node.getClientRect() }));
 }, prefix);
 
 async function whileTasksRefresh(page: Page, check: () => Promise<void>) {
@@ -202,6 +202,15 @@ test('asks which succession layout to inspect and deletes only the selected plan
   const date = page.getByTestId('graphical-crop-date');
   await date.click();
   const dateDialog = page.getByRole('dialog', { name: 'Stichtag für Kulturen' });
+  await dateDialog.getByRole('button', { name: 'Stichtag', exact: true }).click();
+  await dateDialog.getByLabel('Stichtag', { exact: true }).fill(`${year}-02-10`);
+  const firstLayoutFill = async () => (await shapes(page, `crop-layout-region-${first.id}`))[0]?.fill;
+  await expect.poll(firstLayoutFill).toBeTruthy();
+  const dateFill = await firstLayoutFill();
+  await dateDialog.getByRole('button', { name: 'Zeitraum', exact: true }).click();
+  await expect(dateDialog.getByLabel('Von', { exact: true })).toHaveValue(`${year}-02-10`);
+  await expect(dateDialog.getByLabel('Bis', { exact: true })).toHaveValue(`${year}-02-10`);
+  await expect.poll(firstLayoutFill).toBe(dateFill);
   await dateDialog.getByRole('button', { name: 'Ganze Saison' }).click();
   await expect(date).toHaveAccessibleName('Stichtag für Kulturen · Ganze Saison');
   await expect.poll(async () => (await shapes(page, 'crop-layout-region-')).length).toBe(2);

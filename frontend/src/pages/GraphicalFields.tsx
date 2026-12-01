@@ -81,8 +81,8 @@ import { GraphicalFreeRectangles } from "./GraphicalFreeAreas";
 import { GraphicalDisplayLegend } from "./GraphicalDisplayLegend";
 import { GraphicalBedLabels } from "./GraphicalBedLabels";
 import {
-  bedCropDisplayName, bedCropPhaseLabel, includesCrops, includesTasks, indexBedCultivations, projectBedCultivation, usesCropTime,
-  type BedCultivationEntry,
+  bedCropDisplayName, bedCropPhaseLabel, cropReferenceDate, includesCrops, includesTasks,
+  indexBedCultivations, projectBedCultivation, usesCropTime, type BedCultivationEntry,
 } from "./graphicalCultivation";
 import { graphicalBedCropFill, graphicalCropPhaseColor, graphicalGeometryOutline } from './graphicalDisplayStyle';
 import { GraphicalCanvasTools } from "./GraphicalCanvasTools";
@@ -2907,7 +2907,7 @@ export default function GraphicalFields({
             else addStemAt(start, bypass);
           };
           const taskTargetsOnly = displayMode === 'tasks' && !locationIsEditable;
-          const cropTimeRange = !taskTargetsOnly && cropReference != null && cropReference.kind !== 'date';
+          const cropTimeRange = !taskTargetsOnly && cropReference != null && cropReferenceDate(cropReference) === null;
           const renderedPlantPlans = [...plansByParent].flatMap(([key, plans]) => {
             const area = areaObjects.get(key);
             if (!area?.rect || !parcelMeters(area.metrics)) return [];
