@@ -255,6 +255,9 @@
       "handles": "Drag the handles on the corners and edges, or enter the measurements."
     },
     "cropLayout": {
+      "spacingInMetres": "{{name}} (m)",
+      "addShort": "Plants",
+      "spacing": "Spacing",
       "editAction": "Edit planting layout",
       "editPlan": "Edit planting plan",
       "zoomToCrop": "Zoom to crop",

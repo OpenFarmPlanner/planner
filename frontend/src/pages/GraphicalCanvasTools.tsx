@@ -104,7 +104,7 @@ export function GraphicalCanvasTools({
     active: selectionBox.active, action: selectionBox.toggle,
   });
   if (individualPlants) additional.push({
-    label: t(individualPlants.add ? 'individualPlants.addPlants' : 'individualPlants.title'),
+    label: t(individualPlants.add ? 'individualPlants.addTitle' : 'individualPlants.title'),
     icon: <ParkOutlinedIcon fontSize="small" />, active: individualPlants.active, opensPanel: true,
     action: individualPlants.add ?? individualPlants.toggle,
   });

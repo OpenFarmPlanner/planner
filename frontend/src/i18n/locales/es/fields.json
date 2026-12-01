@@ -265,6 +265,9 @@
       "handles": "Arrastra los tiradores de las esquinas y los bordes, o introduce las medidas."
     },
     "cropLayout": {
+      "spacingInMetres": "{{name}} (m)",
+      "addShort": "Plantas",
+      "spacing": "Distancias",
       "editAction": "Editar la disposición de la plantación",
       "editPlan": "Editar el plan de cultivo",
       "zoomToCrop": "Acercar al cultivo",

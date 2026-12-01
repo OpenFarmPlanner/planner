@@ -265,6 +265,9 @@
       "handles": "Arraste as pegas nos cantos e nas arestas ou introduza as medidas."
     },
     "cropLayout": {
+      "spacingInMetres": "{{name}} (m)",
+      "addShort": "Plantas",
+      "spacing": "Espaçamentos",
       "editAction": "Editar a disposição da plantação",
       "editPlan": "Editar o plano de cultivo",
       "zoomToCrop": "Aproximar a cultura",

@@ -69,6 +69,7 @@ interface MobilePlanFormDialogProps {
   errorAction?: ReactNode;
   cropOptions: SearchableSelectOption[];
   bedOptions: { value: string | number; label: string }[];
+  hideBed?: boolean;
   cultivationTypeOptions: CultivationTypeSelectOption[];
   numberLocale: string;
   /** Shown under the planting-date field to signal the active season's range. */
@@ -89,8 +90,9 @@ interface MobilePlanFormDialogProps {
   onLinkedFieldEdited: (field: "area_m2" | "plants_count") => void;
   /** The plan has explicit rows: they decide the count, so area and count are not linked. */
   plantsFromRows?: boolean;
-  /** Extra placement choice shown below the quantities, e.g. rows in a measured bed (#1582). */
+  /** Placement choice shown after the crop, before inputs that depend on the representation. */
   placement?: ReactNode;
+  draftActions?: ReactNode;
   /**
    * The area the placement occupies, in m². When set, the placement decides area
    * and count: their inputs are left out and this area feeds the capacity check.
@@ -121,6 +123,7 @@ export function MobilePlanFormDialog({
   errorAction,
   cropOptions,
   bedOptions,
+  hideBed = false,
   cultivationTypeOptions,
   numberLocale,
   plantingDateHelperText,
@@ -131,6 +134,7 @@ export function MobilePlanFormDialog({
   onLinkedFieldEdited,
   plantsFromRows = false,
   placement,
+  draftActions,
   placementAreaSqm = null,
   rotation,
   onClose,
@@ -261,7 +265,8 @@ export function MobilePlanFormDialog({
               ))}
             </Select>
           </FormControl>
-          <FormControl sx={wideSingleColumnFieldSx}>
+          {placement}
+          {!hideBed && <FormControl sx={wideSingleColumnFieldSx}>
             <InputLabel>{t("plantingPlans:columns.bed")}</InputLabel>
             <Select
               fullWidth
@@ -293,7 +298,7 @@ export function MobilePlanFormDialog({
                   : t("plantingPlans:rotation.suggestions.show")}
               </Link>
             ) : null}
-          </FormControl>
+          </FormControl>}
           <FormControl sx={smallStackedFieldSx}>
             <InputLabel>{t("plantingPlans:columns.cultivationType")}</InputLabel>
             <Select
@@ -486,7 +491,6 @@ export function MobilePlanFormDialog({
             />
             </>}
           </Box>
-          {placement}
           <HarvestOverlapAlert overlaps={harvestOverlapCheck.data?.harvest_overlaps} />
           <GerminationInfo
             germination_findings={timingWindowCheck.data?.germination_findings}
@@ -526,6 +530,7 @@ export function MobilePlanFormDialog({
         </Box>
       </DialogContent>
       <DialogActions>
+        {draftActions}
         <Button onClick={onClose}>{t("common:actions.cancel")}</Button>
         <Button onClick={onSubmit} disabled={submitting || submitDisabled} variant="contained">
           {submitLabel ?? (isEdit ? t("common:actions.save") : t("common:actions.add"))}

@@ -26,7 +26,8 @@ from farm.services.plant_count import (
 )
 from farm.services.plant_layouts import layout_inside
 
-LAYOUT_FIELDS = ('layout', 'area_usage_sqm', 'row_count', 'row_length_m')
+SPACING_FIELDS = ('in_row_spacing_m', 'row_spacing_m')
+LAYOUT_FIELDS = ('layout', 'area_usage_sqm', 'row_count', 'row_length_m', *SPACING_FIELDS)
 
 
 class CropLayoutUndoConflict(APIException):
@@ -98,9 +99,10 @@ def undo_crop_layout(project: Project, batch: BatchOperation, *, actor_label: st
         raise CropLayoutUndoConflict()
 
     restored = copy(plan)
-    for field in LAYOUT_FIELDS:
+    fields = [field for field in LAYOUT_FIELDS if field in before]
+    for field in fields:
         value = before[field]
-        if field in {'area_usage_sqm', 'row_length_m'} and value is not None:
+        if field in {'area_usage_sqm', 'row_length_m', *SPACING_FIELDS} and value is not None:
             value = Decimal(value)
         setattr(restored, field, value)
     if not restored.crop_id or restored.crop.deleted_at is not None:
@@ -118,7 +120,7 @@ def undo_crop_layout(project: Project, batch: BatchOperation, *, actor_label: st
         },
     )
     previous = _serialize_instance(plan)
-    restored.save(update_fields=[*LAYOUT_FIELDS, 'updated_at'])
+    restored.save(update_fields=[*fields, 'updated_at'])
     snapshot = _serialize_instance(restored)
     record_entity_revision(
         project=project, entity_type='planting_plan', object_id=plan.pk,

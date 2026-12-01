@@ -271,6 +271,8 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
   }, [selectLocation, showGraphicalView]);
   const finishIndividualCreationRequest = useCallback(() => setIndividualCreationTarget(null), []);
   const onAddIndividualPlants = activeProjectMembership && activeSeason ? openIndividualCreation : undefined;
+  const [cropCreationLocation, setCropCreationLocation] = useState<number | null>(null);
+  const finishCropCreationRequest = useCallback(() => setCropCreationLocation(null), []);
   const saveLocationPathSpacing = useCallback(async (id: number, spacing: LocationPathSpacing): Promise<void> => {
     const { data } = await locationAPI.updatePathSpacing(id, spacing);
     setLocations(current => current.map(item => item.id === id
@@ -554,9 +556,9 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
         onClick={toggleGraphicEditing}
       />}
       {/* Edit graphic changes the physical areas only; plant creation and the crop date return after it (#1777). */}
-      {!compactWorkspace && !graphicEditing && !cropDraftActive && onAddIndividualPlants && selectedLocation.id !== undefined && <ResponsiveToolbarAction
-        label={t('fields:individualPlants.addPlants')}
-        visibleLabel={t('fields:individualPlants.addPlantsShort')}
+      {!compactWorkspace && !graphicEditing && !cropDraftActive && activeProjectMembership && activeSeason && selectedLocation.id !== undefined && <ResponsiveToolbarAction
+        label={t('fields:individualPlants.addTitle')}
+        visibleLabel={t('fields:graphical.cropLayout.addShort')}
         labelQuery={WORKSPACE_TOOLBAR_LABEL_QUERY}
         labelBreakpoint={ACTION_LABEL_BREAKPOINT}
         icon={<ParkOutlinedIcon fontSize="small" />}
@@ -564,7 +566,7 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
         color="success"
         onClick={() => {
           setIsEditingGraphic(false);
-          onAddIndividualPlants({ locationId: selectedLocation.id!, parent: { kind: 'location', id: selectedLocation.id! }, free: true });
+          setCropCreationLocation(selectedLocation.id!);
         }}
       />}
       {activeProjectMembership && (
@@ -734,6 +736,8 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
               planId: requestedCropLayoutPlan, locationId: requestedPlanLocation, requestKey: location.key,
             } : undefined}
             individualCreationTarget={individualCreationTarget}
+            cropCreationLocation={cropCreationLocation}
+            onCropCreationHandled={finishCropCreationRequest}
             individualPlantsInWorkspaceToolbar={!compactWorkspace}
             onIndividualCreationHandled={finishIndividualCreationRequest}
             onOpenDetails={openGraphicalDetails}

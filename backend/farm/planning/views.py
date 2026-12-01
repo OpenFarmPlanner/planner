@@ -44,7 +44,7 @@ from farm.models import (
     Season,
     Task,
 )
-from farm.planning.crop_layout_writes import LAYOUT_FIELDS, commit_crop_layout
+from farm.planning.crop_layout_writes import LAYOUT_FIELDS, SPACING_FIELDS, commit_crop_layout
 from farm.planning.individual_graphic_writes import (
     GraphicMoveRequestSerializer,
     GraphicPlacementRequestSerializer,
@@ -689,8 +689,9 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
             )
         if plan.bed_id:
             plan.bed = Bed.objects.select_for_update().get(pk=plan.bed_id)
+        spacing = {name: data[name] for name in SPACING_FIELDS if name in data}
         serializer = self.get_serializer(
-            plan, data={'layout': request.data['layout']}, partial=True,
+            plan, data={'layout': request.data['layout'], **spacing}, partial=True,
         )
         season_id = resolve_season_id_from_request(request)
         if not serializer.get_layout_location_id(plan) or plan.season_id != season_id:
@@ -716,7 +717,7 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
             setattr(proposed, name, value)
         before = serializer.crop_layout_allocation(plan)
         after = serializer.crop_layout_allocation(proposed)
-        if before != after and (
+        if (before != after or values.keys() & spacing.keys()) and (
             any(getattr(plan, field) is not None for field in plan.ACTUAL_DATE_FIELDS)
             or plan.harvest_occurrence_actuals
             or plan.harvest_allocations.exists()

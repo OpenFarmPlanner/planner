@@ -89,13 +89,22 @@ export const individualPlantsPanel = (page: Page) => page.getByRole('region', {
   name: /^(Pflanzen hinzufügen|Positionen bearbeiten)$/,
 });
 
+export async function continueIndividualPlacement(page: Page, crop: string) {
+  const dialog = page.getByRole('dialog', { name: 'Pflanzen hinzufügen', exact: true });
+  await dialog.getByRole('combobox').first().click();
+  await page.getByRole('option', { name: crop, exact: true }).click();
+  await dialog.getByRole('radio', { name: 'Einzelpflanzen', exact: true }).check();
+  await dialog.getByRole('button', { name: 'Weiter zum Platzieren' }).click();
+  await expect(individualPlantsPanel(page)).toBeVisible();
+}
+
 /** Starts adding plants from the workspace toolbar on wide layouts, otherwise from the canvas tools. */
-export async function openAddIndividualPlants(page: Page, input: 'mouse' | 'touch' = 'mouse') {
-  const workspaceAction = page.getByRole('button', { name: 'Einzelpflanzen hinzufügen', exact: true })
+export async function openAddIndividualPlants(page: Page, crop: string, input: 'mouse' | 'touch' = 'mouse') {
+  const workspaceAction = page.getByRole('button', { name: 'Pflanzen hinzufügen', exact: true })
     .and(page.locator(':not([data-testid="graphical-canvas-tools"] *)'));
   if (await workspaceAction.first().isVisible()) await workspaceAction.first()[input === 'touch' ? 'tap' : 'click']();
-  else await activateCanvasTool(page, 'Einzelpflanzen hinzufügen', input);
-  await expect(individualPlantsPanel(page)).toBeVisible();
+  else await activateCanvasTool(page, 'Pflanzen hinzufügen', input);
+  await continueIndividualPlacement(page, crop);
 }
 
 export async function activateCanvasTool(page: Page, name: string, input: 'mouse' | 'touch' = 'mouse') {

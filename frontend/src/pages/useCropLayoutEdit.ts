@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { plantingPlanAPI } from '../api/api';
 import { extractApiErrorMessage } from '../api/errors';
-import type { CropLayoutPlacementPreview, PlantLayout, PlantingPlan } from '../api/types';
+import type { CropLayoutPlacementPreview, CropLayoutSpacingInput, PlantLayout, PlantingPlan } from '../api/types';
 import { formatCropDisplayName } from '../crops/cropDisplay';
 import { proposeCropLayout } from '../planting-plans/cropLayoutPlacement';
 import { useTranslation } from '../i18n';
@@ -20,6 +20,8 @@ interface CropLayoutDimensions {
 
 export interface CropLayoutValues extends CropLayoutDimensions {
   direction?: RowDirection;
+  inRowSpacingM?: number | null;
+  rowSpacingM?: number | null;
 }
 
 export interface CropLayoutEdit {
@@ -41,6 +43,7 @@ const TOLERANCE_M = 0.005;
 
 const sameValues = (a: CropLayoutValues, b: CropLayoutValues) => (
   a.xM === b.xM && a.yM === b.yM && a.widthM === b.widthM && a.lengthM === b.lengthM && a.direction === b.direction
+  && a.inRowSpacingM === b.inRowSpacingM && a.rowSpacingM === b.rowSpacingM
 );
 
 export const cropLayoutChanged = (edit: CropLayoutEdit) => !sameValues(edit.values, edit.original);
@@ -55,7 +58,7 @@ export function cropLayoutRect(values: CropLayoutValues) {
 /** The generated rows of a rows layout at the edited size, or null for an area layout. */
 export function cropLayoutRows(edit: CropLayoutEdit) {
   const rect = cropLayoutRect(edit.values);
-  const spacing = edit.plan.layout_spacing;
+  const spacing = cropLayoutSpacing(edit.values);
   if (edit.plan.layout?.kind !== 'rows' || !rect || !spacing) return null;
   const margin = edit.plan.layout.margin_m;
   return generateRows({
@@ -63,6 +66,10 @@ export function cropLayoutRows(edit: CropLayoutEdit) {
     inRowSpacingM: spacing.in_row_m, rowSpacingM: spacing.row_m,
     marginM: margin === null || margin === undefined ? null : Number(margin),
   });
+}
+
+export function cropLayoutSpacing({ inRowSpacingM, rowSpacingM }: CropLayoutValues) {
+  return inRowSpacingM && rowSpacingM ? { in_row_m: inRowSpacingM, row_m: rowSpacingM } : null;
 }
 
 /**
@@ -94,7 +101,11 @@ export function useCropLayoutEdit() {
     const rect = layoutRect(plan.layout);
     const original: CropLayoutValues = {
       xM: rect.x, yM: rect.y, widthM: rect.width, lengthM: rect.height,
-      ...(plan.layout.kind === 'rows' && { direction: plan.layout.direction ?? 'along_length' }),
+      ...(plan.layout.kind === 'rows' && {
+        direction: plan.layout.direction ?? 'along_length',
+        inRowSpacingM: plan.layout_spacing?.in_row_m ?? null,
+        rowSpacingM: plan.layout_spacing?.row_m ?? null,
+      }),
     };
     typing.current = false;
     setError(null);
@@ -159,6 +170,7 @@ export function useCropLayoutEdit() {
     if (rect.x + rect.width > edit.bed.widthM + TOLERANCE_M || rect.y + rect.height > edit.bed.lengthM + TOLERANCE_M) {
       return t('fields:graphical.cropLayout.outside');
     }
+    if (edit.values.direction && !cropLayoutSpacing(edit.values)) return t('plantingPlans:placement.needsSpacing');
     const rows = cropLayoutRows(edit);
     return rows && !rows.rowCount ? t('plantingPlans:placement.noFit') : null;
   })();
@@ -166,11 +178,15 @@ export function useCropLayoutEdit() {
   const write = async (layout: PlantLayout, confirm: boolean, onSaved: SavedCropLayout) => {
     if (!edit?.plan.updated_at || saving) return;
     const { id, updated_at } = edit.plan;
+    const spacing: CropLayoutSpacingInput = {};
+    const { inRowSpacingM, rowSpacingM } = edit.values;
+    if (inRowSpacingM && inRowSpacingM !== edit.original.inRowSpacingM) spacing.in_row_spacing_m = inRowSpacingM;
+    if (rowSpacingM && rowSpacingM !== edit.original.rowSpacingM) spacing.row_spacing_m = rowSpacingM;
     setSaving(true);
     setError(null);
     try {
       const preview = confirm && confirmation
-        ? confirmation : (await plantingPlanAPI.previewCropLayoutPlacement(id, layout, updated_at)).data;
+        ? confirmation : (await plantingPlanAPI.previewCropLayoutPlacement(id, layout, updated_at, spacing)).data;
       const { before, after } = preview;
       const changed = before.area_sqm !== after.area_sqm || before.row_count !== after.row_count
         || before.row_metres !== after.row_metres || before.plants !== after.plants;
@@ -179,7 +195,7 @@ export function useCropLayoutEdit() {
         return;
       }
       setConfirmation(null);
-      const result = await plantingPlanAPI.saveCropLayoutPlacement(id, layout, updated_at, after);
+      const result = await plantingPlanAPI.saveCropLayoutPlacement(id, layout, updated_at, after, spacing);
       close();
       onSaved(result.data.undo_batch_id, t('fields:graphical.cropLayout.saved', { name: edit.name }));
     } catch (failure) {

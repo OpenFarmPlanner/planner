@@ -243,6 +243,12 @@ test('adds a planting plan as rows over the whole bed from its Graphic menu', as
   await dialog.getByRole('textbox', { name: /Fläche/ }).first().fill('abc');
   await dialog.getByRole('radio', { name: 'Reihen' }).check();
   await expect(dialog.getByTestId('plan-rows-preview')).toHaveText('4 Reihen à 3 m · 300 Pflanzen');
+  const rowSpacing = dialog.getByRole('textbox', { name: 'Reihenabstand (m)' });
+  await expect(rowSpacing).toHaveValue('0,25');
+  await rowSpacing.fill('0,4');
+  await expect(dialog.getByTestId('plan-rows-preview')).toHaveText('3 Reihen à 3 m · 225 Pflanzen');
+  await dialog.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect(dialog.getByTestId('plan-rows-preview')).toHaveText('4 Reihen à 3 m · 300 Pflanzen');
   const direction = dialog.getByLabel('Reihenrichtung');
   await expect(direction).toHaveValue('along_length');
   await direction.selectOption('across_width');
@@ -325,6 +331,15 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   await editLayout.click();
   await expect(toolbar.getByRole('textbox', { name: 'Länge (m)' })).toHaveValue('3');
   await expect(toolbar.getByRole('button', { name: 'Speichern' })).toBeDisabled();
+  await toolbar.getByRole('button', { name: 'Abstände' }).click();
+  const spacing = page.getByRole('dialog', { name: 'Abstände' });
+  const betweenRows = spacing.getByRole('textbox', { name: 'Reihenabstand (m)' });
+  await expect(betweenRows).toHaveValue('0,25');
+  await betweenRows.fill('0,4');
+  await betweenRows.press('Escape');
+  await expect(toolbar.getByTestId('crop-layout-rows')).toHaveText('3 Reihen à 3 m · 225 Pflanzen');
+  await toolbar.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect(toolbar.getByTestId('crop-layout-rows')).toHaveText('4 Reihen à 3 m · 300 Pflanzen');
   await toolbar.getByRole('textbox', { name: 'Länge (m)' }).fill('1,5');
   await expect(toolbar.getByTestId('crop-layout-rows')).toHaveText('4 Reihen à 1,48 m · 148 Pflanzen');
   await expect(page.getByTestId('graphical-object-preview')).toHaveCount(0);
