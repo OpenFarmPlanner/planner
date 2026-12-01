@@ -7,7 +7,8 @@ interface AggregatedStem {
 }
 
 /** Fewer stems of a plan are always drawn one by one. */
-const AGGREGATE_MIN_STEMS = 12;
+export const AGGREGATE_MIN_STEMS = 12;
+export const AGGREGATE_MIN_TASK_STEMS = 2;
 /** Mean screen distance between a plan's stems below which they are drawn as one count. */
 const AGGREGATE_MAX_SPACING_PX = 6;
 

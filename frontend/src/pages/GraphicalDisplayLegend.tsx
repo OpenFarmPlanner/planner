@@ -21,6 +21,7 @@ interface Props {
   geometryOutlines: ReadonlySet<OutlineKind>;
   hasStems: boolean;
   hasCanopies: boolean;
+  hasStemGroups?: boolean;
   hasCropLayouts?: boolean;
   canvasHint?: ReactNode;
   /** Edit graphic shows only the physical growing areas. */
@@ -44,7 +45,7 @@ const legendList = { p: 0, m: 0, listStyle: 'none' };
 
 export function GraphicalDisplayLegend({
   mode, compact, hasBoundary, hasBeds, freeSite, freeParcel, geometryOutlines, hasStems, hasCanopies, canvasHint, boundaryWarning, scaleIndicator,
-  geometryOnly = false, hasCropLayouts = false,
+  geometryOnly = false, hasCropLayouts = false, hasStemGroups = false,
 }: Props) {
   const { t } = useTranslation(['fields', 'dashboard', 'hierarchy', 'help']);
   const theme = useTheme();
@@ -171,6 +172,12 @@ export function GraphicalDisplayLegend({
                 <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: plantColors.stem }} />
               </Box>}>
                 {t(hasCanopies ? 'help:pages.graphical.symbols.individualPlant' : 'graphical.display.legendStem')}
+              </LegendItem>}
+              {!geometryOnly && hasStemGroups && <LegendItem marker={<Box sx={{ width: 23, height: 23, borderRadius: '50%',
+                display: 'grid', placeItems: 'center', bgcolor: plantColors.stem, color: 'common.white', fontSize: 10 }}>
+                {mode === 'tasks' ? '!' : '12'}
+              </Box>}>
+                {t(mode === 'tasks' ? 'graphical.display.legendTaskGroup' : 'graphical.display.legendStemGroup')}
               </LegendItem>}
             </Stack>
           </Stack>

@@ -69,6 +69,8 @@
       "legendLayoutTasks": "Superficie de cultivo colocada con la urgencia de sus tareas.",
       "legendLayoutCrop": "Superficie de cultivo colocada con el color del cultivo.",
       "legendStem": "El punto marca el tallo.",
+      "legendStemGroup": "Número de plantas del grupo",
+      "legendTaskGroup": "Tareas pendientes del grupo de plantas",
       "legendStemTasks": "En las plantas individuales, el símbolo indica la urgencia de la tarea del plan.",
       "legendCropGrowth": "Crecimiento u ocupación previstos",
       "legendCropMixed": "Planes mixtos o inciertos",

@@ -12,7 +12,7 @@ import { graphicalPlantColors } from './graphicalDisplayStyle';
 import { FIELD_WORLD_PX_PER_METER } from './graphicalFieldsGeometry';
 import { hasShift } from './graphicalAreaDrag';
 import { canvasToStem, stemToCanvas, type PlacementDimensions } from './individualPlantGeometry';
-import { aggregateDenseStems, aggregateZoomTarget } from './individualPlantAggregation';
+import { AGGREGATE_MIN_TASK_STEMS, aggregateDenseStems, aggregateZoomTarget } from './individualPlantAggregation';
 import type { GraphicalRotation, Position, Rect as CanvasRect } from './graphicalLayoutUtils';
 import type { PlantSnapResult } from './individualPlantSnapping';
 
@@ -96,7 +96,7 @@ export function GraphicalIndividualPlantsLayer({
   // Browsing keeps dense patterns condensed even when the map is magnified.
   const aggregates = aggregateDenseStems(stems, stem => stemToCanvas(stem, field, surface, rotation),
     detail ? zoom : Math.min(zoom, 1), planId => planId === draftPlanId || canopyPlans.has(planId),
-    { preserveSelection: detail, ...(mode === 'tasks' && { minimum: 2, maximumSpacing: Infinity }) });
+    { preserveSelection: detail, ...(mode === 'tasks' && { minimum: AGGREGATE_MIN_TASK_STEMS, maximumSpacing: Infinity }) });
   const shownTaskBadges = new Set<number>();
 
   return (

@@ -68,6 +68,7 @@ import { GraphicalArrangeMenu } from "./GraphicalArrangeMenu";
 import type { ArrangeMoves, ArrangeRect } from "./graphicalArrangement";
 import SpaceDashboardOutlinedIcon from "@mui/icons-material/SpaceDashboardOutlined";
 import { cropLayoutRect, cropLayoutSpacing, useCropLayoutEdit } from "./useCropLayoutEdit";
+import { AGGREGATE_MIN_STEMS, AGGREGATE_MIN_TASK_STEMS } from "./individualPlantAggregation";
 import { canModifyCropLayout, canPlaceCropLayout, type EditableCropLayoutPlan } from '../planting-plans/cropLayoutPlacement';
 import { CropLayoutRemovalDialog } from '../planting-plans/CropLayoutRemovalDialog';
 import {
@@ -2905,14 +2906,20 @@ export default function GraphicalFields({
               y: start.y + direction.y * FIELD_WORLD_PX_PER_METER / 2 }, bypass);
             else addStemAt(start, bypass);
           };
+          const taskTargetsOnly = displayMode === 'tasks' && !locationIsEditable;
           const renderedPlantPlans = [...plansByParent].flatMap(([key, plans]) => {
             const area = areaObjects.get(key);
             if (!area?.rect || !parcelMeters(area.metrics)) return [];
-            return plans.filter(({ plan }) => plan.id !== stemDraft?.planId && plan.individual_positions?.length);
+            return plans.filter(({ plan }) => plan.id !== stemDraft?.planId && plan.individual_positions?.length
+              && (!taskTargetsOnly || (typeof plan.id === 'number' && plantTaskSummaries.get(plan.id)?.outstanding)));
           });
           const hasDraftStems = Boolean(stemDraft?.stems.length);
           const hasCanopies = (hasDraftStems && Number(stemDraft?.canopy ?? 0) > 0)
             || renderedPlantPlans.some(({ plan }) => Number(plan.estimated_canopy_diameter_m ?? 0) > 0);
+          const hasPotentialStemGroups = renderedPlantPlans.some(({ plan }) => (
+            Number(plan.estimated_canopy_diameter_m ?? 0) <= 0
+            && (plan.individual_positions?.length ?? 0) >= (displayMode === 'tasks' ? AGGREGATE_MIN_TASK_STEMS : AGGREGATE_MIN_STEMS)
+          ));
           const overview = fitCanvas(contentBounds);
           const viewport = readViewport(viewportByLocation[locationId], overview);
           const zoomLimits = getZoomLimits(overview.scale, zoomCeiling, viewport.scale);
@@ -3600,7 +3607,8 @@ export default function GraphicalFields({
                     geometryOutlines={new Set([...parcelWarnings.values(), ...bedWarnings.values()])}
                     hasStems={hasDraftStems || renderedPlantPlans.length > 0}
                     hasCanopies={hasCanopies}
-                    hasCropLayouts={cropLayoutsByBed.size > 0}
+                    hasStemGroups={hasPotentialStemGroups}
+                    hasCropLayouts={[...cropLayoutsByBed.values()].some(entries => entries.length > 0)}
                     scaleIndicator={<GraphicalScaleIndicator scale={viewport.scale} compact={stageWidth < 600}
                       measured={hasMetricGeometry} approximate={hasApproximateGeometry} />}
                     canvasHint={!optionalPlanningHint.show && device && !objects.selection && (device === 'touch' ? showTouchContextMenuHint : showContextMenuHint) && (

@@ -69,6 +69,8 @@
       "legendLayoutTasks": "Platzierte Pflanzfläche mit der Dringlichkeit ihrer Aufgaben.",
       "legendLayoutCrop": "Platzierte Pflanzfläche mit Kulturfarbe.",
       "legendStem": "Der Punkt markiert den Stängel.",
+      "legendStemGroup": "Anzahl der Pflanzen in der Gruppe",
+      "legendTaskGroup": "Offene Aufgaben für die Pflanzengruppe",
       "legendStemTasks": "Bei Einzelpflanzen zeigt das Symbol die Dringlichkeit der Planaufgabe.",
       "legendCropGrowth": "Voraussichtliches Wachstum oder Belegung",
       "legendCropMixed": "Gemischte oder unklare Anbaupläne",

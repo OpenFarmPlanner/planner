@@ -69,6 +69,8 @@
       "legendLayoutTasks": "Geplaatst teeltoppervlak met de urgentie van de taken.",
       "legendLayoutCrop": "Geplaatst teeltoppervlak in de kleur van het gewas.",
       "legendStem": "De stip markeert de stengel.",
+      "legendStemGroup": "Aantal planten in de groep",
+      "legendTaskGroup": "Openstaande taken voor de groep planten",
       "legendStemTasks": "Bij afzonderlijke planten toont het symbool hoe dringend de taak van het plan is.",
       "legendCropGrowth": "Verwachte groei of bezetting",
       "legendCropMixed": "Gemengde of onzekere plannen",
