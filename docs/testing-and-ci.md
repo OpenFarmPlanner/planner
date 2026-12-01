@@ -1079,9 +1079,9 @@ supplies `test-data/round-sync.txt` and `round-refresh.txt` as its task instruct
 Use the project's Python, PDM and Node/npm prerequisites and Git credentials
 with read access to `origin`.
 
-QA screenshot evidence should let the reviewer read the text that decides
-acceptance when opening the image from its card. Pair a desktop overview with
-a focused detail when the reviewer needs both the layout and the exact wording.
+QA cards use full-viewport screenshots at their original resolution. Open
+an image to review the layout, then use the viewer’s zoom to read labels,
+values and dialog text.
 
 The launcher fetches `origin/main` at startup and every five minutes while QA
 is running. Use `ofp-qa update` for an immediate check. The dashboard stays on
