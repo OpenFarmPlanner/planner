@@ -1784,6 +1784,18 @@ export default function GraphicalFields({
       showGlobalSnackbar({ severity: 'success', message });
     }
   };
+  const finishCropPlanCreation = (plan: PlantingPlan) => {
+    setPlanCreateTarget(null);
+    locationPlans.refresh();
+    selectedPlans.refresh();
+    bedTasks.refresh();
+    showGlobalSnackbar({
+      severity: 'success', message: t('fields:graphical.planCreated', { bed: plan.bed_name }),
+      ...(plan.id && onOpenIndividualPlan ? {
+        actionLabel: t('fields:graphical.openPlan'), onAction: () => onOpenIndividualPlan(plan.id!),
+      } : {}),
+    });
+  };
   const deleteCropLayoutPlan = async (plan: EditableCropLayoutPlan) => {
     setDeletingCropLayoutPlan(null);
     try {
@@ -1921,12 +1933,8 @@ export default function GraphicalFields({
     if (activeLocationId === null || !individualSeason || !canEditIndividualPlants || cropDraftActive || areaZoomOnly) return;
     const target = reference ?? (selectedBedId !== null ? { kind: 'bed', id: selectedBedId }
       : { kind: 'location', id: activeLocationId });
-    const open = () => {
-      objects.close();
-      setPlanCreateTarget(target);
-    };
-    if (fullscreenLocationId === activeLocationId) void toggleFullscreen(activeLocationId).then(open);
-    else open();
+    objects.close();
+    setPlanCreateTarget(target);
   });
   useEffect(() => {
     if (cropCreationLocation !== activeLocationId || cropCreationLocation == null || loading || !layoutReady || layoutFailed) return;
@@ -2097,7 +2105,7 @@ export default function GraphicalFields({
     if (contextToolbarHeight === previous.height || activeLocationId === null) return;
     // Fit a newly placed plan after the editor's height is known. Fitting the
     // larger browsing canvas can put the footprint behind the controls on phones.
-    const placementBed = cropLayout.edit?.placingExisting ? cropLayout.edit.plan.bed : null;
+    const placementBed = cropLayout.edit?.placingExisting || cropLayout.edit?.creation ? cropLayout.edit.plan.bed : null;
     if (contextToolbarHeight > 0 && previous.height === 0 && placementBed != null) {
       const rect = areaObjects.get(graphicalObjectKey('bed', placementBed))?.rect;
       const bounds = rect && getContentBoundsFromRects([rect]);
@@ -3193,7 +3201,7 @@ export default function GraphicalFields({
                       problem={cropLayout.problem} onChange={cropLayout.change} onChangeDirection={cropLayout.changeDirection} onInputsBlur={cropLayout.endTyping}
                       history={{ canUndo: cropLayout.canUndo, canRedo: cropLayout.canRedo,
                         onUndo: cropLayout.undo, onRedo: cropLayout.redo }}
-                      onSave={() => { void cropLayout.save(finishCropLayoutChange); }}
+                      onSave={() => { void cropLayout.save(finishCropLayoutChange, false, finishCropPlanCreation); }}
                       confirmation={cropLayout.confirmation}
                       onConfirm={() => { void cropLayout.save(finishCropLayoutChange, true); }}
                       onDismissConfirmation={cropLayout.dismissConfirmation}
@@ -3451,6 +3459,7 @@ export default function GraphicalFields({
                                           planId: cropLayout.edit.plan.id, rect: cropLayoutRect(cropLayout.edit.values),
                                           direction: cropLayout.edit.values.direction,
                                           spacing: cropLayoutSpacing(cropLayout.edit.values),
+                                          marginM: cropLayout.edit.values.marginM,
                                         }}
                                         objectKey={objectInteractionEnabled ? graphicalObjectKey('bed', bedVm.id) : undefined}
                                         coarse={coarsePointer}
@@ -3678,8 +3687,8 @@ export default function GraphicalFields({
                 {duplicateFieldDialog}
                 {planCreateTarget && (() => {
                   const target = planCreateTarget;
-                  const byId = new Map(fields.filter(field => field.location === locationId
-                    && (target.kind !== 'field' || field.id === target.id)).map(field => [field.id, field.name]));
+                  const byId = new Map(fields.flatMap(field => typeof field.id === 'number' && field.location === locationId
+                    && (target.kind !== 'field' || field.id === target.id) ? [[field.id, field.name] as const] : []));
                   const options = beds.flatMap(bed => typeof bed.id === 'number' && byId.has(bed.field)
                     && (target.kind !== 'bed' || bed.id === target.id) ? [{
                       id: bed.id, label: byId.size > 1 ? `${byId.get(bed.field)} · ${bed.name}` : bed.name,
@@ -3687,23 +3696,30 @@ export default function GraphicalFields({
                     }] : []);
                   return <GraphicalPlanCreateDialog bed={options.length === 1 ? options[0] : undefined}
                     beds={options} season={individualSeason} onClose={() => setPlanCreateTarget(null)}
-                    onIndividual={individualSeason && individualPlants.canEdit && !individualPlants.editor.draft ? start => {
-                      setPlanCreateTarget(null);
-                      startAutomaticIndividualPlan(target);
-                      individualPlants.updateDraft({ crop: start.crop, date: start.plantingDate,
-                        cultivation: start.cultivation, canopy: start.canopy });
+                    createArea={canEditAreas && target.kind !== 'bed' ? {
+                      parcels: [...byId].map(([id, name]) => ({ id, name })),
+                      addBed: id => { setPlanCreateTarget(null); startAreaDraft('bed', id); },
+                      addParcel: () => { setPlanCreateTarget(null); startAreaDraft('field', locationId); },
                     } : undefined}
-                    onCreated={plan => {
+                    onIndividual={individualSeason && individualPlants.canEdit && !individualPlants.editor.draft ? start => {
+                      const startPositions = () => {
+                        setPlanCreateTarget(null);
+                        startAutomaticIndividualPlan(target);
+                        individualPlants.updateDraft({ crop: start.crop, date: start.plantingDate,
+                          cultivation: start.cultivation, canopy: start.canopy });
+                      };
+                      if (fullscreenLocationId === locationId) void toggleFullscreen(locationId).then(startPositions);
+                      else startPositions();
+                    } : undefined}
+                    onPlace={creation => {
+                      const bedId = creation.input.bed;
+                      if (typeof bedId !== 'number') return;
                       setPlanCreateTarget(null);
-                      locationPlans.refresh();
-                      selectedPlans.refresh();
-                      showGlobalSnackbar({
-                        severity: 'success', message: t('fields:graphical.planCreated', { bed: plan.bed_name }),
-                        ...(plan.id && onOpenIndividualPlan ? {
-                          actionLabel: t('fields:graphical.openPlan'), onAction: () => onOpenIndividualPlan(plan.id!),
-                        } : {}),
-                      });
-                    }} />;
+                      objects.select(graphicalObjectKey('bed', bedId));
+                      focusIndividualParent({ kind: 'bed', id: bedId });
+                      cropLayout.startCreation(creation, locationId);
+                    }}
+                    onCreated={finishCropPlanCreation} />;
                 })()}
                 {areaRemoval && (
                   <AreaRemovalDialog request={areaRemoval} onDone={receipt => {

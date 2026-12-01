@@ -256,6 +256,9 @@
     },
     "cropLayout": {
       "spacingInMetres": "{{name}} (m)",
+      "margin": "Randabstand (m, optional)",
+      "tighterSpacing": "Die Abstände sind kleiner als für diese Kultur empfohlen.",
+      "suggestedRepresentation": "Vorschlag: {{choice}}",
       "addShort": "Pflanzen",
       "spacing": "Abstände",
       "editAction": "Pflanzmuster bearbeiten",

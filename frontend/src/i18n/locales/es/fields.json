@@ -266,6 +266,9 @@
     },
     "cropLayout": {
       "spacingInMetres": "{{name}} (m)",
+      "margin": "Margen del borde (m, opcional)",
+      "tighterSpacing": "La separación es menor que la recomendada para este cultivo.",
+      "suggestedRepresentation": "Sugerencia: {{choice}}",
       "addShort": "Plantas",
       "spacing": "Distancias",
       "editAction": "Editar la disposición de la plantación",

@@ -266,6 +266,9 @@
     },
     "cropLayout": {
       "spacingInMetres": "{{name}} (m)",
+      "margin": "Margine dal bordo (m, facoltativo)",
+      "tighterSpacing": "Le distanze sono inferiori a quelle consigliate per questa coltura.",
+      "suggestedRepresentation": "Suggerimento: {{choice}}",
       "addShort": "Piante",
       "spacing": "Distanze",
       "editAction": "Modifica la disposizione della coltura",

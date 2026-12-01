@@ -62,6 +62,7 @@ interface MobilePlanFormDialogProps {
   /** A surface's own title and submit label, such as Graphic's "Add plants" (#1582). */
   title?: string;
   submitLabel?: string;
+  container?: () => HTMLElement;
   form: MobileCreateFormState;
   setForm: Dispatch<SetStateAction<MobileCreateFormState>>;
   error: string;
@@ -119,6 +120,7 @@ export function MobilePlanFormDialog({
   isEdit,
   title,
   submitLabel,
+  container,
   form,
   setForm,
   error,
@@ -215,7 +217,8 @@ export function MobilePlanFormDialog({
   };
 
   return (
-    <Dialog open={open} onClose={submitting ? undefined : onClose} fullWidth maxWidth={showSuggestions ? "md" : "sm"}>
+    <Dialog open={open} onClose={submitting ? undefined : onClose} container={container}
+      fullWidth maxWidth={showSuggestions ? "md" : "sm"}>
       <DialogTitle>
         {title ?? (isEdit ? t("plantingPlans:mobile.editTitle") : t("plantingPlans:mobile.createTitle"))}
       </DialogTitle>
@@ -250,6 +253,7 @@ export function MobilePlanFormDialog({
             <InputLabel>{t("plantingPlans:columns.crop")}</InputLabel>
             <Select
               fullWidth
+              MenuProps={{ container }}
               value={form.crop}
               label={t("plantingPlans:columns.crop")}
               onChange={(event) =>
@@ -275,6 +279,7 @@ export function MobilePlanFormDialog({
             <InputLabel>{t("plantingPlans:columns.bed")}</InputLabel>
             <Select
               fullWidth
+              MenuProps={{ container }}
               value={form.bed}
               label={t("plantingPlans:columns.bed")}
               onChange={(event) => {
@@ -308,6 +313,7 @@ export function MobilePlanFormDialog({
             <InputLabel>{t("plantingPlans:columns.cultivationType")}</InputLabel>
             <Select
               fullWidth
+              MenuProps={{ container }}
               value={form.cultivation_type}
               label={t("plantingPlans:columns.cultivationType")}
               onChange={(event) => {

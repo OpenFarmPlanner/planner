@@ -428,10 +428,12 @@ erDiagram
   The separate individual planting and ordinary planning actions remain in List.
   The Graphic flow offers *Area*, *Rows* or *Individual plants*. The last hands crop, date and
   cultivation to the individual plant editor, which places and saves the plan.
-  Rows sends a row layout over the whole bed instead of area and count,
-  previews rows, row length and plants with the frontend twin. The grower can
-  adjust crop spacing as part of the planting draft. Saving requires measured
-  geometry, both spacings and at least one whole row.
+  Rows proposes a whole-bed layout and previews rows, row length and plants with
+  the frontend twin. A new area or row plan can open a graphical draft before
+  saving to adjust its footprint on the bed. The draft can change crop spacing
+  and edge margins. A shorter spacing than the crop recommendation is advisory.
+  A saved rows layout requires measured geometry, both spacings and at least one
+  whole row.
   Graphic placement resolves the deepest containing measured area from the
   stem centre. One placement operation groups compatible stems by parent and
   records their plans atomically. A deliberate cross-parent drag transfers the

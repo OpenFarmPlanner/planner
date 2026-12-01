@@ -266,6 +266,9 @@
     },
     "cropLayout": {
       "spacingInMetres": "{{name}} (m)",
+      "margin": "Marge au bord (m, facultative)",
+      "tighterSpacing": "Les espacements sont inférieurs à ceux recommandés pour cette culture.",
+      "suggestedRepresentation": "Suggestion : {{choice}}",
       "addShort": "Plants",
       "spacing": "Espacements",
       "editAction": "Modifier la disposition de plantation",

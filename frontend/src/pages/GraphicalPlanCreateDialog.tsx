@@ -1,8 +1,10 @@
 import { useId, useMemo, useRef, useState } from 'react';
-import { FormControl, FormControlLabel, FormHelperText, FormLabel, Radio, RadioGroup, Typography } from '@mui/material';
+import {
+  Button, Checkbox, FormControl, FormControlLabel, FormHelperText, FormLabel, Menu, MenuItem, Radio, RadioGroup, Typography,
+} from '@mui/material';
 import { plantingPlanAPI } from '../api/api';
 import { extractApiErrorMessage } from '../api/errors';
-import type { Crop, PlanCultivationType, PlantingPlan, Season } from '../api/types';
+import type { Crop, PlanCultivationType, PlantLayout, PlantingPlan, Season } from '../api/types';
 import { MobilePlanFormDialog } from '../components/planting-plans/MobilePlanFormDialog';
 import {
   buildRotationKey, useRotationAcceptanceDraft,
@@ -13,6 +15,7 @@ import { useTranslation } from '../i18n';
 import { formatSeasonDate, initialSeasonRecordDate, resolveSeasonDateLocale } from '../seasons/formatSeasonDate';
 import { formatLocalizedNumber, resolveLocaleFromLanguage } from '../utils/numberLocalization';
 import { generateRows, type RowDirection } from '../planting-plans/plantLayouts';
+import { proposeCropLayout } from '../planting-plans/cropLayoutPlacement';
 import {
   areaPlanInput, findPlanCrop, planFormProblem, plantingDateFromSowingDate, plantsPerSqmOf,
   propagationChange, sowingDateDisabledReason, sowingDateFromPlantingDate, type LinkedPlanField,
@@ -27,6 +30,8 @@ import { GraphicalRowSpacingFields, type RowSpacingDraft } from './GraphicalRowS
 import { usePlacementCrops } from './usePlacementCrops';
 import { DraftHistoryButtons } from './GraphicalContextToolbar';
 import { emptyDraftHistory, recordDraftStep, redoDraftStep, undoDraftStep } from './draftHistory';
+import type { CropLayoutCreation } from './useCropLayoutEdit';
+import { getGraphicalPortalContainer } from './useGraphicalStageSize';
 
 type Placement = 'area' | 'rows' | 'individual';
 
@@ -41,6 +46,7 @@ interface CreationPlacement {
   placement: Placement;
   direction: RowDirection;
   spacing?: { crop: string; values: RowSpacingDraft };
+  place?: boolean;
 }
 
 /** What the individual plant editor starts with when "Individual plants" is chosen. */
@@ -73,15 +79,17 @@ function cropSpacing(crop: Crop | undefined): RowSpacingDraft {
  * plants hand crop, date and cultivation to the individual plant editor,
  * which places them and saves the plan.
  */
-export function GraphicalPlanCreateDialog({ bed, beds, season, onClose, onCreated, onIndividual }: {
+export function GraphicalPlanCreateDialog({ bed, beds, season, onClose, onCreated, onIndividual, onPlace, createArea }: {
   bed?: CropPlacementBed;
   beds: readonly CropPlacementBed[];
   season?: Season;
   onClose: () => void;
   onCreated: (plan: PlantingPlan) => void;
   onIndividual?: (start: IndividualPlantStart) => void;
+  onPlace?: (creation: CropLayoutCreation) => void;
+  createArea?: { parcels: { id: number; name: string }[]; addBed: (parcel: number) => void; addParcel: () => void };
 }) {
-  const { t, i18n } = useTranslation(['plantingPlans', 'common', 'fields']);
+  const { t, i18n } = useTranslation(['plantingPlans', 'common', 'fields', 'hierarchy']);
   const placementId = useId();
   const numberLocale = resolveLocaleFromLanguage(i18n.language);
   const { crops } = usePlacementCrops('all');
@@ -94,6 +102,7 @@ export function GraphicalPlanCreateDialog({ bed, beds, season, onClose, onCreate
   const [saving, setSaving] = useState(false);
   const [pickedCultivation, setPickedCultivation] = useState<PlanCultivationType>();
   const typingSpacing = useRef(false);
+  const [parcelMenu, setParcelMenu] = useState<HTMLButtonElement | null>(null);
   const rotation = useRotationAcceptanceDraft();
   const cropList = useMemo(() => crops ?? [], [crops]);
   const cropOptions = useMemo(() => cropList.filter(crop => crop.id != null)
@@ -155,8 +164,18 @@ export function GraphicalPlanCreateDialog({ bed, beds, season, onClose, onCreate
   const rowsUnavailable = selectedBed && (!bedWidth || !bedLength) ? t('plantingPlans:placement.needsMeasuredBed')
     : form.crop && !validSpacing ? t('plantingPlans:placement.needsSpacing') : null;
   const asRows = placement === 'rows';
+  const tighter = asRows && ((spacing.inRowSpacingM && suggested.inRowSpacingM && spacing.inRowSpacingM < suggested.inRowSpacingM)
+    || (spacing.rowSpacingM && suggested.rowSpacingM && spacing.rowSpacingM < suggested.rowSpacingM));
   const rowsProblem = rowsUnavailable ?? (asRows && selectedBed && !rows?.rowCount ? t('plantingPlans:placement.noFit') : null);
   const asIndividual = placement === 'individual' && Boolean(onIndividual);
+  const hasMeasuredBed = beds.some(option => Number(option.widthM) >= 0.01 && Number(option.lengthM) >= 0.01);
+  const hasCanopy = Number(crop && individualCropDefaults(Number(form.crop), cropList).canopy) > 0;
+  const denseRows = allowedCultivation.includes('direct_sowing') && suggested.inRowSpacingM !== null
+    && suggested.inRowSpacingM <= 0.1 && Boolean(suggested.rowSpacingM);
+  const suggestion = hasCanopy && onIndividual ? t('fields:individualPlants.title')
+    : denseRows && hasMeasuredBed ? t('plantingPlans:placement.rows') : null;
+  const canPlace = Boolean(onPlace && bedWidth && bedLength && !asIndividual);
+  const place = canPlace && Boolean(draft.value.place);
   const number = (value: number, digits = 2) => formatLocalizedNumber(value, numberLocale, { maximumFractionDigits: digits });
 
   const submit = async () => {
@@ -176,23 +195,40 @@ export function GraphicalPlanCreateDialog({ bed, beds, season, onClose, onCreate
       setError(problem ?? t('plantingPlans:errors.save'));
       return;
     }
+    const layout: PlantLayout | null = asRows && bedWidth && bedLength
+      ? { kind: 'rows', x_m: 0, y_m: 0, width_m: bedWidth, length_m: bedLength, direction } : null;
+    const input: PlantingPlan = {
+      crop: Number(form.crop),
+      bed: selectedBed.id,
+      planting_date: toIsoDateString(parseGermanDateText(form.planting_date)) ?? form.planting_date,
+      ...getSupplementalPlannedDates(form),
+      ...propagationChange(form, crop),
+      cultivation_type: form.cultivation_type,
+      notes: form.notes || '',
+      ...(layout ? {
+        layout,
+        ...(spacing.inRowSpacingM !== suggested.inRowSpacingM && { in_row_spacing_m: spacing.inRowSpacingM }),
+        ...(spacing.rowSpacingM !== suggested.rowSpacingM && { row_spacing_m: spacing.rowSpacingM }),
+      } : areaPlanInput(form, lastEdited, numberLocale, t)),
+      ...rotation.getPayload(rotationKey),
+    };
+    if (place && onPlace && bedWidth && bedLength) {
+      const { area_input_unit, area_input_value, ...positionedInput } = input;
+      const density = plantsPerSqmOf(crop);
+      const area = area_input_unit === 'PLANTS' && density ? Number(area_input_value) / density : area_input_value;
+      const bed = { widthM: bedWidth, lengthM: bedLength };
+      onPlace({ input: positionedInput, bed, name: crop ? formatCropDisplayName(crop) : '', plantsPerSqm: density,
+        layout: layout ?? proposeCropLayout({ ...input, area_usage_sqm: area }, bed),
+        spacing: spacing.inRowSpacingM && spacing.rowSpacingM
+          ? { in_row_m: spacing.inRowSpacingM, row_m: spacing.rowSpacingM } : null,
+        recommendedSpacing: suggested.inRowSpacingM && suggested.rowSpacingM
+          ? { in_row_m: suggested.inRowSpacingM, row_m: suggested.rowSpacingM } : null,
+      });
+      return;
+    }
     setSaving(true);
     try {
-      const { data } = await plantingPlanAPI.create({
-        crop: Number(form.crop),
-        bed: selectedBed.id,
-        planting_date: toIsoDateString(parseGermanDateText(form.planting_date)) ?? form.planting_date,
-        ...getSupplementalPlannedDates(form),
-        ...propagationChange(form, crop),
-        cultivation_type: form.cultivation_type,
-        notes: form.notes || '',
-        ...(asRows ? {
-          layout: { kind: 'rows', x_m: 0, y_m: 0, width_m: bedWidth, length_m: bedLength, direction },
-          ...(spacing.inRowSpacingM !== suggested.inRowSpacingM && { in_row_spacing_m: spacing.inRowSpacingM }),
-          ...(spacing.rowSpacingM !== suggested.rowSpacingM && { row_spacing_m: spacing.rowSpacingM }),
-        } : areaPlanInput(form, lastEdited, numberLocale, t)),
-        ...rotation.getPayload(rotationKey),
-      } as PlantingPlan);
+      const { data } = await plantingPlanAPI.create(input);
       onCreated(data);
     } catch (failure) {
       setError(extractApiErrorMessage(failure, t, t('plantingPlans:errors.save')));
@@ -203,8 +239,8 @@ export function GraphicalPlanCreateDialog({ bed, beds, season, onClose, onCreate
 
   return (
     <MobilePlanFormDialog open isEdit={false} form={form} setForm={setForm} error={error}
-      title={t('fields:individualPlants.addTitle')}
-      submitLabel={asIndividual ? t('plantingPlans:placement.continueToPlacement') : undefined}
+      title={t('fields:individualPlants.addTitle')} container={getGraphicalPortalContainer}
+      submitLabel={asIndividual || place ? t('plantingPlans:placement.continueToPlacement') : undefined}
       cropOptions={cropOptions} bedOptions={beds.map(option => ({ value: option.id, label: option.label }))}
       hideBed={asIndividual}
       cultivationTypeOptions={cultivationTypeOptions.filter(option => allowedCultivation.includes(option.value))}
@@ -235,6 +271,31 @@ export function GraphicalPlanCreateDialog({ bed, beds, season, onClose, onCreate
             {onIndividual && <FormControlLabel value="individual" control={<Radio size="small" />}
               label={t('fields:individualPlants.title')} />}
           </RadioGroup>
+          {suggestion && <FormHelperText sx={{ mx: 0 }}>
+            {t('fields:graphical.cropLayout.suggestedRepresentation', { choice: suggestion })}
+          </FormHelperText>}
+          {!hasMeasuredBed && createArea && <>
+            <Button size="small" sx={{ minHeight: 44, alignSelf: 'start' }}
+              aria-haspopup={createArea.parcels.length > 1 ? 'menu' : undefined}
+              aria-expanded={createArea.parcels.length > 1 ? Boolean(parcelMenu) : undefined}
+              onClick={event => {
+                if (createArea.parcels.length > 1) setParcelMenu(event.currentTarget);
+                else if (createArea.parcels.length === 1) createArea.addBed(createArea.parcels[0].id);
+                else createArea.addParcel();
+              }}>
+              {t(createArea.parcels.length ? 'hierarchy:actions.addBed' : 'hierarchy:actions.addField')}
+            </Button>
+            <Menu anchorEl={parcelMenu} open={Boolean(parcelMenu)} onClose={() => setParcelMenu(null)}
+              container={getGraphicalPortalContainer()}
+              slotProps={{ list: { 'aria-label': t('hierarchy:actions.addBed') } }}>
+              {createArea.parcels.map(parcel => <MenuItem key={parcel.id} onClick={() => createArea.addBed(parcel.id)}>
+                {parcel.name}
+              </MenuItem>)}
+            </Menu>
+          </>}
+          {canPlace && <FormControlLabel label={t('fields:graphical.cropLayout.place')}
+            control={<Checkbox size="small" checked={place} disabled={saving}
+              onChange={event => changeDraft({ place: event.target.checked })} />} />}
           {asRows && <>
             <GraphicalRowDirectionField direction={direction} disabled={saving} onChange={direction => changeDraft({ direction })} />
             <GraphicalRowSpacingFields values={spacing} disabled={saving} onBlur={() => { typingSpacing.current = false; }}
@@ -252,6 +313,7 @@ export function GraphicalPlanCreateDialog({ bed, beds, season, onClose, onCreate
               })}
             </Typography>
           ) : asRows && rowsProblem ? <FormHelperText error sx={{ mx: 0 }}>{rowsProblem}</FormHelperText> : null}
+          {tighter && <FormHelperText sx={{ mx: 0 }}>{t('fields:graphical.cropLayout.tighterSpacing')}</FormHelperText>}
         </FormControl>
       )}
       draftActions={Boolean(draft.history.past.length || draft.history.future.length) && <DraftHistoryButtons

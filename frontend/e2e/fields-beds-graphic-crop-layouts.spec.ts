@@ -272,6 +272,94 @@ test('adds a planting plan as rows over the whole bed from its Graphic menu', as
   })]);
 });
 
+test('previews a new crop footprint and its margins before creating a plan', async ({ page, request }, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphic-new-footprint', { loginAsAdmin: true });
+  const year = new Date().getFullYear();
+  await apiRequest(page, 'POST', '/seasons/', { start_date: `${year}-01-01`, end_date: `${year}-12-31` });
+  const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+    name: 'Beetblocktomate', cultivation_types: ['direct_sowing'], growth_duration_days: 50,
+    harvest_duration_days: 10, row_spacing_m: 0.6, distance_within_row_m: 0.6,
+  });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: 'Blockhof' });
+  const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    name: 'Blockparzelle', location: location.id, length_m: 5, width_m: 4,
+  });
+  const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+    name: 'Blockbeet', field: field.id, length_m: 1.2, width_m: 1.2,
+  });
+  const plans = () => apiRequest<{ results: { id: number }[] }>(page, 'GET', `/planting-plans/?bed=${bed.id}`);
+
+  await page.goto('/app/fields-beds');
+  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
+  await page.getByRole('option', { name: 'Blockhof', exact: true }).click();
+  await selectGraphicDisplay(page, 'Kulturen');
+  const bedTarget = page.locator(`[data-graphical-object-target="bed:${bed.id}"]`);
+  const dialog = page.getByRole('dialog', { name: 'Pflanzen hinzufügen' });
+  const toolbar = page.getByTestId('graphical-crop-layout');
+  const openNewFootprint = async (rows: boolean) => {
+    await bedTarget.press('Shift+F10');
+    await page.getByRole('menu', { name: 'Blockbeet' }).getByRole('menuitem', { name: 'Pflanzen hinzufügen' }).click();
+    await dialog.getByRole('combobox').first().click();
+    await page.getByRole('option', { name: 'Beetblocktomate' }).click();
+    await dialog.getByRole('textbox', { name: 'Pflanztermin', exact: true }).fill(`15.5.${year}`);
+    if (rows) await dialog.getByRole('radio', { name: 'Reihen' }).check();
+    else await dialog.getByRole('textbox', { name: /Fläche/ }).first().fill('0,60');
+    await dialog.getByRole('checkbox', { name: 'Grafisch platzieren' }).check();
+    await dialog.getByRole('button', { name: 'Weiter zum Platzieren' }).click();
+    await expect(toolbar).toBeVisible();
+    await expectGraphicDisplayMode(page, 'Pflanzdetails');
+  };
+  await page.getByRole('button', { name: 'Vollbild öffnen' }).click();
+  await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
+  await openNewFootprint(false);
+  await expect(toolbar.getByText(/0,6 m²/)).toBeVisible();
+  expect(await toolbar.evaluate(element => document.fullscreenElement?.contains(element))).toBe(true);
+  expect((await plans()).results).toEqual([]);
+  await toolbar.getByRole('button', { name: 'Abbrechen' }).click();
+  await expectGraphicDisplayMode(page, 'Kulturen');
+  expect((await plans()).results).toEqual([]);
+  await page.getByRole('button', { name: 'Vollbild schließen' }).click();
+
+  await openNewFootprint(true);
+  await expect.poll(async () => (await shapes(page, 'crop-layout-drag-proxy')).length).toBe(1);
+  const openSpacing = toolbar.getByRole('button', { name: 'Abstände' });
+  await openSpacing.click();
+  const rowSpacing = page.getByRole('textbox', { name: 'Reihenabstand (m)' });
+  await rowSpacing.fill('0,5');
+  await rowSpacing.press('Escape');
+  await expect(toolbar.getByText('Die Abstände sind kleiner als für diese Kultur empfohlen.')).toBeVisible();
+  await toolbar.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await openSpacing.click();
+  const margin = page.getByRole('textbox', { name: 'Randabstand (m, optional)' });
+  await margin.fill('0,3');
+  await margin.press('Escape');
+  const rows = toolbar.getByTestId('crop-layout-rows');
+  await expect(rows).toHaveText('2 Reihen à 1,2 m · 4 Pflanzen');
+  const length = toolbar.getByRole('textbox', { name: 'Länge (m)' });
+  const width = toolbar.getByRole('textbox', { name: 'Breite (m)' });
+  await length.fill('0,9');
+  await width.fill('0,9');
+  await expect(rows).toHaveText('1 Reihe à 0,6 m · 1 Pflanzen');
+  await toolbar.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect(width).toHaveValue('1,2');
+  await width.fill('0,9');
+  expect((await plans()).results).toEqual([]);
+  await page.screenshot({ path: testInfo.outputPath('new-footprint-row-preview.png'), animations: 'disabled' });
+  const created = page.waitForResponse(response => new URL(response.url()).pathname === '/api/planting-plans/'
+    && response.request().method() === 'POST');
+  await toolbar.getByRole('button', { name: 'Speichern' }).click();
+  const response = await created;
+  expect(response.status(), await response.text()).toBe(201);
+  expect(await response.json()).toMatchObject({
+    crop: crop.id, bed: bed.id, planting_date: `${year}-05-15`, plants_count: 1, area_usage_sqm: '0.81',
+    layout: { kind: 'rows', length_m: '0.90', width_m: '0.90', margin_m: '0.300' },
+  });
+  await expectGraphicDisplayMode(page, 'Kulturen');
+  expect((await plans()).results).toHaveLength(1);
+});
+
 test('edits and removes a placed crop layout from its contextual toolbar', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, 'graphic-crop-layout-edit', { loginAsAdmin: true });
@@ -555,7 +643,7 @@ test('hands a crop chosen in Add plants to the individual plant editor', async (
   await page.getByRole('option', { name: 'Reihenhof', exact: true }).click();
   await selectGraphicDisplay(page, 'Aufgaben');
   await page.keyboard.press('Escape');
-  // From fullscreen too: Add plants leaves it, so neither the dialog nor the editor hides behind the canvas.
+  // The chooser stays in fullscreen; continuing to individual positions brings back the side editor.
   await page.getByRole('button', { name: 'Vollbild öffnen' }).click();
   await expect(page.getByRole('button', { name: 'Vollbild schließen' })).toBeVisible();
   const menuTarget = page.locator(`[data-graphical-object-target="bed:${bed.id}"]`);
@@ -567,7 +655,7 @@ test('hands a crop chosen in Add plants to the individual plant editor', async (
   await menu.getByRole('menuitem', { name: 'Pflanzen hinzufügen' }).click();
   const dialog = page.getByRole('dialog', { name: 'Pflanzen hinzufügen' });
   await expect(dialog).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Vollbild schließen' })).toHaveCount(0);
+  expect(await dialog.evaluate(element => document.fullscreenElement?.contains(element))).toBe(true);
   await dialog.getByRole('combobox').first().click();
   await page.getByRole('option', { name: 'Einzelkohl' }).click();
   const missingSpacing = dialog.getByText('Für Reihen braucht die Kultur Reihen- und Pflanzabstand.');
@@ -583,6 +671,7 @@ test('hands a crop chosen in Add plants to the individual plant editor', async (
   await expect(dialog).toBeHidden();
   const panel = individualPlantsPanel(page);
   await expect(panel).toBeVisible();
+  expect(await page.evaluate(() => document.fullscreenElement)).toBeNull();
   await expectGraphicDisplayMode(page, 'Pflanzdetails');
   await expect(panel.getByRole('combobox', { name: 'Kultur (Sorte)' })).toContainText('Einzelkohl');
   await expect(panel.getByRole('combobox', { name: 'Anbauart' })).toContainText('Pflanzung mit gekauften Pflanzen');

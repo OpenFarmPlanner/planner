@@ -256,6 +256,9 @@
     },
     "cropLayout": {
       "spacingInMetres": "{{name}} (m)",
+      "margin": "Edge margin (m, optional)",
+      "tighterSpacing": "Spacing is tighter than this crop’s recommendation.",
+      "suggestedRepresentation": "Suggested: {{choice}}",
       "addShort": "Plants",
       "spacing": "Spacing",
       "editAction": "Edit planting layout",

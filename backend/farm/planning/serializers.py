@@ -226,6 +226,9 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
             'or rows layout (in_row_m, row_m); null otherwise.'
         ),
     )
+    layout_recommended_spacing = serializers.SerializerMethodField(
+        help_text='Crop-derived in-row and between-row spacing before per-plan overrides.',
+    )
     layout_location_id = serializers.SerializerMethodField(
         help_text='Location of a measured bed eligible for graphical crop layout editing.',
     )
@@ -628,6 +631,12 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         in_row = effective_in_row_spacing_m(obj, index)
         between = effective_row_spacing_m(obj, index)
         return {'in_row_m': float(in_row), 'row_m': float(between)} if in_row and between else None
+
+    def get_layout_recommended_spacing(self, obj: PlantingPlan) -> dict[str, float] | None:
+        if not obj.crop_id or not obj.row_count:
+            return None
+        probe = PlantingPlan(crop=obj.crop, project_id=obj.project_id, row_count=obj.row_count)
+        return self.get_layout_spacing(probe)
 
     def get_layout_location_id(self, obj: PlantingPlan) -> int | None:
         bed, season = obj.bed, obj.season

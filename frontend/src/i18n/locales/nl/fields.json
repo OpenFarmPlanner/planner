@@ -256,6 +256,9 @@
     },
     "cropLayout": {
       "spacingInMetres": "{{name}} (m)",
+      "margin": "Afstand tot de rand (m, optioneel)",
+      "tighterSpacing": "De afstand is kleiner dan aanbevolen voor dit gewas.",
+      "suggestedRepresentation": "Voorgesteld: {{choice}}",
       "addShort": "Planten",
       "spacing": "Afstanden",
       "editAction": "Plantpatroon bewerken",
