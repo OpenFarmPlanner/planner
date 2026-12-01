@@ -184,7 +184,7 @@ test('growing areas fit collapsed bed names and overlay actions without moving t
   await expect(overlay).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await page.screenshot({ path: testInfo.outputPath('growing-areas-keyboard-overlay.png') });
   await page.keyboard.press('Shift+F10');
-  await expect(page.getByRole('menuitem', { name: 'Löschen', exact: true })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Entfernen', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
   await search.fill('E2E Project');
   await expect(row).toHaveCount(0);
@@ -229,7 +229,7 @@ test.describe('touch hierarchy overlays', () => {
     expect(cellBounds.x + cellBounds.width - textBounds.x - textBounds.width).toBeLessThan(16);
     await expect(overlay).toHaveCSS('position', 'absolute');
     await overlay.getByRole('button', { name: 'Aktionen' }).tap();
-    await expect(page.getByRole('menuitem', { name: 'Löschen', exact: true })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Entfernen', exact: true })).toBeVisible();
     await page.keyboard.press('Escape');
 
     await fieldRow.getByTestId('expand-icon-slot').getByRole('button', { name: 'Eintrag zuklappen' }).tap();

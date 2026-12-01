@@ -787,7 +787,10 @@ def _retirement_checks(project: Project, preview: GeometryPreview) -> None:
         preview.conflicts.append({
             'code': 'geometry_retirement_plans', 'count': len(preview.plans),
         })
-    tasks = _pending_removal_tasks(project, kind, area_id, preview.effective_from)
+    tasks = _pending_removal_tasks(project, kind, area_id, preview.effective_from).exclude(
+        planting_plan_id__in=[plan.pk for plan in preview.plans],
+        origin__in=('automatic', 'template'),
+    )
     task_count = tasks.count()
     if task_count:
         preview.conflicts.append({

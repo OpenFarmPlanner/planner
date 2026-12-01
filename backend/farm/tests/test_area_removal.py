@@ -319,6 +319,24 @@ class RemovalChronologyTest(AreaRemovalTestCase):
         task.refresh_from_db()
         self.assertEqual((task.status, task.field_id), ('pending', self.field.pk))
 
+    def test_work_generated_from_a_blocking_plan_is_not_listed_again(self):
+        planting = date(NEXT_YEAR, 4, 1)
+        plan = self.plan(self.bed, planting, planting + timedelta(days=70))
+        Task.objects.create(
+            project=self.project, planting_plan=plan, title='Generated sowing', due_date=planting,
+            origin='automatic',
+        )
+        task = Task.objects.create(
+            project=self.project, field=self.field, title='Prepare irrigation', due_date=planting,
+        )
+        preview = self.preview('field', [self.field.pk], self.this_season)
+        self.assertEqual(self.codes(preview),
+                         ['geometry_retirement_plans', 'geometry_retirement_pending_tasks'])
+        self.assertEqual(
+            preview.data['conflicts'][1]['tasks'], [{'id': task.pk, 'title': task.title}],
+        )
+        self.assertIsNone(preview.data['token'])
+
     def test_geometry_history_on_a_descendant_prevents_parent_hard_deletion(self):
         explicit = Version.objects.create(
             project=self.project, bed=self.bed, parent_field=self.field,

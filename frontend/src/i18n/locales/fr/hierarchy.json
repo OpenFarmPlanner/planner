@@ -522,10 +522,10 @@
     "unavailableForPlan": "Cette surface de culture n’est pas disponible à la date de plantation."
   },
   "removal": {
-    "title": "Retirer « {{name}} » ?",
-    "titleMany_one": "Retirer {{formatted}} surface de culture ?",
-    "titleMany_many": "Retirer {{formatted}} surfaces de culture ?",
-    "titleMany_other": "Retirer {{formatted}} surfaces de culture ?",
+    "title": "Retirer « {{name}} » ?",
+    "titleMany_one": "Retirer {{formatted}} surface de culture ?",
+    "titleMany_many": "Retirer {{formatted}} surfaces de culture ?",
+    "titleMany_other": "Retirer {{formatted}} surfaces de culture ?",
     "explanation": "Les saisons précédentes conservent la surface et ses données de culture.",
     "deleted": "sera supprimée",
     "deletedWithInside_one": "sera supprimée avec {{formatted}} surface qu’elle contient",
