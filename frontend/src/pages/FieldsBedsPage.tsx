@@ -168,21 +168,31 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
     return seasonSwitch ?? (restoredWorkspace?.view === 'graphic' ? readCropDateSelection(restoredWorkspace.cropDate) : null);
   });
   const cropDateSnapshot = useRef(cropDate);
+  const [temporaryPlantingDetails, setTemporaryPlantingDetails] = useState(false);
+  const [planningCropDate, setPlanningCropDate] = useState<CropDateSelection | null>(null);
+  const onTemporaryPlantingDetailsChange = useCallback((active: boolean) => {
+    if (active) setPlanningCropDate(cropDateSnapshot.current);
+    setTemporaryPlantingDetails(active);
+  }, []);
+  const planningDetails = temporaryPlantingDetails && effectiveViewMode === 'graphical';
+  const displayCropDate = planningDetails ? planningCropDate : cropDate;
+  const setDisplayCropDate = planningDetails ? setPlanningCropDate : setCropDate;
   useEffect(() => {
     if (projectId !== null) clearSeasonSwitchState(projectId, CROP_TIME_SWITCH_KEY);
   }, [projectId]);
   useEffect(() => { cropDateSnapshot.current = cropDate; }, [cropDate]);
   useEffect(() => registerSeasonSwitchState(CROP_TIME_SWITCH_KEY, () => cropDateSnapshot.current), []);
-  const cropReference = useMemo(() => activeSeason ? getCropReference(cropDate, activeSeason) : undefined,
-    [activeSeason, cropDate]);
-  const projection = useMemo(() => ({ seasonId: activeSeason?.id, reference: cropReference }), [activeSeason?.id, cropReference]);
+  const cropReference = useMemo(() => activeSeason ? getCropReference(displayCropDate, activeSeason) : undefined,
+    [activeSeason, displayCropDate]);
+  const projection = useMemo(() => ({ seasonId: activeSeason?.id, planningDetails, reference: cropReference }),
+    [activeSeason?.id, cropReference, planningDetails]);
   const deferredProjection = useDeferredValue(projection);
   const projectedCropReference = deferredProjection.seasonId === projection.seasonId
-    ? deferredProjection.reference : cropReference;
+    && deferredProjection.planningDetails === projection.planningDetails ? deferredProjection.reference : cropReference;
   const [graphicFullscreen, setGraphicFullscreen] = useState(false);
-  const cropDateControl = useMemo(() => activeSeason && cropReference && usesCropTime(displayMode)
-    ? { season: activeSeason, reference: cropReference, onDate: setCropDate }
-    : null, [activeSeason, cropReference, displayMode]);
+  const cropDateControl = useMemo(() => activeSeason && cropReference && (planningDetails || usesCropTime(displayMode))
+    ? { season: activeSeason, reference: cropReference, onDate: setDisplayCropDate }
+    : null, [activeSeason, cropReference, displayMode, planningDetails, setDisplayCropDate]);
   const reloadActiveSeason = outletContext?.reloadActiveSeason;
   const rotation = useParcelRotationGroups({
     enabled: projectId != null, fields, beds, onChanged: () => { void reloadActiveSeason?.(); },
@@ -222,7 +232,7 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
   }, [location.key, navigate, projectId]);
   const restoredListPosition = restoredWorkspace?.view === 'list' ? restoredWorkspace.position : undefined;
   const [isEditingGraphic, setIsEditingGraphic] = useState(false);
-  const [plantDraftActive, setPlantDraftActive] = useState(false);
+  const [cropDraftActive, setCropDraftActive] = useState(false);
   const graphicalLocations = useMemo(() => locations.filter(item => typeof item.id === 'number' && item.id > 0), [locations]);
   const selectedLocation = graphicalLocations.find(item => item.id === locationSelection.id) ?? graphicalLocations[0];
   // Retain the actual selected ID when new/renamed/removed locations change order.
@@ -438,8 +448,8 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
     : pendingHierarchyDeletionCount;
   const shouldShowAreasEmptyState = hasAreaDataLoaded && !isAreaDataLoading && !areaDataError && !hasLocations;
   const toggleGraphicEditing = useCallback(() => {
-    if (canEditGraphic) setIsEditingGraphic(value => !value);
-  }, [canEditGraphic]);
+    if (canEditGraphic && !cropDraftActive) setIsEditingGraphic(value => !value);
+  }, [canEditGraphic, cropDraftActive]);
   const shouldShowMissingFieldsState = hasLocations
     && (effectiveViewMode === 'graphical' ? !hasSelectedGraphicalFields : !hasFields)
     && !hasUnsavedFields && createFieldRequest <= 0;
@@ -527,8 +537,8 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
           ))}
         </TextField>
       )}
-      {/* An open plant draft is left with its own save or cancel, not by switching to Edit graphic (#1777). */}
-      {!compactWorkspace && activeProjectMembership && !plantDraftActive && <ResponsiveToolbarAction
+      {/* An open crop draft is left with its own save or cancel, not by switching to Edit graphic (#1777). */}
+      {!compactWorkspace && activeProjectMembership && !cropDraftActive && <ResponsiveToolbarAction
         label={t('fields:graphical.locationEditModeAction')}
         labelQuery={WORKSPACE_TOOLBAR_LABEL_QUERY}
         labelBreakpoint={ACTION_LABEL_BREAKPOINT}
@@ -542,7 +552,7 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
         onClick={toggleGraphicEditing}
       />}
       {/* Edit graphic changes the physical areas only; plant creation and the crop date return after it (#1777). */}
-      {!compactWorkspace && !graphicEditing && onAddIndividualPlants && selectedLocation.id !== undefined && <ResponsiveToolbarAction
+      {!compactWorkspace && !graphicEditing && !cropDraftActive && onAddIndividualPlants && selectedLocation.id !== undefined && <ResponsiveToolbarAction
         label={t('fields:individualPlants.addPlants')}
         visibleLabel={t('fields:individualPlants.addPlantsShort')}
         labelQuery={WORKSPACE_TOOLBAR_LABEL_QUERY}
@@ -563,7 +573,7 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
               description={graphicEditing ? t('fields:graphical.editMode') : undefined}>
               {select => [
                 <MenuItem key="edit" role="menuitemcheckbox" aria-checked={graphicEditing} selected={graphicEditing}
-                  disabled={!canEditGraphic} onClick={() => select(toggleGraphicEditing)} sx={{ minHeight: 44 }}>
+                  disabled={!canEditGraphic || cropDraftActive} onClick={() => select(toggleGraphicEditing)} sx={{ minHeight: 44 }}>
                   <ListItemIcon><EditOutlinedIcon fontSize="small" /></ListItemIcon>
                   <ListItemText primary={t(graphicEditing ? 'fields:graphical.locationEditModeExit' : 'fields:graphical.locationEditModeAction')} />
                   {graphicEditing && <CheckIcon fontSize="small" aria-hidden />}
@@ -580,7 +590,7 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
       )}
       {cropDateControl && !graphicEditing && <GraphicalCropDateControl {...cropDateControl} compact={compactWorkspace} />}
     </>;
-  }, [activeProjectMembership, canEditGraphic, compactWorkspace, effectiveViewMode, graphicEditing, hasSelectedGraphicalFields, plantDraftActive,
+  }, [activeProjectMembership, canEditGraphic, compactWorkspace, effectiveViewMode, graphicEditing, hasSelectedGraphicalFields, cropDraftActive,
     cropDateControl, graphicFullscreen, graphicalLocations, mobileListControls, onAddIndividualPlants, saveLocationPathSpacing, selectLocation,
     selectedLocation, shouldShowProjectRequiredState, t, toggleGraphicEditing]);
   useTopbarWorkspaceControls(outletContext?.setTopbarWorkspaceControls, workspaceControls);
@@ -710,7 +720,8 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
             cropReference={projectedCropReference}
             fullscreenWorkspaceControls={fullscreenWorkspaceControls}
             onFullscreenChange={setGraphicFullscreen}
-            onPlantDraftChange={setPlantDraftActive}
+            onCropDraftChange={setCropDraftActive}
+            onTemporaryPlantingDetailsChange={onTemporaryPlantingDetailsChange}
             canEditIndividualPlants={Boolean(activeProjectMembership)}
             canEditAreas={Boolean(activeProjectMembership)}
             canRevertHistory={activeProjectMembership?.role === 'admin'}
