@@ -1340,6 +1340,9 @@ def test_pure_crop_layout_moves_have_checked_undo_and_redo(representation):
     }, format='json')
     assert placed.status_code == 200, placed.content
     assert client.get(layouts_url).json()['position_locks'] == []
+    assert client.patch(lock_url, lock, format='json').status_code == 200
+    assert client.delete(url).status_code == 204
+    assert client.get(layouts_url).json()['position_locks'] == []
 
 
 @pytest.mark.django_db

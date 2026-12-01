@@ -104,6 +104,9 @@ erDiagram
     Bed ||--o| BedLayout : "1:1 map position"
     Field ||--o| FieldLayout : "1:1 map position"
     Location ||--o{ GraphicPositionLock : "editor safeguard"
+    Field o|--o{ GraphicPositionLock : "parcel position"
+    Bed o|--o{ GraphicPositionLock : "bed position"
+    PlantingPlan o|--o{ GraphicPositionLock : "stem or crop layout"
     Location ||--o{ GrowingAreaGeometryVersion : "dated geometry"
     Field ||--o{ GrowingAreaGeometryVersion : "dated geometry"
     Bed ||--o{ GrowingAreaGeometryVersion : "dated geometry"
@@ -230,8 +233,8 @@ erDiagram
   across Graphic moves, their checked undo and redo, dated resize confirmation,
   and ordinary saves. A parent move carries descendants at the same relative
   offsets. Reassigning an area to another location requires unlocking its
-  descendants first. Removing a crop layout clears its lock so a later
-  placement starts unlocked.
+  descendants first. A deleted parcel, bed, or planting plan loses its locks.
+  Removing a crop layout clears its lock so a later placement starts unlocked.
   For local acceptance, `seed_graphical_layout_acceptance --username USER
   --database-name LOCAL_DATABASE` previews an isolated project with three plots
   and long bed names (from `backend/` via `pdm run python manage.py`). After

@@ -422,8 +422,21 @@ class GraphicPositionLock(models.Model):
 
     location = models.ForeignKey(Location, on_delete=models.CASCADE, related_name='position_locks')
     target = models.CharField(max_length=42)
+    field = models.ForeignKey(Field, null=True, on_delete=models.CASCADE, related_name='+')
+    bed = models.ForeignKey(Bed, null=True, on_delete=models.CASCADE, related_name='+')
+    plan = models.ForeignKey('PlantingPlan', null=True, on_delete=models.CASCADE, related_name='+')
 
     class Meta:
-        constraints = [models.UniqueConstraint(
-            fields=['location', 'target'], name='unique_graphic_position_lock',
-        )]
+        constraints = [
+            models.UniqueConstraint(
+                fields=['location', 'target'], name='unique_graphic_position_lock',
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(field__isnull=False, bed__isnull=True, plan__isnull=True)
+                    | models.Q(field__isnull=True, bed__isnull=False, plan__isnull=True)
+                    | models.Q(field__isnull=True, bed__isnull=True, plan__isnull=False)
+                ),
+                name='graphic_position_lock_one_owner',
+            ),
+        ]

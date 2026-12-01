@@ -73,31 +73,16 @@ def require_unlocked_area_reparent(area, parent_id):
             project_id=area.project_id, pk=parent_id, location_id=location_id,
         ).exists():
             return
-        beds = Bed.objects.none()
-        plan_scope = Q(bed_id=area.pk)
+        descendants = Q(plan__bed=area)
     elif isinstance(area, Field):
         location_id = area.location_id
         if parent_id == location_id:
             return
-        beds = Bed.objects.filter(project_id=area.project_id, field_id=area.pk)
-        plan_scope = Q(parcel_id=area.pk) | Q(bed__field_id=area.pk)
+        descendants = Q(bed__field=area) | Q(plan__parcel=area) | Q(plan__bed__field=area)
     else:
         return
-    locks = set(graphic_position_locks(location_id))
-    if locks and _has_locked_descendants(area.project_id, locks, beds, plan_scope):
+    if GraphicPositionLock.objects.filter(descendants, location_id=location_id).exists():
         raise DescendantPositionLocked()
-
-
-def _has_locked_descendants(project_id, locks, beds, plan_scope):
-    if any(f'bed:{pk}' in locks for pk in beds.values_list('pk', flat=True)):
-        return True
-    plans = PlantingPlan.objects.filter(plan_scope, project_id=project_id)
-    for pk, positions, layout in plans.values_list('pk', 'individual_positions', 'layout'):
-        if layout and f'layout:{pk}' in locks:
-            return True
-        if any(f"plant:{stem['id']}" in locks for stem in positions):
-            return True
-    return False
 
 
 def require_unlocked_crop_layout_edit(plan, changes, *, allow_unplacement=False):
@@ -109,9 +94,7 @@ def require_unlocked_crop_layout_edit(plan, changes, *, allow_unplacement=False)
 
 def clear_crop_layout_lock_on_placement_change(plan, before_layout):
     if bool(before_layout) != bool(plan.layout):
-        GraphicPositionLock.objects.filter(
-            location__project_id=plan.project_id, target=f'layout:{plan.pk}',
-        ).delete()
+        GraphicPositionLock.objects.filter(plan=plan, target=f'layout:{plan.pk}').delete()
 
 
 def require_unlocked_stem_edits(plan, positions=None, *, reparented=()):
@@ -130,36 +113,41 @@ def require_unlocked_stem_edits(plan, positions=None, *, reparented=()):
         require_unlocked_positions(location.pk, [f'plant:{stem}' for stem in changed])
 
 
-def _target_is_placed(location, data):
+def _placed_target_owner(location, data):
     kind, key = data['target'].split(':')
     if kind == 'field':
-        return Field.objects.filter(
+        exists = Field.objects.filter(
             project_id=location.project_id, location=location, pk=key,
         ).exists()
+        return {'field_id': key} if exists else None
     if kind == 'bed':
-        return Bed.objects.filter(
+        exists = Bed.objects.filter(
             project_id=location.project_id, field__project_id=location.project_id,
             field__location=location, pk=key,
         ).exists()
+        return {'bed_id': key} if exists else None
     plans = PlantingPlan.objects.filter(project_id=location.project_id).filter(
         Q(site=location) | Q(parcel__location=location) | Q(bed__field__location=location),
     )
     if kind == 'layout':
-        return plans.filter(pk=key, layout__isnull=False).exclude(layout={}).exists()
-    positions = plans.filter(pk=data['plan_id']).values_list(
+        exists = plans.filter(pk=key, layout__isnull=False).exclude(layout={}).exists()
+        return {'plan_id': key} if exists else None
+    plan_id = data['plan_id']
+    positions = plans.filter(pk=plan_id).values_list(
         'individual_positions', flat=True,
     ).first()
-    return any(stem['id'] == key for stem in positions or [])
+    return {'plan_id': plan_id} if any(stem['id'] == key for stem in positions or []) else None
 
 
 @transaction.atomic
 def set_graphic_position_lock(location, data):
     lock_crop_layout_project(location.project_id)
-    if not _target_is_placed(location, data):
+    owner = _placed_target_owner(location, data)
+    if owner is None:
         raise Http404
     targets = GraphicPositionLock.objects.filter(location=location, target=data['target'])
     if data['locked']:
-        targets.get_or_create(location=location, target=data['target'])
+        targets.get_or_create(location=location, target=data['target'], defaults=owner)
     else:
         targets.delete()
     return graphic_position_locks(location.pk)

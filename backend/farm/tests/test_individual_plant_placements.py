@@ -191,6 +191,12 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
         response = self.client.patch(url, {**lock, 'plan_id': source['id']}, format='json')
         self.assertEqual(response.status_code, 200, response.data)
         self.assertEqual(response.data['position_locks'], [lock['target']])
+        removed = self.client.delete(f"{URL}{source['id']}/")
+        self.assertEqual(removed.status_code, 204, removed.data)
+        self.assertEqual(
+            self.client.get(url.replace('position-locks/', 'layouts/')).data['position_locks'], [],
+        )
+        self.assertEqual(self.client.get(f"{URL}{other['id']}/").status_code, 200)
 
     def test_position_lock_guards_replacements_in_ordinary_full_plan_saves(self):
         plan = self.create_plan().json()

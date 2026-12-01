@@ -111,6 +111,19 @@ class GraphicAreaMoveTest(ProjectApiTestCase):
         self.assertEqual(response.status_code, 404, response.data)
         self.assertEqual(self.client.get(self.url).data['position_locks'], [])
 
+    def test_deleting_a_bed_or_parcel_removes_only_its_position_lock(self):
+        locks = self.url.replace('layouts/', 'position-locks/')
+        bed, field = f'bed:{self.bed.pk}', f'field:{self.field.pk}'
+        for key in (bed, field):
+            locked = self.client.patch(locks, {'target': key, 'locked': True}, format='json')
+            self.assertEqual(locked.status_code, 200, locked.data)
+        removed = self.client.delete(f'/openfarmplanner/api/beds/{self.bed.pk}/')
+        self.assertEqual(removed.status_code, 204, removed.data)
+        self.assertEqual(self.client.get(self.url).data['position_locks'], [field])
+        removed = self.client.delete(f'/openfarmplanner/api/fields/{self.field.pk}/')
+        self.assertEqual(removed.status_code, 204, removed.data)
+        self.assertEqual(self.client.get(self.url).data['position_locks'], [])
+
     def test_legacy_layout_put_cannot_move_a_locked_bed_or_parcel(self):
         child = BedLayout.objects.create(
             bed=self.bed, project=self.project, location=self.location, x=4, y=2, scale=1,
