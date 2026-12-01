@@ -18,13 +18,18 @@ describe('growingAreaActions', () => {
       .toEqual(['details', 'duplicate-bed', 'create-planting-plan', 'add-individual-plants', 'delete']);
   });
 
-  it('offers one Add plants entry on a bed where the surface passes it', () => {
+  it('offers one Add plants entry for each growing area when the surface passes it', () => {
     const handlers = { ...all(), addPlants: vi.fn() };
     const actions = growingAreaActions('bed', handlers, t);
     expect(actions.map(action => action.id)).toEqual(['details', 'duplicate-bed', 'add-plants', 'delete']);
     actions.find(action => action.id === 'add-plants')!.onClick();
     expect(handlers.addPlants).toHaveBeenCalledOnce();
-    expect(growingAreaActions('field', handlers, t).map(action => action.id)).toContain('add-individual-plants');
+    for (const kind of ['field', 'location'] as const) {
+      const actions = growingAreaActions(kind, handlers, t).map(action => action.id);
+      expect(actions.filter(id => id === 'add-plants')).toHaveLength(1);
+      expect(actions).not.toContain('add-individual-plants');
+      expect(growingAreaActions(kind, all(), t).map(action => action.id)).toContain('add-individual-plants');
+    }
   });
 
   it('omits actions a surface does not offer and places its own after details', () => {
