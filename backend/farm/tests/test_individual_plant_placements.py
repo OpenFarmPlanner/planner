@@ -1,7 +1,10 @@
 from datetime import date
 from decimal import Decimal
+from types import SimpleNamespace
 from unittest.mock import patch
 from uuid import UUID, uuid4
+
+from django.test import SimpleTestCase
 
 from crops.models import CropSpecies
 from farm.models import (
@@ -18,6 +21,7 @@ from farm.models import (
     Task,
 )
 from farm.services.bed_capacity import calculate_bed_capacity
+from farm.services.graphic_position_locks import require_unlocked_stem_edits
 from farm.services.harvests import eligible_harvest_plans
 from farm.services.parcel_rotation_copy import preview_parcel_rotation
 from farm.services.seasons import build_planting_plan_copies, copy_planting_plans
@@ -1350,3 +1354,17 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
         self.assertEqual(compute_plan_requirement(plan).value, Decimal(4))
         plan.individual_positions = []
         self.assertEqual(compute_plan_requirement(plan).value, Decimal(0))
+
+
+class StemLockComparisonTests(SimpleTestCase):
+    def test_decimal_coordinates_equal_to_stored_floats_are_unchanged(self):
+        stem = str(uuid4())
+        plan = SimpleNamespace(
+            individual_positions=[{'id': stem, 'x_m': 0.1, 'y_m': 0.7}],
+            growing_area_location=SimpleNamespace(pk=1),
+        )
+        with patch('farm.services.graphic_position_locks.require_unlocked_positions') as check:
+            require_unlocked_stem_edits(
+                plan, [{'id': UUID(stem), 'x_m': Decimal('0.10'), 'y_m': Decimal('0.70')}],
+            )
+        check.assert_not_called()
