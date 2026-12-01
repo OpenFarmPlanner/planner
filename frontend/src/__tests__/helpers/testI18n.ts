@@ -22,6 +22,8 @@ export const i18nMap: Record<string, string> = {
   'common:actions.edit': 'Bearbeiten',
   'common:actions.duplicate': 'Duplizieren',
   'common:actions.delete': 'Löschen',
+  'hierarchy:removal.confirm': 'Entfernen',
+  'removal.confirm': 'Entfernen',
   'common:actions.actions': 'Aktionen',
   'common:fields.notes': 'Notizen',
   'hierarchyLevelToggle.expandTooltip': 'Eine Hierarchieebene mehr anzeigen',

@@ -375,13 +375,12 @@ class GrowingAreaRemovalPreviewView(APIView):
         serializer = AreaRemovalSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
-        season = None
-        if data.get('season'):
-            season = project_season(project, data['season'])
-            if season is None:
-                return _conflict_response(
-                    GeometryChangeConflict('invalid_geometry_season', 'The season does not exist.'),
-                )
+        season_id = data['season'] if 'season' in data else resolve_season_id_from_request(request)
+        season = project_season(project, season_id)
+        if data.get('season') and season is None:
+            return _conflict_response(
+                GeometryChangeConflict('invalid_geometry_season', 'The season does not exist.'),
+            )
         try:
             preview = preview_area_removal(
                 project, data['kind'], data['ids'], season, user_id=request.user.pk,

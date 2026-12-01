@@ -1679,6 +1679,7 @@ class PlatformActivityTests(TestCase):
 
     def test_a_cascading_growing_area_deletion_counts_once(self) -> None:
         crop = Crop.objects.create(project=self.project, name='Cascading crop')
+        Location.objects.create(project=self.project, name='Location staying in the project')
         location = Location.objects.create(project=self.project, name='Action location')
         field = Field.objects.create(project=self.project, location=location, name='Field')
         bed = Bed.objects.create(project=self.project, field=field, name='Bed')
@@ -1820,6 +1821,8 @@ class PlatformActivityTests(TestCase):
     def test_deleting_structure_counts_dependent_rows_by_workflow(self) -> None:
         for endpoint, growing_area_count in (('locations', 5), ('fields', 4), ('beds', 2)):
             with self.subTest(endpoint=endpoint), transaction.atomic():
+                if endpoint == 'locations':
+                    Location.objects.create(project=self.project, name='Another location')
                 location = Location.objects.create(project=self.project, name='Test location')
                 field = Field.objects.create(project=self.project, location=location, name='Field')
                 bed = Bed.objects.create(project=self.project, field=field, name='Bed')

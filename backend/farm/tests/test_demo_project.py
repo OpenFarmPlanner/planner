@@ -855,7 +855,7 @@ class DemoProjectServiceTests(TestCase):
             'Misch- und Folgebeet': (64, 432),
             'Freies Beispielbeet': (92, 432),
             'Erweitertes Beet': (8, 432),
-            'Stillgelegtes Beet': (44, 432),
+            'Entferntes Beet': (44, 432),
         }
 
         layouts_by_name = {

@@ -14,6 +14,7 @@ import {
 } from '@mui/material';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import EditIcon from '@mui/icons-material/Edit';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined';
 import SaveIcon from '@mui/icons-material/Save';
 import CloseIcon from '@mui/icons-material/Close';
 
@@ -33,6 +34,7 @@ import LoadRetryButton from '../components/LoadRetryButton';
 import { useProjectRequirement } from '../hooks/useProjectRequirement';
 import { useNavigationBlocker } from '../hooks/autosave';
 import { useHierarchyData } from '../components/hierarchy/hooks/useHierarchyData';
+import { requestAreaRemoval } from '../components/hierarchy/geometryChange/geometryChangeBridge';
 import { bedAPI, fieldAPI, locationAPI, plantingPlanAPI } from '../api/api';
 import type { Bed, Field, Location, PlantingPlan } from '../api/types';
 import { extractApiErrorMessage } from '../api/errors';
@@ -136,6 +138,7 @@ function GrowingAreaDetail({ type, id }: { type: HierarchyEntityType | undefined
   const relatedState = relatedGrowingAreaDetail(origin);
   const outletContext = useOutletContext<RootLayoutOutletContext | null>();
   const seasonId = outletContext?.activeSeason?.id;
+  const seasonPending = outletContext?.activeSeasonLoading || outletContext?.activeSeasonLoaded === false;
   const reloadActiveSeason = outletContext?.reloadActiveSeason;
   const hierarchy = useHierarchyData(true);
   const { locations, fields, beds, setLocations, setFields, setBeds, loading, hasLoaded, error, fetchData } = hierarchy;
@@ -233,6 +236,13 @@ function GrowingAreaDetail({ type, id }: { type: HierarchyEntityType | undefined
     if (origin) void navigate(-origin.steps);
     else void navigate(backPath);
   };
+  const remove = async () => {
+    if (!resolved || !type || id === null) return;
+    const receipt = await requestAreaRemoval({
+      kind: type, targets: [{ id, name: resolved.entity.name }], season: seasonId, onUndone: refreshHierarchy,
+    });
+    if (receipt) await refreshHierarchy();
+  };
 
   if (!hasLoaded && loading) {
     return (
@@ -273,7 +283,15 @@ function GrowingAreaDetail({ type, id }: { type: HierarchyEntityType | undefined
         variant: 'contained',
       },
     ]
-    : activeProjectMembership ? [{ label: t('common:actions.edit'), icon: <EditIcon fontSize="small" />, onClick: startEditing }] : [];
+    : activeProjectMembership ? [
+      { label: t('common:actions.edit'), icon: <EditIcon fontSize="small" />, onClick: startEditing },
+      ...(resolved.entity.geometry?.status === 'retired' ? [] : [{
+        label: t('hierarchy:removal.confirm'), icon: <DeleteOutlineIcon fontSize="small" />,
+        disabled: seasonPending,
+        onClick: () => { void remove(); },
+      }]),
+    ] : [];
+  const geometryStatus = resolved.entity.geometry?.status;
 
   return (
     <PageContainer variant="standard" mobileInset>
@@ -317,6 +335,14 @@ function GrowingAreaDetail({ type, id }: { type: HierarchyEntityType | undefined
             <Typography variant="h4" component="h1" sx={detailHeaderTitleTextSx}>
               {resolved.entity.name}
             </Typography>
+            {(geometryStatus === 'retired' || geometryStatus === 'not_yet_available') &&
+              <Typography variant="body2" color="text.secondary">
+                {t(`hierarchy:geometryStatus.${geometryStatus}`)}
+              </Typography>}
+            {geometryStatus === 'unknown' && <Typography variant="body2" color="text.secondary">
+              {t(knownArea(resolved.entity) || resolved.entity.width_m || resolved.entity.length_m
+                ? 'hierarchy:geometryStatus.currentReference' : 'hierarchy:geometryStatus.unknown')}
+            </Typography>}
           </Box>
           <DetailPageActions primaryActions={primaryActions} />
         </Box>

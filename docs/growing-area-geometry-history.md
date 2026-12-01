@@ -18,8 +18,8 @@ Delivery of [#1634](https://github.com/OpenFarmPlanner/planner/issues/1634) foll
 
 **Phase 2: shared preview/confirm writes (implemented).**
 
-- `farm/services/geometry_changes.py` is the one write path for the measurements or parent of a used area. An area is used when a planting plan references it or one of its descendants, or, for parcels and locations, when a task does. Two actions are enabled:
-  - **Physical change from season** creates a new `physical_change` version of the same identity at the selected season's start. The parent stays the same. A first legacy observation within that season or a first setup on its boundary can be superseded, preserving the original row's date and facts. Earlier unknown or unavailable intervals keep their status and a subsequent explicit version stays in effect from its own date. A genuinely later setup, an explicit version already on this boundary or a removal still blocks the change.
+- `farm/services/geometry_changes.py` checks dated edits to measurements and parent. An area is used when a planting plan references it or one of its descendants, or when a task references a parcel or location. The editing dialog offers two actions.
+  - **Physical change from season** creates a `physical_change` version of the same identity at the selected season's start. The parent stays the same. A first legacy observation within that season or a first setup on its boundary can be superseded, preserving the original row's date and facts. An existing physical change on this boundary can be adjusted through the same checks and keeps its ID. Earlier unknown or unavailable intervals keep their status and a subsequent explicit version stays in effect from its own date. A genuinely later setup or a removal still blocks the change.
   - **Correction**: the named version and revision get new facts in place, keeping their interval. A parcel or location move of a used child is such a correction of its parent.
 - **Checks.** The preview checks the affected interval up to the next version. Correcting a first legacy observation also checks the earlier plans, which keep using it. Blocking conflicts:
   - firm bed occupancy above the new area (the existing succession rules);
@@ -32,8 +32,8 @@ Delivery of [#1634](https://github.com/OpenFarmPlanner/planner/issues/1634) foll
 - **Confirmation.** `POST /api/growing-area-geometry/preview/` returns old and new facts, the effective date, affected plans (count and the first 20), descendants, conflicts, warnings and a ten-minute signed token. The token is bound to project, user, action, target version and revision, the proposed facts and a fingerprint of the timeline and the affected plans. `POST /api/growing-area-geometry/confirm/` with the token and a request ID rechecks everything under the project lock and row locks. A changed state returns `geometry_preview_stale`. The version, the present-row mirror (when the change is in effect today) and one `geometry_change` history batch are written in one transaction. The same request ID replays the receipt instead of writing twice. The receipt names its `batch_id`, so Graphic can offer exactly that change to Ctrl/⌘+Z through the checked revert (#1780).
 - **Structure endpoints at the view date.** The location, parcel and bed endpoints return the measurements recorded for the selected season's view date plus a `geometry` block (`status`, `version_id`, `revision`, `effective_from`, `next_effective_from`, `measurement_basis`, `origin`, `reference`). Without recorded geometry for that date they keep the present values and set `reference: true`. A PATCH or PUT compares submitted measurements and parent with that dated version:
   - unchanged values are dropped, so a save in another season never overwrites the present row;
-  - an unused area corrects the viewed version directly;
-  - a used area gets `409 geometry_preview_required` with the previous and proposed facts.
+  - a new unused setup can be adjusted directly in its own season. Without a selected season, an unused area can be corrected directly as before.
+  - other dated changes and all changes to used areas get `409 geometry_preview_required` with the previous and proposed facts.
   The frontend's HTTP client hands that conflict to one dialog (`components/hierarchy/geometryChange/`). It offers **Physical change from season** when the timeline allows it and **Correct measurements**. When the grower chooses a later season, the page keeps its selected season and saves only the other form fields there. A position from a resize handle is part of the current view and is discarded when the grower chooses a later season. List, detail pages and Graphic share this path.
 - **Undo.** The history entry's Undo calls `undo_geometry_change`. It removes a physical change, including restoring the applicability of its original setup, or restores corrected facts when current plans still fit the previous facts and no later edit relies on the change. Newly recorded or uncertain cultivation also protects a physical change from Undo. Otherwise the server reports `geometry_undo_changed` or `geometry_undo_blocked`.
 - **Mirror and project restore.**
@@ -43,13 +43,15 @@ Delivery of [#1634](https://github.com/OpenFarmPlanner/planner/issues/1634) foll
 
 **Phase 3: retirement, protection and dated consumers (implemented).**
 
-- **Season-effective removal.** The preview and confirm API keeps
+- **Season-effective removal.** List, detail and Graphic use **Remove**. The preview and confirm API keeps
   `action: retirement` and makes the area and its active descendants unavailable
   from the selected season's start. Earlier views still resolve their own
-  geometry and links. The preview blocks while plans reach into that season or
-  later, including undated drafts of later seasons (`geometry_retirement_plans`).
-  Harvests, losses, recorded cultivation dates and execution on a task also
-  protect the area when planned dates alone place its use in an earlier season.
+  geometry and links. The preview names future planting plans and open tasks
+  that reach into that season or later. Growers can use their existing editing
+  flows and check the same season again. Recorded cultivation and continuing
+  use that may have started preserve that season's geometry and availability.
+  Recorded harvests, losses and task execution count even when the plan's
+  scheduled dates put its use in an earlier season.
   A subsequent explicit version still blocks removal
   (`geometry_retirement_later_versions`). An area's first legacy observation in the
   selected season and first setup on the season boundary can be superseded by a
@@ -62,13 +64,13 @@ Delivery of [#1634](https://github.com/OpenFarmPlanner/planner/issues/1634) foll
   passes the same checks. The user chooses it explicitly without changing the
   page's season. Checked Undo removes the retirement records and reactivates the
   original setup rows together.
-- **Deletion.** Deleting a used location, parcel or bed answers `409 area_in_use`. The List, its mobile variant and the Locations page then open the retirement dialog for the selected season. An unused area, including one with only its setup record, can still be deleted. Planting plans `RESTRICT` their bed, parcel and site (migration `0177_protect_used_growing_areas`, schema-only), so no other path deletes plans with their area. Deleting a whole project still cascades. Project restore and history replay keep their former behaviour: a recorded older area deletion still removes its plans in the reconstruction, and a restore that removes a later parent replaces the plans beneath it from the target state.
-- **Availability.** A plan's new or changed bed, parcel, site, date or season must be available on its planting date, or the season start for undated plans: active, or unknown before the first observation, for the area and every ancestor. Retired and not-yet-available intervals are refused with *This growing area is not available on the planting date.* The bed picker leaves out areas that are not assignable in the selected season. The List shows *Retired* or *Not set up yet* in place of the area for such rows, on the phone in the secondary line.
+- **Deletion.** Unused areas without recorded physical changes can be deleted. Direct removal of a protected area answers `409 area_in_use` and opens the same checked dialog as a removal in Graphic. The project keeps at least one location. Planting plans `RESTRICT` their bed, parcel and site (migration `0177_protect_used_growing_areas`). Deleting a whole project still cascades. In historical reconstruction, an older area deletion still removes its plans and a restore that removes a later parent replaces the plans beneath it from the target state.
+- **Availability.** A plan's new or changed bed, parcel, site, date or season must be available on its planting date, or the season start for undated plans. Active and previously unmeasured areas are assignable when their ancestors are also assignable. Unavailable areas stay out of the selected season's bed picker. The List shows *No longer available* or *Not set up yet*, on the phone in the secondary line. List, detail and Graphic label present measurements as a reference when measurements for the chosen season are unknown.
 - **Season copy and parcel rotation.**
   - **Season copy:** a copied area plan whose bed is retired or not yet available on the copy's date keeps no bed and becomes a draft to assign; an individual placement on such a parent is not copied.
   - **Crop layouts (#1582):** a copy keeps its bed-relative layout only while it stays in the source bed and the bed's recorded width and length on the copy's date still hold the rectangle. Otherwise (smaller or unmeasured bed, no bed, rotated to another bed) it is copied unplaced with its area and numeric rows unchanged; a layout is never scaled or moved. The copy dialog's preview (`unplaced_layout_count`) says how many copies will lose their placement before anything is copied.
   - **Parcel rotation:** sizes come from each side's own date (the source bed when the plan grew there, the target bed when the copy occupies it). An unavailable target bed is reported as `bed_unavailable`.
-- **Demo.** Pachtacker Lindenhof → Schlag Nord holds two examples ([demo project](./demo-project.md#dated-growing-area-geometry)). One bed grew from 10 to 15 m² at the current season's start and keeps the previous season's plan. The other is retired from the next season with its earlier plan kept.
+- **Demo.** Pachtacker Lindenhof → Schlag Nord holds two examples. One bed grew from 10 to 15 m² at the current season's start and keeps the previous season's plan. The other is removed from the next season with its earlier plan kept. [Demo project](./demo-project.md#dated-growing-area-geometry)
 
 **Enabled operations.** On the List, the detail pages, the Locations page and Graphic. Graphic's *Edit dimensions* ([#1636](https://github.com/OpenFarmPlanner/planner/issues/1636), in the contextual toolbar of [#1776](https://github.com/OpenFarmPlanner/planner/issues/1776)) saves length and width with the same request as the List, so a used area gets the same preview dialog. A resize with
 the handles in Edit graphic adds the moved position to that request (`layout`, or
@@ -77,12 +79,12 @@ the handles in Edit graphic adds the moved position to that request (`layout`, o
 | Operation | Area | Write path |
 | --- | --- | --- |
 | Create | any | Ordinary create; dated from the selected season. |
-| Correct measurements or parent | unused | Ordinary save; corrects the viewed version. |
-| Correct measurements or parent | used | Preview/confirm `correction`. |
-| Physical change from season | used | Preview/confirm `physical_change`. |
-| Retire from season | used (or any) | Preview/confirm `retirement`; offered on delete. |
-| Delete | unused only | Ordinary delete; removes the setup record. |
-| Remove in Graphic | one or several of one kind | Preview/confirm removal (`/api/growing-area-removal/`): unused areas are deleted with their subtree, used ones retired from the season; all or nothing, one batch (#1637). A blocked set names a common `suggested_season` when one exists (#1774). |
+| Adjust an unused new setup | any | Ordinary save in the setup's season. |
+| Correct measurements or parent | any existing dated area | Preview/confirm `correction`. |
+| Physical change from season | any existing dated area | Preview/confirm `physical_change`. |
+| Remove from season | areas with protected records | Shared removal preview/confirm. |
+| Delete immediately | unused areas without protected records | Ordinary delete removes the setup record. |
+| Remove in Graphic | one or several of one kind | `/api/growing-area-removal/` checks the whole set and writes one batch. Unused areas can be deleted together with their subtree. Protected areas are removed from the season. A blocked set can name a common `suggested_season`. |
 | Undo | geometry change, retirement or removal | Checked inverse from version history, once per operation; a removal restores deleted rows with their IDs, layouts and dated geometry. |
 
 **Remaining blockers.** These stay unavailable:
@@ -90,7 +92,6 @@ the handles in Edit graphic adds the moved position to that request (`layout`, o
 - Relocation onto different soil, split, merge and their lineage edges; a parent change is only a correction.
 - Geographic boundaries and the Map (#1247, #1248).
 - An explicit effective date within a season; changes take the season start.
-- Labels for unknown intervals before a legacy observation: they show the present measurements without a label. The dated API marks them `reference`.
 - Historical parent filters in yield reports, which still group by present parents.
 - Project restore cannot reconstruct geometry history. It refuses to rewrite a recorded physical change or retirement and leaves later versions in place.
 - Django admin edits correct the mirrored version like other non-API saves.
@@ -177,7 +178,15 @@ Anchor all identities, seasons, ancestors, plans and lineage edges to the active
 
 ## UX and delivery
 
-For a used area, List/Map opens a compact preview showing old and new measurements, selected effective season or correction interval, what continues afterwards and affected areas/plans. The available choices are **Physical change from season** and **Correct measurements or position**. Use separate labeled retirement, relocation, split and merge actions as their safely supported workflows become available. On conflicts present the affected plan and date and let the user cancel or choose a safe effective season. Same-version correction only requires confirmation when it affects used history. Names and schematic-only edits keep their ordinary workflows. Past views display modest Historical, Retired, Unknown or Current reference labels, and unavailable areas stay out of new assignment pickers.
+List, detail and Graphic share a compact preview showing the proposed measurements,
+season or correction interval, later versions and affected plans. The choices
+are **Physical change from season** and **Correct measurements**. Use **Remove**
+for a growing area that should end at a season boundary. Preserve earlier
+availability and records. If a scheduled plan blocks a change, name it and let
+the grower resolve it and recheck. If recorded or uncertain cultivation protects
+the season, offer the first later season that passes the checks. Names and
+schematic-only edits keep their ordinary workflows. Unavailable areas stay out
+of new assignment pickers.
 
 | Order | Implementation and test gate |
 | --- | --- |
@@ -187,4 +196,33 @@ For a used area, List/Map opens a compact preview showing old and new measuremen
 | 4 | Enable the geometry operations in [#1247](https://github.com/OpenFarmPlanner/planner/issues/1247) only after the required safe paths work. Include genuine geographic correction versus physical reshape, unknown legacy geometry and historically correct restored reads across List, Graphic and Map. Validate GeoJSON round trips, metric area and accessibility. Unsupported physical operations remain unavailable. |
 | 5 | Extend with existing-area proposal placement and reconciliation in [#1248](https://github.com/OpenFarmPlanner/planner/issues/1248). Exercise bulk existing-area placement, locks and stale proposals with 50+ beds, missing dimensions, historical assignment checks and geometry/confirmed-area consistency across the three views. Leave automated GIS recognition to [#955](https://github.com/OpenFarmPlanner/planner/issues/955). |
 
-Extend the existing localized demo for the first user-facing delivery. One bed has 10 m² in the earlier season and 15 m² in the following one under the same ID, with its earlier planting intact. Include a second area that is retired in the following season and retain any historical plans. Reuse the map demo hierarchy and existing [seven-language demo policy](demo-project.md), including whole-template fallback where applicable. Test equivalent data, chronology, stable references and manual verification across all supported languages. Full historical timeline editing, fully spatial rotation attribution, and geometry on migrated history that lacks evidence are outside the first safe write path.
+The localized demo has one bed with 10 m² in the earlier season and 15 m² in the
+following one under the same ID, with its earlier planting intact. A second bed
+is removed from the following season and retains its earlier plans. The demo
+uses the existing language policy, including whole-template fallback. [Demo project](demo-project.md)
+
+### Local acceptance for season-effective changes
+
+Use the development backend and an existing local test account. The fixture
+command requires explicit local opt-in and the exact database name from local
+settings. It prints the target during preview and leaves an existing fixture
+as it is. Run it from the backend directory, first as shown and then with
+`--apply` after reviewing the target.
+
+```bash
+DJANGO_ENV=development OFP_LOCAL_TEST_DATA=1 uv run python manage.py \
+  seed_season_geometry_acceptance --username LOCAL_TEST_USER --database-name /exact/local/database
+```
+
+In **Saisonflächen testen**, select the season containing the November
+observation. Use **Spät erfasstes Beet** in List and Graphic to test a change
+from the season start. Undo and repeat with **Entfernen**. Reload and verify
+its previous plan, availability and unmeasured geometry in the preceding season.
+
+On **Beet mit Frühlingsernte**, verify that a physical change and removal
+offer a later season and leave the harvest, area and plan in place. Try a
+measurement correction that still fits the recorded plan. Open the named
+future plan on **Beet mit Herbstplanung**, move or edit it through the plan's
+own workflow, and use **Erneut prüfen**. **Beet mit Dauerkultur** exercises
+uncertain continuing use. **Ungenutztes neues Beet** exercises direct setup
+edits and checked removal without losing other rows.

@@ -1565,7 +1565,7 @@ function FieldsBedsHierarchy({
       },
       {
         id: "areas.delete",
-        label: t("hierarchy:commands.delete"),
+        label: t("hierarchy:removal.confirm"),
         group: 'navigation',
       keywords: keywordList(t, "hierarchy:commands.keywords.delete"),
                 keys: { key: "Delete" },

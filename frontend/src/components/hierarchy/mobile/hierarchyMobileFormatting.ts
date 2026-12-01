@@ -44,10 +44,13 @@ export function buildHierarchySecondaryLine(
   const area = calculateAreaValue(row);
   const numericArea = typeof area === "number" ? area : Number(area);
 
-  return t("hierarchy:mobile.secondary.dimensions", {
+  const dimensions = t("hierarchy:mobile.secondary.dimensions", {
     type: typeLabel,
     length: formatLocalizedNumber(row.length_m as number, locale),
     width: formatLocalizedNumber(row.width_m as number, locale),
     area: Number.isFinite(numericArea) ? formatLocalizedNumber(numericArea, locale) : "",
   });
+  return row.geometryStatus === 'unknown'
+    ? `${dimensions} · ${t('hierarchy:geometryStatus.reference')}`
+    : dimensions;
 }

@@ -77,7 +77,7 @@ function renderDeleteActionButton(
   callbacks: NameCellCallbacks,
   t: TFunction,
 ): ReactElement | null {
-  const label = t('common:actions.delete');
+  const label = t('hierarchy:removal.confirm');
 
   if (row.type === 'location' && row.locationId !== undefined) {
     return (

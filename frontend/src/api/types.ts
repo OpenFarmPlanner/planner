@@ -1318,6 +1318,7 @@ export interface GeometryChangeRequest {
 
 export interface GeometryFinding {
   code: string;
+  tasks?: Array<{ id: number; title: string }>;
   [detail: string]: unknown;
 }
 
@@ -1337,6 +1338,7 @@ export interface AreaRemovalTarget {
   descendants: { field?: number; bed?: number; total?: number };
   effective_from: string | null;
   suggested_season: SuggestedSeason | null;
+  affected_plans?: GeometryChangePreview['affected_plans'];
   conflicts: GeometryFinding[];
 }
 
@@ -1373,7 +1375,7 @@ export interface GeometryChangePreview {
   proposed: GeometryFactsPayload;
   affected_plans: {
     count: number;
-    results: Array<{ id: number; label: string; start: string; end: string | null }>;
+    results: Array<{ id: number; label: string; start: string | null; end: string | null }>;
   };
   descendant_count: number;
   /** The first later season the same checks allow for the proposed change. */

@@ -25,9 +25,8 @@ import { formatLocalizedNumber, resolveLocaleFromLanguage } from '../utils/numbe
 import { useProjectRequirement } from '../hooks/useProjectRequirement';
 import ProjectRequiredState from '../components/project/ProjectRequiredState';
 import EmptyStateCard from '../components/project/EmptyStateCard';
-import { useLocation, useNavigate } from 'react-router';
+import { useLocation, useNavigate, useOutletContext } from 'react-router';
 import { useRegisterCreateActions } from '../commands/useCommandContext';
-import { confirmAction } from '../utils/confirmAction';
 import {
   formRowSx,
   fullWidthFieldSx,
@@ -36,7 +35,8 @@ import {
   wideFieldSx,
 } from '../components/forms/formLayout';
 import LoadRetryButton from '../components/LoadRetryButton';
-import { retireInsteadOfDelete } from '../components/hierarchy/geometryChange/geometryChangeBridge';
+import { requestAreaRemoval } from '../components/hierarchy/geometryChange/geometryChangeBridge';
+import type { RootLayoutOutletContext } from '../navigation/topbarTypes';
 
 type SoilType = NonNullable<Location['soil_type']>;
 type Exposure = NonNullable<Location['exposure']>;
@@ -123,9 +123,12 @@ const toFormState = (location: Location | null): LocationFormState => ({
 });
 
 function Locations() {
-  const { t, i18n } = useTranslation(['locations', 'common']);
+  const { t, i18n } = useTranslation(['locations', 'common', 'hierarchy']);
   const location = useLocation();
   const navigate = useNavigate();
+  const seasonContext = useOutletContext<RootLayoutOutletContext | null>();
+  const season = seasonContext?.activeSeason?.id;
+  const seasonPending = seasonContext?.activeSeasonLoading || seasonContext?.activeSeasonLoaded === false;
   const { shouldShowProjectRequiredState, missingProjectReason } = useProjectRequirement();
   const numberLocale = resolveLocaleFromLanguage(i18n.language);
   const [locations, setLocations] = useState<Location[]>([]);
@@ -290,18 +293,12 @@ function Locations() {
     }
   };
 
-  const deleteLocation = async (locationId: number): Promise<void> => {
-    if (!confirmAction(t('locations:confirmDelete'))) return;
-    try {
-      await locationAPI.delete(locationId);
-      await loadData();
-    } catch (err) {
-      if (await retireInsteadOfDelete(err) !== null) {
-        await loadData();
-        return;
-      }
-      setError(t('locations:errors.delete'));
-    }
+  const removeLocation = async (area: Location): Promise<void> => {
+    if (typeof area.id !== 'number') return;
+    const receipt = await requestAreaRemoval({
+      kind: 'location', targets: [{ id: area.id, name: area.name }], season, onUndone: loadData,
+    });
+    if (receipt) await loadData();
   };
 
   return (
@@ -397,9 +394,10 @@ function Locations() {
                           color="error"
                           size="small"
                           startIcon={<DeleteOutlineIcon />}
-                          onClick={() => void deleteLocation(location.id!)}
+                          onClick={() => void removeLocation(location)}
+                          disabled={seasonPending}
                         >
-                          {t('common:actions.delete')}
+                          {t('hierarchy:removal.confirm')}
                         </Button>
                       ) : null}
                     </CardActions>

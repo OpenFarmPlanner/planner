@@ -631,7 +631,7 @@
       "cropLayoutChange": "Graphical planting layout changed",
       "graphicAreaMove": "Growing areas moved in Graphic",
       "geometryChange": "Measurements of {{name}} changed",
-      "areaRetirement": "{{name}} retired from season {{season}}",
+      "areaRetirement": "{{name}} removed from season {{season}}",
       "areaRemoval": "{{name}} removed",
       "areaRemovalMany_one": "{{formatted}} growing area removed",
       "areaRemovalMany_other": "{{formatted}} growing areas removed"

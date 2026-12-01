@@ -43,7 +43,7 @@ describe('growingAreaActions', () => {
     const actions = growingAreaActions('bed', handlers, t);
     expect(actions[0].label).toBe('hierarchy:details.open.bed');
     const remove = actions.at(-1)!;
-    expect(remove).toMatchObject({ group: 'destructive', color: 'error', label: 'common:actions.delete' });
+    expect(remove).toMatchObject({ group: 'destructive', color: 'error', label: 'hierarchy:removal.confirm' });
     remove.onClick();
     expect(handlers.remove).toHaveBeenCalledOnce();
   });

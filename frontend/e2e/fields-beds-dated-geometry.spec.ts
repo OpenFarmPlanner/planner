@@ -88,15 +88,16 @@ test('a late observation does not block removing a used bed from the selected se
   await selectSeason(page, current.id);
   const row = page.locator(`[role="row"][data-id="${bed.id}"]`);
   await row.click({ button: 'right' });
-  await page.getByRole('menuitem', { name: 'Löschen', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: `„${BED}“ stilllegen?` });
-  await expect(dialog).toContainText(`Stilllegen ab Saison ${year}`);
-  await dialog.getByRole('button', { name: 'Stilllegen', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Entfernen', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: `„${BED}“ entfernen?` });
+  await expect(dialog).toContainText(`Wird ab Saison ${year} entfernt.`);
+  await dialog.getByRole('button', { name: 'Entfernen', exact: true }).click();
   await expect(dialog).toBeHidden();
-  await expect(bedCell(page, 'area_sqm')).toContainText('Stillgelegt');
+  await expect(bedCell(page, 'area_sqm')).toContainText('Nicht mehr verfügbar');
 
   await selectSeason(page, previous.id);
   await expect(bedCell(page, 'area_sqm')).toContainText('10');
+  await expect(bedCell(page, 'area_sqm')).toContainText('Referenz');
   const saved = await apiRequest<{ id: number }>(page, 'GET', `/beds/${bed.id}/`);
   expect(saved.id).toBe(bed.id);
   const retained = await apiRequest<{ bed: number }>(page, 'GET', `/planting-plans/${plan.id}/`);
@@ -154,4 +155,55 @@ test('a protected season keeps its measures when the grower chooses a later resi
   await selectSeason(page, later.id);
   await expect(bedCell(page, 'area_sqm')).toContainText('15');
   await expect(bedCell(page, 'width_m')).toContainText('1.5');
+});
+
+test('detail removal names the future plan and rechecks after it is moved', async ({ page, request }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await loginWithDeterministicProject(page, request, 'fields-beds-removal-detail', { loginAsAdmin: true });
+  await page.goto('/app/fields-beds');
+  await page.waitForLoadState('networkidle');
+  const year = new Date().getFullYear();
+  const season = (value: number) => apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+    start_date: `${value}-01-01`, end_date: `${value}-12-31`,
+  });
+  const previous = await season(year - 1);
+  const current = await season(year);
+  const later = await season(year + 1);
+  const locations = await apiRequest<{ results: Array<{ id: number }> }>(page, 'GET', '/locations/');
+  const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    name: 'Saisonparzelle', location: locations.results[0].id,
+  });
+  const createBed = (name: string) => apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+    name, field: field.id, length_m: 10, width_m: 1,
+  });
+  const bed = await createBed(BED);
+  const destination = await createBed('Anderes Beet');
+  const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+    name: 'Herbstsalat', growth_duration_days: 60, harvest_duration_days: 10,
+  });
+  const earlier = await apiRequest<{ id: number }>(page, 'POST', '/planting-plans/', {
+    bed: bed.id, season: previous.id,
+  });
+  const plan = await apiRequest<{ id: number }>(page, 'POST', '/planting-plans/', {
+    crop: crop.id, bed: bed.id, season: later.id, planting_date: `${year + 1}-03-01`, area_usage_sqm: '2',
+  });
+  const detailPath = `/app/fields-beds/beds/${bed.id}`;
+  await selectSeason(page, current.id);
+  await page.goto(detailPath);
+  await expect(page.getByRole('heading', { name: BED })).toBeVisible();
+  await page.getByRole('button', { name: 'Entfernen', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: `„${BED}“ entfernen?` });
+  const planLink = dialog.getByRole('link', { name: /Herbstsalat/ });
+  await expect(planLink).toHaveAttribute('href', `/app/planting-plans/${plan.id}`);
+  await expect(dialog.getByRole('button', { name: 'Entfernen', exact: true })).toBeDisabled();
+  await apiRequest(page, 'PATCH', `/planting-plans/${plan.id}/`, { bed: destination.id });
+  await dialog.getByRole('button', { name: 'Erneut prüfen' }).click();
+  await dialog.getByRole('button', { name: 'Entfernen', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText('Nicht mehr verfügbar', { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`${detailPath}$`));
+  await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect(page.getByText('Nicht mehr verfügbar', { exact: true })).toHaveCount(0);
+  expect(await apiRequest(page, 'GET', `/planting-plans/${earlier.id}/`)).toMatchObject({ bed: bed.id });
+  expect(await apiRequest(page, 'GET', `/planting-plans/${plan.id}/`)).toMatchObject({ bed: destination.id });
 });

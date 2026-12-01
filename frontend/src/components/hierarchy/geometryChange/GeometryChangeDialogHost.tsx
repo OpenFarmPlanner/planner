@@ -1,17 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
-import type { AreaInUse, GeometryPreviewRequired } from '../../../api/types';
-import { AreaRetirementDialog } from './AreaRetirementDialog';
+import { cropAPI } from '../../../api/api';
+import type { AreaRemovalReceipt, GeometryPreviewRequired } from '../../../api/types';
+import { useTranslation } from '../../../i18n';
+import { showGlobalSnackbar } from '../../../utils/globalSnackbar';
+import { AreaRemovalDialog, type AreaRemovalRequest } from './AreaRemovalDialog';
 import { GeometryChangeDialog } from './GeometryChangeDialog';
 import {
-  registerAreaRetirementHandler, registerGeometryChangeHandler, type GeometryChangeResult,
+  registerAreaRemovalHandler, registerGeometryChangeHandler, type GeometryChangeResult,
 } from './geometryChangeBridge';
 
 type PendingRequest =
   | { type: 'change'; request: GeometryPreviewRequired; resolve: (result: GeometryChangeResult) => void }
-  | { type: 'retirement'; request: AreaInUse; resolve: (confirmed: boolean) => void };
+  | { type: 'removal'; request: AreaRemovalRequest; resolve: (receipt: AreaRemovalReceipt | null) => void };
 
 /** Mounted once in the app shell so every area save or delete can reach its dialog. */
-export function GeometryChangeDialogHost() {
+export function GeometryChangeDialogHost({ canUndoRemoval = false }: { canUndoRemoval?: boolean }) {
+  const { t } = useTranslation(['hierarchy', 'common']);
   const [pending, setPending] = useState<PendingRequest | null>(null);
   const pendingRef = useRef<PendingRequest | null>(null);
 
@@ -19,7 +23,8 @@ export function GeometryChangeDialogHost() {
     // A second request while one is open is declined; the first decision wins.
     const open = (next: PendingRequest): void => {
       if (pendingRef.current) {
-        next.resolve(false);
+        if (next.type === 'change') next.resolve(false);
+        else next.resolve(null);
         return;
       }
       pendingRef.current = next;
@@ -28,12 +33,12 @@ export function GeometryChangeDialogHost() {
     const unregisterChange = registerGeometryChangeHandler(request => new Promise<GeometryChangeResult>(
       resolve => open({ type: 'change', request, resolve }),
     ));
-    const unregisterRetirement = registerAreaRetirementHandler(request => new Promise<boolean>(
-      resolve => open({ type: 'retirement', request, resolve }),
+    const unregisterRemoval = registerAreaRemovalHandler(request => new Promise<AreaRemovalReceipt | null>(
+      resolve => open({ type: 'removal', request, resolve }),
     ));
     return () => {
       unregisterChange();
-      unregisterRetirement();
+      unregisterRemoval();
     };
   }, []);
 
@@ -42,14 +47,37 @@ export function GeometryChangeDialogHost() {
     pendingRef.current = null;
     setPending(null);
   };
-  const key = `${pending.type}-${pending.request.kind}-${pending.request.id}`;
-  return pending.type === 'change'
-    ? <GeometryChangeDialog key={key} request={pending.request} onDone={result => {
+  if (pending.type === 'change') {
+    const key = `change-${pending.request.kind}-${pending.request.id}`;
+    return <GeometryChangeDialog key={key} request={pending.request} onDone={result => {
       close();
       pending.resolve(result);
-    }} />
-    : <AreaRetirementDialog key={key} request={pending.request} onDone={confirmed => {
-      close();
-      pending.resolve(confirmed);
     }} />;
+  }
+  const finishRemoval = (receipt: AreaRemovalReceipt | null) => {
+    close();
+    pending.resolve(receipt);
+    if (!receipt) return;
+    showGlobalSnackbar({
+      severity: 'success',
+      message: receipt.targets[0]?.outcome === 'retire'
+        ? t('hierarchy:removal.savedFromSeason', { name: receipt.name, season: receipt.season_label })
+        : t('hierarchy:removal.saved', { name: receipt.name }),
+      ...(canUndoRemoval && {
+        actionLabel: t('common:actions.undo'),
+        onAction: async () => {
+          try {
+            await cropAPI.revertBatch(receipt.batch_id);
+          } catch {
+            showGlobalSnackbar({ severity: 'error', message: t('hierarchy:removal.undoFailed') });
+            return;
+          }
+          showGlobalSnackbar({ severity: 'success', message: t('hierarchy:removal.undone') });
+          await pending.request.onUndone?.();
+        },
+      }),
+    });
+  };
+  const key = `remove-${pending.request.kind}-${pending.request.targets.map(target => target.id).join('-')}`;
+  return <AreaRemovalDialog key={key} request={pending.request} onDone={finishRemoval} />;
 }

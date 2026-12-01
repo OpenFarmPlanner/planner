@@ -196,6 +196,12 @@ const renderCalculatedValueCell = (
   const displayValue = params.formattedValue ?? params.value;
   const hasDisplayValue = displayValue !== null && displayValue !== undefined && String(displayValue).trim() !== '';
 
+  if (status === 'unknown') {
+    return <Box component="span" title={hasDisplayValue ? t('hierarchy:geometryStatus.currentReference') : undefined}>
+      {hasDisplayValue ? `${String(displayValue)} · ${t('hierarchy:geometryStatus.reference')}`
+        : t('hierarchy:geometryStatus.unknown')}
+    </Box>;
+  }
   return <Box component="span">{hasDisplayValue ? String(displayValue) : '—'}</Box>;
 };
 

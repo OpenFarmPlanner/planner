@@ -132,11 +132,13 @@ geometry ([#1634](https://github.com/OpenFarmPlanner/planner/issues/1634)).
 **Erweitertes Beet** (Widened bed) was 10 × 1 m in the previous season and is
 10 × 1.5 m from the current season's start under the same ID; its previous
 season's peas keep their 8 m² on the 10 m² bed.
-**Stillgelegtes Beet** (Retired bed) is retired from the next season; its
-previous season's peas stay. Both beds have previous-season plans only, so the
+**Entferntes Beet** (Removed bed) is removed from the next season and keeps its
+previous season's peas. Both beds have previous-season plans only, so the
 current season's yield, seed, young-plant and rotation stories are unchanged. Select each season in Growing Areas → List to
-compare: the widened bed shows 10 then 15 m², and the retired bed shows
-*Stillgelegt* in the next season and no longer appears in the bed picker there.
+compare the 10 and 15 m² sizes. The removed bed shows *Nicht mehr verfügbar*
+in German in the next season and stays out of that season's bed picker.
+Choose a physical change to apply new measurements from a season boundary.
+Use **Correct measurements** to repair the measurements for the displayed interval.
 Both carry explanatory notes in every demo language; Italian, Portuguese and
 Dutch use the English template as a whole.
 

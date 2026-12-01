@@ -17,10 +17,10 @@ export function SuggestedSeasonAlert({ season, formatDate, disabled, onChoose }:
     <Alert severity="info" sx={{ '& .MuiAlert-message': { flexGrow: 1 } }}>
       <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}
         sx={{ alignItems: { xs: 'flex-start', sm: 'center' }, justifyContent: 'space-between' }}>
-        <span>{t('retirement.suggestedSeason', { season: season.label, date: formatDate(season.start_date) })}</span>
+        <span>{t('removal.suggestedSeason', { season: season.label, date: formatDate(season.start_date) })}</span>
         <Button color="inherit" size="small" disabled={disabled} onClick={() => onChoose(season)}
           sx={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
-          {t('retirement.useSuggestedSeason', { season: season.label })}
+          {t('removal.useSuggestedSeason', { season: season.label })}
         </Button>
       </Stack>
     </Alert>

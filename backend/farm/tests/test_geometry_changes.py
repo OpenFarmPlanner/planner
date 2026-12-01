@@ -36,6 +36,7 @@ PREVIEW_URL = '/openfarmplanner/api/growing-area-geometry/preview/'
 CONFIRM_URL = '/openfarmplanner/api/growing-area-geometry/confirm/'
 NEXT_YEAR = date.today().year + 1
 NOVEMBER_END = date(NEXT_YEAR - 1, 11, 30)
+DECEMBER_MID = date(NEXT_YEAR - 1, 12, 10)
 
 
 class GeometryChangeTestCase(ProjectApiTestCase):
@@ -152,12 +153,19 @@ class PhysicalChangeTest(GeometryChangeTestCase):
         self.assertEqual(response.data['code'], 'geometry_preview_stale')
         self.assertEqual(Version.objects.filter(bed=self.bed).count(), 1)
 
-    def test_a_second_change_on_the_same_date_asks_for_a_correction(self):
-        self.confirm(self.preview(width_m=1.5))
-        again = self.preview(width_m=2)
-        self.assertEqual(again.status_code, 409)
-        self.assertEqual(again.data['code'], 'geometry_version_exists_on_date')
-        self.assertIn('version_id', again.data)
+    def test_a_second_physical_change_reuses_the_version_on_that_boundary(self):
+        first = self.confirm(self.preview(width_m=1.5))
+        second = self.confirm(self.preview(width_m=2))
+        self.assertEqual(second.status_code, 200, second.data)
+        self.assertEqual(first.data['version_id'], second.data['version_id'])
+        self.assertEqual(second.data['revision_after'], 2)
+        self.assertEqual(self.bed_at(self.next_season.start_date).width_m, 2.0)
+        self.assertEqual(Version.objects.filter(bed=self.bed).count(), 2)
+        undo_url = f"/openfarmplanner/api/history/batch/{second.data['batch_id']}/revert/"
+        undo = self.client.post(undo_url)
+        self.assertEqual(undo.status_code, 200, undo.data)
+        restored = self.bed_at(self.next_season.start_date)
+        self.assertEqual((restored.version_id, restored.width_m), (first.data['version_id'], 1.5))
 
     def test_a_season_before_the_first_observation_is_refused(self):
         past = Season.objects.create(
@@ -202,6 +210,51 @@ class SeasonalPhysicalChangeTest(GeometryChangeTestCase):
         self.setup = Version.objects.get(bed=self.bed)
         Version.objects.filter(pk=self.setup.pk).update(effective_from=self.observed)
         self.url = f'/openfarmplanner/api/beds/{self.bed.pk}/'
+
+    def test_an_unused_late_observation_also_changes_from_the_selected_season(self):
+        edited = self.client.patch(self.url, {'width_m': 1.5}, format='json',
+                                   HTTP_X_SEASON_ID=str(self.season.pk))
+        self.assertEqual(
+            (edited.status_code, edited.data['code']), (409, 'geometry_preview_required'),
+        )
+        self.assertTrue(edited.data['physical_change_available'])
+        self.assertEqual(self.bed_at(self.start).status, 'unknown')
+        confirmed = self.confirm(self.preview(season=self.season.pk, width_m=1.5))
+        self.assertEqual(confirmed.status_code, 200, confirmed.data)
+        self.assertEqual(self.bed_at(self.start).width_m, 1.5)
+
+    def test_project_restore_keeps_the_original_observation_and_applicable_resize(self):
+        original_name = self.bed.name
+        receipt = self.confirm(self.preview(season=self.season.pk, width_m=1.5))
+        self.assertEqual(receipt.status_code, 200, receipt.data)
+        record_project_checkpoint(self.project, capture_project_state(self.project))
+        checkpoint = EntityRevision.objects.filter(project=self.project).latest('created_at')
+        renamed = self.client.patch(self.url, {'name': 'Different name'}, format='json')
+        self.assertEqual(renamed.status_code, 200, renamed.data)
+        restore_project_version(self.project, checkpoint, user_name='tester')
+        self.bed.refresh_from_db()
+        self.setup.refresh_from_db()
+        self.assertEqual(self.bed.name, original_name)
+        self.assertTrue(self.setup.superseded)
+        self.assertEqual((self.setup.effective_from, self.setup.width_m), (self.observed, 1.0))
+        self.assertEqual(self.bed_at(self.start).version_id, receipt.data['version_id'])
+        self.assertEqual(self.bed_at(self.start - timedelta(days=1)).status, 'unknown')
+
+    def test_a_new_unused_setup_can_be_adjusted_directly_in_its_own_season(self):
+        selected = {'HTTP_X_SEASON_ID': str(self.next_season.pk)}
+        created = self.client.post('/openfarmplanner/api/beds/', {
+            'name': 'New bed', 'field': self.field.pk, 'length_m': 5, 'width_m': 1,
+        }, format='json', **selected)
+        self.assertEqual(created.status_code, 201, created.data)
+        bed_id = created.data['id']
+        setup = Version.objects.get(bed_id=bed_id)
+        edited = self.client.patch(
+            f'/openfarmplanner/api/beds/{bed_id}/', {'width_m': 1.5}, format='json', **selected,
+        )
+        self.assertEqual(edited.status_code, 200, edited.data)
+        self.assertEqual(edited.data['geometry']['version_id'], setup.pk)
+        setup.refresh_from_db()
+        self.assertEqual((setup.effective_from, setup.width_m), (self.next_season.start_date, 1.5))
 
     def test_first_late_observation_is_kept_with_a_subsequent_explicit_version(self):
         # A previous season's plan still has its original capacity and no dated measurements.
@@ -573,10 +626,17 @@ class DatedStructureContractTest(GeometryChangeTestCase):
         layout = BedLayout.objects.get(bed=self.bed)
         self.assertEqual((layout.x, self.bed_at(date.today()).width_m), (18, 2))
 
-    def test_an_unused_area_corrects_the_viewed_interval_directly(self):
+    def test_an_unused_area_needs_a_preview_to_correct_a_scheduled_change(self):
         response = self.client.patch(self.url, {'width_m': 1.8}, format='json',
                                      HTTP_X_SEASON_ID=str(self.next_season.pk))
-        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual((response.status_code, response.data['code']),
+                         (409, 'geometry_preview_required'))
+        self.assertTrue(response.data['physical_change_available'])
+        updated = self.confirm(self.preview(
+            action='correction', season=None, version_id=response.data['version_id'],
+            revision=response.data['revision'], width_m=1.8,
+        ))
+        self.assertEqual(updated.status_code, 200, updated.data)
         self.assertEqual(self.bed_at(date(NEXT_YEAR, 6, 1)).area_sqm, Decimal('18.0'))
         self.bed.refresh_from_db()
         self.assertEqual(self.bed.width_m, 1)
@@ -672,11 +732,12 @@ class RetirementTest(GeometryChangeTestCase):
         self.assertEqual(edit.status_code, 409)
         self.assertEqual(edit.data['code'], 'geometry_area_retired')
 
-    def test_plans_continuing_into_the_season_block_retirement(self):
+    @patch('farm.services.geometry_changes.timezone.localdate', return_value=DECEMBER_MID)
+    def test_plans_continuing_into_the_season_block_retirement(self, _localdate):
         self.plan(date(NEXT_YEAR - 1, 12, 1), date(NEXT_YEAR, 2, 1), '5')
         preview = self.retire()
         self.assertFalse(preview.data['can_confirm'])
-        self.assertEqual(preview.data['conflicts'][0]['code'], 'geometry_retirement_plans')
+        self.assertEqual(preview.data['conflicts'][0]['code'], 'geometry_retirement_uncertain_use')
 
     def test_a_parcel_retires_with_its_beds_and_undo_brings_all_back(self):
         preview = self.retire('field', self.field.pk)
@@ -796,13 +857,18 @@ class RetirementChronologyTest(RetirementTest):
 
     def test_physical_changes_keep_their_measurement_conflicts(self):
         self.confirm(self.preview(width_m=1.5))
+        start = self.next_season.start_date
+        plan = self.plan(start, start + timedelta(days=30), '2')
+        PlantingPlan.objects.filter(pk=plan.pk).update(actual_sowing_date=start)
         again = self.preview(width_m=2)
-        self.assertEqual(again.status_code, 409)
-        self.assertEqual(again.data['code'], 'geometry_version_exists_on_date')
+        self.assertEqual(again.status_code, 200, again.data)
+        self.assertEqual(again.data['conflicts'], [{'code': 'geometry_physical_use'}])
+        self.assertIsNone(again.data['token'])
 
 
 class DeletionProtectionTest(GeometryChangeTestCase):
     def test_used_areas_answer_with_the_retirement_context(self):
+        Location.objects.create(project=self.project, name='Other location')
         self.plan(date.today(), date.today() + timedelta(days=20), '1')
         for kind, area in (('bed', self.bed), ('field', self.field), ('location', self.location)):
             with self.subTest(kind=kind):

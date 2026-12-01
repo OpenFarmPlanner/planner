@@ -114,6 +114,9 @@ class UnusedAreaRemovalTest(AreaRemovalTestCase):
         self.assertFalse(preview.data['can_confirm'])
         self.assertIsNone(preview.data['token'])
         self.assertIn('area_last_location', [item['code'] for item in preview.data['conflicts']])
+        deleted = self.client.delete(f'/openfarmplanner/api/locations/{self.location.pk}/')
+        self.assertEqual((deleted.status_code, deleted.data['code']), (409, 'area_last_location'))
+        self.assertTrue(Location.objects.filter(pk=self.location.pk).exists())
 
 
 class UsedAreaRemovalTest(AreaRemovalTestCase):
@@ -268,10 +271,70 @@ class RemovalChronologyTest(AreaRemovalTestCase):
             project=self.project, start_date=date(NEXT_YEAR + 1, 1, 1),
             end_date=date(NEXT_YEAR + 1, 12, 31),
         )
-        self.plan(self.bed, date(NEXT_YEAR, 4, 1), date(NEXT_YEAR, 7, 1))
+        plan = self.plan(self.bed, date(NEXT_YEAR, 4, 1), date(NEXT_YEAR, 7, 1))
         preview = self.preview('bed', [self.bed.pk], self.this_season)
         self.assertEqual(self.codes(preview), ['geometry_retirement_plans'])
         self.assertEqual(preview.data['suggested_season']['id'], after_next.pk)
+        affected = preview.data['targets'][0]['affected_plans']
+        self.assertEqual(affected['count'], 1)
+        self.assertEqual(affected['results'][0]['id'], plan.pk)
+        self.assertIn(self.crop_.name, affected['results'][0]['label'])
+
+    def test_an_undated_future_draft_is_named_without_detaching_it(self):
+        plan = PlantingPlan.objects.create(
+            project=self.project, bed=self.bed, crop=self.crop_, season=self.next_season,
+        )
+        preview = self.preview('bed', [self.bed.pk], self.this_season)
+        self.assertEqual(self.codes(preview), ['geometry_retirement_plans'])
+        self.assertEqual(preview.data['targets'][0]['affected_plans']['results'][0]['id'], plan.pk)
+        self.assertIsNone(preview.data['token'])
+        plan.refresh_from_db()
+        self.assertEqual(plan.bed_id, self.bed.pk)
+
+    def test_a_completed_earlier_plan_is_not_offered_for_removal_or_reassignment(self):
+        start = self.this_season.start_date
+        plan = self.plan(self.bed, start - timedelta(days=10), start + timedelta(days=30))
+        PlantingPlan.objects.filter(pk=plan.pk).update(
+            actual_sowing_date=start - timedelta(days=10),
+            recorded_harvest_end_date=start - timedelta(days=1),
+        )
+        preview = self.preview('bed', [self.bed.pk], self.this_season)
+        self.assertTrue(preview.data['can_confirm'], preview.data)
+        self.assertEqual(preview.data['targets'][0]['affected_plans']['count'], 0)
+        self.assertEqual(self.confirm(preview).status_code, 200)
+        self.assertTrue(PlantingPlan.objects.filter(pk=plan.pk, bed=self.bed).exists())
+
+    def test_a_scheduled_task_is_named_and_cannot_be_removed_implicitly(self):
+        task = Task.objects.create(
+            project=self.project, field=self.field, title='Prepare the north beds',
+            due_date=self.this_season.start_date + timedelta(days=2),
+        )
+        preview = self.preview('field', [self.field.pk], self.this_season)
+        self.assertEqual(self.codes(preview), ['geometry_retirement_pending_tasks'])
+        self.assertEqual(
+            preview.data['conflicts'][0]['tasks'], [{'id': task.pk, 'title': task.title}],
+        )
+        self.assertEqual(preview.data['suggested_season']['id'], self.next_season.pk)
+        self.assertIsNone(preview.data['token'])
+        task.refresh_from_db()
+        self.assertEqual((task.status, task.field_id), ('pending', self.field.pk))
+
+    def test_geometry_history_on_a_descendant_prevents_parent_hard_deletion(self):
+        explicit = Version.objects.create(
+            project=self.project, bed=self.bed, parent_field=self.field,
+            effective_from=self.this_season.start_date - timedelta(days=1),
+            origin=Version.ORIGIN_PHYSICAL_CHANGE,
+        )
+        url = f'/openfarmplanner/api/fields/{self.field.pk}/'
+        deleted = self.client.delete(url, HTTP_X_SEASON_ID=str(self.next_season.pk))
+        self.assertEqual((deleted.status_code, deleted.data['code']), (409, 'area_in_use'))
+        preview = self.preview('field', [self.field.pk], self.next_season)
+        self.assertTrue(preview.data['can_confirm'], preview.data)
+        self.assertEqual(preview.data['targets'][0]['outcome'], 'retire')
+        receipt = self.confirm(preview)
+        self.assertEqual(receipt.status_code, 200, receipt.data)
+        self.assertTrue(Version.objects.filter(pk=explicit.pk, bed=self.bed).exists())
+        self.assertTrue(Field.objects.filter(pk=self.field.pk).exists())
 
     def test_no_suggestion_without_a_valid_later_season(self):
         self.plan(self.bed, date(NEXT_YEAR, 4, 1), date(NEXT_YEAR, 7, 1))
@@ -290,6 +353,20 @@ class RemovalChronologyTest(AreaRemovalTestCase):
 
 
 class RemovalContractTest(AreaRemovalTestCase):
+    def test_preview_uses_the_selected_season_when_the_body_has_no_season(self):
+        self.plan(self.bed, date(NEXT_YEAR - 1, 4, 1), date(NEXT_YEAR - 1, 8, 1))
+        body = {'kind': 'bed', 'ids': [self.bed.pk]}
+        selected = {'HTTP_X_SEASON_ID': str(self.next_season.pk)}
+        preview = self.client.post(PREVIEW_URL, body, format='json', **selected)
+        self.assertEqual(preview.data['season'], self.next_season.pk)
+        self.assertTrue(preview.data['can_confirm'], preview.data)
+        self.assertEqual(preview.data['targets'][0]['outcome'], 'retire')
+        no_season = self.client.post(
+            PREVIEW_URL, {**body, 'season': None}, format='json', **selected,
+        )
+        self.assertFalse(no_season.data['can_confirm'])
+        self.assertEqual(no_season.data['conflicts'][0]['code'], 'geometry_season_required')
+
     def test_a_change_after_the_preview_needs_a_fresh_check(self):
         preview = self.preview('bed', [self.other.pk])
         self.plan(self.other, date(NEXT_YEAR - 1, 5, 1), date(NEXT_YEAR - 1, 8, 1))

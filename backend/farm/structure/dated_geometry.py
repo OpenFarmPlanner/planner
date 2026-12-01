@@ -3,9 +3,9 @@
 Reads show the measurements recorded for the selected season's view date
 plus a ``geometry`` block, so List, Graphic and the detail pages agree.
 Writes compare submitted measurements with that same dated version: unchanged
-values never overwrite the present-row mirror; changes to an unused area
-correct the viewed version directly; changes to a used area need the
-preview/confirm workflow (``/api/growing-area-geometry/preview/``).
+values never overwrite the present-row mirror. An unused setup from the
+selected season can be corrected directly. Other dated changes use
+``/api/growing-area-geometry/preview/`` and checked confirmation.
 """
 
 from __future__ import annotations
@@ -22,7 +22,13 @@ from rest_framework.exceptions import APIException
 
 from farm.models import GrowingAreaGeometryVersion
 from farm.project_context import resolve_season_id_from_request
-from farm.services.geometry_changes import area_is_used, can_change_from_season, facts_as_dict
+from farm.services.geometry_changes import (
+    area_is_used,
+    area_removal_preserves_records,
+    can_change_from_season,
+    facts_as_dict,
+    keeps_location,
+)
 from farm.services.graphic_position_locks import require_unlocked_area_reparent
 from farm.services.growing_area_geometry import (
     AreaKind,
@@ -43,7 +49,7 @@ _PARENT_FIELD: dict[AreaKind, str | None] = {'location': None, 'field': 'locatio
 
 
 class GeometryPreviewRequired(APIException):
-    """A used area's measurements or parent change only through preview/confirm."""
+    """A structure edit needs a checked geometry preview or cannot proceed."""
 
     status_code = status.HTTP_409_CONFLICT
     default_code = 'geometry_preview_required'
@@ -168,7 +174,13 @@ def guard_geometry_update(
             'detail': 'A retired area keeps its last measurements.',
         })
     mirrored = mirror_version(kind, instance.pk)
-    if not area_is_used(request.active_project, kind, instance.pk):
+    new_setup = (
+        target is not None and season is not None
+        and target.origin == GrowingAreaGeometryVersion.ORIGIN_NEW_AREA
+        and target.effective_from == season.start_date
+    )
+    direct_edit = season is None or target is None or new_setup
+    if direct_edit and not area_is_used(request.active_project, kind, instance.pk):
         if target is None or mirrored is None or target.pk == mirrored.pk:
             return  # the save corrects the mirrored version
         correct_version(target, proposed)
@@ -176,7 +188,7 @@ def guard_geometry_update(
         return
     raise GeometryPreviewRequired({
         'code': 'geometry_preview_required',
-        'detail': 'Changing the measurements of a used area needs a preview.',
+        'detail': 'Changing these measurements needs a preview.',
         'kind': kind,
         'id': instance.pk,
         'name': instance.name,
@@ -186,7 +198,9 @@ def guard_geometry_update(
         'season': season.pk if season else None,
         'season_start': season.start_date if season else None,
         'season_label': season.label if season else None,
-        'physical_change_available': can_change_from_season(versions, season),
+        'physical_change_available': (
+            proposed.parent_id == base.parent_id and can_change_from_season(versions, season)
+        ),
         'previous': facts_as_dict(base),
         'proposed': facts_as_dict(proposed),
         **({'graphic_position_edit': True} if graphic_position_edit else {}),
@@ -213,9 +227,15 @@ def dated_context(view: Any, instances: list[Model]) -> dict[str, Any]:
 
 
 def guard_area_deletion(request: Any, instance: Model) -> None:
-    """A used area is retired, never deleted; an unused one may still be removed."""
+    """Keep the last location and protect records linked to the removed identity."""
     kind = area_kind(instance)
-    if not area_is_used(request.active_project, kind, instance.pk):
+    project = request.active_project
+    if kind == 'location' and not keeps_location(project, [instance.pk]):
+        raise GeometryPreviewRequired({
+            'code': 'area_last_location',
+            'detail': 'The project keeps at least one location.',
+        })
+    if not area_removal_preserves_records(project, kind, instance.pk):
         return
     _as_of, season = request_view_date(request)
     versions = GrowingAreaGeometryVersion.objects.applicable().filter(**{f'{kind}_id': instance.pk})
@@ -226,7 +246,7 @@ def guard_area_deletion(request: Any, instance: Model) -> None:
     ) or mirror_version(kind, instance.pk)
     raise GeometryPreviewRequired({
         'code': 'area_in_use',
-        'detail': 'A used growing area can be retired from a season instead of deleted.',
+        'detail': 'This area has records that need to be kept when it is removed.',
         'kind': kind,
         'id': instance.pk,
         'name': instance.name,

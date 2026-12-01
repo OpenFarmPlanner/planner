@@ -95,7 +95,7 @@ test('removes an unused bed with Delete and removes a late-observed bed from the
   const unusedTarget = page.locator(`[data-graphical-object-target="bed:${unused.id}"]`);
   await unusedTarget.press('Delete');
   const removal = page.getByRole('dialog', { name: '„Leeres Beet“ entfernen?' });
-  await expect(removal).toContainText('Leeres Beet · wird gelöscht');
+  await expect(removal).toContainText('wird gelöscht');
   await removal.getByRole('button', { name: 'Entfernen', exact: true }).click();
   await expect(removal).toBeHidden();
   await expect(unusedTarget).toHaveCount(0);
@@ -105,12 +105,12 @@ test('removes an unused bed with Delete and removes a late-observed bed from the
 
   const usedTarget = page.locator(`[data-graphical-object-target="bed:${used.id}"]`);
   await usedTarget.press('Shift+F10');
-  await page.getByRole('menu', { name: 'Genutztes Beet' }).getByRole('menuitem', { name: 'Löschen' }).click();
+  await page.getByRole('menu', { name: 'Genutztes Beet' }).getByRole('menuitem', { name: 'Entfernen' }).click();
   const retirement = page.getByRole('dialog', { name: '„Genutztes Beet“ entfernen?' });
-  await expect(retirement).toContainText(`Genutztes Beet · wird ab 1.1.${year} stillgelegt`);
+  await expect(retirement).toContainText(`Wird ab Saison ${year} entfernt.`);
   await retirement.getByRole('button', { name: 'Entfernen', exact: true }).click();
   await expect(retirement).toBeHidden();
-  await expect(page.getByText(`Genutztes Beet ab Saison ${year} stillgelegt`)).toBeVisible();
+  await expect(page.getByText(`„Genutztes Beet“ ab Saison ${year} entfernt.`)).toBeVisible();
   const saved = await apiRequest<{ id: number }>(page, 'GET', `/beds/${used.id}/`);
   expect(saved.id).toBe(used.id);
 });

@@ -19,7 +19,7 @@ import { GraphicalBedHoverDetails } from './GraphicalBedHoverDetails';
 import { BedTaskList } from '../components/tasks/BedTaskList';
 import { bedTaskUrgencyLabel, orderBedTasks, type BedTaskSummary, type bedTaskDateBounds } from '../components/tasks/bedTaskUrgency';
 import { isOpenTask } from '../components/tasks/taskBoard';
-import type { Task } from '../api/types';
+import type { GrowingAreaGeometry, Task } from '../api/types';
 import type { HierarchyEntityType } from '../components/hierarchy/details/hierarchyDetailRoutes';
 import type { MetricCoverage } from '../components/hierarchy/utils/growingAreaGeometry';
 import { useTranslation } from '../i18n';
@@ -46,7 +46,12 @@ export interface GraphicalAreaObject {
   id: number;
   name: string;
   parent?: string;
-  metrics: { width_m?: number | null; length_m?: number | null; area_sqm?: number | null };
+  metrics: {
+    width_m?: number | null;
+    length_m?: number | null;
+    area_sqm?: number | null;
+    geometry?: GrowingAreaGeometry;
+  };
   rect: Rect | null;
   coverage?: MetricCoverage;
 }
@@ -95,6 +100,10 @@ function ObjectFacts({ object, compact = false }: { object: GraphicalAreaObject;
     <>
       {!compact && object.parent && <Typography variant="caption" color="text.secondary">
         {t(object.type === 'bed' ? 'graphical.parentField' : 'graphical.location')}: {object.parent}
+      </Typography>}
+      {object.metrics.geometry?.status === 'unknown' && <Typography variant="caption" color="text.secondary">
+        {t(width || length || area
+          ? 'hierarchy:geometryStatus.currentReference' : 'hierarchy:geometryStatus.unknown')}
       </Typography>}
       {width !== null && length !== null ? <Typography variant="caption">
         {t('graphical.objects.dimensions', { width: numberText(width), length: numberText(length) })}

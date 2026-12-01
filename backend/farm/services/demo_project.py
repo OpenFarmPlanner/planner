@@ -118,30 +118,30 @@ DEMO_ROTATION_GROUP_NAMES = {
 # Dated growing-area geometry (#1634): one bed widened between seasons under
 # the same identity, one retired from the next season; both keep their plans.
 GEOMETRY_DEMO_BEDS = {
-    'de': ('Erweitertes Beet', 'Stillgelegtes Beet'),
-    'en': ('Widened bed', 'Retired bed'),
-    'fr': ('Planche élargie', 'Planche désaffectée'),
+    'de': ('Erweitertes Beet', 'Entferntes Beet'),
+    'en': ('Widened bed', 'Removed bed'),
+    'fr': ('Planche élargie', 'Planche retirée'),
     'es': ('Bancal ampliado', 'Bancal retirado'),
-    'it': ('Aiuola allargata', 'Aiuola dismessa'),
-    'pt': ('Canteiro alargado', 'Canteiro desativado'),
-    'nl': ('Verbreed bed', 'Buiten gebruik gesteld bed'),
+    'it': ('Aiuola allargata', 'Aiuola rimossa'),
+    'pt': ('Canteiro alargado', 'Canteiro retirado'),
+    'nl': ('Verbreed bed', 'Verwijderd bed'),
 }
 
 GEOMETRY_DEMO_NOTES = {
     'de': (
         'Seit dieser Saison 1,5 statt 1 m breit: 15 statt 10 m². '
         'Für die Erbsen der Vorsaison behält das Beet seine 10 m².',
-        'Ab der nächsten Saison stillgelegt. Die Erbsen der Vorsaison bleiben erhalten.',
+        'Ab der nächsten Saison entfernt. Die Erbsen der Vorsaison bleiben erhalten.',
     ),
     'en': (
         'Since this season 1.5 instead of 1 m wide: 15 instead of 10 m². '
         'For last season’s peas the bed keeps its 10 m².',
-        'Retired from next season. Last season’s peas are kept.',
+        'Removed from next season. Last season’s peas are kept.',
     ),
     'fr': (
         'Depuis cette saison, 1,5 m de large au lieu de 1 m : 15 m² au lieu de 10. '
         'Pour les pois de la saison précédente, la planche garde ses 10 m².',
-        'Désaffectée à partir de la saison prochaine. '
+        'Retirée à partir de la saison prochaine. '
         'Les pois de la saison précédente sont conservés.',
     ),
     'es': (

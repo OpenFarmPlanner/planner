@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Box, CircularProgress, FormControlLabel, Radio, RadioGroup, Stack, Typography } from '@mui/material';
+import { Alert, Box, Button, CircularProgress, FormControlLabel, Radio, RadioGroup, Stack, Typography } from '@mui/material';
 import axios from 'axios';
 import { growingAreaGeometryAPI } from '../../../api/api';
 import type {
@@ -17,10 +17,13 @@ import { showGlobalSnackbar } from '../../../utils/globalSnackbar';
 import { formatLocalizedNumber, resolveLocaleFromLanguage } from '../../../utils/numberLocalization';
 import { ConfirmationDialog } from '../../feedback/ConfirmationDialog';
 import { announceGeometryChange, type GeometryChangeResult } from './geometryChangeBridge';
+import { AffectedPlanList } from './AffectedPlanList';
 import { SuggestedSeasonAlert } from './SuggestedSeasonAlert';
 
-const LISTED_PLANS = 5;
 const STALE_CODES = new Set(['geometry_preview_stale', 'geometry_version_changed']);
+const PLAN_CONFLICTS = new Set([
+  'geometry_capacity_exceeded', 'geometry_positions_outside', 'geometry_layouts_outside',
+]);
 type MeasurementAction = Exclude<GeometryChangeAction, 'retirement'>;
 
 function changeRequest(
@@ -153,6 +156,9 @@ export function GeometryChangeDialog({ request, onDone }: {
   const previous = preview?.previous ?? request.previous;
   const proposed = preview?.proposed ?? request.proposed;
   const seasonStart = laterSeason?.start_date ?? request.season_start;
+  const hasPlanConflict = action === 'physical_change' && preview?.conflicts.some(
+    item => PLAN_CONFLICTS.has(item.code),
+  );
   const summary = useMemo(() => t('hierarchy:geometryChange.summary', {
     previous: facts(previous), proposed: facts(proposed),
   }), [facts, previous, proposed, t]);
@@ -187,14 +193,11 @@ export function GeometryChangeDialog({ request, onDone }: {
           {preview && <Stack spacing={1}>
             <Typography variant="body2">{t('hierarchy:geometryChange.affectedPlans', {
               count: plans?.count ?? 0, formatted: number(plans?.count ?? 0) })}</Typography>
-            {plans && plans.results.length > 0 && <Box component="ul" sx={{ m: 0, pl: 2.5 }}>
-              {plans.results.slice(0, LISTED_PLANS).map(plan => (
-                <Typography component="li" variant="body2" key={plan.id} sx={{ overflowWrap: 'anywhere' }}>
-                  {plan.label}</Typography>
-              ))}
-            </Box>}
             {preview.conflicts.map(item => <Alert severity="error" key={`c-${item.code}`}>{finding(item)}</Alert>)}
             {preview.warnings.map(item => <Alert severity="warning" key={`w-${item.code}`}>{finding(item)}</Alert>)}
+            {plans && <AffectedPlanList plans={plans} linked={hasPlanConflict} locale={locale} />}
+            {hasPlanConflict && <Button size="small" sx={{ alignSelf: 'flex-start' }}
+              disabled={busy} onClick={() => reload(action, laterSeason)}>{t('hierarchy:removal.recheck')}</Button>}
             {preview.suggested_season && <SuggestedSeasonAlert season={preview.suggested_season}
               formatDate={date} disabled={busy} onChoose={season => reload('physical_change', season)} />}
             {!preview.suggested_season && preview.conflicts.some(item => item.code === 'geometry_physical_use')

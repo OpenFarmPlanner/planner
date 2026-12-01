@@ -475,7 +475,7 @@
       "refreshed": "The area or its planting plans have changed in the meantime. The check was updated.",
       "geometry_version_exists_on_date": "Measurements are already recorded from this season start. Correct them instead.",
       "geometry_not_recorded_at_date": "No measurements are recorded for this season start yet. Correct the existing measurements.",
-      "geometry_area_retired": "The area is retired at this season start.",
+      "geometry_area_retired": "This area is already unavailable at the start of this season.",
       "geometry_version_changed": "The measurements have changed in the meantime. Reload the page and try again.",
       "geometry_preview_stale": "The check has expired. Check the change again.",
       "geometry_change_blocked": "The change does not fit the existing planting plans.",
@@ -487,29 +487,11 @@
       "not_found": "This area no longer exists."
     }
   },
-  "retirement": {
-    "title": "Retire “{{name}}”?",
-    "explanation": "“{{name}}” is used by planting plans, so it is not deleted. A retired area keeps its earlier planting plans but takes no new ones.",
-    "fromSeason": "Retire from season {{season}} ({{date}}).",
-    "descendants_one": "{{formatted}} area inside it is retired as well.",
-    "descendants_other": "The {{formatted}} areas inside it are retired as well.",
-    "confirm": "Retire",
-    "saved": "“{{name}}” is retired from {{date}}.",
-    "inUse": "This area is in use and cannot be deleted.",
-    "suggestedSeason": "Possible from season {{season}} ({{date}}).",
-    "useSuggestedSeason": "Choose season {{season}}",
-    "findings": {
-      "geometry_retirement_recorded_use": "Recorded work reaches into this season or later.",
-      "geometry_retirement_plans_one": "{{formatted}} planting plan reaches into this season or later. Move or delete it first.",
-      "geometry_retirement_plans_other": "{{formatted}} planting plans reach into this season or later. Move or delete them first.",
-      "geometry_retirement_later_versions": "Further measurements are already recorded from {{date}}. Choose a later season.",
-      "geometry_retirement_before_record": "Measurements are only recorded from {{date}}. The area cannot be retired before then.",
-      "geometry_retirement_before_creation": "The area was only set up from {{date}}. It cannot be retired before then.",
-      "geometry_area_retired": "The area is already retired at this season start."
-    }
-  },
   "geometryStatus": {
-    "retired": "Retired",
+    "reference": "Reference",
+    "currentReference": "Current measurements shown as a reference",
+    "unknown": "Measurements unknown for this season",
+    "retired": "No longer available",
     "not_yet_available": "Not set up yet",
     "unavailableForPlan": "This growing area is not available on the planting date."
   },
@@ -517,13 +499,13 @@
     "title": "Remove “{{name}}”?",
     "titleMany_one": "Remove {{formatted}} growing area?",
     "titleMany_other": "Remove {{formatted}} growing areas?",
-    "explanation": "Unused areas are deleted. Areas with planting plans or tasks keep their history and are retired from the selected season.",
+    "explanation": "Earlier seasons keep the area and its cultivation records.",
     "deleted": "is deleted",
     "deletedWithInside_one": "is deleted with {{formatted}} area inside it",
     "deletedWithInside_other": "is deleted with {{formatted}} areas inside it",
-    "retired": "is retired from {{date}}",
-    "retiredWithInside_one": "is retired from {{date}} with {{formatted}} area inside it",
-    "retiredWithInside_other": "is retired from {{date}} with {{formatted}} areas inside it",
+    "retired": "Removed from season {{season}}.",
+    "retiredWithInside_one": "Removed from season {{season}} with {{formatted}} area inside it.",
+    "retiredWithInside_other": "Removed from season {{season}} with {{formatted}} areas inside it.",
     "more_one": "and {{formatted}} more",
     "more_other": "and {{formatted}} more",
     "confirm": "Remove",
@@ -532,8 +514,26 @@
     "savedMany_other": "{{formatted}} growing areas removed.",
     "undone": "Removal undone.",
     "undoFailed": "Undo is no longer possible because the areas have changed since.",
+    "suggestedSeason": "Possible from season {{season}} ({{date}}).",
+    "useSuggestedSeason": "Choose season {{season}}",
+    "savedFromSeason": "“{{name}}” removed from season {{season}}.",
+    "inUse": "This area has cultivation records or changes that must be kept.",
+    "recheck": "Check again",
+    "rechecked": "The area or its records changed. The preview has been refreshed.",
+    "noLaterSeason": "Add a later season or review continuing planting plans and tasks.",
     "findings": {
-      "area_last_location": "The project keeps at least one location."
+      "area_last_location": "The project keeps at least one location.",
+      "geometry_retirement_recorded_use": "Cultivation or work was recorded for this season or later. The area stays available for that period.",
+      "geometry_retirement_uncertain_use": "Cultivation may have started and could still be ongoing. The area stays available for that period.",
+      "geometry_retirement_plans_one": "{{formatted}} planting plan extends into this season or later. Edit, move, or delete it.",
+      "geometry_retirement_plans_other": "{{formatted}} planting plans extend into this season or later. Edit, move, or delete them.",
+      "geometry_retirement_pending_tasks_one": "{{formatted}} open task falls in this season or later. Edit or reschedule it.",
+      "geometry_retirement_pending_tasks_other": "{{formatted}} open tasks fall in this season or later. Edit or reschedule them.",
+      "geometry_retirement_later_versions": "Another change to this area is already effective from {{date}}.",
+      "geometry_retirement_before_record": "This area is first documented on {{date}}.",
+      "geometry_retirement_before_creation": "This area is set up from {{date}}.",
+      "geometry_area_retired": "This area is already unavailable at the start of this season.",
+      "geometry_season_required": "Choose the season from which to remove the area."
     }
   }
 }

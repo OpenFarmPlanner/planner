@@ -2030,7 +2030,7 @@ export default function GraphicalFields({
       message: receipt.count > 1 ? tHierarchy('removal.savedMany', {
         count: receipt.count, formatted: formatLocalizedNumber(receipt.count, getActiveFormattingLocale()),
       }) : receipt.targets[0]?.outcome === 'retire'
-        ? tHierarchy('crops:history.batch.areaRetirement', { name: receipt.name, season: receipt.season_label })
+        ? tHierarchy('removal.savedFromSeason', { name: receipt.name, season: receipt.season_label })
         : tHierarchy('removal.saved', { name: receipt.name }),
       // Undo reverts a history batch, which the server allows project admins only.
       ...(canRevertHistory ? {
