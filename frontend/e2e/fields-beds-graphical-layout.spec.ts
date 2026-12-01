@@ -403,9 +403,10 @@ test('selects the deepest object, keeps the native blank-canvas menu and support
   await expect(hint).toHaveCount(0);
 
   const center = await at(`bed-rect-${bed.id}`);
-  const scale = (await activeCamera(page)).scale;
+  const beforeDoubleClick = await activeCamera(page);
   await page.mouse.dblclick(center.x, center.y);
-  await expect.poll(async () => (await activeCamera(page)).scale).toBeGreaterThan(scale);
+  expect(await activeCamera(page)).toEqual(beforeDoubleClick);
+  await page.keyboard.press('Escape');
   await expect(preview).toHaveCount(0);
   await expect(page).toHaveURL(/fields-beds$/);
   await selectGraphicDisplay(page, 'Aufgaben');
@@ -1771,6 +1772,51 @@ test('uses one metric zoom range for fitting a large site and working on a small
 
 test.describe('metric zoom on a touch-capable phone', () => {
   test.use({ hasTouch: true, viewport: { width: 375, height: 800 } });
+
+  test('zooms on a touch double-tap but keeps the camera still on mouse double-clicks', async ({ page, request }) => {
+    await page.setViewportSize({ width: 1100, height: 800 });
+    await loginWithDeterministicProject(page, request, 'graphical-double-tap', { loginAsAdmin: true });
+    const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: 'Doppeltipp' });
+    const parcel = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+      name: 'Parzelle', location: location.id, length_m: 12, width_m: 8,
+    });
+    const writes: string[] = [];
+    page.on('request', item => {
+      if (['PUT', 'PATCH', 'POST', 'DELETE'].includes(item.method()) && new URL(item.url()).pathname.includes('/api/')) {
+        writes.push(item.method() + ' ' + new URL(item.url()).pathname);
+      }
+    });
+    await page.goto('/app/fields-beds');
+    await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+    await selectLocation(page, 'Doppeltipp');
+    const canvas = page.locator('.konvajs-content');
+    const blankPoint = async () => {
+      const bounds = (await canvas.boundingBox())!;
+      return { x: bounds.x + bounds.width - 80, y: bounds.y + bounds.height - 70 };
+    };
+    const parcelPoint = () => canvasInteractionPoint(page, `field-rect-${parcel.id}`);
+    const verifyDoubleClick = async ({ x, y }: { x: number; y: number }) => {
+      const before = await activeCamera(page);
+      await page.mouse.dblclick(x, y);
+      expect(await activeCamera(page)).toEqual(before);
+    };
+    await verifyDoubleClick(await blankPoint());
+    await verifyDoubleClick(await parcelPoint());
+    await toggleGraphicEdit(page);
+    await verifyDoubleClick(await blankPoint());
+    const target = await parcelPoint();
+    await page.mouse.click(target.x, target.y);
+    await expect(page.getByTestId('graphical-area-dimensions')).toBeVisible();
+    await verifyDoubleClick(await parcelPoint());
+    await toggleGraphicEdit(page);
+
+    const before = await activeCamera(page);
+    const touch = await parcelPoint();
+    await page.touchscreen.tap(touch.x, touch.y);
+    await page.touchscreen.tap(touch.x, touch.y);
+    await expect.poll(async () => (await activeCamera(page)).scale).toBeGreaterThan(before.scale);
+    expect(writes).toEqual([]);
+  });
 
   test('anchors a moving pinch and fits a bed through its read-only long-press menu', async ({ page, request, browserName }, testInfo) => {
     test.skip(browserName !== 'chromium', 'Uses real two-finger touch input through Chromium');

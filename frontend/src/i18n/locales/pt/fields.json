@@ -326,26 +326,6 @@
       "alreadyUndone": "Esta alteração já foi anulada.",
       "conflict": "A alteração já não pode ser anulada, porque há alterações posteriores que dependem dela.",
       "failed": "Não foi possível anular a alteração."
-    },
-    "arrange": {
-      "label": "Alinhar e distribuir",
-      "align": {
-        "left": "Alinhar à esquerda",
-        "centerX": "Centrar horizontalmente",
-        "right": "Alinhar à direita",
-        "top": "Alinhar em cima",
-        "centerY": "Centrar verticalmente",
-        "bottom": "Alinhar em baixo"
-      },
-      "distribute": {
-        "x": "Distribuir na horizontal",
-        "y": "Distribuir na vertical"
-      },
-      "distributeMetric": {
-        "x": "Distribuir na horizontal ({{gap}} m de intervalo)",
-        "y": "Distribuir na vertical ({{gap}} m de intervalo)"
-      },
-      "refused": "As novas posições não cabem na área."
     }
   },
   "commands": {

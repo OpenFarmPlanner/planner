@@ -326,26 +326,6 @@
       "alreadyUndone": "Questa modifica è già stata annullata.",
       "conflict": "La modifica non si può più annullare perché modifiche successive dipendono da essa.",
       "failed": "Non è stato possibile annullare la modifica."
-    },
-    "arrange": {
-      "label": "Allinea e distribuisci",
-      "align": {
-        "left": "Allinea a sinistra",
-        "centerX": "Centra orizzontalmente",
-        "right": "Allinea a destra",
-        "top": "Allinea in alto",
-        "centerY": "Centra verticalmente",
-        "bottom": "Allinea in basso"
-      },
-      "distribute": {
-        "x": "Distribuisci orizzontalmente",
-        "y": "Distribuisci verticalmente"
-      },
-      "distributeMetric": {
-        "x": "Distribuisci orizzontalmente ({{gap}} m di distanza)",
-        "y": "Distribuisci verticalmente ({{gap}} m di distanza)"
-      },
-      "refused": "Le nuove posizioni non entrano nella superficie."
     }
   },
   "commands": {

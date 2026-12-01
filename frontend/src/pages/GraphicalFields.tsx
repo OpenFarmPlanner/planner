@@ -61,11 +61,9 @@ import { layoutRect } from '../planting-plans/plantLayouts';
 import AutorenewIcon from "@mui/icons-material/Autorenew";
 import { isPrimaryModifierOnly, undoRedoShortcut } from "../utils/platform";
 import {
-  effectiveItems, moveDeltaToStored, moveDeltaToView, pickBoxedAreas, storedDelta, useGraphicalMoveSelection, type BoxableArea, type MoveSelection, type MoveSelectionItem, type MoveTarget,
+  moveDeltaToStored, moveDeltaToView, pickBoxedAreas, storedDelta, useGraphicalMoveSelection, type BoxableArea, type MoveSelection, type MoveSelectionItem, type MoveTarget,
 } from "./useGraphicalMoveSelection";
 import { DraftHistoryButtons, GraphicalContextToolbar } from "./GraphicalContextToolbar";
-import { GraphicalArrangeMenu } from "./GraphicalArrangeMenu";
-import type { ArrangeMoves, ArrangeRect } from "./graphicalArrangement";
 import SpaceDashboardOutlinedIcon from "@mui/icons-material/SpaceDashboardOutlined";
 import { cropLayoutRect, cropLayoutSpacing, useCropLayoutEdit } from "./useCropLayoutEdit";
 import { AGGREGATE_MIN_STEMS, AGGREGATE_MIN_TASK_STEMS } from "./individualPlantAggregation";
@@ -110,7 +108,7 @@ import { createGraphicPlacementContext, createParentLocalPlacement, type Graphic
 import { GraphicalGeometryWarnings } from "./GraphicalGeometryWarnings";
 import { GraphicalScaleIndicator, QUALIFIED_SCALE_INDICATOR_CLEARANCE, SCALE_INDICATOR_CLEARANCE } from './GraphicalScaleIndicator';
 import { GraphicalPlantDistanceGuide, GraphicalSnapGuides } from "./GraphicalSnapGuides";
-import { analyzeGraphicalGeometry, getBedWorldRect, getGeometryOutlines, getMeasuredArea, getGraphicalBedLayout, getGraphicalFreeRects, getSchematicLocationLayout, previewPosition, type GeometryPreview, type GraphicalParcel, type OutlineKind } from "./graphicalAreaGeometry";
+import { analyzeGraphicalGeometry, getBedWorldRect, getGeometryOutlines, getGraphicalBedLayout, getGraphicalFreeRects, getSchematicLocationLayout, previewPosition, type GeometryPreview, type GraphicalParcel, type OutlineKind } from "./graphicalAreaGeometry";
 import ModeToggle from "../components/ModeToggle";
 import {
   clampInsideBoundary,
@@ -1059,11 +1057,8 @@ export default function GraphicalFields({
   /** The draft offset of a moved bed in the rendered frame, or null when it is not moved. */
   const moveOffsetFor = (kind: 'bed' | 'field', id: number) => {
     const current = moveSelection.selection;
-    const item = current?.kind === kind ? current.items.find(entry => entry.id === id) : undefined;
-    if (!current || !item) return null;
-    // An arranged area (#1781) moves by its own offset before the common delta.
-    const spot = current.arranged?.[id] ?? item;
-    return moveDeltaToView(current, spot.x - item.x + current.dx, spot.y - item.y + current.dy);
+    if (current?.kind !== kind || !current.items.some(item => item.id === id)) return null;
+    return moveDeltaToView(current, current.dx, current.dy);
   };
   const [moveSaving, setMoveSaving] = useState(false);
   const moveDrag = useRef<{ x: number; y: number; dx: number; dy: number } | null>(null);
@@ -1077,11 +1072,10 @@ export default function GraphicalFields({
     const current = moveSelection.selection;
     if (!current || !moveSelection.moved || moveSaving) return;
     const position = (item: MoveSelectionItem) => ({ x: item.x + current.dx, y: item.y + current.dy, version: 1 });
-    const placed = effectiveItems(current);
-    const bedEntries: BedLayoutEntry[] = current.kind !== 'bed' ? [] : placed.map(item => ({
+    const bedEntries: BedLayoutEntry[] = current.kind !== 'bed' ? [] : current.items.map(item => ({
       ...layoutsByBed[item.id], bed: item.id, location: current.locationId, ...position(item),
     }));
-    const fieldEntries: FieldLayoutEntry[] = current.kind !== 'field' ? [] : placed.map(item => ({
+    const fieldEntries: FieldLayoutEntry[] = current.kind !== 'field' ? [] : current.items.map(item => ({
       ...layoutsByField[item.id], field: item.id, location: current.locationId, ...position(item),
     }));
     // The first saved parcel position also stores the location boundary's origin, as a single drop does.
@@ -1112,29 +1106,6 @@ export default function GraphicalFields({
       setMoveError(extractApiErrorMessage(failure, tHierarchy, t('fields:graphical.moveSelection.saveError')));
     } finally {
       setMoveSaving(false);
-    }
-  };
-  /** The selected areas as drawn, with the draft applied, for align and distribute (#1781). */
-  const arrangeRects = (selection: MoveSelection): ArrangeRect[] => selection.items.flatMap(item => {
-    const rect = areaObjects.get(graphicalObjectKey(selection.kind, item.id))?.rect;
-    const offset = moveOffsetFor(selection.kind, item.id);
-    return rect ? [{ id: item.id, x: rect.x + (offset?.dx ?? 0), y: rect.y + (offset?.dy ?? 0),
-      width: rect.width, height: rect.height }] : [];
-  });
-  const arrangementScale = (selection: MoveSelection): number | null => {
-    const measured = selection.kind === 'bed'
-      ? activeScene?.parcels.find(parcel => parcel.field.id === selection.parentId)?.layout.pixelsPerMeter
-        && selection.items.every(item => getMeasuredArea(bedsById.get(item.id) ?? {}) !== null)
-      : selection.items.every(item => activeScene?.fieldRectsById.get(item.id)?.supportsMetricSpacing);
-    return measured ? FIELD_WORLD_PX_PER_METER : null;
-  };
-  /** Applies drawn moves as one draft step, or none when an area would leave its parent. */
-  const arrangeMoveSelection = (moves: ArrangeMoves) => {
-    const current = moveSelection.selection;
-    if (!current) return;
-    const stored = new Map([...moves].map(([id, move]) => [id, moveDeltaToStored(current, move.dx, move.dy)]));
-    if (!moveSelection.arrange(stored)) {
-      showGlobalSnackbar({ severity: 'info', message: t('fields:graphical.arrange.refused') });
     }
   };
   // Arrow keys move the selected areas in the visual direction: 10 cm, with Shift 1 m. Escape
@@ -3209,8 +3180,6 @@ export default function GraphicalFields({
                       actions={<>
                         <DraftHistoryButtons canUndo={moveSelection.canUndo} canRedo={moveSelection.canRedo}
                           disabled={moveSaving} onUndo={() => { moveSelection.undo(); }} onRedo={() => { moveSelection.redo(); }} />
-                        <GraphicalArrangeMenu rects={arrangeRects(moveSelection.selection)}
-                          pxPerMeter={arrangementScale(moveSelection.selection)} disabled={moveSaving} onArrange={arrangeMoveSelection} />
                         <Button onClick={cancelMoveSelection} disabled={moveSaving} sx={{ minHeight: 44 }}>
                           {t('common:actions.cancel')}</Button>
                         <Button variant="contained" disabled={!moveSelection.moved || moveSaving} sx={{ minHeight: 44 }}
@@ -3344,11 +3313,11 @@ export default function GraphicalFields({
                     onTap={objects.releaseStage}
                     onContextMenu={objects.contextStage}
                     onWheel={(event) => handleStageWheel(locationId, event)}
-                    onDblTap={() => {
-                      // A finished long press must not also trigger Konva's double-tap zoom.
-                      if (!objects.didLongPress() && !activePinches.current.has(locationId)) handleStageDoubleTap(locationId);
+                    onDblTap={({ evt }) => {
+                      if (evt.type === 'touchend' && !objects.didLongPress() && !activePinches.current.has(locationId)) {
+                        handleStageDoubleTap(locationId);
+                      }
                     }}
-                    onDblClick={() => handleStageDoubleTap(locationId)}
                     onTouchStart={(event) =>
                       handleStageTouchStart(locationId, viewport, event)
                     }

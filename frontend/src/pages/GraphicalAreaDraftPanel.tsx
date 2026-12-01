@@ -1,6 +1,7 @@
 import { forwardRef, useRef, useState, type KeyboardEvent, type Ref } from 'react';
 import { Alert, Box, Button, Paper, Stack, TextField, Typography } from '@mui/material';
 import OpenWithIcon from '@mui/icons-material/OpenWith';
+import { AppTooltip } from '../components/AppTooltip';
 import { useTranslation } from '../i18n';
 import { DraftHistoryButtons, GraphicalContextToolbar } from './GraphicalContextToolbar';
 import { useFocusAfterMenu } from './useFocusAfterMenu';
@@ -56,7 +57,7 @@ export function MeasurementFields({ lengthM, widthM, autoFocus = false, compact 
   const parsedWidth = parse(width);
   return (
     <>
-      <Stack direction="row" spacing={1}>
+      <Stack direction="row" spacing={1} sx={{ maxWidth: '100%' }}>
         <TextField size="small" required autoFocus={autoFocus} inputRef={lengthInputRef}
           label={t('hierarchy:columns.length')} value={length}
           slotProps={{ htmlInput: { inputMode: 'decimal' } }} sx={{ minWidth: 0, width: compact ? 112 : undefined }}
@@ -65,7 +66,7 @@ export function MeasurementFields({ lengthM, widthM, autoFocus = false, compact 
           slotProps={{ htmlInput: { inputMode: 'decimal' } }} sx={{ minWidth: 0, width: compact ? 112 : undefined }}
           onChange={event => { setWidth(event.target.value); onChange(parsedLength, parse(event.target.value)); }} />
       </Stack>
-      <Typography variant="body2" role="status" sx={{ whiteSpace: 'nowrap' }}>
+      <Typography variant="body2" role="status">
         {parsedLength !== null && parsedWidth !== null ? t('graphical.draft.area', {
           area: formatLocalizedNumber(parsedLength * parsedWidth, locale, { maximumFractionDigits: 2 }),
         }) : t('graphical.draft.enterDimensions')}
@@ -189,6 +190,7 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
   useFocusAfterMenu(lengthInput, focusInputs);
   const measured = values.lengthM !== null && values.widthM !== null;
   const canSave = measured && !saving && !unchanged;
+  const moveSeveralLabel = t('graphical.moveSelection.start');
   return (
     <GraphicalContextToolbar ref={ref} label={t('graphical.dimensions.title', { name })} title={name}
       hint={notice} testId="graphical-area-dimensions"
@@ -205,14 +207,20 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
             onUndo={history.onUndo} onRedo={history.onRedo} />
         )}
         {onMoveSeveral && unchanged && (
-          <Button onClick={onMoveSeveral} sx={{ minHeight: 44 }}>{t('graphical.moveSelection.start')}</Button>
+          <AppTooltip title={moveSeveralLabel}>
+            <Button onClick={onMoveSeveral} aria-label={moveSeveralLabel}
+              sx={{ minHeight: 44, minWidth: { xs: 44, sm: 64 }, px: { xs: 0, sm: 2 } }}>
+              <OpenWithIcon sx={{ display: { xs: 'block', sm: 'none' } }} fontSize="small" />
+              <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>{moveSeveralLabel}</Box>
+            </Button>
+          </AppTooltip>
         )}
-        <Button onClick={onCancel} sx={{ minHeight: 44 }}>{t('common:actions.cancel')}</Button>
+        <Button onClick={onCancel} sx={{ minHeight: 44, px: { xs: 1, sm: 2 } }}>{t('common:actions.cancel')}</Button>
         <Button type="submit" form="graphical-dimension-form" variant="contained" disabled={!canSave}
-          sx={{ minHeight: 44 }}>{t('common:actions.save')}</Button>
+          sx={{ minHeight: 44, px: { xs: 1, sm: 2 } }}>{t('common:actions.save')}</Button>
       </>}>
-      <Stack id="graphical-dimension-form" component="form" noValidate direction="row" spacing={1.5}
-        sx={{ alignItems: 'center', minWidth: 0 }}
+      <Stack id="graphical-dimension-form" component="form" noValidate direction="row"
+        sx={{ alignItems: 'center', flexWrap: 'wrap', columnGap: 1.5, rowGap: 0.5, minWidth: 0 }}
         onBlur={() => onInputsBlur?.()}
         onSubmit={event => {
           event.preventDefault();
