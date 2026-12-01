@@ -303,6 +303,9 @@ test('previews a new crop footprint and its margins before creating a plan', asy
   const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
     name: 'Blockparzelle', location: location.id, length_m: 5, width_m: 4,
   });
+  const emptyParcel = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    name: 'Freie Parzelle', location: location.id, length_m: 3, width_m: 2,
+  });
   const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
     name: 'Blockbeet', field: field.id, length_m: 1.2, width_m: 1.2,
   });
@@ -316,11 +319,23 @@ test('previews a new crop footprint and its margins before creating a plan', asy
   const bedTarget = page.locator(`[data-graphical-object-target="bed:${bed.id}"]`);
   const dialog = page.getByRole('dialog', { name: 'Pflanzen hinzufügen' });
   const toolbar = page.getByTestId('graphical-crop-layout');
+  const chooseCrop = async () => {
+    await dialog.getByRole('combobox').first().click();
+    await page.getByRole('option', { name: 'Beetblocktomate' }).click();
+  };
+  await page.locator(`[data-graphical-object-target="field:${emptyParcel.id}"]`).press('Shift+F10');
+  await page.getByRole('menu', { name: 'Freie Parzelle' }).getByRole('menuitem', { name: 'Pflanzen hinzufügen' }).click();
+  await chooseCrop();
+  await dialog.getByRole('button', { name: 'Beet hinzufügen' }).click();
+  const bedDraft = page.getByTestId('graphical-area-draft');
+  await expect(bedDraft).toBeVisible();
+  await bedDraft.getByRole('button', { name: 'Abbrechen' }).click();
+  await expect(bedDraft).toHaveCount(0);
+
   const openNewFootprint = async (rows: boolean) => {
     await bedTarget.press('Shift+F10');
     await page.getByRole('menu', { name: 'Blockbeet' }).getByRole('menuitem', { name: 'Pflanzen hinzufügen' }).click();
-    await dialog.getByRole('combobox').first().click();
-    await page.getByRole('option', { name: 'Beetblocktomate' }).click();
+    await chooseCrop();
     await dialog.getByRole('textbox', { name: 'Pflanztermin', exact: true }).fill(`15.5.${year}`);
     if (rows) await dialog.getByRole('radio', { name: 'Reihen' }).check();
     else await dialog.getByRole('textbox', { name: /Fläche/ }).first().fill('0,60');
