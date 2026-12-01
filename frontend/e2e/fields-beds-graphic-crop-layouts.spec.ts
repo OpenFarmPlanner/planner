@@ -172,14 +172,30 @@ test('asks which succession layout to inspect and deletes only the selected plan
   await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
   await page.getByRole('option', { name: 'Überlappungshof', exact: true }).click();
   await selectGraphicDisplay(page, 'Pflanzdetails');
-  await page.getByTestId('graphical-crop-date').click();
-  await page.getByRole('button', { name: 'Ganze Saison' }).click();
+  const date = page.getByTestId('graphical-crop-date');
+  await date.click();
+  const dateDialog = page.getByRole('dialog', { name: 'Stichtag für Kulturen' });
+  await dateDialog.getByRole('button', { name: 'Ganze Saison' }).click();
+  await expect(date).toHaveAccessibleName('Stichtag für Kulturen · Ganze Saison');
   await expect.poll(async () => (await shapes(page, 'crop-layout-region-')).length).toBe(2);
   await page.keyboard.press('Escape');
   await expect(page.locator('[role="menu"]')).toHaveCount(0);
-  const [region] = await shapes(page, `crop-layout-region-${first.id}`);
-  const canvas = (await page.locator('.konvajs-content').boundingBox())!;
-  await page.mouse.click(canvas.x + region.x + region.width / 2, canvas.y + region.y + region.height / 2, { button: 'right' });
+  await expect(dateDialog).toHaveCount(0);
+  const layoutTarget = () => page.evaluate(planId => {
+    const konva = (window as unknown as { Konva: { stages: import('konva').default.Stage[] } }).Konva;
+    const stage = konva.stages.find(item => item.container()?.isConnected);
+    const node = stage?.find('Rect').find(item => item.getAttr('data-crop-layout-plan') === planId);
+    if (!stage || !node) return null;
+    const rect = node.getClientRect();
+    const point = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+    const box = stage.container().getBoundingClientRect();
+    const screen = { x: box.x + point.x, y: box.y + point.y };
+    return stage.getIntersection(point)?.getAttr('data-crop-layout-plan') && document.elementFromPoint(screen.x, screen.y)?.tagName === 'CANVAS'
+      ? screen : null;
+  }, first.id);
+  await expect.poll(layoutTarget).not.toBeNull();
+  const target = (await layoutTarget())!;
+  await page.mouse.click(target.x, target.y, { button: 'right' });
   const chooser = page.getByRole('menu', { name: 'Anbauplan auswählen' });
   await expect(chooser.getByRole('menuitem')).toHaveCount(2);
   await chooser.getByRole('menuitem', { name: new RegExp(`Anbauplan ${first.id}$`) }).click();

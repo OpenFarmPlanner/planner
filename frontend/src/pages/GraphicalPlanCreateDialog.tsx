@@ -176,10 +176,11 @@ export function GraphicalPlanCreateDialog({ bed, beds, season, onClose, onCreate
     : denseRows && hasMeasuredBed ? t('plantingPlans:placement.rows') : null;
   const canPlace = Boolean(onPlace && bedWidth && bedLength && !asIndividual);
   const place = canPlace && Boolean(draft.value.place);
+  const rowsBlocked = asRows && (place ? rowsUnavailable : rowsProblem);
   const number = (value: number, digits = 2) => formatLocalizedNumber(value, numberLocale, { maximumFractionDigits: digits });
 
   const submit = async () => {
-    if (asRows && rowsProblem) return;
+    if (rowsBlocked) return;
     const problem = planFormProblem(form, crop, { bounds: seasonBounds, contains }, numberLocale, t, {
       individual: asRows || asIndividual, requiresBed: !asIndividual,
     });
@@ -323,7 +324,7 @@ export function GraphicalPlanCreateDialog({ bed, beds, season, onClose, onCreate
         planId: null, bedLabel: selectedBed.label, acceptance: rotation.getControls(rotationKey),
         cultureLabel: cropOptions.find(option => String(option.value) === form.crop)?.label ?? '',
       } : undefined}
-      submitting={saving} submitDisabled={(!asIndividual && !selectedBed) || (asRows && Boolean(rowsProblem))}
+      submitting={saving} submitDisabled={(!asIndividual && !selectedBed) || Boolean(rowsBlocked)}
       onClose={onClose} onSubmit={() => { void submit(); }} />
   );
 }
