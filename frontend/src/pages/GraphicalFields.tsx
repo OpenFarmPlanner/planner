@@ -2022,9 +2022,8 @@ export default function GraphicalFields({
     const editing = isLocationEditMode(locationId);
     const fromTool = editing && boxToolLocation === locationId;
     // Empty space is the canvas itself or the free area inside the location boundary.
-    const key = (event.target as Konva.Node).getAttr('data-graphical-object-key') as string | undefined;
-    const fromEmptySpace = event.evt.shiftKey
-      && (event.target === event.target.getStage() || Boolean(key?.startsWith('location:')));
+    const fromEmptySpace = event.evt.shiftKey && (event.target === event.target.getStage()
+      || String((event.target as Konva.Node).getAttr('data-graphical-object-key') ?? '').startsWith('location:'));
     if (!fromTool && !fromEmptySpace) return false;
     // Outside Edit graphic, Shift+drag selects plants or areas like Shift+click does.
     if (!editing && !browseIndividualPlants && !selectAreas) return false;
