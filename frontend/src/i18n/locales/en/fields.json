@@ -283,6 +283,22 @@
       "alreadyUndone": "This change has already been undone.",
       "conflict": "The change can't be undone anymore because later changes depend on it.",
       "failed": "The change could not be undone."
+    },
+    "arrange": {
+      "label": "Align and distribute",
+      "align": {
+        "left": "Align left",
+        "centerX": "Align horizontal centres",
+        "right": "Align right",
+        "top": "Align top",
+        "centerY": "Align vertical centres",
+        "bottom": "Align bottom"
+      },
+      "distribute": {
+        "x": "Distribute horizontally ({{gap}} m apart)",
+        "y": "Distribute vertically ({{gap}} m apart)"
+      },
+      "refused": "The new positions don't fit inside the area."
     }
   },
   "commands": {

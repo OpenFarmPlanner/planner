@@ -139,3 +139,23 @@ describe('move draft history', () => {
     expect(result.current.canUndo).toBe(false);
   });
 });
+
+describe('arranged move drafts (#1781)', () => {
+  const target = { locationId: 1, kind: 'bed' as const, parentId: 10, bounds: { width: 100, height: 50 }, rotation: 0 as const };
+  const items = [{ id: 1, x: 10, y: 5, width: 10, height: 5 }, { id: 2, x: 40, y: 20, width: 20, height: 5 }];
+
+  it('moves single areas as one undoable step and refuses one that would leave the parent', () => {
+    const { result } = renderHook(() => useGraphicalMoveSelection());
+    act(() => { result.current.select(target, items); });
+    act(() => { result.current.arrange(new Map([[2, { dx: -30, dy: 0 }]])); });
+    expect(result.current.moved).toBe(true);
+    expect(result.current.selection?.arranged?.[2]).toEqual({ x: 10, y: 20 });
+    let refused = true;
+    act(() => { refused = !result.current.arrange(new Map([[1, { dx: 0, dy: 60 }]])); });
+    expect(refused).toBe(true);
+    act(() => { result.current.undo(); });
+    expect(result.current.moved).toBe(false);
+    act(() => { result.current.redo(); });
+    expect(result.current.selection?.arranged?.[2]).toEqual({ x: 10, y: 20 });
+  });
+});

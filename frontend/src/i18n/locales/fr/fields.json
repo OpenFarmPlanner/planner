@@ -293,6 +293,22 @@
       "alreadyUndone": "Cette modification a déjà été annulée.",
       "conflict": "La modification ne peut plus être annulée, car des changements ultérieurs en dépendent.",
       "failed": "La modification n’a pas pu être annulée."
+    },
+    "arrange": {
+      "label": "Aligner et répartir",
+      "align": {
+        "left": "Aligner à gauche",
+        "centerX": "Centrer horizontalement",
+        "right": "Aligner à droite",
+        "top": "Aligner en haut",
+        "centerY": "Centrer verticalement",
+        "bottom": "Aligner en bas"
+      },
+      "distribute": {
+        "x": "Répartir horizontalement (écart de {{gap}} m)",
+        "y": "Répartir verticalement (écart de {{gap}} m)"
+      },
+      "refused": "Les nouvelles positions ne tiennent pas dans la surface."
     }
   },
   "commands": {

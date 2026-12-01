@@ -556,6 +556,61 @@ test.describe('moving several areas on touch', () => {
   });
 });
 
+test('aligns and distributes beds of unequal sizes in Edit graphic and saves them at once (#1781)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphic-area-arrange', { loginAsAdmin: true });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: LOCATION });
+  const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    name: PARCEL, location: location.id, length_m: 20, width_m: 10,
+  });
+  const beds = [];
+  for (const [name, length] of [['Beet Kurz', 3], ['Beet Mittel', 5], ['Beet Lang', 7]] as const) {
+    beds.push(await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+      name, field: field.id, length_m: length, width_m: 1.2,
+    }));
+  }
+  await openGraphic(page, location.id);
+  await toggleGraphicEdit(page);
+  for (const bed of beds) {
+    const point = await canvasInteractionPoint(page, `bed-rect-${bed.id}`);
+    await page.keyboard.down('Shift');
+    await page.mouse.click(point.x, point.y);
+    await page.keyboard.up('Shift');
+  }
+  const toolbar = page.getByRole('region', { name: 'Beete verschieben' });
+  await expect(toolbar).toContainText('3 Beete verschieben');
+  const drawn = () => Promise.all(beds.map(bed => screenRect(page, `bed-rect-${bed.id}`)));
+
+  await toolbar.getByRole('button', { name: 'Ausrichten und verteilen' }).click();
+  await page.getByRole('menuitem', { name: 'Links ausrichten' }).click();
+  await expect.poll(async () => {
+    const rects = await drawn();
+    return Math.max(...rects.map(rect => rect.x)) - Math.min(...rects.map(rect => rect.x));
+  }).toBeLessThan(0.5);
+
+  // Distributing shows the equal gap in metres before it is applied, and keeps the outer extent.
+  const before = await drawn();
+  await toolbar.getByRole('button', { name: 'Ausrichten und verteilen' }).click();
+  await expect(page.getByRole('menuitem', { name: /^Senkrecht gleich verteilen \(\d+(,\d+)? m Abstand\)$/ })).toBeVisible();
+  await page.getByRole('menuitem', { name: /^Senkrecht gleich verteilen/ }).click();
+  await expect.poll(async () => {
+    const rects = (await drawn()).sort((a, b) => a.y - b.y);
+    const gaps = [rects[1].y - rects[0].y - rects[0].height, rects[2].y - rects[1].y - rects[1].height];
+    return Math.abs(gaps[0] - gaps[1]);
+  }).toBeLessThan(0.5);
+  const after = await drawn();
+  expect(Math.min(...after.map(rect => rect.y))).toBeCloseTo(Math.min(...before.map(rect => rect.y)), 0);
+  expect(Math.max(...after.map(rect => rect.y + rect.height)))
+    .toBeCloseTo(Math.max(...before.map(rect => rect.y + rect.height)), 0);
+
+  const saved = page.waitForResponse(response => response.url().endsWith(`/locations/${location.id}/layouts/`)
+    && response.request().method() === 'PUT');
+  await toolbar.getByRole('button', { name: 'Speichern' }).click();
+  const body = (await saved).request().postDataJSON() as { bed_layouts: { bed: number }[] };
+  expect(body.bed_layouts.map(entry => entry.bed).sort()).toEqual(beds.map(bed => bed.id).sort());
+  await expect(page.getByText('3 Beete verschoben.')).toBeVisible();
+});
+
 test('creates a planting plan for the exact bed from its Graphic menu without leaving Graphic', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, 'graphic-plan-create', { loginAsAdmin: true });
