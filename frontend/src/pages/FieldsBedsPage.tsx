@@ -738,6 +738,7 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
             onIndividualCreationHandled={finishIndividualCreationRequest}
             onOpenDetails={openGraphicalDetails}
             onOpenIndividualPlan={id => void navigate(plantingPlanDetailPath(id))}
+            onEditPlantingPlan={id => void navigate(`/app/planting-plans?planId=${id}&edit=true`)}
             onOpenIndividualCrop={id => void navigate(`/app/crops?cropId=${id}`)}
             canCompleteTasks={Boolean(activeProjectMembership)}
             hierarchyData={hierarchyData}

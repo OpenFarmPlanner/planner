@@ -20,7 +20,7 @@ import { useFieldDuplication } from "../components/hierarchy/hooks/useFieldDupli
 import { nextFreeName } from "../components/hierarchy/utils/bedNaming";
 import { BulkBedCreateDialog } from "../components/hierarchy/BulkBedCreateDialog";
 import type { HierarchyRowAction } from "../components/hierarchy/growingAreaActions";
-import { bedAPI, fieldAPI, locationAPI } from "../api/api";
+import { bedAPI, fieldAPI, locationAPI, plantingPlanAPI } from "../api/api";
 import { pickInlineSiteConditions } from "../components/hierarchy/utils/siteConditions";
 import { normalizeAreaValue } from "../components/hierarchy/utils/hierarchyAreaParsing";
 import { extractApiErrorMessage } from "../api/errors";
@@ -50,6 +50,14 @@ import { useTranslation } from "../i18n";
 import { GraphicalCropLayouts, type CropLayoutEntry } from "./GraphicalCropLayouts";
 import { GraphicalCropLayoutToolbar } from "./GraphicalCropLayoutToolbar";
 import OpenWithIcon from "@mui/icons-material/OpenWith";
+import ZoomInMapIcon from '@mui/icons-material/ZoomInMapOutlined';
+import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined';
+import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
+import { ConfirmationDialog } from '../components/feedback/ConfirmationDialog';
+import { formatCropDisplayName } from '../crops/cropDisplay';
+import { formatSeasonDate } from '../seasons/formatSeasonDate';
+import { layoutRect } from '../planting-plans/plantLayouts';
 import AutorenewIcon from "@mui/icons-material/Autorenew";
 import { isPrimaryModifierOnly, undoRedoShortcut } from "../utils/platform";
 import {
@@ -73,6 +81,7 @@ import { GraphicalDisplayLegend } from "./GraphicalDisplayLegend";
 import { GraphicalBedLabels } from "./GraphicalBedLabels";
 import {
   bedCropDisplayName, bedCropPhaseLabel, includesCrops, includesTasks, indexBedCultivations, projectBedCultivation, usesCropTime,
+  type BedCultivationEntry,
 } from "./graphicalCultivation";
 import { graphicalBedCropFill, graphicalCropPhaseColor, graphicalGeometryOutline } from './graphicalDisplayStyle';
 import { GraphicalCanvasTools } from "./GraphicalCanvasTools";
@@ -111,6 +120,7 @@ import {
   isGraphicalLengthHorizontal,
   rotateRect,
   rotateRectBetweenSizes,
+  projectRectInParent,
   turnRotation,
   type GraphicalRotation,
   type Rect as PlacementRect,
@@ -154,7 +164,7 @@ import {
   type RectViewModel,
 } from "./graphicalFieldsGeometry";
 import { useAreaDrag, type AreaDragOptions, type DragSnapping } from "./graphicalAreaDrag";
-import { useGraphicalStageSize } from "./useGraphicalStageSize";
+import { getGraphicalPortalContainer, useGraphicalStageSize } from "./useGraphicalStageSize";
 import { formatLocalizedNumber, getActiveFormattingLocale } from "../utils/numberLocalization";
 import LoadRetryButton from '../components/LoadRetryButton';
 import { hasPendingFieldLayout, saveTrackedBedLayout, saveTrackedFieldLayout, waitForLocationLayoutSaves } from './graphicalLayoutRequests';
@@ -208,6 +218,7 @@ export default function GraphicalFields({
   individualPlantsInWorkspaceToolbar = false,
   onOpenDetails,
   onOpenIndividualPlan,
+  onEditPlantingPlan,
   onOpenIndividualCrop,
   canCompleteTasks = false,
   hierarchyData,
@@ -215,7 +226,7 @@ export default function GraphicalFields({
   cameraState: controlledCameraState,
   onCameraStateChange,
 }: GraphicalFieldsProps) {
-  const { t } = useTranslation(["fields", "common", "ganttChart"]);
+  const { t } = useTranslation(["fields", "common", "ganttChart", "plantingPlans"]);
   const theme = useTheme();
   const getOutlineProps = (kind: OutlineKind | undefined, color: string, width: number, scale: number, approximate: boolean) => {
     const outline = kind ? graphicalGeometryOutline(theme, kind)
@@ -298,6 +309,7 @@ export default function GraphicalFields({
   const locationPlans = useAreaPlantingPlans('location', activeLocationId, activeSeasonId);
   const cropLayout = useCropLayoutEdit();
   const [removingCropLayout, setRemovingCropLayout] = useState<EditableCropLayoutPlan | null>(null);
+  const [deletingCropLayoutPlan, setDeletingCropLayoutPlan] = useState<EditableCropLayoutPlan | null>(null);
   const cropLayoutScope = `${browsingMode}:${interactionMode}:${editableLocationId}:${activeLocationId}:${activeSeasonId}`;
   const [shownCropLayoutScope, setShownCropLayoutScope] = useState(cropLayoutScope);
   const [bedPlanningScope, setBedPlanningScope] = useState<string | null>(null);
@@ -305,6 +317,7 @@ export default function GraphicalFields({
     setShownCropLayoutScope(cropLayoutScope);
     setBedPlanningScope(null);
     setRemovingCropLayout(null);
+    setDeletingCropLayoutPlan(null);
     if (cropLayout.edit) cropLayout.close();
     if (planCreateBed) setPlanCreateBed(null);
   }
@@ -396,7 +409,8 @@ export default function GraphicalFields({
   const showTasks = includesTasks(displayMode);
   const loadLocationPlans = showCrops || showTasks;
   const selectedPlans = useAreaPlantingPlans('bed', loadLocationPlans ? null : selectedBedId, activeSeasonId);
-  const bedTasks = useBedTasks('location', showTasks || selectedPlantKey || (showCrops && selectedBedId !== null) ? activeLocationId : null,
+  const bedTasks = useBedTasks('location', showTasks || selectedPlantKey || objects.selectedCropLayoutIds?.length
+    || (showCrops && selectedBedId !== null) ? activeLocationId : null,
     activeSeasonId, { sharedPlans: locationPlans });
   // Keep out-of-period task markers mounted while the same scope refreshes.
   const taskPlans = showTasks ? bedTasks.taskTargetPlans : undefined;
@@ -407,7 +421,7 @@ export default function GraphicalFields({
   const previewTasks = loadLocationPlans ? bedTasks : selectedBedTasks;
   const planRequest = loadLocationPlans ? locationPlans : selectedPlans;
   const plansByBed = useMemo(() => indexBedCultivations(planRequest.plans), [planRequest.plans]);
-  const cropsByBed = useMemo(() => {
+  const cropsByBed = useMemo((): ReadonlyMap<number, readonly BedCultivationEntry[]> => {
     if (!cropReference || !individualSeason) return new Map();
     return new Map(Array.from(plansByBed, ([id, plans]) => [id, projectBedCultivation(plans, cropReference, individualSeason)]));
   }, [cropReference, individualSeason, plansByBed]);
@@ -434,51 +448,36 @@ export default function GraphicalFields({
     }
     return result;
   }, [cropReference, editedLayoutPlan, individualSeason, layoutSourcePlans]);
+  const selectedCropLayoutId = objects.selectedCropLayoutIds?.length === 1 ? objects.selectedCropLayoutIds[0] : undefined;
+  const selectedCropLayout = selectedBedId !== null && selectedCropLayoutId !== undefined
+    ? cropLayoutsByBed.get(selectedBedId)?.find(entry => entry.plan.id === selectedCropLayoutId) : undefined;
+  const canEditPlacedCropLayout = (entry: CropLayoutEntry) => canEditIndividualPlants
+    && canModifyCropLayout(entry.plan, activeSeasonId) && !activeDraft && !planCreateBed && !areaZoomOnly && !cropLayout.saving
+    && (!cropLayout.edit || cropLayout.edit.plan.id === entry.plan.id);
   /** Opens a placed layout in a temporary Planting details session, outside Edit graphic. */
   const openCropLayout = (bedId: number, entry: CropLayoutEntry, locationId: number,
     { focusInputs = false, switchDirection = false } = {}) => {
     const bed = beds.find(item => item.id === bedId);
-    if (!bed || !canEditIndividualPlants || !canModifyCropLayout(entry.plan, activeSeasonId)
-      || activeDraft || planCreateBed || areaZoomOnly || cropLayout.saving
-      || (cropLayout.edit && cropLayout.edit.plan.id !== entry.plan.id)) return;
+    if (!bed || !canEditPlacedCropLayout(entry)) return;
+    objects.close();
     cropLayout.start(entry.plan, { widthM: Number(bed.width_m), lengthM: Number(bed.length_m) }, locationId, focusInputs);
     if (switchDirection) cropLayout.changeDirection(previous => previous === 'along_length' ? 'across_width' : 'along_length');
   };
-  /** A click or tap on a placed layout selects its bed and opens the layout. */
-  const selectCropLayout = (target: Konva.Node, locationId: number) => {
-    if (displayMode !== 'areas') return;
-    const planId = target.getAttr('data-crop-layout-plan');
-    if (typeof planId !== 'number') return;
-    for (const [bedId, entries] of cropLayoutsByBed) {
-      const entry = entries.find(item => item.plan.id === planId);
-      if (entry) {
-        openCropLayout(bedId, entry, locationId);
-        return;
-      }
-    }
+  const planChoice = (plan: CropLayoutEntry['plan']) => {
+    const locale = getActiveFormattingLocale();
+    const date = plan.planting_date ? formatSeasonDate(plan.planting_date, locale) : null;
+    return [formatCropDisplayName(plan), date, t('fields:graphical.cropLayout.planNumber', { id: plan.id })].filter(Boolean).join(' · ');
   };
-  /** Bed menus list exact layouts. A crop-region hit also gives direct access to its row direction. */
-  const cropLayoutMenuActions = (bedId: number): HierarchyRowAction[] => {
+  const cropLayoutBedActions = (bedId: number): HierarchyRowAction[] => {
     const locationId = activeLocationId;
-    if (locationId === null || !canEditIndividualPlants || activeDraft) return [];
-    const entries = (cropLayoutsByBed.get(bedId) ?? [])
-      .filter(entry => canModifyCropLayout(entry.plan, activeSeasonId)
-        && (!cropLayout.edit || entry.plan.id === cropLayout.edit.plan.id));
-    const hit = objects.menu?.key === graphicalObjectKey('bed', bedId)
-      ? entries.find(entry => entry.plan.id === objects.menu?.cropLayoutId) : undefined;
-    const actions = (hit ? [hit] : entries).map<HierarchyRowAction>(entry => ({
+    if (locationId === null || cropDraftActive) return [];
+    const entries = cropLayoutsByBed.get(bedId) ?? [];
+    return entries.filter(canEditPlacedCropLayout).map(entry => ({
       id: `crop-layout-${entry.plan.id}`, group: 'details',
-      label: t('fields:graphical.cropLayout.edit', { name: entry.plan.crop_name }),
+      label: t('fields:graphical.cropLayout.edit', { name: entries.length === 1 ? formatCropDisplayName(entry.plan) : planChoice(entry.plan) }),
       icon: <OpenWithIcon fontSize="small" />,
       onClick: () => openCropLayout(bedId, entry, locationId, { focusInputs: true }),
     }));
-    if (hit?.plan.layout?.kind === 'rows') actions.push({
-      id: `crop-layout-direction-${hit.plan.id}`, group: 'details',
-      label: t('fields:graphical.cropLayout.switchDirection'),
-      icon: <AutorenewIcon fontSize="small" />,
-      onClick: () => openCropLayout(bedId, hit, locationId, { switchDirection: true }),
-    });
-    return actions;
   };
   const openTasksByBed = useMemo(() => new Map(Array.from(bedTasks.tasksByBed,
     ([id, tasks]) => [id, orderBedTasks(tasks.filter(isOpenTask))])), [bedTasks.tasksByBed]);
@@ -492,12 +491,15 @@ export default function GraphicalFields({
       ? [plan.id] : [])) : undefined;
   const cropPreview = cropReference && selectedBedId !== null ? {
     reference: cropReference,
-    entries: cropsByBed.get(selectedBedId) ?? [],
+    entries: (cropsByBed.get(selectedBedId) ?? []).filter(entry => !objects.selectedCropLayoutIds?.length
+      || objects.selectedCropLayoutIds.includes(entry.plan.id)),
     loading: planRequest.loading,
     failed: planRequest.failed,
     refresh: planRequest.refresh,
     placePlans: placeableBedPlans,
     onPlacePlan: (id: number) => openExistingCropLayout(id),
+    positionedPlans: new Map(cropLayoutsByBed.get(selectedBedId)?.map(({ plan }) => [plan.id, planChoice(plan)])),
+    onSelectLayout: (id: number) => objects.select(graphicalObjectKey('bed', selectedBedId), [id]),
   } : undefined;
   const coarsePointer = useMediaQuery('(pointer: coarse)');
   const finePointer = useMediaQuery('(pointer: fine)');
@@ -1782,6 +1784,18 @@ export default function GraphicalFields({
       showGlobalSnackbar({ severity: 'success', message });
     }
   };
+  const deleteCropLayoutPlan = async (plan: EditableCropLayoutPlan) => {
+    setDeletingCropLayoutPlan(null);
+    try {
+      await plantingPlanAPI.delete(plan.id);
+      objects.close();
+      refreshPlantPlans();
+      bedTasks.refresh();
+      showGlobalSnackbar({ severity: 'success', message: t('fields:graphical.cropLayout.deletedPlan') });
+    } catch (failure) {
+      showGlobalSnackbar({ severity: 'error', message: extractApiErrorMessage(failure, t, t('plantingPlans:errors.delete')) });
+    }
+  };
   const finishAreaRemoval = (receipt: AreaRemovalReceipt) => {
     closeObjectOverlays();
     clearAreaSelection();
@@ -2969,6 +2983,62 @@ export default function GraphicalFields({
             const next = clampViewportToStage(fitCanvas(bounds), contentBounds, canvasSize, fitPadding);
             setViewportByLocation(previous => ({ ...previous, [locationId]: next }));
           };
+          const cropLayoutBounds = (entry: CropLayoutEntry) => {
+            const { plan } = entry;
+            if (!plan.layout || plan.bed === null) return;
+            const bed = areaObjects.get(graphicalObjectKey('bed', plan.bed));
+            const size = { width: Number(bed?.metrics.width_m), height: Number(bed?.metrics.length_m) };
+            if (!bed?.rect || !(size.width > 0) || !(size.height > 0)) return;
+            const rotation = parcels.flatMap(parcel => parcel.layout.bedRects)
+              .find(item => item.id === plan.bed)?.placementRotation ?? DEFAULT_GRAPHICAL_ROTATION;
+            return projectRectInParent(layoutRect(plan.layout), size, bed.rect, rotation);
+          };
+          const selectedLayoutBounds = selectedCropLayout && cropLayoutBounds(selectedCropLayout);
+          const cropMenuBedId = objects.menu?.key.startsWith('bed:') && objects.menu.cropLayoutIds?.length
+            ? Number(objects.menu.key.slice(4)) : null;
+          const cropMenuEntries = cropMenuBedId === null ? [] : (cropLayoutsByBed.get(cropMenuBedId) ?? [])
+            .filter(entry => objects.menu?.cropLayoutIds?.includes(entry.plan.id));
+          const cropLayoutMenu = (() => {
+            if (cropMenuBedId === null || !cropMenuEntries.length || areaZoomOnly) return;
+            if (cropMenuEntries.length > 1) return {
+              name: t('fields:graphical.cropLayout.choosePlan'),
+              actions: cropMenuEntries.map<HierarchyRowAction>(({ plan }) => ({
+                id: `crop-plan-${plan.id}`, label: planChoice(plan), group: 'details',
+                onClick: () => objects.select(graphicalObjectKey('bed', cropMenuBedId), [plan.id]),
+              })),
+            };
+            const [entry] = cropMenuEntries;
+            const { plan } = entry;
+            const actions: HierarchyRowAction[] = [];
+            const canEdit = canEditPlacedCropLayout(entry);
+            const switching = canEdit && plan.layout?.kind === 'rows';
+            if (!cropDraftActive) {
+              if (onOpenIndividualPlan) actions.push({ id: 'plan-details', group: 'details',
+                label: t('plantingPlans:details.title'), icon: <InfoOutlinedIcon fontSize="small" />,
+                onClick: () => onOpenIndividualPlan(plan.id) });
+              if (canEdit && onEditPlantingPlan) actions.push({ id: 'edit-plan', group: 'details',
+                label: t('fields:graphical.cropLayout.editPlan'), icon: <EditOutlinedIcon fontSize="small" />,
+                onClick: () => onEditPlantingPlan(plan.id) });
+              const rect = cropLayoutBounds(entry);
+              if (rect) actions.push({ id: 'zoom-crop', group: 'details',
+                label: t('fields:graphical.cropLayout.zoomToCrop'), icon: <ZoomInMapIcon fontSize="small" />,
+                onClick: () => zoomToArea(rect) });
+              if (canEdit) actions.push({ id: 'edit-layout', group: 'create',
+                label: t('fields:graphical.cropLayout.editAction'), icon: <OpenWithIcon fontSize="small" />,
+                onClick: () => openCropLayout(cropMenuBedId, entry, locationId, { focusInputs: true }) });
+            }
+            if (switching) actions.push({ id: 'switch-direction', group: 'create',
+              label: t('fields:graphical.cropLayout.switchDirection'), icon: <AutorenewIcon fontSize="small" />,
+              onClick: () => openCropLayout(cropMenuBedId, entry, locationId, { switchDirection: true }) });
+            if (!cropDraftActive && canEdit && canModifyCropLayout(plan, activeSeasonId)) {
+              actions.push({ id: 'unplace-layout', group: 'destructive', label: t('fields:graphical.cropLayout.remove'),
+                onClick: () => setRemovingCropLayout(plan) });
+              actions.push({ id: 'delete-plan', group: 'destructive', color: 'error',
+                label: t('fields:graphical.cropLayout.deletePlan'), icon: <DeleteOutlineIcon fontSize="small" />,
+                onClick: () => setDeletingCropLayoutPlan(plan) });
+            }
+            return actions.length ? { name: formatCropDisplayName(plan), actions } : undefined;
+          })();
           const canEditPlant = (plant: GraphicalIndividualPlant) => individualPlants.canEdit && Boolean(plant.plan.updated_at)
             && !cropDraftActive && !individualPlants.movingPlans.has(plant.id);
           const editPlant = (plant: GraphicalIndividualPlant, action: IndividualPlacementAction) => {
@@ -3107,11 +3177,7 @@ export default function GraphicalFields({
                       problem={cropLayout.problem} onChange={cropLayout.change} onChangeDirection={cropLayout.changeDirection} onInputsBlur={cropLayout.endTyping}
                       history={{ canUndo: cropLayout.canUndo, canRedo: cropLayout.canRedo,
                         onUndo: cropLayout.undo, onRedo: cropLayout.redo }}
-                      onSave={() => { void cropLayout.save(finishCropLayoutChange); }} onRemove={() => {
-                        if (cropLayout.edit && canModifyCropLayout(cropLayout.edit.plan, activeSeasonId)) {
-                          setRemovingCropLayout(cropLayout.edit.plan);
-                        }
-                      }}
+                      onSave={() => { void cropLayout.save(finishCropLayoutChange); }}
                       confirmation={cropLayout.confirmation}
                       onConfirm={() => { void cropLayout.save(finishCropLayoutChange, true); }}
                       onDismissConfirmation={cropLayout.dismissConfirmation}
@@ -3228,11 +3294,8 @@ export default function GraphicalFields({
                       objects.cancelPress();
                       objects.clearHover();
                     }}
-                    onClick={(event) => { selectCropLayout(event.target, locationId); objects.releaseStage(event); }}
-                    onTap={event => {
-                      if (!objects.didLongPress()) selectCropLayout(event.target, locationId);
-                      objects.releaseStage(event);
-                    }}
+                    onClick={objects.releaseStage}
+                    onTap={objects.releaseStage}
                     onContextMenu={objects.contextStage}
                     onWheel={(event) => handleStageWheel(locationId, event)}
                     onDblTap={() => {
@@ -3367,6 +3430,7 @@ export default function GraphicalFields({
                                         surface={{ x: 0, y: 0, width: bedVm.width, height: bedVm.height }}
                                         rotation={bedVm.placementRotation} detailed={displayMode === 'areas'}
                                         scale={viewport.scale}
+                                        highlightedPlanId={selectedCropLayout?.plan.id}
                                         selected={cropLayout.edit && {
                                           planId: cropLayout.edit.plan.id, rect: cropLayoutRect(cropLayout.edit.values),
                                           direction: cropLayout.edit.values.direction,
@@ -3556,7 +3620,7 @@ export default function GraphicalFields({
                               zoomToArea(object.rect!);
                             },
                           }] : []),
-                          ...cropLayoutMenuActions(object.id),
+                          ...cropLayoutBedActions(object.id),
                         ],
                       }),
                     }) : undefined}
@@ -3574,6 +3638,10 @@ export default function GraphicalFields({
                       toggle: key => togglePlantSelection(key),
                       start: key => setPlantSelection({ scope: selectionScope, keys: [key], mode: true }),
                     } : undefined} bedTasks={previewTasks} plantTasks={bedTasks} cropPreview={cropPreview}
+                    cropLayout={selectedCropLayout} cropLayoutRect={selectedLayoutBounds} cropLayoutMenu={cropLayoutMenu}
+                    onOpenCropLayoutPlan={onOpenIndividualPlan}
+                    onEditCropLayout={selectedCropLayout && selectedBedId !== null && canEditPlacedCropLayout(selectedCropLayout)
+                      ? () => openCropLayout(selectedBedId, selectedCropLayout, locationId, { focusInputs: true }) : undefined}
                     onStartIndividualPlan={individualSeason && individualPlants.canEdit && !cropDraftActive ? object => {
                       const parent = { kind: object.type, id: object.id };
                       if (fullscreenLocationId === locationId) {
@@ -3639,12 +3707,19 @@ export default function GraphicalFields({
                     if (receipt) finishAreaRemoval(receipt);
                   }} />
                 )}
-                {removingCropLayout && <CropLayoutRemovalDialog plan={removingCropLayout}
+                {removingCropLayout && <CropLayoutRemovalDialog plan={removingCropLayout} container={getGraphicalPortalContainer()}
                   onCancel={() => setRemovingCropLayout(null)} onRemoved={(batchId, message) => {
                     setRemovingCropLayout(null);
                     cropLayout.close();
                     finishCropLayoutChange(batchId, message);
                   }} />}
+                {deletingCropLayoutPlan && <ConfirmationDialog open container={getGraphicalPortalContainer()}
+                  title={t('fields:graphical.cropLayout.deletePlan')}
+                  message={<>{t('plantingPlans:confirmDelete')}<br />{planChoice(deletingCropLayoutPlan)}</>}
+                  cancelLabel={t('common:actions.cancel')} confirmLabel={t('fields:graphical.cropLayout.deletePlan')}
+                  confirmButtonProps={{ color: 'error', variant: 'contained' }}
+                  onCancel={() => setDeletingCropLayoutPlan(null)}
+                  onConfirm={() => { void deleteCropLayoutPlan(deletingCropLayoutPlan); }} />}
                 {removingPlants.length > 0 && (
                   <IndividualPlantRemovalDialog plants={removingPlants} onCancel={() => setRemovingPlants([])}
                     onConfirm={mode => {

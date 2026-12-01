@@ -265,6 +265,13 @@
       "handles": "Trascina le maniglie su angoli e bordi oppure inserisci le misure."
     },
     "cropLayout": {
+      "editAction": "Modifica la disposizione della coltura",
+      "editPlan": "Modifica il piano di coltivazione",
+      "zoomToCrop": "Ingrandisci la coltura",
+      "choosePlan": "Scegli un piano di coltivazione",
+      "planNumber": "Piano {{id}}",
+      "deletePlan": "Elimina il piano di coltivazione",
+      "deletedPlan": "Piano di coltivazione eliminato.",
       "place": "Posiziona nella vista grafica",
       "confirmAllocation": "Conferma le modifiche alla coltivazione",
       "allocationArea": "Superficie: {{value}} m²",

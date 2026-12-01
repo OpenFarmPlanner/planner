@@ -10,6 +10,7 @@ import { DraftHistoryButtons, GraphicalContextToolbar } from './GraphicalContext
 import type { RowDirection } from '../planting-plans/plantLayouts';
 import { GraphicalRowDirectionField } from './GraphicalRowDirectionField';
 import { useFocusAfterMenu } from './useFocusAfterMenu';
+import { getGraphicalPortalContainer } from './useGraphicalStageSize';
 import {
   cropLayoutChanged, cropLayoutRows, type CropLayoutEdit, type CropLayoutValues,
 } from './useCropLayoutEdit';
@@ -51,7 +52,7 @@ function MetreField({ label, value, minimum, wide = false, disabled, inputRef, o
 
 /**
  * The contextual toolbar of a selected crop layout (#1582): exact size and
- * offset in the bed, the resulting rows, Save, Cancel and Remove placement.
+ * offset in the bed, the resulting rows, Save and Cancel.
  */
 export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   edit: CropLayoutEdit;
@@ -61,7 +62,6 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   onChange: (values: CropLayoutValues) => void;
   onChangeDirection: (direction: RowDirection) => void;
   onSave: () => void;
-  onRemove: () => void;
   onCancel: () => void;
   onEscape: () => void;
   confirmation: CropLayoutPlacementPreview | null;
@@ -72,7 +72,7 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   /** An input lost the focus: its typed value ends as one step. */
   onInputsBlur?: () => void;
 }>(function GraphicalCropLayoutToolbar({
-  edit, saving, error, problem, onChange, onChangeDirection, onSave, onRemove, onCancel, onEscape, history, onInputsBlur,
+  edit, saving, error, problem, onChange, onChangeDirection, onSave, onCancel, onEscape, history, onInputsBlur,
   confirmation, onConfirm, onDismissConfirmation,
 }, ref) {
   const { t } = useTranslation(['fields', 'hierarchy', 'plantingPlans', 'common']);
@@ -104,9 +104,6 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
           <DraftHistoryButtons canUndo={history.canUndo} canRedo={history.canRedo} disabled={saving}
             onUndo={history.onUndo} onRedo={history.onRedo} />
         )}
-        {!edit.placingExisting && <Button onClick={onRemove} disabled={saving} sx={{ minHeight: 44 }}>
-          {t('fields:graphical.cropLayout.remove')}
-        </Button>}
         <Button onClick={onCancel} disabled={saving} sx={{ minHeight: 44 }}>{t('common:actions.cancel')}</Button>
         <Button type="submit" form="graphical-crop-layout-form" variant="contained" disabled={!canSave}
           sx={{ minHeight: 44 }}>{t('common:actions.save')}</Button>
@@ -146,7 +143,8 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
         )}
       </Stack>
     </GraphicalContextToolbar>
-    {confirmation && <Dialog open onClose={onDismissConfirmation} aria-labelledby="crop-layout-allocation-title">
+    {confirmation && <Dialog open onClose={onDismissConfirmation} aria-labelledby="crop-layout-allocation-title"
+      container={getGraphicalPortalContainer()}>
       <DialogTitle id="crop-layout-allocation-title">{t('fields:graphical.cropLayout.confirmAllocation')}</DialogTitle>
       <DialogContent>
         <Stack spacing={0.75}>

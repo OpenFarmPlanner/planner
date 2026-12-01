@@ -255,6 +255,13 @@
       "handles": "Sleep de grepen op hoeken en randen of voer de maten in."
     },
     "cropLayout": {
+      "editAction": "Plantpatroon bewerken",
+      "editPlan": "Teeltplan bewerken",
+      "zoomToCrop": "Inzoomen op het gewas",
+      "choosePlan": "Kies een teeltplan",
+      "planNumber": "Plan {{id}}",
+      "deletePlan": "Teeltplan verwijderen",
+      "deletedPlan": "Teeltplan verwijderd.",
       "place": "Plaatsen in de grafische weergave",
       "confirmAllocation": "Wijzigingen aan het teeltplan bevestigen",
       "allocationArea": "Oppervlakte: {{value}} m²",

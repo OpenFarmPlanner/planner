@@ -26,6 +26,7 @@ interface ConfirmationDialogProps {
   onConfirm: () => void;
   maxWidth?: DialogProps['maxWidth'];
   fullWidth?: DialogProps['fullWidth'];
+  container?: DialogProps['container'];
   titleSx?: SxProps<Theme>;
   contentSx?: SxProps<Theme>;
   messageTypographyProps?: DialogMessageProps;
@@ -54,6 +55,7 @@ export function ConfirmationDialog({
   onConfirm,
   maxWidth = 'xs',
   fullWidth,
+  container,
   titleSx,
   contentSx,
   messageTypographyProps,
@@ -68,7 +70,7 @@ export function ConfirmationDialog({
   };
 
   return (
-    <Dialog open={open} onClose={handleClose} maxWidth={maxWidth} fullWidth={fullWidth}>
+    <Dialog open={open} onClose={handleClose} maxWidth={maxWidth} fullWidth={fullWidth} container={container}>
       <DialogTitle sx={titleSx}>{title}</DialogTitle>
       <DialogContent sx={contentSx}>
         <Typography variant="body2" {...messageTypographyProps}>

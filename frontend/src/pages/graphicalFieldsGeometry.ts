@@ -86,6 +86,7 @@ export interface GraphicalFieldsProps {
   onIndividualCreationHandled?: () => void;
   onOpenDetails?: (type: HierarchyEntityType, id: number) => void;
   onOpenIndividualPlan?: (id: number) => void;
+  onEditPlantingPlan?: (id: number) => void;
   onOpenIndividualCrop?: (id: number) => void;
   canCompleteTasks?: boolean;
   hierarchyData?: HierarchyDataState;

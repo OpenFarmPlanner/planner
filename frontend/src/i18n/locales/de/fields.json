@@ -255,6 +255,13 @@
       "handles": "Ziehe die Griffe an Ecken und Kanten oder gib die Maße ein."
     },
     "cropLayout": {
+      "editAction": "Pflanzmuster bearbeiten",
+      "editPlan": "Anbauplan bearbeiten",
+      "zoomToCrop": "Zur Kultur zoomen",
+      "choosePlan": "Anbauplan auswählen",
+      "planNumber": "Anbauplan {{id}}",
+      "deletePlan": "Anbauplan löschen",
+      "deletedPlan": "Anbauplan gelöscht.",
       "place": "Grafisch platzieren",
       "confirmAllocation": "Geänderte Anbauwerte bestätigen",
       "allocationArea": "Fläche: {{value}} m²",

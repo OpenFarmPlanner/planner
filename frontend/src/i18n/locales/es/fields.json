@@ -265,6 +265,13 @@
       "handles": "Arrastra los tiradores de las esquinas y los bordes, o introduce las medidas."
     },
     "cropLayout": {
+      "editAction": "Editar la disposición de la plantación",
+      "editPlan": "Editar el plan de cultivo",
+      "zoomToCrop": "Acercar al cultivo",
+      "choosePlan": "Elegir un plan de cultivo",
+      "planNumber": "Plan {{id}}",
+      "deletePlan": "Eliminar el plan de cultivo",
+      "deletedPlan": "Plan de cultivo eliminado.",
       "place": "Colocar en el gráfico",
       "confirmAllocation": "Confirmar los cambios del plan de cultivo",
       "allocationArea": "Superficie: {{value}} m²",
