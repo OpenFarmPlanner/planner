@@ -1,6 +1,7 @@
 """Checked removal of one or several growing areas from Graphic (#1637)."""
 from datetime import date, timedelta
 from decimal import Decimal
+from unittest.mock import patch
 from uuid import uuid4
 
 from farm.models import (
@@ -18,6 +19,7 @@ from farm.models import (
     Season,
     Task,
 )
+from farm.services.crop_inheritance import lock_crop_project
 from farm.services.growing_area_geometry import resolve_geometry
 from farm.tests.api_base import ProjectApiTestCase
 
@@ -114,7 +116,11 @@ class UnusedAreaRemovalTest(AreaRemovalTestCase):
         self.assertFalse(preview.data['can_confirm'])
         self.assertIsNone(preview.data['token'])
         self.assertIn('area_last_location', [item['code'] for item in preview.data['conflicts']])
-        deleted = self.client.delete(f'/openfarmplanner/api/locations/{self.location.pk}/')
+        with patch(
+            'farm.structure.views.lock_crop_project', wraps=lock_crop_project,
+        ) as project_lock:
+            deleted = self.client.delete(f'/openfarmplanner/api/locations/{self.location.pk}/')
+        project_lock.assert_called_once_with(self.project.pk)
         self.assertEqual((deleted.status_code, deleted.data['code']), (409, 'area_last_location'))
         self.assertTrue(Location.objects.filter(pk=self.location.pk).exists())
 
