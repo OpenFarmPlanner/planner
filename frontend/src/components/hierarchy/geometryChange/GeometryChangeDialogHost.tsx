@@ -3,10 +3,10 @@ import { cropAPI } from '../../../api/api';
 import type { AreaRemovalReceipt, GeometryPreviewRequired } from '../../../api/types';
 import { useTranslation } from '../../../i18n';
 import { showGlobalSnackbar } from '../../../utils/globalSnackbar';
-import { AreaRemovalDialog, type AreaRemovalRequest } from './AreaRemovalDialog';
+import { AreaRemovalDialog } from './AreaRemovalDialog';
 import { GeometryChangeDialog } from './GeometryChangeDialog';
 import {
-  registerAreaRemovalHandler, registerGeometryChangeHandler, type GeometryChangeResult,
+  registerAreaRemovalHandler, registerGeometryChangeHandler, type AreaRemovalRequest, type GeometryChangeResult,
 } from './geometryChangeBridge';
 
 type PendingRequest =

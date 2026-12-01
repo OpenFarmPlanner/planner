@@ -1,6 +1,5 @@
 import axios from 'axios';
-import type { AreaInUse, AreaRemovalReceipt, GeometryPreviewRequired } from '../../../api/types';
-import type { AreaRemovalRequest } from './AreaRemovalDialog';
+import type { AreaInUse, AreaRemovalReceipt, GeometryPreviewRequired, GrowingAreaKind } from '../../../api/types';
 
 /**
  * Lets the HTTP client hand a `geometry_preview_required` conflict to the
@@ -32,6 +31,13 @@ export function geometryPreviewRequest(error: unknown): GeometryPreviewRequired 
 /** Returns the outcome of the preview, including a change confirmed for a later season. */
 export async function requestGeometryChange(request: GeometryPreviewRequired): Promise<GeometryChangeResult> {
   return activeHandler ? activeHandler(request) : false;
+}
+
+export interface AreaRemovalRequest {
+  kind: GrowingAreaKind;
+  targets: ReadonlyArray<{ id: number; name: string }>;
+  season?: number | null;
+  onUndone?: () => void | Promise<void>;
 }
 
 export type AreaRemovalHandler = (request: AreaRemovalRequest) => Promise<AreaRemovalReceipt | null>;

@@ -3,7 +3,7 @@ import { Alert, Box, Button, CircularProgress, Stack, Typography } from '@mui/ma
 import axios from 'axios';
 import { growingAreaRemovalAPI } from '../../../api/api';
 import type {
-  AreaRemovalPreview, AreaRemovalReceipt, AreaRemovalTarget, GeometryFinding, GrowingAreaKind,
+  AreaRemovalPreview, AreaRemovalReceipt, AreaRemovalTarget, GeometryFinding,
   SuggestedSeason,
 } from '../../../api/types';
 import { useTranslation } from '../../../i18n';
@@ -12,19 +12,13 @@ import { formatLocalizedNumber, resolveLocaleFromLanguage } from '../../../utils
 import { ConfirmationDialog } from '../../feedback/ConfirmationDialog';
 import { AffectedPlanList } from './AffectedPlanList';
 import { SuggestedSeasonAlert } from './SuggestedSeasonAlert';
+import type { AreaRemovalRequest } from './geometryChangeBridge';
 
 const LISTED_TARGETS = 8;
 const RESOLVABLE_DEPENDENCIES = new Set(['geometry_retirement_plans', 'geometry_retirement_pending_tasks']);
 const LATER_SEASON_CONFLICTS = new Set([
   ...RESOLVABLE_DEPENDENCIES, 'geometry_retirement_uncertain_use', 'geometry_retirement_recorded_use',
 ]);
-
-export interface AreaRemovalRequest {
-  kind: GrowingAreaKind;
-  targets: ReadonlyArray<{ id: number; name: string }>;
-  season?: number | null;
-  onUndone?: () => void | Promise<void>;
-}
 
 function errorCode(error: unknown): string | null {
   if (!axios.isAxiosError(error)) return null;
