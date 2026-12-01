@@ -78,7 +78,7 @@ import { bedTaskColors } from "./graphicalBedTaskStyle";
 import { bedTaskDateBounds, orderBedTasks, summarizeBedTasks } from "../components/tasks/bedTaskUrgency";
 import { useAreaPlantingPlans, useBedTasks } from "../components/tasks/useBedTasks";
 import { isOpenTask } from "../components/tasks/taskBoard";
-import { getDirectlyDraggableStemPlans, readyForPlacement, useIndividualPlants, type IndividualPlacementAction, type PointToAdd } from "./useIndividualPlants";
+import { readyForPlacement, useIndividualPlants, type IndividualPlacementAction, type PointToAdd } from "./useIndividualPlants";
 import { matchesPlacementParent, parcelMeters, planPlacementParent, roundStemInside, stemToCanvas, type PlacementDimensions, type PlacementParent } from "./individualPlantGeometry";
 import { individualCropSpacings, individualPlacementPeriod, intersectsPlantingPeriod, type PlantingPeriod } from './individualPlantGeneration';
 import { snapIndividualStem, type PlantDistanceGuide, type PlantSnapResult } from './individualPlantSnapping';
@@ -2775,8 +2775,6 @@ export default function GraphicalFields({
           const hasDraftStems = Boolean(stemDraft?.stems.length);
           const hasCanopies = (hasDraftStems && Number(stemDraft?.canopy ?? 0) > 0)
             || renderedPlantPlans.some(({ plan }) => Number(plan.estimated_canopy_diameter_m ?? 0) > 0);
-          // In graphic edit mode a placed stem is its own drag target, above beds and parcels (#1579).
-          const draggableStemPlans = locationIsEditable ? getDirectlyDraggableStemPlans(individualPlants) : undefined;
           const overview = fitCanvas(contentBounds);
           const viewport = readViewport(viewportByLocation[locationId], overview);
           const zoomLimits = getZoomLimits(overview.scale, zoomCeiling, viewport.scale);
@@ -2922,74 +2920,43 @@ export default function GraphicalFields({
               });
             });
             const added = stemDraft?.stems.filter(stem => matchesPlacementParent(stem.graphic?.parent ?? stemDraft.parent, parent)) ?? [];
-            stems.push(...added.map(stem => ({ ...stem, planId: stemDraft?.planId ?? null,
+            stems.push(...added.map(stem => ({ ...stem, planId: stemDraft?.planId ?? null, draft: true,
               canopy: Number(stemDraft?.canopy ?? 0),
               selected: stem.key === individualPlants.editor.selectedKey || selectedDraftStems.includes(stem.key) })));
             if (!stems.length) return null;
-            const dragPlacement = placementContext ?? (draggableStemPlans && pathSpacing.snap_to_path_spacing
-              ? createParentLocalPlacement(parent, parcels, rotation) : null);
             const footprint = areaObjects.get(parentKey)?.rect;
             const visibleRect = footprint && !geometryPreview ? { ...plantViewport,
               x: plantViewport.x - footprint.x + surface.x, y: plantViewport.y - footprint.y + surface.y } : undefined;
-            return <GraphicalIndividualPlantsLayer field={dimensions} surface={surface} onZoomTo={zoomToArea}
+            return <GraphicalIndividualPlantsLayer field={dimensions} surface={surface} onZoomTo={locationIsEditable ? undefined : zoomToArea}
               rotation={placementRotation} zoom={viewport.scale} stems={stems} visibleRect={visibleRect}
               activeDragKey={movingStem?.key}
               shouldCancelDrag={() => activePinches.current.has(locationId)}
-              editablePlanId={(draft || added.length) && !individualPlants.editor.saving && !placingStems
-                ? stemDraft?.planId ?? null : undefined}
-              draggablePlanIds={draggableStemPlans}
-              pendingPlanIds={individualPlants.movingPlans}
-              captureStems={locationIsEditable && individualPlants.canEdit}
+              canDragDraft={!individualPlants.editor.saving && !placingStems}
               onDragPreview={(key, point) => {
                 setDraggedStem(point && { location: locationId, key, point });
                 if (!point) setPlantDistanceGuide(null);
               }}
               onDragReapply={apply => { plantDragReapply.current = apply; }}
-              resolveDragPoint={(stem, raw, previousKey, bypass) => {
-                if (added.some(item => item.key === stem.key)) {
-                  return resolvePlantSnap(raw, draftPlacement, draftPeriod, draftSpacing, stem.key, previousKey, bypass);
-                }
-                const entry = plantSnapPlans.find(item => item.plan.id === stem.planId);
-                return resolvePlantSnap(raw, dragPlacement, entry?.period ?? null,
-                  entry?.plan.recommended_within_row_spacing_m, stem.key, previousKey, bypass);
-              }}
+              resolveDragPoint={(stem, raw, previousKey, bypass) =>
+                resolvePlantSnap(raw, draftPlacement, draftPeriod, draftSpacing, stem.key, previousKey, bypass)}
               onMoveWorld={placementContext ? (key, world) => {
-                const resolution = placementContext.resolveWorld(world);
                 const editingStem = added.find(stem => stem.key === key);
-                if (editingStem) {
-                  if ('error' in resolution) {
-                    individualPlants.update({ error: resolution.error });
-                  } else if (editingStem.id && matchesPlacementParent(stemDraft?.parent, resolution.frame.parent)) {
-                    const { across, width, height } = resolution.frame;
-                    const dimensions = across ? { width: height, height: width } : { width, height };
-                    individualPlants.changeStem(key, { ...roundStemInside(resolution.local, dimensions), graphic: undefined });
-                  } else {
-                    individualPlants.changeStem(key, { ...resolution.local, graphic: resolution.point });
-                  }
-                  return;
+                if (!editingStem) return;
+                const resolution = placementContext.resolveWorld(world);
+                if ('error' in resolution) {
+                  individualPlants.update({ error: resolution.error });
+                } else if (editingStem.id && matchesPlacementParent(stemDraft?.parent, resolution.frame.parent)) {
+                  const { across, width, height } = resolution.frame;
+                  const dimensions = across ? { width: height, height: width } : { width, height };
+                  individualPlants.changeStem(key, { ...roundStemInside(resolution.local, dimensions), graphic: undefined });
+                } else {
+                  individualPlants.changeStem(key, { ...resolution.local, graphic: resolution.point });
                 }
-                const plan = individualPlants.plans.find(item => item.individual_positions?.some(stem => stem.id === key));
-                if (!plan?.id) return;
-                if ('error' in resolution) individualPlants.reportMoveError(resolution.error);
-                else void individualPlants.moveSavedStem(plan.id, key, resolution.local, { scene: placementContext.scene, point: resolution.point });
               } : undefined}
               onMove={(key, position) => {
-                const editingStem = added.find(stem => stem.key === key);
-                if (editingStem) {
-                  if (!editingStem.graphic) individualPlants.changeStem(key, position);
-                  else {
-                    const result = placementContext?.resolveLocal(parent, position);
-                    if (result && 'local' in result) {
-                      individualPlants.changeStem(key, { ...result.local, graphic: result.point });
-                    } else if (result) individualPlants.update({ error: result.error });
-                  }
-                  return;
-                }
-                const plan = individualPlants.plans.find(item => item.individual_positions?.some(stem => stem.id === key));
-                if (plan?.id) void individualPlants.moveSavedStem(plan.id, key, position);
+                if (added.some(stem => stem.key === key && !stem.graphic)) individualPlants.changeStem(key, position);
               }}
-              onSelect={draft && !locationIsEditable && fullscreenLocationId !== locationId
-                ? (stem, additive) => selectDraftStem(stem, parent, additive) : undefined} />;
+              onSelect={added.length ? (stem, additive) => selectDraftStem(stem, parent, additive) : undefined} />;
           };
 
           return (

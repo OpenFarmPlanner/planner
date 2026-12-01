@@ -1,5 +1,5 @@
 import { isAdditiveClick } from './useGraphicalObjectInteraction';
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import { useTheme } from '@mui/material/styles';
 import { Circle, Group, Rect, Text } from 'react-konva';
 import type Konva from 'konva';
@@ -21,6 +21,7 @@ export interface CanvasStem extends StemCoordinates {
   planId: number | null;
   canopy: number;
   selected: boolean;
+  draft?: boolean;
   objectKey?: string;
   urgency?: BedTaskUrgency;
   phase?: BedCultivationEntry['phase'];
@@ -37,8 +38,8 @@ const setCursor = (event: KonvaEventObject<MouseEvent>, cursor: string) => {
 };
 
 export function GraphicalIndividualPlantsLayer({
-  field, surface, rotation, stems, zoom, editablePlanId, draggablePlanIds, captureStems, onSelect, onMove, onMoveWorld, onDragPreview,
-  resolveDragPoint, onDragReapply, shouldCancelDrag, visibleRect, activeDragKey, pendingPlanIds, onZoomTo,
+  field, surface, rotation, stems, zoom, canDragDraft, onSelect, onMove, onMoveWorld, onDragPreview,
+  resolveDragPoint, onDragReapply, shouldCancelDrag, visibleRect, activeDragKey, onZoomTo,
 }: {
   field: PlacementDimensions;
   surface: CanvasRect;
@@ -47,16 +48,7 @@ export function GraphicalIndividualPlantsLayer({
   zoom: number;
   visibleRect?: CanvasRect;
   activeDragKey?: string;
-  editablePlanId?: number | null;
-  /** Saved plans whose stems can be dragged directly, in graphic edit mode (#1579). */
-  draggablePlanIds?: ReadonlySet<number>;
-  /** Saved plans whose move is being saved; a dropped stem stays where it was dropped meanwhile (#1787). */
-  pendingPlanIds?: ReadonlySet<number>;
-  /**
-   * Every stem takes its own pointer gestures, even while it cannot be dragged (a move is
-   * saving or the plan has a panel draft), so they never reach the bed or parcel below.
-   */
-  captureStems?: boolean;
+  canDragDraft: boolean;
   /** `additive`: Shift or Ctrl/⌘ held, to add the stem to a selection of draft stems (#1779). */
   onSelect?: (stem: CanvasStem, additive: boolean) => void;
   onMove: (key: string, position: StemCoordinates) => void;
@@ -71,17 +63,6 @@ export function GraphicalIndividualPlantsLayer({
   const theme = useTheme();
   const press = useRef<{ target: Press['target']; position: Position } | null>(null);
   const drag = useRef<{ key: string; target: string | null; apply: (bypass: boolean) => void } | null>(null);
-  // Where a saved stem was dropped, shown until its plan's save settles: the confirmed
-  // data then takes over, or the restored one after a failure. No frame at the old place.
-  const [dropped, setDropped] = useState<Record<string, { planId: number; position: Position }>>({});
-  const [settledPending, setSettledPending] = useState(pendingPlanIds);
-  if (settledPending !== pendingPlanIds) {
-    setSettledPending(pendingPlanIds);
-    if (Object.values(dropped).some(item => !pendingPlanIds?.has(item.planId))) {
-      setDropped(Object.fromEntries(Object.entries(dropped).filter(([, item]) => pendingPlanIds?.has(item.planId))));
-    }
-  }
-
   const beginPress = (event: Press) => {
     const position = event.target.getStage()?.getPointerPosition();
     press.current = position
@@ -107,10 +88,9 @@ export function GraphicalIndividualPlantsLayer({
     }
   };
 
-  const dragKeyPlan = stems.find(stem => stem.key === activeDragKey)?.planId ?? null;
+  const draftPlanId = stems.find(stem => stem.draft)?.planId;
   const aggregates = aggregateDenseStems(stems, stem => stemToCanvas(stem, field, surface, rotation), zoom,
-    planId => planId === editablePlanId || planId === dragKeyPlan || Boolean(draggablePlanIds?.has(planId))
-      || Boolean(pendingPlanIds?.has(planId)));
+    planId => planId === draftPlanId);
 
   return (
     <Group>
@@ -136,21 +116,17 @@ export function GraphicalIndividualPlantsLayer({
       })}
       {stems.map(stem => {
         if (stem.planId !== null && aggregates.has(stem.planId)) return null;
-        const stored = stemToCanvas(stem, field, surface, rotation);
-        if (!stored) return null;
-        const drop = stem.planId !== null && pendingPlanIds?.has(stem.planId) ? dropped[stem.key] : undefined;
-        const point = drop?.position ?? stored;
+        const point = stemToCanvas(stem, field, surface, rotation);
+        if (!point) return null;
         const canopyRadius = stem.canopy > 0 ? stem.canopy * FIELD_WORLD_PX_PER_METER / 2 : 0;
         // Keep the canopy visible at an edge even when its stem has left the viewport.
         if (visibleRect && !stem.selected && activeDragKey !== stem.key
           && (point.x + canopyRadius < visibleRect.x || point.x - canopyRadius > visibleRect.x + visibleRect.width
             || point.y + canopyRadius < visibleRect.y || point.y - canopyRadius > visibleRect.y + visibleRect.height)) return null;
-        const canDrag = (editablePlanId !== undefined && editablePlanId === stem.planId)
-          || (stem.planId !== null && Boolean(draggablePlanIds?.has(stem.planId)));
+        const canDrag = Boolean(stem.draft && canDragDraft);
         const freeDrag = canDrag ? onMoveWorld : undefined;
-        const selectStem = !stem.objectKey && onSelect ? (event: Press) => onSelect(stem,
+        const selectStem = stem.draft && onSelect ? (event: Press) => onSelect(stem,
           'shiftKey' in event.evt && isAdditiveClick(event.evt)) : undefined;
-        const capturePress = captureStems && !canDrag;
         const taskColors = stem.urgency ? bedTaskColors(theme, stem.urgency) : null;
         const colors = graphicalPlantColors(theme, stem.phaseColor, taskColors, stem.neutralCrop);
         const radius = stem.urgency || stem.selected ? 6 : 4.5;
@@ -199,16 +175,11 @@ export function GraphicalIndividualPlantsLayer({
             onDragReapply?.(null);
             const stage = node.getStage();
             const world = stage && freeDrag ? node.getAbsolutePosition(stage) : null;
-            const droppedAt = node.position();
-            const position = canvasToStem(droppedAt, field, surface, rotation);
+            const position = canvasToStem(node.position(), field, surface, rotation);
             // Reset the shared drag transform. React applies the confirmed rounded position to both shapes.
             node.position(point);
             onDragPreview?.(stem.key, null);
             if (canceled) return;
-            // A saved stem keeps its drop position while the move saves; a draft updates at once.
-            if (stem.planId !== null && editablePlanId !== stem.planId) {
-              setDropped({ [stem.key]: { planId: stem.planId, position: droppedAt } });
-            }
             if (world && freeDrag) freeDrag(stem.key, world);
             else if (position) onMove(stem.key, position);
           } : undefined}>
@@ -220,17 +191,11 @@ export function GraphicalIndividualPlantsLayer({
           <Circle radius={radius / zoom} fill={colors.stem}
             stroke={stem.selected ? theme.palette.primary.dark : theme.palette.common.white}
             strokeWidth={2} strokeScaleEnabled={false}
-            listening={Boolean(stem.objectKey || onSelect || canDrag || captureStems)} hitStrokeWidth={canDrag ? 26 / zoom : 10 / zoom}
+            listening={Boolean(stem.objectKey || selectStem || canDrag)} hitStrokeWidth={canDrag ? 26 / zoom : 10 / zoom}
             data-graphical-object-key={stem.objectKey} data-task-urgency={stem.urgency} data-crop-phase={stem.phase ?? undefined}
             data-testid={`individual-stem-${stem.key}`} data-x-m={stem.x_m} data-y-m={stem.y_m}
-            onMouseDown={selectStem || capturePress ? event => {
-              if (capturePress) event.cancelBubble = true;
-              beginPress(event);
-            } : undefined}
-            onTouchStart={selectStem || capturePress ? event => {
-              if (capturePress && event.evt.touches.length === 1) event.cancelBubble = true;
-              beginPress(event);
-            } : undefined}
+            onMouseDown={selectStem ? beginPress : undefined}
+            onTouchStart={selectStem ? beginPress : undefined}
             onTouchMove={selectStem ? move : undefined}
             onMouseEnter={canDrag ? event => setCursor(event, 'move') : undefined}
             onMouseLeave={canDrag ? event => setCursor(event, '') : undefined}
