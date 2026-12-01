@@ -1253,3 +1253,44 @@ test('moves several selected draft stems together with the arrow keys in Edit po
   expect(storedById.get(second.id)).toMatchObject({ x_m: after[1].x, y_m: after[1].y });
   expect(storedById.get(third.id)).toMatchObject({ x_m: third.x_m, y_m: third.y_m });
 });
+
+test('selects the plants whose stems lie inside a Shift+drag box (#1779)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.clock.setFixedTime(new Date(2026, 4, 15, 12));
+  await loginWithDeterministicProject(page, request, 'individual-plants-box-select', { loginAsAdmin: true });
+  const { results: [site] } = await apiRequest<{ results: { id: number }[] }>(page, 'GET', '/locations/');
+  await apiRequest(page, 'PATCH', `/locations/${site.id}/`, { width_m: 24, length_m: 26 });
+  const plot = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    location: site.id, name: 'Rahmenparzelle', width_m: 18, length_m: 18,
+  });
+  const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+    start_date: '2026-01-01', end_date: '2026-12-31',
+  });
+  const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', { name: 'Rahmenkultur' });
+  const plan = await apiRequest<Plan>(page, 'POST', '/planting-plans/', {
+    season: season.id, crop: crop.id, parcel: plot.id, planting_date: '2026-05-15',
+    placement_mode: 'individual_parcel', cultivation_type: 'purchased_transplant',
+    individual_positions: [{ x_m: 3, y_m: 3 }, { x_m: 5, y_m: 4 }, { x_m: 14, y_m: 14 }],
+  });
+  const [first, second, third] = plan.individual_positions;
+  await page.goto('/app/fields-beds');
+  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await canvasInteractionPoint(page, `individual-stem-${first.id}`);
+  const marker = async (id: string) => (await shape(page, `individual-stem-${id}`))!.screen;
+  const [a, b, c] = [await marker(first.id), await marker(second.id), await marker(third.id)];
+  const parcel = (await shape(page, `field-rect-${plot.id}`))!.screen;
+  const right = Math.max(a.x + a.width, b.x + b.width) + 10;
+  const top = Math.min(a.y, b.y) - 10;
+  const bottom = Math.max(a.y + a.height, b.y + b.height) + 10;
+  // The box starts left of the parcel, in the free space of the location.
+  const from = { x: parcel.x - 8, y: top };
+  expect(c.x > right || c.y > bottom).toBe(true);
+  await page.keyboard.down('Shift');
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(right, bottom, { steps: 5 });
+  await page.mouse.up();
+  await page.keyboard.up('Shift');
+  const bar = page.getByTestId('individual-plant-selection');
+  await expect(bar.getByRole('status')).toHaveText('2 Pflanzen ausgewählt');
+});

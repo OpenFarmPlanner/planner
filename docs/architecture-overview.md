@@ -344,6 +344,10 @@ count; whole parcels win over their beds, and beds of several parcels are
 refused with a notice instead of being split. A box replaces an unmoved
 selection, adds to it with Shift or Ctrl/⌘, never replaces a moved draft and
 writes nothing (`pickBoxedAreas`).
+Outside Edit graphic, Shift+drag from empty canvas space (also the free area
+inside the location boundary) draws the same box for the existing
+multi-selections: it picks the plants whose stem point lies inside it, else the
+fully contained parcels, else beds, and adds to a selection of the same kind.
 Ctrl/⌘+D, with the focus on the canvas, duplicates the move selection, else the
 multi-selection, else the selected area, with the existing operations: one bed
 in place, one parcel through its duplicate dialog, and several beds of one
