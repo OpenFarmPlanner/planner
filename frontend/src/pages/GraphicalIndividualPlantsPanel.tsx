@@ -5,6 +5,7 @@ import {
 import CloseIcon from '@mui/icons-material/Close';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined';
 import UndoIcon from '@mui/icons-material/Undo';
+import { DraftHistoryButtons } from './GraphicalContextToolbar';
 import { Link } from 'react-router';
 import type { Bed, Field, Location, PlantingPlan, PlanCultivationType, Season, StemCoordinates } from '../api/types';
 import { Disclosure } from '../components/Disclosure';
@@ -297,7 +298,14 @@ export function GraphicalIndividualPlantsPanel({
             ) : (
               <Button variant="outlined" disabled={saving || !canAdd} onClick={armPlacement}>{tr('placeOnMap')}</Button>
             ))}
-            {lastAdded && (
+            {/* Placements, moves and removals share one draft history (#1780); before the first
+                step only the last placement can be taken back, as before. */}
+            {controller.canUndoStems || controller.canRedoStems ? (
+              <Stack direction="row" sx={{ alignSelf: 'flex-start' }}>
+                <DraftHistoryButtons canUndo={controller.canUndoStems} canRedo={controller.canRedoStems}
+                  disabled={saving} onUndo={controller.undoStems} onRedo={controller.redoStems} />
+              </Stack>
+            ) : lastAdded && (
               <Button variant="text" startIcon={<UndoIcon />} disabled={saving} sx={{ alignSelf: 'flex-start' }}
                 onClick={() => changeStem(lastAdded.key, null)}>{tr('undoLastPlacement')}</Button>
             )}
