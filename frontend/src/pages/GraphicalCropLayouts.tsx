@@ -12,6 +12,7 @@ import type { PlacementDimensions } from './individualPlantGeometry';
 import type { BedTaskSummary } from '../components/tasks/bedTaskUrgency';
 import { bedTaskColors, BED_TASK_SYMBOLS } from './graphicalBedTaskStyle';
 import { formatCropDisplayName } from '../crops/cropDisplay';
+import type { CropLayoutGestureKind } from './useCropLayoutEdit';
 
 export interface CropLayoutEntry {
   plan: PlantingPlan & { id: number };
@@ -39,7 +40,7 @@ function CropLayoutHandles({ region, surface, size, rotation, coarse, onDraft, o
   coarse: boolean;
   onDraft: (rect: LayoutRect) => void;
   /** A drag or resize starts or ends, so it can count as one undo step (#1780). */
-  onGesture?: (phase: 'start' | 'end') => void;
+  onGesture?: (phase: 'start' | 'end', kind: CropLayoutGestureKind, cancelled?: boolean) => void;
 }) {
   const theme = useTheme();
   const proxy = useRef<Konva.Rect | null>(null);
@@ -68,16 +69,20 @@ function CropLayoutHandles({ region, surface, size, rotation, coarse, onDraft, o
     onDraft(rect);
   };
   return <>
-    <Rect ref={proxy} {...region} fill="transparent" draggable data-testid="crop-layout-drag-proxy"
-      onDragStart={() => onGesture?.('start')} onDragMove={report}
-      onDragEnd={() => { report(); onGesture?.('end'); }} />
+    <Rect ref={proxy} {...region} fill="transparent" draggable name="graphical-editable" data-testid="crop-layout-drag-proxy"
+      onDragStart={() => onGesture?.('start', 'move')} onDragMove={report}
+      onDragEnd={event => {
+        const cancelled = !event.evt || event.evt.type.endsWith('cancel');
+        if (!cancelled) report();
+        onGesture?.('end', 'move', cancelled);
+      }} />
     <Transformer ref={transformer} rotateEnabled={false} flipEnabled={false} keepRatio={false} ignoreStroke
       anchorSize={coarse ? 22 : 11} anchorCornerRadius={2}
       borderStroke={theme.palette.primary.main} anchorStroke={theme.palette.primary.main}
       anchorFill={theme.palette.background.paper}
       boundBoxFunc={(oldBox, newBox) => (newBox.width < 4 || newBox.height < 4 ? oldBox : newBox)}
-      onTransformStart={() => onGesture?.('start')} onTransform={report}
-      onTransformEnd={() => { report(); onGesture?.('end'); }} />
+      onTransformStart={() => onGesture?.('start', 'resize')} onTransform={report}
+      onTransformEnd={() => { report(); onGesture?.('end', 'resize'); }} />
   </>;
 }
 
@@ -110,7 +115,7 @@ export function GraphicalCropLayouts({
   objectKey?: string;
   /** Lets the edited layout be dragged and resized on the canvas. */
   onDraft?: (rect: LayoutRect) => void;
-  onGesture?: (phase: 'start' | 'end') => void;
+  onGesture?: (phase: 'start' | 'end', kind: CropLayoutGestureKind, cancelled?: boolean) => void;
   coarse?: boolean;
 }) {
   const theme = useTheme();

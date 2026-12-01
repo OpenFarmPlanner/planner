@@ -33,7 +33,7 @@ from config.languages import resolve_request_language
 from config.responses import api_error_response
 from farm.agent_api.schema import SEASON_HEADER_PARAMETER
 from farm.common.mixins import ProjectRevisionMixin, ProjectScopedMixin
-from farm.history import _serialize_instance
+from farm.history import _current_actor_label, _serialize_instance
 from farm.models import (
     Bed,
     Crop,
@@ -60,6 +60,10 @@ from farm.planning.individual_removal import (
     IndividualRemovalRequestSerializer,
     remove_individual_stems,
 )
+from farm.planning.individual_translation import (
+    IndividualTranslationSerializer,
+    translate_individual_stems,
+)
 from farm.project_context import get_active_project_or_400, resolve_season_id_from_request
 from farm.services.actual_harvest import (
     HARVEST_DATE_FIELDS,
@@ -81,6 +85,7 @@ from farm.services.crop_display import format_crop_label
 from farm.services.crop_inheritance import (
     GeneralCropIndex,
     build_general_crop_index,
+    lock_crop_project,
     resolve_crop_field,
 )
 from farm.services.crop_rotation import RotationService, suggest_beds
@@ -486,7 +491,8 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
     )
     serializer_class = PlantingPlanSerializer
     graphical_placement_actions = {
-        'individual_placement', 'graphic_placement', 'graphic_move', 'individual_removal',
+        'individual_placement', 'graphic_placement', 'graphic_move', 'graphic_translation',
+        'individual_removal',
     }
 
     def _is_individual_hierarchy_read(self) -> bool:
@@ -801,6 +807,24 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
         self._lock_plan()
         plans = move_graphic_stem(self, self.get_object(), payload.validated_data)
         return Response({'plans': self.get_serializer(plans, many=True).data})
+
+    @extend_schema(request=IndividualTranslationSerializer)
+    @action(detail=True, methods=['post'], url_path='graphic-translation')
+    @transaction.atomic
+    def graphic_translation(self, request, pk: str | None = None) -> Response:
+        payload = IndividualTranslationSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        project = request.active_project
+        lock_crop_project(project.pk)
+        self._lock_plan()
+        plan = self.get_object()
+        batch = translate_individual_stems(
+            project, plan, payload.validated_data, user=request.user,
+            actor_label=_current_actor_label(request),
+        )
+        return Response({
+            'plan': self.get_serializer(plan).data, 'batch_id': batch.pk if batch else None,
+        })
 
     @extend_schema(request=IndividualRemovalRequestSerializer)
     @action(detail=False, methods=['post'], url_path='individual-removal')

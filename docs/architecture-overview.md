@@ -383,8 +383,9 @@ individual placements return a receipt that covers every created and
 appended plan. The geometry
 dialogs announce it with the `ofp:geometry-change-committed` window event.
 Project admins can undo history batches. Members can also undo their own
-committed growing-area moves. The server returns a checked inverse receipt for
-these moves, so Ctrl/⌘+Y or Ctrl/⌘+Shift+Z can redo them. The toolbar also offers
+committed moves of growing areas, positioned stems and crop layouts. The server
+returns a checked inverse receipt for these moves, so Ctrl/⌘+Y or Ctrl/⌘+Shift+Z
+can redo them. The toolbar also offers
 Undo on touch. A conflicting later edit leaves the data in place and ends the
 session's undo and redo chain. Plant removals restore the planned count and exact stem IDs and
 coordinates. Position-only removals restore the positions an existing plan
@@ -413,15 +414,19 @@ On touch, "Move several" in the size toolbar of a bed or parcel starts the move
 selection with that area; while a move selection exists, a tap adds or removes
 an area of the same kind and parent, dragging one moves all, and the move
 toolbar's Cancel ends it.
-In the position editor (Edit positions), Shift or Ctrl/⌘+click adds draft stems to
-a selection; arrow keys move the selected stems by one common metric delta in the
-drawn direction (10 cm, Shift 1 m). Each stem is resolved again at its new spot,
-taking the deepest parent there, and a step that would leave any of them without
-a valid place moves none. The draft is saved or cancelled as before.
-Its placements, moves (single, dragged or batched) and removals share the same
-local undo history as the area drafts (#1780): Ctrl/⌘+Z, Ctrl/⌘+Y or
-Ctrl/⌘+Shift+Z and the panel's Undo/Redo step through them, one action per step;
-the panel's former "Undo last placement" only remains before the first step.
+In Edit positions, Shift or Ctrl/⌘+click adds stems to the selection. Dragging or
+using the arrow keys applies one metric delta to all selected stems (10 cm per
+key repeat, 1 m with Shift). Pointer release or release of the final held arrow
+key saves clean same-parent moves through `graphic-translation`. The server
+checks the plan revision, parent geometry and every selected stem in one write.
+Changes to plant count, parent, or other plan details keep explicit Save and
+Cancel and use local draft history.
+
+A clean move of one placed crop layout saves on release through the checked
+allocation endpoint and keeps its dimensions and plant allocation. Resizing,
+unplacing and other allocation changes retain their existing preview and
+confirmation. Undo and redo recheck the plan and the destination footprint
+before saving either inverse.
 
 Removing the selected plant or plants (trash, the last context-menu action,
 the bar, or Delete) opens one confirmation that groups them by plan with

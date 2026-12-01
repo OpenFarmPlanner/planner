@@ -46,7 +46,7 @@ async function openStemDraft(page: Page, stemId: string) {
   return panel;
 }
 
-async function saveStemDraft(page: Page, endpoint: 'graphic-placement' | 'individual-placement') {
+async function saveStemDraft(page: Page, endpoint: 'graphic-placement') {
   const [response] = await Promise.all([
     page.waitForResponse(item => item.request().method() !== 'GET' && item.url().endsWith(`/${endpoint}/`)),
     individualPlantsPanel(page).getByRole('button', { name: 'Speichern', exact: true }).click(),
@@ -54,6 +54,10 @@ async function saveStemDraft(page: Page, endpoint: 'graphic-placement' | 'indivi
   expect(response.status(), await response.text()).toBe(200);
   await expect(individualPlantsPanel(page)).toHaveCount(0);
   return response;
+}
+
+function waitForStemTranslation(page: Page) {
+  return page.waitForResponse(item => item.request().method() === 'POST' && item.url().endsWith('/graphic-translation/'));
 }
 
 async function distanceGuide(page: Page) {
@@ -218,9 +222,11 @@ test('snaps and moves an individual stem with centimetre precision at the metric
   await page.mouse.down();
   await page.mouse.move(start.x + 15, start.y, { steps: 3 });
   await page.mouse.move(start.x + 5, start.y, { steps: 2 });
+  const translation = waitForStemTranslation(page);
   await page.mouse.up();
   await page.keyboard.up('Shift');
-  await saveStemDraft(page, 'individual-placement');
+  const moved = await translation;
+  expect(moved.status(), await moved.text()).toBe(200);
   const updated = await apiRequest<Plan>(page, 'GET', `/planting-plans/${placed.id}/`);
   const [next] = updated.individual_positions;
   expect(updated.bed).toBe(bed.id);
@@ -624,7 +630,11 @@ test('creates, drags and edits stems with the keyboard and keeps the parcel offs
   await page.mouse.down();
   await page.mouse.move(dragFrom.x + 42, dragFrom.y + 25, { steps: 6 });
   await expectCanopyCentered(page, first.id);
+  const translation = waitForStemTranslation(page);
   await page.mouse.up();
+  const translated = await translation;
+  expect(translated.status(), await translated.text()).toBe(200);
+  const { plan: movedPlan } = await translated.json() as { plan: Plan };
   await expect.poll(async () => (await shape(page, `individual-stem-${first.id}`))?.x_m ?? first.x_m).not.toBe(first.x_m);
   const movedStem = await shape(page, `individual-stem-${first.id}`);
   expect(movedStem).toMatchObject({ x_m: expect.any(Number), y_m: expect.any(Number) });
@@ -642,7 +652,7 @@ test('creates, drags and edits stems with the keyboard and keeps the parcel offs
   await expect(saveButton).toBeEnabled();
   await expect(panel.getByText('1 Einzelpflanze', { exact: true })).toBeVisible();
   expect(await readBackend<Plan>(planPath)).toMatchObject({
-    individual_positions: created.individual_positions, plants_count: 2, updated_at: created.updated_at,
+    individual_positions: movedPlan.individual_positions, plants_count: 2, updated_at: movedPlan.updated_at,
   });
 
   const [placement] = await Promise.all([
@@ -652,7 +662,7 @@ test('creates, drags and edits stems with the keyboard and keeps the parcel offs
   ]);
   expect(placement.status()).toBe(200);
   expect(placement.request().postDataJSON()).toMatchObject({
-    placement_updated_at: created.updated_at, individual_positions: expectedPositions,
+    placement_updated_at: movedPlan.updated_at, individual_positions: expectedPositions,
   });
   await expect(panel).toHaveCount(0);
   const saved = await readBackend<Plan>(planPath);
@@ -684,15 +694,17 @@ test('creates, drags and edits stems with the keyboard and keeps the parcel offs
   await expect(inspector).toHaveCount(0);
 
   const bareStem = otherPlan.individual_positions[0];
-  await openStemDraft(page, bareStem.id);
+  const barePanel = await openStemDraft(page, bareStem.id);
   await activateCanvasTool(page, 'Alles einpassen');
   expect(await shape(page, `individual-canopy-${bareStem.id}`)).toBeNull();
   const bareStart = await canvasInteractionPoint(page, `individual-stem-${bareStem.id}`);
+  const bareTranslation = waitForStemTranslation(page);
   await dragScreen(page, bareStart, { x: 22, y: 14 });
-  expect((await readBackend<Plan>(otherPlanPath)).individual_positions[0]).toEqual(bareStem);
-  await saveStemDraft(page, 'individual-placement');
+  const bareMoved = await bareTranslation;
+  expect(bareMoved.status(), await bareMoved.text()).toBe(200);
   expect((await readBackend<Plan>(otherPlanPath)).individual_positions[0].x_m).not.toBe(bareStem.x_m);
   expect(await shape(page, `individual-canopy-${bareStem.id}`)).toBeNull();
+  await barePanel.getByRole('button', { name: 'Schließen', exact: true }).click();
 
   await toggleGraphicEdit(page);
   const root = await shape(page, `field-rect-${plot.id}`);
@@ -835,9 +847,13 @@ test('places annual beans in a mixed bed and moves the bed separately from parce
   await page.mouse.click(savedMarker.x, savedMarker.y);
   await page.getByTestId('graphical-object-preview').getByRole('button', { name: 'Positionen bearbeiten' }).click();
   const draftMarker = await expectCanopyCentered(page, first.id);
-  await dragScreen(page, draftMarker, { x: -16, y: 23 });
-  await expect.poll(async () => (await shape(page, `individual-stem-${first.id}`))?.x_m).not.toBe(first.x_m);
-  await panel.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await page.mouse.move(draftMarker.x, draftMarker.y);
+  await page.mouse.down();
+  await page.mouse.move(draftMarker.x - 16, draftMarker.y + 23, { steps: 4 });
+  expect(await expectCanopyCentered(page, first.id)).not.toEqual(draftMarker);
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await panel.getByRole('button', { name: 'Schließen', exact: true }).click();
   await expect.poll(async () => (await shape(page, `individual-stem-${first.id}`))?.x_m).toBe(first.x_m);
   await testInfo.attach('mixed-bed-individual-plants-desktop', { body: await page.screenshot(), contentType: 'image/png' });
   await expect(panel).toHaveCount(0);
@@ -931,7 +947,7 @@ test('edits beds through saved stem markers in Edit graphic and moves stems in E
   const parcelBefore = (await shape(page, parcelId))!.world;
   let placementWrites = 0;
   page.on('request', request => {
-    if (request.method() !== 'GET' && /\/(individual-placement|graphic-placement|graphic-move)\/$/.test(request.url())) {
+    if (request.method() !== 'GET' && /\/(individual-placement|graphic-placement|graphic-move|graphic-translation)\/$/.test(request.url())) {
       placementWrites += 1;
     }
   });
@@ -961,15 +977,16 @@ test('edits beds through saved stem markers in Edit graphic and moves stems in E
   await page.keyboard.press('Escape');
   await page.mouse.up();
   await expect.poll(() => shape(page, stemId)).toMatchObject({ x_m: tree.x_m, y_m: tree.y_m });
+  expect(placementWrites).toBe(0);
 
   await drag();
+  const translation = waitForStemTranslation(page);
   await page.mouse.up();
+  const moved = await translation;
+  expect(moved.status(), await moved.text()).toBe(200);
   expect((await shape(page, bedId))?.world).toEqual(bedAfter);
   expect((await shape(page, parcelId))?.world).toEqual(parcelBefore);
   expect((await shape(page, `individual-stem-${neighbor.id}`))?.world).toEqual(neighborBefore);
-  expect((await individualPlans(page, location.id))[0].individual_positions).toEqual(created.individual_positions);
-  expect(placementWrites).toBe(0);
-  await saveStemDraft(page, 'individual-placement');
   const saved = (await individualPlans(page, location.id))[0];
   expect(saved).toMatchObject({ id: created.id, bed: bed.id, plants_count: 2 });
   expect(saved.individual_positions[0]).toEqual(neighbor);
@@ -1022,7 +1039,7 @@ test.describe('individual plants on a phone', () => {
     };
     let writes = 0;
     page.on('request', request => {
-      if (request.method() !== 'GET' && /\/(individual-placement|graphic-placement|graphic-move)\/$/.test(request.url())) writes += 1;
+      if (request.method() !== 'GET' && /\/(individual-placement|graphic-placement|graphic-move|graphic-translation)\/$/.test(request.url())) writes += 1;
     });
     const original = await dragStart(true);
     await testInfo.attach('canopy-during-touch-drag', { body: await page.screenshot(), contentType: 'image/png' });
@@ -1040,9 +1057,11 @@ test.describe('individual plants on a phone', () => {
     await spacing.getByRole('button', { name: 'Übernehmen', exact: true }).tap();
     await expect(spacing).toBeHidden();
     await dragStart(false);
-    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     expect(writes).toBe(0);
-    await saveStemDraft(page, 'individual-placement');
+    const translation = waitForStemTranslation(page);
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    const response = await translation;
+    expect(response.status(), await response.text()).toBe(200);
     const persisted = (await individualPlans(page, site.id)).flatMap(plan => plan.individual_positions);
     const moved = persisted.find(position => position.id === stem.id)!;
     expect(moved).not.toEqual(stem);
@@ -1124,7 +1143,7 @@ test.describe('individual plants on a phone', () => {
   });
 });
 
-test('keeps the dropped stem in place while saving and after a failed save until Cancel', async ({ page, request }) => {
+test('keeps the dropped stem visible while saving and restores it when the move fails', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.clock.setFixedTime(new Date(2026, 4, 15, 12));
   await loginWithDeterministicProject(page, request, 'individual-plants-drop-continuity', { loginAsAdmin: true });
@@ -1154,7 +1173,8 @@ test('keeps the dropped stem in place while saving and after a failed save until
   // Hold the successful save until the positions have been checked.
   let release: () => void = () => undefined;
   const held = new Promise<void>(resolve => { release = resolve; });
-  await page.route(/\/planting-plans\/\d+\/individual-placement\/$/, async route => {
+  const translationEndpoint = /\/planting-plans\/\d+\/graphic-translation\/$/;
+  await page.route(translationEndpoint, async route => {
     await held;
     await route.continue();
   });
@@ -1162,10 +1182,12 @@ test('keeps the dropped stem in place while saving and after a failed save until
   await page.mouse.move(start.x, start.y);
   await page.mouse.down();
   await page.mouse.move(start.x + 60, start.y + 40, { steps: 6 });
+  const translation = waitForStemTranslation(page);
   await page.mouse.up();
   expect((await individualPlans(page, location.id))[0].individual_positions[0]).toEqual(tree);
-  await panel.getByRole('button', { name: 'Speichern', exact: true }).click();
-  await expect(panel.getByRole('button', { name: 'Abbrechen', exact: true })).toBeDisabled();
+  await expect(panel.getByRole('button', { name: 'Schließen', exact: true })).toBeDisabled();
+  await expect(panel.getByRole('button', { name: 'Speichern', exact: true })).toHaveCount(0);
+  await expect(panel.getByRole('button', { name: 'Abbrechen', exact: true })).toHaveCount(0);
   for (let frame = 0; frame < 5; frame += 1) {
     const marker = await expectCanopyCentered(page, tree.id);
     expect(Math.abs(marker.x - (start.x + 60))).toBeLessThan(4);
@@ -1173,41 +1195,39 @@ test('keeps the dropped stem in place while saving and after a failed save until
     await page.waitForTimeout(100);
   }
   release();
+  const response = await translation;
+  expect(response.status(), await response.text()).toBe(200);
   await expect.poll(async () => (await individualPlans(page, location.id))[0].individual_positions[0].x_m)
     .not.toBe(tree.x_m);
-  await expect(panel).toHaveCount(0);
+  await expect(panel.getByRole('button', { name: 'Schließen', exact: true })).toBeEnabled();
   await expectCanopyCentered(page, tree.id);
-  await page.unroute(/\/planting-plans\/\d+\/individual-placement\/$/);
+  await page.unroute(translationEndpoint);
   const stored = (await individualPlans(page, location.id))[0].individual_positions[0];
   await page.reload();
   await expect.poll(async () => (await shape(page, `individual-stem-${tree.id}`))?.x_m).toBe(stored.x_m);
 
-  // A failed save keeps the draft intact. Cancel restores the confirmed coordinates.
+  // A failed checked move restores the confirmed coordinates immediately.
   await openStemDraft(page, tree.id);
   await activateCanvasTool(page, 'Alles einpassen');
-  await page.route(/\/planting-plans\/\d+\/individual-placement\/$/, route => route.fulfill({
+  await page.route(translationEndpoint, route => route.fulfill({
     status: 500, contentType: 'application/json', body: '{}',
   }));
   const before = await expectCanopyCentered(page, tree.id);
   await page.mouse.move(before.x, before.y);
   await page.mouse.down();
   await page.mouse.move(before.x - 50, before.y + 30, { steps: 6 });
+  const failure = waitForStemTranslation(page);
   await page.mouse.up();
-  const failedDraft = await shape(page, `individual-stem-${tree.id}`);
-  expect(failedDraft?.x_m).not.toBe(stored.x_m);
-  await panel.getByRole('button', { name: 'Speichern', exact: true }).click();
+  expect((await failure).status()).toBe(500);
   await expect(panel.getByRole('alert')).toContainText('Die Einzelpflanzen konnten nicht gespeichert werden.');
   await expect.poll(() => shape(page, `individual-stem-${tree.id}`)).toMatchObject({
-    x_m: failedDraft?.x_m, y_m: failedDraft?.y_m,
+    x_m: stored.x_m, y_m: stored.y_m,
   });
-  await panel.getByRole('button', { name: 'Abbrechen', exact: true }).click();
-  await expect.poll(async () => (await shape(page, `individual-stem-${tree.id}`))?.x_m).toBe(stored.x_m);
-  expect((await shape(page, `individual-stem-${tree.id}`))?.y_m).toBe(stored.y_m);
   await expectCanopyCentered(page, tree.id);
   expect((await individualPlans(page, location.id))[0].individual_positions[0]).toMatchObject(stored);
 });
 
-test('moves several selected draft stems together with the arrow keys in Edit positions (#1779)', async ({ page, request }) => {
+test('commits several selected stems together on arrow key release in Edit positions (#1873)', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.clock.setFixedTime(new Date(2026, 4, 15, 12));
   await loginWithDeterministicProject(page, request, 'individual-plants-batch-nudge', { loginAsAdmin: true });
@@ -1251,11 +1271,24 @@ test('moves several selected draft stems together with the arrow keys in Edit po
     return { x: Number(node.x_m), y: Number(node.y_m) };
   };
   const before = await Promise.all([first.id, second.id, third.id].map(coordinates));
-  await page.keyboard.press('Shift+ArrowRight');
+  let writes = 0;
+  page.on('request', request => { if (request.url().endsWith('/graphic-translation/')) writes += 1; });
+  await page.keyboard.down('Shift');
+  await page.keyboard.down('ArrowRight');
+  await page.keyboard.up('Shift');
+  await page.keyboard.down('ArrowRight');
   await expect.poll(async () => {
     const now = await coordinates(first.id);
     return Math.abs(now.x - before[0].x) + Math.abs(now.y - before[0].y);
   }).toBeGreaterThan(0.9);
+  expect(writes).toBe(0);
+  const translation = waitForStemTranslation(page);
+  await page.keyboard.up('ArrowRight');
+  const moved = await translation;
+  expect(moved.status(), await moved.text()).toBe(200);
+  expect(writes).toBe(1);
+  await expect(panel.getByRole('button', { name: 'Speichern', exact: true })).toHaveCount(0);
+  await expect(panel.getByRole('button', { name: 'Rückgängig' })).toBeEnabled();
   const after = await Promise.all([first.id, second.id, third.id].map(coordinates));
   // One common delta for the selected stems; the third stays.
   expect(after[1].x - before[1].x).toBeCloseTo(after[0].x - before[0].x, 2);
@@ -1266,6 +1299,7 @@ test('moves several selected draft stems together with the arrow keys in Edit po
   await page.keyboard.press('ControlOrMeta+Z');
   await expect.poll(() => coordinates(first.id)).toEqual(before[0]);
   expect(await coordinates(second.id)).toEqual(before[1]);
+  await expect(panel.getByRole('button', { name: 'Wiederholen' })).toBeEnabled();
   await page.keyboard.press('ControlOrMeta+Shift+Z');
   await expect.poll(() => coordinates(first.id)).toEqual(after[0]);
   await panel.getByRole('button', { name: 'Rückgängig' }).click();
@@ -1273,17 +1307,31 @@ test('moves several selected draft stems together with the arrow keys in Edit po
   await panel.getByRole('button', { name: 'Wiederholen' }).click();
   await expect.poll(() => coordinates(second.id)).toEqual(after[1]);
 
-  const [saved] = await Promise.all([
-    page.waitForResponse(response => ['POST', 'PUT', 'PATCH'].includes(response.request().method())
-      && new URL(response.url()).pathname.startsWith(`/api/planting-plans/${plan.id}/`)),
-    panel.getByRole('button', { name: 'Speichern', exact: true }).click(),
-  ]);
-  expect(saved.status()).toBe(200);
   const stored = (await individualPlans(page, site.id)).find(item => item.id === plan.id)!;
   const storedById = new Map(stored.individual_positions.map(stem => [stem.id, stem]));
   expect(storedById.get(first.id)).toMatchObject({ x_m: after[0].x, y_m: after[0].y });
   expect(storedById.get(second.id)).toMatchObject({ x_m: after[1].x, y_m: after[1].y });
   expect(storedById.get(third.id)).toMatchObject({ x_m: third.x_m, y_m: third.y_m });
+
+  // Fit the site so neither selected stem sits under the zoom controls after nudging.
+  await activateCanvasTool(page, 'Alles einpassen');
+  // Drag either selected stem to move both. The companion previews the same delta before release.
+  const marker = await canvasInteractionPoint(page, `individual-stem-${first.id}`);
+  await page.mouse.move(marker.x, marker.y);
+  await page.mouse.down();
+  await page.mouse.move(marker.x - 24, marker.y, { steps: 4 });
+  await expect.poll(() => coordinates(second.id)).not.toEqual(after[1]);
+  expect(writes).toBe(1);
+  const dragTranslation = waitForStemTranslation(page);
+  await page.mouse.up();
+  const dragged = await dragTranslation;
+  expect(dragged.status(), await dragged.text()).toBe(200);
+  expect(writes).toBe(2);
+  const { plan: draggedPlan } = await dragged.json() as { plan: Plan };
+  const [draggedFirst, draggedSecond, unchanged] = draggedPlan.individual_positions;
+  expect(draggedFirst.x_m - after[0].x).toBeCloseTo(draggedSecond.x_m - after[1].x, 2);
+  expect(draggedFirst.y_m - after[0].y).toBeCloseTo(draggedSecond.y_m - after[1].y, 2);
+  expect(unchanged).toEqual(third);
 });
 
 test('selects the plants whose stems lie inside a Shift+drag box (#1779)', async ({ page, request }) => {
