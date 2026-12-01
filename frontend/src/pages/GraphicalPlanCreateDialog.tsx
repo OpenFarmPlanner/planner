@@ -17,7 +17,7 @@ import {
   areaPlanInput, findPlanCrop, planFormProblem, plantingDateFromSowingDate, plantsPerSqmOf,
   propagationChange, sowingDateDisabledReason, sowingDateFromPlantingDate, type LinkedPlanField,
 } from './planFormRules';
-import { buildMobileCreateForm, getSupplementalPlannedDates } from './plantingPlansUtils';
+import { buildMobileCreateForm, getSupplementalPlannedDates, individualCropDefaults } from './plantingPlansUtils';
 import { cultivationTypeSelectOptions } from './usePlantingPlanHierarchy';
 import { GraphicalRowDirectionField } from './GraphicalRowDirectionField';
 import { GraphicalRowSpacingFields, type RowSpacingDraft } from './GraphicalRowSpacingFields';
@@ -45,6 +45,7 @@ export interface IndividualPlantStart {
   crop: number;
   plantingDate: string;
   cultivation: PlanCultivationType | '';
+  canopy?: Crop['estimated_canopy_diameter_m'];
 }
 
 const positive = (value: unknown): number | null => {
@@ -137,8 +138,9 @@ export function GraphicalPlanCreateDialog({ bed, beds, season, onClose, onCreate
       individual: asRows || asIndividual, requiresBed: !asIndividual,
     });
     if (asIndividual && !problem) {
+      const defaults = individualCropDefaults(Number(form.crop), cropList);
       onIndividual!({
-        crop: Number(form.crop), cultivation: form.cultivation_type,
+        ...defaults, cultivation: form.cultivation_type || defaults.cultivation,
         plantingDate: toIsoDateString(parseGermanDateText(form.planting_date)) ?? form.planting_date,
       });
       return;

@@ -22,7 +22,7 @@ import type { Position } from './graphicalLayoutUtils';
 import { formatLocalizedNumber, resolveLocaleFromLanguage } from '../utils/numberLocalization';
 import { formatSeasonDate } from '../seasons/formatSeasonDate';
 import { canRemoveIndividualStem, matchesPlacementParent, parcelMeters, planPlacementParent, roundMeters, shortStemSpacing, type PlacementDimensions, type PlacementParent } from './individualPlantGeometry';
-import { getAllowedCultivationTypesForCrop } from './plantingPlansUtils';
+import { getAllowedCultivationTypesForCrop, individualCropDefaults } from './plantingPlansUtils';
 import {
   collectOccupiedPlantPositions, individualCropSpacings, individualPlacementPeriod,
   individualPositionLimit,
@@ -178,16 +178,8 @@ export function GraphicalIndividualPlantsPanel({
   const canSave = validDraft && !saving && append.ready;
 
   const selectCrop = (cropId: number) => {
-    const chosen = crops?.find(item => item.id === cropId);
-    const general = chosen?.variety && chosen.crop_species
-      ? crops?.find(item => item.crop_species === chosen.crop_species && !item.variety) : undefined;
-    const allowed = getAllowedCultivationTypesForCrop(chosen);
     setInvalidCanopy(false);
-    updateDraft({
-      crop: cropId,
-      canopy: chosen?.estimated_canopy_diameter_m ?? general?.estimated_canopy_diameter_m,
-      cultivation: allowed.includes('purchased_transplant') ? 'purchased_transplant' : allowed[0],
-    });
+    updateDraft(individualCropDefaults(cropId, crops ?? []));
   };
 
   const closeEditor = () => {

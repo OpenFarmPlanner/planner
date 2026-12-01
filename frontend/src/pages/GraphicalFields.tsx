@@ -3690,7 +3690,8 @@ export default function GraphicalFields({
                     onIndividual={individualSeason && individualPlants.canEdit && !individualPlants.editor.draft ? start => {
                       setPlanCreateTarget(null);
                       startAutomaticIndividualPlan(target);
-                      individualPlants.updateDraft({ crop: start.crop, date: start.plantingDate, cultivation: start.cultivation });
+                      individualPlants.updateDraft({ crop: start.crop, date: start.plantingDate,
+                        cultivation: start.cultivation, canopy: start.canopy });
                     } : undefined}
                     onCreated={plan => {
                       setPlanCreateTarget(null);

@@ -616,6 +616,7 @@ test.describe('responsive canvas tools', () => {
     await expect(plants).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Grafik bearbeiten' })).toBeVisible();
     await expect(directRotation).toBeVisible();
+    await page.getByRole('heading', { name: 'Anbauflächen', exact: true }).hover();
     await expect(page.getByRole('tooltip')).toHaveCount(0);
     await page.screenshot({ path: testInfo.outputPath('canvas-tools-wide.png'), animations: 'disabled' });
 
