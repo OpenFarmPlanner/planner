@@ -677,6 +677,11 @@
     "label": "Indeling in het bed",
     "area": "Oppervlakte",
     "rows": "Rijen",
+    "direction": {
+      "label": "Rijrichting",
+      "alongLength": "In de lengte",
+      "acrossWidth": "In de breedte"
+    },
     "continueToPlacement": "Verder naar plaatsing",
     "rowsPreview_one": "{{rows}} rij van {{length}} m · {{plants}} planten",
     "rowsPreview_other": "{{rows}} rijen van {{length}} m · {{plants}} planten",

@@ -124,6 +124,7 @@ interface OverlayProps {
   onFocusObject: (rect: Rect) => void;
   onZoomObject: (rect: Rect) => void;
   zoomOnly?: boolean;
+  hidePreview?: boolean;
   bedTasks: ReturnType<typeof useBedTasks>;
   plantTasks: ReturnType<typeof useBedTasks>;
   cropPreview?: CropPreviewData;
@@ -169,7 +170,7 @@ const objectTargetsSx = {
 
 export function GraphicalObjectOverlays({
   interaction, objects, viewport, stageWidth, stageHeight, root, openDetails, onOpenCrop, onStartIndividualPlan,
-  areaActionHandlers, onRemoveArea, areaMultiSelect, canEditPlant, onEditPlant, onRemovePlant, plantMultiSelect, onFocusObject, onZoomObject, zoomOnly, bedTasks, plantTasks, cropPreview, cropReference, hoverLayerData, seasonId,
+  areaActionHandlers, onRemoveArea, areaMultiSelect, canEditPlant, onEditPlant, onRemovePlant, plantMultiSelect, onFocusObject, onZoomObject, zoomOnly, hidePreview = false, bedTasks, plantTasks, cropPreview, cropReference, hoverLayerData, seasonId,
   canComplete, showLocationLabel,
 }: OverlayProps) {
   const { t, i18n } = useTranslation(['fields', 'hierarchy', 'common', 'dashboard', 'plantingPlans']);
@@ -178,8 +179,8 @@ export function GraphicalObjectOverlays({
   const keyboardPreview = useRef<HTMLButtonElement | null>(null);
   const zoomFocus = useRef<HTMLElement | null>(null);
   const targets = useRef(new Map<string, HTMLButtonElement>());
-  const selection = interaction.selection ? objects.get(interaction.selection) : null;
-  const hovered = interaction.hover ? objects.get(interaction.hover.key) : null;
+  const selection = !hidePreview && interaction.selection ? objects.get(interaction.selection) : null;
+  const hovered = !hidePreview && interaction.hover ? objects.get(interaction.hover.key) : null;
   const menu = interaction.menu;
   const candidate = menu ? objects.get(menu.key) : null;
   const menuObject = zoomOnly && candidate?.type === 'location' ? null : candidate;

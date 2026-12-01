@@ -101,6 +101,7 @@ interface MobilePlanFormDialogProps {
   onClose: () => void;
   onSubmit: () => void;
   submitting?: boolean;
+  submitDisabled?: boolean;
 }
 
 /**
@@ -135,6 +136,7 @@ export function MobilePlanFormDialog({
   onClose,
   onSubmit,
   submitting = false,
+  submitDisabled = false,
 }: MobilePlanFormDialogProps) {
   const { t } = useTranslation(["plantingPlans", "common", "fields"]);
   const plantingDatePickerRef = useRef<HTMLInputElement | null>(null);
@@ -525,7 +527,7 @@ export function MobilePlanFormDialog({
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>{t("common:actions.cancel")}</Button>
-        <Button onClick={onSubmit} disabled={submitting} variant="contained">
+        <Button onClick={onSubmit} disabled={submitting || submitDisabled} variant="contained">
           {submitLabel ?? (isEdit ? t("common:actions.save") : t("common:actions.add"))}
         </Button>
       </DialogActions>

@@ -97,6 +97,10 @@ test('adds a planting plan as rows over the whole bed from its Graphic menu', as
   await dialog.getByRole('textbox', { name: /Fläche/ }).first().fill('abc');
   await dialog.getByRole('radio', { name: 'Reihen' }).check();
   await expect(dialog.getByTestId('plan-rows-preview')).toHaveText('4 Reihen à 3 m · 300 Pflanzen');
+  const direction = dialog.getByLabel('Reihenrichtung');
+  await expect(direction).toHaveValue('along_length');
+  await direction.selectOption('across_width');
+  await expect(dialog.getByTestId('plan-rows-preview')).toHaveText('12 Reihen à 1,2 m · 360 Pflanzen');
   // Rows decide area and count, so their inputs are left out.
   await expect(dialog.getByRole('textbox', { name: /Fläche/ })).toHaveCount(0);
   const created = page.waitForResponse(response => (
@@ -108,7 +112,9 @@ test('adds a planting plan as rows over the whole bed from its Graphic menu', as
   const plans = await apiRequest<{ results: Array<{ plants_count: number; layout: { kind: string } | null }> }>(
     page, 'GET', `/planting-plans/?bed=${bed.id}`,
   );
-  expect(plans.results).toEqual([expect.objectContaining({ plants_count: 300, layout: expect.objectContaining({ kind: 'rows' }) })]);
+  expect(plans.results).toEqual([expect.objectContaining({
+    plants_count: 360, layout: expect.objectContaining({ kind: 'rows', direction: 'across_width' }),
+  })]);
 });
 
 test('edits and removes a placed crop layout from its contextual toolbar', async ({ page, request }) => {
@@ -144,7 +150,7 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   // The Layers menu stays open after the choice; close it before using the canvas.
   await page.keyboard.press('Escape');
   await expect(page.locator('[role="menu"]')).toHaveCount(0);
-  const clickRegion = async () => {
+  const clickRegion = async (button: 'left' | 'right' = 'left') => {
     const point = await page.evaluate(testId => {
       const stage = (window as unknown as { Konva: { stages: Array<{ container(): HTMLElement; find(selector: string): Array<{
         getAttr(name: string): unknown; getClientRect(): { x: number; y: number; width: number; height: number };
@@ -153,7 +159,7 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
       const box = stage.container().getBoundingClientRect();
       return { x: box.x + region.x + region.width / 2, y: box.y + region.y + region.height / 3 };
     }, `crop-layout-region-${plan.id}`);
-    await page.mouse.click(point.x, point.y);
+    await page.mouse.click(point.x, point.y, { button });
   };
   await clickRegion();
 
@@ -163,6 +169,7 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   await expect(toolbar.getByRole('button', { name: 'Speichern' })).toBeDisabled();
   await toolbar.getByRole('textbox', { name: 'Länge (m)' }).fill('1,5');
   await expect(toolbar.getByTestId('crop-layout-rows')).toHaveText('4 Reihen à 1,48 m · 148 Pflanzen');
+  await expect(page.getByTestId('graphical-object-preview')).toHaveCount(0);
   await expect(toolbar.getByRole('button', { name: 'Speichern' })).toBeEnabled();
   // Dragging the edited layout along the bed moves it on a 1 cm grid, never out of the bed.
   const centres = await page.evaluate(bedTestId => {
@@ -212,6 +219,28 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   await toggleGraphicEdit(page);
   await expect(toolbar).toBeHidden();
   await toggleGraphicEdit(page);
+  await clickRegion('right');
+  await page.getByRole('menu', { name: 'Reihenbeet' })
+    .getByRole('menuitem', { name: 'Reihenrichtung wechseln' }).click();
+  const direction = toolbar.getByLabel('Reihenrichtung');
+  await expect(direction).toHaveValue('across_width');
+  await expect(toolbar.getByTestId('crop-layout-rows')).toHaveText('6 Reihen à 1,2 m · 180 Pflanzen');
+  await expect.poll(async () => (await shapes(page, `crop-layout-row-${plan.id}`)).length).toBe(6);
+  await toolbar.getByRole('button', { name: 'Rückgängig' }).click();
+  await expect(direction).toHaveValue('along_length');
+  await expect.poll(async () => (await shapes(page, `crop-layout-row-${plan.id}`)).length).toBe(4);
+  await direction.selectOption('across_width');
+  await toolbar.getByRole('button', { name: 'Abbrechen' }).click();
+  await clickRegion();
+  await expect(direction).toHaveValue('along_length');
+  await direction.selectOption('across_width');
+  await toolbar.getByRole('button', { name: 'Speichern' }).click();
+  await expect(toolbar).toBeHidden();
+  const rotated = await apiRequest<{ plants_count: number; layout: { direction: string } }>(
+    page, 'GET', `/planting-plans/${plan.id}/`,
+  );
+  expect(rotated).toMatchObject({ plants_count: 180, layout: { direction: 'across_width' } });
+
   await clickRegion();
   await toolbar.getByRole('button', { name: 'Platzierung entfernen' }).click();
   await expect(page.getByText('Platzierung von „Reihenmöhre“ entfernt. Fläche und Reihen bleiben.')).toBeVisible();
@@ -219,7 +248,7 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   const removed = await apiRequest<{ plants_count: number; layout: object | null }>(
     page, 'GET', `/planting-plans/${plan.id}/`,
   );
-  expect(removed.plants_count).toBe(148);
+  expect(removed.plants_count).toBe(180);
   expect(removed.layout ?? {}).toEqual({});
 });
 

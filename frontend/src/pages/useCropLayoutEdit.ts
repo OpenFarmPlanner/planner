@@ -4,17 +4,21 @@ import { extractApiErrorMessage } from '../api/errors';
 import type { PlantingPlan } from '../api/types';
 import { showGlobalSnackbar } from '../utils/globalSnackbar';
 import { useTranslation } from '../i18n';
-import { generateRows, layoutRect } from '../planting-plans/plantLayouts';
+import { generateRows, layoutRect, type RowDirection } from '../planting-plans/plantLayouts';
 import {
   emptyDraftHistory, recordDraftStep, redoDraftStep, undoDraftStep, type DraftHistory,
 } from './draftHistory';
 
 /** A layout rectangle in metres in the bed frame; null while an input does not parse. */
-export interface CropLayoutValues {
+interface CropLayoutDimensions {
   xM: number | null;
   yM: number | null;
   widthM: number | null;
   lengthM: number | null;
+}
+
+export interface CropLayoutValues extends CropLayoutDimensions {
+  direction?: RowDirection;
 }
 
 export interface CropLayoutEdit {
@@ -34,7 +38,7 @@ export interface CropLayoutEdit {
 const TOLERANCE_M = 0.005;
 
 const sameValues = (a: CropLayoutValues, b: CropLayoutValues) => (
-  a.xM === b.xM && a.yM === b.yM && a.widthM === b.widthM && a.lengthM === b.lengthM
+  a.xM === b.xM && a.yM === b.yM && a.widthM === b.widthM && a.lengthM === b.lengthM && a.direction === b.direction
 );
 
 export const cropLayoutChanged = (edit: CropLayoutEdit) => !sameValues(edit.values, edit.original);
@@ -53,7 +57,7 @@ export function cropLayoutRows(edit: CropLayoutEdit) {
   if (edit.plan.layout?.kind !== 'rows' || !rect || !spacing) return null;
   const margin = edit.plan.layout.margin_m;
   return generateRows({
-    widthM: rect.width, lengthM: rect.height, direction: edit.plan.layout.direction ?? 'along_length',
+    widthM: rect.width, lengthM: rect.height, direction: edit.values.direction ?? 'along_length',
     inRowSpacingM: spacing.in_row_m, rowSpacingM: spacing.row_m,
     marginM: margin === null || margin === undefined ? null : Number(margin),
   });
@@ -82,7 +86,10 @@ export function useCropLayoutEdit(onSaved: () => void) {
       return;
     }
     const rect = layoutRect(plan.layout);
-    const original = { xM: rect.x, yM: rect.y, widthM: rect.width, lengthM: rect.height };
+    const original: CropLayoutValues = {
+      xM: rect.x, yM: rect.y, widthM: rect.width, lengthM: rect.height,
+      ...(plan.layout.kind === 'rows' && { direction: plan.layout.direction ?? 'along_length' }),
+    };
     typing.current = false;
     setError(null);
     setEdit({ plan, name: plan.crop_name ?? '', locationId, bed, original, values: original, focusInputs });
@@ -96,13 +103,22 @@ export function useCropLayoutEdit(onSaved: () => void) {
     typing.current = true;
     setEdit(current => current && (startsStep ? withStep(current, current.values, values) : { ...current, values }));
   };
+  const changeDirection = (direction: RowDirection | ((previous: RowDirection) => RowDirection)) => {
+    typing.current = false;
+    setEdit(current => current?.plan.layout?.kind === 'rows'
+      ? withStep(current, current.values, {
+        ...current.values,
+        direction: typeof direction === 'function' ? direction(current.values.direction ?? 'along_length') : direction,
+      }) : current);
+  };
   const endTyping = () => { typing.current = false; };
   const beginGesture = () => {
     typing.current = false;
     gestureStart.current = edit?.values ?? null;
   };
   /** A drag or resize on the canvas, recorded as one step when it ends. */
-  const changeByGesture = (values: CropLayoutValues) => setEdit(current => current && { ...current, values });
+  const changeByGesture = (dimensions: CropLayoutDimensions) => setEdit(current => current
+    && { ...current, values: { ...current.values, ...dimensions } });
   const endGesture = () => {
     const before = gestureStart.current;
     gestureStart.current = null;
@@ -159,13 +175,14 @@ export function useCropLayoutEdit(onSaved: () => void) {
     if (!edit?.plan.layout || !rect || problem) return Promise.resolve();
     return write({
       ...edit.plan.layout, x_m: rect.x, y_m: rect.y, width_m: rect.width, length_m: rect.height,
+      ...(edit.plan.layout.kind === 'rows' && { direction: edit.values.direction ?? 'along_length' }),
     }, t('fields:graphical.cropLayout.saved', { name: edit.name }));
   };
   const remove = () => (edit
     ? write(null, t('fields:graphical.cropLayout.removed', { name: edit.name })) : Promise.resolve());
 
   return {
-    edit, saving, error, problem, start, change, endTyping, beginGesture, changeByGesture, endGesture, close, escape,
+    edit, saving, error, problem, start, change, changeDirection, endTyping, beginGesture, changeByGesture, endGesture, close, escape,
     save, remove, undo: () => step('undo'), redo: () => step('redo'),
     canUndo: Boolean(edit?.history?.past.length), canRedo: Boolean(edit?.history?.future.length),
   };

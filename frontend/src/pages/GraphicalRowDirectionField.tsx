@@ -1,0 +1,22 @@
+import { TextField } from '@mui/material';
+import { useId } from 'react';
+import { useTranslation } from '../i18n';
+import type { RowDirection } from '../planting-plans/plantLayouts';
+
+export function GraphicalRowDirectionField({ direction, disabled, onChange }: {
+  direction: RowDirection;
+  disabled?: boolean;
+  onChange: (direction: RowDirection) => void;
+}) {
+  const { t } = useTranslation('plantingPlans');
+  const id = useId();
+  return (
+    <TextField id={id} select size="small" label={t('placement.direction.label')} value={direction}
+      disabled={disabled} slotProps={{ select: { native: true } }}
+      sx={{ minWidth: 140, maxWidth: '100%', alignSelf: 'flex-start' }}
+      onChange={event => onChange(event.target.value === 'across_width' ? 'across_width' : 'along_length')}>
+      <option value="along_length">{t('placement.direction.alongLength')}</option>
+      <option value="across_width">{t('placement.direction.acrossWidth')}</option>
+    </TextField>
+  );
+}

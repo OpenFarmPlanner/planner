@@ -49,6 +49,7 @@ import { useTranslation } from "../i18n";
 import { GraphicalCropLayouts, type CropLayoutEntry } from "./GraphicalCropLayouts";
 import { GraphicalCropLayoutToolbar } from "./GraphicalCropLayoutToolbar";
 import OpenWithIcon from "@mui/icons-material/OpenWith";
+import AutorenewIcon from "@mui/icons-material/Autorenew";
 import { isPrimaryModifierOnly, undoRedoShortcut } from "../utils/platform";
 import {
   effectiveItems, moveDeltaToStored, moveDeltaToView, pickBoxedAreas, storedDelta, useGraphicalMoveSelection, type BoxableArea, type MoveSelection, type MoveSelectionItem, type MoveTarget,
@@ -414,10 +415,12 @@ export default function GraphicalFields({
     if (cropLayout.edit) cropLayout.close();
   }
   /** Opens a placed layout of Planting details for editing (#1582); never in Edit graphic. */
-  const openCropLayout = (bedId: number, entry: CropLayoutEntry, locationId: number, focusInputs = false) => {
+  const openCropLayout = (bedId: number, entry: CropLayoutEntry, locationId: number,
+    { focusInputs = false, switchDirection = false } = {}) => {
     const bed = beds.find(item => item.id === bedId);
-    if (!bed || displayMode !== 'areas' || globalEditMode) return;
+    if (!bed || !canEditIndividualPlants || displayMode !== 'areas' || globalEditMode) return;
     cropLayout.start(entry.plan, { widthM: Number(bed.width_m), lengthM: Number(bed.length_m) }, locationId, focusInputs);
+    if (switchDirection) cropLayout.changeDirection(previous => previous === 'along_length' ? 'across_width' : 'along_length');
   };
   /** A click or tap on a placed layout selects its bed and opens the layout. */
   const selectCropLayout = (target: Konva.Node, locationId: number) => {
@@ -431,15 +434,27 @@ export default function GraphicalFields({
       }
     }
   };
-  /** The keyboard and touch route: one bed menu command per placed layout. */
-  const cropLayoutMenuActions = (bedId: number): HierarchyRowAction[] => (
-    displayMode !== 'areas' || activeLocationId === null ? [] : (cropLayoutsByBed.get(bedId) ?? []).map(entry => ({
-      id: `crop-layout-${entry.plan.id}`, group: 'details' as const,
+  /** Bed menus list exact layouts. A crop-region hit also gives direct access to its row direction. */
+  const cropLayoutMenuActions = (bedId: number): HierarchyRowAction[] => {
+    const locationId = activeLocationId;
+    if (displayMode !== 'areas' || locationId === null || !canEditIndividualPlants) return [];
+    const entries = cropLayoutsByBed.get(bedId) ?? [];
+    const hit = objects.menu?.key === graphicalObjectKey('bed', bedId)
+      ? entries.find(entry => entry.plan.id === objects.menu?.cropLayoutId) : undefined;
+    const actions = (hit ? [hit] : entries).map<HierarchyRowAction>(entry => ({
+      id: `crop-layout-${entry.plan.id}`, group: 'details',
       label: t('fields:graphical.cropLayout.edit', { name: entry.plan.crop_name }),
       icon: <OpenWithIcon fontSize="small" />,
-      onClick: () => openCropLayout(bedId, entry, activeLocationId, true),
-    }))
-  );
+      onClick: () => openCropLayout(bedId, entry, locationId, { focusInputs: true }),
+    }));
+    if (hit?.plan.layout?.kind === 'rows') actions.push({
+      id: `crop-layout-direction-${hit.plan.id}`, group: 'details',
+      label: t('fields:graphical.cropLayout.switchDirection'),
+      icon: <AutorenewIcon fontSize="small" />,
+      onClick: () => openCropLayout(bedId, hit, locationId, { switchDirection: true }),
+    });
+    return actions;
+  };
   const openTasksByBed = useMemo(() => new Map(Array.from(bedTasks.tasksByBed,
     ([id, tasks]) => [id, orderBedTasks(tasks.filter(isOpenTask))])), [bedTasks.tasksByBed]);
   const { today, upcomingEnd } = bedTaskDateBounds(new Date());
@@ -3009,7 +3024,7 @@ export default function GraphicalFields({
                   {cropLayout.edit?.locationId === locationId && !dimensionEdit && (
                     <GraphicalCropLayoutToolbar ref={contextToolbarRef} key={`crop-layout-${cropLayout.edit.plan.id}`}
                       edit={cropLayout.edit} saving={cropLayout.saving} error={cropLayout.error}
-                      problem={cropLayout.problem} onChange={cropLayout.change} onInputsBlur={cropLayout.endTyping}
+                      problem={cropLayout.problem} onChange={cropLayout.change} onChangeDirection={cropLayout.changeDirection} onInputsBlur={cropLayout.endTyping}
                       history={{ canUndo: cropLayout.canUndo, canRedo: cropLayout.canRedo,
                         onUndo: cropLayout.undo, onRedo: cropLayout.redo }}
                       onSave={() => { void cropLayout.save(); }} onRemove={() => { void cropLayout.remove(); }}
@@ -3122,7 +3137,10 @@ export default function GraphicalFields({
                       objects.clearHover();
                     }}
                     onClick={(event) => { selectCropLayout(event.target, locationId); objects.releaseStage(event); }}
-                    onTap={(event) => { selectCropLayout(event.target, locationId); objects.releaseStage(event); }}
+                    onTap={event => {
+                      if (!objects.didLongPress()) selectCropLayout(event.target, locationId);
+                      objects.releaseStage(event);
+                    }}
                     onContextMenu={objects.contextStage}
                     onWheel={(event) => handleStageWheel(locationId, event)}
                     onDblTap={() => {
@@ -3259,6 +3277,7 @@ export default function GraphicalFields({
                                         scale={viewport.scale}
                                         selected={cropLayout.edit && {
                                           planId: cropLayout.edit.plan.id, rect: cropLayoutRect(cropLayout.edit.values),
+                                          direction: cropLayout.edit.values.direction,
                                         }}
                                         objectKey={displayMode === 'areas' ? graphicalObjectKey('bed', bedVm.id) : undefined}
                                         coarse={coarsePointer}
@@ -3412,7 +3431,7 @@ export default function GraphicalFields({
                   {areaInteractionEnabled && <GraphicalObjectOverlays interaction={objects} objects={objectModel}
                     viewport={viewport} stageWidth={stageWidth} stageHeight={drawingHeight} root={activeCanvasRef}
                     openDetails={details} onOpenCrop={onOpenIndividualCrop} onFocusObject={focusArea} onZoomObject={zoomToArea}
-                    zoomOnly={areaZoomOnly}
+                    zoomOnly={areaZoomOnly} hidePreview={Boolean(cropLayout.edit)}
                     canEditPlant={canEditPlant} onEditPlant={editPlant}
                     areaActionHandlers={canEditAreas ? object => ({
                       editDimensions: () => startDimensionEdit(object.type, object.id, true),

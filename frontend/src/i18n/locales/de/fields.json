@@ -257,6 +257,7 @@
     "cropLayout": {
       "title": "Anordnung von „{{name}}“",
       "edit": "Anordnung von „{{name}}“ bearbeiten",
+      "switchDirection": "Reihenrichtung wechseln",
       "offsetAlong": "Abstand längs (m)",
       "offsetAcross": "Abstand quer (m)",
       "remove": "Platzierung entfernen",
