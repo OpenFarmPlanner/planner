@@ -77,6 +77,8 @@ async function shape(page: Page, key: string) {
       world: node.getAbsolutePosition(stage),
       radius: node.getAttr('radius') ?? null,
       urgency: node.getAttr('data-task-urgency') ?? null,
+      taskCount: node.getAttr('data-task-count') ?? null,
+      count: node.getAttr('data-count') ?? null,
       phase: node.getAttr('data-crop-phase') ?? null,
       fill: node.getAttr('fill') ?? null,
       listening: node.listening(),
@@ -137,14 +139,19 @@ test('shows phases and shared plan tasks on orchard and mixed-bed markers in all
   await expect.poll(() => stem(page, first.id)).toMatchObject({ phase: null, urgency: null });
 
   await selectGraphicDisplay(page, 'Aufgaben');
-  await expect.poll(() => stem(page, first.id)).toMatchObject({ phase: null, urgency: 'overdue' });
-  await expect.poll(() => stem(page, second.id)).toMatchObject({ urgency: 'overdue' });
-  await expect.poll(() => shape(page, `bed-rect-${bed.id}`)).toMatchObject({ urgency: 'overdue' });
-  await expect.poll(() => stem(page, apple.id)).toMatchObject({ urgency: null });
-  const overdueFill = (await stem(page, first.id))!.fill;
+  await expect.poll(() => shape(page, `individual-aggregate-${plan.id}`))
+    .toMatchObject({ phase: null, urgency: 'overdue', count: 2, taskCount: 2 });
+  await expect.poll(() => shape(page, `bed-rect-${bed.id}`)).toMatchObject({ urgency: null });
+  expect(await stem(page, first.id)).toBeNull();
+  expect(await stem(page, second.id)).toBeNull();
+  expect(await stem(page, apple.id)).toBeNull();
+  const overdueFill = (await shape(page, `individual-aggregate-marker-${plan.id}`))!.fill;
   await selectGraphicDisplay(page, 'Kulturen & Aufgaben');
   await setCropDate(page, date);
-  await expect.poll(() => stem(page, first.id)).toMatchObject({ phase: 'growth', urgency: 'overdue', fill: overdueFill });
+  await expect.poll(() => stem(page, first.id))
+    .toMatchObject({ phase: 'growth', urgency: 'overdue', fill: overdueFill, taskCount: 2 });
+  await expect.poll(() => stem(page, second.id))
+    .toMatchObject({ phase: 'growth', fill: overdueFill, taskCount: null });
   const position = await point(page, first.id);
   await page.mouse.move(position.x, position.y);
   const tooltip = page.getByRole('tooltip');
@@ -167,7 +174,9 @@ test('shows phases and shared plan tasks on orchard and mixed-bed markers in all
     if (request.method() === 'PATCH' && new URL(request.url()).pathname.includes('/tasks/')) writes.push(request.url());
   });
   await preview(page).getByRole('button', { name: new RegExp(overdueTitle) }).click();
-  await expect.poll(() => stem(page, second.id)).toMatchObject({ urgency: 'upcoming' });
+  await expect.poll(() => stem(page, first.id)).toMatchObject({ urgency: 'upcoming', taskCount: 1 });
+  const upcomingFill = (await stem(page, first.id))!.fill;
+  await expect.poll(() => stem(page, second.id)).toMatchObject({ fill: upcomingFill, taskCount: null });
   await preview(page).getByRole('button', { name: new RegExp(upcomingTitle) }).click();
   await expect.poll(() => stem(page, first.id)).toMatchObject({ urgency: null, fill: neutral });
   await expect.poll(() => shape(page, `bed-rect-${bed.id}`)).toMatchObject({ urgency: null });
@@ -210,7 +219,10 @@ test('opens exact plan actions by keyboard and removes the selected plant direct
   await expect(stemTarget(page, second.id)).toBeFocused();
   await page.keyboard.press('Shift+F10');
   const menu = page.getByRole('menu');
-  const labels = ['Anbauplan-Details', 'Zur Kultur', 'Einzelpflanzen bearbeiten', 'Neue Stammposition', 'Pflanze entfernen'];
+  const labels = [
+    'Anbauplan-Details', 'Zur Kultur', 'Einzelpflanzen bearbeiten', 'Neue Stammposition',
+    'Position sperren', 'Pflanze entfernen',
+  ];
   await expect(menu.getByRole('menuitem')).toHaveText(labels);
   await page.keyboard.press('Escape');
   const read = () => apiRequest<SavedPlantPlan>(page, 'GET', `/planting-plans/${plan.id}/`);
@@ -245,9 +257,11 @@ test('opens exact plan actions by keyboard and removes the selected plant direct
   await clickStem(page, first.id, 'right');
   await menu.getByRole('menuitem', { name: 'Neue Stammposition' }).click();
   const panel = individualPlantsPanel(page);
-  await expect(panel.getByRole('button', { name: 'Platzierung beenden' })).toBeVisible();
-  await panel.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await panel.getByRole('button', { name: 'Platzierung beenden' }).click();
+  await expect(panel.getByRole('button', { name: 'Pflanzen in der Grafik platzieren' })).toBeVisible();
+  await panel.getByRole('button', { name: 'Schließen', exact: true }).click();
   await expect(panel).toHaveCount(0);
+  expect((await read()).individual_positions).toEqual([first]);
   await page.reload();
   await expect(stemTarget(page, first.id)).toHaveAccessibleName(/Pflanze 1 von 1/);
   await expect(stemTarget(page, second.id)).toHaveCount(0);
@@ -266,6 +280,7 @@ test('selects plants across plans with Shift and removes them in one validated b
   const [first, second] = plan.individual_positions;
   const [tree] = orchard.individual_positions;
   await openGraphic(page);
+  await expect.poll(() => stem(page, first.id)).not.toBeNull();
   const positionBeforeUndo = await stem(page, first.id);
   const cropDate = page.getByRole('button', { name: /^Stichtag für Kulturen · / });
   const dateBeforeUndo = await cropDate.textContent();

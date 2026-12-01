@@ -608,8 +608,7 @@ test('creates a planting plan for the exact bed from its Graphic menu without le
   await expect(dialog.getByRole('combobox').filter({ hasText: 'Planbeet' })).toBeVisible();
   await dialog.getByRole('combobox').first().click();
   await page.getByRole('option', { name: 'Grafiksalat' }).click();
-  await dialog.getByRole('combobox').filter({ hasText: /Anzucht|Vorkultur/ }).click();
-  await page.getByRole('option', { name: /Direktsaat/ }).click();
+  await expect(dialog.getByRole('combobox').filter({ hasText: 'Direktsaat' })).toBeVisible();
   await dialog.getByRole('textbox', { name: 'Pflanztermin', exact: true }).fill(`15.5.${year}`);
   await dialog.getByRole('textbox', { name: /Fläche/ }).first().fill('2');
   const created = page.waitForResponse(response => (
@@ -620,10 +619,12 @@ test('creates a planting plan for the exact bed from its Graphic menu without le
   await expect(dialog).toBeHidden();
   await expect(page.getByText('Anbauplan für „Planbeet“ angelegt.')).toBeVisible();
   expect(page.url()).toBe(url);
-  const plans = await apiRequest<{ results: Array<{ bed: number; crop: number }> }>(
+  const plans = await apiRequest<{ results: Array<{ bed: number; crop: number; cultivation_type: string }> }>(
     page, 'GET', `/planting-plans/?bed=${bed.id}`,
   );
-  expect(plans.results).toEqual([expect.objectContaining({ bed: bed.id, crop: crop.id })]);
+  expect(plans.results).toEqual([expect.objectContaining({
+    bed: bed.id, crop: crop.id, cultivation_type: 'direct_sowing',
+  })]);
 });
 
 test('duplicates a bed and a parcel from Graphic and places the copies beside the originals', async ({ page, request }) => {

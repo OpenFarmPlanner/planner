@@ -206,11 +206,17 @@ test('projects a direct orchard and an annual bed plan with exact ancestor count
   await expect(panel.getByRole('combobox', { name: 'Kultur (Sorte)' })).toBeVisible();
   await panel.getByRole('button', { name: 'Schließen', exact: true }).click();
   await page.locator(`[data-graphical-object-target="field:${field.id}"]`).press('Shift+F10');
-  const add = page.getByRole('menuitem', { name: 'Einzelpflanzen hinzufügen' });
+  const add = page.getByRole('menuitem', { name: 'Pflanzen hinzufügen', exact: true });
   await expect(add).toHaveCount(1);
   await add.click();
+  const dialog = page.getByRole('dialog', { name: 'Pflanzen hinzufügen' });
+  await dialog.getByRole('combobox').first().click();
+  await page.getByRole('option', { name: ITEM, exact: true }).click();
+  await dialog.getByRole('radio', { name: 'Einzelpflanzen', exact: true }).check();
+  await dialog.getByRole('textbox', { name: 'Pflanztermin', exact: true }).fill('15.05.2026');
+  await dialog.getByRole('button', { name: 'Weiter zum Platzieren' }).click();
   await expect(panel).toHaveAccessibleName('Pflanzen hinzufügen');
-  await expect(panel.getByRole('combobox', { name: 'Kultur (Sorte)' })).toBeVisible();
+  await expect(panel.getByRole('combobox', { name: 'Kultur (Sorte)' })).toHaveText(ITEM);
 });
 
 test('mobile creation previews a parcel maximum and opens the saved planting plan', async ({ page, request }) => {
