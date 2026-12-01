@@ -1,4 +1,7 @@
 import type { Bed, BedLayoutEntry, Field, FieldLayoutEntry } from '../api/types';
+import {
+  emptyDraftHistory, recordDraftStep, redoDraftStep, undoDraftStep, type DraftHistory,
+} from './draftHistory';
 import type { getGraphicalBedLayout, getSchematicLocationLayout } from './graphicalAreaGeometry';
 import type { Point } from './graphicalFieldsGeometry';
 import { rotateRect, rotateRectBetweenSizes, type GraphicalRotation } from './graphicalLayoutUtils';
@@ -40,11 +43,38 @@ export interface DimensionEdit {
   runsAcross?: boolean;
   /** Started by a deliberate command, which moves the focus to the inputs (#1776). */
   focusInputs?: boolean;
+  /** Undo and redo of the unsaved measurements (#1780): one step per resize or typing burst. */
+  history?: DraftHistory<DimensionSnapshot>;
 }
 
-/** The edit with its unsaved measurements and position dropped. */
+/** The parts of a size draft that undo and redo restore. */
+export type DimensionSnapshot = Pick<DimensionEdit, 'lengthM' | 'widthM' | 'position' | 'runsAcross'>;
+
+export const dimensionSnapshot = ({ lengthM, widthM, position, runsAcross }: DimensionEdit): DimensionSnapshot => ({
+  lengthM, widthM, position: position ?? null, runsAcross,
+});
+
+const sameSnapshot = (a: DimensionSnapshot, b: DimensionSnapshot) => a.lengthM === b.lengthM && a.widthM === b.widthM
+  && (a.position?.x ?? null) === (b.position?.x ?? null) && (a.position?.y ?? null) === (b.position?.y ?? null)
+  && a.runsAcross === b.runsAcross;
+
+/** Records `before` as one step, unless the edit is unchanged since then. */
+export function recordDimensionStep(edit: DimensionEdit, before: DimensionSnapshot): DimensionEdit {
+  if (sameSnapshot(before, dimensionSnapshot(edit))) return edit;
+  return { ...edit, history: recordDraftStep(edit.history ?? emptyDraftHistory(), before) };
+}
+
+/** The edit one step back or forward, or null when there is no such step. */
+export function stepDimensionEdit(edit: DimensionEdit, direction: 'undo' | 'redo'): DimensionEdit | null {
+  const history = edit.history ?? emptyDraftHistory<DimensionSnapshot>();
+  const result = direction === 'undo'
+    ? undoDraftStep(history, dimensionSnapshot(edit)) : redoDraftStep(history, dimensionSnapshot(edit));
+  return result && { ...edit, ...result.value, history: result.history };
+}
+
+/** The edit with its unsaved measurements, position and history dropped. */
 export const revertedDimensionEdit = (edit: DimensionEdit): DimensionEdit => ({
-  ...edit, ...edit.original, position: null,
+  ...edit, ...edit.original, position: null, history: undefined,
 });
 
 /** Whether the edit changes anything yet. */

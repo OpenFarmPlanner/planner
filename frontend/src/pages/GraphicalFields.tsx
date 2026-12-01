@@ -4,7 +4,6 @@ import {
   Box,
   Button,
   CircularProgress,
-  IconButton,
   Stack,
   Typography,
   useTheme,
@@ -13,9 +12,6 @@ import {
 import { Group, Layer, Rect, Stage, Text, Transformer, type KonvaNodeEvents } from "react-konva";
 import type Konva from "konva";
 import { alpha } from "@mui/material/styles";
-import RedoIcon from "@mui/icons-material/Redo";
-import UndoIcon from "@mui/icons-material/Undo";
-import { AppTooltip } from "../components/AppTooltip";
 import useEventCallback from '@mui/utils/useEventCallback';
 import type { KonvaEventObject } from "konva/lib/Node";
 import { useHierarchyData } from "../components/hierarchy/hooks/useHierarchyData";
@@ -34,7 +30,8 @@ import { AreaRemovalDialog, type AreaRemovalRequest } from "../components/hierar
 import { GraphicalPlanCreateDialog } from "./GraphicalPlanCreateDialog";
 import {
   DRAFT_AREA_ID, unsavedBedPositions, unsavedFieldPositions, withBedDraft, withEditedDimensions, withFieldDraft,
-  dimensionEditChanged, revertedDimensionEdit, type AreaDraft, type DimensionEdit,
+  dimensionEditChanged, dimensionSnapshot, recordDimensionStep, revertedDimensionEdit, stepDimensionEdit,
+  type AreaDraft, type DimensionEdit, type DimensionSnapshot,
 } from "./graphicalAreaDraft";
 import { GraphicalAreaDraftPanel, GraphicalDimensionToolbar, GraphicalDrawingBanner } from "./GraphicalAreaDraftPanel";
 import { getNewBedDimensions } from "../components/hierarchy/utils/bedDimensions";
@@ -54,7 +51,7 @@ import { isPrimaryModifierOnly, undoRedoShortcut } from "../utils/platform";
 import {
   pickBoxedAreas, storedDelta, useGraphicalMoveSelection, type BoxableArea, type MoveSelection, type MoveSelectionItem, type MoveTarget,
 } from "./useGraphicalMoveSelection";
-import { GraphicalContextToolbar } from "./GraphicalContextToolbar";
+import { DraftHistoryButtons, GraphicalContextToolbar } from "./GraphicalContextToolbar";
 import SpaceDashboardOutlinedIcon from "@mui/icons-material/SpaceDashboardOutlined";
 import { cropLayoutRect, useCropLayoutEdit } from "./useCropLayoutEdit";
 import {
@@ -259,6 +256,8 @@ export default function GraphicalFields({
   const [areaDraft, setAreaDraft] = useState<AreaDraft | null>(null);
   // The length and width of an existing area being edited (#1636), previewed until saved.
   const [dimensionEdit, setDimensionEdit] = useState<DimensionEdit | null>(null);
+  const typingStep = useRef(false);
+  const resizeStart = useRef<DimensionSnapshot | null>(null);
   // Drawing a parcel or bed (#1635): a rectangle between two corners opens the draft form.
   const [drawing, setDrawing] = useState<{
     kind: AreaDraft['kind']; locationId: number; parentId: number; start: Point | null; current: Point | null;
@@ -1305,6 +1304,7 @@ export default function GraphicalFields({
     setAreaDraft(null);
     setDrawing(null);
     setDimensionError(null);
+    typingStep.current = false;
     setDimensionEdit({
       kind, id, locationId: activeLocationId, name: area.name, original, ...original, focusInputs,
       ...(kind === 'bed' ? { runsAcross: Boolean(layoutsByBed[id]?.runs_across_parcel) } : {}),
@@ -1316,8 +1316,10 @@ export default function GraphicalFields({
   };
   /** Escape first drops unsaved measurements, then clears the selection. */
   const escapeDimensionEdit = () => {
-    if (dimensionEdit && dimensionEditChanged(dimensionEdit)) setDimensionEdit(revertedDimensionEdit(dimensionEdit));
-    else cancelDimensionEdit();
+    if (dimensionEdit && dimensionEditChanged(dimensionEdit)) {
+      typingStep.current = false;
+      setDimensionEdit(revertedDimensionEdit(dimensionEdit));
+    } else cancelDimensionEdit();
   };
   // Leaving Edit graphic clears an unchanged selection; unsaved measurements stay until saved or cancelled.
   const [dimensionMode, setDimensionMode] = useState(interactionMode);
@@ -1568,10 +1570,36 @@ export default function GraphicalFields({
   };
   const focusCreationParent = (kind: AreaDraft['kind'], parentId: number) =>
     focusAreaTarget(graphicalObjectKey(kind === 'field' ? 'location' : 'field', parentId));
+  // Undo and redo of the unsaved measurements (#1780): a resize or a typing burst is one step.
+  const stepDimension = (direction: 'undo' | 'redo') => {
+    typingStep.current = false;
+    setDimensionEdit(edit => edit && (stepDimensionEdit(edit, direction) ?? edit));
+  };
+  const changeDimensionValues = (lengthM: number | null, widthM: number | null) => {
+    const edit = dimensionEdit;
+    if (!edit) return;
+    const startsStep = !typingStep.current && (lengthM !== edit.lengthM || widthM !== edit.widthM);
+    if (startsStep) typingStep.current = true;
+    const before = dimensionSnapshot(edit);
+    setDimensionEdit(current => {
+      if (!current) return current;
+      const next = { ...current, lengthM, widthM };
+      return startsStep ? recordDimensionStep(next, before) : next;
+    });
+  };
   useEffect(() => {
     if (!dimensionEdit) return;
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target instanceof Element ? event.target : document.activeElement;
+      const shortcut = undoRedoShortcut(event);
+      if (shortcut) {
+        // Text fields keep their own undo; menus and dialogs are not the drawing.
+        if (event.defaultPrevented || areaRemoval || isTypingInEditableElement(target)
+          || target?.closest('[role="menu"], [role="listbox"], [aria-modal="true"]')) return;
+        event.preventDefault();
+        if (!dimensionSaving) stepDimension(shortcut);
+        return;
+      }
       if (event.key !== 'Escape' || event.defaultPrevented || areaRemoval
         || target?.closest('[role="menu"], [role="listbox"], [aria-modal="true"], [data-testid="graphical-area-dimensions"]')
         || isTypingInEditableElement(target)) return;
@@ -2869,19 +2897,8 @@ export default function GraphicalFields({
                       hint={t('fields:graphical.moveSelection.hint')}
                       footer={moveError && <Alert severity="error" sx={{ py: 0 }}>{moveError}</Alert>}
                       actions={<>
-                        <AppTooltip title={t('common:actions.undo')}>
-                          <span><IconButton aria-label={t('common:actions.undo')} aria-keyshortcuts="Control+Z Meta+Z"
-                            disabled={!moveSelection.canUndo || moveSaving} onClick={() => { moveSelection.undo(); }}
-                            sx={{ width: 44, height: 44 }}><UndoIcon fontSize="small" /></IconButton></span>
-                        </AppTooltip>
-                        {/* Phones keep the actions in one row: Undo only, Redo stays on Ctrl/⌘+Y. */}
-                        <AppTooltip title={t('common:actions.redo')}>
-                          <Box component="span" sx={{ display: { xs: 'none', sm: 'inline-flex' } }}>
-                            <IconButton aria-label={t('common:actions.redo')} aria-keyshortcuts="Control+Y Meta+Shift+Z"
-                              disabled={!moveSelection.canRedo || moveSaving} onClick={() => { moveSelection.redo(); }}
-                              sx={{ width: 44, height: 44 }}><RedoIcon fontSize="small" /></IconButton>
-                          </Box>
-                        </AppTooltip>
+                        <DraftHistoryButtons canUndo={moveSelection.canUndo} canRedo={moveSelection.canRedo}
+                          disabled={moveSaving} onUndo={() => { moveSelection.undo(); }} onRedo={() => { moveSelection.redo(); }} />
                         <Button onClick={cancelMoveSelection} disabled={moveSaving} sx={{ minHeight: 44 }}>
                           {t('common:actions.cancel')}</Button>
                         <Button variant="contained" disabled={!moveSelection.moved || moveSaving} sx={{ minHeight: 44 }}
@@ -2901,7 +2918,11 @@ export default function GraphicalFields({
                       name={dimensionEdit.name} values={dimensionEdit} notice={dimensionNotice}
                       saving={dimensionSaving} error={dimensionError} unchanged={!dimensionEditChanged(dimensionEdit)}
                       focusInputs={Boolean(dimensionEdit.focusInputs)}
-                      onChange={(lengthM, widthM) => setDimensionEdit(edit => edit && { ...edit, lengthM, widthM })}
+                      onChange={changeDimensionValues} onInputsBlur={() => { typingStep.current = false; }}
+                      history={{
+                        canUndo: Boolean(dimensionEdit.history?.past.length), canRedo: Boolean(dimensionEdit.history?.future.length),
+                        onUndo: () => stepDimension('undo'), onRedo: () => stepDimension('redo'),
+                      }}
                       onSave={() => { void saveDimensions(); }} onCancel={cancelDimensionEdit} onEscape={escapeDimensionEdit}
                       onMoveSeveral={dimensionEdit.kind === 'location' ? undefined : () => startMoveSeveral(dimensionEdit)} />
                   )}
@@ -3202,7 +3223,17 @@ export default function GraphicalFields({
                             borderStroke={theme.palette.primary.main} anchorStroke={theme.palette.primary.main}
                             anchorFill={theme.palette.background.paper}
                             boundBoxFunc={(oldBox, newBox) => (newBox.width < 4 || newBox.height < 4 ? oldBox : newBox)}
-                            onTransform={handleResizeTransform} onTransformEnd={handleResizeTransform} />
+                            onTransformStart={() => {
+                              typingStep.current = false;
+                              resizeStart.current = dimensionEdit ? dimensionSnapshot(dimensionEdit) : null;
+                            }}
+                            onTransform={handleResizeTransform}
+                            onTransformEnd={() => {
+                              handleResizeTransform();
+                              const before = resizeStart.current;
+                              resizeStart.current = null;
+                              if (before) setDimensionEdit(edit => edit && recordDimensionStep(edit, before));
+                            }} />
                         </>
                       )}
                       <GraphicalSnapGuides guides={activeGuides} scale={viewport.scale} />

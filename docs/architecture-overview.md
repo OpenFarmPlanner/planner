@@ -246,6 +246,11 @@ focuses the inputs. The toolbar shortens the drawn stage instead of the page,
 and the camera follows so the picture stays put, except that a selection near
 the top moves down just enough to stay uncovered. Escape first drops unsaved
 values, then clears the selection; leaving Edit graphic clears an unchanged one.
+The unsaved measurements keep the same local undo history as the move draft
+(#1780): a whole resize with the handles and each field's typed value (until the
+input loses the focus) are one step each; Ctrl/⌘+Z, Ctrl/⌘+Y or Ctrl/⌘+Shift+Z
+and the toolbar's Undo/Redo step through them, while focus in an input keeps the
+browser's own text undo. Escape drops the values together with the history.
 In Planting details (outside Edit graphic), clicking a placed crop layout (#1582)
 selects its bed as before and opens the same kind of toolbar for the layout
 (`GraphicalCropLayoutToolbar`, `useCropLayoutEdit`): length, width and offsets
