@@ -1893,6 +1893,8 @@ export default function GraphicalFields({
   };
   const focusCreationParent = (kind: AreaDraft['kind'], parentId: number) =>
     focusAreaTarget(graphicalObjectKey(kind === 'field' ? 'location' : 'field', parentId));
+  const dimensionHasDraftHistory = Boolean(dimensionEdit && (dimensionEditChanged(dimensionEdit)
+    || dimensionEdit.history?.future.length));
   // Undo and redo of the unsaved measurements (#1780): a resize or a typing burst is one step.
   const stepDimension = (direction: 'undo' | 'redo') => {
     typingStep.current = false;
@@ -1917,7 +1919,7 @@ export default function GraphicalFields({
       const shortcut = undoRedoShortcut(event);
       if (shortcut) {
         // Text fields keep their own undo; menus and dialogs are not the drawing.
-        if (event.defaultPrevented || areaRemoval || isTypingInEditableElement(target)
+        if (!dimensionHasDraftHistory || event.defaultPrevented || areaRemoval || isTypingInEditableElement(target)
           || target?.closest('[role="menu"], [role="listbox"], [aria-modal="true"]')) return;
         event.preventDefault();
         if (!dimensionSaving) stepDimension(shortcut);
@@ -2078,8 +2080,7 @@ export default function GraphicalFields({
   useEffect(() => {
     if ((!committedUndo.canUndo && !committedUndo.canRedo) || areaDraft || drawing
       || (activeDraft && (!individualPlants.purePositionEdit || individualPlants.canRedoStems || individualPlants.editor.saving))
-      || cropLayoutHasDraft || cropLayout.saving || (dimensionEdit && (dimensionEditChanged(dimensionEdit)
-        || dimensionEdit.history?.future.length))) return;
+      || cropLayoutHasDraft || cropLayout.saving || dimensionHasDraftHistory) return;
     const onKeyDown = (event: KeyboardEvent) => {
       const direction = undoRedoShortcut(event);
       if (!direction || event.defaultPrevented) return;
@@ -3489,7 +3490,7 @@ export default function GraphicalFields({
                       saving={dimensionSaving || moveSaving} error={dimensionError} unchanged={!dimensionEditChanged(dimensionEdit)}
                       focusInputs={Boolean(dimensionEdit.focusInputs)}
                       onChange={changeDimensionValues} onInputsBlur={() => { typingStep.current = false; }}
-                      history={dimensionEditChanged(dimensionEdit) || dimensionEdit.history?.future.length ? {
+                      history={dimensionHasDraftHistory ? {
                         canUndo: Boolean(dimensionEdit.history?.past.length), canRedo: Boolean(dimensionEdit.history?.future.length),
                         onUndo: () => stepDimension('undo'), onRedo: () => stepDimension('redo'),
                       } : committedControls}

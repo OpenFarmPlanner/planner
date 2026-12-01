@@ -351,6 +351,10 @@ def confirm_area_removal(
         retired: list[int] = []
         replaced_setup: list[int] = []
         deleted_versions: list[str] = []
+        targets = [
+            {'id': item.area.pk, 'name': item.area.name, 'outcome': item.outcome}
+            for item in items
+        ]
         with revision_batch(batch):
             for item in items:
                 if item.outcome == OUTCOME_RETIRE:
@@ -364,10 +368,7 @@ def confirm_area_removal(
                     deleted_versions.append(_delete(project, item, batch, actor_label))
         batch.context = {
             'kind': payload['kind'],
-            'targets': [
-                {'id': item.area.pk, 'name': item.area.name, 'outcome': item.outcome}
-                for item in items
-            ],
+            'targets': targets,
             'name': items[0].area.name if len(items) == 1 else '',
             'count': len(items),
             'season_label': season.label if season else '',

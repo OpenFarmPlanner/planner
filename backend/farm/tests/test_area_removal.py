@@ -84,6 +84,9 @@ class UnusedAreaRemovalTest(AreaRemovalTestCase):
         self.assertEqual(response.status_code, 200, response.data)
         self.assertFalse(Bed.objects.filter(pk__in=[self.bed.pk, self.other.pk]).exists())
         self.assertEqual(response.data['count'], 2)
+        self.assertEqual([target['id'] for target in response.data['targets']], [
+            self.bed.pk, self.other.pk,
+        ])
         self.assertEqual(
             response.data['batch_id'],
             BatchOperation.objects.get(operation_type=BatchOperation.TYPE_AREA_REMOVAL).pk,
@@ -404,6 +407,8 @@ class RemovalContractTest(AreaRemovalTestCase):
         request_id = uuid4()
         first = self.confirm(preview, request_id)
         again = self.confirm(preview, request_id)
+        self.assertEqual(first.status_code, 200, first.data)
+        self.assertEqual(first.data['targets'][0]['id'], self.other.pk)
         self.assertEqual(again.status_code, 200, again.data)
         self.assertEqual(again.data, first.data)
 

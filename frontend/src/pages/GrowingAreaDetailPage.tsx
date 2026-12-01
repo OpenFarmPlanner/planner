@@ -33,7 +33,7 @@ import EmptyStateCard from '../components/project/EmptyStateCard';
 import LoadRetryButton from '../components/LoadRetryButton';
 import { useProjectRequirement } from '../hooks/useProjectRequirement';
 import { useNavigationBlocker } from '../hooks/autosave';
-import { useHierarchyData } from '../components/hierarchy/hooks/useHierarchyData';
+import { GROWING_AREA_UNDONE_EVENT, useHierarchyData } from '../components/hierarchy/hooks/useHierarchyData';
 import { requestAreaRemoval } from '../components/hierarchy/geometryChange/geometryChangeBridge';
 import { bedAPI, fieldAPI, locationAPI, plantingPlanAPI } from '../api/api';
 import type { Bed, Field, Location, PlantingPlan } from '../api/types';
@@ -239,9 +239,16 @@ function GrowingAreaDetail({ type, id }: { type: HierarchyEntityType | undefined
   const remove = async () => {
     if (!resolved || !type || id === null) return;
     const receipt = await requestAreaRemoval({
-      kind: type, targets: [{ id, name: resolved.entity.name }], season: seasonId, onUndone: refreshHierarchy,
+      kind: type, targets: [{ id, name: resolved.entity.name }], season: seasonId,
+      onUndone: () => { window.dispatchEvent(new Event(GROWING_AREA_UNDONE_EVENT)); },
     });
-    if (receipt) await refreshHierarchy();
+    if (!receipt) return;
+    if (receipt.targets[0]?.outcome === 'delete') {
+      if (origin) goBack();
+      else void navigate(GROWING_AREAS_PATH, { replace: true });
+    } else {
+      await refreshHierarchy();
+    }
   };
 
   if (!hasLoaded && loading) {
