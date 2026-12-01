@@ -76,6 +76,7 @@ interface MobilePlanFormDialogProps {
   plantingDateHelperText?: string;
   getPlantsPerSqm: (cropId: string) => number | null;
   cultivationForCrop?: (cropId: string, value: MobileCreateFormState['cultivation_type']) => MobileCreateFormState['cultivation_type'];
+  onCultivationChange?: (method: PlanCultivationType) => void;
   /**
    * Why the Aussaattermin field cannot be computed at all for the form's
    * current crop/cultivation_type (bought-in plants, or Anzucht without a
@@ -137,6 +138,7 @@ export function MobilePlanFormDialog({
   placement,
   draftActions,
   cultivationForCrop,
+  onCultivationChange,
   placementAreaSqm = null,
   rotation,
   onClose,
@@ -308,17 +310,18 @@ export function MobilePlanFormDialog({
               fullWidth
               value={form.cultivation_type}
               label={t("plantingPlans:columns.cultivationType")}
-              onChange={(event) =>
+              onChange={(event) => {
+                const cultivationType = event.target.value as PlanCultivationType;
+                onCultivationChange?.(cultivationType);
                 setForm((previous) => {
-                  const cultivationType = event.target.value as PlanCultivationType;
                   const next = {
                     ...previous,
                     ...(cultivationType !== previous.cultivation_type ? clearSupplementalPlannedDates : {}),
                     cultivation_type: cultivationType,
                   };
                   return { ...next, sowing_date: getSowingDateFromPlantingDate(next) };
-                })
-              }
+                });
+              }}
             >
               {cultivationTypeOptions.map((option) => (
                 <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>

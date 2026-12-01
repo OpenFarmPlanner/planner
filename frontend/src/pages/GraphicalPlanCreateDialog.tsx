@@ -18,7 +18,8 @@ import {
   propagationChange, sowingDateDisabledReason, sowingDateFromPlantingDate, type LinkedPlanField,
 } from './planFormRules';
 import {
-  buildMobileCreateForm, getAllowedCultivationTypesForCrop, getSupplementalPlannedDates, individualCropDefaults,
+  buildMobileCreateForm, clearSupplementalPlannedDates, getAllowedCultivationTypesForCrop,
+  getSupplementalPlannedDates, individualCropDefaults,
 } from './plantingPlansUtils';
 import { cultivationTypeSelectOptions } from './usePlantingPlanHierarchy';
 import { GraphicalRowDirectionField } from './GraphicalRowDirectionField';
@@ -91,6 +92,7 @@ export function GraphicalPlanCreateDialog({ bed, beds, season, onClose, onCreate
   const [error, setError] = useState('');
   const [lastEdited, setLastEdited] = useState<LinkedPlanField | null>(null);
   const [saving, setSaving] = useState(false);
+  const [pickedCultivation, setPickedCultivation] = useState<PlanCultivationType>();
   const rotation = useRotationAcceptanceDraft();
   const cropList = useMemo(() => crops ?? [], [crops]);
   const cropOptions = useMemo(() => cropList.filter(crop => crop.id != null)
@@ -112,11 +114,30 @@ export function GraphicalPlanCreateDialog({ bed, beds, season, onClose, onCreate
     value: { placement: beds.length ? 'area' : 'individual', direction: 'along_length' } as CreationPlacement,
     history: emptyDraftHistory<CreationPlacement>(),
   }));
-  const changeDraft = (values: Partial<CreationPlacement>) => setDraft(current => ({
-    value: { ...current.value, ...values }, history: recordDraftStep(current.history, current.value),
-  }));
-  const step = (direction: 'undo' | 'redo') => setDraft(current =>
-    (direction === 'undo' ? undoDraftStep : redoDraftStep)(current.history, current.value) ?? current);
+  const cultivationFor = (cropId: string, placement: Placement) => {
+    const allowed = getAllowedCultivationTypesForCrop(findPlanCrop(cropList, cropId));
+    if (pickedCultivation && allowed.includes(pickedCultivation)) return pickedCultivation;
+    if (placement === 'individual') return individualCropDefaults(Number(cropId), cropList).cultivation;
+    return allowed.includes('pre_cultivation') ? 'pre_cultivation' : allowed[0];
+  };
+  const updatePlacement = (placement: Placement) => {
+    const method = cultivationFor(form.crop, placement);
+    if (method === form.cultivation_type) return;
+    setForm(previous => {
+      const next = { ...previous, ...clearSupplementalPlannedDates, cultivation_type: method };
+      return { ...next, sowing_date: sowingDateFromPlantingDate(next, crop) };
+    });
+  };
+  const changeDraft = (values: Partial<CreationPlacement>) => {
+    if (values.placement) updatePlacement(values.placement);
+    setDraft(current => ({ value: { ...current.value, ...values }, history: recordDraftStep(current.history, current.value) }));
+  };
+  const step = (direction: 'undo' | 'redo') => {
+    const result = (direction === 'undo' ? undoDraftStep : redoDraftStep)(draft.history, draft.value);
+    if (!result) return;
+    if (result.value.placement !== draft.value.placement) updatePlacement(result.value.placement);
+    setDraft(result);
+  };
   const selectedBed = beds.find(option => String(option.id) === form.bed);
   const bedWidth = positive(Math.floor(Number(selectedBed?.widthM) * 100 + 1e-8) / 100);
   const bedLength = positive(Math.floor(Number(selectedBed?.lengthM) * 100 + 1e-8) / 100);
@@ -184,10 +205,8 @@ export function GraphicalPlanCreateDialog({ bed, beds, season, onClose, onCreate
       cropOptions={cropOptions} bedOptions={beds.map(option => ({ value: option.id, label: option.label }))}
       hideBed={asIndividual}
       cultivationTypeOptions={cultivationTypeOptions.filter(option => allowedCultivation.includes(option.value))}
-      cultivationForCrop={(cropId, method) => {
-        const allowed = getAllowedCultivationTypesForCrop(findPlanCrop(cropList, cropId));
-        return method && allowed.includes(method) ? method : allowed[0];
-      }}
+      cultivationForCrop={cropId => cultivationFor(cropId, placement)}
+      onCultivationChange={setPickedCultivation}
       numberLocale={numberLocale}
       plantingDateHelperText={seasonBounds ? t('plantingPlans:hints.plantingDateSeasonRange', {
         start: seasonBounds.startLabel, end: seasonBounds.endLabel,
@@ -226,7 +245,7 @@ export function GraphicalPlanCreateDialog({ bed, beds, season, onClose, onCreate
                 plants: number(rows.rowCount * rows.plantsPerRow, 0),
               })}
             </Typography>
-          ) : rowsProblem && !asIndividual ? <FormHelperText error={asRows} sx={{ mx: 0 }}>{rowsProblem}</FormHelperText> : null}
+          ) : asRows && rowsProblem ? <FormHelperText error sx={{ mx: 0 }}>{rowsProblem}</FormHelperText> : null}
         </FormControl>
       )}
       draftActions={Boolean(draft.history.past.length || draft.history.future.length) && <DraftHistoryButtons
