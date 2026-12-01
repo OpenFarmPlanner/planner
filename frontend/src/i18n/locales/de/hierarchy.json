@@ -439,13 +439,14 @@
     }
   },
   "geometryChange": {
+    "noLaterSeason": "Keine spätere Saison ist möglich. Lege eine spätere Saison an oder prüfe weiterlaufende Anbaupläne.",
     "title": "Maße von „{{name}}“ ändern",
     "summary": "Bisher: {{previous}}. Neu: {{proposed}}.",
     "area": "{{area}} m²",
     "unknownArea": "Fläche unbekannt",
     "dimensions": "{{length}} × {{width}} m ({{area}})",
     "physicalChange": "Physische Änderung ab Saison {{season}}",
-    "physicalChangeHint": "Ab {{date}} gelten die neuen Maße. Frühere Saisonen behalten {{previous}}.",
+    "physicalChangeHint": "Ab {{date}} gelten die neuen Maße. Die erfassten Maße früherer Saisonen bleiben erhalten.",
     "physicalChangeUnavailable": "Wähle eine spätere Saison, um eine physische Änderung zu erfassen.",
     "correction": "Maße korrigieren",
     "correctionHint": "Die ab {{date}} erfassten Maße werden ersetzt. Anbaupläne in diesem Zeitraum werden gegen die neuen Maße geprüft.",
@@ -460,6 +461,7 @@
       "geometry_capacity_exceeded": "Die Anbaupläne belegen hier bis zu {{used}} m², die Fläche hätte nur {{area}} m².",
       "geometry_positions_outside": "Einzelpflanzen lägen außerhalb der neuen Maße.",
       "geometry_layouts_outside": "Kulturanordnungen lägen außerhalb der neuen Maße.",
+      "geometry_physical_use": "Der Anbau wurde bereits erfasst oder hat möglicherweise begonnen. Die Maße dieser Saison bleiben erhalten.",
       "geometry_children_exceed_area": "Die enthaltenen Flächen sind zusammen {{children}} m² groß, die Fläche hätte nur {{area}} m².",
       "geometry_relocation_unsupported": "Das Verlegen auf eine andere Fläche ist noch nicht möglich.",
       "geometry_parent_invalid": "Die gewählte übergeordnete Fläche gibt es nicht mehr.",

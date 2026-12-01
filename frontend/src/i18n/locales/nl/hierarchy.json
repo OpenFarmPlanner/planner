@@ -439,13 +439,14 @@
     }
   },
   "geometryChange": {
+    "noLaterSeason": "Geen later seizoen voldoet aan de controles. Voeg een later seizoen toe of bekijk de plannen die daarin doorlopen.",
     "title": "Maten van ‘{{name}}’ wijzigen",
     "summary": "Eerder: {{previous}}. Nieuw: {{proposed}}.",
     "area": "{{area}} m²",
     "unknownArea": "Oppervlakte onbekend",
     "dimensions": "{{length}} × {{width}} m ({{area}})",
     "physicalChange": "Fysieke wijziging vanaf seizoen {{season}}",
-    "physicalChangeHint": "De nieuwe maten gelden vanaf {{date}}. Eerdere seizoenen houden {{previous}}.",
+    "physicalChangeHint": "De nieuwe maten gelden vanaf {{date}}. Eerdere seizoenen houden hun vastgelegde maten.",
     "physicalChangeUnavailable": "Kies een later seizoen om een fysieke wijziging vast te leggen.",
     "correction": "Maten corrigeren",
     "correctionHint": "De vanaf {{date}} vastgelegde maten worden vervangen. Teelten in deze periode worden aan de nieuwe maten getoetst.",
@@ -460,6 +461,7 @@
       "geometry_capacity_exceeded": "De teelten gebruiken hier tot {{used}} m², maar het oppervlak zou maar {{area}} m² hebben.",
       "geometry_positions_outside": "Individuele planten zouden buiten de nieuwe maten liggen.",
       "geometry_layouts_outside": "Gewasindelingen zouden buiten de nieuwe maten liggen.",
+      "geometry_physical_use": "De teelt is vastgelegd of is mogelijk al begonnen. De maten van dit seizoen blijven behouden.",
       "geometry_children_exceed_area": "De oppervlakken erbinnen zijn samen {{children}} m², maar het zou maar {{area}} m² hebben.",
       "geometry_relocation_unsupported": "Verplaatsen naar een ander teeltoppervlak is nog niet mogelijk.",
       "geometry_parent_invalid": "Het gekozen bovenliggende oppervlak bestaat niet meer.",

@@ -102,3 +102,56 @@ test('a late observation does not block removing a used bed from the selected se
   const retained = await apiRequest<{ bed: number }>(page, 'GET', `/planting-plans/${plan.id}/`);
   expect(retained.bed).toBe(bed.id);
 });
+
+test('a protected season keeps its measures when the grower chooses a later resize', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'fields-beds-protected-geometry', { loginAsAdmin: true });
+  await page.goto('/app/fields-beds');
+  await page.waitForLoadState('networkidle');
+  const year = new Date().getFullYear();
+  const current = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+    start_date: `${year}-01-01`, end_date: `${year}-12-31`,
+  });
+  const later = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+    start_date: `${year + 1}-01-01`, end_date: `${year + 1}-12-31`,
+  });
+  const locations = await apiRequest<{ results: Array<{ id: number }> }>(page, 'GET', '/locations/');
+  const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    name: 'Geometrieparzelle', location: locations.results[0].id,
+  });
+  const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+    name: BED, field: field.id, length_m: 10, width_m: 1,
+  });
+  const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+    name: 'Frühlingssalat', growth_duration_days: 60, harvest_duration_days: 10,
+  });
+  const plan = await apiRequest<{ id: number }>(page, 'POST', '/planting-plans/', {
+    crop: crop.id, bed: bed.id, season: current.id, planting_date: `${year}-01-01`, area_usage_sqm: '2',
+  });
+  await selectSeason(page, current.id);
+  await expect(bedCell(page, 'area_sqm')).toContainText('10');
+  await bedCell(page, 'width_m').dblclick();
+  const width = page.locator('.MuiDataGrid-row--editing [data-field="width_m"] input');
+  await width.fill('1,5');
+  await width.press('Enter');
+
+  const dialog = page.getByRole('dialog', { name: `Maße von „${BED}“ ändern` });
+  await expect(dialog).toContainText('Frühlingssalat');
+  await expect(dialog).toContainText('Die Maße dieser Saison bleiben erhalten.');
+  await expect(dialog.getByRole('button', { name: 'Maße speichern' })).toBeDisabled();
+  await dialog.getByRole('button', { name: `Saison ${year + 1} wählen` }).click();
+  await expect(dialog.getByRole('radio', { name: new RegExp(`Physische Änderung ab Saison ${year + 1}`) })).toBeChecked();
+  await dialog.getByRole('button', { name: 'Maße speichern' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('.MuiDataGrid-row--editing')).toHaveCount(0);
+  await expect(bedCell(page, 'area_sqm')).toContainText('10');
+  expect(await page.evaluate(() =>
+    localStorage.getItem(`activeSeasonId:${localStorage.getItem('activeProjectId')}`))).toBe(String(current.id));
+  expect(await apiRequest(page, 'GET', `/planting-plans/${plan.id}/`)).toMatchObject({
+    bed: bed.id, planting_date: `${year}-01-01`, area_usage_sqm: '2.00',
+  });
+
+  await selectSeason(page, later.id);
+  await expect(bedCell(page, 'area_sqm')).toContainText('15');
+  await expect(bedCell(page, 'width_m')).toContainText('1.5');
+});

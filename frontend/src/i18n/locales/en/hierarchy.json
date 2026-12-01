@@ -439,13 +439,14 @@
     }
   },
   "geometryChange": {
+    "noLaterSeason": "No later season passes the checks. Add a later season or review the plans that continue into it.",
     "title": "Change the measurements of “{{name}}”",
     "summary": "Before: {{previous}}. New: {{proposed}}.",
     "area": "{{area}} m²",
     "unknownArea": "Area unknown",
     "dimensions": "{{length}} × {{width}} m ({{area}})",
     "physicalChange": "Physical change from season {{season}}",
-    "physicalChangeHint": "The new measurements apply from {{date}}. Earlier seasons keep {{previous}}.",
+    "physicalChangeHint": "The new measurements apply from {{date}}. Earlier seasons keep their recorded measurements.",
     "physicalChangeUnavailable": "Choose a later season to record a physical change.",
     "correction": "Correct measurements",
     "correctionHint": "The measurements recorded from {{date}} are replaced. Planting plans in this period are checked against the new measurements.",
@@ -460,6 +461,7 @@
       "geometry_capacity_exceeded": "The planting plans here use up to {{used}} m², but the area would only have {{area}} m².",
       "geometry_positions_outside": "Individual plants would lie outside the new measurements.",
       "geometry_layouts_outside": "Crop layouts would lie outside the new measurements.",
+      "geometry_physical_use": "Cultivation was recorded or may already have started. Keep the measurements for this season.",
       "geometry_children_exceed_area": "The areas inside it add up to {{children}} m², but it would only have {{area}} m².",
       "geometry_relocation_unsupported": "Moving it to another growing area is not possible yet.",
       "geometry_parent_invalid": "The selected parent area no longer exists.",

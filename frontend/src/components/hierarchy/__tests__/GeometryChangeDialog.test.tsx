@@ -77,6 +77,30 @@ describe('GeometryChangeDialog', () => {
     expect(screen.getByRole('button', { name: 'Maße speichern' })).toBeDisabled();
   });
 
+  it('lets the grower preview and confirm a later season without changing the original selection', async () => {
+    previewMock.mockResolvedValueOnce({ data: preview({
+      can_confirm: false, token: null, conflicts: [{ code: 'geometry_physical_use' }],
+      suggested_season: { id: 10, label: '27/28', start_date: '2027-10-01' },
+    }) }).mockResolvedValueOnce({ data: preview({
+      effective_from: '2027-10-01', previous: facts(1.2), token: 'signed-later',
+    }) });
+    confirmMock.mockResolvedValue({ data: {} });
+    const onDone = vi.fn();
+    render(<GeometryChangeDialog request={{
+      ...request, version_effective_from: '2026-11-28', physical_change_available: true,
+    }} onDone={onDone} />);
+
+    expect(await screen.findByText(/Der Anbau wurde bereits erfasst/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Maße speichern' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Saison 27/28 wählen' }));
+    expect(previewMock).toHaveBeenLastCalledWith(expect.objectContaining({ action: 'physical_change', season: 10 }));
+    expect(await screen.findByText(/Bisher: 10 × 1,2 m/)).toBeInTheDocument();
+    expect(confirmMock).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Maße speichern' }));
+    await waitFor(() => expect(onDone).toHaveBeenCalledWith('later_season'));
+    expect(confirmMock).toHaveBeenCalledWith('signed-later', expect.any(String));
+  });
+
   it('switches to a correction of the recorded version', async () => {
     previewMock.mockResolvedValue({ data: preview({ action: 'correction' }) });
     render(<GeometryChangeDialog request={request} onDone={vi.fn()} />);

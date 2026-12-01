@@ -464,13 +464,14 @@
     }
   },
   "geometryChange": {
+    "noLaterSeason": "Nenhuma época posterior passa nas verificações. Adicione uma época posterior ou verifique os planos que continuam nessa época.",
     "title": "Alterar as medidas de «{{name}}»",
     "summary": "Antes: {{previous}}. Novo: {{proposed}}.",
     "area": "{{area}} m²",
     "unknownArea": "Área desconhecida",
     "dimensions": "{{length}} × {{width}} m ({{area}})",
     "physicalChange": "Alteração física a partir da época {{season}}",
-    "physicalChangeHint": "As novas medidas aplicam-se a partir de {{date}}. As épocas anteriores mantêm {{previous}}.",
+    "physicalChangeHint": "As novas medidas aplicam-se a partir de {{date}}. As épocas anteriores mantêm as medidas registadas.",
     "physicalChangeUnavailable": "Escolha uma época posterior para registar uma alteração física.",
     "correction": "Corrigir as medidas",
     "correctionHint": "As medidas registadas a partir de {{date}} são substituídas. As séries deste período são verificadas com as novas medidas.",
@@ -486,6 +487,7 @@
       "geometry_capacity_exceeded": "As séries ocupam aqui até {{used}} m², mas a área teria apenas {{area}} m².",
       "geometry_positions_outside": "Algumas plantas individuais ficariam fora das novas medidas.",
       "geometry_layouts_outside": "Algumas disposições de culturas ficariam fora das novas medidas.",
+      "geometry_physical_use": "O cultivo foi registado ou pode já ter começado. Mantêm-se as medidas desta época.",
       "geometry_children_exceed_area": "As áreas que contém somam {{children}} m², mas teria apenas {{area}} m².",
       "geometry_relocation_unsupported": "Ainda não é possível mudar para outra área de cultivo.",
       "geometry_parent_invalid": "A área superior escolhida já não existe.",

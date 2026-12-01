@@ -3,9 +3,7 @@ import type { SuggestedSeason } from '../../../api/types';
 import { useTranslation } from '../../../i18n';
 
 /**
- * Names the first later season from which a blocked retirement or removal is
- * possible and lets the user check it there (#1774); nothing changes until
- * that new preview is confirmed.
+ * Lets the user preview the first later season that currently passes all checks.
  */
 export function SuggestedSeasonAlert({ season, formatDate, disabled, onChoose }: {
   season: SuggestedSeason;

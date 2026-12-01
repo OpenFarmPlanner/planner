@@ -7,7 +7,8 @@ import type { AreaInUse, GeometryPreviewRequired } from '../../../api/types';
  * write (List, detail pages, Graphic) reaches the same preview/confirm
  * workflow without its own handling.
  */
-export type GeometryChangeHandler = (request: GeometryPreviewRequired) => Promise<boolean>;
+export type GeometryChangeResult = boolean | 'later_season';
+export type GeometryChangeHandler = (request: GeometryPreviewRequired) => Promise<GeometryChangeResult>;
 
 let activeHandler: GeometryChangeHandler | null = null;
 
@@ -27,8 +28,8 @@ export function geometryPreviewRequest(error: unknown): GeometryPreviewRequired 
   return data as GeometryPreviewRequired;
 }
 
-/** Resolves true once the user confirmed the change, false when cancelled or unhandled. */
-export async function requestGeometryChange(request: GeometryPreviewRequired): Promise<boolean> {
+/** Returns the outcome of the preview, including a change confirmed for a later season. */
+export async function requestGeometryChange(request: GeometryPreviewRequired): Promise<GeometryChangeResult> {
   return activeHandler ? activeHandler(request) : false;
 }
 

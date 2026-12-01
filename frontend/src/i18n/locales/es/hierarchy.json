@@ -464,13 +464,14 @@
     }
   },
   "geometryChange": {
+    "noLaterSeason": "Ninguna temporada posterior supera las comprobaciones. Crea una temporada posterior o revisa los planes que continúan en ella.",
     "title": "Cambiar las medidas de «{{name}}»",
     "summary": "Antes: {{previous}}. Nuevo: {{proposed}}.",
     "area": "{{area}} m²",
     "unknownArea": "Superficie desconocida",
     "dimensions": "{{length}} × {{width}} m ({{area}})",
     "physicalChange": "Cambio físico a partir de la temporada {{season}}",
-    "physicalChangeHint": "Las nuevas medidas se aplican a partir del {{date}}. Las temporadas anteriores conservan {{previous}}.",
+    "physicalChangeHint": "Las nuevas medidas se aplican a partir del {{date}}. Las temporadas anteriores conservan sus medidas registradas.",
     "physicalChangeUnavailable": "Elige una temporada posterior para registrar un cambio físico.",
     "correction": "Corregir las medidas",
     "correctionHint": "Se sustituyen las medidas registradas a partir del {{date}}. Las series de este periodo se comprueban con las nuevas medidas.",
@@ -486,6 +487,7 @@
       "geometry_capacity_exceeded": "Las series ocupan aquí hasta {{used}} m², pero la superficie solo tendría {{area}} m².",
       "geometry_positions_outside": "Algunas plantas individuales quedarían fuera de las nuevas medidas.",
       "geometry_layouts_outside": "Algunas disposiciones de cultivos quedarían fuera de las nuevas medidas.",
+      "geometry_physical_use": "Se ha registrado cultivo o puede que ya haya comenzado. Se conservan las medidas de esta temporada.",
       "geometry_children_exceed_area": "Las superficies que contiene suman {{children}} m², pero solo tendría {{area}} m².",
       "geometry_relocation_unsupported": "Todavía no es posible trasladarla a otra superficie de cultivo.",
       "geometry_parent_invalid": "La superficie superior elegida ya no existe.",

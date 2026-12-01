@@ -464,13 +464,14 @@
     }
   },
   "geometryChange": {
+    "noLaterSeason": "Aucune saison ultérieure ne passe les vérifications. Ajoutez-en une ou vérifiez les plans de culture qui s’y poursuivent.",
     "title": "Modifier les dimensions de « {{name}} »",
     "summary": "Avant : {{previous}}. Nouveau : {{proposed}}.",
     "area": "{{area}} m²",
     "unknownArea": "Surface inconnue",
     "dimensions": "{{length}} × {{width}} m ({{area}})",
     "physicalChange": "Modification physique à partir de la saison {{season}}",
-    "physicalChangeHint": "Les nouvelles dimensions s’appliquent à partir du {{date}}. Les saisons précédentes conservent {{previous}}.",
+    "physicalChangeHint": "Les nouvelles dimensions s’appliquent à partir du {{date}}. Les saisons précédentes conservent leurs dimensions enregistrées.",
     "physicalChangeUnavailable": "Choisissez une saison ultérieure pour enregistrer une modification physique.",
     "correction": "Corriger les dimensions",
     "correctionHint": "Les dimensions enregistrées à partir du {{date}} sont remplacées. Les séries de cette période sont vérifiées avec les nouvelles dimensions.",
@@ -486,6 +487,7 @@
       "geometry_capacity_exceeded": "Les séries occupent ici jusqu’à {{used}} m², mais la surface n’aurait que {{area}} m².",
       "geometry_positions_outside": "Des plantes individuelles se trouveraient en dehors des nouvelles dimensions.",
       "geometry_layouts_outside": "Des dispositions de cultures se trouveraient en dehors des nouvelles dimensions.",
+      "geometry_physical_use": "La culture a été enregistrée ou a peut-être déjà commencé. Les dimensions de cette saison sont conservées.",
       "geometry_children_exceed_area": "Les surfaces qu’elle contient totalisent {{children}} m², mais elle n’aurait que {{area}} m².",
       "geometry_relocation_unsupported": "Le déplacement vers une autre surface de culture n’est pas encore possible.",
       "geometry_parent_invalid": "La surface parente choisie n’existe plus.",
