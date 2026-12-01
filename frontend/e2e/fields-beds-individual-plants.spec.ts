@@ -267,8 +267,10 @@ test('places stems at three actual parents in one operation and reassigns a drag
     await expect(panel.getByRole('status').filter({ hasText: `Anbaufläche · ${name}` })).toBeVisible();
     await page.mouse.click(at.x, at.y);
   }
-  await expect(panel.getByRole('list', { name: 'Pflanzen nach Anbaufläche' }).getByRole('listitem')).toHaveCount(3);
+  const groups = panel.getByRole('list', { name: 'Pflanzen nach Anbaufläche' });
+  await expect(groups.getByRole('listitem')).toHaveCount(3);
   await panel.getByRole('button', { name: 'Platzierung beenden', exact: true }).click();
+  await expect(groups.getByText('Neuen Anbauplan anlegen', { exact: true })).toHaveCount(3);
   const save = page.waitForResponse(response => response.request().method() === 'POST' && response.url().endsWith('/graphic-placement/'));
   await panel.getByRole('button', { name: 'Speichern', exact: true }).click();
   const saved = await save;

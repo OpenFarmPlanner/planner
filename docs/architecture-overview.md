@@ -326,9 +326,11 @@ layouts and in the canvas tools on compact ones; every entry point,
 including List and Graphic object menus, starts the same contextual "Add
 plants" panel. Free placement from the toolbar keeps the camera and locks no
 parent; the deepest measured parent is still classified per stem. The preview
-checks each parent for compatible plans in the originating season. A unique
-match is selected by default, with a choice to create a separate plan.
-Multiple matches require an explicit choice to add to one of them. The
+checks each parent for compatible plans in the originating season. Past
+seasons keep their existing plans out of automatic append. Each group with
+no eligible match shows that Save creates a new plan. A unique match is
+selected by default, with a choice to create a separate plan. Multiple
+matches require an explicit choice before saving. The
 preview shows the existing and new planned counts, and adding stems preserves
 the number already pending. Save checks the displayed matches again and
 applies every parent group in one transaction. A request while a draft is open

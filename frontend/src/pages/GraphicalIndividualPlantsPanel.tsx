@@ -343,6 +343,9 @@ export function GraphicalIndividualPlantsPanel({
                 });
                 return <Box component="li" key={placementParentKey(parent)} sx={{ mb: 0.5 }}>
                   <Typography variant="body2">{containerFor(parent)?.name} · {number(count, 0)}</Typography>
+                  {'candidates' in group && candidates.length === 0 && (
+                    <Typography variant="body2" color="text.secondary">{tr('appendNew')}</Typography>
+                  )}
                   {'candidates' in group && candidates.length === 1 && <FormControlLabel
                     label={tr('appendExisting')} control={<Checkbox checked={Boolean(chosen)} disabled={saving}
                       onChange={event => append.choose(group, event.target.checked ? candidates[0].plan : null)} />} />}
