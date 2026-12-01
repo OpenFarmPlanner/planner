@@ -28,7 +28,7 @@ from farm.models import (
     Task,
 )
 from farm.services.bed_capacity import calculate_bed_capacity
-from farm.services.growing_area_geometry import resolve_geometry
+from farm.services.growing_area_geometry import GeometryFacts, correct_version, resolve_geometry
 from farm.tests.api_base import ProjectApiTestCase
 
 Version = GrowingAreaGeometryVersion
@@ -69,6 +69,10 @@ class GeometryChangeTestCase(ProjectApiTestCase):
         return self.client.post(CONFIRM_URL, {
             'token': preview.data['token'], 'request_id': str(request_id or uuid4()),
         }, format='json')
+
+    def undo(self, receipt):
+        batch_id = receipt.data['batch_id']
+        return self.client.post(f'/openfarmplanner/api/history/batch/{batch_id}/revert/')
 
     def bed_at(self, day: date):
         return resolve_geometry(self.project, day, beds=[self.bed.pk]).get('bed', self.bed.pk)
@@ -153,19 +157,54 @@ class PhysicalChangeTest(GeometryChangeTestCase):
         self.assertEqual(response.data['code'], 'geometry_preview_stale')
         self.assertEqual(Version.objects.filter(bed=self.bed).count(), 1)
 
-    def test_a_second_physical_change_reuses_the_version_on_that_boundary(self):
-        first = self.confirm(self.preview(width_m=1.5))
+    def test_same_boundary_changes_reuse_the_version_and_undo_in_order(self):
+        original_preview, request_id = self.preview(width_m=1.5), uuid4()
+        first = self.confirm(original_preview, request_id)
         second = self.confirm(self.preview(width_m=2))
-        self.assertEqual(second.status_code, 200, second.data)
-        self.assertEqual(first.data['version_id'], second.data['version_id'])
-        self.assertEqual(second.data['revision_after'], 2)
-        self.assertEqual(self.bed_at(self.next_season.start_date).width_m, 2.0)
+        third = self.confirm(self.preview(action='correction', season=None,
+                                          version_id=first.data['version_id'], width_m=2.5))
+        for revision, receipt in enumerate((first, second, third), start=1):
+            self.assertEqual(receipt.status_code, 200, receipt.data)
+            self.assertEqual(receipt.data['version_id'], first.data['version_id'])
+            self.assertEqual(receipt.data['revision_after'], revision)
+        self.assertEqual(self.bed_at(self.next_season.start_date).width_m, 2.5)
         self.assertEqual(Version.objects.filter(bed=self.bed).count(), 2)
-        undo_url = f"/openfarmplanner/api/history/batch/{second.data['batch_id']}/revert/"
-        undo = self.client.post(undo_url)
-        self.assertEqual(undo.status_code, 200, undo.data)
-        restored = self.bed_at(self.next_season.start_date)
-        self.assertEqual((restored.version_id, restored.width_m), (first.data['version_id'], 1.5))
+
+        early = self.undo(first)
+        self.assertEqual((early.status_code, early.data['code']), (409, 'geometry_undo_changed'))
+        stale = self.preview(width_m=3)
+        for receipt, width in ((third, 2.0), (second, 1.5)):
+            undone = self.undo(receipt)
+            self.assertEqual(undone.status_code, 200, undone.data)
+            restored = self.bed_at(self.next_season.start_date)
+            self.assertEqual(restored.version_id, first.data['version_id'])
+            self.assertEqual(restored.width_m, width)
+        self.assertGreater(restored.revision, third.data['revision_after'])
+        stale_result = self.confirm(stale)
+        self.assertEqual(stale_result.status_code, 409)
+        self.assertEqual(stale_result.data['code'], 'geometry_preview_stale')
+        self.assertEqual(self.confirm(original_preview, request_id).data, first.data)
+
+        latest = self.confirm(self.preview(width_m=3.0))
+        self.assertEqual(latest.status_code, 200, latest.data)
+        undone = self.undo(latest)
+        self.assertEqual(undone.status_code, 200, undone.data)
+        undone = self.undo(first)
+        self.assertEqual(undone.status_code, 200, undone.data)
+        self.assertEqual(self.bed_at(self.next_season.start_date).width_m, 1.0)
+        self.assertEqual(Version.objects.filter(bed=self.bed).count(), 1)
+
+    def test_undo_keeps_a_revision_gap_from_an_independent_correction(self):
+        first = self.confirm(self.preview(width_m=1.5))
+        version = Version.objects.get(pk=first.data['version_id'])
+        correct_version(version, GeometryFacts.from_version(version))
+        second = self.confirm(self.preview(width_m=2.0))
+        undone = self.undo(second)
+        self.assertEqual(undone.status_code, 200, undone.data)
+        earlier = self.undo(first)
+        self.assertEqual(earlier.status_code, 409)
+        self.assertEqual(earlier.data['code'], 'geometry_undo_changed')
+        self.assertEqual(self.bed_at(self.next_season.start_date).width_m, 1.5)
 
     def test_a_season_before_the_first_observation_is_refused(self):
         past = Season.objects.create(

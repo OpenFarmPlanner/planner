@@ -77,6 +77,7 @@ from farm.services.growing_area_geometry import (
     STATUS_ACTIVE,
     AreaKind,
     GeometryFacts,
+    correct_version,
     mirror_version,
     resolve_geometry,
     write_present_facts,
@@ -1137,11 +1138,8 @@ def _apply(preview: GeometryPreview, facts: GeometryFacts) -> Version:
         facts.apply_to(version, request.kind)
         version.save()
         return version
-    version = target
-    facts.apply_to(version, request.kind)
-    version.revision += 1
-    version.save()
-    return version
+    correct_version(target, facts)
+    return target
 
 
 def _sync_mirror_after(area: Model, kind: AreaKind, *, actor_label: str) -> list[str]:
@@ -1250,6 +1248,25 @@ def restore_superseded_setup(project: Project, batch: BatchOperation) -> None:
         raise GeometryChangeConflict('geometry_undo_changed', 'The original setup changed.')
 
 
+def _continue_checked_undo(project: Project, batch: BatchOperation, version: Version) -> None:
+    """Rebase the preceding batch only if it owned the revision we restored."""
+    preceding = BatchOperation.objects.filter(
+        project=project, operation_type=BatchOperation.TYPE_GEOMETRY_CHANGE,
+        pk__lt=batch.pk, completed_at__isnull=False, reverted_at__isnull=True,
+        context__version_id=version.pk,
+    ).order_by('-pk').first()
+    if preceding is None:
+        return
+    context = preceding.context
+    previous_revision = batch.context['revision_after'] - 1
+    if (
+        context.get('_undo_revision', context['revision_after']) == previous_revision
+        and context['proposed'] == batch.context['previous']
+    ):
+        context['_undo_revision'] = version.revision
+        preceding.save(update_fields=['context'])
+
+
 def undo_geometry_change(project: Project, batch: BatchOperation, *, actor_label: str) -> None:
     """Undo one confirmed change when nothing since then relies on it.
 
@@ -1266,10 +1283,15 @@ def undo_geometry_change(project: Project, batch: BatchOperation, *, actor_label
         return
     with transaction.atomic():
         lock_crop_project(project.pk)
+        batch.refresh_from_db(fields=['context', 'reverted_at'])
+        if batch.reverted_at is not None:
+            raise GeometryChangeConflict('geometry_undo_done', 'This change was already undone.')
+        context = batch.context
         area = _load_area(project, kind, context['id'], lock=True)
         versions = _timeline(kind, area.pk, lock=True)
         version = next((item for item in versions if item.pk == context['version_id']), None)
-        if version is None or version.revision != context['revision_after']:
+        expected_revision = context.get('_undo_revision', context['revision_after'])
+        if version is None or version.revision != expected_revision:
             raise GeometryChangeConflict(
                 'geometry_undo_changed', 'The geometry changed after this action.',
             )
@@ -1302,7 +1324,8 @@ def undo_geometry_change(project: Project, batch: BatchOperation, *, actor_label
             version.delete()
             restore_superseded_setup(project, batch)
         else:
-            _apply(preview, previous)
+            correct_version(version, previous)
+            _continue_checked_undo(project, batch, version)
         with revision_batch(revert):
             changed = _sync_mirror_after(area, kind, actor_label=actor_label)
             _record(project, area, changed, actor_label=actor_label, batch=revert)
