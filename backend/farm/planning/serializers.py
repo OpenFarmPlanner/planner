@@ -50,7 +50,12 @@ from farm.services.crop_inheritance import (
 from farm.services.crop_rotation import RotationResult, RotationService
 from farm.services.demo_project import find_demo_crop_species, is_demo_project_description
 from farm.services.germination_check import check_germination
-from farm.services.growing_area_geometry import AvailabilityIndex
+from farm.services.growing_area_geometry import (
+    STATUS_ACTIVE,
+    AvailabilityIndex,
+    geometry_view_date,
+    resolve_geometry,
+)
 from farm.services.harvests import HarvestTotals, plan_harvest_totals
 from farm.services.plant_count import (
     area_estimate_plant_count,
@@ -1215,6 +1220,9 @@ class PlantingPlanDetailSerializer(PlantingPlanSerializer):
     location_name = serializers.SerializerMethodField()
     crop_available = serializers.SerializerMethodField()
     bed_area_sqm = serializers.SerializerMethodField()
+    bed_dimensions = serializers.SerializerMethodField(
+        help_text='Recorded bed sides in metres at the plan date or season view date.',
+    )
     previous_season_reference = serializers.SerializerMethodField()
     harvest_windows_by_year = serializers.SerializerMethodField()
     observed_first_harvest_date = serializers.SerializerMethodField()
@@ -1256,6 +1264,15 @@ class PlantingPlanDetailSerializer(PlantingPlanSerializer):
 
     def get_bed_area_sqm(self, obj: PlantingPlan) -> float | None:
         return float(obj.bed.area_sqm) if obj.bed and obj.bed.area_sqm is not None else None
+
+    def get_bed_dimensions(self, obj: PlantingPlan) -> dict[str, float | None] | None:
+        if obj.bed_id is None or obj.is_individual:
+            return None
+        day = obj.planting_date or geometry_view_date(obj.season)
+        recorded = resolve_geometry(obj.project, day, loaded=[obj.bed]).get('bed', obj.bed_id)
+        if recorded is None or recorded.status != STATUS_ACTIVE or not recorded.assignable:
+            return None
+        return {'length_m': recorded.length_m, 'width_m': recorded.width_m}
 
     def get_observed_first_harvest_date(self, obj: PlantingPlan) -> date | None:
         if self.context.get('harvest_season') is None:

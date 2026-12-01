@@ -1,4 +1,5 @@
 import type { PlantingPlan } from '../api/types';
+import { fitRowCount, type RowDirection } from './plantLayouts';
 
 /**
  * Explicit rows of a planting plan (#961). The backend's
@@ -19,6 +20,25 @@ export const toPositiveNumber = (value: string | number | null | undefined): num
   const numeric = value === null || value === undefined || value === '' ? NaN : Number(value);
   return Number.isFinite(numeric) && numeric > 0 ? numeric : null;
 };
+
+export function suggestNumericRows(
+  lengthM: number | null,
+  widthM: number | null,
+  direction: RowDirection,
+  allocationSqm: number | null,
+  rowSpacingM: number | null,
+): { length: number | null; count: number | null } {
+  const [along, across] = direction === 'along_length' ? [lengthM, widthM] : [widthM, lengthM];
+  // Round towards the inside of the bed at the API's row length precision.
+  const length = along === null ? null : toPositiveNumber(Math.floor(along * 1000 + 1e-8) / 1000);
+  if (length === null || across === null || allocationSqm === null || rowSpacingM === null) {
+    return { length, count: null };
+  }
+  // An unlocated strip has only an area budget. Its width is a numerical bound,
+  // independent of the physical transverse fit, with no inferred footprint.
+  const count = Math.min(fitRowCount(across, rowSpacingM), fitRowCount(allocationSqm / length, rowSpacingM));
+  return { length, count };
+}
 
 export type ExplicitRowFields = Required<Pick<PlantingPlan, 'row_count' | 'row_length_m' | 'row_spacing_m' | 'in_row_spacing_m'>>;
 

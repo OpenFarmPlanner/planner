@@ -5,7 +5,7 @@ import type { CropLayoutPlacementPreview, CropLayoutSpacingInput, PlantLayout, P
 import { formatCropDisplayName } from '../crops/cropDisplay';
 import { proposeCropLayout } from '../planting-plans/cropLayoutPlacement';
 import { useTranslation } from '../i18n';
-import { generateRows, layoutRect, type RowDirection } from '../planting-plans/plantLayouts';
+import { generateRows, layoutRect, preferredRowDirection, type RowDirection } from '../planting-plans/plantLayouts';
 import {
   emptyDraftHistory, recordDraftStep, redoDraftStep, undoDraftStep, type DraftHistory,
 } from './draftHistory';
@@ -20,6 +20,8 @@ interface CropLayoutDimensions {
 
 export interface CropLayoutValues extends CropLayoutDimensions {
   direction?: RowDirection;
+  /** Until explicitly chosen, the direction of new rows follows the longer side of the draft. */
+  suggestDirection?: boolean;
   inRowSpacingM?: number | null;
   rowSpacingM?: number | null;
   /** Undefined uses the crop's spacing. Null means the entered margin is invalid. */
@@ -34,6 +36,7 @@ export interface CropLayoutCreation {
   spacing?: PlantingPlan['layout_spacing'];
   recommendedSpacing?: PlantingPlan['layout_spacing'];
   plantsPerSqm?: number | null;
+  suggestDirection?: boolean;
 }
 
 export interface CropLayoutEdit {
@@ -56,10 +59,17 @@ const TOLERANCE_M = 0.005;
 
 const sameValues = (a: CropLayoutValues, b: CropLayoutValues) => (
   a.xM === b.xM && a.yM === b.yM && a.widthM === b.widthM && a.lengthM === b.lengthM && a.direction === b.direction
+  && a.suggestDirection === b.suggestDirection
   && a.inRowSpacingM === b.inRowSpacingM && a.rowSpacingM === b.rowSpacingM && a.marginM === b.marginM
 );
 
 export const cropLayoutChanged = (edit: CropLayoutEdit) => !sameValues(edit.values, edit.original);
+
+function withSuggestedDirection(values: CropLayoutValues): CropLayoutValues {
+  const { suggestDirection, lengthM, widthM } = values;
+  if (!suggestDirection || !lengthM || !widthM || lengthM < 0 || widthM < 0) return values;
+  return { ...values, direction: preferredRowDirection(lengthM, widthM) };
+}
 
 /** The complete rectangle of the values, or null while one is missing. */
 export function cropLayoutRect(values: CropLayoutValues) {
@@ -131,6 +141,7 @@ export function useCropLayoutEdit(onPositionLocked?: (locationId: number) => Pro
     }
     const original = layoutValues(plan);
     if (!original) return;
+    if (creation?.suggestDirection) original.suggestDirection = true;
     typing.current = false;
     setError(null);
     setConfirmation(null);
@@ -149,13 +160,15 @@ export function useCropLayoutEdit(onPositionLocked?: (locationId: number) => Pro
   const change = (values: CropLayoutValues) => {
     const startsStep = !typing.current;
     typing.current = true;
-    setEdit(current => current && (startsStep ? withStep(current, current.values, values) : { ...current, values }));
+    const suggested = withSuggestedDirection(values);
+    setEdit(current => current && (startsStep ? withStep(current, current.values, suggested) : { ...current, values: suggested }));
   };
   const changeDirection = (direction: RowDirection | ((previous: RowDirection) => RowDirection)) => {
     typing.current = false;
     setEdit(current => current?.plan.layout?.kind === 'rows'
       ? withStep(current, current.values, {
         ...current.values,
+        suggestDirection: undefined,
         direction: typeof direction === 'function' ? direction(current.values.direction ?? 'along_length') : direction,
       }) : current);
   };
@@ -171,7 +184,7 @@ export function useCropLayoutEdit(onPositionLocked?: (locationId: number) => Pro
     const active = gesture.current;
     if (!active) return;
     const change = active.kind === 'move' ? { xM: dimensions.xM, yM: dimensions.yM } : dimensions;
-    active.values = { ...active.values, ...change };
+    active.values = withSuggestedDirection({ ...active.values, ...change });
     setEdit(current => current?.plan.id === active.planId ? { ...current, values: active.values } : current);
   };
   const cancelGesture = () => {

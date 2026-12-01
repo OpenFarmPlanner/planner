@@ -4003,7 +4003,7 @@ export default function GraphicalFields({
                   const options = beds.flatMap(bed => typeof bed.id === 'number' && byId.has(bed.field)
                     && (target.kind !== 'bed' || bed.id === target.id) ? [{
                       id: bed.id, label: byId.size > 1 ? `${byId.get(bed.field)} · ${bed.name}` : bed.name,
-                      widthM: bed.width_m, lengthM: bed.length_m,
+                      widthM: bed.width_m, lengthM: bed.length_m, reference: bed.geometry?.reference,
                     }] : []);
                   return <GraphicalPlanCreateDialog bed={options.length === 1 ? options[0] : undefined}
                     beds={options} season={individualSeason} onClose={() => setPlanCreateTarget(null)}

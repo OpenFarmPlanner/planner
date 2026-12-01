@@ -403,8 +403,18 @@ erDiagram
   allocation stays the basis of per-area figures and capacity; rows and
   individual plants never combine (`explicit_rows_are_not_individual_plants`).
   Rows are set only in the plan details, never in inline table entry: count,
-  common length and spacings in cm, with the crop's effective spacings
-  (`crop_row_spacing_m`, `crop_in_row_spacing_m`) suggested and a live result.
+  common length in metres and spacings in centimetres, with a live result.
+  The draft uses plan overrides or the crop's effective spacings
+  (`crop_row_spacing_m`, `crop_in_row_spacing_m`). Without an override, the
+  spacing continues to follow the crop. The detail API provides measured
+  `bed_dimensions` as of planting, or the plan's season when undated. The row
+  suggestion starts along the longer measured side (named length on a tie).
+  Each suggested row takes a full strip one row spacing wide. The count is
+  bounded by both the transverse bed dimension and the allocated area divided
+  by row length, with no additional margin. For 16 m² in a 10 m × 1.88 m bed
+  and spacings of 4 cm and 25 cm, this gives six 10 m rows and 1,500 plants.
+  Numeric suggestions supply quantities only. Allocation and free-space
+  checks use the recorded allocation and any confirmed placement.
   The table shows a row plan's count exactly and read-only (`≈` marks only the
   area estimate) and no longer derives an area from it; a duplicate keeps its
   source's rows. Removing the rows (`row_count: null`) first previews the area
@@ -415,8 +425,10 @@ erDiagram
   `layout` (#1582): `kind` `area` (a placed sub-area) or `rows` (generated
   rows), a rectangle in metres in the bed frame of individual plants (`x_m`
   and `width_m` across the bed width, `y_m` and `length_m` along its length),
-  and for rows their `direction` (`along_length`, the default, or
-  `across_width`) and `margin_m`. The footprint sets `area_usage_sqm`; a
+  and for rows their `direction` (`along_length` or `across_width`) and
+  `margin_m`. Graphic suggests the longer measured side of a new footprint
+  until the grower chooses a direction. The API fallback for an omitted
+  direction remains `along_length`. The footprint sets `area_usage_sqm`; a
   placed area keeps the area estimate. Generated rows put the outer plant
   centres at least the margin from the edge, without a margin half a spacing
   (#961's rule), and store `row_count` and `row_length_m` = plants per row ×
@@ -426,7 +438,8 @@ erDiagram
   `row_length_m` therefore has millimetre precision. While placed, a plan's
   bed, area and numeric rows follow the layout and changed spacings regenerate its
   rows; `layout: null` removes the placement and keeps the numeric rows and
-  area. Rejections answer `{code, detail}` with a `layout_*` code.
+  area. Remove the placement before editing numeric rows in the plan details.
+  Rejections answer `{code, detail}` with a `layout_*` code.
   New or moved footprints and changed occupancy periods use the existing bed
   succession calendar. Exclusive rectangles may touch or share a footprint in
   successive periods. During the same firm occupancy period their interiors

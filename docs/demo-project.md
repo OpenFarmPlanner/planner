@@ -438,3 +438,22 @@ from the same project data by default, copying only public-safe agronomic
 fields and leaving supplier/package data out of the public library. Use
 `--skip-public-library` when you only want to reset the project-scoped demo
 workspace.
+
+### Numeric row suggestions
+
+To try both row directions with private local data, run the following from
+`backend` with an existing active local user and the exact configured local
+database path or name. The first run previews the two plans. Add `--apply` to
+create the project `Reihenvorschläge testen`. Repeating it keeps the project
+and any edits made during testing. The crop belongs only to that project.
+
+```bash
+DJANGO_ENV=development OFP_LOCAL_TEST_DATA=1 pdm run python manage.py \
+  seed_numeric_row_acceptance --username LOCAL_USER --database-name LOCAL_DB
+```
+
+Open the carrot plans and choose **Reihen festlegen** in plan details. The
+10 m × 1.88 m bed has 16 m² allocated, giving six 10 m rows and 1,500 plants.
+The 1.2 m × 3 m bed is fully allocated, giving four 3 m rows and 300 plants.
+Switch direction, change a spacing, restore defaults and cancel. Reopen to
+check the original allocation and try saving and reloading the draft.

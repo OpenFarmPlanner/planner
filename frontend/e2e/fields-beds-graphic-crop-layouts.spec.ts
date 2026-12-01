@@ -413,11 +413,19 @@ test('previews a new crop footprint and its margins before creating a plan', asy
   await expect(rows).toHaveText('2 Reihen à 1,2 m · 4 Pflanzen');
   const length = toolbar.getByRole('textbox', { name: 'Länge (m)' });
   const width = toolbar.getByRole('textbox', { name: 'Breite (m)' });
+  const direction = toolbar.getByLabel('Reihenrichtung');
+  await expect(direction).toHaveValue('along_length');
   await length.fill('0,9');
+  await expect(direction).toHaveValue('across_width');
   await width.fill('0,9');
+  await expect(direction).toHaveValue('along_length');
   await expect(rows).toHaveText('1 Reihe à 0,6 m · 1 Pflanzen');
   await toolbar.getByRole('button', { name: 'Rückgängig', exact: true }).click();
   await expect(width).toHaveValue('1,2');
+  await expect(direction).toHaveValue('across_width');
+  await direction.selectOption('along_length');
+  await width.fill('1,1');
+  await expect(direction).toHaveValue('along_length');
   await width.fill('0,9');
   expect((await plans()).results).toEqual([]);
   for (const viewport of [{ width: 375, height: 800 }, { width: 800, height: 375 }]) {

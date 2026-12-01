@@ -12,6 +12,7 @@ from farm.models import (
     Bed,
     Crop,
     Field,
+    GrowingAreaGeometryVersion,
     Location,
     PlantingPlan,
     Project,
@@ -659,6 +660,29 @@ def test_plan_details_suggest_the_crop_spacings_and_preview_the_area_estimate():
     assert details['plants_count'] == 48
     # 4 m² at 80 plants per m², the count the plan has once its rows are removed.
     assert details['area_estimate_plants_count'] == 320
+
+
+@pytest.mark.django_db
+def test_plan_details_use_recorded_bed_sides_at_the_planting_date():
+    client, project, crop, bed = _inheritance_fixture('explicit-rows-dated-bed')
+    version = GrowingAreaGeometryVersion.objects.get(bed=bed)
+    version.effective_from = date(2026, 1, 1)
+    version.length_m, version.width_m = 10, 1.88
+    version.save(update_fields=['effective_from', 'length_m', 'width_m'])
+    GrowingAreaGeometryVersion.objects.create(
+        project=project, bed=bed, parent_field=bed.field, effective_from=date(2027, 1, 1),
+        length_m=1.2, width_m=3, origin=GrowingAreaGeometryVersion.ORIGIN_PHYSICAL_CHANGE,
+    )
+
+    for day, sides in (
+        (date(2025, 5, 1), None),
+        (date(2026, 5, 1), {'length_m': 10, 'width_m': 1.88}),
+        (date(2027, 5, 1), {'length_m': 1.2, 'width_m': 3}),
+    ):
+        plan = PlantingPlan.objects.create(project=project, bed=bed, crop=crop, planting_date=day)
+        response = client.get(f'/openfarmplanner/api/planting-plans/{plan.pk}/')
+        assert response.status_code == 200
+        assert response.json()['bed_dimensions'] == sides
 
 
 @pytest.mark.django_db

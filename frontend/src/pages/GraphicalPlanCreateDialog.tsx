@@ -14,7 +14,7 @@ import { formatCropDisplayName } from '../crops/cropDisplay';
 import { useTranslation } from '../i18n';
 import { formatSeasonDate, initialSeasonRecordDate, resolveSeasonDateLocale } from '../seasons/formatSeasonDate';
 import { formatLocalizedNumber, resolveLocaleFromLanguage } from '../utils/numberLocalization';
-import { generateRows, type RowDirection } from '../planting-plans/plantLayouts';
+import { generateRows, preferredRowDirection, type RowDirection } from '../planting-plans/plantLayouts';
 import { proposeCropLayout } from '../planting-plans/cropLayoutPlacement';
 import {
   areaPlanInput, findPlanCrop, planFormProblem, plantingDateFromSowingDate, plantsPerSqmOf,
@@ -40,11 +40,12 @@ export interface CropPlacementBed {
   label: string;
   widthM?: number | null;
   lengthM?: number | null;
+  reference?: boolean;
 }
 
 interface CreationPlacement {
   placement: Placement;
-  direction: RowDirection;
+  direction?: RowDirection;
   spacing?: { crop: string; values: RowSpacingDraft };
   place?: boolean;
 }
@@ -121,7 +122,7 @@ export function GraphicalPlanCreateDialog({ bed, beds, season, onClose, onCreate
   const crop = findPlanCrop(cropList, form.crop);
   const allowedCultivation = getAllowedCultivationTypesForCrop(crop);
   const [draft, setDraft] = useState(() => ({
-    value: { placement: beds.length ? 'area' : 'individual', direction: 'along_length' } as CreationPlacement,
+    value: { placement: beds.length ? 'area' : 'individual' } as CreationPlacement,
     history: emptyDraftHistory<CreationPlacement>(),
   }));
   const cultivationFor = (cropId: string, placement: Placement) => {
@@ -153,15 +154,19 @@ export function GraphicalPlanCreateDialog({ bed, beds, season, onClose, onCreate
   const selectedBed = beds.find(option => String(option.id) === form.bed);
   const bedWidth = positive(Math.floor(Number(selectedBed?.widthM) * 100 + 1e-8) / 100);
   const bedLength = positive(Math.floor(Number(selectedBed?.lengthM) * 100 + 1e-8) / 100);
-  const { placement, direction } = draft.value;
+  const measuredForRows = !selectedBed?.reference && bedLength !== null && bedWidth !== null;
+  const { placement } = draft.value;
+  const direction = draft.value.direction ?? preferredRowDirection(
+    measuredForRows ? bedLength : null, measuredForRows ? bedWidth : null,
+  );
   const suggested = cropSpacing(crop);
   const spacing = draft.value.spacing?.crop === form.crop ? draft.value.spacing.values : suggested;
   const validSpacing = spacing.inRowSpacingM && spacing.rowSpacingM;
-  const rows = bedWidth && bedLength && spacing.inRowSpacingM && spacing.rowSpacingM ? generateRows({
+  const rows = measuredForRows && spacing.inRowSpacingM && spacing.rowSpacingM ? generateRows({
     widthM: bedWidth, lengthM: bedLength, direction,
     inRowSpacingM: spacing.inRowSpacingM, rowSpacingM: spacing.rowSpacingM,
   }) : null;
-  const rowsUnavailable = selectedBed && (!bedWidth || !bedLength) ? t('plantingPlans:placement.needsMeasuredBed')
+  const rowsUnavailable = selectedBed && !measuredForRows ? t('plantingPlans:placement.needsMeasuredBed')
     : form.crop && !validSpacing ? t('plantingPlans:placement.needsSpacing') : null;
   const asRows = placement === 'rows';
   const tighter = asRows && ((spacing.inRowSpacingM && suggested.inRowSpacingM && spacing.inRowSpacingM < suggested.inRowSpacingM)
@@ -229,6 +234,7 @@ export function GraphicalPlanCreateDialog({ bed, beds, season, onClose, onCreate
       const bed = { widthM: bedWidth, lengthM: bedLength };
       onPlace({ input: positionedInput, bed, name: crop ? formatCropDisplayName(crop) : '', plantsPerSqm: density,
         layout: layout ?? proposeCropLayout({ ...input, area_usage_sqm: area ?? undefined }, bed),
+        suggestDirection: asRows && draft.value.direction === undefined,
         spacing: spacing.inRowSpacingM && spacing.rowSpacingM
           ? { in_row_m: spacing.inRowSpacingM, row_m: spacing.rowSpacingM } : null,
         recommendedSpacing: suggested.inRowSpacingM && suggested.rowSpacingM
@@ -277,7 +283,7 @@ export function GraphicalPlanCreateDialog({ bed, beds, season, onClose, onCreate
             <FormControlLabel value="area" control={<Radio size="small" />} label={t('plantingPlans:placement.area')}
               disabled={!beds.length} />
             <FormControlLabel value="rows" control={<Radio size="small" />} label={t('plantingPlans:placement.rows')}
-              disabled={!beds.length || Boolean(selectedBed && (!bedWidth || !bedLength))} />
+              disabled={!beds.length || Boolean(selectedBed && !measuredForRows)} />
             {onIndividual && <FormControlLabel value="individual" control={<Radio size="small" />}
               label={t('fields:individualPlants.title')} />}
           </RadioGroup>
