@@ -108,7 +108,10 @@ export function GraphicalCropLayouts({
   const size = { width: Number(bed.width_m), height: Number(bed.length_m) };
   if (!(size.width > 0 && size.height > 0)) return null;
   const toCanvas = (rect: LayoutRect) => projectRectInParent(rect, size, surface, rotation);
-  return <>{entries.map(({ plan, phase }) => {
+  const activeId = selected?.planId ?? highlightedPlanId;
+  const active = entries.find(entry => entry.plan.id === activeId);
+  const renderOrder = active ? [...entries.filter(entry => entry !== active), active] : entries;
+  return <>{renderOrder.map(({ plan, phase }) => {
     if (!plan.layout) return null;
     const color = phase ? graphicalCropPhaseColor(theme, phase, plan.crop_display_color)
       : plan.crop_display_color || theme.palette.success.main;

@@ -420,7 +420,10 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   await openRemove();
   await removal.getByRole('button', { name: 'Abbrechen' }).click();
   await expect(page.locator('.MuiDialog-root')).toHaveCount(0);
-  await openRemove();
+  await page.locator(`[data-graphical-object-target="bed:${bed.id}"]`).press('Enter');
+  await page.getByTestId('graphical-object-preview').getByRole('button', { name: /Reihenmöhre.*Anbauplan/ }).click();
+  await inspector.getByRole('button', { name: 'Weitere Aktionen' }).click();
+  await cropMenu.getByRole('menuitem', { name: removeName }).click();
   await removal.getByRole('button', { name: removeName }).click();
   const toast = page.getByRole('alert').filter({ hasText: 'Platzierung von „Reihenmöhre“ entfernt.' });
   await expect(toast).toBeVisible();
