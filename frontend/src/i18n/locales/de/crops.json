@@ -628,6 +628,7 @@
       "countUpdated_other": "{{count}} Anbaupläne bearbeitet",
       "reverted": "Wiederhergestellt: {{what}}",
       "undo": "Diese Aktion rückgängig machen",
+      "cropLayoutChange": "Grafisches Pflanzmuster geändert",
       "geometryChange": "Maße von {{name}} geändert",
       "areaRetirement": "{{name}} ab Saison {{season}} stillgelegt",
       "areaRemoval": "{{name}} entfernt",

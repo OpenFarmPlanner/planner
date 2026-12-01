@@ -8,6 +8,7 @@ from rest_framework.test import APIClient
 
 from crops.models import CropSpecies, CropSpeciesTranslation
 from farm.models import (
+    BatchOperation,
     Bed,
     Crop,
     Field,
@@ -872,6 +873,72 @@ def test_attach_crop_layout_blocks_changes_to_recorded_or_historical_allocation(
     assert (plan.layout, plan.actual_sowing_date, plan.area_usage_sqm) == (
         {}, today, Decimal('1.00'),
     )
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('undo_can_restore', [True, False])
+def test_unplace_generated_rows_preserves_numeric_plan_and_checks_undo(undo_can_restore):
+    client, project, crop, bed = _inheritance_fixture(f'layout-remove-{undo_can_restore}')
+    today = timezone.localdate()
+    season = Season.objects.create(
+        project=project, start_date=today, end_date=today + timedelta(days=180),
+    )
+    client.defaults['HTTP_X_SEASON_ID'] = str(season.id)
+    _measured_bed(bed)
+    layout = {'kind': 'rows', 'x_m': 0, 'y_m': 0, 'width_m': 1.2, 'length_m': 3}
+    created = client.post('/openfarmplanner/api/planting-plans/', {
+        'bed': bed.id, 'crop': crop.id, 'planting_date': today.isoformat(), 'layout': layout,
+    }, format='json')
+    assert created.status_code == 201, created.content
+    plan = PlantingPlan.objects.get(pk=created.json()['id'])
+    previous_layout = plan.layout.copy()
+    plan.actual_sowing_date = today
+    plan.save(update_fields=['actual_sowing_date', 'updated_at'])
+    tasks = set(plan.tasks.values_list('pk', flat=True))
+    url = f'/openfarmplanner/api/planting-plans/{plan.pk}/'
+    payload = {'layout': None, 'expected_updated_at': plan.updated_at.isoformat()}
+    preview = client.post(f'{url}layout-placement/', payload, format='json')
+    assert preview.status_code == 200, preview.content
+    before, after = preview.json()['before'], preview.json()['after']
+    assert before == after == {
+        'area_sqm': '3.60', 'row_count': 4, 'row_metres': '12.000', 'plants': 240,
+    }
+    removed = client.post(
+        f'{url}layout-placement/', {**payload, 'confirmed_allocation': after}, format='json',
+    )
+    assert removed.status_code == 200, removed.content
+    batch = BatchOperation.objects.get(pk=removed.json()['undo_batch_id'])
+    assert batch.operation_type == BatchOperation.TYPE_CROP_LAYOUT_CHANGE
+    assert removed.json()['layout'] is None
+    assert removed.json()['plant_count_method'] == 'rows'
+    assert set(plan.tasks.values_list('pk', flat=True)) == tasks
+    if not undo_can_restore:
+        # A concurrent bed change can make the exact original footprint invalid.
+        _measured_bed(bed, '1.2', '2.5')
+    undo_url = f'/openfarmplanner/api/history/batch/{batch.pk}/revert/'
+    undo = client.post(undo_url)
+    plan.refresh_from_db()
+    assert (plan.actual_sowing_date, plan.area_usage_sqm, plan.row_count, plan.row_length_m) == (
+        today, Decimal('3.60'), 4, Decimal('3.000'),
+    )
+    if undo_can_restore:
+        assert undo.status_code == 200, undo.content
+        assert plan.layout == previous_layout
+        assert client.post(undo_url).json()['code'] == 'crop_layout_undo_done'
+        history = client.get('/openfarmplanner/api/history/project/').json()
+        original = next(row for row in history if row.get('batch_id') == batch.pk)
+        assert original['batch_context']['is_reverted'] is True
+        reverse = next(
+            row for row in history if row.get('batch_operation_type') == 'batch_reverted'
+        )
+        assert reverse['batch_context']['reverted_operation_type'] == 'crop_layout_change'
+        reverse_url = f"/openfarmplanner/api/history/batch/{reverse['batch_id']}/revert/"
+        assert client.post(reverse_url).json()['code'] == 'batch_not_revertible'
+    else:
+        assert undo.status_code == 409, undo.content
+        assert undo.json()['code'] == 'crop_layout_undo_changed'
+        assert plan.layout == {}
+    assert set(plan.tasks.values_list('pk', flat=True)) == tasks
 
 
 @pytest.mark.django_db

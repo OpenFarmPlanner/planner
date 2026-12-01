@@ -64,6 +64,7 @@ class BatchOperation(models.Model):
     TYPE_INDIVIDUAL_REMOVAL = 'individual_removal'
     TYPE_GEOMETRY_CHANGE = 'geometry_change'
     TYPE_AREA_REMOVAL = 'area_removal'
+    TYPE_CROP_LAYOUT_CHANGE = 'crop_layout_change'
     TYPE_CHOICES = [
         (TYPE_SEASON_CREATE, 'Season created'),
         (TYPE_SEASON_DELETE, 'Season deleted'),
@@ -77,6 +78,7 @@ class BatchOperation(models.Model):
         (TYPE_INDIVIDUAL_REMOVAL, 'Individual plants removed'),
         (TYPE_GEOMETRY_CHANGE, 'Growing-area geometry changed'),
         (TYPE_AREA_REMOVAL, 'Growing areas removed'),
+        (TYPE_CROP_LAYOUT_CHANGE, 'Graphical planting layout changed'),
     ]
 
     project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='batch_operations')

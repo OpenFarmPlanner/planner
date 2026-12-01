@@ -60,7 +60,8 @@ import { GraphicalArrangeMenu } from "./GraphicalArrangeMenu";
 import type { ArrangeMoves, ArrangeRect } from "./graphicalArrangement";
 import SpaceDashboardOutlinedIcon from "@mui/icons-material/SpaceDashboardOutlined";
 import { cropLayoutRect, useCropLayoutEdit } from "./useCropLayoutEdit";
-import { canPlaceCropLayout } from '../planting-plans/cropLayoutPlacement';
+import { canModifyCropLayout, canPlaceCropLayout, type EditableCropLayoutPlan } from '../planting-plans/cropLayoutPlacement';
+import { CropLayoutRemovalDialog } from '../planting-plans/CropLayoutRemovalDialog';
 import {
   GraphicalObjectHint, GraphicalObjectOverlays, GraphicalOptionalPlanningHint, type GraphicalAreaObject, type GraphicalObject,
 } from "./GraphicalObjectOverlays";
@@ -295,13 +296,15 @@ export default function GraphicalFields({
   // The location already supplies placed layouts in every layer. Keep its request across
   // a temporary mode switch so the exact layout stays available to the editor.
   const locationPlans = useAreaPlantingPlans('location', activeLocationId, activeSeasonId);
-  const cropLayout = useCropLayoutEdit(locationPlans.refresh);
+  const cropLayout = useCropLayoutEdit();
+  const [removingCropLayout, setRemovingCropLayout] = useState<EditableCropLayoutPlan | null>(null);
   const cropLayoutScope = `${browsingMode}:${interactionMode}:${editableLocationId}:${activeLocationId}:${activeSeasonId}`;
   const [shownCropLayoutScope, setShownCropLayoutScope] = useState(cropLayoutScope);
   const [bedPlanningScope, setBedPlanningScope] = useState<string | null>(null);
   if (shownCropLayoutScope !== cropLayoutScope) {
     setShownCropLayoutScope(cropLayoutScope);
     setBedPlanningScope(null);
+    setRemovingCropLayout(null);
     if (cropLayout.edit) cropLayout.close();
     if (planCreateBed) setPlanCreateBed(null);
   }
@@ -435,7 +438,8 @@ export default function GraphicalFields({
   const openCropLayout = (bedId: number, entry: CropLayoutEntry, locationId: number,
     { focusInputs = false, switchDirection = false } = {}) => {
     const bed = beds.find(item => item.id === bedId);
-    if (!bed || !canEditIndividualPlants || activeDraft || planCreateBed || areaZoomOnly || cropLayout.saving
+    if (!bed || !canEditIndividualPlants || !canModifyCropLayout(entry.plan, activeSeasonId)
+      || activeDraft || planCreateBed || areaZoomOnly || cropLayout.saving
       || (cropLayout.edit && cropLayout.edit.plan.id !== entry.plan.id)) return;
     cropLayout.start(entry.plan, { widthM: Number(bed.width_m), lengthM: Number(bed.length_m) }, locationId, focusInputs);
     if (switchDirection) cropLayout.changeDirection(previous => previous === 'along_length' ? 'across_width' : 'along_length');
@@ -458,7 +462,8 @@ export default function GraphicalFields({
     const locationId = activeLocationId;
     if (locationId === null || !canEditIndividualPlants || activeDraft) return [];
     const entries = (cropLayoutsByBed.get(bedId) ?? [])
-      .filter(entry => !cropLayout.edit || entry.plan.id === cropLayout.edit.plan.id);
+      .filter(entry => canModifyCropLayout(entry.plan, activeSeasonId)
+        && (!cropLayout.edit || entry.plan.id === cropLayout.edit.plan.id));
     const hit = objects.menu?.key === graphicalObjectKey('bed', bedId)
       ? entries.find(entry => entry.plan.id === objects.menu?.cropLayoutId) : undefined;
     const actions = (hit ? [hit] : entries).map<HierarchyRowAction>(entry => ({
@@ -1770,6 +1775,13 @@ export default function GraphicalFields({
       } : {}),
     });
   });
+  const finishCropLayoutChange = (batchId: number | null, message: string) => {
+    if (batchId !== null) finishPlantBatch(batchId, message, selectionScope);
+    else {
+      locationPlans.refresh();
+      showGlobalSnackbar({ severity: 'success', message });
+    }
+  };
   const finishAreaRemoval = (receipt: AreaRemovalReceipt) => {
     closeObjectOverlays();
     clearAreaSelection();
@@ -3095,8 +3107,13 @@ export default function GraphicalFields({
                       problem={cropLayout.problem} onChange={cropLayout.change} onChangeDirection={cropLayout.changeDirection} onInputsBlur={cropLayout.endTyping}
                       history={{ canUndo: cropLayout.canUndo, canRedo: cropLayout.canRedo,
                         onUndo: cropLayout.undo, onRedo: cropLayout.redo }}
-                      onSave={() => { void cropLayout.save(); }} onRemove={() => { void cropLayout.remove(); }}
-                      confirmation={cropLayout.confirmation} onConfirm={() => { void cropLayout.save(true); }}
+                      onSave={() => { void cropLayout.save(finishCropLayoutChange); }} onRemove={() => {
+                        if (cropLayout.edit && canModifyCropLayout(cropLayout.edit.plan, activeSeasonId)) {
+                          setRemovingCropLayout(cropLayout.edit.plan);
+                        }
+                      }}
+                      confirmation={cropLayout.confirmation}
+                      onConfirm={() => { void cropLayout.save(finishCropLayoutChange, true); }}
                       onDismissConfirmation={cropLayout.dismissConfirmation}
                       onCancel={cropLayout.close} onEscape={cropLayout.escape} />
                   )}
@@ -3622,6 +3639,12 @@ export default function GraphicalFields({
                     if (receipt) finishAreaRemoval(receipt);
                   }} />
                 )}
+                {removingCropLayout && <CropLayoutRemovalDialog plan={removingCropLayout}
+                  onCancel={() => setRemovingCropLayout(null)} onRemoved={(batchId, message) => {
+                    setRemovingCropLayout(null);
+                    cropLayout.close();
+                    finishCropLayoutChange(batchId, message);
+                  }} />}
                 {removingPlants.length > 0 && (
                   <IndividualPlantRemovalDialog plants={removingPlants} onCancel={() => setRemovingPlants([])}
                     onConfirm={mode => {

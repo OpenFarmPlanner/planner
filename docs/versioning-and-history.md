@@ -199,6 +199,22 @@ context. Its Undo is a checked inverse through the geometry service, not a
 snapshot replay; see
 [growing-area geometry](./growing-area-geometry-history.md#implementation-status).
 
+### Graphical planting layouts
+
+Attaching, editing or unplacing the footprint of an existing plan through
+Graphic writes one `crop_layout_change` batch with a single planting-plan
+revision. The receipt keeps the previous footprint, area, row count and row
+length plus the allocation basis used to check restoration. Unplacing a layout
+leaves the plan's existing allocation and linked records intact.
+
+Administrators can undo the committed change from Graphic or Project History.
+The checked undo requires the saved plan revision to still be current. It checks
+that the prior footprint fits the present bed, the restored allocation still
+uses the recorded plant count and effective spacings, and no newer harvest or
+loss records depend on the layout. It restores only those layout and allocation
+fields and records a `batch_reverted` entry. The original batch can be undone
+once. Its inverse cannot be reapplied.
+
 ## Bulk crop deletion
 
 The project crop list previews a selected set or all active crops through

@@ -642,6 +642,7 @@
       "countRestored_many": "{{count}} serie ripristinate",
       "countUpdated_many": "{{count}} serie aggiornate",
       "undo": "Annulla questa azione",
+      "cropLayoutChange": "Disposizione grafica della coltura modificata",
       "geometryChange": "Misure di {{name}} modificate",
       "areaRetirement": "Dismissione di {{name}} dalla stagione {{season}}",
       "areaRemoval": "{{name}} rimossa",

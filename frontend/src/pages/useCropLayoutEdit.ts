@@ -1,10 +1,9 @@
 import { useRef, useState } from 'react';
 import { plantingPlanAPI } from '../api/api';
 import { extractApiErrorMessage } from '../api/errors';
-import type { CropLayoutPlacementPreview, PlantingPlan } from '../api/types';
+import type { CropLayoutPlacementPreview, PlantLayout, PlantingPlan } from '../api/types';
 import { formatCropDisplayName } from '../crops/cropDisplay';
 import { proposeCropLayout } from '../planting-plans/cropLayoutPlacement';
-import { showGlobalSnackbar } from '../utils/globalSnackbar';
 import { useTranslation } from '../i18n';
 import { generateRows, layoutRect, type RowDirection } from '../planting-plans/plantLayouts';
 import {
@@ -71,7 +70,9 @@ export function cropLayoutRows(edit: CropLayoutEdit) {
  * values above the canvas and writes nothing; Save sends the moved or resized
  * rectangle, Remove placement keeps the plan with its area and rows.
  */
-export function useCropLayoutEdit(onSaved: () => void) {
+type SavedCropLayout = (batchId: number | null, message: string) => void;
+
+export function useCropLayoutEdit() {
   const { t } = useTranslation(['fields', 'plantingPlans']);
   const [edit, setEdit] = useState<CropLayoutEdit | null>(null);
   const [saving, setSaving] = useState(false);
@@ -162,51 +163,44 @@ export function useCropLayoutEdit(onSaved: () => void) {
     return rows && !rows.rowCount ? t('plantingPlans:placement.noFit') : null;
   })();
 
-  const write = async (layout: PlantingPlan['layout'], message: string, confirm = false) => {
-    if (!edit || saving) return;
+  const write = async (layout: PlantLayout, confirm: boolean, onSaved: SavedCropLayout) => {
+    if (!edit?.plan.updated_at || saving) return;
+    const { id, updated_at } = edit.plan;
     setSaving(true);
     setError(null);
     try {
-      if (edit.placingExisting && layout && edit.plan.updated_at) {
-        const { id, updated_at } = edit.plan;
-        const preview = confirm && confirmation
-          ? confirmation : (await plantingPlanAPI.previewCropLayoutPlacement(id, layout, updated_at)).data;
-        const { before, after } = preview;
-        const changed = before.area_sqm !== after.area_sqm || before.row_count !== after.row_count
-          || before.row_metres !== after.row_metres || before.plants !== after.plants;
-        if (changed && !confirm) {
-          setConfirmation(preview);
-          return;
-        }
-        setConfirmation(null);
-        await plantingPlanAPI.saveCropLayoutPlacement(id, layout, updated_at, after);
-      } else {
-        await plantingPlanAPI.patch(edit.plan.id, { layout });
+      const preview = confirm && confirmation
+        ? confirmation : (await plantingPlanAPI.previewCropLayoutPlacement(id, layout, updated_at)).data;
+      const { before, after } = preview;
+      const changed = before.area_sqm !== after.area_sqm || before.row_count !== after.row_count
+        || before.row_metres !== after.row_metres || before.plants !== after.plants;
+      if (changed && !confirm) {
+        setConfirmation(preview);
+        return;
       }
+      setConfirmation(null);
+      const result = await plantingPlanAPI.saveCropLayoutPlacement(id, layout, updated_at, after);
       close();
-      onSaved();
-      showGlobalSnackbar({ severity: 'success', message });
+      onSaved(result.data.undo_batch_id, t('fields:graphical.cropLayout.saved', { name: edit.name }));
     } catch (failure) {
       setError(extractApiErrorMessage(failure, t, t('fields:graphical.cropLayout.saveError')));
     } finally {
       setSaving(false);
     }
   };
-  const save = (confirm = false) => {
+  const save = (onSaved: SavedCropLayout, confirm = false) => {
     const rect = edit && cropLayoutRect(edit.values);
     if (!edit?.plan.layout || !rect || problem) return Promise.resolve();
     return write({
       ...edit.plan.layout, x_m: rect.x, y_m: rect.y, width_m: rect.width, length_m: rect.height,
       ...(edit.plan.layout.kind === 'rows' && { direction: edit.values.direction ?? 'along_length' }),
-    }, t('fields:graphical.cropLayout.saved', { name: edit.name }), confirm);
+    }, confirm, onSaved);
   };
-  const remove = () => (edit
-    ? write(null, t('fields:graphical.cropLayout.removed', { name: edit.name })) : Promise.resolve());
 
   return {
     edit, saving, error, problem, start, change, changeDirection, endTyping, beginGesture, changeByGesture, endGesture, close, escape,
     confirmation, dismissConfirmation: () => setConfirmation(null),
-    save, remove, undo: () => step('undo'), redo: () => step('redo'),
+    save, undo: () => step('undo'), redo: () => step('redo'),
     canUndo: Boolean(edit?.history?.past.length), canRedo: Boolean(edit?.history?.future.length),
   };
 }
