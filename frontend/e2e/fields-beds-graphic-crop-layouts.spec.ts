@@ -919,4 +919,31 @@ test('draws dense individual plants of a plan as one count at low zoom and zooms
   }
   const saved = await apiRequest<{ individual_positions: unknown[] }>(page, 'GET', `/planting-plans/${plan.id}/`);
   expect(saved.individual_positions).toHaveLength(40);
+
+  // Zoom around the second tree until the first stem is clipped but its canopy is still drawn.
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Alles einpassen' }).click();
+  const [firstTree, secondTree] = orchard.individual_positions;
+  const treeCentres = async () => Promise.all([firstTree, secondTree].map(async stem =>
+    (await groups(`individual-stem-${stem.id}`))[0]));
+  await expect.poll(async () => (await treeCentres()).filter(Boolean).length).toBe(2);
+  const bounds = (await page.locator('.konvajs-content').boundingBox())!;
+  const onCanvas = (point: { x: number; y: number }) => point.x >= bounds.x && point.x <= bounds.x + bounds.width
+    && point.y >= bounds.y && point.y <= bounds.y + bounds.height;
+  let [earlier, later] = await treeCentres();
+  for (let step = 0; step < 12 && onCanvas(earlier); step += 1) {
+    const distance = Math.hypot(earlier.x - later.x, earlier.y - later.y);
+    await page.mouse.move(later.x, later.y);
+    await page.mouse.wheel(0, -100);
+    await expect.poll(async () => {
+      [earlier, later] = await treeCentres();
+      return earlier && later ? Math.hypot(earlier.x - later.x, earlier.y - later.y) : 0;
+    }).toBeGreaterThan(distance);
+  }
+  expect(onCanvas(earlier)).toBe(false);
+  expect(onCanvas(later)).toBe(true);
+  expect(await groups(`individual-canopy-${firstTree.id}`)).toHaveLength(1);
+  const [visibleTaskBadge] = await groups(`individual-task-count-${orchard.id}`);
+  expect(visibleTaskBadge.x).toBeCloseTo(later.x, 0);
+  expect(visibleTaskBadge.y).toBeCloseTo(later.y, 0);
 });

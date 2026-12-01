@@ -98,6 +98,7 @@ export function GraphicalIndividualPlantsLayer({
     detail ? zoom : Math.min(zoom, 1), planId => planId === draftPlanId || canopyPlans.has(planId),
     { preserveSelection: detail, ...(mode === 'tasks' && { minimum: AGGREGATE_MIN_TASK_STEMS, maximumSpacing: Infinity }) });
   const shownTaskBadges = new Set<number>();
+  const markerMargin = 32 / zoom;
 
   return (
     <Group>
@@ -133,17 +134,21 @@ export function GraphicalIndividualPlantsLayer({
         const point = stemToCanvas(stem, field, surface, rotation);
         if (!point) return null;
         const canopyRadius = stem.canopy > 0 ? stem.canopy * FIELD_WORLD_PX_PER_METER / 2 : 0;
+        const extent = canopyRadius + markerMargin;
         // Keep the canopy visible at an edge even when its stem has left the viewport.
         if (visibleRect && !stem.selected && activeDragKey !== stem.key
-          && (point.x + canopyRadius < visibleRect.x || point.x - canopyRadius > visibleRect.x + visibleRect.width
-            || point.y + canopyRadius < visibleRect.y || point.y - canopyRadius > visibleRect.y + visibleRect.height)) return null;
+          && (point.x + extent < visibleRect.x || point.x - extent > visibleRect.x + visibleRect.width
+            || point.y + extent < visibleRect.y || point.y - extent > visibleRect.y + visibleRect.height)) return null;
         const canDrag = Boolean(stem.draft && canDragDraft);
         const freeDrag = canDrag ? onMoveWorld : undefined;
         const selectStem = stem.draft && onSelect ? (event: Press) => onSelect(stem,
           'shiftKey' in event.evt && isAdditiveClick(event.evt)) : undefined;
         const taskColors = stem.urgency ? bedTaskColors(theme, stem.urgency) : null;
         const colors = graphicalPlantColors(theme, stem.phaseColor, taskColors, stem.neutralCrop);
-        const taskBadge = stem.urgency && stem.planId !== null && !shownTaskBadges.has(stem.planId) ? stem.urgency : null;
+        const visibleAnchor = !visibleRect || (point.x >= visibleRect.x && point.x <= visibleRect.x + visibleRect.width
+          && point.y >= visibleRect.y && point.y <= visibleRect.y + visibleRect.height);
+        const taskBadge = stem.urgency && visibleAnchor && stem.planId !== null && !shownTaskBadges.has(stem.planId)
+          ? stem.urgency : null;
         if (taskBadge && stem.planId !== null) shownTaskBadges.add(stem.planId);
         const radius = stem.urgency || stem.selected ? 6 : 4.5;
         const taskLabel = taskBadge && `${BED_TASK_SYMBOLS[taskBadge]} ${stem.taskCount}`;

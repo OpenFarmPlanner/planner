@@ -2924,10 +2924,8 @@ export default function GraphicalFields({
           const overview = fitCanvas(contentBounds);
           const viewport = readViewport(viewportByLocation[locationId], overview);
           const zoomLimits = getZoomLimits(overview.scale, zoomCeiling, viewport.scale);
-          const markerMargin = 32 / viewport.scale;
-          const plantViewport = { x: -viewport.x / viewport.scale - markerMargin,
-            y: -viewport.y / viewport.scale - markerMargin, width: stageWidth / viewport.scale + 2 * markerMargin,
-            height: stageHeight / viewport.scale + 2 * markerMargin };
+          const plantViewport = { x: -viewport.x / viewport.scale, y: -viewport.y / viewport.scale,
+            width: stageWidth / viewport.scale, height: drawingHeight / viewport.scale };
           const visibility = getVisibleElements(viewport.scale);
           const locationKey = graphicalObjectKey('location', locationId);
           const details = (object: GraphicalObject) => {
