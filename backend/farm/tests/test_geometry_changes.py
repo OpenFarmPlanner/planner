@@ -15,6 +15,7 @@ from farm.models import (
     Bed,
     BedLayout,
     Crop,
+    CropLoss,
     EntityRevision,
     Field,
     GrowingAreaGeometryVersion,
@@ -292,7 +293,10 @@ class SeasonalPhysicalChangeTest(GeometryChangeTestCase):
 
     def test_suggested_season_must_also_pass_the_capacity_check(self):
         plant = self.plan(self.start, self.start + timedelta(days=40), '2')
-        PlantingPlan.objects.filter(pk=plant.pk).update(actual_sowing_date=self.start)
+        PlantingPlan.objects.filter(pk=plant.pk).update(
+            actual_sowing_date=self.start,
+            recorded_harvest_end_date=self.start + timedelta(days=40),
+        )
         next_start = self.next_season.start_date
         self.plan(next_start, next_start + timedelta(days=60), '8')
         later = Season.objects.create(
@@ -302,6 +306,43 @@ class SeasonalPhysicalChangeTest(GeometryChangeTestCase):
         blocked = self.preview(season=self.season.pk, width_m=0.5)
         self.assertEqual(blocked.data['conflicts'], [{'code': 'geometry_physical_use'}])
         self.assertEqual(blocked.data['suggested_season']['id'], later.pk)
+
+    def test_expired_scheduled_harvest_does_not_finish_a_recorded_planting(self):
+        plan = self.plan(self.start - timedelta(days=90), self.start - timedelta(days=10), '2')
+        planting = self.start - timedelta(days=80)
+        PlantingPlan.objects.filter(pk=plan.pk).update(actual_transplanting_date=planting)
+        CropLoss.objects.create(
+            project=self.project, planting_plan=plan, date=self.start - timedelta(days=5),
+            loss_type='partial', cause='frost', extent_value=10, extent_unit='percent',
+        )
+
+        blocked = self.preview(season=self.season.pk, width_m=1.5)
+        self.assertEqual(blocked.data['conflicts'], [{'code': 'geometry_physical_use'}])
+        self.assertIsNone(blocked.data['suggested_season'])
+        self.assertIsNone(blocked.data['token'])
+
+        PlantingPlan.objects.filter(pk=plan.pk).update(
+            recorded_harvest_end_date=self.start - timedelta(days=1),
+        )
+        completed = self.preview(season=self.season.pk, width_m=1.5)
+        self.assertTrue(completed.data['can_confirm'], completed.data)
+
+    def test_perennial_harvest_does_not_finish_the_planting_but_total_loss_does(self):
+        self.crop_.life_cycle = 'perennial'
+        self.crop_.save(update_fields=['life_cycle'])
+        plan = self.plan(self.start - timedelta(days=90), self.start - timedelta(days=10), '2')
+        planting = self.start - timedelta(days=80)
+        PlantingPlan.objects.filter(pk=plan.pk).update(
+            actual_sowing_date=planting, recorded_harvest_end_date=self.start - timedelta(days=7),
+        )
+        blocked = self.preview(season=self.season.pk, width_m=1.5)
+        self.assertEqual(blocked.data['conflicts'], [{'code': 'geometry_physical_use'}])
+        CropLoss.objects.create(
+            project=self.project, planting_plan=plan, date=self.start - timedelta(days=5),
+            loss_type='total', cause='frost',
+        )
+        completed = self.preview(season=self.season.pk, width_m=1.5)
+        self.assertTrue(completed.data['can_confirm'], completed.data)
 
     def test_executed_task_protects_its_interval_but_leaves_earlier_changes_possible(self):
         self.field.length_m, self.field.width_m = 20, 10

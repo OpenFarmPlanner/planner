@@ -27,7 +27,7 @@ from uuid import UUID
 
 from django.core import signing
 from django.db import IntegrityError, transaction
-from django.db.models import Model, Q, QuerySet
+from django.db.models import Max, Model, Q, QuerySet
 from django.utils import timezone
 
 from farm.history.records import (
@@ -42,6 +42,7 @@ from farm.models import (
     BatchOperation,
     Bed,
     BedLayout,
+    CropLoss,
     EntityRevision,
     Field,
     GrowingAreaGeometryVersion,
@@ -51,6 +52,7 @@ from farm.models import (
     Season,
     Task,
 )
+from farm.models.crop_losses import CropLossType
 from farm.planning.individual_planting import _positions_fit
 from farm.services.bed_capacity import (
     ZERO_AREA,
@@ -61,7 +63,11 @@ from farm.services.bed_capacity import (
     build_occupancy,
 )
 from farm.services.bed_layouts import move_bed_layouts
-from farm.services.crop_inheritance import lock_crop_project
+from farm.services.crop_inheritance import (
+    build_general_crop_index,
+    lock_crop_project,
+    resolve_crop_field,
+)
 from farm.services.graphic_position_locks import (
     require_unlocked_area_edit,
     require_unlocked_area_reparent,
@@ -603,6 +609,34 @@ def _during(field: str, start: date, end: date | None) -> Q:
     return Q(**bounds)
 
 
+def _recorded_planting_may_continue(
+    plans: QuerySet[PlantingPlan], project_id: int, boundary: date,
+) -> bool:
+    established = list(plans.filter(
+        Q(actual_sowing_date__lt=boundary) | Q(actual_transplanting_date__lt=boundary),
+    ).select_related('crop'))
+    if not established:
+        return False
+    total_losses = dict(CropLoss.objects.filter(
+        project_id=project_id, planting_plan_id__in=[plan.pk for plan in established],
+        loss_type=CropLossType.TOTAL, date__lt=boundary,
+    ).order_by().values('planting_plan_id').annotate(
+        last_loss=Max('date'),
+    ).values_list('planting_plan_id', 'last_loss'))
+    crop_index = build_general_crop_index(project_id)
+    for plan in established:
+        last_planting = max(
+            day for day in (plan.actual_sowing_date, plan.actual_transplanting_date)
+            if day is not None and day < boundary
+        )
+        endings = [plan.clearing_date, total_losses.get(plan.pk)]
+        if resolve_crop_field(plan.crop, 'life_cycle', crop_index) != 'perennial':
+            endings.append(plan.recorded_harvest_end_date)
+        if not any(day is not None and last_planting <= day < boundary for day in endings):
+            return True
+    return False
+
+
 def _recorded_use(
     project: Project, kind: AreaKind, area_id: int, start: date, end: date | None = None,
 ) -> bool:
@@ -623,6 +657,8 @@ def _recorded_use(
     if any(day and start <= day and (end is None or day <= end) for storage in actuals.iterator()
            for actual in recorded_occurrence_dates(storage).values()
            for day in (actual.start_date, actual.end_date)):
+        return True
+    if _recorded_planting_may_continue(plans, project.pk, start):
         return True
 
     tasks = Q(planting_plan_id__in=plans.order_by().values('pk'))
