@@ -348,8 +348,9 @@ export function GraphicalIndividualPlantsPanel({
                       onChange={event => append.choose(group, event.target.checked ? candidates[0].plan : null)} />} />}
                   {'candidates' in group && candidates.length > 1 && (
                     <TextField select size="small" fullWidth disabled={saving} label={tr('appendExisting')}
-                      value={chosen?.plan ?? ''} onChange={event => append.choose(group, event.target.value ? Number(event.target.value) : null)}>
-                      <MenuItem value="">{tr('appendNew')}</MenuItem>
+                      value={chosen?.plan ?? 'new'}
+                      onChange={event => append.choose(group, event.target.value === 'new' ? null : Number(event.target.value))}>
+                      <MenuItem value="new">{tr('appendNew')}</MenuItem>
                       {candidates.map(item => <MenuItem key={item.plan} value={item.plan}>
                         {planLabel(item.plan)} · {number(item.positioned, 0)}/{number(item.total, 0)}
                       </MenuItem>)}
