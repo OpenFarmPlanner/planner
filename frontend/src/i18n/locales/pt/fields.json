@@ -267,6 +267,7 @@
     "cropLayout": {
       "title": "Disposição de «{{name}}»",
       "edit": "Editar a disposição de «{{name}}»",
+      "switchDirection": "Mudar a direção das linhas",
       "offsetAlong": "Distância no comprimento (m)",
       "offsetAcross": "Distância na largura (m)",
       "remove": "Remover posicionamento",

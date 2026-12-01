@@ -255,9 +255,15 @@ In Planting details (outside Edit graphic), clicking a placed crop layout (#1582
 selects its bed as before and opens the same kind of toolbar for the layout
 (`GraphicalCropLayoutToolbar`, `useCropLayoutEdit`): length, width and offsets
 in the bed with a live draft and row preview, Save, Cancel and *Remove
-placement*, which keeps the plan's area and rows; the server regenerates rows.
+placement*, which keeps the plan's area and rows. Rows run along the bed's
+length by default. Creation and editing can preview the across-width direction
+using the same row and in-row spacings. *Switch row direction* on the
+drawn rows opens the same draft with the other direction selected.
+The draft's direction is bed-relative,
+and the server regenerates and saves the rows on confirmation.
 The layout draft has the same local undo history (#1780): a whole drag or resize
-with the handles and each field's typed value are one step each, Ctrl/⌘+Z,
+with the handles, each field's typed value and each direction change are one
+step each. Ctrl/⌘+Z,
 Ctrl/⌘+Y or Ctrl/⌘+Shift+Z and the toolbar's Undo/Redo step through them, and
 Escape drops the values with their history.
 At low zoom, twelve or more genuine plants of one plan that would sit closer than

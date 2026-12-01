@@ -5,6 +5,8 @@ import {
   formatLocalizedNumber, formatLocalizedNumberForInput, getActiveFormattingLocale, parseLocalizedNumber,
 } from '../utils/numberLocalization';
 import { DraftHistoryButtons, GraphicalContextToolbar } from './GraphicalContextToolbar';
+import type { RowDirection } from '../planting-plans/plantLayouts';
+import { GraphicalRowDirectionField } from './GraphicalRowDirectionField';
 import { useFocusAfterMenu } from './useFocusAfterMenu';
 import {
   cropLayoutChanged, cropLayoutRows, type CropLayoutEdit, type CropLayoutValues,
@@ -53,6 +55,7 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   error: string | null;
   problem: string | null;
   onChange: (values: CropLayoutValues) => void;
+  onChangeDirection: (direction: RowDirection) => void;
   onSave: () => void;
   onRemove: () => void;
   onCancel: () => void;
@@ -62,7 +65,7 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   /** An input lost the focus: its typed value ends as one step. */
   onInputsBlur?: () => void;
 }>(function GraphicalCropLayoutToolbar({
-  edit, saving, error, problem, onChange, onSave, onRemove, onCancel, onEscape, history, onInputsBlur,
+  edit, saving, error, problem, onChange, onChangeDirection, onSave, onRemove, onCancel, onEscape, history, onInputsBlur,
 }, ref) {
   const { t } = useTranslation(['fields', 'hierarchy', 'plantingPlans', 'common']);
   const locale = getActiveFormattingLocale();
@@ -72,7 +75,7 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   const complete = Object.values(values).every(value => value !== null);
   const canSave = complete && !problem && !saving && cropLayoutChanged(edit);
   const rows = cropLayoutRows(edit);
-  const set = (name: keyof CropLayoutValues) => (value: number | null) => onChange({ ...values, [name]: value });
+  const set = (name: Exclude<keyof CropLayoutValues, 'direction'>) => (value: number | null) => onChange({ ...values, [name]: value });
   const number = (value: number, digits = 2) => formatLocalizedNumber(value, locale, { maximumFractionDigits: digits });
   return (
     <GraphicalContextToolbar ref={ref} label={t('fields:graphical.cropLayout.title', { name: edit.name })}
@@ -111,6 +114,8 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
           onChange={set('yM')} />
         <MetreField label={t('fields:graphical.cropLayout.offsetAcross')} value={values.xM} minimum="zero" wide
           onChange={set('xM')} />
+        {values.direction && <GraphicalRowDirectionField direction={values.direction} disabled={saving}
+          onChange={onChangeDirection} />}
         {rows && rows.rowCount > 0 && (
           <Typography variant="body2" role="status" data-testid="crop-layout-rows" sx={{ whiteSpace: 'nowrap' }}>
             {t('plantingPlans:placement.rowsPreview', {

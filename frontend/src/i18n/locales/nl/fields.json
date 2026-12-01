@@ -257,6 +257,7 @@
     "cropLayout": {
       "title": "Indeling van ‘{{name}}’",
       "edit": "Indeling van ‘{{name}}’ bewerken",
+      "switchDirection": "Rijrichting wijzigen",
       "offsetAlong": "Afstand in de lengte (m)",
       "offsetAcross": "Afstand in de breedte (m)",
       "remove": "Plaatsing verwijderen",

@@ -267,6 +267,7 @@
     "cropLayout": {
       "title": "Disposizione di «{{name}}»",
       "edit": "Modifica la disposizione di «{{name}}»",
+      "switchDirection": "Inverti la direzione delle file",
       "offsetAlong": "Distanza in lunghezza (m)",
       "offsetAcross": "Distanza in larghezza (m)",
       "remove": "Rimuovi posizionamento",

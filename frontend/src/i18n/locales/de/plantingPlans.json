@@ -677,6 +677,11 @@
     "label": "Anordnung im Beet",
     "area": "Fläche",
     "rows": "Reihen",
+    "direction": {
+      "label": "Reihenrichtung",
+      "alongLength": "Längs",
+      "acrossWidth": "Quer"
+    },
     "continueToPlacement": "Weiter zum Platzieren",
     "rowsPreview_one": "{{rows}} Reihe à {{length}} m · {{plants}} Pflanzen",
     "rowsPreview_other": "{{rows}} Reihen à {{length}} m · {{plants}} Pflanzen",

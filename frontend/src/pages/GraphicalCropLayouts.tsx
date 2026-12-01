@@ -4,7 +4,7 @@ import { Group, Line, Rect, Transformer } from 'react-konva';
 import { useTheme } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import type { PlantingPlan } from '../api/types';
-import { layoutRect, layoutRowSegments, type LayoutRect } from '../planting-plans/plantLayouts';
+import { layoutRect, layoutRowSegments, type LayoutRect, type RowDirection } from '../planting-plans/plantLayouts';
 import { rotateRectBetweenSizes, type GraphicalRotation } from './graphicalLayoutUtils';
 import { graphicalCropPhaseColor } from './graphicalDisplayStyle';
 import type { BedCultivationEntry } from './graphicalCultivation';
@@ -95,7 +95,7 @@ export function GraphicalCropLayouts({
   detailed: boolean;
   scale: number;
   /** The layout being edited and its unsaved rectangle in metres, if complete. */
-  selected?: { planId: number; rect: LayoutRect | null } | null;
+  selected?: { planId: number; rect: LayoutRect | null; direction?: RowDirection } | null;
   /** The bed's graphical object key; set only where layouts can be selected. */
   objectKey?: string;
   /** Lets the edited layout be dragged and resized on the canvas. */
@@ -117,7 +117,7 @@ export function GraphicalCropLayouts({
     const isSelected = selected?.planId === plan.id;
     const draft = isSelected && selected.rect;
     const layout = draft ? {
-      ...plan.layout, x_m: draft.x, y_m: draft.y, width_m: draft.width, length_m: draft.height,
+      ...plan.layout, direction: selected.direction, x_m: draft.x, y_m: draft.y, width_m: draft.width, length_m: draft.height,
     } : plan.layout;
     const region = toCanvas(layoutRect(layout));
     const rows = detailed && layout.kind === 'rows' && plan.layout_spacing

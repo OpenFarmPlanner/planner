@@ -39,7 +39,9 @@ export const GraphicalContextToolbar = forwardRef<HTMLElement, {
           display: { xs: 'none', md: 'block' }, '@media (max-height: 500px)': { display: 'none' },
         }}>{hint}</Typography>}
       </Box>
-      <Box sx={{ order: { xs: 3, sm: 2 }, flex: { xs: '1 1 100%', sm: '0 0 auto' }, minWidth: 0 }}>{children}</Box>
+      <Box sx={{ order: { xs: 3, sm: 2 }, flex: { xs: '1 1 100%', sm: '0 0 auto' }, minWidth: 0, maxWidth: '100%' }}>
+        {children}
+      </Box>
       {/* Actions wrap instead of overflowing when several do not fit beside the name. */}
       <Stack direction="row" spacing={1} useFlexGap
         sx={{ order: { xs: 2, sm: 3 }, ml: 'auto', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>

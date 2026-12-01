@@ -28,6 +28,11 @@ function objectAt(event: StagePressEvent): string | null {
   return event.target === event.target.getStage() ? null : event.target.getAttrs()[OBJECT_ATTR] ?? null;
 }
 
+function cropLayoutAt(event: StagePressEvent): number | undefined {
+  const id = event.target.getAttrs()['data-crop-layout-plan'];
+  return typeof id === 'number' ? id : undefined;
+}
+
 function eventPoint(event: MouseEvent | TouchEvent): Point | undefined {
   const pointer = 'touches' in event ? event.changedTouches?.[0] : event;
   return pointer && { x: pointer.clientX, y: pointer.clientY };
@@ -47,7 +52,7 @@ export function useGraphicalObjectInteraction(
   const [selection, setSelection] = useState<{ key: string; scope: number | null } | null>(null);
   const [hover, setHover] = useState<{ key: string; point: Point; mode: GraphicalDisplayMode; menuSequence: number } | null>(null);
   const { open: contextMenuOpen, openSequence: menuSequence } = useContextMenuOpenSnapshot();
-  const [menu, setMenu] = useState<{ point: Point; key: string; trigger?: HTMLElement; gesture?: Device } | null>(null);
+  const [menu, setMenu] = useState<{ point: Point; key: string; trigger?: HTMLElement; gesture?: Device; cropLayoutId?: number } | null>(null);
   const [device, setDevice] = useState<Device | null>(null);
   const press = useRef<{ key: string | null; point: Point } | null>(null);
   const pendingTap = useRef<{ timer: number; key: string | null } | null>(null);
@@ -82,21 +87,21 @@ export function useGraphicalObjectInteraction(
     if (!menuOnly) setSelection({ key, scope });
   };
 
-  const openMenu = (key: string, point: Point, trigger?: HTMLElement, gesture?: Device) => {
+  const openMenu = (key: string, point: Point, trigger?: HTMLElement, gesture?: Device, cropLayoutId?: number) => {
     setHover(null);
     setSelection(null);
-    setMenu({ key, point, trigger, gesture });
+    setMenu({ key, point, trigger, gesture, cropLayoutId });
     cancelPress();
   };
 
-  const begin = (key: string | null, point: Point, input: Device) => {
+  const begin = (key: string | null, point: Point, input: Device, cropLayoutId?: number) => {
     setDevice(input);
     setHover(null);
     press.current = { key, point };
     if (key && input === 'touch') {
       start(() => {
         recentLongPress.current = Date.now();
-        openMenu(key, point, undefined, 'touch');
+        openMenu(key, point, undefined, 'touch', cropLayoutId);
       });
     }
   };
@@ -155,7 +160,7 @@ export function useGraphicalObjectInteraction(
       return;
     }
     const point = eventPoint(event.evt);
-    if (point) begin(key, point, input);
+    if (point) begin(key, point, input, key ? cropLayoutAt(event) : undefined);
   };
 
   return {
@@ -203,7 +208,7 @@ export function useGraphicalObjectInteraction(
       event.evt.preventDefault();
       if (pointerType === 'touch' || (!pointerType && Date.now() - recentLongPress.current < 750)) return;
       setDevice('desktop');
-      openMenu(key, { x, y }, undefined, 'desktop');
+      openMenu(key, { x, y }, undefined, 'desktop', cropLayoutAt(event));
       return 'desktop' as const;
     },
     begin,
