@@ -139,7 +139,7 @@ export function GraphicalDisplayLegend({
             )}
             <Stack component="ul" spacing={0.5} sx={legendList}>
               {!geometryOnly && hasCropLayouts && <LegendItem marker={<Box sx={{ width: 20, height: 14,
-                border: '1px solid', borderColor: 'text.secondary', borderRadius: 0.5 }} />}>
+                border: timeRange ? '1px dashed' : '1px solid', borderColor: 'text.secondary', borderRadius: 0.5 }} />}>
                 {t(timeRange ? 'graphical.display.legendLayoutRange' : mode === 'areas' ? 'graphical.display.legendLayoutDetail'
                   : showTasks ? 'graphical.display.legendLayoutTasks' : 'graphical.display.legendLayoutCrop')}
               </LegendItem>}
