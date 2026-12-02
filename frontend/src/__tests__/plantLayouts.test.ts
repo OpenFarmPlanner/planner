@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import cases from '../../../tests/fixtures/plant_layouts.json';
 import { plantsInRows } from '../planting-plans/explicitRows';
-import { generateRows, layoutRowSegments, type RowDirection } from '../planting-plans/plantLayouts';
+import { generateRows, layoutRowPattern, layoutRowSegments, visibleLayoutPlantGrid, type RowDirection } from '../planting-plans/plantLayouts';
 
 describe('generated crop rows (shared fixture)', () => {
   it.each(cases.generateRows)('fits $width_m × $length_m m $direction like the backend', (item) => {
@@ -21,8 +21,9 @@ describe('generated crop rows (shared fixture)', () => {
 
 describe('row segments of a layout', () => {
   it('centres whole rows at their spacing along the bed length', () => {
-    const segments = layoutRowSegments({ x_m: '0.10', y_m: '1.00', width_m: '1.00', length_m: '1.00', direction: 'along_length' },
-      { in_row_m: 0.3, row_m: 0.25 });
+    const pattern = layoutRowPattern({ x_m: '0.10', y_m: '1.00', width_m: '1.00', length_m: '1.00', direction: 'along_length' },
+      { in_row_m: 0.3, row_m: 0.25 })!;
+    const segments = layoutRowSegments(pattern);
     // floor(1 / 0.25) = 4 rows; floor(1 / 0.3) = 3 plants occupying 0.9 m.
     expect(segments).toHaveLength(4);
     expect(segments[0].x1).toBeCloseTo(0.1 + 0.125, 9);
@@ -32,20 +33,89 @@ describe('row segments of a layout', () => {
   });
 
   it('runs across the width when asked and draws nothing that does not fit', () => {
-    const across = layoutRowSegments({ x_m: 0, y_m: 0, width_m: 1.2, length_m: 0.5, direction: 'across_width' },
-      { in_row_m: 0.4, row_m: 0.25 });
+    const pattern = layoutRowPattern({ x_m: 0, y_m: 0, width_m: 1.2, length_m: 0.5, direction: 'across_width' },
+      { in_row_m: 0.4, row_m: 0.25 })!;
+    const across = layoutRowSegments(pattern);
     expect(across.map(row => row.y1)).toEqual([0.125, 0.375]);
     expect(across[0].x2 - across[0].x1).toBeCloseTo(1.2, 9);
-    expect(layoutRowSegments({ x_m: 0, y_m: 0, width_m: 0.1, length_m: 0.1, margin_m: 0.2 },
-      { in_row_m: 0.3, row_m: 0.3 })).toEqual([]);
+    expect(layoutRowPattern({ x_m: 0, y_m: 0, width_m: 0.1, length_m: 0.1, margin_m: 0.2 },
+      { in_row_m: 0.3, row_m: 0.3 })).toBeNull();
   });
 
   it('only enumerates rows intersecting the visible part of a large layout', () => {
     const layout = { x_m: 1, y_m: 2, width_m: 10, length_m: 20 };
     const spacing = { in_row_m: 0.1, row_m: 0.2 };
     const visible = { x: 2.3, y: 3, width: 0.4, height: 5 };
-    const whole = layoutRowSegments(layout, spacing);
-    expect(layoutRowSegments(layout, spacing, visible)).toEqual(whole.slice(6, 9));
-    expect(layoutRowSegments(layout, spacing, { ...visible, y: 23 })).toEqual([]);
+    const pattern = layoutRowPattern(layout, spacing)!;
+    const whole = layoutRowSegments(pattern);
+    expect(layoutRowSegments(pattern, visible)).toEqual(whole.slice(6, 9));
+    expect(layoutRowSegments(pattern, { ...visible, y: 23 })).toEqual([]);
+  });
+});
+
+describe('planned plant centres', () => {
+  const layout = { x_m: 2, y_m: 3, width_m: 0.75, length_m: 20 };
+  const spacing = { in_row_m: 0.04, row_m: 0.25 };
+
+  it('fits exactly 1,500 centres with default half-spacing margins', () => {
+    const pattern = layoutRowPattern(layout, spacing)!;
+    const { rows, plants } = visibleLayoutPlantGrid(pattern);
+    expect(rows).toEqual({ first: 2.125, count: 3, spacing: 0.25 });
+    expect(plants.count).toBe(500);
+    expect(plants.first).toBeCloseTo(3.02, 12);
+    expect(plants.first + (plants.count - 1) * plants.spacing).toBeCloseTo(22.98, 12);
+    expect(rows.count * plants.count).toBe(1500);
+  });
+
+  it('keeps the same plant indices while panning and excludes offscreen rows and plants', () => {
+    const pattern = layoutRowPattern(layout, spacing)!;
+    const visible = { x: 2.2, y: 5.01, width: 0.19, height: 0.12 };
+    const grid = visibleLayoutPlantGrid(pattern, visible);
+    expect(grid.rows).toEqual({ first: 2.375, count: 1, spacing: 0.25 });
+    expect(grid.plants.count).toBe(3);
+    expect(grid.plants.first).toBeCloseTo(5.02, 12);
+    const panned = visibleLayoutPlantGrid(pattern, { ...visible, y: 5.05 });
+    expect(panned.plants.count).toBe(3);
+    expect(panned.plants.first).toBeCloseTo(grid.plants.first + grid.plants.spacing, 12);
+    expect(visibleLayoutPlantGrid(pattern, { ...visible, y: 25 }).plants.count).toBe(0);
+  });
+
+  it('moves the pattern with its footprint without changing its pitch or counts', () => {
+    const original = layoutRowPattern(layout, spacing)!;
+    const moved = layoutRowPattern({ ...layout, x_m: 2.2, y_m: 4.5 }, spacing)!;
+    expect(moved.rows).toEqual({ ...original.rows, first: 2.325 });
+    expect(moved.plants).toEqual({ ...original.plants, first: 4.52 });
+  });
+
+  it('includes exact edge-fitting centres for zero margin along the width', () => {
+    const pattern = layoutRowPattern({
+      x_m: 1, y_m: 2, width_m: 0.9, length_m: 0.5, direction: 'across_width', margin_m: 0,
+    }, { in_row_m: 0.3, row_m: 0.25 })!;
+    expect(pattern.alongLength).toBe(false);
+    expect(pattern.rows).toEqual({ first: 2, count: 3, spacing: 0.25 });
+    expect(pattern.plants).toEqual({ first: 1, count: 4, spacing: 0.3 });
+    expect(layoutRowSegments(pattern)[0]).toEqual({ x1: 1, x2: 1.9, y1: 2, y2: 2 });
+    const grid = visibleLayoutPlantGrid(pattern, { x: 1.9, y: 2.5, width: 0, height: 0 });
+    expect(grid.rows.count).toBe(1);
+    expect(grid.plants.count).toBe(1);
+  });
+
+  it('centres non-divisible extents and skips invalid or no-fit drafts', () => {
+    const pattern = layoutRowPattern({ ...layout, length_m: 0.68, margin_m: 0.11 },
+      { in_row_m: 0.2, row_m: 0.25 })!;
+    expect(pattern.rows).toEqual({ first: 2.125, count: 3, spacing: 0.25 });
+    expect(pattern.plants.count).toBe(3);
+    expect(pattern.plants.first).toBeCloseTo(3.14, 12);
+    expect(layoutRowPattern({ ...layout, width_m: 0 }, spacing)).toBeNull();
+    expect(layoutRowPattern({ ...layout, margin_m: 0.4 }, spacing)).toBeNull();
+    expect(layoutRowPattern(layout, { ...spacing, in_row_m: 0 })).toBeNull();
+  });
+
+  it('bounds viewport work for a large dense layout', () => {
+    const pattern = layoutRowPattern({ x_m: 0, y_m: 0, width_m: 100, length_m: 500 },
+      { in_row_m: 0.01, row_m: 0.01 })!;
+    expect(pattern.rows.count * pattern.plants.count).toBe(500_000_000);
+    const { rows, plants } = visibleLayoutPlantGrid(pattern, { x: 1, y: 480, width: 0.7, height: 1.1 });
+    expect(rows.count * plants.count).toBe(7700);
   });
 });

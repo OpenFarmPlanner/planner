@@ -466,6 +466,13 @@ After reload, verify the placement, plant count and row metres. Try Undo
 and Redo before reloading. On a phone and in fullscreen, the same spacing
 popover and dimension fields remain available.
 
+The demo’s **Karotten 1** has the 20 m pattern ready to inspect. In
+**Pflanzdetails**, zoom from the footprint through the row lines to the
+planned plant centres. Click a centre to select the whole pattern. Change a
+spacing in the popover, then cancel and verify the original pattern after
+reload. **Kulturen**, **Aufgaben** and the combined layer keep the simplified
+footprints.
+
 ### Measurements in two Graphic tabs
 
 Use an existing active local user and the exact configured local database name

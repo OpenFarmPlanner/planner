@@ -5,7 +5,7 @@ import type { CropLayoutPlacementPreview, CropLayoutSpacingInput, PlantLayout, P
 import { formatCropDisplayName } from '../crops/cropDisplay';
 import { proposeCropLayout } from '../planting-plans/cropLayoutPlacement';
 import { useTranslation } from '../i18n';
-import { generateRows, layoutRect, preferredRowDirection, type RowDirection } from '../planting-plans/plantLayouts';
+import { generateRows, layoutExceedsBed, layoutRect, preferredRowDirection, type RowDirection } from '../planting-plans/plantLayouts';
 import {
   emptyDraftHistory, recordDraftStep, redoDraftStep, undoDraftStep, type DraftHistory,
 } from './draftHistory';
@@ -54,9 +54,6 @@ export interface CropLayoutEdit {
   /** Undo and redo of the draft (#1780): one step per drag, resize or field's typed value. */
   history?: DraftHistory<CropLayoutValues>;
 }
-
-/** Rounding slack when a layout ends exactly at the bed edge, as on the server. */
-const TOLERANCE_M = 0.005;
 
 const sameValues = (a: CropLayoutValues, b: CropLayoutValues) => (
   a.xM === b.xM && a.yM === b.yM && a.widthM === b.widthM && a.lengthM === b.lengthM && a.direction === b.direction
@@ -241,7 +238,7 @@ export function useCropLayoutEdit(onPositionLocked?: (locationId: number) => Pro
     if (!edit) return null;
     const rect = cropLayoutRect(edit.values);
     if (!rect || rect.width <= 0 || rect.height <= 0) return null;
-    if (rect.x + rect.width > edit.bed.widthM + TOLERANCE_M || rect.y + rect.height > edit.bed.lengthM + TOLERANCE_M) {
+    if (layoutExceedsBed(rect, { width: edit.bed.widthM, height: edit.bed.lengthM })) {
       return t('fields:graphical.cropLayout.outside');
     }
     if (edit.values.direction && !cropLayoutSpacing(edit.values)) return t('plantingPlans:placement.needsSpacing');

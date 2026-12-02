@@ -73,7 +73,7 @@
         "overlap": "Aree sovrapposte",
         "shortGap": "Spazio insufficiente per i passaggi"
       },
-      "legendLayoutDetail": "Superficie della coltura posizionata. Ingrandisci per vedere le file.",
+      "legendLayoutDetail": "Superficie coltivata posizionata. Ingrandisci per vedere le file e i punti di impianto previsti.",
       "legendLayoutRange": "Superfici delle colture in momenti diversi del periodo.",
       "legendLayoutTasks": "Superficie della coltura posizionata con l’urgenza delle sue attività.",
       "legendLayoutCrop": "Superficie della coltura posizionata con il colore della coltura.",
