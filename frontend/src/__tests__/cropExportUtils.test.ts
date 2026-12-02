@@ -3,7 +3,7 @@ import { buildAllCropsExport, buildSingleCropExport, buildSingleCropFilename, sl
 import i18n from '../i18n';
 
 const de = i18n.getFixedT('de') as unknown as (key: string) => string;
-import type { Crop } from '../api/types';
+import type { Crop, CropTimingWindow } from '../api/types';
 import { buildCompanionItemsByCrop } from '../crops/companions';
 import { parseCropImportJson } from '../crops/importUtils';
 
@@ -50,6 +50,17 @@ describe('crop export mapping', () => {
     expect(portable).not.toHaveProperty('created_at');
     expect(portable).not.toHaveProperty('updated_at');
     expect(portable).not.toHaveProperty('supplier');
+  });
+
+  it('round-trips an annual harvest reference separately from harvest duration', () => {
+    const window: CropTimingWindow = {
+      kind: 'harvest', unit: 'iso_week', start_week: 50, end_week: 2,
+      start_month: null, start_decade: null, end_month: null, end_decade: null,
+    };
+    const exported = buildSingleCropExport({ ...crop, timing_windows: [window] });
+    expect(parseCropImportJson(JSON.stringify(exported)).entries[0]).toMatchObject({
+      harvest_duration_days: 30, timing_windows: [window],
+    });
   });
 
   it('round-trips the preferred supplier separately from all portable associations', () => {

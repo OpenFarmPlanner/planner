@@ -9,7 +9,7 @@ from django.test import SimpleTestCase, TestCase
 from rest_framework import status
 
 from crops.models import CropSpecies
-from farm.models import Crop, CropTimingWindow, EntityRevision, PlantingPlan, Season
+from farm.models import Crop, CropTimingWindow, EntityRevision, PlantingPlan, Season, Task
 from farm.services.crop_import.timing_windows import (
     ERROR_AMBIGUOUS_SLASH,
     ERROR_DAY_DATES,
@@ -28,6 +28,7 @@ from farm.services.timing_windows import (
     resolve_window,
     window_contains,
 )
+from farm.services.yield_calendar import build_yield_forecast
 from farm.tests.api_base import ProjectApiTestCase
 
 FIXTURE_PATH = Path(__file__).resolve().parents[3] / 'tests' / 'fixtures' / 'timing_windows.json'
@@ -332,7 +333,9 @@ class TimingWindowConstraintTest(TestCase):
             crop=self.crop, kind='planting', unit='decade',
             start_month=11, start_decade=1, end_month=2, end_decade=3,
         )
-        CropTimingWindow.objects.create(crop=self.crop, kind='planting', unit='iso_week', start_week=52, end_week=1)
+        CropTimingWindow.objects.create(
+            crop=self.crop, kind='harvest', unit='iso_week', start_week=52, end_week=1,
+        )
         self.assertEqual(self.crop.timing_windows.count(), 2)
 
     def test_decade_windows_need_exactly_their_fields_in_range(self):
@@ -349,8 +352,6 @@ class TimingWindowConstraintTest(TestCase):
 
     def test_unknown_kind_or_unit_is_rejected(self):
         self.assert_rejected(kind='sowing', unit='iso_week', start_week=1, end_week=2)
-        # Harvest windows were dropped: the harvest follows from planting and growth duration.
-        self.assert_rejected(kind='harvest', unit='iso_week', start_week=1, end_week=2)
         self.assert_rejected(unit='day', start_week=1, end_week=2)
 
 
@@ -397,6 +398,44 @@ class TimingWindowApiTest(ProjectApiTestCase):
         self.assertEqual(self.general.timing_windows.count(), 1)
         self.assertEqual(response.data['sowing_months'], [3, 4, 5])
 
+    def test_harvest_reference_inherits_by_kind_and_is_dormant_for_perennials(self):
+        sowing = api_window(start_month=3, start_decade='early', end_month=5, end_decade='late')
+        harvest = api_window(
+            kind='harvest', start_month=7, start_decade='early', end_month=9, end_decade='late',
+        )
+        response = self.put_windows(self.general, [sowing, harvest])
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data['sowing_months'], [3, 4, 5])
+        self.assertIsNone(self.general.growth_duration_days)
+        variety_url = f'{CROPS_URL}{self.variety.id}/'
+        row = self.client.get(variety_url).data
+        self.assertEqual(row['timing_windows'], [])
+        self.assertEqual(
+            row['effective_timing_windows'], [{**w, 'inherited': True} for w in (sowing, harvest)],
+        )
+
+        own = api_window(kind='harvest', unit='iso_week', start_week=50, end_week=4)
+        response = self.put_windows(self.variety, [own])
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data['effective_timing_windows'], [
+            {**sowing, 'inherited': True}, {**own, 'inherited': False},
+        ])
+        perennial = self.client.patch(variety_url, {
+            'life_cycle': 'perennial', 'standing_time_years': 5,
+            'annual_harvest_window': '06-20/08-10', 'first_harvest_delay_years': 2,
+        }, format='json')
+        self.assertEqual(perennial.status_code, 200, perennial.data)
+        self.assertEqual(perennial.data['timing_windows'], [own])
+        self.assertEqual(
+            perennial.data['effective_timing_windows'], [{**sowing, 'inherited': True}],
+        )
+        self.assertEqual(perennial.data['annual_harvest_window'], '06-20/08-10')
+        self.assertEqual(perennial.data['first_harvest_delay_years'], 2)
+
+        annual = self.client.patch(variety_url, {'life_cycle': 'annual'}, format='json')
+        self.assertEqual(annual.status_code, 200, annual.data)
+        self.assertIn({**own, 'inherited': False}, annual.data['effective_timing_windows'])
+
     def test_incomplete_mixed_or_out_of_range_windows_are_rejected(self):
         invalid = [
             api_window(start_month=3, start_decade='early', end_month=None, end_decade='late'),
@@ -441,12 +480,14 @@ class TimingWindowApiTest(ProjectApiTestCase):
         self.assertEqual(data['effective_timing_windows'], [])
 
     def test_windows_are_part_of_the_crop_history_and_restore(self):
-        self.put_windows(self.general, [api_window(start_month=3, start_decade='early', end_month=5, end_decade='late')])
+        sowing = api_window(start_month=3, start_decade='early', end_month=5, end_decade='late')
+        harvest = api_window(kind='harvest', unit='iso_week', start_week=50, end_week=2)
+        self.put_windows(self.general, [sowing, harvest])
         revision = EntityRevision.objects.filter(
             entity_type='crop', object_id=self.general.id,
         ).order_by('-id').first()
         self.assertIn('timing_windows', revision.changed_fields)
-        self.assertEqual(len(revision.snapshot['timing_windows']), 1)
+        self.assertEqual(revision.snapshot['timing_windows'], [sowing, harvest])
 
         self.put_windows(self.general, [])
         self.assertEqual(self.general.timing_windows.count(), 0)
@@ -454,7 +495,7 @@ class TimingWindowApiTest(ProjectApiTestCase):
             f'{CROPS_URL}{self.general.id}/restore/', {'history_id': revision.id}, format='json',
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
-        self.assertEqual(self.general.timing_windows.count(), 1)
+        self.assertEqual(response.data['timing_windows'], [sowing, harvest])
 
     def test_windows_never_count_as_a_library_divergence(self):
         self.general.is_modified_from_source = False
@@ -484,31 +525,36 @@ class TimingWindowImportTest(ProjectApiTestCase):
                 parse_timing_window_cell('direct_sowing', value),
             )
 
-    def test_a_window_in_the_harvest_duration_column_is_reported(self):
+    def test_the_legacy_harvest_duration_column_distinguishes_numbers_and_windows(self):
         rows = [
             {'name': 'Kürbis', 'harvest_duration_days_text': 'Juli bis September'},
             {'name': 'Zucchini', 'harvest_duration_days_text': 'laufend'},
             {'name': 'Bohne', 'harvest_duration_days': 21},
+            {'name': 'Lauch', 'harvest_duration_days': 10, 'harvest_windows': 'KW 50 bis 4'},
+            {'name': 'Salat', 'harvest_duration_days_text': 'Juli', 'harvest_windows': 'August'},
         ]
         preview = self.preview([dict(row) for row in rows]).data['results']
-        self.assertEqual(preview[0]['timing_window_issues'], [{
-            'field': 'harvest_duration_days',
-            'value': 'Juli bis September',
-            'code': 'timing_window_harvest_not_imported',
-            'message': preview[0]['timing_window_issues'][0]['message'],
-        }])
-        # Other text keeps the old behaviour: dropped without a message.
-        self.assertNotIn('timing_window_issues', preview[1])
-        self.assertNotIn('timing_window_issues', preview[2])
+        july_to_september = decade(7, 'early', 9, 'late', kind='harvest')
+        self.assertEqual(preview[0]['import_data']['timing_windows'], [july_to_september.as_dict()])
+        for result in preview:
+            self.assertNotIn('timing_window_issues', result)
 
         response = self.apply([dict(row) for row in rows])
-        self.assertEqual(response.data['created_count'], 3)
-        self.assertEqual(
-            [issue['code'] for issue in response.data['timing_window_issues']],
-            ['timing_window_harvest_not_imported'],
-        )
-        self.assertIsNone(Crop.objects.get(name='Kürbis').harvest_duration_days)
+        self.assertEqual(response.data['created_count'], len(rows))
+        pumpkin = Crop.objects.get(name='Kürbis')
+        self.assertIsNone(pumpkin.harvest_duration_days)
+        self.assertEqual(TimingWindow.from_model(pumpkin.timing_windows.get()), july_to_september)
+        self.assertFalse(Crop.objects.get(name='Zucchini').timing_windows.exists())
         self.assertEqual(Crop.objects.get(name='Bohne').harvest_duration_days, 21)
+        leek = Crop.objects.get(name='Lauch')
+        self.assertEqual(leek.harvest_duration_days, 10)
+        self.assertEqual(
+            TimingWindow.from_model(leek.timing_windows.get()), weeks(50, 4, 'harvest'),
+        )
+        self.assertEqual(
+            TimingWindow.from_model(Crop.objects.get(name='Salat').timing_windows.get()),
+            decade(8, 'early', 8, 'late', kind='harvest'),
+        )
 
     def preview(self, rows):
         return self.client.post(f'{CROPS_URL}import/preview/', rows, format='json')
@@ -567,12 +613,14 @@ class TimingWindowImportTest(ProjectApiTestCase):
             weeks(19, 22, kind='planting'),
             decade(7, 'mid', 7, 'mid', kind='planting'),
             weeks(44, 8, kind='planting'),
+            decade(7, 'early', 9, 'late', kind='harvest'),
+            weeks(50, 4, kind='harvest'),
         ]
         for language in LANGUAGES:
             with self.subTest(language=language):
                 Crop.objects.filter(name=f'Kohl {language}').delete()
                 row = {'name': f'Kohl {language}'}
-                for kind in ('pre_cultivation', 'direct_sowing', 'planting'):
+                for kind in ('pre_cultivation', 'direct_sowing', 'planting', 'harvest'):
                     row[f'{kind}_windows'] = format_windows(
                         [window for window in windows if window.kind == kind], language,
                     )
@@ -656,9 +704,91 @@ class TimingWindowPlanningHintTest(ProjectApiTestCase):
         self.assertEqual(self.findings_for('purchased_transplant', date(2026, 6, 1)), [])
 
     def test_the_harvest_start_is_never_checked(self):
-        self.add_windows(decade(3, 'early', 5, 'late'))
-        # 2026-05-01 + 60 days growth = harvest 2026-06-30, outside every window: no hint.
+        self.add_windows(
+            decade(3, 'early', 5, 'late'), decade(8, 'early', 9, 'late', kind='harvest'),
+        )
+        # 2026-05-01 + 60 days growth = 2026-06-30. Hints cover only sowing and transplanting.
         self.assertEqual(self.findings_for('direct_sowing', date(2026, 5, 1)), [])
+
+    def test_reference_only_leaves_exact_dates_unknown_until_the_plan_has_explicit_dates(self):
+        self.crop.growth_duration_days = None
+        self.crop.harvest_duration_days = None
+        self.crop.expected_yield = 2
+        self.crop.harvest_method = 'per_sqm'
+        self.add_windows(
+            decade(3, 'early', 5, 'late'), decade(7, 'early', 9, 'late', kind='harvest'),
+        )
+        endpoint = '/openfarmplanner/api/planting-plans/'
+        data = {
+            'crop': self.crop.pk, 'bed': self.bed.pk, 'season': self.season.pk,
+            'planting_date': '2026-04-15', 'cultivation_type': 'direct_sowing', 'area_usage_sqm': 2,
+        }
+        response = self.client.post(endpoint, data, format='json')
+        self.assertEqual(response.status_code, 201, response.data)
+        plan_id = response.data['id']
+        self.assertIsNone(response.data['harvest_date'])
+        self.assertIsNone(response.data['harvest_end_date'])
+        tasks = Task.objects.filter(planting_plan_id=plan_id, source_key__endswith=':harvest_start')
+        self.assertFalse(tasks.exists())
+        forecast = build_yield_forecast(self.project, 'de', iso_year=None, season=self.season)
+        self.assertEqual(forecast['weeks'], [])
+        self.assertEqual(len(forecast['incomplete_plans']), 1)
+
+        payload = {
+            'planned_harvest_start_date': '2026-07-12', 'planned_harvest_end_date': '2026-08-02',
+        }
+        response = self.client.patch(f'{endpoint}{plan_id}/', payload, format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.json()['harvest_date'], '2026-07-12')
+        self.assertEqual(response.json()['harvest_end_date'], '2026-08-02')
+        self.assertTrue(response.data['harvest_date_is_explicit'])
+        self.assertTrue(response.data['harvest_end_date_is_explicit'])
+        self.assertEqual(tasks.get().due_date, date(2026, 7, 12))
+        forecast = build_yield_forecast(self.project, 'de', iso_year=None, season=self.season)
+        self.assertTrue(forecast['weeks'])
+        self.assertEqual(forecast['incomplete_plans'], [])
+
+        response = self.client.patch(f'{endpoint}{plan_id}/', {
+            'actual_harvest_start_date': '2026-07-15',
+        }, format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+        response = self.client.patch(f'{endpoint}{plan_id}/', dict.fromkeys(payload), format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertIsNone(response.data['harvest_date'])
+        self.assertIsNone(response.data['harvest_end_date'])
+        self.assertEqual(response.json()['actual_harvest_start_date'], '2026-07-15')
+        self.assertEqual(tasks.get().status, 'cancelled')
+
+    def test_explicit_plan_dates_and_reset_do_not_change_duration_based_calculation(self):
+        self.crop.harvest_duration_days = 14
+        self.add_windows(decade(8, 'early', 10, 'late', kind='harvest'))
+        endpoint = '/openfarmplanner/api/planting-plans/'
+        response = self.client.post(endpoint, {
+            'crop': self.crop.pk, 'bed': self.bed.pk, 'season': self.season.pk,
+            'planting_date': '2026-05-01', 'cultivation_type': 'direct_sowing', 'area_usage_sqm': 2,
+            'planned_harvest_start_date': '2026-07-01',
+            'planned_harvest_end_date': '2026-07-15',
+        }, format='json')
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(response.json()['harvest_date'], '2026-07-01')
+        self.assertEqual(response.json()['harvest_end_date'], '2026-07-15')
+        url = f'{endpoint}{response.data["id"]}/'
+        for field, value, code in (
+            ('planned_harvest_start_date', '2026-04-30', 'planned_harvest_before_planting'),
+            ('planned_harvest_end_date', '2026-06-30', 'planned_harvest_wrong_order'),
+        ):
+            invalid = self.client.patch(url, {field: value}, format='json')
+            self.assertEqual(invalid.status_code, 400, invalid.data)
+            self.assertEqual(invalid.data['code'], code)
+            self.assertEqual(self.client.get(url).json()['harvest_date'], '2026-07-01')
+        reset = self.client.patch(url, {
+            'planned_harvest_start_date': None, 'planned_harvest_end_date': None,
+        }, format='json')
+        self.assertEqual(reset.status_code, 200, reset.data)
+        self.assertEqual(reset.json()['harvest_date'], '2026-06-30')
+        self.assertEqual(reset.json()['harvest_end_date'], '2026-07-14')
+        self.assertFalse(reset.data['harvest_date_is_explicit'])
+        self.assertFalse(reset.data['harvest_end_date_is_explicit'])
 
     def test_a_window_across_new_year_is_resolved_in_the_dates_year(self):
         self.add_windows(decade(11, 'early', 2, 'late', kind='direct_sowing'))

@@ -2090,15 +2090,18 @@
   "timingWindows": {
     "sectionTitle": "Períodos",
     "sectionHelp": "Os planos de cultivo assinalam datas fora destes períodos.",
+    "harvestReferenceHelp": "O período de colheita serve de referência para a cultura. Define as datas exatas no plano de cultivo.",
     "categoryHeadings": {
       "pre_cultivation": "Viveiro",
       "direct_sowing": "Sementeira direta",
-      "planting": "Transplantação"
+      "planting": "Transplantação",
+      "harvest": "Colheita"
     },
     "kinds": {
       "pre_cultivation": "Período de sementeira em viveiro",
       "direct_sowing": "Período de sementeira direta",
-      "planting": "Período de transplantação"
+      "planting": "Período de transplantação",
+      "harvest": "Período de colheita"
     },
     "addWindow": "Adicionar período",
     "removeWindow": "Remover período",
@@ -2136,8 +2139,7 @@
       "timing_window_ambiguous_slash": "«{{value}}» é ambíguo. Escreva «março a abril» para um período ou «março; abril» para dois.",
       "timing_window_day_dates": "As datas com dia não são suportadas. Utilize decêndios, por exemplo «meados de março», ou semanas de calendário, por exemplo «semana 11».",
       "timing_window_mixed_units": "Não misture meses e semanas de calendário num único período.",
-      "timing_window_invalid_week": "As semanas de calendário vão de 1 a 52.",
-      "timing_window_harvest_not_imported": "Os períodos de colheita não são importados. A colheita é calculada a partir da transplantação e da duração da cultura. Esta coluna espera a duração da colheita em dias."
+      "timing_window_invalid_week": "As semanas de calendário vão de 1 a 52."
     },
     "computedHarvest": "Colheita calculada"
   },

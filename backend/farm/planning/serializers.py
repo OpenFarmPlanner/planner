@@ -96,7 +96,9 @@ ROWS_NOT_FOR_INDIVIDUAL_PLANTS = (
 )
 BED_ALLOCATION_FIELDS = (
     'bed', 'crop', 'planting_date', 'clearing_date', 'cultivation_type', 'area_usage_sqm',
+    'harvest_date', 'harvest_end_date',
 )
+PLANNED_HARVEST_DATE_FIELDS = ('harvest_date', 'harvest_end_date')
 RECORDED_BED_START_FIELDS = ('actual_sowing_date', 'actual_transplanting_date')
 # Graphical layouts (#1582): stable codes for the frontend's localized messages.
 LAYOUT_ERRORS = {
@@ -122,6 +124,10 @@ LAYOUT_ERRORS = {
 class LayoutRejected(APIException):
     """A crop layout that cannot be saved, as the ``{code, detail}`` envelope (#1582)."""
 
+    status_code = 400
+
+
+class PlannedHarvestDateInvalid(APIException):
     status_code = 400
 
 
@@ -274,6 +280,14 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
     )
     harvest_date = serializers.SerializerMethodField(read_only=True)
     harvest_end_date = serializers.SerializerMethodField(read_only=True)
+    planned_harvest_start_date = serializers.DateField(
+        source='harvest_date', required=False, allow_null=True, write_only=True,
+        help_text='Explicit harvest start for a non-perennial plan. Null restores calculation.',
+    )
+    planned_harvest_end_date = serializers.DateField(
+        source='harvest_end_date', required=False, allow_null=True, write_only=True,
+        help_text='Explicit harvest end for a non-perennial plan. Null restores calculation.',
+    )
     seasonal_harvest = serializers.SerializerMethodField(
         help_text='Selected-season periods and recorded dates for a recurring perennial harvest.',
     )
@@ -715,6 +729,7 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         self._validate_planting_date_within_season(attrs)
         self._validate_growing_area_available(attrs)
         self._resolve_clearing_date(attrs)
+        self._apply_planned_harvest_dates(attrs)
         self._apply_planned_propagation_dates(attrs)
         self._apply_area_input_conversion(attrs)
         self._apply_layout(attrs)
@@ -814,7 +829,9 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         current = self.instance
         data = self.validated_data
         proposed = copy(current) if current else PlantingPlan(project=project)
-        for field in (*BED_ALLOCATION_FIELDS, *RECORDED_BED_START_FIELDS, 'layout'):
+        explicit_fields = tuple(f'{field}_is_explicit' for field in PLANNED_HARVEST_DATE_FIELDS)
+        proposed_fields = (*BED_ALLOCATION_FIELDS, *RECORDED_BED_START_FIELDS, *explicit_fields)
+        for field in (*proposed_fields, 'layout'):
             if field in data:
                 setattr(proposed, field, data[field])
         has_allocation = proposed.layout or proposed.area_usage_sqm
@@ -829,7 +846,7 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
             self._lock_layout_allocation_inputs(project, proposed)
         if not planned_changed and same_bed_occupancy_start(current, proposed):
             return
-        self._refresh_layout_harvest_dates(current, proposed)
+        self._refresh_layout_harvest_dates(current, proposed, data)
         if locked_bed is None:
             locked_bed = Bed.objects.select_for_update().get(pk=proposed.bed_id)
         if proposed.layout:
@@ -851,13 +868,18 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
             self.instance.crop = crop
 
     @staticmethod
-    def _refresh_layout_harvest_dates(current: PlantingPlan | None, proposed: PlantingPlan) -> None:
+    def _refresh_layout_harvest_dates(
+        current: PlantingPlan | None, proposed: PlantingPlan, data: dict[str, Any],
+    ) -> None:
         if current:
             crop_changed = proposed.crop_id != current.crop_id
             if not crop_changed and proposed.planting_date == current.planting_date:
                 return
             if crop_changed:
-                proposed.harvest_date_is_explicit = proposed.harvest_end_date_is_explicit = False
+                for field in PLANNED_HARVEST_DATE_FIELDS:
+                    flag = f'{field}_is_explicit'
+                    if flag not in data:
+                        setattr(proposed, flag, False)
         proposed.recalculate_harvest_dates()
 
     @staticmethod
@@ -957,14 +979,53 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         if plan_cultivation_type(plan, self._general_crop_index(plan)) != 'pre_cultivation':
             attrs.update(dict.fromkeys(fields))
 
+    def _apply_planned_harvest_dates(self, attrs: dict[str, Any]) -> None:
+        requested = attrs.keys() & PLANNED_HARVEST_DATE_FIELDS
+        if not requested:
+            return
+        current = self.instance
+        proposed = copy(current) if current else PlantingPlan()
+        for field in ('crop', 'planting_date'):
+            if field in attrs:
+                setattr(proposed, field, attrs[field])
+        if proposed.crop is None or proposed.planting_date is None:
+            raise serializers.ValidationError(
+                {'planned_harvest_start_date': 'A crop and planting date are required.'},
+            )
+        if resolve_crop_field(proposed.crop, 'life_cycle') == 'perennial':
+            raise serializers.ValidationError(
+                {'planned_harvest_start_date': 'Use the seasonal dates for perennial harvests.'},
+            )
+        self._refresh_layout_harvest_dates(current, proposed, {})
+        dates = dict(zip(
+            PLANNED_HARVEST_DATE_FIELDS, proposed.planned_harvest_dates(), strict=True,
+        ))
+        automatic = dict(zip(
+            PLANNED_HARVEST_DATE_FIELDS, proposed.calculate_effective_harvest_dates(), strict=True,
+        ))
+        for field in requested:
+            value = attrs[field]
+            attrs[f'{field}_is_explicit'] = value is not None
+            attrs[field] = dates[field] = value if value is not None else automatic[field]
+        start, end = (dates[field] for field in PLANNED_HARVEST_DATE_FIELDS)
+        if start is not None and start < proposed.planting_date:
+            raise PlannedHarvestDateInvalid({
+                'code': 'planned_harvest_before_planting',
+                'detail': 'Harvest cannot start before planting.',
+            })
+        if end is not None and (start is None or end < start):
+            raise PlannedHarvestDateInvalid({
+                'code': 'planned_harvest_wrong_order',
+                'detail': 'Enter the harvest start before the harvest end.',
+            })
+
     def update(self, instance: PlantingPlan, validated_data: dict[str, Any]) -> PlantingPlan:
         if not self.is_actual_date_update(validated_data):
             cultivation = validated_data.get('cultivation_type', instance.cultivation_type)
             crop_changed = 'crop' in validated_data and validated_data['crop'] != instance.crop
             if crop_changed:
-                validated_data.update(
-                    harvest_date_is_explicit=False, harvest_end_date_is_explicit=False,
-                )
+                for field in PLANNED_HARVEST_DATE_FIELDS:
+                    validated_data.setdefault(f'{field}_is_explicit', False)
             if crop_changed or cultivation != instance.cultivation_type:
                 # Only retain applicable dates explicitly supplied with this change.
                 validated_data.setdefault('planned_propagation_start_date', None)
@@ -977,9 +1038,10 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
 
     def _moves_plan(self, attrs) -> bool:
         """Whether this write changes the plan's crop, bed or dates."""
+        relevant_fields = ('crop', 'bed', 'planting_date', 'clearing_date', *PLANNED_HARVEST_DATE_FIELDS)
         return any(
             name in attrs and attrs[name] != getattr(self.instance, name)
-            for name in ('crop', 'bed', 'planting_date', 'clearing_date')
+            for name in relevant_fields
         )
 
     def _apply_rotation_acceptance(self, attrs) -> None:

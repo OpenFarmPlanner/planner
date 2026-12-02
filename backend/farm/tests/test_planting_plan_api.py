@@ -1318,6 +1318,14 @@ def test_crop_layouts_respect_space_and_time_alongside_unlocated_plans():
     assert bad_date.status_code == 400, bad_date.content
     assert bad_date.json()['code'] == 'layout_overlapping_footprint'
 
+    first_url = f"{url}{first.json()['id']}/"
+    extended = client.patch(first_url, {'planned_harvest_end_date': '2026-04-11'}, format='json')
+    assert extended.status_code == 400, extended.content
+    assert extended.json()['code'] == 'layout_overlapping_footprint'
+    stored = client.get(first_url).json()
+    assert stored['harvest_end_date'] == '2026-04-10'
+    assert not stored['harvest_end_date_is_explicit']
+
     # Unlocated allocations constrain area without acquiring exclusive geometry.
     ordinary = {**first_plan, 'planting_date': '2026-04-11', 'layout': None}
     overbooked = client.post(url, {**ordinary, 'area_usage_sqm': '3.00'}, format='json')

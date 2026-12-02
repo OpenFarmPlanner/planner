@@ -17,11 +17,13 @@ const decade = (kind: CropTimingWindow['kind'], fields: Partial<CropTimingWindow
   ...fields,
 });
 
-function Harness({ initial, errors = {} }: { initial: CropTimingWindow[]; errors?: Record<string, string> }) {
+function Harness({ initial, errors = {}, isPerennial }: {
+  initial: CropTimingWindow[]; errors?: Record<string, string>; isPerennial?: boolean;
+}) {
   const [windows, setWindows] = useState(initial);
   return (
     <>
-      <TimingWindowsSection windows={windows} errors={errors} onChange={setWindows} t={t} />
+      <TimingWindowsSection windows={windows} errors={errors} onChange={setWindows} t={t} isPerennial={isPerennial} />
       <output data-testid="windows">{JSON.stringify(windows)}</output>
     </>
   );
@@ -31,19 +33,25 @@ const currentWindows = (): CropTimingWindow[] => JSON.parse(screen.getByTestId('
 const group = (name: string): HTMLElement => screen.getByRole('group', { name });
 
 describe('TimingWindowsSection', () => {
-  it('shows the three kinds in order, each with an add button, and no harvest group', () => {
+  it('shows four kinds in order, each with an add button for a non-perennial crop', () => {
     render(<Harness initial={[]} />);
     const groups = screen.getAllByRole('group');
     expect(groups.map((element) => element.getAttribute('aria-label')))
-      .toEqual(['Anzuchtzeitraum', 'Direktsaatzeitraum', 'Pflanzzeitraum']);
+      .toEqual(['Anzuchtzeitraum', 'Direktsaatzeitraum', 'Pflanzzeitraum', 'Erntefenster']);
     expect(groups.map((element) => element.textContent?.split('Zeitraum hinzufügen')[0]))
-      .toEqual(['Anzucht', 'Direktsaat', 'Pflanzung']);
+      .toEqual(['Anzucht', 'Direktsaat', 'Pflanzung', 'Ernte']);
+    expect(screen.getAllByRole('button', { name: 'Zeitraum hinzufügen' })).toHaveLength(4);
+  });
+
+  it('hides the harvest reference editor for perennial crops', () => {
+    render(<Harness initial={[]} isPerennial />);
+    expect(screen.queryByRole('group', { name: 'Erntefenster' })).toBeNull();
     expect(screen.getAllByRole('button', { name: 'Zeitraum hinzufügen' })).toHaveLength(3);
   });
 
   it('explains the section with a focusable info icon instead of a paragraph', () => {
     render(<Harness initial={[]} />);
-    const help = 'Die Anbauplanung weist auf Termine außerhalb dieser Zeiträume hin.';
+    const help = t('timingWindows.harvestReferenceHelp');
     const icon = screen.getByRole('img', { name: help });
     expect(icon).toHaveAttribute('tabindex', '0');
     expect(screen.getByRole('heading', { name: 'Zeiträume' })).toBeInTheDocument();

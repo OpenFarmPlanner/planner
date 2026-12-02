@@ -2091,15 +2091,18 @@
   "timingWindows": {
     "sectionTitle": "Periodos",
     "sectionHelp": "Los planes de cultivo señalan las fechas fuera de estos periodos.",
+    "harvestReferenceHelp": "El periodo de cosecha orienta sobre el cultivo. Fija las fechas exactas en el plan de cultivo.",
     "categoryHeadings": {
       "pre_cultivation": "Semillero",
       "direct_sowing": "Siembra directa",
-      "planting": "Trasplante"
+      "planting": "Trasplante",
+      "harvest": "Cosecha"
     },
     "kinds": {
       "pre_cultivation": "Periodo de siembra en semillero",
       "direct_sowing": "Periodo de siembra directa",
-      "planting": "Periodo de trasplante"
+      "planting": "Periodo de trasplante",
+      "harvest": "Periodo de cosecha"
     },
     "addWindow": "Añadir periodo",
     "removeWindow": "Quitar periodo",
@@ -2137,8 +2140,7 @@
       "timing_window_ambiguous_slash": "«{{value}}» es ambiguo. Escribe «marzo a abril» para un periodo y «marzo; abril» para dos.",
       "timing_window_day_dates": "No se admiten fechas concretas. Usa decenas del mes (por ejemplo «mediados de marzo») o semanas (por ejemplo «semana 11»).",
       "timing_window_mixed_units": "No mezcles meses y semanas en un mismo periodo.",
-      "timing_window_invalid_week": "Las semanas van de 1 a 52.",
-      "timing_window_harvest_not_imported": "Los periodos de cosecha no se importan. La cosecha resulta del trasplante y de la duración del cultivo. Esta columna espera la duración de la cosecha en días."
+      "timing_window_invalid_week": "Las semanas van de 1 a 52."
     },
     "computedHarvest": "Cosecha (calculada)"
   },

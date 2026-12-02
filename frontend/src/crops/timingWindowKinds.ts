@@ -1,5 +1,6 @@
 import type { Crop, CropTimingWindow, TimingWindowKind } from '../api/types';
 import { TIMING_WINDOW_KINDS, windowsOfKind } from './timingWindows';
+import { getEffectiveCropValue } from './varietyValueSource';
 
 export interface KindWindows {
   kind: TimingWindowKind;
@@ -11,7 +12,9 @@ export interface KindWindows {
 export function collectKinds(crop: Crop): KindWindows[] {
   const effective = crop.effective_timing_windows
     ?? (crop.timing_windows ?? []).map((window) => ({ ...window, inherited: false }));
+  const isPerennial = getEffectiveCropValue(crop, 'life_cycle') === 'perennial';
   return TIMING_WINDOW_KINDS
+    .filter(kind => kind !== 'harvest' || !isPerennial)
     .map((kind) => {
       const windows = windowsOfKind(effective, kind);
       return { kind, windows, inherited: windows.length > 0 && windows.every((window) => window.inherited) };

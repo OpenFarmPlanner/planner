@@ -1,4 +1,4 @@
-"""Serializers for a crop's timing windows (Anzucht, Direktsaat, Pflanzung)."""
+"""Serializers for a crop's timing windows."""
 
 from typing import Any
 
@@ -40,8 +40,8 @@ class TimingWindowSerializer(serializers.Serializer):
     kind = serializers.ChoiceField(
         choices=TIMING_WINDOW_KINDS,
         help_text=(
-            'pre_cultivation (Anzucht), direct_sowing or planting. There is no harvest kind: '
-            'the harvest follows from the planting date and the growth duration.'
+            'pre_cultivation (Anzucht), direct_sowing, planting or harvest. '
+            'Harvest windows describe a general reference for non-perennial crops.'
         ),
     )
     unit = serializers.ChoiceField(

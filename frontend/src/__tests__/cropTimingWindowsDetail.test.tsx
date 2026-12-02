@@ -54,6 +54,24 @@ describe('CropTimingWindowsDetail', () => {
     expect(within(lane).getByText('Ernte (berechnet)')).toBeInTheDocument();
   });
 
+  it('uses the entered harvest reference lane even when durations can calculate a range', () => {
+    const crop: Crop = {
+      name: 'Synthetic annual', life_cycle: 'annual', growth_duration_days: 60, harvest_duration_days: 15,
+      effective_timing_windows: [
+        window({ kind: 'direct_sowing', unit: 'decade', start_month: 3, start_decade: 'early', end_month: 5, end_decade: 'late' }),
+        window({ kind: 'harvest', unit: 'decade', start_month: 7, start_decade: 'early', end_month: 9, end_decade: 'late', inherited: true }),
+      ],
+    };
+    const { rerender } = render(<CropTimingWindowsDetail crop={crop} isVarietyView={false} />);
+    expect(screen.getByText('Juli bis September')).toBeVisible();
+    const lane = screen.getByTestId('timing-window-lane-harvest');
+    expect(within(lane).getByText('Erntefenster')).toBeVisible();
+    expect(screen.queryByTestId('timing-window-lane-computed-harvest')).toBeNull();
+
+    rerender(<CropTimingWindowsDetail crop={{ ...crop, life_cycle: 'perennial' }} isVarietyView={false} />);
+    expect(screen.queryByTestId('timing-window-lane-harvest')).toBeNull();
+  });
+
   it('says so when the crop has no windows', () => {
     render(<CropTimingWindowsDetail crop={{ id: 2, name: 'Kresse' } as Crop} isVarietyView={false} />);
     expect(screen.queryByRole('img')).toBeNull();

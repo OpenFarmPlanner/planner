@@ -25,6 +25,7 @@ from farm.services.crop_companions import (
 )
 from farm.services.crop_inheritance import CROP_SPECIES_INVARIANT_FIELDS, lock_crop_project
 from farm.services.timing_windows import (
+    KIND_HARVEST,
     TIMING_WINDOW_KINDS,
     TimingWindow,
     load_timing_window_index,
@@ -43,10 +44,8 @@ from .supplier_associations import (
     supplier_association_diff,
 )
 from .timing_windows import (
-    ERROR_HARVEST_NOT_IMPORTED,
     PARSE_ERROR_MESSAGES,
     TimingWindowParseError,
-    is_timing_window_text,
     parse_timing_window_cell,
 )
 
@@ -62,25 +61,8 @@ def _pop_companions(crop_data: dict) -> dict[str, Any]:
 # One text column per window kind ("Anfang März bis Ende April; KW 30").
 TIMING_WINDOW_COLUMNS: dict[str, str] = {f'{kind}_windows': kind for kind in TIMING_WINDOW_KINDS}
 
-# The sheet's text in the harvest-duration column when it is no number. The
-# spreadsheet reader sends it under this key only, so the row still imports.
+# Text in the legacy harvest-duration column, sent separately from numeric days.
 HARVEST_DURATION_TEXT_KEY = 'harvest_duration_days_text'
-
-
-def _harvest_duration_text_issue(crop_data: dict) -> dict[str, Any] | None:
-    """An issue when the harvest-duration column holds a window instead of days.
-
-    Other text there is dropped without a message, as before.
-    """
-    text = crop_data.pop(HARVEST_DURATION_TEXT_KEY, None)
-    if text is None or not is_timing_window_text(text):
-        return None
-    return {
-        'field': 'harvest_duration_days',
-        'value': str(text).strip(),
-        'code': ERROR_HARVEST_NOT_IMPORTED,
-        'message': PARSE_ERROR_MESSAGES[ERROR_HARVEST_NOT_IMPORTED],
-    }
 
 
 def _own_windows(crop: Crop | None) -> list[TimingWindow]:
@@ -99,8 +81,8 @@ def apply_timing_window_cells(crop_data: dict, existing_crop: Crop | None) -> li
     """
     cells = {key: crop_data.pop(key) for key in TIMING_WINDOW_COLUMNS if key in crop_data}
     parsed: dict[str, list[TimingWindow]] = {}
-    harvest_issue = _harvest_duration_text_issue(crop_data)
-    issues: list[dict[str, Any]] = [harvest_issue] if harvest_issue else []
+    legacy_harvest = crop_data.pop(HARVEST_DURATION_TEXT_KEY, None)
+    issues: list[dict[str, Any]] = []
     for column, value in cells.items():
         if value is None or not str(value).strip():
             continue
@@ -115,6 +97,15 @@ def apply_timing_window_cells(crop_data: dict, existing_crop: Crop | None) -> li
                 'code': error.code,
                 'message': PARSE_ERROR_MESSAGES[error.code],
             })
+    if legacy_harvest and KIND_HARVEST not in parsed:
+        # Older workbooks used the duration column for both numbers and
+        # printed periods. Only a valid period becomes a reference window.
+        try:
+            windows = parse_timing_window_cell(KIND_HARVEST, legacy_harvest)
+            if windows:
+                parsed[KIND_HARVEST] = windows
+        except TimingWindowParseError:
+            pass
     if parsed:
         if 'timing_windows' in crop_data:
             base = [TimingWindow.from_dict(window) for window in crop_data['timing_windows'] or []]

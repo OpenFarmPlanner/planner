@@ -2091,15 +2091,18 @@
   "timingWindows": {
     "sectionTitle": "Périodes",
     "sectionHelp": "Les plans de culture signalent les dates en dehors de ces périodes.",
+    "harvestReferenceHelp": "La fenêtre de récolte donne un repère pour la culture. Indiquez les dates exactes dans le plan de culture.",
     "categoryHeadings": {
       "pre_cultivation": "Pépinière",
       "direct_sowing": "Semis direct",
-      "planting": "Plantation"
+      "planting": "Plantation",
+      "harvest": "Récolte"
     },
     "kinds": {
       "pre_cultivation": "Période de semis en pépinière",
       "direct_sowing": "Période de semis direct",
-      "planting": "Période de plantation"
+      "planting": "Période de plantation",
+      "harvest": "Fenêtre de récolte"
     },
     "addWindow": "Ajouter une période",
     "removeWindow": "Supprimer la période",
@@ -2137,8 +2140,7 @@
       "timing_window_ambiguous_slash": "« {{value}} » est ambigu. Écrivez « mars à avril » pour une période, « mars; avril » pour deux.",
       "timing_window_day_dates": "Les dates précises ne sont pas prises en charge. Utilisez des décades (par exemple « mi-mars ») ou des semaines (par exemple « semaine 11 »).",
       "timing_window_mixed_units": "Ne mélangez pas les mois et les semaines dans une même période.",
-      "timing_window_invalid_week": "Les semaines vont de 1 à 52.",
-      "timing_window_harvest_not_imported": "Les périodes de récolte ne sont pas importées. La récolte découle de la plantation et de la durée de culture. Cette colonne attend la durée de récolte en jours."
+      "timing_window_invalid_week": "Les semaines vont de 1 à 52."
     },
     "computedHarvest": "Récolte (calculée)"
   },

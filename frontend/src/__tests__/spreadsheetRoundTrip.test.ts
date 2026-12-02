@@ -79,6 +79,25 @@ describe('crop spreadsheet export → import round trip', () => {
     SUPPORTED_LANGUAGES.map(({ code: importLanguage }) => [exportLanguage, importLanguage] as const));
 
   it.each(SUPPORTED_LANGUAGES.flatMap(({ code }) => (['csv', 'xlsx', 'ods'] as const)
+    .map(format => [code, format] as const)))('reads a harvest window alongside numeric days in %s %s', async (language, format) => {
+    const exportT = i18n.getFixedT(language, 'crops');
+    const windows = [
+      { ...emptyTimingWindow('harvest', 'decade'), start_month: 7, start_decade: 'early', end_month: 9, end_decade: 'late' },
+      { ...emptyTimingWindow('harvest', 'iso_week'), start_week: 50, end_week: 2 },
+    ] as CropTimingWindow[];
+    const sheet = buildSheetData([{ name: 'Synthetic annual', harvest_duration_days: 14, timing_windows: windows }], exportT);
+    const data = buildSpreadsheetFile(sheet, format);
+    await i18n.changeLanguage(language === 'de' ? 'pt' : 'de');
+
+    const result = await parseSpreadsheetFile(new File([data as BlobPart], `crops.${format}`));
+
+    expect(result.warnings).toEqual([]);
+    expect(result.entries[0]).toMatchObject({
+      harvest_duration_days: 14, harvest_windows: formatTimingWindows(windows, exportT),
+    });
+  });
+
+  it.each(SUPPORTED_LANGUAGES.flatMap(({ code }) => (['csv', 'xlsx', 'ods'] as const)
     .map(format => [code, format] as const)))('reads supplier associations exported in %s from %s', async (language, format) => {
     const exportT = i18n.getFixedT(language, 'crops');
     const preferred = 'Saatgut, Nord; "Bio"';
@@ -330,12 +349,13 @@ describe('crop spreadsheet export → import round trip', () => {
       { ...emptyTimingWindow('direct_sowing', 'decade'), start_month: 4, start_decade: 'early', end_month: 4, end_decade: 'late' },
       { ...emptyTimingWindow('planting', 'iso_week'), start_week: 19, end_week: 21 },
       { ...emptyTimingWindow('planting', 'iso_week'), start_week: 50, end_week: 2 },
+      { ...emptyTimingWindow('harvest', 'decade'), start_month: 7, start_decade: 'early', end_month: 9, end_decade: 'late' },
     ],
   } as unknown as Crop;
 
   // The window columns hold the canonical text in the export's language.
   const windowCells = (t: ReturnType<typeof i18n.getFixedT>): Record<string, string> => Object.fromEntries(
-    (['pre_cultivation', 'direct_sowing', 'planting'] as const).map((kind) => [
+    (['pre_cultivation', 'direct_sowing', 'planting', 'harvest'] as const).map((kind) => [
       `${kind}_windows`,
       formatTimingWindows((FULL_CROP.timing_windows ?? []).filter((window) => window.kind === kind), t),
     ]),

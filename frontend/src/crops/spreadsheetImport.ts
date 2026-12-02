@@ -141,7 +141,7 @@ export const parseSpreadsheetFile = async (file: File): Promise<SpreadsheetParse
         entry[key] = parsed;
       } else if (key === HARVEST_DURATION_KEY && typeof raw === 'string' && raw.trim()) {
         // Text in the harvest-duration column ("Juli bis September") is no number;
-        // the backend import tells a harvest window from other text.
+        // the backend can import it as a general harvest window.
         entry[HARVEST_DURATION_TEXT_KEY] = raw.trim();
       } else if (colDef.type === 'number' && typeof raw === 'string' && raw.trim()) {
         numberCellWarnings.push(i18n.t('crops:import.numberCellIgnored', {

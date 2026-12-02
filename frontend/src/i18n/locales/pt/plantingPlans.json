@@ -610,6 +610,15 @@
     "saveFailed": "Não foi possível guardar o período de colheita.",
     "unsaved": "Tem alterações por guardar no período de colheita."
   },
+  "plannedHarvest": {
+    "title": "Datas de colheita planeadas",
+    "edit": "Editar datas de colheita",
+    "automatic": "Os campos vazios são calculados a partir das durações da cultura.",
+    "invalidStart": "A colheita não pode começar antes da data de plantação.",
+    "invalidEnd": "Indica um início de colheita anterior ou igual ao fim.",
+    "saveFailed": "Não foi possível guardar as datas de colheita planeadas.",
+    "unsaved": "Tens datas de colheita por guardar."
+  },
   "perennial": {
     "title": "Cultura perene",
     "productiveLifespan": "Vida útil da cultura",

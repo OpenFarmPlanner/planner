@@ -317,8 +317,7 @@ export interface Crop {
 export type CropColorResetEntry = { id: number; updated_at: string };
 
 /** The four kinds of crop timing windows, in display order. */
-/** No harvest kind: the harvest follows from planting date and growth duration. */
-export type TimingWindowKind = 'pre_cultivation' | 'direct_sowing' | 'planting';
+export type TimingWindowKind = 'pre_cultivation' | 'direct_sowing' | 'planting' | 'harvest';
 /** `decade`: month plus third of the month; `iso_week`: ISO calendar weeks 1-52. */
 export type TimingWindowUnit = 'decade' | 'iso_week';
 export type TimingWindowDecade = 'early' | 'mid' | 'late';
@@ -1716,10 +1715,14 @@ export interface PlantingPlan extends PlantingPlanActualDates {
   suggested_clearing_date?: string | null;
   planned_propagation_start_date?: string | null;
   planned_sowing_date?: string | null;
-  // Read-only, computed.
+  /** Resolved dates, including explicitly planned overrides. */
   harvest_date?: string | null;
-  // Read-only, computed.
   harvest_end_date?: string | null;
+  harvest_date_is_explicit?: boolean;
+  harvest_end_date_is_explicit?: boolean;
+  /** Write-only. Null restores the duration-based calculation. */
+  planned_harvest_start_date?: string | null;
+  planned_harvest_end_date?: string | null;
   /** Season-clipped perennial harvest, with an empty list before eligibility. */
   seasonal_harvest?: PlantingPlanSeasonalHarvest | null;
   harvest_actual_occurrences?: HarvestActualOccurrence[] | null;

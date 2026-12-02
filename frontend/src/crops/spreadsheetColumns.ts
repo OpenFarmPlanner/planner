@@ -339,6 +339,12 @@ export const CROP_COLUMNS: SpreadsheetColumnDef[] = [
     type: 'timingWindows',
   },
   {
+    key: 'harvest_windows',
+    headerKey: 'timingWindows.kinds.harvest',
+    aliases: ['harvest_windows'],
+    type: 'timingWindows',
+  },
+  {
     key: 'harvest_method',
     headerKey: 'form.yieldUnit',
     aliases: ['ertragseinheit', 'ernte methode', 'ernteart', 'harvest_method'],
