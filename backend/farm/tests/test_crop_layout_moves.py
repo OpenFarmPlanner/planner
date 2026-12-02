@@ -79,6 +79,9 @@ class CropLayoutMovesTest(ProjectApiTestCase):
         self.assertEqual(
             set(batch.revisions.values_list('object_id', flat=True)), {self.area.pk, self.rows.pk},
         )
+        self.assertEqual(
+            set(batch.revisions.values_list('actor_account_id', flat=True)), {self.user.pk},
+        )
         after = self.snapshots()
         fields = set(before[0]) - {'layout', 'updated_at', 'updated_by_id'}
         for index, (old, new) in enumerate(zip(before, after, strict=True)):

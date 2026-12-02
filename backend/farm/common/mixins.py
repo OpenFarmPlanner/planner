@@ -15,6 +15,7 @@ from farm.history import (
     _serialize_instance,
     record_entity_revision,
 )
+from farm.history.actors import ProjectHistoryActorMixin
 from farm.models import EntityRevision, Location
 from farm.project_context import get_active_project_or_400
 from farm.services.default_location import initial_location_name
@@ -90,7 +91,7 @@ class ProjectRevisionMixin:
         )
 
 
-class ProjectScopedMixin:
+class ProjectScopedMixin(ProjectHistoryActorMixin):
     """Resolve active project from request and hard-scope querysets."""
 
     ensure_default_location = False
@@ -112,6 +113,7 @@ class ProjectScopedMixin:
             )
         if self.ensure_default_location:
             self.ensure_active_project_location()
+        self.bind_project_history_actor(request.active_project)
 
     def ensure_active_project_location(self) -> None:
         """Create the default location for legacy projects that do not have one.

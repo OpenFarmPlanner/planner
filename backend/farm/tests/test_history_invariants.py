@@ -463,7 +463,10 @@ class ProjectRestorePreviewTests(HistoryInvariantTestCase):
         response = self.confirm(historical.revision, payload['token'])
         self.assertEqual(response.status_code, 200, response.json())
         self.assert_state(historical.state, 'preview should describe the exact resulting state')
-        self.assertEqual(self.latest_backup().snapshot[CHECKPOINT_KEY], before)
+        backup = self.latest_backup()
+        self.assertEqual(backup.snapshot[CHECKPOINT_KEY], before)
+        self.assertIsNone(backup.actor_account_id)
+        self.assertEqual(latest_selectable_revision(self.project).actor_account_id, self.user.pk)
 
     def test_layout_changes_count_as_changed_growing_areas_once(self):
         location = self.write('location', 'post', '/locations/', {'name': 'West'})

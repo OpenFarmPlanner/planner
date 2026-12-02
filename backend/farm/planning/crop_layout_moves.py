@@ -179,6 +179,7 @@ def _apply(project, selection, layouts, previous, before, *, user, actor_label, 
             action=EntityRevision.ACTION_UPDATED, snapshot=current[plan.pk],
             changed_fields=_diff_changed_fields(previous[plan.pk], current[plan.pk]),
             display_name=_entity_display_name(plan), user_name=actor_label, batch_operation=batch,
+            actor_account_id=batch.initiated_by_id,
         )
         for plan in plans
     ])

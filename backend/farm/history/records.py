@@ -39,6 +39,8 @@ from farm.models import (
 )
 from farm.services.usage_capture import observe_entity_revision
 
+from .actors import batch_initiator_id, revision_account_id
+
 _internal_versions: ContextVar[bool] = ContextVar('internal_project_versions', default=False)
 PROMOTED_CROP_FIELD_CHANGES = '_promoted_crop_field_changes'
 HISTORY_RETENTION_DAYS = 30
@@ -214,7 +216,7 @@ def start_batch_operation(
         context=context or {},
         user_name=user_name or '',
         request_id=request_id,
-        initiated_by_id=initiated_by_id,
+        initiated_by_id=batch_initiator_id(project.pk, initiated_by_id),
     )
 
 
@@ -230,6 +232,7 @@ def record_entity_revision(
     user_name: str = '',
     batch_operation: BatchOperation | None = None,
     measure_usage: bool = True,
+    attribute_actor: bool = True,
 ) -> EntityRevision:
     if batch_operation is None:
         candidate = _active_batch.get()
@@ -238,6 +241,7 @@ def record_entity_revision(
             user_name = user_name or candidate.user_name
     if _internal_versions.get():
         snapshot = {**snapshot, "_project_version_internal": True}
+    actor_id = revision_account_id(project.pk, batch_operation) if attribute_actor else None
     revision = EntityRevision.objects.create(
         project=project,
         entity_type=entity_type,
@@ -247,6 +251,7 @@ def record_entity_revision(
         snapshot=snapshot,
         changed_fields=changed_fields if changed_fields is not None else ([EntityRevision.ACTION_CREATED] if action == EntityRevision.ACTION_CREATED else []),
         user_name=user_name or _revision_actor.get(),
+        actor_account_id=actor_id,
         batch_operation=batch_operation,
     )
     observe_entity_revision(revision, measure_usage=measure_usage)

@@ -26,6 +26,7 @@ from farm.services.crop_deletion import BulkCropDeletionConflict, recover_crop_d
 from farm.services.geometry_changes import GeometryChangeConflict, undo_geometry_change
 from farm.services.graphic_area_moves import revert_graphic_area_move
 
+from .actors import ProjectHistoryActorMixin
 from .import_operations import ImportOperationConflict, import_undo_preview, undo_crop_import
 from .payloads import build_crop_history_payload
 from .project_restore import (
@@ -206,7 +207,7 @@ class ProjectHistoryRestorePreviewView(APIView):
             return _project_restore_conflict_response()
 
 
-class ProjectHistoryRestoreView(APIView):
+class ProjectHistoryRestoreView(ProjectHistoryActorMixin, APIView):
     """Restore whole project state to a past point in time."""
 
     def post(self, request):
@@ -217,6 +218,7 @@ class ProjectHistoryRestoreView(APIView):
         revision = _project_restore_revision(project, serializer.validated_data['history_id'])
         if isinstance(revision, Response):
             return revision
+        self.bind_project_history_actor(project)
         try:
             restore_project_version(
                 project, revision, user_name=_current_actor_label(request),
@@ -263,7 +265,7 @@ def _revert_other_batch(project, batch: BatchOperation, *, user_name: str) -> No
         revert_batch_operation(project, batch, user_name=user_name)
 
 
-class BatchOperationRevertView(APIView):
+class BatchOperationRevertView(ProjectHistoryActorMixin, APIView):
     """Undo a whole `BatchOperation` — the single revert action behind a
     grouped history entry."""
 
@@ -288,6 +290,7 @@ class BatchOperationRevertView(APIView):
         )
         if not can_undo_own_move or batch.initiated_by_id != request.user.pk:
             require_project_admin(request.user, active_project.id, request=request)
+        self.bind_project_history_actor(active_project)
         if is_individual_move or batch.operation_type in (
             BatchOperation.TYPE_AREA_MOVE, BatchOperation.TYPE_CROP_LAYOUT_CHANGE,
         ):
@@ -395,7 +398,7 @@ class GlobalHistoryListView(APIView):
         return Response(CropHistoryEntrySerializer(payload, many=True).data)
 
 
-class GlobalHistoryRestoreView(APIView):
+class GlobalHistoryRestoreView(ProjectHistoryActorMixin, APIView):
     """Restore a crop from a global history entry (supports soft-deleted crops)."""
 
     def post(self, request):
@@ -410,6 +413,7 @@ class GlobalHistoryRestoreView(APIView):
             id=revision_id,
         )
         crop = get_object_or_404(Crop.all_objects.filter(project=active_project), pk=revision.object_id)
+        self.bind_project_history_actor(active_project)
         ensure_project_checkpoint(active_project, user_name=_current_actor_label(request))
         restore_crop_from_revision(crop, revision)
 
