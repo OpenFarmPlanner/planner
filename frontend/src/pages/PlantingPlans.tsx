@@ -1193,8 +1193,8 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         editable: true,
         headerClassName: getCoupledFieldHeaderClassName("start", isSowingDatePartnerVisible),
         renderHeader: () => (
-          <GridHeaderHelp label={t("plantingPlans:tableHeaders.sowingDate")}
-            description={t("plantingPlans:tooltips.sowingDateDescription")} />
+          <TruncatedTextWithTooltip text={t("plantingPlans:tableHeaders.sowingDate")}
+            sx={dataGridHeaderLabelSx} focusWithinColumnHeader />
         ),
         valueGetter: (_value, row) => toGridDateValue(getRowSowingSchedule(row as PlantingPlanRow)?.sowingDate ?? null),
         valueFormatter: formatGridDate,
@@ -1360,7 +1360,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       },
       {
         field: "plants_count",
-        headerName: t("plantingPlans:columns.plantsCount"),
+        headerName: t("plantingPlans:tableHeaders.plantsCount"),
         flex: 0,
         minWidth: 72,
         width: dynamicWidths.plants,
@@ -1369,8 +1369,8 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         valueParser: (value, row) => row && isIndividualPlacement(row)
           ? value : value === '' ? null : Number(value),
         renderHeader: () => (
-          <GridHeaderHelp label={t("plantingPlans:columns.plantsCount")}
-            description={t("plantingPlans:tooltips.plantsFromSpacing")} />
+          <GridHeaderHelp label={t("plantingPlans:tableHeaders.plantsCount")}
+            description={t("plantingPlans:tooltips.estimatedPlantCount")} />
         ),
         preProcessEditCellProps: (params) => {
           if (params.hasChanged && !linkedPartnerUpdateInProgressRef.current) {

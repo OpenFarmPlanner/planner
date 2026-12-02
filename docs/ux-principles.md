@@ -45,13 +45,13 @@ Examples:
 | Situation | Concise default | Instead of |
 | --- | --- | --- |
 | Planting-plan details | "Plant count: 240 (area × density)" | A paragraph on all three ways a plant count can be calculated |
-| Plant count column | A tooltip on the header label naming the three calculation methods | An info icon in the header or in every cell, widening the column |
+| Plant count column | A header tooltip explaining that ≈ marks an estimate | A list of calculation methods or an extra info icon |
 | How plant counts are calculated | The formulas and a worked example in the planting plans page help | The same text in each detail view or dialog |
 | Removing beds in Graphic | The confirmation lists visibly which beds are deleted and which are retired from the season | The consequences hidden in a tooltip |
 
 ## Tooltip roles
 
-- **Explanatory help.** Use a brief, optional explanation for genuinely non-obvious behavior, such as how a sowing date is derived. Attach it to the existing label, header or control rather than to a separate info icon ([Prefer concise UI copy](#prefer-concise-ui-copy)). Put longer explanations in the existing page help opened from the question mark beside the page title. Where appropriate, delay the explanatory tooltip by about 600 ms on pointer entry to avoid triggering it as the pointer passes over the control. Keep the explanation usable on keyboard focus and touch.
+- **Explanatory help.** Use a brief, optional explanation for genuinely non-obvious behavior, such as entering “max” to use the available bed area. Attach it to the existing label, header or control rather than to a separate info icon ([Prefer concise UI copy](#prefer-concise-ui-copy)). Put longer explanations in the existing page help opened from the question mark beside the page title. Where appropriate, delay the explanatory tooltip by about 600 ms on pointer entry to avoid triggering it as the pointer passes over the control. Keep the explanation usable on keyboard focus and touch.
 - **Action identification.** Give icon-only controls a concise hover and focus label when their action needs clarification, and give each control an accessible name. A text button's visible label generally provides the action name on its own. Keep shortcut reminders in the existing keyboard-shortcuts help. Owner-approved exception: the Growing Areas List row quick actions (add, delete, the three-dot Actions button) show no tooltip; their icons, accessible names and the labelled context menu identify them ([#1576](https://github.com/OpenFarmPlanner/planner/issues/1576)).
 - **Data previews.** Keep previews that reveal record details, such as planting dates and plan information in the Crop Calendar. Preserve their responsive hover behavior and make the same details available with keyboard focus and touch.
 
