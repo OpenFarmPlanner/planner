@@ -182,6 +182,13 @@ verify every acceptance criterion and each one passes. Use `Partial` when any
 criterion fails, is blocked or remains unchecked. Record the affected criteria
 and their reasons in `problems`.
 
+Use `description` for the original problem. Draw on the owner-authorized issue
+or its verified implementation PR. Describe what someone encountered before
+the change and the consequence for their work. For a feature request, name
+the task that was missing or required a workaround. If the source leaves the
+prior behavior unclear, say what is known. Keep current QA findings in
+`problems`.
+
 For cards with a manual app check, keep the original queue hint in `queueRow`.
 Write `manual` for someone starting at the dashboard. Use the project name
 shown in the QA app, the visible names of the fixture objects and controls,
@@ -210,7 +217,8 @@ Before writing:
 After writing:
 - Rebuild `report.md`/`sync-preview.json` via the dashboard's own `build()`
   (import `.qa-review/dashboard/server.py` as a module and call `build()` —
-  do not hand-roll the report).
+  do not hand-roll the report). Verify that the generated report shows each
+  issue's description under **Original problem**, alongside its QA outcome.
 - Regenerate project links: `python3 .qa-review/test-data/project-links.py`.
 - For each new or changed manual walkthrough, open the rendered card's project
   link in a fresh browser context as the local reviewer. Follow the published
