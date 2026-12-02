@@ -44,22 +44,22 @@ export function MeasurementFields({ lengthM, widthM, autoFocus = false, compact 
 }) {
   const { t } = useTranslation(['fields', 'hierarchy']);
   const locale = getActiveFormattingLocale();
-  const [length, setLength] = useState(() => toInput(lengthM, locale));
-  const [width, setWidth] = useState(() => toInput(widthM, locale));
+  const [inputs, setInputs] = useState(() => ({
+    lengthM, widthM, length: toInput(lengthM, locale), width: toInput(widthM, locale),
+  }));
+  const { length, width } = inputs;
+  if (inputs.lengthM !== lengthM || inputs.widthM !== widthM) {
+    setInputs({ lengthM, widthM, length: toInput(lengthM, locale), width: toInput(widthM, locale) });
+  }
   const parse = (value: string) => {
     const parsed = parseLocalizedNumber(value, locale);
     return parsed !== null && parsed > 0 ? parsed : null;
   };
-  const [shown, setShown] = useState({ lengthM, widthM });
-  if (shown.lengthM !== lengthM || shown.widthM !== widthM) {
-    setShown({ lengthM, widthM });
-    if (parse(length) !== lengthM) setLength(toInput(lengthM, locale));
-    if (parse(width) !== widthM) setWidth(toInput(widthM, locale));
-  }
   const updateMeasurements = (currentLength: string, currentWidth: string) => {
     const nextLength = parse(currentLength);
     const nextWidth = parse(currentWidth);
     const valid = (!currentLength.trim() || nextLength !== null) && (!currentWidth.trim() || nextWidth !== null);
+    setInputs({ lengthM: nextLength, widthM: nextWidth, length: currentLength, width: currentWidth });
     onChange(nextLength, nextWidth, valid);
   };
   const parsedLength = parse(length);
@@ -70,10 +70,10 @@ export function MeasurementFields({ lengthM, widthM, autoFocus = false, compact 
         <TextField size="small" required={!allowPartial} disabled={disabled} autoFocus={autoFocus} inputRef={lengthInputRef}
           label={t('hierarchy:columns.length')} value={length}
           slotProps={{ htmlInput: { inputMode: 'decimal' } }} sx={{ minWidth: 0, width: compact ? 112 : undefined }}
-          onChange={event => { setLength(event.target.value); updateMeasurements(event.target.value, width); }} />
+          onChange={event => updateMeasurements(event.target.value, width)} />
         <TextField size="small" required={!allowPartial} disabled={disabled} label={t('hierarchy:columns.width')} value={width}
           slotProps={{ htmlInput: { inputMode: 'decimal' } }} sx={{ minWidth: 0, width: compact ? 112 : undefined }}
-          onChange={event => { setWidth(event.target.value); updateMeasurements(length, event.target.value); }} />
+          onChange={event => updateMeasurements(length, event.target.value)} />
       </Stack>
       <Typography variant="body2" role="status">
         {parsedLength !== null && parsedWidth !== null ? t('graphical.draft.area', {
@@ -201,7 +201,11 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
 }, ref) {
   const { t } = useTranslation(['fields', 'common', 'hierarchy']);
   const lengthInput = useRef<HTMLInputElement>(null);
-  const [measurementsValid, setMeasurementsValid] = useState(true);
+  const [invalidPair, setInvalidPair] = useState<{ length: number | null; width: number | null } | null>(null);
+  const controlledMeasurementsChanged = invalidPair
+    && (values.lengthM !== invalidPair.length || values.widthM !== invalidPair.width);
+  if (controlledMeasurementsChanged) setInvalidPair(null);
+  const measurementsValid = !invalidPair || controlledMeasurementsChanged;
   useFocusAfterMenu(lengthInput, focusInputs && !locked);
   const measured = values.declaredArea === undefined
     ? (allowPartial ? values.lengthM !== null || values.widthM !== null
@@ -259,7 +263,7 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
           : <MeasurementFields lengthM={values.lengthM} widthM={values.widthM} lengthInputRef={lengthInput}
             compact allowPartial={allowPartial} disabled={saving || locked}
             onChange={(length, width, valid) => {
-              setMeasurementsValid(valid);
+              setInvalidPair(valid ? null : { length, width });
               onChange(length, width);
             }} />}
       </Stack>

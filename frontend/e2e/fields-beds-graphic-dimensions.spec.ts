@@ -214,7 +214,9 @@ test('corrects a partial parcel measurement without filling in the missing side'
   await expect(width).toHaveValue('');
   await width.fill('ungültig');
   await expect(save).toBeDisabled();
-  await width.clear();
+  await panel.getByRole('button', { name: 'Rückgängig' }).click();
+  await expect(width).toHaveValue('');
+  await panel.getByRole('button', { name: 'Wiederholen' }).click();
   await expect(save).toBeEnabled();
   await save.click();
   const correction = page.getByRole('dialog', { name: 'Falsche Maße berichtigen' });

@@ -4051,7 +4051,8 @@ export default function GraphicalFields({
                   )}
                   {dimensionEdit?.locationId === locationId && (
                     <GraphicalDimensionToolbar ref={contextToolbarRef}
-                      key={`dimensions-${dimensionEdit.kind}-${dimensionEdit.id}-${dimensionEdit.correction ? 'correction' : 'regular'}`}
+                      key={`dimensions-${dimensionEdit.kind}-${dimensionEdit.id}-${dimensionEdit.correction ? 'correction' : 'regular'}
+                        -${dimensionEdit.expectedGeometry?.timeline_revision}-${dimensionEdit.expectedGeometry?.updated_at}`}
                       name={dimensionEdit.name} correction={dimensionEdit.correction} values={dimensionEdit}
                       allowPartial={allowsPartialCorrection(dimensionEdit)} notice={reviewedMeasurements ?? dimensionNotice}
                       locked={resizeLocked}
