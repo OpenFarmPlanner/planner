@@ -1,4 +1,4 @@
-"""Undo a free placement that created planting plans or appended their stems."""
+"""Undo a free placement or an individual stem's checked change of parent."""
 
 from django.db import transaction
 from django.utils import timezone
@@ -19,9 +19,12 @@ from farm.history.records import (
 )
 from farm.models import BatchOperation, EntityRevision, PlantingPlan, Project, Task
 from farm.services.crop_inheritance import lock_crop_project
-from farm.services.graphic_position_locks import require_unlocked_stem_edits
+from farm.services.graphic_position_locks import (
+    require_unlocked_positions,
+    require_unlocked_stem_edits,
+)
 
-from .individual_graphic import IndividualGraphicConflict
+from .individual_graphic import IndividualGraphicConflict, lock_graphic_scene
 from .individual_removal import has_recorded_outcomes
 
 
@@ -32,31 +35,39 @@ def _placement_changed():
 def _check_plans(project, batch):
     ids = batch.context['plans']
     undo = batch.context['_placement_undo']
+    source = undo.get('source')
     plans = list(
         PlantingPlan.objects.select_for_update().filter(project=project, pk__in=ids).order_by('pk')
     )
     if len(plans) != len(ids):
         raise _placement_changed()
-    appended, created = [], []
+    updated, created = [], []
     for plan in plans:
         key = str(plan.pk)
         previous = undo['appended'].get(key)
+        moved_from = source and source['id'] == plan.pk
+        was_created = previous is None and not moved_from
         revision = unchanged_batch_revision(plan, batch)
         expected_action = (
-            EntityRevision.ACTION_CREATED if previous is None else EntityRevision.ACTION_UPDATED
+            EntityRevision.ACTION_CREATED if was_created else EntityRevision.ACTION_UPDATED
         )
         if (
             not plan.is_individual or plan.updated_at.isoformat() != undo['versions'].get(key)
             or revision is None or revision.action != expected_action
-            or has_recorded_outcomes(plan) or plan.attachments.exists()
+            or (not moved_from and (has_recorded_outcomes(plan) or plan.attachments.exists()))
         ):
             raise _placement_changed()
-        if previous is None:
+        if was_created:
             created.append(plan)
+        elif moved_from:
+            updated.append((plan, source['fields']))
         else:
             positioned, count = previous
-            appended.append((plan, plan.individual_positions[:positioned], count))
-    return appended, created
+            updated.append((plan, {
+                'individual_positions': plan.individual_positions[:positioned],
+                'individual_count': count,
+            }))
+    return updated, created
 
 
 def _check_generated_tasks(project, batch, created_plans):
@@ -85,6 +96,16 @@ def _record_deleted(project, kind, instance, snapshot):
     )
 
 
+def _check_reparented_stem(project, source):
+    if not source:
+        return
+    try:
+        scene = lock_graphic_scene(project, source['scene'])
+    except IndividualGraphicConflict as exc:
+        raise _placement_changed() from exc
+    require_unlocked_positions(scene.site.entity.pk, [f"plant:{source['stem']}"])
+
+
 @transaction.atomic
 def undo_individual_placement(project: Project, batch: BatchOperation, *, actor_label: str) -> None:
     lock_crop_project(project.pk)
@@ -93,9 +114,10 @@ def undo_individual_placement(project: Project, batch: BatchOperation, *, actor_
         raise IndividualGraphicConflict('individual_placement_undo_done')
     if batch.completed_at is None:
         raise _placement_changed()
-    appended, created = _check_plans(project, batch)
-    for plan, positions, _ in appended:
-        require_unlocked_stem_edits(plan, positions)
+    updated, created = _check_plans(project, batch)
+    _check_reparented_stem(project, batch.context['_placement_undo'].get('source'))
+    for plan, fields in updated:
+        require_unlocked_stem_edits(plan, fields['individual_positions'])
     for plan in created:
         require_unlocked_stem_edits(plan, [])
     tasks = _check_generated_tasks(project, batch, created)
@@ -115,11 +137,11 @@ def undo_individual_placement(project: Project, batch: BatchOperation, *, actor_
         for plan in created:
             _record_deleted(project, 'planting_plan', plan, _serialize_instance(plan))
         PlantingPlan.objects.filter(pk__in=[plan.pk for plan in created]).delete()
-        for plan, positions, count in appended:
+        for plan, fields in updated:
             before = _serialize_instance(plan)
-            plan.individual_positions = positions
-            plan.individual_count = count
-            plan.save(update_fields=['individual_positions', 'individual_count', 'updated_at'])
+            for name, value in fields.items():
+                setattr(plan, name, value)
+            plan.save(update_fields=[*fields, 'updated_at'])
             snapshot = _serialize_instance(plan)
             record_entity_revision(
                 project=project, entity_type='planting_plan', object_id=plan.pk,

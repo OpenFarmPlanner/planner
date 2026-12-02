@@ -162,6 +162,7 @@ interface OverlayProps {
   onFocusObject: (rect: Rect) => void;
   onZoomObject: (rect: Rect) => void;
   zoomOnly?: boolean;
+  selectedEditPlant?: string | null;
   hidePreview?: boolean;
   bedTasks: ReturnType<typeof useBedTasks>;
   plantTasks: ReturnType<typeof useBedTasks>;
@@ -215,7 +216,7 @@ export function GraphicalObjectOverlays({
   interaction, objects, viewport, stageWidth, stageHeight, root, openDetails, onOpenCrop, onStartCropPlan,
   areaActionHandlers, onRemoveArea, areaMultiSelect, canEditPlant, onEditPlant, onRemovePlant, plantMultiSelect, onFocusObject, onZoomObject, zoomOnly, hidePreview = false, bedTasks, plantTasks, cropPreview, cropReference, hoverLayerData, seasonId,
   canComplete, showLocationLabel, cropLayout, cropLayoutRect, cropLayoutMenu, onEditCropLayout, onOpenCropLayoutPlan,
-  positionLockAction, lockedPositions,
+  positionLockAction, lockedPositions, selectedEditPlant,
 }: OverlayProps) {
   const { t, i18n } = useTranslation(['fields', 'hierarchy', 'common', 'dashboard', 'plantingPlans']);
   const titleId = useId();
@@ -448,10 +449,10 @@ export function GraphicalObjectOverlays({
   return (
     <>
       <Box sx={objectTargetsSx}>{[...objects.values()].map(object => {
-        if (zoomOnly && (object.type === 'location' || object.type === 'plant' || !object.rect)) return null;
+        if (zoomOnly && (object.type === 'location' || !object.rect)) return null;
         const rect = object.rect ? projectViewportRect(object.rect, viewport) : null;
         const visibleLabel = object.type === 'location' && showLocationLabel;
-        const active = selection?.key === object.key || menuObject?.key === object.key
+        const active = selection?.key === object.key || menuObject?.key === object.key || selectedEditPlant === object.key
           || Boolean(object.type === 'plant' && plantMultiSelect?.selected.has(object.key))
           || Boolean(object.type !== 'plant' && areaMultiSelect?.selected.has(object.key));
         const x = visibleLabel ? 12 : Math.max(0, Math.min(stageWidth - 36, rect?.x ?? 12));

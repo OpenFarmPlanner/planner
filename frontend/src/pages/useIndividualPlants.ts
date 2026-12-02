@@ -341,6 +341,48 @@ export function useIndividualPlants(
   };
 
   const [moveFailure, setMoveFailure] = useState<{ scope: string; error: PlacementError } | null>(null);
+  const showMoveError = (error: PlacementError | null) => setMoveFailure(error && { scope, error });
+
+  const moveSavedStem = (plan: PlantingPlan, stem: string, delta: { dx_m: number; dy_m: number },
+    point?: GraphicStemPoint, scene?: GraphicPlacementScene) => {
+    const known = plans.find(item => item.id === plan.id);
+    if (plan.id === undefined || !plan.updated_at || known?.updated_at !== plan.updated_at
+      || !known.individual_positions?.some(position => position.id === stem)
+      || !canEdit || saving.current || editor.draft || movingPlans.has(plan.id) || (point && !scene)) return null;
+    if (!point && !delta.dx_m && !delta.dy_m) return null;
+    const generation = scopeGeneration.current;
+    const expected = { placement_updated_at: plan.updated_at };
+    const planId = plan.id;
+    saving.current = true;
+    update({ saving: true });
+    showMoveError(null);
+    return (async () => {
+      try {
+        if (point && scene) {
+          const { data } = await plantingPlanAPI.moveIndividualStem(planId, { ...expected, stem, point, scene });
+          return mergeConfirmedPlans(data.plans, generation, true) ? data.undo_batch_id ?? null : null;
+        }
+        const { data } = await plantingPlanAPI.translateIndividualStems(planId, {
+          ...expected, stems: [stem], ...delta, ...(scene && { scene }),
+        });
+        return mergeConfirmedPlans([data.plan], generation, true) ? data.batch_id : null;
+      } catch (error) {
+        if (scopeGeneration.current === generation) {
+          showMoveError(reportSaveError(error));
+          if (isAxiosError(error) && error.response?.status === 409) {
+            try {
+              const { data: latest } = await plantingPlanAPI.get(planId);
+              mergeConfirmedPlans([latest], generation);
+            } catch { /* Keep the last confirmed positions while the move error is shown. */ }
+          }
+        }
+        return null;
+      } finally {
+        saving.current = false;
+        if (scopeGeneration.current === generation) update({ saving: false });
+      }
+    })();
+  };
 
   const purePositionEdit = Boolean(editor.draft && matchesSavedPlacement(editor.draft,
     plans.find(plan => plan.id === editor.draft?.planId)));
@@ -437,7 +479,7 @@ export function useIndividualPlants(
     plans, editor, canEdit, update, translate, purePositionEdit, refreshSavedStemDraft, removeSavedStems, updateDraft, select, startDraft, addStem, addStems, changeStem, changeStems, save,
     undoStems: () => stepStems('undo'), redoStems: () => stepStems('redo'),
     canUndoStems: Boolean(editor.draft?.history?.past.length), canRedoStems: Boolean(editor.draft?.history?.future.length),
-    movingPlans, moveError: moveFailure?.scope === scope ? moveFailure.error : null,
+    movingPlans, moveSavedStem, showMoveError, moveError: moveFailure?.scope === scope ? moveFailure.error : null,
     loading: Boolean(scope) && !current, failed: current?.failed ?? false,
     refresh: () => setAttempt(value => value + 1),
   };

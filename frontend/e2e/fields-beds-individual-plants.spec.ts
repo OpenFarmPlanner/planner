@@ -27,8 +27,19 @@ async function shape(page: Page, testId: string) {
       x_m: node.getAttr('data-x-m') as number | undefined,
       y_m: node.getAttr('data-y-m') as number | undefined,
       listened: node.listening(),
+      movable: node.getParent()?.draggable(),
     };
   }, testId);
+}
+
+async function graphicalHit(page: Page, point: { x: number; y: number }) {
+  return page.evaluate(({ x, y }) => {
+    const stage = (window as unknown as { Konva: { stages: Konva.Stage[] } }).Konva.stages
+      .find(item => item.container().isConnected)!;
+    const bounds = stage.getContent().getBoundingClientRect();
+    return stage.getIntersection({ x: Math.round(x - bounds.x), y: Math.round(y - bounds.y) })
+      ?.getAttr('data-graphical-object-key') ?? null;
+  }, point);
 }
 
 async function individualPlans(page: Page, locationId: number) {
@@ -915,7 +926,7 @@ test('places annual beans in a mixed bed and moves the bed separately from parce
   expect(savedPlans.find(item => item.id === direct.id)?.individual_positions).toEqual(direct.individual_positions);
 });
 
-test('edits beds through saved stem markers in Edit graphic and moves stems in Edit positions', async ({ page, request }, testInfo) => {
+test('moves the exact saved stem in Edit graphic and in Edit positions', async ({ page, request }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.clock.setFixedTime(new Date(2026, 4, 15, 12));
   await loginWithDeterministicProject(page, request, 'individual-plants-stem-drag', { loginAsAdmin: true });
@@ -942,21 +953,73 @@ test('edits beds through saved stem markers in Edit graphic and moves stems in E
   await page.goto('/app/fields-beds');
   await page.getByRole('button', { name: 'Grafik', exact: true }).click();
   await toggleGraphicEdit(page);
-  await expect.poll(() => shape(page, stemId)).toMatchObject({ listened: false });
+  await activateCanvasTool(page, 'Alles einpassen');
+  const start = await canvasInteractionPoint(page, stemId);
   const bedBefore = (await shape(page, bedId))!.world;
   const parcelBefore = (await shape(page, parcelId))!.world;
+  const neighborBeforeGraphic = (await shape(page, `individual-stem-${neighbor.id}`))!.world;
+  const writing = /\/(individual-placement|graphic-placement|graphic-move|graphic-translation|layouts)\/$/;
   let placementWrites = 0;
   page.on('request', request => {
-    if (request.method() !== 'GET' && /\/(individual-placement|graphic-placement|graphic-move|graphic-translation)\/$/.test(request.url())) {
-      placementWrites += 1;
-    }
+    if (request.method() !== 'GET' && writing.test(request.url())) placementWrites += 1;
   });
-  const start = centre((await shape(page, stemId))!.screen);
-  await dragScreen(page, start, { x: 45, y: 30 });
-  await expect.poll(async () => (await shape(page, bedId))?.world).not.toEqual(bedBefore);
-  expect((await shape(page, parcelId))?.world).toEqual(parcelBefore);
-  expect((await individualPlans(page, location.id))[0].individual_positions).toEqual(created.individual_positions);
+  await page.mouse.move(start.x, start.y);
+  await expect(page.locator('.konvajs-content').locator('..')).toHaveCSS('cursor', 'move');
+  await page.mouse.click(start.x, start.y);
+  await expect(page.locator(`[data-graphical-object-target="plant:${tree.id}"]`)).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('graphical-area-dimensions')).toHaveCount(0);
+
+  const bedBoxGraphic = (await shape(page, bedId))!.screen;
+  const dy = bedBoxGraphic.height > bedBoxGraphic.width ? 22 : 0;
+  const dx = dy ? 0 : 22;
+  const dragGraphic = async () => {
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(start.x + dx, start.y + dy, { steps: 6 });
+  };
+  await dragGraphic();
+  expect(await expectCanopyCentered(page, tree.id)).not.toEqual(start);
+  expect((await shape(page, bedId))!.world).toEqual(bedBefore);
+  expect((await shape(page, parcelId))!.world).toEqual(parcelBefore);
+  expect((await shape(page, `individual-stem-${neighbor.id}`))!.world).toEqual(neighborBeforeGraphic);
   expect(placementWrites).toBe(0);
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await expect.poll(() => shape(page, stemId)).toMatchObject({ x_m: tree.x_m, y_m: tree.y_m });
+  expect(placementWrites).toBe(0);
+
+  let release!: () => void;
+  const hold = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/graphic-translation/', async route => {
+    await hold;
+    await route.continue();
+  });
+  await dragGraphic();
+  const pendingPreview = await expectCanopyCentered(page, tree.id);
+  const savedGraphic = waitForStemTranslation(page);
+  await page.mouse.up();
+  try {
+    await expect.poll(() => placementWrites).toBe(1);
+    const dropPreview = await expectCanopyCentered(page, tree.id);
+    expect(dropPreview.x).toBeCloseTo(pendingPreview.x, 0);
+    expect(dropPreview.y).toBeCloseTo(pendingPreview.y, 0);
+  } finally { release(); }
+  const graphicResponse = await savedGraphic;
+  expect(graphicResponse.status(), await graphicResponse.text()).toBe(200);
+  const savedBeforeUndo = (await individualPlans(page, location.id))[0];
+  expect(savedBeforeUndo.individual_positions[0]).toEqual(neighbor);
+  expect(savedBeforeUndo.individual_positions[1]).not.toEqual(tree);
+  expect(graphicResponse.request().postDataJSON()).toMatchObject({ stems: [tree.id] });
+  expect((await shape(page, bedId))!.world).toEqual(bedBefore);
+  expect((await shape(page, parcelId))!.world).toEqual(parcelBefore);
+  await page.unroute('**/graphic-translation/');
+  await expect(page.getByTestId('graphical-stem-move-history').getByRole('button', { name: 'Rückgängig' })).toBeEnabled();
+  const undo = page.waitForResponse(item => item.request().method() === 'POST' && item.url().endsWith('/revert/'));
+  await page.keyboard.press('Control+z');
+  const undone = await undo;
+  expect(undone.status(), await undone.text()).toBe(200);
+  await expect.poll(() => shape(page, stemId)).toMatchObject({ x_m: tree.x_m, y_m: tree.y_m });
+  placementWrites = 0;
   await toggleGraphicEdit(page);
 
   await openStemDraft(page, tree.id);
@@ -999,8 +1062,234 @@ test('edits beds through saved stem markers in Edit graphic and moves stems in E
   await expectCanopyCentered(page, tree.id);
 });
 
+test('keeps a locked long bed from handing its drag to the parcel', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphic-exact-nested-bed', { loginAsAdmin: true });
+  const { results: [location] } = await apiRequest<PaginatedResponse<{ id: number }>>(page, 'GET', '/locations/');
+  await apiRequest(page, 'PATCH', `/locations/${location.id}/`, { width_m: 24, length_m: 24 });
+  const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    location: location.id, name: 'Wurzelgemüse', width_m: 10, length_m: 11,
+  });
+  const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+    field: field.id, name: 'Karotten 2', width_m: 0.9, length_m: 7,
+  });
+  const layoutPath = `/locations/${location.id}/layouts/`;
+  await apiRequest(page, 'PATCH', `/locations/${location.id}/position-locks/`, {
+    target: `bed:${bed.id}`, locked: true,
+  });
+  await page.goto('/app/fields-beds');
+  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await toggleGraphicEdit(page);
+  await activateCanvasTool(page, 'Alles einpassen');
+  const marker = `bed-rect-${bed.id}`;
+  const interior = await canvasInteractionPoint(page, marker);
+  const layoutsBefore = await apiRequest(page, 'GET', layoutPath);
+  const fieldBefore = (await shape(page, `field-rect-${field.id}`))!.world;
+  await page.mouse.click(interior.x, interior.y);
+  await expect(page.getByTestId('graphical-area-dimensions').getByRole('img', { name: 'Position gesperrt' })).toBeVisible();
+  await page.mouse.move(interior.x, interior.y);
+  await page.mouse.down();
+  await page.mouse.move(interior.x + 50, interior.y + 35, { steps: 6 });
+  const preview = (await shape(page, `field-rect-${field.id}`))!.world;
+  await page.mouse.up();
+  expect(preview).toEqual(fieldBefore);
+  expect(await apiRequest(page, 'GET', layoutPath)).toEqual(layoutsBefore);
+
+  await apiRequest(page, 'PATCH', `/locations/${location.id}/position-locks/`, {
+    target: `bed:${bed.id}`, locked: false,
+  });
+  await page.reload();
+  await toggleGraphicEdit(page);
+  await activateCanvasTool(page, 'Alles einpassen');
+  const before = await apiRequest<LocationLayoutsResponse>(page, 'GET', layoutPath);
+  const storedField = (await shape(page, `field-rect-${field.id}`))!.world;
+  const dragBed = async (selectFirst: boolean) => {
+    const start = await canvasInteractionPoint(page, marker);
+    if (selectFirst) {
+      const current = await apiRequest(page, 'GET', layoutPath);
+      await page.mouse.click(start.x, start.y);
+      await expect(page.getByTestId('graphical-area-dimensions')).toContainText('Karotten 2');
+      const tiny = await canvasInteractionPoint(page, marker);
+      await dragScreen(page, tiny, { x: 2, y: 0 });
+      expect(await apiRequest(page, 'GET', layoutPath)).toEqual(current);
+    }
+    const origin = await canvasInteractionPoint(page, marker);
+    const saved = page.waitForResponse(item => item.request().method() === 'PATCH' && item.url().endsWith(layoutPath));
+    await dragScreen(page, origin, { x: selectFirst ? -40 : 40, y: 24 });
+    const response = await saved;
+    expect(response.status(), await response.text()).toBe(200);
+    expect(response.request().postDataJSON()).toMatchObject({ kind: 'bed', ids: [bed.id] });
+    expect((await shape(page, `field-rect-${field.id}`))!.world).toEqual(storedField);
+    return response.json() as Promise<LocationLayoutsResponse>;
+  };
+  const first = await dragBed(false);
+  expect(first.bed_layouts).not.toEqual(before.bed_layouts);
+  const second = await dragBed(true);
+  expect(second.bed_layouts).not.toEqual(first.bed_layouts);
+});
+
+test('keeps canopy hits on their area and moves saved parcel and location stems by exact ID', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.clock.setFixedTime(new Date(2026, 4, 15, 12));
+  await loginWithDeterministicProject(page, request, 'individual-plants-exact-graphic-targets', { loginAsAdmin: true });
+  const { results: [site] } = await apiRequest<PaginatedResponse<{ id: number }>>(page, 'GET', '/locations/');
+  await apiRequest(page, 'PATCH', `/locations/${site.id}/`, { width_m: 30, length_m: 28 });
+  const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    location: site.id, width_m: 12, length_m: 14, name: 'Obstparzelle',
+  });
+  const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+    field: field.id, width_m: 2, length_m: 7, name: 'Langes Beet',
+  });
+  const layoutPath = `/locations/${site.id}/layouts/`;
+  await apiRequest(page, 'PUT', layoutPath, {
+    location_boundary: { x: 100, y: 100 }, field_layouts: [{ field: field.id, x: 140, y: 140 }],
+    bed_layouts: [{ bed: bed.id, x: 20, y: 20 }],
+  });
+  const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', { start_date: '2026-01-01', end_date: '2026-12-31' });
+  const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+    name: 'Obst am Standort', life_cycle: 'perennial', standing_time_years: 15, cultivation_types: ['pre_cultivation'],
+  });
+  const plan = { season: season.id, crop: crop.id, planting_date: '2026-05-01', cultivation_type: 'pre_cultivation' };
+  const sitePlan = await apiRequest<Plan>(page, 'POST', '/planting-plans/', {
+    ...plan, site: site.id, estimated_canopy_diameter_m: 6, individual_positions: [{ x_m: 24, y_m: 22 }],
+  });
+  const fieldPlan = await apiRequest<Plan>(page, 'POST', '/planting-plans/', {
+    ...plan, parcel: field.id, individual_positions: [{ x_m: 9, y_m: 10 }],
+  });
+  const [tree] = sitePlan.individual_positions;
+  const [bare] = fieldPlan.individual_positions;
+  const siteMarker = `individual-stem-${tree.id}`;
+  const bareMarker = `individual-stem-${bare.id}`;
+  const bedMarker = `bed-rect-${bed.id}`;
+  await page.goto('/app/fields-beds');
+  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await toggleGraphicEdit(page);
+  await activateCanvasTool(page, 'Alles einpassen');
+  const origin = await canvasInteractionPoint(page, siteMarker);
+  const canopy = (await shape(page, `individual-canopy-${tree.id}`))!;
+  expect(canopy.listened).toBe(false);
+  const outline = { x: canopy.screen.x + canopy.screen.width - 1, y: origin.y };
+  const inside = { x: origin.x + canopy.screen.width / 4, y: origin.y };
+  expect(await graphicalHit(page, outline)).toBe(`location:${site.id}`);
+  expect(await graphicalHit(page, inside)).toBe(`location:${site.id}`);
+  await page.mouse.click(inside.x, inside.y);
+  const dimensions = page.getByTestId('graphical-area-dimensions');
+  await expect(dimensions).toBeVisible();
+  const layouts = await apiRequest(page, 'GET', layoutPath);
+
+  const barePoint = await canvasInteractionPoint(page, bareMarker);
+  const bareTarget = page.locator(`[data-graphical-object-target="plant:${bare.id}"]`);
+  await page.mouse.click(barePoint.x, barePoint.y, { button: 'right' });
+  await expect(page.getByRole('menu')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  const bareClick = await canvasInteractionPoint(page, bareMarker);
+  await page.mouse.click(bareClick.x, bareClick.y);
+  await expect(bareTarget).toHaveAttribute('aria-pressed', 'true');
+  expect(await shape(page, `individual-canopy-${bare.id}`)).toBeNull();
+  const bareOrigin = await canvasInteractionPoint(page, bareMarker);
+  await page.route('**/graphic-translation/', route =>
+    route.fulfill({ status: 409, json: { code: 'individual_geometry_changed' } }));
+  const rejected = waitForStemTranslation(page);
+  await dragScreen(page, bareOrigin, { x: 20, y: 5 });
+  expect((await rejected).status()).toBe(409);
+  await expect.poll(() => shape(page, bareMarker)).toMatchObject({ x_m: bare.x_m, y_m: bare.y_m, movable: true });
+  await page.unroute('**/graphic-translation/');
+  const translated = waitForStemTranslation(page);
+  await dragScreen(page, await canvasInteractionPoint(page, bareMarker), { x: 20, y: 5 });
+  const accepted = await translated;
+  expect(accepted.status(), await accepted.text()).toBe(200);
+  expect(accepted.request().postDataJSON()).toMatchObject({ stems: [bare.id] });
+  const confirmedBare = await apiRequest<Plan>(page, 'GET', `/planting-plans/${fieldPlan.id}/`);
+  expect(confirmedBare.individual_positions[0]).not.toEqual(bare);
+  expect(await apiRequest(page, 'GET', layoutPath)).toEqual(layouts);
+
+  await activateCanvasTool(page, 'Ansicht um 90° nach rechts drehen');
+  await activateCanvasTool(page, 'Hineinzoomen');
+  const from = await canvasInteractionPoint(page, siteMarker);
+  const to = await canvasInteractionPoint(page, bedMarker);
+  const before = (await shape(page, siteMarker))!.world;
+  const writes = page.waitForResponse(item => item.request().method() === 'POST' && item.url().endsWith('/graphic-move/'));
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 12 });
+  expect((await shape(page, siteMarker))!.world).not.toEqual(before);
+  await expectCanopyCentered(page, tree.id);
+  await page.mouse.up();
+  const reparented = await writes;
+  expect(reparented.status(), await reparented.text()).toBe(200);
+  expect(reparented.request().postDataJSON()).toMatchObject({ stem: tree.id, point: { parent: { kind: 'bed', id: bed.id } } });
+  const saved = await apiRequest<Plan>(page, 'GET', `/planting-plans/${sitePlan.id}/`);
+  expect(saved).toMatchObject({ bed: bed.id, site: null, individual_positions: [{ id: tree.id }] });
+  expect(await apiRequest(page, 'GET', `/planting-plans/${fieldPlan.id}/`)).toEqual(confirmedBare);
+  expect(await apiRequest(page, 'GET', layoutPath)).toEqual(layouts);
+  await expect(page.getByTestId('graphical-stem-move-history').getByRole('button', { name: 'Rückgängig' })).toBeEnabled();
+  const undo = page.waitForResponse(item => item.request().method() === 'POST' && item.url().endsWith('/revert/'));
+  await page.getByTestId('graphical-stem-move-history').getByRole('button', { name: 'Rückgängig' }).click();
+  expect((await undo).ok()).toBe(true);
+  await page.reload();
+  await activateCanvasTool(page, 'Alles einpassen');
+  await expect.poll(() => shape(page, siteMarker)).toMatchObject({ x_m: tree.x_m, y_m: tree.y_m });
+});
+
 test.describe('individual plants on a phone', () => {
   test.use({ viewport: { width: 375, height: 800 }, hasTouch: true });
+
+  test('taps and drags a saved site stem in Edit graphic without retargeting on touch cancellation', async ({ page, request }) => {
+    await page.clock.setFixedTime(new Date(2026, 4, 15, 12));
+    await loginWithDeterministicProject(page, request, 'individual-plants-edit-graphic-touch', { loginAsAdmin: true });
+    const { results: [site] } = await apiRequest<PaginatedResponse<{ id: number }>>(page, 'GET', '/locations/');
+    await apiRequest(page, 'PATCH', `/locations/${site.id}/`, { width_m: 12, length_m: 12 });
+    const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', { start_date: '2026-01-01', end_date: '2026-12-31' });
+    const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+      name: 'Apfel am Standort', life_cycle: 'perennial', standing_time_years: 15, cultivation_types: ['pre_cultivation'],
+    });
+    const plan = await apiRequest<Plan>(page, 'POST', '/planting-plans/', {
+      season: season.id, crop: crop.id, site: site.id, planting_date: '2026-05-01', cultivation_type: 'pre_cultivation',
+      estimated_canopy_diameter_m: 3, individual_positions: [{ x_m: 6, y_m: 6 }],
+    });
+    const [stem] = plan.individual_positions;
+    const marker = `individual-stem-${stem.id}`;
+    const url = `/planting-plans/${plan.id}/`;
+    await page.goto('/app/fields-beds');
+    await page.getByRole('button', { name: 'Grafik', exact: true }).tap();
+    await toggleGraphicEdit(page, 'touch');
+    await activateCanvasTool(page, 'Alles einpassen', 'touch');
+    const start = await canvasInteractionPoint(page, marker);
+    await page.touchscreen.tap(start.x, start.y);
+    await expect(page.locator(`[data-graphical-object-target="plant:${stem.id}"]`)).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('graphical-area-dimensions')).toHaveCount(0);
+    expect((await apiRequest<Plan>(page, 'GET', url)).individual_positions).toEqual([stem]);
+
+    const touch = await page.context().newCDPSession(page);
+    const drag = async () => {
+      const origin = await canvasInteractionPoint(page, marker);
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [origin] });
+      for (const x of [12, 24, 38]) {
+        await touch.send('Input.dispatchTouchEvent', {
+          type: 'touchMove', touchPoints: [{ x: origin.x + x, y: origin.y - 10 }],
+        });
+      }
+      expect(await expectCanopyCentered(page, stem.id)).not.toEqual(origin);
+    };
+    let writes = 0;
+    page.on('request', request => {
+      if (request.method() !== 'GET' && /\/(layouts|graphic-move|graphic-translation)\/$/.test(request.url())) writes += 1;
+    });
+    await drag();
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+    await expect.poll(() => shape(page, marker)).toMatchObject({ x_m: stem.x_m, y_m: stem.y_m, movable: true });
+    expect(writes).toBe(0);
+    await drag();
+    const saved = waitForStemTranslation(page);
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    const response = await saved;
+    expect(response.status(), await response.text()).toBe(200);
+    expect(response.request().postDataJSON()).toMatchObject({ stems: [stem.id] });
+    const confirmed = await apiRequest<Plan>(page, 'GET', url);
+    expect(confirmed.individual_positions[0]).not.toEqual(stem);
+    expect(writes).toBe(1);
+  });
 
   test('keeps the orchard canopy centered during touch drag, cancellation and reload', async ({ page, request }, testInfo) => {
     await page.clock.setFixedTime(new Date(2026, 4, 15, 12));
@@ -1020,8 +1309,10 @@ test.describe('individual plants on a phone', () => {
       const [header, add] = await Promise.all([banner.boundingBox(), addLocation.boundingBox()]);
       return header && add && { headerHeight: header.height, add: { ...add, y: add.y - header.y } };
     };
+    const editPositions = page.getByTestId('graphical-object-preview').getByRole('button', { name: 'Positionen bearbeiten' });
+    await editPositions.scrollIntoViewIfNeeded();
     const browseGeometry = await headerGeometry();
-    await page.getByTestId('graphical-object-preview').getByRole('button', { name: 'Positionen bearbeiten' }).tap();
+    await editPositions.tap();
     await expect(panel).toHaveAccessibleName('Positionen bearbeiten');
     await expect(graphicWorkspaceToolbar(page).getByRole('button', { name: 'Flächen bearbeiten', exact: true })).toHaveCount(0);
     await expect.poll(headerGeometry).toEqual(browseGeometry);

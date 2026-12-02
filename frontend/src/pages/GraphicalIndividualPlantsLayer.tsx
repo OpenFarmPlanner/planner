@@ -1,4 +1,4 @@
-import { isAdditiveClick } from './useGraphicalObjectInteraction';
+import { GRAPHICAL_DRAG_DISTANCE, isAdditiveClick } from './useGraphicalObjectInteraction';
 import { useRef } from 'react';
 import { useTheme } from '@mui/material/styles';
 import { Circle, Group, Rect, Text } from 'react-konva';
@@ -21,6 +21,8 @@ export interface CanvasStem extends StemCoordinates {
   planId: number | null;
   canopy: number;
   selected: boolean;
+  movable?: boolean;
+  previewOffset?: Position;
   draft?: boolean;
   locked?: boolean;
   objectKey?: string;
@@ -41,7 +43,7 @@ const setCursor = (event: KonvaEventObject<MouseEvent>, cursor: string) => {
 
 export function GraphicalIndividualPlantsLayer({
   field, surface, rotation, stems, zoom, mode = 'areas', canDragDraft, onSelect, onMove, onMoveWorld, onDragPreview,
-  resolveDragPoint, onDragReapply, shouldCancelDrag, visibleRect, activeDragKey, onZoomTo, onOpenPlan,
+  resolveDragPoint, onDragReapply, claimDrag, shouldCancelDrag, visibleRect, activeDragKey, onZoomTo, onOpenPlan,
 }: {
   field: PlacementDimensions;
   surface: CanvasRect;
@@ -59,6 +61,7 @@ export function GraphicalIndividualPlantsLayer({
   onDragPreview?: (key: string, point: Position | null) => void;
   resolveDragPoint?: (stem: CanvasStem, raw: Position, previous: string | null, bypass: boolean) => PlantSnapResult;
   onDragReapply?: (apply: ((bypass: boolean) => void) | null) => void;
+  claimDrag?: (stem: CanvasStem, event: KonvaEventObject<Event>) => boolean;
   shouldCancelDrag?: () => boolean;
   /** Zooms to a world rectangle; a dense plan's count marker zooms to its plants. */
   onZoomTo?: (rect: CanvasRect) => void;
@@ -78,7 +81,7 @@ export function GraphicalIndividualPlantsLayer({
     const end = event.target.getStage()?.getPointerPosition();
     press.current = null;
     if (start?.target === event.target && end
-      && Math.hypot(end.x - start.position.x, end.y - start.position.y) <= 8) {
+      && Math.hypot(end.x - start.position.x, end.y - start.position.y) <= GRAPHICAL_DRAG_DISTANCE) {
       event.cancelBubble = true;
       onClick();
     }
@@ -87,7 +90,7 @@ export function GraphicalIndividualPlantsLayer({
     const current = event.target.getStage()?.getPointerPosition();
     const start = press.current?.position;
     if (('touches' in event.evt && event.evt.touches.length !== 1)
-      || (start && current && Math.hypot(current.x - start.x, current.y - start.y) > 8)) {
+      || (start && current && Math.hypot(current.x - start.x, current.y - start.y) > GRAPHICAL_DRAG_DISTANCE)) {
       press.current = null;
     }
   };
@@ -138,15 +141,17 @@ export function GraphicalIndividualPlantsLayer({
       })}
       {stems.map(stem => {
         if (stem.planId !== null && aggregates.has(stem.planId)) return null;
-        const point = stemToCanvas(stem, field, surface, rotation);
-        if (!point) return null;
+        const position = stemToCanvas(stem, field, surface, rotation);
+        if (!position) return null;
+        const point = stem.previewOffset
+          ? { x: position.x + stem.previewOffset.x, y: position.y + stem.previewOffset.y } : position;
         const canopyRadius = stem.canopy > 0 ? stem.canopy * FIELD_WORLD_PX_PER_METER / 2 : 0;
         const extent = canopyRadius + markerMargin;
         // Keep the canopy visible at an edge even when its stem has left the viewport.
         if (visibleRect && !stem.selected && activeDragKey !== stem.key
           && (point.x + extent < visibleRect.x || point.x - extent > visibleRect.x + visibleRect.width
             || point.y + extent < visibleRect.y || point.y - extent > visibleRect.y + visibleRect.height)) return null;
-        const canDrag = Boolean(stem.draft && canDragDraft && !stem.locked);
+        const canDrag = !stem.locked && Boolean(stem.draft ? canDragDraft : stem.movable);
         const freeDrag = canDrag ? onMoveWorld : undefined;
         const selectStem = stem.draft && onSelect ? (event: Press) => onSelect(stem,
           'shiftKey' in event.evt && isAdditiveClick(event.evt)) : undefined;
@@ -159,10 +164,15 @@ export function GraphicalIndividualPlantsLayer({
         const taskLabel = taskBadge && `${BED_TASK_SYMBOLS[taskBadge]} ${stem.taskCount}`;
         const taskLabelWidth = taskLabel ? Math.max(19, taskLabel.length * 6 + 8) : 0;
         const label = stem.label;
-        return <Group key={stem.key} {...point} draggable={canDrag} dragDistance={8}
+        return <Group key={stem.key} {...point} draggable={canDrag} dragDistance={GRAPHICAL_DRAG_DISTANCE}
           // Only the listening stem hits this group. The canopy follows without intercepting gestures.
           name={canDrag ? 'graphical-editable' : undefined}
-          onDragStart={canDrag ? event => { event.cancelBubble = true; press.current = null; } : undefined}
+          data-graphical-drag-key={stem.objectKey}
+          onDragStart={canDrag ? event => {
+            event.cancelBubble = true;
+            press.current = null;
+            if (!stem.draft && !claimDrag?.(stem, event)) event.currentTarget.stopDrag();
+          } : undefined}
           onDragMove={canDrag ? event => {
             event.cancelBubble = true;
             if (shouldCancelDrag?.()) return;
@@ -198,16 +208,19 @@ export function GraphicalIndividualPlantsLayer({
             event.cancelBubble = true;
             const node = event.currentTarget;
             const canceled = shouldCancelDrag?.() || !event.evt || ['touchcancel', 'pointercancel'].includes(event.evt.type);
-            if (!canceled && drag.current?.key === stem.key) drag.current.apply(hasShift(event.evt));
+            const current = drag.current?.key === stem.key ? drag.current : null;
+            if (!canceled) current?.apply(hasShift(event.evt));
             drag.current = null;
             onDragReapply?.(null);
-            const stage = node.getStage();
+            const drop = !canceled && current ? node.position() : null;
+            const stage = drop && node.getStage();
             const world = stage && freeDrag ? node.getAbsolutePosition(stage) : null;
-            const position = canvasToStem(node.position(), field, surface, rotation);
             // Reset the shared drag transform. React applies the confirmed rounded position to both shapes.
             node.position(point);
+            node.getLayer()?.batchDraw();
             onDragPreview?.(stem.key, null);
-            if (canceled) return;
+            if (!drop) return;
+            const position = canvasToStem(drop, field, surface, rotation);
             if (world && freeDrag) freeDrag(stem.key, world);
             else if (position) onMove(stem.key, position);
           } : undefined}>
@@ -219,8 +232,9 @@ export function GraphicalIndividualPlantsLayer({
           <Circle radius={radius / zoom} fill={colors.stem}
             stroke={stem.selected ? theme.palette.primary.dark : theme.palette.common.white}
             strokeWidth={2} strokeScaleEnabled={false}
-            listening={Boolean(stem.objectKey || selectStem || canDrag)} hitStrokeWidth={canDrag ? 26 / zoom : 10 / zoom}
+            listening={Boolean(stem.objectKey || selectStem || canDrag)} hitStrokeWidth={(stem.draft && canDrag ? 26 : 16) / zoom}
             data-graphical-object-key={stem.objectKey} data-task-urgency={taskBadge} data-task-count={taskBadge ? stem.taskCount : undefined}
+            data-selected={stem.selected || undefined}
             data-crop-phase={stem.phase ?? undefined}
             data-testid={`individual-stem-${stem.key}`} data-x-m={stem.x_m} data-y-m={stem.y_m}
             onMouseDown={selectStem ? beginPress : undefined}

@@ -294,7 +294,7 @@ test('locks a bed without losing selection and unlocks it after reload (#1781)',
   const dimensions = await apiRequest<{ width_m: number }>(page, 'GET', bedPath);
   await toolbar.getByRole('textbox', { name: 'Breite (m)' }).fill('2,5');
   await apiRequest(page, 'PATCH', lockPath, { target: `bed:${bed.id}`, locked: true });
-  const denied = page.waitForResponse(item => item.url().endsWith(bedPath) && item.request().method() === 'PUT');
+  const denied = page.waitForResponse(item => item.url().endsWith(bedPath) && item.request().method() === 'PATCH');
   await toolbar.getByRole('button', { name: 'Speichern', exact: true }).click();
   expect((await denied).status()).toBe(409);
   await expect(toolbar.getByRole('alert')).toContainText('Entsperre die Position');

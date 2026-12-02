@@ -69,10 +69,13 @@ type MockDragTarget = {
   x: () => number;
   y: () => number;
   stopDrag: () => void;
+  hit?: object;
+  isAncestorOf: (node: object) => boolean;
 };
 type MockDragEvent = { evt?: Event; target: MockDragTarget; currentTarget?: MockDragTarget };
 
 const mockKonvaNodes: Record<string, {
+  hitKey?: string;
   getPosition: () => { x: number; y: number };
   setPosition: (position: { x: number; y: number }) => void;
   handlers: {
@@ -91,12 +94,27 @@ const createKonvaTarget = (positionRef: {
   x: () => positionRef.current.x,
   y: () => positionRef.current.y,
   stopDrag: () => undefined,
+  hit: undefined as object | undefined,
+  isAncestorOf(node: object) { return this.hit === node; },
 });
+
+function startMockDrag(node: (typeof mockKonvaNodes)[string], target: MockDragTarget) {
+  if (node.hitKey) {
+    const hit = {
+      getStage: () => ({}),
+      getAttrs: () => ({ 'data-graphical-object-key': node.hitKey }),
+      hasName: () => false,
+    };
+    target.hit = hit;
+    mockStageApi.handlers.onMouseDown?.({ evt: new MouseEvent('mousedown', { button: 0 }), target: hit });
+  }
+  node.handlers.onDragStart?.({ evt: new Event('dragstart'), target });
+}
 
 function dragMockNode(node: (typeof mockKonvaNodes)[string], position: LocationBoundaryOrigin) {
   const target = createKonvaTarget({ current: node.getPosition() });
   act(() => {
-    node.handlers.onDragStart?.({ evt: new Event('dragstart'), target });
+    startMockDrag(node, target);
     target.position(position);
     node.handlers.onDragMove?.({ evt: new Event('mousemove'), target });
     node.handlers.onDragEnd?.({ evt: new Event('mouseup'), target });
@@ -151,6 +169,7 @@ vi.mock("react-konva", async () => {
       const {
         cornerRadius,
         hitStrokeWidth,
+        dragDistance,
         listening,
         scaleX,
         scaleY,
@@ -167,6 +186,7 @@ vi.mock("react-konva", async () => {
       } = props;
       void cornerRadius;
       void hitStrokeWidth;
+      void dragDistance;
       void listening;
       void scaleX;
       void scaleY;
@@ -177,6 +197,7 @@ vi.mock("react-konva", async () => {
 
       const testId =
         typeof props["data-testid"] === "string" ? props["data-testid"] : null;
+      const hitKey = typeof props["data-graphical-drag-key"] === "string" ? props["data-graphical-drag-key"] : undefined;
       const positionRef = React.useRef({
         x: Number(x ?? 0),
         y: Number(y ?? 0),
@@ -189,6 +210,7 @@ vi.mock("react-konva", async () => {
       React.useEffect(() => {
         if (!testId) return;
         mockKonvaNodes[testId] = {
+          hitKey,
           getPosition: () => positionRef.current,
           setPosition: (position) => {
             positionRef.current = position;
@@ -205,7 +227,7 @@ vi.mock("react-konva", async () => {
         return () => {
           delete mockKonvaNodes[testId];
         };
-      }, [testId, onDragStart, onDragMove, onDragEnd]);
+      }, [testId, hitKey, onDragStart, onDragMove, onDragEnd]);
 
       return (
         <div
@@ -264,6 +286,7 @@ vi.mock("react-konva", async () => {
 
       const stageTarget = {
         getStage: () => stageTarget,
+        container: () => document.createElement('div'),
       };
 
       return (
@@ -599,7 +622,7 @@ describe("GraphicalFields", async () => {
       const bedOffset = mockKonvaNodes["bed-group-100"].getPosition();
       const target = { current: { ...from } };
       const drag = createKonvaTarget(target);
-      act(() => node.handlers.onDragStart?.({ evt: new Event('dragstart'), target: drag }));
+      act(() => startMockDrag(node, drag));
       for (const delta of [20, 40]) {
         target.current = { x: from.x + delta, y: from.y + delta };
         act(() => node.handlers.onDragMove?.({ evt: new Event("mousemove"), target: drag }));
@@ -626,13 +649,14 @@ describe("GraphicalFields", async () => {
     await renderGraphic(<GraphicalFields canEditAreas />);
     await screen.findByTestId("bed-rect-100");
     fireEvent.click(screen.getByRole("button", { name: "Flächen bearbeiten" }));
-    const { getPosition, handlers } = mockKonvaNodes["field-group-10"];
+    const node = mockKonvaNodes["field-group-10"];
+    const { getPosition, handlers } = node;
     const from = getPosition();
     const target = { current: { x: from.x + 40, y: from.y + 25 } };
     const field = createKonvaTarget(target);
     const bed = createKonvaTarget({ current: { x: 10, y: 40 } });
     act(() => {
-      handlers.onDragStart?.({ evt: new Event('dragstart'), target: field });
+      startMockDrag(node, field);
       handlers.onDragMove?.({ evt: new Event('touchmove'), target: field });
       handlers.onDragEnd?.({ evt: new Event("mouseup"), target: bed, currentTarget: field });
       handlers.onDragEnd?.({ evt: new Event("touchcancel"), target: field });
@@ -821,7 +845,7 @@ describe("GraphicalFields", async () => {
       });
       mockStageApi.setPointer(165, 195);
       mockStageApi.handlers.onMouseMove?.({
-        evt: new MouseEvent("mousemove", { button: 0 }),
+        evt: new MouseEvent("mousemove", { button: 0, buttons: 1 }),
         target: {
           getStage() {
             return this;

@@ -9,7 +9,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 from rest_framework import serializers
 
-from farm.history import _serialize_instance
+from farm.history import _current_actor_label, _serialize_instance
 from farm.history.project_restore import ensure_project_checkpoint
 from farm.history.records import revision_batch, start_batch_operation
 from farm.models import BatchOperation, EntityRevision, PlantingPlan
@@ -411,7 +411,6 @@ def _check_source(plan, scene, expected):
 
 def move_graphic_stem(view, plan, data):
     project = view.request.active_project
-    lock_crop_project(project.pk)
     scene = lock_graphic_scene(project, data['scene'])
     _check_source(plan, scene, data['placement_updated_at'])
     area, stem = scene.resolve(data['point'])
@@ -423,23 +422,47 @@ def move_graphic_stem(view, plan, data):
     others = [item for item in plan.individual_positions if item['id'] != stem['id']]
     if key == plan_parent_key(plan):
         updated = [stem if item['id'] == stem['id'] else item for item in plan.individual_positions]
-        return [_update_plan(view, plan, individual_positions=updated)]
-    if plan.individual_total == 1:
-        return [_update_plan(view, plan, individual_positions=[stem], **_parent_columns(key))]
-    _require_safe_split(plan)
+        return [_update_plan(view, plan, individual_positions=updated)], None
+    split_required = plan.individual_total != 1
+    if split_required:
+        _require_safe_split(plan)
+    source = {
+        'id': plan.pk,
+        'fields': {
+            **_parent_columns(plan_parent_key(plan)),
+            'individual_positions': plan.individual_positions,
+            'individual_count': plan.individual_count,
+        },
+        'stem': stem['id'],
+        'scene': data['scene'],
+    }
     ensure_project_checkpoint(project)
     batch = start_batch_operation(
         project=project,
         operation_type=BatchOperation.TYPE_INDIVIDUAL_PLACEMENT,
+        user_name=_current_actor_label(view.request),
         initiated_by_id=view.request.user.pk,
     )
     with revision_batch(batch):
-        split = _split_plan(
-            view, plan, key, [stem], exact_count=plan.individual_count,
-            canopy=plan.estimated_canopy_diameter_m,
-        )
-        values = {'individual_positions': others}
-        if plan.individual_count is not None:
-            values['individual_count'] = plan.individual_count - 1
-        _update_plan(view, plan, **values)
-    return [plan, split]
+        if split_required:
+            split = _split_plan(
+                view, plan, key, [stem], exact_count=plan.individual_count,
+                canopy=plan.estimated_canopy_diameter_m,
+            )
+            values = {'individual_positions': others}
+            if plan.individual_count is not None:
+                values['individual_count'] = plan.individual_count - 1
+            plans = [_update_plan(view, plan, **values), split]
+        else:
+            plans = [_update_plan(view, plan, individual_positions=[stem], **_parent_columns(key))]
+    batch.context = {
+        'plans': [item.pk for item in plans],
+        '_placement_undo': {
+            'appended': {},
+            'versions': {str(item.pk): item.updated_at.isoformat() for item in plans},
+            'source': source,
+        },
+    }
+    batch.completed_at = timezone.now()
+    batch.save(update_fields=['context', 'completed_at'])
+    return plans, batch.pk

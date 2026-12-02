@@ -747,6 +747,49 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
             origin='automatic', status='pending',
         ).exists())
         self.assertEqual(self.client.post(url, move, format='json').status_code, 409)
+        undo_url = f"{HISTORY_BATCH_URL}{moved.json()['undo_batch_id']}/revert/"
+        ProjectMembership.objects.filter(project=self.project, user=self.user).update(
+            role=ProjectMembership.ROLE_MEMBER,
+        )
+        lock_url = f'/openfarmplanner/api/locations/{self.location.pk}/position-locks/'
+        lock = {'target': f'plant:{stem}', 'plan_id': target['id'], 'locked': True}
+        self.assertEqual(self.client.patch(lock_url, lock, format='json').status_code, 200)
+        blocked = self.client.post(undo_url)
+        self.assertEqual(blocked.data['code'], 'graphic_position_locked')
+        unlocked = self.client.patch(lock_url, {**lock, 'locked': False}, format='json')
+        self.assertEqual(unlocked.status_code, 200, unlocked.data)
+        undone = self.client.post(undo_url)
+        self.assertEqual(undone.status_code, 200, undone.data)
+        restored = self.client.get(f"{URL}{plan['id']}/").json()
+        self.assertEqual(restored['individual_positions'], plan['individual_positions'])
+        self.assertEqual(tuple(restored[key] for key in counts), (4, 2, 2))
+        self.assertFalse(PlantingPlan.objects.filter(pk=target['id']).exists())
+        self.assertFalse(Task.objects.filter(planting_plan_id=target['id']).exists())
+
+    def test_reparented_single_stem_undo_checks_geometry_and_preserves_the_plan(self):
+        scene = self.graphic_scene()
+        plan = self.create_plan(individual_positions=[{'x_m': 4, 'y_m': 3}]).json()
+        stem, = plan['individual_positions']
+        move = self.client.post(f"{URL}{plan['id']}/graphic-move/", {
+            'scene': scene, 'stem': stem['id'], 'placement_updated_at': plan['updated_at'],
+            'point': self.graphic_point(self.bed, 2, 3),
+        }, format='json')
+        self.assertEqual(move.status_code, 200, move.data)
+        reparented, = move.data['plans']
+        self.assertEqual((reparented['id'], reparented['bed']), (plan['id'], self.bed.pk))
+        undo_url = f"{HISTORY_BATCH_URL}{move.data['undo_batch_id']}/revert/"
+        self.bed.length_m = 5
+        self.bed.save()
+        refused = self.client.post(undo_url)
+        self.assertEqual(refused.status_code, 409, refused.data)
+        self.assertEqual(refused.data['code'], 'individual_placement_undo_changed')
+        self.bed.length_m = 4
+        self.bed.save()
+        undone = self.client.post(undo_url)
+        self.assertEqual(undone.status_code, 200, undone.data)
+        restored = self.client.get(f"{URL}{plan['id']}/").json()
+        self.assertEqual(restored['parcel'], self.field.pk)
+        self.assertEqual(restored['individual_positions'], [stem])
 
     def test_count_only_bed_has_unmeasured_capacity_during_occupancy(self):
         self.graphic_scene()
