@@ -75,6 +75,9 @@ class UserProjectSettings(models.Model):
         default=0,
         help_text='How often the table edit hint was shown, across all tables and devices.',
     )
+    retired_hints = models.JSONField(default=list, blank=True)
+    hint_generation = models.PositiveIntegerField(default=0)
+    table_edit_hint_display_ids = models.JSONField(default=list, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

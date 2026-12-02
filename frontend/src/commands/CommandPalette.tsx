@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Alert,
   Dialog,
   DialogContent,
   List,
@@ -18,6 +19,7 @@ interface CommandPaletteProps {
   open: boolean;
   commands: CommandSpec[];
   onClose: () => void;
+  onDismissShortcutHint?: () => void;
 }
 
 interface GroupedCommands {
@@ -35,8 +37,8 @@ function groupCommands(commands: CommandSpec[]): GroupedCommands[] {
   return Array.from(grouped.entries()).map(([group, groupCommands]) => ({ group, commands: groupCommands }));
 }
 
-export function CommandPalette({ open, commands, onClose }: CommandPaletteProps) {
-  const { t } = useTranslation('navigation');
+export function CommandPalette({ open, commands, onClose, onDismissShortcutHint }: CommandPaletteProps) {
+  const { t } = useTranslation(['navigation', 'common']);
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -138,6 +140,13 @@ export function CommandPalette({ open, commands, onClose }: CommandPaletteProps)
           aria-label={t('commandPalette.label')}
           sx={{ mb: 2 }}
         />
+        {onDismissShortcutHint && <Alert severity="info" role="note" sx={{ mb: 1 }}
+          closeText={t('common:actions.close')} onClose={() => {
+            inputRef.current?.focus();
+            onDismissShortcutHint();
+          }}>
+          {t('commandPalette.shortcutHint')}
+        </Alert>}
         {filteredCommands.length === 0 ? (
           <Box sx={{ py: 2 }}>
             <Typography color="text.secondary">{t('commandPalette.emptyTitle')}</Typography>

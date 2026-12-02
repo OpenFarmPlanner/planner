@@ -48,18 +48,29 @@ def record_table_edit_hint_event(
         settings_row, _created = (
             UserProjectSettings.objects.select_for_update().get_or_create(user=user)
         )
-        if not settings_row.table_edit_hint_done:
-            if event == 'shown':
-                settings_row.table_edit_hint_shown_count = min(
-                    settings_row.table_edit_hint_shown_count + 1,
-                    TABLE_EDIT_HINT_MAX_SHOWN,
-                )
-                settings_row.table_edit_hint_done = (
-                    settings_row.table_edit_hint_shown_count >= TABLE_EDIT_HINT_MAX_SHOWN
-                )
-            else:
-                settings_row.table_edit_hint_done = True
-            settings_row.save(
-                update_fields=['table_edit_hint_done', 'table_edit_hint_shown_count', 'updated_at'],
-            )
+        # A pre-reset client cannot supply the generation of the reset state.
+        if settings_row.hint_generation == 0:
+            apply_table_edit_hint_event(settings_row, event)
     return serialize_table_edit_hint(settings_row)
+
+
+def apply_table_edit_hint_event(row, event, *, display_id=None):
+    """Apply a display or retirement while holding the account settings lock."""
+    if row.table_edit_hint_done:
+        return
+    fields = ['table_edit_hint_done', 'updated_at']
+    if event == 'shown':
+        if display_id is not None:
+            receipt = str(display_id)
+            if receipt in row.table_edit_hint_display_ids:
+                return
+            row.table_edit_hint_display_ids = [*row.table_edit_hint_display_ids, receipt]
+            fields.append('table_edit_hint_display_ids')
+        row.table_edit_hint_shown_count = min(
+            row.table_edit_hint_shown_count + 1, TABLE_EDIT_HINT_MAX_SHOWN,
+        )
+        fields.append('table_edit_hint_shown_count')
+        row.table_edit_hint_done = row.table_edit_hint_shown_count >= TABLE_EDIT_HINT_MAX_SHOWN
+    else:
+        row.table_edit_hint_done = True
+    row.save(update_fields=fields)

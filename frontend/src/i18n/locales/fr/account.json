@@ -94,11 +94,15 @@
     "invalid": "Le lien de confirmation n'est pas valide ou a expiré.",
     "success": "Votre adresse e-mail a été modifiée."
   },
+  "hints": {
+    "title": "Astuces",
+    "description": "Affichez à nouveau les astuces sur les tableaux, le graphique, les tâches et les raccourcis clavier sur tous vos appareils.",
+    "resetAction": "Afficher à nouveau les astuces",
+    "resetDone": "Les astuces ont été réinitialisées.",
+    "saveFailed": "Impossible d’enregistrer vos astuces. Réessayez."
+  },
   "developer": {
     "title": "Développeur",
-    "hintsDescription": "Réinitialiser les indications locales de développement ou afficher à nouveau l'accueil du premier projet. Cela ne supprime ni projets ni données de compte.",
-    "hintsResetDone": "Indications réinitialisées.",
-    "resetHintsAction": "Réinitialiser les indications",
     "showOnboardingAction": "Afficher à nouveau l'accueil"
   },
   "language": {

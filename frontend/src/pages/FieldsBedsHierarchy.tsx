@@ -579,7 +579,6 @@ function FieldsBedsHierarchy({
     closeTouchContextMenuHint,
     markTouchContextMenuHintUsed,
   } = useContextMenuHint({
-    contextKey: "fieldsBeds",
     enabled: !suppressContextMenuHint,
     isLoading: loading,
     hasRows: hasUsableHierarchyRows,

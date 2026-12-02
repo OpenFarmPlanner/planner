@@ -598,6 +598,29 @@ on a cell of another row — the mouse press put it there before the save ran.
 `EditableDataGrid` never moved focus after a blur save, so the Anbaupläne
 table did not have the bug.
 
+### Account-wide discovery hints
+
+Tables and hierarchy lists share one mouse context-menu lesson and one
+independent touch lesson. Opening the menu keeps its hint and anchor in place
+until the menu closes. Explicit dismissal removes the hint immediately.
+Graphic keeps separate mouse and touch lessons and its optional planning note.
+The command palette explains its keyboard shortcut inline when opened with
+the pointer. Using the shortcut or closing the hint retires that lesson.
+
+Account bootstrap includes saved hint progress in `/api/auth/me/`. One
+account store coordinates the visible hints and records meaningful events
+with `POST /api/auth/account/hints/`. It refreshes on focus and reconnect
+and retries unacknowledged events in memory. Show hints again in Account
+settings resets all these tips along with the edit and task-drag hints.
+Each write checks the account and reset generation, so a delayed request
+from an earlier generation cannot undo a reset.
+
+The temporary import reads only recognized old browser keys for the current
+account during initialization. It adds the mapped lessons to saved progress
+and deletes only keys the server acknowledged. Reset makes old browser keys
+ineligible on every device. The removal scope and production-based schedule
+are tracked in [#1888](https://github.com/OpenFarmPlanner/planner/issues/1888).
+
 ### The edit hint
 
 A single mouse click on an editable cell (not a keyboard-generated click,
@@ -624,18 +647,12 @@ An earlier version showed the hint only on a second single click on the same
 cell. Users who clicked twice quickly produced a double click instead, which
 started the edit and retired the hint before they ever saw it.
 
-The hint is retired for good — in both tables and on every device — once
+The hint is retired across tables and devices once
 the user started an edit by double click, Enter, F2 or typing, closed the
-hint with its button, or saw it three times. The state is one flag and one
-counter on `accounts.UserProjectSettings` (`table_edit_hint_done`,
-`table_edit_hint_shown_count`), exposed in `/api/auth/me/` as
-`table_edit_hint` and updated through `POST
-/api/auth/account/table-edit-hint/` with an event (`shown`, `edited`,
-`dismissed`); the server applies the retirement rules
-(`accounts/table_edit_hint.py`). Within a session a module-level store in
-`useEditHint.ts` carries the state from one table to the other without
-waiting for a `/me` reload. The timeout, the next click, scrolling and
-Escape only hide the bubble.
+hint with its button, or saw it three times. The existing flag and counter
+on `accounts.UserProjectSettings` keep these rules
+(`accounts/table_edit_hint.py`). Each display has a receipt so a retry counts
+once. The timeout, the next click, scrolling and Escape only hide the bubble.
 
 ## Keyboard editing/navigation inside the grid
 

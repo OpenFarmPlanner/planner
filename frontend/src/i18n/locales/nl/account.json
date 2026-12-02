@@ -94,11 +94,15 @@
     "invalid": "De bevestigingslink is ongeldig of verlopen.",
     "success": "Je e-mailadres is gewijzigd."
   },
+  "hints": {
+    "title": "Tips",
+    "description": "Toon tips over tabellen, de grafische weergave, taken en sneltoetsen opnieuw op al je apparaten.",
+    "resetAction": "Tips opnieuw tonen",
+    "resetDone": "De tips zijn opnieuw ingesteld.",
+    "saveFailed": "Je tips konden niet worden opgeslagen. Probeer het opnieuw."
+  },
   "developer": {
     "title": "Ontwikkelaar",
-    "hintsDescription": "Herstel lokale ontwikkeltips of toon de introductie voor je eerste project opnieuw. Dit verwijdert geen projecten of accountgegevens.",
-    "hintsResetDone": "Tips hersteld.",
-    "resetHintsAction": "Tips herstellen",
     "showOnboardingAction": "Introductie opnieuw tonen"
   },
   "language": {

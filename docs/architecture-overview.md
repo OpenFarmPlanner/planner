@@ -76,7 +76,7 @@ docs/                  # This documentation
     stored row.
 - **`accounts`** owns the Django `User` lifecycle: registration/activation,
   password reset, per-user project settings (`UserProjectSettings`:
-  default/last project, UI language, the state of the table edit hint),
+  default/last project, UI language, account-wide discovery hints),
   account deletion with a grace period, self-service
   personal data export, and document-consent tracking. There is no custom
   `AUTH_USER_MODEL`. Sign-in with Google/Microsoft is layered on top via
@@ -234,7 +234,9 @@ that is all except Tasks (#1582). The first visit to Graphic shows a one-time
 note that graphical planning is optional, in a row above the drawing area
 (#1778): the canvas is shorter by that row for layout and fit until the note
 is closed (short phone landscape defers the unread note to a taller view), and the context-menu gesture hint only follows afterwards, so the
-two never stack; the account's hint reset shows it again.
+two appear in sequence. Graphic keeps its gesture lessons separate from the
+shared table lesson for each input mode. Show hints again in Account settings
+restores both Graphic lessons and the optional planning note across devices.
 Selecting a measured location, parcel or bed in Edit areas, or the *Edit
 dimensions* command, opens a contextual toolbar above the drawing area
 (`GraphicalContextToolbar`, #1776) with its name, length, width, area and

@@ -20,6 +20,7 @@ from farm.models import ProjectMembership
 from farm.project_context import resolve_project_for_user
 from farm.services.demo_project import is_demo_project_description
 
+from .account_hints import serialize_account_hints
 from .consent import get_pending_consent_documents, has_accepted_current, record_acceptance
 from .disposable_domains import is_disposable_email_domain
 from .models import AccountDeletionRequest, DocumentConsent, PublicProfile, UserProjectSettings
@@ -82,6 +83,7 @@ class UserSerializer(serializers.ModelSerializer):
     ui_language = serializers.SerializerMethodField()
     table_edit_hint = serializers.SerializerMethodField()
     task_drag_hint_done = serializers.SerializerMethodField()
+    account_hints = serializers.SerializerMethodField()
 
     class Meta:
         model = User
@@ -110,6 +112,7 @@ class UserSerializer(serializers.ModelSerializer):
             'ui_language',
             'table_edit_hint',
             'task_drag_hint_done',
+            'account_hints',
         )
         read_only_fields = fields
 
@@ -124,6 +127,9 @@ class UserSerializer(serializers.ModelSerializer):
     def get_table_edit_hint(self, obj: User) -> TableEditHintState:
         """Shared state of the inline table edit hint (see accounts/table_edit_hint.py)."""
         return serialize_table_edit_hint(getattr(obj, 'project_settings', None))
+
+    def get_account_hints(self, obj: User) -> dict:
+        return serialize_account_hints(getattr(obj, 'project_settings', None))
 
     def get_display_name(self, obj: User) -> str:
         full_name = f'{obj.first_name} {obj.last_name}'.strip()

@@ -1,11 +1,12 @@
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { useMemo } from 'react';
 import { CommandProvider } from '../commands/CommandProvider';
 import { FocusManagerProvider } from '../focus/FocusManager';
-import { useCommandContext, useCommandContextTag, useRegisterCommands } from '../commands/useCommandContext';
+import { useCommandContext, useRegisterCommands } from '../commands/useCommandContext';
 import { createRootCommands } from '../commands/commands';
 import type { CommandSpec } from '../commands/types';
+import { createHintHarness } from './helpers/accountHints';
 
 function CommandFixture({ available }: { available: boolean }): React.ReactElement {
   const commands = useMemo<CommandSpec[]>(() => [
@@ -75,10 +76,6 @@ function RootCommandFixture(props: {
 }
 
 describe('CommandProvider', () => {
-  beforeEach(() => {
-    localStorage.setItem('ofp.shortcutHintSeen', '1');
-  });
-
   it('hides unavailable commands in palette', async () => {
     render(
       <FocusManagerProvider><CommandProvider>
@@ -91,131 +88,29 @@ describe('CommandProvider', () => {
     expect(screen.queryByText('Fixture Command')).not.toBeInTheDocument();
   });
 
-  it('shows one-time shortcut hint only once', async () => {
-    vi.useFakeTimers();
-    localStorage.removeItem('ofp.shortcutHintSeen');
-
-    function FeaturePageFixture(): React.ReactElement {
-      useCommandContextTag('crops');
-      return <div>feature page</div>;
+  it('shows shortcut discovery inline after opening the palette and persists an explicit dismissal', async () => {
+    const { Wrapper, write } = createHintHarness();
+    function OpenPalette(): React.ReactElement {
+      const { openPalette } = useCommandContext();
+      return <button onClick={openPalette}>Öffnen</button>;
     }
-
-    const { rerender } = render(
-      <FocusManagerProvider><CommandProvider>
-        <FeaturePageFixture />
-      </CommandProvider></FocusManagerProvider>,
-    );
-
-    act(() => {
-      vi.advanceTimersByTime(3000);
-    });
-    expect(localStorage.getItem('ofp.shortcutHintSeen')).toBe('1');
-
-    rerender(
-      <FocusManagerProvider><CommandProvider>
-        <div>second</div>
-      </CommandProvider></FocusManagerProvider>,
-    );
-
-    act(() => {
-      vi.advanceTimersByTime(3000);
-    });
-    expect(localStorage.getItem('ofp.shortcutHintSeen')).toBe('1');
-
-    vi.useRealTimers();
+    render(<FocusManagerProvider><CommandProvider><OpenPalette /></CommandProvider></FocusManagerProvider>, { wrapper: Wrapper });
+    expect(screen.queryByRole('note')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Öffnen' }));
+    const note = screen.getByRole('note');
+    await act(async () => fireEvent.click(within(note).getByRole('button', { name: 'Schließen' })));
+    expect(write).toHaveBeenCalledWith(7, 0, { event: 'dismissed', hint: 'shortcut-discovery' });
+    expect(screen.queryByRole('note')).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Aktionssuche' })).toHaveFocus();
   });
 
-  it('keeps the shortcut hint eligible on touch-only layouts and preserves the shortcut', () => {
-    vi.useFakeTimers();
-    localStorage.removeItem('ofp.shortcutHintSeen');
-    const touchQuery = new EventTarget() as MediaQueryList & { matches: boolean };
-    Object.assign(touchQuery, { matches: true });
-    vi.stubGlobal('matchMedia', (query: string) => query.includes('any-hover: none')
-      ? touchQuery : Object.assign(new EventTarget(), { matches: false }));
-
-    function FeaturePageFixture() {
-      useCommandContextTag('areas');
-      return <div>feature page</div>;
-    }
-
-    try {
-      render(<FocusManagerProvider><CommandProvider>
-        <RootCommandFixture />
-        <FeaturePageFixture />
-      </CommandProvider></FocusManagerProvider>);
-      act(() => { vi.advanceTimersByTime(3000); });
-      expect(localStorage.getItem('ofp.shortcutHintSeen')).toBeNull();
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-
-      fireEvent.keyDown(window, { key: 'k', altKey: true });
-      expect(screen.getByRole('dialog')).toBeInTheDocument();
-      fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
-      act(() => { vi.advanceTimersByTime(500); });
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-
-      act(() => {
-        touchQuery.matches = false;
-        touchQuery.dispatchEvent(new Event('change'));
-      });
-      act(() => { vi.advanceTimersByTime(3000); });
-      expect(localStorage.getItem('ofp.shortcutHintSeen')).toBe('1');
-      expect(screen.getByRole('alert')).toBeInTheDocument();
-    } finally {
-      vi.unstubAllGlobals();
-      vi.useRealTimers();
-    }
-  });
-
-  it('defers the one-time shortcut hint while a dialog is open, instead of overlapping its buttons', () => {
-    // Regression test: the hint used to fire on a fixed timer regardless of
-    // what was on screen, and its Snackbar renders above any open MUI
-    // Dialog - so it could land right on top of a dialog's action buttons
-    // and block clicks on them (this is how a crop-library E2E test ended
-    // up hanging on a dialog button it could no longer hit).
-    vi.useFakeTimers();
-    localStorage.removeItem('ofp.shortcutHintSeen');
-
-    function FeaturePageFixture({ dialogOpen }: { dialogOpen: boolean }): React.ReactElement {
-      useCommandContextTag('crops');
-      return (
-        <div>
-          feature page
-          {dialogOpen ? <div role="dialog" aria-modal="true">a dialog is open</div> : null}
-        </div>
-      );
-    }
-
-    const { rerender } = render(
-      <FocusManagerProvider><CommandProvider>
-        <FeaturePageFixture dialogOpen />
-      </CommandProvider></FocusManagerProvider>,
-    );
-
-    act(() => {
-      vi.advanceTimersByTime(2000);
-    });
-    expect(localStorage.getItem('ofp.shortcutHintSeen')).toBeNull();
-    expect(screen.queryByText(/Command Palette/)).not.toBeInTheDocument();
-
-    act(() => {
-      vi.advanceTimersByTime(5000);
-    });
-    expect(localStorage.getItem('ofp.shortcutHintSeen')).toBeNull();
-
-    // Once the dialog closes and stays closed, the hint still shows - this
-    // guards against a fix that waits forever instead of just deferring.
-    rerender(
-      <FocusManagerProvider><CommandProvider>
-        <FeaturePageFixture dialogOpen={false} />
-      </CommandProvider></FocusManagerProvider>,
-    );
-
-    act(() => {
-      vi.advanceTimersByTime(3000);
-    });
-    expect(localStorage.getItem('ofp.shortcutHintSeen')).toBe('1');
-
-    vi.useRealTimers();
+  it('retires shortcut discovery when the keyboard action actually opens the palette', async () => {
+    const { Wrapper, write } = createHintHarness();
+    render(<FocusManagerProvider><CommandProvider><RootCommandFixture /></CommandProvider></FocusManagerProvider>, { wrapper: Wrapper });
+    await act(async () => fireEvent.keyDown(window, { key: 'k', altKey: true }));
+    expect(screen.getByRole('textbox', { name: 'Aktionssuche' })).toBeInTheDocument();
+    expect(screen.queryByRole('note')).not.toBeInTheDocument();
+    expect(write).toHaveBeenCalledWith(7, 0, { event: 'used', hint: 'shortcut-discovery' });
   });
 
   it('shows root shortcut commands but hides direct page navigation entries', () => {
