@@ -1,12 +1,17 @@
 """Project-scoped CRUD for individual planting-plan loss incidents."""
 
+from typing import Any
+
 from django.db import transaction
 from rest_framework import serializers, viewsets
+from rest_framework.request import Request
+from rest_framework.response import Response
 
 from farm.common.mixins import ProjectRevisionMixin, ProjectScopedMixin
 from farm.models import CropLoss, EntityRevision, PlantingPlan, Season
 from farm.models.crop_losses import CropLossType, CropLossUnit
 from farm.project_context import resolve_season_id_from_request
+from farm.services.bed_capacity import lock_crop_layout_project
 
 from .season_context import resolve_record_season
 
@@ -119,15 +124,18 @@ class CropLossViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.ModelVi
         )
 
     @transaction.atomic
-    def create(self, request, *args, **kwargs):
+    def create(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        lock_crop_layout_project(request.active_project.pk)
         return super().create(request, *args, **kwargs)
 
     @transaction.atomic
-    def update(self, request, *args, **kwargs):
+    def update(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        lock_crop_layout_project(request.active_project.pk)
         return super().update(request, *args, **kwargs)
 
     @transaction.atomic
-    def destroy(self, request, *args, **kwargs):
+    def destroy(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        lock_crop_layout_project(request.active_project.pk)
         return super().destroy(request, *args, **kwargs)
 
     def perform_create(self, serializer):

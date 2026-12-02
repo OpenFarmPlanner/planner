@@ -1,10 +1,13 @@
 """Project-scoped harvest records, plan suggestions, and recorded totals."""
 
+from typing import Any
+
 from django.db import transaction
 from django.db.models import Prefetch
 from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound
+from rest_framework.request import Request
 from rest_framework.response import Response
 
 from farm.common.mixins import ProjectRevisionMixin, ProjectScopedMixin
@@ -12,6 +15,7 @@ from farm.history import _serialize_instance
 from farm.history.records import internal_project_versions
 from farm.models import Crop, EntityRevision, HarvestAllocation, HarvestRecord, Season
 from farm.project_context import resolve_season_id_from_request
+from farm.services.bed_capacity import lock_crop_layout_project
 from farm.services.harvests import HarvestTotals, eligible_harvest_plans, harvest_plan_sort_key
 
 from .harvest_serializers import HarvestRecordSerializer
@@ -70,15 +74,18 @@ class HarvestRecordViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mo
         return queryset.filter(date__range=(season.start_date, season.end_date))
 
     @transaction.atomic
-    def create(self, request, *args, **kwargs):
+    def create(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        lock_crop_layout_project(request.active_project.pk)
         return super().create(request, *args, **kwargs)
 
     @transaction.atomic
-    def update(self, request, *args, **kwargs):
+    def update(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        lock_crop_layout_project(request.active_project.pk)
         return super().update(request, *args, **kwargs)
 
     @transaction.atomic
-    def destroy(self, request, *args, **kwargs):
+    def destroy(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        lock_crop_layout_project(request.active_project.pk)
         return super().destroy(request, *args, **kwargs)
 
     def perform_create(self, serializer):

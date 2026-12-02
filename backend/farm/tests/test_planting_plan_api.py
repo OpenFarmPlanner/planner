@@ -4,6 +4,7 @@ from decimal import Decimal
 import pytest
 from django.contrib.auth import get_user_model
 from django.utils import timezone
+from rest_framework.response import Response
 from rest_framework.test import APIClient
 
 from crops.models import CropSpecies, CropSpeciesTranslation
@@ -11,13 +12,16 @@ from farm.models import (
     BatchOperation,
     Bed,
     Crop,
+    CropLoss,
     Field,
     GrowingAreaGeometryVersion,
+    HarvestAllocation,
     Location,
     PlantingPlan,
     Project,
     ProjectMembership,
     Season,
+    Task,
 )
 from farm.services.crop_inheritance import GeneralCropIdentityConflict
 from farm.services.demo_project import DEMO_PROJECT_DESCRIPTION
@@ -876,7 +880,7 @@ def test_attach_an_existing_crop_layout_requires_current_preview(representation)
 
 
 @pytest.mark.django_db
-def test_attach_crop_layout_blocks_changes_to_recorded_or_historical_allocation():
+def test_attach_crop_layout_previews_recorded_work_and_protects_historical_plans():
     client, project, crop, bed = _inheritance_fixture('layout-protected')
     today = timezone.localdate()
     season = Season.objects.create(
@@ -896,8 +900,10 @@ def test_attach_crop_layout_blocks_changes_to_recorded_or_historical_allocation(
         'expected_updated_at': detail['updated_at'],
     }
     response = client.post(f'{url}layout-placement/', payload, format='json')
-    assert response.status_code == 409, response.content
-    assert response.json()['code'] == 'layout_placement_protected'
+    assert response.status_code == 200, response.content
+    assert response.json()['recorded_work']['events']['items'] == [
+        {'kind': 'sowing', 'date': today.isoformat(), 'year': None},
+    ]
     Season.objects.filter(pk=season.pk).update(end_date=today - timedelta(days=1))
     assert client.get(url).json()['layout_location_id'] is None
     response = client.post(f'{url}layout-placement/', payload, format='json')
@@ -907,6 +913,246 @@ def test_attach_crop_layout_blocks_changes_to_recorded_or_historical_allocation(
     assert (plan.layout, plan.actual_sowing_date, plan.area_usage_sqm) == (
         {}, today, Decimal('1.00'),
     )
+
+
+def _recorded_layout_fixture(slug: str) -> tuple[APIClient, PlantingPlan]:
+    client, project, crop, bed = _inheritance_fixture(slug)
+    _measured_bed(bed)
+    today = timezone.localdate()
+    season = Season.objects.create(
+        project=project, start_date=today - timedelta(days=40),
+        end_date=today + timedelta(days=180),
+    )
+    client.defaults['HTTP_X_SEASON_ID'] = str(season.pk)
+    created = client.post('/openfarmplanner/api/planting-plans/', {
+        'crop': crop.pk, 'bed': bed.pk, 'planting_date': today,
+        'layout': {'kind': 'rows', 'x_m': 0, 'y_m': 0, 'width_m': 0.5, 'length_m': 2},
+    }, format='json')
+    assert created.status_code == 201, created.content
+    return client, PlantingPlan.objects.get(pk=created.json()['id'])
+
+
+def _layout_correction(
+    client: APIClient, plan: PlantingPlan, **changes: object,
+) -> tuple[str, dict, Response]:
+    url = f'/openfarmplanner/api/planting-plans/{plan.pk}/layout-placement/'
+    draft = {'layout': {**plan.layout, 'width_m': 0.75},
+             'expected_updated_at': plan.updated_at.isoformat(), **changes}
+    return url, draft, client.post(url, draft, format='json')
+
+
+def _confirm_layout(client: APIClient, url: str, draft: dict, preview: dict) -> Response:
+    return client.post(url, {
+        **draft,
+        'expected_updated_at': preview['expected_updated_at'],
+        'confirmed_allocation': preview['after'],
+        'confirmation_token': preview['confirmation_token'],
+    }, format='json')
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(('field', 'event'), [
+    ('actual_propagation_start_date', 'propagation'),
+    ('actual_sowing_date', 'sowing'),
+    ('actual_transplanting_date', 'transplanting'),
+    ('actual_harvest_start_date', 'harvest_start'),
+    ('recorded_harvest_end_date', 'harvest_end'),
+])
+def test_recorded_layout_correction_requires_specific_actual_confirmation(
+    field: str, event: str,
+) -> None:
+    client, plan = _recorded_layout_fixture(f'layout-actual-{event}')
+    today = timezone.localdate()
+    setattr(plan, field, today)
+    plan.save(update_fields=[field, 'updated_at'])
+    url, draft, response = _layout_correction(client, plan)
+    assert response.status_code == 200, response.content
+    preview = response.json()
+    assert preview['recorded_work']['events']['items'] == [
+        {'kind': event, 'date': today.isoformat(), 'year': None},
+    ]
+    assert [preview[side]['plants'] for side in ('before', 'after')] == [80, 120]
+    head = BatchOperation.objects.filter(project=plan.project).count()
+    rejected = client.post(url, {**draft, 'confirmed_allocation': preview['after']}, format='json')
+    assert rejected.status_code == 409
+    assert rejected.json()['code'] == 'layout_work_changed'
+    plan.refresh_from_db()
+    assert plan.layout['width_m'] == 0.5
+    assert BatchOperation.objects.filter(project=plan.project).count() == head
+
+    saved = _confirm_layout(client, url, draft, preview)
+    assert saved.status_code == 200, saved.content
+    assert saved.json()['plants_count'] == 120
+    plan.refresh_from_db()
+    assert getattr(plan, field) == today
+    assert plan.row_count == 3 and plan.row_length_m == Decimal('2.000')
+    undo = client.post(f"/openfarmplanner/api/history/batch/{saved.json()['undo_batch_id']}/revert/")
+    assert undo.status_code == 200, undo.content
+    plan.refresh_from_db()
+    assert getattr(plan, field) == today
+    assert plan.row_count == 2
+
+
+@pytest.mark.django_db
+def test_layout_correction_refreshes_new_actuals_and_linked_records_on_confirmation() -> None:
+    client, plan = _recorded_layout_fixture('layout-recorded-stale')
+    today = timezone.localdate()
+    task_response = client.post('/openfarmplanner/api/tasks/', {
+        'planting_plan': plan.pk, 'season': plan.season_id, 'title': 'Completed task',
+        'status': 'completed',
+    }, format='json')
+    assert task_response.status_code == 201, task_response.content
+    task = Task.objects.get(pk=task_response.json()['id'])
+    url, draft, response = _layout_correction(client, plan)
+    assert response.status_code == 200
+    preview = response.json()
+    assert preview['recorded_work'] is None
+
+    plan.harvest_occurrence_actuals = {'occurrences': {
+        str(today.year): {'start_date': today.isoformat(), 'end_date': None},
+    }}
+    plan.save(update_fields=['harvest_occurrence_actuals', 'updated_at'])
+    stale = _confirm_layout(client, url, draft, preview)
+    assert stale.status_code == 409, stale.content
+    fresh = stale.json()['preview']
+    assert stale.json()['code'] == 'layout_work_changed'
+    assert fresh['recorded_work']['events']['items'] == [
+        {'kind': 'harvest_start', 'date': today.isoformat(), 'year': today.year},
+    ]
+
+    harvest = client.post('/openfarmplanner/api/harvests/', {
+        'crop': plan.crop_id, 'date': today + timedelta(days=75), 'quantity': '90', 'unit': 'kg',
+        'allocations': [{'planting_plan': plan.pk, 'quantity': '80'}],
+    }, format='json')
+    assert harvest.status_code == 201, harvest.content
+    allocation = HarvestAllocation.objects.get(harvest_id=harvest.json()['id'])
+    loss = _add_layout_loss(client, plan, 'partial', 'percent', 25)
+    stale = _confirm_layout(client, url, draft, fresh)
+    assert stale.status_code == 409, stale.content
+    assert stale.json()['code'] == 'layout_work_changed'
+    latest = stale.json()['preview']
+    assert latest['recorded_work']['harvests']['items'][0]['quantity'] == 80
+    assert latest['recorded_work']['harvests']['items'][0]['unit'] == 'kg'
+    assert latest['recorded_work']['losses']['items'][0]['id'] == loss.pk
+    saved = _confirm_layout(client, url, draft, latest)
+    assert saved.status_code == 200, saved.content
+    plan.refresh_from_db()
+    assert plan.layout['width_m'] == 0.75
+    assert plan.harvest_occurrence_actuals['occurrences'][str(today.year)]['start_date'] == (
+        today.isoformat()
+    )
+    assert plan.harvest_allocations.get().pk == allocation.pk
+    assert plan.crop_losses.get().pk == loss.pk
+    task.refresh_from_db()
+    assert task.status == 'completed' and task.planting_plan_id == plan.pk
+
+
+def _add_layout_loss(
+    client: APIClient, plan: PlantingPlan, loss_type: str, unit: str, amount: Decimal | int | None,
+) -> CropLoss:
+    response = client.post('/openfarmplanner/api/crop-losses/', {
+        'planting_plan': plan.pk, 'date': timezone.localdate(), 'loss_type': loss_type,
+        'cause': 'frost', 'extent_unit': unit, 'extent_value': amount,
+    }, format='json')
+    assert response.status_code == 201, response.content
+    return CropLoss.objects.get(pk=response.json()['id'])
+
+
+@pytest.mark.django_db
+def test_comparable_loss_blocks_layout_without_summing_other_incidents() -> None:
+    client, plan = _recorded_layout_fixture('layout-loss-comparison')
+    losses = [
+        ('partial', 'plants', 70), ('partial', 'plants', 70),
+        ('partial', 'sqm', Decimal('0.2')), ('partial', 'percent', 100),
+        ('total', '', None),
+    ]
+    for kind, unit, value in losses:
+        _add_layout_loss(client, plan, kind, unit, value)
+    url, draft, response = _layout_correction(client, plan, layout={**plan.layout, 'length_m': 1.8})
+    assert response.status_code == 200, response.content
+    assert response.json()['after']['plants'] == 72
+    committed = _confirm_layout(client, url, draft, response.json())
+    assert committed.status_code == 200, committed.content
+    plan.refresh_from_db()
+
+    _, _, blocked = _layout_correction(client, plan, layout={**plan.layout, 'width_m': 0.25})
+    assert blocked.status_code == 409, blocked.content
+    assert blocked.json()['code'] == 'layout_allocation_conflict'
+    assert blocked.json()['record']['unit'] == 'plants'
+    assert blocked.json()['record']['recorded'] == 70
+    assert blocked.json()['record']['proposed'] == 36
+
+    for incident in plan.crop_losses.filter(extent_unit='plants'):
+        deleted = client.delete(f'/openfarmplanner/api/crop-losses/{incident.pk}/')
+        assert deleted.status_code == 204, deleted.content
+    _, _, blocked_area = _layout_correction(client, plan, layout={**plan.layout, 'length_m': 0.3})
+    assert blocked_area.status_code == 409, blocked_area.content
+    assert blocked_area.json()['record']['unit'] == 'sqm'
+    assert blocked_area.json()['record']['recorded'] == 0.2
+    assert blocked_area.json()['record']['proposed'] == 0.15
+
+
+@pytest.mark.django_db
+def test_layout_correction_proof_cannot_authorize_another_footprint() -> None:
+    client, plan = _recorded_layout_fixture('layout-confirmation-with-different-footprint')
+    _add_layout_loss(client, plan, 'partial', 'plants', 75)
+    url, draft, response = _layout_correction(client, plan)
+    assert response.status_code == 200, response.content
+    changed = {**draft, 'layout': {**draft['layout'], 'x_m': 0.1}}
+    rejected = _confirm_layout(client, url, changed, response.json())
+    assert rejected.status_code == 409, rejected.content
+    assert rejected.json()['code'] == 'layout_work_changed'
+    plan.refresh_from_db()
+    assert plan.layout['x_m'] == 0 and plan.row_count == 2
+
+
+@pytest.mark.django_db
+def test_layout_undo_does_not_restore_allocation_below_comparable_record() -> None:
+    client, plan = _recorded_layout_fixture('layout-undo-comparable-loss')
+    loss = _add_layout_loss(client, plan, 'partial', 'plants', 100)
+    url, draft, response = _layout_correction(client, plan)
+    assert response.status_code == 200, response.content
+    saved = _confirm_layout(client, url, draft, response.json())
+    assert saved.status_code == 200, saved.content
+    undo = client.post(f"/openfarmplanner/api/history/batch/{saved.json()['undo_batch_id']}/revert/")
+    assert undo.status_code == 409, undo.content
+    assert undo.json()['code'] == 'crop_layout_undo_changed'
+    plan.refresh_from_db()
+    assert plan.row_count == 3 and plan.crop_losses.get().pk == loss.pk
+
+
+@pytest.mark.django_db
+def test_layout_spacing_only_checks_work_and_ordinary_update_cannot_bypass_it() -> None:
+    client, plan = _recorded_layout_fixture('layout-checked-spacing')
+    plan.actual_sowing_date = timezone.localdate()
+    plan.save(update_fields=['actual_sowing_date', 'updated_at'])
+    url, draft, response = _layout_correction(
+        client, plan, layout=plan.layout, row_spacing_m='0.240',
+    )
+    assert response.status_code == 200, response.content
+    data = response.json()
+    assert data['before'] == data['after']
+    assert data['before_details']['row_spacing_m'] == 0.25
+    assert data['after_details']['row_spacing_m'] == 0.24
+    assert data['recorded_work']['events']['count'] == 1
+    ordinary = client.patch(url.removesuffix('layout-placement/'), {
+        'row_spacing_m': '0.240',
+    }, format='json')
+    assert ordinary.status_code == 409, ordinary.content
+    assert ordinary.json()['code'] == 'layout_confirmation_required'
+    saved = _confirm_layout(client, url, draft, data)
+    assert saved.status_code == 200, saved.content
+    plan.refresh_from_db()
+    assert plan.row_spacing_m == Decimal('0.240')
+
+    url, draft, movement = _layout_correction(
+        client, plan, layout={**plan.layout, 'x_m': 0.1},
+    )
+    assert movement.status_code == 200
+    assert movement.json()['recorded_work'] is None
+    moved = client.post(url, {**draft, 'confirmed_allocation': movement.json()['after']}, format='json')
+    assert moved.status_code == 200, moved.content
+    assert moved.json()['id'] == plan.pk
 
 
 @pytest.mark.django_db

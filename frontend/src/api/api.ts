@@ -621,9 +621,10 @@ export const plantingPlanAPI = {
       layout, expected_updated_at, ...spacing,
     }),
   saveCropLayoutPlacement: (id: number, layout: import('./types').PlantLayout | null, expected_updated_at: string,
-    confirmed_allocation: import('./types').CropLayoutAllocation, spacing?: import('./types').CropLayoutSpacingInput) =>
+    confirmed_allocation: import('./types').CropLayoutAllocation, spacing?: import('./types').CropLayoutSpacingInput,
+    confirmation_token?: string) =>
     http.post<PlantingPlan & { undo_batch_id: number | null }>(`/planting-plans/${id}/layout-placement/`, {
-      layout, expected_updated_at, confirmed_allocation, ...spacing,
+      layout, expected_updated_at, confirmed_allocation, confirmation_token, ...spacing,
     }),
   update: (id: number, data: PlantingPlan) => http.put<PlantingPlan>(`/planting-plans/${id}/`, withActiveProject(data)),
   patch: (id: number, data: Partial<PlantingPlan>) => http.patch<PlantingPlan>(`/planting-plans/${id}/`, withActiveProject(data)),

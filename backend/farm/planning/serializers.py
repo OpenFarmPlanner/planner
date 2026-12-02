@@ -203,6 +203,7 @@ class CropLayoutPlacementSerializer(serializers.Serializer):
     )
     expected_updated_at = serializers.DateTimeField()
     confirmed_allocation = CropLayoutAllocationSerializer(required=False)
+    confirmation_token = serializers.CharField(required=False, max_length=1024)
 
     def validate(self, attrs):
         if attrs.keys() & {'in_row_spacing_m', 'row_spacing_m'} and (

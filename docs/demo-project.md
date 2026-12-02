@@ -473,6 +473,13 @@ spacing in the popover, then cancel and verify the original pattern after
 reload. **Kulturen**, **Aufgaben** and the combined layer keep the simplified
 footprints.
 
+For a correction after recorded work, open a placed plan in the local fixture
+and record an actual sowing date in plan details. Use **Pflanzmuster
+bearbeiten** and resize the pattern. Review the date and changed estimates,
+cancel once, then confirm and verify that the date is still saved. Record a
+plant loss and try a proposed plant count below that amount. The correction
+identifies the incident and leaves the existing allocation in place.
+
 ### Measurements in two Graphic tabs
 
 Use an existing active local user and the exact configured local database name

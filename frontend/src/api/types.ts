@@ -1799,9 +1799,63 @@ export interface CropLayoutAllocation {
   plants: number | null;
 }
 
+type LayoutAmount = number | string;
+
+export interface CropLayoutAllocationDetails extends CropLayoutAllocation {
+  row_length_m: LayoutAmount | null;
+  in_row_spacing_m: LayoutAmount | null;
+  row_spacing_m: LayoutAmount | null;
+}
+
+export interface CropLayoutRecordedEvent {
+  kind: 'propagation' | 'sowing' | 'transplanting' | 'harvest_start' | 'harvest_end';
+  date: string;
+  year: number | null;
+}
+
+interface CropLayoutRecordedHarvest {
+  id: number;
+  date: string;
+  quantity: LayoutAmount;
+  unit: HarvestUnit;
+  area_sqm: LayoutAmount | null;
+}
+
+interface CropLayoutRecordedLoss {
+  id: number;
+  date: string;
+  loss_type: CropLossType;
+  cause: CropLossCause;
+  extent_value: LayoutAmount | null;
+  extent_unit: CropLossUnit | '';
+}
+
+interface CropLayoutRecordSample<T> {
+  count: number;
+  items: T[];
+}
+
 export interface CropLayoutPlacementPreview {
   before: CropLayoutAllocation;
   after: CropLayoutAllocation;
+  before_details?: CropLayoutAllocationDetails;
+  after_details?: CropLayoutAllocationDetails;
+  expected_updated_at?: string;
+  confirmation_token?: string;
+  recorded_work?: {
+    events: CropLayoutRecordSample<CropLayoutRecordedEvent>;
+    harvests: CropLayoutRecordSample<CropLayoutRecordedHarvest>;
+    losses: CropLayoutRecordSample<CropLayoutRecordedLoss>;
+  } | null;
+}
+
+export interface CropLayoutRecordedConflict {
+  kind: 'harvest' | 'loss';
+  id: number;
+  date: string;
+  unit: 'plants' | 'sqm';
+  recorded: LayoutAmount;
+  proposed: LayoutAmount;
 }
 
 export interface CropLayoutSpacingInput {

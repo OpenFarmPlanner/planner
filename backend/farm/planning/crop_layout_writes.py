@@ -34,6 +34,7 @@ from farm.services.plant_count import (
 )
 from farm.services.plant_layouts import layout_bounds, layout_inside
 
+from .crop_layout_consequences import assess_crop_layout, layout_allocation_snapshot
 from .position_history import current_position_revision, position_fingerprint
 
 SPACING_FIELDS = ('in_row_spacing_m', 'row_spacing_m')
@@ -133,6 +134,10 @@ def _restore_layout_values(project, plan, before, basis):
     ):
         raise CropLayoutUndoConflict()
 
+    if assess_crop_layout(
+        plan, restored, layout_allocation_snapshot(plan), layout_allocation_snapshot(restored),
+    ).conflict:
+        raise CropLayoutUndoConflict()
     return restored, fields
 
 

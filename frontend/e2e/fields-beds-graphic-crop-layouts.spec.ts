@@ -898,6 +898,77 @@ test('previews a new crop footprint and its margins before creating a plan', asy
   expect((await plans()).results).toHaveLength(1);
 });
 
+test('reviews recorded work before correcting a layout from plan details', async ({ page, request }, info) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphic-layout-recorded-correction', { loginAsAdmin: true });
+  const year = new Date().getFullYear();
+  const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+    start_date: `${year}-01-01`, end_date: `${year}-12-31`,
+  });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: 'Korrekturhof' });
+  const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    name: 'Korrekturparzelle', location: location.id, length_m: 6, width_m: 4,
+  });
+  const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+    name: 'Korrekturbeet', field: field.id, length_m: 3, width_m: 1.2,
+  });
+  const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+    name: 'Korrekturmöhre', cultivation_type: 'direct_sowing', growth_duration_days: 100,
+    row_spacing_m: 0.25, distance_within_row_m: 0.05,
+  });
+  const day = `${year}-03-08`;
+  const plan = await apiRequest<{ id: number }>(page, 'POST', '/planting-plans/', {
+    season: season.id, bed: bed.id, crop: crop.id, planting_date: day, cultivation_type: 'direct_sowing',
+    layout: { kind: 'rows', x_m: 0, y_m: 0, width_m: 0.75, length_m: 2 },
+  });
+  const planPath = `/planting-plans/${plan.id}/`;
+  await apiRequest(page, 'PATCH', planPath, { actual_sowing_date: day });
+  const readPlan = () => apiRequest<{ plants_count: number; actual_sowing_date: string }>(page, 'GET', planPath);
+  await page.clock.setFixedTime(new Date(year, 3, 10, 12));
+  await page.goto(`/app/planting-plans/${plan.id}`);
+  await page.getByRole('link', { name: 'Pflanzmuster bearbeiten' }).click();
+  const toolbar = page.getByTestId('graphical-crop-layout');
+  const dialog = page.getByRole('dialog', { name: 'Anbauplan nachträglich ändern?' });
+  const width = toolbar.getByRole('textbox', { name: 'Breite (m)' });
+  const save = toolbar.getByRole('button', { name: 'Speichern', exact: true });
+  const confirm = dialog.getByRole('button', { name: 'Änderung übernehmen' });
+  await expect(width).toHaveValue('0,75');
+  await width.fill('1');
+  await save.click();
+  await expect(dialog.getByText(/Ist-Aussaattermin .*8\.3\./)).toBeVisible();
+  await expect(dialog.getByText(/120 → 160/)).toBeVisible();
+  await expect(dialog.getByText(/Saatgutbedarf und Ernteprognose/)).toBeVisible();
+  await page.screenshot({ path: info.outputPath('correction-desktop.png'), animations: 'disabled' });
+  await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+  expect(await readPlan()).toMatchObject({ plants_count: 120, actual_sowing_date: day });
+
+  await page.setViewportSize({ width: 375, height: 800 });
+  await activateCanvasTool(page, 'Vollbild öffnen');
+  await save.click();
+  await expect(dialog).toBeVisible();
+  expect(await dialog.evaluate(element => document.fullscreenElement?.contains(element))).toBe(true);
+  await apiRequest(page, 'POST', '/crop-losses/', {
+    planting_plan: plan.id, date: day, loss_type: 'partial', cause: 'frost', extent_unit: 'plants', extent_value: 125,
+  });
+  await confirm.click();
+  await expect(dialog.getByText(/Vorschau wurde aktualisiert/)).toBeVisible();
+  await expect(dialog.getByText(/125 Pflanzen/)).toBeVisible();
+  await page.screenshot({ path: info.outputPath('correction-phone-fullscreen.png'), animations: 'disabled' });
+  expect(await readPlan()).toMatchObject({ plants_count: 120, actual_sowing_date: day });
+  await confirm.click();
+  await expect(dialog).toBeHidden();
+  await expect(toolbar).toBeHidden();
+  expect(await readPlan()).toMatchObject({ plants_count: 160, actual_sowing_date: day });
+
+  await page.goto(`/app/planting-plans/${plan.id}`);
+  await page.getByRole('link', { name: 'Pflanzmuster bearbeiten' }).click();
+  await width.fill('0,5');
+  await save.click();
+  await expect(toolbar.getByRole('alert')).toContainText(/125 Pflanzen erfasst, neu geplant 80 Pflanzen/);
+  await expect(dialog).toHaveCount(0);
+  expect(await readPlan()).toMatchObject({ plants_count: 160, actual_sowing_date: day });
+});
+
 test('edits and removes a placed crop layout from its contextual toolbar', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, 'graphic-crop-layout-edit', { loginAsAdmin: true });
