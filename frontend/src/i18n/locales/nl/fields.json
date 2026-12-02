@@ -222,6 +222,16 @@
       "start": "Meerdere selecteren"
     },
     "moveSelection": {
+      "layouts": {
+        "label": "Plantpatronen verplaatsen",
+        "title_one": "{{count}} plantpatroon verplaatsen",
+        "title_other": "{{count}} plantpatronen verplaatsen",
+        "hint": "Tik op andere plantpatronen in hetzelfde bed of klik met Shift. Sleep ze of gebruik de pijltjestoetsen om ze samen te verplaatsen (10 cm, met Shift 1 m).",
+        "sameBed": "Selecteer plantpatronen uit hetzelfde bed.",
+        "outside": "Houd de geselecteerde plantpatronen binnen hun bed.",
+        "changed": "De plantpatronen of hun bed zijn gewijzigd. Controleer de huidige posities en probeer het opnieuw.",
+        "overlap": "In dezelfde periode staat er een ander gewas op een deel van de bestemming."
+      },
       "label": "Bedden verplaatsen",
       "title_one": "{{count}} bed verplaatsen",
       "title_other": "{{count}} bedden verplaatsen",

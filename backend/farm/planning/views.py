@@ -44,6 +44,11 @@ from farm.models import (
     Season,
     Task,
 )
+from farm.planning.crop_layout_moves import (
+    CropLayoutMoveReceiptSerializer,
+    CropLayoutMoveSerializer,
+    move_crop_layouts,
+)
 from farm.planning.crop_layout_writes import LAYOUT_FIELDS, SPACING_FIELDS, commit_crop_layout
 from farm.planning.individual_graphic_writes import (
     GraphicMoveRequestSerializer,
@@ -684,6 +689,24 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
         # Serialize ordinary edits with amendments to the same plan's forecast.
         self._lock_plan()
         return super().update(request, *args, **kwargs)
+
+    @extend_schema(request=CropLayoutMoveSerializer, responses=CropLayoutMoveReceiptSerializer)
+    @action(detail=False, methods=['post'], url_path='layout-move')
+    def layout_move(self, request) -> Response:
+        """Translate the placed layouts in one bed using checked member versions."""
+        payload = CropLayoutMoveSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        batch, plans = move_crop_layouts(
+            request.active_project, resolve_season_id_from_request(request), payload.validated_data,
+            user=request.user, actor_label=_current_actor_label(request),
+        )
+        return Response({
+            'batch_id': batch.pk,
+            'members': [
+                {'id': plan.pk, 'layout': plan.layout, 'updated_at': plan.updated_at}
+                for plan in plans
+            ],
+        })
 
     @extend_schema(request=CropLayoutPlacementSerializer)
     @action(detail=True, methods=['post'], url_path='layout-placement')

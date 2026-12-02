@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { GraphicalRotation, RectSize } from './graphicalLayoutUtils';
 
-/** One area of a move selection: its stored position and size, in stored layout units. */
+/** The stored position and size of an item in a move selection. */
 export interface MoveSelectionItem {
   id: number;
   x: number;
@@ -10,11 +10,14 @@ export interface MoveSelectionItem {
   height: number;
 }
 
-/** Sibling areas selected for translation by one common stored delta. */
-export interface MoveSelection {
+type AreaMoveKind = 'bed' | 'field';
+export type MoveKind = AreaMoveKind | 'layout';
+
+/** Siblings selected for translation by one common stored delta. */
+export interface MoveSelection<Kind extends MoveKind = AreaMoveKind> {
   locationId: number;
-  kind: 'bed' | 'field';
-  /** The parcel of the beds, or the location of the parcels. */
+  kind: Kind;
+  /** The location of parcels, the parcel of beds, or the bed of crop layouts. */
   parentId: number;
   /** The stored area the positions must stay inside: a parcel's inner frame, or a location's workspace or boundary. */
   bounds: { x?: number; y?: number; width: number; height: number };
@@ -29,10 +32,10 @@ export interface MoveSelection {
   dy: number;
 }
 
-const moved = ({ dx, dy }: MoveSelection): boolean => Boolean(dx || dy);
+const moved = ({ dx, dy }: Pick<MoveSelection, 'dx' | 'dy'>): boolean => Boolean(dx || dy);
 
 /** What a move selection is about: the location, kind, parent, bounds and rotation. */
-export type MoveTarget = Omit<MoveSelection, 'items' | 'dx' | 'dy' | 'group'>;
+export type MoveTarget<Kind extends MoveKind = AreaMoveKind> = Omit<MoveSelection<Kind>, 'items' | 'dx' | 'dy' | 'group'>;
 
 /** A visual nudge in the stored frame of a canvas turned by `rotation`. */
 export function storedDelta(dx: number, dy: number, rotation: GraphicalRotation): { dx: number; dy: number } {
@@ -45,13 +48,13 @@ export function storedDelta(dx: number, dy: number, rotation: GraphicalRotation)
 }
 
 /** Projects a canvas displacement through the same scaling and rotation as a single bed drop. */
-export function moveDeltaToStored({ bounds, rotation, viewSize }: MoveTarget, dx: number, dy: number) {
+export function moveDeltaToStored({ bounds, rotation, viewSize }: MoveTarget<MoveKind>, dx: number, dy: number) {
   if (!viewSize) return storedDelta(dx, dy, rotation);
   const local = storedDelta(dx / viewSize.width, dy / viewSize.height, rotation);
   return { dx: local.dx * bounds.width, dy: local.dy * bounds.height };
 }
 
-export function moveDeltaToView({ bounds, rotation, viewSize }: MoveTarget, dx: number, dy: number) {
+export function moveDeltaToView({ bounds, rotation, viewSize }: MoveTarget<MoveKind>, dx: number, dy: number) {
   const inverse = ((360 - rotation) % 360) as GraphicalRotation;
   if (!viewSize) return storedDelta(dx, dy, inverse);
   const view = storedDelta(dx / bounds.width, dy / bounds.height, inverse);
@@ -85,15 +88,15 @@ export function clampDelta(selection: Pick<MoveSelection, 'bounds' | 'items'>, d
   return { dx: clamp(dx, deltaRange(selection, 'x')), dy: clamp(dy, deltaRange(selection, 'y')) };
 }
 
-export function useGraphicalMoveSelection() {
-  const [selection, setSelection] = useState<MoveSelection | null>(null);
+export function useGraphicalMoveSelection<Kind extends MoveKind = AreaMoveKind>() {
+  const [selection, setSelection] = useState<MoveSelection<Kind> | null>(null);
 
   /**
    * Adds an area or removes it again. An area of another kind or parent would make
    * the batch ambiguous, so it is not added and false is returned.
    */
   const toggle = (
-    target: MoveTarget, item: MoveSelectionItem,
+    target: MoveTarget<Kind>, item: MoveSelectionItem,
   ): boolean => {
     if (selection && (selection.locationId !== target.locationId || selection.kind !== target.kind
       || selection.parentId !== target.parentId)) return false;
@@ -115,7 +118,7 @@ export function useGraphicalMoveSelection() {
    * A moved draft is never replaced, and false is returned.
    */
   const select = (
-    target: MoveTarget, items: MoveSelectionItem[], additive = true,
+    target: MoveTarget<Kind>, items: MoveSelectionItem[], additive = true,
   ): boolean => {
     if (!items.length) return false;
     const compatible = selection && selection.locationId === target.locationId && selection.kind === target.kind

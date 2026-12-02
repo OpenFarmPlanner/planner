@@ -228,6 +228,16 @@
       "start": "Selezionane diverse"
     },
     "moveSelection": {
+      "layouts": {
+        "label": "Sposta le disposizioni delle colture",
+        "title_one": "Sposta {{count}} disposizione della coltura",
+        "title_other": "Sposta {{count}} disposizioni delle colture",
+        "hint": "Tocca altre disposizioni della stessa aiuola o fai clic con Maiusc. Trascinale o usa le frecce per spostarle insieme (10 cm, con Maiusc 1 m).",
+        "sameBed": "Seleziona disposizioni della stessa aiuola.",
+        "outside": "Mantieni le disposizioni selezionate all’interno della loro aiuola.",
+        "changed": "Le disposizioni o la loro aiuola sono cambiate. Controlla le posizioni attuali e riprova.",
+        "overlap": "Un’altra coltura occupa parte della destinazione nello stesso periodo."
+      },
       "label": "Sposta aiuole",
       "title_one": "Sposta {{count}} aiuola",
       "title_many": "Sposta {{count}} aiuole",

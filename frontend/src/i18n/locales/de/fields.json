@@ -222,6 +222,16 @@
       "start": "Mehrere auswählen"
     },
     "moveSelection": {
+      "layouts": {
+        "label": "Pflanzmuster verschieben",
+        "title_one": "{{count}} Pflanzmuster verschieben",
+        "title_other": "{{count}} Pflanzmuster verschieben",
+        "hint": "Weitere Pflanzmuster im selben Beet antippen oder mit Umschalttaste anklicken. Gemeinsam ziehen oder mit den Pfeiltasten verschieben (10 cm, mit Umschalttaste 1 m).",
+        "sameBed": "Wähle nur Pflanzmuster im selben Beet aus.",
+        "outside": "Die Auswahl muss im Beet bleiben.",
+        "changed": "Die Pflanzmuster oder ihr Beet wurden geändert. Prüfe die aktuellen Positionen und versuche es erneut.",
+        "overlap": "Am Ziel steht zur selben Zeit eine andere Kultur."
+      },
       "label": "Beete verschieben",
       "title_one": "{{count}} Beet verschieben",
       "title_other": "{{count}} Beete verschieben",

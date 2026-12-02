@@ -14,6 +14,10 @@ export function useScopedRead<T>(
   const query = useMemo(() => scope === null ? null : { scope, attempt }, [scope, attempt]);
   const [result, setResult] = useState<{ query: NonNullable<typeof query>; rows: readonly T[] | null } | null>(null);
   const refresh = useCallback(() => setRequest(current => ({ ...current, attempt: current.attempt + 1 })), []);
+  const updateRows = (update: (rows: readonly T[]) => readonly T[]) => {
+    setResult(current => current?.query.scope === scope && current.rows
+      ? { ...current, rows: update(current.rows) } : current);
+  };
   // A local write makes the preceding rows stale even if focus triggers another refresh.
   const invalidate = useCallback(() => setRequest(current => {
     const next = current.attempt + 1;
@@ -47,6 +51,7 @@ export function useScopedRead<T>(
     failed: current?.rows === null,
     refresh,
     invalidate,
+    updateRows,
   };
 }
 

@@ -228,6 +228,16 @@
       "start": "En sélectionner plusieurs"
     },
     "moveSelection": {
+      "layouts": {
+        "label": "Déplacer les dispositions de plantation",
+        "title_one": "Déplacer {{count}} disposition de plantation",
+        "title_other": "Déplacer {{count}} dispositions de plantation",
+        "hint": "Touchez d’autres dispositions de la même planche ou cliquez avec Maj. Faites-les glisser ou utilisez les flèches pour les déplacer ensemble (10 cm, 1 m avec Maj).",
+        "sameBed": "Sélectionnez des dispositions de la même planche.",
+        "outside": "Gardez les dispositions sélectionnées à l’intérieur de leur planche.",
+        "changed": "Les dispositions ou leur planche ont changé. Vérifiez les positions actuelles et réessayez.",
+        "overlap": "Une autre culture occupe une partie de la destination pendant la même période."
+      },
       "label": "Déplacer des planches",
       "title_one": "Déplacer {{count}} planche",
       "title_many": "Déplacer {{count}} planches",

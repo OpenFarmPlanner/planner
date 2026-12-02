@@ -228,6 +228,16 @@
       "start": "Selecionar várias"
     },
     "moveSelection": {
+      "layouts": {
+        "label": "Mover disposições de plantação",
+        "title_one": "Mover {{count}} disposição de plantação",
+        "title_other": "Mover {{count}} disposições de plantação",
+        "hint": "Toque noutras disposições do mesmo canteiro ou clique com Shift. Arraste-as ou use as setas para movê-las em conjunto (10 cm, com Shift 1 m).",
+        "sameBed": "Selecione disposições do mesmo canteiro.",
+        "outside": "Mantenha as disposições selecionadas dentro do respetivo canteiro.",
+        "changed": "As disposições ou o canteiro foram alterados. Verifique as posições atuais e tente novamente.",
+        "overlap": "Outra cultura ocupa parte do destino durante o mesmo período."
+      },
       "label": "Mover canteiros",
       "title_one": "Mover {{count}} canteiro",
       "title_many": "Mover {{count}} canteiros",

@@ -428,6 +428,14 @@ unplacing and other allocation changes retain their existing preview and
 confirmation. Undo and redo recheck the plan and the destination footprint
 before saving either inverse.
 
+Outside Edit areas, Shift or Ctrl/⌘+click selects placed crop layouts from the
+same bed. On touch, Move several in a layout's menu starts this selection and
+a tap adds or removes another layout. Dragging one outline or holding the arrow
+keys previews the same translation for the whole group. Releasing the pointer or
+the last held arrow commits one checked move. Escape cancels before release.
+The move keeps each plan's allocation and uses the same Graphic history controls
+for Undo and Redo.
+
 In Graphic, Lock position and Unlock position are available in the placed
 object's context menu. A selected locked object shows a padlock and its
 measurements remain readable. The location stores the preference separately
