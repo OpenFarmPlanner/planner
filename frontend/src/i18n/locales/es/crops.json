@@ -568,7 +568,7 @@
     "booleanNo": "No",
     "closeButton": "Cerrar",
     "unknownUser": "Usuario desconocido",
-    "meta": "Versión del {{timestamp}}",
+    "meta": "Versión del {{timestamp}} · Por {{actor}}",
     "emptyState": {
       "title": "No hay historial de versiones disponible.",
       "description": "Todavía no existe historial de versiones para esta variedad.",

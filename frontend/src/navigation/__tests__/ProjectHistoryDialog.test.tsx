@@ -25,15 +25,14 @@ function entry(partial: Partial<CropHistoryEntry>): CropHistoryEntry {
 
 function renderDialog(
   items: CropHistoryEntry[],
-  { onRestore = vi.fn(), onRevertBatch = vi.fn() } = {},
+  { onRestore = vi.fn(), onRevertBatch = vi.fn(), isPhonePortrait = false } = {},
 ) {
   render(
     <MemoryRouter>
       <ProjectHistoryDialog
         open
         items={items}
-        isPhonePortrait={false}
-        fallbackActorLabel="Martin"
+        isPhonePortrait={isPhonePortrait}
         formatTimestamp={(value) => new Date(value).toLocaleString('de-DE')}
         onClose={vi.fn()}
         onRestore={onRestore}
@@ -47,6 +46,16 @@ function renderDialog(
 }
 
 describe('ProjectHistoryDialog', () => {
+  it.each([false, true])('uses the recorded actor or localized unknown with phone layout %s', (isPhonePortrait) => {
+    renderDialog([
+      entry({ object_type: 'crop', object_display_name: 'Legacy', actor_label: null, history_user: null }),
+      entry({ object_type: 'crop', object_display_name: 'Imported', actor_label: null, history_user: 'Library editor' }),
+    ], { isPhonePortrait });
+
+    expect(screen.getByText(t('commandPalette.historyBy', { actor: 'Unbekannter Benutzer' }))).toBeVisible();
+    expect(screen.getByText(t('commandPalette.historyBy', { actor: 'Library editor' }))).toBeVisible();
+  });
+
   it('retains the legacy season undo as a secondary action', async () => {
     const user = userEvent.setup();
     const season = entry({ is_batch: true, batch_id: 8, batch_operation_type: 'season_delete',

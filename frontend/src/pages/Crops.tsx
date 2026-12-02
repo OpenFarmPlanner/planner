@@ -97,7 +97,6 @@ function Crops() {
   const [colorResetUndo, setColorResetUndo] = useState<{ projectId: number; token: string; count: number } | null>(null);
   const [savingColorReset, setSavingColorReset] = useState(false);
   const { selectedCropId, updateSelectedCropId } = useSelectedCropSync();
-  const fallbackHistoryActorLabel = user?.display_label || user?.display_name || user?.email || undefined;
 
   const [loadedCrops, setCrops] = useState<Crop[]>([]);
   const [isFetchingCrops, setIsCropsLoading] = useState(true);
@@ -1116,7 +1115,6 @@ function Crops() {
         scope={historyScope}
         items={historyItems}
         isMobile={isMobile}
-        fallbackActorLabel={fallbackHistoryActorLabel}
         restoreError={historyRestoreError}
         onClose={() => setHistoryOpen(false)}
         onRestore={handleRestoreVersion}

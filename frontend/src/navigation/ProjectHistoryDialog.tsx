@@ -28,6 +28,7 @@ import type { TFunction } from 'i18next';
 import type { CropHistoryEntry } from '../api/types';
 import {
   getBatchSummary,
+  getHistoryActorLabel,
   getHistoryEntryTarget,
   getHistoryEntryTitle,
   isBatchGroupEntry,
@@ -37,7 +38,6 @@ interface ProjectHistoryDialogProps {
   open: boolean;
   items: CropHistoryEntry[];
   isPhonePortrait: boolean;
-  fallbackActorLabel: string | undefined;
   formatTimestamp: (value: string) => string;
   onClose: () => void;
   onRestore: (entry: CropHistoryEntry) => void;
@@ -52,7 +52,6 @@ export function ProjectHistoryDialog({
   open,
   items,
   isPhonePortrait,
-  fallbackActorLabel,
   formatTimestamp,
   onClose,
   onRestore,
@@ -62,19 +61,14 @@ export function ProjectHistoryDialog({
 }: ProjectHistoryDialogProps) {
   const [expanded, setExpanded] = useState<number[]>([]);
   const [menu, setMenu] = useState<{ element: HTMLElement; entry: CropHistoryEntry } | null>(null);
-  const actorOf = (entry: CropHistoryEntry): string => (
-    entry.actor_label?.trim()
-    || entry.history_user?.trim()
-    || fallbackActorLabel?.trim()
-    || t('commandPalette.unknownUser')
-  );
-
   const renderEntryMeta = (entry: CropHistoryEntry) => (
     <Box component="span" sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, minWidth: 0, width: '100%' }}>
       <Box component="span" sx={{ display: 'inline-flex', alignItems: 'flex-start', gap: 0.5, flex: '1 1 160px', minWidth: 0 }}>
         <PersonOutlineIcon sx={{ fontSize: 14, mt: 0.5, color: 'text.secondary', flexShrink: 0 }} />
         <Typography component="span" variant="caption" sx={{ fontWeight: 600, color: 'text.secondary', minWidth: 0, overflowWrap: 'anywhere' }}>
-          {t('commandPalette.historyBy', { actor: actorOf(entry) })}
+          {t('commandPalette.historyBy', {
+            actor: getHistoryActorLabel(entry, t('commandPalette.unknownUser')),
+          })}
         </Typography>
       </Box>
       <Typography component="span" variant="caption" color="text.secondary" sx={{ maxWidth: '100%', overflowWrap: 'anywhere' }}>

@@ -23,7 +23,6 @@ interface RenderOptions {
   items?: CropHistoryEntry[];
   isMobile?: boolean;
   open?: boolean;
-  fallbackActorLabel?: string;
 }
 
 const renderDialog = ({
@@ -31,7 +30,6 @@ const renderDialog = ({
   items = [entry()],
   isMobile = false,
   open = true,
-  fallbackActorLabel,
 }: RenderOptions = {}) => {
   const onClose = vi.fn();
   const onRestore = vi.fn();
@@ -42,7 +40,6 @@ const renderDialog = ({
         scope={scope}
         items={items}
         isMobile={isMobile}
-        fallbackActorLabel={fallbackActorLabel}
         restoreError={restoreError}
         onClose={onClose}
         onRestore={onRestore}
@@ -65,6 +62,13 @@ const renderDialog = ({
  * several of these branches differ only in which sentence they produce.
  */
 describe('CropsHistoryDialog', () => {
+  it.each([false, true])('uses the recorded actor or localized unknown with mobile layout %s', (isMobile) => {
+    renderDialog({ isMobile, items: [entry(), entry({ history_id: 2, actor_label: 'Library editor' })] });
+
+    expect(screen.getByText(/Unbekannter Nutzer/)).toBeVisible();
+    expect(screen.getByText(/Library editor/)).toBeVisible();
+  });
+
   it('focuses a restore error inside the still-open mobile dialog', async () => {
     const user = userEvent.setup();
     const message = 'Der gespeicherte Lieferant ist nicht mehr verfügbar.';

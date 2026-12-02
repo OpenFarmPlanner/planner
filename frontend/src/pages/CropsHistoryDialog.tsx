@@ -37,7 +37,6 @@ type CropsHistoryDialogProps = {
   scope: HistoryScope;
   items: CropHistoryEntry[];
   isMobile: boolean;
-  fallbackActorLabel: string | undefined;
   restoreError?: string | null;
   onClose: () => void;
   onRestore: (historyId: number) => void;
@@ -54,7 +53,6 @@ export function CropsHistoryDialog({
   scope,
   items,
   isMobile,
-  fallbackActorLabel,
   restoreError,
   onClose,
   onRestore,
@@ -96,7 +94,7 @@ export function CropsHistoryDialog({
               const isCropHistory = scope === 'crop';
               const historyTarget = getHistoryEntryTarget(item);
               const mobileTitle = getHistoryEntryTitle(item, t);
-              const mobileMeta = getHistoryEntryMeta(item, t, fallbackActorLabel);
+              const entryMeta = getHistoryEntryMeta(item, t);
               const changes = item.changes ?? [];
               const changeList = changes.length > 0 ? (
                 <Stack spacing={0.5} sx={{ mt: 0.5 }}>
@@ -170,18 +168,9 @@ export function CropsHistoryDialog({
                         <Typography
                           variant="caption"
                           color="text.secondary"
-                          sx={{
-                            lineHeight: 1.3,
-                            display: '-webkit-box',
-                            WebkitLineClamp: 2,
-                            WebkitBoxOrient: 'vertical',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            wordBreak: 'normal',
-                            overflowWrap: 'break-word',
-                          }}
+                          sx={{ lineHeight: 1.3, overflowWrap: 'anywhere' }}
                         >
-                          {mobileMeta}
+                          {entryMeta}
                         </Typography>
                         {isCropHistory ? changeList : null}
                         <Divider />
@@ -224,13 +213,13 @@ export function CropsHistoryDialog({
                             ) : null}
                           </Typography>
                         ) : (
-                          <Typography variant="caption" color="text.secondary">
-                            {mobileMeta}
+                          <Typography variant="caption" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
+                            {entryMeta}
                           </Typography>
                         )}
                         secondary={isCropHistory ? changeList : (
-                          <Typography variant="caption" color="text.secondary">
-                            {mobileMeta}
+                          <Typography variant="caption" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
+                            {entryMeta}
                           </Typography>
                         )}
                       />
