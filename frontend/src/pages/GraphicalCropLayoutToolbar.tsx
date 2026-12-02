@@ -26,15 +26,11 @@ function roundHalfEven(value: number): number {
 }
 
 /** A metre input that keeps unparsed text visible and reports null for it. */
-function MetreField({ label, value, minimum, wide = false, disabled, inputRef, onChange }: {
+function MetreField({ label, value, disabled, inputRef, onChange }: {
   label: string;
   inputRef?: Ref<HTMLInputElement>;
-  /** Room for a longer label. */
-  wide?: boolean;
   disabled: boolean;
   value: number | null;
-  /** The smallest valid value: 0 for an offset, above 0 for a size. */
-  minimum: 'zero' | 'positive';
   onChange: (value: number | null) => void;
 }) {
   const locale = getActiveFormattingLocale();
@@ -42,7 +38,7 @@ function MetreField({ label, value, minimum, wide = false, disabled, inputRef, o
   const parse = (input: string) => {
     const parsed = parseLocalizedNumber(input, locale);
     if (parsed === null || Math.abs(parsed * 100 - Math.round(parsed * 100)) > 1e-8) return null;
-    return minimum === 'zero' ? (parsed >= 0 ? parsed : null) : (parsed > 0 ? parsed : null);
+    return parsed > 0 ? parsed : null;
   };
   const [shown, setShown] = useState(value);
   if (shown !== value) {
@@ -52,14 +48,14 @@ function MetreField({ label, value, minimum, wide = false, disabled, inputRef, o
   return (
     <TextField size="small" required label={label} value={text} inputRef={inputRef} disabled={disabled}
       error={value === null && text !== ''}
-      slotProps={{ htmlInput: { inputMode: 'decimal' } }} sx={{ minWidth: 0, width: wide ? 152 : 112 }}
+      slotProps={{ htmlInput: { inputMode: 'decimal' } }} sx={{ minWidth: 0, width: 112 }}
       onChange={event => { setText(event.target.value); onChange(parse(event.target.value)); }} />
   );
 }
 
 /**
- * The contextual toolbar of a selected crop layout (#1582): exact size and
- * offset in the bed, the resulting rows, Save and Cancel.
+ * The contextual toolbar of a selected crop layout (#1582): measurements,
+ * plant spacing and the resulting rows.
  */
 export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   edit: CropLayoutEdit;
@@ -103,7 +99,7 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   const recommendedSpacing = edit.plan.layout_recommended_spacing;
   const tighter = spacing && recommendedSpacing
     && (spacing.in_row_m < recommendedSpacing.in_row_m || spacing.row_m < recommendedSpacing.row_m);
-  const set = (name: Exclude<keyof CropLayoutValues, 'direction'>) => (value: number | null) => onChange({ ...values, [name]: value });
+  const set = (name: 'lengthM' | 'widthM') => (value: number | null) => onChange({ ...values, [name]: value });
   const number = (value: number, digits = 2) => formatLocalizedNumber(value, locale, { maximumFractionDigits: digits });
   const changeText = (before: string | number | null, after: string | number | null, digits?: number) => (
     [before, after].map(value => value === null ? '—' : number(Number(value), digits)).join(' → ')
@@ -143,14 +139,10 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
         {placing && edit.plan.planting_date && <Typography variant="body2" color="text.secondary">
           {formatSeasonDate(edit.plan.planting_date, locale)}
         </Typography>}
-        <MetreField label={t('hierarchy:columns.length')} value={values.lengthM} minimum="positive" disabled={inputsDisabled}
+        <MetreField label={t('hierarchy:columns.length')} value={values.lengthM} disabled={inputsDisabled}
           inputRef={lengthInput} onChange={set('lengthM')} />
-        <MetreField label={t('hierarchy:columns.width')} value={values.widthM} minimum="positive" disabled={inputsDisabled}
+        <MetreField label={t('hierarchy:columns.width')} value={values.widthM} disabled={inputsDisabled}
           onChange={set('widthM')} />
-        <MetreField label={t('fields:graphical.cropLayout.offsetAlong')} value={values.yM} minimum="zero" wide disabled={inputsDisabled}
-          onChange={set('yM')} />
-        <MetreField label={t('fields:graphical.cropLayout.offsetAcross')} value={values.xM} minimum="zero" wide disabled={inputsDisabled}
-          onChange={set('xM')} />
         {values.direction && <>
           <GraphicalRowDirectionField direction={values.direction} disabled={inputsDisabled} onChange={onChangeDirection} />
           <Button size="small" sx={{ minHeight: 44 }} disabled={inputsDisabled} aria-haspopup="dialog"

@@ -9,7 +9,7 @@ pre-restore state. See docs/versioning-and-history.md#what-to-check-before-chang
 
 import io
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import date, timedelta
 from itertools import pairwise
 from typing import Any
 from unittest.mock import patch
@@ -44,6 +44,7 @@ from farm.models import (
     CropCompanion,
     CropSupplierData,
     EntityRevision,
+    GrowingAreaGeometryVersion,
     Location,
     MediaFile,
     Project,
@@ -467,6 +468,80 @@ class ProjectRestorePreviewTests(HistoryInvariantTestCase):
         self.assertEqual(backup.snapshot[CHECKPOINT_KEY], before)
         self.assertIsNone(backup.actor_account_id)
         self.assertEqual(latest_selectable_revision(self.project).actor_account_id, self.user.pk)
+
+    def measured_bed(self):
+        location = self.write('location', 'post', '/locations/', {'name': 'West'})
+        field = self.write('field', 'post', '/fields/', {
+            'name': 'Courtyard', 'location': location['id'],
+        })
+        return self.write('bed', 'post', '/beds/', {
+            'name': 'Measured bed', 'field': field['id'], 'length_m': 4, 'width_m': 1.5,
+        })
+
+    def test_protected_physical_resize_is_refused_during_preview_without_writes(self):
+        today = date.today()
+        previous = self.write('previous season', 'post', '/seasons/', {
+            'start_date': today - timedelta(days=366), 'end_date': today - timedelta(days=1),
+        })
+        current = self.write('current season', 'post', '/seasons/', {
+            'start_date': today, 'end_date': today + timedelta(days=90),
+        })
+        bed = self.measured_bed()
+        crop = self.write('crop', 'post', '/crops/', {'name': 'Tomato'})
+        self.write('previous planting', 'post', '/planting-plans/', {
+            'crop': crop['id'], 'bed': bed['id'], 'season': previous['id'],
+            'planting_date': today - timedelta(days=200), 'area_usage_sqm': 2,
+            'harvest_date': today - timedelta(days=100),
+            'harvest_end_date': today - timedelta(days=90),
+        })
+        historical = self.versions[-1].revision
+        before_bed = next(version.revision for version in self.versions if version.step == 'field')
+        geometry_preview = self.client.post(f'{API}/growing-area-geometry/preview/', {
+            'kind': 'bed', 'id': bed['id'], 'season': current['id'],
+            'action': 'physical_change', 'width_m': 2.5,
+        }, format='json')
+        self.assertEqual(geometry_preview.status_code, 200, geometry_preview.json())
+        resized = self.client.post(f'{API}/growing-area-geometry/confirm/', {
+            'token': geometry_preview.json()['token'], 'request_id': str(uuid4()),
+        }, format='json')
+        self.assertEqual(resized.status_code, 200, resized.json())
+        before, counts = capture_project_state(self.project), self.history_counts()
+        versions = GrowingAreaGeometryVersion.objects.filter(bed_id=bed['id']).order_by('pk')
+        timeline = list(versions.values())
+
+        for target in (historical, before_bed):
+            with self.subTest(target=target.pk):
+                response = self.preview(target)
+                self.assertEqual(response.status_code, 409, response.json())
+                self.assertEqual(response.json()['code'], 'project_restore_geometry_conflict')
+                self.assertNotIn('token', response.json())
+                self.assert_refusal_is_atomic(response.status_code, before, counts)
+                self.assertEqual(list(versions.values()), timeline)
+
+                # Direct requests still encounter the transactional guard.
+                response = self.client.post(RESTORE_URL, {'history_id': target.pk}, format='json')
+                self.assertEqual(response.json()['code'], 'project_restore_geometry_conflict')
+                self.assert_refusal_is_atomic(response.status_code, before, counts)
+                self.assertEqual(list(versions.values()), timeline)
+
+    def test_preview_allows_restoring_a_different_setup_measurement(self):
+        bed = self.measured_bed()
+        historical = self.versions[-1]
+        self.write('correct setup', 'patch', f"/beds/{bed['id']}/", {'width_m': 2.5})
+        before, counts = capture_project_state(self.project), self.history_counts()
+        version = GrowingAreaGeometryVersion.objects.get(bed_id=bed['id'])
+        response = self.preview(historical.revision)
+        self.assertEqual(response.status_code, 200, response.json())
+        self.assert_state(before, 'preview should leave the corrected setup in place')
+        self.assertEqual(self.history_counts(), counts)
+        version.refresh_from_db()
+        self.assertEqual(version.width_m, 2.5)
+
+        confirmed = self.confirm(historical.revision, response.json()['token'])
+        self.assertEqual(confirmed.status_code, 200, confirmed.json())
+        self.assert_state(historical.state, 'restore should recover the original setup')
+        version.refresh_from_db()
+        self.assertEqual(version.width_m, 1.5)
 
     def test_layout_changes_count_as_changed_growing_areas_once(self):
         location = self.write('location', 'post', '/locations/', {'name': 'West'})

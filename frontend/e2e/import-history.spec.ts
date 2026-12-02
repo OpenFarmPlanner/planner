@@ -320,3 +320,50 @@ for (const [width, height] of [[375, 800], [1440, 900]]) {
     }
   });
 }
+
+test('whole-project restore preview refuses protected dated bed measurements', async ({ page, request }, info) => {
+  const scenario = 'protected-geometry-restore';
+  await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true });
+  const calendarDate = (offset: number) => new Date(Date.now() + offset * 86_400_000)
+    .toISOString().slice(0, 10);
+  try {
+    const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+      start_date: calendarDate(0), end_date: calendarDate(90),
+    });
+    const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', {
+      name: 'Restore check location',
+    });
+    const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+      name: 'Restore check parcel', location: location.id,
+    });
+    const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+      name: 'Restore check bed', field: field.id, length_m: 4, width_m: 1.5,
+    });
+    const marker = 'Before physical resize';
+    await apiRequest(page, 'POST', '/crops/', { name: marker });
+    const change = await apiRequest<{ token: string }>(page, 'POST', '/growing-area-geometry/preview/', {
+      kind: 'bed', id: bed.id, season: season.id, action: 'physical_change', width_m: 2.5,
+    });
+    await apiRequest(page, 'POST', '/growing-area-geometry/confirm/', {
+      token: change.token, request_id: randomUUID(),
+    });
+    await page.goto('/app/crops');
+    const versions = await history(page);
+    const earlier = versions.getByRole('listitem').filter({ hasText: marker });
+    const [preview] = await Promise.all([
+      page.waitForResponse(response => response.url().includes('/history/project/restore-preview/')),
+      earlier.getByRole('button', { name: navigation.commandPalette.restoreVersion, exact: true }).click(),
+    ]);
+    expect(preview.status()).toBe(409);
+    const restore = page.getByRole('dialog', { name: de.restoreDialog.title, exact: true });
+    const warning = restore.getByRole('alert');
+    for (const [width, height] of [[1440, 900], [375, 800]]) {
+      await page.setViewportSize({ width, height });
+      await expect(warning).toHaveText(de.restoreDialog.preview.geometry_conflict);
+      await expect(restore.getByRole('button', { name: de.restoreDialog.confirm, exact: true })).toBeDisabled();
+      await page.screenshot({ path: info.outputPath(`protected-restore-${width}.png`), animations: 'disabled' });
+    }
+  } finally {
+    await resetE2EScenario(request, scenario);
+  }
+});
