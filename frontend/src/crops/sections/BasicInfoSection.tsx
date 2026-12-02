@@ -26,6 +26,8 @@ interface BasicInfoSectionProps {
   tagOptions?: readonly string[];
   errors: Record<string, string>;
   onChange: <K extends keyof Crop>(name: K, value: Crop[K]) => void;
+  invalidRotationBreakText?: string | null;
+  onRotationBreakChange: (value: string) => void;
   t: TFunction;
   identityHint?: ReactNode;
   showIdentityFields?: boolean;
@@ -92,6 +94,8 @@ export function BasicInfoSection({
   formData,
   errors,
   onChange,
+  invalidRotationBreakText,
+  onRotationBreakChange,
   t,
   identityHint,
   showIdentityFields = true,
@@ -498,7 +502,6 @@ export function BasicInfoSection({
           </Select>
         </FormControl>
         <TextField
-          type="number"
           sx={mergeVarietyFieldSx(formGridFieldSx, getFieldHighlightSx?.('rotation_break_years'))}
           label={showRotationBreakInfo ? (
             <>
@@ -507,12 +510,14 @@ export function BasicInfoSection({
               <FieldInfoIcon title={rotationBreakTooltip} />
             </>
           ) : t('form.rotationBreakYears')}
-          value={formData.rotation_break_years ?? ''}
-          onChange={e => onChange('rotation_break_years', e.target.value === '' ? null : parseInt(e.target.value, 10))}
+          value={invalidRotationBreakText ?? formData.rotation_break_years ?? ''}
+          onChange={e => onRotationBreakChange(e.target.value)}
+          error={Boolean(errors.rotation_break_years)}
+          helperText={errors.rotation_break_years}
           placeholder={rotationBreakPlaceholder}
           slotProps={{
             // The icon in the label must not become part of the input's name.
-            htmlInput: { min: 0, inputMode: 'numeric', 'aria-label': t('form.rotationBreakYears') },
+            htmlInput: { inputMode: 'numeric', 'aria-label': t('form.rotationBreakYears') },
             // Like every other field the label sits inside the empty field; it
             // shrinks for a value or for the family default shown as placeholder.
             inputLabel: rotationBreakPlaceholder !== undefined ? { shrink: true } : undefined,

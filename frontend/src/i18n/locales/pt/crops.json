@@ -244,6 +244,7 @@
     "seedTypeF1Hybrid": "Híbrido F1",
     "seedTypeUnknown": "Desconhecido",
     "rotationBreakYears": "Intervalo de rotação (anos)",
+    "rotationBreakYearsError": "Introduza um número inteiro entre 0 e 2 147 483 647.",
     "rotationBreakYearsTooltip": "Anos completos sem esta família botânica no mesmo canteiro.",
     "rotationBreakYearsFamilyDefault_one": "Predefinição para {{family}}: {{count}} ano.",
     "rotationBreakYearsFamilyDefault_other": "Predefinição para {{family}}: {{count}} anos.",
@@ -698,11 +699,12 @@
     "formatOds": "Folha de cálculo OpenDocument (.ods)",
     "formatCsv": "CSV (.csv)",
     "formatJson": "JSON (.json)",
-    "formatJsonHint": "Para cópias de segurança completas e troca de dados.",
+    "formatJsonHint": "Para transferir dados de culturas entre projetos.",
     "submit": "Exportar",
     "cancel": "Cancelar",
     "success": "Exportação concluída",
     "columns": {
+      "supplierNames": "Fornecedores de sementes associados",
       "expectedYieldKgPerSqm": "Rendimento esperado (kg/m²)",
       "safetyPercentDirect": "Sementeira direta: margem de segurança de sementes (%)",
       "safetyPercentPreCultivation": "Transplantação: margem de segurança de sementes (%)"
@@ -777,6 +779,7 @@
       "network": "Erro de rede durante a importação.",
       "someFailures_one": "Não foi possível importar {{count}} registo.",
       "someFailures_other": "Não foi possível importar {{count}} registos.",
+      "supplierNamesInvalid": "Introduza os fornecedores de sementes associados como uma lista JSON de nomes.",
       "rowFailed": "Não foi possível guardar este registo.",
       "bodyLimit": "O ficheiro contém registos demasiado grandes ou demasiados nomes de vizinhos diferentes. Encurte os textos longos ou divida o ficheiro antes de voltar a importar. As linhas já confirmadas permanecem guardadas.",
       "invalidResponse": "Não foi possível confirmar a resposta. Verifique as culturas antes de voltar a importar para evitar substituir acidentalmente dados guardados.",
@@ -823,6 +826,7 @@
       "basics": {
         "required": "Apenas a coluna «{{name}}» é obrigatória. Todas as outras colunas podem ficar vazias ou faltar por completo. A ordem das colunas não importa.",
         "numbers": "Os números escrevem-se com vírgula ou ponto, por exemplo 1,5 ou 1.5.",
+        "supplierNames": "Utiliza uma lista JSON em «{{column}}», por exemplo {{example}}.",
         "multipleValues": "Separe vários valores numa célula com «;», por exemplo tipos de cultivo «{{example}}».",
         "color": "Indique «{{column}}» no formato #RRGGBB, por exemplo #2E7D32. Se a célula estiver vazia, as variedades novas herdam a cor da cultura e as linhas existentes mantêm a sua cor. Introduza inherit para repor a cor herdada de uma variedade."
       },
@@ -2086,15 +2090,18 @@
   "timingWindows": {
     "sectionTitle": "Períodos",
     "sectionHelp": "Os planos de cultivo assinalam datas fora destes períodos.",
+    "harvestReferenceHelp": "O período de colheita serve de referência para a cultura. Define as datas exatas no plano de cultivo.",
     "categoryHeadings": {
       "pre_cultivation": "Viveiro",
       "direct_sowing": "Sementeira direta",
-      "planting": "Transplantação"
+      "planting": "Transplantação",
+      "harvest": "Colheita"
     },
     "kinds": {
       "pre_cultivation": "Período de sementeira em viveiro",
       "direct_sowing": "Período de sementeira direta",
-      "planting": "Período de transplantação"
+      "planting": "Período de transplantação",
+      "harvest": "Período de colheita"
     },
     "addWindow": "Adicionar período",
     "removeWindow": "Remover período",
@@ -2132,8 +2139,7 @@
       "timing_window_ambiguous_slash": "«{{value}}» é ambíguo. Escreva «março a abril» para um período ou «março; abril» para dois.",
       "timing_window_day_dates": "As datas com dia não são suportadas. Utilize decêndios, por exemplo «meados de março», ou semanas de calendário, por exemplo «semana 11».",
       "timing_window_mixed_units": "Não misture meses e semanas de calendário num único período.",
-      "timing_window_invalid_week": "As semanas de calendário vão de 1 a 52.",
-      "timing_window_harvest_not_imported": "Os períodos de colheita não são importados. A colheita é calculada a partir da transplantação e da duração da cultura. Esta coluna espera a duração da colheita em dias."
+      "timing_window_invalid_week": "As semanas de calendário vão de 1 a 52."
     },
     "computedHarvest": "Colheita calculada"
   },

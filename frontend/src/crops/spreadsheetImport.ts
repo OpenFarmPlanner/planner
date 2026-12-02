@@ -42,7 +42,7 @@ const parseRawValue = (
 ): unknown => {
   if (value === null || value === undefined || value === '') return undefined;
 
-  if (type === 'timingWindows' || type === 'range') {
+  if (type === 'timingWindows' || type === 'range' || type === 'jsonList') {
     // Kept as written: the backend import parses it and reports what it cannot.
     const text = String(value).trim();
     return text || undefined;
@@ -141,7 +141,7 @@ export const parseSpreadsheetFile = async (file: File): Promise<SpreadsheetParse
         entry[key] = parsed;
       } else if (key === HARVEST_DURATION_KEY && typeof raw === 'string' && raw.trim()) {
         // Text in the harvest-duration column ("Juli bis September") is no number;
-        // the backend import tells a harvest window from other text.
+        // the backend can import it as a general harvest window.
         entry[HARVEST_DURATION_TEXT_KEY] = raw.trim();
       } else if (colDef.type === 'number' && typeof raw === 'string' && raw.trim()) {
         numberCellWarnings.push(i18n.t('crops:import.numberCellIgnored', {

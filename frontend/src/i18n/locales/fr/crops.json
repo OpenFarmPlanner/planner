@@ -247,6 +247,7 @@
     "seedTypeF1Hybrid": "Hybride F1",
     "seedTypeUnknown": "Inconnu",
     "rotationBreakYears": "Délai de retour (années)",
+    "rotationBreakYearsError": "Saisissez un nombre entier compris entre 0 et 2 147 483 647.",
     "rotationBreakYearsTooltip": "Années complètes sans cette famille botanique sur la même planche.",
     "rotationBreakYearsFamilyDefault_one": "Valeur par défaut pour {{family}} : {{count}} an.",
     "rotationBreakYearsFamilyDefault_other": "Valeur par défaut pour {{family}} : {{count}} ans.",
@@ -699,11 +700,12 @@
     "formatOds": "Feuille de calcul OpenDocument (.ods)",
     "formatCsv": "CSV (.csv)",
     "formatJson": "JSON (.json)",
-    "formatJsonHint": "Pour des sauvegardes complètes et l'échange de données.",
+    "formatJsonHint": "Pour transférer les données des cultures entre projets.",
     "submit": "Exporter",
     "cancel": "Annuler",
     "success": "Export terminé",
     "columns": {
+      "supplierNames": "Fournisseurs de semences associés",
       "expectedYieldKgPerSqm": "Rendement prévu (kg/m²)",
       "safetyPercentDirect": "Semis direct: Supplément de sécurité pour les semences (%)",
       "safetyPercentPreCultivation": "Plantation: Supplément de sécurité pour les semences (%)"
@@ -787,6 +789,7 @@
       "someFailures_one": "{{count}} entrée n’a pas pu être importée.",
       "someFailures_many": "{{count}} entrées n’ont pas pu être importées.",
       "someFailures_other": "{{count}} entrées n’ont pas pu être importées.",
+      "supplierNamesInvalid": "Saisissez les fournisseurs de semences associés sous forme de liste JSON de noms.",
       "rowFailed": "Cette entrée n’a pas pu être enregistrée.",
       "bodyLimit": "Le fichier contient des entrées trop volumineuses ou trop de noms de voisins différents. Raccourcissez les textes longs ou divisez le fichier avant de réessayer. Les lignes déjà confirmées restent enregistrées.",
       "invalidResponse": "La réponse n’a pas pu être confirmée. Vérifiez les cultures avant de réimporter pour éviter d’écraser des données enregistrées.",
@@ -832,6 +835,7 @@
       "basics": {
         "required": "Seule la colonne « {{name}} » est obligatoire. Toutes les autres colonnes peuvent rester vides ou manquer. L’ordre des colonnes n’a pas d’importance.",
         "numbers": "Écrivez les nombres avec une virgule ou un point, par ex. 1,5 ou 1.5.",
+        "supplierNames": "Utilisez une liste JSON dans « {{column}} », par exemple {{example}}.",
         "multipleValues": "Séparez plusieurs valeurs d’une cellule par « ; », par ex. les modes de culture « {{example}} ».",
         "color": "Indiquez « {{column}} » au format #RRGGBB, par exemple #2E7D32. Une cellule vide donne aux nouvelles variétés la couleur de leur culture et conserve la couleur des lignes existantes. Saisissez inherit pour rétablir la couleur héritée d’une variété."
       },
@@ -2087,15 +2091,18 @@
   "timingWindows": {
     "sectionTitle": "Périodes",
     "sectionHelp": "Les plans de culture signalent les dates en dehors de ces périodes.",
+    "harvestReferenceHelp": "La fenêtre de récolte donne un repère pour la culture. Indiquez les dates exactes dans le plan de culture.",
     "categoryHeadings": {
       "pre_cultivation": "Pépinière",
       "direct_sowing": "Semis direct",
-      "planting": "Plantation"
+      "planting": "Plantation",
+      "harvest": "Récolte"
     },
     "kinds": {
       "pre_cultivation": "Période de semis en pépinière",
       "direct_sowing": "Période de semis direct",
-      "planting": "Période de plantation"
+      "planting": "Période de plantation",
+      "harvest": "Fenêtre de récolte"
     },
     "addWindow": "Ajouter une période",
     "removeWindow": "Supprimer la période",
@@ -2133,8 +2140,7 @@
       "timing_window_ambiguous_slash": "« {{value}} » est ambigu. Écrivez « mars à avril » pour une période, « mars; avril » pour deux.",
       "timing_window_day_dates": "Les dates précises ne sont pas prises en charge. Utilisez des décades (par exemple « mi-mars ») ou des semaines (par exemple « semaine 11 »).",
       "timing_window_mixed_units": "Ne mélangez pas les mois et les semaines dans une même période.",
-      "timing_window_invalid_week": "Les semaines vont de 1 à 52.",
-      "timing_window_harvest_not_imported": "Les périodes de récolte ne sont pas importées. La récolte découle de la plantation et de la durée de culture. Cette colonne attend la durée de récolte en jours."
+      "timing_window_invalid_week": "Les semaines vont de 1 à 52."
     },
     "computedHarvest": "Récolte (calculée)"
   },

@@ -550,6 +550,8 @@
     "savedFromSeason": "« {{name}} » retirée à partir de la saison {{season}}.",
     "inUse": "Cette surface contient des données de culture ou des changements à conserver.",
     "recheck": "Vérifier à nouveau",
+    "previousDependencies": "Entrées précédentes",
+    "moreDependencies": "Autres entrées",
     "rechecked": "La surface ou ses données ont changé. L’aperçu a été actualisé.",
     "noLaterSeason": "Ajoutez une saison ultérieure ou vérifiez les plans de culture et les tâches qui se poursuivent.",
     "findings": {

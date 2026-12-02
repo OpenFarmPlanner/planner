@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections import Counter
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from decimal import Decimal
@@ -27,7 +28,7 @@ from uuid import UUID
 
 from django.core import signing
 from django.db import IntegrityError, transaction
-from django.db.models import Exists, Max, Model, OuterRef, Q, QuerySet
+from django.db.models import Count, Exists, F, Max, Model, OuterRef, Q, QuerySet, Window
 from django.utils import timezone
 
 from farm.history.records import (
@@ -131,6 +132,7 @@ class GeometryChangeRequest:
     revision: int | None = None
     graphic_position_edit: bool = False
     graphic_resize: dict[str, Any] | None = None
+    task_dependency_offset: int = 0
 
 
 @dataclass
@@ -229,9 +231,12 @@ def _version_summary(version: GrowingAreaGeometryVersion | None) -> dict[str, An
 
 
 def _plan_summary(plan: PlantingPlan) -> dict[str, Any]:
+    season = _dependency_season(plan)
     return {
         'id': plan.pk,
         'label': _entity_display_name(plan),
+        'season': season,
+        'linkable': plan.season_id is None or season is not None,
         'start': plan.planting_date,
         'end': plan.occupancy_end_date,
         'area_usage_sqm': float(plan.area_usage_sqm) if plan.area_usage_sqm is not None else None,
@@ -239,10 +244,46 @@ def _plan_summary(plan: PlantingPlan) -> dict[str, Any]:
     }
 
 
-def affected_plan_summary(plans: list[PlantingPlan]) -> dict[str, Any]:
+def _dependency_season(record: PlantingPlan | Task) -> dict[str, Any] | None:
+    season = record.season
+    if season is None or season.deleted_at is not None or season.project_id != record.project_id:
+        return None
+    return _season_summary(season)
+
+
+def _task_dependency_summary(task: Task) -> dict[str, Any]:
+    season = _dependency_season(task)
+    row: dict[str, Any] = {
+        'id': task.pk,
+        'title': task.title,
+        'season': season,
+        'linkable': task.season_id is None or season is not None,
+        'due_date': task.due_date,
+    }
+    if task.same_display_task_count > 1:
+        row['show_task_id'] = True
+    return row
+
+
+def affected_plan_summary(
+    plans: list[PlantingPlan], *, offset: int = 0, disambiguate: bool = False,
+) -> dict[str, Any]:
+    rows = [_plan_summary(plan) for plan in plans[offset:offset + MAX_LISTED_PLANS]]
+    if disambiguate and len(plans) > 1:
+        keys = {
+            plan.pk: (_entity_display_name(plan), plan.season_id, plan.planting_date)
+            for plan in plans
+        }
+        by_name = Counter(key[:2] for key in keys.values())
+        by_date = Counter(keys.values())
+        for row in rows:
+            key = keys[row['id']]
+            if by_name[key[:2]] > 1:
+                row['show_planting_date'] = True
+                row['show_plan_id'] = by_date[key] > 1
     return {
         'count': len(plans),
-        'results': [_plan_summary(plan) for plan in plans[:MAX_LISTED_PLANS]],
+        'results': rows,
     }
 
 
@@ -314,7 +355,9 @@ def _plans_in_interval(
             Q(planting_date__lte=end) | Q(actual_sowing_date__lte=end)
             | Q(actual_transplanting_date__lte=end),
         )
-    return plans.select_related('crop', 'bed', 'parcel', 'site').order_by('planting_date', 'pk')
+    return plans.select_related('crop', 'bed', 'parcel', 'site', 'season').order_by(
+        'planting_date', 'pk',
+    )
 
 
 def _undated_removal_plans(
@@ -324,7 +367,7 @@ def _undated_removal_plans(
         _subtree_plan_filter(kind, area_id), project=project, planting_date__isnull=True,
     ).filter(
         Q(season__end_date__gte=start) | Q(season__isnull=True),
-    ).select_related('crop', 'bed', 'parcel', 'site').order_by('season__start_date', 'pk')
+    ).select_related('crop', 'bed', 'parcel', 'site', 'season').order_by('season__start_date', 'pk')
 
 
 def _dateless_positions(project: Project, kind: AreaKind, area_id: int) -> QuerySet:
@@ -747,6 +790,12 @@ def _recorded_use(
     if len(established) > len(_finished_plans_before(established, project.pk, start)):
         return True
 
+    return _recorded_tasks_on_area(project, kind, area_id, start, end).exists()
+
+
+def _recorded_tasks_on_area(
+    project: Project, kind: AreaKind, area_id: int, start: date, end: date | None,
+) -> QuerySet[Task]:
     timeframe = Q(due_date__isnull=True, season__end_date__gte=start)
     if end is not None:
         timeframe &= Q(season__start_date__lte=end)
@@ -754,7 +803,7 @@ def _recorded_use(
         status__in=('in_progress', 'completed'),
     ).filter(
         _during('updated_at__date', start, end) | _during('due_date', start, end) | timeframe,
-    ).exists()
+    )
 
 
 def _plans_that_may_have_started(plans: list[PlantingPlan]) -> list[PlantingPlan]:
@@ -816,8 +865,15 @@ def _retirement_checks(project: Project, preview: GeometryPreview) -> None:
     preview.conflicts.extend(_chronology_conflicts(preview))
     if kind != 'bed' and _recorded_parent_in_use(project, kind, area_id, preview.effective_from):
         preview.conflicts.append({'code': RETIREMENT_RECORDED_PARENT})
+    offset = preview.request.task_dependency_offset
     if _recorded_use(project, kind, area_id, preview.effective_from):
-        preview.conflicts.append({'code': 'geometry_retirement_recorded_use'})
+        recorded_tasks = _recorded_tasks_on_area(
+            project, kind, area_id, preview.effective_from, None,
+        ).filter(suppressed_by_harvest_configuration=False, season__deleted_at__isnull=True)
+        preview.conflicts.append({
+            'code': 'geometry_retirement_recorded_use',
+            **_task_dependencies(recorded_tasks, offset),
+        })
         return
     if _plans_that_may_have_started(preview.plans):
         preview.conflicts.append({'code': 'geometry_retirement_uncertain_use'})
@@ -834,8 +890,23 @@ def _retirement_checks(project: Project, preview: GeometryPreview) -> None:
     if task_count:
         preview.conflicts.append({
             'code': 'geometry_retirement_pending_tasks', 'count': task_count,
-            'tasks': list(tasks.values('id', 'title')[:MAX_LISTED_PLANS]),
+            **_task_dependencies(tasks, offset, task_count),
         })
+
+
+def _task_dependencies(
+    tasks: QuerySet[Task], offset: int, count: int | None = None,
+) -> dict[str, Any]:
+    total = tasks.count() if count is None else count
+    if not total:
+        return {}
+    ordered = tasks.select_related('season').annotate(
+        same_display_task_count=Window(
+            Count('pk'), partition_by=[F('title'), F('season_id'), F('due_date')],
+        ),
+    ).order_by('due_date', 'pk')
+    page = ordered[offset:offset + MAX_LISTED_PLANS]
+    return {'tasks': [_task_dependency_summary(task) for task in page], 'task_count': total}
 
 
 def _run_checks(project: Project, preview: GeometryPreview, facts: GeometryFacts) -> None:

@@ -519,6 +519,8 @@
     "savedFromSeason": "„{{name}}“ ab Saison {{season}} entfernt.",
     "inUse": "Diese Fläche hat Anbaudaten oder Änderungen, die erhalten bleiben müssen.",
     "recheck": "Erneut prüfen",
+    "previousDependencies": "Vorherige Einträge",
+    "moreDependencies": "Weitere Einträge",
     "rechecked": "Die Fläche oder ihre Anbaudaten wurden geändert. Die Prüfung wurde aktualisiert.",
     "noLaterSeason": "Lege bei Bedarf eine spätere Saison an oder prüfe weiterlaufende Anbaupläne und Aufgaben.",
     "findings": {

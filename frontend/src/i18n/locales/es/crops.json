@@ -247,6 +247,7 @@
     "seedTypeF1Hybrid": "Híbrido F1",
     "seedTypeUnknown": "Desconocido",
     "rotationBreakYears": "Pausa de rotación (años)",
+    "rotationBreakYearsError": "Introduce un número entero entre 0 y 2.147.483.647.",
     "rotationBreakYearsTooltip": "Años completos sin esta familia botánica en el mismo bancal.",
     "rotationBreakYearsFamilyDefault_one": "Valor predeterminado para {{family}}: {{count}} año.",
     "rotationBreakYearsFamilyDefault_other": "Valor predeterminado para {{family}}: {{count}} años.",
@@ -699,11 +700,12 @@
     "formatOds": "Hoja de cálculo OpenDocument (.ods)",
     "formatCsv": "CSV (.csv)",
     "formatJson": "JSON (.json)",
-    "formatJsonHint": "Para copias de seguridad completas e intercambio de datos.",
+    "formatJsonHint": "Para transferir datos de cultivos entre proyectos.",
     "submit": "Exportar",
     "cancel": "Cancelar",
     "success": "Exportación completada",
     "columns": {
+      "supplierNames": "Proveedores de semillas asociados",
       "expectedYieldKgPerSqm": "Rendimiento previsto (kg/m²)",
       "safetyPercentDirect": "Siembra directa: Recargo de seguridad de semillas (%)",
       "safetyPercentPreCultivation": "Trasplante: Recargo de seguridad de semillas (%)"
@@ -787,6 +789,7 @@
       "someFailures_one": "No se ha podido importar {{count}} entrada.",
       "someFailures_many": "No se han podido importar {{count}} entradas.",
       "someFailures_other": "No se han podido importar {{count}} entradas.",
+      "supplierNamesInvalid": "Introduce los proveedores de semillas asociados como una lista JSON de nombres.",
       "rowFailed": "No se ha podido guardar esta entrada.",
       "bodyLimit": "El archivo contiene entradas demasiado grandes o demasiados nombres de vecinos distintos. Acorta los textos largos o divide el archivo antes de volver a importar. Las filas ya confirmadas siguen guardadas.",
       "invalidResponse": "No se pudo confirmar la respuesta. Revisa los cultivos antes de volver a importar para evitar sobrescribir datos guardados por accidente.",
@@ -832,6 +835,7 @@
       "basics": {
         "required": "Solo la columna «{{name}}» es obligatoria. Las demás columnas pueden quedar vacías o faltar. El orden de las columnas no importa.",
         "numbers": "Escribe los números con coma o punto, p. ej. 1,5 o 1.5.",
+        "supplierNames": "Usa una lista JSON en «{{column}}», por ejemplo {{example}}.",
         "multipleValues": "Separa varios valores de una celda con «;», p. ej. tipos de cultivo «{{example}}».",
         "color": "Indica «{{column}}» en formato #RRGGBB, p. ej. #2E7D32. Si dejas la celda vacía, las variedades nuevas heredan el color del cultivo y las filas existentes conservan su color. Escribe inherit para restablecer el color heredado de una variedad."
       },
@@ -2087,15 +2091,18 @@
   "timingWindows": {
     "sectionTitle": "Periodos",
     "sectionHelp": "Los planes de cultivo señalan las fechas fuera de estos periodos.",
+    "harvestReferenceHelp": "El periodo de cosecha orienta sobre el cultivo. Fija las fechas exactas en el plan de cultivo.",
     "categoryHeadings": {
       "pre_cultivation": "Semillero",
       "direct_sowing": "Siembra directa",
-      "planting": "Trasplante"
+      "planting": "Trasplante",
+      "harvest": "Cosecha"
     },
     "kinds": {
       "pre_cultivation": "Periodo de siembra en semillero",
       "direct_sowing": "Periodo de siembra directa",
-      "planting": "Periodo de trasplante"
+      "planting": "Periodo de trasplante",
+      "harvest": "Periodo de cosecha"
     },
     "addWindow": "Añadir periodo",
     "removeWindow": "Quitar periodo",
@@ -2133,8 +2140,7 @@
       "timing_window_ambiguous_slash": "«{{value}}» es ambiguo. Escribe «marzo a abril» para un periodo y «marzo; abril» para dos.",
       "timing_window_day_dates": "No se admiten fechas concretas. Usa decenas del mes (por ejemplo «mediados de marzo») o semanas (por ejemplo «semana 11»).",
       "timing_window_mixed_units": "No mezcles meses y semanas en un mismo periodo.",
-      "timing_window_invalid_week": "Las semanas van de 1 a 52.",
-      "timing_window_harvest_not_imported": "Los periodos de cosecha no se importan. La cosecha resulta del trasplante y de la duración del cultivo. Esta columna espera la duración de la cosecha en días."
+      "timing_window_invalid_week": "Las semanas van de 1 a 52."
     },
     "computedHarvest": "Cosecha (calculada)"
   },

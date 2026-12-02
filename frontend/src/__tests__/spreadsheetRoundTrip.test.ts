@@ -78,6 +78,53 @@ describe('crop spreadsheet export → import round trip', () => {
   const languagePairs = SUPPORTED_LANGUAGES.flatMap(({ code: exportLanguage }) =>
     SUPPORTED_LANGUAGES.map(({ code: importLanguage }) => [exportLanguage, importLanguage] as const));
 
+  it.each(SUPPORTED_LANGUAGES.flatMap(({ code }) => (['csv', 'xlsx', 'ods'] as const)
+    .map(format => [code, format] as const)))('reads a harvest window alongside numeric days in %s %s', async (language, format) => {
+    const exportT = i18n.getFixedT(language, 'crops');
+    const windows = [
+      { ...emptyTimingWindow('harvest', 'decade'), start_month: 7, start_decade: 'early', end_month: 9, end_decade: 'late' },
+      { ...emptyTimingWindow('harvest', 'iso_week'), start_week: 50, end_week: 2 },
+    ] as CropTimingWindow[];
+    const sheet = buildSheetData([{ name: 'Synthetic annual', harvest_duration_days: 14, timing_windows: windows }], exportT);
+    const data = buildSpreadsheetFile(sheet, format);
+    await i18n.changeLanguage(language === 'de' ? 'pt' : 'de');
+
+    const result = await parseSpreadsheetFile(new File([data as BlobPart], `crops.${format}`));
+
+    expect(result.warnings).toEqual([]);
+    expect(result.entries[0]).toMatchObject({
+      harvest_duration_days: 14, harvest_windows: formatTimingWindows(windows, exportT),
+    });
+  });
+
+  it.each(SUPPORTED_LANGUAGES.flatMap(({ code }) => (['csv', 'xlsx', 'ods'] as const)
+    .map(format => [code, format] as const)))('reads supplier associations exported in %s from %s', async (language, format) => {
+    const exportT = i18n.getFixedT(language, 'crops');
+    const preferred = 'Saatgut, Nord; "Bio"';
+    const other = '=Sementes, Coração';
+    const sheet = buildSheetData([
+      { name: 'Carrot', variety: 'Early', supplier: { name: preferred },
+        supplier_data: [{ supplier_name: preferred }, { supplier_name: other }] },
+      { name: 'Carrot', variety: 'Late', supplier_data: [{ supplier_name: other }] },
+      { name: 'Legacy', supplier: { name: preferred } },
+    ], exportT);
+    const supplierColumn = CROP_COLUMNS.findIndex(column => column.key === 'supplier_names');
+    expect(sheet[0][supplierColumn]).toBe(exportT('export.columns.supplierNames'));
+    expect(sheet[1][supplierColumn]).toBe(JSON.stringify([preferred, other]));
+    const file = buildSpreadsheetFile(sheet, format);
+    await i18n.changeLanguage(language === 'de' ? 'pt' : 'de');
+    const result = await parseSpreadsheetFile(new File([file as BlobPart], `crops.${format}`));
+
+    expect(result.warnings).toEqual([]);
+    expect(result.entries[0]).toMatchObject({
+      name: 'Carrot', variety: 'Early', supplier_name: preferred, supplier_names: JSON.stringify([preferred, other]),
+    });
+    expect(result.entries[1]).toMatchObject({ name: 'Carrot', variety: 'Late', supplier_names: JSON.stringify([other]) });
+    expect(result.entries[1]).not.toHaveProperty('supplier_name');
+    expect(result.entries[2]).toMatchObject({ name: 'Legacy', supplier_name: preferred });
+    expect(result.entries[2]).not.toHaveProperty('supplier_names');
+  });
+
   it.each(languagePairs)('reads back every enum exported in %s while the UI is in %s', async (exportLanguage, importLanguage) => {
     const sheet = buildSheetData(ENUM_CROPS, i18n.getFixedT(exportLanguage, 'crops'));
     const csv = buildSpreadsheetFile(sheet, 'csv') as string;
@@ -242,6 +289,7 @@ describe('crop spreadsheet export → import round trip', () => {
     name: 'Tomate',
     variety: 'Roma',
     supplier: { id: 7, name: 'Bingenheimer Saatgut' },
+    supplier_data: [{ supplier_name: 'Bingenheimer Saatgut' }, { supplier_name: 'Graines, semences' }],
     seed_supplier: 'Bingenheimer Saatgut',
     botanical_name: 'Solanum lycopersicum var. cerasiforme',
     tags: ['Gemüse', 'Mehrjährig'],
@@ -301,12 +349,13 @@ describe('crop spreadsheet export → import round trip', () => {
       { ...emptyTimingWindow('direct_sowing', 'decade'), start_month: 4, start_decade: 'early', end_month: 4, end_decade: 'late' },
       { ...emptyTimingWindow('planting', 'iso_week'), start_week: 19, end_week: 21 },
       { ...emptyTimingWindow('planting', 'iso_week'), start_week: 50, end_week: 2 },
+      { ...emptyTimingWindow('harvest', 'decade'), start_month: 7, start_decade: 'early', end_month: 9, end_decade: 'late' },
     ],
   } as unknown as Crop;
 
   // The window columns hold the canonical text in the export's language.
   const windowCells = (t: ReturnType<typeof i18n.getFixedT>): Record<string, string> => Object.fromEntries(
-    (['pre_cultivation', 'direct_sowing', 'planting'] as const).map((kind) => [
+    (['pre_cultivation', 'direct_sowing', 'planting', 'harvest'] as const).map((kind) => [
       `${kind}_windows`,
       formatTimingWindows((FULL_CROP.timing_windows ?? []).filter((window) => window.kind === kind), t),
     ]),
@@ -336,6 +385,7 @@ describe('crop spreadsheet export → import round trip', () => {
     plant_health: JSON.stringify(FULL_CROP.plant_health?.entries),
     ...windowCells(i18n.getFixedT('de', 'crops')),
     supplier_name: 'Bingenheimer Saatgut',
+    supplier_names: '["Bingenheimer Saatgut","Graines, semences"]',
     'specific_properties.cooking_type': 'waxy',
     'specific_properties.maturity_group': 'early',
     germination_temperature_optimal: '18–25',

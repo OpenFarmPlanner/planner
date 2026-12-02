@@ -595,6 +595,15 @@
     "saveFailed": "Das Erntefenster konnte nicht gespeichert werden.",
     "unsaved": "Du hast ungespeicherte Änderungen am Erntefenster."
   },
+  "plannedHarvest": {
+    "title": "Geplante Erntetermine",
+    "edit": "Erntetermine bearbeiten",
+    "automatic": "Leere Felder werden aus den Kulturdauern berechnet.",
+    "invalidStart": "Der Erntebeginn darf nicht vor dem Anbaudatum liegen.",
+    "invalidEnd": "Gib einen Erntebeginn vor oder am Ernteende an.",
+    "saveFailed": "Die Erntetermine konnten nicht gespeichert werden.",
+    "unsaved": "Du hast ungespeicherte Erntetermine."
+  },
   "perennial": {
     "title": "Standzeit und Räumung",
     "productiveLifespan": "Standzeit",

@@ -10,12 +10,13 @@ export type SpreadsheetColumnDef = {
    * `list`: several values in one cell, exported separated by `; `
    *   (`LIST_CELL_SEPARATOR`); import also reads older commas and line breaks.
    *   With `enumExport`/`enumImport` they are enum values.
+   * `jsonList`: a JSON array, for names that can contain list delimiters.
    * `companions`: neighbour entries, exported separated by `; ` like `list`;
    *   read into `{name, reason, note}` items (see crops/companionCells.ts).
    * `timingWindows`: the windows of one kind as text ("Anfang März bis Ende
    *   April; KW 30"); exported canonically, parsed by the backend import.
    */
-  type: 'string' | 'number' | 'boolean' | 'list' | 'companions' | 'timingWindows' | 'range' | 'plantHealth';
+  type: 'string' | 'number' | 'boolean' | 'list' | 'jsonList' | 'companions' | 'timingWindows' | 'range' | 'plantHealth';
   /**
    * `range` only: the lower and upper field the cell is exported from
    * ("18–25", or "2" when both are equal). The backend import splits it.
@@ -196,6 +197,12 @@ export const CROP_COLUMNS: SpreadsheetColumnDef[] = [
     type: 'string',
   },
   {
+    key: 'supplier_names',
+    headerKey: 'export.columns.supplierNames',
+    aliases: ['supplier_names'],
+    type: 'jsonList',
+  },
+  {
     key: 'botanical_name',
     headerKey: 'form.botanicalName',
     aliases: [
@@ -329,6 +336,12 @@ export const CROP_COLUMNS: SpreadsheetColumnDef[] = [
       'trasplante', 'plantación', 'plantacion',
       'planting_windows',
     ],
+    type: 'timingWindows',
+  },
+  {
+    key: 'harvest_windows',
+    headerKey: 'timingWindows.kinds.harvest',
+    aliases: ['harvest_windows'],
     type: 'timingWindows',
   },
   {

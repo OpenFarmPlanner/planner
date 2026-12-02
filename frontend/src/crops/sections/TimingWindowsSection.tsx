@@ -1,7 +1,6 @@
 /**
- * TimingWindowsSection: the crop's Anzucht, Direktsaat and Pflanzung windows,
- * one group per kind with any number of rows (no harvest windows: the harvest
- * follows from planting and growth duration). A row is in thirds of
+ * A crop's general timing windows, one group per kind with any number of rows.
+ * A row is in thirds of
  * a month or in calendar weeks (docs/timing-windows.md).
  * @remarks Row identities are local to the editor. The windows live in the form.
  */
@@ -43,6 +42,7 @@ interface TimingWindowsSectionProps {
   errors: Record<string, string>;
   onChange: (windows: CropTimingWindow[]) => void;
   t: TFunction;
+  isPerennial?: boolean;
   /** Variety highlight per kind (own windows vs. the Kultur's), like the other fields. */
   getKindHighlightSx?: (kind: TimingWindowKind) => SxProps<Theme> | undefined;
 }
@@ -162,7 +162,7 @@ function TimingWindowRow({ window, error, t, onChange, onRemove }: TimingWindowR
   );
 }
 
-export function TimingWindowsSection({ windows, errors, onChange, t, getKindHighlightSx }: TimingWindowsSectionProps) {
+export function TimingWindowsSection({ windows, errors, onChange, t, isPerennial, getKindHighlightSx }: TimingWindowsSectionProps) {
   const [rowState, setRowState] = useState<TimingWindowRows>(() => ({
     rows: windows.map((window, id) => ({ id, window })),
     nextId: windows.length,
@@ -216,11 +216,11 @@ export function TimingWindowsSection({ windows, errors, onChange, t, getKindHigh
         <Typography variant="h6" sx={{ display: 'inline' }}>{t('timingWindows.sectionTitle')}</Typography>
         <Box component="span" sx={{ whiteSpace: 'nowrap' }}>
           {'\u00A0'}
-          <FieldInfoIcon title={t('timingWindows.sectionHelp')} />
+          <FieldInfoIcon title={t(isPerennial ? 'timingWindows.sectionHelp' : 'timingWindows.harvestReferenceHelp')} />
         </Box>
       </Box>
       <Box sx={categoryGridSx}>
-        {TIMING_WINDOW_KINDS.map((kind) => {
+        {TIMING_WINDOW_KINDS.filter(kind => kind !== 'harvest' || !isPerennial).map((kind) => {
           const highlightSx = getKindHighlightSx?.(kind);
           const kindRows = rows
             .map((row, index) => ({ ...row, index }))

@@ -9,6 +9,7 @@ from collections.abc import Iterable
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from django.db import transaction
 from rest_framework.exceptions import ValidationError
 
 from crops.plant_families import coerce_plant_family_key
@@ -22,8 +23,9 @@ from farm.services.crop_companions import (
     link_free_text_companions,
     preview_row_companions,
 )
-from farm.services.crop_inheritance import CROP_SPECIES_INVARIANT_FIELDS
+from farm.services.crop_inheritance import CROP_SPECIES_INVARIANT_FIELDS, lock_crop_project
 from farm.services.timing_windows import (
+    KIND_HARVEST,
     TIMING_WINDOW_KINDS,
     TimingWindow,
     load_timing_window_index,
@@ -35,11 +37,15 @@ from .field_specs import INHERIT_DISPLAY_COLOR
 from .germination import apply_germination_cells
 from .plant_health import apply_plant_health_cell
 from .specific_properties import SpecificPropertyImportError, apply_specific_property_cells
+from .supplier_associations import (
+    INVALID_SUPPLIER_NAMES,
+    add_supplier_associations,
+    parse_supplier_associations,
+    supplier_association_diff,
+)
 from .timing_windows import (
-    ERROR_HARVEST_NOT_IMPORTED,
     PARSE_ERROR_MESSAGES,
     TimingWindowParseError,
-    is_timing_window_text,
     parse_timing_window_cell,
 )
 
@@ -55,25 +61,8 @@ def _pop_companions(crop_data: dict) -> dict[str, Any]:
 # One text column per window kind ("Anfang März bis Ende April; KW 30").
 TIMING_WINDOW_COLUMNS: dict[str, str] = {f'{kind}_windows': kind for kind in TIMING_WINDOW_KINDS}
 
-# The sheet's text in the harvest-duration column when it is no number. The
-# spreadsheet reader sends it under this key only, so the row still imports.
+# Text in the legacy harvest-duration column, sent separately from numeric days.
 HARVEST_DURATION_TEXT_KEY = 'harvest_duration_days_text'
-
-
-def _harvest_duration_text_issue(crop_data: dict) -> dict[str, Any] | None:
-    """An issue when the harvest-duration column holds a window instead of days.
-
-    Other text there is dropped without a message, as before.
-    """
-    text = crop_data.pop(HARVEST_DURATION_TEXT_KEY, None)
-    if text is None or not is_timing_window_text(text):
-        return None
-    return {
-        'field': 'harvest_duration_days',
-        'value': str(text).strip(),
-        'code': ERROR_HARVEST_NOT_IMPORTED,
-        'message': PARSE_ERROR_MESSAGES[ERROR_HARVEST_NOT_IMPORTED],
-    }
 
 
 def _own_windows(crop: Crop | None) -> list[TimingWindow]:
@@ -92,8 +81,8 @@ def apply_timing_window_cells(crop_data: dict, existing_crop: Crop | None) -> li
     """
     cells = {key: crop_data.pop(key) for key in TIMING_WINDOW_COLUMNS if key in crop_data}
     parsed: dict[str, list[TimingWindow]] = {}
-    harvest_issue = _harvest_duration_text_issue(crop_data)
-    issues: list[dict[str, Any]] = [harvest_issue] if harvest_issue else []
+    legacy_harvest = crop_data.pop(HARVEST_DURATION_TEXT_KEY, None)
+    issues: list[dict[str, Any]] = []
     for column, value in cells.items():
         if value is None or not str(value).strip():
             continue
@@ -108,6 +97,15 @@ def apply_timing_window_cells(crop_data: dict, existing_crop: Crop | None) -> li
                 'code': error.code,
                 'message': PARSE_ERROR_MESSAGES[error.code],
             })
+    if legacy_harvest and KIND_HARVEST not in parsed:
+        # Older workbooks used the duration column for both numbers and
+        # printed periods. Only a valid period becomes a reference window.
+        try:
+            windows = parse_timing_window_cell(KIND_HARVEST, legacy_harvest)
+            if windows:
+                parsed[KIND_HARVEST] = windows
+        except TimingWindowParseError:
+            pass
     if parsed:
         if 'timing_windows' in crop_data:
             base = [TimingWindow.from_dict(window) for window in crop_data['timing_windows'] or []]
@@ -278,7 +276,9 @@ def _values_equal(import_value: Any, existing_value: Any) -> bool:
         return False
 
 
-def compute_crop_diff(existing_crop: Crop, import_data: dict) -> list[dict]:
+def compute_crop_diff(
+    existing_crop: Crop, import_data: dict, supplier_names: dict[str, str],
+) -> list[dict]:
     """Field-by-field differences the import row would apply to the crop."""
     diff = []
     existing_data = CropSerializer(existing_crop).data
@@ -315,6 +315,9 @@ def compute_crop_diff(existing_crop: Crop, import_data: dict) -> list[dict]:
     supplier_diff = _supplier_diff(existing_crop, import_data)
     if supplier_diff is not None:
         diff.append(supplier_diff)
+    association_diff = supplier_association_diff(existing_crop, supplier_names)
+    if association_diff is not None:
+        diff.append(association_diff)
 
     return diff
 
@@ -383,7 +386,7 @@ def _import_error_details(error: Exception) -> dict[str, Any]:
         codes = str(code_reader())
         for code in (
             'companion_notes_invalid', LEGACY_COMPANION_LIMIT_CODE, 'invalid_color',
-            'color_inherit_requires_variety',
+            'color_inherit_requires_variety', INVALID_SUPPLIER_NAMES,
         ):
             if code in codes:
                 details['error_code'] = code
@@ -463,6 +466,7 @@ def preview_crop_import(
             continue
 
         try:
+            supplier_names = parse_supplier_associations(crop_data.get('supplier_names'))
             _validate_perennial_harvest_cells(crop_data, field_validator)
             _validate_display_color_cell(crop_data, field_validator)
             germination_issues = apply_germination_cells(crop_data)
@@ -480,7 +484,7 @@ def preview_crop_import(
                     'index': idx,
                     'status': 'update_candidate',
                     'matched_crop_id': matching_crop.id,
-                    'diff': compute_crop_diff(matching_crop, crop_data),
+                    'diff': compute_crop_diff(matching_crop, crop_data, supplier_names),
                     'import_data': crop_data,
                 }
             else:
@@ -506,9 +510,20 @@ def preview_crop_import(
     return results
 
 
+@transaction.atomic
 def _save_import_row(
-    project: Project, crop_data: dict, matching_crop: Crop | None,
+    project: Project, crop_data: dict, matching_crop: Crop | None, supplier_names: dict[str, str],
 ) -> tuple[Crop | None, dict]:
+    if supplier_names:
+        lock_crop_project(project.pk)
+        if matching_crop is not None:
+            matching_crop = Crop.objects.get(project=project, pk=matching_crop.pk)
+            # A row specifying only the existing identity and supplier names
+            # has no crop write to make, including no timestamp change.
+            if all(field in {'name', 'variety'} and value == getattr(matching_crop, field)
+                   for field, value in crop_data.items()):
+                add_supplier_associations(matching_crop, supplier_names)
+                return matching_crop, {}
     if matching_crop is None:
         resolve_import_crop_species(crop_data)
     if crop_data.get('display_color') == INHERIT_DISPLAY_COLOR:
@@ -525,7 +540,10 @@ def _save_import_row(
         {'project': project, 'creation_origin': Crop.CREATION_FILE_IMPORT}
         if matching_crop is None else {}
     )
-    return serializer.save(**defaults), {}
+    crop = serializer.save(**defaults)
+    if supplier_names:
+        add_supplier_associations(crop, supplier_names)
+    return crop, {}
 
 
 def apply_crop_import(
@@ -567,6 +585,7 @@ def apply_crop_import(
             continue
 
         try:
+            supplier_names = parse_supplier_associations(crop_data.pop('supplier_names', None))
             _validate_display_color_cell(crop_data, field_validator)
             companions = _pop_companions(crop_data)
             preview_row_companions(companion_resolver, {} if defer_companions else companions)
@@ -582,7 +601,9 @@ def apply_crop_import(
             timing_window_issues.extend(
                 {'index': idx, **issue} for issue in [*germination_issues, *row_timing_issues]
             )
-            saved, validation_errors = _save_import_row(project, crop_data, matching_crop)
+            saved, validation_errors = _save_import_row(
+                project, crop_data, matching_crop, supplier_names,
+            )
             if saved is None:
                 errors.append({'index': idx, 'error': validation_errors})
                 results.append({'index': idx, 'status': 'error'})

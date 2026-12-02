@@ -186,7 +186,7 @@ describe('buildTimingWindowPreviewWarnings', () => {
         import_data: { name: 'Salat' },
         timing_window_issues: [
           { field: 'planting_windows', value: 'Frühjahr', code: 'timing_window_not_recognized' },
-          { field: 'harvest_duration_days', value: 'Juli bis September', code: 'timing_window_harvest_not_imported' },
+          { field: 'harvest_windows', value: 'Juli/September', code: 'timing_window_ambiguous_slash' },
           { field: 'direct_sowing_windows', value: 'KW 53', code: 'timing_window_invalid_week' },
           { field: 'germination_days', value: 'fk', code: 'range_not_recognized' },
         ],
@@ -194,7 +194,7 @@ describe('buildTimingWindowPreviewWarnings', () => {
     ], (index) => index + 2, tCrops);
     expect(lines).toEqual([
       'Zeile 2, Pflanzzeitraum: „Frühjahr“ ist keine Zeitangabe. Möglich sind zum Beispiel „Anfang März bis Ende April“, „KW 10 bis 14“ oder „03a-04c“. Mehrere Zeiträume mit „;“ trennen, zum Beispiel „März; Oktober“. Der Wert wird nicht übernommen.',
-      'Zeile 2, Erntezeit (Tage), „Juli bis September“: Erntezeiträume werden nicht importiert. Die Ernte ergibt sich aus Pflanzung und Kulturdauer. In dieser Spalte wird die Erntedauer in Tagen erwartet. Der Wert wird nicht übernommen.',
+      'Zeile 2, Erntefenster: „Juli/September“ ist mehrdeutig. Für einen Zeitraum „März bis April“ schreiben, für zwei Zeiträume „März; April“. Der Wert wird nicht übernommen.',
       'Zeile 2, Direktsaatzeitraum, „KW 53“: Kalenderwochen von 1 bis 52 angeben. Der Wert wird nicht übernommen.',
       'Zeile 2, Keimdauer (Tage), „fk“: Bitte eine Zahl oder einen Bereich wie „18–25“ angeben. Der Wert wird nicht übernommen.',
     ]);

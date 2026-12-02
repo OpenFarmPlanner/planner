@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Alert, Box, Button, IconButton, InputAdornment, Stack, TextField, Typography } from '@mui/material';
 import ClearIcon from '@mui/icons-material/Clear';
 import { plantingPlanAPI } from '../api/api';
@@ -67,17 +67,19 @@ export function PlanDateComparisonText({ dates, omitMissing = false }: {
 interface PlantingPlanExecutionDatesProps {
   plan: PlantingPlan & { id: number };
   group: 'planting' | 'harvest';
+  sourceSeasonId?: number;
   season?: Season;
   occurrence?: HarvestActualOccurrence;
   showOccurrenceYear?: boolean;
   observedFirstHarvest?: string | null;
+  children?: ReactNode;
   editable: boolean;
   onSaved: (dates: PlantingPlanActualDates & Pick<PlantingPlan, 'seasonal_harvest' | 'harvest_actual_occurrences'>) => void;
   onDirtyChange: (dirty: boolean) => void;
 }
 
 export function PlantingPlanExecutionDates({
-  plan, group, season, occurrence, showOccurrenceYear, observedFirstHarvest, editable, onSaved, onDirtyChange,
+  plan, group, sourceSeasonId, season, occurrence, showOccurrenceYear, observedFirstHarvest, children, editable, onSaved, onDirtyChange,
 }: PlantingPlanExecutionDatesProps) {
   const { t, i18n } = useTranslation(['plantingPlans', 'common']);
   const [draft, setDraft] = useState<PlantingPlanActualDates | null>(null);
@@ -138,10 +140,10 @@ export function PlantingPlanExecutionDates({
           year: occurrence.year,
           start_date: changes.actual_harvest_start_date,
           end_date: changes.recorded_harvest_end_date,
-        });
+        }, sourceSeasonId);
         onSaved(data);
       } else {
-        const { data } = await plantingPlanAPI.patch(plan.id, changes);
+        const { data } = await plantingPlanAPI.patch(plan.id, changes, sourceSeasonId);
         onSaved({
           ...Object.fromEntries(Object.keys(changes).map(field => [field, data[field as keyof PlantingPlanActualDates]])),
           seasonal_harvest: data.seasonal_harvest,
@@ -198,7 +200,7 @@ export function PlantingPlanExecutionDates({
               <Box key={date.activity} component="li"><PlanDateComparisonText dates={date} omitMissing /></Box>
             ))}
           </Box>}
-          {isHarvest && !dates.some(date => date.planned) && (
+          {isHarvest && (!children || plan.harvest_date) && !dates.some(date => date.planned) && (
             <Typography variant="body2" color="text.secondary">{t('details.noPlannedHarvest')}</Typography>
           )}
           {showObserved && <Typography variant="body2">
@@ -207,6 +209,7 @@ export function PlantingPlanExecutionDates({
           {editable && <Button ref={editButton} onClick={() => setDraft({})}>{t('actualDates.edit')}</Button>}
         </Stack>
       )}
+      {children}
     </DetailSection>
   );
 }

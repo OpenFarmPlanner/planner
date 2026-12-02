@@ -139,10 +139,11 @@ const toDisplayValue = (value: unknown, field: string): unknown => {
   return value;
 };
 
-export const formatImportValue = (value: unknown, field: string, t: TFunction<'crops'>): string =>
-  field === 'display_color' && value === INHERIT_DISPLAY_COLOR
-    ? t('form.colorInherited')
-    : formatHistoryChangeValue(toDisplayValue(value, field), field, t);
+export const formatImportValue = (value: unknown, field: string, t: TFunction<'crops'>): string => {
+  if (field === 'display_color' && value === INHERIT_DISPLAY_COLOR) return t('form.colorInherited');
+  if (field === 'supplier_names' && Array.isArray(value) && value.length) return JSON.stringify(value);
+  return formatHistoryChangeValue(toDisplayValue(value, field), field, t);
+};
 
 export const formatImportDiffChange = (change: ImportDiffChange, t: TFunction<'crops'>): string => (
   `${getCropFieldLabel(change.field, t)}: ${formatImportValue(change.current, change.field, t)}`
@@ -185,6 +186,7 @@ export const formatImportFailure = (
     not_sent: 'import.errors.notSent', unknown: 'import.errors.unknown',
     companions_not_sent: 'import.errors.companionsNotSent', companions_unknown: 'import.errors.companionsUnknown',
     invalid_crop_import_reference: 'import.errors.invalidReference',
+    invalid_supplier_names: 'import.errors.supplierNamesInvalid',
   };
   if (entry.error_code && outcomeKeys[entry.error_code]) return t(outcomeKeys[entry.error_code]);
   if (entry.error_code === 'companion_notes_invalid') return t('companions.import.invalid');

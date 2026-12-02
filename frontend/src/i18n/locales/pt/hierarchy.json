@@ -550,6 +550,8 @@
     "savedFromSeason": "«{{name}}» retirada a partir da época {{season}}.",
     "inUse": "Esta área tem registos de cultivo ou alterações que precisam de ser conservados.",
     "recheck": "Verificar novamente",
+    "previousDependencies": "Entradas anteriores",
+    "moreDependencies": "Mais entradas",
     "rechecked": "A área ou os seus dados foram alterados. A pré-visualização foi atualizada.",
     "noLaterSeason": "Adicione uma época posterior ou verifique os planos de cultivo e tarefas que continuam.",
     "findings": {

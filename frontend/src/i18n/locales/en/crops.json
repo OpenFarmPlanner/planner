@@ -241,6 +241,7 @@
     "seedTypeF1Hybrid": "F1 hybrid",
     "seedTypeUnknown": "Unknown",
     "rotationBreakYears": "Rotation Break (Years)",
+    "rotationBreakYearsError": "Enter a whole number between 0 and 2,147,483,647.",
     "rotationBreakYearsTooltip": "Full years without this plant family on the same bed.",
     "rotationBreakYearsFamilyDefault_one": "Default for {{family}}: {{count}} year.",
     "rotationBreakYearsFamilyDefault_other": "Default for {{family}}: {{count}} years.",
@@ -680,11 +681,12 @@
     "formatOds": "OpenDocument spreadsheet (.ods)",
     "formatCsv": "CSV (.csv)",
     "formatJson": "JSON (.json)",
-    "formatJsonHint": "For complete backups and data exchange.",
+    "formatJsonHint": "For transferring crop data between projects.",
     "submit": "Export",
     "cancel": "Cancel",
     "success": "Export complete",
     "columns": {
+      "supplierNames": "Associated seed suppliers",
       "expectedYieldKgPerSqm": "Expected yield (kg/m²)",
       "safetyPercentDirect": "Direct sowing: Seed safety surcharge (%)",
       "safetyPercentPreCultivation": "Transplanting: Seed safety surcharge (%)"
@@ -759,6 +761,7 @@
       "network": "Network error during import.",
       "someFailures_one": "{{count}} entry could not be imported.",
       "someFailures_other": "{{count}} entries could not be imported.",
+      "supplierNamesInvalid": "Enter the associated seed suppliers as a JSON list of names.",
       "rowFailed": "This entry could not be saved.",
       "bodyLimit": "The file contains entries that are too large or too many different neighbour names. Shorten long texts or split the file before importing again. Already confirmed rows remain saved.",
       "invalidResponse": "The response could not be confirmed. Check the crops before importing again to avoid accidentally overwriting saved data.",
@@ -804,6 +807,7 @@
       "basics": {
         "required": "Only the “{{name}}” column is required. All other columns may be empty or missing entirely. The column order does not matter.",
         "numbers": "Write numbers with a comma or a point, e.g. 1,5 or 1.5.",
+        "supplierNames": "Use a JSON list in “{{column}}”, for example {{example}}.",
         "multipleValues": "Separate several values in one cell with “;”, e.g. cultivation types “{{example}}”.",
         "color": "Enter “{{column}}” as #RRGGBB, for example #2E7D32. New varieties inherit when the cell is blank. For existing crops, leave it blank to keep the current setting, or enter inherit to reset a variety."
       },
@@ -2019,15 +2023,18 @@
   "timingWindows": {
     "sectionTitle": "Time windows",
     "sectionHelp": "Planting plans flag dates outside these windows.",
+    "harvestReferenceHelp": "The harvest window is a guide for this crop. Set exact dates in the planting plan.",
     "categoryHeadings": {
       "pre_cultivation": "Propagation",
       "direct_sowing": "Direct sowing",
-      "planting": "Transplanting"
+      "planting": "Transplanting",
+      "harvest": "Harvest"
     },
     "kinds": {
       "pre_cultivation": "Propagation window",
       "direct_sowing": "Direct sowing window",
-      "planting": "Transplanting window"
+      "planting": "Transplanting window",
+      "harvest": "Harvest window"
     },
     "addWindow": "Add window",
     "removeWindow": "Remove window",
@@ -2065,8 +2072,7 @@
       "timing_window_ambiguous_slash": "“{{value}}” is ambiguous. Write “March to April” for one window, “March; April” for two.",
       "timing_window_day_dates": "Day dates are not supported. Please use thirds of a month (for example “mid March”) or calendar weeks (for example “week 11”).",
       "timing_window_mixed_units": "Please do not mix months and calendar weeks within one window.",
-      "timing_window_invalid_week": "Calendar weeks run from 1 to 52.",
-      "timing_window_harvest_not_imported": "Harvest windows are not imported. The harvest follows from planting and growth duration. This column expects the harvest duration in days."
+      "timing_window_invalid_week": "Calendar weeks run from 1 to 52."
     },
     "computedHarvest": "Harvest (calculated)"
   },

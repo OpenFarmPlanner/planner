@@ -15,6 +15,7 @@ import { preferredRowDirection, type RowDirection } from './plantLayouts';
 interface PlantingPlanRowsProps {
   plan: PlantingPlanDetail;
   editable: boolean;
+  sourceSeasonId?: number;
   locale: string;
   onSaved: () => void;
   onDirtyChange: (dirty: boolean) => void;
@@ -63,7 +64,7 @@ const parseRowCount = (value: string): number | null => {
  * an opt-in editor with a live result, and an explicit, previewed way back to
  * the area estimate. Individual plants have their own section.
  */
-export function PlantingPlanRows({ plan, editable, locale, onSaved, onDirtyChange }: PlantingPlanRowsProps) {
+export function PlantingPlanRows({ plan, editable, sourceSeasonId, locale, onSaved, onDirtyChange }: PlantingPlanRowsProps) {
   const { t } = useTranslation(['plantingPlans', 'common', 'fields']);
   const [editor, setEditor] = useState<RowEditor | null>(null);
   const [saving, setSaving] = useState(false);
@@ -149,7 +150,7 @@ export function PlantingPlanRows({ plan, editable, locale, onSaved, onDirtyChang
     setSaving(true);
     setSaveError('');
     try {
-      await plantingPlanAPI.patch(plan.id, payload);
+      await plantingPlanAPI.patch(plan.id, payload, sourceSeasonId);
       onSaved();
       return true;
     } catch {

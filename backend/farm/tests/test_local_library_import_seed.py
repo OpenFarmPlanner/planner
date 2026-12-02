@@ -24,6 +24,7 @@ from farm.models import (
     ProjectMembership,
     PublicCrop,
 )
+from farm.services.area_removal import preview_area_removal
 from farm.services.seasonal_harvest import recurring_harvest_schedule
 
 
@@ -78,6 +79,42 @@ class LocalLibraryImportSeedTests(TestCase):
         priced.refresh_from_db()
         self.assertEqual(priced.notes, 'Manual edit')
         self.assertEqual(project.crop_supplier_data.count(), 2)
+
+    def test_portable_crop_suppliers_fixture_previews_and_keeps_both_projects(self):
+        command = 'seed_portable_crop_suppliers_acceptance'
+        arguments = {
+            key: value for key, value in self.arguments.items() if key != 'public_crop_id'
+        }
+        projects = Project.objects.filter(
+            slug__startswith=f'ofp-local-portable-crop-suppliers-{self.user.pk}-',
+        )
+        call_command(command, **arguments)
+        with self.assertRaisesMessage(CommandError, 'does not match'):
+            call_command(command, apply=True, **{**arguments, 'database_name': 'wrong-target'})
+        self.assertFalse(projects.exists())
+
+        call_command(command, apply=True, **arguments)
+        source = projects.get(slug__endswith='-source')
+        target = projects.get(slug__endswith='-target')
+        for project in (source, target):
+            self.assertTrue(project.memberships.filter(user=self.user, role='admin').exists())
+        early = source.crops.get(variety='Early')
+        late = source.crops.get(variety='Late')
+        self.assertEqual(early.supplier_data.count(), 2)
+        self.assertIsNotNone(early.supplier_id)
+        self.assertIsNone(late.supplier_id)
+        self.assertEqual(late.supplier_data.count(), 1)
+        self.assertFalse(target.crops.exists())
+        offer = early.supplier_data.get(supplier=early.supplier)
+        offer.notes = 'Keep the manual edit'
+        offer.save(update_fields=['notes'])
+        Crop.objects.create(name='Imported later', project=target)
+
+        call_command(command, apply=True, **arguments)
+        offer.refresh_from_db()
+        self.assertEqual(projects.count(), 2)
+        self.assertEqual(offer.notes, 'Keep the manual edit')
+        self.assertEqual(target.crops.get().name, 'Imported later')
 
     def test_bed_picker_fixture_previews_and_is_idempotent(self):
         command = 'seed_bed_picker_acceptance'
@@ -354,6 +391,41 @@ class LocalLibraryImportSeedTests(TestCase):
         self.assertEqual(parent.notes, 'Keep the manual edit')
         self.assertEqual(project.crops.count(), 4)
 
+    def test_crop_rotation_save_fixture_previews_and_preserves_manual_edits(self):
+        command = 'seed_crop_rotation_save_acceptance'
+        arguments = {
+            key: value for key, value in self.arguments.items() if key != 'public_crop_id'
+        }
+        arguments['species_id'] = self.species.pk
+        projects = Project.objects.filter(
+            slug=f'ofp-local-crop-rotation-save-{self.user.pk}-{self.species.pk}',
+        )
+        call_command(command, **arguments)
+        with self.assertRaisesMessage(CommandError, 'does not match'):
+            call_command(command, apply=True, **{**arguments, 'database_name': 'wrong-target'})
+        self.assertFalse(projects.exists())
+
+        call_command(command, apply=True, **arguments)
+        project = projects.get()
+        self.assertTrue(project.memberships.filter(user=self.user, role='admin').exists())
+        general, variety, family_default, unset = project.crops.order_by('pk')
+        self.assertEqual(general.crop_species_id, self.species.pk)
+        self.assertEqual(general.rotation_break_years, 4)
+        self.assertEqual(variety.crop_species_id, general.crop_species_id)
+        self.assertTrue(variety.variety)
+        self.assertIsNone(variety.rotation_break_years)
+        self.assertEqual(family_default.crop_family_id, 'Brassicaceae')
+        self.assertIsNone(family_default.rotation_break_years)
+        self.assertIsNone(unset.crop_family_id)
+        self.assertIsNone(unset.rotation_break_years)
+        general.rotation_break_years = 0
+        general.save(update_fields=['rotation_break_years'])
+
+        call_command(command, apply=True, **arguments)
+        general.refresh_from_db()
+        self.assertEqual(general.rotation_break_years, 0)
+        self.assertEqual(project.crops.count(), 4)
+
     def test_structure_supplier_fixture_has_a_complete_repeat_safe_baseline(self):
         command = 'seed_structure_supplier_history_acceptance'
         arguments = {key: value for key, value in self.arguments.items() if key != 'public_crop_id'}
@@ -430,6 +502,65 @@ class LocalLibraryImportSeedTests(TestCase):
         plan.crop.refresh_from_db()
         self.assertEqual(plan.crop.notes, 'Preserve my edit')
         self.assertEqual(Project.objects.count(), len(self.project_ids_before) + 1)
+
+    def test_removal_dependency_fixture_preserves_exact_local_examples(self):
+        command = 'seed_removal_dependencies_acceptance'
+        arguments = {key: value for key, value in self.arguments.items() if key != 'public_crop_id'}
+        projects = Project.objects.filter(slug=f'ofp-local-removal-dependencies-{self.user.pk}')
+        call_command(command, **arguments)
+        with self.assertRaisesMessage(CommandError, 'does not match'):
+            call_command(command, apply=True, **{**arguments, 'database_name': 'wrong-target'})
+        self.assertFalse(projects.exists())
+        call_command(command, apply=True, **arguments)
+        project = projects.get()
+        self.assertTrue(project.memberships.filter(user=self.user, role='admin').exists())
+        current, future, _ = project.seasons.order_by('start_date')
+        recorded = project.beds.get(name='Beet mit erfasster Arbeit')
+        prepared = project.beds.get(name='Beet mit späterer Planung')
+        plan = PlantingPlan.objects.get(project=project, bed=recorded)
+        blocked = preview_area_removal(project, 'bed', [recorded.pk], current, user_id=self.user.pk)
+        self.assertFalse(blocked['can_confirm'])
+        self.assertEqual(blocked['conflicts'][0]['code'], 'geometry_retirement_recorded_use')
+        self.assertEqual(blocked['conflicts'][0]['tasks'][0]['season']['id'], current.pk)
+        planned = preview_area_removal(project, 'bed', [prepared.pk], current, user_id=self.user.pk)
+        rows = planned['targets'][0]['affected_plans']['results']
+        self.assertEqual([row['season']['id'] for row in rows], [future.pk, future.pk])
+        self.assertEqual(len({row['id'] for row in rows}), 2)
+
+        plan.notes = 'Preserve my edit'
+        plan.save(update_fields=['notes'])
+        call_command(command, apply=True, **arguments)
+        plan.refresh_from_db()
+        self.assertEqual(plan.notes, 'Preserve my edit')
+        self.assertEqual(project.beds.count(), 3)
+
+    def test_annual_harvest_fixture_previews_and_preserves_manual_edits(self):
+        command = 'seed_annual_harvest_window_acceptance'
+        arguments = {key: value for key, value in self.arguments.items() if key != 'public_crop_id'}
+        arguments['species_id'] = self.species.pk
+        projects = Project.objects.filter(
+            slug=f'ofp-local-annual-harvest-window-{self.user.pk}-{self.species.pk}',
+        )
+        call_command(command, **arguments)
+        with self.assertRaisesMessage(CommandError, 'does not match'):
+            call_command(command, apply=True, **{**arguments, 'database_name': 'wrong-target'})
+        self.assertFalse(projects.exists())
+        call_command(command, apply=True, **arguments)
+        project = projects.get()
+        self.assertTrue(project.memberships.filter(user=self.user, role='admin').exists())
+        general, variety, calculated, perennial = project.crops.order_by('pk')
+        self.assertEqual(general.timing_windows.get(kind='harvest').start_month, 7)
+        self.assertEqual(variety.crop_species_id, general.crop_species_id)
+        self.assertFalse(variety.timing_windows.exists())
+        self.assertEqual(calculated.growth_duration_days, 60)
+        self.assertEqual(perennial.annual_harvest_window, '06-20/08-10')
+        plan = PlantingPlan.objects.get(project=project, crop=variety)
+        self.assertEqual(plan.planned_harvest_dates(), (None, None))
+
+        general.timing_windows.filter(kind='harvest').delete()
+        call_command(command, apply=True, **arguments)
+        self.assertFalse(general.timing_windows.filter(kind='harvest').exists())
+        self.assertEqual(project.crops.count(), 4)
 
     def test_timing_windows_fixture_previews_and_preserves_manual_edits(self):
         command = 'seed_timing_windows_acceptance'

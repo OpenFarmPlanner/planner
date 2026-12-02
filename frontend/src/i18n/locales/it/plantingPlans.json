@@ -610,6 +610,15 @@
     "saveFailed": "Impossibile salvare il periodo di raccolta.",
     "unsaved": "Ci sono modifiche non salvate al periodo di raccolta."
   },
+  "plannedHarvest": {
+    "title": "Date di raccolta pianificate",
+    "edit": "Modifica date di raccolta",
+    "automatic": "I campi vuoti vengono calcolati dalle durate della coltura.",
+    "invalidStart": "La raccolta non può iniziare prima della data di impianto.",
+    "invalidEnd": "Indica un inizio di raccolta non successivo alla fine.",
+    "saveFailed": "Impossibile salvare le date di raccolta pianificate.",
+    "unsaved": "Ci sono date di raccolta non salvate."
+  },
   "perennial": {
     "title": "Coltura perenne",
     "productiveLifespan": "Durata produttiva",

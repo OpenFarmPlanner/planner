@@ -610,6 +610,15 @@
     "saveFailed": "No se ha podido guardar el periodo de cosecha.",
     "unsaved": "Tienes cambios sin guardar en el periodo de cosecha."
   },
+  "plannedHarvest": {
+    "title": "Fechas de cosecha previstas",
+    "edit": "Editar fechas de cosecha",
+    "automatic": "Los campos vacíos se calculan con las duraciones del cultivo.",
+    "invalidStart": "La cosecha no puede empezar antes de la fecha de plantación.",
+    "invalidEnd": "Indica un inicio de cosecha anterior o igual a su fin.",
+    "saveFailed": "No se pudieron guardar las fechas de cosecha previstas.",
+    "unsaved": "Tienes fechas de cosecha sin guardar."
+  },
   "perennial": {
     "title": "Cultivo perenne",
     "productiveLifespan": "Vida útil del cultivo",

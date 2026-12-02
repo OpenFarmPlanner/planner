@@ -104,7 +104,7 @@ export function CropTimingWindowsDetail({ crop, isVarietyView }: CropTimingWindo
   const { t } = useTranslation(['crops', 'common']);
   const kinds = collectKinds(crop);
   const year = new Date().getFullYear();
-  const harvest = computedHarvestYearSegments(
+  const computedHarvest = kinds.some(({ kind }) => kind === 'harvest') ? [] : computedHarvestYearSegments(
     kinds.flatMap(({ windows }) => windows),
     {
       growthDurationDays: getEffectiveCropValue(crop, 'growth_duration_days'),
@@ -138,7 +138,7 @@ export function CropTimingWindowsDetail({ crop, isVarietyView }: CropTimingWindo
           </Box>
         ))}
       </Box>
-      <TimingWindowYearBar kinds={kinds} harvest={harvest} year={year} />
+      <TimingWindowYearBar kinds={kinds} harvest={computedHarvest} year={year} />
     </Box>
   );
 }

@@ -1,10 +1,10 @@
 # Timing Windows (Zeiträume)
 
-A crop can carry **windows** for when it is usually raised, sown and planted
-out, as printed on seed packets and in growing guides ("Vorkultur Mitte März
-bis Ende April, Pflanzung Mai"). The crop list filters by them ("Aussaat
-möglich im Monat") and the planting plan points out dates outside them. Issue #858; windows
-relative to the last frost date are #872 and not part of this.
+A crop can carry general **windows** from seed packets and growing guides.
+They describe propagation, direct sowing, transplanting and, for non-perennial
+crops, harvest. The crop list filters by sowing month and the planting plan
+points out sowing and transplanting dates outside their corresponding windows.
+Frost-relative windows are tracked in #872 and #1707.
 
 ## Kinds and terms
 
@@ -13,12 +13,14 @@ relative to the last frost date are #872 and not part of this.
 | `pre_cultivation` | Anzuchtzeitraum | Propagation window | Période de semis en pépinière | Periodo de siembra en semillero | Periodo di semina in vivaio | Período de sementeira em viveiro | Opkweekperiode |
 | `direct_sowing` | Direktsaatzeitraum | Direct sowing window | Période de semis direct | Periodo de siembra directa | Periodo di semina diretta | Período de sementeira direta | Periode voor directe zaai |
 | `planting` | Pflanzzeitraum | Transplanting window | Période de plantation | Periodo de trasplante | Periodo di trapianto | Período de transplantação | Periode voor uitplanten |
+| `harvest` | Erntefenster | Harvest window | Fenêtre de récolte | Periodo de cosecha | Finestra di raccolta | Período de colheita | Oogstperiode |
 
-**No harvest windows.** A plan's harvest start already follows from its
-planting date plus the growth duration
-(`PlantingPlan.calculate_effective_harvest_dates`); a harvest window would be
-a second, contradicting source, so there is none. The detail view shows a
-calculated harvest lane instead (see below).
+A harvest window describes a general period for the crop. Concrete harvest
+dates come from the individual planting plan, using explicit dates or its
+planting date and the effective durations. For perennial crops, the separate
+annual month/day window and first-bearing delay govern the seasonal harvest.
+Previously saved general harvest windows stay stored when a crop becomes
+perennial and appear again when it returns to a non-perennial life cycle.
 
 "Anzucht", not "Vorkultur": the glossary uses *Vorkultur* for the previous
 crop on a bed. Column names from seed catalogues ("Vorkultur", "Voranzucht",
@@ -133,7 +135,7 @@ restored by "Wiederherstellen", project restores and batch undo like any
 other crop field. A snapshot from before windows existed has no such key and
 leaves the current windows alone.
 
-## Crop library: not included
+## Crop library
 
 Windows stay in the project. They are left out of publishing, the library
 import, the sync, the update diff and the sync dialogs. Reason: sowing times
@@ -145,8 +147,8 @@ country, so months copied from someone else's farm would mislead. See
 
 - Section "Zeiträume", explained by an info icon with tooltip after the
   heading (the shared `crops/FieldInfoIcon.tsx`: focusable, opens on tap),
-  with the groups Anzucht, Direktsaat and Pflanzung. The available content
-  width determines whether the groups use three, two or one column. An empty
+  with the groups Anzucht, Direktsaat, Pflanzung and Ernte. Perennials show the
+  first three groups. The groups wrap according to the available width. An empty
   group shows its heading and "+ Zeitraum hinzufügen". Configured windows
   stack within their group. A row has a "Monat"/"KW" switch, native selects for
   "Von"/"Bis" (third before month, reading like "Anfang April", or week 1–52) and a
@@ -163,8 +165,9 @@ country, so months copied from someone else's farm would mislead. See
   (`timingWindowStyles.ts`). Entered and calculated lane labels wrap rather than truncating the longer window names. The phone
   label column is intentionally widened from 96px to 128px so German
   compound words fit; the desktop column and proportional tracks are unchanged.
-- Below them the lane **"Ernte (berechnet)"**, hatched and labelled in italics
-  so it reads as derived (`computedHarvestYearSegments` in `timingWindows.ts`),
+- A saved **"Erntefenster"** is the crop's harvest reference lane. The hatched
+  **"Ernte (berechnet)"** lane is the fallback
+  (`computedHarvestYearSegments` in `timingWindows.ts`),
   from the effective windows and durations (Sorte before Kultur): per
   Direktsaat or Pflanzung window, start + growth duration to end + growth
   duration + harvest duration; Anzucht windows count, plus the propagation
@@ -185,16 +188,28 @@ DJANGO_ENV=development OFP_LOCAL_TEST_DATA=1 pdm run python manage.py \
 
 In **Timing window editor acceptance**, open **Timing windows empty**,
 **Timing windows partial** and **Timing windows full** for editing. The three
-categories align across the wide dialog and stack as the available width
-shrinks. On the partial crop, edit the second propagation row, remove the
+original categories and the Ernte group align across the wide dialog and
+stack as the available width shrinks. On the partial crop, edit the second propagation row, remove the
 first and add a row to another category. The edited value remains in the
 same row. Switch that row between Month and Week to verify it clears only
 its own values. Repeating the seed preserves edits.
 
+The private annual harvest fixture provides a reference crop and an inheriting
+variety, a duration-only annual crop, a perennial crop, and a planting plan
+without exact harvest dates. Preview it with an existing local published
+species, confirm the printed database, then repeat with `--apply`.
+
+```bash
+DJANGO_ENV=development OFP_LOCAL_TEST_DATA=1 pdm run python manage.py \
+  seed_annual_harvest_window_acceptance --username LOCAL_ACCOUNT \
+  --species-id LOCAL_PUBLISHED_SPECIES_ID --database-name EXACT_LOCAL_DATABASE
+```
+
 ## Spreadsheet import and export
 
-One column per kind ("Anzuchtzeitraum", "Direktsaatzeitraum", "Pflanzzeitraum", localized like the
-other headers), several windows in one cell separated by ";" (also accepted
+One localized column per kind ("Anzuchtzeitraum", "Direktsaatzeitraum",
+"Pflanzzeitraum", "Erntefenster"). Separate several windows in one cell with
+`;` (also accepted
 on import: a line break or the word "or": "oder", "o.", "or", "ou", "oppure", "of", so
 "02a o. 11a" is two windows). Only "or" is accepted, not "and", which could
 also be read as one range ("Mitte März und April"); a bare Spanish "o" is
@@ -240,13 +255,13 @@ of its kind; kinds without a cell keep their windows. Codes and German texts:
 | `timing_window_day_dates` | "15.03. bis 30.04." | Tagesdaten werden nicht unterstützt. … |
 | `timing_window_mixed_units` | "Anfang März bis KW 16" | Monate und Kalenderwochen bitte nicht … mischen. |
 | `timing_window_invalid_week` | "KW 53" | Kalenderwochen von 1 bis 52 angeben. |
-| `timing_window_harvest_not_imported` | "Juli bis September" in the harvest-duration column | Erntezeiträume werden nicht importiert. … |
 
-"Erntezeitraum" is an alias of the harvest duration in days
-(`harvest_duration_days`). When such a cell holds no number, the spreadsheet
-reader sends its text as `harvest_duration_days_text`; the backend reports it
-with `timing_window_harvest_not_imported` when the window parser reads it as
-a window, and drops any other text silently as before.
+"Erntezeitraum" remains an alias of the harvest duration in days
+(`harvest_duration_days`). Numeric cells, including numeric strings, continue
+to set days. The reader sends text separately as `harvest_duration_days_text`.
+A supported period such as "Juli bis September" becomes a harvest reference.
+A valid value in the dedicated Erntefenster column takes precedence. The
+historical handling of other text in the duration column is unchanged.
 
 The JSON export carries the structured `timing_windows` list instead.
 
@@ -264,8 +279,8 @@ when the crop has effective windows of the matching kind:
   the same date for expected emergence and cold-period hints;
 - bought-in plants: the planting date against Pflanzung.
 
-The harvest start is never checked (there are no harvest windows). Anzucht
-windows still count fully for the filter, the display and the import.
+Planning hints use the sowing and transplanting windows. Anzucht windows
+also count for the filter, the crop details and import.
 
 Each date is resolved in its own year. The findings are
 `PlantingPlanSerializer.timing_window_findings`; the dialog asks
@@ -273,6 +288,20 @@ Each date is resolved in its own year. The findings are
 date cell like a harvest overlap (dotted info underline, tooltip), the mobile
 card shows an icon, the dialog an info alert. The planting-plan filter
 "Zeiträume" → "Außerhalb der Zeiträume" shows only plans with such a hint.
+
+## Planned harvest dates
+
+Open the non-perennial planting plan's details and choose **Edit harvest dates**.
+Enter a start and end for this plan. A blank date uses the existing duration
+calculation if the inputs are available. When no exact date is available,
+the existing missing-duration hint remains visible. Tasks and yield forecasts
+use concrete plan dates. Neither consumes the crop's general harvest windows.
+Recorded harvest dates stay independent of these planned values.
+
+The plan API accepts `planned_harvest_start_date` and `planned_harvest_end_date`
+on create and update. Send `null` to return a field to calculation or omit it
+to keep its value. Reads continue to return `harvest_date` and
+`harvest_end_date`, along with the two explicit-date flags.
 
 ### Excel date cells
 

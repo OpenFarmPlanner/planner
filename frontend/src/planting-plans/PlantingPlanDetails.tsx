@@ -1,14 +1,17 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Alert, Box, Button, CircularProgress, Link, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, CircularProgress, Link, Menu, MenuItem, Stack, TextField, Typography } from '@mui/material';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import CloseIcon from '@mui/icons-material/Close';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined';
 import OpenInFullIcon from '@mui/icons-material/OpenInFull';
 import { Link as RouterLink, useOutletContext } from 'react-router';
 import { isAxiosError } from 'axios';
 import { noteAttachmentAPI, plantingPlanAPI } from '../api/api';
+import { extractApiErrorMessage } from '../api/errors';
 import type { NoteAttachment, PlantingPlanDetail } from '../api/types';
 import { NotesDrawer } from '../components/data-grid/NotesDrawer';
 import { RichTextViewer } from '../components/data-grid/RichTextViewer';
+import { ConfirmationDialog } from '../components/feedback/ConfirmationDialog';
 import { getEntityDetailPath } from '../components/hierarchy/details/hierarchyDetailRoutes';
 import { DetailPageActions } from '../components/layout/DetailPageActions';
 import { DetailSection } from '../components/layout/DetailPrimitives';
@@ -36,6 +39,7 @@ import { formatSeasonDate, formatSeasonPeriod, initialSeasonRecordDate, resolveS
 import { formatLocalizedNumber } from '../utils/numberLocalization';
 import { PlantingPlanExecutionDates } from './PlantingPlanExecutionDates';
 import { PerennialPlanDates } from './PerennialPlanDates';
+import { PlannedHarvestDates } from './PlannedHarvestDates';
 import { PerennialHarvestWindows } from './PerennialHarvestWindows';
 import { CropLosses } from './CropLosses';
 import { PreviousSeasonReference } from './PreviousSeasonReference';
@@ -44,6 +48,7 @@ import { PlantingPlanRows } from './PlantingPlanRows';
 
 interface PlantingPlanDetailsProps {
   planId: number | null;
+  sourceSeasonId?: number;
   onBack: () => void;
   onChanged: () => void;
   onExpand?: () => void;
@@ -53,11 +58,12 @@ type PlanLoad = { plan: PlantingPlanDetail; recordSeasonId: number | undefined }
   | { error: 'not-found' | 'load' };
 type HarvestWindowSelection = { seasonId: number | undefined; year?: number; dirty: boolean };
 
-export function PlantingPlanDetails({ planId, onBack, onChanged, onExpand }: PlantingPlanDetailsProps) {
+export function PlantingPlanDetails({ planId, sourceSeasonId, onBack, onChanged, onExpand }: PlantingPlanDetailsProps) {
   const { t, i18n } = useTranslation(['plantingPlans', 'common', 'harvests', 'fields']);
   const { activeProjectId, activeProjectMembership, isAuthLoading, missingProjectReason } = useProjectRequirement();
   const context = useOutletContext<RootLayoutOutletContext | null>();
   const activeSeasonId = context?.activeSeason?.id;
+  const requestedOrigin = context?.projectSeasons?.find(season => season.id === sourceSeasonId)?.id;
   const recordSeasonControlId = useId();
   const [result, setResult] = useState<PlanLoad>();
   const [selectedRecordSeasonId, setSelectedRecordSeasonId] = useState<number>();
@@ -76,7 +82,13 @@ export function PlantingPlanDetails({ planId, onBack, onChanged, onExpand }: Pla
   const [plantingDatesDirty, setPlantingDatesDirty] = useState(false);
   const [dirtyHarvestYears, setDirtyHarvestYears] = useState<Set<number | null>>(new Set());
   const [clearingDateDirty, setClearingDateDirty] = useState(false);
+  const [plannedHarvestDirty, setPlannedHarvestDirty] = useState(false);
   const [rowsDirty, setRowsDirty] = useState(false);
+  const [actionsAnchor, setActionsAnchor] = useState<HTMLElement | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState<string>();
+  const deleteLock = useRef(false);
   const [harvestSelection, setHarvestSelection] = useState<HarvestWindowSelection>({
     seasonId: activeSeasonId, dirty: false,
   });
@@ -95,10 +107,11 @@ export function PlantingPlanDetails({ planId, onBack, onChanged, onExpand }: Pla
   const hasUnsavedNotes = editorOpen && draft !== (loadedPlan?.notes ?? '');
 
   const datesDirty = plantingDatesDirty || dirtyHarvestYears.size > 0;
-  useNavigationBlocker(hasUnsavedNotes || datesDirty || clearingDateDirty || harvestWindowDirty || rowsDirty, hasUnsavedNotes
+  const hasDraft = hasUnsavedNotes || datesDirty || clearingDateDirty || plannedHarvestDirty || harvestWindowDirty || rowsDirty;
+  useNavigationBlocker(hasDraft, hasUnsavedNotes
     ? t('common:notesDrawer.unsavedDialog.message')
     : t(harvestWindowDirty ? 'harvestWindows.unsaved' : clearingDateDirty ? 'perennial.unsaved'
-      : rowsDirty ? 'rows.unsaved' : 'actualDates.unsaved'));
+      : plannedHarvestDirty ? 'plannedHarvest.unsaved' : rowsDirty ? 'rows.unsaved' : 'actualDates.unsaved'));
 
   useEffect(() => {
     titleRef.current?.focus({ preventScroll: true });
@@ -108,7 +121,7 @@ export function PlantingPlanDetails({ planId, onBack, onChanged, onExpand }: Pla
     if (planId === null || activeProjectId === null || context?.activeSeasonLoading) return;
 
     const controller = new AbortController();
-    const requestedSeason = selectedRecordSeasonId ?? activeSeasonId;
+    const requestedSeason = selectedRecordSeasonId ?? requestedOrigin ?? activeSeasonId;
     const load = (seasonId?: number) => plantingPlanAPI.getAcrossSeasons(planId, controller.signal, harvestYear, seasonId);
     void load(requestedSeason).then(async ({ data }) => {
       if (controller.signal.aborted) return;
@@ -134,7 +147,7 @@ export function PlantingPlanDetails({ planId, onBack, onChanged, onExpand }: Pla
       setResult({ error: status === 404 || status === 403 ? 'not-found' : 'load' });
     });
     return () => controller.abort();
-  }, [activeProjectId, activeSeasonId, attempt, context?.activeSeasonLoading, harvestYear, planId, selectedRecordSeasonId]);
+  }, [activeProjectId, activeSeasonId, attempt, context?.activeSeasonLoading, harvestYear, planId, requestedOrigin, selectedRecordSeasonId]);
 
   useEffect(() => {
     if (loadedPlanId === undefined || !hasPhotos) return;
@@ -155,8 +168,12 @@ export function PlantingPlanDetails({ planId, onBack, onChanged, onExpand }: Pla
   const season = context?.projectSeasons?.find(item => item.id === loadedPlan?.season) ?? (
     context?.activeSeason?.id === loadedPlan?.season ? context?.activeSeason ?? undefined : undefined
   );
-  const otherSeason = Boolean(loadedPlan && (loadedPlan.season ?? null) !== (context?.activeSeason?.id ?? null));
+  // Only an authorized season owning this exact plan can scope the linked edit.
+  const editableOrigin = requestedOrigin === loadedPlan?.season ? requestedOrigin : undefined;
+  const editSeasonId = editableOrigin ?? activeSeasonId;
+  const otherSeason = Boolean(loadedPlan && (loadedPlan.season ?? null) !== (editSeasonId ?? null));
   const canEditPlan = Boolean(loadedPlan && !otherSeason);
+  const canDeletePlan = canEditPlan && Boolean(activeProjectMembership) && !loadedPlan?.carried_over;
   const cropName = loadedPlan ? formatCropDisplayName(loadedPlan) : '';
   const loadedRecordSeasonId = result && 'plan' in result ? result.recordSeasonId : undefined;
   const recordSeasonId = selectedRecordSeasonId ?? loadedRecordSeasonId;
@@ -180,7 +197,7 @@ export function PlantingPlanDetails({ planId, onBack, onChanged, onExpand }: Pla
   const occupancyStart = firstOccupiedDay ?? loadedPlan?.planting_date;
   const recordSeasonHasOccupancy = Boolean(recordSeason && occupancyStart && lastOccupiedDay
     && occupancyStart <= recordSeason.end_date && lastOccupiedDay >= recordSeason.start_date);
-  const tasksEditable = recordSeasonId !== undefined && recordSeasonId === activeSeasonId
+  const tasksEditable = recordSeasonId !== undefined && recordSeasonId === editSeasonId
     && (canEditPlan || (loadedPlan?.carried_over && recordSeasonHasOccupancy));
   const recordSeasonOptions = context?.projectSeasons?.filter(item => (
     item.id === recordSeasonId || item.id === loadedPlan?.season
@@ -214,7 +231,7 @@ export function PlantingPlanDetails({ planId, onBack, onChanged, onExpand }: Pla
     setSaving(true);
     setSaveFailed(false);
     try {
-      const { data } = await plantingPlanAPI.patch(loadedPlan.id, { notes: draft });
+      const { data } = await plantingPlanAPI.patch(loadedPlan.id, { notes: draft }, editableOrigin);
       setResult(current => current && 'plan' in current
         ? { ...current, plan: { ...current.plan, notes: data.notes } } : current);
       setEditorOpen(false);
@@ -223,6 +240,26 @@ export function PlantingPlanDetails({ planId, onBack, onChanged, onExpand }: Pla
       setSaveFailed(true);
     } finally {
       setSaving(false);
+    }
+  };
+
+  const deletePlan = async () => {
+    if (!loadedPlan || !canDeletePlan || hasDraft || deleteLock.current) return;
+    deleteLock.current = true;
+    setDeleteBusy(true);
+    setDeleteError(undefined);
+    try {
+      await plantingPlanAPI.delete(loadedPlan.id, editableOrigin);
+      setDeleteOpen(false);
+      setResult({ error: 'not-found' });
+      onChanged();
+      showGlobalSnackbar({ message: t('messages.deleted'), severity: 'success' });
+      onBack();
+    } catch (error) {
+      setDeleteError(extractApiErrorMessage(error, t, t('errors.delete')));
+    } finally {
+      deleteLock.current = false;
+      setDeleteBusy(false);
     }
   };
 
@@ -238,12 +275,29 @@ export function PlantingPlanDetails({ planId, onBack, onChanged, onExpand }: Pla
             {cropName || t('details.title')}
           </Typography>
         </Box>
-        <DetailPageActions primaryActions={[
+        <DetailPageActions overflowLabel={canDeletePlan ? t('common:actions.moreActions') : undefined}
+          onOpenOverflow={event => setActionsAnchor(event.currentTarget)} primaryActions={[
           { label: onExpand ? t('common:actions.close') : t('details.back'),
             icon: onExpand ? <CloseIcon fontSize="small" /> : <ArrowBackIcon fontSize="small" />, onClick: onBack },
           ...(onExpand ? [{ label: t('details.expand'), icon: <OpenInFullIcon fontSize="small" />, onClick: onExpand }] : []),
         ]} />
       </Box>
+      <Menu anchorEl={actionsAnchor} open={Boolean(actionsAnchor) && canDeletePlan}
+        onClose={() => setActionsAnchor(null)}>
+        <MenuItem disabled={hasDraft} onClick={() => {
+          setActionsAnchor(null);
+          setDeleteError(undefined);
+          setDeleteOpen(true);
+        }}>
+          <DeleteOutlineIcon fontSize="small" sx={{ mr: 1 }} />{t('common:actions.delete')}
+        </MenuItem>
+      </Menu>
+      <ConfirmationDialog open={deleteOpen && canDeletePlan} title={t('fields:graphical.cropLayout.deletePlan')}
+        messageTypographyProps={{ component: 'div' }}
+        message={<>{t('confirmDelete')}{deleteError && <Alert severity="error" sx={{ mt: 2 }}>{deleteError}</Alert>}</>}
+        cancelLabel={t('common:actions.cancel')} confirmLabel={t('common:actions.delete')}
+        cancelButtonProps={{ disabled: deleteBusy }} confirmButtonProps={{ color: 'error', disabled: deleteBusy }}
+        onCancel={() => { if (!deleteBusy) setDeleteOpen(false); }} onConfirm={() => { void deletePlan(); }} />
 
       {missingProjectReason ? <ProjectRequiredState reason={missingProjectReason} /> :
         unavailable ? <Alert severity="info">{t('details.notFound')}</Alert> :
@@ -319,6 +373,7 @@ export function PlantingPlanDetails({ planId, onBack, onChanged, onExpand }: Pla
               </Box>
             </DetailSection>}
             <PlantingPlanRows key={`rows:${loadedPlan.id}`} plan={loadedPlan} editable={canEditPlan} locale={locale}
+              sourceSeasonId={editableOrigin}
               onDirtyChange={setRowsDirty} onSaved={() => {
                 setAttempt(value => value + 1);
                 onChanged();
@@ -345,7 +400,7 @@ export function PlantingPlanDetails({ planId, onBack, onChanged, onExpand }: Pla
             {loadedPlan.previous_season_reference && <PreviousSeasonReference
               reference={loadedPlan.previous_season_reference} activeSeasonId={context?.activeSeason?.id}
               switchSeason={context?.switchActiveSeason} />}
-            <PerennialPlanDates key={loadedPlan.id} plan={loadedPlan} editable={canEditPlan}
+            <PerennialPlanDates key={loadedPlan.id} plan={loadedPlan} editable={canEditPlan} sourceSeasonId={editableOrigin}
               onDirtyChange={setClearingDateDirty} onSaved={updated => {
                 setResult(current => current && 'plan' in current
                   ? { ...current, plan: { ...current.plan, clearing_date: updated.clearing_date,
@@ -354,7 +409,7 @@ export function PlantingPlanDetails({ planId, onBack, onChanged, onExpand }: Pla
                 setAttempt(value => value + 1);
                 onChanged();
               }} />
-            <PlantingPlanExecutionDates plan={loadedPlan} group="planting" editable={canEditPlan}
+            <PlantingPlanExecutionDates plan={loadedPlan} group="planting" editable={canEditPlan} sourceSeasonId={editableOrigin}
               onDirtyChange={setPlantingDatesDirty}
               onSaved={dates => {
                 const { seasonal_harvest, harvest_actual_occurrences, ...actualDates } = dates;
@@ -401,7 +456,7 @@ export function PlantingPlanDetails({ planId, onBack, onChanged, onExpand }: Pla
                   <TextField id={recordSeasonControlId} select size="small" label={t('details.recordSeason')}
                     value={recordSeasonId} slotProps={{ select: { native: true } }}
                     helperText={recordSeason && formatSeasonPeriod(recordSeason.start_date, recordSeason.end_date, locale)}
-                    disabled={datesDirty || harvestWindowDirty}
+                    disabled={datesDirty || harvestWindowDirty || plannedHarvestDirty}
                     onChange={event => { setRecordLoadError(undefined); setSelectedRecordSeasonId(Number(event.target.value)); }}
                     sx={{ alignSelf: 'flex-start', maxWidth: '100%' }}>
                     {recordSeasonOptions.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
@@ -419,7 +474,8 @@ export function PlantingPlanDetails({ planId, onBack, onChanged, onExpand }: Pla
                     const year = occurrence?.year ?? null;
                     const showObserved = observedYear === undefined ? index === 0 : year === observedYear;
                     return <PlantingPlanExecutionDates key={`harvest-dates:${recordScope}:${year}`} plan={loadedPlan} group="harvest"
-                      season={recordSeason} occurrence={occurrence} showOccurrenceYear={harvestEntries.length > 1}
+                      sourceSeasonId={editableOrigin} season={recordSeason} occurrence={occurrence}
+                      showOccurrenceYear={harvestEntries.length > 1}
                       observedFirstHarvest={showObserved ? observedHarvest : undefined}
                       editable={Boolean(occurrence && recordSeason) || harvestDatesEditable}
                       onDirtyChange={dirty => setDirtyHarvestYears(current => {
@@ -433,7 +489,22 @@ export function PlantingPlanDetails({ planId, onBack, onChanged, onExpand }: Pla
                           ? { ...current, plan: { ...current.plan, ...dates } } : current);
                         setAttempt(value => value + 1);
                         onChanged();
-                      }} />;
+                      }}>
+                      {index === 0 && harvestDatesEditable && loadedPlan.crop && loadedPlan.planting_date
+                        && loadedPlan.crop_life_cycle !== 'perennial' ? (
+                          <PlannedHarvestDates plan={loadedPlan} sourceSeasonId={editableOrigin}
+                            onDirtyChange={setPlannedHarvestDirty} onSaved={updated => {
+                            setResult(current => current && 'plan' in current
+                              ? { ...current, plan: { ...current.plan, harvest_date: updated.harvest_date,
+                                harvest_end_date: updated.harvest_end_date,
+                                harvest_date_is_explicit: updated.harvest_date_is_explicit,
+                                harvest_end_date_is_explicit: updated.harvest_end_date_is_explicit,
+                                occupancy_end_date: updated.occupancy_end_date } } : current);
+                            setAttempt(value => value + 1);
+                            onChanged();
+                          }} />
+                        ) : null}
+                    </PlantingPlanExecutionDates>;
                   })}
                   <DetailSection title={t('harvests:title')}>
                     <HarvestRecords key={recordScope} scope={recordScope} planId={loadedPlan.id} recordSeasonId={recordSeasonId}
@@ -454,7 +525,7 @@ export function PlantingPlanDetails({ planId, onBack, onChanged, onExpand }: Pla
                 </>}
               </Stack>
             </DetailSection>
-            {loadedPlan.harvest_windows_by_year && recordReady && <PerennialHarvestWindows
+            {loadedPlan.harvest_windows_by_year && recordReady && <PerennialHarvestWindows sourceSeasonId={editableOrigin}
               key={`harvest-windows:${recordScope}`} planId={loadedPlan.id}
               page={loadedPlan.harvest_windows_by_year} season={recordSeason} onPageChange={setHarvestYear}
               editable={canEditPlan} onDirtyChange={setHarvestWindowDirty} onSaved={(_, year) => {

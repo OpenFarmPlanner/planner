@@ -22,6 +22,7 @@ import { collectLocalPlantHealth, mergeOfficialPlantHealth } from './plantHealth
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useTranslation } from '../i18n';
+import { isAxiosError } from 'axios';
 import type {
   Crop,
   PublicCrop,
@@ -59,7 +60,7 @@ import { useDialogKeyboardScroll } from '../hooks/useDialogKeyboardScroll';
 import { ConfirmationDialog } from '../components/feedback/ConfirmationDialog';
 import { AppTooltip } from '../components/AppTooltip';
 import { hasEffectiveCropFormChanges } from './cropFormChangeDetection';
-import { validateCrop } from './validation';
+import { isValidRotationBreakYears, validateCrop } from './validation';
 import { buildCropIdentityKey, normalizeCropIdentityValue } from './cropIdentity';
 import { TypeaheadSelect as Select } from '../components/inputs/TypeaheadSelect';
 import { LocalizedDecimalField } from '../components/inputs/LocalizedDecimalField';
@@ -442,6 +443,7 @@ export function CropForm({
     ? crop.library_pinnable_fields ?? []
     : [];
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [invalidRotationBreakText, setInvalidRotationBreakText] = useState<string | null>(null);
   const [duplicateErrorKey, setDuplicateErrorKey] = useState<string>('');
   const [isDuplicateChecking, setIsDuplicateChecking] = useState(false);
   const [publicCropSearchTerm, setPublicCropSearchTerm] = useState('');
@@ -547,6 +549,7 @@ export function CropForm({
     setFirstVarietyPublicCrop(null);
     pendingSpeciesPrefillRef.current = null;
     setErrors({});
+    setInvalidRotationBreakText(null);
     setDuplicateErrorKey('');
     setIsDuplicateChecking(false);
     setPublicCropSearchTerm('');
@@ -604,13 +607,13 @@ export function CropForm({
       setIsValid(true);
       return true;
     }
-    const result = validateCrop(draft, t, mode, requireVariety, seedRateUnitConstraints);
+    const lifeCycle = draft.life_cycle || inheritedLifeCycle;
+    const result = validateCrop({ ...draft, life_cycle: lifeCycle }, t, mode, requireVariety, seedRateUnitConstraints);
     const canopy = draft.estimated_canopy_diameter_m;
     if (canopy != null && !(Number(canopy) >= 0.01 && Number(canopy) <= 99999.99)) {
       result.errors.estimated_canopy_diameter_m = t('fields:individualPlants.canopyInvalid');
       result.isValid = false;
     }
-    const lifeCycle = draft.life_cycle || inheritedLifeCycle;
     const standingTime = draft.standing_time_years ?? inheritedStandingTime;
     const previousCycle = crop?.effective_values?.life_cycle ?? crop?.life_cycle;
     const previousStandingTime = crop?.effective_values?.standing_time_years ?? crop?.standing_time_years;
@@ -752,6 +755,20 @@ export function CropForm({
       validateAndSet(updated);
       return updated;
     });
+  };
+
+  const hasInvalidRotationBreak = !isSpeciesLinkedVariety && invalidRotationBreakText !== null;
+  const handleRotationBreakChange = (text: string) => {
+    const value = Number(text);
+    if (text === '' || (/^\d+$/.test(text) && isValidRotationBreakYears(value))) {
+      setInvalidRotationBreakText(null);
+      handleChange('rotation_break_years', text === '' ? null : value);
+      return;
+    }
+    setInvalidRotationBreakText(text);
+    setIsDirty(true);
+    setUserInteracted(true);
+    setSaveError('');
   };
 
   const getFieldPinProps: GetLibraryFieldPinProps = (field) => {
@@ -1128,7 +1145,7 @@ export function CropForm({
   // Handle manual save (for Save button)
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isSavingRef.current) return;
+    if (isSavingRef.current || hasInvalidRotationBreak) return;
     if (
       isEdit
       && !hasExternalChanges
@@ -1173,10 +1190,17 @@ export function CropForm({
       // Per kind, the same for timing windows: a kind still equal to the
       // inherited (or prefilled) windows stays inherited.
       const timingWindowBaseline = isEdit ? buildInheritedTimingWindows(crop) : initialDraft?.timing_windows ?? [];
+      const windows = formData.timing_windows ?? [];
+      // When the annual editor is hidden, keep the already stored references
+      // so a later life-cycle change can bring them back.
+      const windowsToSave = isPerennial
+        ? [...windows.filter(window => window.kind !== 'harvest'),
+          ...(crop?.timing_windows ?? []).filter(window => window.kind === 'harvest')]
+        : windows;
       const dataToSave = isProjectForm
         ? {
           ...strippedData,
-          timing_windows: stripTimingWindowsMatchingBaseline(formData.timing_windows ?? [], timingWindowBaseline),
+          timing_windows: stripTimingWindowsMatchingBaseline(windowsToSave, timingWindowBaseline),
         }
         : strippedData;
       if (showSupplierDataSection) {
@@ -1196,6 +1220,18 @@ export function CropForm({
       setIsDirty(false);
       setHasSubmitted(false);
     } catch (error) {
+      const response = isAxiosError(error) ? error.response : undefined;
+      const data: unknown = response?.data;
+      if (response?.status === 400 && data && typeof data === 'object'
+        && 'rotation_break_years' in data && Object.keys(data).length === 1) {
+        setErrors(previous => ({
+          ...previous,
+          rotation_break_years: t(isSpeciesLinkedVariety
+            ? 'form.cropRotationInheritedTooltip'
+            : 'form.rotationBreakYearsError'),
+        }));
+        return;
+      }
       setSaveError(
         describeLibraryPinError(extractApiErrorCode(error), t)
           ?? extractApiErrorMessage(error, t, t('messages.updateError')),
@@ -1208,10 +1244,14 @@ export function CropForm({
 
   const supplierRows = formData.supplier_data ?? [];
   const duplicateErrorField = duplicateErrorKey === 'form.cropNameConflict' ? 'name' : 'variety';
-  const displayErrors = duplicateErrorKey
+  const formErrors = duplicateErrorKey
     ? { ...errors, [duplicateErrorField]: errors[duplicateErrorField] || t(duplicateErrorKey) }
     : errors;
-  const isSaveDisabled = isSaving || (!showSupplierDataSection && (!isValid || Boolean(duplicateErrorKey) || isDuplicateChecking));
+  const displayErrors = hasInvalidRotationBreak
+    ? { ...formErrors, rotation_break_years: t('form.rotationBreakYearsError') }
+    : formErrors;
+  const isSaveDisabled = isSaving || (!showSupplierDataSection
+    && (!isValid || hasInvalidRotationBreak || Boolean(duplicateErrorKey) || isDuplicateChecking));
   const saveDisabledTooltip = duplicateErrorKey === 'form.cropNameConflict'
     ? t('form.cropNameConflict')
     : '';
@@ -1439,6 +1479,8 @@ export function CropForm({
                 t={t} errors={displayErrors} getFieldPinProps={getFieldPinProps}
               />}
               formData={formData}
+              invalidRotationBreakText={hasInvalidRotationBreak ? invalidRotationBreakText : undefined}
+              onRotationBreakChange={handleRotationBreakChange}
               tagOptions={tagOptions}
               errors={displayErrors}
               onChange={handleChange}
@@ -1566,6 +1608,7 @@ export function CropForm({
                 errors={errors}
                 onChange={(windows) => handleChange('timing_windows', windows)}
                 t={t}
+                isPerennial={isPerennial}
                 getKindHighlightSx={getTimingWindowKindHighlightSx}
               />
             ) : null}

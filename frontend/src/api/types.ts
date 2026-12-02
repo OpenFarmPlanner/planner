@@ -317,8 +317,7 @@ export interface Crop {
 export type CropColorResetEntry = { id: number; updated_at: string };
 
 /** The four kinds of crop timing windows, in display order. */
-/** No harvest kind: the harvest follows from planting date and growth duration. */
-export type TimingWindowKind = 'pre_cultivation' | 'direct_sowing' | 'planting';
+export type TimingWindowKind = 'pre_cultivation' | 'direct_sowing' | 'planting' | 'harvest';
 /** `decade`: month plus third of the month; `iso_week`: ISO calendar weeks 1-52. */
 export type TimingWindowUnit = 'decade' | 'iso_week';
 export type TimingWindowDecade = 'early' | 'mid' | 'late';
@@ -1346,7 +1345,8 @@ export interface GeometryChangeRequest {
 
 export interface GeometryFinding {
   code: string;
-  tasks?: Array<{ id: number; title: string }>;
+  tasks?: Array<GeometryDependency & { title: string; due_date?: string | null; show_task_id?: boolean }>;
+  task_count?: number;
   [detail: string]: unknown;
 }
 
@@ -1355,6 +1355,12 @@ export interface SuggestedSeason {
   id: number;
   label: string;
   start_date: string;
+}
+
+interface GeometryDependency {
+  id: number;
+  season?: SuggestedSeason | null;
+  linkable?: boolean;
 }
 
 /** One target of a growing-area removal (#1637): deleted when unused, else retired. */
@@ -1381,6 +1387,12 @@ export interface AreaRemovalPreview {
   token: string | null;
 }
 
+export interface AreaRemovalDependencyPage {
+  area: number;
+  kind: 'plans' | 'tasks';
+  offset: number;
+}
+
 export interface AreaRemovalReceipt {
   kind: GrowingAreaKind;
   name: string;
@@ -1403,7 +1415,13 @@ export interface GeometryChangePreview {
   proposed: GeometryFactsPayload;
   affected_plans: {
     count: number;
-    results: Array<{ id: number; label: string; start: string | null; end: string | null }>;
+    results: Array<GeometryDependency & {
+      label: string;
+      start: string | null;
+      end: string | null;
+      show_planting_date?: boolean;
+      show_plan_id?: boolean;
+    }>;
   };
   descendant_count: number;
   /** The first later season the same checks allow for the proposed change. */
@@ -1716,10 +1734,14 @@ export interface PlantingPlan extends PlantingPlanActualDates {
   suggested_clearing_date?: string | null;
   planned_propagation_start_date?: string | null;
   planned_sowing_date?: string | null;
-  // Read-only, computed.
+  /** Resolved dates, including explicitly planned overrides. */
   harvest_date?: string | null;
-  // Read-only, computed.
   harvest_end_date?: string | null;
+  harvest_date_is_explicit?: boolean;
+  harvest_end_date_is_explicit?: boolean;
+  /** Write-only. Null restores the duration-based calculation. */
+  planned_harvest_start_date?: string | null;
+  planned_harvest_end_date?: string | null;
   /** Season-clipped perennial harvest, with an empty list before eligibility. */
   seasonal_harvest?: PlantingPlanSeasonalHarvest | null;
   harvest_actual_occurrences?: HarvestActualOccurrence[] | null;

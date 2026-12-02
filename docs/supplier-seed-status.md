@@ -42,14 +42,26 @@ and `/crop-supplier-data/` expose both values. API clients exporting supplier
 rows must retain them per row and use the existing write contract to restore
 them in the intended project. Recheck exemption applicability after transfer.
 
-The existing portable crop JSON and CSV/XLSX/ODS exports carry crop fields
-and a preferred supplier name; they do not export the supplier-offer rows
-(product metadata, packaging, price or these statuses). They are **not a
-backup of supplier offers**. Their existing imports omit `supplier_data_input`
-and preserve statuses on existing offers; new offers default to `unknown`.
-This change does not introduce ambiguous crop-level status columns or change
-those formats. API imports that supply nested supplier rows follow the same
-validation and omission behaviour as ordinary edits.
+Portable crop exports include the preferred supplier and the names of all
+supplier offers on each crop or variety. JSON stores the offer names in
+`supplier_names`. CSV, XLSX and ODS place the same JSON array in the localized
+**Associated seed suppliers** column. For example, `["Seeds, North","Semences; Bio"]`
+identifies two suppliers even though their names contain delimiters. The existing
+preferred-supplier field (`supplierName` in JSON) retains its meaning.
+
+Import resolves names within the active project, matches the crop or variety
+by its existing identity, and adds missing associations. Repeated names use
+the project's normal supplier-name matching. A blank, omitted or empty
+association list leaves existing offers in place. The association list never
+selects a preferred supplier. An explicitly supplied preferred supplier
+continues to use the normal import preview and confirmation.
+
+Portable crop files carry supplier names. Product links, package sizes and
+prices, currencies, germination rates, offer notes, statuses, and the separate
+seed-demand calculation selection stay in the source project. Existing target
+offers keep their metadata, and new offers use the default unknown statuses.
+Use project history or the nested supplier API for workflows that need that
+offer metadata.
 
 Supplier deletion/undo explicitly carries both statuses, and legacy undo
 payloads without them restore `unknown`. Project history snapshots include
