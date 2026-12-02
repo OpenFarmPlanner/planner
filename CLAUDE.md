@@ -220,6 +220,7 @@ Deploy scripts, cron/scheduling config, and infra are **not** in this repo — t
 
 ### OpenFarmPlanner UI Style
 - Read [`docs/ux-principles.md`](docs/ux-principles.md) when drafting or implementing user-facing changes. Prefer established product defaults and avoid redundant choices (including unnecessary per-flow language pickers); flag conflicts with explicit requirements instead of silently changing scope.
+- Apply [pragmatic accessibility](docs/ux-principles.md#pragmatic-accessibility) in implementation and QA. Preserve useful controls, prefer alternatives that help users complete their work, and record material trade-offs for owner review.
 - Before adding persistent UI, evaluate the lowest-overhead placement using
   [Preserve space for primary content](docs/ux-principles.md#preserve-space-for-primary-content).
 - Before adding or keeping a tooltip, apply the relevant

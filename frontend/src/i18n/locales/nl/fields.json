@@ -189,10 +189,6 @@
       "measuredOnly": "Alleen met maten",
       "approximate": "Schematische weergave"
     },
-    "panUp": "Omhoog schuiven",
-    "panDown": "Omlaag schuiven",
-    "panLeft": "Naar links schuiven",
-    "panRight": "Naar rechts schuiven",
     "rotateLeft": "Weergave 90° naar links draaien",
     "rotateRight": "Weergave 90° naar rechts draaien",
     "fitToView": "Alles in beeld",
@@ -221,6 +217,20 @@
       "clear": "Selectie wissen",
       "start": "Meerdere selecteren"
     },
+    "navigation": {
+      "rotateLeftShortcut": "Shift+R"
+    },
+    "position": {
+      "title": "Positie bewerken",
+      "parcelOrigin": "Vanaf de linkerbovenhoek van het perceel in de ongedraaide weergave.",
+      "locationOrigin": "Vanaf de linkerbovenhoek van de locatie in de ongedraaide weergave.",
+      "invalid": "Voer twee getallen met maximaal twee decimalen in.",
+      "reload": "Huidige positie laden",
+      "unavailable": "Deze positie kan nu niet worden bewerkt.",
+      "apply": "Toepassen",
+      "x": "X (m)",
+      "y": "Y (m)"
+    },
     "moveSelection": {
       "layouts": {
         "label": "Plantpatronen verplaatsen",
@@ -236,9 +246,6 @@
       "title_one": "{{count}} bed verplaatsen",
       "title_other": "{{count}} bedden verplaatsen",
       "hint": "Tik of Shift-klik op meer vlakken. Sleep of gebruik de pijltoetsen om ze allemaal te verplaatsen (10 cm, met Shift 1 m).",
-      "chooseDestination": "Bestemming kiezen",
-      "destinationTitle": "Bestemming voor ‘{{name}}’",
-      "destinationHint": "Tik of klik waar het middelpunt van dit teeltoppervlak moet komen.",
       "saveError": "De posities konden niet worden opgeslagen.",
       "clear": "Selectie wissen",
       "overlap": "Deze positie overlapt met een aangrenzend teeltgebied.",

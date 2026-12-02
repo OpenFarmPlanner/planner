@@ -7,10 +7,6 @@ import FitScreenIcon from '@mui/icons-material/FitScreen';
 import FullscreenExitIcon from '@mui/icons-material/FullscreenExit';
 import FullscreenIcon from '@mui/icons-material/Fullscreen';
 import HighlightAltIcon from '@mui/icons-material/HighlightAlt';
-import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
-import KeyboardArrowLeftIcon from '@mui/icons-material/KeyboardArrowLeft';
-import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight';
-import KeyboardArrowUpIcon from '@mui/icons-material/KeyboardArrowUp';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import ParkOutlinedIcon from '@mui/icons-material/ParkOutlined';
 import RemoveIcon from '@mui/icons-material/Remove';
@@ -34,7 +30,6 @@ interface CanvasToolsProps {
   onFit: () => void;
   onFullscreen: () => void;
   onRotate: (direction: -1 | 1) => void;
-  onPan: (direction: 'up' | 'down' | 'left' | 'right') => void;
   onTriggerChange: (button: HTMLButtonElement | null) => void;
   warnings: ReactNode;
   layers?: ReactNode;
@@ -55,13 +50,14 @@ interface Tool {
   disabled?: boolean;
   opensPanel?: boolean;
   shortcuts?: string;
+  shortcutHint?: string;
 }
 
-function CanvasToolButton({ label, icon, active, disabled, shortcuts, ref, onClick, toolId, ...buttonProps }: Pick<Tool, 'label' | 'icon' | 'active' | 'disabled' | 'shortcuts'>
+function CanvasToolButton({ label, icon, active, disabled, shortcuts, shortcutHint, ref, onClick, toolId, ...buttonProps }: Pick<Tool, 'label' | 'icon' | 'active' | 'disabled' | 'shortcuts' | 'shortcutHint'>
   & Pick<IconButtonProps, 'aria-haspopup' | 'aria-expanded' | 'aria-controls' | 'onClick'>
   & { ref?: Ref<HTMLButtonElement>; toolId?: string }) {
   return (
-    <AppTooltip title={label} placement="left" disableInteractive
+    <AppTooltip title={shortcutHint ? `${label} (${shortcutHint})` : label} placement="left" disableInteractive
       slotProps={{ popper: { container: getGraphicalPortalContainer } }}>
       <IconButton ref={ref} data-canvas-tool={toolId} aria-label={label} aria-pressed={active} aria-disabled={disabled || undefined}
         aria-keyshortcuts={shortcuts}
@@ -74,7 +70,7 @@ function CanvasToolButton({ label, icon, active, disabled, shortcuts, ref, onCli
 }
 
 export function GraphicalCanvasTools({
-  width, height, fullscreen, onZoom, atZoomLimit, onFit, onFullscreen, onRotate, onPan, onTriggerChange,
+  width, height, fullscreen, onZoom, atZoomLimit, onFit, onFullscreen, onRotate, onTriggerChange,
   warnings, layers, bottomInset = 12, individualPlants, selectionBox, history, wideHistoryTarget,
 }: CanvasToolsProps) {
   const { t } = useTranslation(['fields', 'common']);
@@ -128,21 +124,19 @@ export function GraphicalCanvasTools({
   const title = t('graphical.moreTools');
 
   const rotation: Tool[] = [
-    { id: 'rotateLeft', label: t('graphical.rotateLeft'), icon: <RotateLeftIcon fontSize="small" />, action: () => onRotate(-1) },
-    { id: 'rotateRight', label: t('graphical.rotateRight'), icon: <RotateRightIcon fontSize="small" />, action: () => onRotate(1) },
-  ];
-  const pan: Tool[] = [
-    { id: 'panUp', label: t('graphical.panUp'), icon: <KeyboardArrowUpIcon fontSize="small" />, action: () => onPan('up') },
-    { id: 'panLeft', label: t('graphical.panLeft'), icon: <KeyboardArrowLeftIcon fontSize="small" />, action: () => onPan('left') },
-    { id: 'panRight', label: t('graphical.panRight'), icon: <KeyboardArrowRightIcon fontSize="small" />, action: () => onPan('right') },
-    { id: 'panDown', label: t('graphical.panDown'), icon: <KeyboardArrowDownIcon fontSize="small" />, action: () => onPan('down') },
+    { id: 'rotateLeft', label: t('graphical.rotateLeft'), icon: <RotateLeftIcon fontSize="small" />, action: () => onRotate(-1),
+      shortcuts: 'Shift+R', shortcutHint: t('graphical.navigation.rotateLeftShortcut') },
+    { id: 'rotateRight', label: t('graphical.rotateRight'), icon: <RotateRightIcon fontSize="small" />, action: () => onRotate(1),
+      shortcuts: 'R', shortcutHint: 'R' },
   ];
   const core: Tool[] = [
     { id: 'zoomIn', label: t('graphical.zoomIn'), icon: <AddIcon fontSize="small" />, action: () => onZoom(1), disabled: atZoomLimit?.in },
     { id: 'zoomOut', label: t('graphical.zoomOut'), icon: <RemoveIcon fontSize="small" />, action: () => onZoom(-1), disabled: atZoomLimit?.out },
-    { id: 'fitToView', label: t('graphical.fitToView'), icon: <FitScreenIcon fontSize="small" />, action: onFit },
+    { id: 'fitToView', label: t('graphical.fitToView'), icon: <FitScreenIcon fontSize="small" />, action: onFit,
+      shortcuts: '0', shortcutHint: '0' },
     { id: 'fullscreen', label: t(fullscreen ? 'graphical.exitFullscreen' : 'graphical.enterFullscreen'),
-      icon: fullscreen ? <FullscreenExitIcon fontSize="small" /> : <FullscreenIcon fontSize="small" />, action: onFullscreen },
+      icon: fullscreen ? <FullscreenExitIcon fontSize="small" /> : <FullscreenIcon fontSize="small" />, action: onFullscreen,
+      shortcuts: 'F', shortcutHint: 'F' },
   ];
   const additional: Tool[] = [];
   if (selectionBox) additional.push({
@@ -165,7 +159,7 @@ export function GraphicalCanvasTools({
 
   const toolButton = (tool: Tool) => (
     <CanvasToolButton key={tool.id} toolId={tool.id} label={tool.label} icon={tool.icon} active={tool.active}
-      shortcuts={tool.shortcuts} onClick={tool.action} disabled={tool.disabled} />
+      shortcuts={tool.shortcuts} shortcutHint={tool.shortcutHint} onClick={tool.action} disabled={tool.disabled} />
   );
   const historyTools: Tool[] = history ? [
     { id: 'undo', label: t('common:actions.undo'), icon: <UndoIcon fontSize="small" />,
@@ -254,12 +248,7 @@ export function GraphicalCanvasTools({
             </Box>
           ) : (
             <Box key="wide" ref={setNavigation}>
-              <Stack sx={{ alignItems: 'center' }}>
-                <Stack direction="row">{rotation.map(toolButton)}</Stack>
-                {toolButton(pan[0])}
-                <Stack direction="row">{pan.slice(1, 3).map(toolButton)}</Stack>
-                {toolButton(pan[3])}
-              </Stack>
+              <Stack direction="row" sx={{ justifyContent: 'center' }}>{rotation.map(toolButton)}</Stack>
               <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, 44px)', justifyContent: 'center' }}>
                 <CanvasToolButton ref={zoomButtonRef} toolId={core[0].id} label={core[0].label} icon={core[0].icon}
                   onClick={core[0].action} disabled={core[0].disabled} />

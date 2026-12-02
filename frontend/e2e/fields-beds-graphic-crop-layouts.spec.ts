@@ -115,6 +115,7 @@ test('moves two layouts with one checked keyboard or mouse write and exact Undo 
   await page.keyboard.press(arrow);
   expect(await getGeometry()).toEqual(before);
   await page.evaluate(() => document.getElementById('layout-move-check-input')?.remove());
+  await toolbar.getByRole('button', { name: 'Auswahl aufheben' }).focus();
   await page.keyboard.down(arrow);
   await expect.poll(getGeometry).not.toEqual(before);
   await page.keyboard.press('Escape');

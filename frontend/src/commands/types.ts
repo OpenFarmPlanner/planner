@@ -32,6 +32,8 @@ export interface CommandSpec {
   shortcutHint?: string;
   keys?: ShortcutKeyBinding;
   allowRepeat?: boolean;
+  /** Keyboard-only focus or gesture guard. The action search has its own focus. */
+  shortcutWhen?: () => boolean;
   contextTags: CommandContextTag[];
   isVisible?: () => boolean;
   isEnabled?: () => boolean;

@@ -194,10 +194,6 @@
       "measuredOnly": "Solo superficies con medidas",
       "approximate": "Esquema aproximado"
     },
-    "panUp": "Desplazar hacia arriba",
-    "panDown": "Desplazar hacia abajo",
-    "panLeft": "Desplazar a la izquierda",
-    "panRight": "Desplazar a la derecha",
     "rotateLeft": "Girar la vista 90° a la izquierda",
     "rotateRight": "Girar la vista 90° a la derecha",
     "fitToView": "Ajustar todo",
@@ -227,6 +223,20 @@
       "clear": "Borrar selección",
       "start": "Seleccionar varias"
     },
+    "navigation": {
+      "rotateLeftShortcut": "Mayús+R"
+    },
+    "position": {
+      "title": "Editar posición",
+      "parcelOrigin": "Desde la esquina superior izquierda de la parcela en la vista gráfica sin girar.",
+      "locationOrigin": "Desde la esquina superior izquierda de la ubicación en la vista gráfica sin girar.",
+      "invalid": "Introduce dos números con un máximo de dos decimales.",
+      "reload": "Cargar la posición actual",
+      "unavailable": "Esta posición no se puede editar en este momento.",
+      "apply": "Aplicar",
+      "x": "X (m)",
+      "y": "Y (m)"
+    },
     "moveSelection": {
       "layouts": {
         "label": "Mover disposiciones de plantación",
@@ -244,9 +254,6 @@
       "title_many": "Mover {{count}} bancales",
       "title_other": "Mover {{count}} bancales",
       "hint": "Toca o haz clic con Mayús en más superficies. Arrastra o usa las flechas para moverlas todas (10 cm, con Mayús 1 m).",
-      "chooseDestination": "Elegir destino",
-      "destinationTitle": "Destino de «{{name}}»",
-      "destinationHint": "Toca o haz clic donde debe quedar el centro de esta superficie.",
       "saveError": "No se pudieron guardar las posiciones.",
       "clear": "Borrar selección",
       "overlap": "Esta posición se superpone con una superficie de cultivo vecina.",

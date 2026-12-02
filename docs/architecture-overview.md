@@ -367,12 +367,12 @@ In Edit areas, Shift or Ctrl/⌘+click adds beds of one parcel, or parcels of
 one location, to a move selection (`useGraphicalMoveSelection`). Dragging any
 member translates the group by the same delta. Arrow keys move the selection
 in the drawn direction, 10 cm per repeat or 1 m with Shift. Pointer release or
-release of the last held arrow key commits the move. Choose destination in
-the move toolbar lets a single tap or click place the center of the named
-reference area and translate its selection together. It uses the same snapping
-and checked write. A pan, an out-of-bounds tap, or cancelling the destination
-choice leaves the saved positions intact. Escape cancels a gesture before
-release. Dimension changes keep their Save and Cancel actions and their
+release of the last held arrow key commits the move. For a measured bed or
+parcel in a measured parent, Edit position in the object's menu accepts
+centimetre-precision X and Y in metres from the parent's top-left in the
+unrotated Graphic. It applies the same checked translation and undo. Exact
+entry skips drag snapping and rejects positions outside the allowed geometry.
+Escape cancels a gesture before release. Dimension changes keep their Save and Cancel actions and their
 local draft history. Text fields keep native undo.
 
 The `PATCH` to the location's layouts endpoint checks the loaded geometry and

@@ -30,6 +30,26 @@ Give controls space and prominence in proportion to their importance and frequen
 
 For occasional settings such as a table's date display mode, consider a useful default and a compact selector alongside Search, Filter or Columns. Use an established contextual menu when users can still find the action easily. Keep primary actions visible and allow controls to wrap or use an extra row when the viewport, readable translations or accessible touch and keyboard targets need the space.
 
+## Pragmatic accessibility
+
+Use semantic controls and existing accessible components. Preserve accessible
+names, useful keyboard operation and visible focus, readable contrast and
+status messages, and touch targets that work on narrow screens. Keep useful
+existing accessibility features when changing a workflow.
+
+Prefer alternatives that also help users with the task. For example, entering
+an exact bed position helps with measured layouts and provides a way to move
+the bed without dragging. Reuse keyboard shortcuts and existing list or table
+flows where they fit. Add persistent controls or duplicate workflows only
+when the concrete benefit justifies the space and maintenance.
+
+Record a material limitation when fixing it would require disproportionate
+complexity. Seek a concrete owner decision before dropping an existing
+capability or accepting a substantial gap. This policy preserves data
+validation, informed consent, security and applicable legal obligations.
+Assess individual interactions and document their limits without claiming
+WCAG 2.2 AA conformance. See [Graphic camera panning](qa-excluded-issues.md#graphic-camera-panning).
+
 ## Prefer concise UI copy
 
 Clear labels and compact facts usually explain enough. Every sentence of explanation costs reading time, vertical space or column width, so add one only when the user would otherwise go wrong.
@@ -65,7 +85,9 @@ When creating or revising a user-facing issue, review the **whole flow** rather 
 - Compare with the current application and adjacent issues/epics. Check prerequisites, shared patterns, ownership and explicit owner decisions. Inspect current code or screenshots when the existing behavior matters; do not assume a described UI exists.
 - Check defaults, use of UI language, import/export round trips, consistency of labels/actions, empty and error states, undo and data preservation.
 - Check each planned explanation against [Prefer concise UI copy](#prefer-concise-ui-copy): can it be left out, shortened, carried by an existing label's tooltip or moved to page help? Plan no paragraph or new info icon by default, and keep essentials visible.
-- Check mobile/touch/keyboard behavior, multilingual text lengths and accessibility. Consider new-user discoverability **and** efficient repeat use.
+- Apply [pragmatic accessibility](#pragmatic-accessibility). Check
+  mobile, touch and keyboard behavior, multilingual text lengths, new-user
+  discoverability and efficient repeat use.
 - Specify the minimum necessary acceptance criteria and relevant tests. Avoid deciding domain ambiguities through a generic UX rule.
 - For a material user-facing feature (a new capability or a substantial change
   to one), check the public homepage feature overview

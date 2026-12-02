@@ -189,10 +189,6 @@
       "measuredOnly": "Nur Flächen mit Maßen",
       "approximate": "Schematische Darstellung"
     },
-    "panUp": "Ansicht nach oben verschieben",
-    "panDown": "Ansicht nach unten verschieben",
-    "panLeft": "Ansicht nach links verschieben",
-    "panRight": "Ansicht nach rechts verschieben",
     "rotateLeft": "Ansicht um 90° nach links drehen",
     "rotateRight": "Ansicht um 90° nach rechts drehen",
     "fitToView": "Alles einpassen",
@@ -221,6 +217,20 @@
       "clear": "Auswahl aufheben",
       "start": "Mehrere auswählen"
     },
+    "navigation": {
+      "rotateLeftShortcut": "Umschalt+R"
+    },
+    "position": {
+      "title": "Position bearbeiten",
+      "parcelOrigin": "Von der linken oberen Ecke der Parzelle in der ungedrehten Grafik.",
+      "locationOrigin": "Von der linken oberen Ecke des Standorts in der ungedrehten Grafik.",
+      "invalid": "Zwei Zahlen mit höchstens zwei Nachkommastellen eingeben.",
+      "reload": "Aktuelle Position laden",
+      "unavailable": "Diese Position kann gerade nicht bearbeitet werden.",
+      "apply": "Übernehmen",
+      "x": "X (m)",
+      "y": "Y (m)"
+    },
     "moveSelection": {
       "layouts": {
         "label": "Pflanzmuster verschieben",
@@ -236,9 +246,6 @@
       "title_one": "{{count}} Beet verschieben",
       "title_other": "{{count}} Beete verschieben",
       "hint": "Weitere Flächen antippen oder mit Umschalt anklicken. Ziehen oder Pfeiltasten verschieben alle (10 cm, mit Umschalt 1 m).",
-      "chooseDestination": "Ziel wählen",
-      "destinationTitle": "Ziel für „{{name}}“",
-      "destinationHint": "Tippe oder klicke auf die neue Mitte dieser Fläche.",
       "saveError": "Die Positionen konnten nicht gespeichert werden.",
       "clear": "Auswahl aufheben",
       "overlap": "Die Position überschneidet sich mit einer benachbarten Anbaufläche.",

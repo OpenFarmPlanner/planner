@@ -601,6 +601,146 @@ async function selectLocation(page: Page, name: string) {
   await page.waitForLoadState('networkidle');
 }
 
+test('uses the Graphic camera commands only with the appropriate workspace focus', async ({ page, request }, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphic-camera-commands', { demoProject: true, loginAsAdmin: true });
+  const { location, parcel, bed, card } = await selectionFixture(page);
+  await dismissOptionalPlanningHint(card);
+  const toolbar = card.getByTestId('graphical-canvas-tools');
+  await expect(toolbar.getByRole('button', { name: /^Ansicht nach .+ verschieben$/ })).toHaveCount(0);
+  const path = `/locations/${location.id}/layouts/`;
+  const writes: unknown[] = [];
+  page.on('request', item => {
+    if (item.url().endsWith(path) && item.method() !== 'GET') writes.push(item.postDataJSON());
+  });
+  const original = await apiRequest(page, 'GET', path);
+  const initial = await activeCamera(page);
+  await card.press('1');
+  expect(await activeCamera(page)).toEqual(initial);
+  const search = page.getByRole('textbox', { name: 'Aktionssuche' });
+  await card.press('Alt+k');
+  await search.fill('Auf Auswahl zoomen');
+  await expect(page.getByText('Auf Auswahl zoomen', { exact: true })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  for (let count = 0; count < 5; count++) await activateCanvasTool(page, 'Hineinzoomen');
+  await expect.poll(async () => (await activeCamera(page)).scale).toBeGreaterThan(initial.scale);
+  await card.press('0');
+  await expect.poll(() => activeCamera(page)).toEqual(initial);
+
+  const parcelWidth = async () => (await canvasRects(page, `field-rect-${parcel.id}`))[0].width;
+  const width = await parcelWidth();
+  await card.press('r');
+  await expect.poll(parcelWidth).not.toEqual(width);
+  const turned = await parcelWidth();
+  await card.dispatchEvent('keydown', { key: 'r', repeat: true });
+  await card.dispatchEvent('keydown', { key: 'r', isComposing: true });
+  await card.press('Control+r');
+  expect(await parcelWidth()).toBe(turned);
+  await card.press('Shift+r');
+  await expect.poll(parcelWidth).toBe(width);
+
+  const parcelTarget = card.locator(`[data-graphical-object-target="field:${parcel.id}"]`);
+  await parcelTarget.press('Enter');
+  const preview = card.getByTestId('graphical-object-preview');
+  await expect(preview).toHaveAccessibleName('Lernparzelle');
+  await card.press('1');
+  const parcelZoom = await activeCamera(page);
+  expect(parcelZoom.scale).toBeGreaterThan(initial.scale);
+  await expect(preview).toHaveAccessibleName('Lernparzelle');
+  await card.press('0');
+  const bedTarget = card.locator(`[data-graphical-object-target="bed:${bed.id}"]`);
+  await bedTarget.press('Enter');
+  await expect(preview).toHaveAccessibleName('Lernbeet');
+  await card.press('1');
+  await expect.poll(async () => (await activeCamera(page)).scale).toBeGreaterThan(parcelZoom.scale);
+  await expect(preview).toHaveAccessibleName('Lernbeet');
+
+  await card.press('Alt+k');
+  await expect(search).toBeFocused();
+  await search.fill('Auf Auswahl zoomen');
+  await expect(page.getByText('Auf Auswahl zoomen', { exact: true })).toBeVisible();
+  const beforeSearchKey = await activeCamera(page);
+  await search.press('0');
+  expect(await activeCamera(page)).toEqual(beforeSearchKey);
+  await page.keyboard.press('Escape');
+  await card.press('?');
+  const help = page.getByRole('dialog', { name: /Tastenkürzel/ });
+  for (const command of ['Alles einpassen', 'Auf Auswahl zoomen', 'Ansicht um 90° nach rechts drehen',
+    'Ansicht um 90° nach links drehen', 'Vollbild öffnen']) {
+    await expect(help.getByText(command, { exact: true })).toBeVisible();
+  }
+  await page.screenshot({ path: testInfo.outputPath('graphic-shortcuts-help.png'), animations: 'disabled' });
+  await page.keyboard.press('Escape');
+
+  await bedTarget.press('Shift+F10');
+  const menu = page.getByRole('menu', { name: 'Lernbeet' });
+  await expect(menu.getByRole('menuitem', { name: 'Auf Auswahl zoomen', exact: true })).toHaveAttribute('aria-keyshortcuts', '1');
+  await page.keyboard.press('r');
+  expect(await parcelWidth()).toBe(width);
+  await page.keyboard.press('Escape');
+  await card.press('f');
+  await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
+  await expect(toolbar.getByRole('button', { name: 'Vollbild schließen' })).toHaveAttribute('aria-keyshortcuts', 'F');
+  await page.keyboard.press('f');
+  await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(false);
+  expect(writes).toEqual([]);
+  expect(await apiRequest(page, 'GET', path)).toEqual(original);
+
+  await page.getByRole('button', { name: 'Liste', exact: true }).click();
+  await page.keyboard.press('Alt+k');
+  await search.fill('Alles einpassen');
+  await expect(page.getByText('Alles einpassen', { exact: true })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.getByRole('complementary').getByRole('link', { name: 'Anbaukalender', exact: true }).click();
+  const occupancy = page.getByRole('button', { name: 'Feldbelegung', exact: true });
+  const seedlings = page.getByRole('button', { name: 'Anzucht', exact: true });
+  await expect(occupancy).toBeVisible();
+  await seedlings.click();
+  await page.keyboard.press('f');
+  await expect(occupancy).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('1');
+  await expect(page.getByRole('button', { name: 'Tag', exact: true })).toBeVisible();
+  expect(await page.evaluate(() => Boolean(document.fullscreenElement))).toBe(false);
+  await page.keyboard.press('Alt+k');
+  await search.fill('Alles einpassen');
+  await expect(page.getByText('Alles einpassen', { exact: true })).toHaveCount(0);
+});
+
+test('keeps camera shortcuts and hides position editing with read-only access', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphic-read-only-positioning', { loginAsAdmin: true });
+  const { location, parcel, bed, card } = await selectionFixture(page);
+  const path = `/locations/${location.id}/layouts/`;
+  const initial = await apiRequest(page, 'GET', path);
+  await page.route('**/api/auth/me/', async route => {
+    const response = await route.fetch();
+    const user = await response.json();
+    const memberships = user.memberships.map((membership: { project_id: number }) => ({ ...membership, project_id: -1 }));
+    await route.fulfill({ response, json: { ...user, memberships } });
+  });
+  await page.reload();
+  await expect(card).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Flächen bearbeiten' })).toHaveCount(0);
+  const target = card.locator(`[data-graphical-object-target="bed:${bed.id}"]`);
+  await target.press('Shift+F10');
+  const menu = page.getByRole('menu', { name: 'Lernbeet' });
+  await expect(menu.getByRole('menuitem', { name: 'Auf Auswahl zoomen', exact: true })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: 'Position bearbeiten' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await target.press('Enter');
+  const start = await activeCamera(page);
+  await card.press('1');
+  await expect.poll(async () => (await activeCamera(page)).scale).toBeGreaterThan(start.scale);
+  const width = async () => (await canvasRects(page, `field-rect-${parcel.id}`))[0].width;
+  const originalWidth = await width();
+  await card.press('r');
+  await expect.poll(width).not.toBe(originalWidth);
+  const camera = await activeCamera(page);
+  await card.press('ArrowLeft');
+  await expect.poll(async () => (await activeCamera(page)).x).toBeGreaterThan(camera.x);
+  expect(await apiRequest(page, 'GET', path)).toEqual(initial);
+});
+
 test.describe('responsive canvas tools', () => {
   test.use({ hasTouch: true });
 
@@ -673,10 +813,10 @@ test.describe('responsive canvas tools', () => {
     await expect(zoom).toBeFocused();
     await expect(directRotation).toBeVisible();
     await expect(trigger).toHaveCount(0);
-    await expect(pan).toHaveCount(4);
+    await expect(pan).toHaveCount(0);
     for (let step = 0; step < 7; step += 1) await zoom.tap();
     const beforePan = await activeCamera(page);
-    await toolbar.getByRole('button', { name: 'Ansicht nach links verschieben' }).tap();
+    await zoom.press('ArrowLeft');
     await expect.poll(async () => (await activeCamera(page)).x).toBeGreaterThan(beforePan.x);
     // On wide layouts the workspace toolbar offers the add action instead of the canvas tools (#1727).
     await expect(individualPlants).toHaveCount(0);
@@ -1862,7 +2002,7 @@ test('uses one metric zoom range for fitting a large site and working on a small
   await toggleGraphicEdit(page);
   await page.getByRole('button', { name: 'Beet · Kleines Messbeet' }).press('Shift+F10');
   await expect(page.getByRole('menuitem')).toHaveText([
-    'Auf Auswahl zoomen', 'Position sperren', 'Abmessungen bearbeiten', 'Falsche Maße berichtigen',
+    'Auf Auswahl zoomen1', 'Position bearbeiten', 'Position sperren', 'Abmessungen bearbeiten', 'Falsche Maße berichtigen',
   ]);
   await zoomTo.press('Enter');
   await expect(page.getByRole('button', { name: 'Flächen bearbeiten', exact: true })).toHaveAttribute('aria-pressed', 'true');

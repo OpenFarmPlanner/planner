@@ -68,6 +68,9 @@ after views using [Preserve space for primary content](../../../docs/ux-principl
   of use and whether an existing compact control could serve the same purpose.
 - Verify that controls remain discoverable and usable with touch and keyboard,
   with readable long translations and enough room to wrap when needed.
+- Apply [pragmatic accessibility](../../../docs/ux-principles.md#pragmatic-accessibility).
+  Check existing keyboard and touch alternatives and record material gaps
+  that need an owner decision.
 
 ## 4. Act
 
