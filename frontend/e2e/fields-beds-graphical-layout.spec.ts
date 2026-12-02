@@ -1844,7 +1844,7 @@ test('uses one metric zoom range for fitting a large site and working on a small
   await toggleGraphicEdit(page);
   await page.getByRole('button', { name: 'Beet · Kleines Messbeet' }).press('Shift+F10');
   await expect(page.getByRole('menuitem')).toHaveText([
-    'Auf Auswahl zoomen', 'Position sperren', 'Abmessungen bearbeiten',
+    'Auf Auswahl zoomen', 'Position sperren', 'Abmessungen bearbeiten', 'Falsche Maße berichtigen',
   ]);
   await zoomTo.press('Enter');
   await expect(page.getByRole('button', { name: 'Flächen bearbeiten', exact: true })).toHaveAttribute('aria-pressed', 'true');

@@ -23,7 +23,7 @@ import { nextFreeName } from "../components/hierarchy/utils/bedNaming";
 import { BulkBedCreateDialog } from "../components/hierarchy/BulkBedCreateDialog";
 import type { HierarchyRowAction } from "../components/hierarchy/growingAreaActions";
 import { bedAPI, fieldAPI, growingAreaGeometryAPI, locationAPI, plantingPlanAPI } from "../api/api";
-import { normalizeAreaValue } from "../components/hierarchy/utils/hierarchyAreaParsing";
+import { normalizeAreaValue, parseAreaValue } from "../components/hierarchy/utils/hierarchyAreaParsing";
 import { extractApiErrorCode, extractApiErrorMessage } from "../api/errors";
 import { graphicConflictMessage, readGraphicConflict } from '../utils/graphicConflicts';
 import type { AreaRemovalReceipt, Bed, Field, PlantingPlan } from "../api/types";
@@ -35,7 +35,7 @@ import { useCommittedGraphicUndo } from "./useCommittedGraphicUndo";
 import { GraphicalPlanCreateDialog } from "./GraphicalPlanCreateDialog";
 import {
   DRAFT_AREA_ID, unsavedBedPositions, unsavedFieldPositions, withBedDraft, withEditedDimensions, withFieldDraft,
-  dimensionEditBasis, dimensionEditChanged, dimensionSnapshot, recordDimensionStep, reviewDimensionEdit,
+  allowsPartialCorrection, dimensionEditBasis, dimensionEditChanged, dimensionSnapshot, recordDimensionStep, reviewDimensionEdit,
   revertedDimensionEdit, stepDimensionEdit,
   type AreaDraft, type DimensionEdit, type DimensionSnapshot,
 } from "./graphicalAreaDraft";
@@ -1986,13 +1986,17 @@ export default function GraphicalFields({
   const [dimensionError, setDimensionError] = useState<string | null>(null);
   const [dimensionStale, setDimensionStale] = useState(false);
   const [reviewedMeasurements, setReviewedMeasurements] = useState<string | null>(null);
-  /** Selecting an area only shows its toolbar; a deliberate command also focuses the inputs (#1776). */
-  const startDimensionEdit = (kind: DimensionEdit['kind'], id: number, focusInputs = false) => {
+  const dimensionArea = (kind: DimensionEdit['kind'], id: number) => kind === 'location'
+    ? locations.find(item => item.id === id)
+    : kind === 'field' ? fields.find(item => item.id === id) : beds.find(item => item.id === id);
+  /** Selecting an area shows its toolbar. A deliberate command also focuses the inputs. */
+  const startDimensionEdit = (kind: DimensionEdit['kind'], id: number, focusInputs = false, correction = false) => {
     if (activeLocationId === null) return;
-    const area = kind === 'location' ? locations.find(item => item.id === id)
-      : kind === 'field' ? fields.find(item => item.id === id) : beds.find(item => item.id === id);
-    if (!area) return;
+    const area = dimensionArea(kind, id);
+    if (!area || (correction && !area.geometry?.version_id)) return;
     const basis = dimensionEditBasis(area);
+    const declaredArea = correction && area.geometry?.measurement_basis === 'declared_area'
+      ? String(area.area_sqm ?? '') : undefined;
     objects.close();
     clearAreaSelection();
     holdCamera(activeLocationId);
@@ -2003,7 +2007,8 @@ export default function GraphicalFields({
     setReviewedMeasurements(null);
     typingStep.current = false;
     setDimensionEdit({
-      kind, id, locationId: activeLocationId, name: area.name, ...basis, ...basis.original, focusInputs,
+      kind, id, locationId: activeLocationId, name: area.name, ...basis, ...basis.original, focusInputs, correction,
+      original: { ...basis.original, declaredArea }, declaredArea,
       sceneRevision: layoutMoveRevisions.current.get(activeLocationId),
       ...(kind === 'bed' ? { runsAcross: Boolean(layoutsByBed[id]?.runs_across_parcel) } : {}),
     });
@@ -2055,10 +2060,16 @@ export default function GraphicalFields({
       setDimensionSaving(false);
     }
   });
-  /** One save like the List's: a used area goes through the season preview/confirm dialog (#1634). */
+  /** The measurement save uses the same checked workflow as the List. */
   const saveDimensions = useEventCallback(async () => {
     const edit = dimensionEdit;
-    if (!edit?.lengthM || !edit.widthM || dimensionSaving || dimensionStale) return;
+    if (!edit || dimensionSaving || dimensionStale) return;
+    const declaredArea = normalizeAreaValue(parseAreaValue(edit.declaredArea));
+    const { lengthM, widthM } = edit;
+    const valid = edit.declaredArea !== undefined
+      ? (declaredArea ?? 0) > 0
+      : allowsPartialCorrection(edit) ? Boolean(lengthM || widthM) : Boolean(lengthM && widthM);
+    if (!valid) return;
     if (lockWritePending.current || isPositionLocked(graphicalObjectKey(edit.kind, edit.id))) return;
     if (!edit.expectedGeometry || (edit.position && !edit.sceneRevision)) {
       setDimensionStale(true);
@@ -2067,13 +2078,13 @@ export default function GraphicalFields({
       return;
     }
     // The area takes the List's one decimal; the server refuses more.
-    const area = normalizeAreaValue(edit.lengthM * edit.widthM);
+    const area = declaredArea ?? (lengthM && widthM ? normalizeAreaValue(lengthM * widthM) : undefined);
     setDimensionSaving(true);
     setDimensionError(null);
     try {
       // A resize with the handles saves the moved position in the same request (#1636).
       const { data } = await growingAreaGeometryAPI.updateFromGraphic(edit.kind, edit.id, {
-        length_m: edit.lengthM, width_m: edit.widthM,
+        ...(edit.declaredArea === undefined ? { length_m: lengthM, width_m: widthM } : {}),
         expected_geometry: { ...edit.expectedGeometry, ...(edit.position && { scene_revision: edit.sceneRevision }) },
         ...(edit.kind === 'location' ? { location_boundary: edit.position ?? undefined } : {
           area_sqm: area,
@@ -2081,9 +2092,9 @@ export default function GraphicalFields({
             ...(edit.kind === 'bed' && { runs_across_parcel: Boolean(edit.runsAcross) }),
           } }),
         }),
-      });
+      }, edit.correction);
       // Pin automatic positions only after the measurements were accepted, and only where still missing.
-      if (data.length_m === edit.lengthM && data.width_m === edit.widthM) {
+      if (!edit.correction && data.length_m === edit.lengthM && data.width_m === edit.widthM) {
         try { await keepUnsavedSiblingsInPlace(edit.kind, edit.locationId, true); } catch { /* Reload saved positions below. */ }
       }
       setDimensionEdit(null);
@@ -2112,7 +2123,7 @@ export default function GraphicalFields({
   const resizeTransformerRef = useRef<Konva.Transformer | null>(null);
   const resizeKey = dimensionEdit ? graphicalObjectKey(dimensionEdit.kind, dimensionEdit.id) : null;
   const resizeLocked = resizeKey !== null && isPositionLocked(resizeKey);
-  const resizeRect = dimensionEdit && resizeKey && isLocationEditMode(dimensionEdit.locationId)
+  const resizeRect = dimensionEdit && !dimensionEdit.correction && resizeKey && isLocationEditMode(dimensionEdit.locationId)
     && !resizeLocked && dimensionEdit.lengthM && dimensionEdit.widthM ? areaObjects.get(resizeKey)?.rect ?? null : null;
   const resizeParcel = dimensionEdit?.kind === 'bed'
     ? activeScene?.parcels.find(parcel => parcel.layout.bedRects.some(bed => bed.id === dimensionEdit.id)) : undefined;
@@ -4040,19 +4051,29 @@ export default function GraphicalFields({
                   )}
                   {dimensionEdit?.locationId === locationId && (
                     <GraphicalDimensionToolbar ref={contextToolbarRef}
-                      key={`dimensions-${dimensionEdit.kind}-${dimensionEdit.id}`}
-                      name={dimensionEdit.name} values={dimensionEdit} notice={reviewedMeasurements ?? dimensionNotice}
+                      key={`dimensions-${dimensionEdit.kind}-${dimensionEdit.id}-${dimensionEdit.correction ? 'correction' : 'regular'}
+                        -${dimensionEdit.expectedGeometry?.timeline_revision}-${dimensionEdit.expectedGeometry?.updated_at}`}
+                      name={dimensionEdit.name} correction={dimensionEdit.correction} values={dimensionEdit}
+                      allowPartial={allowsPartialCorrection(dimensionEdit)} notice={reviewedMeasurements ?? dimensionNotice}
                       locked={resizeLocked}
                       saving={dimensionSaving || moveSaving} error={dimensionError} unchanged={!dimensionEditChanged(dimensionEdit)}
                       reviewCurrent={dimensionStale ? () => { void loadCurrentDimensions(); } : undefined}
                       focusInputs={Boolean(dimensionEdit.focusInputs)}
-                      onChange={changeDimensionValues} onInputsBlur={() => { typingStep.current = false; }}
+                      onChange={changeDimensionValues}
+                      onDeclaredAreaChange={dimensionEdit.declaredArea === undefined ? undefined : value => {
+                        const startsStep = !typingStep.current && value !== dimensionEdit.declaredArea;
+                        if (startsStep) typingStep.current = true;
+                        const before = dimensionSnapshot(dimensionEdit);
+                        setDimensionEdit(edit => edit && (startsStep
+                          ? recordDimensionStep({ ...edit, declaredArea: value }, before) : { ...edit, declaredArea: value }));
+                      }}
+                      onInputsBlur={() => { typingStep.current = false; }}
                       history={dimensionHasDraftHistory ? {
                         canUndo: Boolean(dimensionEdit.history?.past.length), canRedo: Boolean(dimensionEdit.history?.future.length),
                         onUndo: () => stepDimension('undo'), onRedo: () => stepDimension('redo'),
                       } : committedControls}
                       onSave={() => { void saveDimensions(); }} onCancel={cancelDimensionEdit} onEscape={escapeDimensionEdit}
-                      onMoveSeveral={dimensionEdit.kind === 'location' ? undefined : () => startMoveSeveral(dimensionEdit)} />
+                      onMoveSeveral={dimensionEdit.kind === 'location' || dimensionEdit.correction ? undefined : () => startMoveSeveral(dimensionEdit)} />
                   )}
                   <Box ref={(node: HTMLDivElement | null) => { activeCanvasRef.current = node; }}
                     sx={{ position: "relative" }}>
@@ -4522,6 +4543,9 @@ export default function GraphicalFields({
                     }}
                     areaActionHandlers={canEditAreas ? object => ({
                       editDimensions: isPositionLocked(object.key) ? undefined : () => startDimensionEdit(object.type, object.id, true),
+                      correctMeasurements: !isPositionLocked(object.key)
+                        && dimensionArea(object.type, object.id)?.geometry?.status === 'active'
+                        ? () => startDimensionEdit(object.type, object.id, true, true) : undefined,
                       ...(object.type === 'location' ? {
                         addChild: () => startAreaDraft('field', object.id),
                         drawChild: () => startDrawing('field', object.id),

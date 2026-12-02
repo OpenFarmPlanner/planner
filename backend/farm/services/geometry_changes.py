@@ -1010,21 +1010,11 @@ _SUGGESTIBLE_CODES = (
 )
 
 
-def suggest_change_season(project: Project, preview: GeometryPreview) -> None:
-    """Name the first later season from which the same checks allow a change.
-
-    The user still has to choose and confirm that season explicitly.
-    """
-    request = preview.request
-    suggestible = (
-        _SUGGESTIBLE_CODES if request.action == ACTION_RETIREMENT else ('geometry_physical_use',)
-    )
-    if not preview.conflicts or any(
-        conflict['code'] not in suggestible for conflict in preview.conflicts
-    ):
-        return
+def _first_safe_later_season(
+    project: Project, request: GeometryChangeRequest, effective_from: date,
+) -> Season | None:
     later = Season.objects.filter(
-        project=project, start_date__gt=preview.effective_from,
+        project=project, start_date__gt=effective_from,
     ).order_by('start_date', 'pk')[:MAX_SUGGESTED_SEASONS]
     for season in later:
         try:
@@ -1033,15 +1023,46 @@ def suggest_change_season(project: Project, preview: GeometryPreview) -> None:
         except GeometryChangeConflict:
             continue
         if candidate.can_confirm:
-            preview.suggested_season = season
-            return
+            return season
+    return None
+
+
+def suggest_change_season(project: Project, preview: GeometryPreview) -> None:
+    """Name the first later season from which the same checks allow a change."""
+    request = preview.request
+    suggestible = (
+        _SUGGESTIBLE_CODES if request.action == ACTION_RETIREMENT else (
+            'geometry_physical_use', 'geometry_capacity_exceeded', 'geometry_positions_outside',
+            'geometry_layouts_outside', 'geometry_children_exceed_area',
+        ) if request.action == ACTION_PHYSICAL_CHANGE else ()
+    )
+    if preview.conflicts and all(conflict['code'] in suggestible for conflict in preview.conflicts):
+        preview.suggested_season = _first_safe_later_season(
+            project, request, preview.effective_from,
+        )
 
 
 def preview_geometry_change(
     project: Project, request: GeometryChangeRequest, *, user_id: int,
 ) -> dict[str, Any]:
     """Dry run: what the change would do, and a token to confirm exactly that."""
-    preview = _build_preview(project, request, lock=False)
+    try:
+        preview = _build_preview(project, request, lock=False)
+    except GeometryChangeConflict as error:
+        chronology_blocked = error.code in {
+            'geometry_not_recorded_at_date',
+            'geometry_area_retired',
+            'geometry_version_exists_on_date',
+        }
+        if (
+            request.action == ACTION_PHYSICAL_CHANGE
+            and request.season is not None
+            and chronology_blocked
+        ):
+            season = _first_safe_later_season(project, request, request.season.start_date)
+            if season is not None:
+                error.context['suggested_season'] = _season_summary(season)
+        raise
     suggest_change_season(project, preview)
     token = _token(project, request, preview, user_id) if preview.can_confirm else None
     return preview.as_dict(token)

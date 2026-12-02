@@ -1,9 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { apiRequest, loginWithDeterministicProject } from './utils';
 
-// A used bed changes its measurements only through the preview/confirm
-// dialog (#1634). A physical change from a later season keeps the earlier
-// season's measurements, and the List shows each season's own values.
+// Checked saves use the selected season, and the List shows each season's own values.
 
 const BED = 'Geometriebeet';
 
@@ -47,11 +45,7 @@ test('a physical change from a later season keeps the earlier season unchanged',
   await width.press('Enter');
 
   const dialog = page.getByRole('dialog', { name: `Maße von „${BED}“ ändern` });
-  await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole('radio', { name: /Physische Änderung ab Saison/ })).toBeChecked();
-  await expect(dialog).toContainText('Bisher: 10 × 1 m (10 m²). Neu: 10 × 1,5 m (15 m²).');
-  await dialog.getByRole('button', { name: 'Maße speichern' }).click();
-  await expect(dialog).toBeHidden();
+  await expect(dialog).toHaveCount(0);
   await expect(page.getByText(/gelten 10 × 1,5 m \(15 m²\)/)).toBeVisible();
   await expect(bedCell(page, 'area_sqm')).toContainText('15');
 
@@ -60,6 +54,51 @@ test('a physical change from a later season keeps the earlier season unchanged',
   await expect(bedCell(page, 'width_m')).toContainText('1');
   const saved = await apiRequest<{ width_m: number }>(page, 'GET', `/beds/${bed.id}/`);
   expect(saved.width_m).toBe(1);
+
+  await selectSeason(page, later.id);
+  const row = page.locator(`[role="row"][data-id="${bed.id}"]`);
+  await row.click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Falsche Maße berichtigen' }).click();
+  const detail = page.getByTestId('growing-area-detail');
+  await detail.getByRole('textbox', { name: 'Breite (m)' }).fill('1,6');
+  await detail.getByRole('button', { name: 'Speichern', exact: true }).click();
+  const correction = page.getByRole('dialog', { name: 'Falsche Maße berichtigen' });
+  await expect(correction).toContainText('erfassten Maße werden ersetzt');
+  const laterWidth = async () => (await apiRequest<{ results: Array<{ width_m: number }> }>(
+    page, 'GET', `/growing-area-geometry/?season=${later.id}&kind=bed&ids=${bed.id}`,
+  )).results[0]?.width_m;
+  expect(await laterWidth()).toBe(1.5);
+  await correction.getByRole('button', { name: 'Maße speichern' }).click();
+  await expect(correction).toHaveCount(0);
+  expect(await laterWidth()).toBe(1.6);
+  expect(await apiRequest(page, 'GET', `/beds/${bed.id}/`)).toMatchObject({ width_m: 1 });
+
+});
+
+test('corrects a declared bed area without adding dimensions', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'fields-beds-correct-declared-area', { loginAsAdmin: true });
+  const { results: [site] } = await apiRequest<{ results: Array<{ id: number }> }>(page, 'GET', '/locations/');
+  const parcel = await apiRequest<{ id: number }>(page, 'POST', '/fields/', { name: 'Flächenparzelle', location: site.id });
+  const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+    name: 'Flächenbeet', field: parcel.id, area_sqm: '10.0',
+  });
+
+  await page.goto(`/app/fields-beds/beds/${bed.id}`);
+  const detail = page.getByTestId('growing-area-detail');
+  await detail.getByRole('button', { name: 'Weitere Aktionen' }).click();
+  await page.getByRole('menuitem', { name: 'Falsche Maße berichtigen' }).click();
+  const area = detail.getByRole('textbox', { name: 'Fläche (m²)' });
+  await expect(area).toHaveValue('10.0');
+  await area.fill('12,5');
+  await detail.getByRole('button', { name: 'Speichern', exact: true }).click();
+  const correction = page.getByRole('dialog', { name: 'Falsche Maße berichtigen' });
+  await expect(correction).toContainText('Neu: 12,5 m²');
+  await correction.getByRole('button', { name: 'Maße speichern' }).click();
+  await expect(correction).toHaveCount(0);
+  expect(await apiRequest(page, 'GET', `/beds/${bed.id}/`)).toMatchObject({
+    length_m: null, width_m: null, area_sqm: '12.5', geometry: { measurement_basis: 'declared_area' },
+  });
 });
 
 test('a late observation does not block removing a used bed from the selected season', async ({ page, request }) => {
@@ -141,7 +180,7 @@ test('a protected season keeps its measures when the grower chooses a later resi
   await expect(dialog).toContainText('Die Maße dieser Saison bleiben erhalten.');
   await expect(dialog.getByRole('button', { name: 'Maße speichern' })).toBeDisabled();
   await dialog.getByRole('button', { name: `Saison ${year + 1} wählen` }).click();
-  await expect(dialog.getByRole('radio', { name: new RegExp(`Physische Änderung ab Saison ${year + 1}`) })).toBeChecked();
+  await expect(dialog).toContainText('gelten die neuen Maße');
   await dialog.getByRole('button', { name: 'Maße speichern' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.locator('.MuiDataGrid-row--editing')).toHaveCount(0);

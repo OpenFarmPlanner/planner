@@ -1268,8 +1268,8 @@ export type GeometryEditMatch = Pick<GrowingAreaGeometry, 'as_of' | 'version_id'
 };
 
 export interface GraphicMeasurementUpdate {
-  length_m: number;
-  width_m: number;
+  length_m?: number | null;
+  width_m?: number | null;
   area_sqm?: number;
   expected_geometry: GeometryEditMatch;
   layout?: { x: number; y: number; runs_across_parcel?: boolean };
@@ -1307,6 +1307,7 @@ export interface GeometryPreviewRequired {
   graphic_position_edit?: boolean;
   graphic_resize?: PreviewedGraphicResize;
   physical_change_available?: boolean;
+  measurement_action?: Exclude<GeometryChangeAction, 'retirement'>;
 }
 
 /** The 409 body of a refused deletion of a used area (#1634). */

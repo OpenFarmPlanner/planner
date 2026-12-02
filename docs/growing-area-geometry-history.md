@@ -18,7 +18,7 @@ Delivery of [#1634](https://github.com/OpenFarmPlanner/planner/issues/1634) foll
 
 **Phase 2: shared preview/confirm writes (implemented).**
 
-- `farm/services/geometry_changes.py` checks dated edits to measurements and parent. An area is used when a planting plan references it or one of its descendants, or when a task references a parcel or location. The editing dialog offers two actions.
+- `farm/services/geometry_changes.py` checks dated edits to measurements and parent. An area is used when a planting plan references it or one of its descendants, or when a task references a parcel or location. The normal measurement editor saves from the selected season. A separate **Correct measurements** action opens the editor for an existing version.
   - **Physical change from season** creates a `physical_change` version of the same identity at the selected season's start. The parent stays the same. A first legacy observation within that season or a first setup on its boundary can be superseded, preserving the original row's date and facts. An existing physical change on this boundary can be adjusted through the same checks and keeps its ID. Earlier unknown or unavailable intervals keep their status and a subsequent explicit version stays in effect from its own date. A genuinely later setup or a removal still blocks the change.
   - **Correction**: the named version and revision get new facts in place, keeping their interval. A parcel or location move of a used child is such a correction of its parent.
 - **Checks.** The preview checks the affected interval up to the next version. Correcting a first legacy observation also checks the earlier plans, which keep using it. Blocking conflicts:
@@ -34,7 +34,15 @@ Delivery of [#1634](https://github.com/OpenFarmPlanner/planner/issues/1634) foll
   - unchanged values are dropped, so a save in another season never overwrites the present row;
   - a new unused setup can be adjusted directly in its own season. Without a selected season, an unused area can be corrected directly as before.
   - other dated changes and all changes to used areas get `409 geometry_preview_required` with the previous and proposed facts.
-  The frontend's HTTP client hands that conflict to one dialog (`components/hierarchy/geometryChange/`). It offers **Physical change from season** when the timeline allows it and **Correct measurements**. When the grower chooses a later season, the page keeps its selected season and saves only the other form fields there. A position from a resize handle is part of the current view and is discarded when the grower chooses a later season. List, detail pages and Graphic share this path.
+  The frontend submits the checked preview and confirms it when the selected
+  season is safe. Actual or uncertain cultivation, capacity and placement
+  conflicts, and timeline conflicts explain what blocks the change. When the
+  same checks find a suitable later season, the grower can explicitly choose
+  and confirm it. The page keeps its selected season, and a handle position
+  from that season is discarded when measurements are saved for a later one.
+  **Correct measurements** is available in area menus and previews the
+  retroactive interval before confirmation. A recorded area without dimensions can be corrected as an area. List, detail pages and Graphic
+  share this workflow. The future Map uses the same semantics for measurements.
 - **Undo.** The history entry's Undo calls `undo_geometry_change`. It removes a physical change, including restoring the applicability of its original setup, or restores corrected facts when current plans still fit the previous facts and no later edit relies on the change. Newly recorded or uncertain cultivation also protects a physical change from Undo. Otherwise the server reports `geometry_undo_changed` or `geometry_undo_blocked`.
 - **Mirror and project restore.**
   - **Mirror refresh:** the present-row mirror always reflects the version in effect today. A physical change that comes into effect is copied onto the row at the project's next write request, with an internal revision.
@@ -227,13 +235,18 @@ DJANGO_ENV=development OFP_LOCAL_TEST_DATA=1 uv run python manage.py \
 
 In **Saisonflächen testen**, select the season containing the November
 observation. Use **Spät erfasstes Beet** in List and Graphic to test a change
-from the season start. Undo and repeat with **Entfernen**. Reload and verify
+from the season start. The normal Save completes directly. Undo and repeat with **Entfernen**. Reload and verify
 its previous plan, availability and unmeasured geometry in the preceding season.
 
 On **Beet mit Frühlingsernte**, verify that a physical change and removal
 offer a later season and leave the harvest, area and plan in place. Try a
-measurement correction that still fits the recorded plan. Open the named
+measurement correction that still fits the recorded plan via **Falsche Maße berichtigen**. Confirm that the correction explains its historical impact before saving. Open the named
 future plan on **Beet mit Herbstplanung**, move or edit it through the plan's
 own workflow, and use **Erneut prüfen**. **Beet mit Dauerkultur** exercises
 uncertain continuing use. **Ungenutztes neues Beet** exercises direct setup
 edits and checked removal without losing other rows.
+
+In a newly created fixture, select the following season and open
+**Planungsgarten → Wurzelgemüse** in Graphic. Change 45 × 6 m to 45.4 × 7.7 m
+and save. All four compatible future allocations keep their original areas,
+beds and planting dates. Resize again in the same season and check Undo.

@@ -507,11 +507,19 @@ export const bedAPI = {
   delete: (id: number) => http.delete(`/beds/${id}/`),
 };
 
+const growingAreaURL = (kind: GrowingAreaKind, id: number) =>
+  `/${{ bed: 'beds', field: 'fields', location: 'locations' }[kind]}/${id}/`;
+const correctionParams = { geometry_action: 'correction' };
+
 export const growingAreaGeometryAPI = {
-  updateFromGraphic: (kind: GrowingAreaKind, id: number, data: GraphicMeasurementUpdate) =>
-    http.patch<Bed | Field | Location>(`/${{ bed: 'beds', field: 'fields', location: 'locations' }[kind]}/${id}/`, {
+  updateFromGraphic: (kind: GrowingAreaKind, id: number, data: GraphicMeasurementUpdate, correction = false) =>
+    http.patch<Bed | Field | Location>(growingAreaURL(kind, id), {
       ...data, ...(kind !== 'location' && { graphic_position_edit: true }),
-    }),
+    }, correction ? { params: correctionParams } : undefined),
+  correctMeasurements: (kind: GrowingAreaKind, id: number, data: {
+    length_m?: number | null; width_m?: number | null; area_sqm?: number;
+    expected_geometry: GraphicMeasurementUpdate['expected_geometry'];
+  }) => http.patch<Bed | Field | Location>(growingAreaURL(kind, id), data, { params: correctionParams }),
   preview: (data: GeometryChangeRequest) =>
     http.post<GeometryChangePreview>('/growing-area-geometry/preview/', data),
   confirm: (token: string, requestId: string) =>

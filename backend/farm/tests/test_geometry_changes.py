@@ -340,6 +340,40 @@ class SeasonalPhysicalChangeTest(GeometryChangeTestCase):
         self.assertEqual(self.bed_at(self.start).version_id, receipt.data['version_id'])
         self.assertEqual(self.bed_at(self.start - timedelta(days=1)).status, 'unknown')
 
+    def test_explicit_correction_previews_even_an_unused_existing_version(self):
+        before = self.client.get(self.url).data['geometry']
+        response = self.client.patch(
+            self.url + '?geometry_action=correction', {'width_m': 1.5}, format='json',
+        )
+        self.assertEqual(response.status_code, 409, response.data)
+        self.assertEqual(response.data['measurement_action'], 'correction')
+        self.assertEqual(response.data['version_id'], before['version_id'])
+        self.bed.refresh_from_db()
+        self.assertEqual(self.bed.width_m, 1)
+        preview = self.preview(
+            action='correction', season=None, version_id=response.data['version_id'],
+            revision=response.data['revision'], width_m=1.5,
+        )
+        self.assertTrue(preview.data['can_confirm'], preview.data)
+        self.assertEqual(self.confirm(preview).status_code, 200)
+        self.assertEqual(Version.objects.get(bed=self.bed).width_m, 1.5)
+
+    def test_default_resize_preserves_compatible_future_plan_allocation(self):
+        planting_day = self.next_season.start_date + timedelta(days=30)
+        plan = self.plan(planting_day, planting_day + timedelta(days=80), '8')
+        response = self.client.patch(
+            self.url, {'width_m': 1.2}, format='json', HTTP_X_SEASON_ID=str(self.next_season.pk),
+        )
+        self.assertEqual(response.status_code, 409, response.data)
+        self.assertEqual(response.data['measurement_action'], 'physical_change')
+        preview = self.preview(width_m=1.2)
+        self.assertTrue(preview.data['can_confirm'], preview.data)
+        self.assertEqual(self.confirm(preview).status_code, 200)
+        plan.refresh_from_db()
+        self.assertEqual(plan.area_usage_sqm, Decimal('8'))
+        self.assertEqual(plan.bed_id, self.bed.pk)
+        self.assertEqual(self.bed_at(self.next_season.start_date).width_m, 1.2)
+
     def test_a_new_unused_setup_can_be_adjusted_directly_in_its_own_season(self):
         selected = {'HTTP_X_SEASON_ID': str(self.next_season.pk)}
         created = self.client.post('/openfarmplanner/api/beds/', {

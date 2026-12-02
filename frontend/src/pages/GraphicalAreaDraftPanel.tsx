@@ -3,6 +3,7 @@ import { Alert, Box, Button, Paper, Stack, TextField, Typography } from '@mui/ma
 import OpenWithIcon from '@mui/icons-material/OpenWith';
 import { AppTooltip } from '../components/AppTooltip';
 import { useTranslation } from '../i18n';
+import { normalizeAreaValue, parseAreaValue } from '../components/hierarchy/utils/hierarchyAreaParsing';
 import { DraftHistoryButtons, GraphicalContextToolbar } from './GraphicalContextToolbar';
 import { useFocusAfterMenu } from './useFocusAfterMenu';
 import {
@@ -30,47 +31,54 @@ export interface AreaMeasurements {
  * (#1636), replace what the inputs show; a typed value that does not parse
  * stays visible and reports null.
  */
-export function MeasurementFields({ lengthM, widthM, autoFocus = false, compact = false, disabled = false, lengthInputRef, onChange }: {
+export function MeasurementFields({ lengthM, widthM, autoFocus = false, compact = false, disabled = false, allowPartial = false, lengthInputRef, onChange }: {
   lengthM: number | null;
   widthM: number | null;
   autoFocus?: boolean;
   disabled?: boolean;
   lengthInputRef?: Ref<HTMLInputElement>;
+  allowPartial?: boolean;
   /** Narrow inputs for a toolbar row. */
   compact?: boolean;
-  onChange: (lengthM: number | null, widthM: number | null) => void;
+  onChange: (lengthM: number | null, widthM: number | null, valid: boolean) => void;
 }) {
   const { t } = useTranslation(['fields', 'hierarchy']);
   const locale = getActiveFormattingLocale();
-  const [length, setLength] = useState(() => toInput(lengthM, locale));
-  const [width, setWidth] = useState(() => toInput(widthM, locale));
+  const [inputs, setInputs] = useState(() => ({
+    lengthM, widthM, length: toInput(lengthM, locale), width: toInput(widthM, locale),
+  }));
+  const { length, width } = inputs;
+  if (inputs.lengthM !== lengthM || inputs.widthM !== widthM) {
+    setInputs({ lengthM, widthM, length: toInput(lengthM, locale), width: toInput(widthM, locale) });
+  }
   const parse = (value: string) => {
     const parsed = parseLocalizedNumber(value, locale);
     return parsed !== null && parsed > 0 ? parsed : null;
   };
-  const [shown, setShown] = useState({ lengthM, widthM });
-  if (shown.lengthM !== lengthM || shown.widthM !== widthM) {
-    setShown({ lengthM, widthM });
-    if (lengthM !== null && parse(length) !== lengthM) setLength(toInput(lengthM, locale));
-    if (widthM !== null && parse(width) !== widthM) setWidth(toInput(widthM, locale));
-  }
+  const updateMeasurements = (currentLength: string, currentWidth: string) => {
+    const nextLength = parse(currentLength);
+    const nextWidth = parse(currentWidth);
+    const valid = (!currentLength.trim() || nextLength !== null) && (!currentWidth.trim() || nextWidth !== null);
+    setInputs({ lengthM: nextLength, widthM: nextWidth, length: currentLength, width: currentWidth });
+    onChange(nextLength, nextWidth, valid);
+  };
   const parsedLength = parse(length);
   const parsedWidth = parse(width);
   return (
     <>
       <Stack direction="row" spacing={1} sx={{ maxWidth: '100%' }}>
-        <TextField size="small" required disabled={disabled} autoFocus={autoFocus} inputRef={lengthInputRef}
+        <TextField size="small" required={!allowPartial} disabled={disabled} autoFocus={autoFocus} inputRef={lengthInputRef}
           label={t('hierarchy:columns.length')} value={length}
           slotProps={{ htmlInput: { inputMode: 'decimal' } }} sx={{ minWidth: 0, width: compact ? 112 : undefined }}
-          onChange={event => { setLength(event.target.value); onChange(parse(event.target.value), parsedWidth); }} />
-        <TextField size="small" required disabled={disabled} label={t('hierarchy:columns.width')} value={width}
+          onChange={event => updateMeasurements(event.target.value, width)} />
+        <TextField size="small" required={!allowPartial} disabled={disabled} label={t('hierarchy:columns.width')} value={width}
           slotProps={{ htmlInput: { inputMode: 'decimal' } }} sx={{ minWidth: 0, width: compact ? 112 : undefined }}
-          onChange={event => { setWidth(event.target.value); onChange(parsedLength, parse(event.target.value)); }} />
+          onChange={event => updateMeasurements(length, event.target.value)} />
       </Stack>
       <Typography variant="body2" role="status">
         {parsedLength !== null && parsedWidth !== null ? t('graphical.draft.area', {
           area: formatLocalizedNumber(parsedLength * parsedWidth, locale, { maximumFractionDigits: 2 }),
-        }) : t('graphical.draft.enterDimensions')}
+        }) : allowPartial ? null : t('graphical.draft.enterDimensions')}
       </Typography>
     </>
   );
@@ -163,7 +171,9 @@ export function GraphicalAreaDraftPanel({
  */
 export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
   name: string;
-  values: { lengthM: number | null; widthM: number | null };
+  correction?: boolean;
+  allowPartial?: boolean;
+  values: { lengthM: number | null; widthM: number | null; declaredArea?: string };
   /** How a resize is anchored, or that the area has no measurements yet. */
   notice: string | null;
   saving: boolean;
@@ -175,6 +185,7 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
   /** Only a deliberate command, never a selection, moves the focus to the inputs. */
   focusInputs: boolean;
   onChange: (lengthM: number | null, widthM: number | null) => void;
+  onDeclaredAreaChange?: (value: string) => void;
   onSave: () => void;
   onCancel: () => void;
   onEscape: () => void;
@@ -185,17 +196,26 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
   /** A measurement input lost the focus: its typing burst ends as one step. */
   onInputsBlur?: () => void;
 }>(function GraphicalDimensionToolbar({
-  name, values, notice, saving, error, unchanged, focusInputs, onChange, onSave, onCancel, onEscape, onMoveSeveral,
-  history, onInputsBlur, locked, reviewCurrent,
+  name, correction, allowPartial, values, notice, saving, error, unchanged, focusInputs, onChange, onSave, onCancel, onEscape, onMoveSeveral,
+  history, onInputsBlur, locked, reviewCurrent, onDeclaredAreaChange,
 }, ref) {
-  const { t } = useTranslation(['fields', 'common']);
+  const { t } = useTranslation(['fields', 'common', 'hierarchy']);
   const lengthInput = useRef<HTMLInputElement>(null);
+  const [invalidPair, setInvalidPair] = useState<{ length: number | null; width: number | null } | null>(null);
+  const controlledMeasurementsChanged = invalidPair
+    && (values.lengthM !== invalidPair.length || values.widthM !== invalidPair.width);
+  if (controlledMeasurementsChanged) setInvalidPair(null);
+  const measurementsValid = !invalidPair || controlledMeasurementsChanged;
   useFocusAfterMenu(lengthInput, focusInputs && !locked);
-  const measured = values.lengthM !== null && values.widthM !== null;
+  const measured = values.declaredArea === undefined
+    ? (allowPartial ? values.lengthM !== null || values.widthM !== null
+      : values.lengthM !== null && values.widthM !== null) && measurementsValid
+    : (normalizeAreaValue(parseAreaValue(values.declaredArea)) ?? 0) > 0;
   const canSave = measured && !saving && !unchanged && !locked && !reviewCurrent;
+  const toolbarTitle = correction ? t('hierarchy:geometryChange.correction') : name;
   const moveSeveralLabel = t('graphical.moveSelection.start');
   return (
-    <GraphicalContextToolbar ref={ref} label={t('graphical.dimensions.title', { name })} title={name}
+    <GraphicalContextToolbar ref={ref} label={correction ? toolbarTitle : t('graphical.dimensions.title', { name })} title={toolbarTitle}
       hint={notice} locked={locked} testId="graphical-area-dimensions"
       footer={error && <Alert severity="error" sx={{ py: 0 }}>
         {error}
@@ -236,8 +256,16 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
           event.preventDefault();
           if (canSave) onSave();
         }}>
-        <MeasurementFields lengthM={values.lengthM} widthM={values.widthM} lengthInputRef={lengthInput}
-          compact disabled={saving || locked} onChange={onChange} />
+        {onDeclaredAreaChange ? <TextField size="small" inputRef={lengthInput} disabled={saving || locked}
+          label={t('hierarchy:columns.area')} value={values.declaredArea}
+          slotProps={{ htmlInput: { inputMode: 'decimal' } }} sx={{ width: 112 }}
+          onChange={event => onDeclaredAreaChange(event.target.value)} />
+          : <MeasurementFields lengthM={values.lengthM} widthM={values.widthM} lengthInputRef={lengthInput}
+            compact allowPartial={allowPartial} disabled={saving || locked}
+            onChange={(length, width, valid) => {
+              setInvalidPair(valid ? null : { length, width });
+              onChange(length, width);
+            }} />}
       </Stack>
     </GraphicalContextToolbar>
   );
