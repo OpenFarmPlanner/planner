@@ -63,17 +63,19 @@ async function expectMeters(input: ReturnType<Page['getByRole']>, expected: numb
     .toBeLessThanOrEqual(0.1 + 1e-9);
 }
 
-async function setup(page: Page, request: Parameters<typeof loginWithDeterministicProject>[1], project: string) {
+async function setup(page: Page, request: Parameters<typeof loginWithDeterministicProject>[1], project: string, withSeason = true) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, project, { loginAsAdmin: true });
-  const today = new Date();
-  const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
-    start_date: today.toISOString().slice(0, 10),
-    end_date: new Date(today.getTime() + 90 * 86400_000).toISOString().slice(0, 10),
-  });
-  await page.evaluate(id => {
-    localStorage.setItem(`activeSeasonId:${localStorage.getItem('activeProjectId')}`, String(id));
-  }, season.id);
+  if (withSeason) {
+    const today = new Date();
+    const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+      start_date: today.toISOString().slice(0, 10),
+      end_date: new Date(today.getTime() + 90 * 86400_000).toISOString().slice(0, 10),
+    });
+    await page.evaluate(id => {
+      localStorage.setItem(`activeSeasonId:${localStorage.getItem('activeProjectId')}`, String(id));
+    }, season.id);
+  }
   const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', {
     name: LOCATION, length_m: 60, width_m: 40,
   });
@@ -88,6 +90,25 @@ async function setup(page: Page, request: Parameters<typeof loginWithDeterminist
 
 const waitForDimensionCommit = (page: Page) => page.waitForResponse(response =>
   response.url().endsWith('/growing-area-geometry/confirm/') && response.request().method() === 'POST');
+
+test('records an undo step for an unused setup resize without a season', async ({ page, request }) => {
+  const { location, field } = await setup(page, request, 'seasonless-graphic-resize', false);
+  await openGraphicEditor(page, location.id);
+  await page.locator(`[data-graphical-object-target="field:${field.id}"]`).press('Shift+F10');
+  await page.getByRole('menuitem', { name: 'Abmessungen bearbeiten' }).click();
+  const width = page.getByTestId('graphical-area-dimensions').getByRole('textbox', { name: 'Breite (m)' });
+  await width.fill('10,4');
+  const saved = waitForDimensionCommit(page);
+  await width.press('Enter');
+  expect((await saved).ok(), await (await saved).text()).toBe(true);
+  await expect(width).toBeEditable();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  const history = page.getByTestId('graphical-history-tools');
+  await history.getByRole('button', { name: 'Rückgängig' }).click();
+  await expect(width).toHaveValue('10');
+  await history.getByRole('button', { name: 'Wiederholen' }).click();
+  await expect(width).toHaveValue('10,4');
+});
 
 test('commits a handle resize and immediately selects the next numeric editor', async ({ page, request }) => {
   const { location, field, bed } = await setup(page, request, 'graphic-resize');

@@ -29,6 +29,7 @@ from farm.services.geometry_changes import (
     area_removal_preserves_records,
     can_change_from_season,
     facts_as_dict,
+    is_initial_measurement_setup,
     keeps_location,
 )
 from farm.services.graphic_area_moves import GraphicInferredPositionSerializer
@@ -236,14 +237,16 @@ def guard_geometry_update(
     checked_graphic = (
         match is not None and request.query_params.get('graphic_measurement') == 'checked'
     )
-    if direct_edit and not (checked_graphic and season) and not area_is_used(
-        request.active_project, kind, instance.pk,
-    ):
-        if target is None or mirrored is None or target.pk == mirrored.pk:
-            return  # the save corrects the mirrored version
-        correct_version(target, proposed)
-        _strip(kind, validated_data)
-        return
+    initial_setup = False
+    if direct_edit and not area_is_used(request.active_project, kind, instance.pk):
+        if checked_graphic:
+            initial_setup = season is None and is_initial_measurement_setup(list(versions[:2]))
+        else:
+            if target is None or mirrored is None or target.pk == mirrored.pk:
+                return  # the save corrects the mirrored version
+            correct_version(target, proposed)
+            _strip(kind, validated_data)
+            return
     physical_change = (
         not is_correction and season is not None and proposed.parent_id == base.parent_id
     )
@@ -271,7 +274,8 @@ def guard_geometry_update(
         **({'graphic_position_edit': True} if graphic_position_edit else {}),
         **({'graphic_resize': {'expected_geometry': match, 'placement': placement,
                              'view_season': season.pk if season else None,
-                             **({'automatic': True} if checked_graphic else {})}}
+                             **({'automatic': True} if checked_graphic else {}),
+                             **({'initial_setup': True} if initial_setup else {})}}
            if carry_graphic_resize else {}),
     })
 

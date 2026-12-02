@@ -61,8 +61,9 @@ export function GeometryChangeDialog({ request, onDone }: {
   const action: MeasurementAction = request.measurement_action ?? (
     request.season && request.previous.parent_id === request.proposed.parent_id ? 'physical_change' : 'correction'
   );
+  const initialSetup = Boolean(request.graphic_resize?.initial_setup);
   const [load, setLoad] = useState<{ season: SuggestedSeason | null; automatic: boolean }>(
-    { season: null, automatic: action === 'physical_change' },
+    { season: null, automatic: action === 'physical_change' || initialSetup },
   );
   const laterSeason = load.season;
   const [reviewRequired, setReviewRequired] = useState(action === 'correction');
@@ -121,7 +122,8 @@ export function GeometryChangeDialog({ request, onDone }: {
         message: action === 'physical_change'
           ? t('hierarchy:geometryChange.savedFromSeason', {
             date: date(proposal.effective_from), proposed: facts(proposal.proposed) })
-          : t('hierarchy:geometryChange.savedCorrection'),
+          : initialSetup ? t('fields:graphical.dimensions.saved', { name: request.name })
+            : t('hierarchy:geometryChange.savedCorrection'),
       });
       onDone(season ? 'later_season' : true);
     } catch (error) {

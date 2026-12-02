@@ -269,8 +269,13 @@ class GraphicResizeSerializer(serializers.Serializer):
     placement = BedPlacementSerializer(allow_null=True)
     view_season = serializers.IntegerField(min_value=1, allow_null=True)
     automatic = serializers.BooleanField(required=False)
+    initial_setup = serializers.BooleanField(required=False)
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        if attrs.get('initial_setup') and (
+            attrs['view_season'] is not None or not attrs.get('automatic')
+        ):
+            raise serializers.ValidationError({'initial_setup': 'This is a seasonless setup edit.'})
         if attrs['placement'] and not attrs['expected_geometry'].get('scene_revision'):
             raise serializers.ValidationError({
                 'expected_geometry': 'A handle edit needs its scene revision.',

@@ -976,6 +976,19 @@ def _pinned_siblings(area, pins):
     return [(siblings[pin['id']], pin) for pin in pins]
 
 
+def is_initial_measurement_setup(versions: list[Version]) -> bool:
+    return len(versions) == 1 and versions[0].origin in (
+        Version.ORIGIN_NEW_AREA, Version.ORIGIN_LEGACY_OBSERVATION,
+    )
+
+
+def _check_initial_measurement_setup(project, kind, area_id, versions):
+    if not is_initial_measurement_setup(versions) or area_is_used(project, kind, area_id):
+        raise GeometryChangeConflict(
+            'geometry_edit_stale', 'This area is no longer an unused measurement setup.',
+        )
+
+
 def _build_preview(
     project: Project, request: GeometryChangeRequest, *, lock: bool,
 ) -> GeometryPreview:
@@ -985,6 +998,10 @@ def _build_preview(
         expected = resize['expected_geometry']
         as_of = date.fromisoformat(expected['as_of'])
         check_measurement_match(area, versions, as_of, expected)
+        if resize.get('initial_setup'):
+            if request.action != ACTION_CORRECTION or request.season is not None:
+                raise GeometryChangeConflict('geometry_edit_stale', 'This is not a setup edit.')
+            _check_initial_measurement_setup(project, request.kind, area.pk, versions)
         pins = expected.get('inferred_positions', [])
         if resize['placement'] is not None and any(pin['id'] == area.pk for pin in pins):
             raise GeometryChangeConflict(
@@ -1304,9 +1321,10 @@ def confirm_geometry_change(
             raise GeometryChangeConflict(
                 'geometry_request_changed', 'This request ID belongs to another change.',
             ) from exc
+        resize = request.graphic_resize or {}
         _apply_geometry_batch(
             project, batch, preview, actor_label=actor_label, request_hash=_request_hash(token),
-            graphic=bool(request.graphic_resize and request.graphic_resize.get('automatic')),
+            graphic=bool(resize.get('automatic')), initial_setup=bool(resize.get('initial_setup')),
             placement=_previewed_resize_placement(request),
             pins=_previewed_pins(request),
         )
@@ -1335,7 +1353,7 @@ def _previewed_pins(request: GeometryChangeRequest):
 
 def _apply_geometry_batch(
     project, batch, preview, *, actor_label, request_hash=None, graphic=False, placement=None,
-    pins=(), prior_inverse=None,
+    pins=(), prior_inverse=None, initial_setup=False,
 ):
     request, area = preview.request, preview.area
     graphic_context = {}
@@ -1347,6 +1365,7 @@ def _apply_geometry_batch(
             'location_id': scene.location.pk,
             '_before_logical': current_graphic_history_revision(scene, history_revision),
             '_geometry_season': request.season.pk if request.season else None,
+            **({'_initial_setup': True} if initial_setup else {}),
         }
         if placement is not None:
             graphic_context['_placement_before'] = measurement_placement(area)
@@ -1431,6 +1450,8 @@ def _check_graphic_history(area, context):
 def _checked_measurement_inverse(project, batch, kind, area):
     context = batch.context
     versions = _timeline(kind, area.pk, lock=True)
+    if context.get('_initial_setup'):
+        _check_initial_measurement_setup(project, kind, area.pk, versions)
     version = next((item for item in versions if item.pk == context['version_id']), None)
     expected_revision = context.get('_undo_revision', context['revision_after'])
     if version is None or version.revision != expected_revision:
@@ -1554,8 +1575,10 @@ def redo_graphic_measurement(project: Project, inverse: BatchOperation, *, actor
     effective = date.fromisoformat(context['effective_from'])
     version_id = None
     if action == ACTION_CORRECTION:
-        version = next((item for item in _timeline(kind, area_id, lock=True)
-                        if item.effective_from == effective), None)
+        versions = _timeline(kind, area_id, lock=True)
+        if context.get('_initial_setup'):
+            _check_initial_measurement_setup(project, kind, area_id, versions)
+        version = next((item for item in versions if item.effective_from == effective), None)
         if version is not None:
             version_id = version.pk
     request = GeometryChangeRequest(
@@ -1576,7 +1599,7 @@ def redo_graphic_measurement(project: Project, inverse: BatchOperation, *, actor
     _apply_geometry_batch(
         project, batch, preview, actor_label=actor_label, graphic=True,
         placement=context.get('_placement_after'), pins=context.get('_placements_inferred', []),
-        prior_inverse=inverse,
+        prior_inverse=inverse, initial_setup=bool(context.get('_initial_setup')),
     )
     inverse.reverted_at = timezone.now()
     inverse.save(update_fields=['reverted_at'])

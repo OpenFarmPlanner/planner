@@ -91,6 +91,37 @@ class GeometryChangeTestCase(ProjectApiTestCase):
 
 
 class GraphicMeasurementMatchTest(GeometryChangeTestCase):
+    def test_seasonless_setup_resize_is_reversible_until_it_has_recorded_use(self):
+        url = f'/openfarmplanner/api/beds/{self.bed.pk}/'
+
+        def resize(width):
+            match = self.measurement_match(url)
+            requested = self.client.patch(f'{url}?graphic_measurement=checked', {
+                'width_m': width, 'expected_geometry': match,
+            }, format='json')
+            self.assertEqual(requested.status_code, 409, requested.data)
+            self.assertTrue(requested.data['graphic_resize']['initial_setup'])
+            return self.preview(
+                action='correction', season=None, version_id=requested.data['version_id'],
+                revision=requested.data['revision'], width_m=width,
+                graphic_resize=requested.data['graphic_resize'],
+            )
+
+        applied = self.confirm(resize(1.5))
+        self.assertEqual(applied.status_code, 200, applied.data)
+        inverse = self.undo(applied)
+        self.assertEqual(inverse.status_code, 200, inverse.data)
+        self.assertEqual(self.bed_at(date.today()).width_m, 1)
+        reapplied = self.undo(inverse)
+        self.assertEqual(reapplied.status_code, 200, reapplied.data)
+        self.assertEqual(self.bed_at(date.today()).width_m, 1.5)
+
+        stale = resize(2)
+        self.plan(date.today(), date.today() + timedelta(days=30), '2')
+        self.assertEqual(self.confirm(stale).data['code'], 'geometry_edit_stale')
+        self.assertEqual(self.undo(reapplied).data['code'], 'geometry_edit_stale')
+        self.assertEqual(self.bed_at(date.today()).width_m, 1.5)
+
     def test_graphic_resize_and_typing_replay_between_checked_moves(self):
         self.field.length_m, self.field.width_m = 30, 20
         self.field.save()

@@ -250,6 +250,8 @@ selected season. Tab between the inputs keeps both values in the same edit.
 An invalid value stays editable with an error. When plans or history prevent
 the change, the dialog shows the consequence at that point. Explicit
 measurement correction still has Save/Cancel and its confirmation.
+Without a season, an unused initial setup can be edited directly and reversed
+while it remains unused. Other seasonless changes require explicit review.
 
 Edit areas uses one committed history for area moves and resizes, independent
 of selection. Undo and Redo sit beside Edit areas on wide layouts and inside

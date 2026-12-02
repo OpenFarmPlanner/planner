@@ -1282,6 +1282,7 @@ export interface PreviewedGraphicResize {
   placement: GraphicMeasurementUpdate['layout'] | null;
   view_season: number | null;
   automatic?: boolean;
+  initial_setup?: boolean;
 }
 
 export interface GeometryFactsPayload {
