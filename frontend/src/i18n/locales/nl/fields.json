@@ -165,7 +165,7 @@
     "viewModeDescription": "Navigeer, zoom en bekijk details. Teeltoppervlakken kunnen alleen in de bewerkmodus worden verplaatst of bewerkt.",
     "editModeDescription": "Verplaats oppervlakten of pas hun afmetingen aan.",
     "editModeBanner": "Oppervlaktebewerking actief",
-    "locationEditModeHelp": "Verplaats oppervlakten of pas hun afmetingen aan.",
+    "locationEditModeHelp": "Bewerk hier teeltoppervlakken. Delete controleert of de selectie kan worden verwijderd.",
     "editModeShortcut": "Sneltoets: Alt+E",
     "locationEditModeAction": "Oppervlakten bewerken",
     "locationEditModeExit": "Stoppen met oppervlakten bewerken",

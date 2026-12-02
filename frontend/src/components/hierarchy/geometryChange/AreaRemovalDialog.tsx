@@ -31,9 +31,10 @@ function errorCode(error: unknown): string | null {
  * server decides per area whether it is deleted (unused) or retired from the
  * season (used), and the whole set is confirmed or refused together.
  */
-export function AreaRemovalDialog({ request, onDone }: {
+export function AreaRemovalDialog({ request, onDone, container }: {
   request: AreaRemovalRequest;
   onDone: (receipt: AreaRemovalReceipt | null) => void;
+  container?: () => HTMLElement;
 }) {
   const { t, i18n } = useTranslation(['hierarchy', 'common']);
   const locale = resolveLocaleFromLanguage(i18n.resolvedLanguage ?? i18n.language);
@@ -127,7 +128,7 @@ export function AreaRemovalDialog({ request, onDone }: {
     item => LATER_SEASON_CONFLICTS.has(item.code),
   );
   return (
-    <ConfirmationDialog open title={title} maxWidth="sm" fullWidth disableBackdropClose
+    <ConfirmationDialog open title={title} container={container} maxWidth="sm" fullWidth disableBackdropClose
       messageTypographyProps={{ component: 'div' }}
       message={<Stack spacing={1.5}>
         {busy && !preview && <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>

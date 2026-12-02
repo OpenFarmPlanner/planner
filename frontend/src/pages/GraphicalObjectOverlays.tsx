@@ -138,10 +138,10 @@ interface OverlayProps {
   /** Surface handlers for the shared growing-area actions (#1637); absent ones are omitted. */
   areaActionHandlers?: (object: GraphicalAreaObject) => GrowingAreaActionHandlers;
   editPositionAction?: (object: GraphicalAreaObject) => HierarchyRowAction | undefined;
-
-
-  /** Starts the checked removal of an area (#1637); absent for read-only access. */
+  /** Starts the checked removal of an area in Edit areas. */
   onRemoveArea?: (object: GraphicalAreaObject) => void;
+  onSelectEditArea?: (key: string) => void;
+  selectedEditAreas?: readonly string[];
   /** Multi-selection of areas of one kind: Shift+click or Shift+Enter, or any click while active. */
   areaMultiSelect?: {
     active: boolean;
@@ -162,7 +162,7 @@ interface OverlayProps {
   };
   onFocusObject: (rect: Rect) => void;
   onZoomObject: (rect: Rect) => void;
-  zoomOnly?: boolean;
+  editingAreas?: boolean;
   selectedEditPlant?: string | null;
   hidePreview?: boolean;
   bedTasks: ReturnType<typeof useBedTasks>;
@@ -215,7 +215,8 @@ const objectTargetsSx = {
 
 export function GraphicalObjectOverlays({
   interaction, objects, viewport, stageWidth, stageHeight, root, openDetails, onOpenCrop, onStartCropPlan,
-  areaActionHandlers, editPositionAction, onRemoveArea, areaMultiSelect, canEditPlant, onEditPlant, onRemovePlant, plantMultiSelect, onFocusObject, onZoomObject, zoomOnly, hidePreview = false, bedTasks, plantTasks, cropPreview, cropReference, hoverLayerData, seasonId,
+  areaActionHandlers, editPositionAction, onRemoveArea, onSelectEditArea, selectedEditAreas, areaMultiSelect,
+  canEditPlant, onEditPlant, onRemovePlant, plantMultiSelect, onFocusObject, onZoomObject, editingAreas, hidePreview = false, bedTasks, plantTasks, cropPreview, cropReference, hoverLayerData, seasonId,
   canComplete, showLocationLabel, cropLayout, cropLayoutRect, cropLayoutMenu, onEditCropLayout, onOpenCropLayoutPlan,
   selectedEditPlant,
 }: OverlayProps) {
@@ -228,8 +229,7 @@ export function GraphicalObjectOverlays({
   const selection = !hidePreview && interaction.selection ? objects.get(interaction.selection) : null;
   const hovered = !hidePreview && interaction.hover ? objects.get(interaction.hover.key) : null;
   const menu = interaction.menu;
-  const candidate = menu ? objects.get(menu.key) : null;
-  const menuObject = zoomOnly && candidate?.type === 'location' ? null : candidate;
+  const menuObject = menu ? objects.get(menu.key) : null;
   const [keyboardPlants, setKeyboardPlants] = useState<Record<number, string>>({});
   const plantsByPlan = useMemo(() => {
     const result = new Map<number, GraphicalIndividualPlant[]>();
@@ -358,22 +358,17 @@ export function GraphicalObjectOverlays({
 
     const positionAction = editPositionAction?.(object);
     return growingAreaActions(object.type, {
-      // Edit graphic keeps its menu to zoom and the measurements (#1636).
-      ...(zoomOnly ? {
-        editDimensions: handlers?.editDimensions, correctMeasurements: handlers?.correctMeasurements,
-      } : {
-        openDetails: () => openDetails(object),
-        addPlants: onStartCropPlan ? () => onStartCropPlan(object) : undefined,
-        remove: onRemoveArea ? () => onRemoveArea(object) : undefined,
-        ...handlers,
-      }),
+      openDetails: () => openDetails(object),
+      addPlants: !editingAreas && onStartCropPlan ? () => onStartCropPlan(object) : undefined,
+      remove: onRemoveArea ? () => onRemoveArea(object) : undefined,
+      ...handlers,
       // Zoom first, then the surface's own details such as editing a placed crop layout (#1582).
       extraDetails: [
         ...(object.rect && object.type !== 'location' ? [{
           id: 'zoom', group: 'details' as const, label: t('graphical.zoomToArea'), shortcutHint: '1',
           icon: <ZoomInMapOutlinedIcon fontSize="small" />, onClick: () => zoomToMenuObject(object.rect!),
         }] : []),
-        ...(zoomOnly ? [] : handlers?.extraDetails ?? []),
+        ...(editingAreas ? [] : handlers?.extraDetails ?? []),
         ...(positionAction ? [positionAction] : []),
       ],
     }, t);
@@ -386,15 +381,6 @@ export function GraphicalObjectOverlays({
     event.preventDefault();
     event.stopPropagation();
     onRemovePlant(plant);
-  };
-
-  // Delete (Entf) on the exact focused or selected area starts its checked removal.
-  const removeAreaWithDeleteKey = (event: KeyboardEvent<HTMLElement>, object: GraphicalAreaObject) => {
-    if (event.key !== 'Delete' || event.repeat || !onRemoveArea || zoomOnly) return;
-    if ((event.target as HTMLElement).closest('input, textarea, select, [contenteditable="true"]')) return;
-    event.preventDefault();
-    event.stopPropagation();
-    onRemoveArea(object);
   };
 
   const detailsLabel = t('graphical.objects.viewDetails');
@@ -452,10 +438,10 @@ export function GraphicalObjectOverlays({
   return (
     <>
       <Box sx={objectTargetsSx}>{[...objects.values()].map(object => {
-        if (zoomOnly && (object.type === 'location' || !object.rect)) return null;
         const rect = object.rect ? projectViewportRect(object.rect, viewport) : null;
         const visibleLabel = object.type === 'location' && showLocationLabel;
         const active = selection?.key === object.key || menuObject?.key === object.key || selectedEditPlant === object.key
+          || selectedEditAreas?.includes(object.key)
           || Boolean(object.type === 'plant' && plantMultiSelect?.selected.has(object.key))
           || Boolean(object.type !== 'plant' && areaMultiSelect?.selected.has(object.key));
         const x = visibleLabel ? 12 : Math.max(0, Math.min(stageWidth - 36, rect?.x ?? 12));
@@ -472,11 +458,11 @@ export function GraphicalObjectOverlays({
             tabIndex={object.type === 'plant' && tabKeys.get(object.id) !== object.key ? -1 : undefined}
             aria-label={object.type === 'plant' ? plantTargetLabels.get(object.key)
               : `${t(`hierarchy:details.entityType.${object.type}`)} · ${object.name}`}
-            aria-description={!zoomOnly && object.type === 'bed' ? bedTaskDescription(object.id) : object.type === 'plant'
+            aria-description={!editingAreas && object.type === 'bed' ? bedTaskDescription(object.id) : object.type === 'plant'
               ? [object.phase, plantTaskDescriptions.get(object.id)].filter(Boolean).join(' · ') || undefined : undefined}
             aria-haspopup="menu" aria-keyshortcuts={object.type === 'plant'
               ? 'Shift+F10 ContextMenu ArrowLeft ArrowRight ArrowUp ArrowDown'
-              : onRemoveArea && !zoomOnly ? 'Shift+F10 ContextMenu Delete' : 'Shift+F10 ContextMenu'} aria-pressed={active}
+              : onRemoveArea ? 'Shift+F10 ContextMenu Delete' : 'Shift+F10 ContextMenu'} aria-pressed={Boolean(active)}
             onFocus={() => {
               if (object.type === 'plant') setKeyboardPlants(current => current[object.id] === object.key
                 ? current : { ...current, [object.id]: object.key });
@@ -484,10 +470,6 @@ export function GraphicalObjectOverlays({
                 || rect.x > stageWidth || rect.y > stageHeight) && object.rect) onFocusObject(object.rect);
             }}
             onClick={event => {
-              if (zoomOnly) {
-                if (event.detail === 0) openMenuFromTarget(event.currentTarget, object.key);
-                return;
-              }
               if (event.detail !== 0 && visibleLabel) return;
               if (object.type === 'plant' && plantMultiSelect
                 && (plantMultiSelect.active || isAdditiveClick(event) || plantMultiSelect.selected.size > 0)) {
@@ -499,6 +481,10 @@ export function GraphicalObjectOverlays({
                 areaMultiSelect.toggle(object.key);
                 return;
               }
+              if (editingAreas) {
+                if (event.detail === 0) openMenuFromTarget(event.currentTarget, object.key);
+                return;
+              }
               keyboardPreview.current = event.currentTarget;
               if (selectedKey === object.key) preview.current?.focus({ preventScroll: true });
               interaction.select(object.key);
@@ -508,8 +494,6 @@ export function GraphicalObjectOverlays({
               if (object.type === 'plant') {
                 keyboardPlant(event, object);
                 removeWithDeleteKey(event, object);
-              } else {
-                removeAreaWithDeleteKey(event, object);
               }
             }}
             onPointerDown={event => {
@@ -529,7 +513,9 @@ export function GraphicalObjectOverlays({
               if (visibleLabel && event.buttons) interaction.moved({ x: event.clientX, y: event.clientY });
             }}
             onPointerUp={event => {
-              if (visibleLabel && event.button === 0) interaction.release(object.key, { x: event.clientX, y: event.clientY });
+              if (visibleLabel && event.button === 0) {
+                interaction.release(object.key, { x: event.clientX, y: event.clientY }, false, onSelectEditArea);
+              }
             }}
             onPointerCancel={interaction.cancelPress}
             onContextMenu={event => {
@@ -577,7 +563,6 @@ export function GraphicalObjectOverlays({
         <Paper ref={preview} tabIndex={-1} role="region" aria-labelledby={titleId} data-testid="graphical-object-preview"
           onKeyDown={event => {
             if (selection.type === 'plant') removeWithDeleteKey(event, selection);
-            else if (!cropLayout) removeAreaWithDeleteKey(event, selection);
           }}
           elevation={6} sx={{
             position: 'absolute', zIndex: 3, width: previewWidth, left: beside ? rightOfObject : previewLeft, p: 1.5,
@@ -597,15 +582,7 @@ export function GraphicalObjectOverlays({
                   </IconButton>
                 </AppTooltip>
               )}
-              {selection.type !== 'plant' && !cropLayout && onRemoveArea && !zoomOnly && (
-                <AppTooltip title={t('common:actions.delete')}>
-                  <IconButton size="small" color="error" aria-label={t('common:actions.delete')} aria-keyshortcuts="Delete"
-                    onClick={() => onRemoveArea(selection)} sx={{ width: 36, height: 36 }}>
-                    <DeleteOutlineIcon fontSize="small" />
-                  </IconButton>
-                </AppTooltip>
-              )}
-              {selection.type !== 'plant' && !(zoomOnly && selection.type === 'location') && (
+              {selection.type !== 'plant' && !(editingAreas && selection.type === 'location') && (
                 <AppTooltip title={t('common:actions.moreActions')}>
                   <IconButton size="small" aria-label={t('common:actions.moreActions')} aria-haspopup="menu"
                     aria-expanded={menuObject?.key === selection.key}

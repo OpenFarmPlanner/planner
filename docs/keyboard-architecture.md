@@ -115,6 +115,12 @@ search and shortcut help show the same commands. Arrows pan the camera unless
 an eligible object selection owns them. Input and menu focus keeps its own
 keys, and Calendar retains its separate bindings.
 
+In **Edit areas**, clicking or tapping a location, parcel or bed gives Graphic
+focus. `Delete` starts the same checked removal as the area menu or selection
+toolbar. A compatible group sends the selected IDs together. In Graphic view,
+`Delete` leaves physical areas in place. Plant, layout and task interactions use
+their own targets. `Ctrl`/`⌘`+`D` and checked area undo/redo also require Edit areas.
+
 ## 3. Shortcuts help (`?`)
 
 `?` opens a single dialog (`CommandProvider`'s `helpOpen` state, previously

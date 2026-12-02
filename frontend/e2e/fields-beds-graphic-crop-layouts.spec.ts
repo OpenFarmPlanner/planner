@@ -784,11 +784,9 @@ test('previews a new crop footprint and its margins before creating a plan', asy
   await page.locator(`[data-graphical-object-target="field:${emptyParcel.id}"]`).press('Shift+F10');
   await page.getByRole('menu', { name: 'Freie Parzelle' }).getByRole('menuitem', { name: 'Pflanzen hinzufügen' }).click();
   await chooseCrop();
-  await dialog.getByRole('button', { name: 'Beet hinzufügen' }).click();
-  const bedDraft = page.getByTestId('graphical-area-draft');
-  await expect(bedDraft).toBeVisible();
-  await bedDraft.getByRole('button', { name: 'Abbrechen' }).click();
-  await expect(bedDraft).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: 'Beet hinzufügen' })).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+  await expect(dialog).toHaveCount(0);
 
   const openNewFootprint = async (rows: boolean) => {
     await bedTarget.press('Shift+F10');
@@ -815,7 +813,7 @@ test('previews a new crop footprint and its margins before creating a plan', asy
   await activateCanvasTool(page, 'Vollbild schließen');
 
   const banner = page.getByRole('banner');
-  const sharedControls = ['Liste', 'Grafik', /^Standort hinzufügen/].map(name => banner.getByRole('button', { name }));
+  const sharedControls = ['Liste', 'Grafik'].map(name => banner.getByRole('button', { name }));
   const sharedPositions = () => Promise.all([banner, ...sharedControls].map(control => control.boundingBox()));
   const graphicControls = page.getByTestId('graphical-workspace-controls');
   const editAreas = graphicControls.getByRole('button', { name: 'Flächen bearbeiten', exact: true });

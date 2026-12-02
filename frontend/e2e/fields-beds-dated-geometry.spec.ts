@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { apiRequest, loginWithDeterministicProject, toggleGraphicEdit } from './utils';
+import { apiRequest, canvasInteractionPoint, loginWithDeterministicProject, toggleGraphicEdit } from './utils';
 
 // Checked saves use the selected season, and the List shows each season's own values.
 
@@ -173,8 +173,8 @@ for (const graphic of [false, true]) test(`a protected season keeps its measures
   if (graphic) {
     await page.getByRole('button', { name: 'Grafik', exact: true }).click();
     await toggleGraphicEdit(page);
-    await page.locator(`[data-graphical-object-target="bed:${bed.id}"]`).press('Shift+F10');
-    await page.getByRole('menuitem', { name: 'Abmessungen bearbeiten' }).click();
+    const point = await canvasInteractionPoint(page, `bed-rect-${bed.id}`);
+    await page.mouse.click(point.x, point.y);
   } else {
     await bedCell(page, 'width_m').dblclick();
   }

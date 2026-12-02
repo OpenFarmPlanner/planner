@@ -75,7 +75,9 @@ import {
   segmentedButtonGroupSx,
 } from '../components/buttons/segmentedControlStyles';
 import { getHistoryEntryTitle } from '../pages/cropsHistoryUtils';
-import { GLOBAL_SNACKBAR_EVENT, type GlobalSnackbarDetail } from '../utils/globalSnackbar';
+import {
+  GLOBAL_SNACKBAR_EVENT, GLOBAL_SNACKBAR_REMOVE_ACTION_EVENT, type GlobalSnackbarAction, type GlobalSnackbarDetail,
+} from '../utils/globalSnackbar';
 import { createDemoProjectAndSwitch } from '../projects/demoProjectFlow';
 import { OPEN_CREATE_PROJECT_EVENT } from '../projects/projectCreationFlow';
 import { useGlobalOverlayKeyboardScroll } from '../hooks/useDialogKeyboardScroll';
@@ -325,10 +327,19 @@ function RootLayout() {
       }
       showSnackbar(detail.message, detail.severity ?? 'success', detail.actionLabel, detail.onAction, detail.autoHideDuration);
     };
+    const removeAction = (event: Event): void => {
+      const { detail: action } = event as CustomEvent<GlobalSnackbarAction>;
+      setSnackbar(current => current.open && current.onAction === action
+        ? { ...current, onAction: undefined, actionLabel: undefined } : current);
+    };
 
     window.addEventListener(GLOBAL_SNACKBAR_EVENT, handleGlobalSnackbar);
-    return () => window.removeEventListener(GLOBAL_SNACKBAR_EVENT, handleGlobalSnackbar);
-  }, [showSnackbar]);
+    window.addEventListener(GLOBAL_SNACKBAR_REMOVE_ACTION_EVENT, removeAction);
+    return () => {
+      window.removeEventListener(GLOBAL_SNACKBAR_EVENT, handleGlobalSnackbar);
+      window.removeEventListener(GLOBAL_SNACKBAR_REMOVE_ACTION_EVENT, removeAction);
+    };
+  }, [showSnackbar, setSnackbar]);
 
   const projectHistory = useProjectHistory(showSnackbar);
 
@@ -479,12 +490,14 @@ function RootLayout() {
   );
   // The fields-beds topbar has one "add" action, which adds a location;
   // plots are added from their location's row.
-  const fieldsGlobalAddAction = useMemo(
+  const fieldsGlobalAddSlot = useMemo(
     () => topbarContextActions.find((action) => (
-      action.id === HIERARCHY_CREATE_LOCATION_ACTION_ID && !action.hidden
+      action.id === HIERARCHY_CREATE_LOCATION_ACTION_ID && (!action.hidden || action.reserveSpace)
     )) ?? null,
     [topbarContextActions],
   );
+  const reserveFieldsAddActionSpace = fieldsGlobalAddSlot?.hidden === true;
+  const fieldsGlobalAddAction = reserveFieldsAddActionSpace ? null : fieldsGlobalAddSlot;
   const isFieldsBedsGraphicalViewActive = useMemo(
     () => topbarTitleActions.some((action) => action.id === 'fields-view-mode-graphical' && action.active),
     [topbarTitleActions],
@@ -535,7 +548,8 @@ function RootLayout() {
   const activeMobileTopbarViewActionId = mobileTopbarViewActions.find((action) => action.active)?.id ?? null;
   const showMobileTopbarViewActions = isCompactTopbar
     && (isFieldsBedsPage || isCalendarPage)
-    && (mobileTopbarViewActions.length > 0 || (isFieldsBedsPage && Boolean(mobileFieldsAddLocationAction)));
+    && (mobileTopbarViewActions.length > 0
+      || (isFieldsBedsPage && (Boolean(mobileFieldsAddLocationAction) || reserveFieldsAddActionSpace)));
   const hasVisibleMobileContextActions = useMemo(
     () => [...topbarModeControls, ...topbarOverflowActions].some((action) => !action.hidden),
     [topbarModeControls, topbarOverflowActions],
@@ -759,12 +773,12 @@ function RootLayout() {
     // on this route. The Alt+Shift+N shortcut itself still runs through
     // CommandProvider's own runPrimaryCreateAction independent of this.
     if (location.pathname.startsWith('/app/fields-beds')) {
-      return fieldsGlobalAddAction ? {
-        label: fieldsGlobalAddAction.label,
-        tooltip: `${fieldsGlobalAddAction.label} (Alt+Shift+N)`,
+      return fieldsGlobalAddSlot ? {
+        label: fieldsGlobalAddSlot.label,
+        tooltip: `${fieldsGlobalAddSlot.label} (Alt+Shift+N)`,
         to: '',
-        onClick: fieldsGlobalAddAction.onClick,
-        menuActions: fieldsGlobalAddAction.menuActions,
+        onClick: fieldsGlobalAddAction?.onClick,
+        menuActions: fieldsGlobalAddAction?.menuActions,
       } : null;
     }
     if (activeCreateActions.length > 0) {
@@ -779,7 +793,7 @@ function RootLayout() {
       };
     }
     return null;
-  }, [activeCreateActions, fieldsGlobalAddAction, location.pathname, runPrimaryCreateAction, t]);
+  }, [activeCreateActions, fieldsGlobalAddAction, fieldsGlobalAddSlot, location.pathname, runPrimaryCreateAction, t]);
   const handleTopbarPrimaryAction = useCallback((): void => {
     if (!topbarPrimaryAction) {
       return;
@@ -831,18 +845,20 @@ function RootLayout() {
                 </Button>
               </ButtonGroup>
             ) : (
-              <AppTooltip title={topbarPrimaryAction.tooltip ?? (isPhone ? topbarPrimaryAction.label : '')}
+              <AppTooltip title={reserveFieldsAddActionSpace ? '' : (topbarPrimaryAction.tooltip ?? (isPhone ? topbarPrimaryAction.label : ''))}
                 disableInteractive={isFieldsBedsPage}>
                 {secondaryTopbarAction ? (
-                  // Growing Areas keeps the same location action in List and Graphic.
+                  // Keep the location slot fixed when Graphic view hides the action.
                   <Button
                     size="small"
                     variant="outlined"
                     color="success"
                     onClick={handleTopbarPrimaryAction}
                     aria-label={topbarPrimaryAction.tooltip ?? topbarPrimaryAction.label}
+                    aria-hidden={reserveFieldsAddActionSpace || undefined}
+                    tabIndex={reserveFieldsAddActionSpace ? -1 : undefined}
                     sx={{ textTransform: 'none', whiteSpace: 'nowrap', minWidth: 44, minHeight: 44, px: 0.75, '@container growing-areas-topbar (min-width: 66rem)': { px: 1.25 },
-                      gap: 0.75, flexShrink: 0 }}
+                      gap: 0.75, flexShrink: 0, ...(reserveFieldsAddActionSpace && { visibility: 'hidden' }) }}
                   >
                     <AddIcon fontSize="small" />
                     <Box component="span" aria-hidden sx={{ display: 'none',
@@ -1659,6 +1675,8 @@ function RootLayout() {
                         <AddIcon fontSize="small" />
                       </IconButton>
                     </AppTooltip>
+                  ) : isFieldsBedsPage && reserveFieldsAddActionSpace ? (
+                    <Box aria-hidden sx={{ width: COMPACT_TOPBAR_TOGGLE_SIZE, height: COMPACT_TOPBAR_TOGGLE_SIZE, flexShrink: 0 }} />
                   ) : null}
                 </Box>
               ) : null}

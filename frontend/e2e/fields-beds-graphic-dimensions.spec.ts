@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { apiRequest, loginWithDeterministicProject } from './utils';
+import { apiRequest, loginWithDeterministicProject, toggleGraphicEdit } from './utils';
 
 // Graphic edits the length and width of a location, parcel or bed with a live
 // preview and one explicit save; a used area goes through the season
@@ -17,6 +17,7 @@ async function openGraphic(page: Page, locationId: number) {
   await page.getByRole('option', { name: LOCATION, exact: true }).click();
   await layouts;
   await page.waitForLoadState('networkidle');
+  await toggleGraphicEdit(page);
 }
 
 const canvasRect = (page: Page, testId: string) => page.evaluate(id => {
@@ -28,6 +29,8 @@ const canvasRect = (page: Page, testId: string) => page.evaluate(id => {
 }, testId);
 
 async function openDimensions(page: Page, key: string, menuName: string) {
+  const edit = page.getByRole('button', { name: 'Flächen bearbeiten', exact: true });
+  if (await edit.getAttribute('aria-pressed') !== 'true') await toggleGraphicEdit(page);
   await page.locator(`[data-graphical-object-target="${key}"]`).press('Shift+F10');
   await page.getByRole('menu', { name: menuName }).getByRole('menuitem', { name: 'Abmessungen bearbeiten' }).click();
   const panel = page.getByRole('region', { name: `Abmessungen von „${menuName}“` });
@@ -49,6 +52,7 @@ test('edits the dimensions of a parcel and a site with a live preview', async ({
   if (await graphic.getAttribute('aria-pressed') !== 'true') await graphic.click();
   await secondTab.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
   await secondTab.getByRole('option', { name: LOCATION, exact: true }).click();
+  await toggleGraphicEdit(secondTab);
   await openDimensions(secondTab, `field:${field.id}`, 'Bestandsparzelle');
   const stalePanel = secondTab.getByRole('region', { name: 'Abmessungen von „Bestandsparzelle“' });
   await stalePanel.getByRole('textbox', { name: 'Breite (m)' }).fill('10,2');
@@ -242,6 +246,7 @@ test('undoes and redoes typed measurements as one step each (#1780)', async ({ p
   const undo = panel.getByRole('button', { name: 'Rückgängig' });
   const list = page.getByRole('button', { name: 'Liste', exact: true });
   const graphic = page.getByRole('button', { name: 'Grafik', exact: true });
+  const edit = page.getByRole('button', { name: 'Flächen bearbeiten', exact: true });
   const discard = page.getByRole('dialog', { name: 'Änderungen verwerfen?' });
   await expect(undo).toHaveCount(0);
 
@@ -253,6 +258,11 @@ test('undoes and redoes typed measurements as one step each (#1780)', async ({ p
   await openDimensions(page, `field:${field.id}`, 'Rückgängigparzelle');
 
   await length.fill('17,5');
+  await edit.click();
+  await expect(discard).toBeVisible();
+  await discard.getByRole('button', { name: 'Weiter bearbeiten' }).click();
+  await expect(edit).toHaveAttribute('aria-pressed', 'true');
+  await expect(length).toHaveValue('17,5');
   await list.click();
   await expect(discard.getByRole('button', { name: 'Weiter bearbeiten' })).toBeFocused();
   await discard.getByRole('button', { name: 'Weiter bearbeiten' }).press('Enter');

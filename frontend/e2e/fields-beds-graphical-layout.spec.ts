@@ -1202,13 +1202,14 @@ test('keeps the shared header in one row and Graphic controls above the canvas',
     const display = graphicDisplayButton(page);
     const canvas = page.locator('.konvajs-content');
     const topbarPositions = () => Promise.all([
-      banner, banner.getByRole('heading', { level: 1 }), list, graphic, addLocation,
+      banner, list, graphic,
       banner.getByRole('button', { name: 'Aktive Saison wechseln', exact: true }),
       ...(viewport.width >= 600 ? [banner.getByRole('button', { name: 'Aktives Projekt wechseln', exact: true })] : []),
       banner.getByRole('button', { name: /^(Benachrichtigungen|Mehr)$/ }).first(),
     ].map(control => control.boundingBox()));
 
     await expect(toolbar).toBeVisible();
+    await expect(addLocation).toHaveCount(0);
     await expect(banner.getByTestId('graphical-workspace-controls')).toHaveCount(0);
     await expect(banner.getByTestId('topbar-workspace-row')).toHaveCount(0);
     await expect(page.getByRole('main').getByTestId('graphical-workspace-controls')).toBeVisible();
@@ -1263,7 +1264,7 @@ test('keeps the shared header in one row and Graphic controls above the canvas',
       const before = await Promise.all(survivors.map(control => control.boundingBox()));
       if (viewport.width === 1440) {
         await edit.hover();
-        await expect(page.getByRole('tooltip')).toContainText('Verschiebe Flächen oder ändere ihre Abmessungen.');
+        await expect(page.getByRole('tooltip')).toContainText('Entf prüft das Entfernen der Auswahl.');
         await edit.press('Enter');
       } else {
         await edit.press('Enter');
@@ -1271,6 +1272,7 @@ test('keeps the shared header in one row and Graphic controls above the canvas',
       await expect(edit).toHaveAttribute('aria-pressed', 'true');
       await expect(edit).toHaveClass(/MuiButton-contained\b/);
       await expect(edit).toHaveClass(/MuiButton-colorSuccess\b/);
+      await expect(addLocation).toBeVisible();
       await expect(plants).toHaveCount(0);
       await expect(date).toHaveCount(0);
       await expect.poll(() => Promise.all(survivors.map(control => control.boundingBox()))).toEqual(before);
@@ -1285,6 +1287,7 @@ test('keeps the shared header in one row and Graphic controls above the canvas',
       await page.screenshot({ path: testInfo.outputPath(`workspace-edit-${viewport.width}.png`), animations: 'disabled' });
       await edit.press('Enter');
       await expect(edit).toHaveAttribute('aria-pressed', 'false');
+      await expect(addLocation).toHaveCount(0);
       await expect(plants).toBeVisible();
 
     }
@@ -1307,9 +1310,12 @@ test('keeps the shared header in one row and Graphic controls above the canvas',
     await expect(canvas).toHaveCount(1);
     await expect.poll(topbarPositions).toEqual(topbar);
     if ([1440, 320].includes(viewport.width)) {
+      await expect(addLocation).toHaveCount(0);
+      await edit.press('Enter');
       await addLocation.press('Enter');
       await expect(page.getByRole('dialog', { name: 'Weiteren Standort hinzufügen', exact: true })).toBeVisible();
       await page.keyboard.press('Escape');
+      await edit.press('Enter');
     }
   }
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -2104,7 +2110,7 @@ test('shows the location selector only while there is a choice of locations', as
   const addLocation = page.getByRole('button', { name: /^Standort hinzufügen(?: \(|$)/ });
   await expect(selector).toHaveCount(0);
   await expect(workspace.getByText(location.name, { exact: false })).toHaveCount(0);
-  await expect(addLocation).toBeVisible();
+  await expect(addLocation).toHaveCount(0);
   await expect(page.getByText(/Dieser Standort hat noch keine Parzellen/)).toHaveCount(1);
   await expect(page.getByRole('heading', { name: 'Parzelle fehlt', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: `Standort · ${location.name}`, exact: true }).click();
@@ -2116,6 +2122,7 @@ test('shows the location selector only while there is a choice of locations', as
   await page.getByRole('button', { name: 'Zurück zur Grafik', exact: true }).click();
   await expect(selector).toHaveCount(0);
 
+  await toggleGraphicEdit(page);
   await addLocation.click();
   const dialog = page.getByRole('dialog', { name: 'Weiteren Standort hinzufügen', exact: true });
   await dialog.getByRole('textbox', { name: 'Name des Standorts', exact: true }).fill('Zweiter Hof');
@@ -2126,7 +2133,7 @@ test('shows the location selector only while there is a choice of locations', as
   await selectLocation(page, 'Zweiter Hof');
   await selectLocation(page, location.name);
   await selectLocation(page, 'Zweiter Hof');
-  await expect(addLocation).toBeVisible();
+  await expect(addLocation).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Liste', exact: true }).click();
   const addedRow = page.locator(`[role="row"][data-id="location-${addedId}"]`);
@@ -2139,7 +2146,7 @@ test('shows the location selector only while there is a choice of locations', as
   await page.getByRole('button', { name: 'Grafik', exact: true }).click();
   await expect(page.getByRole('region', { name: `Standort: ${location.name}`, exact: true })).toBeVisible();
   await expect(selector).toHaveCount(0);
-  await expect(addLocation).toBeVisible();
+  await expect(addLocation).toHaveCount(0);
 });
 
 test('projects demo crops by date, preserves real task urgency and remembers the display mode', async ({ page, request }, testInfo) => {
@@ -2339,7 +2346,7 @@ test('keeps the Graphic workspace toolbar compact and focused on the current mod
   const date = page.getByTestId('graphical-crop-date');
   await expect(date).toBeVisible();
   const addLocation = page.getByRole('button', { name: /^Standort hinzufügen/ });
-  await expect(addLocation).toHaveClass(/MuiButton-outlined/);
+  await expect(addLocation).toHaveCount(0);
   const edit = page.getByRole('button', { name: 'Flächen bearbeiten', exact: true });
   await date.click();
   const dateDialog = page.getByRole('dialog', { name: 'Stichtag für Kulturen' });
@@ -2364,12 +2371,14 @@ test('keeps the Graphic workspace toolbar compact and focused on the current mod
   await expect(date).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Flächen bearbeiten' })).toHaveAttribute('aria-pressed', 'true');
   await expect(addLocation).toBeVisible();
+  await expect(addLocation).toHaveClass(/MuiButton-outlined/);
   await page.getByRole('button', { name: 'Flächen bearbeiten' }).click();
   await expect(plants).toBeVisible();
   await expect(date).toBeVisible();
 
   // On a smaller desktop Add location is icon-only and keeps its name.
   await page.setViewportSize({ width: 1024, height: 900 });
+  await edit.click();
   await expect(addLocation).toBeVisible();
   await expect.poll(async () => (await addLocation.boundingBox())?.width ?? 0).toBeLessThan(60);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1024);
@@ -2382,13 +2391,16 @@ test('keeps the Graphic workspace toolbar compact and focused on the current mod
   await expect(graphicWorkspaceToolbar(page).getByRole('button', { name: 'Modifier les surfaces', exact: true })).toBeVisible();
   await expect(graphicWorkspaceToolbar(page).getByRole('button', { name: 'Ajouter des plants', exact: true })).toBeVisible();
   const header = await banner.boundingBox();
-  const addPosition = await frenchAdd.boundingBox();
+  await expect(frenchAdd).toHaveCount(0);
   await banner.getByRole('button', { name: 'Liste', exact: true }).click();
   await expect(graphicWorkspaceToolbar(page)).toHaveCount(0);
   await expect.poll(() => banner.boundingBox()).toEqual(header);
-  await expect.poll(() => frenchAdd.boundingBox()).toEqual(addPosition);
+  const addPosition = await frenchAdd.boundingBox();
+  expect(addPosition).not.toBeNull();
   await graphic.click();
   await expect(graphicWorkspaceToolbar(page).getByRole('button', { name: 'Paramètres du graphique', exact: true })).toBeVisible();
+  await expect(frenchAdd).toHaveCount(0);
+  await graphicWorkspaceToolbar(page).getByRole('button', { name: 'Modifier les surfaces', exact: true }).click();
   await expect.poll(() => frenchAdd.boundingBox()).toEqual(addPosition);
 
 });

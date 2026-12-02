@@ -170,7 +170,7 @@
     "viewModeDescription": "Navegar, ampliar e consultar detalhes. As parcelas e os canteiros apenas podem ser movidos ou editados no modo de edição.",
     "editModeDescription": "Move áreas ou altera as suas dimensões.",
     "editModeBanner": "Edição de áreas ativa",
-    "locationEditModeHelp": "Move áreas ou altera as suas dimensões.",
+    "locationEditModeHelp": "Edita aqui as áreas de cultivo. Delete verifica se a seleção pode ser removida.",
     "editModeShortcut": "Atalho: Alt+E",
     "locationEditModeAction": "Editar áreas",
     "locationEditModeExit": "Terminar a edição das áreas",

@@ -36,6 +36,7 @@ interface DuplicateFieldDialogProps {
   sourceBeds: readonly Bed[];
   /** All fields of the project, for the per-location name check. */
   fields: readonly Field[];
+  container?: () => HTMLElement;
   onClose: () => void;
   onDuplicate: (payload: FieldDuplicatePayload) => Promise<void>;
 }
@@ -60,6 +61,7 @@ export function DuplicateFieldDialog({
   source,
   sourceBeds,
   fields,
+  container,
   onClose,
   onDuplicate,
 }: DuplicateFieldDialogProps): ReactElement {
@@ -162,6 +164,7 @@ export function DuplicateFieldDialog({
 
   return (
     <Dialog
+      container={container}
       open={open}
       onClose={handleClose}
       fullWidth

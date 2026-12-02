@@ -1,8 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { activateCanvasTool, apiRequest, canvasInteractionPoint, loginWithDeterministicProject, toggleGraphicEdit } from './utils';
 
-// Graphic's parcel and bed menus offer the List's actions from one shared
-// definition (#1637); creation keeps the user in Graphic.
+// Graphic uses the shared area actions, with physical changes in Edit areas.
 
 test.use({ serviceWorkers: 'block' });
 
@@ -35,6 +34,15 @@ test('parcel and bed menus share the List actions and create beds without leavin
   await openGraphic(page, location.id);
 
   const parcelTarget = page.locator(`[data-graphical-object-target="field:${field.id}"]`);
+  const addLocation = page.getByRole('banner').getByRole('button', { name: /^Standort hinzufügen/ });
+  await expect(addLocation).toHaveCount(0);
+  await parcelTarget.press('Shift+F10');
+  const viewMenu = await menuLabels(page, PARCEL);
+  expect(viewMenu).toEqual(expect.arrayContaining(['Parzellendetails', 'Auf Auswahl zoomen1']));
+  expect(viewMenu.join(' ')).not.toMatch(/Abmessungen|korrigieren|Beete anlegen|Beet hinzufügen|zeichnen|duplizieren|Entfernen/);
+  await page.keyboard.press('Escape');
+  await toggleGraphicEdit(page);
+  await expect(addLocation).toBeVisible();
   await parcelTarget.press('Shift+F10');
   const parcelMenu = await menuLabels(page, PARCEL);
   expect(parcelMenu[0]).toBe('Parzellendetails');
@@ -93,13 +101,54 @@ test('removes an unused bed with Delete and removes a late-observed bed from the
   await openGraphic(page, location.id);
 
   const unusedTarget = page.locator(`[data-graphical-object-target="bed:${unused.id}"]`);
-  await unusedTarget.press('Delete');
+  const selectUnused = async () => {
+    const point = await canvasInteractionPoint(page, `bed-rect-${unused.id}`);
+    await page.mouse.click(point.x, point.y);
+  };
   const removal = page.getByRole('dialog', { name: '„Leeres Beet“ entfernen?' });
+  await selectUnused();
+  const preview = page.getByTestId('graphical-object-preview');
+  await expect(preview).toHaveAccessibleName('Leeres Beet');
+  await expect(preview.getByRole('button', { name: 'Löschen', exact: true })).toHaveCount(0);
+  const writes: string[] = [];
+  page.on('request', item => {
+    const path = new URL(item.url()).pathname;
+    if (path.startsWith('/api/') && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(item.method())) writes.push(path);
+  });
+  await page.keyboard.press('Delete');
+  await page.keyboard.press('ControlOrMeta+d');
+  await expect(removal).toHaveCount(0);
+  await expect(unusedTarget).toHaveCount(1);
+  expect(writes).toEqual([]);
+
+  await toggleGraphicEdit(page);
+  await selectUnused();
+  const dimensions = page.getByRole('region', { name: 'Abmessungen von „Leeres Beet“' });
+  await expect(dimensions).toBeVisible();
+  const length = dimensions.getByRole('textbox', { name: 'Länge (m)' });
+  await length.press('Home');
+  await length.press('Delete');
+  await expect(length).toHaveValue('');
+  await expect(removal).toHaveCount(0);
+  await length.press('Escape');
+  await expect(length).toHaveValue('5');
+  await selectUnused();
+  await page.getByRole('region', { name: `Standort: ${LOCATION}`, exact: true }).evaluate(element => {
+    element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', repeat: true, bubbles: true }));
+  });
+  await page.keyboard.press('Shift+Delete');
+  await expect(removal).toHaveCount(0);
+  await page.keyboard.press('Delete');
+  await expect(removal).toContainText('wird gelöscht');
+  await removal.getByRole('button', { name: 'Abbrechen' }).click();
+  await expect(removal).toBeHidden();
+  expect(await apiRequest(page, 'GET', `/beds/${unused.id}/`)).toMatchObject({ id: unused.id });
+  await dimensions.getByRole('button', { name: 'Löschen', exact: true }).click();
   await expect(removal).toContainText('wird gelöscht');
   await removal.getByRole('button', { name: 'Entfernen', exact: true }).click();
   await expect(removal).toBeHidden();
   await expect(unusedTarget).toHaveCount(0);
-  await page.getByRole('button', { name: 'Rückgängig' }).click();
+  await page.getByRole('alert').getByRole('button', { name: 'Rückgängig', exact: true }).click();
   await expect(page.getByText('Entfernen rückgängig gemacht.')).toBeVisible();
   await expect(unusedTarget).toHaveCount(1);
 
@@ -113,6 +162,34 @@ test('removes an unused bed with Delete and removes a late-observed bed from the
   await expect(page.getByText(`„Genutztes Beet“ ab Saison ${year} entfernt.`)).toBeVisible();
   const saved = await apiRequest<{ id: number }>(page, 'GET', `/beds/${used.id}/`);
   expect(saved.id).toBe(used.id);
+});
+
+test('Delete uses the parcel or site picked on the rotated canvas', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphic-exact-area-delete', { loginAsAdmin: true });
+  const site = await apiRequest<{ id: number }>(page, 'POST', '/locations/', {
+    name: LOCATION, length_m: 36, width_m: 30,
+  });
+  const parcel = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    name: PARCEL, location: site.id, length_m: 12, width_m: 8,
+  });
+  await openGraphic(page, site.id);
+  await toggleGraphicEdit(page);
+  await activateCanvasTool(page, 'Ansicht um 90° nach rechts drehen');
+  await activateCanvasTool(page, 'Vollbild öffnen');
+  await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
+  for (const [testId, name] of [[`field-rect-${parcel.id}`, PARCEL], [`location-boundary-${site.id}`, LOCATION]]) {
+    const point = await canvasInteractionPoint(page, testId);
+    await page.mouse.click(point.x, point.y);
+    await expect(page.getByTestId('graphical-area-dimensions').getByRole('heading')).toHaveText(name);
+    await page.keyboard.press('Delete');
+    const dialog = page.getByRole('dialog', { name: `„${name}“ entfernen?` });
+    await expect(dialog).toBeVisible();
+    expect(await dialog.evaluate(element => document.fullscreenElement?.contains(element))).toBe(true);
+    await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+    await expect(dialog).toBeHidden();
+  }
+  expect(await apiRequest(page, 'GET', `/fields/${parcel.id}/`)).toMatchObject({ location: site.id });
 });
 
 test('selects beds of one kind with Shift and removes them together with one Undo', async ({ page, request }) => {
@@ -129,17 +206,19 @@ test('selects beds of one kind with Shift and removes them together with one Und
     }));
   }
   await openGraphic(page, location.id);
+  await toggleGraphicEdit(page);
   const target = (id: number, kind = 'bed') => page.locator(`[data-graphical-object-target="${kind}:${id}"]`);
   await target(beds[0].id).press('Shift+Enter');
   await target(beds[1].id).press('Shift+Enter');
   // A parcel would make the batch ambiguous; it is not added.
   await target(field.id, 'field').press('Shift+Enter');
-  const bar = page.getByTestId('graphical-area-selection');
-  await expect(bar.getByRole('status')).toHaveText('2 Anbauflächen ausgewählt');
+  const bar = page.getByTestId('graphical-move-selection');
+  await expect(bar.getByRole('heading')).toHaveText('2 Beete verschieben');
   await expect(target(beds[0].id)).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('graphical-object-preview')).toHaveCount(0);
 
-  await bar.getByRole('button', { name: 'Flächen entfernen' }).click();
+  await expect(bar.getByRole('button', { name: 'Flächen entfernen' })).toBeVisible();
+  await page.keyboard.press('Delete');
   const removal = page.getByRole('dialog', { name: '2 Anbauflächen entfernen?' });
   await expect(removal.getByRole('listitem')).toHaveCount(2);
   await removal.getByRole('button', { name: 'Entfernen', exact: true }).click();
@@ -150,7 +229,7 @@ test('selects beds of one kind with Shift and removes them together with one Und
   await expect(target(beds[2].id)).toHaveCount(1);
   await expect(bar).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Rückgängig' }).click();
+  await page.getByRole('alert').getByRole('button', { name: 'Rückgängig', exact: true }).click();
   await expect(target(beds[0].id)).toHaveCount(1);
   await expect(target(beds[1].id)).toHaveCount(1);
 });
@@ -169,16 +248,26 @@ test('undoes a saved removal with Ctrl+Z through the checked revert, and only on
     name: 'Bleibendes Beet', field: field.id, length_m: 5, width_m: 1.2,
   });
   await openGraphic(page, location.id);
+  await toggleGraphicEdit(page);
   const target = (id: number) => page.locator(`[data-graphical-object-target="bed:${id}"]`);
   await target(removed.id).press('Delete');
   const dialog = page.getByRole('dialog', { name: '„Kurzes Beet“ entfernen?' });
   await dialog.getByRole('button', { name: 'Entfernen', exact: true }).click();
   await expect(target(removed.id)).toHaveCount(0);
-  const snackbarUndo = page.getByRole('button', { name: 'Rückgängig' });
+  const snackbarUndo = page.getByRole('alert').getByRole('button', { name: 'Rückgängig', exact: true });
   await expect(snackbarUndo).toBeVisible();
 
   const reverts: string[] = [];
   page.on('request', item => { if (item.url().includes('/history/batch/')) reverts.push(item.url()); });
+  await target(kept.id).focus();
+  await page.keyboard.press('Alt+e');
+  await expect(page.getByRole('button', { name: 'Flächen bearbeiten', exact: true })).toHaveAttribute('aria-pressed', 'false');
+  await expect(snackbarUndo).toHaveCount(0);
+  await expect(page.getByText('„Kurzes Beet“ entfernt.')).toBeVisible();
+  await target(kept.id).focus();
+  await page.keyboard.press('ControlOrMeta+Z');
+  expect(reverts).toHaveLength(0);
+  await toggleGraphicEdit(page);
   await target(kept.id).focus();
   await page.keyboard.press('ControlOrMeta+Z');
   await expect(page.getByText('Gespeicherte Änderung rückgängig gemacht.')).toBeVisible();
@@ -253,6 +342,7 @@ test('duplicates the selected beds with Ctrl+D in one batch and selects the copi
     }));
   }
   await openGraphic(page, location.id);
+  await toggleGraphicEdit(page);
   const target = (id: number) => page.locator(`[data-graphical-object-target="bed:${id}"]`);
   const bar = page.getByTestId('graphical-area-selection');
   const ctrlClick = async (id: number) => {
@@ -263,11 +353,10 @@ test('duplicates the selected beds with Ctrl+D in one batch and selects the copi
   };
   await ctrlClick(beds[0].id);
   await ctrlClick(beds[1].id);
-  await expect(bar.getByRole('status')).toHaveText('2 Anbauflächen ausgewählt');
+  await expect(page.getByTestId('graphical-move-selection').getByRole('heading')).toHaveText('2 Beete verschieben');
 
   const batch = page.waitForResponse(response => response.url().endsWith('/beds/bulk-create/')
     && response.request().method() === 'POST');
-  await target(beds[0].id).focus();
   await page.keyboard.press('ControlOrMeta+D');
   const sent = (await batch).request().postDataJSON() as {
     field: number; beds: { name: string; light_condition: string | null }[];
@@ -284,9 +373,9 @@ test('duplicates the selected beds with Ctrl+D in one batch and selects the copi
   // One selected bed is duplicated in place, as from its menu.
   await page.keyboard.press('Escape');
   await expect(bar).toHaveCount(0);
-  await target(beds[2].id).press('Enter');
-  await expect(page.getByTestId('graphical-object-preview')).toBeVisible();
-  await target(beds[2].id).focus();
+  const point = await canvasInteractionPoint(page, `bed-rect-${beds[2].id}`);
+  await page.mouse.click(point.x, point.y);
+  await expect(page.getByTestId('graphical-area-dimensions').getByRole('heading')).toHaveText('Beet Süd');
   await page.keyboard.press('ControlOrMeta+D');
   await expect(page.getByText('„Beet Süd 2“ angelegt und auf einem freien Platz angeordnet.')).toBeVisible();
 });
@@ -785,6 +874,15 @@ test.describe('numeric position and group movement on touch', () => {
     expect(after[0].y - before[0].y).toBeCloseTo(after[1].y - before[1].y, 4);
     await activateCanvasTool(page, 'Rückgängig', 'touch');
     await expect.poll(drawn).toEqual(before);
+    await page.keyboard.press('Escape');
+    await tap(beds[0].id);
+    await expect(page.getByTestId('graphical-area-dimensions').getByRole('heading')).toHaveText('Beet Nord');
+    await page.keyboard.press('Delete');
+    const removal = page.getByRole('dialog', { name: '„Beet Nord“ entfernen?' });
+    await expect(removal).toBeVisible();
+    expect(await removal.evaluate(element => document.fullscreenElement?.contains(element))).toBe(true);
+    await removal.getByRole('button', { name: 'Abbrechen' }).tap();
+    await expect(removal).toBeHidden();
   });
 });
 
@@ -843,8 +941,8 @@ test('duplicates a bed and a parcel from Graphic and places the copies beside th
     name: 'Vorlagebeet', field: field.id, length_m: 5, width_m: 1.2, light_condition: 'partial_shade',
   });
   await openGraphic(page, location.id);
+  await toggleGraphicEdit(page);
   const url = page.url();
-  const box = async (key: string) => (await page.locator(`[data-graphical-object-target="${key}"]`).boundingBox())!;
   const overlaps = (a: { x: number; y: number; width: number; height: number }, b: typeof a) =>
     a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
@@ -856,8 +954,8 @@ test('duplicates a bed and a parcel from Graphic and places the copies beside th
   );
   const copy = beds.results.find(item => item.name === 'Vorlagebeet 2')!;
   expect(copy).toMatchObject({ length_m: 5, light_condition: 'partial_shade' });
-  await expect(page.getByTestId('graphical-object-preview')).toHaveAccessibleName('Vorlagebeet 2');
-  expect(overlaps(await box(`bed:${copy.id}`), await box(`bed:${bed.id}`))).toBe(false);
+  await expect(page.getByTestId('graphical-area-dimensions').getByRole('heading')).toHaveText('Vorlagebeet 2');
+  expect(overlaps(await screenRect(page, `bed-rect-${copy.id}`, true), await screenRect(page, `bed-rect-${bed.id}`, true))).toBe(false);
 
   await page.keyboard.press('Escape');
   await page.locator(`[data-graphical-object-target="field:${field.id}"]`).press('Shift+F10');
@@ -867,7 +965,7 @@ test('duplicates a bed and a parcel from Graphic and places the copies beside th
   await expect(dialog).toBeHidden();
   const fields = await apiRequest<{ results: Array<{ id: number; name: string; location: number }> }>(page, 'GET', '/fields/');
   const parcelCopy = fields.results.find(item => item.location === location.id && item.id !== field.id)!;
-  await expect(page.getByTestId('graphical-object-preview')).toHaveAccessibleName(parcelCopy.name);
-  expect(overlaps(await box(`field:${parcelCopy.id}`), await box(`field:${field.id}`))).toBe(false);
+  await expect(page.getByTestId('graphical-area-dimensions').getByRole('heading')).toHaveText(parcelCopy.name);
+  expect(overlaps(await screenRect(page, `field-rect-${parcelCopy.id}`, true), await screenRect(page, `field-rect-${field.id}`, true))).toBe(false);
   expect(page.url()).toBe(url);
 });

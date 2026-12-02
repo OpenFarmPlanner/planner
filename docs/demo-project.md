@@ -37,13 +37,13 @@ through a regular admin `ProjectMembership`.
 
 ### Graphical workspace walkthrough
 
-Open Growing areas → Graphic in a personal or guest demo. The topbar location
+Open Growing areas → Graphic in a personal or guest demo. The location
 selector exposes the same three locations as the list hierarchy: Acker am Bach,
 Hofgarten and Pachtacker Lindenhof (translated in localized demos). One location
 fills the available canvas. Select another, zoom/pan/rotate, then switch between
 List and Graphic: the selected location and its camera stay intact. Edit areas
-in the same topbar applies to the selected location only; Add location remains
-available through the existing add action/menu. Fullscreen stays optional.
+in the Graphic toolbar applies to the selected location. Add location is
+available from the topbar in List and in Edit areas. Fullscreen stays optional.
 Use the Graphic display dropdown in Pachtacker Lindenhof to compare all four
 modes. Crops shows phase colors. Tasks and Crops & tasks use the most urgent
 open task to color each bed. Crops & tasks also shows the crop and its phase
@@ -518,3 +518,12 @@ Stop the old application, upgrade the same local database through migration
 `0186`, and reopen Graphic. Compare the saved geometry first, then move the
 objects in their usual editing modes. Check relative child positions after
 moving the parcel, then undo, redo and reload.
+
+For the Edit areas check, use a measured bed in the same local project.
+Click the bed in Graphic view and press **Entf**. The bed stays in place. In
+**Flächen bearbeiten**, click it again and press **Entf** to open the checked
+removal. Cancel, then compare the result with **Entfernen** in the context
+menu. Repeat with two compatible selected beds, and verify that the dialog
+lists those beds. Select an input and use Entf to edit its text. Add location
+appears in List and in Edit areas. Planting plans and task actions stay
+available in Graphic view.

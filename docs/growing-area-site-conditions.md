@@ -129,7 +129,8 @@ logic stays separate: `components/hierarchy/utils/growingAreaSearch.ts` here,
 
 ## Graphic workspace toolbar
 
-List, Graphic and Add location stay in the shared topbar. The Graphic workspace
+List and Graphic stay in the shared topbar. Add location appears there in List
+and in Edit areas. The Graphic workspace
 toolbar groups the location selector, **Edit areas** and **Add plants** on its
 left. The reference date and Graphic settings sit on the right. When the date
 is irrelevant, the editing controls and settings stay in place. A project with
