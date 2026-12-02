@@ -2804,8 +2804,9 @@ export default function GraphicalFields({
     if ("touches" in event.evt && event.evt.touches.length > 1) {
       return false;
     }
-    const cropPlanId = (target as Konva.Node).getAttr('data-crop-layout-plan');
-    if (layoutMoveSelection?.items.some(item => item.id === cropPlanId)) return false;
+    if (target !== stage && layoutMoveSelection?.items.some(
+      item => item.id === (target as Konva.Node).getAttr('data-crop-layout-plan'),
+    )) return false;
     return true;
   };
 

@@ -7,7 +7,14 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
-from farm.models import BatchOperation, Bed, PlantingPlan, ProjectMembership, Season
+from farm.models import (
+    BatchOperation,
+    Bed,
+    GrowingAreaGeometryVersion,
+    PlantingPlan,
+    ProjectMembership,
+    Season,
+)
 from farm.planning.crop_layout_moves import move_crop_layouts
 
 from .api_base import ProjectApiTestCase
@@ -203,3 +210,37 @@ class CropLayoutMovesTest(ProjectApiTestCase):
             self.revert(moved.data['batch_id']).data['code'], 'graphic_position_locked',
         )
         self.assertEqual(self.snapshots(), confirmed)
+
+    def test_move_and_inverses_use_the_selected_seasons_bed_dimensions(self):
+        self.season.start_date += timedelta(days=210)
+        self.season.end_date += timedelta(days=210)
+        self.season.save(update_fields=['start_date', 'end_date'])
+        for plan in self.members:
+            plan.planting_date = self.season.start_date
+            plan.save()
+        version = GrowingAreaGeometryVersion.objects.create(
+            project=self.project, bed=self.bed, parent_field=self.field,
+            effective_from=self.season.start_date, length_m=8, width_m=6,
+            confirmed_area_sqm=Decimal(48),
+            measurement_basis=GrowingAreaGeometryVersion.BASIS_DIMENSIONS,
+            origin=GrowingAreaGeometryVersion.ORIGIN_PHYSICAL_CHANGE,
+        )
+        self.bed.refresh_from_db()
+        self.assertEqual(self.bed.width_m, 4)
+        moved = self.move(dx=4.25, dy=0)
+        self.assertEqual(moved.status_code, 200, moved.data)
+        self.assertEqual([row['layout']['x_m'] for row in self.snapshots()], [4.25, 4.25])
+        undone = self.revert(moved.data['batch_id'])
+        self.assertEqual(undone.status_code, 200, undone.data)
+        self.assertEqual([row['layout']['x_m'] for row in self.snapshots()], [0, 0])
+        redone = self.revert(undone.data['batch_id'])
+        self.assertEqual(redone.status_code, 200, redone.data)
+        undone = self.revert(redone.data['batch_id'])
+        self.assertEqual(undone.status_code, 200, undone.data)
+        version.width_m = 4
+        version.confirmed_area_sqm = Decimal(32)
+        version.save(update_fields=['width_m', 'confirmed_area_sqm'])
+        rejected = self.revert(undone.data['batch_id'])
+        self.assertEqual(rejected.status_code, 409, rejected.data)
+        self.assertEqual(rejected.data['code'], 'crop_layout_undo_changed')
+        self.assertEqual([row['layout']['x_m'] for row in self.snapshots()], [0, 0])

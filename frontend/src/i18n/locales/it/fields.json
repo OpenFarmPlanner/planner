@@ -231,6 +231,7 @@
       "layouts": {
         "label": "Sposta le disposizioni delle colture",
         "title_one": "Sposta {{count}} disposizione della coltura",
+        "title_many": "Sposta {{count}} disposizioni delle colture",
         "title_other": "Sposta {{count}} disposizioni delle colture",
         "hint": "Tocca altre disposizioni della stessa aiuola o fai clic con Maiusc. Trascinale o usa le frecce per spostarle insieme (10 cm, con Maiusc 1 m).",
         "sameBed": "Seleziona disposizioni della stessa aiuola.",

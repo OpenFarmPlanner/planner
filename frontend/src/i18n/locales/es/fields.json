@@ -231,6 +231,7 @@
       "layouts": {
         "label": "Mover disposiciones de plantación",
         "title_one": "Mover {{count}} disposición de plantación",
+        "title_many": "Mover {{count}} disposiciones de plantación",
         "title_other": "Mover {{count}} disposiciones de plantación",
         "hint": "Toca otras disposiciones del mismo bancal o haz clic con Mayús. Arrastra o usa las flechas para moverlas juntas (10 cm, con Mayús 1 m).",
         "sameBed": "Selecciona disposiciones del mismo bancal.",

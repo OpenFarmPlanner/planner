@@ -168,9 +168,13 @@ test('moves two layouts with one checked keyboard or mouse write and exact Undo 
   await expect.poll(positions).toEqual(shifted);
   await toolbar.getByRole('button', { name: 'Wiederholen' }).click();
   await expect.poll(positions).toEqual(final);
-  await expect.poll(getGeometry).not.toEqual(before);
+  // The database can already report the new positions while Graphic is still
+  // finishing the checked Redo and refreshing its layout.
+  await expect(toolbar.getByRole('button', { name: 'Rückgängig' })).toBeEnabled();
+  await expect.poll(async () => (await getGeometry()).every(Boolean)).toBe(true);
 
   const restored = await getGeometry();
+  expect(restored).not.toEqual(before);
   await page.keyboard.down('Shift');
   for (let step = 0; step < 5; step += 1) await page.keyboard.down(arrow);
   await page.keyboard.up(arrow);

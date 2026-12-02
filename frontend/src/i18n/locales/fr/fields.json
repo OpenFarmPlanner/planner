@@ -231,6 +231,7 @@
       "layouts": {
         "label": "Déplacer les dispositions de plantation",
         "title_one": "Déplacer {{count}} disposition de plantation",
+        "title_many": "Déplacer {{count}} dispositions de plantation",
         "title_other": "Déplacer {{count}} dispositions de plantation",
         "hint": "Touchez d’autres dispositions de la même planche ou cliquez avec Maj. Faites-les glisser ou utilisez les flèches pour les déplacer ensemble (10 cm, 1 m avec Maj).",
         "sameBed": "Sélectionnez des dispositions de la même planche.",

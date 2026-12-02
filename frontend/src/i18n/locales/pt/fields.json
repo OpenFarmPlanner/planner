@@ -231,6 +231,7 @@
       "layouts": {
         "label": "Mover disposições de plantação",
         "title_one": "Mover {{count}} disposição de plantação",
+        "title_many": "Mover {{count}} disposições de plantação",
         "title_other": "Mover {{count}} disposições de plantação",
         "hint": "Toque noutras disposições do mesmo canteiro ou clique com Shift. Arraste-as ou use as setas para movê-las em conjunto (10 cm, com Shift 1 m).",
         "sameBed": "Selecione disposições do mesmo canteiro.",
