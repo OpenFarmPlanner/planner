@@ -51,9 +51,8 @@ test('draws a parcel and a bed as measured rectangles, refined before saving', a
   await openGraphic(page, location.id);
   // Zoomed out far enough that free space beside the parcel is on screen.
   const stageWidth = (await page.locator('.konvajs-content').first().boundingBox())!.width;
-  const zoomOut = page.getByRole('button', { name: 'Herauszoomen', exact: true }).first();
   for (let step = 0; step < 8 && (await canvasRect(page, `field-rect-${existing.id}`))!.width > stageWidth * 0.4; step += 1) {
-    await zoomOut.click();
+    await activateCanvasTool(page, 'Herauszoomen');
   }
 
   // Default view: the length runs across the screen, so a 12 × 6 m drag is 12 m long.

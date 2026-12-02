@@ -101,8 +101,11 @@ export async function openAddIndividualPlants(page: Page, crop: string, input: '
       await action[activate]({ timeout: 1000 });
       return;
     }
-    const trigger = toolbar.getByRole('button', { name: 'Weitere Grafikwerkzeuge' });
-    if (await trigger.getAttribute('aria-expanded') === 'false') await trigger[activate]({ timeout: 1000 });
+    const collapse = await expandCompactCanvasTools(page, input);
+    if (!collapse) {
+      const overflow = toolbar.getByRole('button', { name: 'Weitere Grafikwerkzeuge', expanded: false });
+      if (await overflow.isVisible()) await overflow[activate]({ timeout: 1000 });
+    }
     if (await action.isVisible()) {
       await action[activate]({ timeout: 1000 });
       return;
@@ -116,6 +119,18 @@ export async function openAddIndividualPlants(page: Page, crop: string, input: '
   await continueIndividualPlacement(page, crop);
 }
 
+/** Exposes the direct compact buttons when the canvas uses a disclosure. */
+export async function expandCompactCanvasTools(page: Page, input: 'mouse' | 'touch' = 'mouse') {
+  const toolbar = page.getByTestId('graphical-canvas-tools');
+  await expect(toolbar).toBeVisible();
+  const collapsed = toolbar.locator('button[aria-expanded="false"][aria-controls]:not([aria-haspopup])');
+  if (await collapsed.isVisible()) {
+    await collapsed[input === 'touch' ? 'tap' : 'click']();
+    return toolbar.locator('button[aria-expanded="true"][aria-controls]:not([aria-haspopup])');
+  }
+  return null;
+}
+
 export async function activateCanvasTool(page: Page, name: string, input: 'mouse' | 'touch' = 'mouse') {
   const toolbar = page.getByTestId('graphical-canvas-tools');
   await expect(toolbar).toBeVisible();
@@ -125,15 +140,14 @@ export async function activateCanvasTool(page: Page, name: string, input: 'mouse
     await direct[tapOrClick]();
     return;
   }
-  const trigger = toolbar.getByRole('button', { name: 'Weitere Grafikwerkzeuge' });
-  await trigger[tapOrClick]();
-  if (await trigger.getAttribute('aria-haspopup') !== 'menu') {
+  const collapse = await expandCompactCanvasTools(page, input);
+  if (collapse) {
     await direct[tapOrClick]();
-    if (await trigger.getAttribute('aria-expanded', { timeout: 1000 }).catch(() => null) === 'true') {
-      await trigger[tapOrClick]();
-    }
+    if (await collapse.isVisible()) await collapse[tapOrClick]();
     return;
   }
+  const trigger = toolbar.getByRole('button', { name: 'Weitere Grafikwerkzeuge' });
+  await trigger[tapOrClick]();
   const menu = page.getByRole('menu', { name: 'Weitere Grafikwerkzeuge' });
   await menu.getByRole('menuitem', { name, exact: true })[tapOrClick]();
 }

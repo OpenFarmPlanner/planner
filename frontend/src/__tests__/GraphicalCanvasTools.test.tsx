@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ThemeProvider, createTheme } from '@mui/material/styles';
 import { describe, expect, it, vi } from 'vitest';
 import { GraphicalCanvasTools } from '../pages/GraphicalCanvasTools';
@@ -70,6 +70,19 @@ describe('GraphicalCanvasTools', () => {
     expect(screen.getAllByRole('button', { name: /^Ansicht nach .+ verschieben$/ })).toHaveLength(4);
     press('Ansicht nach links verschieben');
     expect(onPan).toHaveBeenCalledWith('left');
+  });
+
+  it('keeps focus on the fullscreen action when fullscreen changes the layout', async () => {
+    const shared = { height: 900, onZoom: vi.fn(), onFit: vi.fn(), onFullscreen: vi.fn(),
+      onRotate: vi.fn(), onPan: vi.fn(), onTriggerChange: vi.fn(), warnings: null };
+    const { rerender } = render(<GraphicalCanvasTools {...shared} width={1100} fullscreen={false} />);
+    fireEvent.click(screen.getByRole('button', { name: labels.more }));
+    screen.getByRole('button', { name: 'Vollbild öffnen' }).focus();
+    rerender(<GraphicalCanvasTools {...shared} width={1500} fullscreen />);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Vollbild schließen' })).toHaveFocus());
+
+    rerender(<GraphicalCanvasTools {...shared} width={1100} fullscreen={false} />);
+    await waitFor(() => expect(screen.getByRole('button', { name: labels.more, expanded: false })).toHaveFocus());
   });
 
   it('promotes the only eligible action and retains the trigger node as actions regroup', () => {

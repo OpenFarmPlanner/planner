@@ -165,7 +165,7 @@ test('previews adding fresh stems to a compatible plan while preserving its pend
 });
 
 test('snaps and moves an individual stem with centimetre precision at the metric limit', async ({ page, request }, testInfo) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize({ width: 1600, height: 900 });
   await page.clock.setFixedTime(new Date(2026, 4, 15, 12));
   await loginWithDeterministicProject(page, request, 'deep-metric-plant-placement', { loginAsAdmin: true });
   const { results: [site] } = await apiRequest<PaginatedResponse<{ id: number }>>(page, 'GET', '/locations/');

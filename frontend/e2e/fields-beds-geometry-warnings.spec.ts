@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import type Konva from 'konva';
-import { activateCanvasTool, apiRequest, canvasInteractionPoint, expectGraphicDisplayMode, graphicDisplayButton, graphicLegendButton, loginWithDeterministicProject, openGraphicLegend, selectGraphicDisplay, toggleGraphicEdit } from './utils';
+import { activateCanvasTool, apiRequest, expandCompactCanvasTools, canvasInteractionPoint, expectGraphicDisplayMode, graphicDisplayButton, graphicLegendButton, loginWithDeterministicProject, openGraphicLegend, selectGraphicDisplay, toggleGraphicEdit } from './utils';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -186,7 +186,7 @@ test('shows scoped open task titles, dates and urgency as the task state and zoo
   await page.getByRole('button', { name: 'Flächen bearbeiten', exact: true }).click();
   await activateCanvasTool(page, 'Ansicht um 90° nach rechts drehen');
   for (let step = 0; step < 6; step += 1) {
-    await page.getByRole('button', { name: 'Hineinzoomen', exact: true }).click();
+    await activateCanvasTool(page, 'Hineinzoomen');
   }
   const labels = () => page.evaluate(bedId => {
     const stage = (window as unknown as { Konva: { stages: Konva.Stage[] } }).Konva.stages
@@ -293,7 +293,7 @@ for (const mobile of [false, true]) {
       await expect(areaLegend.getByText(/Wachstum oder Belegung/)).toHaveCount(0);
       const panelBounds = (await areaLegend.boundingBox())!;
       expect(panelBounds.y + panelBounds.height).toBeLessThan(triggerBounds.y);
-      if (mobile) await page.getByRole('button', { name: 'Weitere Grafikwerkzeuge', expanded: false }).tap();
+      await expandCompactCanvasTools(page, mobile ? 'touch' : 'mouse');
       if (mobile) await zoom.tap();
       else await zoom.click();
       await expect(areaLegend).toHaveCount(0);
@@ -357,10 +357,9 @@ for (const mobile of [false, true]) {
         await expect(page).toHaveURL(/fields-beds$/);
       }
       const zoomOut = page.getByRole('button', { name: 'Herauszoomen', exact: true });
-      const more = page.getByRole('button', { name: 'Weitere Grafikwerkzeuge', expanded: false });
-      if (mobile) await more.click();
+      const collapse = await expandCompactCanvasTools(page);
       for (let step = 0; step < 5 && await zoomOut.isEnabled(); step += 1) await zoomOut.click();
-      if (mobile) await page.getByRole('button', { name: 'Weitere Grafikwerkzeuge', expanded: true }).click();
+      await collapse?.click();
       await expect.poll(getBed).toMatchObject({ urgency: 'overdue', fill: colored?.fill, hasTaskIcon: false });
       await display.press('Enter');
       await expect(page.getByRole('menuitemradio', { name: 'Aufgaben', exact: true })).toHaveAttribute('aria-checked', 'true');

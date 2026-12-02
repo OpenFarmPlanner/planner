@@ -150,7 +150,7 @@ test('fits unsaved plots together and shows readable beds in the schematic view'
   await page.setViewportSize({ width: 1600, height: 900 });
   await expect.poll(async () => (await canvasRects(page, `field-rect-${fieldIds[0]}`))[0].stage.width)
     .toBeGreaterThan(1000);
-  await card.getByRole('button', { name: 'Alles einpassen', exact: true }).click();
+  await activateCanvasTool(page, 'Alles einpassen');
   await page.getByRole('region', { name: 'Standort: Grafik913', exact: true }).scrollIntoViewIfNeeded();
   const original = (await canvasRects(page, `field-rect-${fieldIds[0]}`))[0];
   for (let turn = 1; turn <= 4; turn += 1) {
@@ -1030,8 +1030,8 @@ test('retains selected location, camera and rotation through representation chan
   const initialInset = await layersInset();
   expect(initialInset).not.toBeNull();
   await activateCanvasTool(page, 'Ansicht um 90° nach rechts drehen');
-  for (let count = 0; count < 5; count++) await page.getByRole('button', { name: 'Hineinzoomen', exact: true }).click();
-  await activateCanvasTool(page, 'Ansicht nach links verschieben');
+  for (let count = 0; count < 5; count++) await activateCanvasTool(page, 'Hineinzoomen');
+  await page.keyboard.press('ArrowLeft');
   await expect.poll(layersInset).toEqual(initialInset);
   const camera = await activeCamera(page);
   await page.getByRole('combobox', { name: 'Standort', exact: true }).focus();
@@ -1075,11 +1075,11 @@ test('retains selected location, camera and rotation through representation chan
   await expect.poll(() => activeCamera(page)).toEqual(camera);
   expect((await canvasRects(page, 'field-rect-'))[0].width).toBe(field.width);
   await page.screenshot({ path: testInfo.outputPath('workspace-restored-camera.png'), animations: 'disabled' });
-  await page.getByRole('button', { name: 'Vollbild öffnen', exact: true }).click();
+  await activateCanvasTool(page, 'Vollbild öffnen');
   await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
   await expect.poll(() => activeCamera(page)).toEqual(camera);
   await page.screenshot({ path: testInfo.outputPath('workspace-fullscreen.png'), animations: 'disabled' });
-  await page.getByRole('button', { name: 'Vollbild schließen', exact: true }).click();
+  await activateCanvasTool(page, 'Vollbild schließen');
   await expect.poll(() => page.evaluate(() => document.fullscreenElement === null)).toBe(true);
   await expect.poll(() => activeCamera(page)).toEqual(camera);
   await page.reload();
@@ -1761,7 +1761,7 @@ test('shows dimensions along the selected Graphic location axes throughout a ful
     }).toBe(lengthHorizontal);
     if (!lengthHorizontal) {
       await activateCanvasTool(page, 'Hineinzoomen');
-      await activateCanvasTool(page, 'Ansicht nach links verschieben');
+      await page.keyboard.press('ArrowLeft');
       await activateCanvasTool(page, 'Alles einpassen');
     }
     await show('Liste');
@@ -1780,7 +1780,7 @@ test('shows dimensions along the selected Graphic location axes throughout a ful
 });
 
 test('uses one metric zoom range for fitting a large site and working on a small measured bed', async ({ page, request }, testInfo) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize({ width: 1600, height: 900 });
   await loginWithDeterministicProject(page, request, 'graphical-metric-zoom', { loginAsAdmin: true });
   const { results: [location] } = await apiRequest<{ results: { id: number; name: string }[] }>(page, 'GET', '/locations/');
   await apiRequest(page, 'PATCH', `/locations/${location.id}/`, { length_m: 2000, width_m: 1000 });
