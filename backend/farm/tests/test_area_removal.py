@@ -224,6 +224,35 @@ class UsedAreaRemovalTest(AreaRemovalTestCase):
         self.assertEqual(later.get('bed', self.other.pk).status, 'active')
         self.assertEqual(self.undo().status_code, 409)
 
+    def test_a_new_task_in_the_retired_season_blocks_undo_of_the_whole_removal(self):
+        self.plan(self.bed, date(NEXT_YEAR - 1, 5, 1), date(NEXT_YEAR - 1, 8, 1))
+        unused = Field.objects.create(project=self.project, location=self.location, name='Unused')
+        preview = self.preview('field', [self.field.pk, unused.pk])
+        self.assertEqual(self.confirm(preview).status_code, 200)
+        task = Task.objects.create(
+            project=self.project, field=self.field, title='Prepare irrigation',
+            due_date=self.next_season.start_date, season=self.next_season,
+        )
+        retired = Version.objects.filter(field=self.field, state=Version.STATE_RETIRED)
+
+        rejected = self.undo()
+        self.assertEqual((rejected.status_code, rejected.data['code']), (
+            409, 'geometry_undo_changed',
+        ))
+        self.assertFalse(Field.objects.filter(pk=unused.pk).exists())
+        self.assertTrue(retired.exists())
+        task.refresh_from_db()
+        self.assertEqual(task.field_id, self.field.pk)
+
+        earlier = self.next_season.start_date - timedelta(days=1)
+        task.due_date = earlier
+        task.save(update_fields=['due_date'])
+        self.assertEqual(self.undo().status_code, 200)
+        self.assertTrue(Field.objects.filter(pk=unused.pk).exists())
+        self.assertFalse(retired.exists())
+        task.refresh_from_db()
+        self.assertEqual((task.field_id, task.due_date), (self.field.pk, earlier))
+
     def test_one_blocked_target_blocks_the_whole_set(self):
         self.plan(self.bed, date(NEXT_YEAR, 4, 1), date(NEXT_YEAR, 7, 1))
         preview = self.preview('bed', [self.other.pk, self.bed.pk])

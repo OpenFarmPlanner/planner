@@ -73,7 +73,8 @@ Delivery of [#1634](https://github.com/OpenFarmPlanner/planner/issues/1634) foll
   plans block removal, the preview can offer the first later project season that
   passes the same checks. The user chooses it explicitly without changing the
   page's season. Checked Undo removes the retirement records and reactivates the
-  original setup rows together.
+  original setup rows together. Plans and tasks that now conflict with the
+  retirement date block Undo of the entire removal batch.
 - **Reviewing removal dependencies.** Plan and task links use the exact
   records in the preview. A link opens in a new tab. An authorized plan opens
   in its source season and a task opens in the existing task editor. The

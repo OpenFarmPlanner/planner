@@ -381,6 +381,15 @@ def _undated_removal_plans(
     ).select_related('crop', 'bed', 'parcel', 'site', 'season').order_by('season__start_date', 'pk')
 
 
+def _retirement_plans(
+    project: Project, kind: AreaKind, area_id: int, start: date,
+) -> list[PlantingPlan]:
+    plans = list(_plans_in_interval(project, kind, area_id, start, None))
+    plans.extend(_undated_removal_plans(project, kind, area_id, start))
+    finished = _finished_plans_before(plans, project.pk, start)
+    return [plan for plan in plans if plan.pk not in finished]
+
+
 def _dateless_positions(project: Project, kind: AreaKind, area_id: int) -> QuerySet:
     """Individual placements without dates still have to fit every interval."""
     return PlantingPlan.objects.filter(
@@ -1102,13 +1111,10 @@ def _build_preview(
         None if target is versions[0] and target.origin == Version.ORIGIN_LEGACY_OBSERVATION
         and request.action == ACTION_CORRECTION else effective_from
     )
-    plans = list(_plans_in_interval(
-        project, request.kind, area.pk, compat_start, None if retiring else interval_end,
-    ))
     if retiring:
-        plans.extend(_undated_removal_plans(project, request.kind, area.pk, effective_from))
-        finished = _finished_plans_before(plans, project.pk, effective_from)
-        plans = [plan for plan in plans if plan.pk not in finished]
+        plans = _retirement_plans(project, request.kind, area.pk, effective_from)
+    else:
+        plans = list(_plans_in_interval(project, request.kind, area.pk, compat_start, interval_end))
     preview = GeometryPreview(
         request=request, area=area, effective_from=effective_from, interval_end=interval_end,
         target=target, following=following, previous=previous,
@@ -1670,30 +1676,53 @@ def redo_graphic_measurement(
     return batch.pk
 
 
+def check_retirement_inverse(
+    project: Project, batch: BatchOperation, kind: AreaKind, target_ids: set[int],
+) -> None:
+    """Check retired versions and current dependencies under the project lock."""
+    ids = batch.context['version_ids']
+    if not ids and not target_ids:
+        return
+    retired = list(Version.objects.select_for_update().filter(project=project, pk__in=ids))
+    if len(retired) != len(ids) or any(version.revision != 1 for version in retired):
+        raise GeometryChangeConflict(
+            'geometry_undo_changed', 'The retirement changed after this action.',
+        )
+    later = Version.objects.filter(project=project, created_at__gt=batch.created_at).filter(
+        Q(location_id__in=[v.location_id for v in retired if v.location_id])
+        | Q(field_id__in=[v.field_id for v in retired if v.field_id])
+        | Q(bed_id__in=[v.bed_id for v in retired if v.bed_id]),
+    ).exclude(pk__in=ids)
+    if later.exists():
+        raise GeometryChangeConflict(
+            'geometry_undo_changed', 'A later geometry change relies on this retirement.',
+        )
+    boundaries = {
+        version.owner_id: version.effective_from for version in retired if version.kind == kind
+    }
+    if target_ids - boundaries.keys():
+        raise GeometryChangeConflict(
+            'geometry_undo_changed', 'The retirement changed after this action.',
+        )
+    for area_id in sorted(target_ids):
+        start = boundaries[area_id]
+        if (
+            _retirement_plans(project, kind, area_id, start)
+            or _recorded_use(project, kind, area_id, start)
+            or _pending_removal_tasks(project, kind, area_id, start).exists()
+        ):
+            raise GeometryChangeConflict(
+                'geometry_undo_changed', 'Plans or tasks changed after the area was retired.',
+            )
+
+
 def _undo_retirement(project: Project, batch: BatchOperation, *, actor_label: str) -> None:
     """Make retired areas available again while no later record relies on it."""
     context = batch.context
     with transaction.atomic():
         lock_crop_project(project.pk)
         area = _load_area(project, context['kind'], context['id'], lock=True)
-        retired = list(Version.objects.select_for_update().filter(
-            project=project, pk__in=context['version_ids'],
-        ))
-        if len(retired) != len(context['version_ids']) or any(
-            version.revision != 1 for version in retired
-        ):
-            raise GeometryChangeConflict(
-                'geometry_undo_changed', 'The retirement changed after this action.',
-            )
-        later = Version.objects.filter(project=project, created_at__gt=batch.created_at).filter(
-            Q(location_id__in=[v.location_id for v in retired if v.location_id])
-            | Q(field_id__in=[v.field_id for v in retired if v.field_id])
-            | Q(bed_id__in=[v.bed_id for v in retired if v.bed_id]),
-        ).exclude(pk__in=context['version_ids'])
-        if later.exists():
-            raise GeometryChangeConflict(
-                'geometry_undo_changed', 'A later geometry change relies on this retirement.',
-            )
+        check_retirement_inverse(project, batch, context['kind'], {area.pk})
         revert = start_batch_operation(
             project=project, operation_type=BatchOperation.TYPE_REVERTED,
             context={'reverted_operation_type': batch.operation_type,
