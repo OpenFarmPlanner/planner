@@ -15,6 +15,7 @@ from config.responses import api_error_response
 from farm.crops.serializers import CropSerializer
 from farm.crops.views.bulk_deletion import bulk_crop_deletion_error
 from farm.models import BatchOperation, Crop, EntityRevision
+from farm.planning.crop_layout_moves import revert_crop_layout_move
 from farm.planning.crop_layout_writes import undo_crop_layout
 from farm.planning.individual_placement_undo import undo_individual_placement
 from farm.planning.individual_removal import undo_individual_removal
@@ -279,7 +280,7 @@ class BatchOperationRevertView(APIView):
         can_reapply = (
             batch.operation_type == BatchOperation.TYPE_AREA_MOVE or is_individual_move or (
                 batch.operation_type == BatchOperation.TYPE_CROP_LAYOUT_CHANGE
-                and batch.context.get('_position_after')
+                and (batch.context.get('_position_after') or batch.context.get('_layout_move'))
             )
         )
         if not can_reapply or batch.initiated_by_id != request.user.pk:
@@ -304,6 +305,9 @@ class BatchOperationRevertView(APIView):
             inverse = undo_individual_translation(
                 project, batch, user=request.user, actor_label=actor,
             )
+            return Response({'detail': 'Reverted.', 'batch_id': inverse.pk})
+        if batch.context.get('_layout_move'):
+            inverse = revert_crop_layout_move(project, batch, user=request.user, actor_label=actor)
             return Response({'detail': 'Reverted.', 'batch_id': inverse.pk})
         inverse_id = undo_crop_layout(project, batch, user=request.user, actor_label=actor)
         return Response({'detail': 'Reverted.', **({'batch_id': inverse_id} if inverse_id else {})})

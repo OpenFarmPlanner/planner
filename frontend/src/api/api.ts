@@ -597,6 +597,11 @@ export const plantingPlanAPI = {
     http.post<{ groups: import('./types').GraphicAppendGroup[] }>('/planting-plans/graphic-placement-preview/', data, { signal }),
   saveGraphicPlacement: (data: import('./types').GraphicPlacementInput) =>
     http.post<{ plans: PlantingPlan[]; undo_batch_id?: number | null }>('/planting-plans/graphic-placement/', data),
+  moveCropLayouts: (data: {
+    bed: number; members: { id: number; updated_at: string }[]; dx_m: number; dy_m: number;
+  }) => http.post<{
+    batch_id: number; members: { id: number; layout: import('./types').PlantLayout; updated_at: string }[];
+  }>('/planting-plans/layout-move/', data),
   previewCropLayoutPlacement: (id: number, layout: import('./types').PlantLayout | null, expected_updated_at: string,
     spacing?: import('./types').CropLayoutSpacingInput) =>
     http.post<import('./types').CropLayoutPlacementPreview>(`/planting-plans/${id}/layout-placement/`, {

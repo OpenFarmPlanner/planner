@@ -475,6 +475,39 @@ def crop_layout_capacity_issue(plan: PlantingPlan, bed: Bed, rule: SuccessionRul
     return None
 
 
+def translated_crop_layouts_overlap(
+    bed: Bed, plans: list[PlantingPlan], rule: SuccessionRule,
+) -> bool:
+    """Check the combined destination against unchanged occupants of this bed."""
+    crop_indexes: dict[int, GeneralCropIndex] = {}
+
+    def occupied_period(plan):
+        start = _occupancy_start(plan, crop_indexes)
+        end = max(start, plan.occupancy_end_date or start)
+        harvest_start = None if plan.clearing_date else plan.harvest_date
+        return start, rule.firm_end(start, harvest_start, end)
+
+    periods = [(plan.layout, *occupied_period(plan)) for plan in plans if plan.planting_date]
+    if not periods:
+        return False
+    # A common translation leaves each selected footprint in the same relation
+    # to every other selected footprint. Only the surrounding plans can conflict.
+    others = _occupancy_candidates_in_period(
+        bed_ids=[bed.pk], start=min(start for _, start, _ in periods),
+        end=max(end for _, _, end in periods),
+    ).filter(project_id=bed.project_id, season__deleted_at__isnull=True).exclude(
+        pk__in=[plan.pk for plan in plans],
+    ).exclude(layout={}).select_related('crop')
+    for other in others:
+        if not other.layout:
+            continue
+        start, end = occupied_period(other)
+        if any(left <= end and start <= right and layouts_intersect(layout, other.layout)
+               for layout, left, right in periods):
+            return True
+    return False
+
+
 def harvest_timing_expands_bed_occupancy(
     plan: PlantingPlan,
     rule: SuccessionRule,
