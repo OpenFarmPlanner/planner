@@ -960,19 +960,30 @@ def _check_position_locks(request, area, previous):
         require_unlocked_area_edit(area)
 
 
-def _pinned_siblings(area, pins):
-    if not pins:
+def _pinned_siblings(area, pins, *, check_inferred_locks=False):
+    if not pins and not check_inferred_locks:
         return []
+    kind = _entity_type_for(area)
     location = measurement_location(area)
     scene = load_graphic_area_scene(location)
-    kind = _entity_type_for(area)
     if kind == 'location':
-        raise GeometryChangeConflict('geometry_edit_stale', 'A site has no sibling placements.')
+        if pins:
+            raise GeometryChangeConflict('geometry_edit_stale', 'A site has no sibling placements.')
+        require_unlocked_positions(location.pk, [
+            f'field:{pk}' for pk in scene.fields.keys() - scene.field_layouts.keys()
+        ])
+        return []
     siblings, layouts, _ = scene.siblings(kind, area.field_id if kind == 'bed' else location.pk)
+    missing = siblings.keys() - layouts.keys()
     ids = {pin['id'] for pin in pins}
-    if not ids <= siblings.keys() - layouts.keys() or len(ids) != len(pins):
+    if not ids <= missing or len(ids) != len(pins):
         raise GeometryChangeConflict('geometry_edit_stale', 'The inferred positions changed.')
-    require_unlocked_positions(location.pk, [f'{kind}:{pk}' for pk in ids])
+    affected = missing if check_inferred_locks else ids
+    targets = [f'{kind}:{pk}' for pk in affected]
+    if check_inferred_locks and kind == 'field':
+        targets.extend(f'bed:{pk}' for pk, bed in scene.beds.items()
+                       if bed.field_id == area.pk and pk not in scene.bed_layouts)
+    require_unlocked_positions(location.pk, targets)
     return [(siblings[pin['id']], pin) for pin in pins]
 
 
@@ -1007,7 +1018,7 @@ def _build_preview(
             raise GeometryChangeConflict(
                 'geometry_edit_stale', 'The resized area has two positions.',
             )
-        _pinned_siblings(area, pins)
+        _pinned_siblings(area, pins, check_inferred_locks=bool(resize.get('automatic')))
     target, effective_from = _locate(request, versions)
     previous = GeometryFacts.from_version(target)
     if request.graphic_resize and request.facts.parent_id != previous.parent_id:
@@ -1445,6 +1456,7 @@ def _check_graphic_history(area, context):
     if scene.location.pk != context['location_id'] or revision != context['_after_logical']:
         raise GeometryChangeConflict('geometry_undo_changed', 'The graphical area changed.')
     require_unlocked_area_edit(area)
+    _pinned_siblings(area, [], check_inferred_locks=True)
 
 
 def _checked_measurement_inverse(project, batch, kind, area):

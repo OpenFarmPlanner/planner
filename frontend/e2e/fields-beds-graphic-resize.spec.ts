@@ -91,6 +91,30 @@ async function setup(page: Page, request: Parameters<typeof loginWithDeterminist
 const waitForDimensionCommit = (page: Page) => page.waitForResponse(response =>
   response.url().endsWith('/growing-area-geometry/confirm/') && response.request().method() === 'POST');
 
+test('keeps an automatically positioned locked neighbor in place', async ({ page, request }) => {
+  const { location, field } = await setup(page, request, 'graphic-resize-locked-neighbor');
+  const neighbor = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    location: location.id, name: 'Gesperrte Nachbarparzelle', length_m: 12, width_m: 8,
+  });
+  const path = `/locations/${location.id}/layouts/`;
+  await apiRequest(page, 'PATCH', `/locations/${location.id}/position-locks/`, {
+    target: `field:${neighbor.id}`, locked: true,
+  });
+  const stored = await apiRequest(page, 'GET', path);
+  await openGraphicEditor(page, location.id);
+  await page.locator(`[data-graphical-object-target="field:${field.id}"]`).press('Shift+F10');
+  await page.getByRole('menuitem', { name: 'Abmessungen bearbeiten' }).click();
+  const panel = page.getByTestId('graphical-area-dimensions');
+  const width = panel.getByRole('textbox', { name: 'Breite (m)' });
+  await width.fill('10,4');
+  await width.press('Enter');
+  await expect(panel.getByRole('alert')).toContainText('Eine nicht gespeicherte Nachbarposition ist gesperrt.');
+  expect(await apiRequest(page, 'GET', `/fields/${field.id}/`)).toMatchObject({ width_m: 10 });
+  expect(await apiRequest(page, 'GET', path)).toEqual(stored);
+  await width.press('Escape');
+  await expect(width).toHaveValue('10');
+});
+
 test('records an undo step for an unused setup resize without a season', async ({ page, request }) => {
   const { location, field } = await setup(page, request, 'seasonless-graphic-resize', false);
   await openGraphicEditor(page, location.id);

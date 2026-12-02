@@ -283,6 +283,7 @@
       "size": "{{length}} × {{width}} m ({{area}} m²)"
     },
     "dimensions": {
+      "lockedSibling": "Uma área vizinha tem uma posição automática bloqueada. Desbloqueie-a antes de alterar as medidas.",
       "saved": "Medidas de «{{name}}» guardadas.",
       "title": "Medidas de «{{name}}»",
       "notMeasured": "Ainda não há medidas. Introduza o comprimento e a largura.",

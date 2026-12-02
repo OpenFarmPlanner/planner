@@ -94,6 +94,28 @@ class GeometryChangeTestCase(ProjectApiTestCase):
 
 
 class GraphicMeasurementMatchTest(GeometryChangeTestCase):
+    def test_graphic_resize_does_not_repack_a_locked_inferred_sibling(self):
+        sibling = Bed.objects.create(
+            project=self.project, field=self.field, name='Locked sibling', length_m=3, width_m=1,
+        )
+        locks = f'/openfarmplanner/api/locations/{self.location.pk}/position-locks/'
+        locked = self.client.patch(locks, {
+            'target': f'bed:{sibling.pk}', 'locked': True,
+        }, format='json')
+        self.assertEqual(locked.status_code, 200, locked.data)
+        url = f'/openfarmplanner/api/beds/{self.bed.pk}/'
+        headers = {'HTTP_X_SEASON_ID': str(self.next_season.pk)}
+        match = self.measurement_match(url, with_position=True, **headers)
+        draft = self.client.patch(f'{url}?graphic_measurement=checked', {
+            'width_m': 1.5, 'expected_geometry': match,
+        }, format='json', **headers)
+        self.assertEqual(draft.status_code, 409, draft.data)
+        preview = self.preview(width_m=1.5, graphic_resize=draft.data['graphic_resize'])
+        self.assertEqual((preview.status_code, preview.data['code']),
+                         (409, 'graphic_position_locked'))
+        self.assertEqual(self.bed_at(self.next_season.start_date).width_m, 1)
+        self.assertFalse(BedLayout.objects.filter(bed=sibling).exists())
+
     def test_seasonless_setup_resize_is_reversible_until_it_has_recorded_use(self):
         url = f'/openfarmplanner/api/beds/{self.bed.pk}/'
 

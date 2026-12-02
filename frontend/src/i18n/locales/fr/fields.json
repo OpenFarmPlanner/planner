@@ -283,6 +283,7 @@
       "size": "{{length}} × {{width}} m ({{area}} m²)"
     },
     "dimensions": {
+      "lockedSibling": "Une zone voisine a une position automatique verrouillée. Déverrouillez-la avant de modifier les dimensions.",
       "saved": "Dimensions de « {{name}} » enregistrées.",
       "title": "Dimensions de « {{name}} »",
       "notMeasured": "Aucune mesure enregistrée. Saisissez la longueur et la largeur.",

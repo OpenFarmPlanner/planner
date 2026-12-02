@@ -2124,7 +2124,11 @@ export default function GraphicalFields({
     const inferred = !edit.automatic || edit.kind === 'location' ? [] : (
       edit.kind === 'field' ? Object.values(pinnedFieldPositions).map(({ field, x, y }) => ({ id: field, x, y }))
         : Object.values(pinnedBedPositions).map(({ bed, x, y }) => ({ id: bed, x, y }))
-    ).filter(pin => (!edit.position || pin.id !== edit.id) && !isPositionLocked(graphicalObjectKey(edit.kind, pin.id)));
+    ).filter(pin => !edit.position || pin.id !== edit.id);
+    if (inferred.some(pin => isPositionLocked(graphicalObjectKey(edit.kind, pin.id)))) {
+      setDimensionError(t('fields:graphical.dimensions.lockedSibling'));
+      return;
+    }
     const needsSceneRevision = Boolean(edit.position || inferred.length);
     const sceneRevision = edit.position ? edit.sceneRevision : layoutMoveRevisions.current.get(edit.locationId);
     if (!edit.expectedGeometry || (needsSceneRevision && !sceneRevision)) {

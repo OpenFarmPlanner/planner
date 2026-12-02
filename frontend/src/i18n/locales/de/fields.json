@@ -274,6 +274,7 @@
       "size": "{{length}} × {{width}} m ({{area}} m²)"
     },
     "dimensions": {
+      "lockedSibling": "Eine nicht gespeicherte Nachbarposition ist gesperrt. Entsperre sie, bevor du die Maße änderst.",
       "saved": "Abmessungen von „{{name}}“ gespeichert.",
       "title": "Abmessungen von „{{name}}“",
       "notMeasured": "Noch keine Maße erfasst. Länge und Breite eingeben.",

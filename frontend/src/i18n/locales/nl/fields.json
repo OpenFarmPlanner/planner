@@ -274,6 +274,7 @@
       "size": "{{length}} × {{width}} m ({{area}} m²)"
     },
     "dimensions": {
+      "lockedSibling": "Een aangrenzend gebied heeft een vergrendelde automatische positie. Ontgrendel deze voordat je de afmetingen wijzigt.",
       "saved": "Maten van ‘{{name}}’ opgeslagen.",
       "title": "Maten van ‘{{name}}’",
       "notMeasured": "Nog geen maten vastgelegd. Voer lengte en breedte in.",

@@ -274,6 +274,7 @@
       "size": "{{length}} × {{width}} m ({{area}} m²)"
     },
     "dimensions": {
+      "lockedSibling": "A neighboring area has a locked automatic position. Unlock it before changing the measurements.",
       "saved": "Dimensions of “{{name}}” saved.",
       "title": "Dimensions of “{{name}}”",
       "notMeasured": "No measurements recorded yet. Enter the length and width.",
