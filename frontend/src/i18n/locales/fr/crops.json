@@ -247,6 +247,7 @@
     "seedTypeF1Hybrid": "Hybride F1",
     "seedTypeUnknown": "Inconnu",
     "rotationBreakYears": "Délai de retour (années)",
+    "rotationBreakYearsError": "Saisissez un nombre entier compris entre 0 et 2 147 483 647.",
     "rotationBreakYearsTooltip": "Années complètes sans cette famille botanique sur la même planche.",
     "rotationBreakYearsFamilyDefault_one": "Valeur par défaut pour {{family}} : {{count}} an.",
     "rotationBreakYearsFamilyDefault_other": "Valeur par défaut pour {{family}} : {{count}} ans.",

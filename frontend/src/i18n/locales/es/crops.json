@@ -247,6 +247,7 @@
     "seedTypeF1Hybrid": "Híbrido F1",
     "seedTypeUnknown": "Desconocido",
     "rotationBreakYears": "Pausa de rotación (años)",
+    "rotationBreakYearsError": "Introduce un número entero entre 0 y 2.147.483.647.",
     "rotationBreakYearsTooltip": "Años completos sin esta familia botánica en el mismo bancal.",
     "rotationBreakYearsFamilyDefault_one": "Valor predeterminado para {{family}}: {{count}} año.",
     "rotationBreakYearsFamilyDefault_other": "Valor predeterminado para {{family}}: {{count}} años.",

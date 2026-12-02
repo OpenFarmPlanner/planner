@@ -241,6 +241,7 @@
     "seedTypeF1Hybrid": "F1-hybride",
     "seedTypeUnknown": "Onbekend",
     "rotationBreakYears": "Rotatiepauze (jaar)",
+    "rotationBreakYearsError": "Voer een geheel getal tussen 0 en 2.147.483.647 in.",
     "rotationBreakYearsTooltip": "Volledige jaren zonder deze plantenfamilie op hetzelfde bed.",
     "rotationBreakYearsFamilyDefault_one": "Standaard voor {{family}}: {{count}} jaar.",
     "rotationBreakYearsFamilyDefault_other": "Standaard voor {{family}}: {{count}} jaar.",

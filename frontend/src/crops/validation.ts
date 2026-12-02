@@ -19,6 +19,10 @@ export interface ValidationResult {
 
 export type CropValidationMode = 'live' | 'submit';
 
+export function isValidRotationBreakYears(value: number): boolean {
+  return Number.isInteger(value) && value >= 0 && value <= 2147483647;
+}
+
 const toNumber = (value: unknown): number | null => {
   if (value === null || value === undefined || value === '') {
     return null;
@@ -104,6 +108,10 @@ export function validateCrop(
   if (validStart && !end) errors['annual_harvest_window.end'] = t('annualHarvest.missingEnd');
   if (validEnd && !start) errors['annual_harvest_window.start'] = t('annualHarvest.missingStart');
   if (window && !start && !end) errors['annual_harvest_window.start'] = t('annualHarvest.invalidDate');
+  const rotationBreak = draft.rotation_break_years;
+  if (rotationBreak != null && !isValidRotationBreakYears(rotationBreak)) {
+    errors.rotation_break_years = t('form.rotationBreakYearsError');
+  }
   const delay = draft.first_harvest_delay_years;
   if (delay != null && (!Number.isInteger(delay) || delay < 0 || delay > 2147483647)) {
     errors.first_harvest_delay_years = t('annualHarvest.invalidDelay');
