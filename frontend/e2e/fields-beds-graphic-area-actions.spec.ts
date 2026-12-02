@@ -259,7 +259,11 @@ test('undoes a saved removal with Ctrl+Z through the checked revert, and only on
 
   const reverts: string[] = [];
   page.on('request', item => { if (item.url().includes('/history/batch/')) reverts.push(item.url()); });
-  await toggleGraphicEdit(page);
+  await target(kept.id).focus();
+  await page.keyboard.press('Alt+e');
+  await expect(page.getByRole('button', { name: 'Flächen bearbeiten', exact: true })).toHaveAttribute('aria-pressed', 'false');
+  await expect(snackbarUndo).toHaveCount(0);
+  await expect(page.getByText('„Kurzes Beet“ entfernt.')).toBeVisible();
   await target(kept.id).focus();
   await page.keyboard.press('ControlOrMeta+Z');
   expect(reverts).toHaveLength(0);

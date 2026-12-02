@@ -75,7 +75,9 @@ import {
   segmentedButtonGroupSx,
 } from '../components/buttons/segmentedControlStyles';
 import { getHistoryEntryTitle } from '../pages/cropsHistoryUtils';
-import { GLOBAL_SNACKBAR_EVENT, type GlobalSnackbarDetail } from '../utils/globalSnackbar';
+import {
+  GLOBAL_SNACKBAR_EVENT, GLOBAL_SNACKBAR_REMOVE_ACTION_EVENT, type GlobalSnackbarAction, type GlobalSnackbarDetail,
+} from '../utils/globalSnackbar';
 import { createDemoProjectAndSwitch } from '../projects/demoProjectFlow';
 import { OPEN_CREATE_PROJECT_EVENT } from '../projects/projectCreationFlow';
 import { useGlobalOverlayKeyboardScroll } from '../hooks/useDialogKeyboardScroll';
@@ -325,10 +327,19 @@ function RootLayout() {
       }
       showSnackbar(detail.message, detail.severity ?? 'success', detail.actionLabel, detail.onAction, detail.autoHideDuration);
     };
+    const removeAction = (event: Event): void => {
+      const { detail: action } = event as CustomEvent<GlobalSnackbarAction>;
+      setSnackbar(current => current.open && current.onAction === action
+        ? { ...current, onAction: undefined, actionLabel: undefined } : current);
+    };
 
     window.addEventListener(GLOBAL_SNACKBAR_EVENT, handleGlobalSnackbar);
-    return () => window.removeEventListener(GLOBAL_SNACKBAR_EVENT, handleGlobalSnackbar);
-  }, [showSnackbar]);
+    window.addEventListener(GLOBAL_SNACKBAR_REMOVE_ACTION_EVENT, removeAction);
+    return () => {
+      window.removeEventListener(GLOBAL_SNACKBAR_EVENT, handleGlobalSnackbar);
+      window.removeEventListener(GLOBAL_SNACKBAR_REMOVE_ACTION_EVENT, removeAction);
+    };
+  }, [showSnackbar, setSnackbar]);
 
   const projectHistory = useProjectHistory(showSnackbar);
 

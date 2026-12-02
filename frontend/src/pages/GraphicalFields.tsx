@@ -27,7 +27,7 @@ import { normalizeAreaValue, parseAreaValue } from "../components/hierarchy/util
 import { extractApiErrorCode, extractApiErrorMessage } from "../api/errors";
 import { graphicConflictMessage, readGraphicConflict } from '../utils/graphicConflicts';
 import type { AreaRemovalReceipt, Bed, Field, PlantingPlan } from "../api/types";
-import { showGlobalSnackbar } from "../utils/globalSnackbar";
+import { removeGlobalSnackbarAction, showGlobalSnackbar, type GlobalSnackbarAction } from "../utils/globalSnackbar";
 import { DELETE_UNDO_DURATION_MS } from "../components/data-grid/DeleteUndoSnackbar";
 import { AreaRemovalDialog } from "../components/hierarchy/geometryChange/AreaRemovalDialog";
 import { GEOMETRY_CHANGE_COMMITTED_EVENT, type AreaRemovalRequest, type GeometryChangeCommitted } from "../components/hierarchy/geometryChange/geometryChangeBridge";
@@ -434,6 +434,11 @@ export default function GraphicalFields({
   const selectionScope = `${activeLocationId ?? ''}:${activeSeasonId ?? ''}`;
   const selectionScopeRef = useRef(selectionScope);
   useLayoutEffect(() => { selectionScopeRef.current = selectionScope; }, [selectionScope]);
+  const areaRemovalUndoAction = useRef<GlobalSnackbarAction | undefined>(undefined);
+  useLayoutEffect(() => () => {
+    if (areaRemovalUndoAction.current) removeGlobalSnackbarAction(areaRemovalUndoAction.current);
+    areaRemovalUndoAction.current = undefined;
+  }, [canEditPhysicalAreas, selectionScope]);
   const [plantSelection, setPlantSelection] = useState({ scope: selectionScope, keys: [] as string[], mode: false });
   const currentPlantSelection = plantSelection.scope === selectionScope && browseIndividualPlants
     ? plantSelection : { scope: selectionScope, keys: [] as string[], mode: false };
@@ -2446,6 +2451,8 @@ export default function GraphicalFields({
     setDimensionEdit(null);
     refreshAreas();
     committedUndo.record(receipt.batch_id, false, true);
+    const undo = canRevertHistory ? () => undoPhysicalRemoval(receipt.batch_id) : undefined;
+    areaRemovalUndoAction.current = undo;
     showGlobalSnackbar({
       severity: 'success',
       message: receipt.count > 1 ? tHierarchy('removal.savedMany', {
@@ -2454,21 +2461,20 @@ export default function GraphicalFields({
         ? tHierarchy('removal.savedFromSeason', { name: receipt.name, season: receipt.season_label })
         : tHierarchy('removal.saved', { name: receipt.name }),
       // Undo reverts a history batch, which the server allows project admins only.
-      ...(canRevertHistory ? {
-        actionLabel: tHierarchy('common:actions.undo'),
-        onAction: async () => {
-          // The same checked revert as Ctrl/⌘+Z, so the removal is never undone twice (#1780).
-          const outcome = await undoPhysicalRemoval(receipt.batch_id);
-          if (outcome === 'undone') showGlobalSnackbar({ severity: 'success', message: tHierarchy('removal.undone') });
-          else if (outcome === 'alreadyUndone') {
-            showGlobalSnackbar({ severity: 'info', message: t('fields:graphical.committedUndo.alreadyUndone') });
-          } else if (outcome !== 'busy') showGlobalSnackbar({ severity: 'error', message: tHierarchy('removal.undoFailed') });
-          refreshAreas();
-        },
-      } : {}),
+      ...(undo ? { actionLabel: tHierarchy('common:actions.undo'), onAction: undo } : {}),
     });
   };
-  const undoPhysicalRemoval = useEventCallback((batchId: number) => committedUndo.revert(batchId, true));
+  const undoPhysicalRemoval = useEventCallback(async (batchId: number) => {
+    areaRemovalUndoAction.current = undefined;
+    // The same checked revert as Ctrl/⌘+Z, so the removal is never undone twice (#1780).
+    const outcome = await committedUndo.revert(batchId, true);
+    if (outcome === 'busy') return;
+    if (outcome === 'undone') showGlobalSnackbar({ severity: 'success', message: tHierarchy('removal.undone') });
+    else if (outcome === 'alreadyUndone') {
+      showGlobalSnackbar({ severity: 'info', message: t('fields:graphical.committedUndo.alreadyUndone') });
+    } else showGlobalSnackbar({ severity: 'error', message: tHierarchy('removal.undoFailed') });
+    refreshAreas();
+  });
   const stepCommittedHistory = useEventCallback((direction: 'undo' | 'redo') => {
     if (activeLocationId === null || movePending.current || moveKeys.current || moveDrag.current
       || stemMoveKeys.current || draggedStem || individualPlants.editor.saving || layoutMoveGesture.current
