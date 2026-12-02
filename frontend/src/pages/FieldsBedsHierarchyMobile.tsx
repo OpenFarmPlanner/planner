@@ -10,7 +10,7 @@
 
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router";
-import { Box, CircularProgress, ListItemIcon, Menu, MenuItem, Stack } from "@mui/material";
+import { Box, CircularProgress, ListItemIcon, Menu, MenuItem } from "@mui/material";
 import { useTranslation } from "../i18n";
 import { ParcelRotationContext } from "../components/hierarchy/rotation/parcelRotationContext";
 import AutorenewIcon from '@mui/icons-material/Autorenew';
@@ -29,7 +29,6 @@ import {
   type HierarchyEditSheetAncestor,
   type HierarchyEditSheetCreateContext,
 } from "../components/hierarchy/mobile/HierarchyEditSheet";
-import { DeleteUndoSnackbar } from "../components/data-grid";
 import { compareHierarchyNames, type HierarchySortConfig } from "../components/hierarchy/utils/hierarchyUtils";
 import { useFieldDuplication } from "../components/hierarchy/hooks/useFieldDuplication";
 import type { Bed, BulkBedCreatePayload } from "../api/api";
@@ -50,7 +49,6 @@ interface FieldsBedsHierarchyMobileProps {
   createFieldRequest?: number;
   onCreateFieldRequestHandled?: () => void;
   hierarchyData?: HierarchyDataState;
-  onPendingDeletionCountChange?: (count: number) => void;
   /** Scopes the session-kept search and filters; null keeps them in memory only. */
   projectId?: number | null;
   bedDefaults?: BedDimensions;
@@ -72,7 +70,6 @@ function FieldsBedsHierarchyMobile({
   createFieldRequest = 0,
   onCreateFieldRequestHandled,
   hierarchyData,
-  onPendingDeletionCountChange,
   projectId = null,
   bedDefaults,
   graphicalRotations,
@@ -123,7 +120,7 @@ function FieldsBedsHierarchyMobile({
     return () => cancelAnimationFrame(frame);
   }, [individualHierarchyLoading, loading]);
 
-  const { expandedRows, toggleExpand, expandAll, ensureExpanded } = useExpandedState("fieldsBedsHierarchy");
+  const { expandedRows, toggleExpand, ensureExpanded } = useExpandedState("fieldsBedsHierarchy");
   const { sortModel } = usePersistentSortModel({
     tableKey: "fieldsBedsHierarchy",
     allowedFields: ["name", "area_sqm"],
@@ -179,23 +176,16 @@ function FieldsBedsHierarchyMobile({
   const {
     saveBed,
     bulkCreateBeds,
-    pendingDeletions,
-    undoPendingDeletion,
-    closePendingDeletionSnackbar,
     getHierarchyRowActions,
   } = useMobileHierarchyRowOperations({
-    locations,
     fields,
     beds,
-    expandedRows,
     fetchData,
-    expandAll,
     setLocations,
     setFields,
     setBeds,
     setSelectedRowId,
     setError,
-    onPendingDeletionCountChange,
     onBulkCreateBeds: setBulkCreateFieldId,
     onDuplicateField: openDuplicateField,
     onAddIndividualPlants,
@@ -445,22 +435,6 @@ function FieldsBedsHierarchyMobile({
       ) : null}
       {duplicateFieldDialog}
 
-      <Stack>
-        {pendingDeletions.map((deletion, index) => (
-          <DeleteUndoSnackbar
-            key={deletion.id}
-            open={deletion.visible}
-            message={deletion.message}
-            undoLabel={t("actions.undo")}
-            offsetIndex={index}
-            testId="hierarchy-delete-snackbar"
-            onClose={() => closePendingDeletionSnackbar(deletion.id)}
-            onUndo={() => {
-              void undoPendingDeletion(deletion.id);
-            }}
-          />
-        ))}
-      </Stack>
     </Box>
   );
 }

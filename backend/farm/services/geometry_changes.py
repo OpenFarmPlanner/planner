@@ -325,15 +325,26 @@ def _geometry_subtree(kind: AreaKind, area_id: int) -> tuple[Q, Q]:
     return owners, parents & ~owners
 
 
-def area_removal_preserves_records(project: Project, kind: AreaKind, area_id: int) -> bool:
-    """Keep cultivation, dated changes and parent references from outside the subtree."""
+def area_removal_preserves_records(
+    project: Project, kind: AreaKind, area_id: int, *, season: Season | None = None,
+) -> bool:
+    """Keep cultivation, dated changes and meaningful earlier or later availability."""
     if area_is_used(project, kind, area_id):
         return True
     owners, former_children = _geometry_subtree(kind, area_id)
     explicit_history = owners & ~Q(origin__in=(
         Version.ORIGIN_LEGACY_OBSERVATION, Version.ORIGIN_NEW_AREA,
     ))
-    return Version.objects.filter(explicit_history | former_children, project=project).exists()
+    protected = explicit_history | former_children
+    if season is not None:
+        prior_seasons = Season.objects.filter(
+            project=project, end_date__lt=season.start_date,
+            end_date__gte=OuterRef('effective_from'),
+        )
+        earlier_availability = Q(state=Version.STATE_ACTIVE) & Q(Exists(prior_seasons))
+        future_creation = Q(origin=Version.ORIGIN_NEW_AREA, effective_from__gt=season.start_date)
+        protected |= owners & Q(superseded=False) & (earlier_availability | future_creation)
+    return Version.objects.filter(protected, project=project).exists()
 
 
 def keeps_location(project: Project, area_ids: list[int]) -> bool:

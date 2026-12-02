@@ -153,15 +153,16 @@ function Locations() {
     setError('');
     setLoadFailed(false);
     try {
-      const { results } = await locationAPI.listAll();
-      setLocations(results);
+      const { results } = await locationAPI.listAll(season ?? null);
+      setLocations(results.filter(item => item.geometry?.status !== 'retired'
+        && item.geometry?.status !== 'not_yet_available'));
     } catch {
       setLoadFailed(true);
       setError(t('locations:errors.load'));
     } finally {
       setLoading(false);
     }
-  }, [t]);
+  }, [season, t]);
 
   useEffect(() => {
     if (shouldShowProjectRequiredState) {
@@ -296,7 +297,8 @@ function Locations() {
   const removeLocation = async (area: Location): Promise<void> => {
     if (typeof area.id !== 'number') return;
     const receipt = await requestAreaRemoval({
-      kind: 'location', targets: [{ id: area.id, name: area.name }], season, onUndone: loadData,
+      kind: 'location', targets: [{ id: area.id, name: area.name }], season: season ?? null,
+      onReconcile: () => { void loadData(); }, onUndone: loadData,
     });
     if (receipt) await loadData();
   };

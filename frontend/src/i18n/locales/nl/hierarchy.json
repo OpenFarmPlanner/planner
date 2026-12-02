@@ -499,7 +499,13 @@
     "title": "‘{{name}}’ verwijderen?",
     "titleMany_one": "{{formatted}} teeltoppervlak verwijderen?",
     "titleMany_other": "{{formatted}} teeltoppervlakken verwijderen?",
-    "explanation": "In eerdere seizoenen blijven het teeltoppervlak en de teeltgegevens behouden.",
+    "blocked": "Verwijderen is geblokkeerd in het gekozen seizoen.",
+    "blockedUnscoped": "Deze teeltgebieden kunnen niet worden verwijderd.",
+    "earliestRemoval": "Eerste mogelijke verwijdering: seizoen {{season}} ({{date}}).",
+    "errors": {
+      "checkFailed": "De verwijdering kon niet worden gecontroleerd.",
+      "commitFailed": "De verwijdering kon niet worden bevestigd. Controleer de huidige situatie."
+    },
     "deleted": "wordt verwijderd",
     "deletedWithInside_one": "wordt verwijderd met {{formatted}} oppervlak erbinnen",
     "deletedWithInside_other": "wordt verwijderd met {{formatted}} oppervlakken erbinnen",

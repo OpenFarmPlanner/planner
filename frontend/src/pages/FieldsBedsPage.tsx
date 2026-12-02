@@ -116,7 +116,6 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
   const [globalActionError, setGlobalActionError] = useState<string>('');
   const [globalActionSuccess, setGlobalActionSuccess] = useState<string>('');
   const [createFieldRequest, setCreateFieldRequest] = useState(0);
-  const [pendingHierarchyDeletionCount, setPendingHierarchyDeletionCount] = useState(0);
   const [addLocationDialogOpen, setAddLocationDialogOpen] = useState(false);
   const [newLocationName, setNewLocationName] = useState('');
   const isTouchDevice = useMediaQuery('(pointer: coarse)');
@@ -453,9 +452,6 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
   // Every location has a row, even the only one without plots: its add
   // action is how plots are added.
   const hasHierarchyRows = locations.length > 0 || fields.length > 0 || beds.length > 0;
-  const effectivePendingHierarchyDeletionCount = shouldShowProjectRequiredState
-    ? 0
-    : pendingHierarchyDeletionCount;
   const shouldShowAreasEmptyState = hasAreaDataLoaded && !isAreaDataLoading && !areaDataError && !hasLocations;
   const toggleGraphicEditing = useCallback(() => {
     if (canEditGraphic && !cropDraftActive) leaveMeasurementDraft(() => setIsEditingGraphic(value => !value));
@@ -466,7 +462,7 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
   const showEmptyGraphicalLocation = shouldShowMissingFieldsState && effectiveViewMode === 'graphical'
     && Boolean(selectedLocation);
   const shouldShowMissingBedsHint = hasFields && !hasBeds && !hasUnsavedBeds;
-  const shouldRenderHierarchy = hasHierarchyRows || createFieldRequest > 0 || effectivePendingHierarchyDeletionCount > 0;
+  const shouldRenderHierarchy = hasHierarchyRows || createFieldRequest > 0;
   const createBedAction = getProjectSetupAction('beds');
   const emptyAreasDescription = shouldShowMissingFieldsState
     ? (
@@ -779,7 +775,6 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
               createFieldRequest={createFieldRequest}
               onCreateFieldRequestHandled={() => setCreateFieldRequest(0)}
               hierarchyData={hierarchyData}
-              onPendingDeletionCountChange={setPendingHierarchyDeletionCount}
               projectId={projectId}
               bedDefaults={bedDefaults}
               graphicalRotations={cameraState.rotations}
@@ -795,7 +790,6 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
               createFieldRequest={createFieldRequest}
               onCreateFieldRequestHandled={() => setCreateFieldRequest(0)}
               hierarchyData={hierarchyData}
-              onPendingDeletionCountChange={setPendingHierarchyDeletionCount}
               suppressContextMenuHint={shouldShowMissingBedsHint}
               projectId={projectId}
               bedDefaults={bedDefaults}

@@ -875,7 +875,7 @@ export const fieldAPI = {
 
 export const locationAPI = {
   list: () => http.get<PaginatedResponse<Location>>('/locations/'),
-  listAll: () => fetchAllPaginated<Location>('/locations/'),
+  listAll: (sourceSeason?: number | null) => fetchAllPaginated<Location>('/locations/', undefined, sourceSeason),
   get: (id: number) => http.get<Location>(`/locations/${id}/`),
   create: (data: Location) => http.post<Location>('/locations/', withActiveProject(data)),
   update: (id: number, data: Location) => http.put<Location>(`/locations/${id}/`, withActiveProject(data)),

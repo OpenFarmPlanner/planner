@@ -21,18 +21,14 @@ export interface MobileCreateSheetRequest {
 }
 
 interface UseMobileHierarchyRowOperationsParams {
-  locations: Location[];
   fields: Field[];
   beds: Bed[];
-  expandedRows: Set<string | number>;
   fetchData: (options?: { showLoading?: boolean }) => Promise<void>;
-  expandAll: (ids: (string | number)[]) => void;
   setLocations: Dispatch<SetStateAction<Location[]>>;
   setFields: Dispatch<SetStateAction<Field[]>>;
   setBeds: Dispatch<SetStateAction<Bed[]>>;
   setSelectedRowId: Dispatch<SetStateAction<string | number | null>>;
   setError: (error: string) => void;
-  onPendingDeletionCountChange?: (count: number) => void;
   onBulkCreateBeds: (fieldId: number) => void;
   onDuplicateField: (fieldId: number) => void;
   onAddIndividualPlants?: (target: IndividualCreationTarget) => void;
@@ -48,18 +44,14 @@ interface UseMobileHierarchyRowOperationsParams {
  * placeholder negative-id row first.
  */
 export function useMobileHierarchyRowOperations({
-  locations,
   fields,
   beds,
-  expandedRows,
   fetchData,
-  expandAll,
   setLocations,
   setFields,
   setBeds,
   setSelectedRowId,
   setError,
-  onPendingDeletionCountChange,
   onBulkCreateBeds,
   onDuplicateField,
   onAddIndividualPlants,
@@ -70,25 +62,8 @@ export function useMobileHierarchyRowOperations({
 
   const { saveBed, bulkCreateBeds, duplicateBed } = useBedOperations(setBeds, setError, t);
 
-  const {
-    pendingDeletions,
-    deleteHierarchyRowWithUndo,
-    undoPendingDeletion,
-    closePendingDeletionSnackbar,
-  } = useHierarchyDelete({
-    locations,
-    fields,
-    beds,
-    expandedRows,
-    fetchData,
-    expandAll,
-    setLocations,
-    setFields,
-    setBeds,
-    setSelectedRowId,
-    setError,
-    onPendingDeletionCountChange,
-    t,
+  const { deleteHierarchyRowWithUndo } = useHierarchyDelete({
+    fields, beds, fetchData, setLocations, setFields, setBeds, setSelectedRowId, setError,
   });
 
   const handleCreatePlantingPlan = useCallback(
@@ -163,10 +138,7 @@ export function useMobileHierarchyRowOperations({
   return {
     saveBed,
     bulkCreateBeds,
-    pendingDeletions,
     deleteHierarchyRowWithUndo,
-    undoPendingDeletion,
-    closePendingDeletionSnackbar,
     handleCreatePlantingPlan,
     getHierarchyRowActions,
   };

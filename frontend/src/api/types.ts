@@ -1254,6 +1254,7 @@ export interface GrowingAreaGeometry {
   timeline_revision?: string;
   effective_from: string | null;
   next_effective_from: string | null;
+  parent_id?: number | null;
   measurement_basis: 'dimensions' | 'declared_area' | 'unknown';
   origin: string | null;
   /** True when no geometry is recorded for the date and the present values are shown. */
@@ -1399,6 +1400,7 @@ export interface AreaRemovalReceipt {
   count: number;
   targets: Array<{ id: number; name: string; outcome: 'delete' | 'retire' }>;
   season_label: string;
+  season?: number | null;
   batch_id: number;
 }
 

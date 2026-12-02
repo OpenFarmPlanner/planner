@@ -145,7 +145,7 @@ def _item(
     project: Project, kind: AreaKind, area: Model, season: Season | None, *, lock: bool,
     suggest: bool, task_offset: int = 0,
 ) -> RemovalItem:
-    if not area_removal_preserves_records(project, kind, area.pk):
+    if not area_removal_preserves_records(project, kind, area.pk, season=season):
         fields, beds = _subtree(project, kind, area.pk)
         return RemovalItem(
             kind=kind, area=area, outcome=OUTCOME_DELETE,
@@ -395,6 +395,7 @@ def confirm_area_removal(
             'targets': targets,
             'name': items[0].area.name if len(items) == 1 else '',
             'count': len(items),
+            'season': season.pk if season else None,
             'season_label': season.label if season else '',
             'version_ids': retired,
             '_superseded_setup_ids': replaced_setup,

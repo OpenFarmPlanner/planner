@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Box, Button, CircularProgress, Link, Stack, Typography } from '@mui/material';
+import useEventCallback from '@mui/utils/useEventCallback';
 import axios from 'axios';
 import { Link as RouterLink } from 'react-router';
 import { growingAreaRemovalAPI } from '../../../api/api';
@@ -34,28 +35,49 @@ function errorCode(error: unknown): string | null {
  * server decides per area whether it is deleted (unused) or retired from the
  * season (used), and the whole set is confirmed or refused together.
  */
-export function AreaRemovalDialog({ request, onDone, container }: {
+export function AreaRemovalDialog({ request, onDone, container, canUndoRemoval = false }: {
   request: AreaRemovalRequest;
   onDone: (receipt: AreaRemovalReceipt | null) => void;
   container?: () => HTMLElement;
+  canUndoRemoval?: boolean;
 }) {
   const { t, i18n } = useTranslation(['hierarchy', 'common']);
   const locale = resolveLocaleFromLanguage(i18n.resolvedLanguage ?? i18n.language);
   const [preview, setPreview] = useState<AreaRemovalPreview | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [rechecked, setRechecked] = useState(false);
   const [busy, setBusy] = useState(true);
+  const [dialogOpen, setDialogOpen] = useState(!canUndoRemoval);
   const [seasonId, setSeasonId] = useState(request.season);
   const [dependencyPage, setDependencyPage] = useState<AreaRemovalDependencyPage>();
   const checking = useRef<AbortController | null>(null);
   const confirming = useRef(false);
+  const decisionRequired = useRef(!canUndoRemoval);
   const openedDependency = useRef(false);
+  const finish = useEventCallback(onDone);
+  const reconcile = useEventCallback(() => request.onReconcile?.());
   const followDependency = () => { openedDependency.current = true; };
   const number = useCallback((value: number) => formatLocalizedNumber(value, locale), [locale]);
   const date = useCallback((value: string) => formatSeasonDate(value, locale), [locale]);
+  const save = useCallback(async (token: string): Promise<string | null> => {
+    confirming.current = true;
+    let receipt: AreaRemovalReceipt;
+    try {
+      const { data } = await growingAreaRemovalAPI.confirm(token, crypto.randomUUID());
+      receipt = data;
+    } catch (error) {
+      reconcile();
+      return errorCode(error) ?? 'commitFailed';
+    } finally {
+      confirming.current = false;
+    }
+    finish(receipt);
+    return null;
+  }, [finish, reconcile]);
   const load = useCallback(async (
-    season?: number | null, updateNotice: string | null = null, page?: AreaRemovalDependencyPage,
+    season?: number | null, updateNotice = false, page?: AreaRemovalDependencyPage, automatic = false,
   ) => {
+    if (confirming.current) return;
     checking.current?.abort();
     const controller = new AbortController();
     checking.current = controller;
@@ -63,36 +85,60 @@ export function AreaRemovalDialog({ request, onDone, container }: {
     setDependencyPage(page);
     setPreview(null);
     setProblem(null);
-    setNotice(updateNotice);
+    setRechecked(updateNotice);
     setBusy(true);
+    const fetchPreview = async (targetSeason?: number | null) => (await growingAreaRemovalAPI.preview({
+      kind: request.kind, ids: request.targets.map(target => target.id),
+      ...(targetSeason !== undefined && { season: targetSeason }),
+      ...(page !== undefined && { dependency_page: page }),
+    }, controller.signal)).data;
     try {
-      const { data } = await growingAreaRemovalAPI.preview({
-        kind: request.kind, ids: request.targets.map(target => target.id),
-        ...(season !== undefined && { season }),
-        ...(page !== undefined && { dependency_page: page }),
-      }, controller.signal);
+      let data = await fetchPreview(season);
       if (controller.signal.aborted) return;
+      if (automatic && !decisionRequired.current && data.can_confirm && data.token
+        && (season === undefined || data.season === season)) {
+        const failure = await save(data.token);
+        if (!failure || controller.signal.aborted) return;
+        if (failure !== 'geometry_preview_stale') {
+          setProblem(failure);
+          decisionRequired.current = true;
+          setDialogOpen(true);
+          return;
+        }
+        data = await fetchPreview(data.season);
+        if (controller.signal.aborted) return;
+        setRechecked(true);
+      }
       setSeasonId(data.season);
       setPreview(data);
+      decisionRequired.current = true;
+      setDialogOpen(true);
+      if (data.conflicts.some(item => item.code === 'geometry_area_retired')) reconcile();
     } catch (error) {
-      if (!controller.signal.aborted) setProblem(errorCode(error) ?? 'generic');
+      if (!controller.signal.aborted) {
+        const code = errorCode(error);
+        if (code === 'not_found') reconcile();
+        setProblem(code ?? 'checkFailed');
+        decisionRequired.current = true;
+        setDialogOpen(true);
+      }
     } finally {
       if (checking.current === controller) {
         checking.current = null;
         setBusy(false);
       }
     }
-  }, [request]);
+  }, [request, reconcile, save]);
 
   useEffect(() => {
     let active = true;
-    queueMicrotask(() => { if (active) void load(request.season); });
+    queueMicrotask(() => { if (active) void load(request.season, false, undefined, canUndoRemoval); });
     return () => {
       active = false;
       checking.current?.abort();
       checking.current = null;
     };
-  }, [load, request.season]);
+  }, [load, request.season, canUndoRemoval]);
 
   useEffect(() => {
     const refreshOnReturn = () => {
@@ -146,7 +192,7 @@ export function AreaRemovalDialog({ request, onDone, container }: {
     const offset = dependencyPage?.area === area && dependencyPage.kind === kind ? dependencyPage.offset : 0;
     const more = listed > 0 && offset + listed < count;
     if (!offset && !more) return null;
-    const jump = (nextOffset: number) => { void load(seasonId, null, { area, kind, offset: nextOffset }); };
+    const jump = (nextOffset: number) => { void load(seasonId, false, { area, kind, offset: nextOffset }); };
     return <Stack direction="row" spacing={1}>
       {offset > 0 && <Button size="small" disabled={busy}
         onClick={() => jump(Math.max(0, offset - DEPENDENCY_PAGE_SIZE))}>{t('removal.previousDependencies')}</Button>}
@@ -165,49 +211,48 @@ export function AreaRemovalDialog({ request, onDone, container }: {
   };
 
   const confirm = async () => {
-    if (!preview?.can_confirm || !preview.token || checking.current || confirming.current) return;
-    confirming.current = true;
+    if (problem || !preview?.can_confirm || !preview.token || checking.current || confirming.current) return;
     setBusy(true);
-    setProblem(null);
-    setNotice(null);
-    try {
-      const { data } = await growingAreaRemovalAPI.confirm(preview.token, crypto.randomUUID());
-      onDone(data);
-    } catch (error) {
-      if (errorCode(error) === 'geometry_preview_stale') {
-        void load(seasonId, t('removal.rechecked'));
-        return;
-      }
-      setBusy(false);
-      setProblem(errorCode(error) ?? 'generic');
-    } finally {
-      confirming.current = false;
+    setRechecked(false);
+    const failure = await save(preview.token);
+    if (failure === 'geometry_preview_stale') {
+      void load(seasonId, true);
+      return;
     }
+    if (!failure) return;
+    setPreview(null);
+    setProblem(failure);
+    setBusy(false);
   };
 
+  if (!dialogOpen) return null;
   const single = request.targets.length === 1;
   const title = single ? t('removal.title', { name: request.targets[0].name })
     : t('removal.titleMany', { count: request.targets.length, formatted: number(request.targets.length) });
   const targets = preview?.targets ?? [];
   const shownTargets = targets.slice(0, LISTED_TARGETS);
   const hidden = targets.length - LISTED_TARGETS;
-  const hasSeasonalRemoval = targets.some(target => target.outcome === 'retire' && target.effective_from);
+  const canConfirm = Boolean(preview?.can_confirm && preview.token);
+  const showOutcome = canConfirm && !busy && !problem;
   const hasDependencies = preview?.conflicts.some(item => LATER_SEASON_CONFLICTS.has(item.code));
   const needsLaterSeason = !preview?.suggested_season && hasDependencies;
   return (
     <ConfirmationDialog open title={title} container={container} maxWidth="sm" fullWidth disableBackdropClose
       messageTypographyProps={{ component: 'div' }}
-      message={<Stack spacing={1.5}>
-        {busy && !preview && <Stack role="status" direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+      message={<Stack spacing={1}>
+        {busy && <Stack role="status" direction="row" spacing={1} sx={{ alignItems: 'center' }}>
           <CircularProgress size={16} />
           <Typography variant="body2">{t('geometryChange.checking')}</Typography>
         </Stack>}
-        {single ? targets[0] && <Typography variant="body2">{outcome(targets[0])}</Typography>
+        {preview && !canConfirm && <Typography variant="body2">
+          {t(preview.season === null ? 'removal.blockedUnscoped' : 'removal.blocked')}
+        </Typography>}
+        {single ? showOutcome && targets[0] && <Typography variant="body2">{outcome(targets[0])}</Typography>
           : targets.length > 0 && <Box component="ul" aria-label={title} sx={{ m: 0, pl: 2.5 }}>
           {shownTargets.map(target => (
             <Typography component="li" variant="body2" key={target.id} sx={{ overflowWrap: 'anywhere' }}>
               <Box component="span" sx={{ fontWeight: 600 }}>{target.name}</Box>
-              {outcome(target) && ` · ${outcome(target)}`}
+              {showOutcome && outcome(target) && ` · ${outcome(target)}`}
             </Typography>
           ))}
           {hidden > 0 && <Typography component="li" variant="body2">
@@ -217,7 +262,7 @@ export function AreaRemovalDialog({ request, onDone, container }: {
                 {targets.slice(LISTED_TARGETS).map(target => (
                   <Box component="li" key={target.id} sx={{ overflowWrap: 'anywhere' }}>
                     <Box component="span" sx={{ fontWeight: 600 }}>{target.name}</Box>
-                    {outcome(target) && ` · ${outcome(target)}`}
+                    {showOutcome && outcome(target) && ` · ${outcome(target)}`}
                     {planDependencies(target)}
                   </Box>
                 ))}
@@ -225,36 +270,41 @@ export function AreaRemovalDialog({ request, onDone, container }: {
             </details>
           </Typography>}
         </Box>}
-        {hasSeasonalRemoval && <Typography variant="body2">{t('removal.explanation')}</Typography>}
-        {preview?.conflicts.map((item, index) => (
-          <Alert severity="error" key={`${item.code}-${String(item.area_id ?? index)}`}>
-            {finding(item)}
-            {item.tasks && <Box component="ul" sx={{ my: 0.5, pl: 2.5, overflowWrap: 'anywhere' }}>
-              {item.tasks.slice(0, 5).map(taskLink)}
-              {item.tasks.length > 5 && <li><details>
-                <summary>{t('removal.more', { count: item.tasks.length - 5, formatted: number(item.tasks.length - 5) })}</summary>
-                <Box component="ul" sx={{ pl: 2.5 }}>{item.tasks.slice(5).map(taskLink)}</Box>
-              </details></li>}
-            </Box>}
-            {item.tasks && typeof item.area_id === 'number'
-              && pageControls(item.area_id, 'tasks', item.task_count ?? item.tasks.length, item.tasks.length)}
-          </Alert>
-        ))}
+        {Boolean(preview?.conflicts.length) && <Alert severity="warning" sx={{ '& .MuiAlert-message': { minWidth: 0 } }}>
+          <Stack component="ul" spacing={0.75} sx={{ m: 0, pl: 2, overflowWrap: 'anywhere' }}>
+            {preview?.conflicts.map((item, index) => (
+              <Box component="li" key={`${item.code}-${String(item.area_id ?? index)}`}>
+                {finding(item)}
+                {item.tasks && <Box component="ul" sx={{ my: 0.5, pl: 2.5, overflowWrap: 'anywhere' }}>
+                  {item.tasks.slice(0, 5).map(taskLink)}
+                  {item.tasks.length > 5 && <li><details>
+                    <summary>{t('removal.more', {
+                      count: item.tasks.length - 5, formatted: number(item.tasks.length - 5),
+                    })}</summary>
+                    <Box component="ul" sx={{ pl: 2.5 }}>{item.tasks.slice(5).map(taskLink)}</Box>
+                  </details></li>}
+                </Box>}
+                {item.tasks && typeof item.area_id === 'number'
+                  && pageControls(item.area_id, 'tasks', item.task_count ?? item.tasks.length, item.tasks.length)}
+              </Box>
+            ))}
+          </Stack>
+        </Alert>}
         {shownTargets.map(planDependencies)}
         {(hasDependencies || problem) && <Button size="small" sx={{ alignSelf: 'flex-start' }}
           disabled={busy} onClick={() => { void load(seasonId); }}>{t('removal.recheck')}</Button>}
-        {preview?.suggested_season && !preview.can_confirm && <SuggestedSeasonAlert
-          season={preview.suggested_season} formatDate={date} disabled={busy} onChoose={chooseSeason} />}
+        {preview?.suggested_season && !canConfirm && <SuggestedSeasonAlert
+          season={preview.suggested_season} formatDate={date} disabled={busy} onChoose={chooseSeason} removing />}
         {needsLaterSeason && <Typography variant="body2">{t('removal.noLaterSeason')}</Typography>}
-        {notice && <Alert severity="info">{notice}</Alert>}
-        {problem && <Alert severity="error">{t(`geometryChange.errors.${problem}`, {
-          defaultValue: t('geometryChange.errors.generic'),
+        {rechecked && !busy && !problem && <Alert severity="info">{t('removal.rechecked')}</Alert>}
+        {problem && <Alert severity="error">{t(`removal.errors.${problem}`, {
+          defaultValue: t(`geometryChange.errors.${problem}`, { defaultValue: t('removal.errors.checkFailed') }),
         })}</Alert>}
       </Stack>}
       cancelLabel={t('common:actions.cancel')}
       confirmLabel={t('removal.confirm')}
       cancelButtonProps={{ disabled: busy && Boolean(preview) }}
-      confirmButtonProps={{ color: 'error', disabled: busy || !preview?.can_confirm, sx: { whiteSpace: 'nowrap' } }}
+      confirmButtonProps={{ color: 'error', disabled: !showOutcome, sx: { whiteSpace: 'nowrap' } }}
       onCancel={() => { if (!busy || !preview) onDone(null); }}
       onConfirm={() => { void confirm(); }} />
   );

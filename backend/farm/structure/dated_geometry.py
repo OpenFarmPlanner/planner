@@ -39,6 +39,7 @@ from farm.services.growing_area_geometry import (
     GeometryFacts,
     GeometryResolution,
     ResolvedGeometry,
+    STATUS_RETIRED,
     area_kind,
     correct_version,
     geometry_view_date,
@@ -157,6 +158,7 @@ def _geometry_block(entry: ResolvedGeometry, as_of: date, recorded: bool) -> dic
         'timeline_revision': entry.timeline_revision,
         'effective_from': entry.effective_from,
         'next_effective_from': entry.next_effective_from,
+        'parent_id': entry.parent_id,
         'measurement_basis': entry.measurement_basis,
         'origin': entry.origin,
         # Present measurements shown for a date without recorded geometry.
@@ -193,6 +195,16 @@ def guard_geometry_update(
     """
     kind = area_kind(instance)
     as_of, season = request_view_date(request)
+    if season is not None:
+        entry = resolve_geometry(request.active_project, as_of, loaded=[instance]).get(
+            kind, instance.pk,
+        )
+        if entry is not None and not entry.assignable:
+            raise GeometryPreviewRequired({
+                'code': 'geometry_area_retired' if entry.status == STATUS_RETIRED
+                else 'geometry_area_unavailable',
+                'detail': 'The area is unavailable in the selected season.',
+            })
     versions = GrowingAreaGeometryVersion.objects.applicable().filter(**{f'{kind}_id': instance.pk})
     match = validated_data.pop('expected_geometry', None)
     if match is not None:
@@ -305,9 +317,16 @@ def guard_area_deletion(request: Any, instance: Model) -> None:
             'code': 'area_last_location',
             'detail': 'The project keeps at least one location.',
         })
-    if not area_removal_preserves_records(project, kind, instance.pk):
+    as_of, season = request_view_date(request)
+    if season is not None:
+        entry = resolve_geometry(project, as_of, loaded=[instance]).get(kind, instance.pk)
+        if entry is not None and not entry.assignable and entry.status != STATUS_RETIRED:
+            raise GeometryPreviewRequired({
+                'code': 'geometry_area_unavailable',
+                'detail': 'The area is unavailable in the selected season.',
+            })
+    if not area_removal_preserves_records(project, kind, instance.pk, season=season):
         return
-    _as_of, season = request_view_date(request)
     versions = GrowingAreaGeometryVersion.objects.applicable().filter(**{f'{kind}_id': instance.pk})
     start = season.start_date if season else None
     target = (
