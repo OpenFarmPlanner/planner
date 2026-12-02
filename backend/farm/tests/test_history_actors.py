@@ -14,10 +14,20 @@ from rest_framework.test import APITestCase
 
 from accounts.models import AccountDeletionRequest
 from accounts.services import finalize_account_deletion
-from farm.history.actors import GEOMETRY_SOURCE_REVISION, confirmed_conflict_attribution
+from farm.history.actors import (
+    GEOMETRY_SOURCE_REVISION,
+    confirmed_conflict_attribution,
+    confirmed_geometry_revision_id,
+)
 from farm.history.project_restore import CHECKPOINT_KEY
 from farm.history.records import record_entity_revision, start_batch_operation
-from farm.models import BatchOperation, EntityRevision, Project, ProjectMembership
+from farm.models import (
+    BatchOperation,
+    EntityRevision,
+    GrowingAreaGeometryVersion,
+    Project,
+    ProjectMembership,
+)
 
 API = '/openfarmplanner/api'
 
@@ -176,7 +186,7 @@ class HistoryActorTests(APITestCase):
         self.assertEqual(changed.status_code, 200, changed.data)
         self.assertEqual(revisions.latest('pk').actor_account_id, self.bob.pk)
 
-    def test_mirror_refresh_uses_the_confirmed_geometry_actor(self):
+    def test_mirror_refresh_uses_the_confirmed_geometry_actor_after_correction_undo(self):
         site = self._create('locations', {'name': 'Site', 'length_m': 24, 'width_m': 24})
         parcel = self._create('fields', {
             'location': site, 'name': 'Parcel', 'length_m': 12, 'width_m': 12,
@@ -200,13 +210,31 @@ class HistoryActorTests(APITestCase):
         change = BatchOperation.objects.get(pk=receipt.data['batch_id'])
         recorded = change.revisions.get(entity_type='bed', object_id=bed)
         self.assertEqual(recorded.actor_account_id, self.bob.pk)
+        version = GrowingAreaGeometryVersion.objects.get(pk=receipt.data['version_id'])
+        self.assertEqual(confirmed_geometry_revision_id(self.project, 'bed', bed, version),
+                         recorded.pk)
+
+        self.client.force_authenticate(self.alice)
+        correction = self.client.post(f'{API}/growing-area-geometry/preview/', {
+            'kind': 'bed', 'id': bed, 'action': 'correction',
+            'version_id': receipt.data['version_id'], 'length_m': 6, 'width_m': 2,
+        }, format='json')
+        self.assertEqual(correction.status_code, 200, correction.data)
+        corrected = self.client.post(f'{API}/growing-area-geometry/confirm/', {
+            'token': correction.data['token'], 'request_id': str(uuid4()),
+        }, format='json')
+        self.assertEqual(corrected.status_code, 200, corrected.data)
+        undo = self.client.post(f"{API}/history/batch/{corrected.data['batch_id']}/revert/")
+        self.assertEqual(undo.status_code, 200, undo.data)
+        change.refresh_from_db()
+        self.assertGreater(change.context['_undo_revision'], change.context['revision_after'])
+        self.assertIsNone(confirmed_geometry_revision_id(self.project, 'bed', bed, version))
 
         class EffectiveDate(date):
             @classmethod
             def today(cls):
                 return future
 
-        self.client.force_authenticate(self.alice)
         with patch('farm.services.growing_area_geometry.date', EffectiveDate):
             other_write = self.client.patch(f'{API}/locations/{site}/', {'name': 'Renamed site'},
                                             format='json')

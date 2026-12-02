@@ -8,6 +8,7 @@ from typing import Literal
 
 from django.contrib.auth import get_user_model
 from django.db import connection, transaction
+from django.db.models import Q
 from django.db.models.fields.json import KeyTransform
 from django.http import Http404
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
@@ -117,13 +118,18 @@ class ConflictAttribution:
 
 def confirmed_geometry_revision_id(project, kind, area_id, version) -> int | None:
     """Find the recorded mutation behind this exact effective version."""
+    # Checked Undo can advance the revision while restoring the preceding change.
+    current_revision = Q(batch_operation__context___undo_revision=version.revision) | Q(
+        batch_operation__context___undo_revision__isnull=True,
+        batch_operation__context__revision_after=version.revision,
+    )
     matches = list(EntityRevision.objects.filter(
+        current_revision,
         project=project, entity_type=kind, object_id=area_id,
         batch_operation__project=project, batch_operation__completed_at__isnull=False,
         batch_operation__reverted_at__isnull=True,
         batch_operation__operation_type=BatchOperation.TYPE_GEOMETRY_CHANGE,
         batch_operation__context__version_id=version.pk,
-        batch_operation__context__revision_after=version.revision,
     ).order_by().values_list('pk', flat=True)[:2])
     return matches[0] if len(matches) == 1 else None
 
