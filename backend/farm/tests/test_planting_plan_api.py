@@ -922,7 +922,9 @@ def _recorded_layout_fixture(slug: str) -> tuple[APIClient, PlantingPlan]:
     crop.expected_yield = Decimal('2')
     crop.seed_rate_value = Decimal('1')
     crop.seed_rate_unit = 'seeds_per_plant'
-    crop.save(update_fields=['harvest_method', 'expected_yield', 'seed_rate_value', 'seed_rate_unit'])
+    crop.save(update_fields=[
+        'harvest_method', 'expected_yield', 'seed_rate_value', 'seed_rate_unit',
+    ])
     _measured_bed(bed)
     today = timezone.localdate()
     season = Season.objects.create(
@@ -992,7 +994,8 @@ def test_recorded_layout_correction_requires_specific_actual_confirmation(
     plan.refresh_from_db()
     assert getattr(plan, field) == today
     assert plan.row_count == 3 and plan.row_length_m == Decimal('2.000')
-    undo = client.post(f"/openfarmplanner/api/history/batch/{saved.json()['undo_batch_id']}/revert/")
+    undo_batch_id = saved.json()['undo_batch_id']
+    undo = client.post(f'/openfarmplanner/api/history/batch/{undo_batch_id}/revert/')
     assert undo.status_code == 200, undo.content
     plan.refresh_from_db()
     assert getattr(plan, field) == today
@@ -1128,7 +1131,8 @@ def test_layout_undo_does_not_restore_allocation_below_comparable_record() -> No
     assert response.status_code == 200, response.content
     saved = _confirm_layout(client, url, draft, response.json())
     assert saved.status_code == 200, saved.content
-    undo = client.post(f"/openfarmplanner/api/history/batch/{saved.json()['undo_batch_id']}/revert/")
+    undo_batch_id = saved.json()['undo_batch_id']
+    undo = client.post(f'/openfarmplanner/api/history/batch/{undo_batch_id}/revert/')
     assert undo.status_code == 409, undo.content
     assert undo.json()['code'] == 'crop_layout_undo_changed'
     plan.refresh_from_db()
@@ -1164,7 +1168,9 @@ def test_layout_spacing_only_checks_work_and_ordinary_update_cannot_bypass_it() 
     )
     assert movement.status_code == 200
     assert movement.json()['recorded_work'] is None
-    moved = client.post(url, {**draft, 'confirmed_allocation': movement.json()['after']}, format='json')
+    moved = client.post(
+        url, {**draft, 'confirmed_allocation': movement.json()['after']}, format='json',
+    )
     assert moved.status_code == 200, moved.content
     assert moved.json()['id'] == plan.pk
 
