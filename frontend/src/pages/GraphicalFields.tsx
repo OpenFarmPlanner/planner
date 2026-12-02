@@ -9,7 +9,9 @@ import {
   useTheme,
   useMediaQuery,
 } from "@mui/material";
-import { Group, Layer, Rect, Stage, Text, Transformer, type KonvaNodeEvents } from "react-konva";
+import { Circle, Group, Layer, Rect, Stage, Text, Transformer, type KonvaNodeEvents } from "react-konva";
+import CloseIcon from '@mui/icons-material/Close';
+import PlaceOutlinedIcon from '@mui/icons-material/PlaceOutlined';
 import type Konva from "konva";
 import { alpha } from "@mui/material/styles";
 import useEventCallback from '@mui/utils/useEventCallback';
@@ -65,7 +67,7 @@ import { layoutRect } from '../planting-plans/plantLayouts';
 import AutorenewIcon from "@mui/icons-material/Autorenew";
 import { isPrimaryModifierOnly, undoRedoShortcut } from "../utils/platform";
 import {
-  clampDelta, moveDeltaToStored, moveDeltaToView, pickBoxedAreas, storedDelta, useGraphicalMoveSelection, type BoxableArea, type MoveSelection, type MoveSelectionItem, type MoveTarget,
+  clampDelta, moveDeltaToStored, moveDeltaToView, moveFits, pickBoxedAreas, storedDelta, useGraphicalMoveSelection, type BoxableArea, type MoveSelection, type MoveSelectionItem, type MoveTarget,
 } from "./useGraphicalMoveSelection";
 import { DraftHistoryButtons, GraphicalContextToolbar } from "./GraphicalContextToolbar";
 import SpaceDashboardOutlinedIcon from "@mui/icons-material/SpaceDashboardOutlined";
@@ -168,7 +170,7 @@ import {
   type RectViewModel,
 } from "./graphicalFieldsGeometry";
 import { previewMovedParcels, worsensAreaOverlap } from "./graphicalAreaMoves";
-import { useAreaDrag, type AreaDragOptions, type DragSnapping } from "./graphicalAreaDrag";
+import { hasShift, resolveAreaPosition, useAreaDrag, type AreaDragOptions, type DragSnapping } from "./graphicalAreaDrag";
 import { getGraphicalPortalContainer, useGraphicalStageSize } from "./useGraphicalStageSize";
 import { formatLocalizedNumber, getActiveFormattingLocale } from "../utils/numberLocalization";
 import LoadRetryButton from '../components/LoadRetryButton';
@@ -201,6 +203,16 @@ type AreaMoveSession = {
   siblings: readonly RectViewModel[];
   request: Omit<GraphicAreaMovePayload, 'dx' | 'dy'>;
 };
+
+type AreaDestination = {
+  session: AreaMoveSession;
+  area: RectViewModel;
+  center: Point;
+  name: string;
+  snapping: Omit<DragSnapping, 'zoom'>;
+};
+
+const MOVE_TAP_SLOP = 8;
 
 const NUDGE_DIRECTIONS = new Map<string, readonly [number, number]>([
   ['ArrowLeft', [-1, 0]], ['ArrowRight', [1, 0]], ['ArrowUp', [0, -1]], ['ArrowDown', [0, 1]],
@@ -431,6 +443,13 @@ export default function GraphicalFields({
   const clearAreaSelection = () => setAreaSelection({ scope: selectionScope, keys: [], mode: false });
   // Selected beds or parcels share one preview and one checked write per gesture.
   const moveSelection = useGraphicalMoveSelection();
+  const [areaDestination, setAreaDestination] = useState<AreaDestination | null>(null);
+  const destinationPress = useRef<Point | null>(null);
+  const cancelAreaDestination = () => {
+    destinationPress.current = null;
+    setAreaDestination(null);
+    if (areaDestination) setMoveError(null);
+  };
   // Ctrl/⌘+Z for checked saved changes of this Graphic session (#1780).
   const committedUndo = useCommittedGraphicUndo(canRevertHistory);
   const resetCommittedHistory = committedUndo.reset;
@@ -1198,6 +1217,23 @@ export default function GraphicalFields({
     const view = moveDeltaToView(session.selection, dx, dy);
     return worsensAreaOverlap(session.siblings, session.request.ids, { x: view.dx, y: view.dy });
   };
+  const areaMovePosition = (session: AreaMoveSession, area: RectViewModel) => {
+    const { selection } = session;
+    const toStoredDelta = (position: Point) => moveDeltaToStored(selection, position.x - area.x, position.y - area.y);
+    return {
+      toStoredDelta,
+      constrain: (point: Point) => {
+        const wanted = toStoredDelta(point);
+        const delta = clampDelta(selection, wanted.dx, wanted.dy);
+        const view = moveDeltaToView(selection, delta.dx, delta.dy);
+        return { x: area.x + view.dx, y: area.y + view.dy };
+      },
+      acceptSnap: (point: Point) => {
+        const delta = toStoredDelta(point);
+        return !areaMoveOverlap(session, delta.dx, delta.dy);
+      },
+    };
+  };
   const previewAreaMove = (session: AreaMoveSession, dx: number, dy: number) => {
     moveSelection.show({ ...session.selection, dx, dy });
     setMoveOverlapping(areaMoveOverlap(session, dx, dy));
@@ -1319,12 +1355,82 @@ export default function GraphicalFields({
       request: { kind, parent: parentId, revision, ids: items.map(area => area.id), inferred } };
   };
 
+  const chooseAreaDestination = () => {
+    const selection = moveSelection.selection;
+    if (!selection || !activeScene || moveDrag.current || moveKeys.current) return;
+    const key = graphicalObjectKey(selection.kind, selection.items[0].id);
+    const described = moveTargets.get(key);
+    const object = areaObjects.get(key);
+    if (!described || !object?.rect) return;
+    const session = startAreaMove(described);
+    const area = session?.siblings.find(item => item.id === described.item.id);
+    if (!session || !area) return;
+    const { spacing } = activeScene;
+    const isParcel = selection.kind === 'field';
+    const pixelsPerMeter = isParcel ? { x: FIELD_WORLD_PX_PER_METER, y: FIELD_WORLD_PX_PER_METER }
+      : activeScene.parcels.find(parcel => parcel.rect.id === selection.parentId)?.layout.pixelsPerMeter;
+    const centimeters = isParcel ? spacing.parcel_path_spacing_cm : spacing.bed_path_spacing_cm;
+    const center = { x: object.rect.x + object.rect.width / 2, y: object.rect.y + object.rect.height / 2 };
+    destinationPress.current = null;
+    setSelectionBox(null);
+    setBoxToolLocation(null);
+    setAreaDestination({ session, area, center, name: object.name, snapping: {
+      enabled: spacing.snap_to_path_spacing, thresholdPx: isParcel ? FIELD_SNAP_THRESHOLD : SNAP_THRESHOLD,
+      spacing: pixelsPerMeter ? { centimeters, pixelsPerMeter } : undefined,
+    } });
+  };
+
+  const beginDestinationPress = (locationId: number, event: MouseEvent | TouchEvent) => {
+    const primary = 'touches' in event ? event.touches.length === 1 : event.button === 0;
+    destinationPress.current = primary ? stageRefs.current[locationId]?.getPointerPosition() ?? null : null;
+  };
+  const trackDestinationPress = (locationId: number) => {
+    const start = destinationPress.current;
+    const current = stageRefs.current[locationId]?.getPointerPosition();
+    if (start && current && Math.hypot(current.x - start.x, current.y - start.y) > MOVE_TAP_SLOP) {
+      destinationPress.current = null;
+    }
+  };
+  const pickAreaDestination = (locationId: number, event: KonvaEventObject<MouseEvent | TouchEvent>) => {
+    if (!areaDestination) {
+      objects.releaseStage(event);
+      return;
+    }
+    trackDestinationPress(locationId);
+    const began = destinationPress.current;
+    destinationPress.current = null;
+    const stage = stageRefs.current[locationId];
+    const point = stage?.getRelativePointerPosition();
+    const { session, area, center, snapping } = areaDestination;
+    if (!began || !stage || !point || activePinches.current.has(locationId) || session.selection.locationId !== locationId) return;
+    if (!canEditAreas || !isLocationEditMode(locationId)) {
+      cancelAreaDestination();
+      return;
+    }
+    const { toStoredDelta, ...rules } = areaMovePosition(session, area);
+    const wanted = { x: area.x + point.x - center.x, y: area.y + point.y - center.y };
+    const delta = toStoredDelta(wanted);
+    if (!moveFits(session.selection, delta.dx, delta.dy)) {
+      setMoveError({ locationId, message: t('fields:graphical.moveSelection.outside') });
+      return;
+    }
+    const position = resolveAreaPosition({ ...rules, area, snapping: { ...snapping, zoom: stage.scaleX() },
+      neighbors: session.siblings.filter(neighbor => !session.request.ids.includes(neighbor.id)) },
+    wanted, hasShift(event.evt));
+    const { dx, dy } = toStoredDelta(position);
+    cancelAreaDestination();
+    void commitAreaMove(session, dx, dy);
+  };
+
   // One arrow-key gesture can contain multiple keys and repeated keydown events.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return;
       if (event.key === 'Escape') {
-        if (cancelAreaGesture()) {
+        if (areaDestination) {
+          cancelAreaDestination();
+          event.preventDefault();
+        } else if (cancelAreaGesture()) {
           event.preventDefault();
           stopKonvaDragging();
         } else if (moveSelection.selection && !movePending.current) {
@@ -1336,7 +1442,7 @@ export default function GraphicalFields({
       }
       const direction = NUDGE_DIRECTIONS.get(event.key);
       const target = event.target instanceof Element ? event.target : document.activeElement;
-      if (!direction || event.altKey || event.ctrlKey || event.metaKey || moveDrag.current || movePending.current
+      if (!direction || areaDestination || event.altKey || event.ctrlKey || event.metaKey || moveDrag.current || movePending.current
         || isTypingInEditableElement(target) || target?.closest('[role="menu"], [role="listbox"], [aria-modal="true"]')) return;
       const selected = moveSelection.selection;
       const described = selected ? moveTargets.get(graphicalObjectKey(selected.kind, selected.items[0].id))
@@ -1365,7 +1471,10 @@ export default function GraphicalFields({
       moveKeys.current = null;
       void commitAreaMove(gesture.session, gesture.dx, gesture.dy);
     };
-    const onBlur = () => { if (cancelAreaGesture()) stopKonvaDragging(); };
+    const onBlur = () => {
+      destinationPress.current = null;
+      if (cancelAreaGesture()) stopKonvaDragging();
+    };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', onBlur);
@@ -1383,6 +1492,7 @@ export default function GraphicalFields({
     if (moveSelection.selection) moveSelection.clear();
     setBoxToolLocation(null);
     setSelectionBox(null);
+    if (areaDestination) setAreaDestination(null);
   }
   const closeObjectOverlays = objects.close;
   // A duplicate is placed beside the existing areas, never over them; selecting
@@ -1806,6 +1916,7 @@ export default function GraphicalFields({
   const selectForResize = (
     kind: DimensionEdit['kind'], id: number, event: KonvaEventObject<MouseEvent | TouchEvent | PointerEvent>,
   ) => {
+    if (areaDestination) return;
     const key = graphicalObjectKey(kind, id);
     if ((event.target as Konva.Node).getAttr('data-graphical-object-key') !== key) return;
     event.cancelBubble = true;
@@ -2365,6 +2476,7 @@ export default function GraphicalFields({
   const handleRotate = (locationId: number, direction: -1 | 1): void => {
     const layout = locationLayouts.find(item => item.location.id === locationId);
     if (!layout) return;
+    cancelAreaDestination();
     objects.close();
     resetTransientInteractionState();
     stopKonvaDragging();
@@ -2477,7 +2589,7 @@ export default function GraphicalFields({
   };
 
   const handleStageDoubleTap = (locationId: number): void => {
-    if (!individualPlants.editor.placing) handleZoom(locationId, ZOOM_STEP);
+    if (!areaDestination && !individualPlants.editor.placing) handleZoom(locationId, ZOOM_STEP);
   };
 
   const canStartPanSession = (
@@ -2542,6 +2654,7 @@ export default function GraphicalFields({
   const cancelObjectGesturesForPinch = (locationId: number): void => {
     if (activePinches.current.has(locationId)) return;
     activePinches.current.add(locationId);
+    destinationPress.current = null;
     cancelAreaGesture();
     objects.close();
     endPanSession(locationId);
@@ -2606,9 +2719,12 @@ export default function GraphicalFields({
     viewport: ViewportState,
     event: KonvaEventObject<MouseEvent>,
   ): void => {
-    if (drawPointerDown(locationId, event)) return;
-    if (boxPointerDown(locationId, event)) return;
-    objects.beginStage(event);
+    if (areaDestination) beginDestinationPress(locationId, event.evt);
+    else {
+      if (drawPointerDown(locationId, event)) return;
+      if (boxPointerDown(locationId, event)) return;
+      objects.beginStage(event);
+    }
     beginPanSession(locationId, viewport, event);
   };
 
@@ -2618,7 +2734,8 @@ export default function GraphicalFields({
   ): void => {
     if (drawPointerMove(locationId)) return;
     if (boxPointerMove(locationId)) return;
-    objects.moveStage(event);
+    if (areaDestination) trackDestinationPress(locationId);
+    else objects.moveStage(event);
     continuePanSession(locationId, event);
   };
 
@@ -2634,8 +2751,11 @@ export default function GraphicalFields({
     event: KonvaEventObject<TouchEvent>,
   ): void => {
     const touches = event.evt.touches;
-    if (drawPointerDown(locationId, event)) return;
-    objects.beginStage(event);
+    if (areaDestination) beginDestinationPress(locationId, event.evt);
+    else {
+      if (drawPointerDown(locationId, event)) return;
+      objects.beginStage(event);
+    }
     if (touches.length === 1) {
       beginPanSession(locationId, viewport, event);
       return;
@@ -2739,6 +2859,7 @@ export default function GraphicalFields({
     return true;
   };
   const toggleSelectionBoxTool = (locationId: number) => {
+    cancelAreaDestination();
     setSelectionBox(null);
     setBoxToolLocation(current => (current === locationId ? null : locationId));
   };
@@ -2766,6 +2887,7 @@ export default function GraphicalFields({
   };
   const selectAreaMove = useEventCallback((event: KonvaEventObject<MouseEvent | TouchEvent | PointerEvent>,
     kind: MoveSelection['kind'], id: number, touch: boolean) => {
+    if (areaDestination) return;
     const key = graphicalObjectKey(kind, id);
     if ((event.target as Konva.Node).getAttr('data-graphical-object-key') !== key
       || movePending.current || moveKeys.current) return;
@@ -2803,25 +2925,15 @@ export default function GraphicalFields({
     }
     endPanSession(session.selection.locationId);
     const { selection, request } = session;
-    const positionToDelta = (position: Point) => moveDeltaToStored(selection,
-      position.x - options.area.x, position.y - options.area.y);
+    const { toStoredDelta, ...rules } = areaMovePosition(session, options.area);
     moveDrag.current = { node: event.target, drag: {
       ...options,
+      ...rules,
       blocked: () => activePinches.current.has(selection.locationId),
       neighbors: options.neighbors.filter(neighbor => !request.ids.includes(neighbor.id)),
-      constrain: point => {
-        const wanted = positionToDelta(point);
-        const delta = clampDelta(selection, wanted.dx, wanted.dy);
-        const view = moveDeltaToView(selection, delta.dx, delta.dy);
-        return { x: options.area.x + view.dx, y: options.area.y + view.dy };
-      },
-      acceptSnap: point => {
-        const delta = positionToDelta(point);
-        return !areaMoveOverlap(session, delta.dx, delta.dy);
-      },
       onPreview: position => {
         if (position) {
-          const delta = positionToDelta(position);
+          const delta = toStoredDelta(position);
           previewAreaMove(session, delta.dx, delta.dy);
         } else {
           moveSelection.show(session.previousSelection);
@@ -2829,7 +2941,7 @@ export default function GraphicalFields({
         }
       },
       onDrop: position => {
-        const delta = positionToDelta(position);
+        const delta = toStoredDelta(position);
         void commitAreaMove(session, delta.dx, delta.dy);
       },
     } };
@@ -2878,7 +2990,7 @@ export default function GraphicalFields({
       area: currentFieldRect, neighbors: fieldViewModels, snapping, onGuides: setActiveGuides,
     };
     if (!isDraft) return {
-      draggable: canEditAreas && !moveSaving && !areaDraft && !cropDraftActive && !dimensionSaving
+      draggable: canEditAreas && !areaDestination && !moveSaving && !areaDraft && !cropDraftActive && !dimensionSaving
         && !positionLockSaving && !isPositionLocked(graphicalObjectKey('field', fieldId))
         && !(dimensionEdit && dimensionEditChanged(dimensionEdit)),
       ...selectionEvents, ...areaMoveDrag('field', fieldId, options),
@@ -2929,7 +3041,7 @@ export default function GraphicalFields({
       })),
     };
     if (!isDraft) return {
-      draggable: canEditAreas && !moveSaving && !areaDraft && !cropDraftActive && !dimensionSaving
+      draggable: canEditAreas && !areaDestination && !moveSaving && !areaDraft && !cropDraftActive && !dimensionSaving
         && !positionLockSaving && !isPositionLocked(graphicalObjectKey('bed', bedVm.id))
         && !(dimensionEdit && dimensionEditChanged(dimensionEdit)),
       ...selectionEvents, ...areaMoveDrag('bed', bedVm.id, options),
@@ -3126,6 +3238,8 @@ export default function GraphicalFields({
           }
           const contentBounds = getContentBoundsForLocation(locationId);
           const locationIsEditable = isLocationEditMode(locationId);
+          const isMoveSelectionLocked = Boolean(moveSelection.selection?.items.some(item => isPositionLocked(
+            graphicalObjectKey(moveSelection.selection!.kind, item.id))));
           const showIndividualPanel = individualSeason && individualPlants.editor.open && individualPlants.editor.draft
             && !locationIsEditable && fullscreenLocationId !== locationId;
           const stemDraft = showIndividualPanel ? individualPlants.editor.draft : null;
@@ -3503,20 +3617,36 @@ export default function GraphicalFields({
                     <GraphicalContextToolbar ref={contextToolbarRef} testId="graphical-move-selection"
                       label={t(moveSelection.selection.kind === 'field'
                         ? 'fields:graphical.moveSelection.parcels.label' : 'fields:graphical.moveSelection.label')}
-                      title={t(moveSelection.selection.kind === 'field'
+                      title={areaDestination ? t('fields:graphical.moveSelection.destinationTitle', { name: areaDestination.name })
+                        : t(moveSelection.selection.kind === 'field'
                         ? 'fields:graphical.moveSelection.parcels.title' : 'fields:graphical.moveSelection.title',
                       { count: moveSelection.selection.items.length })}
-                      hint={moveSelection.selection.group ? t('fields:graphical.moveSelection.hint') : undefined}
-                      locked={moveSelection.selection.items.some(item => isPositionLocked(
-                        graphicalObjectKey(moveSelection.selection!.kind, item.id)))}
-                      actions={<>
+                      hint={!areaDestination && moveSelection.selection.group ? t('fields:graphical.moveSelection.hint') : undefined}
+                      locked={isMoveSelectionLocked}
+                      actions={areaDestination ? (
+                        <Button onClick={cancelAreaDestination} sx={{ minHeight: 44 }}>
+                          {t('common:actions.cancel')}
+                        </Button>
+                      ) : <>
                         {(committedUndo.canUndo || committedUndo.canRedo) &&
                           <DraftHistoryButtons {...committedControls} disabled={moveSaving} />}
-                        <Button onClick={() => { moveSelection.clear(); setMoveError(null); }}
-                          disabled={moveSaving} sx={{ minHeight: 44 }}>
-                          {t('fields:graphical.moveSelection.clear')}
+                        <Button onClick={chooseAreaDestination} startIcon={<PlaceOutlinedIcon fontSize="small" />}
+                          disabled={!canEditAreas || moveSaving || positionLockSaving || isMoveSelectionLocked} sx={{ minHeight: 44 }}>
+                          {t('fields:graphical.moveSelection.chooseDestination')}
                         </Button>
-                      </>} />
+                        <Button onClick={() => { moveSelection.clear(); setMoveError(null); }}
+                          aria-label={t('fields:graphical.moveSelection.clear')} title={t('fields:graphical.moveSelection.clear')}
+                          disabled={moveSaving} sx={{ minHeight: 44, minWidth: 44, gap: 0.5 }}>
+                          <CloseIcon fontSize="small" />
+                          <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
+                            {t('fields:graphical.moveSelection.clear')}
+                          </Box>
+                        </Button>
+                      </>}>
+                      {areaDestination && <Typography variant="caption" component="p" role="status">
+                        {t('fields:graphical.moveSelection.destinationHint')}
+                      </Typography>}
+                    </GraphicalContextToolbar>
                   )}
                   {cropLayout.edit?.locationId === locationId && !dimensionEdit && (
                     <GraphicalCropLayoutToolbar ref={contextToolbarRef} key={`crop-layout-${cropLayout.edit.plan.id}`}
@@ -3647,13 +3777,19 @@ export default function GraphicalFields({
                     }
                     onMouseUp={() => handleStageMouseUp(locationId)}
                     onMouseLeave={() => {
+                      destinationPress.current = null;
                       handleStageMouseUp(locationId);
                       objects.cancelPress();
                       objects.clearHover();
                     }}
-                    onClick={objects.releaseStage}
-                    onTap={objects.releaseStage}
-                    onContextMenu={objects.contextStage}
+                    onClick={event => pickAreaDestination(locationId, event)}
+                    onTap={event => pickAreaDestination(locationId, event)}
+                    onContextMenu={event => {
+                      if (areaDestination) {
+                        event.evt.preventDefault();
+                        destinationPress.current = null;
+                      } else objects.contextStage(event);
+                    }}
                     onWheel={(event) => handleStageWheel(locationId, event)}
                     onDblTap={({ evt }) => {
                       if (evt.type === 'touchend' && !objects.didLongPress() && !activePinches.current.has(locationId)) {
@@ -3664,7 +3800,8 @@ export default function GraphicalFields({
                       handleStageTouchStart(locationId, viewport, event)
                     }
                     onTouchMove={(event) => {
-                      objects.moveStage(event);
+                      if (areaDestination) trackDestinationPress(locationId);
+                      else objects.moveStage(event);
                       handleStageTouchMove(locationId, event);
                     }}
                     onTouchEnd={event => {
@@ -3672,6 +3809,7 @@ export default function GraphicalFields({
                       handleStageTouchEnd(locationId, event.evt.touches.length);
                     }}
                     onTouchCancel={event => {
+                      destinationPress.current = null;
                       objects.endTouch(event.evt);
                       objects.cancelPress();
                       handleStageTouchEnd(locationId, event.evt.touches.length);
@@ -3892,6 +4030,10 @@ export default function GraphicalFields({
                             }} />
                         </>
                       )}
+                      {areaDestination && <Circle {...areaDestination.center} radius={5 / viewport.scale}
+                        listening={false} strokeWidth={2} strokeScaleEnabled={false}
+                        stroke={theme.palette.primary.main} fill={theme.palette.background.paper}
+                        data-testid="graphical-move-destination-anchor" />}
                       <GraphicalSnapGuides guides={activeGuides} scale={viewport.scale} />
                       {activePlantGuide && <GraphicalPlantDistanceGuide guide={activePlantGuide} scale={viewport.scale} />}
                       {drawing?.locationId === locationId && drawnRect && (

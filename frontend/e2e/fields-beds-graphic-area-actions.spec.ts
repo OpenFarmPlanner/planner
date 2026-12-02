@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { apiRequest, canvasInteractionPoint, loginWithDeterministicProject, toggleGraphicEdit } from './utils';
+import { activateCanvasTool, apiRequest, canvasInteractionPoint, loginWithDeterministicProject, toggleGraphicEdit } from './utils';
 
 // Graphic's parcel and bed menus offer the List's actions from one shared
 // definition (#1637); creation keeps the user in Graphic.
@@ -546,23 +546,99 @@ test('selects beds or whole parcels with a selection box in Edit graphic', async
   expect(writes).toEqual([]);
 });
 
+test('clicks a snapped destination for a rotated parcel and rejects a stale choice', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphic-click-destination', { loginAsAdmin: true });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', {
+    name: LOCATION, width_m: 40, length_m: 30, parcel_path_spacing_cm: 75, snap_to_path_spacing: true,
+  });
+  const createParcel = (name: string) => apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    name, location: location.id, length_m: 4, width_m: 4,
+  });
+  const moving = await createParcel('Parzelle West');
+  const stationary = await createParcel('Parzelle Ost');
+  const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+    name: 'Westbeet', field: moving.id, length_m: 1, width_m: 1,
+  });
+  const path = `/locations/${location.id}/layouts/`;
+  await apiRequest(page, 'PUT', path, {
+    location_boundary: { x: 0, y: 0 }, bed_layouts: [{ bed: bed.id, x: 6, y: 9 }],
+    field_layouts: [{ field: moving.id, x: 120, y: 160 }, { field: stationary.id, x: 245, y: 160 }],
+  });
+  await openGraphic(page, location.id);
+  await toggleGraphicEdit(page);
+  await activateCanvasTool(page, 'Ansicht um 90° nach rechts drehen');
+  const point = await canvasInteractionPoint(page, `field-rect-${moving.id}`);
+  await page.mouse.click(point.x, point.y);
+  await page.getByTestId('graphical-area-dimensions').getByRole('button', { name: 'Mehrere verschieben' }).click();
+  const toolbar = page.getByRole('region', { name: 'Parzellen verschieben' });
+  const choose = toolbar.getByRole('button', { name: 'Ziel wählen' });
+  const parcelRect = (id: number, world = false) => screenRect(page, `field-rect-${id}`, world);
+  const center = (rect: { x: number; y: number; width: number; height: number }) => ({
+    x: rect.x + rect.width / 2, y: rect.y + rect.height / 2,
+  });
+  const before = await parcelRect(moving.id, true);
+  const bedBefore = await screenRect(page, `bed-rect-${bed.id}`, true);
+  const writes: unknown[] = [];
+  page.on('request', item => {
+    if (item.url().endsWith(path) && item.method() === 'PATCH') writes.push(item.postDataJSON());
+  });
+
+  await choose.click();
+  await expect(toolbar).toContainText('Ziel für „Parzelle West“');
+  const old = await parcelRect(moving.id);
+  const neighbor = await parcelRect(stationary.id);
+  const from = center(old);
+  const near = center(neighbor);
+  const axis = Math.abs(near.x - from.x) > Math.abs(near.y - from.y) ? 'x' : 'y';
+  const size = axis === 'x' ? 'width' : 'height';
+  const side = Math.sign(near[axis] - from[axis]);
+  const gap = old[size] * 0.75 / 4;
+  const target = { ...near, [axis]: near[axis] - side * (old[size] + gap + 3) };
+  const saved = page.waitForResponse(item => item.url().endsWith(path) && item.request().method() === 'PATCH');
+  await page.mouse.click(target.x, target.y);
+  const response = await saved;
+  expect(response.ok(), await response.text()).toBe(true);
+  await expect(toolbar.getByRole('button', { name: 'Rückgängig' })).toBeEnabled();
+  // In stored units, the 4 m parcel is 72 units wide and the 75 cm gap is 13.5.
+  expect(writes).toEqual([expect.objectContaining({ kind: 'field', ids: [moving.id], dx: 39.5, dy: 0 })]);
+  const after = await parcelRect(moving.id, true);
+  const bedAfter = await screenRect(page, `bed-rect-${bed.id}`, true);
+  expect(bedAfter.x - bedBefore.x).toBeCloseTo(after.x - before.x, 4);
+  expect(bedAfter.y - bedBefore.y).toBeCloseTo(after.y - before.y, 4);
+
+  await choose.click();
+  await apiRequest(page, 'PATCH', `/fields/${stationary.id}/`, { name: 'Parzelle Ost neu' });
+  const stale = page.waitForResponse(item => item.url().endsWith(path) && item.request().method() === 'PATCH');
+  const current = center(await parcelRect(moving.id));
+  const away = { ...current, [axis]: current[axis] - side * 20 };
+  await page.mouse.click(away.x, away.y);
+  expect((await stale).status()).toBe(409);
+  await expect(page.getByRole('alert').filter({ hasText: 'Die Anbauflächen wurden inzwischen geändert.' })).toBeVisible();
+  await expect.poll(() => parcelRect(moving.id, true)).toEqual(after);
+});
+
 test.describe('moving several areas on touch', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 800 } });
 
-  test('starts a move selection from the size toolbar and adds beds by tapping', async ({ page, request }, testInfo) => {
+  test('selects and repositions beds by tapping their destination in fullscreen', async ({ page, request }, testInfo) => {
     await loginWithDeterministicProject(page, request, 'graphic-area-move-touch', { loginAsAdmin: true });
-    const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: LOCATION });
+    const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', {
+      name: LOCATION, length_m: 32, width_m: 22, snap_to_path_spacing: false,
+    });
     const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
-      name: PARCEL, location: location.id, length_m: 20, width_m: 10,
+      name: PARCEL, location: location.id, length_m: 18, width_m: 15,
     });
     const beds = [];
     for (const name of ['Beet Nord', 'Beet Mitte']) {
       beds.push(await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
-        name, field: field.id, length_m: 5, width_m: 1.2,
+        name, field: field.id, length_m: 8, width_m: 1.2,
       }));
     }
     await openGraphic(page, location.id);
     await toggleGraphicEdit(page, 'touch');
+    await page.getByRole('button', { name: 'Vollbild öffnen' }).tap();
+    await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
     const tap = async (id: number) => {
       const point = await canvasInteractionPoint(page, `bed-rect-${id}`);
       await page.touchscreen.tap(point.x, point.y);
@@ -578,6 +654,76 @@ test.describe('moving several areas on touch', () => {
     await expect(toolbar).toContainText('2 Beete verschieben');
     await tap(beds[1].id);
     await expect(toolbar).toContainText('1 Beet verschieben');
+
+    const path = `/locations/${location.id}/layouts/`;
+    const writes: unknown[] = [];
+    page.on('request', item => {
+      if (item.url().endsWith(path) && item.method() === 'PATCH') writes.push(item.postDataJSON());
+    });
+    const drawn = () => Promise.all(beds.map(bed => screenRect(page, `bed-rect-${bed.id}`, true)));
+    const before = await drawn();
+    const choose = toolbar.getByRole('button', { name: 'Ziel wählen' });
+    const undo = toolbar.getByRole('button', { name: 'Rückgängig' });
+    await choose.tap();
+    await expect(toolbar).toContainText('Ziel für „Beet Nord“');
+    await expect(toolbar.getByRole('status')).toContainText('neue Mitte');
+    await page.screenshot({ path: testInfo.outputPath('move-destination-touch.png'), animations: 'disabled' });
+    await toolbar.getByRole('button', { name: 'Abbrechen', exact: true }).tap();
+    await expect(choose).toBeVisible();
+    expect(await drawn()).toEqual(before);
+    expect(writes).toEqual([]);
+
+    const place = async () => {
+      const shape = `field-rect-${field.id}`;
+      const [rendered, world] = await Promise.all([screenRect(page, shape), screenRect(page, shape, true)]);
+      const center = { x: 0.73, y: 0.72 };
+      const saved = page.waitForResponse(item => item.url().endsWith(path) && item.request().method() === 'PATCH');
+      await page.touchscreen.tap(rendered.x + rendered.width * center.x, rendered.y + rendered.height * center.y);
+      const response = await saved;
+      expect(response.ok(), await response.text()).toBe(true);
+      await expect(undo).toBeEnabled();
+      await expect.poll(async () => {
+        const [bed] = await drawn();
+        return Math.hypot(bed.x + bed.width / 2 - world.x - world.width * center.x,
+          bed.y + bed.height / 2 - world.y - world.height * center.y);
+      }).toBeLessThan(2.5);
+    };
+    await choose.tap();
+    await place();
+    expect(writes).toEqual([expect.objectContaining({ kind: 'bed', ids: [beds[0].id] })]);
+    expect((await drawn())[1]).toEqual(before[1]);
+    await undo.tap();
+    await expect.poll(drawn).toEqual(before);
+
+    await tap(beds[1].id);
+    await expect(toolbar).toContainText('2 Beete verschieben');
+    await choose.tap();
+    await activateCanvasTool(page, 'Hineinzoomen', 'touch');
+    const canvas = (await page.locator('.konvajs-content').boundingBox())!;
+    const free = { x: canvas.x + canvas.width * 0.3, y: canvas.y + canvas.height * 0.7 };
+    const touch = await page.context().newCDPSession(page);
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [free] });
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: free.x + 35, y: free.y + 25 }] });
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect(toolbar.getByRole('status')).toBeVisible();
+    expect(writes).toHaveLength(1);
+    await page.touchscreen.tap(free.x, free.y);
+    await expect(page.getByRole('alert').filter({ hasText: 'Die Auswahl muss innerhalb ihrer Anbaufläche bleiben.' })).toBeVisible();
+    expect(writes).toHaveLength(1);
+    await place();
+    const after = await drawn();
+    expect(after[0].x - before[0].x).toBeCloseTo(after[1].x - before[1].x, 4);
+    expect(after[0].y - before[0].y).toBeCloseTo(after[1].y - before[1].y, 4);
+    expect(writes).toEqual([
+      expect.objectContaining({ kind: 'bed', ids: [beds[0].id] }),
+      expect.objectContaining({ kind: 'bed', ids: [beds[0].id, beds[1].id] }),
+    ]);
+    await undo.tap();
+    // Canvas outlines have a fixed screen width. Compare the world centers after zooming.
+    const centers = (rectangles: Awaited<ReturnType<typeof drawn>>) => rectangles.map(rect => [
+      (rect.x + rect.width / 2).toFixed(4), (rect.y + rect.height / 2).toFixed(4),
+    ]);
+    await expect.poll(async () => centers(await drawn())).toEqual(centers(before));
     await toolbar.getByRole('button', { name: 'Auswahl aufheben' }).tap();
     await expect(toolbar).toHaveCount(0);
   });
