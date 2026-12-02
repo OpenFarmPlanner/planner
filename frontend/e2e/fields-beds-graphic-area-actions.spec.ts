@@ -378,7 +378,27 @@ test('coalesces keyboard repeats into one checked bed move with undo and redo', 
   await expect(toolbar).toContainText('2 Beete verschieben');
   await expect.poll(drawn).toEqual(during);
 
-  await page.keyboard.press('ControlOrMeta+Z');
+  await toolbar.getByRole('button', { name: 'Ziel wählen' }).click();
+  await expect(toolbar.getByRole('status')).toBeVisible();
+  let releaseUndo!: () => void;
+  const pendingUndo = new Promise<void>(resolve => { releaseUndo = resolve; });
+  const isUndo = (url: string) => /\/history\/batch\/\d+\/revert\/$/.test(new URL(url).pathname);
+  await page.route(url => isUndo(url.href), async route => {
+    await pendingUndo;
+    await route.continue();
+  });
+  const undoStarted = page.waitForRequest(item => isUndo(item.url()));
+  try {
+    await page.keyboard.press('ControlOrMeta+Z');
+    await undoStarted;
+    await expect(toolbar.getByRole('status')).toHaveCount(0);
+    await expect(toolbar.getByRole('button', { name: 'Ziel wählen' })).toBeDisabled();
+    const point = await canvasInteractionPoint(page, `bed-rect-${beds[0].id}`);
+    await page.mouse.click(point.x, point.y);
+    expect(writes).toHaveLength(1);
+  } finally {
+    releaseUndo();
+  }
   await expect.poll(drawn).toEqual(before);
   await toolbar.getByRole('button', { name: 'Wiederholen' }).click();
   await expect.poll(drawn).toEqual(during);

@@ -1402,7 +1402,8 @@ export default function GraphicalFields({
     const stage = stageRefs.current[locationId];
     const point = stage?.getRelativePointerPosition();
     const { session, area, center, snapping } = areaDestination;
-    if (!began || !stage || !point || activePinches.current.has(locationId) || session.selection.locationId !== locationId) return;
+    if (!began || !stage || !point || activePinches.current.has(locationId) || session.selection.locationId !== locationId
+      || movePending.current || committedUndo.isPending()) return;
     if (!canEditAreas || !isLocationEditMode(locationId)) {
       cancelAreaDestination();
       return;
@@ -2139,6 +2140,7 @@ export default function GraphicalFields({
         autoHideDuration: DELETE_UNDO_DURATION_MS,
         actionLabel: t('common:actions.undo'),
         onAction: async () => {
+          cancelAreaDestination();
           const outcome = await committedUndo.revert(batchId);
           showCommittedUndoOutcome(outcome);
           if (outcome === 'locked' && activeLocationId !== null) await refreshPositionLocks(activeLocationId);
@@ -2199,6 +2201,7 @@ export default function GraphicalFields({
         actionLabel: tHierarchy('common:actions.undo'),
         onAction: async () => {
           // The same checked revert as Ctrl/⌘+Z, so the removal is never undone twice (#1780).
+          cancelAreaDestination();
           const outcome = await committedUndo.revert(receipt.batch_id);
           if (outcome === 'undone') showGlobalSnackbar({ severity: 'success', message: tHierarchy('removal.undone') });
           else if (outcome === 'alreadyUndone') {
@@ -2214,6 +2217,7 @@ export default function GraphicalFields({
       || stemMoveKeys.current || draggedStem || individualPlants.editor.saving || layoutMoveKeys.current.size || cropLayout.saving) return;
     const action = direction === 'undo' ? committedUndo.undoLast() : committedUndo.redoLast();
     if (!action) return;
+    cancelAreaDestination();
     movePending.current = true;
     setMoveSaving(true);
     void action.then(async outcome => {
