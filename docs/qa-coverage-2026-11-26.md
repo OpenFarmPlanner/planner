@@ -19,6 +19,15 @@ applies outside this targeted follow-up.
 
 A paired List/Graphic follow-up on `d5d552266` exercised editing both bed dimensions with unused, historical-only, planned, spatially placed and harvested crops, seasonal changes versus corrections, cancellation, capacity and layout conflicts, cross-view readback, duplicate, removal and undo. The same report includes the paired evidence for #1868.
 
+## Targeted follow-up on 2026-12-02 — Graphic bed edits and project history
+
+On `118f13d1889be56683de3006977194c4f7f218db` (v1.297.0), German Chromium
+covered measurement edits, mouse and touch moves, project restore, automatic
+backup recovery, deleted bed recovery and checked geometry Undo. Two
+reproductions concern the origin of a resized bed after Undo and the preview
+of a restore that conflicts with protected seasonal measurements.
+[Browser results, reproductions and screenshots](qa-archive/qa-report-2026-12-02.md).
+
 ## Baseline for the next sweep
 
 This sweep replaces the full-sweep anchor `a2caf390` (1,604 commits earlier)
