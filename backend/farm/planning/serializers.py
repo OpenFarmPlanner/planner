@@ -1001,7 +1001,7 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         if resolve_crop_field(proposed.crop, 'life_cycle') == 'perennial':
             if requested:
                 raise serializers.ValidationError(
-                    {'planned_harvest_start_date': 'Use the seasonal dates for perennial harvests.'},
+                    {'planned_harvest_start_date': 'Use seasonal dates for perennial harvests.'},
                 )
             return
         self._refresh_layout_harvest_dates(current, proposed, {})
