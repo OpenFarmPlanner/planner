@@ -10,7 +10,8 @@ import { isApplePlatform } from '../utils/platform';
 
 type Device = 'desktop' | 'touch';
 type StagePressEvent = KonvaEventObject<MouseEvent | TouchEvent>;
-const PRESS_SLOP = 8;
+type StageClick = (key: string, additive: boolean, touch: boolean) => void;
+export const GRAPHICAL_DRAG_DISTANCE = 8;
 export function graphicalObjectKey(type: HierarchyEntityType, id: number): string {
   return `${type}:${id}`;
 }
@@ -24,7 +25,7 @@ export function isAdditiveClick(event: { shiftKey?: boolean; ctrlKey?: boolean; 
   return Boolean(event.shiftKey || (isApplePlatform() ? event.metaKey : event.ctrlKey));
 }
 
-function objectAt(event: StagePressEvent): string | null {
+export function graphicalObjectAt(event: StagePressEvent): string | null {
   return event.target === event.target.getStage() ? null : event.target.getAttrs()[OBJECT_ATTR] ?? null;
 }
 
@@ -34,7 +35,7 @@ function cropLayoutsAt(event: StagePressEvent): number[] | undefined {
   const stage = event.target.getStage();
   const point = stage?.getPointerPosition();
   if (!stage || !point) return [hit];
-  const key = objectAt(event);
+  const key = graphicalObjectAt(event);
   const ids = new Set([hit]);
   for (const node of stage.find('Rect')) {
     const id = node.getAttr('data-crop-layout-plan');
@@ -67,7 +68,8 @@ export function useGraphicalObjectInteraction(
   const [menu, setMenu] = useState<{ point: Point; key: string; trigger?: HTMLElement; gesture?: Device;
     cropLayoutIds?: readonly number[] } | null>(null);
   const [device, setDevice] = useState<Device | null>(null);
-  const press = useRef<{ key: string | null; point: Point; cropLayoutIds?: readonly number[] } | null>(null);
+  const press = useRef<{ key: string | null; point: Point; target?: Konva.Node;
+    moved?: boolean; cropLayoutIds?: readonly number[] } | null>(null);
   const pendingTap = useRef<{ timer: number; key: string | null } | null>(null);
   const recentLongPress = useRef(0);
   const { start, clear, endTouch } = useLongPressTimer(ROW_LONG_PRESS_MS);
@@ -107,10 +109,10 @@ export function useGraphicalObjectInteraction(
     cancelPress();
   };
 
-  const begin = (key: string | null, point: Point, input: Device, cropLayoutIds?: readonly number[]) => {
+  const begin = (key: string | null, point: Point, input: Device, cropLayoutIds?: readonly number[], target?: Konva.Node) => {
     setDevice(input);
     setHover(null);
-    press.current = { key, point, cropLayoutIds };
+    press.current = { key, point, target, cropLayoutIds };
     if (key && input === 'touch') {
       start(() => {
         recentLongPress.current = Date.now();
@@ -120,19 +122,28 @@ export function useGraphicalObjectInteraction(
   };
 
   const moved = (point: Point): boolean => {
-    const origin = press.current?.point;
-    if (!origin || Math.hypot(point.x - origin.x, point.y - origin.y) <= PRESS_SLOP) return false;
-    cancelPress();
+    const current = press.current;
+    if (!current) return false;
+    if (current.moved) return true;
+    const origin = current.point;
+    if (Math.hypot(point.x - origin.x, point.y - origin.y) <= GRAPHICAL_DRAG_DISTANCE) return false;
+    current.moved = true;
+    clear();
+    cancelTap();
     setHover(null);
     return true;
   };
 
-  const release = (key: string | null, point: Point, additive = false) => {
+  const release = (key: string | null, point: Point, additive = false, click?: StageClick, touch = false) => {
     clear();
-    if (moved(point) || !press.current) return;
+    const dragged = moved(point);
     const from = press.current;
     press.current = null;
-    if (menuOnly || from.key !== key) return;
+    if (dragged || !from || from.key !== key) return;
+    if (menuOnly) {
+      if (key) click?.(key, additive, touch);
+      return;
+    }
     if (key && toggle?.(key, additive, selection?.scope === scope ? selection.key : null)) {
       cancelTap();
       setSelection(null);
@@ -167,13 +178,21 @@ export function useGraphicalObjectInteraction(
       cancelPress();
       return;
     }
-    const key = objectAt(event);
+    const key = graphicalObjectAt(event);
     if (!key && event.target !== event.target.getStage()) {
       close();
       return;
     }
     const point = eventPoint(event.evt);
-    if (point) begin(key, point, input, key ? cropLayoutsAt(event) : undefined);
+    if (point) begin(key, point, input, key ? cropLayoutsAt(event) : undefined, event.target);
+    return key;
+  };
+
+  const claimStageDrag = (event: KonvaEventObject<Event>, key: string) => {
+    const origin = press.current;
+    if (origin?.key !== key || !origin.target || !(event.currentTarget as Konva.Container).isAncestorOf(origin.target)) return false;
+    cancelPress();
+    return true;
   };
 
   return {
@@ -190,8 +209,9 @@ export function useGraphicalObjectInteraction(
     cancelPress,
     clearHover: () => setHover(null),
     hoverObject,
-    isObjectTarget: (event: StagePressEvent) => enabled && !menuOnly && objectAt(event) !== null,
+    isObjectTarget: (event: StagePressEvent) => enabled && !menuOnly && graphicalObjectAt(event) !== null,
     beginStage,
+    claimStageDrag,
     moveStage: (event: StagePressEvent) => {
       if (!enabled) return;
       const point = eventPoint(event.evt);
@@ -204,17 +224,17 @@ export function useGraphicalObjectInteraction(
         moved(point);
         return;
       }
-      hoverObject(objectAt(event), point);
+      hoverObject(graphicalObjectAt(event), point);
     },
     endTouch: (event: TouchEvent) => endTouch(event),
-    releaseStage: (event: StagePressEvent) => {
+    releaseStage: (event: StagePressEvent, click?: StageClick) => {
       if (!enabled) return;
       const point = eventPoint(event.evt);
-      if (point) release(objectAt(event), point, isAdditiveClick(event.evt));
+      if (point) release(graphicalObjectAt(event), point, isAdditiveClick(event.evt), click, 'touches' in event.evt);
     },
     contextStage: (event: KonvaEventObject<MouseEvent>) => {
       if (!enabled) return;
-      const key = objectAt(event);
+      const key = graphicalObjectAt(event);
       if (!key) {
         if (menu) close();
         return;

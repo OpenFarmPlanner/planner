@@ -277,13 +277,16 @@ class BatchOperationRevertView(APIView):
             batch.operation_type == BatchOperation.TYPE_INDIVIDUAL_PLACEMENT
             and batch.context.get('position_only')
         )
-        can_reapply = (
+        can_undo_own_move = (
             batch.operation_type == BatchOperation.TYPE_AREA_MOVE or is_individual_move or (
+                batch.operation_type == BatchOperation.TYPE_INDIVIDUAL_PLACEMENT
+                and batch.context.get('_placement_undo', {}).get('source')
+            ) or (
                 batch.operation_type == BatchOperation.TYPE_CROP_LAYOUT_CHANGE
                 and (batch.context.get('_position_after') or batch.context.get('_layout_move'))
             )
         )
-        if not can_reapply or batch.initiated_by_id != request.user.pk:
+        if not can_undo_own_move or batch.initiated_by_id != request.user.pk:
             require_project_admin(request.user, active_project.id, request=request)
         if is_individual_move or batch.operation_type in (
             BatchOperation.TYPE_AREA_MOVE, BatchOperation.TYPE_CROP_LAYOUT_CHANGE,

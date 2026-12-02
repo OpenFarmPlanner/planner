@@ -838,9 +838,13 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
         """Move a saved stem, preserving its ID if the move changes its parent."""
         payload = GraphicMoveRequestSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
+        lock_crop_project(request.active_project.pk)
         self._lock_plan()
-        plans = move_graphic_stem(self, self.get_object(), payload.validated_data)
-        return Response({'plans': self.get_serializer(plans, many=True).data})
+        plans, batch_id = move_graphic_stem(self, self.get_object(), payload.validated_data)
+        return Response({
+            'plans': self.get_serializer(plans, many=True).data,
+            **({'undo_batch_id': batch_id} if batch_id is not None else {}),
+        })
 
     @extend_schema(request=IndividualTranslationSerializer)
     @action(detail=True, methods=['post'], url_path='graphic-translation')

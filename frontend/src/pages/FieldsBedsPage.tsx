@@ -52,6 +52,7 @@ import { plantingPlanDetailPath } from '../planting-plans/plantingPlanDetailRout
 import { useGrowingAreaIndividualPlans } from '../components/hierarchy/hooks/useGrowingAreaIndividualPlans';
 import { indexIndividualHierarchy } from '../components/hierarchy/utils/individualHierarchyRows';
 import { getGraphicalPortalContainer } from './useGraphicalStageSize';
+import { parcelMeters } from './individualPlantGeometry';
 
 const VIEW_MODE_STORAGE_KEY = 'fieldsBedsViewMode';
 const CROP_TIME_SWITCH_KEY = 'growingAreasCropTime';
@@ -283,7 +284,8 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
       : item));
   }, [setLocations]);
   const hasSelectedGraphicalFields = fields.some(field => field.location === selectedLocation?.id && hasPersistedEntityId(field.id));
-  const canEditGraphic = Boolean(activeProjectMembership && hasSelectedGraphicalFields);
+  const canEditGraphic = Boolean(activeProjectMembership
+    && (hasSelectedGraphicalFields || (selectedLocation && parcelMeters(selectedLocation))));
   const graphicEditing = isEditingGraphic && canEditGraphic;
   const fullscreenWorkspaceControls = useMemo(() => selectedLocation && (activeProjectMembership || cropDateControl) ? (
     <Stack direction="row" spacing={1}>
@@ -563,7 +565,7 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
             labelBreakpoint={ACTION_LABEL_BREAKPOINT}
             icon={<EditOutlinedIcon fontSize="small" />}
             help={t('fields:graphical.locationEditModeHelp')}
-            disabled={!hasSelectedGraphicalFields}
+            disabled={!canEditGraphic}
             disabledReason={t('fields:graphical.noFields')}
             variant={graphicEditing ? 'contained' : 'outlined'}
             color="success"
