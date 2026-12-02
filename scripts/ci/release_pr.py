@@ -102,7 +102,10 @@ def approved_plan(pr: dict[str, Any]) -> dict[str, Any]:
 PASSING_CONCLUSIONS = frozenset({'success', 'skipped'})
 
 
-def require_checks(pr: dict[str, Any], rules: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
+def require_checks(
+    pr: dict[str, Any], rules: list[dict[str, Any]] | None = None,
+    *, passing_conclusions: frozenset[str] = PASSING_CONCLUSIONS,
+) -> list[dict[str, Any]]:
     if rules is None:
         protection = api('branches/main/protection/required_status_checks')
         rules = protection.get('checks', [])
@@ -120,7 +123,7 @@ def require_checks(pr: dict[str, Any], rules: list[dict[str, Any]] | None = None
         latest = max(candidates, key=lambda check: check['id'], default={})
         # Branch protection counts a skipped required check as passed; metadata-only
         # PRs such as the release PR itself skip the heavy test jobs (see ci.yml).
-        if latest.get('status') != 'completed' or latest.get('conclusion') not in PASSING_CONCLUSIONS:
+        if latest.get('status') != 'completed' or latest.get('conclusion') not in passing_conclusions:
             raise ValueError(f'Release check has not passed: {rule["context"]}')
     return rules
 

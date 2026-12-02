@@ -144,3 +144,29 @@ For a failure, inspect the failing job and download its release-results artifact
 Use **Re-run all jobs** or dispatch the same tag again. Each attempt needs fresh
 evidence from all three shards. Nightly runs diagnose regressions on main;
 production evidence requires a successful manual dispatch on the release SHA.
+
+## Backports from a deployed release
+
+Use this path when a fix has already merged to main and production must stay
+on an older release. Branch from the stable release identified by the production
+deploy marker. Cherry-pick the single fix commit with its regression coverage.
+Open a review PR against a branch pointing at that stable release, and leave the
+PR open. Run CI, CodeQL, independent code and security review and the full release
+E2E workflow for its exact head. Release E2E and the configured live staging
+check remain production gates.
+
+A separately reviewed PR to main records the stable base, backport head, source
+on main and review PR in `scripts/ci/hotfix_release_plan.json`. The reviewed plan
+is the release authorization. Dispatch **Publish protected hotfix** on main as
+the release owner. The workflow compares the Git tree with a three-way application
+of the exact source patch, checks the immutable production base and PR identity,
+and requires fresh successful GitHub Actions checks. It reads the candidate as
+Git objects and does not execute its code. It publishes only the planned GitHub
+prerelease tag. A published matching tag can be retried if release notes fail.
+
+The tag is `v<stable version>-hotfix.<sequence>`. The application version remains
+the stable version, because the hotfix contains the exact reviewed backport.
+The deploy marker identifies the actual commit and hotfix tag. The workflow keeps
+the GitHub latest stable release and existing main release automation separate.
+Choose a fresh sequence for a new plan. Deploy only from the published tag to the
+reviewed `hotfix-staging` profile as described in the ops runbook.

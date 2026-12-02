@@ -293,5 +293,103 @@ match = "^main$"
             release.validate_commit(sha, plan)
 
 
+    def test_hotfix_prerelease_on_production_backport_does_not_change_main_version(self):
+        self.real_run('git', 'switch', '--detach', 'v1.0.0')
+        self.real_run('git', 'commit', '--allow-empty', '-qm', 'fix: backport only')
+        self.real_run('git', 'tag', 'v1.0.0-hotfix.1')
+        self.real_run('git', 'switch', 'main')
+        self.assertEqual(self.real_run('semantic-release', 'version', '--print'), '1.0.1')
+
+
+class HotfixPublicationTests(unittest.TestCase):
+    def setUp(self):
+        from scripts.ci import hotfix_release
+
+        self.hotfix = hotfix_release
+        self.base, self.head, self.source, self.parent = ('a' * 40, 'b' * 40, 'c' * 40, 'd' * 40)
+        self.tree = 'e' * 40
+        self.plan = {'tag': 'v1.2.3-hotfix.1', 'base': self.base, 'head': self.head,
+                     'source': self.source, 'review_pr': 99}
+        repo = {'full_name': release.REPO}
+        self.pr = {'state': 'open', 'draft': False, 'merged': False,
+                   'head': {'sha': self.head, 'ref': 'hotfix/fix', 'repo': repo},
+                   'base': {'sha': self.base, 'ref': 'hotfix/base', 'repo': repo}}
+
+    def api(self, endpoint, payload=None, *, missing=False):
+        if endpoint == 'releases/tags/v1.2.3':
+            return {'tag_name': 'v1.2.3', 'draft': False, 'prerelease': False}
+        if endpoint == 'pulls/99':
+            return self.pr
+        raise AssertionError(endpoint)
+
+    def git(self, *args):
+        if args[0] in ('fetch', 'merge-base'):
+            return ''
+        if args == ('rev-parse', 'FETCH_HEAD'):
+            return self.head
+        if args == ('rev-parse', f'{self.source}^'):
+            return self.parent
+        if args[0] == 'rev-list':
+            return f'{args[-1]} {self.base if args[-1] == self.head else self.parent}'
+        if args[0] == 'merge-tree' or args == ('rev-parse', f'{self.head}^{{tree}}'):
+            return self.tree
+        raise AssertionError(args)
+
+    def test_hotfix_checks_exact_tree_pr_base_and_successful_actions(self):
+        with (
+            patch.object(self.hotfix, 'tag_commit', return_value=self.base),
+            patch.object(self.hotfix, 'api', side_effect=self.api),
+            patch.object(self.hotfix, 'git', side_effect=self.git),
+            patch.object(self.hotfix, 'blob', return_value=b'fixture'),
+            patch.object(self.hotfix, 'versions', return_value='1.2.3'),
+            patch.object(self.hotfix, 'require_checks') as required,
+        ):
+            self.assertEqual(self.hotfix.validate(self.plan), (self.plan['tag'], self.head))
+            pr, rules = required.call_args.args
+            self.assertEqual(pr['head']['sha'], self.head)
+            self.assertIn('security-review-completion', [rule['context'] for rule in rules])
+            self.assertTrue(all(rule['app_id'] == 15368 for rule in rules))
+            self.assertEqual(required.call_args.kwargs['passing_conclusions'], {'success'})
+            self.pr['head']['sha'] = 'f' * 40
+            with self.assertRaisesRegex(ValueError, 'PR head and production base'):
+                self.hotfix.validate(self.plan)
+
+    def test_same_patch_with_extra_changes_is_rejected(self):
+        def different_tree(*args):
+            return 'f' * 40 if args[0] == 'merge-tree' else self.git(*args)
+
+        with (
+            patch.object(self.hotfix, 'tag_commit', return_value=self.base),
+            patch.object(self.hotfix, 'api', side_effect=self.api),
+            patch.object(self.hotfix, 'git', side_effect=different_tree),
+        ):
+            with self.assertRaisesRegex(ValueError, 'unchanged cherry-pick'):
+                self.hotfix.validate(self.plan)
+
+    def test_publication_creates_only_exact_hotfix_tag_and_prerelease(self):
+        tag = self.plan['tag']
+        with (
+            patch.object(self.hotfix, 'validate', return_value=(tag, self.head)),
+            patch.object(self.hotfix, 'tag_commit', side_effect=[None, self.head]),
+            patch.object(self.hotfix, 'git', return_value=self.parent),
+            patch.object(self.hotfix, 'api', side_effect=[None, {'object': {'sha': self.parent}}, {}, {}]) as api,
+        ):
+            self.hotfix.publish(self.plan)
+            self.assertEqual(api.call_args_list[2].args, ('git/refs', {'ref': f'refs/tags/{tag}', 'sha': self.head}))
+            endpoint, release_fields = api.call_args_list[3].args
+            self.assertEqual(endpoint, 'releases')
+            self.assertEqual(release_fields['target_commitish'], self.head)
+            self.assertTrue(release_fields['prerelease'])
+            self.assertEqual(release_fields['make_latest'], 'false')
+        with (
+            patch.object(self.hotfix, 'validate', return_value=(tag, self.head)),
+            patch.object(self.hotfix, 'tag_commit', return_value=self.base),
+            patch.object(self.hotfix, 'api') as api,
+        ):
+            with self.assertRaisesRegex(ValueError, 'it will not be moved'):
+                self.hotfix.publish(self.plan)
+            api.assert_not_called()
+
+
 if __name__ == '__main__':
     unittest.main()
