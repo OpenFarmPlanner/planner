@@ -1099,6 +1099,8 @@ test('retains selected location, camera and rotation through representation chan
 });
 
 test('keeps the shared header in one row and Graphic controls above the canvas', async ({ page, request }, testInfo) => {
+  // The full viewport matrix opens both workspaces and captures their layout.
+  test.slow();
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, 'graphical-workspace-responsive', { demoProject: true, loginAsAdmin: true });
   const { results: locations } = await apiRequest<{ results: { id: number; name: string }[] }>(page, 'GET', '/locations/');
@@ -1222,7 +1224,7 @@ test('keeps the shared header in one row and Graphic controls above the canvas',
     await page.mouse.move(1, viewport.height - 1);
     await expect(page.getByRole('tooltip')).toHaveCount(0);
     await page.screenshot({ path: testInfo.outputPath(`workspace-${viewport.width}x${viewport.height}.png`), animations: 'disabled' });
-    await list.click();
+    await list.press('Enter');
     await expect(toolbar).toHaveCount(0);
     await expect(display).toHaveCount(0);
     await expect.poll(topbarPositions).toEqual(topbar);
@@ -1232,7 +1234,7 @@ test('keeps the shared header in one row and Graphic controls above the canvas',
       await page.keyboard.press('Escape');
     }
     if (viewport.width === 1024) await page.screenshot({ path: testInfo.outputPath(`list-${viewport.width}x${viewport.height}.png`), animations: 'disabled' });
-    await graphic.click();
+    await graphic.press('Enter');
     await expect(canvas).toHaveCount(1);
     await expect.poll(topbarPositions).toEqual(topbar);
     if ([1440, 320].includes(viewport.width)) {
