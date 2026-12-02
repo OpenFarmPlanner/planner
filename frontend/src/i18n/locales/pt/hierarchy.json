@@ -499,8 +499,8 @@
     "errors": {
       "generic": "Não foi possível verificar a alteração. Tente novamente.",
       "refreshed": "A área ou as suas séries mudaram entretanto. A verificação foi atualizada.",
-      "geometry_version_exists_on_date": "Esta época começa com uma versão própria. Escolhe uma época posterior.",
-      "geometry_not_recorded_at_date": "Não há medidas no início desta época. Escolhe uma época posterior.",
+      "geometry_version_exists_on_date": "Esta época começa com uma versão própria. Escolha uma época posterior.",
+      "geometry_not_recorded_at_date": "Não há medidas no início desta época. Escolha uma época posterior.",
       "geometry_area_retired": "A área já não está disponível no início desta época.",
       "geometry_version_changed": "As medidas mudaram entretanto. Recarregue a página e tente novamente.",
       "geometry_preview_stale": "A verificação expirou. Verifique novamente a alteração.",
