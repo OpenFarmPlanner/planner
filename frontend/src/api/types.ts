@@ -1268,8 +1268,8 @@ export type GeometryEditMatch = Pick<GrowingAreaGeometry, 'as_of' | 'version_id'
 };
 
 export interface GraphicMeasurementUpdate {
-  length_m: number;
-  width_m: number;
+  length_m?: number;
+  width_m?: number;
   area_sqm?: number;
   expected_geometry: GeometryEditMatch;
   layout?: { x: number; y: number; runs_across_parcel?: boolean };

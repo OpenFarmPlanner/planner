@@ -23,7 +23,7 @@ import { nextFreeName } from "../components/hierarchy/utils/bedNaming";
 import { BulkBedCreateDialog } from "../components/hierarchy/BulkBedCreateDialog";
 import type { HierarchyRowAction } from "../components/hierarchy/growingAreaActions";
 import { bedAPI, fieldAPI, growingAreaGeometryAPI, locationAPI, plantingPlanAPI } from "../api/api";
-import { normalizeAreaValue } from "../components/hierarchy/utils/hierarchyAreaParsing";
+import { normalizeAreaValue, parseAreaValue } from "../components/hierarchy/utils/hierarchyAreaParsing";
 import { extractApiErrorCode, extractApiErrorMessage } from "../api/errors";
 import { graphicConflictMessage, readGraphicConflict } from '../utils/graphicConflicts';
 import type { AreaRemovalReceipt, Bed, Field, PlantingPlan } from "../api/types";
@@ -1995,6 +1995,8 @@ export default function GraphicalFields({
     const area = dimensionArea(kind, id);
     if (!area || (correction && !area.geometry?.version_id)) return;
     const basis = dimensionEditBasis(area);
+    const declaredArea = correction && area.geometry?.measurement_basis === 'declared_area'
+      ? String(area.area_sqm ?? '') : undefined;
     objects.close();
     clearAreaSelection();
     holdCamera(activeLocationId);
@@ -2006,6 +2008,7 @@ export default function GraphicalFields({
     typingStep.current = false;
     setDimensionEdit({
       kind, id, locationId: activeLocationId, name: area.name, ...basis, ...basis.original, focusInputs, correction,
+      original: { ...basis.original, declaredArea }, declaredArea,
       sceneRevision: layoutMoveRevisions.current.get(activeLocationId),
       ...(kind === 'bed' ? { runsAcross: Boolean(layoutsByBed[id]?.runs_across_parcel) } : {}),
     });
@@ -2060,7 +2063,10 @@ export default function GraphicalFields({
   /** The measurement save uses the same checked workflow as the List. */
   const saveDimensions = useEventCallback(async () => {
     const edit = dimensionEdit;
-    if (!edit?.lengthM || !edit.widthM || dimensionSaving || dimensionStale) return;
+    if (!edit || dimensionSaving || dimensionStale) return;
+    const declaredArea = normalizeAreaValue(parseAreaValue(edit.declaredArea));
+    const { lengthM, widthM } = edit;
+    if (edit.declaredArea === undefined ? !lengthM || !widthM : !declaredArea || declaredArea <= 0) return;
     if (lockWritePending.current || isPositionLocked(graphicalObjectKey(edit.kind, edit.id))) return;
     if (!edit.expectedGeometry || (edit.position && !edit.sceneRevision)) {
       setDimensionStale(true);
@@ -2069,13 +2075,13 @@ export default function GraphicalFields({
       return;
     }
     // The area takes the List's one decimal; the server refuses more.
-    const area = normalizeAreaValue(edit.lengthM * edit.widthM);
+    const area = declaredArea ?? normalizeAreaValue((lengthM ?? 0) * (widthM ?? 0));
     setDimensionSaving(true);
     setDimensionError(null);
     try {
       // A resize with the handles saves the moved position in the same request (#1636).
       const { data } = await growingAreaGeometryAPI.updateFromGraphic(edit.kind, edit.id, {
-        length_m: edit.lengthM, width_m: edit.widthM,
+        ...(edit.declaredArea === undefined && lengthM && widthM ? { length_m: lengthM, width_m: widthM } : {}),
         expected_geometry: { ...edit.expectedGeometry, ...(edit.position && { scene_revision: edit.sceneRevision }) },
         ...(edit.kind === 'location' ? { location_boundary: edit.position ?? undefined } : {
           area_sqm: area,
@@ -4048,7 +4054,15 @@ export default function GraphicalFields({
                       saving={dimensionSaving || moveSaving} error={dimensionError} unchanged={!dimensionEditChanged(dimensionEdit)}
                       reviewCurrent={dimensionStale ? () => { void loadCurrentDimensions(); } : undefined}
                       focusInputs={Boolean(dimensionEdit.focusInputs)}
-                      onChange={changeDimensionValues} onInputsBlur={() => { typingStep.current = false; }}
+                      onChange={changeDimensionValues}
+                      onDeclaredAreaChange={dimensionEdit.declaredArea === undefined ? undefined : value => {
+                        const startsStep = !typingStep.current && value !== dimensionEdit.declaredArea;
+                        if (startsStep) typingStep.current = true;
+                        const before = dimensionSnapshot(dimensionEdit);
+                        setDimensionEdit(edit => edit && (startsStep
+                          ? recordDimensionStep({ ...edit, declaredArea: value }, before) : { ...edit, declaredArea: value }));
+                      }}
+                      onInputsBlur={() => { typingStep.current = false; }}
                       history={dimensionHasDraftHistory ? {
                         canUndo: Boolean(dimensionEdit.history?.past.length), canRedo: Boolean(dimensionEdit.history?.future.length),
                         onUndo: () => stepDimension('undo'), onRedo: () => stepDimension('redo'),

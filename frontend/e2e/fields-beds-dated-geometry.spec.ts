@@ -75,6 +75,32 @@ test('a physical change from a later season keeps the earlier season unchanged',
 
 });
 
+test('corrects a declared bed area without adding dimensions', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'fields-beds-correct-declared-area', { loginAsAdmin: true });
+  const { results: [site] } = await apiRequest<{ results: Array<{ id: number }> }>(page, 'GET', '/locations/');
+  const parcel = await apiRequest<{ id: number }>(page, 'POST', '/fields/', { name: 'Flächenparzelle', location: site.id });
+  const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+    name: 'Flächenbeet', field: parcel.id, area_sqm: '10.0',
+  });
+
+  await page.goto(`/app/fields-beds/beds/${bed.id}`);
+  const detail = page.getByTestId('growing-area-detail');
+  await detail.getByRole('button', { name: 'Weitere Aktionen' }).click();
+  await page.getByRole('menuitem', { name: 'Falsche Maße berichtigen' }).click();
+  const area = detail.getByRole('textbox', { name: 'Fläche (m²)' });
+  await expect(area).toHaveValue('10.0');
+  await area.fill('12,5');
+  await detail.getByRole('button', { name: 'Speichern', exact: true }).click();
+  const correction = page.getByRole('dialog', { name: 'Falsche Maße berichtigen' });
+  await expect(correction).toContainText('Neu: 12,5 m²');
+  await correction.getByRole('button', { name: 'Maße speichern' }).click();
+  await expect(correction).toHaveCount(0);
+  expect(await apiRequest(page, 'GET', `/beds/${bed.id}/`)).toMatchObject({
+    length_m: null, width_m: null, area_sqm: '12.5', geometry: { measurement_basis: 'declared_area' },
+  });
+});
+
 test('a late observation does not block removing a used bed from the selected season', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, 'fields-beds-dated-geometry-retire', { loginAsAdmin: true });

@@ -517,7 +517,8 @@ export const growingAreaGeometryAPI = {
       ...data, ...(kind !== 'location' && { graphic_position_edit: true }),
     }, correction ? { params: correctionParams } : undefined),
   correctMeasurements: (kind: GrowingAreaKind, id: number, data: {
-    length_m: number | null; width_m: number | null; expected_geometry: GraphicMeasurementUpdate['expected_geometry'];
+    length_m?: number | null; width_m?: number | null; area_sqm?: number;
+    expected_geometry: GraphicMeasurementUpdate['expected_geometry'];
   }) => http.patch<Bed | Field | Location>(growingAreaURL(kind, id), data, { params: correctionParams }),
   preview: (data: GeometryChangeRequest) =>
     http.post<GeometryChangePreview>('/growing-area-geometry/preview/', data),

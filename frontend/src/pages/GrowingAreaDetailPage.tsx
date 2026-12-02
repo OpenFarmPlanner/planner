@@ -44,7 +44,7 @@ import { resolveSeasonDateLocale } from '../seasons/formatSeasonDate';
 import { GrowingAreaPlanLinks } from '../planting-plans/GrowingAreaPlanLinks';
 import { GrowingAreaTaskSection } from '../components/tasks/GrowingAreaTaskSection';
 import type { RootLayoutOutletContext } from '../navigation/topbarTypes';
-import { parseDimensionValue } from '../components/hierarchy/utils/hierarchyAreaParsing';
+import { normalizeAreaValue, parseAreaValue, parseDimensionValue } from '../components/hierarchy/utils/hierarchyAreaParsing';
 import { formatLocalizedNumber } from '../utils/numberLocalization';
 import { GrowingAreaCoverageRows } from './GrowingAreaCoverageRows';
 import { getMeasuredArea } from './graphicalAreaGeometry';
@@ -90,6 +90,7 @@ const toDraft = (resolved: ResolvedGrowingAreaEntity): GrowingAreaDetailDraft =>
     name: entity.name ?? '',
     length_m: entity.length_m == null ? '' : String(entity.length_m),
     width_m: entity.width_m == null ? '' : String(entity.width_m),
+    area_sqm: entity.area_sqm == null ? '' : String(entity.area_sqm),
     light_condition: entity.light_condition ?? '',
     soil_moisture: entity.soil_moisture ?? '',
     irrigation: entity.irrigation ?? '',
@@ -152,6 +153,7 @@ function GrowingAreaDetail({ type, id }: { type: HierarchyEntityType | undefined
     new URLSearchParams(location.search).get('correctMeasurements') === '1');
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const [correctionMatch, setCorrectionMatch] = useState<ReturnType<typeof dimensionEditBasis>['expectedGeometry']>();
+  const [declaredArea, setDeclaredArea] = useState(false);
   const [draft, setDraft] = useState<GrowingAreaDetailDraft | null>(null);
   const [saveError, setSaveError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
@@ -172,6 +174,7 @@ function GrowingAreaDetail({ type, id }: { type: HierarchyEntityType | undefined
     setMenuAnchor(null);
     setDraft(savedDraft);
     setCorrectionMatch(correctionBasis);
+    setDeclaredArea(resolved?.entity.geometry?.measurement_basis === 'declared_area');
     setSaveError('');
     setEditing('correction');
   };
@@ -223,8 +226,14 @@ function GrowingAreaDetail({ type, id }: { type: HierarchyEntityType | undefined
     try {
       if (editing === 'correction') {
         if (!correctionMatch || id === null) return;
+        const area = normalizeAreaValue(parseAreaValue(draft.area_sqm));
+        if (declaredArea && (!area || area <= 0)) {
+          setSaveError(t('hierarchy:validation.areaMustBePositive'));
+          return;
+        }
         await growingAreaGeometryAPI.correctMeasurements(type, id, {
-          length_m: lengthM, width_m: widthM, expected_geometry: correctionMatch,
+          ...(declaredArea ? { area_sqm: area } : { length_m: lengthM, width_m: widthM }),
+          expected_geometry: correctionMatch,
         });
         await refreshHierarchy();
       } else if (type === 'location') {
@@ -257,7 +266,7 @@ function GrowingAreaDetail({ type, id }: { type: HierarchyEntityType | undefined
     } finally {
       setIsSaving(false);
     }
-  }, [activeProjectMembership, correctionMatch, draft, editing, id, refreshHierarchy, resolved, setBeds, setFields, setLocations, t, type]);
+  }, [activeProjectMembership, correctionMatch, declaredArea, draft, editing, id, refreshHierarchy, resolved, setBeds, setFields, setLocations, t, type]);
 
   const backPath = !fromGraphic && resolved && type && id !== null ? getGrowingAreaListPath(type, id) : GROWING_AREAS_PATH;
   const backLabel = t(fromGraphic ? 'fields:graphical.objects.backToGraphic' : 'hierarchy:details.backToAreaList');
@@ -398,6 +407,7 @@ function GrowingAreaDetail({ type, id }: { type: HierarchyEntityType | undefined
               onChange={setDraft}
               inherited={resolved.inherited}
               dimensionsOnly={editing === 'correction'}
+              declaredArea={editing === 'correction' && declaredArea}
               nameError={!draft.name.trim() ? t('hierarchy:validation.nameRequired') : undefined}
             />
           ) : (

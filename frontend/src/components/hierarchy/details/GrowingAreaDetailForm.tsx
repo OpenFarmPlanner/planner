@@ -24,6 +24,7 @@ export interface GrowingAreaDetailDraft {
   name: string;
   length_m: string;
   width_m: string;
+  area_sqm?: string;
   light_condition: string;
   soil_moisture: string;
   irrigation: string;
@@ -47,6 +48,7 @@ interface GrowingAreaDetailFormProps {
   inherited: EffectiveSiteConditions;
   nameError?: string;
   dimensionsOnly?: boolean;
+  declaredArea?: boolean;
 }
 
 const sectionTitleSx = { mb: 1.5 } as const;
@@ -60,7 +62,7 @@ const gridSx = {
  * Edit mode of the growing-area details: every optional field stays
  * discoverable here, even while it is empty (#1075).
  */
-export function GrowingAreaDetailForm({ type, draft, onChange, inherited, nameError, dimensionsOnly }: GrowingAreaDetailFormProps) {
+export function GrowingAreaDetailForm({ type, draft, onChange, inherited, nameError, dimensionsOnly, declaredArea }: GrowingAreaDetailFormProps) {
   const { t } = useTranslation(['hierarchy', 'locations', 'common']);
   const set = (key: keyof GrowingAreaDetailDraft) => (value: string): void => onChange({ ...draft, [key]: value });
 
@@ -122,21 +124,27 @@ export function GrowingAreaDetailForm({ type, draft, onChange, inherited, nameEr
     <Box component="section">
       <Typography variant="h6" component="h2" sx={sectionTitleSx}>{t(dimensionsOnly ? 'hierarchy:geometryChange.correction' : 'hierarchy:details.sections.geometry')}</Typography>
       <Box sx={gridSx}>
-        <TextField
-          size="small"
-          label={t('hierarchy:columns.length')}
-          autoFocus={dimensionsOnly}
-          value={draft.length_m}
-          onChange={(event) => set('length_m')(event.target.value)}
-          slotProps={{ htmlInput: { inputMode: 'decimal' } }}
-        />
-        <TextField
-          size="small"
-          label={t('hierarchy:columns.width')}
-          value={draft.width_m}
-          onChange={(event) => set('width_m')(event.target.value)}
-          slotProps={{ htmlInput: { inputMode: 'decimal' } }}
-        />
+        {declaredArea ? (
+          <TextField size="small" autoFocus label={t('hierarchy:columns.area')}
+            value={draft.area_sqm ?? ''} onChange={(event) => set('area_sqm')(event.target.value)}
+            slotProps={{ htmlInput: { inputMode: 'decimal' } }} />
+        ) : <>
+          <TextField
+            size="small"
+            label={t('hierarchy:columns.length')}
+            autoFocus={dimensionsOnly}
+            value={draft.length_m}
+            onChange={(event) => set('length_m')(event.target.value)}
+            slotProps={{ htmlInput: { inputMode: 'decimal' } }}
+          />
+          <TextField
+            size="small"
+            label={t('hierarchy:columns.width')}
+            value={draft.width_m}
+            onChange={(event) => set('width_m')(event.target.value)}
+            slotProps={{ htmlInput: { inputMode: 'decimal' } }}
+          />
+        </>}
       </Box>
     </Box>
   );

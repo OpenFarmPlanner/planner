@@ -3,6 +3,7 @@ import { Alert, Box, Button, Paper, Stack, TextField, Typography } from '@mui/ma
 import OpenWithIcon from '@mui/icons-material/OpenWith';
 import { AppTooltip } from '../components/AppTooltip';
 import { useTranslation } from '../i18n';
+import { normalizeAreaValue, parseAreaValue } from '../components/hierarchy/utils/hierarchyAreaParsing';
 import { DraftHistoryButtons, GraphicalContextToolbar } from './GraphicalContextToolbar';
 import { useFocusAfterMenu } from './useFocusAfterMenu';
 import {
@@ -164,7 +165,7 @@ export function GraphicalAreaDraftPanel({
 export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
   name: string;
   correction?: boolean;
-  values: { lengthM: number | null; widthM: number | null };
+  values: { lengthM: number | null; widthM: number | null; declaredArea?: string };
   /** How a resize is anchored, or that the area has no measurements yet. */
   notice: string | null;
   saving: boolean;
@@ -176,6 +177,7 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
   /** Only a deliberate command, never a selection, moves the focus to the inputs. */
   focusInputs: boolean;
   onChange: (lengthM: number | null, widthM: number | null) => void;
+  onDeclaredAreaChange?: (value: string) => void;
   onSave: () => void;
   onCancel: () => void;
   onEscape: () => void;
@@ -187,12 +189,14 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
   onInputsBlur?: () => void;
 }>(function GraphicalDimensionToolbar({
   name, correction, values, notice, saving, error, unchanged, focusInputs, onChange, onSave, onCancel, onEscape, onMoveSeveral,
-  history, onInputsBlur, locked, reviewCurrent,
+  history, onInputsBlur, locked, reviewCurrent, onDeclaredAreaChange,
 }, ref) {
   const { t } = useTranslation(['fields', 'common', 'hierarchy']);
   const lengthInput = useRef<HTMLInputElement>(null);
   useFocusAfterMenu(lengthInput, focusInputs && !locked);
-  const measured = values.lengthM !== null && values.widthM !== null;
+  const measured = values.declaredArea === undefined
+    ? values.lengthM !== null && values.widthM !== null
+    : (normalizeAreaValue(parseAreaValue(values.declaredArea)) ?? 0) > 0;
   const canSave = measured && !saving && !unchanged && !locked && !reviewCurrent;
   const toolbarTitle = correction ? t('hierarchy:geometryChange.correction') : name;
   const moveSeveralLabel = t('graphical.moveSelection.start');
@@ -238,8 +242,12 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
           event.preventDefault();
           if (canSave) onSave();
         }}>
-        <MeasurementFields lengthM={values.lengthM} widthM={values.widthM} lengthInputRef={lengthInput}
-          compact disabled={saving || locked} onChange={onChange} />
+        {onDeclaredAreaChange ? <TextField size="small" inputRef={lengthInput} disabled={saving || locked}
+          label={t('hierarchy:columns.area')} value={values.declaredArea}
+          slotProps={{ htmlInput: { inputMode: 'decimal' } }} sx={{ width: 112 }}
+          onChange={event => onDeclaredAreaChange(event.target.value)} />
+          : <MeasurementFields lengthM={values.lengthM} widthM={values.widthM} lengthInputRef={lengthInput}
+            compact disabled={saving || locked} onChange={onChange} />}
       </Stack>
     </GraphicalContextToolbar>
   );

@@ -41,7 +41,7 @@ Delivery of [#1634](https://github.com/OpenFarmPlanner/planner/issues/1634) foll
   and confirm it. The page keeps its selected season, and a handle position
   from that season is discarded when measurements are saved for a later one.
   **Correct measurements** is available in area menus and previews the
-  retroactive interval before confirmation. List, detail pages and Graphic
+  retroactive interval before confirmation. A recorded area without dimensions can be corrected as an area. List, detail pages and Graphic
   share this workflow. The future Map uses the same semantics for measurements.
 - **Undo.** The history entry's Undo calls `undo_geometry_change`. It removes a physical change, including restoring the applicability of its original setup, or restores corrected facts when current plans still fit the previous facts and no later edit relies on the change. Newly recorded or uncertain cultivation also protects a physical change from Undo. Otherwise the server reports `geometry_undo_changed` or `geometry_undo_blocked`.
 - **Mirror and project restore.**
