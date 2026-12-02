@@ -1099,8 +1099,6 @@ test('retains selected location, camera and rotation through representation chan
 });
 
 test('keeps the shared header in one row and Graphic controls above the canvas', async ({ page, request }, testInfo) => {
-  // The full viewport matrix opens both workspaces and captures their layout.
-  test.slow();
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, 'graphical-workspace-responsive', { demoProject: true, loginAsAdmin: true });
   const { results: locations } = await apiRequest<{ results: { id: number; name: string }[] }>(page, 'GET', '/locations/');
@@ -1198,7 +1196,7 @@ test('keeps the shared header in one row and Graphic controls above the canvas',
         await expect(page.getByRole('tooltip')).toContainText('Verschiebe Flächen oder ändere ihre Abmessungen.');
         await edit.press('Enter');
       } else {
-        await toggleGraphicEdit(page);
+        await edit.press('Enter');
       }
       await expect(edit).toHaveAttribute('aria-pressed', 'true');
       await expect(edit).toHaveClass(/MuiButton-contained\b/);
@@ -1215,12 +1213,13 @@ test('keeps the shared header in one row and Graphic controls above the canvas',
         await expect(settings).toBeFocused();
       }
       await page.screenshot({ path: testInfo.outputPath(`workspace-edit-${viewport.width}.png`), animations: 'disabled' });
-      await toggleGraphicEdit(page);
+      await edit.press('Enter');
       await expect(edit).toHaveAttribute('aria-pressed', 'false');
       await expect(plants).toBeVisible();
 
     }
 
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.mouse.move(1, viewport.height - 1);
     await expect(page.getByRole('tooltip')).toHaveCount(0);
     await page.screenshot({ path: testInfo.outputPath(`workspace-${viewport.width}x${viewport.height}.png`), animations: 'disabled' });
