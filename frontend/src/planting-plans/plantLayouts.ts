@@ -46,6 +46,12 @@ export function generateRows({ widthM, lengthM, direction, inRowSpacingM, rowSpa
 }
 
 export interface LayoutRect { x: number; y: number; width: number; height: number }
+/** Rounding slack when a layout ends exactly at the bed edge, as on the server. */
+export function layoutExceedsBed(rect: LayoutRect, bed: { width: number; height: number }): boolean {
+  const toleranceM = 0.005;
+  return rect.x + rect.width > bed.width + toleranceM || rect.y + rect.height > bed.height + toleranceM;
+}
+
 export interface RowSegment { x1: number; y1: number; x2: number; y2: number }
 
 const metres = (value: string | number | null | undefined): number => Number(value ?? 0);
@@ -57,41 +63,84 @@ export function layoutRect(layout: {
   return { x: metres(layout.x_m), y: metres(layout.y_m), width: metres(layout.width_m), height: metres(layout.length_m) };
 }
 
-/**
- * The generated rows of a layout as segments in the bed frame: row centre
- * lines at the row spacing, each as long as its plants occupy, both centred
- * in the rectangle like the backend's whole-plant fit.
- */
-export function layoutRowSegments(layout: {
+interface PatternAxis {
+  first: number;
+  spacing: number;
+  count: number;
+}
+
+export interface LayoutRowPattern {
+  rect: LayoutRect;
+  alongLength: boolean;
+  rows: PatternAxis;
+  plants: PatternAxis;
+}
+
+/** Whole rows and plant centres share one centred fit in the bed frame. */
+export function layoutRowPattern(layout: {
   x_m: string | number; y_m: string | number; width_m: string | number; length_m: string | number;
   direction?: RowDirection; margin_m?: string | number | null;
-}, spacing: { in_row_m: number; row_m: number }, visible?: LayoutRect): RowSegment[] {
+}, spacing: { in_row_m: number; row_m: number }): LayoutRowPattern | null {
   const rect = layoutRect(layout);
   const direction = layout.direction ?? 'along_length';
-  const rows = generateRows({
+  const margin = layout.margin_m == null ? null : Number(layout.margin_m);
+  if (!Object.values(rect).every(Number.isFinite)
+    || ![rect.width, rect.height, spacing.in_row_m, spacing.row_m].every(
+      value => Number.isFinite(value) && value > 0,
+    ) || (margin !== null && (!Number.isFinite(margin) || margin < 0))) return null;
+
+  const { rowCount, plantsPerRow } = generateRows({
     widthM: rect.width, lengthM: rect.height, direction,
-    inRowSpacingM: spacing.in_row_m, rowSpacingM: spacing.row_m,
-    marginM: layout.margin_m === null || layout.margin_m === undefined ? null : Number(layout.margin_m),
+    inRowSpacingM: spacing.in_row_m, rowSpacingM: spacing.row_m, marginM: margin,
   });
-  if (!rows.rowCount) return [];
+  if (!rowCount) return null;
   const alongLength = direction === 'along_length';
   const [along, across] = alongLength ? [rect.height, rect.width] : [rect.width, rect.height];
-  const firstRow = (across - (rows.rowCount - 1) * spacing.row_m) / 2;
-  const start = (along - rows.rowLengthM) / 2;
+  const [alongOrigin, acrossOrigin] = alongLength ? [rect.y, rect.x] : [rect.x, rect.y];
+  return {
+    rect, alongLength,
+    rows: {
+      first: acrossOrigin + (across - (rowCount - 1) * spacing.row_m) / 2,
+      spacing: spacing.row_m, count: rowCount,
+    },
+    plants: {
+      first: alongOrigin + (along - (plantsPerRow - 1) * spacing.in_row_m) / 2,
+      spacing: spacing.in_row_m, count: plantsPerRow,
+    },
+  };
+}
+
+function visibleAxis(axis: PatternAxis, start: number, extent: number): PatternAxis {
+  const first = Math.max(0, Math.ceil((start - axis.first) / axis.spacing - TOLERANCE));
+  const last = Math.min(axis.count - 1, Math.floor((start + extent - axis.first) / axis.spacing + TOLERANCE));
+  return { ...axis, first: axis.first + first * axis.spacing, count: Math.max(0, last - first + 1) };
+}
+
+/** Return a compact pitch and index range without materializing the plant points. */
+export function visibleLayoutPlantGrid(pattern: LayoutRowPattern, visible?: LayoutRect) {
+  const { alongLength, rows, plants } = pattern;
+  if (!visible) return { rows, plants };
+  return alongLength
+    ? { rows: visibleAxis(rows, visible.x, visible.width), plants: visibleAxis(plants, visible.y, visible.height) }
+    : { rows: visibleAxis(rows, visible.y, visible.height), plants: visibleAxis(plants, visible.x, visible.width) };
+}
+
+/** The intermediate detail lines span the occupied length within the footprint. */
+export function layoutRowSegments(pattern: LayoutRowPattern, visible?: LayoutRect): RowSegment[] {
+  const { rect, alongLength, plants } = pattern;
+  const origin = alongLength ? rect.y : rect.x;
+  const extent = alongLength ? rect.height : rect.width;
+  const start = Math.max(origin, plants.first - plants.spacing / 2);
+  const end = Math.min(origin + extent, plants.first + (plants.count - 0.5) * plants.spacing);
   if (visible) {
-    const rowStart = (alongLength ? rect.y : rect.x) + start;
     const [viewStart, viewLength] = alongLength ? [visible.y, visible.height] : [visible.x, visible.width];
-    if (viewStart > rowStart + rows.rowLengthM || viewStart + viewLength < rowStart) return [];
+    if (viewStart > end || viewStart + viewLength < start) return [];
   }
-  const acrossOrigin = alongLength ? rect.x : rect.y;
-  const visibleStart = visible ? (alongLength ? visible.x : visible.y) - acrossOrigin : 0;
-  const visibleEnd = visible ? visibleStart + (alongLength ? visible.width : visible.height) : across;
-  const firstIndex = Math.max(0, Math.ceil((visibleStart - firstRow) / spacing.row_m - TOLERANCE));
-  const lastIndex = Math.min(rows.rowCount - 1, Math.floor((visibleEnd - firstRow) / spacing.row_m + TOLERANCE));
-  return Array.from({ length: Math.max(0, lastIndex - firstIndex + 1) }, (_, index) => {
-    const offset = firstRow + (firstIndex + index) * spacing.row_m;
+  const { rows } = visibleLayoutPlantGrid(pattern, visible);
+  return Array.from({ length: rows.count }, (_, index) => {
+    const offset = rows.first + index * rows.spacing;
     return alongLength
-      ? { x1: rect.x + offset, y1: rect.y + start, x2: rect.x + offset, y2: rect.y + start + rows.rowLengthM }
-      : { x1: rect.x + start, y1: rect.y + offset, x2: rect.x + start + rows.rowLengthM, y2: rect.y + offset };
+      ? { x1: offset, y1: start, x2: offset, y2: end }
+      : { x1: start, y1: offset, x2: end, y2: offset };
   });
 }

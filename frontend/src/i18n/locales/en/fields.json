@@ -73,7 +73,7 @@
         "overlap": "Overlapping areas",
         "shortGap": "Insufficient path space"
       },
-      "legendLayoutDetail": "Positioned crop footprint. Zoom in to see rows.",
+      "legendLayoutDetail": "Positioned crop footprint. Zoom in for planned rows and plant centers.",
       "legendLayoutRange": "Crop footprints at different times in this period.",
       "legendLayoutTasks": "Positioned crop footprint with its task urgency.",
       "legendLayoutCrop": "Positioned crop footprint in its crop color.",

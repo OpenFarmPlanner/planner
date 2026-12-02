@@ -73,7 +73,7 @@
         "overlap": "Zonas superpuestas",
         "shortGap": "Espacio insuficiente para caminos"
       },
-      "legendLayoutDetail": "Superficie de cultivo colocada. Acércate para ver las filas.",
+      "legendLayoutDetail": "Superficie de cultivo colocada. Acércate para ver las filas y los puntos de plantación previstos.",
       "legendLayoutRange": "Zonas de cultivo en distintos momentos de este periodo.",
       "legendLayoutTasks": "Superficie de cultivo colocada con la urgencia de sus tareas.",
       "legendLayoutCrop": "Superficie de cultivo colocada con el color del cultivo.",
