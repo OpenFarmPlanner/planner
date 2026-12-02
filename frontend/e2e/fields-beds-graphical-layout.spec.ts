@@ -842,7 +842,7 @@ test.describe('location spacing in a touch-capable browser', () => {
         const [dateBox, editBox, settingsBox] = await Promise.all([date, editButton, spacingButton].map(control => control.boundingBox()));
         return dateBox && editBox && settingsBox && [dateBox, editBox, settingsBox].every(box =>
           box.width >= 44 && box.height >= 44 && Math.abs(box.y - dateBox.y) <= 1)
-          && editBox.x >= dateBox.x + dateBox.width - 1
+          && dateBox.x >= editBox.x + editBox.width - 1
           && settingsBox.x + settingsBox.width <= 375;
       }).toBe(true);
       await layers.tap();
@@ -1154,7 +1154,7 @@ test('keeps the shared header in one row and Graphic controls above the canvas',
     }).toBe(true);
     await expect.poll(async () => {
       const [row, drawing, ...controls] = await Promise.all([
-        toolbar, canvas, location, date, edit, plants, settings,
+        toolbar, canvas, location, edit, plants, date, settings,
       ].map(control => control.boundingBox()));
       return Boolean(row && drawing && row.y + row.height <= drawing.y + 1
         && controls.every((control, index) => {
@@ -1216,6 +1216,11 @@ test('keeps the shared header in one row and Graphic controls above the canvas',
       await toggleGraphicEdit(page);
       await expect(edit).toHaveAttribute('aria-pressed', 'false');
       await expect(plants).toBeVisible();
+      await selectGraphicDisplay(page, 'Aufgaben');
+      await expect(date).toHaveCount(0);
+      await expect.poll(() => Promise.all(survivors.map(control => control.boundingBox()))).toEqual(before);
+      await selectGraphicDisplay(page, 'Kulturen & Aufgaben');
+      await expect(date).toBeVisible();
     }
 
     await page.mouse.move(1, viewport.height - 1);

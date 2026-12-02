@@ -4130,8 +4130,8 @@ export default function GraphicalFields({
                     } : undefined}
                   />
                   {fullscreenLocationId === locationId && fullscreenWorkspaceControls && (
-                    <Box data-graphical-annotation-obstacle sx={{ position: 'absolute', zIndex: 2, top: 12, left: 105,
-                      right: { xs: 64, sm: 110 }, width: 'fit-content', bgcolor: 'background.paper' }}>
+                    <Box data-graphical-annotation-obstacle sx={{ position: 'absolute', zIndex: 2, top: 12, right: 64,
+                      width: 'max-content', maxWidth: 'calc(100% - 169px)', bgcolor: 'background.paper' }}>
                       {fullscreenWorkspaceControls}
                     </Box>
                   )}
