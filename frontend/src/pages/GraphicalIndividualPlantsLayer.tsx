@@ -209,17 +209,18 @@ export function GraphicalIndividualPlantsLayer({
             const node = event.currentTarget;
             const canceled = shouldCancelDrag?.() || !event.evt || ['touchcancel', 'pointercancel'].includes(event.evt.type);
             const current = drag.current?.key === stem.key ? drag.current : null;
-            if (!current) return;
-            if (!canceled) current.apply(hasShift(event.evt));
+            if (!canceled) current?.apply(hasShift(event.evt));
             drag.current = null;
             onDragReapply?.(null);
-            const stage = node.getStage();
+            const drop = !canceled && current ? node.position() : null;
+            const stage = drop && node.getStage();
             const world = stage && freeDrag ? node.getAbsolutePosition(stage) : null;
-            const position = canvasToStem(node.position(), field, surface, rotation);
             // Reset the shared drag transform. React applies the confirmed rounded position to both shapes.
             node.position(point);
+            node.getLayer()?.batchDraw();
             onDragPreview?.(stem.key, null);
-            if (canceled) return;
+            if (!drop) return;
+            const position = canvasToStem(drop, field, surface, rotation);
             if (world && freeDrag) freeDrag(stem.key, world);
             else if (position) onMove(stem.key, position);
           } : undefined}>
