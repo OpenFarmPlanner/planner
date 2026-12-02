@@ -1,6 +1,6 @@
 """Central project version definition."""
 
-VERSION = "1.296.0"
+VERSION = "1.297.0"
 
 
 def get_version() -> str:
