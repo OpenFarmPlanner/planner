@@ -1265,6 +1265,7 @@ export type GeometryEditMatch = Pick<GrowingAreaGeometry, 'as_of' | 'version_id'
   timeline_revision: string;
   updated_at: string;
   scene_revision?: string;
+  inferred_positions?: Array<{ id: number; x: number; y: number }>;
 };
 
 export interface GraphicMeasurementUpdate {
@@ -1280,6 +1281,8 @@ export interface PreviewedGraphicResize {
   expected_geometry: GeometryEditMatch;
   placement: GraphicMeasurementUpdate['layout'] | null;
   view_season: number | null;
+  automatic?: boolean;
+  initial_setup?: boolean;
 }
 
 export interface GeometryFactsPayload {

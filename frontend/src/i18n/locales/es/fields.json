@@ -283,11 +283,11 @@
       "size": "{{length}} × {{width}} m ({{area}} m²)"
     },
     "dimensions": {
-      "title": "Medidas de «{{name}}»",
+      "lockedSibling": "Un área contigua tiene una posición automática bloqueada. Desbloquéala antes de cambiar las medidas.",
       "saved": "Medidas de «{{name}}» guardadas.",
+      "title": "Medidas de «{{name}}»",
       "notMeasured": "Aún no hay medidas. Introduce la longitud y la anchura.",
       "locationNotMeasured": "Aún no hay medidas. Con longitud y anchura, la ubicación obtiene un límite en el gráfico.",
-      "anchor": "La posición se mantiene; la superficie crece o se reduce desde su esquina guardada.",
       "saveError": "No se han podido guardar las medidas.",
       "stale": "Las medidas guardadas cambiaron. Tu borrador sigue aquí.",
       "reviewCurrent": "Revisar las medidas guardadas",
@@ -295,7 +295,10 @@
       "reviewedHandle": "Si es necesario, vuelve a ajustar la posición con los tiradores.",
       "reviewedMissing": "Las medidas guardadas están incompletas. Revisa el borrador antes de guardarlo.",
       "loadFailed": "No se pudieron cargar las medidas actuales.",
-      "handles": "Arrastra los tiradores de las esquinas y los bordes, o introduce las medidas."
+      "invalid": "Introduce un largo y un ancho completos, mayores que cero.",
+      "notSaved": "No se cambiaron las medidas.",
+      "saving": "Guardando medidas…",
+      "retry": "Volver a intentar"
     },
     "cropLayout": {
       "spacingInMetres": "{{name}} (m)",

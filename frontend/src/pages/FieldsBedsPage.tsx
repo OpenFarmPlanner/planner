@@ -231,7 +231,8 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
   const [isEditingGraphic, setIsEditingGraphic] = useState(false);
   const [cropDraftActive, setCropDraftActive] = useState(false);
   const [dimensionDraftStatus, setDimensionDraftStatus] = useState<DimensionDraftStatus>('clean');
-  const [pendingListAction, setPendingListAction] = useState<(() => void) | null>(null);
+  const [historyToolbarTarget, setHistoryToolbarTarget] = useState<HTMLDivElement | null>(null);
+  const [pendingMeasurementNavigation, setPendingMeasurementNavigation] = useState<(() => void) | null>(null);
   const graphicalLocations = useMemo(() => locations.filter(item => typeof item.id === 'number' && item.id > 0), [locations]);
   const selectedLocation = graphicalLocations.find(item => item.id === locationSelection.id) ?? graphicalLocations[0];
   // Retain the actual selected ID when new/renamed/removed locations change order.
@@ -261,12 +262,12 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
       void navigate({ search: next.toString() }, { replace: true });
     }
   }, [requestedIndividualPlan, requestedCropLayoutPlan, location.search, navigate]);
-  const enterList = useCallback((action: () => void) => {
+  const leaveMeasurementDraft = useCallback((action: () => void) => {
     if (dimensionDraftStatus === 'saving') return;
-    if (dimensionDraftStatus === 'dirty') setPendingListAction(() => action);
+    if (dimensionDraftStatus === 'dirty') setPendingMeasurementNavigation(() => action);
     else action();
   }, [dimensionDraftStatus]);
-  const showTableView = useCallback(() => enterList(switchToTable), [enterList, switchToTable]);
+  const showTableView = useCallback(() => leaveMeasurementDraft(switchToTable), [leaveMeasurementDraft, switchToTable]);
   const [individualCreationTarget, setIndividualCreationTarget] = useState<IndividualCreationTarget | null>(null);
   const openIndividualCreation = useCallback((target: IndividualCreationTarget) => {
     selectLocation(target.locationId);
@@ -338,13 +339,13 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
       return;
     }
 
-    enterList(() => {
+    leaveMeasurementDraft(() => {
       setViewMode('table');
       if (!hasActiveFieldDraft && createFieldRequest === 0) {
         setCreateFieldRequest((currentRequest) => currentRequest + 1);
       }
     });
-  }, [createFieldRequest, enterList, hasActiveFieldDraft, hasAddFieldTarget, t]);
+  }, [createFieldRequest, leaveMeasurementDraft, hasActiveFieldDraft, hasAddFieldTarget, t]);
 
   const openAddLocationDialog = useCallback((): void => {
     setNewLocationName('');
@@ -458,8 +459,8 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
     : pendingHierarchyDeletionCount;
   const shouldShowAreasEmptyState = hasAreaDataLoaded && !isAreaDataLoading && !areaDataError && !hasLocations;
   const toggleGraphicEditing = useCallback(() => {
-    if (canEditGraphic && !cropDraftActive) setIsEditingGraphic(value => !value);
-  }, [canEditGraphic, cropDraftActive]);
+    if (canEditGraphic && !cropDraftActive) leaveMeasurementDraft(() => setIsEditingGraphic(value => !value));
+  }, [canEditGraphic, cropDraftActive, leaveMeasurementDraft]);
   const shouldShowMissingFieldsState = hasLocations
     && (effectiveViewMode === 'graphical' ? !hasSelectedGraphicalFields : !hasFields)
     && !hasUnsavedFields && createFieldRequest <= 0;
@@ -535,7 +536,11 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
           '& .MuiButton-contained': { border: '1px solid transparent' } }}>
         {hasLocationChoice && (
           <TextField select label={locationLabel} value={selectedLocation.id}
-            onChange={event => selectLocation(Number(event.target.value))}
+            disabled={dimensionDraftStatus === 'saving'}
+            onChange={event => {
+              const id = Number(event.target.value);
+              leaveMeasurementDraft(() => selectLocation(id));
+            }}
             size="small"
             slotProps={{ select: {
               renderValue: () => <TruncatedTextWithTooltip text={selectedLocation.name} />,
@@ -573,6 +578,10 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
             aria-pressed={graphicEditing}
             onClick={toggleGraphicEditing}
           />
+          {graphicEditing && !compactGraphicToolbar && (
+            <Box ref={setHistoryToolbarTarget} data-testid="graphical-history-tools"
+              sx={{ display: 'flex', width: 88, flexShrink: 0, '&:empty': { display: 'none' } }} />
+          )}
           {activeSeason && selectedLocation.id !== undefined && <Box sx={{ display: graphicEditing ? 'none' : 'flex' }}>
             <ResponsiveToolbarAction
               label={t('fields:individualPlants.addTitle')}
@@ -730,6 +739,7 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
               onDisplayModeChange={setDisplayMode}
               cropReference={projectedCropReference}
               fullscreenWorkspaceControls={fullscreenWorkspaceControls}
+              historyToolbarTarget={historyToolbarTarget}
               onFullscreenChange={setGraphicFullscreen}
               onCropDraftChange={setCropDraftActive}
               onDimensionDraftChange={setDimensionDraftStatus}
@@ -799,7 +809,7 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
       </Box>
       </Box>
       <ConfirmationDialog
-        open={pendingListAction !== null}
+        open={pendingMeasurementNavigation !== null}
         container={getGraphicalPortalContainer}
         title={t('hierarchy:mobile.sheet.discardTitle')}
         message={t('hierarchy:mobile.sheet.discardMessage')}
@@ -808,10 +818,10 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
         cancelButtonProps={{ variant: 'contained' }}
         confirmButtonProps={{ color: 'error' }}
         disableBackdropClose
-        onCancel={() => setPendingListAction(null)}
+        onCancel={() => setPendingMeasurementNavigation(null)}
         onConfirm={() => {
-          setPendingListAction(null);
-          pendingListAction?.();
+          setPendingMeasurementNavigation(null);
+          pendingMeasurementNavigation?.();
         }}
       />
       <Dialog open={addLocationDialogOpen} onClose={() => setAddLocationDialogOpen(false)} fullWidth maxWidth="xs">

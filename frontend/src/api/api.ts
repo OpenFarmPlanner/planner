@@ -512,10 +512,11 @@ const growingAreaURL = (kind: GrowingAreaKind, id: number) =>
 const correctionParams = { geometry_action: 'correction' };
 
 export const growingAreaGeometryAPI = {
-  updateFromGraphic: (kind: GrowingAreaKind, id: number, data: GraphicMeasurementUpdate, correction = false) =>
+  updateFromGraphic: (kind: GrowingAreaKind, id: number, data: GraphicMeasurementUpdate,
+    options: { correction?: boolean; automatic?: boolean } = {}) =>
     http.patch<Bed | Field | Location>(growingAreaURL(kind, id), {
       ...data, ...(kind !== 'location' && { graphic_position_edit: true }),
-    }, correction ? { params: correctionParams } : undefined),
+    }, { params: options.correction ? correctionParams : options.automatic ? { graphic_measurement: 'checked' } : undefined }),
   correctMeasurements: (kind: GrowingAreaKind, id: number, data: {
     length_m?: number | null; width_m?: number | null; area_sqm?: number;
     expected_geometry: GraphicMeasurementUpdate['expected_geometry'];

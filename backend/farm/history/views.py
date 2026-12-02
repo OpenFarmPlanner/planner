@@ -23,7 +23,11 @@ from farm.planning.individual_translation import undo_individual_translation
 from farm.project_context import get_active_project_or_400, require_project_admin
 from farm.services.area_removal import undo_area_removal
 from farm.services.crop_deletion import BulkCropDeletionConflict, recover_crop_deletion
-from farm.services.geometry_changes import GeometryChangeConflict, undo_geometry_change
+from farm.services.geometry_changes import (
+    GeometryChangeConflict,
+    redo_graphic_measurement,
+    undo_geometry_change,
+)
 from farm.services.graphic_area_moves import revert_graphic_area_move
 
 from .actors import ProjectHistoryActorMixin
@@ -265,6 +269,16 @@ def _revert_other_batch(project, batch: BatchOperation, *, user_name: str) -> No
         revert_batch_operation(project, batch, user_name=user_name)
 
 
+def _revert_checked_or_other_batch(project, batch, *, actor_id, actor_label):
+    if (batch.operation_type == BatchOperation.TYPE_REVERTED
+            and '_graphic_geometry_redo' in batch.context):
+        return redo_graphic_measurement(project, batch, actor_id=actor_id, actor_label=actor_label)
+    if handler := _CHECKED_UNDO.get(batch.operation_type):
+        return handler(project, batch, actor_label=actor_label)
+    _revert_other_batch(project, batch, user_name=actor_label)
+    return None
+
+
 class BatchOperationRevertView(ProjectHistoryActorMixin, APIView):
     """Undo a whole `BatchOperation` — the single revert action behind a
     grouped history entry."""
@@ -340,12 +354,13 @@ class BatchOperationRevertView(ProjectHistoryActorMixin, APIView):
                 return Response({"detail": "Restored.", "restored_count": restored})
             elif batch.operation_type == BatchOperation.TYPE_CROP_BULK_UNDELETE:
                 raise BatchRevertError("crop recovery can be reversed from project history")
-            elif batch.operation_type in _CHECKED_UNDO:
-                _CHECKED_UNDO[batch.operation_type](
-                    active_project, batch, actor_label=_current_actor_label(request),
-                )
             else:
-                _revert_other_batch(active_project, batch, user_name=_current_actor_label(request))
+                receipt = _revert_checked_or_other_batch(
+                    active_project, batch, actor_id=request.user.pk,
+                    actor_label=_current_actor_label(request),
+                )
+                if receipt:
+                    return Response({'detail': 'Reverted.', 'batch_id': receipt})
         except BulkCropDeletionConflict as exc:
             return bulk_crop_deletion_error(exc)
         except GeometryChangeConflict as exc:
@@ -412,7 +427,9 @@ class GlobalHistoryRestoreView(ProjectHistoryActorMixin, APIView):
             EntityRevision.objects.filter(project=active_project, entity_type='crop'),
             id=revision_id,
         )
-        crop = get_object_or_404(Crop.all_objects.filter(project=active_project), pk=revision.object_id)
+        crop = get_object_or_404(
+            Crop.all_objects.filter(project=active_project), pk=revision.object_id,
+        )
         self.bind_project_history_actor(active_project)
         ensure_project_checkpoint(active_project, user_name=_current_actor_label(request))
         restore_crop_from_revision(crop, revision)

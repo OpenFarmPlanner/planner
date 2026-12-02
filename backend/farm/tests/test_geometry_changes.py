@@ -5,6 +5,8 @@ from decimal import Decimal
 from unittest.mock import patch
 from uuid import uuid4
 
+from django.contrib.auth import get_user_model
+
 from farm.history.project_restore import (
     capture_project_state,
     record_project_checkpoint,
@@ -18,12 +20,14 @@ from farm.models import (
     CropLoss,
     EntityRevision,
     Field,
+    FieldLayout,
     GrowingAreaGeometryVersion,
     HarvestAllocation,
     HarvestRecord,
     Location,
     PlantingPlan,
     Project,
+    ProjectMembership,
     Season,
     Task,
 )
@@ -90,6 +94,137 @@ class GeometryChangeTestCase(ProjectApiTestCase):
 
 
 class GraphicMeasurementMatchTest(GeometryChangeTestCase):
+    def test_graphic_resize_does_not_repack_a_locked_inferred_sibling(self):
+        sibling = Bed.objects.create(
+            project=self.project, field=self.field, name='Locked sibling', length_m=3, width_m=1,
+        )
+        locks = f'/openfarmplanner/api/locations/{self.location.pk}/position-locks/'
+        locked = self.client.patch(locks, {
+            'target': f'bed:{sibling.pk}', 'locked': True,
+        }, format='json')
+        self.assertEqual(locked.status_code, 200, locked.data)
+        url = f'/openfarmplanner/api/beds/{self.bed.pk}/'
+        headers = {'HTTP_X_SEASON_ID': str(self.next_season.pk)}
+        match = self.measurement_match(url, with_position=True, **headers)
+        draft = self.client.patch(f'{url}?graphic_measurement=checked', {
+            'width_m': 1.5, 'expected_geometry': match,
+        }, format='json', **headers)
+        self.assertEqual(draft.status_code, 409, draft.data)
+        preview = self.preview(width_m=1.5, graphic_resize=draft.data['graphic_resize'])
+        self.assertEqual((preview.status_code, preview.data['code']),
+                         (409, 'graphic_position_locked'))
+        self.assertEqual(self.bed_at(self.next_season.start_date).width_m, 1)
+        self.assertFalse(BedLayout.objects.filter(bed=sibling).exists())
+
+    def test_seasonless_setup_resize_is_reversible_until_it_has_recorded_use(self):
+        url = f'/openfarmplanner/api/beds/{self.bed.pk}/'
+
+        def resize(width):
+            match = self.measurement_match(url)
+            requested = self.client.patch(f'{url}?graphic_measurement=checked', {
+                'width_m': width, 'expected_geometry': match,
+            }, format='json')
+            self.assertEqual(requested.status_code, 409, requested.data)
+            self.assertTrue(requested.data['graphic_resize']['initial_setup'])
+            return self.preview(
+                action='correction', season=None, version_id=requested.data['version_id'],
+                revision=requested.data['revision'], width_m=width,
+                graphic_resize=requested.data['graphic_resize'],
+            )
+
+        applied = self.confirm(resize(1.5))
+        self.assertEqual(applied.status_code, 200, applied.data)
+        inverse = self.undo(applied)
+        self.assertEqual(inverse.status_code, 200, inverse.data)
+        self.assertEqual(self.bed_at(date.today()).width_m, 1)
+        other_admin = get_user_model().objects.create_user(
+            username='geometry-redo', email='redo@example.com',
+        )
+        ProjectMembership.objects.create(user=other_admin, project=self.project, role='admin')
+        self.client.force_authenticate(user=other_admin)
+        reapplied = self.undo(inverse)
+        self.assertEqual(reapplied.status_code, 200, reapplied.data)
+        batch = BatchOperation.objects.get(pk=reapplied.data['batch_id'])
+        self.assertEqual(batch.initiated_by_id, other_admin.pk)
+        self.assertEqual(batch.revisions.get(entity_type='bed').actor_account_id, other_admin.pk)
+        self.assertEqual(self.bed_at(date.today()).width_m, 1.5)
+
+        stale = resize(2)
+        self.plan(date.today(), date.today() + timedelta(days=30), '2')
+        self.assertEqual(self.confirm(stale).data['code'], 'geometry_edit_stale')
+        self.assertEqual(self.undo(reapplied).data['code'], 'geometry_edit_stale')
+        self.assertEqual(self.bed_at(date.today()).width_m, 1.5)
+
+    def test_graphic_resize_and_typing_replay_between_checked_moves(self):
+        self.field.length_m, self.field.width_m = 30, 20
+        self.field.save()
+        field_layout = FieldLayout.objects.create(
+            project=self.project, location=self.location, field=self.field, x=36, y=18,
+        )
+        bed_layout = BedLayout.objects.create(
+            project=self.project, location=self.location, bed=self.bed, x=9, y=9,
+        )
+        other = Bed.objects.create(
+            project=self.project, field=self.field, name='Unplaced', length_m=3, width_m=1,
+        )
+        scene_url = f'/openfarmplanner/api/locations/{self.location.pk}/layouts/'
+        moved = self.client.patch(scene_url, {
+            'kind': 'field', 'parent': self.location.pk, 'ids': [self.field.pk], 'inferred': [],
+            'dx': 18, 'dy': 0, 'revision': self.client.get(scene_url).data['move_revision'],
+        }, format='json')
+        self.assertEqual(moved.status_code, 200, moved.data)
+        url = f'/openfarmplanner/api/beds/{self.bed.pk}/'
+        headers = {'HTTP_X_SEASON_ID': str(self.next_season.pk)}
+
+        def resize(width, placement=None, pins=None):
+            match = self.measurement_match(url, with_position=True, **headers)
+            if pins:
+                match['inferred_positions'] = pins
+            requested = self.client.patch(f'{url}?graphic_measurement=checked', {
+                'width_m': width, 'expected_geometry': match,
+                **({'layout': placement} if placement else {}),
+            }, format='json', **headers)
+            self.assertEqual(requested.status_code, 409, requested.data)
+            self.assertTrue(requested.data['graphic_resize']['automatic'])
+            preview = self.preview(width_m=width, graphic_resize=requested.data['graphic_resize'])
+            self.assertTrue(preview.data['can_confirm'], preview.data)
+            receipt = self.confirm(preview)
+            self.assertEqual(receipt.status_code, 200, receipt.data)
+            return receipt
+
+        def state():
+            field_layout.refresh_from_db()
+            bed_layout.refresh_from_db()
+            return (field_layout.x, bed_layout.x, self.bed_at(self.next_season.start_date).width_m,
+                    BedLayout.objects.filter(bed=other).exists())
+
+        handle = resize(1.4, {'x': 18, 'y': 9})
+        typed = resize(1.8, pins=[{'id': other.pk, 'x': 18, 'y': 162}])
+        self.assertEqual(state(), (54, 18, 1.8, True))
+        self.assertEqual(self.bed_at(date.today()).width_m, 1)
+        self.assertEqual(self.undo(moved).data['code'], 'graphic_area_move_changed')
+
+        inverse = []
+        for receipt, expected in (
+            (typed, (54, 18, 1.4, False)), (handle, (54, 9, 1, False)),
+            (moved, (36, 9, 1, False)),
+        ):
+            result = self.undo(receipt)
+            self.assertEqual(result.status_code, 200, result.data)
+            self.assertIn('batch_id', result.data)
+            inverse.append(result)
+            self.assertEqual(state(), expected)
+        for receipt, expected in zip(reversed(inverse), (
+            (54, 9, 1, False), (54, 18, 1.4, False), (54, 18, 1.8, True),
+        ), strict=True):
+            result = self.undo(receipt)
+            self.assertEqual(result.status_code, 200, result.data)
+            self.assertEqual(state(), expected)
+        version = Version.objects.get(bed=self.bed, effective_from=self.next_season.start_date)
+        correct_version(version, GeometryFacts.from_version(version))
+        self.assertEqual(self.undo(result).data['code'], 'geometry_undo_changed')
+        self.assertEqual(state(), (54, 18, 1.8, True))
+
     def test_stale_dimensions_and_handle_positions_are_atomic_for_each_area_kind(self):
         areas = (('locations', self.location), ('fields', self.field), ('beds', self.bed))
         for (name, area), kind in zip(areas, ('location', 'field', 'bed'), strict=True):

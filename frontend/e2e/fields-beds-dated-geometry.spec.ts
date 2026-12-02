@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { apiRequest, loginWithDeterministicProject } from './utils';
+import { apiRequest, loginWithDeterministicProject, toggleGraphicEdit } from './utils';
 
 // Checked saves use the selected season, and the List shows each season's own values.
 
@@ -143,9 +143,9 @@ test('a late observation does not block removing a used bed from the selected se
   expect(retained.bed).toBe(bed.id);
 });
 
-test('a protected season keeps its measures when the grower chooses a later resize', async ({ page, request }) => {
+for (const graphic of [false, true]) test(`a protected season keeps its measures when the grower chooses a later resize in ${graphic ? 'Graphic' : 'List'}`, async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await loginWithDeterministicProject(page, request, 'fields-beds-protected-geometry', { loginAsAdmin: true });
+  await loginWithDeterministicProject(page, request, `fields-beds-protected-geometry-${graphic}`, { loginAsAdmin: true });
   await page.goto('/app/fields-beds');
   await page.waitForLoadState('networkidle');
   const year = new Date().getFullYear();
@@ -170,8 +170,16 @@ test('a protected season keeps its measures when the grower chooses a later resi
   });
   await selectSeason(page, current.id);
   await expect(bedCell(page, 'area_sqm')).toContainText('10');
-  await bedCell(page, 'width_m').dblclick();
-  const width = page.locator('.MuiDataGrid-row--editing [data-field="width_m"] input');
+  if (graphic) {
+    await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+    await toggleGraphicEdit(page);
+    await page.locator(`[data-graphical-object-target="bed:${bed.id}"]`).press('Shift+F10');
+    await page.getByRole('menuitem', { name: 'Abmessungen bearbeiten' }).click();
+  } else {
+    await bedCell(page, 'width_m').dblclick();
+  }
+  const width = graphic ? page.getByTestId('graphical-area-dimensions').getByRole('textbox', { name: 'Breite (m)' })
+    : page.locator('.MuiDataGrid-row--editing [data-field="width_m"] input');
   await width.fill('1,5');
   await width.press('Enter');
 
@@ -183,6 +191,10 @@ test('a protected season keeps its measures when the grower chooses a later resi
   await expect(dialog).toContainText('gelten die neuen Maße');
   await dialog.getByRole('button', { name: 'Maße speichern' }).click();
   await expect(dialog).toBeHidden();
+  if (graphic) {
+    await expect(width).toHaveValue('1');
+    await page.getByRole('button', { name: 'Liste', exact: true }).click();
+  }
   await expect(page.locator('.MuiDataGrid-row--editing')).toHaveCount(0);
   await expect(bedCell(page, 'area_sqm')).toContainText('10');
   expect(await page.evaluate(() =>

@@ -6,6 +6,7 @@ from json import dumps
 from math import floor, isfinite
 
 from django.db import transaction
+from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import serializers
@@ -14,7 +15,16 @@ from farm.history import _serialize_instance, record_entity_revision
 from farm.history.graphic_conflicts import GraphicConflict, GraphicMutationConflict
 from farm.history.project_restore import ensure_project_checkpoint
 from farm.history.records import revision_batch, start_batch_operation
-from farm.models import BatchOperation, Bed, BedLayout, EntityRevision, Field, FieldLayout, Location
+from farm.models import (
+    BatchOperation,
+    Bed,
+    BedLayout,
+    EntityRevision,
+    Field,
+    FieldLayout,
+    GrowingAreaGeometryVersion,
+    Location,
+)
 from farm.services.bed_layouts import (
     create_bed_layout,
     create_field_layout,
@@ -41,7 +51,7 @@ class _Coordinate(serializers.FloatField):
         return result
 
 
-class _InferredPosition(serializers.Serializer):
+class GraphicInferredPositionSerializer(serializers.Serializer):
     id = serializers.IntegerField(min_value=1)
     x = _Coordinate()
     y = _Coordinate()
@@ -54,7 +64,7 @@ class GraphicAreaMoveSerializer(serializers.Serializer):
     ids = serializers.ListField(
         child=serializers.IntegerField(min_value=1), allow_empty=False, max_length=1000,
     )
-    inferred = _InferredPosition(many=True, max_length=10000)
+    inferred = GraphicInferredPositionSerializer(many=True, max_length=10000)
     dx = _Coordinate()
     dy = _Coordinate()
 
@@ -223,17 +233,31 @@ def _check_translation(kind, parent, siblings, layouts, before, moved, dx, dy, o
             raise GraphicAreaMoveConflict('graphic_area_move_overlap')
 
 
-def _current_logical_revision(project, location_id, revision):
+def graphic_history_revision(scene):
+    """Include dated geometry even when the version changed is absent from the mirror."""
+    versions = GrowingAreaGeometryVersion.objects.filter(
+        Q(location_id=scene.location.pk) | Q(field_id__in=scene.fields) | Q(bed_id__in=scene.beds),
+        project_id=scene.location.project_id,
+    ).order_by('pk').values_list('pk', 'revision', 'superseded')
+    state = dumps((scene.revision, list(versions)), separators=(',', ':'))
+    return sha256(state.encode()).hexdigest()
+
+
+def current_graphic_history_revision(scene, history_revision):
     # Undo/redo writes receive a new database revision while returning to a
     # previously verified geometry state. An intervening ordinary edit breaks
     # this chain, even if its final coordinates look identical.
     context = BatchOperation.objects.filter(
-        project=project, operation_type=BatchOperation.TYPE_AREA_MOVE,
-        context__location_id=location_id, completed_at__isnull=False,
+        project_id=scene.location.project_id, context__location_id=scene.location.pk,
+        context___after_logical__isnull=False, completed_at__isnull=False,
     ).order_by('-pk').values_list('context', flat=True).first()
-    if context and context['_after_revision'] == revision:
-        return context['_after_logical']
-    return revision
+    if context:
+        expected = context.get('_after_history_revision')
+        current = history_revision if expected else scene.revision
+        if (expected or context['_after_revision']) == current:
+            return context['_after_logical']
+        return current
+    return history_revision
 
 
 def _apply(kind, siblings, layouts, positions, *, actor_label):
@@ -256,7 +280,7 @@ def _record_move(project, scene, kind, parent, before, after, *, user, actor_lab
                  boundary=None, prior_batch=None):
     siblings, layouts, _ = scene.siblings(kind, parent)
     before_revision = scene.revision
-    before_logical = _current_logical_revision(project, scene.location.pk, before_revision)
+    before_logical = current_graphic_history_revision(scene, graphic_history_revision(scene))
     batch = start_batch_operation(
         project=project, operation_type=BatchOperation.TYPE_AREA_MOVE,
         initiated_by_id=user.pk, user_name=actor_label,
@@ -271,12 +295,15 @@ def _record_move(project, scene, kind, parent, before, after, *, user, actor_lab
             display_name=project.name, user_name=actor_label,
         )
     result = load_graphic_area_scene(scene.location)
-    after_logical = prior_batch.context['_before_logical'] if prior_batch else result.revision
+    after_history_revision = graphic_history_revision(result)
+    after_logical = (prior_batch.context['_before_logical'] if prior_batch
+                     else after_history_revision)
     batch.context = {
         'location_id': scene.location.pk, 'kind': kind, 'parent': parent,
         '_before': before, '_after': after, '_before_logical': before_logical,
         '_before_revision': before_revision, '_after_revision': result.revision,
         '_after_logical': after_logical,
+        '_after_history_revision': after_history_revision,
     }
     if prior_batch:
         batch.context['reverted_batch_id'] = prior_batch.pk
@@ -330,7 +357,7 @@ def revert_graphic_area_move(project, batch, *, user, actor_label):
     batch.refresh_from_db(fields=['reverted_at'])
     if batch.reverted_at is not None:
         raise GraphicAreaMoveConflict('graphic_area_move_undo_done')
-    current_logical = _current_logical_revision(project, scene.location.pk, scene.revision)
+    current_logical = current_graphic_history_revision(scene, graphic_history_revision(scene))
     if current_logical != context['_after_logical']:
         raise GraphicAreaMoveConflict('graphic_area_move_changed')
     kind, before, after = context['kind'], context['_before'], context['_after']

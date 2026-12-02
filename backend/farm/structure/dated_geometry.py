@@ -29,8 +29,10 @@ from farm.services.geometry_changes import (
     area_removal_preserves_records,
     can_change_from_season,
     facts_as_dict,
+    is_initial_measurement_setup,
     keeps_location,
 )
+from farm.services.graphic_area_moves import GraphicInferredPositionSerializer
 from farm.services.graphic_measurements import check_measurement_match
 from farm.services.graphic_position_locks import require_unlocked_area_reparent
 from farm.services.growing_area_geometry import (
@@ -72,12 +74,19 @@ class GeometryEditMatchSerializer(serializers.Serializer):
     timeline_revision = serializers.RegexField(r'^[0-9a-f]{64}$')
     updated_at = serializers.DateTimeField()
     scene_revision = serializers.RegexField(r'^[0-9a-f]{64}$', required=False)
+    inferred_positions = GraphicInferredPositionSerializer(
+        many=True, max_length=10000, required=False,
+    )
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         required = ('as_of', 'version_id', 'revision', 'timeline_revision', 'updated_at')
         missing = {name: 'This field is required.' for name in required if name not in attrs}
         if missing:
             raise serializers.ValidationError(missing)
+        if attrs.get('inferred_positions') and not attrs.get('scene_revision'):
+            raise serializers.ValidationError({
+                'scene_revision': 'Inferred positions need a scene.',
+            })
         return {**attrs, 'as_of': attrs['as_of'].isoformat(),
                 'updated_at': attrs['updated_at'].isoformat()}
 
@@ -225,12 +234,19 @@ def guard_geometry_update(
         and target.effective_from == season.start_date
     )
     direct_edit = not is_correction and (season is None or target is None or new_setup)
+    checked_graphic = (
+        match is not None and request.query_params.get('graphic_measurement') == 'checked'
+    )
+    initial_setup = False
     if direct_edit and not area_is_used(request.active_project, kind, instance.pk):
-        if target is None or mirrored is None or target.pk == mirrored.pk:
-            return  # the save corrects the mirrored version
-        correct_version(target, proposed)
-        _strip(kind, validated_data)
-        return
+        if checked_graphic:
+            initial_setup = season is None and is_initial_measurement_setup(list(versions[:2]))
+        else:
+            if target is None or mirrored is None or target.pk == mirrored.pk:
+                return  # the save corrects the mirrored version
+            correct_version(target, proposed)
+            _strip(kind, validated_data)
+            return
     physical_change = (
         not is_correction and season is not None and proposed.parent_id == base.parent_id
     )
@@ -257,7 +273,9 @@ def guard_geometry_update(
         'proposed': facts_as_dict(proposed),
         **({'graphic_position_edit': True} if graphic_position_edit else {}),
         **({'graphic_resize': {'expected_geometry': match, 'placement': placement,
-                             'view_season': season.pk if season else None}}
+                             'view_season': season.pk if season else None,
+                             **({'automatic': True} if checked_graphic else {}),
+                             **({'initial_setup': True} if initial_setup else {})}}
            if carry_graphic_resize else {}),
     })
 

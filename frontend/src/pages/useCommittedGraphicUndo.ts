@@ -7,6 +7,7 @@ export type CommittedUndoResult = 'undone' | 'redone' | 'alreadyUndone' | 'locke
 const MAX_STEPS = 20;
 const ALREADY_REVERTED = new Set([
   'individual_removal_undo_done', 'individual_placement_undo_done', 'crop_layout_undo_done', 'graphic_area_move_undo_done',
+  'geometry_undo_done',
 ]);
 
 interface CommittedHistory {
