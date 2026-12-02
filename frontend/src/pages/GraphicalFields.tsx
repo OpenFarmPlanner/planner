@@ -2787,6 +2787,7 @@ export default function GraphicalFields({
     contextToolbarObserver.current = new ResizeObserver(measure);
     contextToolbarObserver.current.observe(node);
   }, []);
+  const fullscreenWorkspaceRight = stageWidth >= theme.breakpoints.values.lg ? 110 : 64;
   const drawingHeight = Math.max(1, stageHeight - contextToolbarHeight);
   // While the toolbar is open the drawing starts lower. The camera follows, so the picture
   // stays where it was, except that a selected area near the top moves down just enough to
@@ -4130,8 +4131,8 @@ export default function GraphicalFields({
                     } : undefined}
                   />
                   {fullscreenLocationId === locationId && fullscreenWorkspaceControls && (
-                    <Box data-graphical-annotation-obstacle sx={{ position: 'absolute', zIndex: 2, top: 12, right: 64,
-                      width: 'max-content', maxWidth: 'calc(100% - 169px)', bgcolor: 'background.paper' }}>
+                    <Box data-graphical-annotation-obstacle sx={{ position: 'absolute', zIndex: 2, top: 12, right: fullscreenWorkspaceRight,
+                      width: 'max-content', maxWidth: `calc(100% - ${105 + fullscreenWorkspaceRight}px)`, bgcolor: 'background.paper' }}>
                       {fullscreenWorkspaceControls}
                     </Box>
                   )}

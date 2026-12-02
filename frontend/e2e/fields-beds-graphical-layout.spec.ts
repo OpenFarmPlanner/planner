@@ -709,6 +709,11 @@ test.describe('responsive canvas tools', () => {
     await expect(trigger).toHaveCount(0);
     await expect(directRotation).toBeVisible();
     await expect(zoom).toBeVisible();
+    const fullscreenSettings = page.getByRole('button', { name: 'Grafikeinstellungen', exact: true });
+    await expect.poll(async () => {
+      const [settingsBounds, toolsBounds] = await Promise.all([fullscreenSettings.boundingBox(), toolbar.boundingBox()]);
+      return Boolean(settingsBounds && toolsBounds && settingsBounds.x + settingsBounds.width <= toolsBounds.x);
+    }).toBe(true);
     await toolbar.getByRole('button', { name: 'Vollbild schließen' }).tap();
     await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(false);
 
