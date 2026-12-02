@@ -309,6 +309,7 @@ class HotfixPublicationTests(unittest.TestCase):
         self.hotfix = hotfix_release
         self.base, self.head, self.source, self.parent = ('a' * 40, 'b' * 40, 'c' * 40, 'd' * 40)
         self.tree = 'e' * 40
+        self.frontend_changes = ''
         self.plan = {'tag': 'v1.2.3-hotfix.1', 'base': self.base, 'head': self.head,
                      'patches': [{'commit': self.source}], 'review_pr': 99}
         repo = {'full_name': release.REPO}
@@ -330,6 +331,8 @@ class HotfixPublicationTests(unittest.TestCase):
             return self.head
         if args == ('rev-parse', f'{self.source}^'):
             return self.parent
+        if args[:2] == ('diff', '--name-only'):
+            return self.frontend_changes
         if args[:2] == ('rev-list', '--first-parent'):
             return self.head
         if args[0] == 'rev-list':
@@ -356,10 +359,13 @@ class HotfixPublicationTests(unittest.TestCase):
             self.assertIn('backend-postgres-tests (15)', contexts)
             self.assertIn('backend-postgres-tests (16)', contexts)
             self.assertNotIn('backend-postgres-tests', contexts)
+            self.assertNotIn('frontend-build', contexts)
+            self.frontend_changes = 'frontend/src/tooltip.ts'
             with patch.object(self.hotfix, 'LEGACY_CI_SHA256', hashlib.sha256(b'fixture').hexdigest()):
                 self.assertEqual(self.hotfix.validate(self.plan), (self.plan['tag'], self.head))
                 legacy_contexts = [rule['context'] for rule in required.call_args.args[1]]
                 self.assertIn('backend-postgres-tests', legacy_contexts)
+                self.assertIn('frontend-build', legacy_contexts)
                 self.assertNotIn('backend-postgres-tests (15)', legacy_contexts)
             self.assertTrue(all(rule['app_id'] == 15368 for rule in rules))
             self.assertEqual(required.call_args.kwargs['passing_conclusions'], {'success'})

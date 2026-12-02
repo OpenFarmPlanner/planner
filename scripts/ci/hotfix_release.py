@@ -11,7 +11,6 @@ from scripts.ci.release_pr import REPO, VERSION, api, blob, git, require_checks,
 
 PLAN = Path('scripts/ci/hotfix_release_plan.json')
 CHECKS = ('quality', 'security-review-completion', 'backend-tests',
-          'frontend-build',
           'frontend-tests (1)', 'frontend-tests (2)', 'frontend-tests (3)',
           'Analyze (python)', 'Analyze (javascript-typescript)', 'Full release E2E result')
 # The base of the #1985 backport predates the required PostgreSQL matrix.
@@ -106,8 +105,11 @@ def validate(plan: dict) -> tuple[str, str]:
     ci_digest = hashlib.sha256(blob(head, '.github/workflows/ci.yml')).hexdigest()
     postgres_checks = (('backend-postgres-tests',) if ci_digest == LEGACY_CI_SHA256 else
                        ('backend-postgres-tests (15)', 'backend-postgres-tests (16)'))
+    frontend_changes = git('diff', '--name-only', base, head, '--',
+                           'frontend/', '.github/workflows/frontend-build.yml')
+    build_checks = ('frontend-build',) if frontend_changes else ()
     require_checks(pr, [{'context': check, 'app_id': GITHUB_ACTIONS_APP}
-                        for check in (*CHECKS, *postgres_checks)],
+                        for check in (*CHECKS, *postgres_checks, *build_checks)],
                    passing_conclusions=frozenset({'success'}))
     return tag, head
 
