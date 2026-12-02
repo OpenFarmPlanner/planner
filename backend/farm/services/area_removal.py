@@ -99,7 +99,8 @@ class RemovalItem:
                 self.retirement.suggested_season if self.retirement else None,
             ),
             'affected_plans': affected_plan_summary(
-                self.retirement.plans if self.retirement else [], offset=plan_offset,
+                self.retirement.plans if self.retirement else [],
+                offset=plan_offset, disambiguate=True,
             ),
             'conflicts': self.conflicts,
         }

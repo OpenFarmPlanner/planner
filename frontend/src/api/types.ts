@@ -1345,7 +1345,7 @@ export interface GeometryChangeRequest {
 
 export interface GeometryFinding {
   code: string;
-  tasks?: Array<GeometryDependency & { title: string; due_date?: string | null }>;
+  tasks?: Array<GeometryDependency & { title: string; due_date?: string | null; show_task_id?: boolean }>;
   task_count?: number;
   [detail: string]: unknown;
 }
@@ -1415,7 +1415,13 @@ export interface GeometryChangePreview {
   proposed: GeometryFactsPayload;
   affected_plans: {
     count: number;
-    results: Array<GeometryDependency & { label: string; start: string | null; end: string | null }>;
+    results: Array<GeometryDependency & {
+      label: string;
+      start: string | null;
+      end: string | null;
+      show_planting_date?: boolean;
+      show_plan_id?: boolean;
+    }>;
   };
   descendant_count: number;
   /** The first later season the same checks allow for the proposed change. */

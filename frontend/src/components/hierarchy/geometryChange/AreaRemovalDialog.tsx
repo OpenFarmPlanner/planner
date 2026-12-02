@@ -132,7 +132,8 @@ export function AreaRemovalDialog({ request, onDone, container }: {
   };
 
   const taskLink = (task: NonNullable<GeometryFinding['tasks']>[number]) => {
-    const label = [task.title, task.season?.label, task.due_date && date(task.due_date)].filter(Boolean).join(' · ');
+    const label = [task.title, task.season?.label, task.due_date && date(task.due_date),
+      task.show_task_id ? `#${task.id}` : null].filter(Boolean).join(' · ');
     return <li key={task.id}>
       {task.linkable !== false && Number.isSafeInteger(task.id) && task.id > 0 ? (
         <Link component={RouterLink} to={taskDependencyPath({ id: task.id, season: task.season?.id ?? null })}
@@ -158,7 +159,7 @@ export function AreaRemovalDialog({ request, onDone, container }: {
     const plans = target.affected_plans;
     if (!plans?.count) return null;
     return <Box key={target.id}>
-      <AffectedPlanList plans={plans} locale={locale} linked onFollow={followDependency} />
+      <AffectedPlanList plans={plans} locale={locale} linked removal onFollow={followDependency} />
       {pageControls(target.id, 'plans', plans.count, plans.results.length)}
     </Box>;
   };

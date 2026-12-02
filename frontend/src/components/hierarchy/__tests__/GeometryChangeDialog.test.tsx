@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router';
 
 import type { AreaRemovalPreview, GeometryChangePreview, GeometryPreviewRequired } from '../../../api/types';
+import { AffectedPlanList } from '../geometryChange/AffectedPlanList';
 import { AreaRemovalDialog } from '../geometryChange/AreaRemovalDialog';
 import { GeometryChangeDialog } from '../geometryChange/GeometryChangeDialog';
 import {
@@ -50,6 +51,15 @@ describe('GeometryChangeDialog', () => {
   beforeEach(() => {
     previewMock.mockReset();
     confirmMock.mockReset();
+  });
+
+  it('keeps the full remaining count when a linked geometry preview has no pager', () => {
+    const results = Array.from({ length: 20 }, (_, id) => ({
+      id: id + 1, label: `Anbauplan ${id + 1}`, start: null, end: null,
+    }));
+    render(<MemoryRouter><AffectedPlanList plans={{ count: 25, results }} linked locale="de-AT" /></MemoryRouter>);
+    expect(screen.getAllByRole('link')).toHaveLength(5);
+    expect(screen.getByText('und 20 weitere')).toBeVisible();
   });
 
   it('previews a physical change from the selected season and confirms it', async () => {

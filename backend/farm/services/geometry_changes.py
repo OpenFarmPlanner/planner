@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections import Counter
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from decimal import Decimal
@@ -27,7 +28,7 @@ from uuid import UUID
 
 from django.core import signing
 from django.db import IntegrityError, transaction
-from django.db.models import Exists, Max, Model, OuterRef, Q, QuerySet
+from django.db.models import Count, Exists, F, Max, Model, OuterRef, Q, QuerySet, Window
 from django.utils import timezone
 
 from farm.history.records import (
@@ -252,19 +253,37 @@ def _dependency_season(record: PlantingPlan | Task) -> dict[str, Any] | None:
 
 def _task_dependency_summary(task: Task) -> dict[str, Any]:
     season = _dependency_season(task)
-    return {
+    row: dict[str, Any] = {
         'id': task.pk,
         'title': task.title,
         'season': season,
         'linkable': task.season_id is None or season is not None,
         'due_date': task.due_date,
     }
+    if task.same_display_task_count > 1:
+        row['show_task_id'] = True
+    return row
 
 
-def affected_plan_summary(plans: list[PlantingPlan], *, offset: int = 0) -> dict[str, Any]:
+def affected_plan_summary(
+    plans: list[PlantingPlan], *, offset: int = 0, disambiguate: bool = False,
+) -> dict[str, Any]:
+    rows = [_plan_summary(plan) for plan in plans[offset:offset + MAX_LISTED_PLANS]]
+    if disambiguate and len(plans) > 1:
+        keys = {
+            plan.pk: (_entity_display_name(plan), plan.season_id, plan.planting_date)
+            for plan in plans
+        }
+        by_name = Counter(key[:2] for key in keys.values())
+        by_date = Counter(keys.values())
+        for row in rows:
+            key = keys[row['id']]
+            if by_name[key[:2]] > 1:
+                row['show_planting_date'] = True
+                row['show_plan_id'] = by_date[key] > 1
     return {
         'count': len(plans),
-        'results': [_plan_summary(plan) for plan in plans[offset:offset + MAX_LISTED_PLANS]],
+        'results': rows,
     }
 
 
@@ -881,7 +900,11 @@ def _task_dependencies(
     total = tasks.count() if count is None else count
     if not total:
         return {}
-    ordered = tasks.select_related('season').order_by('due_date', 'pk')
+    ordered = tasks.select_related('season').annotate(
+        same_display_task_count=Window(
+            Count('pk'), partition_by=[F('title'), F('season_id'), F('due_date')],
+        ),
+    ).order_by('due_date', 'pk')
     page = ordered[offset:offset + MAX_LISTED_PLANS]
     return {'tasks': [_task_dependency_summary(task) for task in page], 'task_count': total}
 

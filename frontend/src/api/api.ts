@@ -641,9 +641,10 @@ export const plantingPlanAPI = {
   patch: (id: number, data: Partial<PlantingPlan>, sourceSeason?: number) => http.patch<PlantingPlan>(
     `/planting-plans/${id}/`, withActiveProject(data), seasonRequestConfig(sourceSeason),
   ),
-  saveHarvestActualDates: (id: number, recordSeasonId: number, data: HarvestActualDateUpdate) =>
+  saveHarvestActualDates: (id: number, recordSeasonId: number, data: HarvestActualDateUpdate, sourceSeason?: number) =>
     http.patch<HarvestActualDateResult>(`/planting-plans/${id}/harvest-actual-dates/`, data, {
       params: { record_season: recordSeasonId },
+      ...seasonRequestConfig(sourceSeason),
     }),
   calendarHarvestWindows: async (startDate: string, endDate: string, signal: AbortSignal) => {
     const windowsByPlan: Record<string, CalendarHarvestWindow[]> = {};

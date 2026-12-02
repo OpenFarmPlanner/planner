@@ -162,8 +162,26 @@ test('keeps one perennial plan while switching its records between seasons', asy
     await lifetime.getByRole('combobox', { name: 'Erntejahr' }).selectOption('2026');
     await expect(lifetime.getByText('25.4.2026', { exact: true })).toBeVisible();
 
+    await page.evaluate(id => localStorage.setItem(`activeSeasonId:${localStorage.getItem('activeProjectId')}`, String(id)), active.id);
+    await page.goto(`${table}/${plan.id}?sourceSeason=${origin.id}`);
+    await expect(chooser).toHaveValue(String(origin.id));
+    await chooser.selectOption(String(earlier.id));
+    await expect(harvestDates.getByText('16.3.2025', { exact: true })).toBeVisible();
+    await harvestDates.getByRole('button', { name: 'Ist-Termine erfassen' }).click();
+    await actualEnd.fill('2025-04-03');
+    const scopedSave = page.waitForResponse(response => response.url().includes(`/api/planting-plans/${plan.id}/harvest-actual-dates/`)
+      && response.request().method() === 'PATCH');
+    await harvestDates.getByRole('button', { name: 'Speichern', exact: true }).click();
+    const response = await scopedSave;
+    expect(response.status()).toBe(200);
+    expect(await response.request().headerValue('x-season-id')).toBe(String(origin.id));
+    expect(new URL(response.url()).searchParams.get('record_season')).toBe(String(earlier.id));
+    await expect(harvestDates.getByText('3.4.2025', { exact: true })).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem(`activeSeasonId:${localStorage.getItem('activeProjectId')}`)))
+      .toBe(String(active.id));
+
     await apiRequest(page, 'PATCH', `/crops/${crop.id}/`, { annual_harvest_window: '' });
-    await page.reload();
+    await page.goto(`${table}/${plan.id}`);
     await chooser.selectOption(String(active.id));
     await expect(harvestDates.getByText('25.4.2026', { exact: true })).toBeVisible();
     await lifetime.getByRole('combobox', { name: 'Erntejahr' }).selectOption('2026');

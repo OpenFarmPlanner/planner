@@ -140,7 +140,7 @@ export function PlantingPlanExecutionDates({
           year: occurrence.year,
           start_date: changes.actual_harvest_start_date,
           end_date: changes.recorded_harvest_end_date,
-        });
+        }, sourceSeasonId);
         onSaved(data);
       } else {
         const { data } = await plantingPlanAPI.patch(plan.id, changes, sourceSeasonId);

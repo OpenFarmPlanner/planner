@@ -493,6 +493,11 @@ class RemovalChronologyTest(AreaRemovalTestCase):
             rows = (page.data['targets'][0]['affected_plans']['results'] if kind == 'plans'
                     else page.data['conflicts'][1]['tasks'])
             self.assertEqual([row['id'] for row in rows], [expected.pk])
+            if kind == 'plans':
+                self.assertTrue(rows[0]['show_planting_date'])
+                self.assertTrue(rows[0]['show_plan_id'])
+            else:
+                self.assertTrue(rows[0]['show_task_id'])
         outside = self.preview('field', [self.field.pk], self.this_season, dependency_page={
             'area': self.field.pk + 100, 'kind': 'tasks', 'offset': 20,
         })

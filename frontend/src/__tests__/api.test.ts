@@ -76,6 +76,10 @@ describe('API Client', () => {
     expect(patchMock).toHaveBeenCalledWith('/planting-plans/9/', notes, scoped);
     await plantingPlanAPI.delete(9, 12);
     expect(deleteMock).toHaveBeenCalledWith('/planting-plans/9/', scoped);
+    const occurrence = { year: 2027, start_date: '2027-04-04' };
+    await plantingPlanAPI.saveHarvestActualDates(9, 15, occurrence, 12);
+    expect(patchMock).toHaveBeenCalledWith('/planting-plans/9/harvest-actual-dates/', occurrence,
+      { ...scoped, params: { record_season: 15 } });
   });
 
   it('loads every task page and sends only status when moving a task', async () => {
