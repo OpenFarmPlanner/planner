@@ -146,6 +146,10 @@ class EntityRevision(models.Model):
     changed_fields = models.JSONField(default=list)
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
     user_name = models.CharField(max_length=150, blank=True)
+    actor_account = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+        related_name='+', editable=False,
+    )
     batch_operation = models.ForeignKey(
         BatchOperation,
         null=True,

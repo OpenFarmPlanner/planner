@@ -675,7 +675,11 @@ erDiagram
 
 `EntityRevision` is the current, generic history mechanism: one row per
 mutation of *any* trackable entity (`entity_type` + `object_id`, a full
-JSON `snapshot`, and a diff-style `changed_fields` list). It superseded two
+JSON `snapshot`, and a diff-style `changed_fields` list). Project writes
+can retain the authenticated `actor_account` alongside the historical
+`user_name`. The account reference is nullable and stays internal.
+Final account deletion clears both that reference and the batch initiator
+while preserving the recorded label and timestamp. `EntityRevision` superseded two
 now-deprecated, drain-only models, `CropRevision` and `ProjectRevision`
 (crop-only and whole-project-JSON-blob designs that didn't scale). See
 [versioning-and-history.md](./versioning-and-history.md) for how this

@@ -720,6 +720,7 @@ def refresh_present_mirrors(project: Project, *, actor_label: str = '') -> None:
     fall behind; without any in effect this costs one query. Each refreshed
     row records an internal revision so project history stays complete.
     """
+    from farm.history.actors import GEOMETRY_SOURCE_REVISION, confirmed_geometry_revision_id
     from farm.history.records import _serialize_instance, record_entity_revision
     from farm.models import EntityRevision
 
@@ -741,10 +742,14 @@ def refresh_present_mirrors(project: Project, *, actor_label: str = '') -> None:
             continue
         write_present_facts(row, facts)
         snapshot = {**_serialize_instance(row), '_project_version_internal': True}
+        source_revision = confirmed_geometry_revision_id(project, kind, row.pk, mirrored)
+        if source_revision is not None:
+            snapshot[GEOMETRY_SOURCE_REVISION] = source_revision
         record_entity_revision(
             project=project, entity_type=kind, object_id=row.pk,
             action=EntityRevision.ACTION_UPDATED, snapshot=snapshot,
             display_name=row.name, changed_fields=['geometry'], user_name=actor_label,
+            attribute_actor=False,
         )
 
 

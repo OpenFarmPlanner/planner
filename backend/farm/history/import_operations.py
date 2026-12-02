@@ -151,7 +151,8 @@ def _record_import_request(
     before = capture_project_state(project, lock=True)
     with revision_batch(batch):
         record_project_checkpoint(
-            project, before, batch_operation=batch, action=EntityRevision.ACTION_UPDATED
+            project, before, batch_operation=batch, action=EntityRevision.ACTION_UPDATED,
+            attribute_actor=False,
         )
         summary = run()
         after = capture_project_state(project)

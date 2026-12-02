@@ -14,6 +14,7 @@ from rest_framework.views import APIView
 from config.responses import api_error_response
 from farm.common.mixins import ProjectRevisionMixin, ProjectScopedMixin
 from farm.history import _current_actor_label, _serialize_instance, record_entity_revision
+from farm.history.actors import ProjectHistoryActorMixin
 from farm.history.project_restore import ensure_project_checkpoint
 from farm.history.records import internal_project_versions
 from farm.models import Bed, BedLayout, EntityRevision, Field, Location, PlantingPlan
@@ -112,7 +113,7 @@ def _begin_area_position_edit(serializer, placement, parent_field):
     return graphic
 
 
-class BedLayoutByLocationView(APIView):
+class BedLayoutByLocationView(ProjectHistoryActorMixin, APIView):
     """List layouts, write legacy placements, or commit a checked Graphic move."""
 
     def get(self, request, location_id: int):
@@ -124,6 +125,7 @@ class BedLayoutByLocationView(APIView):
         project = get_active_project_or_400(request)
         payload = GraphicAreaMoveSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
+        self.bind_project_history_actor(project)
         scene, batch = move_graphic_areas(
             project, location_id, payload.validated_data,
             user=request.user, actor_label=_current_actor_label(request),
@@ -151,6 +153,7 @@ class BedLayoutByLocationView(APIView):
                 status_code=status.HTTP_400_BAD_REQUEST,
             )
 
+        self.bind_project_history_actor(active_project)
         lock_crop_layout_project(active_project.pk)
         ensure_project_checkpoint(active_project)
         pin_missing_only = (

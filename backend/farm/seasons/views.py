@@ -25,6 +25,7 @@ from farm.history import (
     record_entity_revision,
     start_batch_operation,
 )
+from farm.history.actors import ProjectHistoryActorMixin
 from farm.history.project_restore import (
     capture_project_state,
     ensure_project_checkpoint,
@@ -674,7 +675,7 @@ class SeasonViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.ModelView
         })
 
 
-class SeasonPatternView(APIView):
+class SeasonPatternView(ProjectHistoryActorMixin, APIView):
     """Get/update the project's season pattern, and preview computed periods."""
 
     @transaction.atomic
@@ -694,6 +695,7 @@ class SeasonPatternView(APIView):
         serializer = SeasonPatternSerializer(pattern, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         ensure_project_checkpoint(active_project, user_name=_current_actor_label(request))
+        self.bind_project_history_actor(active_project)
         pattern._history_user_name = _current_actor_label(request)
         serializer.save()
         return Response(serializer.data)
@@ -777,7 +779,7 @@ class SeasonSetupStatusView(APIView):
         })
 
 
-class SeasonSetupApplyView(APIView):
+class SeasonSetupApplyView(ProjectHistoryActorMixin, APIView):
     """Apply the first-run season setup: save the pattern and assign existing plans."""
 
     @transaction.atomic
@@ -797,6 +799,7 @@ class SeasonSetupApplyView(APIView):
         )
         pattern_serializer.is_valid(raise_exception=True)
         ensure_project_checkpoint(active_project, user_name=_current_actor_label(request))
+        self.bind_project_history_actor(active_project)
         pattern_serializer.instance._history_user_name = _current_actor_label(request)
         pattern_serializer.instance._history_internal = True
         pattern = pattern_serializer.save()
