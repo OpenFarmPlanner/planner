@@ -116,9 +116,18 @@ describe('useIndividualPlants position drafts', () => {
     act(() => result.current.changeStem('b', { x_m: 4, y_m: 5 }));
     await act(async () => { await result.current.save(); });
 
-    expect(result.current.editor).toMatchObject({ error: stale, saving: false });
+    expect(result.current.editor).toMatchObject({ draft: { conflict: stale }, saving: false });
     expect(result.current.editor.draft?.stems[1]).toMatchObject({ x_m: 4, y_m: 5 });
     expect(result.current.plans[0].individual_positions?.[1]).toMatchObject({ x_m: 2, y_m: 3 });
+    act(() => result.current.updateDraft({ canopy: 4.2 }));
+    act(() => result.current.changeStem('b', { x_m: 3, y_m: 5 }));
+    expect(result.current.editor.draft).toMatchObject({ conflict: stale, canopy: 4.2 });
+    expect(result.current.purePositionEdit).toBe(false);
+    await act(async () => { await result.current.save(); });
+    expect(saveMock).toHaveBeenCalledTimes(1);
+    act(() => result.current.update({ draft: null }));
+    act(() => result.current.startDraft({ kind: 'field', id: 11 }, result.current.plans[0]));
+    expect(result.current.editor.draft).not.toHaveProperty('conflict');
   });
 
   it.each([

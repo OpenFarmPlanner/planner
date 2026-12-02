@@ -32,6 +32,8 @@ interface Draft {
   allowCountOnly: boolean;
   requestId: string;
   stems: DraftStem[];
+  /** A stale saved version requires an explicit reload or discard. */
+  conflict?: GraphicConflict;
   /** Undo and redo of placements, moves and removals in this draft (#1780). */
   history?: DraftHistory<DraftStem[]>;
 }
@@ -50,9 +52,10 @@ const collisionErrors = {
   individual_append_changed: 'appendChanged', individual_request_changed: 'requestChanged',
   individual_placement_changed: 'placementUnavailable',
 } as const;
-type PlacementError = (typeof collisionErrors)[keyof typeof collisionErrors] | 'saveFailed' | GraphicConflict;
+type PlacementError = (typeof collisionErrors)[keyof typeof collisionErrors] | 'saveFailed';
+type PlacementFailure = PlacementError | GraphicConflict;
 
-function saveError(error: unknown): PlacementError {
+function saveError(error: unknown): PlacementFailure {
   if (!isAxiosError(error) || error.response?.status !== 409) return 'saveFailed';
   const conflict = readGraphicConflict(error);
   if (conflict) return conflict;
@@ -142,9 +145,9 @@ export function useIndividualPlants(
   const saving = useRef(false);
   const [movingPlans, setMovingPlans] = useState<ReadonlySet<number>>(new Set());
   const [moveFailure, setMoveFailure] = useState<{
-    scope: string; error: PlacementError; action: 'move' | 'remove';
+    scope: string; error: PlacementFailure; action: 'move' | 'remove';
   } | null>(null);
-  const showMoveError = (error: PlacementError | null, action: 'move' | 'remove' = 'move') =>
+  const showMoveError = (error: PlacementFailure | null, action: 'move' | 'remove' = 'move') =>
     setMoveFailure(error && { scope, error, action });
   if (state.scope !== scope) setState({ scope, editor: initialEditor });
   const editor = state.scope === scope ? state.editor : initialEditor;
@@ -301,7 +304,7 @@ export function useIndividualPlants(
 
   const save = async (scene?: GraphicPlacementScene, appendChoices?: GraphicAppendChoice[]) => {
     const draft = editor.draft;
-    if (!canEdit || !draft || saving.current) return;
+    if (!canEdit || !draft || draft.conflict || saving.current) return;
     const generation = scopeGeneration.current;
     const updateSavingDraft = (changes: Partial<Editor>) => update(value => (
       value.draft?.requestId === draft.requestId ? changes : {}
@@ -343,7 +346,10 @@ export function useIndividualPlants(
       return placement.undo_batch_id;
     } catch (error) {
       if (scopeGeneration.current === generation) {
-        updateSavingDraft({ saving: false, error: reportSaveError(error) });
+        const failure = reportSaveError(error);
+        if (typeof failure === 'string') updateSavingDraft({ saving: false, error: failure });
+        else update(value => value.draft?.requestId === draft.requestId
+          ? { draft: { ...value.draft, conflict: failure }, saving: false, error: null } : {});
       }
     } finally {
       saving.current = false;
@@ -391,7 +397,7 @@ export function useIndividualPlants(
     })();
   };
 
-  const purePositionEdit = Boolean(editor.draft && matchesSavedPlacement(editor.draft,
+  const purePositionEdit = Boolean(editor.draft && !editor.draft.conflict && matchesSavedPlacement(editor.draft,
     plans.find(plan => plan.id === editor.draft?.planId)));
   const translate = (changes: ReadonlyMap<string, PointToAdd>, delta: { dx_m: number; dy_m: number },
     scene?: GraphicPlacementScene) => {

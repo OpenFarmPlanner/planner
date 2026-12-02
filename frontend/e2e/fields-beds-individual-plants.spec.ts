@@ -1572,6 +1572,9 @@ test('keeps a pending stem in place and handles failed direct and draft edits', 
   await expect(moveAlert).toBeHidden();
   await expect(draftAlert).toContainText('Dein Entwurf bleibt geöffnet.');
   await expect(canopy).toHaveValue('4,2');
+  await canopy.fill('4,3');
+  await expect(draftAlert).toContainText('Dein Entwurf bleibt geöffnet.');
+  await expect(panel.getByRole('button', { name: 'Speichern', exact: true })).toBeDisabled();
   expect((await apiRequest<Plan>(secondTab, 'GET', detail)).estimated_canopy_diameter_m).toBe(created.estimated_canopy_diameter_m);
   await page.screenshot({ path: info.outputPath('draft-plant-conflict.png'), animations: 'disabled' });
   await draftAlert.getByRole('button', { name: 'Neu laden und Entwurf verwerfen' }).click();

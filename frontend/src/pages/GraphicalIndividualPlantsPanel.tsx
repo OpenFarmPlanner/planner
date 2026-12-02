@@ -115,7 +115,7 @@ export function GraphicalIndividualPlantsPanel({
   }, []);
   const { editor, plans, update, updateDraft, startDraft, changeStem, addStem } = controller;
   const { draft, placing, selectedKey } = editor;
-  const conflict = editor.error && typeof editor.error === 'object' ? editor.error : null;
+  const conflict = draft?.conflict;
   const saving = editor.saving || historyPending;
   const history = committedHistory ?? { canUndo: controller.canUndoStems, canRedo: controller.canRedoStems,
     onUndo: controller.undoStems, onRedo: controller.redoStems };
@@ -439,7 +439,7 @@ export function GraphicalIndividualPlantsPanel({
         }} />}>
           {tr('appendPreviewFailed')}
         </Alert>}
-        {editor.error && (
+        {(editor.error || conflict) && (
           <Alert severity="error" sx={conflict ? {
             display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr)',
             '& .MuiAlert-message': { overflowWrap: 'anywhere' },
@@ -452,8 +452,9 @@ export function GraphicalIndividualPlantsPanel({
               }}>{t('fields:graphicConflict.discardDraft')}</Button> : editor.error === 'geometryChanged' || editor.error === 'positionLocked'
             ? <LoadRetryButton onClick={() => { onRefreshGeometry(); update({ error: null }); }} /> : editor.error === 'appendChanged'
             ? <LoadRetryButton onClick={() => { append.retry(); update({ error: null }); }} /> : undefined}>
-            {typeof editor.error === 'object' ? graphicConflictMessage(t, editor.error, 'plantDraft')
-              : editor.error === 'positionLocked' ? t('fields:graphical.positionLock.blocked') : tr(editor.error)}
+            {conflict ? graphicConflictMessage(t, conflict, 'plantDraft')
+              : editor.error === 'positionLocked' ? t('fields:graphical.positionLock.blocked')
+                : editor.error && tr(editor.error)}
           </Alert>
         )}
         {draft && !editor.positionSave && (!controller.purePositionEdit || !validCanopy) && (
