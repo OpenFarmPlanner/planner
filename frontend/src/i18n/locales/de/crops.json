@@ -241,6 +241,7 @@
     "seedTypeF1Hybrid": "F1-Hybrid",
     "seedTypeUnknown": "Unbekannt",
     "rotationBreakYears": "Anbaupause (Jahre)",
+    "rotationBreakYearsError": "Gib eine ganze Zahl zwischen 0 und 2.147.483.647 ein.",
     "rotationBreakYearsTooltip": "Volle Jahre ohne diese Pflanzenfamilie auf demselben Beet.",
     "rotationBreakYearsFamilyDefault_one": "Standard für {{family}}: {{count}} Jahr.",
     "rotationBreakYearsFamilyDefault_other": "Standard für {{family}}: {{count}} Jahre.",

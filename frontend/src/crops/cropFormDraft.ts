@@ -11,6 +11,7 @@ const EMPTY_CROP: Partial<Crop> = {
   variety: '',
   timing_windows: [],
   crop_family: null,
+  rotation_break_years: null,
   seed_type: '',
   nutrient_demand: '',
   cultivation_type: 'pre_cultivation',

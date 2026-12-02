@@ -6,6 +6,8 @@ import {
   emptyInheritableValue,
   getPublicCropDraftName,
 } from '../crops/cropFormDraft';
+import { buildInheritedValueBaseline, stripValuesMatchingBaseline } from '../crops/varietyValueSource';
+import { buildCropSavePayload } from '../pages/cropsSaveUtils';
 
 describe('crop form draft calculations', () => {
   it('keeps creation defaults and overlays only the supplied initial fields', () => {
@@ -54,6 +56,28 @@ describe('crop form draft calculations', () => {
     });
     expect(crop.growth_duration_days).toBeNull();
     expect(crop.row_spacing_cm).toBeUndefined();
+  });
+
+  it('saves a variety seed-rate edit with a null override for the displayed rotation break', () => {
+    const crop: Crop = {
+      name: 'Synthetic cabbage', variety: 'Test variety', crop_species: 5, general_crop: 3,
+      rotation_break_years: null, inherited_fields: ['rotation_break_years'],
+      effective_values: { rotation_break_years: 4 },
+      cultivation_type: 'pre_cultivation',
+    };
+    const formData = buildInitialFormData(crop);
+    expect(formData.rotation_break_years).toBe(4);
+    const baseline = buildInheritedValueBaseline(crop);
+    const draft = stripValuesMatchingBaseline(
+      { ...crop, ...formData, seed_rate_pre_cultivation_value: 1, seed_rate_pre_cultivation_unit: 'seeds_per_plant' },
+      baseline,
+      (field) => emptyInheritableValue(field, baseline[field]),
+    );
+
+    expect(JSON.parse(JSON.stringify(buildCropSavePayload(draft)))).toMatchObject({
+      rotation_break_years: null,
+      seed_rate_by_cultivation: { pre_cultivation: { value: 1, unit: 'seeds_per_plant' } },
+    });
   });
 
   it('retains legacy seed-rate unit normalization for edit drafts', () => {
