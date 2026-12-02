@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 import os
 import shutil
@@ -350,6 +351,14 @@ class HotfixPublicationTests(unittest.TestCase):
             contexts = [rule['context'] for rule in rules]
             self.assertIn('security-review-completion', contexts)
             self.assertIn('Full release E2E result', contexts)
+            self.assertIn('backend-postgres-tests (15)', contexts)
+            self.assertIn('backend-postgres-tests (16)', contexts)
+            self.assertNotIn('backend-postgres-tests', contexts)
+            with patch.object(self.hotfix, 'LEGACY_CI_SHA256', hashlib.sha256(b'fixture').hexdigest()):
+                self.assertEqual(self.hotfix.validate(self.plan), (self.plan['tag'], self.head))
+                legacy_contexts = [rule['context'] for rule in required.call_args.args[1]]
+                self.assertIn('backend-postgres-tests', legacy_contexts)
+                self.assertNotIn('backend-postgres-tests (15)', legacy_contexts)
             self.assertTrue(all(rule['app_id'] == 15368 for rule in rules))
             self.assertEqual(required.call_args.kwargs['passing_conclusions'], {'success'})
             self.pr['head']['sha'] = 'f' * 40
