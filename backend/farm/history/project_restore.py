@@ -39,9 +39,11 @@ from farm.services.crop_inheritance import lock_crop_project
 from farm.services.crop_media import reconcile_media_orphans
 from farm.services.graphic_position_locks import prune_unplaced_position_locks
 from farm.services.growing_area_geometry import (
+    AREA_MODELS,
     GeometryHistoryConflict,
     reconcile_project_geometry,
     removable_with_area,
+    validate_project_geometry_target,
 )
 from farm.services.timing_windows import (
     TimingWindow,
@@ -107,6 +109,10 @@ class ProjectStateEncoder(DjangoJSONEncoder):
 
 class ProjectRestoreConflict(Exception):
     """The historical state cannot be reconstructed or applied without guessing."""
+
+
+class ProjectRestoreGeometryConflict(ProjectRestoreConflict):
+    """The selected state would rewrite protected dated area geometry."""
 
 
 class ProjectRestorePreviewChanged(ProjectRestoreConflict):
@@ -576,7 +582,7 @@ def apply_project_state(
     try:
         reconcile_project_geometry(project)
     except GeometryHistoryConflict as exc:
-        raise ProjectRestoreConflict("restore would rewrite dated geometry history") from exc
+        raise ProjectRestoreGeometryConflict("protected dated geometry history") from exc
     prune_unplaced_position_locks(project.pk)
     reconcile_media_orphans(project.pk)
 
@@ -824,10 +830,17 @@ def preview_project_restore(project: Project, revision_id: int) -> dict:
             _validate_preview_removals_and_identities(project, current, target)
             _uploads_to_retain(state, current, max_checks=MAX_PREVIEW_STORAGE_CHECKS)
             effective = _effective_target(state, current, target)
+            area_rows = {
+                model: [model(**row) for row in effective[kind].values()]
+                for kind, model in AREA_MODELS.items()
+            }
+            validate_project_geometry_target(project, area_rows)
             return {
                 "token": restore_preview_token(project.pk, revision.pk, current, effective),
                 "impact": summarize_restore(current, effective),
             }
+    except GeometryHistoryConflict as exc:
+        raise ProjectRestoreGeometryConflict("protected dated geometry history") from exc
     except (ValueError, TypeError, KeyError, AttributeError) as exc:
         raise ProjectRestoreConflict("incompatible historical state") from exc
 
