@@ -37,6 +37,7 @@ from .project_restore import (
     AUTOMATIC_BACKUP_KEY,
     CHECKPOINT_KEY,
     ProjectRestoreConflict,
+    ProjectRestoreGeometryConflict,
     ProjectRestorePreviewChanged,
     ProjectRestorePreviewTooLarge,
     ensure_project_checkpoint,
@@ -182,6 +183,14 @@ def _project_restore_conflict_response():
     )
 
 
+def _project_restore_geometry_conflict_response() -> Response:
+    return api_error_response(
+        code="project_restore_geometry_conflict",
+        detail="This version would change protected growing area measurements.",
+        status_code=status.HTTP_409_CONFLICT,
+    )
+
+
 def _project_restore_preview_limit_response():
     return api_error_response(
         code="project_restore_preview_too_large",
@@ -207,6 +216,8 @@ class ProjectHistoryRestorePreviewView(APIView):
             return Response(preview_project_restore(project, revision_id))
         except ProjectRestorePreviewTooLarge:
             return _project_restore_preview_limit_response()
+        except ProjectRestoreGeometryConflict:
+            return _project_restore_geometry_conflict_response()
         except ProjectRestoreConflict:
             return _project_restore_conflict_response()
 
@@ -236,6 +247,8 @@ class ProjectHistoryRestoreView(ProjectHistoryActorMixin, APIView):
             )
         except ProjectRestorePreviewTooLarge:
             return _project_restore_preview_limit_response()
+        except ProjectRestoreGeometryConflict:
+            return _project_restore_geometry_conflict_response()
         except ProjectRestoreConflict:
             return _project_restore_conflict_response()
 

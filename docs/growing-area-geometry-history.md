@@ -46,7 +46,7 @@ Delivery of [#1634](https://github.com/OpenFarmPlanner/planner/issues/1634) foll
 - **Undo.** The history entry's Undo calls `undo_geometry_change`. It removes a physical change, including restoring the applicability of its original setup, or restores corrected facts when current plans still fit the previous facts and no later edit relies on the change. Newly recorded or uncertain cultivation also protects a physical change from Undo. Otherwise the server reports `geometry_undo_changed` or `geometry_undo_blocked`.
 - **Mirror and project restore.**
   - **Mirror refresh:** the present-row mirror always reflects the version in effect today. A physical change that comes into effect is copied onto the row at the project's next write request, with an internal revision.
-  - **Project restore:** restore leaves later scheduled versions in place. It refuses to rewrite a recorded physical change or retirement through the reconciliation of restored rows.
+  - **Project restore:** the preview signals conflicts with protected measurements and disables confirmation. The write checks the same rule again in its transaction. Both paths preserve later scheduled versions.
 - **Dated consumers.** Bed capacity and harvest-overlap checks read dated sizes ([bed occupancy](./bed-occupancy.md#errors-and-infos)). New stem positions must fit the present size and every scheduled later size.
 
 **Phase 3: retirement, protection and dated consumers (implemented).**
@@ -246,6 +246,15 @@ future plan on **Beet mit Herbstplanung**, move or edit it through the plan's
 own workflow, and use **Erneut prüfen**. **Beet mit Dauerkultur** exercises
 uncertain continuing use. **Ungenutztes neues Beet** exercises direct setup
 edits and checked removal without losing other rows.
+
+To check project restore, first save a recognizable name change on **Spät
+erfasstes Beet**. In the current season, use Graphic to increase the width
+and confirm a physical change from the season start. Open **Version
+history** and select the name-change entry. The preview explains that it would
+change protected measurements and disables **Restore version**. Cancel
+and check that the new area and previous-season plan are still present.
+Repeat with a setup correction on **Ungenutztes neues Beet** to verify that a
+restorable version still shows its impact and enables confirmation.
 
 In a newly created fixture, select the following season and open
 **Planungsgarten → Wurzelgemüse** in Graphic. Change 45 × 6 m to 45.4 × 7.7 m

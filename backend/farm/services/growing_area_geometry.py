@@ -19,7 +19,8 @@ from decimal import Decimal, InvalidOperation
 from hashlib import sha256
 from typing import Any, Literal
 
-from django.db.models import Model
+from django.db.models import Case, F, Model, When, Window
+from django.db.models.functions import RowNumber
 
 from farm.models import (
     Bed,
@@ -695,22 +696,60 @@ def reconcile_project_geometry(project: Project) -> None:
     today = date.today()
     for kind, model in AREA_MODELS.items():
         rows = list(model.objects.filter(project=project).order_by('pk'))
-        versions = _versions_by_owner(project, kind, (row.pk for row in rows))
         created: list[Version] = []
-        for row in rows:
-            facts = GeometryFacts.from_area(row)
-            timeline = [version for version in versions[row.pk] if not version.superseded]
-            if not timeline:
+        for row, facts, mirrored in _geometry_reconciliation(project, kind, rows, today):
+            if mirrored is None:
                 created.append(_initial_version(row, kind, facts))
-                continue
-            in_effect = [version for version in timeline if version.effective_from <= today]
-            mirrored = in_effect[-1] if in_effect else timeline[0]
-            if GeometryFacts.from_version(mirrored) == facts:
-                continue
-            if mirrored.origin not in _SETUP_ORIGINS:
-                raise GeometryHistoryConflict(f'{kind} {row.pk} has dated geometry history')
-            correct_version(mirrored, facts)
+            else:
+                correct_version(mirrored, facts)
         Version.objects.bulk_create(created)
+
+
+def validate_project_geometry_target(
+    project: Project, target_rows: dict[type, list[Model]],
+) -> None:
+    """Check proposed area rows against the same timelines as reconciliation."""
+    today = date.today()
+    for kind, model in AREA_MODELS.items():
+        for _ in _geometry_reconciliation(project, kind, target_rows[model], today):
+            pass
+
+
+def _geometry_reconciliation(
+    project: Project, kind: AreaKind, rows: list[Model], today: date,
+) -> Iterator[tuple[Model, GeometryFacts, Version | None]]:
+    owner = f'{kind}_id'
+    # Read one applicable mirror per area: the latest in effect today, or
+    # the earliest future version if none is in effect.
+    versions = {
+        version.owner_id: version
+        for version in Version.objects.applicable()
+        .filter(project=project, **{f'{owner}__in': [row.pk for row in rows]})
+        .annotate(mirror_rank=Window(
+            expression=RowNumber(),
+            partition_by=F(owner),
+            order_by=[
+                Case(When(effective_from__lte=today, then=F('effective_from')))
+                .desc(nulls_last=True),
+                Case(When(effective_from__lte=today, then=F('pk'))).desc(nulls_last=True),
+                F('effective_from').asc(),
+                F('pk').asc(),
+            ],
+        ))
+        .filter(mirror_rank=1)
+        .order_by()
+    }
+    for row in rows:
+        facts = GeometryFacts.from_area(row)
+        mirrored = versions.get(row.pk)
+        if mirrored is None:
+            yield row, facts, None
+            continue
+        if GeometryFacts.from_version(mirrored) == facts:
+            continue
+        if mirrored.origin not in _SETUP_ORIGINS:
+            raise GeometryHistoryConflict(f'{kind} {row.pk} has dated geometry history')
+        yield row, facts, mirrored
 
 
 def refresh_present_mirrors(project: Project, *, actor_label: str = '') -> None:
