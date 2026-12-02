@@ -45,7 +45,7 @@ def layout_allocation_snapshot(plan: PlantingPlan) -> dict[str, Any]:
 
 
 def _allocation_values(plan: PlantingPlan) -> dict[str, Decimal | None]:
-    rows = plan.row_count or plan.layout.get('kind') == LAYOUT_ROWS
+    rows = plan.row_count or (plan.layout or {}).get('kind') == LAYOUT_ROWS
     return {
         'row_length_m': plan.row_length_m,
         'in_row_spacing_m': effective_in_row_spacing_m(plan) if rows else None,

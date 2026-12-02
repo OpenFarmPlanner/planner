@@ -1171,15 +1171,16 @@ def test_layout_spacing_only_checks_work_and_ordinary_update_cannot_bypass_it() 
 
 @pytest.mark.django_db
 @pytest.mark.parametrize('undo_can_restore', [True, False])
-def test_unplace_generated_rows_preserves_numeric_plan_and_checks_undo(undo_can_restore):
-    client, project, crop, bed = _inheritance_fixture(f'layout-remove-{undo_can_restore}')
+@pytest.mark.parametrize('kind', ['area', 'rows'])
+def test_unplace_layout_preserves_numeric_plan_and_checks_undo(undo_can_restore, kind):
+    client, project, crop, bed = _inheritance_fixture(f'layout-remove-{kind}-{undo_can_restore}')
     today = timezone.localdate()
     season = Season.objects.create(
         project=project, start_date=today, end_date=today + timedelta(days=180),
     )
     client.defaults['HTTP_X_SEASON_ID'] = str(season.id)
     _measured_bed(bed)
-    layout = {'kind': 'rows', 'x_m': 0, 'y_m': 0, 'width_m': 1.2, 'length_m': 3}
+    layout = {'kind': kind, 'x_m': 0, 'y_m': 0, 'width_m': 1.2, 'length_m': 3}
     created = client.post('/openfarmplanner/api/planting-plans/', {
         'bed': bed.id, 'crop': crop.id, 'planting_date': today.isoformat(), 'layout': layout,
     }, format='json')
@@ -1194,9 +1195,12 @@ def test_unplace_generated_rows_preserves_numeric_plan_and_checks_undo(undo_can_
     preview = client.post(f'{url}layout-placement/', payload, format='json')
     assert preview.status_code == 200, preview.content
     before, after = preview.json()['before'], preview.json()['after']
-    assert before == after == {
-        'area_sqm': '3.60', 'row_count': 4, 'row_metres': '12.000', 'plants': 240,
-    }
+    assert before == after
+    assert after['area_sqm'] == '3.60'
+    assert after['row_count'] == (4 if kind == 'rows' else None)
+    if kind == 'rows':
+        assert (after['row_metres'], after['plants']) == ('12.000', 240)
+    assert preview.json()['recorded_work'] is None
     removed = client.post(
         f'{url}layout-placement/', {**payload, 'confirmed_allocation': after}, format='json',
     )
@@ -1204,7 +1208,7 @@ def test_unplace_generated_rows_preserves_numeric_plan_and_checks_undo(undo_can_
     batch = BatchOperation.objects.get(pk=removed.json()['undo_batch_id'])
     assert batch.operation_type == BatchOperation.TYPE_CROP_LAYOUT_CHANGE
     assert removed.json()['layout'] is None
-    assert removed.json()['plant_count_method'] == 'rows'
+    assert removed.json()['plant_count_method'] == created.json()['plant_count_method']
     assert set(plan.tasks.values_list('pk', flat=True)) == tasks
     # Batches saved before the spacing editor did not record these optional fields.
     batch.context['_before'].pop('in_row_spacing_m')
@@ -1217,7 +1221,7 @@ def test_unplace_generated_rows_preserves_numeric_plan_and_checks_undo(undo_can_
     undo = client.post(undo_url)
     plan.refresh_from_db()
     assert (plan.actual_sowing_date, plan.area_usage_sqm, plan.row_count, plan.row_length_m) == (
-        today, Decimal('3.60'), 4, Decimal('3.000'),
+        today, Decimal('3.60'), after['row_count'], Decimal('3.000') if kind == 'rows' else None,
     )
     if undo_can_restore:
         assert undo.status_code == 200, undo.content
