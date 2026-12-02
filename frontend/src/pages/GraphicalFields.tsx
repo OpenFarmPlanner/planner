@@ -2764,9 +2764,17 @@ export default function GraphicalFields({
   const openExistingCropLayout = useEventCallback((planId: number) => {
     if (activeLocationId === null || !canEditIndividualPlants || !objectInteractionEnabled || cropDraftActive) return false;
     const plan = locationPlans.plans.find(item => item.id === planId);
-    if (!plan || plan.layout_location_id !== activeLocationId || !canPlaceCropLayout(plan, activeSeasonId)) return false;
+    if (!plan || plan.layout_location_id !== activeLocationId || !canModifyCropLayout(plan, activeSeasonId)) return false;
     const bed = beds.find(item => item.id === plan.bed);
     if (!bed?.id || !Number(bed.width_m) || !Number(bed.length_m)) return false;
+    if (plan.layout) {
+      const entry = { plan, phase: null };
+      if (!canEditPlacedCropLayout(entry)) return false;
+      focusIndividualParent({ kind: 'bed', id: bed.id });
+      openCropLayout(bed.id, entry, activeLocationId, { focusInputs: true });
+      return true;
+    }
+    if (!canPlaceCropLayout(plan, activeSeasonId)) return false;
     objects.select(graphicalObjectKey('bed', bed.id));
     focusIndividualParent({ kind: 'bed', id: bed.id });
     cropLayout.start(plan, { widthM: Number(bed.width_m), lengthM: Number(bed.length_m) }, activeLocationId, true, true);

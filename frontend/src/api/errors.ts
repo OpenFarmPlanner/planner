@@ -103,6 +103,8 @@ const backendMessageMap: Record<string, string> = {
   'layout_area_follows_layout': 'fields:graphical.cropLayout.areaFollowsLayout',
   'layout_placement_unavailable': 'fields:graphical.cropLayout.unavailable',
   'layout_placement_protected': 'fields:graphical.cropLayout.protectedAllocation',
+  'layout_confirmation_required': 'fields:graphical.cropLayout.corrections.useGraphic',
+  'layout_work_changed': 'fields:graphical.cropLayout.corrections.changed',
   'parcel_contains_individual_positions': 'fields:individualPlants.dimensionsConflict',
   'geometry_preview_required': 'hierarchy:geometryChange.notSaved',
   'geometry_area_retired': 'hierarchy:geometryChange.errors.geometry_area_retired',

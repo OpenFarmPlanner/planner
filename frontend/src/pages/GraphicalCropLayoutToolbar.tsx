@@ -1,19 +1,19 @@
 import { forwardRef, useId, useRef, useState, type Ref } from 'react';
 import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Popover, Stack, TextField, Typography } from '@mui/material';
-import type { CropLayoutPlacementPreview } from '../api/types';
 import { useTranslation } from '../i18n';
 import { formatSeasonDate } from '../seasons/formatSeasonDate';
 import {
   formatLocalizedNumber, formatLocalizedNumberForInput, getActiveFormattingLocale, parseLocalizedNumber,
 } from '../utils/numberLocalization';
 import { DraftHistoryButtons, GraphicalContextToolbar } from './GraphicalContextToolbar';
+import { CropLayoutCorrectionContent } from '../planting-plans/CropLayoutCorrectionContent';
 import type { RowDirection } from '../planting-plans/plantLayouts';
 import { GraphicalRowDirectionField } from './GraphicalRowDirectionField';
 import { GraphicalRowSpacingFields } from './GraphicalRowSpacingFields';
 import { useFocusAfterMenu } from './useFocusAfterMenu';
 import { getGraphicalPortalContainer } from './useGraphicalStageSize';
 import {
-  cropLayoutChanged, cropLayoutRows, cropLayoutSpacing, type CropLayoutEdit, type CropLayoutValues,
+  cropLayoutChanged, cropLayoutRows, cropLayoutSpacing, type CropLayoutConfirmation, type CropLayoutEdit, type CropLayoutValues,
 } from './useCropLayoutEdit';
 
 const toInput = (value: number | null, locale: string) =>
@@ -69,7 +69,7 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   onSave: () => void;
   onCancel: () => void;
   onEscape: () => void;
-  confirmation: CropLayoutPlacementPreview | null;
+  confirmation: CropLayoutConfirmation | null;
   onConfirm: () => void;
   onDismissConfirmation: () => void;
   /** Undo and redo of the draft (#1780). */
@@ -101,9 +101,6 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
     && (spacing.in_row_m < recommendedSpacing.in_row_m || spacing.row_m < recommendedSpacing.row_m);
   const set = (name: 'lengthM' | 'widthM') => (value: number | null) => onChange({ ...values, [name]: value });
   const number = (value: number, digits = 2) => formatLocalizedNumber(value, locale, { maximumFractionDigits: digits });
-  const changeText = (before: string | number | null, after: string | number | null, digits?: number) => (
-    [before, after].map(value => value === null ? '—' : number(Number(value), digits)).join(' → ')
-  );
   return <>
     <GraphicalContextToolbar ref={ref} label={placing ? t('fields:graphical.cropLayout.place')
       : t('fields:graphical.cropLayout.title', { name: edit.name })}
@@ -173,28 +170,22 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
         )}
       </Stack>
     </GraphicalContextToolbar>
-    {confirmation && <Dialog open onClose={onDismissConfirmation} aria-labelledby="crop-layout-allocation-title"
-      container={getGraphicalPortalContainer()}>
-      <DialogTitle id="crop-layout-allocation-title">{t('fields:graphical.cropLayout.confirmAllocation')}</DialogTitle>
+    {confirmation && <Dialog open onClose={saving ? undefined : onDismissConfirmation}
+      aria-labelledby="crop-layout-allocation-title" container={getGraphicalPortalContainer()}>
+      <DialogTitle id="crop-layout-allocation-title">{t(confirmation.recorded_work
+        ? 'fields:graphical.cropLayout.corrections.title' : 'fields:graphical.cropLayout.confirmAllocation')}</DialogTitle>
       <DialogContent>
-        <Stack spacing={0.75}>
-          <Typography>{edit.name}</Typography>
-          <Typography>{t('fields:graphical.cropLayout.allocationArea', {
-            value: changeText(confirmation.before.area_sqm, confirmation.after.area_sqm),
-          })}</Typography>
-          {confirmation.after.row_count !== null && <Typography>{t('fields:graphical.cropLayout.allocationRows', {
-            count: changeText(confirmation.before.row_count, confirmation.after.row_count, 0),
-            metres: changeText(confirmation.before.row_metres, confirmation.after.row_metres, 3),
-          })}</Typography>}
-          <Typography>{t('fields:graphical.cropLayout.allocationPlants', {
-            value: changeText(confirmation.before.plants, confirmation.after.plants, 0),
-          })}</Typography>
-        </Stack>
+        {confirmation.refreshed && <Alert severity="info" sx={{ mb: 1 }}>
+          {t('fields:graphical.cropLayout.corrections.changed')}
+        </Alert>}
+        <Typography sx={{ mb: 1 }}>{edit.name}</Typography>
+        <CropLayoutCorrectionContent preview={confirmation} planId={edit.plan.id} />
       </DialogContent>
-      <DialogActions>
-        <Button onClick={onDismissConfirmation} autoFocus>{t('common:actions.cancel')}</Button>
+      <DialogActions sx={{ flexWrap: 'wrap' }}>
+        <Button onClick={onDismissConfirmation} disabled={saving} autoFocus>{t('common:actions.cancel')}</Button>
         <Button onClick={onConfirm} variant="contained" disabled={inputsDisabled}>
-          {edit.placingExisting ? t('fields:graphical.cropLayout.place') : t('common:actions.save')}
+          {t(confirmation.recorded_work ? 'fields:graphical.cropLayout.corrections.confirm'
+            : edit.placingExisting ? 'fields:graphical.cropLayout.place' : 'common:actions.save')}
         </Button>
       </DialogActions>
     </Dialog>}
