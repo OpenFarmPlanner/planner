@@ -265,6 +265,22 @@ describe('useCropImportExport', () => {
       expect(view.result.current.importState.validCount).toBe(1);
     });
 
+    it('reports the source row and a localized error for a malformed supplier list', async () => {
+      const row = { name: 'Synthetic crop', supplier_names: 'Seeds; Roots' };
+      spreadsheet.parse.mockResolvedValue({ entries: [row], rowNumbers: [4], skippedRows: 0, warnings: [] });
+      api.importPreview.mockResolvedValue({ data: { results: [{
+        index: 0, import_data: row, error: 'Invalid supplier list', error_code: 'invalid_supplier_names',
+      }] } });
+      const view = setup();
+
+      await act(async () => { await view.result.current.handleImportFileSelected(file('c.ods')); });
+
+      expect(view.result.current.importState.invalidEntries).toEqual([
+        'import.invalidEntry 4. import.errors.supplierNamesInvalid',
+      ]);
+      expect(view.result.current.hasImportableEntries).toBe(false);
+    });
+
     it('surfaces a failing preview request as an error', async () => {
       api.importPreview.mockRejectedValue(new Error('boom'));
       const view = setup();
@@ -540,6 +556,16 @@ describe('useCropImportExport', () => {
       expect(api.listAll).toHaveBeenCalled();
       expect(api.listCompanions).toHaveBeenCalled();
       expect(json.downloadJson).toHaveBeenCalledWith({ crop: CROP }, 'one.json');
+    });
+
+    it('uses the fetched supplier associations for a single crop export', async () => {
+      const current = { ...CROP, supplier_data: [{ supplier_name: 'Recently added' }] };
+      api.listAll.mockResolvedValueOnce({ results: [current] });
+      const view = setup();
+
+      await act(async () => { await view.result.current.handleExport('current', 'json'); });
+
+      expect(json.downloadJson).toHaveBeenCalledWith({ crop: current }, 'one.json');
     });
 
     it('fetches every crop for an "all" export', async () => {

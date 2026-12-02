@@ -18,6 +18,7 @@ import {
   buildCompanionPreviewWarning,
   buildTimingWindowPreviewWarnings,
   buildSpecificPropertyPreviewErrors,
+  buildSupplierNamesPreviewErrors,
   buildCompanionPreviewErrors,
   buildImportSuccessMessage,
   mapImportErrors,
@@ -124,6 +125,7 @@ export function useCropImportExport({
           ));
           invalidEntries.push(...buildCompanionPreviewErrors(results, (index) => rowNumbers[index] ?? index + 2, t));
           invalidEntries.push(...buildSpecificPropertyPreviewErrors(results, (index) => rowNumbers[index] ?? index + 2, t));
+          invalidEntries.push(...buildSupplierNamesPreviewErrors(results, (index) => rowNumbers[index] ?? index + 2, t));
           setPreviewReadyState({
             previewCount: entries.length + skippedRows,
             validCount: entries.length - results.filter((result) => result.error).length,
@@ -179,6 +181,7 @@ export function useCropImportExport({
               ...buildTimingWindowPreviewWarnings(results, (index) => importAnalysis.rowNumbers[index], t),
               ...buildCompanionPreviewErrors(results, (index) => importAnalysis.rowNumbers[index], t),
               ...buildSpecificPropertyPreviewErrors(results, (index) => importAnalysis.rowNumbers[index], t),
+              ...buildSupplierNamesPreviewErrors(results, (index) => importAnalysis.rowNumbers[index], t),
             ],
             payload: importAnalysis.validEntries,
             previewResults: results.map(result => ({
@@ -245,11 +248,13 @@ export function useCropImportExport({
     const exportT = i18n?.getFixedT ? i18n.getFixedT(exportLanguage, 'crops') : t;
     try {
       const { allCrops, companionsByCrop } = await loadCompanionsByCrop();
-      const exportsSingleCrop = scope === 'current' && selectedCrop;
+      const currentCrop = scope === 'current' && selectedCrop
+        ? allCrops.find(crop => crop.id === selectedCrop.id) ?? selectedCrop
+        : undefined;
       if (format === 'json') {
-        if (exportsSingleCrop) {
-          const exportPayload = buildSingleCropExport(selectedCrop, undefined, companionsByCrop);
-          const filename = buildSingleCropFilename(selectedCrop, t);
+        if (currentCrop) {
+          const exportPayload = buildSingleCropExport(currentCrop, undefined, companionsByCrop);
+          const filename = buildSingleCropFilename(currentCrop, t);
           downloadJsonFile(exportPayload, filename);
         } else {
           const exportPayload = buildAllCropsExport(allCrops, undefined, companionsByCrop);
@@ -257,8 +262,8 @@ export function useCropImportExport({
           downloadJsonFile(exportPayload, filename);
         }
       } else {
-        const cropsToExport: Crop[] = exportsSingleCrop ? [selectedCrop] : allCrops;
-        const filename = buildSpreadsheetFilename(format, scope === 'current' ? 'single' : 'all', t, selectedCrop ?? undefined);
+        const cropsToExport: Crop[] = currentCrop ? [currentCrop] : allCrops;
+        const filename = buildSpreadsheetFilename(format, scope === 'current' ? 'single' : 'all', t, currentCrop);
         exportCropsToSpreadsheet(cropsToExport, format, filename, exportT, companionsByCrop, exportLanguage);
       }
       showSnackbar(t('export.success'), 'success');

@@ -42,7 +42,7 @@ const parseRawValue = (
 ): unknown => {
   if (value === null || value === undefined || value === '') return undefined;
 
-  if (type === 'timingWindows' || type === 'range') {
+  if (type === 'timingWindows' || type === 'range' || type === 'jsonList') {
     // Kept as written: the backend import parses it and reports what it cannot.
     const text = String(value).trim();
     return text || undefined;

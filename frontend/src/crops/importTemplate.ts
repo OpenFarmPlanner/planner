@@ -40,6 +40,7 @@ const buildTemplateCrops = (t: TemplateT, potatoSpecies: TemplateSpecies): Crop[
   {
     name: t('import.template.directSownName'), variety: t('import.template.varietyName'),
     seed_supplier: t('import.template.supplierName'),
+    supplier_data: [{ supplier_name: t('import.template.supplierName') }],
     botanical_name: 'Daucus carota', crop_family: 'Apiaceae', seed_type: 'open_pollinated', nutrient_demand: 'medium',
     cultivation_type: 'direct_sowing', cultivation_types: ['direct_sowing'],
     growth_duration_days: 100, harvest_duration_days: 28,

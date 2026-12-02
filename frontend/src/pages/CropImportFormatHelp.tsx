@@ -76,6 +76,9 @@ export function CropImportFormatHelp({ t }: { t: Translator }) {
       t('import.help.basics.required', { name: header('name') }),
       t('import.help.basics.numbers'),
       t('import.help.basics.multipleValues', { example: cultivationLabels.join(LIST_CELL_SEPARATOR) }),
+      t('import.help.basics.supplierNames', {
+        column: header('supplier_names'), example: JSON.stringify([t('import.template.supplierName')]),
+      }),
       t('import.help.basics.color', { column: header('display_color') }),
     ] },
     { key: 'varieties', rules: [

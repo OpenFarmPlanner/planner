@@ -699,11 +699,12 @@
     "formatOds": "Foglio di calcolo OpenDocument (.ods)",
     "formatCsv": "CSV (.csv)",
     "formatJson": "JSON (.json)",
-    "formatJsonHint": "Per copie di sicurezza complete e scambio di dati.",
+    "formatJsonHint": "Per trasferire i dati delle colture tra progetti.",
     "submit": "Esporta",
     "cancel": "Annulla",
     "success": "Esportazione completata",
     "columns": {
+      "supplierNames": "Fornitori di sementi associati",
       "expectedYieldKgPerSqm": "Resa prevista (kg/m²)",
       "safetyPercentDirect": "Semina diretta: maggiorazione di sicurezza delle sementi (%)",
       "safetyPercentPreCultivation": "Trapianto: maggiorazione di sicurezza delle sementi (%)"
@@ -778,6 +779,7 @@
       "network": "Errore di rete durante l'importazione.",
       "someFailures_one": "Impossibile importare {{count}} voce.",
       "someFailures_other": "Impossibile importare {{count}} voci.",
+      "supplierNamesInvalid": "Inserisci i fornitori di sementi associati come elenco JSON di nomi.",
       "rowFailed": "Impossibile salvare questa voce.",
       "bodyLimit": "Il file contiene voci troppo grandi o troppi nomi diversi di colture vicine. Accorcia i testi lunghi o dividi il file prima di importarlo di nuovo. Le righe già confermate restano salvate.",
       "invalidResponse": "Impossibile confermare la risposta. Controlla le colture prima di importare di nuovo per evitare di sovrascrivere accidentalmente dati salvati.",
@@ -824,6 +826,7 @@
       "basics": {
         "required": "È obbligatoria solo la colonna «{{name}}». Tutte le altre colonne possono restare vuote o mancare del tutto. L’ordine delle colonne non conta.",
         "numbers": "Scrivi i numeri con la virgola o il punto, es. 1,5 o 1.5.",
+        "supplierNames": "Usa un elenco JSON in «{{column}}», ad esempio {{example}}.",
         "multipleValues": "Separa più valori in una cella con «;», es. tipi di coltivazione «{{example}}».",
         "color": "Indica «{{column}}» nel formato #RRGGBB, ad esempio #2E7D32. Con una cella vuota, le nuove varietà ereditano il colore della coltura e le righe esistenti mantengono il loro colore. Inserisci inherit per ripristinare il colore ereditato di una varietà."
       },

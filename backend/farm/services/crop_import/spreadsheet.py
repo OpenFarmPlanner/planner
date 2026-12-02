@@ -9,6 +9,7 @@ from collections.abc import Iterable
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from django.db import transaction
 from rest_framework.exceptions import ValidationError
 
 from crops.plant_families import coerce_plant_family_key
@@ -22,7 +23,7 @@ from farm.services.crop_companions import (
     link_free_text_companions,
     preview_row_companions,
 )
-from farm.services.crop_inheritance import CROP_SPECIES_INVARIANT_FIELDS
+from farm.services.crop_inheritance import CROP_SPECIES_INVARIANT_FIELDS, lock_crop_project
 from farm.services.timing_windows import (
     TIMING_WINDOW_KINDS,
     TimingWindow,
@@ -35,6 +36,12 @@ from .field_specs import INHERIT_DISPLAY_COLOR
 from .germination import apply_germination_cells
 from .plant_health import apply_plant_health_cell
 from .specific_properties import SpecificPropertyImportError, apply_specific_property_cells
+from .supplier_associations import (
+    INVALID_SUPPLIER_NAMES,
+    add_supplier_associations,
+    parse_supplier_associations,
+    supplier_association_diff,
+)
 from .timing_windows import (
     ERROR_HARVEST_NOT_IMPORTED,
     PARSE_ERROR_MESSAGES,
@@ -278,7 +285,9 @@ def _values_equal(import_value: Any, existing_value: Any) -> bool:
         return False
 
 
-def compute_crop_diff(existing_crop: Crop, import_data: dict) -> list[dict]:
+def compute_crop_diff(
+    existing_crop: Crop, import_data: dict, supplier_names: dict[str, str],
+) -> list[dict]:
     """Field-by-field differences the import row would apply to the crop."""
     diff = []
     existing_data = CropSerializer(existing_crop).data
@@ -315,6 +324,9 @@ def compute_crop_diff(existing_crop: Crop, import_data: dict) -> list[dict]:
     supplier_diff = _supplier_diff(existing_crop, import_data)
     if supplier_diff is not None:
         diff.append(supplier_diff)
+    association_diff = supplier_association_diff(existing_crop, supplier_names)
+    if association_diff is not None:
+        diff.append(association_diff)
 
     return diff
 
@@ -383,7 +395,7 @@ def _import_error_details(error: Exception) -> dict[str, Any]:
         codes = str(code_reader())
         for code in (
             'companion_notes_invalid', LEGACY_COMPANION_LIMIT_CODE, 'invalid_color',
-            'color_inherit_requires_variety',
+            'color_inherit_requires_variety', INVALID_SUPPLIER_NAMES,
         ):
             if code in codes:
                 details['error_code'] = code
@@ -463,6 +475,7 @@ def preview_crop_import(
             continue
 
         try:
+            supplier_names = parse_supplier_associations(crop_data.get('supplier_names'))
             _validate_perennial_harvest_cells(crop_data, field_validator)
             _validate_display_color_cell(crop_data, field_validator)
             germination_issues = apply_germination_cells(crop_data)
@@ -480,7 +493,7 @@ def preview_crop_import(
                     'index': idx,
                     'status': 'update_candidate',
                     'matched_crop_id': matching_crop.id,
-                    'diff': compute_crop_diff(matching_crop, crop_data),
+                    'diff': compute_crop_diff(matching_crop, crop_data, supplier_names),
                     'import_data': crop_data,
                 }
             else:
@@ -506,9 +519,20 @@ def preview_crop_import(
     return results
 
 
+@transaction.atomic
 def _save_import_row(
-    project: Project, crop_data: dict, matching_crop: Crop | None,
+    project: Project, crop_data: dict, matching_crop: Crop | None, supplier_names: dict[str, str],
 ) -> tuple[Crop | None, dict]:
+    if supplier_names:
+        lock_crop_project(project.pk)
+        if matching_crop is not None:
+            matching_crop = Crop.objects.get(project=project, pk=matching_crop.pk)
+            # A row specifying only the existing identity and supplier names
+            # has no crop write to make, including no timestamp change.
+            if all(field in {'name', 'variety'} and value == getattr(matching_crop, field)
+                   for field, value in crop_data.items()):
+                add_supplier_associations(matching_crop, supplier_names)
+                return matching_crop, {}
     if matching_crop is None:
         resolve_import_crop_species(crop_data)
     if crop_data.get('display_color') == INHERIT_DISPLAY_COLOR:
@@ -525,7 +549,10 @@ def _save_import_row(
         {'project': project, 'creation_origin': Crop.CREATION_FILE_IMPORT}
         if matching_crop is None else {}
     )
-    return serializer.save(**defaults), {}
+    crop = serializer.save(**defaults)
+    if supplier_names:
+        add_supplier_associations(crop, supplier_names)
+    return crop, {}
 
 
 def apply_crop_import(
@@ -567,6 +594,7 @@ def apply_crop_import(
             continue
 
         try:
+            supplier_names = parse_supplier_associations(crop_data.pop('supplier_names', None))
             _validate_display_color_cell(crop_data, field_validator)
             companions = _pop_companions(crop_data)
             preview_row_companions(companion_resolver, {} if defer_companions else companions)
@@ -582,7 +610,9 @@ def apply_crop_import(
             timing_window_issues.extend(
                 {'index': idx, **issue} for issue in [*germination_issues, *row_timing_issues]
             )
-            saved, validation_errors = _save_import_row(project, crop_data, matching_crop)
+            saved, validation_errors = _save_import_row(
+                project, crop_data, matching_crop, supplier_names,
+            )
             if saved is None:
                 errors.append({'index': idx, 'error': validation_errors})
                 results.append({'index': idx, 'status': 'error'})
