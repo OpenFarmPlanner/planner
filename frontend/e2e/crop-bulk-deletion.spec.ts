@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { Crop, CropHistoryEntry, PaginatedResponse } from '../src/api/types';
+import { formatCropDisplayName } from '../src/crops/cropDisplay';
+import { getCropSpeciesLabel } from '../src/crops/cropHierarchy';
 import common from '../src/i18n/locales/de/common.json' with { type: 'json' };
 import de from '../src/i18n/locales/de/crops.json' with { type: 'json' };
 import { apiRequest, loginWithDeterministicProject, resetE2EScenario } from './utils';
@@ -48,7 +50,14 @@ test('edits an inherited color by keyboard and undoes a selected reset on a phon
 
     await page.getByRole('button', { name: de.selectCrop, exact: true }).tap();
     const picker = page.getByRole('dialog', { name: de.selectCrop, exact: true });
+    await expect(picker.getByRole('option', { name: getCropSpeciesLabel(general), exact: true })).toBeVisible();
+    await expect(picker.getByRole('option', { name: 'Farbsorte', exact: true })).toBeVisible();
+    await expect(picker.locator('[title$="#993355"], [title$="#227744"]')).toHaveCount(0);
+    await picker.screenshot({ path: info.outputPath('culture-navigation-phone.png'), animations: 'disabled' });
     await picker.getByRole('button', { name: de.library.batchImport.selectCultures, exact: true }).tap();
+    await expect(picker.getByRole('checkbox', { name: selectedLabel(formatCropDisplayName(general)), exact: true })).toBeVisible();
+    await expect(picker.getByRole('checkbox', { name: /Farbsorte/ })).toBeVisible();
+    await expect(picker.locator('[title$="#993355"], [title$="#227744"]')).toHaveCount(0);
     await picker.getByRole('textbox', { name: de.searchPlaceholder, exact: true }).fill('Farbsorte');
     await picker.getByRole('checkbox', { name: /Farbsorte/ }).tap();
     await picker.getByRole('button', { name: de.colorReset.action, exact: true }).tap();
@@ -76,8 +85,12 @@ test('project bulk deletion retains filtered selections, blocks plans and recove
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
     await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true });
-    const general = await apiRequest<Crop>(page, 'POST', '/crops/', { name: 'Manual tomato' });
-    const variety = await apiRequest<Crop>(page, 'POST', '/crops/', { name: general.name, variety: 'Roma' });
+    const general = await apiRequest<Crop>(page, 'POST', '/crops/', { name: 'Manual tomato', display_color: '#227744' });
+    const variety = await apiRequest<Crop>(page, 'POST', '/crops/', {
+      name: general.name, variety: 'Roma', display_color: '#993355',
+    });
+    expect(general.display_color).toBe('#227744');
+    expect(variety.display_color).toBe('#993355');
     const cherry = await apiRequest<Crop>(page, 'POST', '/crops/', { name: general.name, variety: 'Cherry' });
     const spare = await apiRequest<Crop>(page, 'POST', '/crops/', { name: 'Unselected chard' });
     const solo = await apiRequest<Crop>(page, 'POST', '/crops/', { name: 'Variety-only carrot', variety: 'Solo' });
@@ -95,6 +108,12 @@ test('project bulk deletion retains filtered selections, blocks plans and recove
     const list = page.getByRole('listbox', { name: de.title, exact: true });
     const toggle = page.getByRole('button', { name: de.library.batchImport.selectCultures, exact: true });
     await expect(list.getByRole('checkbox')).toHaveCount(0);
+    const generalOption = list.getByRole('option', { name: general.name, exact: true });
+    await generalOption.press('Enter');
+    await expect(list.getByRole('option', { name: /^Roma\b/ })).toBeVisible();
+    await expect(list.locator('[title$="#993355"], [title$="#227744"]')).toHaveCount(0);
+    await list.screenshot({ path: info.outputPath('culture-navigation-desktop.png'), animations: 'disabled' });
+    await generalOption.press('Enter');
     await toggle.press('Enter');
     await expect(toggle).toHaveAttribute('aria-pressed', 'true');
     const selectionList = page.getByRole('list', { name: de.title, exact: true });
@@ -132,6 +151,7 @@ test('project bulk deletion retains filtered selections, blocks plans and recove
     await generalButton.press('Enter');
     await expect(romaCheckbox).toBeChecked();
     await expect(cherryCheckbox).toBeChecked();
+    await expect(selectionList.locator('[title$="#993355"], [title$="#227744"]')).toHaveCount(0);
     await cherryCheckbox.uncheck();
     await expect(generalCheckbox).toHaveAttribute('aria-checked', 'mixed');
     await expect(selectionCount(1)).toBeVisible();

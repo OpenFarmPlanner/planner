@@ -19,7 +19,6 @@ import { AppTooltip } from '../components/AppTooltip';
 import { CropFiltersPopover } from './CropFiltersPopover';
 import { CropMobileSelectorDialog } from './CropMobileSelectorDialog';
 import { CropBulkSelectionActions, CropBulkSelectionRow } from './CropBulkSelectionControls';
-import { CropColorSwatch } from './CropColorSwatch';
 import { getCropDisplayColor } from './displayColor';
 import { CropSelectionButton } from './CropSelectionButton';
 import { CropSearchFilterButton, CropSearchToolbar } from './CropSearchToolbar';
@@ -906,7 +905,6 @@ const detailSectionGridSx = {
                       primary={node.label}
                       isPrimaryEmphasized={node.kind === 'species'}
                       secondary={undefined}
-                      colorAdornment={crop ? <CropColorSwatch crop={crop} /> : undefined}
                       varietyCount={node.kind === 'species' ? node.varietyCount : undefined}
                       showZeroVarietyCount={node.kind === 'species'}
                       highlightQuery={normalizedSearchQuery}
