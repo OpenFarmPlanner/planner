@@ -1944,6 +1944,8 @@ test.describe('metric zoom on a touch-capable phone', () => {
     await page.getByRole('button', { name: 'Grafik', exact: true }).tap();
     await activateCanvasTool(page, 'Alles einpassen', 'touch');
     await expect(graphicWorkspaceToolbar(page).getByRole('button', { name: 'Grafikeinstellungen', exact: true })).toHaveCount(0);
+    await page.keyboard.press('Alt+e');
+    await expect(page.getByRole('button', { name: 'Ziel wählen', exact: true })).toHaveCount(0);
     for (let step = 0; step < 10; step++) await activateCanvasTool(page, 'Hineinzoomen', 'touch');
     const before = await activeCamera(page);
     const canvas = (await page.locator('.konvajs-content').boundingBox())!;

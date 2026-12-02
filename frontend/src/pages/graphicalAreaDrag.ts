@@ -34,7 +34,10 @@ export interface AreaDragOptions {
 export const hasShift = (event: Event | undefined): boolean =>
   Boolean(event && 'shiftKey' in event && event.shiftKey);
 
-function resolvePosition(options: AreaDragOptions, raw: Point, bypass: boolean, previousTargets: string[]) {
+export function resolveAreaPosition(
+  options: Pick<AreaDragOptions, 'area' | 'neighbors' | 'snapping' | 'constrain' | 'acceptSnap'>,
+  raw: Point, bypass: boolean, previousTargets: string[] = [],
+) {
   const { area, neighbors, snapping, constrain } = options;
   const position = constrain(raw);
   if (!snapping.enabled || bypass) return { ...position, guides: [] };
@@ -82,7 +85,7 @@ export function useAreaDrag() {
           options.onPreview(null);
         },
         preview: bypass => {
-          const result = resolvePosition(options, session.raw, bypass, session.targets);
+          const result = resolveAreaPosition(options, session.raw, bypass, session.targets);
           writePosition(node, offset, result);
           session.targets = result.guides.map(guide => guide.target);
           options.onGuides(result.guides);
@@ -108,7 +111,7 @@ export function useAreaDrag() {
       // Konva still holds the last snapped position. Resolve the final drop
       // from the pointer's unsnapped position, including a late Shift press.
       const raw = session?.raw ?? readPosition(node, offset);
-      const { x, y } = resolvePosition(options, raw, hasShift(event.evt), session?.targets ?? []);
+      const { x, y } = resolveAreaPosition(options, raw, hasShift(event.evt), session?.targets ?? []);
       writePosition(node, offset, { x, y });
       options.onDrop({ x, y });
     },
