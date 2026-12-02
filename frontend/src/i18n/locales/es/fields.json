@@ -336,6 +336,7 @@
         "fact": "{{name}} · {{date}}",
         "harvest": "Asignación de cosecha · {{date}} · {{quantity}}",
         "more_one": "{{count}} registro más.",
+        "more_many": "{{count}} registros más.",
         "more_other": "{{count}} registros más.",
         "openPlan": "Abrir plan de cultivo",
         "lossConflict": "Pérdida del {{date}}: {{recorded}} registradas, {{proposed}} propuestas. Revisa la pérdida en el plan de cultivo o ajusta la asignación.",

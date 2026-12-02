@@ -336,6 +336,7 @@
         "fact": "{{name}} · {{date}}",
         "harvest": "Atribuição de colheita · {{date}} · {{quantity}}",
         "more_one": "Mais {{count}} registo.",
+        "more_many": "Mais {{count}} registos.",
         "more_other": "Mais {{count}} registos.",
         "openPlan": "Abrir plano de cultivo",
         "lossConflict": "Perda em {{date}}: {{recorded}} registados, {{proposed}} propostos. Revê a perda no plano ou ajusta a atribuição proposta.",

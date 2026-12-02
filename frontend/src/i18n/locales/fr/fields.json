@@ -336,6 +336,7 @@
         "fact": "{{name}} · {{date}}",
         "harvest": "Affectation de récolte · {{date}} · {{quantity}}",
         "more_one": "{{count}} autre enregistrement.",
+        "more_many": "{{count}} autres enregistrements.",
         "more_other": "{{count}} autres enregistrements.",
         "openPlan": "Ouvrir le plan de culture",
         "lossConflict": "Perte du {{date}} : {{recorded}} enregistrés, {{proposed}} proposés. Vérifiez la perte dans le plan de culture ou ajustez la surface ou la quantité proposée.",
