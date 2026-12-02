@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Box,
@@ -135,6 +135,7 @@ function Locations() {
   const [isFetching, setLoading] = useState<boolean>(true);
   const [fetchError, setError] = useState<string>('');
   const [loadFailed, setLoadFailed] = useState<boolean>(false);
+  const loadGeneration = useRef(0);
 
   // Without a project there is nothing to fetch, so the page is neither
   // loading nor in error. Derived rather than pushed into state from an
@@ -149,18 +150,21 @@ function Locations() {
   const [formErrorField, setFormErrorField] = useState<'name' | 'coordinates' | null>(null);
 
   const loadData = useCallback(async (): Promise<void> => {
+    const generation = ++loadGeneration.current;
     setLoading(true);
     setError('');
     setLoadFailed(false);
     try {
       const { results } = await locationAPI.listAll(season ?? null);
+      if (generation !== loadGeneration.current) return;
       setLocations(results.filter(item => item.geometry?.status !== 'retired'
         && item.geometry?.status !== 'not_yet_available'));
     } catch {
+      if (generation !== loadGeneration.current) return;
       setLoadFailed(true);
       setError(t('locations:errors.load'));
     } finally {
-      setLoading(false);
+      if (generation === loadGeneration.current) setLoading(false);
     }
   }, [season, t]);
 
@@ -169,6 +173,7 @@ function Locations() {
       return;
     }
     void loadData();
+    return () => { loadGeneration.current += 1; };
   }, [loadData, shouldShowProjectRequiredState]);
 
   const openCreateDialog = useCallback((): void => {

@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter, Outlet, Route, Routes } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import Locations from "../pages/Locations";
 
@@ -31,7 +31,7 @@ vi.mock("../api/api", async () => {
     locationAPI: {
       ...actual.locationAPI,
       list: apiMocks.locationList,
-      listAll: async () => (await apiMocks.locationList()).data,
+      listAll: async (season?: number | null) => (await apiMocks.locationList(season)).data,
     },
     fieldAPI: {
       ...actual.fieldAPI,
@@ -126,6 +126,37 @@ describe("Locations project requirement state", () => {
 
     expect(await screen.findByText("Hof")).toBeInTheDocument();
     expect(screen.queryByText("Anstehende Aufgaben")).not.toBeInTheDocument();
+  });
+
+  it.each([true, false])("ignores an obsolete season response (current completes first: %s)", async (currentFirst) => {
+    type Response = { data: { results: { id: number; name: string }[] } };
+    let finishPrevious!: (response: Response) => void;
+    let finishCurrent!: (response: Response) => void;
+    apiMocks.locationList
+      .mockReturnValueOnce(new Promise<Response>(resolve => { finishPrevious = resolve; }))
+      .mockReturnValueOnce(new Promise<Response>(resolve => { finishCurrent = resolve; }));
+    const display = (season: number) => (
+      <MemoryRouter>
+        <Routes>
+          <Route element={<Outlet context={{ activeSeason: { id: season } }} />}>
+            <Route index element={<Locations />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    );
+    const { rerender } = render(display(1));
+    await waitFor(() => expect(apiMocks.locationList).toHaveBeenLastCalledWith(1));
+    rerender(display(2));
+    await waitFor(() => expect(apiMocks.locationList).toHaveBeenLastCalledWith(2));
+    const currentResponse = { data: { results: [{ id: 2, name: "Aktueller Standort" }] } };
+    if (currentFirst) await act(async () => finishCurrent(currentResponse));
+    await act(async () => finishPrevious({ data: { results: [{ id: 1, name: "Alter Standort" }] } }));
+    expect(screen.queryByText("Alter Standort")).not.toBeInTheDocument();
+    if (!currentFirst) {
+      expect(screen.queryByRole("button", { name: "Standort hinzufügen" })).not.toBeInTheDocument();
+      await act(async () => finishCurrent(currentResponse));
+    }
+    expect(screen.getByText("Aktueller Standort")).toBeVisible();
   });
 
   it("uses the same create dialog flow for header and empty-state add actions", async () => {
