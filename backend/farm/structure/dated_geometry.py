@@ -35,11 +35,11 @@ from farm.services.geometry_changes import (
 from farm.services.graphic_area_moves import GraphicInferredPositionSerializer
 from farm.services.graphic_measurements import check_measurement_match
 from farm.services.growing_area_geometry import (
+    STATUS_RETIRED,
     AreaKind,
     GeometryFacts,
     GeometryResolution,
     ResolvedGeometry,
-    STATUS_RETIRED,
     area_kind,
     correct_version,
     geometry_view_date,
@@ -185,6 +185,20 @@ def _strip(kind: AreaKind, validated_data: dict[str, Any]) -> None:
             validated_data.pop(key, None)
 
 
+def _require_assignable_geometry(
+    request: Any, instance: Model, kind: AreaKind, as_of: date,
+) -> None:
+    entry = resolve_geometry(request.active_project, as_of, loaded=[instance]).get(
+        kind, instance.pk,
+    )
+    if entry is not None and not entry.assignable:
+        raise GeometryPreviewRequired({
+            'code': 'geometry_area_retired' if entry.status == STATUS_RETIRED
+            else 'geometry_area_unavailable',
+            'detail': 'The area is unavailable in the selected season.',
+        })
+
+
 def guard_geometry_update(
     request: Any, instance: Model, validated_data: dict[str, Any], *,
     graphic_position_edit=False, placement: dict[str, Any] | None = None,
@@ -196,15 +210,7 @@ def guard_geometry_update(
     kind = area_kind(instance)
     as_of, season = request_view_date(request)
     if season is not None:
-        entry = resolve_geometry(request.active_project, as_of, loaded=[instance]).get(
-            kind, instance.pk,
-        )
-        if entry is not None and not entry.assignable:
-            raise GeometryPreviewRequired({
-                'code': 'geometry_area_retired' if entry.status == STATUS_RETIRED
-                else 'geometry_area_unavailable',
-                'detail': 'The area is unavailable in the selected season.',
-            })
+        _require_assignable_geometry(request, instance, kind, as_of)
     versions = GrowingAreaGeometryVersion.objects.applicable().filter(**{f'{kind}_id': instance.pk})
     match = validated_data.pop('expected_geometry', None)
     if match is not None:
