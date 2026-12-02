@@ -1,7 +1,19 @@
 {
   "tag": "v1.209.5-hotfix.1",
   "base": "a2760428a9967980a3d0c2f6a19080501ef7e181",
-  "head": "78e07d7502a7000db0ef1b9c6b866965b1a269a6",
-  "source": "1fbadd382f77c35c3a02d6453470597596ec77d4",
-  "review_pr": 2004
+  "head": "12dc200fd183407106e862a2421135a2c82bb2c0",
+  "review_pr": 2004,
+  "patches": [
+    {
+      "commit": "1fbadd382f77c35c3a02d6453470597596ec77d4"
+    },
+    {
+      "commit": "4cb0c09e279578bf1a959344977e85947f6db68c",
+      "paths": [
+        "frontend/src/__tests__/gridTooltipLifecycle.test.tsx",
+        "frontend/src/components/AppTooltip.tsx",
+        "frontend/src/components/data-grid/gridTooltipState.ts"
+      ]
+    }
+  ]
 }

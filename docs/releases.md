@@ -149,17 +149,18 @@ production evidence requires a successful manual dispatch on the release SHA.
 
 Use this path when a fix has already merged to main and production must stay
 on an older release. Branch from the stable release identified by the production
-deploy marker. Cherry-pick the single fix commit with its regression coverage.
+deploy marker. Cherry-pick the approved fix commits with their regression coverage. List the
+exact paths in the reviewed plan for a backport of part of a source commit.
 Open a review PR against a branch pointing at that stable release, and leave the
 PR open. Run CI, CodeQL, independent code and security review and the full release
 E2E workflow for its exact head. Release E2E and the configured live staging
 check remain production gates.
 
-A separately reviewed PR to main records the stable base, backport head, source
-on main and review PR in `scripts/ci/hotfix_release_plan.json`. The reviewed plan
+A separately reviewed PR to main records the stable base, backport head, ordered patches
+from main and review PR in `scripts/ci/hotfix_release_plan.json`. The reviewed plan
 is the release authorization. Dispatch **Publish protected hotfix** on main as
 the release owner. The workflow compares the Git tree with a three-way application
-of the exact source patch, checks the immutable production base and PR identity,
+of each exact source patch or its approved paths, checks the immutable production base and PR identity,
 and requires fresh successful GitHub Actions checks. It reads the candidate as
 Git objects and does not execute its code. It publishes only the planned GitHub
 prerelease tag. A published matching tag can be retried if release notes fail.

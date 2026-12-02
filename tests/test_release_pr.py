@@ -310,7 +310,7 @@ class HotfixPublicationTests(unittest.TestCase):
         self.base, self.head, self.source, self.parent = ('a' * 40, 'b' * 40, 'c' * 40, 'd' * 40)
         self.tree = 'e' * 40
         self.plan = {'tag': 'v1.2.3-hotfix.1', 'base': self.base, 'head': self.head,
-                     'source': self.source, 'review_pr': 99}
+                     'patches': [{'commit': self.source}], 'review_pr': 99}
         repo = {'full_name': release.REPO}
         self.pr = {'state': 'open', 'draft': False, 'merged': False,
                    'head': {'sha': self.head, 'ref': 'hotfix/fix', 'repo': repo},
@@ -330,6 +330,8 @@ class HotfixPublicationTests(unittest.TestCase):
             return self.head
         if args == ('rev-parse', f'{self.source}^'):
             return self.parent
+        if args[:2] == ('rev-list', '--first-parent'):
+            return self.head
         if args[0] == 'rev-list':
             return f'{args[-1]} {self.base if args[-1] == self.head else self.parent}'
         if args[0] == 'merge-tree' or args == ('rev-parse', f'{self.head}^{{tree}}'):
@@ -376,6 +378,30 @@ class HotfixPublicationTests(unittest.TestCase):
         ):
             with self.assertRaisesRegex(ValueError, 'unchanged cherry-pick'):
                 self.hotfix.validate(self.plan)
+
+    def test_selected_paths_must_match_source_and_leave_other_paths_out(self):
+        approved = 'frontend/src/tooltip.ts'
+        changed = [approved]
+        expected_diff = ''
+
+        def selected_git(*args):
+            if args[:3] == ('diff', '--name-only', '--no-renames'):
+                return '\n'.join(changed)
+            if args[:3] == ('--literal-pathspecs', 'diff', '--name-only'):
+                self.assertEqual(args[-1], approved)
+                return expected_diff
+            return self.git(*args)
+
+        patches = [{'commit': self.source, 'paths': [approved]}]
+        with patch.object(self.hotfix, 'git', side_effect=selected_git):
+            self.hotfix.validate_backports(self.base, self.head, patches)
+            changed.append('frontend/src/unapproved.ts')
+            with self.assertRaisesRegex(ValueError, 'reviewed source paths'):
+                self.hotfix.validate_backports(self.base, self.head, patches)
+            changed.pop()
+            expected_diff = approved
+            with self.assertRaisesRegex(ValueError, 'reviewed source paths'):
+                self.hotfix.validate_backports(self.base, self.head, patches)
 
     def test_publication_creates_only_exact_hotfix_tag_and_prerelease(self):
         tag = self.plan['tag']

@@ -33,14 +33,53 @@ def tag_commit(tag: str) -> str | None:
     return target['sha']
 
 
+def validate_backports(base: str, head: str, patches: list[dict]) -> None:
+    commits = git('rev-list', '--first-parent', '--reverse', f'{base}..{head}').splitlines()
+    if len(commits) != len(patches):
+        raise ValueError('Hotfix commit count must match the reviewed patches.')
+    previous = base
+    for backport, patch in zip(commits, patches, strict=True):
+        source = patch['commit']
+        git('merge-base', '--is-ancestor', source, 'HEAD')
+        source_parent = git('rev-parse', f'{source}^')
+        for commit, parent in ((backport, previous), (source, source_parent)):
+            if git('rev-list', '--parents', '-n', '1', commit).split() != [commit, parent]:
+                raise ValueError('Expected a single-parent backport and source commit.')
+        expected_tree = git('merge-tree', '--write-tree', f'--merge-base={source_parent}', previous, source)
+        if 'paths' in patch:
+            paths = patch['paths']
+            changed = git('diff', '--name-only', '--no-renames', previous, backport).splitlines()
+            if set(changed) != set(paths) or git(
+                '--literal-pathspecs', 'diff', '--name-only', expected_tree, backport, '--', *paths,
+            ):
+                raise ValueError('Hotfix must exactly match the reviewed source paths.')
+        elif expected_tree != git('rev-parse', f'{backport}^{{tree}}'):
+            raise ValueError('Hotfix must be an unchanged cherry-pick of its source on main.')
+        previous = backport
+
+
 def validate(plan: dict) -> tuple[str, str]:
-    if set(plan) != {'tag', 'base', 'head', 'source', 'review_pr'}:
+    if set(plan) != {'tag', 'base', 'head', 'patches', 'review_pr'}:
         raise ValueError('Invalid hotfix release plan.')
-    tag, base, head, source, number = (plan[key] for key in ('tag', 'base', 'head', 'source', 'review_pr'))
-    if (not all(isinstance(value, str) and SHA.fullmatch(value) for value in (base, head, source))
+    tag, base, head, patches, number = (plan[key] for key in ('tag', 'base', 'head', 'patches', 'review_pr'))
+    if (not all(isinstance(value, str) and SHA.fullmatch(value) for value in (base, head))
             or not isinstance(tag, str) or not (tag_match := TAG.fullmatch(tag))
             or type(number) is not int or number < 1):
         raise ValueError('Invalid hotfix release coordinates.')
+    if not isinstance(patches, list) or not patches:
+        raise ValueError('Expected at least one approved backport.')
+    for patch in patches:
+        if (not isinstance(patch, dict) or set(patch) not in ({'commit'}, {'commit', 'paths'})
+                or not isinstance(patch['commit'], str) or not SHA.fullmatch(patch['commit'])):
+            raise ValueError('Invalid hotfix source commit.')
+        if 'paths' in patch:
+            paths = patch['paths']
+            if (not isinstance(paths, list) or not paths
+                    or not all(isinstance(path, str) and re.fullmatch(r'[A-Za-z0-9._/-]+', path)
+                               and all(part not in ('', '.', '..') for part in path.split('/'))
+                               for path in paths)
+                    or len(set(paths)) != len(paths)):
+                raise ValueError('Invalid hotfix source paths.')
     base_tag = f'v{tag_match[1]}'
     if tag_commit(base_tag) != base:
         raise ValueError('Production base does not match the canonical stable tag.')
@@ -58,14 +97,7 @@ def validate(plan: dict) -> tuple[str, str]:
     if git('rev-parse', 'FETCH_HEAD') != head:
         raise ValueError('Review PR changed while fetching the candidate.')
     git('merge-base', '--is-ancestor', base, 'HEAD')
-    git('merge-base', '--is-ancestor', source, 'HEAD')
-    source_parent = git('rev-parse', f'{source}^')
-    for commit, parent in ((head, base), (source, source_parent)):
-        if git('rev-list', '--parents', '-n', '1', commit).split() != [commit, parent]:
-            raise ValueError('Expected a single-parent backport and source commit.')
-    expected_tree = git('merge-tree', '--write-tree', f'--merge-base={source_parent}', base, source)
-    if expected_tree != git('rev-parse', f'{head}^{{tree}}'):
-        raise ValueError('Hotfix must be an unchanged cherry-pick of its source on main.')
+    validate_backports(base, head, patches)
     if versions(blob(head, 'backend/config/version.py'), blob(head, 'backend/pyproject.toml')) != tag_match[1]:
         raise ValueError('Hotfix must retain the backend version of the stable production base.')
     workflow = '.github/workflows/release-e2e.yml'
@@ -97,9 +129,10 @@ def publish(plan: dict) -> None:
         api('git/refs', {'ref': f'refs/tags/{tag}', 'sha': head})
     if tag_commit(tag) != head:
         raise ValueError('Canonical hotfix tag does not identify the verified commit.')
+    sources = ', '.join(f'`{patch["commit"]}`' for patch in plan['patches'])
     api('releases', {'tag_name': tag, 'target_commitish': head, 'name': tag,
                      'prerelease': True, 'make_latest': 'false',
-                     'body': f'Backport of `{plan["source"]}` on `{plan["base"]}`. '
+                     'body': f'Backports of {sources} on `{plan["base"]}`. '
                              f'Review and CI: #{plan["review_pr"]}. Exact commit: `{head}`.'})
     print(f'Published {tag} at {head}.')
 
