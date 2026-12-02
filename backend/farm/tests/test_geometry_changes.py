@@ -5,6 +5,8 @@ from decimal import Decimal
 from unittest.mock import patch
 from uuid import uuid4
 
+from django.contrib.auth import get_user_model
+
 from farm.history.project_restore import (
     capture_project_state,
     record_project_checkpoint,
@@ -25,6 +27,7 @@ from farm.models import (
     Location,
     PlantingPlan,
     Project,
+    ProjectMembership,
     Season,
     Task,
 )
@@ -112,8 +115,16 @@ class GraphicMeasurementMatchTest(GeometryChangeTestCase):
         inverse = self.undo(applied)
         self.assertEqual(inverse.status_code, 200, inverse.data)
         self.assertEqual(self.bed_at(date.today()).width_m, 1)
+        other_admin = get_user_model().objects.create_user(
+            username='geometry-redo', email='redo@example.com',
+        )
+        ProjectMembership.objects.create(user=other_admin, project=self.project, role='admin')
+        self.client.force_authenticate(user=other_admin)
         reapplied = self.undo(inverse)
         self.assertEqual(reapplied.status_code, 200, reapplied.data)
+        batch = BatchOperation.objects.get(pk=reapplied.data['batch_id'])
+        self.assertEqual(batch.initiated_by_id, other_admin.pk)
+        self.assertEqual(batch.revisions.get(entity_type='bed').actor_account_id, other_admin.pk)
         self.assertEqual(self.bed_at(date.today()).width_m, 1.5)
 
         stale = resize(2)

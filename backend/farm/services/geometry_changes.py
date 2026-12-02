@@ -1553,7 +1553,9 @@ def undo_geometry_change(
 
 
 @transaction.atomic
-def redo_graphic_measurement(project: Project, inverse: BatchOperation, *, actor_label: str) -> int:
+def redo_graphic_measurement(
+    project: Project, inverse: BatchOperation, *, actor_id: int, actor_label: str,
+) -> int:
     """Reapply a checked Graphic measurement through the same proposal checks."""
     lock_crop_project(project.pk)
     inverse.refresh_from_db(fields=['context', 'reverted_at'])
@@ -1594,7 +1596,7 @@ def redo_graphic_measurement(project: Project, inverse: BatchOperation, *, actor
         )
     batch = start_batch_operation(
         project=project, operation_type=BatchOperation.TYPE_GEOMETRY_CHANGE,
-        initiated_by_id=original.initiated_by_id, user_name=actor_label,
+        initiated_by_id=actor_id, user_name=actor_label,
     )
     _apply_geometry_batch(
         project, batch, preview, actor_label=actor_label, graphic=True,

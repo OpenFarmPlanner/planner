@@ -269,10 +269,10 @@ def _revert_other_batch(project, batch: BatchOperation, *, user_name: str) -> No
         revert_batch_operation(project, batch, user_name=user_name)
 
 
-def _revert_checked_or_other_batch(project, batch, *, actor_label):
+def _revert_checked_or_other_batch(project, batch, *, actor_id, actor_label):
     if (batch.operation_type == BatchOperation.TYPE_REVERTED
             and '_graphic_geometry_redo' in batch.context):
-        return redo_graphic_measurement(project, batch, actor_label=actor_label)
+        return redo_graphic_measurement(project, batch, actor_id=actor_id, actor_label=actor_label)
     if handler := _CHECKED_UNDO.get(batch.operation_type):
         return handler(project, batch, actor_label=actor_label)
     _revert_other_batch(project, batch, user_name=actor_label)
@@ -356,7 +356,8 @@ class BatchOperationRevertView(ProjectHistoryActorMixin, APIView):
                 raise BatchRevertError("crop recovery can be reversed from project history")
             else:
                 receipt = _revert_checked_or_other_batch(
-                    active_project, batch, actor_label=_current_actor_label(request),
+                    active_project, batch, actor_id=request.user.pk,
+                    actor_label=_current_actor_label(request),
                 )
                 if receipt:
                     return Response({'detail': 'Reverted.', 'batch_id': receipt})
