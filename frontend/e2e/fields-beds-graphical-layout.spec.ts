@@ -1216,11 +1216,7 @@ test('keeps the shared header in one row and Graphic controls above the canvas',
       await toggleGraphicEdit(page);
       await expect(edit).toHaveAttribute('aria-pressed', 'false');
       await expect(plants).toBeVisible();
-      await selectGraphicDisplay(page, 'Aufgaben');
-      await expect(date).toHaveCount(0);
-      await expect.poll(() => Promise.all(survivors.map(control => control.boundingBox()))).toEqual(before);
-      await selectGraphicDisplay(page, 'Kulturen & Aufgaben');
-      await expect(date).toBeVisible();
+
     }
 
     await page.mouse.move(1, viewport.height - 1);
@@ -1251,8 +1247,17 @@ test('keeps the shared header in one row and Graphic controls above the canvas',
   for (const width of [320, 1200, 768, 1440, 375]) {
     await page.setViewportSize({ width, height: 800 });
   }
+  const finalToolbar = graphicWorkspaceToolbar(page);
+  const survivingControls = [
+    finalToolbar.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }),
+    finalToolbar.getByRole('button', { name: 'Flächen bearbeiten', exact: true }),
+    finalToolbar.getByRole('button', { name: 'Grafikeinstellungen', exact: true }),
+  ];
+  const controlBounds = () => Promise.all(survivingControls.map(control => control.boundingBox()));
+  const initialBounds = await controlBounds();
   await selectGraphicDisplay(page, 'Aufgaben');
   await expect(page.getByRole('button', { name: /^Stichtag für Kulturen · / })).toHaveCount(0);
+  await expect.poll(controlBounds).toEqual(initialBounds);
   await selectGraphicDisplay(page, 'Kulturen & Aufgaben');
   await expect(page.getByRole('button', { name: /^Stichtag für Kulturen · / })).toBeVisible();
   await expect(contextHint).toHaveCount(0);
