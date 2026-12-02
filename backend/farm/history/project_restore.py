@@ -1,6 +1,7 @@
 """Atomic project restoration with explicit absence and restorable checkpoints."""
 
 import json
+from collections.abc import Iterable
 from contextlib import closing
 from dataclasses import dataclass
 from datetime import datetime
@@ -536,10 +537,13 @@ def _validate_collected(project: Project, collector: Collector) -> None:
                 raise ProjectRestoreConflict("external dependent data")
 
 
-def _validate_geometry_removal(project: Project, versions) -> None:
-    if removable_with_area(GrowingAreaGeometryVersion, versions, project.pk):
+def _validate_geometry_removal(
+    project: Project, versions: Iterable[GrowingAreaGeometryVersion],
+) -> None:
+    collected = tuple(versions)
+    if removable_with_area(GrowingAreaGeometryVersion, collected, project.pk):
         return
-    if all(version.project_id == project.pk for version in versions):
+    if all(version.project_id == project.pk for version in collected):
         raise ProjectRestoreGeometryConflict("protected dated geometry history")
     raise ProjectRestoreConflict("untracked dependent data")
 

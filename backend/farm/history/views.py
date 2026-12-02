@@ -183,7 +183,7 @@ def _project_restore_conflict_response():
     )
 
 
-def _project_restore_geometry_conflict_response():
+def _project_restore_geometry_conflict_response() -> Response:
     return api_error_response(
         code="project_restore_geometry_conflict",
         detail="This version would change protected growing area measurements.",
