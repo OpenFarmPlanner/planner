@@ -78,6 +78,34 @@ describe('crop spreadsheet export → import round trip', () => {
   const languagePairs = SUPPORTED_LANGUAGES.flatMap(({ code: exportLanguage }) =>
     SUPPORTED_LANGUAGES.map(({ code: importLanguage }) => [exportLanguage, importLanguage] as const));
 
+  it.each(SUPPORTED_LANGUAGES.flatMap(({ code }) => (['csv', 'xlsx', 'ods'] as const)
+    .map(format => [code, format] as const)))('reads supplier associations exported in %s from %s', async (language, format) => {
+    const exportT = i18n.getFixedT(language, 'crops');
+    const preferred = 'Saatgut, Nord; "Bio"';
+    const other = '=Sementes, Coração';
+    const sheet = buildSheetData([
+      { name: 'Carrot', variety: 'Early', supplier: { name: preferred },
+        supplier_data: [{ supplier_name: preferred }, { supplier_name: other }] },
+      { name: 'Carrot', variety: 'Late', supplier_data: [{ supplier_name: other }] },
+      { name: 'Legacy', supplier: { name: preferred } },
+    ], exportT);
+    const supplierColumn = CROP_COLUMNS.findIndex(column => column.key === 'supplier_names');
+    expect(sheet[0][supplierColumn]).toBe(exportT('export.columns.supplierNames'));
+    expect(sheet[1][supplierColumn]).toBe(JSON.stringify([preferred, other]));
+    const file = buildSpreadsheetFile(sheet, format);
+    await i18n.changeLanguage(language === 'de' ? 'pt' : 'de');
+    const result = await parseSpreadsheetFile(new File([file as BlobPart], `crops.${format}`));
+
+    expect(result.warnings).toEqual([]);
+    expect(result.entries[0]).toMatchObject({
+      name: 'Carrot', variety: 'Early', supplier_name: preferred, supplier_names: JSON.stringify([preferred, other]),
+    });
+    expect(result.entries[1]).toMatchObject({ name: 'Carrot', variety: 'Late', supplier_names: JSON.stringify([other]) });
+    expect(result.entries[1]).not.toHaveProperty('supplier_name');
+    expect(result.entries[2]).toMatchObject({ name: 'Legacy', supplier_name: preferred });
+    expect(result.entries[2]).not.toHaveProperty('supplier_names');
+  });
+
   it.each(languagePairs)('reads back every enum exported in %s while the UI is in %s', async (exportLanguage, importLanguage) => {
     const sheet = buildSheetData(ENUM_CROPS, i18n.getFixedT(exportLanguage, 'crops'));
     const csv = buildSpreadsheetFile(sheet, 'csv') as string;
@@ -242,6 +270,7 @@ describe('crop spreadsheet export → import round trip', () => {
     name: 'Tomate',
     variety: 'Roma',
     supplier: { id: 7, name: 'Bingenheimer Saatgut' },
+    supplier_data: [{ supplier_name: 'Bingenheimer Saatgut' }, { supplier_name: 'Graines, semences' }],
     seed_supplier: 'Bingenheimer Saatgut',
     botanical_name: 'Solanum lycopersicum var. cerasiforme',
     tags: ['Gemüse', 'Mehrjährig'],
@@ -336,6 +365,7 @@ describe('crop spreadsheet export → import round trip', () => {
     plant_health: JSON.stringify(FULL_CROP.plant_health?.entries),
     ...windowCells(i18n.getFixedT('de', 'crops')),
     supplier_name: 'Bingenheimer Saatgut',
+    supplier_names: '["Bingenheimer Saatgut","Graines, semences"]',
     'specific_properties.cooking_type': 'waxy',
     'specific_properties.maturity_group': 'early',
     germination_temperature_optimal: '18–25',

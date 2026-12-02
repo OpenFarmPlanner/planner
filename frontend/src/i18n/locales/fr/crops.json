@@ -700,11 +700,12 @@
     "formatOds": "Feuille de calcul OpenDocument (.ods)",
     "formatCsv": "CSV (.csv)",
     "formatJson": "JSON (.json)",
-    "formatJsonHint": "Pour des sauvegardes complètes et l'échange de données.",
+    "formatJsonHint": "Pour transférer les données des cultures entre projets.",
     "submit": "Exporter",
     "cancel": "Annuler",
     "success": "Export terminé",
     "columns": {
+      "supplierNames": "Fournisseurs de semences associés",
       "expectedYieldKgPerSqm": "Rendement prévu (kg/m²)",
       "safetyPercentDirect": "Semis direct: Supplément de sécurité pour les semences (%)",
       "safetyPercentPreCultivation": "Plantation: Supplément de sécurité pour les semences (%)"
@@ -788,6 +789,7 @@
       "someFailures_one": "{{count}} entrée n’a pas pu être importée.",
       "someFailures_many": "{{count}} entrées n’ont pas pu être importées.",
       "someFailures_other": "{{count}} entrées n’ont pas pu être importées.",
+      "supplierNamesInvalid": "Saisissez les fournisseurs de semences associés sous forme de liste JSON de noms.",
       "rowFailed": "Cette entrée n’a pas pu être enregistrée.",
       "bodyLimit": "Le fichier contient des entrées trop volumineuses ou trop de noms de voisins différents. Raccourcissez les textes longs ou divisez le fichier avant de réessayer. Les lignes déjà confirmées restent enregistrées.",
       "invalidResponse": "La réponse n’a pas pu être confirmée. Vérifiez les cultures avant de réimporter pour éviter d’écraser des données enregistrées.",
@@ -833,6 +835,7 @@
       "basics": {
         "required": "Seule la colonne « {{name}} » est obligatoire. Toutes les autres colonnes peuvent rester vides ou manquer. L’ordre des colonnes n’a pas d’importance.",
         "numbers": "Écrivez les nombres avec une virgule ou un point, par ex. 1,5 ou 1.5.",
+        "supplierNames": "Utilisez une liste JSON dans « {{column}} », par exemple {{example}}.",
         "multipleValues": "Séparez plusieurs valeurs d’une cellule par « ; », par ex. les modes de culture « {{example}} ».",
         "color": "Indiquez « {{column}} » au format #RRGGBB, par exemple #2E7D32. Une cellule vide donne aux nouvelles variétés la couleur de leur culture et conserve la couleur des lignes existantes. Saisissez inherit pour rétablir la couleur héritée d’une variété."
       },

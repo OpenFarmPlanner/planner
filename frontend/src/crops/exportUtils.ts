@@ -17,6 +17,7 @@ export interface PortableCrop {
   name: string;
   variety: string;
   supplierName: string;
+  supplier_names?: string[];
   seed_supplier?: string;
   notes?: string;
   botanical_name?: string;
@@ -120,11 +121,16 @@ const primaryFirst = (
 };
 
 export const toPortableCrop = (crop: Crop, companions?: CompanionItemsByKind): PortableCrop => {
+  const supplierNames = [...new Set(crop.supplier_data?.flatMap(offer => {
+    const name = offer.supplier?.name || offer.supplier_name;
+    return name ? [name] : [];
+  }))];
   const portableCrop: PortableCrop = {
     name: crop.name,
     variety: crop.variety ?? '',
     supplierName: crop.supplier?.name ?? crop.seed_supplier ?? '',
-    seed_supplier: crop.seed_supplier,
+    supplier_names: supplierNames.length ? supplierNames : undefined,
+    seed_supplier: crop.seed_supplier || undefined,
     notes: crop.notes,
     botanical_name: crop.botanical_name || undefined,
     crop_family: crop.crop_family ?? undefined,

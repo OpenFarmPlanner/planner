@@ -681,11 +681,12 @@
     "formatOds": "OpenDocument spreadsheet (.ods)",
     "formatCsv": "CSV (.csv)",
     "formatJson": "JSON (.json)",
-    "formatJsonHint": "For complete backups and data exchange.",
+    "formatJsonHint": "For transferring crop data between projects.",
     "submit": "Export",
     "cancel": "Cancel",
     "success": "Export complete",
     "columns": {
+      "supplierNames": "Associated seed suppliers",
       "expectedYieldKgPerSqm": "Expected yield (kg/m²)",
       "safetyPercentDirect": "Direct sowing: Seed safety surcharge (%)",
       "safetyPercentPreCultivation": "Transplanting: Seed safety surcharge (%)"
@@ -760,6 +761,7 @@
       "network": "Network error during import.",
       "someFailures_one": "{{count}} entry could not be imported.",
       "someFailures_other": "{{count}} entries could not be imported.",
+      "supplierNamesInvalid": "Enter the associated seed suppliers as a JSON list of names.",
       "rowFailed": "This entry could not be saved.",
       "bodyLimit": "The file contains entries that are too large or too many different neighbour names. Shorten long texts or split the file before importing again. Already confirmed rows remain saved.",
       "invalidResponse": "The response could not be confirmed. Check the crops before importing again to avoid accidentally overwriting saved data.",
@@ -805,6 +807,7 @@
       "basics": {
         "required": "Only the “{{name}}” column is required. All other columns may be empty or missing entirely. The column order does not matter.",
         "numbers": "Write numbers with a comma or a point, e.g. 1,5 or 1.5.",
+        "supplierNames": "Use a JSON list in “{{column}}”, for example {{example}}.",
         "multipleValues": "Separate several values in one cell with “;”, e.g. cultivation types “{{example}}”.",
         "color": "Enter “{{column}}” as #RRGGBB, for example #2E7D32. New varieties inherit when the cell is blank. For existing crops, leave it blank to keep the current setting, or enter inherit to reset a variety."
       },

@@ -182,6 +182,12 @@ export const buildSpecificPropertyPreviewErrors = (
 ): string[] => results.filter((result) => result.error_code === 'specific_properties_invalid')
   .map((result) => t('specificProperties.importRowInvalid', { row: rowNumber(result.index) }));
 
+export const buildSupplierNamesPreviewErrors = (
+  results: ImportPreviewResult[], rowNumber: (index: number) => number,
+  t: (key: string) => string,
+): string[] => results.filter((result) => result.error_code === 'invalid_supplier_names')
+  .map((result) => `${t('import.invalidEntry')} ${rowNumber(result.index)}. ${t('import.errors.supplierNamesInvalid')}`);
+
 export const buildCompanionPreviewErrors = (
   results: ImportPreviewResult[], rowNumber: (index: number) => number,
   t: (key: string, options?: Record<string, unknown>) => string,

@@ -52,6 +52,25 @@ describe('crop export mapping', () => {
     expect(portable).not.toHaveProperty('supplier');
   });
 
+  it('round-trips the preferred supplier separately from all portable associations', () => {
+    const second = 'Graines, semences; „Öko“';
+    const early = { ...crop, supplier_data: [
+      { supplier: crop.supplier, supplier_product_name: 'This offer detail stays private' },
+      { supplier: { name: second }, supplier_name: 'Old name', seed_status: 'organic' as const },
+      { supplier_name: second },
+    ] };
+    const late = { ...crop, variety: 'Later', supplier: null, supplier_data: [{ supplier_name: second }] };
+    const exported = buildAllCropsExport([early, late]);
+    expect(exported.crops.map(({ supplierName, supplier_names }) => [supplierName, supplier_names]))
+      .toEqual([['Bingenheimer', ['Bingenheimer', second]], ['', [second]]]);
+    const imported = parseCropImportJson(JSON.stringify(exported)).entries;
+    expect(imported[0]).toMatchObject({ supplier_name: 'Bingenheimer', supplier_names: ['Bingenheimer', second] });
+    expect(imported[1]).toMatchObject({ supplier_names: [second] });
+    expect(imported[1]).not.toHaveProperty('supplier_name');
+    expect(imported[0]).not.toHaveProperty('supplier_data');
+    expect(buildSingleCropExport(early).crop.supplier_names).toEqual(['Bingenheimer', second]);
+  });
+
   it.each([
     [null, 'inherit'],
     ['#227744', '#227744'],

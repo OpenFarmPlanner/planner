@@ -699,11 +699,12 @@
     "formatOds": "Folha de cálculo OpenDocument (.ods)",
     "formatCsv": "CSV (.csv)",
     "formatJson": "JSON (.json)",
-    "formatJsonHint": "Para cópias de segurança completas e troca de dados.",
+    "formatJsonHint": "Para transferir dados de culturas entre projetos.",
     "submit": "Exportar",
     "cancel": "Cancelar",
     "success": "Exportação concluída",
     "columns": {
+      "supplierNames": "Fornecedores de sementes associados",
       "expectedYieldKgPerSqm": "Rendimento esperado (kg/m²)",
       "safetyPercentDirect": "Sementeira direta: margem de segurança de sementes (%)",
       "safetyPercentPreCultivation": "Transplantação: margem de segurança de sementes (%)"
@@ -778,6 +779,7 @@
       "network": "Erro de rede durante a importação.",
       "someFailures_one": "Não foi possível importar {{count}} registo.",
       "someFailures_other": "Não foi possível importar {{count}} registos.",
+      "supplierNamesInvalid": "Introduza os fornecedores de sementes associados como uma lista JSON de nomes.",
       "rowFailed": "Não foi possível guardar este registo.",
       "bodyLimit": "O ficheiro contém registos demasiado grandes ou demasiados nomes de vizinhos diferentes. Encurte os textos longos ou divida o ficheiro antes de voltar a importar. As linhas já confirmadas permanecem guardadas.",
       "invalidResponse": "Não foi possível confirmar a resposta. Verifique as culturas antes de voltar a importar para evitar substituir acidentalmente dados guardados.",
@@ -824,6 +826,7 @@
       "basics": {
         "required": "Apenas a coluna «{{name}}» é obrigatória. Todas as outras colunas podem ficar vazias ou faltar por completo. A ordem das colunas não importa.",
         "numbers": "Os números escrevem-se com vírgula ou ponto, por exemplo 1,5 ou 1.5.",
+        "supplierNames": "Utiliza uma lista JSON em «{{column}}», por exemplo {{example}}.",
         "multipleValues": "Separe vários valores numa célula com «;», por exemplo tipos de cultivo «{{example}}».",
         "color": "Indique «{{column}}» no formato #RRGGBB, por exemplo #2E7D32. Se a célula estiver vazia, as variedades novas herdam a cor da cultura e as linhas existentes mantêm a sua cor. Introduza inherit para repor a cor herdada de uma variedade."
       },

@@ -681,11 +681,12 @@
     "formatOds": "OpenDocument-spreadsheet (.ods)",
     "formatCsv": "CSV (.csv)",
     "formatJson": "JSON (.json)",
-    "formatJsonHint": "Voor volledige back-ups en gegevensuitwisseling.",
+    "formatJsonHint": "Voor het overzetten van gewasgegevens tussen projecten.",
     "submit": "Exporteren",
     "cancel": "Annuleren",
     "success": "Export voltooid",
     "columns": {
+      "supplierNames": "Gekoppelde zaadleveranciers",
       "expectedYieldKgPerSqm": "Verwachte opbrengst (kg/m²)",
       "safetyPercentDirect": "Directe zaai: veiligheidstoeslag voor zaad (%)",
       "safetyPercentPreCultivation": "Uitplanten: veiligheidstoeslag voor zaad (%)"
@@ -760,6 +761,7 @@
       "network": "Netwerkfout tijdens het importeren.",
       "someFailures_one": "{{count}} item kon niet worden geïmporteerd.",
       "someFailures_other": "{{count}} items konden niet worden geïmporteerd.",
+      "supplierNamesInvalid": "Voer de gekoppelde zaadleveranciers in als een JSON-lijst met namen.",
       "rowFailed": "Dit item kon niet worden opgeslagen.",
       "bodyLimit": "Het bestand bevat items die te groot zijn of te veel verschillende namen van buurgewassen. Verkort lange teksten of splits het bestand voordat je opnieuw importeert. Al bevestigde rijen blijven opgeslagen.",
       "invalidResponse": "Het antwoord kon niet worden bevestigd. Controleer de gewassen voordat je opnieuw importeert om te voorkomen dat opgeslagen gegevens onbedoeld worden overschreven.",
@@ -805,6 +807,7 @@
       "basics": {
         "required": "Alleen de kolom ‘{{name}}’ is verplicht. Alle andere kolommen mogen leeg zijn of helemaal ontbreken. De volgorde van de kolommen maakt niet uit.",
         "numbers": "Schrijf getallen met een komma of een punt, bijvoorbeeld 1,5 of 1.5.",
+        "supplierNames": "Gebruik een JSON-lijst in ‘{{column}}’, bijvoorbeeld {{example}}.",
         "multipleValues": "Scheid meerdere waarden in één cel met ‘;’, bijvoorbeeld teeltwijzen ‘{{example}}’.",
         "color": "Geef ‘{{column}}’ op als #RRGGBB, bijvoorbeeld #2E7D32. Bij een lege cel nemen nieuwe rassen de kleur van het gewas over en behouden bestaande rijen hun kleur. Vul inherit in om een ras weer de kleur van het gewas te geven."
       },

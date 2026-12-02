@@ -79,6 +79,42 @@ class LocalLibraryImportSeedTests(TestCase):
         self.assertEqual(priced.notes, 'Manual edit')
         self.assertEqual(project.crop_supplier_data.count(), 2)
 
+    def test_portable_crop_suppliers_fixture_previews_and_keeps_both_projects(self):
+        command = 'seed_portable_crop_suppliers_acceptance'
+        arguments = {
+            key: value for key, value in self.arguments.items() if key != 'public_crop_id'
+        }
+        projects = Project.objects.filter(
+            slug__startswith=f'ofp-local-portable-crop-suppliers-{self.user.pk}-',
+        )
+        call_command(command, **arguments)
+        with self.assertRaisesMessage(CommandError, 'does not match'):
+            call_command(command, apply=True, **{**arguments, 'database_name': 'wrong-target'})
+        self.assertFalse(projects.exists())
+
+        call_command(command, apply=True, **arguments)
+        source = projects.get(slug__endswith='-source')
+        target = projects.get(slug__endswith='-target')
+        for project in (source, target):
+            self.assertTrue(project.memberships.filter(user=self.user, role='admin').exists())
+        early = source.crops.get(variety='Early')
+        late = source.crops.get(variety='Late')
+        self.assertEqual(early.supplier_data.count(), 2)
+        self.assertIsNotNone(early.supplier_id)
+        self.assertIsNone(late.supplier_id)
+        self.assertEqual(late.supplier_data.count(), 1)
+        self.assertFalse(target.crops.exists())
+        offer = early.supplier_data.get(supplier=early.supplier)
+        offer.notes = 'Keep the manual edit'
+        offer.save(update_fields=['notes'])
+        Crop.objects.create(name='Imported later', project=target)
+
+        call_command(command, apply=True, **arguments)
+        offer.refresh_from_db()
+        self.assertEqual(projects.count(), 2)
+        self.assertEqual(offer.notes, 'Keep the manual edit')
+        self.assertEqual(target.crops.get().name, 'Imported later')
+
     def test_bed_picker_fixture_previews_and_is_idempotent(self):
         command = 'seed_bed_picker_acceptance'
         arguments = {key: value for key, value in self.arguments.items() if key != 'public_crop_id'}

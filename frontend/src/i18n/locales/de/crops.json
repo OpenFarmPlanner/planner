@@ -681,11 +681,12 @@
     "formatOds": "OpenDocument Tabelle (.ods)",
     "formatCsv": "CSV (.csv)",
     "formatJson": "JSON (.json)",
-    "formatJsonHint": "Für vollständige Datensicherung und Datenaustausch.",
+    "formatJsonHint": "Für den Austausch von Kulturdaten zwischen Projekten.",
     "submit": "Exportieren",
     "cancel": "Abbrechen",
     "success": "Export abgeschlossen",
     "columns": {
+      "supplierNames": "Zugeordnete Saatgutlieferanten",
       "expectedYieldKgPerSqm": "Erwarteter Ertrag (kg/m²)",
       "safetyPercentDirect": "Direktsaat: Sicherheitszuschlag für Saatgut (%)",
       "safetyPercentPreCultivation": "Pflanzung: Sicherheitszuschlag für Saatgut (%)"
@@ -760,6 +761,7 @@
       "network": "Netzwerkfehler beim Import.",
       "someFailures_one": "{{count}} Eintrag konnte nicht importiert werden.",
       "someFailures_other": "{{count}} Einträge konnten nicht importiert werden.",
+      "supplierNamesInvalid": "Gib die zugeordneten Saatgutlieferanten als JSON-Liste aus Namen an.",
       "rowFailed": "Dieser Eintrag konnte nicht gespeichert werden.",
       "bodyLimit": "Die Datei enthält zu große Einträge oder zu viele unterschiedliche Nachbarnamen. Kürze lange Texte oder teile die Datei vor einem erneuten Import. Bereits bestätigte Zeilen bleiben gespeichert.",
       "invalidResponse": "Die Antwort konnte nicht bestätigt werden. Prüfe die Kulturen vor einem erneuten Import, damit gespeicherte Daten nicht unbeabsichtigt überschrieben werden.",
@@ -805,6 +807,7 @@
       "basics": {
         "required": "Pflicht ist nur die Spalte „{{name}}“. Alle anderen Spalten dürfen leer sein oder ganz fehlen. Die Reihenfolge der Spalten ist egal.",
         "numbers": "Zahlen schreibst du mit Komma oder Punkt, z. B. 1,5 oder 1.5.",
+        "supplierNames": "Gib in „{{column}}“ eine JSON-Liste an, etwa {{example}}.",
         "multipleValues": "Mehrere Werte in einer Zelle trennst du mit „;“, z. B. bei der Anbauart „{{example}}“.",
         "color": "Gib „{{column}}“ als Hex-Code an, z. B. #2E7D32. Neue Sorten erben bei leerer Zelle die Farbe der Kultur. Bei vorhandenen Kulturen und Sorten bleibt die Farbe bei leerer Zelle gleich. Mit inherit setzt du eine Sorte auf die Farbe der Kultur zurück."
       },

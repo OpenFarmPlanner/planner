@@ -1,13 +1,18 @@
-"""API tests for the public-crop import preview/apply endpoints."""
+"""API tests for the crop import preview/apply endpoints."""
 
+import json
+from uuid import uuid4
 
 from rest_framework.test import APITestCase as DRFAPITestCase
 
 from crops.models import CropSpecies
 from farm.crops.serializers import CropSerializer
 from farm.models import (
+    BatchOperation,
     Crop,
     CropCompanion,
+    CropSupplierData,
+    EntityRevision,
     MediaFile,
     Project,
     ProjectMembership,
@@ -456,6 +461,131 @@ class CropImportAPITest(DRFAPITestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data['results'][0]['status'], 'create')
         self.assertFalse(Supplier.objects.filter(project=self.project, name='Neuer Lieferant').exists())
+
+    def test_supplier_associations_merge_only_additions_and_preserve_existing_rows(self):
+        primary = self.supplier
+        existing = CropSupplierData.objects.create(
+            project=self.project, crop=self.existing_crop, supplier=primary,
+            supplier_product_name='Existing lot', supplier_product_url='https://test-supplier.example/lot',
+            seed_status='organic', seed_exemption_status='not_required',
+            packaging_sizes=[{'size_value': 25, 'size_unit': 'g', 'price': '4.0000'}],
+            package_currency='EUR', notes='Retain exactly',
+        )
+        self.existing_crop.selected_seed_demand_supplier = primary
+        self.existing_crop.save(update_fields=['selected_seed_demand_supplier'])
+        other_project = Project.objects.create(name='Other project', slug='other-supplier-import')
+        new_name = 'Graines, semences; „Öko“'
+        other_supplier = Supplier.objects.create(project=other_project, name=new_name)
+        row = {
+            'name': self.existing_crop.name, 'variety': self.existing_crop.variety,
+            'supplier_names': json.dumps(['test supplier GmbH', new_name, new_name]),
+        }
+        preview_url = '/api/crops/import/preview/'
+        apply_url = '/api/crops/import/apply/'
+        result = self.client.post(preview_url, [row], format='json').data['results'][0]
+        self.assertEqual(result['diff'], [{
+            'field': 'supplier_names',
+            'current': [primary.name], 'new': [primary.name, new_name],
+        }])
+        self.assertFalse(Supplier.objects.filter(project=self.project, name=new_name).exists())
+        response = self.client.post(apply_url, {'items': [row]}, format='json')
+        self.assertEqual(response.data['skipped_count'], 1)
+        self.assertFalse(Supplier.objects.filter(project=self.project, name=new_name).exists())
+
+        before = CropSupplierData.objects.filter(pk=existing.pk).values().get()
+        crop_before = Crop.objects.filter(pk=self.existing_crop.pk).values().get()
+        response = self.client.post(
+            apply_url, {'items': [row], 'confirm_updates': True}, format='json',
+        )
+        self.assertEqual(response.data['errors'], [])
+        self.assertEqual(response.data['updated_count'], 1)
+        self.assertEqual(CropSupplierData.objects.filter(pk=existing.pk).values().get(), before)
+        self.assertEqual(Crop.objects.filter(pk=self.existing_crop.pk).values().get(), crop_before)
+        imported = self.existing_crop.supplier_data.get(supplier__name=new_name)
+        self.assertEqual(imported.supplier.project_id, self.project.pk)
+        self.assertNotEqual(imported.supplier_id, other_supplier.pk)
+        self.assertEqual(imported.seed_status, 'unknown')
+        self.assertTrue(EntityRevision.objects.filter(
+            project=self.project, entity_type='crop_supplier_data',
+            object_id=imported.pk, action='created',
+        ).exists())
+        self.assertTrue(EntityRevision.objects.filter(
+            project=self.project, entity_type='supplier',
+            object_id=imported.supplier_id, action='created',
+        ).exists())
+        repeat = self.client.post(preview_url, [row], format='json').data['results'][0]
+        self.assertEqual(repeat['diff'], [])
+        for extra in ({}, {'supplier_names': []}, {'supplier_names': [new_name]}):
+            repeated = {**{k: row[k] for k in ('name', 'variety')}, **extra}
+            response = self.client.post(apply_url, {
+                'items': [repeated], 'confirm_updates': True,
+            }, format='json')
+            self.assertEqual(response.data['errors'], [])
+            saved_offer_ids = self.existing_crop.supplier_data.values_list('pk', flat=True)
+            self.assertEqual(set(saved_offer_ids), {existing.pk, imported.pk})
+
+    def test_supplier_associations_across_varieties_preserve_optional_preferred_supplier(self):
+        second_name = 'Sementes, Coração; colheita'
+        rows = [
+            {'name': 'Synthetic Bean', 'variety': 'Early', 'supplier_name': self.supplier.name,
+             'supplier_names': [self.supplier.name, second_name]},
+            {'name': 'Synthetic Bean', 'variety': 'Late', 'supplier_names': [second_name]},
+            {'name': 'Legacy Bean', 'variety': '', 'supplier_name': self.supplier.name},
+        ]
+        response = self.client.post('/api/crops/import/apply/', {'items': rows}, format='json')
+        self.assertEqual(response.data['errors'], [])
+        self.assertEqual(response.data['created_count'], 3)
+        early = Crop.objects.get(project=self.project, name='Synthetic Bean', variety='Early')
+        late = Crop.objects.get(project=self.project, name='Synthetic Bean', variety='Late')
+        legacy = Crop.objects.get(project=self.project, name='Legacy Bean')
+        self.assertEqual(early.supplier_id, self.supplier.pk)
+        self.assertIsNone(late.supplier_id)
+        self.assertEqual(legacy.supplier_id, self.supplier.pk)
+        self.assertFalse(legacy.supplier_data.exists())
+        self.assertEqual(set(early.supplier_data.values_list('supplier__name', flat=True)), {
+            self.supplier.name, second_name,
+        })
+        reused_supplier_id = early.supplier_data.get(supplier__name=second_name).supplier_id
+        self.assertEqual(late.supplier_data.get().supplier_id, reused_supplier_id)
+
+    def test_rejects_malformed_supplier_associations_before_writing(self):
+        invalid_values = (
+            'A; B', '{"name":"Wrong shape"}', [123], ['Null\0 name'], ['x' * 201], ['ß' * 101],
+        )
+        for index, value in enumerate(invalid_values):
+            row = {'name': f'Synthetic malformed {index}', 'supplier_name': 'Do not create',
+                   'supplier_names': value}
+            preview = self.client.post('/api/crops/import/preview/', [row], format='json')
+            applied = self.client.post('/api/crops/import/apply/', {'items': [row]}, format='json')
+            self.assertEqual(preview.data['results'][0]['error_code'], 'invalid_supplier_names')
+            self.assertEqual(applied.data['errors'][0]['error_code'], 'invalid_supplier_names')
+            self.assertFalse(Crop.objects.filter(project=self.project, name=row['name']).exists())
+        self.assertFalse(self.project.suppliers.filter(name='Do not create').exists())
+
+    def test_import_history_undo_removes_the_added_association_only(self):
+        existing_offer = CropSupplierData.objects.create(
+            project=self.project, crop=self.existing_crop, supplier=self.supplier,
+            seed_status='organic', notes='Local lot',
+        )
+        import_id = str(uuid4())
+        response = self.client.post('/api/crops/import/apply/', {
+            'items': [{
+                'name': self.existing_crop.name, 'variety': self.existing_crop.variety,
+                'supplier_names': [self.supplier.name, 'Local import supplier'],
+            }],
+            'confirm_updates': True, 'import_operation_id': import_id,
+        }, format='json')
+        self.assertEqual(response.data['errors'], [])
+        self.assertEqual(self.existing_crop.supplier_data.count(), 2)
+
+        batch = BatchOperation.objects.get(project=self.project, request_id=import_id)
+        undone = self.client.post(f'/api/history/batch/{batch.pk}/revert/')
+        self.assertEqual(undone.status_code, 200, undone.data)
+        existing_offer.refresh_from_db()
+        self.assertEqual(existing_offer.seed_status, 'organic')
+        self.assertEqual(existing_offer.notes, 'Local lot')
+        self.assertEqual(self.existing_crop.supplier_data.count(), 1)
+        self.assertFalse(self.project.suppliers.filter(name='Local import supplier').exists())
 
     def test_skipped_and_invalid_rows_leave_no_suppliers(self):
         names = ['Supplier for skipped row', 'Supplier for invalid row']

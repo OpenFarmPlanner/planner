@@ -63,6 +63,7 @@ export const buildSheetData = (
       if (propertyKey && !specificPropertyDefinitions(crop.specific_property_profile)[propertyKey]) return null;
       const raw = propertyKey ? crop.specific_properties?.[propertyKey] : portable[col.key];
       if (raw === undefined || raw === null) return null;
+      if (col.type === 'jsonList') return JSON.stringify(raw);
       if (col.type === 'companions') return formatCompanionCell(raw as CompanionItemsByKind['good'], companionNoteLanguage);
       if (Array.isArray(raw)) {
         return raw.length > 0 ? raw.map((item) => col.enumExport?.[item] ?? String(item)).join(LIST_CELL_SEPARATOR) : null;

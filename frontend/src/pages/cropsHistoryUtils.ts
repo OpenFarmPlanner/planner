@@ -49,6 +49,7 @@ const HISTORY_FIELD_LABEL_KEYS: Record<string, string> = {
   extent_unit: 'plantingPlans:cropLosses.unit',
   seed_supplier: 'form.supplier',
   supplier_name: 'form.supplier',
+  supplier_names: 'export.columns.supplierNames',
   crop_family: 'form.cropFamily',
   // Revisions store the plant-family reference under its attname.
   crop_family_id: 'form.cropFamily',
