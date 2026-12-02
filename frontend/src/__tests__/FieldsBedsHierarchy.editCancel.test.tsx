@@ -11,6 +11,7 @@ import {
 } from '../components/hierarchy/utils/hierarchyRowDraft';
 import { hasPersistedEntityId } from '../components/hierarchy/utils/hierarchyUtils';
 import { mockT } from './helpers/testI18n';
+import { registerAreaRemovalHandler } from '../components/hierarchy/geometryChange/geometryChangeBridge';
 
 const {
   bedBulkCreateMock,
@@ -1286,146 +1287,28 @@ describe('FieldsBedsHierarchy edit cancellation', () => {
     expect(screen.queryByText('Fehler beim Löschen')).not.toBeInTheDocument();
   });
 
-  it('persists a deleted bed immediately and shows undo feedback', async () => {
+  it('sends the exact persisted area from the context menu through checked removal', async () => {
     bedListMock.mockResolvedValue({ data: { results: [{ id: 21, name: 'Beet A', field: 10 }] } });
-    renderHierarchy();
-
-    const bedRow = await screen.findByTestId('row-21');
-    deleteRowViaContextMenu(bedRow);
-
-    await waitFor(() => expect(bedDeleteMock).toHaveBeenCalledWith(21));
-    await waitFor(() => expect(screen.queryByTestId('row-21')).not.toBeInTheDocument());
-    expect(screen.getByText('Beet gelöscht')).toBeInTheDocument();
-    expect(screen.getByTestId('hierarchy-delete-snackbar')).toHaveAttribute('role', 'status');
-    expect(screen.getByRole('button', { name: /Rückgängig: Beet gelöscht/i })).toBeInTheDocument();
-  });
-
-  it('restores a deleted bed when undo is clicked', async () => {
-    const user = userEvent.setup();
-    bedListMock.mockResolvedValue({ data: { results: [{ id: 21, name: 'Beet A', field: 10 }] } });
-    renderHierarchy();
-
-    const bedRow = await screen.findByTestId('row-21');
-    deleteRowViaContextMenu(bedRow);
-    await waitFor(() => expect(screen.queryByTestId('row-21')).not.toBeInTheDocument());
-
-    await user.click(screen.getByRole('button', { name: /Rückgängig: Beet gelöscht/i }));
-
-    await waitFor(() => expect(bedCreateMock).toHaveBeenCalledWith({ name: 'Beet A', field: 10 }));
-    expect(screen.getByTestId('row-21')).toBeInTheDocument();
-    expect(bedDeleteMock).toHaveBeenCalledWith(21);
-  });
-
-  it('restores cascading field deletion with child beds on undo', async () => {
-    const user = userEvent.setup();
-    bedListMock.mockResolvedValue({
-      data: {
-        results: [
-          { id: 21, name: 'Beet A', field: 10 },
-          { id: 22, name: 'Beet B', field: 10 },
-        ],
-      },
+    const handler = vi.fn(async () => {
+      bedListMock.mockResolvedValue({ data: { results: [] } });
+      return {
+        kind: 'bed' as const, name: 'Beet A', count: 1, season: null, season_label: '', batch_id: 15,
+        targets: [{ id: 21, name: 'Beet A', outcome: 'delete' as const }],
+      };
     });
-    renderHierarchy();
-
-    const fieldRow = await screen.findByTestId('row-field-10');
-    deleteRowViaContextMenu(fieldRow);
-
-    await waitFor(() => expect(fieldDeleteMock).toHaveBeenCalledWith(10));
-    await waitFor(() => expect(screen.queryByTestId('row-field-10')).not.toBeInTheDocument());
-    expect(screen.queryByTestId('row-21')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('row-22')).not.toBeInTheDocument();
-    expect(screen.getByText('Parzelle und {{count}} Beete gelöscht')).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: /Rückgängig:/i }));
-
-    await waitFor(() => expect(fieldCreateMock).toHaveBeenCalledWith({ name: 'Nordfeld', location: 1, area_sqm: 20 }));
-    expect(bedCreateMock).toHaveBeenCalledTimes(2);
-    expect(screen.getByTestId('row-field-10')).toBeInTheDocument();
-    expect(screen.getByTestId('row-21')).toBeInTheDocument();
-    expect(screen.getByTestId('row-22')).toBeInTheDocument();
-    expect(fieldDeleteMock).toHaveBeenCalledWith(10);
-  });
-
-  it('restores cascading location deletion with child fields and beds on undo', async () => {
-    const user = userEvent.setup();
-    locationListMock.mockResolvedValue({
-      data: {
-        results: [
-          { id: 1, name: 'Hofstelle' },
-          { id: 2, name: 'Außenfläche' },
-        ],
-      },
-    });
-    fieldListMock.mockResolvedValue({
-      data: {
-        results: [
-          { id: 10, name: 'Nordfeld', location: 1, area_sqm: 20 },
-          { id: 11, name: 'Suedfeld', location: 2, area_sqm: 12 },
-        ],
-      },
-    });
-    bedListMock.mockResolvedValue({ data: { results: [{ id: 21, name: 'Beet A', field: 10 }] } });
-    renderHierarchy();
-
-    const locationRow = await screen.findByTestId('row-location-1');
-    deleteRowViaContextMenu(locationRow);
-
-    await waitFor(() => expect(locationDeleteMock).toHaveBeenCalledWith(1));
-    await waitFor(() => expect(screen.queryByTestId('row-location-1')).not.toBeInTheDocument());
-    expect(screen.queryByTestId('row-field-10')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('row-21')).not.toBeInTheDocument();
-    expect(screen.getByTestId('row-field-11')).toBeInTheDocument();
-    expect(screen.getByText('Standort und {{count}} Beete gelöscht')).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: /Rückgängig:/i }));
-
-    await waitFor(() => expect(locationCreateMock).toHaveBeenCalledWith({ name: 'Hofstelle' }));
-    expect(fieldCreateMock).toHaveBeenCalledWith({ name: 'Nordfeld', location: 301, area_sqm: 20 });
-    expect(bedCreateMock).toHaveBeenCalledWith({ name: 'Beet A', field: 201 });
-    expect(screen.getByTestId('row-location-1')).toBeInTheDocument();
-    expect(screen.getByTestId('row-field-10')).toBeInTheDocument();
-    expect(screen.getByTestId('row-21')).toBeInTheDocument();
-    expect(locationDeleteMock).toHaveBeenCalledWith(1);
-  });
-
-  it('handles multiple pending deletions independently', async () => {
-    bedListMock.mockResolvedValue({
-      data: {
-        results: [
-          { id: 21, name: 'Beet A', field: 10 },
-          { id: 22, name: 'Beet B', field: 10 },
-        ],
-      },
-    });
-    renderHierarchy();
-
-    const firstBedRow = await screen.findByTestId('row-21');
-    deleteRowViaContextMenu(firstBedRow);
-    await waitFor(() => expect(screen.queryByTestId('row-21')).not.toBeInTheDocument());
-    deleteRowViaContextMenu(screen.getByTestId('row-22'));
-
-    await waitFor(() => expect(screen.queryByTestId('row-22')).not.toBeInTheDocument());
-    expect(screen.getAllByRole('button', { name: /Rückgängig:/i })).toHaveLength(2);
-    expect(bedDeleteMock).toHaveBeenCalledWith(21);
-    expect(bedDeleteMock).toHaveBeenCalledWith(22);
-
-    bedListMock.mockResolvedValue({ data: { results: [{ id: 21, name: 'Beet A', field: 10 }] } });
-    fireEvent.click(screen.getAllByRole('button', { name: /Rückgängig:/i })[0]);
-    await waitFor(() => expect(bedCreateMock).toHaveBeenCalledWith({ name: 'Beet A', field: 10 }));
-    expect(screen.getByTestId('row-21')).toBeInTheDocument();
-    expect(screen.queryByTestId('row-22')).not.toBeInTheDocument();
-  });
-
-  it('does not depend on pending deletion timers after unmount', async () => {
-    bedListMock.mockResolvedValue({ data: { results: [{ id: 21, name: 'Beet A', field: 10 }] } });
-    const { unmount } = renderHierarchy();
-
-    const bedRow = await screen.findByTestId('row-21');
-    deleteRowViaContextMenu(bedRow);
-    await waitFor(() => expect(bedDeleteMock).toHaveBeenCalledWith(21));
-    unmount();
-
-    expect(bedDeleteMock).toHaveBeenCalledTimes(1);
+    const unregister = registerAreaRemovalHandler(handler);
+    try {
+      renderHierarchy();
+      deleteRowViaContextMenu(await screen.findByTestId('row-21'));
+      await waitFor(() => expect(screen.queryByTestId('row-21')).not.toBeInTheDocument());
+      expect(handler).toHaveBeenCalledOnce();
+      expect(handler).toHaveBeenCalledWith(expect.objectContaining({
+        kind: 'bed', targets: [{ id: 21, name: 'Beet A' }],
+      }));
+      expect(bedDeleteMock).not.toHaveBeenCalled();
+      expect(bedCreateMock).not.toHaveBeenCalled();
+    } finally {
+      unregister();
+    }
   });
 });

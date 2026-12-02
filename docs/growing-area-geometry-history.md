@@ -73,7 +73,8 @@ Delivery of [#1634](https://github.com/OpenFarmPlanner/planner/issues/1634) foll
   plans block removal, the preview can offer the first later project season that
   passes the same checks. The user chooses it explicitly without changing the
   page's season. Checked Undo removes the retirement records and reactivates the
-  original setup rows together.
+  original setup rows together. Plans and tasks that now conflict with the
+  retirement date block Undo of the entire removal batch.
 - **Reviewing removal dependencies.** Plan and task links use the exact
   records in the preview. A link opens in a new tab. An authorized plan opens
   in its source season and a task opens in the existing task editor. The
@@ -261,16 +262,26 @@ DJANGO_ENV=development OFP_LOCAL_TEST_DATA=1 uv run python manage.py \
 In **Saisonflächen testen**, select the season containing the November
 observation. Use **Spät erfasstes Beet** in List and Graphic to test a change
 from the season start. Save in List, or release a resize handle or press Enter
-in Edit areas in Graphic. Undo and repeat with **Entfernen**. Reload and verify
-its previous plan, availability and unmeasured geometry in the preceding season.
+in Edit areas in Graphic. Undo the measurement change, then select **Entfernen**
+or press Delete with the bed selected in Edit areas. An administrator sees the
+bed disappear immediately and can use **Rückgängig** (or Ctrl/Cmd+Z in Graphic)
+to restore the same bed and its geometry. Check List, Graphic, and a reload
+before and after undo. In the preceding season, verify the earlier plan and the
+bed's labeled reference measurements. **Ungenutztes neues Beet** exercises
+immediate deletion and restoration of the original ID.
 
 On **Beet mit Frühlingsernte**, verify that a physical change and removal
 offer a later season and leave the harvest, area and plan in place. Try a
 measurement correction that still fits the recorded plan via **Falsche Maße berichtigen**. Confirm that the correction explains its historical impact before saving. Open the named
 future plan on **Beet mit Herbstplanung**, move or edit it through the plan's
 own workflow, and use **Erneut prüfen**. **Beet mit Dauerkultur** exercises
-uncertain continuing use. **Ungenutztes neues Beet** exercises direct setup
-edits and checked removal without losing other rows.
+uncertain continuing use. In the current season, **Planbeet 4** and **Beet der
+nächsten Saison** should be absent from List and Graphic. Copy the detail link
+in the following season, switch back and open the link. The detail page shows
+the upcoming availability and offers the first eligible season. When a future plan blocks
+removal of an available bed, the dialog reports the blocker and offers a later
+season only when the server has checked that option. Choosing it previews the
+new date and requires explicit confirmation.
 
 To check project restore, first save a recognizable name change on **Spät
 erfasstes Beet**. In the current season, use Graphic to increase the width

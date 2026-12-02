@@ -499,7 +499,13 @@
     "title": "Remove “{{name}}”?",
     "titleMany_one": "Remove {{formatted}} growing area?",
     "titleMany_other": "Remove {{formatted}} growing areas?",
-    "explanation": "Earlier seasons keep the area and its cultivation records.",
+    "blocked": "Removal is blocked in the selected season.",
+    "blockedUnscoped": "These areas cannot be removed.",
+    "earliestRemoval": "Earliest removal: season {{season}} ({{date}}).",
+    "errors": {
+      "checkFailed": "Could not check the removal.",
+      "commitFailed": "Could not confirm the removal. Check the current state."
+    },
     "deleted": "is deleted",
     "deletedWithInside_one": "is deleted with {{formatted}} area inside it",
     "deletedWithInside_other": "is deleted with {{formatted}} areas inside it",

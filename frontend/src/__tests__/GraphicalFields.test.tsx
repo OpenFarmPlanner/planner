@@ -137,7 +137,8 @@ const createTouchLikeEvent = (
   return event;
 };
 
-vi.mock("../components/hierarchy/hooks/useHierarchyData", () => ({
+vi.mock("../components/hierarchy/hooks/useHierarchyData", async importOriginal => ({
+  ...await importOriginal<typeof import("../components/hierarchy/hooks/useHierarchyData")>(),
   useHierarchyData: () => mockUseHierarchyData(),
 }));
 
@@ -406,6 +407,7 @@ describe("GraphicalFields", async () => {
       loading: false,
       error: null,
       fetchData: vi.fn().mockResolvedValue(undefined),
+      applyRemoval: vi.fn(),
       locations: [{ id: 1, name: "Hof Nord" }],
       fields: [
         {

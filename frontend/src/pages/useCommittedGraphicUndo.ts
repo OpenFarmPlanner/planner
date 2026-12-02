@@ -18,6 +18,7 @@ interface CommittedHistory {
 interface CommittedStep {
   id: number;
   physicalArea: boolean;
+  afterUndo?: () => void;
 }
 
 /** Saved moves are redone by reversing the server's checked inverse receipt. */
@@ -27,15 +28,15 @@ export function useCommittedGraphicUndo(enabled: boolean, allowPhysicalAreas = t
   const pending = useRef(false);
   const scope = useRef(0);
 
-  const record = (batchId: number, canReapply = false, physicalArea = false) => {
+  const record = (batchId: number, canReapply = false, physicalArea = false, afterUndo?: () => void) => {
     if ((!enabled && !canReapply) || reverted.current.has(batchId)) return;
     setHistory(current => ({
-      past: [...current.past.filter(item => item.id !== batchId), { id: batchId, physicalArea }].slice(-MAX_STEPS),
+      past: [...current.past.filter(item => item.id !== batchId), { id: batchId, physicalArea, afterUndo }].slice(-MAX_STEPS),
       future: [],
     }));
   };
 
-  const step = async ({ id: batchId, physicalArea }: CommittedStep, direction: 'undo' | 'redo'): Promise<CommittedUndoResult> => {
+  const step = async ({ id: batchId, physicalArea, afterUndo }: CommittedStep, direction: 'undo' | 'redo'): Promise<CommittedUndoResult> => {
     if (physicalArea && !allowPhysicalAreas) return 'busy';
     if (reverted.current.has(batchId)) return 'alreadyUndone';
     if (pending.current) return 'busy';
@@ -56,6 +57,7 @@ export function useCommittedGraphicUndo(enabled: boolean, allowPhysicalAreas = t
           future: inverse ? [...current.future, inverse].slice(-MAX_STEPS) : [],
         };
       });
+      if (direction === 'undo') afterUndo?.();
       return direction === 'redo' ? 'redone' : 'undone';
     } catch (error) {
       if (revision !== scope.current) return 'busy';
@@ -92,7 +94,7 @@ export function useCommittedGraphicUndo(enabled: boolean, allowPhysicalAreas = t
   return {
     canUndo: Boolean(undoCandidate), canRedo: Boolean(redoCandidate), record,
     isPending: () => pending.current,
-    revert: (id: number, physicalArea = false) => step({ id, physicalArea }, 'undo'),
+    revert: (id: number, physicalArea = false) => step(history.past.find(item => item.id === id) ?? { id, physicalArea }, 'undo'),
     undoLast: () => undoCandidate ? step(undoCandidate, 'undo') : null,
     redoLast: () => redoCandidate ? step(redoCandidate, 'redo') : null, reset,
   };

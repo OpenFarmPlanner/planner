@@ -75,7 +75,6 @@ import {
 } from "./fieldsBedsHierarchyStyles";
 import { useAvailableTableHeight } from "./useAvailableTableHeight";
 import {
-  DeleteUndoSnackbar,
   EditHintPopper,
   ContextMenuHint,
   TableCopyMenuItems,
@@ -158,7 +157,6 @@ interface FieldsBedsHierarchyProps {
   createFieldRequest?: number;
   onCreateFieldRequestHandled?: () => void;
   hierarchyData?: HierarchyDataState;
-  onPendingDeletionCountChange?: (count: number) => void;
   suppressContextMenuHint?: boolean;
   /** Scopes the session-kept search and filters; null keeps them in memory only. */
   projectId?: number | null;
@@ -188,7 +186,6 @@ function FieldsBedsHierarchy({
   createFieldRequest = 0,
   onCreateFieldRequestHandled,
   hierarchyData,
-  onPendingDeletionCountChange,
   suppressContextMenuHint = false,
   projectId = null,
   userId,
@@ -539,29 +536,9 @@ function FieldsBedsHierarchy({
     return () => cancelAnimationFrame(frame);
   }, [gridApiRef, hierarchyRowWindow, individualHierarchyLoading, loading, rows, selectRow]);
 
-  // Delete with undo
-  const {
-    pendingDeletions,
-    deleteHierarchyRowWithUndo,
-    undoPendingDeletion,
-    closePendingDeletionSnackbar,
-  } = useHierarchyDelete({
-    locations,
-    fields,
-    beds,
-    expandedRows,
-    fetchData,
-    expandAll,
-    setLocations,
-    setFields,
-    setBeds,
-    setSelectedRowId,
-    setError,
-    onPendingDeletionCountChange,
-    t,
-    rowSnapshotRef,
-    setRowModesModel,
-    setDraftValidationWarning,
+  const { deleteHierarchyRowWithUndo } = useHierarchyDelete({
+    fields, beds, fetchData, setLocations, setFields, setBeds, setSelectedRowId, setError,
+    rowSnapshotRef, setRowModesModel, setDraftValidationWarning,
   });
 
   const shouldShowHierarchyTable = locations.length > 0 || fields.length > 0 || createFieldRequest > 0;
@@ -2228,20 +2205,6 @@ function FieldsBedsHierarchy({
           onClose={closeContextMenu}
         />
       </CustomContextMenu>
-      {pendingDeletions.map((deletion, index) => (
-        <DeleteUndoSnackbar
-          key={deletion.id}
-          open={deletion.visible}
-          message={deletion.message}
-          undoLabel={t("actions.undo")}
-          offsetIndex={index}
-          testId="hierarchy-delete-snackbar"
-          onClose={() => closePendingDeletionSnackbar(deletion.id)}
-          onUndo={() => {
-            void undoPendingDeletion(deletion.id);
-          }}
-        />
-      ))}
       {bulkCreateField ? (
         // Mounted per opening so its defaults are derived from the field's
         // beds at that moment.

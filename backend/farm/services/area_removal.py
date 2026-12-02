@@ -55,6 +55,7 @@ from farm.services.geometry_changes import (
     _sync_mirror_after,
     affected_plan_summary,
     area_removal_preserves_records,
+    check_retirement_inverse,
     keeps_location,
     proposed_base,
     restore_superseded_setup,
@@ -145,7 +146,7 @@ def _item(
     project: Project, kind: AreaKind, area: Model, season: Season | None, *, lock: bool,
     suggest: bool, task_offset: int = 0,
 ) -> RemovalItem:
-    if not area_removal_preserves_records(project, kind, area.pk):
+    if not area_removal_preserves_records(project, kind, area.pk, season=season):
         fields, beds = _subtree(project, kind, area.pk)
         return RemovalItem(
             kind=kind, area=area, outcome=OUTCOME_DELETE,
@@ -395,6 +396,7 @@ def confirm_area_removal(
             'targets': targets,
             'name': items[0].area.name if len(items) == 1 else '',
             'count': len(items),
+            'season': season.pk if season else None,
             'season_label': season.label if season else '',
             'version_ids': retired,
             '_superseded_setup_ids': replaced_setup,
@@ -448,25 +450,11 @@ def undo_area_removal(project: Project, batch: BatchOperation, *, actor_label: s
 
 def _checked_retirements(project: Project, batch: BatchOperation) -> list[tuple[AreaKind, Model]]:
     """The retired areas, provided nothing changed or relies on the retirement since."""
-    ids = batch.context['version_ids']
-    retired = list(Version.objects.select_for_update().filter(project=project, pk__in=ids))
-    if len(retired) != len(ids) or any(version.revision != 1 for version in retired):
-        raise GeometryChangeConflict(
-            'geometry_undo_changed', 'A retirement changed after this action.',
-        )
-    later = Version.objects.filter(project=project, created_at__gt=batch.created_at).filter(
-        Q(location_id__in=[v.location_id for v in retired if v.location_id])
-        | Q(field_id__in=[v.field_id for v in retired if v.field_id])
-        | Q(bed_id__in=[v.bed_id for v in retired if v.bed_id]),
-    ).exclude(pk__in=ids)
-    if later.exists():
-        raise GeometryChangeConflict(
-            'geometry_undo_changed', 'A later geometry change relies on this retirement.',
-        )
     kind = batch.context['kind']
     target_ids = {
         target['id'] for target in batch.context['targets'] if target['outcome'] == OUTCOME_RETIRE
     }
+    check_retirement_inverse(project, batch, kind, target_ids)
     areas = AREA_MODELS[kind].objects.filter(project=project, pk__in=target_ids)
     return [(kind, area) for area in areas]
 

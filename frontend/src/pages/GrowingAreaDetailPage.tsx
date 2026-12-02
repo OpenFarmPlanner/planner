@@ -35,7 +35,7 @@ import EmptyStateCard from '../components/project/EmptyStateCard';
 import LoadRetryButton from '../components/LoadRetryButton';
 import { useProjectRequirement } from '../hooks/useProjectRequirement';
 import { useNavigationBlocker } from '../hooks/autosave';
-import { GROWING_AREA_UNDONE_EVENT, useHierarchyData } from '../components/hierarchy/hooks/useHierarchyData';
+import { useHierarchyData } from '../components/hierarchy/hooks/useHierarchyData';
 import { requestAreaRemoval } from '../components/hierarchy/geometryChange/geometryChangeBridge';
 import { bedAPI, fieldAPI, growingAreaGeometryAPI, locationAPI, plantingPlanAPI } from '../api/api';
 import type { Bed, Field, Location, PlantingPlan } from '../api/types';
@@ -144,8 +144,15 @@ function GrowingAreaDetail({ type, id }: { type: HierarchyEntityType | undefined
   const seasonId = outletContext?.activeSeason?.id;
   const seasonPending = outletContext?.activeSeasonLoading || outletContext?.activeSeasonLoaded === false;
   const reloadActiveSeason = outletContext?.reloadActiveSeason;
-  const hierarchy = useHierarchyData(true);
-  const { locations, fields, beds, setLocations, setFields, setBeds, loading, hasLoaded, error, fetchData } = hierarchy;
+  const hierarchy = useHierarchyData(true, true);
+  const { unavailable, setLocations, setFields, setBeds, loading, hasLoaded, error, fetchData } = hierarchy;
+  const locations = useMemo(() => hierarchy.locations.filter(row => !unavailable.has(`location:${row.id}`)),
+    [hierarchy.locations, unavailable]);
+  const fields = useMemo(() => hierarchy.fields.filter(row => !unavailable.has(`field:${row.id}`)),
+    [hierarchy.fields, unavailable]);
+  const beds = useMemo(() => hierarchy.beds.filter(row => !unavailable.has(`bed:${row.id}`)),
+    [hierarchy.beds, unavailable]);
+  const unavailableGeometry = type && id !== null ? unavailable.get(`${type}:${id}`) : undefined;
   const refreshHierarchy = useCallback(() => fetchData({ showLoading: false }), [fetchData]);
   const [editing, setEditing] = useState<'normal' | 'correction' | null>(null);
   const isEditing = editing !== null;
@@ -183,20 +190,20 @@ function GrowingAreaDetail({ type, id }: { type: HierarchyEntityType | undefined
     if (activeProjectMembership) startCorrection();
   }
 
-  const startEditing = useCallback((): void => {
+  const startEditing = (): void => {
     if (!savedDraft) return;
     setDraft(savedDraft);
     setSaveError('');
     setEditing('normal');
-  }, [savedDraft]);
+  };
 
-  const cancelEditing = useCallback((): void => {
+  const cancelEditing = (): void => {
     setEditing(null);
     setDraft(null);
     setSaveError('');
-  }, []);
+  };
 
-  const save = useCallback(async (): Promise<void> => {
+  const save = async (): Promise<void> => {
     if (!resolved || !draft || !type || !activeProjectMembership) return;
     if (!draft.name.trim()) {
       setSaveError(t('hierarchy:validation.nameRequired'));
@@ -266,7 +273,7 @@ function GrowingAreaDetail({ type, id }: { type: HierarchyEntityType | undefined
     } finally {
       setIsSaving(false);
     }
-  }, [activeProjectMembership, correctionMatch, declaredArea, draft, editing, id, refreshHierarchy, resolved, setBeds, setFields, setLocations, t, type]);
+  };
 
   const backPath = !fromGraphic && resolved && type && id !== null ? getGrowingAreaListPath(type, id) : GROWING_AREAS_PATH;
   const backLabel = t(fromGraphic ? 'fields:graphical.objects.backToGraphic' : 'hierarchy:details.backToAreaList');
@@ -277,8 +284,8 @@ function GrowingAreaDetail({ type, id }: { type: HierarchyEntityType | undefined
   const remove = async () => {
     if (!resolved || !type || id === null) return;
     const receipt = await requestAreaRemoval({
-      kind: type, targets: [{ id, name: resolved.entity.name }], season: seasonId,
-      onUndone: () => { window.dispatchEvent(new Event(GROWING_AREA_UNDONE_EVENT)); },
+      kind: type, targets: [{ id, name: resolved.entity.name }], season: seasonId ?? null,
+      onReconcile: () => { void refreshHierarchy(); },
     });
     if (!receipt) return;
     if (receipt.targets[0]?.outcome === 'delete') {
@@ -302,6 +309,29 @@ function GrowingAreaDetail({ type, id }: { type: HierarchyEntityType | undefined
         <Alert severity="error" action={<LoadRetryButton disabled={loading} onClick={() => void hierarchy.fetchData()} />}>
           {error}
         </Alert>
+      </PageContainer>
+    );
+  }
+  if (unavailableGeometry && type && id !== null) {
+    const name = hierarchy[`${type}s`].find(row => row.id === id)?.name;
+    const availableFrom = unavailableGeometry.status === 'not_yet_available'
+      ? unavailableGeometry.next_effective_from : null;
+    const eligibleSeason = availableFrom && outletContext?.projectSeasons
+      ?.filter(item => item.start_date >= availableFrom)
+      .sort((a, b) => a.start_date.localeCompare(b.start_date))[0];
+    return (
+      <PageContainer variant="standard" mobileInset>
+        <EmptyStateCard showInfoIcon={false}
+          title={name || t('hierarchy:details.notFound.title')}
+          description={t(`hierarchy:geometryStatus.${unavailableGeometry.status}`)}
+          actions={[
+            ...(eligibleSeason && outletContext?.switchActiveSeason ? [{
+              label: t('hierarchy:removal.useSuggestedSeason', { season: eligibleSeason.label }),
+              onClick: () => outletContext.switchActiveSeason?.(eligibleSeason.id, location.pathname),
+            }] : []),
+            { label: t('hierarchy:details.backToList'), to: GROWING_AREAS_PATH },
+          ]}
+        />
       </PageContainer>
     );
   }
@@ -330,11 +360,11 @@ function GrowingAreaDetail({ type, id }: { type: HierarchyEntityType | undefined
     ]
     : activeProjectMembership ? [
       { label: t('common:actions.edit'), icon: <EditIcon fontSize="small" />, onClick: startEditing },
-      ...(resolved.entity.geometry?.status === 'retired' ? [] : [{
+      {
         label: t('hierarchy:removal.confirm'), icon: <DeleteOutlineIcon fontSize="small" />,
         disabled: seasonPending,
         onClick: () => { void remove(); },
-      }]),
+      },
     ] : [];
   const geometryStatus = resolved.entity.geometry?.status;
 
@@ -380,10 +410,6 @@ function GrowingAreaDetail({ type, id }: { type: HierarchyEntityType | undefined
             <Typography variant="h4" component="h1" sx={detailHeaderTitleTextSx}>
               {resolved.entity.name}
             </Typography>
-            {(geometryStatus === 'retired' || geometryStatus === 'not_yet_available') &&
-              <Typography variant="body2" color="text.secondary">
-                {t(`hierarchy:geometryStatus.${geometryStatus}`)}
-              </Typography>}
             {geometryStatus === 'unknown' && <Typography variant="body2" color="text.secondary">
               {t(knownArea(resolved.entity) || resolved.entity.width_m || resolved.entity.length_m
                 ? 'hierarchy:geometryStatus.currentReference' : 'hierarchy:geometryStatus.unknown')}

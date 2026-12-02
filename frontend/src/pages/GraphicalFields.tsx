@@ -16,7 +16,7 @@ import type Konva from "konva";
 import { alpha } from "@mui/material/styles";
 import useEventCallback from '@mui/utils/useEventCallback';
 import type { KonvaEventObject } from "konva/lib/Node";
-import { useHierarchyData } from "../components/hierarchy/hooks/useHierarchyData";
+import { GROWING_AREA_UNDONE_EVENT, useHierarchyData } from "../components/hierarchy/hooks/useHierarchyData";
 import { useBedOperations } from "../components/hierarchy/hooks/useBedOperations";
 import { useFieldDuplication } from "../components/hierarchy/hooks/useFieldDuplication";
 import { nextFreeName } from "../components/hierarchy/utils/bedNaming";
@@ -30,6 +30,7 @@ import type { AreaRemovalReceipt, Bed, Field, PlantingPlan } from "../api/types"
 import { removeGlobalSnackbarAction, showGlobalSnackbar, type GlobalSnackbarAction } from "../utils/globalSnackbar";
 import { DELETE_UNDO_DURATION_MS } from "../components/data-grid/DeleteUndoSnackbar";
 import { AreaRemovalDialog } from "../components/hierarchy/geometryChange/AreaRemovalDialog";
+import { areaRemovalMessage } from "../components/hierarchy/geometryChange/areaRemovalFeedback";
 import { GEOMETRY_CHANGE_COMMITTED_EVENT, type AreaRemovalRequest, type GeometryChangeCommitted } from "../components/hierarchy/geometryChange/geometryChangeBridge";
 import { useCommittedGraphicUndo } from "./useCommittedGraphicUndo";
 import { GraphicalPlanCreateDialog } from "./GraphicalPlanCreateDialog";
@@ -1804,7 +1805,30 @@ export default function GraphicalFields({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   });
-  // Removal stays in Graphic (#1637): refresh the hierarchy and layouts in place, keep the camera.
+  const getContentBoundsForLocation = (locationId: number): ContentBounds => {
+    const layout = locationLayouts.find((item) => item.location.id === locationId);
+    if (!layout) {
+      return toContentBounds({ width: stageWidth, height: stageHeight });
+    }
+
+    const areaBounds = locationId === activeLocationId && activeScene ? activeScene.contentBounds
+      : getContentBoundsFromRects(layout.boundary ? [layout.boundary, ...layout.fieldViewModels] : layout.fieldViewModels);
+    return (
+      areaBounds ??
+      toContentBounds({
+        width: layout.contentWidth,
+        height: layout.contentHeight,
+      })
+    );
+  };
+
+  /** While an area is previewed the content bounds change; the camera stays where the user sees it. */
+  const holdCamera = (locationId: number): void => {
+    const overview = fitCanvas(getContentBoundsForLocation(locationId));
+    setViewportByLocation(previous => (isValidViewport(previous[locationId]) && previous[locationId].scale <= zoomCeiling
+      ? previous : { ...previous, [locationId]: overview }));
+  };
+
   // Creating a parcel or bed in Graphic (#1635): a draft placed in the layout, saved with its position.
   const [draftError, setDraftError] = useState<string | null>(null);
   const startAreaDraft = (kind: AreaDraft['kind'], parentId: number) => {
@@ -2444,22 +2468,45 @@ export default function GraphicalFields({
       showGlobalSnackbar({ severity: 'error', message: extractApiErrorMessage(failure, t, t('plantingPlans:errors.delete')) });
     }
   };
+  const reconcileAreaRemoval = useEventCallback(() => {
+    if (activeLocationId === null) refreshAreas();
+    else {
+      holdCamera(activeLocationId);
+      void refreshLocationAfterMove(activeLocationId);
+    }
+    refreshPlantPlans();
+    bedTasks.refresh();
+  });
+  const refreshAfterListUndo = useEventCallback(() => {
+    if (activeLocationId !== null) holdCamera(activeLocationId);
+    setLayoutAttempt(attempt => attempt + 1);
+    refreshPlantPlans();
+    bedTasks.refresh();
+  });
+  useEffect(() => {
+    window.addEventListener(GROWING_AREA_UNDONE_EVENT, refreshAfterListUndo);
+    return () => window.removeEventListener(GROWING_AREA_UNDONE_EVENT, refreshAfterListUndo);
+  }, [refreshAfterListUndo]);
+  const restoreRemovalSelection = useEventCallback((scope: string, keys: string[]) => {
+    if (scope === selectionScope && canEditPhysicalAreas && !physicalSelection && !selectedAreaKeys.size && !dimensionEdit) {
+      setAreaSelection({ scope, keys, mode: false });
+    }
+  });
   const finishAreaRemoval = (receipt: AreaRemovalReceipt) => {
+    const restoredKeys = receipt.targets.map(target => graphicalObjectKey(receipt.kind, target.id));
+    const scope = selectionScope;
     closeObjectOverlays();
     clearAreaSelection();
     if (physicalSelection) moveSelection.clear();
     setDimensionEdit(null);
-    refreshAreas();
-    committedUndo.record(receipt.batch_id, false, true);
+    hierarchy.applyRemoval(receipt);
+    reconcileAreaRemoval();
+    committedUndo.record(receipt.batch_id, false, true, () => restoreRemovalSelection(scope, restoredKeys));
     const undo = canRevertHistory ? () => undoPhysicalRemoval(receipt.batch_id) : undefined;
     areaRemovalUndoAction.current = undo;
     showGlobalSnackbar({
       severity: 'success',
-      message: receipt.count > 1 ? tHierarchy('removal.savedMany', {
-        count: receipt.count, formatted: formatLocalizedNumber(receipt.count, getActiveFormattingLocale()),
-      }) : receipt.targets[0]?.outcome === 'retire'
-        ? tHierarchy('removal.savedFromSeason', { name: receipt.name, season: receipt.season_label })
-        : tHierarchy('removal.saved', { name: receipt.name }),
+      message: areaRemovalMessage(receipt, tHierarchy),
       // Undo reverts a history batch, which the server allows project admins only.
       ...(undo ? { actionLabel: tHierarchy('common:actions.undo'), onAction: undo } : {}),
     });
@@ -2472,8 +2519,9 @@ export default function GraphicalFields({
     if (outcome === 'undone') showGlobalSnackbar({ severity: 'success', message: tHierarchy('removal.undone') });
     else if (outcome === 'alreadyUndone') {
       showGlobalSnackbar({ severity: 'info', message: t('fields:graphical.committedUndo.alreadyUndone') });
-    } else showGlobalSnackbar({ severity: 'error', message: tHierarchy('removal.undoFailed') });
-    refreshAreas();
+    } else showGlobalSnackbar({ severity: 'error', message: outcome === 'conflict'
+      ? tHierarchy('removal.undoFailed') : t('fields:graphical.committedUndo.failed') });
+    reconcileAreaRemoval();
   });
   const stepCommittedHistory = useEventCallback((direction: 'undo' | 'redo') => {
     if (activeLocationId === null || movePending.current || moveKeys.current || moveDrag.current
@@ -2531,6 +2579,7 @@ export default function GraphicalFields({
     setAreaRemoval({
       kind, targets: selected.map(area => ({ id: area.id, name: area.name })),
       season: activeSeasonId ?? null,
+      onReconcile: reconcileAreaRemoval,
     });
     return true;
   };
@@ -2755,23 +2804,6 @@ export default function GraphicalFields({
   }, [activeLocationId, requestedIndividualPlan, editRequestedIndividualPlan, individualPlants.editor, layoutReady, layoutFailed,
     focusRequestedIndividualPlan]);
 
-  const getContentBoundsForLocation = (locationId: number): ContentBounds => {
-    const layout = locationLayouts.find((item) => item.location.id === locationId);
-    if (!layout) {
-      return toContentBounds({ width: stageWidth, height: stageHeight });
-    }
-
-    const areaBounds = locationId === activeLocationId && activeScene ? activeScene.contentBounds
-      : getContentBoundsFromRects(layout.boundary ? [layout.boundary, ...layout.fieldViewModels] : layout.fieldViewModels);
-    return (
-      areaBounds ??
-      toContentBounds({
-        width: layout.contentWidth,
-        height: layout.contentHeight,
-      })
-    );
-  };
-
   const resetViewport = useEventCallback((locationId: number): void => {
     setBedPlanningScope(null);
     objects.close();
@@ -2807,13 +2839,6 @@ export default function GraphicalFields({
         && Math.abs(clamped.y - current.y) < 1e-8) return prev;
       return { ...prev, [locationId]: clamped };
     });
-  };
-
-  /** While an area is previewed the content bounds change; the camera stays where the user sees it. */
-  const holdCamera = (locationId: number): void => {
-    const overview = fitCanvas(getContentBoundsForLocation(locationId));
-    setViewportByLocation(previous => (isValidViewport(previous[locationId]) && previous[locationId].scale <= zoomCeiling
-      ? previous : { ...previous, [locationId]: overview }));
   };
 
   const handleZoom = useEventCallback((locationId: number, factor: number,
@@ -4765,7 +4790,8 @@ export default function GraphicalFields({
                     onCreated={finishCropPlanCreation} />;
                 })()}
                 {canEditPhysicalAreas && areaRemoval && (
-                  <AreaRemovalDialog request={areaRemoval} container={getGraphicalPortalContainer} onDone={receipt => {
+                  <AreaRemovalDialog request={areaRemoval} container={getGraphicalPortalContainer}
+                    canUndoRemoval={canRevertHistory} onDone={receipt => {
                     setAreaRemoval(null);
                     if (receipt) finishAreaRemoval(receipt);
                   }} />

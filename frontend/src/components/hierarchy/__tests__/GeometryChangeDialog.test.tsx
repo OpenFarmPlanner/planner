@@ -220,6 +220,80 @@ describe('AreaRemovalDialog', () => {
     removalConfirmMock.mockReset();
   });
 
+  it('immediately confirms one matching reversible preview without opening a dialog', async () => {
+    removalPreviewMock.mockResolvedValue({ data: removal() });
+    removalConfirmMock.mockResolvedValue({ data: { batch_id: 18 } });
+    const onDone = vi.fn();
+    render(<AreaRemovalDialog canUndoRemoval request={{
+      kind: 'field', targets: [{ id: 5, name: 'Frühbeete Nord' }], season: 9,
+    }} onDone={onDone} />);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() => expect(onDone).toHaveBeenCalledWith({ batch_id: 18 }));
+    expect(removalConfirmMock).toHaveBeenCalledExactlyOnceWith('signed', expect.any(String));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('reports a failed check without sending a mutation', async () => {
+    removalPreviewMock.mockRejectedValue(new Error('Preview unavailable'));
+    render(<AreaRemovalDialog canUndoRemoval request={{
+      kind: 'field', targets: [{ id: 5, name: 'Frühbeete Nord' }], season: 9,
+    }} onDone={vi.fn()} />);
+    expect(await screen.findByText('Die Entfernung konnte nicht geprüft werden.')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Entfernen' })).toBeDisabled();
+    expect(removalConfirmMock).not.toHaveBeenCalled();
+  });
+
+  it('reconciles an automatic attempt made stale by another removal', async () => {
+    removalPreviewMock.mockResolvedValueOnce({ data: removal() }).mockResolvedValueOnce({ data: removal({
+      token: null, can_confirm: false, conflicts: [{ code: 'geometry_area_retired' }],
+    }) });
+    removalConfirmMock.mockRejectedValue(new AxiosError('Conflict', '409', undefined, undefined, {
+      status: 409, statusText: 'Conflict', data: { code: 'geometry_preview_stale' }, headers: {},
+      config: { headers: new AxiosHeaders() },
+    }));
+    const onDone = vi.fn();
+    const onReconcile = vi.fn();
+    render(<AreaRemovalDialog canUndoRemoval request={{
+      kind: 'field', targets: [{ id: 5, name: 'Frühbeete Nord' }], season: 9, onReconcile,
+    }} onDone={onDone} />);
+    expect(await screen.findByText(/bereits nicht mehr verfügbar/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Entfernen' })).toBeDisabled();
+    expect(removalPreviewMock).toHaveBeenCalledTimes(2);
+    expect(removalConfirmMock).toHaveBeenCalledTimes(1);
+    expect(onReconcile).toHaveBeenCalled();
+    expect(onDone).not.toHaveBeenCalled();
+  });
+
+  it('only offers removal from a later valid season for a future-created area with a plan', async () => {
+    const first = { code: 'geometry_retirement_before_creation', effective_from: '2027-01-01', area_id: 5 };
+    const planned = { code: 'geometry_retirement_plans', count: 1, area_id: 5 };
+    removalPreviewMock.mockResolvedValueOnce({ data: removal({
+      kind: 'bed', can_confirm: false, token: null, conflicts: [first, planned],
+      suggested_season: { id: 11, label: '2028', start_date: '2028-01-01' },
+      targets: [{
+        ...removal().targets[0], name: 'Planbeet 4', effective_from: '2026-01-01',
+        conflicts: [first, planned], affected_plans: { count: 1, results: [{
+          id: 17, label: 'Salat / Planbeet 4', start: '2027-04-01', end: '2027-06-01',
+          season: { id: 10, label: '2027', start_date: '2027-01-01' },
+        }] },
+      }],
+    }) }).mockResolvedValueOnce({ data: removal({ season: 11, season_label: '2028' }) });
+    render(<MemoryRouter><AreaRemovalDialog canUndoRemoval request={{
+      kind: 'bed', targets: [{ id: 5, name: 'Planbeet 4' }], season: 9,
+    }} onDone={vi.fn()} /></MemoryRouter>);
+    expect(await screen.findByText('Entfernen ist in der ausgewählten Saison nicht möglich.')).toBeVisible();
+    expect(screen.getByRole('link', { name: /Salat \/ Planbeet 4/ }))
+      .toHaveAttribute('href', '/app/planting-plans/17?sourceSeason=10');
+    expect(screen.queryByText(/Wird .*ab Saison 2026 entfernt/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/In früheren Saisons/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Entfernen' })).toBeDisabled();
+    expect(screen.getByText(/Frühestmögliche Entfernung: Saison 2028/)).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Saison 2028 wählen' }));
+    expect(await screen.findByText(/ab Saison 2028 entfernt/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Entfernen' })).toBeEnabled();
+    expect(removalConfirmMock).not.toHaveBeenCalled();
+  });
+
   it('names the real conflict and rechecks from the suggested season without a measurement edit', async () => {
     removalPreviewMock.mockResolvedValueOnce({ data: removal({
       can_confirm: false, token: null,
