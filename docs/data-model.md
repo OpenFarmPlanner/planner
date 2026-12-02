@@ -469,8 +469,19 @@ erDiagram
   row spacing and in-row spacing. The server checks the plan version, originating
   season, measured bed and allocation again. A null draft removes the layout
   while retaining the exact plan, allocation, linked tasks and recorded work.
-  An allocation change is refused when it would affect recorded work. A saved
-  change returns an `undo_batch_id` for [checked undo](versioning-and-history.md#graphical-planting-layouts).
+  For a correction that changes allocation or effective spacing after recorded
+  work, the preview includes the changed plan values, summaries of actual dates,
+  linked harvest allocations and loss incidents, and a signed
+  `confirmation_token`. Send that token together with `confirmed_allocation`
+  and the preview's `expected_updated_at`. The save recomputes planned demand
+  and forecast from the corrected layout and preserves the recorded facts.
+  A comparable recorded quantity above the proposed allocation returns
+  `409 layout_allocation_conflict` with the record and both values. Missing or
+  outdated confirmation returns `409 layout_work_changed` with a refreshed
+  preview when the same proposal still applies. A change to the underlying
+  plan can require reloading it. A saved change returns an `undo_batch_id` for
+  [checked undo](versioning-and-history.md#graphical-planting-layouts), which also
+  checks the recorded facts before applying an inverse allocation.
   Season copies keep a layout only where it still fits the same bed
   ([details](growing-area-geometry-history.md)).
   Graphic's workspace toolbar and growing-area menus use one *Add plants* flow
