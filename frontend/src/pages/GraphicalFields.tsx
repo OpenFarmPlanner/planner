@@ -679,6 +679,11 @@ export default function GraphicalFields({
     if (menuGesture === 'desktop') markContextMenuHintUsed();
   }, [menuGesture, markContextMenuHintUsed, markTouchContextMenuHintUsed]);
   const activeCanvasRef = useRef<HTMLDivElement>(null);
+  /** Closing a form returns focus to the area it started from. */
+  const focusAreaTarget = (key: string) => {
+    window.setTimeout(() => activeCanvasRef.current
+      ?.querySelector<HTMLElement>(`[data-graphical-object-target="${key}"]`)?.focus({ preventScroll: true }));
+  };
   const annotationOverlays = useGraphicalAnnotationOverlays(activeCanvasRef, activeLocationId, layoutReady && !loading && !layoutFailed);
   const stageRefs = useRef<Record<number, Konva.Stage | null>>({});
   const canvasToolsRefs = useRef<Record<number, HTMLButtonElement | null>>({});
@@ -2392,11 +2397,6 @@ export default function GraphicalFields({
     if (drawPress.current) finishDrawing();
     drawPress.current = null;
     return true;
-  };
-  /** Closing a form returns focus to the area it started from. */
-  const focusAreaTarget = (key: string) => {
-    window.setTimeout(() => activeCanvasRef.current
-      ?.querySelector<HTMLElement>(`[data-graphical-object-target="${key}"]`)?.focus({ preventScroll: true }));
   };
   const focusCreationParent = (kind: AreaDraft['kind'], parentId: number) =>
     focusAreaTarget(graphicalObjectKey(kind === 'field' ? 'location' : 'field', parentId));

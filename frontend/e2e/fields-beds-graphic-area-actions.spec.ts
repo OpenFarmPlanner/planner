@@ -713,6 +713,7 @@ test.describe('moving several areas on touch', () => {
     expect((await drawn())[1]).toEqual(before[1]);
     await activateCanvasTool(page, 'Rückgängig', 'touch');
     await expect.poll(drawn).toEqual(before);
+    await expect(choose).toBeEnabled();
 
     await tap(beds[1].id);
     await expect(toolbar).toContainText('2 Beete verschieben');
