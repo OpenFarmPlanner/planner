@@ -516,7 +516,9 @@ async function screenRect(page: Page, testId: string, world = false) {
 test('selects beds or whole parcels with a selection box in Edit graphic', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, 'graphic-area-selection-box', { loginAsAdmin: true });
-  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: LOCATION });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', {
+    name: LOCATION, width_m: 30, length_m: 36,
+  });
   const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
     name: PARCEL, location: location.id, length_m: 20, width_m: 10,
   });
@@ -526,6 +528,9 @@ test('selects beds or whole parcels with a selection box in Edit graphic', async
       name, field: field.id, length_m: 5, width_m: 1.2,
     }));
   }
+  await apiRequest(page, 'PUT', `/locations/${location.id}/layouts/`, {
+    location_boundary: { x: 0, y: 0 }, field_layouts: [{ field: field.id, x: 130, y: 105 }], bed_layouts: [],
+  });
   await openGraphic(page, location.id);
   await toggleGraphicEdit(page);
   await canvasInteractionPoint(page, `bed-rect-${beds[0].id}`);
@@ -533,6 +538,7 @@ test('selects beds or whole parcels with a selection box in Edit graphic', async
     .sort((a, b) => a.y - b.y);
   const left = Math.min(...rects.map(rect => rect.x)) - 8;
   const right = Math.max(...rects.map(rect => rect.x + rect.width)) + 8;
+  const parcel = await screenRect(page, `field-rect-${field.id}`);
   const drag = async (from: { x: number; y: number }, to: { x: number; y: number }) => {
     // The closing tool menu keeps its backdrop over the canvas for its transition.
     await expect.poll(() => page.evaluate(point => document.elementFromPoint(point.x, point.y)?.tagName, from))
@@ -554,10 +560,11 @@ test('selects beds or whole parcels with a selection box in Edit graphic', async
   await expect(bedToolbar).toHaveCount(0);
 
   // Shift+drag from empty canvas space around the whole parcel picks the parcel, not its beds.
-  const parcel = await screenRect(page, `field-rect-${field.id}`);
+  // Closing the selection toolbar restores the drawing height on its next resize observation.
+  await expect.poll(() => screenRect(page, `field-rect-${field.id}`)).toEqual(parcel);
   await page.keyboard.down('Shift');
-  await drag({ x: parcel.x - 12, y: parcel.y - 12 },
-    { x: parcel.x + parcel.width + 12, y: parcel.y + parcel.height + 12 });
+  await drag({ x: parcel.x + parcel.width + 12, y: parcel.y - 12 },
+    { x: parcel.x - 12, y: parcel.y + parcel.height + 12 });
   await page.keyboard.up('Shift');
   await expect(page.getByRole('region', { name: 'Parzellen verschieben' })).toContainText('1 Parzelle verschieben');
   expect(writes).toEqual([]);

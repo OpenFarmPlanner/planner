@@ -3576,17 +3576,17 @@ export default function GraphicalFields({
   const graphicIsFullscreen = activeLocationId !== null && activeLocationId === fullscreenLocationId;
   const cameraCommands = useMemo<CommandSpec[]>(() => ([
     { id: 'fit', label: t('fields:graphical.fitToView'), keys: { key: '0' }, shortcutHint: '0' },
-    { id: 'zoomSelection', label: t('fields:graphical.zoomToArea'), keys: { key: '1' }, shortcutHint: '1' },
+    { id: 'zoomSelection', label: t('fields:graphical.zoomToArea'), keys: { key: '1' }, shortcutHint: '1',
+      isEnabled: () => canZoomSelection },
     { id: 'rotateRight', label: t('fields:graphical.rotateRight'), keys: { key: 'r' }, shortcutHint: 'R' },
     { id: 'rotateLeft', label: t('fields:graphical.rotateLeft'), keys: { key: 'r', shift: true },
       shortcutHint: t('fields:graphical.navigation.rotateLeftShortcut') },
     { id: 'fullscreen', label: t(graphicIsFullscreen ? 'fields:graphical.exitFullscreen' : 'fields:graphical.enterFullscreen'),
       keys: { key: 'f' }, shortcutHint: 'F' },
-  ] satisfies Array<Pick<CommandSpec, 'label' | 'keys' | 'shortcutHint'> & { id: CameraCommand }>).map(command => ({
+  ] satisfies Array<Pick<CommandSpec, 'label' | 'keys' | 'shortcutHint' | 'isEnabled'> & { id: CameraCommand }>).map(command => ({
     ...command, id: `graphic.${command.id}`, keywords: [t('fields:representation.graphical')],
     group: 'navigation', contextTags: ['areas'], isVisible: () => canNavigateGraphic,
-    shortcutWhen: () => (command.id !== 'zoomSelection' || canZoomSelection) && canRunCameraShortcut(),
-    action: () => runCameraCommand(command.id),
+    shortcutWhen: canRunCameraShortcut, action: () => runCameraCommand(command.id),
   })), [t, canNavigateGraphic, canZoomSelection, graphicIsFullscreen, canRunCameraShortcut, runCameraCommand]);
   useRegisterCommands('areas.graphic', cameraCommands);
 

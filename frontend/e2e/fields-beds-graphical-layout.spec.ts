@@ -617,6 +617,11 @@ test('uses the Graphic camera commands only with the appropriate workspace focus
   const initial = await activeCamera(page);
   await card.press('1');
   expect(await activeCamera(page)).toEqual(initial);
+  const search = page.getByRole('textbox', { name: 'Aktionssuche' });
+  await card.press('Alt+k');
+  await search.fill('Auf Auswahl zoomen');
+  await expect(page.getByText('Auf Auswahl zoomen', { exact: true })).toHaveCount(0);
+  await page.keyboard.press('Escape');
   for (let count = 0; count < 5; count++) await activateCanvasTool(page, 'Hineinzoomen');
   await expect.poll(async () => (await activeCamera(page)).scale).toBeGreaterThan(initial.scale);
   await card.press('0');
@@ -651,7 +656,6 @@ test('uses the Graphic camera commands only with the appropriate workspace focus
   await expect(preview).toHaveAccessibleName('Lernbeet');
 
   await card.press('Alt+k');
-  const search = page.getByRole('textbox', { name: 'Aktionssuche' });
   await expect(search).toBeFocused();
   await search.fill('Auf Auswahl zoomen');
   await expect(page.getByText('Auf Auswahl zoomen', { exact: true })).toBeVisible();
