@@ -502,3 +502,10 @@ To check leaving an unsaved draft, enter a new length and click **Liste**, or
 press **L** while focus is outside a text input. **Weiter bearbeiten** returns
 to the draft and keeps the value. **Verwerfen** opens List and the saved
 dimensions remain in place. Reopen Graphic to start from those measurements.
+
+The same project supports exact positions. In **Flächen bearbeiten**, open
+**Position bearbeiten** from the menu of `Nordbeet`. Enter X = 2.00 m and
+Y = 1.20 m from the parcel's top-left. Verify the values in the dialog after
+reloading and rotating. Undo and redo the move. Try coordinates outside the
+parcel, and repeat on a phone in fullscreen. In view mode, focus the canvas
+and try **0**, **1** with a single area selected, **R**, **Shift+R** and **F**.

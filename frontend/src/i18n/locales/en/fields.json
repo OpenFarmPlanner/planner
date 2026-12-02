@@ -189,10 +189,6 @@
       "measuredOnly": "Measured areas only",
       "approximate": "Approximate layout"
     },
-    "panUp": "Pan up",
-    "panDown": "Pan down",
-    "panLeft": "Pan left",
-    "panRight": "Pan right",
     "rotateLeft": "Rotate view 90° left",
     "rotateRight": "Rotate view 90° right",
     "fitToView": "Fit all",
@@ -221,6 +217,20 @@
       "clear": "Clear selection",
       "start": "Select several"
     },
+    "navigation": {
+      "rotateLeftShortcut": "Shift+R"
+    },
+    "position": {
+      "title": "Edit position",
+      "parcelOrigin": "From the top-left corner of the parcel in the unrotated Graphic.",
+      "locationOrigin": "From the top-left corner of the location in the unrotated Graphic.",
+      "invalid": "Enter two numbers with up to two decimal places.",
+      "reload": "Load current position",
+      "unavailable": "This position cannot be edited right now.",
+      "apply": "Apply",
+      "x": "X (m)",
+      "y": "Y (m)"
+    },
     "moveSelection": {
       "layouts": {
         "label": "Move planting layouts",
@@ -236,9 +246,6 @@
       "title_one": "Move {{count}} bed",
       "title_other": "Move {{count}} beds",
       "hint": "Tap or Shift-click more areas. Drag or use the arrow keys to move them all (10 cm, with Shift 1 m).",
-      "chooseDestination": "Choose destination",
-      "destinationTitle": "Destination for “{{name}}”",
-      "destinationHint": "Tap or click where the center of this area should go.",
       "saveError": "The positions could not be saved.",
       "clear": "Clear selection",
       "overlap": "This position overlaps a neighboring growing area.",

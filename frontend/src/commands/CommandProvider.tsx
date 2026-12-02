@@ -441,7 +441,8 @@ export function CommandProvider({ children }: { children: React.ReactNode }) {
         keys: command.keys,
         contexts: command.contextTags,
         allowRepeat: command.allowRepeat,
-        when: () => (command.isVisible?.() ?? true) && (command.isEnabled?.() ?? true),
+        when: () => (command.isVisible?.() ?? true) && (command.isEnabled?.() ?? true)
+          && (command.shortcutWhen?.() ?? true),
         action: () => {
           if (command.id === 'help.openPalette') retireShortcutHint('used');
           void command.action();

@@ -194,10 +194,6 @@
       "measuredOnly": "Só áreas com medidas",
       "approximate": "Esquema aproximado"
     },
-    "panUp": "Deslocar para cima",
-    "panDown": "Deslocar para baixo",
-    "panLeft": "Deslocar para a esquerda",
-    "panRight": "Deslocar para a direita",
     "rotateLeft": "Rodar a vista 90° para a esquerda",
     "rotateRight": "Rodar a vista 90° para a direita",
     "fitToView": "Enquadrar tudo",
@@ -227,6 +223,20 @@
       "clear": "Limpar seleção",
       "start": "Selecionar várias"
     },
+    "navigation": {
+      "rotateLeftShortcut": "Shift+R"
+    },
+    "position": {
+      "title": "Editar posição",
+      "parcelOrigin": "A partir do canto superior esquerdo da parcela na vista gráfica sem rotação.",
+      "locationOrigin": "A partir do canto superior esquerdo da exploração na vista gráfica sem rotação.",
+      "invalid": "Introduza dois números com até duas casas decimais.",
+      "reload": "Carregar posição atual",
+      "unavailable": "De momento, não é possível editar esta posição.",
+      "apply": "Aplicar",
+      "x": "X (m)",
+      "y": "Y (m)"
+    },
     "moveSelection": {
       "layouts": {
         "label": "Mover disposições de plantação",
@@ -244,9 +254,6 @@
       "title_many": "Mover {{count}} canteiros",
       "title_other": "Mover {{count}} canteiros",
       "hint": "Toque ou clique com Shift noutras áreas. Arraste ou use as setas para as mover todas (10 cm, com Shift 1 m).",
-      "chooseDestination": "Escolher destino",
-      "destinationTitle": "Destino de «{{name}}»",
-      "destinationHint": "Toque ou clique onde deve ficar o centro desta área.",
       "saveError": "Não foi possível guardar as posições.",
       "clear": "Limpar seleção",
       "overlap": "Esta posição sobrepõe-se a uma área de cultivo vizinha.",

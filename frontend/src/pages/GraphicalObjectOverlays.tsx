@@ -137,6 +137,7 @@ interface OverlayProps {
   onStartCropPlan?: (object: GraphicalAreaObject) => void;
   /** Surface handlers for the shared growing-area actions (#1637); absent ones are omitted. */
   areaActionHandlers?: (object: GraphicalAreaObject) => GrowingAreaActionHandlers;
+  editPositionAction?: (object: GraphicalAreaObject) => HierarchyRowAction | undefined;
   positionLockAction?: (object: GraphicalObject) => HierarchyRowAction | undefined;
   lockedPositions?: ReadonlySet<string>;
   /** Starts the checked removal of an area (#1637); absent for read-only access. */
@@ -214,7 +215,7 @@ const objectTargetsSx = {
 
 export function GraphicalObjectOverlays({
   interaction, objects, viewport, stageWidth, stageHeight, root, openDetails, onOpenCrop, onStartCropPlan,
-  areaActionHandlers, onRemoveArea, areaMultiSelect, canEditPlant, onEditPlant, onRemovePlant, plantMultiSelect, onFocusObject, onZoomObject, zoomOnly, hidePreview = false, bedTasks, plantTasks, cropPreview, cropReference, hoverLayerData, seasonId,
+  areaActionHandlers, editPositionAction, onRemoveArea, areaMultiSelect, canEditPlant, onEditPlant, onRemovePlant, plantMultiSelect, onFocusObject, onZoomObject, zoomOnly, hidePreview = false, bedTasks, plantTasks, cropPreview, cropReference, hoverLayerData, seasonId,
   canComplete, showLocationLabel, cropLayout, cropLayoutRect, cropLayoutMenu, onEditCropLayout, onOpenCropLayoutPlan,
   positionLockAction, lockedPositions, selectedEditPlant,
 }: OverlayProps) {
@@ -356,6 +357,7 @@ export function GraphicalObjectOverlays({
   const areaMenuActions = (object: GraphicalAreaObject) => {
     const handlers = areaActionHandlers?.(object);
     const lockAction = positionLockAction?.(object);
+    const positionAction = editPositionAction?.(object);
     return growingAreaActions(object.type, {
       // Edit graphic keeps its menu to zoom and the measurements (#1636).
       ...(zoomOnly ? {
@@ -369,10 +371,11 @@ export function GraphicalObjectOverlays({
       // Zoom first, then the surface's own details such as editing a placed crop layout (#1582).
       extraDetails: [
         ...(object.rect && object.type !== 'location' ? [{
-          id: 'zoom', group: 'details' as const, label: t('graphical.zoomToArea'),
+          id: 'zoom', group: 'details' as const, label: t('graphical.zoomToArea'), shortcutHint: '1',
           icon: <ZoomInMapOutlinedIcon fontSize="small" />, onClick: () => zoomToMenuObject(object.rect!),
         }] : []),
         ...(zoomOnly ? [] : handlers?.extraDetails ?? []),
+        ...(positionAction ? [positionAction] : []),
         ...(lockAction ? [lockAction] : []),
       ],
     }, t);
@@ -695,6 +698,8 @@ export function GraphicalObjectOverlays({
         )) : menuObject ? renderGroupedContextMenuActions(cropLayoutMenu?.actions ?? areaMenuActions(menuObject), action => (
           <ContextMenuActionItem key={action.id} label={action.label} icon={action.icon}
             color={action.color === 'error' ? 'error' : undefined} emphasized={action.emphasized}
+            aria-label={action.id === 'zoom' ? action.label : undefined}
+            aria-keyshortcuts={action.id === 'zoom' ? '1' : undefined}
             shortcutHint={action.shortcutHint} renderPlainWhenUnadorned
             onClick={() => {
               // Zoom restores focus after the camera moves; other actions start from the target.

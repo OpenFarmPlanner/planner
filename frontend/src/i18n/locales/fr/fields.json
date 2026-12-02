@@ -194,10 +194,6 @@
       "measuredOnly": "Zones avec dimensions",
       "approximate": "Plan approximatif"
     },
-    "panUp": "Déplacer vers le haut",
-    "panDown": "Déplacer vers le bas",
-    "panLeft": "Déplacer vers la gauche",
-    "panRight": "Déplacer vers la droite",
     "rotateLeft": "Tourner la vue de 90° vers la gauche",
     "rotateRight": "Tourner la vue de 90° vers la droite",
     "fitToView": "Tout afficher",
@@ -227,6 +223,20 @@
       "clear": "Effacer la sélection",
       "start": "En sélectionner plusieurs"
     },
+    "navigation": {
+      "rotateLeftShortcut": "Maj+R"
+    },
+    "position": {
+      "title": "Modifier la position",
+      "parcelOrigin": "Depuis le coin supérieur gauche de la parcelle dans la vue graphique sans rotation.",
+      "locationOrigin": "Depuis le coin supérieur gauche du site dans la vue graphique sans rotation.",
+      "invalid": "Saisissez deux nombres avec deux décimales au maximum.",
+      "reload": "Charger la position actuelle",
+      "unavailable": "Cette position ne peut pas être modifiée pour le moment.",
+      "apply": "Appliquer",
+      "x": "X (m)",
+      "y": "Y (m)"
+    },
     "moveSelection": {
       "layouts": {
         "label": "Déplacer les dispositions de plantation",
@@ -244,9 +254,6 @@
       "title_many": "Déplacer {{count}} planches",
       "title_other": "Déplacer {{count}} planches",
       "hint": "Touchez ou cliquez avec Maj d’autres surfaces. Faites glisser ou utilisez les flèches pour toutes les déplacer (10 cm, avec Maj 1 m).",
-      "chooseDestination": "Choisir la destination",
-      "destinationTitle": "Destination de « {{name}} »",
-      "destinationHint": "Touchez ou cliquez à l’emplacement du nouveau centre de cette surface.",
       "saveError": "Les positions n’ont pas pu être enregistrées.",
       "clear": "Effacer la sélection",
       "overlap": "Cette position chevauche une surface de culture voisine.",

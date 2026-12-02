@@ -15,7 +15,7 @@ describe('GraphicalCanvasTools', () => {
     const onZoom = vi.fn();
     render(<ThemeProvider theme={createTheme({ palette: { mode } })}>
       <GraphicalCanvasTools width={1500} height={900} fullscreen onZoom={onZoom}
-        onFit={vi.fn()} onFullscreen={vi.fn()} onRotate={vi.fn()} onPan={vi.fn()}
+        onFit={vi.fn()} onFullscreen={vi.fn()} onRotate={vi.fn()}
         onTriggerChange={vi.fn()} warnings={<button aria-label="Layoutwarnung" />} />
     </ThemeProvider>);
     expect(screen.queryByRole('button', { name: labels.more })).not.toBeInTheDocument();
@@ -31,9 +31,8 @@ describe('GraphicalCanvasTools', () => {
     const onFit = vi.fn();
     const onFullscreen = vi.fn();
     const onRotate = vi.fn();
-    const onPan = vi.fn();
-    const { rerender } = render(<GraphicalCanvasTools width={320} height={240} fullscreen={false}
-      {...{ onZoom, onFit, onFullscreen, onRotate, onPan }} atZoomLimit={{ in: false, out: true }}
+      const { rerender } = render(<GraphicalCanvasTools width={320} height={240} fullscreen={false}
+      {...{ onZoom, onFit, onFullscreen, onRotate }} atZoomLimit={{ in: false, out: true }}
       onTriggerChange={vi.fn()} warnings={null} layers={<button>Ebenen</button>} />);
     const trigger = screen.getByRole('button', { name: labels.more, expanded: false });
     expect(screen.getAllByRole('button')).toEqual([screen.getByRole('button', { name: 'Ebenen' }), trigger]);
@@ -54,7 +53,6 @@ describe('GraphicalCanvasTools', () => {
     expect(onFit).toHaveBeenCalledOnce();
     expect(onFullscreen).toHaveBeenCalledOnce();
     expect(onRotate.mock.calls).toEqual([[-1], [1]]);
-    expect(onPan).not.toHaveBeenCalled();
 
     const rotate = screen.getByRole('button', { name: labels.rotation });
     rotate.focus();
@@ -66,15 +64,16 @@ describe('GraphicalCanvasTools', () => {
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
 
     rerender(<GraphicalCanvasTools width={1500} height={900} fullscreen
-      {...{ onZoom, onFit, onFullscreen, onRotate, onPan }} onTriggerChange={vi.fn()} warnings={null} />);
-    expect(screen.getAllByRole('button', { name: /^Ansicht nach .+ verschieben$/ })).toHaveLength(4);
-    press('Ansicht nach links verschieben');
-    expect(onPan).toHaveBeenCalledWith('left');
+      {...{ onZoom, onFit, onFullscreen, onRotate }} onTriggerChange={vi.fn()} warnings={null} />);
+    expect(screen.queryByRole('button', { name: /^Ansicht nach .+ verschieben$/ })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button')).toHaveLength(6);
+    expect(screen.getByRole('button', { name: 'Alles einpassen' })).toHaveAttribute('aria-keyshortcuts', '0');
+    expect(screen.getByRole('button', { name: 'Vollbild schließen' })).toHaveAttribute('aria-keyshortcuts', 'F');
   });
 
   it('keeps focus on the fullscreen action when fullscreen changes the layout', async () => {
     const shared = { height: 900, onZoom: vi.fn(), onFit: vi.fn(), onFullscreen: vi.fn(),
-      onRotate: vi.fn(), onPan: vi.fn(), onTriggerChange: vi.fn(), warnings: null };
+      onRotate: vi.fn(), onTriggerChange: vi.fn(), warnings: null };
     const { rerender } = render(<GraphicalCanvasTools {...shared} width={1100} fullscreen={false} />);
     fireEvent.click(screen.getByRole('button', { name: labels.more }));
     screen.getByRole('button', { name: 'Vollbild öffnen' }).focus();
@@ -89,7 +88,7 @@ describe('GraphicalCanvasTools', () => {
     const toggle = vi.fn();
     const add = vi.fn();
     const shared = { width: 375, height: 600, fullscreen: false, onZoom: vi.fn(), onFit: vi.fn(),
-      onFullscreen: vi.fn(), onRotate: vi.fn(), onPan: vi.fn(), onTriggerChange: vi.fn(), warnings: null };
+      onFullscreen: vi.fn(), onRotate: vi.fn(), onTriggerChange: vi.fn(), warnings: null };
     const { rerender } = render(<GraphicalCanvasTools {...shared} individualPlants={{ active: false, toggle, add }} />);
     fireEvent.click(screen.getByRole('button', { name: labels.more }));
     const button = screen.getByRole('button', { name: 'Pflanzen hinzufügen' });
@@ -106,7 +105,7 @@ describe('GraphicalCanvasTools', () => {
     const toggle = vi.fn();
     const onTriggerChange = vi.fn();
     const shared = { height: 900, fullscreen: false, onZoom: vi.fn(), onFit: vi.fn(),
-      onFullscreen: vi.fn(), onRotate: vi.fn(), onPan: vi.fn(), onTriggerChange, warnings: null };
+      onFullscreen: vi.fn(), onRotate: vi.fn(), onTriggerChange, warnings: null };
     const { rerender } = render(<GraphicalCanvasTools {...shared} width={1500}
       individualPlants={{ active: true, toggle }} />);
     const direct = screen.getByRole('button', { name: labels.plants, pressed: true });

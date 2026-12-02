@@ -953,6 +953,10 @@ require no screenshot-diff approval. Human visual review of rendered UI
 changes remains part of development (see `CLAUDE.md`); artifacts have no
 pixel-comparison pass/fail threshold.
 
+For changed interactions, apply [pragmatic accessibility](ux-principles.md#pragmatic-accessibility)
+in manual QA. Exercise the available keyboard and touch paths, visible focus,
+names and error messages. Record material limitations and any owner decision.
+
 The Chrome `responsive-layouts.spec.ts` visits eight routes at 375x800,
 768x900, 1024x900 and 1440x900. It asserts page-heading visibility and no
 horizontal page overflow and attaches each screenshot for visual review.
