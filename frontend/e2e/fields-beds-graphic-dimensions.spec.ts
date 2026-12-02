@@ -138,7 +138,7 @@ test('edits the dimensions of a parcel and a site with a live preview', async ({
   expect(writes).toBe(0);
 });
 
-test('a used bed changes its dimensions only through the season preview', async ({ page, request }) => {
+test('explicit Graphic correction previews consequences and preserves a stale draft', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, 'graphic-dimensions-used', { loginAsAdmin: true });
   const year = new Date().getFullYear();
@@ -158,11 +158,12 @@ test('a used bed changes its dimensions only through the season preview', async 
   }, season.id);
   await openGraphic(page, location.id);
 
-  await openDimensions(page, `bed:${bed.id}`, 'Genutztes Beet');
-  const panel = page.getByRole('region', { name: 'Abmessungen von „Genutztes Beet“' });
+  await page.locator(`[data-graphical-object-target="bed:${bed.id}"]`).press('Shift+F10');
+  await page.getByRole('menuitem', { name: 'Falsche Maße berichtigen' }).click();
+  const panel = page.getByRole('region', { name: 'Falsche Maße berichtigen' });
   await panel.getByRole('textbox', { name: 'Breite (m)' }).fill('1,5');
   await panel.getByRole('button', { name: 'Speichern' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Maße von „Genutztes Beet“ ändern' });
+  const dialog = page.getByRole('dialog', { name: 'Falsche Maße berichtigen' });
   await expect(dialog).toContainText('Neu: 10 × 1,5 m (15 m²)');
   await dialog.getByRole('button', { name: 'Abbrechen' }).click();
   // Cancelling the preview writes nothing and keeps the form for another try.
@@ -170,7 +171,6 @@ test('a used bed changes its dimensions only through the season preview', async 
   expect(await apiRequest(page, 'GET', `/beds/${bed.id}/`)).toMatchObject({ width_m: 1 });
 
   await panel.getByRole('button', { name: 'Speichern' }).click();
-  await dialog.getByRole('radio', { name: 'Maße korrigieren' }).check();
   await expect(dialog.getByRole('button', { name: 'Maße speichern' })).toBeEnabled();
   const savedBed = await apiRequest<{ geometry: { version_id: number; revision: number } }>(
     page, 'GET', `/beds/${bed.id}/`,
@@ -190,7 +190,6 @@ test('a used bed changes its dimensions only through the season preview', async 
   await expect(panel.getByRole('textbox', { name: 'Länge (m)' })).toHaveValue('11');
   await expect(panel.getByRole('textbox', { name: 'Breite (m)' })).toHaveValue('1,5');
   await panel.getByRole('button', { name: 'Speichern' }).click();
-  await dialog.getByRole('radio', { name: 'Maße korrigieren' }).check();
   await dialog.getByRole('button', { name: 'Maße speichern' }).click();
   await expect(panel).toBeHidden();
   expect(await apiRequest(page, 'GET', `/beds/${bed.id}/`)).toMatchObject({ length_m: 11, width_m: 1.5 });

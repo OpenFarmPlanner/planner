@@ -9,6 +9,8 @@ import {
   Link,
   List,
   ListItem,
+  Menu,
+  MenuItem,
   Stack,
   Typography,
 } from '@mui/material';
@@ -35,7 +37,7 @@ import { useProjectRequirement } from '../hooks/useProjectRequirement';
 import { useNavigationBlocker } from '../hooks/autosave';
 import { GROWING_AREA_UNDONE_EVENT, useHierarchyData } from '../components/hierarchy/hooks/useHierarchyData';
 import { requestAreaRemoval } from '../components/hierarchy/geometryChange/geometryChangeBridge';
-import { bedAPI, fieldAPI, locationAPI, plantingPlanAPI } from '../api/api';
+import { bedAPI, fieldAPI, growingAreaGeometryAPI, locationAPI, plantingPlanAPI } from '../api/api';
 import type { Bed, Field, Location, PlantingPlan } from '../api/types';
 import { extractApiErrorMessage } from '../api/errors';
 import { resolveSeasonDateLocale } from '../seasons/formatSeasonDate';
@@ -46,6 +48,7 @@ import { parseDimensionValue } from '../components/hierarchy/utils/hierarchyArea
 import { formatLocalizedNumber } from '../utils/numberLocalization';
 import { GrowingAreaCoverageRows } from './GrowingAreaCoverageRows';
 import { getMeasuredArea } from './graphicalAreaGeometry';
+import { dimensionEditBasis } from './graphicalAreaDraft';
 import {
   DETAIL_ROUTE_SEGMENTS,
   growingAreaPlanTarget,
@@ -143,7 +146,12 @@ function GrowingAreaDetail({ type, id }: { type: HierarchyEntityType | undefined
   const hierarchy = useHierarchyData(true);
   const { locations, fields, beds, setLocations, setFields, setBeds, loading, hasLoaded, error, fetchData } = hierarchy;
   const refreshHierarchy = useCallback(() => fetchData({ showLoading: false }), [fetchData]);
-  const [isEditing, setIsEditing] = useState(false);
+  const [editing, setEditing] = useState<'normal' | 'correction' | null>(null);
+  const isEditing = editing !== null;
+  const [pendingCorrection, setPendingCorrection] = useState(() =>
+    new URLSearchParams(location.search).get('correctMeasurements') === '1');
+  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
+  const [correctionMatch, setCorrectionMatch] = useState<ReturnType<typeof dimensionEditBasis>['expectedGeometry']>();
   const [draft, setDraft] = useState<GrowingAreaDetailDraft | null>(null);
   const [saveError, setSaveError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
@@ -157,15 +165,30 @@ function GrowingAreaDetail({ type, id }: { type: HierarchyEntityType | undefined
   const isDirty = Boolean(isEditing && draft && savedDraft && !sameDraft(draft, savedDraft));
   useNavigationBlocker(isDirty, t('hierarchy:details.unsavedChanges'));
 
+  const correctionBasis = resolved?.entity.geometry?.status === 'active' && resolved.entity.geometry.version_id
+    ? dimensionEditBasis(resolved.entity).expectedGeometry : undefined;
+  const startCorrection = () => {
+    if (!savedDraft || !correctionBasis) return;
+    setMenuAnchor(null);
+    setDraft(savedDraft);
+    setCorrectionMatch(correctionBasis);
+    setSaveError('');
+    setEditing('correction');
+  };
+  if (pendingCorrection && savedDraft) {
+    setPendingCorrection(false);
+    if (activeProjectMembership) startCorrection();
+  }
+
   const startEditing = useCallback((): void => {
     if (!savedDraft) return;
     setDraft(savedDraft);
     setSaveError('');
-    setIsEditing(true);
+    setEditing('normal');
   }, [savedDraft]);
 
   const cancelEditing = useCallback((): void => {
-    setIsEditing(false);
+    setEditing(null);
     setDraft(null);
     setSaveError('');
   }, []);
@@ -198,7 +221,13 @@ function GrowingAreaDetail({ type, id }: { type: HierarchyEntityType | undefined
     setIsSaving(true);
     setSaveError('');
     try {
-      if (type === 'location') {
+      if (editing === 'correction') {
+        if (!correctionMatch || id === null) return;
+        await growingAreaGeometryAPI.correctMeasurements(type, id, {
+          length_m: lengthM, width_m: widthM, expected_geometry: correctionMatch,
+        });
+        await refreshHierarchy();
+      } else if (type === 'location') {
         const location = resolved.entity as Location;
         const response = await locationAPI.update(location.id!, {
           ...location,
@@ -221,14 +250,14 @@ function GrowingAreaDetail({ type, id }: { type: HierarchyEntityType | undefined
         const response = await bedAPI.update(bed.id!, { ...bed, ...common });
         setBeds((previous) => previous.map((item) => (item.id === bed.id ? response.data : item)));
       }
-      setIsEditing(false);
+      setEditing(null);
       setDraft(null);
     } catch (err) {
       setSaveError(extractApiErrorMessage(err, t, t('hierarchy:errors.save')));
     } finally {
       setIsSaving(false);
     }
-  }, [activeProjectMembership, draft, resolved, setBeds, setFields, setLocations, t, type]);
+  }, [activeProjectMembership, correctionMatch, draft, editing, id, refreshHierarchy, resolved, setBeds, setFields, setLocations, t, type]);
 
   const backPath = !fromGraphic && resolved && type && id !== null ? getGrowingAreaListPath(type, id) : GROWING_AREAS_PATH;
   const backLabel = t(fromGraphic ? 'fields:graphical.objects.backToGraphic' : 'hierarchy:details.backToAreaList');
@@ -351,7 +380,12 @@ function GrowingAreaDetail({ type, id }: { type: HierarchyEntityType | undefined
                 ? 'hierarchy:geometryStatus.currentReference' : 'hierarchy:geometryStatus.unknown')}
             </Typography>}
           </Box>
-          <DetailPageActions primaryActions={primaryActions} />
+          <DetailPageActions primaryActions={primaryActions} overflowLabel={t('common:actions.moreActions')}
+            onOpenOverflow={!isEditing && activeProjectMembership && correctionBasis
+              ? event => setMenuAnchor(event.currentTarget) : undefined} />
+          <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={() => setMenuAnchor(null)}>
+            <MenuItem onClick={startCorrection}>{t('hierarchy:geometryChange.correction')}</MenuItem>
+          </Menu>
         </Box>
 
         {saveError ? <Alert severity="error">{saveError}</Alert> : null}
@@ -363,6 +397,7 @@ function GrowingAreaDetail({ type, id }: { type: HierarchyEntityType | undefined
               draft={draft}
               onChange={setDraft}
               inherited={resolved.inherited}
+              dimensionsOnly={editing === 'correction'}
               nameError={!draft.name.trim() ? t('hierarchy:validation.nameRequired') : undefined}
             />
           ) : (

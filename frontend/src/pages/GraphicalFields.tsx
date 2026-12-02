@@ -1986,12 +1986,14 @@ export default function GraphicalFields({
   const [dimensionError, setDimensionError] = useState<string | null>(null);
   const [dimensionStale, setDimensionStale] = useState(false);
   const [reviewedMeasurements, setReviewedMeasurements] = useState<string | null>(null);
-  /** Selecting an area only shows its toolbar; a deliberate command also focuses the inputs (#1776). */
-  const startDimensionEdit = (kind: DimensionEdit['kind'], id: number, focusInputs = false) => {
+  const dimensionArea = (kind: DimensionEdit['kind'], id: number) => kind === 'location'
+    ? locations.find(item => item.id === id)
+    : kind === 'field' ? fields.find(item => item.id === id) : beds.find(item => item.id === id);
+  /** Selecting an area shows its toolbar. A deliberate command also focuses the inputs. */
+  const startDimensionEdit = (kind: DimensionEdit['kind'], id: number, focusInputs = false, correction = false) => {
     if (activeLocationId === null) return;
-    const area = kind === 'location' ? locations.find(item => item.id === id)
-      : kind === 'field' ? fields.find(item => item.id === id) : beds.find(item => item.id === id);
-    if (!area) return;
+    const area = dimensionArea(kind, id);
+    if (!area || (correction && !area.geometry?.version_id)) return;
     const basis = dimensionEditBasis(area);
     objects.close();
     clearAreaSelection();
@@ -2003,7 +2005,7 @@ export default function GraphicalFields({
     setReviewedMeasurements(null);
     typingStep.current = false;
     setDimensionEdit({
-      kind, id, locationId: activeLocationId, name: area.name, ...basis, ...basis.original, focusInputs,
+      kind, id, locationId: activeLocationId, name: area.name, ...basis, ...basis.original, focusInputs, correction,
       sceneRevision: layoutMoveRevisions.current.get(activeLocationId),
       ...(kind === 'bed' ? { runsAcross: Boolean(layoutsByBed[id]?.runs_across_parcel) } : {}),
     });
@@ -2055,7 +2057,7 @@ export default function GraphicalFields({
       setDimensionSaving(false);
     }
   });
-  /** One save like the List's: a used area goes through the season preview/confirm dialog (#1634). */
+  /** The measurement save uses the same checked workflow as the List. */
   const saveDimensions = useEventCallback(async () => {
     const edit = dimensionEdit;
     if (!edit?.lengthM || !edit.widthM || dimensionSaving || dimensionStale) return;
@@ -2081,9 +2083,9 @@ export default function GraphicalFields({
             ...(edit.kind === 'bed' && { runs_across_parcel: Boolean(edit.runsAcross) }),
           } }),
         }),
-      });
+      }, edit.correction);
       // Pin automatic positions only after the measurements were accepted, and only where still missing.
-      if (data.length_m === edit.lengthM && data.width_m === edit.widthM) {
+      if (!edit.correction && data.length_m === edit.lengthM && data.width_m === edit.widthM) {
         try { await keepUnsavedSiblingsInPlace(edit.kind, edit.locationId, true); } catch { /* Reload saved positions below. */ }
       }
       setDimensionEdit(null);
@@ -2112,7 +2114,7 @@ export default function GraphicalFields({
   const resizeTransformerRef = useRef<Konva.Transformer | null>(null);
   const resizeKey = dimensionEdit ? graphicalObjectKey(dimensionEdit.kind, dimensionEdit.id) : null;
   const resizeLocked = resizeKey !== null && isPositionLocked(resizeKey);
-  const resizeRect = dimensionEdit && resizeKey && isLocationEditMode(dimensionEdit.locationId)
+  const resizeRect = dimensionEdit && !dimensionEdit.correction && resizeKey && isLocationEditMode(dimensionEdit.locationId)
     && !resizeLocked && dimensionEdit.lengthM && dimensionEdit.widthM ? areaObjects.get(resizeKey)?.rect ?? null : null;
   const resizeParcel = dimensionEdit?.kind === 'bed'
     ? activeScene?.parcels.find(parcel => parcel.layout.bedRects.some(bed => bed.id === dimensionEdit.id)) : undefined;
@@ -4041,7 +4043,7 @@ export default function GraphicalFields({
                   {dimensionEdit?.locationId === locationId && (
                     <GraphicalDimensionToolbar ref={contextToolbarRef}
                       key={`dimensions-${dimensionEdit.kind}-${dimensionEdit.id}`}
-                      name={dimensionEdit.name} values={dimensionEdit} notice={reviewedMeasurements ?? dimensionNotice}
+                      name={dimensionEdit.name} correction={dimensionEdit.correction} values={dimensionEdit} notice={reviewedMeasurements ?? dimensionNotice}
                       locked={resizeLocked}
                       saving={dimensionSaving || moveSaving} error={dimensionError} unchanged={!dimensionEditChanged(dimensionEdit)}
                       reviewCurrent={dimensionStale ? () => { void loadCurrentDimensions(); } : undefined}
@@ -4052,7 +4054,7 @@ export default function GraphicalFields({
                         onUndo: () => stepDimension('undo'), onRedo: () => stepDimension('redo'),
                       } : committedControls}
                       onSave={() => { void saveDimensions(); }} onCancel={cancelDimensionEdit} onEscape={escapeDimensionEdit}
-                      onMoveSeveral={dimensionEdit.kind === 'location' ? undefined : () => startMoveSeveral(dimensionEdit)} />
+                      onMoveSeveral={dimensionEdit.kind === 'location' || dimensionEdit.correction ? undefined : () => startMoveSeveral(dimensionEdit)} />
                   )}
                   <Box ref={(node: HTMLDivElement | null) => { activeCanvasRef.current = node; }}
                     sx={{ position: "relative" }}>
@@ -4522,6 +4524,9 @@ export default function GraphicalFields({
                     }}
                     areaActionHandlers={canEditAreas ? object => ({
                       editDimensions: isPositionLocked(object.key) ? undefined : () => startDimensionEdit(object.type, object.id, true),
+                      correctMeasurements: !isPositionLocked(object.key)
+                        && dimensionArea(object.type, object.id)?.geometry?.status === 'active'
+                        ? () => startDimensionEdit(object.type, object.id, true, true) : undefined,
                       ...(object.type === 'location' ? {
                         addChild: () => startAreaDraft('field', object.id),
                         drawChild: () => startDrawing('field', object.id),

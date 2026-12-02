@@ -163,6 +163,7 @@ export function GraphicalAreaDraftPanel({
  */
 export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
   name: string;
+  correction?: boolean;
   values: { lengthM: number | null; widthM: number | null };
   /** How a resize is anchored, or that the area has no measurements yet. */
   notice: string | null;
@@ -185,17 +186,18 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
   /** A measurement input lost the focus: its typing burst ends as one step. */
   onInputsBlur?: () => void;
 }>(function GraphicalDimensionToolbar({
-  name, values, notice, saving, error, unchanged, focusInputs, onChange, onSave, onCancel, onEscape, onMoveSeveral,
+  name, correction, values, notice, saving, error, unchanged, focusInputs, onChange, onSave, onCancel, onEscape, onMoveSeveral,
   history, onInputsBlur, locked, reviewCurrent,
 }, ref) {
-  const { t } = useTranslation(['fields', 'common']);
+  const { t } = useTranslation(['fields', 'common', 'hierarchy']);
   const lengthInput = useRef<HTMLInputElement>(null);
   useFocusAfterMenu(lengthInput, focusInputs && !locked);
   const measured = values.lengthM !== null && values.widthM !== null;
   const canSave = measured && !saving && !unchanged && !locked && !reviewCurrent;
+  const toolbarTitle = correction ? t('hierarchy:geometryChange.correction') : name;
   const moveSeveralLabel = t('graphical.moveSelection.start');
   return (
-    <GraphicalContextToolbar ref={ref} label={t('graphical.dimensions.title', { name })} title={name}
+    <GraphicalContextToolbar ref={ref} label={correction ? toolbarTitle : t('graphical.dimensions.title', { name })} title={toolbarTitle}
       hint={notice} locked={locked} testId="graphical-area-dimensions"
       footer={error && <Alert severity="error" sx={{ py: 0 }}>
         {error}

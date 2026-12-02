@@ -47,6 +47,7 @@ export interface GrowingAreaActionHandlers {
   drawChild?: () => void;
   /** Graphic's numeric length and width editor (#1636). */
   editDimensions?: () => void;
+  correctMeasurements?: () => void;
   bulkCreateBeds?: () => void;
   addIndividualPlants?: () => void;
   duplicate?: () => void;
@@ -80,6 +81,8 @@ export function growingAreaActions(
     ...(handlers.extraDetails ?? []),
     ...action("edit-dimensions", t("actions.editDimensions", HIERARCHY), "details",
       <StraightenIcon fontSize="small" />, handlers.editDimensions),
+    ...action("correct-measurements", t("geometryChange.correction", HIERARCHY), "details",
+      <StraightenIcon fontSize="small" />, handlers.correctMeasurements, { closeSheetBeforeRun: true }),
   ];
   const addChild = kind === "bed" ? [] : action(
     kind === "location" ? "add-field" : "add-bed",

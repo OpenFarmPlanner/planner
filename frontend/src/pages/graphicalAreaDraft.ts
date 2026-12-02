@@ -45,6 +45,7 @@ export interface DimensionEdit {
   runsAcross?: boolean;
   /** Started by a deliberate command, which moves the focus to the inputs (#1776). */
   focusInputs?: boolean;
+  correction?: boolean;
   /** Undo and redo of the unsaved measurements (#1780): one step per resize or typing burst. */
   history?: DraftHistory<DimensionSnapshot>;
 }

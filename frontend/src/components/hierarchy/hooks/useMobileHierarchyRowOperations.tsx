@@ -139,6 +139,11 @@ export function useMobileHierarchyRowOperations({
           else void navigate(detailPath);
         } : undefined,
         detailsCloseSheet: true,
+        correctMeasurements: detailPath && row.geometryStatus === 'active' ? () => {
+          const path = `${detailPath}?correctMeasurements=1`;
+          if (onOpenDetails) onOpenDetails(path, row.id);
+          else void navigate(path);
+        } : undefined,
         addChild: row.type === "location" && locationId
           ? () => openCreateSheet({ nodeType: "field", parentId: locationId })
           : row.type === "field" && fieldId ? () => openCreateSheet({ nodeType: "bed", parentId: fieldId }) : undefined,

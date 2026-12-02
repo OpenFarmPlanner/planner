@@ -1307,6 +1307,7 @@ export interface GeometryPreviewRequired {
   graphic_position_edit?: boolean;
   graphic_resize?: PreviewedGraphicResize;
   physical_change_available?: boolean;
+  measurement_action?: Exclude<GeometryChangeAction, 'retirement'>;
 }
 
 /** The 409 body of a refused deletion of a used area (#1634). */

@@ -358,7 +358,9 @@ export function GraphicalObjectOverlays({
     const lockAction = positionLockAction?.(object);
     return growingAreaActions(object.type, {
       // Edit graphic keeps its menu to zoom and the measurements (#1636).
-      ...(zoomOnly ? { editDimensions: handlers?.editDimensions } : {
+      ...(zoomOnly ? {
+        editDimensions: handlers?.editDimensions, correctMeasurements: handlers?.correctMeasurements,
+      } : {
         openDetails: () => openDetails(object),
         addPlants: onStartCropPlan ? () => onStartCropPlan(object) : undefined,
         remove: onRemoveArea ? () => onRemoveArea(object) : undefined,

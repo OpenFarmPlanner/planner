@@ -23,6 +23,8 @@ from rest_framework.exceptions import APIException
 from farm.models import GrowingAreaGeometryVersion
 from farm.project_context import resolve_season_id_from_request
 from farm.services.geometry_changes import (
+    ACTION_CORRECTION,
+    ACTION_PHYSICAL_CHANGE,
     area_is_used,
     area_removal_preserves_records,
     can_change_from_season,
@@ -197,6 +199,12 @@ def guard_geometry_update(
         recorded = (
             versions.filter(effective_from__lte=as_of).order_by('-effective_from', '-pk').first()
         )
+    is_correction = request.query_params.get('geometry_action') == ACTION_CORRECTION
+    if is_correction and recorded is None:
+        raise GeometryPreviewRequired({
+            'code': 'geometry_version_changed',
+            'detail': 'No measurement version is selected for correction.',
+        })
     target = recorded or mirror_version(kind, instance.pk)
     base = GeometryFacts.from_version(target) if target else GeometryFacts.from_area(instance)
     proposed = _proposed_facts(kind, base, validated_data)
@@ -217,7 +225,7 @@ def guard_geometry_update(
         and target.effective_from == season.start_date
     )
     direct_edit = season is None or target is None or new_setup
-    if direct_edit and not area_is_used(request.active_project, kind, instance.pk):
+    if not is_correction and direct_edit and not area_is_used(request.active_project, kind, instance.pk):
         if target is None or mirrored is None or target.pk == mirrored.pk:
             return  # the save corrects the mirrored version
         correct_version(target, proposed)
@@ -235,6 +243,10 @@ def guard_geometry_update(
         'season': season.pk if season else None,
         'season_start': season.start_date if season else None,
         'season_label': season.label if season else None,
+        'measurement_action': (
+            ACTION_CORRECTION if is_correction or season is None or proposed.parent_id != base.parent_id
+            else ACTION_PHYSICAL_CHANGE
+        ),
         'physical_change_available': (
             proposed.parent_id == base.parent_id and can_change_from_season(versions, season)
         ),
@@ -242,7 +254,8 @@ def guard_geometry_update(
         'proposed': facts_as_dict(proposed),
         **({'graphic_position_edit': True} if graphic_position_edit else {}),
         **({'graphic_resize': {'expected_geometry': match, 'placement': placement,
-                             'view_season': season.pk if season else None}} if match else {}),
+                             'view_season': season.pk if season else None}}
+           if match and (not is_correction or graphic_position_edit or placement is not None) else {}),
     })
 
 

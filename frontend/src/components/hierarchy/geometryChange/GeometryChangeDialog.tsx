@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Box, Button, CircularProgress, FormControlLabel, Radio, RadioGroup, Stack, Typography } from '@mui/material';
+import { Alert, Box, Button, CircularProgress, Stack, Typography } from '@mui/material';
 import axios from 'axios';
 import useEventCallback from '@mui/utils/useEventCallback';
 import { growingAreaGeometryAPI } from '../../../api/api';
@@ -23,7 +23,7 @@ import { SuggestedSeasonAlert } from './SuggestedSeasonAlert';
 
 const STALE_CODES = new Set(['geometry_preview_stale', 'geometry_version_changed']);
 const PLAN_CONFLICTS = new Set([
-  'geometry_capacity_exceeded', 'geometry_positions_outside', 'geometry_layouts_outside',
+  'geometry_capacity_exceeded', 'geometry_positions_outside', 'geometry_layouts_outside', 'geometry_physical_use',
 ]);
 type MeasurementAction = Exclude<GeometryChangeAction, 'retirement'>;
 
@@ -50,7 +50,7 @@ function errorCode(error: unknown): string | null {
   return typeof code === 'string' ? code : null;
 }
 
-/** Offers a physical change from the selected season or a correction for a used area (#1634). */
+/** Continues the editor's Save through the checked preview and confirmation. */
 export function GeometryChangeDialog({ request, onDone }: {
   request: GeometryPreviewRequired;
   onDone: (result: GeometryChangeResult) => void;
@@ -58,18 +58,17 @@ export function GeometryChangeDialog({ request, onDone }: {
   const { t, i18n } = useTranslation(['hierarchy', 'common', 'fields']);
   const language = i18n.resolvedLanguage ?? i18n.language;
   const locale = resolveLocaleFromLanguage(language);
-  const canChangeFromSeason = request.physical_change_available ?? Boolean(
-    request.season && request.season_start && request.version_effective_from
-    && request.season_start > request.version_effective_from,
+  const action: MeasurementAction = request.measurement_action ?? (
+    request.season && request.previous.parent_id === request.proposed.parent_id ? 'physical_change' : 'correction'
   );
-  const initialAction: MeasurementAction = canChangeFromSeason ? 'physical_change' : 'correction';
-  const [action, setAction] = useState<MeasurementAction>(initialAction);
-  const [laterSeason, setLaterSeason] = useState<SuggestedSeason | null>(null);
-  const choice = useRef<{ action: MeasurementAction; season: number | null }>({
-    action: initialAction, season: request.season,
-  });
+  const [load, setLoad] = useState<{ season: SuggestedSeason | null; automatic: boolean }>(
+    { season: null, automatic: action === 'physical_change' },
+  );
+  const laterSeason = load.season;
+  const [reviewRequired, setReviewRequired] = useState(action === 'correction');
   const [preview, setPreview] = useState<GeometryChangePreview | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [suggested, setSuggested] = useState<SuggestedSeason | null>(null);
   const [busy, setBusy] = useState(true);
   const loadId = useRef(0);
   const reportStaleDraft = useEventCallback((error: unknown) => onDone({ failure: error }));
@@ -100,119 +99,133 @@ export function GeometryChangeDialog({ request, onDone }: {
     });
   }, [t]);
 
-  const fetchPreview = useCallback(async (nextAction: MeasurementAction, season: number | null) => {
-    const id = ++loadId.current;
-    try {
-      const { data } = await growingAreaGeometryAPI.preview(changeRequest(request, nextAction, season));
-      if (id === loadId.current) setPreview(data);
-    } catch (error) {
-      if (id === loadId.current) {
-        const code = errorCode(error);
-        if (code === 'geometry_edit_stale') reportStaleDraft(error);
-        else setProblem(errorMessage(code));
-      }
-    } finally {
-      if (id === loadId.current) setBusy(false);
-    }
-  }, [request, errorMessage, reportStaleDraft]);
-
-  const reload = (
-    nextAction: MeasurementAction, season: SuggestedSeason | null = null, notice: string | null = null,
-  ) => {
-    choice.current = { action: nextAction, season: season?.id ?? request.season };
-    setAction(nextAction);
-    setLaterSeason(season);
+  const reload = (season: SuggestedSeason | null = null, notice: string | null = null) => {
+    setReviewRequired(true);
+    loadId.current += 1;
+    setSuggested(null);
     setBusy(true);
     setPreview(null);
     setProblem(notice);
-    void fetchPreview(nextAction, choice.current.season);
+    setLoad({ season, automatic: false });
   };
 
-  useEffect(() => { void fetchPreview(choice.current.action, choice.current.season); }, [fetchPreview]);
-
-  const confirm = async () => {
-    if (!preview?.token) return;
+  const commit = async (proposal: GeometryChangePreview, season: SuggestedSeason | null) => {
+    if (!proposal.token) return;
     setBusy(true);
     setProblem(null);
     try {
-      const { data } = await growingAreaGeometryAPI.confirm(preview.token, crypto.randomUUID());
+      const { data } = await growingAreaGeometryAPI.confirm(proposal.token, crypto.randomUUID());
       announceGeometryChange(data);
       showGlobalSnackbar({
         severity: 'success',
         message: action === 'physical_change'
           ? t('hierarchy:geometryChange.savedFromSeason', {
-            date: date(preview.effective_from), proposed: facts(preview.proposed) })
+            date: date(proposal.effective_from), proposed: facts(proposal.proposed) })
           : t('hierarchy:geometryChange.savedCorrection'),
       });
-      onDone(action === 'physical_change' && laterSeason ? 'later_season' : true);
+      onDone(season ? 'later_season' : true);
     } catch (error) {
       const code = errorCode(error);
-      setBusy(false);
       if (code === 'geometry_edit_stale') {
         reportStaleDraft(error);
         return;
       }
       if (code && STALE_CODES.has(code)) {
-        reload(action, laterSeason, t('hierarchy:geometryChange.errors.refreshed'));
+        reload(season, t('hierarchy:geometryChange.errors.refreshed'));
         return;
       }
+      setBusy(false);
+      setReviewRequired(true);
       setProblem(errorMessage(code));
     }
   };
 
-  const fromDate = request.version_effective_from ? date(request.version_effective_from) : '';
+  const loadPreview = useEventCallback(async (season: SuggestedSeason | null, automatic: boolean) => {
+    const id = ++loadId.current;
+    try {
+      const { data } = await growingAreaGeometryAPI.preview(changeRequest(request, action, season?.id ?? request.season));
+      if (id !== loadId.current) return;
+      if (automatic && data.can_confirm && data.token
+        && data.warnings.every(item => item.code === 'geometry_later_version_kept')) {
+        await commit(data, season);
+        return;
+      }
+      setPreview(data);
+      setReviewRequired(true);
+    } catch (error) {
+      if (id !== loadId.current) return;
+      const code = errorCode(error);
+      if (code === 'geometry_edit_stale') reportStaleDraft(error);
+      else {
+        setProblem(errorMessage(code));
+        if (axios.isAxiosError<{ suggested_season?: SuggestedSeason }>(error)) {
+          setSuggested(error.response?.data?.suggested_season ?? null);
+        }
+        setReviewRequired(true);
+      }
+    } finally {
+      if (id === loadId.current) setBusy(false);
+    }
+  });
+
+  useEffect(() => {
+    void loadPreview(load.season, load.automatic);
+    return () => { loadId.current += 1; };
+  }, [load, loadPreview]);
+
   const plans = preview?.affected_plans;
   const previous = preview?.previous ?? request.previous;
   const proposed = preview?.proposed ?? request.proposed;
-  const seasonStart = laterSeason?.start_date ?? request.season_start;
   const hasPlanConflict = action === 'physical_change' && preview?.conflicts.some(
     item => PLAN_CONFLICTS.has(item.code),
   );
   const summary = useMemo(() => t('hierarchy:geometryChange.summary', {
     previous: facts(previous), proposed: facts(proposed),
   }), [facts, previous, proposed, t]);
-  const title = t('hierarchy:geometryChange.title', { name: request.name ?? '' });
+  const title = action === 'correction'
+    ? t('hierarchy:geometryChange.correction')
+    : t('hierarchy:geometryChange.title', { name: request.name ?? '' });
+  if (!reviewRequired) return null;
 
   return (
     <ConfirmationDialog open title={title} maxWidth="sm" fullWidth disableBackdropClose
       messageTypographyProps={{ component: 'div' }}
       message={<Stack spacing={1.5}>
         <Typography variant="body2">{summary}</Typography>
-        <RadioGroup value={action} aria-label={title}
-          onChange={event => reload(event.target.value as MeasurementAction)}>
-          <FormControlLabel value="physical_change" disabled={!canChangeFromSeason || busy} control={<Radio />} label={<Stack>
-            <Typography variant="body2">{t('hierarchy:geometryChange.physicalChange', {
-              season: laterSeason?.label ?? request.season_label ?? '' })}</Typography>
-            <Typography variant="caption" color="text.secondary">{canChangeFromSeason
-              ? t('hierarchy:geometryChange.physicalChangeHint', {
-                date: seasonStart ? date(seasonStart) : '' })
-              : t('hierarchy:geometryChange.physicalChangeUnavailable')}</Typography>
-          </Stack>} />
-          <FormControlLabel value="correction" disabled={busy} control={<Radio />} label={<Stack>
-            <Typography variant="body2">{t('hierarchy:geometryChange.correction')}</Typography>
-            <Typography variant="caption" color="text.secondary">
-              {t('hierarchy:geometryChange.correctionHint', { date: fromDate })}</Typography>
-          </Stack>} />
-        </RadioGroup>
+        {action === 'correction' && preview && (
+          <Typography variant="body2">{preview.target_version.origin === 'legacy_observation'
+            ? t('hierarchy:geometryChange.correctionLegacyHint')
+            : preview.interval_end
+              ? t('hierarchy:geometryChange.correctionPeriod', {
+                start: date(preview.effective_from), end: date(preview.interval_end),
+              })
+              : t('hierarchy:geometryChange.correctionHint', { date: date(preview.effective_from) })}
+          </Typography>
+        )}
+        {laterSeason && preview && <Typography variant="body2">
+          {t('hierarchy:geometryChange.physicalChangeHint', { date: date(preview.effective_from) })}
+        </Typography>}
         <Box aria-live="polite">
           {busy && !preview && <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
             <CircularProgress size={16} />
             <Typography variant="body2">{t('hierarchy:geometryChange.checking')}</Typography>
           </Stack>}
           {preview && <Stack spacing={1}>
-            <Typography variant="body2">{t('hierarchy:geometryChange.affectedPlans', {
-              count: plans?.count ?? 0, formatted: number(plans?.count ?? 0) })}</Typography>
+            {plans && plans.count > 0 && <Typography variant="body2">{t('hierarchy:geometryChange.affectedPlans', {
+              count: plans.count, formatted: number(plans.count) })}</Typography>}
             {preview.conflicts.map(item => <Alert severity="error" key={`c-${item.code}`}>{finding(item)}</Alert>)}
             {preview.warnings.map(item => <Alert severity="warning" key={`w-${item.code}`}>{finding(item)}</Alert>)}
             {plans && <AffectedPlanList plans={plans} linked={hasPlanConflict} locale={locale} />}
             {hasPlanConflict && <Button size="small" sx={{ alignSelf: 'flex-start' }}
-              disabled={busy} onClick={() => reload(action, laterSeason)}>{t('hierarchy:removal.recheck')}</Button>}
+              disabled={busy} onClick={() => reload(laterSeason)}>{t('hierarchy:removal.recheck')}</Button>}
             {preview.suggested_season && <SuggestedSeasonAlert season={preview.suggested_season}
-              formatDate={date} disabled={busy} onChoose={season => reload('physical_change', season)} />}
+              formatDate={date} disabled={busy} onChoose={season => reload(season)} />}
             {!preview.suggested_season && preview.conflicts.some(item => item.code === 'geometry_physical_use')
               && <Typography variant="body2">{t('hierarchy:geometryChange.noLaterSeason')}</Typography>}
           </Stack>}
           {problem && <Alert severity="error" sx={{ mt: 1 }}>{problem}</Alert>}
+          {suggested && <SuggestedSeasonAlert season={suggested}
+            formatDate={date} disabled={busy} onChoose={season => reload(season)} />}
         </Box>
       </Stack>}
       cancelLabel={t('common:actions.cancel')}
@@ -220,6 +233,6 @@ export function GeometryChangeDialog({ request, onDone }: {
       cancelButtonProps={{ disabled: busy && Boolean(preview) }}
       confirmButtonProps={{ color: 'primary', disabled: busy || !preview?.can_confirm, sx: { whiteSpace: 'nowrap' } }}
       onCancel={() => { if (!busy || !preview) onDone(false); }}
-      onConfirm={() => { void confirm(); }} />
+      onConfirm={() => { if (preview) void commit(preview, laterSeason); }} />
   );
 }

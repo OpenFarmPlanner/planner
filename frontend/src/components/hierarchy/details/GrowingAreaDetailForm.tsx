@@ -46,6 +46,7 @@ interface GrowingAreaDetailFormProps {
   onChange: (draft: GrowingAreaDetailDraft) => void;
   inherited: EffectiveSiteConditions;
   nameError?: string;
+  dimensionsOnly?: boolean;
 }
 
 const sectionTitleSx = { mb: 1.5 } as const;
@@ -59,7 +60,7 @@ const gridSx = {
  * Edit mode of the growing-area details: every optional field stays
  * discoverable here, even while it is empty (#1075).
  */
-export function GrowingAreaDetailForm({ type, draft, onChange, inherited, nameError }: GrowingAreaDetailFormProps) {
+export function GrowingAreaDetailForm({ type, draft, onChange, inherited, nameError, dimensionsOnly }: GrowingAreaDetailFormProps) {
   const { t } = useTranslation(['hierarchy', 'locations', 'common']);
   const set = (key: keyof GrowingAreaDetailDraft) => (value: string): void => onChange({ ...draft, [key]: value });
 
@@ -117,6 +118,30 @@ export function GrowingAreaDetailForm({ type, draft, onChange, inherited, nameEr
     />
   );
 
+  const measurements = (
+    <Box component="section">
+      <Typography variant="h6" component="h2" sx={sectionTitleSx}>{t(dimensionsOnly ? 'hierarchy:geometryChange.correction' : 'hierarchy:details.sections.geometry')}</Typography>
+      <Box sx={gridSx}>
+        <TextField
+          size="small"
+          label={t('hierarchy:columns.length')}
+          autoFocus={dimensionsOnly}
+          value={draft.length_m}
+          onChange={(event) => set('length_m')(event.target.value)}
+          slotProps={{ htmlInput: { inputMode: 'decimal' } }}
+        />
+        <TextField
+          size="small"
+          label={t('hierarchy:columns.width')}
+          value={draft.width_m}
+          onChange={(event) => set('width_m')(event.target.value)}
+          slotProps={{ htmlInput: { inputMode: 'decimal' } }}
+        />
+      </Box>
+    </Box>
+  );
+  if (dimensionsOnly) return measurements;
+
   return (
     <Stack spacing={3}>
       <Box component="section">
@@ -137,25 +162,7 @@ export function GrowingAreaDetailForm({ type, draft, onChange, inherited, nameEr
         </Box>
       </Box>
 
-      <Box component="section">
-        <Typography variant="h6" component="h2" sx={sectionTitleSx}>{t('hierarchy:details.sections.geometry')}</Typography>
-        <Box sx={gridSx}>
-          <TextField
-            size="small"
-            label={t('hierarchy:columns.length')}
-            value={draft.length_m}
-            onChange={(event) => set('length_m')(event.target.value)}
-            slotProps={{ htmlInput: { inputMode: 'decimal' } }}
-          />
-          <TextField
-            size="small"
-            label={t('hierarchy:columns.width')}
-            value={draft.width_m}
-            onChange={(event) => set('width_m')(event.target.value)}
-            slotProps={{ htmlInput: { inputMode: 'decimal' } }}
-          />
-        </Box>
-      </Box>
+      {measurements}
 
       <Box component="section">
         <Typography variant="h6" component="h2" sx={sectionTitleSx}>{t('hierarchy:details.sections.siteConditions')}</Typography>
