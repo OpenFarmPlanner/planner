@@ -2857,7 +2857,7 @@ export default function GraphicalFields({
   };
 
   const handleZoom = useEventCallback((locationId: number, factor: number,
-    anchor = { x: stageWidth / 2, y: stageHeight / 2 }): void => {
+    anchor: Point = { x: stageWidth / 2, y: stageHeight / 2 }): void => {
     objects.close();
     updateViewport(locationId, (current, limits) => zoomAroundPoint(current, current.scale * factor, anchor, limits));
   });
