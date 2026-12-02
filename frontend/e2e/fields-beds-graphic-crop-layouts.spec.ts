@@ -785,6 +785,18 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   await expect(inspector.getByText('Pflanzen · 300')).toBeVisible();
   await expect(toolbar).toHaveCount(0);
   await expect.poll(async () => (await shapes(page, 'crop-layout-drag-proxy')).length).toBe(0);
+  const layoutSnapshot = () => apiRequest<{ layout: { x_m: string; y_m: string } }>(
+    page, 'GET', `/planting-plans/${plan.id}/`,
+  );
+  expect((await layoutSnapshot()).layout).toMatchObject({ x_m: '0.00', y_m: '0.00' });
+  await activateCanvasTool(page, 'Hineinzoomen');
+  const camera = () => page.evaluate(() => (window as unknown as { Konva: { stages: import('konva').default.Stage[] } })
+    .Konva.stages.find(stage => stage.container().isConnected)!.position());
+  const beforePan = await camera();
+  await page.keyboard.press('ArrowLeft');
+  await expect.poll(camera).not.toEqual(beforePan);
+  expect((await layoutSnapshot()).layout).toMatchObject({ x_m: '0.00', y_m: '0.00' });
+  await activateCanvasTool(page, 'Alles einpassen');
   const setLock = async (label: string) => {
     await page.keyboard.press('Escape');
     await clickRegion('right');
