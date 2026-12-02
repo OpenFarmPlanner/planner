@@ -189,8 +189,12 @@ test('moves two layouts with one checked keyboard or mouse write and exact Undo 
   }, { times: 1 });
   const rejected = page.waitForResponse(layoutMovePath);
   await page.keyboard.press(arrow);
-  expect((await rejected).status()).toBe(409);
-  await expect(page.getByRole('alert').filter({ hasText: 'Prüfe die aktuellen Positionen' })).toBeVisible();
+  const rejectedMove = await rejected;
+  expect(rejectedMove.status()).toBe(409);
+  expect(await rejectedMove.json()).toMatchObject({ conflict: { subject: 'crop_layout', actor: 'self' } });
+  const moveError = page.getByRole('alert').filter({ hasText: 'Die Verschiebung wurde nicht gespeichert.' });
+  await expect(moveError).toContainText('Das Pflanzmuster wurde über dein Benutzerkonto geändert');
+  await expect(moveError.getByRole('button', { name: 'Aktuelle Daten laden' })).toBeVisible();
   await expect.poll(getGeometry).toEqual(restored);
   expect(await positions()).toEqual(final);
   await page.reload();
