@@ -8,6 +8,7 @@ from rest_framework.views import APIView
 from config.languages import resolve_request_language
 from config.responses import api_error_response
 from farm.history import _current_actor_label
+from farm.history.actors import ProjectHistoryActorMixin
 from farm.project_context import get_active_project_or_400
 from farm.services.crop_deletion import (
     MAX_BULK_CROPS,
@@ -118,7 +119,7 @@ class BulkCropDeletionPreviewView(BulkCropDeletionViewBase):
             return bulk_crop_deletion_error(exc)
 
 
-class BulkCropDeletionView(BulkCropDeletionViewBase):
+class BulkCropDeletionView(ProjectHistoryActorMixin, BulkCropDeletionViewBase):
     def post(self, request):
         project = get_active_project_or_400(request)
         serializer = BulkCropDeletionSerializer(data=request.data)
@@ -127,6 +128,7 @@ class BulkCropDeletionView(BulkCropDeletionViewBase):
         changed = self.project_changed(project, data)
         if changed is not None:
             return changed
+        self.bind_project_history_actor(project)
         try:
             result = delete_project_crops(
                 project, user=request.user, actor_label=_current_actor_label(request),
@@ -138,7 +140,7 @@ class BulkCropDeletionView(BulkCropDeletionViewBase):
         return Response({**result, "blocked_count": 0, "skipped_count": 0, "failed_count": 0})
 
 
-class BulkCropRecoveryView(BulkCropDeletionViewBase):
+class BulkCropRecoveryView(ProjectHistoryActorMixin, BulkCropDeletionViewBase):
     def post(self, request):
         project = get_active_project_or_400(request)
         serializer = BulkCropRecoverySerializer(data=request.data)
@@ -147,6 +149,7 @@ class BulkCropRecoveryView(BulkCropDeletionViewBase):
         changed = self.project_changed(project, data)
         if changed is not None:
             return changed
+        self.bind_project_history_actor(project)
         try:
             restored = recover_crop_deletion(
                 project, data["batch_id"], user=request.user,

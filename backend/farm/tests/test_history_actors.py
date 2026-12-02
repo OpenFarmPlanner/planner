@@ -1,6 +1,9 @@
 """Stable actor evidence stays internal and follows the actual project writer."""
 
+from datetime import date, timedelta
 from types import SimpleNamespace
+from unittest.mock import patch
+from uuid import uuid4
 
 from django.contrib.auth import get_user_model
 from django.db import connection
@@ -11,9 +14,9 @@ from rest_framework.test import APITestCase
 
 from accounts.models import AccountDeletionRequest
 from accounts.services import finalize_account_deletion
-from farm.history.actors import confirmed_conflict_attribution
+from farm.history.actors import GEOMETRY_SOURCE_REVISION, confirmed_conflict_attribution
 from farm.history.project_restore import CHECKPOINT_KEY
-from farm.history.records import record_entity_revision
+from farm.history.records import record_entity_revision, start_batch_operation
 from farm.models import BatchOperation, EntityRevision, Project, ProjectMembership
 
 API = '/openfarmplanner/api'
@@ -133,6 +136,7 @@ class HistoryActorTests(APITestCase):
         self.assertEqual((inverse.initiated_by_id, restored.actor_account_id),
                          (self.alice.pk, self.alice.pk))
         historical_name, occurred_at = affected.user_name, affected.created_at
+        stale_batch = BatchOperation.objects.get(pk=original.pk)
         deletion = AccountDeletionRequest.objects.create(
             user=self.bob, deletion_requested_at=timezone.now(),
             scheduled_deletion_at=timezone.now(),
@@ -147,6 +151,74 @@ class HistoryActorTests(APITestCase):
         self.assertEqual((unknown.actor, unknown.historical_name, unknown.occurred_at),
                          ('unknown', None, occurred_at))
         self.assertTrue(Project.objects.filter(pk=self.project.pk).exists())
+        stale_reference = record_entity_revision(
+            project=self.project, entity_type='bed_layout', object_id=affected.object_id,
+            action='updated', snapshot=affected.snapshot, batch_operation=stale_batch,
+            measure_usage=False,
+        )
+        stale_attempt = start_batch_operation(
+            project=self.project, operation_type=BatchOperation.TYPE_REVERTED,
+            initiated_by_id=self.bob.pk,
+        )
+        self.assertIsNone(stale_reference.actor_account_id)
+        self.assertIsNone(stale_attempt.initiated_by_id)
+
+    def test_season_pattern_attributes_the_edit_but_not_automatic_initialization(self):
+        path = f'{API}/season-pattern/'
+        defaults = self.client.get(path)
+        self.assertEqual(defaults.status_code, 200, defaults.data)
+        revisions = EntityRevision.objects.filter(
+            project=self.project, entity_type='season_pattern',
+        )
+        self.assertIsNone(revisions.get(action='created').actor_account_id)
+        self.client.force_authenticate(self.bob)
+        changed = self.client.patch(path, {'start_day': 3, 'start_month': 2}, format='json')
+        self.assertEqual(changed.status_code, 200, changed.data)
+        self.assertEqual(revisions.latest('pk').actor_account_id, self.bob.pk)
+
+    def test_mirror_refresh_uses_the_confirmed_geometry_actor(self):
+        site = self._create('locations', {'name': 'Site', 'length_m': 24, 'width_m': 24})
+        parcel = self._create('fields', {
+            'location': site, 'name': 'Parcel', 'length_m': 12, 'width_m': 12,
+        })
+        bed = self._create('beds', {'field': parcel, 'name': 'Bed', 'length_m': 4, 'width_m': 2})
+        future = date.today() + timedelta(days=14)
+        season = self._create('seasons', {
+            'start_date': future.isoformat(),
+            'end_date': (future + timedelta(days=120)).isoformat(),
+        })
+        self.client.force_authenticate(self.bob)
+        preview = self.client.post(f'{API}/growing-area-geometry/preview/', {
+            'kind': 'bed', 'id': bed, 'action': 'physical_change', 'season': season,
+            'length_m': 5, 'width_m': 2,
+        }, format='json')
+        self.assertEqual(preview.status_code, 200, preview.data)
+        receipt = self.client.post(f'{API}/growing-area-geometry/confirm/', {
+            'token': preview.data['token'], 'request_id': str(uuid4()),
+        }, format='json')
+        self.assertEqual(receipt.status_code, 200, receipt.data)
+        change = BatchOperation.objects.get(pk=receipt.data['batch_id'])
+        recorded = change.revisions.get(entity_type='bed', object_id=bed)
+        self.assertEqual(recorded.actor_account_id, self.bob.pk)
+
+        class EffectiveDate(date):
+            @classmethod
+            def today(cls):
+                return future
+
+        self.client.force_authenticate(self.alice)
+        with patch('farm.services.growing_area_geometry.date', EffectiveDate):
+            other_write = self.client.patch(f'{API}/locations/{site}/', {'name': 'Renamed site'},
+                                            format='json')
+        self.assertEqual(other_write.status_code, 200, other_write.data)
+        mirrored = EntityRevision.objects.filter(
+            project=self.project, entity_type='bed', object_id=bed,
+        ).latest('pk')
+        self.assertEqual(mirrored.snapshot[GEOMETRY_SOURCE_REVISION], recorded.pk)
+        self.assertIsNone(mirrored.actor_account_id)
+        attribution = self._attribution(self.alice, mirrored)
+        self.assertEqual((attribution.actor, attribution.occurred_at),
+                         ('other', recorded.created_at))
 
 
 class HistoryActorMigrationTests(TransactionTestCase):

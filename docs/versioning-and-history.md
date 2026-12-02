@@ -67,6 +67,8 @@ reference empty. Finalized account deletion clears the account links.
 Conflict attribution takes the exact revision of the affected object from the
 backend. It checks the active project and its current membership before
 classifying the actor as the same account, another account, or unknown.
+When a scheduled geometry version takes effect, its automatic mirror can
+reference the original confirmed revision for attribution.
 Existing history responses continue to return recorded labels and timestamps.
 
 - `GlobalHistoryListView` (`GET`, crop-only) and `ProjectHistoryListView`

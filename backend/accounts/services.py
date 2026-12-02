@@ -149,7 +149,7 @@ def finalize_account_deletion(
 
     with transaction.atomic():
         locked_deletion = (
-            AccountDeletionRequest.objects.select_for_update()
+            AccountDeletionRequest.objects.select_for_update(of=('self', 'user'))
             .select_related('user')
             .get(pk=deletion.pk)
         )

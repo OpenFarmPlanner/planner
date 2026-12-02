@@ -100,6 +100,7 @@ class ProjectScopedMixin(ProjectHistoryActorMixin):
     def initial(self, request, *args, **kwargs):
         super().initial(request, *args, **kwargs)
         request.active_project = get_active_project_or_400(request)
+        self.bind_project_history_actor(request.active_project)
         if not self.history_read_only and request.method in {"POST", "PUT", "PATCH", "DELETE"} and (
             getattr(self, "action", None) != "import_preview"
         ):
@@ -113,7 +114,6 @@ class ProjectScopedMixin(ProjectHistoryActorMixin):
             )
         if self.ensure_default_location:
             self.ensure_active_project_location()
-        self.bind_project_history_actor(request.active_project)
 
     def ensure_active_project_location(self) -> None:
         """Create the default location for legacy projects that do not have one.
@@ -152,6 +152,7 @@ class ProjectScopedMixin(ProjectHistoryActorMixin):
                         display_name=location.name,
                         user_name=_current_actor_label(self.request),
                         measure_usage=False,
+                        attribute_actor=False,
                     )
                 return
             except OperationalError as exc:

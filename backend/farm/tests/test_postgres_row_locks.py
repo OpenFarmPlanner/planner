@@ -19,6 +19,46 @@ pytestmark = pytest.mark.postgres
 
 
 @pytest.mark.django_db(transaction=True)
+def test_history_writes_do_not_reattach_an_account_locked_for_deletion():
+    from concurrent.futures import ThreadPoolExecutor
+
+    from django.db import close_old_connections, connection, transaction
+
+    from farm.history.records import record_entity_revision, start_batch_operation
+    from farm.models import BatchOperation, Project, ProjectMembership
+    from farm.tests.api_base import User
+
+    if connection.vendor != 'postgresql':
+        pytest.skip('PostgreSQL account finalization lock regression')
+    actor = User.objects.create_user(username='deletion-lock-actor')
+    project = Project.objects.create(name='Attribution lock', slug='attribution-lock')
+    ProjectMembership.objects.create(project=project, user=actor, role='admin')
+    prior_batch = start_batch_operation(
+        project=project, operation_type=BatchOperation.TYPE_AREA_MOVE, initiated_by_id=actor.pk,
+    )
+    assert prior_batch.initiated_by_id == actor.pk
+
+    def record_after_authorization():
+        close_old_connections()
+        try:
+            batch = start_batch_operation(
+                project=project, operation_type=BatchOperation.TYPE_AREA_MOVE,
+                initiated_by_id=actor.pk,
+            )
+            revision = record_entity_revision(
+                project=project, entity_type='bed', object_id=1, action='updated',
+                snapshot={'id': 1}, batch_operation=prior_batch, measure_usage=False,
+            )
+            return batch.initiated_by_id, revision.actor_account_id
+        finally:
+            close_old_connections()
+
+    with ThreadPoolExecutor(max_workers=1) as executor, transaction.atomic():
+        User.objects.select_for_update().get(pk=actor.pk)
+        assert executor.submit(record_after_authorization).result(timeout=10) == (None, None)
+
+
+@pytest.mark.django_db(transaction=True)
 def test_concurrent_first_season_requests_create_one_period_and_its_pattern():
     from concurrent.futures import ThreadPoolExecutor
     from threading import Barrier
