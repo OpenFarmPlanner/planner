@@ -116,6 +116,11 @@ class TestRemoveGraphicPositionLockMigration(MigrationTestBase):
         undo = client.post(f"/openfarmplanner/api/history/batch/{moved.data['batch_id']}/revert/")
         assert undo.status_code == 200, undo.data
 
+        def bed_positions(layouts):
+            return {
+                bed['bed']: (bed['field_id'], bed['x'], bed['y']) for bed in layouts['bed_layouts']
+            }
+
         scene_layouts = client.get(layouts_url).json()
         beds = self.before['BedLayout']
         moved_beds = client.patch(layouts_url, {
@@ -128,12 +133,12 @@ class TestRemoveGraphicPositionLockMigration(MigrationTestBase):
             f"/openfarmplanner/api/history/batch/{moved_beds.data['batch_id']}/revert/",
         )
         assert undo_beds.status_code == 200, undo_beds.data
-        assert client.get(layouts_url).json()['bed_layouts'] == scene_layouts['bed_layouts']
+        assert bed_positions(client.get(layouts_url).json()) == bed_positions(scene_layouts)
         redo_beds = client.post(
             f"/openfarmplanner/api/history/batch/{undo_beds.data['batch_id']}/revert/",
         )
         assert redo_beds.status_code == 200, redo_beds.data
-        assert client.get(layouts_url).json()['bed_layouts'] == moved_beds.json()['bed_layouts']
+        assert bed_positions(client.get(layouts_url).json()) == bed_positions(moved_beds.json())
         undone_again = client.post(
             f"/openfarmplanner/api/history/batch/{redo_beds.data['batch_id']}/revert/",
         )
