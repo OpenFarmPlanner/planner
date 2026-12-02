@@ -12,7 +12,7 @@ PLAN = Path('scripts/ci/hotfix_release_plan.json')
 CHECKS = ('quality', 'security-review-completion', 'backend-tests',
           'backend-postgres-tests', 'frontend-build',
           'frontend-tests (1)', 'frontend-tests (2)', 'frontend-tests (3)',
-          'Analyze (python)', 'Analyze (javascript-typescript)')
+          'Analyze (python)', 'Analyze (javascript-typescript)', 'Full release E2E result')
 GITHUB_ACTIONS_APP = 15368
 SHA = re.compile(r'[0-9a-f]{40}')
 TAG = re.compile(rf'v({VERSION})-hotfix\.([1-9][0-9]*)')

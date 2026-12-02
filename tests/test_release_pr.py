@@ -347,7 +347,9 @@ class HotfixPublicationTests(unittest.TestCase):
             self.assertEqual(self.hotfix.validate(self.plan), (self.plan['tag'], self.head))
             pr, rules = required.call_args.args
             self.assertEqual(pr['head']['sha'], self.head)
-            self.assertIn('security-review-completion', [rule['context'] for rule in rules])
+            contexts = [rule['context'] for rule in rules]
+            self.assertIn('security-review-completion', contexts)
+            self.assertIn('Full release E2E result', contexts)
             self.assertTrue(all(rule['app_id'] == 15368 for rule in rules))
             self.assertEqual(required.call_args.kwargs['passing_conclusions'], {'success'})
             self.pr['head']['sha'] = 'f' * 40
