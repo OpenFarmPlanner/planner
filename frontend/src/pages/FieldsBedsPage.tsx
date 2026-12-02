@@ -522,13 +522,17 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
   useTopbarTitleActions(setTopbarTitleActions, viewModeActions);
   const locationLabel = t('fields:graphical.locationSelector');
   const hasLocationChoice = graphicalLocations.length > 1;
-  const showGraphicNavigation = hasLocationChoice || Boolean(cropDateControl);
-  const graphicToolbar = selectedLocation && !graphicFullscreen && (showGraphicNavigation || activeProjectMembership) && (
+  const workspaceDate = graphicEditing ? null : cropDateControl;
+  const showAreaActions = Boolean(activeProjectMembership);
+  const graphicToolbar = selectedLocation && !graphicFullscreen
+    && (hasLocationChoice || workspaceDate || activeProjectMembership) && (
     <Stack direction="row" role="toolbar" aria-label={t('fields:representation.graphical')}
       data-testid="graphical-workspace-controls"
-      sx={{ alignItems: 'center', gap: { xs: 0.75, sm: 1.25 }, minHeight: 44, minWidth: 0, mb: 1,
+      sx={{ alignItems: 'center', gap: 0.75, minHeight: 44, minWidth: 0, mb: 1,
         containerType: 'inline-size', containerName: 'growing-areas-toolbar' }}>
-      {showGraphicNavigation && <Stack direction="row" sx={{ alignItems: 'center', gap: 0.75, minWidth: 0 }}>
+      {(hasLocationChoice || showAreaActions) && <Stack direction="row"
+        sx={{ alignItems: 'center', gap: 0.75, minWidth: 0,
+          '& .MuiButton-contained': { border: '1px solid transparent' } }}>
         {hasLocationChoice && (
           <TextField select label={locationLabel} value={selectedLocation.id}
             onChange={event => selectLocation(Number(event.target.value))}
@@ -539,7 +543,13 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
                 'aria-labelledby': undefined, 'aria-label': `${locationLabel} · ${selectedLocation.name}`,
               } : undefined,
             } }}
-            sx={{ width: { xs: 144, sm: 180, md: 200 }, minWidth: 0,
+            // Keep the compact selector the same size when the date or Plants is hidden.
+            sx={{ width: { xs: 'clamp(64px, calc(100cqw - 200px), 144px)', sm: 180, md: 200 }, minWidth: 0,
+              ...(compactGraphicToolbar && {
+                '@container growing-areas-toolbar (min-width: 22rem)': {
+                  width: { xs: 'clamp(64px, calc(100cqw - 254px), 144px)', sm: 180, md: 200 },
+                },
+              }),
               '& .MuiSelect-select.MuiSelect-select': { minHeight: 44, boxSizing: 'border-box', alignContent: 'center' },
             }}>
             {graphicalLocations.map(item => (
@@ -548,17 +558,8 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
             ))}
           </TextField>
         )}
-        {/* Leave the date slot in place while editing so Edit areas stays under the pointer. */}
-        {cropDateControl && <Box sx={{ width: compactGraphicToolbar ? 44 : 220, flexShrink: 0,
-          ...(compactGraphicToolbar && { '@container growing-areas-toolbar (min-width: 22rem)': { width: 98 } }),
-          '& > button': { width: '100%' }, '& > button > span': { overflow: 'hidden', textOverflow: 'ellipsis' } }}>
-          {!graphicEditing && <GraphicalCropDateControl {...cropDateControl} compact={compactGraphicToolbar} />}
-        </Box>}
-      </Stack>}
-      {activeProjectMembership && <>
-        <Stack direction="row" inert={cropDraftActive || undefined}
-          sx={{ alignItems: 'center', gap: 0.75, flexShrink: 0, visibility: cropDraftActive ? 'hidden' : 'visible',
-            '& .MuiButton-contained': { border: '1px solid transparent' } }}>
+        {showAreaActions && <Stack direction="row"
+          sx={{ alignItems: 'center', gap: 0.75, display: cropDraftActive ? 'none' : 'flex' }}>
           <ResponsiveToolbarAction
             label={t('fields:graphical.locationEditModeAction')}
             labelQuery={GRAPHIC_TOOLBAR_LABEL_QUERY}
@@ -572,8 +573,7 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
             aria-pressed={graphicEditing}
             onClick={toggleGraphicEditing}
           />
-          {activeSeason && selectedLocation.id !== undefined && <Box inert={graphicEditing || undefined}
-            sx={{ visibility: graphicEditing ? 'hidden' : 'inherit' }}>
+          {activeSeason && selectedLocation.id !== undefined && <Box sx={{ display: graphicEditing ? 'none' : 'flex' }}>
             <ResponsiveToolbarAction
               label={t('fields:individualPlants.addTitle')}
               visibleLabel={t('fields:graphical.cropLayout.addShort')}
@@ -588,12 +588,20 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
               }}
             />
           </Box>}
-        </Stack>
-        <Box sx={{ ml: 'auto', flexShrink: 0 }}>
-          <GraphicalSettingsControl key={selectedLocation.id} location={selectedLocation}
-            onSave={saveLocationPathSpacing} compact={false} />
-        </Box>
-      </>}
+        </Stack>}
+      </Stack>}
+      {(workspaceDate || activeProjectMembership) && <Stack direction="row"
+        sx={{ alignItems: 'center', ml: 'auto', gap: 0.75, flexShrink: 0 }}>
+        {workspaceDate && <Box sx={{
+          width: compactGraphicToolbar ? 44 : 'auto', maxWidth: 220,
+          ...(compactGraphicToolbar && { '@container growing-areas-toolbar (min-width: 22rem)': { width: 98 } }),
+          '& > button': { width: '100%' }, '& > button > span': { overflow: 'hidden', textOverflow: 'ellipsis' },
+        }}>
+          <GraphicalCropDateControl {...workspaceDate} compact={compactGraphicToolbar} />
+        </Box>}
+        {activeProjectMembership && <GraphicalSettingsControl key={selectedLocation.id} location={selectedLocation}
+          onSave={saveLocationPathSpacing} compact={false} />}
+      </Stack>}
     </Stack>
   );
 

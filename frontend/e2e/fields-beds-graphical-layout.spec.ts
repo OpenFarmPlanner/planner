@@ -709,13 +709,20 @@ test.describe('responsive canvas tools', () => {
     await expect(trigger).toHaveCount(0);
     await expect(directRotation).toBeVisible();
     await expect(zoom).toBeVisible();
+    const fullscreenSettings = page.getByRole('button', { name: 'Grafikeinstellungen', exact: true });
+    await expect.poll(async () => {
+      const [settingsBounds, toolsBounds] = await Promise.all([fullscreenSettings.boundingBox(), toolbar.boundingBox()]);
+      return Boolean(settingsBounds && toolsBounds && settingsBounds.x + settingsBounds.width <= toolsBounds.x);
+    }).toBe(true);
     await toolbar.getByRole('button', { name: 'Vollbild schließen' }).tap();
     await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(false);
 
     await page.setViewportSize({ width: 800, height: 375 });
-    await activateCanvasTool(page, 'Vollbild öffnen', 'touch');
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    await trigger.press('Enter');
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    await toolbar.getByRole('button', { name: 'Vollbild öffnen', exact: true }).tap();
     await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
-    await trigger.tap();
     await expect(directRotation).toBeVisible();
     expect(await toolbar.evaluate(element => document.fullscreenElement?.contains(element))).toBe(true);
     await expect(individualPlants).toHaveCount(0);
@@ -842,7 +849,7 @@ test.describe('location spacing in a touch-capable browser', () => {
         const [dateBox, editBox, settingsBox] = await Promise.all([date, editButton, spacingButton].map(control => control.boundingBox()));
         return dateBox && editBox && settingsBox && [dateBox, editBox, settingsBox].every(box =>
           box.width >= 44 && box.height >= 44 && Math.abs(box.y - dateBox.y) <= 1)
-          && editBox.x >= dateBox.x + dateBox.width - 1
+          && dateBox.x >= editBox.x + editBox.width - 1
           && settingsBox.x + settingsBox.width <= 375;
       }).toBe(true);
       await layers.tap();
@@ -1154,7 +1161,7 @@ test('keeps the shared header in one row and Graphic controls above the canvas',
     }).toBe(true);
     await expect.poll(async () => {
       const [row, drawing, ...controls] = await Promise.all([
-        toolbar, canvas, location, date, edit, plants, settings,
+        toolbar, canvas, location, edit, plants, date, settings,
       ].map(control => control.boundingBox()));
       return Boolean(row && drawing && row.y + row.height <= drawing.y + 1
         && controls.every((control, index) => {
@@ -1196,7 +1203,7 @@ test('keeps the shared header in one row and Graphic controls above the canvas',
         await expect(page.getByRole('tooltip')).toContainText('Verschiebe Flächen oder ändere ihre Abmessungen.');
         await edit.press('Enter');
       } else {
-        await toggleGraphicEdit(page);
+        await edit.press('Enter');
       }
       await expect(edit).toHaveAttribute('aria-pressed', 'true');
       await expect(edit).toHaveClass(/MuiButton-contained\b/);
@@ -1213,15 +1220,17 @@ test('keeps the shared header in one row and Graphic controls above the canvas',
         await expect(settings).toBeFocused();
       }
       await page.screenshot({ path: testInfo.outputPath(`workspace-edit-${viewport.width}.png`), animations: 'disabled' });
-      await toggleGraphicEdit(page);
+      await edit.press('Enter');
       await expect(edit).toHaveAttribute('aria-pressed', 'false');
       await expect(plants).toBeVisible();
+
     }
 
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.mouse.move(1, viewport.height - 1);
     await expect(page.getByRole('tooltip')).toHaveCount(0);
     await page.screenshot({ path: testInfo.outputPath(`workspace-${viewport.width}x${viewport.height}.png`), animations: 'disabled' });
-    await list.click();
+    await list.press('Enter');
     await expect(toolbar).toHaveCount(0);
     await expect(display).toHaveCount(0);
     await expect.poll(topbarPositions).toEqual(topbar);
@@ -1231,7 +1240,7 @@ test('keeps the shared header in one row and Graphic controls above the canvas',
       await page.keyboard.press('Escape');
     }
     if (viewport.width === 1024) await page.screenshot({ path: testInfo.outputPath(`list-${viewport.width}x${viewport.height}.png`), animations: 'disabled' });
-    await graphic.click();
+    await graphic.press('Enter');
     await expect(canvas).toHaveCount(1);
     await expect.poll(topbarPositions).toEqual(topbar);
     if ([1440, 320].includes(viewport.width)) {
@@ -1246,8 +1255,17 @@ test('keeps the shared header in one row and Graphic controls above the canvas',
   for (const width of [320, 1200, 768, 1440, 375]) {
     await page.setViewportSize({ width, height: 800 });
   }
+  const finalToolbar = graphicWorkspaceToolbar(page);
+  const survivingControls = [
+    finalToolbar.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }),
+    finalToolbar.getByRole('button', { name: 'Flächen bearbeiten', exact: true }),
+    finalToolbar.getByRole('button', { name: 'Grafikeinstellungen', exact: true }),
+  ];
+  const controlBounds = () => Promise.all(survivingControls.map(control => control.boundingBox()));
+  const initialBounds = await controlBounds();
   await selectGraphicDisplay(page, 'Aufgaben');
   await expect(page.getByRole('button', { name: /^Stichtag für Kulturen · / })).toHaveCount(0);
+  await expect.poll(controlBounds).toEqual(initialBounds);
   await selectGraphicDisplay(page, 'Kulturen & Aufgaben');
   await expect(page.getByRole('button', { name: /^Stichtag für Kulturen · / })).toBeVisible();
   await expect(contextHint).toHaveCount(0);
