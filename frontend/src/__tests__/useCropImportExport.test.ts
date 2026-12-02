@@ -270,6 +270,7 @@ describe('useCropImportExport', () => {
       spreadsheet.parse.mockResolvedValue({ entries: [row], rowNumbers: [4], skippedRows: 0, warnings: [] });
       api.importPreview.mockResolvedValue({ data: { results: [{
         index: 0, import_data: row, error: 'Invalid supplier list', error_code: 'invalid_supplier_names',
+        normalized_identity: { name: 'synthetic crop', variety: null },
       }] } });
       const view = setup();
 
