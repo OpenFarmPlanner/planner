@@ -1017,7 +1017,7 @@ test('moves the exact saved stem in Edit graphic and in Edit positions', async (
   expect((await shape(page, bedId))!.world).toEqual(bedBefore);
   expect((await shape(page, parcelId))!.world).toEqual(parcelBefore);
   await page.unroute('**/graphic-translation/');
-  await expect(page.getByTestId('graphical-stem-move-history').getByRole('button', { name: 'Rückgängig' })).toBeEnabled();
+  await expect(page.getByTestId('graphical-history-tools').getByRole('button', { name: 'Rückgängig' })).toBeEnabled();
   const undo = page.waitForResponse(item => item.request().method() === 'POST' && item.url().endsWith('/revert/'));
   await page.keyboard.press('Control+z');
   const undone = await undo;
@@ -1066,7 +1066,7 @@ test('moves the exact saved stem in Edit graphic and in Edit positions', async (
   await expectCanopyCentered(page, tree.id);
 });
 
-test('keeps a locked long bed from handing its drag to the parcel', async ({ page, request }) => {
+test('keeps a long-bed drag on the bed inside its parcel', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, 'graphic-exact-nested-bed', { loginAsAdmin: true });
   const { results: [location] } = await apiRequest<PaginatedResponse<{ id: number }>>(page, 'GET', '/locations/');
@@ -1078,33 +1078,11 @@ test('keeps a locked long bed from handing its drag to the parcel', async ({ pag
     field: field.id, name: 'Karotten 2', width_m: 0.9, length_m: 7,
   });
   const layoutPath = `/locations/${location.id}/layouts/`;
-  await apiRequest(page, 'PATCH', `/locations/${location.id}/position-locks/`, {
-    target: `bed:${bed.id}`, locked: true,
-  });
   await page.goto('/app/fields-beds');
   await page.getByRole('button', { name: 'Grafik', exact: true }).click();
   await toggleGraphicEdit(page);
   await activateCanvasTool(page, 'Alles einpassen');
   const marker = `bed-rect-${bed.id}`;
-  const interior = await canvasInteractionPoint(page, marker);
-  const layoutsBefore = await apiRequest(page, 'GET', layoutPath);
-  const fieldBefore = (await shape(page, `field-rect-${field.id}`))!.world;
-  await page.mouse.click(interior.x, interior.y);
-  await expect(page.getByTestId('graphical-area-dimensions').getByRole('img', { name: 'Position gesperrt' })).toBeVisible();
-  await page.mouse.move(interior.x, interior.y);
-  await page.mouse.down();
-  await page.mouse.move(interior.x + 50, interior.y + 35, { steps: 6 });
-  const preview = (await shape(page, `field-rect-${field.id}`))!.world;
-  await page.mouse.up();
-  expect(preview).toEqual(fieldBefore);
-  expect(await apiRequest(page, 'GET', layoutPath)).toEqual(layoutsBefore);
-
-  await apiRequest(page, 'PATCH', `/locations/${location.id}/position-locks/`, {
-    target: `bed:${bed.id}`, locked: false,
-  });
-  await page.reload();
-  await toggleGraphicEdit(page);
-  await activateCanvasTool(page, 'Alles einpassen');
   const before = await apiRequest<LocationLayoutsResponse>(page, 'GET', layoutPath);
   const storedField = (await shape(page, `field-rect-${field.id}`))!.world;
   const dragBed = async (selectFirst: boolean) => {
@@ -1227,9 +1205,9 @@ test('keeps canopy hits on their area and moves saved parcel and location stems 
   expect(saved).toMatchObject({ bed: bed.id, site: null, individual_positions: [{ id: tree.id }] });
   expect(await apiRequest(page, 'GET', `/planting-plans/${fieldPlan.id}/`)).toEqual(confirmedBare);
   expect(await apiRequest(page, 'GET', layoutPath)).toEqual(layouts);
-  await expect(page.getByTestId('graphical-stem-move-history').getByRole('button', { name: 'Rückgängig' })).toBeEnabled();
+  await expect(page.getByTestId('graphical-history-tools').getByRole('button', { name: 'Rückgängig' })).toBeEnabled();
   const undo = page.waitForResponse(item => item.request().method() === 'POST' && item.url().endsWith('/revert/'));
-  await page.getByTestId('graphical-stem-move-history').getByRole('button', { name: 'Rückgängig' }).click();
+  await page.getByTestId('graphical-history-tools').getByRole('button', { name: 'Rückgängig' }).click();
   expect((await undo).ok()).toBe(true);
   await page.reload();
   await activateCanvasTool(page, 'Alles einpassen');
@@ -1308,18 +1286,16 @@ test.describe('individual plants on a phone', () => {
     const panel = individualPlantsPanel(page);
     const banner = page.getByRole('banner');
     const addLocation = banner.getByRole('button', { name: /^Standort hinzufügen/ });
-    await expect(addLocation).toBeVisible();
-    const headerGeometry = async () => {
-      const [header, add] = await Promise.all([banner.boundingBox(), addLocation.boundingBox()]);
-      return header && add && { headerHeight: header.height, add: { ...add, y: add.y - header.y } };
-    };
+    await expect(addLocation).toHaveCount(0);
+    const headerHeight = async () => (await banner.boundingBox())?.height;
     const editPositions = page.getByTestId('graphical-object-preview').getByRole('button', { name: 'Positionen bearbeiten' });
     await editPositions.scrollIntoViewIfNeeded();
-    const browseGeometry = await headerGeometry();
+    const browseHeaderHeight = await headerHeight();
     await editPositions.tap();
     await expect(panel).toHaveAccessibleName('Positionen bearbeiten');
     await expect(graphicWorkspaceToolbar(page).getByRole('button', { name: 'Flächen bearbeiten', exact: true })).toHaveCount(0);
-    await expect.poll(headerGeometry).toEqual(browseGeometry);
+    await expect(addLocation).toHaveCount(0);
+    await expect.poll(headerHeight).toEqual(browseHeaderHeight);
 
     await activateCanvasTool(page, 'Alles einpassen', 'touch');
     const touch = await page.context().newCDPSession(page);
@@ -1611,32 +1587,6 @@ test('commits several selected stems together on arrow key release in Edit posit
 
   await page.goto('/app/fields-beds');
   await page.getByRole('button', { name: 'Grafik', exact: true }).click();
-  const lockPath = `/locations/${site.id}/position-locks/`;
-  const firstTarget = page.locator(`[data-graphical-object-target="plant:${first.id}"]`);
-  const setLock = async (label: string) => {
-    await firstTarget.press('Shift+F10');
-    const saved = page.waitForResponse(item => item.url().endsWith(lockPath) && item.request().method() === 'PATCH');
-    await page.getByRole('menuitem', { name: label, exact: true }).click();
-    expect((await saved).ok()).toBe(true);
-  };
-  await setLock('Position sperren');
-  const locked = await openStemDraft(page, first.id);
-  await expect(locked.getByRole('img', { name: 'Position gesperrt' })).toBeVisible();
-  await page.keyboard.press('ArrowRight');
-  await expect(locked.getByRole('alert')).toContainText('Entsperre die Position');
-  expect((await individualPlans(page, site.id)).find(item => item.id === plan.id)?.individual_positions)
-    .toEqual(plan.individual_positions);
-  await locked.getByRole('button', { name: 'Pflanzen (3)', exact: true }).click();
-  await expect(locked.getByRole('button', { name: 'Position entfernen · Pflanze 1' })).toBeDisabled();
-  await expect(locked.getByRole('button', { name: 'Position entfernen · Pflanze 2' })).toBeEnabled();
-  await locked.getByRole('button', { name: 'Schließen', exact: true }).click();
-  await firstTarget.press('Shift+F10');
-  await page.getByRole('menuitem', { name: 'Pflanze entfernen', exact: true }).click();
-  const removal = page.getByRole('dialog', { name: 'Pflanze entfernen', exact: true });
-  await expect(removal.getByRole('alert')).toContainText('Entsperre die Position');
-  await expect(removal.getByRole('button', { name: 'Pflanze entfernen', exact: true })).toBeDisabled();
-  await removal.getByRole('button', { name: 'Abbrechen', exact: true }).click();
-  await setLock('Position entsperren');
   await activateCanvasTool(page, 'Alles einpassen');
   const firstMarker = await canvasInteractionPoint(page, `individual-stem-${first.id}`);
   await page.mouse.click(firstMarker.x, firstMarker.y);

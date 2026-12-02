@@ -1,6 +1,7 @@
 """Atomic project restoration with explicit absence and restorable checkpoints."""
 
 import json
+from collections.abc import Iterable
 from contextlib import closing
 from dataclasses import dataclass
 from datetime import datetime
@@ -23,7 +24,7 @@ from farm.models import (
     CropSupplierData,
     CropTaskTemplate,
     EntityRevision,
-    GraphicPositionLock,
+    GrowingAreaGeometryVersion,
     MediaFile,
     ParcelRotationGroup,
     ParcelRotationMember,
@@ -37,11 +38,12 @@ from farm.models import (
 )
 from farm.services.crop_inheritance import lock_crop_project
 from farm.services.crop_media import reconcile_media_orphans
-from farm.services.graphic_position_locks import prune_unplaced_position_locks
 from farm.services.growing_area_geometry import (
+    AREA_MODELS,
     GeometryHistoryConflict,
     reconcile_project_geometry,
     removable_with_area,
+    validate_project_geometry_target,
 )
 from farm.services.timing_windows import (
     TimingWindow,
@@ -107,6 +109,10 @@ class ProjectStateEncoder(DjangoJSONEncoder):
 
 class ProjectRestoreConflict(Exception):
     """The historical state cannot be reconstructed or applied without guessing."""
+
+
+class ProjectRestoreGeometryConflict(ProjectRestoreConflict):
+    """The selected state would rewrite protected dated area geometry."""
 
 
 class ProjectRestorePreviewChanged(ProjectRestoreConflict):
@@ -485,6 +491,11 @@ def _restricted_plans(project: Project, error: RestrictedError) -> list[models.M
         isinstance(item, PlantingPlan) and item.project_id == project.pk for item in restricted
     ):
         return restricted
+    if any(
+        isinstance(item, GrowingAreaGeometryVersion) and item.project_id == project.pk
+        for item in restricted
+    ):
+        raise ProjectRestoreGeometryConflict("protected dated geometry history") from error
     raise ProjectRestoreConflict("protected dependent data") from error
 
 
@@ -496,7 +507,7 @@ def _validate_delete(project: Project, instances: list[models.Model]) -> None:
         collector.collect(instances)
     except RestrictedError as exc:
         _validate_delete(project, _restricted_plans(project, exc))
-        return
+        # The collector has also populated the cascades from the original areas.
     except ProtectedError as exc:
         raise ProjectRestoreConflict("protected dependent data") from exc
     _validate_collected(project, collector)
@@ -509,9 +520,8 @@ def _validate_collected(project: Project, collector: Collector) -> None:
     for model, objects in collected:
         if model._meta.model_name == "croptimingwindow":
             continue
-        if model is GraphicPositionLock and _scoped_position_locks(objects, project.pk):
-            continue
-        if removable_with_area(model, objects, project.pk):
+        if model is GrowingAreaGeometryVersion:
+            _validate_geometry_removal(project, objects)
             continue
         if model not in _MODELS.values() or any(obj.project_id != project.pk for obj in objects):
             raise ProjectRestoreConflict("untracked dependent data")
@@ -523,12 +533,15 @@ def _validate_collected(project: Project, collector: Collector) -> None:
                 raise ProjectRestoreConflict("external dependent data")
 
 
-def _scoped_position_locks(objects, project_id: int) -> bool:
-    # Preferences follow deletions in the restored project and are kept
-    # outside the checkpoint's cultivation and geometry history.
-    if isinstance(objects, models.QuerySet):
-        return not objects.exclude(location__project_id=project_id).exists()
-    return all(lock.location.project_id == project_id for lock in objects)
+def _validate_geometry_removal(
+    project: Project, versions: Iterable[GrowingAreaGeometryVersion],
+) -> None:
+    collected = tuple(versions)
+    if removable_with_area(GrowingAreaGeometryVersion, collected, project.pk):
+        return
+    if all(version.project_id == project.pk for version in collected):
+        raise ProjectRestoreGeometryConflict("protected dated geometry history")
+    raise ProjectRestoreConflict("untracked dependent data")
 
 
 def _validated_target(
@@ -576,8 +589,7 @@ def apply_project_state(
     try:
         reconcile_project_geometry(project)
     except GeometryHistoryConflict as exc:
-        raise ProjectRestoreConflict("restore would rewrite dated geometry history") from exc
-    prune_unplaced_position_locks(project.pk)
+        raise ProjectRestoreGeometryConflict("protected dated geometry history") from exc
     reconcile_media_orphans(project.pk)
 
 
@@ -824,10 +836,17 @@ def preview_project_restore(project: Project, revision_id: int) -> dict:
             _validate_preview_removals_and_identities(project, current, target)
             _uploads_to_retain(state, current, max_checks=MAX_PREVIEW_STORAGE_CHECKS)
             effective = _effective_target(state, current, target)
+            area_rows = {
+                model: [model(**row) for row in effective[kind].values()]
+                for kind, model in AREA_MODELS.items()
+            }
+            validate_project_geometry_target(project, area_rows)
             return {
                 "token": restore_preview_token(project.pk, revision.pk, current, effective),
                 "impact": summarize_restore(current, effective),
             }
+    except GeometryHistoryConflict as exc:
+        raise ProjectRestoreGeometryConflict("protected dated geometry history") from exc
     except (ValueError, TypeError, KeyError, AttributeError) as exc:
         raise ProjectRestoreConflict("incompatible historical state") from exc
 

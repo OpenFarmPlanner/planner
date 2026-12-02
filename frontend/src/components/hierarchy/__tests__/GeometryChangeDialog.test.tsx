@@ -53,17 +53,18 @@ describe('GeometryChangeDialog', () => {
   });
 
   it('previews a physical change from the selected season and confirms it', async () => {
-    previewMock.mockResolvedValue({ data: preview() });
+    previewMock.mockResolvedValue({ data: preview({
+      warnings: [{ code: 'geometry_later_version_kept', effective_from: '2027-10-01' }],
+    }) });
     confirmMock.mockResolvedValue({ data: {} });
     const onDone = vi.fn();
     render(<GeometryChangeDialog request={request} onDone={onDone} />);
 
-    expect(await screen.findByText('Salat / Beet 42')).toBeInTheDocument();
+    await waitFor(() => expect(onDone).toHaveBeenCalledWith(true));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(previewMock).toHaveBeenCalledWith(expect.objectContaining({
       action: 'physical_change', season: 9, width_m: 1.5, parent_id: 3,
     }));
-    await userEvent.click(screen.getByRole('button', { name: 'Maße speichern' }));
-    await waitFor(() => expect(onDone).toHaveBeenCalledWith(true));
     expect(confirmMock).toHaveBeenCalledWith('signed', expect.any(String));
   });
 
@@ -86,9 +87,9 @@ describe('GeometryChangeDialog', () => {
     }) });
     confirmMock.mockResolvedValue({ data: {} });
     const onDone = vi.fn();
-    render(<GeometryChangeDialog request={{
+    render(<MemoryRouter><GeometryChangeDialog request={{
       ...request, version_effective_from: '2026-11-28', physical_change_available: true,
-    }} onDone={onDone} />);
+    }} onDone={onDone} /></MemoryRouter>);
 
     expect(await screen.findByText(/Der Anbau wurde bereits erfasst/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Maße speichern' })).toBeDisabled();
@@ -101,23 +102,51 @@ describe('GeometryChangeDialog', () => {
     expect(confirmMock).toHaveBeenCalledWith('signed-later', expect.any(String));
   });
 
-  it('switches to a correction of the recorded version', async () => {
-    previewMock.mockResolvedValue({ data: preview({ action: 'correction' }) });
-    render(<GeometryChangeDialog request={request} onDone={vi.fn()} />);
-    await screen.findByText('Salat / Beet 42');
-    await userEvent.click(screen.getByRole('radio', { name: /Maße korrigieren/ }));
-    await waitFor(() => expect(previewMock).toHaveBeenLastCalledWith(expect.objectContaining({
+  it('requires a separate confirmation for an explicit correction', async () => {
+    previewMock.mockResolvedValue({ data: preview({
+      action: 'correction', effective_from: '2025-10-01', interval_end: '2026-09-30',
+      target_version: { id: 7, revision: 1, effective_from: '2025-10-01', origin: 'new_area' },
+    }) });
+    confirmMock.mockResolvedValue({ data: {} });
+    const onDone = vi.fn();
+    render(<GeometryChangeDialog request={{ ...request, measurement_action: 'correction' }} onDone={onDone} />);
+    expect(await screen.findByText(/ändern sich rückwirkend/)).toBeInTheDocument();
+    expect(previewMock).toHaveBeenLastCalledWith(expect.objectContaining({
       action: 'correction', version_id: 7, revision: 1,
-    })));
+    }));
+    expect(confirmMock).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Maße speichern' }));
+    await waitFor(() => expect(onDone).toHaveBeenCalledWith(true));
   });
 
-  it('offers only a correction when the season starts before the recorded version', async () => {
-    previewMock.mockResolvedValue({ data: preview({ action: 'correction' }) });
+  it('keeps the normal edit season-effective if the chronology requires attention', async () => {
+    previewMock.mockRejectedValue(new AxiosError('Conflict', '409', undefined, undefined, {
+      status: 409, statusText: 'Conflict', headers: {}, config: { headers: new AxiosHeaders() },
+      data: { code: 'geometry_not_recorded_at_date' },
+    }));
     render(<GeometryChangeDialog request={{ ...request, season_start: '2025-01-01' }} onDone={vi.fn()} />);
-    await screen.findByText('Salat / Beet 42');
-    expect(screen.getByRole('radio', { name: /Physische Änderung/ })).toBeDisabled();
-    expect(previewMock).toHaveBeenCalledWith(expect.objectContaining({ action: 'correction' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Zum Beginn dieser Saison fehlen Maße.');
+    expect(previewMock).toHaveBeenCalledWith(expect.objectContaining({ action: 'physical_change', season: 9 }));
+    expect(confirmMock).not.toHaveBeenCalled();
   });
+
+  it('rechecks a stale automatic preview without silently confirming the replacement', async () => {
+    previewMock.mockResolvedValueOnce({ data: preview() }).mockResolvedValueOnce({ data: preview({ token: 'fresh' }) });
+    confirmMock.mockRejectedValueOnce(new AxiosError('Conflict', '409', undefined, undefined, {
+      status: 409, statusText: 'Conflict', headers: {}, config: { headers: new AxiosHeaders() },
+      data: { code: 'geometry_preview_stale' },
+    })).mockResolvedValueOnce({ data: {} });
+    const onDone = vi.fn();
+    render(<GeometryChangeDialog request={request} onDone={onDone} />);
+    const save = await screen.findByRole('button', { name: 'Maße speichern' });
+    await waitFor(() => expect(save).toBeEnabled());
+    expect(confirmMock).toHaveBeenCalledTimes(1);
+    expect(onDone).not.toHaveBeenCalled();
+    await userEvent.click(save);
+    await waitFor(() => expect(onDone).toHaveBeenCalledWith(true));
+    expect(confirmMock).toHaveBeenLastCalledWith('fresh', expect.any(String));
+  });
+
 });
 
 describe('geometryChangeBridge', () => {

@@ -23,10 +23,6 @@ from farm.services.bed_capacity import (
     crop_layout_capacity_issue,
     lock_crop_layout_project,
 )
-from farm.services.graphic_position_locks import (
-    clear_crop_layout_lock_on_placement_change,
-    require_unlocked_crop_layout_edit,
-)
 from farm.services.plant_count import (
     compute_plan_plant_count,
     effective_in_row_spacing_m,
@@ -34,6 +30,7 @@ from farm.services.plant_count import (
 )
 from farm.services.plant_layouts import layout_bounds, layout_inside
 
+from .crop_layout_consequences import assess_crop_layout, layout_allocation_snapshot
 from .position_history import current_position_revision, position_fingerprint
 
 SPACING_FIELDS = ('in_row_spacing_m', 'row_spacing_m')
@@ -92,7 +89,6 @@ def commit_crop_layout(view, before: PlantingPlan, proposed: PlantingPlan, field
     )
     proposed.updated_by = view.request.user
     proposed.save(update_fields=[*fields, 'updated_by', 'updated_at'])
-    clear_crop_layout_lock_on_placement_change(proposed, before.layout)
     view.record_revision(
         proposed, EntityRevision.ACTION_UPDATED, previous_snapshot=previous, batch_operation=batch,
     )
@@ -133,6 +129,10 @@ def _restore_layout_values(project, plan, before, basis):
     ):
         raise CropLayoutUndoConflict()
 
+    if assess_crop_layout(
+        plan, restored, layout_allocation_snapshot(plan), layout_allocation_snapshot(restored),
+    ).conflict:
+        raise CropLayoutUndoConflict()
     return restored, fields
 
 
@@ -163,7 +163,6 @@ def undo_crop_layout(
     )
     if not matches:
         raise CropLayoutUndoConflict()
-    require_unlocked_crop_layout_edit(plan, before)
     restored, fields = _restore_layout_values(project, plan, before, batch.context.get('_basis'))
 
     ensure_project_checkpoint(project)
@@ -189,7 +188,6 @@ def undo_crop_layout(
         restored.updated_by = user
         fields.append('updated_by')
     restored.save(update_fields=[*fields, 'updated_at'])
-    clear_crop_layout_lock_on_placement_change(restored, plan.layout)
     snapshot = _serialize_instance(restored)
     record_entity_revision(
         project=project, entity_type='planting_plan', object_id=plan.pk,

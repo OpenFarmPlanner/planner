@@ -19,6 +19,9 @@ const shapes = (page: Page, prefix: string) => page.evaluate(start => {
       urgency: node.getAttr('data-task-urgency'), fill: node.getAttr('fill'), ...node.getClientRect() }));
 }, prefix);
 
+const offsetFields = (toolbar: import('@playwright/test').Locator) =>
+  toolbar.getByRole('textbox', { name: /Abstand (längs|quer)/ });
+
 async function openPlacedLayoutGroup(page: Page, request: Parameters<typeof loginWithDeterministicProject>[1], scenario: string) {
   await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true });
   const year = new Date().getFullYear();
@@ -112,6 +115,7 @@ test('moves two layouts with one checked keyboard or mouse write and exact Undo 
   await page.keyboard.press(arrow);
   expect(await getGeometry()).toEqual(before);
   await page.evaluate(() => document.getElementById('layout-move-check-input')?.remove());
+  await toolbar.getByRole('button', { name: 'Auswahl aufheben' }).focus();
   await page.keyboard.down(arrow);
   await expect.poll(getGeometry).not.toEqual(before);
   await page.keyboard.press('Escape');
@@ -307,6 +311,7 @@ test('places the exact existing area and numeric row plans from details and bed 
   await detailsLink.click();
   const editor = page.getByTestId('graphical-crop-layout');
   await expect(editor).toBeVisible();
+  await expect(offsetFields(editor)).toHaveCount(0);
   await expectGraphicDisplayMode(page, 'Pflanzdetails');
   await expect(editor.getByRole('textbox', { name: 'Länge (m)' })).toHaveValue('1,25');
   await expect.poll(async () => (await shapes(page, `crop-layout-region-${areaPlan.id}`)).length).toBe(1);
@@ -332,6 +337,7 @@ test('places the exact existing area and numeric row plans from details and bed 
   await page.locator(`[data-graphical-object-target="bed:${bed.id}"]`).press('Enter');
   await page.getByTestId('graphical-object-preview').getByRole('button', { name: 'Grafisch platzieren', exact: true }).click();
   await expect(editor).toBeVisible();
+  await expect(offsetFields(editor)).toHaveCount(0);
   await editor.getByRole('button', { name: 'Speichern' }).click();
   const confirmation = page.getByRole('dialog', { name: 'Geänderte Anbauwerte bestätigen' });
   await expect(confirmation).toBeVisible();
@@ -401,6 +407,183 @@ test('draws a generated row layout at its spacing in Planting details', async ({
   await whileTasksRefresh(page, async () => {
     expect((await shapes(page, `crop-layout-region-${plan.id}`))[0]?.urgency).toBe('overdue');
   });
+});
+
+function proceduralPoints(page: Page, planId: number) {
+  return page.evaluate(id => {
+    const stage = (window as unknown as { Konva: { stages: import('konva').default.Stage[] } }).Konva.stages
+      .find(item => item.container().isConnected);
+    const shape = stage?.find<import('konva').default.Shape>('Shape')
+      .find(item => item.getAttr('data-testid') === `crop-layout-points-${id}`);
+    if (!shape) return null;
+    const points: { x: number; y: number }[] = [];
+    const transform = shape.getAbsoluteTransform();
+    // Read the same drawing commands the non-listening shape emits to the canvas.
+    const context = {
+      beginPath() {}, moveTo() {}, fillShape() {},
+      arc(x: number, y: number) { points.push(transform.point({ x, y })); },
+    };
+    shape.sceneFunc()(context as unknown as import('konva').default.Context, shape);
+    return { points, listening: shape.listening() };
+  }, planId);
+}
+
+test('zooms between footprint, row lines and visible planned plant centres', async ({ page, request }, info) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphic-planned-row-centres', { loginAsAdmin: true });
+  const year = new Date().getFullYear();
+  const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+    start_date: `${year}-01-01`, end_date: `${year}-12-31`,
+  });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', {
+    name: 'Punktgarten', length_m: 120, width_m: 60,
+  });
+  const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    name: 'Punktparzelle', location: location.id, length_m: 42, width_m: 8,
+  });
+  const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+    name: 'Punktbeet', field: field.id, length_m: 24, width_m: 1.4,
+  });
+  await apiRequest(page, 'PUT', `/locations/${location.id}/layouts/`, {
+    location_boundary: { x: 0, y: 0 },
+    field_layouts: [{ field: field.id, x: 450, y: 700 }],
+    bed_layouts: [],
+  });
+  const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+    name: 'Punktmöhre', cultivation_type: 'direct_sowing', growth_duration_days: 300,
+    row_spacing_m: 0.25, distance_within_row_m: 0.04,
+  });
+  const planPath = '/planting-plans/';
+  const plan = await apiRequest<{ id: number; plants_count: number }>(page, 'POST', planPath, {
+    season: season.id, bed: bed.id, crop: crop.id, planting_date: `${year}-01-02`, cultivation_type: 'direct_sowing',
+    layout: { kind: 'rows', x_m: 0.1, y_m: 1, width_m: 0.75, length_m: 20 },
+  });
+  expect(plan.plants_count).toBe(1500);
+  const readPlan = () => apiRequest<{ layout: unknown; plants_count: number; individual_positions: unknown[] }>(
+    page, 'GET', `${planPath}${plan.id}/`,
+  );
+  const initial = await readPlan();
+  await page.clock.setFixedTime(new Date(year, 3, 1, 12));
+  await page.goto('/app/fields-beds');
+  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
+  await page.getByRole('option', { name: 'Punktgarten', exact: true }).click();
+  await selectGraphicDisplay(page, 'Pflanzdetails');
+  await page.keyboard.press('Escape');
+  const regionId = `crop-layout-region-${plan.id}`;
+  const lines = () => shapes(page, `crop-layout-row-${plan.id}`);
+  const points = () => proceduralPoints(page, plan.id);
+  const canvas = page.locator('.konvajs-content');
+  const level = async () => await points() ? 'points' : (await lines()).length ? 'lines' : 'footprint';
+  const scale = () => page.evaluate(() => (window as unknown as { Konva: { stages: import('konva').default.Stage[] } })
+    .Konva.stages.find(stage => stage.container().isConnected)!.scaleX());
+  const writes: string[] = [];
+  page.on('request', item => {
+    if (item.method() !== 'GET' && item.url().includes(planPath)) writes.push(item.method());
+  });
+
+  await expect.poll(async () => (await shapes(page, regionId)).length).toBe(1);
+  expect(await level()).toBe('footprint');
+  const centre = await canvasInteractionPoint(page, regionId);
+  await page.mouse.move(centre.x, centre.y);
+  const zoomTo = async (target: string, delta: number) => {
+    for (let step = 0; step < 32 && await level() !== target; step += 1) {
+      const currentScale = await scale();
+      if (delta < 0) await page.mouse.wheel(0, delta);
+      else await activateCanvasTool(page, 'Herauszoomen');
+      await expect.poll(scale).not.toBe(currentScale);
+    }
+    expect(await level()).toBe(target);
+  };
+  await zoomTo('lines', -100);
+  expect(await lines()).toHaveLength(3);
+  await zoomTo('points', -100);
+  expect(await lines()).toHaveLength(0);
+  const drawing = (await points())!;
+  expect(drawing.listening).toBe(false);
+  expect(drawing.points.length).toBeGreaterThan(30);
+  expect(drawing.points.length).toBeLessThan(1500);
+  const orderedRows = [...new Set(drawing.points.map(point => point.y.toFixed(5)))].map(Number).sort((a, b) => a - b);
+  expect(orderedRows).toHaveLength(3);
+  const [region] = await shapes(page, regionId);
+  const pxPerMetre = (region.width - 1.5) / 20;
+  expect(orderedRows[1] - orderedRows[0]).toBeCloseTo(0.25 * pxPerMetre, 3);
+  const firstGap = Math.abs(drawing.points[1].x - drawing.points[0].x);
+  expect(firstGap).toBeCloseTo(0.04 * pxPerMetre, 3);
+
+  await page.keyboard.press('ArrowLeft');
+  await expect.poll(async () => (await points())?.points).not.toEqual(drawing.points);
+  const panned = (await points())!.points;
+  expect(Math.abs(panned[1].x - panned[0].x)).toBeCloseTo(firstGap, 5);
+  expect(panned.length).toBeLessThan(1500);
+  await page.screenshot({ path: info.outputPath('planned-centres-close.png'), animations: 'disabled' });
+  const box = (await canvas.boundingBox())!;
+  const point = panned.find(({ x, y }) => Math.abs(x - box.width / 2) < firstGap
+    && y > 45 && y < box.height - 65)!;
+  await page.mouse.click(box.x + point.x, box.y + point.y);
+  const inspector = page.getByRole('region', { name: 'Punktmöhre', exact: true });
+  await expect(inspector).toBeVisible();
+  await inspector.getByRole('button', { name: 'Pflanzmuster bearbeiten' }).click();
+  const toolbar = page.getByTestId('graphical-crop-layout');
+  await expect(toolbar.getByTestId('crop-layout-rows')).toContainText('1.500 Pflanzen');
+  const spacingButton = toolbar.getByRole('button', { name: 'Pflanzabstände', exact: true });
+  await spacingButton.click();
+  const spacing = page.getByRole('dialog', { name: 'Pflanzabstände', exact: true });
+  await spacing.getByRole('textbox', { name: 'Abstand in der Reihe (m)' }).fill('0,08');
+  await page.keyboard.press('Escape');
+  await expect(spacing).toBeHidden();
+  await expect(toolbar.getByTestId('crop-layout-rows')).toContainText('750 Pflanzen');
+  await expect.poll(async () => {
+    const [first, second] = (await points())?.points ?? [];
+    return first && second ? Math.abs(second.x - first.x) : 0;
+  }).toBeCloseTo(2 * firstGap, 4);
+  await toolbar.getByLabel('Reihenrichtung').selectOption('across_width');
+  await expect(toolbar.getByTestId('crop-layout-rows')).toContainText('720 Pflanzen');
+  await expect.poll(async () => {
+    const [first, second] = (await points())?.points ?? [];
+    return first && second ? Math.abs(second.y - first.y) : 0;
+  }).toBeCloseTo(2 * firstGap, 4);
+  await toolbar.getByRole('textbox', { name: 'Länge (m)' }).fill('10');
+  await expect(toolbar.getByTestId('crop-layout-rows')).toContainText('360 Pflanzen');
+  await spacingButton.click();
+  await spacing.getByRole('textbox', { name: 'Randabstand (m, optional)' }).fill('0,5');
+  await page.keyboard.press('Escape');
+  await expect.poll(points).toBeNull();
+  await toolbar.getByRole('button', { name: 'Abbrechen' }).click();
+  await expect(toolbar).toBeHidden();
+  expect(await readPlan()).toMatchObject({
+    layout: initial.layout, plants_count: 1500, individual_positions: initial.individual_positions,
+  });
+
+  for (const mode of ['Kulturen', 'Kulturen & Aufgaben', 'Aufgaben']) {
+    await selectGraphicDisplay(page, mode);
+    await expect.poll(level).toBe('footprint');
+    await page.keyboard.press('Escape');
+  }
+  await selectGraphicDisplay(page, 'Pflanzdetails');
+  await page.keyboard.press('Escape');
+  await expect.poll(level).toBe('points');
+  await activateCanvasTool(page, 'Ansicht um 90° nach rechts drehen');
+  await expect.poll(async () => {
+    const [first, second] = (await points())?.points ?? [];
+    return first && second ? Math.abs(second.y - first.y) : 0;
+  }).toBeCloseTo(firstGap, 4);
+  await activateCanvasTool(page, 'Ansicht um 90° nach links drehen');
+  await expect.poll(level).toBe('points');
+
+  await page.setViewportSize({ width: 375, height: 800 });
+  await activateCanvasTool(page, 'Vollbild öffnen');
+  await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
+  await expect.poll(level).toBe('points');
+  await page.screenshot({ path: info.outputPath('planned-centres-phone-fullscreen.png'), animations: 'disabled' });
+  await activateCanvasTool(page, 'Vollbild schließen');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await zoomTo('lines', 100);
+  await zoomTo('footprint', 100);
+  expect(writes).toEqual([]);
+  await page.reload();
+  await expectGraphicDisplayMode(page, 'Pflanzdetails');
+  expect(await readPlan()).toMatchObject({ layout: initial.layout, plants_count: 1500 });
 });
 
 test('asks which succession layout to inspect and deletes only the selected planting plan', async ({ page, request }) => {
@@ -601,11 +784,9 @@ test('previews a new crop footprint and its margins before creating a plan', asy
   await page.locator(`[data-graphical-object-target="field:${emptyParcel.id}"]`).press('Shift+F10');
   await page.getByRole('menu', { name: 'Freie Parzelle' }).getByRole('menuitem', { name: 'Pflanzen hinzufügen' }).click();
   await chooseCrop();
-  await dialog.getByRole('button', { name: 'Beet hinzufügen' }).click();
-  const bedDraft = page.getByTestId('graphical-area-draft');
-  await expect(bedDraft).toBeVisible();
-  await bedDraft.getByRole('button', { name: 'Abbrechen' }).click();
-  await expect(bedDraft).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: 'Beet hinzufügen' })).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+  await expect(dialog).toHaveCount(0);
 
   const openNewFootprint = async (rows: boolean) => {
     await bedTarget.press('Shift+F10');
@@ -617,6 +798,7 @@ test('previews a new crop footprint and its margins before creating a plan', asy
     await dialog.getByRole('checkbox', { name: 'Grafisch platzieren' }).check();
     await dialog.getByRole('button', { name: 'Weiter zum Platzieren' }).click();
     await expect(toolbar).toBeVisible();
+    await expect(offsetFields(toolbar)).toHaveCount(0);
     await expectGraphicDisplayMode(page, 'Pflanzdetails');
   };
   await activateCanvasTool(page, 'Vollbild öffnen');
@@ -631,7 +813,7 @@ test('previews a new crop footprint and its margins before creating a plan', asy
   await activateCanvasTool(page, 'Vollbild schließen');
 
   const banner = page.getByRole('banner');
-  const sharedControls = ['Liste', 'Grafik', /^Standort hinzufügen/].map(name => banner.getByRole('button', { name }));
+  const sharedControls = ['Liste', 'Grafik'].map(name => banner.getByRole('button', { name }));
   const sharedPositions = () => Promise.all([banner, ...sharedControls].map(control => control.boundingBox()));
   const graphicControls = page.getByTestId('graphical-workspace-controls');
   const editAreas = graphicControls.getByRole('button', { name: 'Flächen bearbeiten', exact: true });
@@ -644,9 +826,11 @@ test('previews a new crop footprint and its margins before creating a plan', asy
   await expect.poll(() => settings.boundingBox()).toEqual(settingsPosition);
 
   await expect.poll(async () => (await shapes(page, 'crop-layout-drag-proxy')).length).toBe(1);
-  const openSpacing = toolbar.getByRole('button', { name: 'Abstände' });
+  const openSpacing = toolbar.getByRole('button', { name: 'Pflanzabstände', exact: true });
   await openSpacing.click();
   const rowSpacing = page.getByRole('textbox', { name: 'Reihenabstand (m)' });
+  await expect(rowSpacing).toHaveValue('0,6');
+  await expect(page.getByRole('textbox', { name: 'Abstand in der Reihe (m)' })).toHaveValue('0,6');
   await rowSpacing.fill('0,5');
   await rowSpacing.press('Escape');
   await expect(toolbar.getByText('Die Abstände sind kleiner als für diese Kultur empfohlen.')).toBeVisible();
@@ -674,17 +858,32 @@ test('previews a new crop footprint and its margins before creating a plan', asy
   await expect(direction).toHaveValue('along_length');
   await width.fill('0,9');
   expect((await plans()).results).toEqual([]);
-  for (const viewport of [{ width: 375, height: 800 }, { width: 800, height: 375 }]) {
+  for (const viewport of [{ width: 320, height: 800 }, { width: 375, height: 800 }, { width: 800, height: 375 }]) {
     await page.setViewportSize(viewport);
+    await expect(openSpacing).toBeVisible();
+    await expect(offsetFields(toolbar)).toHaveCount(0);
+    expect(await toolbar.evaluate(element => element.scrollWidth)).toBeLessThanOrEqual(
+      await toolbar.evaluate(element => element.clientWidth) + 1,
+    );
     await expect.poll(async () => {
       const [footprint] = await shapes(page, 'crop-layout-drag-proxy');
       const canvas = await page.locator('.konvajs-content').boundingBox();
       return Boolean(footprint && canvas && footprint.x >= 0 && footprint.y >= 0 && footprint.height >= 24
         && footprint.x + footprint.width <= canvas.width && footprint.y + footprint.height <= canvas.height);
     }).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath(`new-footprint-row-${viewport.width}.png`), animations: 'disabled' });
   }
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.screenshot({ path: testInfo.outputPath('new-footprint-row-preview.png'), animations: 'disabled' });
+  await activateCanvasTool(page, 'Vollbild öffnen');
+  await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
+  await openSpacing.click();
+  const spacing = page.getByRole('dialog', { name: 'Pflanzabstände', exact: true });
+  await expect(spacing.getByRole('textbox', { name: 'Reihenabstand (m)' })).toHaveValue('0,6');
+  expect(await spacing.evaluate(element => document.fullscreenElement?.contains(element))).toBe(true);
+  await page.screenshot({ path: testInfo.outputPath('new-footprint-plant-spacing-fullscreen.png'), animations: 'disabled' });
+  await page.keyboard.press('Escape');
+  await activateCanvasTool(page, 'Vollbild schließen');
   const created = page.waitForResponse(response => new URL(response.url()).pathname === '/api/planting-plans/'
     && response.request().method() === 'POST');
   await toolbar.getByRole('button', { name: 'Speichern' }).click();
@@ -696,6 +895,77 @@ test('previews a new crop footprint and its margins before creating a plan', asy
   });
   await expectGraphicDisplayMode(page, 'Kulturen');
   expect((await plans()).results).toHaveLength(1);
+});
+
+test('reviews recorded work before correcting a layout from plan details', async ({ page, request }, info) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphic-layout-recorded-correction', { loginAsAdmin: true });
+  const year = new Date().getFullYear();
+  const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+    start_date: `${year}-01-01`, end_date: `${year}-12-31`,
+  });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: 'Korrekturhof' });
+  const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    name: 'Korrekturparzelle', location: location.id, length_m: 6, width_m: 4,
+  });
+  const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+    name: 'Korrekturbeet', field: field.id, length_m: 3, width_m: 1.2,
+  });
+  const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+    name: 'Korrekturmöhre', cultivation_type: 'direct_sowing', growth_duration_days: 100,
+    row_spacing_m: 0.25, distance_within_row_m: 0.05,
+  });
+  const day = `${year}-03-08`;
+  const plan = await apiRequest<{ id: number }>(page, 'POST', '/planting-plans/', {
+    season: season.id, bed: bed.id, crop: crop.id, planting_date: day, cultivation_type: 'direct_sowing',
+    layout: { kind: 'rows', x_m: 0, y_m: 0, width_m: 0.75, length_m: 2 },
+  });
+  const planPath = `/planting-plans/${plan.id}/`;
+  await apiRequest(page, 'PATCH', planPath, { actual_sowing_date: day });
+  const readPlan = () => apiRequest<{ plants_count: number; actual_sowing_date: string }>(page, 'GET', planPath);
+  await page.clock.setFixedTime(new Date(year, 3, 10, 12));
+  await page.goto(`/app/planting-plans/${plan.id}`);
+  await page.getByRole('link', { name: 'Pflanzmuster bearbeiten' }).click();
+  const toolbar = page.getByTestId('graphical-crop-layout');
+  const dialog = page.getByRole('dialog', { name: 'Anbauplan nachträglich ändern?' });
+  const width = toolbar.getByRole('textbox', { name: 'Breite (m)' });
+  const save = toolbar.getByRole('button', { name: 'Speichern', exact: true });
+  const confirm = dialog.getByRole('button', { name: 'Änderung übernehmen' });
+  await expect(width).toHaveValue('0,75');
+  await width.fill('1');
+  await save.click();
+  await expect(dialog.getByText(/Ist-Aussaattermin .*8\.3\./)).toBeVisible();
+  await expect(dialog.getByText(/120 → 160/)).toBeVisible();
+  await expect(dialog.getByText(/Saatgutbedarf und Ernteprognose/)).toBeVisible();
+  await page.screenshot({ path: info.outputPath('correction-desktop.png'), animations: 'disabled' });
+  await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+  expect(await readPlan()).toMatchObject({ plants_count: 120, actual_sowing_date: day });
+
+  await page.setViewportSize({ width: 375, height: 800 });
+  await activateCanvasTool(page, 'Vollbild öffnen');
+  await save.click();
+  await expect(dialog).toBeVisible();
+  expect(await dialog.evaluate(element => document.fullscreenElement?.contains(element))).toBe(true);
+  await apiRequest(page, 'POST', '/crop-losses/', {
+    planting_plan: plan.id, date: day, loss_type: 'partial', cause: 'frost', extent_unit: 'plants', extent_value: 125,
+  });
+  await confirm.click();
+  await expect(dialog.getByText(/Vorschau wurde aktualisiert/)).toBeVisible();
+  await expect(dialog.getByText(/125 Pflanzen/)).toBeVisible();
+  await page.screenshot({ path: info.outputPath('correction-phone-fullscreen.png'), animations: 'disabled' });
+  expect(await readPlan()).toMatchObject({ plants_count: 120, actual_sowing_date: day });
+  await confirm.click();
+  await expect(dialog).toBeHidden();
+  await expect(toolbar).toBeHidden();
+  expect(await readPlan()).toMatchObject({ plants_count: 160, actual_sowing_date: day });
+
+  await page.goto(`/app/planting-plans/${plan.id}`);
+  await page.getByRole('link', { name: 'Pflanzmuster bearbeiten' }).click();
+  await width.fill('0,5');
+  await save.click();
+  await expect(toolbar.getByRole('alert')).toContainText(/125 Pflanzen erfasst, neu geplant 80 Pflanzen/);
+  await expect(dialog).toHaveCount(0);
+  expect(await readPlan()).toMatchObject({ plants_count: 160, actual_sowing_date: day });
 });
 
 test('edits and removes a placed crop layout from its contextual toolbar', async ({ page, request }) => {
@@ -762,27 +1032,31 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   await expect(inspector.getByText('Pflanzen · 300')).toBeVisible();
   await expect(toolbar).toHaveCount(0);
   await expect.poll(async () => (await shapes(page, 'crop-layout-drag-proxy')).length).toBe(0);
-  const setLock = async (label: string) => {
-    await page.keyboard.press('Escape');
-    await clickRegion('right');
-    const saved = page.waitForResponse(item => item.url().endsWith(`/locations/${location.id}/position-locks/`)
-      && item.request().method() === 'PATCH');
-    await page.getByRole('menuitem', { name: label, exact: true }).click();
-    expect((await saved).ok()).toBe(true);
-    await clickRegion();
-  };
-  await setLock('Position sperren');
-  await expect(inspector.getByRole('img', { name: 'Position gesperrt' })).toBeVisible();
-  await expect(editLayout).toHaveCount(0);
-  await expect(inspector.getByText('Pflanzen · 300')).toBeVisible();
-  await setLock('Position entsperren');
+  const layoutSnapshot = () => apiRequest<{ layout: { x_m: string; y_m: string } }>(
+    page, 'GET', `/planting-plans/${plan.id}/`,
+  );
+  expect((await layoutSnapshot()).layout).toMatchObject({ x_m: '0.00', y_m: '0.00' });
+  await activateCanvasTool(page, 'Hineinzoomen');
+  const camera = () => page.evaluate(() => (window as unknown as { Konva: { stages: import('konva').default.Stage[] } })
+    .Konva.stages.find(stage => stage.container().isConnected)!.position());
+  const beforePan = await camera();
+  await page.keyboard.press('ArrowLeft');
+  await expect.poll(camera).not.toEqual(beforePan);
+  expect((await layoutSnapshot()).layout).toMatchObject({ x_m: '0.00', y_m: '0.00' });
+  await activateCanvasTool(page, 'Alles einpassen');
+  await clickRegion();
   await editLayout.click();
   await expect(toolbar.getByRole('textbox', { name: 'Länge (m)' })).toHaveValue('3');
+  await expect(offsetFields(toolbar)).toHaveCount(0);
   await expect(toolbar.getByRole('button', { name: 'Speichern' })).toBeDisabled();
-  await toolbar.getByRole('button', { name: 'Abstände' }).click();
-  const spacing = page.getByRole('dialog', { name: 'Abstände' });
+  await toolbar.getByRole('button', { name: 'Pflanzabstände', exact: true }).click();
+  const spacing = page.getByRole('dialog', { name: 'Pflanzabstände', exact: true });
   const betweenRows = spacing.getByRole('textbox', { name: 'Reihenabstand (m)' });
   await expect(betweenRows).toHaveValue('0,25');
+  await expect(spacing.getByRole('textbox', { name: 'Abstand in der Reihe (m)' })).toHaveValue('0,04');
+  await betweenRows.fill('0');
+  await expect(betweenRows).toHaveAttribute('aria-invalid', 'true');
+  await expect(toolbar.getByTestId('crop-layout-rows')).toHaveCount(0);
   await betweenRows.fill('0,4');
   await betweenRows.press('Escape');
   await expect(toolbar.getByTestId('crop-layout-rows')).toHaveText('3 Reihen à 3 m · 225 Pflanzen');
@@ -797,40 +1071,34 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   await page.keyboard.press('Alt+e');
   await expect(toolbar.getByRole('textbox', { name: 'Länge (m)' })).toHaveValue('1,5');
   await expect(saveButton).toBeEnabled();
-  // Dragging the edited layout along the bed moves it on a 1 cm grid, never out of the bed.
-  const centres = await page.evaluate(bedTestId => {
-    const stage = (window as unknown as { Konva: { stages: Array<{ container(): HTMLElement; find(selector: string): Array<{
-      getAttr(name: string): unknown; getClientRect(): { x: number; y: number; width: number; height: number };
-    }> }> } }).Konva.stages.find(item => item.container()?.isConnected)!;
-    const box = stage.container().getBoundingClientRect();
-    const centre = (testId: string) => {
-      const rect = stage.find('Rect').find(node => node.getAttr('data-testid') === testId)!.getClientRect();
-      return { x: box.x + rect.x + rect.width / 2, y: box.y + rect.y + rect.height / 2 };
-    };
-    return { proxy: centre('crop-layout-drag-proxy'), bed: centre(bedTestId) };
-  }, `bed-rect-${bed.id}`);
-  // Toward the bed's centre, which lies along its length from the layout at offset 0.
-  await page.mouse.move(centres.proxy.x, centres.proxy.y);
+  // Observe the draft on canvas. The drag remains one undo step while the
+  // changed length still needs a checked allocation save.
+  const proxyGeometry = async () => {
+    const [proxy] = await shapes(page, 'crop-layout-drag-proxy');
+    return proxy && { x: proxy.x, y: proxy.y };
+  };
+  const draftBeforeDrag = await proxyGeometry();
+  const proxy = await canvasInteractionPoint(page, 'crop-layout-drag-proxy');
+  const [bedShape] = await shapes(page, `bed-rect-${bed.id}`);
+  const canvas = (await page.locator('.konvajs-content').boundingBox())!;
+  await page.mouse.move(proxy.x, proxy.y);
   await page.mouse.down();
-  await page.mouse.move(centres.bed.x, centres.bed.y, { steps: 5 });
+  await page.mouse.move(canvas.x + bedShape.x + bedShape.width / 2,
+    canvas.y + bedShape.y + bedShape.height / 2, { steps: 5 });
   await page.mouse.up();
-  const offset = toolbar.getByRole('textbox', { name: 'Abstand längs (m)' });
-  await expect(offset).not.toHaveValue('0');
-  expect(Number((await offset.inputValue()).replace(',', '.'))).toBeGreaterThan(0.5);
-  // Whole centimetres, never floating-point noise.
-  await expect(offset).toHaveValue(/^\d+(,\d{1,2})?$/);
+  await expect.poll(proxyGeometry).not.toEqual(draftBeforeDrag);
+  const draftAfterDrag = await proxyGeometry();
   await expect(toolbar).toBeVisible();
-  // The whole drag is one undo step; the typed length before it is the next (#1780).
-  const dragged = await offset.inputValue();
   await toolbar.getByRole('button', { name: 'Rückgängig' }).click();
-  await expect(offset).toHaveValue('0');
-  await expect(toolbar.getByRole('textbox', { name: 'Länge (m)' })).toHaveValue('1,5');
+  await expect.poll(proxyGeometry).toEqual(draftBeforeDrag);
+  const length = toolbar.getByRole('textbox', { name: 'Länge (m)' });
+  await expect(length).toHaveValue('1,5');
   await toolbar.getByRole('button', { name: 'Wiederholen' }).click();
-  await expect(offset).toHaveValue(dragged);
-  await toolbar.getByRole('textbox', { name: 'Abstand längs (m)' }).fill('2');
+  await expect.poll(proxyGeometry).toEqual(draftAfterDrag);
+  await length.fill('3');
   await expect(toolbar.getByText('Die Anordnung muss im Beet liegen.')).toBeVisible();
   await expect(toolbar.getByRole('button', { name: 'Speichern' })).toBeDisabled();
-  await toolbar.getByRole('textbox', { name: 'Abstand längs (m)' }).fill('1');
+  await length.fill('1,5');
   await toolbar.getByRole('button', { name: 'Speichern' }).click();
   const allocation = page.getByRole('dialog', { name: 'Geänderte Anbauwerte bestätigen' });
   await allocation.getByRole('button', { name: 'Speichern' }).click();
@@ -839,38 +1107,25 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   const saved = await apiRequest<{ plants_count: number; layout: { y_m: string; length_m: string } }>(
     page, 'GET', `/planting-plans/${plan.id}/`,
   );
-  expect([saved.plants_count, Number(saved.layout.y_m), Number(saved.layout.length_m)]).toEqual([148, 1, 1.5]);
+  expect([saved.plants_count, Number(saved.layout.length_m)]).toEqual([148, 1.5]);
+  const savedOffset = Number(saved.layout.y_m);
+  expect(savedOffset).toBeGreaterThan(0.5);
+  expect(savedOffset).toBeLessThanOrEqual(1.5);
+  expect(Number(saved.layout.y_m).toFixed(2)).toBe(saved.layout.y_m);
 
   await openEdit();
   await expect(toolbar.getByRole('textbox', { name: 'Länge (m)' })).toHaveValue('1,5');
   const path = `/planting-plans/${plan.id}/layout-placement/`;
   const isCommit = (response: import('@playwright/test').Response) => response.url().endsWith(path)
     && response.request().method() === 'POST' && response.request().postDataJSON().confirmed_allocation !== undefined;
-  const lengthInEdit = toolbar.getByRole('textbox', { name: 'Länge (m)' });
-  await lengthInEdit.fill('1,25');
-  await saveButton.click();
-  await expect(allocation).toBeVisible();
-  await apiRequest(page, 'PATCH', `/locations/${location.id}/position-locks/`, {
-    target: `layout:${plan.id}`, locked: true,
-  });
-  const stale = page.waitForResponse(isCommit);
-  await allocation.getByRole('button', { name: 'Speichern' }).click();
-  expect((await stale).status()).toBe(409);
-  await expect(allocation).toBeHidden();
-  await expect(lengthInEdit).toBeDisabled();
-  await expect(toolbar.getByRole('img', { name: 'Position gesperrt' })).toBeVisible();
-  await expect(toolbar.getByRole('alert')).toContainText('Entsperre die Position');
-  await toolbar.getByRole('button', { name: 'Abbrechen' }).click();
-  await setLock('Position entsperren');
-  await editLayout.click();
-
   const storedOffset = async () => Number((await apiRequest<typeof saved>(page, 'GET', `/planting-plans/${plan.id}/`)).layout.y_m);
+  const beforeDrop = await proxyGeometry();
   const start = await canvasInteractionPoint(page, 'crop-layout-drag-proxy');
   await page.mouse.move(start.x, start.y);
   await page.mouse.down();
   await page.mouse.move(start.x + 25, start.y, { steps: 6 });
-  await expect(offset).not.toHaveValue('1');
-  expect(await storedOffset()).toBe(1);
+  await expect.poll(proxyGeometry).not.toEqual(beforeDrop);
+  expect(await storedOffset()).toBe(savedOffset);
   const drop = page.waitForResponse(isCommit);
   await page.mouse.up();
   const dropped = await drop;
@@ -879,31 +1134,15 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   expect(moved.plants_count).toBe(148);
   expect(Number(moved.layout.length_m)).toBe(1.5);
   const movedOffset = Number(moved.layout.y_m);
-  expect(movedOffset).not.toBe(1);
+  expect(movedOffset).not.toBe(savedOffset);
   await expect(saveButton).toBeDisabled();
   await expect(toolbar.getByRole('button', { name: 'Rückgängig' })).toBeEnabled();
-  await apiRequest(page, 'PATCH', `/locations/${location.id}/position-locks/`, {
-    target: `layout:${plan.id}`, locked: true,
-  });
-  const deniedUndo = page.waitForResponse(item =>
-    item.request().method() === 'POST' && /\/history\/batch\/\d+\/revert\/$/.test(item.url()));
-  await page.keyboard.press('ControlOrMeta+Z');
-  expect((await deniedUndo).status()).toBe(409);
-  await expect(page.getByRole('alert').filter({ hasText: 'Entsperre die Position' })).toBeVisible();
-  await expect(toolbar.getByRole('img', { name: 'Position gesperrt' })).toBeVisible();
-  await expect(toolbar.getByRole('button', { name: 'Rückgängig' })).toBeEnabled();
-  expect(await storedOffset()).toBe(movedOffset);
-  await toolbar.getByRole('button', { name: 'Abbrechen' }).click();
-  await setLock('Position entsperren');
-  await editLayout.click();
-
   await toolbar.getByRole('button', { name: 'Rückgängig' }).click();
-  await expect(offset).toHaveValue('1');
-  expect(await storedOffset()).toBe(1);
+  await expect.poll(storedOffset).toBe(savedOffset);
   await toolbar.getByRole('button', { name: 'Wiederholen' }).click();
   await expect.poll(storedOffset).toBe(movedOffset);
   await toolbar.getByRole('button', { name: 'Rückgängig' }).click();
-  await expect(offset).toHaveValue('1');
+  await expect.poll(storedOffset).toBe(savedOffset);
   // Editing physical areas is unavailable while a crop draft is open.
   await expect(page.getByRole('button', { name: 'Flächen bearbeiten', exact: true })).toHaveCount(0);
   await toolbar.getByRole('button', { name: 'Abbrechen' }).click();
@@ -933,7 +1172,6 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
     page, 'GET', `/planting-plans/${plan.id}/`,
   );
   expect(rotated).toMatchObject({ plants_count: 180, layout: { direction: 'across_width' } });
-  await setLock('Position sperren');
   await page.keyboard.press('Escape');
 
   const removeName = 'Grafische Platzierung entfernen';
@@ -973,10 +1211,6 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   );
   expect(removed.plants_count).toBe(180);
   expect(removed.layout ?? {}).toEqual({});
-  const { position_locks: locks } = await apiRequest<{ position_locks: string[] }>(
-    page, 'GET', `/locations/${location.id}/layouts/`,
-  );
-  expect(locks).toEqual([]);
   await toast.getByRole('button', { name: 'Rückgängig', exact: true }).click();
   await expect.poll(async () => (await shapes(page, `crop-layout-region-${plan.id}`)).length).toBe(1);
   await clickRegion();

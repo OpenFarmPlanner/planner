@@ -30,14 +30,6 @@
     "graphical": "Grafisch"
   },
   "graphical": {
-    "positionLock": {
-      "lock": "Positie vergrendelen",
-      "unlock": "Positie ontgrendelen",
-      "locked": "Positie vergrendeld",
-      "blocked": "Ontgrendel de positie om deze te wijzigen.",
-      "descendantsBlocked": "Ontgrendel de posities in dit teeltgebied voordat je het naar een andere locatie verplaatst.",
-      "saveFailed": "De positievergrendeling kon niet worden opgeslagen."
-    },
     "display": {
       "title": "Grafiekweergave",
       "layers": "Lagen",
@@ -73,7 +65,7 @@
         "overlap": "Overlappende oppervlakken",
         "shortGap": "Onvoldoende ruimte voor paden"
       },
-      "legendLayoutDetail": "Geplaatst teeltoppervlak. Zoom in om de rijen te zien.",
+      "legendLayoutDetail": "Geplaatste teeltoppervlakte. Zoom in voor de geplande rijen en plantpunten.",
       "legendLayoutRange": "Gewasvlakken op verschillende momenten in deze periode.",
       "legendLayoutTasks": "Geplaatst teeltoppervlak met de urgentie van de taken.",
       "legendLayoutCrop": "Geplaatst teeltoppervlak in de kleur van het gewas.",
@@ -173,7 +165,7 @@
     "viewModeDescription": "Navigeer, zoom en bekijk details. Teeltoppervlakken kunnen alleen in de bewerkmodus worden verplaatst of bewerkt.",
     "editModeDescription": "Verplaats oppervlakten of pas hun afmetingen aan.",
     "editModeBanner": "Oppervlaktebewerking actief",
-    "locationEditModeHelp": "Verplaats oppervlakten of pas hun afmetingen aan.",
+    "locationEditModeHelp": "Bewerk hier teeltoppervlakken. Delete controleert of de selectie kan worden verwijderd.",
     "editModeShortcut": "Sneltoets: Alt+E",
     "locationEditModeAction": "Oppervlakten bewerken",
     "locationEditModeExit": "Stoppen met oppervlakten bewerken",
@@ -189,10 +181,6 @@
       "measuredOnly": "Alleen met maten",
       "approximate": "Schematische weergave"
     },
-    "panUp": "Omhoog schuiven",
-    "panDown": "Omlaag schuiven",
-    "panLeft": "Naar links schuiven",
-    "panRight": "Naar rechts schuiven",
     "rotateLeft": "Weergave 90° naar links draaien",
     "rotateRight": "Weergave 90° naar rechts draaien",
     "fitToView": "Alles in beeld",
@@ -221,6 +209,20 @@
       "clear": "Selectie wissen",
       "start": "Meerdere selecteren"
     },
+    "navigation": {
+      "rotateLeftShortcut": "Shift+R"
+    },
+    "position": {
+      "title": "Positie bewerken",
+      "parcelOrigin": "Vanaf de linkerbovenhoek van het perceel in de ongedraaide weergave.",
+      "locationOrigin": "Vanaf de linkerbovenhoek van de locatie in de ongedraaide weergave.",
+      "invalid": "Voer twee getallen met maximaal twee decimalen in.",
+      "reload": "Huidige positie laden",
+      "unavailable": "Deze positie kan nu niet worden bewerkt.",
+      "apply": "Toepassen",
+      "x": "X (m)",
+      "y": "Y (m)"
+    },
     "moveSelection": {
       "layouts": {
         "label": "Plantpatronen verplaatsen",
@@ -236,9 +238,6 @@
       "title_one": "{{count}} bed verplaatsen",
       "title_other": "{{count}} bedden verplaatsen",
       "hint": "Tik of Shift-klik op meer vlakken. Sleep of gebruik de pijltoetsen om ze allemaal te verplaatsen (10 cm, met Shift 1 m).",
-      "chooseDestination": "Bestemming kiezen",
-      "destinationTitle": "Bestemming voor ‘{{name}}’",
-      "destinationHint": "Tik of klik waar het middelpunt van dit teeltoppervlak moet komen.",
       "saveError": "De posities konden niet worden opgeslagen.",
       "clear": "Selectie wissen",
       "overlap": "Deze positie overlapt met een aangrenzend teeltgebied.",
@@ -274,11 +273,10 @@
       "size": "{{length}} × {{width}} m ({{area}} m²)"
     },
     "dimensions": {
-      "title": "Maten van ‘{{name}}’",
       "saved": "Maten van ‘{{name}}’ opgeslagen.",
+      "title": "Maten van ‘{{name}}’",
       "notMeasured": "Nog geen maten vastgelegd. Voer lengte en breedte in.",
       "locationNotMeasured": "Nog geen maten vastgelegd. Met lengte en breedte krijgt de locatie een grens in de grafiek.",
-      "anchor": "De positie blijft; het oppervlak groeit of krimpt vanuit de opgeslagen hoek.",
       "saveError": "De maten konden niet worden opgeslagen.",
       "stale": "De opgeslagen afmetingen zijn gewijzigd. Je concept is er nog.",
       "reviewCurrent": "Opgeslagen afmetingen bekijken",
@@ -286,7 +284,10 @@
       "reviewedHandle": "Gebruik de handgrepen om zo nodig de positie opnieuw in te stellen.",
       "reviewedMissing": "De opgeslagen afmetingen zijn onvolledig. Controleer je concept voordat je het opslaat.",
       "loadFailed": "De huidige afmetingen konden niet worden geladen.",
-      "handles": "Sleep de grepen op hoeken en randen of voer de maten in."
+      "invalid": "Vul een volledige lengte en breedte groter dan nul in.",
+      "notSaved": "De afmetingen zijn niet gewijzigd.",
+      "saving": "Afmetingen opslaan…",
+      "retry": "Opnieuw proberen"
     },
     "cropLayout": {
       "spacingInMetres": "{{name}} (m)",
@@ -294,7 +295,7 @@
       "tighterSpacing": "De afstand is kleiner dan aanbevolen voor dit gewas.",
       "suggestedRepresentation": "Voorgesteld: {{choice}}",
       "addShort": "Planten",
-      "spacing": "Afstanden",
+      "spacing": "Plantafstanden",
       "editAction": "Plantpatroon bewerken",
       "editPlan": "Teeltplan bewerken",
       "zoomToCrop": "Inzoomen op het gewas",
@@ -313,12 +314,28 @@
       "capacity": "Het bed biedt in deze periode te weinig ruimte voor deze indeling en de andere teeltplannen.",
       "areaFollowsLayout": "Bewerk de begrenzing om de oppervlakte te wijzigen of verwijder de grafische plaatsing.",
       "unavailable": "Dit plan kan niet in de grafische weergave worden geplaatst.",
+      "corrections": {
+        "title": "Dit teeltplan corrigeren?",
+        "confirm": "Correctie toepassen",
+        "outcome": "De zaadbehoefte en oogstprognose worden opnieuw berekend. Werkelijke datums, oogsthoeveelheden en toewijzingen, verliezen en gekoppelde gegevens blijven behouden.",
+        "rowCount": "Rijen: {{value}}",
+        "rowLength": "Lengte per rij: {{value}} m",
+        "rowMetres": "Totale rijlengte: {{value}} m",
+        "spacing": "{{name}}: {{value}} m",
+        "fact": "{{name}} · {{date}}",
+        "harvest": "Oogsttoewijzing · {{date}} · {{quantity}}",
+        "more_one": "{{count}} extra registratie.",
+        "more_other": "{{count}} extra registraties.",
+        "openPlan": "Teeltplan openen",
+        "lossConflict": "Verlies op {{date}}: {{recorded}} geregistreerd, {{proposed}} voorgesteld. Controleer het verlies in het teeltplan of pas de voorgestelde toewijzing aan.",
+        "harvestConflict": "Oogst op {{date}}: {{recorded}} geoogst, {{proposed}} voorgesteld. Controleer de oppervlakte in de oogsttoewijzing of pas de voorgestelde oppervlakte aan.",
+        "changed": "Het voorbeeld is gewijzigd. Controleer de schattingen en het geregistreerde werk.",
+        "useGraphic": "Controleer en bevestig deze correctie in de grafische weergave."
+      },
       "protectedAllocation": "De teeltwaarden kunnen niet wijzigen omdat er al werk is geregistreerd.",
       "title": "Indeling van ‘{{name}}’",
       "edit": "Indeling van ‘{{name}}’ bewerken",
       "switchDirection": "Rijrichting wijzigen",
-      "offsetAlong": "Afstand in de lengte (m)",
-      "offsetAcross": "Afstand in de breedte (m)",
       "remove": "Grafische plaatsing verwijderen",
       "confirmRemove": "Verwijder de positie van ‘{{name}}’ uit de grafische weergave. Het teeltplan behoudt de oppervlakte, het aantal planten en de geregistreerde gegevens.",
       "saved": "Indeling van ‘{{name}}’ opgeslagen.",

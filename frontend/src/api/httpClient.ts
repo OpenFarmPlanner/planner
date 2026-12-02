@@ -159,7 +159,7 @@ interface RetriableRequestConfig extends InternalAxiosRequestConfig {
   _geometryChangeConfirmed?: boolean;
 }
 
-function retryMetadataAfterLaterGeometryChange(config: RetriableRequestConfig) {
+function retryMetadataAfterGeometryChange(config: RetriableRequestConfig) {
   const data = typeof config.data === 'string' ? JSON.parse(config.data) : config.data;
   const metadata = { ...data };
   for (const key of [
@@ -168,7 +168,9 @@ function retryMetadataAfterLaterGeometryChange(config: RetriableRequestConfig) {
   ]) {
     delete metadata[key];
   }
-  return httpClient({ ...config, method: 'patch', data: metadata });
+  return Object.keys(metadata).length > 0
+    ? httpClient({ ...config, method: 'patch', data: metadata })
+    : httpClient({ ...config, method: 'get', data: undefined });
 }
 
 httpClient.interceptors.response.use(
@@ -201,8 +203,8 @@ httpClient.interceptors.response.use(
       return httpClient(config);
     }
 
-    // The preview writes the dated version. After a later-season change only
-    // retry metadata, since the current view still has its original dimensions.
+    // Confirmation writes the dated version. Retry only unrelated metadata from
+    // the editor, since its selected date may still resolve another version.
     const geometryRequest = geometryPreviewRequest(error);
     if (config && geometryRequest && !config._geometryChangeConfirmed) {
       const result = await requestGeometryChange(geometryRequest);
@@ -210,8 +212,10 @@ httpClient.interceptors.response.use(
       if (result) {
         config._geometryChangeConfirmed = true;
         // Confirmation already saved the checked Graphic resize and any handle placement.
-        if (geometryRequest.graphic_resize) return httpClient({ ...config, method: 'get', data: undefined });
-        return result === 'later_season' ? retryMetadataAfterLaterGeometryChange(config) : httpClient(config);
+        if (geometryRequest.graphic_resize || config.params?.geometry_action === 'correction') {
+          return httpClient({ ...config, method: 'get', data: undefined, params: undefined });
+        }
+        return retryMetadataAfterGeometryChange(config);
       }
     }
 

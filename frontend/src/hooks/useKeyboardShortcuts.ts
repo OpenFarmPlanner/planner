@@ -130,6 +130,7 @@ export function useKeyboardShortcuts(
     }
 
     const handleKeyDown = (event: KeyboardEvent): void => {
+      if (event.defaultPrevented || event.isComposing) return;
       if (!allowWhenTyping && isTypingInEditableElement(document.activeElement)) {
         return;
       }

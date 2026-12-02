@@ -436,7 +436,9 @@ describe('FieldsBedsPage', () => {
     expect(within(screen.getByTestId('test-workspace-controls')).queryByText(/Hof Nord/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Grafikeinstellungen' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Remove displayed location' }));
-    expect(screen.queryByRole('button', { name: 'Flächen bearbeiten' })).not.toBeInTheDocument();
+    expect(registeredUiState.topbarActions.find(action => action.id === 'fields-global-add-location')?.hidden).toBe(true);
+    await user.click(screen.getByRole('button', { name: 'Flächen bearbeiten' }));
+    expect(registeredUiState.topbarActions.find(action => action.id === 'fields-global-add-location')?.hidden).toBe(false);
     expect(screen.getByText('Standort fehlt')).toBeInTheDocument();
   });
 

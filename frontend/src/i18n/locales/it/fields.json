@@ -30,14 +30,6 @@
     "graphical": "Grafica"
   },
   "graphical": {
-    "positionLock": {
-      "lock": "Blocca posizione",
-      "unlock": "Sblocca posizione",
-      "locked": "Posizione bloccata",
-      "blocked": "Sblocca la posizione per modificarla.",
-      "descendantsBlocked": "Sblocca le posizioni in quest’area prima di spostarla in un’altra sede.",
-      "saveFailed": "Impossibile salvare il blocco della posizione."
-    },
     "display": {
       "title": "Visualizzazione del grafico",
       "layers": "Livelli",
@@ -73,7 +65,7 @@
         "overlap": "Aree sovrapposte",
         "shortGap": "Spazio insufficiente per i passaggi"
       },
-      "legendLayoutDetail": "Superficie della coltura posizionata. Ingrandisci per vedere le file.",
+      "legendLayoutDetail": "Superficie coltivata posizionata. Ingrandisci per vedere le file e i punti di impianto previsti.",
       "legendLayoutRange": "Superfici delle colture in momenti diversi del periodo.",
       "legendLayoutTasks": "Superficie della coltura posizionata con l’urgenza delle sue attività.",
       "legendLayoutCrop": "Superficie della coltura posizionata con il colore della coltura.",
@@ -178,7 +170,7 @@
     "viewModeDescription": "Naviga, usa lo zoom e consulta i dettagli. Puoi spostare o modificare appezzamenti e aiuole solo in modalità modifica.",
     "editModeDescription": "Sposta le superfici o modifica le loro dimensioni.",
     "editModeBanner": "Modifica delle superfici attiva",
-    "locationEditModeHelp": "Sposta le superfici o modifica le loro dimensioni.",
+    "locationEditModeHelp": "Modifica qui le superfici. Canc verifica se puoi rimuovere la selezione.",
     "editModeShortcut": "Scorciatoia: Alt+E",
     "locationEditModeAction": "Modifica superfici",
     "locationEditModeExit": "Termina la modifica delle superfici",
@@ -194,10 +186,6 @@
       "measuredOnly": "Solo aree con misure",
       "approximate": "Schema approssimativo"
     },
-    "panUp": "Sposta in alto",
-    "panDown": "Sposta in basso",
-    "panLeft": "Sposta a sinistra",
-    "panRight": "Sposta a destra",
     "rotateLeft": "Ruota la vista di 90° a sinistra",
     "rotateRight": "Ruota la vista di 90° a destra",
     "fitToView": "Adatta tutto",
@@ -227,6 +215,20 @@
       "clear": "Annulla selezione",
       "start": "Selezionane diverse"
     },
+    "navigation": {
+      "rotateLeftShortcut": "Maiusc+R"
+    },
+    "position": {
+      "title": "Modifica posizione",
+      "parcelOrigin": "Dall’angolo in alto a sinistra dell’appezzamento nella vista grafica senza rotazione.",
+      "locationOrigin": "Dall’angolo in alto a sinistra del sito nella vista grafica senza rotazione.",
+      "invalid": "Inserisci due numeri con al massimo due cifre decimali.",
+      "reload": "Carica la posizione attuale",
+      "unavailable": "Al momento non è possibile modificare questa posizione.",
+      "apply": "Applica",
+      "x": "X (m)",
+      "y": "Y (m)"
+    },
     "moveSelection": {
       "layouts": {
         "label": "Sposta le disposizioni delle colture",
@@ -244,9 +246,6 @@
       "title_many": "Sposta {{count}} aiuole",
       "title_other": "Sposta {{count}} aiuole",
       "hint": "Tocca o fai clic con Maiusc su altre superfici. Trascina o usa le frecce per spostarle tutte (10 cm, con Maiusc 1 m).",
-      "chooseDestination": "Scegli destinazione",
-      "destinationTitle": "Destinazione di «{{name}}»",
-      "destinationHint": "Tocca o fai clic dove vuoi posizionare il centro di questa superficie.",
       "saveError": "Impossibile salvare le posizioni.",
       "clear": "Deseleziona",
       "overlap": "Questa posizione si sovrappone a un’area di coltivazione adiacente.",
@@ -283,11 +282,10 @@
       "size": "{{length}} × {{width}} m ({{area}} m²)"
     },
     "dimensions": {
-      "title": "Misure di «{{name}}»",
       "saved": "Misure di «{{name}}» salvate.",
+      "title": "Misure di «{{name}}»",
       "notMeasured": "Nessuna misura registrata. Inserisci lunghezza e larghezza.",
       "locationNotMeasured": "Nessuna misura registrata. Con lunghezza e larghezza il sito riceve un confine nel grafico.",
-      "anchor": "La posizione resta; la superficie cresce o si riduce dal suo angolo salvato.",
       "saveError": "Non è stato possibile salvare le misure.",
       "stale": "Le misure salvate sono cambiate. La tua bozza è ancora disponibile.",
       "reviewCurrent": "Verifica le misure salvate",
@@ -295,7 +293,10 @@
       "reviewedHandle": "Se necessario, imposta di nuovo la posizione con le maniglie.",
       "reviewedMissing": "Le misure salvate sono incomplete. Controlla la bozza prima di salvarla.",
       "loadFailed": "Impossibile caricare le misure attuali.",
-      "handles": "Trascina le maniglie su angoli e bordi oppure inserisci le misure."
+      "invalid": "Inserisci una lunghezza e una larghezza complete e maggiori di zero.",
+      "notSaved": "Le misure sono rimaste invariate.",
+      "saving": "Salvataggio delle misure…",
+      "retry": "Riprova"
     },
     "cropLayout": {
       "spacingInMetres": "{{name}} (m)",
@@ -303,7 +304,7 @@
       "tighterSpacing": "Le distanze sono inferiori a quelle consigliate per questa coltura.",
       "suggestedRepresentation": "Suggerimento: {{choice}}",
       "addShort": "Piante",
-      "spacing": "Distanze",
+      "spacing": "Distanze di impianto",
       "editAction": "Modifica la disposizione della coltura",
       "editPlan": "Modifica il piano di coltivazione",
       "zoomToCrop": "Ingrandisci la coltura",
@@ -322,12 +323,29 @@
       "capacity": "La superficie dell’aiuola non basta per questa disposizione e gli altri piani nello stesso periodo.",
       "areaFollowsLayout": "Modifica il tracciato per cambiare la superficie oppure rimuovi il posizionamento grafico.",
       "unavailable": "Questo piano non può essere posizionato nella vista grafica.",
+      "corrections": {
+        "title": "Correggere il piano di coltivazione?",
+        "confirm": "Applica correzione",
+        "outcome": "Il fabbisogno di semi e le previsioni di raccolto vengono ricalcolati. Restano invariati le date effettive, le quantità e le assegnazioni di raccolto, le perdite e i dati collegati.",
+        "rowCount": "File: {{value}}",
+        "rowLength": "Lunghezza per fila: {{value}} m",
+        "rowMetres": "Lunghezza totale delle file: {{value}} m",
+        "spacing": "{{name}}: {{value}} m",
+        "fact": "{{name}} · {{date}}",
+        "harvest": "Assegnazione del raccolto · {{date}} · {{quantity}}",
+        "more_one": "{{count}} altra registrazione.",
+        "more_many": "{{count}} altre registrazioni.",
+        "more_other": "{{count}} altre registrazioni.",
+        "openPlan": "Apri piano di coltivazione",
+        "lossConflict": "Perdita del {{date}}: {{recorded}} registrati, {{proposed}} proposti. Controlla la perdita nel piano o modifica l’assegnazione proposta.",
+        "harvestConflict": "Raccolto del {{date}}: {{recorded}} raccolti, {{proposed}} proposti. Controlla la superficie nell’assegnazione del raccolto o modifica la superficie proposta.",
+        "changed": "L’anteprima è cambiata. Controlla le stime e le attività registrate.",
+        "useGraphic": "Controlla e conferma questa correzione nella vista grafica."
+      },
       "protectedAllocation": "I valori colturali non possono cambiare perché sono già state registrate delle attività.",
       "title": "Disposizione di «{{name}}»",
       "edit": "Modifica la disposizione di «{{name}}»",
       "switchDirection": "Inverti la direzione delle file",
-      "offsetAlong": "Distanza in lunghezza (m)",
-      "offsetAcross": "Distanza in larghezza (m)",
       "remove": "Rimuovi il posizionamento grafico",
       "confirmRemove": "Rimuovi la posizione di «{{name}}» dalla vista grafica. Il piano di coltivazione conserva superficie, numero di piante e dati registrati.",
       "saved": "Disposizione di «{{name}}» salvata.",

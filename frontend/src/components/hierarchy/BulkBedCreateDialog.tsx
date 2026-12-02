@@ -54,6 +54,7 @@ interface BulkBedCreateDialogProps {
   location?: Location;
   rotation?: GraphicalRotation;
   bedDefaults?: BedDimensions;
+  container?: () => HTMLElement;
   onClose: () => void;
   onCreate: (payload: BulkBedCreatePayload) => Promise<void>;
 }
@@ -81,6 +82,7 @@ export function BulkBedCreateDialog({
   location,
   rotation = DEFAULT_GRAPHICAL_ROTATION,
   bedDefaults,
+  container,
   onClose,
   onCreate,
 }: BulkBedCreateDialogProps): ReactElement {
@@ -219,6 +221,7 @@ export function BulkBedCreateDialog({
   return (
     <Dialog
       open={open}
+      container={container}
       onClose={handleClose}
       fullWidth
       maxWidth="sm"

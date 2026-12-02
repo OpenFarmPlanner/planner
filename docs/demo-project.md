@@ -37,13 +37,13 @@ through a regular admin `ProjectMembership`.
 
 ### Graphical workspace walkthrough
 
-Open Growing areas → Graphic in a personal or guest demo. The topbar location
+Open Growing areas → Graphic in a personal or guest demo. The location
 selector exposes the same three locations as the list hierarchy: Acker am Bach,
 Hofgarten and Pachtacker Lindenhof (translated in localized demos). One location
 fills the available canvas. Select another, zoom/pan/rotate, then switch between
 List and Graphic: the selected location and its camera stay intact. Edit areas
-in the same topbar applies to the selected location only; Add location remains
-available through the existing add action/menu. Fullscreen stays optional.
+in the Graphic toolbar applies to the selected location. Add location is
+available from the topbar in List and in Edit areas. Fullscreen stays optional.
 Use the Graphic display dropdown in Pachtacker Lindenhof to compare all four
 modes. Crops shows phase colors. Tasks and Crops & tasks use the most urgent
 open task to color each bed. Crops & tasks also shows the crop and its phase
@@ -457,6 +457,29 @@ The 1.2 m × 3 m bed is fully allocated, giving four 3 m rows and 300 plants.
 Switch direction, change a spacing, restore defaults and cancel. Reopen to
 check the original allocation and try saving and reloading the draft.
 
+In the same fixture, save the numeric rows on the long bed and choose
+**Grafisch platzieren** from the plan details. The Graphic toolbar shows
+length, width and **Pflanzabstände** with the inherited 0.04 m and 0.25 m
+values. Save the placement and reopen it in Graphic. Move the pattern
+sideways across the available bed width by dragging or using an arrow key.
+After reload, verify the placement, plant count and row metres. Try Undo
+and Redo before reloading. On a phone and in fullscreen, the same spacing
+popover and dimension fields remain available.
+
+The demo’s **Karotten 1** has the 20 m pattern ready to inspect. In
+**Pflanzdetails**, zoom from the footprint through the row lines to the
+planned plant centres. Click a centre to select the whole pattern. Change a
+spacing in the popover, then cancel and verify the original pattern after
+reload. **Kulturen**, **Aufgaben** and the combined layer keep the simplified
+footprints.
+
+For a correction after recorded work, open a placed plan in the local fixture
+and record an actual sowing date in plan details. Use **Pflanzmuster
+bearbeiten** and resize the pattern. Review the date and changed estimates,
+cancel once, then confirm and verify that the date is still saved. Record a
+plant loss and try a proposed plant count below that amount. The correction
+identifies the incident and leaves the existing allocation in place.
+
 ### Measurements in two Graphic tabs
 
 Use an existing active local user and the exact configured local database name
@@ -479,3 +502,28 @@ To check leaving an unsaved draft, enter a new length and click **Liste**, or
 press **L** while focus is outside a text input. **Weiter bearbeiten** returns
 to the draft and keeps the value. **Verwerfen** opens List and the saved
 dimensions remain in place. Reopen Graphic to start from those measurements.
+
+The same project supports exact positions. In **Flächen bearbeiten**, open
+**Position bearbeiten** from the menu of `Nordbeet`. Enter X = 2.00 m and
+Y = 1.20 m from the parcel's top-left. Verify the values in the dialog after
+reloading and rotating. Undo and redo the move. Try coordinates outside the
+parcel, and repeat on a phone in fullscreen. In view mode, focus the canvas
+and try **0**, **1** with a single area selected, **R**, **Shift+R** and **F**.
+
+For the position-lock upgrade check, prepare a disposable copy using the
+previous release. In addition to the measured parcel and bed, use the
+fixture's planting-plan flows to place a stem and a crop pattern. Save a
+position lock for each of the four objects and record their positions.
+Stop the old application, upgrade the same local database through migration
+`0186`, and reopen Graphic. Compare the saved geometry first, then move the
+objects in their usual editing modes. Check relative child positions after
+moving the parcel, then undo, redo and reload.
+
+For the Edit areas check, use a measured bed in the same local project.
+Click the bed in Graphic view and press **Entf**. The bed stays in place. In
+**Flächen bearbeiten**, click it again and press **Entf** to open the checked
+removal. Cancel, then compare the result with **Entfernen** in the context
+menu. Repeat with two compatible selected beds, and verify that the dialog
+lists those beds. Select an input and use Entf to edit its text. Add location
+appears in List and in Edit areas. Planting plans and task actions stay
+available in Graphic view.

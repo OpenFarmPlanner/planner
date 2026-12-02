@@ -231,76 +231,6 @@ async function selectionFixture(page: Page) {
   return { location, parcel, bed, card };
 }
 
-test('locks a bed without losing selection and unlocks it after reload (#1781)', async ({ page, request }, testInfo) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await loginWithDeterministicProject(page, request, 'graphic-position-lock', { loginAsAdmin: true });
-  const { location, bed } = await selectionFixture(page);
-  const target = page.locator(`[data-graphical-object-target="bed:${bed.id}"]`);
-  const lockPath = `/locations/${location.id}/position-locks/`;
-  const layoutsPath = `/locations/${location.id}/layouts/`;
-  const changeLock = async (label: string, locked: boolean) => {
-    await target.press('Shift+F10');
-    const saved = page.waitForResponse(item => item.url().endsWith(lockPath) && item.request().method() === 'PATCH');
-    await page.getByRole('menuitem', { name: label, exact: true }).press('Enter');
-    const result = await saved;
-    expect(result.ok(), await result.text()).toBe(true);
-    expect((await result.json()).position_locks).toEqual(locked ? [`bed:${bed.id}`] : []);
-  };
-
-  await changeLock('Position sperren', true);
-  await page.reload();
-  await target.press('Enter');
-  const badge = page.getByRole('img', { name: 'Position gesperrt', exact: true });
-  await expect(page.getByTestId('graphical-object-preview')).toHaveAccessibleName('Lernbeet');
-  await expect(badge).toBeVisible();
-  await page.keyboard.press('Escape');
-  await activateCanvasTool(page, 'Ansicht um 90° nach rechts drehen');
-  await activateCanvasTool(page, 'Hineinzoomen');
-  await toggleGraphicEdit(page);
-  const before = await apiRequest(page, 'GET', layoutsPath);
-  const testId = `bed-rect-${bed.id}`;
-  const point = await canvasInteractionPoint(page, testId);
-  await page.mouse.click(point.x, point.y);
-  const toolbar = page.getByTestId('graphical-area-dimensions');
-  await expect(toolbar.getByRole('img', { name: 'Position gesperrt' })).toBeVisible();
-  await expect(toolbar.getByRole('textbox', { name: 'Länge (m)' })).toBeDisabled();
-  await page.keyboard.press('ArrowRight');
-  const drag = await canvasInteractionPoint(page, testId);
-  await page.mouse.move(drag.x, drag.y);
-  await page.mouse.down();
-  await page.mouse.move(drag.x + 25, drag.y + 20, { steps: 4 });
-  await page.mouse.up();
-  expect(await apiRequest(page, 'GET', layoutsPath)).toEqual(before);
-
-  await page.setViewportSize({ width: 320, height: 800 });
-  await activateCanvasTool(page, 'Alles einpassen');
-  const mobile = await canvasInteractionPoint(page, testId);
-  await page.mouse.click(mobile.x, mobile.y);
-  await expect(toolbar.getByRole('img', { name: 'Position gesperrt' })).toBeVisible();
-  expect(await toolbar.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
-  await testInfo.attach('locked-bed-320', { body: await page.screenshot(), contentType: 'image/png' });
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await changeLock('Position entsperren', false);
-  await activateCanvasTool(page, 'Alles einpassen');
-  const unlocked = await canvasInteractionPoint(page, testId);
-  await page.mouse.click(unlocked.x, unlocked.y);
-  await expect(toolbar.getByRole('textbox', { name: 'Länge (m)' })).toBeEnabled();
-  const moved = page.waitForResponse(item => item.url().endsWith(layoutsPath) && item.request().method() === 'PATCH');
-  await page.keyboard.press('ArrowRight');
-  expect((await moved).ok()).toBe(true);
-
-  // Another editor can lock the bed after this tab has already opened its measurements.
-  const bedPath = `/beds/${bed.id}/`;
-  const dimensions = await apiRequest<{ width_m: number }>(page, 'GET', bedPath);
-  await toolbar.getByRole('textbox', { name: 'Breite (m)' }).fill('2,5');
-  await apiRequest(page, 'PATCH', lockPath, { target: `bed:${bed.id}`, locked: true });
-  const denied = page.waitForResponse(item => item.url().endsWith(bedPath) && item.request().method() === 'PATCH');
-  await toolbar.getByRole('button', { name: 'Speichern', exact: true }).click();
-  expect((await denied).status()).toBe(409);
-  await expect(toolbar.getByRole('alert')).toContainText('Entsperre die Position');
-  expect((await apiRequest<typeof dimensions>(page, 'GET', bedPath)).width_m).toBe(dimensions.width_m);
-});
-
 test('keeps growing-area annotations clear of dense beds and preserves access to suppressed names', async ({ page, request }, testInfo) => {
   await page.setViewportSize({ width: 1060, height: 900 });
   await loginWithDeterministicProject(page, request, `annotation-layout-${testInfo.workerIndex}`, {
@@ -523,7 +453,7 @@ test.describe('graphical object touch gestures', () => {
 
   test('separates taps, long presses and cancelled presses, with a persistent touch hint', async ({ page, request }, testInfo) => {
     await loginWithDeterministicProject(page, request, `graphic-touch-${testInfo.workerIndex}`, { loginAsAdmin: true });
-    const { location, parcel, bed, card } = await selectionFixture(page);
+    const { parcel, bed, card } = await selectionFixture(page);
     const touch = await page.context().newCDPSession(page);
     const preview = page.getByTestId('graphical-object-preview');
     const hint = card.getByText(/Standort, Parzelle oder Beet gedrückt halten/);
@@ -551,14 +481,7 @@ test.describe('graphical object touch gestures', () => {
       await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
       await expect(menu).toBeVisible();
       await expect(preview).toHaveCount(0);
-      if (name === 'Lernbeet') {
-        const saved = page.waitForResponse(item => item.url().endsWith(`/locations/${location.id}/position-locks/`)
-          && item.request().method() === 'PATCH');
-        await menu.getByRole('menuitem', { name: 'Position sperren', exact: true }).tap();
-        expect((await saved).ok()).toBe(true);
-      } else {
-        await page.keyboard.press('Escape');
-      }
+      await page.keyboard.press('Escape');
       await expect(menu).toHaveCount(0);
       await expect(hint).toHaveCount(0);
     }
@@ -582,7 +505,7 @@ test.describe('graphical object touch gestures', () => {
     await expect(hint).toHaveCount(0);
     const bedPoint = await canvasInteractionPoint(page, `bed-rect-${bed.id}`);
     await page.touchscreen.tap(bedPoint.x, bedPoint.y);
-    await expect(preview.getByRole('img', { name: 'Position gesperrt' })).toBeVisible();
+    await expect(preview).toHaveAccessibleName('Lernbeet');
   });
 });
 
@@ -600,6 +523,146 @@ async function selectLocation(page: Page, name: string) {
   await expect(page.getByRole('region', { name: `Standort: ${name}`, exact: true })).toBeVisible();
   await page.waitForLoadState('networkidle');
 }
+
+test('uses the Graphic camera commands only with the appropriate workspace focus', async ({ page, request }, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphic-camera-commands', { demoProject: true, loginAsAdmin: true });
+  const { location, parcel, bed, card } = await selectionFixture(page);
+  await dismissOptionalPlanningHint(card);
+  const toolbar = card.getByTestId('graphical-canvas-tools');
+  await expect(toolbar.getByRole('button', { name: /^Ansicht nach .+ verschieben$/ })).toHaveCount(0);
+  const path = `/locations/${location.id}/layouts/`;
+  const writes: unknown[] = [];
+  page.on('request', item => {
+    if (item.url().endsWith(path) && item.method() !== 'GET') writes.push(item.postDataJSON());
+  });
+  const original = await apiRequest(page, 'GET', path);
+  const initial = await activeCamera(page);
+  await card.press('1');
+  expect(await activeCamera(page)).toEqual(initial);
+  const search = page.getByRole('textbox', { name: 'Aktionssuche' });
+  await card.press('Alt+k');
+  await search.fill('Auf Auswahl zoomen');
+  await expect(page.getByText('Auf Auswahl zoomen', { exact: true })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  for (let count = 0; count < 5; count++) await activateCanvasTool(page, 'Hineinzoomen');
+  await expect.poll(async () => (await activeCamera(page)).scale).toBeGreaterThan(initial.scale);
+  await card.press('0');
+  await expect.poll(() => activeCamera(page)).toEqual(initial);
+
+  const parcelWidth = async () => (await canvasRects(page, `field-rect-${parcel.id}`))[0].width;
+  const width = await parcelWidth();
+  await card.press('r');
+  await expect.poll(parcelWidth).not.toEqual(width);
+  const turned = await parcelWidth();
+  await card.dispatchEvent('keydown', { key: 'r', repeat: true });
+  await card.dispatchEvent('keydown', { key: 'r', isComposing: true });
+  await card.press('Control+r');
+  expect(await parcelWidth()).toBe(turned);
+  await card.press('Shift+r');
+  await expect.poll(parcelWidth).toBe(width);
+
+  const parcelTarget = card.locator(`[data-graphical-object-target="field:${parcel.id}"]`);
+  await parcelTarget.press('Enter');
+  const preview = card.getByTestId('graphical-object-preview');
+  await expect(preview).toHaveAccessibleName('Lernparzelle');
+  await card.press('1');
+  const parcelZoom = await activeCamera(page);
+  expect(parcelZoom.scale).toBeGreaterThan(initial.scale);
+  await expect(preview).toHaveAccessibleName('Lernparzelle');
+  await card.press('0');
+  const bedTarget = card.locator(`[data-graphical-object-target="bed:${bed.id}"]`);
+  await bedTarget.press('Enter');
+  await expect(preview).toHaveAccessibleName('Lernbeet');
+  await card.press('1');
+  await expect.poll(async () => (await activeCamera(page)).scale).toBeGreaterThan(parcelZoom.scale);
+  await expect(preview).toHaveAccessibleName('Lernbeet');
+
+  await card.press('Alt+k');
+  await expect(search).toBeFocused();
+  await search.fill('Auf Auswahl zoomen');
+  await expect(page.getByText('Auf Auswahl zoomen', { exact: true })).toBeVisible();
+  const beforeSearchKey = await activeCamera(page);
+  await search.press('0');
+  expect(await activeCamera(page)).toEqual(beforeSearchKey);
+  await page.keyboard.press('Escape');
+  await card.press('?');
+  const help = page.getByRole('dialog', { name: /Tastenkürzel/ });
+  for (const command of ['Alles einpassen', 'Auf Auswahl zoomen', 'Ansicht um 90° nach rechts drehen',
+    'Ansicht um 90° nach links drehen', 'Vollbild öffnen']) {
+    await expect(help.getByText(command, { exact: true })).toBeVisible();
+  }
+  await page.screenshot({ path: testInfo.outputPath('graphic-shortcuts-help.png'), animations: 'disabled' });
+  await page.keyboard.press('Escape');
+
+  await bedTarget.press('Shift+F10');
+  const menu = page.getByRole('menu', { name: 'Lernbeet' });
+  await expect(menu.getByRole('menuitem', { name: 'Auf Auswahl zoomen', exact: true })).toHaveAttribute('aria-keyshortcuts', '1');
+  await page.keyboard.press('r');
+  expect(await parcelWidth()).toBe(width);
+  await page.keyboard.press('Escape');
+  await card.press('f');
+  await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
+  await expect(toolbar.getByRole('button', { name: 'Vollbild schließen' })).toHaveAttribute('aria-keyshortcuts', 'F');
+  await page.keyboard.press('f');
+  await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(false);
+  expect(writes).toEqual([]);
+  expect(await apiRequest(page, 'GET', path)).toEqual(original);
+
+  await page.getByRole('button', { name: 'Liste', exact: true }).click();
+  await page.keyboard.press('Alt+k');
+  await search.fill('Alles einpassen');
+  await expect(page.getByText('Alles einpassen', { exact: true })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.getByRole('complementary').getByRole('link', { name: 'Anbaukalender', exact: true }).click();
+  const occupancy = page.getByRole('button', { name: 'Feldbelegung', exact: true });
+  const seedlings = page.getByRole('button', { name: 'Anzucht', exact: true });
+  await expect(occupancy).toBeVisible();
+  await seedlings.click();
+  await page.keyboard.press('f');
+  await expect(occupancy).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('1');
+  await expect(page.getByRole('button', { name: 'Tag', exact: true })).toBeVisible();
+  expect(await page.evaluate(() => Boolean(document.fullscreenElement))).toBe(false);
+  await page.keyboard.press('Alt+k');
+  await search.fill('Alles einpassen');
+  await expect(page.getByText('Alles einpassen', { exact: true })).toHaveCount(0);
+});
+
+test('keeps camera shortcuts and hides position editing with read-only access', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphic-read-only-positioning', { loginAsAdmin: true });
+  const { location, parcel, bed, card } = await selectionFixture(page);
+  const path = `/locations/${location.id}/layouts/`;
+  const initial = await apiRequest(page, 'GET', path);
+  await page.route('**/api/auth/me/', async route => {
+    const response = await route.fetch();
+    const user = await response.json();
+    const memberships = user.memberships.map((membership: { project_id: number }) => ({ ...membership, project_id: -1 }));
+    await route.fulfill({ response, json: { ...user, memberships } });
+  });
+  await page.reload();
+  await expect(card).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Flächen bearbeiten' })).toHaveCount(0);
+  const target = card.locator(`[data-graphical-object-target="bed:${bed.id}"]`);
+  await target.press('Shift+F10');
+  const menu = page.getByRole('menu', { name: 'Lernbeet' });
+  await expect(menu.getByRole('menuitem', { name: 'Auf Auswahl zoomen', exact: true })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: 'Position bearbeiten' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await target.press('Enter');
+  const start = await activeCamera(page);
+  await card.press('1');
+  await expect.poll(async () => (await activeCamera(page)).scale).toBeGreaterThan(start.scale);
+  const width = async () => (await canvasRects(page, `field-rect-${parcel.id}`))[0].width;
+  const originalWidth = await width();
+  await card.press('r');
+  await expect.poll(width).not.toBe(originalWidth);
+  const camera = await activeCamera(page);
+  await card.press('ArrowLeft');
+  await expect.poll(async () => (await activeCamera(page)).x).toBeGreaterThan(camera.x);
+  expect(await apiRequest(page, 'GET', path)).toEqual(initial);
+});
 
 test.describe('responsive canvas tools', () => {
   test.use({ hasTouch: true });
@@ -673,10 +736,10 @@ test.describe('responsive canvas tools', () => {
     await expect(zoom).toBeFocused();
     await expect(directRotation).toBeVisible();
     await expect(trigger).toHaveCount(0);
-    await expect(pan).toHaveCount(4);
+    await expect(pan).toHaveCount(0);
     for (let step = 0; step < 7; step += 1) await zoom.tap();
     const beforePan = await activeCamera(page);
-    await toolbar.getByRole('button', { name: 'Ansicht nach links verschieben' }).tap();
+    await zoom.press('ArrowLeft');
     await expect.poll(async () => (await activeCamera(page)).x).toBeGreaterThan(beforePan.x);
     // On wide layouts the workspace toolbar offers the add action instead of the canvas tools (#1727).
     await expect(individualPlants).toHaveCount(0);
@@ -709,13 +772,20 @@ test.describe('responsive canvas tools', () => {
     await expect(trigger).toHaveCount(0);
     await expect(directRotation).toBeVisible();
     await expect(zoom).toBeVisible();
+    const fullscreenSettings = page.getByRole('button', { name: 'Grafikeinstellungen', exact: true });
+    await expect.poll(async () => {
+      const [settingsBounds, toolsBounds] = await Promise.all([fullscreenSettings.boundingBox(), toolbar.boundingBox()]);
+      return Boolean(settingsBounds && toolsBounds && settingsBounds.x + settingsBounds.width <= toolsBounds.x);
+    }).toBe(true);
     await toolbar.getByRole('button', { name: 'Vollbild schließen' }).tap();
     await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(false);
 
     await page.setViewportSize({ width: 800, height: 375 });
-    await activateCanvasTool(page, 'Vollbild öffnen', 'touch');
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    await trigger.press('Enter');
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    await toolbar.getByRole('button', { name: 'Vollbild öffnen', exact: true }).tap();
     await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
-    await trigger.tap();
     await expect(directRotation).toBeVisible();
     expect(await toolbar.evaluate(element => document.fullscreenElement?.contains(element))).toBe(true);
     await expect(individualPlants).toHaveCount(0);
@@ -842,7 +912,7 @@ test.describe('location spacing in a touch-capable browser', () => {
         const [dateBox, editBox, settingsBox] = await Promise.all([date, editButton, spacingButton].map(control => control.boundingBox()));
         return dateBox && editBox && settingsBox && [dateBox, editBox, settingsBox].every(box =>
           box.width >= 44 && box.height >= 44 && Math.abs(box.y - dateBox.y) <= 1)
-          && editBox.x >= dateBox.x + dateBox.width - 1
+          && dateBox.x >= editBox.x + editBox.width - 1
           && settingsBox.x + settingsBox.width <= 375;
       }).toBe(true);
       await layers.tap();
@@ -1132,13 +1202,14 @@ test('keeps the shared header in one row and Graphic controls above the canvas',
     const display = graphicDisplayButton(page);
     const canvas = page.locator('.konvajs-content');
     const topbarPositions = () => Promise.all([
-      banner, banner.getByRole('heading', { level: 1 }), list, graphic, addLocation,
+      banner, list, graphic,
       banner.getByRole('button', { name: 'Aktive Saison wechseln', exact: true }),
       ...(viewport.width >= 600 ? [banner.getByRole('button', { name: 'Aktives Projekt wechseln', exact: true })] : []),
       banner.getByRole('button', { name: /^(Benachrichtigungen|Mehr)$/ }).first(),
     ].map(control => control.boundingBox()));
 
     await expect(toolbar).toBeVisible();
+    await expect(addLocation).toHaveCount(0);
     await expect(banner.getByTestId('graphical-workspace-controls')).toHaveCount(0);
     await expect(banner.getByTestId('topbar-workspace-row')).toHaveCount(0);
     await expect(page.getByRole('main').getByTestId('graphical-workspace-controls')).toBeVisible();
@@ -1154,7 +1225,7 @@ test('keeps the shared header in one row and Graphic controls above the canvas',
     }).toBe(true);
     await expect.poll(async () => {
       const [row, drawing, ...controls] = await Promise.all([
-        toolbar, canvas, location, date, edit, plants, settings,
+        toolbar, canvas, location, edit, plants, date, settings,
       ].map(control => control.boundingBox()));
       return Boolean(row && drawing && row.y + row.height <= drawing.y + 1
         && controls.every((control, index) => {
@@ -1193,14 +1264,15 @@ test('keeps the shared header in one row and Graphic controls above the canvas',
       const before = await Promise.all(survivors.map(control => control.boundingBox()));
       if (viewport.width === 1440) {
         await edit.hover();
-        await expect(page.getByRole('tooltip')).toContainText('Verschiebe Flächen oder ändere ihre Abmessungen.');
+        await expect(page.getByRole('tooltip')).toContainText('Entf prüft das Entfernen der Auswahl.');
         await edit.press('Enter');
       } else {
-        await toggleGraphicEdit(page);
+        await edit.press('Enter');
       }
       await expect(edit).toHaveAttribute('aria-pressed', 'true');
       await expect(edit).toHaveClass(/MuiButton-contained\b/);
       await expect(edit).toHaveClass(/MuiButton-colorSuccess\b/);
+      await expect(addLocation).toBeVisible();
       await expect(plants).toHaveCount(0);
       await expect(date).toHaveCount(0);
       await expect.poll(() => Promise.all(survivors.map(control => control.boundingBox()))).toEqual(before);
@@ -1213,15 +1285,18 @@ test('keeps the shared header in one row and Graphic controls above the canvas',
         await expect(settings).toBeFocused();
       }
       await page.screenshot({ path: testInfo.outputPath(`workspace-edit-${viewport.width}.png`), animations: 'disabled' });
-      await toggleGraphicEdit(page);
+      await edit.press('Enter');
       await expect(edit).toHaveAttribute('aria-pressed', 'false');
+      await expect(addLocation).toHaveCount(0);
       await expect(plants).toBeVisible();
+
     }
 
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.mouse.move(1, viewport.height - 1);
     await expect(page.getByRole('tooltip')).toHaveCount(0);
     await page.screenshot({ path: testInfo.outputPath(`workspace-${viewport.width}x${viewport.height}.png`), animations: 'disabled' });
-    await list.click();
+    await list.press('Enter');
     await expect(toolbar).toHaveCount(0);
     await expect(display).toHaveCount(0);
     await expect.poll(topbarPositions).toEqual(topbar);
@@ -1231,13 +1306,16 @@ test('keeps the shared header in one row and Graphic controls above the canvas',
       await page.keyboard.press('Escape');
     }
     if (viewport.width === 1024) await page.screenshot({ path: testInfo.outputPath(`list-${viewport.width}x${viewport.height}.png`), animations: 'disabled' });
-    await graphic.click();
+    await graphic.press('Enter');
     await expect(canvas).toHaveCount(1);
     await expect.poll(topbarPositions).toEqual(topbar);
     if ([1440, 320].includes(viewport.width)) {
+      await expect(addLocation).toHaveCount(0);
+      await edit.press('Enter');
       await addLocation.press('Enter');
       await expect(page.getByRole('dialog', { name: 'Weiteren Standort hinzufügen', exact: true })).toBeVisible();
       await page.keyboard.press('Escape');
+      await edit.press('Enter');
     }
   }
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -1246,8 +1324,17 @@ test('keeps the shared header in one row and Graphic controls above the canvas',
   for (const width of [320, 1200, 768, 1440, 375]) {
     await page.setViewportSize({ width, height: 800 });
   }
+  const finalToolbar = graphicWorkspaceToolbar(page);
+  const survivingControls = [
+    finalToolbar.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }),
+    finalToolbar.getByRole('button', { name: 'Flächen bearbeiten', exact: true }),
+    finalToolbar.getByRole('button', { name: 'Grafikeinstellungen', exact: true }),
+  ];
+  const controlBounds = () => Promise.all(survivingControls.map(control => control.boundingBox()));
+  const initialBounds = await controlBounds();
   await selectGraphicDisplay(page, 'Aufgaben');
   await expect(page.getByRole('button', { name: /^Stichtag für Kulturen · / })).toHaveCount(0);
+  await expect.poll(controlBounds).toEqual(initialBounds);
   await selectGraphicDisplay(page, 'Kulturen & Aufgaben');
   await expect(page.getByRole('button', { name: /^Stichtag für Kulturen · / })).toBeVisible();
   await expect(contextHint).toHaveCount(0);
@@ -1631,9 +1718,6 @@ for (const input of ['mouse', 'touch'] as const) {
         field_layouts: [{ field: field.id, x: 1000, y: 700, version: 1 }],
         bed_layouts: bedIds.map((bed, index) => ({ bed, x: 20 + index * 55, y: 30 + index * 15, version: 1 })),
       });
-      await apiRequest(page, 'PATCH', `/locations/${location.id}/position-locks/`, {
-        target: `bed:${bedIds[0]}`, locked: true,
-      });
       const initialLayouts = await apiRequest<{ bed_layouts: unknown[] }>(page, 'GET', layoutsPath);
       const fieldPrefix = `field-rect-${field.id}`;
       const plot = async () => (await canvasRects(page, fieldPrefix))[0];
@@ -1709,9 +1793,8 @@ for (const input of ['mouse', 'touch'] as const) {
       const response = await save;
       expect(response.ok()).toBe(true);
       expect(response.request().postDataJSON()).toMatchObject({ kind: 'field', ids: [field.id] });
-      const saved = await apiRequest<{ bed_layouts: unknown[]; position_locks: string[] }>(page, 'GET', layoutsPath);
+      const saved = await apiRequest<{ bed_layouts: unknown[] }>(page, 'GET', layoutsPath);
       expect(saved.bed_layouts).toEqual(initialLayouts.bed_layouts);
-      expect(saved.position_locks).toEqual([`bed:${bedIds[0]}`]);
       await activate('Liste');
       await activate('Grafik');
       await expect.poll(async () => (await plot())?.x ?? NaN).toBeCloseTo(droppedX, 7);
@@ -1844,7 +1927,7 @@ test('uses one metric zoom range for fitting a large site and working on a small
   await toggleGraphicEdit(page);
   await page.getByRole('button', { name: 'Beet · Kleines Messbeet' }).press('Shift+F10');
   await expect(page.getByRole('menuitem')).toHaveText([
-    'Auf Auswahl zoomen', 'Position sperren', 'Abmessungen bearbeiten',
+    'Auf Auswahl zoomen1', 'Position bearbeiten', 'Abmessungen bearbeiten', 'Falsche Maße berichtigen',
   ]);
   await zoomTo.press('Enter');
   await expect(page.getByRole('button', { name: 'Flächen bearbeiten', exact: true })).toHaveAttribute('aria-pressed', 'true');
@@ -2027,7 +2110,7 @@ test('shows the location selector only while there is a choice of locations', as
   const addLocation = page.getByRole('button', { name: /^Standort hinzufügen(?: \(|$)/ });
   await expect(selector).toHaveCount(0);
   await expect(workspace.getByText(location.name, { exact: false })).toHaveCount(0);
-  await expect(addLocation).toBeVisible();
+  await expect(addLocation).toHaveCount(0);
   await expect(page.getByText(/Dieser Standort hat noch keine Parzellen/)).toHaveCount(1);
   await expect(page.getByRole('heading', { name: 'Parzelle fehlt', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: `Standort · ${location.name}`, exact: true }).click();
@@ -2039,6 +2122,7 @@ test('shows the location selector only while there is a choice of locations', as
   await page.getByRole('button', { name: 'Zurück zur Grafik', exact: true }).click();
   await expect(selector).toHaveCount(0);
 
+  await toggleGraphicEdit(page);
   await addLocation.click();
   const dialog = page.getByRole('dialog', { name: 'Weiteren Standort hinzufügen', exact: true });
   await dialog.getByRole('textbox', { name: 'Name des Standorts', exact: true }).fill('Zweiter Hof');
@@ -2049,7 +2133,7 @@ test('shows the location selector only while there is a choice of locations', as
   await selectLocation(page, 'Zweiter Hof');
   await selectLocation(page, location.name);
   await selectLocation(page, 'Zweiter Hof');
-  await expect(addLocation).toBeVisible();
+  await expect(addLocation).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Liste', exact: true }).click();
   const addedRow = page.locator(`[role="row"][data-id="location-${addedId}"]`);
@@ -2062,7 +2146,7 @@ test('shows the location selector only while there is a choice of locations', as
   await page.getByRole('button', { name: 'Grafik', exact: true }).click();
   await expect(page.getByRole('region', { name: `Standort: ${location.name}`, exact: true })).toBeVisible();
   await expect(selector).toHaveCount(0);
-  await expect(addLocation).toBeVisible();
+  await expect(addLocation).toHaveCount(0);
 });
 
 test('projects demo crops by date, preserves real task urgency and remembers the display mode', async ({ page, request }, testInfo) => {
@@ -2262,7 +2346,7 @@ test('keeps the Graphic workspace toolbar compact and focused on the current mod
   const date = page.getByTestId('graphical-crop-date');
   await expect(date).toBeVisible();
   const addLocation = page.getByRole('button', { name: /^Standort hinzufügen/ });
-  await expect(addLocation).toHaveClass(/MuiButton-outlined/);
+  await expect(addLocation).toHaveCount(0);
   const edit = page.getByRole('button', { name: 'Flächen bearbeiten', exact: true });
   await date.click();
   const dateDialog = page.getByRole('dialog', { name: 'Stichtag für Kulturen' });
@@ -2287,12 +2371,14 @@ test('keeps the Graphic workspace toolbar compact and focused on the current mod
   await expect(date).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Flächen bearbeiten' })).toHaveAttribute('aria-pressed', 'true');
   await expect(addLocation).toBeVisible();
+  await expect(addLocation).toHaveClass(/MuiButton-outlined/);
   await page.getByRole('button', { name: 'Flächen bearbeiten' }).click();
   await expect(plants).toBeVisible();
   await expect(date).toBeVisible();
 
   // On a smaller desktop Add location is icon-only and keeps its name.
   await page.setViewportSize({ width: 1024, height: 900 });
+  await edit.click();
   await expect(addLocation).toBeVisible();
   await expect.poll(async () => (await addLocation.boundingBox())?.width ?? 0).toBeLessThan(60);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1024);
@@ -2305,13 +2391,16 @@ test('keeps the Graphic workspace toolbar compact and focused on the current mod
   await expect(graphicWorkspaceToolbar(page).getByRole('button', { name: 'Modifier les surfaces', exact: true })).toBeVisible();
   await expect(graphicWorkspaceToolbar(page).getByRole('button', { name: 'Ajouter des plants', exact: true })).toBeVisible();
   const header = await banner.boundingBox();
-  const addPosition = await frenchAdd.boundingBox();
+  await expect(frenchAdd).toHaveCount(0);
   await banner.getByRole('button', { name: 'Liste', exact: true }).click();
   await expect(graphicWorkspaceToolbar(page)).toHaveCount(0);
   await expect.poll(() => banner.boundingBox()).toEqual(header);
-  await expect.poll(() => frenchAdd.boundingBox()).toEqual(addPosition);
+  const addPosition = await frenchAdd.boundingBox();
+  expect(addPosition).not.toBeNull();
   await graphic.click();
   await expect(graphicWorkspaceToolbar(page).getByRole('button', { name: 'Paramètres du graphique', exact: true })).toBeVisible();
+  await expect(frenchAdd).toHaveCount(0);
+  await graphicWorkspaceToolbar(page).getByRole('button', { name: 'Modifier les surfaces', exact: true }).click();
   await expect.poll(() => frenchAdd.boundingBox()).toEqual(addPosition);
 
 });

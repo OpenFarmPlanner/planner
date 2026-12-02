@@ -66,6 +66,7 @@ export interface GraphicalFieldsProps {
   onDisplayModeChange?: (mode: GraphicalDisplayMode) => void;
   cropReference?: CropReference;
   fullscreenWorkspaceControls?: ReactNode;
+  historyToolbarTarget?: HTMLElement | null;
   onFullscreenChange?: (fullscreen: boolean) => void;
   /** Whether a crop draft is open, so the page can step back its unrelated actions (#1777). */
   onCropDraftChange?: (active: boolean) => void;

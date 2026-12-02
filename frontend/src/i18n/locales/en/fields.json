@@ -30,14 +30,6 @@
     "graphical": "Graphic"
   },
   "graphical": {
-    "positionLock": {
-      "lock": "Lock position",
-      "unlock": "Unlock position",
-      "locked": "Position locked",
-      "blocked": "Unlock the position to change it.",
-      "descendantsBlocked": "Unlock the positions in this area before moving it to another location.",
-      "saveFailed": "Could not save the position lock."
-    },
     "display": {
       "title": "Graphic display",
       "layers": "Layers",
@@ -73,7 +65,7 @@
         "overlap": "Overlapping areas",
         "shortGap": "Insufficient path space"
       },
-      "legendLayoutDetail": "Positioned crop footprint. Zoom in to see rows.",
+      "legendLayoutDetail": "Positioned crop footprint. Zoom in for planned rows and plant centers.",
       "legendLayoutRange": "Crop footprints at different times in this period.",
       "legendLayoutTasks": "Positioned crop footprint with its task urgency.",
       "legendLayoutCrop": "Positioned crop footprint in its crop color.",
@@ -173,7 +165,7 @@
     "viewModeDescription": "Navigate, zoom and inspect details. Fields and beds can only be moved or edited in edit mode.",
     "editModeDescription": "Move areas or change their dimensions.",
     "editModeBanner": "Area editing active",
-    "locationEditModeHelp": "Move areas or change their dimensions.",
+    "locationEditModeHelp": "Edit growing areas here. Delete checks removal of the selection.",
     "editModeShortcut": "Shortcut: Alt+E",
     "locationEditModeAction": "Edit areas",
     "locationEditModeExit": "Finish editing areas",
@@ -189,10 +181,6 @@
       "measuredOnly": "Measured areas only",
       "approximate": "Approximate layout"
     },
-    "panUp": "Pan up",
-    "panDown": "Pan down",
-    "panLeft": "Pan left",
-    "panRight": "Pan right",
     "rotateLeft": "Rotate view 90° left",
     "rotateRight": "Rotate view 90° right",
     "fitToView": "Fit all",
@@ -221,6 +209,20 @@
       "clear": "Clear selection",
       "start": "Select several"
     },
+    "navigation": {
+      "rotateLeftShortcut": "Shift+R"
+    },
+    "position": {
+      "title": "Edit position",
+      "parcelOrigin": "From the top-left corner of the parcel in the unrotated Graphic.",
+      "locationOrigin": "From the top-left corner of the location in the unrotated Graphic.",
+      "invalid": "Enter two numbers with up to two decimal places.",
+      "reload": "Load current position",
+      "unavailable": "This position cannot be edited right now.",
+      "apply": "Apply",
+      "x": "X (m)",
+      "y": "Y (m)"
+    },
     "moveSelection": {
       "layouts": {
         "label": "Move planting layouts",
@@ -236,9 +238,6 @@
       "title_one": "Move {{count}} bed",
       "title_other": "Move {{count}} beds",
       "hint": "Tap or Shift-click more areas. Drag or use the arrow keys to move them all (10 cm, with Shift 1 m).",
-      "chooseDestination": "Choose destination",
-      "destinationTitle": "Destination for “{{name}}”",
-      "destinationHint": "Tap or click where the center of this area should go.",
       "saveError": "The positions could not be saved.",
       "clear": "Clear selection",
       "overlap": "This position overlaps a neighboring growing area.",
@@ -274,11 +273,10 @@
       "size": "{{length}} × {{width}} m ({{area}} m²)"
     },
     "dimensions": {
-      "title": "Dimensions of “{{name}}”",
       "saved": "Dimensions of “{{name}}” saved.",
+      "title": "Dimensions of “{{name}}”",
       "notMeasured": "No measurements recorded yet. Enter the length and width.",
       "locationNotMeasured": "No measurements recorded yet. With a length and width the site gets a boundary in the graphic.",
-      "anchor": "The position stays; the area grows or shrinks from its saved corner.",
       "saveError": "The dimensions could not be saved.",
       "stale": "The saved measurements changed. Your draft is still here.",
       "reviewCurrent": "Review saved measurements",
@@ -286,7 +284,10 @@
       "reviewedHandle": "Use the handles to set the position again if needed.",
       "reviewedMissing": "The saved measurements are incomplete. Review your draft before saving.",
       "loadFailed": "The current measurements could not be loaded.",
-      "handles": "Drag the handles on the corners and edges, or enter the measurements."
+      "invalid": "Enter a complete length and width greater than zero.",
+      "notSaved": "Measurements were not changed.",
+      "saving": "Saving measurements…",
+      "retry": "Try again"
     },
     "cropLayout": {
       "spacingInMetres": "{{name}} (m)",
@@ -294,7 +295,7 @@
       "tighterSpacing": "Spacing is tighter than this crop’s recommendation.",
       "suggestedRepresentation": "Suggested: {{choice}}",
       "addShort": "Plants",
-      "spacing": "Spacing",
+      "spacing": "Plant spacing",
       "editAction": "Edit planting layout",
       "editPlan": "Edit planting plan",
       "zoomToCrop": "Zoom to crop",
@@ -313,12 +314,28 @@
       "capacity": "There is not enough bed area for this layout and the other plans in this period.",
       "areaFollowsLayout": "Edit the footprint to change the area, or remove its graphical placement.",
       "unavailable": "This plan cannot be placed in Graphic.",
+      "corrections": {
+        "title": "Correct this planting plan?",
+        "confirm": "Apply correction",
+        "outcome": "Seed demand and yield forecasts will be recalculated. Actual dates, harvest quantities and allocations, losses, and linked records stay unchanged.",
+        "rowCount": "Rows: {{value}}",
+        "rowLength": "Length per row: {{value}} m",
+        "rowMetres": "Total row length: {{value}} m",
+        "spacing": "{{name}}: {{value}} m",
+        "fact": "{{name}} · {{date}}",
+        "harvest": "Harvest allocation · {{date}} · {{quantity}}",
+        "more_one": "{{count}} more record.",
+        "more_other": "{{count}} more records.",
+        "openPlan": "Open planting plan",
+        "lossConflict": "Loss on {{date}}: {{recorded}} recorded, {{proposed}} proposed. Review the loss in the planting plan or revise the proposed allocation.",
+        "harvestConflict": "Harvest on {{date}}: {{recorded}} harvested, {{proposed}} proposed. Review the area in the harvest allocation or revise the proposed allocation.",
+        "changed": "The preview changed. Review the current estimates and recorded work.",
+        "useGraphic": "Review and confirm this correction in Graphic."
+      },
       "protectedAllocation": "The allocation cannot change because work has already been recorded.",
       "title": "Layout of “{{name}}”",
       "edit": "Edit layout of “{{name}}”",
       "switchDirection": "Switch row direction",
-      "offsetAlong": "Offset along (m)",
-      "offsetAcross": "Offset across (m)",
       "remove": "Remove graphical placement",
       "confirmRemove": "Remove the position of “{{name}}” from Graphic. The planting plan keeps its area, plant count and recorded work.",
       "saved": "Layout of “{{name}}” saved.",

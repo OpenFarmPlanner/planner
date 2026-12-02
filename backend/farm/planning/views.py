@@ -2,8 +2,9 @@
 
 import logging
 from copy import copy
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
+from typing import Any
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
@@ -27,6 +28,8 @@ from django.utils.dateparse import parse_date
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 from rest_framework import generics, serializers, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import APIException
+from rest_framework.request import Request
 from rest_framework.response import Response
 
 from config.languages import resolve_request_language
@@ -45,6 +48,7 @@ from farm.models import (
     Season,
     Task,
 )
+from farm.planning.crop_layout_consequences import assess_crop_layout, read_layout_confirmation
 from farm.planning.crop_layout_moves import (
     CropLayoutMoveReceiptSerializer,
     CropLayoutMoveSerializer,
@@ -96,11 +100,6 @@ from farm.services.crop_inheritance import (
 )
 from farm.services.crop_rotation import RotationService, suggest_beds
 from farm.services.germination_check import check_germination
-from farm.services.graphic_position_locks import (
-    clear_crop_layout_lock_on_placement_change,
-    require_unlocked_crop_layout_edit,
-    require_unlocked_stem_edits,
-)
 from farm.services.seasonal_harvest import (
     early_recorded_perennial_plan_ids,
     harvest_occurrence_page,
@@ -712,7 +711,7 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
     @extend_schema(request=CropLayoutPlacementSerializer)
     @action(detail=True, methods=['post'], url_path='layout-placement')
     @transaction.atomic
-    def layout_placement(self, request, pk: str | None = None) -> Response:
+    def layout_placement(self, request: Request, pk: str | None = None) -> Response:
         """Preview and change the footprint of this exact existing plan (#1582)."""
         payload = CropLayoutPlacementSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
@@ -720,22 +719,67 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
         lock_crop_layout_project(request.active_project.pk)
         self._lock_plan()
         plan = self.get_object()
-        if plan.updated_at != data['expected_updated_at']:
+        expected = data['expected_updated_at']
+        token = read_layout_confirmation(data.get('confirmation_token'))
+        stale = plan.updated_at != expected
+        if stale and token is None:
+            return self._stale_layout_placement(plan, expected)
+        proposal = self._validated_layout_placement(plan, data)
+        if isinstance(proposal, Response):
+            return proposal
+        serializer, values = proposal
+        proposed = copy(plan)
+        for name, value in values.items():
+            setattr(proposed, name, value)
+        before = serializer.crop_layout_allocation(plan)
+        after = serializer.crop_layout_allocation(proposed)
+        consequences = assess_crop_layout(plan, proposed, before, after)
+        if stale and not consequences.same_proposal(token, expected):
+            return self._stale_layout_placement(plan, expected)
+        if consequences.conflict:
+            return api_error_response(
+                code='layout_allocation_conflict',
+                detail='A recorded quantity exceeds the proposed allocation.',
+                status_code=status.HTTP_409_CONFLICT,
+                record=consequences.conflict,
+            )
+        preview = {
+            'before': CropLayoutAllocationSerializer(before).data,
+            'after': CropLayoutAllocationSerializer(after).data,
+            'expected_updated_at': plan.updated_at.isoformat(),
+            **consequences.preview(),
+        }
+        if 'confirmed_allocation' not in data:
+            return Response(preview)
+        if stale or (
+            (consequences.has_recorded_work or 'confirmation_token' in data)
+            and not consequences.accepts(token)
+        ):
+            return api_error_response(
+                code='layout_work_changed',
+                detail='Review the current allocation and recorded work before confirming.',
+                status_code=status.HTTP_409_CONFLICT,
+                preview=preview,
+            )
+        if after != data['confirmed_allocation']:
             return api_error_response(
                 code='layout_preview_stale',
-                detail='The plan changed. Reload it and review the placement.',
+                detail='The allocation changed. Reload it and review the placement.',
                 status_code=status.HTTP_409_CONFLICT,
-                conflict=GraphicConflict.from_updated_record(
-                    'crop_layout', plan, data['expected_updated_at'],
-                ).payload(request),
             )
+        batch_id = commit_crop_layout(self, plan, proposed, values) if values else None
+        return Response({**self.get_serializer(proposed).data, 'undo_batch_id': batch_id})
+
+    def _validated_layout_placement(
+        self, plan: PlantingPlan, data: dict[str, Any],
+    ) -> tuple[PlantingPlanSerializer, dict[str, Any]] | Response:
         if plan.bed_id:
             plan.bed = Bed.objects.select_for_update().get(pk=plan.bed_id)
         spacing = {name: data[name] for name in SPACING_FIELDS if name in data}
         serializer = self.get_serializer(
-            plan, data={'layout': request.data['layout'], **spacing}, partial=True,
+            plan, data={'layout': self.request.data['layout'], **spacing}, partial=True,
         )
-        season_id = resolve_season_id_from_request(request)
+        season_id = resolve_season_id_from_request(self.request)
         if not serializer.get_layout_location_id(plan) or plan.season_id != season_id:
             return api_error_response(
                 code='layout_placement_unavailable',
@@ -754,37 +798,17 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
             name: value for name, value in serializer.validated_data.items()
             if name in LAYOUT_FIELDS and value != getattr(plan, name)
         }
-        require_unlocked_crop_layout_edit(plan, values, allow_unplacement=True)
-        serializer.check_layout_occupancy(request.active_project, locked_bed=plan.bed)
-        proposed = copy(plan)
-        for name, value in values.items():
-            setattr(proposed, name, value)
-        before = serializer.crop_layout_allocation(plan)
-        after = serializer.crop_layout_allocation(proposed)
-        if (before != after or values.keys() & spacing.keys()) and (
-            any(getattr(plan, field) is not None for field in plan.ACTUAL_DATE_FIELDS)
-            or plan.harvest_occurrence_actuals
-            or plan.harvest_allocations.exists()
-            or plan.crop_losses.exists()
-        ):
-            return api_error_response(
-                code='layout_placement_protected',
-                detail='Recorded work prevents changing this allocation.',
-                status_code=status.HTTP_409_CONFLICT,
-            )
-        if 'confirmed_allocation' not in data:
-            return Response({
-                'before': CropLayoutAllocationSerializer(before).data,
-                'after': CropLayoutAllocationSerializer(after).data,
-            })
-        if after != data['confirmed_allocation']:
-            return api_error_response(
-                code='layout_preview_stale',
-                detail='The allocation changed. Reload it and review the placement.',
-                status_code=status.HTTP_409_CONFLICT,
-            )
-        batch_id = commit_crop_layout(self, plan, proposed, values) if values else None
-        return Response({**self.get_serializer(proposed).data, 'undo_batch_id': batch_id})
+        serializer.check_layout_occupancy(self.request.active_project, locked_bed=plan.bed)
+        return serializer, values
+
+    def _stale_layout_placement(self, plan: PlantingPlan, expected: datetime) -> Response:
+        return api_error_response(
+            code='layout_preview_stale',
+            detail='The plan changed. Reload it and review the placement.',
+            status_code=status.HTTP_409_CONFLICT,
+            conflict=GraphicConflict.from_updated_record('crop_layout', plan, expected)
+            .payload(self.request),
+        )
 
     @action(detail=True, methods=['patch'], url_path='individual-placement')
     @transaction.atomic
@@ -803,7 +827,6 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
             )
         serializer = self.get_serializer(plan, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
-        require_unlocked_stem_edits(plan, serializer.validated_data.get('individual_positions'))
         self.perform_update(serializer)
         return Response(serializer.data)
 
@@ -890,7 +913,7 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
         data = serializer.validated_data
         plan = serializer.instance
         if self.action in {'update', 'partial_update'}:
-            self._check_ordinary_position_edit(plan, data)
+            self._require_checked_ordinary_layout(serializer)
         serializer.check_layout_occupancy(self.request.active_project)
         crop = data.get('crop')
         if plan.is_individual and crop is not None and crop.pk != plan.crop_id:
@@ -902,7 +925,6 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
         actual_dates_only = serializer.is_actual_date_update(serializer.validated_data)
         save_legacy_occurrence = actual_dates_only and self._apply_legacy_harvest_patch(serializer)
         instance = serializer.save(updated_by=current_user)
-        clear_crop_layout_lock_on_placement_change(instance, previous_snapshot['layout'])
         if save_legacy_occurrence:
             instance.save(update_fields=['harvest_occurrence_actuals', 'updated_at'])
         if not actual_dates_only:
@@ -912,14 +934,27 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
         self.record_revision(instance, EntityRevision.ACTION_UPDATED, previous_snapshot=previous_snapshot)
 
     @staticmethod
-    def _check_ordinary_position_edit(plan, data):
-        if 'individual_positions' in data:
-            require_unlocked_stem_edits(plan, data['individual_positions'])
-        layout_changes = {
-            name for name in ('bed', *LAYOUT_FIELDS)
-            if name in data and data[name] != getattr(plan, name)
-        }
-        require_unlocked_crop_layout_edit(plan, layout_changes)
+    def _require_checked_ordinary_layout(serializer: PlantingPlanSerializer) -> None:
+        plan = serializer.instance
+        data = serializer.validated_data
+        changes = {name: data[name] for name in LAYOUT_FIELDS if name in data
+                   and data[name] != getattr(plan, name)}
+        if not changes or not (plan.layout or changes.get('layout')):
+            return
+        proposed = copy(plan)
+        for name, value in changes.items():
+            setattr(proposed, name, value)
+        consequences = assess_crop_layout(
+            plan, proposed, serializer.crop_layout_allocation(plan),
+            serializer.crop_layout_allocation(proposed),
+        )
+        if consequences.has_recorded_work or data.keys() & PlantingPlan.ACTUAL_DATE_FIELDS:
+            error = APIException({
+                'code': 'layout_confirmation_required',
+                'detail': 'Review and confirm this correction in Graphic.',
+            })
+            error.status_code = status.HTTP_409_CONFLICT
+            raise error
 
     def _apply_legacy_harvest_patch(self, serializer: PlantingPlanSerializer) -> bool:
         fields = serializer.validated_data

@@ -1,10 +1,13 @@
 import { useEffect, useRef } from 'react';
 import type Konva from 'konva';
-import { Group, Line, Rect, Text, Transformer, type KonvaNodeEvents } from 'react-konva';
+import { Group, Line, Rect, Shape, Text, Transformer, type KonvaNodeEvents } from 'react-konva';
 import { useTheme } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import type { PlantingPlan } from '../api/types';
-import { layoutRect, layoutRowSegments, type LayoutRect, type RowDirection } from '../planting-plans/plantLayouts';
+import {
+  layoutExceedsBed, layoutRect, layoutRowPattern, layoutRowSegments, visibleLayoutPlantGrid,
+  type LayoutRect, type LayoutRowPattern, type RowDirection,
+} from '../planting-plans/plantLayouts';
 import { projectRectInParent, rotateRectBetweenSizes, type GraphicalRotation } from './graphicalLayoutUtils';
 import { graphicalCropPhaseColor } from './graphicalDisplayStyle';
 import { includesTasks, type BedCultivationEntry, type GraphicalDisplayMode } from './graphicalCultivation';
@@ -87,10 +90,89 @@ function CropLayoutHandles({ region, surface, size, rotation, coarse, onDraft, o
   </>;
 }
 
+const ROW_GAP_PX = 5;
+const PLANT_GAP_PX = 10;
+const MAX_VISIBLE_POINTS = 24_000;
+const MAX_VISIBLE_ROWS = 1_600;
+
+interface PlantPointGrid {
+  start: { x: number; y: number };
+  rowStep: { x: number; y: number };
+  plantStep: { x: number; y: number };
+  rowCount: number;
+  plantsPerRow: number;
+  radius: number;
+}
+
+function rowDetail(
+  pattern: LayoutRowPattern,
+  visible: LayoutRect | undefined,
+  toCanvas: (rect: LayoutRect) => LayoutRect,
+  scale: number,
+  pointLimit: number,
+) {
+  const { alongLength, rows, plants } = pattern;
+  const projectPatternPoint = (row: number, plant: number) => toCanvas(
+    { x: alongLength ? row : plant, y: alongLength ? plant : row, width: 0, height: 0 },
+  );
+  const origin = projectPatternPoint(rows.first, plants.first);
+  const nextRow = projectPatternPoint(rows.first + rows.spacing, plants.first);
+  const nextPlant = projectPatternPoint(rows.first, plants.first + plants.spacing);
+  const rowStep = { x: nextRow.x - origin.x, y: nextRow.y - origin.y };
+  const plantStep = { x: nextPlant.x - origin.x, y: nextPlant.y - origin.y };
+  const rowGap = Math.hypot(rowStep.x, rowStep.y) * scale;
+  const plantGap = Math.hypot(plantStep.x, plantStep.y) * scale;
+  if (rowGap < ROW_GAP_PX) return null;
+
+  if (Math.min(rowGap, plantGap) + 1e-8 >= PLANT_GAP_PX) {
+    const radius = Math.min(3, Math.min(rowGap, plantGap) * 0.23) / scale;
+    // Keep circles crossing the viewport edge until the entire dot leaves it.
+    const margin = radius * Math.max(rows.spacing * scale / rowGap, plants.spacing * scale / plantGap);
+    const padded = visible && { x: visible.x - margin, y: visible.y - margin,
+      width: visible.width + margin * 2, height: visible.height + margin * 2 };
+    const grid = visibleLayoutPlantGrid(pattern, padded);
+    const count = grid.rows.count * grid.plants.count;
+    if (!count) return null;
+    if (count <= pointLimit) {
+      return { points: { start: projectPatternPoint(grid.rows.first, grid.plants.first),
+        rowStep, plantStep, rowCount: grid.rows.count, plantsPerRow: grid.plants.count, radius } };
+    }
+  }
+
+  if (visibleLayoutPlantGrid(pattern, visible).rows.count > MAX_VISIBLE_ROWS) return null;
+  const segments = layoutRowSegments(pattern, visible);
+  return segments.length ? { segments } : null;
+}
+
+function CropLayoutPlantPoints({ planId, points, region, fill }: {
+  planId: number;
+  points: PlantPointGrid;
+  region: Surface;
+  fill: string;
+}) {
+  const { start, rowStep, plantStep, rowCount, plantsPerRow, radius } = points;
+  return <Shape {...region} fill={fill} listening={false} perfectDrawEnabled={false}
+    data-testid={`crop-layout-points-${planId}`}
+    sceneFunc={(context, shape) => {
+      context.beginPath();
+      for (let row = 0; row < rowCount; row += 1) {
+        const rowX = start.x - region.x + row * rowStep.x;
+        const rowY = start.y - region.y + row * rowStep.y;
+        for (let plant = 0; plant < plantsPerRow; plant += 1) {
+          const x = rowX + plant * plantStep.x;
+          const y = rowY + plant * plantStep.y;
+          context.moveTo(x + radius, y);
+          context.arc(x, y, radius, 0, 2 * Math.PI);
+        }
+      }
+      context.fillShape(shape);
+    }} />;
+}
+
 /**
  * Placed crop layouts of one bed (#1582) in the bed's rendered frame. Planting
- * details draws the generated rows at their real spacing; the crop modes show
- * only the simplified region. Rows are never individual, selectable plants.
+ * details draws row lines or planned plant centres at their real spacing.
+ * The crop modes show the simplified region. The pattern never owns hits.
  * With `objectKey`, a layout is a click target of its bed (the bed is still
  * selected) that names its plan in `data-crop-layout-plan`, so the canvas can
  * open it for editing; the edited one draws its draft.
@@ -131,6 +213,10 @@ export function GraphicalCropLayouts({
   const visible = visibleRect && rotateRectBetweenSizes({
     ...visibleRect, x: visibleRect.x - surface.x, y: visibleRect.y - surface.y,
   }, surface, size, inverse);
+  // Successive layouts can overlap in a date range. Share the drawing
+  // budget between their patterns so a dense season stays responsive.
+  const rowLayouts = timeRange ? entries.filter(entry => entry.plan.layout?.kind === 'rows').length : 1;
+  const pointLimit = Math.floor(MAX_VISIBLE_POINTS / Math.max(1, rowLayouts));
   const activeId = selected?.planId ?? highlightedPlanId;
   const movingItems = new Map(moveSelection?.items.map(item => [item.id, item]));
   const isHighlighted = (id: number) => id === activeId || movingItems.has(id);
@@ -160,16 +246,14 @@ export function GraphicalCropLayouts({
         width_m: moving.width, length_m: moving.height } : layout;
     const region = toCanvas(layoutRect(movingLayout));
     const spacing = isSelected && selected.marginM === null ? null : isSelected ? selected.spacing : plan.layout_spacing;
-    const acrossRowIsHorizontal = (layout.direction !== 'across_width') === (rotation % 180 === 0);
-    const acrossPixels = (acrossRowIsHorizontal ? region.width : region.height) * scale;
-    const acrossMetres = Number(layout.direction === 'across_width' ? layout.length_m : layout.width_m);
-    const rowGap = spacing && spacing.row_m * acrossPixels / acrossMetres;
-    const rows = detailed && layout.kind === 'rows' && spacing && rowGap && rowGap >= 5
-      ? layoutRowSegments(movingLayout, spacing, visible) : [];
+    const validDraft = !isSelected || (draft && !layoutExceedsBed(draft, size));
+    const pattern = detailed && layout.kind === 'rows' && spacing && validDraft
+      ? layoutRowPattern(movingLayout, spacing) : null;
+    const detail = pattern && rowDetail(pattern, visible, toCanvas, scale, pointLimit);
     const taskLabel = urgency && task ? `${BED_TASK_SYMBOLS[urgency]} ${task.outstanding}` : '';
     const label = mode === 'tasks' || taskOnly ? taskLabel : formatCropDisplayName(plan);
     const showLabel = label && region.width * scale >= (mode === 'tasks' || taskOnly ? 30 : 54)
-      && region.height * scale >= 20 && !isSelected && (!detailed || !rows.length);
+      && region.height * scale >= 20 && !isSelected && (!detailed || !detail);
     const events = moveEvents?.(plan.id, Boolean(moving));
     const draggable = Boolean(events?.onDragStart);
     return (
@@ -187,7 +271,9 @@ export function GraphicalCropLayouts({
         {showLabel && <Text x={region.x} y={region.y} width={region.width} height={region.height}
           fontSize={12 / scale} padding={4 / scale} align="center" verticalAlign="middle" wrap="none" ellipsis
           text={label} fill={taskColors?.glyph ?? theme.palette.text.primary} listening={false} />}
-        {rows.map((row, index) => {
+        {detail?.points && <CropLayoutPlantPoints planId={plan.id} points={detail.points}
+          region={region} fill={alpha(color, 0.95)} />}
+        {detail?.segments?.map((row, index) => {
           const start = toCanvas({ x: row.x1, y: row.y1, width: 0, height: 0 });
           const end = toCanvas({ x: row.x2, y: row.y2, width: 0, height: 0 });
           return <Line key={index} points={[start.x, start.y, end.x, end.y]} stroke={alpha(color, 0.95)}

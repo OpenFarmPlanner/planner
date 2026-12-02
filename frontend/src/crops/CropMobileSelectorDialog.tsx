@@ -26,7 +26,6 @@ import {
 import { HighlightedText } from '../components/HighlightedText';
 import { useSearchExpandedGroups } from './useSearchExpandedGroups';
 import { CropBulkSelectionActions, CropBulkSelectionRow } from './CropBulkSelectionControls';
-import { CropColorSwatch } from './CropColorSwatch';
 import type { ProjectCropSelection } from './useProjectCropSelection';
 
 const EMPTY_MATCHED_GROUP_ROW_IDS: ReadonlySet<string> = new Set();
@@ -184,7 +183,6 @@ export function CropMobileSelectorDialog({
                     sx={mobileCropChevronButtonSx}
                     placeholderWidth={MOBILE_TOUCH_TARGET_SIZE}
                   />
-                  {crop ? <CropColorSwatch crop={crop} /> : null}
                   <ListItemText
                     primary={highlightQuery
                       ? <HighlightedText text={rowLabel} query={highlightQuery} />

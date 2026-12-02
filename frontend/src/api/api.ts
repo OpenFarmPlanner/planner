@@ -507,11 +507,20 @@ export const bedAPI = {
   delete: (id: number) => http.delete(`/beds/${id}/`),
 };
 
+const growingAreaURL = (kind: GrowingAreaKind, id: number) =>
+  `/${{ bed: 'beds', field: 'fields', location: 'locations' }[kind]}/${id}/`;
+const correctionParams = { geometry_action: 'correction' };
+
 export const growingAreaGeometryAPI = {
-  updateFromGraphic: (kind: GrowingAreaKind, id: number, data: GraphicMeasurementUpdate) =>
-    http.patch<Bed | Field | Location>(`/${{ bed: 'beds', field: 'fields', location: 'locations' }[kind]}/${id}/`, {
+  updateFromGraphic: (kind: GrowingAreaKind, id: number, data: GraphicMeasurementUpdate,
+    options: { correction?: boolean; automatic?: boolean } = {}) =>
+    http.patch<Bed | Field | Location>(growingAreaURL(kind, id), {
       ...data, ...(kind !== 'location' && { graphic_position_edit: true }),
-    }),
+    }, { params: options.correction ? correctionParams : options.automatic ? { graphic_measurement: 'checked' } : undefined }),
+  correctMeasurements: (kind: GrowingAreaKind, id: number, data: {
+    length_m?: number | null; width_m?: number | null; area_sqm?: number;
+    expected_geometry: GraphicMeasurementUpdate['expected_geometry'];
+  }) => http.patch<Bed | Field | Location>(growingAreaURL(kind, id), data, { params: correctionParams }),
   preview: (data: GeometryChangeRequest) =>
     http.post<GeometryChangePreview>('/growing-area-geometry/preview/', data),
   confirm: (token: string, requestId: string) =>
@@ -612,9 +621,10 @@ export const plantingPlanAPI = {
       layout, expected_updated_at, ...spacing,
     }),
   saveCropLayoutPlacement: (id: number, layout: import('./types').PlantLayout | null, expected_updated_at: string,
-    confirmed_allocation: import('./types').CropLayoutAllocation, spacing?: import('./types').CropLayoutSpacingInput) =>
+    confirmed_allocation: import('./types').CropLayoutAllocation, spacing?: import('./types').CropLayoutSpacingInput,
+    confirmation_token?: string) =>
     http.post<PlantingPlan & { undo_batch_id: number | null }>(`/planting-plans/${id}/layout-placement/`, {
-      layout, expected_updated_at, confirmed_allocation, ...spacing,
+      layout, expected_updated_at, confirmed_allocation, confirmation_token, ...spacing,
     }),
   update: (id: number, data: PlantingPlan) => http.put<PlantingPlan>(`/planting-plans/${id}/`, withActiveProject(data)),
   patch: (id: number, data: Partial<PlantingPlan>) => http.patch<PlantingPlan>(`/planting-plans/${id}/`, withActiveProject(data)),
@@ -760,10 +770,6 @@ export const layoutAPI = {
     http.put<LocationLayoutsResponse>(`/locations/${locationId}/layouts/`, payload),
   moveByLocation: (locationId: number, payload: GraphicAreaMovePayload) =>
     http.patch<LocationLayoutsResponse & { batch_id: number }>(`/locations/${locationId}/layouts/`, payload),
-  setPositionLock: (locationId: number, target: string, locked: boolean, planId?: number) =>
-    http.patch<{ position_locks: string[] }>(`/locations/${locationId}/position-locks/`, {
-      target, locked, ...(planId === undefined ? {} : { plan_id: planId }),
-    }),
 };
 
 

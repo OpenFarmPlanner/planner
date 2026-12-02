@@ -1504,6 +1504,8 @@ function FieldsBedsHierarchy({
     const { locationId, fieldId, bedId } = row;
     return growingAreaActions(row.type, {
       openDetails: detailPath ? () => openRowDetails(detailPath, row.id) : undefined,
+      correctMeasurements: detailPath && row.geometryStatus === 'active'
+        ? () => openRowDetails(`${detailPath}?correctMeasurements=1`, row.id) : undefined,
       addChild: row.type === "location" && locationId ? () => handleAddField(locationId)
         : row.type === "field" && fieldId ? () => handleAddBed(fieldId) : undefined,
       bulkCreateBeds: row.type === "field" && fieldId ? () => setBulkCreateFieldId(fieldId) : undefined,

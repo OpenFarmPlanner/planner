@@ -129,13 +129,15 @@ logic stays separate: `components/hierarchy/utils/growingAreaSearch.ts` here,
 
 ## Graphic workspace toolbar
 
-On narrow widths and in phone landscape, the workspace row keeps the view
-switch, location and crop reference date directly reachable. Its workspace
-menu offers the four display modes, graphic editing and Spacing. The menu
-button highlights active editing. Compact dates include a two-digit year when
-space allows and the date control exposes the full date. Wider workspaces
-keep the direct display, editing and spacing controls and full-year dates.
-In-canvas navigation uses its own menu in every layout.
+List and Graphic stay in the shared topbar. Add location appears there in List
+and in Edit areas. The Graphic workspace
+toolbar groups the location selector, **Edit areas** and **Add plants** on its
+left. The reference date and Graphic settings sit on the right. When the date
+is irrelevant, the editing controls and settings stay in place. A project with
+one location does not need a selector. Narrow layouts use labeled icon buttons.
+Compact dates include a two-digit year when space allows, and the date button's
+accessible name includes the full date. In fullscreen, date and settings stay
+together beside the canvas tools.
 
 The Legend button stays in the bottom-left corner of the canvas during pan,
 zoom and fullscreen. It opens a scrollable popover with the current display

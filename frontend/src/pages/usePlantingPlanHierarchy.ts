@@ -299,7 +299,7 @@ export function usePlantingPlanHierarchy(shouldShowProjectRequiredState: boolean
         95,
         120,
       ),
-      plants: estimateColumnWidth([t('plantingPlans:columns.plantsCount'), '≈ 9999'], 96, 122),
+      plants: estimateColumnWidth([t('plantingPlans:tableHeaders.plantsCount'), '≈ 9999'], 96, 122),
       notes: 220,
     };
   }, [bedColumnLabel, beds, cultivationTypeOptions, cropOptions, numberLocale, t, typography]);

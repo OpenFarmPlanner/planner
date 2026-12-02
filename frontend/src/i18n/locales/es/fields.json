@@ -30,14 +30,6 @@
     "graphical": "Gráfico"
   },
   "graphical": {
-    "positionLock": {
-      "lock": "Bloquear posición",
-      "unlock": "Desbloquear posición",
-      "locked": "Posición bloqueada",
-      "blocked": "Desbloquea la posición para cambiarla.",
-      "descendantsBlocked": "Desbloquea las posiciones de esta superficie antes de moverla a otra ubicación.",
-      "saveFailed": "No se pudo guardar el bloqueo de la posición."
-    },
     "display": {
       "title": "Vista del gráfico",
       "layers": "Capas",
@@ -73,7 +65,7 @@
         "overlap": "Zonas superpuestas",
         "shortGap": "Espacio insuficiente para caminos"
       },
-      "legendLayoutDetail": "Superficie de cultivo colocada. Acércate para ver las filas.",
+      "legendLayoutDetail": "Superficie de cultivo colocada. Acércate para ver las filas y los puntos de plantación previstos.",
       "legendLayoutRange": "Zonas de cultivo en distintos momentos de este periodo.",
       "legendLayoutTasks": "Superficie de cultivo colocada con la urgencia de sus tareas.",
       "legendLayoutCrop": "Superficie de cultivo colocada con el color del cultivo.",
@@ -178,7 +170,7 @@
     "viewModeDescription": "Navegar, ampliar y consultar detalles. Las parcelas y los bancales solo se pueden mover o editar en el modo de edición.",
     "editModeDescription": "Mueve superficies o modifica sus dimensiones.",
     "editModeBanner": "Edición de superficies activa",
-    "locationEditModeHelp": "Mueve superficies o modifica sus dimensiones.",
+    "locationEditModeHelp": "Edita aquí las superficies de cultivo. Supr comprueba si se puede eliminar la selección.",
     "editModeShortcut": "Atajo: Alt+E",
     "locationEditModeAction": "Editar superficies",
     "locationEditModeExit": "Terminar de editar las superficies",
@@ -194,10 +186,6 @@
       "measuredOnly": "Solo superficies con medidas",
       "approximate": "Esquema aproximado"
     },
-    "panUp": "Desplazar hacia arriba",
-    "panDown": "Desplazar hacia abajo",
-    "panLeft": "Desplazar a la izquierda",
-    "panRight": "Desplazar a la derecha",
     "rotateLeft": "Girar la vista 90° a la izquierda",
     "rotateRight": "Girar la vista 90° a la derecha",
     "fitToView": "Ajustar todo",
@@ -227,6 +215,20 @@
       "clear": "Borrar selección",
       "start": "Seleccionar varias"
     },
+    "navigation": {
+      "rotateLeftShortcut": "Mayús+R"
+    },
+    "position": {
+      "title": "Editar posición",
+      "parcelOrigin": "Desde la esquina superior izquierda de la parcela en la vista gráfica sin girar.",
+      "locationOrigin": "Desde la esquina superior izquierda de la ubicación en la vista gráfica sin girar.",
+      "invalid": "Introduce dos números con un máximo de dos decimales.",
+      "reload": "Cargar la posición actual",
+      "unavailable": "Esta posición no se puede editar en este momento.",
+      "apply": "Aplicar",
+      "x": "X (m)",
+      "y": "Y (m)"
+    },
     "moveSelection": {
       "layouts": {
         "label": "Mover disposiciones de plantación",
@@ -244,9 +246,6 @@
       "title_many": "Mover {{count}} bancales",
       "title_other": "Mover {{count}} bancales",
       "hint": "Toca o haz clic con Mayús en más superficies. Arrastra o usa las flechas para moverlas todas (10 cm, con Mayús 1 m).",
-      "chooseDestination": "Elegir destino",
-      "destinationTitle": "Destino de «{{name}}»",
-      "destinationHint": "Toca o haz clic donde debe quedar el centro de esta superficie.",
       "saveError": "No se pudieron guardar las posiciones.",
       "clear": "Borrar selección",
       "overlap": "Esta posición se superpone con una superficie de cultivo vecina.",
@@ -283,11 +282,10 @@
       "size": "{{length}} × {{width}} m ({{area}} m²)"
     },
     "dimensions": {
-      "title": "Medidas de «{{name}}»",
       "saved": "Medidas de «{{name}}» guardadas.",
+      "title": "Medidas de «{{name}}»",
       "notMeasured": "Aún no hay medidas. Introduce la longitud y la anchura.",
       "locationNotMeasured": "Aún no hay medidas. Con longitud y anchura, la ubicación obtiene un límite en el gráfico.",
-      "anchor": "La posición se mantiene; la superficie crece o se reduce desde su esquina guardada.",
       "saveError": "No se han podido guardar las medidas.",
       "stale": "Las medidas guardadas cambiaron. Tu borrador sigue aquí.",
       "reviewCurrent": "Revisar las medidas guardadas",
@@ -295,7 +293,10 @@
       "reviewedHandle": "Si es necesario, vuelve a ajustar la posición con los tiradores.",
       "reviewedMissing": "Las medidas guardadas están incompletas. Revisa el borrador antes de guardarlo.",
       "loadFailed": "No se pudieron cargar las medidas actuales.",
-      "handles": "Arrastra los tiradores de las esquinas y los bordes, o introduce las medidas."
+      "invalid": "Introduce un largo y un ancho completos, mayores que cero.",
+      "notSaved": "No se cambiaron las medidas.",
+      "saving": "Guardando medidas…",
+      "retry": "Volver a intentar"
     },
     "cropLayout": {
       "spacingInMetres": "{{name}} (m)",
@@ -303,7 +304,7 @@
       "tighterSpacing": "La separación es menor que la recomendada para este cultivo.",
       "suggestedRepresentation": "Sugerencia: {{choice}}",
       "addShort": "Plantas",
-      "spacing": "Distancias",
+      "spacing": "Distancias de plantación",
       "editAction": "Editar la disposición de la plantación",
       "editPlan": "Editar el plan de cultivo",
       "zoomToCrop": "Acercar al cultivo",
@@ -322,12 +323,29 @@
       "capacity": "La superficie del bancal no basta para esta distribución y los otros planes durante este periodo.",
       "areaFollowsLayout": "Edita la zona para cambiar la superficie o elimina su colocación gráfica.",
       "unavailable": "Este plan no se puede colocar en el gráfico.",
+      "corrections": {
+        "title": "¿Corregir este plan de cultivo?",
+        "confirm": "Aplicar corrección",
+        "outcome": "Se recalculan las necesidades de semillas y la previsión de cosecha. Se conservan las fechas reales, las cantidades y asignaciones de cosecha, las pérdidas y los registros vinculados.",
+        "rowCount": "Filas: {{value}}",
+        "rowLength": "Longitud por fila: {{value}} m",
+        "rowMetres": "Longitud total de las filas: {{value}} m",
+        "spacing": "{{name}}: {{value}} m",
+        "fact": "{{name}} · {{date}}",
+        "harvest": "Asignación de cosecha · {{date}} · {{quantity}}",
+        "more_one": "{{count}} registro más.",
+        "more_many": "{{count}} registros más.",
+        "more_other": "{{count}} registros más.",
+        "openPlan": "Abrir plan de cultivo",
+        "lossConflict": "Pérdida del {{date}}: {{recorded}} registradas, {{proposed}} propuestas. Revisa la pérdida en el plan de cultivo o ajusta la asignación.",
+        "harvestConflict": "Cosecha del {{date}}: {{recorded}} cosechados, {{proposed}} propuestos. Revisa la superficie en la asignación de cosecha o ajusta la asignación propuesta.",
+        "changed": "La vista previa se ha actualizado. Revisa las estimaciones y el trabajo registrado.",
+        "useGraphic": "Revisa y confirma esta corrección en la vista gráfica."
+      },
       "protectedAllocation": "No se pueden cambiar los valores porque ya hay trabajos registrados.",
       "title": "Disposición de «{{name}}»",
       "edit": "Editar la disposición de «{{name}}»",
       "switchDirection": "Cambiar la dirección de las filas",
-      "offsetAlong": "Distancia a lo largo (m)",
-      "offsetAcross": "Distancia a lo ancho (m)",
       "remove": "Quitar la colocación gráfica",
       "confirmRemove": "Quita la posición de «{{name}}» del gráfico. El plan de cultivo conserva la superficie, el número de plantas y los registros.",
       "saved": "Disposición de «{{name}}» guardada.",

@@ -216,10 +216,10 @@ actions when measured content fits. `useResponsiveTopbarControls` moves them
 and the primary action into a shared wrapping row otherwise. Route resets
 clear the slot before the next page's registration.
 
-Growing Areas keeps List, Graphic and Add location in the shared title row
-across views and editing modes (#1884). The Graphic content toolbar above the
-canvas groups the location selector and crop date, Edit areas and Add plants,
-then Graphic settings at the far right. The selector appears when there are
+Growing Areas keeps List and Graphic in the shared title row. Add location
+uses the same row in List and in Graphic → Edit areas (#1963). The Graphic content toolbar above the
+canvas groups the location selector, Edit areas and Add plants on the left,
+with the crop date and Graphic settings on the right. The selector appears when there are
 multiple locations, and controls use compact icon buttons as space tightens.
 Edit areas hides plant creation and the crop date. A plant draft hides physical
 editing until the draft is saved or cancelled. The remaining controls keep
@@ -237,24 +237,36 @@ is closed (short phone landscape defers the unread note to a taller view), and t
 two appear in sequence. Graphic keeps its gesture lessons separate from the
 shared table lesson for each input mode. Show hints again in Account settings
 restores both Graphic lessons and the optional planning note across devices.
-Selecting a measured location, parcel or bed in Edit areas, or the *Edit
+Selecting a location, parcel or bed in Edit areas, or using the *Edit
 dimensions* command, opens a contextual toolbar above the drawing area
-(`GraphicalContextToolbar`, #1776) with its name, length, width, area and
-Save/Cancel. Selection alone takes no focus and writes nothing; the command
+(`GraphicalContextToolbar`, #1776) with its name, length, width and area.
+Canvas selection keeps keyboard focus in Graphic and writes nothing. The command
 focuses the inputs. The toolbar shortens the drawn stage instead of the page,
 and the camera follows so the picture stays put, except that a selection near
 the top moves down just enough to stay uncovered. Escape first drops unsaved
-values, then clears the selection; leaving Edit areas clears an unchanged one.
-The unsaved measurements keep the same local undo history as the move draft
-(#1780): a whole resize with the handles and each field's typed value (until the
-input loses the focus) are one step each; Ctrl/⌘+Z, Ctrl/⌘+Y or Ctrl/⌘+Shift+Z
-and the toolbar's Undo/Redo step through them, while focus in an input keeps the
-browser's own text undo. Escape drops the values together with the history.
+values, then clears the selection. Releasing a handle or pressing Enter or
+leaving the two numeric inputs commits one checked physical change from the
+selected season. Tab between the inputs keeps both values in the same edit.
+An invalid value stays editable with an error. When plans or history prevent
+the change, the dialog shows the consequence at that point. Explicit
+measurement correction still has Save/Cancel and its confirmation.
+Without a season, an unused initial setup can be edited directly and reversed
+while it remains unused. Other seasonless changes require explicit review.
+
+Graphic view supports inspection, navigation, planting plans and tasks. Edit
+areas enables creating, duplicating, moving, resizing and removing physical
+areas. The context menu, selection toolbar and Delete key use the same checked
+removal for the selected area or compatible group.
+
+Edit areas uses the committed history for area changes, independent of
+selection. Undo and Redo sit beside Edit areas on wide layouts and inside
+the canvas tools disclosure on compact layouts. Ctrl/⌘+Z, Ctrl/⌘+Y and
+Ctrl/⌘+Shift+Z use the same checked history. An input keeps native text undo.
 In Planting details (outside Edit areas), clicking a placed crop layout (#1582)
-selects its bed as before and opens the same kind of toolbar for the layout
-(`GraphicalCropLayoutToolbar`, `useCropLayoutEdit`): length, width and offsets
-in the bed with a live draft and row preview, Save, Cancel and *Remove
-placement*, which keeps the plan's area and rows. Rows run along the bed's
+opens its preview. *Edit planting pattern* opens the layout toolbar
+(`GraphicalCropLayoutToolbar`, `useCropLayoutEdit`) with length, width, planting
+spacing and a live draft. Dragging or arrow keys move the pattern. *Remove
+placement* preserves the plan's area and rows. Rows run along the bed's
 length by default. Creation and editing can preview the across-width direction
 using the same row and in-row spacings. *Switch row direction* on the
 drawn rows opens the same draft with the other direction selected.
@@ -360,12 +372,12 @@ In Edit areas, Shift or Ctrl/⌘+click adds beds of one parcel, or parcels of
 one location, to a move selection (`useGraphicalMoveSelection`). Dragging any
 member translates the group by the same delta. Arrow keys move the selection
 in the drawn direction, 10 cm per repeat or 1 m with Shift. Pointer release or
-release of the last held arrow key commits the move. Choose destination in
-the move toolbar lets a single tap or click place the center of the named
-reference area and translate its selection together. It uses the same snapping
-and checked write. A pan, an out-of-bounds tap, or cancelling the destination
-choice leaves the saved positions intact. Escape cancels a gesture before
-release. Dimension changes keep their Save and Cancel actions and their
+release of the last held arrow key commits the move. For a measured bed or
+parcel in a measured parent, Edit position in the object's menu accepts
+centimetre-precision X and Y in metres from the parent's top-left in the
+unrotated Graphic. It applies the same checked translation and undo. Exact
+entry skips drag snapping and rejects positions outside the allowed geometry.
+Escape cancels a gesture before release. Dimension changes keep their Save and Cancel actions and their
 local draft history. Text fields keep native undo.
 
 The `PATCH` to the location's layouts endpoint checks the loaded geometry and
@@ -437,13 +449,6 @@ keys previews the same translation for the whole group. Releasing the pointer or
 the last held arrow commits one checked move. Escape cancels before release.
 The move keeps each plan's allocation and uses the same Graphic history controls
 for Undo and Redo.
-
-In Graphic, Lock position and Unlock position are available in the placed
-object's context menu. A selected locked object shows a padlock and its
-measurements remain readable. The location stores the preference separately
-from geometry and project versions. The checked move endpoints reject a group
-when it includes a locked target. Moving a parent still carries its descendants
-with their existing offsets. Explicit history restoration remains available.
 
 Removing the selected plant or plants (trash, the last context-menu action,
 the bar, or Delete) opens one confirmation that groups them by plan with

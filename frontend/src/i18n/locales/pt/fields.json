@@ -30,14 +30,6 @@
     "graphical": "Gráfico"
   },
   "graphical": {
-    "positionLock": {
-      "lock": "Bloquear posição",
-      "unlock": "Desbloquear posição",
-      "locked": "Posição bloqueada",
-      "blocked": "Desbloqueie a posição para a alterar.",
-      "descendantsBlocked": "Desbloqueie as posições nesta área antes de a mover para outro local.",
-      "saveFailed": "Não foi possível guardar o bloqueio da posição."
-    },
     "display": {
       "title": "Modo de visualização",
       "layers": "Camadas",
@@ -73,7 +65,7 @@
         "overlap": "Áreas sobrepostas",
         "shortGap": "Espaço insuficiente para caminhos"
       },
-      "legendLayoutDetail": "Área de cultivo posicionada. Aproxima para ver as linhas.",
+      "legendLayoutDetail": "Área de cultivo posicionada. Amplia para ver as linhas e os pontos de plantação previstos.",
       "legendLayoutRange": "Áreas das culturas em momentos diferentes deste período.",
       "legendLayoutTasks": "Área de cultivo posicionada com a urgência das suas tarefas.",
       "legendLayoutCrop": "Área de cultivo posicionada com a cor da cultura.",
@@ -178,7 +170,7 @@
     "viewModeDescription": "Navegar, ampliar e consultar detalhes. As parcelas e os canteiros apenas podem ser movidos ou editados no modo de edição.",
     "editModeDescription": "Move áreas ou altera as suas dimensões.",
     "editModeBanner": "Edição de áreas ativa",
-    "locationEditModeHelp": "Move áreas ou altera as suas dimensões.",
+    "locationEditModeHelp": "Edita aqui as áreas de cultivo. Delete verifica se a seleção pode ser removida.",
     "editModeShortcut": "Atalho: Alt+E",
     "locationEditModeAction": "Editar áreas",
     "locationEditModeExit": "Terminar a edição das áreas",
@@ -194,10 +186,6 @@
       "measuredOnly": "Só áreas com medidas",
       "approximate": "Esquema aproximado"
     },
-    "panUp": "Deslocar para cima",
-    "panDown": "Deslocar para baixo",
-    "panLeft": "Deslocar para a esquerda",
-    "panRight": "Deslocar para a direita",
     "rotateLeft": "Rodar a vista 90° para a esquerda",
     "rotateRight": "Rodar a vista 90° para a direita",
     "fitToView": "Enquadrar tudo",
@@ -227,6 +215,20 @@
       "clear": "Limpar seleção",
       "start": "Selecionar várias"
     },
+    "navigation": {
+      "rotateLeftShortcut": "Shift+R"
+    },
+    "position": {
+      "title": "Editar posição",
+      "parcelOrigin": "A partir do canto superior esquerdo da parcela na vista gráfica sem rotação.",
+      "locationOrigin": "A partir do canto superior esquerdo da exploração na vista gráfica sem rotação.",
+      "invalid": "Introduza dois números com até duas casas decimais.",
+      "reload": "Carregar posição atual",
+      "unavailable": "De momento, não é possível editar esta posição.",
+      "apply": "Aplicar",
+      "x": "X (m)",
+      "y": "Y (m)"
+    },
     "moveSelection": {
       "layouts": {
         "label": "Mover disposições de plantação",
@@ -244,9 +246,6 @@
       "title_many": "Mover {{count}} canteiros",
       "title_other": "Mover {{count}} canteiros",
       "hint": "Toque ou clique com Shift noutras áreas. Arraste ou use as setas para as mover todas (10 cm, com Shift 1 m).",
-      "chooseDestination": "Escolher destino",
-      "destinationTitle": "Destino de «{{name}}»",
-      "destinationHint": "Toque ou clique onde deve ficar o centro desta área.",
       "saveError": "Não foi possível guardar as posições.",
       "clear": "Limpar seleção",
       "overlap": "Esta posição sobrepõe-se a uma área de cultivo vizinha.",
@@ -283,11 +282,10 @@
       "size": "{{length}} × {{width}} m ({{area}} m²)"
     },
     "dimensions": {
-      "title": "Medidas de «{{name}}»",
       "saved": "Medidas de «{{name}}» guardadas.",
+      "title": "Medidas de «{{name}}»",
       "notMeasured": "Ainda não há medidas. Introduza o comprimento e a largura.",
       "locationNotMeasured": "Ainda não há medidas. Com comprimento e largura, o local recebe um limite no gráfico.",
-      "anchor": "A posição mantém-se; a área cresce ou diminui a partir do seu canto guardado.",
       "saveError": "Não foi possível guardar as medidas.",
       "stale": "As medidas guardadas mudaram. O teu rascunho continua aqui.",
       "reviewCurrent": "Rever as medidas guardadas",
@@ -295,7 +293,10 @@
       "reviewedHandle": "Se necessário, volta a ajustar a posição com as alças.",
       "reviewedMissing": "As medidas guardadas estão incompletas. Revê o rascunho antes de o guardar.",
       "loadFailed": "Não foi possível carregar as medidas atuais.",
-      "handles": "Arraste as pegas nos cantos e nas arestas ou introduza as medidas."
+      "invalid": "Introduza um comprimento e uma largura completos e superiores a zero.",
+      "notSaved": "As medidas não foram alteradas.",
+      "saving": "A guardar as medidas…",
+      "retry": "Tentar novamente"
     },
     "cropLayout": {
       "spacingInMetres": "{{name}} (m)",
@@ -303,7 +304,7 @@
       "tighterSpacing": "O espaçamento é menor do que o recomendado para esta cultura.",
       "suggestedRepresentation": "Sugestão: {{choice}}",
       "addShort": "Plantas",
-      "spacing": "Espaçamentos",
+      "spacing": "Espaçamentos de plantação",
       "editAction": "Editar a disposição da plantação",
       "editPlan": "Editar o plano de cultivo",
       "zoomToCrop": "Aproximar a cultura",
@@ -322,12 +323,29 @@
       "capacity": "A área do canteiro é insuficiente para esta disposição e os outros planos neste período.",
       "areaFollowsLayout": "Edite o contorno para alterar a área ou remova a colocação gráfica.",
       "unavailable": "Este plano não pode ser posicionado na vista gráfica.",
+      "corrections": {
+        "title": "Corrigir este plano de cultivo?",
+        "confirm": "Aplicar correção",
+        "outcome": "As necessidades de sementes e a previsão de colheita são recalculadas. As datas reais, as quantidades e atribuições da colheita, as perdas e os registos associados são mantidos.",
+        "rowCount": "Linhas: {{value}}",
+        "rowLength": "Comprimento por linha: {{value}} m",
+        "rowMetres": "Comprimento total das linhas: {{value}} m",
+        "spacing": "{{name}}: {{value}} m",
+        "fact": "{{name}} · {{date}}",
+        "harvest": "Atribuição de colheita · {{date}} · {{quantity}}",
+        "more_one": "Mais {{count}} registo.",
+        "more_many": "Mais {{count}} registos.",
+        "more_other": "Mais {{count}} registos.",
+        "openPlan": "Abrir plano de cultivo",
+        "lossConflict": "Perda em {{date}}: {{recorded}} registados, {{proposed}} propostos. Revê a perda no plano ou ajusta a atribuição proposta.",
+        "harvestConflict": "Colheita em {{date}}: {{recorded}} colhidos, {{proposed}} propostos. Revê a área na atribuição da colheita ou ajusta a área proposta.",
+        "changed": "A pré-visualização foi atualizada. Revê as estimativas e o trabalho registado.",
+        "useGraphic": "Revê e confirma esta correção na vista gráfica."
+      },
       "protectedAllocation": "Os valores do cultivo não podem mudar porque já foi registado trabalho.",
       "title": "Disposição de «{{name}}»",
       "edit": "Editar a disposição de «{{name}}»",
       "switchDirection": "Mudar a direção das linhas",
-      "offsetAlong": "Distância no comprimento (m)",
-      "offsetAcross": "Distância na largura (m)",
       "remove": "Remover o posicionamento gráfico",
       "confirmRemove": "Remove a posição de «{{name}}» da vista gráfica. O plano de cultivo mantém a área, o número de plantas e os registos.",
       "saved": "Disposição de «{{name}}» guardada.",

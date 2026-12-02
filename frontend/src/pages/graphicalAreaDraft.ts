@@ -31,7 +31,7 @@ export interface DimensionEdit {
   id: number;
   locationId: number;
   name: string;
-  original: { lengthM: number | null; widthM: number | null };
+  original: { lengthM: number | null; widthM: number | null; declaredArea?: string };
   expectedGeometry?: GeometryEditMatch;
   sceneRevision?: string;
   lengthM: number | null;
@@ -45,8 +45,16 @@ export interface DimensionEdit {
   runsAcross?: boolean;
   /** Started by a deliberate command, which moves the focus to the inputs (#1776). */
   focusInputs?: boolean;
+  correction?: boolean;
+  automatic?: boolean;
+  declaredArea?: string;
   /** Undo and redo of the unsaved measurements (#1780): one step per resize or typing burst. */
   history?: DraftHistory<DimensionSnapshot>;
+}
+
+export function allowsPartialCorrection(edit: DimensionEdit): boolean {
+  return Boolean(edit.correction && edit.declaredArea === undefined
+    && (edit.original.lengthM === null || edit.original.widthM === null));
 }
 
 export function dimensionEditBasis(area: Pick<Location, 'geometry' | 'updated_at' | 'length_m' | 'width_m'>) {
@@ -63,23 +71,29 @@ export function dimensionEditBasis(area: Pick<Location, 'geometry' | 'updated_at
 /** Review a fresh baseline while keeping each side the editor deliberately changed. */
 export function reviewDimensionEdit(edit: DimensionEdit, area: Location | Field | Bed): DimensionEdit {
   const basis = dimensionEditBasis(area);
+  if (edit.declaredArea !== undefined && area.geometry?.measurement_basis !== 'declared_area') {
+    throw new Error('The saved measurement basis changed.');
+  }
+  const declaredArea = edit.declaredArea === undefined ? undefined : String(area.area_sqm ?? '');
   return {
     ...revertedDimensionEdit(edit), ...basis, name: area.name, focusInputs: true,
+    original: { ...basis.original, declaredArea },
+    declaredArea: edit.declaredArea === edit.original.declaredArea ? declaredArea : edit.declaredArea,
     lengthM: edit.lengthM === edit.original.lengthM ? basis.original.lengthM : edit.lengthM,
     widthM: edit.widthM === edit.original.widthM ? basis.original.widthM : edit.widthM,
   };
 }
 
 /** The parts of a size draft that undo and redo restore. */
-export type DimensionSnapshot = Pick<DimensionEdit, 'lengthM' | 'widthM' | 'position' | 'runsAcross'>;
+export type DimensionSnapshot = Pick<DimensionEdit, 'lengthM' | 'widthM' | 'position' | 'runsAcross' | 'declaredArea'>;
 
-export const dimensionSnapshot = ({ lengthM, widthM, position, runsAcross }: DimensionEdit): DimensionSnapshot => ({
-  lengthM, widthM, position: position ?? null, runsAcross,
+export const dimensionSnapshot = ({ lengthM, widthM, position, runsAcross, declaredArea }: DimensionEdit): DimensionSnapshot => ({
+  lengthM, widthM, position: position ?? null, runsAcross, declaredArea,
 });
 
 const sameSnapshot = (a: DimensionSnapshot, b: DimensionSnapshot) => a.lengthM === b.lengthM && a.widthM === b.widthM
   && (a.position?.x ?? null) === (b.position?.x ?? null) && (a.position?.y ?? null) === (b.position?.y ?? null)
-  && a.runsAcross === b.runsAcross;
+  && a.runsAcross === b.runsAcross && a.declaredArea === b.declaredArea;
 
 /** Records `before` as one step, unless the edit is unchanged since then. */
 export function recordDimensionStep(edit: DimensionEdit, before: DimensionSnapshot): DimensionEdit {
@@ -102,7 +116,8 @@ export const revertedDimensionEdit = (edit: DimensionEdit): DimensionEdit => ({
 
 /** Whether the edit changes anything yet. */
 export const dimensionEditChanged = (edit: DimensionEdit): boolean => Boolean(edit.position)
-  || edit.lengthM !== edit.original.lengthM || edit.widthM !== edit.original.widthM;
+  || edit.lengthM !== edit.original.lengthM || edit.widthM !== edit.original.widthM
+  || edit.declaredArea !== edit.original.declaredArea;
 
 /** The areas of one kind with the edited area's measurements previewed. */
 export function withEditedDimensions<T extends { id?: number; length_m?: number | null; width_m?: number | null }>(

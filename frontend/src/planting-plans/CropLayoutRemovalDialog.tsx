@@ -44,7 +44,9 @@ export function CropLayoutRemovalDialog({ plan, onCancel, onRemoved, container }
     try {
       const { id, updated_at } = current;
       const preview = await plantingPlanAPI.previewCropLayoutPlacement(id, null, updated_at);
-      const result = await plantingPlanAPI.saveCropLayoutPlacement(id, null, updated_at, preview.data.after);
+      const result = await plantingPlanAPI.saveCropLayoutPlacement(
+        id, null, updated_at, preview.data.after, undefined, preview.data.confirmation_token,
+      );
       onRemoved(result.data.undo_batch_id, t('graphical.cropLayout.removed', { name }));
     } catch (failure) {
       const conflict = readGraphicConflict(failure);

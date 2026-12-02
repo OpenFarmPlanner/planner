@@ -8,12 +8,13 @@ import type { BedLayoutEntry, FieldLayoutEntry, LocationBoundaryOrigin } from ".
 import type { GraphicAreaMovePayload } from "../api/types";
 import type { GraphicalCameraState } from "../pages/graphicalFieldsGeometry";
 
+vi.mock('../commands/useCommandContext', () => ({ useRegisterCommands: vi.fn() }));
+
 interface LayoutData {
   bed_layouts: BedLayoutEntry[];
   field_layouts: FieldLayoutEntry[];
   location_boundary?: LocationBoundaryOrigin | null;
   move_revision?: string;
-  position_locks?: string[];
 }
 
 const mockUseHierarchyData = vi.fn();
@@ -365,7 +366,7 @@ it.each(['light', 'dark'] as const)('keeps compact canvas tools and their active
   const action = vi.fn();
   render(<ThemeProvider theme={theme}>
     <GraphicalCanvasTools width={375} height={600} fullscreen={false} onZoom={action} onFit={action}
-      onFullscreen={action} onRotate={action} onPan={action} onTriggerChange={action} warnings={null}
+      onFullscreen={action} onRotate={action} onTriggerChange={action} warnings={null}
       individualPlants={{ active: true, toggle: action }} />
   </ThemeProvider>);
   const toolbar = screen.getByTestId('graphical-canvas-tools');
@@ -443,19 +444,6 @@ describe("GraphicalFields", async () => {
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('region', { name: 'Beet 1' })).not.toBeInTheDocument();
     expect(bed).toHaveFocus();
-  });
-
-  it('shows a locked bed to a read-only viewer without offering lock changes', async () => {
-    listByLocationMock.mockResolvedValueOnce({ data: {
-      bed_layouts: [], field_layouts: [], position_locks: ['bed:100'],
-    } });
-    await renderGraphic(<GraphicalFields />);
-    const bed = await screen.findByRole('button', { name: 'Beet · Beet 1' });
-    fireEvent.click(bed);
-    expect(await screen.findByRole('img', { name: 'Position gesperrt' })).toBeVisible();
-    fireEvent.keyDown(bed, { key: 'F10', shiftKey: true });
-    expect(await screen.findByRole('menu', { name: 'Beet 1' })).toBeVisible();
-    expect(screen.queryByRole('menuitem', { name: /Position (?:ent)?sperren/ })).not.toBeInTheDocument();
   });
 
   it("keeps field world geometry identical between desktop and mobile viewport sizes", async () => {
@@ -727,40 +715,27 @@ describe("GraphicalFields", async () => {
     ).toBeInTheDocument();
   }, 15000);
 
-  it("supports viewport movement via pan buttons and arrow keys", async () => {
+  it("pans each way with arrows while Graphic has focus", async () => {
     await renderGraphic(<GraphicalFields canEditAreas />);
+    const zoom = screen.getByRole('button', { name: 'Hineinzoomen' });
+    for (let index = 0; index < 12; index++) fireEvent.click(zoom);
+    const stage = screen.getByTestId('konva-stage');
+    const x = () => Number(stage.getAttribute('data-x'));
+    const y = () => Number(stage.getAttribute('data-y'));
+    const initial = [x(), y()];
 
-    const stage = screen.getByTestId("konva-stage");
-    act(() => {
-      Array.from({ length: 12 }).forEach(() => {
-        fireEvent.click(screen.getByRole("button", { name: "Hineinzoomen" }));
-      });
-    });
-    const startX = Number(stage.getAttribute("data-x"));
-    const startY = Number(stage.getAttribute("data-y"));
-
-    act(() => {
-      fireEvent.click(
-        screen.getByRole("button", { name: "Ansicht nach links verschieben" }),
-      );
-    });
-    const afterPanLeftX = Number(
-      screen.getByTestId("konva-stage").getAttribute("data-x"),
-    );
-    expect(afterPanLeftX).toBeGreaterThan(startX);
-
-    act(() => {
-      fireEvent.keyDown(window, { key: "ArrowRight" });
-    });
-    const afterArrowRightX = Number(
-      screen.getByTestId("konva-stage").getAttribute("data-x"),
-    );
-    expect(afterArrowRightX).toBeLessThan(afterPanLeftX);
-
-    act(() => {
-      fireEvent.keyDown(window, { key: "ArrowUp" });
-    });
-    expect(Number(screen.getByTestId("konva-stage").getAttribute("data-y"))).toBeGreaterThan(startY);
+    fireEvent.keyDown(document.body, { key: 'ArrowLeft' });
+    expect([x(), y()]).toEqual(initial);
+    const workspace = stage.closest('[role="region"]')!;
+    fireEvent.keyDown(workspace, { key: 'ArrowLeft' });
+    expect(x()).toBeGreaterThan(initial[0]);
+    fireEvent.keyDown(workspace, { key: 'ArrowRight' });
+    expect(x()).toBeCloseTo(initial[0]);
+    fireEvent.keyDown(workspace, { key: 'ArrowUp' });
+    expect(y()).toBeGreaterThan(initial[1]);
+    fireEvent.keyDown(workspace, { key: 'ArrowDown' });
+    expect(y()).toBeCloseTo(initial[1]);
+    expect(moveByLocationMock).not.toHaveBeenCalled();
   }, 15000);
 
   it("keeps dragging and the pressed state consistent with the edit mode toggle", async () => {
@@ -1390,7 +1365,7 @@ describe("GraphicalFields", async () => {
     await screen.findByTestId('field-rect-10');
     fireEvent.click(screen.getByRole('button', { name: 'Ansicht um 90° nach rechts drehen' }));
     for (let index = 0; index < 10; index++) fireEvent.click(screen.getByRole('button', { name: 'Hineinzoomen' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Ansicht nach links verschieben' }));
+    fireEvent.keyDown(screen.getByTestId('konva-stage'), { key: 'ArrowLeft' });
     const camera = () => {
       const stage = screen.getByTestId('konva-stage');
       return ['data-scale-x', 'data-x', 'data-y'].map(attribute => stage.getAttribute(attribute));

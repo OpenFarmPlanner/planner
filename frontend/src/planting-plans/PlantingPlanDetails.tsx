@@ -265,7 +265,12 @@ export function PlantingPlanDetails({ planId, onBack, onChanged, onExpand }: Pla
                 </Button>
               )}
               {activeProjectMembership && loadedPlan.layout && canModifyCropLayout(loadedPlan, activeSeasonId) && (
-                <Button onClick={() => setRemovingCropLayout(loadedPlan)}>{t('fields:graphical.cropLayout.remove')}</Button>
+                <>
+                  <Button component={RouterLink} to={cropLayoutGraphicPath(loadedPlan.id, loadedPlan.layout_location_id)}>
+                    {t('fields:graphical.cropLayout.editAction')}
+                  </Button>
+                  <Button onClick={() => setRemovingCropLayout(loadedPlan)}>{t('fields:graphical.cropLayout.remove')}</Button>
+                </>
               )}
             </Stack>
             {removingCropLayout && removingCropLayout.id === loadedPlan.id && (

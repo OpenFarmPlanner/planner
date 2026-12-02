@@ -8,7 +8,7 @@ from django.core.management.base import CommandError
 from django.db import connection
 from django.test import TestCase
 
-from farm.models import GrowingAreaGeometryVersion, HarvestAllocation, Project
+from farm.models import Field, GrowingAreaGeometryVersion, HarvestAllocation, PlantingPlan, Project
 
 
 class SeasonGeometryAcceptanceSeedTests(TestCase):
@@ -33,19 +33,23 @@ class SeasonGeometryAcceptanceSeedTests(TestCase):
         self.seed(apply=True)
         project = Project.objects.get(slug=slug)
         self.assertEqual(project.seasons.count(), 4)
-        self.assertEqual(project.beds.count(), 6)
+        self.assertEqual(project.beds.count(), 10)
         self.assertTrue(project.memberships.filter(user=self.user, role='admin').exists())
         late = project.beds.get(name='Spät erfasstes Beet')
         version = GrowingAreaGeometryVersion.objects.get(bed=late)
         self.assertEqual(version.origin, GrowingAreaGeometryVersion.ORIGIN_LEGACY_OBSERVATION)
         self.assertEqual(version.effective_from, date.today().replace(month=11, day=6))
         self.assertEqual(HarvestAllocation.objects.filter(project=project).count(), 1)
+        parcel = Field.objects.get(project=project, name='Wurzelgemüse')
+        self.assertEqual((parcel.length_m, parcel.width_m), (45, 6))
+        plans = PlantingPlan.objects.filter(project=project, bed__field=parcel, area_usage_sqm=8)
+        self.assertEqual(plans.count(), 4)
         late.name = 'Edited locally'
         late.save()
         self.seed(apply=True)
         late.refresh_from_db()
         self.assertEqual(late.name, 'Edited locally')
-        self.assertEqual(project.beds.count(), 6)
+        self.assertEqual(project.beds.count(), 10)
 
     def test_requires_an_explicit_local_target_and_never_adopts_an_existing_project(self):
         with patch.dict('os.environ', {'OFP_LOCAL_TEST_DATA': ''}), self.assertRaises(CommandError):

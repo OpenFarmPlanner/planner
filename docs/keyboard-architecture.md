@@ -108,6 +108,19 @@ implementations).
   registered through the same system as everything else — one listener,
   one source of truth.
 
+In the Growing Areas Graphic, focused workspace keys use the registered camera
+commands. `0` fits all, `1` zooms to a single selected parcel or bed, `R` turns
+the view right, `Shift+R` turns it left, and `F` toggles fullscreen. The action
+search and shortcut help show the same commands. Arrows pan the camera unless
+an eligible object selection owns them. Input and menu focus keeps its own
+keys, and Calendar retains its separate bindings.
+
+In **Edit areas**, clicking or tapping a location, parcel or bed gives Graphic
+focus. `Delete` starts the same checked removal as the area menu or selection
+toolbar. A compatible group sends the selected IDs together. In Graphic view,
+`Delete` leaves physical areas in place. Plant, layout and task interactions use
+their own targets. `Ctrl`/`⌘`+`D` and checked area undo/redo also require Edit areas.
+
 ## 3. Shortcuts help (`?`)
 
 `?` opens a single dialog (`CommandProvider`'s `helpOpen` state, previously

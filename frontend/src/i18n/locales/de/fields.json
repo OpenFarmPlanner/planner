@@ -30,14 +30,6 @@
     "graphical": "Grafik"
   },
   "graphical": {
-    "positionLock": {
-      "lock": "Position sperren",
-      "unlock": "Position entsperren",
-      "locked": "Position gesperrt",
-      "blocked": "Entsperre die Position, um sie zu ändern.",
-      "descendantsBlocked": "Entsperre die Positionen in dieser Fläche, bevor du sie an einen anderen Standort verschiebst.",
-      "saveFailed": "Die Positionssperre konnte nicht gespeichert werden."
-    },
     "display": {
       "title": "Darstellung der Grafik",
       "layers": "Ebenen",
@@ -73,7 +65,7 @@
         "overlap": "Überlappung",
         "shortGap": "Zu wenig Platz für Wege"
       },
-      "legendLayoutDetail": "Platzierte Pflanzfläche. Beim Zoomen werden die Reihen sichtbar.",
+      "legendLayoutDetail": "Platzierte Kulturfläche. Zoome hinein für geplante Reihen und Pflanzpunkte.",
       "legendLayoutRange": "Kulturflächen zu unterschiedlichen Zeiten in diesem Zeitraum.",
       "legendLayoutTasks": "Platzierte Pflanzfläche mit der Dringlichkeit ihrer Aufgaben.",
       "legendLayoutCrop": "Platzierte Pflanzfläche mit Kulturfarbe.",
@@ -173,7 +165,7 @@
     "viewModeDescription": "Navigieren, hinein- und herauszoomen und Details öffnen. Parzellen und Beete lassen sich nur im Bearbeitungsmodus verschieben oder bearbeiten.",
     "editModeDescription": "Verschiebe Flächen oder ändere ihre Abmessungen.",
     "editModeBanner": "Flächenbearbeitung aktiv",
-    "locationEditModeHelp": "Verschiebe Flächen oder ändere ihre Abmessungen.",
+    "locationEditModeHelp": "Hier änderst du Flächen. Entf prüft das Entfernen der Auswahl.",
     "editModeShortcut": "Tastenkürzel: Alt+E",
     "locationEditModeAction": "Flächen bearbeiten",
     "locationEditModeExit": "Flächenbearbeitung beenden",
@@ -189,10 +181,6 @@
       "measuredOnly": "Nur Flächen mit Maßen",
       "approximate": "Schematische Darstellung"
     },
-    "panUp": "Ansicht nach oben verschieben",
-    "panDown": "Ansicht nach unten verschieben",
-    "panLeft": "Ansicht nach links verschieben",
-    "panRight": "Ansicht nach rechts verschieben",
     "rotateLeft": "Ansicht um 90° nach links drehen",
     "rotateRight": "Ansicht um 90° nach rechts drehen",
     "fitToView": "Alles einpassen",
@@ -221,6 +209,20 @@
       "clear": "Auswahl aufheben",
       "start": "Mehrere auswählen"
     },
+    "navigation": {
+      "rotateLeftShortcut": "Umschalt+R"
+    },
+    "position": {
+      "title": "Position bearbeiten",
+      "parcelOrigin": "Von der linken oberen Ecke der Parzelle in der ungedrehten Grafik.",
+      "locationOrigin": "Von der linken oberen Ecke des Standorts in der ungedrehten Grafik.",
+      "invalid": "Zwei Zahlen mit höchstens zwei Nachkommastellen eingeben.",
+      "reload": "Aktuelle Position laden",
+      "unavailable": "Diese Position kann gerade nicht bearbeitet werden.",
+      "apply": "Übernehmen",
+      "x": "X (m)",
+      "y": "Y (m)"
+    },
     "moveSelection": {
       "layouts": {
         "label": "Pflanzmuster verschieben",
@@ -236,9 +238,6 @@
       "title_one": "{{count}} Beet verschieben",
       "title_other": "{{count}} Beete verschieben",
       "hint": "Weitere Flächen antippen oder mit Umschalt anklicken. Ziehen oder Pfeiltasten verschieben alle (10 cm, mit Umschalt 1 m).",
-      "chooseDestination": "Ziel wählen",
-      "destinationTitle": "Ziel für „{{name}}“",
-      "destinationHint": "Tippe oder klicke auf die neue Mitte dieser Fläche.",
       "saveError": "Die Positionen konnten nicht gespeichert werden.",
       "clear": "Auswahl aufheben",
       "overlap": "Die Position überschneidet sich mit einer benachbarten Anbaufläche.",
@@ -274,11 +273,10 @@
       "size": "{{length}} × {{width}} m ({{area}} m²)"
     },
     "dimensions": {
-      "title": "Abmessungen von „{{name}}“",
       "saved": "Abmessungen von „{{name}}“ gespeichert.",
+      "title": "Abmessungen von „{{name}}“",
       "notMeasured": "Noch keine Maße erfasst. Länge und Breite eingeben.",
       "locationNotMeasured": "Noch keine Maße erfasst. Mit Länge und Breite erhält der Standort eine Grenze in der Grafik.",
-      "anchor": "Die Position bleibt; die Fläche wächst oder schrumpft von ihrer gespeicherten Ecke aus.",
       "saveError": "Die Abmessungen konnten nicht gespeichert werden.",
       "stale": "Die gespeicherten Maße haben sich geändert. Dein Entwurf ist noch da.",
       "reviewCurrent": "Aktuelle Maße prüfen",
@@ -286,7 +284,10 @@
       "reviewedHandle": "Setze bei Bedarf die Position erneut mit den Griffen.",
       "reviewedMissing": "Die gespeicherten Maße sind unvollständig. Prüfe deinen Entwurf vor dem Speichern.",
       "loadFailed": "Die aktuellen Maße konnten nicht geladen werden.",
-      "handles": "Ziehe die Griffe an Ecken und Kanten oder gib die Maße ein."
+      "invalid": "Gib eine vollständige Länge und Breite größer als null ein.",
+      "notSaved": "Die Maße wurden nicht geändert.",
+      "saving": "Maße werden gespeichert …",
+      "retry": "Erneut versuchen"
     },
     "cropLayout": {
       "spacingInMetres": "{{name}} (m)",
@@ -294,7 +295,7 @@
       "tighterSpacing": "Die Abstände sind kleiner als für diese Kultur empfohlen.",
       "suggestedRepresentation": "Vorschlag: {{choice}}",
       "addShort": "Pflanzen",
-      "spacing": "Abstände",
+      "spacing": "Pflanzabstände",
       "editAction": "Pflanzmuster bearbeiten",
       "editPlan": "Anbauplan bearbeiten",
       "zoomToCrop": "Zur Kultur zoomen",
@@ -313,12 +314,28 @@
       "capacity": "Die Beetfläche reicht in diesem Zeitraum nicht für dieses Pflanzmuster und die anderen Anbaupläne aus.",
       "areaFollowsLayout": "Ändere das Pflanzmuster, um die Fläche zu ändern, oder entferne die grafische Platzierung.",
       "unavailable": "Dieser Plan kann nicht grafisch platziert werden.",
+      "corrections": {
+        "title": "Anbauplan nachträglich ändern?",
+        "confirm": "Änderung übernehmen",
+        "outcome": "Saatgutbedarf und Ernteprognose werden neu berechnet. Ist-Termine, Erntemengen und -zuordnungen, Ausfälle und verknüpfte Einträge bleiben unverändert.",
+        "rowCount": "Reihen: {{value}}",
+        "rowLength": "Länge je Reihe: {{value}} m",
+        "rowMetres": "Reihenmeter insgesamt: {{value}} m",
+        "spacing": "{{name}}: {{value}} m",
+        "fact": "{{name}} · {{date}}",
+        "harvest": "Erntezuordnung · {{date}} · {{quantity}}",
+        "more_one": "{{count}} weiterer Eintrag.",
+        "more_other": "{{count}} weitere Einträge.",
+        "openPlan": "Anbauplan öffnen",
+        "lossConflict": "Ausfall vom {{date}}: {{recorded}} erfasst, neu geplant {{proposed}}. Prüfe den Ausfalleintrag im Anbauplan oder passe die Planung an.",
+        "harvestConflict": "Ernte vom {{date}}: {{recorded}} geerntet, neu geplant {{proposed}}. Prüfe die Flächenangabe in der Erntezuordnung oder passe die Planung an.",
+        "changed": "Die Vorschau wurde aktualisiert. Prüfe die aktuellen Planwerte und Ist-Daten.",
+        "useGraphic": "Prüfe und bestätige diese Korrektur in der Grafik."
+      },
       "protectedAllocation": "Die Anbauwerte können wegen bereits erfasster Arbeiten nicht geändert werden.",
       "title": "Anordnung von „{{name}}“",
       "edit": "Anordnung von „{{name}}“ bearbeiten",
       "switchDirection": "Reihenrichtung wechseln",
-      "offsetAlong": "Abstand längs (m)",
-      "offsetAcross": "Abstand quer (m)",
       "remove": "Grafische Platzierung entfernen",
       "confirmRemove": "Die Position von „{{name}}“ wird aus der Grafik entfernt. Der Anbauplan bleibt mit Fläche, Pflanzenzahl und bisherigen Einträgen erhalten.",
       "saved": "Anordnung von „{{name}}“ gespeichert.",

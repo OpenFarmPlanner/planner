@@ -112,10 +112,6 @@ erDiagram
     Field ||--o{ Bed : "has (Beet)"
     Bed ||--o| BedLayout : "1:1 map position"
     Field ||--o| FieldLayout : "1:1 map position"
-    Location ||--o{ GraphicPositionLock : "editor safeguard"
-    Field o|--o{ GraphicPositionLock : "parcel position"
-    Bed o|--o{ GraphicPositionLock : "bed position"
-    PlantingPlan o|--o{ GraphicPositionLock : "stem or crop layout"
     Location ||--o{ GrowingAreaGeometryVersion : "dated geometry"
     Field ||--o{ GrowingAreaGeometryVersion : "dated geometry"
     Bed ||--o{ GrowingAreaGeometryVersion : "dated geometry"
@@ -237,16 +233,12 @@ erDiagram
   The legend provides a keyboard-accessible bed picker and status description.
   The bed detail route lists its tasks in due date order and uses the existing
   task status update to mark them complete.
-  `GraphicPositionLock` records one lock per location and placed target. The
-  target identifies a parcel, bed, stem UUID, or planting plan with a crop
-  layout. The editor preference is stored separately from layouts, geometry
-  versions, and project history. Position changes honor the current preference
-  across Graphic moves, their checked undo and redo, dated resize confirmation,
-  and ordinary saves. A parent move carries descendants at the same relative
-  offsets. Reassigning an area to another location requires unlocking its
-  descendants first. A deleted parcel, bed, or planting plan loses its locks.
-  Removing a crop layout clears its lock so a later placement starts unlocked.
-  Project restore keeps the locks for placements that survive the restore.
+  Migration `0186_remove_graphic_position_lock` drops only the retired position
+  preference table. Layouts, dated geometry and version history retain their
+  existing rows. The migration and backend are deployed together after stopping
+  processes that still query the old table. Reversing the schema change
+  recreates an empty preference table. An older client tab can reload to use
+  the current editing controls.
   For local acceptance, `seed_graphical_layout_acceptance --username USER
   --database-name LOCAL_DATABASE` previews an isolated project with three plots
   and long bed names (from `backend/` via `pdm run python manage.py`). After
@@ -469,8 +461,19 @@ erDiagram
   row spacing and in-row spacing. The server checks the plan version, originating
   season, measured bed and allocation again. A null draft removes the layout
   while retaining the exact plan, allocation, linked tasks and recorded work.
-  An allocation change is refused when it would affect recorded work. A saved
-  change returns an `undo_batch_id` for [checked undo](versioning-and-history.md#graphical-planting-layouts).
+  For a correction that changes allocation or effective spacing after recorded
+  work, the preview includes the changed plan values, summaries of actual dates,
+  linked harvest allocations and loss incidents, and a signed
+  `confirmation_token`. Send that token together with `confirmed_allocation`
+  and the preview's `expected_updated_at`. The save recomputes planned demand
+  and forecast from the corrected layout and preserves the recorded facts.
+  A comparable recorded quantity above the proposed allocation returns
+  `409 layout_allocation_conflict` with the record and both values. Missing or
+  outdated confirmation returns `409 layout_work_changed` with a refreshed
+  preview when the same proposal still applies. A change to the underlying
+  plan can require reloading it. A saved change returns an `undo_batch_id` for
+  [checked undo](versioning-and-history.md#graphical-planting-layouts), which also
+  checks the recorded facts before applying an inverse allocation.
   Season copies keep a layout only where it still fits the same bed
   ([details](growing-area-geometry-history.md)).
   Graphic's workspace toolbar and growing-area menus use one *Add plants* flow

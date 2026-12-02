@@ -5,7 +5,7 @@ import {
 import CloseIcon from '@mui/icons-material/Close';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined';
 import UndoIcon from '@mui/icons-material/Undo';
-import { DraftHistoryButtons, GraphicalPositionLockIndicator } from './GraphicalContextToolbar';
+import { DraftHistoryButtons } from './GraphicalContextToolbar';
 import { Link } from 'react-router';
 import type { Bed, Field, Location, PlantingPlan, PlanCultivationType, Season, StemCoordinates } from '../api/types';
 import { Disclosure } from '../components/Disclosure';
@@ -47,11 +47,10 @@ function positive(value: unknown): number | null {
 }
 
 function CoordinateEditor({
-  initial, field, onApply, locked,
+  initial, field, onApply,
 }: {
   initial: StemCoordinates | null;
   field: PlacementDimensions;
-  locked?: boolean;
   onApply: (point: StemCoordinates) => void;
 }) {
   const { t, i18n } = useTranslation('fields');
@@ -68,14 +67,14 @@ function CoordinateEditor({
         length: formatLocalizedNumber(dimensions.height, locale, { maximumFractionDigits: 2 }),
       })}</Typography>}
       <Stack direction="row" spacing={1}>
-        <LocalizedDecimalField fullWidth size="small" label={t('individualPlants.x')} value={x} disabled={locked}
+        <LocalizedDecimalField fullWidth size="small" label={t('individualPlants.x')} value={x}
           onValueChange={setX} onInvalidValue={() => setX(null)} />
-        <LocalizedDecimalField fullWidth size="small" label={t('individualPlants.y')} value={y} disabled={locked}
+        <LocalizedDecimalField fullWidth size="small" label={t('individualPlants.y')} value={y}
           onValueChange={setY} onInvalidValue={() => setY(null)} />
       </Stack>
-      {!locked && <Button variant="outlined" disabled={!within} onClick={() => {
+      <Button variant="outlined" disabled={!within} onClick={() => {
         if (within && x !== null && y !== null) onApply({ x_m: roundMeters(x), y_m: roundMeters(y) });
-      }}>{t(initial ? 'individualPlants.applyCoordinates' : 'individualPlants.addCoordinates')}</Button>}
+      }}>{t(initial ? 'individualPlants.applyCoordinates' : 'individualPlants.addCoordinates')}</Button>
     </Stack>
   );
 }
@@ -83,7 +82,7 @@ function CoordinateEditor({
 const sectionTitleSx = { fontWeight: 600 } as const;
 
 export function GraphicalIndividualPlantsPanel({
-  location, fields, beds, season, controller, cropOptions, placementContext, preview, committedHistory, historyPending, lockedPositions,
+  location, fields, beds, season, controller, cropOptions, placementContext, preview, committedHistory, historyPending,
   onKeyboardPlacement, onRefreshGeometry, onFocusParent, onPlacementSaved, onClose,
 }: {
   location: Location;
@@ -93,7 +92,7 @@ export function GraphicalIndividualPlantsPanel({
   controller: IndividualPlantsController;
   committedHistory?: { canUndo: boolean; canRedo: boolean; onUndo: () => void; onRedo: () => void };
   historyPending: boolean;
-  lockedPositions?: ReadonlySet<string>;
+
   cropOptions: ReturnType<typeof usePlacementCrops>;
   placementContext: GraphicPlacementContext | null;
   preview: GraphicPlacementResolution | null;
@@ -131,7 +130,7 @@ export function GraphicalIndividualPlantsPanel({
   const plan = plans.find(item => item.id === editor.planId);
   const stems = draft?.stems ?? (plan?.individual_positions ?? []).map(stem => ({ ...stem, key: stem.id }));
   const selected = stems.find(stem => stem.key === selectedKey);
-  const selectedLocked = selected && lockedPositions?.has(`plant:${selected.key}`);
+
   const selectedGraphic = selected && 'graphic' in selected ? selected.graphic : undefined;
   const coordinatesParent = selectedGraphic?.parent ?? parent;
   const coordinatesContainer = containerFor(coordinatesParent);
@@ -209,7 +208,6 @@ export function GraphicalIndividualPlantsPanel({
       <Stack spacing={1.5}>
         <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', gap: 1 }}>
           <Typography id={titleId} variant="h6" component="h2">{tr(creating ? 'addTitle' : 'edit')}</Typography>
-          {selectedLocked && <GraphicalPositionLockIndicator />}
           <IconButton aria-label={t('common:actions.close')} onClick={closeEditor} disabled={saving}
             sx={{ width: 44, height: 44 }}><CloseIcon /></IconButton>
         </Stack>
@@ -380,7 +378,7 @@ export function GraphicalIndividualPlantsPanel({
                 sx={{ listStyle: 'none', p: 0, m: 0, maxHeight: 180, overflowY: 'auto' }}>
                 {stems.map((stem, index) => {
                   const label = t('fields:individualPlants.positionIndex', { index: number(index + 1, 0) });
-                  const removalDisabled = saving || lockedPositions?.has(`plant:${stem.key}`)
+                  const removalDisabled = saving
                     || Boolean(draft?.planId && !canRemoveIndividualStem(stems.length, draft.count));
                   return <Stack key={stem.key} component="li" direction="row" sx={{ alignItems: 'center',
                     contentVisibility: 'auto', containIntrinsicSize: 'auto 44px' }}>
@@ -413,7 +411,7 @@ export function GraphicalIndividualPlantsPanel({
                         {(selected || canAdd) && (
                           <CoordinateEditor
                             key={selected ? `${selected.key}:${selected.x_m}:${selected.y_m}` : 'new'}
-                            initial={selected ?? null} field={coordinatesContainer} locked={selectedLocked}
+                            initial={selected ?? null} field={coordinatesContainer}
                             onApply={point => {
                               if (selected && !selectedGraphic) {
                                 changeStem(selected.key, point);
@@ -449,12 +447,11 @@ export function GraphicalIndividualPlantsPanel({
                 update({ open: false, draft: null, placing: null, error: null });
                 setInvalidCanopy(false);
                 controller.refresh();
-              }}>{t('fields:graphicConflict.discardDraft')}</Button> : editor.error === 'geometryChanged' || editor.error === 'positionLocked'
+              }}>{t('fields:graphicConflict.discardDraft')}</Button> : editor.error === 'geometryChanged'
             ? <LoadRetryButton onClick={() => { onRefreshGeometry(); update({ error: null }); }} /> : editor.error === 'appendChanged'
             ? <LoadRetryButton onClick={() => { append.retry(); update({ error: null }); }} /> : undefined}>
             {conflict ? graphicConflictMessage(t, conflict, 'plantDraft')
-              : editor.error === 'positionLocked' ? t('fields:graphical.positionLock.blocked')
-                : editor.error && tr(editor.error)}
+              : editor.error && tr(editor.error)}
           </Alert>
         )}
         {draft && !editor.positionSave && (!controller.purePositionEdit || !validCanopy) && (

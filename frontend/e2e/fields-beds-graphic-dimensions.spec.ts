@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { apiRequest, loginWithDeterministicProject } from './utils';
+import { apiRequest, loginWithDeterministicProject, toggleGraphicEdit } from './utils';
 
 // Graphic edits the length and width of a location, parcel or bed with a live
 // preview and one explicit save; a used area goes through the season
@@ -17,6 +17,7 @@ async function openGraphic(page: Page, locationId: number) {
   await page.getByRole('option', { name: LOCATION, exact: true }).click();
   await layouts;
   await page.waitForLoadState('networkidle');
+  await toggleGraphicEdit(page);
 }
 
 const canvasRect = (page: Page, testId: string) => page.evaluate(id => {
@@ -28,6 +29,8 @@ const canvasRect = (page: Page, testId: string) => page.evaluate(id => {
 }, testId);
 
 async function openDimensions(page: Page, key: string, menuName: string) {
+  const edit = page.getByRole('button', { name: 'Flächen bearbeiten', exact: true });
+  if (await edit.getAttribute('aria-pressed') !== 'true') await toggleGraphicEdit(page);
   await page.locator(`[data-graphical-object-target="${key}"]`).press('Shift+F10');
   await page.getByRole('menu', { name: menuName }).getByRole('menuitem', { name: 'Abmessungen bearbeiten' }).click();
   const panel = page.getByRole('region', { name: `Abmessungen von „${menuName}“` });
@@ -49,6 +52,7 @@ test('edits the dimensions of a parcel and a site with a live preview', async ({
   if (await graphic.getAttribute('aria-pressed') !== 'true') await graphic.click();
   await secondTab.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
   await secondTab.getByRole('option', { name: LOCATION, exact: true }).click();
+  await toggleGraphicEdit(secondTab);
   await openDimensions(secondTab, `field:${field.id}`, 'Bestandsparzelle');
   const stalePanel = secondTab.getByRole('region', { name: 'Abmessungen von „Bestandsparzelle“' });
   await stalePanel.getByRole('textbox', { name: 'Breite (m)' }).fill('10,2');
@@ -138,7 +142,7 @@ test('edits the dimensions of a parcel and a site with a live preview', async ({
   expect(writes).toBe(0);
 });
 
-test('a used bed changes its dimensions only through the season preview', async ({ page, request }) => {
+test('explicit Graphic correction previews consequences and preserves a stale draft', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, 'graphic-dimensions-used', { loginAsAdmin: true });
   const year = new Date().getFullYear();
@@ -158,11 +162,12 @@ test('a used bed changes its dimensions only through the season preview', async 
   }, season.id);
   await openGraphic(page, location.id);
 
-  await openDimensions(page, `bed:${bed.id}`, 'Genutztes Beet');
-  const panel = page.getByRole('region', { name: 'Abmessungen von „Genutztes Beet“' });
+  await page.locator(`[data-graphical-object-target="bed:${bed.id}"]`).press('Shift+F10');
+  await page.getByRole('menuitem', { name: 'Falsche Maße berichtigen' }).click();
+  const panel = page.getByRole('region', { name: 'Falsche Maße berichtigen' });
   await panel.getByRole('textbox', { name: 'Breite (m)' }).fill('1,5');
   await panel.getByRole('button', { name: 'Speichern' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Maße von „Genutztes Beet“ ändern' });
+  const dialog = page.getByRole('dialog', { name: 'Falsche Maße berichtigen' });
   await expect(dialog).toContainText('Neu: 10 × 1,5 m (15 m²)');
   await dialog.getByRole('button', { name: 'Abbrechen' }).click();
   // Cancelling the preview writes nothing and keeps the form for another try.
@@ -170,7 +175,6 @@ test('a used bed changes its dimensions only through the season preview', async 
   expect(await apiRequest(page, 'GET', `/beds/${bed.id}/`)).toMatchObject({ width_m: 1 });
 
   await panel.getByRole('button', { name: 'Speichern' }).click();
-  await dialog.getByRole('radio', { name: 'Maße korrigieren' }).check();
   await expect(dialog.getByRole('button', { name: 'Maße speichern' })).toBeEnabled();
   const savedBed = await apiRequest<{ geometry: { version_id: number; revision: number } }>(
     page, 'GET', `/beds/${bed.id}/`,
@@ -190,10 +194,41 @@ test('a used bed changes its dimensions only through the season preview', async 
   await expect(panel.getByRole('textbox', { name: 'Länge (m)' })).toHaveValue('11');
   await expect(panel.getByRole('textbox', { name: 'Breite (m)' })).toHaveValue('1,5');
   await panel.getByRole('button', { name: 'Speichern' }).click();
-  await dialog.getByRole('radio', { name: 'Maße korrigieren' }).check();
   await dialog.getByRole('button', { name: 'Maße speichern' }).click();
   await expect(panel).toBeHidden();
   expect(await apiRequest(page, 'GET', `/beds/${bed.id}/`)).toMatchObject({ length_m: 11, width_m: 1.5 });
+});
+
+test('corrects a partial parcel measurement without filling in the missing side', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphic-correct-partial-measurement', { loginAsAdmin: true });
+  const site = await apiRequest<{ id: number }>(page, 'POST', '/locations/', {
+    name: LOCATION, length_m: 25, width_m: 10,
+  });
+  const parcel = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    name: 'Teilweise vermessen', location: site.id, length_m: 9,
+  });
+  await openGraphic(page, site.id);
+  await page.locator(`[data-graphical-object-target="field:${parcel.id}"]`).press('Shift+F10');
+  await page.getByRole('menuitem', { name: 'Falsche Maße berichtigen' }).click();
+  const panel = page.getByRole('region', { name: 'Falsche Maße berichtigen' });
+  await panel.getByRole('textbox', { name: 'Länge (m)' }).fill('10');
+  const width = panel.getByRole('textbox', { name: 'Breite (m)' });
+  const save = panel.getByRole('button', { name: 'Speichern', exact: true });
+  await expect(width).toHaveValue('');
+  await width.fill('ungültig');
+  await expect(save).toBeDisabled();
+  await panel.getByRole('button', { name: 'Rückgängig' }).click();
+  await expect(width).toHaveValue('');
+  await panel.getByRole('button', { name: 'Wiederholen' }).click();
+  await expect(save).toBeEnabled();
+  await save.click();
+  const correction = page.getByRole('dialog', { name: 'Falsche Maße berichtigen' });
+  await correction.getByRole('button', { name: 'Maße speichern' }).click();
+  await expect(correction).toHaveCount(0);
+  expect(await apiRequest(page, 'GET', `/fields/${parcel.id}/`)).toMatchObject({
+    length_m: 10, width_m: null, area_sqm: null, geometry: { measurement_basis: 'unknown' },
+  });
 });
 
 test('undoes and redoes typed measurements as one step each (#1780)', async ({ page, request }) => {
@@ -211,6 +246,7 @@ test('undoes and redoes typed measurements as one step each (#1780)', async ({ p
   const undo = panel.getByRole('button', { name: 'Rückgängig' });
   const list = page.getByRole('button', { name: 'Liste', exact: true });
   const graphic = page.getByRole('button', { name: 'Grafik', exact: true });
+  const edit = page.getByRole('button', { name: 'Flächen bearbeiten', exact: true });
   const discard = page.getByRole('dialog', { name: 'Änderungen verwerfen?' });
   await expect(undo).toHaveCount(0);
 
@@ -222,6 +258,11 @@ test('undoes and redoes typed measurements as one step each (#1780)', async ({ p
   await openDimensions(page, `field:${field.id}`, 'Rückgängigparzelle');
 
   await length.fill('17,5');
+  await edit.click();
+  await expect(discard).toBeVisible();
+  await discard.getByRole('button', { name: 'Weiter bearbeiten' }).click();
+  await expect(edit).toHaveAttribute('aria-pressed', 'true');
+  await expect(length).toHaveValue('17,5');
   await list.click();
   await expect(discard.getByRole('button', { name: 'Weiter bearbeiten' })).toBeFocused();
   await discard.getByRole('button', { name: 'Weiter bearbeiten' }).press('Enter');

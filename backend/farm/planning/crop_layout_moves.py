@@ -25,7 +25,6 @@ from farm.services.bed_capacity import (
     lock_crop_layout_project,
     translated_crop_layouts_overlap,
 )
-from farm.services.graphic_position_locks import require_unlocked_positions
 from farm.services.growing_area_geometry import geometry_view_date, resolve_geometry
 from farm.services.plant_layouts import layout_inside
 from farm.services.usage_capture import observe_entity_revision
@@ -118,7 +117,6 @@ def _locked_selection(project, bed_id, plan_ids, season_id, *, inverse=False):
         raise error
     for plan in plans:
         plan.bed = bed
-    require_unlocked_positions(bed.field.location_id, [f'layout:{plan.pk}' for plan in plans])
     return LockedLayoutSelection(bed, plans, width, length)
 
 

@@ -56,15 +56,13 @@
     "maxKeyword": "max"
   },
   "tooltips": {
-    "coupledFields": "Superficie utilizzata: collegata al numero di piante. Le modifiche aggiornano automaticamente l'altro valore.",
-    "areaAutoMax": "Lascia vuoto o inserisci «max» per usare automaticamente la superficie rimanente massima disponibile.",
-    "plantsFromSpacing": "Stimato dalla superficie (≈), calcolato dalle file o contato singolarmente, a seconda del metodo di pianificazione. In una stima dalla superficie, numero e superficie si aggiornano insieme.",
+    "areaAutoMax": "Lascia vuoto o inserisci «max» per usare tutta la superficie rimanente disponibile.",
+    "estimatedPlantCount": "≈ indica un numero stimato di piante.",
     "calculatedHarvestStartDate": "Calcolato automaticamente dalla data di trapianto e dalla durata della coltura. Per le colture perenni con un periodo di raccolta si mostrano le date della stagione selezionata.",
     "calculatedHarvestEndDate": "Calcolato automaticamente dall'inizio della raccolta e dalla durata della raccolta della coltura. Per le colture perenni con un periodo di raccolta si mostrano le date della stagione selezionata.",
     "missingGrowthDuration": "Impossibile calcolare: questa coltura non ha una durata di crescita.",
     "missingHarvestDuration": "Impossibile calcolare: questa coltura non ha una durata di raccolta.",
     "missingGrowthAndHarvestDuration": "Impossibile calcolare: questa coltura non ha né una durata di crescita né una durata di raccolta.",
-    "sowingDateDescription": "In semenzaio si calcola dalla data di trapianto e dalla durata in semenzaio. Nella semina diretta coincide con la data di impianto.",
     "missingPropagationDuration": "Impossibile calcolare: per questa coltura non è impostata una durata in vivaio.",
     "noOwnPropagation": "Nessun vivaio proprio: le piantine vengono acquistate."
   },
@@ -419,6 +417,7 @@
     "emergenceWithBasis_other": "Piantine visibili tra {{from}} e {{to}} (semina {{sowing}} + {{days}} giorni di tempo di germinazione)"
   },
   "tableHeaders": {
+    "plantsCount": "Piante",
     "sowingDate": "Semina",
     "plantingDate": "Trapianto",
     "harvestStartDate": "Inizio raccolta",

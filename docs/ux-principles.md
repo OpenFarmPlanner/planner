@@ -30,6 +30,26 @@ Give controls space and prominence in proportion to their importance and frequen
 
 For occasional settings such as a table's date display mode, consider a useful default and a compact selector alongside Search, Filter or Columns. Use an established contextual menu when users can still find the action easily. Keep primary actions visible and allow controls to wrap or use an extra row when the viewport, readable translations or accessible touch and keyboard targets need the space.
 
+## Pragmatic accessibility
+
+Use semantic controls and existing accessible components. Preserve accessible
+names, useful keyboard operation and visible focus, readable contrast and
+status messages, and touch targets that work on narrow screens. Keep useful
+existing accessibility features when changing a workflow.
+
+Prefer alternatives that also help users with the task. For example, entering
+an exact bed position helps with measured layouts and provides a way to move
+the bed without dragging. Reuse keyboard shortcuts and existing list or table
+flows where they fit. Add persistent controls or duplicate workflows only
+when the concrete benefit justifies the space and maintenance.
+
+Record a material limitation when fixing it would require disproportionate
+complexity. Seek a concrete owner decision before dropping an existing
+capability or accepting a substantial gap. This policy preserves data
+validation, informed consent, security and applicable legal obligations.
+Assess individual interactions and document their limits without claiming
+WCAG 2.2 AA conformance. See [Graphic camera panning](qa-excluded-issues.md#graphic-camera-panning).
+
 ## Prefer concise UI copy
 
 Clear labels and compact facts usually explain enough. Every sentence of explanation costs reading time, vertical space or column width, so add one only when the user would otherwise go wrong.
@@ -45,13 +65,13 @@ Examples:
 | Situation | Concise default | Instead of |
 | --- | --- | --- |
 | Planting-plan details | "Plant count: 240 (area × density)" | A paragraph on all three ways a plant count can be calculated |
-| Plant count column | A tooltip on the header label naming the three calculation methods | An info icon in the header or in every cell, widening the column |
+| Plant count column | A header tooltip explaining that ≈ marks an estimate | A list of calculation methods or an extra info icon |
 | How plant counts are calculated | The formulas and a worked example in the planting plans page help | The same text in each detail view or dialog |
 | Removing beds in Graphic | The confirmation lists visibly which beds are deleted and which are retired from the season | The consequences hidden in a tooltip |
 
 ## Tooltip roles
 
-- **Explanatory help.** Use a brief, optional explanation for genuinely non-obvious behavior, such as how a sowing date is derived. Attach it to the existing label, header or control rather than to a separate info icon ([Prefer concise UI copy](#prefer-concise-ui-copy)). Put longer explanations in the existing page help opened from the question mark beside the page title. Where appropriate, delay the explanatory tooltip by about 600 ms on pointer entry to avoid triggering it as the pointer passes over the control. Keep the explanation usable on keyboard focus and touch.
+- **Explanatory help.** Use a brief, optional explanation for genuinely non-obvious behavior, such as entering “max” to use the available bed area. Attach it to the existing label, header or control rather than to a separate info icon ([Prefer concise UI copy](#prefer-concise-ui-copy)). Put longer explanations in the existing page help opened from the question mark beside the page title. Where appropriate, delay the explanatory tooltip by about 600 ms on pointer entry to avoid triggering it as the pointer passes over the control. Keep the explanation usable on keyboard focus and touch.
 - **Action identification.** Give icon-only controls a concise hover and focus label when their action needs clarification, and give each control an accessible name. A text button's visible label generally provides the action name on its own. Keep shortcut reminders in the existing keyboard-shortcuts help. Owner-approved exception: the Growing Areas List row quick actions (add, delete, the three-dot Actions button) show no tooltip; their icons, accessible names and the labelled context menu identify them ([#1576](https://github.com/OpenFarmPlanner/planner/issues/1576)).
 - **Data previews.** Keep previews that reveal record details, such as planting dates and plan information in the Crop Calendar. Preserve their responsive hover behavior and make the same details available with keyboard focus and touch.
 
@@ -65,7 +85,9 @@ When creating or revising a user-facing issue, review the **whole flow** rather 
 - Compare with the current application and adjacent issues/epics. Check prerequisites, shared patterns, ownership and explicit owner decisions. Inspect current code or screenshots when the existing behavior matters; do not assume a described UI exists.
 - Check defaults, use of UI language, import/export round trips, consistency of labels/actions, empty and error states, undo and data preservation.
 - Check each planned explanation against [Prefer concise UI copy](#prefer-concise-ui-copy): can it be left out, shortened, carried by an existing label's tooltip or moved to page help? Plan no paragraph or new info icon by default, and keep essentials visible.
-- Check mobile/touch/keyboard behavior, multilingual text lengths and accessibility. Consider new-user discoverability **and** efficient repeat use.
+- Apply [pragmatic accessibility](#pragmatic-accessibility). Check
+  mobile, touch and keyboard behavior, multilingual text lengths, new-user
+  discoverability and efficient repeat use.
 - Specify the minimum necessary acceptance criteria and relevant tests. Avoid deciding domain ambiguities through a generic UX rule.
 - For a material user-facing feature (a new capability or a substantial change
   to one), check the public homepage feature overview

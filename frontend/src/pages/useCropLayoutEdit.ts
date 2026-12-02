@@ -1,11 +1,13 @@
 import { useRef, useState } from 'react';
+import { isAxiosError } from 'axios';
 import { plantingPlanAPI } from '../api/api';
-import { extractApiErrorCode, extractApiErrorMessage } from '../api/errors';
-import type { CropLayoutPlacementPreview, CropLayoutSpacingInput, PlantLayout, PlantingPlan } from '../api/types';
+import { extractApiErrorMessage } from '../api/errors';
+import type { CropLayoutPlacementPreview, CropLayoutRecordedConflict, CropLayoutSpacingInput, PlantLayout, PlantingPlan } from '../api/types';
 import { formatCropDisplayName } from '../crops/cropDisplay';
+import { cropLayoutCorrectionMessage } from '../planting-plans/cropLayoutCorrectionMessage';
 import { proposeCropLayout } from '../planting-plans/cropLayoutPlacement';
 import { useTranslation } from '../i18n';
-import { generateRows, layoutRect, preferredRowDirection, type RowDirection } from '../planting-plans/plantLayouts';
+import { generateRows, layoutExceedsBed, layoutRect, preferredRowDirection, type RowDirection } from '../planting-plans/plantLayouts';
 import {
   emptyDraftHistory, recordDraftStep, redoDraftStep, undoDraftStep, type DraftHistory,
 } from './draftHistory';
@@ -40,6 +42,8 @@ export interface CropLayoutCreation {
   suggestDirection?: boolean;
 }
 
+export type CropLayoutConfirmation = CropLayoutPlacementPreview & { refreshed?: boolean };
+
 export interface CropLayoutEdit {
   plan: PlantingPlan & { id: number };
   name: string;
@@ -54,9 +58,6 @@ export interface CropLayoutEdit {
   /** Undo and redo of the draft (#1780): one step per drag, resize or field's typed value. */
   history?: DraftHistory<CropLayoutValues>;
 }
-
-/** Rounding slack when a layout ends exactly at the bed edge, as on the server. */
-const TOLERANCE_M = 0.005;
 
 const sameValues = (a: CropLayoutValues, b: CropLayoutValues) => (
   a.xM === b.xM && a.yM === b.yM && a.widthM === b.widthM && a.lengthM === b.lengthM && a.direction === b.direction
@@ -119,13 +120,13 @@ function layoutValues(plan: PlantingPlan): CropLayoutValues | null {
   return original;
 }
 
-export function useCropLayoutEdit(onPositionLocked?: (locationId: number) => Promise<void>) {
+export function useCropLayoutEdit() {
   const { t } = useTranslation(['fields', 'plantingPlans']);
   const [edit, setEdit] = useState<CropLayoutEdit | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [recovery, setRecovery] = useState<'move' | 'draft' | null>(null);
-  const [confirmation, setConfirmation] = useState<CropLayoutPlacementPreview | null>(null);
+  const [confirmation, setConfirmation] = useState<CropLayoutConfirmation | null>(null);
 
   // A typed value is one step until its input loses the focus; a gesture is one step from start to end.
   const typing = useRef(false);
@@ -241,7 +242,7 @@ export function useCropLayoutEdit(onPositionLocked?: (locationId: number) => Pro
     if (!edit) return null;
     const rect = cropLayoutRect(edit.values);
     if (!rect || rect.width <= 0 || rect.height <= 0) return null;
-    if (rect.x + rect.width > edit.bed.widthM + TOLERANCE_M || rect.y + rect.height > edit.bed.lengthM + TOLERANCE_M) {
+    if (layoutExceedsBed(rect, { width: edit.bed.widthM, height: edit.bed.lengthM })) {
       return t('fields:graphical.cropLayout.outside');
     }
     if (edit.values.direction && !cropLayoutSpacing(edit.values)) return t('plantingPlans:placement.needsSpacing');
@@ -323,13 +324,17 @@ export function useCropLayoutEdit(onPositionLocked?: (locationId: number) => Pro
       if (editGeneration.current !== generation) return;
       const { before, after } = preview;
       const changed = before.area_sqm !== after.area_sqm || before.row_count !== after.row_count
-        || before.row_metres !== after.row_metres || before.plants !== after.plants;
+        || before.row_metres !== after.row_metres || before.plants !== after.plants
+        || preview.before_details?.in_row_spacing_m !== preview.after_details?.in_row_spacing_m
+        || preview.before_details?.row_spacing_m !== preview.after_details?.row_spacing_m
+        || Boolean(preview.recorded_work);
       if (changed && !confirm) {
         setConfirmation(preview);
         return;
       }
-      setConfirmation(null);
-      const result = await plantingPlanAPI.saveCropLayoutPlacement(id, layout, updated_at, after, spacing);
+      const result = await plantingPlanAPI.saveCropLayoutPlacement(
+        id, layout, preview.expected_updated_at ?? updated_at, after, spacing, preview.confirmation_token,
+      );
       if (editGeneration.current === generation) {
         if (automatic) {
           const values = layoutValues(result.data) ?? currentEdit.values;
@@ -341,16 +346,23 @@ export function useCropLayoutEdit(onPositionLocked?: (locationId: number) => Pro
       onSaved(result.data.undo_batch_id, t('fields:graphical.cropLayout.saved', { name: currentEdit.name }), automatic);
     } catch (failure) {
       if (editGeneration.current !== generation) return;
-      const conflict = readGraphicConflict(failure);
-      setError(conflict ? graphicConflictMessage(t, conflict, automatic ? 'move' : 'layoutDraft')
-        : extractApiErrorMessage(failure, t, t('fields:graphical.cropLayout.saveError')));
-      if (conflict) {
-        setConfirmation(null);
-        setRecovery(automatic ? 'move' : 'draft');
+      const response = isAxiosError<{
+        code: string;
+        preview?: CropLayoutPlacementPreview;
+        record?: CropLayoutRecordedConflict;
+      }>(failure) ? failure.response?.data : undefined;
+      if (response?.code === 'layout_work_changed' && response.preview && !automatic) {
+        setConfirmation({ ...response.preview, refreshed: true });
+        return;
       }
-      if (extractApiErrorCode(failure) === 'graphic_position_locked') {
-        setConfirmation(null);
-        await onPositionLocked?.(currentEdit.locationId);
+      const conflict = readGraphicConflict(failure);
+      setError(response?.code === 'layout_allocation_conflict' && response.record
+        ? cropLayoutCorrectionMessage(response.record, t)
+        : conflict ? graphicConflictMessage(t, conflict, automatic ? 'move' : 'layoutDraft')
+          : extractApiErrorMessage(failure, t, t('fields:graphical.cropLayout.saveError')));
+      setConfirmation(null);
+      if (conflict) {
+        setRecovery(automatic ? 'move' : 'draft');
       }
       if (automatic) {
         setEdit(current => current?.plan.id === id ? { ...current, values: current.original } : current);

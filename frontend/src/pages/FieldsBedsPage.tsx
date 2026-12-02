@@ -52,7 +52,6 @@ import { plantingPlanDetailPath } from '../planting-plans/plantingPlanDetailRout
 import { useGrowingAreaIndividualPlans } from '../components/hierarchy/hooks/useGrowingAreaIndividualPlans';
 import { indexIndividualHierarchy } from '../components/hierarchy/utils/individualHierarchyRows';
 import { getGraphicalPortalContainer } from './useGraphicalStageSize';
-import { parcelMeters } from './individualPlantGeometry';
 
 const VIEW_MODE_STORAGE_KEY = 'fieldsBedsViewMode';
 const CROP_TIME_SWITCH_KEY = 'growingAreasCropTime';
@@ -231,7 +230,8 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
   const [isEditingGraphic, setIsEditingGraphic] = useState(false);
   const [cropDraftActive, setCropDraftActive] = useState(false);
   const [dimensionDraftStatus, setDimensionDraftStatus] = useState<DimensionDraftStatus>('clean');
-  const [pendingListAction, setPendingListAction] = useState<(() => void) | null>(null);
+  const [historyToolbarTarget, setHistoryToolbarTarget] = useState<HTMLDivElement | null>(null);
+  const [pendingMeasurementNavigation, setPendingMeasurementNavigation] = useState<(() => void) | null>(null);
   const graphicalLocations = useMemo(() => locations.filter(item => typeof item.id === 'number' && item.id > 0), [locations]);
   const selectedLocation = graphicalLocations.find(item => item.id === locationSelection.id) ?? graphicalLocations[0];
   // Retain the actual selected ID when new/renamed/removed locations change order.
@@ -261,12 +261,12 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
       void navigate({ search: next.toString() }, { replace: true });
     }
   }, [requestedIndividualPlan, requestedCropLayoutPlan, location.search, navigate]);
-  const enterList = useCallback((action: () => void) => {
+  const leaveMeasurementDraft = useCallback((action: () => void) => {
     if (dimensionDraftStatus === 'saving') return;
-    if (dimensionDraftStatus === 'dirty') setPendingListAction(() => action);
+    if (dimensionDraftStatus === 'dirty') setPendingMeasurementNavigation(() => action);
     else action();
   }, [dimensionDraftStatus]);
-  const showTableView = useCallback(() => enterList(switchToTable), [enterList, switchToTable]);
+  const showTableView = useCallback(() => leaveMeasurementDraft(switchToTable), [leaveMeasurementDraft, switchToTable]);
   const [individualCreationTarget, setIndividualCreationTarget] = useState<IndividualCreationTarget | null>(null);
   const openIndividualCreation = useCallback((target: IndividualCreationTarget) => {
     selectLocation(target.locationId);
@@ -284,9 +284,9 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
       : item));
   }, [setLocations]);
   const hasSelectedGraphicalFields = fields.some(field => field.location === selectedLocation?.id && hasPersistedEntityId(field.id));
-  const canEditGraphic = Boolean(activeProjectMembership
-    && (hasSelectedGraphicalFields || (selectedLocation && parcelMeters(selectedLocation))));
+  const canEditGraphic = Boolean(activeProjectMembership);
   const graphicEditing = isEditingGraphic && canEditGraphic;
+  const canCreatePhysicalAreas = effectiveViewMode === 'table' || graphicEditing;
   const fullscreenWorkspaceControls = useMemo(() => selectedLocation && (activeProjectMembership || cropDateControl) ? (
     <Stack direction="row" spacing={1}>
       {cropDateControl && !graphicEditing && <GraphicalCropDateControl {...cropDateControl} fullscreen />}
@@ -338,13 +338,13 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
       return;
     }
 
-    enterList(() => {
+    leaveMeasurementDraft(() => {
       setViewMode('table');
       if (!hasActiveFieldDraft && createFieldRequest === 0) {
         setCreateFieldRequest((currentRequest) => currentRequest + 1);
       }
     });
-  }, [createFieldRequest, enterList, hasActiveFieldDraft, hasAddFieldTarget, t]);
+  }, [createFieldRequest, leaveMeasurementDraft, hasActiveFieldDraft, hasAddFieldTarget, t]);
 
   const openAddLocationDialog = useCallback((): void => {
     setNewLocationName('');
@@ -458,8 +458,8 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
     : pendingHierarchyDeletionCount;
   const shouldShowAreasEmptyState = hasAreaDataLoaded && !isAreaDataLoading && !areaDataError && !hasLocations;
   const toggleGraphicEditing = useCallback(() => {
-    if (canEditGraphic && !cropDraftActive) setIsEditingGraphic(value => !value);
-  }, [canEditGraphic, cropDraftActive]);
+    if (canEditGraphic && !cropDraftActive) leaveMeasurementDraft(() => setIsEditingGraphic(value => !value));
+  }, [canEditGraphic, cropDraftActive, leaveMeasurementDraft]);
   const shouldShowMissingFieldsState = hasLocations
     && (effectiveViewMode === 'graphical' ? !hasSelectedGraphicalFields : !hasFields)
     && !hasUnsavedFields && createFieldRequest <= 0;
@@ -482,8 +482,10 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
   const emptyAreaActions = useMemo<EmptyStateAction[]>(() => (
     shouldShowMissingFieldsState
       ? []
-      : [{ label: t('hierarchy:actions.createLocation'), onClick: openAddLocationDialog, icon: <AddIcon fontSize="small" /> }]
-  ), [openAddLocationDialog, shouldShowMissingFieldsState, t]);
+      : canCreatePhysicalAreas
+        ? [{ label: t('hierarchy:actions.createLocation'), onClick: openAddLocationDialog, icon: <AddIcon fontSize="small" /> }]
+        : []
+  ), [canCreatePhysicalAreas, openAddLocationDialog, shouldShowMissingFieldsState, t]);
 
   const viewModeActions = useMemo<TopbarContextAction[]>(() => ([
     {
@@ -504,7 +506,7 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
   ]), [effectiveViewMode, dimensionDraftStatus, showGraphicalView, showTableView, t]);
 
   const contextActions = useMemo<TopbarContextAction[]>(() => (
-    shouldShowProjectRequiredState
+    shouldShowProjectRequiredState || (!canCreatePhysicalAreas && !canEditGraphic)
       ? []
       : [
         // Plots are added from their location's row, so the topbar only
@@ -514,24 +516,34 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
           label: t('hierarchy:actions.createLocation'),
           onClick: openAddLocationDialog,
           ariaLabel: t('hierarchy:actions.createLocation'),
+          hidden: !canCreatePhysicalAreas,
+          reserveSpace: true,
         },
       ]
-  ), [openAddLocationDialog, shouldShowProjectRequiredState, t]);
+  ), [canCreatePhysicalAreas, canEditGraphic, openAddLocationDialog, shouldShowProjectRequiredState, t]);
 
   useTopbarContextActions(setTopbarContextActions, contextActions);
   useTopbarTitleActions(setTopbarTitleActions, viewModeActions);
   const locationLabel = t('fields:graphical.locationSelector');
   const hasLocationChoice = graphicalLocations.length > 1;
-  const showGraphicNavigation = hasLocationChoice || Boolean(cropDateControl);
-  const graphicToolbar = selectedLocation && !graphicFullscreen && (showGraphicNavigation || activeProjectMembership) && (
+  const workspaceDate = graphicEditing ? null : cropDateControl;
+  const showAreaActions = Boolean(activeProjectMembership);
+  const graphicToolbar = !graphicFullscreen
+    && (hasLocationChoice || workspaceDate || activeProjectMembership) && (
     <Stack direction="row" role="toolbar" aria-label={t('fields:representation.graphical')}
       data-testid="graphical-workspace-controls"
-      sx={{ alignItems: 'center', gap: { xs: 0.75, sm: 1.25 }, minHeight: 44, minWidth: 0, mb: 1,
+      sx={{ alignItems: 'center', gap: 0.75, minHeight: 44, minWidth: 0, mb: 1,
         containerType: 'inline-size', containerName: 'growing-areas-toolbar' }}>
-      {showGraphicNavigation && <Stack direction="row" sx={{ alignItems: 'center', gap: 0.75, minWidth: 0 }}>
-        {hasLocationChoice && (
+      {(hasLocationChoice || showAreaActions) && <Stack direction="row"
+        sx={{ alignItems: 'center', gap: 0.75, minWidth: 0,
+          '& .MuiButton-contained': { border: '1px solid transparent' } }}>
+        {hasLocationChoice && selectedLocation && (
           <TextField select label={locationLabel} value={selectedLocation.id}
-            onChange={event => selectLocation(Number(event.target.value))}
+            disabled={dimensionDraftStatus === 'saving'}
+            onChange={event => {
+              const id = Number(event.target.value);
+              leaveMeasurementDraft(() => selectLocation(id));
+            }}
             size="small"
             slotProps={{ select: {
               renderValue: () => <TruncatedTextWithTooltip text={selectedLocation.name} />,
@@ -539,7 +551,13 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
                 'aria-labelledby': undefined, 'aria-label': `${locationLabel} · ${selectedLocation.name}`,
               } : undefined,
             } }}
-            sx={{ width: { xs: 144, sm: 180, md: 200 }, minWidth: 0,
+            // Keep the compact selector the same size when the date or Plants is hidden.
+            sx={{ width: { xs: 'clamp(64px, calc(100cqw - 200px), 144px)', sm: 180, md: 200 }, minWidth: 0,
+              ...(compactGraphicToolbar && {
+                '@container growing-areas-toolbar (min-width: 22rem)': {
+                  width: { xs: 'clamp(64px, calc(100cqw - 254px), 144px)', sm: 180, md: 200 },
+                },
+              }),
               '& .MuiSelect-select.MuiSelect-select': { minHeight: 44, boxSizing: 'border-box', alignContent: 'center' },
             }}>
             {graphicalLocations.map(item => (
@@ -548,32 +566,24 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
             ))}
           </TextField>
         )}
-        {/* Leave the date slot in place while editing so Edit areas stays under the pointer. */}
-        {cropDateControl && <Box sx={{ width: compactGraphicToolbar ? 44 : 220, flexShrink: 0,
-          ...(compactGraphicToolbar && { '@container growing-areas-toolbar (min-width: 22rem)': { width: 98 } }),
-          '& > button': { width: '100%' }, '& > button > span': { overflow: 'hidden', textOverflow: 'ellipsis' } }}>
-          {!graphicEditing && <GraphicalCropDateControl {...cropDateControl} compact={compactGraphicToolbar} />}
-        </Box>}
-      </Stack>}
-      {activeProjectMembership && <>
-        <Stack direction="row" inert={cropDraftActive || undefined}
-          sx={{ alignItems: 'center', gap: 0.75, flexShrink: 0, visibility: cropDraftActive ? 'hidden' : 'visible',
-            '& .MuiButton-contained': { border: '1px solid transparent' } }}>
+        {showAreaActions && <Stack direction="row"
+          sx={{ alignItems: 'center', gap: 0.75, display: cropDraftActive ? 'none' : 'flex' }}>
           <ResponsiveToolbarAction
             label={t('fields:graphical.locationEditModeAction')}
             labelQuery={GRAPHIC_TOOLBAR_LABEL_QUERY}
             labelBreakpoint={ACTION_LABEL_BREAKPOINT}
             icon={<EditOutlinedIcon fontSize="small" />}
             help={t('fields:graphical.locationEditModeHelp')}
-            disabled={!canEditGraphic}
-            disabledReason={t('fields:graphical.noFields')}
             variant={graphicEditing ? 'contained' : 'outlined'}
             color="success"
             aria-pressed={graphicEditing}
             onClick={toggleGraphicEditing}
           />
-          {activeSeason && selectedLocation.id !== undefined && <Box inert={graphicEditing || undefined}
-            sx={{ visibility: graphicEditing ? 'hidden' : 'inherit' }}>
+          {graphicEditing && !compactGraphicToolbar && (
+            <Box ref={setHistoryToolbarTarget} data-testid="graphical-history-tools"
+              sx={{ display: 'flex', width: 88, flexShrink: 0, '&:empty': { display: 'none' } }} />
+          )}
+          {activeSeason && selectedLocation?.id !== undefined && <Box sx={{ display: graphicEditing ? 'none' : 'flex' }}>
             <ResponsiveToolbarAction
               label={t('fields:individualPlants.addTitle')}
               visibleLabel={t('fields:graphical.cropLayout.addShort')}
@@ -588,20 +598,28 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
               }}
             />
           </Box>}
-        </Stack>
-        <Box sx={{ ml: 'auto', flexShrink: 0 }}>
-          <GraphicalSettingsControl key={selectedLocation.id} location={selectedLocation}
-            onSave={saveLocationPathSpacing} compact={false} />
-        </Box>
-      </>}
+        </Stack>}
+      </Stack>}
+      {(workspaceDate || activeProjectMembership) && <Stack direction="row"
+        sx={{ alignItems: 'center', ml: 'auto', gap: 0.75, flexShrink: 0 }}>
+        {workspaceDate && <Box sx={{
+          width: compactGraphicToolbar ? 44 : 'auto', maxWidth: 220,
+          ...(compactGraphicToolbar && { '@container growing-areas-toolbar (min-width: 22rem)': { width: 98 } }),
+          '& > button': { width: '100%' }, '& > button > span': { overflow: 'hidden', textOverflow: 'ellipsis' },
+        }}>
+          <GraphicalCropDateControl {...workspaceDate} compact={compactGraphicToolbar} />
+        </Box>}
+        {activeProjectMembership && selectedLocation && <GraphicalSettingsControl key={selectedLocation.id} location={selectedLocation}
+          onSave={saveLocationPathSpacing} compact={false} />}
+      </Stack>}
     </Stack>
   );
 
   const createActions = useMemo(() => {
-    if (shouldShowProjectRequiredState) {
+    if (shouldShowProjectRequiredState || !canCreatePhysicalAreas) {
       return [];
     }
-    if (canUseGlobalAddField) {
+    if (canUseGlobalAddField && effectiveViewMode === 'table') {
       return [
         {
           id: 'create-field',
@@ -620,7 +638,9 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
       },
     ];
   }, [
+    canCreatePhysicalAreas,
     canUseGlobalAddField,
+    effectiveViewMode,
     openAddLocationDialog,
     requestInlineFieldCreation,
     shouldShowProjectRequiredState,
@@ -691,12 +711,14 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
         {!shouldShowProjectRequiredState && !isAreaDataLoading && showEmptyGraphicalLocation ? (
           <Alert severity="info" sx={{ mb: 1 }}>{t('fields:graphical.noFields')}</Alert>
         ) : null}
+        {!shouldShowProjectRequiredState && !isAreaDataLoading && effectiveViewMode === 'graphical'
+          && !selectedLocation && graphicToolbar}
         {!shouldShowProjectRequiredState && !isAreaDataLoading
           && (shouldShowAreasEmptyState || (shouldShowMissingFieldsState && !showEmptyGraphicalLocation)) ? (
           <EmptyStateCard
             title={shouldShowMissingFieldsState ? t('hierarchy:emptyAreas.missingFieldTitle') : t('hierarchy:emptyAreas.missingLocationTitle')}
             description={effectiveViewMode === 'graphical' && hasLocations ? t('fields:graphical.noFields') : emptyAreasDescription}
-            actions={effectiveViewMode === 'graphical' && hasLocations
+            actions={effectiveViewMode === 'graphical'
               ? [{ label: t('fields:representation.table'), onClick: showTableView }] : emptyAreaActions}
             containerSx={CONTENT_ALIGNED_EMPTY_STATE_SX}
           />
@@ -713,7 +735,7 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
               cameraState={cameraState}
               onCameraStateChange={setCameraState}
               interactionMode={graphicEditing ? 'edit' : 'view'}
-              onInteractionModeChange={mode => setIsEditingGraphic(canEditGraphic && mode === 'edit')}
+              onInteractionModeChange={mode => leaveMeasurementDraft(() => setIsEditingGraphic(canEditGraphic && mode === 'edit'))}
               showTitle={false}
               showModeToggle={false}
               activeSeasonId={activeSeason?.id}
@@ -722,6 +744,7 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
               onDisplayModeChange={setDisplayMode}
               cropReference={projectedCropReference}
               fullscreenWorkspaceControls={fullscreenWorkspaceControls}
+              historyToolbarTarget={historyToolbarTarget}
               onFullscreenChange={setGraphicFullscreen}
               onCropDraftChange={setCropDraftActive}
               onDimensionDraftChange={setDimensionDraftStatus}
@@ -791,7 +814,7 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
       </Box>
       </Box>
       <ConfirmationDialog
-        open={pendingListAction !== null}
+        open={pendingMeasurementNavigation !== null}
         container={getGraphicalPortalContainer}
         title={t('hierarchy:mobile.sheet.discardTitle')}
         message={t('hierarchy:mobile.sheet.discardMessage')}
@@ -800,10 +823,10 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
         cancelButtonProps={{ variant: 'contained' }}
         confirmButtonProps={{ color: 'error' }}
         disableBackdropClose
-        onCancel={() => setPendingListAction(null)}
+        onCancel={() => setPendingMeasurementNavigation(null)}
         onConfirm={() => {
-          setPendingListAction(null);
-          pendingListAction?.();
+          setPendingMeasurementNavigation(null);
+          pendingMeasurementNavigation?.();
         }}
       />
       <Dialog open={addLocationDialogOpen} onClose={() => setAddLocationDialogOpen(false)} fullWidth maxWidth="xs">

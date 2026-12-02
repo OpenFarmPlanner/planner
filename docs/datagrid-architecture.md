@@ -1435,13 +1435,16 @@ The planting-plan table displays the context-specific
 `plantingPlans.tableHeaders` date labels and measures date columns from those
 visible labels. `GridColDef.headerName` stays explicit for the column chooser,
 filter controls and sort/menu accessible names; form, mobile-card and export labels also
-retain `plantingPlans.columns` wording. The remaining column terminology stays
-unchanged. Portuguese, Italian and Spanish short forms are recorded in the
+retain `plantingPlans.columns` wording. The plant count column uses its own
+`plantingPlans.tableHeaders` label without the estimate symbol. Portuguese,
+Italian and Spanish short forms are recorded in the
 [glossary](i18n-glossary.md#planting-plan-table-date-headings).
 
 `plantingPlanHeaderStyles.ts` keeps labels single-line beside the sort and
 menu controls. When space runs out, labels use ellipses and retain the full
 text in the DOM. Overflow tooltips disclose clipped labels without adding
-tab stops. Existing explanatory header tooltips retain their descriptions.
+tab stops. Sowing and Planting use overflow help only. The Area header explains
+blank and “max” entries, and the plant count header explains the estimate symbol.
+The planting plans page help describes coupled fields and count calculations.
 The grid uses the shared compact header height and measures the rendered
 height for scroll sizing.

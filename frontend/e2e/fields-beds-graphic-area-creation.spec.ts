@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { activateCanvasTool, apiRequest, loginWithDeterministicProject } from './utils';
+import { activateCanvasTool, apiRequest, loginWithDeterministicProject, toggleGraphicEdit } from './utils';
 
 // A parcel or bed is created in Graphic with exact dimensions, placed as a
 // measured rectangle before an explicit save, and saved with its position (#1635).
@@ -16,6 +16,7 @@ async function openGraphic(page: Page, locationId: number) {
   await page.getByRole('option', { name: LOCATION, exact: true }).click();
   await layouts;
   await page.waitForLoadState('networkidle');
+  await toggleGraphicEdit(page);
 }
 
 const canvasRect = (page: Page, testId: string) => page.evaluate(id => {
@@ -31,7 +32,7 @@ const PIXEL_TOLERANCE = 3;
 const expectNear = (actual: number, expected: number) => expect(Math.abs(actual - expected)).toBeLessThan(PIXEL_TOLERANCE);
 
 // A saved area is selected once the reload is done; wait for it before the next menu.
-const revealed = (page: Page) => page.getByTestId('graphical-object-preview');
+const revealed = (page: Page) => page.getByTestId('graphical-area-dimensions').getByRole('heading');
 
 /** Page position of a stage point, and the screen pixels of one meter at the current zoom. */
 const stageFrame = (page: Page) => page.evaluate(() => {
@@ -86,14 +87,15 @@ test('draws a parcel and a bed as measured rectangles, refined before saving', a
     && response.request().method() === 'POST');
   await panel.getByRole('button', { name: 'Speichern' }).click();
   const field = await (await created).json() as { id: number };
-  await expect(revealed(page)).toHaveAccessibleName('Gezeichnete Parzelle');
+  await expect(revealed(page)).toHaveText('Gezeichnete Parzelle');
   expect(await apiRequest(page, 'GET', `/fields/${field.id}/`)).toMatchObject({ length_m: 12.5, width_m: 6 });
   await expect.poll(() => canvasRect(page, `field-rect-${field.id}`)).not.toBeNull();
   expectNear((await canvasRect(page, `field-rect-${field.id}`))!.x, drawn.x);
   // The parcel drawn against keeps its place, although it had none saved.
   const after = (await canvasRect(page, `field-rect-${existing.id}`))!;
-  expectNear(after.x, parcel.x);
-  expectNear(after.y, parcel.y);
+  const savedFrame = await stageFrame(page);
+  expectNear(after.x + savedFrame.left, parcel.x + frame.left);
+  expectNear(after.y + savedFrame.top, parcel.y + frame.top);
 
   // After a quarter turn the length runs down the screen; two corner clicks draw a 3 × 1 m bed.
   await activateCanvasTool(page, 'Ansicht um 90° nach rechts drehen');
@@ -119,7 +121,7 @@ test('draws a parcel and a bed as measured rectangles, refined before saving', a
     && response.request().method() === 'POST');
   await bedPanel.getByRole('button', { name: 'Speichern' }).click();
   const bed = await (await bedCreated).json() as { id: number };
-  await expect(revealed(page)).toHaveAccessibleName('Gezeichnetes Beet');
+  await expect(revealed(page)).toHaveText('Gezeichnetes Beet');
   expect(await apiRequest(page, 'GET', `/beds/${bed.id}/`)).toMatchObject({ length_m: 3, width_m: 1 });
   await expect.poll(() => canvasRect(page, `bed-rect-${bed.id}`)).not.toBeNull();
   // The 3 m length runs down the screen (the outline adds the same to both sides).
@@ -198,7 +200,7 @@ test('creates a parcel and a bed with exact dimensions, placed before saving', a
   expect(response.status()).toBe(201);
   const field = await response.json() as { id: number };
   await expect(panel).toBeHidden();
-  await expect(revealed(page)).toHaveAccessibleName('Gezeichnete Parzelle');
+  await expect(revealed(page)).toHaveText('Gezeichnete Parzelle');
   await expect(page.getByText('„Gezeichnete Parzelle“ angelegt.')).toBeVisible();
   const layouts = await apiRequest<{ field_layouts: Array<{ field: number }> }>(page, 'GET', `/locations/${location.id}/layouts/`);
   expect(layouts.field_layouts.map(layout => layout.field)).toContain(field.id);
@@ -217,7 +219,7 @@ test('creates a parcel and a bed with exact dimensions, placed before saving', a
   await bedPanel.getByRole('button', { name: 'Speichern' }).click();
   const bed = await (await bedCreated).json() as { id: number };
   await expect(bedPanel).toBeHidden();
-  await expect(revealed(page)).toHaveAccessibleName('Neues Maßbeet');
+  await expect(revealed(page)).toHaveText('Neues Maßbeet');
   const bedLayouts = await apiRequest<{ bed_layouts: Array<{ bed: number }> }>(page, 'GET', `/locations/${location.id}/layouts/`);
   expect(bedLayouts.bed_layouts.map(layout => layout.bed)).toContain(bed.id);
 

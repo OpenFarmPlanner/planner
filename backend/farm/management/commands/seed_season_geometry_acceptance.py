@@ -132,3 +132,20 @@ class Command(LocalFixtureCommand):
             planting_date=date(year - 1, 4, 1), actual_transplanting_date=date(year - 1, 4, 1),
             recorded_harvest_end_date=date(year - 1, 7, 15), area_usage_sqm=Decimal('3'),
         )
+
+        with geometry_creation_season(seasons[year + 1]):
+            planned_site = Location.objects.create(
+                project=project, name='Planungsgarten', length_m=60, width_m=20,
+            )
+            root_vegetables = Field.objects.create(
+                project=project, location=planned_site, name='Wurzelgemüse', length_m=45, width_m=6,
+            )
+            for index in range(1, 5):
+                bed = Bed.objects.create(
+                    project=project, field=root_vegetables, name=f'Planbeet {index}',
+                    length_m=10, width_m=1,
+                )
+                PlantingPlan.objects.create(
+                    project=project, bed=bed, crop=lettuce, season=seasons[year + 1],
+                    planting_date=date(year + 1, 4, 1), area_usage_sqm=Decimal('8'),
+                )

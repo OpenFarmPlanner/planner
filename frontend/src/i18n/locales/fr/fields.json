@@ -30,14 +30,6 @@
     "graphical": "Graphique"
   },
   "graphical": {
-    "positionLock": {
-      "lock": "Verrouiller la position",
-      "unlock": "Déverrouiller la position",
-      "locked": "Position verrouillée",
-      "blocked": "Déverrouillez la position pour la modifier.",
-      "descendantsBlocked": "Déverrouillez les positions de cette zone avant de la déplacer vers un autre site.",
-      "saveFailed": "Impossible d’enregistrer le verrouillage de la position."
-    },
     "display": {
       "title": "Affichage du graphique",
       "layers": "Couches",
@@ -73,7 +65,7 @@
         "overlap": "Chevauchement",
         "shortGap": "Espace insuffisant pour les allées"
       },
-      "legendLayoutDetail": "Surface de culture placée. Zoomez pour voir les rangs.",
+      "legendLayoutDetail": "Surface cultivée positionnée. Zoomez pour voir les rangs et les points de plantation prévus.",
       "legendLayoutRange": "Emprises des cultures à différents moments de cette période.",
       "legendLayoutTasks": "Surface de culture placée avec le degré d’urgence de ses tâches.",
       "legendLayoutCrop": "Surface de culture placée dans la couleur de la culture.",
@@ -178,7 +170,7 @@
     "viewModeDescription": "Naviguer, zoomer et consulter les détails. Les parcelles et les planches ne peuvent être déplacées ou modifiées qu'en mode édition.",
     "editModeDescription": "Déplacez les surfaces ou modifiez leurs dimensions.",
     "editModeBanner": "Modification des surfaces active",
-    "locationEditModeHelp": "Déplacez les surfaces ou modifiez leurs dimensions.",
+    "locationEditModeHelp": "Modifiez les surfaces ici. Suppr vérifie si la sélection peut être supprimée.",
     "editModeShortcut": "Raccourci : Alt+E",
     "locationEditModeAction": "Modifier les surfaces",
     "locationEditModeExit": "Terminer la modification des surfaces",
@@ -194,10 +186,6 @@
       "measuredOnly": "Zones avec dimensions",
       "approximate": "Plan approximatif"
     },
-    "panUp": "Déplacer vers le haut",
-    "panDown": "Déplacer vers le bas",
-    "panLeft": "Déplacer vers la gauche",
-    "panRight": "Déplacer vers la droite",
     "rotateLeft": "Tourner la vue de 90° vers la gauche",
     "rotateRight": "Tourner la vue de 90° vers la droite",
     "fitToView": "Tout afficher",
@@ -227,6 +215,20 @@
       "clear": "Effacer la sélection",
       "start": "En sélectionner plusieurs"
     },
+    "navigation": {
+      "rotateLeftShortcut": "Maj+R"
+    },
+    "position": {
+      "title": "Modifier la position",
+      "parcelOrigin": "Depuis le coin supérieur gauche de la parcelle dans la vue graphique sans rotation.",
+      "locationOrigin": "Depuis le coin supérieur gauche du site dans la vue graphique sans rotation.",
+      "invalid": "Saisissez deux nombres avec deux décimales au maximum.",
+      "reload": "Charger la position actuelle",
+      "unavailable": "Cette position ne peut pas être modifiée pour le moment.",
+      "apply": "Appliquer",
+      "x": "X (m)",
+      "y": "Y (m)"
+    },
     "moveSelection": {
       "layouts": {
         "label": "Déplacer les dispositions de plantation",
@@ -244,9 +246,6 @@
       "title_many": "Déplacer {{count}} planches",
       "title_other": "Déplacer {{count}} planches",
       "hint": "Touchez ou cliquez avec Maj d’autres surfaces. Faites glisser ou utilisez les flèches pour toutes les déplacer (10 cm, avec Maj 1 m).",
-      "chooseDestination": "Choisir la destination",
-      "destinationTitle": "Destination de « {{name}} »",
-      "destinationHint": "Touchez ou cliquez à l’emplacement du nouveau centre de cette surface.",
       "saveError": "Les positions n’ont pas pu être enregistrées.",
       "clear": "Effacer la sélection",
       "overlap": "Cette position chevauche une surface de culture voisine.",
@@ -283,11 +282,10 @@
       "size": "{{length}} × {{width}} m ({{area}} m²)"
     },
     "dimensions": {
-      "title": "Dimensions de « {{name}} »",
       "saved": "Dimensions de « {{name}} » enregistrées.",
+      "title": "Dimensions de « {{name}} »",
       "notMeasured": "Aucune mesure enregistrée. Saisissez la longueur et la largeur.",
       "locationNotMeasured": "Aucune mesure enregistrée. Avec une longueur et une largeur, le site reçoit une limite dans le graphique.",
-      "anchor": "La position reste ; la surface s’agrandit ou se réduit à partir de son coin enregistré.",
       "saveError": "Les dimensions n’ont pas pu être enregistrées.",
       "stale": "Les dimensions enregistrées ont changé. Votre brouillon est toujours disponible.",
       "reviewCurrent": "Vérifier les dimensions enregistrées",
@@ -295,7 +293,10 @@
       "reviewedHandle": "Réglez à nouveau la position avec les poignées si nécessaire.",
       "reviewedMissing": "Les dimensions enregistrées sont incomplètes. Vérifiez votre brouillon avant de l’enregistrer.",
       "loadFailed": "Impossible de charger les dimensions actuelles.",
-      "handles": "Faites glisser les poignées des coins et des bords, ou saisissez les dimensions."
+      "invalid": "Saisissez une longueur et une largeur complètes et supérieures à zéro.",
+      "notSaved": "Les dimensions sont restées identiques.",
+      "saving": "Enregistrement des dimensions…",
+      "retry": "Réessayer"
     },
     "cropLayout": {
       "spacingInMetres": "{{name}} (m)",
@@ -303,7 +304,7 @@
       "tighterSpacing": "Les espacements sont inférieurs à ceux recommandés pour cette culture.",
       "suggestedRepresentation": "Suggestion : {{choice}}",
       "addShort": "Plants",
-      "spacing": "Espacements",
+      "spacing": "Espacement de plantation",
       "editAction": "Modifier la disposition de plantation",
       "editPlan": "Modifier le plan de culture",
       "zoomToCrop": "Zoomer sur la culture",
@@ -322,12 +323,29 @@
       "capacity": "La surface de la planche est insuffisante pour ce tracé et les autres plans sur cette période.",
       "areaFollowsLayout": "Modifiez l’emprise pour changer la surface ou retirez le placement graphique.",
       "unavailable": "Ce plan ne peut pas être placé dans le plan graphique.",
+      "corrections": {
+        "title": "Corriger ce plan de culture ?",
+        "confirm": "Appliquer la correction",
+        "outcome": "Les besoins en semences et les prévisions de récolte sont recalculés. Les dates réelles, les quantités récoltées et leurs affectations, les pertes et les données associées sont conservées.",
+        "rowCount": "Rangs : {{value}}",
+        "rowLength": "Longueur par rang : {{value}} m",
+        "rowMetres": "Longueur totale des rangs : {{value}} m",
+        "spacing": "{{name}} : {{value}} m",
+        "fact": "{{name}} · {{date}}",
+        "harvest": "Affectation de récolte · {{date}} · {{quantity}}",
+        "more_one": "{{count}} autre enregistrement.",
+        "more_many": "{{count}} autres enregistrements.",
+        "more_other": "{{count}} autres enregistrements.",
+        "openPlan": "Ouvrir le plan de culture",
+        "lossConflict": "Perte du {{date}} : {{recorded}} enregistrés, {{proposed}} proposés. Vérifiez la perte dans le plan de culture ou ajustez la surface ou la quantité proposée.",
+        "harvestConflict": "Récolte du {{date}} : {{recorded}} récoltés, {{proposed}} proposés. Vérifiez la surface de cette affectation ou ajustez la surface proposée.",
+        "changed": "L’aperçu a changé. Vérifiez les estimations et les travaux enregistrés.",
+        "useGraphic": "Vérifiez et confirmez cette correction dans la vue graphique."
+      },
       "protectedAllocation": "Les valeurs de plantation ne peuvent pas changer, car des travaux ont déjà été enregistrés.",
       "title": "Disposition de « {{name}} »",
       "edit": "Modifier la disposition de « {{name}} »",
       "switchDirection": "Changer le sens des rangs",
-      "offsetAlong": "Décalage en longueur (m)",
-      "offsetAcross": "Décalage en largeur (m)",
       "remove": "Retirer le placement graphique",
       "confirmRemove": "Retirez du plan graphique la position de « {{name}} ». Le plan de culture conserve sa surface, son nombre de plants et ses données enregistrées.",
       "saved": "Disposition de « {{name}} » enregistrée.",

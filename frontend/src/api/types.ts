@@ -1265,11 +1265,12 @@ export type GeometryEditMatch = Pick<GrowingAreaGeometry, 'as_of' | 'version_id'
   timeline_revision: string;
   updated_at: string;
   scene_revision?: string;
+  inferred_positions?: Array<{ id: number; x: number; y: number }>;
 };
 
 export interface GraphicMeasurementUpdate {
-  length_m: number;
-  width_m: number;
+  length_m?: number | null;
+  width_m?: number | null;
   area_sqm?: number;
   expected_geometry: GeometryEditMatch;
   layout?: { x: number; y: number; runs_across_parcel?: boolean };
@@ -1280,6 +1281,8 @@ export interface PreviewedGraphicResize {
   expected_geometry: GeometryEditMatch;
   placement: GraphicMeasurementUpdate['layout'] | null;
   view_season: number | null;
+  automatic?: boolean;
+  initial_setup?: boolean;
 }
 
 export interface GeometryFactsPayload {
@@ -1307,6 +1310,7 @@ export interface GeometryPreviewRequired {
   graphic_position_edit?: boolean;
   graphic_resize?: PreviewedGraphicResize;
   physical_change_available?: boolean;
+  measurement_action?: Exclude<GeometryChangeAction, 'retirement'>;
 }
 
 /** The 409 body of a refused deletion of a used area (#1634). */
@@ -1528,7 +1532,6 @@ export interface LocationLayoutsResponse {
   /** Null until the origin is saved; the boundary then starts at the plots' top-left corner. */
   location_boundary?: LocationBoundaryOrigin | null;
   move_revision?: string;
-  position_locks?: string[];
 }
 
 export interface GraphicAreaMovePayload {
@@ -1795,9 +1798,63 @@ export interface CropLayoutAllocation {
   plants: number | null;
 }
 
+type LayoutAmount = number | string;
+
+export interface CropLayoutAllocationDetails extends CropLayoutAllocation {
+  row_length_m: LayoutAmount | null;
+  in_row_spacing_m: LayoutAmount | null;
+  row_spacing_m: LayoutAmount | null;
+}
+
+export interface CropLayoutRecordedEvent {
+  kind: 'propagation' | 'sowing' | 'transplanting' | 'harvest_start' | 'harvest_end';
+  date: string;
+  year: number | null;
+}
+
+interface CropLayoutRecordedHarvest {
+  id: number;
+  date: string;
+  quantity: LayoutAmount;
+  unit: HarvestUnit;
+  area_sqm: LayoutAmount | null;
+}
+
+interface CropLayoutRecordedLoss {
+  id: number;
+  date: string;
+  loss_type: CropLossType;
+  cause: CropLossCause;
+  extent_value: LayoutAmount | null;
+  extent_unit: CropLossUnit | '';
+}
+
+interface CropLayoutRecordSample<T> {
+  count: number;
+  items: T[];
+}
+
 export interface CropLayoutPlacementPreview {
   before: CropLayoutAllocation;
   after: CropLayoutAllocation;
+  before_details?: CropLayoutAllocationDetails;
+  after_details?: CropLayoutAllocationDetails;
+  expected_updated_at?: string;
+  confirmation_token?: string;
+  recorded_work?: {
+    events: CropLayoutRecordSample<CropLayoutRecordedEvent>;
+    harvests: CropLayoutRecordSample<CropLayoutRecordedHarvest>;
+    losses: CropLayoutRecordSample<CropLayoutRecordedLoss>;
+  } | null;
+}
+
+export interface CropLayoutRecordedConflict {
+  kind: 'harvest' | 'loss';
+  id: number;
+  date: string;
+  unit: 'plants' | 'sqm';
+  recorded: LayoutAmount;
+  proposed: LayoutAmount;
 }
 
 export interface CropLayoutSpacingInput {
