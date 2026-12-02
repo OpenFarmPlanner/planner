@@ -1,6 +1,8 @@
 import { expect, test, type Locator } from '@playwright/test';
 import { apiRequest, expectNoHorizontalPageOverflow, loginWithDeterministicProject, resetE2EScenario } from './utils';
 
+test.use({ hasTouch: true });
+
 async function setMonthWindow(group: Locator, start: number, end: number) {
   await group.getByRole('button', { name: 'Zeitraum hinzufügen' }).click();
   const row = group.getByTestId('timing-window-row').last();
@@ -27,7 +29,7 @@ test('annual harvest reference remains separate from the plan on a narrow phone'
     const cropSave = dialog.getByRole('button', { name: 'Speichern', exact: true });
     await setMonthWindow(dialog.getByRole('group', { name: 'Direktsaatzeitraum' }), 3, 5);
     await setMonthWindow(harvest, 7, 9);
-    await harvest.getByRole('button', { name: 'Zeitraum hinzufügen' }).click();
+    await harvest.getByRole('button', { name: 'Zeitraum hinzufügen' }).tap();
     const weeks = harvest.getByTestId('timing-window-row').last();
     await weeks.getByRole('button', { name: 'KW', exact: true }).press('Enter');
     await weeks.getByLabel('Von: Kalenderwoche').selectOption('50');
@@ -64,7 +66,7 @@ test('annual harvest reference remains separate from the plan on a narrow phone'
     await page.evaluate(id => localStorage.setItem(`activeSeasonId:${localStorage.getItem('activeProjectId')}`, String(id)), season.id);
     await page.goto(`/app/planting-plans/${plan.id}`);
     const edit = page.getByRole('button', { name: 'Erntetermine bearbeiten' });
-    await edit.click();
+    await edit.tap();
     const start = page.getByLabel('Erntebeginn', { exact: true });
     const end = page.getByLabel('Ernteende', { exact: true });
     await expect(start).toHaveValue('');
@@ -80,12 +82,14 @@ test('annual harvest reference remains separate from the plan on a narrow phone'
       harvest_date_is_explicit: true, harvest_end_date_is_explicit: true,
     });
     await page.reload();
-    const plannedDates = page.getByRole('heading', { name: 'Geplante Erntetermine' }).locator('..');
+    const plannedDates = page.getByRole('heading', { name: 'Erntetermine', exact: true }).locator('..');
     await expect(plannedDates).toContainText(`15.8.${year}`);
     await expect(plannedDates).toContainText(`1.9.${year}`);
     await edit.click();
     await expect(start).toHaveValue(`${year}-08-15`);
     await expect(end).toHaveValue(`${year}-09-01`);
+    await start.press('Escape');
+    await expect(edit).toBeFocused();
     await expectNoHorizontalPageOverflow(page);
   } finally {
     await resetE2EScenario(request, scenario);

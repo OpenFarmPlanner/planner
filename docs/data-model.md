@@ -282,7 +282,7 @@ erDiagram
     Crop ||--o{ CropSupplierData : "per-supplier seed data"
     Supplier ||--o{ CropSupplierData : supplies
     Crop ||--o{ SeedPackage : "package sizes (supplier-agnostic)"
-    Crop ||--o{ CropTimingWindow : "Anzucht/Direktsaat/Pflanzung windows"
+    Crop ||--o{ CropTimingWindow : "Anzucht/Direktsaat/Pflanzung/Ernte windows"
     Supplier ||--o{ Crop : "preferred supplier of (nullable)"
     Supplier ||--o{ Crop : "seed-demand supplier of (nullable)"
     PublicCrop ||--o{ Crop : "import lineage (optional, nullable)"

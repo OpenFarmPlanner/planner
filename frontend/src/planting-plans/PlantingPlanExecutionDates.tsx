@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Alert, Box, Button, IconButton, InputAdornment, Stack, TextField, Typography } from '@mui/material';
 import ClearIcon from '@mui/icons-material/Clear';
 import { plantingPlanAPI } from '../api/api';
@@ -71,13 +71,14 @@ interface PlantingPlanExecutionDatesProps {
   occurrence?: HarvestActualOccurrence;
   showOccurrenceYear?: boolean;
   observedFirstHarvest?: string | null;
+  children?: ReactNode;
   editable: boolean;
   onSaved: (dates: PlantingPlanActualDates & Pick<PlantingPlan, 'seasonal_harvest' | 'harvest_actual_occurrences'>) => void;
   onDirtyChange: (dirty: boolean) => void;
 }
 
 export function PlantingPlanExecutionDates({
-  plan, group, season, occurrence, showOccurrenceYear, observedFirstHarvest, editable, onSaved, onDirtyChange,
+  plan, group, season, occurrence, showOccurrenceYear, observedFirstHarvest, children, editable, onSaved, onDirtyChange,
 }: PlantingPlanExecutionDatesProps) {
   const { t, i18n } = useTranslation(['plantingPlans', 'common']);
   const [draft, setDraft] = useState<PlantingPlanActualDates | null>(null);
@@ -198,7 +199,7 @@ export function PlantingPlanExecutionDates({
               <Box key={date.activity} component="li"><PlanDateComparisonText dates={date} omitMissing /></Box>
             ))}
           </Box>}
-          {isHarvest && !dates.some(date => date.planned) && (
+          {isHarvest && (!children || plan.harvest_date) && !dates.some(date => date.planned) && (
             <Typography variant="body2" color="text.secondary">{t('details.noPlannedHarvest')}</Typography>
           )}
           {showObserved && <Typography variant="body2">
@@ -207,6 +208,7 @@ export function PlantingPlanExecutionDates({
           {editable && <Button ref={editButton} onClick={() => setDraft({})}>{t('actualDates.edit')}</Button>}
         </Stack>
       )}
+      {children}
     </DetailSection>
   );
 }

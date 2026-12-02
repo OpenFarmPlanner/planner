@@ -981,9 +981,15 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
 
     def _apply_planned_harvest_dates(self, attrs: dict[str, Any]) -> None:
         requested = attrs.keys() & PLANNED_HARVEST_DATE_FIELDS
-        if not requested:
-            return
         current = self.instance
+        moving_planting = (
+            current is not None
+            and attrs.get('planting_date', current.planting_date) != current.planting_date
+            and (current.harvest_date_is_explicit or current.harvest_end_date_is_explicit)
+            and attrs.get('crop', current.crop) == current.crop
+        )
+        if not requested and not moving_planting:
+            return
         proposed = copy(current) if current else PlantingPlan()
         for field in ('crop', 'planting_date'):
             if field in attrs:
@@ -993,9 +999,11 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
                 {'planned_harvest_start_date': 'A crop and planting date are required.'},
             )
         if resolve_crop_field(proposed.crop, 'life_cycle') == 'perennial':
-            raise serializers.ValidationError(
-                {'planned_harvest_start_date': 'Use the seasonal dates for perennial harvests.'},
-            )
+            if requested:
+                raise serializers.ValidationError(
+                    {'planned_harvest_start_date': 'Use the seasonal dates for perennial harvests.'},
+                )
+            return
         self._refresh_layout_harvest_dates(current, proposed, {})
         dates = dict(zip(
             PLANNED_HARVEST_DATE_FIELDS, proposed.planned_harvest_dates(), strict=True,
@@ -1038,7 +1046,9 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
 
     def _moves_plan(self, attrs) -> bool:
         """Whether this write changes the plan's crop, bed or dates."""
-        relevant_fields = ('crop', 'bed', 'planting_date', 'clearing_date', *PLANNED_HARVEST_DATE_FIELDS)
+        relevant_fields = (
+            'crop', 'bed', 'planting_date', 'clearing_date', *PLANNED_HARVEST_DATE_FIELDS,
+        )
         return any(
             name in attrs and attrs[name] != getattr(self.instance, name)
             for name in relevant_fields

@@ -2408,13 +2408,13 @@ catalog name or change bootstrap files. Preview writes nothing, and apply preser
 matched crops unless `confirm_updates` is true; samples do not introduce an
 automatic overwrite path.
 
-The complete 58-column audit uses the following presentation owners:
+The columns use the following presentation owners:
 
 | Columns | Label / meaning |
 | --- | --- |
 | `name`, `variety`, `supplier_name`, `botanical_name`, `crop_family`, `seed_type`, `nutrient_demand`, `cultivation_types`, `tags` | Existing shared form labels; choices remain localized. |
 | `growth_duration_days`, `harvest_duration_days`, `propagation_duration_days` | Form/germination duration labels, in days; harvest is a duration, not a harvest window. |
-| `pre_cultivation_windows`, `direct_sowing_windows`, `planting_windows` | Shared timing-window kind labels in form, details and sheets; see the four-language table in `timing-windows.md`. |
+| `pre_cultivation_windows`, `direct_sowing_windows`, `planting_windows`, `harvest_windows` | Shared timing-window kind labels in form, details and sheets. See the [localized labels](timing-windows.md#kinds-and-terms). |
 | Germination's five numeric endpoints, two requirement enums, four stratification endpoints and `germination_pretreatment` | Shared germination field labels, Celsius and whole days. |
 | `germination_temperature_optimal`, `germination_days`, `germination_types`, `germination_cold`, `germination_frost`, `germination_light`, `germination_dark` | Existing range/compatibility columns; examples agree with the canonical requirements. Explicit No demonstrates a valid negative flag without inventing a frost requirement. |
 | `light_requirement`, `water_requirement`, `life_cycle`, `winter_hardiness`, `pests_diseases` | Shared site/health labels; sample life cycles use Annual/Perennial. |

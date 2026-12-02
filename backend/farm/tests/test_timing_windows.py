@@ -776,17 +776,22 @@ class TimingWindowPlanningHintTest(ProjectApiTestCase):
         for field, value, code in (
             ('planned_harvest_start_date', '2026-04-30', 'planned_harvest_before_planting'),
             ('planned_harvest_end_date', '2026-06-30', 'planned_harvest_wrong_order'),
+            ('planting_date', '2026-07-02', 'planned_harvest_before_planting'),
         ):
             invalid = self.client.patch(url, {field: value}, format='json')
             self.assertEqual(invalid.status_code, 400, invalid.data)
             self.assertEqual(invalid.data['code'], code)
             self.assertEqual(self.client.get(url).json()['harvest_date'], '2026-07-01')
+        moved = self.client.patch(url, {'planting_date': '2026-05-04'}, format='json')
+        self.assertEqual(moved.status_code, 200, moved.data)
+        self.assertEqual(moved.json()['harvest_date'], '2026-07-01')
+        self.assertEqual(moved.json()['harvest_end_date'], '2026-07-15')
         reset = self.client.patch(url, {
             'planned_harvest_start_date': None, 'planned_harvest_end_date': None,
         }, format='json')
         self.assertEqual(reset.status_code, 200, reset.data)
-        self.assertEqual(reset.json()['harvest_date'], '2026-06-30')
-        self.assertEqual(reset.json()['harvest_end_date'], '2026-07-14')
+        self.assertEqual(reset.json()['harvest_date'], '2026-07-03')
+        self.assertEqual(reset.json()['harvest_end_date'], '2026-07-17')
         self.assertFalse(reset.data['harvest_date_is_explicit'])
         self.assertFalse(reset.data['harvest_end_date_is_explicit'])
 
