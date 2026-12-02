@@ -1309,8 +1309,10 @@ test.describe('individual plants on a phone', () => {
       const [header, add] = await Promise.all([banner.boundingBox(), addLocation.boundingBox()]);
       return header && add && { headerHeight: header.height, add: { ...add, y: add.y - header.y } };
     };
+    const editPositions = page.getByTestId('graphical-object-preview').getByRole('button', { name: 'Positionen bearbeiten' });
+    await editPositions.scrollIntoViewIfNeeded();
     const browseGeometry = await headerGeometry();
-    await page.getByTestId('graphical-object-preview').getByRole('button', { name: 'Positionen bearbeiten' }).tap();
+    await editPositions.tap();
     await expect(panel).toHaveAccessibleName('Positionen bearbeiten');
     await expect(graphicWorkspaceToolbar(page).getByRole('button', { name: 'Flächen bearbeiten', exact: true })).toHaveCount(0);
     await expect.poll(headerGeometry).toEqual(browseGeometry);
