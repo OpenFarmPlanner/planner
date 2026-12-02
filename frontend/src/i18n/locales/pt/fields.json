@@ -364,6 +364,32 @@
       "showGraphical": "gráfico, vista gráfica, áreas de cultivo"
     }
   },
+  "graphicConflict": {
+    "subject": {
+      "planting_plan": "o plano de cultivo",
+      "crop_layout": "a disposição da cultura",
+      "area_layout": "a disposição das áreas de cultivo",
+      "location": "o local",
+      "field": "a parcela",
+      "bed": "o canteiro"
+    },
+    "self": "A tua conta alterou {{subject}}, possivelmente noutra janela.",
+    "other": "{{name}} guardou uma alteração que afeta {{subject}}.",
+    "otherAt": "{{name}} guardou às {{time}} uma alteração que afeta {{subject}}.",
+    "unknown": "A versão guardada para {{subject}} já não corresponde à que estavas a editar.",
+    "otherAccount": "Outra conta",
+    "recovery": {
+      "move": "A deslocação não foi guardada. Carrega os dados atuais e tenta novamente.",
+      "remove": "A remoção não foi guardada. Carrega os dados atuais e tenta novamente.",
+      "plantDraft": "O rascunho continua aberto. Ao recarregar, perdes as posições, quantidades de plantas e diâmetros da copa por guardar.",
+      "layoutDraft": "O rascunho continua aberto. Ao recarregar, perdes as posições, dimensões, espaçamentos e a orientação das linhas por guardar.",
+      "measurements": "Revê os valores atuais. As dimensões introduzidas são mantidas.",
+      "resizeHandle": "As tuas dimensões são mantidas. A revisão dos valores atuais repõe a posição por guardar."
+    },
+    "refresh": "Carregar dados atuais",
+    "discardDraft": "Recarregar e descartar rascunho",
+    "reloadFailed": "Não foi possível carregar os dados atuais."
+  },
   "individualPlants": {
     "atLocation": "Plantas individuais neste local",
     "pendingCount": "{{formatted}} ainda sem posição",
@@ -459,7 +485,8 @@
     "manualCoordinates": "Introduzir coordenadas manualmente",
     "placeHint": "Clique ou toque dentro da área destacada para colocar um caule.",
     "saveFailed": "Não foi possível guardar as plantas individuais.",
-    "changedElsewhere": "O plano foi alterado durante a edição. Ao recarregar, o rascunho será descartado.",
+    "requestChanged": "O pedido não corresponde a uma operação confirmada. Verifica as plantas registadas.",
+    "placementUnavailable": "A posição selecionada já não está disponível. Consulta o plano de cultivo atual.",
     "count_one": "{{formatted}} planta individual",
     "count_other": "{{formatted}} plantas individuais",
     "count_many": "{{formatted}} plantas individuais",

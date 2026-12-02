@@ -34,6 +34,7 @@ from config.responses import api_error_response
 from farm.agent_api.schema import SEASON_HEADER_PARAMETER
 from farm.common.mixins import ProjectRevisionMixin, ProjectScopedMixin
 from farm.history import _current_actor_label, _serialize_instance
+from farm.history.graphic_conflicts import GraphicConflict
 from farm.models import (
     Bed,
     Crop,
@@ -724,6 +725,9 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
                 code='layout_preview_stale',
                 detail='The plan changed. Reload it and review the placement.',
                 status_code=status.HTTP_409_CONFLICT,
+                conflict=GraphicConflict.from_updated_record(
+                    'crop_layout', plan, data['expected_updated_at'],
+                ).payload(request),
             )
         if plan.bed_id:
             plan.bed = Bed.objects.select_for_update().get(pk=plan.bed_id)

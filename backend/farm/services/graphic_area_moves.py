@@ -9,9 +9,9 @@ from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import serializers
-from rest_framework.exceptions import APIException
 
 from farm.history import _serialize_instance, record_entity_revision
+from farm.history.graphic_conflicts import GraphicConflict, GraphicMutationConflict
 from farm.history.project_restore import ensure_project_checkpoint
 from farm.history.records import revision_batch, start_batch_operation
 from farm.models import BatchOperation, Bed, BedLayout, EntityRevision, Field, FieldLayout, Location
@@ -28,11 +28,9 @@ WORLD_UNITS_PER_METER = 18
 POSITION_TOLERANCE = 1e-6
 
 
-class GraphicAreaMoveConflict(APIException):
-    status_code = 409
-
-    def __init__(self, code):
-        super().__init__({'code': code})
+class GraphicAreaMoveConflict(GraphicMutationConflict):
+    def __init__(self, code, *, conflict=None):
+        super().__init__({'code': code}, conflict=conflict)
 
 
 class _Coordinate(serializers.FloatField):
@@ -104,6 +102,22 @@ class GraphicAreaScene:
             layouts = {pk: layout for pk, layout in self.bed_layouts.items() if pk in beds}
             return beds, layouts, self.fields[parent]
         raise GraphicAreaMoveConflict('graphic_area_move_changed')
+
+
+def graphic_scene_conflict(scene: GraphicAreaScene, previous: str, current: str) -> GraphicConflict:
+    """A scene hash alone cannot identify a writer. Match one committed transition."""
+    site = scene.location
+    matches = list(EntityRevision.objects.filter(
+        project_id=site.project_id, entity_type='project', object_id=site.project_id,
+        batch_operation__project_id=site.project_id,
+        batch_operation__operation_type=BatchOperation.TYPE_AREA_MOVE,
+        batch_operation__completed_at__isnull=False,
+        batch_operation__context__location_id=site.pk,
+        batch_operation__context___before_revision=previous,
+        batch_operation__context___after_revision=current,
+    ).order_by().values_list('pk', flat=True)[:2])
+    revision = (matches[0], 'project', site.project_id) if len(matches) == 1 else None
+    return GraphicConflict('area_layout', revision)
 
 
 def load_graphic_area_scene(location, *, lock=False):
@@ -241,7 +255,8 @@ def _apply(kind, siblings, layouts, positions, *, actor_label):
 def _record_move(project, scene, kind, parent, before, after, *, user, actor_label,
                  boundary=None, prior_batch=None):
     siblings, layouts, _ = scene.siblings(kind, parent)
-    before_logical = _current_logical_revision(project, scene.location.pk, scene.revision)
+    before_revision = scene.revision
+    before_logical = _current_logical_revision(project, scene.location.pk, before_revision)
     batch = start_batch_operation(
         project=project, operation_type=BatchOperation.TYPE_AREA_MOVE,
         initiated_by_id=user.pk, user_name=actor_label,
@@ -260,7 +275,7 @@ def _record_move(project, scene, kind, parent, before, after, *, user, actor_lab
     batch.context = {
         'location_id': scene.location.pk, 'kind': kind, 'parent': parent,
         '_before': before, '_after': after, '_before_logical': before_logical,
-        '_after_revision': result.revision,
+        '_before_revision': before_revision, '_after_revision': result.revision,
         '_after_logical': after_logical,
     }
     if prior_batch:
@@ -275,8 +290,11 @@ def _record_move(project, scene, kind, parent, before, after, *, user, actor_lab
 @transaction.atomic
 def move_graphic_areas(project, location_id, data, *, user, actor_label):
     scene = _locked_scene(project, location_id)
-    if scene.revision != data['revision']:
-        raise GraphicAreaMoveConflict('graphic_area_move_changed')
+    actual_revision = scene.revision
+    if actual_revision != data['revision']:
+        raise GraphicAreaMoveConflict('graphic_area_move_changed', conflict=graphic_scene_conflict(
+            scene, data['revision'], actual_revision,
+        ))
     kind, parent_id, dx, dy = data['kind'], data['parent'], data['dx'], data['dy']
     siblings, layouts, parent = scene.siblings(kind, parent_id)
     selected = set(data['ids'])

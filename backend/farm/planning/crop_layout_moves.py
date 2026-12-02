@@ -8,8 +8,8 @@ from django.core.serializers.json import DjangoJSONEncoder
 from django.db import transaction
 from django.utils import timezone
 from rest_framework import serializers
-from rest_framework.exceptions import APIException
 
+from farm.history.graphic_conflicts import GraphicConflict, GraphicMutationConflict
 from farm.history.project_restore import ensure_project_checkpoint
 from farm.history.records import _diff_changed_fields, _entity_display_name, start_batch_operation
 from farm.models import (
@@ -64,16 +64,15 @@ class CropLayoutMoveReceiptSerializer(serializers.Serializer):
     members = MovedCropLayoutSerializer(many=True)
 
 
-class CropLayoutMoveConflict(APIException):
-    status_code = 409
-
-    def __init__(self, reason):
+class CropLayoutMoveConflict(GraphicMutationConflict):
+    def __init__(self, reason, *, conflict=None):
         detail = {
             'changed': 'A selected layout or its bed changed. Review the current positions.',
             'outside': 'The selection must stay inside its bed.',
             'overlap': 'Another crop occupies part of the destination during the same period.',
         }
-        super().__init__({'code': f'crop_layout_move_{reason}', 'detail': detail[reason]})
+        super().__init__({'code': f'crop_layout_move_{reason}', 'detail': detail[reason]},
+                         conflict=conflict)
 
 
 @dataclass(frozen=True)
@@ -199,8 +198,13 @@ def move_crop_layouts(project, season_id, data, *, user, actor_label):
     members = {member['id']: member['updated_at'] for member in data['members']}
     selection = _locked_selection(project, data['bed'], members, season_id)
     plans = selection.plans
-    if any(plan.updated_at != members[plan.pk] for plan in plans):
-        raise CropLayoutMoveConflict('changed')
+    changed = [plan for plan in plans if plan.updated_at != members[plan.pk]]
+    if changed:
+        conflict = GraphicConflict('crop_layout')
+        if len(changed) == 1:
+            plan = changed[0]
+            conflict = GraphicConflict.from_updated_record('crop_layout', plan, members[plan.pk])
+        raise CropLayoutMoveConflict('changed', conflict=conflict)
     previous = _snapshots(project, plans)
     before = current_position_revisions(project.pk, previous)
     layouts = {plan.pk: _translate(plan.layout, data['dx_m'], data['dy_m']) for plan in plans}

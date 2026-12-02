@@ -403,6 +403,55 @@ test('labels the orchard marker and accessible preview in all seven languages', 
 test.describe('on a touch phone', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 800 } });
 
+  test('refreshes a stale removal and lets touch users retry against the saved plan', async ({ page, request }, info) => {
+    const { orchard } = await fixture(page, request, 'individual-removal-stale-touch');
+    const [apple] = orchard.individual_positions;
+    const detail = `/planting-plans/${orchard.id}/`;
+    await openGraphic(page);
+    const openRemoval = async () => {
+      if (!(await preview(page).isVisible())) {
+        const hit = await point(page, apple.id);
+        await page.touchscreen.tap(hit.x, hit.y);
+      }
+      await preview(page).getByRole('button', { name: 'Pflanze entfernen', exact: true }).tap();
+      return page.getByRole('dialog', { name: 'Pflanze entfernen', exact: true });
+    };
+    const endpoint = '**/planting-plans/individual-removal/';
+    await page.route(endpoint, async route => {
+      await apiRequest(page, 'PATCH', detail, { notes: 'Saved while the removal dialog was open' });
+      await route.continue();
+    }, { times: 1 });
+    const removal = await openRemoval();
+    const [stale] = await Promise.all([
+      page.waitForResponse(response => response.url().endsWith('/individual-removal/')),
+      removal.getByRole('button', { name: 'Pflanze entfernen', exact: true }).tap(),
+    ]);
+    expect(stale.status()).toBe(409);
+    const alert = page.getByRole('alert').filter({ hasText: 'Das Entfernen wurde nicht gespeichert.' });
+    await expect(alert).toBeVisible();
+    await expect(alert).not.toContainText('Entwurf');
+    expect((await apiRequest<SavedPlantPlan>(page, 'GET', detail)).individual_positions).toEqual(orchard.individual_positions);
+    await page.screenshot({ path: info.outputPath('plant-removal-conflict-phone.png'), animations: 'disabled' });
+    const [refreshed] = await Promise.all([
+      page.waitForResponse(response => new URL(response.url()).searchParams.has('individual_location')),
+      alert.getByRole('button', { name: 'Aktuelle Daten laden' }).tap(),
+    ]);
+    expect(refreshed.ok()).toBeTruthy();
+    const touch = await page.context().newCDPSession(page);
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [await point(page, apple.id)] });
+    const menuItem = page.getByRole('menuitem', { name: 'Pflanze entfernen', exact: true });
+    await expect(menuItem).toBeVisible();
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await menuItem.tap();
+    const retry = page.getByRole('dialog', { name: 'Pflanze entfernen', exact: true });
+    const [saved] = await Promise.all([
+      page.waitForResponse(response => response.url().endsWith('/individual-removal/')),
+      retry.getByRole('button', { name: 'Pflanze entfernen', exact: true }).tap(),
+    ]);
+    expect(saved.status()).toBe(200);
+    expect((await apiRequest<SavedPlantPlan>(page, 'GET', detail)).individual_positions).toEqual(orchard.individual_positions.slice(1));
+  });
+
   test('opens the orchard preview on tap and the grouped actions on a long press', async ({ page, request }, info) => {
     const { orchard } = await fixture(page, request, 'individual-display-touch');
     await openGraphic(page);

@@ -66,6 +66,7 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   saving: boolean;
   locked?: boolean;
   error: string | null;
+  recovery?: { draft: boolean; onReload: () => void };
   problem: string | null;
   onChange: (values: CropLayoutValues) => void;
   onChangeDirection: (direction: RowDirection) => void;
@@ -81,7 +82,7 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   onInputsBlur?: () => void;
 }>(function GraphicalCropLayoutToolbar({
   edit, saving, error, problem, onChange, onChangeDirection, onSave, onCancel, onEscape, history, onInputsBlur,
-  confirmation, onConfirm, onDismissConfirmation, locked = false,
+  confirmation, onConfirm, onDismissConfirmation, recovery, locked = false,
 }, ref) {
   const { t } = useTranslation(['fields', 'hierarchy', 'plantingPlans', 'common']);
   const locale = getActiveFormattingLocale();
@@ -92,7 +93,7 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   const { values } = edit;
   const complete = Object.values(values).every(value => value !== null);
   const placing = edit.placingExisting || Boolean(edit.creation);
-  const canSave = complete && !problem && !saving && !locked && (placing || cropLayoutChanged(edit));
+  const canSave = complete && !problem && !saving && !locked && !recovery?.draft && (placing || cropLayoutChanged(edit));
   const inputsDisabled = saving || locked;
   const rows = cropLayoutRows(edit);
   const area = values.widthM !== null && values.lengthM !== null
@@ -111,7 +112,11 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
     <GraphicalContextToolbar ref={ref} label={placing ? t('fields:graphical.cropLayout.place')
       : t('fields:graphical.cropLayout.title', { name: edit.name })}
       title={edit.name} locked={locked} testId="graphical-crop-layout"
-      footer={error || problem ? <Alert severity="error" sx={{ py: 0 }}>{error ?? problem}</Alert> : tighter &&
+      footer={error || problem ? <Alert severity="error" sx={{ py: 0 }} action={recovery && (
+        <Button color="inherit" size="small" onClick={recovery.onReload} disabled={saving}>
+          {t(recovery.draft ? 'fields:graphicConflict.discardDraft' : 'fields:graphicConflict.refresh')}
+        </Button>
+      )}>{error ?? problem}</Alert> : tighter &&
         <Typography variant="body2" color="text.secondary">{t('fields:graphical.cropLayout.tighterSpacing')}</Typography>}
       onKeyDown={event => {
         if (event.key !== 'Escape' || spacingAnchor) return;

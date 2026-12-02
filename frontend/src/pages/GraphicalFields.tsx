@@ -25,6 +25,7 @@ import type { HierarchyRowAction } from "../components/hierarchy/growingAreaActi
 import { bedAPI, fieldAPI, growingAreaGeometryAPI, locationAPI, plantingPlanAPI } from "../api/api";
 import { normalizeAreaValue } from "../components/hierarchy/utils/hierarchyAreaParsing";
 import { extractApiErrorCode, extractApiErrorMessage } from "../api/errors";
+import { graphicConflictMessage, readGraphicConflict } from '../utils/graphicConflicts';
 import type { AreaRemovalReceipt, Bed, Field, PlantingPlan } from "../api/types";
 import { showGlobalSnackbar } from "../utils/globalSnackbar";
 import { DELETE_UNDO_DURATION_MS } from "../components/data-grid/DeleteUndoSnackbar";
@@ -369,7 +370,9 @@ export default function GraphicalFields({
   const isPositionLocked = (target: string) => activePositionLocks?.has(target) ?? false;
   const activeLocationRef = useRef(activeLocationId);
   useEffect(() => { activeLocationRef.current = activeLocationId; }, [activeLocationId]);
-  const [moveError, setMoveError] = useState<{ locationId: number; message: string } | null>(null);
+  const [moveError, setMoveError] = useState<{
+    locationId: number; message: string; refresh?: 'areas' | 'layouts';
+  } | null>(null);
   const [moveOverlapping, setMoveOverlapping] = useState(false);
   const [moveSaving, setMoveSaving] = useState(false);
   const movePending = useRef(false);
@@ -1374,8 +1377,10 @@ export default function GraphicalFields({
           graphic_area_move_outside: 'outside',
         } as const;
         const message = code && code in messages ? messages[code as keyof typeof messages] : 'saveError';
-        setMoveError({ locationId, message: code === 'graphic_position_locked'
-          ? t('fields:graphical.positionLock.blocked') : t(`fields:graphical.moveSelection.${message}`) });
+        const conflict = readGraphicConflict(failure);
+        setMoveError(conflict ? { locationId, refresh: 'areas', message: graphicConflictMessage(t, conflict, 'move') }
+          : { locationId, message: code === 'graphic_position_locked'
+            ? t('fields:graphical.positionLock.blocked') : t(`fields:graphical.moveSelection.${message}`) });
         if (moveModeRef.current) moveSelection.show(session.previousSelection);
         await refreshLocationAfterMove(locationId);
       }
@@ -1620,9 +1625,11 @@ export default function GraphicalFields({
       const code = extractApiErrorCode(failure);
       const reason = code === 'crop_layout_move_changed' ? 'changed' : code === 'crop_layout_move_overlap' ? 'overlap'
         : code === 'crop_layout_move_outside' ? 'outside' : undefined;
-      setMoveError({ locationId, message: reason ? t(`fields:graphical.moveSelection.layouts.${reason}`)
-        : t(code === 'graphic_position_locked' ? 'fields:graphical.positionLock.blocked'
-          : code === 'layout_allocation_busy' ? 'fields:graphical.moveSelection.busy' : 'fields:graphical.moveSelection.saveError') });
+      const conflict = readGraphicConflict(failure);
+      setMoveError(conflict ? { locationId, refresh: 'layouts', message: graphicConflictMessage(t, conflict, 'move') }
+        : { locationId, message: reason ? t(`fields:graphical.moveSelection.layouts.${reason}`)
+          : t(code === 'graphic_position_locked' ? 'fields:graphical.positionLock.blocked'
+            : code === 'layout_allocation_busy' ? 'fields:graphical.moveSelection.busy' : 'fields:graphical.moveSelection.saveError') });
       if (code === 'graphic_position_locked') void refreshPositionLocks(locationId);
       locationPlans.refresh();
     } finally {
@@ -2055,7 +2062,8 @@ export default function GraphicalFields({
     if (lockWritePending.current || isPositionLocked(graphicalObjectKey(edit.kind, edit.id))) return;
     if (!edit.expectedGeometry || (edit.position && !edit.sceneRevision)) {
       setDimensionStale(true);
-      setDimensionError(t('fields:graphical.dimensions.stale'));
+      setDimensionError(graphicConflictMessage(t, { subject: edit.kind, actor: 'unknown' },
+        edit.position ? 'resizeHandle' : 'measurements'));
       return;
     }
     // The area takes the List's one decimal; the server refuses more.
@@ -2087,7 +2095,8 @@ export default function GraphicalFields({
       if (code === 'geometry_edit_stale') {
         setDimensionStale(true);
         setReviewedMeasurements(null);
-        setDimensionError(t('fields:graphical.dimensions.stale'));
+        const conflict = readGraphicConflict(failure) ?? { subject: edit.kind, actor: 'unknown' } as const;
+        setDimensionError(graphicConflictMessage(t, conflict, edit.position ? 'resizeHandle' : 'measurements'));
       } else {
         setDimensionError(extractApiErrorMessage(failure, tHierarchy, t('fields:graphical.dimensions.saveError')));
       }
@@ -3929,6 +3938,14 @@ export default function GraphicalFields({
               onSelect={added.length ? (stem, additive) => selectDraftStem(stem, parent, additive) : undefined} />;
           };
 
+          const plantMoveError = individualPlants.moveError;
+          const plantConflict = plantMoveError && typeof plantMoveError === 'object' ? plantMoveError : null;
+          const localMoveError = moveError?.locationId === locationId ? moveError : null;
+          const refreshConflict = plantConflict ? 'plants' : localMoveError?.refresh;
+          const moveMessage = plantConflict ? graphicConflictMessage(t, plantConflict, individualPlants.moveErrorAction ?? 'move')
+            : typeof plantMoveError === 'string' ? t(plantMoveError === 'positionLocked'
+              ? 'fields:graphical.positionLock.blocked' : `fields:individualPlants.${plantMoveError}`) : localMoveError?.message;
+
           return (
             <Box key={locationId} role="region" aria-label={t("fields:graphical.locationTitle", { name: location.name })}>
                 <Box sx={{
@@ -4006,6 +4023,8 @@ export default function GraphicalFields({
                   {cropLayout.edit?.locationId === locationId && !dimensionEdit && (
                     <GraphicalCropLayoutToolbar ref={contextToolbarRef} key={`crop-layout-${cropLayout.edit.plan.id}`}
                       edit={cropLayout.edit} saving={cropLayout.saving || moveSaving} error={cropLayout.error}
+                      recovery={cropLayout.recovery ? { draft: cropLayout.recovery === 'draft',
+                        onReload: () => { void cropLayout.reloadConflict(); } } : undefined}
                       locked={cropLayoutLocked}
                       problem={cropLayout.problem} onChange={cropLayout.change} onChangeDirection={cropLayout.changeDirection} onInputsBlur={cropLayout.endTyping}
                       history={cropLayoutHasDraft ? { canUndo: cropLayout.canUndo, canRedo: cropLayout.canRedo,
@@ -4034,12 +4053,26 @@ export default function GraphicalFields({
                   )}
                   <Box ref={(node: HTMLDivElement | null) => { activeCanvasRef.current = node; }}
                     sx={{ position: "relative" }}>
-                  {(moveOverlapping || moveError?.locationId === locationId || individualPlants.moveError) && (
+                  {(moveOverlapping || moveMessage) && (
                     <Alert severity={moveOverlapping ? 'warning' : 'error'} role={moveOverlapping ? 'status' : 'alert'}
+                      action={!moveOverlapping && refreshConflict ? <Button color="inherit" size="small"
+                        onClick={() => {
+                          if (refreshConflict === 'plants') individualPlants.refresh();
+                          else if (refreshConflict === 'areas') void refreshLocationAfterMove(locationId);
+                          else locationPlans.refresh();
+                        }} disabled={moveSaving || individualPlants.editor.saving}
+                        sx={{ pointerEvents: 'auto', minHeight: 44, whiteSpace: 'nowrap' }}>
+                        {t('fields:graphicConflict.refresh')}
+                      </Button> : undefined}
                       sx={{ position: 'absolute', zIndex: 2, top: 8, maxWidth: 'calc(100% - 112px)',
-                        left: '50%', transform: 'translateX(-50%)', pointerEvents: 'none' }}>
-                      {moveOverlapping ? t('fields:graphical.moveSelection.overlap') : individualPlants.moveError
-                        ? t(`fields:individualPlants.${individualPlants.moveError}`) : moveError?.message}
+                        left: '50%', transform: 'translateX(-50%)', pointerEvents: 'none',
+                        ...(!moveOverlapping && refreshConflict && {
+                          width: 'min(calc(100% - 16px), 560px)', maxWidth: 'none', zIndex: 4,
+                          display: { xs: 'grid', sm: 'flex' }, gridTemplateColumns: 'auto minmax(0, 1fr)',
+                          '& .MuiAlert-message': { overflowWrap: 'anywhere' },
+                          '& .MuiAlert-action': { gridColumn: 2, justifySelf: 'end', paddingTop: 0 },
+                        }) }}>
+                      {moveOverlapping ? t('fields:graphical.moveSelection.overlap') : moveMessage}
                     </Alert>
                   )}
                   <GraphicalCanvasTools key={activeSeasonId ?? 'no-season'}

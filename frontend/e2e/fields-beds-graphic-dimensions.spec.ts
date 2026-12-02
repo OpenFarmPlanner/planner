@@ -86,8 +86,10 @@ test('edits the dimensions of a parcel and a site with a live preview', async ({
   });
   await secondTab.bringToFront();
   await stalePanel.getByRole('button', { name: 'Speichern' }).click();
-  expect((await rejected).status()).toBe(409);
-  await expect(stalePanel.getByRole('alert')).toContainText('Die gespeicherten Maße haben sich geändert.');
+  const conflict = await rejected;
+  expect(conflict.status()).toBe(409);
+  expect(await conflict.json()).toMatchObject({ conflict: { subject: 'field', actor: 'self' } });
+  await expect(stalePanel.getByRole('alert')).toContainText('Die Parzelle wurde über dein Benutzerkonto geändert');
   await expect(stalePanel.getByRole('textbox', { name: 'Breite (m)' })).toHaveValue('10,2');
   await expect(stalePanel.getByRole('button', { name: 'Speichern' })).toBeDisabled();
   await expect(secondTab.getByText('Abmessungen von „Bestandsparzelle“ gespeichert.')).toHaveCount(0);

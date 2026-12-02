@@ -101,6 +101,26 @@ class CropLayoutMovesTest(ProjectApiTestCase):
             [row['layout'] for row in self.snapshots()], [row['layout'] for row in after],
         )
 
+    def test_checked_layout_conflicts_name_only_the_matching_plan_revision(self):
+        self.user.first_name = 'Placement editor'
+        self.user.save(update_fields=['first_name'])
+        area_version = self.area.updated_at.isoformat()
+        saved = self.move(dx=1, dy=0, members=[{'id': self.area.pk, 'updated_at': area_version}])
+        self.assertEqual(saved.status_code, 200, saved.data)
+        initial = self.snapshots()
+        stale = self.move()
+        self.assertEqual(stale.status_code, 409, stale.data)
+        self.assertEqual(stale.data['conflict']['subject'], 'crop_layout')
+        self.assertEqual(stale.data['conflict']['actor'], 'self')
+        endpoint = f'/openfarmplanner/api/planting-plans/{self.area.pk}/layout-placement/'
+        draft = self.client.post(endpoint, {
+            'expected_updated_at': area_version, 'layout': self.area.layout,
+        }, format='json')
+        self.assertEqual(draft.status_code, 409, draft.data)
+        self.assertEqual(draft.data['code'], 'layout_preview_stale')
+        self.assertEqual(draft.data['conflict'], stale.data['conflict'])
+        self.assertEqual(self.snapshots(), initial)
+
     def test_stale_invalid_cross_bed_and_occupied_destinations_leave_every_row_untouched(self):
         other_bed = Bed.objects.create(
             project=self.project, field=self.field, name='Other bed', width_m=4, length_m=8,

@@ -4,8 +4,12 @@ from types import SimpleNamespace
 from unittest.mock import patch
 from uuid import UUID, uuid4
 
+from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase
+from django.utils import timezone
 
+from accounts.models import AccountDeletionRequest
+from accounts.services import finalize_account_deletion
 from crops.models import CropSpecies
 from farm.history.project_restore import apply_project_state, capture_project_state
 from farm.models import (
@@ -99,6 +103,85 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
     def graphic_point(self, parent, x, y):
         kind = {Location: 'location', Field: 'field', Bed: 'bed'}[type(parent)]
         return {'x_m': x, 'y_m': y, 'parent': {'kind': kind, 'id': parent.pk}}
+
+    def test_checked_stale_plant_writes_report_the_confirmed_actor(self):
+        self.user.first_name = 'Julia'
+        self.user.save(update_fields=['first_name'])
+        users = get_user_model().objects
+        editor = users.create_user(username='other-editor', first_name='Julia')
+        ProjectMembership.objects.create(project=self.project, user=editor, role='member')
+        scene = self.graphic_scene()
+        original = self.create_plan(individual_positions=[
+            {'x_m': 4, 'y_m': 4}, {'x_m': 4, 'y_m': 9},
+        ]).json()
+        plan_id = original['id']
+        detail = f'{URL}{plan_id}/'
+        stem = original['individual_positions'][0]
+        expected = {'placement_updated_at': original['updated_at']}
+        translation = {**expected, 'scene': scene, 'stems': [stem['id']], 'dx_m': 0.5, 'dy_m': 0}
+        self.client.force_authenticate(editor)
+        saved = self.client.post(f'{detail}graphic-translation/', translation, format='json')
+        self.assertEqual(saved.status_code, 200, saved.data)
+        revision = EntityRevision.objects.get(
+            batch_operation_id=saved.data['batch_id'],
+            entity_type='planting_plan', object_id=plan_id,
+        )
+        own = self.client.post(f'{detail}graphic-translation/', translation, format='json')
+        self.assertEqual(own.status_code, 409, own.data)
+        self.assertEqual(own.data['conflict'], {
+            'subject': 'planting_plan',
+            'actor': 'self',
+            'occurred_at': revision.created_at.isoformat(),
+        })
+
+        editor.first_name = 'Changed name'
+        editor.save(update_fields=['first_name'])
+        self.client.force_authenticate(self.user)
+        self.assertEqual(self.client.post('/openfarmplanner/api/locations/', {
+            'name': 'Unrelated area',
+        }, format='json').status_code, 201)
+        for method, endpoint, payload in (
+            (self.client.post, f'{detail}graphic-translation/', translation),
+            (self.client.post, f'{detail}graphic-move/', {
+                **expected, 'scene': scene, 'stem': stem['id'],
+                'point': self.graphic_point(self.field, 3, 4),
+            }),
+            (self.client.patch, f'{detail}individual-placement/', {
+                **expected, 'estimated_canopy_diameter_m': '4.00',
+            }),
+            (self.client.post, f'{URL}individual-removal/', {
+                'mode': 'position', 'request_id': str(uuid4()),
+                'plans': [{**expected, 'plan': plan_id, 'stems': [stem['id']]}],
+            }),
+        ):
+            with self.subTest(endpoint=endpoint):
+                conflict = method(endpoint, payload, format='json')
+                self.assertEqual(conflict.status_code, 409, conflict.data)
+                self.assertEqual(conflict.data['code'], 'individual_placement_changed')
+                self.assertEqual(conflict.data['conflict'], {
+                    **own.data['conflict'], 'actor': 'other', 'name': 'Julia',
+                })
+        confirmed = self.client.get(detail).json()
+        for key in ('updated_at', 'individual_positions', 'individual_count'):
+            self.assertEqual(confirmed[key], saved.json()['plan'][key])
+
+        self.client.force_authenticate(users.create_user(username='not-in-this-project'))
+        unauthorized = self.client.post(f'{detail}graphic-translation/', translation, format='json')
+        self.assertIn(unauthorized.status_code, (403, 404), unauthorized.data)
+        self.assertNotIn('conflict', unauthorized.data)
+
+        self.client.force_authenticate(self.user)
+        now = timezone.now()
+        finalize_account_deletion(deletion=AccountDeletionRequest.objects.create(
+            user=editor, deletion_requested_at=now, scheduled_deletion_at=now,
+        ))
+        deleted = self.client.post(f'{detail}graphic-translation/', translation, format='json')
+        self.assertEqual(deleted.data['conflict'], {**own.data['conflict'], 'actor': 'unknown'})
+        PlantingPlan.objects.filter(pk=plan_id).update(updated_at=timezone.now())
+        unrecorded = self.client.post(f'{detail}graphic-translation/', translation, format='json')
+        self.assertEqual(unrecorded.data['conflict'], {
+            'subject': 'planting_plan', 'actor': 'unknown',
+        })
 
     def test_graphic_translation_is_atomic_and_undoes_one_selection_as_a_member(self):
         scene = self.graphic_scene()

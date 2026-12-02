@@ -39,6 +39,7 @@ from .individual_planting import (
     IndividualPlantPositionSerializer,
     PlacementConflict,
     _normalize_positions,
+    check_placement_version,
 )
 
 
@@ -401,12 +402,9 @@ def save_graphic_placement(view, data, source):
 
 
 def _check_source(plan, scene, expected):
-    if (
-        not plan.is_individual
-        or plan.growing_area_location != scene.site.entity
-        or plan.updated_at != expected
-    ):
+    if not plan.is_individual or plan.growing_area_location != scene.site.entity:
         raise PlacementConflict()
+    check_placement_version(plan, expected)
 
 
 def move_graphic_stem(view, plan, data):

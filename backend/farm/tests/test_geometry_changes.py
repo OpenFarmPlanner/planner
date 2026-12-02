@@ -92,7 +92,7 @@ class GeometryChangeTestCase(ProjectApiTestCase):
 class GraphicMeasurementMatchTest(GeometryChangeTestCase):
     def test_stale_dimensions_and_handle_positions_are_atomic_for_each_area_kind(self):
         areas = (('locations', self.location), ('fields', self.field), ('beds', self.bed))
-        for name, area in areas:
+        for (name, area), kind in zip(areas, ('location', 'field', 'bed'), strict=True):
             with self.subTest(area=name):
                 url = f'/openfarmplanner/api/{name}/{area.pk}/'
                 position_key = 'location_boundary' if name == 'locations' else 'layout'
@@ -114,6 +114,8 @@ class GraphicMeasurementMatchTest(GeometryChangeTestCase):
                 }, format='json')
                 self.assertEqual(stale.status_code, 409, stale.data)
                 self.assertEqual(stale.data['code'], 'geometry_edit_stale')
+                self.assertEqual(stale.data['conflict']['subject'], kind)
+                self.assertEqual(stale.data['conflict']['actor'], 'self')
                 saved = self.client.get(url).json()
                 self.assertEqual((saved['length_m'], saved['width_m']), (17.5, 15))
                 self.assertEqual(float(saved['area_sqm']), 262.5)
@@ -132,6 +134,7 @@ class GraphicMeasurementMatchTest(GeometryChangeTestCase):
             'expected_geometry': expected,
         }, format='json')
         self.assertEqual((stale.status_code, stale.data['code']), (409, 'geometry_edit_stale'))
+        self.assertEqual(stale.data['conflict'], {'subject': 'area_layout', 'actor': 'unknown'})
         self.assertEqual(self.bed_at(date.today()).width_m, 1)
         self.assertEqual(BedLayout.objects.get(bed=self.bed).x, 9)
 

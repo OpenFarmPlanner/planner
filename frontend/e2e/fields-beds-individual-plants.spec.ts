@@ -1444,7 +1444,7 @@ test.describe('individual plants on a phone', () => {
   });
 });
 
-test('keeps the dropped stem visible while saving and restores it when the move fails', async ({ page, request }) => {
+test('keeps a pending stem in place and handles failed direct and draft edits', async ({ page, request, context }, info) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.clock.setFixedTime(new Date(2026, 4, 15, 12));
   await loginWithDeterministicProject(page, request, 'individual-plants-drop-continuity', { loginAsAdmin: true });
@@ -1526,6 +1526,60 @@ test('keeps the dropped stem visible while saving and restores it when the move 
   });
   await expectCanopyCentered(page, tree.id);
   expect((await individualPlans(page, location.id))[0].individual_positions[0]).toMatchObject(stored);
+
+  await page.unroute(translationEndpoint);
+  const secondTab = await context.newPage();
+  await secondTab.goto('/app/fields-beds');
+  await page.bringToFront();
+  const detail = `/planting-plans/${created.id}/`;
+  const winBefore = async (notes: string) => apiRequest<Plan>(secondTab, 'PATCH', detail, { notes });
+  await page.route(translationEndpoint, async route => {
+    await winBefore('In the second tab before the move');
+    await route.continue();
+  }, { times: 1 });
+  const samePosition = await expectCanopyCentered(page, tree.id);
+  await page.mouse.move(samePosition.x, samePosition.y);
+  await page.mouse.down();
+  await page.mouse.move(samePosition.x - 35, samePosition.y + 25, { steps: 6 });
+  const staleMove = waitForStemTranslation(page);
+  await page.mouse.up();
+  const move = await staleMove;
+  expect(move.status()).toBe(409);
+  expect(await move.json()).toMatchObject({ conflict: { subject: 'planting_plan', actor: 'self' } });
+  const moveAlert = page.getByRole('alert').filter({ hasText: 'Die Verschiebung wurde nicht gespeichert.' });
+  await expect(moveAlert).toContainText('über dein Benutzerkonto geändert, möglicherweise in einem anderen Fenster');
+  await expect(moveAlert).not.toContainText('Entwurf');
+  await expect.poll(() => shape(page, `individual-stem-${tree.id}`)).toMatchObject({
+    x_m: stored.x_m, y_m: stored.y_m,
+  });
+  await moveAlert.getByRole('button', { name: 'Aktuelle Daten laden' }).click();
+  await page.screenshot({ path: info.outputPath('direct-plant-conflict.png'), animations: 'disabled' });
+
+  const canopy = panel.getByRole('textbox', { name: /Kronendurchmesser/ });
+  if (!(await canopy.isVisible())) await panel.getByRole('button', { name: /Kronendurchmesser angeben/ }).click();
+  await canopy.fill('4,2');
+  const legacyPlacement = /\/planting-plans\/\d+\/individual-placement\/$/;
+  await page.route(legacyPlacement, async route => {
+    await winBefore('In the second tab before the draft save');
+    await route.continue();
+  }, { times: 1 });
+  const [staleDraft] = await Promise.all([
+    page.waitForResponse(response => legacyPlacement.test(new URL(response.url()).pathname)),
+    panel.getByRole('button', { name: 'Speichern', exact: true }).click(),
+  ]);
+  expect(staleDraft.status()).toBe(409);
+  const draftAlert = panel.getByRole('alert');
+  await expect(moveAlert).toBeHidden();
+  await expect(draftAlert).toContainText('Dein Entwurf bleibt geöffnet.');
+  await expect(canopy).toHaveValue('4,2');
+  await canopy.fill('4,3');
+  await expect(draftAlert).toContainText('Dein Entwurf bleibt geöffnet.');
+  await expect(panel.getByRole('button', { name: 'Speichern', exact: true })).toBeDisabled();
+  expect((await apiRequest<Plan>(secondTab, 'GET', detail)).estimated_canopy_diameter_m).toBe(created.estimated_canopy_diameter_m);
+  await page.screenshot({ path: info.outputPath('draft-plant-conflict.png'), animations: 'disabled' });
+  await draftAlert.getByRole('button', { name: 'Neu laden und Entwurf verwerfen' }).click();
+  await expect(panel).toBeHidden();
+  await secondTab.close();
 });
 
 test('commits several selected stems together on arrow key release in Edit positions (#1873)', async ({ page, request }) => {

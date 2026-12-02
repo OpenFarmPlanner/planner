@@ -189,8 +189,12 @@ test('moves two layouts with one checked keyboard or mouse write and exact Undo 
   }, { times: 1 });
   const rejected = page.waitForResponse(layoutMovePath);
   await page.keyboard.press(arrow);
-  expect((await rejected).status()).toBe(409);
-  await expect(page.getByRole('alert').filter({ hasText: 'Prüfe die aktuellen Positionen' })).toBeVisible();
+  const rejectedMove = await rejected;
+  expect(rejectedMove.status()).toBe(409);
+  expect(await rejectedMove.json()).toMatchObject({ conflict: { subject: 'crop_layout', actor: 'self' } });
+  const moveError = page.getByRole('alert').filter({ hasText: 'Die Verschiebung wurde nicht gespeichert.' });
+  await expect(moveError).toContainText('Das Pflanzmuster wurde über dein Benutzerkonto geändert');
+  await expect(moveError.getByRole('button', { name: 'Aktuelle Daten laden' })).toBeVisible();
   await expect.poll(getGeometry).toEqual(restored);
   expect(await positions()).toEqual(final);
   await page.reload();
@@ -946,6 +950,20 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   await page.getByTestId('graphical-object-preview').getByRole('button', { name: /Reihenmöhre.*Anbauplan/ }).click();
   await inspector.getByRole('button', { name: 'Weitere Aktionen' }).click();
   await cropMenu.getByRole('menuitem', { name: removeName }).click();
+  await page.route(`**/api${path}`, async route => {
+    await apiRequest(page, 'PATCH', `/planting-plans/${plan.id}/`, { notes: 'Saved before removal' });
+    await route.continue();
+  }, { times: 1 });
+  const [staleRemoval] = await Promise.all([
+    page.waitForResponse(response => response.url().endsWith(path)),
+    removal.getByRole('button', { name: removeName }).click(),
+  ]);
+  expect(staleRemoval.status()).toBe(409);
+  const removalError = removal.getByRole('alert');
+  await expect(removalError).toContainText('Das Entfernen wurde nicht gespeichert.');
+  await expect(removalError).not.toContainText('Entwurf');
+  await expect(removal.getByRole('button', { name: removeName })).toBeDisabled();
+  await removalError.getByRole('button', { name: 'Aktuelle Daten laden' }).click();
   await removal.getByRole('button', { name: removeName }).click();
   const toast = page.getByRole('alert').filter({ hasText: 'Platzierung von „Reihenmöhre“ entfernt.' });
   await expect(toast).toBeVisible();

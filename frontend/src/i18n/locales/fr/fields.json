@@ -364,6 +364,32 @@
       "showGraphical": "graphique, plan, surfaces de culture"
     }
   },
+  "graphicConflict": {
+    "subject": {
+      "planting_plan": "le plan de culture",
+      "crop_layout": "la disposition des cultures",
+      "area_layout": "la disposition des zones de culture",
+      "location": "le site",
+      "field": "la parcelle",
+      "bed": "la planche"
+    },
+    "self": "Votre compte a modifié {{subject}}, peut-être dans une autre fenêtre.",
+    "other": "Une modification concernant {{subject}} a été enregistrée par {{name}}.",
+    "otherAt": "Une modification concernant {{subject}} a été enregistrée à {{time}} par {{name}}.",
+    "unknown": "La version enregistrée concernant {{subject}} diffère de celle que vous modifiez.",
+    "otherAccount": "un autre compte",
+    "recovery": {
+      "move": "Le déplacement n’a pas été enregistré. Chargez les données actuelles, puis réessayez.",
+      "remove": "Le retrait n’a pas été enregistré. Chargez les données actuelles, puis réessayez.",
+      "plantDraft": "Votre brouillon reste ouvert. Le rechargement efface les positions, le nombre de plantes et les diamètres du couvert non enregistrés.",
+      "layoutDraft": "Votre brouillon reste ouvert. Le rechargement efface les positions, dimensions, espacements et l’orientation des rangs non enregistrés.",
+      "measurements": "Vérifiez les valeurs actuelles. Les dimensions saisies sont conservées.",
+      "resizeHandle": "Vos dimensions sont conservées. La vérification des valeurs actuelles réinitialise la position non enregistrée."
+    },
+    "refresh": "Charger les données actuelles",
+    "discardDraft": "Recharger et abandonner le brouillon",
+    "reloadFailed": "Impossible de charger les données actuelles."
+  },
   "individualPlants": {
     "atLocation": "Plantes individuelles sur ce site",
     "pendingCount": "{{formatted}} sans position",
@@ -459,7 +485,8 @@
     "manualCoordinates": "Saisir les coordonnées manuellement",
     "placeHint": "Cliquez ou touchez la zone en surbrillance pour placer une tige.",
     "saveFailed": "Impossible d’enregistrer les plantes individuelles.",
-    "changedElsewhere": "Le plan a changé pendant votre modification. Le rechargement effacera ce brouillon.",
+    "requestChanged": "La demande ne correspond à aucune opération confirmée. Vérifiez les plantes enregistrées.",
+    "placementUnavailable": "Le placement sélectionné n’est plus disponible. Consultez le plan de culture actuel.",
     "count_one": "{{formatted}} plante individuelle",
     "count_other": "{{formatted}} plantes individuelles",
     "count_many": "{{formatted}} plantes individuelles",
