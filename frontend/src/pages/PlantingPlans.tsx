@@ -155,7 +155,7 @@ import { MobilePlanFormDialog } from "../components/planting-plans/MobilePlanFor
 import { CropSpacingEditAction } from "../components/planting-plans/CropSpacingEditAction";
 import { MobilePlanActionsMenu, type PlanMenuNavigationAction } from "../components/planting-plans/MobilePlanActionsMenu";
 import { getEntityDetailPath } from "../components/hierarchy/details/hierarchyDetailRoutes";
-import { isPlantingPlanDetailPath, plantingPlanDetailPath, PLANTING_PLANS_PATH } from "../planting-plans/plantingPlanDetailRoutes";
+import { isPlantingPlanDetailPath, plantingPlanDependencyPath, plantingPlanDetailPath, PLANTING_PLANS_PATH } from "../planting-plans/plantingPlanDetailRoutes";
 import {
   individualPlacementChoice, isIndividualPlacement, parcelMeters, placementLabelKey, placementParentFields,
   planPlacementParent, readIndividualPlacementChoice,
@@ -414,6 +414,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
   const [savingMobileIndividual, setSavingMobileIndividual] = useState(false);
   const mobileIndividualSave = useRef(false);
   const [mobileCreateErrorAction, setMobileCreateErrorAction] = useState<{ message: string; action: ReactNode } | null>(null);
+  const [focusDemandArea, setFocusDemandArea] = useState(false);
   const [mobileEditId, setMobileEditId] = useState<number | null>(null);
   const [mobileLastEditedField, setMobileLastEditedField] = useState<
     "area_m2" | "plants_count" | null
@@ -2279,6 +2280,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     if (row.carried_over || isIndividualPlacement(row)) return;
     const derivedArea = getDerivedAreaFromRow(row);
     setMobileCreateError("");
+    setFocusDemandArea(false);
     setMobileEditId(row.id);
     setMobileFormRows(explicitRowFields(row));
     resetRotationAcceptance(
@@ -2331,6 +2333,14 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
 
     const planId = parseInt(planIdParam, 10);
     const shouldStartEdit = searchParams.get("edit") === "true";
+    const areaRequest = searchParams.get('demandField') === 'area_m2';
+    const sourceSeason = Number(searchParams.get('sourceSeason')) || undefined;
+    if (areaRequest && !activeSeasonLoaded) return;
+    if (areaRequest && sourceSeason !== undefined && sourceSeason !== activeSeasonId) {
+      planIdParamProcessedRef.current = true;
+      void navigate(plantingPlanDependencyPath(planId, sourceSeason), { replace: true });
+      return;
+    }
     planIdParamProcessedRef.current = true;
 
     if (!isNaN(planId)) {
@@ -2347,18 +2357,23 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
 
           if (shouldStartEdit) {
             openMobileEditDialogRef.current?.(targetRow);
+            setFocusDemandArea(areaRequest);
           }
         }
       } else {
-        gridCommandApiRef.current?.openRowById(planId, { startEdit: shouldStartEdit });
+        gridCommandApiRef.current?.openRowById(planId, { startEdit: shouldStartEdit, ...(areaRequest ? { field: 'area_m2' } : {}) });
       }
     }
 
     const newParams = new URLSearchParams(searchParams);
     newParams.delete("edit");
     newParams.delete("planId");
+    if (areaRequest) {
+      newParams.delete('demandField');
+      newParams.delete('sourceSeason');
+    }
     replacePlantingPlanSearchParams(newParams);
-  }, [isMobile, isPlansLoading, mobileRows, replacePlantingPlanSearchParams, searchParams]);
+  }, [activeSeasonId, activeSeasonLoaded, isMobile, isPlansLoading, mobileRows, navigate, replacePlantingPlanSearchParams, searchParams]);
 
   const openMobileDuplicateDialog = (row: PlantingPlanRow): void => {
     if (row.carried_over || isIndividualPlacement(row)) return;
@@ -3170,6 +3185,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       <MobilePlanFormDialog
         open={isMobileCreateOpen}
         isEdit={mobileEditId !== null}
+        focusArea={mobileEditId !== null && focusDemandArea}
         form={mobileCreateForm}
         setForm={setMobileCreateForm}
         error={mobileCreateError}

@@ -112,6 +112,8 @@ interface CropDetailProps {
   /** Called after a pending public-library update was applied to the selected crop. */
   onPublicUpdateApplied?: () => void;
   onSupplierDataSaved?: (crop: Crop) => void;
+  requestedOffer?: string;
+  onCloseOffer?: () => void;
   onDeleteCrop?: (crop: Crop) => void;
   /** Opens the "Verknüpfung aufheben" confirmation for the selected crop. */
   onUnlinkPublicCrop?: (crop: Crop) => void;
@@ -156,6 +158,8 @@ export function CropDetail({
   onPublishCrop,
   onPublicUpdateApplied,
   onSupplierDataSaved,
+  requestedOffer,
+  onCloseOffer,
   onDeleteCrop,
   onUnlinkPublicCrop,
   canCreatePlan = true,
@@ -1491,8 +1495,8 @@ const detailSectionGridSx = {
             )}
 
             <Box>
-              <CropSupplierDataSection key={`supplier-data:${selectedCrop.id ?? selectedCrop.name}`} crop={selectedCrop}
-                crops={crops} onSaved={onSupplierDataSaved} />
+              <CropSupplierDataSection key={`supplier-data:${selectedCrop.id ?? selectedCrop.name}:${requestedOffer ?? ''}`} crop={selectedCrop}
+                crops={crops} onSaved={onSupplierDataSaved} requestedOffer={requestedOffer} onCloseOffer={onCloseOffer} />
             </Box>
             </Box>
                 </CardContent>

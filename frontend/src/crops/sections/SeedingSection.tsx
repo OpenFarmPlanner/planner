@@ -75,6 +75,7 @@ function SeedRateBlock({
       <Box sx={formGridSx}>
         <LocalizedDecimalField
           sx={mergeVarietyFieldSx(formGridFieldSx, rateHighlightSx)}
+          data-demand-field={valueField}
           label={t('form.seedAmountLabel')}
           value={formData[valueField]}
           onValueChange={(value) => onChange(valueField, value)}
@@ -83,7 +84,7 @@ function SeedRateBlock({
           slotProps={{ htmlInput: valueInputProps }}
         />
 
-        <FormControl sx={mergeVarietyFieldSx(formGridFieldSx, rateHighlightSx)} error={Boolean(errors[unitField])}>
+        <FormControl data-demand-field={unitField} sx={mergeVarietyFieldSx(formGridFieldSx, rateHighlightSx)} error={Boolean(errors[unitField])}>
           <InputLabel shrink>{t('form.seedUnitLabel')}</InputLabel>
           <Select
             fullWidth
@@ -185,6 +186,7 @@ export function SeedingSection({
             getFieldHighlightSx?.('thousand_kernel_weight_g'),
             thousandKernelWeightPin?.fieldSx,
           )}
+          data-demand-field="thousand_kernel_weight_g"
           label={t('form.thousandKernelWeightLabel')}
           value={formData.thousand_kernel_weight_g}
           onValueChange={(value) => onChange('thousand_kernel_weight_g', value ?? undefined)}

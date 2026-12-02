@@ -814,7 +814,7 @@ describe('SeedDemandPage', () => {
     );
 
     const cropLink = await screen.findByRole('link', { name: 'Kresse' });
-    expect(screen.getByText('Nicht berechenbar (TKG fehlt)')).toBeInTheDocument();
+    expect(screen.getByText('TKG fehlt')).toBeInTheDocument();
     expect(screen.queryByText(/2.000,00 seedDemand.unitSeeds/)).not.toBeInTheDocument();
 
     const row = cropLink.closest('tr');
@@ -824,7 +824,7 @@ describe('SeedDemandPage', () => {
 
     await waitFor(() => {
       expect(writeText).toHaveBeenCalledWith(
-        'Kresse\tReinsaat\tNicht berechenbar (TKG fehlt)\t1.000 seedDemand.unitSeeds × 2',
+        'Kresse\tReinsaat\tTKG fehlt\t1.000 seedDemand.unitSeeds × 2',
       );
     });
   });
@@ -949,7 +949,7 @@ describe('SeedDemandPage', () => {
     });
   });
 
-  it('asks to create a supplier first when the project has none', async () => {
+  it('opens the offer form even when the project has no suppliers', async () => {
     supplierListMock.mockResolvedValue({ data: { count: 0, results: [] } });
     listMock.mockResolvedValue({
       data: {
@@ -981,12 +981,9 @@ describe('SeedDemandPage', () => {
       </MemoryRouter>
     );
 
-    expect(await screen.findByText('seedDemand.noSupplierInProject')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'seedDemand.createSupplierAction' })).toHaveAttribute(
-      'href',
-      '/app/suppliers?create=1',
-    );
-    expect(screen.queryByRole('link', { name: 'seedDemand.assignSupplierAction' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'seedDemand.assignSupplierAction' }))
+      .toHaveAttribute('href', '/app/crops?cropId=4&offer=new');
+    expect(screen.queryByText('seedDemand.noSupplierInProject')).not.toBeInTheDocument();
   });
 
   it('shows read-only supplier state when no suppliers are available', async () => {
@@ -1021,13 +1018,13 @@ describe('SeedDemandPage', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText('seedDemand.noSupplierAvailable')).toBeInTheDocument();
+      expect(screen.queryByText('seedDemand.noSupplierAvailable')).not.toBeInTheDocument();
       expect(screen.getByRole('link', { name: 'seedDemand.assignSupplierAction' })).toBeInTheDocument();
     });
 
     expect(screen.getByRole('link', { name: 'seedDemand.assignSupplierAction' })).toHaveAttribute(
       'href',
-      '/app/crops?cropId=4&action=edit',
+      '/app/crops?cropId=4&offer=new',
     );
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
   });
@@ -1225,7 +1222,7 @@ describe('SeedDemandPage', () => {
             crop_id: 8,
             crop_name: 'Radieschen',
             supplier: 'Reinsaat',
-            supplier_options: [{ supplier_id: 10, supplier_name: 'Reinsaat' }],
+            supplier_options: [{ supplier_id: 10, offer_id: 27, supplier_name: 'Reinsaat' }],
             selected_supplier_id: 10,
             required_amount_value: 30,
             required_amount_unit: 'g',
@@ -1251,7 +1248,7 @@ describe('SeedDemandPage', () => {
     });
     expect(screen.getByRole('link', { name: /seedDemand.noPackagesAvailable/ })).toHaveAttribute(
       'href',
-      '/app/crops?cropId=8&action=edit',
+      '/app/crops?cropId=8&offer=27',
     );
   });
 
@@ -1314,6 +1311,10 @@ describe('SeedDemandPage', () => {
             total_grams: null,
             seed_packages: [{ size_value: 25, size_unit: 'g' }],
             package_suggestion: null,
+            blocker_inputs: {
+              missing_area: [{ field: 'area_usage_sqm', plan_id: 83, season_id: 7 }, { field: 'area_usage_sqm', plan_id: 86, season_id: 7 }],
+              missing_row_spacing: [{ field: 'row_spacing_m', crop_id: 8 }],
+            },
             package_blocker: 'required_amount_unavailable',
             warning: null,
           },
@@ -1333,19 +1334,15 @@ describe('SeedDemandPage', () => {
     const row = cropLink.closest('tr');
     expect(row).not.toBeNull();
     const cells = Array.from((row as HTMLTableRowElement).querySelectorAll('td'));
-    expect(cells.at(-2)?.textContent).toBe('Nicht berechenbar (Beetfläche fehlt)');
+    const links = cells.at(-2)?.querySelectorAll('a');
+    expect(cells.at(-2)).toHaveTextContent('Beetfläche fehlt');
+    expect(cells.at(-2)).toHaveTextContent('Reihenabstand fehlt');
+    expect(Array.from(links ?? [], link => link.getAttribute('href'))).toEqual([
+      '/app/planting-plans?planId=83&edit=true&demandField=area_m2&sourceSeason=7',
+      '/app/planting-plans?planId=86&edit=true&demandField=area_m2&sourceSeason=7',
+      '/app/crops?cropId=8&action=edit&focus=row_spacing_m',
+    ]);
     expect(cells.at(-1)?.textContent).toBe('—');
-
-    const requiredAmountTrigger = cells.at(-2)?.querySelector('.ofp-full-cell-tooltip-trigger');
-    expect(requiredAmountTrigger).not.toBeNull();
-    fireEvent.mouseOver(requiredAmountTrigger as Element);
-    expect(await screen.findByRole('tooltip')).toHaveTextContent(
-      'Fehlende Angaben: Beetfläche fehlt, Reihenabstand fehlt.',
-    );
-    fireEvent.mouseOut(requiredAmountTrigger as Element);
-    await waitFor(() => {
-      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
-    });
 
     const packageTrigger = cells.at(-1)?.querySelector('.ofp-full-cell-tooltip-trigger');
     expect(packageTrigger).not.toBeNull();

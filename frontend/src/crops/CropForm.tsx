@@ -153,6 +153,7 @@ interface CropFormProps {
   variant?: 'project' | 'publicLibrary';
   /** The dedicated supplier editor reuses these controls without general crop fields. */
   section?: 'crop' | 'supplierData';
+  demandFocus?: string;
   defaultOfferCurrency?: string;
   /** Explains a consistency failure detected by an independently saving section. */
   saveErrorOverride?: string;
@@ -279,6 +280,7 @@ export function CropForm({
   title,
   variant = 'project',
   section = 'crop',
+  demandFocus,
   defaultOfferCurrency,
   extraSections,
   libraryCompanions,
@@ -1411,7 +1413,14 @@ export function CropForm({
       maxWidth="md"
       fullWidth
       fullScreen={fullScreen}
-      slotProps={{ paper: { sx: cropFormPaperSx } }}
+      slotProps={{ paper: { sx: cropFormPaperSx }, transition: { onEntered: () => {
+        if (!demandFocus) return;
+        const fields = formRef.current?.querySelectorAll<HTMLElement>('[data-demand-field]');
+        const target = Array.from(fields ?? []).find(field => field.dataset.demandField === demandFocus)
+          ?? Array.from(fields ?? []).find(field => field.dataset.demandField === 'cultivation_types');
+        const control = target?.querySelector<HTMLElement>('[role="combobox"], input:not([type="hidden"])');
+        control?.focus();
+      } } }}
     >
       {/* A column flexbox, so the content scrolls between the title and the
           fixed footer also when the dialog fills the screen on a phone. */}

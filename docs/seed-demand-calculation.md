@@ -230,3 +230,32 @@ change the conversion rule if it ever needs to change.
   germination) were applied to a given row, since both are now silently
   supplier-dependent and can make the displayed number change for reasons
   that aren't visible without opening the crop/supplier data.
+
+### Correcting missing data from Seed demand
+
+The amount cell lists each distinct reason when a total is unavailable. The
+optional `blocker_inputs` map records the crop field or the affected plan ID,
+source season and field as each plan is evaluated. Several plans can block the
+same crop. Older responses without attribution still show the reason. A zero
+and an inherited value retain their existing calculation semantics.
+
+Use **Assign supplier** on a row without an offer to open that crop's offer
+form. The form supports selecting a project supplier or creating one. A
+missing-package link opens the selected offer by its offer ID. The crop-name
+link still opens details. Returning to Seed demand loads the saved data.
+
+For local acceptance, run the following in `backend/` with an active local
+test account and the exact database name from local settings:
+
+```bash
+DJANGO_ENV=development OFP_LOCAL_TEST_DATA=1 uv run python manage.py \
+  seed_seed_demand_acceptance --username LOCAL_TEST_USER --database-name LOCAL_DATABASE
+```
+
+Check the previewed target, then repeat with `--apply`. The two private
+**Seed demand QA** projects preserve existing fixtures. In **offers**, Karotte
+has two plans without an area and also lacks row spacing. Follow both plan
+links and the crop link. Erbse has a per-plant seed rate, Kresse has two offers
+(one without packages), and Salat has no seed rate or offer. In **empty**, add
+the project's first supplier through the offer form. Check cancellation,
+reload, saving, the browser Back button, and the same actions on a phone.

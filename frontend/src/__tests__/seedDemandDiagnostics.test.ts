@@ -43,11 +43,11 @@ const row = (overrides: Partial<SeedDemand>): SeedDemand => ({
 
 describe('seed demand diagnostics', () => {
   it.each([
-    ['missing_seed_rate', 'Nicht berechenbar (Aussaatmenge fehlt)'],
-    ['missing_area', 'Nicht berechenbar (Beetfläche fehlt)'],
-    ['missing_plant_quantity', 'Nicht berechenbar (Pflanzenanzahl fehlt)'],
-    ['missing_row_spacing', 'Nicht berechenbar (Reihenabstand fehlt)'],
-    ['missing_tkg', 'Nicht berechenbar (TKG fehlt)'],
+    ['missing_seed_rate', 'Aussaatmenge fehlt'],
+    ['missing_area', 'Beetfläche fehlt'],
+    ['missing_plant_quantity', 'Pflanzenanzahl fehlt'],
+    ['missing_row_spacing', 'Reihenabstand fehlt'],
+    ['missing_tkg', 'TKG fehlt'],
   ])('renders the visible blocker for %s', (blocker, expected) => {
     expect(getRequiredAmountDiagnostic(row({ calculation_blockers: [blocker] }), t)?.displayText)
       .toBe(expected);
@@ -58,7 +58,7 @@ describe('seed demand diagnostics', () => {
       calculation_blockers: ['missing_row_spacing', 'missing_area'],
     }), t);
 
-    expect(diagnostic?.displayText).toBe('Nicht berechenbar (Beetfläche fehlt)');
+    expect(diagnostic?.displayText).toBe('Beetfläche fehlt, Reihenabstand fehlt');
     expect(diagnostic?.tooltipText).toBe('Fehlende Angaben: Beetfläche fehlt, Reihenabstand fehlt.');
   });
 

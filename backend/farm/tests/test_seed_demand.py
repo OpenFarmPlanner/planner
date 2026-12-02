@@ -899,3 +899,45 @@ def test_compute_plan_requirement_blocks_a_unit_it_does_not_understand():
     plan = PlantingPlan(crop=crop, area_usage_sqm=10)
     result = compute_plan_requirement(plan)
     assert result.blockers == (CALCULATION_BLOCKER_UNSUPPORTED_SEED_RATE_UNIT,)
+
+
+@pytest.mark.django_db
+def test_blocker_inputs_identify_affected_plans(api_client: APIClient, bed: Bed):
+    crop = Crop.objects.create(project=bed.project, name='Rows', cultivation_types=['direct_sowing'],
+                              seed_rate_direct_value=1, seed_rate_direct_unit='g_per_lfm')
+    first = _create_plan(crop, bed, None)
+    second = _create_plan(crop, bed, None)
+    _create_plan(crop, bed, 10)
+    [row] = api_client.get('/openfarmplanner/api/seed-demand/').json()['results']
+    assert row['required_amount_value'] is None
+    assert row['blocker_inputs']['missing_area'] == [
+        {'plan_id': plan.pk, 'season_id': plan.season_id, 'field': 'area_usage_sqm'}
+        for plan in (first, second)
+    ]
+    assert row['blocker_inputs']['missing_row_spacing'] == [
+        {'crop_id': crop.pk, 'field': 'row_spacing_m'},
+    ]
+    crop.row_spacing_m = Decimal('0.2')
+    crop.save()
+    first.area_usage_sqm = second.area_usage_sqm = Decimal('2')
+    first.save()
+    second.save()
+    [fixed] = api_client.get('/openfarmplanner/api/seed-demand/').json()['results']
+    assert fixed['blocker_inputs'] == {}
+    assert fixed['required_amount_value'] == 70
+
+
+@pytest.mark.django_db
+def test_blocker_inputs_follow_nonpositive_inherited_seed_rate(api_client: APIClient, bed: Bed):
+    parent, variety = _create_kultur_and_sorte(
+        bed.project,
+        kultur_values={'cultivation_types': ['direct_sowing'], 'seed_rate_direct_value': 0,
+                       'seed_rate_direct_unit': SEED_RATE_UNIT_G_PER_M2},
+        sorte_values={},
+    )
+    _create_plan(variety, bed, 5)
+    [row] = api_client.get('/openfarmplanner/api/seed-demand/').json()['results']
+    assert row['crop_id'] == variety.pk
+    assert row['blocker_inputs']['missing_seed_rate'] == [
+        {'crop_id': parent.pk, 'field': 'seed_rate_direct_value'},
+    ]

@@ -36,6 +36,8 @@ from farm.services.crop_inheritance import (
     CROP_INHERITABLE_FIELDS,
     GeneralCropIndex,
     build_general_crop_index,
+    get_general_crop,
+    is_unset_crop_value,
     resolve_crop_field,
 )
 from farm.services.plant_count import (
@@ -393,6 +395,61 @@ def compute_plan_requirement(
     )
 
 
+def _crop_input(crop: Crop, index: GeneralCropIndex, field: str) -> dict:
+    """Use the editable record that supplies this effective crop input."""
+    source = crop
+    if field in CROP_INHERITABLE_FIELDS and is_unset_crop_value(getattr(crop, field)):
+        parent = get_general_crop(crop, index)
+        if parent is not None and not is_unset_crop_value(getattr(parent, field)):
+            source = parent
+    return {'crop_id': source.pk, 'field': field}
+
+
+def _seed_rate_input(plan: PlantingPlan, index: GeneralCropIndex, blocker: str) -> dict:
+    crop = EffectiveCrop(plan.crop, index)
+    active = crop.cultivation_types
+    if plan.cultivation_type and active and plan.cultivation_type not in active:
+        return _crop_input(plan.crop, index, 'cultivation_types')
+    prefixes = {'direct_sowing': 'seed_rate_direct', 'pre_cultivation': 'seed_rate_pre_cultivation'}
+    prefix = prefixes.get(plan.cultivation_type)
+    if prefix:
+        field = f'{prefix}_value'
+        if getattr(crop, field) and (not getattr(crop, f'{prefix}_unit')
+                                     or blocker == CALCULATION_BLOCKER_UNSUPPORTED_SEED_RATE_UNIT):
+            field = f'{prefix}_unit'
+        return _crop_input(plan.crop, index, field)
+    return _crop_input(plan.crop, index, 'cultivation_types')
+
+
+def _plan_blocker_inputs(plan: PlantingPlan, blocker: str, index: GeneralCropIndex) -> list[dict]:
+    def plan_input(field: str) -> dict:
+        return {'plan_id': plan.pk, 'season_id': plan.season_id, 'field': field}
+
+    if blocker == CALCULATION_BLOCKER_MISSING_AREA:
+        return [plan_input('area_usage_sqm')]
+    if blocker == CALCULATION_BLOCKER_MISSING_ROW_LENGTH:
+        return [plan_input('row_length_m')]
+    if blocker == CALCULATION_BLOCKER_MISSING_PLANT_QUANTITY:
+        if plant_count_method(plan) != PLANT_COUNT_METHOD_ROWS:
+            return [plan_input('quantity')]
+        count = compute_plan_plant_count(plan, index)
+        inputs = []
+        if 'missing_row_length' in count.blockers:
+            inputs.append(plan_input('row_length_m'))
+        if 'missing_plant_spacing' in count.blockers:
+            inputs.append(plan_input('in_row_spacing_m') if plan.in_row_spacing_m
+                          else _crop_input(plan.crop, index, 'distance_within_row_m'))
+        return inputs or [plan_input('row_length_m')]
+    if blocker == CALCULATION_BLOCKER_MISSING_ROW_SPACING:
+        return [plan_input('row_spacing_m') if plan.row_spacing_m
+                else _crop_input(plan.crop, index, 'row_spacing_m')]
+    if blocker in {
+        CALCULATION_BLOCKER_MISSING_SEED_RATE, CALCULATION_BLOCKER_UNSUPPORTED_SEED_RATE_UNIT,
+    }:
+        return [_seed_rate_input(plan, index, blocker)]
+    return []
+
+
 def _aggregate_requirements_by_crop(
     project: Project, language_code: str, season_id: int | None = None,
 ) -> dict[int, dict]:
@@ -444,12 +501,14 @@ def _aggregate_requirements_by_crop(
                 },
                 'warning': None,
                 'calculation_blockers': [],
+                'blocker_inputs': {},
                 'tkg': (
                     Decimal(str(effective_crop.thousand_kernel_weight_g))
                     if effective_crop.thousand_kernel_weight_g
                     else None
                 ),
                 'crop': crop,
+                'crop_index': general_crop_index,
             },
         )
         # A failed plan invalidates the crop total. Later plans are still
@@ -460,6 +519,9 @@ def _aggregate_requirements_by_crop(
             for blocker in result.blockers:
                 if blocker not in entry['calculation_blockers']:
                     entry['calculation_blockers'].append(blocker)
+                inputs = entry['blocker_inputs'].setdefault(blocker, {})
+                for target in _plan_blocker_inputs(plan, blocker, general_crop_index):
+                    inputs[tuple(target.items())] = target
             entry['warning'] = (
                 entry['warning'] or result.warning or 'Seed requirement could not be calculated.'
             )
@@ -589,6 +651,7 @@ def _base_row(
         'selected_supplier_id': selected_supplier.supplier_id if selected_supplier else None,
         'supplier_options': [
             {
+                'offer_id': item.pk,
                 'supplier_id': item.supplier_id,
                 'supplier_name': item.supplier.name if item.supplier else item.supplier_name,
             }
@@ -602,6 +665,9 @@ def _base_row(
         'required_amount_unit': SEED_PACKAGE_UNIT_GRAMS if has_required_amount else None,
         'required_amount_warning': required_amount_warning,
         'calculation_blockers': list(entry['calculation_blockers']),
+        'blocker_inputs': {
+            code: list(inputs.values()) for code, inputs in entry['blocker_inputs'].items()
+        },
         'total_grams': (
             float(display_required_amount.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP))
             if display_required_amount is not None
@@ -720,6 +786,15 @@ def build_seed_demand_rows(
             required_amount_warning = None
         elif required_amount_warning == REQUIRED_AMOUNT_WARNING_MISSING_TKG:
             entry['calculation_blockers'].append(CALCULATION_BLOCKER_MISSING_TKG)
+            target = (
+                {'crop_id': crop_id, 'offer_id': selected_supplier.pk,
+                 'field': 'thousand_kernel_weight_g'}
+                if selected_supplier and selected_supplier.thousand_kernel_weight_g
+                else _crop_input(entry['crop'], entry['crop_index'], 'thousand_kernel_weight_g')
+            )
+            entry['blocker_inputs'][CALCULATION_BLOCKER_MISSING_TKG] = {
+                tuple(target.items()): target,
+            }
         packages = _valid_packages(selected_supplier)
         row = _base_row(
             entry=entry,

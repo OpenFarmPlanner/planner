@@ -454,6 +454,7 @@
     "noSupplierData": "No supplier data available",
     "noSupplierAvailable": "No supplier data recorded",
     "noSupplierInProject": "No supplier created yet",
+    "inputCrop": "Crop #{{id}}",
     "assignSupplierAction": "Assign supplier",
     "noSupplierConfiguredTooltip": "This crop does not have a supplier with ordering information yet. Add a supplier to the crop to get a package suggestion.",
     "supplierNotSelectedTooltip": "No supplier has been selected for this crop yet. Choose a supplier in the “Supplier” column so the matching package size can be calculated.",

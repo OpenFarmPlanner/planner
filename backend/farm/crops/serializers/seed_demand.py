@@ -34,6 +34,9 @@ class SeedDemandSerializer(serializers.Serializer):
         child=serializers.CharField(),
         required=False,
     )
+    blocker_inputs = serializers.DictField(
+        child=serializers.ListField(child=serializers.DictField()), required=False,
+    )
     total_grams = serializers.FloatField(allow_null=True)
     seed_packages = serializers.ListField(child=serializers.DictField(), required=False)
     package_suggestion = SeedDemandPackageSuggestionSerializer(allow_null=True, required=False)

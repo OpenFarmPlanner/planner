@@ -104,6 +104,7 @@ function Crops() {
   // state in fetchCrops below so later refetches keep the list on screen.
   const hasLoadedCropsRef = useRef(false);
   const [initialLoadFailed, setInitialLoadFailed] = useState(false);
+  const [demandFocus, setDemandFocus] = useState<string>();
   const [showForm, setShowForm] = useState(false);
   const [companionOwner, setCompanionOwner] = useState<Crop | null>(null);
   const [editingCrop, setEditingCrop] = useState<Crop | undefined>(undefined);
@@ -133,6 +134,7 @@ function Crops() {
   const hasFields = shouldShowProjectRequiredState ? false : hasFieldsLoaded;
   const hasBeds = shouldShowProjectRequiredState ? false : hasBedsLoaded;
 
+  const routeParams = new URLSearchParams(location.search);
   const selectedCrop = crops.find((crop) => crop.id === selectedCropId);
 
   const showSnackbar = useCallback((message: string, severity: 'success' | 'error' | 'info') => {
@@ -652,6 +654,7 @@ function Crops() {
   }, [handleAddNew, location.pathname, location.search, navigate, shouldShowProjectRequiredState, showForm]);
 
   const handleEdit = useCallback((crop: Crop) => {
+    setDemandFocus(undefined);
     setEditingCrop(crop);
     setCropFormKind((crop.variety || '').trim() ? 'variety' : 'crop');
     setInitialFormDraft(undefined);
@@ -672,9 +675,13 @@ function Crops() {
     const requestKey = `${location.key}:${selectedCrop.id}`;
     if (consumedEditRequestRef.current !== requestKey) {
       consumedEditRequestRef.current = requestKey;
-      if (!showForm) handleEdit(selectedCrop);
+      if (!showForm) {
+        handleEdit(selectedCrop);
+        setDemandFocus(searchParams.get('focus') ?? undefined);
+      }
     }
     searchParams.delete('action');
+    searchParams.delete('focus');
     const nextSearch = searchParams.toString();
     navigate(
       {
@@ -950,6 +957,13 @@ function Crops() {
           onOpenPublicLibrary={() => {
             void handleOpenPublicLibrary();
           }}
+          requestedOffer={selectedCrop && routeParams.get('cropId') === String(selectedCrop.id)
+            ? routeParams.get('offer') ?? undefined : undefined}
+          onCloseOffer={() => {
+            const params = new URLSearchParams(location.search);
+            params.delete('offer');
+            navigate({ pathname: location.pathname, search: params.toString() }, { replace: true });
+          }}
           onEditCrop={handleEdit}
           onEditCompanions={setCompanionOwner}
           onAddVariety={handleAddVariety}
@@ -1065,6 +1079,7 @@ function Crops() {
       {showForm ? (
         <CropForm
           crop={editingCrop}
+          demandFocus={editingCrop ? demandFocus : undefined}
           crops={crops}
           onSave={handleSave}
           onEditCompanions={setCompanionOwner}

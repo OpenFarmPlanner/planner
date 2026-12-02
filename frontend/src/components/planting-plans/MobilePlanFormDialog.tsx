@@ -56,6 +56,7 @@ export interface MobilePlanRotationProps {
 }
 
 interface MobilePlanFormDialogProps {
+  focusArea?: boolean;
   open: boolean;
   /** Edit mode changes only the title and submit label; the form is shared. */
   isEdit: boolean;
@@ -118,6 +119,7 @@ interface MobilePlanFormDialogProps {
 export function MobilePlanFormDialog({
   open,
   isEdit,
+  focusArea,
   title,
   submitLabel,
   container,
@@ -447,6 +449,7 @@ export function MobilePlanFormDialog({
             <TextField
               type="text"
               inputMode="decimal"
+              autoFocus={focusArea}
               label={t("plantingPlans:columns.areaM2")}
               disabled={individual}
               value={form.area_m2}
