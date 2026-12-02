@@ -371,8 +371,8 @@ it.each(['light', 'dark'] as const)('keeps compact canvas tools and their active
   const toolbar = screen.getByTestId('graphical-canvas-tools');
   expect(toolbar).toHaveStyle({ backgroundColor: theme.palette.background.paper });
   fireEvent.click(screen.getByRole('button', { name: 'Weitere Grafikwerkzeuge' }));
-  expect(screen.getByRole('menuitem', { name: 'Einzelpflanzen' })).toHaveAttribute('aria-description', 'Aktiv');
-  expect(screen.getByRole('menuitem', { name: 'Ansicht um 90° nach rechts drehen' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Einzelpflanzen', pressed: true })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Ansicht um 90° nach rechts drehen' })).toBeVisible();
 });
 
 describe("GraphicalFields", async () => {

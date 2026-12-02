@@ -30,3 +30,12 @@ Issues the project owner has explicitly decided not to fix. Do not re-report the
 |----|------|-------------|
 | T-07 | Anbauflächen – Onboarding | The highlighted "Parzelle anlegen" element is confusing on first visit (looks clickable) |
 | T-09 | Anbauflächen | Adding a bed is initially not intuitive |
+
+## Compact Graphic camera navigation
+
+The compact canvas groups zoom, fit, fullscreen and rotation under More Graphic
+Tools. Panning uses touch gestures or an external keyboard. Compact pointer
+users have no single-pointer, drag-free way to pan the camera, so this interaction
+has a known gap under WCAG 2.2 SC 2.5.7 (Dragging Movements). Wide canvases retain
+directional pan buttons. Object positioning has its own destination picker.
+See [#1935](https://github.com/OpenFarmPlanner/planner/issues/1935).

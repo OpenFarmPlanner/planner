@@ -170,9 +170,7 @@ test('resizes a bed and a site, and Cancel restores the original size', async ({
 test('in a rotated view an edge handle changes the dimension that runs along it', async ({ page, request }) => {
   const { location, field } = await setup(page, request, 'graphic-resize-rotated');
   await openGraphicEditor(page, location.id);
-  await page.getByTestId('graphical-canvas-tools').getByRole('button', { name: 'Weitere Grafikwerkzeuge' }).click();
-  await page.getByRole('menu', { name: 'Weitere Grafikwerkzeuge' })
-    .getByRole('menuitem', { name: 'Ansicht um 90° nach rechts drehen' }).click();
+  await activateCanvasTool(page, 'Ansicht um 90° nach rechts drehen');
 
   // Keyboard route: the Edit graphic menu offers the same measurements.
   await page.locator(`[data-graphical-object-target="field:${field.id}"]`).press('Shift+F10');

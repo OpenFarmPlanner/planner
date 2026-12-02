@@ -77,17 +77,17 @@ test('shows free shapes and the matching area figures without changing bed fills
   await expect(page.getByText('Hellgrün zeigt freie Fläche innerhalb von Parzellen, außerhalb der Beete.')).toBeVisible();
   await closePopover(page);
 
-  await page.getByRole('button', { name: 'Hineinzoomen', exact: true }).first().click();
-  await activateCanvasTool(page, 'Ansicht nach links verschieben');
+  await activateCanvasTool(page, 'Hineinzoomen');
+  await page.keyboard.press('ArrowLeft');
   expect(await free(page, 'parcel')).toEqual(parcelShapes);
   await selectLocation(page, 'Acker am Bach');
   await expect.poll(async () => (await free(page, 'site')).length).toBeGreaterThan(0);
   await selectLocation(page, 'Hofgarten');
   await page.reload();
   await expect.poll(async () => (await free(page, 'parcel')).length).toBe(parcelShapes.length);
-  await page.getByRole('button', { name: 'Vollbild öffnen' }).click();
+  await activateCanvasTool(page, 'Vollbild öffnen');
   await expect.poll(async () => (await free(page, 'parcel')).length).toBe(parcelShapes.length);
-  await page.getByRole('button', { name: 'Vollbild schließen' }).click();
+  await activateCanvasTool(page, 'Vollbild schließen');
   await expect.poll(async () => (await free(page, 'parcel')).length).toBe(parcelShapes.length);
 
   await page.getByRole('button', { name: 'Liste', exact: true }).click();

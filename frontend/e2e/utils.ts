@@ -101,17 +101,34 @@ export async function openAddIndividualPlants(page: Page, crop: string, input: '
       await action[activate]({ timeout: 1000 });
       return;
     }
-    await toolbar.getByRole('button', { name: 'Weitere Grafikwerkzeuge' })[activate]({ timeout: 1000 });
-    await expect(menu).toBeVisible();
+    const collapse = await expandCompactCanvasTools(page, input);
+    if (!collapse) {
+      const overflow = toolbar.getByRole('button', { name: 'Weitere Grafikwerkzeuge', expanded: false });
+      if (await overflow.isVisible()) await overflow[activate]({ timeout: 1000 });
+    }
+    if (await action.isVisible()) {
+      await action[activate]({ timeout: 1000 });
+      return;
+    }
     if (await menuItem.isVisible()) {
       await menuItem[activate]({ timeout: 1000 });
       return;
     }
-    await page.keyboard.press('Escape');
-    await expect(menu).toHaveCount(0);
     throw new Error('Add plants is still loading.');
   }).toPass({ timeout: 10_000 });
   await continueIndividualPlacement(page, crop);
+}
+
+/** Exposes the direct compact buttons when the canvas uses a disclosure. */
+export async function expandCompactCanvasTools(page: Page, input: 'mouse' | 'touch' = 'mouse') {
+  const toolbar = page.getByTestId('graphical-canvas-tools');
+  await expect(toolbar).toBeVisible();
+  const collapsed = toolbar.locator('button[aria-expanded="false"][aria-controls]:not([aria-haspopup])');
+  if (await collapsed.isVisible()) {
+    await collapsed[input === 'touch' ? 'tap' : 'click']();
+    return toolbar.locator('button[aria-expanded="true"][aria-controls]:not([aria-haspopup])');
+  }
+  return null;
 }
 
 export async function activateCanvasTool(page: Page, name: string, input: 'mouse' | 'touch' = 'mouse') {
@@ -121,6 +138,12 @@ export async function activateCanvasTool(page: Page, name: string, input: 'mouse
   const tapOrClick = input === 'touch' ? 'tap' : 'click';
   if (await direct.isVisible()) {
     await direct[tapOrClick]();
+    return;
+  }
+  const collapse = await expandCompactCanvasTools(page, input);
+  if (collapse) {
+    await direct[tapOrClick]();
+    if (await collapse.isVisible()) await collapse[tapOrClick]();
     return;
   }
   const trigger = toolbar.getByRole('button', { name: 'Weitere Grafikwerkzeuge' });

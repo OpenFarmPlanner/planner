@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
-  apiRequest, canvasInteractionPoint, expectGraphicDisplayMode, individualPlantsPanel, loginWithDeterministicProject, selectGraphicDisplay,
+  activateCanvasTool, apiRequest, expandCompactCanvasTools, canvasInteractionPoint, expectGraphicDisplayMode, individualPlantsPanel, loginWithDeterministicProject, selectGraphicDisplay,
   toggleGraphicEdit,
 } from './utils';
 
@@ -208,7 +208,7 @@ test.describe('grouped planting layouts on a phone', () => {
     test.skip(browserName !== 'chromium', 'The touch drag uses Chromium CDP.');
     const { plans, region, readPlans, offset, getGeometry, toolbar } =
       await openPlacedLayoutGroup(page, request, 'graphic-group-layout-touch');
-    await page.getByRole('button', { name: 'Vollbild öffnen' }).tap();
+    await activateCanvasTool(page, 'Vollbild öffnen', 'touch');
     await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
     const initial = await readPlans();
     const first = await canvasInteractionPoint(page, region(plans[0].id));
@@ -619,7 +619,7 @@ test('previews a new crop footprint and its margins before creating a plan', asy
     await expect(toolbar).toBeVisible();
     await expectGraphicDisplayMode(page, 'Pflanzdetails');
   };
-  await page.getByRole('button', { name: 'Vollbild öffnen' }).click();
+  await activateCanvasTool(page, 'Vollbild öffnen');
   await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
   await openNewFootprint(false);
   await expect(toolbar.getByText(/0,6 m²/)).toBeVisible();
@@ -628,7 +628,7 @@ test('previews a new crop footprint and its margins before creating a plan', asy
   await toolbar.getByRole('button', { name: 'Abbrechen' }).click();
   await expectGraphicDisplayMode(page, 'Kulturen');
   expect((await plans()).results).toEqual([]);
-  await page.getByRole('button', { name: 'Vollbild schließen' }).click();
+  await activateCanvasTool(page, 'Vollbild schließen');
 
   const banner = page.getByRole('banner');
   const sharedControls = ['Liste', 'Grafik', /^Standort hinzufügen/].map(name => banner.getByRole('button', { name }));
@@ -1086,8 +1086,10 @@ test('hands a crop chosen in Add plants to the individual plant editor', async (
   await selectGraphicDisplay(page, 'Aufgaben');
   await page.keyboard.press('Escape');
   // The chooser stays in fullscreen; continuing to individual positions brings back the side editor.
-  await page.getByRole('button', { name: 'Vollbild öffnen' }).click();
+  await activateCanvasTool(page, 'Vollbild öffnen');
+  const collapse = await expandCompactCanvasTools(page);
   await expect(page.getByRole('button', { name: 'Vollbild schließen' })).toBeVisible();
+  await collapse?.click();
   const menuTarget = page.locator(`[data-graphical-object-target="bed:${bed.id}"]`);
   await menuTarget.press('Shift+F10');
   const menu = page.getByRole('menu', { name: 'Reihenbeet' });
@@ -1152,7 +1154,7 @@ test('plans a bed from its menu: Planting details, zoomed to that bed', async ({
   await expectGraphicDisplayMode(page, 'Pflanzdetails');
   await expect.poll(zoom).toBeGreaterThan(before * 2);
   // Back to the whole site with the existing fit control.
-  await page.getByRole('button', { name: 'Alles einpassen' }).click();
+  await activateCanvasTool(page, 'Alles einpassen');
   await expect.poll(zoom).toBeLessThan(before * 1.5);
   await expectGraphicDisplayMode(page, 'Kulturen');
   await page.reload();
@@ -1289,7 +1291,7 @@ test('draws dense individual plants of a plan as one count at low zoom and zooms
 
   // Zoom around the second tree until the first stem is clipped but its canopy is still drawn.
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Alles einpassen' }).click();
+  await activateCanvasTool(page, 'Alles einpassen');
   const [firstTree, secondTree] = orchard.individual_positions;
   const treeCentres = async () => Promise.all([firstTree, secondTree].map(async stem =>
     (await groups(`individual-stem-${stem.id}`))[0]));
