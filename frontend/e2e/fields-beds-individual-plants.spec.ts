@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type Konva from 'konva';
 import type { LocationLayoutsResponse, PaginatedResponse, YoungPlantDemand } from '../src/api/types';
-import { activateCanvasTool, apiRequest, canvasInteractionPoint, graphicWorkspaceToolbar, loginWithDeterministicProject, toggleGraphicEdit, individualPlantsPanel, openAddIndividualPlants, continueIndividualPlacement } from './utils';
+import { activateCanvasTool, apiRequest, canvasInteractionPoint, expandCompactCanvasTools, graphicWorkspaceToolbar, loginWithDeterministicProject, toggleGraphicEdit, individualPlantsPanel, openAddIndividualPlants, continueIndividualPlacement } from './utils';
 
 type Stem = { id: string; x_m: number; y_m: number };
 type Plan = {
@@ -165,7 +165,7 @@ test('previews adding fresh stems to a compatible plan while preserving its pend
 });
 
 test('snaps and moves an individual stem with centimetre precision at the metric limit', async ({ page, request }, testInfo) => {
-  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.clock.setFixedTime(new Date(2026, 4, 15, 12));
   await loginWithDeterministicProject(page, request, 'deep-metric-plant-placement', { loginAsAdmin: true });
   const { results: [site] } = await apiRequest<PaginatedResponse<{ id: number }>>(page, 'GET', '/locations/');
@@ -192,12 +192,16 @@ test('snaps and moves an individual stem with centimetre precision at the metric
   const focusBed = async () => {
     await bedTarget.press('Shift+F10');
     await page.getByRole('menuitem', { name: 'Auf Auswahl zoomen', exact: true }).press('Enter');
+    const collapse = await expandCompactCanvasTools(page);
     await expect(page.getByRole('button', { name: 'Hineinzoomen', exact: true })).toBeDisabled();
+    await collapse?.click();
   };
   await focusBed();
   await openAddIndividualPlants(page, 'Zentimetergenaue Kultur');
   const panel = individualPlantsPanel(page);
-  await page.getByRole('button', { name: 'Alles einpassen', exact: true }).focus();
+  await page.getByTestId('graphical-canvas-tools').getByRole('button', {
+    name: /^(Alles einpassen|Weitere Grafikwerkzeuge)$/,
+  }).first().focus();
   const referenceShape = `individual-stem-${anchor.id}`;
   await expect.poll(() => shape(page, referenceShape)).not.toBeNull();
   const center = centre((await shape(page, referenceShape))!.screen);

@@ -42,6 +42,7 @@ interface CanvasToolsProps {
 }
 
 interface Tool {
+  id: string;
   label: string;
   icon: ReactNode;
   action: () => void;
@@ -50,13 +51,13 @@ interface Tool {
   opensPanel?: boolean;
 }
 
-function CanvasToolButton({ label, icon, active, disabled, ref, onClick, fullscreenAction, ...buttonProps }: Pick<Tool, 'label' | 'icon' | 'active' | 'disabled'>
+function CanvasToolButton({ label, icon, active, disabled, ref, onClick, toolId, ...buttonProps }: Pick<Tool, 'label' | 'icon' | 'active' | 'disabled'>
   & Pick<IconButtonProps, 'aria-haspopup' | 'aria-expanded' | 'aria-controls' | 'onClick'>
-  & { ref?: Ref<HTMLButtonElement>; fullscreenAction?: boolean }) {
+  & { ref?: Ref<HTMLButtonElement>; toolId?: string }) {
   return (
     <AppTooltip title={label} placement="left" disableInteractive
       slotProps={{ popper: { container: getGraphicalPortalContainer } }}>
-      <IconButton ref={ref} data-graphical-fullscreen={fullscreenAction ? '' : undefined} aria-label={label} aria-pressed={active} aria-disabled={disabled || undefined}
+      <IconButton ref={ref} data-canvas-tool={toolId} aria-label={label} aria-pressed={active} aria-disabled={disabled || undefined}
         color={active ? 'success' : 'default'} onClick={disabled ? undefined : onClick}
         sx={{ ...touchTarget, '&[aria-disabled="true"]': { color: 'action.disabled', cursor: 'default' } }} {...buttonProps}>
         {icon}
@@ -105,13 +106,12 @@ export function GraphicalCanvasTools({
   const setNavigation = useCallback((element: HTMLDivElement | null) => {
     const focused = document.activeElement;
     if (!element && focused instanceof HTMLButtonElement && navigationRef.current?.contains(focused)) {
-      const label = focused.getAttribute('aria-label');
-      const fullscreenAction = focused.hasAttribute('data-graphical-fullscreen');
+      const toolId = focused.dataset.canvasTool;
       queueMicrotask(() => {
         if (document.activeElement !== document.body) return;
-        const matching = Array.from(navigationRef.current?.querySelectorAll('button') ?? []).find(button => (
-          fullscreenAction ? button.hasAttribute('data-graphical-fullscreen') : button.getAttribute('aria-label') === label
-        ));
+        const matching = toolId
+          ? navigationRef.current?.querySelector<HTMLButtonElement>(`[data-canvas-tool="${toolId}"]`)
+          : undefined;
         (matching ?? triggerRef.current ?? zoomButtonRef.current)?.focus({ preventScroll: true });
       });
     }
@@ -120,29 +120,29 @@ export function GraphicalCanvasTools({
   const title = t('graphical.moreTools');
 
   const rotation: Tool[] = [
-    { label: t('graphical.rotateLeft'), icon: <RotateLeftIcon fontSize="small" />, action: () => onRotate(-1) },
-    { label: t('graphical.rotateRight'), icon: <RotateRightIcon fontSize="small" />, action: () => onRotate(1) },
+    { id: 'rotateLeft', label: t('graphical.rotateLeft'), icon: <RotateLeftIcon fontSize="small" />, action: () => onRotate(-1) },
+    { id: 'rotateRight', label: t('graphical.rotateRight'), icon: <RotateRightIcon fontSize="small" />, action: () => onRotate(1) },
   ];
   const pan: Tool[] = [
-    { label: t('graphical.panUp'), icon: <KeyboardArrowUpIcon fontSize="small" />, action: () => onPan('up') },
-    { label: t('graphical.panLeft'), icon: <KeyboardArrowLeftIcon fontSize="small" />, action: () => onPan('left') },
-    { label: t('graphical.panRight'), icon: <KeyboardArrowRightIcon fontSize="small" />, action: () => onPan('right') },
-    { label: t('graphical.panDown'), icon: <KeyboardArrowDownIcon fontSize="small" />, action: () => onPan('down') },
+    { id: 'panUp', label: t('graphical.panUp'), icon: <KeyboardArrowUpIcon fontSize="small" />, action: () => onPan('up') },
+    { id: 'panLeft', label: t('graphical.panLeft'), icon: <KeyboardArrowLeftIcon fontSize="small" />, action: () => onPan('left') },
+    { id: 'panRight', label: t('graphical.panRight'), icon: <KeyboardArrowRightIcon fontSize="small" />, action: () => onPan('right') },
+    { id: 'panDown', label: t('graphical.panDown'), icon: <KeyboardArrowDownIcon fontSize="small" />, action: () => onPan('down') },
   ];
   const core: Tool[] = [
-    { label: t('graphical.zoomIn'), icon: <AddIcon fontSize="small" />, action: () => onZoom(1), disabled: atZoomLimit?.in },
-    { label: t('graphical.zoomOut'), icon: <RemoveIcon fontSize="small" />, action: () => onZoom(-1), disabled: atZoomLimit?.out },
-    { label: t('graphical.fitToView'), icon: <FitScreenIcon fontSize="small" />, action: onFit },
-    { label: t(fullscreen ? 'graphical.exitFullscreen' : 'graphical.enterFullscreen'),
+    { id: 'zoomIn', label: t('graphical.zoomIn'), icon: <AddIcon fontSize="small" />, action: () => onZoom(1), disabled: atZoomLimit?.in },
+    { id: 'zoomOut', label: t('graphical.zoomOut'), icon: <RemoveIcon fontSize="small" />, action: () => onZoom(-1), disabled: atZoomLimit?.out },
+    { id: 'fitToView', label: t('graphical.fitToView'), icon: <FitScreenIcon fontSize="small" />, action: onFit },
+    { id: 'fullscreen', label: t(fullscreen ? 'graphical.exitFullscreen' : 'graphical.enterFullscreen'),
       icon: fullscreen ? <FullscreenExitIcon fontSize="small" /> : <FullscreenIcon fontSize="small" />, action: onFullscreen },
   ];
   const additional: Tool[] = [];
   if (selectionBox) additional.push({
-    label: t('graphical.selectionBox.tool'), icon: <HighlightAltIcon fontSize="small" />,
+    id: 'selectionBox', label: t('graphical.selectionBox.tool'), icon: <HighlightAltIcon fontSize="small" />,
     active: selectionBox.active, action: selectionBox.toggle,
   });
   if (individualPlants) additional.push({
-    label: t(individualPlants.add ? 'individualPlants.addTitle' : 'individualPlants.title'),
+    id: 'individualPlants', label: t(individualPlants.add ? 'individualPlants.addTitle' : 'individualPlants.title'),
     icon: <ParkOutlinedIcon fontSize="small" />, active: individualPlants.active, opensPanel: true,
     action: individualPlants.add ?? individualPlants.toggle,
   });
@@ -156,10 +156,10 @@ export function GraphicalCanvasTools({
   useContextMenuOpenRegistration(hasMenu && menuOpen);
 
   const toolButton = (tool: Tool) => (
-    <CanvasToolButton key={tool === core[3] ? 'fullscreen' : tool.label} fullscreenAction={tool === core[3]} label={tool.label} icon={tool.icon} active={tool.active} onClick={tool.action} disabled={tool.disabled} />
+    <CanvasToolButton key={tool.id} toolId={tool.id} label={tool.label} icon={tool.icon} active={tool.active} onClick={tool.action} disabled={tool.disabled} />
   );
   const menuItem = (tool: Tool) => (
-    <MenuItem key={tool.label} sx={{ minHeight: { xs: 44, sm: 44 }, whiteSpace: 'normal' }}
+    <MenuItem key={tool.id} sx={{ minHeight: { xs: 44, sm: 44 }, whiteSpace: 'normal' }}
       aria-description={tool.active ? t('graphical.toolActive') : undefined}
       onClick={() => {
         setMenuOpen(false);
@@ -231,7 +231,7 @@ export function GraphicalCanvasTools({
                 {toolButton(pan[3])}
               </Stack>
               <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, 44px)', justifyContent: 'center' }}>
-                <CanvasToolButton ref={zoomButtonRef} label={core[0].label} icon={core[0].icon}
+                <CanvasToolButton ref={zoomButtonRef} toolId={core[0].id} label={core[0].label} icon={core[0].icon}
                   onClick={core[0].action} disabled={core[0].disabled} />
                 {core.slice(1).map(toolButton)}
               </Box>

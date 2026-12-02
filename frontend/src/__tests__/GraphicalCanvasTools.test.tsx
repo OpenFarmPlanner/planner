@@ -85,6 +85,23 @@ describe('GraphicalCanvasTools', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: labels.more, expanded: false })).toHaveFocus());
   });
 
+  it('keeps the compact plant action mounted while the planting dialog changes its label', () => {
+    const toggle = vi.fn();
+    const add = vi.fn();
+    const shared = { width: 375, height: 600, fullscreen: false, onZoom: vi.fn(), onFit: vi.fn(),
+      onFullscreen: vi.fn(), onRotate: vi.fn(), onPan: vi.fn(), onTriggerChange: vi.fn(), warnings: null };
+    const { rerender } = render(<GraphicalCanvasTools {...shared} individualPlants={{ active: false, toggle, add }} />);
+    fireEvent.click(screen.getByRole('button', { name: labels.more }));
+    const button = screen.getByRole('button', { name: 'Pflanzen hinzufügen' });
+    button.focus();
+    fireEvent.click(button);
+    expect(add).toHaveBeenCalledOnce();
+
+    rerender(<GraphicalCanvasTools {...shared} individualPlants={{ active: false, toggle }} />);
+    expect(screen.getByRole('button', { name: labels.plants })).toBe(button);
+    expect(button).toHaveFocus();
+  });
+
   it('promotes the only eligible action and retains the trigger node as actions regroup', () => {
     const toggle = vi.fn();
     const onTriggerChange = vi.fn();
