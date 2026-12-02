@@ -101,14 +101,16 @@ export async function openAddIndividualPlants(page: Page, crop: string, input: '
       await action[activate]({ timeout: 1000 });
       return;
     }
-    await toolbar.getByRole('button', { name: 'Weitere Grafikwerkzeuge' })[activate]({ timeout: 1000 });
-    await expect(menu).toBeVisible();
+    const trigger = toolbar.getByRole('button', { name: 'Weitere Grafikwerkzeuge' });
+    if (await trigger.getAttribute('aria-expanded') === 'false') await trigger[activate]({ timeout: 1000 });
+    if (await action.isVisible()) {
+      await action[activate]({ timeout: 1000 });
+      return;
+    }
     if (await menuItem.isVisible()) {
       await menuItem[activate]({ timeout: 1000 });
       return;
     }
-    await page.keyboard.press('Escape');
-    await expect(menu).toHaveCount(0);
     throw new Error('Add plants is still loading.');
   }).toPass({ timeout: 10_000 });
   await continueIndividualPlacement(page, crop);
@@ -125,6 +127,13 @@ export async function activateCanvasTool(page: Page, name: string, input: 'mouse
   }
   const trigger = toolbar.getByRole('button', { name: 'Weitere Grafikwerkzeuge' });
   await trigger[tapOrClick]();
+  if (await trigger.getAttribute('aria-haspopup') !== 'menu') {
+    await direct[tapOrClick]();
+    if (await trigger.getAttribute('aria-expanded', { timeout: 1000 }).catch(() => null) === 'true') {
+      await trigger[tapOrClick]();
+    }
+    return;
+  }
   const menu = page.getByRole('menu', { name: 'Weitere Grafikwerkzeuge' });
   await menu.getByRole('menuitem', { name, exact: true })[tapOrClick]();
 }

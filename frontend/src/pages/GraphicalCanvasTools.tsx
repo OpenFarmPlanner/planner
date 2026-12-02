@@ -1,5 +1,5 @@
-import { useId, useRef, useState, type ReactNode, type Ref } from 'react';
-import { Box, Divider, IconButton, ListItemIcon, ListItemText, Menu, MenuItem, Paper, Stack, useTheme, type IconButtonProps } from '@mui/material';
+import { useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react';
+import { Box, IconButton, ListItemIcon, ListItemText, Menu, MenuItem, Paper, Stack, useTheme, type IconButtonProps } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import CheckIcon from '@mui/icons-material/Check';
 import FitScreenIcon from '@mui/icons-material/FitScreen';
@@ -21,7 +21,6 @@ import { useTranslation } from '../i18n';
 import { getGraphicalPortalContainer } from './useGraphicalStageSize';
 
 const touchTarget = { width: 44, height: 44, borderRadius: 0 };
-const compactStripHeight = 290;
 
 interface CanvasToolsProps {
   width: number;
@@ -73,8 +72,31 @@ export function GraphicalCanvasTools({
   const { t } = useTranslation('fields');
   const theme = useTheme();
   const compact = width < theme.breakpoints.values.lg;
-  const short = height < compactStripHeight + (layers ? 52 : 0) + bottomInset - 12 && width >= theme.breakpoints.values.sm;
+  const availableHeight = height - 12 - bottomInset - (layers ? 52 : 0);
+  const useHorizontalDisclosure = compact && width >= theme.breakpoints.values.sm && availableHeight < 176;
   const menuId = useId();
+  const navigationId = useId();
+  const [expanded, setExpanded] = useState(false);
+  const [wasCompact, setWasCompact] = useState(compact);
+  if (wasCompact !== compact) {
+    setWasCompact(compact);
+    setExpanded(false);
+  }
+  const compactToolsRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    if (!expanded) return;
+    const dismissOutside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !compactToolsRef.current?.contains(event.target)) {
+        if (compactToolsRef.current?.contains(document.activeElement)) {
+          triggerRef.current?.focus({ preventScroll: true });
+        }
+        setExpanded(false);
+      }
+    };
+    document.addEventListener('pointerdown', dismissOutside);
+    return () => document.removeEventListener('pointerdown', dismissOutside);
+  }, [expanded]);
   const [nextAction, setNextAction] = useState<(() => void) | null>(null);
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -108,10 +130,8 @@ export function GraphicalCanvasTools({
     icon: <ParkOutlinedIcon fontSize="small" />, active: individualPlants.active, opensPanel: true,
     action: individualPlants.add ?? individualPlants.toggle,
   });
-  const groups = (compact ? [rotation, pan, additional] : [additional]).filter(group => group.length > 0);
-  const overflowTools = groups.flat();
-  const hasMenu = overflowTools.length > 1;
-  const promoted = overflowTools.length === 1 ? overflowTools[0] : undefined;
+  const hasMenu = !compact && additional.length > 1;
+  const promoted = !compact && additional.length === 1 ? additional[0] : undefined;
   const [hadMenu, setHadMenu] = useState(hasMenu);
   if (hadMenu !== hasMenu) {
     setHadMenu(hasMenu);
@@ -120,7 +140,7 @@ export function GraphicalCanvasTools({
   useContextMenuOpenRegistration(hasMenu && menuOpen);
 
   const toolButton = (tool: Tool) => (
-    <CanvasToolButton key={tool.label} label={tool.label} icon={tool.icon} onClick={tool.action} disabled={tool.disabled} />
+    <CanvasToolButton key={tool === core[3] ? 'fullscreen' : tool.label} label={tool.label} icon={tool.icon} active={tool.active} onClick={tool.action} disabled={tool.disabled} />
   );
   const menuItem = (tool: Tool) => (
     <MenuItem key={tool.label} sx={{ minHeight: { xs: 44, sm: 44 }, whiteSpace: 'normal' }}
@@ -141,30 +161,66 @@ export function GraphicalCanvasTools({
       <Stack spacing={1} sx={{ position: 'absolute', top: 12, right: 12, zIndex: 2, alignItems: 'flex-end',
         maxHeight: `calc(100% - ${12 + bottomInset}px)` }}>
         {layers}
-        <Paper elevation={3} data-testid="graphical-canvas-tools" data-graphical-annotation-obstacle role="group" aria-label={t('graphical.canvasTools')}
-          sx={{ borderRadius: 3, overflow: 'auto', minHeight: 0, bgcolor: 'background.paper' }}>
-          <Box sx={{ display: 'grid', gridTemplateColumns: short ? 'repeat(2, 44px)' : '44px', justifyContent: 'center' }}>
-            {(hasMenu || promoted) && (
-              <CanvasToolButton ref={onTriggerChange} label={promoted?.label ?? title}
+        <Paper elevation={3} ref={compactToolsRef} data-testid="graphical-canvas-tools"
+          data-graphical-annotation-obstacle role="group" aria-label={t('graphical.canvasTools')}
+          data-graphical-navigation-open={compact && expanded ? '' : undefined}
+          onKeyDown={event => {
+            if (!compact || !expanded || event.key !== 'Escape') return;
+            event.preventDefault();
+            event.stopPropagation();
+            setExpanded(false);
+            triggerRef.current?.focus({ preventScroll: true });
+          }}
+          sx={{ borderRadius: 3, overflow: 'auto', minHeight: 0, bgcolor: 'background.paper',
+            maxHeight: compact ? Math.max(44, availableHeight) : undefined,
+            ...(useHorizontalDisclosure && { display: 'flex', flexDirection: 'row-reverse', alignItems: 'flex-start' }) }}>
+          <Box sx={compact
+            ? { display: 'flex', flexDirection: 'row-reverse', alignItems: 'flex-start' }
+            : { display: 'grid', gridTemplateColumns: 'repeat(2, 44px)', justifyContent: 'center' }}>
+            {(compact || hasMenu || promoted) && (
+              <CanvasToolButton ref={button => {
+                if (!button && triggerRef.current === document.activeElement) {
+                  queueMicrotask(() => {
+                    if (document.activeElement === document.body) zoomButtonRef.current?.focus({ preventScroll: true });
+                  });
+                }
+                triggerRef.current = button;
+                onTriggerChange(button);
+              }} label={promoted?.label ?? title}
                 icon={promoted?.icon ?? <MoreVertIcon fontSize="small" />} active={promoted?.active}
-                aria-haspopup={hasMenu ? 'menu' : undefined} aria-expanded={hasMenu ? menuOpen : undefined}
-                aria-controls={hasMenu && menuOpen ? menuId : undefined}
-                onClick={promoted?.action ?? (event => { setAnchor(event.currentTarget); setMenuOpen(true); })} />
+                aria-haspopup={hasMenu ? 'menu' : undefined}
+                aria-expanded={compact ? expanded : hasMenu ? menuOpen : undefined}
+                aria-controls={compact ? navigationId : hasMenu && menuOpen ? menuId : undefined}
+                onClick={compact ? () => setExpanded(!expanded)
+                  : promoted?.action ?? (event => { setAnchor(event.currentTarget); setMenuOpen(true); })} />
             )}
             {warnings}
           </Box>
-          {!compact && (
-            <Stack sx={{ alignItems: 'center' }}>
-              <Stack direction="row">{rotation.map(toolButton)}</Stack>
-              {toolButton(pan[0])}
-              <Stack direction="row">{pan.slice(1, 3).map(toolButton)}</Stack>
-              {toolButton(pan[3])}
-            </Stack>
+          {compact ? (
+            <Box id={navigationId} hidden={!expanded}>
+              {expanded && (
+                <Box sx={{ display: 'grid', justifyContent: 'end', ...(useHorizontalDisclosure
+                  ? { gridAutoFlow: 'column', gridAutoColumns: '44px' }
+                  : { gridTemplateColumns: 'repeat(3, 44px)' }) }}>
+                  {[...core, ...rotation, ...additional].map(toolButton)}
+                </Box>
+              )}
+            </Box>
+          ) : (
+            <>
+              <Stack sx={{ alignItems: 'center' }}>
+                <Stack direction="row">{rotation.map(toolButton)}</Stack>
+                {toolButton(pan[0])}
+                <Stack direction="row">{pan.slice(1, 3).map(toolButton)}</Stack>
+                {toolButton(pan[3])}
+              </Stack>
+              <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, 44px)', justifyContent: 'center' }}>
+                <CanvasToolButton ref={zoomButtonRef} label={core[0].label} icon={core[0].icon}
+                  onClick={core[0].action} disabled={core[0].disabled} />
+                {core.slice(1).map(toolButton)}
+              </Box>
+            </>
           )}
-          <Box sx={{ display: 'grid', gridTemplateColumns: short || !compact ? 'repeat(2, 44px)' : '44px', justifyContent: 'center' }}>
-            <CanvasToolButton ref={zoomButtonRef} label={core[0].label} icon={core[0].icon} onClick={core[0].action} disabled={core[0].disabled} />
-            {core.slice(1).map(toolButton)}
-          </Box>
         </Paper>
       </Stack>
       <Menu open={hasMenu && menuOpen} anchorEl={anchor} onClose={() => setMenuOpen(false)}
@@ -176,10 +232,7 @@ export function GraphicalCanvasTools({
             setNextAction(null);
             nextAction?.();
           } } }}>
-        {groups.flatMap((group, index) => [
-          ...(index ? [<Divider key={`group-${index}`} />] : []),
-          ...group.map(menuItem),
-        ])}
+        {additional.map(menuItem)}
       </Menu>
     </>
   );

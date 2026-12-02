@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { apiRequest, loginWithDeterministicProject } from './utils';
+import { activateCanvasTool, apiRequest, loginWithDeterministicProject } from './utils';
 
 // A parcel or bed is created in Graphic with exact dimensions, placed as a
 // measured rectangle before an explicit save, and saved with its position (#1635).
@@ -97,9 +97,7 @@ test('draws a parcel and a bed as measured rectangles, refined before saving', a
   expectNear(after.y, parcel.y);
 
   // After a quarter turn the length runs down the screen; two corner clicks draw a 3 × 1 m bed.
-  await page.getByTestId('graphical-canvas-tools').getByRole('button', { name: 'Weitere Grafikwerkzeuge' }).click();
-  await page.getByRole('menu', { name: 'Weitere Grafikwerkzeuge' })
-    .getByRole('menuitem', { name: 'Ansicht um 90° nach rechts drehen' }).click();
+  await activateCanvasTool(page, 'Ansicht um 90° nach rechts drehen');
   await page.locator(`[data-graphical-object-target="field:${existing.id}"]`).press('Shift+F10');
   await page.getByRole('menu', { name: 'Bestandsparzelle' }).getByRole('menuitem', { name: 'Beet zeichnen' }).click();
   const bedBanner = page.getByRole('region', { name: 'Beet in „Bestandsparzelle“ aufziehen' });

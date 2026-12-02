@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
-  apiRequest, canvasInteractionPoint, expectGraphicDisplayMode, individualPlantsPanel, loginWithDeterministicProject, selectGraphicDisplay,
+  activateCanvasTool, apiRequest, canvasInteractionPoint, expectGraphicDisplayMode, individualPlantsPanel, loginWithDeterministicProject, selectGraphicDisplay,
   toggleGraphicEdit,
 } from './utils';
 
@@ -208,7 +208,7 @@ test.describe('grouped planting layouts on a phone', () => {
     test.skip(browserName !== 'chromium', 'The touch drag uses Chromium CDP.');
     const { plans, region, readPlans, offset, getGeometry, toolbar } =
       await openPlacedLayoutGroup(page, request, 'graphic-group-layout-touch');
-    await page.getByRole('button', { name: 'Vollbild öffnen' }).tap();
+    await activateCanvasTool(page, 'Vollbild öffnen', 'touch');
     await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
     const initial = await readPlans();
     const first = await canvasInteractionPoint(page, region(plans[0].id));

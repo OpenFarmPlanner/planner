@@ -483,10 +483,10 @@ test('selects the deepest object, keeps the native blank-canvas menu and support
   await expect(page).toHaveURL(/fields-beds$/);
   await selectGraphicDisplay(page, 'Aufgaben');
   await activateCanvasTool(page, 'Ansicht um 90° nach rechts drehen');
-  await activateCanvasTool(page, 'Ansicht nach links verschieben');
+  await page.keyboard.press('ArrowLeft');
   const cameraBeforeDetails = await activeCamera(page);
   const parcelGeometry = (await canvasRects(page, `field-rect-${parcel.id}`))[0];
-  await card.getByRole('button', { name: 'Vollbild öffnen' }).click();
+  await activateCanvasTool(page, 'Vollbild öffnen');
   await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
   await locationTarget.press('Shift+F10');
   const fullscreenMenu = page.getByRole('menu', { name: 'Lernhof' });
@@ -604,7 +604,7 @@ async function selectLocation(page: Page, name: string) {
 test.describe('responsive canvas tools', () => {
   test.use({ hasTouch: true });
 
-  test('keeps core tools reachable and moves navigation to the menu only on a narrow canvas', async ({ page, request }, testInfo) => {
+  test('collapses compact navigation and keeps camera actions reachable', async ({ page, request }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 800 });
     await loginWithDeterministicProject(page, request, 'responsive-canvas-tools', { demoProject: true, loginAsAdmin: true });
     await page.goto('/app/fields-beds');
@@ -612,75 +612,72 @@ test.describe('responsive canvas tools', () => {
     await selectLocation(page, 'Hofgarten');
     const toolbar = page.getByTestId('graphical-canvas-tools');
     const trigger = toolbar.getByRole('button', { name: 'Weitere Grafikwerkzeuge' });
-    const menu = page.getByRole('menu', { name: 'Weitere Grafikwerkzeuge' });
     const individualPlants = toolbar.getByRole('button', { name: /^(Pflanzen|Pflanzen hinzufügen)$/ });
     const rotate = 'Ansicht um 90° nach rechts drehen';
     const directRotation = toolbar.getByRole('button', { name: rotate, exact: true });
+    const zoom = toolbar.getByRole('button', { name: 'Hineinzoomen', exact: true });
+    const zoomOut = toolbar.getByRole('button', { name: 'Herauszoomen', exact: true });
+    const pan = toolbar.getByRole('button', { name: /^Ansicht nach .+ verschieben$/ });
 
     for (const viewport of [
-      { width: 375, height: 800 }, { width: 768, height: 1024 },
-      { width: 1024, height: 768 }, { width: 800, height: 375 },
+      { width: 320, height: 800 }, { width: 375, height: 800 }, { width: 768, height: 900 },
+      { width: 1024, height: 900 }, { width: 800, height: 375 },
     ]) {
       await page.setViewportSize(viewport);
-      await expect(toolbar.getByRole('button')).toHaveCount(5);
-      await expect(directRotation).toHaveCount(0);
-      const buttons = await toolbar.getByRole('button').all();
-      for (const button of buttons) {
+      await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+      await expect(toolbar.getByRole('button')).toHaveCount(1);
+      await expect(graphicDisplayButton(page)).toBeVisible();
+      const position = await trigger.boundingBox();
+      await page.screenshot({ path: testInfo.outputPath(`canvas-collapsed-${viewport.width}.png`), animations: 'disabled' });
+      await trigger.tap();
+      await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+      expect(await trigger.boundingBox()).toEqual(position);
+      await expect(pan).toHaveCount(0);
+      await expect(directRotation).toBeVisible();
+      await expect(page.getByRole('menu')).toHaveCount(0);
+      for (const button of await toolbar.getByRole('button').all()) {
         const bounds = (await button.boundingBox())!;
         expect(bounds.width).toBeGreaterThanOrEqual(44);
         expect(bounds.height).toBeGreaterThanOrEqual(44);
+        expect(bounds.y + bounds.height).toBeLessThanOrEqual(viewport.height);
       }
       expect(await toolbar.evaluate(element => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(1);
-      if (viewport.height === 375) {
-        await trigger.tap();
-        await expect(menu).toBeVisible();
-        for (const item of await menu.getByRole('menuitem').all()) {
-          expect(await item.evaluate(element => element.offsetHeight)).toBeGreaterThanOrEqual(44);
-        }
-        await page.screenshot({ path: testInfo.outputPath('canvas-tools-landscape.png'), animations: 'disabled' });
-        await page.keyboard.press('Escape');
-        await expect(menu).toHaveCount(0);
-      }
+      await page.screenshot({ path: testInfo.outputPath(`canvas-expanded-${viewport.width}.png`), animations: 'disabled' });
+      await zoom.press('Escape');
+      await expect(trigger).toBeFocused();
+      await expect(zoom).toHaveCount(0);
     }
 
-    await page.setViewportSize({ width: 768, height: 1024 });
-    await expect.poll(async () => (await canvasRects(page, 'field-rect-'))[0]?.stage.height ?? 0).toBeGreaterThan(800);
+    await page.setViewportSize({ width: 375, height: 800 });
     await trigger.press('Enter');
-    await expect(menu.getByRole('menuitem', { name: rotate })).toBeVisible();
-    await expect(menu.getByRole('menuitem', { name: /Freiflächen/ })).toHaveCount(0);
+    await toolbar.getByRole('button', { name: 'Alles einpassen', exact: true }).tap();
     const initial = await activeCamera(page);
-    await page.keyboard.press('ArrowDown');
-    expect(await activeCamera(page)).toEqual(initial);
-    await page.keyboard.press('Escape');
-    await expect(trigger).toBeFocused();
-    const zoom = toolbar.getByRole('button', { name: 'Hineinzoomen', exact: true });
-    for (let step = 0; step < 7; step += 1) await zoom.tap();
-    const beforeHorizontal = await activeCamera(page);
-    await activateCanvasTool(page, 'Ansicht nach links verschieben', 'touch');
-    await expect.poll(async () => (await activeCamera(page)).x).toBeGreaterThan(beforeHorizontal.x);
-    const left = await activeCamera(page);
-    await activateCanvasTool(page, 'Ansicht nach rechts verschieben', 'touch');
-    await expect.poll(async () => (await activeCamera(page)).x).toBeLessThan(left.x);
-    const beforeVertical = await activeCamera(page);
-    await activateCanvasTool(page, 'Ansicht nach oben verschieben', 'touch');
-    await expect.poll(async () => (await activeCamera(page)).y).toBeGreaterThan(beforeVertical.y);
-    const up = await activeCamera(page);
-    await activateCanvasTool(page, 'Ansicht nach unten verschieben', 'touch');
-    await expect.poll(async () => (await activeCamera(page)).y).toBeLessThan(up.y);
+    await zoom.tap();
+    await expect.poll(async () => (await activeCamera(page)).scale).toBeGreaterThan(initial.scale);
+    await zoomOut.tap();
+    await expect.poll(async () => (await activeCamera(page)).scale).toBeCloseTo(initial.scale);
     const originalWidth = (await canvasRects(page, 'field-rect-'))[0].width;
-    await activateCanvasTool(page, rotate, 'touch');
+    await directRotation.tap();
     await expect.poll(async () => (await canvasRects(page, 'field-rect-'))[0].width).not.toBe(originalWidth);
-    await activateCanvasTool(page, 'Ansicht um 90° nach links drehen', 'touch');
+    await toolbar.getByRole('button', { name: 'Ansicht um 90° nach links drehen' }).tap();
     await expect.poll(async () => (await canvasRects(page, 'field-rect-'))[0].width).toBe(originalWidth);
+    await graphicDisplayButton(page).tap();
+    await page.keyboard.press('Escape');
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    await trigger.tap();
+    await trigger.tap();
+    await expect(zoom).toHaveCount(0);
 
     await trigger.press('Enter');
-    await expect(menu).toBeVisible();
     await page.setViewportSize({ width: 1600, height: 900 });
-    await expect(menu).toHaveCount(0);
-    // Without a promoted tool, focus falls back to zoom when the overflow trigger leaves.
     await expect(zoom).toBeFocused();
     await expect(directRotation).toBeVisible();
     await expect(trigger).toHaveCount(0);
+    await expect(pan).toHaveCount(4);
+    for (let step = 0; step < 7; step += 1) await zoom.tap();
+    const beforePan = await activeCamera(page);
+    await toolbar.getByRole('button', { name: 'Ansicht nach links verschieben' }).tap();
+    await expect.poll(async () => (await activeCamera(page)).x).toBeGreaterThan(beforePan.x);
     // On wide layouts the workspace toolbar offers the add action instead of the canvas tools (#1727).
     await expect(individualPlants).toHaveCount(0);
     const addPlants = page.getByRole('button', { name: 'Pflanzen hinzufügen', exact: true });
@@ -715,15 +712,16 @@ test.describe('responsive canvas tools', () => {
     await toolbar.getByRole('button', { name: 'Vollbild schließen' }).tap();
     await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(false);
 
-    await page.setViewportSize({ width: 1024, height: 768 });
-    await toolbar.getByRole('button', { name: 'Vollbild öffnen' }).tap();
+    await page.setViewportSize({ width: 800, height: 375 });
+    await activateCanvasTool(page, 'Vollbild öffnen', 'touch');
     await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
     await trigger.tap();
-    await expect(menu).toBeVisible();
-    expect(await menu.evaluate(element => document.fullscreenElement?.contains(element))).toBe(true);
-    await expect(menu.getByRole('menuitem', { name: /^(Pflanzen|Pflanzen hinzufügen)$/ })).toHaveCount(0);
-    await expect(menu.getByRole('menuitem', { name: 'Aufgaben im Beet' })).toHaveCount(0);
-    await page.keyboard.press('Escape');
+    await expect(directRotation).toBeVisible();
+    expect(await toolbar.evaluate(element => document.fullscreenElement?.contains(element))).toBe(true);
+    await expect(individualPlants).toHaveCount(0);
+    await expect(pan).toHaveCount(0);
+    await page.screenshot({ path: testInfo.outputPath('canvas-expanded-fullscreen.png'), animations: 'disabled' });
+    await trigger.press('Escape');
     const display = graphicDisplayButton(page);
     expect(await display.evaluate(element => document.fullscreenElement?.contains(element))).toBe(true);
     const tasks = await openGraphicLegend(page);
@@ -735,7 +733,7 @@ test.describe('responsive canvas tools', () => {
     await page.keyboard.press('Escape');
     await expect(tasks).toHaveCount(0);
     await expect(graphicLegendButton(page)).toBeFocused();
-    await toolbar.getByRole('button', { name: 'Vollbild schließen' }).tap();
+    await activateCanvasTool(page, 'Vollbild schließen', 'touch');
     await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(false);
     const layoutBefore = (await canvasRects(page, 'field-rect-')).map(rect => [rect.id, rect.x, rect.y]);
     await toggleGraphicEdit(page, 'touch');
@@ -1507,7 +1505,7 @@ test('draws a sized location boundary and flags plots that cross it', async ({ p
     { width: 768, height: 900 }, { width: 375, height: 800 }, { width: 800, height: 375 },
   ]) {
     await page.setViewportSize(viewport);
-    await page.getByRole('button', { name: 'Alles einpassen', exact: true }).click();
+    await activateCanvasTool(page, 'Alles einpassen');
     const card = page.getByRole('region', { name: 'Standort: Grenzhof', exact: true });
     await card.scrollIntoViewIfNeeded();
     await expect(hint).toBeVisible();
@@ -1585,7 +1583,7 @@ test('keeps a dragged plot inside the location boundary at any zoom and viewport
     await waitForParcelDragTarget(page, field.id);
     for (const zoomClicks of [0, 2]) {
       for (let i = 0; i < zoomClicks; i += 1) {
-        await page.getByRole('button', { name: 'Herauszoomen', exact: true }).first().click();
+        await activateCanvasTool(page, 'Herauszoomen');
       }
       const site = (await boundaryRect()).bounds;
       for (const [fx, fy] of [[1, 1], [-1, -1], [1, -1]] as const) {

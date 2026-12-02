@@ -26,6 +26,52 @@ describe('GraphicalCanvasTools', () => {
     expect(onZoom).toHaveBeenCalledWith(1);
   });
 
+  it('discloses compact camera tools without pan and returns focus on Escape', () => {
+    const onZoom = vi.fn();
+    const onFit = vi.fn();
+    const onFullscreen = vi.fn();
+    const onRotate = vi.fn();
+    const onPan = vi.fn();
+    const { rerender } = render(<GraphicalCanvasTools width={320} height={240} fullscreen={false}
+      {...{ onZoom, onFit, onFullscreen, onRotate, onPan }} atZoomLimit={{ in: false, out: true }}
+      onTriggerChange={vi.fn()} warnings={null} layers={<button>Ebenen</button>} />);
+    const trigger = screen.getByRole('button', { name: labels.more, expanded: false });
+    expect(screen.getAllByRole('button')).toEqual([screen.getByRole('button', { name: 'Ebenen' }), trigger]);
+    fireEvent.click(trigger);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getAllByRole('button')).toHaveLength(8);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Ansicht nach .+ verschieben$/ })).not.toBeInTheDocument();
+
+    const press = (name: string) => fireEvent.click(screen.getByRole('button', { name, exact: true }));
+    press(labels.zoom);
+    press('Herauszoomen');
+    press('Alles einpassen');
+    press('Vollbild öffnen');
+    press('Ansicht um 90° nach links drehen');
+    press(labels.rotation);
+    expect(onZoom.mock.calls).toEqual([[1]]);
+    expect(onFit).toHaveBeenCalledOnce();
+    expect(onFullscreen).toHaveBeenCalledOnce();
+    expect(onRotate.mock.calls).toEqual([[-1], [1]]);
+    expect(onPan).not.toHaveBeenCalled();
+
+    const rotate = screen.getByRole('button', { name: labels.rotation });
+    rotate.focus();
+    fireEvent.keyDown(rotate, { key: 'Escape' });
+    expect(trigger).toHaveFocus();
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(trigger);
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Ebenen' }));
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+    rerender(<GraphicalCanvasTools width={1500} height={900} fullscreen
+      {...{ onZoom, onFit, onFullscreen, onRotate, onPan }} onTriggerChange={vi.fn()} warnings={null} />);
+    expect(screen.getAllByRole('button', { name: /^Ansicht nach .+ verschieben$/ })).toHaveLength(4);
+    press('Ansicht nach links verschieben');
+    expect(onPan).toHaveBeenCalledWith('left');
+  });
+
   it('promotes the only eligible action and retains the trigger node as actions regroup', () => {
     const toggle = vi.fn();
     const onTriggerChange = vi.fn();

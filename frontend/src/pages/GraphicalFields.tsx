@@ -3125,7 +3125,9 @@ export default function GraphicalFields({
   useEffect(() => {
     if (boxToolLocation === null && !selectionBox) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || isTypingInEditableElement(event.target as Element | null)) return;
+      const target = event.target as Element | null;
+      if (event.key !== 'Escape' || isTypingInEditableElement(target)
+        || target?.closest('[data-graphical-navigation-open]')) return;
       event.preventDefault();
       event.stopPropagation();
       setSelectionBox(null);
@@ -3475,7 +3477,8 @@ export default function GraphicalFields({
       if (individualPlants.editor.placing) plantPlacementSnap.current?.preview(false);
     };
     const captureEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") handleKeyDown(event);
+      if (event.key === "Escape" && !(event.target instanceof Element
+        && event.target.closest('[data-graphical-navigation-open]'))) handleKeyDown(event);
     };
     window.addEventListener("keydown", captureEscape, true);
     window.addEventListener("keydown", handleKeyDown);

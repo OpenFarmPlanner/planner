@@ -548,8 +548,7 @@ test('selects beds or whole parcels with a selection box in Edit graphic', async
   page.on('request', item => { if (item.url().includes('/layouts/') && item.method() !== 'GET') writes.push(item.method()); });
 
   // The tool box picks the two fully contained beds and writes nothing.
-  await page.getByRole('button', { name: 'Weitere Grafikwerkzeuge' }).click();
-  await page.getByRole('menuitem', { name: 'Mit Rahmen auswählen' }).click();
+  await activateCanvasTool(page, 'Mit Rahmen auswählen');
   await drag({ x: left, y: rects[0].y - 8 }, { x: right, y: (rects[1].y + rects[1].height + rects[2].y) / 2 });
   const bedToolbar = page.getByRole('region', { name: 'Beete verschieben' });
   await expect(bedToolbar).toContainText('2 Beete verschieben');
@@ -657,7 +656,7 @@ test.describe('moving several areas on touch', () => {
     }
     await openGraphic(page, location.id);
     await toggleGraphicEdit(page, 'touch');
-    await page.getByRole('button', { name: 'Vollbild öffnen' }).tap();
+    await activateCanvasTool(page, 'Vollbild öffnen', 'touch');
     await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
     const tap = async (id: number) => {
       const point = await canvasInteractionPoint(page, `bed-rect-${id}`);
