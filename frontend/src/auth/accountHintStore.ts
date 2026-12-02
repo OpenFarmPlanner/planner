@@ -1,4 +1,5 @@
 import { readAccountHints, writeAccountHint } from './accountHintApi';
+import { AuthApiError } from './authApi';
 import type { AccountHintEvent, AccountHintsState } from './types';
 
 export const TABLE_EDIT_HINT_MAX_SHOWN = 3;
@@ -97,8 +98,24 @@ export function createAccountHintStore(account: number, transport = api) {
   };
   const retry = () => Promise.all([...pending].map(([key, entry]) => save(key, entry))).then(() => undefined);
   const reset = async (): Promise<void> => {
-    if (!confirmed) return;
-    accept(await transport.write(account, confirmed.generation, { event: 'reset' }));
+    const submit = async () => {
+      if (confirmed) accept(await transport.write(account, confirmed.generation, { event: 'reset' }));
+    };
+    const staleReset = (error: unknown) => error instanceof AuthApiError && error.code === 'hint_reset_stale';
+    try {
+      await submit();
+    } catch (error) {
+      if (!staleReset(error)) throw error;
+      // This read must start after the conflict. An older focus refresh could
+      // still be holding the generation the server just rejected.
+      accept(await transport.read(account));
+      try {
+        await submit();
+      } catch (failure) {
+        if (!staleReset(failure)) throw failure;
+        throw new Error('The hint reset conflicted again.', { cause: failure });
+      }
+    }
   };
   return {
     account, accept, record, refresh, retry, reset,

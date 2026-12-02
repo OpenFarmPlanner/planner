@@ -72,7 +72,7 @@ class AccountHintsTest(APITestCase):
             'generation': 1, 'retired': [], 'table_edit': {'done': False, 'shown_count': 0},
             'task_drag_done': False,
         })
-        self.assertEqual(self.event('reset').data, reset.data)
+        self.assertEqual(self.event('reset').status_code, 409)
         self.assertEqual(self.event('used', TABLE_TOUCH).data, reset.data)
         self.assertEqual(self.event('used', 'task-drag').data, reset.data)
         self.assertEqual(
@@ -85,7 +85,11 @@ class AccountHintsTest(APITestCase):
         self.assertEqual((row.ui_language, row.default_project), ('fr', project))
         saved = self.event('used', 'task-drag', generation=1)
         self.assertTrue(saved.data['task_drag_done'])
-        self.assertEqual(self.event('reset').data, saved.data)
+        self.assertEqual(self.event('reset').status_code, 409)
+        self.assertTrue(UserProjectSettings.objects.get(user=self.user).task_drag_hint_done)
+        retried = self.event('reset', generation=1)
+        self.assertEqual(retried.data['generation'], 2)
+        self.assertFalse(retried.data['task_drag_done'])
 
     def test_rejects_invalid_events_and_requires_authentication_and_csrf(self):
         for event, hint, fields in (

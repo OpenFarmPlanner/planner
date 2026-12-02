@@ -2,7 +2,7 @@
 
 from django.db import transaction
 from rest_framework import serializers
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import APIException, PermissionDenied
 
 from .models import UserProjectSettings
 from .table_edit_hint import apply_table_edit_hint_event, serialize_table_edit_hint
@@ -18,6 +18,14 @@ DISMISSIBLE_HINTS = (
 TABLE_EDIT = 'table-edit'
 TASK_DRAG = 'task-drag'
 HINTS = (*DISMISSIBLE_HINTS, TABLE_EDIT, TASK_DRAG)
+
+
+class AccountHintResetConflict(APIException):
+    status_code = 409
+    default_detail = {
+        'code': 'hint_reset_stale',
+        'detail': 'The account hints changed before this reset.',
+    }
 
 
 class AccountHintScopeSerializer(serializers.Serializer):
@@ -77,11 +85,13 @@ def _reset(row):
 def record_account_hint_event(user, data):
     require_hint_account(user, data)
     row = locked_hint_settings(user)
-    # A delayed write or repeated reset receives the new state without
-    # overriding the decision made on another device.
-    if row.hint_generation != data['generation']:
-        return serialize_account_hints(row)
     event, hint = data['event'], data.get('hint')
+    # Delayed events receive the new state. A reset needs a distinct response
+    # so the client reports success only when its explicit reset was applied.
+    if row.hint_generation != data['generation']:
+        if event == 'reset':
+            raise AccountHintResetConflict()
+        return serialize_account_hints(row)
     if event == 'reset':
         _reset(row)
     elif hint == TABLE_EDIT:

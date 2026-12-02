@@ -90,6 +90,29 @@ test('shares the mouse lesson between tables and browsers without moving an open
     await expect.poll(async () => (await readState(newDevice)).retired).toEqual(['table-context-menu-mouse']);
     await newDevice.goto('/app/anbauplaene');
     await expect(newDevice.getByText(mouseHint)).toBeHidden();
+
+    // Another device resets and learns a gesture while this reset is in transit.
+    await newDevice.goto(settingsPath);
+    const { generation } = await readState(newDevice);
+    const account = await currentAccount(newDevice);
+    const statuses: number[] = [];
+    newDevice.on('response', response => {
+      if (response.url().endsWith(hintsPath) && response.request().method() === 'POST'
+        && response.request().postDataJSON().event === 'reset') statuses.push(response.status());
+    });
+    await newDevice.route('**/api/auth/account/hints/', async route => {
+      const changed = await apiRequest<AccountHintsState>(page, 'POST', hintsPath, {
+        account, generation, event: 'reset',
+      });
+      await apiRequest(page, 'POST', hintsPath, {
+        account, generation: changed.generation, event: 'used', hint: 'table-context-menu-mouse',
+      });
+      await route.continue();
+    }, { times: 1 });
+    await newDevice.getByRole('button', { name: 'Hinweise erneut anzeigen' }).click();
+    await expect(newDevice.getByText('Die Hinweise wurden zurückgesetzt.')).toBeVisible();
+    expect(statuses).toEqual([409, 200]);
+    expect(await readState(newDevice)).toMatchObject({ generation: generation + 2, retired: [] });
   } finally {
     await second.close();
   }

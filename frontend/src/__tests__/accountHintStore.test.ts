@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createAccountHintStore } from '../auth/accountHintStore';
+import { AuthApiError } from '../auth/authApi';
 import type { AccountHintsState } from '../auth/types';
 import { emptyHints } from './helpers/accountHints';
 
@@ -37,5 +38,18 @@ describe('account hint persistence', () => {
     store.accept(initial);
     expect(write.mock.calls).toEqual([[8, 0, tableMouse], [8, 0, { event: 'reset' }]]);
     expect(store.getSnapshot()).toEqual(emptyHints(1));
+  });
+
+  it('refreshes and reapplies an explicit reset when another device reset first', async () => {
+    const changed = { ...emptyHints(1), retired: [tableMouse.hint] };
+    const conflict = new AuthApiError('The account changed.', { status: 409, code: 'hint_reset_stale' });
+    const write = vi.fn().mockRejectedValueOnce(conflict).mockResolvedValueOnce(emptyHints(2));
+    const read = vi.fn(async () => changed);
+    const store = createAccountHintStore(8, { read, write });
+    store.accept(emptyHints());
+    await store.reset();
+    expect(read).toHaveBeenCalledWith(8);
+    expect(write.mock.calls).toEqual([[8, 0, { event: 'reset' }], [8, 1, { event: 'reset' }]]);
+    expect(store.getSnapshot()).toEqual(emptyHints(2));
   });
 });
