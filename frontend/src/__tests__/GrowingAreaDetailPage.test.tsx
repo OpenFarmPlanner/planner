@@ -302,7 +302,7 @@ describe('GrowingAreaDetailPage', () => {
     }
   });
 
-  it('keeps the detail visible after removal from a season', async () => {
+  it('keeps a read-only unavailable state on the same detail after seasonal removal', async () => {
     const unregister = registerAreaRemovalHandler(async () => ({
       kind: 'bed', name: 'Tomate 1', count: 1, season_label: '2026', batch_id: 45,
       targets: [{ id: 100, name: 'Tomate 1', outcome: 'retire' }],
@@ -315,7 +315,8 @@ describe('GrowingAreaDetailPage', () => {
       ]).data);
       await userEvent.click(remove);
       await waitFor(() => expect(remove).not.toBeInTheDocument());
-      expect(screen.getByTestId('growing-area-detail')).toBeVisible();
+      expect(screen.getByText('Nicht mehr verfügbar')).toBeVisible();
+      expect(screen.queryByRole('button', { name: 'Bearbeiten' })).not.toBeInTheDocument();
     } finally {
       unregister();
     }

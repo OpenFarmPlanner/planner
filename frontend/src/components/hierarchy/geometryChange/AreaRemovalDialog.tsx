@@ -238,6 +238,8 @@ export function AreaRemovalDialog({ request, onDone, container, canUndoRemoval =
   const needsLaterSeason = !preview?.suggested_season && hasDependencies;
   return (
     <ConfirmationDialog open title={title} container={container} maxWidth="sm" fullWidth disableBackdropClose
+      titleSx={{ '@media (max-height: 480px)': { py: 1 } }}
+      contentSx={{ '@media (max-height: 480px)': { pb: 1 } }}
       messageTypographyProps={{ component: 'div' }}
       message={<Stack spacing={1}>
         {busy && <Stack role="status" direction="row" spacing={1} sx={{ alignItems: 'center' }}>
