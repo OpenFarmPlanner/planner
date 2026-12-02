@@ -8,6 +8,7 @@ import { ActualPlanDateField } from './PlantingPlanExecutionDates';
 
 interface PlannedHarvestDatesProps {
   plan: PlantingPlan & { id: number };
+  sourceSeasonId?: number;
   onSaved: (plan: PlantingPlan) => void;
   onDirtyChange: (dirty: boolean) => void;
 }
@@ -17,7 +18,7 @@ interface DraftDates {
   end: string;
 }
 
-export function PlannedHarvestDates({ plan, onSaved, onDirtyChange }: PlannedHarvestDatesProps) {
+export function PlannedHarvestDates({ plan, sourceSeasonId, onSaved, onDirtyChange }: PlannedHarvestDatesProps) {
   const { t } = useTranslation(['plantingPlans', 'common', 'fields']);
   const [draft, setDraft] = useState<DraftDates | null>(null);
   const [saving, setSaving] = useState(false);
@@ -58,7 +59,7 @@ export function PlannedHarvestDates({ plan, onSaved, onDirtyChange }: PlannedHar
       const { data } = await plantingPlanAPI.patch(plan.id, {
         ...(draft.start !== initial.start && { planned_harvest_start_date: draft.start || null }),
         ...(draft.end !== initial.end && { planned_harvest_end_date: draft.end || null }),
-      });
+      }, sourceSeasonId);
       onSaved(data);
       close();
     } catch (error) {

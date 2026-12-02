@@ -13,7 +13,7 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Literal, TypedDict
 from uuid import UUID
 
 from django.core import serializers, signing
@@ -69,6 +69,12 @@ OUTCOME_DELETE = 'delete'
 OUTCOME_RETIRE = 'retire'
 
 
+class DependencyPage(TypedDict):
+    area: int
+    kind: Literal['plans', 'tasks']
+    offset: int
+
+
 @dataclass
 class RemovalItem:
     """One target and what removing it means."""
@@ -81,7 +87,7 @@ class RemovalItem:
     conflicts: list[dict[str, Any]] = field(default_factory=list)
     fingerprint: str = ''
 
-    def as_dict(self) -> dict[str, Any]:
+    def as_dict(self, plan_offset: int = 0) -> dict[str, Any]:
         """Serialize the target for the API."""
         return {
             'id': self.area.pk,
@@ -93,7 +99,7 @@ class RemovalItem:
                 self.retirement.suggested_season if self.retirement else None,
             ),
             'affected_plans': affected_plan_summary(
-                self.retirement.plans if self.retirement else [],
+                self.retirement.plans if self.retirement else [], offset=plan_offset,
             ),
             'conflicts': self.conflicts,
         }
@@ -136,7 +142,7 @@ def _tagged(conflicts: list[dict[str, Any]], area: Model) -> list[dict[str, Any]
 
 def _item(
     project: Project, kind: AreaKind, area: Model, season: Season | None, *, lock: bool,
-    suggest: bool,
+    suggest: bool, task_offset: int = 0,
 ) -> RemovalItem:
     if not area_removal_preserves_records(project, kind, area.pk):
         fields, beds = _subtree(project, kind, area.pk)
@@ -153,6 +159,7 @@ def _item(
     request = GeometryChangeRequest(
         kind=kind, area_id=area.pk, action=ACTION_RETIREMENT, season=season,
         facts=proposed_base(project, kind, area.pk, None, season),
+        task_dependency_offset=task_offset,
     )
     preview = _build_preview(project, request, lock=lock)
     if suggest:
@@ -182,10 +189,16 @@ def _load_targets(project: Project, kind: str, ids: list[int], *, lock: bool) ->
 
 def _build(
     project: Project, kind: AreaKind, ids: list[int], season: Season | None, *, lock: bool,
-    suggest: bool = False,
+    suggest: bool = False, dependency_page: DependencyPage | None = None,
 ) -> tuple[list[RemovalItem], list[dict[str, Any]]]:
     areas = _load_targets(project, kind, ids, lock=lock)
-    items = [_item(project, kind, area, season, lock=lock, suggest=suggest) for area in areas]
+    items = [
+        _item(
+            project, kind, area, season, lock=lock, suggest=suggest,
+            task_offset=_dependency_offset(dependency_page, area.pk, 'tasks'),
+        )
+        for area in areas
+    ]
     conflicts = [conflict for item in items for conflict in item.conflicts]
     if kind == 'location' and not keeps_location(project, ids) and not any(
         conflict['code'] == 'area_last_location' for conflict in conflicts
@@ -193,6 +206,12 @@ def _build(
         # The project keeps at least one location; one would be recreated anyway.
         conflicts.append({'code': 'area_last_location'})
     return items, conflicts
+
+
+def _dependency_offset(
+    page: DependencyPage | None, area_id: int, kind: Literal['plans', 'tasks'],
+) -> int:
+    return page['offset'] if page and page['area'] == area_id and page['kind'] == kind else 0
 
 
 def _token_payload(
@@ -208,9 +227,12 @@ def _token_payload(
 
 def preview_area_removal(
     project: Project, kind: AreaKind, ids: list[int], season: Season | None, *, user_id: int,
+    dependency_page: DependencyPage | None = None,
 ) -> dict[str, Any]:
     """Dry run: what removing the areas would do, and a token to confirm exactly that."""
-    items, conflicts = _build(project, kind, ids, season, lock=False, suggest=True)
+    items, conflicts = _build(
+        project, kind, ids, season, lock=False, suggest=True, dependency_page=dependency_page,
+    )
     suggested = _common_suggestion(project, kind, ids, items, conflicts)
     token = signing.dumps(
         _token_payload(project, kind, items, season, user_id), salt=TOKEN_SALT, compress=True,
@@ -219,7 +241,8 @@ def preview_area_removal(
         'kind': kind,
         'season': season.pk if season else None,
         'season_label': season.label if season else '',
-        'targets': [item.as_dict() for item in items],
+        'targets': [item.as_dict(_dependency_offset(dependency_page, item.area.pk, 'plans'))
+                    for item in items],
         'conflicts': conflicts,
         'can_confirm': not conflicts,
         'suggested_season': _season_summary(suggested),

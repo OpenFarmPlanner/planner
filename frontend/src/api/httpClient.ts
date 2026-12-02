@@ -128,7 +128,7 @@ httpClient.interceptors.request.use((config) => {
     // Namespaced per project (see `activeSeasonStorage.ts`) so switching
     // projects never leaks a stale season id from a previous project.
     const activeSeasonId = window.localStorage.getItem(`activeSeasonId:${activeProjectId}`);
-    if (activeSeasonId) {
+    if (activeSeasonId && !config.headers.has('X-Season-Id')) {
       config.headers['X-Season-Id'] = activeSeasonId;
     }
   }

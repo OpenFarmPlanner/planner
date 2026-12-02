@@ -74,6 +74,13 @@ Delivery of [#1634](https://github.com/OpenFarmPlanner/planner/issues/1634) foll
   passes the same checks. The user chooses it explicitly without changing the
   page's season. Checked Undo removes the retirement records and reactivates the
   original setup rows together.
+- **Reviewing removal dependencies.** Plan and task links use the exact
+  records in the preview. A link opens in a new tab. An authorized plan opens
+  in its source season and a task opens in the existing task editor. The
+  original dialog keeps the selected areas and effective season. Returning to
+  the dialog or choosing **Check again** gets a new preview. The grower must
+  still confirm a permitted removal. Additional entries are available on
+  demand from the same preview.
 - **Deletion.** Unused areas without recorded physical changes can be deleted. Direct removal of a protected area answers `409 area_in_use` and opens the same checked dialog as a removal in Graphic. The project keeps at least one location. Planting plans `RESTRICT` their bed, parcel and site (migration `0177_protect_used_growing_areas`). Deleting a whole project still cascades. In historical reconstruction, an older area deletion still removes its plans and a restore that removes a later parent replaces the plans beneath it from the target state.
 - **Availability.** A plan's new or changed bed, parcel, site, date or season must be available on its planting date, or the season start for undated plans. Active and previously unmeasured areas are assignable when their ancestors are also assignable. Unavailable areas stay out of the selected season's bed picker. The List shows *No longer available* or *Not set up yet*, on the phone in the secondary line. List, detail and Graphic label present measurements as a reference when measurements for the chosen season are unknown.
 - **Season copy and parcel rotation.**
@@ -105,6 +112,24 @@ where a position is still missing. [#1636](https://github.com/OpenFarmPlanner/pl
 | Delete immediately | unused areas without protected records | Ordinary delete removes the setup record. |
 | Remove in Graphic | one or several of one kind | `/api/growing-area-removal/` checks the whole set and writes one batch. Unused areas can be deleted together with their subtree. Protected areas are removed from the season. A blocked set can name a common `suggested_season`. |
 | Undo | geometry change, retirement or removal | Checked inverse from version history, once per operation. A removal restores deleted rows with their IDs, layouts and dated geometry. Graphic resizes also restore their layout origin and return a checked redo receipt. |
+
+### Local removal dependency acceptance
+
+Preview the private fixture from `backend/` against the exact local database.
+Check the printed target before repeating with `--apply`.
+
+```bash
+DJANGO_ENV=development OFP_LOCAL_TEST_DATA=1 pdm run python manage.py \
+  seed_removal_dependencies_acceptance --username LOCAL_ACCOUNT \
+  --database-name EXACT_LOCAL_DATABASE
+```
+
+Open **Entfernungsabhängigkeiten testen** in the current season. In List or
+Graphic, remove **Beet mit erfasster Arbeit** and open its plan and completed
+task. On returning, check that removal stays blocked. Open **Beet mit späterer
+Planung**, follow either Salat plan into the next season and use the plan
+header's action menu. Cancel once, then delete only that plan. Back in the
+original dialog, recheck and verify that the other plan still blocks removal.
 
 **Remaining blockers.** These stay unavailable:
 

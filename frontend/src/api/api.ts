@@ -123,9 +123,14 @@ import type {
   BedSuggestionsResponse,
 } from './types';
 
+const seasonRequestConfig = (season?: number | null) => (
+  season === undefined ? undefined : { headers: { 'X-Season-Id': season } }
+);
+
 export async function fetchAllPaginated<T>(
   initialPath: string,
   signal?: AbortSignal,
+  sourceSeason?: number | null,
 ): Promise<PaginatedResponse<T>> {
   const results: T[] = [];
   const [basePath] = initialPath.split('?');
@@ -134,8 +139,8 @@ export async function fetchAllPaginated<T>(
   let count = 0;
 
   while (nextPath) {
-    const response: { data: PaginatedResponse<T> } = signal
-      ? await http.get<PaginatedResponse<T>>(nextPath, { signal })
+    const response: { data: PaginatedResponse<T> } = signal || sourceSeason !== undefined
+      ? await http.get<PaginatedResponse<T>>(nextPath, { signal, ...seasonRequestConfig(sourceSeason) })
       : await http.get<PaginatedResponse<T>>(nextPath);
     results.push(...response.data.results);
     count = response.data.count;
@@ -494,7 +499,7 @@ export const cropCompanionAPI = {
 
 export const bedAPI = {
   list: () => http.get<PaginatedResponse<Bed>>('/beds/'),
-  listAll: () => fetchAllPaginated<Bed>('/beds/'),
+  listAll: (sourceSeason?: number | null) => fetchAllPaginated<Bed>('/beds/', undefined, sourceSeason),
   get: (id: number) => http.get<Bed>(`/beds/${id}/`),
   create: (data: Bed) => http.post<Bed>('/beds/', withActiveProject(data)),
   /** Creates a whole series of beds in one field atomically (all or none). */
@@ -531,8 +536,13 @@ export const growingAreaGeometryAPI = {
 
 /** Checked removal of one or several growing areas of one kind (#1637). */
 export const growingAreaRemovalAPI = {
-  preview: (data: { kind: GrowingAreaKind; ids: number[]; season?: number | null }) =>
-    http.post<AreaRemovalPreview>('/growing-area-removal/preview/', data),
+  preview: (data: {
+    kind: GrowingAreaKind;
+    ids: number[];
+    season?: number | null;
+    dependency_page?: import('./types').AreaRemovalDependencyPage;
+  }, signal?: AbortSignal) =>
+    http.post<AreaRemovalPreview>('/growing-area-removal/preview/', data, { signal }),
   confirm: (token: string, requestId: string) =>
     http.post<AreaRemovalReceipt>('/growing-area-removal/confirm/', { token, request_id: requestId }),
 };
@@ -570,7 +580,8 @@ interface CalendarHarvestPage {
 
 export const plantingPlanAPI = {
   list: () => http.get<PaginatedResponse<PlantingPlan>>('/planting-plans/'),
-  listAll: (signal?: AbortSignal) => fetchAllPaginated<PlantingPlan>('/planting-plans/', signal),
+  listAll: (signal?: AbortSignal, sourceSeason?: number | null) =>
+    fetchAllPaginated<PlantingPlan>('/planting-plans/', signal, sourceSeason),
   listForArea: (type: 'bed' | 'field' | 'location', id: number, signal?: AbortSignal) =>
     fetchAllPaginated<PlantingPlan>(`/planting-plans/?${type}=${id}`, signal),
   listIndividualAtLocation: (id: number, signal?: AbortSignal) =>
@@ -627,7 +638,9 @@ export const plantingPlanAPI = {
       layout, expected_updated_at, confirmed_allocation, confirmation_token, ...spacing,
     }),
   update: (id: number, data: PlantingPlan) => http.put<PlantingPlan>(`/planting-plans/${id}/`, withActiveProject(data)),
-  patch: (id: number, data: Partial<PlantingPlan>) => http.patch<PlantingPlan>(`/planting-plans/${id}/`, withActiveProject(data)),
+  patch: (id: number, data: Partial<PlantingPlan>, sourceSeason?: number) => http.patch<PlantingPlan>(
+    `/planting-plans/${id}/`, withActiveProject(data), seasonRequestConfig(sourceSeason),
+  ),
   saveHarvestActualDates: (id: number, recordSeasonId: number, data: HarvestActualDateUpdate) =>
     http.patch<HarvestActualDateResult>(`/planting-plans/${id}/harvest-actual-dates/`, data, {
       params: { record_season: recordSeasonId },
@@ -656,11 +669,14 @@ export const plantingPlanAPI = {
     }
     return windowsByPlan;
   },
-  setHarvestWindow: (id: number, year: number, period: SeasonalHarvestPeriod) =>
-    http.put<HarvestWindowUpdate>(`/planting-plans/${id}/harvest-window/${String(year).padStart(4, '0')}/`, period),
-  resetHarvestWindow: (id: number, year: number) =>
-    http.delete<HarvestWindowUpdate>(`/planting-plans/${id}/harvest-window/${String(year).padStart(4, '0')}/`),
-  delete: (id: number) => http.delete(`/planting-plans/${id}/`),
+  setHarvestWindow: (id: number, year: number, period: SeasonalHarvestPeriod, sourceSeason?: number) =>
+    http.put<HarvestWindowUpdate>(`/planting-plans/${id}/harvest-window/${String(year).padStart(4, '0')}/`,
+      period, seasonRequestConfig(sourceSeason)),
+  resetHarvestWindow: (id: number, year: number, sourceSeason?: number) =>
+    http.delete<HarvestWindowUpdate>(`/planting-plans/${id}/harvest-window/${String(year).padStart(4, '0')}/`,
+      seasonRequestConfig(sourceSeason)),
+  delete: (id: number, sourceSeason?: number) =>
+    http.delete(`/planting-plans/${id}/`, seasonRequestConfig(sourceSeason)),
   remainingArea: (params: {
     bed_id: number;
     start_date: string;
@@ -671,8 +687,8 @@ export const plantingPlanAPI = {
     cultivation_type?: PlantingPlan['cultivation_type'];
     exclude_plan_id?: number;
     area_sqm?: number;
-  }) =>
-    http.get<RemainingAreaResponse>('/planting-plans/remaining-area/', { params }),
+  }, sourceSeason?: number) =>
+    http.get<RemainingAreaResponse>('/planting-plans/remaining-area/', { params, ...seasonRequestConfig(sourceSeason) }),
   rotationCheck: (params: RotationQueryParams & { bed_id: number }) =>
     http.get<RotationCheckResponse>('/planting-plans/rotation-check/', { params }),
   siteSuitabilityCheck: (params: { crop_id: number; bed_id: number }) =>
@@ -844,7 +860,7 @@ export const yieldCalendarAPI = {
 
 export const fieldAPI = {
   list: () => http.get<PaginatedResponse<Field>>('/fields/'),
-  listAll: () => fetchAllPaginated<Field>('/fields/'),
+  listAll: (sourceSeason?: number | null) => fetchAllPaginated<Field>('/fields/', undefined, sourceSeason),
   get: (id: number) => http.get<Field>(`/fields/${id}/`),
   create: (data: Field) => http.post<Field>('/fields/', withActiveProject(data)),
   update: (id: number, data: Field, options?: { graphicPositionEdit: boolean }) =>
@@ -1103,15 +1119,18 @@ export default {
 
 export const taskAPI = {
   listAll: (signal?: AbortSignal) => fetchAllPaginated<Task>('/tasks/', signal),
+  get: (id: number, sourceSeason: number | null, signal?: AbortSignal) =>
+    http.get<Task>(`/tasks/${id}/`, { ...seasonRequestConfig(sourceSeason), signal }),
   listForPlan: (planId: number, signal?: AbortSignal, recordSeasonId?: number) => fetchAllPaginated<Task>(
     `/tasks/?planting_plan=${planId}&across_seasons=true${recordSeasonId === undefined ? '' : `&record_season=${recordSeasonId}`}`,
     signal,
   ),
   create: (data: TaskWritePayload) => http.post<Task>('/tasks/', data),
-  update: (id: number, data: TaskWritePayload, recordSeasonId?: number) => http.patch<Task>(
+  update: (id: number, data: TaskWritePayload, recordSeasonId?: number, sourceSeason?: number | null) => http.patch<Task>(
     `/tasks/${id}/${recordSeasonId === undefined ? '' : `?record_season=${recordSeasonId}`}`, data,
+    seasonRequestConfig(sourceSeason),
   ),
-  delete: (id: number) => http.delete(`/tasks/${id}/`),
+  delete: (id: number, sourceSeason?: number | null) => http.delete(`/tasks/${id}/`, seasonRequestConfig(sourceSeason)),
   updateStatus: (id: number, status: TaskStatus) => http.patch<Task>(`/tasks/${id}/`, { status }),
 };
 

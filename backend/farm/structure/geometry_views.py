@@ -387,12 +387,27 @@ class GrowingAreaGeometryConfirmView(ProjectHistoryActorMixin, APIView):
         return Response(result)
 
 
+class AreaRemovalDependencyPageSerializer(serializers.Serializer):
+    area = serializers.IntegerField(min_value=1)
+    kind = serializers.ChoiceField(choices=['plans', 'tasks'])
+    offset = serializers.IntegerField(min_value=0, max_value=2**31 - 1)
+
+
 class AreaRemovalSerializer(serializers.Serializer):
     kind = serializers.ChoiceField(choices=['location', 'field', 'bed'])
     ids = serializers.ListField(
         child=serializers.IntegerField(min_value=1), min_length=1, max_length=MAX_TARGETS,
     )
     season = serializers.IntegerField(min_value=1, required=False, allow_null=True)
+    dependency_page = AreaRemovalDependencyPageSerializer(required=False)
+
+    def validate(self, attrs):
+        page = attrs.get('dependency_page')
+        if page and page['area'] not in attrs['ids']:
+            raise serializers.ValidationError({
+                'dependency_page': 'Choose an area in this removal.',
+            })
+        return attrs
 
 
 class GrowingAreaRemovalPreviewView(APIView):
@@ -412,6 +427,7 @@ class GrowingAreaRemovalPreviewView(APIView):
         try:
             preview = preview_area_removal(
                 project, data['kind'], data['ids'], season, user_id=request.user.pk,
+                dependency_page=data.get('dependency_page'),
             )
         except GeometryChangeConflict as error:
             return _conflict_response(error)

@@ -9,6 +9,7 @@ import { formatSeasonDate, formatSeasonPeriod, resolveSeasonDateLocale } from '.
 import { ActualPlanDateField } from './PlantingPlanExecutionDates';
 
 interface Props {
+  sourceSeasonId?: number;
   planId: number;
   page: HarvestWindowPage;
   season: Season | null | undefined;
@@ -18,7 +19,7 @@ interface Props {
   onDirtyChange: (dirty: boolean) => void;
 }
 
-export function PerennialHarvestWindows({ planId, page, season, editable, onSaved, onPageChange, onDirtyChange }: Props) {
+export function PerennialHarvestWindows({ planId, page, season, editable, sourceSeasonId, onSaved, onPageChange, onDirtyChange }: Props) {
   const { t, i18n } = useTranslation(['plantingPlans', 'common']);
   const [year, setYear] = useState<number>();
   const [draft, setDraft] = useState<SeasonalHarvestPeriod | null>(null);
@@ -65,8 +66,8 @@ export function PerennialHarvestWindows({ planId, page, season, editable, onSave
     setSaving(true);
     setError(undefined);
     try {
-      const { data } = period ? await plantingPlanAPI.setHarvestWindow(planId, selected.year, period)
-        : await plantingPlanAPI.resetHarvestWindow(planId, selected.year);
+      const { data } = period ? await plantingPlanAPI.setHarvestWindow(planId, selected.year, period, sourceSeasonId)
+        : await plantingPlanAPI.resetHarvestWindow(planId, selected.year, sourceSeasonId);
       onSaved(data, selected.year);
       close();
     } catch (failure: unknown) {

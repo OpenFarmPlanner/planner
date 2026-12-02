@@ -31,6 +31,7 @@ type TaskContext = {
 type Props = TaskContext & {
   onSave: (payload: TaskWritePayload) => Promise<void>;
   onClose: () => void;
+  onDelete?: () => void;
 };
 
 function planLabel(plan: PlantingPlan, locale: string) {
@@ -39,7 +40,7 @@ function planLabel(plan: PlantingPlan, locale: string) {
 }
 
 export default function TaskFormDialog(props: Props) {
-  const { task, planContext, onSave, onClose } = props;
+  const { task, planContext, onSave, onClose, onDelete } = props;
   const { t, i18n } = useTranslation(['dashboard', 'common', 'crops', 'plantingPlans', 'projectInvitations']);
   const theme = useTheme();
   const compact = useMediaQuery(theme.breakpoints.down('md'));
@@ -157,16 +158,19 @@ export default function TaskFormDialog(props: Props) {
                 }));
               }}>
               <MenuItem value="">{t('dashboard:form.none')}</MenuItem>
+              {!selectedPlan && task?.planting_plan && draft.planting_plan === task.planting_plan && (
+                <MenuItem value={task.planting_plan}>{task.planting_plan_name || t('dashboard:form.plan')}</MenuItem>
+              )}
               {props.plans.map((plan) => <MenuItem key={plan.id} value={plan.id}>{planLabel(plan, locale)}</MenuItem>)}
             </TextField>
             <TextField select label={t('dashboard:board.filters.crop')} value={draft.crop ?? ''}
-              disabled={saving || Boolean(selectedPlan) || Boolean(task?.source_key)} sx={formGridFieldSx}
+              disabled={saving || Boolean(draft.planting_plan) || Boolean(task?.source_key)} sx={formGridFieldSx}
               onChange={(event) => update('crop', selectId(event.target.value))}>
               <MenuItem value="">{t('dashboard:form.none')}</MenuItem>
               {props.crops.map((crop) => <MenuItem key={crop.id} value={crop.id}>{formatCropDisplayName(crop)}</MenuItem>)}
             </TextField>
             <TextField select label={t('dashboard:board.filters.field')} value={selectedPlan ? planField ?? '' : draft.field ?? ''}
-              disabled={saving || Boolean(selectedPlan) || Boolean(task?.source_key)} sx={formGridFieldSx}
+              disabled={saving || Boolean(draft.planting_plan) || Boolean(task?.source_key)} sx={formGridFieldSx}
               onChange={(event) => update('field', selectId(event.target.value))}>
               <MenuItem value="">{t('dashboard:form.none')}</MenuItem>
               {props.fields.map((field) => <MenuItem key={field.id} value={field.id}>{field.name}</MenuItem>)}
@@ -176,6 +180,7 @@ export default function TaskFormDialog(props: Props) {
         {error && <Alert severity="error" sx={{ mt: 2 }}>{t('dashboard:form.saveError')}</Alert>}
       </DialogContent>
       <DialogActions>
+        {onDelete && <Button color="error" disabled={saving} onClick={onDelete}>{t('common:actions.delete')}</Button>}
         <Button disabled={saving} onClick={close}>{t('common:actions.cancel')}</Button>
         <Button type="submit" variant="contained" disabled={saving || !draft.title.trim()}>{t('common:actions.save')}</Button>
       </DialogActions>

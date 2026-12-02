@@ -59,9 +59,23 @@ describe('API Client', () => {
     await taskAPI.create(payload);
     expect(postMock).toHaveBeenCalledWith('/tasks/', payload);
     await taskAPI.update(7, payload);
-    expect(patchMock).toHaveBeenCalledWith('/tasks/7/', payload);
+    expect(patchMock).toHaveBeenCalledWith('/tasks/7/', payload, undefined);
     await taskAPI.delete(7);
-    expect(deleteMock).toHaveBeenCalledWith('/tasks/7/');
+    expect(deleteMock).toHaveBeenCalledWith('/tasks/7/', undefined);
+  });
+
+  it('scopes linked dependency actions to the exact source season', async () => {
+    const signal = new AbortController().signal;
+    const scoped = { headers: { 'X-Season-Id': 12 } };
+    const notes = { notes: 'Review from the dependency link' };
+    await taskAPI.get(7, 12, signal);
+    expect(getMock).toHaveBeenCalledWith('/tasks/7/', { ...scoped, signal });
+    await taskAPI.delete(7, null);
+    expect(deleteMock).toHaveBeenCalledWith('/tasks/7/', { headers: { 'X-Season-Id': null } });
+    await plantingPlanAPI.patch(9, notes, 12);
+    expect(patchMock).toHaveBeenCalledWith('/planting-plans/9/', notes, scoped);
+    await plantingPlanAPI.delete(9, 12);
+    expect(deleteMock).toHaveBeenCalledWith('/planting-plans/9/', scoped);
   });
 
   it('loads every task page and sends only status when moving a task', async () => {
@@ -252,7 +266,7 @@ describe('API Client', () => {
     expect(getMock).toHaveBeenCalledWith('/planting-plans/4/');
     expect(postMock).toHaveBeenCalledWith('/planting-plans/', planData);
     expect(putMock).toHaveBeenCalledWith('/planting-plans/4/', planData);
-    expect(deleteMock).toHaveBeenCalledWith('/planting-plans/4/');
+    expect(deleteMock).toHaveBeenCalledWith('/planting-plans/4/', undefined);
     expect(getMock).toHaveBeenCalledWith('/planting-plans/remaining-area/', {
       params: {
         bed_id: 3,

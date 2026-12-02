@@ -519,6 +519,8 @@
     "savedFromSeason": "“{{name}}” removed from season {{season}}.",
     "inUse": "This area has cultivation records or changes that must be kept.",
     "recheck": "Check again",
+    "previousDependencies": "Previous entries",
+    "moreDependencies": "More entries",
     "rechecked": "The area or its records changed. The preview has been refreshed.",
     "noLaterSeason": "Add a later season or review continuing planting plans and tasks.",
     "findings": {

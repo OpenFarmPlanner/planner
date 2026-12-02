@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError, AxiosHeaders } from 'axios';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -230,7 +230,7 @@ describe('AreaRemovalDialog', () => {
     expect(screen.queryByText(/Korrigiere/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Entfernen' })).toBeDisabled();
     await userEvent.click(screen.getByRole('button', { name: 'Saison 2027 wählen' }));
-    expect(removalPreviewMock).toHaveBeenLastCalledWith({ kind: 'field', ids: [5], season: 10 });
+    expect(removalPreviewMock).toHaveBeenLastCalledWith({ kind: 'field', ids: [5], season: 10 }, expect.any(AbortSignal));
     expect(await screen.findByText(/ab Saison 2027 entfernt/)).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Entfernen' })).toBeEnabled());
     await userEvent.click(screen.getByRole('button', { name: 'Entfernen' }));
@@ -256,20 +256,83 @@ describe('AreaRemovalDialog', () => {
       targets: [{
         id: 5, name: 'Frühbeete Nord', outcome: 'retire', descendants: { total: 2 },
         effective_from: '2026-01-01', suggested_season: null, conflicts: [conflict],
-        affected_plans: { count: 1, results: [{ id: 15, label: 'Herbstsalat', start: null, end: null }] },
+        affected_plans: { count: 1, results: [{
+          id: 15, label: 'Herbstsalat', start: null, end: null, linkable: true,
+          season: { id: 10, label: '2027', start_date: '2027-01-01' },
+        }] },
       }],
     }) }).mockResolvedValueOnce({ data: removal() });
     const onDone = vi.fn();
     render(<MemoryRouter><AreaRemovalDialog request={{
       kind: 'field', targets: [{ id: 5, name: 'Frühbeete Nord' }], season: 9,
     }} onDone={onDone} /></MemoryRouter>);
-    const link = await screen.findByRole('link', { name: 'Herbstsalat' });
-    expect(link).toHaveAttribute('href', '/app/planting-plans/15');
+    const link = await screen.findByRole('link', { name: 'Herbstsalat · 2027' });
+    expect(link).toHaveAttribute('href', '/app/planting-plans/15?sourceSeason=10');
     expect(link).toHaveAttribute('target', '_blank');
     expect(screen.getByRole('button', { name: 'Entfernen' })).toBeDisabled();
     await userEvent.click(screen.getByRole('button', { name: 'Erneut prüfen' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Entfernen' })).toBeEnabled());
-    expect(removalPreviewMock).toHaveBeenLastCalledWith({ kind: 'field', ids: [5], season: 9 });
+    expect(removalPreviewMock).toHaveBeenLastCalledWith({ kind: 'field', ids: [5], season: 9 }, expect.any(AbortSignal));
+    expect(removalConfirmMock).not.toHaveBeenCalled();
+  });
+
+  it('links recorded-use plans and exact tasks, keeps missing targets as text, and refreshes on return', async () => {
+    const origin = { id: 9, label: '2026', start_date: '2026-01-01' };
+    const conflict = {
+      code: 'geometry_retirement_recorded_use', area_id: 5,
+      tasks: [{ id: 95, title: 'Jäten', season: origin, linkable: true },
+        { id: 96, title: 'Ältere Aufgabe', linkable: false }],
+    };
+    const recorded = removal({
+      season: 9, can_confirm: false, token: null, conflicts: [conflict],
+      targets: [{
+        ...removal().targets[0], conflicts: [conflict],
+        affected_plans: { count: 2, results: [
+          { id: 15, label: 'Salat / Frühbeete Nord', start: null, end: null, season: origin },
+          { id: 16, label: 'Aus archivierter Saison', start: null, end: null, linkable: false },
+        ] },
+      }],
+    });
+    removalPreviewMock.mockResolvedValue({ data: recorded });
+    const onDone = vi.fn();
+    render(<MemoryRouter><AreaRemovalDialog request={{
+      kind: 'field', targets: [{ id: 5, name: 'Frühbeete Nord' }], season: 9,
+    }} onDone={onDone} /></MemoryRouter>);
+    expect(await screen.findByRole('link', { name: 'Salat / Frühbeete Nord · 2026' }))
+      .toHaveAttribute('href', '/app/planting-plans/15?sourceSeason=9');
+    const task = screen.getByRole('link', { name: 'Jäten · 2026' });
+    expect(task).toHaveAttribute('href', '/app/dashboard?taskId=95&taskSeason=9');
+    expect(screen.getByText('Aus archivierter Saison').closest('a')).toBeNull();
+    expect(screen.getByText('Ältere Aufgabe').closest('a')).toBeNull();
+    task.addEventListener('click', event => event.preventDefault());
+    fireEvent.click(task);
+    fireEvent(window, new Event('focus'));
+    await waitFor(() => expect(removalPreviewMock).toHaveBeenCalledTimes(2));
+    expect(removalPreviewMock).toHaveBeenLastCalledWith({ kind: 'field', ids: [5], season: 9 }, expect.any(AbortSignal));
+    expect(await screen.findByRole('button', { name: 'Erneut prüfen' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Entfernen' })).toBeDisabled();
+    expect(removalConfirmMock).not.toHaveBeenCalled();
+    expect(onDone).not.toHaveBeenCalled();
+  });
+
+  it('ignores a delayed preview from an earlier request', async () => {
+    let finishOld!: (result: { data: AreaRemovalPreview }) => void;
+    const old = new Promise<{ data: AreaRemovalPreview }>(resolve => { finishOld = resolve; });
+    removalPreviewMock.mockReturnValueOnce(old).mockResolvedValueOnce({ data: removal({ season: 10, season_label: '2027' }) });
+    const onDone = vi.fn();
+    const display = (season: number) => <AreaRemovalDialog request={{
+      kind: 'field', targets: [{ id: 5, name: 'Frühbeete Nord' }], season,
+    }} onDone={onDone} />;
+    const { rerender } = render(display(9));
+    await waitFor(() => expect(removalPreviewMock).toHaveBeenCalledTimes(1));
+    const oldSignal: AbortSignal = removalPreviewMock.mock.calls[0][1];
+    rerender(display(10));
+    expect(oldSignal.aborted).toBe(true);
+    expect(await screen.findByText(/ab Saison 2027 entfernt/)).toBeVisible();
+    await act(async () => finishOld({ data: removal({ token: 'stale' }) }));
+    expect(screen.getByText(/ab Saison 2027 entfernt/)).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
+    expect(onDone).toHaveBeenCalledWith(null);
     expect(removalConfirmMock).not.toHaveBeenCalled();
   });
 });
