@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { activateCanvasTool, apiRequest, expandCompactCanvasTools, loginWithDeterministicProject } from './utils';
+import { activateCanvasTool, apiRequest, canvasInteractionPoint, expandCompactCanvasTools, loginWithDeterministicProject } from './utils';
 
 // In Edit graphic a selected parcel, bed or site gets resize handles. Dragging
 // an edge changes that dimension in 10 cm steps; the form follows, contained
@@ -113,8 +113,8 @@ test('keeps an automatically positioned neighbor in place during a checked resiz
 test('records an undo step for an unused setup resize without a season', async ({ page, request }) => {
   const { location, field } = await setup(page, request, 'seasonless-graphic-resize', false);
   await openGraphicEditor(page, location.id);
-  await page.locator(`[data-graphical-object-target="field:${field.id}"]`).press('Shift+F10');
-  await page.getByRole('menuitem', { name: 'Abmessungen bearbeiten' }).click();
+  const point = await canvasInteractionPoint(page, `field-rect-${field.id}`);
+  await page.mouse.click(point.x, point.y);
   const width = page.getByTestId('graphical-area-dimensions').getByRole('textbox', { name: 'Breite (m)' });
   await width.fill('10,4');
   const saved = waitForDimensionCommit(page);
@@ -258,6 +258,12 @@ test('in a rotated view an edge handle changes the dimension that runs along it'
   await page.locator(`[data-graphical-object-target="field:${field.id}"]`).press('Shift+F10');
   await page.getByRole('menu', { name: 'Griffparzelle' }).getByRole('menuitem', { name: 'Abmessungen bearbeiten' }).click();
   const panel = page.getByRole('region', { name: 'Abmessungen von „Griffparzelle“' });
+  await expect(panel.getByRole('textbox', { name: 'Länge (m)' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  const point = await canvasInteractionPoint(page, `field-rect-${field.id}`);
+  await page.mouse.click(point.x, point.y);
+  await expect(panel).toBeVisible();
   const committed = waitForDimensionCommit(page);
   // After a quarter turn the length runs down the screen.
   await dragHandle(page, 'bottom-center', 0, 2);
@@ -338,9 +344,8 @@ test.describe('compact physical history', () => {
     await expect(redo).toBeDisabled();
     await trigger.tap();
 
-    const target = page.locator(`[data-graphical-object-target="field:${field.id}"]`);
-    await target.press('Shift+F10');
-    await page.getByRole('menuitem', { name: 'Abmessungen bearbeiten' }).tap();
+    const point = await canvasInteractionPoint(page, `field-rect-${field.id}`);
+    await page.touchscreen.tap(point.x, point.y);
     const panel = page.getByTestId('graphical-area-dimensions');
     const width = panel.getByRole('textbox', { name: 'Breite (m)' });
     await width.fill('10,2');
@@ -379,13 +384,13 @@ test.describe('compact physical history', () => {
 test('keeps every measurement visible on narrow screens and in fullscreen', async ({ page, request }, testInfo) => {
   const { field } = await setup(page, request, 'graphic-resize-toolbar-phone');
   const profiles = [
-    { language: 'de', width: 320, height: 800, graphic: 'Grafik', site: 'Standort', edit: 'Abmessungen bearbeiten',
+    { language: 'de', width: 320, height: 800, graphic: 'Grafik', site: 'Standort', mode: 'Flächen bearbeiten', edit: 'Abmessungen bearbeiten',
       length: 'Länge (m)', widthLabel: 'Breite (m)', area: 'Fläche: 200 m²', cancel: 'Abbrechen' },
-    { language: 'fr', width: 375, height: 800, graphic: 'Graphique', site: 'Site', edit: 'Modifier les dimensions',
+    { language: 'fr', width: 375, height: 800, graphic: 'Graphique', site: 'Site', mode: 'Modifier les surfaces', edit: 'Modifier les dimensions',
       length: 'Longueur (m)', widthLabel: 'Largeur (m)', area: 'Surface : 200 m²', cancel: 'Annuler' },
-    { language: 'es', width: 375, height: 800, graphic: 'Gráfico', site: 'Ubicación', edit: 'Editar medidas',
+    { language: 'es', width: 375, height: 800, graphic: 'Gráfico', site: 'Ubicación', mode: 'Editar superficies', edit: 'Editar medidas',
       length: 'Longitud (m)', widthLabel: 'Anchura (m)', area: 'Superficie: 200 m²', cancel: 'Cancelar' },
-    { language: 'de', width: 667, height: 320, graphic: 'Grafik', site: 'Standort', edit: 'Abmessungen bearbeiten',
+    { language: 'de', width: 667, height: 320, graphic: 'Grafik', site: 'Standort', mode: 'Flächen bearbeiten', edit: 'Abmessungen bearbeiten',
       length: 'Länge (m)', widthLabel: 'Breite (m)', area: 'Fläche: 200 m²', cancel: 'Abbrechen' },
   ];
   for (const profile of profiles) {
@@ -396,6 +401,7 @@ test('keeps every measurement visible on narrow screens and in fullscreen', asyn
       await page.getByRole('button', { name: profile.graphic, exact: true }).click();
       await page.getByRole('combobox', { name: new RegExp(`^${profile.site}(?: · .+)?$`) }).click();
       await page.getByRole('option', { name: LOCATION, exact: true }).click();
+      await page.getByRole('button', { name: profile.mode, exact: true }).click();
       const target = page.locator(`[data-graphical-object-target="field:${field.id}"]`);
       const toolbar = page.getByTestId('graphical-area-dimensions');
       const canvas = page.locator('.konvajs-content');
