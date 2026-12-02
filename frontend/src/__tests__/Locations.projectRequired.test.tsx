@@ -52,6 +52,18 @@ vi.mock("../api/api", async () => {
   };
 });
 
+function locationsForSeason(season: number) {
+  return (
+    <MemoryRouter>
+      <Routes>
+        <Route element={<Outlet context={{ activeSeason: { id: season } }} />}>
+          <Route index element={<Locations />} />
+        </Route>
+      </Routes>
+    </MemoryRouter>
+  );
+}
+
 describe("Locations project requirement state", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -135,18 +147,9 @@ describe("Locations project requirement state", () => {
     apiMocks.locationList
       .mockReturnValueOnce(new Promise<Response>(resolve => { finishPrevious = resolve; }))
       .mockReturnValueOnce(new Promise<Response>(resolve => { finishCurrent = resolve; }));
-    const display = (season: number) => (
-      <MemoryRouter>
-        <Routes>
-          <Route element={<Outlet context={{ activeSeason: { id: season } }} />}>
-            <Route index element={<Locations />} />
-          </Route>
-        </Routes>
-      </MemoryRouter>
-    );
-    const { rerender } = render(display(1));
+    const { rerender } = render(locationsForSeason(1));
     await waitFor(() => expect(apiMocks.locationList).toHaveBeenLastCalledWith(1));
-    rerender(display(2));
+    rerender(locationsForSeason(2));
     await waitFor(() => expect(apiMocks.locationList).toHaveBeenLastCalledWith(2));
     const currentResponse = { data: { results: [{ id: 2, name: "Aktueller Standort" }] } };
     if (currentFirst) await act(async () => finishCurrent(currentResponse));
@@ -157,6 +160,23 @@ describe("Locations project requirement state", () => {
       await act(async () => finishCurrent(currentResponse));
     }
     expect(screen.getByText("Aktueller Standort")).toBeVisible();
+  });
+
+  it("removes old season cards and an open edit form before the new request settles", async () => {
+    apiMocks.locationList
+      .mockResolvedValueOnce({ data: { results: [{ id: 1, name: "Alter Standort" }] } })
+      .mockReturnValueOnce(new Promise(() => {}));
+    const { rerender } = render(locationsForSeason(1));
+    expect(await screen.findByText("Alter Standort")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Bearbeiten" }));
+    expect(screen.getByRole("dialog")).toBeVisible();
+
+    rerender(locationsForSeason(2));
+    await waitFor(() => expect(apiMocks.locationList).toHaveBeenLastCalledWith(2));
+    expect(screen.queryByText("Alter Standort")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Bearbeiten" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Entfernen" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("uses the same create dialog flow for header and empty-state add actions", async () => {

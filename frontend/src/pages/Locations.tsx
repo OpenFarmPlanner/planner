@@ -123,13 +123,25 @@ const toFormState = (location: Location | null): LocationFormState => ({
 });
 
 function Locations() {
+  const seasonContext = useOutletContext<RootLayoutOutletContext | null>();
+  const season = seasonContext?.activeSeason?.id;
+  const seasonPending = Boolean(seasonContext?.activeSeasonLoading || seasonContext?.activeSeasonLoaded === false);
+  const { activeProjectId, shouldShowProjectRequiredState, missingProjectReason } = useProjectRequirement();
+  // The cards and any open form belong to the season that supplied their data.
+  return <SeasonLocations key={`${activeProjectId ?? ''}:${season ?? ''}`}
+    season={season} seasonPending={seasonPending} projectRequired={shouldShowProjectRequiredState}
+    missingProjectReason={missingProjectReason} />;
+}
+
+function SeasonLocations({ season, seasonPending, projectRequired, missingProjectReason }: {
+  season?: number;
+  seasonPending: boolean;
+  projectRequired: boolean;
+  missingProjectReason: ReturnType<typeof useProjectRequirement>['missingProjectReason'];
+}) {
   const { t, i18n } = useTranslation(['locations', 'common', 'hierarchy']);
   const location = useLocation();
   const navigate = useNavigate();
-  const seasonContext = useOutletContext<RootLayoutOutletContext | null>();
-  const season = seasonContext?.activeSeason?.id;
-  const seasonPending = seasonContext?.activeSeasonLoading || seasonContext?.activeSeasonLoaded === false;
-  const { shouldShowProjectRequiredState, missingProjectReason } = useProjectRequirement();
   const numberLocale = resolveLocaleFromLanguage(i18n.language);
   const [locations, setLocations] = useState<Location[]>([]);
   const [isFetching, setLoading] = useState<boolean>(true);
@@ -141,8 +153,8 @@ function Locations() {
   // loading nor in error. Derived rather than pushed into state from an
   // effect: the effect version cost an extra render pass and left the page
   // stuck on "loading" whenever the reset was missed.
-  const loading = shouldShowProjectRequiredState ? false : isFetching;
-  const error = shouldShowProjectRequiredState ? '' : fetchError;
+  const loading = !projectRequired && (seasonPending || isFetching);
+  const error = projectRequired ? '' : fetchError;
   const [dialogOpen, setDialogOpen] = useState<boolean>(false);
   const [editingLocation, setEditingLocation] = useState<Location | null>(null);
   const [formState, setFormState] = useState<LocationFormState>(emptyForm);
@@ -169,12 +181,12 @@ function Locations() {
   }, [season, t]);
 
   useEffect(() => {
-    if (shouldShowProjectRequiredState) {
+    if (projectRequired || seasonPending) {
       return;
     }
     void loadData();
     return () => { loadGeneration.current += 1; };
-  }, [loadData, shouldShowProjectRequiredState]);
+  }, [loadData, projectRequired, seasonPending]);
 
   const openCreateDialog = useCallback((): void => {
     setEditingLocation(null);
@@ -191,15 +203,15 @@ function Locations() {
       id: 'create-location',
       label: t('locations:addButton'),
       shortcut: 'Alt+Shift+N',
-      disabled: shouldShowProjectRequiredState,
+      disabled: projectRequired || seasonPending,
       handler: openCreateDialog,
     },
-  ], [openCreateDialog, shouldShowProjectRequiredState, t]);
+  ], [openCreateDialog, projectRequired, seasonPending, t]);
 
   useRegisterCreateActions('locations-page', createActions);
 
   useEffect(() => {
-    if (shouldShowProjectRequiredState || dialogOpen) {
+    if (projectRequired || seasonPending || dialogOpen) {
       return;
     }
     const searchParams = new URLSearchParams(location.search);
@@ -217,7 +229,7 @@ function Locations() {
       },
       { replace: true },
     );
-  }, [dialogOpen, location.pathname, location.search, navigate, openCreateDialog, shouldShowProjectRequiredState]);
+  }, [dialogOpen, location.pathname, location.search, navigate, openCreateDialog, projectRequired, seasonPending]);
 
   const openEditDialog = (location: Location): void => {
     setEditingLocation(location);
@@ -322,18 +334,18 @@ function Locations() {
           </Alert>
         ) : null}
         {loading ? <Typography>{t('common:messages.loading')}</Typography> : null}
-        {!loading && shouldShowProjectRequiredState && missingProjectReason ? (
+        {!loading && projectRequired && missingProjectReason ? (
           <ProjectRequiredState reason={missingProjectReason} />
         ) : null}
 
-        {loadFailed ? null : !loading && !shouldShowProjectRequiredState && locations.length === 0 ? (
+        {loadFailed ? null : !loading && !projectRequired && locations.length === 0 ? (
           <EmptyStateCard
             title={t('locations:emptyState.title')}
             description={t('locations:emptyState.description')}
             actions={[{ label: t('locations:addButton'), onClick: openCreateDialog }]}
           />
         ) : (
-          !shouldShowProjectRequiredState && (
+          !projectRequired && !loading && (
           <Box
             sx={{
               display: 'grid',
@@ -417,7 +429,7 @@ function Locations() {
         )}
       </Box>
 
-      <Dialog open={dialogOpen} onClose={closeDialog} fullWidth maxWidth="sm">
+      <Dialog open={dialogOpen && !projectRequired && !seasonPending} onClose={closeDialog} fullWidth maxWidth="sm">
         <DialogTitle>
           {editingLocation ? t('locations:editTitle') : t('locations:addButton')}
         </DialogTitle>
