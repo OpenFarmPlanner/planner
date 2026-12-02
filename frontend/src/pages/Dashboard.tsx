@@ -2,7 +2,7 @@ import { loadRetryAlertSx } from '../components/loadRetryStyles';
 import LoadRetryButton from '../components/LoadRetryButton';
 import { Alert, Box, Button, Card, CardContent, Divider, Stack, Typography } from '@mui/material';
 import { Link as RouterLink, useLocation, useNavigate, useOutletContext } from 'react-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from '../i18n';
 import CheckBoxOutlineBlankIcon from '@mui/icons-material/CheckBoxOutlineBlank';
 import CheckBoxIcon from '@mui/icons-material/CheckBox';
@@ -15,6 +15,7 @@ import { useProjectRequirement } from '../hooks/useProjectRequirement';
 import { getFirstMissingProjectSetupStep, getTranslatedProjectSetupActions } from './requirementFlow';
 import TaskBoard from '../components/tasks/TaskBoard';
 import { taskDisplayTitle } from '../components/tasks/taskTitles';
+import { taskDependencyFromSearch } from '../components/tasks/taskDependencyRoutes';
 import TaskFormDialog from '../components/tasks/TaskFormDialog';
 import { ConfirmationDialog } from '../components/feedback/ConfirmationDialog';
 import { EMPTY_TASK_FILTERS, type BoardStatus, type TaskFilters } from '../components/tasks/taskBoard';
@@ -25,6 +26,7 @@ export default function Dashboard() {
   const { t } = useTranslation(['dashboard', 'common']);
   const location = useLocation();
   const navigate = useNavigate();
+  const taskDependency = useMemo(() => taskDependencyFromSearch(location.search), [location.search]);
   const { shouldShowProjectRequiredState, missingProjectReason, activeProjectId } = useProjectRequirement();
   const [isFetching, setLoading] = useState(true);
   const [fetchError, setError] = useState(false);
@@ -42,7 +44,7 @@ export default function Dashboard() {
   const pendingIds = useRef(new Set<number>());
   const loadGeneration = useRef(0);
   const context = useOutletContext<RootLayoutOutletContext | undefined>();
-  const seasonId = context?.activeSeason?.id;
+  const seasonId = taskDependency ? taskDependency.season ?? undefined : context?.activeSeason?.id;
   const waitingForSeason = context?.activeSeasonLoaded === false;
   const [fields, setFields] = useState<Field[]>([]);
   const [beds, setBeds] = useState<Bed[]>([]);
@@ -51,6 +53,8 @@ export default function Dashboard() {
   const newTaskPlanId = (location.state as { newTaskPlantingPlanId?: number } | null)?.newTaskPlantingPlanId;
   const initialTaskPlan = newTaskPlanId && seasonId
     ? plans.find(plan => plan.id === newTaskPlanId && plan.season === seasonId) : undefined;
+  const isFocusedTask = (task: Task | null | undefined) => Boolean(taskDependency && task
+    && task.id === taskDependency.id && task.season === taskDependency.season && task.project === activeProjectId);
 
   // Without a project there is nothing to fetch, so the page is neither
   // loading nor in error. Derived rather than pushed into state from the
@@ -65,20 +69,33 @@ export default function Dashboard() {
       return;
     }
     let cancelled = false;
+    const controller = new AbortController();
     loadGeneration.current += 1;
     const fetchData = async (): Promise<void> => {
       try {
         setLoading(true);
-        const [fieldsRes, bedsRes, cropsRes, plansRes, tasksRes, membersRes] = await Promise.all([
-          fieldAPI.listAll(), bedAPI.listAll(), cropAPI.listAll(), plantingPlanAPI.listAll(), taskAPI.listAll(), projectAPI.listMembers(activeProjectId),
+        const linkedTask = taskDependency
+          ? (await taskAPI.get(taskDependency.id, taskDependency.season, controller.signal)).data : undefined;
+        if (cancelled) return;
+        if (taskDependency && (!linkedTask || linkedTask.id !== taskDependency.id
+          || linkedTask.project !== activeProjectId || linkedTask.season !== taskDependency.season)) {
+          setError(true);
+          return;
+        }
+        const source = taskDependency?.season;
+        const [fieldsRes, bedsRes, cropsRes, plansRes, taskRows, membersRes] = await Promise.all([
+          fieldAPI.listAll(source), bedAPI.listAll(source), cropAPI.listAll(), plantingPlanAPI.listAll(undefined, source),
+          linkedTask ? [linkedTask] : taskAPI.listAll().then(result => result.results),
+          projectAPI.listMembers(activeProjectId),
         ]);
         if (cancelled) return;
-        setTasks(tasksRes.results);
+        setTasks(taskRows);
         setMembers(membersRes.data);
         setFields(fieldsRes.results);
         setBeds(bedsRes.results);
         setCrops(cropsRes.results);
-        setPlans(plansRes.results.filter(plan => !plan.carried_over));
+        setPlans(plansRes.results.filter(plan => !plan.carried_over || plan.id === linkedTask?.planting_plan));
+        if (linkedTask) setEditor(linkedTask);
         setError(false);
       } catch {
         if (!cancelled) setError(true);
@@ -87,8 +104,20 @@ export default function Dashboard() {
       }
     };
     void fetchData();
-    return () => { cancelled = true; };
-  }, [shouldShowProjectRequiredState, activeProjectId, seasonId, waitingForSeason, retryAttempt]);
+    return () => { cancelled = true; controller.abort(); };
+  }, [shouldShowProjectRequiredState, activeProjectId, seasonId, waitingForSeason, retryAttempt, taskDependency]);
+
+  const closeTaskEditor = () => {
+    setEditor(undefined);
+    if (taskDependency) {
+      const search = new URLSearchParams(location.search);
+      search.delete('taskId');
+      search.delete('taskSeason');
+      void navigate({ pathname: location.pathname, search: search.toString() }, { replace: true });
+    } else if (initialTaskPlan) {
+      void navigate(location.pathname + location.search, { replace: true });
+    }
+  };
 
   const changeStatus = async (id: number, status: BoardStatus): Promise<boolean> => {
     const task = tasks.find((row) => row.id === id);
@@ -117,7 +146,10 @@ export default function Dashboard() {
   };
 
   const saveTask = async (payload: TaskWritePayload): Promise<void> => {
-    const response = editor ? await taskAPI.update(editor.id, payload) : await taskAPI.create(payload);
+    if (taskDependency && !isFocusedTask(editor)) throw new Error('The task scope changed.');
+    const response = editor
+      ? await (taskDependency ? taskAPI.update(editor.id, payload, undefined, taskDependency.season)
+        : taskAPI.update(editor.id, payload)) : await taskAPI.create(payload);
     setTasks((previous) => editor
       ? previous.map((task) => task.id === editor.id ? response.data : task)
       : [...previous, response.data]);
@@ -125,14 +157,16 @@ export default function Dashboard() {
   };
 
   const deleteTask = async (): Promise<void> => {
-    if (!deleting || deleteLock.current) return;
+    if (!deleting || deleteLock.current || (taskDependency && !isFocusedTask(deleting))) return;
     deleteLock.current = true;
     setDeleteBusy(true);
     setDeleteError(false);
     try {
-      await taskAPI.delete(deleting.id);
+      if (taskDependency) await taskAPI.delete(deleting.id, taskDependency.season);
+      else await taskAPI.delete(deleting.id);
       setTasks((previous) => previous.filter((task) => task.id !== deleting.id));
       setDeleting(null);
+      if (taskDependency) closeTaskEditor();
     } catch {
       setDeleteError(true);
     } finally {
@@ -164,6 +198,7 @@ export default function Dashboard() {
         <Alert severity="error" sx={loadRetryAlertSx} action={<LoadRetryButton disabled={loading} onClick={() => setRetryAttempt((attempt) => attempt + 1)} />}>
           {t('dashboard:errors.load')}
         </Alert>
+        {taskDependency && <Button onClick={closeTaskEditor}>{t('common:actions.close')}</Button>}
       </PageContainer>
     );
   }
@@ -174,7 +209,7 @@ export default function Dashboard() {
   return (
     <PageContainer mobileInset>
 
-      {!isSetupComplete ? (
+      {!taskDependency && !isSetupComplete ? (
         <PageSurface variant="contentFit" sx={{ mb: 2, minWidth: { md: 480 } }}>
         <Card variant="outlined" sx={{ width: 'fit-content', maxWidth: '100%' }}>
           <CardContent>
@@ -232,7 +267,7 @@ export default function Dashboard() {
         </PageSurface>
       ) : null}
 
-      {(seasonId || tasks.length > 0 || isSetupComplete) && <PageSurface variant="fullWorkspace">
+      {!taskDependency && (seasonId || tasks.length > 0 || isSetupComplete) && <PageSurface variant="fullWorkspace">
         {saveError && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setSaveError(false)}>
           {t('dashboard:board.saveError')}
         </Alert>}
@@ -244,14 +279,16 @@ export default function Dashboard() {
             else context?.requestSeasonCreation();
           }} onEdit={setEditor} onDelete={(task) => { setDeleteError(false); setDeleting(task); }} />
       </PageSurface>}
-      {(editor !== undefined || initialTaskPlan) && <TaskFormDialog key={editor?.id ?? initialTaskPlan?.id ?? 'new'}
+      {(taskDependency ? isFocusedTask(editor) : editor !== undefined || initialTaskPlan) && (
+        <TaskFormDialog key={editor?.id ?? initialTaskPlan?.id ?? 'new'}
         task={editor ?? null} initialPlan={editor === undefined ? initialTaskPlan : undefined} seasonId={seasonId}
         crops={crops} fields={fields} beds={beds} plans={plans} members={members}
-        onSave={saveTask} onClose={() => {
-          setEditor(undefined);
-          if (initialTaskPlan) void navigate(location.pathname + location.search, { replace: true });
-        }} />}
-      <ConfirmationDialog open={Boolean(deleting)} title={t('dashboard:form.delete')}
+        onSave={saveTask} onClose={closeTaskEditor} onDelete={taskDependency && editor ? () => {
+          setDeleteError(false);
+          setDeleting(editor);
+        } : undefined} />)}
+      <ConfirmationDialog open={Boolean(deleting) && (!taskDependency || isFocusedTask(deleting))}
+        title={t('dashboard:form.delete')}
         message={<>{t('dashboard:form.deleteConfirm', { title: deleting ? taskDisplayTitle(deleting, t) : '' })}
           {deleteError && <Alert severity="error" sx={{ mt: 2 }}>{t('dashboard:form.deleteError')}</Alert>}</>}
         messageTypographyProps={{ component: 'div' }}

@@ -24,6 +24,7 @@ from farm.models import (
     ProjectMembership,
     PublicCrop,
 )
+from farm.services.area_removal import preview_area_removal
 from farm.services.seasonal_harvest import recurring_harvest_schedule
 
 
@@ -501,6 +502,37 @@ class LocalLibraryImportSeedTests(TestCase):
         plan.crop.refresh_from_db()
         self.assertEqual(plan.crop.notes, 'Preserve my edit')
         self.assertEqual(Project.objects.count(), len(self.project_ids_before) + 1)
+
+    def test_removal_dependency_fixture_preserves_exact_local_examples(self):
+        command = 'seed_removal_dependencies_acceptance'
+        arguments = {key: value for key, value in self.arguments.items() if key != 'public_crop_id'}
+        projects = Project.objects.filter(slug=f'ofp-local-removal-dependencies-{self.user.pk}')
+        call_command(command, **arguments)
+        with self.assertRaisesMessage(CommandError, 'does not match'):
+            call_command(command, apply=True, **{**arguments, 'database_name': 'wrong-target'})
+        self.assertFalse(projects.exists())
+        call_command(command, apply=True, **arguments)
+        project = projects.get()
+        self.assertTrue(project.memberships.filter(user=self.user, role='admin').exists())
+        current, future, _ = project.seasons.order_by('start_date')
+        recorded = project.beds.get(name='Beet mit erfasster Arbeit')
+        prepared = project.beds.get(name='Beet mit späterer Planung')
+        plan = PlantingPlan.objects.get(project=project, bed=recorded)
+        blocked = preview_area_removal(project, 'bed', [recorded.pk], current, user_id=self.user.pk)
+        self.assertFalse(blocked['can_confirm'])
+        self.assertEqual(blocked['conflicts'][0]['code'], 'geometry_retirement_recorded_use')
+        self.assertEqual(blocked['conflicts'][0]['tasks'][0]['season']['id'], current.pk)
+        planned = preview_area_removal(project, 'bed', [prepared.pk], current, user_id=self.user.pk)
+        rows = planned['targets'][0]['affected_plans']['results']
+        self.assertEqual([row['season']['id'] for row in rows], [future.pk, future.pk])
+        self.assertEqual(len({row['id'] for row in rows}), 2)
+
+        plan.notes = 'Preserve my edit'
+        plan.save(update_fields=['notes'])
+        call_command(command, apply=True, **arguments)
+        plan.refresh_from_db()
+        self.assertEqual(plan.notes, 'Preserve my edit')
+        self.assertEqual(project.beds.count(), 3)
 
     def test_annual_harvest_fixture_previews_and_preserves_manual_edits(self):
         command = 'seed_annual_harvest_window_acceptance'

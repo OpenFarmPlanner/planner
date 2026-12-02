@@ -27,6 +27,7 @@ export default function PlantingPlansRoute() {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const location = useLocation();
+  const sourceSeasonId = plantingPlanIdFromPath(new URLSearchParams(location.search).get('sourceSeason') ?? undefined);
   const navigate = useNavigate();
   const origin = location.state as TableOrigin | null;
   const fromTable = planId !== null && activeProjectId !== null
@@ -66,7 +67,8 @@ export default function PlantingPlansRoute() {
     return () => cancelAnimationFrame(frame);
   }, [isDetails]);
 
-  const details = isDetails ? <PlantingPlanDetails key={`${activeProjectId}:${planId}`} planId={planId}
+  const details = isDetails ? <PlantingPlanDetails key={`${activeProjectId}:${planId}:${sourceSeasonId}`} planId={planId}
+    sourceSeasonId={sourceSeasonId ?? undefined}
     onBack={returnToTable} onChanged={() => setRevision(value => value + 1)}
     onExpand={drawer && planId ? () => void navigate(location.pathname + location.search, {
       replace: true, state: { ...origin, expanded: true },

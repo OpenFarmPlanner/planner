@@ -67,6 +67,7 @@ export function PlanDateComparisonText({ dates, omitMissing = false }: {
 interface PlantingPlanExecutionDatesProps {
   plan: PlantingPlan & { id: number };
   group: 'planting' | 'harvest';
+  sourceSeasonId?: number;
   season?: Season;
   occurrence?: HarvestActualOccurrence;
   showOccurrenceYear?: boolean;
@@ -78,7 +79,7 @@ interface PlantingPlanExecutionDatesProps {
 }
 
 export function PlantingPlanExecutionDates({
-  plan, group, season, occurrence, showOccurrenceYear, observedFirstHarvest, children, editable, onSaved, onDirtyChange,
+  plan, group, sourceSeasonId, season, occurrence, showOccurrenceYear, observedFirstHarvest, children, editable, onSaved, onDirtyChange,
 }: PlantingPlanExecutionDatesProps) {
   const { t, i18n } = useTranslation(['plantingPlans', 'common']);
   const [draft, setDraft] = useState<PlantingPlanActualDates | null>(null);
@@ -139,10 +140,10 @@ export function PlantingPlanExecutionDates({
           year: occurrence.year,
           start_date: changes.actual_harvest_start_date,
           end_date: changes.recorded_harvest_end_date,
-        });
+        }, sourceSeasonId);
         onSaved(data);
       } else {
-        const { data } = await plantingPlanAPI.patch(plan.id, changes);
+        const { data } = await plantingPlanAPI.patch(plan.id, changes, sourceSeasonId);
         onSaved({
           ...Object.fromEntries(Object.keys(changes).map(field => [field, data[field as keyof PlantingPlanActualDates]])),
           seasonal_harvest: data.seasonal_harvest,

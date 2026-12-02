@@ -10,11 +10,12 @@ import { ActualPlanDateField } from './PlantingPlanExecutionDates';
 interface PerennialPlanDatesProps {
   plan: PlantingPlan & { id: number };
   editable: boolean;
+  sourceSeasonId?: number;
   onSaved: (plan: PlantingPlan) => void;
   onDirtyChange: (dirty: boolean) => void;
 }
 
-export function PerennialPlanDates({ plan, editable, onSaved, onDirtyChange }: PerennialPlanDatesProps) {
+export function PerennialPlanDates({ plan, editable, sourceSeasonId, onSaved, onDirtyChange }: PerennialPlanDatesProps) {
   const { t, i18n } = useTranslation(['plantingPlans', 'common']);
   const [draft, setDraft] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -43,13 +44,13 @@ export function PerennialPlanDates({ plan, editable, onSaved, onDirtyChange }: P
         const { data: capacity } = await plantingPlanAPI.remainingArea({
           bed_id: plan.bed, start_date: plan.planting_date, clearing_date: draft,
           crop_id: plan.crop ?? undefined, exclude_plan_id: plan.id,
-        });
+        }, sourceSeasonId);
         if (capacity.has_bed_area && (capacity.unallocated_measured_area_sqm ?? capacity.remaining_area_sqm ?? 0) < area) {
           setSaveError(t('perennial.insufficientArea'));
           return;
         }
       }
-      const { data } = await plantingPlanAPI.patch(plan.id, { clearing_date: draft });
+      const { data } = await plantingPlanAPI.patch(plan.id, { clearing_date: draft }, sourceSeasonId);
       onSaved(data);
       close();
     } catch {

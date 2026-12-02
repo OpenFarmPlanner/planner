@@ -156,6 +156,32 @@ describe('httpClient', () => {
       expect(adapter.mock.calls[1][0].timeout).toBe(0);
     });
 
+    it('preserves explicit season scope on a single request without changing the saved selection', async () => {
+      const { default: httpClient } = await import('../api/httpClient');
+      const adapter = vi.fn<AxiosAdapter>(async config => ({
+        data: {}, status: 200, statusText: 'OK', headers: {}, config,
+      }));
+      const keys = ['activeProjectId', 'activeSeasonId:31'] as const;
+      const original = keys.map(key => localStorage.getItem(key));
+      localStorage.setItem(keys[0], '31');
+      localStorage.setItem(keys[1], '9');
+      try {
+        await httpClient.patch('/tasks/7/', {}, { adapter, headers: { 'X-Season-Id': 10 } });
+        await httpClient.patch('/tasks/7/', {}, { adapter, headers: { 'X-Season-Id': null } });
+        await httpClient.patch('/tasks/7/', {}, { adapter });
+        expect(adapter.mock.calls[0][0].headers.get('X-Season-Id')).toBe('10');
+        expect(adapter.mock.calls[1][0].headers.toJSON()).not.toHaveProperty('X-Season-Id');
+        expect(adapter.mock.calls[2][0].headers.get('X-Season-Id')).toBe('9');
+        expect(localStorage.getItem(keys[1])).toBe('9');
+      } finally {
+        keys.forEach((key, index) => {
+          const value = original[index];
+          if (value === null) localStorage.removeItem(key);
+          else localStorage.setItem(key, value);
+        });
+      }
+    });
+
     it('retries only metadata when the grower saves the dimensions for a later season', async () => {
       const { default: httpClient } = await import('../api/httpClient');
       const adapter = vi.fn<AxiosAdapter>()

@@ -550,6 +550,8 @@
     "savedFromSeason": "«{{name}}» retirada a partir de la temporada {{season}}.",
     "inUse": "Esta superficie tiene datos de cultivo o cambios que deben conservarse.",
     "recheck": "Comprobar de nuevo",
+    "previousDependencies": "Entradas anteriores",
+    "moreDependencies": "Más entradas",
     "rechecked": "La superficie o sus datos han cambiado. Se ha actualizado la vista previa.",
     "noLaterSeason": "Añade una temporada posterior o revisa los planes y las tareas que continúan.",
     "findings": {

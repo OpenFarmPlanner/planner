@@ -519,6 +519,8 @@
     "savedFromSeason": "‘{{name}}’ verwijderd vanaf seizoen {{season}}.",
     "inUse": "Dit teeltoppervlak heeft teeltgegevens of wijzigingen die bewaard blijven.",
     "recheck": "Opnieuw controleren",
+    "previousDependencies": "Vorige vermeldingen",
+    "moreDependencies": "Meer vermeldingen",
     "rechecked": "Het oppervlak of de gegevens zijn gewijzigd. Het voorbeeld is bijgewerkt.",
     "noLaterSeason": "Voeg een later seizoen toe of bekijk doorlopende teeltplannen en taken.",
     "findings": {

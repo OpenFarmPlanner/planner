@@ -53,7 +53,7 @@ it('shows an area plan as an estimate and sets rows with a live result', async (
   await waitFor(() => expect(onSaved).toHaveBeenCalled());
   expect(api.patch).toHaveBeenCalledWith(7, {
     row_count: 3, row_length_m: 5, in_row_spacing_m: 0.25, row_spacing_m: null,
-  });
+  }, undefined);
   expect(onDirtyChange).toHaveBeenLastCalledWith(false);
 });
 
@@ -109,7 +109,7 @@ it('keeps a saved millimetre-precise row length when editing another field', asy
   await waitFor(() => expect(onSaved).toHaveBeenCalled());
   expect(api.patch).toHaveBeenCalledWith(7, {
     row_count: 2, row_length_m: 2.015, in_row_spacing_m: null, row_spacing_m: 0.2,
-  });
+  }, undefined);
 });
 
 it('fits suggestions to the allocated area and saves inherited distances as null', async () => {
@@ -144,7 +144,7 @@ it('fits suggestions to the allocated area and saves inherited distances as null
   await waitFor(() => expect(onSaved).toHaveBeenCalled());
   expect(api.patch).toHaveBeenCalledWith(7, {
     row_count: 6, row_length_m: 10, in_row_spacing_m: null, row_spacing_m: null,
-  });
+  }, undefined);
 });
 
 it('defaults to the wider named side and switches using the edited row spacing', () => {
@@ -208,7 +208,7 @@ it('previews the area estimate before removing the rows', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Reihen entfernen' }));
   fireEvent.click(within(screen.getByRole('dialog', { name: 'Reihen entfernen?' })).getByRole('button', { name: 'Reihen entfernen' }));
   await waitFor(() => expect(onSaved).toHaveBeenCalled());
-  expect(api.patch).toHaveBeenCalledWith(7, { row_count: null });
+  expect(api.patch).toHaveBeenCalledWith(7, { row_count: null }, undefined);
 });
 
 it('offers no row actions on a read-only plan and none for individual plants', () => {

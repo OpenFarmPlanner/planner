@@ -1345,7 +1345,8 @@ export interface GeometryChangeRequest {
 
 export interface GeometryFinding {
   code: string;
-  tasks?: Array<{ id: number; title: string }>;
+  tasks?: Array<GeometryDependency & { title: string; due_date?: string | null; show_task_id?: boolean }>;
+  task_count?: number;
   [detail: string]: unknown;
 }
 
@@ -1354,6 +1355,12 @@ export interface SuggestedSeason {
   id: number;
   label: string;
   start_date: string;
+}
+
+interface GeometryDependency {
+  id: number;
+  season?: SuggestedSeason | null;
+  linkable?: boolean;
 }
 
 /** One target of a growing-area removal (#1637): deleted when unused, else retired. */
@@ -1380,6 +1387,12 @@ export interface AreaRemovalPreview {
   token: string | null;
 }
 
+export interface AreaRemovalDependencyPage {
+  area: number;
+  kind: 'plans' | 'tasks';
+  offset: number;
+}
+
 export interface AreaRemovalReceipt {
   kind: GrowingAreaKind;
   name: string;
@@ -1402,7 +1415,13 @@ export interface GeometryChangePreview {
   proposed: GeometryFactsPayload;
   affected_plans: {
     count: number;
-    results: Array<{ id: number; label: string; start: string | null; end: string | null }>;
+    results: Array<GeometryDependency & {
+      label: string;
+      start: string | null;
+      end: string | null;
+      show_planting_date?: boolean;
+      show_plan_id?: boolean;
+    }>;
   };
   descendant_count: number;
   /** The first later season the same checks allow for the proposed change. */
