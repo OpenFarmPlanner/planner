@@ -165,7 +165,7 @@
     "viewModeDescription": "Navigate, zoom and inspect details. Fields and beds can only be moved or edited in edit mode.",
     "editModeDescription": "Move areas or change their dimensions.",
     "editModeBanner": "Area editing active",
-    "locationEditModeHelp": "Move areas or change their dimensions.",
+    "locationEditModeHelp": "Edit growing areas here. Delete checks removal of the selection.",
     "editModeShortcut": "Shortcut: Alt+E",
     "locationEditModeAction": "Edit areas",
     "locationEditModeExit": "Finish editing areas",

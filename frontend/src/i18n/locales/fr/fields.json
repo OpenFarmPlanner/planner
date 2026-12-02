@@ -170,7 +170,7 @@
     "viewModeDescription": "Naviguer, zoomer et consulter les détails. Les parcelles et les planches ne peuvent être déplacées ou modifiées qu'en mode édition.",
     "editModeDescription": "Déplacez les surfaces ou modifiez leurs dimensions.",
     "editModeBanner": "Modification des surfaces active",
-    "locationEditModeHelp": "Déplacez les surfaces ou modifiez leurs dimensions.",
+    "locationEditModeHelp": "Modifiez les surfaces ici. Suppr vérifie si la sélection peut être supprimée.",
     "editModeShortcut": "Raccourci : Alt+E",
     "locationEditModeAction": "Modifier les surfaces",
     "locationEditModeExit": "Terminer la modification des surfaces",

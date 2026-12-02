@@ -170,7 +170,7 @@
     "viewModeDescription": "Naviga, usa lo zoom e consulta i dettagli. Puoi spostare o modificare appezzamenti e aiuole solo in modalità modifica.",
     "editModeDescription": "Sposta le superfici o modifica le loro dimensioni.",
     "editModeBanner": "Modifica delle superfici attiva",
-    "locationEditModeHelp": "Sposta le superfici o modifica le loro dimensioni.",
+    "locationEditModeHelp": "Modifica qui le superfici. Canc verifica se puoi rimuovere la selezione.",
     "editModeShortcut": "Scorciatoia: Alt+E",
     "locationEditModeAction": "Modifica superfici",
     "locationEditModeExit": "Termina la modifica delle superfici",

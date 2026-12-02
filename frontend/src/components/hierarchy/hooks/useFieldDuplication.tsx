@@ -11,6 +11,7 @@ interface UseFieldDuplicationParams {
   /** Beds of a field in the current table order. */
   getFieldBeds: (fieldId: number) => Bed[];
   ensureExpanded: (rowId: string) => void;
+  container?: () => HTMLElement;
   /** Called with the source id and the copy once it is saved and in state. */
   onDuplicated?: (sourceId: number, createdField: Field, createdBeds: Bed[]) => void;
   t: TFunction;
@@ -28,6 +29,7 @@ export function useFieldDuplication({
   setBeds,
   getFieldBeds,
   ensureExpanded,
+  container,
   onDuplicated,
   t,
 }: UseFieldDuplicationParams): { openDuplicateField: (fieldId: number) => void; dialog: ReactElement | null } {
@@ -64,6 +66,7 @@ export function useFieldDuplication({
       source={source}
       sourceBeds={getFieldBeds(source.id)}
       fields={fields}
+      container={container}
       onClose={() => setSourceId(null)}
       onDuplicate={handleDuplicate}
     />

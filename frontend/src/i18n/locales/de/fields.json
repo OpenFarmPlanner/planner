@@ -165,7 +165,7 @@
     "viewModeDescription": "Navigieren, hinein- und herauszoomen und Details öffnen. Parzellen und Beete lassen sich nur im Bearbeitungsmodus verschieben oder bearbeiten.",
     "editModeDescription": "Verschiebe Flächen oder ändere ihre Abmessungen.",
     "editModeBanner": "Flächenbearbeitung aktiv",
-    "locationEditModeHelp": "Verschiebe Flächen oder ändere ihre Abmessungen.",
+    "locationEditModeHelp": "Hier änderst du Flächen. Entf prüft das Entfernen der Auswahl.",
     "editModeShortcut": "Tastenkürzel: Alt+E",
     "locationEditModeAction": "Flächen bearbeiten",
     "locationEditModeExit": "Flächenbearbeitung beenden",

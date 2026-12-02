@@ -74,4 +74,27 @@ describe('useCommittedGraphicUndo', () => {
     act(() => { result.current.record(1); });
     expect(result.current.canUndo).toBe(false);
   });
+
+  it('requires Edit areas for both directions of physical history without blocking plant history', async () => {
+    api.revertBatch.mockResolvedValueOnce({ data: { batch_id: 21 } })
+      .mockResolvedValueOnce({ data: { batch_id: 22 } })
+      .mockResolvedValueOnce({ data: { batch_id: 23 } });
+    const { result, rerender } = renderHook(({ editing }) => useCommittedGraphicUndo(true, editing), {
+      initialProps: { editing: true },
+    });
+    act(() => { result.current.record(10); result.current.record(11, false, true); });
+    rerender({ editing: false });
+    await act(async () => { expect(await result.current.revert(11, true)).toBe('busy'); });
+    await act(async () => { expect(await result.current.undoLast()).toBe('undone'); });
+    expect(api.revertBatch.mock.calls).toEqual([[10]]);
+    expect(result.current.canUndo).toBe(false);
+    rerender({ editing: true });
+    await act(async () => { expect(await result.current.undoLast()).toBe('undone'); });
+    rerender({ editing: false });
+    await act(async () => { expect(await result.current.redoLast()).toBe('redone'); });
+    expect(result.current.canRedo).toBe(false);
+    expect(api.revertBatch.mock.calls).toEqual([[10], [11], [21]]);
+    rerender({ editing: true });
+    expect(result.current.canRedo).toBe(true);
+  });
 });

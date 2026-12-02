@@ -1,6 +1,6 @@
 import { useId, useMemo, useRef, useState } from 'react';
 import {
-  Button, Checkbox, FormControl, FormControlLabel, FormHelperText, FormLabel, Menu, MenuItem, Radio, RadioGroup, Typography,
+  Checkbox, FormControl, FormControlLabel, FormHelperText, FormLabel, Radio, RadioGroup, Typography,
 } from '@mui/material';
 import { plantingPlanAPI } from '../api/api';
 import { extractApiErrorMessage } from '../api/errors';
@@ -80,7 +80,7 @@ function cropSpacing(crop: Crop | undefined): RowSpacingDraft {
  * plants hand crop, date and cultivation to the individual plant editor,
  * which places them and saves the plan.
  */
-export function GraphicalPlanCreateDialog({ bed, beds, season, onClose, onCreated, onIndividual, onPlace, createArea }: {
+export function GraphicalPlanCreateDialog({ bed, beds, season, onClose, onCreated, onIndividual, onPlace }: {
   bed?: CropPlacementBed;
   beds: readonly CropPlacementBed[];
   season?: Season;
@@ -88,7 +88,6 @@ export function GraphicalPlanCreateDialog({ bed, beds, season, onClose, onCreate
   onCreated: (plan: PlantingPlan) => void;
   onIndividual?: (start: IndividualPlantStart) => void;
   onPlace?: (creation: CropLayoutCreation) => void;
-  createArea?: { parcels: { id: number; name: string }[]; addBed: (parcel: number) => void; addParcel: () => void };
 }) {
   const { t, i18n } = useTranslation(['plantingPlans', 'common', 'fields', 'hierarchy']);
   const placementId = useId();
@@ -103,7 +102,6 @@ export function GraphicalPlanCreateDialog({ bed, beds, season, onClose, onCreate
   const [saving, setSaving] = useState(false);
   const [pickedCultivation, setPickedCultivation] = useState<PlanCultivationType>();
   const typingSpacing = useRef(false);
-  const [parcelMenu, setParcelMenu] = useState<HTMLButtonElement | null>(null);
   const rotation = useRotationAcceptanceDraft();
   const cropList = useMemo(() => crops ?? [], [crops]);
   const cropOptions = useMemo(() => cropList.filter(crop => crop.id != null)
@@ -290,25 +288,6 @@ export function GraphicalPlanCreateDialog({ bed, beds, season, onClose, onCreate
           {suggestion && <FormHelperText sx={{ mx: 0 }}>
             {t('fields:graphical.cropLayout.suggestedRepresentation', { choice: suggestion })}
           </FormHelperText>}
-          {!hasMeasuredBed && createArea && <>
-            <Button size="small" sx={{ minHeight: 44, alignSelf: 'start' }}
-              aria-haspopup={createArea.parcels.length > 1 ? 'menu' : undefined}
-              aria-expanded={createArea.parcels.length > 1 ? Boolean(parcelMenu) : undefined}
-              onClick={event => {
-                if (createArea.parcels.length > 1) setParcelMenu(event.currentTarget);
-                else if (createArea.parcels.length === 1) createArea.addBed(createArea.parcels[0].id);
-                else createArea.addParcel();
-              }}>
-              {t(createArea.parcels.length ? 'hierarchy:actions.addBed' : 'hierarchy:actions.addField')}
-            </Button>
-            <Menu anchorEl={parcelMenu} open={Boolean(parcelMenu)} onClose={() => setParcelMenu(null)}
-              container={getGraphicalPortalContainer()}
-              slotProps={{ list: { 'aria-label': t('hierarchy:actions.addBed') } }}>
-              {createArea.parcels.map(parcel => <MenuItem key={parcel.id} onClick={() => createArea.addBed(parcel.id)}>
-                {parcel.name}
-              </MenuItem>)}
-            </Menu>
-          </>}
           {canPlace && <FormControlLabel label={t('fields:graphical.cropLayout.place')}
             control={<Checkbox size="small" checked={place} disabled={saving}
               onChange={event => changeDraft({ place: event.target.checked })} />} />}

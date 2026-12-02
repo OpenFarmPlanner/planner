@@ -1286,17 +1286,15 @@ test.describe('individual plants on a phone', () => {
     const panel = individualPlantsPanel(page);
     const banner = page.getByRole('banner');
     const addLocation = banner.getByRole('button', { name: /^Standort hinzufügen/ });
-    await expect(addLocation).toBeVisible();
-    const headerGeometry = async () => {
-      const [header, add] = await Promise.all([banner.boundingBox(), addLocation.boundingBox()]);
-      return header && add && { headerHeight: header.height, add: { ...add, y: add.y - header.y } };
-    };
+    await expect(addLocation).toHaveCount(0);
+    const headerGeometry = () => banner.boundingBox();
     const editPositions = page.getByTestId('graphical-object-preview').getByRole('button', { name: 'Positionen bearbeiten' });
     await editPositions.scrollIntoViewIfNeeded();
     const browseGeometry = await headerGeometry();
     await editPositions.tap();
     await expect(panel).toHaveAccessibleName('Positionen bearbeiten');
     await expect(graphicWorkspaceToolbar(page).getByRole('button', { name: 'Flächen bearbeiten', exact: true })).toHaveCount(0);
+    await expect(addLocation).toHaveCount(0);
     await expect.poll(headerGeometry).toEqual(browseGeometry);
 
     await activateCanvasTool(page, 'Alles einpassen', 'touch');

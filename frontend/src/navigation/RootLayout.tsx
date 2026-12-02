@@ -485,6 +485,9 @@ function RootLayout() {
     )) ?? null,
     [topbarContextActions],
   );
+  const reserveFieldsAddActionSpace = topbarContextActions.some(action => (
+    action.id === HIERARCHY_CREATE_LOCATION_ACTION_ID && action.hidden && action.reserveSpace
+  ));
   const isFieldsBedsGraphicalViewActive = useMemo(
     () => topbarTitleActions.some((action) => action.id === 'fields-view-mode-graphical' && action.active),
     [topbarTitleActions],
@@ -535,7 +538,8 @@ function RootLayout() {
   const activeMobileTopbarViewActionId = mobileTopbarViewActions.find((action) => action.active)?.id ?? null;
   const showMobileTopbarViewActions = isCompactTopbar
     && (isFieldsBedsPage || isCalendarPage)
-    && (mobileTopbarViewActions.length > 0 || (isFieldsBedsPage && Boolean(mobileFieldsAddLocationAction)));
+    && (mobileTopbarViewActions.length > 0
+      || (isFieldsBedsPage && (Boolean(mobileFieldsAddLocationAction) || reserveFieldsAddActionSpace)));
   const hasVisibleMobileContextActions = useMemo(
     () => [...topbarModeControls, ...topbarOverflowActions].some((action) => !action.hidden),
     [topbarModeControls, topbarOverflowActions],
@@ -1659,6 +1663,8 @@ function RootLayout() {
                         <AddIcon fontSize="small" />
                       </IconButton>
                     </AppTooltip>
+                  ) : isFieldsBedsPage && reserveFieldsAddActionSpace ? (
+                    <Box aria-hidden sx={{ width: COMPACT_TOPBAR_TOGGLE_SIZE, height: COMPACT_TOPBAR_TOGGLE_SIZE, flexShrink: 0 }} />
                   ) : null}
                 </Box>
               ) : null}

@@ -143,7 +143,10 @@ export async function activateCanvasTool(page: Page, name: string, input: 'mouse
   const collapse = await expandCompactCanvasTools(page, input);
   if (collapse) {
     await direct[tapOrClick]();
-    if (await collapse.isVisible()) await collapse[tapOrClick]();
+    // Fullscreen can replace the disclosure while the action is taking effect.
+    await collapse.evaluateAll(([button]) => {
+      if (button instanceof HTMLButtonElement && button.getClientRects().length) button.click();
+    });
     return;
   }
   const trigger = toolbar.getByRole('button', { name: 'Weitere Grafikwerkzeuge' });

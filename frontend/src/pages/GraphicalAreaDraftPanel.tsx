@@ -1,5 +1,6 @@
 import { forwardRef, useRef, useState, type KeyboardEvent, type Ref } from 'react';
-import { Alert, Box, Button, Paper, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, IconButton, Paper, Stack, TextField, Typography } from '@mui/material';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined';
 import OpenWithIcon from '@mui/icons-material/OpenWith';
 import { AppTooltip } from '../components/AppTooltip';
 import { useTranslation } from '../i18n';
@@ -194,6 +195,7 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
   onSave: () => void;
   onCancel: () => void;
   onEscape: () => void;
+  onRemove?: () => void;
   /** Starts moving this area together with others: the touch route to a move selection (#1779). */
   onMoveSeveral?: () => void;
   /** Undo and redo of the unsaved measurements (#1780). */
@@ -202,7 +204,7 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
   onInputsBlur?: () => void;
 }>(function GraphicalDimensionToolbar({
   name, correction, automatic, allowPartial, values, notice, saving, blocked, error, unchanged, focusInputs, onChange, onSave, onCancel, onEscape, onMoveSeveral,
-  history, onInputsBlur, reviewCurrent, onDeclaredAreaChange,
+  history, onInputsBlur, reviewCurrent, onDeclaredAreaChange, onRemove,
 }, ref) {
   const { t } = useTranslation(['fields', 'common', 'hierarchy']);
   const lengthInput = useRef<HTMLInputElement>(null);
@@ -250,6 +252,10 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
           <DraftHistoryButtons canUndo={history.canUndo} canRedo={history.canRedo} disabled={saving}
             onUndo={history.onUndo} onRedo={history.onRedo} />
         )}
+        {onRemove && <AppTooltip title={t('common:actions.delete')}>
+          <IconButton aria-label={t('common:actions.delete')} aria-keyshortcuts="Delete" color="error"
+            onClick={onRemove} sx={{ width: 44, height: 44 }}><DeleteOutlineIcon fontSize="small" /></IconButton>
+        </AppTooltip>}
         {onMoveSeveral && unchanged && (
           <AppTooltip title={moveSeveralLabel}>
             <Button onClick={onMoveSeveral} disabled={saving} aria-label={moveSeveralLabel}
