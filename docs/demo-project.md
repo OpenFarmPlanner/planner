@@ -457,6 +457,15 @@ The 1.2 m × 3 m bed is fully allocated, giving four 3 m rows and 300 plants.
 Switch direction, change a spacing, restore defaults and cancel. Reopen to
 check the original allocation and try saving and reloading the draft.
 
+In the same fixture, save the numeric rows on the long bed and choose
+**Grafisch platzieren** from the plan details. The Graphic toolbar shows
+length, width and **Pflanzabstände** with the inherited 0.04 m and 0.25 m
+values. Save the placement and reopen it in Graphic. Move the pattern
+sideways across the available bed width by dragging or using an arrow key.
+After reload, verify the placement, plant count and row metres. Try Undo
+and Redo before reloading. On a phone and in fullscreen, the same spacing
+popover and dimension fields remain available.
+
 ### Measurements in two Graphic tabs
 
 Use an existing active local user and the exact configured local database name
