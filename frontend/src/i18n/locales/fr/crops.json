@@ -1972,7 +1972,7 @@
       "loading": "Vérification des changements…",
       "unavailable": "L’aperçu est indisponible. Actualisez-le pour vérifier à nouveau le projet.",
       "conflict": "Cette version ne peut pas être restaurée en toute sécurité. Choisissez une autre version ou actualisez l’aperçu.",
-      "geometry_conflict": "Cette version écraserait des dimensions protégées de zones de culture. Choisissez une autre version.",
+      "geometry_conflict": "Cette version modifierait des dimensions protégées de zones de culture. Choisissez une autre version.",
       "stale": "Le projet ou la version sélectionnée a changé. Actualisez l’aperçu et vérifiez les changements avant de restaurer.",
       "too_large": "Ce projet dépasse la taille maximale pour l’aperçu de restauration. Contactez l’assistance.",
       "throttled": "Trop de demandes d’aperçu. Patientez un instant, puis actualisez l’aperçu.",

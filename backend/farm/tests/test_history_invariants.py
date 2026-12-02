@@ -495,6 +495,7 @@ class ProjectRestorePreviewTests(HistoryInvariantTestCase):
             'harvest_end_date': today - timedelta(days=90),
         })
         historical = self.versions[-1].revision
+        before_bed = next(version.revision for version in self.versions if version.step == 'field')
         geometry_preview = self.client.post(f'{API}/growing-area-geometry/preview/', {
             'kind': 'bed', 'id': bed['id'], 'season': current['id'],
             'action': 'physical_change', 'width_m': 2.5,
@@ -508,18 +509,20 @@ class ProjectRestorePreviewTests(HistoryInvariantTestCase):
         versions = GrowingAreaGeometryVersion.objects.filter(bed_id=bed['id']).order_by('pk')
         timeline = list(versions.values())
 
-        response = self.preview(historical)
-        self.assertEqual(response.status_code, 409, response.json())
-        self.assertEqual(response.json()['code'], 'project_restore_geometry_conflict')
-        self.assertNotIn('token', response.json())
-        self.assert_refusal_is_atomic(response.status_code, before, counts)
-        self.assertEqual(list(versions.values()), timeline)
+        for target in (historical, before_bed):
+            with self.subTest(target=target.pk):
+                response = self.preview(target)
+                self.assertEqual(response.status_code, 409, response.json())
+                self.assertEqual(response.json()['code'], 'project_restore_geometry_conflict')
+                self.assertNotIn('token', response.json())
+                self.assert_refusal_is_atomic(response.status_code, before, counts)
+                self.assertEqual(list(versions.values()), timeline)
 
-        # The transactional guard still applies to direct requests without a preview.
-        response = self.client.post(RESTORE_URL, {'history_id': historical.pk}, format='json')
-        self.assertEqual(response.json()['code'], 'project_restore_geometry_conflict')
-        self.assert_refusal_is_atomic(response.status_code, before, counts)
-        self.assertEqual(list(versions.values()), timeline)
+                # Direct requests still encounter the transactional guard.
+                response = self.client.post(RESTORE_URL, {'history_id': target.pk}, format='json')
+                self.assertEqual(response.json()['code'], 'project_restore_geometry_conflict')
+                self.assert_refusal_is_atomic(response.status_code, before, counts)
+                self.assertEqual(list(versions.values()), timeline)
 
     def test_preview_allows_restoring_a_different_setup_measurement(self):
         bed = self.measured_bed()

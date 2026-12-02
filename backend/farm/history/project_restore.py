@@ -24,6 +24,7 @@ from farm.models import (
     CropTaskTemplate,
     EntityRevision,
     GraphicPositionLock,
+    GrowingAreaGeometryVersion,
     MediaFile,
     ParcelRotationGroup,
     ParcelRotationMember,
@@ -491,6 +492,11 @@ def _restricted_plans(project: Project, error: RestrictedError) -> list[models.M
         isinstance(item, PlantingPlan) and item.project_id == project.pk for item in restricted
     ):
         return restricted
+    if any(
+        isinstance(item, GrowingAreaGeometryVersion) and item.project_id == project.pk
+        for item in restricted
+    ):
+        raise ProjectRestoreGeometryConflict("protected dated geometry history") from error
     raise ProjectRestoreConflict("protected dependent data") from error
 
 
@@ -502,7 +508,7 @@ def _validate_delete(project: Project, instances: list[models.Model]) -> None:
         collector.collect(instances)
     except RestrictedError as exc:
         _validate_delete(project, _restricted_plans(project, exc))
-        return
+        # The collector has also populated the cascades from the original areas.
     except ProtectedError as exc:
         raise ProjectRestoreConflict("protected dependent data") from exc
     _validate_collected(project, collector)
@@ -517,7 +523,8 @@ def _validate_collected(project: Project, collector: Collector) -> None:
             continue
         if model is GraphicPositionLock and _scoped_position_locks(objects, project.pk):
             continue
-        if removable_with_area(model, objects, project.pk):
+        if model is GrowingAreaGeometryVersion:
+            _validate_geometry_removal(project, objects)
             continue
         if model not in _MODELS.values() or any(obj.project_id != project.pk for obj in objects):
             raise ProjectRestoreConflict("untracked dependent data")
@@ -527,6 +534,14 @@ def _validate_collected(project: Project, collector: Collector) -> None:
                 type(obj) not in _MODELS.values() or obj.project_id != project.pk for obj in objects
             ):
                 raise ProjectRestoreConflict("external dependent data")
+
+
+def _validate_geometry_removal(project: Project, versions) -> None:
+    if removable_with_area(GrowingAreaGeometryVersion, versions, project.pk):
+        return
+    if all(version.project_id == project.pk for version in versions):
+        raise ProjectRestoreGeometryConflict("protected dated geometry history")
+    raise ProjectRestoreConflict("untracked dependent data")
 
 
 def _scoped_position_locks(objects, project_id: int) -> bool:

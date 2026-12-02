@@ -1972,7 +1972,7 @@
       "loading": "Comprobando los cambios…",
       "unavailable": "La vista previa no está disponible. Actualízala para volver a comprobar el proyecto.",
       "conflict": "Esta versión no se puede restaurar de forma segura. Elige otra versión o actualiza la vista previa.",
-      "geometry_conflict": "Esta versión sobrescribiría medidas protegidas de las áreas de cultivo. Elige otra versión.",
+      "geometry_conflict": "Esta versión cambiaría medidas protegidas de las áreas de cultivo. Elige otra versión.",
       "stale": "El proyecto o la versión seleccionada ha cambiado. Actualiza la vista previa y revisa los cambios antes de restaurar.",
       "too_large": "Este proyecto supera el tamaño máximo para la vista previa. Contacta con el equipo de soporte.",
       "throttled": "Hay demasiadas solicitudes de vista previa. Espera un momento y actualízala.",

@@ -1971,7 +1971,7 @@
       "loading": "A verificar as alterações…",
       "unavailable": "A pré-visualização está indisponível. Atualiza-a para verificar o projeto novamente.",
       "conflict": "Não é possível restaurar esta versão em segurança. Escolhe outra versão ou atualiza a pré-visualização.",
-      "geometry_conflict": "Esta versão substituiria medidas protegidas das áreas de cultivo. Escolhe outra versão.",
+      "geometry_conflict": "Esta versão alteraria medidas protegidas das áreas de cultivo. Escolhe outra versão.",
       "stale": "O projeto ou a versão selecionada mudou. Atualiza a pré-visualização e verifica as alterações antes de restaurar.",
       "too_large": "Este projeto excede o tamanho máximo para a pré-visualização. Contacta o apoio.",
       "throttled": "Demasiados pedidos de pré-visualização. Aguarda um momento e atualiza-a.",

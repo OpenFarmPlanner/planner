@@ -1911,7 +1911,7 @@
       "loading": "Die Änderungen werden ermittelt …",
       "unavailable": "Die Vorschau ist nicht verfügbar. Aktualisiere sie, um das Projekt erneut zu prüfen.",
       "conflict": "Diese Version kann nicht sicher wiederhergestellt werden. Wähle eine andere Version oder aktualisiere die Vorschau.",
-      "geometry_conflict": "Diese Version würde geschützte Maße von Anbauflächen überschreiben. Wähle eine andere Version.",
+      "geometry_conflict": "Diese Version würde geschützte Maße von Anbauflächen verändern. Wähle eine andere Version.",
       "stale": "Das Projekt oder die ausgewählte Version hat sich geändert. Aktualisiere die Vorschau und prüfe die Änderungen vor der Wiederherstellung.",
       "too_large": "Dieses Projekt überschreitet die Größenbegrenzung für die Vorschau. Wende dich an den Support.",
       "throttled": "Zu viele Anfragen für die Vorschau. Warte kurz und aktualisiere sie dann.",

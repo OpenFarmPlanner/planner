@@ -251,7 +251,7 @@ To check project restore, first save a recognizable name change on **Spät
 erfasstes Beet**. In the current season, use Graphic to increase the width
 and confirm a physical change from the season start. Open **Version
 history** and select the name-change entry. The preview explains that it would
-overwrite protected measurements and disables **Restore version**. Cancel
+change protected measurements and disables **Restore version**. Cancel
 and check that the new area and previous-season plan are still present.
 Repeat with a setup correction on **Ungenutztes neues Beet** to verify that a
 restorable version still shows its impact and enables confirmation.

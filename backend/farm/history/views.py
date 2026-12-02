@@ -186,7 +186,7 @@ def _project_restore_conflict_response():
 def _project_restore_geometry_conflict_response():
     return api_error_response(
         code="project_restore_geometry_conflict",
-        detail="This version would overwrite protected growing area measurements.",
+        detail="This version would change protected growing area measurements.",
         status_code=status.HTTP_409_CONFLICT,
     )
 
