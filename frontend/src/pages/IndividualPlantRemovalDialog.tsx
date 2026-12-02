@@ -9,9 +9,8 @@ import { groupPlantsByPlan, type GraphicalIndividualPlant } from './graphicalInd
 import { individualCountAfterRemoval, individualRemovalBlock, type IndividualRemovalMode } from './individualPlantGeometry';
 
 /** Confirms removing the selected plants: the plants themselves or only their positions (#1727). */
-export function IndividualPlantRemovalDialog({ plants, locked, onCancel, onConfirm }: {
+export function IndividualPlantRemovalDialog({ plants, onCancel, onConfirm }: {
   plants: readonly GraphicalIndividualPlant[];
-  locked: boolean;
   onCancel: () => void;
   onConfirm: (mode: IndividualRemovalMode) => void;
 }) {
@@ -50,8 +49,7 @@ export function IndividualPlantRemovalDialog({ plants, locked, onCancel, onConfi
             ))}
           </Box>
         )}
-        {locked ? <Alert severity="info">{t('fields:graphical.positionLock.blocked')}</Alert> :
-          <RadioGroup value={mode} onChange={event => setMode(event.target.value as IndividualRemovalMode)} aria-label={title}>
+        <RadioGroup value={mode} onChange={event => setMode(event.target.value as IndividualRemovalMode)} aria-label={title}>
           <FormControlLabel value="plant" disabled={Boolean(plantBlock)} control={<Radio />} label={<Stack>
             <Typography variant="body2">{t(single ? 'fields:individualPlants.removal.plant' : 'fields:individualPlants.removal.plants')}</Typography>
             <Typography variant="caption" color="text.secondary">{single
@@ -63,8 +61,8 @@ export function IndividualPlantRemovalDialog({ plants, locked, onCancel, onConfi
             <Typography variant="caption" color="text.secondary">{t(single
               ? 'fields:individualPlants.removal.positionHint' : 'fields:individualPlants.removal.positionsHint')}</Typography>
           </Stack>} />
-        </RadioGroup>}
-        {!locked && plantBlock && <Alert severity="info" action={blockedPlan ? (
+        </RadioGroup>
+        {plantBlock && <Alert severity="info" action={blockedPlan ? (
           <Button component={Link} to={plantingPlanDetailPath(blockedPlan)} size="small">
             {t('fields:individualPlants.details')}</Button>
         ) : undefined}>
@@ -77,7 +75,7 @@ export function IndividualPlantRemovalDialog({ plants, locked, onCancel, onConfi
       confirmLabel={mode === 'plant'
         ? t(single ? 'fields:individualPlants.removal.plant' : 'fields:individualPlants.removal.plants')
         : t(single ? 'fields:individualPlants.removal.position' : 'fields:individualPlants.removal.positions')}
-      confirmButtonProps={{ color: 'error', disabled: locked }}
+      confirmButtonProps={{ color: 'error' }}
       onCancel={onCancel} onConfirm={() => onConfirm(mode)} />
   );
 }

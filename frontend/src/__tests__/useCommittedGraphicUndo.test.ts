@@ -38,17 +38,17 @@ describe('useCommittedGraphicUndo', () => {
     expect(result.current.canUndo).toBe(false);
   });
 
-  it('keeps the inverse available when undo or redo is blocked by a lock', async () => {
-    api.revertBatch.mockRejectedValueOnce(conflict('graphic_position_locked'))
+  it('keeps the inverse available when undo or redo is temporarily busy', async () => {
+    api.revertBatch.mockRejectedValueOnce(conflict('graphic_area_move_busy'))
       .mockResolvedValueOnce({ data: { batch_id: 12 } })
-      .mockRejectedValueOnce(conflict('graphic_position_locked'))
+      .mockRejectedValueOnce(conflict('graphic_area_move_busy'))
       .mockResolvedValueOnce({ data: { batch_id: 13 } });
     const { result } = renderHook(() => useCommittedGraphicUndo(true));
     act(() => { result.current.record(11); });
-    await act(async () => { expect(await result.current.undoLast()).toBe('locked'); });
+    await act(async () => { expect(await result.current.undoLast()).toBe('failed'); });
     expect(result.current.canUndo).toBe(true);
     await act(async () => { expect(await result.current.undoLast()).toBe('undone'); });
-    await act(async () => { expect(await result.current.redoLast()).toBe('locked'); });
+    await act(async () => { expect(await result.current.redoLast()).toBe('failed'); });
     expect(result.current.canRedo).toBe(true);
     await act(async () => { expect(await result.current.redoLast()).toBe('redone'); });
     expect(api.revertBatch.mock.calls).toEqual([[11], [11], [12], [12]]);

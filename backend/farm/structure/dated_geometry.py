@@ -34,7 +34,6 @@ from farm.services.geometry_changes import (
 )
 from farm.services.graphic_area_moves import GraphicInferredPositionSerializer
 from farm.services.graphic_measurements import check_measurement_match
-from farm.services.graphic_position_locks import require_unlocked_area_reparent
 from farm.services.growing_area_geometry import (
     AreaKind,
     GeometryFacts,
@@ -220,8 +219,6 @@ def guard_geometry_update(
     if proposed == base:
         _strip(kind, validated_data)
         return
-    if proposed.parent_id != base.parent_id:
-        require_unlocked_area_reparent(instance, proposed.parent_id)
     if target is not None and target.state != GrowingAreaGeometryVersion.STATE_ACTIVE:
         raise GeometryPreviewRequired({
             'code': 'geometry_area_retired',

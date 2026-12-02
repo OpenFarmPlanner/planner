@@ -509,3 +509,12 @@ Y = 1.20 m from the parcel's top-left. Verify the values in the dialog after
 reloading and rotating. Undo and redo the move. Try coordinates outside the
 parcel, and repeat on a phone in fullscreen. In view mode, focus the canvas
 and try **0**, **1** with a single area selected, **R**, **Shift+R** and **F**.
+
+For the position-lock upgrade check, prepare a disposable copy using the
+previous release. In addition to the measured parcel and bed, use the
+fixture's planting-plan flows to place a stem and a crop pattern. Save a
+position lock for each of the four objects and record their positions.
+Stop the old application, upgrade the same local database through migration
+`0186`, and reopen Graphic. Compare the saved geometry first, then move the
+objects in their usual editing modes. Check relative child positions after
+moving the parcel, then undo, redo and reload.

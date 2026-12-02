@@ -24,7 +24,6 @@ from farm.models import (
     CropSupplierData,
     CropTaskTemplate,
     EntityRevision,
-    GraphicPositionLock,
     GrowingAreaGeometryVersion,
     MediaFile,
     ParcelRotationGroup,
@@ -39,7 +38,6 @@ from farm.models import (
 )
 from farm.services.crop_inheritance import lock_crop_project
 from farm.services.crop_media import reconcile_media_orphans
-from farm.services.graphic_position_locks import prune_unplaced_position_locks
 from farm.services.growing_area_geometry import (
     AREA_MODELS,
     GeometryHistoryConflict,
@@ -522,8 +520,6 @@ def _validate_collected(project: Project, collector: Collector) -> None:
     for model, objects in collected:
         if model._meta.model_name == "croptimingwindow":
             continue
-        if model is GraphicPositionLock and _scoped_position_locks(objects, project.pk):
-            continue
         if model is GrowingAreaGeometryVersion:
             _validate_geometry_removal(project, objects)
             continue
@@ -546,14 +542,6 @@ def _validate_geometry_removal(
     if all(version.project_id == project.pk for version in collected):
         raise ProjectRestoreGeometryConflict("protected dated geometry history")
     raise ProjectRestoreConflict("untracked dependent data")
-
-
-def _scoped_position_locks(objects, project_id: int) -> bool:
-    # Preferences follow deletions in the restored project and are kept
-    # outside the checkpoint's cultivation and geometry history.
-    if isinstance(objects, models.QuerySet):
-        return not objects.exclude(location__project_id=project_id).exists()
-    return all(lock.location.project_id == project_id for lock in objects)
 
 
 def _validated_target(
@@ -602,7 +590,6 @@ def apply_project_state(
         reconcile_project_geometry(project)
     except GeometryHistoryConflict as exc:
         raise ProjectRestoreGeometryConflict("protected dated geometry history") from exc
-    prune_unplaced_position_locks(project.pk)
     reconcile_media_orphans(project.pk)
 
 

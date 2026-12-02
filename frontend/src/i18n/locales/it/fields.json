@@ -30,14 +30,6 @@
     "graphical": "Grafica"
   },
   "graphical": {
-    "positionLock": {
-      "lock": "Blocca posizione",
-      "unlock": "Sblocca posizione",
-      "locked": "Posizione bloccata",
-      "blocked": "Sblocca la posizione per modificarla.",
-      "descendantsBlocked": "Sblocca le posizioni in quest’area prima di spostarla in un’altra sede.",
-      "saveFailed": "Impossibile salvare il blocco della posizione."
-    },
     "display": {
       "title": "Visualizzazione del grafico",
       "layers": "Livelli",
@@ -290,7 +282,6 @@
       "size": "{{length}} × {{width}} m ({{area}} m²)"
     },
     "dimensions": {
-      "lockedSibling": "Un’area vicina ha una posizione automatica bloccata. Sbloccala prima di modificare le misure.",
       "saved": "Misure di «{{name}}» salvate.",
       "title": "Misure di «{{name}}»",
       "notMeasured": "Nessuna misura registrata. Inserisci lunghezza e larghezza.",

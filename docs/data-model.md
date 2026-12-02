@@ -112,10 +112,6 @@ erDiagram
     Field ||--o{ Bed : "has (Beet)"
     Bed ||--o| BedLayout : "1:1 map position"
     Field ||--o| FieldLayout : "1:1 map position"
-    Location ||--o{ GraphicPositionLock : "editor safeguard"
-    Field o|--o{ GraphicPositionLock : "parcel position"
-    Bed o|--o{ GraphicPositionLock : "bed position"
-    PlantingPlan o|--o{ GraphicPositionLock : "stem or crop layout"
     Location ||--o{ GrowingAreaGeometryVersion : "dated geometry"
     Field ||--o{ GrowingAreaGeometryVersion : "dated geometry"
     Bed ||--o{ GrowingAreaGeometryVersion : "dated geometry"
@@ -237,16 +233,12 @@ erDiagram
   The legend provides a keyboard-accessible bed picker and status description.
   The bed detail route lists its tasks in due date order and uses the existing
   task status update to mark them complete.
-  `GraphicPositionLock` records one lock per location and placed target. The
-  target identifies a parcel, bed, stem UUID, or planting plan with a crop
-  layout. The editor preference is stored separately from layouts, geometry
-  versions, and project history. Position changes honor the current preference
-  across Graphic moves, their checked undo and redo, dated resize confirmation,
-  and ordinary saves. A parent move carries descendants at the same relative
-  offsets. Reassigning an area to another location requires unlocking its
-  descendants first. A deleted parcel, bed, or planting plan loses its locks.
-  Removing a crop layout clears its lock so a later placement starts unlocked.
-  Project restore keeps the locks for placements that survive the restore.
+  Migration `0186_remove_graphic_position_lock` drops only the retired position
+  preference table. Layouts, dated geometry and version history retain their
+  existing rows. The migration and backend are deployed together after stopping
+  processes that still query the old table. Reversing the schema change
+  recreates an empty preference table. An older client tab can reload to use
+  the current editing controls.
   For local acceptance, `seed_graphical_layout_acceptance --username USER
   --database-name LOCAL_DATABASE` previews an isolated project with three plots
   and long bed names (from `backend/` via `pdm run python manage.py`). After

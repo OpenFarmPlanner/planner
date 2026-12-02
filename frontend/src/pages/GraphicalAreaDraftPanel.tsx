@@ -187,7 +187,6 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
   reviewCurrent?: () => void;
   /** Nothing to save yet. */
   unchanged: boolean;
-  locked?: boolean;
   /** Only a deliberate command, never a selection, moves the focus to the inputs. */
   focusInputs: boolean;
   onChange: (lengthM: number | null, widthM: number | null) => void;
@@ -203,7 +202,7 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
   onInputsBlur?: () => void;
 }>(function GraphicalDimensionToolbar({
   name, correction, automatic, allowPartial, values, notice, saving, blocked, error, unchanged, focusInputs, onChange, onSave, onCancel, onEscape, onMoveSeveral,
-  history, onInputsBlur, locked, reviewCurrent, onDeclaredAreaChange,
+  history, onInputsBlur, reviewCurrent, onDeclaredAreaChange,
 }, ref) {
   const { t } = useTranslation(['fields', 'common', 'hierarchy']);
   const lengthInput = useRef<HTMLInputElement>(null);
@@ -212,17 +211,17 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
     && (values.lengthM !== invalidPair.length || values.widthM !== invalidPair.width);
   if (controlledMeasurementsChanged) setInvalidPair(null);
   const measurementsValid = !invalidPair || controlledMeasurementsChanged;
-  useFocusAfterMenu(lengthInput, focusInputs && !locked);
+  useFocusAfterMenu(lengthInput, focusInputs);
   const measured = values.declaredArea === undefined
     ? (allowPartial ? values.lengthM !== null || values.widthM !== null
       : values.lengthM !== null && values.widthM !== null) && measurementsValid
     : (normalizeAreaValue(parseAreaValue(values.declaredArea)) ?? 0) > 0;
-  const canSave = measured && !saving && !blocked && !unchanged && !locked && !reviewCurrent;
+  const canSave = measured && !saving && !blocked && !unchanged && !reviewCurrent;
   const toolbarTitle = correction ? t('hierarchy:geometryChange.correction') : name;
   const moveSeveralLabel = t('graphical.moveSelection.start');
   return (
     <GraphicalContextToolbar ref={ref} label={correction ? toolbarTitle : t('graphical.dimensions.title', { name })} title={toolbarTitle}
-      hint={notice} locked={locked} testId="graphical-area-dimensions"
+      hint={notice} testId="graphical-area-dimensions"
       footer={error && <Alert severity="error" sx={{ py: 0 }}>
         {error}
         {reviewCurrent && <Box>
@@ -251,7 +250,7 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
           <DraftHistoryButtons canUndo={history.canUndo} canRedo={history.canRedo} disabled={saving}
             onUndo={history.onUndo} onRedo={history.onRedo} />
         )}
-        {onMoveSeveral && unchanged && !locked && (
+        {onMoveSeveral && unchanged && (
           <AppTooltip title={moveSeveralLabel}>
             <Button onClick={onMoveSeveral} disabled={saving} aria-label={moveSeveralLabel}
               sx={{ minHeight: 44, minWidth: { xs: 44, sm: 64 }, px: { xs: 0, sm: 2 } }}>
@@ -261,7 +260,7 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
           </AppTooltip>
         )}
         {!automatic && <Button onClick={onCancel} sx={{ minHeight: 44, px: { xs: 1, sm: 2 } }}>{t('common:actions.cancel')}</Button>}
-        {!automatic && !locked && <Button type="submit" form="graphical-dimension-form" variant="contained" disabled={!canSave}
+        {!automatic && <Button type="submit" form="graphical-dimension-form" variant="contained" disabled={!canSave}
           sx={{ minHeight: 44, px: { xs: 1, sm: 2 } }}>{t('common:actions.save')}</Button>}
       </>}>
       <Stack id="graphical-dimension-form" component="form" noValidate direction="row"
@@ -274,19 +273,19 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
         onKeyDown={event => {
           if (!automatic || event.key !== 'Enter' || event.nativeEvent.isComposing) return;
           event.preventDefault();
-          if (!saving && !blocked && !unchanged && !reviewCurrent && !locked) onSave();
+          if (!saving && !blocked && !unchanged && !reviewCurrent) onSave();
         }}
         onSubmit={event => {
           event.preventDefault();
           if (canSave) onSave();
         }}>
-        {onDeclaredAreaChange ? <TextField size="small" inputRef={lengthInput} disabled={saving || locked}
+        {onDeclaredAreaChange ? <TextField size="small" inputRef={lengthInput} disabled={saving}
           label={t('hierarchy:columns.area')} value={values.declaredArea}
           slotProps={{ htmlInput: { inputMode: 'decimal' } }} sx={{ width: 112 }}
           onChange={event => onDeclaredAreaChange(event.target.value)} />
           : <MeasurementFields lengthM={values.lengthM} widthM={values.widthM} lengthInputRef={lengthInput}
             compact allowPartial={allowPartial} requireComplete={automatic}
-            disabled={blocked || locked || Boolean(!automatic && saving)} readOnly={saving}
+            disabled={blocked || Boolean(!automatic && saving)} readOnly={saving}
             onChange={(length, width, valid) => {
               setInvalidPair(valid ? null : { length, width });
               onChange(length, width);

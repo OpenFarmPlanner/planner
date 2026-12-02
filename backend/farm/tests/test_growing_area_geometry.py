@@ -19,7 +19,6 @@ from farm.models import (
     Bed,
     EntityRevision,
     Field,
-    GraphicPositionLock,
     GrowingAreaGeometryVersion,
     Location,
     Project,
@@ -289,20 +288,12 @@ class RestoreAndDeletionTest(GeometryTimelineTestCase):
         bed.width_m = 2
         bed.save()
         extra = Bed.objects.create(project=self.project, field=self.parcel, name='Later bed')
-        survivor = GraphicPositionLock.objects.create(
-            location=self.location, bed=self.bed, target=f'bed:{self.bed.pk}',
-        )
-        removed = GraphicPositionLock.objects.create(
-            location=self.location, bed=extra, target=f'bed:{extra.pk}',
-        )
         EntityRevision.objects.create(
             project=self.project, entity_type='bed', object_id=extra.pk,
             action=EntityRevision.ACTION_CREATED, snapshot={'id': extra.pk},
         )
         restore_project_version(self.project, checkpoint, user_name='tester')
         self.assertFalse(Bed.objects.filter(pk=extra.pk).exists())
-        self.assertFalse(GraphicPositionLock.objects.filter(pk=removed.pk).exists())
-        self.assertTrue(GraphicPositionLock.objects.filter(pk=survivor.pk).exists())
         self.assertEqual(Version.objects.get(bed=self.bed).confirmed_area_sqm, Decimal('10.0'))
 
     def test_only_setup_records_cascade_with_a_removed_area(self):

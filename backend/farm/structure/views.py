@@ -53,12 +53,6 @@ from farm.services.graphic_area_moves import (
     load_graphic_area_scene,
     move_graphic_areas,
 )
-from farm.services.graphic_position_locks import (
-    GraphicPositionLockSerializer,
-    graphic_position_locks,
-    require_unlocked_area_edit,
-    set_graphic_position_lock,
-)
 from farm.services.growing_area_geometry import (
     batched_initial_versions,
     geometry_creation_season,
@@ -102,7 +96,6 @@ def _layout_scene_payload(scene: GraphicAreaScene) -> dict:
         'field_layouts': FieldLayoutSerializer(scene.field_layouts.values(), many=True).data,
         'location_boundary': serialize_location_boundary(scene.location),
         'move_revision': scene.revision,
-        'position_locks': graphic_position_locks(scene.location.pk),
     }
 
 
@@ -217,17 +210,6 @@ class LocationViewSet(
     serializer_class = LocationSerializer
     ensure_default_location = True
 
-    @action(
-        detail=True, methods=['patch'], url_path='position-locks',
-        history_read_only=True, ensure_default_location=False,
-    )
-    def position_locks(self, request, pk=None):
-        location = self.get_object()
-        payload = GraphicPositionLockSerializer(data=request.data)
-        payload.is_valid(raise_exception=True)
-        locks = set_graphic_position_lock(location, payload.validated_data)
-        return Response({'position_locks': locks})
-
     def perform_create(self, serializer):
         boundary = serializer.validated_data.pop('location_boundary', None)
         with creation_season(self.request):
@@ -310,8 +292,6 @@ class FieldViewSet(
         placement = serializer.validated_data.pop('layout', None)
         graphic = _begin_area_position_edit(serializer, placement, 'location')
         serializer.instance = lock_individual_parcel(serializer.instance)
-        if graphic:
-            require_unlocked_area_edit(serializer.instance)
         guard_geometry_update(
             self.request, serializer.instance, serializer.validated_data,
             graphic_position_edit=graphic, placement=placement,
@@ -438,8 +418,6 @@ class BedViewSet(
             pk=serializer.instance.pk, project_id=self.request.active_project.pk,
         )
         serializer.instance = bed
-        if graphic:
-            require_unlocked_area_edit(bed)
         guard_geometry_update(
             self.request, bed, serializer.validated_data,
             graphic_position_edit=graphic, placement=placement,

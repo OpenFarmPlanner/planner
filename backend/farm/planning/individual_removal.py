@@ -17,7 +17,6 @@ from farm.history.records import (
 )
 from farm.models import BatchOperation, EntityRevision, PlantingPlan, Project
 from farm.services.crop_inheritance import lock_crop_project
-from farm.services.graphic_position_locks import require_unlocked_stem_edits
 from farm.services.tasks import synchronize_plan_tasks
 
 from .individual_graphic import IndividualGraphicConflict
@@ -126,7 +125,6 @@ def remove_individual_stems(view, data: dict, visible: QuerySet[PlantingPlan]) -
         check_placement_version(plan, item['placement_updated_at'])
         stems = {str(stem) for stem in item['stems']}
         remaining, count = _planned_change(plan, stems, data['mode'])
-        require_unlocked_stem_edits(plan, remaining)
         updates.append((plan, remaining, count))
         before[str(plan.pk)] = {
             'individual_count': plan.individual_count,

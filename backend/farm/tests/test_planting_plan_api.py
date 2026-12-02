@@ -1559,64 +1559,27 @@ def test_pure_crop_layout_moves_have_checked_undo_and_redo(representation):
     def revert(receipt):
         return client.post(f'/openfarmplanner/api/history/batch/{receipt}/revert/')
 
-    lock_url = f'/openfarmplanner/api/locations/{bed.field.location_id}/position-locks/'
-    lock = {'target': f"layout:{created.json()['id']}", 'locked': True}
-    assert client.patch(lock_url, lock, format='json').status_code == 200
     before = client.get(url).json()
-    rejected = client.post(f'{url}layout-placement/', {
-        'layout': {**before['layout'], 'y_m': 0.2}, 'expected_updated_at': before['updated_at'],
-    }, format='json')
-    assert rejected.status_code == 409, rejected.content
-    assert rejected.json()['code'] == 'graphic_position_locked'
-    for stale_layout in ({**before['layout'], 'y_m': 0.2}, None):
-        rejected = client.put(url, {
-            'crop': crop.pk, 'bed': bed.pk, 'planting_date': today.isoformat(),
-            'layout': stale_layout,
-        }, format='json')
-        assert rejected.status_code == 409, rejected.content
-        assert rejected.json()['code'] == 'graphic_position_locked'
-    if representation == 'rows':
-        rejected = client.post(f'{url}layout-placement/', {
-            'layout': before['layout'], 'expected_updated_at': before['updated_at'],
-            'in_row_spacing_m': 0.1,
-        }, format='json')
-        assert rejected.status_code == 409, rejected.content
-        assert rejected.json()['code'] == 'graphic_position_locked'
-    assert client.get(url).json()['layout'] == before['layout']
     saved = client.put(url, {
         'crop': crop.pk, 'bed': bed.pk, 'planting_date': today.isoformat(),
         'layout': before['layout'], 'notes': 'The same layout',
     }, format='json')
     assert saved.status_code == 200, saved.content
     assert saved.json()['layout'] == before['layout']
-    assert client.patch(lock_url, {**lock, 'locked': False}, format='json').status_code == 200
 
     first, second = move(0.2), move(0.4)
     assert revert(first).status_code == 409
-    assert client.patch(lock_url, lock, format='json').status_code == 200
-    rejected = revert(second)
-    assert rejected.status_code == 409, rejected.content
-    assert rejected.json()['code'] == 'graphic_position_locked'
-    assert float(client.get(url).json()['layout']['y_m']) == 0.4
-    assert client.patch(lock_url, {**lock, 'locked': False}, format='json').status_code == 200
     undo_second = revert(second)
     assert undo_second.status_code == 200, undo_second.content
     undo_first = revert(first)
     assert undo_first.status_code == 200, undo_first.content
     assert float(client.get(url).json()['layout']['y_m']) == 0
-    assert client.patch(lock_url, lock, format='json').status_code == 200
-    rejected = revert(undo_first.json()['batch_id'])
-    assert rejected.status_code == 409, rejected.content
-    assert rejected.json()['code'] == 'graphic_position_locked'
-    assert float(client.get(url).json()['layout']['y_m']) == 0
-    assert client.patch(lock_url, {**lock, 'locked': False}, format='json').status_code == 200
     assert revert(undo_first.json()['batch_id']).status_code == 200
     assert revert(undo_second.json()['batch_id']).status_code == 200
     final = client.get(url).json()
     assert float(final['layout']['y_m']) == 0.4
     assert final['plants_count'] == created.json()['plants_count']
 
-    assert client.patch(lock_url, lock, format='json').status_code == 200
     remove_data = {'layout': None, 'expected_updated_at': final['updated_at']}
     preview = client.post(f'{url}layout-placement/', remove_data, format='json')
     assert preview.status_code == 200, preview.content
@@ -1624,8 +1587,6 @@ def test_pure_crop_layout_moves_have_checked_undo_and_redo(representation):
         **remove_data, 'confirmed_allocation': preview.json()['after'],
     }, format='json')
     assert removed.status_code == 200, removed.content
-    layouts_url = lock_url.replace('position-locks/', 'layouts/')
-    assert client.get(layouts_url).json()['position_locks'] == []
     place_data = {'layout': initial, 'expected_updated_at': removed.json()['updated_at']}
     preview = client.post(f'{url}layout-placement/', place_data, format='json')
     assert preview.status_code == 200, preview.content
@@ -1633,10 +1594,7 @@ def test_pure_crop_layout_moves_have_checked_undo_and_redo(representation):
         **place_data, 'confirmed_allocation': preview.json()['after'],
     }, format='json')
     assert placed.status_code == 200, placed.content
-    assert client.get(layouts_url).json()['position_locks'] == []
-    assert client.patch(lock_url, lock, format='json').status_code == 200
     assert client.delete(url).status_code == 204
-    assert client.get(layouts_url).json()['position_locks'] == []
 
 
 @pytest.mark.django_db

@@ -30,14 +30,6 @@
     "graphical": "Gráfico"
   },
   "graphical": {
-    "positionLock": {
-      "lock": "Bloquear posición",
-      "unlock": "Desbloquear posición",
-      "locked": "Posición bloqueada",
-      "blocked": "Desbloquea la posición para cambiarla.",
-      "descendantsBlocked": "Desbloquea las posiciones de esta superficie antes de moverla a otra ubicación.",
-      "saveFailed": "No se pudo guardar el bloqueo de la posición."
-    },
     "display": {
       "title": "Vista del gráfico",
       "layers": "Capas",
@@ -290,7 +282,6 @@
       "size": "{{length}} × {{width}} m ({{area}} m²)"
     },
     "dimensions": {
-      "lockedSibling": "Un área contigua tiene una posición automática bloqueada. Desbloquéala antes de cambiar las medidas.",
       "saved": "Medidas de «{{name}}» guardadas.",
       "title": "Medidas de «{{name}}»",
       "notMeasured": "Aún no hay medidas. Introduce la longitud y la anchura.",

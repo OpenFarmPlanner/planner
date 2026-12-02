@@ -15,7 +15,6 @@ interface LayoutData {
   field_layouts: FieldLayoutEntry[];
   location_boundary?: LocationBoundaryOrigin | null;
   move_revision?: string;
-  position_locks?: string[];
 }
 
 const mockUseHierarchyData = vi.fn();
@@ -445,19 +444,6 @@ describe("GraphicalFields", async () => {
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('region', { name: 'Beet 1' })).not.toBeInTheDocument();
     expect(bed).toHaveFocus();
-  });
-
-  it('shows a locked bed to a read-only viewer without offering lock changes', async () => {
-    listByLocationMock.mockResolvedValueOnce({ data: {
-      bed_layouts: [], field_layouts: [], position_locks: ['bed:100'],
-    } });
-    await renderGraphic(<GraphicalFields />);
-    const bed = await screen.findByRole('button', { name: 'Beet · Beet 1' });
-    fireEvent.click(bed);
-    expect(await screen.findByRole('img', { name: 'Position gesperrt' })).toBeVisible();
-    fireEvent.keyDown(bed, { key: 'F10', shiftKey: true });
-    expect(await screen.findByRole('menu', { name: 'Beet 1' })).toBeVisible();
-    expect(screen.queryByRole('menuitem', { name: /Position (?:ent)?sperren/ })).not.toBeInTheDocument();
   });
 
   it("keeps field world geometry identical between desktop and mobile viewport sizes", async () => {

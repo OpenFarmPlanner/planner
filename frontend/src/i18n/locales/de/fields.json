@@ -30,14 +30,6 @@
     "graphical": "Grafik"
   },
   "graphical": {
-    "positionLock": {
-      "lock": "Position sperren",
-      "unlock": "Position entsperren",
-      "locked": "Position gesperrt",
-      "blocked": "Entsperre die Position, um sie zu ändern.",
-      "descendantsBlocked": "Entsperre die Positionen in dieser Fläche, bevor du sie an einen anderen Standort verschiebst.",
-      "saveFailed": "Die Positionssperre konnte nicht gespeichert werden."
-    },
     "display": {
       "title": "Darstellung der Grafik",
       "layers": "Ebenen",
@@ -281,7 +273,6 @@
       "size": "{{length}} × {{width}} m ({{area}} m²)"
     },
     "dimensions": {
-      "lockedSibling": "Eine nicht gespeicherte Nachbarposition ist gesperrt. Entsperre sie, bevor du die Maße änderst.",
       "saved": "Abmessungen von „{{name}}“ gespeichert.",
       "title": "Abmessungen von „{{name}}“",
       "notMeasured": "Noch keine Maße erfasst. Länge und Breite eingeben.",
