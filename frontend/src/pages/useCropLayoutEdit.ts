@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { isAxiosError } from 'axios';
 import { plantingPlanAPI } from '../api/api';
-import { extractApiErrorCode, extractApiErrorMessage } from '../api/errors';
+import { extractApiErrorMessage } from '../api/errors';
 import type { CropLayoutPlacementPreview, CropLayoutRecordedConflict, CropLayoutSpacingInput, PlantLayout, PlantingPlan } from '../api/types';
 import { formatCropDisplayName } from '../crops/cropDisplay';
 import { cropLayoutCorrectionMessage } from '../planting-plans/cropLayoutCorrectionMessage';
@@ -120,7 +120,7 @@ function layoutValues(plan: PlantingPlan): CropLayoutValues | null {
   return original;
 }
 
-export function useCropLayoutEdit(onPositionLocked?: (locationId: number) => Promise<void>) {
+export function useCropLayoutEdit() {
   const { t } = useTranslation(['fields', 'plantingPlans']);
   const [edit, setEdit] = useState<CropLayoutEdit | null>(null);
   const [saving, setSaving] = useState(false);
@@ -363,9 +363,6 @@ export function useCropLayoutEdit(onPositionLocked?: (locationId: number) => Pro
       setConfirmation(null);
       if (conflict) {
         setRecovery(automatic ? 'move' : 'draft');
-      }
-      if (extractApiErrorCode(failure) === 'graphic_position_locked') {
-        await onPositionLocked?.(currentEdit.locationId);
       }
       if (automatic) {
         setEdit(current => current?.plan.id === id ? { ...current, values: current.original } : current);

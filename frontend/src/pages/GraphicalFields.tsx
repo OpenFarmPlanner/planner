@@ -62,8 +62,6 @@ import ZoomInMapIcon from '@mui/icons-material/ZoomInMapOutlined';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
-import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
-import LockOpenOutlinedIcon from '@mui/icons-material/LockOpenOutlined';
 import { ConfirmationDialog } from '../components/feedback/ConfirmationDialog';
 import { formatCropDisplayName } from '../crops/cropDisplay';
 import { formatSeasonDate } from '../seasons/formatSeasonDate';
@@ -293,23 +291,8 @@ export default function GraphicalFields({
   const bulkCreateField = fields.find(field => field.id === bulkCreateFieldId) ?? null;
   const activeLocationId = locations.find(location => location.id === selectedLocationId)?.id
     ?? locations.find(location => typeof location.id === 'number' && location.id > 0)?.id ?? null;
-  const [positionLocks, setPositionLocks] = useState<ReadonlyMap<number, ReadonlySet<string>>>(new Map());
-  const lockReadVersions = useRef(new Map<number, number>());
-  const rememberPositionLocks = useCallback((locationId: number, keys: string[]) => setPositionLocks(previous => (
-    new Map(previous).set(locationId, new Set(keys))
-  )), []);
-  const refreshPositionLocks = useCallback(async (locationId: number) => {
-    const lockVersion = lockReadVersions.current.get(locationId);
-    try {
-      const { data } = await layoutAPI.listByLocation(locationId);
-      if (data.position_locks && lockReadVersions.current.get(locationId) === lockVersion) {
-        rememberPositionLocks(locationId, data.position_locks);
-      }
-    } catch { /* Keep the last known locks when the location cannot be refreshed. */ }
-  }, [rememberPositionLocks]);
   const individualPlants = useIndividualPlants(
     activeLocationId, individualSeason, canEditIndividualPlants, requestedIndividualPlan, editRequestedIndividualPlan,
-    refreshPositionLocks,
   );
   const activeDraft = individualPlants.editor.draft;
   const cropOptions = usePlacementCrops(activeDraft && !activeDraft.planId ? 'all' : activeDraft?.crop ?? null);
@@ -370,10 +353,6 @@ export default function GraphicalFields({
   const [layoutAttempt, setLayoutAttempt] = useState(0);
   const [layoutLoad, setLayoutLoad] = useState({ locationId: null as number | null, attempt: -1, error: false });
   const layoutMoveRevisions = useRef(new Map<number, string>());
-  const lockWritePending = useRef(false);
-  const [positionLockSaving, setPositionLockSaving] = useState(false);
-  const activePositionLocks = activeLocationId === null ? undefined : positionLocks.get(activeLocationId);
-  const isPositionLocked = (target: string) => activePositionLocks?.has(target) ?? false;
   const activeLocationRef = useRef(activeLocationId);
   useEffect(() => { activeLocationRef.current = activeLocationId; }, [activeLocationId]);
   const [moveError, setMoveError] = useState<{
@@ -410,9 +389,7 @@ export default function GraphicalFields({
   // The location already supplies placed layouts in every layer. Keep its request across
   // a temporary mode switch so the exact layout stays available to the editor.
   const locationPlans = useAreaPlantingPlans('location', activeLocationId, activeSeasonId);
-  const cropLayout = useCropLayoutEdit(refreshPositionLocks);
-  const cropLayoutLocked = Boolean(cropLayout.edit && !cropLayout.edit.placingExisting
-    && isPositionLocked(`layout:${cropLayout.edit.plan.id}`));
+  const cropLayout = useCropLayoutEdit();
   const layoutMoveKeys = useRef(new Set<string>());
   const [removingCropLayout, setRemovingCropLayout] = useState<EditableCropLayoutPlan | null>(null);
   const [deletingCropLayoutPlan, setDeletingCropLayoutPlan] = useState<EditableCropLayoutPlan | null>(null);
@@ -599,12 +576,9 @@ export default function GraphicalFields({
   const selectedCropLayoutId = objects.selectedCropLayoutIds?.length === 1 ? objects.selectedCropLayoutIds[0] : undefined;
   const selectedCropLayout = selectedBedId !== null && selectedCropLayoutId !== undefined
     ? cropLayoutsByBed.get(selectedBedId)?.find(entry => entry.plan.id === selectedCropLayoutId) : undefined;
-  const canManagePlacedCropLayout = (entry: CropLayoutEntry) => canEditIndividualPlants
+  const canEditPlacedCropLayout = (entry: CropLayoutEntry) => canEditIndividualPlants
     && canModifyCropLayout(entry.plan, activeSeasonId) && !activeDraft && !planCreateTarget && !areaZoomOnly && !cropLayout.saving
-    && !positionLockSaving
     && (!cropLayout.edit || cropLayout.edit.plan.id === entry.plan.id);
-  const canEditPlacedCropLayout = (entry: CropLayoutEntry) => canManagePlacedCropLayout(entry)
-    && !isPositionLocked(`layout:${entry.plan.id}`);
   /** Opens a placed layout in a temporary Planting details session, outside Edit graphic. */
   const openCropLayout = (bedId: number, entry: CropLayoutEntry, locationId: number,
     { focusInputs = false, switchDirection = false } = {}) => {
@@ -771,11 +745,8 @@ export default function GraphicalFields({
     });
   };
 
-  const applyLocationLayouts = useCallback((locationId: number, data: LocationLayoutsResponse, lockVersion: number | undefined) => {
+  const applyLocationLayouts = useCallback((locationId: number, data: LocationLayoutsResponse) => {
     if (data.move_revision) layoutMoveRevisions.current.set(locationId, data.move_revision);
-    if (data.position_locks && lockReadVersions.current.get(locationId) === lockVersion) {
-      rememberPositionLocks(locationId, data.position_locks);
-    }
     setLayoutsByBed(previous => ({
       ...Object.fromEntries(Object.entries(previous).filter(([, layout]) => layout.location !== locationId)),
       ...Object.fromEntries(data.bed_layouts.map(layout => [layout.bed, layout])),
@@ -785,14 +756,13 @@ export default function GraphicalFields({
       ...Object.fromEntries(data.field_layouts.map(layout => [layout.field, layout])),
     }));
     setBoundaryOriginByLocation(previous => ({ ...previous, [locationId]: data.location_boundary ?? null }));
-  }, [rememberPositionLocks]);
+  }, []);
 
   const refreshLocationAfterMove = async (locationId: number) => {
     const refresh = hierarchy.fetchData({ showLoading: false });
     try {
-      const lockVersion = lockReadVersions.current.get(locationId);
       const { data } = await layoutAPI.listByLocation(locationId);
-      if (activeLocationRef.current === locationId) applyLocationLayouts(locationId, data, lockVersion);
+      if (activeLocationRef.current === locationId) applyLocationLayouts(locationId, data);
       return data;
     } catch { return null; }
     finally { await refresh; }
@@ -803,34 +773,6 @@ export default function GraphicalFields({
     setLayoutAttempt(attempt => attempt + 1);
   };
 
-  const changePositionLock = useEventCallback(async (locationId: number, target: string, locked: boolean, planId?: number) => {
-    if (lockWritePending.current) return;
-    lockWritePending.current = true;
-    setPositionLockSaving(true);
-    try {
-      const { data } = await layoutAPI.setPositionLock(locationId, target, locked, planId);
-      lockReadVersions.current.set(locationId, (lockReadVersions.current.get(locationId) ?? 0) + 1);
-      rememberPositionLocks(locationId, data.position_locks);
-      if (activeLocationRef.current === locationId) setMoveError(null);
-    } catch (error) {
-      showGlobalSnackbar({ severity: 'error', message: extractApiErrorMessage(error, t, t('fields:graphical.positionLock.saveFailed')) });
-    } finally {
-      lockWritePending.current = false;
-      setPositionLockSaving(false);
-    }
-  });
-
-  const positionLockAction = (locationId: number, target: string, planId?: number): HierarchyRowAction | undefined => {
-    if (!layoutReady || layoutFailed || positionLockSaving || moveSaving) return;
-    const locked = isPositionLocked(target);
-    return {
-      id: 'position-lock', group: 'details',
-      label: t(locked ? 'fields:graphical.positionLock.unlock' : 'fields:graphical.positionLock.lock'),
-      icon: locked ? <LockOpenOutlinedIcon fontSize="small" /> : <LockOutlinedIcon fontSize="small" />,
-      onClick: () => { void changePositionLock(locationId, target, !locked, planId); },
-    };
-  };
-
   useEffect(() => {
     let active = true;
     const loadLayouts = async (): Promise<void> => {
@@ -839,11 +781,10 @@ export default function GraphicalFields({
       try {
         await waitForLocationLayoutSaves(activeLocationId);
         if (!active) return;
-        const lockVersion = lockReadVersions.current.get(activeLocationId);
         const { data } = await layoutAPI.listByLocation(activeLocationId);
         if (!active) return;
 
-        applyLocationLayouts(activeLocationId, data, lockVersion);
+        applyLocationLayouts(activeLocationId, data);
         setLayoutLoad({ locationId: activeLocationId, attempt: layoutAttempt, error: false });
       } catch (layoutError) {
         if (!active) return;
@@ -1035,8 +976,7 @@ export default function GraphicalFields({
   [activeDraft, activeLayout, activeScene, placementContext]);
   const draftStemKeys = (key: string) => selectedDraftStems.includes(key) ? selectedDraftStems : [key];
   const translateDraftStems = (keys: readonly string[], delta: Point): StemMoveProposal | null => (
-    keys.some(key => isPositionLocked(`plant:${key}`)) ? { error: 'positionLocked' }
-      : activeDraft && activeLayout && stemMoveContext
+    activeDraft && activeLayout && stemMoveContext
       ? proposeStemMove(activeDraft.stems, keys, activeDraft.parent, stemMoveContext, delta, activeLayout.rotation) : null
   );
   const finishCheckedPlantMove = useEventCallback((batchId: number | null, scope: string) => {
@@ -1073,7 +1013,7 @@ export default function GraphicalFields({
   // Repeats and simultaneously held arrows form one keyboard translation.
   useEffect(() => {
     if (!activeDraft || !stemMoveContext || individualPlants.editor.placing || individualPlants.editor.saving
-      || moveSaving || positionLockSaving) return;
+      || moveSaving) return;
     const cancel = () => {
       if (!stemMoveKeys.current) return false;
       stemMoveKeys.current = null;
@@ -1212,13 +1152,13 @@ export default function GraphicalFields({
   const canMoveGraphicStem = (plant: GraphicalIndividualPlant) => editGraphicStems && individualPlants.canEdit
     && Boolean(plant.plan.updated_at) && !individualPlants.movingPlans.has(plant.id)
     && !areaDraft && boxToolLocation !== activeLocationId && !moveSaving && !dimensionSaving
-    && !positionLockSaving && !individualPlants.editor.saving
+    && !individualPlants.editor.saving
     && !(dimensionEdit && dimensionEditChanged(dimensionEdit));
   const captureSavedStemPress = (key: string | null | undefined) => {
     savedStemPress.current = null;
     const plant = key && plantObjects.get(key);
     if (!plant || !activeLayout || !activeScene || !canMoveGraphicStem(plant)
-      || isPositionLocked(plant.key) || committedUndo.isPending()) return;
+      || committedUndo.isPending()) return;
     const stem = plant.plan.individual_positions?.find(item => item.id === plant.stemId);
     const context = placementContext ?? createParentLocalPlacement(plant.parent, activeScene.parcels, activeLayout.rotation);
     const start = stem && context?.projectToWorld(plant.parent, stem);
@@ -1229,9 +1169,8 @@ export default function GraphicalFields({
     const press = savedStemPress.current;
     if (!press) return null;
     const { plant, source, context, start, rotation } = press;
-    return isPositionLocked(plant.key) ? { error: 'positionLocked' } as const
-      : proposeStemMove([source], [source.key], plant.parent, context,
-        { x: point.x - start.x, y: point.y - start.y }, rotation);
+    return proposeStemMove([source], [source.key], plant.parent, context,
+      { x: point.x - start.x, y: point.y - start.y }, rotation);
   });
   const savedStemDragContext = useEventCallback(() => savedStemPress.current?.context ?? null);
   const finishSavedStemDrag = useEventCallback((key: string, point: Point) => {
@@ -1380,9 +1319,8 @@ export default function GraphicalFields({
     setMoveError(null);
     try {
       await saveTrackedFieldLayout(locationId, async () => {
-        const lockVersion = lockReadVersions.current.get(locationId);
         const { data } = await layoutAPI.moveByLocation(locationId, { ...request, dx, dy });
-        applyLocationLayouts(locationId, data, lockVersion);
+        applyLocationLayouts(locationId, data);
         if (activeLocationRef.current === locationId) {
           committedUndo.record(data.batch_id, true);
           if (moveModeRef.current) moveSelection.show({ ...selection,
@@ -1403,8 +1341,7 @@ export default function GraphicalFields({
         const message = code && code in messages ? messages[code as keyof typeof messages] : 'saveError';
         const conflict = readGraphicConflict(failure);
         setMoveError(conflict ? { locationId, refresh: 'areas', message: graphicConflictMessage(t, conflict, 'move') }
-          : { locationId, message: code === 'graphic_position_locked'
-            ? t('fields:graphical.positionLock.blocked') : t(`fields:graphical.moveSelection.${message}`),
+          : { locationId, message: t(`fields:graphical.moveSelection.${message}`),
           refresh: code === 'graphic_area_move_changed' ? 'areas' : undefined });
         if (moveModeRef.current) moveSelection.show(session.previousSelection);
         await refreshLocationAfterMove(locationId);
@@ -1447,7 +1384,6 @@ export default function GraphicalFields({
     const revision = layoutMoveRevisions.current.get(locationId);
     if (!activeLayout || !activeScene || !revision || activeLocationId !== locationId
       || !isLocationEditMode(locationId) || !canEditAreas || !layoutReady || layoutFailed
-      || lockWritePending.current
       || movePending.current || committedUndo.isPending() || hasPendingFieldLayout(locationId) || areaDraft || cropDraftActive
       || individualPlants.editor.saving || dimensionSaving || (dimensionEdit && dimensionEditChanged(dimensionEdit))) return null;
     const current = moveSelection.selection;
@@ -1457,10 +1393,6 @@ export default function GraphicalFields({
       moveTargets.get(graphicalObjectKey(kind, area.id))?.item ?? []
     )) : [item];
     if (!items.length || (selected && items.length !== selected.items.length)) return null;
-    if (items.some(area => isPositionLocked(graphicalObjectKey(kind, area.id)))) {
-      setMoveError({ locationId, message: t('fields:graphical.positionLock.blocked') });
-      return null;
-    }
     const selection = { ...target, items, group: selected?.group ?? false, dx: 0, dy: 0 };
     const parcel = kind === 'bed' ? activeScene.parcels.find(entry => entry.field.id === parentId) : undefined;
     const siblings = kind === 'field' ? activeLayout.fieldViewModels : parcel?.layout.bedRects;
@@ -1486,7 +1418,7 @@ export default function GraphicalFields({
     const described = moveTargets.get(key);
     const object = areaObjects.get(key);
     if (!described || !object || !parcelMeters(object.metrics) || !canEditAreas
-      || !isLocationEditMode(described.target.locationId) || isPositionLocked(key)
+      || !isLocationEditMode(described.target.locationId)
       || areaDraft || cropDraftActive || moveSaving || dimensionSaving
       || (dimensionEdit && dimensionEditChanged(dimensionEdit))) return null;
     const { target, item } = described;
@@ -1518,8 +1450,7 @@ export default function GraphicalFields({
     const { bounds, locationId, items: [area] } = selection;
     if (movePending.current || draft.scope !== selectionScope) return;
     if (!areaPositionBasis(draft.key)) {
-      setMoveError({ locationId, message: t(isPositionLocked(draft.key)
-        ? 'fields:graphical.positionLock.blocked' : 'fields:graphical.position.unavailable') });
+      setMoveError({ locationId, message: t('fields:graphical.position.unavailable') });
       return;
     }
     // Keep an untouched axis at its precise stored coordinate, even after a drag.
@@ -1562,7 +1493,7 @@ export default function GraphicalFields({
     };
   };
   const isLayoutMoveBlocked = () => !objectInteractionEnabled || cropDraftActive || movePending.current
-    || committedUndo.isPending() || positionLockSaving;
+    || committedUndo.isPending();
   const layoutMoveEntry = (bedId: number, planId: number) => {
     const entry = cropLayoutsByBed.get(bedId)?.find(item => item.plan.id === planId);
     if (!entry || !entry.plan.layout || !canEditPlacedCropLayout(entry)
@@ -1649,9 +1580,7 @@ export default function GraphicalFields({
       const conflict = readGraphicConflict(failure);
       setMoveError(conflict ? { locationId, refresh: 'layouts', message: graphicConflictMessage(t, conflict, 'move') }
         : { locationId, message: reason ? t(`fields:graphical.moveSelection.layouts.${reason}`)
-          : t(code === 'graphic_position_locked' ? 'fields:graphical.positionLock.blocked'
-            : code === 'layout_allocation_busy' ? 'fields:graphical.moveSelection.busy' : 'fields:graphical.moveSelection.saveError') });
-      if (code === 'graphic_position_locked') void refreshPositionLocks(locationId);
+          : t(code === 'layout_allocation_busy' ? 'fields:graphical.moveSelection.busy' : 'fields:graphical.moveSelection.saveError') });
       locationPlans.refresh();
     } finally {
       movePending.current = false;
@@ -2105,15 +2034,10 @@ export default function GraphicalFields({
       if (edit.automatic) setDimensionError(t('fields:graphical.dimensions.invalid'));
       return;
     }
-    if (lockWritePending.current || isPositionLocked(graphicalObjectKey(edit.kind, edit.id))) return;
     const inferred = !edit.automatic || edit.kind === 'location' ? [] : (
       edit.kind === 'field' ? Object.values(pinnedFieldPositions).map(({ field, x, y }) => ({ id: field, x, y }))
         : Object.values(pinnedBedPositions).map(({ bed, x, y }) => ({ id: bed, x, y }))
     ).filter(pin => !edit.position || pin.id !== edit.id);
-    if (inferred.some(pin => isPositionLocked(graphicalObjectKey(edit.kind, pin.id)))) {
-      setDimensionError(t('fields:graphical.dimensions.lockedSibling'));
-      return;
-    }
     const needsSceneRevision = Boolean(edit.position || inferred.length);
     const sceneRevision = edit.position ? edit.sceneRevision : layoutMoveRevisions.current.get(edit.locationId);
     if (!edit.expectedGeometry || (needsSceneRevision && !sceneRevision)) {
@@ -2174,7 +2098,6 @@ export default function GraphicalFields({
       } else {
         setDimensionError(extractApiErrorMessage(failure, tHierarchy, t('fields:graphical.dimensions.saveError')));
       }
-      if (code === 'graphic_position_locked') await refreshLocationAfterMove(edit.locationId);
     } finally {
       dimensionWrite.current = false;
       setDimensionCommit(null);
@@ -2187,9 +2110,8 @@ export default function GraphicalFields({
   const resizeProxyRef = useRef<Konva.Rect | null>(null);
   const resizeTransformerRef = useRef<Konva.Transformer | null>(null);
   const resizeKey = dimensionEdit ? graphicalObjectKey(dimensionEdit.kind, dimensionEdit.id) : null;
-  const resizeLocked = resizeKey !== null && isPositionLocked(resizeKey);
   const resizeRect = dimensionEdit && !dimensionEdit.correction && resizeKey && isLocationEditMode(dimensionEdit.locationId)
-    && !resizeLocked && dimensionEdit.lengthM && dimensionEdit.widthM && !dimensionSaving && !moveSaving
+    && dimensionEdit.lengthM && dimensionEdit.widthM && !dimensionSaving && !moveSaving
     ? areaObjects.get(resizeKey)?.rect ?? null : null;
   const resizeParcel = dimensionEdit?.kind === 'bed'
     ? activeScene?.parcels.find(parcel => parcel.layout.bedRects.some(bed => bed.id === dimensionEdit.id)) : undefined;
@@ -2463,7 +2385,7 @@ export default function GraphicalFields({
     if (outcome === 'busy') return;
     showGlobalSnackbar({
       severity: outcome === 'undone' || outcome === 'redone' ? 'success' : outcome === 'alreadyUndone' ? 'info' : 'error',
-      message: outcome === 'locked' ? t('fields:graphical.positionLock.blocked') : t(`fields:graphical.committedUndo.${outcome}`),
+      message: t(`fields:graphical.committedUndo.${outcome}`),
     });
   };
   const finishPlantBatch = useEventCallback((batchId: number, message: string, scope: string) => {
@@ -2482,7 +2404,6 @@ export default function GraphicalFields({
         onAction: async () => {
           const outcome = await committedUndo.revert(batchId);
           showCommittedUndoOutcome(outcome);
-          if (outcome === 'locked' && activeLocationId !== null) await refreshPositionLocks(activeLocationId);
           if (outcome !== 'busy') refreshPlantPlans();
         },
       } : {}),
@@ -2591,7 +2512,7 @@ export default function GraphicalFields({
     onRedo: () => stepCommittedHistory('redo'),
   };
   const dimensionUnresolved = Boolean(dimensionEdit && dimensionEditChanged(dimensionEdit));
-  const historyBlocked = dimensionSaving || dimensionUnresolved || moveSaving || positionLockSaving
+  const historyBlocked = dimensionSaving || dimensionUnresolved || moveSaving
     || Boolean(areaDraft || drawing || areaRemoval || cropDraftActive);
   const physicalHistory = { ...committedControls,
     canUndo: committedControls.canUndo && !historyBlocked,
@@ -2645,7 +2566,6 @@ export default function GraphicalFields({
       const direction = NUDGE_DIRECTIONS.get(event.key);
       if (!direction || !acceptsGraphicKeys(target) || event.isComposing || !bed
         || cropLayout.saving || moveSaving || committedUndo.isPending()
-        || isPositionLocked(`layout:${edit.plan.id}`)
         || event.altKey || event.ctrlKey || event.metaKey) return;
       if (!layoutMoveKeys.current.size && !cropLayout.beginGesture('move')) return;
       const amount = event.shiftKey ? 1 : 0.1;
@@ -3313,7 +3233,7 @@ export default function GraphicalFields({
     const press = savedStemPress.current;
     if (activeLocationId === null || !press || press.source.key !== stem.key
       || !objects.claimStageDrag(event, press.plant.key)
-      || !canMoveGraphicStem(press.plant) || isPositionLocked(press.plant.key)) return false;
+      || !canMoveGraphicStem(press.plant)) return false;
     endPanSession(activeLocationId);
     selectGraphicEditTarget(press.plant.key, false, false);
     individualPlants.showMoveError(null);
@@ -3378,7 +3298,7 @@ export default function GraphicalFields({
   const cropMoveEvents = (bedId: number, planId: number, selected: boolean): KonvaNodeEvents => ({
     onClick: event => clickCropLayout(event, bedId, planId, selected, false),
     onTap: event => clickCropLayout(event, bedId, planId, selected, true),
-    ...(selected && !moveSaving && !positionLockSaving && !isPositionLocked(`layout:${planId}`) && {
+    ...(selected && !moveSaving && {
       onMouseDown: captureLayoutMovePress, onTouchStart: captureLayoutMovePress,
       onDragStart: beginLayoutDrag, onDragMove: event => dragLayoutSelection(event),
       onDragEnd: event => dragLayoutSelection(event, true),
@@ -3464,7 +3384,7 @@ export default function GraphicalFields({
     };
     if (!isDraft) return {
       draggable: canEditAreas && !moveSaving && !areaDraft && !cropDraftActive && !dimensionSaving
-        && !individualPlants.editor.saving && !positionLockSaving && !isPositionLocked(graphicalObjectKey('field', fieldId))
+        && !individualPlants.editor.saving
         && !(dimensionEdit && dimensionEditChanged(dimensionEdit)),
       ...areaMoveDrag('field', fieldId, options),
     };
@@ -3514,7 +3434,7 @@ export default function GraphicalFields({
     };
     if (!isDraft) return {
       draggable: canEditAreas && !moveSaving && !areaDraft && !cropDraftActive && !dimensionSaving
-        && !individualPlants.editor.saving && !positionLockSaving && !isPositionLocked(graphicalObjectKey('bed', bedVm.id))
+        && !individualPlants.editor.saving
         && !(dimensionEdit && dimensionEditChanged(dimensionEdit)),
       ...areaMoveDrag('bed', bedVm.id, options),
     };
@@ -3753,8 +3673,6 @@ export default function GraphicalFields({
           }
           const contentBounds = getContentBoundsForLocation(locationId);
           const locationIsEditable = isLocationEditMode(locationId);
-          const isMoveSelectionLocked = Boolean(activeMoveSelection?.items.some(item => isPositionLocked(
-            `${activeMoveSelection.kind}:${item.id}`)));
           const showIndividualPanel = individualSeason && individualPlants.editor.open && individualPlants.editor.draft
             && !locationIsEditable && fullscreenLocationId !== locationId;
           const stemDraft = showIndividualPanel ? individualPlants.editor.draft : null;
@@ -3985,11 +3903,8 @@ export default function GraphicalFields({
             const [entry] = cropMenuEntries;
             const { plan } = entry;
             const actions: HierarchyRowAction[] = [];
-            const canManage = canManagePlacedCropLayout(entry);
-            const canEdit = canEditPlacedCropLayout(entry);
-            const lockAction = canManage && !cropLayoutHasDraft ? positionLockAction(locationId, `layout:${plan.id}`) : undefined;
-            if (lockAction) actions.push(lockAction);
-            const switching = canEdit && plan.layout?.kind === 'rows';
+            const canManage = canEditPlacedCropLayout(entry);
+            const switching = canManage && plan.layout?.kind === 'rows';
             if (!cropDraftActive) {
               if (onOpenIndividualPlan) actions.push({ id: 'plan-details', group: 'details',
                 label: t('plantingPlans:details.title'), icon: <InfoOutlinedIcon fontSize="small" />,
@@ -4001,10 +3916,10 @@ export default function GraphicalFields({
               if (rect) actions.push({ id: 'zoom-crop', group: 'details',
                 label: t('fields:graphical.cropLayout.zoomToCrop'), icon: <ZoomInMapIcon fontSize="small" />,
                 onClick: () => zoomToArea(rect) });
-              if (canEdit) actions.push({ id: 'edit-layout', group: 'create',
+              if (canManage) actions.push({ id: 'edit-layout', group: 'create',
                 label: t('fields:graphical.cropLayout.editAction'), icon: <OpenWithIcon fontSize="small" />,
                 onClick: () => openCropLayout(cropMenuBedId, entry, locationId, { focusInputs: true }) });
-              if (canEdit) actions.push({ id: 'move-layouts', group: 'create',
+              if (canManage) actions.push({ id: 'move-layouts', group: 'create',
                 label: t('fields:graphical.moveSelection.start'), icon: <OpenWithIcon fontSize="small" />,
                 onClick: () => selectLayoutMove(cropMenuBedId, plan.id, false) });
             }
@@ -4061,7 +3976,6 @@ export default function GraphicalFields({
                 return { ...stem, key: stem.id, planId: plan.id, phase, phaseColor, urgency, neutralCrop, taskCount: summary?.outstanding,
                   objectKey: browseIndividualPlants || editGraphicStems ? object?.key : undefined,
                   movable: Boolean(object && canMoveGraphicStem(object)),
-                  locked: isPositionLocked(key),
                   previewOffset: savedStemPreview?.plant.key === key && savedStemPreview.plant.id === plan.id
                     && savedStemPreview.plant.plan.updated_at === plan.updated_at ? savedStemPreview.offset : undefined,
                   canopy: Number(plan.estimated_canopy_diameter_m ?? 0),
@@ -4074,7 +3988,6 @@ export default function GraphicalFields({
             stems.push(...added.map(stem => ({ ...stem,
               ...(draggedStem?.key !== stem.key ? liveStemPositions?.get(stem.key) : undefined),
               planId: stemDraft?.planId ?? null, draft: true,
-              locked: isPositionLocked(`plant:${stem.key}`),
               canopy: Number(stemDraft?.canopy ?? 0),
               selected: stem.key === individualPlants.editor.selectedKey || selectedDraftStems.includes(stem.key) })));
             if (!stems.length) return null;
@@ -4088,7 +4001,7 @@ export default function GraphicalFields({
               activeDragKey={movingStem?.key}
               shouldCancelDrag={() => activePinches.current.has(locationId)}
               claimDrag={claimSavedStemDrag}
-              canDragDraft={!individualPlants.editor.saving && !placingStems && !moveSaving && !positionLockSaving}
+              canDragDraft={!individualPlants.editor.saving && !placingStems && !moveSaving}
               onDragPreview={(key, point) => {
                 setDraggedStem(point && { location: locationId, key, point });
                 if (!point) setPlantDistanceGuide(null);
@@ -4115,8 +4028,7 @@ export default function GraphicalFields({
           const localMoveError = moveError?.locationId === locationId ? moveError : null;
           const refreshConflict = plantConflict ? 'plants' : localMoveError?.refresh;
           const moveMessage = plantConflict ? graphicConflictMessage(t, plantConflict, individualPlants.moveErrorAction ?? 'move')
-            : typeof plantMoveError === 'string' ? t(plantMoveError === 'positionLocked'
-              ? 'fields:graphical.positionLock.blocked' : `fields:individualPlants.${plantMoveError}`) : localMoveError?.message;
+            : typeof plantMoveError === 'string' ? t(`fields:individualPlants.${plantMoveError}`) : localMoveError?.message;
 
           return (
             <Box key={locationId} ref={graphicWorkspaceRef} role="region" tabIndex={0} className="ofp-focus-region"
@@ -4164,7 +4076,6 @@ export default function GraphicalFields({
                         { count: activeMoveSelection.items.length })}
                       hint={activeMoveSelection.group ? t(layoutMoveSelection
                         ? 'fields:graphical.moveSelection.layouts.hint' : 'fields:graphical.moveSelection.hint') : undefined}
-                      locked={isMoveSelectionLocked}
                       actions={<>
                         {!locationIsEditable && (committedUndo.canUndo || committedUndo.canRedo) &&
                           <DraftHistoryButtons {...committedControls} disabled={moveSaving} />}
@@ -4184,7 +4095,6 @@ export default function GraphicalFields({
                       edit={cropLayout.edit} saving={cropLayout.saving || moveSaving} error={cropLayout.error}
                       recovery={cropLayout.recovery ? { draft: cropLayout.recovery === 'draft',
                         onReload: () => { void cropLayout.reloadConflict(); } } : undefined}
-                      locked={cropLayoutLocked}
                       problem={cropLayout.problem} onChange={cropLayout.change} onChangeDirection={cropLayout.changeDirection} onInputsBlur={cropLayout.endTyping}
                       history={cropLayoutHasDraft ? { canUndo: cropLayout.canUndo, canRedo: cropLayout.canRedo,
                         onUndo: cropLayout.undo, onRedo: cropLayout.redo } : committedControls}
@@ -4200,7 +4110,6 @@ export default function GraphicalFields({
                       name={dimensionEdit.name} correction={dimensionEdit.correction} automatic={dimensionEdit.automatic}
                       values={dimensionEdit}
                       allowPartial={allowsPartialCorrection(dimensionEdit)} notice={reviewedMeasurements ?? dimensionNotice}
-                      locked={resizeLocked}
                       saving={dimensionSaving} blocked={moveSaving} error={dimensionError} unchanged={!dimensionEditChanged(dimensionEdit)}
                       reviewCurrent={dimensionStale ? () => { void loadCurrentDimensions(); } : undefined}
                       focusInputs={Boolean(dimensionEdit.focusInputs)}
@@ -4510,7 +4419,7 @@ export default function GraphicalFields({
                                         moveEvents={objectInteractionEnabled && !cropDraftActive
                                           ? (planId, selected) => cropMoveEvents(bedVm.id, planId, selected) : undefined}
                                         coarse={coarsePointer}
-                                        onDraft={cropLayout.saving || moveSaving || cropLayoutLocked
+                                        onDraft={cropLayout.saving || moveSaving
                                           ? undefined : rect => cropLayout.changeByGesture({
                                           xM: rect.x, yM: rect.y, widthM: rect.width, lengthM: rect.height,
                                         })}
@@ -4676,17 +4585,9 @@ export default function GraphicalFields({
                       id: 'edit-position', group: 'details', label: t('fields:graphical.position.title'),
                       icon: <OpenWithIcon fontSize="small" />, onClick: () => openAreaPosition(object.key),
                     } : undefined}
-                    lockedPositions={activePositionLocks}
-                    positionLockAction={object => {
-                      if (object.type === 'plant') {
-                        return canEditPlant(object) ? positionLockAction(locationId, object.key, object.id) : undefined;
-                      }
-                      return canEditAreas && object.type !== 'location' ? positionLockAction(locationId, object.key) : undefined;
-                    }}
                     areaActionHandlers={canEditAreas ? object => ({
-                      editDimensions: isPositionLocked(object.key) ? undefined : () => startDimensionEdit(object.type, object.id, true),
-                      correctMeasurements: !isPositionLocked(object.key)
-                        && dimensionArea(object.type, object.id)?.geometry?.status === 'active'
+                      editDimensions: () => startDimensionEdit(object.type, object.id, true),
+                      correctMeasurements: dimensionArea(object.type, object.id)?.geometry?.status === 'active'
                         ? () => startDimensionEdit(object.type, object.id, true, true) : undefined,
                       ...(object.type === 'location' ? {
                         addChild: () => startAreaDraft('field', object.id),
@@ -4824,7 +4725,6 @@ export default function GraphicalFields({
                   onConfirm={() => { void deleteCropLayoutPlan(deletingCropLayoutPlan); }} />}
                 {removingPlants.length > 0 && (
                   <IndividualPlantRemovalDialog plants={removingPlants}
-                    locked={removingPlants.some(plant => isPositionLocked(`plant:${plant.stemId}`))}
                     onCancel={() => setRemovingPlants([])}
                     onConfirm={mode => {
                       const selection = groupPlantsByPlan(removingPlants).map(group => ({
@@ -4842,7 +4742,6 @@ export default function GraphicalFields({
                 {showIndividualPanel && (
                   <GraphicalIndividualPlantsPanel location={location} fields={parcels.map(({ field }) => field)} beds={beds}
                     season={individualSeason} controller={individualPlants} cropOptions={cropOptions}
-                    lockedPositions={activePositionLocks}
                     historyPending={moveSaving}
                     committedHistory={individualPlants.purePositionEdit && !individualPlants.canRedoStems ? committedControls : undefined}
                     placementContext={draftPlacement} preview={placementPreview} onKeyboardPlacement={keyboardPlacement}

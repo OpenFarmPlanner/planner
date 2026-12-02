@@ -38,7 +38,7 @@ import type { GraphicalIndividualPlant } from './graphicalIndividualPlants';
 import type { IndividualPlacementAction } from './useIndividualPlants';
 import { individualPositionLimit } from './individualPlantGeneration';
 import type { CropLayoutEntry } from './GraphicalCropLayouts';
-import { GraphicalPositionLockIndicator } from './GraphicalContextToolbar';
+
 
 export interface GraphicalAreaObject {
   key: string;
@@ -138,8 +138,8 @@ interface OverlayProps {
   /** Surface handlers for the shared growing-area actions (#1637); absent ones are omitted. */
   areaActionHandlers?: (object: GraphicalAreaObject) => GrowingAreaActionHandlers;
   editPositionAction?: (object: GraphicalAreaObject) => HierarchyRowAction | undefined;
-  positionLockAction?: (object: GraphicalObject) => HierarchyRowAction | undefined;
-  lockedPositions?: ReadonlySet<string>;
+
+
   /** Starts the checked removal of an area (#1637); absent for read-only access. */
   onRemoveArea?: (object: GraphicalAreaObject) => void;
   /** Multi-selection of areas of one kind: Shift+click or Shift+Enter, or any click while active. */
@@ -217,7 +217,7 @@ export function GraphicalObjectOverlays({
   interaction, objects, viewport, stageWidth, stageHeight, root, openDetails, onOpenCrop, onStartCropPlan,
   areaActionHandlers, editPositionAction, onRemoveArea, areaMultiSelect, canEditPlant, onEditPlant, onRemovePlant, plantMultiSelect, onFocusObject, onZoomObject, zoomOnly, hidePreview = false, bedTasks, plantTasks, cropPreview, cropReference, hoverLayerData, seasonId,
   canComplete, showLocationLabel, cropLayout, cropLayoutRect, cropLayoutMenu, onEditCropLayout, onOpenCropLayoutPlan,
-  positionLockAction, lockedPositions, selectedEditPlant,
+  selectedEditPlant,
 }: OverlayProps) {
   const { t, i18n } = useTranslation(['fields', 'hierarchy', 'common', 'dashboard', 'plantingPlans']);
   const titleId = useId();
@@ -332,7 +332,7 @@ export function GraphicalObjectOverlays({
   const plantMenuActions = (plant: GraphicalIndividualPlant) => {
     const editAllowed = canEditPlant(plant);
     const crop = plant.plan.crop;
-    const lockAction = positionLockAction?.(plant);
+
     return [
       { id: 'plan-details', group: 'details', label: t('plantingPlans:details.title'), activate: () => openDetails(plant) },
       { id: 'view-crop', group: 'details', label: t('plantingPlans:details.openCrop'), disabled: crop === null || !onOpenCrop,
@@ -342,7 +342,6 @@ export function GraphicalObjectOverlays({
         { id: 'add-stem', group: 'placement', label: t('individualPlants.newPosition'), disabled: plant.count >= individualPositionLimit(plant.plan.individual_count),
           activate: () => onEditPlant(plant, 'add') },
       ]),
-      ...(lockAction ? [{ ...lockAction, activate: lockAction.onClick }] : []),
       ...(editAllowed && onRemovePlant ? [{ id: 'remove-plant', group: 'remove', label: t('individualPlants.removal.title'),
         activate: () => { close(); onRemovePlant(plant); } }] : []),
     ];
@@ -356,7 +355,7 @@ export function GraphicalObjectOverlays({
   // The same actions, order and labels as the List (#1637); zoom is Graphic's own.
   const areaMenuActions = (object: GraphicalAreaObject) => {
     const handlers = areaActionHandlers?.(object);
-    const lockAction = positionLockAction?.(object);
+
     const positionAction = editPositionAction?.(object);
     return growingAreaActions(object.type, {
       // Edit graphic keeps its menu to zoom and the measurements (#1636).
@@ -376,7 +375,6 @@ export function GraphicalObjectOverlays({
         }] : []),
         ...(zoomOnly ? [] : handlers?.extraDetails ?? []),
         ...(positionAction ? [positionAction] : []),
-        ...(lockAction ? [lockAction] : []),
       ],
     }, t);
   };
@@ -591,7 +589,6 @@ export function GraphicalObjectOverlays({
               <Typography id={titleId} component="h2" variant="subtitle2" sx={{ overflowWrap: 'anywhere', flex: 1 }}>
                 {cropLayout ? formatCropDisplayName(cropLayout.plan) : selection.name}
               </Typography>
-              {lockedPositions?.has(cropLayout ? `layout:${cropLayout.plan.id}` : selection.key) && <GraphicalPositionLockIndicator />}
               {selection.type === 'plant' && onRemovePlant && canEditPlant(selection) && (
                 <AppTooltip title={t('individualPlants.removal.title')}>
                   <IconButton size="small" color="error" aria-label={t('individualPlants.removal.title')} aria-keyshortcuts="Delete"
@@ -692,9 +689,7 @@ export function GraphicalObjectOverlays({
         }}
         listLabel={cropLayoutMenu?.name ?? menuObject?.name}>
         {menuObject?.type === 'plant' ? renderGroupedContextMenuActions(plantMenuActions(menuObject), action => (
-          'icon' in action ? <ContextMenuActionItem key={action.id} label={action.label} icon={action.icon}
-            onClick={() => { closeMenu(); action.activate(); }} />
-            : <MenuItem key={action.id} disabled={action.disabled} onClick={action.activate}>{action.label}</MenuItem>
+          <MenuItem key={action.id} disabled={action.disabled} onClick={action.activate}>{action.label}</MenuItem>
         )) : menuObject ? renderGroupedContextMenuActions(cropLayoutMenu?.actions ?? areaMenuActions(menuObject), action => (
           <ContextMenuActionItem key={action.id} label={action.label} icon={action.icon}
             color={action.color === 'error' ? 'error' : undefined} emphasized={action.emphasized}

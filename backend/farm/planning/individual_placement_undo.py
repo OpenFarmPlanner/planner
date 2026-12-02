@@ -19,10 +19,6 @@ from farm.history.records import (
 )
 from farm.models import BatchOperation, EntityRevision, PlantingPlan, Project, Task
 from farm.services.crop_inheritance import lock_crop_project
-from farm.services.graphic_position_locks import (
-    require_unlocked_positions,
-    require_unlocked_stem_edits,
-)
 
 from .individual_graphic import IndividualGraphicConflict, lock_graphic_scene
 from .individual_removal import has_recorded_outcomes
@@ -100,10 +96,9 @@ def _check_reparented_stem(project, source):
     if not source:
         return
     try:
-        scene = lock_graphic_scene(project, source['scene'])
+        lock_graphic_scene(project, source['scene'])
     except IndividualGraphicConflict as exc:
         raise _placement_changed() from exc
-    require_unlocked_positions(scene.site.entity.pk, [f"plant:{source['stem']}"])
 
 
 @transaction.atomic
@@ -116,10 +111,6 @@ def undo_individual_placement(project: Project, batch: BatchOperation, *, actor_
         raise _placement_changed()
     updated, created = _check_plans(project, batch)
     _check_reparented_stem(project, batch.context['_placement_undo'].get('source'))
-    for plan, fields in updated:
-        require_unlocked_stem_edits(plan, fields['individual_positions'])
-    for plan in created:
-        require_unlocked_stem_edits(plan, [])
     tasks = _check_generated_tasks(project, batch, created)
 
     ensure_project_checkpoint(project)

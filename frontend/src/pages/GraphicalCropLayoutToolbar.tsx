@@ -60,7 +60,6 @@ function MetreField({ label, value, disabled, inputRef, onChange }: {
 export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   edit: CropLayoutEdit;
   saving: boolean;
-  locked?: boolean;
   error: string | null;
   recovery?: { draft: boolean; onReload: () => void };
   problem: string | null;
@@ -78,19 +77,19 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   onInputsBlur?: () => void;
 }>(function GraphicalCropLayoutToolbar({
   edit, saving, error, problem, onChange, onChangeDirection, onSave, onCancel, onEscape, history, onInputsBlur,
-  confirmation, onConfirm, onDismissConfirmation, recovery, locked = false,
+  confirmation, onConfirm, onDismissConfirmation, recovery,
 }, ref) {
   const { t } = useTranslation(['fields', 'hierarchy', 'plantingPlans', 'common']);
   const locale = getActiveFormattingLocale();
   const lengthInput = useRef<HTMLInputElement>(null);
   const spacingId = useId();
   const [spacingAnchor, setSpacingAnchor] = useState<HTMLButtonElement | null>(null);
-  useFocusAfterMenu(lengthInput, edit.focusInputs && !locked);
+  useFocusAfterMenu(lengthInput, edit.focusInputs);
   const { values } = edit;
   const complete = Object.values(values).every(value => value !== null);
   const placing = edit.placingExisting || Boolean(edit.creation);
-  const canSave = complete && !problem && !saving && !locked && !recovery?.draft && (placing || cropLayoutChanged(edit));
-  const inputsDisabled = saving || locked;
+  const canSave = complete && !problem && !saving && !recovery?.draft && (placing || cropLayoutChanged(edit));
+  const inputsDisabled = saving;
   const rows = cropLayoutRows(edit);
   const area = values.widthM !== null && values.lengthM !== null
     ? roundHalfEven(values.widthM * values.lengthM * 100) / 100 : null;
@@ -104,7 +103,7 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   return <>
     <GraphicalContextToolbar ref={ref} label={placing ? t('fields:graphical.cropLayout.place')
       : t('fields:graphical.cropLayout.title', { name: edit.name })}
-      title={edit.name} locked={locked} testId="graphical-crop-layout"
+      title={edit.name} testId="graphical-crop-layout"
       footer={error || problem ? <Alert severity="error" sx={{ py: 0 }} action={recovery && (
         <Button color="inherit" size="small" onClick={recovery.onReload} disabled={saving}>
           {t(recovery.draft ? 'fields:graphicConflict.discardDraft' : 'fields:graphicConflict.refresh')}
@@ -123,8 +122,8 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
             onUndo={history.onUndo} onRedo={history.onRedo} />
         )}
         <Button onClick={onCancel} disabled={saving} sx={{ minHeight: 44 }}>{t('common:actions.cancel')}</Button>
-        {!locked && <Button type="submit" form="graphical-crop-layout-form" variant="contained" disabled={!canSave}
-          sx={{ minHeight: 44 }}>{t('common:actions.save')}</Button>}
+        <Button type="submit" form="graphical-crop-layout-form" variant="contained" disabled={!canSave}
+          sx={{ minHeight: 44 }}>{t('common:actions.save')}</Button>
       </>}>
       <Stack id="graphical-crop-layout-form" component="form" noValidate direction="row"
         sx={{ alignItems: 'center', flexWrap: 'wrap', columnGap: 1, rowGap: 1, minWidth: 0 }}

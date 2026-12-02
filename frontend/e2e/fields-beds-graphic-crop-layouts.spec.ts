@@ -1046,20 +1046,7 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   await expect.poll(camera).not.toEqual(beforePan);
   expect((await layoutSnapshot()).layout).toMatchObject({ x_m: '0.00', y_m: '0.00' });
   await activateCanvasTool(page, 'Alles einpassen');
-  const setLock = async (label: string) => {
-    await page.keyboard.press('Escape');
-    await clickRegion('right');
-    const saved = page.waitForResponse(item => item.url().endsWith(`/locations/${location.id}/position-locks/`)
-      && item.request().method() === 'PATCH');
-    await page.getByRole('menuitem', { name: label, exact: true }).click();
-    expect((await saved).ok()).toBe(true);
-    await clickRegion();
-  };
-  await setLock('Position sperren');
-  await expect(inspector.getByRole('img', { name: 'Position gesperrt' })).toBeVisible();
-  await expect(editLayout).toHaveCount(0);
-  await expect(inspector.getByText('Pflanzen · 300')).toBeVisible();
-  await setLock('Position entsperren');
+  await clickRegion();
   await editLayout.click();
   await expect(toolbar.getByRole('textbox', { name: 'Länge (m)' })).toHaveValue('3');
   await expect(offsetFields(toolbar)).toHaveCount(0);
@@ -1133,24 +1120,6 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   const path = `/planting-plans/${plan.id}/layout-placement/`;
   const isCommit = (response: import('@playwright/test').Response) => response.url().endsWith(path)
     && response.request().method() === 'POST' && response.request().postDataJSON().confirmed_allocation !== undefined;
-  const lengthInEdit = toolbar.getByRole('textbox', { name: 'Länge (m)' });
-  await lengthInEdit.fill('1,25');
-  await saveButton.click();
-  await expect(allocation).toBeVisible();
-  await apiRequest(page, 'PATCH', `/locations/${location.id}/position-locks/`, {
-    target: `layout:${plan.id}`, locked: true,
-  });
-  const stale = page.waitForResponse(isCommit);
-  await allocation.getByRole('button', { name: 'Speichern' }).click();
-  expect((await stale).status()).toBe(409);
-  await expect(allocation).toBeHidden();
-  await expect(lengthInEdit).toBeDisabled();
-  await expect(toolbar.getByRole('img', { name: 'Position gesperrt' })).toBeVisible();
-  await expect(toolbar.getByRole('alert')).toContainText('Entsperre die Position');
-  await toolbar.getByRole('button', { name: 'Abbrechen' }).click();
-  await setLock('Position entsperren');
-  await editLayout.click();
-
   const storedOffset = async () => Number((await apiRequest<typeof saved>(page, 'GET', `/planting-plans/${plan.id}/`)).layout.y_m);
   const beforeDrop = await proxyGeometry();
   const start = await canvasInteractionPoint(page, 'crop-layout-drag-proxy');
@@ -1170,21 +1139,6 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   expect(movedOffset).not.toBe(savedOffset);
   await expect(saveButton).toBeDisabled();
   await expect(toolbar.getByRole('button', { name: 'Rückgängig' })).toBeEnabled();
-  await apiRequest(page, 'PATCH', `/locations/${location.id}/position-locks/`, {
-    target: `layout:${plan.id}`, locked: true,
-  });
-  const deniedUndo = page.waitForResponse(item =>
-    item.request().method() === 'POST' && /\/history\/batch\/\d+\/revert\/$/.test(item.url()));
-  await page.keyboard.press('ControlOrMeta+Z');
-  expect((await deniedUndo).status()).toBe(409);
-  await expect(page.getByRole('alert').filter({ hasText: 'Entsperre die Position' })).toBeVisible();
-  await expect(toolbar.getByRole('img', { name: 'Position gesperrt' })).toBeVisible();
-  await expect(toolbar.getByRole('button', { name: 'Rückgängig' })).toBeEnabled();
-  expect(await storedOffset()).toBe(movedOffset);
-  await toolbar.getByRole('button', { name: 'Abbrechen' }).click();
-  await setLock('Position entsperren');
-  await editLayout.click();
-
   await toolbar.getByRole('button', { name: 'Rückgängig' }).click();
   await expect.poll(storedOffset).toBe(savedOffset);
   await toolbar.getByRole('button', { name: 'Wiederholen' }).click();
@@ -1220,7 +1174,6 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
     page, 'GET', `/planting-plans/${plan.id}/`,
   );
   expect(rotated).toMatchObject({ plants_count: 180, layout: { direction: 'across_width' } });
-  await setLock('Position sperren');
   await page.keyboard.press('Escape');
 
   const removeName = 'Grafische Platzierung entfernen';
@@ -1260,10 +1213,6 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   );
   expect(removed.plants_count).toBe(180);
   expect(removed.layout ?? {}).toEqual({});
-  const { position_locks: locks } = await apiRequest<{ position_locks: string[] }>(
-    page, 'GET', `/locations/${location.id}/layouts/`,
-  );
-  expect(locks).toEqual([]);
   await toast.getByRole('button', { name: 'Rückgängig', exact: true }).click();
   await expect.poll(async () => (await shapes(page, `crop-layout-region-${plan.id}`)).length).toBe(1);
   await clickRegion();

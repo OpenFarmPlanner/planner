@@ -30,14 +30,6 @@
     "graphical": "Graphic"
   },
   "graphical": {
-    "positionLock": {
-      "lock": "Lock position",
-      "unlock": "Unlock position",
-      "locked": "Position locked",
-      "blocked": "Unlock the position to change it.",
-      "descendantsBlocked": "Unlock the positions in this area before moving it to another location.",
-      "saveFailed": "Could not save the position lock."
-    },
     "display": {
       "title": "Graphic display",
       "layers": "Layers",
@@ -281,7 +273,6 @@
       "size": "{{length}} × {{width}} m ({{area}} m²)"
     },
     "dimensions": {
-      "lockedSibling": "A neighboring area has a locked automatic position. Unlock it before changing the measurements.",
       "saved": "Dimensions of “{{name}}” saved.",
       "title": "Dimensions of “{{name}}”",
       "notMeasured": "No measurements recorded yet. Enter the length and width.",

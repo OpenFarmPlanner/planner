@@ -80,11 +80,6 @@ from farm.services.graphic_measurements import (
     measurement_placement,
     restore_measurement_placement,
 )
-from farm.services.graphic_position_locks import (
-    require_unlocked_area_edit,
-    require_unlocked_area_reparent,
-    require_unlocked_positions,
-)
 from farm.services.growing_area_geometry import (
     AREA_MODELS,
     STATUS_ACTIVE,
@@ -951,39 +946,19 @@ def _replaced_setups(
     }
 
 
-def _check_position_locks(request, area, previous):
-    if request.action == ACTION_RETIREMENT:
-        return
-    if request.action == ACTION_CORRECTION and request.facts.parent_id != previous.parent_id:
-        require_unlocked_area_reparent(area, request.facts.parent_id)
-    elif request.graphic_position_edit:
-        require_unlocked_area_edit(area)
-
-
-def _pinned_siblings(area, pins, *, check_inferred_locks=False):
-    if not pins and not check_inferred_locks:
+def _pinned_siblings(area, pins):
+    if not pins:
         return []
     kind = _entity_type_for(area)
     location = measurement_location(area)
     scene = load_graphic_area_scene(location)
     if kind == 'location':
-        if pins:
-            raise GeometryChangeConflict('geometry_edit_stale', 'A site has no sibling placements.')
-        require_unlocked_positions(location.pk, [
-            f'field:{pk}' for pk in scene.fields.keys() - scene.field_layouts.keys()
-        ])
-        return []
+        raise GeometryChangeConflict('geometry_edit_stale', 'A site has no sibling placements.')
     siblings, layouts, _ = scene.siblings(kind, area.field_id if kind == 'bed' else location.pk)
     missing = siblings.keys() - layouts.keys()
     ids = {pin['id'] for pin in pins}
     if not ids <= missing or len(ids) != len(pins):
         raise GeometryChangeConflict('geometry_edit_stale', 'The inferred positions changed.')
-    affected = missing if check_inferred_locks else ids
-    targets = [f'{kind}:{pk}' for pk in affected]
-    if check_inferred_locks and kind == 'field':
-        targets.extend(f'bed:{pk}' for pk, bed in scene.beds.items()
-                       if bed.field_id == area.pk and pk not in scene.bed_layouts)
-    require_unlocked_positions(location.pk, targets)
     return [(siblings[pin['id']], pin) for pin in pins]
 
 
@@ -1018,14 +993,13 @@ def _build_preview(
             raise GeometryChangeConflict(
                 'geometry_edit_stale', 'The resized area has two positions.',
             )
-        _pinned_siblings(area, pins, check_inferred_locks=bool(resize.get('automatic')))
+        _pinned_siblings(area, pins)
     target, effective_from = _locate(request, versions)
     previous = GeometryFacts.from_version(target)
     if request.graphic_resize and request.facts.parent_id != previous.parent_id:
         raise GeometryChangeConflict(
             'geometry_resize_parent', 'Review measurements within their saved area.',
         )
-    _check_position_locks(request, area, previous)
     if (
         request.action == ACTION_CORRECTION and request.revision is not None
         and request.revision != target.revision
@@ -1455,8 +1429,6 @@ def _check_graphic_history(area, context):
     revision = current_graphic_history_revision(scene, graphic_history_revision(scene))
     if scene.location.pk != context['location_id'] or revision != context['_after_logical']:
         raise GeometryChangeConflict('geometry_undo_changed', 'The graphical area changed.')
-    require_unlocked_area_edit(area)
-    _pinned_siblings(area, [], check_inferred_locks=True)
 
 
 def _checked_measurement_inverse(project, batch, kind, area):
@@ -1494,10 +1466,6 @@ def _undo_measurement_placements(project, kind, area, context, *, actor_label):
     if '_placement_before' in context:
         restore_measurement_placement(area, context['_placement_before'], actor_label=actor_label)
     pins = context.get('_placements_inferred', [])
-    if pins:
-        require_unlocked_positions(
-            context['location_id'], [f'{kind}:{pin["id"]}' for pin in pins],
-        )
     for pin in pins:
         sibling = _load_area(project, kind, pin['id'], lock=True)
         restore_measurement_placement(sibling, None, actor_label=actor_label)

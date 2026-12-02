@@ -44,7 +44,7 @@ const withStems = (draft: Draft, stems: DraftStem[]): Draft => ({
 });
 
 const collisionErrors = {
-  graphic_position_locked: 'positionLocked',
+
   individual_geometry_changed: 'geometryChanged', individual_geometry_unknown: 'geometryUnknown',
   individual_parent_ambiguous: 'parentAmbiguous', individual_outside_location: 'outsideLocation',
   individual_split_protected: 'splitProtected', individual_count_exhausted: 'countExhausted',
@@ -131,7 +131,6 @@ export function newGraphicPlacementInput(draft: Draft, scene: GraphicPlacementSc
 
 export function useIndividualPlants(
   location: number | null, season: Season | undefined, canEdit: boolean, requestedPlan?: number, requestedEdit = false,
-  onPositionLocked?: (locationId: number) => Promise<void>,
 ) {
   const scope = location && season?.id ? `${location}:${season.id}` : '';
   const [attempt, setAttempt] = useState(0);
@@ -153,12 +152,6 @@ export function useIndividualPlants(
   const editor = state.scope === scope ? state.editor : initialEditor;
   const current = result?.scope === scope ? result : null;
   const plans = current?.plans ?? NO_PLANS;
-
-  const reportSaveError = (error: unknown) => {
-    const reason = saveError(error);
-    if (reason === 'positionLocked' && location !== null) void onPositionLocked?.(location);
-    return reason;
-  };
 
   useEffect(() => { scopeGeneration.current += 1; }, [scope]);
   useEffect(() => {
@@ -346,7 +339,7 @@ export function useIndividualPlants(
       return placement.undo_batch_id;
     } catch (error) {
       if (scopeGeneration.current === generation) {
-        const failure = reportSaveError(error);
+        const failure = saveError(error);
         if (typeof failure === 'string') updateSavingDraft({ saving: false, error: failure });
         else update(value => value.draft?.requestId === draft.requestId
           ? { draft: { ...value.draft, conflict: failure }, saving: false, error: null } : {});
@@ -381,7 +374,7 @@ export function useIndividualPlants(
         return mergeConfirmedPlans([data.plan], generation, true) ? data.batch_id : null;
       } catch (error) {
         if (scopeGeneration.current === generation) {
-          showMoveError(reportSaveError(error));
+          showMoveError(saveError(error));
           if (isAxiosError(error) && error.response?.status === 409) {
             try {
               const { data: latest } = await plantingPlanAPI.get(planId);
@@ -427,7 +420,7 @@ export function useIndividualPlants(
         return data.batch_id;
       } catch (error) {
         if (scopeGeneration.current !== generation) return null;
-        const reason = reportSaveError(error);
+        const reason = saveError(error);
         if (typeof reason === 'object') showMoveError(reason);
         updateSameDraft({ draft, error: typeof reason === 'string' ? reason : null });
         await refreshSavedStemDraft();
@@ -479,7 +472,7 @@ export function useIndividualPlants(
       return mergeConfirmedPlans(data.plans, generation, true) ? data.batch_id : null;
     } catch (error) {
       if (scopeGeneration.current !== generation) return null;
-      showMoveError(reportSaveError(error), 'remove');
+      showMoveError(saveError(error), 'remove');
       if (isAxiosError(error) && error.response?.status === 409) setAttempt(value => value + 1);
       return null;
     } finally {

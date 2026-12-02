@@ -221,7 +221,7 @@ test('opens exact plan actions by keyboard and removes the selected plant direct
   const menu = page.getByRole('menu');
   const labels = [
     'Anbauplan-Details', 'Zur Kultur', 'Einzelpflanzen bearbeiten', 'Neue Stammposition',
-    'Position sperren', 'Pflanze entfernen',
+    'Pflanze entfernen',
   ];
   await expect(menu.getByRole('menuitem')).toHaveText(labels);
   await page.keyboard.press('Escape');

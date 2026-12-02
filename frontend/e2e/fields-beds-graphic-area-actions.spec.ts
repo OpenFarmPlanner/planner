@@ -679,12 +679,9 @@ test('edits an exact parcel position in its unrotated parent frame and rejects s
   await dialog.getByRole('button', { name: 'Abbrechen' }).click();
 
   await target.press('Shift+F10');
-  await menu.getByRole('menuitem', { name: 'Position sperren' }).click();
-  await expect.poll(async () => (await apiRequest<{ position_locks: string[] }>(page, 'GET', path)).position_locks)
-    .toContain(`field:${moving.id}`);
-  await target.press('Shift+F10');
-  await expect(menu.getByRole('menuitem', { name: 'Position entsperren' })).toBeVisible();
-  await expect(positionAction).toHaveCount(0);
+  await expect(positionAction).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: /Position (?:ent)?sperren/ })).toHaveCount(0);
+  await page.keyboard.press('Escape');
   await page.reload();
   await expect(target).toBeVisible();
   expect(fieldPositions(await read())).toEqual(fieldPositions(after));

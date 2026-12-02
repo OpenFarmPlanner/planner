@@ -1066,7 +1066,7 @@ test('moves the exact saved stem in Edit graphic and in Edit positions', async (
   await expectCanopyCentered(page, tree.id);
 });
 
-test('keeps a locked long bed from handing its drag to the parcel', async ({ page, request }) => {
+test('keeps a long-bed drag on the bed inside its parcel', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, 'graphic-exact-nested-bed', { loginAsAdmin: true });
   const { results: [location] } = await apiRequest<PaginatedResponse<{ id: number }>>(page, 'GET', '/locations/');
@@ -1078,33 +1078,11 @@ test('keeps a locked long bed from handing its drag to the parcel', async ({ pag
     field: field.id, name: 'Karotten 2', width_m: 0.9, length_m: 7,
   });
   const layoutPath = `/locations/${location.id}/layouts/`;
-  await apiRequest(page, 'PATCH', `/locations/${location.id}/position-locks/`, {
-    target: `bed:${bed.id}`, locked: true,
-  });
   await page.goto('/app/fields-beds');
   await page.getByRole('button', { name: 'Grafik', exact: true }).click();
   await toggleGraphicEdit(page);
   await activateCanvasTool(page, 'Alles einpassen');
   const marker = `bed-rect-${bed.id}`;
-  const interior = await canvasInteractionPoint(page, marker);
-  const layoutsBefore = await apiRequest(page, 'GET', layoutPath);
-  const fieldBefore = (await shape(page, `field-rect-${field.id}`))!.world;
-  await page.mouse.click(interior.x, interior.y);
-  await expect(page.getByTestId('graphical-area-dimensions').getByRole('img', { name: 'Position gesperrt' })).toBeVisible();
-  await page.mouse.move(interior.x, interior.y);
-  await page.mouse.down();
-  await page.mouse.move(interior.x + 50, interior.y + 35, { steps: 6 });
-  const preview = (await shape(page, `field-rect-${field.id}`))!.world;
-  await page.mouse.up();
-  expect(preview).toEqual(fieldBefore);
-  expect(await apiRequest(page, 'GET', layoutPath)).toEqual(layoutsBefore);
-
-  await apiRequest(page, 'PATCH', `/locations/${location.id}/position-locks/`, {
-    target: `bed:${bed.id}`, locked: false,
-  });
-  await page.reload();
-  await toggleGraphicEdit(page);
-  await activateCanvasTool(page, 'Alles einpassen');
   const before = await apiRequest<LocationLayoutsResponse>(page, 'GET', layoutPath);
   const storedField = (await shape(page, `field-rect-${field.id}`))!.world;
   const dragBed = async (selectFirst: boolean) => {
@@ -1611,32 +1589,6 @@ test('commits several selected stems together on arrow key release in Edit posit
 
   await page.goto('/app/fields-beds');
   await page.getByRole('button', { name: 'Grafik', exact: true }).click();
-  const lockPath = `/locations/${site.id}/position-locks/`;
-  const firstTarget = page.locator(`[data-graphical-object-target="plant:${first.id}"]`);
-  const setLock = async (label: string) => {
-    await firstTarget.press('Shift+F10');
-    const saved = page.waitForResponse(item => item.url().endsWith(lockPath) && item.request().method() === 'PATCH');
-    await page.getByRole('menuitem', { name: label, exact: true }).click();
-    expect((await saved).ok()).toBe(true);
-  };
-  await setLock('Position sperren');
-  const locked = await openStemDraft(page, first.id);
-  await expect(locked.getByRole('img', { name: 'Position gesperrt' })).toBeVisible();
-  await page.keyboard.press('ArrowRight');
-  await expect(locked.getByRole('alert')).toContainText('Entsperre die Position');
-  expect((await individualPlans(page, site.id)).find(item => item.id === plan.id)?.individual_positions)
-    .toEqual(plan.individual_positions);
-  await locked.getByRole('button', { name: 'Pflanzen (3)', exact: true }).click();
-  await expect(locked.getByRole('button', { name: 'Position entfernen · Pflanze 1' })).toBeDisabled();
-  await expect(locked.getByRole('button', { name: 'Position entfernen · Pflanze 2' })).toBeEnabled();
-  await locked.getByRole('button', { name: 'Schließen', exact: true }).click();
-  await firstTarget.press('Shift+F10');
-  await page.getByRole('menuitem', { name: 'Pflanze entfernen', exact: true }).click();
-  const removal = page.getByRole('dialog', { name: 'Pflanze entfernen', exact: true });
-  await expect(removal.getByRole('alert')).toContainText('Entsperre die Position');
-  await expect(removal.getByRole('button', { name: 'Pflanze entfernen', exact: true })).toBeDisabled();
-  await removal.getByRole('button', { name: 'Abbrechen', exact: true }).click();
-  await setLock('Position entsperren');
   await activateCanvasTool(page, 'Alles einpassen');
   const firstMarker = await canvasInteractionPoint(page, `individual-stem-${first.id}`);
   await page.mouse.click(firstMarker.x, firstMarker.y);

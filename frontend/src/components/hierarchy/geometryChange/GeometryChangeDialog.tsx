@@ -93,8 +93,6 @@ export function GeometryChangeDialog({ request, onDone }: {
     defaultValue: t('hierarchy:geometryChange.findings.fallback'),
   }), [date, number, t]);
   const errorMessage = useCallback((code: string | null) => {
-    if (code === 'graphic_position_locked') return t('fields:graphical.positionLock.blocked');
-    if (code === 'graphic_descendant_position_locked') return t('fields:graphical.positionLock.descendantsBlocked');
     return t(`hierarchy:geometryChange.errors.${code ?? 'generic'}`, {
       defaultValue: t('hierarchy:geometryChange.errors.generic'),
     });

@@ -215,25 +215,6 @@ class CropLayoutMovesTest(ProjectApiTestCase):
         undone = self.revert(moved.data['batch_id'])
         self.assertEqual(undone.status_code, 200, undone.data)
 
-    def test_one_locked_layout_blocks_the_group_and_a_later_lock_blocks_undo(self):
-        url = f'/openfarmplanner/api/locations/{self.location.pk}/position-locks/'
-        lock = {'target': f'layout:{self.rows.pk}', 'locked': True}
-        initial = self.snapshots()
-        self.assertEqual(self.client.patch(url, lock, format='json').status_code, 200)
-        self.assertEqual(self.move().data['code'], 'graphic_position_locked')
-        self.assertEqual(self.snapshots(), initial)
-        self.assertEqual(
-            self.client.patch(url, {**lock, 'locked': False}, format='json').status_code, 200,
-        )
-        moved = self.move()
-        self.assertEqual(moved.status_code, 200, moved.data)
-        confirmed = self.snapshots()
-        self.assertEqual(self.client.patch(url, lock, format='json').status_code, 200)
-        self.assertEqual(
-            self.revert(moved.data['batch_id']).data['code'], 'graphic_position_locked',
-        )
-        self.assertEqual(self.snapshots(), confirmed)
-
     def test_move_and_inverses_use_the_selected_seasons_bed_dimensions(self):
         self.season.start_date += timedelta(days=210)
         self.season.end_date += timedelta(days=210)
