@@ -352,6 +352,41 @@ class LocalLibraryImportSeedTests(TestCase):
         self.assertEqual(parent.notes, 'Keep the manual edit')
         self.assertEqual(project.crops.count(), 4)
 
+    def test_crop_rotation_save_fixture_previews_and_preserves_manual_edits(self):
+        command = 'seed_crop_rotation_save_acceptance'
+        arguments = {
+            key: value for key, value in self.arguments.items() if key != 'public_crop_id'
+        }
+        arguments['species_id'] = self.species.pk
+        projects = Project.objects.filter(
+            slug=f'ofp-local-crop-rotation-save-{self.user.pk}-{self.species.pk}',
+        )
+        call_command(command, **arguments)
+        with self.assertRaisesMessage(CommandError, 'does not match'):
+            call_command(command, apply=True, **{**arguments, 'database_name': 'wrong-target'})
+        self.assertFalse(projects.exists())
+
+        call_command(command, apply=True, **arguments)
+        project = projects.get()
+        self.assertTrue(project.memberships.filter(user=self.user, role='admin').exists())
+        general, variety, family_default, unset = project.crops.order_by('pk')
+        self.assertEqual(general.crop_species_id, self.species.pk)
+        self.assertEqual(general.rotation_break_years, 4)
+        self.assertEqual(variety.crop_species_id, general.crop_species_id)
+        self.assertTrue(variety.variety)
+        self.assertIsNone(variety.rotation_break_years)
+        self.assertEqual(family_default.crop_family_id, 'Brassicaceae')
+        self.assertIsNone(family_default.rotation_break_years)
+        self.assertIsNone(unset.crop_family_id)
+        self.assertIsNone(unset.rotation_break_years)
+        general.rotation_break_years = 0
+        general.save(update_fields=['rotation_break_years'])
+
+        call_command(command, apply=True, **arguments)
+        general.refresh_from_db()
+        self.assertEqual(general.rotation_break_years, 0)
+        self.assertEqual(project.crops.count(), 4)
+
     def test_structure_supplier_fixture_has_a_complete_repeat_safe_baseline(self):
         command = 'seed_structure_supplier_history_acceptance'
         arguments = {key: value for key, value in self.arguments.items() if key != 'public_crop_id'}

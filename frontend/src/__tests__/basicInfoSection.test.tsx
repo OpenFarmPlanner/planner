@@ -2,7 +2,12 @@ import { describe, it, expect, vi } from 'vitest';
 import { act, render, screen, fireEvent, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { BasicInfoSection } from '../crops/sections/BasicInfoSection';
+import type { ComponentProps } from 'react';
 import type { PlantFamily } from '../api/types';
+
+function Section(props: Omit<ComponentProps<typeof BasicInfoSection>, 'onRotationBreakChange'>) {
+  return <BasicInfoSection onRotationBreakChange={vi.fn()} {...props} />;
+}
 
 const PLANT_FAMILIES: PlantFamily[] = [
   {
@@ -52,7 +57,7 @@ const linkedVarietyForm = {
 describe('BasicInfoSection', () => {
   it('disables variety identity editing when requested', () => {
     render(
-      <BasicInfoSection
+      <Section
         formData={{ variety: 'Nantaise' }}
         errors={{}}
         onChange={vi.fn()}
@@ -67,7 +72,7 @@ describe('BasicInfoSection', () => {
 
   it('shows the seed type on a Sorte and defaults to unknown', async () => {
     const onChange = vi.fn();
-    render(<BasicInfoSection formData={{ name: 'Tomate', variety: 'Sacher' }} errors={{}} onChange={onChange} t={t} />);
+    render(<Section formData={{ name: 'Tomate', variety: 'Sacher' }} errors={{}} onChange={onChange} t={t} />);
 
     const select = screen.getByRole('combobox', { name: 'form.seedType' });
     expect(select).toHaveTextContent('form.seedTypeUnknown');
@@ -79,13 +84,13 @@ describe('BasicInfoSection', () => {
   });
 
   it('has no seed type on a Kultur row', () => {
-    render(<BasicInfoSection formData={{ name: 'Tomate', variety: '' }} errors={{}} onChange={vi.fn()} t={t} showVarietyField={false} />);
+    render(<Section formData={{ name: 'Tomate', variety: '' }} errors={{}} onChange={vi.fn()} t={t} showVarietyField={false} />);
 
     expect(screen.queryByRole('combobox', { name: 'form.seedType' })).not.toBeInTheDocument();
   });
 
   it('hides the seed type on a species-level library entry', () => {
-    render(<BasicInfoSection formData={{ name: 'Tomate', variety: '' }} errors={{}} onChange={vi.fn()} t={t} varietyRequired={false} />);
+    render(<Section formData={{ name: 'Tomate', variety: '' }} errors={{}} onChange={vi.fn()} t={t} varietyRequired={false} />);
 
     expect(screen.queryByRole('combobox', { name: 'form.seedType' })).not.toBeInTheDocument();
   });
@@ -94,7 +99,7 @@ describe('BasicInfoSection', () => {
     const onChange = vi.fn();
 
     render(
-      <BasicInfoSection
+      <Section
         formData={{ name: 'Karotte', variety: 'Nantaise', crop_family: 'Apiaceae' }}
         errors={{}}
         onChange={onChange}
@@ -113,7 +118,7 @@ describe('BasicInfoSection', () => {
     const onChange = vi.fn();
 
     render(
-      <BasicInfoSection
+      <Section
         formData={{ crop_family: 'Apiaceae' }}
         errors={{}}
         onChange={onChange}
@@ -138,7 +143,7 @@ describe('BasicInfoSection', () => {
 
   it('moves the break definition and the family default into the label info tooltip', async () => {
     render(
-      <BasicInfoSection
+      <Section
         formData={{ crop_family: 'Apiaceae', rotation_break_years: null }}
         errors={{}}
         onChange={vi.fn()}
@@ -147,7 +152,7 @@ describe('BasicInfoSection', () => {
     );
     await screen.findByDisplayValue('Doldenblütler');
 
-    const input = screen.getByRole('spinbutton', { name: 'form.rotationBreakYears' });
+    const input = screen.getByRole('textbox', { name: 'form.rotationBreakYears' });
     expect(input).toHaveAttribute('placeholder', '3');
     // No helper text below the field any more.
     expect(screen.queryByText('form.rotationBreakYearsTooltip')).not.toBeInTheDocument();
@@ -163,7 +168,7 @@ describe('BasicInfoSection', () => {
 
   it('drops the default sentence from the tooltip when the family has none or none is chosen', async () => {
     const { rerender } = render(
-      <BasicInfoSection
+      <Section
         formData={{ crop_family: 'Poaceae', rotation_break_years: null }}
         errors={{}}
         onChange={vi.fn()}
@@ -172,10 +177,10 @@ describe('BasicInfoSection', () => {
     );
     await screen.findByDisplayValue('Süßgräser');
     expect(screen.getByRole('img', { name: 'form.rotationBreakYearsTooltip' })).toBeInTheDocument();
-    expect(screen.getByRole('spinbutton', { name: 'form.rotationBreakYears' })).not.toHaveAttribute('placeholder');
+    expect(screen.getByRole('textbox', { name: 'form.rotationBreakYears' })).not.toHaveAttribute('placeholder');
 
     rerender(
-      <BasicInfoSection
+      <Section
         formData={{ crop_family: null, rotation_break_years: 2 }}
         errors={{}}
         onChange={vi.fn()}
@@ -187,7 +192,7 @@ describe('BasicInfoSection', () => {
 
   it('shows no field info icon when the rotation fields are read-only', async () => {
     render(
-      <BasicInfoSection
+      <Section
         formData={{ crop_family: 'Apiaceae', rotation_break_years: null }}
         errors={{}}
         onChange={vi.fn()}
@@ -199,12 +204,12 @@ describe('BasicInfoSection', () => {
     expect(screen.queryByRole('img', { name: /form\.rotationBreakYearsTooltip/ })).not.toBeInTheDocument();
     // The heading's info icon still explains the read-only fields.
     expect(screen.getByRole('img', { name: 'form.cropRotationInheritedTooltip' })).toBeInTheDocument();
-    expect(screen.getByRole('spinbutton', { name: 'form.rotationBreakYears' })).toHaveAttribute('placeholder', '3');
+    expect(screen.getByRole('textbox', { name: 'form.rotationBreakYears' })).toHaveAttribute('placeholder', '3');
   });
 
   it('points at the old free text when a migrated crop has no family yet', () => {
     render(
-      <BasicInfoSection
+      <Section
         formData={{ crop_family: null, legacy_crop_family: 'Liliengewächse' }}
         errors={{}}
         onChange={vi.fn()}
@@ -219,7 +224,7 @@ describe('BasicInfoSection', () => {
     const onChange = vi.fn();
 
     render(
-      <BasicInfoSection
+      <Section
         formData={{ nutrient_demand: '' }}
         errors={{}}
         onChange={onChange}
@@ -233,35 +238,13 @@ describe('BasicInfoSection', () => {
     expect(onChange).toHaveBeenCalledWith('nutrient_demand', 'high');
   });
 
-  it('updates the rotation break in years, clearing back to null', () => {
-    const onChange = vi.fn();
-
-    render(
-      <BasicInfoSection
-        formData={{ rotation_break_years: 3 }}
-        errors={{}}
-        onChange={onChange}
-        t={t}
-      />
-    );
-
-    const rotationBreakInput = screen.getByLabelText('form.rotationBreakYears');
-    expect(rotationBreakInput).toHaveValue(3);
-
-    fireEvent.change(rotationBreakInput, { target: { value: '5' } });
-    expect(onChange).toHaveBeenCalledWith('rotation_break_years', 5);
-
-    fireEvent.change(rotationBreakInput, { target: { value: '' } });
-    expect(onChange).toHaveBeenCalledWith('rotation_break_years', null);
-  });
-
   it('keeps the rotation-break label inside the empty field like the other fields', async () => {
     const { rerender } = render(
-      <BasicInfoSection formData={{ name: 'Roggen' }} errors={{}} onChange={vi.fn()} t={t} />,
+      <Section formData={{ name: 'Roggen' }} errors={{}} onChange={vi.fn()} t={t} />,
     );
 
     const label = (): HTMLElement => document.querySelector(
-      `label[for="${screen.getByRole('spinbutton', { name: 'form.rotationBreakYears' }).id}"]`,
+      `label[for="${screen.getByRole('textbox', { name: 'form.rotationBreakYears' }).id}"]`,
     ) as HTMLElement;
     expect(label()).toHaveAttribute('data-shrink', 'false');
     // The info icon stays reachable inside the floating label.
@@ -272,15 +255,15 @@ describe('BasicInfoSection', () => {
 
     // The family default shown as placeholder counts as content: the label shrinks.
     rerender(
-      <BasicInfoSection formData={{ name: 'Möhre', crop_family: 'Apiaceae' }} errors={{}} onChange={vi.fn()} t={t} />,
+      <Section formData={{ name: 'Möhre', crop_family: 'Apiaceae' }} errors={{}} onChange={vi.fn()} t={t} />,
     );
-    await screen.findByRole('spinbutton', { name: 'form.rotationBreakYears' });
+    await screen.findByRole('textbox', { name: 'form.rotationBreakYears' });
     await vi.waitFor(() => expect(label()).toHaveAttribute('data-shrink', 'true'));
   });
 
   it('keeps the crop-rotation fields editable with no info icon by default', () => {
     render(
-      <BasicInfoSection
+      <Section
         formData={{ crop_family: 'Apiaceae', nutrient_demand: 'medium', rotation_break_years: 2 }}
         errors={{}}
         onChange={vi.fn()}
@@ -299,7 +282,7 @@ describe('BasicInfoSection', () => {
     const onChange = vi.fn();
 
     render(
-      <BasicInfoSection
+      <Section
         formData={linkedVarietyForm}
         errors={{}}
         onChange={onChange}
@@ -321,7 +304,7 @@ describe('BasicInfoSection', () => {
 
   it('shows the info-icon tooltip on hover and on keyboard focus', async () => {
     render(
-      <BasicInfoSection
+      <Section
         formData={linkedVarietyForm}
         errors={{}}
         onChange={vi.fn()}
@@ -344,7 +327,7 @@ describe('BasicInfoSection', () => {
 
   it('keeps helper texts for validation errors only', () => {
     const { rerender } = render(
-      <BasicInfoSection
+      <Section
         formData={{ name: 'Kamille' }}
         errors={{}}
         onChange={vi.fn()}
@@ -361,7 +344,7 @@ describe('BasicInfoSection', () => {
     expect(screen.getByRole('combobox', { name: 'form.tags' })).toHaveAttribute('placeholder', 'form.tagsPlaceholder');
 
     rerender(
-      <BasicInfoSection
+      <Section
         formData={{ name: '' }}
         errors={{ name: 'Pflichtfeld' }}
         onChange={vi.fn()}
@@ -379,7 +362,7 @@ describe('BasicInfoSection', () => {
 
   it('shows no hover or focus tooltip on the identity fields', async () => {
     render(
-      <BasicInfoSection
+      <Section
         formData={{ name: 'Karotte' }}
         errors={{}}
         onChange={vi.fn()}
@@ -409,7 +392,7 @@ describe('BasicInfoSection', () => {
     it('adds typed tags, a known one in the project\'s spelling', () => {
       const onChange = vi.fn();
       render(
-        <BasicInfoSection
+        <Section
           formData={{ name: 'Kamille', tags: ['Blumen'] }}
           errors={{}}
           onChange={onChange}
@@ -428,7 +411,7 @@ describe('BasicInfoSection', () => {
     it('drops a list marker from a new tag', () => {
       const onChange = vi.fn();
       render(
-        <BasicInfoSection formData={{ name: 'Roggen' }} errors={{}} onChange={onChange} t={t} tagOptions={[]} />,
+        <Section formData={{ name: 'Roggen' }} errors={{}} onChange={onChange} t={t} tagOptions={[]} />,
       );
 
       const tags = screen.getByRole('combobox', { name: 'form.tags' });
@@ -440,7 +423,7 @@ describe('BasicInfoSection', () => {
 
     it('suggests a known tag for input in another case', () => {
       render(
-        <BasicInfoSection formData={{ name: 'Salbei' }} errors={{}} onChange={vi.fn()} t={t} tagOptions={['Kräuter', 'Blumen']} />,
+        <Section formData={{ name: 'Salbei' }} errors={{}} onChange={vi.fn()} t={t} tagOptions={['Kräuter', 'Blumen']} />,
       );
 
       fireEvent.change(screen.getByRole('combobox', { name: 'form.tags' }), { target: { value: 'KRÄU' } });
@@ -450,7 +433,7 @@ describe('BasicInfoSection', () => {
     });
 
     it('is left out without tag options (the library form)', () => {
-      render(<BasicInfoSection formData={{ name: 'Roggen' }} errors={{}} onChange={vi.fn()} t={t} />);
+      render(<Section formData={{ name: 'Roggen' }} errors={{}} onChange={vi.fn()} t={t} />);
 
       expect(screen.queryByRole('combobox', { name: 'form.tags' })).not.toBeInTheDocument();
     });

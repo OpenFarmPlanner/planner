@@ -38,6 +38,16 @@ describe('validateCrop', () => {
     expect(result.errors.variety).toBeUndefined();
   });
 
+  it('accepts unset and in-range whole rotation years, including explicit zero', () => {
+    for (const rotation_break_years of [undefined, null, 0, 4, 2147483647]) {
+      expect(validateCrop({ name: 'Synthetic', rotation_break_years }, t, 'submit', false).isValid).toBe(true);
+    }
+    for (const rotation_break_years of [-1, 4.5, 2147483648]) {
+      expect(validateCrop({ name: 'Synthetic', rotation_break_years }, t, 'submit', false)
+        .errors.rotation_break_years).toBe('form.rotationBreakYearsError');
+    }
+  });
+
   it('still requires name even when requireVariety is false', () => {
     const result = validateCrop({}, t, 'submit', false);
 

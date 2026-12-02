@@ -352,6 +352,7 @@ describe('crop form UI sections', () => {
         formData={{ name: '', variety: '' }}
         errors={{}}
         onChange={vi.fn()}
+        onRotationBreakChange={vi.fn()}
         t={t}
       />
     );

@@ -234,6 +234,7 @@
     "seedTypeF1Hybrid": "F1 hybrid",
     "seedTypeUnknown": "Unknown",
     "rotationBreakYears": "Rotation Break (Years)",
+    "rotationBreakYearsError": "Enter a whole number between 0 and 2,147,483,647.",
     "rotationBreakYearsTooltip": "Full years without this plant family on the same bed.",
     "rotationBreakYearsFamilyDefault_one": "Default for {{family}}: {{count}} year.",
     "rotationBreakYearsFamilyDefault_other": "Default for {{family}}: {{count}} years.",

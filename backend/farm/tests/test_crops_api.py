@@ -1811,6 +1811,71 @@ class CropInheritanceApiTest(ProjectApiTestCase):
         self.assertEqual(row['effective_values']['growth_duration_days'], 70)
         self.assertIn('growth_duration_days', row['inherited_fields'])
 
+    def test_seed_requirements_put_preserves_explicit_inherited_default_and_unset_rotation(self):
+        self.general.rotation_break_years = 4
+        self.general.save(update_fields=['rotation_break_years'])
+        family_default = Crop.objects.create(
+            name='Synthetic default', project=self.project, crop_family_id='Brassicaceae',
+            creation_origin=Crop.CREATION_FILE_IMPORT,
+        )
+        unset = Crop.objects.create(name='Synthetic unset', project=self.project)
+        self.sorte.notes = 'Retain the variety notes'
+        self.sorte.save(update_fields=['notes'])
+
+        for crop, stored, effective in (
+            (self.general, 4, 4), (self.sorte, None, 4),
+            (family_default, None, 4), (unset, None, None), (self.general, 0, 0),
+        ):
+            with self.subTest(crop=crop.pk, stored=stored):
+                seed_rates = {'pre_cultivation': {'value': 1, 'unit': 'seeds_per_plant'}}
+                direct_rate = {}
+                if crop == self.general:
+                    seed_rates['direct_sowing'] = {'value': 2, 'unit': 'g_per_m2'}
+                    direct_rate = {'seed_rate_direct_value': 2, 'seed_rate_direct_unit': 'g_per_m2'}
+                response = self.client.put(f'/openfarmplanner/api/crops/{crop.pk}/', {
+                    'name': crop.name,
+                    'variety': crop.variety,
+                    'rotation_break_years': stored,
+                    'cultivation_types': list(seed_rates),
+                    'seed_rate_by_cultivation': seed_rates,
+                    'sowing_calculation_safety_percent_pre_cultivation': 10,
+                    'thousand_kernel_weight_g': 4.2,
+                    **direct_rate,
+                }, format='json')
+                self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+                row = self._row(crop)
+                self.assertEqual(row['rotation_break_years'], stored)
+                self.assertEqual(row['effective_rotation_break_years'], effective)
+                self.assertEqual(row['seed_rate_by_cultivation'], seed_rates)
+                self.assertEqual(row['sowing_calculation_safety_percent_pre_cultivation'], 10)
+                self.assertEqual(row['thousand_kernel_weight_g'], 4.2)
+        self.assertIn('rotation_break_years', self._row(self.sorte)['inherited_fields'])
+        self.assertEqual(self._row(self.sorte)['effective_rotation_break_years'], 0)
+        self.assertEqual(self._row(self.sorte)['notes'], 'Retain the variety notes')
+        family_default.refresh_from_db()
+        self.assertEqual(family_default.creation_origin, Crop.CREATION_FILE_IMPORT)
+
+    def test_invalid_rotation_on_seed_edit_is_rejected_without_writing(self):
+        self.general.rotation_break_years = 4
+        self.general.save(update_fields=['rotation_break_years'])
+        for invalid in ('', 'invalid', 4.5, -1):
+            with self.subTest(rotation=invalid):
+                response = self.client.put(f'/openfarmplanner/api/crops/{self.sorte.pk}/', {
+                    'name': self.sorte.name,
+                    'variety': self.sorte.variety,
+                    'rotation_break_years': invalid,
+                    'cultivation_types': ['pre_cultivation'],
+                    'seed_rate_by_cultivation': {
+                        'pre_cultivation': {'value': 1, 'unit': 'seeds_per_plant'},
+                    },
+                }, format='json')
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.data)
+                self.assertIn('rotation_break_years', response.data)
+        self.sorte.refresh_from_db()
+        self.assertIsNone(self.sorte.seed_rate_pre_cultivation_value)
+        self.assertIsNone(self.sorte.rotation_break_years)
+        self.assertEqual(self._row(self.sorte)['effective_rotation_break_years'], 4)
+
     def test_species_invariant_fields_are_read_only_for_a_linked_sorte(self):
         """crop_family / nutrient_demand / rotation_break_years belong to the
         Kultur, so an attempted Sorte override is rejected explicitly."""
