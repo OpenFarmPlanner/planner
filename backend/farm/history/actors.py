@@ -62,13 +62,18 @@ def _lock_active_account(account_id: int, *, skip_locked: bool = False) -> int |
 class ProjectHistoryActorMixin:
     """Scope attribution to the authorized project, after DRF authenticates the request."""
 
+    history_actor_actions: frozenset[str] | None = None
+
     def dispatch(self, request, *args, **kwargs):
         with _isolated_revision_account():
             return super().dispatch(request, *args, **kwargs)
 
     def initial(self, request, *args, **kwargs):
         super().initial(request, *args, **kwargs)
-        if request.method in _WRITE_METHODS:
+        if request.method in _WRITE_METHODS and (
+            self.history_actor_actions is None
+            or getattr(self, 'action', None) in self.history_actor_actions
+        ):
             user = request.user
             account_id = user.pk if user.is_authenticated else None
             self._history_account_locked = connection.in_atomic_block

@@ -190,7 +190,6 @@ function RootLayout() {
   const isPhonePortrait = useMediaQuery(`${theme.breakpoints.down('sm')} and (orientation: portrait)`);
   const { user, endGuestDemo, logout, activeProjectId, switchActiveProject } = useAuth();
   const { blockInGuestDemo } = useGuestDemoGuard();
-  const fallbackHistoryActorLabel = user?.display_label || user?.display_name || user?.email || undefined;
   const { activeCreateActions, openPalette, runPrimaryCreateAction, openShortcutsHelp } = useCommandContext();
   // One controller for both entry points — the full topbar's bell and, on
   // compact widths, the "Mehr" menu — so the list is fetched once.
@@ -2060,7 +2059,6 @@ function RootLayout() {
         open={projectHistory.open}
         items={projectHistory.items}
         isPhonePortrait={isPhonePortrait}
-        fallbackActorLabel={fallbackHistoryActorLabel}
         formatTimestamp={formatHistoryTimestamp}
         onClose={projectHistory.closeHistory}
         onRestore={projectHistory.requestRestore}

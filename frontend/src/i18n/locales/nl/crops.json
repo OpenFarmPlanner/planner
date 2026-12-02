@@ -557,7 +557,7 @@
     "booleanNo": "Nee",
     "closeButton": "Sluiten",
     "unknownUser": "Onbekende gebruiker",
-    "meta": "Versie van {{timestamp}}",
+    "meta": "Versie van {{timestamp}} · Door {{actor}}",
     "emptyState": {
       "title": "Geen versiegeschiedenis beschikbaar.",
       "description": "Er is nog geen versiegeschiedenis voor dit ras.",

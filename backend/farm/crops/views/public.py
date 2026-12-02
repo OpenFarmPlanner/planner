@@ -31,6 +31,7 @@ from farm.crops.moderation import (
     pending_queue_limit_exceeded,
     requires_moderation_queue,
 )
+from farm.history.actors import ProjectHistoryActorMixin
 from farm.history.import_operations import ImportOperationConflict, execute_import_request
 from farm.history.project_restore import ensure_project_checkpoint
 from farm.history.records import _current_actor_label
@@ -136,12 +137,12 @@ _PUBLIC_CROP_UPDATE_SCHEMA = extend_schema(
 
 
 @extend_schema_view(update=_PUBLIC_CROP_UPDATE_SCHEMA, partial_update=_PUBLIC_CROP_UPDATE_SCHEMA)
-class PublicCropViewSet(viewsets.ModelViewSet):
+class PublicCropViewSet(ProjectHistoryActorMixin, viewsets.ModelViewSet):
     """Public library for published crops with project import and direct edit actions.
 
     Candidate for extraction into a separate service consumed by OFP over an
-    API (under discussion as of 2026-07). Keep edits on the public row and do
-    not couple this API to project-scoped history.
+    API (under discussion as of 2026-07). Public entries have their own history.
+    Import actions also record the resulting changes in the destination project.
     """
 
     # Only `update`/`partial_update` are opted into the token surface so far,
@@ -151,6 +152,7 @@ class PublicCropViewSet(viewsets.ModelViewSet):
     # public library live. Broader read access is deferred (see
     # docs/agent-api.md).
     api_token_actions = {'update', 'partial_update'}
+    history_actor_actions = frozenset({'import_to_project', 'import_selection', 'import_batch'})
 
     queryset = (
         PublicCrop.objects
@@ -725,6 +727,7 @@ class PublicCropViewSet(viewsets.ModelViewSet):
         if (blocked := self._crop_species_pending_forbidden(public_crop)) is not None:
             return blocked
         request.active_project = get_active_project_or_400(request)
+        self.bind_project_history_actor(request.active_project)
         if (project_error := self._import_confirmation_error(request)) is not None:
             return project_error
         mode = request.data.get('mode') or 'auto'
@@ -811,6 +814,7 @@ class PublicCropViewSet(viewsets.ModelViewSet):
     def import_selection(self, request, pk=None):
         parent = self.get_object()
         project = get_active_project_or_400(request)
+        self.bind_project_history_actor(project)
         serializer = PublicCropImportSelectionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
@@ -863,6 +867,7 @@ class PublicCropViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=['post'], url_path='import-batch')
     def import_batch(self, request):
         project = get_active_project_or_400(request)
+        self.bind_project_history_actor(project)
         serializer = PublicCropBatchImportSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data

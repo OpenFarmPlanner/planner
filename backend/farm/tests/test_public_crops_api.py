@@ -258,7 +258,9 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
         self.assertEqual(batch.context['created_count'], 4)
         self.assertEqual(batch.context['updated_count'], 1)
         self.assertEqual(batch.context['skipped_count'], 1)
-        self.assertEqual(batch.revisions.filter(entity_type='crop').count(), 5)
+        revisions = batch.revisions.filter(entity_type='crop')
+        self.assertEqual(revisions.count(), 5)
+        self.assertEqual(set(revisions.values_list('actor_account_id', flat=True)), {self.user.pk})
         second = self.batch_import(groups, request_id=request_id)
         self.assertEqual(second.data, response.data)
         self.assertEqual(batch.revisions.filter(entity_type='crop').count(), 5)
@@ -360,6 +362,11 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
         self.assertEqual(
             Crop.objects.filter(project=self.project, source_public_crop__in=varieties).count(), 3
         )
+        crops = Crop.objects.filter(project=self.project, crop_species=parent.crop_species)
+        revisions = EntityRevision.objects.filter(
+            project=self.project, entity_type='crop', object_id__in=crops.values('pk'),
+        )
+        self.assertEqual(set(revisions.values_list('actor_account_id', flat=True)), {self.user.pk})
 
     def test_selection_import_rolls_back_every_row_and_history_on_last_failure(self):
         parent, varieties = self.selection_fixture()

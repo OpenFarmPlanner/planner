@@ -557,7 +557,7 @@
     "booleanNo": "No",
     "closeButton": "Close",
     "unknownUser": "Unknown user",
-    "meta": "Version from {{timestamp}}",
+    "meta": "Version from {{timestamp}} · By {{actor}}",
     "emptyState": {
       "title": "No version history available.",
       "description": "There is no version history for this variety yet.",
