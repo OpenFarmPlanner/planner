@@ -866,7 +866,6 @@ test.describe('location spacing in a touch-capable browser', () => {
       await expect(spacingButton).toBeFocused();
       const locationTarget = page.locator('[data-graphical-object-target^="location:"]');
       if (locale === 'de') {
-        expect(await page.evaluate(() => localStorage.getItem('ofp.shortcutHintSeen'))).toBeNull();
         await spacingButton.press('Enter');
         await expect(translated.getByText(shift)).toBeVisible();
         await page.keyboard.press('Escape');

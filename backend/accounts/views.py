@@ -901,7 +901,7 @@ class AccountTaskDragHintView(AccountAPIView):
             row, _ = (
                 UserProjectSettings.objects.select_for_update().get_or_create(user=request.user)
             )
-            if not row.task_drag_hint_done:
+            if row.hint_generation == 0 and not row.task_drag_hint_done:
                 row.task_drag_hint_done = True
                 row.save(update_fields=['task_drag_hint_done', 'updated_at'])
-        return Response({'done': True})
+        return Response({'done': row.task_drag_hint_done})

@@ -118,11 +118,13 @@ describe('AccountSettingsPage', () => {
       'Anmeldung & Sicherheit',
       'API-Zugriff',
       'Datenschutz & Datenexport',
+      'Hinweise',
       'Entwickler',
       'Konto löschen',
     ]);
     const nav = screen.getByRole('navigation', { name: 'Abschnitte' });
     expect(within(nav).getByRole('link', { name: 'Sprache' })).toHaveAttribute('href', '#language');
+    expect(within(nav).getByRole('link', { name: 'Hinweise' })).toHaveAttribute('href', '#hints');
     expect(within(nav).getByRole('link', { name: 'Konto löschen' })).toHaveAttribute('href', '#delete-account');
     // Nothing is collapsed any more: every section's content is on the page.
     expect(screen.queryByRole('button', { expanded: false })).not.toBeInTheDocument();

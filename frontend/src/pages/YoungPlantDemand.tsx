@@ -87,7 +87,6 @@ export default function YoungPlantDemandPage() {
     closeTouchContextMenuHint,
     markTouchContextMenuHintUsed,
   } = useContextMenuHint({
-    contextKey: 'youngPlantDemand',
     enabled: !shouldShowProjectRequiredState,
     isLoading,
     hasRows: rows.length > 0,

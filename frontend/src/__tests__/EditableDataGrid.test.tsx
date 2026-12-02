@@ -6,11 +6,9 @@ import { AxiosError } from 'axios';
 import { EditableDataGrid, type EditableDataGridCommandApi } from '../components/data-grid/DataGrid';
 import { createGridApiMock, createGridRow, type TestGridRow } from './helpers/factories';
 import { mockT } from './helpers/testI18n';
-import {
-  resetTableEditHintSessionState,
-  TABLE_EDIT_HINT_MAX_SHOWN,
-  useEditHint,
-} from '../components/data-grid/useEditHint';
+import { useEditHint } from '../components/data-grid/useEditHint';
+import { TABLE_EDIT_HINT_MAX_SHOWN } from '../auth/accountHintStore';
+import { createHintHarness } from './helpers/accountHints';
 import { EDIT_HINT_DELAY_MS } from '../components/data-grid/useSpreadsheetCellEditing';
 
 const mockUseNavigationBlocker = vi.fn();
@@ -364,6 +362,7 @@ describe('EditableDataGrid', () => {
     return props;
   };
 
+  let hints: ReturnType<typeof createHintHarness> | undefined;
   const renderGridWithKeyboardRows = () => {
     const props = basePropsWithRows([
       createGridRow({ id: 1, name: 'Blumen 1', area_sqm: 11 }),
@@ -371,7 +370,7 @@ describe('EditableDataGrid', () => {
       createGridRow({ id: 3, name: 'Kürbis', area_sqm: 13 }),
       createGridRow({ id: 4, name: 'Melone', area_sqm: 14 }),
     ]);
-    const view = render(<EditableDataGrid {...props} showDeleteAction={false} />);
+    const view = render(<EditableDataGrid {...props} showDeleteAction={false} />, { wrapper: hints?.Wrapper });
     return Object.assign(props, { unmount: view.unmount });
   };
 
@@ -2095,8 +2094,10 @@ describe('EditableDataGrid', () => {
     }));
 
     beforeEach(() => {
-      resetTableEditHintSessionState();
+      hints = createHintHarness();
     });
+
+    afterEach(() => { hints = undefined; });
 
     it('selects a cell on a single click without starting the edit', async () => {
       renderGridWithKeyboardRows();
@@ -2176,7 +2177,7 @@ describe('EditableDataGrid', () => {
     });
 
     it('does not show the edit hint once a cell was edited in another table', async () => {
-      const growingAreasTable = renderHook(() => useEditHint());
+      const growingAreasTable = renderHook(useEditHint, { wrapper: hints?.Wrapper });
       act(() => growingAreasTable.result.current.markEdited());
       renderGridWithKeyboardRows();
       await screen.findByRole('button', { name: 'Zelle 1-name' });

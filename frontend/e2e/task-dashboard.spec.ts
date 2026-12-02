@@ -1,6 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 import { apiRequest, loginWithDeterministicProject } from './utils';
 
+const accountHintsPath = '/auth/account/hints/';
+const taskHintDone = async (page: Page) => (
+  await apiRequest<{ task_drag_done: boolean }>(page, 'GET', accountHintsPath)
+).task_drag_done;
+
 async function seedTasks(page: Page) {
   const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
     start_date: '2026-01-01', end_date: '2026-12-31',
@@ -116,7 +121,7 @@ test('mobile list supports status changes with the keyboard and filters', async 
   await page.keyboard.press('Enter');
   await expect(page.getByRole('region', { name: 'In Arbeit', exact: true }).getByRole('article', { name: 'Jäten', exact: true })).toBeVisible();
   await expect(page.getByTestId('task-drag-hint')).toBeVisible();
-  expect(await apiRequest(page, 'GET', '/auth/account/task-drag-hint/')).toEqual({ done: false });
+  expect(await taskHintDone(page)).toBe(false);
   await page.getByRole('button', { name: 'Aufgaben filtern' }).click();
   await page.getByRole('combobox', { name: 'Zeitraum' }).click();
   await page.getByRole('option', { name: 'Eigener Zeitraum' }).click();
@@ -281,13 +286,19 @@ test('rescheduling keeps completed and overridden event tasks while moving open 
 test('moving hint persists dismissal per account', async ({ page }) => {
   const hint = page.getByTestId('task-drag-hint');
   await expect(hint).toBeVisible();
-  const saved = page.waitForResponse((response) => response.url().includes('/auth/account/task-drag-hint/') && response.request().method() === 'POST');
+  const saved = page.waitForResponse(response => response.url().endsWith(accountHintsPath)
+    && response.request().method() === 'POST' && response.request().postDataJSON().hint === 'task-drag');
   await hint.getByRole('button', { name: 'Schließen' }).click();
   expect((await saved).ok()).toBeTruthy();
   await expect(hint).not.toBeVisible();
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Aufgaben', exact: true })).toBeVisible();
   await expect(hint).not.toBeVisible();
+  await page.goto('/app/account-settings');
+  await page.getByRole('button', { name: 'Hinweise erneut anzeigen' }).click();
+  await expect.poll(() => taskHintDone(page)).toBe(false);
+  await page.goto('/app/dashboard');
+  await expect(hint).toBeVisible();
 });
 
 test('only a successfully saved drag retires the hint and empty columns accept tasks', async ({ page }) => {
@@ -304,12 +315,12 @@ test('only a successfully saved drag retires the hint and empty columns accept t
   await dragTask(page, 'Jäten', 'pending');
   await expect(page.getByRole('alert').filter({ hasText: 'Die Änderung wurde zurückgenommen' })).toBeVisible();
   await expect(hint).toBeVisible();
-  expect(await apiRequest(page, 'GET', '/auth/account/task-drag-hint/')).toEqual({ done: false });
+  expect(await taskHintDone(page)).toBe(false);
   await page.unroute('**/api/tasks/*/');
   await dragTask(page, 'Jäten', 'pending');
   await expect(page.getByRole('region', { name: 'Offen', exact: true }).getByRole('article', { name: 'Jäten', exact: true })).toBeVisible();
   await expect(hint).not.toBeVisible();
-  expect(await apiRequest(page, 'GET', '/auth/account/task-drag-hint/')).toEqual({ done: true });
+  await expect.poll(() => taskHintDone(page)).toBe(true);
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Aufgaben', exact: true })).toBeVisible();
   await expect(hint).not.toBeVisible();

@@ -48,6 +48,15 @@ erDiagram
   independent of project membership and project content. The Italian (0017),
   Portuguese (0018) and Dutch (0019) migrations extend choices only; forward and reverse SQL are
   no-ops. They do not rewrite preferences or crop data.
+- Account hints also belong to `UserProjectSettings`. Migration 0020 adds
+  `retired_hints` for the bounded lesson IDs, `hint_generation` for the reset
+  revision, and `table_edit_hint_display_ids` for up to three display receipts
+  in that generation. It preserves the existing table-edit flag and count and
+  the `task_drag_hint_done` flag. Reset clears the retirement flags, counter,
+  lesson IDs and display receipts as it advances `hint_generation` in one
+  transaction. Earlier writes leave the new state intact. A stale explicit
+  reset returns a conflict so the client can refresh
+  and apply the reset to the latest revision.
 - Final account deletion removes the user's `ProjectMembership` rows. Any
   project that is left with zero memberships is hard-deleted together with
   its project-scoped data. If members remain but the deleted account was the
@@ -770,8 +779,8 @@ Task synchronization (#894) retains generated deletion identities in server-owne
 `deleted_at` (hidden from task API reads), and uses SET_NULL for the planting-plan
 relation to preserve completed and manually managed work after plan removal.
 
-UserProjectSettings.task_drag_hint_done stores permanent retirement of the task
-moving introduction per user, independently of project and table-edit hints.
+The task-moving introduction uses the per-user `task_drag_hint_done` flag.
+Show hints again resets this flag along with the other account hints.
 
 CropTaskTemplate stores project/crop ownership, title, description, reference event,
 signed calendar-day offset and a deletion tombstone. Task.template is nullable

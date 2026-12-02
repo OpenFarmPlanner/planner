@@ -640,32 +640,18 @@ export default function GraphicalFields({
     showContextMenuHint, showTouchContextMenuHint, closeContextMenuHint, closeTouchContextMenuHint,
     markContextMenuHintUsed, markTouchContextMenuHintUsed,
   } = useContextMenuHint({
-    contextKey: 'growing-areas-graphic',
+    context: 'graphic',
     enabled: objectInteractionEnabled,
     isDesktop: device === 'desktop',
     isTouch: device === 'touch',
   });
   // Shown once, before the context-menu hint, so the two never stack (#1582).
-  const optionalPlanningHint = useFirstUseHint('growing-areas-graphic-optional-planning');
-  const usedHintGestures = useRef(new Set<'desktop' | 'touch'>());
+  const optionalPlanningHint = useFirstUseHint('graphic-optional-planning', objectInteractionEnabled);
   const menuGesture = objects.menu?.gesture;
-  const objectMenuOpen = Boolean(objects.menu);
   useEffect(() => {
-    if (menuGesture === 'touch') {
-      markTouchContextMenuHintUsed();
-      usedHintGestures.current.add(menuGesture);
-    }
-    if (menuGesture === 'desktop') {
-      markContextMenuHintUsed();
-      usedHintGestures.current.add(menuGesture);
-    }
-    if (!objectMenuOpen) {
-      if (usedHintGestures.current.has('touch')) closeTouchContextMenuHint();
-      if (usedHintGestures.current.has('desktop')) closeContextMenuHint();
-      usedHintGestures.current.clear();
-    }
-  }, [menuGesture, objectMenuOpen, closeContextMenuHint, closeTouchContextMenuHint,
-    markContextMenuHintUsed, markTouchContextMenuHintUsed]);
+    if (menuGesture === 'touch') markTouchContextMenuHintUsed();
+    if (menuGesture === 'desktop') markContextMenuHintUsed();
+  }, [menuGesture, markContextMenuHintUsed, markTouchContextMenuHintUsed]);
   const activeCanvasRef = useRef<HTMLDivElement>(null);
   const annotationOverlays = useGraphicalAnnotationOverlays(activeCanvasRef, activeLocationId, layoutReady && !loading && !layoutFailed);
   const stageRefs = useRef<Record<number, Konva.Stage | null>>({});

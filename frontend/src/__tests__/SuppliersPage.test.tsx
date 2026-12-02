@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Suppliers from '../pages/Suppliers';
-import { CONTEXT_MENU_HINT_STORAGE_KEY } from '../components/data-grid/useContextMenuHint';
+import { createHintHarness } from './helpers/accountHints';
 
 const mocks = vi.hoisted(() => ({
   list: vi.fn(),
@@ -350,7 +350,8 @@ describe('Suppliers page empty and table states', () => {
     expect(screen.queryByRole('heading', { name: 'Lieferant bearbeiten' })).not.toBeInTheDocument();
   });
 
-  it('shows the touch hint instead of the desktop hint on a coarse-pointer device, and persists (but does not immediately hide) the dismissal after a successful long press', async () => {
+  it('shows the touch hint instead of the desktop hint on a coarse-pointer device, and retires the account lesson after a successful long press and menu close', async () => {
+    const { Wrapper, write } = createHintHarness();
     const originalMatchMedia = window.matchMedia;
     Object.defineProperty(window, 'matchMedia', {
       writable: true,
@@ -377,7 +378,7 @@ describe('Suppliers page empty and table states', () => {
       const { unmount } = render(
         <MemoryRouter>
           <Suppliers />
-        </MemoryRouter>,
+        </MemoryRouter>, { wrapper: Wrapper },
       );
 
       const supplierName = await screen.findByText('Reinsaat');
@@ -395,11 +396,11 @@ describe('Suppliers page empty and table states', () => {
         vi.useRealTimers();
       }
 
-      // Matches the existing desktop hint's contract: a successful
-      // interaction persists the dismissal but does not hide the banner in
-      // the current session — the menu it opened already covers it.
-      expect(window.localStorage.getItem(`${CONTEXT_MENU_HINT_STORAGE_KEY}:context:suppliers:touch`)).toBe('1');
-      expect(screen.getByText('Tipp: Zeile länger gedrückt halten für weitere Aktionen.')).toBeInTheDocument();
+      expect(write).toHaveBeenCalledWith(7, 0, { event: 'used', hint: 'table-context-menu-touch' });
+      const lesson = screen.getByText('Tipp: Zeile länger gedrückt halten für weitere Aktionen.');
+      expect(lesson).toBeInTheDocument();
+      fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+      await waitFor(() => expect(lesson).not.toBeInTheDocument());
 
       unmount();
       mocks.list.mockResolvedValue({
@@ -410,7 +411,7 @@ describe('Suppliers page empty and table states', () => {
       render(
         <MemoryRouter>
           <Suppliers />
-        </MemoryRouter>,
+        </MemoryRouter>, { wrapper: Wrapper },
       );
 
       await screen.findByText('Reinsaat');
