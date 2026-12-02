@@ -25,6 +25,7 @@ from farm.models import (
 )
 from farm.services.crop_inheritance import GeneralCropIdentityConflict
 from farm.services.demo_project import DEMO_PROJECT_DESCRIPTION
+from farm.services.seed_demand import compute_plan_requirement
 
 User = get_user_model()
 
@@ -917,6 +918,11 @@ def test_attach_crop_layout_previews_recorded_work_and_protects_historical_plans
 
 def _recorded_layout_fixture(slug: str) -> tuple[APIClient, PlantingPlan]:
     client, project, crop, bed = _inheritance_fixture(slug)
+    crop.harvest_method = 'per_sqm'
+    crop.expected_yield = Decimal('2')
+    crop.seed_rate_value = Decimal('1')
+    crop.seed_rate_unit = 'seeds_per_plant'
+    crop.save(update_fields=['harvest_method', 'expected_yield', 'seed_rate_value', 'seed_rate_unit'])
     _measured_bed(bed)
     today = timezone.localdate()
     season = Season.objects.create(
@@ -1027,6 +1033,10 @@ def test_layout_correction_refreshes_new_actuals_and_linked_records_on_confirmat
     assert harvest.status_code == 201, harvest.content
     allocation = HarvestAllocation.objects.get(harvest_id=harvest.json()['id'])
     loss = _add_layout_loss(client, plan, 'partial', 'percent', 25)
+    plan_url = url.removesuffix('layout-placement/')
+    before_harvest = client.get(plan_url).json()['actual_harvest']
+    assert Decimal(str(before_harvest['forecast_kg'])) == Decimal('2')
+    assert compute_plan_requirement(plan).value == Decimal('80')
     stale = _confirm_layout(client, url, draft, fresh)
     assert stale.status_code == 409, stale.content
     assert stale.json()['code'] == 'layout_work_changed'
@@ -1041,6 +1051,10 @@ def test_layout_correction_refreshes_new_actuals_and_linked_records_on_confirmat
     assert plan.harvest_occurrence_actuals['occurrences'][str(today.year)]['start_date'] == (
         today.isoformat()
     )
+    assert compute_plan_requirement(plan).value == Decimal('120')
+    after_harvest = client.get(plan_url).json()['actual_harvest']
+    assert Decimal(str(after_harvest['forecast_kg'])) == Decimal('3')
+    assert after_harvest['quantities'] == before_harvest['quantities']
     assert plan.harvest_allocations.get().pk == allocation.pk
     assert plan.crop_losses.get().pk == loss.pk
     task.refresh_from_db()

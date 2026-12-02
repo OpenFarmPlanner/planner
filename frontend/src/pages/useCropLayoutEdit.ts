@@ -4,7 +4,7 @@ import { plantingPlanAPI } from '../api/api';
 import { extractApiErrorCode, extractApiErrorMessage } from '../api/errors';
 import type { CropLayoutPlacementPreview, CropLayoutRecordedConflict, CropLayoutSpacingInput, PlantLayout, PlantingPlan } from '../api/types';
 import { formatCropDisplayName } from '../crops/cropDisplay';
-import { cropLayoutCorrectionMessage } from '../planting-plans/CropLayoutCorrectionContent';
+import { cropLayoutCorrectionMessage } from '../planting-plans/cropLayoutCorrectionMessage';
 import { proposeCropLayout } from '../planting-plans/cropLayoutPlacement';
 import { useTranslation } from '../i18n';
 import { generateRows, layoutExceedsBed, layoutRect, preferredRowDirection, type RowDirection } from '../planting-plans/plantLayouts';
