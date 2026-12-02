@@ -440,8 +440,12 @@ export function GraphicalIndividualPlantsPanel({
           {tr('appendPreviewFailed')}
         </Alert>}
         {editor.error && (
-          <Alert severity="error" action={conflict
-            ? <Button color="inherit" size="small" disabled={saving} onClick={() => {
+          <Alert severity="error" sx={conflict ? {
+            display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr)',
+            '& .MuiAlert-message': { overflowWrap: 'anywhere' },
+            '& .MuiAlert-action': { gridColumn: 2, justifySelf: 'start', paddingTop: 0 },
+          } : undefined} action={conflict
+            ? <Button color="inherit" size="small" disabled={saving} sx={{ minHeight: 44 }} onClick={() => {
                 update({ open: false, draft: null, placing: null, error: null });
                 setInvalidCanopy(false);
                 controller.refresh();

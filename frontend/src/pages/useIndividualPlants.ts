@@ -141,6 +141,11 @@ export function useIndividualPlants(
   const mutationGeneration = useRef(0);
   const saving = useRef(false);
   const [movingPlans, setMovingPlans] = useState<ReadonlySet<number>>(new Set());
+  const [moveFailure, setMoveFailure] = useState<{
+    scope: string; error: PlacementError; action: 'move' | 'remove';
+  } | null>(null);
+  const showMoveError = (error: PlacementError | null, action: 'move' | 'remove' = 'move') =>
+    setMoveFailure(error && { scope, error, action });
   if (state.scope !== scope) setState({ scope, editor: initialEditor });
   const editor = state.scope === scope ? state.editor : initialEditor;
   const current = result?.scope === scope ? result : null;
@@ -302,6 +307,7 @@ export function useIndividualPlants(
       value.draft?.requestId === draft.requestId ? changes : {}
     ));
     saving.current = true;
+    showMoveError(null);
     update({ saving: true, error: null, placing: null });
     const positions = draft.stems.flatMap(({ graphic, id }) => graphic ? [{ ...graphic, id }] : []);
     const data: IndividualPlacementInput = {
@@ -343,12 +349,6 @@ export function useIndividualPlants(
       saving.current = false;
     }
   };
-
-  const [moveFailure, setMoveFailure] = useState<{
-    scope: string; error: PlacementError; action: 'move' | 'remove';
-  } | null>(null);
-  const showMoveError = (error: PlacementError | null, action: 'move' | 'remove' = 'move') =>
-    setMoveFailure(error && { scope, error, action });
 
   const moveSavedStem = (plan: PlantingPlan, stem: string, delta: { dx_m: number; dy_m: number },
     point?: GraphicStemPoint, scene?: GraphicPlacementScene) => {

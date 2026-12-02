@@ -1569,6 +1569,7 @@ test('keeps a pending stem in place and handles failed direct and draft edits', 
   ]);
   expect(staleDraft.status()).toBe(409);
   const draftAlert = panel.getByRole('alert');
+  await expect(moveAlert).toBeHidden();
   await expect(draftAlert).toContainText('Dein Entwurf bleibt geöffnet.');
   await expect(canopy).toHaveValue('4,2');
   expect((await apiRequest<Plan>(secondTab, 'GET', detail)).estimated_canopy_diameter_m).toBe(created.estimated_canopy_diameter_m);

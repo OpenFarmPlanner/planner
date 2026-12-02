@@ -4061,7 +4061,7 @@ export default function GraphicalFields({
                           else if (refreshConflict === 'areas') void refreshLocationAfterMove(locationId);
                           else locationPlans.refresh();
                         }} disabled={moveSaving || individualPlants.editor.saving}
-                        sx={{ pointerEvents: 'auto', minHeight: 44 }}>
+                        sx={{ pointerEvents: 'auto', minHeight: 44, whiteSpace: 'nowrap' }}>
                         {t('fields:graphicConflict.refresh')}
                       </Button> : undefined}
                       sx={{ position: 'absolute', zIndex: 2, top: 8, maxWidth: 'calc(100% - 112px)',
@@ -4069,6 +4069,7 @@ export default function GraphicalFields({
                         ...(!moveOverlapping && refreshConflict && {
                           width: 'min(calc(100% - 16px), 560px)', maxWidth: 'none', zIndex: 4,
                           display: { xs: 'grid', sm: 'flex' }, gridTemplateColumns: 'auto minmax(0, 1fr)',
+                          '& .MuiAlert-message': { overflowWrap: 'anywhere' },
                           '& .MuiAlert-action': { gridColumn: 2, justifySelf: 'end', paddingTop: 0 },
                         }) }}>
                       {moveOverlapping ? t('fields:graphical.moveSelection.overlap') : moveMessage}
