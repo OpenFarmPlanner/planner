@@ -73,7 +73,7 @@
         "overlap": "Áreas sobrepostas",
         "shortGap": "Espaço insuficiente para caminhos"
       },
-      "legendLayoutDetail": "Área de cultivo posicionada. Aproxima para ver as linhas.",
+      "legendLayoutDetail": "Área de cultivo posicionada. Amplia para ver as linhas e os pontos de plantação previstos.",
       "legendLayoutRange": "Áreas das culturas em momentos diferentes deste período.",
       "legendLayoutTasks": "Área de cultivo posicionada com a urgência das suas tarefas.",
       "legendLayoutCrop": "Área de cultivo posicionada com a cor da cultura.",

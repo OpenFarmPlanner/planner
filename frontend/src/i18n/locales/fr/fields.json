@@ -73,7 +73,7 @@
         "overlap": "Chevauchement",
         "shortGap": "Espace insuffisant pour les allées"
       },
-      "legendLayoutDetail": "Surface de culture placée. Zoomez pour voir les rangs.",
+      "legendLayoutDetail": "Surface cultivée positionnée. Zoomez pour voir les rangs et les points de plantation prévus.",
       "legendLayoutRange": "Emprises des cultures à différents moments de cette période.",
       "legendLayoutTasks": "Surface de culture placée avec le degré d’urgence de ses tâches.",
       "legendLayoutCrop": "Surface de culture placée dans la couleur de la culture.",

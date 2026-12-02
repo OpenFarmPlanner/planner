@@ -73,7 +73,7 @@
         "overlap": "Überlappung",
         "shortGap": "Zu wenig Platz für Wege"
       },
-      "legendLayoutDetail": "Platzierte Pflanzfläche. Beim Zoomen werden die Reihen sichtbar.",
+      "legendLayoutDetail": "Platzierte Kulturfläche. Zoome hinein für geplante Reihen und Pflanzpunkte.",
       "legendLayoutRange": "Kulturflächen zu unterschiedlichen Zeiten in diesem Zeitraum.",
       "legendLayoutTasks": "Platzierte Pflanzfläche mit der Dringlichkeit ihrer Aufgaben.",
       "legendLayoutCrop": "Platzierte Pflanzfläche mit Kulturfarbe.",
