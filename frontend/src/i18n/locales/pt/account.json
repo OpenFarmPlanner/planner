@@ -94,11 +94,15 @@
     "invalid": "A ligação de confirmação é inválida ou expirou.",
     "success": "O endereço de e-mail foi alterado."
   },
+  "hints": {
+    "title": "Dicas",
+    "description": "Volte a mostrar as dicas sobre tabelas, a vista gráfica, tarefas e atalhos de teclado em todos os seus dispositivos.",
+    "resetAction": "Voltar a mostrar as dicas",
+    "resetDone": "As dicas foram repostas.",
+    "saveFailed": "Não foi possível guardar as suas dicas. Tente novamente."
+  },
   "developer": {
     "title": "Programação",
-    "hintsDescription": "Repor sugestões de desenvolvimento locais ou voltar a mostrar a apresentação do primeiro projeto. Esta ação não elimina projetos nem dados da conta.",
-    "hintsResetDone": "Sugestões repostas.",
-    "resetHintsAction": "Repor sugestões",
     "showOnboardingAction": "Mostrar apresentação novamente"
   },
   "language": {

@@ -20,7 +20,7 @@ import type { ShortcutSpec } from '../hooks/useKeyboardShortcuts';
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts';
 import { useTouchOnly } from '../hooks/useTouchOnly';
 import { useTranslation } from '../i18n';
-import { AlertSnackbar } from '../components/feedback/AlertSnackbar';
+import { useAccountHints } from '../auth/accountHintsContext';
 import { CommandContext } from './commandContextShared';
 import { useFocusManager } from '../focus/useFocusManager';
 
@@ -36,7 +36,6 @@ const CONTEXT_TITLE_KEYS: Record<CommandContextTag, string> = {
   youngPlantDemand: 'commandPalette.contextTitles.youngPlantDemand',
 };
 
-const SHORTCUT_HINT_KEY = 'ofp.shortcutHintSeen';
 const CREATE_SHORTCUT_HINT = 'Alt+Shift+N';
 const CREATE_SHORTCUT_KEYS = { alt: true, shift: true, key: 'n' } as const;
 
@@ -256,7 +255,12 @@ export function CommandProvider({ children }: { children: React.ReactNode }) {
   }, [paletteOpen]);
   const [helpOpen, setHelpOpen] = useState(false);
   const [createChooserOpen, setCreateChooserOpen] = useState(false);
-  const [hintOpen, setHintOpen] = useState(false);
+  const accountHints = useAccountHints();
+  const recordHint = accountHints?.record;
+  const shortcutHintAvailable = Boolean(accountHints && !accountHints.state.retired.includes('shortcut-discovery'));
+  const retireShortcutHint = useCallback((event: 'used' | 'dismissed') => {
+    if (shortcutHintAvailable) recordHint?.({ event, hint: 'shortcut-discovery' });
+  }, [recordHint, shortcutHintAvailable]);
   const touchOnly = useTouchOnly();
   const [commandsByScope, setCommandsByScope] = useState<Record<string, CommandSpec[]>>({});
   const [createActionsByScope, setCreateActionsByScope] = useState<Record<string, CreateAction[]>>({});
@@ -268,65 +272,6 @@ export function CommandProvider({ children }: { children: React.ReactNode }) {
     () => Object.entries(contextTagMap).filter(([, active]) => active).map(([tag]) => tag as CommandContextTag),
     [contextTagMap],
   );
-
-  const hasVisitedFeaturePageRef = useRef(false);
-
-  useEffect(() => {
-    if (currentContextTags.some((tag) => tag !== 'global')) {
-      hasVisitedFeaturePageRef.current = true;
-    }
-  }, [currentContextTags]);
-
-  useEffect(() => {
-    if (touchOnly || localStorage.getItem(SHORTCUT_HINT_KEY) !== null || !hasVisitedFeaturePageRef.current) {
-      return;
-    }
-
-    let timerId: number;
-    let cancelled = false;
-    let consecutiveClearChecks = 0;
-    // Require two consecutive clear checks (1s apart) before showing, not
-    // just one: a dialog that closes as *part of* the very click the user is
-    // making (e.g. a "close and navigate" button) is momentarily absent from
-    // the DOM while that click/navigation is still settling - showing right
-    // in that gap lands the Snackbar on screen at the worst possible moment.
-    const REQUIRED_CONSECUTIVE_CLEAR_CHECKS = 2;
-    const POLL_INTERVAL_MS = 1000;
-
-    const tryShowHint = () => {
-      // The Snackbar renders above any open MUI Dialog/Popover (it has a
-      // higher z-index), so firing on a fixed timer can land the hint right
-      // on top of whatever modal action bar the user happens to be clicking
-      // at that moment - a real click-blocking bug, not just a visual
-      // nuisance (it's how a crop-library E2E test ended up hanging on a
-      // dialog button it could no longer hit). Wait for the page to be free
-      // of open dialogs for a sustained moment before showing it, instead of
-      // a fixed one-shot delay.
-      if (document.querySelector('[role="dialog"]')) {
-        consecutiveClearChecks = 0;
-        timerId = window.setTimeout(tryShowHint, POLL_INTERVAL_MS);
-        return;
-      }
-      consecutiveClearChecks += 1;
-      if (consecutiveClearChecks < REQUIRED_CONSECUTIVE_CLEAR_CHECKS) {
-        timerId = window.setTimeout(tryShowHint, POLL_INTERVAL_MS);
-        return;
-      }
-      setHintOpen(true);
-      localStorage.setItem(SHORTCUT_HINT_KEY, '1');
-    };
-
-    timerId = window.setTimeout(() => {
-      if (!cancelled) {
-        tryShowHint();
-      }
-    }, 1800);
-
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timerId);
-    };
-  }, [currentContextTags, touchOnly]);
 
   const openPalette = useCallback(() => {
     const focused = document.activeElement;
@@ -497,11 +442,14 @@ export function CommandProvider({ children }: { children: React.ReactNode }) {
         contexts: command.contextTags,
         allowRepeat: command.allowRepeat,
         when: () => (command.isVisible?.() ?? true) && (command.isEnabled?.() ?? true),
-        action: () => { void command.action(); },
+        action: () => {
+          if (command.id === 'help.openPalette') retireShortcutHint('used');
+          void command.action();
+        },
       }));
 
     return commandShortcuts;
-  }, [activeCommands]);
+  }, [activeCommands, retireShortcutHint]);
 
   useKeyboardShortcuts(shortcutSpecs, !paletteOpen, { currentContexts: currentContextTags });
 
@@ -556,7 +504,8 @@ export function CommandProvider({ children }: { children: React.ReactNode }) {
   return (
     <CommandContext.Provider value={contextValue}>
       {children}
-      <CommandPalette open={paletteOpen} commands={activeCommands} onClose={closePalette} />
+      <CommandPalette open={paletteOpen} commands={activeCommands} onClose={closePalette}
+        onDismissShortcutHint={shortcutHintAvailable && !touchOnly ? () => retireShortcutHint('dismissed') : undefined} />
       <Dialog open={createChooserOpen} onClose={() => setCreateChooserOpen(false)} fullWidth maxWidth="xs">
         <DialogTitle>{t('commandPalette.createNew')}</DialogTitle>
         <DialogContent>
@@ -634,14 +583,6 @@ export function CommandProvider({ children }: { children: React.ReactNode }) {
           </ShortcutHelpSection>
         </DialogContent>
       </Dialog>
-      <AlertSnackbar
-        open={hintOpen && !touchOnly}
-        autoHideDuration={6000}
-        onClose={() => setHintOpen(false)}
-        message={<>💡 {t('commandPalette.shortcutHint')}</>}
-        severity="info"
-        closeText={t('common:actions.close')}
-      />
     </CommandContext.Provider>
   );
 }

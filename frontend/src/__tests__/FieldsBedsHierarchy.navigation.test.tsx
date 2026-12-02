@@ -21,7 +21,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router';
 import FieldsBedsHierarchy from '../pages/FieldsBedsHierarchy';
 import { mockT } from './helpers/testI18n';
-import { resetTableEditHintSessionState, useEditHint } from '../components/data-grid/useEditHint';
+import { useEditHint } from '../components/data-grid/useEditHint';
+import { createHintHarness } from './helpers/accountHints';
 import { EDIT_HINT_DELAY_MS } from '../components/data-grid/useSpreadsheetCellEditing';
 
 // ── mocks (mirrors FieldsBedsHierarchy.editCancel.test.tsx) ─────────────────
@@ -301,11 +302,12 @@ vi.mock('@mui/x-data-grid', async () => {
 
 const FIELD_COUNT = 5;
 
+let hints: ReturnType<typeof createHintHarness> | undefined;
 const renderHierarchy = () =>
   render(
     <MemoryRouter initialEntries={['/app/fields-beds']}>
       <FieldsBedsHierarchy showTitle={false} />
-    </MemoryRouter>,
+    </MemoryRouter>, { wrapper: hints?.Wrapper },
   );
 
 const renderHierarchyWithProfiler = (onRender: React.ProfilerOnRenderCallback) =>
@@ -1151,9 +1153,10 @@ describe('FieldsBedsHierarchy keyboard navigation', () => {
     };
 
     beforeEach(() => {
-      resetTableEditHintSessionState();
+      hints = createHintHarness();
       withBeds();
     });
+    afterEach(() => { hints = undefined; });
 
     it('selects a cell on a single click without starting the edit', async () => {
       renderHierarchy();
@@ -1252,7 +1255,7 @@ describe('FieldsBedsHierarchy keyboard navigation', () => {
     });
 
     it('does not show the edit hint once a cell was edited in another table', async () => {
-      const plantingPlansTable = renderHook(() => useEditHint());
+      const plantingPlansTable = renderHook(useEditHint, { wrapper: hints?.Wrapper });
       act(() => plantingPlansTable.result.current.markEdited());
       renderHierarchy();
       await waitFor(() => expect(screen.getByTestId('row-101')).toBeInTheDocument());

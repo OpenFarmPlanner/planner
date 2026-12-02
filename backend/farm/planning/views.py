@@ -34,6 +34,7 @@ from config.responses import api_error_response
 from farm.agent_api.schema import SEASON_HEADER_PARAMETER
 from farm.common.mixins import ProjectRevisionMixin, ProjectScopedMixin
 from farm.history import _current_actor_label, _serialize_instance
+from farm.history.graphic_conflicts import GraphicConflict
 from farm.models import (
     Bed,
     Crop,
@@ -43,6 +44,11 @@ from farm.models import (
     PlantingPlan,
     Season,
     Task,
+)
+from farm.planning.crop_layout_moves import (
+    CropLayoutMoveReceiptSerializer,
+    CropLayoutMoveSerializer,
+    move_crop_layouts,
 )
 from farm.planning.crop_layout_writes import LAYOUT_FIELDS, SPACING_FIELDS, commit_crop_layout
 from farm.planning.individual_graphic_writes import (
@@ -685,6 +691,24 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
         self._lock_plan()
         return super().update(request, *args, **kwargs)
 
+    @extend_schema(request=CropLayoutMoveSerializer, responses=CropLayoutMoveReceiptSerializer)
+    @action(detail=False, methods=['post'], url_path='layout-move')
+    def layout_move(self, request) -> Response:
+        """Translate the placed layouts in one bed using checked member versions."""
+        payload = CropLayoutMoveSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        batch, plans = move_crop_layouts(
+            request.active_project, resolve_season_id_from_request(request), payload.validated_data,
+            user=request.user, actor_label=_current_actor_label(request),
+        )
+        return Response({
+            'batch_id': batch.pk,
+            'members': [
+                {'id': plan.pk, 'layout': plan.layout, 'updated_at': plan.updated_at}
+                for plan in plans
+            ],
+        })
+
     @extend_schema(request=CropLayoutPlacementSerializer)
     @action(detail=True, methods=['post'], url_path='layout-placement')
     @transaction.atomic
@@ -701,6 +725,9 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
                 code='layout_preview_stale',
                 detail='The plan changed. Reload it and review the placement.',
                 status_code=status.HTTP_409_CONFLICT,
+                conflict=GraphicConflict.from_updated_record(
+                    'crop_layout', plan, data['expected_updated_at'],
+                ).payload(request),
             )
         if plan.bed_id:
             plan.bed = Bed.objects.select_for_update().get(pk=plan.bed_id)
@@ -815,9 +842,13 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
         """Move a saved stem, preserving its ID if the move changes its parent."""
         payload = GraphicMoveRequestSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
+        lock_crop_project(request.active_project.pk)
         self._lock_plan()
-        plans = move_graphic_stem(self, self.get_object(), payload.validated_data)
-        return Response({'plans': self.get_serializer(plans, many=True).data})
+        plans, batch_id = move_graphic_stem(self, self.get_object(), payload.validated_data)
+        return Response({
+            'plans': self.get_serializer(plans, many=True).data,
+            **({'undo_batch_id': batch_id} if batch_id is not None else {}),
+        })
 
     @extend_schema(request=IndividualTranslationSerializer)
     @action(detail=True, methods=['post'], url_path='graphic-translation')

@@ -142,6 +142,7 @@ def record_project_checkpoint(
     action: str = EntityRevision.ACTION_RESTORED,
     automatic_backup: bool = False,
     restore_from: ProjectState | None = None,
+    attribute_actor: bool = True,
 ) -> None:
     """A complete checkpoint makes a restore result and its backup selectable again."""
     snapshot = {CHECKPOINT_KEY: state}
@@ -156,6 +157,7 @@ def record_project_checkpoint(
         display_name=project.name,
         user_name=user_name,
         batch_operation=batch_operation,
+        attribute_actor=attribute_actor and not automatic_backup,
     )
     if restore_from is not None:
         observe_restored_state(revision, restore_from, state)
@@ -176,6 +178,7 @@ def ensure_project_checkpoint(project: Project, *, user_name: str = "") -> None:
                 capture_project_state(project, lock=True),
                 user_name=user_name,
                 action=EntityRevision.ACTION_UPDATED,
+                attribute_actor=False,
             )
 
 

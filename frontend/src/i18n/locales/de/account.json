@@ -94,11 +94,15 @@
     "invalid": "Der Bestätigungslink ist ungültig oder abgelaufen.",
     "success": "Deine E-Mail-Adresse wurde geändert."
   },
+  "hints": {
+    "title": "Hinweise",
+    "description": "Zeige Tipps zu Tabellen, Grafik, Aufgaben und Tastenkürzeln auf allen Geräten wieder an.",
+    "resetAction": "Hinweise erneut anzeigen",
+    "resetDone": "Die Hinweise wurden zurückgesetzt.",
+    "saveFailed": "Die Hinweise konnten nicht gespeichert werden. Versuche es erneut."
+  },
   "developer": {
     "title": "Entwickler",
-    "hintsDescription": "Setzt lokale Entwicklungshilfen zurück oder zeigt das First-Project-Onboarding erneut an. Dabei werden keine Projekte oder Kontodaten gelöscht.",
-    "hintsResetDone": "Hinweise zurückgesetzt.",
-    "resetHintsAction": "Hinweise zurücksetzen",
     "showOnboardingAction": "Onboarding erneut anzeigen"
   },
   "language": {

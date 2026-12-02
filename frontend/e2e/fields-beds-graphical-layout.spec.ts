@@ -294,7 +294,7 @@ test('locks a bed without losing selection and unlocks it after reload (#1781)',
   const dimensions = await apiRequest<{ width_m: number }>(page, 'GET', bedPath);
   await toolbar.getByRole('textbox', { name: 'Breite (m)' }).fill('2,5');
   await apiRequest(page, 'PATCH', lockPath, { target: `bed:${bed.id}`, locked: true });
-  const denied = page.waitForResponse(item => item.url().endsWith(bedPath) && item.request().method() === 'PUT');
+  const denied = page.waitForResponse(item => item.url().endsWith(bedPath) && item.request().method() === 'PATCH');
   await toolbar.getByRole('button', { name: 'Speichern', exact: true }).click();
   expect((await denied).status()).toBe(409);
   await expect(toolbar.getByRole('alert')).toContainText('Entsperre die Position');
@@ -866,7 +866,6 @@ test.describe('location spacing in a touch-capable browser', () => {
       await expect(spacingButton).toBeFocused();
       const locationTarget = page.locator('[data-graphical-object-target^="location:"]');
       if (locale === 'de') {
-        expect(await page.evaluate(() => localStorage.getItem('ofp.shortcutHintSeen'))).toBeNull();
         await spacingButton.press('Enter');
         await expect(translated.getByText(shift)).toBeVisible();
         await page.keyboard.press('Escape');
@@ -1944,6 +1943,8 @@ test.describe('metric zoom on a touch-capable phone', () => {
     await page.getByRole('button', { name: 'Grafik', exact: true }).tap();
     await activateCanvasTool(page, 'Alles einpassen', 'touch');
     await expect(graphicWorkspaceToolbar(page).getByRole('button', { name: 'Grafikeinstellungen', exact: true })).toHaveCount(0);
+    await page.keyboard.press('Alt+e');
+    await expect(page.getByRole('button', { name: 'Ziel wählen', exact: true })).toHaveCount(0);
     for (let step = 0; step < 10; step++) await activateCanvasTool(page, 'Hineinzoomen', 'touch');
     const before = await activeCamera(page);
     const canvas = (await page.locator('.konvajs-content').boundingBox())!;

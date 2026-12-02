@@ -3,7 +3,7 @@ import { useState } from 'react';
 import type React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GridCellParams, GridColDef, GridRowModesModel } from '@mui/x-data-grid';
-import { resetTableEditHintSessionState } from '../components/data-grid/useEditHint';
+import { createHintHarness } from './helpers/accountHints';
 import { EDIT_HINT_DELAY_MS, useSpreadsheetCellEditing } from '../components/data-grid/useSpreadsheetCellEditing';
 import { EDITABLE_CELL_CLASS } from '../components/data-grid/styles';
 
@@ -63,6 +63,7 @@ const renderCellEditing = (spreadsheetMode = true) => {
     },
   };
   const onEditStarted = vi.fn();
+  const { Wrapper } = createHintHarness();
   const hook = renderHook(() => {
     const [rowModesModel, setRowModesModel] = useState<GridRowModesModel>({});
     const cellEditing = useSpreadsheetCellEditing<TestRow>({
@@ -75,17 +76,13 @@ const renderCellEditing = (spreadsheetMode = true) => {
       onEditStarted,
     });
     return { cellEditing, rowModesModel };
-  });
+  }, { wrapper: Wrapper });
   return { ...hook, apiRef, onEditStarted };
 };
 
 const isEditing = (rowModesModel: GridRowModesModel): boolean => rowModesModel[1]?.mode === 'edit';
 
 describe('useSpreadsheetCellEditing', () => {
-  beforeEach(() => {
-    resetTableEditHintSessionState();
-  });
-
   it('only selects on a single click', () => {
     const { result } = renderCellEditing();
 

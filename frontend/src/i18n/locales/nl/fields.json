@@ -222,10 +222,23 @@
       "start": "Meerdere selecteren"
     },
     "moveSelection": {
+      "layouts": {
+        "label": "Plantpatronen verplaatsen",
+        "title_one": "{{count}} plantpatroon verplaatsen",
+        "title_other": "{{count}} plantpatronen verplaatsen",
+        "hint": "Tik op andere plantpatronen in hetzelfde bed of klik met Shift. Sleep ze of gebruik de pijltjestoetsen om ze samen te verplaatsen (10 cm, met Shift 1 m).",
+        "sameBed": "Selecteer plantpatronen uit hetzelfde bed.",
+        "outside": "Houd de geselecteerde plantpatronen binnen hun bed.",
+        "changed": "De plantpatronen of hun bed zijn gewijzigd. Controleer de huidige posities en probeer het opnieuw.",
+        "overlap": "In dezelfde periode staat er een ander gewas op een deel van de bestemming."
+      },
       "label": "Bedden verplaatsen",
       "title_one": "{{count}} bed verplaatsen",
       "title_other": "{{count}} bedden verplaatsen",
       "hint": "Tik of Shift-klik op meer vlakken. Sleep of gebruik de pijltoetsen om ze allemaal te verplaatsen (10 cm, met Shift 1 m).",
+      "chooseDestination": "Bestemming kiezen",
+      "destinationTitle": "Bestemming voor ‘{{name}}’",
+      "destinationHint": "Tik of klik waar het middelpunt van dit teeltoppervlak moet komen.",
       "saveError": "De posities konden niet worden opgeslagen.",
       "clear": "Selectie wissen",
       "overlap": "Deze positie overlapt met een aangrenzend teeltgebied.",
@@ -342,6 +355,32 @@
       "showGraphical": "grafiek, grafisch, teeltoppervlakken"
     }
   },
+  "graphicConflict": {
+    "subject": {
+      "planting_plan": "Het teeltplan",
+      "crop_layout": "Het plantpatroon",
+      "area_layout": "De indeling van de teeltoppervlakken",
+      "location": "De locatie",
+      "field": "Het perceel",
+      "bed": "Het bed"
+    },
+    "self": "{{subject}} is via je account gewijzigd, mogelijk in een ander venster.",
+    "other": "{{subject}} is gewijzigd door {{name}}.",
+    "otherAt": "{{subject}} is om {{time}} gewijzigd door {{name}}.",
+    "unknown": "{{subject}} wijkt af van de versie die je aan het bewerken was.",
+    "otherAccount": "een ander account",
+    "recovery": {
+      "move": "De verplaatsing is niet opgeslagen. Laad de actuele gegevens en probeer het opnieuw.",
+      "remove": "De verwijdering is niet opgeslagen. Laad de actuele gegevens en probeer het opnieuw.",
+      "plantDraft": "Je concept blijft open. Als je opnieuw laadt, verlies je niet-opgeslagen posities, plantaantallen en kroondiameters.",
+      "layoutDraft": "Je concept blijft open. Als je opnieuw laadt, verlies je niet-opgeslagen posities, afmetingen, afstanden en rijrichting.",
+      "measurements": "Controleer de actuele waarden. Je ingevoerde afmetingen blijven behouden.",
+      "resizeHandle": "Je afmetingen blijven behouden. Bij het controleren van de actuele waarden wordt de niet-opgeslagen positie teruggezet."
+    },
+    "refresh": "Actuele gegevens laden",
+    "discardDraft": "Opnieuw laden en concept verwerpen",
+    "reloadFailed": "De actuele gegevens konden niet worden geladen."
+  },
   "individualPlants": {
     "atLocation": "Individuele planten op deze locatie",
     "pendingCount": "{{formatted}} nog niet geplaatst",
@@ -436,7 +475,8 @@
     "manualCoordinates": "Coördinaten handmatig invoeren",
     "placeHint": "Klik of tik binnen het gemarkeerde gebied om een stengel te plaatsen.",
     "saveFailed": "Individuele planten konden niet worden opgeslagen.",
-    "changedElsewhere": "Het teeltplan is tijdens het bewerken gewijzigd. Opnieuw laden verwijdert je concept.",
+    "requestChanged": "Het verzoek komt niet overeen met een bevestigde bewerking. Controleer de opgeslagen planten.",
+    "placementUnavailable": "De geselecteerde plaatsing is niet meer beschikbaar. Controleer het actuele teeltplan.",
     "count_one": "{{formatted}} individuele plant",
     "count_other": "{{formatted}} individuele planten",
     "addTitle": "Planten toevoegen",

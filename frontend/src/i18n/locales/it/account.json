@@ -94,11 +94,15 @@
     "invalid": "Il link di conferma non è valido o è scaduto.",
     "success": "Il tuo indirizzo e-mail è stato modificato."
   },
+  "hints": {
+    "title": "Suggerimenti",
+    "description": "Mostra di nuovo i suggerimenti su tabelle, grafica, attività e scorciatoie da tastiera su tutti i tuoi dispositivi.",
+    "resetAction": "Mostra di nuovo i suggerimenti",
+    "resetDone": "I suggerimenti sono stati ripristinati.",
+    "saveFailed": "Impossibile salvare i suggerimenti. Riprova."
+  },
   "developer": {
     "title": "Sviluppatore",
-    "hintsDescription": "Reimposta i suggerimenti di sviluppo locali o mostra di nuovo la guida al primo progetto. I progetti e i dati dell'account non vengono eliminati.",
-    "hintsResetDone": "Suggerimenti reimpostati.",
-    "resetHintsAction": "Reimposta suggerimenti",
     "showOnboardingAction": "Mostra di nuovo la guida iniziale"
   },
   "language": {

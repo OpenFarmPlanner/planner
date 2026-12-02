@@ -242,10 +242,26 @@ class GraphicAreaMoveTest(ProjectApiTestCase):
         self.assertEqual(batches.count(), 6)
         self.assertTrue(all(batch.initiated_by_id == self.user.pk for batch in batches))
 
+    def test_stale_scene_only_attributes_the_exact_confirmed_transition(self):
+        previous = self.client.get(self.url).data['move_revision']
+        self.assertEqual(self.move(15).status_code, 200)
+        stale = self.move(15, revision=previous)
+        self.assertEqual(stale.status_code, 409, stale.data)
+        self.assertEqual(stale.data['conflict']['subject'], 'area_layout')
+        self.assertEqual(stale.data['conflict']['actor'], 'self')
+        self.assertEqual(self.positions(), (15, 135, 280))
+
+        self.assertEqual(self.move(15).status_code, 200)
+        ambiguous = self.move(15, revision=previous)
+        self.assertEqual(ambiguous.status_code, 409, ambiguous.data)
+        self.assertEqual(ambiguous.data['conflict'], {'subject': 'area_layout', 'actor': 'unknown'})
+        self.assertEqual(self.positions(), (30, 150, 280))
+
     def test_overlap_rejects_full_group_and_edge_contact_is_valid(self):
         conflict = self.move(90)
         self.assertEqual(conflict.status_code, 409, conflict.data)
         self.assertEqual(conflict.data['code'], 'graphic_area_move_overlap')
+        self.assertNotIn('conflict', conflict.data)
         self.assertEqual(self.positions(), (0, 120, 280))
         self.assertFalse(BatchOperation.objects.filter(operation_type=BatchOperation.TYPE_AREA_MOVE).exists())
         contact = self.move(88)

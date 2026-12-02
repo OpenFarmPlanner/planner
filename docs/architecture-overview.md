@@ -76,7 +76,7 @@ docs/                  # This documentation
     stored row.
 - **`accounts`** owns the Django `User` lifecycle: registration/activation,
   password reset, per-user project settings (`UserProjectSettings`:
-  default/last project, UI language, the state of the table edit hint),
+  default/last project, UI language, account-wide discovery hints),
   account deletion with a grace period, self-service
   personal data export, and document-consent tracking. There is no custom
   `AUTH_USER_MODEL`. Sign-in with Google/Microsoft is layered on top via
@@ -234,7 +234,9 @@ that is all except Tasks (#1582). The first visit to Graphic shows a one-time
 note that graphical planning is optional, in a row above the drawing area
 (#1778): the canvas is shorter by that row for layout and fit until the note
 is closed (short phone landscape defers the unread note to a taller view), and the context-menu gesture hint only follows afterwards, so the
-two never stack; the account's hint reset shows it again.
+two appear in sequence. Graphic keeps its gesture lessons separate from the
+shared table lesson for each input mode. Show hints again in Account settings
+restores both Graphic lessons and the optional planning note across devices.
 Selecting a measured location, parcel or bed in Edit areas, or the *Edit
 dimensions* command, opens a contextual toolbar above the drawing area
 (`GraphicalContextToolbar`, #1776) with its name, length, width, area and
@@ -358,8 +360,12 @@ In Edit areas, Shift or Ctrl/⌘+click adds beds of one parcel, or parcels of
 one location, to a move selection (`useGraphicalMoveSelection`). Dragging any
 member translates the group by the same delta. Arrow keys move the selection
 in the drawn direction, 10 cm per repeat or 1 m with Shift. Pointer release or
-release of the last held arrow key commits the move. Escape cancels a gesture
-before release. Dimension changes keep their Save and Cancel actions and their
+release of the last held arrow key commits the move. Choose destination in
+the move toolbar lets a single tap or click place the center of the named
+reference area and translate its selection together. It uses the same snapping
+and checked write. A pan, an out-of-bounds tap, or cancelling the destination
+choice leaves the saved positions intact. Escape cancels a gesture before
+release. Dimension changes keep their Save and Cancel actions and their
 local draft history. Text fields keep native undo.
 
 The `PATCH` to the location's layouts endpoint checks the loaded geometry and
@@ -423,6 +429,14 @@ allocation endpoint and keeps its dimensions and plant allocation. Resizing,
 unplacing and other allocation changes retain their existing preview and
 confirmation. Undo and redo recheck the plan and the destination footprint
 before saving either inverse.
+
+Outside Edit areas, Shift or Ctrl/⌘+click selects placed crop layouts from the
+same bed. On touch, Move several in a layout's menu starts this selection and
+a tap adds or removes another layout. Dragging one outline or holding the arrow
+keys previews the same translation for the whole group. Releasing the pointer or
+the last held arrow commits one checked move. Escape cancels before release.
+The move keeps each plan's allocation and uses the same Graphic history controls
+for Undo and Redo.
 
 In Graphic, Lock position and Unlock position are available in the placed
 object's context menu. A selected locked object shows a padlock and its

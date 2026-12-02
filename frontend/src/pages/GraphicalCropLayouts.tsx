@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type Konva from 'konva';
-import { Group, Line, Rect, Text, Transformer } from 'react-konva';
+import { Group, Line, Rect, Text, Transformer, type KonvaNodeEvents } from 'react-konva';
 import { useTheme } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import type { PlantingPlan } from '../api/types';
@@ -13,6 +13,7 @@ import type { BedTaskSummary } from '../components/tasks/bedTaskUrgency';
 import { bedTaskColors, BED_TASK_SYMBOLS } from './graphicalBedTaskStyle';
 import { formatCropDisplayName } from '../crops/cropDisplay';
 import type { CropLayoutGestureKind } from './useCropLayoutEdit';
+import type { MoveSelection } from './useGraphicalMoveSelection';
 
 export interface CropLayoutEntry {
   plan: PlantingPlan & { id: number };
@@ -96,7 +97,7 @@ function CropLayoutHandles({ region, surface, size, rotation, coarse, onDraft, o
  */
 export function GraphicalCropLayouts({
   entries, bed, surface, rotation, mode, taskSummaries, visibleRect, scale, selected, highlightedPlanId, timeRange,
-  objectKey, onDraft, onGesture, coarse = false,
+  objectKey, onDraft, onGesture, moveSelection, moveEvents, coarse = false,
 }: {
   entries: readonly CropLayoutEntry[];
   bed: PlacementDimensions;
@@ -116,6 +117,8 @@ export function GraphicalCropLayouts({
   /** Lets the edited layout be dragged and resized on the canvas. */
   onDraft?: (rect: LayoutRect) => void;
   onGesture?: (phase: 'start' | 'end', kind: CropLayoutGestureKind, cancelled?: boolean) => void;
+  moveSelection?: MoveSelection<'layout'> | null;
+  moveEvents?: (planId: number, selected: boolean) => KonvaNodeEvents;
   coarse?: boolean;
 }) {
   const theme = useTheme();
@@ -129,8 +132,11 @@ export function GraphicalCropLayouts({
     ...visibleRect, x: visibleRect.x - surface.x, y: visibleRect.y - surface.y,
   }, surface, size, inverse);
   const activeId = selected?.planId ?? highlightedPlanId;
-  const active = entries.find(entry => entry.plan.id === activeId);
-  const renderOrder = active ? [...entries.filter(entry => entry !== active), active] : entries;
+  const movingItems = new Map(moveSelection?.items.map(item => [item.id, item]));
+  const isHighlighted = (id: number) => id === activeId || movingItems.has(id);
+  const renderOrder = movingItems.size || activeId !== undefined
+    ? [...entries.filter(entry => !isHighlighted(entry.plan.id)), ...entries.filter(entry => isHighlighted(entry.plan.id))]
+    : entries;
   return <>{renderOrder.map(({ plan, phase, taskOnly }) => {
     if (!plan.layout) return null;
     const task = taskSummaries.get(plan.id);
@@ -141,28 +147,36 @@ export function GraphicalCropLayouts({
       : phase ? graphicalCropPhaseColor(theme, phase, plan.crop_display_color)
       : plan.crop_display_color || theme.palette.success.main;
     const isSelected = selected?.planId === plan.id;
-    const highlighted = isSelected || highlightedPlanId === plan.id;
+    const moving = movingItems.get(plan.id);
+    const highlighted = isHighlighted(plan.id);
     const succession = timeRange && !isSelected;
     const draft = isSelected && selected.rect;
     const layout = draft ? {
       ...plan.layout, direction: selected.direction, margin_m: selected.marginM ?? null,
       x_m: draft.x, y_m: draft.y, width_m: draft.width, length_m: draft.height,
     } : plan.layout;
-    const region = toCanvas(layoutRect(layout));
+    const movingLayout = moving && moveSelection && (moveSelection.dx || moveSelection.dy)
+      ? { ...layout, x_m: moving.x + moveSelection.dx, y_m: moving.y + moveSelection.dy,
+        width_m: moving.width, length_m: moving.height } : layout;
+    const region = toCanvas(layoutRect(movingLayout));
     const spacing = isSelected && selected.marginM === null ? null : isSelected ? selected.spacing : plan.layout_spacing;
     const acrossRowIsHorizontal = (layout.direction !== 'across_width') === (rotation % 180 === 0);
     const acrossPixels = (acrossRowIsHorizontal ? region.width : region.height) * scale;
     const acrossMetres = Number(layout.direction === 'across_width' ? layout.length_m : layout.width_m);
     const rowGap = spacing && spacing.row_m * acrossPixels / acrossMetres;
     const rows = detailed && layout.kind === 'rows' && spacing && rowGap && rowGap >= 5
-      ? layoutRowSegments(layout, spacing, visible) : [];
+      ? layoutRowSegments(movingLayout, spacing, visible) : [];
     const taskLabel = urgency && task ? `${BED_TASK_SYMBOLS[urgency]} ${task.outstanding}` : '';
     const label = mode === 'tasks' || taskOnly ? taskLabel : formatCropDisplayName(plan);
     const showLabel = label && region.width * scale >= (mode === 'tasks' || taskOnly ? 30 : 54)
       && region.height * scale >= 20 && !isSelected && (!detailed || !rows.length);
+    const events = moveEvents?.(plan.id, Boolean(moving));
+    const draggable = Boolean(events?.onDragStart);
     return (
       <Group key={plan.id} listening={Boolean(objectKey)} data-testid={`crop-layout-${plan.id}`}>
         <Rect {...region} fill={taskColors?.fill ?? alpha(color, succession ? 0.08 : detailed || taskLayer ? 0.18 : 0.4)}
+          {...events} draggable={draggable} name={draggable ? 'graphical-editable' : undefined}
+          dragBoundFunc={draggable ? function (this: Konva.Node) { return this.absolutePosition(); } : undefined}
           stroke={highlighted ? theme.palette.primary.main : alpha(color, 0.9)}
           strokeWidth={(highlighted ? 3 : 1.5) / scale}
           dash={layout.kind === 'area' || succession ? [6 / scale, 4 / scale] : undefined}

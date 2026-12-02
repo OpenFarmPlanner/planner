@@ -15,6 +15,7 @@ from farm.history import (
     _serialize_instance,
     record_entity_revision,
 )
+from farm.history.actors import ProjectHistoryActorMixin
 from farm.models import EntityRevision, Location
 from farm.project_context import get_active_project_or_400
 from farm.services.default_location import initial_location_name
@@ -90,7 +91,7 @@ class ProjectRevisionMixin:
         )
 
 
-class ProjectScopedMixin:
+class ProjectScopedMixin(ProjectHistoryActorMixin):
     """Resolve active project from request and hard-scope querysets."""
 
     ensure_default_location = False
@@ -99,6 +100,7 @@ class ProjectScopedMixin:
     def initial(self, request, *args, **kwargs):
         super().initial(request, *args, **kwargs)
         request.active_project = get_active_project_or_400(request)
+        self.bind_project_history_actor(request.active_project)
         if not self.history_read_only and request.method in {"POST", "PUT", "PATCH", "DELETE"} and (
             getattr(self, "action", None) != "import_preview"
         ):
@@ -150,6 +152,7 @@ class ProjectScopedMixin:
                         display_name=location.name,
                         user_name=_current_actor_label(self.request),
                         measure_usage=False,
+                        attribute_actor=False,
                     )
                 return
             except OperationalError as exc:

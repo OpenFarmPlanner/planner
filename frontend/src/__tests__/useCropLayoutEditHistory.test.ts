@@ -1,13 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
+import { AxiosError, AxiosHeaders } from 'axios';
 import type { PlantingPlan } from '../api/types';
 import { useCropLayoutEdit } from '../pages/useCropLayoutEdit';
 
-vi.mock('../api/api', () => ({ plantingPlanAPI: { patch: vi.fn() } }));
+const { previewMock, getMock } = vi.hoisted(() => ({ previewMock: vi.fn(), getMock: vi.fn() }));
+vi.mock('../api/api', () => ({ plantingPlanAPI: { previewCropLayoutPlacement: previewMock, get: getMock } }));
 vi.mock('../i18n', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 
 const plan = {
-  id: 7, crop_name: 'Salat',
+  id: 7, crop_name: 'Salat', updated_at: '2026-05-01T10:00:00Z',
   layout: { kind: 'area', x_m: 0, y_m: 0, width_m: 1, length_m: 2 },
 } as unknown as PlantingPlan & { id: number };
 
@@ -41,5 +43,26 @@ describe('crop-layout draft history', () => {
     act(() => { result.current.escape(); });
     expect(result.current.canUndo).toBe(false);
     expect(result.current.edit?.values.xM).toBe(0);
+  });
+
+  it('keeps a stale layout draft until the user loads the saved plan', async () => {
+    previewMock.mockRejectedValueOnce(new AxiosError('conflict', undefined, undefined, undefined, {
+      status: 409, statusText: 'Conflict', headers: {}, config: { headers: new AxiosHeaders() },
+      data: { code: 'layout_preview_stale', conflict: { subject: 'crop_layout', actor: 'self' } },
+    }));
+    getMock.mockResolvedValueOnce({ data: { ...plan, updated_at: '2026-05-01T10:05:00Z',
+      layout: { ...plan.layout, x_m: 0.2 } } });
+    const onSaved = vi.fn();
+    const { result } = renderHook(() => useCropLayoutEdit());
+    act(() => { result.current.start(plan, { widthM: 2, lengthM: 4 }, 1); });
+    act(() => { result.current.change({ xM: 0.4, yM: 0, widthM: 1, lengthM: 2 }); });
+    await act(async () => { await result.current.save(onSaved); });
+    expect(result.current.recovery).toBe('draft');
+    expect(result.current.edit?.values.xM).toBe(0.4);
+    expect(getMock).not.toHaveBeenCalled();
+    expect(onSaved).not.toHaveBeenCalled();
+    await act(async () => { await result.current.reloadConflict(); });
+    expect(result.current.recovery).toBeNull();
+    expect(result.current.edit?.values.xM).toBe(0.2);
   });
 });

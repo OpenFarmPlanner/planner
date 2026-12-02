@@ -118,7 +118,6 @@ export default function Suppliers() {
     closeTouchContextMenuHint,
     markTouchContextMenuHintUsed,
   } = useContextMenuHint({
-    contextKey: 'suppliers',
     enabled: !shouldShowProjectRequiredState && supplierLoadStatus !== 'error',
     isLoading: supplierLoadStatus === 'loading',
     hasRows: supplierLoadStatus === 'success' && suppliers.length > 0,

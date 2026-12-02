@@ -196,21 +196,16 @@ export function getHistoryEntryTitle(entry: CropHistoryEntry, t: TFunction<'crop
 
 export function getHistoryActorLabel(
   entry: CropHistoryEntry,
-  t: TFunction<'crops'>,
-  fallbackActorLabel?: string,
+  unknownUser: string,
 ): string {
-  return entry.actor_label?.trim()
-    || entry.history_user?.trim()
-    || fallbackActorLabel?.trim()
-    || t('history.unknownUser');
+  return entry.actor_label?.trim() || entry.history_user?.trim() || unknownUser;
 }
 
 export function getHistoryEntryMeta(
   entry: CropHistoryEntry,
   t: TFunction<'crops'>,
-  fallbackActorLabel?: string,
 ): string {
-  const actorLabel = getHistoryActorLabel(entry, t, fallbackActorLabel);
+  const actorLabel = getHistoryActorLabel(entry, t('history.unknownUser'));
   const timestamp = new Date(entry.history_date).toLocaleString(getActiveFormattingLocale());
   return t('history.meta', { actor: actorLabel, timestamp });
 }

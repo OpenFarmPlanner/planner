@@ -567,7 +567,7 @@
     "booleanNo": "No",
     "closeButton": "Chiudi",
     "unknownUser": "Utente sconosciuto",
-    "meta": "Versione del {{timestamp}}",
+    "meta": "Versione del {{timestamp}} · Di {{actor}}",
     "emptyState": {
       "title": "Nessuna cronologia delle versioni disponibile.",
       "description": "Non c'è ancora una cronologia delle versioni per questa varietà.",

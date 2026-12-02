@@ -2,7 +2,7 @@
 
 import json
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from contextvars import ContextVar
 from typing import Any
 from uuid import UUID
@@ -38,6 +38,8 @@ from farm.models import (
     format_crop_display_name,
 )
 from farm.services.usage_capture import observe_entity_revision
+
+from .actors import verified_history_account, verified_revision_account
 
 _internal_versions: ContextVar[bool] = ContextVar('internal_project_versions', default=False)
 PROMOTED_CROP_FIELD_CHANGES = '_promoted_crop_field_changes'
@@ -208,14 +210,15 @@ def start_batch_operation(
     Pass the returned instance as `batch_operation` to every
     `record_entity_revision` / `record_revision` call the action triggers.
     """
-    return BatchOperation.objects.create(
-        project=project,
-        operation_type=operation_type,
-        context=context or {},
-        user_name=user_name or '',
-        request_id=request_id,
-        initiated_by_id=initiated_by_id,
-    )
+    with verified_history_account(project.pk, initiated_by_id) as actor_id:
+        return BatchOperation.objects.create(
+            project=project,
+            operation_type=operation_type,
+            context=context or {},
+            user_name=user_name or '',
+            request_id=request_id,
+            initiated_by_id=actor_id,
+        )
 
 
 def record_entity_revision(
@@ -230,6 +233,7 @@ def record_entity_revision(
     user_name: str = '',
     batch_operation: BatchOperation | None = None,
     measure_usage: bool = True,
+    attribute_actor: bool = True,
 ) -> EntityRevision:
     if batch_operation is None:
         candidate = _active_batch.get()
@@ -238,17 +242,24 @@ def record_entity_revision(
             user_name = user_name or candidate.user_name
     if _internal_versions.get():
         snapshot = {**snapshot, "_project_version_internal": True}
-    revision = EntityRevision.objects.create(
-        project=project,
-        entity_type=entity_type,
-        object_id=object_id,
-        action=action,
-        display_name=display_name or '',
-        snapshot=snapshot,
-        changed_fields=changed_fields if changed_fields is not None else ([EntityRevision.ACTION_CREATED] if action == EntityRevision.ACTION_CREATED else []),
-        user_name=user_name or _revision_actor.get(),
-        batch_operation=batch_operation,
-    )
+    actor = verified_revision_account(project.pk, batch_operation)
+    if changed_fields is None:
+        changed_fields = (
+            [EntityRevision.ACTION_CREATED] if action == EntityRevision.ACTION_CREATED else []
+        )
+    with (actor if attribute_actor else nullcontext()) as actor_id:
+        revision = EntityRevision.objects.create(
+            project=project,
+            entity_type=entity_type,
+            object_id=object_id,
+            action=action,
+            display_name=display_name or '',
+            snapshot=snapshot,
+            changed_fields=changed_fields,
+            user_name=user_name or _revision_actor.get(),
+            actor_account_id=actor_id,
+            batch_operation=batch_operation,
+        )
     observe_entity_revision(revision, measure_usage=measure_usage)
     return revision
 

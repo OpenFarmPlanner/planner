@@ -1,18 +1,12 @@
 from django.urls import path
 
+from .hint_views import AccountHintsView, AccountLegacyHintImportView
 from .social_views import (
     SocialConnectionsView,
     SocialDisconnectView,
     SocialProvidersView,
 )
 from .views import (
-    ActivateView,
-    CsrfTokenView,
-    GuestDemoEndView,
-    GuestDemoStartView,
-    LoginView,
-    LogoutView,
-    MeView,
     AccountDataExportView,
     AccountDeleteRequestView,
     AccountEmailChangeConfirmView,
@@ -25,7 +19,14 @@ from .views import (
     AccountStatusView,
     AccountTableEditHintView,
     AccountTaskDragHintView,
+    ActivateView,
     ConsentAcceptView,
+    CsrfTokenView,
+    GuestDemoEndView,
+    GuestDemoStartView,
+    LoginView,
+    LogoutView,
+    MeView,
     PasswordResetConfirmView,
     PasswordResetRequestView,
     RegisterView,
@@ -47,6 +48,11 @@ urlpatterns = [
     path('account/language/', AccountLanguageView.as_view(), name='auth-account-language'),
     path('account/task-drag-hint/', AccountTaskDragHintView.as_view(), name='auth-task-drag-hint'),
     path('account/table-edit-hint/', AccountTableEditHintView.as_view(), name='auth-account-table-edit-hint'),
+    path('account/hints/', AccountHintsView.as_view(), name='auth-account-hints'),
+    path(
+        'account/legacy-hints/', AccountLegacyHintImportView.as_view(),
+        name='auth-account-legacy-hints',
+    ),
     path('account/change-email/', AccountEmailChangeRequestView.as_view(), name='auth-account-change-email'),
     path('account/confirm-email-change/', AccountEmailChangeConfirmView.as_view(), name='auth-account-confirm-email-change'),
     path('account/change-password/', AccountPasswordChangeView.as_view(), name='auth-account-change-password'),

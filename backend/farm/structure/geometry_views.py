@@ -21,6 +21,7 @@ from rest_framework.views import APIView
 from config.pagination import OpenFarmPlannerPageNumberPagination
 from config.responses import api_error_response
 from farm.history import _current_actor_label
+from farm.history.actors import ProjectHistoryActorMixin
 from farm.history.project_restore import ensure_project_checkpoint
 from farm.models import Bed, Field, GrowingAreaGeometryVersion
 from farm.project_context import get_active_project_or_400, resolve_season_id_from_request
@@ -360,13 +361,14 @@ class GeometryConfirmSerializer(serializers.Serializer):
     request_id = serializers.UUIDField()
 
 
-class GrowingAreaGeometryConfirmView(APIView):
+class GrowingAreaGeometryConfirmView(ProjectHistoryActorMixin, APIView):
     """POST a preview token and request ID to apply exactly the previewed change."""
 
     def post(self, request: Request) -> Response:
         project = get_active_project_or_400(request)
         serializer = GeometryConfirmSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        self.bind_project_history_actor(project)
         ensure_project_checkpoint(project, user_name=_current_actor_label(request))
         try:
             result = confirm_geometry_change(
@@ -410,13 +412,14 @@ class GrowingAreaRemovalPreviewView(APIView):
         return Response(preview)
 
 
-class GrowingAreaRemovalConfirmView(APIView):
+class GrowingAreaRemovalConfirmView(ProjectHistoryActorMixin, APIView):
     """POST a removal preview token and request ID to remove exactly those areas."""
 
     def post(self, request: Request) -> Response:
         project = get_active_project_or_400(request)
         serializer = GeometryConfirmSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        self.bind_project_history_actor(project)
         ensure_project_checkpoint(project, user_name=_current_actor_label(request))
         try:
             result = confirm_area_removal(

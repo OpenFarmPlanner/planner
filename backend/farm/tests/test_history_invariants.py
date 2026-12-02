@@ -463,7 +463,10 @@ class ProjectRestorePreviewTests(HistoryInvariantTestCase):
         response = self.confirm(historical.revision, payload['token'])
         self.assertEqual(response.status_code, 200, response.json())
         self.assert_state(historical.state, 'preview should describe the exact resulting state')
-        self.assertEqual(self.latest_backup().snapshot[CHECKPOINT_KEY], before)
+        backup = self.latest_backup()
+        self.assertEqual(backup.snapshot[CHECKPOINT_KEY], before)
+        self.assertIsNone(backup.actor_account_id)
+        self.assertEqual(latest_selectable_revision(self.project).actor_account_id, self.user.pk)
 
     def test_layout_changes_count_as_changed_growing_areas_once(self):
         location = self.write('location', 'post', '/locations/', {'name': 'West'})
@@ -1464,6 +1467,86 @@ class HistoryLibraryCompanionRoundTripTests(HistoryInvariantTestCase):
             PublicCrop.objects.order_by('pk')
             .values_list('pk', 'version', 'companions', 'updated_at')
         )
+
+    def _assert_attributed_library_write(self, user, path, payload):
+        revisions = EntityRevision.objects.filter(project=self.project)
+        latest = revisions.latest('pk').pk
+        self.client.force_authenticate(user)
+        response = self.client.post(f'{API}{path}', payload, format='json')
+        self.assertIn(response.status_code, (200, 201), response.data)
+        written = list(revisions.filter(pk__gt=latest).exclude(
+            snapshot__has_key=CHECKPOINT_KEY,
+        ).order_by('-pk'))
+        self.assertEqual({row.entity_type for row in written}, {'crop', 'crop_companion'})
+        self.assertEqual({row.actor_account_id for row in written}, {user.pk})
+        self.assertEqual({row.user_name for row in written}, {'Shared name'})
+        return next(row for row in written if row.entity_type == 'crop')
+
+    def test_library_history_uses_the_writer_and_leaves_legacy_actors_unknown(self) -> None:
+        self.user.first_name = 'Shared name'
+        self.user.save(update_fields=['first_name'])
+        other = get_user_model().objects.create_user(
+            username='library-editor', first_name='Shared name',
+        )
+        ProjectMembership.objects.create(user=other, project=self.project, role='member')
+        tomato = CropSpecies.objects.create(name='Actor Tomato')
+        pepper = CropSpecies.objects.create(name='Actor Pepper')
+        potato = CropSpecies.objects.create(name='Actor Potato')
+        neighbour = self.neighbour(potato, 'bad', potato.name)
+        entry = self.library_entry(tomato.name, tomato, [neighbour])
+        reference = self.library_entry(pepper.name, pepper, [neighbour])
+        local = Crop.objects.create(project=self.project, name=pepper.name, crop_species=pepper)
+        legacy = EntityRevision.objects.get(
+            project=self.project, entity_type='crop', object_id=local.pk,
+        )
+        self.assertIsNone(legacy.actor_account_id)
+
+        import_path = f'/public-crops/{entry.pk}/import/'
+        imported = self._assert_attributed_library_write(other, import_path, {})
+        entry.companions = [{**neighbour, 'kind': 'good'}]
+        entry.version += 1
+        entry.save(update_fields=['companions', 'version'])
+        updated = self._assert_attributed_library_write(
+            self.user, import_path, {'mode': 'update'},
+        )
+        linked = self._assert_attributed_library_write(
+            other, f'/crops/{local.pk}/link-public-crop/', {
+                'public_crop_id': reference.pk, 'base_version': reference.version,
+                'pull_fields': ['companions'],
+            },
+        )
+        reference.companions = [{**neighbour, 'kind': 'good'}]
+        reference.version += 1
+        reference.save(update_fields=['companions', 'version'])
+        synced = self._assert_attributed_library_write(
+            self.user, f'/crops/{local.pk}/public-sync/', {
+                'public_crop_id': reference.pk, 'base_version': reference.version,
+                'pull_fields': ['companions'],
+            },
+        )
+
+        other.first_name = 'Renamed editor'
+        other.save(update_fields=['first_name'])
+        linked_history = ((legacy, None), (linked, 'Shared name'), (synced, 'Shared name'))
+        imported_history = ((imported, 'Shared name'), (updated, 'Shared name'))
+        for path, expected in (
+            ('/history/project/', linked_history + imported_history),
+            (f'/crops/{local.pk}/history/', linked_history),
+            (f'/crops/{imported.object_id}/history/', imported_history),
+        ):
+            responses = []
+            for viewer in (self.user, other):
+                self.client.force_authenticate(viewer)
+                response = self.client.get(f'{API}{path}')
+                self.assertEqual(response.status_code, 200, response.data)
+                responses.append({row['history_id']: row for row in response.data})
+            for revision, label in expected:
+                self.assertEqual(responses[0][revision.pk], responses[1][revision.pk])
+                payload = responses[0][revision.pk]
+                self.assertEqual(
+                    (payload['history_user'], payload['actor_label']), (label, label),
+                )
+                self.assertNotIn('actor_account', payload)
 
     def test_library_neighbour_writes_restore_exactly(self) -> None:
         potato = CropSpecies.objects.create(name='History companion potato')

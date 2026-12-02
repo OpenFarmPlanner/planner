@@ -115,7 +115,6 @@ export default function SeedDemandPage() {
     closeTouchContextMenuHint,
     markTouchContextMenuHintUsed,
   } = useContextMenuHint({
-    contextKey: 'seedDemand',
     enabled: !shouldShowProjectRequiredState && canCalculateSeedDemand,
     isLoading,
     hasRows: rows.length > 0,

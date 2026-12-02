@@ -42,7 +42,26 @@ export interface AuthUser {
   /** Shared state of the inline table edit hint, the same for every table and device. */
   table_edit_hint?: TableEditHintState;
   task_drag_hint_done?: boolean;
+  account_hints?: AccountHintsState;
 }
+
+export type DismissibleAccountHint =
+  | 'table-context-menu-mouse' | 'table-context-menu-touch'
+  | 'graphic-context-menu-mouse' | 'graphic-context-menu-touch'
+  | 'graphic-optional-planning' | 'shortcut-discovery';
+
+export type AccountHintId = DismissibleAccountHint | 'table-edit' | 'task-drag';
+
+export interface AccountHintsState {
+  generation: number;
+  retired: DismissibleAccountHint[];
+  table_edit: TableEditHintState;
+  task_drag_done: boolean;
+}
+
+export type AccountHintEvent =
+  | { event: 'used' | 'dismissed'; hint: AccountHintId }
+  | { event: 'shown'; hint: 'table-edit'; display_id: string };
 
 export interface TableEditHintState {
   /** True once the user edited a cell the spreadsheet way or dismissed the hint. */

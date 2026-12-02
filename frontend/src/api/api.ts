@@ -593,10 +593,19 @@ export const plantingPlanAPI = {
     placement_updated_at: string; stems: string[]; dx_m: number; dy_m: number;
     scene?: import('./types').GraphicPlacementScene;
   }) => http.post<{ plan: PlantingPlan; batch_id: number | null }>(`/planting-plans/${id}/graphic-translation/`, data),
+  moveIndividualStem: (id: number, data: {
+    placement_updated_at: string; stem: string;
+    scene: import('./types').GraphicPlacementScene; point: import('./types').GraphicStemPoint;
+  }) => http.post<{ plans: PlantingPlan[]; undo_batch_id?: number }>(`/planting-plans/${id}/graphic-move/`, data),
   previewGraphicPlacement: (data: import('./types').GraphicPlacementInput, signal?: AbortSignal) =>
     http.post<{ groups: import('./types').GraphicAppendGroup[] }>('/planting-plans/graphic-placement-preview/', data, { signal }),
   saveGraphicPlacement: (data: import('./types').GraphicPlacementInput) =>
     http.post<{ plans: PlantingPlan[]; undo_batch_id?: number | null }>('/planting-plans/graphic-placement/', data),
+  moveCropLayouts: (data: {
+    bed: number; members: { id: number; updated_at: string }[]; dx_m: number; dy_m: number;
+  }) => http.post<{
+    batch_id: number; members: { id: number; layout: import('./types').PlantLayout; updated_at: string }[];
+  }>('/planting-plans/layout-move/', data),
   previewCropLayoutPlacement: (id: number, layout: import('./types').PlantLayout | null, expected_updated_at: string,
     spacing?: import('./types').CropLayoutSpacingInput) =>
     http.post<import('./types').CropLayoutPlacementPreview>(`/planting-plans/${id}/layout-placement/`, {

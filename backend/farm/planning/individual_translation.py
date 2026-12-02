@@ -30,6 +30,7 @@ from .individual_graphic import (
 from .individual_planting import (
     MAX_INDIVIDUAL_POSITIONS,
     PlacementConflict,
+    check_placement_version,
     lock_placement_parent,
     positions_fit_parent,
 )
@@ -120,8 +121,9 @@ def _write_translation(project, plan, positions, *, user, actor_label, submitted
 
 
 def translate_individual_stems(project, plan, data, *, user, actor_label):
-    if not plan.is_individual or plan.updated_at != data['placement_updated_at']:
+    if not plan.is_individual:
         raise PlacementConflict()
+    check_placement_version(plan, data['placement_updated_at'])
     selected = {str(stem) for stem in data['stems']}
     if not selected <= {stem['id'] for stem in plan.individual_positions}:
         raise PlacementConflict()

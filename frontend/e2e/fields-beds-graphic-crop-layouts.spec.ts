@@ -19,6 +19,240 @@ const shapes = (page: Page, prefix: string) => page.evaluate(start => {
       urgency: node.getAttr('data-task-urgency'), fill: node.getAttr('fill'), ...node.getClientRect() }));
 }, prefix);
 
+async function openPlacedLayoutGroup(page: Page, request: Parameters<typeof loginWithDeterministicProject>[1], scenario: string) {
+  await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true });
+  const year = new Date().getFullYear();
+  const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+    start_date: `${year}-01-01`, end_date: `${year}-12-31`,
+  });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: 'Musterhof' });
+  const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    name: 'Musterparzelle', location: location.id, length_m: 8, width_m: 6,
+  });
+  const createBed = (name: string) => apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+    name, field: field.id, length_m: 5, width_m: 2,
+  });
+  const bed = await createBed('Gemeinsames Beet');
+  const other = await createBed('Anderes Beet');
+  const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+    name: 'Mustermöhre', cultivation_type: 'direct_sowing', growth_duration_days: 180,
+    row_spacing_m: 0.25, distance_within_row_m: 0.1,
+  });
+  type Plan = {
+    id: number; layout: { x_m: number | string; y_m: number | string; kind: string };
+    plants_count: number; area_usage_sqm: string; row_count: number;
+  };
+  const createPlan = (kind: 'area' | 'rows', bedId: number, y: number) => apiRequest<Plan>(page, 'POST', '/planting-plans/', {
+    crop: crop.id, bed: bedId, season: season.id, planting_date: `${year}-01-02`, cultivation_type: 'direct_sowing',
+    layout: { kind, x_m: 0.2, y_m: y, width_m: 0.6, length_m: 0.75 },
+  });
+  const plans = [await createPlan('area', bed.id, 0.3), await createPlan('rows', bed.id, 1.25)];
+  const otherPlan = await createPlan('area', other.id, 0.3);
+  await page.clock.setFixedTime(new Date(year, 0, 15, 12));
+  await page.goto('/app/fields-beds');
+  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
+  await page.getByRole('option', { name: 'Musterhof', exact: true }).click();
+  await selectGraphicDisplay(page, 'Pflanzdetails');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  const region = (id: number) => `crop-layout-region-${id}`;
+  const readPlans = () => Promise.all(plans.map(({ id }) => apiRequest<Plan>(page, 'GET', `/planting-plans/${id}/`)));
+  const offset = async (metres: number) => {
+    const first = await canvasInteractionPoint(page, region(plans[0].id));
+    const second = await canvasInteractionPoint(page, region(plans[1].id));
+    // Initial references are 95 cm apart along the bed, whatever its rotation on screen.
+    return { first, dx: (second.x - first.x) * metres / 0.95, dy: (second.y - first.y) * metres / 0.95 };
+  };
+  const getGeometry = async () => Promise.all(plans.map(async plan => {
+    const [shape] = await shapes(page, region(plan.id));
+    return shape && { x: shape.x, y: shape.y, width: shape.width, height: shape.height };
+  }));
+  const toolbar = page.getByRole('region', { name: 'Pflanzmuster verschieben' });
+  return { plans, otherPlan, region, readPlans, offset, getGeometry, toolbar };
+}
+
+const layoutMovePath = /\/planting-plans\/layout-move\/$/;
+
+test('moves two layouts with one checked keyboard or mouse write and exact Undo and Redo', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { plans, otherPlan, region, readPlans, offset, getGeometry, toolbar } =
+    await openPlacedLayoutGroup(page, request, 'graphic-group-layout-keyboard');
+  const positions = async () => (await readPlans()).map(plan => Number(plan.layout.y_m));
+  const initial = await positions();
+  const first = await canvasInteractionPoint(page, region(plans[0].id));
+  await page.keyboard.down('Shift');
+  await page.mouse.click(first.x, first.y);
+  await page.keyboard.up('Shift');
+  await expect(toolbar).toContainText('1 Pflanzmuster verschieben');
+  const second = await canvasInteractionPoint(page, region(plans[1].id));
+  await page.keyboard.down('Control');
+  await page.mouse.click(second.x, second.y);
+  await page.keyboard.up('Control');
+  await expect(toolbar).toContainText('2 Pflanzmuster verschieben');
+  const foreign = await canvasInteractionPoint(page, region(otherPlan.id));
+  await page.keyboard.down('Shift');
+  await page.mouse.click(foreign.x, foreign.y);
+  await page.keyboard.up('Shift');
+  await expect(page.getByRole('alert').filter({ hasText: 'im selben Beet' })).toBeVisible();
+  await expect(toolbar).toContainText('2 Pflanzmuster verschieben');
+
+  const writes: unknown[] = [];
+  page.on('request', item => { if (layoutMovePath.test(item.url())) writes.push(item.postDataJSON()); });
+  const before = await getGeometry();
+  const direction = await offset(0.4);
+  const arrow = Math.abs(direction.dx) > Math.abs(direction.dy)
+    ? (direction.dx > 0 ? 'ArrowRight' : 'ArrowLeft') : (direction.dy > 0 ? 'ArrowDown' : 'ArrowUp');
+  await page.evaluate(() => {
+    const input = document.createElement('input');
+    input.id = 'layout-move-check-input';
+    document.body.append(input);
+    input.focus();
+  });
+  await page.keyboard.press(arrow);
+  expect(await getGeometry()).toEqual(before);
+  await page.evaluate(() => document.getElementById('layout-move-check-input')?.remove());
+  await page.keyboard.down(arrow);
+  await expect.poll(getGeometry).not.toEqual(before);
+  await page.keyboard.press('Escape');
+  await page.keyboard.up(arrow);
+  await expect.poll(getGeometry).toEqual(before);
+  expect(writes).toHaveLength(0);
+
+  let release = () => {};
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route(layoutMovePath, async route => { await held; await route.continue(); }, { times: 1 });
+  const saved = page.waitForResponse(layoutMovePath);
+  try {
+    await page.keyboard.down(arrow);
+    await page.keyboard.down(arrow);
+    await page.keyboard.down(arrow);
+    await expect.poll(getGeometry).not.toEqual(before);
+    expect(writes).toHaveLength(0);
+    await page.keyboard.up(arrow);
+    await expect.poll(() => writes.length).toBe(1);
+    await expect(toolbar).toContainText('2 Pflanzmuster verschieben');
+    await expect(toolbar.getByRole('button', { name: 'Auswahl aufheben' })).toBeDisabled();
+    expect(await positions()).toEqual(initial);
+  } finally {
+    release();
+  }
+  const response = await saved;
+  expect(response.ok(), await response.text()).toBe(true);
+  const shifted = [0.6, 1.55];
+  expect(await positions()).toEqual(shifted);
+  expect(writes).toEqual([expect.objectContaining({ dx_m: 0, dy_m: 0.3, members: plans.map(plan =>
+    expect.objectContaining({ id: plan.id, updated_at: expect.any(String) })) })]);
+
+  const drag = await offset(0.4);
+  const dragged = page.waitForResponse(layoutMovePath);
+  await page.mouse.move(drag.first.x, drag.first.y);
+  await page.mouse.down();
+  await page.mouse.move(drag.first.x + drag.dx, drag.first.y + drag.dy, { steps: 8 });
+  expect(writes).toHaveLength(1);
+  await page.mouse.up();
+  const moved = await dragged;
+  expect(moved.ok(), await moved.text()).toBe(true);
+  expect(writes).toHaveLength(2);
+  const finalPlans = await readPlans();
+  const final = finalPlans.map(plan => Number(plan.layout.y_m));
+  expect(final[0] - shifted[0]).toBeCloseTo(0.4, 1);
+  expect(final[1] - shifted[1]).toBeCloseTo(final[0] - shifted[0], 8);
+  for (const [index, plan] of finalPlans.entries()) {
+    expect(plan).toMatchObject({
+      area_usage_sqm: plans[index].area_usage_sqm, row_count: plans[index].row_count,
+      plants_count: plans[index].plants_count, layout: { kind: plans[index].layout.kind },
+    });
+  }
+  await toolbar.getByRole('button', { name: 'Rückgängig' }).click();
+  await expect.poll(positions).toEqual(shifted);
+  await toolbar.getByRole('button', { name: 'Wiederholen' }).click();
+  await expect.poll(positions).toEqual(final);
+  // The database can already report the new positions while Graphic is still
+  // finishing the checked Redo and refreshing its layout.
+  await expect(toolbar.getByRole('button', { name: 'Rückgängig' })).toBeEnabled();
+  await expect.poll(async () => (await getGeometry()).every(Boolean)).toBe(true);
+
+  const restored = await getGeometry();
+  expect(restored).not.toEqual(before);
+  await page.keyboard.down('Shift');
+  for (let step = 0; step < 5; step += 1) await page.keyboard.down(arrow);
+  await page.keyboard.up(arrow);
+  await page.keyboard.up('Shift');
+  await expect(page.getByRole('alert').filter({ hasText: 'im Beet bleiben' })).toBeVisible();
+  await expect.poll(getGeometry).toEqual(restored);
+  expect(writes).toHaveLength(2);
+
+  await page.route(layoutMovePath, async route => {
+    await apiRequest(page, 'PATCH', `/planting-plans/${plans[1].id}/`, { notes: 'Parallel geändert' });
+    await route.continue();
+  }, { times: 1 });
+  const rejected = page.waitForResponse(layoutMovePath);
+  await page.keyboard.press(arrow);
+  const rejectedMove = await rejected;
+  expect(rejectedMove.status()).toBe(409);
+  expect(await rejectedMove.json()).toMatchObject({ conflict: { subject: 'crop_layout', actor: 'self' } });
+  const moveError = page.getByRole('alert').filter({ hasText: 'Die Verschiebung wurde nicht gespeichert.' });
+  await expect(moveError).toContainText('Das Pflanzmuster wurde über dein Benutzerkonto geändert');
+  await expect(moveError.getByRole('button', { name: 'Aktuelle Daten laden' })).toBeVisible();
+  await expect.poll(getGeometry).toEqual(restored);
+  expect(await positions()).toEqual(final);
+  await page.reload();
+  await expect.poll(positions).toEqual(final);
+});
+
+test.describe('grouped planting layouts on a phone', () => {
+  test.use({ viewport: { width: 375, height: 700 }, hasTouch: true, isMobile: true });
+
+  test('adds a second outline by tapping and moves the selection with one touch drag', async ({ browserName, page, request }, info) => {
+    test.skip(browserName !== 'chromium', 'The touch drag uses Chromium CDP.');
+    const { plans, region, readPlans, offset, getGeometry, toolbar } =
+      await openPlacedLayoutGroup(page, request, 'graphic-group-layout-touch');
+    await page.getByRole('button', { name: 'Vollbild öffnen' }).tap();
+    await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
+    const initial = await readPlans();
+    const first = await canvasInteractionPoint(page, region(plans[0].id));
+    const touch = await page.context().newCDPSession(page);
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [first] });
+    const menu = page.getByRole('menu', { name: 'Mustermöhre' });
+    await expect(menu).toBeVisible();
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await menu.getByRole('menuitem', { name: 'Mehrere verschieben' }).tap();
+    await expect(toolbar).toContainText('1 Pflanzmuster verschieben');
+    const second = await canvasInteractionPoint(page, region(plans[1].id));
+    await page.touchscreen.tap(second.x, second.y);
+    await expect(toolbar).toContainText('2 Pflanzmuster verschieben');
+    await expect(page.getByTestId('graphical-crop-layout')).toHaveCount(0);
+    const before = await getGeometry();
+    const drag = await offset(0.5);
+    const saved = page.waitForResponse(layoutMovePath);
+    const destination = { x: drag.first.x + drag.dx, y: drag.first.y + drag.dy };
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [drag.first] });
+    for (const fraction of [0.3, 0.6, 1]) {
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{
+        x: drag.first.x + drag.dx * fraction, y: drag.first.y + drag.dy * fraction,
+      }] });
+    }
+    await expect.poll(getGeometry).not.toEqual(before);
+    const preview = await getGeometry();
+    expect(preview[0].x - before[0].x).toBeCloseTo(preview[1].x - before[1].x, 6);
+    expect(preview[0].y - before[0].y).toBeCloseTo(preview[1].y - before[1].y, 6);
+    expect(await readPlans()).toEqual(initial);
+    expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.tagName, destination)).toBe('CANVAS');
+    await page.screenshot({ path: info.outputPath('graphic-group-layout-drag.png'), animations: 'disabled' });
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    const response = await saved;
+    expect(response.ok(), await response.text()).toBe(true);
+    await expect(toolbar).toContainText('2 Pflanzmuster verschieben');
+    const moved = await readPlans();
+    const firstDelta = Number(moved[0].layout.y_m) - Number(initial[0].layout.y_m);
+    expect(firstDelta).toBeCloseTo(0.5, 1);
+    expect(Number(moved[1].layout.y_m) - Number(initial[1].layout.y_m)).toBeCloseTo(firstDelta, 8);
+    await toolbar.getByRole('button', { name: 'Rückgängig' }).tap();
+    await expect.poll(async () => (await readPlans()).map(plan => plan.layout)).toEqual(initial.map(plan => plan.layout));
+  });
+});
+
 async function whileTasksRefresh(page: Page, check: () => Promise<void>) {
   const tasksUrl = /\/api\/tasks\/(?:\?|$)/;
   let release = () => {};
@@ -716,6 +950,20 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   await page.getByTestId('graphical-object-preview').getByRole('button', { name: /Reihenmöhre.*Anbauplan/ }).click();
   await inspector.getByRole('button', { name: 'Weitere Aktionen' }).click();
   await cropMenu.getByRole('menuitem', { name: removeName }).click();
+  await page.route(`**/api${path}`, async route => {
+    await apiRequest(page, 'PATCH', `/planting-plans/${plan.id}/`, { notes: 'Saved before removal' });
+    await route.continue();
+  }, { times: 1 });
+  const [staleRemoval] = await Promise.all([
+    page.waitForResponse(response => response.url().endsWith(path)),
+    removal.getByRole('button', { name: removeName }).click(),
+  ]);
+  expect(staleRemoval.status()).toBe(409);
+  const removalError = removal.getByRole('alert');
+  await expect(removalError).toContainText('Das Entfernen wurde nicht gespeichert.');
+  await expect(removalError).not.toContainText('Entwurf');
+  await expect(removal.getByRole('button', { name: removeName })).toBeDisabled();
+  await removalError.getByRole('button', { name: 'Aktuelle Daten laden' }).click();
   await removal.getByRole('button', { name: removeName }).click();
   const toast = page.getByRole('alert').filter({ hasText: 'Platzierung von „Reihenmöhre“ entfernt.' });
   await expect(toast).toBeVisible();

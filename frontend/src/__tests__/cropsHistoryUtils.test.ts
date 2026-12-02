@@ -71,10 +71,10 @@ describe('cropsHistoryUtils', () => {
     const withHistoryUser = buildEntry({ actor_label: '', history_user: 'user@example.com' });
     const withoutActor = buildEntry({ actor_label: '', history_user: null });
 
-    expect(getHistoryActorLabel(withActor, t)).toBe('Martin Stipsitz');
-    expect(getHistoryActorLabel(withHistoryUser, t)).toBe('user@example.com');
-    expect(getHistoryActorLabel(withoutActor, t)).toBe('Unbekannter Nutzer');
-    expect(getHistoryActorLabel(withoutActor, t, 'Fallback User')).toBe('Fallback User');
+    const unknownUser = t('history.unknownUser');
+    expect(getHistoryActorLabel(withActor, unknownUser)).toBe('Martin Stipsitz');
+    expect(getHistoryActorLabel(withHistoryUser, unknownUser)).toBe('user@example.com');
+    expect(getHistoryActorLabel(withoutActor, unknownUser)).toBe('Unbekannter Nutzer');
   });
 
   it('builds metadata line with explicit version timestamp wording', () => {
@@ -300,7 +300,7 @@ describe('getHistoryActorLabel', () => {
   it('skips a blank value at every level rather than rendering whitespace', () => {
     const blank = buildEntry({ actor_label: '  ', history_user: '  ' });
 
-    expect(getHistoryActorLabel(blank, t, '  ')).toBe('Unbekannter Nutzer');
+    expect(getHistoryActorLabel(blank, t('history.unknownUser'))).toBe('Unbekannter Nutzer');
   });
 });
 
@@ -399,19 +399,16 @@ describe('getHistoryEntryTarget', () => {
 });
 
 describe('getHistoryEntryMeta', () => {
-  it('renders the timestamp only — the actor it resolves is not part of the message', () => {
-    // `history.meta` interpolates `{{timestamp}}` in both de and en, so the
-    // `actor` the function computes and passes is discarded. Pinned as the
-    // behaviour that ships; whether the actor was meant to appear here is a
-    // product decision, not something to change under a test.
+  it('renders the recorded actor or the localized unknown state beside the timestamp', () => {
     const withActor = getHistoryEntryMeta(buildEntry({ actor_label: 'Anna' }), t);
     const withoutActor = getHistoryEntryMeta(
       buildEntry({ actor_label: '', history_user: null }), t,
     );
 
     expect(withActor).toContain('Version vom');
-    expect(withActor).not.toContain('Anna');
-    expect(withoutActor).toBe(withActor);
+    expect(withActor).toContain('Von Anna');
+    expect(withoutActor).toContain('Version vom');
+    expect(withoutActor).toContain('Von Unbekannter Nutzer');
   });
 
   it('formats the timestamp in German regardless of the active language', () => {

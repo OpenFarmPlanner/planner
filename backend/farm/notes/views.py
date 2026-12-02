@@ -10,6 +10,7 @@ from rest_framework.views import APIView
 from accounts.demo_access import guest_demo_forbidden_response, is_active_guest_demo_user
 from config.responses import api_error_response
 from farm.history import _current_actor_label, _serialize_instance, record_entity_revision
+from farm.history.actors import ProjectHistoryActorMixin
 from farm.history.project_restore import ensure_project_checkpoint, retain_upload_paths
 from farm.image_processing import (
     ImageProcessingBackendUnavailableError,
@@ -47,7 +48,7 @@ def _upload_field_error(*, code: str, field: str, detail: str) -> Response:
     )
 
 
-class MediaFileUploadView(APIView):
+class MediaFileUploadView(ProjectHistoryActorMixin, APIView):
     parser_classes = [parsers.MultiPartParser, parsers.FormParser]
 
     def post(self, request):
@@ -91,6 +92,7 @@ class MediaFileUploadView(APIView):
                 detail='Unsupported file type. Only image uploads are allowed.',
             )
 
+        self.bind_project_history_actor(active_project)
         ensure_project_checkpoint(active_project, user_name=_current_actor_label(request))
         rel_path = crop_media_upload_path(None, f'image.{extension}')
         saved_path = default_storage.save(rel_path, upload)
@@ -108,7 +110,7 @@ class MediaFileUploadView(APIView):
         return Response({'id': media.id, 'storage_path': media.storage_path, 'uploaded_at': media.uploaded_at}, status=status.HTTP_201_CREATED)
 
 
-class NoteAttachmentListCreateView(APIView):
+class NoteAttachmentListCreateView(ProjectHistoryActorMixin, APIView):
     """List and upload image attachments for a planting plan note."""
 
     parser_classes = [parsers.MultiPartParser, parsers.FormParser]
@@ -167,6 +169,7 @@ class NoteAttachmentListCreateView(APIView):
                 status_code=status.HTTP_400_BAD_REQUEST,
             )
 
+        self.bind_project_history_actor(active_project)
         ensure_project_checkpoint(active_project, user_name=_current_actor_label(request))
         attachment = NoteAttachment(
             planting_plan=plan,
@@ -194,7 +197,7 @@ class NoteAttachmentListCreateView(APIView):
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
 
-class NoteAttachmentDeleteView(APIView):
+class NoteAttachmentDeleteView(ProjectHistoryActorMixin, APIView):
     """Delete a note attachment."""
 
     def delete(self, request, attachment_id: int):
@@ -204,6 +207,7 @@ class NoteAttachmentDeleteView(APIView):
         if season_id is not None:
             attachments = attachments.filter(planting_plan__season_id=season_id)
         attachment = get_object_or_404(attachments, pk=attachment_id)
+        self.bind_project_history_actor(active_project)
         ensure_project_checkpoint(active_project, user_name=_current_actor_label(request))
         attachment_id = attachment.pk
         attachment_project = attachment.project

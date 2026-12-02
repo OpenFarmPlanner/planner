@@ -94,11 +94,15 @@
     "invalid": "The confirmation link is invalid or has expired.",
     "success": "Your email address was changed."
   },
+  "hints": {
+    "title": "Hints",
+    "description": "Show tips for tables, Graphic, tasks and keyboard shortcuts again on all your devices.",
+    "resetAction": "Show hints again",
+    "resetDone": "Hints reset.",
+    "saveFailed": "Could not save your hints. Try again."
+  },
   "developer": {
     "title": "Developer",
-    "hintsDescription": "Reset local development hints or show the first-project onboarding again. This does not delete projects or account data.",
-    "hintsResetDone": "Hints reset.",
-    "resetHintsAction": "Reset hints",
     "showOnboardingAction": "Show onboarding again"
   },
   "language": {

@@ -51,8 +51,6 @@ export { DeleteUndoSnackbar, DELETE_UNDO_DURATION_MS } from './DeleteUndoSnackba
 export { ContextMenuHint } from './ContextMenuHint';
 export { TableCopyMenuItems } from './TableCopyMenuItems';
 export {
-  CONTEXT_MENU_HINT_STORAGE_KEY,
-  clearContextMenuHintDismissals,
   shouldShowContextMenuHint,
   useContextMenuHint,
   useFirstUseHint,
@@ -70,7 +68,7 @@ export type { DialogEditCellContextValue, DialogEditCellRequest } from './Dialog
 export { handleEditableCellClick, handleRowEditStop } from './handlers';
 
 export { EditHintPopper } from './EditHintPopper';
-export { useEditHint, TABLE_EDIT_HINT_MAX_SHOWN } from './useEditHint';
+export { useEditHint } from './useEditHint';
 export type { EditHintControls } from './useEditHint';
 export { useSpreadsheetCellEditing } from './useSpreadsheetCellEditing';
 export type { SpreadsheetCellEditing } from './useSpreadsheetCellEditing';

@@ -9,6 +9,7 @@ from rest_framework import serializers
 from rest_framework.exceptions import APIException
 
 from farm.common.serializer_fields import _resolve_active_project_from_serializer
+from farm.history.graphic_conflicts import GraphicConflict, GraphicMutationConflict
 from farm.models import Bed, Crop, Field, Location, PlantingPlan
 from farm.services.crop_inheritance import get_general_crop, lock_crop_project
 
@@ -39,9 +40,16 @@ class IndividualPlantPositionSerializer(serializers.Serializer):
         return attrs
 
 
-class PlacementConflict(APIException):
-    status_code = 409
+class PlacementConflict(GraphicMutationConflict):
     default_detail = {'code': 'individual_placement_changed'}
+
+
+def check_placement_version(plan, expected) -> None:
+    if expected != plan.updated_at:
+        conflict = GraphicConflict.from_updated_record(
+            'planting_plan', plan, expected,
+        ) if expected is not None and expected < plan.updated_at else None
+        raise PlacementConflict(conflict=conflict)
 
 
 class ParcelDimensionsConflict(APIException):
@@ -209,8 +217,8 @@ def _apply_placement_defaults(attrs, plan, crop, positions, placement_updated_at
         return
     placement_fields = {'individual_positions', 'estimated_canopy_diameter_m', 'individual_count'}
     updates_placement = placement_fields & attrs.keys()
-    if updates_placement and placement_updated_at != plan.updated_at:
-        raise PlacementConflict()
+    if updates_placement:
+        check_placement_version(plan, placement_updated_at)
 
 
 def _resolve_placement_mode(

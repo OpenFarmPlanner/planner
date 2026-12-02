@@ -222,10 +222,23 @@
       "start": "Mehrere auswählen"
     },
     "moveSelection": {
+      "layouts": {
+        "label": "Pflanzmuster verschieben",
+        "title_one": "{{count}} Pflanzmuster verschieben",
+        "title_other": "{{count}} Pflanzmuster verschieben",
+        "hint": "Weitere Pflanzmuster im selben Beet antippen oder mit Umschalttaste anklicken. Gemeinsam ziehen oder mit den Pfeiltasten verschieben (10 cm, mit Umschalttaste 1 m).",
+        "sameBed": "Wähle nur Pflanzmuster im selben Beet aus.",
+        "outside": "Die Auswahl muss im Beet bleiben.",
+        "changed": "Die Pflanzmuster oder ihr Beet wurden geändert. Prüfe die aktuellen Positionen und versuche es erneut.",
+        "overlap": "Am Ziel steht zur selben Zeit eine andere Kultur."
+      },
       "label": "Beete verschieben",
       "title_one": "{{count}} Beet verschieben",
       "title_other": "{{count}} Beete verschieben",
       "hint": "Weitere Flächen antippen oder mit Umschalt anklicken. Ziehen oder Pfeiltasten verschieben alle (10 cm, mit Umschalt 1 m).",
+      "chooseDestination": "Ziel wählen",
+      "destinationTitle": "Ziel für „{{name}}“",
+      "destinationHint": "Tippe oder klicke auf die neue Mitte dieser Fläche.",
       "saveError": "Die Positionen konnten nicht gespeichert werden.",
       "clear": "Auswahl aufheben",
       "overlap": "Die Position überschneidet sich mit einer benachbarten Anbaufläche.",
@@ -342,6 +355,32 @@
       "showGraphical": "grafik, grafisch, anbauflächen"
     }
   },
+  "graphicConflict": {
+    "subject": {
+      "planting_plan": "Der Anbauplan",
+      "crop_layout": "Das Pflanzmuster",
+      "area_layout": "Die Anordnung der Anbauflächen",
+      "location": "Der Standort",
+      "field": "Die Parzelle",
+      "bed": "Das Beet"
+    },
+    "self": "{{subject}} wurde über dein Benutzerkonto geändert, möglicherweise in einem anderen Fenster.",
+    "other": "{{subject}} wurde von {{name}} geändert.",
+    "otherAt": "{{subject}} wurde um {{time}} Uhr von {{name}} geändert.",
+    "unknown": "{{subject}} entspricht nicht mehr dem Stand, den du bearbeitet hast.",
+    "otherAccount": "einem anderen Benutzerkonto",
+    "recovery": {
+      "move": "Die Verschiebung wurde nicht gespeichert. Lade die aktuellen Daten und versuche es erneut.",
+      "remove": "Das Entfernen wurde nicht gespeichert. Lade die aktuellen Daten und versuche es erneut.",
+      "plantDraft": "Dein Entwurf bleibt geöffnet. Beim Neuladen gehen ungespeicherte Positionen, Pflanzenzahlen und Kronendurchmesser verloren.",
+      "layoutDraft": "Dein Entwurf bleibt geöffnet. Beim Neuladen gehen ungespeicherte Positionen, Maße, Abstände und die Reihenrichtung verloren.",
+      "measurements": "Prüfe den aktuellen Stand. Deine eingegebenen Maße bleiben erhalten.",
+      "resizeHandle": "Deine Maße bleiben erhalten. Beim Prüfen des aktuellen Stands wird die ungespeicherte Position zurückgesetzt."
+    },
+    "refresh": "Aktuelle Daten laden",
+    "discardDraft": "Neu laden und Entwurf verwerfen",
+    "reloadFailed": "Die aktuellen Daten konnten nicht geladen werden."
+  },
   "individualPlants": {
     "atLocation": "Einzelpflanzen am Standort",
     "pendingCount": "{{formatted}} noch nicht positioniert",
@@ -436,7 +475,8 @@
     "manualCoordinates": "Koordinaten manuell eingeben",
     "placeHint": "Klicke oder tippe in den markierten Bereich, um einen Stamm zu setzen.",
     "saveFailed": "Die Einzelpflanzen konnten nicht gespeichert werden.",
-    "changedElsewhere": "Der Anbauplan wurde zwischenzeitlich geändert. Beim Neuladen wird der Entwurf verworfen.",
+    "requestChanged": "Die Anfrage stimmt mit keinem bestätigten Vorgang überein. Prüfe den aktuellen Pflanzenbestand.",
+    "placementUnavailable": "Die ausgewählte Platzierung ist nicht mehr verfügbar. Prüfe den aktuellen Anbauplan.",
     "count_one": "{{formatted}} Einzelpflanze",
     "count_other": "{{formatted}} Einzelpflanzen",
     "addTitle": "Pflanzen hinzufügen",

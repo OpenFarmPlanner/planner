@@ -31,7 +31,7 @@ import { useTranslation } from '../i18n';
 import { buildDownloadFilename } from '../utils/downloadFilename';
 import { useNavigationBlocker } from '../hooks/useNavigationBlocker';
 import { enableDevOnboardingPreview } from '../projects/devOnboardingPreview';
-import { clearContextMenuHintDismissals } from '../components/data-grid';
+import { useAccountHints } from '../auth/accountHintsContext';
 import {
   mediumStackedFieldSx,
   wideSingleColumnFieldSx,
@@ -50,6 +50,7 @@ import { BackToProjectLink } from '../navigation/BackToProjectLink';
 
 export default function AccountSettingsPage() {
   const { user, requestAccountDeletion, refreshUser } = useAuth();
+  const hints = useAccountHints();
   const { blockInGuestDemo } = useGuestDemoGuard();
   const { t } = useTranslation('account');
   const navigate = useNavigate();
@@ -70,6 +71,7 @@ export default function AccountSettingsPage() {
   const emailSection = useSectionSubmit(t('security.emailConfirmationSent'), t('errors.generic'));
   const passwordSection = useSectionSubmit(t('security.passwordChanged'), t('errors.generic'));
   const dataExportSection = useSectionSubmit(t('dataExport.success'), t('errors.generic'));
+  const hintsSection = useSectionSubmit(t('hints.resetDone'), t('hints.saveFailed'));
 
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deletePassword, setDeletePassword] = useState('');
@@ -77,7 +79,6 @@ export default function AccountSettingsPage() {
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleteSubmitting, setDeleteSubmitting] = useState(false);
   const [activeEditor, setActiveEditor] = useState<'displayName' | 'publicDisplayName' | 'email' | 'password' | null>(null);
-  const [hintsResetDone, setHintsResetDone] = useState(false);
 
   // Accounts created through Google/Microsoft have no password to confirm
   // sensitive actions with; the backend accepts the authenticated session
@@ -220,9 +221,7 @@ export default function AccountSettingsPage() {
   };
 
   const handleResetHints = (): void => {
-    localStorage.removeItem('ofp.shortcutHintSeen');
-    clearContextMenuHintDismissals(user?.id);
-    setHintsResetDone(true);
+    if (hints && !blockInGuestDemo()) void hintsSection.submit(hints.reset);
   };
 
   const handleShowOnboardingPreview = (): void => {
@@ -251,6 +250,7 @@ export default function AccountSettingsPage() {
     { id: 'security', label: t('sections.security') },
     { id: 'api-access', label: t('sections.apiAccess') },
     { id: 'privacy', label: t('sections.privacy') },
+    { id: 'hints', label: t('hints.title') },
     ...(import.meta.env.DEV ? [{ id: 'developer', label: t('developer.title') }] : []),
     { id: 'delete-account', label: t('sections.deleteAccount'), tone: 'danger' },
   ];
@@ -512,17 +512,22 @@ export default function AccountSettingsPage() {
             </Stack>
           </SettingsSection>
 
+          <SettingsSection id="hints" title={t('hints.title')} description={t('hints.description')}>
+            <Stack spacing={2}>
+              <SectionAlerts error={hintsSection.error} />
+              <Box>
+                <Button variant="outlined" onClick={handleResetHints} disabled={!hints || hintsSection.submitting} sx={actionButtonSx}>
+                  {t('hints.resetAction')}
+                </Button>
+              </Box>
+            </Stack>
+          </SettingsSection>
+
           {import.meta.env.DEV ? (
-            <SettingsSection id="developer" title={t('developer.title')} description={t('developer.hintsDescription')}>
-              {hintsResetDone ? <Alert severity="success" sx={{ ...settingsFlatAlertSx, mb: 2 }}>{t('developer.hintsResetDone')}</Alert> : null}
-              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
-                <Button variant="outlined" onClick={handleResetHints} sx={actionButtonSx}>
-                  {t('developer.resetHintsAction')}
-                </Button>
-                <Button variant="outlined" onClick={handleShowOnboardingPreview} sx={actionButtonSx}>
-                  {t('developer.showOnboardingAction')}
-                </Button>
-              </Stack>
+            <SettingsSection id="developer" title={t('developer.title')}>
+              <Button variant="outlined" onClick={handleShowOnboardingPreview} sx={actionButtonSx}>
+                {t('developer.showOnboardingAction')}
+              </Button>
             </SettingsSection>
           ) : null}
 

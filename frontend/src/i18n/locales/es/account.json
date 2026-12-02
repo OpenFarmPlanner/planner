@@ -94,11 +94,15 @@
     "invalid": "El enlace de confirmación no es válido o ha caducado.",
     "success": "Se ha cambiado tu dirección de correo electrónico."
   },
+  "hints": {
+    "title": "Consejos",
+    "description": "Vuelve a mostrar los consejos sobre tablas, gráficos, tareas y atajos de teclado en todos tus dispositivos.",
+    "resetAction": "Volver a mostrar los consejos",
+    "resetDone": "Se han restablecido los consejos.",
+    "saveFailed": "No se han podido guardar tus consejos. Inténtalo de nuevo."
+  },
   "developer": {
     "title": "Desarrollo",
-    "hintsDescription": "Restablece las indicaciones locales de desarrollo o vuelve a mostrar la introducción del primer proyecto. No elimina proyectos ni datos de la cuenta.",
-    "hintsResetDone": "Indicaciones restablecidas.",
-    "resetHintsAction": "Restablecer indicaciones",
     "showOnboardingAction": "Volver a mostrar la introducción"
   },
   "language": {

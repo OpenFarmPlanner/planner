@@ -557,7 +557,7 @@
     "booleanNo": "Nein",
     "closeButton": "Schließen",
     "unknownUser": "Unbekannter Nutzer",
-    "meta": "Version vom {{timestamp}}",
+    "meta": "Version vom {{timestamp}} · Von {{actor}}",
     "emptyState": {
       "title": "Kein Versionsverlauf verfügbar.",
       "description": "Für diese Sorte existiert aktuell noch kein Versionsverlauf.",

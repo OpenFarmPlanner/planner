@@ -228,11 +228,25 @@
       "start": "Selecionar várias"
     },
     "moveSelection": {
+      "layouts": {
+        "label": "Mover disposições de plantação",
+        "title_one": "Mover {{count}} disposição de plantação",
+        "title_many": "Mover {{count}} disposições de plantação",
+        "title_other": "Mover {{count}} disposições de plantação",
+        "hint": "Toque noutras disposições do mesmo canteiro ou clique com Shift. Arraste-as ou use as setas para movê-las em conjunto (10 cm, com Shift 1 m).",
+        "sameBed": "Selecione disposições do mesmo canteiro.",
+        "outside": "Mantenha as disposições selecionadas dentro do respetivo canteiro.",
+        "changed": "As disposições ou o canteiro foram alterados. Verifique as posições atuais e tente novamente.",
+        "overlap": "Outra cultura ocupa parte do destino durante o mesmo período."
+      },
       "label": "Mover canteiros",
       "title_one": "Mover {{count}} canteiro",
       "title_many": "Mover {{count}} canteiros",
       "title_other": "Mover {{count}} canteiros",
       "hint": "Toque ou clique com Shift noutras áreas. Arraste ou use as setas para as mover todas (10 cm, com Shift 1 m).",
+      "chooseDestination": "Escolher destino",
+      "destinationTitle": "Destino de «{{name}}»",
+      "destinationHint": "Toque ou clique onde deve ficar o centro desta área.",
       "saveError": "Não foi possível guardar as posições.",
       "clear": "Limpar seleção",
       "overlap": "Esta posição sobrepõe-se a uma área de cultivo vizinha.",
@@ -350,6 +364,32 @@
       "showGraphical": "gráfico, vista gráfica, áreas de cultivo"
     }
   },
+  "graphicConflict": {
+    "subject": {
+      "planting_plan": "o plano de cultivo",
+      "crop_layout": "a disposição da cultura",
+      "area_layout": "a disposição das áreas de cultivo",
+      "location": "o local",
+      "field": "a parcela",
+      "bed": "o canteiro"
+    },
+    "self": "A tua conta alterou {{subject}}, possivelmente noutra janela.",
+    "other": "{{name}} guardou uma alteração que afeta {{subject}}.",
+    "otherAt": "{{name}} guardou às {{time}} uma alteração que afeta {{subject}}.",
+    "unknown": "A versão guardada para {{subject}} já não corresponde à que estavas a editar.",
+    "otherAccount": "Outra conta",
+    "recovery": {
+      "move": "A deslocação não foi guardada. Carrega os dados atuais e tenta novamente.",
+      "remove": "A remoção não foi guardada. Carrega os dados atuais e tenta novamente.",
+      "plantDraft": "O rascunho continua aberto. Ao recarregar, perdes as posições, quantidades de plantas e diâmetros da copa por guardar.",
+      "layoutDraft": "O rascunho continua aberto. Ao recarregar, perdes as posições, dimensões, espaçamentos e a orientação das linhas por guardar.",
+      "measurements": "Revê os valores atuais. As dimensões introduzidas são mantidas.",
+      "resizeHandle": "As tuas dimensões são mantidas. A revisão dos valores atuais repõe a posição por guardar."
+    },
+    "refresh": "Carregar dados atuais",
+    "discardDraft": "Recarregar e descartar rascunho",
+    "reloadFailed": "Não foi possível carregar os dados atuais."
+  },
   "individualPlants": {
     "atLocation": "Plantas individuais neste local",
     "pendingCount": "{{formatted}} ainda sem posição",
@@ -445,7 +485,8 @@
     "manualCoordinates": "Introduzir coordenadas manualmente",
     "placeHint": "Clique ou toque dentro da área destacada para colocar um caule.",
     "saveFailed": "Não foi possível guardar as plantas individuais.",
-    "changedElsewhere": "O plano foi alterado durante a edição. Ao recarregar, o rascunho será descartado.",
+    "requestChanged": "O pedido não corresponde a uma operação confirmada. Verifica as plantas registadas.",
+    "placementUnavailable": "A posição selecionada já não está disponível. Consulta o plano de cultivo atual.",
     "count_one": "{{formatted}} planta individual",
     "count_other": "{{formatted}} plantas individuais",
     "count_many": "{{formatted}} plantas individuais",

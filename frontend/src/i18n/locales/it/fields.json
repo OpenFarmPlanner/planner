@@ -228,11 +228,25 @@
       "start": "Selezionane diverse"
     },
     "moveSelection": {
+      "layouts": {
+        "label": "Sposta le disposizioni delle colture",
+        "title_one": "Sposta {{count}} disposizione della coltura",
+        "title_many": "Sposta {{count}} disposizioni delle colture",
+        "title_other": "Sposta {{count}} disposizioni delle colture",
+        "hint": "Tocca altre disposizioni della stessa aiuola o fai clic con Maiusc. Trascinale o usa le frecce per spostarle insieme (10 cm, con Maiusc 1 m).",
+        "sameBed": "Seleziona disposizioni della stessa aiuola.",
+        "outside": "Mantieni le disposizioni selezionate all’interno della loro aiuola.",
+        "changed": "Le disposizioni o la loro aiuola sono cambiate. Controlla le posizioni attuali e riprova.",
+        "overlap": "Un’altra coltura occupa parte della destinazione nello stesso periodo."
+      },
       "label": "Sposta aiuole",
       "title_one": "Sposta {{count}} aiuola",
       "title_many": "Sposta {{count}} aiuole",
       "title_other": "Sposta {{count}} aiuole",
       "hint": "Tocca o fai clic con Maiusc su altre superfici. Trascina o usa le frecce per spostarle tutte (10 cm, con Maiusc 1 m).",
+      "chooseDestination": "Scegli destinazione",
+      "destinationTitle": "Destinazione di «{{name}}»",
+      "destinationHint": "Tocca o fai clic dove vuoi posizionare il centro di questa superficie.",
       "saveError": "Impossibile salvare le posizioni.",
       "clear": "Deseleziona",
       "overlap": "Questa posizione si sovrappone a un’area di coltivazione adiacente.",
@@ -350,6 +364,32 @@
       "showGraphical": "grafica, grafico, superfici coltivate"
     }
   },
+  "graphicConflict": {
+    "subject": {
+      "planting_plan": "il piano di coltivazione",
+      "crop_layout": "la disposizione della coltura",
+      "area_layout": "la disposizione delle aree di coltivazione",
+      "location": "il sito",
+      "field": "la parcella",
+      "bed": "l’aiuola"
+    },
+    "self": "Il tuo account ha modificato {{subject}}, forse in un’altra finestra.",
+    "other": "Una modifica riguardante {{subject}} è stata salvata da {{name}}.",
+    "otherAt": "Una modifica riguardante {{subject}} è stata salvata da {{name}} alle {{time}}.",
+    "unknown": "La versione salvata per {{subject}} è diversa da quella che stavi modificando.",
+    "otherAccount": "un altro account",
+    "recovery": {
+      "move": "Lo spostamento non è stato salvato. Carica i dati attuali e riprova.",
+      "remove": "La rimozione non è stata salvata. Carica i dati attuali e riprova.",
+      "plantDraft": "La bozza resta aperta. Ricaricando perderai le posizioni, il numero di piante e i diametri della chioma non salvati.",
+      "layoutDraft": "La bozza resta aperta. Ricaricando perderai le posizioni, dimensioni, distanze e l’orientamento delle file non salvati.",
+      "measurements": "Controlla i valori attuali. Le dimensioni che hai inserito vengono conservate.",
+      "resizeHandle": "Le tue dimensioni vengono conservate. Controllando i valori attuali si ripristina la posizione non salvata."
+    },
+    "refresh": "Carica i dati attuali",
+    "discardDraft": "Ricarica e scarta la bozza",
+    "reloadFailed": "Impossibile caricare i dati attuali."
+  },
   "individualPlants": {
     "atLocation": "Piante singole in questa sede",
     "pendingCount": "{{formatted}} non ancora posizionate",
@@ -445,7 +485,8 @@
     "manualCoordinates": "Inserisci le coordinate manualmente",
     "placeHint": "Fai clic o tocca all’interno dell’area evidenziata per posizionare un fusto.",
     "saveFailed": "Impossibile salvare le piante singole.",
-    "changedElsewhere": "Il piano è cambiato durante la modifica. Ricaricando perderai la bozza.",
+    "requestChanged": "La richiesta non corrisponde a un’operazione confermata. Controlla le piante registrate.",
+    "placementUnavailable": "Il posizionamento selezionato non è più disponibile. Controlla il piano di coltivazione attuale.",
     "count_one": "{{formatted}} pianta singola",
     "count_other": "{{formatted}} piante singole",
     "count_many": "{{formatted}} piante singole",
