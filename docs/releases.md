@@ -169,5 +169,8 @@ The tag is `v<stable version>-hotfix.<sequence>`. The application version remain
 the stable version, because the hotfix contains the exact reviewed backport.
 The deploy marker identifies the actual commit and hotfix tag. The workflow keeps
 the GitHub latest stable release and existing main release automation separate.
-Choose a fresh sequence for a new plan. Deploy only from the published tag to the
-reviewed `hotfix-staging` profile as described in the ops runbook.
+Choose a fresh sequence for a new plan. Check out the published tag and deploy it
+with the configured staging profile. With the standard ops flow, keep the same
+commit live on `staging` until production finishes. If that host already runs a
+newer schema, save its database, application and web root, and use a separate
+PostgreSQL database for the hotfix. Reattach the saved staging state after promotion.
