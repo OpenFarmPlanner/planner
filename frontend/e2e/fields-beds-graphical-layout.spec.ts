@@ -718,9 +718,11 @@ test.describe('responsive canvas tools', () => {
     await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(false);
 
     await page.setViewportSize({ width: 800, height: 375 });
-    await activateCanvasTool(page, 'Vollbild öffnen', 'touch');
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    await trigger.press('Enter');
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    await toolbar.getByRole('button', { name: 'Vollbild öffnen', exact: true }).tap();
     await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
-    await trigger.tap();
     await expect(directRotation).toBeVisible();
     expect(await toolbar.evaluate(element => document.fullscreenElement?.contains(element))).toBe(true);
     await expect(individualPlants).toHaveCount(0);
