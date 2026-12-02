@@ -1037,7 +1037,9 @@ def suggest_change_season(project: Project, preview: GeometryPreview) -> None:
         ) if request.action == ACTION_PHYSICAL_CHANGE else ()
     )
     if preview.conflicts and all(conflict['code'] in suggestible for conflict in preview.conflicts):
-        preview.suggested_season = _first_safe_later_season(project, request, preview.effective_from)
+        preview.suggested_season = _first_safe_later_season(
+            project, request, preview.effective_from,
+        )
 
 
 def preview_geometry_change(
@@ -1047,9 +1049,16 @@ def preview_geometry_change(
     try:
         preview = _build_preview(project, request, lock=False)
     except GeometryChangeConflict as error:
-        if request.action == ACTION_PHYSICAL_CHANGE and request.season is not None and error.code in {
-            'geometry_not_recorded_at_date', 'geometry_area_retired', 'geometry_version_exists_on_date',
-        }:
+        chronology_blocked = error.code in {
+            'geometry_not_recorded_at_date',
+            'geometry_area_retired',
+            'geometry_version_exists_on_date',
+        }
+        if (
+            request.action == ACTION_PHYSICAL_CHANGE
+            and request.season is not None
+            and chronology_blocked
+        ):
             season = _first_safe_later_season(project, request, request.season.start_date)
             if season is not None:
                 error.context['suggested_season'] = _season_summary(season)

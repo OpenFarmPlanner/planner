@@ -350,8 +350,10 @@ class SeasonalPhysicalChangeTest(GeometryChangeTestCase):
         self.assertEqual(response.data['version_id'], before['version_id'])
         self.bed.refresh_from_db()
         self.assertEqual(self.bed.width_m, 1)
-        preview = self.preview(action='correction', season=None, version_id=response.data['version_id'],
-                               revision=response.data['revision'], width_m=1.5)
+        preview = self.preview(
+            action='correction', season=None, version_id=response.data['version_id'],
+            revision=response.data['revision'], width_m=1.5,
+        )
         self.assertTrue(preview.data['can_confirm'], preview.data)
         self.assertEqual(self.confirm(preview).status_code, 200)
         self.assertEqual(Version.objects.get(bed=self.bed).width_m, 1.5)

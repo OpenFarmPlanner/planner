@@ -195,6 +195,36 @@ test('explicit Graphic correction previews consequences and preserves a stale dr
   expect(await apiRequest(page, 'GET', `/beds/${bed.id}/`)).toMatchObject({ length_m: 11, width_m: 1.5 });
 });
 
+test('corrects a partial parcel measurement without filling in the missing side', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphic-correct-partial-measurement', { loginAsAdmin: true });
+  const site = await apiRequest<{ id: number }>(page, 'POST', '/locations/', {
+    name: LOCATION, length_m: 25, width_m: 10,
+  });
+  const parcel = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    name: 'Teilweise vermessen', location: site.id, length_m: 9,
+  });
+  await openGraphic(page, site.id);
+  await page.locator(`[data-graphical-object-target="field:${parcel.id}"]`).press('Shift+F10');
+  await page.getByRole('menuitem', { name: 'Falsche Maße berichtigen' }).click();
+  const panel = page.getByRole('region', { name: 'Falsche Maße berichtigen' });
+  await panel.getByRole('textbox', { name: 'Länge (m)' }).fill('10');
+  const width = panel.getByRole('textbox', { name: 'Breite (m)' });
+  const save = panel.getByRole('button', { name: 'Speichern', exact: true });
+  await expect(width).toHaveValue('');
+  await width.fill('ungültig');
+  await expect(save).toBeDisabled();
+  await width.clear();
+  await expect(save).toBeEnabled();
+  await save.click();
+  const correction = page.getByRole('dialog', { name: 'Falsche Maße berichtigen' });
+  await correction.getByRole('button', { name: 'Maße speichern' }).click();
+  await expect(correction).toHaveCount(0);
+  expect(await apiRequest(page, 'GET', `/fields/${parcel.id}/`)).toMatchObject({
+    length_m: 10, width_m: null, area_sqm: null, geometry: { measurement_basis: 'unknown' },
+  });
+});
+
 test('undoes and redoes typed measurements as one step each (#1780)', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, 'graphic-dimensions-undo', { loginAsAdmin: true });

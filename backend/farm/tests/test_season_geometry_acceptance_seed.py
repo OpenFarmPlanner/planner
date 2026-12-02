@@ -42,7 +42,8 @@ class SeasonGeometryAcceptanceSeedTests(TestCase):
         self.assertEqual(HarvestAllocation.objects.filter(project=project).count(), 1)
         parcel = Field.objects.get(project=project, name='Wurzelgemüse')
         self.assertEqual((parcel.length_m, parcel.width_m), (45, 6))
-        self.assertEqual(PlantingPlan.objects.filter(project=project, bed__field=parcel, area_usage_sqm=8).count(), 4)
+        plans = PlantingPlan.objects.filter(project=project, bed__field=parcel, area_usage_sqm=8)
+        self.assertEqual(plans.count(), 4)
         late.name = 'Edited locally'
         late.save()
         self.seed(apply=True)

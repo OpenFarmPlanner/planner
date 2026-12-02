@@ -51,6 +51,11 @@ export interface DimensionEdit {
   history?: DraftHistory<DimensionSnapshot>;
 }
 
+export function allowsPartialCorrection(edit: DimensionEdit): boolean {
+  return Boolean(edit.correction && edit.declaredArea === undefined
+    && (edit.original.lengthM === null || edit.original.widthM === null));
+}
+
 export function dimensionEditBasis(area: Pick<Location, 'geometry' | 'updated_at' | 'length_m' | 'width_m'>) {
   const { geometry, updated_at } = area;
   return {

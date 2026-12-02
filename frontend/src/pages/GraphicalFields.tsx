@@ -35,7 +35,7 @@ import { useCommittedGraphicUndo } from "./useCommittedGraphicUndo";
 import { GraphicalPlanCreateDialog } from "./GraphicalPlanCreateDialog";
 import {
   DRAFT_AREA_ID, unsavedBedPositions, unsavedFieldPositions, withBedDraft, withEditedDimensions, withFieldDraft,
-  dimensionEditBasis, dimensionEditChanged, dimensionSnapshot, recordDimensionStep, reviewDimensionEdit,
+  allowsPartialCorrection, dimensionEditBasis, dimensionEditChanged, dimensionSnapshot, recordDimensionStep, reviewDimensionEdit,
   revertedDimensionEdit, stepDimensionEdit,
   type AreaDraft, type DimensionEdit, type DimensionSnapshot,
 } from "./graphicalAreaDraft";
@@ -2066,7 +2066,10 @@ export default function GraphicalFields({
     if (!edit || dimensionSaving || dimensionStale) return;
     const declaredArea = normalizeAreaValue(parseAreaValue(edit.declaredArea));
     const { lengthM, widthM } = edit;
-    if (edit.declaredArea === undefined ? !lengthM || !widthM : !declaredArea || declaredArea <= 0) return;
+    const valid = edit.declaredArea !== undefined
+      ? (declaredArea ?? 0) > 0
+      : allowsPartialCorrection(edit) ? Boolean(lengthM || widthM) : Boolean(lengthM && widthM);
+    if (!valid) return;
     if (lockWritePending.current || isPositionLocked(graphicalObjectKey(edit.kind, edit.id))) return;
     if (!edit.expectedGeometry || (edit.position && !edit.sceneRevision)) {
       setDimensionStale(true);
@@ -2075,13 +2078,13 @@ export default function GraphicalFields({
       return;
     }
     // The area takes the List's one decimal; the server refuses more.
-    const area = declaredArea ?? normalizeAreaValue((lengthM ?? 0) * (widthM ?? 0));
+    const area = declaredArea ?? (lengthM && widthM ? normalizeAreaValue(lengthM * widthM) : undefined);
     setDimensionSaving(true);
     setDimensionError(null);
     try {
       // A resize with the handles saves the moved position in the same request (#1636).
       const { data } = await growingAreaGeometryAPI.updateFromGraphic(edit.kind, edit.id, {
-        ...(edit.declaredArea === undefined && lengthM && widthM ? { length_m: lengthM, width_m: widthM } : {}),
+        ...(edit.declaredArea === undefined ? { length_m: lengthM, width_m: widthM } : {}),
         expected_geometry: { ...edit.expectedGeometry, ...(edit.position && { scene_revision: edit.sceneRevision }) },
         ...(edit.kind === 'location' ? { location_boundary: edit.position ?? undefined } : {
           area_sqm: area,
@@ -4048,8 +4051,9 @@ export default function GraphicalFields({
                   )}
                   {dimensionEdit?.locationId === locationId && (
                     <GraphicalDimensionToolbar ref={contextToolbarRef}
-                      key={`dimensions-${dimensionEdit.kind}-${dimensionEdit.id}`}
-                      name={dimensionEdit.name} correction={dimensionEdit.correction} values={dimensionEdit} notice={reviewedMeasurements ?? dimensionNotice}
+                      key={`dimensions-${dimensionEdit.kind}-${dimensionEdit.id}-${dimensionEdit.correction ? 'correction' : 'regular'}`}
+                      name={dimensionEdit.name} correction={dimensionEdit.correction} values={dimensionEdit}
+                      allowPartial={allowsPartialCorrection(dimensionEdit)} notice={reviewedMeasurements ?? dimensionNotice}
                       locked={resizeLocked}
                       saving={dimensionSaving || moveSaving} error={dimensionError} unchanged={!dimensionEditChanged(dimensionEdit)}
                       reviewCurrent={dimensionStale ? () => { void loadCurrentDimensions(); } : undefined}

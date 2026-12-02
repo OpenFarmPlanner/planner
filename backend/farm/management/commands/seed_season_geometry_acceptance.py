@@ -142,7 +142,8 @@ class Command(LocalFixtureCommand):
             )
             for index in range(1, 5):
                 bed = Bed.objects.create(
-                    project=project, field=root_vegetables, name=f'Planbeet {index}', length_m=10, width_m=1,
+                    project=project, field=root_vegetables, name=f'Planbeet {index}',
+                    length_m=10, width_m=1,
                 )
                 PlantingPlan.objects.create(
                     project=project, bed=bed, crop=lettuce, season=seasons[year + 1],

@@ -224,13 +224,19 @@ def guard_geometry_update(
         and target.origin == GrowingAreaGeometryVersion.ORIGIN_NEW_AREA
         and target.effective_from == season.start_date
     )
-    direct_edit = season is None or target is None or new_setup
-    if not is_correction and direct_edit and not area_is_used(request.active_project, kind, instance.pk):
+    direct_edit = not is_correction and (season is None or target is None or new_setup)
+    if direct_edit and not area_is_used(request.active_project, kind, instance.pk):
         if target is None or mirrored is None or target.pk == mirrored.pk:
             return  # the save corrects the mirrored version
         correct_version(target, proposed)
         _strip(kind, validated_data)
         return
+    physical_change = (
+        not is_correction and season is not None and proposed.parent_id == base.parent_id
+    )
+    carry_graphic_resize = match and (
+        not is_correction or graphic_position_edit or placement is not None
+    )
     raise GeometryPreviewRequired({
         'code': 'geometry_preview_required',
         'detail': 'Changing these measurements needs a preview.',
@@ -243,10 +249,7 @@ def guard_geometry_update(
         'season': season.pk if season else None,
         'season_start': season.start_date if season else None,
         'season_label': season.label if season else None,
-        'measurement_action': (
-            ACTION_CORRECTION if is_correction or season is None or proposed.parent_id != base.parent_id
-            else ACTION_PHYSICAL_CHANGE
-        ),
+        'measurement_action': ACTION_PHYSICAL_CHANGE if physical_change else ACTION_CORRECTION,
         'physical_change_available': (
             proposed.parent_id == base.parent_id and can_change_from_season(versions, season)
         ),
@@ -255,7 +258,7 @@ def guard_geometry_update(
         **({'graphic_position_edit': True} if graphic_position_edit else {}),
         **({'graphic_resize': {'expected_geometry': match, 'placement': placement,
                              'view_season': season.pk if season else None}}
-           if match and (not is_correction or graphic_position_edit or placement is not None) else {}),
+           if carry_graphic_resize else {}),
     })
 
 
