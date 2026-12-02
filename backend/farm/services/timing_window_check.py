@@ -12,8 +12,8 @@ windows of the matching kind; without them there is no hint:
   planting date minus the effective propagation duration;
 - transplanting bought-in plants: the planting date against the Pflanzung windows.
 
-There are no harvest windows: the harvest follows from the planting date and
-the growth duration.
+General harvest periods are shown on the crop. Plan dates follow the plan's
+explicit dates or its planting date and durations.
 
 Each date is resolved in its own year (see ``farm/services/timing_windows.py``).
 Details: ``docs/timing-windows.md``.

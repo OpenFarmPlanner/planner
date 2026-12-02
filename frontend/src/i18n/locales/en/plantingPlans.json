@@ -595,6 +595,15 @@
     "saveFailed": "The harvest window could not be saved.",
     "unsaved": "You have unsaved changes to the harvest window."
   },
+  "plannedHarvest": {
+    "title": "Planned harvest dates",
+    "edit": "Edit harvest dates",
+    "automatic": "Blank fields use the crop durations to calculate dates.",
+    "invalidStart": "Harvest cannot start before the planting date.",
+    "invalidEnd": "Enter a harvest start on or before the harvest end.",
+    "saveFailed": "Could not save the planned harvest dates.",
+    "unsaved": "You have unsaved planned harvest dates."
+  },
   "perennial": {
     "title": "Perennial planting",
     "productiveLifespan": "Productive lifespan",

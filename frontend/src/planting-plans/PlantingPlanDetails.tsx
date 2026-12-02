@@ -36,6 +36,7 @@ import { formatSeasonDate, formatSeasonPeriod, initialSeasonRecordDate, resolveS
 import { formatLocalizedNumber } from '../utils/numberLocalization';
 import { PlantingPlanExecutionDates } from './PlantingPlanExecutionDates';
 import { PerennialPlanDates } from './PerennialPlanDates';
+import { PlannedHarvestDates } from './PlannedHarvestDates';
 import { PerennialHarvestWindows } from './PerennialHarvestWindows';
 import { CropLosses } from './CropLosses';
 import { PreviousSeasonReference } from './PreviousSeasonReference';
@@ -76,6 +77,7 @@ export function PlantingPlanDetails({ planId, onBack, onChanged, onExpand }: Pla
   const [plantingDatesDirty, setPlantingDatesDirty] = useState(false);
   const [dirtyHarvestYears, setDirtyHarvestYears] = useState<Set<number | null>>(new Set());
   const [clearingDateDirty, setClearingDateDirty] = useState(false);
+  const [plannedHarvestDirty, setPlannedHarvestDirty] = useState(false);
   const [rowsDirty, setRowsDirty] = useState(false);
   const [harvestSelection, setHarvestSelection] = useState<HarvestWindowSelection>({
     seasonId: activeSeasonId, dirty: false,
@@ -95,10 +97,10 @@ export function PlantingPlanDetails({ planId, onBack, onChanged, onExpand }: Pla
   const hasUnsavedNotes = editorOpen && draft !== (loadedPlan?.notes ?? '');
 
   const datesDirty = plantingDatesDirty || dirtyHarvestYears.size > 0;
-  useNavigationBlocker(hasUnsavedNotes || datesDirty || clearingDateDirty || harvestWindowDirty || rowsDirty, hasUnsavedNotes
+  useNavigationBlocker(hasUnsavedNotes || datesDirty || clearingDateDirty || plannedHarvestDirty || harvestWindowDirty || rowsDirty, hasUnsavedNotes
     ? t('common:notesDrawer.unsavedDialog.message')
     : t(harvestWindowDirty ? 'harvestWindows.unsaved' : clearingDateDirty ? 'perennial.unsaved'
-      : rowsDirty ? 'rows.unsaved' : 'actualDates.unsaved'));
+      : plannedHarvestDirty ? 'plannedHarvest.unsaved' : rowsDirty ? 'rows.unsaved' : 'actualDates.unsaved'));
 
   useEffect(() => {
     titleRef.current?.focus({ preventScroll: true });
@@ -401,7 +403,7 @@ export function PlantingPlanDetails({ planId, onBack, onChanged, onExpand }: Pla
                   <TextField id={recordSeasonControlId} select size="small" label={t('details.recordSeason')}
                     value={recordSeasonId} slotProps={{ select: { native: true } }}
                     helperText={recordSeason && formatSeasonPeriod(recordSeason.start_date, recordSeason.end_date, locale)}
-                    disabled={datesDirty || harvestWindowDirty}
+                    disabled={datesDirty || harvestWindowDirty || plannedHarvestDirty}
                     onChange={event => { setRecordLoadError(undefined); setSelectedRecordSeasonId(Number(event.target.value)); }}
                     sx={{ alignSelf: 'flex-start', maxWidth: '100%' }}>
                     {recordSeasonOptions.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
@@ -433,7 +435,21 @@ export function PlantingPlanDetails({ planId, onBack, onChanged, onExpand }: Pla
                           ? { ...current, plan: { ...current.plan, ...dates } } : current);
                         setAttempt(value => value + 1);
                         onChanged();
-                      }} />;
+                      }}>
+                      {index === 0 && harvestDatesEditable && loadedPlan.crop && loadedPlan.planting_date
+                        && loadedPlan.crop_life_cycle !== 'perennial' ? (
+                          <PlannedHarvestDates plan={loadedPlan} onDirtyChange={setPlannedHarvestDirty} onSaved={updated => {
+                            setResult(current => current && 'plan' in current
+                              ? { ...current, plan: { ...current.plan, harvest_date: updated.harvest_date,
+                                harvest_end_date: updated.harvest_end_date,
+                                harvest_date_is_explicit: updated.harvest_date_is_explicit,
+                                harvest_end_date_is_explicit: updated.harvest_end_date_is_explicit,
+                                occupancy_end_date: updated.occupancy_end_date } } : current);
+                            setAttempt(value => value + 1);
+                            onChanged();
+                          }} />
+                        ) : null}
+                    </PlantingPlanExecutionDates>;
                   })}
                   <DetailSection title={t('harvests:title')}>
                     <HarvestRecords key={recordScope} scope={recordScope} planId={loadedPlan.id} recordSeasonId={recordSeasonId}

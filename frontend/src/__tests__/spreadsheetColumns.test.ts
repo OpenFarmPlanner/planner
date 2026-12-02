@@ -150,8 +150,10 @@ describe('seed-catalogue column names', () => {
     expect(buildHeaderToKeyMap().get(normalizeHeaderForLookup(header))).toBe(key);
   });
 
-  it('has no harvest window column', () => {
-    expect(CROP_COLUMNS.map((column) => column.key)).not.toContain('harvest_windows');
+  it('reads the new harvest window column separately from the legacy duration alias', () => {
+    const map = buildHeaderToKeyMap(i18n.getFixedT('de', 'crops'));
+    expect(map.get(normalizeHeaderForLookup('Erntefenster'))).toBe('harvest_windows');
+    expect(map.get(normalizeHeaderForLookup('Erntezeitraum'))).toBe('harvest_duration_days');
   });
 });
 
@@ -176,7 +178,7 @@ describe('localized canonical spreadsheet headers', () => {
       expect(header(`seed_rate_${suffix}_unit`)).toBe(`${context}: ${t('form.seedUnitLabel')}`);
       expect(header(`sowing_calculation_safety_percent_${suffix}`)).toBe(`${context}: ${t('form.sowingCalculationSafetyPercentLabel')}`);
     }
-    for (const kind of ['pre_cultivation', 'direct_sowing', 'planting']) {
+    for (const kind of ['pre_cultivation', 'direct_sowing', 'planting', 'harvest']) {
       expect(header(`${kind}_windows`)).toBe(t(`timingWindows.kinds.${kind}`));
     }
   });

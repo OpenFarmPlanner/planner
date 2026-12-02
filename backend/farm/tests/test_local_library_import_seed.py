@@ -502,6 +502,34 @@ class LocalLibraryImportSeedTests(TestCase):
         self.assertEqual(plan.crop.notes, 'Preserve my edit')
         self.assertEqual(Project.objects.count(), len(self.project_ids_before) + 1)
 
+    def test_annual_harvest_fixture_previews_and_preserves_manual_edits(self):
+        command = 'seed_annual_harvest_window_acceptance'
+        arguments = {key: value for key, value in self.arguments.items() if key != 'public_crop_id'}
+        arguments['species_id'] = self.species.pk
+        projects = Project.objects.filter(
+            slug=f'ofp-local-annual-harvest-window-{self.user.pk}-{self.species.pk}',
+        )
+        call_command(command, **arguments)
+        with self.assertRaisesMessage(CommandError, 'does not match'):
+            call_command(command, apply=True, **{**arguments, 'database_name': 'wrong-target'})
+        self.assertFalse(projects.exists())
+        call_command(command, apply=True, **arguments)
+        project = projects.get()
+        self.assertTrue(project.memberships.filter(user=self.user, role='admin').exists())
+        general, variety, calculated, perennial = project.crops.order_by('pk')
+        self.assertEqual(general.timing_windows.get(kind='harvest').start_month, 7)
+        self.assertEqual(variety.crop_species_id, general.crop_species_id)
+        self.assertFalse(variety.timing_windows.exists())
+        self.assertEqual(calculated.growth_duration_days, 60)
+        self.assertEqual(perennial.annual_harvest_window, '06-20/08-10')
+        plan = PlantingPlan.objects.get(project=project, crop=variety)
+        self.assertEqual(plan.planned_harvest_dates(), (None, None))
+
+        general.timing_windows.filter(kind='harvest').delete()
+        call_command(command, apply=True, **arguments)
+        self.assertFalse(general.timing_windows.filter(kind='harvest').exists())
+        self.assertEqual(project.crops.count(), 4)
+
     def test_timing_windows_fixture_previews_and_preserves_manual_edits(self):
         command = 'seed_timing_windows_acceptance'
         arguments = {key: value for key, value in self.arguments.items() if key != 'public_crop_id'}

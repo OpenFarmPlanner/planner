@@ -33,6 +33,7 @@ from farm.models.crops import (
     set_crop_field_value,
 )
 from farm.services.timing_windows import (
+    KIND_HARVEST,
     TIMING_WINDOW_KINDS,
     TimingWindow,
     TimingWindowIndex,
@@ -880,6 +881,9 @@ def resolve_effective_timing_windows(
     inherited = windows_by_kind(windows_index.get(general_crop.pk, ())) if general_crop else {}
     effective: list[tuple[TimingWindow, bool]] = []
     for kind in TIMING_WINDOW_KINDS:
+        if kind == KIND_HARVEST and (kind in own or kind in inherited):
+            if resolve_crop_field(crop, 'life_cycle', index) == 'perennial':
+                continue
         if own.get(kind):
             effective.extend((window, False) for window in own[kind])
         elif kind in INHERITABLE_TIMING_WINDOW_KINDS and inherited.get(kind):

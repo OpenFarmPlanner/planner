@@ -595,6 +595,15 @@
     "saveFailed": "De oogstperiode kon niet worden opgeslagen.",
     "unsaved": "Je hebt niet-opgeslagen wijzigingen aan de oogstperiode."
   },
+  "plannedHarvest": {
+    "title": "Geplande oogstdatums",
+    "edit": "Oogstdatums bewerken",
+    "automatic": "Lege velden worden berekend met de teeltduur.",
+    "invalidStart": "De oogst mag niet vóór de plantdatum beginnen.",
+    "invalidEnd": "Voer een oogststart op of vóór het oogsteinde in.",
+    "saveFailed": "De geplande oogstdatums konden niet worden opgeslagen.",
+    "unsaved": "Je hebt niet-opgeslagen oogstdatums."
+  },
   "perennial": {
     "title": "Meerjarige teelt",
     "productiveLifespan": "Productieve levensduur",

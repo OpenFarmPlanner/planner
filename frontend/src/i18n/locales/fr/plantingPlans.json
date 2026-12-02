@@ -610,6 +610,15 @@
     "saveFailed": "Impossible d’enregistrer la période de récolte.",
     "unsaved": "Vous avez des modifications non enregistrées à la période de récolte."
   },
+  "plannedHarvest": {
+    "title": "Dates de récolte prévues",
+    "edit": "Modifier les dates de récolte",
+    "automatic": "Les champs vides sont calculés à partir des durées de la culture.",
+    "invalidStart": "La récolte ne peut pas commencer avant la date de plantation.",
+    "invalidEnd": "Indiquez un début de récolte au plus tard à la date de fin.",
+    "saveFailed": "Impossible d’enregistrer les dates de récolte prévues.",
+    "unsaved": "Des dates de récolte n’ont pas été enregistrées."
+  },
   "perennial": {
     "title": "Culture vivace",
     "productiveLifespan": "Durée productive",

@@ -18,6 +18,7 @@ export const TIMING_WINDOW_KINDS: readonly TimingWindowKind[] = [
   'pre_cultivation',
   'direct_sowing',
   'planting',
+  'harvest',
 ];
 
 export const TIMING_WINDOW_DECADES: readonly TimingWindowDecade[] = ['early', 'mid', 'late'];
@@ -203,8 +204,7 @@ const positiveDays = (value: number | null | undefined): number | null => (
 
 /**
  * The calculated harvest of the detail view's "Ernte (berechnet)" lane, from
- * the effective windows and durations (there are no harvest windows: the
- * harvest follows from planting and growth duration). Per window: start +
+ * the effective sowing and transplanting windows and durations. Per window: start +
  * growth duration to end + growth duration + harvest duration, for Direktsaat
  * and Pflanzung windows; Anzucht windows count, plus the propagation duration,
  * only when the crop has no Pflanzung windows. Without a growth duration there

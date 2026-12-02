@@ -607,13 +607,13 @@ export function CropForm({
       setIsValid(true);
       return true;
     }
-    const result = validateCrop(draft, t, mode, requireVariety, seedRateUnitConstraints);
+    const lifeCycle = draft.life_cycle || inheritedLifeCycle;
+    const result = validateCrop({ ...draft, life_cycle: lifeCycle }, t, mode, requireVariety, seedRateUnitConstraints);
     const canopy = draft.estimated_canopy_diameter_m;
     if (canopy != null && !(Number(canopy) >= 0.01 && Number(canopy) <= 99999.99)) {
       result.errors.estimated_canopy_diameter_m = t('fields:individualPlants.canopyInvalid');
       result.isValid = false;
     }
-    const lifeCycle = draft.life_cycle || inheritedLifeCycle;
     const standingTime = draft.standing_time_years ?? inheritedStandingTime;
     const previousCycle = crop?.effective_values?.life_cycle ?? crop?.life_cycle;
     const previousStandingTime = crop?.effective_values?.standing_time_years ?? crop?.standing_time_years;
@@ -1190,10 +1190,17 @@ export function CropForm({
       // Per kind, the same for timing windows: a kind still equal to the
       // inherited (or prefilled) windows stays inherited.
       const timingWindowBaseline = isEdit ? buildInheritedTimingWindows(crop) : initialDraft?.timing_windows ?? [];
+      const windows = formData.timing_windows ?? [];
+      // When the annual editor is hidden, keep the already stored references
+      // so a later life-cycle change can bring them back.
+      const windowsToSave = isPerennial
+        ? [...windows.filter(window => window.kind !== 'harvest'),
+          ...(crop?.timing_windows ?? []).filter(window => window.kind === 'harvest')]
+        : windows;
       const dataToSave = isProjectForm
         ? {
           ...strippedData,
-          timing_windows: stripTimingWindowsMatchingBaseline(formData.timing_windows ?? [], timingWindowBaseline),
+          timing_windows: stripTimingWindowsMatchingBaseline(windowsToSave, timingWindowBaseline),
         }
         : strippedData;
       if (showSupplierDataSection) {
@@ -1601,6 +1608,7 @@ export function CropForm({
                 errors={errors}
                 onChange={(windows) => handleChange('timing_windows', windows)}
                 t={t}
+                isPerennial={isPerennial}
                 getKindHighlightSx={getTimingWindowKindHighlightSx}
               />
             ) : null}

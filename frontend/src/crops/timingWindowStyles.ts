@@ -10,6 +10,7 @@ export const TIMING_WINDOW_LANE_COLORS: Record<TimingWindowKind, string> = {
   pre_cultivation: 'info.main',
   direct_sowing: 'primary.main',
   planting: 'warning.main',
+  harvest: 'success.main',
 };
 
 /**

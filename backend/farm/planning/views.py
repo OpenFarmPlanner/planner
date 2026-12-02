@@ -683,7 +683,10 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
 
     @transaction.atomic
     def update(self, request, *args, **kwargs):
-        placement_fields = {'individual_positions', 'bed', 'crop', *LAYOUT_FIELDS}
+        placement_fields = {
+            'individual_positions', 'bed', 'crop', *LAYOUT_FIELDS,
+            'planned_harvest_start_date', 'planned_harvest_end_date',
+        }
         if isinstance(request.data, dict) and request.data.keys() & placement_fields:
             lock_crop_layout_project(request.active_project.pk)
         # Serialize ordinary edits with amendments to the same plan's forecast.
