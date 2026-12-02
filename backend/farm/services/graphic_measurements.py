@@ -7,8 +7,16 @@ from django.utils.dateparse import parse_datetime
 
 from farm.history.actors import confirmed_geometry_revision_id
 from farm.history.graphic_conflicts import GraphicConflict, GraphicMutationConflict
-from farm.history.records import _entity_type_for
-from farm.models import Bed, Field, GrowingAreaGeometryVersion, Location
+from farm.history.records import _entity_type_for, _serialize_instance, record_entity_revision
+from farm.models import (
+    Bed,
+    BedLayout,
+    EntityRevision,
+    Field,
+    FieldLayout,
+    GrowingAreaGeometryVersion,
+    Location,
+)
 from farm.services.bed_layouts import place_area_layout, save_location_boundary
 from farm.services.graphic_area_moves import graphic_scene_conflict, load_graphic_area_scene
 from farm.services.growing_area_geometry import geometry_timeline_revision
@@ -75,3 +83,42 @@ def apply_measurement_placement(
         if isinstance(area, Bed):
             position['runs_across_parcel'] = placement['runs_across_parcel']
         place_area_layout(area, position, user_name=actor_label)
+
+
+def measurement_location(area: Bed | Field | Location) -> Location:
+    if isinstance(area, Bed):
+        return area.field.location
+    return area.location if isinstance(area, Field) else area
+
+
+def _measurement_layout(area: Bed | Field) -> BedLayout | FieldLayout | None:
+    if isinstance(area, Bed):
+        return BedLayout.objects.filter(bed=area).first()
+    return FieldLayout.objects.filter(field=area).first()
+
+
+def measurement_placement(area: Bed | Field | Location) -> dict[str, Any] | None:
+    if isinstance(area, Location):
+        return (None if area.boundary_x is None or area.boundary_y is None
+                else {'x': area.boundary_x, 'y': area.boundary_y})
+    layout = _measurement_layout(area)
+    if layout is None:
+        return None
+    return {'x': layout.x, 'y': layout.y, **(
+        {'runs_across_parcel': layout.runs_across_parcel} if isinstance(layout, BedLayout) else {}
+    )}
+
+
+def restore_measurement_placement(area, placement, *, actor_label):
+    if placement is not None:
+        apply_measurement_placement(area, placement, actor_label=actor_label)
+    elif isinstance(area, Location):
+        save_location_boundary(area, None, user_name=actor_label)
+    elif (layout := _measurement_layout(area)) is not None:
+        record_entity_revision(
+            project=area.project, entity_type=_entity_type_for(layout), object_id=layout.pk,
+            action=EntityRevision.ACTION_DELETED, display_name=str(layout),
+            snapshot={**_serialize_instance(layout), '_project_version_internal': True},
+            user_name=actor_label,
+        )
+        layout.delete()

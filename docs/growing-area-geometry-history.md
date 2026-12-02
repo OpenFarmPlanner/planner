@@ -104,7 +104,7 @@ where a position is still missing. [#1636](https://github.com/OpenFarmPlanner/pl
 | Remove from season | areas with protected records | Shared removal preview/confirm. |
 | Delete immediately | unused areas without protected records | Ordinary delete removes the setup record. |
 | Remove in Graphic | one or several of one kind | `/api/growing-area-removal/` checks the whole set and writes one batch. Unused areas can be deleted together with their subtree. Protected areas are removed from the season. A blocked set can name a common `suggested_season`. |
-| Undo | geometry change, retirement or removal | Checked inverse from version history, once per operation; a removal restores deleted rows with their IDs, layouts and dated geometry. |
+| Undo | geometry change, retirement or removal | Checked inverse from version history, once per operation. A removal restores deleted rows with their IDs, layouts and dated geometry. Graphic resizes also restore their layout origin and return a checked redo receipt. |
 
 **Remaining blockers.** These stay unavailable:
 
@@ -235,7 +235,8 @@ DJANGO_ENV=development OFP_LOCAL_TEST_DATA=1 uv run python manage.py \
 
 In **Saisonflächen testen**, select the season containing the November
 observation. Use **Spät erfasstes Beet** in List and Graphic to test a change
-from the season start. The normal Save completes directly. Undo and repeat with **Entfernen**. Reload and verify
+from the season start. Save in List, or release a resize handle or press Enter
+in Edit areas in Graphic. Undo and repeat with **Entfernen**. Reload and verify
 its previous plan, availability and unmeasured geometry in the preceding season.
 
 On **Beet mit Frühlingsernte**, verify that a physical change and removal

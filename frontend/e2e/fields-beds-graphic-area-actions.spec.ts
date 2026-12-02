@@ -373,7 +373,7 @@ test('coalesces keyboard repeats into one checked bed move with undo and redo', 
   const nextWrite = page.waitForResponse(response => response.url().endsWith(route) && response.request().method() === 'PATCH');
   await page.keyboard.up('ArrowDown');
   expect((await nextWrite).ok()).toBe(true);
-  await expect(toolbar.getByRole('button', { name: 'Rückgängig' })).toBeEnabled();
+  await expect(page.getByTestId('graphical-history-tools').getByRole('button', { name: 'Rückgängig' })).toBeEnabled();
   expect(writes).toEqual([expect.objectContaining({ kind: 'bed', ids: [beds[0].id, beds[1].id] })]);
   await expect(toolbar).toContainText('2 Beete verschieben');
   await expect.poll(drawn).toEqual(during);
@@ -400,7 +400,7 @@ test('coalesces keyboard repeats into one checked bed move with undo and redo', 
     releaseUndo();
   }
   await expect.poll(drawn).toEqual(before);
-  await toolbar.getByRole('button', { name: 'Wiederholen' }).click();
+  await page.getByTestId('graphical-history-tools').getByRole('button', { name: 'Wiederholen' }).click();
   await expect.poll(drawn).toEqual(during);
   const persisted = await apiRequest(page, 'GET', route);
   await page.reload();
@@ -483,7 +483,7 @@ test('saves a parcel group on release, retains its pending preview and rejects a
   const response = await saved;
   expect(response.ok()).toBe(true);
   expect(response.request().postDataJSON()).toMatchObject({ kind: 'field', ids: [parcels[0].id, parcels[1].id] });
-  await expect(toolbar.getByRole('button', { name: 'Rückgängig' })).toBeEnabled();
+  await expect(page.getByTestId('graphical-history-tools').getByRole('button', { name: 'Rückgängig' })).toBeEnabled();
   await expect.poll(drawn).toEqual(preview);
 
   await apiRequest(page, 'PATCH', `/fields/${parcels[2].id}/`, { name: 'Umbenannte Parzelle' });
@@ -492,8 +492,9 @@ test('saves a parcel group on release, retains its pending preview and rejects a
   const stale = page.waitForResponse(item => item.url().endsWith(path) && item.request().method() === 'PATCH');
   await page.mouse.up();
   expect((await stale).status()).toBe(409);
-  await expect(page.getByRole('region', { name: `Standort: ${LOCATION}` }).getByRole('alert'))
-    .toContainText('Die Anbauflächen wurden inzwischen geändert.');
+  const conflict = page.getByRole('region', { name: `Standort: ${LOCATION}` }).getByRole('alert');
+  await expect(conflict).toContainText('Die Verschiebung wurde nicht gespeichert.');
+  await expect(conflict.getByRole('button', { name: 'Aktuelle Daten laden' })).toBeVisible();
   expect(await apiRequest(page, 'GET', path)).toEqual(persisted);
   await expect.poll(async () => (await drawn()).map(rect => rect.x)).toEqual(preview.map(rect => rect.x));
 });
@@ -618,7 +619,7 @@ test('clicks a snapped destination for a rotated parcel and rejects a stale choi
   await page.mouse.click(target.x, target.y);
   const response = await saved;
   expect(response.ok(), await response.text()).toBe(true);
-  await expect(toolbar.getByRole('button', { name: 'Rückgängig' })).toBeEnabled();
+  await expect(page.getByTestId('graphical-history-tools').getByRole('button', { name: 'Rückgängig' })).toBeEnabled();
   // In stored units, the 4 m parcel is 72 units wide and the 75 cm gap is 13.5.
   expect(writes).toEqual([expect.objectContaining({ kind: 'field', ids: [moving.id], dx: 39.5, dy: 0 })]);
   const after = await parcelRect(moving.id, true);
@@ -633,7 +634,8 @@ test('clicks a snapped destination for a rotated parcel and rejects a stale choi
   const away = { ...current, [axis]: current[axis] - side * 20 };
   await page.mouse.click(away.x, away.y);
   expect((await stale).status()).toBe(409);
-  await expect(page.getByRole('alert').filter({ hasText: 'Die Anbauflächen wurden inzwischen geändert.' })).toBeVisible();
+  const conflict = page.getByRole('alert').filter({ hasText: 'Die Verschiebung wurde nicht gespeichert.' });
+  await expect(conflict.getByRole('button', { name: 'Aktuelle Daten laden' })).toBeVisible();
   await expect.poll(() => parcelRect(moving.id, true)).toEqual(after);
 });
 
@@ -682,7 +684,6 @@ test.describe('moving several areas on touch', () => {
     const drawn = () => Promise.all(beds.map(bed => screenRect(page, `bed-rect-${bed.id}`, true)));
     const before = await drawn();
     const choose = toolbar.getByRole('button', { name: 'Ziel wählen' });
-    const undo = toolbar.getByRole('button', { name: 'Rückgängig' });
     await choose.tap();
     await expect(toolbar).toContainText('Ziel für „Beet Nord“');
     await expect(toolbar.getByRole('status')).toContainText('neue Mitte');
@@ -700,7 +701,6 @@ test.describe('moving several areas on touch', () => {
       await page.touchscreen.tap(rendered.x + rendered.width * center.x, rendered.y + rendered.height * center.y);
       const response = await saved;
       expect(response.ok(), await response.text()).toBe(true);
-      await expect(undo).toBeEnabled();
       await expect.poll(async () => {
         const [bed] = await drawn();
         return Math.hypot(bed.x + bed.width / 2 - world.x - world.width * center.x,
@@ -711,7 +711,7 @@ test.describe('moving several areas on touch', () => {
     await place();
     expect(writes).toEqual([expect.objectContaining({ kind: 'bed', ids: [beds[0].id] })]);
     expect((await drawn())[1]).toEqual(before[1]);
-    await undo.tap();
+    await activateCanvasTool(page, 'Rückgängig', 'touch');
     await expect.poll(drawn).toEqual(before);
 
     await tap(beds[1].id);
@@ -737,7 +737,7 @@ test.describe('moving several areas on touch', () => {
       expect.objectContaining({ kind: 'bed', ids: [beds[0].id] }),
       expect.objectContaining({ kind: 'bed', ids: [beds[0].id, beds[1].id] }),
     ]);
-    await undo.tap();
+    await activateCanvasTool(page, 'Rückgängig', 'touch');
     // Canvas outlines have a fixed screen width. Compare the world centers after zooming.
     const centers = (rectangles: Awaited<ReturnType<typeof drawn>>) => rectangles.map(rect => [
       (rect.x + rect.width / 2).toFixed(4), (rect.y + rect.height / 2).toFixed(4),

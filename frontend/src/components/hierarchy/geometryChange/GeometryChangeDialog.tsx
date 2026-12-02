@@ -115,7 +115,7 @@ export function GeometryChangeDialog({ request, onDone }: {
     setProblem(null);
     try {
       const { data } = await growingAreaGeometryAPI.confirm(proposal.token, crypto.randomUUID());
-      announceGeometryChange(data);
+      announceGeometryChange(data, request.graphic_resize?.view_season);
       showGlobalSnackbar({
         severity: 'success',
         message: action === 'physical_change'

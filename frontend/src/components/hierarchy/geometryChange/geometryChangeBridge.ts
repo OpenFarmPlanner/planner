@@ -85,8 +85,17 @@ export async function retireInsteadOfDelete(
  */
 export const GEOMETRY_CHANGE_COMMITTED_EVENT = 'ofp:geometry-change-committed';
 
-export function announceGeometryChange(data: unknown): void {
-  const batchId = (data as { batch_id?: unknown } | null)?.batch_id;
+export interface GeometryChangeCommitted {
+  batchId: number;
+  graphicScope?: { locationId: number; season: number | null };
+}
+
+export function announceGeometryChange(data: Record<string, unknown>, graphicSeason?: number | null): void {
+  const { batch_id: batchId, location_id: locationId } = data;
   if (typeof batchId !== 'number') return;
-  window.dispatchEvent(new CustomEvent<{ batchId: number }>(GEOMETRY_CHANGE_COMMITTED_EVENT, { detail: { batchId } }));
+  const graphicScope = typeof locationId === 'number' && graphicSeason !== undefined
+    ? { locationId, season: graphicSeason } : undefined;
+  window.dispatchEvent(new CustomEvent<GeometryChangeCommitted>(GEOMETRY_CHANGE_COMMITTED_EVENT, {
+    detail: { batchId, graphicScope },
+  }));
 }

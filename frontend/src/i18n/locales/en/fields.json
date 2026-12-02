@@ -274,11 +274,10 @@
       "size": "{{length}} × {{width}} m ({{area}} m²)"
     },
     "dimensions": {
-      "title": "Dimensions of “{{name}}”",
       "saved": "Dimensions of “{{name}}” saved.",
+      "title": "Dimensions of “{{name}}”",
       "notMeasured": "No measurements recorded yet. Enter the length and width.",
       "locationNotMeasured": "No measurements recorded yet. With a length and width the site gets a boundary in the graphic.",
-      "anchor": "The position stays; the area grows or shrinks from its saved corner.",
       "saveError": "The dimensions could not be saved.",
       "stale": "The saved measurements changed. Your draft is still here.",
       "reviewCurrent": "Review saved measurements",
@@ -286,7 +285,10 @@
       "reviewedHandle": "Use the handles to set the position again if needed.",
       "reviewedMissing": "The saved measurements are incomplete. Review your draft before saving.",
       "loadFailed": "The current measurements could not be loaded.",
-      "handles": "Drag the handles on the corners and edges, or enter the measurements."
+      "invalid": "Enter a complete length and width greater than zero.",
+      "notSaved": "Measurements were not changed.",
+      "saving": "Saving measurements…",
+      "retry": "Try again"
     },
     "cropLayout": {
       "spacingInMetres": "{{name}} (m)",

@@ -268,6 +268,7 @@ class GraphicResizeSerializer(serializers.Serializer):
     expected_geometry = GeometryEditMatchSerializer()
     placement = BedPlacementSerializer(allow_null=True)
     view_season = serializers.IntegerField(min_value=1, allow_null=True)
+    automatic = serializers.BooleanField(required=False)
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         if attrs['placement'] and not attrs['expected_geometry'].get('scene_revision'):

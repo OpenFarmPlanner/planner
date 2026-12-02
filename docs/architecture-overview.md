@@ -218,8 +218,8 @@ clear the slot before the next page's registration.
 
 Growing Areas keeps List, Graphic and Add location in the shared title row
 across views and editing modes (#1884). The Graphic content toolbar above the
-canvas groups the location selector and crop date, Edit areas and Add plants,
-then Graphic settings at the far right. The selector appears when there are
+canvas groups the location selector, Edit areas and Add plants on the left,
+with the crop date and Graphic settings on the right. The selector appears when there are
 multiple locations, and controls use compact icon buttons as space tightens.
 Edit areas hides plant creation and the crop date. A plant draft hides physical
 editing until the draft is saved or cancelled. The remaining controls keep
@@ -239,17 +239,22 @@ shared table lesson for each input mode. Show hints again in Account settings
 restores both Graphic lessons and the optional planning note across devices.
 Selecting a measured location, parcel or bed in Edit areas, or the *Edit
 dimensions* command, opens a contextual toolbar above the drawing area
-(`GraphicalContextToolbar`, #1776) with its name, length, width, area and
-Save/Cancel. Selection alone takes no focus and writes nothing; the command
+(`GraphicalContextToolbar`, #1776) with its name, length, width and area.
+Selection alone takes no focus and writes nothing. The command
 focuses the inputs. The toolbar shortens the drawn stage instead of the page,
 and the camera follows so the picture stays put, except that a selection near
 the top moves down just enough to stay uncovered. Escape first drops unsaved
-values, then clears the selection; leaving Edit areas clears an unchanged one.
-The unsaved measurements keep the same local undo history as the move draft
-(#1780): a whole resize with the handles and each field's typed value (until the
-input loses the focus) are one step each; Ctrl/⌘+Z, Ctrl/⌘+Y or Ctrl/⌘+Shift+Z
-and the toolbar's Undo/Redo step through them, while focus in an input keeps the
-browser's own text undo. Escape drops the values together with the history.
+values, then clears the selection. Releasing a handle or pressing Enter or
+leaving the two numeric inputs commits one checked physical change from the
+selected season. Tab between the inputs keeps both values in the same edit.
+An invalid value stays editable with an error. When plans or history prevent
+the change, the dialog shows the consequence at that point. Explicit
+measurement correction still has Save/Cancel and its confirmation.
+
+Edit areas uses one committed history for area moves and resizes, independent
+of selection. Undo and Redo sit beside Edit areas on wide layouts and inside
+the canvas tools disclosure on compact layouts. Ctrl/⌘+Z, Ctrl/⌘+Y and
+Ctrl/⌘+Shift+Z use the same checked history. An input keeps native text undo.
 In Planting details (outside Edit areas), clicking a placed crop layout (#1582)
 selects its bed as before and opens the same kind of toolbar for the layout
 (`GraphicalCropLayoutToolbar`, `useCropLayoutEdit`): length, width and offsets

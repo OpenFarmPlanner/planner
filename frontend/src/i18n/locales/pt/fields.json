@@ -283,11 +283,10 @@
       "size": "{{length}} × {{width}} m ({{area}} m²)"
     },
     "dimensions": {
-      "title": "Medidas de «{{name}}»",
       "saved": "Medidas de «{{name}}» guardadas.",
+      "title": "Medidas de «{{name}}»",
       "notMeasured": "Ainda não há medidas. Introduza o comprimento e a largura.",
       "locationNotMeasured": "Ainda não há medidas. Com comprimento e largura, o local recebe um limite no gráfico.",
-      "anchor": "A posição mantém-se; a área cresce ou diminui a partir do seu canto guardado.",
       "saveError": "Não foi possível guardar as medidas.",
       "stale": "As medidas guardadas mudaram. O teu rascunho continua aqui.",
       "reviewCurrent": "Rever as medidas guardadas",
@@ -295,7 +294,10 @@
       "reviewedHandle": "Se necessário, volta a ajustar a posição com as alças.",
       "reviewedMissing": "As medidas guardadas estão incompletas. Revê o rascunho antes de o guardar.",
       "loadFailed": "Não foi possível carregar as medidas atuais.",
-      "handles": "Arraste as pegas nos cantos e nas arestas ou introduza as medidas."
+      "invalid": "Introduza um comprimento e uma largura completos e superiores a zero.",
+      "notSaved": "As medidas não foram alteradas.",
+      "saving": "A guardar as medidas…",
+      "retry": "Tentar novamente"
     },
     "cropLayout": {
       "spacingInMetres": "{{name}} (m)",

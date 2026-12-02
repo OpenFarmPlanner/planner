@@ -68,10 +68,22 @@ from farm.services.crop_inheritance import (
     lock_crop_project,
     resolve_crop_field,
 )
-from farm.services.graphic_measurements import apply_measurement_placement, check_measurement_match
+from farm.services.graphic_area_moves import (
+    current_graphic_history_revision,
+    graphic_history_revision,
+    load_graphic_area_scene,
+)
+from farm.services.graphic_measurements import (
+    apply_measurement_placement,
+    check_measurement_match,
+    measurement_location,
+    measurement_placement,
+    restore_measurement_placement,
+)
 from farm.services.graphic_position_locks import (
     require_unlocked_area_edit,
     require_unlocked_area_reparent,
+    require_unlocked_positions,
 )
 from farm.services.growing_area_geometry import (
     AREA_MODELS,
@@ -948,6 +960,22 @@ def _check_position_locks(request, area, previous):
         require_unlocked_area_edit(area)
 
 
+def _pinned_siblings(area, pins):
+    if not pins:
+        return []
+    location = measurement_location(area)
+    scene = load_graphic_area_scene(location)
+    kind = _entity_type_for(area)
+    if kind == 'location':
+        raise GeometryChangeConflict('geometry_edit_stale', 'A site has no sibling placements.')
+    siblings, layouts, _ = scene.siblings(kind, area.field_id if kind == 'bed' else location.pk)
+    ids = {pin['id'] for pin in pins}
+    if not ids <= siblings.keys() - layouts.keys() or len(ids) != len(pins):
+        raise GeometryChangeConflict('geometry_edit_stale', 'The inferred positions changed.')
+    require_unlocked_positions(location.pk, [f'{kind}:{pk}' for pk in ids])
+    return [(siblings[pin['id']], pin) for pin in pins]
+
+
 def _build_preview(
     project: Project, request: GeometryChangeRequest, *, lock: bool,
 ) -> GeometryPreview:
@@ -957,6 +985,12 @@ def _build_preview(
         expected = resize['expected_geometry']
         as_of = date.fromisoformat(expected['as_of'])
         check_measurement_match(area, versions, as_of, expected)
+        pins = expected.get('inferred_positions', [])
+        if resize['placement'] is not None and any(pin['id'] == area.pk for pin in pins):
+            raise GeometryChangeConflict(
+                'geometry_edit_stale', 'The resized area has two positions.',
+            )
+        _pinned_siblings(area, pins)
     target, effective_from = _locate(request, versions)
     previous = GeometryFacts.from_version(target)
     if request.graphic_resize and request.facts.parent_id != previous.parent_id:
@@ -1270,47 +1304,90 @@ def confirm_geometry_change(
             raise GeometryChangeConflict(
                 'geometry_request_changed', 'This request ID belongs to another change.',
             ) from exc
-        if request.action == ACTION_RETIREMENT:
-            created = _retire(preview)
-            version = created[0]
-        else:
-            version = _apply(preview, request.facts)
-            created = [version]
-        with revision_batch(batch):
-            changed = _sync_mirror_after(preview.area, request.kind, actor_label=actor_label)
-            _apply_previewed_resize_placement(request, preview.area, actor_label)
-            _record(project, preview.area, changed, actor_label=actor_label, batch=batch)
-        batch.context = {
-            'kind': request.kind, 'id': preview.area.pk, 'name': preview.area.name,
-            'action': request.action, 'version_id': version.pk,
-            'effective_from': preview.effective_from.isoformat(),
-            'season_label': request.season.label if request.season else '',
-            'previous': facts_as_dict(preview.previous),
-            'proposed': facts_as_dict(request.facts),
-            'revision_after': version.revision,
-            'version_ids': [item.pk for item in created],
-            '_superseded_setup_ids': [setup.pk for setup in preview.replaced_setup.values()],
-            '_updated_existing_physical_version': (
-                request.action == ACTION_PHYSICAL_CHANGE and version.pk == preview.target.pk
-            ),
-            '_request_hash': _request_hash(token),
-        }
-        batch.completed_at = timezone.now()
-        batch.save(update_fields=['context', 'completed_at'])
+        _apply_geometry_batch(
+            project, batch, preview, actor_label=actor_label, request_hash=_request_hash(token),
+            graphic=bool(request.graphic_resize and request.graphic_resize.get('automatic')),
+            placement=_previewed_resize_placement(request),
+            pins=_previewed_pins(request),
+        )
     # The batch ID lets the client undo exactly this change through the checked revert (#1780).
     return {**_public_context(batch.context), 'batch_id': batch.pk}
 
 
-def _apply_previewed_resize_placement(
-    request: GeometryChangeRequest, area: Model, actor_label: str,
-) -> None:
+def _previewed_resize_placement(request: GeometryChangeRequest) -> dict | None:
     resize = request.graphic_resize
     if not resize or not resize['placement']:
-        return
+        return None
     if request.action == ACTION_CORRECTION or (
         request.season is not None and request.season.pk == resize['view_season']
     ):
-        apply_measurement_placement(area, resize['placement'], actor_label=actor_label)
+        return resize['placement']
+    return None
+
+
+def _previewed_pins(request: GeometryChangeRequest):
+    resize = request.graphic_resize
+    season = request.season.pk if request.season else None
+    if resize and season == resize['view_season']:
+        return resize['expected_geometry'].get('inferred_positions', [])
+    return []
+
+
+def _apply_geometry_batch(
+    project, batch, preview, *, actor_label, request_hash=None, graphic=False, placement=None,
+    pins=(), prior_inverse=None,
+):
+    request, area = preview.request, preview.area
+    graphic_context = {}
+    pinned = _pinned_siblings(area, pins)
+    if graphic:
+        scene = load_graphic_area_scene(measurement_location(area))
+        history_revision = graphic_history_revision(scene)
+        graphic_context = {
+            'location_id': scene.location.pk,
+            '_before_logical': current_graphic_history_revision(scene, history_revision),
+            '_geometry_season': request.season.pk if request.season else None,
+        }
+        if placement is not None:
+            graphic_context['_placement_before'] = measurement_placement(area)
+            graphic_context['_placement_after'] = placement
+        if pins:
+            graphic_context['_placements_inferred'] = pins
+    created = (_retire(preview) if request.action == ACTION_RETIREMENT
+               else [_apply(preview, request.facts)])
+    version = created[0]
+    with revision_batch(batch):
+        changed = _sync_mirror_after(area, request.kind, actor_label=actor_label)
+        if placement is not None:
+            apply_measurement_placement(area, placement, actor_label=actor_label)
+        for sibling, pin in pinned:
+            apply_measurement_placement(sibling, {**pin, 'runs_across_parcel': False},
+                                        actor_label=actor_label)
+        _record(project, area, changed, actor_label=actor_label, batch=batch)
+    if graphic:
+        revision = graphic_history_revision(load_graphic_area_scene(measurement_location(area)))
+        graphic_context['_after_history_revision'] = revision
+        graphic_context['_after_logical'] = (
+            prior_inverse.context['_before_logical'] if prior_inverse else revision
+        )
+    batch.context = {
+        'kind': request.kind, 'id': area.pk, 'name': area.name,
+        'action': request.action, 'version_id': version.pk,
+        'effective_from': preview.effective_from.isoformat(),
+        'season_label': request.season.label if request.season else '',
+        'previous': facts_as_dict(preview.previous),
+        'proposed': facts_as_dict(request.facts),
+        'revision_after': version.revision,
+        'version_ids': [item.pk for item in created],
+        '_superseded_setup_ids': [setup.pk for setup in preview.replaced_setup.values()],
+        '_updated_existing_physical_version': (
+            request.action == ACTION_PHYSICAL_CHANGE and version.pk == preview.target.pk
+        ),
+        **({'_request_hash': request_hash} if request_hash is not None else {}),
+        **graphic_context,
+    }
+    batch.completed_at = timezone.now()
+    batch.save(update_fields=['context', 'completed_at'])
 
 
 # --- Checked inverse ----------------------------------------------------------
@@ -1343,7 +1420,59 @@ def _continue_checked_undo(project: Project, batch: BatchOperation, version: Ver
         preceding.save(update_fields=['context'])
 
 
-def undo_geometry_change(project: Project, batch: BatchOperation, *, actor_label: str) -> None:
+def _check_graphic_history(area, context):
+    scene = load_graphic_area_scene(measurement_location(area))
+    revision = current_graphic_history_revision(scene, graphic_history_revision(scene))
+    if scene.location.pk != context['location_id'] or revision != context['_after_logical']:
+        raise GeometryChangeConflict('geometry_undo_changed', 'The graphical area changed.')
+    require_unlocked_area_edit(area)
+
+
+def _checked_measurement_inverse(project, batch, kind, area):
+    context = batch.context
+    versions = _timeline(kind, area.pk, lock=True)
+    version = next((item for item in versions if item.pk == context['version_id']), None)
+    expected_revision = context.get('_undo_revision', context['revision_after'])
+    if version is None or version.revision != expected_revision:
+        raise GeometryChangeConflict(
+            'geometry_undo_changed', 'The geometry changed after this action.',
+        )
+    if any(item.created_at > batch.created_at and item.pk != version.pk for item in versions):
+        raise GeometryChangeConflict(
+            'geometry_undo_changed', 'A later geometry change relies on this one.',
+        )
+    previous = _facts_from_dict(context['previous'])
+    inverse = GeometryChangeRequest(
+        kind=kind, area_id=area.pk, action=ACTION_CORRECTION, facts=previous,
+        version_id=version.pk, revision=version.revision,
+    )
+    preview = _build_preview(project, inverse, lock=True)
+    if context['action'] == ACTION_PHYSICAL_CHANGE and _physical_use_conflict(project, preview):
+        preview.conflicts.append({'code': 'geometry_physical_use'})
+    if not preview.can_confirm:
+        raise GeometryChangeConflict(
+            'geometry_undo_blocked', 'Current plans no longer fit the previous measurements.',
+            conflicts=preview.conflicts,
+        )
+    return version, previous
+
+
+def _undo_measurement_placements(project, kind, area, context, *, actor_label):
+    if '_placement_before' in context:
+        restore_measurement_placement(area, context['_placement_before'], actor_label=actor_label)
+    pins = context.get('_placements_inferred', [])
+    if pins:
+        require_unlocked_positions(
+            context['location_id'], [f'{kind}:{pin["id"]}' for pin in pins],
+        )
+    for pin in pins:
+        sibling = _load_area(project, kind, pin['id'], lock=True)
+        restore_measurement_placement(sibling, None, actor_label=actor_label)
+
+
+def undo_geometry_change(
+    project: Project, batch: BatchOperation, *, actor_label: str,
+) -> int | None:
     """Undo one confirmed change when nothing since then relies on it.
 
     The inverse goes through the same checks as a forward change: a later
@@ -1356,7 +1485,7 @@ def undo_geometry_change(project: Project, batch: BatchOperation, *, actor_label
     kind: AreaKind = context['kind']
     if context['action'] == ACTION_RETIREMENT:
         _undo_retirement(project, batch, actor_label=actor_label)
-        return
+        return None
     with transaction.atomic():
         lock_crop_project(project.pk)
         batch.refresh_from_db(fields=['context', 'reverted_at'])
@@ -1364,30 +1493,10 @@ def undo_geometry_change(project: Project, batch: BatchOperation, *, actor_label
             raise GeometryChangeConflict('geometry_undo_done', 'This change was already undone.')
         context = batch.context
         area = _load_area(project, kind, context['id'], lock=True)
-        versions = _timeline(kind, area.pk, lock=True)
-        version = next((item for item in versions if item.pk == context['version_id']), None)
-        expected_revision = context.get('_undo_revision', context['revision_after'])
-        if version is None or version.revision != expected_revision:
-            raise GeometryChangeConflict(
-                'geometry_undo_changed', 'The geometry changed after this action.',
-            )
-        if any(item.created_at > batch.created_at and item.pk != version.pk for item in versions):
-            raise GeometryChangeConflict(
-                'geometry_undo_changed', 'A later geometry change relies on this one.',
-            )
-        previous = _facts_from_dict(context['previous'])
-        inverse = GeometryChangeRequest(
-            kind=kind, area_id=area.pk, action=ACTION_CORRECTION, facts=previous,
-            version_id=version.pk, revision=version.revision,
-        )
-        preview = _build_preview(project, inverse, lock=True)
-        if context['action'] == ACTION_PHYSICAL_CHANGE and _physical_use_conflict(project, preview):
-            preview.conflicts.append({'code': 'geometry_physical_use'})
-        if not preview.can_confirm:
-            raise GeometryChangeConflict(
-                'geometry_undo_blocked', 'Current plans no longer fit the previous measurements.',
-                conflicts=preview.conflicts,
-            )
+        graphic = '_after_history_revision' in context
+        if graphic:
+            _check_graphic_history(area, context)
+        version, previous = _checked_measurement_inverse(project, batch, kind, area)
         revert = start_batch_operation(
             project=project, operation_type=BatchOperation.TYPE_REVERTED,
             context={'reverted_operation_type': batch.operation_type,
@@ -1404,11 +1513,74 @@ def undo_geometry_change(project: Project, batch: BatchOperation, *, actor_label
             _continue_checked_undo(project, batch, version)
         with revision_batch(revert):
             changed = _sync_mirror_after(area, kind, actor_label=actor_label)
+            _undo_measurement_placements(project, kind, area, context, actor_label=actor_label)
             _record(project, area, changed, actor_label=actor_label, batch=revert)
+        if graphic:
+            scene = load_graphic_area_scene(measurement_location(area))
+            revert.context.update({
+                'location_id': scene.location.pk,
+                '_before_logical': context['_after_logical'],
+                '_after_logical': context['_before_logical'],
+                '_after_history_revision': graphic_history_revision(scene),
+                '_graphic_geometry_redo': batch.pk,
+            })
         batch.reverted_at = timezone.now()
         batch.save(update_fields=['reverted_at'])
         revert.completed_at = timezone.now()
-        revert.save(update_fields=['completed_at'])
+        revert.save(update_fields=['context', 'completed_at'])
+        return revert.pk if graphic else None
+
+
+@transaction.atomic
+def redo_graphic_measurement(project: Project, inverse: BatchOperation, *, actor_label: str) -> int:
+    """Reapply a checked Graphic measurement through the same proposal checks."""
+    lock_crop_project(project.pk)
+    inverse.refresh_from_db(fields=['context', 'reverted_at'])
+    if inverse.reverted_at is not None:
+        raise GeometryChangeConflict('geometry_undo_done', 'This change was already reapplied.')
+    inverse_context = inverse.context
+    original = BatchOperation.objects.filter(
+        project=project, operation_type=BatchOperation.TYPE_GEOMETRY_CHANGE,
+        pk=inverse_context['_graphic_geometry_redo'], reverted_at__isnull=False,
+    ).first()
+    if original is None:
+        raise GeometryChangeConflict('geometry_undo_changed', 'The original measurement changed.')
+    context = original.context
+    kind, area_id, action = context['kind'], context['id'], context['action']
+    area = _load_area(project, kind, area_id, lock=True)
+    _check_graphic_history(area, inverse_context)
+    previous = _facts_from_dict(context['previous'])
+    season = Season.objects.filter(project=project, pk=context['_geometry_season']).first()
+    effective = date.fromisoformat(context['effective_from'])
+    version_id = None
+    if action == ACTION_CORRECTION:
+        version = next((item for item in _timeline(kind, area_id, lock=True)
+                        if item.effective_from == effective), None)
+        if version is not None:
+            version_id = version.pk
+    request = GeometryChangeRequest(
+        kind=kind, area_id=area_id, action=action, season=season, version_id=version_id,
+        facts=_facts_from_dict(context['proposed']), graphic_position_edit=True,
+    )
+    preview = _build_preview(project, request, lock=True)
+    if preview.previous != previous or preview.effective_from != effective:
+        raise GeometryChangeConflict('geometry_undo_changed', 'The original measurements changed.')
+    if not preview.can_confirm:
+        raise GeometryChangeConflict(
+            'geometry_undo_blocked', 'Current plans no longer fit these measurements.',
+        )
+    batch = start_batch_operation(
+        project=project, operation_type=BatchOperation.TYPE_GEOMETRY_CHANGE,
+        initiated_by_id=original.initiated_by_id, user_name=actor_label,
+    )
+    _apply_geometry_batch(
+        project, batch, preview, actor_label=actor_label, graphic=True,
+        placement=context.get('_placement_after'), pins=context.get('_placements_inferred', []),
+        prior_inverse=inverse,
+    )
+    inverse.reverted_at = timezone.now()
+    inverse.save(update_fields=['reverted_at'])
+    return batch.pk
 
 
 def _undo_retirement(project: Project, batch: BatchOperation, *, actor_label: str) -> None:

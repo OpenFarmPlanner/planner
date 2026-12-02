@@ -1017,7 +1017,7 @@ test('moves the exact saved stem in Edit graphic and in Edit positions', async (
   expect((await shape(page, bedId))!.world).toEqual(bedBefore);
   expect((await shape(page, parcelId))!.world).toEqual(parcelBefore);
   await page.unroute('**/graphic-translation/');
-  await expect(page.getByTestId('graphical-stem-move-history').getByRole('button', { name: 'Rückgängig' })).toBeEnabled();
+  await expect(page.getByTestId('graphical-history-tools').getByRole('button', { name: 'Rückgängig' })).toBeEnabled();
   const undo = page.waitForResponse(item => item.request().method() === 'POST' && item.url().endsWith('/revert/'));
   await page.keyboard.press('Control+z');
   const undone = await undo;
@@ -1227,9 +1227,9 @@ test('keeps canopy hits on their area and moves saved parcel and location stems 
   expect(saved).toMatchObject({ bed: bed.id, site: null, individual_positions: [{ id: tree.id }] });
   expect(await apiRequest(page, 'GET', `/planting-plans/${fieldPlan.id}/`)).toEqual(confirmedBare);
   expect(await apiRequest(page, 'GET', layoutPath)).toEqual(layouts);
-  await expect(page.getByTestId('graphical-stem-move-history').getByRole('button', { name: 'Rückgängig' })).toBeEnabled();
+  await expect(page.getByTestId('graphical-history-tools').getByRole('button', { name: 'Rückgängig' })).toBeEnabled();
   const undo = page.waitForResponse(item => item.request().method() === 'POST' && item.url().endsWith('/revert/'));
-  await page.getByTestId('graphical-stem-move-history').getByRole('button', { name: 'Rückgängig' }).click();
+  await page.getByTestId('graphical-history-tools').getByRole('button', { name: 'Rückgängig' }).click();
   expect((await undo).ok()).toBe(true);
   await page.reload();
   await activateCanvasTool(page, 'Alles einpassen');
