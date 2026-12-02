@@ -54,6 +54,28 @@ describe('CropSupplierDataSection', () => {
     });
   });
 
+  it('opens the linked offer, preserves the other offer and consumes the request on save', async () => {
+    const onClose = vi.fn();
+    render(<CropSupplierDataSection crop={initial} crops={[initial]} requestedOffer="72" onCloseOffer={onClose} />);
+    const dialog = await screen.findByRole('dialog');
+    const name = within(dialog).getByRole('textbox', { name: 'Artikelbezeichnung beim Lieferanten' });
+    expect(name).toHaveValue('Second article');
+    fireEvent.change(name, { target: { value: 'Updated second article' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(api.patch).toHaveBeenCalledWith(8, [
+      expect.objectContaining({ id: 71, supplier_id: 1, supplier_product_name: 'First article' }),
+      expect.objectContaining({ id: 72, supplier_id: 2, supplier_product_name: 'Updated second article' }),
+    ]);
+  });
+
+  it('treats a deleted offer as unavailable without opening another editor', () => {
+    render(<CropSupplierDataSection crop={initial} crops={[initial]} requestedOffer="99" />);
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(api.patch).not.toHaveBeenCalled();
+  });
+
   it('shows an empty state and adds an offer through the focused supplier dialog', async () => {
     server = { ...initial, supplier_data: [] };
     render(<Harness crop={server} />);
