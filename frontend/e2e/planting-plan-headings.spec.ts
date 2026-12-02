@@ -11,6 +11,9 @@ const languages = [
   { code: 'es', start: 'Ver la demo sin registrarse', add: 'Añadir serie', explicit: ['Fecha de siembra', 'Fecha de plantación'], headings: ['Siembra', 'Trasplante', 'Inicio de cosecha', 'Fin de cosecha'] },
 ] as const;
 const fields = ['sowing_date', 'planting_date', 'harvest_date', 'harvest_end_date'];
+const plantCountHeadings = {
+  de: 'Pflanzen', en: 'Plants', fr: 'Plants', nl: 'Planten', pt: 'Plantas', it: 'Piante', es: 'Plantas',
+};
 
 async function expectReadableHeader(header: Locator, text: string, allowTruncation = false) {
   await expect(header.locator('xpath=ancestor::*[@aria-busy][1]')).toHaveAttribute('aria-busy', 'false');
@@ -30,7 +33,7 @@ async function expectReadableHeader(header: Locator, text: string, allowTruncati
       contained: rect.top >= headerRect.top && rect.bottom <= headerRect.bottom,
       avoidsControls: controls.every(control => {
         const bounds = control.getBoundingClientRect();
-        return bounds.width === 0 || rect.right <= bounds.left + 1;
+        return bounds.width === 0 || rect.right <= bounds.left + 1 || bounds.right <= rect.left + 1;
       }),
     };
   }, allowTruncation), { message: `layout of ${text}` }).toEqual({
@@ -39,7 +42,7 @@ async function expectReadableHeader(header: Locator, text: string, allowTruncati
 }
 
 for (const language of languages) {
-  test(`${language.code} headings fit beside active sorting and column menus`, async ({ page, request }) => {
+  test(`${language.code} headings fit beside active sorting and column menus`, async ({ page, request }, info) => {
     await loginWithDeterministicProject(page, request, `planting-headings-${language.code}`, {
       demoProject: true, loginAsAdmin: true,
     });
@@ -77,6 +80,24 @@ for (const language of languages) {
       await enlargedText.evaluate(node => node.remove());
       await expectNoHorizontalPageOverflow(page);
       expect(await page.evaluate(() => localStorage.getItem('tableColumns.plantingPlans'))).toBe('{}');
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    for (const field of ['sowing_date', 'planting_date']) {
+      const header = page.locator(`[role="columnheader"][data-field="${field}"]`);
+      await header.scrollIntoViewIfNeeded();
+      await expect(header).toHaveAccessibleDescription('');
+    }
+    const area = page.locator('[role="columnheader"][data-field="area_m2"]');
+    const plants = page.locator('[role="columnheader"][data-field="plants_count"]');
+    await expectReadableHeader(plants, plantCountHeadings[language.code]);
+    await expect(area).toHaveAccessibleDescription(/\b(?:max|máx)\b/i);
+    await expect(plants).toHaveAccessibleDescription(/^≈\s/);
+    if (language.code === 'de') {
+      await expect(area).toHaveAccessibleDescription('Leer oder „max“ nutzt die gesamte verfügbare Restfläche.');
+      await expect(plants).toHaveAccessibleDescription('≈ kennzeichnet eine geschätzte Pflanzenanzahl.');
+      await plants.locator('.MuiDataGrid-columnHeaderTitleContainerContent > span').hover();
+      await expect(page.getByRole('tooltip')).toHaveText('≈ kennzeichnet eine geschätzte Pflanzenanzahl.');
+      await page.screenshot({ path: info.outputPath('planting-plan-header-hints.png'), animations: 'disabled' });
     }
     await page.setViewportSize({ width: 375, height: 800 });
     await page.goto('/app/planting-plans');

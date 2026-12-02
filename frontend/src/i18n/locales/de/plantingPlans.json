@@ -55,15 +55,13 @@
     "maxKeyword": "max"
   },
   "tooltips": {
-    "coupledFields": "Genutzte Fläche: Mit Pflanzenanzahl gekoppelt. Änderungen aktualisieren automatisch den anderen Wert.",
-    "areaAutoMax": "Leer oder „max“ verwendet automatisch die maximal verfügbare Restfläche.",
-    "plantsFromSpacing": "Aus der Fläche geschätzt (≈), aus den Reihen berechnet oder einzeln gezählt – je nach Planungsart. Bei einer Flächenschätzung passen sich Anzahl und Fläche gegenseitig an.",
+    "areaAutoMax": "Leer oder „max“ nutzt die gesamte verfügbare Restfläche.",
+    "estimatedPlantCount": "≈ kennzeichnet eine geschätzte Pflanzenanzahl.",
     "calculatedHarvestStartDate": "Wird automatisch aus Pflanztermin und Wachstumszeit der Kultur berechnet. Bei mehrjährigen Kulturen mit Erntefenster gelten die Termine der gewählten Saison.",
     "calculatedHarvestEndDate": "Wird automatisch aus Erntebeginn und Erntezeit der Kultur berechnet. Bei mehrjährigen Kulturen mit Erntefenster gelten die Termine der gewählten Saison.",
     "missingGrowthDuration": "Nicht berechenbar, da für diese Kultur keine Wachstumszeit hinterlegt ist.",
     "missingHarvestDuration": "Nicht berechenbar, da für diese Kultur keine Erntezeit hinterlegt ist.",
     "missingGrowthAndHarvestDuration": "Nicht berechenbar, da für diese Kultur weder eine Wachstumszeit noch eine Erntezeit hinterlegt ist.",
-    "sowingDateDescription": "Bei Anzucht aus Pflanztermin und Anzuchtdauer berechnet. Bei Direktsaat gilt der Pflanztermin.",
     "missingPropagationDuration": "Nicht berechenbar, da für diese Kultur keine Anzuchtdauer hinterlegt ist.",
     "noOwnPropagation": "Keine eigene Anzucht, die Pflanzen werden zugekauft."
   },
@@ -409,6 +407,7 @@
     "emergenceWithBasis_other": "Keimlinge sichtbar ca. {{from}}–{{to}} (Aussaat {{sowing}} + {{days}} Tage Keimdauer)"
   },
   "tableHeaders": {
+    "plantsCount": "Pflanzen",
     "sowingDate": "Aussaat",
     "plantingDate": "Pflanzung",
     "harvestStartDate": "Erntebeginn",

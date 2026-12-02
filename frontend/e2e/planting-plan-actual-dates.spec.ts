@@ -325,11 +325,12 @@ test('keeps explanatory header help delayed and shows Add in keyboard help', asy
   await page.waitForTimeout(700);
   await expect(page.getByRole('tooltip').filter({ hasText: 'Anbauplan hinzufügen' })).toHaveCount(0);
 
-  const header = page.locator('[role="columnheader"][data-field="sowing_date"]');
+  const header = page.locator('[role="columnheader"][data-field="area_m2"]');
   const label = header.locator('.MuiDataGrid-columnHeaderTitleContainerContent > span').first();
-  const help = page.getByRole('tooltip').filter({ hasText: 'Bei Anzucht aus Pflanztermin' });
-  await expect(header).toHaveAccessibleDescription(/Bei Anzucht.*Bei Direktsaat/);
-  await expect(header).not.toHaveAccessibleName(/Bei Anzucht/);
+  const description = 'Leer oder „max“ nutzt die gesamte verfügbare Restfläche.';
+  const help = page.getByRole('tooltip').filter({ hasText: description });
+  await expect(header).toHaveAccessibleDescription(description);
+  await expect(header).not.toHaveAccessibleName(/Restfläche/);
   await label.hover();
   await page.waitForTimeout(200);
   await expect(help).toHaveCount(0);

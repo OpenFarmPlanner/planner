@@ -56,15 +56,13 @@
     "maxKeyword": "max"
   },
   "tooltips": {
-    "coupledFields": "Surface occupée : liée au nombre de plants. Toute modification met automatiquement à jour l'autre valeur.",
-    "areaAutoMax": "Vide ou « max » utilise automatiquement la surface restante maximale disponible.",
-    "plantsFromSpacing": "Estimé à partir de la surface (≈), calculé à partir des rangs ou compté individuellement, selon le mode de planification. Pour une estimation par la surface, le nombre et la surface s’ajustent ensemble.",
+    "areaAutoMax": "Laissez le champ vide ou saisissez « max » pour utiliser toute la surface disponible restante.",
+    "estimatedPlantCount": "≈ indique un nombre estimé de plants.",
     "calculatedHarvestStartDate": "Calculé automatiquement à partir de la date de plantation et de la durée de culture. Pour les cultures vivaces avec une période de récolte, les dates correspondent à la saison sélectionnée.",
     "calculatedHarvestEndDate": "Calculé automatiquement à partir du début de récolte et de la durée de récolte de la culture. Pour les cultures vivaces avec une période de récolte, les dates correspondent à la saison sélectionnée.",
     "missingGrowthDuration": "Calcul impossible, car aucune durée de culture n'est indiquée pour cette culture.",
     "missingHarvestDuration": "Calcul impossible, car aucune durée de récolte n'est indiquée pour cette culture.",
     "missingGrowthAndHarvestDuration": "Calcul impossible, car ni la durée de culture ni la durée de récolte ne sont indiquées pour cette culture.",
-    "sowingDateDescription": "En pépinière, calculée à partir de la date de plantation et de la durée d’élevage. En semis direct, elle correspond à la date de plantation.",
     "missingPropagationDuration": "Calcul impossible, car aucune durée en pépinière n'est indiquée pour cette culture.",
     "noOwnPropagation": "Pas de pépinière, les plants sont achetés."
   },
@@ -419,6 +417,7 @@
     "emergenceWithBasis_other": "Plantules visibles vers le {{from}}–{{to}} (semis le {{sowing}} + {{days}} jours de durée de germination)"
   },
   "tableHeaders": {
+    "plantsCount": "Plants",
     "sowingDate": "Semis",
     "plantingDate": "Plantation",
     "harvestStartDate": "Début de récolte",

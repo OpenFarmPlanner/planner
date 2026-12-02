@@ -55,15 +55,13 @@
     "maxKeyword": "max"
   },
   "tooltips": {
-    "coupledFields": "Gebruikte oppervlakte: gekoppeld aan het aantal planten. Wijzigingen werken de andere waarde automatisch bij.",
-    "areaAutoMax": "Leeg of ‘max’ gebruikt automatisch de maximaal beschikbare resterende oppervlakte.",
-    "plantsFromSpacing": "Geschat op basis van de oppervlakte (≈), berekend uit de rijen of afzonderlijk geteld, afhankelijk van de planningsmethode. Bij een schatting op oppervlakte veranderen aantal en oppervlakte samen.",
+    "areaAutoMax": "Laat het veld leeg of vul ‘max’ in om alle beschikbare resterende oppervlakte te gebruiken.",
+    "estimatedPlantCount": "≈ geeft een geschat aantal planten aan.",
     "calculatedHarvestStartDate": "Automatisch berekend uit de plantdatum en de groeiduur van het gewas. Bij meerjarige gewassen met een oogstperiode staan hier de datums voor het gekozen seizoen.",
     "calculatedHarvestEndDate": "Automatisch berekend uit het begin van de oogst en de oogstduur van het gewas. Bij meerjarige gewassen met een oogstperiode staan hier de datums voor het gekozen seizoen.",
     "missingGrowthDuration": "Kan niet worden berekend omdat dit gewas geen groeiduur heeft.",
     "missingHarvestDuration": "Kan niet worden berekend omdat dit gewas geen oogstduur heeft.",
     "missingGrowthAndHarvestDuration": "Kan niet worden berekend omdat dit gewas geen groei- of oogstduur heeft.",
-    "sowingDateDescription": "Bij opkweek berekend uit de plantdatum en opkweekduur. Bij direct zaaien geldt de plantdatum.",
     "missingPropagationDuration": "Kan niet worden berekend omdat voor dit gewas geen opkweekduur is ingesteld.",
     "noOwnPropagation": "Geen eigen opkweek, de planten worden ingekocht."
   },
@@ -409,6 +407,7 @@
     "emergenceWithBasis_other": "Kiemplanten zichtbaar rond {{from}}–{{to}} (gezaaid {{sowing}} + {{days}} dagen kiemtijd)"
   },
   "tableHeaders": {
+    "plantsCount": "Planten",
     "sowingDate": "Zaaien",
     "plantingDate": "Planten",
     "harvestStartDate": "Begin oogst",
