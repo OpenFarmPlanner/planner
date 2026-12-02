@@ -69,6 +69,10 @@ backend. It checks the active project and its current membership before
 classifying the actor as the same account, another account, or unknown.
 When a scheduled geometry version takes effect, its automatic mirror can
 reference the original confirmed revision for attribution.
+For checked Graphic writes, a stale record can be linked to the matching
+history snapshot. A stale area layout hash can be linked to a completed batch
+with the exact before and after hashes. The conflict response uses the recorded
+name and time where authorized. Ambiguous states use an unknown actor.
 Existing history responses continue to return recorded labels and timestamps.
 
 - `GlobalHistoryListView` (`GET`, crop-only) and `ProjectHistoryListView`

@@ -355,6 +355,32 @@
       "showGraphical": "graphic, graphical, growing areas"
     }
   },
+  "graphicConflict": {
+    "subject": {
+      "planting_plan": "The planting plan",
+      "crop_layout": "The crop layout",
+      "area_layout": "The growing area layout",
+      "location": "The site",
+      "field": "The parcel",
+      "bed": "The bed"
+    },
+    "self": "{{subject}} was changed through your account, possibly in another window.",
+    "other": "{{subject}} was changed by {{name}}.",
+    "otherAt": "{{subject}} was changed by {{name}} at {{time}}.",
+    "unknown": "{{subject}} no longer matches the version you started from.",
+    "otherAccount": "another account",
+    "recovery": {
+      "move": "The move was not saved. Load the current data, then try again.",
+      "remove": "The removal was not saved. Load the current data, then try again.",
+      "plantDraft": "Your draft is still open. Reloading discards unsaved positions, plant counts, and canopy diameters.",
+      "layoutDraft": "Your draft is still open. Reloading discards unsaved positions, dimensions, spacing, and row direction.",
+      "measurements": "Review the current values. Your entered dimensions are kept.",
+      "resizeHandle": "Your dimensions are kept. Reviewing the current values resets the unsaved position."
+    },
+    "refresh": "Load latest data",
+    "discardDraft": "Reload and discard draft",
+    "reloadFailed": "The latest data could not be loaded."
+  },
   "individualPlants": {
     "atLocation": "Individual plants at this location",
     "pendingCount": "{{formatted}} not yet positioned",
@@ -449,7 +475,8 @@
     "manualCoordinates": "Enter coordinates manually",
     "placeHint": "Click or tap inside the highlighted area to place a stem.",
     "saveFailed": "Could not save the individual plants.",
-    "changedElsewhere": "The plan changed while you were editing. Reloading discards this draft.",
+    "requestChanged": "The request does not match a confirmed operation. Check the plants on record.",
+    "placementUnavailable": "The selected placement is no longer available. Check the current planting plan.",
     "count_one": "{{formatted}} individual plant",
     "count_other": "{{formatted}} individual plants",
     "addTitle": "Add plants",

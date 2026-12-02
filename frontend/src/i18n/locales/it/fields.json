@@ -364,6 +364,32 @@
       "showGraphical": "grafica, grafico, superfici coltivate"
     }
   },
+  "graphicConflict": {
+    "subject": {
+      "planting_plan": "il piano di coltivazione",
+      "crop_layout": "la disposizione della coltura",
+      "area_layout": "la disposizione delle aree di coltivazione",
+      "location": "il sito",
+      "field": "la parcella",
+      "bed": "l’aiuola"
+    },
+    "self": "Il tuo account ha modificato {{subject}}, forse in un’altra finestra.",
+    "other": "Una modifica riguardante {{subject}} è stata salvata da {{name}}.",
+    "otherAt": "Una modifica riguardante {{subject}} è stata salvata da {{name}} alle {{time}}.",
+    "unknown": "La versione salvata per {{subject}} è diversa da quella che stavi modificando.",
+    "otherAccount": "un altro account",
+    "recovery": {
+      "move": "Lo spostamento non è stato salvato. Carica i dati attuali e riprova.",
+      "remove": "La rimozione non è stata salvata. Carica i dati attuali e riprova.",
+      "plantDraft": "La bozza resta aperta. Ricaricando perderai le posizioni, il numero di piante e i diametri della chioma non salvati.",
+      "layoutDraft": "La bozza resta aperta. Ricaricando perderai le posizioni, dimensioni, distanze e l’orientamento delle file non salvati.",
+      "measurements": "Controlla i valori attuali. Le dimensioni che hai inserito vengono conservate.",
+      "resizeHandle": "Le tue dimensioni vengono conservate. Controllando i valori attuali si ripristina la posizione non salvata."
+    },
+    "refresh": "Carica i dati attuali",
+    "discardDraft": "Ricarica e scarta la bozza",
+    "reloadFailed": "Impossibile caricare i dati attuali."
+  },
   "individualPlants": {
     "atLocation": "Piante singole in questa sede",
     "pendingCount": "{{formatted}} non ancora posizionate",
@@ -459,7 +485,8 @@
     "manualCoordinates": "Inserisci le coordinate manualmente",
     "placeHint": "Fai clic o tocca all’interno dell’area evidenziata per posizionare un fusto.",
     "saveFailed": "Impossibile salvare le piante singole.",
-    "changedElsewhere": "Il piano è cambiato durante la modifica. Ricaricando perderai la bozza.",
+    "requestChanged": "La richiesta non corrisponde a un’operazione confermata. Controlla le piante registrate.",
+    "placementUnavailable": "Il posizionamento selezionato non è più disponibile. Controlla il piano di coltivazione attuale.",
     "count_one": "{{formatted}} pianta singola",
     "count_other": "{{formatted}} piante singole",
     "count_many": "{{formatted}} piante singole",

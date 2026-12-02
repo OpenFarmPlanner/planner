@@ -4,22 +4,22 @@ from datetime import date
 from typing import Any
 
 from django.utils.dateparse import parse_datetime
-from rest_framework.exceptions import APIException
 
+from farm.history.actors import confirmed_geometry_revision_id
+from farm.history.graphic_conflicts import GraphicConflict, GraphicMutationConflict
+from farm.history.records import _entity_type_for
 from farm.models import Bed, Field, GrowingAreaGeometryVersion, Location
 from farm.services.bed_layouts import place_area_layout, save_location_boundary
-from farm.services.graphic_area_moves import load_graphic_area_scene
+from farm.services.graphic_area_moves import graphic_scene_conflict, load_graphic_area_scene
 from farm.services.growing_area_geometry import geometry_timeline_revision
 
 
-class GraphicMeasurementsChanged(APIException):
-    status_code = 409
-
-    def __init__(self) -> None:
+class GraphicMeasurementsChanged(GraphicMutationConflict):
+    def __init__(self, conflict: GraphicConflict) -> None:
         super().__init__({
             'code': 'geometry_edit_stale',
             'detail': 'The saved measurements or position changed while this editor was open.',
-        })
+        }, conflict=conflict)
 
 
 def check_measurement_match(
@@ -30,20 +30,38 @@ def check_measurement_match(
 ) -> GrowingAreaGeometryVersion | None:
     """Call under the area lock before saving a checked resize."""
     recorded = next((row for row in reversed(versions) if row.effective_from <= as_of), None)
-    if (
-        expected['as_of'] != as_of.isoformat()
-        or parse_datetime(expected['updated_at']) != area.updated_at
-        or expected['version_id'] != (recorded.pk if recorded else None)
-        or expected['revision'] != (recorded.revision if recorded else None)
-        or expected['timeline_revision'] != geometry_timeline_revision(versions)
+    kind = _entity_type_for(area)
+    updated = parse_datetime(expected['updated_at'])
+    if expected['as_of'] != as_of.isoformat():
+        raise GraphicMeasurementsChanged(GraphicConflict(kind))
+    if (expected['version_id'], expected['revision']) != (
+        (recorded.pk, recorded.revision) if recorded else (None, None)
     ):
-        raise GraphicMeasurementsChanged()
+        source = (
+            confirmed_geometry_revision_id(area.project, kind, area.pk, recorded)
+            if recorded else None
+        )
+        conflict = (
+            GraphicConflict(kind, (source, kind, area.pk)) if source is not None
+            else GraphicConflict.from_updated_record(kind, area, updated)
+        )
+        raise GraphicMeasurementsChanged(conflict)
+    if expected['timeline_revision'] != geometry_timeline_revision(versions):
+        raise GraphicMeasurementsChanged(GraphicConflict(kind))
+    if updated != area.updated_at:
+        raise GraphicMeasurementsChanged(
+            GraphicConflict.from_updated_record(kind, area, updated),
+        )
     if revision := expected.get('scene_revision'):
         location = area.field.location if isinstance(area, Bed) else (
             area.location if isinstance(area, Field) else area
         )
-        if load_graphic_area_scene(location).revision != revision:
-            raise GraphicMeasurementsChanged()
+        scene = load_graphic_area_scene(location)
+        actual_revision = scene.revision
+        if actual_revision != revision:
+            raise GraphicMeasurementsChanged(
+                graphic_scene_conflict(scene, revision, actual_revision),
+            )
     return recorded
 
 

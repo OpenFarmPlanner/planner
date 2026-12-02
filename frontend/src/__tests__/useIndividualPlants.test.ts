@@ -4,7 +4,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlantingPlan, Season } from '../api/types';
 import { useIndividualPlants } from '../pages/useIndividualPlants';
 
-const { listMock, saveMock, removeMock } = vi.hoisted(() => ({ listMock: vi.fn(), saveMock: vi.fn(), removeMock: vi.fn() }));
+const { listMock, saveMock, removeMock, translateMock, getMock } = vi.hoisted(() => ({
+  listMock: vi.fn(), saveMock: vi.fn(), removeMock: vi.fn(), translateMock: vi.fn(), getMock: vi.fn(),
+}));
 
 vi.mock('../api/api', async () => {
   const actual = await vi.importActual<typeof import('../api/api')>('../api/api');
@@ -12,7 +14,7 @@ vi.mock('../api/api', async () => {
     ...actual,
     plantingPlanAPI: {
       ...actual.plantingPlanAPI, listIndividualAtLocation: listMock, saveIndividualPlacement: saveMock,
-      removeIndividualStems: removeMock,
+      removeIndividualStems: removeMock, translateIndividualStems: translateMock, get: getMock,
     },
   };
 });
@@ -23,14 +25,18 @@ const plan = (overrides: Partial<PlantingPlan> = {}) => ({
   individual_positions: [{ id: 'a', x_m: 1, y_m: 1 }, { id: 'b', x_m: 2, y_m: 3 }],
   ...overrides,
 }) as PlantingPlan;
-const conflict = () => new AxiosError('conflict', '409', undefined, undefined, {
-  status: 409, statusText: 'Conflict', data: {}, headers: {}, config: { headers: new AxiosHeaders() },
+const conflict = (data: object = {}) => new AxiosError('conflict', '409', undefined, undefined, {
+  status: 409, statusText: 'Conflict', data, headers: {}, config: { headers: new AxiosHeaders() },
 });
+const stale = { subject: 'planting_plan', actor: 'other', name: 'Julia' };
 
 describe('useIndividualPlants position drafts', () => {
   beforeEach(() => {
     listMock.mockReset();
     saveMock.mockReset();
+    getMock.mockReset();
+    translateMock.mockReset();
+    removeMock.mockReset();
   });
 
   it('refreshes the location lock state after a stale draft save', async () => {
@@ -102,7 +108,7 @@ describe('useIndividualPlants position drafts', () => {
 
   it('preserves the draft when the stored plan has changed elsewhere', async () => {
     listMock.mockResolvedValue({ results: [plan()] });
-    saveMock.mockRejectedValueOnce(conflict());
+    saveMock.mockRejectedValueOnce(conflict({ code: 'individual_placement_changed', conflict: stale }));
     const { result } = renderHook(() => useIndividualPlants(5, season, true));
     await waitFor(() => expect(result.current.plans).toHaveLength(1));
 
@@ -110,9 +116,44 @@ describe('useIndividualPlants position drafts', () => {
     act(() => result.current.changeStem('b', { x_m: 4, y_m: 5 }));
     await act(async () => { await result.current.save(); });
 
-    expect(result.current.editor).toMatchObject({ error: 'changedElsewhere', saving: false });
+    expect(result.current.editor).toMatchObject({ error: stale, saving: false });
     expect(result.current.editor.draft?.stems[1]).toMatchObject({ x_m: 4, y_m: 5 });
     expect(result.current.plans[0].individual_positions?.[1]).toMatchObject({ x_m: 2, y_m: 3 });
+  });
+
+  it.each([
+    ['individual_request_changed', 'requestChanged'],
+    ['individual_placement_changed', 'placementUnavailable'],
+    ['unclassified_conflict', 'saveFailed'],
+  ])('keeps %s separate from a stale write', async (code, message) => {
+    listMock.mockResolvedValue({ results: [plan()] });
+    saveMock.mockRejectedValueOnce(conflict({ code }));
+    const { result } = renderHook(() => useIndividualPlants(5, season, true));
+    await waitFor(() => expect(result.current.plans).toHaveLength(1));
+    act(() => result.current.startDraft({ kind: 'field', id: 11 }, result.current.plans[0]));
+    await act(async () => { await result.current.save(); });
+    expect(result.current.editor.error).toBe(message);
+    expect(result.current.editor.draft).not.toBeNull();
+  });
+
+  it.each(['move', 'remove'])('refreshes confirmed positions after a stale direct %s', async action => {
+    const original = plan();
+    const confirmed = plan({ updated_at: '2026-05-01T10:01:00Z', individual_count: 4,
+      individual_positions: [{ id: 'a', x_m: 3, y_m: 1 }, original.individual_positions![1]] });
+    listMock.mockResolvedValueOnce({ results: [original] }).mockResolvedValue({ results: [confirmed] });
+    getMock.mockResolvedValueOnce({ data: confirmed });
+    const failure = conflict({ code: 'individual_placement_changed', conflict: stale });
+    translateMock.mockRejectedValueOnce(failure);
+    removeMock.mockRejectedValueOnce(failure);
+    const { result } = renderHook(() => useIndividualPlants(5, season, true));
+    await waitFor(() => expect(result.current.plans).toEqual([original]));
+    await act(async () => {
+      if (action === 'move') await result.current.moveSavedStem(original, 'a', { dx_m: 0.3, dy_m: 0 });
+      else await result.current.removeSavedStems([{ planId: 7, stemIds: ['a'] }], 'position');
+    });
+    await waitFor(() => expect(result.current.plans).toEqual([confirmed]));
+    expect(result.current).toMatchObject({ moveError: stale, moveErrorAction: action });
+    expect(result.current.editor.draft).toBeNull();
   });
 
   it.each(['success', 'failure'])('ignores a superseded save (%s) after returning to a location', async outcome => {

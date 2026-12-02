@@ -28,6 +28,7 @@ import {
   individualPositionLimit,
 } from './individualPlantGeneration';
 import { newGraphicPlacementInput, readyForPlacement, type IndividualPlantsController } from './useIndividualPlants';
+import { graphicConflictMessage } from '../utils/graphicConflicts';
 import { placementParentKey, useGraphicAppendPreview } from './useGraphicAppendPreview';
 import type { usePlacementCrops } from './usePlacementCrops';
 
@@ -114,6 +115,7 @@ export function GraphicalIndividualPlantsPanel({
   }, []);
   const { editor, plans, update, updateDraft, startDraft, changeStem, addStem } = controller;
   const { draft, placing, selectedKey } = editor;
+  const conflict = editor.error && typeof editor.error === 'object' ? editor.error : null;
   const saving = editor.saving || historyPending;
   const history = committedHistory ?? { canUndo: controller.canUndoStems, canRedo: controller.canRedoStems,
     onUndo: controller.undoStems, onRedo: controller.redoStems };
@@ -438,14 +440,17 @@ export function GraphicalIndividualPlantsPanel({
           {tr('appendPreviewFailed')}
         </Alert>}
         {editor.error && (
-          <Alert severity="error" action={editor.error === 'geometryChanged' || editor.error === 'positionLocked'
-            ? <LoadRetryButton onClick={() => { onRefreshGeometry(); update({ error: null }); }} /> : editor.error === 'appendChanged'
-            ? <LoadRetryButton onClick={() => { append.retry(); update({ error: null }); }} /> : editor.error === 'changedElsewhere'
-            ? <LoadRetryButton onClick={() => {
+          <Alert severity="error" action={conflict
+            ? <Button color="inherit" size="small" disabled={saving} onClick={() => {
                 update({ open: false, draft: null, placing: null, error: null });
                 setInvalidCanopy(false);
                 controller.refresh();
-              }} /> : undefined}>{editor.error === 'positionLocked' ? t('fields:graphical.positionLock.blocked') : tr(editor.error)}</Alert>
+              }}>{t('fields:graphicConflict.discardDraft')}</Button> : editor.error === 'geometryChanged' || editor.error === 'positionLocked'
+            ? <LoadRetryButton onClick={() => { onRefreshGeometry(); update({ error: null }); }} /> : editor.error === 'appendChanged'
+            ? <LoadRetryButton onClick={() => { append.retry(); update({ error: null }); }} /> : undefined}>
+            {typeof editor.error === 'object' ? graphicConflictMessage(t, editor.error, 'plantDraft')
+              : editor.error === 'positionLocked' ? t('fields:graphical.positionLock.blocked') : tr(editor.error)}
+          </Alert>
         )}
         {draft && !editor.positionSave && (!controller.purePositionEdit || !validCanopy) && (
           <Stack direction="row" sx={{ gap: 1, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
@@ -454,7 +459,7 @@ export function GraphicalIndividualPlantsPanel({
               setCanopyShown(false);
               update({ open: false, draft: null, error: null, placing: null });
             }}>{t('common:actions.cancel')}</Button>
-            <Button variant="contained" disabled={!canSave || editor.error === 'appendChanged'}
+            <Button variant="contained" disabled={!canSave || !!conflict || editor.error === 'appendChanged'}
               onClick={() => {
                 void controller.save(scene, append.choices).then(batchId => {
                   if (batchId != null) onPlacementSaved(batchId);

@@ -25,6 +25,7 @@ from .individual_graphic_writes import _request_hash, _update_plan
 from .individual_planting import (
     MAX_INDIVIDUAL_POSITIONS,
     PlacementConflict,
+    check_placement_version,
     lock_placement_parent,
     positions_fit_parent,
 )
@@ -122,8 +123,7 @@ def remove_individual_stems(view, data: dict, visible: QuerySet[PlantingPlan]) -
     before = {}
     for item in data['plans']:
         plan = locked[item['plan']]
-        if plan.updated_at != item['placement_updated_at']:
-            raise PlacementConflict()
+        check_placement_version(plan, item['placement_updated_at'])
         stems = {str(stem) for stem in item['stems']}
         remaining, count = _planned_change(plan, stems, data['mode'])
         require_unlocked_stem_edits(plan, remaining)

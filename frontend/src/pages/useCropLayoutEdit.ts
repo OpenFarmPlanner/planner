@@ -9,6 +9,7 @@ import { generateRows, layoutRect, preferredRowDirection, type RowDirection } fr
 import {
   emptyDraftHistory, recordDraftStep, redoDraftStep, undoDraftStep, type DraftHistory,
 } from './draftHistory';
+import { graphicConflictMessage, readGraphicConflict } from '../utils/graphicConflicts';
 
 /** A layout rectangle in metres in the bed frame; null while an input does not parse. */
 interface CropLayoutDimensions {
@@ -123,6 +124,7 @@ export function useCropLayoutEdit(onPositionLocked?: (locationId: number) => Pro
   const [edit, setEdit] = useState<CropLayoutEdit | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [recovery, setRecovery] = useState<'move' | 'draft' | null>(null);
   const [confirmation, setConfirmation] = useState<CropLayoutPlacementPreview | null>(null);
 
   // A typed value is one step until its input loses the focus; a gesture is one step from start to end.
@@ -130,6 +132,7 @@ export function useCropLayoutEdit(onPositionLocked?: (locationId: number) => Pro
   const gesture = useRef<{ planId: number; kind: CropLayoutGestureKind; before: CropLayoutValues;
     values: CropLayoutValues; automatic: boolean } | null>(null);
   const pendingWrite = useRef(false);
+  const editGeneration = useRef(0);
 
   const start = (plan: PlantingPlan & { id: number }, bed: { widthM: number; lengthM: number },
     locationId: number, focusInputs = false, placingExisting = false, creation?: CropLayoutCreation) => {
@@ -142,8 +145,10 @@ export function useCropLayoutEdit(onPositionLocked?: (locationId: number) => Pro
     const original = layoutValues(plan);
     if (!original) return;
     if (creation?.suggestDirection) original.suggestDirection = true;
+    editGeneration.current += 1;
     typing.current = false;
     setError(null);
+    setRecovery(null);
     setConfirmation(null);
     setEdit({ plan, name: creation?.name ?? formatCropDisplayName(plan), locationId, bed, original, values: original,
       focusInputs, placingExisting, creation });
@@ -174,7 +179,7 @@ export function useCropLayoutEdit(onPositionLocked?: (locationId: number) => Pro
   };
   const endTyping = () => { typing.current = false; };
   const beginGesture = (kind: CropLayoutGestureKind = 'resize') => {
-    if (!edit || pendingWrite.current || confirmation) return false;
+    if (!edit || pendingWrite.current || confirmation || recovery === 'draft') return false;
     typing.current = false;
     gesture.current = { planId: edit.plan.id, kind, before: edit.values, values: edit.values,
       automatic: kind === 'move' && !edit.placingExisting && !edit.creation && !cropLayoutChanged(edit) };
@@ -217,10 +222,12 @@ export function useCropLayoutEdit(onPositionLocked?: (locationId: number) => Pro
     });
   };
   const close = () => {
+    editGeneration.current += 1;
     typing.current = false;
     gesture.current = null;
     setEdit(null);
     setError(null);
+    setRecovery(null);
     setConfirmation(null);
   };
   /** Escape first drops unsaved values and their history, then closes. */
@@ -263,20 +270,45 @@ export function useCropLayoutEdit(onPositionLocked?: (locationId: number) => Pro
   };
 
   const refreshSaved = async (id = edit?.plan.id) => {
-    if (id === undefined) return;
+    if (id === undefined) return false;
+    const generation = editGeneration.current;
+    const version = edit?.plan.id === id ? edit.plan.updated_at : undefined;
     try {
       const { data } = await plantingPlanAPI.get(id);
+      if (editGeneration.current !== generation || (version && version > (data.updated_at ?? ''))) return false;
       const values = layoutValues(data);
-      if (values) setEdit(current => current?.plan.id === id ? {
+      if (values) setEdit(current => current?.plan.id === id
+        && (current.plan.updated_at ?? '') <= (data.updated_at ?? '') ? {
         ...current, plan: { ...data, id }, original: values, values, history: undefined,
       } : current);
+      return Boolean(values);
     } catch { /* The edit can still show its last confirmed position and save error. */ }
+    return false;
+  };
+
+  const reloadConflict = async () => {
+    if (pendingWrite.current) return;
+    const generation = editGeneration.current;
+    pendingWrite.current = true;
+    setSaving(true);
+    try {
+      const loaded = await refreshSaved();
+      if (editGeneration.current !== generation) return;
+      if (loaded) {
+        setError(null);
+        setRecovery(null);
+      } else setError(t('fields:graphicConflict.reloadFailed'));
+    } finally {
+      pendingWrite.current = false;
+      setSaving(false);
+    }
   };
 
   const write = async (currentEdit: CropLayoutEdit, layout: PlantLayout,
     confirm: boolean, onSaved: SavedCropLayout, automatic = false) => {
-    if (!currentEdit.plan.updated_at || pendingWrite.current) return;
+    if (!currentEdit.plan.updated_at || pendingWrite.current || recovery === 'draft') return;
     const { id, updated_at } = currentEdit.plan;
+    const generation = editGeneration.current;
     const spacing: CropLayoutSpacingInput = {};
     const { inRowSpacingM, rowSpacingM } = currentEdit.values;
     if (inRowSpacingM && inRowSpacingM !== currentEdit.original.inRowSpacingM) spacing.in_row_spacing_m = inRowSpacingM;
@@ -284,9 +316,11 @@ export function useCropLayoutEdit(onPositionLocked?: (locationId: number) => Pro
     pendingWrite.current = true;
     setSaving(true);
     setError(null);
+    setRecovery(null);
     try {
       const preview = confirm && confirmation
         ? confirmation : (await plantingPlanAPI.previewCropLayoutPlacement(id, layout, updated_at, spacing)).data;
+      if (editGeneration.current !== generation) return;
       const { before, after } = preview;
       const changed = before.area_sqm !== after.area_sqm || before.row_count !== after.row_count
         || before.row_metres !== after.row_metres || before.plants !== after.plants;
@@ -296,15 +330,24 @@ export function useCropLayoutEdit(onPositionLocked?: (locationId: number) => Pro
       }
       setConfirmation(null);
       const result = await plantingPlanAPI.saveCropLayoutPlacement(id, layout, updated_at, after, spacing);
-      if (automatic) {
-        const values = layoutValues(result.data) ?? currentEdit.values;
-        setEdit(current => current?.plan.id === id ? {
-          ...current, plan: { ...result.data, id }, original: values, values, history: undefined,
-        } : current);
-      } else close();
+      if (editGeneration.current === generation) {
+        if (automatic) {
+          const values = layoutValues(result.data) ?? currentEdit.values;
+          setEdit(current => current?.plan.id === id ? {
+            ...current, plan: { ...result.data, id }, original: values, values, history: undefined,
+          } : current);
+        } else close();
+      }
       onSaved(result.data.undo_batch_id, t('fields:graphical.cropLayout.saved', { name: currentEdit.name }), automatic);
     } catch (failure) {
-      setError(extractApiErrorMessage(failure, t, t('fields:graphical.cropLayout.saveError')));
+      if (editGeneration.current !== generation) return;
+      const conflict = readGraphicConflict(failure);
+      setError(conflict ? graphicConflictMessage(t, conflict, automatic ? 'move' : 'layoutDraft')
+        : extractApiErrorMessage(failure, t, t('fields:graphical.cropLayout.saveError')));
+      if (conflict) {
+        setConfirmation(null);
+        setRecovery(automatic ? 'move' : 'draft');
+      }
       if (extractApiErrorCode(failure) === 'graphic_position_locked') {
         setConfirmation(null);
         await onPositionLocked?.(currentEdit.locationId);
@@ -342,7 +385,7 @@ export function useCropLayoutEdit(onPositionLocked?: (locationId: number) => Pro
   };
 
   return {
-    edit, saving, error, problem, start, startCreation, change, changeDirection, endTyping, beginGesture, changeByGesture, endGesture, cancelGesture, nudge, close, escape, refreshSaved,
+    edit, saving, error, recovery, reloadConflict, problem, start, startCreation, change, changeDirection, endTyping, beginGesture, changeByGesture, endGesture, cancelGesture, nudge, close, escape, refreshSaved,
     confirmation, dismissConfirmation: () => setConfirmation(null),
     save, undo: () => step('undo'), redo: () => step('redo'),
     canUndo: Boolean(edit?.history?.past.length), canRedo: Boolean(edit?.history?.future.length),

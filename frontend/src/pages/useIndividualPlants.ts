@@ -8,6 +8,7 @@ import type {
   GraphicAppendChoice, GraphicPlacementInput, GraphicPlacementScene, GraphicStemPoint, IndividualPlacementInput, PlantingPlan, PlanCultivationType, Season, StemCoordinates,
 } from '../api/types';
 import { formatDateToAPI } from '../utils/isoDate';
+import { readGraphicConflict, type GraphicConflict } from '../utils/graphicConflicts';
 import {
   canRemoveIndividualStem, individualRemovalBlock, matchesPlacementParent, placementParentFields, planPlacementParent,
   type IndividualRemovalMode, type PlacementParent,
@@ -46,14 +47,17 @@ const collisionErrors = {
   individual_parent_ambiguous: 'parentAmbiguous', individual_outside_location: 'outsideLocation',
   individual_split_protected: 'splitProtected', individual_count_exhausted: 'countExhausted',
   individual_removal_last_plant: 'removalLastPlant', individual_removal_protected: 'removalProtected',
-  individual_append_changed: 'appendChanged', individual_request_changed: 'changedElsewhere', individual_placement_changed: 'changedElsewhere',
+  individual_append_changed: 'appendChanged', individual_request_changed: 'requestChanged',
+  individual_placement_changed: 'placementUnavailable',
 } as const;
-type PlacementError = (typeof collisionErrors)[keyof typeof collisionErrors] | 'saveFailed';
+type PlacementError = (typeof collisionErrors)[keyof typeof collisionErrors] | 'saveFailed' | GraphicConflict;
 
 function saveError(error: unknown): PlacementError {
   if (!isAxiosError(error) || error.response?.status !== 409) return 'saveFailed';
+  const conflict = readGraphicConflict(error);
+  if (conflict) return conflict;
   const key = error.response.data?.code as keyof typeof collisionErrors | undefined;
-  return key ? collisionErrors[key] ?? 'changedElsewhere' : 'changedElsewhere';
+  return key && Object.hasOwn(collisionErrors, key) ? collisionErrors[key] : 'saveFailed';
 }
 
 export function readyForPlacement(draft: Draft, season: Season) {
@@ -340,8 +344,11 @@ export function useIndividualPlants(
     }
   };
 
-  const [moveFailure, setMoveFailure] = useState<{ scope: string; error: PlacementError } | null>(null);
-  const showMoveError = (error: PlacementError | null) => setMoveFailure(error && { scope, error });
+  const [moveFailure, setMoveFailure] = useState<{
+    scope: string; error: PlacementError; action: 'move' | 'remove';
+  } | null>(null);
+  const showMoveError = (error: PlacementError | null, action: 'move' | 'remove' = 'move') =>
+    setMoveFailure(error && { scope, error, action });
 
   const moveSavedStem = (plan: PlantingPlan, stem: string, delta: { dx_m: number; dy_m: number },
     point?: GraphicStemPoint, scene?: GraphicPlacementScene) => {
@@ -400,6 +407,7 @@ export function useIndividualPlants(
     ));
     const preview = draft.stems.map(stem => ({ ...stem, ...changes.get(stem.key) }));
     saving.current = true;
+    showMoveError(null);
     updateSameDraft({ saving: true, positionSave: true, error: null, draft: { ...draft, stems: preview } });
     return (async () => {
       try {
@@ -413,7 +421,9 @@ export function useIndividualPlants(
         return data.batch_id;
       } catch (error) {
         if (scopeGeneration.current !== generation) return null;
-        updateSameDraft({ draft, error: reportSaveError(error) });
+        const reason = reportSaveError(error);
+        if (typeof reason === 'object') showMoveError(reason);
+        updateSameDraft({ draft, error: typeof reason === 'string' ? reason : null });
         await refreshSavedStemDraft();
         updateSameDraft({ saving: false, positionSave: false });
         return null;
@@ -463,7 +473,7 @@ export function useIndividualPlants(
       return mergeConfirmedPlans(data.plans, generation, true) ? data.batch_id : null;
     } catch (error) {
       if (scopeGeneration.current !== generation) return null;
-      setMoveFailure({ scope, error: reportSaveError(error) });
+      showMoveError(reportSaveError(error), 'remove');
       if (isAxiosError(error) && error.response?.status === 409) setAttempt(value => value + 1);
       return null;
     } finally {
@@ -480,6 +490,7 @@ export function useIndividualPlants(
     undoStems: () => stepStems('undo'), redoStems: () => stepStems('redo'),
     canUndoStems: Boolean(editor.draft?.history?.past.length), canRedoStems: Boolean(editor.draft?.history?.future.length),
     movingPlans, moveSavedStem, showMoveError, moveError: moveFailure?.scope === scope ? moveFailure.error : null,
+    moveErrorAction: moveFailure?.scope === scope ? moveFailure.action : undefined,
     loading: Boolean(scope) && !current, failed: current?.failed ?? false,
     refresh: () => setAttempt(value => value + 1),
   };

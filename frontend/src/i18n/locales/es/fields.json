@@ -364,6 +364,32 @@
       "showGraphical": "gráfico, plano, superficies de cultivo"
     }
   },
+  "graphicConflict": {
+    "subject": {
+      "planting_plan": "el plan de cultivo",
+      "crop_layout": "el patrón de plantación",
+      "area_layout": "la disposición de las zonas de cultivo",
+      "location": "el sitio",
+      "field": "la parcela",
+      "bed": "el bancal"
+    },
+    "self": "Se cambió {{subject}} desde tu cuenta, posiblemente en otra ventana.",
+    "other": "{{name}} guardó un cambio en {{subject}}.",
+    "otherAt": "{{name}} guardó un cambio en {{subject}} a las {{time}}.",
+    "unknown": "La versión guardada de {{subject}} ya no coincide con la que estabas editando.",
+    "otherAccount": "Otra cuenta",
+    "recovery": {
+      "move": "El desplazamiento no se guardó. Carga los datos actuales y vuelve a intentarlo.",
+      "remove": "La retirada no se guardó. Carga los datos actuales y vuelve a intentarlo.",
+      "plantDraft": "Tu borrador sigue abierto. Si recargas, se perderán las posiciones, cantidades de plantas y diámetros de copa sin guardar.",
+      "layoutDraft": "Tu borrador sigue abierto. Si recargas, se perderán las posiciones, medidas, distancias y orientación de filas sin guardar.",
+      "measurements": "Revisa los valores actuales. Se conservan las medidas que has introducido.",
+      "resizeHandle": "Tus medidas se conservan. Al revisar los valores actuales se restablece la posición sin guardar."
+    },
+    "refresh": "Cargar datos actuales",
+    "discardDraft": "Recargar y descartar borrador",
+    "reloadFailed": "No se han podido cargar los datos actuales."
+  },
   "individualPlants": {
     "atLocation": "Plantas individuales en esta ubicación",
     "pendingCount": "{{formatted}} aún sin posición",
@@ -459,7 +485,8 @@
     "manualCoordinates": "Introducir coordenadas manualmente",
     "placeHint": "Haz clic o toca dentro de la zona resaltada para colocar un tallo.",
     "saveFailed": "No se pudieron guardar las plantas individuales.",
-    "changedElsewhere": "El plan cambió mientras lo editabas. Al volver a cargarlo, se descartará el borrador.",
+    "requestChanged": "La solicitud no coincide con una operación confirmada. Comprueba las plantas registradas.",
+    "placementUnavailable": "La colocación seleccionada ya no está disponible. Consulta el plan de cultivo actual.",
     "count_one": "{{formatted}} planta individual",
     "count_other": "{{formatted}} plantas individuales",
     "count_many": "{{formatted}} plantas individuales",

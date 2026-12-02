@@ -946,6 +946,20 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   await page.getByTestId('graphical-object-preview').getByRole('button', { name: /Reihenmöhre.*Anbauplan/ }).click();
   await inspector.getByRole('button', { name: 'Weitere Aktionen' }).click();
   await cropMenu.getByRole('menuitem', { name: removeName }).click();
+  await page.route(`**/api${path}`, async route => {
+    await apiRequest(page, 'PATCH', `/planting-plans/${plan.id}/`, { notes: 'Saved before removal' });
+    await route.continue();
+  }, { times: 1 });
+  const [staleRemoval] = await Promise.all([
+    page.waitForResponse(response => response.url().endsWith(path)),
+    removal.getByRole('button', { name: removeName }).click(),
+  ]);
+  expect(staleRemoval.status()).toBe(409);
+  const removalError = removal.getByRole('alert');
+  await expect(removalError).toContainText('Das Entfernen wurde nicht gespeichert.');
+  await expect(removalError).not.toContainText('Entwurf');
+  await expect(removal.getByRole('button', { name: removeName })).toBeDisabled();
+  await removalError.getByRole('button', { name: 'Aktuelle Daten laden' }).click();
   await removal.getByRole('button', { name: removeName }).click();
   const toast = page.getByRole('alert').filter({ hasText: 'Platzierung von „Reihenmöhre“ entfernt.' });
   await expect(toast).toBeVisible();
