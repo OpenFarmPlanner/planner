@@ -1574,12 +1574,22 @@ export function CropForm({
               ) : null}
             />
             {/* Section order (the same for Kultur and Sorte): general, crop
-                rotation (both in BasicInfoSection), life cycle, timing, spacing, yield,
-                seed demand, time windows, germination, site and health,
+                rotation (both in BasicInfoSection), life cycle, timing, time windows, spacing, yield,
+                seed demand, germination, site and health,
                 companion planting, display colour, notes. */}
             <Divider aria-hidden />
             <LifeCycleFields {...sectionProps} isPerennial={isPerennial} inheritedStandingTime={inheritedStandingTime} />
             <TimingSection {...sectionProps} isPerennial={isPerennial} language={i18n?.resolvedLanguage ?? i18n?.language} />
+            {isProjectForm ? (
+              <TimingWindowsSection
+                windows={formData.timing_windows ?? []}
+                errors={errors}
+                onChange={(windows) => handleChange('timing_windows', windows)}
+                t={t}
+                isPerennial={isPerennial}
+                getKindHighlightSx={getTimingWindowKindHighlightSx}
+              />
+            ) : null}
             <SpacingSection
               {...sectionProps}
               showEstimatedCanopy={isProjectForm}
@@ -1591,16 +1601,6 @@ export function CropForm({
               seedRateUnitConstraints={seedRateUnitConstraints}
               showSeedSafetyMargin={isProjectForm}
             />
-            {isProjectForm ? (
-              <TimingWindowsSection
-                windows={formData.timing_windows ?? []}
-                errors={errors}
-                onChange={(windows) => handleChange('timing_windows', windows)}
-                t={t}
-                isPerennial={isPerennial}
-                getKindHighlightSx={getTimingWindowKindHighlightSx}
-              />
-            ) : null}
             <GerminationSection {...sectionProps} />
             <SiteHealthSection {...sectionProps}
               inheritedLight={inheritedLight}

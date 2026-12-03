@@ -2090,8 +2090,8 @@
   },
   "timingWindows": {
     "sectionTitle": "Períodos",
-    "sectionHelp": "Os planos de cultivo assinalam datas fora destes períodos.",
-    "harvestReferenceHelp": "O período de colheita serve de referência para a cultura. Define as datas exatas no plano de cultivo.",
+    "editorTitle": "Períodos sazonais",
+    "done": "Concluído",
     "categoryHeadings": {
       "pre_cultivation": "Viveiro",
       "direct_sowing": "Sementeira direta",
@@ -2104,7 +2104,6 @@
       "planting": "Período de transplantação",
       "harvest": "Período de colheita"
     },
-    "addWindow": "Adicionar período",
     "removeWindow": "Remover período",
     "unitLabel": "Unidade",
     "unitMonth": "Mês",

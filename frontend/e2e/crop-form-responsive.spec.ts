@@ -390,8 +390,7 @@ test('keeps every variety form row on the shared three-column grid', async ({ pa
 });
 
 /**
- * The "Zeiträume" categories share the form width while each row keeps its
- * controls inside its own category. Empty categories keep their add action.
+ * Each seasonal category has a compact heading and add action at every width.
  */
 test.describe('crop form timing windows section', () => {
   test.beforeEach(async ({ page, request }, testInfo) => {
@@ -400,7 +399,7 @@ test.describe('crop form timing windows section', () => {
 
   async function addDirectSowingRow(dialog: Locator): Promise<Locator> {
     const group = dialog.getByRole('group', { name: 'Direktsaatzeitraum' });
-    const addButton = group.getByRole('button', { name: 'Zeitraum hinzufügen' });
+    const addButton = group.getByRole('button', { name: /^Hinzufügen ·/ });
     await addButton.scrollIntoViewIfNeeded();
     await addButton.click();
     await group.getByLabel('Von: Monatsdrittel').selectOption({ label: 'Mitte' });
@@ -419,7 +418,7 @@ test.describe('crop form timing windows section', () => {
     const dialogBox = await inputBox(dialog);
     const fromBox = await inputBox(group.getByLabel('Von: Monat', { exact: true }));
     const toBox = await inputBox(group.getByLabel('Bis: Monat', { exact: true }));
-    const removeBox = await inputBox(group.getByRole('button', { name: 'Zeitraum entfernen' }));
+    const removeBox = await inputBox(group.getByRole('button', { name: /^Zeitraum entfernen ·/ }));
     expect(toBox.y).toBeGreaterThan(fromBox.y + fromBox.height - 1);
     for (const box of [fromBox, toBox, removeBox]) {
       expect(box.x).toBeGreaterThanOrEqual(dialogBox.x);
@@ -428,35 +427,39 @@ test.describe('crop form timing windows section', () => {
     await page.screenshot({ path: test.info().outputPath('timing-windows-375.png'), fullPage: false });
   });
 
-  test('keeps three category columns as a row is added and wraps the categories on a tablet', async ({ page }) => {
+  test('stacks all four categories and keeps collapsed ranges aligned on desktop and tablet', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     const dialog = await openEditCropDialog(page);
-    const categories = ['Anzuchtzeitraum', 'Direktsaatzeitraum', 'Pflanzzeitraum'].map((name) => (
-      dialog.getByRole('group', { name, exact: true })
-    ));
-    const empty = await Promise.all(categories.map(inputBox));
-    await expectOneRow(empty);
-    expect(empty[1].x).toBeGreaterThanOrEqual(empty[0].x + empty[0].width);
-    expect(empty[2].x).toBeGreaterThanOrEqual(empty[1].x + empty[1].width);
-
-    const group = await addDirectSowingRow(dialog);
-    const populated = await Promise.all(categories.map(inputBox));
-    await expectOneRow(populated);
-    expect(populated.map(({ x, width }) => ({ x, width })))
-      .toEqual(empty.map(({ x, width }) => ({ x, width })));
-    const sowing = populated[1];
-    for (const control of await group.getByTestId('timing-window-row').locator('button, select').all()) {
-      const box = await inputBox(control);
-      expect(box.x).toBeGreaterThanOrEqual(sowing.x);
-      expect(box.x + box.width).toBeLessThanOrEqual(sowing.x + sowing.width + 1);
+    const categories = ['Anzuchtzeitraum', 'Direktsaatzeitraum', 'Pflanzzeitraum', 'Erntefenster']
+      .map(name => dialog.getByRole('group', { name, exact: true }));
+    const assertStacked = async () => {
+      const boxes = await Promise.all(categories.map(inputBox));
+      boxes.slice(1).forEach((box, index) => {
+        expect(box.y).toBeGreaterThanOrEqual(boxes[index].y + boxes[index].height - 1);
+        expect(box.x).toBe(boxes[0].x);
+      });
+    };
+    await assertStacked();
+    for (const category of categories) {
+      expect((await inputBox(category)).height).toBeLessThanOrEqual(48);
     }
-    await page.screenshot({ path: test.info().outputPath('timing-windows-1440.png'), fullPage: false });
+    const group = await addDirectSowingRow(dialog);
+    await assertStacked();
+    await group.getByRole('button', { name: 'Fertig' }).press('Enter');
+    const summary = group.getByRole('button', { name: /Bearbeiten · Direktsaatzeitraum 1 · Mitte November bis Ende Februar/ });
+    await expect(summary).toBeFocused();
+    await page.screenshot({ path: test.info().outputPath('timing-windows-1440.png') });
 
     await page.setViewportSize({ width: 768, height: 900 });
-    const tablet = await Promise.all(categories.map(inputBox));
-    await expectOneRow(tablet.slice(0, 2));
-    expect(tablet[2].y).toBeGreaterThanOrEqual(tablet[1].y + tablet[1].height);
+    await assertStacked();
+    await summary.press('Enter');
     await expect(group.getByLabel('Von: Monat', { exact: true })).toHaveValue('11');
+    const bounds = await inputBox(group);
+    for (const control of await group.getByTestId('timing-window-row').locator('button, select').all()) {
+      const box = await inputBox(control);
+      expect(box.x).toBeGreaterThanOrEqual(bounds.x);
+      expect(box.x + box.width).toBeLessThanOrEqual(bounds.x + bounds.width + 1);
+    }
   });
 });
 

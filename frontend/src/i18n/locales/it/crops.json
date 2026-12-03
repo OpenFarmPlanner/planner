@@ -2090,8 +2090,8 @@
   },
   "timingWindows": {
     "sectionTitle": "Periodi",
-    "sectionHelp": "I piani colturali segnalano le date fuori da questi periodi.",
-    "harvestReferenceHelp": "La finestra di raccolta è indicativa per la coltura. Imposta le date esatte nel piano di coltivazione.",
+    "editorTitle": "Periodi stagionali",
+    "done": "Fine",
     "categoryHeadings": {
       "pre_cultivation": "Vivaio",
       "direct_sowing": "Semina diretta",
@@ -2104,7 +2104,6 @@
       "planting": "Periodo di trapianto",
       "harvest": "Finestra di raccolta"
     },
-    "addWindow": "Aggiungi periodo",
     "removeWindow": "Rimuovi periodo",
     "unitLabel": "Unità",
     "unitMonth": "Mese",

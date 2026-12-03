@@ -2023,8 +2023,8 @@
   },
   "timingWindows": {
     "sectionTitle": "Periodes",
-    "sectionHelp": "Teeltplannen markeren datums buiten deze periodes.",
-    "harvestReferenceHelp": "De oogstperiode is een richtlijn voor dit gewas. Stel de exacte datums in het teeltplan in.",
+    "editorTitle": "Seizoensperioden",
+    "done": "Gereed",
     "categoryHeadings": {
       "pre_cultivation": "Opkweek",
       "direct_sowing": "Directe zaai",
@@ -2037,7 +2037,6 @@
       "planting": "Periode voor uitplanten",
       "harvest": "Oogstperiode"
     },
-    "addWindow": "Periode toevoegen",
     "removeWindow": "Periode verwijderen",
     "unitLabel": "Eenheid",
     "unitMonth": "Maand",
