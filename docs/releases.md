@@ -33,6 +33,16 @@ The squash commit's Conventional Commit type controls whether semantic release
 creates a version. A `docs:` commit can carry a label and leave the version
 unchanged. [Commit conventions](../CONTRIBUTING.md#conventional-commits)
 
+## User-facing release notes
+
+`CHANGELOG.md` and the GitHub release notes stay technical. What growers read
+comes from per-change fragments in `release-notes/`, which every
+release-triggering PR adds (or explicitly declines) and CI validates. Neither
+this workflow nor the version PR touches them: `make release-notes
+REVISION=<tag>` assembles the manifest of an exact release or hotfix tag as a
+packaging step, and activation after a verified deploy belongs to Ops. See
+[user-release-notes.md](user-release-notes.md).
+
 ## Flow and credentials
 
 Each push to main, or manual dispatch on main, serializes through one workflow

@@ -46,7 +46,8 @@ A PR closed without merging requires coordinator resolution, never an automatic
 skip. Stop when no authorized eligible work remains.
 
 Each assigned worker may implement, test, push and open or repair its assigned
-PR, using `Fixes #<issue>`. The coordinator alone merges, after all applicable
+PR, using `Fixes #<issue>` and, for a release-triggering title, the
+[user-facing release note](user-release-notes.md) or its no-note reason. The coordinator alone merges, after all applicable
 repository checks and independent code/security reviews pass on the current
 head/base. Finish each assigned item, including review and merge, before that
 worker takes another. Other independently assigned work may use available
