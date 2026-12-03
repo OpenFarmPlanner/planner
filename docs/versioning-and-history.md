@@ -292,7 +292,8 @@ The confirmation dialog requests `GET /api/history/project/restore-preview/?hist
 The project administrator's preview reconstructs and validates the historical
 target without writing data, history, or retained uploads. Each count represents
 an individual active record removed, restored, or changed, with general crops
-and varieties counted separately. A group can show up to five affected names
+and varieties counted separately. Seasonal measurements of areas that exist
+before and after, harvests, crop losses and tasks have their own groups. A group can show up to five affected names
 per action. A change to a bed or field's visual layout counts toward that
 growing area. Internal timestamps and derived normalization fields are ignored
 in the counts. Unsafe or incomplete targets cannot be confirmed. Preview
@@ -320,6 +321,12 @@ consume the budget. A reconstruction beyond these limits returns
    absence, and a creation time after the target establishes later creation.
    Unknown or pruned history, incompatible checkpoints and old restore markers
    without resulting state return `409 project_restore_conflict`.
+   Dated growing-area geometry is restored completely when the baseline
+   checkpoint holds it (#1981); each geometry write records an internal,
+   unlisted revision of the version row before the operation's visible
+   version. Older targets keep the live timeline and refuse protected
+   changes with `409 project_restore_geometry_conflict`; see
+   [growing-area geometry](./growing-area-geometry-history.md#implementation-status).
 3. Validate ownership, historical parents, external references and final general
    crop identities. Refuse untracked/external cascades. Missing optional global
    references retain the established nulling behavior; required missing parents
@@ -344,8 +351,8 @@ consume the budget. A reconstruction beyond these limits returns
 This versions farm domain data, not accounts, memberships, API tokens, shared
 public-library records or project access/lifecycle settings. The ordered domain
 registry covers the original restorable types plus private supplier rows, seed
-packages, task templates, season patterns and media metadata. Crop timing windows
-remain embedded in their parent snapshot. It does not recreate file bytes that
+packages, task templates, season patterns, dated growing-area geometry and media
+metadata. Crop timing windows remain embedded in their parent snapshot. It does not recreate file bytes that
 have already been removed from storage. An incomplete old version remains
 readable but cannot be destructively reconstructed by guessing.
 

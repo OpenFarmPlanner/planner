@@ -1977,7 +1977,7 @@
       "loading": "Vérification des changements…",
       "unavailable": "L’aperçu est indisponible. Actualisez-le pour vérifier à nouveau le projet.",
       "conflict": "Cette version ne peut pas être restaurée en toute sécurité. Choisissez une autre version ou actualisez l’aperçu.",
-      "geometry_conflict": "Cette version modifierait des dimensions protégées de zones de culture. Choisissez une autre version.",
+      "geometry_conflict": "Les dimensions ou la disponibilité des zones de culture ne peuvent pas être restaurées en toute sécurité pour cette version. Choisissez une version plus récente.",
       "stale": "Le projet ou la version sélectionnée a changé. Actualisez l’aperçu et vérifiez les changements avant de restaurer.",
       "too_large": "Ce projet dépasse la taille maximale pour l’aperçu de restauration. Contactez l’assistance.",
       "throttled": "Trop de demandes d’aperçu. Patientez un instant, puis actualisez l’aperçu.",
@@ -1992,6 +1992,10 @@
         "locations": "Sites",
         "fields": "Parcelles",
         "beds": "Planches",
+        "area_measurements": "Dimensions saisonnières des zones de culture",
+        "harvests": "Récoltes",
+        "crop_losses": "Pertes de culture",
+        "tasks": "Tâches",
         "other": "Autres éléments du projet"
       },
       "actions": {

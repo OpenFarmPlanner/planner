@@ -568,9 +568,18 @@ def demo_project_used_filter(prefix: str = '') -> Q:
     marker counts any revision. Pass `prefix` (e.g. `'project__'`) to filter a
     related model; combine with `.distinct()` when counting.
     """
-    return Q(**{f'{prefix}entity_revisions__created_at__gt': F(f'{prefix}demo_seeded_at')}) | Q(
-        **{f'{prefix}demo_seeded_at__isnull': True, f'{prefix}entity_revisions__isnull': False},
+    from farm.history.geometry_evidence import GEOMETRY_ENTITY_TYPE
+
+    # Geometry evidence is derived from area writes (#1981), never a use of its own.
+    # Two ranges keep the condition on the same revision row as the date.
+    revision = f'{prefix}entity_revisions__entity_type'
+    counted = Q(**{f'{revision}__lt': GEOMETRY_ENTITY_TYPE}) | Q(
+        **{f'{revision}__gt': GEOMETRY_ENTITY_TYPE},
     )
+    return (
+        Q(**{f'{prefix}entity_revisions__created_at__gt': F(f'{prefix}demo_seeded_at')})
+        | Q(**{f'{prefix}demo_seeded_at__isnull': True})
+    ) & counted
 
 
 def is_demo_project_description(description: str | None) -> bool:

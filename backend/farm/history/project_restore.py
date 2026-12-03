@@ -1,8 +1,7 @@
 """Atomic project restoration with explicit absence and restorable checkpoints."""
 
 import json
-from collections.abc import Iterable
-from contextlib import closing
+from contextlib import closing, nullcontext
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -41,9 +40,11 @@ from farm.services.crop_inheritance import lock_crop_project
 from farm.services.crop_media import reconcile_media_orphans
 from farm.services.growing_area_geometry import (
     AREA_MODELS,
+    SETUP_ORIGINS,
     GeometryHistoryConflict,
+    align_area_rows_to_timeline,
     reconcile_project_geometry,
-    removable_with_area,
+    validate_geometry_timeline_rows,
     validate_project_geometry_target,
 )
 from farm.services.timing_windows import (
@@ -54,6 +55,7 @@ from farm.services.timing_windows import (
 )
 from farm.services.usage_capture import observe_restored_state
 
+from .geometry_evidence import GEOMETRY_ENTITY_TYPE, geometry_revisions_suppressed
 from .project_restore_impact import (
     restore_preview_token,
     summarize_restore,
@@ -63,6 +65,7 @@ from .records import (
     _ENTITY_TYPE_LABELS,
     _RESTORABLE_ENTITY_TYPES,
     _canonical_entity_type,
+    internal_project_versions,
     record_entity_revision,
 )
 from .restore import (
@@ -78,6 +81,9 @@ for _model, _label in _RESTORABLE_ENTITY_TYPES:
     if _model is Season:
         PROJECT_STATE_MODELS.append((SeasonPattern, "season_pattern"))
     PROJECT_STATE_MODELS.append((_model, _label))
+    if _model is Season:
+        # Dated geometry follows its areas and the season that explains it (#1981).
+        PROJECT_STATE_MODELS.append((GrowingAreaGeometryVersion, GEOMETRY_ENTITY_TYPE))
     if _model is Crop:
         PROJECT_STATE_MODELS.extend(
             [
@@ -179,7 +185,13 @@ def ensure_project_checkpoint(project: Project, *, user_name: str = "") -> None:
     )
     with transaction.atomic():
         lock_crop_project(project.pk)
-        if not checkpoints.exists():
+        geometry_key = f"snapshot__{CHECKPOINT_KEY}__has_key"
+        if checkpoints.filter(**{geometry_key: GEOMETRY_ENTITY_TYPE}).exists():
+            return
+        # A project whose checkpoints predate #1981 gets one internal baseline
+        # with its dated geometry, so later versions restore it completely.
+        upgrade = checkpoints.exists()
+        with internal_project_versions() if upgrade else nullcontext():
             record_project_checkpoint(
                 project,
                 capture_project_state(project, lock=True),
@@ -204,11 +216,13 @@ def _checkpoint_state(snapshot: dict[str, Any]) -> ProjectState | None:
     rotation_models = {"parcel_rotation_group", "parcel_rotation_member"}
     if not rotation_models.intersection(state):
         state = {**state, **{label: {} for label in rotation_models}}
+    # Checkpoints before #1981 hold no dated geometry; it stays unknown, not absent.
+    expected = set(_MODELS) - ({GEOMETRY_ENTITY_TYPE} - state.keys())
     # Older checkpoints predate the loss table or both dated event features.
     for added in ({"crop_loss"}, {"crop_loss", "harvest_record", "harvest_allocation"}):
-        if set(state) == set(_MODELS) - added:
+        if set(state) == expected - added:
             return {**state, **{label: {} for label in added}}
-    if set(state) != set(_MODELS):
+    if set(state) != expected:
         raise ProjectRestoreConflict("incompatible checkpoint")
     return state
 
@@ -220,7 +234,7 @@ def reconstruct_project_state(
 ) -> ProjectState:
     """Reconstruct at an exact (timestamp, id); unknown is never inferred as absent."""
     history = _restore_history(project, revision)
-    return _reconstruct_project_state(project, revision, current, history)
+    return _reconstruct_project_state(project, revision, current, history)[0]
 
 
 @dataclass(frozen=True)
@@ -258,17 +272,50 @@ def _restore_history(project: Project, revision: EntityRevision) -> _RestoreHist
 
 def _reconstruct_project_state(
     project: Project, revision: EntityRevision, current: ProjectState, history: _RestoreHistory,
-) -> ProjectState:
+) -> tuple[ProjectState, bool]:
+    """Return the target and whether its dated geometry is completely evidenced.
+
+    Only a checkpoint that holds the geometry timeline proves which versions
+    existed. Before it, the live timeline is kept and checked as before #1981.
+    """
     state, seen, checkpoint = _revision_overlay(history)
+    geometry_known = checkpoint is not None and GEOMETRY_ENTITY_TYPE in checkpoint
     if checkpoint is not None:
         for label, objects in checkpoint.items():
             state[label].update(
                 {pk: snapshot for pk, snapshot in objects.items() if (label, pk) not in seen}
             )
     _apply_recorded_parent_deletions(state, seen)
+    if not geometry_known:
+        _keep_live_geometry(state, seen, current)
     if history.later_evidence is not None:
-        _require_legacy_evidence(project, revision, current, seen, state, history.later_evidence)
-    return state
+        _require_legacy_evidence(
+            project, revision, current, seen, state, history.later_evidence,
+            skip=frozenset() if geometry_known else frozenset({GEOMETRY_ENTITY_TYPE}),
+        )
+    return state, geometry_known
+
+
+def _keep_live_geometry(
+    state: ProjectState, seen: set[tuple[str, str]], current: ProjectState,
+) -> None:
+    """Legacy targets keep the live timeline; an area removed takes only its setup records."""
+    areas = {kind: state[kind].keys() for kind in AREA_MODELS}
+    kept: dict[str, dict[str, Any]] = {}
+    for pk, row in current[GEOMETRY_ENTITY_TYPE].items():
+        seen.add((GEOMETRY_ENTITY_TYPE, pk))
+        owner = next(kind for kind in AREA_MODELS if row.get(f"{kind}_id") is not None)
+        parent = (
+            ("location", row.get("parent_location_id")), ("field", row.get("parent_field_id")),
+        )
+        present = str(row[f"{owner}_id"]) in areas[owner] and all(
+            value is None or str(value) in areas[kind] for kind, value in parent
+        )
+        if present:
+            kept[pk] = dict(row)
+        elif row.get("origin") not in SETUP_ORIGINS:
+            raise ProjectRestoreGeometryConflict("protected dated geometry history")
+    state[GEOMETRY_ENTITY_TYPE] = kept
 
 
 def _revision_overlay(
@@ -342,6 +389,8 @@ def _require_legacy_evidence(
     seen: set[tuple[str, str]],
     state: ProjectState,
     later_evidence: models.QuerySet[EntityRevision],
+    *,
+    skip: frozenset[str] = frozenset(),
 ) -> None:
     for model, label in PROJECT_STATE_MODELS:
         unknown = {
@@ -370,7 +419,7 @@ def _require_legacy_evidence(
     for row in later_evidence.order_by("created_at", "id").iterator(chunk_size=50):
         entity_type = _canonical_entity_type(row.entity_type)
         key = (entity_type, str(row.object_id))
-        if entity_type not in _MODELS or key in seen or key in future_keys:
+        if entity_type not in _MODELS or entity_type in skip or key in seen or key in future_keys:
             continue
         future_keys.add(key)
         if key[1] in state[entity_type]:
@@ -475,28 +524,27 @@ def _delete_restored_rows(project: Project, queryset: models.QuerySet) -> None:
         with transaction.atomic():
             queryset.delete()
     except RestrictedError as exc:
-        plans = _restricted_plans(project, exc)
-        PlantingPlan.objects.filter(project=project, pk__in=[plan.pk for plan in plans]).delete()
+        for item in _restricted_rows(project, exc):
+            type(item)._base_manager.filter(project=project, pk=item.pk).delete()
         queryset.delete()
 
 
-def _restricted_plans(project: Project, error: RestrictedError) -> list[models.Model]:
-    """Plans whose growing area a restore removes; the restore recreates them.
+def _restricted_rows(project: Project, error: RestrictedError) -> list[models.Model]:
+    """Rows whose growing area a restore removes; the target replaces them.
 
     Plans RESTRICT their area so ordinary deletes cannot take them along
-    (#1634). A restore that removes a later parent still replaces the whole
-    affected subtree, as the former cascade did.
+    (#1634), and dated geometry RESTRICTs a former parent. A restore that
+    removes a later parent still replaces the whole affected subtree, as the
+    former cascade did. The validated target already holds every version it
+    keeps, including its historical parent (#1981).
     """
     restricted = list(error.restricted_objects)
     if restricted and all(
-        isinstance(item, PlantingPlan) and item.project_id == project.pk for item in restricted
-    ):
-        return restricted
-    if any(
-        isinstance(item, GrowingAreaGeometryVersion) and item.project_id == project.pk
+        item.project_id == project.pk
+        and isinstance(item, PlantingPlan | GrowingAreaGeometryVersion)
         for item in restricted
     ):
-        raise ProjectRestoreGeometryConflict("protected dated geometry history") from error
+        return restricted
     raise ProjectRestoreConflict("protected dependent data") from error
 
 
@@ -507,7 +555,7 @@ def _validate_delete(project: Project, instances: list[models.Model]) -> None:
     try:
         collector.collect(instances)
     except RestrictedError as exc:
-        _validate_delete(project, _restricted_plans(project, exc))
+        _validate_delete(project, _restricted_rows(project, exc))
         # The collector has also populated the cascades from the original areas.
     except ProtectedError as exc:
         raise ProjectRestoreConflict("protected dependent data") from exc
@@ -521,9 +569,6 @@ def _validate_collected(project: Project, collector: Collector) -> None:
     for model, objects in collected:
         if model._meta.model_name == "croptimingwindow":
             continue
-        if model is GrowingAreaGeometryVersion:
-            _validate_geometry_removal(project, objects)
-            continue
         if model not in _MODELS.values() or any(obj.project_id != project.pk for obj in objects):
             raise ProjectRestoreConflict("untracked dependent data")
     for (_field, _value), groups in collector.field_updates.items():
@@ -534,25 +579,31 @@ def _validate_collected(project: Project, collector: Collector) -> None:
                 raise ProjectRestoreConflict("external dependent data")
 
 
-def _validate_geometry_removal(
-    project: Project, versions: Iterable[GrowingAreaGeometryVersion],
-) -> None:
-    collected = tuple(versions)
-    if removable_with_area(GrowingAreaGeometryVersion, collected, project.pk):
-        return
-    if all(version.project_id == project.pk for version in collected):
-        raise ProjectRestoreGeometryConflict("protected dated geometry history")
-    raise ProjectRestoreConflict("untracked dependent data")
+def _kept_geometry(target: ValidatedRows, current: ProjectState) -> set[int]:
+    """Versions the target leaves as they are; every other one is replaced.
+
+    Replacing changed versions before areas are removed releases a former
+    parent that only a later correction referred to.
+    """
+    live = current[GEOMETRY_ENTITY_TYPE]
+    return {
+        pk for pk, row in target[GrowingAreaGeometryVersion].items()
+        if str(pk) in live and all(
+            live[str(pk)].get(key) == value for key, value in row.items() if key not in _TIMESTAMPS
+        )
+    }
 
 
-def _check_planning_removal_assignments(
-    project: Project, target: ValidatedRows, current: ProjectState,
-) -> None:
-    """Project snapshots restore entities but do not roll back dated planning removals."""
-    markers = GrowingAreaGeometryVersion.objects.applicable().filter(
-        project=project, origin=GrowingAreaGeometryVersion.ORIGIN_PLANNING_REMOVAL,
-    )
-    removed = {(row.kind, row.owner_id): row.effective_from.isoformat() for row in markers}
+def _check_planning_removal_assignments(target: ValidatedRows, current: ProjectState) -> None:
+    """A changed assignment must not reach an area the target removes from planning."""
+    removed = {}
+    for row in target[GrowingAreaGeometryVersion].values():
+        if row.get("superseded") or row.get("origin") != (
+            GrowingAreaGeometryVersion.ORIGIN_PLANNING_REMOVAL
+        ):
+            continue
+        kind = next(kind for kind in AREA_MODELS if row.get(f"{kind}_id") is not None)
+        removed[(kind, row[f"{kind}_id"])] = str(row["effective_from"])
     if not removed:
         return
     today = timezone.localdate().isoformat()
@@ -582,10 +633,27 @@ def _check_planning_removal_assignments(
 
 
 def _validated_target(
-    project: Project, state: ProjectState, current: ProjectState,
+    project: Project, state: ProjectState, current: ProjectState, *, geometry_known: bool = True,
 ) -> ValidatedRows:
+    """Validate the complete target, its dated geometry included (#1981).
+
+    A completely evidenced timeline is checked as a whole and becomes the
+    authority for present measurements. A legacy target keeps the live
+    timeline, which the apply step reconciles as before.
+    """
+    if GEOMETRY_ENTITY_TYPE not in state:
+        _keep_live_geometry(state, set(), current)
+        geometry_known = False
+    if geometry_known:
+        try:
+            validate_geometry_timeline_rows(state[GEOMETRY_ENTITY_TYPE].values())
+        except GeometryHistoryConflict as exc:
+            raise ProjectRestoreConflict("inconsistent historical geometry") from exc
+        align_area_rows_to_timeline(
+            {kind: state[kind] for kind in AREA_MODELS}, state[GEOMETRY_ENTITY_TYPE].values(),
+        )
     target = _validated_rows(project, state)
-    _check_planning_removal_assignments(project, target, current)
+    _check_planning_removal_assignments(target, current)
     _validate_restored_general_identities(
         {int(pk): row for pk, row in current["crop"].items()},
         {pk: row for pk, row in target[Crop].items() if row.get("deleted_at") is None},
@@ -601,10 +669,20 @@ def apply_project_state(
     target = validated_target if validated_target is not None else _validated_target(
         project, state, current,
     )
+    # The resulting checkpoint records the restored timeline as a whole.
+    with geometry_revisions_suppressed():
+        _apply_validated_state(project, state, current, target)
+
+
+def _apply_validated_state(
+    project: Project, state: ProjectState, current: ProjectState, target: ValidatedRows,
+) -> None:
     crop_rows = target[Crop]
+    kept_geometry = _kept_geometry(target, current)
     _prepare_restored_uploads(project, state, current)
     for model, label in reversed(PROJECT_STATE_MODELS):
-        removed = set(map(int, current[label])) - set(target[model])
+        kept = kept_geometry if model is GrowingAreaGeometryVersion else set(target[model])
+        removed = set(map(int, current[label])) - kept
         queryset = _model_manager(model).filter(project=project, pk__in=removed)
         if model is Crop:
             # Keep crop identity/provenance and drain-only legacy audit records.
@@ -852,15 +930,15 @@ def _check_preview_target_size(state: ProjectState) -> None:
 
 def _restore_states(
     project: Project, revision: EntityRevision, *, lock: bool, bounded: bool,
-) -> tuple[ProjectState, ProjectState]:
+) -> tuple[ProjectState, ProjectState, bool]:
     history = _restore_history(project, revision)
     if bounded:
         _check_preview_size(project, history)
     current = capture_project_state(project, lock=lock)
-    state = _reconstruct_project_state(project, revision, current, history)
+    state, geometry_known = _reconstruct_project_state(project, revision, current, history)
     if bounded:
         _check_preview_target_size(state)
-    return current, state
+    return current, state, geometry_known
 
 
 def preview_project_restore(project: Project, revision_id: int) -> dict:
@@ -869,16 +947,20 @@ def preview_project_restore(project: Project, revision_id: int) -> dict:
         with transaction.atomic():
             lock_crop_project(project.pk)
             revision = _locked_preview_revision(project, revision_id)
-            current, state = _restore_states(project, revision, lock=False, bounded=True)
-            target = _validated_target(project, state, current)
+            current, state, geometry_known = _restore_states(
+                project, revision, lock=False, bounded=True,
+            )
+            target = _validated_target(project, state, current, geometry_known=geometry_known)
             _validate_preview_removals_and_identities(project, current, target)
             _uploads_to_retain(state, current, max_checks=MAX_PREVIEW_STORAGE_CHECKS)
             effective = _effective_target(state, current, target)
-            area_rows = {
-                model: [model(**row) for row in effective[kind].values()]
-                for kind, model in AREA_MODELS.items()
-            }
-            validate_project_geometry_target(project, area_rows)
+            if not geometry_known:
+                # Execution reconciles legacy targets against the live timeline.
+                area_rows = {
+                    model: [model(**row) for row in effective[kind].values()]
+                    for kind, model in AREA_MODELS.items()
+                }
+                validate_project_geometry_target(project, area_rows)
             return {
                 "token": restore_preview_token(project.pk, revision.pk, current, effective),
                 "impact": summarize_restore(current, effective),
@@ -905,10 +987,10 @@ def restore_project_version(
             lock_crop_project(project.pk)
             if preview_token is not None:
                 revision = _locked_preview_revision(project, revision.pk)
-            current, state = _restore_states(
+            current, state, geometry_known = _restore_states(
                 project, revision, lock=True, bounded=preview_token is not None,
             )
-            target = _validated_target(project, state, current)
+            target = _validated_target(project, state, current, geometry_known=geometry_known)
             if preview_token is not None:
                 effective = _effective_target(state, current, target)
                 expected = restore_preview_token(project.pk, revision.pk, current, effective)

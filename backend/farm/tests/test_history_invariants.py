@@ -10,6 +10,7 @@ pre-restore state. See docs/versioning-and-history.md#what-to-check-before-chang
 import io
 from dataclasses import dataclass
 from datetime import date, timedelta
+from decimal import Decimal
 from itertools import pairwise
 from typing import Any
 from unittest.mock import patch
@@ -40,6 +41,7 @@ from farm.history.throttling import (
 )
 from farm.models import (
     BatchOperation,
+    Bed,
     Crop,
     CropCompanion,
     CropSupplierData,
@@ -233,7 +235,10 @@ class CompositeMutationHistoryTests(HistoryInvariantTestCase):
         copy = self.write('duplicate field', 'post', path, {
             'name': 'South field', 'replace_search': 'North', 'replace_with': 'South',
         })
-        self.assert_completed_action(before.revision, 'field', ['bed', 'bed'])
+        # The copied field and beds record their dated setup before the completed version.
+        self.assert_completed_action(before.revision, 'field', [
+            'bed', 'bed', *['growing_area_geometry_version'] * 3,
+        ])
         after = self.versions[-1].state
         copied_id = copy['field']['id']
         self.assertEqual(after['field'][str(copied_id)]['light_condition'], 'shade')
@@ -441,7 +446,7 @@ class ProjectRestorePreviewTests(HistoryInvariantTestCase):
         payload = response.json()
         impact = {row['category']: row for row in payload['impact']}
         self.assertEqual(set(impact), {
-            'crops', 'varieties', 'planting_plans', 'locations', 'fields', 'beds', 'other',
+            'crops', 'varieties', 'planting_plans', 'locations', 'fields', 'beds', 'tasks',
         })
         self.assertEqual(impact['crops']['removed'], {
             'count': 7, 'names': [f'Later crop {index}' for index in range(5)],
@@ -456,7 +461,7 @@ class ProjectRestorePreviewTests(HistoryInvariantTestCase):
         self.assertEqual(impact['locations']['restored'], {'count': 1, 'names': ['North']})
         self.assertEqual(impact['fields']['restored'], {'count': 1, 'names': ['Courtyard']})
         self.assertEqual(impact['beds']['restored'], {'count': 1, 'names': ['Bed One']})
-        self.assertEqual(impact['other']['changed'], {'count': 1, 'names': []})
+        self.assertEqual(impact['tasks']['changed'], {'count': 1, 'names': ['Transplant']})
         self.assertEqual(impact['crops']['restored'], {'count': 0, 'names': []})
         self.assertEqual(capture_project_state(self.project), before)
         self.assertEqual(self.history_counts(), counts)
@@ -478,7 +483,8 @@ class ProjectRestorePreviewTests(HistoryInvariantTestCase):
             'name': 'Measured bed', 'field': field['id'], 'length_m': 4, 'width_m': 1.5,
         })
 
-    def test_protected_physical_resize_is_refused_during_preview_without_writes(self):
+    def test_restoring_before_a_physical_resize_previews_and_reverts_it(self):
+        """#1945/#1981: a full restore reverts the resize with the records relying on it."""
         today = date.today()
         previous = self.write('previous season', 'post', '/seasons/', {
             'start_date': today - timedelta(days=366), 'end_date': today - timedelta(days=1),
@@ -494,35 +500,32 @@ class ProjectRestorePreviewTests(HistoryInvariantTestCase):
             'harvest_date': today - timedelta(days=100),
             'harvest_end_date': today - timedelta(days=90),
         })
-        historical = self.versions[-1].revision
-        before_bed = next(version.revision for version in self.versions if version.step == 'field')
+        historical = self.versions[-1]
         geometry_preview = self.client.post(f'{API}/growing-area-geometry/preview/', {
             'kind': 'bed', 'id': bed['id'], 'season': current['id'],
             'action': 'physical_change', 'width_m': 2.5,
         }, format='json')
         self.assertEqual(geometry_preview.status_code, 200, geometry_preview.json())
-        resized = self.client.post(f'{API}/growing-area-geometry/confirm/', {
+        self.write('resize', 'post', '/growing-area-geometry/confirm/', {
             'token': geometry_preview.json()['token'], 'request_id': str(uuid4()),
-        }, format='json')
-        self.assertEqual(resized.status_code, 200, resized.json())
+        })
         before, counts = capture_project_state(self.project), self.history_counts()
-        versions = GrowingAreaGeometryVersion.objects.filter(bed_id=bed['id']).order_by('pk')
-        timeline = list(versions.values())
 
-        for target in (historical, before_bed):
-            with self.subTest(target=target.pk):
-                response = self.preview(target)
-                self.assertEqual(response.status_code, 409, response.json())
-                self.assertEqual(response.json()['code'], 'project_restore_geometry_conflict')
-                self.assertNotIn('token', response.json())
-                self.assert_refusal_is_atomic(response.status_code, before, counts)
-                self.assertEqual(list(versions.values()), timeline)
+        response = self.preview(historical.revision)
+        self.assertEqual(response.status_code, 200, response.json())
+        impact = {row['category']: row for row in response.json()['impact']}
+        self.assertEqual(impact['beds']['changed'], {'count': 1, 'names': ['Measured bed']})
+        self.assertGreater(impact['area_measurements']['removed']['count'], 0)
+        self.assert_state(before, 'a preview changed the project')
+        self.assertEqual(self.history_counts(), counts)
 
-                # Direct requests still encounter the transactional guard.
-                response = self.client.post(RESTORE_URL, {'history_id': target.pk}, format='json')
-                self.assertEqual(response.json()['code'], 'project_restore_geometry_conflict')
-                self.assert_refusal_is_atomic(response.status_code, before, counts)
-                self.assertEqual(list(versions.values()), timeline)
+        confirmed = self.confirm(historical.revision, response.json()['token'])
+        self.assertEqual(confirmed.status_code, 200, confirmed.json())
+        self.assert_state(historical.state, 'the restore does not reproduce the pre-resize state')
+        bed_row = Bed.objects.get(pk=bed['id'])
+        self.assertEqual((bed_row.width_m, bed_row.area_sqm), (1.5, Decimal('6.0')))
+        self.assertEqual(self.restore(self.latest_backup()), 200)
+        self.assert_state(before, 'the automatic backup does not reproduce the resize')
 
     def test_preview_allows_restoring_a_different_setup_measurement(self):
         bed = self.measured_bed()
@@ -1678,3 +1681,208 @@ class HistoryLibraryCompanionRoundTripTests(HistoryInvariantTestCase):
         library = self.library_state()
         self.round_trip_every_version()
         self.assertEqual(self.library_state(), library, 'restoring changed library records')
+
+
+GEOMETRY = 'growing_area_geometry_version'
+
+
+class SeasonalGeometryRestoreTests(HistoryInvariantTestCase):
+    """#1981: a full restore reconstructs season-effective geometry with its dependants."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        today = date.today()
+        self.previous = self.write('previous season', 'post', '/seasons/', {
+            'start_date': today - timedelta(days=366), 'end_date': today - timedelta(days=1),
+        })
+        self.current = self.write('current season', 'post', '/seasons/', {
+            'start_date': today, 'end_date': today + timedelta(days=90),
+        })
+        self.next = self.write('next season', 'post', '/seasons/', {
+            'start_date': today + timedelta(days=91), 'end_date': today + timedelta(days=455),
+        })
+        location = self.write('location', 'post', '/locations/', {'name': 'Garden'})
+        field = self.write('field', 'post', '/fields/', {
+            'name': 'Plot', 'location': location['id'],
+        })
+        self.client.defaults['HTTP_X_SEASON_ID'] = str(self.previous['id'])
+        self.bed = self.write('bed', 'post', '/beds/', {
+            'name': 'Resized bed', 'field': field['id'], 'length_m': 4, 'width_m': 1.5,
+        })
+        self.spare = self.write('spare bed', 'post', '/beds/', {
+            'name': 'Removed bed', 'field': field['id'], 'length_m': 2, 'width_m': 1,
+        })
+        del self.client.defaults['HTTP_X_SEASON_ID']
+        self.crop = self.write('crop', 'post', '/crops/', {'name': 'Tomato'})
+        for bed in (self.bed, self.spare):
+            self.write('previous planting', 'post', '/planting-plans/', {
+                'crop': self.crop['id'], 'bed': bed['id'], 'season': self.previous['id'],
+                'planting_date': today - timedelta(days=200), 'area_usage_sqm': 1,
+                'harvest_date': today - timedelta(days=100),
+                'harvest_end_date': today - timedelta(days=90),
+            })
+        self.target = self.versions[-1]
+
+    def physical_change(self, season: dict, width: float, *, graphic: bool = False) -> None:
+        body = {
+            'kind': 'bed', 'id': self.bed['id'], 'season': season['id'],
+            'action': 'physical_change', 'width_m': width,
+        }
+        if graphic:
+            url = f"{API}/beds/{self.bed['id']}/"
+            headers = {'HTTP_X_SEASON_ID': str(season['id'])}
+            geometry = self.client.get(url, **headers).json()
+            match = {
+                key: geometry['geometry'][key]
+                for key in ('as_of', 'version_id', 'revision', 'timeline_revision')
+            }
+            match['updated_at'] = geometry['updated_at']
+            requested = self.client.patch(f'{url}?graphic_measurement=checked', {
+                'width_m': width, 'expected_geometry': match,
+            }, format='json', **headers)
+            self.assertEqual(requested.status_code, 409, requested.json())
+            body['graphic_resize'] = requested.json()['graphic_resize']
+        preview = self.client.post(f'{API}/growing-area-geometry/preview/', body, format='json')
+        self.assertEqual(preview.status_code, 200, preview.json())
+        self.assertTrue(preview.json()['can_confirm'], preview.json())
+        self.write('physical change', 'post', '/growing-area-geometry/confirm/', {
+            'token': preview.json()['token'], 'request_id': str(uuid4()),
+        })
+
+    def later_work(self, *, graphic: bool) -> None:
+        """Resize, rely on the new size, schedule another size and remove a bed later."""
+        today = date.today()
+        self.physical_change(self.current, 2.5, graphic=graphic)
+        plan = self.write('plan on the enlarged bed', 'post', '/planting-plans/', {
+            'crop': self.crop['id'], 'bed': self.bed['id'], 'season': self.current['id'],
+            'planting_date': today + timedelta(days=5), 'area_usage_sqm': 9,
+            'harvest_date': today + timedelta(days=50),
+            'harvest_end_date': today + timedelta(days=60),
+        })
+        self.write('harvest', 'post', '/harvests/', {
+            'crop': self.crop['id'], 'date': today.isoformat(), 'quantity': '3', 'unit': 'kg',
+            'allocations': [{'planting_plan': plan['id'], 'quantity': '3'}],
+        })
+        self.write('crop loss', 'post', '/crop-losses/', {
+            'planting_plan': plan['id'], 'date': today.isoformat(), 'loss_type': 'partial',
+            'cause': 'frost', 'extent_value': '10', 'extent_unit': 'percent',
+        })
+        self.write('task', 'post', '/tasks/', {
+            'title': 'Mulch', 'season': self.current['id'], 'planting_plan': plan['id'],
+        })
+        self.physical_change(self.next, 3)
+        removal = self.client.post(f'{API}/growing-area-removal/preview/', {
+            'kind': 'bed', 'ids': [self.spare['id']], 'season': self.next['id'],
+            'resolution': 'keep',
+        }, format='json')
+        self.assertTrue(removal.json()['can_confirm'], removal.json())
+        self.write('remove bed from next season', 'post', '/growing-area-removal/confirm/', {
+            'token': removal.json()['token'], 'request_id': str(uuid4()),
+        })
+
+    def preview(self, revision: EntityRevision):
+        return self.client.get(RESTORE_PREVIEW_URL, {'history_id': revision.pk})
+
+    def assert_restores_target_completely(self) -> None:
+        before, counts = capture_project_state(self.project), self.history_counts()
+        later_versions = set(before[GEOMETRY]) - set(self.target.state[GEOMETRY])
+        self.assertTrue(later_versions, 'the scenario recorded no later geometry')
+
+        response = self.preview(self.target.revision)
+        self.assertEqual(response.status_code, 200, response.json())
+        impact = {row['category']: row for row in response.json()['impact']}
+        for category in ('area_measurements', 'planting_plans', 'harvests', 'crop_losses'):
+            self.assertGreater(impact[category]['removed']['count'], 0, category)
+        self.assertIn('Resized bed', impact['beds']['changed']['names'])
+        self.assert_state(before, 'a preview changed the project')
+        self.assertEqual(self.history_counts(), counts)
+
+        confirmed = self.client.post(RESTORE_URL, {
+            'history_id': self.target.revision.pk, 'preview_token': response.json()['token'],
+        }, format='json')
+        self.assertEqual(confirmed.status_code, 200, confirmed.json())
+        self.assert_state(self.target.state, 'the full restore differs from the target')
+        self.assertFalse(GrowingAreaGeometryVersion.objects.filter(pk__in=later_versions).exists())
+        bed = Bed.objects.get(pk=self.bed['id'])
+        self.assertEqual((bed.width_m, bed.area_sqm), (1.5, Decimal('6.0')))
+        for season in (self.previous, self.current, self.next):
+            geometry = self.client.get(
+                f"{API}/beds/{self.bed['id']}/", HTTP_X_SEASON_ID=str(season['id']),
+            ).json()
+            self.assertEqual(geometry['area_sqm'], '6.0', season)
+            self.assertEqual(geometry['geometry']['status'], 'active', season)
+        spare = self.client.get(
+            f"{API}/beds/{self.spare['id']}/", HTTP_X_SEASON_ID=str(self.next['id']),
+        ).json()
+        self.assertEqual(spare['geometry']['status'], 'active')
+
+        backup = self.latest_backup()
+        self.assertEqual(self.restore(backup), 200)
+        self.assert_state(before, 'the automatic backup does not reproduce the later work')
+
+    def test_typed_resize_and_later_records_restore_and_round_trip(self) -> None:
+        self.later_work(graphic=False)
+        self.assert_restores_target_completely()
+        self.round_trip_every_version()
+
+    def test_graphic_resize_and_later_records_restore_completely(self) -> None:
+        self.later_work(graphic=True)
+        self.assert_restores_target_completely()
+
+    def strip_geometry_from_checkpoints(self) -> None:
+        for revision in EntityRevision.objects.filter(
+            project=self.project, entity_type='project', snapshot__has_key=CHECKPOINT_KEY,
+        ):
+            snapshot = revision.snapshot
+            snapshot[CHECKPOINT_KEY].pop(GEOMETRY)
+            EntityRevision.objects.filter(pk=revision.pk).update(snapshot=snapshot)
+
+    def test_legacy_checkpoint_without_geometry_refuses_atomically(self) -> None:
+        self.physical_change(self.current, 2.5)
+        self.strip_geometry_from_checkpoints()
+        before, counts = capture_project_state(self.project), self.history_counts()
+
+        response = self.preview(self.target.revision)
+        self.assertEqual(response.json()['code'], 'project_restore_geometry_conflict')
+        self.assert_refusal_is_atomic(response.status_code, before, counts)
+        response = self.client.post(
+            RESTORE_URL, {'history_id': self.target.revision.pk}, format='json',
+        )
+        self.assertEqual(response.json()['code'], 'project_restore_geometry_conflict')
+        self.assert_refusal_is_atomic(response.status_code, before, counts)
+
+    def test_legacy_project_records_a_hidden_geometry_baseline_on_its_next_write(self) -> None:
+        self.strip_geometry_from_checkpoints()
+        self.write('rename crop', 'patch', f"/crops/{self.crop['id']}/", {'notes': 'Baseline'})
+        baseline = EntityRevision.objects.filter(
+            project=self.project, entity_type='project',
+            **{f'snapshot__{CHECKPOINT_KEY}__has_key': GEOMETRY},
+        ).get()
+        self.assertTrue(baseline.snapshot['_project_version_internal'])
+        entries = self.client.get(f'{API}/history/project/').json()
+        listed = {entry['history_id'] for entry in entries}
+        self.assertNotIn(baseline.pk, listed)
+        self.target = self.versions[-1]
+        self.later_work(graphic=False)
+        self.assert_restores_target_completely()
+
+    def test_inconsistent_historical_timeline_is_refused_in_preview_and_execution(self) -> None:
+        self.physical_change(self.current, 2.5)
+        recorded = EntityRevision.objects.filter(
+            project=self.project, entity_type=GEOMETRY, object_id__in=self.target.state[GEOMETRY],
+            pk__lte=self.target.revision.pk,
+        )
+        self.assertTrue(recorded.exists())
+        for revision in recorded:
+            EntityRevision.objects.filter(pk=revision.pk).update(
+                snapshot={**revision.snapshot, 'width_m': -1},
+            )
+        before, counts = capture_project_state(self.project), self.history_counts()
+        response = self.preview(self.target.revision)
+        self.assertEqual(response.json()['code'], 'project_restore_conflict')
+        self.assert_refusal_is_atomic(response.status_code, before, counts)
+        response = self.client.post(
+            RESTORE_URL, {'history_id': self.target.revision.pk}, format='json',
+        )
+        self.assertEqual(response.json()['code'], 'project_restore_conflict')
+        self.assert_refusal_is_atomic(response.status_code, before, counts)

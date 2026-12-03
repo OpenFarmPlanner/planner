@@ -564,8 +564,10 @@ def undo_area_removal(project: Project, batch: BatchOperation, *, actor_label: s
             # Recreates the deleted rows with their IDs and layouts.
             revert = revert_batch_operation(
                 project, batch, user_name=actor_label, revisions=deletions,
+                restore_geometry=lambda: _restore_versions(
+                    project, context.get('_deleted_versions', []),
+                ),
             )
-            _restore_versions(project, context.get('_deleted_versions', []))
         else:
             revert = start_batch_operation(
                 project=project, operation_type=BatchOperation.TYPE_REVERTED,

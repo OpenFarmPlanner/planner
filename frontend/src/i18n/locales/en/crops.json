@@ -1916,7 +1916,7 @@
       "loading": "Checking what will change…",
       "unavailable": "The preview is unavailable. Refresh it to check the project again.",
       "conflict": "This version can’t be restored safely. Choose another version or refresh the preview to check again.",
-      "geometry_conflict": "This version would change protected growing area measurements. Choose another version.",
+      "geometry_conflict": "Growing area measurements or availability can’t be restored safely for this version. Choose a later version.",
       "stale": "The project or selected version changed. Refresh the preview and review the changes before restoring.",
       "too_large": "This project exceeds the size limit for a restore preview. Contact support for help.",
       "throttled": "Too many preview requests. Wait a moment and refresh the preview.",
@@ -1931,6 +1931,10 @@
         "locations": "Locations",
         "fields": "Fields",
         "beds": "Beds",
+        "area_measurements": "Seasonal growing area measurements",
+        "harvests": "Harvests",
+        "crop_losses": "Crop losses",
+        "tasks": "Tasks",
         "other": "Other project records"
       },
       "actions": {

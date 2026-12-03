@@ -432,6 +432,7 @@ def _replace_assignable(entry: ResolvedGeometry, assignable: bool) -> ResolvedGe
 
 
 _SETUP_ORIGINS = frozenset({Version.ORIGIN_LEGACY_OBSERVATION, Version.ORIGIN_NEW_AREA})
+SETUP_ORIGINS = _SETUP_ORIGINS
 
 
 def removable_with_area(model: type[Model], objects: Iterable[Model], project_id: int) -> bool:
@@ -756,6 +757,96 @@ def validate_project_geometry_target(
     for kind, model in AREA_MODELS.items():
         for _ in _geometry_reconciliation(project, kind, target_rows[model], today):
             pass
+
+
+def _row_kind(row: dict[str, Any]) -> AreaKind | None:
+    owners = [kind for kind in AREA_KINDS if row.get(f'{kind}_id') is not None]
+    return owners[0] if len(owners) == 1 else None
+
+
+def _row_facts(row: dict[str, Any]) -> GeometryFacts:
+    area = row.get('confirmed_area_sqm')
+    parent = row.get('parent_field_id') or row.get('parent_location_id')
+    return GeometryFacts(
+        row.get('length_m'), row.get('width_m'), Decimal(str(area)) if area is not None else None,
+        row.get('measurement_basis'), parent,
+    )
+
+
+def _applicable_rows_by_owner(
+    versions: Iterable[dict[str, Any]],
+) -> dict[tuple[AreaKind, int], list[dict[str, Any]]]:
+    grouped: dict[tuple[AreaKind, int], list[dict[str, Any]]] = {}
+    for row in versions:
+        kind = _row_kind(row)
+        if kind is not None and not row.get('superseded'):
+            grouped.setdefault((kind, row[f'{kind}_id']), []).append(row)
+    for rows in grouped.values():
+        rows.sort(key=lambda row: (str(row['effective_from']), row['id']))
+    return grouped
+
+
+def validate_geometry_timeline_rows(versions: Iterable[dict[str, Any]]) -> None:
+    """Refuse a reconstructed timeline the database constraints would reject.
+
+    A full project restore checks this before writing, in preview and in
+    execution alike, so both report the same inconsistent target (#1981).
+    """
+    versions = list(versions)
+    for row in versions:
+        kind = _row_kind(row)
+        parents = {row.get('parent_location_id'), row.get('parent_field_id')} - {None}
+        if (
+            kind is None
+            or (kind == 'location' and parents)
+            or (kind == 'field' and row.get('parent_field_id') is not None)
+            or (kind == 'bed' and row.get('parent_location_id') is not None)
+            or row.get('state') not in (Version.STATE_ACTIVE, Version.STATE_RETIRED)
+            or (row.get('superseded') and row.get('origin') not in _SETUP_ORIGINS)
+            or any(
+                row.get(name) is not None and float(row[name]) <= 0
+                for name in ('length_m', 'width_m', 'confirmed_area_sqm')
+            )
+        ):
+            raise GeometryHistoryConflict(f'invalid geometry version {row.get("id")}')
+    for (kind, owner), rows in _applicable_rows_by_owner(versions).items():
+        dates = [str(row['effective_from']) for row in rows]
+        if len(set(dates)) != len(dates):
+            raise GeometryHistoryConflict(f'{kind} {owner} has two versions on one date')
+
+
+def align_area_rows_to_timeline(
+    areas: dict[AreaKind, dict[str, dict[str, Any]]],
+    versions: Iterable[dict[str, Any]],
+    today: date | None = None,
+) -> None:
+    """Make present measurements mirror the restored version in effect today.
+
+    The timeline is the authority: a historical snapshot may predate a
+    physical change that has since come into effect.
+    """
+    today_iso = (today or date.today()).isoformat()
+    for (kind, owner), rows in _applicable_rows_by_owner(versions).items():
+        area = areas[kind].get(str(owner))
+        if area is None:
+            continue
+        in_effect = [row for row in rows if str(row['effective_from']) <= today_iso]
+        facts = _row_facts(in_effect[-1] if in_effect else rows[0])
+        parent_attname = _PARENT_ATTNAME[kind]
+        present = GeometryFacts.from_measurements(
+            kind, area.get('length_m'), area.get('width_m'),
+            None if kind == 'location' else area.get('area_sqm'),
+            area.get(parent_attname) if parent_attname else None,
+        )
+        if present == facts:
+            continue
+        area['length_m'], area['width_m'] = facts.length_m, facts.width_m
+        if kind != 'location':
+            area['area_sqm'] = (
+                str(facts.area_sqm.quantize(Decimal('0.1'))) if facts.area_sqm is not None
+                else None
+            )
+            area[parent_attname] = facts.parent_id
 
 
 def _geometry_reconciliation(

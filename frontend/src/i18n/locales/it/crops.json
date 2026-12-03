@@ -1976,7 +1976,7 @@
       "loading": "Verifica delle modifiche in corso…",
       "unavailable": "L’anteprima non è disponibile. Aggiornala per verificare di nuovo il progetto.",
       "conflict": "Questa versione non può essere ripristinata in modo sicuro. Scegli un’altra versione o aggiorna l’anteprima.",
-      "geometry_conflict": "Questa versione modificherebbe misure protette delle aree di coltivazione. Scegli un’altra versione.",
+      "geometry_conflict": "Le misure o la disponibilità delle aree di coltivazione non possono essere ripristinate in modo sicuro per questa versione. Scegli una versione successiva.",
       "stale": "Il progetto o la versione selezionata è cambiata. Aggiorna l’anteprima e controlla le modifiche prima di procedere.",
       "too_large": "Questo progetto supera il limite di dimensione per l’anteprima. Contatta l’assistenza.",
       "throttled": "Troppe richieste di anteprima. Aspetta un momento e aggiorna l’anteprima.",
@@ -1991,6 +1991,10 @@
         "locations": "Siti",
         "fields": "Appezzamenti",
         "beds": "Aiuole",
+        "area_measurements": "Misure stagionali delle aree di coltivazione",
+        "harvests": "Raccolte",
+        "crop_losses": "Perdite colturali",
+        "tasks": "Attività",
         "other": "Altre voci del progetto"
       },
       "actions": {
