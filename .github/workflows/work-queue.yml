@@ -12,7 +12,8 @@ name: Mark next work item (no AI API)
 
 permissions:
   issues: write
-  pull-requests: read
+  # Queue gates are PRs; GitHub also requires write access to update their labels.
+  pull-requests: write
 
 jobs:
   mark-next:

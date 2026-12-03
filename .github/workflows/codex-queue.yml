@@ -5,7 +5,8 @@ name: Work queue manual dispatch (deprecated Codex name)
 
 permissions:
   issues: write
-  pull-requests: read
+  # Pass through the reusable marker's permission to label explicit PR gates.
+  pull-requests: write
 
 jobs:
   # Compatibility for existing manual dispatch commands and bookmarks.

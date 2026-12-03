@@ -525,8 +525,10 @@ around the same implementation. It can be removed after existing commands and
 bookmarks migrate. There is no second ordering source or marker implementation.
 
 No PR code is checked out or executed. The workflow uses only GitHub's token
-with issue-write and pull-request-read permissions. Eligible reconciliation
-jobs share a concurrency group so marker updates do not overlap.
+with issue-write and pull-request-write permissions: GitHub requires PR write
+access to update labels on explicit PR gates. The deprecated dispatch wrapper
+passes through the same permissions. Eligible reconciliation jobs share a
+concurrency group so marker updates do not overlap.
 
 ## Native epic hierarchy
 
@@ -567,3 +569,4 @@ After merging, dispatch the queue and confirm only its first eligible item has
 `queue:next`. Dispatch the parent workflow for an existing declared child and
 verify its native parent. A GitHub Project may visualize the queue but must not
 introduce a competing order.
+

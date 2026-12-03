@@ -221,6 +221,14 @@ test('deprecated dispatch delegates to one queue implementation and no workflow 
   assert.match(legacy, /uses: \.\/\.github\/workflows\/work-queue.yml/);
   assert.doesNotMatch(legacy, /issues:\n|script:|pull_request_target:/);
   assert.match(queue.yaml, /  workflow_call:/);
+  // Labeling a PR gate needs PR write permission in both reusable-workflow
+  // layers; mocks of the issues labels API do not enforce token permissions.
+  for (const yaml of [queue.yaml, legacy]) {
+    const permissions = yaml.match(/^permissions:\n([\s\S]*?)(?=\n\S)/m)[1];
+    assert.match(permissions, /^  issues: write$/m);
+    assert.match(permissions, /^  pull-requests: write$/m);
+    assert.doesNotMatch(permissions, /^  contents: write$/m);
+  }
   for (const yaml of [queue.yaml, parent.yaml, legacy]) {
     assert.doesNotMatch(yaml, /OPENAI_API_KEY|codex-action|child_process|exec\(|actions\/checkout|\brun:/);
   }
