@@ -39,7 +39,7 @@ function unavailableGeometry(geometry?: GrowingAreaGeometry): GrowingAreaGeometr
   return geometry?.status === 'retired' || geometry?.status === 'not_yet_available' ? geometry : undefined;
 }
 
-function seasonHierarchy(locations: Location[], fields: Field[], beds: Bed[], includeUnavailable: boolean) {
+export function seasonHierarchy(locations: Location[], fields: Field[], beds: Bed[], includeUnavailable: boolean) {
   const unavailable = new Map<string, GrowingAreaGeometry>();
   const keep = (kind: GrowingAreaKind, row: HierarchyEntity, blockedBy?: GrowingAreaGeometry) => {
     if (typeof row.id === 'number' && blockedBy) unavailable.set(`${kind}:${row.id}`, blockedBy);

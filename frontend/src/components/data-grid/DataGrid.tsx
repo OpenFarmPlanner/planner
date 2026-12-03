@@ -2744,8 +2744,8 @@ export function EditableDataGrid<T extends EditableRow>({
     if (!onRowsStateChange) {
       return;
     }
-    onRowsStateChange(rows as T[]);
-  }, [onRowsStateChange, rows]);
+    onRowsStateChange(rows as T[], orderedRows);
+  }, [onRowsStateChange, orderedRows, rows]);
 
   useEffect(() => {
     if (!onLoadStateChange) {

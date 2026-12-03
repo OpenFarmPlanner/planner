@@ -128,6 +128,7 @@ function Crops() {
   // the load effect below — that reset is what react-hooks/set-state-in-effect
   // flags, and deriving also avoids the extra render pass it caused.
   const crops = shouldShowProjectRequiredState ? EMPTY_CROPS : loadedCrops;
+  const exportViewRef = useRef<((records: Crop[]) => Crop[]) | null>(null);
   const bulkSelection = useProjectCropSelection(activeProjectId, crops);
   const bulkTarget = bulkSelection.target;
   const isCropsLoading = shouldShowProjectRequiredState ? false : isFetchingCrops;
@@ -359,6 +360,7 @@ function Crops() {
     setImportStartDialogOpen,
     setExportDialogOpen,
   } = useCropImportExport({
+    exportViewRef,
     activeProjectId,
     selectedCrop,
     refreshCropsAfterImport: (projectId) => loadCrops(undefined, projectId),
@@ -971,6 +973,7 @@ function Crops() {
           onAddVariety={handleAddVariety}
           onCreatePlan={handleCreatePlantingPlan}
           onOpenHistory={handleOpenHistory}
+          exportViewRef={exportViewRef}
           onExportCrop={handleExportCurrentCrop}
           onPublishCrop={handleRequestPublishCrop}
           onSupplierDataSaved={(saved) => {
@@ -1119,6 +1122,7 @@ function Crops() {
       <CropsExportDialog
         open={exportDialogOpen}
         hasCurrentCrop={Boolean(selectedCrop)}
+        includeView
         initialScope={exportDialogInitialScope}
         onClose={() => setExportDialogOpen(false)}
         onExport={handleExport}

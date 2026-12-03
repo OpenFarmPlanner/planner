@@ -1,3 +1,5 @@
+import { parseIsoDate } from '../utils/isoDate';
+import { TableExportAction } from '../export/TableExportAction';
 /**
  * Planting Plans (Anbaupläne) page component.
  *
@@ -392,7 +394,9 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     null,
   );
   const [mobileRows, setMobileRows] = useState<PlantingPlanRow[]>([]);
-  const syncGridRows = useCallback((rows: PlantingPlanRow[]) => {
+  const desktopOrder = useRef<readonly PlantingPlanRow[]>([]);
+  const syncGridRows = useCallback((rows: PlantingPlanRow[], orderedRows: readonly PlantingPlanRow[] = rows) => {
+    desktopOrder.current = orderedRows;
     setMobileRows(previous => areRowsSemanticallyEqual(previous, rows) ? previous : rows);
   }, []);
   const getInlinePlanActions = useCallback((row: PlantingPlanRow): EditableDataGridRowAction<PlantingPlanRow>[] => row.carried_over ? [] : [{
@@ -1820,6 +1824,65 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     t,
   ]);
 
+  const mapPlanToRow = (plan: PlantingPlan): PlantingPlanRow => {
+    const areaFromApi = toNumericValue(plan.area_usage_sqm);
+    const linkedBed = plan.bed ? bedById.get(plan.bed) : undefined;
+    const linkedFieldId = linkedBed?.field ?? plan.parcel ?? undefined;
+    const linkedField = linkedFieldId === undefined ? undefined : fieldById.get(linkedFieldId);
+    const locationId = linkedField?.location ?? plan.site ?? plan.parcel_location_id ?? undefined;
+    const linkedLocation = locationId === undefined ? undefined : locationById.get(locationId);
+    return {
+      ...plan,
+      id: plan.id!,
+      crop: plan.crop,
+      cultivation_type: plan.cultivation_type ?? "",
+      crop_name: plan.crop_name || "",
+      bed: plan.bed,
+      bed_name: plan.bed_name || "",
+      field_id: linkedFieldId,
+      field_name: linkedField?.name ?? plan.parcel_name ?? undefined,
+      location_id: locationId,
+      location_name: linkedLocation?.name ?? plan.site_name ?? undefined,
+      planting_date: plan.planting_date,
+      harvest_date: plan.harvest_date,
+      harvest_end_date: plan.harvest_end_date,
+      quantity: plan.quantity,
+      // Backend field name is area_usage_sqm, map to area_m2 for grid
+      area_m2: areaFromApi ?? undefined,
+      // plants_count computed by backend serializer
+      plants_count: plan.plants_count ?? null,
+      notes: plan.notes || "",
+      note_attachment_count: plan.note_attachment_count ?? 0,
+    };
+  };
+  const exportAction = <TableExportAction projectId={activeProjectId} title={t('plantingPlans:title')}
+    load={async ({ scope, list }) => {
+      const plans = (await list<PlantingPlan>('/planting-plans/')).map(mapPlanToRow);
+      const displayedOrder = isMobile ? search.sortedRows : desktopOrder.current;
+      const order = new Map(displayedOrder.map((row, index) => [row.id, index]));
+      const rows = plans.filter(row => scope === 'all' || !search.isRowVisible || search.isRowVisible(row));
+      rows.sort((a, b) => (order.get(a.id) ?? Infinity) - (order.get(b.id) ?? Infinity) || a.id - b.id);
+      return [[...clipboardColumns.map(column => column.headerName), t('seasonStatus.column'), tHarvest('tableColumn'), t('cropLosses.title')],
+        ...rows.map(row => {
+          const start = row.seasonal_harvest?.occupancy_start_date ?? toPlanIsoDate(row.planting_date);
+          const end = row.occupancy_end_date ?? getPlanOccupancyEndIso(row) ?? start;
+          const status = seasonBounds && (row.bed || row.parcel || row.site) && start && end
+            ? getSeasonOccupancyStatus(start, end, seasonBounds) : null;
+          return [...clipboardColumns.map(column => {
+            if (column.field === 'notes') return row.notes || null;
+            if (column.field === 'area_m2') return row.area_m2 ?? null;
+            if (column.field === 'plants_count') return row.plants_count ?? null;
+            const dateField = PLANTING_PLAN_DATE_COLUMNS.find(field => field === column.field);
+            if (dateField) {
+              const dates = displayedPlanDates(getColumnDates(row, dateField), displayDateMode);
+              return dates.length > 1 ? dates.join(' · ') : parseIsoDate(dates[0]);
+            }
+            return column.getValue(row);
+          }), status ? t(`seasonStatus.labels.${status}`) : null,
+          row.actual_harvest ? formatHarvestTotals(row.actual_harvest.quantities, numberLocale, tHarvest) : null,
+          row.crop_loss_count ?? 0];
+        })];
+    }} />;
   const sizingContents = useMemo<GridSizingContents<PlantingPlanRow>>(() => {
     const measurements: Record<string, ColumnMeasurement<PlantingPlanRow>> = Object.fromEntries(clipboardColumns.map(column => [
       column.field, { cell: (row: PlantingPlanRow) => ({ text: column.getValue(row) }) },
@@ -2582,6 +2645,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
               searchInputRef={searchInputRef}
               isFilterSheetOpen={isFilterPanelOpen}
               onOpenFilterSheet={() => setIsFilterPanelOpen(true)}
+              exportAction={exportAction}
               filterSheetId={filterSheetId}
             />
             <PlantingPlanMobileListHeader
@@ -2772,7 +2836,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
               columnsPanelOpen={isColumnsPanelOpen}
               onColumnsPanelOpenChange={setIsColumnsPanelOpen}
               columnsButtonRef={setColumnsAnchorEl}
-              viewControls={<PlantingPlanDateModeSelect mode={dateMode} onChange={setDateMode} />}
+              viewControls={<><PlantingPlanDateModeSelect mode={dateMode} onChange={setDateMode} />{exportAction}</>}
             />
             </GridTooltipScope>
           ) : null}
@@ -2836,37 +2900,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
                 }
               : undefined
           }
-          mapToRow={(plan) => {
-            const areaFromApi = toNumericValue(plan.area_usage_sqm);
-            const linkedBed = plan.bed ? bedById.get(plan.bed) : undefined;
-            const linkedFieldId = linkedBed?.field ?? plan.parcel ?? undefined;
-            const linkedField = linkedFieldId === undefined ? undefined : fieldById.get(linkedFieldId);
-            const locationId = linkedField?.location ?? plan.site ?? plan.parcel_location_id ?? undefined;
-            const linkedLocation = locationId === undefined ? undefined : locationById.get(locationId);
-            return {
-              ...plan,
-              id: plan.id!,
-              crop: plan.crop,
-              cultivation_type: plan.cultivation_type ?? "",
-              crop_name: plan.crop_name || "",
-              bed: plan.bed,
-              bed_name: plan.bed_name || "",
-              field_id: linkedFieldId,
-              field_name: linkedField?.name ?? plan.parcel_name ?? undefined,
-              location_id: locationId,
-              location_name: linkedLocation?.name ?? plan.site_name ?? undefined,
-              planting_date: plan.planting_date,
-              harvest_date: plan.harvest_date,
-              harvest_end_date: plan.harvest_end_date,
-              quantity: plan.quantity,
-              // Backend field name is area_usage_sqm, map to area_m2 for grid
-              area_m2: areaFromApi ?? undefined,
-              // plants_count computed by backend serializer
-              plants_count: plan.plants_count ?? null,
-              notes: plan.notes || "",
-              note_attachment_count: plan.note_attachment_count ?? 0,
-            };
-          }}
+          mapToRow={mapPlanToRow}
           mapToApiData={async (row) => {
             // Bed and planting date may still be unset — the row can be
             // saved as a draft, so send null rather than blocking on them.

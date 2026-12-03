@@ -1,3 +1,5 @@
+import { parseIsoDate } from '../../utils/isoDate';
+import { TableExportAction } from '../../export/TableExportAction';
 import { useMemo, useState, type ReactNode } from 'react';
 import {
   Accordion, AccordionDetails, AccordionSummary, Alert, Box, Button, Chip, MenuItem,
@@ -20,6 +22,7 @@ import {
 } from './taskBoard';
 
 interface Props {
+  exportProjectId?: number | null;
   tasks: Task[];
   crops: Crop[];
   fields: Field[];
@@ -61,7 +64,7 @@ function TaskColumn({ status, count, compact, children }: {
 }
 
 export default function TaskBoard({
-  tasks, crops, fields, beds, plans, members, savingIds, filters, onFiltersChange, onStatusChange, onCreate, hasSeason, onEdit, onDelete,
+  exportProjectId, tasks, crops, fields, beds, plans, members, savingIds, filters, onFiltersChange, onStatusChange, onCreate, hasSeason, onEdit, onDelete,
 }: Props) {
   const { t } = useTranslation('dashboard');
   const theme = useTheme();
@@ -143,9 +146,28 @@ export default function TaskBoard({
     </Alert>}
     <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ mb: 2, alignItems: { sm: 'center' } }}>
       <Typography component="h1" variant="h5" sx={{ flex: 1 }}>{t('board.title')}</Typography>
+      <Stack direction="row" sx={{ alignItems: 'center' }} spacing={1}>
+      {exportProjectId != null && <TableExportAction projectId={exportProjectId} title={t('board.title')} load={async ({ scope, list }) => {
+        const records = await list<Task>('/tasks/');
+        const matches = scope === 'all' ? records : records.filter(task =>
+          !invalidRange && taskMatchesFilters(task, filters, fieldForTask(task), bounds));
+        const grouped = [...BOARD_STATUSES, ...(scope === 'all' ? ['cancelled' as const] : [])]
+          .flatMap(status => matches.filter(task => task.status === status));
+        return [[t('form.title'), t('form.description'), t('form.date'), t('form.status'), t('form.origin'),
+          t('board.filters.crop'), t('board.filters.field'), t('form.plan'), t('board.filters.person')],
+          ...grouped.map(task => {
+            const crop = task.crop == null ? undefined : cropById.get(task.crop);
+            return [taskDisplayTitle(task, t), task.description, parseIsoDate(task.due_date),
+              task.status === 'cancelled' ? t('common:tableExport.cancelled') : t(`board.status.${task.status}`), t(`board.origin.${task.origin}`),
+              crop ? formatCropDisplayName(crop) : null, fieldById.get(fieldForTask(task))?.name ?? null,
+              task.planting_plan_name || (task.planting_plan == null ? null : String(task.planting_plan)),
+              task.assigned_to == null ? null : personById.get(task.assigned_to) ?? null];
+          })];
+      }} />}
       <Button variant="contained" startIcon={<AddIcon />} onClick={onCreate}>
         {t(hasSeason ? 'form.add' : 'form.createSeason')}
       </Button>
+      </Stack>
     </Stack>
     <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 1, mb: 2 }}>
       {(['overdue', 'today', 'week'] as const).map((key) => <Paper key={key} variant="outlined" sx={{ p: 1.5 }}>

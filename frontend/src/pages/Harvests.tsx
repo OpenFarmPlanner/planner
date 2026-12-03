@@ -22,7 +22,7 @@ export default function HarvestsPage() {
         {missingProjectReason ? <ProjectRequiredState reason={missingProjectReason} /> : (
           <Stack spacing={2} sx={{ maxWidth: 900 }}>
             {activeProjectId !== null && (seasonLoaded
-              ? <HarvestRecords key={scope} scope={scope} initialDate={initialSeasonRecordDate(activeSeason)} />
+              ? <HarvestRecords exportProjectId={activeProjectId} key={scope} scope={scope} initialDate={initialSeasonRecordDate(activeSeason)} />
               : <CircularProgress size={24} aria-label={t('loading')} />)}
           </Stack>
         )}

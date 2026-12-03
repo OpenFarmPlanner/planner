@@ -1,3 +1,5 @@
+import { parseIsoDate } from '../utils/isoDate';
+import { TableExportAction } from '../export/TableExportAction';
 import { useEffect, useId, useState } from 'react';
 import {
   Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle,
@@ -15,6 +17,7 @@ import { HarvestDialog, type HarvestPlanContext } from './HarvestDialog';
 import { formatHarvestQuantity, formatHarvestTotals, formatYieldPerAreaValue } from './harvestDisplay';
 
 interface HarvestRecordsProps {
+  exportProjectId?: number;
   scope: string;
   initialDate: string;
   plan?: HarvestPlanContext;
@@ -26,7 +29,7 @@ interface HarvestRecordsProps {
 
 type LoadResult = { rows: HarvestRecord[]; totals?: HarvestTotals; scope: string } | { error: true; scope: string };
 
-export function HarvestRecords({ scope, initialDate, plan, planId, planTotals, recordSeasonId, onChanged }: HarvestRecordsProps) {
+export function HarvestRecords({ exportProjectId, scope, initialDate, plan, planId, planTotals, recordSeasonId, onChanged }: HarvestRecordsProps) {
   const { t, i18n } = useTranslation(['harvests', 'common']);
   const locale = resolveSeasonDateLocale(i18n);
   const deleteTitle = useId();
@@ -82,8 +85,25 @@ export function HarvestRecords({ scope, initialDate, plan, planId, planTotals, r
 
   return (
     <Stack spacing={1.5}>
+      <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
       {(!forPlan || plan) && <Button variant={rows?.length ? 'outlined' : 'contained'} startIcon={<AddIcon />}
         sx={{ alignSelf: 'flex-start' }} onClick={() => setEditor('new')}>{t('add')}</Button>}
+        {exportProjectId != null && <TableExportAction projectId={exportProjectId} title={t('title')}
+          load={async ({ list }) => [
+            [t('date'), t('crop'), t('quantity'), t('unit'), t('common:tableExport.unitWeight'),
+              t('common:tableExport.measured'), t('common:tableExport.estimated'), t('common:tableExport.unallocated'),
+              t('assignments'), t('assignedQuantity'), t('harvestedArea'), t('note')],
+            ...(await list<HarvestRecord>('/harvests/')).map(row => [
+              parseIsoDate(row.date), row.crop_label, Number(row.quantity), t(`units.${row.unit}`),
+              row.grams_per_unit === null ? null : Number(row.grams_per_unit),
+              row.measured_kg === null ? null : Number(row.measured_kg), row.estimated_kg === null ? null : Number(row.estimated_kg),
+              Number(row.unallocated_quantity),
+              row.allocations.map(item => t('planNumber', { id: item.planting_plan })).join('\n'),
+              row.allocations.map(item => item.quantity).join('\n'),
+              row.allocations.map(item => item.harvested_area_sqm ?? '').join('\n'), row.note,
+            ]),
+          ]} />}
+      </Stack>
       {totalsText && <Box>
         <Typography variant="subtitle2">{t('overviewTotal', { quantity: totalsText })}</Typography>
         {totals?.estimated_kg && <Typography variant="body2" color="text.secondary">{t('estimatedWeight', { quantity: quantity(totals.estimated_kg) })}</Typography>}

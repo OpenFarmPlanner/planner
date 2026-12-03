@@ -1,3 +1,5 @@
+import { GrowingAreaExportAction } from '../components/hierarchy/GrowingAreaExportAction';
+import FileDownloadOutlinedIcon from '@mui/icons-material/FileDownloadOutlined';
 /**
  * Mobile (< sm) counterpart to `FieldsBedsHierarchy.tsx`: the touch-friendly
  * indented list + bottom sheet described in
@@ -363,12 +365,15 @@ function FieldsBedsHierarchyMobile({
         onFilterPanelOpenChange={setIsFilterPanelOpen}
         compact
         leadingControls={viewSwitch}
-        viewControls={manageRotationGroups && <GrowingAreaWorkspaceMenu>{select => (
-          <MenuItem aria-haspopup="dialog" onClick={() => select(manageRotationGroups)} sx={{ minHeight: 44 }}>
-            <ListItemIcon><AutorenewIcon fontSize="small" /></ListItemIcon>
-            {t('hierarchy:parcelRotation.manage')}
-          </MenuItem>
-        )}</GrowingAreaWorkspaceMenu>}
+        viewControls={<GrowingAreaExportAction projectId={projectId} sort={hierarchySortConfig} search={growingAreaSearch}
+          renderTrigger={open => <GrowingAreaWorkspaceMenu>{select => [
+            manageRotationGroups && <MenuItem key="rotation" aria-haspopup="dialog" onClick={() => select(manageRotationGroups)} sx={{ minHeight: 44 }}>
+              <ListItemIcon><AutorenewIcon fontSize="small" /></ListItemIcon>{t('hierarchy:parcelRotation.manage')}
+            </MenuItem>,
+            <MenuItem key="export" aria-haspopup="dialog" onClick={() => select(open)} sx={{ minHeight: 44 }}>
+              <ListItemIcon><FileDownloadOutlinedIcon fontSize="small" /></ListItemIcon>{t('common:tableExport.action')}
+            </MenuItem>
+          ]}</GrowingAreaWorkspaceMenu>} />}
       />
       {!loading && isSearchActive && rows.length === 0 ? (
         <GrowingAreaSearchEmptyState search={growingAreaSearch} />

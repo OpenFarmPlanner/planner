@@ -1,4 +1,16 @@
 {
+  "tableExport": {
+    "unitWeight": "Gewicht per eenheid (g)",
+    "measured": "Gemeten gewicht (kg)",
+    "estimated": "Geschat gewicht (kg)",
+    "unallocated": "Niet-toegewezen hoeveelheid",
+    "cancelled": "Geannuleerd",
+    "action": "Tabel exporteren",
+    "view": "Huidige weergave (gefilterd)",
+    "all": "Alle records in deze tabel",
+    "empty": "Deze selectie bevat geen records om te exporteren.",
+    "error": "Exporteren mislukt. Controleer het project en probeer het opnieuw."
+  },
   "appName": "OpenFarmPlanner",
   "actions": {
     "resetColumnWidths": "Kolombreedtes herstellen",

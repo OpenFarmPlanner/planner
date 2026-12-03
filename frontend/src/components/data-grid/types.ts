@@ -154,7 +154,7 @@ export interface EditableDataGridProps<T extends EditableRow> {
   pinCreatedRowsToTop?: boolean;
   deleteUndoOptions?: DeleteUndoOptions;
   clipboardColumns?: EditableDataGridClipboardColumn<T>[];
-  onRowsStateChange?: (rows: T[]) => void;
+  onRowsStateChange?: (rows: T[], orderedRows: readonly T[]) => void;
   onLoadStateChange?: (state: { loading: boolean; dataFetched: boolean; error: string }) => void;
   /** Return 'unchanged' to end editing without writing the original row. */
   onBeforeSaveRow?: (row: T, original?: T) =>

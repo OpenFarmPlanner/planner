@@ -1,4 +1,16 @@
 {
+  "tableExport": {
+    "unitWeight": "Peso por unidade (g)",
+    "measured": "Peso medido (kg)",
+    "estimated": "Peso estimado (kg)",
+    "unallocated": "Quantidade por atribuir",
+    "cancelled": "Cancelada",
+    "action": "Exportar tabela",
+    "view": "Vista atual (filtrada)",
+    "all": "Todos os registos desta tabela",
+    "empty": "Não há registos para exportar nesta seleção.",
+    "error": "A exportação falhou. Verifique o projeto e tente novamente."
+  },
   "appName": "OpenFarmPlanner",
   "actions": {
     "resetColumnWidths": "Repor as larguras das colunas",
