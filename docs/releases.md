@@ -149,19 +149,22 @@ production evidence requires a successful manual dispatch on the release SHA.
 
 Use this path when a fix has already merged to main and production must stay
 on an older release. Branch from the stable release identified by the production
-deploy marker. Cherry-pick the approved fix commits with their regression coverage. List the
-exact paths in the reviewed plan for a backport of part of a source commit.
+deploy marker. Cherry-pick the approved fix commits with their regression
+coverage. Record the exact paths when carrying part of a source commit. For a
+second hotfix before the next stable release, extend the currently deployed
+hotfix commit and keep all the backports listed in the plan.
 Open a review PR against a branch pointing at that stable release, and leave the
 PR open. Run CI, CodeQL, independent code and security review and the full release
 E2E workflow for its exact head. Release E2E and the configured live staging
 check remain production gates.
 
-A separately reviewed PR to main records the stable base, backport head, ordered patches
-from main and review PR in `scripts/ci/hotfix_release_plan.json`. The reviewed plan
+A separately reviewed PR to main records the stable base, backport head,
+ordered patches from main and review PR in
+`scripts/ci/hotfix_release_plan.json`. The reviewed plan
 is the release authorization. Dispatch **Publish protected hotfix** on main as
 the release owner. The workflow compares the Git tree with a three-way application
-of each exact source patch or its approved paths, checks the immutable production base and PR identity,
-and requires fresh successful GitHub Actions checks. It reads the candidate as
+of each exact source patch or its approved paths, checks the immutable production
+base and PR identity, and requires successful GitHub Actions checks. It reads the candidate as
 Git objects and does not execute its code. It publishes only the planned GitHub
 prerelease tag. A published matching tag can be retried if release notes fail.
 
@@ -169,8 +172,15 @@ The tag is `v<stable version>-hotfix.<sequence>`. The application version remain
 the stable version, because the hotfix contains the exact reviewed backport.
 The deploy marker identifies the actual commit and hotfix tag. The workflow keeps
 the GitHub latest stable release and existing main release automation separate.
-Choose a fresh sequence for a new plan. Check out the published tag and deploy it
-with the configured staging profile. With the standard ops flow, keep the same
-commit live on `staging` until production finishes. If that host already runs a
-newer schema, save its database, application and web root, and use a separate
-PostgreSQL database for the hotfix. Reattach the saved staging state after promotion.
+Choose a fresh sequence for a new plan. Check out the published tag in a clean
+planner checkout next to the approved Ops checkout and run
+`./deploy/stage_hotfix.sh deploy` from Ops. This backs up the regular public
+staging deployment and rolls out the hotfix on the same host with its own
+PostgreSQL database. Test the fix on public staging in a fresh Playwright
+session and leave the hotfix live for promotion.
+
+The release owner runs `./deploy/deploy_all.sh --env production --dry-run` and
+then `./deploy/deploy_all.sh --env production` from the exact published tag.
+After production verification, run `./deploy/stage_hotfix.sh restore` to bring
+back and verify regular staging. The Ops hotfix runbook covers rollback and
+interrupted deploys.

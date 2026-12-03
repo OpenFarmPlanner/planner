@@ -41,6 +41,23 @@ git describe --tags --exact-match HEAD    # must print the intended vX.Y.Z
 To deploy an older tag: `git checkout vX.Y.Z` (detached HEAD), then verify
 with `git describe` as above.
 
+## Hotfixes based on the live production release
+
+Use the [protected backport workflow](../../../docs/releases.md#backports-from-a-deployed-release).
+Identify the deployed stable base from the production marker, backport the
+approved changes and regression tests, then run CI, CodeQL, independent reviews
+and the full release E2E on the exact candidate. Check the merge tree with
+current main and rehearse migrations if either environment has a newer schema.
+The release owner publishes `vX.Y.Z-hotfix.N` from a reviewed plan on main.
+
+Check out that exact tag in the sibling planner checkout. From Ops, use
+`./deploy/stage_hotfix.sh deploy` to back up regular staging and deploy the
+hotfix on public staging against an isolated database. Verify the bug fix in
+Playwright there. Keep the hotfix live while the owner runs the standard
+production deploy in section 3, with zero overrides. After production verifies,
+run `./deploy/stage_hotfix.sh restore` from Ops and confirm regular staging is
+healthy. Restore also aborts a staging hotfix that will not be promoted.
+
 ## 2. Deploy to staging
 
 ```bash

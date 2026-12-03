@@ -470,7 +470,8 @@ build a throwaway local integration branch; never a shared branch:
 - Production deploys must use an exact release tag in the `planner`
   checkout. Before deploying production, run
   `git describe --tags --exact-match HEAD` from this repo and confirm it
-  returns the intended `vX.Y.Z` tag.
+  returns the intended release tag (`vX.Y.Z`, or `vX.Y.Z-hotfix.N` for a
+  protected backport).
 - If `HEAD` is not exactly tagged, do not proceed as though the build is a
   release. Either deploy an existing tag intentionally, or create the release
   through the repository's existing version/release flow first.
@@ -487,6 +488,12 @@ build a throwaway local integration branch; never a shared branch:
   enabled. An app merge may remain untagged while its version PR is pending.
   See `docs/releases.md` for credentials, rollout and recovery. Fix release
   failures through that workflow, not by bypassing checks or moving tags.
+- Protected backports use a reviewed plan on main and the **Publish protected
+  hotfix** workflow. Run `stage_hotfix.sh deploy` in Ops, test on public staging
+  with the isolated database, and promote the same exact tag. Restore and verify
+  regular staging after successful production verification. Follow
+  `docs/releases.md` and the `release-deploy` skill. Protected hotfixes use zero
+  deployment overrides.
 - Use `--allow-untagged` for production only when the user explicitly asks for
   an emergency untagged deploy and the final summary calls out the exact commit
   that was deployed.
