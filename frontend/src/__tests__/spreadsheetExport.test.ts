@@ -1,3 +1,5 @@
+import { strFromU8, unzipSync } from 'fflate';
+import { loadLanguages } from '../i18n/config';
 import {
   buildSheetData,
   buildSpreadsheetFilename,
@@ -49,6 +51,20 @@ describe('exportCropsToSpreadsheet', () => {
 
     const headers = getLocalizedCropColumns(t).map((column) => column.header);
     expect(text.split('\n')[0]).toContain(headers[0]);
+  });
+
+  it.each(Object.entries({
+    de: 'Kulturen', en: 'Crops', fr: 'Cultures', es: 'Cultivos', it: 'Colture', pt: 'Culturas', nl: 'Gewassen',
+  }))('uses the %s UI language for sheet names and headers', async (language, title) => {
+    await loadLanguages([language]);
+    const translate = i18n.getFixedT(language, 'crops');
+    const createObjectURL = vi.fn((_blob: Blob) => 'blob:mock');
+    vi.stubGlobal('URL', { ...URL, createObjectURL, revokeObjectURL: vi.fn() });
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    exportCropsToSpreadsheet([crop()], 'xlsx', 'crops.xlsx', translate);
+    const files = unzipSync(new Uint8Array(await createObjectURL.mock.calls[0][0].arrayBuffer()));
+    expect(strFromU8(files['xl/workbook.xml'])).toContain(`name="${title}"`);
+    expect(strFromU8(files['xl/worksheets/sheet1.xml'])).toContain(`>${translate('form.name')}</t>`);
   });
 
   it('writes one row per crop, in the order given', async () => {

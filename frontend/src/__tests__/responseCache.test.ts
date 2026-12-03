@@ -151,6 +151,14 @@ describe('API response cache', () => {
     expect((await adapter(config('/suppliers/'))).data).toEqual({ version: 1 });
   });
 
+  it('fetches pinned project export reads even when a page list is cached', async () => {
+    const list = config('/crops/', { project: '31' });
+    await adapter(list);
+    await adapter({ ...list, expectedProjectId: 31 });
+    await adapter({ ...list, expectedProjectId: 31 });
+    expect(network).toHaveBeenCalledTimes(3);
+  });
+
   it('leaves requests that can be aborted alone', async () => {
     const { signal } = new AbortController();
     await adapter(config('/crops/', { signal }));

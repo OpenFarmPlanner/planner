@@ -1,6 +1,7 @@
+import { downloadTabularFile } from '../export/tabularFile';
 import type { Crop, CropSpecies } from '../api/types';
 import { fetchAllPaginated } from '../api/api';
-import { buildSheetData, downloadSpreadsheet, type SpreadsheetExportFormat } from './spreadsheetExport';
+import { buildSheetData, type SpreadsheetExportFormat } from './spreadsheetExport';
 import { CROP_COLUMNS } from './spreadsheetColumns';
 import { emptyTimingWindow } from './timingWindows';
 import { buildDownloadFilename } from '../utils/downloadFilename';
@@ -102,5 +103,5 @@ export const buildCropImportTemplateRows = (t: TemplateT, species: readonly Temp
 
 export const downloadCropImportTemplate = async (t: TemplateT, format: SpreadsheetExportFormat = 'ods'): Promise<void> => {
   const catalog = await fetchAllPaginated<CropSpecies>('/crop-species/');
-  downloadSpreadsheet(buildCropImportTemplateRows(t, catalog.results), format, buildDownloadFilename(t, 'cropTemplate', format));
+  downloadTabularFile([{ name: t('title'), rows: buildCropImportTemplateRows(t, catalog.results) }], format, buildDownloadFilename(t, 'cropTemplate', format));
 };
