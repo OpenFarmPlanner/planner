@@ -247,6 +247,36 @@ application settings for each deployment.
   `pdm run python manage.py send_test_registration_alert` and confirm that the
   test message arrives. [Registration failure alerts](../docs/account-trust-levels.md#registration-failure-alerts)
 
+### Database readiness
+
+An external checker can send an anonymous `GET /api/health/` under the configured
+`URL_PREFIX`. Omit credentials, session cookies and project headers. Match both
+the HTTP status and the JSON object. Every GET runs a fresh read-only check and
+returns `Cache-Control` with `no-store` and `no-cache`.
+
+| HTTP | JSON body | Meaning |
+| --- | --- | --- |
+| 200 | `{"status":"ready"}` | The configured database answered the probe. |
+| 503 | `{"status":"unavailable"}` | Opening, reading or waiting for the database failed. |
+
+PostgreSQL runs `SELECT 1` on a dedicated read-only connection. The request
+waits up to three seconds total for a slot, DNS, authentication and execution.
+Each application process allows at most two concurrent probes. A timed-out
+operation keeps its slot until the driver returns. File-backed SQLite opens the
+existing file read-only, reads the schema version and allows up to three seconds
+for a lock. Set an overall HTTP timeout on the checker to cover HTTP routing,
+proxies and application processing.
+The probe establishes basic database availability. Business workflows, persisted
+writes, backups and email delivery require separate checks.
+
+For an isolated smoke test, run `curl -i http://127.0.0.1:8000/api/health/` on a
+local instance with a test database. With only that database unavailable, repeat
+for 503, restore it, then repeat for 200. Check the response body and cache headers
+each time. During rollout the owner deploys Planner through staging and release
+gates first, then verifies an uncached 200 with the expected JSON at the actual
+production URL before activating the dependent Ops monitor. A 404, redirect or
+HTML response calls for checking deployment and routing.
+
 ## Environment Notes
 
 - After installing a backend dependency update, restart every backend process

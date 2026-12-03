@@ -18,8 +18,11 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
+
+from config.readiness import database_readiness
 from farm.agent_api.schema_views import PublicRedocView, PublicSchemaView, PublicSwaggerView
 from farm.projects.views import agent_login_consume_view
+
 
 def _with_prefix(path_suffix: str) -> str:
     """Build a URL path suffix with optional deployment prefix."""
@@ -29,6 +32,7 @@ def _with_prefix(path_suffix: str) -> str:
 
 urlpatterns = [
     path(_with_prefix('admin/'), admin.site.urls),
+    path(_with_prefix('api/health/'), database_readiness, name='database-readiness'),
     # Published API reference (docs/api.md). Registered before the `api/`
     # include so no router route can shadow these fixed paths. Deliberately
     # not mirrored under the legacy prefix below.
