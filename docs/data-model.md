@@ -128,7 +128,9 @@ erDiagram
   state and origin. Superseded setup rows preserve their original date and
   measurements outside the applicable timeline. Checked Undo reactivates them.
   The present measurement fields on `Location`/`Field`/`Bed` stay a
-  compatibility mirror. Dated reads go through `resolve_geometry` and
+  compatibility mirror. A `planning_removal` version ends active availability.
+  The original dated measurements and links from recorded cultivation remain
+  available for historical attribution. Dated reads go through `resolve_geometry` and
   `/api/growing-area-geometry/`. Contract, migration and enabled operations:
   [growing-area-geometry-history.md](./growing-area-geometry-history.md#implementation-status)
   path.

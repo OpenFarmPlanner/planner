@@ -20,6 +20,7 @@ from farm.models import (
     Project,
     ProjectMembership,
     Season,
+    Task,
 )
 from farm.services.growing_area_geometry import geometry_creation_season
 
@@ -57,7 +58,10 @@ class Command(LocalFixtureCommand):
                     project=project, user=user, role='admin',
                 ).exists():
                     raise CommandError('Fixture slug belongs to another project; nothing changed.')
-                self.stdout.write(f'Kept project {project.pk}; no reset performed.')
+                self.stdout.write(
+                    f'Kept project {project.pk} with its edits. '
+                    'Use another local test account for a fresh mixed spring/autumn example.'
+                )
                 return
             ProjectMembership.objects.create(project=project, user=user, role='admin')
             self._populate(project, date.today().year)
@@ -122,6 +126,19 @@ class Command(LocalFixtureCommand):
         )
         HarvestAllocation.objects.create(
             project=project, harvest=harvest, planting_plan=harvested, quantity=Decimal('2'),
+        )
+        autumn = PlantingPlan.objects.create(
+            project=project, bed=beds['harvested'], crop=lettuce, season=seasons[year + 1],
+            planting_date=date(year + 1, 9, 1), area_usage_sqm=Decimal('4'),
+            notes='Herbstsatz auf demselben Beet',
+        )
+        Task.objects.create(
+            project=project, planting_plan=harvested, field=field, season=seasons[year],
+            title='Frühlingsernte wiegen', status='completed', due_date=harvest.date,
+        )
+        Task.objects.create(
+            project=project, planting_plan=autumn, field=field, season=seasons[year + 1],
+            title='Herbstsatz vorbereiten', status='pending', due_date=autumn.planting_date,
         )
         PlantingPlan.objects.create(
             project=project, bed=beds['future_plan'], crop=lettuce, season=seasons[year + 1],

@@ -1,3 +1,5 @@
+import { publishAreaRemovalChange } from './areaRemovalChanges';
+import { linkedSeasonId } from '../seasons/activeSeasonStorage';
 import axios from 'axios';
 import { assertActiveProject } from './projectRequestScope';
 import type { InternalAxiosRequestConfig } from 'axios';
@@ -129,7 +131,7 @@ httpClient.interceptors.request.use((config) => {
 
     // Namespaced per project (see `activeSeasonStorage.ts`) so switching
     // projects never leaks a stale season id from a previous project.
-    const activeSeasonId = window.localStorage.getItem(`activeSeasonId:${activeProjectId}`);
+    const activeSeasonId = linkedSeasonId()?.toString() ?? window.localStorage.getItem(`activeSeasonId:${activeProjectId}`);
     if (activeSeasonId && !config.headers.has('X-Season-Id')) {
       config.headers['X-Season-Id'] = activeSeasonId;
     }
@@ -176,7 +178,17 @@ function retryMetadataAfterGeometryChange(config: RetriableRequestConfig) {
 }
 
 httpClient.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    const { method, url } = response.config;
+    const removalCommitted = url === '/growing-area-removal/confirm/' || /^\/history\/batch\/\d+\/revert\/$/.test(url ?? '');
+    if (method && ['post', 'put', 'patch', 'delete'].includes(method)
+      && (removalCommitted || /^\/(planting-plans|tasks|crop-losses|harvests|beds|fields|locations)\//.test(url ?? ''))
+      && !url?.includes('preview')) {
+      const projectId = response.config.headers.get('X-Project-Id');
+      if (projectId) publishAreaRemovalChange(String(projectId), removalCommitted);
+    }
+    return response;
+  },
   async (error) => {
     if (isAuthenticationExpiredError(error) && typeof window !== 'undefined') {
       const startedAt = error.config

@@ -542,7 +542,18 @@
       "geometry_retirement_before_record": "Dit oppervlak is voor het eerst vastgelegd op {{date}}.",
       "geometry_retirement_before_creation": "Dit oppervlak bestaat vanaf {{date}}.",
       "geometry_area_retired": "Het oppervlak is aan het begin van dit seizoen al niet meer beschikbaar.",
-      "geometry_season_required": "Kies het seizoen vanaf wanneer je het oppervlak wilt verwijderen."
-    }
+      "geometry_season_required": "Kies het seizoen vanaf wanneer je het oppervlak wilt verwijderen.",
+      "area_removal_move_entries": "Kies eerst een ander gebied voor een ingetekende aanplant of een plan zonder gewas.",
+      "area_removal_protected_entries": "Eerdere of verborgen gegevens en gegevens uit verwijderde seizoenen verhinderen gezamenlijk verwijderen."
+    },
+    "entryChoice": "Gegevens bij het verwijderen",
+    "keepEntries": "Gegevens behouden",
+    "deleteEntries": "Ook teeltplannen en taken verwijderen",
+    "confirmDeleteEntries": "Gebied en gegevens verwijderen",
+    "entryScope": "Seizoen {{season}} · Plannen: {{plans}} · Taken: {{tasks}}",
+    "keepEffect": "Uitsluitend geplande toewijzingen vervallen. Vastgelegd werk en mogelijk begonnen teelten behouden hun oorspronkelijke gebied.",
+    "deleteEffect": "Werkelijke datums: {{actuals}}, oogsttoewijzingen: {{harvests}}, verliezen: {{losses}}, voltooide taken: {{completed}}, bijlagen: {{attachments}}. De geoogste hoeveelheden blijven opgeslagen.",
+    "historicalArea": "Historisch gebied openen",
+    "moveFirst": "Kies eerst een gebied"
   }
 }

@@ -575,7 +575,18 @@
       "geometry_retirement_before_record": "A área está documentada desde {{date}}.",
       "geometry_retirement_before_creation": "A área existe a partir de {{date}}.",
       "geometry_area_retired": "A área já não está disponível no início desta época.",
-      "geometry_season_required": "Escolha a época a partir da qual pretende retirar a área."
-    }
+      "geometry_season_required": "Escolha a época a partir da qual pretende retirar a área.",
+      "area_removal_move_entries": "Escolha primeiro outra área para uma plantação posicionada ou um plano sem cultura.",
+      "area_removal_protected_entries": "Registos anteriores, ocultos ou de épocas eliminadas impedem a eliminação conjunta."
+    },
+    "entryChoice": "Registos ao remover a área",
+    "keepEntries": "Manter registos",
+    "deleteEntries": "Eliminar também os planos de cultivo e as tarefas",
+    "confirmDeleteEntries": "Eliminar a área e os registos",
+    "entryScope": "Época {{season}} · Planos: {{plans}} · Tarefas: {{tasks}}",
+    "keepEffect": "As atribuições apenas planeadas são removidas. O trabalho registado e os cultivos que possam ter começado mantêm a área original.",
+    "deleteEffect": "Datas reais: {{actuals}}, atribuições de colheita: {{harvests}}, perdas: {{losses}}, tarefas concluídas: {{completed}}, anexos: {{attachments}}. As quantidades colhidas continuam registadas.",
+    "historicalArea": "Abrir área histórica",
+    "moveFirst": "Escolha primeiro uma área"
   }
 }

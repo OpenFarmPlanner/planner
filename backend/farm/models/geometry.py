@@ -44,11 +44,13 @@ class GrowingAreaGeometryVersion(TimestampedModel):
     ORIGIN_NEW_AREA = 'new_area'
     ORIGIN_PHYSICAL_CHANGE = 'physical_change'
     ORIGIN_RETIREMENT = 'retirement'
+    ORIGIN_PLANNING_REMOVAL = 'planning_removal'
     ORIGIN_CHOICES = [
         (ORIGIN_LEGACY_OBSERVATION, 'Legacy observation'),
         (ORIGIN_NEW_AREA, 'New area'),
         (ORIGIN_PHYSICAL_CHANGE, 'Physical change'),
         (ORIGIN_RETIREMENT, 'Retirement'),
+        (ORIGIN_PLANNING_REMOVAL, 'Removed from active planning'),
     ]
 
     project = models.ForeignKey(

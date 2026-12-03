@@ -51,37 +51,28 @@ Delivery of [#1634](https://github.com/OpenFarmPlanner/planner/issues/1634) foll
 
 **Phase 3: retirement, protection and dated consumers (implemented).**
 
-- **Season-effective removal.** List, detail and Graphic use **Remove**. The preview and confirm API keeps
-  `action: retirement` and makes the area and its active descendants unavailable
-  from the selected season's start. Earlier views still resolve their own
-  geometry and links. The preview names future planting plans and open tasks
-  that reach into that season or later. Growers can use their existing editing
-  flows and check the same season again. Recorded cultivation and continuing
-  use that may have started preserve that season's geometry and availability.
-  Recorded harvests, losses and task execution count even when the plan's
-  scheduled dates put its use in an earlier season.
-  A parent referenced by a moved parcel or bed keeps its identity. Removal begins
-  only after the recorded intervals that depend on the parent have ended.
-  A subsequent explicit version still blocks removal
-  (`geometry_retirement_later_versions`). An area's first legacy observation in the
-  selected season and first setup on the season boundary can be superseded by a
-  safe removal ([#1868](https://github.com/OpenFarmPlanner/planner/issues/1868)). The
-  original row keeps its observation date, measurements, parent and ID as evidence.
-  It no longer creates an applicable interval or makes the removed area available
-  again on its observation date. Earlier unmeasured seasons stay unknown and a
-  genuinely later setup remains unavailable before its start. When chronology or
-  plans block removal, the preview can offer the first later project season that
-  passes the same checks. The user chooses it explicitly without changing the
-  page's season. Checked Undo removes the retirement records and reactivates the
-  original setup rows together. Plans and tasks that now conflict with the
-  retirement date block Undo of the entire removal batch.
-- **Reviewing removal dependencies.** Plan and task links use the exact
-  records in the preview. A link opens in a new tab. An authorized plan opens
-  in its source season and a task opens in the existing task editor. The
-  original dialog keeps the selected areas and effective season. Returning to
-  the dialog or choosing **Check again** gets a new preview. The grower must
-  still confirm a permitted removal. Additional entries are available on
-  demand from the same preview.
+- **Season-effective removal.** List, details and Graphic use the shared checked
+  command. A dated `planning_removal` marker excludes the area and affected
+  descendants from active planning. Cultivation details can still resolve the
+  original geometry at the date of work, including a superseded setup at its
+  actual observation date. Earlier unmeasured geometry stays unknown. A later
+  explicit change, future creation or a former child's still-active parent
+  relationship remains a chronology conflict.
+- **Reviewing affected entries.** Keep entries is selected initially. Future
+  ordinary plans keep their ID, crop, dates, quantity and area requirement
+  when their bed is cleared. Pending tasks keep their plan link. Recorded or
+  possibly established cultivation keeps its historical area. Positioned
+  future plans and bed-only drafts need an explicit destination. Open the
+  exact plan or task in its own season to make that change. A separate radio
+  choice deletes displayed eligible plans and tasks, including the listed
+  actuals, crop losses, harvest allocations and attachments. Harvest records
+  keep their quantities. Earlier and inaccessible records prevent combined
+  deletion. A conflict-free removal with no choices can still run immediately
+  for a grower with checked Undo.
+- Returning from an edit or changing the choice refreshes the preview. Commit
+  checks the signed scope under the project lock and applies all changes in
+  one batch. Undo checks the surviving assignments, records and geometry,
+  restores original identities and rejects a conflicting later change.
 - **Deletion.** Unused areas without recorded physical changes can be deleted. Direct removal of a protected area answers `409 area_in_use` and opens the same checked dialog as a removal in Graphic. The project keeps at least one location. Planting plans `RESTRICT` their bed, parcel and site (migration `0177_protect_used_growing_areas`). Deleting a whole project still cascades. In historical reconstruction, an older area deletion still removes its plans and a restore that removes a later parent replaces the plans beneath it from the target state.
 - **Availability.** A plan's new or changed bed, parcel, site, date or season must be available on its planting date, or the season start for undated plans. Active and previously unmeasured areas are assignable when their ancestors are also assignable. Unavailable areas stay out of the selected season's bed picker. The List shows *No longer available* or *Not set up yet*, on the phone in the secondary line. List, detail and Graphic label present measurements as a reference when measurements for the chosen season are unknown.
 - **Season copy and parcel rotation.**
@@ -259,6 +250,12 @@ DJANGO_ENV=development OFP_LOCAL_TEST_DATA=1 uv run python manage.py \
   seed_season_geometry_acceptance --username LOCAL_TEST_USER --database-name /exact/local/database
 ```
 
+If your existing **Saisonflächen testen** project predates the mixed example,
+you can test removal of its spring-harvest bed in place. To get the additional
+autumn plan and open/completed tasks, create another local test account and
+run the preview and apply commands with that username. Each account owns its
+own fixture project, so the earlier project's edits are preserved.
+
 In **Saisonflächen testen**, select the season containing the November
 observation. Use **Spät erfasstes Beet** in List and Graphic to test a change
 from the season start. Save in List, or release a resize handle or press Enter
@@ -270,18 +267,21 @@ before and after undo. In the preceding season, verify the earlier plan and the
 bed's labeled reference measurements. **Ungenutztes neues Beet** exercises
 immediate deletion and restoration of the original ID.
 
-On **Beet mit Frühlingsernte**, verify that a physical change and removal
-offer a later season and leave the harvest, area and plan in place. Try a
-measurement correction that still fits the recorded plan via **Falsche Maße berichtigen**. Confirm that the correction explains its historical impact before saving. Open the named
-future plan on **Beet mit Herbstplanung**, move or edit it through the plan's
-own workflow, and use **Erneut prüfen**. **Beet mit Dauerkultur** exercises
-uncertain continuing use. In the current season, **Planbeet 4** and **Beet der
-nächsten Saison** should be absent from List and Graphic. Copy the detail link
-in the following season, switch back and open the link. The detail page shows
-the upcoming availability and offers the first eligible season. When a future plan blocks
-removal of an available bed, the dialog reports the blocker and offers a later
-season only when the server has checked that option. Choosing it previews the
-new date and requires explicit confirmation.
+On **Beet mit Frühlingsernte**, open the removal dialog in the current season.
+Follow the link to the next season's autumn plan and check its season selector.
+Return to the original tab and confirm **Einträge behalten**. Verify that the bed
+is absent in List, Graphic and new assignments after reload. The spring plan,
+harvest allocation and completed weighing task keep their bed. The autumn plan
+keeps its 4 m² and pending task, and can be assigned a new bed. Undo before
+reassigning to verify the original IDs and assignments. Repeat with explicit
+combined deletion and review all displayed consequences before confirming.
+
+A physical resize of this bed still offers a later season. **Falsche Maße
+berichtigen** explains a correction's historical effect before saving.
+**Beet mit Dauerkultur** exercises continuing cultivation. In the current
+season, **Planbeet 4** and **Beet der nächsten Saison** are absent from List
+and Graphic. Copy a detail link in the following season and open it in the
+current season to see the upcoming availability.
 
 To check project restore, first save a recognizable name change on **Spät
 erfasstes Beet**. In the current season, use Graphic to increase the width
