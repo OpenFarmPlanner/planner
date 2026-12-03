@@ -11,6 +11,7 @@ import React, { useState, useEffect, useMemo, useCallback, useContext, useRef, u
 import { useNavigate, useOutletContext, useSearchParams } from 'react-router';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutlineOutlined';
 import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
+import LayersOutlinedIcon from '@mui/icons-material/LayersOutlined';
 import HistoryOutlinedIcon from '@mui/icons-material/HistoryOutlined';
 import SwapHorizIcon from '@mui/icons-material/SwapHoriz';
 import { useTranslation } from '../i18n';
@@ -22,7 +23,6 @@ import {
   Checkbox,
   FormControlLabel,
   MenuItem,
-  Stack,
   Typography,
   useMediaQuery,
   useTheme,
@@ -123,7 +123,6 @@ import {
 import { getGanttRenderWindow } from './ganttRenderWindow';
 import { buildOccupancyTaskGroups } from './occupancyTaskGroups';
 import { HierarchyLevelButtons } from '../components/hierarchy/HierarchyLevelToggle';
-import { CalendarFiltersPopover } from '../components/gantt/CalendarFiltersPopover';
 import { OccupancyFilterRow } from '../components/gantt/OccupancyFilterRow';
 import { SeedlingFilters } from '../components/gantt/SeedlingFilters';
 import { OccupancyMobileFilterBar } from '../components/gantt/OccupancyMobileFilterBar';
@@ -174,7 +173,6 @@ function GanttChartPage() {
   const { t, i18n } = useTranslation(['ganttChart', 'common', 'plantingPlans', 'fields']);
   const theme = useTheme();
   const useMobileFilterLayout = useMediaQuery(theme.breakpoints.down('md'));
-  const putFreeAreasInHeaderRow = useMediaQuery(theme.breakpoints.up('lg'));
   // Narrower than useMobileFilterLayout on purpose: the level-toggle buttons
   // embedded in the "Anbauflächen" header should still show on tablets, only
   // hidden on phone-sized viewports where there isn't room for them.
@@ -203,7 +201,6 @@ function GanttChartPage() {
   // it's a flat, crop-grouped list, not tied to a specific bed/field.
   const [seedlingSearchText, setSeedlingSearchText] = useState('');
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
-  const [calendarFilterAnchorEl, setCalendarFilterAnchorEl] = useState<HTMLElement | null>(null);
 
   const searchInputRef = useRef<HTMLInputElement>(null);
   const focusSearch = useCallback(() => {
@@ -290,14 +287,13 @@ function GanttChartPage() {
   const [timelineViewMode, setTimelineViewMode] = useState<ViewMode>(() => (
     getStoredTimelineViewModeFromState(storedGanttState) ?? DEFAULT_TIMELINE_VIEW_MODE
   ));
-  const [showFreeAreas, setShowFreeAreas] = useState(false);
+  const [showUtilization, setShowUtilization] = useState(false);
   const [capacityDetails, setCapacityDetails] = useState<{ bedId: number; selectedDay: number | null } | null>(null);
   const seasonStartText = outletContext?.activeSeason?.start_date;
   const seasonEndText = outletContext?.activeSeason?.end_date;
   const hasBedCapacityInputs = Boolean(seasonStartText && seasonEndText) && beds.length > 0;
-  const canShowFreeAreas = calendarMode === 'occupancy' && hasBedCapacityInputs;
-  const showFreeAreasInHeader = canShowFreeAreas && plantingPlans.length > 0;
-  const showBedCapacity = canShowFreeAreas && showFreeAreas;
+  const canShowUtilization = calendarMode === 'occupancy' && hasBedCapacityInputs;
+  const showBedCapacity = canShowUtilization && showUtilization;
   const capacityTimelines = useMemo(() => (
     showBedCapacity && seasonStartText && seasonEndText
       ? buildBedCapacityTimelines(beds, plantingPlans, seasonStartText, seasonEndText)
@@ -396,20 +392,31 @@ function GanttChartPage() {
     activeProjectId,
   });
 
+  const occupancyFilters = {
+    locations,
+    fieldOptions: occupancyFieldOptions,
+    locationFilter: occupancyLocationFilter,
+    onLocationFilterChange: (value: number | 'all') => {
+      setOccupancyLocationFilter(value);
+      setOccupancyFieldFilter('all');
+    },
+    fieldFilter: occupancyFieldFilter,
+    onFieldFilterChange: setOccupancyFieldFilter,
+    onlyOccupiedBeds,
+    onOnlyOccupiedBedsChange: setOnlyOccupiedBeds,
+  };
   const selectedCapacity = capacityDetails ? capacityTimelines?.get(capacityDetails.bedId) : undefined;
-  const toggleFreeAreas = useCallback((checked: boolean) => {
-    setShowFreeAreas(checked);
+  const toggleUtilization = useCallback((checked: boolean) => {
+    setShowUtilization(checked);
     if (!checked) setCapacityDetails(null);
-    // The default occupied-only filter would hide every bed in a new season.
-    if (checked && plantingPlans.length === 0) setOnlyOccupiedBeds(false);
-  }, [plantingPlans.length, setOnlyOccupiedBeds]);
-  const freeAreasControl = useMemo(() => (
+  }, []);
+  const utilizationCheckbox = useMemo(() => (
     <FormControlLabel
-      control={<Checkbox checked={showFreeAreas} onChange={(_, checked) => toggleFreeAreas(checked)} />}
+      control={<Checkbox checked={showUtilization} onChange={(_, checked) => toggleUtilization(checked)} />}
       label={t('ganttChart:capacity.show')}
       sx={{ ml: 0, mr: 0, minWidth: 0, flexShrink: 0, '& .MuiFormControlLabel-label': { fontSize: '0.875rem' } }}
     />
-  ), [showFreeAreas, t, toggleFreeAreas]);
+  ), [showUtilization, t, toggleUtilization]);
 
   const calendarDateAxis = showBedCapacity || (calendarMode === 'occupancy' && plantingPlans.some(
     plan => (plan.bed || plan.parcel || plan.site) && plan.planting_date && (plan.clearing_date || plan.seasonal_harvest),
@@ -789,7 +796,6 @@ function GanttChartPage() {
   }, t);
 
   const activeSearchText = calendarMode === 'occupancy' ? occupancySearchText.trim() : seedlingSearchText.trim();
-  const isCalendarFilterPopoverOpen = Boolean(calendarFilterAnchorEl);
   const clearActiveSearch = useCallback(() => {
     if (calendarMode === 'occupancy') {
       setOccupancySearchText('');
@@ -937,35 +943,17 @@ function GanttChartPage() {
       <Box
         className="rmg-header-content"
         sx={{
-          gap: 1.5,
+          gap: { xs: 0.75, md: 1.5 },
           alignItems: 'center',
-          flexDirection: 'row',
+          flexWrap: 'wrap',
         }}
       >
-        <Box
-          sx={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: { xs: 1.5, md: 2.5 },
-          minWidth: 0,
-          flex: '0 1 auto',
-          overflow: 'hidden',
-          }}
-        >
-          <OverflowTooltip title={title}>
-            <Typography
-              component="h1"
-              className="rmg-title"
-              sx={{
-                flex: '0 1 auto',
-                minWidth: 0,
-                overflow: 'hidden',
-                whiteSpace: 'normal',
-              }}
-            >
-              {title}
-            </Typography>
-          </OverflowTooltip>
+        <OverflowTooltip title={title}>
+          <Typography component="h1" className="rmg-title" sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+            {title}
+          </Typography>
+        </OverflowTooltip>
+        <Box sx={{ display: 'flex', flex: '1 1 auto', flexWrap: 'wrap', alignItems: 'center', gap: { xs: 0.75, md: 1.5 } }}>
           {calendarMode === 'occupancy' ? (
             <AppTooltip
               title={(
@@ -1026,72 +1014,87 @@ function GanttChartPage() {
               </Button>
             </AppTooltip>
           ) : null}
-          {showFreeAreasInHeader && putFreeAreasInHeaderRow && freeAreasControl}
-        </Box>
-        {showViewModeSelector ? (
-          <Box sx={{ ml: 'auto', display: 'inline-flex', alignItems: 'center', flexShrink: 0 }}>
-            <Select
-              size="small"
-              value={viewMode}
-              onChange={(event) => handleTimelineViewModeChange(event.target.value as ViewMode, onViewModeChange)}
-              inputProps={{ 'aria-label': t('ganttChart:viewSelectorAriaLabel') }}
-              sx={{
-                display: { xs: 'inline-flex', md: 'none' },
-                width: 'auto',
-                minWidth: 0,
-                bgcolor: 'background.paper',
-                color: 'text.primary',
-                '& .MuiSelect-select': {
+          {canShowUtilization && (useMobileFilterLayout ? (
+            <AppTooltip title={t('ganttChart:capacity.show')}>
+              <Button
+                size="small"
+                variant={showUtilization ? 'contained' : 'outlined'}
+                color={showUtilization ? 'success' : 'inherit'}
+                aria-label={t('ganttChart:capacity.show')}
+                aria-pressed={showUtilization}
+                onClick={() => toggleUtilization(!showUtilization)}
+                sx={{ width: 44, height: 44, minWidth: 44, p: 0 }}
+              >
+                <LayersOutlinedIcon fontSize="small" />
+              </Button>
+            </AppTooltip>
+          ) : utilizationCheckbox)}
+          {showViewModeSelector ? (
+            <Box sx={{ ml: 'auto', display: 'inline-flex', alignItems: 'center', flexShrink: 0 }}>
+              <Select
+                size="small"
+                value={viewMode}
+                onChange={(event) => handleTimelineViewModeChange(event.target.value as ViewMode, onViewModeChange)}
+                inputProps={{ 'aria-label': t('ganttChart:viewSelectorAriaLabel') }}
+                sx={{
+                  display: { xs: 'inline-flex', md: 'none' },
                   width: 'auto',
                   minWidth: 0,
-                  py: 0.75,
-                  pl: 1,
-                  pr: (theme) => `${theme.spacing(3.25)} !important`,
-                },
-              }}
-            >
-              {GANTT_HEADER_VIEW_MODES.map((mode) => (
-                <MenuItem key={mode} value={mode}>
-                  {t(`ganttChart:chartLocaleText.viewModes.${mode}`)}
-                </MenuItem>
-              ))}
-            </Select>
-            <ButtonGroup
-              size="small"
-              variant="outlined"
-              sx={{
-                ...segmentedButtonGroupSx,
-                display: { xs: 'none', md: 'inline-flex' },
-              }}
-              aria-label={t('ganttChart:chartLocaleText.titleOccupancy')}
-            >
-              {GANTT_HEADER_VIEW_MODES.map((mode) => (
-                <Button
-                  key={mode}
-                  onClick={() => handleTimelineViewModeChange(mode, onViewModeChange)}
-                  aria-pressed={viewMode === mode}
-                  variant={viewMode === mode ? 'contained' : 'outlined'}
-                  color={viewMode === mode ? 'success' : 'inherit'}
-                  sx={{ ...getSegmentedActionButtonSx({ active: viewMode === mode }) }}
-                >
-                  {t(`ganttChart:chartLocaleText.viewModes.${mode}`)}
-                </Button>
-              ))}
-            </ButtonGroup>
-          </Box>
-        ) : null}
+                  bgcolor: 'background.paper',
+                  color: 'text.primary',
+                  '& .MuiSelect-select': {
+                    width: 'auto',
+                    minWidth: 0,
+                    py: 0.75,
+                    pl: 1,
+                    pr: (theme) => `${theme.spacing(3.25)} !important`,
+                  },
+                }}
+              >
+                {GANTT_HEADER_VIEW_MODES.map((mode) => (
+                  <MenuItem key={mode} value={mode}>
+                    {t(`ganttChart:chartLocaleText.viewModes.${mode}`)}
+                  </MenuItem>
+                ))}
+              </Select>
+              <ButtonGroup
+                size="small"
+                variant="outlined"
+                sx={{
+                  ...segmentedButtonGroupSx,
+                  display: { xs: 'none', md: 'inline-flex' },
+                }}
+                aria-label={t('ganttChart:chartLocaleText.titleOccupancy')}
+              >
+                {GANTT_HEADER_VIEW_MODES.map((mode) => (
+                  <Button
+                    key={mode}
+                    onClick={() => handleTimelineViewModeChange(mode, onViewModeChange)}
+                    aria-pressed={viewMode === mode}
+                    variant={viewMode === mode ? 'contained' : 'outlined'}
+                    color={viewMode === mode ? 'success' : 'inherit'}
+                    sx={{ ...getSegmentedActionButtonSx({ active: viewMode === mode }) }}
+                  >
+                    {t(`ganttChart:chartLocaleText.viewModes.${mode}`)}
+                  </Button>
+                ))}
+              </ButtonGroup>
+            </Box>
+          ) : null}
+        </Box>
       </Box>
-      {showFreeAreasInHeader && !putFreeAreasInHeaderRow && freeAreasControl}
       {showBedCapacity && <BedCapacityLegend />}
     </Box>
   ), [
     calendarMode,
     editMode,
-    freeAreasControl,
+    utilizationCheckbox,
     handleTimelineViewModeChange,
-    putFreeAreasInHeaderRow,
+    showUtilization,
+    toggleUtilization,
+    useMobileFilterLayout,
     showBedCapacity,
-    showFreeAreasInHeader,
+    canShowUtilization,
     t,
   ]);
 
@@ -1660,7 +1663,6 @@ function GanttChartPage() {
     calendarMode,
     error,
     mobileSearchOpen,
-    isCalendarFilterPopoverOpen,
     activeTaskGroups.length,
   ]);
 
@@ -1901,8 +1903,8 @@ function GanttChartPage() {
                   ...(firstMissingRequirement === 'crops' ? [{ label: t('ganttChart:requirements.crop.label'), done: false, missingLabel: t('ganttChart:requirements.crop.missing') }] : []),
                 ]}
                 actions={seasonSetup?.actions ?? requirementActions}
-                supplement={firstMissingRequirement === 'plans' && canShowFreeAreas
-                  ? freeAreasControl : undefined}
+                supplement={firstMissingRequirement === 'plans' && canShowUtilization && !showBedCapacity
+                  ? utilizationCheckbox : undefined}
               />
             </Box>
           </Box>
@@ -1918,54 +1920,23 @@ function GanttChartPage() {
               }}
             >
               {useMobileFilterLayout ? (
-                <Stack spacing={0}>
-                  <OccupancyMobileFilterBar
-                    searchExpanded={Boolean(mobileSearchOpen || activeSearchText)}
-                    searchText={occupancySearchText}
-                    onSearchTextChange={setOccupancySearchText}
-                    searchInputRef={searchInputRef}
-                    onClearSearch={clearActiveSearch}
-                    onOpenSearch={() => setMobileSearchOpen(true)}
-                    filterPopoverOpen={isCalendarFilterPopoverOpen}
-                    activeFilterCount={activeHierarchyFilterCount}
-                    onOpenFilterPopover={(event) => setCalendarFilterAnchorEl(event.currentTarget)}
-                  />
-                  <CalendarFiltersPopover
-                    anchorEl={calendarFilterAnchorEl}
-                    onClose={() => setCalendarFilterAnchorEl(null)}
-                    locations={locations}
-                    fieldOptions={occupancyFieldOptions}
-                    locationFilter={occupancyLocationFilter}
-                    onLocationFilterChange={(value) => {
-                      setOccupancyLocationFilter(value);
-                      setOccupancyFieldFilter('all');
-                    }}
-                    fieldFilter={occupancyFieldFilter}
-                    onFieldFilterChange={setOccupancyFieldFilter}
-                    onlyOccupiedBeds={onlyOccupiedBeds}
-                    onOnlyOccupiedBedsChange={setOnlyOccupiedBeds}
-                    onReset={() => {
-                      resetOccupancyHierarchyFilters();
-                      setCalendarFilterAnchorEl(null);
-                    }}
-                  />
-                </Stack>
+                <OccupancyMobileFilterBar
+                  searchExpanded={Boolean(mobileSearchOpen || activeSearchText)}
+                  searchText={occupancySearchText}
+                  onSearchTextChange={setOccupancySearchText}
+                  searchInputRef={searchInputRef}
+                  onClearSearch={clearActiveSearch}
+                  onOpenSearch={() => setMobileSearchOpen(true)}
+                  activeFilterCount={activeHierarchyFilterCount}
+                  filters={occupancyFilters}
+                  onReset={resetOccupancyHierarchyFilters}
+                />
               ) : (
                 <OccupancyFilterRow
                   searchText={occupancySearchText}
                   onSearchTextChange={setOccupancySearchText}
                   searchInputRef={searchInputRef}
-                  locations={locations}
-                  fieldOptions={occupancyFieldOptions}
-                  locationFilter={occupancyLocationFilter}
-                  onLocationFilterChange={(value) => {
-                    setOccupancyLocationFilter(value);
-                    setOccupancyFieldFilter('all');
-                  }}
-                  fieldFilter={occupancyFieldFilter}
-                  onFieldFilterChange={setOccupancyFieldFilter}
-                  onlyOccupiedBeds={onlyOccupiedBeds}
-                  onOnlyOccupiedBedsChange={setOnlyOccupiedBeds}
+                  {...occupancyFilters}
                 />
               )}
             </Box>

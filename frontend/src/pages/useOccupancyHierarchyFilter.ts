@@ -34,7 +34,9 @@ export function useOccupancyHierarchyFilter({
   const { t } = useTranslation('ganttChart');
   const [occupancyLocationFilter, setOccupancyLocationFilter] = useState<number | 'all'>('all');
   const [occupancyFieldFilter, setOccupancyFieldFilter] = useState<number | 'all'>('all');
-  const [onlyOccupiedBeds, setOnlyOccupiedBeds] = useState(true);
+  const [occupiedBedsPreference, setOnlyOccupiedBeds] = useState<boolean>();
+  // An unplanned season opens with all beds available for inspection.
+  const onlyOccupiedBeds = occupiedBedsPreference ?? (plantingPlans.length > 0);
 
   const occupancyTreeStorageKey = activeProjectId
     ? `occupancyTree.${activeProjectId}`

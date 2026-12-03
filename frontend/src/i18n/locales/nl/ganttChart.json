@@ -155,7 +155,7 @@
     }
   },
   "capacity": {
-    "show": "Vrije ruimte tonen",
+    "show": "Toon de oppervlaktebenutting",
     "details": "Beschikbare ruimte voor {{bed}}",
     "estimate": "Schatting op basis van de bedoppervlakte en de geplande bezettingsperiodes.",
     "available": "{{free}} m² vrij van {{total}} m² · {{used}} m² bezet",
