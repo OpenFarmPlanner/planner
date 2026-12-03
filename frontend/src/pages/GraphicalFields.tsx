@@ -27,7 +27,7 @@ import { normalizeAreaValue, parseAreaValue } from "../components/hierarchy/util
 import { extractApiErrorCode, extractApiErrorMessage } from "../api/errors";
 import { graphicConflictMessage, readGraphicConflict } from '../utils/graphicConflicts';
 import type { AreaRemovalReceipt, Bed, Field, PlantingPlan } from "../api/types";
-import { removeGlobalSnackbarAction, showGlobalSnackbar, type GlobalSnackbarAction } from "../utils/globalSnackbar";
+import { dismissActionSnackbar, removeGlobalSnackbarAction, showGlobalSnackbar, type GlobalSnackbarAction } from "../utils/globalSnackbar";
 import { DELETE_UNDO_DURATION_MS } from "../components/data-grid/DeleteUndoSnackbar";
 import { AreaRemovalDialog } from "../components/hierarchy/geometryChange/AreaRemovalDialog";
 import { areaRemovalMessage } from "../components/hierarchy/geometryChange/areaRemovalFeedback";
@@ -2495,9 +2495,9 @@ export default function GraphicalFields({
     selectedPlans.refresh();
   };
   const showCommittedUndoOutcome = (outcome: Awaited<ReturnType<typeof committedUndo.revert>>) => {
-    if (outcome === 'busy') return;
+    if (outcome === 'busy' || outcome === 'undone' || outcome === 'redone') return;
     showGlobalSnackbar({
-      severity: outcome === 'undone' || outcome === 'redone' ? 'success' : outcome === 'alreadyUndone' ? 'info' : 'error',
+      severity: outcome === 'alreadyUndone' ? 'info' : 'error',
       message: t(`fields:graphical.committedUndo.${outcome}`),
     });
   };
@@ -2507,18 +2507,19 @@ export default function GraphicalFields({
     clearPlantSelection();
     locationPlans.invalidate();
     selectedPlans.refresh();
-    committedUndo.record(batchId);
+    const undo = async () => {
+      const outcome = await committedUndo.revert(batchId);
+      showCommittedUndoOutcome(outcome);
+      if (outcome !== 'busy') refreshPlantPlans();
+    };
+    committedUndo.record(batchId, false, false, () => dismissActionSnackbar(undo));
     showGlobalSnackbar({
       severity: 'success',
       message,
       ...(canRevertHistory ? {
         autoHideDuration: DELETE_UNDO_DURATION_MS,
         actionLabel: t('common:actions.undo'),
-        onAction: async () => {
-          const outcome = await committedUndo.revert(batchId);
-          showCommittedUndoOutcome(outcome);
-          if (outcome !== 'busy') refreshPlantPlans();
-        },
+        onAction: undo,
       } : {}),
     });
   });
@@ -2590,8 +2591,11 @@ export default function GraphicalFields({
     setDimensionEdit(null);
     hierarchy.applyRemoval(receipt);
     reconcileAreaRemoval();
-    committedUndo.record(receipt.batch_id, false, true, () => restoreRemovalSelection(scope, restoredKeys));
     const undo = canRevertHistory ? () => undoPhysicalRemoval(receipt.batch_id) : undefined;
+    committedUndo.record(receipt.batch_id, false, true, () => {
+      if (undo) dismissActionSnackbar(undo);
+      restoreRemovalSelection(scope, restoredKeys);
+    });
     areaRemovalUndoAction.current = undo;
     showGlobalSnackbar({
       severity: 'success',
@@ -2605,11 +2609,8 @@ export default function GraphicalFields({
     // The same checked revert as Ctrl/⌘+Z, so the removal is never undone twice (#1780).
     const outcome = await committedUndo.revert(batchId, true);
     if (outcome === 'busy') return;
-    if (outcome === 'undone') showGlobalSnackbar({ severity: 'success', message: tHierarchy('removal.undone') });
-    else if (outcome === 'alreadyUndone') {
-      showGlobalSnackbar({ severity: 'info', message: t('fields:graphical.committedUndo.alreadyUndone') });
-    } else showGlobalSnackbar({ severity: 'error', message: outcome === 'conflict'
-      ? tHierarchy('removal.undoFailed') : t('fields:graphical.committedUndo.failed') });
+    if (outcome === 'conflict') showGlobalSnackbar({ severity: 'error', message: tHierarchy('removal.undoFailed') });
+    else showCommittedUndoOutcome(outcome);
     reconcileAreaRemoval();
   });
   const stepCommittedHistory = useEventCallback((direction: 'undo' | 'redo') => {

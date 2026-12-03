@@ -400,7 +400,9 @@ Project admins can undo history batches. Members can also undo their own
 committed moves of growing areas, positioned stems and crop layouts. The server
 returns a checked inverse receipt for these moves, so Ctrl/⌘+Y or Ctrl/⌘+Shift+Z
 can redo them. The toolbar also offers
-Undo on touch. A conflicting later edit leaves the data in place and ends the
+Undo on touch. Successful Graphic undo and redo update the canvas and history
+controls quietly. Undo also dismisses the original action snackbar for that
+batch if it is still visible. A conflicting later edit leaves the data in place and ends the
 session's undo and redo chain. Plant removals restore the planned count and exact stem IDs and
 coordinates. Position-only removals restore the positions an existing plan
 was already counting. Undoing newly placed plants restores appended plans
