@@ -402,6 +402,9 @@ function evaluate({ head, scope, triage, claude, approval, request, rejection, f
     return passed('claude_completed', 'The successful Claude execution has validated exact-head completion evidence.', claude.url);
   }
   if (claude?.state === 'claude_completed') return blocked('stale_review', 'The completed review is stale.');
+  if (claude?.state === 'claude_finishing') {
+    return blocked('review_pending', 'Completion evidence is published; waiting for the provider job to finish successfully.');
+  }
   if (triage.self_push && providerPending) return blocked('review_pending', 'The original reviewer is still checking the final fix commit.');
   if (triage.self_changed || triage.self_push || triage.baseline_push) {
     return blocked('manual_review_required', 'The provider loop/self-change guard skips execution, not required review completion.');
@@ -606,7 +609,12 @@ async function snapshot({ github, context, expectedHead, artifactReader = readAr
       const securityJob = jobs.find(job => job.name === 'Claude security review');
       failed = ['failure', 'cancelled', 'timed_out'].includes(securityJob?.conclusion) || triageJob?.conclusion === 'failure';
       const report = await artifactReader({ github, coordinates, run, name: 'security-review-completion', filename: 'security-review-completion.json' });
+      // The job uploads its evidence before it ends, so the jobs list read above can
+      // predate a success. An unfinished job is not yet success or failure (#1091).
+      const finishing = !failed && !securityJob?.conclusion &&
+        ['queued', 'in_progress', 'requested', 'waiting', 'pending'].includes(securityJob?.status);
       if (report && securityJob?.conclusion === 'success') claude = report;
+      else if (report?.state === 'claude_completed' && finishing) claude = { ...report, state: 'claude_finishing' };
       else if (report) claude = { ...report, state: report.state === 'claude_completed' ? 'claude_failed' : report.state };
       break;
     }
