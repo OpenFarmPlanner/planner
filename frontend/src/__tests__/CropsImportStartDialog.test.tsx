@@ -357,6 +357,20 @@ describe('CropsImportStartDialog', () => {
       expect(screen.getByText(/^Gilt für „Gute Nachbarn“ und „Schlechte Nachbarn“\./)).toBeInTheDocument();
     });
 
+    it('explains the readable pest and disease cells, their sources and the legacy JSON column', async () => {
+      renderDialog();
+      await userEvent.click(screen.getByRole('button', { name: 'Welche Werte sind erlaubt?' }));
+
+      expect(screen.getByRole('heading', { name: 'Schädlinge und Krankheiten' })).toBeInTheDocument();
+      expect(screen.getByText(
+        '„Schädlings- und Krankheitseinträge“: einzelne Namen, getrennt durch „; “, z. B. Synthetischer Beispieleintrag; '
+        + '"Synthetischer Beispieleintrag; 2". Namen mit „;“ oder Anführungszeichen stehen in Anführungszeichen. '
+        + 'Eine leere Zelle bedeutet nicht, dass die Kultur resistent ist.',
+      )).toBeInTheDocument();
+      expect(screen.getByText(/„Eigene Auswahl“ übernimmt die Namen, „Von der Kultur übernommen“ verwendet/)).toBeInTheDocument();
+      expect(screen.getByText(/^Ältere Dateien mit „Schädlings- und Krankheitseinträge \(JSON\)“ werden weiter gelesen/)).toBeInTheDocument();
+    });
+
     it.each([
       ['de', ['Grundregeln', 'Kultur und Sorte', 'Mengen und Erträge', 'Zeiträume', 'Listen mit Notizen',
         'Erlaubte Werte', 'Saatgut und Keimung', 'Standort und Pflege', 'Anbau und Ertrag', 'Weitere Eigenschaften']],

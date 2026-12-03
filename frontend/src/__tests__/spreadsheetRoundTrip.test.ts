@@ -942,6 +942,7 @@ describe('portable crop export with supplier offers (#2000)', () => {
       ['a broken quote', tables => setCulture(tables, 'C1', NAMES, '"Rost; Mehltau'), 'import.exchange.invalidValue'],
       ['an entry of an unknown crop', tables => { healthTable(tables).rows[1][0] = 'C9'; }, 'import.exchange.unknownKey'],
       ['an invalid catalogue reference', tables => { healthTable(tables).rows[1][4] = 'not-a-uuid'; }, 'import.exchange.invalidValue'],
+      ['a deleted entries table', tables => { tables.splice(tables.indexOf(healthTable(tables)), 1); }, 'import.exchange.missingTable'],
     ])('blocks the whole file on %s', async (_case, edit, message) => {
       await i18n.changeLanguage('en');
       const tables = tablesOf('csv');

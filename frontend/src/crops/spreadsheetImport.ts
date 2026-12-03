@@ -248,7 +248,7 @@ export const parseSpreadsheetFile = async (file: File): Promise<SpreadsheetParse
     ? attachExchangeOffers(exchange, parsed.entries, refs, parsed.rowNumbers, translators, formulaRefRows) : [];
   const health = applyPlantHealthCells({
     entries: parsed.entries, cells: plantHealth, refs, rowNumbers: parsed.rowNumbers,
-    cultureTable: cultures.name, table: exchange?.plantHealth,
+    cultureTable: cultures.name, table: exchange?.plantHealth, requireTable: Boolean(exchange),
   });
   issues.push(...health.issues);
   const t = i18n.getFixedT(currentLanguage, 'crops');

@@ -295,7 +295,10 @@ const FIELD_LABEL_KEYS = new Map(
 );
 
 export const formatExchangeIssue = (issue: ExchangeIssue, t: T): string => {
-  const table = issue.table === 'supplier_offers' ? t('export.tables.supplierOffers') : issue.table;
+  const tableKeys: Record<string, string> = {
+    supplier_offers: 'export.tables.supplierOffers', plant_health: 'export.tables.plantHealth',
+  };
+  const table = issue.table in tableKeys ? t(tableKeys[issue.table]) : issue.table;
   const field = issue.field ? t(FIELD_LABEL_KEYS.get(issue.field) ?? issue.field) : '';
   // The edited-entries message names the source, which the issue holds as a state code.
   const value = issue.code === 'plant_health_edited' && issue.value && issue.value in PLANT_HEALTH_STATE_LABELS

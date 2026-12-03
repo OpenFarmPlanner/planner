@@ -272,9 +272,8 @@ class PrivatePlantHealthTests(ProjectApiTestCase):
         ]
 
         def post(step, items):
-            return self.client.post(
-                f"{CROPS_URL}import/{step}/", {"items": items, "confirm_updates": True}, format="json",
-            )
+            payload = {"items": items, "confirm_updates": True}
+            return self.client.post(f"{CROPS_URL}import/{step}/", payload, format="json")
 
         self.assertEqual(post("apply", rows).status_code, 200)
         crops = {

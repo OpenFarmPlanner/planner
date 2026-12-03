@@ -29,6 +29,8 @@ export interface PlantHealthImportInput {
   rowNumbers: readonly number[];
   cultureTable: string;
   table?: KeyedTable;
+  /** A portable export needs its entries table, or catalogue references would silently turn into private names. */
+  requireTable: boolean;
 }
 
 interface HealthRow { name: string; identity: string | null; rowNumber: number; used: boolean }
@@ -93,10 +95,13 @@ const cropLabel = (entry: Record<string, unknown>): string => (
  * nothing, like any empty cell.
  */
 export function applyPlantHealthCells(input: PlantHealthImportInput): { issues: ExchangeIssue[]; warnings: ExchangeIssue[] } {
-  const { entries, cells, refs, rowNumbers, cultureTable, table } = input;
+  const { entries, cells, refs, rowNumbers, cultureTable, table, requireTable } = input;
   const issues: ExchangeIssue[] = [];
   if (table?.rows.length && !cells.some(Boolean)) {
     return { issues: [{ code: 'missing_column', table: cultureTable, field: 'plant_health_names' }], warnings: [] };
+  }
+  if (requireTable && !table && cells.some(Boolean)) {
+    return { issues: [{ code: 'missing_table', table: 'plant_health' }], warnings: [] };
   }
   const indexByRef = new Map(refs.flatMap((ref, index) => (ref ? [[ref, index] as const] : [])));
   const rowsByRef = table ? readRows(table, new Set(indexByRef.keys()), issues) : new Map<string, HealthRow[]>();
