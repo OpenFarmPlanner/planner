@@ -1,6 +1,7 @@
 """Undo a free placement or an individual stem's checked change of parent."""
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
+from django.http import Http404
 from django.utils import timezone
 
 from farm.history.project_restore import (
@@ -19,8 +20,10 @@ from farm.history.records import (
 )
 from farm.models import BatchOperation, EntityRevision, PlantingPlan, Project, Task
 from farm.services.crop_inheritance import lock_crop_project
+from farm.services.tasks import generate_plan_tasks
 
-from .individual_graphic import IndividualGraphicConflict, lock_graphic_scene
+from .individual_graphic import IndividualGraphicConflict, lock_graphic_scene, plan_parent_key
+from .individual_move_records import check_move_parent, move_records
 from .individual_removal import has_recorded_outcomes
 
 
@@ -47,6 +50,14 @@ def _check_plans(project, batch):
         expected_action = (
             EntityRevision.ACTION_CREATED if was_created else EntityRevision.ACTION_UPDATED
         )
+        if source:
+            version, records = move_records(plan)
+            previous_versions = source.get('record_versions')
+            # Prior receipts cannot establish when independently linked facts were recorded.
+            if (previous_versions is None and records) or (
+                previous_versions is not None and version != previous_versions.get(key)
+            ):
+                raise IndividualGraphicConflict('individual_move_records_changed')
         if (
             not plan.is_individual or plan.updated_at.isoformat() != undo['versions'].get(key)
             or revision is None or revision.action != expected_action
@@ -92,17 +103,41 @@ def _record_deleted(project, kind, instance, snapshot):
     )
 
 
-def _check_reparented_stem(project, source):
+def _check_move_geometry(project, source, plans):
     if not source:
         return
     try:
-        lock_graphic_scene(project, source['scene'])
-    except IndividualGraphicConflict as exc:
+        scene = lock_graphic_scene(project, source['scene'])
+        for plan in plans:
+            if plan.season_id and plan.season.deleted_at is not None:
+                raise _placement_changed()
+            kind, pk = plan_parent_key(plan)
+            check_move_parent(plan, kind, scene.area((kind, pk)).entity)
+    except (IndividualGraphicConflict, Http404) as exc:
         raise _placement_changed() from exc
 
 
+def _write_source(project, plan, fields):
+    before = _serialize_instance(plan)
+    for name, value in fields.items():
+        setattr(plan, name, value)
+    plan.save(update_fields=[*fields, 'updated_at'])
+    snapshot = _serialize_instance(plan)
+    record_entity_revision(
+        project=project,
+        entity_type='planting_plan',
+        object_id=plan.pk,
+        action=EntityRevision.ACTION_UPDATED,
+        snapshot=snapshot,
+        display_name=_entity_display_name(plan),
+        changed_fields=_diff_changed_fields(before, snapshot),
+    )
+
+
 @transaction.atomic
-def undo_individual_placement(project: Project, batch: BatchOperation, *, actor_label: str) -> None:
+def undo_individual_placement(
+    project: Project, batch: BatchOperation, *, actor_label: str, actor_id=None
+) -> int | None:
     lock_crop_project(project.pk)
     batch = BatchOperation.objects.select_for_update().get(pk=batch.pk, project=project)
     if batch.reverted_at is not None:
@@ -110,14 +145,23 @@ def undo_individual_placement(project: Project, batch: BatchOperation, *, actor_
     if batch.completed_at is None:
         raise _placement_changed()
     updated, created = _check_plans(project, batch)
-    _check_reparented_stem(project, batch.context['_placement_undo'].get('source'))
+    source = batch.context['_placement_undo'].get('source')
+    if source:
+        plan, fields = updated[0]
+        restored = PlantingPlan(**{**_serialize_instance(plan), **fields})
+        restored.planting_date = plan.planting_date
+        _check_move_geometry(project, source, [restored])
     tasks = _check_generated_tasks(project, batch, created)
 
     ensure_project_checkpoint(project)
     revert = start_batch_operation(
-        project=project, operation_type=BatchOperation.TYPE_REVERTED, user_name=actor_label,
+        project=project,
+        operation_type=BatchOperation.TYPE_REVERTED,
+        user_name=actor_label,
+        initiated_by_id=actor_id,
         context={
-            'reverted_operation_type': batch.operation_type, 'reverted_batch_id': batch.pk,
+            'reverted_operation_type': batch.operation_type,
+            'reverted_batch_id': batch.pk,
             'plans': batch.context['plans'],
         },
     )
@@ -129,17 +173,12 @@ def undo_individual_placement(project: Project, batch: BatchOperation, *, actor_
             _record_deleted(project, 'planting_plan', plan, _serialize_instance(plan))
         PlantingPlan.objects.filter(pk__in=[plan.pk for plan in created]).delete()
         for plan, fields in updated:
-            before = _serialize_instance(plan)
-            for name, value in fields.items():
-                setattr(plan, name, value)
-            plan.save(update_fields=[*fields, 'updated_at'])
-            snapshot = _serialize_instance(plan)
-            record_entity_revision(
-                project=project, entity_type='planting_plan', object_id=plan.pk,
-                action=EntityRevision.ACTION_UPDATED, snapshot=snapshot,
-                display_name=_entity_display_name(plan),
-                changed_fields=_diff_changed_fields(before, snapshot),
-            )
+            _write_source(project, plan, fields)
+    if source and source.get('record_versions'):
+        revert.context['_reparent_redo'] = {
+            'source_version': updated[0][0].updated_at.isoformat(),
+            'records': move_records(updated[0][0])[0],
+        }
     if tasks:
         # Generated tasks are hard-deleted as part of this inverse. The audit rows
         # describe their original state, so record the resulting project version too.
@@ -147,5 +186,82 @@ def undo_individual_placement(project: Project, batch: BatchOperation, *, actor_
             project, capture_project_state(project), user_name=actor_label, batch_operation=revert,
         )
     revert.completed_at = batch.reverted_at = timezone.now()
-    revert.save(update_fields=['completed_at'])
+    revert.save(update_fields=['completed_at', 'context'])
     batch.save(update_fields=['reverted_at'])
+    return revert.pk if '_reparent_redo' in revert.context else None
+
+
+@transaction.atomic
+def redo_individual_move(project, undo, *, actor_label, actor_id):
+    """Reapply only a still-current checked inverse, retaining plan and stem IDs."""
+    lock_crop_project(project.pk)
+    undo = BatchOperation.objects.select_for_update().get(project=project, pk=undo.pk)
+    if undo.reverted_at:
+        raise IndividualGraphicConflict('individual_placement_undo_done')
+    previous = BatchOperation.objects.get(project=project, pk=undo.context['reverted_batch_id'])
+    source = previous.context['_placement_undo']['source']
+    receipt = undo.context['_reparent_redo']
+    plan = PlantingPlan.objects.select_for_update().filter(project=project, pk=source['id']).first()
+    if (
+        not plan
+        or plan.updated_at.isoformat() != receipt['source_version']
+        or not unchanged_batch_revision(plan, undo)
+    ):
+        raise _placement_changed()
+    if move_records(plan)[0] != receipt['records']:
+        raise IndividualGraphicConflict('individual_move_records_changed')
+    rows = previous.revisions.filter(entity_type='planting_plan').order_by('object_id')
+    proposals = []
+    for row in rows:
+        instance = PlantingPlan(**row.snapshot)
+        instance.planting_date = plan.planting_date
+        proposals.append(instance)
+    _check_move_geometry(project, source, proposals)
+    created = [item for item in proposals if item.pk != plan.pk]
+    created_ids = [item.pk for item in created]
+    last_deletion = undo.revisions.filter(entity_type='planting_plan',
+                                          action=EntityRevision.ACTION_DELETED)
+    later_revisions = EntityRevision.objects.filter(
+        project=project, entity_type='planting_plan', object_id__in=created_ids,
+        id__gt=last_deletion.order_by('id').values('id')[:1],
+    ).exclude(batch_operation=undo)
+    if PlantingPlan.objects.filter(pk__in=created_ids).exists() or later_revisions.exists():
+        raise _placement_changed()
+    ensure_project_checkpoint(project)
+    redo = start_batch_operation(project=project, operation_type=previous.operation_type,
+                                 user_name=actor_label, initiated_by_id=actor_id)
+    with revision_batch(redo):
+        target = next(item for item in proposals if item.pk == plan.pk)
+        _write_source(project, plan, {key: getattr(target, key) for key in source['fields']})
+        for item in created:
+            try:
+                # Keep the plan ID and regenerate pending work using the current rules.
+                item.save(force_insert=True)
+            except IntegrityError as exc:
+                raise _placement_changed() from exc
+            item.refresh_from_db()
+            generate_plan_tasks(item)
+            record_entity_revision(
+                project=project,
+                entity_type='planting_plan',
+                object_id=item.pk,
+                action=EntityRevision.ACTION_CREATED,
+                snapshot=_serialize_instance(item),
+                display_name=_entity_display_name(item),
+            )
+    plans = [plan, *created]
+    redo.context = {
+        'plans': [item.pk for item in plans],
+        '_placement_undo': {
+            'appended': {},
+            'versions': {str(item.pk): item.updated_at.isoformat() for item in plans},
+            'source': {
+                **source,
+                'record_versions': {str(item.pk): move_records(item)[0] for item in plans},
+            },
+        },
+    }
+    redo.completed_at = undo.reverted_at = timezone.now()
+    redo.save(update_fields=['context', 'completed_at'])
+    undo.save(update_fields=['reverted_at'])
+    return redo.pk

@@ -81,3 +81,19 @@ class GraphicalLayoutSeedTests(TestCase):
         plan.refresh_from_db()
         self.assertEqual(plan.layout['x_m'], 1.25)
         self.assertEqual(Project.objects.count(), before + 1)
+
+    def test_move_fixture_is_isolated_and_retains_record_links_on_repeat(self):
+        before = Project.objects.count()
+        self.seed(include_plant_moves=True)
+        self.assertEqual(Project.objects.count(), before)
+        self.seed(include_plant_moves=True, apply=True)
+        project = Project.objects.get(name='Graphic plant moves')
+        record = project.harvest_records.get()
+        plan = record.allocations.get().planting_plan
+        self.assertEqual((plan.individual_total, len(plan.individual_positions)), (3, 2))
+        task = plan.tasks.get()
+        task.title = 'Revised task'
+        task.save()
+        self.seed(include_plant_moves=True, apply=True)
+        self.assertEqual(project.harvest_records.get().pk, record.pk)
+        self.assertEqual(plan.tasks.get().title, 'Revised task')

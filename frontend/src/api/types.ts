@@ -1678,6 +1678,34 @@ export interface GraphicAppendGroup {
   candidates: { plan: number; total: number; positioned: number }[];
 }
 
+export interface IndividualMoveResolution {
+  token: string;
+  records: string[];
+}
+
+export type IndividualMoveFact = {
+  key: string;
+  date: string | null;
+  action: 'follows' | 'original' | 'correction' | 'planWide' | 'lossScope' | 'taskField' | 'separateEdits';
+} & (
+  | { kind: 'event'; event: 'propagation' | 'sowing' | 'transplanting' | 'harvest_start' | 'harvest_end'; year: number | null }
+  | { kind: 'harvest'; record_id: number; quantity: string | number; unit: HarvestUnit; area_sqm: number | string | null }
+  | { kind: 'loss'; loss_type: 'total' | 'partial'; cause: CropLossCause; unit: CropLossUnit | ''; quantity: string | number | null }
+  | { kind: 'attachment' | 'note'; name: string }
+  | { kind: 'task'; name: string; id: number; season: number | null }
+);
+
+export interface IndividualMoveAssessment {
+  plan: number;
+  crop: string;
+  source: string;
+  destinations: string[];
+  moved: number;
+  total: number;
+  records: IndividualMoveFact[];
+  token: string | null;
+}
+
 export interface GraphicPlacementInput {
   request_id: string;
   scene: GraphicPlacementScene;
@@ -1692,6 +1720,7 @@ export interface GraphicPlacementInput {
   individual_count?: number | null;
   pending_parent?: IndividualPlacementParent;
   append_choices?: GraphicAppendChoice[];
+  resolution?: IndividualMoveResolution;
 }
 
 export type IndividualPlantPlanSummary = Pick<PlantingPlan,

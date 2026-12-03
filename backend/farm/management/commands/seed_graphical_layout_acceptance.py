@@ -8,7 +8,19 @@ from django.core.management.base import CommandError, CommandParser
 from django.db import transaction
 
 from farm.management.commands.seed_library_import_acceptance import Command as LocalFixtureCommand
-from farm.models import Bed, Crop, Field, Location, PlantingPlan, Project, ProjectMembership, Season
+from farm.models import (
+    Bed,
+    Crop,
+    Field,
+    HarvestAllocation,
+    HarvestRecord,
+    Location,
+    PlantingPlan,
+    Project,
+    ProjectMembership,
+    Season,
+    Task,
+)
 from farm.services.growing_area_geometry import geometry_creation_season
 
 MARKER = 'Synthetic graphical layout acceptance fixture v1.'
@@ -20,7 +32,13 @@ class Command(LocalFixtureCommand):
     def add_arguments(self, parser: CommandParser) -> None:
         parser.add_argument('--username', required=True)
         parser.add_argument('--database-name', required=True)
-        parser.add_argument('--include-multiselection', action='store_true',
+        scenario = parser.add_mutually_exclusive_group()
+        scenario.add_argument(
+            '--include-plant-moves',
+            action='store_true',
+            help='Create a separate fixture with clean and recorded individual plants.',
+        )
+        scenario.add_argument('--include-multiselection', action='store_true',
                             help='Create a separate fixture for group selection.')
         parser.add_argument('--apply', action='store_true')
 
@@ -31,20 +49,14 @@ class Command(LocalFixtureCommand):
             raise CommandError('An existing active local user is required.')
         self.stdout.write(f'Target: {engine}, host={host or "local file"}, database={name}.')
         selection = options['include_multiselection']
-        if not options['apply'] and selection:
-            self.stdout.write(
-                'Preview only: a separate selection project with two parcels, three beds, '
-                'three placed layouts and one plan with two individual stems.'
-            )
-            return
+        moves = options['include_plant_moves']
         if not options['apply']:
-            self.stdout.write(
-                'Preview only: one dedicated project, one location, three unsaved fields '
-                'and three beds with mixed proportions and long names. No changes made.'
-            )
+            self._preview_fixture(selection, moves)
             return
         slug = 'local-graphic-selection' if selection else 'local-graphical-layout'
         title = 'Graphic multi-selection' if selection else 'Graphical layout acceptance'
+        if moves:
+            slug, title = 'local-graphic-plant-moves', 'Graphic plant moves'
         with transaction.atomic():
             project, created = Project.objects.get_or_create(
                 slug=f'{slug}-{user.pk}', defaults={'name': title, 'description': MARKER},
@@ -57,8 +69,10 @@ class Command(LocalFixtureCommand):
                 self.stdout.write(f'Kept project {project.pk}; no reset performed.')
                 return
             ProjectMembership.objects.create(project=project, user=user, role='admin')
-            if selection:
+            if selection or moves:
                 self._populate_selection(project)
+                if moves:
+                    self._populate_move_records(project)
                 self.stdout.write(f'Created project {project.pk}: {project.name}.')
                 self.stdout.write('Choose Planting details with today’s date.')
                 return
@@ -75,6 +89,18 @@ class Command(LocalFixtureCommand):
                     width_m=bed_width, length_m=bed_length,
                 )
             self.stdout.write(f'Created project {project.pk}: {project.name}.')
+
+    def _preview_fixture(self, selection, moves):
+        if moves:
+            description = ('a separate plant-move project with annual and perennial plants, '
+                           'pending plants, a harvest allocation, a task and an actual date.')
+        elif selection:
+            description = ('a separate selection project with two parcels, three beds, '
+                           'three placed layouts and one plan with two individual stems.')
+        else:
+            description = ('one dedicated project, one location, three unsaved fields and '
+                           'three beds with mixed proportions and long names. No changes made.')
+        self.stdout.write(f'Preview only: {description}')
 
     @staticmethod
     def _populate_selection(project: Project) -> None:
@@ -108,4 +134,42 @@ class Command(LocalFixtureCommand):
         PlantingPlan.objects.create(
             **plan, bed=beds[1], individual_bed=True, individual_count=2,
             individual_positions=[{'id': str(uuid4()), 'x_m': 1, 'y_m': y} for y in (1, 3)],
+        )
+
+    @staticmethod
+    def _populate_move_records(project: Project) -> None:
+        season = project.seasons.get()
+        field = Field.objects.get(project=project, name='North')
+        crop = Crop.objects.create(project=project, name='Orchard apple', life_cycle='perennial',
+                                   standing_time_years=12, cultivation_types=['pre_cultivation'],
+                                   estimated_canopy_diameter_m=4)
+        values = dict(
+            project=project,
+            season=season,
+            crop=crop,
+            parcel=field,
+            planting_date=date.today(),
+            cultivation_type='pre_cultivation',
+            estimated_canopy_diameter_m=4,
+        )
+        recorded = PlantingPlan.objects.create(**values, individual_count=3, individual_positions=[
+            {'id': str(uuid4()), 'x_m': 7, 'y_m': y} for y in (4, 6)
+        ])
+        harvest = HarvestRecord.objects.create(
+            project=project, crop=crop, date=date.today(), quantity=5, unit='kg'
+        )
+        HarvestAllocation.objects.create(
+            project=project, harvest=harvest, planting_plan=recorded, quantity=5
+        )
+        Task.objects.create(
+            project=project,
+            season=season,
+            planting_plan=recorded,
+            title='Inspect orchard stakes',
+            due_date=date.today(),
+        )
+        PlantingPlan.objects.create(
+            **values,
+            actual_transplanting_date=date.today(),
+            individual_positions=[{'id': str(uuid4()), 'x_m': 7, 'y_m': y} for y in (8, 9)],
         )

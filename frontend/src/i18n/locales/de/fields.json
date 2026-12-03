@@ -354,6 +354,7 @@
       "unmeasured": "Beete ohne Länge und Breite lassen sich nur einzeln duplizieren."
     },
     "committedUndo": {
+      "recordsChanged": "Verknüpfte Einträge haben sich geändert. Prüfe vor dem nächsten Verschieben den Anbauplan.",
       "redone": "Gespeicherte Änderung wiederholt.",
       "undone": "Gespeicherte Änderung rückgängig gemacht.",
       "alreadyUndone": "Diese Änderung wurde bereits rückgängig gemacht.",
@@ -396,6 +397,23 @@
     "reloadFailed": "Die aktuellen Daten konnten nicht geladen werden."
   },
   "individualPlants": {
+    "parentUnavailable": "Die Zielfläche war am Anbaudatum nicht verfügbar. Wähle eine andere Anbaufläche.",
+    "reassignment": {
+      "separateEdits": "Speichere Änderungen der Pflanzenanzahl separat. Verschiebe dann die Pflanzen und prüfe diese Einträge.",
+      "title": "Pflanzenverschiebung prüfen",
+      "summary": "{{crop}} · {{moved}} von {{total}} Pflanzen · {{source}} → {{target}}",
+      "follows": "Diese Einträge bleiben beim selben Anbauplan.",
+      "original": "Bestätige für jeden Eintrag, dass er ausschließlich Pflanzen auf der ursprünglichen Fläche betrifft.",
+      "correction": "Bestätige für jeden Eintrag, dass die Zielfläche der tatsächliche Anbauort war. Damit korrigierst du den Anbauort für die gesamte Historie des Plans.",
+      "planWide": "Diese Einträge gelten für den gesamten Anbauplan. Verschiebe alle Pflanzen zusammen oder behalte die bisherige Fläche bei.",
+      "lossScope": "Der erfasste Verlust lässt sich den verbleibenden Pflanzen nicht zuordnen. Prüfe den Verlust im Anbauplan.",
+      "taskField": "Für diese Aufgabe ist eine andere Parzelle erfasst. Prüfe den Ort, bevor du den Anbauplan korrigierst.",
+      "attachment": "Anhang",
+      "note": "Notiz",
+      "task": "Aufgabe",
+      "openTask": "Aufgabe „{{name}}“ öffnen",
+      "confirm": "Verschieben bestätigen"
+    },
     "atLocation": "Einzelpflanzen am Standort",
     "pendingCount": "{{formatted}} noch nicht positioniert",
     "predictedParent": "Anbaufläche · {{name}}",

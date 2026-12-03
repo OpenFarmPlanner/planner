@@ -109,6 +109,19 @@ class GraphicScene:
     parcels: dict[int, Area]
     beds_by_field: dict[int, list[Area]]
 
+    def area(self, key):
+        kind, pk = key
+        if kind == 'location' and self.site.entity.pk == pk:
+            return self.site
+        if kind == 'field' and pk in self.parcels:
+            return self.parcels[pk]
+        if kind == 'bed':
+            for beds in self.beds_by_field.values():
+                for bed in beds:
+                    if bed.entity.pk == pk:
+                        return bed
+        raise geometry_changed()
+
     def resolve(self, point):
         if not self.site.measured:
             raise IndividualGraphicConflict('individual_geometry_unknown')

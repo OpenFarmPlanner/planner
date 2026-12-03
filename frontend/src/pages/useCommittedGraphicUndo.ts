@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import axios from 'axios';
 import { cropAPI } from '../api/api';
 
-export type CommittedUndoResult = 'undone' | 'redone' | 'alreadyUndone' | 'conflict' | 'failed' | 'busy';
+export type CommittedUndoResult = 'undone' | 'redone' | 'alreadyUndone' | 'conflict' | 'failed' | 'recordsChanged' | 'busy';
 
 const MAX_STEPS = 20;
 const ALREADY_REVERTED = new Set([
@@ -74,7 +74,7 @@ export function useCommittedGraphicUndo(enabled: boolean, allowPhysicalAreas = t
       if (response?.status === 409 || response?.status === 422) {
         // A later edit blocks it; stepping past it would be out of order.
         setHistory({ past: [], future: [] });
-        return 'conflict';
+        return code === 'individual_move_records_changed' ? 'recordsChanged' : 'conflict';
       }
       return 'failed';
     } finally {

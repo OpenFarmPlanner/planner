@@ -844,6 +844,7 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
         source_id = data.get('plan')
         source = None
         if source_id is not None:
+            lock_crop_project(request.active_project.pk)
             self._lock_plan(source_id)
             source = get_object_or_404(self.get_queryset(), pk=source_id)
         plans, batch = save_graphic_placement(self, data, source)

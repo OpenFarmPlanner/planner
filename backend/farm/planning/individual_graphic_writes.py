@@ -30,6 +30,7 @@ from .individual_graphic import (
     lock_graphic_scene,
     plan_parent_key,
 )
+from .individual_move_records import assess_reassignment, check_move_parent, move_records
 from .individual_planting import (
     MAX_INDIVIDUAL_POSITIONS,
     IndividualPlantPositionSerializer,
@@ -49,7 +50,13 @@ class GraphicAppendDecisionSerializer(serializers.Serializer):
     match_token = serializers.RegexField(r'^[0-9a-f]{64}$')
 
 
+class MoveResolutionSerializer(serializers.Serializer):
+    token = serializers.CharField(max_length=180)
+    records = serializers.ListField(child=serializers.CharField(max_length=100))
+
+
 class GraphicPlacementRequestSerializer(serializers.Serializer):
+    resolution = MoveResolutionSerializer(required=False)
     request_id = serializers.UUIDField()
     scene = GraphicSceneSerializer()
     points = GraphicPlacementPointSerializer(
@@ -111,9 +118,22 @@ class GraphicPlacementRequestSerializer(serializers.Serializer):
 
 class GraphicMoveRequestSerializer(serializers.Serializer):
     scene = GraphicSceneSerializer()
-    point = GraphicPointSerializer()
-    stem = serializers.UUIDField()
+    point = GraphicPointSerializer(required=False)
+    stem = serializers.UUIDField(required=False)
+    points = GraphicPlacementPointSerializer(many=True, required=False, allow_empty=False,
+                                           max_length=MAX_INDIVIDUAL_POSITIONS)
     placement_updated_at = serializers.DateTimeField()
+    resolution = MoveResolutionSerializer(required=False)
+
+    def validate(self, attrs):
+        if 'points' in attrs:
+            if 'point' in attrs or 'stem' in attrs or any('id' not in p for p in attrs['points']):
+                raise serializers.ValidationError('Include one ID for each selected plant.')
+        elif 'point' in attrs and 'stem' in attrs:
+            attrs['points'] = [{**attrs.pop('point'), 'id': attrs.pop('stem')}]
+        else:
+            raise serializers.ValidationError('Select the plants and their target positions.')
+        return attrs
 
 
 def _group_points(scene, points):
@@ -152,22 +172,6 @@ def _parent_columns(key):
     }
 
 
-def _require_safe_split(plan):
-    actuals = any(getattr(plan, field) is not None for field in plan.ACTUAL_DATE_FIELDS)
-    protected_tasks = plan.tasks.filter(deleted_at__isnull=True).exclude(
-        origin='automatic', status='pending'
-    )
-    if (
-        actuals
-        or plan.harvest_occurrence_actuals
-        or plan.harvest_allocations.exists()
-        or plan.crop_losses.exists()
-        or plan.attachments.exists()
-        or protected_tasks.exists()
-    ):
-        raise IndividualGraphicConflict('individual_split_protected')
-
-
 def _update_plan(view, plan, **values):
     before = _serialize_instance(plan)
     for name, value in values.items():
@@ -186,6 +190,7 @@ def _split_plan(view, plan, key, stems, *, exact_count, canopy):
         estimated_canopy_diameter_m=canopy,
         individual_positions=stems,
         harvest_window_overrides=plan.harvest_window_overrides,
+        notes='',
         parcel_rotation_basis={},
         project_id=plan.project_id,
         season_id=plan.season_id,
@@ -255,7 +260,19 @@ def _new_plans(view, prepared, targets):
     return plans
 
 
-def _fill_plan(view, source, groups, data):
+def _check_reassignment(plan, scene, groups, data, remaining, unchanged_population):
+    targets = [scene.area(key) for key in groups]
+    for target in targets:
+        check_move_parent(plan, target.parent['kind'], target.entity)
+    assess_reassignment(
+        plan, targets, split=remaining > 0 or len(groups) > 1, remaining=remaining,
+        retained_source=remaining > 0, unchanged_population=unchanged_population,
+        proposal={key: value for key, value in data.items() if key != 'resolution'},
+        resolution=data.get('resolution'),
+    )
+
+
+def _fill_plan(view, source, groups, data, scene):
     moved_ids = [stem['id'] for stems in groups.values() for stem in stems if 'id' in stem]
     previous_ids = {stem['id'] for stem in source.individual_positions}
     if len(moved_ids) != len(set(moved_ids)) or not previous_ids.issuperset(moved_ids):
@@ -276,6 +293,14 @@ def _fill_plan(view, source, groups, data):
     if len(old_positions) + len(within_parent) > MAX_INDIVIDUAL_POSITIONS:
         raise IndividualGraphicConflict('individual_count_exhausted')
     parent_updates = {}
+    if groups:
+        remaining = (exact_count - cross_parent_count if exact_count is not None
+                     else len(old_positions) + len(within_parent))
+        existing = {stem['id'] for stem in old_positions} | set(moved_ids)
+        unchanged_population = (
+            source.individual_total == remaining + cross_parent_count and previous_ids <= existing
+        )
+        _check_reassignment(source, scene, groups, data, remaining, unchanged_population)
     if (
         groups
         and not old_positions
@@ -287,8 +312,6 @@ def _fill_plan(view, source, groups, data):
         within_parent = groups.pop(retained_parent)
         cross_parent_count -= len(within_parent)
         parent_updates = _parent_columns(retained_parent)
-    if groups:
-        _require_safe_split(source)
     plans = [
         _split_plan(view, source, key, _with_ids(stems), exact_count=exact_count, canopy=canopy)
         for key, stems in groups.items()
@@ -346,6 +369,26 @@ def preview_graphic_placement(view, data):
     return describe_append_candidates(prepared, append_candidates(view.request, prepared))
 
 
+def _source_before_move(plan, scene):
+    fields = {**_parent_columns(plan_parent_key(plan)),
+              'individual_positions': plan.individual_positions,
+              'individual_count': plan.individual_count,
+              'estimated_canopy_diameter_m': (
+                  str(plan.estimated_canopy_diameter_m)
+                  if plan.estimated_canopy_diameter_m is not None else None
+              )}
+    return {'id': plan.pk, 'fields': fields, 'scene': scene}
+
+
+def _reassignment_undo(plans, source):
+    return {
+        'appended': {}, 'versions': {str(plan.pk): plan.updated_at.isoformat() for plan in plans},
+        'source': {**source, 'record_versions': {
+            str(plan.pk): move_records(plan)[0] for plan in plans
+        }},
+    }
+
+
 def save_graphic_placement(view, data, source):
     project, user = view.request.active_project, view.request.user
     lock_crop_project(project.pk)
@@ -357,6 +400,8 @@ def save_graphic_placement(view, data, source):
     if source is not None:
         _check_source(source, scene, data['placement_updated_at'])
     groups = _validated_groups(scene, data)
+    moved_source = (_source_before_move(source, data['scene']) if source is not None
+                    and any(key != plan_parent_key(source) for key in groups) else None)
     prepared = _prepare_new_plans(view, data, groups) if source is None else None
     targets = {}
     if prepared and 'append_choices' in data:
@@ -381,7 +426,7 @@ def save_graphic_placement(view, data, source):
         plans = (
             _new_plans(view, prepared, targets)
             if prepared is not None
-            else _fill_plan(view, source, groups, data)
+            else _fill_plan(view, source, groups, data, scene)
         )
     batch.context = {'plans': [plan.pk for plan in plans], '_request_hash': expected_hash}
     if prepared is not None:
@@ -389,6 +434,8 @@ def save_graphic_placement(view, data, source):
             'appended': appended_before,
             'versions': {str(plan.pk): plan.updated_at.isoformat() for plan in plans},
         }
+    elif moved_source:
+        batch.context['_placement_undo'] = _reassignment_undo(plans, moved_source)
     batch.completed_at = timezone.now()
     batch.save(update_fields=['context', 'completed_at'])
     return plans, batch
@@ -404,28 +451,31 @@ def move_graphic_stem(view, plan, data):
     project = view.request.active_project
     scene = lock_graphic_scene(project, data['scene'])
     _check_source(plan, scene, data['placement_updated_at'])
-    area, stem = scene.resolve(data['point'])
-    stem['id'] = str(data['stem'])
-    if not any(item['id'] == stem['id'] for item in plan.individual_positions):
+    positions = {item['id']: item for item in plan.individual_positions}
+    points = data['points']
+    ids = {str(point['id']) for point in points}
+    if not ids <= positions.keys() or len(ids) != len(points):
         raise PlacementConflict()
-    key = area.parent['kind'], area.entity.pk
-    others = [item for item in plan.individual_positions if item['id'] != stem['id']]
-    if key == plan_parent_key(plan):
-        updated = [stem if item['id'] == stem['id'] else item for item in plan.individual_positions]
-        return [_update_plan(view, plan, individual_positions=updated)], None
-    split_required = plan.individual_total != 1
-    if split_required:
-        _require_safe_split(plan)
-    source = {
-        'id': plan.pk,
-        'fields': {
-            **_parent_columns(plan_parent_key(plan)),
-            'individual_positions': plan.individual_positions,
-            'individual_count': plan.individual_count,
-        },
-        'stem': stem['id'],
-        'scene': data['scene'],
-    }
+    groups = _group_points(scene, points)
+    source_key = plan_parent_key(plan)
+    if set(groups) == {source_key}:
+        changed = {item['id']: item for item in groups[source_key]}
+        return [_update_plan(view, plan, individual_positions=[
+            changed.get(item['id'], item) for item in plan.individual_positions
+        ])], None
+    if len(points) > 1:
+        # All members of a drag or nudge must have the same world displacement.
+        frame = scene.area(source_key)
+        deltas = []
+        for point in points:
+            old = positions[str(point['id'])]
+            x, y = old['x_m'], old['y_m']
+            if frame.across:
+                x, y = frame.footprint.width - y, x
+            deltas.append((point['x_m'] - x, point['y_m'] - y))
+        if any(abs(x - deltas[0][0]) > 0.011 or abs(y - deltas[0][1]) > 0.011 for x, y in deltas):
+            raise PlacementConflict()
+    source = _source_before_move(plan, data['scene'])
     ensure_project_checkpoint(project)
     batch = start_batch_operation(
         project=project,
@@ -434,25 +484,9 @@ def move_graphic_stem(view, plan, data):
         initiated_by_id=view.request.user.pk,
     )
     with revision_batch(batch):
-        if split_required:
-            split = _split_plan(
-                view, plan, key, [stem], exact_count=plan.individual_count,
-                canopy=plan.estimated_canopy_diameter_m,
-            )
-            values = {'individual_positions': others}
-            if plan.individual_count is not None:
-                values['individual_count'] = plan.individual_count - 1
-            plans = [_update_plan(view, plan, **values), split]
-        else:
-            plans = [_update_plan(view, plan, individual_positions=[stem], **_parent_columns(key))]
-    batch.context = {
-        'plans': [item.pk for item in plans],
-        '_placement_undo': {
-            'appended': {},
-            'versions': {str(item.pk): item.updated_at.isoformat() for item in plans},
-            'source': source,
-        },
-    }
+        plans = _fill_plan(view, plan, groups, data, scene)
+    batch.context = {'plans': [item.pk for item in plans],
+                     '_placement_undo': _reassignment_undo(plans, source)}
     batch.completed_at = timezone.now()
     batch.save(update_fields=['context', 'completed_at'])
     return plans, batch.pk
