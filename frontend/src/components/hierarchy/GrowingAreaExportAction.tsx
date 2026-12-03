@@ -34,7 +34,9 @@ export function GrowingAreaExportAction({ projectId, search, sort = DEFAULT_HIER
         ...visible.locations.map(row => 'location-' + row.id), ...visible.fields.map(row => 'field-' + row.id),
         ...visible.beds.flatMap(row => row.id ?? []),
       ]);
-      const rows = projectIndividualHierarchyRows(createHierarchyRowsProjector(index)(expanded), individual, expanded, sort);
+      const areaRows = createHierarchyRowsProjector(index)(expanded);
+      const conditionsByArea = new Map(areaRows.map(row => [row.id, row.effectiveSiteConditions]));
+      const rows = projectIndividualHierarchyRows(areaRows, individual, expanded, sort);
       const matches = scope === 'view' ? searchGrowingAreas({ ...visible, individualRows: individual.rows }, search.query, search.filters) : null;
       const locationById = new Map(visible.locations.map(row => [row.id, row]));
       const fieldById = new Map(visible.fields.map(row => [row.id, row]));
@@ -46,12 +48,14 @@ export function GrowingAreaExportAction({ projectId, search, sort = DEFAULT_HIER
       ...rows.filter(row => !matches?.isActive || matches.visibleRowKeys.has(row.id)).map(row => {
         const membership = row.type === 'field' && row.fieldId ? rotation.memberships.get(row.fieldId) : undefined;
         const bed = row.type === 'individualPlan' && typeof row.parentId === 'number' ? bedById.get(row.parentId) : bedById.get(row.bedId);
+        const conditions = row.type === 'individualPlan' && row.parentId != null
+          ? conditionsByArea.get(row.parentId) : row.effectiveSiteConditions;
         return [locationById.get(row.locationId)?.name ?? null, fieldById.get(row.fieldId)?.name ?? null, bed?.name ?? null,
           row.type === 'individualPlan' ? row.name ?? null : null,
           row.type === 'location' ? locationById.get(row.locationId)?.area_sqm ?? null : row.area_sqm ?? null, row.length_m ?? null,
           row.width_m ?? null, row.individualPlantCount ?? null, membership ? formatParcelRotationMembership(membership) : null,
           ...INHERITED_SITE_CONDITION_FIELDS.map(field => {
-            const value = row.effectiveSiteConditions?.[field].value;
+            const value = conditions?.[field].value;
             return value ? getSiteConditionValueLabel(t, field, value) : null;
           }), row.notes ?? null];
       })];

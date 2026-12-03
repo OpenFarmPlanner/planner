@@ -76,9 +76,14 @@ test('phone area menu exports matching descendants and hidden site conditions in
   await loginWithDeterministicProject(page, request, 'area-table-exports', { loginAsAdmin: true });
   const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: 'Exportgarten', light_condition: 'sunny' });
   const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', { location: location.id, name: 'West', length_m: 15, width_m: 8 });
-  for (const name of ['Rucola', 'Spinat']) {
-    await apiRequest(page, 'POST', '/beds/', { field: field.id, name, length_m: 3, width_m: 1 });
-  }
+  const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', { field: field.id, name: 'Rucola', length_m: 3, width_m: 1 });
+  await apiRequest(page, 'POST', '/beds/', { field: field.id, name: 'Spinat', length_m: 3, width_m: 1 });
+  const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', { start_date: '2026-01-01', end_date: '2026-12-31' });
+  const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', { name: 'Rucola Wild' });
+  await apiRequest(page, 'POST', '/planting-plans/', { crop: crop.id, bed: bed.id, season: season.id,
+    placement_mode: 'individual_bed', cultivation_type: 'direct_sowing', planting_date: '2026-05-15',
+    individual_positions: [{ x_m: 0.5, y_m: 0.5 }],
+  });
   await page.goto('/app/fields-beds');
   await page.getByRole('searchbox', { name: 'Anbauflächen durchsuchen' }).fill('Rucola');
   await page.getByRole('button', { name: 'Arbeitsbereichsmenü' }).click();
@@ -90,6 +95,8 @@ test('phone area menu exports matching descendants and hidden site conditions in
   const sheet = await content(xlsx, 'xl/worksheets/sheet1.xml');
   for (const expected of ['Exportgarten', 'West', 'Rucola', 'Licht', 'Sonnig']) expect(sheet).toContain(expected);
   expect(sheet).not.toContain('Spinat');
+  const plantRow = sheet.match(/<row\b[^>]*>.*?<\/row>/gs)?.find(row => row.includes('Rucola Wild'));
+  expect(plantRow).toContain('Sonnig');
 });
 
 test('the existing crop exporter offers the filtered list and keeps its crop-specific scopes', async ({ page, request }) => {
