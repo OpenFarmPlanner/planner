@@ -166,6 +166,25 @@ describe('FieldsBedsPage', () => {
     window.sessionStorage.clear();
   });
 
+  it('waits for the initial season before loading the hierarchy', async () => {
+    const route = (loaded: boolean) => (
+      <MemoryRouter>
+        <Routes>
+          <Route element={<Outlet context={{ activeSeasonLoaded: loaded, activeSeason: loaded ? { id: 3 } : null }} />}>
+            <Route index element={<FieldsBedsPage />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    );
+    const view = render(route(false));
+    expect(screen.getByRole('progressbar')).toBeInTheDocument();
+    expect(locationListMock).not.toHaveBeenCalled();
+
+    view.rerender(route(true));
+    expect(await screen.findByText('Hierarchieansicht')).toBeInTheDocument();
+    expect(locationListMock).toHaveBeenCalledTimes(1);
+  });
+
   it('provides rotation memberships and project-level management to the list (#1576)', async () => {
     projectRequirementState.activeProjectMembership = { project_id: 1 };
     rotationListMock.mockResolvedValue({ data: [{

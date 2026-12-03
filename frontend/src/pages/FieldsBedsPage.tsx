@@ -131,9 +131,11 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
     length_m: defaultBedLength,
     width_m: defaultBedWidth,
   }), [defaultBedLength, defaultBedWidth]);
-  const hierarchyData = useHierarchyData(!shouldShowProjectRequiredState);
+  const outletContext = useOutletContext<RootLayoutOutletContext | null>();
+  // An initial unscoped hierarchy would be replaced as soon as the season resolves, dismissing open controls.
+  const waitingForSeason = outletContext?.activeSeasonLoaded === false && !outletContext.activeSeason;
+  const hierarchyData = useHierarchyData(!shouldShowProjectRequiredState && !waitingForSeason);
   const {
-    loading: isAreaDataLoading,
     hasLoaded: hasAreaDataLoaded,
     error: areaDataError,
     locations,
@@ -141,7 +143,7 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
     fields,
     beds,
   } = hierarchyData;
-  const outletContext = useOutletContext<RootLayoutOutletContext | null>();
+  const isAreaDataLoading = waitingForSeason || hierarchyData.loading;
   const theme = useTheme();
   const compactGraphicToolbar = useMediaQuery(theme.breakpoints.down('lg'));
   const activeSeason = outletContext?.activeSeason ?? undefined;
