@@ -176,7 +176,9 @@ On each agent queue inspection, remove checked rows only after verifying that
 the issue is closed or the PR is merged, and that no open implementation PR
 still gates the item. Keep checked open issues, open PRs and PRs closed without
 merging. Never infer acceptance from closure, merge, passing tests or AI review,
-and never check boxes automatically. A failed manual test leaves the box
+and never check boxes automatically. The only exception is the local QA sync's
+removal of verified documentation-only rows, described in
+[testing and CI](testing-and-ci.md#keeping-a-local-acceptance-dashboard-on-main). A failed manual test leaves the box
 unchecked; record the necessary follow-up work explicitly.
 
 Before skipping a closed issue, inspect its implementation PRs. For any open

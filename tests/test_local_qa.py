@@ -312,6 +312,36 @@ class LocalQARoundTests(unittest.TestCase):
         self.assertFalse((self.workspace / "runs").exists())
         self.assertEqual((self.workspace / "decisions.json").read_bytes(), decisions)
 
+    def test_sync_preview_includes_followups_for_documentation_rows_without_cards(self):
+        (self.workspace / "results.json").write_text(json.dumps({"issues": []}))
+        (self.workspace / "decisions.json").write_text("{}")
+        closing_pr = qa.rounds.metadata.return_value[1457][
+            "closedByPullRequestsReferences"
+        ]["nodes"][0]
+        closing_pr.update(
+            number=1500,
+            files={
+                "nodes": [{"path": "docs/guide.md", "changeType": "ADDED"}],
+                "pageInfo": {"hasNextPage": False},
+            },
+        )
+        qa.rounds.references.return_value = {
+            1457: [
+                {
+                    "__typename": "Issue",
+                    "number": 1501,
+                    "state": "OPEN",
+                    "title": "Verify the guide",
+                    "body": "QA follow-up to #1457",
+                    "repository": {"nameWithOwner": "OpenFarmPlanner/planner"},
+                }
+            ]
+        }
+        with patch("builtins.print") as output:
+            qa.rounds.launch("sync", preview=True)
+        qa.rounds.references.assert_called_once_with([1457])
+        output.assert_any_call("    QA follow-up: #1501 Verify the guide")
+
     def test_claude_sync_keeps_existing_arguments(self):
         with patch.object(qa.rounds.os, "execv") as execute:
             qa.rounds.launch("sync", agent="claude")
@@ -341,3 +371,109 @@ class LocalQARoundTests(unittest.TestCase):
         self.assertEqual(args[args.index("--sandbox") + 1], "workspace-write")
         self.assertEqual(args[args.index("--cd") + 1], str(self.workspace))
         self.assertIn("keep GitHub read-only", args[-1])
+
+
+class DocumentationOnlySyncTests(unittest.TestCase):
+    def live(self, *prs, state="CLOSED", reason="COMPLETED", more=False):
+        return {
+            "state": state,
+            "stateReason": reason,
+            "title": "Synthetic issue",
+            "closedByPullRequestsReferences": {
+                "pageInfo": {"hasNextPage": more},
+                "nodes": list(prs),
+            },
+        }
+
+    def pr(self, *paths, state="MERGED", more=False, number=1600):
+        return {
+            "number": number,
+            "state": state,
+            "mergeCommit": {"oid": f"merge-{number}"} if state == "MERGED" else None,
+            "files": {
+                "pageInfo": {"hasNextPage": more},
+                "nodes": [{"path": p, "changeType": "MODIFIED"} for p in paths],
+            },
+        }
+
+    def sync(self, info, rows=None, results=None, decisions=None):
+        rows = rows or {
+            n: {"pr": False, "checked": False, "position": i + 1, "row": f"- [ ] #{n}"}
+            for i, n in enumerate(info)
+        }
+        return qa.rounds.plan(
+            "sync",
+            results or {"issues": []},
+            decisions or {},
+            {"updated_at": "synthetic"},
+            rows,
+            info,
+        )["entries"]
+
+    def test_merged_documentation_only_row_is_proposed_with_its_evidence(self):
+        docs = self.pr(
+            "docs/ux-principles.md", "CLAUDE.md", ".claude/skills/a/SKILL.md"
+        )
+        entries = self.sync({1749: self.live(docs)})
+        self.assertEqual(
+            [(e["issue"], e["reason"]) for e in entries],
+            [(1749, "verify documentation-only removal")],
+        )
+        self.assertEqual(
+            entries[0]["implementation"],
+            [
+                {
+                    "pr": 1600,
+                    "mergeCommit": "merge-1600",
+                    "files": [
+                        "docs/ux-principles.md",
+                        "CLAUDE.md",
+                        ".claude/skills/a/SKILL.md",
+                    ],
+                }
+            ],
+        )
+
+    def test_file_changes_with_unverified_source_paths_retain_the_queue_row(self):
+        for change in ("RENAMED", "COPIED", "CHANGED", None):
+            with self.subTest(change=change):
+                docs = self.pr("docs/api-guide.md")
+                docs["files"]["nodes"][0]["changeType"] = change
+                self.assertEqual(self.sync({1700: self.live(docs)}), [])
+
+    def test_added_and_deleted_guides_can_qualify_for_documentation_only_sync(self):
+        docs = self.pr("docs/guide.md", "docs/obsolete.md")
+        added, deleted = docs["files"]["nodes"]
+        added["changeType"] = "ADDED"
+        deleted["changeType"] = "DELETED"
+        self.assertTrue(qa.rounds.documentation_only(self.live(docs)))
+
+    def test_rows_needing_review_or_evidence_are_not_proposed(self):
+        docs = self.pr("docs/a.md")
+        cases = {
+            "code change": self.live(self.pr("docs/a.md", "frontend/src/App.tsx")),
+            "runtime API guide": self.live(self.pr("docs/api.md")),
+            "nested Markdown": self.live(self.pr("backend/farm/templates/a.md")),
+            "second unmerged PR": self.live(
+                docs, self.pr("docs/b.md", state="CLOSED", number=1601)
+            ),
+            "open issue": self.live(docs, state="OPEN", reason=None),
+            "not planned": self.live(docs, reason="NOT_PLANNED"),
+            "no implementation PR": self.live(),
+            "more PRs": self.live(docs, more=True),
+            "more files": self.live(self.pr("docs/a.md", more=True)),
+            "no files": self.live(self.pr()),
+        }
+        for name, live in cases.items():
+            with self.subTest(name):
+                self.assertEqual(self.sync({1700: live}), [])
+
+    def test_checked_gated_and_reviewed_rows_keep_their_own_route(self):
+        info = {n: self.live(self.pr("docs/a.md")) for n in (1, 2, 3)}
+        rows = {
+            1: {"pr": False, "checked": True, "position": 1, "row": "- [x] #1"},
+            2: {"pr": True, "checked": False, "position": 2, "row": "- [ ] PR #2"},
+            3: {"pr": False, "checked": False, "position": 3, "row": "- [ ] #3"},
+        }
+        results = {"issues": [{"number": 3, "pr": 1600, "commit": "merge-1600"}]}
+        self.assertEqual(self.sync(info, rows, results), [])
