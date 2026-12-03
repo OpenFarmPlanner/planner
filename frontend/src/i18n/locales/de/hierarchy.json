@@ -499,7 +499,13 @@
     "title": "„{{name}}“ entfernen?",
     "titleMany_one": "{{formatted}} Anbaufläche entfernen?",
     "titleMany_other": "{{formatted}} Anbauflächen entfernen?",
-    "explanation": "In früheren Saisons bleibt die Fläche mit ihren Anbaudaten erhalten.",
+    "blocked": "Entfernen ist in der ausgewählten Saison nicht möglich.",
+    "blockedUnscoped": "Diese Flächen können nicht entfernt werden.",
+    "earliestRemoval": "Frühestmögliche Entfernung: Saison {{season}} ({{date}}).",
+    "errors": {
+      "checkFailed": "Die Entfernung konnte nicht geprüft werden.",
+      "commitFailed": "Die Entfernung konnte nicht bestätigt werden. Prüfe den aktuellen Stand."
+    },
     "deleted": "wird gelöscht",
     "deletedWithInside_one": "wird mit {{formatted}} enthaltenen Fläche gelöscht",
     "deletedWithInside_other": "wird mit {{formatted}} enthaltenen Flächen gelöscht",

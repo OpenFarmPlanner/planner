@@ -132,10 +132,16 @@ test('a late observation does not block removing a used bed from the selected se
   await row.click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Entfernen', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: `„${BED}“ entfernen?` });
-  await expect(dialog).toContainText(`Wird ab Saison ${year} entfernt.`);
-  await dialog.getByRole('button', { name: 'Entfernen', exact: true }).click();
-  await expect(dialog).toBeHidden();
-  await expect(bedCell(page, 'area_sqm')).toContainText('Nicht mehr verfügbar');
+  await expect(row).toHaveCount(0);
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText(`„${BED}“ ab Saison ${year} entfernt.`)).toBeVisible();
+  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  const graphicBed = page.locator(`[data-graphical-object-target="bed:${bed.id}"]`);
+  await expect(graphicBed).toHaveCount(0);
+  await page.getByRole('alert').getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect(graphicBed).toHaveCount(1);
+  await page.getByRole('button', { name: 'Liste', exact: true }).click();
+  await expect(row).toBeVisible();
 
   await selectSeason(page, previous.id);
   await expect(bedCell(page, 'area_sqm')).toContainText('10');
@@ -144,6 +150,70 @@ test('a late observation does not block removing a used bed from the selected se
   expect(saved.id).toBe(bed.id);
   const retained = await apiRequest<{ bed: number }>(page, 'GET', `/planting-plans/${plan.id}/`);
   expect(retained.bed).toBe(bed.id);
+});
+
+test('a later-created bed is absent from both earlier views and its direct link offers the eligible season', async ({
+  page, request,
+}) => {
+  const scenario = 'fields-beds-future-only-availability';
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true });
+    const year = new Date().getFullYear();
+    const season = (offset: number) => apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+      start_date: `${year + offset}-01-01`, end_date: `${year + offset}-12-31`,
+    });
+    const current = await season(0);
+    const later = await season(1);
+    const earliest = await season(2);
+    const { results: [site] } = await apiRequest<{ results: { id: number }[] }>(page, 'GET', '/locations/');
+    const parcel = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+      name: 'Saisonparzelle', location: site.id, length_m: 20, width_m: 10,
+    });
+    const bed = (name: string, seasonId: number) => apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+      name, field: parcel.id, length_m: 10, width_m: 1,
+    }, seasonId);
+    const currentBed = await bed('Frühes Beet', current.id);
+    const futureBed = await bed('Planbeet 4', later.id);
+    const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+      name: 'Salat', growth_duration_days: 30, harvest_duration_days: 14,
+    });
+    const plan = await apiRequest<{ id: number }>(page, 'POST', '/planting-plans/', {
+      crop: crop.id, bed: futureBed.id, season: later.id, planting_date: `${year + 1}-04-01`, area_usage_sqm: '2',
+    });
+
+    await page.goto('/app/fields-beds');
+    await selectSeason(page, current.id);
+    const row = (id: number) => page.locator(`[role="row"][data-id="${id}"]`);
+    await expect(row(currentBed.id)).toBeVisible();
+    await expect(row(futureBed.id)).toHaveCount(0);
+    await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+    const target = (id: number) => page.locator(`[data-graphical-object-target="bed:${id}"]`);
+    await expect(target(currentBed.id)).toHaveCount(1);
+    await expect(target(futureBed.id)).toHaveCount(0);
+    await page.reload();
+    await expect(target(currentBed.id)).toHaveCount(1);
+    await expect(target(futureBed.id)).toHaveCount(0);
+
+    const preview = await apiRequest(page, 'POST', '/growing-area-removal/preview/', {
+      kind: 'bed', ids: [futureBed.id], season: current.id,
+    });
+    expect(preview).toMatchObject({
+      token: null, can_confirm: false, suggested_season: { id: earliest.id },
+      conflicts: expect.arrayContaining([expect.objectContaining({ code: 'geometry_retirement_before_creation' }),
+        expect.objectContaining({ code: 'geometry_retirement_plans' })]),
+    });
+    const details = `/app/fields-beds/beds/${futureBed.id}`;
+    await page.goto(details);
+    await expect(page.getByText('Noch nicht angelegt', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Entfernen', exact: true })).toHaveCount(0);
+    await page.getByRole('button', { name: `Saison ${year + 1} wählen` }).click();
+    await expect(page.getByTestId('growing-area-detail').getByRole('heading', { name: 'Planbeet 4' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Entfernen', exact: true })).toBeEnabled();
+    expect(await apiRequest(page, 'GET', `/planting-plans/${plan.id}/`)).toMatchObject({ bed: futureBed.id });
+  } finally {
+    await resetE2EScenario(request, scenario);
+  }
 });
 
 for (const graphic of [false, true]) test(`a protected season keeps its measures when the grower chooses a later resize in ${graphic ? 'Graphic' : 'List'}`, async ({ page, request }) => {

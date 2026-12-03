@@ -526,7 +526,13 @@
     "titleMany_one": "Rimuovere {{formatted}} superficie coltivata?",
     "titleMany_many": "Rimuovere {{formatted}} superfici coltivate?",
     "titleMany_other": "Rimuovere {{formatted}} superfici coltivate?",
-    "explanation": "Le stagioni precedenti conservano la superficie e i relativi dati di coltivazione.",
+    "blocked": "La rimozione è bloccata nella stagione selezionata.",
+    "blockedUnscoped": "Queste aree non possono essere rimosse.",
+    "earliestRemoval": "Prima rimozione possibile: stagione {{season}} ({{date}}).",
+    "errors": {
+      "checkFailed": "Impossibile verificare la rimozione.",
+      "commitFailed": "Impossibile confermare la rimozione. Verifica lo stato attuale."
+    },
     "deleted": "viene eliminata",
     "deletedWithInside_one": "viene eliminata con {{formatted}} superficie contenuta",
     "deletedWithInside_many": "viene eliminata con {{formatted}} superfici contenute",

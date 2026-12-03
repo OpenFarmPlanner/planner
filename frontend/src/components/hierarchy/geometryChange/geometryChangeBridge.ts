@@ -38,6 +38,7 @@ export interface AreaRemovalRequest {
   targets: ReadonlyArray<{ id: number; name: string }>;
   season?: number | null;
   onUndone?: () => void | Promise<void>;
+  onReconcile?: () => void;
 }
 
 export type AreaRemovalHandler = (request: AreaRemovalRequest) => Promise<AreaRemovalReceipt | null>;

@@ -1023,6 +1023,18 @@ class RetirementTest(GeometryChangeTestCase):
         self.assertEqual(undo.status_code, 200, undo.data)
         self.assertEqual(self.bed_at(date(NEXT_YEAR, 2, 1)).status, 'active')
 
+    def test_an_existing_plan_extended_into_the_retired_season_blocks_undo(self):
+        plan = self.plan(date(NEXT_YEAR - 1, 3, 1), date(NEXT_YEAR - 1, 6, 1), '5')
+        self.assertEqual(self.confirm(self.retire()).status_code, 200)
+        batch = BatchOperation.objects.get(operation_type=BatchOperation.TYPE_GEOMETRY_CHANGE)
+        PlantingPlan.objects.filter(pk=plan.pk).update(harvest_end_date=date(NEXT_YEAR, 2, 1))
+
+        undo = self.client.post(f'/openfarmplanner/api/history/batch/{batch.pk}/revert/')
+        self.assertEqual((undo.status_code, undo.data['code']), (409, 'geometry_undo_changed'))
+        self.assertEqual(self.bed_at(date(NEXT_YEAR, 1, 1)).status, 'retired')
+        batch.refresh_from_db()
+        self.assertIsNone(batch.reverted_at)
+
     def test_a_later_scheduled_version_blocks_retirement(self):
         self.confirm(self.preview(width_m=1.5))
         # The first record is observed on the test day; in December the earlier season would start

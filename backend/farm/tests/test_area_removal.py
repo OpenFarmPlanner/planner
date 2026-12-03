@@ -21,7 +21,7 @@ from farm.models import (
     Task,
 )
 from farm.services.crop_inheritance import lock_crop_project
-from farm.services.growing_area_geometry import resolve_geometry
+from farm.services.growing_area_geometry import geometry_creation_season, resolve_geometry
 from farm.tests.api_base import ProjectApiTestCase
 
 Version = GrowingAreaGeometryVersion
@@ -68,6 +68,65 @@ class AreaRemovalTestCase(ProjectApiTestCase):
 
 
 class UnusedAreaRemovalTest(AreaRemovalTestCase):
+    def test_setup_in_an_earlier_non_calendar_season_keeps_its_area_and_geometry(self):
+        earlier = Season.objects.create(
+            project=self.project, start_date=date(NEXT_YEAR - 1, 3, 10),
+            end_date=date(NEXT_YEAR - 1, 11, 12),
+        )
+        with geometry_creation_season(earlier):
+            bed = Bed.objects.create(
+                project=self.project, field=self.field, name='Frühes Beet', length_m=4, width_m=1,
+            )
+        version_facts = Version.objects.filter(bed=bed).values_list(
+            'id', 'revision', 'effective_from', 'state',
+        )
+        versions = list(version_facts)
+
+        removal = self.preview('bed', [bed.pk], self.next_season)
+        self.assertTrue(removal.data['can_confirm'])
+        self.assertEqual(removal.data['targets'][0]['outcome'], 'retire')
+        saved = self.confirm(removal)
+        self.assertEqual((saved.status_code, saved.data['season']), (200, self.next_season.pk))
+        self.assertEqual(resolve_geometry(
+            self.project, earlier.start_date, beds=[bed.pk],
+        ).get('bed', bed.pk).status, 'active')
+        self.assertEqual(resolve_geometry(
+            self.project, self.next_season.start_date, beds=[bed.pk],
+        ).get('bed', bed.pk).status, 'retired')
+        self.assertEqual(self.undo().status_code, 200)
+        self.assertEqual(list(version_facts.all()), versions)
+
+    def test_unused_future_setup_cannot_be_removed_or_edited_in_an_earlier_season(self):
+        earlier = Season.objects.create(
+            project=self.project, start_date=date(NEXT_YEAR - 1, 2, 1),
+            end_date=date(NEXT_YEAR - 1, 11, 20),
+        )
+        with geometry_creation_season(self.next_season):
+            bed = Bed.objects.create(project=self.project, field=self.field, name='Zukunftsbeet')
+
+        preview = self.preview('bed', [bed.pk], earlier)
+        self.assertEqual(preview.status_code, 200)
+        self.assertFalse(preview.data['can_confirm'])
+        self.assertIsNone(preview.data['token'])
+        self.assertEqual(
+            preview.data['conflicts'][0]['code'], 'geometry_retirement_before_creation',
+        )
+        self.assertEqual(preview.data['suggested_season']['id'], self.next_season.pk)
+
+        url = f'/openfarmplanner/api/beds/{bed.pk}/'
+        earlier_scope = {'HTTP_X_SEASON_ID': str(earlier.pk)}
+        self.assertEqual(self.client.delete(url, **earlier_scope).status_code, 409)
+        edited = self.client.patch(url, {'name': 'Zu früh'}, format='json', **earlier_scope)
+        self.assertEqual(
+            (edited.status_code, edited.data['code']), (409, 'geometry_area_unavailable'),
+        )
+        bed.refresh_from_db()
+        self.assertEqual(bed.name, 'Zukunftsbeet')
+
+        eligible = self.preview('bed', [bed.pk], self.next_season)
+        self.assertTrue(eligible.data['can_confirm'])
+        self.assertEqual(eligible.data['targets'][0]['outcome'], 'delete')
+
     def test_several_unused_beds_are_deleted_and_undo_restores_ids_layouts_and_geometry(self):
         BedLayout.objects.create(
             bed=self.bed, location=self.location, project=self.project, x=12, y=34,
@@ -164,6 +223,35 @@ class UsedAreaRemovalTest(AreaRemovalTestCase):
         self.assertEqual(later.get('bed', self.bed.pk).status, 'active')
         self.assertEqual(later.get('bed', self.other.pk).status, 'active')
         self.assertEqual(self.undo().status_code, 409)
+
+    def test_a_new_task_in_the_retired_season_blocks_undo_of_the_whole_removal(self):
+        self.plan(self.bed, date(NEXT_YEAR - 1, 5, 1), date(NEXT_YEAR - 1, 8, 1))
+        unused = Field.objects.create(project=self.project, location=self.location, name='Unused')
+        preview = self.preview('field', [self.field.pk, unused.pk])
+        self.assertEqual(self.confirm(preview).status_code, 200)
+        task = Task.objects.create(
+            project=self.project, field=self.field, title='Prepare irrigation',
+            due_date=self.next_season.start_date, season=self.next_season,
+        )
+        retired = Version.objects.filter(field=self.field, state=Version.STATE_RETIRED)
+
+        rejected = self.undo()
+        self.assertEqual((rejected.status_code, rejected.data['code']), (
+            409, 'geometry_undo_changed',
+        ))
+        self.assertFalse(Field.objects.filter(pk=unused.pk).exists())
+        self.assertTrue(retired.exists())
+        task.refresh_from_db()
+        self.assertEqual(task.field_id, self.field.pk)
+
+        earlier = self.next_season.start_date - timedelta(days=1)
+        task.due_date = earlier
+        task.save(update_fields=['due_date'])
+        self.assertEqual(self.undo().status_code, 200)
+        self.assertTrue(Field.objects.filter(pk=unused.pk).exists())
+        self.assertFalse(retired.exists())
+        task.refresh_from_db()
+        self.assertEqual((task.field_id, task.due_date), (self.field.pk, earlier))
 
     def test_one_blocked_target_blocks_the_whole_set(self):
         self.plan(self.bed, date(NEXT_YEAR, 4, 1), date(NEXT_YEAR, 7, 1))

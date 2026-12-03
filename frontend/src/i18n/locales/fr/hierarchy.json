@@ -526,7 +526,13 @@
     "titleMany_one": "Retirer {{formatted}} surface de culture ?",
     "titleMany_many": "Retirer {{formatted}} surfaces de culture ?",
     "titleMany_other": "Retirer {{formatted}} surfaces de culture ?",
-    "explanation": "Les saisons précédentes conservent la surface et ses données de culture.",
+    "blocked": "Le retrait est bloqué pour la saison sélectionnée.",
+    "blockedUnscoped": "Ces surfaces ne peuvent pas être retirées.",
+    "earliestRemoval": "Premier retrait possible : saison {{season}} ({{date}}).",
+    "errors": {
+      "checkFailed": "Impossible de vérifier le retrait.",
+      "commitFailed": "Impossible de confirmer le retrait. Vérifiez la situation actuelle."
+    },
     "deleted": "sera supprimée",
     "deletedWithInside_one": "sera supprimée avec {{formatted}} surface qu’elle contient",
     "deletedWithInside_many": "sera supprimée avec {{formatted}} surfaces qu’elle contient",

@@ -350,12 +350,15 @@ export async function apiRequest<T>(
   method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE',
   path: string,
   data?: Record<string, unknown>,
+  sourceSeason?: number,
 ): Promise<T> {
   const activeProjectId = await page.evaluate(() => window.localStorage.getItem('activeProjectId'));
   const csrfToken = await page.evaluate(() =>
     document.cookie.split('; ').find((row) => row.startsWith('csrftoken='))?.split('=')[1] ?? '');
 
-  const result = await page.evaluate(async ({ requestMethod, requestPath, requestData, requestProjectId, requestCsrfToken }) => {
+  const result = await page.evaluate(async ({
+    requestMethod, requestPath, requestData, requestProjectId, requestCsrfToken, requestSeason,
+  }) => {
     const response = await fetch(`/api${requestPath}`, {
       method: requestMethod,
       credentials: 'include',
@@ -363,6 +366,7 @@ export async function apiRequest<T>(
         'Content-Type': 'application/json',
         'X-CSRFToken': requestCsrfToken,
         'X-Project-Id': String(requestProjectId),
+        ...(requestSeason !== undefined && { 'X-Season-Id': String(requestSeason) }),
       },
       body: requestMethod === 'GET' || requestMethod === 'DELETE' ? undefined : JSON.stringify(requestData ?? {}),
     });
@@ -378,6 +382,7 @@ export async function apiRequest<T>(
     requestData: data,
     requestProjectId: activeProjectId,
     requestCsrfToken: csrfToken,
+    requestSeason: sourceSeason,
   });
 
   expect(result.ok, `${method} ${path} -> ${result.status}: ${result.text}`).toBeTruthy();

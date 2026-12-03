@@ -139,15 +139,10 @@ test('removes an unused bed with Delete and removes a late-observed bed from the
   await page.keyboard.press('Shift+Delete');
   await expect(removal).toHaveCount(0);
   await page.keyboard.press('Delete');
-  await expect(removal).toContainText('wird gelöscht');
-  await removal.getByRole('button', { name: 'Abbrechen' }).click();
-  await expect(removal).toBeHidden();
-  expect(await apiRequest(page, 'GET', `/beds/${unused.id}/`)).toMatchObject({ id: unused.id });
-  await dimensions.getByRole('button', { name: 'Löschen', exact: true }).click();
-  await expect(removal).toContainText('wird gelöscht');
-  await removal.getByRole('button', { name: 'Entfernen', exact: true }).click();
-  await expect(removal).toBeHidden();
   await expect(unusedTarget).toHaveCount(0);
+  await expect(removal).toHaveCount(0);
+  await expect(page.getByText('„Leeres Beet“ entfernt.')).toBeVisible();
+  expect(writes.filter(path => path.endsWith('/growing-area-removal/confirm/'))).toHaveLength(1);
   await page.getByRole('alert').getByRole('button', { name: 'Rückgängig', exact: true }).click();
   await expect(page.getByText('Entfernen rückgängig gemacht.')).toBeVisible();
   await expect(unusedTarget).toHaveCount(1);
@@ -156,17 +151,26 @@ test('removes an unused bed with Delete and removes a late-observed bed from the
   await usedTarget.press('Shift+F10');
   await page.getByRole('menu', { name: 'Genutztes Beet' }).getByRole('menuitem', { name: 'Entfernen' }).click();
   const retirement = page.getByRole('dialog', { name: '„Genutztes Beet“ entfernen?' });
-  await expect(retirement).toContainText(`Wird ab Saison ${year} entfernt.`);
-  await retirement.getByRole('button', { name: 'Entfernen', exact: true }).click();
-  await expect(retirement).toBeHidden();
+  await expect(usedTarget).toHaveCount(0);
+  await expect(retirement).toHaveCount(0);
   await expect(page.getByText(`„Genutztes Beet“ ab Saison ${year} entfernt.`)).toBeVisible();
-  const saved = await apiRequest<{ id: number }>(page, 'GET', `/beds/${used.id}/`);
-  expect(saved.id).toBe(used.id);
+  const saved = await apiRequest(page, 'GET', `/growing-area-geometry/?season=${current.id}&kind=bed&ids=${used.id}`);
+  expect(saved).toMatchObject({ results: [{ id: used.id, status: 'retired' }] });
+  await expect(page.getByRole('combobox', { name: /^Standort/ })).toHaveText(LOCATION);
+  await page.getByRole('button', { name: 'Liste', exact: true }).click();
+  await expect(page.getByText('Genutztes Beet', { exact: true })).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByText('Genutztes Beet', { exact: true })).toHaveCount(0);
+  await page.evaluate(id => {
+    localStorage.setItem(`activeSeasonId:${localStorage.getItem('activeProjectId')}`, String(id));
+  }, previous.id);
+  await page.reload();
+  await expect(page.getByText('Genutztes Beet', { exact: true })).toBeVisible();
 });
 
 test('Delete uses the parcel or site picked on the rotated canvas', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await loginWithDeterministicProject(page, request, 'graphic-exact-area-delete', { loginAsAdmin: true });
+  await loginWithDeterministicProject(page, request, 'graphic-exact-area-delete');
   const site = await apiRequest<{ id: number }>(page, 'POST', '/locations/', {
     name: LOCATION, length_m: 36, width_m: 30,
   });
@@ -220,10 +224,8 @@ test('selects beds of one kind with Shift and removes them together with one Und
   await expect(bar.getByRole('button', { name: 'Flächen entfernen' })).toBeVisible();
   await page.keyboard.press('Delete');
   const removal = page.getByRole('dialog', { name: '2 Anbauflächen entfernen?' });
-  await expect(removal.getByRole('listitem')).toHaveCount(2);
-  await removal.getByRole('button', { name: 'Entfernen', exact: true }).click();
-  await expect(removal).toBeHidden();
   await expect(page.getByText('2 Anbauflächen entfernt.')).toBeVisible();
+  await expect(removal).toHaveCount(0);
   await expect(target(beds[0].id)).toHaveCount(0);
   await expect(target(beds[1].id)).toHaveCount(0);
   await expect(target(beds[2].id)).toHaveCount(1);
@@ -252,8 +254,8 @@ test('undoes a saved removal with Ctrl+Z through the checked revert, and only on
   const target = (id: number) => page.locator(`[data-graphical-object-target="bed:${id}"]`);
   await target(removed.id).press('Delete');
   const dialog = page.getByRole('dialog', { name: '„Kurzes Beet“ entfernen?' });
-  await dialog.getByRole('button', { name: 'Entfernen', exact: true }).click();
   await expect(target(removed.id)).toHaveCount(0);
+  await expect(dialog).toHaveCount(0);
   const snackbarUndo = page.getByRole('alert').getByRole('button', { name: 'Rückgängig', exact: true });
   await expect(snackbarUndo).toBeVisible();
 
@@ -877,12 +879,13 @@ test.describe('numeric position and group movement on touch', () => {
     await page.keyboard.press('Escape');
     await tap(beds[0].id);
     await expect(page.getByTestId('graphical-area-dimensions').getByRole('heading')).toHaveText('Beet Nord');
+    const committed = page.waitForResponse(item => item.url().endsWith('/growing-area-removal/confirm/') && item.ok());
     await page.keyboard.press('Delete');
-    const removal = page.getByRole('dialog', { name: '„Beet Nord“ entfernen?' });
-    await expect(removal).toBeVisible();
-    expect(await removal.evaluate(element => document.fullscreenElement?.contains(element))).toBe(true);
-    await removal.getByRole('button', { name: 'Abbrechen' }).tap();
-    await expect(removal).toBeHidden();
+    expect(await (await committed).json()).toMatchObject({ targets: [{ id: beds[0].id }] });
+    await expect(page.locator(`[data-graphical-object-target="bed:${beds[0].id}"]`)).toHaveCount(0);
+    await expect(page.getByRole('dialog', { name: '„Beet Nord“ entfernen?' })).toHaveCount(0);
+    await activateCanvasTool(page, 'Rückgängig', 'touch');
+    await expect(page.locator(`[data-graphical-object-target="bed:${beds[0].id}"]`)).toHaveCount(1);
   });
 });
 

@@ -52,6 +52,37 @@ describe('useHierarchyData', () => {
     });
   });
 
+  it('uses the dated parent and keeps historical reference rows while hiding unavailable subtrees', async () => {
+    locationListMock.mockResolvedValue({ data: { results: [
+      { id: 1, name: 'Saisongarten' },
+      { id: 2, name: 'Planungsgarten', geometry: { status: 'not_yet_available', next_effective_from: '2027-01-01' } },
+    ] } });
+    fieldListMock.mockResolvedValue({ data: { results: [
+      { id: 10, name: 'Frühere Parzelle', location: 2, geometry: { status: 'unknown', parent_id: 1 } },
+      { id: 11, name: 'Spätere Parzelle', location: 2, geometry: { status: 'unknown' } },
+    ] } });
+    bedListMock.mockResolvedValue({ data: { results: [
+      { id: 100, name: 'Frühes Beet', field: 10, geometry: { status: 'unknown' } },
+      { id: 101, name: 'Planbeet', field: 11 },
+      { id: 102, name: 'Entferntes Beet', field: 10, geometry: { status: 'retired' } },
+    ] } });
+    const { result } = renderHook(() => useHierarchyData());
+    await waitFor(() => expect(result.current.hasLoaded).toBe(true));
+    expect(result.current.locations.map(row => row.id)).toEqual([1]);
+    expect(result.current.fields).toEqual([expect.objectContaining({ id: 10, location: 1 })]);
+    expect(result.current.beds.map(row => row.id)).toEqual([100]);
+    expect(result.current.unavailable.get('bed:101')).toMatchObject({
+      status: 'not_yet_available', next_effective_from: '2027-01-01',
+    });
+
+    act(() => result.current.applyRemoval({
+      kind: 'field', batch_id: 7, name: 'Frühere Parzelle', count: 1, season_label: '',
+      targets: [{ id: 10, name: 'Frühere Parzelle', outcome: 'delete' }],
+    }));
+    expect(result.current.fields).toEqual([]);
+    expect(result.current.beds).toEqual([]);
+  });
+
   it('sets error on failed fetch and supports manual fetchData', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
 

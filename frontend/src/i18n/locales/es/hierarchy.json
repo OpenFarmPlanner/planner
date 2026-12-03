@@ -526,7 +526,13 @@
     "titleMany_one": "¿Quitar {{formatted}} superficie de cultivo?",
     "titleMany_many": "¿Quitar {{formatted}} superficies de cultivo?",
     "titleMany_other": "¿Quitar {{formatted}} superficies de cultivo?",
-    "explanation": "Las temporadas anteriores conservan la superficie y sus datos de cultivo.",
+    "blocked": "No se puede retirar en la temporada seleccionada.",
+    "blockedUnscoped": "No se pueden retirar estas áreas.",
+    "earliestRemoval": "Primera retirada posible: temporada {{season}} ({{date}}).",
+    "errors": {
+      "checkFailed": "No se pudo comprobar la retirada.",
+      "commitFailed": "No se pudo confirmar la retirada. Comprueba el estado actual."
+    },
     "deleted": "se elimina",
     "deletedWithInside_one": "se elimina con {{formatted}} superficie que contiene",
     "deletedWithInside_many": "se elimina con {{formatted}} superficies que contiene",

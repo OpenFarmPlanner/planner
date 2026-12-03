@@ -1,9 +1,12 @@
+import { isAxiosError } from 'axios';
 import { useEffect, useRef, useState } from 'react';
 import { cropAPI } from '../../../api/api';
 import type { AreaRemovalReceipt, GeometryPreviewRequired } from '../../../api/types';
 import { useTranslation } from '../../../i18n';
 import { showGlobalSnackbar } from '../../../utils/globalSnackbar';
+import { GROWING_AREA_UNDONE_EVENT } from '../hooks/useHierarchyData';
 import { AreaRemovalDialog } from './AreaRemovalDialog';
+import { areaRemovalMessage } from './areaRemovalFeedback';
 import { GeometryChangeDialog } from './GeometryChangeDialog';
 import {
   registerAreaRemovalHandler, registerGeometryChangeHandler, type AreaRemovalRequest, type GeometryChangeResult,
@@ -15,7 +18,7 @@ type PendingRequest =
 
 /** Mounted once in the app shell so every area save or delete can reach its dialog. */
 export function GeometryChangeDialogHost({ canUndoRemoval = false }: { canUndoRemoval?: boolean }) {
-  const { t } = useTranslation(['hierarchy', 'common']);
+  const { t } = useTranslation(['hierarchy', 'common', 'fields']);
   const [pending, setPending] = useState<PendingRequest | null>(null);
   const pendingRef = useRef<PendingRequest | null>(null);
 
@@ -60,18 +63,28 @@ export function GeometryChangeDialogHost({ canUndoRemoval = false }: { canUndoRe
     if (!receipt) return;
     showGlobalSnackbar({
       severity: 'success',
-      message: receipt.targets[0]?.outcome === 'retire'
-        ? t('hierarchy:removal.savedFromSeason', { name: receipt.name, season: receipt.season_label })
-        : t('hierarchy:removal.saved', { name: receipt.name }),
+      message: areaRemovalMessage(receipt, t),
       ...(canUndoRemoval && {
         actionLabel: t('common:actions.undo'),
         onAction: async () => {
           try {
             await cropAPI.revertBatch(receipt.batch_id);
-          } catch {
-            showGlobalSnackbar({ severity: 'error', message: t('hierarchy:removal.undoFailed') });
+          } catch (error) {
+            const response = isAxiosError(error) ? error.response : undefined;
+            if (response?.data?.code === 'geometry_undo_done') {
+              window.dispatchEvent(new Event(GROWING_AREA_UNDONE_EVENT));
+              showGlobalSnackbar({ severity: 'info', message: t('fields:graphical.committedUndo.alreadyUndone') });
+            } else {
+              pending.request.onReconcile?.();
+              showGlobalSnackbar({
+                severity: 'error',
+                message: response?.status === 409
+                  ? t('removal.undoFailed') : t('fields:graphical.committedUndo.failed'),
+              });
+            }
             return;
           }
+          window.dispatchEvent(new Event(GROWING_AREA_UNDONE_EVENT));
           showGlobalSnackbar({ severity: 'success', message: t('hierarchy:removal.undone') });
           await pending.request.onUndone?.();
         },
@@ -79,5 +92,5 @@ export function GeometryChangeDialogHost({ canUndoRemoval = false }: { canUndoRe
     });
   };
   const key = `remove-${pending.request.kind}-${pending.request.targets.map(target => target.id).join('-')}`;
-  return <AreaRemovalDialog key={key} request={pending.request} onDone={finishRemoval} />;
+  return <AreaRemovalDialog key={key} request={pending.request} onDone={finishRemoval} canUndoRemoval={canUndoRemoval} />;
 }
