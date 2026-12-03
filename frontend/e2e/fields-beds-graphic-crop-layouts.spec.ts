@@ -1557,8 +1557,9 @@ test('draws dense individual plants of a plan as one count at low zoom and zooms
     const canopyKeys = new Set(orchard.individual_positions.map(stem => `individual-canopy-${stem.id}`));
     expect((await groups('individual-canopy-')).filter(node => canopyKeys.has(node.id))).toHaveLength(2);
     const orchardStemKeys = new Set(orchard.individual_positions.map(stem => `individual-stem-${stem.id}`));
-    expect((await groups('individual-stem-')).filter(node => orchardStemKeys.has(node.id) && node.urgency))
-      .toHaveLength(mode.includes('Aufgaben') ? 1 : 0);
+    await expect.poll(async () => (await groups('individual-stem-'))
+      .filter(node => orchardStemKeys.has(node.id) && node.urgency).length)
+      .toBe(mode.includes('Aufgaben') ? 1 : 0);
     const orchardTaskMarkers = await groups(`individual-task-count-${orchard.id}`);
     if (mode.includes('Aufgaben')) {
       expect(orchardTaskMarkers.map(marker => marker.text)).toEqual([expect.stringMatching(/^[!◷→…] [1-9]\d*$/)]);
