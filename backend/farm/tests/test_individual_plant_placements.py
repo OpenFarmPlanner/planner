@@ -767,6 +767,44 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
         self.assertEqual(restored['parcel'], self.field.pk)
         self.assertEqual(restored['individual_positions'], [stem])
 
+    def test_whole_plan_round_trip_restores_original_bed_rotation_acceptance(self):
+        scene = self.graphic_scene()
+        original = self.create_plan(
+            parcel=None, bed=self.bed.pk, placement_mode='individual_bed',
+            individual_positions=[{'x_m': 1, 'y_m': 2}],
+        ).json()
+        plan = PlantingPlan.objects.get(pk=original['id'])
+        actor = get_user_model().objects.create_user(username='rotation-reviewer')
+        accepted_at = timezone.now()
+        plan.rotation_conflict_accepted_at = accepted_at
+        plan.rotation_conflict_accepted_by = actor
+        plan.save(update_fields=['rotation_conflict_accepted_at', 'rotation_conflict_accepted_by'])
+        move = self.client.post(f'{URL}{plan.pk}/graphic-move/', {
+            'scene': scene, 'stem': plan.individual_positions[0]['id'],
+            'placement_updated_at': original['updated_at'],
+            'point': self.graphic_point(self.field, 5, 6),
+        }, format='json')
+        self.assertEqual(move.status_code, 200, move.data)
+
+        def check(bed, timestamp, actor_id):
+            plan.refresh_from_db()
+            self.assertEqual((plan.bed_id, plan.rotation_conflict_accepted_at,
+                              plan.rotation_conflict_accepted_by_id), (bed, timestamp, actor_id))
+
+        def revert(batch_id):
+            response = self.client.post(f'{HISTORY_BATCH_URL}{batch_id}/revert/')
+            self.assertEqual(response.status_code, 200, response.data)
+            return response.data['batch_id']
+
+        check(None, None, None)
+        undo = revert(move.data['undo_batch_id'])
+        check(self.bed.pk, accepted_at, actor.pk)
+        redo = revert(undo)
+        check(None, None, None)
+        actor.delete()
+        revert(redo)
+        check(self.bed.pk, accepted_at, None)
+
     def test_move_review_rechecks_each_independent_record_and_preserves_attribution(self):
         scene = self.graphic_scene()
         original = self.create_plan(individual_count=4).json()

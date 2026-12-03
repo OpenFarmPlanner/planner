@@ -373,6 +373,9 @@ def _source_before_move(plan, scene):
     fields = {**_parent_columns(plan_parent_key(plan)),
               'individual_positions': plan.individual_positions,
               'individual_count': plan.individual_count,
+              'rotation_conflict_accepted_at': (plan.rotation_conflict_accepted_at.isoformat()
+                                                if plan.rotation_conflict_accepted_at else None),
+              'rotation_conflict_accepted_by_id': plan.rotation_conflict_accepted_by_id,
               'estimated_canopy_diameter_m': (
                   str(plan.estimated_canopy_diameter_m)
                   if plan.estimated_canopy_diameter_m is not None else None

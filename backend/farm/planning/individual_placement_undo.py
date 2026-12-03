@@ -1,5 +1,6 @@
 """Undo a free placement or an individual stem's checked change of parent."""
 
+from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.http import Http404
 from django.utils import timezone
@@ -120,6 +121,10 @@ def _check_move_geometry(project, source, plans):
 def _write_source(project, plan, fields):
     before = _serialize_instance(plan)
     for name, value in fields.items():
+        if name == 'rotation_conflict_accepted_by_id' and value is not None:
+            # Account deletion clears this optional reference on every live plan.
+            value = (get_user_model().objects.select_for_update().filter(pk=value)
+                     .values_list('pk', flat=True).first())
         setattr(plan, name, value)
     plan.save(update_fields=[*fields, 'updated_at'])
     snapshot = _serialize_instance(plan)
