@@ -137,6 +137,7 @@ describe('ProjectSettingsPage', () => {
       'Saison-Muster',
       'Anbauplanung',
       'Mitglieder',
+      'Projektdaten exportieren',
       'Projekt löschen',
     ]);
     const nav = screen.getByRole('navigation', { name: 'Abschnitte' });
@@ -145,6 +146,7 @@ describe('ProjectSettingsPage', () => {
       '#season-pattern',
       '#scheduling',
       '#members',
+      '#project-export',
       '#delete-project',
     ]);
     const members = screen.getByRole('region', { name: 'Mitglieder' });

@@ -56,3 +56,49 @@ workbooks and the final download Blob still occupy memory. Serialization
 stops on an oversized cell (32,767 UTF-16 code units), worksheet dimensions
 over 1,048,576 × 16,384, or a cumulative 32 Mi-code-unit budget for row
 content and markup. Failure produces no partial download.
+
+## Whole-project spreadsheets
+
+In **Project settings → Export project data**, select ODS, XLSX or a ZIP of
+UTF-8 CSV files. The first spreadsheet defaults to ODS. A successful export
+remembers its format under `ofp.project.exportFormat`, independently of the
+Crops dialog. The current UI language determines the filename, manifest,
+worksheet or CSV names and headings. Stable field keys in square brackets
+and text IDs support joins across languages.
+
+`GET /api/project-tabular-export/` is a session-authenticated, membership-scoped
+read of the active project, across all seasons. It reads one database snapshot
+and checks every project foreign key against its exported target rows. Each
+domain has a column schema even when empty. The manifest maps domain keys to
+the final sheet names. Decimal measures are numeric in the workbooks, calendar
+dates are date cells and timestamps are ISO text. Collections, localized notes,
+properties and saved plan layouts use JSON in cells, retaining their keys and
+structure. Enum codes stay language-neutral. Archived crops, seasons, templates
+and tasks retain their deletion timestamps.
+
+The inventory includes project settings, locations, plots, beds, rotation
+groups and members, schematic layouts, dated geometry, suppliers and offers,
+crops and varieties, timing windows, companion relationships, seed package
+sizes, seasons and their settings, planting plans, losses, harvests and their
+allocations, task templates, tasks and media/attachment metadata. Media IDs,
+captions, types and dimensions identify attachments where available. Files,
+private accounts and task assignees, invitations, access tokens, library
+records and private moderation data, revision history and operational metadata
+are excluded. A variety’s `general_crop_id` identifies its live private defaults,
+and the species and family codes reference the global taxonomy. Crop rows distinguish
+the current linked source from the permanent origin ID retained after unlinking. Each visible
+published source has its own attribution cell with the entry ID, title, variety,
+opt-in public author name, source URL and CC BY-SA 4.0 license. Hidden or withdrawn entries
+contribute no public metadata. Copied
+plans may retain a historical source ID after that plan has been removed.
+No separate seed-lot stock ledger exists in the project schema.
+
+The server bounds the snapshot to 100,000 rows and 16 MiB of UTF-8 encoded
+row values, in addition to the writers' limits above. Exceeding a limit or
+finding a broken tenant-local reference stops the download.
+
+Use **Open version history** for project restoration from the server's JSON
+checkpoints. See [versioning and history](versioning-and-history.md). The
+personal JSON download in Account settings includes account data and multiple
+projects. It has no project-file restore operation. Spreadsheet interchange
+does not change either JSON workflow.
