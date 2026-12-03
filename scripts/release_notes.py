@@ -454,6 +454,11 @@ def parser() -> argparse.ArgumentParser:
     return root
 
 
+def printable(problem: str) -> str:
+    """Escape line breaks so file names or keys from a PR cannot inject workflow commands."""
+    return problem.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
     try:
@@ -461,7 +466,7 @@ def main(argv: list[str] | None = None) -> int:
     except ReleaseNotesError as error:
         prefix = '::error::' if os.environ.get('GITHUB_ACTIONS') == 'true' else 'error: '
         for problem in error.problems:
-            print(f'{prefix}{problem}', file=sys.stderr)
+            print(f'{prefix}{printable(problem)}', file=sys.stderr)
         return 1
     return 0
 
