@@ -463,6 +463,7 @@
     "noSupplierData": "Nessun dato del fornitore disponibile",
     "noSupplierAvailable": "Nessun dato del fornitore registrato",
     "noSupplierInProject": "Nessun fornitore ancora creato",
+    "inputCrop": "Coltura n. {{id}}",
     "assignSupplierAction": "Assegna fornitore",
     "noSupplierConfiguredTooltip": "Questa coltura non ha ancora un fornitore con informazioni per l'ordine. Aggiungi un fornitore alla coltura per ottenere un suggerimento di confezioni.",
     "supplierNotSelectedTooltip": "Non è ancora stato selezionato un fornitore per questa coltura. Scegline uno nella colonna «Fornitore» per calcolare il formato adatto della confezione.",

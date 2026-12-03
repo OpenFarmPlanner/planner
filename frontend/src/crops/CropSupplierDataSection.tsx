@@ -19,6 +19,8 @@ interface CropSupplierDataSectionProps {
   crop: Crop;
   crops: Crop[];
   onSaved?: (crop: Crop) => void;
+  requestedOffer?: string;
+  onCloseOffer?: () => void;
 }
 
 interface EditingOffer {
@@ -27,13 +29,13 @@ interface EditingOffer {
   crop: Crop;
 }
 
-export function CropSupplierDataSection({ crop, crops, onSaved }: CropSupplierDataSectionProps) {
+export function CropSupplierDataSection({ crop, crops, onSaved, requestedOffer, onCloseOffer }: CropSupplierDataSectionProps) {
   const { t, i18n } = useTranslation(['crops', 'common']);
   const auth = useContext(AuthContext);
   const membership = auth?.user?.memberships?.find((item) => item.project_id === auth.activeProjectId);
   const defaultOfferCurrency = membership?.project_default_currency || currencyForRegion(membership?.project_region);
   const titleId = useId();
-  const [editing, setEditing] = useState<EditingOffer | null>(null);
+
   const [deleting, setDeleting] = useState<CropSupplierData | null>(null);
   const [busy, setBusy] = useState(false);
   const [deleteError, setDeleteError] = useState(false);
@@ -48,17 +50,29 @@ export function CropSupplierDataSection({ crop, crops, onSaved }: CropSupplierDa
       - Number((a.supplier?.id ?? a.supplier_id) === preferred));
   }, [crop.supplier_data, crop.supplier?.id, crop.selected_seed_demand_supplier]);
   const supplierName = (row: CropSupplierData) => row.supplier?.name || row.supplier_name || t('crops:form.supplier');
-  const openEditor = (row?: CropSupplierData) => {
-    setEditError('');
+  const offerDraft = (row?: CropSupplierData): EditingOffer => {
     const draft = row ?? { supplier_name_input: '', packaging_sizes: [] };
     const packageCurrency = draft.package_currency || defaultOfferCurrency;
-    setEditing({
+    return {
       originalId: row?.id,
       original: row,
       crop: {
         ...crop, supplier_data: [{ ...draft, ...(packageCurrency ? { package_currency: packageCurrency } : {}) }],
       },
-    });
+    };
+  };
+  const [editing, setEditing] = useState<EditingOffer | null>(() => {
+    if (requestedOffer === 'new') return offerDraft();
+    const row = rows.find(offer => offer.id !== undefined && String(offer.id) === requestedOffer);
+    return row ? offerDraft(row) : null;
+  });
+  const closeEditor = () => {
+    setEditing(null);
+    if (requestedOffer !== undefined) onCloseOffer?.();
+  };
+  const openEditor = (row?: CropSupplierData) => {
+    setEditError('');
+    setEditing(offerDraft(row));
   };
 
   const saveOffer = async (draft: Crop) => {
@@ -80,7 +94,7 @@ export function CropSupplierDataSection({ crop, crops, onSaved }: CropSupplierDa
     const remaining = existing.filter((row) => row.id !== editing.originalId).map(mapSupplierDataRowToInput);
     const response = await cropAPI.updateSupplierData(crop.id, [...remaining, ...replacement]);
     onSaved?.(response.data);
-    setEditing(null);
+    closeEditor();
   };
 
   const remove = async () => {
@@ -166,11 +180,14 @@ export function CropSupplierDataSection({ crop, crops, onSaved }: CropSupplierDa
         />;
       })}
     </CropDetailList>}
+    {requestedOffer !== undefined && !editing && <Alert severity="info" onClose={onCloseOffer}>
+      {t('crops:supplierData.changed')}
+    </Alert>}
     {editing && <CropForm crop={editing.crop} crops={crops} section="supplierData"
       saveErrorOverride={editError}
       defaultOfferCurrency={defaultOfferCurrency}
       formKind={crop.variety?.trim() ? 'variety' : 'crop'}
-      title={t('crops:form.supplierDataSectionTitle')} onCancel={() => setEditing(null)} onSave={saveOffer} />}
+      title={t('crops:form.supplierDataSectionTitle')} onCancel={closeEditor} onSave={saveOffer} />}
     <ConfirmationDialog open={Boolean(deleting)} title={t('crops:supplierData.delete')}
       message={<>{t('crops:supplierData.deleteConfirm', { supplier: deleting ? supplierName(deleting) : '' })}
         {deleteError && <Alert severity="error">{t('crops:supplierData.deleteError')}</Alert>}</>}

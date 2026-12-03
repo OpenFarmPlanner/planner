@@ -15,6 +15,8 @@ import { preferredRowDirection, type RowDirection } from './plantLayouts';
 interface PlantingPlanRowsProps {
   plan: PlantingPlanDetail;
   editable: boolean;
+  demandField?: string | null;
+  onCloseDemandField?: () => void;
   sourceSeasonId?: number;
   locale: string;
   onSaved: () => void;
@@ -64,9 +66,16 @@ const parseRowCount = (value: string): number | null => {
  * an opt-in editor with a live result, and an explicit, previewed way back to
  * the area estimate. Individual plants have their own section.
  */
-export function PlantingPlanRows({ plan, editable, sourceSeasonId, locale, onSaved, onDirtyChange }: PlantingPlanRowsProps) {
+export function PlantingPlanRows({ plan, editable, sourceSeasonId, locale, onSaved, onDirtyChange, demandField, onCloseDemandField }: PlantingPlanRowsProps) {
   const { t } = useTranslation(['plantingPlans', 'common', 'fields']);
-  const [editor, setEditor] = useState<RowEditor | null>(null);
+  const [editor, setEditor] = useState<RowEditor | null>(() => {
+    if (!editable || !hasExplicitRows(plan) || !['row_length_m', 'row_spacing_m', 'in_row_spacing_m'].includes(demandField ?? '')) return null;
+    const values = draftOf(plan);
+    return { values, direction: preferredRowDirection(toPositiveNumber(plan.bed_dimensions?.length_m),
+      toPositiveNumber(plan.bed_dimensions?.width_m)), inherited: {
+      inRowSpacingCm: values.inRowSpacingCm === null, rowSpacingCm: values.rowSpacingCm === null,
+    } };
+  });
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [confirmRemove, setConfirmRemove] = useState(false);
@@ -103,6 +112,7 @@ export function PlantingPlanRows({ plan, editable, sourceSeasonId, locale, onSav
   const initial = draftOf(plan);
   const changeEditor = (next: RowEditor | null) => {
     setEditor(next);
+    if (next === null && demandField) onCloseDemandField?.();
     onDirtyChange(next !== null && JSON.stringify(next.values) !== JSON.stringify(initial));
   };
   const rowSuggestion = (direction: RowDirection, rowSpacingCm: number | null) => suggestNumericRows(
@@ -240,7 +250,7 @@ export function PlantingPlanRows({ plan, editable, sourceSeasonId, locale, onSav
                 onChange={event => changeDraft({ ...draft, rowCount: event.target.value })}
                 slotProps={{ htmlInput: { inputMode: 'numeric' } }} />
               <Stack direction="row" spacing={0.5} sx={{ alignItems: 'flex-start', minWidth: 0 }}>
-                <LocalizedDecimalField size="small" fullWidth required label={t('rows.fields.rowLength')} value={draft.rowLength}
+                <LocalizedDecimalField autoFocus={demandField === 'row_length_m'} size="small" fullWidth required label={t('rows.fields.rowLength')} value={draft.rowLength}
                   disabled={saving} error={draft.rowLength !== null && rowLength === null}
                   helperText={draft.rowLength !== null && rowLength === null ? t('rows.invalid.positive') : undefined}
                   onValueChange={value => changeDraft({ ...draft, rowLength: value })} />
@@ -253,12 +263,12 @@ export function PlantingPlanRows({ plan, editable, sourceSeasonId, locale, onSav
                   </span>
                 </AppTooltip>}
               </Stack>
-              <LocalizedDecimalField size="small" label={t('rows.fields.inRowSpacing')} value={inRowSpacingCm}
+              <LocalizedDecimalField autoFocus={demandField === 'in_row_spacing_m'} size="small" label={t('rows.fields.inRowSpacing')} value={inRowSpacingCm}
                 disabled={saving} error={positiveError(ownInRowM)}
                 helperText={positiveError(ownInRowM) ? t('rows.invalid.positive')
                   : inRowSpacingCm === null ? t('rows.required') : undefined}
                 onValueChange={value => changeSpacing('inRowSpacingCm', value, cropInRowCm)} />
-              <LocalizedDecimalField size="small" label={t('rows.fields.rowSpacing')} value={rowSpacingCm}
+              <LocalizedDecimalField autoFocus={demandField === 'row_spacing_m'} size="small" label={t('rows.fields.rowSpacing')} value={rowSpacingCm}
                 disabled={saving} error={positiveError(ownRowM)}
                 helperText={positiveError(ownRowM) ? t('rows.invalid.positive') : undefined}
                 onValueChange={value => changeSpacing('rowSpacingCm', value, cropRowCm)} />

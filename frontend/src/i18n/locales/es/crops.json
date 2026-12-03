@@ -464,6 +464,7 @@
     "noSupplierData": "No hay datos del proveedor disponibles",
     "noSupplierAvailable": "No hay datos del proveedor registrados",
     "noSupplierInProject": "Todavía no hay ningún proveedor",
+    "inputCrop": "Cultivo n.º {{id}}",
     "assignSupplierAction": "Asignar proveedor",
     "noSupplierConfiguredTooltip": "Este cultivo todavía no tiene un proveedor con información de pedido. Añade un proveedor al cultivo para obtener una sugerencia de envase.",
     "supplierNotSelectedTooltip": "Todavía no se ha seleccionado ningún proveedor para este cultivo. Elige un proveedor en la columna «Proveedor» para que se pueda calcular el tamaño de envase adecuado.",

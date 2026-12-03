@@ -4,7 +4,7 @@ import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import CloseIcon from '@mui/icons-material/Close';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined';
 import OpenInFullIcon from '@mui/icons-material/OpenInFull';
-import { Link as RouterLink, useOutletContext } from 'react-router';
+import { useSearchParams, Link as RouterLink, useOutletContext } from 'react-router';
 import { isAxiosError } from 'axios';
 import { noteAttachmentAPI, plantingPlanAPI } from '../api/api';
 import { extractApiErrorMessage } from '../api/errors';
@@ -59,6 +59,14 @@ type PlanLoad = { plan: PlantingPlanDetail; recordSeasonId: number | undefined }
 type HarvestWindowSelection = { seasonId: number | undefined; year?: number; dirty: boolean };
 
 export function PlantingPlanDetails({ planId, sourceSeasonId, onBack, onChanged, onExpand }: PlantingPlanDetailsProps) {
+  const [search, setSearch] = useSearchParams();
+  const demandField = search.get('demandField');
+  const clearDemandField = () => {
+    if (!demandField) return;
+    const next = new URLSearchParams(search);
+    next.delete('demandField');
+    setSearch(next, { replace: true });
+  };
   const { t, i18n } = useTranslation(['plantingPlans', 'common', 'harvests', 'fields']);
   const { activeProjectId, activeProjectMembership, isAuthLoading, missingProjectReason } = useProjectRequirement();
   const context = useOutletContext<RootLayoutOutletContext | null>();
@@ -373,7 +381,7 @@ export function PlantingPlanDetails({ planId, sourceSeasonId, onBack, onChanged,
               </Box>
             </DetailSection>}
             <PlantingPlanRows key={`rows:${loadedPlan.id}`} plan={loadedPlan} editable={canEditPlan} locale={locale}
-              sourceSeasonId={editableOrigin}
+              sourceSeasonId={editableOrigin} demandField={demandField} onCloseDemandField={clearDemandField}
               onDirtyChange={setRowsDirty} onSaved={() => {
                 setAttempt(value => value + 1);
                 onChanged();

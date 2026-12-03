@@ -62,7 +62,7 @@ export function TimingSection({
     <>
       <Typography variant="h6" sx={{ mt: 1 }}>{t('form.sectionTiming')}</Typography>
       <Box sx={formGridSx}>
-        <FormControl
+        <FormControl data-demand-field="cultivation_types"
           sx={mergeVarietyFieldSx(
             formGridFieldSx,
             getFieldHighlightSx?.(['cultivation_types', 'cultivation_type']),

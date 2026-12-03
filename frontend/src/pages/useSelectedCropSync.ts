@@ -136,6 +136,9 @@ export function useSelectedCropSync(): UseSelectedCropSyncResult {
       updateCropSearchParams((params) => {
         const nextParams = new URLSearchParams(params);
         nextParams.delete('cropId');
+        nextParams.delete('offer');
+        nextParams.delete('focus');
+        nextParams.delete('action');
         return nextParams;
       }, true);
       selectionSyncSourceRef.current = null;
@@ -158,6 +161,9 @@ export function useSelectedCropSync(): UseSelectedCropSyncResult {
     updateCropSearchParams((params) => {
       const nextParams = new URLSearchParams(params);
       nextParams.set('cropId', String(selectedCropId));
+      nextParams.delete('offer');
+      nextParams.delete('focus');
+      nextParams.delete('action');
       return nextParams;
     }, pendingNavigationModeRef.current === 'replace');
     selectionSyncSourceRef.current = null;

@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from farm.models import PlantingPlan
 from farm.services.crop_inheritance import (
@@ -104,7 +104,13 @@ def area_estimate_plant_count(
     plan: PlantingPlan,
     general_crop_index: GeneralCropIndex | None = None,
 ) -> PlantCountResult:
-    """The estimate from the plan's area and the crop's plants per m², whatever its rows."""
+    """The geometric estimate, including for comparison with explicit rows."""
+    return _area_plant_count(plan, general_crop_index, entered_count=None)
+
+
+def _area_plant_count(
+    plan: PlantingPlan, general_crop_index: GeneralCropIndex | None, entered_count: int | None,
+) -> PlantCountResult:
     blockers: list[str] = []
     area = Decimal(str(plan.area_usage_sqm)) if plan.area_usage_sqm else Decimal('0')
     if not area.is_finite() or area <= 0:
@@ -114,7 +120,13 @@ def area_estimate_plant_count(
         blockers.append(PLANT_COUNT_BLOCKER_MISSING_PLANT_SPACING)
     if blockers:
         return PlantCountResult(count=None, blockers=tuple(blockers))
-    return PlantCountResult(count=round(area * plants_per_m2))
+    # Several whole counts can occupy the same footprint rounded to 0.01 m².
+    if entered_count and entered_count > 0:
+        footprint = (Decimal(entered_count) / plants_per_m2).quantize(Decimal('0.01'))
+        if footprint == area:
+            return PlantCountResult(count=entered_count)
+    estimate = (area * plants_per_m2).to_integral_value(rounding=ROUND_HALF_UP)
+    return PlantCountResult(count=int(estimate))
 
 
 def compute_plan_plant_count(
@@ -127,4 +139,14 @@ def compute_plan_plant_count(
         return PlantCountResult(count=plan.individual_total)
     if method == PLANT_COUNT_METHOD_ROWS:
         return _row_plant_count(plan, general_crop_index)
-    return area_estimate_plant_count(plan, general_crop_index)
+    return _area_plant_count(plan, general_crop_index, entered_count=plan.quantity)
+
+
+def planting_plan_display_count(
+    plan: PlantingPlan, general_crop_index: GeneralCropIndex | None = None,
+) -> int | None:
+    """The editor and seed demand also support older area plans with only a quantity."""
+    count = compute_plan_plant_count(plan, general_crop_index).count
+    if count is None and plant_count_method(plan) == PLANT_COUNT_METHOD_AREA:
+        return plan.quantity if (plan.quantity or 0) > 0 else None
+    return count

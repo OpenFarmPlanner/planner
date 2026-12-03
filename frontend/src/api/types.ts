@@ -1142,7 +1142,12 @@ export interface YoungPlantDemand {
   plans: YoungPlantDemandPlan[];
 }
 
+export type SeedDemandInput =
+  | { field: string; plan_id: number; season_id: number | null }
+  | { field: string; crop_id: number; offer_id?: number };
+
 export interface SeedDemand {
+  blocker_inputs?: Record<string, SeedDemandInput[]>;
   crop_id: number;
   crop_name: string;
   crop_display_name?: string | null;
@@ -1150,12 +1155,13 @@ export interface SeedDemand {
   variety?: string | null;
   supplier?: string | null;
   selected_supplier_id?: number | null;
-  supplier_options?: Array<{ supplier_id: number; supplier_name: string }>;
+  supplier_options?: Array<{ supplier_id: number; supplier_name: string; offer_id?: number }>;
   total_grams: number | null;
   required_amount_value: number | null;
   required_amount_unit: 'g' | 'seeds' | null;
   required_amount_warning?: 'missing_tkg' | string | null;
   calculation_blockers?: Array<
+    | 'missing_cultivation_type'
     | 'missing_seed_rate'
     | 'missing_area'
     | 'missing_row_spacing'

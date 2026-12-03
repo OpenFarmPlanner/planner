@@ -40,7 +40,7 @@ export interface EditableDataGridCommandApi {
   commitDraftValues: (rowId: GridRowId, values: Partial<EditableRow>) => Promise<void>;
   reload: () => Promise<void>;
   focusTable: () => void;
-  openRowById: (rowId: GridRowId, options?: { startEdit?: boolean }) => void;
+  openRowById: (rowId: GridRowId, options?: { startEdit?: boolean; field?: string }) => void;
   /**
    * Writes values produced by a `dialogEditFields` cell's own popover/dialog.
    * A row that already has an inline edit session open just receives the
