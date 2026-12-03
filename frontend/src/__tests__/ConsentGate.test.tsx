@@ -184,8 +184,6 @@ describe('ConsentGate', () => {
     expect(acceptingButton).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Abmelden' })).toBeDisabled();
 
-    // Move away after the click so hovering enters the newly disabled wrapper.
-    await user.pointer({ target: document.body });
     expect(await tooltipOf(user, acceptingButton)).toHaveTextContent('Aktion wird gerade verarbeitet.');
   });
 
