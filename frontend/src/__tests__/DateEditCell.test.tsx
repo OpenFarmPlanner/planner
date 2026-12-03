@@ -51,6 +51,14 @@ describe('DateEditCell', () => {
     await expectSelection(input, 0, 2);
   });
 
+  it('preserves a full selection made immediately after opening the editor', async () => {
+    const { input } = renderDateEditCell();
+    input.select();
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+    expect(input.selectionStart).toBe(0);
+    expect(input.selectionEnd).toBe(input.value.length);
+  });
+
   it('moves the active date segment with left and right arrows', async () => {
     const { input } = renderDateEditCell();
     await expectSelection(input, 0, 2);

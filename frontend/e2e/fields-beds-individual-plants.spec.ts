@@ -1164,7 +1164,7 @@ test('keeps canopy hits on their area and moves saved parcel and location stems 
   await page.mouse.click(barePoint.x, barePoint.y, { button: 'right' });
   await expect(page.getByRole('menu')).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect(page.getByRole('menu', { includeHidden: true })).toHaveCount(0);
   const bareClick = await canvasInteractionPoint(page, bareMarker);
   await page.mouse.click(bareClick.x, bareClick.y);
   await expect(bareTarget).toHaveAttribute('aria-pressed', 'true');

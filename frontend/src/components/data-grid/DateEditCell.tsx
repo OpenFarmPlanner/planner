@@ -8,7 +8,7 @@ import type { GridRenderEditCellParams } from '@mui/x-data-grid';
 import {
   memo,
   useCallback,
-  useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ChangeEvent,
@@ -112,11 +112,7 @@ function DateEditCellComponent(params: GridRenderEditCellParams & DateEditCellBo
   useEditCellTabNavigation(inputRef, navigateEditCell, params.id, params.field);
 
   const focusSegment = useCallback((segment: DateSegment): void => {
-    const input = inputRef.current;
-    const [start, end] = SEGMENT_RANGES[segment];
-    window.requestAnimationFrame(() => {
-      input?.setSelectionRange(start, end);
-    });
+    inputRef.current?.setSelectionRange(...SEGMENT_RANGES[segment]);
   }, []);
 
   const selectSegment = useCallback((segment: DateSegment): void => {
@@ -124,7 +120,7 @@ function DateEditCellComponent(params: GridRenderEditCellParams & DateEditCellBo
     focusSegment(segment);
   }, [focusSegment]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!params.hasFocus) {
       return;
     }
