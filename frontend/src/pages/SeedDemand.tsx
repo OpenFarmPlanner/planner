@@ -99,6 +99,11 @@ const seedDemandCropTextSx: SxProps<Theme> = {
   overflowWrap: 'break-word',
 };
 
+// Room for a short name beside the row's action button, which appears on hover.
+const seedDemandCropCellSx: SxProps<Theme> = {
+  minWidth: { sm: '6rem', md: '8rem' },
+};
+
 const seedDemandBlockersCellSx: SxProps<Theme> = {
   minWidth: { sm: '9rem', md: '14rem' },
   maxWidth: '20rem',
@@ -604,7 +609,7 @@ export default function SeedDemandPage() {
                     {...getItemProps(row)}
                     sx={{ WebkitTouchCallout: 'none' }}
                   >
-                    <TableCell>
+                    <TableCell sx={seedDemandCropCellSx}>
                       <Box sx={contextMenuActionsCellSx}>
                         <Box sx={seedDemandCropTextSx}>
                           <Link component={RouterLink} to={`/app/crops?cropId=${row.crop_id}`} underline="hover">
