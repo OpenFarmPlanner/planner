@@ -91,7 +91,9 @@ RUNTIME_DOCS = {"docs/api.md"}
 def is_documentation(path):
     if path in RUNTIME_DOCS:
         return False
-    return path.startswith("docs/") or path.endswith(".md")
+    if path.startswith("docs/"):
+        return True
+    return path.endswith(".md") and ("/" not in path or path.startswith(".claude/"))
 
 
 def documentation_only(live):

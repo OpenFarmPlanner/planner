@@ -46,7 +46,7 @@ confuse this with `issue-and-queue`'s cleanup, which removes rows the owner
    For a `verify documentation-only removal` entry there is no card or
    decision. Instead verify that the issue is closed as completed, and that
    every implementation PR (closing and timeline-connected) is merged, has its
-   merge commit on `origin/main` and changed only `docs/` or Markdown files
+   merge commit on `origin/main` and changed only `docs/`, root or `.claude/` Markdown files
    other than `docs/api.md` (the served API schema description). Any other changed file skips the row; it keeps the normal review route.
 3. Show the eligible rows (with their manual hints), the skips and each
    explicit QA follow-up. Follow-ups keep their own rows; never remove them
