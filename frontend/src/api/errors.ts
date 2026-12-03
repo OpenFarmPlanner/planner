@@ -173,6 +173,8 @@ function isAuthenticationExpiredDetail(detail: string | null): boolean {
 const canonicalFields: Record<string, string> = {
   rotation_break_years: 'crops:form.rotationBreakYears',
   homepage_url: 'suppliers:homepage',
+  supplier_product_url: 'crops:form.supplierProductUrl',
+  source_url: 'crops:form.supplierSourceUrl',
 };
 const structuredValidationKeys: Record<string, string> = {
   required: 'common:validation.required', null: 'common:validation.required', blank: 'common:validation.required',

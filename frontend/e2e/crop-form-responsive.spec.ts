@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { apiRequest, loginWithDeterministicProject, waitForPageStable } from './utils';
 import de from '../src/i18n/locales/de/crops.json' with { type: 'json' };
 import fr from '../src/i18n/locales/fr/crops.json' with { type: 'json' };
+import frSuppliers from '../src/i18n/locales/fr/suppliers.json' with { type: 'json' };
 
 async function openCreateCropDialog(page: Page): Promise<Locator> {
   await page.goto('/app/crops');
@@ -567,6 +568,45 @@ test('supplier seed statuses persist and fit the existing responsive editor', as
   const frenchRow = page.getByTestId('crop-supplier-data-row');
   expect(await frenchRow.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
   await page.screenshot({ path: testInfo.outputPath('supplier-status-fr-375.png') });
+});
+
+test('supplier editor identifies an invalid product link and saves the corrected draft', async ({ page, request }, testInfo) => {
+  await loginWithDeterministicProject(page, request, 'supplier-product-link', { loginAsAdmin: true });
+  await apiRequest(page, 'PUT', '/auth/account/language/', { ui_language: 'fr' });
+  const supplier = await apiRequest<{ id: number; name: string }>(page, 'POST', '/suppliers/', { name: 'Link supplier' });
+  const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+    name: 'Link crop', supplier_data_input: [{ supplier_id: supplier.id }],
+  });
+  await page.goto(`/app/crops?cropId=${crop.id}`);
+  await selectSupplierOfferAction(page, supplier.name, fr.supplierData.editNamed.replace('{{supplier}}', supplier.name));
+  const dialog = page.getByRole('dialog', { name: fr.form.supplierDataSectionTitle });
+  const productLink = dialog.getByRole('textbox', { name: fr.form.supplierProductUrl, exact: true });
+  const save = dialog.getByRole('button', { name: 'Enregistrer', exact: true });
+  await productLink.fill('seeds.example/carrot');
+  const rejected = page.waitForResponse(response => response.url().endsWith(`/api/crops/${crop.id}/`)
+    && response.request().method() === 'PATCH');
+  await save.click();
+  const response = await rejected;
+  expect(response.status()).toBe(400);
+  expect(await response.json()).toHaveProperty('supplier_product_url');
+
+  const alert = dialog.getByRole('alert');
+  await expect(alert).toContainText(fr.form.supplierProductUrl);
+  await expect(alert).toContainText(frSuppliers.invalidUrl);
+  await expect(productLink).toHaveValue('seeds.example/carrot');
+  for (const [width, height] of [[375, 800], [800, 375], [768, 900], [1024, 900], [1440, 900]]) {
+    await page.setViewportSize({ width, height });
+    await alert.scrollIntoViewIfNeeded();
+    await expect(alert).toBeInViewport();
+    await page.screenshot({ path: testInfo.outputPath(`supplier-product-link-${width}.png`) });
+  }
+
+  const validLink = 'https://seeds.example/carrot';
+  await productLink.fill(validLink);
+  await save.click();
+  await expect(dialog).toBeHidden();
+  const saved = await apiRequest<{ supplier_data: { supplier_product_url: string }[] }>(page, 'GET', `/crops/${crop.id}/`);
+  expect(saved.supplier_data[0].supplier_product_url).toBe(validLink);
 });
 
 test('supplier editor retains failed drafts and explicitly clears all supplier rows', async ({ page, request }, testInfo) => {
