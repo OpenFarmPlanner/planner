@@ -1595,7 +1595,7 @@ test.describe('individual plants on a phone', () => {
     await page.setViewportSize({ width: 800, height: 375 });
     // The origin and bounds guidance sits in the collapsed manual-coordinates section (#1575).
     await expect(french.getByText(/Depuis le coin supérieur gauche/)).toBeHidden();
-    await french.getByRole('button', { name: 'Plantes (4)' }).tap();
+    await french.getByRole('button', { name: 'Plants (4)' }).tap();
     await expect(french.getByText(/Depuis le coin supérieur gauche/)).toBeVisible();
     expect(await french.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
   });

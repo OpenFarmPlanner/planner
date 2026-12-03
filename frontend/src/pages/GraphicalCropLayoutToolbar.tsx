@@ -85,6 +85,7 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   const locale = getActiveFormattingLocale();
   const lengthInput = useRef<HTMLInputElement>(null);
   const spacingId = useId();
+  const formId = useId();
   const [spacingAnchor, setSpacingAnchor] = useState<HTMLButtonElement | null>(null);
   const { values } = edit;
   const complete = Object.values(values).every(value => value !== null);
@@ -130,10 +131,10 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
             onUndo={history.onUndo} onRedo={history.onRedo} />
         )}
         <Button onClick={onCancel} disabled={saving} sx={{ minHeight: 44 }}>{t('common:actions.cancel')}</Button>
-        <Button type="submit" form="graphical-crop-layout-form" variant="contained" disabled={!canSave}
+        <Button type="submit" form={formId} variant="contained" disabled={!canSave}
           sx={{ minHeight: 44 }}>{t('common:actions.save')}</Button>
       </>}>
-      <Stack id="graphical-crop-layout-form" component="form" noValidate direction="row"
+      <Stack id={formId} component="form" noValidate direction="row"
         sx={{ alignItems: 'center', flexWrap: 'wrap', columnGap: 1, rowGap: 1, minWidth: 0 }}
         onBlur={() => onInputsBlur?.()}
         onSubmit={event => {

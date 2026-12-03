@@ -242,7 +242,9 @@ export function GraphicalIndividualPlantsPanel({
       count={t('fields:individualPlants.count', { count: total, formatted: number(total, 0) })}
       actions={finalization || <IconButton aria-label={t('common:actions.close')} onClick={closeEditor}
         disabled={saving} sx={{ width: 44, height: 44 }}><CloseIcon /></IconButton>}
-      footer={Boolean(append.failed || editor.error || conflict || placing && preview && 'error' in preview || pairs > 0) && <>
+      footer={Boolean(controller.failed || cropsFailed || append.failed || editor.error || conflict || placing && preview && 'error' in preview || pairs > 0) && <>
+        {controller.failed && <Alert severity="error" action={<LoadRetryButton onClick={controller.refresh} />}>{tr('loadFailed')}</Alert>}
+        {cropsFailed && <Alert severity="error" action={<LoadRetryButton onClick={retryCrops} />}>{tr('cropsFailed')}</Alert>}
         {append.failed && <Alert severity="error" action={<LoadRetryButton onClick={() => {
           onRefreshGeometry();
           append.retry();
@@ -280,7 +282,6 @@ export function GraphicalIndividualPlantsPanel({
             {path && <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>{path}</Typography>}
           </Box>
         )}
-        {controller.failed && <Alert severity="error" action={<LoadRetryButton onClick={controller.refresh} />}>{tr('loadFailed')}</Alert>}
         {controller.loading && <Typography role="status" variant="body2">{t('common:messages.loading')}</Typography>}
         {draft && !placementContext && <Alert severity="info">{tr('geometryUnknown')}</Alert>}
         {pending > 0 && <Typography role="status" variant="body2">{t('fields:individualPlants.pendingCount', { count: pending, formatted: number(pending, 0) })}</Typography>}
@@ -289,7 +290,6 @@ export function GraphicalIndividualPlantsPanel({
           {!creating && plan?.id && (
             <Button component={Link} to={plantingPlanDetailPath(plan.id)} sx={{ alignSelf: 'flex-start' }}>{tr('details')}</Button>
           )}
-          {cropsFailed && <Alert severity="error" action={<LoadRetryButton onClick={retryCrops} />}>{tr('cropsFailed')}</Alert>}
           {creating && <>
             {crops?.length === 0 && <Alert severity="info">{tr('noCrops')}</Alert>}
             <TextField select size="small" label={t('plantingPlans:columns.crop')} disabled={saving || !crops?.length}

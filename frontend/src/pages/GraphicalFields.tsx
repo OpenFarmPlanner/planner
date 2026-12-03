@@ -2986,12 +2986,12 @@ export default function GraphicalFields({
     const measurement = { height: contextToolbarHeight, stageWidth, stageHeight };
     // Fit after the toolbar is measured and when the available canvas changes size.
     const placementBed = cropLayout.edit?.plan.bed ?? layoutMoveSelection?.parentId;
-    const openingPlacement = previous.height === 0 && (cropLayout.edit?.placingExisting || cropLayout.edit?.creation
-      || (compactPlanting && cropLayout.edit) || (objects.device === 'touch' && layoutMoveSelection));
+    const fitPlacement = cropLayout.edit?.placingExisting || cropLayout.edit?.creation
+      || (compactPlanting && cropLayout.edit) || (objects.device === 'touch' && layoutMoveSelection);
     // The stage and sheet resize independently during rotation. Finish fitting the bed
     // after either measurement settles, until the grower takes control of the camera.
     const stillFitted = fittedPlacementViewport.current === viewportByLocation[activeLocationId];
-    if (contextToolbarHeight > 0 && placementBed != null && (stageResized || openingPlacement || stillFitted)) {
+    if (fitPlacement && contextToolbarHeight > 0 && placementBed != null && (stageResized || previous.height === 0 || stillFitted)) {
       const rect = areaObjects.get(graphicalObjectKey('bed', placementBed))?.rect;
       const bounds = rect && getContentBoundsFromRects([rect]);
       if (bounds) {
