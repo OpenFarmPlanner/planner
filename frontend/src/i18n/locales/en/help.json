@@ -133,7 +133,7 @@
     },
     "areas": {
       "title": "Help: Growing areas - list view",
-      "intro": "Manage your farm's area structure here — from locations through plots down to individual beds.\n\nNew locations, plots and beds are added with the {{addIcon}} that appears when you hover over an element.\n\nEntries can be edited directly in the table. The {{createPlanIcon}} on a bed creates a planting plan for it straight away. Further actions such as renaming or removing an area are in the right-click context menu. Removing an area from a season keeps its earlier cultivation records.\n\nIn a field's context menu, “Add multiple beds” creates beds of the same size in one go, and “Duplicate field” copies the field together with its beds.",
+      "intro": "Manage your farm's area structure here — from locations through plots down to individual beds.\n\nNew locations, plots and beds are added with the {{addIcon}} that appears when you hover over an element.\n\nEntries can be edited directly in the table. The {{createPlanIcon}} on a bed creates a planting plan for it straight away. Further actions such as renaming or removing an area are in the right-click context menu. When removing an area, choose whether to keep or delete its entries. Keeping them clears purely planned assignments and preserves the area on recorded work.\n\nIn a field's context menu, “Add multiple beds” creates beds of the same size in one go, and “Duplicate field” copies the field together with its beds.",
       "symbolsTitle": "Icons and controls",
       "symbols": {
         "expandToggle": "Expand or collapse section",

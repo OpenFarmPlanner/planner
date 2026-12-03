@@ -133,6 +133,7 @@ class GeometryChangeRequest:
     graphic_position_edit: bool = False
     graphic_resize: dict[str, Any] | None = None
     task_dependency_offset: int = 0
+    resolve_removal_entries: bool = False
 
 
 @dataclass
@@ -885,6 +886,8 @@ def _retirement_checks(project: Project, preview: GeometryPreview) -> None:
     preview.conflicts.extend(_chronology_conflicts(preview))
     if kind != 'bed' and _recorded_parent_in_use(project, kind, area_id, preview.effective_from):
         preview.conflicts.append({'code': RETIREMENT_RECORDED_PARENT})
+    if preview.request.resolve_removal_entries:
+        return
     offset = preview.request.task_dependency_offset
     if _recorded_use(project, kind, area_id, preview.effective_from):
         recorded_tasks = _recorded_tasks_on_area(
@@ -1287,9 +1290,16 @@ def _retire(preview: GeometryPreview) -> list[Version]:
     created = []
     for kind, area_id, current in owners:
         version = Version(
-            project_id=preview.area.project_id, effective_from=preview.effective_from,
-            origin=Version.ORIGIN_RETIREMENT, state=Version.STATE_RETIRED,
-            original_season=request.season, **{f'{kind}_id': area_id},
+            project_id=preview.area.project_id,
+            effective_from=preview.effective_from,
+            origin=(
+                Version.ORIGIN_PLANNING_REMOVAL
+                if request.resolve_removal_entries
+                else Version.ORIGIN_RETIREMENT
+            ),
+            state=Version.STATE_RETIRED,
+            original_season=request.season,
+            **{f'{kind}_id': area_id},
         )
         if current is not None:
             GeometryFacts.from_version(current).apply_to(version, kind)
@@ -1704,6 +1714,9 @@ def check_retirement_inverse(
         raise GeometryChangeConflict(
             'geometry_undo_changed', 'The retirement changed after this action.',
         )
+    if "_entry_guards" in batch.context:
+        # The checked removal compares the complete retained and detached record sets itself.
+        return
     for area_id in sorted(target_ids):
         start = boundaries[area_id]
         if (

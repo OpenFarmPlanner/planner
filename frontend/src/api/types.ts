@@ -1352,7 +1352,7 @@ export interface GeometryChangeRequest {
 
 export interface GeometryFinding {
   code: string;
-  tasks?: Array<GeometryDependency & { title: string; due_date?: string | null; show_task_id?: boolean }>;
+  tasks?: Array<GeometryDependency & { title: string; due_date?: string | null; show_task_id?: boolean; status?: TaskStatus }>;
   task_count?: number;
   [detail: string]: unknown;
 }
@@ -1371,7 +1371,22 @@ interface GeometryDependency {
 }
 
 /** One target of a growing-area removal (#1637): deleted when unused, else retired. */
+export interface AreaRemovalEntries {
+  tasks: NonNullable<GeometryFinding['tasks']>;
+  task_count: number;
+  plan_count: number;
+  unassign_plans: number;
+  unassign_tasks: number;
+  actuals: number;
+  allocations: number;
+  losses: number;
+  completed_tasks: number;
+  attachments: number;
+  delete_restricted: boolean;
+}
+
 export interface AreaRemovalTarget {
+  entries?: AreaRemovalEntries;
   id: number;
   name: string;
   outcome: 'delete' | 'retire';
@@ -1429,6 +1444,11 @@ export interface GeometryChangePreview {
       end: string | null;
       show_planting_date?: boolean;
       show_plan_id?: boolean;
+      requires_move?: boolean;
+      facts?: Array<{
+        kind: 'harvest' | 'loss' | 'attachment' | 'propagation' | 'sowing' | 'transplanting' | 'harvest_start' | 'harvest_end';
+        id?: number; date?: string; quantity?: string; unit?: string; name?: string;
+      }>;
     }>;
   };
   descendant_count: number;
@@ -1927,6 +1947,7 @@ export interface PlantingPlanDetail extends PlantingPlan {
   location_name: string | null;
   crop_available: boolean;
   bed_area_sqm?: number | null;
+  historical_area?: boolean;
   bed_dimensions?: { length_m: number | null; width_m: number | null } | null;
   previous_season_reference?: PlantingPlanPreviousSeasonReference | null;
   harvest_windows_by_year?: HarvestWindowPage | null;

@@ -575,7 +575,18 @@
       "geometry_retirement_before_record": "La superficie è documentata dal {{date}}.",
       "geometry_retirement_before_creation": "La superficie viene creata il {{date}}.",
       "geometry_area_retired": "La superficie non è già più disponibile all’inizio di questa stagione.",
-      "geometry_season_required": "Scegli la stagione da cui rimuovere la superficie."
-    }
+      "geometry_season_required": "Scegli la stagione da cui rimuovere la superficie.",
+      "area_removal_move_entries": "Scegli prima un’altra area per una piantagione posizionata o un piano senza coltura.",
+      "area_removal_protected_entries": "Le voci precedenti, nascoste o di stagioni eliminate impediscono l’eliminazione congiunta."
+    },
+    "entryChoice": "Voci alla rimozione dell’area",
+    "keepEntries": "Mantieni le voci",
+    "deleteEntries": "Elimina anche i piani di coltivazione e le attività",
+    "confirmDeleteEntries": "Elimina area e voci",
+    "entryScope": "Stagione {{season}} · Piani: {{plans}} · Attività: {{tasks}}",
+    "keepEffect": "Le assegnazioni solo previste vengono rimosse. Il lavoro registrato e le coltivazioni che potrebbero essere iniziate mantengono l’area originale.",
+    "deleteEffect": "Date effettive: {{actuals}}, assegnazioni del raccolto: {{harvests}}, perdite: {{losses}}, attività completate: {{completed}}, allegati: {{attachments}}. Le quantità raccolte restano registrate.",
+    "historicalArea": "Apri area storica",
+    "moveFirst": "Scegli prima un’area"
   }
 }

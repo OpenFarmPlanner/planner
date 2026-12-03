@@ -35,6 +35,7 @@ from farm.models import (
     SeasonPattern,
     SeedPackage,
     Supplier,
+    Task,
 )
 from farm.services.crop_inheritance import lock_crop_project
 from farm.services.crop_media import reconcile_media_orphans
@@ -544,10 +545,36 @@ def _validate_geometry_removal(
     raise ProjectRestoreConflict("untracked dependent data")
 
 
+def _check_planning_removal_assignments(project, target, current):
+    """Project snapshots restore entities but do not roll back dated planning removals."""
+    markers = GrowingAreaGeometryVersion.objects.applicable().filter(
+        project=project, origin=GrowingAreaGeometryVersion.ORIGIN_PLANNING_REMOVAL,
+    )
+    removed = {(row.kind, row.owner_id): row.effective_from.isoformat() for row in markers}
+    if not removed:
+        return
+    for model, label, date_key, assignments in (
+        (PlantingPlan, 'planting_plan', 'planting_date',
+         (('bed', 'bed_id'), ('field', 'parcel_id'), ('location', 'site_id'))),
+        (Task, 'task', 'due_date', (('field', 'field_id'),)),
+    ):
+        for pk, row in target[model].items():
+            before = current[label].get(str(pk), {})
+            season = target[Season].get(row.get('season_id'), {})
+            day = row.get(date_key) or season.get('start_date')
+            for kind, key in assignments:
+                boundary = removed.get((kind, row.get(key)))
+                if boundary is None or (day and str(day) < boundary):
+                    continue
+                if before.get(key) != row.get(key):
+                    raise ProjectRestoreGeometryConflict('assignment to a removed growing area')
+
+
 def _validated_target(
     project: Project, state: ProjectState, current: ProjectState,
 ) -> ValidatedRows:
     target = _validated_rows(project, state)
+    _check_planning_removal_assignments(project, target, current)
     _validate_restored_general_identities(
         {int(pk): row for pk, row in current["crop"].items()},
         {pk: row for pk, row in target[Crop].items() if row.get("deleted_at") is None},

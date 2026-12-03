@@ -276,11 +276,27 @@ def _resolve_one(
             None, None, None, Version.BASIS_UNKNOWN, None, None, False, timeline_revision,
         )
     status = STATUS_ACTIVE if current.state == Version.STATE_ACTIVE else STATUS_RETIRED
+    evidence = (
+        _physical_at(versions, as_of)
+        if current.origin == Version.ORIGIN_PLANNING_REMOVAL
+        else current
+    )
     return ResolvedGeometry(
-        kind, area_id, status, current.pk, current.effective_from, next_from,
+        kind,
+        area_id,
+        status,
+        current.pk,
+        current.effective_from,
+        next_from,
         current.parent_id if kind != 'location' else None,
-        current.length_m, current.width_m, current.confirmed_area_sqm,
-        current.measurement_basis, current.origin, current.revision, False, timeline_revision,
+        evidence.length_m if evidence else None,
+        evidence.width_m if evidence else None,
+        evidence.confirmed_area_sqm if evidence else None,
+        evidence.measurement_basis if evidence else Version.BASIS_UNKNOWN,
+        current.origin,
+        current.revision,
+        False,
+        timeline_revision,
     )
 
 
@@ -297,6 +313,33 @@ def _versions_by_owner(
     for version in queryset:
         grouped[version.owner_id].append(version)
     return grouped
+
+
+def attribution_geometry(area: Model, day: date, view_day: date) -> tuple[bool, Version | None]:
+    """Physical evidence at the work date and planning availability at the view date.
+
+    A planning marker can replace an initial setup in its season. That setup keeps
+    its own observation date and geometry when explaining a recorded cultivation.
+    """
+    versions = list(Version.objects.filter(
+        project_id=area.project_id, **{f'{area_kind(area)}_id': area.pk},
+    ).order_by('effective_from', 'pk'))
+    marker = next(
+        (v for v in reversed(versions) if not v.superseded and v.effective_from <= view_day), None
+    )
+    removed = marker is not None and marker.state == Version.STATE_RETIRED
+    return removed, _physical_at(versions, day)
+
+
+def _physical_at(versions: list[Version], day: date) -> Version | None:
+    removals = [v for v in versions if v.origin == Version.ORIGIN_PLANNING_REMOVAL]
+    physical = next((
+        v for v in reversed(versions)
+        if v.effective_from <= day and v.origin != Version.ORIGIN_PLANNING_REMOVAL and (
+            not v.superseded or any(r.effective_from <= v.effective_from for r in removals)
+        )
+    ), None)
+    return physical if physical and physical.state == Version.STATE_ACTIVE else None
 
 
 def _current_parents(

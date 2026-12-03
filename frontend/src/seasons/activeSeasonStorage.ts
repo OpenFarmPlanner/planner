@@ -1,3 +1,6 @@
+import { isPlantingPlanDetailPath, plantingPlanIdFromPath } from '../planting-plans/plantingPlanDetailRoutes';
+import { taskDependencyFromSearch } from '../components/tasks/taskDependencyRoutes';
+
 /**
  * Persists the active season id per project, mirroring the `activeProjectId`
  * pattern in `AuthContext`/`httpClient` — namespaced by project so switching
@@ -21,4 +24,12 @@ export function setStoredActiveSeasonId(projectId: number, seasonId: number): vo
 
 export function clearStoredActiveSeasonId(projectId: number): void {
   window.localStorage.removeItem(storageKey(projectId));
+}
+
+export function linkedSeasonId(): number | null {
+  const { pathname, search } = window.location;
+  if (isPlantingPlanDetailPath(pathname)) {
+    return plantingPlanIdFromPath(new URLSearchParams(search).get('sourceSeason') ?? undefined);
+  }
+  return pathname.endsWith('/app/dashboard') ? taskDependencyFromSearch(search)?.season ?? null : null;
 }

@@ -319,21 +319,22 @@ test('detail removal names the future plan and rechecks after it is moved', asyn
   const dialog = page.getByRole('dialog', { name: `„${BED}“ entfernen?` });
   const planLink = dialog.getByRole('link', { name: /Herbstsalat/ });
   await expect(planLink).toHaveAttribute('href', `/app/planting-plans/${plan.id}?sourceSeason=${later.id}`);
-  await expect(dialog.getByRole('button', { name: 'Entfernen', exact: true })).toBeDisabled();
+  await expect(dialog.getByRole('radio', { name: 'Einträge behalten' })).toBeChecked();
   const [linked] = await Promise.all([page.waitForEvent('popup'), planLink.click()]);
   try {
     await linked.setViewportSize({ width: 390, height: 844 });
     await expect(linked.getByRole('heading', { name: 'Herbstsalat', exact: true })).toBeVisible();
     await expect(linked.getByRole('button', { name: 'Notiz oder Foto hinzufügen' })).toBeEnabled();
-    await expect(linked.getByText(String(year + 1), { exact: true })).toBeVisible();
+    await expect(linked.getByRole('button', { name: 'Aktive Saison wechseln' })).toContainText(String(year + 1));
     await expectNoHorizontalPageOverflow(linked);
     await expect(dialog).toBeVisible();
   } finally {
     await linked.close();
   }
   await apiRequest(page, 'PATCH', `/planting-plans/${plan.id}/`, { bed: destination.id });
-  const recheck = dialog.getByRole('button', { name: 'Erneut prüfen' });
-  if (await recheck.isVisible()) await recheck.click();
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(planLink).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: 'Erneut prüfen' })).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Entfernen', exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText('Nicht mehr verfügbar', { exact: true })).toBeVisible();
@@ -344,7 +345,7 @@ test('detail removal names the future plan and rechecks after it is moved', asyn
   expect(await apiRequest(page, 'GET', `/planting-plans/${plan.id}/`)).toMatchObject({ bed: destination.id });
 });
 
-test('recorded use links to the exact plan and task while List and Graphic keep removal blocked', async ({ page, request }, info) => {
+test('recorded use links to the exact plan and task and survives removal from Graphic after cancelling in List', async ({ page, request }, info) => {
   const scenario = `recorded-removal-dependencies-${info.workerIndex}`;
   test.setTimeout(75_000);
   try {
@@ -373,7 +374,7 @@ test('recorded use links to the exact plan and task while List and Graphic keep 
     await page.getByRole('menuitem', { name: 'Entfernen', exact: true }).click();
     const removal = page.getByRole('dialog', { name: '„Recorded dependency bed“ entfernen?' });
     const remove = removal.getByRole('button', { name: 'Entfernen', exact: true });
-    await expect(removal).toContainText('Anbau oder Arbeiten erfasst');
+    await expect(removal.getByRole('radio', { name: 'Einträge behalten' })).toBeChecked();
     const planLink = removal.getByRole('link', { name: /Synthetic recorded crop/ });
     await expect(planLink).toHaveAttribute('href', `/app/planting-plans/${plan.id}?sourceSeason=${season.id}`);
     const taskLink = removal.getByRole('link', { name: /Synthetic checked work/ });
@@ -382,14 +383,15 @@ test('recorded use links to the exact plan and task while List and Graphic keep 
     try {
       const taskDialog = taskPage.getByRole('dialog', { name: 'Aufgabe bearbeiten' });
       await expect(taskDialog.getByRole('textbox', { name: 'Beschreibung' })).toHaveValue('Exact task recorded against this bed');
-      await expect(remove).toBeDisabled();
+      await expect(remove).toBeEnabled();
       await expect(removal).toBeVisible();
     } finally {
       await taskPage.close();
     }
-    await removal.getByRole('button', { name: 'Erneut prüfen' }).click();
+    await page.bringToFront();
+    await expect(removal.getByRole('button', { name: 'Erneut prüfen' })).toHaveCount(0);
     await expect(planLink).toBeVisible();
-    await expect(remove).toBeDisabled();
+    await expect(remove).toBeEnabled();
     await removal.getByRole('button', { name: 'Abbrechen' }).click();
 
     await page.getByRole('button', { name: 'Grafik', exact: true }).click();
@@ -399,9 +401,15 @@ test('recorded use links to the exact plan and task while List and Graphic keep 
     await page.keyboard.press('Delete');
     await expect(planLink).toBeVisible();
     await expect(taskLink).toHaveAttribute('href', `/app/dashboard?taskId=${recordedTask.id}&taskSeason=${season.id}`);
-    await expect(remove).toBeDisabled();
-    await removal.getByRole('button', { name: 'Abbrechen' }).click();
-    expect(await apiRequest(page, 'GET', `/planting-plans/${plan.id}/`)).toMatchObject({ actual_sowing_date: `${year}-01-01` });
+    await expect(remove).toBeEnabled();
+    const committed = page.waitForResponse(response => response.url().endsWith('/growing-area-removal/confirm/') && response.ok());
+    await remove.click();
+    await committed;
+    await expect(removal).toBeHidden();
+    await expect(page.getByTestId(`bed-rect-${bed.id}`)).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByTestId(`bed-rect-${bed.id}`)).toHaveCount(0);
+    expect(await apiRequest(page, 'GET', `/planting-plans/${plan.id}/`)).toMatchObject({ bed: bed.id, historical_area: true, actual_sowing_date: `${year}-01-01` });
     expect(await apiRequest(page, 'GET', `/tasks/${recordedTask.id}/`)).toMatchObject({ status: 'completed' });
     expect(await apiRequest(page, 'GET', `/tasks/${otherTask.id}/`)).toMatchObject({ status: 'pending' });
   } finally {
@@ -461,7 +469,7 @@ test('a later-season dependency can be deliberately deleted without removing its
       expect(response.status()).toBe(200);
       expect(await response.request().headerValue('x-season-id')).toBe(String(later.id));
       await expect(taskDialog).toBeHidden();
-      await expect(removal.getByRole('button', { name: 'Entfernen', exact: true })).toBeDisabled();
+      await expect(removal.getByRole('button', { name: 'Entfernen', exact: true })).toBeEnabled();
     } finally {
       await taskPage.close();
     }
@@ -497,13 +505,65 @@ test('a later-season dependency can be deliberately deleted without removing its
     } finally {
       await detail.close();
     }
-    await removal.getByRole('button', { name: 'Erneut prüfen' }).click();
+    await page.bringToFront();
+    await expect(removal.getByRole('button', { name: 'Erneut prüfen' })).toHaveCount(0);
     await expect(intendedLink).toHaveCount(0);
     await expect(neighbourLink).toBeVisible();
-    await expect(removal.getByRole('button', { name: 'Entfernen', exact: true })).toBeDisabled();
+    await expect(removal.getByRole('button', { name: 'Entfernen', exact: true })).toBeEnabled();
     expect(await page.evaluate(() => localStorage.getItem(`activeSeasonId:${localStorage.getItem('activeProjectId')}`))).toBe(String(current.id));
     expect(await apiRequest(page, 'GET', `/planting-plans/${neighbour.id}/`)).toMatchObject({ bed: bed.id, season: later.id });
   } finally {
     await resetE2EScenario(request, scenario);
   }
+});
+
+test.describe('phone removal', () => {
+  test.use({ viewport: { width: 375, height: 800 }, hasTouch: true });
+
+  test('reviews actuals and deletes the displayed entries together, then undoes the same identities', async ({ page, request }, info) => {
+    const scenario = `phone-area-removal-${info.workerIndex}`;
+    try {
+      await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true });
+      const year = new Date().getFullYear();
+      const post = (path: string, data: Record<string, unknown>) => apiRequest<{ id: number }>(page, 'POST', path, data);
+      const season = await post('/seasons/', { start_date: `${year}-01-01`, end_date: `${year}-12-31` });
+      const { results: [site] } = await apiRequest<{ results: Array<{ id: number }> }>(page, 'GET', '/locations/');
+      const field = await post('/fields/', { name: 'Süd', location: site.id });
+      const bed = await post('/beds/', { name: 'Frühlingsbeet', field: field.id, length_m: 10, width_m: 1 });
+      const crop = await post('/crops/', { name: 'Frühlingssalat', growth_duration_days: 45 });
+      const plan = await post('/planting-plans/', { crop: crop.id, bed: bed.id, season: season.id, planting_date: `${year}-01-01`,
+        actual_sowing_date: `${year}-01-01`, cultivation_type: 'direct_sowing', area_usage_sqm: '2' });
+      const done = await post('/tasks/', { title: 'Ernte wiegen', planting_plan: plan.id, season: season.id,
+        status: 'completed', due_date: `${year}-02-15` });
+      await page.goto(`/app/fields-beds/beds/${bed.id}`);
+      await selectSeason(page, season.id);
+      await page.getByRole('button', { name: 'Entfernen', exact: true }).tap();
+      const dialog = page.getByRole('dialog', { name: '„Frühlingsbeet“ entfernen?' });
+      const keep = dialog.getByRole('radio', { name: 'Einträge behalten' });
+      const alsoDelete = dialog.getByRole('radio', { name: 'Anbaupläne und Aufgaben mitlöschen' });
+      await expect(keep).toBeChecked();
+      await keep.focus();
+      await page.keyboard.press('ArrowDown');
+      await expect(alsoDelete).toBeChecked();
+      await expect(dialog).toContainText('erledigte Aufgaben: 1');
+      await expect(dialog).toContainText('Ernte wiegen');
+      await expect(dialog.getByRole('button', { name: 'Erneut prüfen' })).toHaveCount(0);
+      await expectNoHorizontalPageOverflow(page);
+      const confirm = dialog.getByRole('button', { name: 'Fläche und Einträge löschen' });
+      const saved = page.waitForResponse(r => r.url().endsWith('/growing-area-removal/confirm/') && r.ok());
+      await confirm.tap();
+      await saved;
+      await expect(dialog).toBeHidden();
+      await page.getByRole('button', { name: 'Rückgängig', exact: true }).tap();
+      await expect(page.getByRole('button', { name: 'Entfernen', exact: true })).toBeVisible();
+      expect(await apiRequest(page, 'GET', `/planting-plans/${plan.id}/`)).toMatchObject({
+        id: plan.id, bed: bed.id, actual_sowing_date: `${year}-01-01`, historical_area: false,
+      });
+      expect(await apiRequest(page, 'GET', `/tasks/${done.id}/`)).toMatchObject({
+        id: done.id, planting_plan: plan.id, status: 'completed',
+      });
+    } finally {
+      await resetE2EScenario(request, scenario);
+    }
+  });
 });

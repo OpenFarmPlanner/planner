@@ -667,3 +667,251 @@ class RemovalContractTest(AreaRemovalTestCase):
         self.assertEqual(self.preview('bed', [foreign_bed.pk]).status_code, 404)
         self.assertEqual(self.preview('bed', [self.bed.pk, self.bed.pk]).status_code, 409)
         self.assertEqual(self.preview('plant', [self.bed.pk]).status_code, 400)
+
+
+class RemovalResolutionTest(AreaRemovalTestCase):
+    def setUp(self):
+        super().setUp()
+        self.start = self.next_season.start_date
+        self.recorded = self.plan(self.bed, self.start, self.start + timedelta(days=70))
+        self.recorded.season = self.next_season
+        self.recorded.actual_sowing_date = self.start
+        self.recorded.save()
+        self.future = self.plan(
+            self.bed, self.start + timedelta(days=140), self.start + timedelta(days=210)
+        )
+        self.future.season = self.next_season
+        self.future.quantity = 22
+        self.future.notes = 'Autumn plan'
+        self.future.save()
+        self.harvest = HarvestRecord.objects.create(
+            project=self.project, crop=self.crop_, date=self.start + timedelta(days=60),
+            quantity=Decimal('2'), unit='kg',
+        )
+        self.allocation = HarvestAllocation.objects.create(
+            project=self.project, planting_plan=self.recorded, harvest=self.harvest, quantity=2,
+        )
+        self.done = Task.objects.create(
+            project=self.project, field=self.field, planting_plan=self.recorded,
+            season=self.next_season, title='Harvest in spring', status='completed',
+            due_date=self.harvest.date,
+        )
+        self.pending = Task.objects.create(
+            project=self.project,
+            field=self.field,
+            planting_plan=self.future,
+            season=self.next_season,
+            title='Prepare autumn sowing',
+            due_date=self.future.planting_date,
+        )
+
+    def retained(self):
+        return self.preview('field', [self.field.pk], resolution='keep')
+
+    def test_retains_facts_unassigns_only_future_work_and_restores_exact_ids(self):
+        proposed = self.retained()
+        self.assertTrue(proposed.data['can_confirm'], proposed.data)
+        scope = proposed.data['targets'][0]['entries']
+        self.assertEqual(
+            (scope['plan_count'], scope['allocations'], scope['completed_tasks']), (2, 1, 1)
+        )
+        self.assertEqual(self.confirm(proposed).status_code, 200)
+        for row in (self.future, self.recorded, self.done, self.pending):
+            row.refresh_from_db()
+        self.assertEqual(self.recorded.bed_id, self.bed.pk)
+        self.assertEqual(self.recorded.actual_sowing_date, self.start)
+        self.assertEqual(
+            (self.done.field_id, self.done.planting_plan_id), (self.field.pk, self.recorded.pk)
+        )
+        self.assertEqual(
+            (self.future.bed_id, self.future.quantity, self.future.notes), (None, 22, 'Autumn plan')
+        )
+        self.assertEqual(self.future.area_usage_sqm, Decimal('2'))
+        self.assertEqual(
+            (self.pending.field_id, self.pending.planting_plan_id), (None, self.future.pk)
+        )
+        self.assertFalse(
+            resolve_geometry(self.project, self.start, beds=[self.bed.pk])
+            .get('bed', self.bed.pk)
+            .assignable
+        )
+        detail = self.client.get(f'/openfarmplanner/api/planting-plans/{self.recorded.pk}/',
+                                 HTTP_X_SEASON_ID=str(self.next_season.pk))
+        self.assertTrue(detail.data['historical_area'])
+        self.assertEqual(self.undo().status_code, 200)
+        self.future.refresh_from_db()
+        self.pending.refresh_from_db()
+        self.assertEqual((self.future.bed_id, self.pending.field_id), (self.bed.pk, self.field.pk))
+        self.assertEqual(
+            HarvestAllocation.objects.get(pk=self.allocation.pk).planting_plan_id, self.recorded.pk
+        )
+
+    def test_deletion_discloses_attribution_preserves_unallocated_harvest_and_undo_links(self):
+        from farm.models import CropLoss
+
+        loss = CropLoss.objects.create(project=self.project, planting_plan=self.recorded,
+                                      date=self.harvest.date, loss_type='partial', cause='drought')
+        self.pending.source_key = 'plan-sow-test'
+        self.pending.save(update_fields=['source_key'])
+        proposed = self.preview('field', [self.field.pk], resolution='delete')
+        self.assertTrue(proposed.data['can_confirm'], proposed.data)
+        scope = proposed.data['targets'][0]['entries']
+        self.assertEqual(
+            (scope['losses'], scope['allocations'], scope['completed_tasks']), (1, 1, 1)
+        )
+        receipt = self.confirm(proposed)
+        self.assertEqual(receipt.status_code, 200, receipt.data)
+        self.assertFalse(PlantingPlan.objects.filter(pk=self.recorded.pk).exists())
+        self.assertFalse(CropLoss.objects.filter(pk=loss.pk).exists())
+        self.assertFalse(Task.objects.filter(pk=self.done.pk).exists())
+        self.assertTrue(HarvestRecord.objects.filter(pk=self.harvest.pk).exists())
+        self.pending.refresh_from_db()
+        self.assertIsNotNone(self.pending.deleted_at)
+        undone = self.undo()
+        self.assertEqual(undone.status_code, 200, undone.data)
+        for row in (self.pending, self.done, self.recorded, self.future, self.allocation, loss):
+            row.refresh_from_db()
+        self.assertIsNone(self.pending.deleted_at)
+        self.assertEqual(self.pending.planting_plan_id, self.future.pk)
+        self.assertEqual(self.done.planting_plan_id, self.recorded.pk)
+        self.assertEqual((loss.planting_plan_id, self.allocation.harvest_id),
+                         (self.recorded.pk, self.harvest.pk))
+
+    def test_stale_preview_and_inverse_reject_entire_set(self):
+        unused = Field.objects.create(project=self.project, location=self.location, name='Empty')
+        proposed = self.preview('field', [self.field.pk, unused.pk], resolution='keep')
+        Task.objects.create(
+            project=self.project, field=self.field, title='New task', due_date=self.start
+        )
+        self.assertEqual(self.confirm(proposed).status_code, 409)
+        self.assertTrue(Field.objects.filter(pk=unused.pk).exists())
+        self.assertEqual(self.confirm(self.retained()).status_code, 200)
+        self.future.refresh_from_db()
+        self.future.notes = 'Concurrent update'
+        self.future.save(update_fields=['notes'])
+        self.assertEqual(self.undo().status_code, 409)
+        self.pending.refresh_from_db()
+        self.assertIsNone(self.pending.field_id)
+
+    def test_positioned_plan_needs_a_move_and_past_work_prevents_deletion(self):
+        self.future.individual_bed = True
+        self.future.individual_count = 2
+        self.future.quantity = self.future.area_usage_sqm = None
+        self.future.save(
+            update_fields=['individual_bed', 'individual_count', 'quantity', 'area_usage_sqm']
+        )
+        self.assertIn(
+            'area_removal_move_entries', [c['code'] for c in self.retained().data['conflicts']]
+        )
+        self.assertTrue(
+            self.preview('field', [self.field.pk], resolution='delete').data['can_confirm']
+        )
+        self.future.actual_sowing_date = self.start
+        self.future.save(update_fields=['actual_sowing_date'])
+        self.done.due_date = self.start - timedelta(days=1)
+        self.done.save(update_fields=['due_date'])
+        self.assertTrue(self.retained().data['can_confirm'])
+        deleted = self.preview('field', [self.field.pk], resolution='delete')
+        self.assertIn(
+            'area_removal_protected_entries', [c['code'] for c in deleted.data['conflicts']]
+        )
+
+    def test_removed_geometry_keeps_unknown_dates_unknown_and_protects_restore(self):
+        from farm.history.project_restore import (
+            ProjectRestoreConflict,
+            _validated_target,
+            capture_project_state,
+        )
+        from farm.services.growing_area_geometry import attribution_geometry
+
+        before = capture_project_state(self.project)
+        observation = self.start + timedelta(days=100)
+        Version.objects.filter(bed=self.bed).update(
+            effective_from=observation, origin=Version.ORIGIN_LEGACY_OBSERVATION,
+        )
+        self.assertEqual(self.confirm(self.retained()).status_code, 200)
+        self.assertEqual(attribution_geometry(self.bed, self.start, observation), (True, None))
+        _, known = attribution_geometry(self.bed, observation, observation)
+        self.assertEqual(known.effective_from, observation)
+        self.assertEqual(known.state, Version.STATE_ACTIVE)
+        entry = resolve_geometry(self.project, self.start, beds=[self.bed.pk]).get(
+            'bed', self.bed.pk
+        )
+        self.assertEqual((entry.assignable, entry.area_sqm), (False, None))
+        current = capture_project_state(self.project)
+        _validated_target(self.project, current, current)
+        with self.assertRaises(ProjectRestoreConflict):
+            _validated_target(self.project, before, current)
+
+    def test_harvest_reallocation_after_combined_delete_protects_inverse(self):
+        proposed = self.preview('field', [self.field.pk], resolution='delete')
+        self.assertEqual(self.confirm(proposed).status_code, 200)
+        self.harvest.quantity = Decimal('1.5')
+        self.harvest.save(update_fields=['quantity'])
+        self.assertEqual(self.undo().status_code, 409)
+        self.assertFalse(PlantingPlan.objects.filter(pk=self.recorded.pk).exists())
+        self.assertFalse(HarvestAllocation.objects.filter(pk=self.allocation.pk).exists())
+
+    def test_planned_only_bed_task_keeps_plan_and_no_incompatible_parcel(self):
+        self.assertEqual(
+            self.confirm(self.preview('bed', [self.bed.pk], resolution='keep')).status_code, 200
+        )
+        self.pending.refresh_from_db()
+        self.assertEqual(
+            (self.pending.planting_plan_id, self.pending.field_id), (self.future.pk, None)
+        )
+        self.done.refresh_from_db()
+        self.assertEqual((self.done.status, self.done.field_id), ('completed', self.field.pk))
+        self.assertEqual(self.undo().status_code, 200)
+        self.pending.refresh_from_db()
+        self.assertEqual(self.pending.field_id, self.field.pk)
+
+    def test_retention_keeps_reporting_demand_and_allows_later_reassignment(self):
+        from farm.services.crop_rotation import RotationService
+
+        api = '/openfarmplanner/api/'
+        headers = {'HTTP_X_SEASON_ID': str(self.next_season.pk)}
+        self.crop_.expected_yield = Decimal('3')
+        self.crop_.save(update_fields=['expected_yield'])
+
+        def report():
+            response = self.client.get(
+                api + 'yield-calendar/comparison/', {'crop_id': self.crop_.pk}, **headers
+            )
+            self.assertEqual(response.status_code, 200, response.data)
+            return next(row for row in response.data['seasons'] if row['id'] == self.next_season.pk)
+
+        def demand():
+            response = self.client.get(api + 'seed-demand/', **headers)
+            self.assertEqual(response.status_code, 200, response.data)
+            return response.data
+
+        original = report()
+        original_demand = demand()
+        proposed = self.preview('bed', [self.bed.pk], resolution='keep')
+        self.assertEqual(self.confirm(proposed).status_code, 200)
+        actual = report()
+        self.assertEqual(actual['recorded'], original['recorded'])
+        self.assertEqual(actual['recorded']['measured_kg'], '2')
+        self.assertEqual(actual['forecast_kg'], original['forecast_kg'])
+        self.assertEqual(demand(), original_demand)
+        history = RotationService(self.project.pk, language_code='en').bed_history(self.bed.pk)
+        self.assertEqual([row['plan_id'] for row in history], [self.recorded.pk])
+        plan_url = api + f'planting-plans/{self.future.pk}/'
+        rejected = self.client.patch(plan_url, {'bed': self.bed.pk}, format='json', **headers)
+        self.assertGreaterEqual(rejected.status_code, 400)
+        moved = self.client.patch(plan_url, {'bed': self.other.pk}, format='json', **headers)
+        self.assertEqual(moved.status_code, 200, moved.data)
+        self.future.refresh_from_db()
+        self.assertEqual((self.future.bed_id, self.future.quantity), (self.other.pk, 22))
+
+    def test_earlier_task_link_is_protected_on_planned_bed(self):
+        earlier = Task.objects.create(
+            project=self.project, planting_plan=self.future, field=self.field, title='Earlier note',
+            due_date=self.start - timedelta(days=1),
+        )
+        self.assertEqual(self.confirm(self.retained()).status_code, 200)
+        earlier.refresh_from_db()
+        self.assertEqual(
+            (earlier.field_id, earlier.planting_plan_id), (self.field.pk, self.future.pk)
+        )

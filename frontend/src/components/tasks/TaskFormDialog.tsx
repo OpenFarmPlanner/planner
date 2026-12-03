@@ -173,7 +173,11 @@ export default function TaskFormDialog(props: Props) {
               disabled={saving || Boolean(draft.planting_plan) || Boolean(task?.source_key)} sx={formGridFieldSx}
               onChange={(event) => update('field', selectId(event.target.value))}>
               <MenuItem value="">{t('dashboard:form.none')}</MenuItem>
-              {props.fields.map((field) => <MenuItem key={field.id} value={field.id}>{field.name}</MenuItem>)}
+              {props.fields.filter(field => field.geometry?.assignable !== false
+                || field.id === (selectedPlan ? planField : draft.field))
+                .map(field => <MenuItem key={field.id} value={field.id} disabled={field.geometry?.assignable === false}>
+                  {field.name}
+                </MenuItem>)}
             </TextField>
           </>}
         </Box>

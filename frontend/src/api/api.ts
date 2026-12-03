@@ -541,6 +541,7 @@ export const growingAreaRemovalAPI = {
     kind: GrowingAreaKind;
     ids: number[];
     season?: number | null;
+    resolution?: 'keep' | 'delete';
     dependency_page?: import('./types').AreaRemovalDependencyPage;
   }, signal?: AbortSignal) =>
     http.post<AreaRemovalPreview>('/growing-area-removal/preview/', data, { signal }),

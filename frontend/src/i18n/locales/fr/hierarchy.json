@@ -575,7 +575,18 @@
       "geometry_retirement_before_record": "Cette surface est documentée pour la première fois le {{date}}.",
       "geometry_retirement_before_creation": "Cette surface est créée le {{date}}.",
       "geometry_area_retired": "La surface n’est déjà plus disponible au début de cette saison.",
-      "geometry_season_required": "Choisissez la saison à partir de laquelle retirer la surface."
-    }
+      "geometry_season_required": "Choisissez la saison à partir de laquelle retirer la surface.",
+      "area_removal_move_entries": "Choisissez d’abord une autre zone pour une plantation positionnée ou un plan sans culture.",
+      "area_removal_protected_entries": "Des entrées antérieures, masquées ou de saisons supprimées empêchent la suppression conjointe."
+    },
+    "entryChoice": "Entrées lors du retrait",
+    "keepEntries": "Conserver les entrées",
+    "deleteEntries": "Supprimer aussi les plans de culture et les tâches",
+    "confirmDeleteEntries": "Supprimer la zone et les entrées",
+    "entryScope": "Saison {{season}} · Plans : {{plans}} · Tâches : {{tasks}}",
+    "keepEffect": "Les affectations uniquement prévues sont retirées. Les travaux enregistrés et les cultures potentiellement commencées gardent leur zone d’origine.",
+    "deleteEffect": "Dates réelles : {{actuals}}, affectations de récolte : {{harvests}}, pertes : {{losses}}, tâches terminées : {{completed}}, pièces jointes : {{attachments}}. Les quantités récoltées restent enregistrées.",
+    "historicalArea": "Ouvrir la zone historique",
+    "moveFirst": "Choisir d’abord une zone"
   }
 }

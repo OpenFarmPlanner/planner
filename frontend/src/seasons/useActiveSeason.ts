@@ -13,6 +13,7 @@ import { DELETE_UNDO_DURATION_MS } from '../components/data-grid/DeleteUndoSnack
 import { stashSeasonSwitchState } from './seasonSwitchState';
 import {
   clearStoredActiveSeasonId,
+  linkedSeasonId as readLinkedSeasonId,
   getStoredActiveSeasonId,
   setStoredActiveSeasonId,
 } from './activeSeasonStorage';
@@ -65,7 +66,10 @@ export function useActiveSeason() {
   );
   const pendingDeleteTimersRef = useRef<Map<string, number>>(new Map());
 
-  const activeSeasonId = activeProjectId ? getStoredActiveSeasonId(activeProjectId) : null;
+  const storedSeasonId = activeProjectId ? getStoredActiveSeasonId(activeProjectId) : null;
+  const linkedSeasonId = readLinkedSeasonId();
+  // Dependency links open in their own tab. Keep the source tab's persisted selection intact.
+  const activeSeasonId = seasons.find(season => season.id === linkedSeasonId)?.id ?? storedSeasonId;
 
   const activeSeason = useMemo<Season | null>(() => {
     const stored = seasons.find((season) => season.id === activeSeasonId);
@@ -130,8 +134,12 @@ export function useActiveSeason() {
     setStoredActiveSeasonId(activeProjectId, seasonId);
     stashSeasonSwitchState(activeProjectId);
     if (destination) window.location.assign(appRouteUrl(destination));
-    else window.location.reload();
-  }, [activeProjectId]);
+    else if (linkedSeasonId) {
+      const url = new URL(window.location.href);
+      for (const key of ['sourceSeason', 'taskSeason', 'taskId']) url.searchParams.delete(key);
+      window.location.assign(url.href);
+    } else window.location.reload();
+  }, [activeProjectId, linkedSeasonId]);
 
   const createSeason = useCallback(async (
     startDate: string,

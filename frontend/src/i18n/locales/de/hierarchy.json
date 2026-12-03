@@ -542,7 +542,18 @@
       "geometry_retirement_before_record": "Die Fläche ist erst ab {{date}} dokumentiert.",
       "geometry_retirement_before_creation": "Die Fläche ist erst ab {{date}} angelegt.",
       "geometry_area_retired": "Die Fläche ist zum Beginn dieser Saison bereits nicht mehr verfügbar.",
-      "geometry_season_required": "Wähle die Saison, ab der die Fläche entfernt werden soll."
-    }
+      "geometry_season_required": "Wähle die Saison, ab der die Fläche entfernt werden soll.",
+      "area_removal_move_entries": "Für eine platzierte Pflanzung oder einen Plan ohne Kultur zuerst eine andere Fläche wählen.",
+      "area_removal_protected_entries": "Frühere, ausgeblendete oder gelöschte Saison-Einträge verhindern das gemeinsame Löschen."
+    },
+    "entryChoice": "Einträge beim Entfernen",
+    "keepEntries": "Einträge behalten",
+    "deleteEntries": "Anbaupläne und Aufgaben mitlöschen",
+    "confirmDeleteEntries": "Fläche und Einträge löschen",
+    "entryScope": "Saison {{season}} · Anbaupläne: {{plans}} · Aufgaben: {{tasks}}",
+    "keepEffect": "Reine Planungen verlieren ihre Flächenzuordnung. Bereits erfasste oder möglicherweise begonnene Arbeit bleibt der bisherigen Fläche zugeordnet.",
+    "deleteEffect": "Miterfasst sind Ist-Daten: {{actuals}}, Erntezuordnungen: {{harvests}}, Verluste: {{losses}}, erledigte Aufgaben: {{completed}} und Anhänge: {{attachments}}. Die Erntemengen selbst bleiben erhalten.",
+    "historicalArea": "Historische Fläche öffnen",
+    "moveFirst": "Zuerst Fläche wählen"
   }
 }

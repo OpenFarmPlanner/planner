@@ -1,3 +1,4 @@
+import { listenForAreaRemovalChanges } from '../api/areaRemovalChanges';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Alert, Box, Button, CircularProgress, Link, Menu, MenuItem, Stack, TextField, Typography } from '@mui/material';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
@@ -67,7 +68,7 @@ export function PlantingPlanDetails({ planId, sourceSeasonId, onBack, onChanged,
     next.delete('demandField');
     setSearch(next, { replace: true });
   };
-  const { t, i18n } = useTranslation(['plantingPlans', 'common', 'harvests', 'fields']);
+  const { t, i18n } = useTranslation(['plantingPlans', 'common', 'harvests', 'fields', 'hierarchy']);
   const { activeProjectId, activeProjectMembership, isAuthLoading, missingProjectReason } = useProjectRequirement();
   const context = useOutletContext<RootLayoutOutletContext | null>();
   const activeSeasonId = context?.activeSeason?.id;
@@ -120,6 +121,10 @@ export function PlantingPlanDetails({ planId, sourceSeasonId, onBack, onChanged,
     ? t('common:notesDrawer.unsavedDialog.message')
     : t(harvestWindowDirty ? 'harvestWindows.unsaved' : clearingDateDirty ? 'perennial.unsaved'
       : plannedHarvestDirty ? 'plannedHarvest.unsaved' : rowsDirty ? 'rows.unsaved' : 'actualDates.unsaved'));
+
+  useEffect(() => listenForAreaRemovalChanges(String(activeProjectId), committed => {
+    if (committed) setAttempt(value => value + 1);
+  }), [activeProjectId]);
 
   useEffect(() => {
     titleRef.current?.focus({ preventScroll: true });
@@ -319,14 +324,20 @@ export function PlantingPlanDetails({ planId, sourceSeasonId, onBack, onChanged,
                 <Button component={RouterLink} to={`/app/crops?cropId=${loadedPlan.crop}`}>{t('details.openCrop')}</Button>
               )}
               {loadedPlan.bed !== null && (
-                <Button component={RouterLink} to={getEntityDetailPath('bed', loadedPlan.bed)}>{t('details.openBed')}</Button>
+                <Button component={RouterLink} to={getEntityDetailPath('bed', loadedPlan.bed)}>{t(loadedPlan.historical_area ? 'hierarchy:removal.historicalArea' : 'details.openBed')}</Button>
               )}
-              {activeProjectMembership && loadedPlan.layout_location_id && canPlaceCropLayout(loadedPlan, activeSeasonId) && (
+              {loadedPlan.historical_area && !loadedPlan.bed && (loadedPlan.parcel || loadedPlan.site) && (
+                <Button component={RouterLink} to={loadedPlan.parcel
+                  ? getEntityDetailPath('field', loadedPlan.parcel) : getEntityDetailPath('location', loadedPlan.site!)}>
+                  {t('hierarchy:removal.historicalArea')}
+                </Button>
+              )}
+              {!loadedPlan.historical_area && activeProjectMembership && loadedPlan.layout_location_id && canPlaceCropLayout(loadedPlan, activeSeasonId) && (
                 <Button component={RouterLink} to={cropLayoutGraphicPath(loadedPlan.id, loadedPlan.layout_location_id)}>
                   {t('fields:graphical.cropLayout.place')}
                 </Button>
               )}
-              {activeProjectMembership && loadedPlan.layout && canModifyCropLayout(loadedPlan, activeSeasonId) && (
+              {!loadedPlan.historical_area && activeProjectMembership && loadedPlan.layout && canModifyCropLayout(loadedPlan, activeSeasonId) && (
                 <>
                   <Button component={RouterLink} to={cropLayoutGraphicPath(loadedPlan.id, loadedPlan.layout_location_id)}>
                     {t('fields:graphical.cropLayout.editAction')}
@@ -398,10 +409,10 @@ export function PlantingPlanDetails({ planId, sourceSeasonId, onBack, onChanged,
                     formatted: formatLocalizedNumber(loadedPlan.pending_plants_count ?? 0, locale),
                   })}</Typography>}
                   <SiteSuitabilityHints findings={loadedPlan.site_suitability_findings} scope={planPlacementParent(loadedPlan)?.kind} />
-                  <Button component={RouterLink}
+                  {!loadedPlan.historical_area && <Button component={RouterLink}
                     to={individualPlantGraphicPath(loadedPlan.id, loadedPlan.parcel_location_id)}>
                     {t('fields:individualPlants.openGraphic')}
-                  </Button>
+                  </Button>}
                 </Stack>
               </DetailSection>
             )}
