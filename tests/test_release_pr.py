@@ -344,6 +344,24 @@ class HotfixPublicationTests(unittest.TestCase):
             return self.tree
         raise AssertionError(args)
 
+    def test_missing_plan_prevents_workflow_publication(self):
+        with tempfile.TemporaryDirectory() as directory:
+            plan = Path(directory) / 'hotfix_release_plan.json'
+            output = Path(directory) / 'output'
+            output.touch()
+            with (
+                patch.object(self.hotfix, 'PLAN', plan),
+                patch.dict(os.environ, {'GITHUB_OUTPUT': str(output)}),
+                patch.object(self.hotfix, 'verify') as verify,
+                patch.object(self.hotfix, 'publish') as publish,
+            ):
+                self.hotfix.main(['verify'])
+                self.assertEqual(output.read_text(encoding='utf-8'), '')
+                with self.assertRaisesRegex(SystemExit, 'No reviewed hotfix release plan'):
+                    self.hotfix.main(['publish'])
+                verify.assert_not_called()
+                publish.assert_not_called()
+
     def test_hotfix_checks_exact_tree_pr_base_and_successful_actions(self):
         with (
             patch.object(self.hotfix, 'tag_commit', return_value=self.base),

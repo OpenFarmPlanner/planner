@@ -158,11 +158,13 @@ PR open. Run CI, CodeQL, independent code and security review and the full relea
 E2E workflow for its exact head. Release E2E and the configured live staging
 check remain production gates.
 
-A separately reviewed PR to main records the stable base, backport head,
-ordered patches from main and review PR in
-`scripts/ci/hotfix_release_plan.json`. The reviewed plan
-is the release authorization. Dispatch **Publish protected hotfix** on main as
-the release owner. The workflow compares the Git tree with a three-way application
+A separately reviewed PR to main adds `scripts/ci/hotfix_release_plan.json`
+for the specific release. Record the `tag`, the `base` and `head` commit SHAs,
+the `review_pr` number, and the ordered `patches` from main. Each patch has a
+`commit` SHA and may specify the approved `paths`. The reviewed plan is the
+release authorization. Dispatch **Publish protected hotfix** on main as the
+release owner. When the plan file is absent, the workflow skips publication.
+The workflow compares the Git tree with a three-way application
 of each exact source patch or its approved paths, checks the immutable production
 base and PR identity, and requires the live strict, app-bound checks for main
 plus hotfix-specific checks. The main-only Chromium smoke checks map to the
@@ -193,4 +195,5 @@ The release owner runs `./deploy/deploy_all.sh --env production --dry-run` and
 then `./deploy/deploy_all.sh --env production` from the exact published tag.
 After production verification, run `./deploy/stage_hotfix.sh restore` to bring
 back and verify regular staging. The Ops hotfix runbook covers rollback and
-interrupted deploys.
+interrupted deploys. After the release and staging restoration, remove the
+completed plan through a PR to main and close the backport review PR.

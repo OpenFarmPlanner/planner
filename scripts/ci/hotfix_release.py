@@ -16,7 +16,7 @@ RELEASE_WORKFLOW = '.github/workflows/release-e2e.yml'
 CHECKS = ('quality', 'security-review-completion', 'backend-tests',
           'frontend-tests (1)', 'frontend-tests (2)', 'frontend-tests (3)',
           'Analyze (python)', 'Analyze (javascript-typescript)', 'Full release E2E result')
-# The base of the #1985 backport predates the required PostgreSQL matrix.
+# This reviewed CI workflow predates the required PostgreSQL matrix.
 LEGACY_CI_SHA256 = '876ceb8522d49df2bf01a8bf7f787f371bc710353fac5c67ed88436937dca92c'
 GITHUB_ACTIONS_APP = 15368
 # The normal smoke workflow only runs for PRs targeting main. Its three
@@ -206,12 +206,23 @@ def publish(plan: dict, candidate: dict, policy_token: str) -> None:
     print(f'Published {tag} at {head}.')
 
 
-if __name__ == '__main__':
-    plan = json.loads(PLAN.read_text(encoding='utf-8'))
-    if sys.argv[1:] == ['verify']:
+def main(args: list[str]) -> None:
+    if args not in (['verify'], ['publish']):
+        raise SystemExit('Specify verify or publish.')
+    try:
+        plan = json.loads(PLAN.read_text(encoding='utf-8'))
+    except FileNotFoundError:
+        if args == ['publish']:
+            raise SystemExit('No reviewed hotfix release plan to publish.') from None
+        print('No reviewed hotfix release plan to verify.')
+        return
+
+    if args == ['verify']:
         verify(plan)
-    elif sys.argv[1:] == ['publish']:
+    else:
         policy_token = os.environ.pop('OFP_POLICY_READ_TOKEN')
         publish(plan, json.loads(os.environ['OFP_HOTFIX_CANDIDATE']), policy_token)
-    else:
-        raise SystemExit('Specify verify or publish.')
+
+
+if __name__ == '__main__':
+    main(sys.argv[1:])
