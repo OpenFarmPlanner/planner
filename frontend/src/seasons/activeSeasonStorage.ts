@@ -26,10 +26,11 @@ export function clearStoredActiveSeasonId(projectId: number): void {
   window.localStorage.removeItem(storageKey(projectId));
 }
 
-export function linkedSeasonId(): number | null {
+/** Undefined for ordinary navigation, null for a focused task with no season. */
+export function linkedSeasonId(): number | null | undefined {
   const { pathname, search } = window.location;
   if (isPlantingPlanDetailPath(pathname)) {
-    return plantingPlanIdFromPath(new URLSearchParams(search).get('sourceSeason') ?? undefined);
+    return plantingPlanIdFromPath(new URLSearchParams(search).get('sourceSeason') ?? undefined) ?? undefined;
   }
-  return pathname.endsWith('/app/dashboard') ? taskDependencyFromSearch(search)?.season ?? null : null;
+  return pathname.endsWith('/app/dashboard') ? taskDependencyFromSearch(search)?.season : undefined;
 }

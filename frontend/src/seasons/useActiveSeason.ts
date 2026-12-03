@@ -134,7 +134,7 @@ export function useActiveSeason() {
     setStoredActiveSeasonId(activeProjectId, seasonId);
     stashSeasonSwitchState(activeProjectId);
     if (destination) window.location.assign(appRouteUrl(destination));
-    else if (linkedSeasonId) {
+    else if (linkedSeasonId !== undefined) {
       const url = new URL(window.location.href);
       for (const key of ['sourceSeason', 'taskSeason', 'taskId']) url.searchParams.delete(key);
       window.location.assign(url.href);
