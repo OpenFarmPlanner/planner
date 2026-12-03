@@ -1517,11 +1517,13 @@ class TaskViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.ModelViewSe
                 queryset = queryset.filter(season_id=season_id)
         field_id = filters.validated_data.pop('field', None)
         if field_id is not None:
-            queryset = queryset.filter(
-                Q(planting_plan__isnull=True, field_id=field_id)
-                | Q(planting_plan__bed__field_id=field_id)
-                | Q(planting_plan__parcel_id=field_id),
+            direct = Q(planting_plan=None) | Q(
+                status__in=('completed', 'in_progress'), field__isnull=False
             )
+            plan_field = Q(planting_plan__bed__field_id=field_id) | Q(
+                planting_plan__parcel_id=field_id
+            )
+            queryset = queryset.filter((direct & Q(field_id=field_id)) | (~direct & plan_field))
         return queryset.filter(**filters.validated_data)
 
     def perform_create(self, serializer: TaskSerializer) -> None:

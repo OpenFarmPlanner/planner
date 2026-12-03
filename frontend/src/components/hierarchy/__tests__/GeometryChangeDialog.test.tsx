@@ -314,7 +314,7 @@ describe('AreaRemovalDialog', () => {
     expect(screen.queryByText(/Korrigiere/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Entfernen' })).toBeDisabled();
     await userEvent.click(screen.getByRole('button', { name: 'Saison 2027 wählen' }));
-    expect(removalPreviewMock).toHaveBeenLastCalledWith({ kind: 'field', ids: [5], season: 10 }, expect.any(AbortSignal));
+    expect(removalPreviewMock).toHaveBeenLastCalledWith({ kind: 'field', ids: [5], season: 10, resolution: 'keep' }, expect.any(AbortSignal));
     expect(await screen.findByText(/ab Saison 2027 entfernt/)).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Entfernen' })).toBeEnabled());
     await userEvent.click(screen.getByRole('button', { name: 'Entfernen' }));
@@ -354,9 +354,10 @@ describe('AreaRemovalDialog', () => {
     expect(link).toHaveAttribute('href', '/app/planting-plans/15?sourceSeason=10');
     expect(link).toHaveAttribute('target', '_blank');
     expect(screen.getByRole('button', { name: 'Entfernen' })).toBeDisabled();
-    await userEvent.click(screen.getByRole('button', { name: 'Erneut prüfen' }));
+    expect(screen.queryByRole('button', { name: 'Erneut prüfen' })).toBeNull();
+    fireEvent(window, new Event('focus'));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Entfernen' })).toBeEnabled());
-    expect(removalPreviewMock).toHaveBeenLastCalledWith({ kind: 'field', ids: [5], season: 9 }, expect.any(AbortSignal));
+    expect(removalPreviewMock).toHaveBeenLastCalledWith({ kind: 'field', ids: [5], season: 9, resolution: 'keep' }, expect.any(AbortSignal));
     expect(removalConfirmMock).not.toHaveBeenCalled();
   });
 
@@ -392,8 +393,8 @@ describe('AreaRemovalDialog', () => {
     fireEvent.click(task);
     fireEvent(window, new Event('focus'));
     await waitFor(() => expect(removalPreviewMock).toHaveBeenCalledTimes(2));
-    expect(removalPreviewMock).toHaveBeenLastCalledWith({ kind: 'field', ids: [5], season: 9 }, expect.any(AbortSignal));
-    expect(await screen.findByRole('button', { name: 'Erneut prüfen' })).toBeVisible();
+    expect(removalPreviewMock).toHaveBeenLastCalledWith({ kind: 'field', ids: [5], season: 9, resolution: 'keep' }, expect.any(AbortSignal));
+    expect(screen.queryByRole('button', { name: 'Erneut prüfen' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Entfernen' })).toBeDisabled();
     expect(removalConfirmMock).not.toHaveBeenCalled();
     expect(onDone).not.toHaveBeenCalled();

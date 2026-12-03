@@ -764,7 +764,8 @@ Graphic (`GraphicalPlanCreateDialog`), prefilled with that bed; validation,
 area input and date rules come from `pages/planFormRules.ts`, which the
 planting plans page uses too. Clipboard actions stay List-only. In Graphic, deleting runs the checked
 removal (`AreaRemovalDialog`): the server previews per area whether it is
-deleted or retired from the selected season, the confirmation applies the
+deleted or removed from active planning in the selected season. Affected entries
+are kept by default, with a separate checked deletion choice. Confirmation applies the
 whole set or nothing, and the success message offers Undo to project admins,
 the only role the history revert allows. The trash button
 of the selected area, its menu and the Delete key on a focused area start it.

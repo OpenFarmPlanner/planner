@@ -1,6 +1,11 @@
 import { addDays, format, startOfWeek } from 'date-fns';
 import type { Task } from '../../api/types';
 
+/** The explicit parcel on recorded work identifies where it happened. */
+export function recordedTaskField(task?: Task | null): number | undefined {
+  return task?.status === 'completed' || task?.status === 'in_progress' ? task.field ?? undefined : undefined;
+}
+
 export const BOARD_STATUSES = ['pending', 'in_progress', 'completed'] as const;
 export type BoardStatus = typeof BOARD_STATUSES[number];
 export type TaskPeriod = 'all' | 'overdue' | 'today' | 'week' | 'custom';

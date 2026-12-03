@@ -542,7 +542,18 @@
       "geometry_retirement_before_record": "This area is first documented on {{date}}.",
       "geometry_retirement_before_creation": "This area is set up from {{date}}.",
       "geometry_area_retired": "This area is already unavailable at the start of this season.",
-      "geometry_season_required": "Choose the season from which to remove the area."
-    }
+      "geometry_season_required": "Choose the season from which to remove the area.",
+      "area_removal_move_entries": "Choose another area for a positioned planting or a plan without a crop first.",
+      "area_removal_protected_entries": "Earlier, hidden or deleted season entries prevent combined deletion."
+    },
+    "entryChoice": "Entries when removing the area",
+    "keepEntries": "Keep entries",
+    "deleteEntries": "Also delete planting plans and tasks",
+    "confirmDeleteEntries": "Delete area and entries",
+    "entryScope": "Season {{season}} · Plans: {{plans}} · Tasks: {{tasks}}",
+    "keepEffect": "Purely planned assignments are cleared. Recorded work and cultivation that may have started keep their original area.",
+    "deleteEffect": "Includes actual dates: {{actuals}}, harvest allocations: {{harvests}}, losses: {{losses}}, completed tasks: {{completed}} and attachments: {{attachments}}. Harvest quantities remain recorded.",
+    "historicalArea": "Open historical area",
+    "moveFirst": "Choose an area first"
   }
 }

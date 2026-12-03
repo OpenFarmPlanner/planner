@@ -113,6 +113,25 @@ describe('useActiveSeason', () => {
     expect(reloadMock).not.toHaveBeenCalled();
   });
 
+  it('leaves a focused unseasoned task when switching seasons', async () => {
+    const href = 'http://localhost/app/dashboard?taskId=42&taskSeason=none&view=board';
+    const previous = window.location;
+    Object.defineProperty(window, 'location', {
+      value: { ...previous, href, pathname: '/app/dashboard', search: new URL(href).search },
+      writable: true,
+    });
+    try {
+      const { result } = renderHook(() => useActiveSeason());
+      await waitFor(() => expect(result.current.activeSeason?.id).toBe(3));
+      act(() => result.current.switchSeason(2));
+      expect(window.localStorage.getItem('activeSeasonId:1')).toBe('2');
+      expect(assignMock).toHaveBeenCalledWith('http://localhost/app/dashboard?view=board');
+      expect(reloadMock).not.toHaveBeenCalled();
+    } finally {
+      Object.defineProperty(window, 'location', { value: previous, writable: true });
+    }
+  });
+
   it('deleting the active season points the stored id at the next season, reloads, and keeps the undo', async () => {
     window.localStorage.setItem('activeSeasonId:1', '3');
     const { result } = renderHook(() => useActiveSeason());

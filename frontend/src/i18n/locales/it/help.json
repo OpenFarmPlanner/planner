@@ -133,7 +133,7 @@
     },
     "areas": {
       "title": "Guida: superfici coltivate - vista elenco",
-      "intro": "Gestisci qui la struttura delle superfici della tua azienda, dai siti agli appezzamenti fino alle singole aiuole.\n\nAggiungi siti, appezzamenti e aiuole con {{addIcon}}, che compare passando il puntatore su un elemento.\n\nPuoi modificare le voci direttamente nella tabella. {{createPlanIcon}} su un'aiuola crea subito una serie per essa. Altre azioni, come rinominare o rimuovere una superficie, sono nel menu contestuale del clic destro. La rimozione da una stagione conserva i dati di coltivazione precedenti.\n\nNel menu contestuale di un appezzamento, «Aggiungi più aiuole» crea in una volta aiuole delle stesse dimensioni, mentre «Duplica appezzamento» copia l'appezzamento insieme alle sue aiuole.",
+      "intro": "Gestisci qui la struttura delle superfici della tua azienda, dai siti agli appezzamenti fino alle singole aiuole.\n\nAggiungi siti, appezzamenti e aiuole con {{addIcon}}, che compare passando il puntatore su un elemento.\n\nPuoi modificare le voci direttamente nella tabella. {{createPlanIcon}} su un'aiuola crea subito una serie per essa. Altre azioni, come rinominare o rimuovere una superficie, sono nel menu contestuale del clic destro. Quando rimuovi un’area puoi conservare o eliminare le voci. Conservandole, liberi le assegnazioni solo previste e mantieni l’area del lavoro registrato.\n\nNel menu contestuale di un appezzamento, «Aggiungi più aiuole» crea in una volta aiuole delle stesse dimensioni, mentre «Duplica appezzamento» copia l'appezzamento insieme alle sue aiuole.",
       "symbolsTitle": "Icone e comandi",
       "symbols": {
         "expandToggle": "Espandi o comprimi sezione",

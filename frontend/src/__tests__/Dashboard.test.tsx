@@ -313,30 +313,31 @@ describe('Dashboard', () => {
   });
 
 
-  it('derives a linked task field from its plan instead of persisting a stale direct assignment', async () => {
+  it.each([
+    { status: 'pending', name: 'New field', field: null },
+    { status: 'completed', name: 'Old field', field: 3 },
+  ] as const)('uses the correct parcel when editing a $status linked task', async ({ status, name, field }) => {
     mocks.fieldList.mockResolvedValue({ data: { results: [{ id: 3, name: 'Old field' }, { id: 4, name: 'New field' }] } });
     mocks.bedList.mockResolvedValue({ data: { results: [{ id: 2, field: 4 }] } });
     mocks.planList.mockResolvedValue({ data: { results: [{ id: 5, bed: 2, crop: null }] } });
-    const linked = task({ planting_plan: 5, field: 3 });
+    const linked = task({ planting_plan: 5, field: 3, status });
     mocks.taskList.mockResolvedValue({ results: [linked] });
-    mocks.taskEdit.mockResolvedValue({ data: { ...linked, field: null } });
+    mocks.taskEdit.mockResolvedValue({ data: { ...linked, field } });
     render(<MemoryRouter><Dashboard /></MemoryRouter>);
     const before = await screen.findByRole('article', { name: 'Jäten' });
-    expect(before).toHaveTextContent('New field');
-    expect(before).not.toHaveTextContent('Old field');
+    expect(before).toHaveTextContent(name);
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Parzelle' }));
-    fireEvent.click(screen.getByRole('option', { name: 'New field' }));
+    fireEvent.click(screen.getByRole('option', { name }));
     expect(await screen.findByRole('article', { name: 'Jäten' })).toBeInTheDocument();
     fireEvent.click(await screen.findByRole('button', { name: 'Status ändern: Jäten' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Aufgabe bearbeiten' }));
     const dialog = await screen.findByRole('dialog', { name: 'Aufgabe bearbeiten' });
-    expect(within(dialog).getByRole('combobox', { name: 'Parzelle' })).toHaveTextContent('New field');
+    expect(within(dialog).getByRole('combobox', { name: 'Parzelle' })).toHaveTextContent(name);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(mocks.taskEdit).toHaveBeenCalled());
-    expect(mocks.taskEdit.mock.calls[0][1]).toMatchObject({ planting_plan: 5, field: null });
+    expect(mocks.taskEdit.mock.calls[0][1]).toMatchObject({ planting_plan: 5, field });
     const card = await screen.findByRole('article', { name: 'Jäten' });
-    expect(card).toHaveTextContent('New field');
-    expect(card).not.toHaveTextContent('Old field');
+    expect(card).toHaveTextContent(name);
   });
 
 

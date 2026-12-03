@@ -399,6 +399,7 @@ class AreaRemovalSerializer(serializers.Serializer):
         child=serializers.IntegerField(min_value=1), min_length=1, max_length=MAX_TARGETS,
     )
     season = serializers.IntegerField(min_value=1, required=False, allow_null=True)
+    resolution = serializers.ChoiceField(choices=['keep', 'delete'], required=False)
     dependency_page = AreaRemovalDependencyPageSerializer(required=False)
 
     def validate(self, attrs):
@@ -427,7 +428,7 @@ class GrowingAreaRemovalPreviewView(APIView):
         try:
             preview = preview_area_removal(
                 project, data['kind'], data['ids'], season, user_id=request.user.pk,
-                dependency_page=data.get('dependency_page'),
+                dependency_page=data.get('dependency_page'), resolution=data.get('resolution'),
             )
         except GeometryChangeConflict as error:
             return _conflict_response(error)
