@@ -235,7 +235,8 @@ change the conversion rule if it ever needs to change.
 The amount cell lists each distinct reason when a total is unavailable. The
 optional `blocker_inputs` map records the crop field or the affected plan ID,
 source season and field as each plan is evaluated. Several plans can block the
-same crop. Older responses without attribution still show the reason. A zero
+same crop. If a draft lacks the cultivation type needed to select a configured
+seed rate, its link opens that plan's cultivation-type selector. Older responses without attribution still show the reason. A zero
 and an inherited value retain their existing calculation semantics.
 
 Use **Assign supplier** on a row without an offer to open that crop's offer

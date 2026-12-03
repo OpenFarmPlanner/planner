@@ -414,7 +414,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
   const [savingMobileIndividual, setSavingMobileIndividual] = useState(false);
   const mobileIndividualSave = useRef(false);
   const [mobileCreateErrorAction, setMobileCreateErrorAction] = useState<{ message: string; action: ReactNode } | null>(null);
-  const [focusDemandArea, setFocusDemandArea] = useState(false);
+  const [demandFocusField, setDemandFocusField] = useState<'area_m2' | 'cultivation_type'>();
   const [mobileEditId, setMobileEditId] = useState<number | null>(null);
   const [mobileLastEditedField, setMobileLastEditedField] = useState<
     "area_m2" | "plants_count" | null
@@ -2280,7 +2280,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     if (row.carried_over || isIndividualPlacement(row)) return;
     const derivedArea = getDerivedAreaFromRow(row);
     setMobileCreateError("");
-    setFocusDemandArea(false);
+    setDemandFocusField(undefined);
     setMobileEditId(row.id);
     setMobileFormRows(explicitRowFields(row));
     resetRotationAcceptance(
@@ -2333,10 +2333,11 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
 
     const planId = parseInt(planIdParam, 10);
     const shouldStartEdit = searchParams.get("edit") === "true";
-    const areaRequest = searchParams.get('demandField') === 'area_m2';
+    const requestedField = searchParams.get('demandField');
+    const demandField = requestedField === 'area_m2' || requestedField === 'cultivation_type' ? requestedField : undefined;
     const sourceSeason = Number(searchParams.get('sourceSeason')) || undefined;
-    if (areaRequest && !activeSeasonLoaded) return;
-    if (areaRequest && sourceSeason !== undefined && sourceSeason !== activeSeasonId) {
+    if (demandField && !activeSeasonLoaded) return;
+    if (demandField && sourceSeason !== undefined && sourceSeason !== activeSeasonId) {
       planIdParamProcessedRef.current = true;
       void navigate(plantingPlanDependencyPath(planId, sourceSeason), { replace: true });
       return;
@@ -2357,18 +2358,18 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
 
           if (shouldStartEdit) {
             openMobileEditDialogRef.current?.(targetRow);
-            setFocusDemandArea(areaRequest);
+            setDemandFocusField(demandField);
           }
         }
       } else {
-        gridCommandApiRef.current?.openRowById(planId, { startEdit: shouldStartEdit, ...(areaRequest ? { field: 'area_m2' } : {}) });
+        gridCommandApiRef.current?.openRowById(planId, { startEdit: shouldStartEdit, field: demandField });
       }
     }
 
     const newParams = new URLSearchParams(searchParams);
     newParams.delete("edit");
     newParams.delete("planId");
-    if (areaRequest) {
+    if (demandField) {
       newParams.delete('demandField');
       newParams.delete('sourceSeason');
     }
@@ -3185,7 +3186,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       <MobilePlanFormDialog
         open={isMobileCreateOpen}
         isEdit={mobileEditId !== null}
-        focusArea={mobileEditId !== null && focusDemandArea}
+        focusField={mobileEditId !== null ? demandFocusField : undefined}
         form={mobileCreateForm}
         setForm={setMobileCreateForm}
         error={mobileCreateError}

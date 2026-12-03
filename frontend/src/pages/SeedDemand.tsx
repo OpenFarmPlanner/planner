@@ -84,7 +84,7 @@ const NO_PROJECT_SETUP: ProjectSetupCounts = {
 
 export default function SeedDemandPage() {
   useCommandContextTag('seedDemand');
-  const { t } = useTranslation(['crops', 'common']);
+  const { t } = useTranslation(['crops', 'common', 'plantingPlans']);
   const navigate = useNavigate();
   const { shouldShowProjectRequiredState, missingProjectReason } = useProjectRequirement();
   const [loadedRows, setRows] = useState<SeedDemand[]>([]);

@@ -52,6 +52,7 @@ from farm.services.seed_packages import PackageOption, compute_seed_package_sugg
 REQUIRED_AMOUNT_WARNING_MISSING_TKG = 'missing_tkg'
 
 CALCULATION_BLOCKER_MISSING_SEED_RATE = 'missing_seed_rate'
+CALCULATION_BLOCKER_MISSING_CULTIVATION_TYPE = 'missing_cultivation_type'
 CALCULATION_BLOCKER_MISSING_AREA = 'missing_area'
 CALCULATION_BLOCKER_MISSING_ROW_SPACING = 'missing_row_spacing'
 CALCULATION_BLOCKER_MISSING_ROW_LENGTH = 'missing_row_length'
@@ -342,6 +343,23 @@ def _planned_row_requirement(
     return PlanRequirementResult(value=row_metres * value, unit=amount_unit)
 
 
+def _missing_rate_requirement(
+    plan: PlantingPlan, crop: Crop | EffectiveCrop,
+) -> PlanRequirementResult:
+    if not plan.cultivation_type and any(
+        (select_seed_rate(crop, method)[0] or 0) > 0
+        for method in ('direct_sowing', 'pre_cultivation')
+    ):
+        return PlanRequirementResult(
+            value=None, unit=None, blockers=(CALCULATION_BLOCKER_MISSING_CULTIVATION_TYPE,),
+            warning='Choose the planting plan cultivation type to select its seed rate.',
+        )
+    return PlanRequirementResult(
+        value=None, unit=None, blockers=(CALCULATION_BLOCKER_MISSING_SEED_RATE,),
+        warning='Missing seed rate value or unit.',
+    )
+
+
 def compute_plan_requirement(
     plan: PlantingPlan, crop: Crop | EffectiveCrop | None = None,
 ) -> PlanRequirementResult:
@@ -353,12 +371,7 @@ def compute_plan_requirement(
     crop = crop if crop is not None else plan.crop
     value, unit = select_seed_rate(crop, plan.cultivation_type)
     if value is None or not unit or value <= 0:
-        return PlanRequirementResult(
-            value=None,
-            unit=None,
-            blockers=(CALCULATION_BLOCKER_MISSING_SEED_RATE,),
-            warning='Missing seed rate value or unit.',
-        )
+        return _missing_rate_requirement(plan, crop)
 
     area = Decimal(str(plan.area_usage_sqm or 0))
     method = plant_count_method(plan)
@@ -447,6 +460,8 @@ def _plan_blocker_inputs(plan: PlantingPlan, blocker: str, index: GeneralCropInd
     def plan_input(field: str) -> dict:
         return {'plan_id': plan.pk, 'season_id': plan.season_id, 'field': field}
 
+    if blocker == CALCULATION_BLOCKER_MISSING_CULTIVATION_TYPE:
+        return [plan_input('cultivation_type')]
     if blocker == CALCULATION_BLOCKER_MISSING_AREA:
         return [plan_input('area_usage_sqm')]
     if blocker == CALCULATION_BLOCKER_MISSING_ROW_LENGTH:

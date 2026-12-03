@@ -4,6 +4,7 @@ import type { SeedDemand, SeedDemandInput } from '../api/types';
 export type SeedDemandTranslator = (key: string, options?: Record<string, unknown>) => string;
 
 const CALCULATION_BLOCKER_PRIORITY = [
+  'missing_cultivation_type',
   'missing_seed_rate',
   'missing_area',
   'missing_plant_quantity',
@@ -23,6 +24,7 @@ const LEGACY_WARNING_BLOCKERS: Record<string, string> = {
 };
 
 const BLOCKER_LABEL_KEYS: Record<string, string> = {
+  missing_cultivation_type: 'plantingPlans:validation.cultivationTypeRequired',
   missing_seed_rate: 'seedDemand.calculationBlockers.missingSeedRate',
   missing_area: 'seedDemand.calculationBlockers.missingArea',
   missing_plant_quantity: 'seedDemand.calculationBlockers.missingPlantQuantity',
@@ -84,8 +86,9 @@ export const getRequiredAmountDiagnostic = (
 
 export function seedDemandInputPath(input: SeedDemandInput): string {
   if ('plan_id' in input) {
-    if (input.field === 'area_usage_sqm') {
-      const params = new URLSearchParams({ planId: String(input.plan_id), edit: 'true', demandField: 'area_m2' });
+    if (input.field === 'area_usage_sqm' || input.field === 'cultivation_type') {
+      const demandField = input.field === 'area_usage_sqm' ? 'area_m2' : input.field;
+      const params = new URLSearchParams({ planId: String(input.plan_id), edit: 'true', demandField });
       if (input.season_id != null) params.set('sourceSeason', String(input.season_id));
       return `/app/planting-plans?${params}`;
     }

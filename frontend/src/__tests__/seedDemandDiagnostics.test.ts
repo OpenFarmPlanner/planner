@@ -5,6 +5,7 @@ import {
   getPackageCellState,
   getRequiredAmountDiagnostic,
   hasPackageCellTooltip,
+  seedDemandInputPath,
   type SeedDemandTranslator,
 } from '../pages/seedDemandDiagnostics';
 
@@ -12,6 +13,7 @@ const translations: Record<string, string> = {
   'seedDemand.requiredAmountUnavailable': 'Nicht berechenbar ({{reason}})',
   'seedDemand.requiredAmountUnavailableTooltip': 'Fehlende Angabe: {{reason}}.',
   'seedDemand.requiredAmountUnavailableMultipleTooltip': 'Fehlende Angaben: {{reasons}}.',
+  'plantingPlans:validation.cultivationTypeRequired': 'Anbauart ist ein Pflichtfeld',
   'seedDemand.calculationBlockers.missingSeedRate': 'Aussaatmenge fehlt',
   'seedDemand.calculationBlockers.missingArea': 'Beetfläche fehlt',
   'seedDemand.calculationBlockers.missingPlantQuantity': 'Pflanzenanzahl fehlt',
@@ -42,7 +44,15 @@ const row = (overrides: Partial<SeedDemand>): SeedDemand => ({
 });
 
 describe('seed demand diagnostics', () => {
+  it('opens the cultivation-type control of the affected plan in its source season', () => {
+    expect(seedDemandInputPath({ plan_id: 17, season_id: 4, field: 'cultivation_type' })).toBe(
+      '/app/planting-plans?planId=17&edit=true&demandField=cultivation_type&sourceSeason=4',
+    );
+  });
+
+
   it.each([
+    ['missing_cultivation_type', 'Anbauart ist ein Pflichtfeld'],
     ['missing_seed_rate', 'Aussaatmenge fehlt'],
     ['missing_area', 'Beetfläche fehlt'],
     ['missing_plant_quantity', 'Pflanzenanzahl fehlt'],

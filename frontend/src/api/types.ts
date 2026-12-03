@@ -1161,6 +1161,7 @@ export interface SeedDemand {
   required_amount_unit: 'g' | 'seeds' | null;
   required_amount_warning?: 'missing_tkg' | string | null;
   calculation_blockers?: Array<
+    | 'missing_cultivation_type'
     | 'missing_seed_rate'
     | 'missing_area'
     | 'missing_row_spacing'
