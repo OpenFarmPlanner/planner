@@ -294,7 +294,10 @@
     "expandSidebar": "Zijbalk uitklappen",
     "dashboardLink": "Naar dashboard",
     "openMobileMenu": "Menu openen",
-    "moreActions": "Meer"
+    "moreActions": "Meer",
+    "whatsNew": "Wat is er nieuw?",
+    "whatsNewUnread": "Nieuw",
+    "moreActionsWithUpdates": "Meer, nieuwe updates beschikbaar"
   },
   "pageHelp": {
     "dashboard": "Hulp voor het dashboard",
@@ -497,5 +500,20 @@
   "backToProject": {
     "named": "Terug naar {{project}}",
     "overview": "Terug naar het overzicht"
+  },
+  "whatsNew": {
+    "title": "Wat is er nieuw?",
+    "readMore": "Meer lezen",
+    "categories": {
+      "new": "Nieuw",
+      "improved": "Verbeterd",
+      "fixed": "Opgelost"
+    },
+    "unread": "Ongelezen",
+    "unavailable": "Niet meer beschikbaar",
+    "details": "Details",
+    "open": "Bekijken",
+    "empty": "Nog geen nieuws.",
+    "loadFailed": "Het nieuws kon niet worden geladen."
   }
 }

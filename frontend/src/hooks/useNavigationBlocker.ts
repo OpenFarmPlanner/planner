@@ -18,6 +18,7 @@ import { useEffect, useRef } from 'react';
 import { useBlocker, type Location } from 'react-router';
 import { confirmAction } from '../utils/confirmAction';
 import { useBeforeUnloadProtection } from './useBeforeUnloadProtection';
+import { useUnsavedWorkRegistration } from './unsavedWorkRegistry';
 
 type BeforeNavigation = (destination: Location) => Promise<void | boolean> | void | boolean;
 
@@ -33,6 +34,7 @@ export function useNavigationBlocker(
   { protectBeforeUnload = true }: { protectBeforeUnload?: boolean } = {},
 ): void {
   useBeforeUnloadProtection(shouldBlock && protectBeforeUnload, message);
+  useUnsavedWorkRegistration(shouldBlock);
   // Use React Router's blocker for in-app navigation
   const blocker = useBlocker(({ currentLocation, nextLocation }) => {
     // Only block if we're actually navigating to a different location

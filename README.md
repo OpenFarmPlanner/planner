@@ -33,7 +33,8 @@ you enter. The service is ad-free and does not sell farm data.
   notes and photos to planting plans.
 - **Work together.** Invite teammates into shared projects, restore supported
   records from history or trash, and import and export crop data with
-  spreadsheets. Use the app on desktop or mobile in seven languages.
+  spreadsheets. Use the app on desktop or mobile in seven languages, and see
+  what changed after each update under "What's new?" in the app menu.
 
 ## Getting Started
 

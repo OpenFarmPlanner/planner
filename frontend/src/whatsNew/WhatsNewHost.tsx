@@ -1,0 +1,76 @@
+import { useEffect, useRef, useState } from 'react';
+import type { WhatsNewEntry } from './types';
+import { isSafeAppOpeningPoint } from './safeOpeningPoint';
+import { useWhatsNew } from './whatsNewContext';
+import { WhatsNewHistoryDialog } from './WhatsNewHistoryDialog';
+import { WhatsNewOverviewDialog } from './WhatsNewOverviewDialog';
+
+/** Let the opened page settle (redirects, first data) before deciding. */
+export const OPENING_SETTLE_MS = 1500;
+/** An opening that never reaches the workspace (e.g. onboarding) is not caught up later in the session. */
+export const OPENING_WINDOW_MS = 20000;
+
+interface WhatsNewHostProps {
+  /** The workspace is open with a project and no onboarding or setup prompt is pending. */
+  autoOpenAllowed: boolean;
+}
+
+/**
+ * Hosts the What's New dialogs and decides, once per app opening, whether
+ * the compact overview may appear. A check that is not safe at that moment
+ * defers to the next opening instead of interrupting later.
+ */
+export function WhatsNewHost({ autoOpenAllowed }: WhatsNewHostProps) {
+  const whatsNew = useWhatsNew();
+  const latest = useRef(whatsNew);
+  const [overview, setOverview] = useState<WhatsNewEntry[] | null>(null);
+  const openingStartedAt = useRef<{ account: number; at: number } | null>(null);
+  const account = whatsNew?.account ?? null;
+  const openingStatus = whatsNew?.openingStatus ?? null;
+
+  const mounted = useRef(true);
+  useEffect(() => { latest.current = whatsNew; });
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+
+  useEffect(() => {
+    if (account === null || !openingStatus) return;
+    if (openingStartedAt.current?.account !== account) openingStartedAt.current = { account, at: Date.now() };
+    if (!openingStatus.summary_due) {
+      latest.current?.takeOpeningCheck();
+      return;
+    }
+    const remaining = OPENING_WINDOW_MS - (Date.now() - openingStartedAt.current.at);
+    if (!autoOpenAllowed || remaining <= 0) {
+      const expiry = window.setTimeout(() => latest.current?.takeOpeningCheck(), Math.max(0, remaining));
+      return () => window.clearTimeout(expiry);
+    }
+    const timer = window.setTimeout(() => {
+      const context = latest.current;
+      if (!context || context.account !== account || !context.takeOpeningCheck() || !isSafeAppOpeningPoint()) return;
+      context.claimSummary().then(summary => {
+        // Already recorded as presented, so a later effect run must not drop it.
+        if (mounted.current && summary.shown && summary.entries.length > 0) setOverview(summary.entries);
+      }, () => undefined);
+    }, OPENING_SETTLE_MS);
+    return () => window.clearTimeout(timer);
+  }, [account, autoOpenAllowed, openingStatus]);
+
+  if (!whatsNew) return null;
+  return (
+    <>
+      <WhatsNewOverviewDialog
+        open={overview !== null}
+        entries={overview ?? []}
+        onClose={() => setOverview(null)}
+        onReadMore={() => {
+          setOverview(null);
+          whatsNew.openHistory();
+        }}
+      />
+      <WhatsNewHistoryDialog open={whatsNew.historyOpen} onClose={whatsNew.closeHistory} />
+    </>
+  );
+}

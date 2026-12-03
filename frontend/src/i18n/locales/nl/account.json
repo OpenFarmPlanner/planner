@@ -218,5 +218,13 @@
       "usageHint": "Gebruik het als HTTP-header: Authorization: Bearer <token>",
       "confirm": "Ik heb het token opgeslagen"
     }
+  },
+  "whatsNew": {
+    "title": "Wat is er nieuw?",
+    "description": "Na grotere updates hoogstens één keer per week een kort overzicht. De geschiedenis blijft in het menu beschikbaar.",
+    "autoShow": "Updates automatisch tonen",
+    "openHistory": "Al het nieuws tonen",
+    "saved": "Opgeslagen.",
+    "saveFailed": "De instelling kon niet worden opgeslagen. Probeer het opnieuw."
   }
 }

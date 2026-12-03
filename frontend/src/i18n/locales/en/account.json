@@ -218,5 +218,13 @@
       "usageHint": "Use it as an HTTP header: Authorization: Bearer <token>",
       "confirm": "I have stored the token"
     }
+  },
+  "whatsNew": {
+    "title": "What's new?",
+    "description": "After major updates, a short overview at most once a week. The history stays available in the menu.",
+    "autoShow": "Show updates automatically",
+    "openHistory": "Show all news",
+    "saved": "Saved.",
+    "saveFailed": "The setting could not be saved. Please try again."
   }
 }

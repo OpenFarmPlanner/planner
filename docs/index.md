@@ -217,7 +217,9 @@ table of what is and isn't implemented.
   exact-commit tags, release credentials and recovery without bypassing main.
 - [`user-release-notes.md`](./user-release-notes.md) — per-change localized
   release-note fragments, the no-note rule, CI validation, exact-revision
-  manifest contract for the app and Ops, reverts and backports.
+  manifest contract for the app and Ops, reverts and backports, the
+  operator-only activation command and the in-app What's New history,
+  overview and account state.
 - [`agent-skills.md`](./agent-skills.md) — canonical shared skills, Codex/Claude
   discovery, GitHub CLI setup, execution prerequisites and checkout validation.
 - [`usage-analytics.md`](./usage-analytics.md) — admin dashboard populations,

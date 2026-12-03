@@ -314,7 +314,10 @@
     "expandSidebar": "Expandir barra lateral",
     "dashboardLink": "Ir para a visão geral",
     "openMobileMenu": "Abrir menu",
-    "moreActions": "Mais"
+    "moreActions": "Mais",
+    "whatsNew": "O que há de novo?",
+    "whatsNewUnread": "Novo",
+    "moreActionsWithUpdates": "Mais, novas atualizações disponíveis"
   },
   "pageHelp": {
     "dashboard": "Ajuda da visão geral",
@@ -518,5 +521,20 @@
   "backToProject": {
     "named": "Voltar a {{project}}",
     "overview": "Voltar à visão geral"
+  },
+  "whatsNew": {
+    "title": "O que há de novo?",
+    "readMore": "Ler mais",
+    "categories": {
+      "new": "Novo",
+      "improved": "Melhorado",
+      "fixed": "Corrigido"
+    },
+    "unread": "Não lido",
+    "unavailable": "Já não disponível",
+    "details": "Detalhes",
+    "open": "Ver",
+    "empty": "Ainda não há novidades.",
+    "loadFailed": "Não foi possível carregar as novidades."
   }
 }
