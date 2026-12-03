@@ -13,8 +13,33 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  publish:
+  verify:
     if: github.ref == 'refs/heads/main' && github.actor_id == '159707412' && github.triggering_actor == 'stipsitzm'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      candidate: ${{ steps.verify.outputs.candidate }}
+    steps:
+      - name: Checkout the protected release plan
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Verify the exact backport and read main branch protection
+        id: verify
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PAT }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$(git ls-remote origin refs/heads/main | cut -f1)"
+          python -m scripts.ci.hotfix_release verify
+
+  publish:
+    needs: verify
+    if: github.ref == 'refs/heads/main' && needs.verify.outputs.candidate != ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -31,9 +56,8 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
-      - name: Verify the exact backport and publish its tag
+      - name: Publish the verified hotfix tag
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          test "$(git rev-parse HEAD)" = "$(git ls-remote origin refs/heads/main | cut -f1)"
-          python -m scripts.ci.hotfix_release
+          OFP_HOTFIX_CANDIDATE: ${{ needs.verify.outputs.candidate }}
+        run: python -m scripts.ci.hotfix_release publish

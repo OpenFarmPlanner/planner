@@ -164,9 +164,15 @@ ordered patches from main and review PR in
 is the release authorization. Dispatch **Publish protected hotfix** on main as
 the release owner. The workflow compares the Git tree with a three-way application
 of each exact source patch or its approved paths, checks the immutable production
-base and PR identity, and requires successful GitHub Actions checks. It reads the candidate as
-Git objects and does not execute its code. It publishes only the planned GitHub
-prerelease tag. A published matching tag can be retried if release notes fail.
+base and PR identity, and requires the live strict, app-bound checks for main
+plus hotfix-specific checks. The main-only Chromium smoke checks map to the
+corresponding full Chromium release checks on the exact backport. The publisher
+requires a reviewed mapping if the normal smoke workflow changes. A separate
+verification job reads live branch protection using the existing release PAT.
+The publication job uses the normal GitHub Actions token and revalidates the
+reviewed plan and exact-head checks against that policy snapshot. It reads the
+candidate as Git objects and publishes only the planned GitHub prerelease tag.
+A published matching tag can be retried if release notes fail.
 
 The tag is `v<stable version>-hotfix.<sequence>`. The application version remains
 the stable version, because the hotfix contains the exact reviewed backport.

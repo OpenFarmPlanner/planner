@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import sys
 import re
 from pathlib import Path
 
@@ -16,6 +18,10 @@ CHECKS = ('quality', 'security-review-completion', 'backend-tests',
 # The base of the #1985 backport predates the required PostgreSQL matrix.
 LEGACY_CI_SHA256 = '876ceb8522d49df2bf01a8bf7f787f371bc710353fac5c67ed88436937dca92c'
 GITHUB_ACTIONS_APP = 15368
+# The normal smoke workflow only runs for PRs targeting main. Its three
+# browser shards are covered by the pinned full Chromium release workflow.
+SMOKE_TO_FULL = {f'e2e (shard {i}/3)': f'Full Chromium (shard {i}/3)' for i in range(1, 4)}
+PR_SMOKE_SHA256 = 'b0fed6978d540746db2544f5298648c01f8f43fdebb53aac2d81e9722410dfde'
 SHA = re.compile(r'[0-9a-f]{40}')
 TAG = re.compile(rf'v({VERSION})-hotfix\.([1-9][0-9]*)')
 
@@ -57,7 +63,32 @@ def validate_backports(base: str, head: str, patches: list[dict]) -> None:
         previous = backport
 
 
-def validate(plan: dict) -> tuple[str, str]:
+def read_protection() -> list[dict]:
+    protection = api('branches/main/protection/required_status_checks')
+    if protection.get('strict') is not True:
+        raise ValueError('Strict main branch protection is required.')
+    return protection.get('checks', [])
+
+
+def require_hotfix_checks(pr: dict, rules: list[dict], supplemental: tuple[str, ...]) -> None:
+    if not rules or any(not rule.get('context') or type(rule.get('app_id')) is not int
+                        or rule['app_id'] <= 0 for rule in rules):
+        raise ValueError('Main must have app-bound required checks.')
+    if any(rule['app_id'] == GITHUB_ACTIONS_APP and rule['context'] in SMOKE_TO_FULL for rule in rules):
+        smoke = blob('HEAD', '.github/workflows/e2e.yml')
+        if hashlib.sha256(smoke).hexdigest() != PR_SMOKE_SHA256:
+            raise ValueError('Main changed its PR smoke workflow. Review the full Chromium check mapping.')
+    contexts = {
+        (SMOKE_TO_FULL.get(rule['context'], rule['context']) if rule['app_id'] == GITHUB_ACTIONS_APP
+         else rule['context'], rule['app_id'])
+        for rule in rules
+    }
+    contexts.update((context, GITHUB_ACTIONS_APP) for context in supplemental)
+    require_checks(pr, [{'context': context, 'app_id': app_id} for context, app_id in sorted(contexts)],
+                   passing_conclusions=frozenset({'success'}))
+
+
+def validate(plan: dict, *, required_checks: list[dict] | None = None) -> tuple[str, str]:
     if set(plan) != {'tag', 'base', 'head', 'patches', 'review_pr'}:
         raise ValueError('Invalid hotfix release plan.')
     tag, base, head, patches, number = (plan[key] for key in ('tag', 'base', 'head', 'patches', 'review_pr'))
@@ -108,14 +139,25 @@ def validate(plan: dict) -> tuple[str, str]:
     frontend_changes = git('diff', '--name-only', base, head, '--',
                            'frontend/', '.github/workflows/frontend-build.yml')
     build_checks = ('frontend-build',) if frontend_changes else ()
-    require_checks(pr, [{'context': check, 'app_id': GITHUB_ACTIONS_APP}
-                        for check in (*CHECKS, *postgres_checks, *build_checks)],
-                   passing_conclusions=frozenset({'success'}))
+    rules = read_protection() if required_checks is None else required_checks
+    require_hotfix_checks(pr, rules, (*CHECKS, *postgres_checks, *build_checks))
     return tag, head
 
 
-def publish(plan: dict) -> None:
-    tag, head = validate(plan)
+def verify(plan: dict) -> None:
+    rules = read_protection()
+    tag, head = validate(plan, required_checks=rules)
+    candidate = {'tag': tag, 'head': head, 'main': git('rev-parse', 'HEAD'), 'required_checks': rules}
+    with Path(os.environ['GITHUB_OUTPUT']).open('a', encoding='utf-8') as output:
+        output.write(f'candidate={json.dumps(candidate, separators=(",", ":"))}\n')
+
+
+def publish(plan: dict, candidate: dict) -> None:
+    if candidate['main'] != git('rev-parse', 'HEAD'):
+        raise ValueError('Publication must use the exact verified plan commit.')
+    tag, head = validate(plan, required_checks=candidate['required_checks'])
+    if (tag, head) != (candidate['tag'], candidate['head']):
+        raise ValueError('Verified hotfix identity changed before publication.')
     reference = tag_commit(tag)
     if reference is not None and reference != head:
         raise ValueError('Existing hotfix tag points elsewhere; it will not be moved.')
@@ -140,4 +182,10 @@ def publish(plan: dict) -> None:
 
 
 if __name__ == '__main__':
-    publish(json.loads(PLAN.read_text(encoding='utf-8')))
+    plan = json.loads(PLAN.read_text(encoding='utf-8'))
+    if sys.argv[1:] == ['verify']:
+        verify(plan)
+    elif sys.argv[1:] == ['publish']:
+        publish(plan, json.loads(os.environ['OFP_HOTFIX_CANDIDATE']))
+    else:
+        raise SystemExit('Specify verify or publish.')

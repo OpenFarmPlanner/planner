@@ -310,6 +310,7 @@ class HotfixPublicationTests(unittest.TestCase):
         self.base, self.head, self.source, self.parent = ('a' * 40, 'b' * 40, 'c' * 40, 'd' * 40)
         self.tree = 'e' * 40
         self.frontend_changes = ''
+        self.rules = [{'context': 'quality', 'app_id': 15368}]
         self.plan = {'tag': 'v1.2.3-hotfix.1', 'base': self.base, 'head': self.head,
                      'patches': [{'commit': self.source}], 'review_pr': 99}
         repo = {'full_name': release.REPO}
@@ -320,6 +321,8 @@ class HotfixPublicationTests(unittest.TestCase):
     def api(self, endpoint, payload=None, *, missing=False):
         if endpoint == 'releases/tags/v1.2.3':
             return {'tag_name': 'v1.2.3', 'draft': False, 'prerelease': False}
+        if endpoint == 'branches/main/protection/required_status_checks':
+            return {'strict': True, 'checks': self.rules}
         if endpoint == 'pulls/99':
             return self.pr
         raise AssertionError(endpoint)
@@ -373,6 +376,28 @@ class HotfixPublicationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'PR head and production base'):
                 self.hotfix.validate(self.plan)
 
+    def test_live_required_checks_keep_their_app_and_require_reviewed_browser_coverage(self):
+        rules = [*self.rules, {'context': 'new required check', 'app_id': 12345},
+                 {'context': 'e2e (shard 2/3)', 'app_id': 15368}]
+        approved = hashlib.sha256(b'reviewed smoke workflow').hexdigest()
+        with (
+            patch.object(self.hotfix, 'PR_SMOKE_SHA256', approved),
+            patch.object(self.hotfix, 'blob', return_value=b'reviewed smoke workflow') as blob,
+            patch.object(self.hotfix, 'require_checks') as required,
+        ):
+            self.hotfix.require_hotfix_checks(self.pr, rules, ('Full release E2E result',))
+            self.assertIn({'context': 'new required check', 'app_id': 12345}, required.call_args.args[1])
+            self.assertIn({'context': 'Full Chromium (shard 2/3)', 'app_id': 15368}, required.call_args.args[1])
+            self.assertNotIn(rules[-1], required.call_args.args[1])
+            blob.return_value = b'changed smoke workflow'
+            with self.assertRaisesRegex(ValueError, 'changed its PR smoke workflow'):
+                self.hotfix.require_hotfix_checks(self.pr, rules, ())
+        with self.assertRaisesRegex(ValueError, 'app-bound'):
+            self.hotfix.require_hotfix_checks(self.pr, [{'context': 'fake', 'app_id': -1}], ())
+        with patch.object(self.hotfix, 'api', return_value={'strict': False, 'checks': self.rules}):
+            with self.assertRaisesRegex(ValueError, 'Strict main branch protection'):
+                self.hotfix.read_protection()
+
     def test_same_patch_with_extra_changes_is_rejected(self):
         def different_tree(*args):
             return 'f' * 40 if args[0] == 'merge-tree' else self.git(*args)
@@ -411,13 +436,14 @@ class HotfixPublicationTests(unittest.TestCase):
 
     def test_publication_creates_only_exact_hotfix_tag_and_prerelease(self):
         tag = self.plan['tag']
+        candidate = {'tag': tag, 'head': self.head, 'main': self.parent, 'required_checks': self.rules}
         with (
             patch.object(self.hotfix, 'validate', return_value=(tag, self.head)),
             patch.object(self.hotfix, 'tag_commit', side_effect=[None, self.head]),
             patch.object(self.hotfix, 'git', return_value=self.parent),
             patch.object(self.hotfix, 'api', side_effect=[None, {'object': {'sha': self.parent}}, {}, {}]) as api,
         ):
-            self.hotfix.publish(self.plan)
+            self.hotfix.publish(self.plan, candidate)
             self.assertEqual(api.call_args_list[2].args, ('git/refs', {'ref': f'refs/tags/{tag}', 'sha': self.head}))
             endpoint, release_fields = api.call_args_list[3].args
             self.assertEqual(endpoint, 'releases')
@@ -427,10 +453,11 @@ class HotfixPublicationTests(unittest.TestCase):
         with (
             patch.object(self.hotfix, 'validate', return_value=(tag, self.head)),
             patch.object(self.hotfix, 'tag_commit', return_value=self.base),
+            patch.object(self.hotfix, 'git', return_value=self.parent),
             patch.object(self.hotfix, 'api') as api,
         ):
             with self.assertRaisesRegex(ValueError, 'it will not be moved'):
-                self.hotfix.publish(self.plan)
+                self.hotfix.publish(self.plan, candidate)
             api.assert_not_called()
 
 
