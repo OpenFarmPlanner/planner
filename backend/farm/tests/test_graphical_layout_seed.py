@@ -7,7 +7,7 @@ from django.core.management.base import CommandError
 from django.db import connection
 from django.test import TestCase, override_settings
 
-from farm.models import Bed, Field, FieldLayout, PlantingPlan, Project
+from farm.models import Bed, Crop, Field, FieldLayout, PlantingPlan, Project
 
 
 @override_settings(DJANGO_ENV='development')
@@ -97,3 +97,24 @@ class GraphicalLayoutSeedTests(TestCase):
         self.seed(include_plant_moves=True, apply=True)
         self.assertEqual(project.harvest_records.get().pk, record.pk)
         self.assertEqual(plan.tasks.get().title, 'Revised task')
+
+
+    def test_mobile_editors_fixture_preserves_stored_canopy_and_pending_stems(self):
+        before = Project.objects.count()
+        self.seed(planting_editors=True)
+        self.assertEqual(Project.objects.count(), before)
+        self.seed(planting_editors=True, apply=True)
+        project = Project.objects.get(slug=f'local-graphic-planting-editors-{self.user.pk}')
+        plans = PlantingPlan.objects.filter(project=project)
+        self.assertTrue(plans.filter(layout__kind='rows').exists())
+        self.assertTrue(plans.filter(layout__kind='area').exists())
+        apple = plans.get(crop__variety='Topaz')
+        self.assertEqual(float(apple.estimated_canopy_diameter_m), 3.8)
+        self.assertEqual(apple.individual_count, 2)
+        self.assertEqual(len(apple.individual_positions), 1)
+        beetroot = Crop.objects.get(project=project, name='Beetroot')
+        self.assertIsNone(beetroot.estimated_canopy_diameter_m)
+        plans.filter(pk=apple.pk).update(notes='Local acceptance note')
+        self.seed(planting_editors=True, apply=True)
+        apple.refresh_from_db()
+        self.assertEqual(apple.notes, 'Local acceptance note')

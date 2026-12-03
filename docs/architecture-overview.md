@@ -351,9 +351,24 @@ the existing object preview as the plant inspector: positioned, total and
 pending counts, canopy, spacing, site hints, tasks, plan details, "Edit
 positions" and a trash action. Deep links to a plan open that inspector, or
 the position editor when no plant is positioned yet. The editor keeps the
-per-plant list ("Plant 1") behind a collapsed disclosure. Dragging a stem
-updates the draft, with the canopy following the stem and the destination
-resolved from measured areas. Saving applies the new positions, while Cancel
+per-plant list, localized metric coordinates and keyboard preview action in
+one Plants disclosure. The placement lesson retires account-wide after dismissal
+or use and returns with the other account hints after reset. While placing,
+Pause releases the canvas for stem selection and movement without saving.
+Save and Cancel finalize the draft. A new individual plan starts with the
+crop or general crop's explicit canopy estimate. Without one, a grower can
+open the optional field and copy the within-row distance as a rough estimate,
+override it or clear it. This changes only the plan draft.
+
+On compact screens, all three graphical planting editors share a non-modal
+bottom sheet. Existing layouts open collapsed with their crop, count and
+applicable actions. New placements expose their setup fields. The drawing,
+scale and canvas tools occupy the remaining height, including in fullscreen.
+The optional graphical planning notice returns after editing unless the account
+has already dismissed it.
+
+Dragging a stem updates the draft, with the canopy following the stem and the
+destination resolved from measured areas. Saving applies the new positions, while Cancel
 discards them. Edit areas handles area geometry and leaves the saved
 plant markers visible as references.
 

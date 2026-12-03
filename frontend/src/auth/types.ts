@@ -48,7 +48,7 @@ export interface AuthUser {
 export type DismissibleAccountHint =
   | 'table-context-menu-mouse' | 'table-context-menu-touch'
   | 'graphic-context-menu-mouse' | 'graphic-context-menu-touch'
-  | 'graphic-optional-planning' | 'shortcut-discovery';
+  | 'graphic-optional-planning' | 'graphic-plant-placement' | 'shortcut-discovery';
 
 export type AccountHintId = DismissibleAccountHint | 'table-edit' | 'task-drag';
 

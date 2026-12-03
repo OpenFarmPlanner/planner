@@ -38,12 +38,17 @@ describe('contextual account hints', () => {
     expect(record).toHaveBeenCalledWith({ event: 'dismissed', hint: 'table-context-menu-touch' });
     expect(table.result.current.showTouchContextMenuHint).toBe(false);
     expect(graphic.result.current.showTouchContextMenuHint).toBe(true);
+    const placement = renderHook(() => useFirstUseHint('graphic-plant-placement'), { wrapper: Wrapper });
+    await act(async () => placement.result.current.markUsed());
+    expect(placement.result.current.show).toBe(false);
+    expect(optional.result.current.show).toBe(true);
     await act(async () => optional.result.current.close());
     expect(optional.result.current.show).toBe(false);
     expect(graphic.result.current.showTouchContextMenuHint).toBe(true);
     await act(store.reset);
     expect(table.result.current.showTouchContextMenuHint).toBe(true);
     expect(optional.result.current.show).toBe(true);
+    expect(placement.result.current.show).toBe(true);
   });
 
   it('requires loaded account state, an appropriate pointer and an actionable view', () => {

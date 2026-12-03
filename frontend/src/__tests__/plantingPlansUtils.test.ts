@@ -1,8 +1,10 @@
+import type { Crop } from '../api/types';
 import { describe, expect, it } from 'vitest';
 import {
   areRowsSemanticallyEqual,
   getAllowedCultivationTypesForCrop,
   getSeasonOccupancyStatus,
+  individualCropDefaults,
   isEmptyNewPlantingPlanRow,
   type PlantingPlanRow,
 } from '../pages/plantingPlansUtils';
@@ -18,6 +20,19 @@ describe('the season status of a dated planting', () => {
     ['2025-10-01', '2026-08-31', null],
   ])('classifies the interval %s through %s', (start, end, status) => {
     expect(getSeasonOccupancyStatus(start, end, season)).toBe(status);
+  });
+});
+
+describe('individual canopy suggestions', () => {
+  const apple = { id: 1, name: 'Apple', crop_species: 1, row_spacing_cm: 450, distance_within_row_cm: 400,
+    estimated_canopy_diameter_m: 3.8 } as Crop;
+  const topaz = { ...apple, id: 2, variety: 'Topaz', estimated_canopy_diameter_m: null };
+  it('prefers the explicit variety value and otherwise uses its general crop', () => {
+    expect(individualCropDefaults(2, [apple, topaz]).canopy).toBe(3.8);
+    expect(individualCropDefaults(2, [apple, { ...topaz, estimated_canopy_diameter_m: 3 }]).canopy).toBe(3);
+  });
+  it('leaves a crop without a canopy estimate empty even when both spacings are supplied', () => {
+    expect(individualCropDefaults(2, [topaz]).canopy).toBeUndefined();
   });
 });
 
