@@ -41,8 +41,10 @@ Open Growing areas → Graphic in a personal or guest demo. The location
 selector exposes the same three locations as the list hierarchy: Acker am Bach,
 Hofgarten and Pachtacker Lindenhof (translated in localized demos). One location
 fills the available canvas. Select another, zoom/pan/rotate, then switch between
-List and Graphic: the selected location and its camera stay intact. Edit areas
-in the Graphic toolbar applies to the selected location. Add location is
+List and Graphic: the selected location and its camera stay intact. The
+Graphic toolbar's mode selector switches between Planning and Edit areas for
+the selected location; selections open in the sidebar (bottom sheet on
+phones). Add location is
 available from the topbar in List and in Edit areas. Fullscreen stays optional.
 Use the Graphic display dropdown in Pachtacker Lindenhof to compare all four
 modes. Crops shows phase colors. Tasks and Crops & tasks use the most urgent

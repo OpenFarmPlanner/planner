@@ -743,7 +743,7 @@ test.describe('responsive canvas tools', () => {
     const beforePan = await activeCamera(page);
     await zoom.press('ArrowLeft');
     await expect.poll(async () => (await activeCamera(page)).x).toBeGreaterThan(beforePan.x);
-    // On wide layouts the workspace toolbar offers the add action instead of the canvas tools (#1727).
+    // On wide layouts the sidebar offers the add action instead of the canvas tools (#1727, #1993).
     await expect(individualPlants).toHaveCount(0);
     const addPlants = page.getByRole('button', { name: 'Pflanzen hinzufügen', exact: true });
     await addPlants.press('Enter');
@@ -756,10 +756,10 @@ test.describe('responsive canvas tools', () => {
     await expect(plants.getByRole('radio', { name: 'Einzelpflanzen' })).toBeVisible();
     // The open draft owns the Save and Cancel controls (#1777).
     await expect(addPlants).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Flächen bearbeiten' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Flächen bearbeiten' })).toBeDisabled();
     await plants.getByRole('button', { name: 'Abbrechen' }).tap();
     await expect(plants).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Flächen bearbeiten' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Flächen bearbeiten' })).toBeEnabled();
     await expect(directRotation).toBeVisible();
     await page.getByRole('heading', { name: 'Anbauflächen', exact: true }).hover();
     await expect(page.getByRole('tooltip')).toHaveCount(0);
@@ -1115,7 +1115,7 @@ test('retains selected location, camera and rotation through representation chan
   const field = (await canvasRects(page, 'field-rect-'))[0];
   await page.getByRole('button', { name: 'Flächen bearbeiten', exact: true }).click();
   await expect.poll(() => activeCamera(page)).toEqual(camera);
-  await page.getByRole('button', { name: 'Flächen bearbeiten', exact: true }).click();
+  await page.getByRole('button', { name: 'Anbauplanung', exact: true }).click();
   await selectLocation(page, 'Acker am Bach');
   expect(await activeCamera(page)).not.toEqual(camera);
   await selectLocation(page, 'Hofgarten');
@@ -1196,10 +1196,13 @@ test('keeps the shared header in one row and Graphic controls above the canvas',
     const list = banner.getByRole('button', { name: 'Liste', exact: true });
     const graphic = banner.getByRole('button', { name: 'Grafik', exact: true });
     const addLocation = banner.getByRole('button', { name: /^Standort hinzufügen/ });
-    const edit = toolbar.getByRole('button', { name: 'Flächen bearbeiten', exact: true });
+    const modes = toolbar.getByTestId('graphical-mode-selector');
+    const edit = modes.getByRole('button', { name: 'Flächen bearbeiten', exact: true });
+    const planning = modes.getByRole('button', { name: 'Anbauplanung', exact: true });
     const settings = toolbar.getByRole('button', { name: 'Grafikeinstellungen', exact: true });
     const date = toolbar.getByTestId('graphical-crop-date');
-    const plants = toolbar.getByRole('button', { name: 'Pflanzen hinzufügen', exact: true });
+    // Add plants moved from the toolbar into the sidebar or bottom sheet (#1993).
+    const plants = page.getByTestId('graphical-sidebar').getByRole('button', { name: 'Pflanzen hinzufügen', exact: true });
     const location = toolbar.getByRole('combobox', { name: /^Standort(?: · .+)?$/ });
     const display = graphicDisplayButton(page);
     const canvas = page.locator('.konvajs-content');
@@ -1227,7 +1230,7 @@ test('keeps the shared header in one row and Graphic controls above the canvas',
     }).toBe(true);
     await expect.poll(async () => {
       const [row, drawing, ...controls] = await Promise.all([
-        toolbar, canvas, location, edit, plants, date, settings,
+        toolbar, canvas, location, modes, date, settings,
       ].map(control => control.boundingBox()));
       return Boolean(row && drawing && row.y + row.height <= drawing.y + 1
         && controls.every((control, index) => {
@@ -1239,16 +1242,10 @@ test('keeps the shared header in one row and Graphic controls above the canvas',
         }) && Math.abs(controls.at(-1)!.x + controls.at(-1)!.width - row.x - row.width) <= 1);
     }, { message: `Graphic controls fit in order at ${viewport.width}px` }).toBe(true);
 
-    const label = edit.locator('[data-toolbar-action-label]');
-    if (viewport.width === 1200) {
-      await expect(label).toBeHidden();
-      await page.getByRole('button', { name: 'Sidebar einklappen' }).click();
-      await expect(label).toBeVisible();
-      await page.getByRole('button', { name: 'Sidebar ausklappen' }).click();
-      await expect(label).toBeHidden();
-    }
-    if (viewport.width >= 1440) await expect(label).toBeVisible();
-    if (viewport.width < 1200) await expect(label).toBeHidden();
+    // The mode texts show whenever the toolbar has room; narrow toolbars keep the icons.
+    const label = edit.locator('[data-mode-label]');
+    if (viewport.width >= 768) await expect(label).toBeVisible();
+    if (viewport.width < 600) await expect(label).toBeHidden();
 
     await expect.poll(async () => page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1
       && document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
@@ -1265,15 +1262,13 @@ test('keeps the shared header in one row and Graphic controls above the canvas',
       const survivors = [edit, settings, location, canvas];
       const before = await Promise.all(survivors.map(control => control.boundingBox()));
       if (viewport.width === 1440) {
+        // A visible text label needs no tooltip (#1993).
         await edit.hover();
-        await expect(page.getByRole('tooltip')).toContainText('Entf prüft das Entfernen der Auswahl.');
-        await edit.press('Enter');
-      } else {
-        await edit.press('Enter');
+        await expect(page.getByRole('tooltip')).toHaveCount(0);
       }
+      await edit.press('Enter');
       await expect(edit).toHaveAttribute('aria-pressed', 'true');
-      await expect(edit).toHaveClass(/MuiButton-contained\b/);
-      await expect(edit).toHaveClass(/MuiButton-colorSuccess\b/);
+      await expect(planning).toHaveAttribute('aria-pressed', 'false');
       await expect(addLocation).toBeVisible();
       await expect(plants).toHaveCount(0);
       await expect(date).toHaveCount(0);
@@ -1287,7 +1282,7 @@ test('keeps the shared header in one row and Graphic controls above the canvas',
         await expect(settings).toBeFocused();
       }
       await page.screenshot({ path: testInfo.outputPath(`workspace-edit-${viewport.width}.png`), animations: 'disabled' });
-      await edit.press('Enter');
+      await planning.press('Enter');
       await expect(edit).toHaveAttribute('aria-pressed', 'false');
       await expect(addLocation).toHaveCount(0);
       await expect(plants).toBeVisible();
@@ -1317,7 +1312,7 @@ test('keeps the shared header in one row and Graphic controls above the canvas',
       await addLocation.press('Enter');
       await expect(page.getByRole('dialog', { name: 'Weiteren Standort hinzufügen', exact: true })).toBeVisible();
       await page.keyboard.press('Escape');
-      await edit.press('Enter');
+      await planning.press('Enter');
     }
   }
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -1368,7 +1363,6 @@ test('keeps crop dates directly reachable and shows the selected year on a compa
   const workspace = graphicWorkspaceToolbar(page);
   const controls = [workspace.getByRole('combobox'), date,
     workspace.getByRole('button', { name: 'Flächen bearbeiten', exact: true }),
-    workspace.getByRole('button', { name: 'Pflanzen hinzufügen', exact: true }),
     workspace.getByRole('button', { name: 'Grafikeinstellungen', exact: true })];
   await expect.poll(async () => {
     const targets = await Promise.all(controls.map(control => control.boundingBox()));
@@ -1682,7 +1676,7 @@ test('keeps a dragged plot inside the location boundary at any zoom and viewport
     }
     await expect(page.getByTestId('location-boundary-overflow-hint')).toHaveCount(0);
     await page.screenshot({ path: testInfo.outputPath(`boundary-drag-${viewport.width}x${viewport.height}.png`), animations: 'disabled' });
-    if (viewport.width > 375) await page.getByRole('button', { name: 'Flächen bearbeiten', exact: true, pressed: true }).click();
+    if (viewport.width > 375) await page.getByRole('button', { name: 'Anbauplanung', exact: true }).click();
     await page.waitForLoadState('networkidle');
   }
 
@@ -2320,9 +2314,9 @@ test('projects demo crops by date, preserves real task urgency and remembers the
   await page.keyboard.press('Escape');
 });
 
-// The general workspace toolbar stays compact (#1777): a short plant action,
-// a neutral date control, a secondary Add location, and in Edit areas only
-// the actions that belong to physical editing.
+// The general workspace toolbar stays compact (#1777, #1993): the mode
+// selector, a neutral date control and a secondary Add location; Add plants
+// lives in the sidebar, and Edit areas shows only physical editing actions.
 test('keeps the Graphic workspace toolbar compact and focused on the current mode', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, 'graphic-compact-toolbar', { loginAsAdmin: true });
@@ -2345,8 +2339,9 @@ test('keeps the Graphic workspace toolbar compact and focused on the current mod
   await page.getByRole('option', { name: 'Kompakthof', exact: true }).click();
   await page.waitForLoadState('networkidle');
 
-  const plants = page.getByRole('button', { name: 'Pflanzen hinzufügen', exact: true });
-  await expect(plants).toHaveText('Pflanzen');
+  const plants = page.getByTestId('graphical-sidebar').getByRole('button', { name: 'Pflanzen hinzufügen', exact: true });
+  await expect(plants).toHaveText('Pflanzen hinzufügen');
+  await expect(graphicWorkspaceToolbar(page).getByRole('button', { name: 'Pflanzen hinzufügen' })).toHaveCount(0);
   const date = page.getByTestId('graphical-crop-date');
   await expect(date).toBeVisible();
   const addLocation = page.getByRole('button', { name: /^Standort hinzufügen/ });
@@ -2376,7 +2371,7 @@ test('keeps the Graphic workspace toolbar compact and focused on the current mod
   await expect(page.getByRole('button', { name: 'Flächen bearbeiten' })).toHaveAttribute('aria-pressed', 'true');
   await expect(addLocation).toBeVisible();
   await expect(addLocation).toHaveClass(/MuiButton-outlined/);
-  await page.getByRole('button', { name: 'Flächen bearbeiten' }).click();
+  await page.getByRole('button', { name: 'Anbauplanung' }).click();
   await expect(plants).toBeVisible();
   await expect(date).toBeVisible();
 
@@ -2393,7 +2388,7 @@ test('keeps the Graphic workspace toolbar compact and focused on the current mod
   const frenchAdd = banner.getByRole('button', { name: /^Ajouter un site/ });
   const graphic = banner.getByRole('button', { name: 'Graphique', exact: true });
   await expect(graphicWorkspaceToolbar(page).getByRole('button', { name: 'Modifier les surfaces', exact: true })).toBeVisible();
-  await expect(graphicWorkspaceToolbar(page).getByRole('button', { name: 'Ajouter des plants', exact: true })).toBeVisible();
+  await expect(page.getByTestId('graphical-sidebar').getByRole('button', { name: 'Ajouter des plants', exact: true })).toBeVisible();
   const header = await banner.boundingBox();
   await expect(frenchAdd).toHaveCount(0);
   await banner.getByRole('button', { name: 'Liste', exact: true }).click();

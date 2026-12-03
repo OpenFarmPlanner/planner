@@ -3,6 +3,10 @@ import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import type { TFunction } from 'i18next';
 import { useTranslation } from '../i18n';
+import type { GeometryPreviewRequired } from '../api/types';
+import {
+  isGeometryChangeOpen, registerGeometryChangeHandler, requestGeometryChange, subscribeGeometryChangeOpen,
+} from '../components/hierarchy/geometryChange/geometryChangeBridge';
 import type { GeometryIssue } from '../components/hierarchy/utils/growingAreaGeometry';
 import { GraphicalGeometryWarnings } from '../pages/GraphicalGeometryWarnings';
 import { GraphicalModeSelector, type GraphicalWorkspaceMode } from '../pages/GraphicalModeSelector';
@@ -39,6 +43,21 @@ describe('graphicSaveStatus (#1993)', () => {
     // An undo or redo acknowledged with a batch counts as saved without a visible write flag.
     rerender({ ...idle, acknowledgedWrites: 1 });
     expect(result.current).toBe('saved');
+  });
+
+  it('reports a write waiting in the consequence dialog until the user decides', async () => {
+    let decide: (result: boolean) => void = () => {};
+    const unregister = registerGeometryChangeHandler(() => new Promise<boolean>(resolve => { decide = resolve; }));
+    const listener = vi.fn();
+    const unsubscribe = subscribeGeometryChangeOpen(listener);
+    const decision = requestGeometryChange({} as GeometryPreviewRequired);
+    expect(isGeometryChangeOpen()).toBe(true);
+    decide(true);
+    await expect(decision).resolves.toBe(true);
+    expect(isGeometryChangeOpen()).toBe(false);
+    expect(listener).toHaveBeenCalledTimes(2);
+    unsubscribe();
+    unregister();
   });
 
   it('names the state in an accessible status without an action', () => {

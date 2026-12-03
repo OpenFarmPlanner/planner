@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { act, useState, type ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createTheme, ThemeProvider } from '@mui/material/styles';
@@ -446,6 +446,25 @@ describe("GraphicalFields", async () => {
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('region', { name: 'Beet 1' })).not.toBeInTheDocument();
     expect(bed).toHaveFocus();
+  });
+
+  it('shows the selection in the sidebar instead of a floating popup and keeps the collapse (#1993)', async () => {
+    await renderGraphic(<GraphicalFields canEditAreas />);
+    const sidebar = await screen.findByRole('complementary', { name: 'Seitenleiste der Grafik' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Beet · Beet 1' }));
+    const preview = screen.getByRole('region', { name: 'Beet 1' });
+    expect(sidebar).toContainElement(preview);
+    expect(within(sidebar).queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
+    fireEvent.click(within(sidebar).getByRole('button', { name: 'Seitenleiste einklappen' }));
+    expect(sidebar).toHaveAttribute('data-expanded', 'false');
+    expect(window.sessionStorage.getItem('graphicalSidebar')).toBe('collapsed');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Beet · Beet 1' }));
+    // Selecting again keeps the explicit collapse.
+    expect(sidebar).toHaveAttribute('data-expanded', 'false');
+    fireEvent.click(within(sidebar).getByRole('button', { name: 'Seitenleiste ausklappen' }));
+    expect(sidebar).toHaveAttribute('data-expanded', 'true');
+    window.sessionStorage.removeItem('graphicalSidebar');
   });
 
   it("keeps field world geometry identical between desktop and mobile viewport sizes", async () => {

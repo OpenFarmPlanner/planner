@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import {
   Alert,
   Box,
@@ -31,7 +31,9 @@ import { dismissActionSnackbar, removeGlobalSnackbarAction, showGlobalSnackbar, 
 import { DELETE_UNDO_DURATION_MS } from "../components/data-grid/DeleteUndoSnackbar";
 import { AreaRemovalDialog } from "../components/hierarchy/geometryChange/AreaRemovalDialog";
 import { areaRemovalMessage } from "../components/hierarchy/geometryChange/areaRemovalFeedback";
-import { GEOMETRY_CHANGE_COMMITTED_EVENT, type AreaRemovalRequest, type GeometryChangeCommitted } from "../components/hierarchy/geometryChange/geometryChangeBridge";
+import {
+  GEOMETRY_CHANGE_COMMITTED_EVENT, isGeometryChangeOpen, subscribeGeometryChangeOpen, type AreaRemovalRequest, type GeometryChangeCommitted,
+} from "../components/hierarchy/geometryChange/geometryChangeBridge";
 import { useCommittedGraphicUndo } from "./useCommittedGraphicUndo";
 import { useGraphicSaveStatus } from "./graphicalSaveStatus";
 import { GraphicalPlanCreateDialog } from "./GraphicalPlanCreateDialog";
@@ -2207,7 +2209,7 @@ export default function GraphicalFields({
       if (!edit.automatic) {
         setDimensionEdit(null);
         focusAreaTarget(graphicalObjectKey(edit.kind, edit.id));
-        showGlobalSnackbar({ severity: 'success', message: t('fields:graphical.dimensions.saved', { name: edit.name }) });
+        // The toolbar's save status confirms the write (#1993); no success toast.
         return;
       }
       const basis = dimensionEditBasis(data);
@@ -2738,7 +2740,10 @@ export default function GraphicalFields({
     setSidebarReveal(reveal => ({ ...reveal, open: false }));
     setSidebarExpanded(expanded);
   };
-  const workspaceWriting = moveSaving || dimensionSaving || draftSaving || cropLayout.saving || individualPlants.editor.saving;
+  // A write that waits in the consequence dialog awaits the user's decision, not the server.
+  const geometryChangeOpen = useSyncExternalStore(subscribeGeometryChangeOpen, isGeometryChangeOpen);
+  const workspaceWriting = !geometryChangeOpen
+    && (moveSaving || dimensionSaving || draftSaving || cropLayout.saving || individualPlants.editor.saving);
   const [writingTracked, setWritingTracked] = useState(workspaceWriting);
   if (writingTracked !== workspaceWriting) {
     // A new write supersedes the failed undo or redo.
@@ -2750,7 +2755,7 @@ export default function GraphicalFields({
     writing: workspaceWriting,
     failed: Boolean((moveError?.locationId === activeLocationId && moveError.message) || cropLayout.error || dimensionError
       || draftError || individualPlants.moveError || individualPlants.editor.error || activeDraft?.conflict || historyFailed),
-    confirmation: Boolean(cropLayout.confirmation || individualPlants.review || areaRemoval || removingPlants.length
+    confirmation: Boolean(geometryChangeOpen || cropLayout.confirmation || individualPlants.review || areaRemoval || removingPlants.length
       || removingCropLayout || deletingCropLayoutPlan),
     draft: Boolean(areaDraft || drawing || dimensionUnresolved || areaPositionDraft || cropLayoutHasDraft
       || (activeDraft && !individualPlants.purePositionEdit) || individualPlants.canRedoStems || planCreateTarget),
@@ -4449,6 +4454,7 @@ export default function GraphicalFields({
           const compactEditorOpen = Boolean(moveToolbar || cropLayoutEditor || dimensionEditor || areaDraftPanel
             || drawing || showIndividualPanel);
           const inspectorNode = <Box ref={setInspectorTarget} data-testid="graphical-inspector" />;
+          const sidebarColumnWidth = (sidebarOpen ? GRAPHICAL_SIDEBAR_WIDTH : GRAPHICAL_SIDEBAR_RAIL_WIDTH) + 12;
           return (
             <Box key={locationId} ref={graphicWorkspaceRef} role="region" tabIndex={0} className="ofp-focus-region"
               aria-label={t("fields:graphical.locationTitle", { name: location.name })}
@@ -4511,7 +4517,9 @@ export default function GraphicalFields({
                     </Alert>
                   )}
                   <GraphicalCanvasTools key={activeSeasonId ?? 'no-season'}
-                    width={stageWidth} height={drawingHeight} fullscreen={fullscreenLocationId === locationId}
+                    // The docked sidebar does not change the canvas tools' density (#1993).
+                    width={showWideSidebar ? stageWidth + sidebarColumnWidth : stageWidth} height={drawingHeight}
+                    fullscreen={fullscreenLocationId === locationId}
                     history={canEditAreas || individualPlants.canEdit ? workspaceHistory : undefined}
                     wideHistoryTarget={fullscreenLocationId === locationId ? null : historyToolbarTarget}
                     layers={onDisplayModeChange && <GraphicalLayersControl mode={displayMode} locked={cropDraftActive}

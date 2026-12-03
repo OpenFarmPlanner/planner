@@ -190,7 +190,7 @@ test('shows scoped open task titles, dates and urgency as the task state and zoo
   await page.getByRole('button', { name: 'Flächen bearbeiten', exact: true }).click();
   await hoverBed();
   await expect(tooltip).toHaveCount(0);
-  await page.getByRole('button', { name: 'Flächen bearbeiten', exact: true }).click();
+  await page.getByRole('button', { name: 'Anbauplanung', exact: true }).click();
   await activateCanvasTool(page, 'Ansicht um 90° nach rechts drehen');
   for (let step = 0; step < 6; step += 1) {
     await activateCanvasTool(page, 'Hineinzoomen');
@@ -466,7 +466,7 @@ for (const input of ['mouse', 'touch'] as const) {
       await page.goto('/app/fields-beds');
       await activate('Grafik');
       await activateCanvasTool(page, 'Ansicht um 90° nach links drehen', input);
-      const review = page.getByRole('button', { name: /^Layoutprüfung \(/ });
+      const review = page.getByRole('button', { name: /^\d+ Layout(problem|warnung)/ });
       if (input === 'touch') await review.tap();
       else {
         await review.focus();
