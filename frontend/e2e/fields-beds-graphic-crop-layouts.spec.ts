@@ -571,13 +571,17 @@ test('zooms between footprint, row lines and visible planned plant centres', asy
   await activateCanvasTool(page, 'Ansicht um 90° nach links drehen');
   await expect.poll(level).toBe('points');
 
+  const stageWidth = () => page.locator('.konvajs-content').evaluate(canvas => canvas.clientWidth);
+  const desktopStageWidth = await stageWidth();
   await page.setViewportSize({ width: 375, height: 800 });
   await activateCanvasTool(page, 'Vollbild öffnen');
   await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
   await expect.poll(level).toBe('points');
   await page.screenshot({ path: info.outputPath('planned-centres-phone-fullscreen.png'), animations: 'disabled' });
   await activateCanvasTool(page, 'Vollbild schließen');
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement === null)).toBe(true);
   await page.setViewportSize({ width: 1440, height: 900 });
+  await expect.poll(stageWidth).toBe(desktopStageWidth);
   await zoomTo('lines', 100);
   await zoomTo('footprint', 100);
   expect(writes).toEqual([]);
@@ -659,7 +663,7 @@ test('asks which succession layout to inspect and deletes only the selected plan
   await chooser.getByRole('menuitem', { name: new RegExp(`Anbauplan ${first.id}$`) }).click();
 
   const inspector = page.getByRole('region', { name: 'Zweifache Möhre', exact: true });
-  await expect(inspector.getByText(`1.2.${year}`, { exact: false })).toBeVisible();
+  await expect(inspector.getByText(`Pflanztermin · 1.2.${year}`, { exact: true })).toBeVisible();
   await expect(page.getByTestId('graphical-crop-layout')).toHaveCount(0);
   const moreActions = inspector.getByRole('button', { name: 'Weitere Aktionen' });
   await moreActions.click();
@@ -1040,7 +1044,7 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   const camera = () => page.evaluate(() => (window as unknown as { Konva: { stages: import('konva').default.Stage[] } })
     .Konva.stages.find(stage => stage.container().isConnected)!.position());
   const beforePan = await camera();
-  await page.keyboard.press('ArrowLeft');
+  await page.getByRole('region', { name: 'Standort: Reihenhof', exact: true }).press('ArrowLeft');
   await expect.poll(camera).not.toEqual(beforePan);
   expect((await layoutSnapshot()).layout).toMatchObject({ x_m: '0.00', y_m: '0.00' });
   await activateCanvasTool(page, 'Alles einpassen');

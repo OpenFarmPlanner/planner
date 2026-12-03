@@ -481,7 +481,7 @@ for (const input of ['mouse', 'touch'] as const) {
       const getBed = () => findShape(page, `bed-rect-${bedId}`);
       const getField = () => findShape(page, `field-rect-${fieldId}`);
       await toggleGraphicEdit(page, input);
-      await activate('Hineinzoomen');
+      await activateCanvasTool(page, 'Hineinzoomen', input);
       const bed = (await getBed())!;
       const parcel = (await getField())!;
       expect(bed.issue).toBe('shortGap');
@@ -522,7 +522,7 @@ for (const input of ['mouse', 'touch'] as const) {
 
       if (input === 'mouse') {
         await toggleGraphicEdit(page, input);
-        await activate('Alles einpassen');
+        await activateCanvasTool(page, 'Alles einpassen', input);
         const full = (await findShape(page, `bed-rect-${fullBedId}`))!;
         await page.mouse.click(full.screen.x + full.screen.width / 2, full.screen.y + full.screen.height / 2);
         await expect(page.getByTestId('graphical-object-preview')).toHaveAccessibleName('Vollbeet');

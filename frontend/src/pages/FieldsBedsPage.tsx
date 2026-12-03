@@ -131,9 +131,11 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
     length_m: defaultBedLength,
     width_m: defaultBedWidth,
   }), [defaultBedLength, defaultBedWidth]);
-  const hierarchyData = useHierarchyData(!shouldShowProjectRequiredState);
+  const outletContext = useOutletContext<RootLayoutOutletContext | null>();
+  // An initial unscoped hierarchy would be replaced as soon as the season resolves, dismissing open controls.
+  const waitingForSeason = outletContext?.activeSeasonLoaded === false && !outletContext.activeSeason;
+  const hierarchyData = useHierarchyData(!shouldShowProjectRequiredState && !waitingForSeason);
   const {
-    loading: isAreaDataLoading,
     hasLoaded: hasAreaDataLoaded,
     error: areaDataError,
     locations,
@@ -141,7 +143,7 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
     fields,
     beds,
   } = hierarchyData;
-  const outletContext = useOutletContext<RootLayoutOutletContext | null>();
+  const isAreaDataLoading = waitingForSeason || hierarchyData.loading;
   const theme = useTheme();
   const compactGraphicToolbar = useMediaQuery(theme.breakpoints.down('lg'));
   const activeSeason = outletContext?.activeSeason ?? undefined;
@@ -234,7 +236,7 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
   const graphicalLocations = useMemo(() => locations.filter(item => typeof item.id === 'number' && item.id > 0), [locations]);
   const selectedLocation = graphicalLocations.find(item => item.id === locationSelection.id) ?? graphicalLocations[0];
   // Retain the actual selected ID when new/renamed/removed locations change order.
-  if (locationSelection.locations !== locations) {
+  if (hierarchyData.hasCurrentSeasonData && locationSelection.locations !== locations) {
     setLocationSelection({ locations, id: selectedLocation?.id ?? null });
     if (locationSelection.id !== selectedLocation?.id) setIsEditingGraphic(false);
   }

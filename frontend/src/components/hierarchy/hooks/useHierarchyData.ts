@@ -64,6 +64,7 @@ function seasonHierarchy(locations: Location[], fields: Field[], beds: Bed[], in
 export interface HierarchyDataState {
   loading: boolean;
   hasLoaded: boolean;
+  hasCurrentSeasonData: boolean;
   error: string;
   setError: Dispatch<SetStateAction<string>>;
   locations: Location[];
@@ -99,7 +100,8 @@ export function useHierarchyData(enabled = true, includeUnavailable = false): Hi
   const [loadedLocations, setLocations] = useState<Location[]>([]);
   const [loadedFields, setFields] = useState<Field[]>([]);
   const [loadedBeds, setBeds] = useState<Bed[]>([]);
-  const [loadedSeason, setLoadedSeason] = useState<number | null>();
+  // An unscoped query uses undefined as its season and can still fail before any data is available.
+  const [loadedSeason, setLoadedSeason] = useState<number | null | undefined | 'unloaded'>('unloaded');
   const [settledSeason, setSettledSeason] = useState<number | null>();
   const view = useMemo(() => seasonHierarchy(loadedLocations, loadedFields, loadedBeds, includeUnavailable),
     [loadedLocations, loadedFields, loadedBeds, includeUnavailable]);
@@ -201,6 +203,7 @@ export function useHierarchyData(enabled = true, includeUnavailable = false): Hi
   return {
     loading,
     hasLoaded,
+    hasCurrentSeasonData: showData,
     error,
     setError,
     locations: showData ? view.locations : EMPTY_LOCATIONS,

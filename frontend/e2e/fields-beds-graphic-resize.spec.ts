@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import type Konva from 'konva';
 import { activateCanvasTool, apiRequest, canvasInteractionPoint, expandCompactCanvasTools, loginWithDeterministicProject } from './utils';
 
 // In Edit graphic a selected parcel, bed or site gets resize handles. Dragging
@@ -22,17 +23,18 @@ async function openGraphicEditor(page: Page, locationId: number) {
 
 type Box = { x: number; y: number; width: number; height: number };
 
-/** A Konva shape's box on the page, or null while it is not drawn. */
-const shapeBox = (page: Page, testId: string) => page.evaluate(id => {
-  const stage = (window as unknown as { Konva?: { stages: Array<{ container(): HTMLElement; find(selector: string): Array<{
-    getAttr(name: string): unknown; getClientRect(): Box;
-  }> }> } }).Konva?.stages.find(item => item.container()?.isConnected);
-  const shape = stage?.find('Rect').find(item => item.getAttr('data-testid') === id);
-  if (!stage || !shape) return null;
-  const frame = stage.container().getBoundingClientRect();
-  const rect = shape.getClientRect();
-  return { x: frame.left + rect.x, y: frame.top + rect.y, width: rect.width, height: rect.height };
-}, testId);
+/** Use page coordinates for pointer input and stage coordinates for checking stored geometry. */
+const shapeBox = (page: Page, testId: string, coordinates: 'page' | 'stage' = 'page') =>
+  page.evaluate(({ id, space }) => {
+    const stage = (window as unknown as { Konva?: { stages: Konva.Stage[] } }).Konva?.stages
+      .find(item => item.container().isConnected);
+    const shape = stage?.find('Rect').find(item => item.getAttr('data-testid') === id);
+    if (!stage || !shape) return null;
+    if (space === 'stage') return shape.getClientRect({ relativeTo: stage });
+    const frame = stage.container().getBoundingClientRect();
+    const rect = shape.getClientRect();
+    return { x: frame.left + rect.x, y: frame.top + rect.y, width: rect.width, height: rect.height };
+  }, { id: testId, space: coordinates });
 
 /** The page position of a resize handle, and the screen pixels of one meter. */
 const handle = (page: Page, name: string) => page.evaluate(anchorName => {
@@ -101,7 +103,7 @@ test('keeps an automatically positioned neighbor in place during a checked resiz
   await page.getByRole('menuitem', { name: 'Abmessungen bearbeiten' }).click();
   const panel = page.getByTestId('graphical-area-dimensions');
   const width = panel.getByRole('textbox', { name: 'Breite (m)' });
-  const neighborBox = () => shapeBox(page, `field-rect-${neighbor.id}`);
+  const neighborBox = () => shapeBox(page, `field-rect-${neighbor.id}`, 'stage');
   const before = await neighborBox();
   expect(before).not.toBeNull();
   await width.fill('10,4');

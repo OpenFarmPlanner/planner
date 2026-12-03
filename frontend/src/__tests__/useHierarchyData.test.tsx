@@ -95,6 +95,7 @@ describe('useHierarchyData', () => {
     await waitFor(() => {
       expect(result.current.loading).toBe(false);
       expect(result.current.error).toBe('Fehler beim Laden der Daten');
+      expect(result.current.hasCurrentSeasonData).toBe(false);
     });
 
     locationListMock.mockResolvedValueOnce({ data: { results: [{ id: 1, name: 'N' }] } });
@@ -105,8 +106,14 @@ describe('useHierarchyData', () => {
 
     await waitFor(() => {
       expect(result.current.error).toBe('');
+      expect(result.current.hasCurrentSeasonData).toBe(true);
       expect(result.current.locations).toEqual([{ id: 1, name: 'N' }]);
     });
+    locationListMock.mockRejectedValueOnce(new Error('Refresh failed'));
+    await act(() => result.current.fetchData({ showLoading: false }));
+    expect(result.current.error).toBe('Fehler beim Laden der Daten');
+    expect(result.current.hasCurrentSeasonData).toBe(true);
+    expect(result.current.locations).toEqual([{ id: 1, name: 'N' }]);
   });
 
   it('keeps temporary field rows when persisted data is refreshed', async () => {
