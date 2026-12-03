@@ -134,16 +134,22 @@
     },
     "geometry": {
       "title": "Vérification du schéma",
-      "open": "Vérification du schéma ({{count}})",
       "focus": "Afficher {{name}} sur le schéma",
       "parcelOutside": "{{name}} dépasse la limite du site.",
       "bedOutside": "{{name}} dépasse la surface utilisable de {{parent}}.",
       "overlap": "{{first}} chevauche {{second}}.",
       "shortGap": "L’écart entre {{first}} et {{second}} est de {{actual}} cm. L’écart recommandé est de {{recommended}} cm.",
       "noPathSpace": "Les planches occupent toute la surface de {{name}}. Il ne reste pas de place pour les allées recommandées.",
-      "unknownLocation": "Renseignez les dimensions du site dans la liste pour vérifier sa limite.",
       "unknownParcels": "Une vérification précise de {{names}} est impossible, car les dimensions manquent ou les contours sont agrandis.",
-      "unknownBeds": "La surface occupée par {{names}} dans {{name}} ne peut pas être mesurée. Vérifiez les dimensions de la parcelle et des planches dans la liste."
+      "unknownBeds": "La surface occupée par {{names}} dans {{name}} ne peut pas être mesurée. Vérifiez les dimensions de la parcelle et des planches dans la liste.",
+      "problems_one": "{{count}} problème dans le schéma",
+      "problems_many": "{{count}} problèmes dans le schéma",
+      "problems_other": "{{count}} problèmes dans le schéma",
+      "warnings_one": "{{count}} avertissement sur le schéma",
+      "warnings_many": "{{count}} avertissements sur le schéma",
+      "warnings_other": "{{count}} avertissements sur le schéma",
+      "problem": "Problème",
+      "warning": "Avertissement"
     },
     "settings": "Paramètres du graphique",
     "spacing": {
@@ -171,7 +177,6 @@
     "viewModeDescription": "Naviguer, zoomer et consulter les détails. Les parcelles et les planches ne peuvent être déplacées ou modifiées qu'en mode édition.",
     "editModeDescription": "Déplacez les surfaces ou modifiez leurs dimensions.",
     "editModeBanner": "Modification des surfaces active",
-    "locationEditModeHelp": "Modifiez les surfaces ici. Suppr vérifie si la sélection peut être supprimée.",
     "editModeShortcut": "Raccourci : Alt+E",
     "locationEditModeAction": "Modifier les surfaces",
     "locationEditModeExit": "Terminer la modification des surfaces",
@@ -192,7 +197,6 @@
     "fitToView": "Tout afficher",
     "enterFullscreen": "Plein écran",
     "exitFullscreen": "Quitter le plein écran",
-    "zoomLevel": "Zoom : {{value}}×",
     "canvasTools": "Outils du plan",
     "moreTools": "Autres outils du plan",
     "toolActive": "Actif",
@@ -301,7 +305,6 @@
       "margin": "Marge au bord (m, facultative)",
       "tighterSpacing": "Les espacements sont inférieurs à ceux recommandés pour cette culture.",
       "suggestedRepresentation": "Suggestion : {{choice}}",
-      "addShort": "Plants",
       "spacing": "Espacement de plantation",
       "editAction": "Modifier la disposition de plantation",
       "editPlan": "Modifier le plan de culture",
@@ -371,6 +374,25 @@
       "alreadyUndone": "Cette modification a déjà été annulée.",
       "conflict": "La modification ne peut plus être annulée, car des changements ultérieurs en dépendent.",
       "failed": "La modification n’a pas pu être annulée."
+    },
+    "mode": {
+      "planning": "Planification",
+      "draftOpen": "Fermez d’abord le brouillon de plantation ouvert."
+    },
+    "workspaceTools": "Outils de modification",
+    "sidebar": {
+      "label": "Panneau latéral du schéma",
+      "collapse": "Réduire le panneau latéral",
+      "expand": "Développer le panneau latéral",
+      "expandSheet": "Agrandir le panneau",
+      "collapseSheet": "Réduire le panneau"
+    },
+    "saveStatus": {
+      "saved": "Toutes les modifications sont enregistrées",
+      "saving": "Enregistrement…",
+      "failed": "Modification non enregistrée",
+      "draft": "Brouillon non enregistré",
+      "confirmation": "Confirmation requise"
     }
   },
   "commands": {

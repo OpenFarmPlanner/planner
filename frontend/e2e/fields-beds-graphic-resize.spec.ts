@@ -280,7 +280,7 @@ test('in a rotated view an edge handle changes the dimension that runs along it'
 // Selecting an area shows its measurements in a toolbar above the canvas: the
 // area stays where it was and uncovered, the focus stays on the canvas and
 // nothing is written until Save (#1776).
-test('selecting an area opens the dimension toolbar above the canvas without moving or covering it', async ({ page, request }) => {
+test('selecting an area opens the dimension editor in the sidebar without moving or covering it', async ({ page, request }) => {
   const { location, field, bed } = await setup(page, request, 'graphic-resize-toolbar');
   await openGraphicEditor(page, location.id);
   let writes = 0;
@@ -293,14 +293,14 @@ test('selecting an area opens the dimension toolbar above the canvas without mov
   const length = toolbar.getByRole('textbox', { name: 'Länge (m)' });
   await expect(length).not.toBeFocused();
   await expect(toolbar.getByRole('button', { name: 'Speichern' })).toHaveCount(0);
-  // Outside the drawing area. The parcel sits at the top of the site, so it moves down only
-  // as far as needed to stay uncovered: at most by the toolbar's height.
+  // Outside the drawing area: the wide layout shows the editor in the sidebar beside the drawing (#1993),
+  // so the parcel neither moves nor gets covered.
+  await expect(page.getByTestId('graphical-sidebar').getByRole('region', { name: 'Abmessungen von „Griffparzelle“' })).toBeVisible();
   const bar = (await toolbar.boundingBox())!;
   const canvas = (await page.locator('.konvajs-content').first().boundingBox())!;
-  expect(bar.y + bar.height).toBeLessThanOrEqual(canvas.y + 1);
+  expect(bar.x).toBeGreaterThanOrEqual(canvas.x + canvas.width - 1);
   const selected = (await shapeBox(page, `field-rect-${field.id}`))!;
-  expect(selected.y).toBeGreaterThanOrEqual(canvas.y);
-  expect(selected.y - parcel.y).toBeLessThanOrEqual(bar.height + 1);
+  expect(Math.abs(selected.y - parcel.y)).toBeLessThan(1);
   await expect.poll(() => handle(page, 'middle-right')).not.toBeNull();
 
   // An incomplete decimal is retained with feedback and never sent to the server.
@@ -323,7 +323,7 @@ test('selecting an area opens the dimension toolbar above the canvas without mov
   const bedNow = (await shapeBox(page, `bed-rect-${bed.id}`))!;
   await page.mouse.click(bedNow.x + bedNow.width / 2, bedNow.y + bedNow.height / 2);
   await expect(page.getByRole('region', { name: 'Abmessungen von „Griffbeet“' })).toBeVisible();
-  await page.getByRole('button', { name: 'Flächen bearbeiten' }).click();
+  await page.getByRole('button', { name: 'Anbauplanung' }).click();
   await expect(page.getByRole('region', { name: 'Abmessungen von „Griffbeet“' })).toHaveCount(0);
   expect(writes).toBe(0);
 });

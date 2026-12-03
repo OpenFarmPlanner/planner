@@ -214,7 +214,8 @@ test('snaps and moves an individual stem with centimetre precision at the metric
     const canvas = stage.getContent().getBoundingClientRect();
     return stage.getIntersection({ x: x - canvas.x, y: y - canvas.y })?.getAttr('data-testid');
   }, probe)).toBe('individual-free-placement-surface');
-  await page.mouse.move(probe.x, probe.y);
+  // The pointer rests on the drawing after the Add plants dialog closes (#1993); approach the probe like a real hover.
+  await page.mouse.move(probe.x, probe.y, { steps: 4 });
   await expect.poll(() => distanceGuide(page)).toMatchObject({ snapped: true });
   await page.keyboard.down('Shift');
   await expect.poll(() => distanceGuide(page)).toMatchObject({ snapped: false });
@@ -1460,7 +1461,7 @@ test.describe('individual plants on a phone', () => {
     const browseHeaderHeight = await headerHeight();
     await editPositions.tap();
     await expect(panel).toHaveAccessibleName('Positionen bearbeiten');
-    await expect(graphicWorkspaceToolbar(page).getByRole('button', { name: 'Flächen bearbeiten', exact: true })).toHaveCount(0);
+    await expect(graphicWorkspaceToolbar(page).getByRole('button', { name: 'Flächen bearbeiten', exact: true })).toBeDisabled();
     await expect(addLocation).toHaveCount(0);
     await expect.poll(headerHeight).toEqual(browseHeaderHeight);
 
@@ -1801,23 +1802,25 @@ test('commits several selected stems together on arrow key release in Edit posit
   expect(moved.status(), await moved.text()).toBe(200);
   expect(writes).toBe(1);
   await expect(panel.getByRole('button', { name: 'Speichern', exact: true })).toHaveCount(0);
-  await expect(panel.getByRole('button', { name: 'Rückgängig' })).toBeEnabled();
+  // Saved history lives in the workspace toolbar (#1993).
+  const history = page.getByTestId('graphical-history-tools');
+  await expect(history.getByRole('button', { name: 'Rückgängig' })).toBeEnabled();
   const after = await Promise.all([first.id, second.id, third.id].map(coordinates));
   // One common delta for the selected stems; the third stays.
   expect(after[1].x - before[1].x).toBeCloseTo(after[0].x - before[0].x, 2);
   expect(after[1].y - before[1].y).toBeCloseTo(after[0].y - before[0].y, 2);
   expect(after[2]).toEqual(before[2]);
 
-  // The step is one history entry: Ctrl/⌘+Z restores both stems, Ctrl/⌘+Shift+Z and the panel redo it (#1780).
+  // The step is one history entry: Ctrl/⌘+Z restores both stems, Ctrl/⌘+Shift+Z and the toolbar redo it (#1780).
   await page.keyboard.press('ControlOrMeta+Z');
   await expect.poll(() => coordinates(first.id)).toEqual(before[0]);
   expect(await coordinates(second.id)).toEqual(before[1]);
-  await expect(panel.getByRole('button', { name: 'Wiederholen' })).toBeEnabled();
+  await expect(history.getByRole('button', { name: 'Wiederholen' })).toBeEnabled();
   await page.keyboard.press('ControlOrMeta+Shift+Z');
   await expect.poll(() => coordinates(first.id)).toEqual(after[0]);
-  await panel.getByRole('button', { name: 'Rückgängig' }).click();
+  await history.getByRole('button', { name: 'Rückgängig' }).click();
   await expect.poll(() => coordinates(second.id)).toEqual(before[1]);
-  await panel.getByRole('button', { name: 'Wiederholen' }).click();
+  await history.getByRole('button', { name: 'Wiederholen' }).click();
   await expect.poll(() => coordinates(second.id)).toEqual(after[1]);
 
   const stored = (await individualPlans(page, site.id)).find(item => item.id === plan.id)!;

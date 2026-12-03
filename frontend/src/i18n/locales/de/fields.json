@@ -129,16 +129,20 @@
     },
     "geometry": {
       "title": "Layoutprüfung",
-      "open": "Layoutprüfung ({{count}})",
       "focus": "{{name}} in der Grafik anzeigen",
       "parcelOutside": "{{name}} ragt über die Standortgrenze hinaus.",
       "bedOutside": "{{name}} ragt über die nutzbare Fläche von {{parent}} hinaus.",
       "overlap": "{{first}} überlappt {{second}}.",
       "shortGap": "Zwischen {{first}} und {{second}} liegen {{actual}} cm. Empfohlen sind {{recommended}} cm.",
       "noPathSpace": "Die Beete füllen {{name}} vollständig. Für die empfohlenen Wege fehlt Platz.",
-      "unknownLocation": "Trage die Standortmaße in der Liste ein, um die Grenze zu prüfen.",
       "unknownParcels": "Für {{names}} fehlen die Maße oder die Umrisse sind vergrößert. Eine genaue Parzellenprüfung ist daher nicht möglich.",
-      "unknownBeds": "In {{name}} lässt sich die Beetfläche für {{names}} nicht genau bestimmen. Prüfe die Parzellen- und Beetmaße in der Liste."
+      "unknownBeds": "In {{name}} lässt sich die Beetfläche für {{names}} nicht genau bestimmen. Prüfe die Parzellen- und Beetmaße in der Liste.",
+      "problems_one": "{{count}} Layoutproblem",
+      "problems_other": "{{count}} Layoutprobleme",
+      "warnings_one": "{{count}} Layoutwarnung",
+      "warnings_other": "{{count}} Layoutwarnungen",
+      "problem": "Problem",
+      "warning": "Warnung"
     },
     "settings": "Grafikeinstellungen",
     "spacing": {
@@ -166,7 +170,6 @@
     "viewModeDescription": "Navigieren, hinein- und herauszoomen und Details öffnen. Parzellen und Beete lassen sich nur im Bearbeitungsmodus verschieben oder bearbeiten.",
     "editModeDescription": "Verschiebe Flächen oder ändere ihre Abmessungen.",
     "editModeBanner": "Flächenbearbeitung aktiv",
-    "locationEditModeHelp": "Hier änderst du Flächen. Entf prüft das Entfernen der Auswahl.",
     "editModeShortcut": "Tastenkürzel: Alt+E",
     "locationEditModeAction": "Flächen bearbeiten",
     "locationEditModeExit": "Flächenbearbeitung beenden",
@@ -187,7 +190,6 @@
     "fitToView": "Alles einpassen",
     "enterFullscreen": "Vollbild öffnen",
     "exitFullscreen": "Vollbild schließen",
-    "zoomLevel": "Zoom: {{value}}×",
     "canvasTools": "Grafikwerkzeuge",
     "moreTools": "Weitere Grafikwerkzeuge",
     "toolActive": "Aktiv",
@@ -292,7 +294,6 @@
       "margin": "Randabstand (m, optional)",
       "tighterSpacing": "Die Abstände sind kleiner als für diese Kultur empfohlen.",
       "suggestedRepresentation": "Vorschlag: {{choice}}",
-      "addShort": "Pflanzen",
       "spacing": "Pflanzabstände",
       "editAction": "Pflanzmuster bearbeiten",
       "editPlan": "Anbauplan bearbeiten",
@@ -361,6 +362,25 @@
       "alreadyUndone": "Diese Änderung wurde bereits rückgängig gemacht.",
       "conflict": "Die Änderung lässt sich nicht mehr rückgängig machen, weil danach weiter geändert wurde.",
       "failed": "Die Änderung konnte nicht rückgängig gemacht werden."
+    },
+    "mode": {
+      "planning": "Anbauplanung",
+      "draftOpen": "Schließe zuerst den offenen Pflanzenentwurf."
+    },
+    "workspaceTools": "Bearbeitungswerkzeuge",
+    "sidebar": {
+      "label": "Seitenleiste der Grafik",
+      "collapse": "Seitenleiste einklappen",
+      "expand": "Seitenleiste ausklappen",
+      "expandSheet": "Bereich vergrößern",
+      "collapseSheet": "Bereich verkleinern"
+    },
+    "saveStatus": {
+      "saved": "Alle Änderungen gespeichert",
+      "saving": "Wird gespeichert …",
+      "failed": "Änderung nicht gespeichert",
+      "draft": "Nicht gespeicherter Entwurf",
+      "confirmation": "Bestätigung erforderlich"
     }
   },
   "commands": {

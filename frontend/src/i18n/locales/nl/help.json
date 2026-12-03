@@ -266,13 +266,13 @@
     },
     "graphical": {
       "title": "Hulp: Teeltoppervlakken - grafische weergave",
-      "intro": "Kies een locatie in de werkbalk boven de grafische weergave. Elke locatie behoudt haar zoomniveau en positie. Gebruik Oppervlakten bewerken om de indeling te wijzigen.",
+      "intro": "Kies een locatie in de werkbalk boven de grafische weergave. Elke locatie behoudt haar zoomniveau en positie. Plan planten in Teeltplanning en gebruik Oppervlakten bewerken om de indeling te wijzigen.",
       "sections": [
         {
           "title": "Zo gebruik je het",
           "points": [
-            "Klik op een bed of perceel om details te tonen.",
-            "Gebruik Oppervlakten bewerken om bedden en percelen te verplaatsen.",
+            "Klik op een bed, perceel of beplanting om details en taken in de zijbalk te tonen.",
+            "Ga naar Oppervlakten bewerken om percelen en bedden toe te voegen, te verplaatsen of van maat te veranderen. Delete controleert of de selectie kan worden verwijderd.",
             "Sleep in de lege ruimte om de weergave te verschuiven.",
             "Zoom met het muiswiel of een knijpbeweging.",
             "Voeg objecten toe of verwijder ze met Shift-klik of Ctrl/⌘-klik. Houd op een aanraakscherm een object ingedrukt, kies ‘Meerdere selecteren’ en tik op andere objecten.",
@@ -295,7 +295,9 @@
         "zoomOut": "Uitzoomen",
         "fit": "Hele weergave inpassen",
         "fullscreen": "Volledig scherm tonen",
-        "editToggle": "Oppervlakten bewerken en verslepen",
+        "editToggle": "Modus Oppervlakten bewerken: oppervlakten toevoegen, verplaatsen en wijzigen",
+        "saveStatus": "Opslagstatus: opgeslagen, bezig met opslaan, niet opgeslagen, concept open of bevestiging vereist",
+        "layoutWarnings": "Indelingswaarschuwing (pad te smal) of indelingsprobleem (overlap, buiten de grens). Opent de betrokken oppervlakten.",
         "freeSite": "Lichtblauw toont vrije oppervlakte buiten percelen.",
         "freeParcel": "Lichtgroen toont vrije oppervlakte binnen percelen en buiten bedden.",
         "individualPlant": "De stip geeft de stampositie aan. De doorschijnende cirkel toont de geschatte kroon."

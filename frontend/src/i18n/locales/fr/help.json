@@ -266,13 +266,13 @@
     },
     "graphical": {
       "title": "Aide : Surfaces de culture - vue graphique",
-      "intro": "Choisissez un site dans la barre d’outils au-dessus du graphique. Chaque site conserve son zoom et son déplacement. Utilisez Modifier les surfaces pour changer sa disposition.",
+      "intro": "Choisissez un site dans la barre d’outils au-dessus du graphique. Chaque site conserve son zoom et son déplacement. Planifiez les plantes dans Planification et utilisez Modifier les surfaces pour changer sa disposition.",
       "sections": [
         {
           "title": "Utilisation",
           "points": [
-            "Cliquez sur une planche ou une parcelle pour afficher ses détails.",
-            "Utilisez Modifier les surfaces pour déplacer les planches et les parcelles.",
+            "Cliquez sur une planche, une parcelle ou une plantation pour afficher ses détails et ses tâches dans le panneau latéral.",
+            "Passez à Modifier les surfaces pour ajouter, déplacer ou redimensionner les parcelles et les planches. Suppr vérifie si la sélection peut être supprimée.",
             "Faites glisser une zone vide pour déplacer la vue.",
             "Zoomez avec la molette de la souris ou en pinçant.",
             "Maj-clic ou Ctrl/⌘-clic ajoute ou retire un objet. Sur écran tactile, appuyez longuement sur un objet, choisissez « Sélection multiple », puis touchez les autres objets.",
@@ -295,7 +295,9 @@
         "zoomOut": "Dézoomer",
         "fit": "Ajuster à la vue complète",
         "fullscreen": "Afficher en plein écran",
-        "editToggle": "Modifier les surfaces et les déplacer par glisser-déposer",
+        "editToggle": "Mode Modifier les surfaces : ajouter, déplacer et modifier les surfaces",
+        "saveStatus": "État de l’enregistrement : enregistré, enregistrement en cours, non enregistré, brouillon ouvert ou confirmation requise",
+        "layoutWarnings": "Avertissement (allée trop étroite) ou problème (chevauchement, hors de la limite) dans le schéma. Ouvre les surfaces concernées.",
         "freeSite": "Le bleu clair indique la surface libre hors des parcelles.",
         "freeParcel": "Le vert clair indique la surface libre dans les parcelles, hors des planches.",
         "individualPlant": "Le point indique la position du tronc. Le cercle translucide représente le houppier estimé."

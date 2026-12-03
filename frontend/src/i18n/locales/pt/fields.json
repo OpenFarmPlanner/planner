@@ -134,16 +134,22 @@
     },
     "geometry": {
       "title": "Verificação do esquema",
-      "open": "Verificação do esquema ({{count}})",
       "focus": "Mostrar {{name}} no gráfico",
       "parcelOutside": "{{name}} ultrapassa o limite da exploração.",
       "bedOutside": "{{name}} ultrapassa a área útil de {{parent}}.",
       "overlap": "{{first}} sobrepõe-se a {{second}}.",
       "shortGap": "O espaço entre {{first}} e {{second}} é de {{actual}} cm. O espaçamento recomendado é de {{recommended}} cm.",
       "noPathSpace": "Os canteiros ocupam toda a área de {{name}}. Não há espaço para os caminhos recomendados.",
-      "unknownLocation": "Indica as dimensões da exploração na lista para verificar o limite.",
       "unknownParcels": "Não é possível verificar {{names}} com precisão porque faltam as dimensões ou os contornos estão ampliados.",
-      "unknownBeds": "Não é possível medir a área ocupada por {{names}} em {{name}}. Confirma as dimensões da parcela e dos canteiros na lista."
+      "unknownBeds": "Não é possível medir a área ocupada por {{names}} em {{name}}. Confirma as dimensões da parcela e dos canteiros na lista.",
+      "problems_one": "{{count}} problema no esquema",
+      "problems_many": "{{count}} problemas no esquema",
+      "problems_other": "{{count}} problemas no esquema",
+      "warnings_one": "{{count}} aviso no esquema",
+      "warnings_many": "{{count}} avisos no esquema",
+      "warnings_other": "{{count}} avisos no esquema",
+      "problem": "Problema",
+      "warning": "Aviso"
     },
     "settings": "Definições do gráfico",
     "spacing": {
@@ -171,7 +177,6 @@
     "viewModeDescription": "Navegar, ampliar e consultar detalhes. As parcelas e os canteiros apenas podem ser movidos ou editados no modo de edição.",
     "editModeDescription": "Move áreas ou altera as suas dimensões.",
     "editModeBanner": "Edição de áreas ativa",
-    "locationEditModeHelp": "Edita aqui as áreas de cultivo. Delete verifica se a seleção pode ser removida.",
     "editModeShortcut": "Atalho: Alt+E",
     "locationEditModeAction": "Editar áreas",
     "locationEditModeExit": "Terminar a edição das áreas",
@@ -192,7 +197,6 @@
     "fitToView": "Enquadrar tudo",
     "enterFullscreen": "Entrar em ecrã inteiro",
     "exitFullscreen": "Sair do ecrã inteiro",
-    "zoomLevel": "Ampliação: {{value}}×",
     "canvasTools": "Ferramentas do esquema",
     "moreTools": "Mais ferramentas do esquema",
     "toolActive": "Ativa",
@@ -301,7 +305,6 @@
       "margin": "Margem da borda (m, opcional)",
       "tighterSpacing": "O espaçamento é menor do que o recomendado para esta cultura.",
       "suggestedRepresentation": "Sugestão: {{choice}}",
-      "addShort": "Plantas",
       "spacing": "Espaçamentos de plantação",
       "editAction": "Editar a disposição da plantação",
       "editPlan": "Editar o plano de cultivo",
@@ -371,6 +374,25 @@
       "alreadyUndone": "Esta alteração já foi anulada.",
       "conflict": "A alteração já não pode ser anulada, porque há alterações posteriores que dependem dela.",
       "failed": "Não foi possível anular a alteração."
+    },
+    "mode": {
+      "planning": "Planeamento",
+      "draftOpen": "Fecha primeiro o rascunho de plantas aberto."
+    },
+    "workspaceTools": "Ferramentas de edição",
+    "sidebar": {
+      "label": "Painel lateral do gráfico",
+      "collapse": "Recolher painel lateral",
+      "expand": "Expandir painel lateral",
+      "expandSheet": "Ampliar painel",
+      "collapseSheet": "Reduzir painel"
+    },
+    "saveStatus": {
+      "saved": "Todas as alterações guardadas",
+      "saving": "A guardar…",
+      "failed": "Alteração não guardada",
+      "draft": "Rascunho não guardado",
+      "confirmation": "Confirmação necessária"
     }
   },
   "commands": {

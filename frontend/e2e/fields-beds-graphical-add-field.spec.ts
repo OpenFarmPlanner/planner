@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { apiRequest, loginWithDeterministicProject, tabSaveHierarchyRow } from './utils';
+import { apiRequest, graphicZoom, loginWithDeterministicProject, tabSaveHierarchyRow } from './utils';
 import type Konva from 'konva';
 
 // #903: a field added in the list view had no saved position and was placed in
@@ -9,7 +9,7 @@ test('adding a field in the list view keeps the graphical view zoomed to the fie
   await loginWithDeterministicProject(page, request, 'fields-graphical-add-field', { demoProject: true, loginAsAdmin: true });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/app/fields-beds');
-  const zoomLabel = page.getByRole('region', { name: 'Standort: Acker am Bach', exact: true }).getByText(/^Zoom: /);
+  const card = page.getByRole('region', { name: 'Standort: Acker am Bach', exact: true });
   // Read the automatic fit once the selected location's saved layout has arrived.
   const showGraphicalView = async (): Promise<void> => {
     const layouts = page.waitForResponse((response) => /\/locations\/\d+\/layouts\/$/.test(new URL(response.url()).pathname));
@@ -17,9 +17,9 @@ test('adding a field in the list view keeps the graphical view zoomed to the fie
     await layouts;
     await page.waitForLoadState('networkidle');
     await expect(page.getByRole('button', { name: 'Grafik', exact: true })).toBeEnabled();
-    await expect(zoomLabel).toBeVisible();
+    await expect(card).toBeVisible();
   };
-  const zoomOf = async (): Promise<number> => Number.parseFloat((await zoomLabel.innerText()).replace('Zoom: ', ''));
+  const zoomOf = (): Promise<number> => graphicZoom(page);
 
   await showGraphicalView();
   const zoomBefore = await zoomOf();

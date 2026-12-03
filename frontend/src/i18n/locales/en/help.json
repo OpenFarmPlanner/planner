@@ -266,13 +266,13 @@
     },
     "graphical": {
       "title": "Help: Growing areas - graphical view",
-      "intro": "Choose a location in the toolbar above Graphic. Each location keeps its zoom and pan. Use Edit areas to change its layout.",
+      "intro": "Choose a location in the toolbar above Graphic. Each location keeps its zoom and pan. Plan plants in Planning, and use Edit areas to change its layout.",
       "sections": [
         {
           "title": "How to use it",
           "points": [
-            "Click a bed or field to show details.",
-            "Use Edit areas to move beds and parcels.",
+            "Click a bed, field or planting to show its details and tasks in the sidebar.",
+            "Switch to Edit areas to add, move or resize parcels and beds. Delete checks removal of the selection.",
             "Drag empty space to pan the view.",
             "Zoom with the mouse wheel or a pinch gesture.",
             "Shift-click or Ctrl/⌘-click to add or remove objects. On touchscreens, long-press an object, choose “Select multiple”, then tap other objects.",
@@ -295,7 +295,9 @@
         "zoomOut": "Zoom out",
         "fit": "Fit whole view",
         "fullscreen": "Show fullscreen",
-        "editToggle": "Edit areas and move them with drag and drop",
+        "editToggle": "Edit areas mode: add, move and change areas",
+        "saveStatus": "Save status: saved, saving, not saved, draft open or confirmation required",
+        "layoutWarnings": "Layout warning (path gap too small) or layout problem (overlap, outside the boundary). Opens the affected areas.",
         "freeSite": "Light blue shows free area outside parcels.",
         "freeParcel": "Light green shows free area inside parcels and outside beds.",
         "individualPlant": "The dot marks the stem position. The translucent circle shows the estimated canopy."

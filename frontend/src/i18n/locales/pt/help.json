@@ -266,13 +266,13 @@
     },
     "graphical": {
       "title": "Ajuda: áreas de cultivo – vista gráfica",
-      "intro": "Seleciona uma exploração na barra de ferramentas acima do gráfico. Cada exploração conserva o zoom e o deslocamento. Usa Editar áreas para mudar a disposição.",
+      "intro": "Seleciona uma exploração na barra de ferramentas acima do gráfico. Cada exploração conserva o zoom e o deslocamento. Planeia as plantas em Planeamento e usa Editar áreas para mudar a disposição.",
       "sections": [
         {
           "title": "Como utilizar",
           "points": [
-            "Clique num canteiro ou parcela para mostrar os detalhes.",
-            "Usa Editar áreas para mover canteiros e parcelas.",
+            "Clica num canteiro, parcela ou plantação para mostrar os detalhes e as tarefas no painel lateral.",
+            "Muda para Editar áreas para adicionar, mover ou redimensionar parcelas e canteiros. Delete verifica se a seleção pode ser removida.",
             "Arraste uma zona vazia para deslocar a vista.",
             "Amplie com a roda do rato ou um gesto de pinça.",
             "Use Shift-clique ou Ctrl/⌘-clique para adicionar ou remover objetos. Num ecrã tátil, prima um objeto sem soltar, escolha «Selecionar vários» e toque nos outros objetos.",
@@ -295,7 +295,9 @@
         "zoomOut": "Reduzir",
         "fit": "Enquadrar toda a vista",
         "fullscreen": "Mostrar em ecrã inteiro",
-        "editToggle": "Editar áreas e movê-las ao arrastar",
+        "editToggle": "Modo Editar áreas: adicionar, mover e alterar áreas",
+        "saveStatus": "Estado de gravação: guardado, a guardar, não guardado, rascunho aberto ou confirmação necessária",
+        "layoutWarnings": "Aviso (caminho demasiado estreito) ou problema (sobreposição, fora do limite) no esquema. Abre as áreas afetadas.",
         "freeSite": "O azul-claro indica a área livre fora das parcelas.",
         "freeParcel": "O verde-claro indica a área livre dentro das parcelas e fora dos canteiros.",
         "individualPlant": "O ponto indica a posição do tronco. O círculo translúcido mostra a copa estimada."
