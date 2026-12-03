@@ -6,14 +6,15 @@ import { plantingPlanDependencyPath } from '../../../planting-plans/plantingPlan
 import { formatSeasonDate } from '../../../seasons/formatSeasonDate';
 import { formatLocalizedNumber } from '../../../utils/numberLocalization';
 
-export function AffectedPlanList({ plans, linked, locale, removal = false, onFollow }: {
+export function AffectedPlanList({ plans, linked, locale, removal = false, deleting = false, onFollow }: {
   plans: GeometryChangePreview['affected_plans'];
   linked?: boolean;
   locale: string;
   removal?: boolean;
+  deleting?: boolean;
   onFollow?: () => void;
 }) {
-  const { t } = useTranslation('hierarchy');
+  const { t } = useTranslation(['hierarchy', 'plantingPlans', 'fields', 'harvests']);
   const visible = plans.results.slice(0, 5);
   const remaining = (removal ? plans.results.length : plans.count) - visible.length;
   if (!visible.length) return null;
@@ -27,6 +28,22 @@ export function AffectedPlanList({ plans, linked, locale, removal = false, onFol
           <Link component={RouterLink} to={plantingPlanDependencyPath(plan.id, removal ? plan.season?.id : undefined)}
             target="_blank" rel="noopener noreferrer" onClick={onFollow} onAuxClick={onFollow}>{label}</Link>
         ) : label}
+        {plan.requires_move && !deleting && ` · ${t('removal.moveFirst')}`}
+        {deleting && Boolean(plan.facts?.length) && <Box component="ul" sx={{ pl: 2 }}>
+          {plan.facts?.map((fact, index) => {
+            const when = fact.date ? formatSeasonDate(fact.date, locale) : '';
+            const names = {
+              loss: 'plantingPlans:cropLosses.historyType', attachment: 'fields:individualPlants.reassignment.attachment',
+              propagation: 'plantingPlans:actualDates.activities.propagation', sowing: 'plantingPlans:actualDates.activities.sowing',
+              transplanting: 'plantingPlans:actualDates.activities.transplanting',
+              harvest_start: 'plantingPlans:actualDates.activities.harvestStart', harvest_end: 'plantingPlans:actualDates.activities.harvestEnd',
+            };
+            const text = fact.kind === 'harvest' ? t('fields:graphical.cropLayout.corrections.harvest', {
+              date: when, quantity: `${formatLocalizedNumber(Number(fact.quantity), locale)} ${t(`harvests:units.${fact.unit}`)}`,
+            }) : [t(names[fact.kind]), when, fact.name].filter(Boolean).join(' · ');
+            return <li key={index}>{text}{fact.id ? ` (#${fact.id})` : ''}</li>;
+          })}
+        </Box>}
       </Typography>
     );
   };

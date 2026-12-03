@@ -19,7 +19,17 @@ from farm.common.serializer_fields import (
     AuditUserSerializer,
     _resolve_active_project_from_serializer,
 )
-from farm.models import Bed, Crop, Field, Location, PlantingPlan, Project, Season, Task
+from farm.models import (
+    Bed,
+    Crop,
+    Field,
+    GrowingAreaGeometryVersion,
+    Location,
+    PlantingPlan,
+    Project,
+    Season,
+    Task,
+)
 from farm.planning.individual_planting import (
     MAX_INDIVIDUAL_POSITIONS,
     IndividualPlantParentField,
@@ -51,10 +61,9 @@ from farm.services.crop_rotation import RotationResult, RotationService
 from farm.services.demo_project import find_demo_crop_species, is_demo_project_description
 from farm.services.germination_check import check_germination
 from farm.services.growing_area_geometry import (
-    STATUS_ACTIVE,
     AvailabilityIndex,
+    attribution_geometry,
     geometry_view_date,
-    resolve_geometry,
 )
 from farm.services.harvests import HarvestTotals, plan_harvest_totals
 from farm.services.plant_count import (
@@ -1152,10 +1161,12 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
             return
         day = attrs.get('planting_date', getattr(current, 'planting_date', None))
         if day is None:
-            season = self._resolve_target_season(attrs)
-            day = season.start_date if season is not None else None
-        if day is None:
-            return
+            season = (
+                attrs.get('season', current.season)
+                if current
+                else self._resolve_target_season(attrs)
+            )
+            day = season.start_date if season is not None else geometry_view_date(None)
         kind, value = area
         index = AvailabilityIndex(value.project, **{f'{kind}s': [value.pk]})
         if not index.available(kind, value.pk, day):
@@ -1304,6 +1315,7 @@ class PlantingPlanDetailSerializer(PlantingPlanSerializer):
     location_name = serializers.SerializerMethodField()
     crop_available = serializers.SerializerMethodField()
     bed_area_sqm = serializers.SerializerMethodField()
+    historical_area = serializers.SerializerMethodField()
     bed_dimensions = serializers.SerializerMethodField(
         help_text='Recorded bed sides in metres at the plan date or season view date.',
     )
@@ -1338,25 +1350,64 @@ class PlantingPlanDetailSerializer(PlantingPlanSerializer):
             return None
         return area_estimate_plant_count(obj, self._general_crop_index(obj)).count
 
+    def _historical_parents(self, obj: PlantingPlan) -> tuple[Field | None, Location | None]:
+        cache = self.context.setdefault('historical_area_parents', {})
+        if obj.pk not in cache:
+            _, version = self._attribution(obj)
+            parcel = obj.parcel or (version.parent_field if version and obj.bed_id else None)
+            if parcel and obj.bed_id:
+                day = obj.planting_date or geometry_view_date(
+                    self.context.get('harvest_season') or obj.season
+                )
+                _, version = attribution_geometry(parcel, day, day)
+            location = obj.site or (version.parent_location if version else None)
+            cache[obj.pk] = (parcel, location)
+        return cache[obj.pk]
+
     def get_field_name(self, obj: PlantingPlan) -> str | None:
-        parcel = obj.growing_area_parcel
+        parcel = (
+            self._historical_parents(obj)[0]
+            if self.get_historical_area(obj)
+            else obj.growing_area_parcel
+        )
         return parcel.name if parcel else None
 
     def get_location_name(self, obj: PlantingPlan) -> str | None:
-        location = obj.growing_area_location
+        location = (
+            self._historical_parents(obj)[1]
+            if self.get_historical_area(obj)
+            else obj.growing_area_location
+        )
         return location.name if location else None
 
+    def _attribution(self, obj: PlantingPlan) -> tuple[bool, GrowingAreaGeometryVersion | None]:
+        area = obj.bed or obj.parcel or obj.site
+        if area is None:
+            return False, None
+        cache = self.context.setdefault('area_attribution', {})
+        if obj.pk not in cache:
+            view_day = geometry_view_date(self.context.get('harvest_season') or obj.season)
+            cache[obj.pk] = attribution_geometry(area, obj.planting_date or view_day, view_day)
+        return cache[obj.pk]
+
+    def get_historical_area(self, obj: PlantingPlan) -> bool:
+        return self._attribution(obj)[0]
+
     def get_bed_area_sqm(self, obj: PlantingPlan) -> float | None:
-        return float(obj.bed.area_sqm) if obj.bed and obj.bed.area_sqm is not None else None
+        if not obj.bed_id:
+            return None
+        version = self._attribution(obj)[1]
+        return (
+            float(version.confirmed_area_sqm)
+            if version and version.confirmed_area_sqm is not None
+            else None
+        )
 
     def get_bed_dimensions(self, obj: PlantingPlan) -> dict[str, float | None] | None:
         if obj.bed_id is None or obj.is_individual:
             return None
-        day = obj.planting_date or geometry_view_date(obj.season)
-        recorded = resolve_geometry(obj.project, day, loaded=[obj.bed]).get('bed', obj.bed_id)
-        if recorded is None or recorded.status != STATUS_ACTIVE or not recorded.assignable:
-            return None
-        return {'length_m': recorded.length_m, 'width_m': recorded.width_m}
+        version = self._attribution(obj)[1]
+        return {'length_m': version.length_m, 'width_m': version.width_m} if version else None
 
     def get_observed_first_harvest_date(self, obj: PlantingPlan) -> date | None:
         if self.context.get('harvest_season') is None:
@@ -1518,8 +1569,8 @@ class TaskSerializer(serializers.ModelSerializer):
                         name: 'Generated task relations are managed by the plan.',
                     })
         self._validate_task_relations(attrs, project)
-        self._validate_task_field(attrs)
         self._validate_due_date_override(attrs)
+        self._validate_task_field(attrs)
         return attrs
 
     def _validate_task_relations(self, attrs: dict[str, Any], project: Any) -> None:
@@ -1573,11 +1624,28 @@ class TaskSerializer(serializers.ModelSerializer):
         return schedule is not None and recurring_plan_visible_in_season(plan, season, schedule)
 
     def _validate_task_field(self, attrs: dict[str, Any]) -> None:
-        if self.instance is not None and 'field' not in attrs and 'planting_plan' not in attrs:
+        current = self.instance
+        field = attrs.get('field', getattr(current, 'field', None))
+        if field is None:
             return
-        plan = attrs.get('planting_plan', getattr(self.instance, 'planting_plan', None))
-        field = attrs.get('field', getattr(self.instance, 'field', None))
-        if plan is not None and field is not None:
+        field_changed = current is None or current.field_id != field.pk
+        rescheduled = current and any(
+            key in attrs and attrs[key] != getattr(current, key) for key in ('season', 'due_date')
+        )
+        reopened = current and current.status != 'pending' and attrs.get('status') == 'pending'
+        if field_changed or rescheduled or reopened:
+            season = attrs.get('season', getattr(current, 'season', None))
+            day = attrs.get('due_date', getattr(current, 'due_date', None)) or geometry_view_date(
+                season
+            )
+            if not AvailabilityIndex(field.project, fields=[field.pk]).available(
+                'field', field.pk, day
+            ):
+                raise serializers.ValidationError(
+                    {'field': 'This growing area is unavailable on the task date.'}
+                )
+        plan = attrs.get('planting_plan', getattr(current, 'planting_plan', None))
+        if plan is not None and (field_changed or current.planting_plan_id != plan.pk):
             parcel = plan.growing_area_parcel
             if parcel is None or field.pk != parcel.pk:
                 raise serializers.ValidationError({'field': 'Must match the planting plan field.'})

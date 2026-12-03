@@ -17,7 +17,7 @@ import { TaskCardMouseSensor, TaskCardTouchSensor } from './taskDragSensors';
 import { useTaskDragHint } from './useTaskDragHint';
 import { formatCropDisplayName } from '../../crops/cropDisplay';
 import {
-  BOARD_STATUSES, EMPTY_TASK_FILTERS, isBoardStatus, taskDateBounds, taskMatchesFilters,
+  BOARD_STATUSES, EMPTY_TASK_FILTERS, isBoardStatus, recordedTaskField, taskDateBounds, taskMatchesFilters,
   taskMetrics, type BoardStatus, type TaskFilters, type TaskPeriod,
 } from './taskBoard';
 
@@ -85,7 +85,8 @@ export default function TaskBoard({
   const personById = useMemo(() => new Map(members.map((member) => [member.user,
     member.user_display_name || member.user_email])), [members]);
   const fieldForTask = (task: Task) => {
-    if (task.planting_plan == null) return task.field ?? undefined;
+    const recorded = recordedTaskField(task);
+    if (recorded !== undefined || task.planting_plan == null) return recorded ?? task.field ?? undefined;
     const plan = planById.get(task.planting_plan);
     return plan?.parcel ?? (plan?.bed == null ? undefined : bedById.get(plan.bed)?.field);
   };

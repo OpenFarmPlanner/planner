@@ -35,15 +35,25 @@ from farm.models import (
     EntityRevision,
     Field,
     Project,
+    ProjectMembership,
     Season,
 )
 from farm.models import (
     GrowingAreaGeometryVersion as Version,
 )
+from farm.services.area_removal_entries import (
+    RemovalEntries,
+    apply_entries,
+    digest,
+    harvest_guard,
+    removal_entries,
+    restore_entries,
+)
 from farm.services.bed_layouts import preserve_relocated_bed_layouts
 from farm.services.crop_inheritance import lock_crop_project
 from farm.services.geometry_changes import (
     ACTION_RETIREMENT,
+    MAX_LISTED_PLANS,
     MAX_SUGGESTED_SEASONS,
     GeometryChangeConflict,
     GeometryChangeRequest,
@@ -61,7 +71,12 @@ from farm.services.geometry_changes import (
     restore_superseded_setup,
     suggest_change_season,
 )
-from farm.services.growing_area_geometry import AREA_MODELS, AreaKind
+from farm.services.growing_area_geometry import (
+    AREA_MODELS,
+    AreaKind,
+    AvailabilityIndex,
+    project_season,
+)
 
 MAX_TARGETS = 50
 TOKEN_SALT = 'farm.area-removal'
@@ -87,9 +102,16 @@ class RemovalItem:
     descendants: dict[str, int] = field(default_factory=dict)
     conflicts: list[dict[str, Any]] = field(default_factory=list)
     fingerprint: str = ''
+    entries: RemovalEntries = field(default_factory=RemovalEntries)
+    task_offset: int = 0
 
-    def as_dict(self, plan_offset: int = 0) -> dict[str, Any]:
+    def as_dict(self, plan_offset: int, seen_tasks: set[int]) -> dict[str, Any]:
         """Serialize the target for the API."""
+        legacy = self.retirement and not self.retirement.request.resolve_removal_entries
+        plans = affected_plan_summary(
+            self.retirement.plans if legacy else self.entries.plans,
+            offset=plan_offset, disambiguate=True,
+        )
         return {
             'id': self.area.pk,
             'name': self.area.name,
@@ -99,10 +121,8 @@ class RemovalItem:
             'suggested_season': _season_summary(
                 self.retirement.suggested_season if self.retirement else None,
             ),
-            'affected_plans': affected_plan_summary(
-                self.retirement.plans if self.retirement else [],
-                offset=plan_offset, disambiguate=True,
-            ),
+            'affected_plans': plans if legacy else self.entries.describe_plans(plans),
+            'entries': self.entries.consequences(self.task_offset, MAX_LISTED_PLANS, seen_tasks),
             'conflicts': self.conflicts,
         }
 
@@ -144,7 +164,7 @@ def _tagged(conflicts: list[dict[str, Any]], area: Model) -> list[dict[str, Any]
 
 def _item(
     project: Project, kind: AreaKind, area: Model, season: Season | None, *, lock: bool,
-    suggest: bool, task_offset: int = 0,
+    suggest: bool, resolution: str | None, task_offset: int = 0,
 ) -> RemovalItem:
     if not area_removal_preserves_records(project, kind, area.pk, season=season):
         fields, beds = _subtree(project, kind, area.pk)
@@ -161,15 +181,27 @@ def _item(
     request = GeometryChangeRequest(
         kind=kind, area_id=area.pk, action=ACTION_RETIREMENT, season=season,
         facts=proposed_base(project, kind, area.pk, None, season),
-        task_dependency_offset=task_offset,
+        resolve_removal_entries=resolution is not None, task_dependency_offset=task_offset,
     )
     preview = _build_preview(project, request, lock=lock)
+    entries = removal_entries(project, kind, area.pk, season, lock=lock)
     if suggest:
         suggest_change_season(project, preview)
+    conflicts = list(preview.conflicts)
+    if resolution == 'delete' and entries.protected_delete:
+        conflicts.append({'code': 'area_removal_protected_entries'})
+    if resolution == 'keep' and entries.positioned:
+        conflicts.append({'code': 'area_removal_move_entries', 'count': len(entries.positioned)})
     return RemovalItem(
-        kind=kind, area=area, outcome=OUTCOME_RETIRE, retirement=preview,
+        kind=kind,
+        area=area,
+        outcome=OUTCOME_RETIRE,
+        retirement=preview,
+        entries=entries,
+        task_offset=task_offset,
         descendants={'total': preview.descendant_count},
-        conflicts=_tagged(preview.conflicts, area), fingerprint=preview.fingerprint,
+        conflicts=_tagged(conflicts, area),
+        fingerprint=digest([preview.fingerprint, entries.fingerprint()]),
     )
 
 
@@ -190,13 +222,20 @@ def _load_targets(project: Project, kind: str, ids: list[int], *, lock: bool) ->
 
 
 def _build(
-    project: Project, kind: AreaKind, ids: list[int], season: Season | None, *, lock: bool,
-    suggest: bool = False, dependency_page: DependencyPage | None = None,
+    project: Project,
+    kind: AreaKind,
+    ids: list[int],
+    season: Season | None,
+    *,
+    lock: bool,
+    resolution: str | None = None,
+    suggest: bool = False,
+    dependency_page: DependencyPage | None = None,
 ) -> tuple[list[RemovalItem], list[dict[str, Any]]]:
     areas = _load_targets(project, kind, ids, lock=lock)
     items = [
         _item(
-            project, kind, area, season, lock=lock, suggest=suggest,
+            project, kind, area, season, lock=lock, suggest=suggest, resolution=resolution,
             task_offset=_dependency_offset(dependency_page, area.pk, 'tasks'),
         )
         for area in areas
@@ -207,6 +246,18 @@ def _build(
     ):
         # The project keeps at least one location; one would be recreated anyway.
         conflicts.append({'code': 'area_last_location'})
+    if kind == 'location' and resolution and season and not any(
+        c['code'] == 'area_last_location' for c in conflicts
+    ):
+        others = list(AREA_MODELS['location'].objects.filter(project=project).exclude(pk__in=ids)
+                      .values_list('pk', flat=True))
+        availability = AvailabilityIndex(project, locations=others)
+        boundaries = Version.objects.applicable().filter(
+            project=project, location_id__in=others, effective_from__gte=season.start_date,
+        ).values_list('effective_from', flat=True)
+        if any(not any(availability.available('location', pk, day) for pk in others)
+               for day in {season.start_date, *boundaries}):
+            conflicts.append({'code': 'area_last_location'})
     return items, conflicts
 
 
@@ -229,22 +280,33 @@ def _token_payload(
 
 def preview_area_removal(
     project: Project, kind: AreaKind, ids: list[int], season: Season | None, *, user_id: int,
-    dependency_page: DependencyPage | None = None,
+    dependency_page: DependencyPage | None = None, resolution: str | None = None,
 ) -> dict[str, Any]:
     """Dry run: what removing the areas would do, and a token to confirm exactly that."""
     items, conflicts = _build(
-        project, kind, ids, season, lock=False, suggest=True, dependency_page=dependency_page,
+        project,
+        kind,
+        ids,
+        season,
+        lock=False,
+        suggest=True,
+        dependency_page=dependency_page,
+        resolution=resolution,
     )
-    suggested = _common_suggestion(project, kind, ids, items, conflicts)
+    suggested = _common_suggestion(project, kind, ids, items, conflicts, resolution)
+    payload = {**_token_payload(project, kind, items, season, user_id), 'resolution': resolution}
     token = signing.dumps(
-        _token_payload(project, kind, items, season, user_id), salt=TOKEN_SALT, compress=True,
+        payload, salt=TOKEN_SALT, compress=True,
     ) if not conflicts else None
+    seen_tasks: set[int] = set()
     return {
         'kind': kind,
         'season': season.pk if season else None,
         'season_label': season.label if season else '',
-        'targets': [item.as_dict(_dependency_offset(dependency_page, item.area.pk, 'plans'))
-                    for item in items],
+        'targets': [
+            item.as_dict(_dependency_offset(dependency_page, item.area.pk, 'plans'), seen_tasks)
+            for item in items
+        ],
         'conflicts': conflicts,
         'can_confirm': not conflicts,
         'suggested_season': _season_summary(suggested),
@@ -254,7 +316,7 @@ def preview_area_removal(
 
 def _common_suggestion(
     project: Project, kind: AreaKind, ids: list[int], items: list[RemovalItem],
-    conflicts: list[dict[str, Any]],
+    conflicts: list[dict[str, Any]], resolution: str | None,
 ) -> Season | None:
     """The first later season from which the whole set can be removed, if any."""
     blocked = [item for item in items if item.conflicts]
@@ -270,7 +332,9 @@ def _common_suggestion(
         project=project, start_date__gte=first_possible.start_date, deleted_at__isnull=True,
     ).order_by('start_date', 'pk')[:MAX_SUGGESTED_SEASONS]
     for candidate in candidates:
-        _, later_conflicts = _build(project, kind, ids, candidate, lock=False)
+        _, later_conflicts = _build(
+            project, kind, ids, candidate, lock=False, resolution=resolution
+        )
         if not later_conflicts:
             return candidate
     return None
@@ -336,6 +400,15 @@ def _delete(project: Project, item: RemovalItem, batch: BatchOperation, actor_la
     return saved
 
 
+def _require_current_membership(project: Project, user_id: int) -> None:
+    from rest_framework.exceptions import PermissionDenied
+
+    if not ProjectMembership.objects.select_for_update().filter(
+        project=project, user_id=user_id, project__is_active=True, project__deleted_at=None,
+    ).exists():
+        raise PermissionDenied('You are no longer a member of this project.')
+
+
 def confirm_area_removal(
     project: Project, token: str, request_id: UUID, *, user_id: int, actor_label: str,
 ) -> dict[str, Any]:
@@ -346,15 +419,23 @@ def confirm_area_removal(
         return _replayed(previous, project, user_id, token)
     season = None
     if payload['season'] is not None:
-        season = Season.objects.filter(project=project, pk=payload['season']).first()
+        season = project_season(project, payload['season'])
         if season is None:
             raise GeometryChangeConflict(
                 'geometry_preview_stale', 'The season changed since the preview.',
             )
     with transaction.atomic():
         lock_crop_project(project.pk)
-        items, conflicts = _build(project, payload['kind'], payload['ids'], season, lock=True)
-        if _token_payload(project, payload['kind'], items, season, user_id) != payload:
+        _require_current_membership(project, user_id)
+        resolution = payload.get('resolution')
+        items, conflicts = _build(
+            project, payload['kind'], payload['ids'], season, lock=True, resolution=resolution
+        )
+        current = {
+            **_token_payload(project, payload['kind'], items, season, user_id),
+            'resolution': resolution,
+        }
+        if current != payload:
             raise GeometryChangeConflict(
                 'geometry_preview_stale', 'The areas or their plans changed; check again.',
             )
@@ -380,9 +461,21 @@ def confirm_area_removal(
             {'id': item.area.pk, 'name': item.area.name, 'outcome': item.outcome}
             for item in items
         ]
+        combined = RemovalEntries.combine([item.entries for item in items])
+        harvest_ids = (
+            {row.harvest_id for row in combined.allocations} if resolution == 'delete' else set()
+        )
+        entry_guards = []
         with revision_batch(batch):
+            entry_changes = (
+                apply_entries(combined, resolution, batch, actor_label) if resolution else []
+            )
             for item in items:
                 if item.outcome == OUTCOME_RETIRE:
+                    entry_guards.append({
+                        'area': item.area.pk, 'plans': [p.pk for p in item.entries.plans],
+                        'tasks': [t.pk for t in item.entries.tasks],
+                    })
                     retired += [version.pk for version in _retire(item.retirement)]
                     replaced_setup += [
                         setup.pk for setup in item.retirement.replaced_setup.values()
@@ -391,7 +484,12 @@ def confirm_area_removal(
                     _record(project, item.area, changed, actor_label=actor_label, batch=batch)
                 else:
                     deleted_versions.append(_delete(project, item, batch, actor_label))
+        for guard in entry_guards:
+            guard['fingerprint'] = _entry_guard(project, payload['kind'], season, guard)
         batch.context = {
+            '_harvest_ids': sorted(harvest_ids),
+            '_harvest_guard': harvest_guard(project, harvest_ids),
+            '_entry_changes': entry_changes, '_entry_guards': entry_guards,
             'kind': payload['kind'],
             'targets': targets,
             'name': items[0].area.name if len(items) == 1 else '',
@@ -409,9 +507,20 @@ def confirm_area_removal(
     return {**_public(batch.context), 'batch_id': batch.pk}
 
 
+def _entry_guard(
+    project: Project, kind: AreaKind, season: Season | None, guard: dict[str, Any]
+) -> str:
+    if season is None:
+        raise GeometryChangeConflict('geometry_preview_stale', 'The removal season is unavailable.')
+    return removal_entries(
+        project, kind, guard['area'], season, lock=True,
+        extra_plan_ids=guard['plans'], extra_task_ids=guard['tasks'],
+    ).fingerprint(eligibility=False)
+
+
 def undo_area_removal(project: Project, batch: BatchOperation, *, actor_label: str) -> None:
     """Restore deleted areas with their geometry and make retired ones available again."""
-    from farm.history.restore import revert_batch_operation
+    from farm.history.restore import _MODEL_BY_ENTITY_TYPE, revert_batch_operation
 
     if batch.reverted_at is not None:
         raise GeometryChangeConflict('geometry_undo_done', 'This removal was already undone.')
@@ -422,10 +531,36 @@ def undo_area_removal(project: Project, batch: BatchOperation, *, actor_label: s
         if batch.reverted_at is not None:
             raise GeometryChangeConflict('geometry_undo_done', 'This removal was already undone.')
         retired = _checked_retirements(project, batch)
+        if context.get('_harvest_ids') and (harvest_guard(project, context['_harvest_ids'])
+                                             != context['_harvest_guard']):
+            raise GeometryChangeConflict('geometry_undo_changed', 'A harvest allocation changed.')
+        guards = context.get('_entry_guards', [])
+        if guards:
+            season = Season.objects.filter(project=project, pk=context['season']).first()
+            if season is None or any(
+                _entry_guard(project, context['kind'], season, g) != g['fingerprint']
+                for g in guards
+            ):
+                raise GeometryChangeConflict(
+                    'geometry_undo_changed', 'Removal dependencies changed.'
+                )
         Version.objects.filter(pk__in=context['version_ids']).delete()
         restore_superseded_setup(project, batch)
-        deletions = batch.revisions.filter(action=EntityRevision.ACTION_DELETED)
+        deletions = batch.revisions.filter(action=EntityRevision.ACTION_DELETED).exclude(
+            entity_type__in=[
+                'planting_plan',
+                'task',
+                'harvest_allocation',
+                'crop_loss',
+                'note_attachment',
+            ],
+        )
         if deletions.exists():
+            if any(_MODEL_BY_ENTITY_TYPE[label]._base_manager.filter(pk=pk).exists()
+                   for label, pk in deletions.values_list('entity_type', 'object_id')):
+                raise GeometryChangeConflict(
+                    'geometry_undo_changed', 'A removed identity is in use.'
+                )
             # Recreates the deleted rows with their IDs and layouts.
             revert = revert_batch_operation(
                 project, batch, user_name=actor_label, revisions=deletions,
@@ -441,6 +576,7 @@ def undo_area_removal(project: Project, batch: BatchOperation, *, actor_label: s
             batch.save(update_fields=['reverted_at'])
         # Retired areas keep their rows; their mirrors follow the restored timeline.
         with revision_batch(revert):
+            restore_entries(context.get('_entry_changes', []), revert, actor_label)
             for kind, area in retired:
                 changed = _sync_mirror_after(area, kind, actor_label=actor_label)
                 _record(project, area, changed, actor_label=actor_label, batch=revert)

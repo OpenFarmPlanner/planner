@@ -1,3 +1,4 @@
+import { recordedTaskField } from './taskBoard';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import {
   Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem,
@@ -77,7 +78,8 @@ export default function TaskFormDialog(props: Props) {
   const [error, setError] = useState(false);
   const savingRef = useRef(false);
   const selectedPlan = planContext ? planContext.plan : props.plans.find((plan) => plan.id === draft.planting_plan);
-  const planField = planContext ? undefined : props.beds.find((bed) => bed.id === selectedPlan?.bed)?.field;
+  const recordedField = draft.planting_plan === task?.planting_plan ? recordedTaskField(task) : undefined;
+  const planField = recordedField ?? (planContext ? undefined : props.beds.find(bed => bed.id === selectedPlan?.bed)?.field);
   const close = () => { if (!savingRef.current) onClose(); };
   const update = (key: keyof TaskWritePayload, value: string | number | null) => setDraft((previous) => ({ ...previous, [key]: value }));
   const selectId = (value: string) => value === '' ? null : Number(value);
@@ -88,8 +90,8 @@ export default function TaskFormDialog(props: Props) {
     setSaving(true);
     setError(false);
     const payload = { ...draft, title: draft.title.trim() };
-    // A linked plan owns the location: storing its field would go stale when the bed moves.
-    if (payload.planting_plan !== null) payload.field = null;
+    // Planned work follows the plan. Recorded work keeps its original direct attribution.
+    if (payload.planting_plan !== null) payload.field = recordedField ?? null;
     if (task?.source_key || (task && planContext)) {
       delete payload.planting_plan;
       delete payload.crop;
@@ -173,7 +175,11 @@ export default function TaskFormDialog(props: Props) {
               disabled={saving || Boolean(draft.planting_plan) || Boolean(task?.source_key)} sx={formGridFieldSx}
               onChange={(event) => update('field', selectId(event.target.value))}>
               <MenuItem value="">{t('dashboard:form.none')}</MenuItem>
-              {props.fields.map((field) => <MenuItem key={field.id} value={field.id}>{field.name}</MenuItem>)}
+              {props.fields.filter(field => field.geometry?.assignable !== false
+                || field.id === (selectedPlan ? planField : draft.field))
+                .map(field => <MenuItem key={field.id} value={field.id} disabled={field.geometry?.assignable === false}>
+                  {field.name}
+                </MenuItem>)}
             </TextField>
           </>}
         </Box>
