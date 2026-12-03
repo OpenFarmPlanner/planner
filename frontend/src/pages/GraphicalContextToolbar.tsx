@@ -34,15 +34,15 @@ export const GraphicalContextToolbar = forwardRef<HTMLElement, {
         px: 1.5, py: 1, borderBottom: '1px solid', borderColor: 'divider', bgcolor: 'background.paper',
       }}>
       {/* The name gives way first; on phones the values move to a row below name and actions. */}
-      <Box sx={{ order: 1, minWidth: 96, flex: '1 1 0', maxWidth: { sm: 280 } }}>
-        <Typography component="h2" variant="subtitle2" noWrap title={title}>{title}</Typography>
+      <Box sx={{ order: 1, minWidth: 96, flex: '1 1 0', maxWidth: children ? { sm: 280 } : undefined }}>
+        <Typography component="h2" variant="subtitle2" noWrap={Boolean(children)} title={title}>{title}</Typography>
         {hint && <Typography variant="caption" color="text.secondary" component="p" sx={{
           display: { xs: 'none', md: 'block' }, '@media (max-height: 500px)': { display: 'none' },
         }}>{hint}</Typography>}
       </Box>
-      <Box sx={{ order: { xs: 3, sm: 2 }, flex: { xs: '1 1 100%', sm: '0 0 auto' }, minWidth: 0, maxWidth: '100%' }}>
+      {children && <Box sx={{ order: { xs: 3, sm: 2 }, flex: { xs: '1 1 100%', sm: '0 0 auto' }, minWidth: 0, maxWidth: '100%' }}>
         {children}
-      </Box>
+      </Box>}
       {/* Actions wrap instead of overflowing when several do not fit beside the name. */}
       <Stack direction="row" spacing={1} useFlexGap
         sx={{ order: { xs: 2, sm: 3 }, ml: 'auto', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
