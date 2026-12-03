@@ -80,6 +80,18 @@ describe('crop form draft calculations', () => {
     });
   });
 
+  it.each([null, 0, 4])('preserves a general crop rotation of %s through a notes-only edit', rotation => {
+    const crop: Crop = {
+      name: 'Synthetic cabbage', variety: '', notes: 'Original',
+      rotation_break_years: rotation, sowing_depth_cm: 1.25,
+    };
+    const draft = buildInitialFormData(crop);
+    for (const notes of [crop.notes, 'Revised']) {
+      const payload = buildCropSavePayload({ ...crop, ...draft, notes });
+      expect(payload).toMatchObject({ notes, rotation_break_years: rotation, sowing_depth_cm: 1.25 });
+    }
+  });
+
   it('retains legacy seed-rate unit normalization for edit drafts', () => {
     const crop = {
       name: 'Carrot', variety: '', seed_rate_unit: 'g/m²', seed_rate_direct_unit: '-',

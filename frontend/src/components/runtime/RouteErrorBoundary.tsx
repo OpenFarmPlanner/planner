@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useRouteError } from 'react-router';
+import { reportRuntimeIncident } from '../../runtime/runtimeIncidents';
 import RuntimeErrorState from './RuntimeErrorState';
 import {
   isDynamicImportLoadError,
@@ -26,20 +27,25 @@ export default function RouteErrorBoundary() {
   const hasClaimedRetryRef = useRef(false);
 
   useEffect(() => {
-    if (!isApplicationUpdateError || hasClaimedRetryRef.current) {
+    if (hasClaimedRetryRef.current) {
       return;
     }
 
     hasClaimedRetryRef.current = true;
     recoverUnlessPageIsUnloading(() => {
+      if (!isApplicationUpdateError) {
+        reportRuntimeIncident(error, 'route_render');
+        return;
+      }
       if (shouldAutomaticallyReloadForRouteLoadError(routeKey)) {
         reloadPage();
         return;
       }
 
+      reportRuntimeIncident(error, 'chunk_recovery');
       setIsReloading(false);
     });
-  }, [isApplicationUpdateError, routeKey]);
+  }, [error, isApplicationUpdateError, routeKey]);
 
   if (isReloading) {
     return null;

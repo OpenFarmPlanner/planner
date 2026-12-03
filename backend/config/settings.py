@@ -555,6 +555,14 @@ REGISTRATION_ALERT_EMAILS = _env_list('REGISTRATION_ALERT_EMAILS')
 # Sends alert emails on a background thread so SMTP never delays a response.
 REGISTRATION_ALERT_SEND_ASYNC = True
 
+# Only production inherits the operational mailbox. Other environments opt in
+# to their own test recipient explicitly.
+OPERATOR_ALERT_EMAILS = (
+    _env_list('OPERATOR_ALERT_EMAILS') if 'OPERATOR_ALERT_EMAILS' in os.environ
+    else (REGISTRATION_ALERT_EMAILS or [address for _, address in ADMINS])
+    if DEPLOYMENT_ENVIRONMENT == 'production' else []
+)
+
 # CORS and CSRF origins are intentionally configured independently via environment variables.
 _cors_origins_str = os.getenv('CORS_ALLOWED_ORIGINS', '')
 DEVELOPMENT_LAN_ORIGINS = (

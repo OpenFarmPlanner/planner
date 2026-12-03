@@ -269,7 +269,7 @@ function GrowingAreaDetail({ type, id }: { type: HierarchyEntityType | undefined
       setEditing(null);
       setDraft(null);
     } catch (err) {
-      setSaveError(extractApiErrorMessage(err, t, t('hierarchy:errors.save')));
+      setSaveError(extractApiErrorMessage(err, t, t('hierarchy:errors.save'), 'area_save'));
     } finally {
       setIsSaving(false);
     }

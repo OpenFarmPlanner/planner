@@ -449,7 +449,10 @@ class ProjectsApiTests(APITestCase):
 
     def test_project_offer_currency_can_be_set_and_returned_to_regional_default(self) -> None:
         url = f'/openfarmplanner/api/projects/{self.project.id}/'
-        for currency in ('GBP', ''):
+        # Use a non-default region so resetting it during a currency PATCH is visible.
+        region = self.client.patch(url, {'region': Project.REGION_SWITZERLAND}, format='json')
+        self.assertEqual(region.status_code, status.HTTP_200_OK)
+        for currency in ('', 'GBP', ''):
             response = self.client.patch(url, {'default_currency': currency}, format='json')
             self.assertEqual(response.status_code, status.HTTP_200_OK)
             self.assertEqual(response.data['default_currency'], currency)
@@ -457,8 +460,12 @@ class ProjectsApiTests(APITestCase):
             membership = next(row for row in me.data['memberships']
                               if row['project_id'] == self.project.id)
             self.assertEqual(membership['project_default_currency'], currency)
+            self.assertEqual(membership['project_region'], Project.REGION_SWITZERLAND)
         response = self.client.patch(url, {'default_currency': 'XXX'}, format='json')
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.project.refresh_from_db()
+        self.assertEqual(self.project.default_currency, '')
+        self.assertEqual(self.project.region, Project.REGION_SWITZERLAND)
 
     def test_bed_defaults_are_optional_project_settings_and_do_not_change_beds(self) -> None:
         project_url = f'/openfarmplanner/api/projects/{self.project.id}/'

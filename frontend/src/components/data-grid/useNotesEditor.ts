@@ -29,7 +29,7 @@ export interface UseNotesEditorConfig<T> {
   /** Callback to save notes - should update the row and return success/failure */
   onSave: (options: NotesEditorSaveOptions<T>) => Promise<void>;
   /** Callback to set error message */
-  onError: (error: string) => void;
+  onError: (message: string, cause: unknown) => void;
 }
 
 /**
@@ -133,7 +133,7 @@ export function useNotesEditor<T extends { id: GridRowId; [key: string]: unknown
     } catch (err) {
       // Error - keep drawer open and show error
       const errorMessage = err instanceof Error ? err.message : 'Fehler beim Speichern der Notizen';
-      onError(errorMessage);
+      onError(errorMessage, err);
       console.error('Error saving notes:', err);
       setIsSaving(false);
     }

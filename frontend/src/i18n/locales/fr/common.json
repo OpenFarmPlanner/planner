@@ -153,6 +153,7 @@
     "cropProjectMismatch": "La culture n'appartient pas au projet actif."
   },
   "validation": {
+    "integer": "Saisissez un nombre entier.",
     "required": "Ce champ est obligatoire.",
     "invalidEmail": "Veuillez saisir une adresse e-mail valide.",
     "minLength": "Au moins {{count}} caractères requis.",

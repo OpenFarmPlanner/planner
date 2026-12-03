@@ -1,7 +1,9 @@
 """API tests for locations, fields, beds, and areas."""
 
 
+import json
 from datetime import date
+from pathlib import Path
 from unittest import mock
 
 from django.db import connection
@@ -174,6 +176,47 @@ class StructureApiTest(ProjectApiTestCase):
         self.assertEqual(update_response.status_code, status.HTTP_200_OK)
         self.assertIsNone(update_response.data['soil_type'])
         self.assertIsNone(update_response.data['exposure'])
+
+    def assert_location_persisted(self, url, expected):
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual({key: response.data[key] for key in expected}, expected)
+
+    def test_location_editor_put_round_trips_and_rejects_invalid_edits_atomically(self):
+        fixtures = Path(__file__).resolve().parents[3] / 'tests/fixtures'
+        contract = json.loads((fixtures / 'location_form_round_trip.json').read_text())
+        stored = contract['stored']
+        created = self.client.post('/openfarmplanner/api/locations/', stored, format='json')
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED, created.data)
+        url = f"/openfarmplanner/api/locations/{created.data['id']}/"
+
+        self.assert_location_persisted(url, stored)
+        for edit in contract['widthEdits']:
+            with self.subTest(edit=edit['label']):
+                payload = {**stored, 'width_m': edit['width']}
+                written = self.client.put(url, payload, format='json')
+                self.assertEqual(written.status_code, status.HTTP_200_OK, written.data)
+                self.assert_location_persisted(url, payload)
+
+        cleared = {**stored, 'width_m': None}
+        invalid_payload = {**cleared, 'notes': 'Must roll back', 'width_m': 0}
+        invalid = self.client.put(url, invalid_payload, format='json')
+        self.assertEqual(invalid.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('width_m', invalid.data)
+        self.assert_location_persisted(url, cleared)
+
+    def test_location_read_detects_a_successful_response_without_a_persisted_edit(self):
+        url = f'/openfarmplanner/api/locations/{self.location.pk}/'
+        original = self.client.get(url).data
+        with mock.patch.object(Location, 'save', autospec=True):
+            written = self.client.patch(url, {'notes': 'Changed survey note'}, format='json')
+        self.assertEqual(written.status_code, status.HTTP_200_OK)
+        self.assertEqual(written.data['notes'], 'Changed survey note')
+
+        intended = {'name': original['name'], 'notes': 'Changed survey note'}
+        with self.assertRaisesRegex(AssertionError, 'Changed survey note'):
+            self.assert_location_persisted(url, intended)
+        self.assert_location_persisted(url, {'name': original['name'], 'notes': original['notes']})
 
     def test_location_dimensions_persist_validate_clear_and_give_gross_area(self):
         """#1190: optional outer dimensions in metres; area is length × width."""

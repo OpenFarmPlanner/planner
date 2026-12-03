@@ -153,6 +153,7 @@
     "cropProjectMismatch": "El cultivo no pertenece al proyecto activo."
   },
   "validation": {
+    "integer": "Introduce un número entero.",
     "required": "Este campo es obligatorio.",
     "invalidEmail": "Introduce una dirección de correo válida.",
     "minLength": "Se necesitan al menos {{count}} caracteres.",

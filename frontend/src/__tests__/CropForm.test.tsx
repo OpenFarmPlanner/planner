@@ -8,9 +8,15 @@ import type { PublicCropSpeciesOption } from '../crops/publicCropNameSuggestions
 
 vi.mock('../i18n', async () => {
   const { default: crops } = await import('../i18n/locales/de/crops.json');
+  const { default: suppliers } = await import('../i18n/locales/de/suppliers.json');
+  const translations: Record<string, string> = {
+    'form.cropNameConflict': crops.form.cropNameConflict,
+    'suppliers:duplicateName': suppliers.duplicateName,
+    'common:errors.generic': 'Please try again.',
+  };
   return {
     useTranslation: () => ({
-      t: (key: string) => key === 'form.cropNameConflict' ? crops.form.cropNameConflict : key,
+      t: (key: string) => translations[key] ?? key,
     }),
   };
 });
@@ -492,7 +498,7 @@ describe('CropForm', () => {
     supplierListMock.mockResolvedValueOnce({ data: { results: [] } });
     supplierCreateMock.mockRejectedValueOnce({
       isAxiosError: true,
-      response: { data: { name: ['Ein Lieferant mit diesem Namen existiert bereits.'] } },
+      response: { status: 400, data: { code: 'duplicate_supplier_name', name: ['Ein Lieferant mit diesem Namen existiert bereits.'] } },
     });
 
     render(
@@ -1877,6 +1883,28 @@ describe('CropForm', () => {
 
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
     expect(await screen.findByText('messages.updateError')).toBeInTheDocument();
+  });
+
+  it('keeps the typed draft and reports an unresolved rotation rejection without technical text', async () => {
+    const send = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('unreachable reporter'));
+    const onCancel = vi.fn();
+    try {
+      render(<CropForm crop={CROP_A} onSave={vi.fn().mockRejectedValue({
+        isAxiosError: true, response: { status: 400, data: { rotation_break_years: ['A valid integer is required.'] } },
+      })} onCancel={onCancel} />);
+      fireEvent.change(screen.getByLabelText('name-input'), { target: { value: 'Unsaved name' } });
+      await waitFor(() => expect(cropDuplicateCheckMock).toHaveBeenCalledWith(
+        { name: 'Unsaved name', variety: 'Nantaise', exclude_id: 1 }, expect.any(AbortSignal),
+      ));
+      await waitFor(() => expect(screen.getByRole('button', { name: 'form.save' })).toBeEnabled());
+      fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
+      expect(await screen.findByText('Please try again.')).toBeInTheDocument();
+      expect(screen.getByLabelText('name-input')).toHaveValue('Unsaved name');
+      expect(screen.queryByText(/rotation_break_years|A valid integer/)).not.toBeInTheDocument();
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(JSON.parse(String(send.mock.calls[0][1]?.body))).toMatchObject({ operation: 'crop_save', field: 'rotation_break_years' });
+      expect(onCancel).not.toHaveBeenCalled();
+    } finally { send.mockRestore(); }
   });
 
   it('keeps a rejected variety rename open and shows the localized name-conflict hint', async () => {

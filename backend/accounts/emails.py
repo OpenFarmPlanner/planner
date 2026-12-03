@@ -78,7 +78,9 @@ def _send_password_reset_email(user: User, *, language: str) -> None:
         'reset_link': _build_frontend_token_link('/reset-password', user),
         'user': user,
     })
-    send_mail(email.subject, email.text, settings.DEFAULT_FROM_EMAIL, [user.email])
+    sent = send_mail(email.subject, email.text, settings.DEFAULT_FROM_EMAIL, [user.email])
+    if not sent and not _uses_local_non_delivery_email_backend():
+        raise RuntimeError('No message accepted by the mail transport')
 
 
 def _send_email_change_confirmation_email(
@@ -97,4 +99,8 @@ def _send_email_change_confirmation_email(
         'new_email': request_obj.new_email,
         'user': user,
     })
-    send_mail(email.subject, email.text, settings.DEFAULT_FROM_EMAIL, [request_obj.new_email])
+    sent = send_mail(
+        email.subject, email.text, settings.DEFAULT_FROM_EMAIL, [request_obj.new_email]
+    )
+    if not sent and not _uses_local_non_delivery_email_backend():
+        raise RuntimeError('No message accepted by the mail transport')

@@ -22,7 +22,6 @@ import { collectLocalPlantHealth, mergeOfficialPlantHealth } from './plantHealth
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useTranslation } from '../i18n';
-import { isAxiosError } from 'axios';
 import type {
   Crop,
   PublicCrop,
@@ -1222,21 +1221,9 @@ export function CropForm({
       setIsDirty(false);
       setHasSubmitted(false);
     } catch (error) {
-      const response = isAxiosError(error) ? error.response : undefined;
-      const data: unknown = response?.data;
-      if (response?.status === 400 && data && typeof data === 'object'
-        && 'rotation_break_years' in data && Object.keys(data).length === 1) {
-        setErrors(previous => ({
-          ...previous,
-          rotation_break_years: t(isSpeciesLinkedVariety
-            ? 'form.cropRotationInheritedTooltip'
-            : 'form.rotationBreakYearsError'),
-        }));
-        return;
-      }
       setSaveError(
         describeLibraryPinError(extractApiErrorCode(error), t)
-          ?? extractApiErrorMessage(error, t, t('messages.updateError')),
+          ?? extractApiErrorMessage(error, t, t('messages.updateError'), 'crop_save'),
       );
     } finally {
       isSavingRef.current = false;

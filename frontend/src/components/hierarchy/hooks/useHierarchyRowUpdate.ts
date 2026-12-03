@@ -4,7 +4,7 @@ import type { GridRowId, GridRowModesModel } from "@mui/x-data-grid";
 import { GridRowModes } from "@mui/x-data-grid";
 import type { Bed, Field, Location } from "../../../api/api";
 import { fieldAPI, locationAPI } from "../../../api/api";
-import { extractApiErrorMessage } from "../../../api/errors";
+import { extractApiErrorMessage, isRequiredFieldError } from "../../../api/errors";
 import type { HierarchyRow } from "../utils/types";
 import {
   isCompletelyEmptyNewHierarchyRow,
@@ -522,17 +522,9 @@ export function useHierarchyRowUpdate({
             notes: updated.data.notes,
           };
         } catch (err) {
-          const extractedError = extractApiErrorMessage(err, t, t("errors.save"));
-          const requiresLocationSelection =
-            locations.length > 1 &&
-            extractedError.toLowerCase().includes("standort") &&
-            extractedError.toLowerCase().includes(t("validation.required").toLowerCase());
-          const errorMessage = requiresLocationSelection
+          const errorMessage = locations.length > 1 && isRequiredFieldError(err, 'location')
             ? t("messages.invalidLocationSelection")
-            : extractedError.includes("max_digits") ||
-                extractedError.toLowerCase().includes("digits")
-              ? t("validation.areaTooLarge")
-              : extractedError;
+            : extractApiErrorMessage(err, t, t("errors.save"), 'area_save');
           setError(errorMessage);
           throw new Error(errorMessage, { cause: err });
         }

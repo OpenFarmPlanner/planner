@@ -5,6 +5,7 @@ import { AxiosError, AxiosHeaders } from 'axios';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Bed, Field, Location } from '../api/api';
 import i18n from '../i18n';
+import locationContract from '../../../tests/fixtures/location_form_round_trip.json';
 import {
   tagHierarchyRowUpdateError,
   useHierarchyRowUpdate,
@@ -501,7 +502,7 @@ describe('processRowUpdate — field rows', () => {
     );
   });
 
-  it('leaves an unrelated backend error message intact', async () => {
+  it('keeps an unresolved technical message out of the editor', async () => {
     const { result } = setup();
     fieldUpdateMock.mockRejectedValue(
       validationError({ non_field_errors: ['Etwas ist schiefgelaufen'] }),
@@ -509,7 +510,7 @@ describe('processRowUpdate — field rows', () => {
 
     await act(async () => {
       await expect(result.current.processRowUpdate(fieldRow({})))
-        .rejects.toThrow('Etwas ist schiefgelaufen');
+        .rejects.toThrow('Ein unerwarteter Fehler ist aufgetreten. Bitte versuchen Sie es erneut.');
     });
   });
 });
@@ -538,6 +539,27 @@ describe('processRowUpdate — location rows', () => {
 });
 
 describe('processRowUpdate — location dimensions', () => {
+  it.each(locationContract.widthEdits)('round-trips a $label location width', async ({ input, width }) => {
+    const location = { id: 1, ...locationContract.stored };
+    const { result } = setup({ locations: [location] });
+    const row: HierarchyRow = {
+      id: 'location-1', type: 'location', level: 0, locationId: location.id,
+      name: location.name, notes: location.notes, length_m: location.length_m, width_m: location.width_m,
+    };
+    const expected = { ...location, width_m: width };
+    locationUpdateMock.mockResolvedValue({ data: expected });
+
+    await act(async () => {
+      await result.current.processRowUpdate({ ...row, width_m: input as unknown as number }, row);
+    });
+
+    if (width === location.width_m) {
+      expect(locationUpdateMock).not.toHaveBeenCalled();
+    } else {
+      expect(locationUpdateMock).toHaveBeenCalledExactlyOnceWith(location.id, expected);
+    }
+  });
+
   it('saves optional positive dimensions and clears them with an empty value', async () => {
     const { result, harness } = setup({
       locations: [{ id: 1, name: 'Hof', length_m: 30, width_m: 20 } as Location],

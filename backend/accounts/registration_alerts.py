@@ -143,8 +143,8 @@ def _claim_send_slot(failure: RegistrationFailure) -> tuple[bool, int]:
     return False, 0
 
 
-def _deliver(subject: str, body: str, recipients: list[str]) -> None:
-    send_mail(
+def _deliver(subject: str, body: str, recipients: list[str]) -> int:
+    return send_mail(
         subject=subject,
         message=body,
         from_email=settings.SERVER_EMAIL,

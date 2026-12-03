@@ -716,7 +716,7 @@ describe('EditableDataGrid', () => {
     await waitFor(() => {
       expect(
         screen.getByText(
-          'Fläche (m²): Die Fläche dieses Beets wird im überlappenden Zeitraum überschritten.',
+          'Fläche (m²): Die angegebene Fläche überschreitet die verfügbare Restfläche dieses Beets.',
         ),
       ).toBeInTheDocument();
     });

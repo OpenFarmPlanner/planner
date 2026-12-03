@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import axios from 'axios';
+import { extractApiErrorMessage } from '../../api/errors';
 import {
   Alert,
   Box,
@@ -54,14 +54,6 @@ const isValidUrl = (url: string): boolean => {
   } catch {
     return false;
   }
-};
-
-const getFieldErrorValue = (value: unknown): string | undefined => {
-  if (typeof value === 'string') return value;
-  if (Array.isArray(value)) {
-    return value.filter((entry): entry is string => typeof entry === 'string').join(' ');
-  }
-  return undefined;
 };
 
 export function SupplierFormDialog({
@@ -131,20 +123,14 @@ export function SupplierFormDialog({
       await onSaved(response.data);
       onClose();
     } catch (saveError) {
-      console.error('Error saving supplier', saveError);
-
-      if (axios.isAxiosError(saveError) && saveError.response?.data) {
-        const errorData = saveError.response.data as Record<string, unknown>;
-        const nextFieldErrors = {
-          name: getFieldErrorValue(errorData.name),
-          homepage_url: getFieldErrorValue(errorData.homepage_url),
-        };
-        if (nextFieldErrors.name || nextFieldErrors.homepage_url) {
-          setFieldErrors(nextFieldErrors);
-          return;
+      let fieldsShown = false;
+      const message = extractApiErrorMessage(saveError, t, t('saveError'), 'supplier_save', fields => {
+        if (Object.keys(fields).length && Object.keys(fields).every(key => key === 'name' || key === 'homepage_url')) {
+          fieldsShown = true;
+          setFieldErrors(fields);
         }
-      }
-      setError(t('saveError'));
+      });
+      if (!fieldsShown) setError(message);
     } finally {
       isSavingRef.current = false;
       setIsSaving(false);

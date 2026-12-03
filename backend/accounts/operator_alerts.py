@@ -1,0 +1,195 @@
+"""Bounded first-party incidents. Every diagnostic value has a finite vocabulary."""
+
+from __future__ import annotations
+
+import logging
+from dataclasses import dataclass
+
+from django.conf import settings
+from django.core.cache import cache
+from django.http import HttpRequest
+from django.utils import timezone
+from django.utils.crypto import salted_hmac
+
+from config.languages import SUPPORTED_LANGUAGE_CODES
+from config.logging_filters import mark_request_alerted
+
+from .registration_alerts import _deliver, _dispatch
+
+logger = logging.getLogger(__name__)
+COOLDOWN = 15 * 60
+RETENTION = 24 * 60 * 60
+API_OPERATIONS = {'api_action', 'crop_save', 'plan_save', 'area_save', 'supplier_save', 'grid_save'}
+RUNTIME_CATEGORIES = {
+    'route_render',
+    'application_error',
+    'application_rejection',
+    'chunk_recovery',
+}
+API_CATEGORIES = {
+    'unknown_field',
+    'unknown_code',
+    'unknown_message',
+    'missing_translation',
+    'invalid_shape',
+    'save_failure',
+}
+FIELDS = {
+    'unknown',
+    'rotation_break_years',
+    'name',
+    'homepage_url',
+    'area_input_unit',
+    'area_input_value',
+    'supplier_id',
+}
+CODES = {
+    'unknown',
+    'required',
+    'invalid_integer',
+    'invalid',
+    'blank',
+    'null',
+    'min_length',
+    'unique',
+}
+MAIL_OPERATIONS = {'password_reset', 'email_change', 'project_invitation'}
+TRIAGE = {
+    **dict.fromkeys(
+        API_CATEGORIES, 'Check the form payload, serializer contract and active-language resources.'
+    ),
+    **dict.fromkeys(
+        RUNTIME_CATEGORIES, 'Check route rendering and the deployed application assets.'
+    ),
+    'mail_delivery': 'Check transactional mail transport and the operation retry path.',
+}
+
+
+@dataclass(frozen=True)
+class Incident:
+    category: str
+    operation: str
+    status: int = 0
+    field: str = 'unknown'
+    code: str = 'unknown'
+    locale: str = 'unknown'
+
+    @classmethod
+    def from_browser(cls, data: object) -> Incident | None:
+        if not isinstance(data, dict) or set(data) != {
+            'category',
+            'operation',
+            'status',
+            'field',
+            'code',
+            'locale',
+        }:
+            return None
+        if type(data['status']) is not int or any(
+            type(v) is not str for k, v in data.items() if k != 'status'
+        ):
+            return None
+        event = cls(**data)
+        if (
+            event.locale not in (*SUPPORTED_LANGUAGE_CODES, 'unknown')
+            or event.field not in FIELDS
+            or event.code not in CODES
+        ):
+            return None
+        if event.category in RUNTIME_CATEGORIES:
+            if (event.operation, event.status, event.field, event.code) == (
+                'app_runtime',
+                0,
+                'unknown',
+                'unknown',
+            ):
+                return event
+        elif event.operation in API_OPERATIONS and event.category in API_CATEGORIES:
+            if event.category == 'save_failure':
+                return (
+                    event
+                    if event.operation != 'api_action' and event.status in (0, 405, 415, 422)
+                    else None
+                )
+            if event.status == 400 or (
+                event.status == 409 and event.category == 'missing_translation'
+            ):
+                return event
+        return None
+
+
+def _increment(key: str, lifetime: int) -> int:
+    cache.add(key, 0, timeout=lifetime)
+    return cache.incr(key)
+
+
+def allow_browser_report(request: HttpRequest) -> bool:
+    """Atomic fixed-size buckets. Only the proxy middleware's resolved peer is used."""
+    # Collisions share the conservative limit and cap storage at 256 counters.
+    bucket = salted_hmac('incident:peer', request.META.get('REMOTE_ADDR') or '').hexdigest()[:2]
+    return (
+        _increment(f'incident:requests:peer:{bucket}', 3600) <= 12
+        and _increment('incident:requests:global', 3600) <= 120
+    )
+
+
+def _notify(event: Incident) -> bool:
+    recipients = settings.OPERATOR_ALERT_EMAILS
+    if not recipients:
+        return False
+    prefix = f'incident:{event.category}:{event.operation}:{event.field}:{event.code}'
+    count_key = f'{prefix}:count'
+    _increment(count_key, RETENTION)
+    cache.touch(count_key, RETENTION)
+    if not cache.add(f'{prefix}:cooldown', True, timeout=COOLDOWN):
+        return True
+    # Atomic shared ceiling even for distinct fingerprints arriving concurrently.
+    channel = 'transactional' if event.category == 'mail_delivery' else 'browser'
+    if _increment(f'incident:mail:quota:{channel}', 3600) > 12:
+        return True
+    count = cache.get(count_key, 1)
+    # Subtract only this snapshot. Concurrent occurrences remain for the next mail.
+    cache.incr(count_key, -count)
+    env = settings.DEPLOYMENT_ENVIRONMENT
+    env = env if env in {'production', 'staging', 'development', 'test'} else 'other'
+    body = '\n'.join(
+        (
+            f'Timestamp (UTC): {timezone.now().isoformat()}',
+            f'Environment: {env}',
+            f'API release: {settings.APP_VERSION}',
+            f'Category: {event.category}',
+            f'Operation: {event.operation}',
+            f'HTTP status: {event.status or "unavailable"}',
+            f'Field: {event.field}',
+            f'Code: {event.code}',
+            f'UI locale: {event.locale}',
+            f'Occurrences: {count}',
+            f'Triage: {TRIAGE[event.category]}',
+        )
+    )
+
+    def deliver() -> None:
+        try:
+            if not _deliver('[OpenFarmPlanner] Application incident', body, recipients):
+                logger.warning('Application incident notification transport accepted zero messages')
+        except Exception:  # noqa: BLE001 - never emit SMTP exceptions or retry recursively
+            logger.warning('Application incident notification transport failed')
+
+    _dispatch(deliver)
+    return True
+
+
+def report_incident(event: Incident) -> bool:
+    try:
+        return _notify(event)
+    except Exception:  # noqa: BLE001 - fail closed when counters or transport are unavailable
+        logger.warning('Application incident notification unavailable')
+        return False
+
+
+def report_mail_failure(operation: str, *, request=None) -> None:
+    if operation not in MAIL_OPERATIONS:
+        return
+    logger.warning('Transactional email delivery failed (%s)', operation)
+    if report_incident(Incident('mail_delivery', operation)) and request is not None:
+        mark_request_alerted(getattr(request, '_request', request))
