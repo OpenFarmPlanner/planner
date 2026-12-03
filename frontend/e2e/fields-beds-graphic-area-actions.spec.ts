@@ -258,10 +258,12 @@ test('undoes a saved removal with Ctrl+Z through the checked revert, and only on
   const target = (id: number) => page.locator(`[data-graphical-object-target="bed:${id}"]`);
   await target(removed.id).press('Delete');
   const dialog = page.getByRole('dialog', { name: '„Kurzes Beet“ entfernen?' });
+  const snackbarUndo = page.getByRole('alert').getByRole('button', { name: 'Rückgängig', exact: true });
+  // Keep the five-second notification visible while the keyboard changes edit mode.
+  await page.getByRole('alert').filter({ hasText: '„Kurzes Beet“ entfernt.' }).hover();
+  await expect(snackbarUndo).toBeVisible();
   await expect(target(removed.id)).toHaveCount(0);
   await expect(dialog).toHaveCount(0);
-  const snackbarUndo = page.getByRole('alert').getByRole('button', { name: 'Rückgängig', exact: true });
-  await expect(snackbarUndo).toBeVisible();
 
   const reverts: string[] = [];
   page.on('request', item => { if (item.url().includes('/history/batch/')) reverts.push(item.url()); });
