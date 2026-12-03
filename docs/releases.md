@@ -201,8 +201,18 @@ staging deployment and rolls out the hotfix on the same host with its own
 PostgreSQL database. Test the fix on public staging in a fresh Playwright
 session and leave the hotfix live for promotion.
 
-The release owner runs `./deploy/deploy_all.sh --env production --dry-run` and
-then `./deploy/deploy_all.sh --env production` from the exact published tag.
+When the release includes migrations, rehearse the upgrade in an isolated
+database at the migration state recorded in production. Seed representative
+synthetic records there before applying the candidate migrations and check
+the resulting data. This also applies to the next regular release when its
+staging database already contains those migrations.
+
+After the live Playwright test, the agent preparing the hotfix runs
+`./deploy/deploy_all.sh --env production --dry-run` from Ops with the exact
+published tag checked out in Planner. Inspect the output for warnings that
+a gate would abort the real deploy. Resolve any such blocker and repeat the
+dry-run before reporting the tag, commit, test result and readiness to the
+release owner. The owner runs `./deploy/deploy_all.sh --env production`.
 After production verification, run `./deploy/stage_hotfix.sh restore` to bring
 back and verify regular staging. The Ops hotfix runbook covers rollback and
 interrupted deploys. After the release and staging restoration, remove the

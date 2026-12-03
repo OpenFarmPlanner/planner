@@ -53,8 +53,10 @@ The release owner publishes `vX.Y.Z-hotfix.N` from a reviewed plan on main.
 Check out that exact tag in the sibling planner checkout. From Ops, use
 `./deploy/stage_hotfix.sh deploy` to back up regular staging and deploy the
 hotfix on public staging against an isolated database. Verify the bug fix in
-Playwright there. Keep the hotfix live while the owner runs the standard
-production deploy in section 3, with zero overrides. After production verifies,
+Playwright there. With the same tag still live, run the production dry-run
+in section 3. Check its output for gates that would abort, even on exit 0.
+Report the tag, SHA, Playwright result and dry-run outcome to the owner, who
+runs the production deploy with zero overrides. After production verifies,
 run `./deploy/stage_hotfix.sh restore` from Ops and confirm regular staging is
 healthy. Restore also aborts a staging hotfix that will not be promoted.
 
