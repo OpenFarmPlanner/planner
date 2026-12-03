@@ -129,16 +129,20 @@
     },
     "geometry": {
       "title": "Indelingscontrole",
-      "open": "Indelingscontrole ({{count}})",
       "focus": "{{name}} tonen in de grafiek",
       "parcelOutside": "{{name}} steekt buiten de grens van de locatie.",
       "bedOutside": "{{name}} steekt buiten het bruikbare deel van {{parent}}.",
       "overlap": "{{first}} overlapt {{second}}.",
       "shortGap": "Tussen {{first}} en {{second}} is {{actual}} cm ruimte. De aanbevolen afstand is {{recommended}} cm.",
       "noPathSpace": "De bedden vullen {{name}}. Er is geen ruimte voor de aanbevolen paden.",
-      "unknownLocation": "Vul de afmetingen van de locatie in de lijst in om de grens te controleren.",
       "unknownParcels": "Een nauwkeurige controle van {{names}} is niet mogelijk omdat de afmetingen ontbreken of de contouren vergroot zijn.",
-      "unknownBeds": "De oppervlakte van {{names}} in {{name}} kan niet worden gemeten. Controleer de afmetingen van het perceel en de bedden in de lijst."
+      "unknownBeds": "De oppervlakte van {{names}} in {{name}} kan niet worden gemeten. Controleer de afmetingen van het perceel en de bedden in de lijst.",
+      "problems_one": "{{count}} indelingsprobleem",
+      "problems_other": "{{count}} indelingsproblemen",
+      "warnings_one": "{{count}} indelingswaarschuwing",
+      "warnings_other": "{{count}} indelingswaarschuwingen",
+      "problem": "Probleem",
+      "warning": "Waarschuwing"
     },
     "settings": "Grafiekinstellingen",
     "spacing": {
@@ -166,7 +170,6 @@
     "viewModeDescription": "Navigeer, zoom en bekijk details. Teeltoppervlakken kunnen alleen in de bewerkmodus worden verplaatst of bewerkt.",
     "editModeDescription": "Verplaats oppervlakten of pas hun afmetingen aan.",
     "editModeBanner": "Oppervlaktebewerking actief",
-    "locationEditModeHelp": "Bewerk hier teeltoppervlakken. Delete controleert of de selectie kan worden verwijderd.",
     "editModeShortcut": "Sneltoets: Alt+E",
     "locationEditModeAction": "Oppervlakten bewerken",
     "locationEditModeExit": "Stoppen met oppervlakten bewerken",
@@ -187,7 +190,6 @@
     "fitToView": "Alles in beeld",
     "enterFullscreen": "Volledig scherm openen",
     "exitFullscreen": "Volledig scherm sluiten",
-    "zoomLevel": "Zoom: {{value}}×",
     "canvasTools": "Tekengereedschap",
     "moreTools": "Meer tekengereedschap",
     "toolActive": "Actief",
@@ -292,7 +294,6 @@
       "margin": "Afstand tot de rand (m, optioneel)",
       "tighterSpacing": "De afstand is kleiner dan aanbevolen voor dit gewas.",
       "suggestedRepresentation": "Voorgesteld: {{choice}}",
-      "addShort": "Planten",
       "spacing": "Plantafstanden",
       "editAction": "Plantpatroon bewerken",
       "editPlan": "Teeltplan bewerken",
@@ -361,6 +362,25 @@
       "alreadyUndone": "Deze wijziging is al ongedaan gemaakt.",
       "conflict": "De wijziging kan niet meer ongedaan worden gemaakt, omdat latere wijzigingen ervan afhangen.",
       "failed": "De wijziging kon niet ongedaan worden gemaakt."
+    },
+    "mode": {
+      "planning": "Teeltplanning",
+      "draftOpen": "Sluit eerst het open plantconcept."
+    },
+    "workspaceTools": "Bewerkingstools",
+    "sidebar": {
+      "label": "Zijbalk van de grafiek",
+      "collapse": "Zijbalk inklappen",
+      "expand": "Zijbalk uitklappen",
+      "expandSheet": "Paneel vergroten",
+      "collapseSheet": "Paneel verkleinen"
+    },
+    "saveStatus": {
+      "saved": "Alle wijzigingen opgeslagen",
+      "saving": "Opslaan…",
+      "failed": "Wijziging niet opgeslagen",
+      "draft": "Niet-opgeslagen concept",
+      "confirmation": "Bevestiging vereist"
     }
   },
   "commands": {

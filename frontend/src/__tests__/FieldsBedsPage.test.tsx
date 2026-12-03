@@ -56,8 +56,13 @@ vi.mock('../pages/FieldsBedsHierarchy', () => ({
 }));
 
 vi.mock('../pages/GraphicalFields', () => ({
-  default: ({ interactionMode, selectedLocationId, hierarchyData, displayMode, onDisplayModeChange }: GraphicalFieldsProps) => (
+  default: ({
+    interactionMode, selectedLocationId, hierarchyData, displayMode, onDisplayModeChange, onSaveStatusChange, onCropDraftChange,
+  }: GraphicalFieldsProps) => (
     <div><span>{`EditMode-${interactionMode ?? 'location-scoped'}`}</span>
+      <button onClick={() => onSaveStatusChange?.('saving')}>Report saving</button>
+      <button onClick={() => onSaveStatusChange?.('failed')}>Report failed</button>
+      <button onClick={() => onCropDraftChange?.(true)}>Open plant draft</button>
       <span data-testid="selected-graphical-location">{selectedLocationId}</span>
       {displayMode && onDisplayModeChange && <GraphicalLayersControl mode={displayMode} onMode={onDisplayModeChange} />}
       <button onClick={() => hierarchyData?.setLocations(current => current.filter(item => item.id !== selectedLocationId))}>Remove displayed location</button>
@@ -478,6 +483,40 @@ describe('FieldsBedsPage', () => {
     expect(screen.getByTestId('selected-graphical-location')).toHaveTextContent('7');
     expect(screen.getByText('EditMode-view')).toBeInTheDocument();
     expect(within(screen.getByTestId('test-workspace-controls')).queryByText(/Anderer Hof|Hofstelle/)).not.toBeInTheDocument();
+  });
+
+  it('switches between Planning and Edit areas in one mode selector and shows the save status (#1993)', async () => {
+    projectRequirementState.activeProjectMembership = { project_id: 1 };
+    window.localStorage.setItem('fieldsBedsViewMode', 'graphical');
+    const user = userEvent.setup();
+    render(workspace());
+    const modes = await screen.findByRole('group', { name: 'Modus' });
+    const planning = within(modes).getByRole('button', { name: 'Anbauplanung' });
+    const areas = within(modes).getByRole('button', { name: 'Flächen bearbeiten' });
+    expect(planning).toHaveAttribute('aria-pressed', 'true');
+    expect(areas).toHaveAttribute('aria-pressed', 'false');
+    // Add plants moved from the toolbar into the sidebar.
+    expect(screen.queryByRole('button', { name: 'Pflanzen hinzufügen' })).not.toBeInTheDocument();
+    expect(screen.getByTestId('graphical-save-status')).not.toHaveAttribute('data-status');
+
+    await user.click(areas);
+    expect(screen.getByText('EditMode-edit')).toBeInTheDocument();
+    expect(areas).toHaveAttribute('aria-pressed', 'true');
+    await user.click(areas);
+    expect(screen.getByText('EditMode-edit')).toBeInTheDocument();
+    await user.click(planning);
+    expect(screen.getByText('EditMode-view')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Report saving' }));
+    expect(screen.getByTestId('graphical-save-status')).toHaveAttribute('data-status', 'saving');
+    expect(screen.getByRole('status')).toHaveTextContent('Wird gespeichert');
+    await user.click(screen.getByRole('button', { name: 'Report failed' }));
+    expect(screen.getByRole('img', { name: 'Änderung nicht gespeichert' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /speichern/i })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Open plant draft' }));
+    expect(areas).toBeDisabled();
+    expect(screen.getByText('EditMode-view')).toBeInTheDocument();
   });
 
   it('keeps the graphic read-only when there is no active project membership', async () => {

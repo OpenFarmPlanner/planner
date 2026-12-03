@@ -1,0 +1,166 @@
+import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react';
+import { useState } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import type { TFunction } from 'i18next';
+import { useTranslation } from '../i18n';
+import type { GeometryIssue } from '../components/hierarchy/utils/growingAreaGeometry';
+import { GraphicalGeometryWarnings } from '../pages/GraphicalGeometryWarnings';
+import { GraphicalModeSelector, type GraphicalWorkspaceMode } from '../pages/GraphicalModeSelector';
+import { GraphicalSaveStatus } from '../pages/GraphicalSaveStatus';
+import { GraphicalSidebar } from '../pages/GraphicalSidebar';
+import type { analyzeGraphicalGeometry, GraphicalParcel } from '../pages/graphicalAreaGeometry';
+import { graphicSaveStatus, useGraphicSaveStatus, type GraphicSaveState } from '../pages/graphicalSaveStatus';
+
+const idle: GraphicSaveState = { acknowledgedWrites: 0, writing: false, failed: false, confirmation: false, draft: false };
+
+describe('graphicSaveStatus (#1993)', () => {
+  it('reports nothing before the session saved anything and never calls a draft saved', () => {
+    expect(graphicSaveStatus(idle, null)).toBeNull();
+    expect(graphicSaveStatus({ ...idle, draft: true }, 'saved')).toBe('draft');
+    expect(graphicSaveStatus({ ...idle, confirmation: true, draft: true }, 'saved')).toBe('confirmation');
+    expect(graphicSaveStatus({ ...idle, writing: true, draft: true }, 'failed')).toBe('saving');
+    expect(graphicSaveStatus({ ...idle, failed: true }, 'failed')).toBe('failed');
+    expect(graphicSaveStatus(idle, 'saved')).toBe('saved');
+  });
+
+  it('follows a write from saving to saved, or to failed while its error is shown', () => {
+    const { result, rerender } = renderHook((state: GraphicSaveState) => useGraphicSaveStatus(state), { initialProps: idle });
+    expect(result.current).toBeNull();
+    rerender({ ...idle, writing: true });
+    expect(result.current).toBe('saving');
+    rerender(idle);
+    expect(result.current).toBe('saved');
+    rerender({ ...idle, writing: true });
+    rerender({ ...idle, failed: true });
+    expect(result.current).toBe('failed');
+    // Dismissing or reloading the error leaves no failed change behind.
+    rerender(idle);
+    expect(result.current).toBeNull();
+    // An undo or redo acknowledged with a batch counts as saved without a visible write flag.
+    rerender({ ...idle, acknowledgedWrites: 1 });
+    expect(result.current).toBe('saved');
+  });
+
+  it('names the state in an accessible status without an action', () => {
+    const { rerender } = render(<GraphicalSaveStatus status={null} />);
+    expect(screen.getByRole('status')).toHaveTextContent('');
+    rerender(<GraphicalSaveStatus status="saved" />);
+    expect(screen.getByRole('status')).toHaveTextContent('Alle Änderungen gespeichert');
+    expect(screen.getByRole('img', { name: 'Alle Änderungen gespeichert' })).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+});
+
+describe('GraphicalModeSelector (#1993)', () => {
+  function Selector({ disabledReason }: { disabledReason?: string }) {
+    const [mode, setMode] = useState<GraphicalWorkspaceMode>('planning');
+    return <GraphicalModeSelector mode={mode} onChange={setMode} areasDisabledReason={disabledReason} />;
+  }
+
+  it('offers two mutually exclusive modes with Planning selected by default', () => {
+    render(<Selector />);
+    const group = screen.getByRole('group', { name: 'Modus' });
+    const planning = within(group).getByRole('button', { name: 'Anbauplanung' });
+    const areas = within(group).getByRole('button', { name: 'Flächen bearbeiten' });
+    expect(planning).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(areas);
+    expect(areas).toHaveAttribute('aria-pressed', 'true');
+    expect(planning).toHaveAttribute('aria-pressed', 'false');
+    // Pressing the selected option keeps the mode instead of clearing it.
+    fireEvent.click(areas);
+    expect(areas).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('keeps Edit areas visible but disabled while a planting draft is open', () => {
+    render(<Selector disabledReason="Schließe zuerst den offenen Pflanzenentwurf." />);
+    expect(screen.getByRole('button', { name: 'Flächen bearbeiten' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Anbauplanung' })).toHaveAttribute('aria-pressed', 'true');
+  });
+});
+
+describe('GraphicalSidebar (#1993)', () => {
+  const action = (onClick = vi.fn()) => ({ id: 'add-plants', label: 'Pflanzen hinzufügen', icon: <span />, onClick });
+
+  it('collapses to a rail that keeps the primary actions and keeps the content mounted', () => {
+    const onClick = vi.fn();
+    function Sidebar() {
+      const [expanded, setExpanded] = useState(true);
+      return (
+        <GraphicalSidebar variant="side" expanded={expanded} onExpandedChange={setExpanded} actions={[action(onClick)]} hasContent>
+          <label>Name <input defaultValue="Beet 1" /></label>
+        </GraphicalSidebar>
+      );
+    }
+    render(<Sidebar />);
+    const sidebar = screen.getByRole('complementary', { name: 'Seitenleiste der Grafik' });
+    expect(within(sidebar).queryByRole('heading')).not.toBeInTheDocument();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: 'Beet 2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Seitenleiste einklappen' }));
+    expect(sidebar).toHaveAttribute('data-expanded', 'false');
+    expect(screen.queryByRole('textbox', { name: 'Name' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Pflanzen hinzufügen' }));
+    expect(onClick).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Seitenleiste ausklappen' }));
+    // Collapsing only hid the field; the typed value is still there.
+    expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('Beet 2');
+  });
+
+  it('renders the narrow bottom sheet only when it has actions or content', () => {
+    const { rerender } = render(
+      <GraphicalSidebar variant="sheet" expanded={false} onExpandedChange={vi.fn()} actions={[]} hasContent={false} />,
+    );
+    expect(screen.queryByTestId('graphical-sidebar')).not.toBeInTheDocument();
+    const onExpandedChange = vi.fn();
+    rerender(
+      <GraphicalSidebar variant="sheet" expanded={false} onExpandedChange={onExpandedChange} actions={[action()]} hasContent>
+        <p>Inspektor</p>
+      </GraphicalSidebar>,
+    );
+    expect(screen.getByTestId('graphical-sidebar')).toHaveAttribute('data-variant', 'sheet');
+    expect(screen.getByRole('button', { name: 'Pflanzen hinzufügen' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Bereich vergrößern' }));
+    expect(onExpandedChange).toHaveBeenCalledWith(true);
+  });
+});
+
+describe('GraphicalGeometryWarnings (#1993)', () => {
+  type Analysis = ReturnType<typeof analyzeGraphicalGeometry>;
+  const report = (issues: GeometryIssue[], grossArea: number | null = 100) => ({
+    issues, uncertainIds: [], coverage: { grossArea, footprintArea: null, remainingArea: null },
+  }) as unknown as Analysis['locationReport'];
+  const parcel = (id: number, name: string) => ({
+    field: { id, name }, rect: { id, x: 0, y: 0, width: 1, height: 1 }, layout: { bedRects: [] },
+  }) as unknown as GraphicalParcel;
+
+  function Warnings({ analysis, outside = new Set<number>() }: { analysis: Analysis; outside?: ReadonlySet<number> }) {
+    const { t } = useTranslation(['fields', 'common']);
+    return (
+      <GraphicalGeometryWarnings t={t as TFunction<['fields', 'common']>} parcels={[parcel(1, 'Nord'), parcel(2, 'Süd')]}
+        analysis={analysis} outsideParcels={outside} focusArea={vi.fn()} />
+    );
+  }
+
+  it('shows no indicator when the location only lacks measurements', () => {
+    render(<Warnings analysis={{ locationReport: report([], null), parcelReports: new Map() }} />);
+    expect(screen.queryByTestId('graphical-geometry-warnings')).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('');
+  });
+
+  it('marks short gaps as warnings and overlaps as problems', async () => {
+    const gap: GeometryIssue = { kind: 'shortGap', ids: [1, 2], gapM: 0.2, recommendedM: 0.5 };
+    const { rerender } = render(<Warnings analysis={{ locationReport: report([gap]), parcelReports: new Map() }} />);
+    const indicator = screen.getByTestId('graphical-geometry-warnings');
+    expect(indicator).toHaveAttribute('data-severity', 'warning');
+    expect(indicator).toHaveAccessibleName('1 Layoutwarnung');
+
+    const overlap: GeometryIssue = { kind: 'overlap', ids: [1, 2] };
+    rerender(<Warnings analysis={{ locationReport: report([gap, overlap]), parcelReports: new Map() }} />);
+    expect(indicator).toHaveAttribute('data-severity', 'problem');
+    expect(indicator).toHaveAccessibleName('2 Layoutprobleme');
+    await act(async () => { fireEvent.click(indicator); });
+    const dialog = await screen.findByRole('dialog', { name: 'Layoutprüfung' });
+    expect(within(dialog).getByText('Nord überlappt Süd.').closest('li')).toHaveAttribute('data-severity', 'problem');
+    expect(within(dialog).getByText(/Zwischen Nord und Süd liegen/).closest('li')).toHaveAttribute('data-severity', 'warning');
+    expect(within(dialog).queryByText(/Standortmaße/)).not.toBeInTheDocument();
+  });
+});

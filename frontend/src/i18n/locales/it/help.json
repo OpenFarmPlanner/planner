@@ -266,13 +266,13 @@
     },
     "graphical": {
       "title": "Guida: superfici coltivate - vista grafica",
-      "intro": "Scegli un sito nella barra degli strumenti sopra il grafico. Ogni sito conserva lo zoom e lo spostamento. Usa Modifica superfici per cambiarne la disposizione.",
+      "intro": "Scegli un sito nella barra degli strumenti sopra il grafico. Ogni sito conserva lo zoom e lo spostamento. Pianifica le piante in Pianificazione e usa Modifica superfici per cambiarne la disposizione.",
       "sections": [
         {
           "title": "Come usarlo",
           "points": [
-            "Fai clic su un'aiuola o un appezzamento per mostrarne i dettagli.",
-            "Usa Modifica superfici per spostare aiuole e appezzamenti.",
+            "Fai clic su un’aiuola, un appezzamento o una piantagione per mostrarne i dettagli e le attività nel pannello laterale.",
+            "Passa a Modifica superfici per aggiungere, spostare o ridimensionare appezzamenti e aiuole. Canc verifica se puoi rimuovere la selezione.",
             "Trascina uno spazio vuoto per spostare la vista.",
             "Usa lo zoom con la rotellina del mouse o un gesto di pizzicamento.",
             "Usa Maiusc-clic o Ctrl/⌘-clic per aggiungere o togliere oggetti. Sul touchscreen tieni premuto un oggetto, scegli «Seleziona più elementi» e tocca gli altri oggetti.",
@@ -295,7 +295,9 @@
         "zoomOut": "Riduci",
         "fit": "Adatta l'intera vista",
         "fullscreen": "Mostra a schermo intero",
-        "editToggle": "Modifica le superfici e spostale trascinandole",
+        "editToggle": "Modalità Modifica superfici: aggiungi, sposta e modifica le superfici",
+        "saveStatus": "Stato del salvataggio: salvato, salvataggio in corso, non salvato, bozza aperta o conferma necessaria",
+        "layoutWarnings": "Avviso (passaggio troppo stretto) o problema (sovrapposizione, fuori dal limite) nello schema. Apre le superfici interessate.",
         "freeSite": "L’azzurro indica la superficie libera fuori dagli appezzamenti.",
         "freeParcel": "Il verde chiaro indica la superficie libera negli appezzamenti, fuori dalle aiuole.",
         "individualPlant": "Il punto indica la posizione del tronco. Il cerchio traslucido mostra la chioma stimata."

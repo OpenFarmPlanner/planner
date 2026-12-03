@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { Badge, Box, Button, IconButton, Popover, Stack, Typography } from '@mui/material';
-import RuleIcon from '@mui/icons-material/Rule';
+import ErrorOutlineIcon from '@mui/icons-material/ErrorOutlineOutlined';
+import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import { visuallyHidden } from '@mui/utils';
 import type { TFunction } from 'i18next';
 import { AppTooltip } from '../components/AppTooltip';
@@ -15,11 +16,25 @@ interface Subject {
   rect: Rect;
 }
 
+/**
+ * Overlaps and areas outside their boundary are problems; short gaps and missing path space are
+ * warnings (#1993).
+ */
+type Severity = 'problem' | 'warning';
+
 interface Warning {
   key: string;
   text: string;
   subjects: Subject[];
+  severity: Severity;
 }
+
+const severityOf = (issue: GeometryIssue): Severity =>
+  issue.kind === 'overlap' || issue.kind === 'outside' ? 'problem' : 'warning';
+
+const severityIcon = (severity: Severity) => severity === 'problem'
+  ? <ErrorOutlineIcon fontSize="small" color="error" />
+  : <WarningAmberIcon fontSize="small" color="warning" />;
 
 function describeIssues(
   issues: readonly GeometryIssue[],
@@ -27,10 +42,10 @@ function describeIssues(
   parent: Subject | null,
   t: TFunction<['fields', 'common']>,
 ): Warning[] {
-  return issues.flatMap(issue => {
+  return issues.flatMap((issue): Warning[] => {
     if (issue.kind === 'noPathSpace') {
       return parent ? [{ key: 'noPathSpace', text: t('fields:graphical.geometry.noPathSpace', { name: parent.name }),
-        subjects: [parent] }] : [];
+        subjects: [parent], severity: 'warning' }] : [];
     }
     if (issue.kind === 'outside') {
       const subject = subjects.get(issue.id);
@@ -38,7 +53,7 @@ function describeIssues(
       const text = parent
         ? t('fields:graphical.geometry.bedOutside', { name: subject.name, parent: parent.name })
         : t('fields:graphical.geometry.parcelOutside', { name: subject.name });
-      return [{ key: `outside-${issue.id}`, text, subjects: [subject] }];
+      return [{ key: `outside-${issue.id}`, text, subjects: [subject], severity: 'problem' }];
     }
     const first = subjects.get(issue.ids[0]);
     const second = subjects.get(issue.ids[1]);
@@ -46,13 +61,13 @@ function describeIssues(
     const names = { first: first.name, second: second.name };
     if (issue.kind === 'overlap') {
       return [{ key: `overlap-${issue.ids.join('-')}`, text: t('fields:graphical.geometry.overlap', names),
-        subjects: [first, second] }];
+        subjects: [first, second], severity: 'problem' }];
     }
     const locale = getActiveFormattingLocale();
     const centimeters = (distance: number) => formatLocalizedNumber(distance * 100, locale, { maximumFractionDigits: 2 });
     return [{ key: `gap-${issue.ids.join('-')}`, text: t('fields:graphical.geometry.shortGap', {
       ...names, actual: centimeters(issue.gapM), recommended: centimeters(issue.recommendedM),
-    }), subjects: [first, second] }];
+    }), subjects: [first, second], severity: 'warning' }];
   });
 }
 
@@ -74,10 +89,8 @@ function describeGraphicalWarnings(
   const locationIssues = analysis.locationReport.issues.filter(issue => issue.kind !== 'outside');
   const outsideIssues: GeometryIssue[] = Array.from(outsideParcels, id => ({ kind: 'outside', id }));
   const warnings = describeIssues([...outsideIssues, ...locationIssues], parcelSubjects, null, t);
+  // Missing location measurements are no layout issue (#1993), so they add no note either.
   const uncertainty: string[] = [];
-  if (analysis.locationReport.coverage.grossArea === null) {
-    uncertainty.push(t('fields:graphical.geometry.unknownLocation'));
-  }
   const listFormat = new Intl.ListFormat(getActiveFormattingLocale());
   const names = (ids: readonly number[], subjects: ReadonlyMap<number, Subject>) =>
     listFormat.format(ids.map(id => subjects.get(id)?.name ?? '').filter(Boolean));
@@ -110,12 +123,17 @@ export function GraphicalGeometryWarnings({ t, parcels, analysis, outsideParcels
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   const locationReport = analysis.locationReport;
   const parcelReports = [...analysis.parcelReports.values()];
-  const count = outsideParcels.size
-    + locationReport.issues.filter(issue => issue.kind === 'overlap' || issue.kind === 'shortGap').length
-    + parcelReports.reduce((total, report) => total + report.issues.length, 0);
-  const available = count > 0 || locationReport.coverage.grossArea === null
-    || locationReport.uncertainIds.length > 0 || parcelReports.some(report => report.uncertainIds.length > 0);
-  const label = count > 0 ? t('fields:graphical.geometry.open', { count }) : t('fields:graphical.geometry.title');
+  const issues = [
+    ...locationReport.issues.filter(issue => issue.kind === 'overlap' || issue.kind === 'shortGap'),
+    ...parcelReports.flatMap(report => report.issues),
+  ];
+  const count = outsideParcels.size + issues.length;
+  const severity: Severity = outsideParcels.size > 0 || issues.some(issue => severityOf(issue) === 'problem')
+    ? 'problem' : 'warning';
+  // Only real issues show the indicator: missing measurements alone are no layout problem.
+  const available = count > 0;
+  const label = t(severity === 'problem' ? 'fields:graphical.geometry.problems' : 'fields:graphical.geometry.warnings',
+    { count });
   const { warnings, uncertainty } = anchor ? describeGraphicalWarnings(parcels, analysis, outsideParcels, t)
     : { warnings: [], uncertainty: [] };
   return (
@@ -131,10 +149,12 @@ export function GraphicalGeometryWarnings({ t, parcels, analysis, outsideParcels
             aria-expanded={Boolean(anchor)}
             aria-controls={anchor ? id : undefined}
             onClick={event => setAnchor(event.currentTarget)}
+            data-testid="graphical-geometry-warnings"
+            data-severity={severity}
             sx={{ borderRadius: 0, width: 44, height: 44 }}
           >
-            <Badge color="warning" badgeContent={count}>
-              <RuleIcon fontSize="small" />
+            <Badge color={severity === 'problem' ? 'error' : 'warning'} badgeContent={count}>
+              {severityIcon(severity)}
             </Badge>
           </IconButton>
         </AppTooltip>
@@ -156,11 +176,18 @@ export function GraphicalGeometryWarnings({ t, parcels, analysis, outsideParcels
             {t('fields:graphical.geometry.title')}
           </Typography>
           {warnings.length > 0 ? (
-            <Stack component="ul" spacing={0.75} sx={{ m: 0, pl: 2.5 }}>
+            <Stack component="ul" spacing={0.75} sx={{ m: 0, p: 0 }}>
               {warnings.map(warning => (
-                <Box component="li" key={warning.key}>
-                  <Typography variant="body2">{warning.text}</Typography>
-                  <Stack direction="row" sx={{ flexWrap: 'wrap' }}>
+                <Box component="li" key={warning.key} data-severity={warning.severity}
+                  sx={{ listStyle: 'none', display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr)', columnGap: 1 }}>
+                  <Box sx={{ display: 'flex', pt: 0.25 }}>{severityIcon(warning.severity)}</Box>
+                  <Typography variant="body2">
+                    <Box component="span" sx={visuallyHidden}>
+                      {t(warning.severity === 'problem' ? 'fields:graphical.geometry.problem' : 'fields:graphical.geometry.warning')}:{' '}
+                    </Box>
+                    {warning.text}
+                  </Typography>
+                  <Stack direction="row" sx={{ flexWrap: 'wrap', gridColumn: 2 }}>
                     {warning.subjects.map((subject, index) => (
                       <Button key={index} size="small" sx={{ minHeight: 44 }} onClick={() => {
                         focusArea(subject.rect);

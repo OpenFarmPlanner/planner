@@ -1,5 +1,6 @@
 import { forwardRef, useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
-import { Box, Button, IconButton, MenuItem, Paper, Stack, Typography } from '@mui/material';
+import { createPortal } from 'react-dom';
+import { Box, Button, IconButton, MenuItem, Stack, Typography } from '@mui/material';
 import useEventCallback from '@mui/utils/useEventCallback';
 import CloseIcon from '@mui/icons-material/Close';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
@@ -167,7 +168,6 @@ interface OverlayProps {
   plantTasks: ReturnType<typeof useBedTasks>;
   cropPreview?: CropPreviewData;
   cropLayout?: CropLayoutEntry;
-  cropLayoutRect?: Rect;
   cropLayoutMenu?: { name: string; actions: HierarchyRowAction[] };
   onEditCropLayout?: () => void;
   onOpenCropLayoutPlan?: (id: number) => void;
@@ -179,6 +179,8 @@ interface OverlayProps {
   seasonId?: number;
   canComplete: boolean;
   showLocationLabel: boolean;
+  /** The sidebar or bottom-sheet node that shows the selected object's details (#1993). */
+  inspectorTarget: HTMLElement | null;
 }
 
 const isGraphicalMenu = (target: EventTarget | null) => target instanceof Element
@@ -210,8 +212,8 @@ export function GraphicalObjectOverlays({
   interaction, objects, viewport, stageWidth, stageHeight, openDetails, onOpenCrop, onStartCropPlan,
   areaActionHandlers, editPositionAction, onRemoveArea, onSelectEditArea, selectedEditAreas, areaMultiSelect,
   canEditPlant, onEditPlant, onRemovePlant, plantMultiSelect, onFocusObject, onZoomObject, editingAreas, hidePreview = false, bedTasks, plantTasks, cropPreview, cropReference, taskLayer, seasonId,
-  canComplete, showLocationLabel, cropLayout, cropLayoutRect, cropLayoutMenu, onEditCropLayout, onOpenCropLayoutPlan,
-  selectedEditPlant,
+  canComplete, showLocationLabel, cropLayout, cropLayoutMenu, onEditCropLayout, onOpenCropLayoutPlan,
+  selectedEditPlant, inspectorTarget,
 }: OverlayProps) {
   const { t, i18n } = useTranslation(['fields', 'hierarchy', 'common', 'dashboard', 'plantingPlans']);
   const titleId = useId();
@@ -258,7 +260,7 @@ export function GraphicalObjectOverlays({
     if (!selection) return;
     const onPointerDown = (event: PointerEvent) => {
       if (!(event.target instanceof Element) || preview.current?.contains(event.target)) return;
-      if (event.target.closest('[data-graphical-crop-time], [role="menu"], [role="dialog"]')) return;
+      if (event.target.closest('[data-graphical-crop-time], [role="menu"], [role="dialog"], [data-graphical-sidebar]')) return;
       keyboardPreview.current = null;
       if (!event.target.closest('.konvajs-content, [data-graphical-object-target]')) close();
     };
@@ -388,24 +390,8 @@ export function GraphicalObjectOverlays({
   const selectedCultivation = cropPreview?.entries.find(entry => entry.plan.id === cropLayout?.plan.id);
   const layoutPhase = cropReference && selectedCultivation ? bedCropPhaseLabel(selectedCultivation, t)
     : cropReference && cropLayout?.taskOnly ? t('graphical.display.outsideCropPeriod') : null;
-  const selectionBounds = cropLayoutRect ?? selection?.rect;
-  const selectedRect = selectionBounds ? projectViewportRect(selectionBounds, viewport) : null;
-  const narrow = stageWidth < 650 || interaction.device === 'touch';
   const cropDateDiffers = cropPreview && (cropPreview.reference.kind !== 'date'
     || cropPreview.reference.date !== formatDateToAPI(new Date()));
-  const previewWidth = Math.min(320, Math.max(124, stageWidth - (narrow && (selection?.type === 'bed' || selection?.type === 'plant') ? 72 : 120)));
-  const cx = selectedRect ? selectedRect.x + selectedRect.width / 2 : 12;
-  const below = selectedRect ? selectedRect.y + selectedRect.height + 8 : 50;
-  const previewLeft = narrow ? 8 : Math.max(8, Math.min(stageWidth - previewWidth - 110, cx - previewWidth / 2));
-  const rightOfObject = selectedRect ? selectedRect.x + selectedRect.width + 8 : 12;
-  const beside = !narrow && selectedRect && rightOfObject + previewWidth + 105 < stageWidth;
-  const previewMaxHeight = Math.min(stageHeight * 0.55, 360);
-  const previewPlacement = narrow ? { bottom: 8 }
-    : beside ? { top: Math.max(8, Math.min(stageHeight - previewMaxHeight - 8, selectedRect.y)) }
-      : below < stageHeight / 2 ? { top: Math.max(48, below) }
-        : { bottom: Math.max(8, Math.min(stageHeight * 0.45, stageHeight - (selectedRect?.y ?? stageHeight) + 8)) };
-  const previewOffset = previewPlacement.top ?? previewPlacement.bottom ?? 0;
-  const previewHeight = Math.max(0, Math.min(previewMaxHeight, stageHeight - previewOffset - 8));
   const bedTaskDescription = (id: number) => {
     if (!taskLayer) return undefined;
     if (bedTasks.failed) return t('graphical.taskLayer.loadError');
@@ -519,16 +505,12 @@ export function GraphicalObjectOverlays({
           </button>
         );
       })}</Box>
-      {selection && (
-        <Paper ref={preview} tabIndex={-1} role="region" aria-labelledby={titleId} data-testid="graphical-object-preview"
+      {selection && inspectorTarget && createPortal(
+        <Box ref={preview} tabIndex={-1} role="region" aria-labelledby={titleId} data-testid="graphical-object-preview"
           onKeyDown={event => {
             if (selection.type === 'plant') removeWithDeleteKey(event, selection);
           }}
-          elevation={6} sx={{
-            position: 'absolute', zIndex: 3, width: previewWidth, left: beside ? rightOfObject : previewLeft, p: 1.5,
-            maxHeight: previewHeight, overflowY: 'auto', touchAction: 'pan-y', overscrollBehavior: 'contain',
-            ...previewPlacement,
-          }}>
+          sx={{ p: 1.5, outline: 'none' }}>
           <Stack spacing={0.5}>
             <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
               <Typography id={titleId} component="h2" variant="subtitle2" sx={{ overflowWrap: 'anywhere', flex: 1 }}>
@@ -607,7 +589,8 @@ export function GraphicalObjectOverlays({
                 sx={{ alignSelf: 'flex-start', minHeight: 44 }}>{t('individualPlants.addTitle')}</Button>
             )}
           </Stack>
-        </Paper>
+        </Box>,
+        inspectorTarget,
       )}
       <CustomContextMenu open={Boolean(menuObject)} mouseX={menu?.point.x} mouseY={menu?.point.y}
         keyboardNavigation onClose={closeMenu} container={getGraphicalPortalContainer()} disableRestoreFocus

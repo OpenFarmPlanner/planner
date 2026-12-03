@@ -35,9 +35,10 @@ interface CanvasToolsProps {
   layers?: ReactNode;
   bottomInset?: number;
   individualPlants?: { active: boolean; toggle: () => void; add?: () => void };
-  /** The selection-box tool of Edit graphic (#1779). */
-  selectionBox?: { active: boolean; toggle: () => void };
+  /** The selection-box tool (#1779); disabled while a placement owns the canvas. */
+  selectionBox?: { active: boolean; toggle: () => void; disabled?: boolean };
   history?: { canUndo: boolean; canRedo: boolean; onUndo: () => void; onRedo: () => void };
+  /** The workspace toolbar's icon group (#1993): wide layouts show Undo, Redo and the selection box there. */
   wideHistoryTarget?: HTMLElement | null;
 }
 
@@ -139,10 +140,11 @@ export function GraphicalCanvasTools({
       shortcuts: 'F', shortcutHint: 'F' },
   ];
   const additional: Tool[] = [];
-  if (selectionBox) additional.push({
+  const selectionTool: Tool | null = selectionBox ? {
     id: 'selectionBox', label: t('graphical.selectionBox.tool'), icon: <HighlightAltIcon fontSize="small" />,
-    active: selectionBox.active, action: selectionBox.toggle,
-  });
+    active: selectionBox.active, action: selectionBox.toggle, disabled: selectionBox.disabled,
+  } : null;
+  if (selectionTool && !historyInWorkspace) additional.push(selectionTool);
   if (individualPlants) additional.push({
     id: 'individualPlants', label: t(individualPlants.add ? 'individualPlants.addTitle' : 'individualPlants.title'),
     icon: <ParkOutlinedIcon fontSize="small" />, active: individualPlants.active, opensPanel: true,
@@ -184,13 +186,13 @@ export function GraphicalCanvasTools({
 
   return (
     <>
-      {history && (wideHistoryTarget
-        ? createPortal(historyTools.map(toolButton), wideHistoryTarget)
-        : !compact && (fullscreen || wideHistoryTarget === undefined) && <Paper elevation={3}
-          data-graphical-annotation-obstacle sx={{ position: 'absolute', top: 12, left: 106,
+      {wideHistoryTarget ? (history || selectionTool) && createPortal(
+        [...historyTools, ...(selectionTool ? [selectionTool] : [])].map(toolButton), wideHistoryTarget,
+      ) : history && !compact && (fullscreen || wideHistoryTarget === undefined) && <Paper elevation={3}
+          data-graphical-annotation-obstacle sx={{ position: 'absolute', top: 12, left: 12,
           zIndex: 2, display: 'flex', borderRadius: 2, overflow: 'hidden' }}>
           {historyTools.map(toolButton)}
-        </Paper>)}
+        </Paper>}
       <Stack spacing={1} sx={{ position: 'absolute', top: 12, right: 12, zIndex: 2, alignItems: 'flex-end',
         maxHeight: `calc(100% - ${12 + bottomInset}px)` }}>
         {layers}

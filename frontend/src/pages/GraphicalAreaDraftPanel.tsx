@@ -1,4 +1,4 @@
-import { forwardRef, useRef, useState, type KeyboardEvent, type Ref } from 'react';
+import { forwardRef, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { Alert, Box, Button, IconButton, Paper, Stack, TextField, Typography } from '@mui/material';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined';
 import OpenWithIcon from '@mui/icons-material/OpenWith';
@@ -95,9 +95,11 @@ export function MeasurementFields({ lengthM, widthM, autoFocus = false, compact 
  * saved, and can be dragged or moved with the arrow keys.
  */
 export function GraphicalAreaDraftPanel({
-  title, values, blockedReason, saving, error, onChange, onNudge, onSave, onCancel,
+  title, values, blockedReason, saving, error, onChange, onNudge, onSave, onCancel, inline = false,
 }: {
   title: string;
+  /** In the sidebar (#1993) instead of floating over the canvas. */
+  inline?: boolean;
   values: AreaMeasurements;
   /** Why the area cannot be placed (an unmeasured parcel), or null. */
   blockedReason: string | null;
@@ -125,15 +127,15 @@ export function GraphicalAreaDraftPanel({
 
   return (
     <Paper component="section" aria-label={title} data-graphical-annotation-obstacle data-testid="graphical-area-draft"
-      elevation={4}
+      elevation={inline ? 0 : 4}
       onKeyDown={event => {
         if (event.key !== 'Escape') return;
         event.preventDefault();
         event.stopPropagation();
         onCancel();
       }}
-      sx={{
-        position: 'absolute', zIndex: 3, top: 48, left: 12, width: 'min(340px, calc(100% - 88px))', p: 1.5,
+      sx={inline ? { p: 1.5, borderRadius: 0 } : {
+        position: 'absolute', zIndex: 3, top: 12, left: 12, width: 'min(340px, calc(100% - 88px))', p: 1.5,
         // Short phone landscape: the form scrolls instead of hiding Save below the canvas.
         maxHeight: 'calc(100% - 56px)', overflowY: 'auto', overscrollBehavior: 'contain',
       }}>
@@ -196,13 +198,15 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
   onCancel: () => void;
   onEscape: () => void;
   onRemove?: () => void;
+  /** Further actions of the selected area in the sidebar (#1993), such as duplicate or exact position. */
+  extraActions?: ReactNode;
   /** Undo and redo of the unsaved measurements (#1780). */
   history?: { canUndo: boolean; canRedo: boolean; onUndo: () => void; onRedo: () => void };
   /** The measurement group lost focus. */
   onInputsBlur?: () => void;
 }>(function GraphicalDimensionToolbar({
   name, correction, automatic, allowPartial, values, notice, saving, blocked, error, unchanged, focusInputs, onChange, onSave, onCancel, onEscape,
-  history, onInputsBlur, reviewCurrent, onDeclaredAreaChange, onRemove,
+  history, onInputsBlur, reviewCurrent, onDeclaredAreaChange, onRemove, extraActions,
 }, ref) {
   const { t } = useTranslation(['fields', 'common', 'hierarchy']);
   const lengthInput = useRef<HTMLInputElement>(null);
@@ -249,6 +253,7 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
           <DraftHistoryButtons canUndo={history.canUndo} canRedo={history.canRedo} disabled={saving}
             onUndo={history.onUndo} onRedo={history.onRedo} />
         )}
+        {extraActions}
         {onRemove && <AppTooltip title={t('common:actions.delete')}>
           <IconButton aria-label={t('common:actions.delete')} aria-keyshortcuts="Delete" color="error"
             onClick={onRemove} sx={{ width: 44, height: 44 }}><DeleteOutlineIcon fontSize="small" /></IconButton>
@@ -303,7 +308,7 @@ export function GraphicalDrawingBanner({ title, sizeLabel, onCancel }: {
   return (
     <Paper component="section" aria-label={title} data-graphical-annotation-obstacle data-testid="graphical-draw-banner"
       elevation={4}
-      sx={{ position: 'absolute', zIndex: 3, top: 48, left: 12, width: 'min(340px, calc(100% - 88px))', px: 1.5, py: 1 }}>
+      sx={{ position: 'absolute', zIndex: 3, top: 12, left: 12, width: 'min(340px, calc(100% - 88px))', px: 1.5, py: 1 }}>
       <Stack direction={{ xs: 'column', sm: 'row' }} spacing={{ xs: 0.5, sm: 1 }} sx={{ alignItems: { xs: 'stretch', sm: 'center' } }}>
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Typography component="h2" variant="subtitle2" sx={{ overflowWrap: 'anywhere' }}>{title}</Typography>
