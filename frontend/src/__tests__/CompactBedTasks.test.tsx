@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Task } from '../api/types';
 import { BedTaskList } from '../components/tasks/BedTaskList';
@@ -49,6 +49,20 @@ describe('Graphic selection tasks', () => {
     rerender(list(tasks.filter(item => item.id >= 4)));
     expect(within(screen.getByRole('listitem')).getByText(i18n.t('dashboard:board.noDate'))).toBeVisible();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('updates dates and urgency across local midnight while the selection stays open', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 31, 23, 59, 59));
+    render(list([task(1, '2026-12-31'), task(2, '2027-01-01'), task(3, '2027-01-08')]));
+    const rows = screen.getAllByRole('listitem');
+    expect(rows[0]).toHaveTextContent('Heute');
+    expect(rows[1]).toHaveTextContent('Morgen');
+    expect(rows[2]).toHaveTextContent('8.1.2027');
+    act(() => vi.advanceTimersByTime(1000));
+    expect(rows[0]).toHaveTextContent(/Überfällig.*31.12.2026/);
+    expect(rows[1]).toHaveTextContent('Heute');
+    expect(rows[2]).toHaveTextContent('in 7 Tagen');
   });
 
   it('distinguishes loading, read failure and no outstanding tasks', () => {

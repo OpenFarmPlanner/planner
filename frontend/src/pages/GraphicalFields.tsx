@@ -97,7 +97,8 @@ import { graphicalBedCropFill, graphicalCropPhaseColor, graphicalGeometryOutline
 import { GraphicalCanvasTools } from "./GraphicalCanvasTools";
 import { GraphicalLayersControl } from './GraphicalDisplayControls';
 import { bedTaskColors } from "./graphicalBedTaskStyle";
-import { bedTaskDateBounds, orderBedTasks, summarizeBedTasks } from "../components/tasks/bedTaskUrgency";
+import { useBedTaskDateBounds } from "../components/tasks/useBedTaskDateBounds";
+import { orderBedTasks, summarizeBedTasks } from "../components/tasks/bedTaskUrgency";
 import { useAreaPlantingPlans, useBedTasks } from "../components/tasks/useBedTasks";
 import { isOpenTask } from "../components/tasks/taskBoard";
 import { readyForPlacement, useIndividualPlants, type IndividualPlacementAction } from "./useIndividualPlants";
@@ -630,7 +631,7 @@ export default function GraphicalFields({
   };
   const openTasksByBed = useMemo(() => new Map(Array.from(bedTasks.tasksByBed,
     ([id, tasks]) => [id, orderBedTasks(tasks.filter(isOpenTask))])), [bedTasks.tasksByBed]);
-  const { today, upcomingEnd } = bedTaskDateBounds(new Date());
+  const { today, upcomingEnd } = useBedTaskDateBounds();
   const taskSummaries = useMemo(() => new Map(Array.from(bedTasks.tasksByBed,
     ([id, tasks]) => [id, summarizeBedTasks(tasks, { today, upcomingEnd })])), [bedTasks.tasksByBed, today, upcomingEnd]);
   const plantTaskSummaries = useMemo(() => new Map(Array.from(bedTasks.taskTargetPlans,

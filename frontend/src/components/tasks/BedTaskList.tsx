@@ -7,7 +7,8 @@ import { useTranslation } from '../../i18n';
 import { formatSeasonDate, resolveSeasonDateLocale } from '../../seasons/formatSeasonDate';
 import LoadRetryButton from '../LoadRetryButton';
 import { isOpenTask } from './taskBoard';
-import { bedTaskDateBounds, bedTaskUrgencyLabel, orderBedTasks, summarizeBedTasks } from './bedTaskUrgency';
+import { useBedTaskDateBounds } from './useBedTaskDateBounds';
+import { bedTaskUrgencyLabel, orderBedTasks, summarizeBedTasks } from './bedTaskUrgency';
 import { CompactBedTaskRow } from './CompactBedTaskRow';
 import { taskDisplayTitle } from './taskTitles';
 
@@ -39,7 +40,7 @@ export function BedTaskList({
     completed: ordered.filter(task => task.status === 'completed'),
     cancelled: ordered.filter(task => task.status === 'cancelled'),
   };
-  const bounds = bedTaskDateBounds(new Date());
+  const bounds = useBedTaskDateBounds();
   const { urgency, outstanding, undated } = summarizeBedTasks(ordered, bounds);
   const visible = compact ? open.slice(0, 3) : open;
   const more = open.length - visible.length;
