@@ -76,7 +76,8 @@ import {
 } from '../components/buttons/segmentedControlStyles';
 import { getHistoryEntryTitle } from '../pages/cropsHistoryUtils';
 import {
-  GLOBAL_SNACKBAR_EVENT, GLOBAL_SNACKBAR_REMOVE_ACTION_EVENT, type GlobalSnackbarAction, type GlobalSnackbarDetail,
+  GLOBAL_SNACKBAR_EVENT, GLOBAL_SNACKBAR_REMOVE_ACTION_EVENT, GLOBAL_SNACKBAR_DISMISS_ACTION_EVENT,
+  type GlobalSnackbarAction, type GlobalSnackbarDetail,
 } from '../utils/globalSnackbar';
 import { createDemoProjectAndSwitch } from '../projects/demoProjectFlow';
 import { OPEN_CREATE_PROJECT_EVENT } from '../projects/projectCreationFlow';
@@ -327,17 +328,19 @@ function RootLayout() {
       }
       showSnackbar(detail.message, detail.severity ?? 'success', detail.actionLabel, detail.onAction, detail.autoHideDuration);
     };
-    const removeAction = (event: Event): void => {
+    const updateAction = (event: Event): void => {
       const { detail: action } = event as CustomEvent<GlobalSnackbarAction>;
       setSnackbar(current => current.open && current.onAction === action
-        ? { ...current, onAction: undefined, actionLabel: undefined } : current);
+        ? { ...current, open: event.type !== GLOBAL_SNACKBAR_DISMISS_ACTION_EVENT, actionLabel: undefined } : current);
     };
 
     window.addEventListener(GLOBAL_SNACKBAR_EVENT, handleGlobalSnackbar);
-    window.addEventListener(GLOBAL_SNACKBAR_REMOVE_ACTION_EVENT, removeAction);
+    window.addEventListener(GLOBAL_SNACKBAR_REMOVE_ACTION_EVENT, updateAction);
+    window.addEventListener(GLOBAL_SNACKBAR_DISMISS_ACTION_EVENT, updateAction);
     return () => {
+      window.removeEventListener(GLOBAL_SNACKBAR_DISMISS_ACTION_EVENT, updateAction);
       window.removeEventListener(GLOBAL_SNACKBAR_EVENT, handleGlobalSnackbar);
-      window.removeEventListener(GLOBAL_SNACKBAR_REMOVE_ACTION_EVENT, removeAction);
+      window.removeEventListener(GLOBAL_SNACKBAR_REMOVE_ACTION_EVENT, updateAction);
     };
   }, [showSnackbar, setSnackbar]);
 
@@ -2154,14 +2157,14 @@ function RootLayout() {
 
       <AlertSnackbar
         open={snackbar.open}
-        ignoreClickAway={Boolean(snackbar.onAction)}
+        ignoreClickAway={Boolean(snackbar.actionLabel && snackbar.onAction)}
         autoHideDuration={snackbar.autoHideDuration}
         onClose={() => setSnackbar((prev) => ({ ...prev, open: false }))}
         message={snackbar.message}
         severity={snackbar.severity}
         closeText={t('common:actions.close')}
         alertSx={{ width: '100%' }}
-        snackbarSx={snackbar.onAction ? theme => ({ zIndex: theme.zIndex.snackbar + 1 }) : undefined}
+        snackbarSx={snackbar.actionLabel && snackbar.onAction ? theme => ({ zIndex: theme.zIndex.snackbar + 1 }) : undefined}
         action={snackbar.actionLabel && snackbar.onAction ? (
           <Button
             color="inherit"

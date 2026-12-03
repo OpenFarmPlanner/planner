@@ -144,8 +144,9 @@ test('removes an unused bed with Delete and removes a late-observed bed from the
   await expect(page.getByText('„Leeres Beet“ entfernt.')).toBeVisible();
   expect(writes.filter(path => path.endsWith('/growing-area-removal/confirm/'))).toHaveLength(1);
   await page.getByRole('alert').getByRole('button', { name: 'Rückgängig', exact: true }).click();
-  await expect(page.getByText('Entfernen rückgängig gemacht.')).toBeVisible();
   await expect(unusedTarget).toHaveCount(1);
+  expect(await page.getByText('Entfernen rückgängig gemacht.').count()).toBe(0);
+  await expect(page.getByText('„Leeres Beet“ entfernt.')).toBeHidden();
 
   const usedTarget = page.locator(`[data-graphical-object-target="bed:${used.id}"]`);
   await usedTarget.press('Shift+F10');
@@ -231,9 +232,12 @@ test('selects beds of one kind with Shift and removes them together with one Und
   await expect(target(beds[2].id)).toHaveCount(1);
   await expect(bar).toHaveCount(0);
 
-  await page.getByRole('alert').getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect(page.getByRole('alert').getByRole('button', { name: 'Rückgängig', exact: true })).toBeVisible();
+  await page.getByTestId('graphical-history-tools').getByRole('button', { name: 'Rückgängig' }).click();
   await expect(target(beds[0].id)).toHaveCount(1);
   await expect(target(beds[1].id)).toHaveCount(1);
+  await expect(page.getByText('2 Anbauflächen entfernt.')).toBeHidden({ timeout: 1000 });
+  expect(await page.getByText('Gespeicherte Änderung rückgängig gemacht.').count()).toBe(0);
 });
 
 test('undoes a saved removal with Ctrl+Z through the checked revert, and only once (#1780)', async ({ page, request }) => {
@@ -272,12 +276,12 @@ test('undoes a saved removal with Ctrl+Z through the checked revert, and only on
   await toggleGraphicEdit(page);
   await target(kept.id).focus();
   await page.keyboard.press('ControlOrMeta+Z');
-  await expect(page.getByText('Gespeicherte Änderung rückgängig gemacht.')).toBeVisible();
   await expect(target(removed.id)).toHaveCount(1);
-  // The confirmation replaces the removal's snackbar, so its Undo cannot revert a second time.
+  expect(await page.getByText('Gespeicherte Änderung rückgängig gemacht.').count()).toBe(0);
+  await expect(page.getByText('„Kurzes Beet“ entfernt.')).toBeHidden();
   await expect(snackbarUndo).toHaveCount(0);
   expect(reverts).toHaveLength(1);
-  // Nothing saved is left to undo, and saved changes are never redone.
+  // This removal leaves no undo or redo receipt.
   await page.keyboard.press('ControlOrMeta+Z');
   await page.keyboard.press('ControlOrMeta+Y');
   expect(reverts).toHaveLength(1);
