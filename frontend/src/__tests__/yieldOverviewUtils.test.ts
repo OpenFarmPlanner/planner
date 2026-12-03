@@ -2,11 +2,14 @@ import { describe, expect, it } from 'vitest';
 import {
   formatCompactYield,
   formatIsoWeek,
+  formatSegmentYield,
+  formatYieldAxisTick,
   getYieldAxisLabelStep,
   mergeCropYields,
   type YieldCalendarCrop,
 } from '../pages/yieldOverviewUtils';
 import { formatDateToAPI } from '../utils/isoDate';
+import { resolveLocaleFromLanguage } from '../utils/numberLocalization';
 
 describe('formatCompactYield', () => {
   it('keeps one fraction digit for small values', () => {
@@ -15,6 +18,35 @@ describe('formatCompactYield', () => {
 
   it('drops fraction digits for values of ten or more', () => {
     expect(formatCompactYield(12.7, 'en-US')).toBe('13');
+  });
+});
+
+// Every supported UI language; only English keeps the decimal point (#1132).
+const YIELD_LABELS_BY_LANGUAGE = [
+  { language: 'de', compact: '8,4', tick: '20,4', segment: '0,75' },
+  { language: 'en', compact: '8.4', tick: '20.4', segment: '0.75' },
+  { language: 'fr', compact: '8,4', tick: '20,4', segment: '0,75' },
+  { language: 'es', compact: '8,4', tick: '20,4', segment: '0,75' },
+  { language: 'it', compact: '8,4', tick: '20,4', segment: '0,75' },
+  { language: 'pt', compact: '8,4', tick: '20,4', segment: '0,75' },
+  { language: 'nl', compact: '8,4', tick: '20,4', segment: '0,75' },
+] as const;
+
+describe.each(YIELD_LABELS_BY_LANGUAGE)('yield labels in $language', ({ language, compact, tick, segment }) => {
+  const locale = resolveLocaleFromLanguage(language);
+
+  it('formats the legend total with the language decimal separator', () => {
+    expect(formatCompactYield(8.4, locale)).toBe(compact);
+  });
+
+  it('formats an axis tick with one fraction digit', () => {
+    expect(formatYieldAxisTick(20.4, locale)).toBe(tick);
+    expect(formatYieldAxisTick(0, locale)).toBe(language === 'en' ? '0.0' : '0,0');
+  });
+
+  it('formats an exact segment yield with two fraction digits', () => {
+    expect(formatSegmentYield(0.75, locale)).toBe(segment);
+    expect(formatSegmentYield(4, locale)).toBe(language === 'en' ? '4.00' : '4,00');
   });
 });
 

@@ -21,9 +21,12 @@ import { useTranslation } from "../i18n";
 import { YieldChartSegment } from "./YieldChartSegment";
 import { useYieldChartData } from "./useYieldChartData";
 import { getCropDisplayName } from "../crops/cropDisplay";
+import { formatLocalizedNumber, resolveLocaleFromLanguage } from "../utils/numberLocalization";
 import {
   ALL_CROPS,
   formatCompactYield,
+  formatSegmentYield,
+  formatYieldAxisTick,
   getYieldAxisLabelStep,
   type ChartPeriod,
 } from "./yieldOverviewUtils";
@@ -54,11 +57,9 @@ export function YieldDistributionChart({
 }: YieldDistributionChartProps) {
   const { t, i18n } = useTranslation(["yieldOverview", "common"]);
   const locale = i18n.resolvedLanguage ?? i18n.language;
+  const formattingLocale = resolveLocaleFromLanguage(locale);
   const yieldUnitLabel = t('common:units.kilograms');
   const [isBreakdownOpen, setBreakdownOpen] = useState(false);
-  const formatBreakdownYield = useMemo(
-    () => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }), [locale],
-  );
   const navigate = useNavigate();
   const { chartData, chartCrops, maxTotalYield, yearBoundary } = useYieldChartData(
     weeklyYield,
@@ -132,9 +133,9 @@ export function YieldDistributionChart({
   }, [navigate]);
 
   const copySegmentSummary = useCallback((payload: YieldContextMenuPayload) => {
-    const summary = `${payload.cropName} · ${payload.periodLabel} · ${payload.yieldValue.toFixed(2)} ${yieldUnitLabel}`;
+    const summary = `${payload.cropName} · ${payload.periodLabel} · ${formatSegmentYield(payload.yieldValue, formattingLocale)} ${yieldUnitLabel}`;
     copyTextToClipboardSilently(summary);
-  }, [yieldUnitLabel]);
+  }, [formattingLocale, yieldUnitLabel]);
 
   // Keyboard navigation between bars — the chart-region reference
   // implementation described in docs/keyboard-architecture.md. Only one
@@ -352,10 +353,7 @@ export function YieldDistributionChart({
             {visibleLegendCrops.map((crop) => {
               const isHighlighted = activeHighlightedCropId === crop.id;
               const isDimmed = activeHighlightedCropId !== null && !isHighlighted;
-              const formattedYield = formatCompactYield(
-                crop.totalYield,
-                i18n.resolvedLanguage ?? i18n.language,
-              );
+              const formattedYield = formatCompactYield(crop.totalYield, formattingLocale);
               return (
                 <Box
                   key={crop.id}
@@ -454,7 +452,7 @@ export function YieldDistributionChart({
                   variant="caption"
                   sx={{ textAlign: "right", color: "text.secondary" }}
                 >
-                  {tick.toFixed(1)} {yieldUnitLabel}
+                  {formatYieldAxisTick(tick, formattingLocale)} {yieldUnitLabel}
                 </Typography>
               ))}
             </Box>
@@ -523,6 +521,7 @@ export function YieldDistributionChart({
                           tooltipYieldLabel={tooltipYieldLabel}
                           actionsLabel={actionsLabel}
                           yieldUnitLabel={yieldUnitLabel}
+                          formattingLocale={formattingLocale}
                           onFocusSegment={setFocusedSegmentKey}
                           onHoverStart={setHoveredSegmentKey}
                           onHoverEnd={handleHoverEnd}
@@ -626,7 +625,7 @@ export function YieldDistributionChart({
                       <TableRow key={`${column.id}:${crop.crop_id}`}>
                         <TableCell>{column.primaryLabel} {column.secondaryLabel}</TableCell>
                         <TableCell component="th" scope="row">{getCropDisplayName(crop)}</TableCell>
-                        <TableCell align="right">{formatBreakdownYield.format(crop.yield)}</TableCell>
+                        <TableCell align="right">{formatLocalizedNumber(crop.yield, formattingLocale, { maximumFractionDigits: 2 })}</TableCell>
                       </TableRow>
                     )))}
                   </TableBody>

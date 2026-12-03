@@ -8,6 +8,7 @@ import { buildHierarchyRows } from '../components/hierarchy/utils/hierarchyUtils
 import { createBed, createField, createLocation } from './helpers/factories';
 import { mockT } from './helpers/testI18n';
 import { TruncatedTextWithTooltip } from '../components/TruncatedTextWithTooltip';
+import i18next from 'i18next';
 
 vi.mock('../i18n', () => ({
   useTranslation: () => ({ t: mockT }),
@@ -688,6 +689,81 @@ describe('hierarchy components and behaviors', () => {
     expect(lengthColumn?.valueGetter?.(undefined, fieldRow as never, {} as never, {} as never)).toBe(6);
     expect(widthColumn?.valueGetter?.(undefined, fieldRow as never, {} as never, {} as never)).toBe(4);
     expect(areaColumn?.valueGetter?.(undefined, fieldRow as never, {} as never, {} as never)).toBe(24);
+  });
+
+  it('shows dimensions and area in the active UI language and follows a live switch (#1132)', async () => {
+    const columns = createHierarchyColumns(
+      vi.fn(),
+      vi.fn(),
+      vi.fn(),
+      vi.fn(),
+      vi.fn(),
+      vi.fn(),
+      vi.fn(),
+      mockT as never,
+    );
+    const bedRow = { id: 100, type: 'bed', level: 2, length_m: 28.8, width_m: 0.75, area_sqm: 21.6 };
+    const renderedText = (field: string): string => {
+      const column = columns.find((candidate) => candidate.field === field)!;
+      const value = column.valueGetter?.(undefined as never, bedRow as never, column, {} as never);
+      const formattedValue = column.valueFormatter?.(value as never, bedRow as never, column, {} as never);
+      const { container, unmount } = render(
+        <>{column.renderCell?.({ id: bedRow.id, field, value, formattedValue, row: bedRow } as never)}</>,
+      );
+      const text = container.textContent ?? '';
+      unmount();
+      return text;
+    };
+
+    try {
+      await i18next.changeLanguage('it');
+      expect([renderedText('length_m'), renderedText('width_m'), renderedText('area_sqm')])
+        .toEqual(['28,8', '0,75', '21,6']);
+
+      await i18next.changeLanguage('en');
+      expect([renderedText('length_m'), renderedText('width_m'), renderedText('area_sqm')])
+        .toEqual(['28.8', '0.75', '21.6']);
+
+      await i18next.changeLanguage('pt');
+      expect(renderedText('width_m')).toBe('0,75');
+    } finally {
+      await i18next.changeLanguage('de');
+    }
+    // The row keeps its numbers; only the displayed text is localized.
+    expect(bedRow.width_m).toBe(0.75);
+  });
+
+  it('localizes the value shown in an incomplete dimension cell', () => {
+    const columns = createHierarchyColumns(
+      vi.fn(),
+      vi.fn(),
+      vi.fn(),
+      vi.fn(),
+      vi.fn(),
+      vi.fn(),
+      vi.fn(),
+      mockT as never,
+    );
+    const widthColumn = columns.find((column) => column.field === 'width_m')!;
+    const incompleteRow = { id: 'field-1', type: 'field', level: 1, length_m: null, width_m: 2.5, area_sqm: null };
+    const formattedValue = widthColumn.valueFormatter?.(2.5 as never, incompleteRow as never, widthColumn, {} as never);
+    const lengthColumn = columns.find((column) => column.field === 'length_m')!;
+
+    render(
+      <>
+        {widthColumn.renderCell?.({ id: 'field-1', field: 'width_m', value: 2.5, formattedValue, row: incompleteRow } as never)}
+        {lengthColumn.renderCell?.({
+          id: 'field-1',
+          field: 'length_m',
+          value: null,
+          formattedValue: lengthColumn.valueFormatter?.(null as never, incompleteRow as never, lengthColumn, {} as never),
+          row: incompleteRow,
+        } as never)}
+      </>,
+    );
+
+    expect(screen.getByText('2,5')).toBeInTheDocument();
+    expect(screen.getByText('—')).toBeInTheDocument();
   });
 
   it('applies missing-dimension marker classes only to incomplete cells', () => {

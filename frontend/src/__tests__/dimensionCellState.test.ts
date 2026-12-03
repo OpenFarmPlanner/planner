@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest';
 import type { HierarchyRow } from '../components/hierarchy/utils/types';
 import {
   calculateAreaValue,
+  formatBedAreaOverflowValues,
+  formatDimensionDisplayValue,
   getDimensionRowState,
   isDimensionCellIncomplete,
 } from '../components/hierarchy/utils/dimensionCellState';
+import { resolveLocaleFromLanguage } from '../utils/numberLocalization';
 
 const row = (overrides: Partial<HierarchyRow>): HierarchyRow =>
   (({
@@ -67,5 +70,40 @@ describe('isDimensionCellIncomplete', () => {
 
   it('flags the area cell when neither an area nor a full length/width pair exists', () => {
     expect(isDimensionCellIncomplete('area', state({ hasLength: true }))).toBe(true);
+  });
+});
+
+// Every supported UI language; only English keeps the decimal point (#1132).
+describe.each([
+  { language: 'de', width: '0,75', area: '21,6', overflow: '100,00' },
+  { language: 'en', width: '0.75', area: '21.6', overflow: '100.00' },
+  { language: 'fr', width: '0,75', area: '21,6', overflow: '100,00' },
+  { language: 'es', width: '0,75', area: '21,6', overflow: '100,00' },
+  { language: 'it', width: '0,75', area: '21,6', overflow: '100,00' },
+  { language: 'pt', width: '0,75', area: '21,6', overflow: '100,00' },
+  { language: 'nl', width: '0,75', area: '21,6', overflow: '100,00' },
+] as const)('dimension display in $language', ({ language, width, area, overflow }) => {
+  const locale = resolveLocaleFromLanguage(language);
+
+  it('formats dimensions and areas in the language of the UI', () => {
+    expect(formatDimensionDisplayValue(0.75, locale)).toBe(width);
+    expect(formatDimensionDisplayValue(21.6, locale)).toBe(area);
+    expect(formatDimensionDisplayValue(12, locale)).toBe('12');
+  });
+
+  it('formats the bed-area overflow message values with two fraction digits', () => {
+    expect(formatBedAreaOverflowValues(100, 100, locale)).toEqual({ sum: overflow, max: overflow });
+  });
+});
+
+describe('formatDimensionDisplayValue', () => {
+  it('leaves a missing value empty', () => {
+    expect(formatDimensionDisplayValue(null, 'de-DE')).toBe('');
+    expect(formatDimensionDisplayValue(undefined, 'de-DE')).toBe('');
+    expect(formatDimensionDisplayValue('', 'de-DE')).toBe('');
+  });
+
+  it('formats a numeric string as a number', () => {
+    expect(formatDimensionDisplayValue('21.6', 'it-IT')).toBe('21,6');
   });
 });

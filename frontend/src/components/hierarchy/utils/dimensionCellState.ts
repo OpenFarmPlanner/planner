@@ -1,6 +1,7 @@
 // Pure dimension/area logic for the hierarchy grid: derives displayed area
 // values and per-cell completeness state (used to highlight missing dimensions).
 
+import { formatLocalizedNumber, getActiveFormattingLocale } from '../../../utils/numberLocalization';
 import type { HierarchyRow } from './types';
 
 export type DimensionCellType = 'length' | 'width' | 'area';
@@ -37,6 +38,27 @@ const parseNumericValue = (value: unknown): number | undefined => {
     return Number.isFinite(parsed) ? parsed : undefined;
   }
   return undefined;
+};
+
+/** Display text of a dimension or area cell in the given formatting locale;
+ * empty for a missing value. Display only: the row keeps the numeric value. */
+export const formatDimensionDisplayValue = (value: unknown, locale: string): string => {
+  const numericValue = parseNumericValue(value);
+  if (numericValue === undefined) {
+    return value === null || value === undefined ? '' : String(value);
+  }
+  return formatLocalizedNumber(numericValue, locale);
+};
+
+/** `sum`/`max` of the bed-area-exceeds-field message, in square metres with
+ * two fraction digits in the active UI language. */
+export const formatBedAreaOverflowValues = (
+  sum: number,
+  max: number,
+  locale: string = getActiveFormattingLocale(),
+): { sum: string; max: string } => {
+  const options = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
+  return { sum: formatLocalizedNumber(sum, locale, options), max: formatLocalizedNumber(max, locale, options) };
 };
 
 /** Which dimensions a field/bed row currently has. Returns null for row types
