@@ -9,6 +9,7 @@ import { ContextMenuIndicator } from "../components/contextMenu/ContextMenuIndic
 import { contextMenuIndicatorHostSx } from "../components/contextMenu/contextMenuIndicatorStyles";
 import { AppTooltip } from '../components/AppTooltip';
 import { alpha } from '@mui/material/styles';
+import { formatSegmentYield } from './yieldOverviewUtils';
 
 export interface YieldSegmentPayload {
   cropId: number;
@@ -36,6 +37,8 @@ interface YieldChartSegmentProps {
   tooltipYieldLabel: string;
   actionsLabel: string;
   yieldUnitLabel: string;
+  /** Formatting locale of the active UI language (a primitive, so memo stays effective). */
+  formattingLocale: string;
   onFocusSegment: (segmentKey: string) => void;
   onHoverStart: (segmentKey: string) => void;
   onHoverEnd: (segmentKey: string) => void;
@@ -81,6 +84,7 @@ export const YieldChartSegment = memo(function YieldChartSegment({
   tooltipYieldLabel,
   actionsLabel,
   yieldUnitLabel,
+  formattingLocale,
   onFocusSegment,
   onHoverStart,
   onHoverEnd,
@@ -92,6 +96,7 @@ export const YieldChartSegment = memo(function YieldChartSegment({
   registerElement,
 }: YieldChartSegmentProps) {
   const payload: YieldSegmentPayload = { cropId, cropName, periodLabel, yieldValue };
+  const formattedYield = formatSegmentYield(yieldValue, formattingLocale);
 
   return (
     <AppTooltip
@@ -129,7 +134,7 @@ export const YieldChartSegment = memo(function YieldChartSegment({
             <Typography variant="caption" data-yield-tooltip-label="true" sx={{ fontWeight: 600 }}>
               {tooltipYieldLabel}:
             </Typography>
-            <Typography variant="caption">{yieldValue.toFixed(2)} {yieldUnitLabel}</Typography>
+            <Typography variant="caption">{formattedYield} {yieldUnitLabel}</Typography>
           </Box>
         </Box>
       }
@@ -140,7 +145,7 @@ export const YieldChartSegment = memo(function YieldChartSegment({
         data-rmg-component="yield-segment"
         role="button"
         tabIndex={isTabbable ? 0 : -1}
-        aria-label={`${cropName}, ${periodLabel}, ${yieldValue.toFixed(2)} ${yieldUnitLabel}`}
+        aria-label={`${cropName}, ${periodLabel}, ${formattedYield} ${yieldUnitLabel}`}
         onFocus={() => onFocusSegment(segmentKey)}
         onKeyDown={(event) => onKeyDownSegment(event, columnIndex, cropIndex, payload)}
         onMouseEnter={() => onHoverStart(segmentKey)}

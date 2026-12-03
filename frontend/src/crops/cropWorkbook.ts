@@ -4,10 +4,13 @@ import {
   binary, call, cell, column, concat, internalLinkPrefix, num, text, type FormulaExpr, type TabularFormula,
 } from '../export/workbookFormula';
 import {
-  CHOICE_SEPARATOR, CROP_REF_KEY, OFFER_COLUMNS, OFFER_REF_KEY, PACKAGE_COLUMNS, PACKAGE_UNIT_OPTIONS,
-  SEED_EXEMPTION_OPTIONS, SEED_STATUS_OPTIONS, exchangeHeader, exchangeInfoSheet, exchangeSheetNames, offerRecords,
-  offerRows, packageRows, tabularColumns, type ExchangeSheetNames, type OfferRecord,
+  CATALOGUE_IDENTITY_KEY, CHOICE_SEPARATOR, CROP_REF_KEY, OFFER_COLUMNS, OFFER_REF_KEY, PACKAGE_COLUMNS,
+  PACKAGE_UNIT_OPTIONS, PLANT_HEALTH_COLUMNS, PLANT_HEALTH_NAME_KEY, SEED_EXEMPTION_OPTIONS, SEED_STATUS_OPTIONS,
+  exchangeHeader, exchangeInfoSheet, exchangeSheetNames, offerRecords, offerRows, packageRows, plantHealthRecords,
+  plantHealthRows, tabularColumns, type ExchangeSheetNames, type OfferRecord, type PlantHealthRecord,
 } from './cropExchangeColumns';
+import { PLANT_HEALTH_NAMES_KEY, PLANT_HEALTH_STATE_KEY } from './plantHealthExchange';
+import { PLANT_HEALTH_STATE_LABELS } from './spreadsheetColumns';
 
 /**
  * The ODS/XLSX form of the portable crop export (#2001): the #2000 tables plus
@@ -22,6 +25,7 @@ type T = (key: string, options?: Record<string, unknown>) => string;
 export const WORKBOOK_COLUMN_KEYS = {
   cropChoice: 'crop_choice', offerLinks: 'offer_links', offerChoice: 'offer_choice',
   cultureLink: 'culture_link', packageLinks: 'package_links', offerLink: 'offer_link', guide: 'guide',
+  plantHealthLinks: 'plant_health_links',
 } as const;
 export const WORKBOOK_ONLY_KEYS: ReadonlySet<string> = new Set(Object.values(WORKBOOK_COLUMN_KEYS));
 
@@ -40,8 +44,12 @@ const PACKAGE_KEYS = [
   OFFER_REF_KEY, 'crop_name', 'variety', 'supplier_name', WORKBOOK_COLUMN_KEYS.offerLink,
   'size_value', 'size_unit', 'price', 'package_currency',
 ];
+const PLANT_HEALTH_KEYS = [
+  CROP_REF_KEY, 'crop_name', 'variety', WORKBOOK_COLUMN_KEYS.cultureLink, PLANT_HEALTH_NAME_KEY, CATALOGUE_IDENTITY_KEY,
+];
 const OFF = (key: string): number => OFFER_KEYS.indexOf(key);
 const PKG = (key: string): number => PACKAGE_KEYS.indexOf(key);
+const PH = (key: string): number => PLANT_HEALTH_KEYS.indexOf(key);
 
 const NAV_HEADERS: Record<string, string> = {
   [WORKBOOK_COLUMN_KEYS.cropChoice]: 'export.columns.cropChoice',
@@ -50,6 +58,7 @@ const NAV_HEADERS: Record<string, string> = {
   [WORKBOOK_COLUMN_KEYS.cultureLink]: 'export.columns.cultureLink',
   [WORKBOOK_COLUMN_KEYS.packageLinks]: 'export.columns.packageLinks',
   [WORKBOOK_COLUMN_KEYS.offerLink]: 'export.columns.offerLink',
+  [WORKBOOK_COLUMN_KEYS.plantHealthLinks]: 'export.columns.plantHealthLinks',
 };
 
 /** The exchange columns in workbook order; added and lookup columns hold formulas. */
@@ -108,18 +117,29 @@ const backLink = (t: T, sheet: string, targetCol: number, key: FormulaExpr, keyC
 
 const lookupCell = (formula: FormulaExpr, value: string | null | undefined): TabularFormula => ({ formula, value: value ?? '' });
 
+/**
+ * Positions in a culture row: `rest` is the part after the variety, and the
+ * pest and disease link follows the entries' source column at `plantHealthAt`.
+ */
+interface CultureLayout { plantHealthAt: number }
+
 function* cultureRowsWithNavigation(
   rows: Iterable<readonly TabularCell[]>, crops: readonly Crop[], refs: readonly string[],
-  records: OfferRecord[], names: ExchangeSheetNames, t: T,
+  records: OfferRecord[], healthRecords: PlantHealthRecord[], names: ExchangeSheetNames, layout: CultureLayout, t: T,
 ): Generator<TabularSheetCell[]> {
   const offerCounts = new Map<string, number>();
   for (const record of records) offerCounts.set(record.cropRef, (offerCounts.get(record.cropRef) ?? 0) + 1);
+  const healthCounts = new Map<string, number>();
+  for (const record of healthRecords) healthCounts.set(record.cropRef, (healthCounts.get(record.cropRef) ?? 0) + 1);
+  const split = (rest: TabularSheetCell[], link: TabularSheetCell): TabularSheetCell[] => (layout.plantHealthAt < 0
+    ? rest : [...rest.slice(0, layout.plantHealthAt + 1), link, ...rest.slice(layout.plantHealthAt + 1)]);
   let index = -1;
   for (const [ref, ...cells] of rows) {
     const [name, variety, ...rest] = cells;
     if (index === -1) {
       yield [ref, exchangeHeader(t, NAV_HEADERS.crop_choice, WORKBOOK_COLUMN_KEYS.cropChoice), name, variety,
-        exchangeHeader(t, NAV_HEADERS.offer_links, WORKBOOK_COLUMN_KEYS.offerLinks), ...rest];
+        exchangeHeader(t, NAV_HEADERS.offer_links, WORKBOOK_COLUMN_KEYS.offerLinks),
+        ...split(rest, exchangeHeader(t, NAV_HEADERS.plant_health_links, WORKBOOK_COLUMN_KEYS.plantHealthLinks))];
     } else {
       const label: TabularFormula = {
         formula: call('IF', binary('=', cell(CUL.key), text('')), text(''), concat(cell(CUL.key), text(CHOICE_SEPARATOR),
@@ -128,7 +148,10 @@ function* cultureRowsWithNavigation(
       };
       const links = relatedLinks(t, CUL.key, { sheet: names.offers, col: OFF(CROP_REF_KEY), linkCol: OFF(CROP_REF_KEY) },
         ['export.links.offers', 'export.links.noOffers'], offerCounts.get(refs[index]) ?? 0);
-      yield [ref, label, name, variety, links, ...rest];
+      const healthLinks = relatedLinks(t, CUL.key,
+        { sheet: names.plantHealth, col: PH(CROP_REF_KEY), linkCol: PH(PLANT_HEALTH_NAME_KEY) },
+        ['export.links.plantHealth', 'export.links.noPlantHealth'], healthCounts.get(refs[index]) ?? 0);
+      yield [ref, label, name, variety, links, ...split(rest, healthLinks)];
     }
     index++;
   }
@@ -180,26 +203,58 @@ function* workbookPackageRows(records: OfferRecord[], names: ExchangeSheetNames,
   }
 }
 
+function* workbookPlantHealthRows(records: PlantHealthRecord[], names: ExchangeSheetNames, t: T): Generator<Record<string, TabularSheetCell>> {
+  const cropKey = keyOf(PH(CROP_REF_KEY));
+  const rows = plantHealthRows(records);
+  for (const record of records) {
+    const row = rows.next().value as Record<string, TabularSheetCell>;
+    yield {
+      ...row,
+      [CROP_REF_KEY]: choice(record.cropRef, cropLabel(record.crop)),
+      crop_name: lookupCell(lookup(names.cultures, CUL.name, cropKey, CUL.key), record.crop.name),
+      variety: lookupCell(lookup(names.cultures, CUL.variety, cropKey, CUL.key), record.crop.variety),
+      [WORKBOOK_COLUMN_KEYS.cultureLink]: backLink(t, names.cultures, CUL.name, cropKey, CUL.key, 'export.links.crop'),
+    };
+  }
+}
+
 const enumLabels = (options: Record<string, string>, t: T): string[] => Object.values(options).map(key => t(key));
 
 function guideSheet(names: ExchangeSheetNames, crops: number, offers: number, t: T): TabularSheet {
   const values = {
     crops: names.cultures, offers: names.offers, packages: names.packages, supplier: t('form.supplier'),
-    cropKey: `C${crops + 1}`, offerKey: `O${offers + 1}`,
+    cropKey: `C${crops + 1}`, offerKey: `O${offers + 1}`, plantHealth: names.plantHealth,
+    names: t('plantHealth.spreadsheet.names'), source: t('plantHealth.spreadsheet.state'),
+    ...Object.fromEntries(Object.entries(PLANT_HEALTH_STATE_LABELS).map(([state, label]) => [state, t(label)])),
   };
-  const lines = ['links', 'keys', 'addCrop', 'addOffer', 'addPackage', 'sorting', 'selection']
+  const lines = ['links', 'keys', 'addCrop', 'addOffer', 'addPackage', 'sorting', 'selection',
+    'plantHealthNames', 'plantHealthSource', 'plantHealthReferences']
     .map(line => ({ [WORKBOOK_COLUMN_KEYS.guide]: t(`export.guide.${line}`, values) }));
   return sheetFromRecords(names.guide, [{
     key: WORKBOOK_COLUMN_KEYS.guide, header: exchangeHeader(t, 'export.tables.guide', WORKBOOK_COLUMN_KEYS.guide), type: 'string',
   }], lines, { header: true });
 }
 
-/** Cultures, supplier offers, package sizes, editing help and file info of an ODS or XLSX export. */
+/** Cultures, supplier offers, package sizes, pest and disease entries, editing help and file info of an ODS or XLSX export. */
 export function workbookSheets(
   crops: readonly Crop[], refs: readonly string[], cultureRows: Iterable<readonly TabularCell[]>, t: T, exportedAt: Date,
+  /** The column keys of `cultureRows`, the key first. */
+  cultureKeys: readonly string[],
 ): TabularSheet[] {
   const names = exchangeSheetNames(t);
   const records = offerRecords(crops, refs);
+  const healthRecords = plantHealthRecords(crops, refs);
+  // `rest` starts after key, name and variety; the workbook adds the label and offer links before it.
+  const stateIndex = cultureKeys.indexOf(PLANT_HEALTH_STATE_KEY);
+  const plantHealthAt = stateIndex < 0 || !cultureKeys.includes(PLANT_HEALTH_NAMES_KEY) ? -1 : stateIndex - 3;
+  const cultureValidations = plantHealthAt < 0 ? [] : [{
+    column: CUL.links + 1 + plantHealthAt, source: { values: enumLabels(PLANT_HEALTH_STATE_LABELS, t) },
+  }];
+  const healthColumns = workbookColumns(PLANT_HEALTH_KEYS, PLANT_HEALTH_COLUMNS, ['crop_name', 'variety'], t);
+  const healthValidations = crops.length ? [{
+    column: PH(CROP_REF_KEY), source: { sheet: names.cultures, column: CUL.choice, firstRow: 2, lastRow: crops.length + 1 },
+    prompt: t('export.prompts.chooseCrop', { key: `C${crops.length + 1}` }),
+  }] : [];
   const offerColumns = workbookColumns(OFFER_KEYS, OFFER_COLUMNS, ['crop_name', 'variety'], t);
   const packageColumns = workbookColumns(PACKAGE_KEYS, PACKAGE_COLUMNS, ['crop_name', 'variety', 'supplier_name', 'package_currency'], t);
   const offerValidations = [
@@ -219,14 +274,18 @@ export function workbookSheets(
   ];
   return [
     {
-      name: names.cultures, rows: cultureRowsWithNavigation(cultureRows, crops, refs, records, names, t),
-      layout: { header: true, hiddenColumns: [CUL.key, CUL.choice] },
+      name: names.cultures,
+      rows: cultureRowsWithNavigation(cultureRows, crops, refs, records, healthRecords, names, { plantHealthAt }, t),
+      layout: { header: true, hiddenColumns: [CUL.key, CUL.choice], validations: cultureValidations },
     },
     sheetFromRecords(names.offers, offerColumns, workbookOfferRows(records, names, t), {
       header: true, hiddenColumns: [OFF(OFFER_REF_KEY), OFF(WORKBOOK_COLUMN_KEYS.offerChoice)], validations: offerValidations,
     }),
     sheetFromRecords(names.packages, packageColumns, workbookPackageRows(records, names, t), {
       header: true, validations: packageValidations,
+    }),
+    sheetFromRecords(names.plantHealth, healthColumns, workbookPlantHealthRows(healthRecords, names, t), {
+      header: true, hiddenColumns: [PH(CATALOGUE_IDENTITY_KEY)], validations: healthValidations,
     }),
     guideSheet(names, crops.length, records.length, t),
     exchangeInfoSheet(names, t, exportedAt, { header: true }),

@@ -28,7 +28,9 @@ and template write `; ` in every list-valued column:
 - tags: `Kräuter; Blumen`;
 - several timing windows of one kind: `Mitte März bis Mitte April; KW 20 bis 24`;
 - good/bad neighbours: `Tomate | Schutz vor Schädlingen; Gurke | Quelle 2025; Basilikum`
-  (grammar and quoting in [crop-companions.md](crop-companions.md)).
+  (grammar and quoting in [crop-companions.md](crop-companions.md));
+- pest and disease entries: `Blattläuse; "Rost; Blätter"` (see
+  [below](#pest-and-disease-entries-2065)).
 
 This is a separator *within* a cell. It does not change the CSV column
 delimiter, decimal commas or JSON, and the help's comma-joined lists of
@@ -59,9 +61,10 @@ the file.
 Crop exports carry every supplier offer of a crop or variety and the saved
 seed-demand selection, so a file restores them in another project.
 
-- **ODS and XLSX** hold four worksheets: the cultures, **Supplier offers**
-  (one row per offer), **Package sizes** (one row per package) and a file
-  info sheet with `format = openfarmplanner.crops` and `schema_version = 2`.
+- **ODS and XLSX** hold the cultures, **Supplier offers** (one row per
+  offer), **Package sizes** (one row per package), the pest and disease
+  entries (#2065, one row per entry) and a file info sheet with
+  `format = openfarmplanner.crops` and `schema_version = 2`.
 - **CSV (.zip)** holds the same tables as one UTF-8 CSV file each at the
   archive root. The formula guard of the CSV writer is undone on import.
 - **JSON** (`schemaVersion: 2`) nests `supplier_offers` with their `packages`
@@ -117,7 +120,75 @@ Archives are read with bounded extraction (`utils/safeUnzip.ts`): at most 16
 entries, root-level `.csv` files only, no duplicate (case-insensitive),
 absolute or traversal names, and size limits checked from the declared sizes
 before inflating. ODS and XLSX containers use the same reader with wider
-limits. Plant-health tables (#2065) are not part of this format yet.
+limits.
+
+## Pest and disease entries (#2065)
+
+The cultures table shows a crop's individual pest and disease names
+(`plant_health`, see [plant-health catalogue](plant-health-catalogue.md#private-crop-selections))
+in two readable columns; the explanatory **Pest and disease notes** column
+(`pests_diseases`) stays separate prose and is never split.
+
+- **Pest and disease entries**: the effective names, separated by `; `, for
+  an inheriting variety the culture's names. A name containing `;`, a quote,
+  a backslash, a line break or surrounding spaces is written as a JSON string
+  (`"Rost; Blätter"`); a quote inside an otherwise plain name is literal.
+  Storage collapses line breaks and repeated spaces inside names. An empty
+  cell lists no entries; it never claims resistance.
+- **Source of pest and disease entries**: *Own selection*, *Inherited from
+  crop* (variety without own selection), *Explicitly no entries* (empty
+  override) or *Not specified* (culture without a selection). Workbooks offer
+  these labels as a dropdown; any UI language is accepted.
+- The related table **Pests and diseases** has one row per shown entry, own or
+  inherited: crop key, crop name and variety as context, the entry name and,
+  in a collapsed column, its catalogue reference (UUID), empty for a private
+  name. Workbooks add **Entries (n) →** / **← Crop** links like the offers.
+
+The source decides the state, the names cell decides which entries an own
+selection has, and the related table only supplies the catalogue identity of
+each listed name, matched by crop key and name (ignoring case and spacing):
+
+| Source | Names cell | Import |
+|---|---|---|
+| Own selection | names | these names; matched names keep their reference, others become private names |
+| Own selection | empty | explicit empty override |
+| Inherited from crop, Not specified | empty, as exported, or the general crop's names in the same file | `null`: inherit / unspecified |
+| Explicitly no entries | empty or as exported | explicit empty override |
+| empty | names | own selection |
+| empty | empty | no change |
+
+Changed names under any other source than *Own selection* block the file
+(`plant_health_edited`), so an edited inherited list is never discarded or
+silently frozen: choose *Own selection* to keep the edit. A related row whose
+name is no longer listed is reported as a warning and not imported. If one
+name has rows with different references (two catalogue entries sharing a
+label, or a catalogue entry and a private name) and the cell lists fewer of
+them, the file is blocked (`plant_health_ambiguous`); delete the rows that no
+longer apply. Entries sharing a name keep their references and follow the
+related table's row order. Unknown or missing crop keys, an invalid UUID, a
+broken quote, an unknown source and formulas in these cells block the file
+like the offers. A file without both columns and the table leaves stored
+selections unchanged. Typing a catalogue name never creates a reference: a
+new reference needs a UUID in the related table, and the backend still
+refuses unavailable identities in the preview.
+
+Older flat files keep the deprecated **Pest and disease entries (JSON)**
+column (`plant_health`), which is read but no longer written: blank keeps,
+`null` restores inheritance/unspecified, `[]` clears, and a JSON array or
+selections object sets the entries. JSON exports are unchanged. Flat files
+and the import template may use the readable columns, too; their names
+become private names.
+
+Manual acceptance with synthetic data: seed the **Private plant-health
+acceptance** project (see
+[plant-health catalogue](plant-health-catalogue.md#local-private-selection-acceptance-data)),
+export it as ODS, XLSX and CSV (.zip) and check names, blank cells and sources.
+In LibreOffice change one entry, clear another explicitly (*Explicitly no
+entries*), set an own variety to *Inherited from crop*, sort both tables and
+save. Import into a new and into the same project: the preview lists only the
+intended changes, references and notes stay, and a repeated import shows no
+change; undo the grouped import. Finally import a flat CSV with the JSON
+column holding `null`, `[]` and an empty cell.
 
 ## Workbook navigation (#2001)
 

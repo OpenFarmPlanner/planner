@@ -1,0 +1,25 @@
+id = "1132-localized-decimals"
+category = "fixed"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "Anbauflächen und Ertragsübersicht zeigen Maße, Flächen und Erträge mit dem Dezimaltrennzeichen deiner Sprache."
+
+[text.en]
+summary = "Fields and the yield overview show dimensions, areas and yields with the decimal separator of your language."
+
+[text.fr]
+summary = "Les surfaces de culture et l'aperçu des rendements affichent dimensions, surfaces et rendements avec le séparateur décimal de votre langue."
+
+[text.es]
+summary = "Las superficies de cultivo y el resumen de rendimientos muestran medidas, superficies y rendimientos con el separador decimal de tu idioma."
+
+[text.it]
+summary = "Le superfici coltivate e la panoramica delle rese mostrano misure, superfici e rese con il separatore decimale della tua lingua."
+
+[text.pt]
+summary = "As áreas de cultivo e a visão geral dos rendimentos mostram medidas, áreas e rendimentos com o separador decimal do idioma escolhido."
+
+[text.nl]
+summary = "Teeltoppervlakken en het opbrengstoverzicht tonen afmetingen, oppervlakten en opbrengsten met het decimaalteken van je taal."
