@@ -876,7 +876,8 @@ test.describe('numeric position and group movement on touch', () => {
     expect(after[0].y - before[0].y).toBeCloseTo(after[1].y - before[1].y, 4);
     await activateCanvasTool(page, 'Rückgängig', 'touch');
     await expect.poll(drawn).toEqual(before);
-    await page.keyboard.press('Escape');
+    await toolbar.getByRole('button', { name: 'Auswahl aufheben' }).tap();
+    await expect(toolbar).toBeHidden();
     await tap(beds[0].id);
     await expect(page.getByTestId('graphical-area-dimensions').getByRole('heading')).toHaveText('Beet Nord');
     const committed = page.waitForResponse(item => item.url().endsWith('/growing-area-removal/confirm/') && item.ok());
