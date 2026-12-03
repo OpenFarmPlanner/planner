@@ -1579,19 +1579,12 @@ export function CropForm({
                 companion planting, display colour, notes. */}
             <Divider aria-hidden />
             <LifeCycleFields {...sectionProps} isPerennial={isPerennial} inheritedStandingTime={inheritedStandingTime} />
-            {isProjectForm && isPerennial && (
-              <LocalizedDecimalField
-                sx={mediumStackedFieldSx}
-                label={t('fields:individualPlants.canopy')}
-                value={formData.estimated_canopy_diameter_m}
-                onValueChange={value => handleChange('estimated_canopy_diameter_m',
-                  value === null ? null : Number(value.toFixed(2)))}
-                error={Boolean(errors.estimated_canopy_diameter_m)}
-                helperText={errors.estimated_canopy_diameter_m}
-              />
-            )}
             <TimingSection {...sectionProps} isPerennial={isPerennial} language={i18n?.resolvedLanguage ?? i18n?.language} />
-            <SpacingSection {...sectionProps} />
+            <SpacingSection
+              {...sectionProps}
+              showEstimatedCanopy={isProjectForm}
+              inheritedCanopy={isSpeciesLinkedVariety ? selectedSpeciesCrop?.estimated_canopy_diameter_m : undefined}
+            />
             <YieldSection {...sectionProps} showDefaultHarvestUnit={isProjectForm} />
             <SeedingSection
               {...sectionProps}

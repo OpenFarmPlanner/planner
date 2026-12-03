@@ -116,6 +116,7 @@ describe('crop form UI sections', () => {
 
     render(
       <SpacingSection
+        showEstimatedCanopy
         formData={{}}
         errors={{}}
         onChange={onChange}
@@ -145,6 +146,12 @@ describe('crop form UI sections', () => {
     fireEvent.change(sowingDepthMaxInput, { target: { value: '' } });
     expect(onChange).toHaveBeenLastCalledWith('sowing_depth_max_cm', null);
 
+    const canopy = screen.getByLabelText(t('fields:individualPlants.canopy'));
+    fireEvent.change(canopy, { target: { value: '3,456' } });
+    expect(onChange).toHaveBeenLastCalledWith('estimated_canopy_diameter_m', 3.46);
+    fireEvent.change(canopy, { target: { value: '' } });
+    expect(onChange).toHaveBeenLastCalledWith('estimated_canopy_diameter_m', null);
+
     // Both bounds share one range field labelled "Saattiefe (cm)".
     const range = screen.getByRole('group', { name: 'Saattiefe (cm)' });
     expect(range).toContainElement(sowingDepthInput);
@@ -154,6 +161,7 @@ describe('crop form UI sections', () => {
   it('shows the sowing depth range error inline below the range field', () => {
     render(
       <SpacingSection
+        showEstimatedCanopy
         formData={{ sowing_depth_cm: 3, sowing_depth_max_cm: 1 }}
         errors={{}}
         onChange={vi.fn()}
