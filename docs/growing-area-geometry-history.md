@@ -250,6 +250,12 @@ DJANGO_ENV=development OFP_LOCAL_TEST_DATA=1 uv run python manage.py \
   seed_season_geometry_acceptance --username LOCAL_TEST_USER --database-name /exact/local/database
 ```
 
+If your existing **Saisonflächen testen** project predates the mixed example,
+you can test removal of its spring-harvest bed in place. To get the additional
+autumn plan and open/completed tasks, create another local test account and
+run the preview and apply commands with that username. Each account owns its
+own fixture project, so the earlier project's edits are preserved.
+
 In **Saisonflächen testen**, select the season containing the November
 observation. Use **Spät erfasstes Beet** in List and Graphic to test a change
 from the season start. Save in List, or release a resize handle or press Enter

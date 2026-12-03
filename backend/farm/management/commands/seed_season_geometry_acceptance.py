@@ -58,7 +58,10 @@ class Command(LocalFixtureCommand):
                     project=project, user=user, role='admin',
                 ).exists():
                     raise CommandError('Fixture slug belongs to another project; nothing changed.')
-                self.stdout.write(f'Kept project {project.pk}; no reset performed.')
+                self.stdout.write(
+                    f'Kept project {project.pk} with its edits. '
+                    'Use another local test account for a fresh mixed spring/autumn example.'
+                )
                 return
             ProjectMembership.objects.create(project=project, user=user, role='admin')
             self._populate(project, date.today().year)

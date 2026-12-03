@@ -7,10 +7,10 @@ import json
 from collections import Counter
 from dataclasses import dataclass, field
 
-from django.core.serializers.json import DjangoJSONEncoder
 from django.db.models import Q
 from django.utils import timezone
 
+from farm.history.project_restore import ProjectStateEncoder, retain_upload_paths
 from farm.history.records import _entity_display_name, _entity_type_for, record_entity_revision
 from farm.models import (
     CropLoss,
@@ -38,12 +38,12 @@ def snapshot(row):
     values = {f.attname: f.value_from_object(row) for f in row._meta.concrete_fields}
     if isinstance(row, NoteAttachment):
         values['image'] = row.image.name
-    return json.loads(json.dumps(values, cls=DjangoJSONEncoder))
+    return json.loads(json.dumps(values, cls=ProjectStateEncoder))
 
 
 def digest(value):
     return hashlib.sha256(
-        json.dumps(value, cls=DjangoJSONEncoder, sort_keys=True).encode()
+        json.dumps(value, cls=ProjectStateEncoder, sort_keys=True).encode()
     ).hexdigest()
 
 
@@ -120,7 +120,14 @@ class RemovalEntries:
                 row['facts'].append({'kind': 'loss', 'id': item.pk, 'date': item.date})
         for item in self.attachments:
             if row := by_id.get(item.planting_plan_id):
-                row['facts'].append({'kind': 'attachment', 'id': item.pk, 'name': item.caption})
+                row['facts'].append(
+                    {
+                        'kind': 'attachment',
+                        'id': item.pk,
+                        'name': item.caption,
+                        'date': item.created_at.date(),
+                    }
+                )
         return summary
 
     def consequences(self, task_offset, page_size, seen_tasks):
@@ -167,7 +174,7 @@ def removal_entries(
     for name in PlantingPlan.ACTUAL_DATE_FIELDS:
         scope |= Q(**{f'{name}__gte': start})
     scope |= Q(harvest_allocations__harvest__date__gte=start) | Q(crop_losses__date__gte=start)
-    scope |= Q(tasks__due_date__gte=start)
+    scope |= Q(tasks__due_date__gte=start) | Q(attachments__created_at__date__gte=start)
     established = list(
         assigned.filter(
             Q(actual_sowing_date__lt=start)
@@ -279,7 +286,11 @@ def _classify_tasks(entries, kind, area_id, start):
     entries.protected_delete = any(a.harvest.date < start for a in entries.allocations) or any(
         loss.date < start for loss in entries.losses
     )
-    history = {row.planting_plan_id for row in (*entries.allocations, *entries.losses)}
+    entries.protected_delete |= any(item.created_at.date() < start for item in entries.attachments)
+    history = {
+        row.planting_plan_id
+        for row in (*entries.allocations, *entries.losses, *entries.attachments)
+    }
     for task in entries.tasks:
         if task.status in ('completed', 'in_progress'):
             history.add(task.planting_plan_id)
@@ -381,8 +392,6 @@ def apply_entries(entries, resolution, batch, actor_label):
         changes.append(_write_entry(row, fields, batch, actor_label))
 
     if resolution == 'delete':
-        from farm.history.project_restore import retain_upload_paths
-
         retain_upload_paths(
             batch.project, {row.image.name for row in entries.attachments if row.image.name}
         )

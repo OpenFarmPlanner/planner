@@ -562,11 +562,14 @@ def _check_planning_removal_assignments(project, target, current):
             before = current[label].get(str(pk), {})
             season = target[Season].get(row.get('season_id'), {})
             day = row.get(date_key) or season.get('start_date')
+            previous_season = current['season'].get(str(before.get('season_id')), {})
+            previous_day = before.get(date_key) or previous_season.get('start_date')
+            rescheduled = day != previous_day or before.get('season_id') != row.get('season_id')
             for kind, key in assignments:
                 boundary = removed.get((kind, row.get(key)))
                 if boundary is None or (day and str(day) < boundary):
                     continue
-                if before.get(key) != row.get(key):
+                if before.get(key) != row.get(key) or rescheduled:
                     raise ProjectRestoreGeometryConflict('assignment to a removed growing area')
 
 

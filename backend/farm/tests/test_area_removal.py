@@ -1,6 +1,7 @@
 """Checked removal of one or several growing areas from Graphic (#1637)."""
 from datetime import date, timedelta
 from decimal import Decimal
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -753,6 +754,8 @@ class RemovalResolutionTest(AreaRemovalTestCase):
                                       date=self.harvest.date, loss_type='partial', cause='drought')
         self.pending.source_key = 'plan-sow-test'
         self.pending.save(update_fields=['source_key'])
+        created_at = self.recorded.created_at
+        updated_at = self.done.updated_at
         proposed = self.preview('field', [self.field.pk], resolution='delete')
         self.assertTrue(proposed.data['can_confirm'], proposed.data)
         scope = proposed.data['targets'][0]['entries']
@@ -771,6 +774,8 @@ class RemovalResolutionTest(AreaRemovalTestCase):
         self.assertEqual(undone.status_code, 200, undone.data)
         for row in (self.pending, self.done, self.recorded, self.future, self.allocation, loss):
             row.refresh_from_db()
+        self.assertEqual(self.recorded.created_at, created_at)
+        self.assertEqual(self.done.updated_at, updated_at)
         self.assertIsNone(self.pending.deleted_at)
         self.assertEqual(self.pending.planting_plan_id, self.future.pk)
         self.assertEqual(self.done.planting_plan_id, self.recorded.pk)
@@ -915,3 +920,49 @@ class RemovalResolutionTest(AreaRemovalTestCase):
         self.assertEqual(
             (earlier.field_id, earlier.planting_plan_id), (self.field.pk, self.future.pk)
         )
+
+    def test_future_plan_with_only_a_note_photo_retains_its_original_bed(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from django.test import override_settings
+
+        from farm.models import NoteAttachment
+
+        with override_settings(MEDIA_ROOT=self.enterContext(TemporaryDirectory())):
+            photo = NoteAttachment.objects.create(
+                project=self.project, planting_plan=self.future,
+                image=SimpleUploadedFile('field.jpg', b'field observation'),
+                caption='Autumn field observation',
+            )
+            original = photo.image.name
+            self.assertEqual(self.confirm(self.retained()).status_code, 200)
+            self.future.refresh_from_db()
+            photo.refresh_from_db()
+            self.assertEqual(self.future.bed_id, self.bed.pk)
+            self.assertEqual((photo.planting_plan_id, photo.image.name), (self.future.pk, original))
+            self.assertTrue(photo.image.storage.exists(original))
+
+    def test_project_restore_rejects_rescheduling_with_unchanged_historical_area(self):
+        from copy import deepcopy
+
+        from farm.history.project_restore import (
+            ProjectRestoreGeometryConflict,
+            _validated_target,
+            capture_project_state,
+        )
+
+        earlier = self.start - timedelta(days=1)
+        self.recorded.planting_date = earlier
+        self.recorded.save(update_fields=['planting_date'])
+        self.done.due_date = earlier
+        self.done.save(update_fields=['due_date'])
+        self.assertEqual(self.confirm(self.retained()).status_code, 200)
+        current = capture_project_state(self.project)
+        _validated_target(self.project, current, current)
+        for group, row, attr in (
+            ('planting_plan', self.recorded, 'planting_date'), ('task', self.done, 'due_date'),
+        ):
+            with self.subTest(group=group):
+                target = deepcopy(current)
+                target[group][str(row.pk)][attr] = self.start.isoformat()
+                with self.assertRaises(ProjectRestoreGeometryConflict):
+                    _validated_target(self.project, target, current)
