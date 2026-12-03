@@ -127,19 +127,23 @@ describe('NotesDrawer attachments', () => {
     expect(screen.queryByRole('button', { name: 'Aufnehmen' })).not.toBeInTheDocument();
   });
 
-  it('opens interactive crop dialog after file select', () => {
-    render(<NotesDrawer open title="Notes" value="" onChange={() => {}} onSave={() => {}} onClose={() => {}} noteId={1} />);
-    const galleryInput = document.querySelectorAll('input[type="file"]')[0] as HTMLInputElement;
-    const file = new File(['x'], 'crop.jpg', { type: 'image/jpeg' });
-    fireEvent.change(galleryInput, { target: { files: [file] } });
-
-    const image = screen.getByAltText('Zuschneidequelle');
-    Object.defineProperty(image, 'naturalWidth', { value: 2000, configurable: true });
-    Object.defineProperty(image, 'naturalHeight', { value: 1200, configurable: true });
-    fireEvent.load(image);
-
-    expect(screen.getByTestId('crop-stage')).toBeInTheDocument();
-    expect(screen.getByTestId('crop-handle-se')).toBeInTheDocument();
+  it('decodes the file for interactive cropping and releases it on Cancel', async () => {
+    const bitmap = { width: 2000, height: 1200, close: vi.fn() };
+    vi.stubGlobal('createImageBitmap', vi.fn().mockResolvedValue(bitmap));
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ drawImage: vi.fn() } as unknown as CanvasRenderingContext2D);
+    try {
+      render(<NotesDrawer open title="Notes" value="" onChange={() => {}} onSave={() => {}} onClose={() => {}} noteId={1} />);
+      const galleryInput = document.querySelectorAll('input[type="file"]')[0] as HTMLInputElement;
+      const file = new File(['x'], 'crop.jpg', { type: 'image/jpeg' });
+      fireEvent.change(galleryInput, { target: { files: [file] } });
+      expect(await screen.findByRole('img', { name: 'Zuschneidequelle' })).toBeVisible();
+      expect(screen.getByTestId('crop-handle-se')).toBeInTheDocument();
+      const dialog = screen.getByRole('dialog');
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
+      expect(bitmap.close).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('saves with Ctrl+S', () => {

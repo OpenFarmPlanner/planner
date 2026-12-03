@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import type { KeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
+import type { KeyboardEvent } from 'react';
 import {
   Drawer,
   Box,
@@ -23,6 +23,8 @@ import { alpha } from '@mui/material/styles';
 import DeleteIcon from '@mui/icons-material/Delete';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { ImageCropStage } from './ImageCropStage';
+import { FULL_IMAGE, type CropRect } from './imageCropGeometry';
 import { LazyRichTextEditor } from './LazyRichTextEditor';
 import { noteAttachmentAPI } from '../../api/api';
 import type { NoteAttachment } from '../../api/types';
@@ -51,23 +53,26 @@ export interface NotesDrawerProps {
 }
 
 const MAX_SIDE = 2560;
-const MIN_CROP_SIZE = 24;
+type DecodedImage = HTMLImageElement | ImageBitmap;
 
-type CropRect = { x: number; y: number; width: number; height: number };
-type DragMode = 'draw' | 'move' | 'resize-nw' | 'resize-ne' | 'resize-sw' | 'resize-se';
-
-async function fileToImage(file: File): Promise<HTMLImageElement> {
+async function fileToImage(file: File): Promise<DecodedImage> {
+  if (typeof createImageBitmap === 'function') {
+    try {
+      return await createImageBitmap(file, { imageOrientation: 'from-image' });
+    } catch {
+      // Some image formats supported by <img> (including SVG) have no bitmap decoder.
+    }
+  }
   return new Promise((resolve, reject) => {
     const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error('Failed to load image.'));
+    img.onload = () => { URL.revokeObjectURL(img.src); resolve(img); };
+    img.onerror = () => { URL.revokeObjectURL(img.src); reject(new Error('Failed to load image.')); };
     img.src = URL.createObjectURL(file);
   });
 }
 
-async function renderProcessedFile(file: File, cropRect?: CropRect): Promise<File> {
-  const image = await fileToImage(file);
-  const crop = cropRect ?? { x: 0, y: 0, width: image.width, height: image.height };
+async function renderProcessedFile(file: File, image: DecodedImage, rect: CropRect): Promise<File> {
+  const crop = { x: rect.x * image.width, y: rect.y * image.height, width: rect.width * image.width, height: rect.height * image.height };
 
   const rawWidth = Math.max(1, Math.round(crop.width));
   const rawHeight = Math.max(1, Math.round(crop.height));
@@ -105,15 +110,12 @@ export function NotesDrawer({ open, title, value, onChange, onSave, onClose, has
   const [confirmDiscardOpen, setConfirmDiscardOpen] = useState<boolean>(false);
 
   const [pendingFile, setPendingFile] = useState<File | null>(null);
-  const [pendingPreviewUrl, setPendingPreviewUrl] = useState<string | null>(null);
-  const [sourceSize, setSourceSize] = useState<{ width: number; height: number } | null>(null);
+  const [source, setSource] = useState<DecodedImage | null>(null);
   const [cropRect, setCropRect] = useState<CropRect | null>(null);
   const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
   const [cameraReady, setCameraReady] = useState<boolean>(false);
   const [cameraTimedOut, setCameraTimedOut] = useState<boolean>(false);
 
-  const cropImageRef = useRef<HTMLImageElement>(null);
-  const dragRef = useRef<{ mode: DragMode; startX: number; startY: number; initialRect: CropRect } | null>(null);
   const attachmentsSectionRef = useRef<HTMLDivElement>(null);
   const cameraFileInputRef = useRef<HTMLInputElement>(null);
   const cameraVideoRef = useRef<HTMLVideoElement>(null);
@@ -133,22 +135,31 @@ export function NotesDrawer({ open, title, value, onChange, onSave, onClose, has
   }, [open, noteId]);
 
   useEffect(() => {
-    return () => {
-      if (pendingPreviewUrl) {
-        URL.revokeObjectURL(pendingPreviewUrl);
+    if (!pendingFile) return;
+    let cancelled = false;
+    let decoded: DecodedImage | undefined;
+    void fileToImage(pendingFile).then(image => {
+      if (cancelled) {
+        if ('close' in image) image.close();
+        return;
       }
+      decoded = image;
+      setSource(image);
+      setCropRect(FULL_IMAGE);
+    }).catch(() => {
+      if (!cancelled) setUploadError(t('notesDrawer.uploadFailed'));
+    });
+    return () => {
+      cancelled = true;
+      if (decoded && 'close' in decoded) decoded.close();
     };
-  }, [pendingPreviewUrl]);
+  }, [pendingFile, t]);
 
   const clearPendingSelection = (): void => {
-    if (pendingPreviewUrl) URL.revokeObjectURL(pendingPreviewUrl);
     setPendingFile(null);
-    setPendingPreviewUrl(null);
     setCropRect(null);
-    setSourceSize(null);
+    setSource(null);
   };
-
-
 
   useEffect(() => {
     if (!open || !focusAttachments) return;
@@ -156,13 +167,10 @@ export function NotesDrawer({ open, title, value, onChange, onSave, onClose, has
     attachmentsSectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [open, focusAttachments, focusRequestId, attachments.length]);
   const openCropDialog = (file: File): void => {
-    const nextUrl = URL.createObjectURL(file);
-    if (pendingPreviewUrl) URL.revokeObjectURL(pendingPreviewUrl);
     setUploadError('');
     setPendingFile(file);
-    setPendingPreviewUrl(nextUrl);
     setCropRect(null);
-    setSourceSize(null);
+    setSource(null);
   };
 
   const cameraStreamRef = useRef<MediaStream | null>(null);
@@ -246,105 +254,11 @@ export function NotesDrawer({ open, title, value, onChange, onSave, onClose, has
     }, 'image/jpeg', 0.92);
   };
 
-  const imagePointFromEvent = (event: ReactPointerEvent<HTMLDivElement>): { x: number; y: number } | null => {
-    const img = cropImageRef.current;
-    if (!img) return null;
-    const bounds = img.getBoundingClientRect();
-    if (!bounds.width || !bounds.height) return null;
-    return {
-      x: Math.max(0, Math.min(bounds.width, event.clientX - bounds.left)),
-      y: Math.max(0, Math.min(bounds.height, event.clientY - bounds.top)),
-    };
-  };
-
-  const onCropPointerDown = (event: ReactPointerEvent<HTMLDivElement>, mode: DragMode): void => {
-    if (event.button !== 0) return;
-    const point = imagePointFromEvent(event);
-    if (!point) return;
-    const initial = cropRect ?? { x: point.x, y: point.y, width: 1, height: 1 };
-    dragRef.current = { mode, startX: point.x, startY: point.y, initialRect: initial };
-    event.currentTarget.setPointerCapture(event.pointerId);
-  };
-
-  const onCropPointerMove = (event: ReactPointerEvent<HTMLDivElement>): void => {
-    if (!dragRef.current || !cropImageRef.current) return;
-    const point = imagePointFromEvent(event);
-    if (!point) return;
-    const bounds = cropImageRef.current.getBoundingClientRect();
-    const { mode, startX, startY, initialRect } = dragRef.current;
-
-    let next: CropRect = { ...initialRect };
-
-    if (mode === 'draw') {
-      next = {
-        x: Math.min(startX, point.x),
-        y: Math.min(startY, point.y),
-        width: Math.max(MIN_CROP_SIZE, Math.abs(point.x - startX)),
-        height: Math.max(MIN_CROP_SIZE, Math.abs(point.y - startY)),
-      };
-    }
-
-    if (mode === 'move') {
-      next = {
-        ...initialRect,
-        x: Math.max(0, Math.min(bounds.width - initialRect.width, initialRect.x + (point.x - startX))),
-        y: Math.max(0, Math.min(bounds.height - initialRect.height, initialRect.y + (point.y - startY))),
-      };
-    }
-
-    if (mode.startsWith('resize')) {
-      let left = initialRect.x;
-      let top = initialRect.y;
-      let right = initialRect.x + initialRect.width;
-      let bottom = initialRect.y + initialRect.height;
-
-      if (mode.includes('w')) left = point.x;
-      if (mode.includes('e')) right = point.x;
-      if (mode.includes('n')) top = point.y;
-      if (mode.includes('s')) bottom = point.y;
-
-      left = Math.max(0, Math.min(left, bounds.width - MIN_CROP_SIZE));
-      top = Math.max(0, Math.min(top, bounds.height - MIN_CROP_SIZE));
-      right = Math.max(left + MIN_CROP_SIZE, Math.min(right, bounds.width));
-      bottom = Math.max(top + MIN_CROP_SIZE, Math.min(bottom, bounds.height));
-
-      next = {
-        x: left,
-        y: top,
-        width: right - left,
-        height: bottom - top,
-      };
-    }
-
-    setCropRect(next);
-  };
-
-  const onCropPointerUp = (event: ReactPointerEvent<HTMLDivElement>): void => {
-    dragRef.current = null;
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-      event.currentTarget.releasePointerCapture(event.pointerId);
-    }
-  };
-
   const handleUpload = async (): Promise<void> => {
-    if (!noteId || !pendingFile) return;
+    if (!noteId || !pendingFile || !source || !cropRect) return;
     setUploading(true);
     try {
-      const img = cropImageRef.current;
-      let sourceCrop: CropRect | undefined;
-      if (cropRect && img && sourceSize) {
-        const bounds = img.getBoundingClientRect();
-        const xScale = sourceSize.width / bounds.width;
-        const yScale = sourceSize.height / bounds.height;
-        sourceCrop = {
-          x: cropRect.x * xScale,
-          y: cropRect.y * yScale,
-          width: cropRect.width * xScale,
-          height: cropRect.height * yScale,
-        };
-      }
-
-      const processed = await renderProcessedFile(pendingFile, sourceCrop);
+      const processed = await renderProcessedFile(pendingFile, source, cropRect);
       await noteAttachmentAPI.upload(noteId, processed, '', setUploadProgress);
       invalidateNoteAttachmentsCache(noteId);
       onAttachmentsChanged?.();
@@ -365,18 +279,6 @@ export function NotesDrawer({ open, title, value, onChange, onSave, onClose, has
       setUploading(false);
       setUploadProgress(0);
     }
-  };
-
-  const resetCrop = (): void => {
-    const img = cropImageRef.current;
-    if (!img) return;
-    const bounds = img.getBoundingClientRect();
-    setCropRect({
-      x: 0,
-      y: 0,
-      width: bounds.width,
-      height: bounds.height,
-    });
   };
 
   const closeNestedUi = (): boolean => {
@@ -540,63 +442,23 @@ export function NotesDrawer({ open, title, value, onChange, onSave, onClose, has
         <DialogActions><Button onClick={() => setSelectedImage(null)}>{t('actions.close')}</Button></DialogActions>
       </Dialog>
 
-      <Dialog open={Boolean(pendingFile)} onClose={clearPendingSelection} maxWidth="md" fullWidth>
+      <Dialog open={Boolean(pendingFile)} onClose={clearPendingSelection} maxWidth="md" fullWidth
+        slotProps={{ container: { sx: { '@media (any-pointer: coarse)': { alignItems: 'flex-start' } } },
+          paper: { sx: { '@media (max-width: 599px), (max-height: 500px)': {
+          m: 1, width: 'calc(100% - 16px)', maxHeight: 'calc(100% - 16px)',
+        } } } }}>
         <DialogTitle>{t('notesDrawer.cropDialogTitle')}</DialogTitle>
         <DialogContent>
-          <Typography variant="body2" sx={{ mb: 1 }}>{t('notesDrawer.cropInstructions')}</Typography>
-          {uploadError && <Alert severity="error" sx={{ mb: 1 }}>{uploadError}</Alert>}
-          <Box
-            data-testid="crop-stage"
-            sx={{ position: 'relative', width: '100%', maxHeight: 420, overflow: 'auto', userSelect: 'none' }}
-            onPointerMove={onCropPointerMove}
-            onPointerUp={onCropPointerUp}
-            onPointerCancel={onCropPointerUp}
-            onPointerDown={(event) => onCropPointerDown(event, 'draw')}
-          >
-            {pendingPreviewUrl && (
-              <img
-                ref={cropImageRef}
-                src={pendingPreviewUrl}
-                alt={t('notesDrawer.cropSourceAlt')}
-                style={{ width: '100%', display: 'block' }}
-                onLoad={(event) => {
-                  const img = event.currentTarget;
-                  setSourceSize({ width: img.naturalWidth, height: img.naturalHeight });
-                  const bounds = img.getBoundingClientRect();
-                  setCropRect({
-                    x: 0,
-                    y: 0,
-                    width: bounds.width,
-                    height: bounds.height,
-                  });
-                }}
-              />
-            )}
-            {cropRect && (
-              <>
-                <Box sx={{ position: 'absolute', left: cropRect.x, top: cropRect.y, width: cropRect.width, height: cropRect.height, boxShadow: (theme) => `0 0 0 9999px ${alpha(theme.palette.common.black, 0.55)}`, border: '2px solid', borderColor: 'common.white', cursor: 'move' }} onPointerDown={(event) => { event.stopPropagation(); onCropPointerDown(event, 'move'); }} />
-                {([
-                  { key: 'nw', x: cropRect.x, y: cropRect.y, mode: 'resize-nw', cursor: 'nwse-resize' },
-                  { key: 'ne', x: cropRect.x + cropRect.width, y: cropRect.y, mode: 'resize-ne', cursor: 'nesw-resize' },
-                  { key: 'sw', x: cropRect.x, y: cropRect.y + cropRect.height, mode: 'resize-sw', cursor: 'nesw-resize' },
-                  { key: 'se', x: cropRect.x + cropRect.width, y: cropRect.y + cropRect.height, mode: 'resize-se', cursor: 'nwse-resize' },
-                ] as const).map((handle) => (
-                  <Box
-                    key={handle.key}
-                    data-testid={`crop-handle-${handle.key}`}
-                    sx={{ position: 'absolute', left: handle.x - 7, top: handle.y - 7, width: 14, height: 14, borderRadius: '50%', border: '2px solid', borderColor: 'common.white', backgroundColor: 'primary.main', cursor: handle.cursor }}
-                    onPointerDown={(event) => { event.stopPropagation(); onCropPointerDown(event, handle.mode); }}
-                  />
-                ))}
-              </>
-            )}
-          </Box>
+          {uploadError && <Alert severity="error" sx={{ mb: 2 }}>{uploadError}</Alert>}
+          {source && cropRect && <ImageCropStage source={source} rect={cropRect} onChange={setCropRect} />}
         </DialogContent>
-        <DialogActions>
+        <DialogActions disableSpacing sx={{ flexWrap: 'wrap', gap: 1,
+          '@media (max-width: 599px)': { '& .MuiButton-root': { minWidth: 0, minHeight: 44, px: 1 } },
+        }}>
           <Button onClick={clearPendingSelection}>{t('actions.cancel')}</Button>
-          <Button onClick={resetCrop}>{t('actions.reset')}</Button>
-          <DisabledActionTooltip title={uploading ? t('disabledReasons.busy') : !pendingFile ? t('disabledReasons.selectFile') : ''}>
-            <Button onClick={() => void handleUpload()} disabled={uploading || !pendingFile} variant="contained">{t('actions.save')}</Button>
+          <Button onClick={() => setCropRect(FULL_IMAGE)}>{t('actions.reset')}</Button>
+          <DisabledActionTooltip title={uploading ? t('disabledReasons.busy') : !source ? t('disabledReasons.selectFile') : ''}>
+            <Button onClick={() => void handleUpload()} disabled={uploading || !source} variant="contained">{t('actions.save')}</Button>
           </DisabledActionTooltip>
         </DialogActions>
       </Dialog>
