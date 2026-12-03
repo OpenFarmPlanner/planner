@@ -90,8 +90,9 @@ exactly one section below; don't restate rules here.
 5. Run the relevant tests/lint before considering the task done — see
    "Testing Rules".
 
-Recurring procedures (migration, release/deploy, public page, UI text in all supported
-languages, QA sweep, QA refresh, security review, visual review, test-coverage campaign)
+Recurring procedures (migration, release/deploy, user-facing release note, public page,
+UI text in all supported languages, QA sweep, QA refresh, security review, visual review,
+test-coverage campaign)
 are canonical skills under `.claude/skills/`, shared with Codex through relative
 directory symlinks in `.agents/skills/`; they apply the rules below step by step
 and never replace them. Discovery and environment requirements are documented in
@@ -442,6 +443,11 @@ or changing a public page:
 - Use Conventional Commits only:
   `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `ci`, `build`, `perf`.
 - Use `feat` or `fix` only for user-visible changes.
+- A `feat`, `fix`, `perf` or breaking PR adds a user-facing release-note
+  fragment in `release-notes/` (all seven languages) or states
+  `Release note: none - <reason>` in its description; CI enforces this. Keep
+  `CHANGELOG.md` technical. Details:
+  [`docs/user-release-notes.md`](docs/user-release-notes.md).
 - Use `refactor` for structural changes without behavior changes.
 - Keep commit and PR titles concise.
 - There is no long-lived `develop` branch. `main` is the integration branch:

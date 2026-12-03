@@ -27,7 +27,7 @@ You can contribute without repository write access. Please use a **fork and pull
    ```
 
    Run these from the repository root (or return there between commands). For changes affecting browser flows, see the [E2E instructions](frontend/e2e/README.md). For documentation-only PRs, explain that no runtime tests were needed.
-5. **Open a PR.** Commit your changes with the [Conventional Commit](#conventional-commits) format below, push your branch to your fork, and use GitHub's **Compare & pull request** action. Target `OpenFarmPlanner/planner:main`. Use a Conventional Commit-style PR title and explain the change, link related issues (if any), list tests run, and add screenshots for visible UI changes.
+5. **Open a PR.** Commit your changes with the [Conventional Commit](#conventional-commits) format below, push your branch to your fork, and use GitHub's **Compare & pull request** action. Target `OpenFarmPlanner/planner:main`. Use a Conventional Commit-style PR title and explain the change, link related issues (if any), list tests run, and add screenshots for visible UI changes. A `feat`, `fix`, `perf` or breaking PR also adds a [user-facing release note](#user-facing-release-notes) or states why it has none.
 6. **Respond to reviews and checks.** GitHub Actions runs checks for PRs, though a maintainer may need to approve the initial workflow run from a fork. The repository's automated Claude review **does not run on fork PRs**; maintainers handle any required independent code/security review before merging. Please do not merge or deploy a change yourself.
 
 ### Coordination and the work queue
@@ -134,10 +134,26 @@ or include in the body:
 
 ### Release behavior
 
-- `fix:` -> patch release
+- `fix:`, `perf:` -> patch release
 - `feat:` -> minor release
 - `type!:` or `BREAKING CHANGE:` -> major release
-- `docs`, `refactor`, `test`, `chore`, `ci`, `build`, `style`, `perf` -> no release
+- `docs`, `refactor`, `test`, `chore`, `ci`, `build`, `style` -> no release
+
+### User-facing release notes
+
+Growers see short, translated notes in the app, separate from the technical
+`CHANGELOG.md`. Every PR whose title triggers a release (`feat`, `fix`, `perf`
+or breaking) adds one file `release-notes/<issue>-<slug>.toml` with the
+category, a one-line benefit-oriented summary in all seven languages and
+optional details and in-app link, or puts this line in the PR description:
+
+```text
+Release note: none - <why growers will not notice this change>
+```
+
+Other PR types need neither; the generated release PR passes unchanged. CI
+validates the files and the declaration. Schema, writing rules, reverts and
+backports: [docs/user-release-notes.md](docs/user-release-notes.md).
 
 ## AI-assisted commits (Codex/Copilot)
 
@@ -150,3 +166,4 @@ Before creating a commit or PR title:
 3. Ensure the title starts with `type:` or `type(scope):`.
 4. Do not use arbitrary prefixes.
 5. Use `feat` and `fix` only when a release should be triggered.
+6. For `feat`, `fix`, `perf` or breaking PRs, write the release-note fragment or the no-note line (see [User-facing release notes](#user-facing-release-notes)).

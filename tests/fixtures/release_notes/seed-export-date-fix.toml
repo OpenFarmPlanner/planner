@@ -1,0 +1,24 @@
+id = "seed-export-date-fix"
+category = "fixed"
+highlight = false
+
+[text.de]
+summary = "Der Export des Saatgutbedarfs zeigt Datumsangaben wieder korrekt an."
+
+[text.en]
+summary = "The seed demand export shows dates correctly again."
+
+[text.fr]
+summary = "L'export du besoin en semences affiche de nouveau correctement les dates."
+
+[text.es]
+summary = "La exportación de la necesidad de semillas vuelve a mostrar las fechas correctamente."
+
+[text.it]
+summary = "L'esportazione del fabbisogno di sementi mostra di nuovo le date correttamente."
+
+[text.pt]
+summary = "A exportação das necessidades de sementes volta a mostrar as datas corretamente."
+
+[text.nl]
+summary = "De export van de zaadbehoefte toont datums weer correct."
