@@ -1,0 +1,43 @@
+import axios from 'axios';
+import i18n from 'i18next';
+import { normalizeLanguageTag } from '../i18n/languages';
+import { normalizeBasePath } from '../utils/basePath';
+import { readCookie } from '../utils/cookies';
+
+export type SaveOperation = 'api_action' | 'grid_save' | 'crop_save' | 'plan_save' | 'area_save' | 'supplier_save';
+export type RuntimeCategory = 'route_render' | 'application_error' | 'application_rejection' | 'chunk_recovery';
+export type ApiCategory = 'unknown_field' | 'unknown_code' | 'unknown_message' | 'missing_translation' | 'invalid_shape' | 'save_failure';
+
+const fields = new Set(['rotation_break_years', 'name', 'homepage_url', 'area_input_unit', 'area_input_value', 'supplier_id']);
+const codes = new Set(['required', 'invalid_integer', 'invalid', 'blank', 'null', 'min_length', 'unique']);
+const reported = new WeakSet<object>();
+
+export function isExpectedTransportFailure(error: unknown): boolean {
+  if (navigator.onLine === false || axios.isCancel(error)) return true;
+  if (axios.isAxiosError(error)) return !error.response || error.code === 'ERR_CANCELED';
+  return error instanceof Error && (
+    ['AbortError', 'TimeoutError', 'NetworkError'].includes(error.name)
+    || ['failed to fetch', 'networkerror when attempting to fetch resource.', 'load failed'].includes(error.message.toLowerCase())
+  );
+}
+
+export function reportApplicationIncident(
+  error: unknown, category: ApiCategory | RuntimeCategory, operation: SaveOperation | 'app_runtime',
+  status = 0, field = '', code = '',
+): void {
+  if (navigator.onLine === false || (error && typeof error === 'object' && reported.has(error))) return;
+  if (error && typeof error === 'object') reported.add(error);
+  // A separate, same-origin fetch cannot invoke application interceptors or
+  // attach project headers. Its failure must never enter global error handling.
+  void (async () => {
+    const csrf = readCookie('csrftoken');
+    await fetch(`${normalizeBasePath(import.meta.env.BASE_URL)}api/client-errors/application/`, {
+      method: 'POST', credentials: 'same-origin', mode: 'same-origin', redirect: 'error', referrerPolicy: 'no-referrer',
+      headers: { 'Content-Type': 'application/json', ...(csrf && { 'X-CSRFToken': csrf }) },
+      body: JSON.stringify({
+        category, operation, status, field: fields.has(field) ? field : 'unknown',
+        code: codes.has(code) ? code : 'unknown', locale: normalizeLanguageTag(i18n.language) ?? 'unknown',
+      }),
+    });
+  })().catch(() => undefined);
+}

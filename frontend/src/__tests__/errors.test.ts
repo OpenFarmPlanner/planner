@@ -1,3 +1,4 @@
+import { createInstance } from 'i18next';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   extractApiErrorMessage,
@@ -79,7 +80,7 @@ describe('extractApiErrorMessage', () => {
 
 
 
-  it('returns 503 detail unchanged when no special mapping applies', () => {
+  it('hides arbitrary 503 detail', () => {
     const t = createT({});
 
     const error = createAxiosError(503, {
@@ -88,15 +89,15 @@ describe('extractApiErrorMessage', () => {
 
     const result = extractApiErrorMessage(error, t, fallbackMessage);
 
-    expect(result).toBe('Temporärer Dienstfehler');
+    expect(result).toBe(fallbackMessage);
   });
-  it('returns server message directly when 400 data is a string', () => {
+  it('hides an unresolved string response', () => {
     const t = createT({});
     const error = createAxiosError(400, 'Ungültige Anfrage');
 
     const result = extractApiErrorMessage(error, t, fallbackMessage);
 
-    expect(result).toBe('Ungültige Anfrage');
+    expect(result).toBe(fallbackMessage);
   });
 
   it('formats 400 validation object errors with translated field names', () => {
@@ -104,20 +105,21 @@ describe('extractApiErrorMessage', () => {
       'fields.name': 'Name',
       'columns.category': 'Kategorie',
       description: 'Beschreibung',
+      'validation.required': 'Pflichtfeld',
     });
 
     const error = createAxiosError(400, {
-      name: ['Darf nicht leer sein'],
-      category: ['Ist ungültig'],
-      description: 'Zu lang',
+      name: ['This field is required.'],
+      category: ['This field is required.'],
+      description: 'This field is required.',
     });
 
     const result = extractApiErrorMessage(error, t, fallbackMessage);
 
     expect(result).toBe([
-      'Name: Darf nicht leer sein',
-      'Kategorie: Ist ungültig',
-      'Beschreibung: Zu lang',
+      'Name: Pflichtfeld',
+      'Kategorie: Pflichtfeld',
+      'Beschreibung: Pflichtfeld',
     ].join('\n'));
   });
 
@@ -274,7 +276,7 @@ describe('extractApiErrorMessage', () => {
     };
     const error = createAxiosError(400, { library: ['Ist ungültig'] });
 
-    expect(extractApiErrorMessage(error, t, fallbackMessage)).toBe('library: Ist ungültig');
+    expect(extractApiErrorMessage(error, t, fallbackMessage)).toBe(fallbackMessage);
   });
 
   it('returns fallback when 400 object has no string or array messages', () => {
@@ -289,7 +291,7 @@ describe('extractApiErrorMessage', () => {
     expect(result).toBe(fallbackMessage);
   });
 
-  it('falls back to raw field name when translation is empty', () => {
+  it('hides an unresolved backend message', () => {
     const t = createT({
       'messages.error': '',
       'common:errorFieldLabels.non_field_errors': 'Fehler',
@@ -301,9 +303,9 @@ describe('extractApiErrorMessage', () => {
 
     const result = extractApiErrorMessage(error, t, fallbackMessage);
 
-    expect(result).toBe('Fehler: Unbekannter Validierungsfehler');
+    expect(result).toBe(fallbackMessage);
   });
-  it('uses generic error translation for non_field_errors and raw field as final fallback', () => {
+  it('hides unknown fields and arbitrary non-field errors', () => {
     const t = createT({
       'messages.error': 'Allgemeiner Fehler',
       'common:errorFieldLabels.non_field_errors': 'Fehler',
@@ -316,27 +318,25 @@ describe('extractApiErrorMessage', () => {
 
     const result = extractApiErrorMessage(error, t, fallbackMessage);
 
-    expect(result).toBe([
-      'Fehler: Kombination ist nicht erlaubt',
-      'unknown_field: Ungültiger Wert',
-    ].join('\n'));
+    expect(result).toBe(fallbackMessage);
   });
 
   it('translates the fallback labels for known backend fields', () => {
     const t = createT({
       'common:errorFieldLabels.area_usage_sqm': 'Fläche (m²)',
       'common:errorFieldLabels.planting_date': 'Pflanzdatum',
+      'validation.required': 'Pflichtfeld',
     });
     const error = createAxiosError(400, {
-      area_usage_sqm: ['Zu groß'],
-      planting_date: ['Ungültiges Datum'],
+      area_usage_sqm: ['This field is required.'],
+      planting_date: ['This field is required.'],
     });
 
     const result = extractApiErrorMessage(error, t, fallbackMessage);
 
     expect(result).toBe([
-      'Fläche (m²): Zu groß',
-      'Pflanzdatum: Ungültiges Datum',
+      'Fläche (m²): Pflichtfeld',
+      'Pflanzdatum: Pflichtfeld',
     ].join('\n'));
   });
 
@@ -372,6 +372,56 @@ describe('extractApiErrorMessage', () => {
       'Flächeneingabe: Für diese Kultur fehlen Pflanz- oder Reihenabstand. '
       + 'Wir können die Fläche daher nicht aus der Pflanzenanzahl berechnen.',
     );
+  });
+
+  it.each(['de', 'en', 'fr', 'es', 'it', 'pt', 'nl'])('protects unresolved and known nested validation in %s', async language => {
+    await loadLanguages([language]);
+    const t = i18n.getFixedT(language, ['crops', 'common']);
+    const send = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
+    const required = createAxiosError(400, { field_errors: { rotation_break_years: [{ code: 'invalid_integer' }] }, code: 'validation_error' });
+    expect(extractApiErrorMessage(required, t, fallbackMessage, 'crop_save')).toContain(t('common:validation.integer'));
+    expect(send).not.toHaveBeenCalled();
+    const regression = createAxiosError(400, { rotation_break_years: ['A valid integer is required.'] });
+    expect(extractApiErrorMessage(regression, t, fallbackMessage, 'crop_save')).toBe(t('common:errors.generic'));
+    expect(JSON.parse(String(send.mock.calls[0][1]?.body))).toMatchObject({
+      category: 'unknown_message', operation: 'crop_save', field: 'rotation_break_years', code: 'invalid_integer', status: 400,
+    });
+    extractApiErrorMessage(regression, t, fallbackMessage, 'crop_save');
+    expect(send).toHaveBeenCalledTimes(1);
+    const nested = createAxiosError(400, { offers: [{ private_field: ['private user input'] }] });
+    expect(extractApiErrorMessage(nested, t, fallbackMessage)).toBe(t('common:errors.generic'));
+    expect(JSON.parse(String(send.mock.calls[1][1]?.body))).toMatchObject({ category: 'unknown_field', field: 'unknown' });
+    expect(JSON.stringify(send.mock.calls)).not.toContain('private');
+  });
+
+  it('reports a missing active-language translation and unknown code even in English', async () => {
+    const send = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline while reporting'));
+    const instance = createInstance();
+    await instance.init({
+      lng: 'en', fallbackLng: 'de', defaultNS: 'common',
+      resources: { en: { common: { errors: { generic: 'Try again' } } },
+        de: { common: { errors: { supplierDataDuplicate: 'Nur Deutsch' } } } },
+    });
+    const t = instance.getFixedT('en', 'common');
+    expect(t('errors.supplierDataDuplicate')).toBe('Nur Deutsch');
+    const error = createAxiosError(400, { code: 'supplier_data_duplicate' });
+    expect(extractApiErrorMessage(error, t, 'Try again')).toBe('Try again');
+    expect(JSON.parse(String(send.mock.calls[0][1]?.body)).category).toBe('missing_translation');
+    extractApiErrorMessage(createAxiosError(400, { code: 'arbitrary-code' }), t, 'Try again');
+    expect(JSON.parse(String(send.mock.calls[1][1]?.body))).toMatchObject({ category: 'unknown_code', code: 'unknown' });
+  });
+
+  it('alerts on a caught save contract failure and excludes expected operational failures', () => {
+    const send = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response());
+    const t = createT({});
+    for (const status of [401, 403, 404, 409, 429, 500, 503]) {
+      extractApiErrorMessage(createAxiosError(status, {}), t, fallbackMessage, 'crop_save');
+    }
+    extractApiErrorMessage({ isAxiosError: true, code: 'ERR_NETWORK' }, t, fallbackMessage, 'crop_save');
+    extractApiErrorMessage({ ...createAxiosError(400, {}), code: 'ERR_CANCELED' }, t, fallbackMessage, 'crop_save');
+    expect(send).not.toHaveBeenCalled();
+    expect(extractApiErrorMessage(new TypeError('private exception'), t, fallbackMessage, 'crop_save')).toBe(fallbackMessage);
+    expect(JSON.parse(String(send.mock.calls[0][1]?.body))).toMatchObject({ category: 'save_failure', status: 0 });
   });
 
   it('explains a guest-demo restriction instead of a generic error or the English detail', () => {

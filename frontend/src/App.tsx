@@ -10,7 +10,7 @@
 
 import { createBrowserRouter, Outlet, redirect, useLocation, Navigate, type RouteObject } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
-import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, useEffect, useMemo } from 'react';
 import ProtectedRoute from './auth/ProtectedRoute';
 import RootLayout from './navigation/RootLayout';
 // Not lazy, unlike the other public/app routes below: `/` is build-time
@@ -26,18 +26,12 @@ import HomePage from './pages/public/HomePage';
 export type { RootLayoutOutletContext, TopbarContextAction } from './navigation/topbarTypes';
 import { buildInvitationAcceptPath } from './pages/invitationAcceptance';
 import { resolveRouterBasename } from './routerBasename';
-import RuntimeErrorState from './components/runtime/RuntimeErrorState';
+import GlobalRuntimeErrorHandler from './components/runtime/GlobalRuntimeErrorHandler';
 import RouteSeo from './seo/RouteSeo';
 import RouteLanguageSync from './i18n/RouteLanguageSync';
 import { PUBLIC_PAGE_VARIANTS, type PublicPageId } from './seo/seoConfig';
 import RouteErrorBoundary from './components/runtime/RouteErrorBoundary';
-import {
-  clearRouteLoadRetry,
-  isDynamicImportLoadError,
-  recoverUnlessPageIsUnloading,
-  reloadOnceForDynamicImportError,
-  watchPageUnload,
-} from './runtime/chunkLoadErrors';
+import { clearRouteLoadRetry } from './runtime/chunkLoadErrors';
 
 
 const DemoPage = React.lazy(() => import('./pages/public/DemoPage'));
@@ -128,73 +122,6 @@ function withLazyFallback(element: React.ReactElement): React.ReactElement {
       <RouteLoadSuccessMarker />
     </Suspense>
   );
-}
-
-interface GlobalRuntimeErrorHandlerProps {
-  children: React.ReactNode;
-}
-
-function GlobalRuntimeErrorHandler({ children }: GlobalRuntimeErrorHandlerProps) {
-  const [hasApplicationUpdateError, setHasApplicationUpdateError] = useState(false);
-
-  const handleDynamicImportError = useCallback((error: unknown) => {
-    if (!isDynamicImportLoadError(error)) {
-      return;
-    }
-
-    recoverUnlessPageIsUnloading(() => {
-      if (!reloadOnceForDynamicImportError(error)) {
-        setHasApplicationUpdateError(true);
-      }
-    });
-  }, []);
-
-  useEffect(() => watchPageUnload(), []);
-
-  useEffect(() => {
-    const handleError = (event: ErrorEvent) => {
-      const error = event.error ?? event.message;
-      if (!isDynamicImportLoadError(error)) {
-        return;
-      }
-
-      event.preventDefault();
-      handleDynamicImportError(error);
-    };
-
-    const handleUnhandledRejection = (event: PromiseRejectionEvent) => {
-      if (!isDynamicImportLoadError(event.reason)) {
-        return;
-      }
-
-      event.preventDefault();
-      handleDynamicImportError(event.reason);
-    };
-
-    const handleVitePreloadError = (event: Event) => {
-      event.preventDefault();
-      const payload = (event as CustomEvent<unknown>).detail
-        ?? (event as Event & { payload?: unknown }).payload
-        ?? 'vite:preloadError';
-      handleDynamicImportError(payload);
-    };
-
-    window.addEventListener('error', handleError);
-    window.addEventListener('unhandledrejection', handleUnhandledRejection);
-    window.addEventListener('vite:preloadError', handleVitePreloadError);
-
-    return () => {
-      window.removeEventListener('error', handleError);
-      window.removeEventListener('unhandledrejection', handleUnhandledRejection);
-      window.removeEventListener('vite:preloadError', handleVitePreloadError);
-    };
-  }, [handleDynamicImportError]);
-
-  if (hasApplicationUpdateError) {
-    return <RuntimeErrorState variant="applicationUpdated" />;
-  }
-
-  return children;
 }
 
 function RootSeoLayout() {

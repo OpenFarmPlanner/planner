@@ -245,7 +245,7 @@ export function GraphicalPlanCreateDialog({ bed, beds, season, onClose, onCreate
       const { data } = await plantingPlanAPI.create(input);
       onCreated(data);
     } catch (failure) {
-      setError(extractApiErrorMessage(failure, t, t('plantingPlans:errors.save')));
+      setError(extractApiErrorMessage(failure, t, t('plantingPlans:errors.save'), 'plan_save'));
     } finally {
       setSaving(false);
     }

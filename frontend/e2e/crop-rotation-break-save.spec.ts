@@ -67,6 +67,29 @@ test('seed requirements save and reopen without overriding explicit, inherited o
       await dialog.getByRole('textbox', { name: 'Sicherheitszuschlag für Saatgut (%)' }).fill('10');
       await dialog.getByRole('textbox', { name: /1000-Korn-Gewicht/ }).fill('4,2');
       await expect(save).toBeEnabled();
+      if (crop === linked) {
+        // This fixture owns the crop. Intercept its write once, then use the real
+        // authenticated reporting endpoint and finish the normal save/reopen journey.
+        const target = `**/api/crops/${crop.id}/`;
+        await page.route(target, route => route.request().method() === 'PUT'
+          ? route.fulfill({ status: 400, json: { rotation_break_years: ['A valid integer is required.'] } })
+          : route.fallback());
+        try {
+          const incident = page.waitForResponse(response => response.url().endsWith('/api/client-errors/application/'));
+          await save.click();
+          const received = await incident;
+          expect(received.status()).toBe(204);
+          expect(received.request().postDataJSON()).toEqual({
+            category: 'unknown_message', operation: 'crop_save', field: 'rotation_break_years',
+            code: 'invalid_integer', status: 400, locale: 'de',
+          });
+          await expect(dialog.getByRole('alert').filter({ hasText: 'Bitte versuchen Sie es erneut' })).toBeVisible();
+          await expect(dialog.getByRole('textbox', { name: 'Menge', exact: true })).toHaveValue('1');
+          await expect(save).toBeEnabled();
+        } finally {
+          await page.unroute(target);
+        }
+      }
       const saveResponse = page.waitForResponse(response => response.url().includes(`/api/crops/${crop.id}/`)
         && response.request().method() === 'PUT', { timeout: 10_000 });
       await save.click();

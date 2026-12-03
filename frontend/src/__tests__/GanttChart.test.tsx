@@ -1527,7 +1527,7 @@ describe('GanttChartPage', () => {
     await screen.findByTestId('mock-update-task');
     fireEvent.click(screen.getByTestId('mock-update-task'));
 
-    expect(await screen.findByText('Fläche (m²): Die Fläche dieses Beets wird im überlappenden Zeitraum überschritten.')).toBeInTheDocument();
+    expect(await screen.findByText('Fläche (m²): Die angegebene Fläche überschreitet die verfügbare Restfläche dieses Beets.')).toBeInTheDocument();
     await waitFor(() => expect(mocks.planList).toHaveBeenCalledTimes(2));
   });
 

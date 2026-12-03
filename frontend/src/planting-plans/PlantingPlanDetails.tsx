@@ -86,7 +86,7 @@ export function PlantingPlanDetails({ planId, sourceSeasonId, onBack, onChanged,
   const [editorOpen, setEditorOpen] = useState(false);
   const [draft, setDraft] = useState('');
   const [saving, setSaving] = useState(false);
-  const [saveFailed, setSaveFailed] = useState(false);
+  const [saveError, setSaveError] = useState<string>();
   const [plantingDatesDirty, setPlantingDatesDirty] = useState(false);
   const [dirtyHarvestYears, setDirtyHarvestYears] = useState<Set<number | null>>(new Set());
   const [clearingDateDirty, setClearingDateDirty] = useState(false);
@@ -237,15 +237,15 @@ export function PlantingPlanDetails({ planId, sourceSeasonId, onBack, onChanged,
   const saveNotes = async () => {
     if (!loadedPlan || saving) return;
     setSaving(true);
-    setSaveFailed(false);
+    setSaveError(undefined);
     try {
       const { data } = await plantingPlanAPI.patch(loadedPlan.id, { notes: draft }, editableOrigin);
       setResult(current => current && 'plan' in current
         ? { ...current, plan: { ...current.plan, notes: data.notes } } : current);
       setEditorOpen(false);
       onChanged();
-    } catch {
-      setSaveFailed(true);
+    } catch (error) {
+      setSaveError(extractApiErrorMessage(error, t, t('errors.save'), 'plan_save'));
     } finally {
       setSaving(false);
     }
@@ -449,7 +449,7 @@ export function PlantingPlanDetails({ planId, sourceSeasonId, onBack, onChanged,
                   }} />}>{t('details.photosLoadFailed')}</Alert>}
                   {canEditPlan && <Button onClick={() => {
                     setDraft(loadedPlan.notes ?? '');
-                    setSaveFailed(false);
+                    setSaveError(undefined);
                     setEditorOpen(true);
                   }}>
                     {loadedPlan.notes?.trim() || (attachments?.length ?? loadedPlan.note_attachment_count ?? 0) > 0
@@ -543,7 +543,7 @@ export function PlantingPlanDetails({ planId, sourceSeasonId, onBack, onChanged,
               }} />}
             <NotesDrawer open={editorOpen} title={t('details.notesAndPhotos')} value={draft} onChange={setDraft}
               onSave={saveNotes} onClose={() => setEditorOpen(false)} hasUnsavedChanges={hasUnsavedNotes}
-              loading={saving} noteId={loadedPlan.id} saveError={saveFailed ? t('errors.save') : undefined}
+              loading={saving} noteId={loadedPlan.id} saveError={saveError}
               onAttachmentsChanged={() => {
                 setAttachmentRevision(value => value + 1);
                 onChanged();

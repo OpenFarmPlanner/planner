@@ -152,6 +152,7 @@
     "cropProjectMismatch": "Het gewas hoort niet bij het actieve project."
   },
   "validation": {
+    "integer": "Voer een geheel getal in.",
     "required": "Dit veld is verplicht.",
     "invalidEmail": "Voer een geldig e-mailadres in.",
     "minLength": "Er zijn minimaal {{count}} tekens nodig.",

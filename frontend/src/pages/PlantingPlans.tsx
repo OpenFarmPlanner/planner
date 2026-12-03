@@ -442,7 +442,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         await plantingPlanAPI.patch(row.id, { notes: value } as PlantingPlan);
         await reloadPlans();
       } catch (error) {
-        throw new Error(extractApiErrorMessage(error, t, t("plantingPlans:errors.save")), { cause: error });
+        throw new Error(extractApiErrorMessage(error, t, t("plantingPlans:errors.save"), 'plan_save'), { cause: error });
       }
     },
     onError: setMobileCreateError,
@@ -465,7 +465,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
   );
 
   const showMobileSaveError = (error: unknown): void => {
-    const message = extractApiErrorMessage(error, t, t("plantingPlans:errors.save"));
+    const message = extractApiErrorMessage(error, t, t("plantingPlans:errors.save"), 'plan_save');
     setMobileCreateError(message);
     setMobileCreateErrorAction({ message, action: getCropSpacingErrorAction(error, mobileCreateForm.crop) });
   };

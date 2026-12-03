@@ -11,6 +11,7 @@
   "cancel": "Annuleren",
   "addDomain": "Domein toevoegen",
   "add": "Toevoegen",
+  "duplicateName": "Er bestaat al een leverancier met deze naam.",
   "saveError": "De leverancier kon niet worden opgeslagen.",
   "loadError": "De leveranciers konden niet worden geladen.",
   "yes": "Ja",

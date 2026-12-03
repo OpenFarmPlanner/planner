@@ -1,6 +1,7 @@
 export const i18nMap: Record<string, string> = {
   // Backend validation field labels, resolved through the common namespace.
   'common:errorFieldLabels.area_input_value': 'Fläche',
+  'plantingPlans:validation.areaExceedsRemaining': 'Die angegebene Fläche überschreitet die verfügbare Restfläche dieses Beets.',
   'common:errorFieldLabels.area_usage_sqm': 'Fläche (m²)',
   'common:errorFieldLabels.area_sqm': 'Fläche (m²)',
   'common:errorFieldLabels.planting_date': 'Pflanzdatum',

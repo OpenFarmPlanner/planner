@@ -576,12 +576,14 @@ class AuthApiTest(APITestCase):
         self.assertEqual(len(mail.outbox), 0)
 
     @patch('accounts.emails.send_mail', side_effect=RuntimeError('SMTP timeout detail'))
-    def test_password_reset_returns_safe_error_when_mail_fails(self, _mocked_send_mail) -> None:
+    def test_password_reset_failure_preserves_generic_response(self, _mocked_send_mail) -> None:
         response = self.client.post('/openfarmplanner/api/auth/password-reset/', {'email': self.user.email}, format='json')
-        self.assertEqual(response.status_code, status.HTTP_503_SERVICE_UNAVAILABLE)
-        self.assertEqual(response.data.get('code'), 'email_send_failed')
-        self.assertIn('Die E-Mail konnte nicht gesendet werden.', response.data.get('message', ''))
-        self.assertNotIn('SMTP timeout detail', response.data.get('message', ''))
+        unknown = self.client.post(
+            '/openfarmplanner/api/auth/password-reset/',
+            {'email': 'unknown@example.test'}, format='json',
+        )
+        self.assertEqual((response.status_code, response.data), (unknown.status_code, unknown.data))
+
 
     def test_cleanup_command_keeps_non_expired_inactive_user(self) -> None:
         inactive = User.objects.create_user(

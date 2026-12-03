@@ -152,6 +152,7 @@
     "cropProjectMismatch": "The crop does not belong to the active project."
   },
   "validation": {
+    "integer": "Enter a whole number.",
     "required": "This field is required.",
     "invalidEmail": "Please enter a valid email address.",
     "minLength": "At least {{count}} characters required.",

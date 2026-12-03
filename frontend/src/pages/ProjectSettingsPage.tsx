@@ -12,6 +12,7 @@ import { SettingsSection } from '../components/settings/SettingsSection';
 import { settingsActionButtonSx, settingsFlatAlertSx } from '../components/settings/settingsStyles';
 import { TypeaheadSelect as Select } from '../components/inputs/TypeaheadSelect';
 import { CurrencyField } from '../components/inputs/CurrencyField';
+import { extractApiErrorMessage } from '../api/errors';
 import { useTranslation } from '../i18n';
 import { showProjectDeleteUndoSnackbar } from '../projects/projectDeletionFeedback';
 import { compactFieldSx, formRowSx, wideFieldSx, wideSingleColumnFieldSx } from '../components/forms/formLayout';
@@ -87,18 +88,7 @@ export default function ProjectSettingsPage() {
   const canDeleteProject = deleteConfirmationText === (activeMembership?.project_name ?? '');
   const canQuickDeleteProjectInDev = import.meta.env.DEV && isProjectAdmin;
 
-  const extractErrorPayload = (error: unknown): { code: string | null; detail: string | null; message: string | null } => {
-    const payload = (error as { response?: { data?: { code?: string; detail?: string; message?: string } } })?.response?.data;
-    const detail = payload?.detail ?? null;
-    const message = payload?.message ?? null;
-    const sanitizedDetail = typeof detail === 'string' && /^<!doctype html|^<html|<body[\s>]/i.test(detail.trim()) ? null : detail;
-    const sanitizedMessage = typeof message === 'string' && /^<!doctype html|^<html|<body[\s>]/i.test(message.trim()) ? null : message;
-    return {
-      code: payload?.code ?? null,
-      detail: sanitizedDetail,
-      message: sanitizedMessage,
-    };
-  };
+
 
   const loadInvitations = useCallback(async (): Promise<void> => {
     if (!activeMembership || !canManageMembers) {
@@ -173,10 +163,7 @@ export default function ProjectSettingsPage() {
       await loadInvitations();
       return true;
     } catch (inviteError: unknown) {
-      const payload = extractErrorPayload(inviteError);
-      const message = payload.code
-        ? t(`error.${payload.code}`, { defaultValue: payload.message ?? payload.detail ?? t('inviteFailed') })
-        : (payload.message ?? payload.detail ?? t('inviteFailed'));
+      const message = extractApiErrorMessage(inviteError, t, t('inviteFailed'));
       setMembersFeedback({ severity: 'error', text: message });
       return false;
     }
@@ -282,10 +269,7 @@ export default function ProjectSettingsPage() {
   };
 
   const memberErrorMessage = (memberError: unknown, fallbackKey: string): string => {
-    const payload = extractErrorPayload(memberError);
-    return payload.code
-      ? t(`error.${payload.code}`, { defaultValue: payload.message ?? payload.detail ?? t(fallbackKey) })
-      : (payload.message ?? payload.detail ?? t(fallbackKey));
+    return extractApiErrorMessage(memberError, t, t(fallbackKey));
   };
 
   const handleMemberRoleChange = async (member: ProjectMemberPayload, nextRole: ProjectRole): Promise<void> => {

@@ -6,6 +6,8 @@
  */
 
 import axios, { AxiosError } from 'axios';
+import i18n from 'i18next';
+import { isExpectedTransportFailure, reportApplicationIncident, type ApiCategory, type SaveOperation } from './operatorAlerts';
 
 /**
  * Translation function type from i18n.
@@ -45,8 +47,12 @@ const FALLBACK_LABEL_FIELDS = [
  * instead of string" warning text, so the collision is recognised and skipped.
  */
 function translateLabel(t: TFunction, key: string): string | undefined {
-  const translated: unknown = t(key, { returnObjects: true });
-  return typeof translated === 'string' && translated && translated !== key ? translated : undefined;
+  const result: unknown = t(key, { returnObjects: true, returnDetails: true });
+  const details = result && typeof result === 'object' && 'res' in result ? result : null;
+  const language = (t as { lng?: string }).lng ?? i18n.language;
+  if (details && 'usedLng' in details && details.usedLng !== language) return undefined;
+  const text = details ? details.res : result;
+  return typeof text === 'string' && text && text !== key && text !== key.split(':').pop() ? text : undefined;
 }
 
 function fieldLabelFallback(t: TFunction, field: string): string | undefined {
@@ -72,6 +78,19 @@ const backendMessageMap: Record<string, string> = {
   'recorded harvests must be ordered by occurrence and cannot overlap.': 'plantingPlans:actualDates.harvestErrors.overlap',
   'select a harvest occurrence in this season.': 'plantingPlans:actualDates.harvestErrors.season',
   'this field is required.': 'validation.required',
+  'die fläche dieses beets wird im überlappenden zeitraum überschritten.': 'plantingPlans:validation.areaExceedsRemaining',
+  'crop_name_conflict': 'form.cropNameConflict',
+  'duplicate_supplier_name': 'suppliers:duplicateName',
+  'ein lieferant mit diesem namen existiert bereits.': 'suppliers:duplicateName',
+  'dieses feld ist erforderlich.': 'common:validation.required',
+  'bitte geben sie eine gültige url ein.': 'suppliers:invalidUrl',
+  'this field may not be blank.': 'common:validation.required',
+  'this field may not be null.': 'common:validation.required',
+  'enter a valid url.': 'suppliers:invalidUrl',
+  'already_member': 'projectInvitations:error.already_member',
+  'last_admin': 'projectInvitations:error.last_admin',
+  'invalid_email': 'projectInvitations:error.invalid_email',
+  'invitation_error': 'projectInvitations:error.invitation_error',
   'a crop with this name already exists.': 'validation.cropNameUnique',
   'a crop with this name and variety already exists.': 'form.duplicateNameVariety',
   'enter a valid email address.': 'validation.invalidEmail',
@@ -151,159 +170,171 @@ function isAuthenticationExpiredDetail(detail: string | null): boolean {
   return authenticationExpiredDetails.has(detail.trim().toLowerCase());
 }
 
-function localizeBackendMessage(message: string, t: TFunction): string {
-  const normalized = message.trim().toLowerCase();
-  const key = backendMessageMap[normalized];
-  if (key) {
-    return translatedOrFallback(t, key, message);
+const canonicalFields: Record<string, string> = {
+  rotation_break_years: 'crops:form.rotationBreakYears',
+  homepage_url: 'suppliers:homepage',
+};
+const structuredValidationKeys: Record<string, string> = {
+  required: 'common:validation.required', null: 'common:validation.required', blank: 'common:validation.required',
+  invalid_integer: 'common:validation.integer', invalid: 'auth:error.messages.invalid',
+  min_length: 'auth:error.messages.tooShort', max_length: 'auth:error.messages.tooLong',
+};
+const expectedFallbackCodes = new Set(['public_crop_publishing_checks_failed']);
+const bareFields = new Set(['name', 'description', 'email', 'category']);
+
+function resolveFieldLabel(t: TFunction, field: string): string | undefined {
+  if (!/^[a-z][a-z0-9_]{0,63}$/.test(field)) return undefined;
+  const canonical = Object.hasOwn(canonicalFields, field) ? canonicalFields[field] : undefined;
+  return (canonical && translateLabel(t, canonical))
+    ?? translateLabel(t, `fields.${field}`) ?? translateLabel(t, `columns.${field}`)
+    ?? (bareFields.has(field) ? translateLabel(t, field) : undefined) ?? fieldLabelFallback(t, field);
+}
+
+type ValidationToken = { key?: string; code?: string; count?: number; standalone?: boolean; failure?: ApiCategory };
+
+function validationToken(value: unknown, field: string, operation: SaveOperation): ValidationToken {
+  if (value && typeof value === 'object' && 'code' in value && typeof value.code === 'string') {
+    const code = value.code;
+    if (field === 'area_sqm' && code === 'max_digits') return { key: 'hierarchy:validation.areaTooLarge', standalone: true };
+    return Object.hasOwn(structuredValidationKeys, code)
+      ? { key: structuredValidationKeys[code], code } : { failure: 'unknown_code', code };
   }
-  if (/^ensure this field has at least (\d+) characters\.$/i.test(message)) {
-    const count = Number(message.match(/(\d+)/)?.[1] ?? 0);
-    return translatedOrFallback(t, 'validation.minLength', message).replace('{{count}}', String(count));
+  if (typeof value !== 'string') return { failure: 'invalid_shape' };
+  const normalized = value.trim().toLowerCase();
+  if (field === 'area_sqm' && (normalized === 'max_digits'
+    || /^ensure that there are no more than \d{1,2} digits(?: in total)?\.?$/.test(normalized))) {
+    return { key: 'hierarchy:validation.areaTooLarge', standalone: true };
   }
-  return message;
+  if (normalized === 'a valid integer is required.') {
+    // The rotation editor already checked and normalized this value before sending.
+    return operation === 'crop_save' && field === 'rotation_break_years'
+      ? { failure: 'unknown_message', code: 'invalid_integer' }
+      : { key: 'common:validation.integer', code: 'invalid_integer' };
+  }
+  const match = /^ensure this field has at least (\d{1,8}) characters\.$/i.exec(value);
+  if (match) return { key: 'validation.minLength', count: Number(match[1]), code: 'min_length' };
+  return Object.hasOwn(backendMessageMap, normalized)
+    ? { key: backendMessageMap[normalized] } : { failure: 'unknown_message' };
 }
 
-function formatServiceError(detail: string, t: TFunction, fallbackMessage: string): string {
-  return localizeBackendMessage(detail || fallbackMessage, t);
-}
-
-/**
- * The `{code, detail, ...context}` envelope of `api_error_response`, or DRF's
- * own `{detail}`. Neither is a per-field validation error: its keys are not
- * form fields, and `detail` is English developer text, not UI copy.
- */
-function isErrorEnvelope(data: object): data is { code?: unknown; detail?: unknown } {
-  return (
-    ('code' in data && typeof data.code === 'string')
-    || (Object.keys(data).length === 1 && 'detail' in data && typeof data.detail === 'string')
-  );
-}
-
-function localizeErrorEnvelope(
-  data: { code?: unknown; detail?: unknown },
-  t: TFunction,
-  fallbackMessage: string,
-): string {
-  for (const candidate of [data.code, data.detail]) {
-    if (typeof candidate !== 'string') continue;
-    const key = backendMessageMap[candidate.trim().toLowerCase()];
-    if (key) {
-      return translatedOrFallback(t, key, fallbackMessage);
+function visitValidation(
+  root: unknown, consume: (field: string, value: unknown) => void,
+): void {
+  let remaining = 100;
+  function visit(value: unknown, field: string, depth: number): void {
+    if (--remaining < 0 || depth > 6) {
+      consume(field, undefined);
+      return;
+    }
+    if (value && typeof value === 'object' && !('code' in value && typeof value.code === 'string')) {
+      const entries = Object.entries(value);
+      if (!entries.length) consume(field, undefined);
+      for (const [nested, entry] of entries) {
+        visit(entry, Array.isArray(value) ? field : nested, depth + 1);
+        if (remaining < 0) break;
+      }
+    } else {
+      consume(field, value);
     }
   }
-  return fallbackMessage;
+  visit(root, '', 0);
 }
 
-/**
- * Extract user-friendly error message from Axios error response.
- *
- * Handles Django REST Framework validation errors (400 status) and converts
- * them to user-friendly messages with localized field names.
- *
- * @param error - The error object from API call.
- * @param t - Translation function for field names.
- * @param fallbackMessage - Fallback error message if extraction fails.
- * @returns User-friendly error message string.
- */
+export function isRequiredFieldError(error: unknown, field: string): boolean {
+  if (!axios.isAxiosError(error) || error.response?.status !== 400) return false;
+  const data = error.response.data;
+  const value = data?.field_errors?.[field] ?? data?.[field];
+  return (Array.isArray(value) ? value : [value]).some(entry => {
+    const key = validationToken(entry, field, 'api_action').key;
+    return key === 'common:validation.required' || key === 'validation.required';
+  });
+}
+
+export class InvalidSaveResponse extends Error {}
+
+/** Resolve only application-owned translation keys. Payload strings never become UI text. */
 export function extractApiErrorMessage(
-  error: unknown,
-  t: TFunction,
-  fallbackMessage: string
+  error: unknown, t: TFunction, fallbackMessage: string, operation: SaveOperation = 'api_action',
+  onFields?: (messages: Record<string, string>) => void,
 ): string {
-
-  if (axios.isAxiosError(error)) {
-    const axiosError = error as AxiosError;
-    const status = axiosError.response?.status;
-    const data = axiosError.response?.data;
-
-    if (isAuthenticationExpiredError(error)) {
-      return translatedOrFallback(
-        t,
-        'errors.sessionExpired',
-        'Ihre Sitzung ist abgelaufen. Bitte melden Sie sich erneut an.',
-      );
+  const fallback = () => translateLabel(t, 'common:errors.generic') ?? fallbackMessage;
+  if (isExpectedTransportFailure(error)) return fallbackMessage;
+  if (!axios.isAxiosError(error)) {
+    if (operation !== 'api_action' && (error instanceof InvalidSaveResponse || error instanceof TypeError || error instanceof ReferenceError || error instanceof RangeError)) {
+      reportApplicationIncident(error, 'save_failure', operation);
     }
-
-    if (isGuestDemoRestrictedError(error)) {
-      return translatedOrFallback(t, 'common:guestDemo.restricted', fallbackMessage);
+    return operation === 'api_action' ? translatedOrFallback(t, 'errors.generic', fallbackMessage) : fallbackMessage;
+  }
+  const status = error.response?.status;
+  const data: unknown = error.response?.data;
+  if (isAuthenticationExpiredError(error)) return translatedOrFallback(t, 'errors.sessionExpired', fallbackMessage);
+  if (isGuestDemoRestrictedError(error)) return translatedOrFallback(t, 'common:guestDemo.restricted', fallbackMessage);
+  if (isMissingProjectHeaderError(error)) return fallbackMessage;
+  if (status === 503 && extractApiErrorCode(error) === 'email_send_failed') {
+    return translatedOrFallback(t, 'projectInvitations:error.email_send_failed', fallbackMessage);
+  }
+  if (status !== 400 && status !== 409) {
+    if (operation !== 'api_action' && status && [405, 415, 422].includes(status)) {
+      reportApplicationIncident(error, 'save_failure', operation, status);
     }
-
-    if (typeof data === 'string') {
-      const trimmed = data.trim();
-      const contentType = axiosError.response?.headers?.['content-type'];
-      const looksLikeHtml = trimmed.startsWith('<!DOCTYPE html') || trimmed.startsWith('<html');
-      if (looksLikeHtml || (typeof contentType === 'string' && contentType.includes('text/html'))) {
-        return translatedOrFallback(t, 'errors.generic', fallbackMessage);
-      }
-      return status === 503 ? formatServiceError(data, t, fallbackMessage) : localizeBackendMessage(data, t);
-    }
-
-    if (status === 503 && data && typeof data === 'object' && 'detail' in data && typeof data.detail === 'string') {
-      return formatServiceError(data.detail, t, fallbackMessage);
-    }
-
-    if (
-      status === 409
-      && data
-      && typeof data === 'object'
-      && 'code' in data
-      && data.code === 'crop_name_conflict'
-    ) {
-      return translatedOrFallback(
-        t,
-        'form.cropNameConflict',
-        'Diese Kultur existiert bereits in diesem Projekt. Füge stattdessen eine neue Sorte hinzu oder wähle einen anderen Namen.',
-      );
-    }
-
-    if (status === 409 && data && typeof data === 'object' && isErrorEnvelope(data)
-      && typeof data.code === 'string' && Object.hasOwn(backendMessageMap, data.code)) {
-      return translatedOrFallback(t, backendMessageMap[data.code], fallbackMessage);
-    }
-
-    // Check if it's a 400 validation error
-    if (status === 400) {
-      if (data && typeof data === 'object' && isErrorEnvelope(data)) {
-        return localizeErrorEnvelope(data, t, fallbackMessage);
-      }
-      // If data is an object with error fields
-      if (data && typeof data === 'object') {
-        const errors: string[] = [];
-
-        // Extract field names dynamically from i18n
-        Object.entries(data).forEach(([field, value]) => {
-          const fieldName = translateLabel(t, `fields.${field}`)
-            ?? translateLabel(t, `columns.${field}`)
-            ?? translateLabel(t, field)
-            ?? fieldLabelFallback(t, field)
-            ?? field;
-          if (Array.isArray(value)) {
-            value.forEach((msg: unknown) => {
-              if (typeof msg === 'string') {
-                const errorMsg = `${fieldName}: ${localizeBackendMessage(msg, t)}`;
-                errors.push(errorMsg);
-                return;
-              }
-            });
-          } else if (typeof value === 'string') {
-            const errorMsg = `${fieldName}: ${localizeBackendMessage(value, t)}`;
-            errors.push(errorMsg);
-          }
-        });
-
-        if (errors.length > 0) {
-          const result = errors.join('\n');
-          return result;
-        }
-      }
-    }
+    return fallbackMessage;
   }
 
-  // Fallback to generic error message
-  return translatedOrFallback(t, 'errors.generic', fallbackMessage);
-}
+  let unresolved = false;
+  function failed(category: ApiCategory, field = '', code = '') {
+    if (!unresolved) reportApplicationIncident(error, category, operation, status, field, code);
+    unresolved = true;
+  }
+  function localized(key: string, field: string, code: string): string | undefined {
+    const value = translateLabel(t, key) ?? (!key.includes(':') ? translateLabel(t, `common:${key}`) : undefined);
+    if (!value) failed('missing_translation', field, code);
+    return value;
+  }
+  const object = data && typeof data === 'object' && !Array.isArray(data) ? data as Record<string, unknown> : null;
+  const code = object?.code;
+  const fieldPayload = code === 'invalid_supplier_payload' && object
+    ? Object.fromEntries(Object.entries(object).filter(([field]) => field !== 'code' && field !== 'detail'))
+    : code === 'validation_error' ? object?.field_errors : undefined;
+  if (!fieldPayload && (typeof code === 'string' || (object && Object.keys(object).length === 1 && 'detail' in object))) {
+    if (typeof code === 'string' && expectedFallbackCodes.has(code)) return fallbackMessage;
+    const token = typeof code === 'string' ? code : object?.detail;
+    const key = typeof token === 'string' ? backendMessageMap[token.toLowerCase()] : undefined;
+    if (typeof key === 'string') {
+      const message = localized(key, '', typeof code === 'string' ? code : '');
+      if (message) {
+        if (code === 'duplicate_supplier_name') onFields?.({ name: message });
+        return message;
+      }
+    } else if (status === 400) {
+      failed(typeof code === 'string' ? 'unknown_code' : 'unknown_message');
+    }
+    return unresolved ? fallback() : fallbackMessage;
+  }
+  if (status === 409) return fallbackMessage;
 
+  const messages: string[] = [];
+  const fieldMessages: Record<string, string> = {};
+  visitValidation(fieldPayload ?? data, (field, value) => {
+    const token = validationToken(value, field, operation);
+    const label = field ? resolveFieldLabel(t, field) : undefined;
+    if (field && !label) {
+      failed(Object.hasOwn(canonicalFields, field) ? 'missing_translation' : 'unknown_field', field, token.code);
+      return;
+    }
+    if (!token.key) {
+      failed(token.failure ?? 'unknown_message', field, token.code);
+      return;
+    }
+    const translated = localized(token.key, field, token.code ?? '');
+    if (!translated) return;
+    const message = token.count === undefined ? translated : translated.replace('{{count}}', String(token.count));
+    messages.push(label && !token.standalone ? `${label}: ${message}` : message);
+    if (field) fieldMessages[field] = [fieldMessages[field], message].filter(Boolean).join(' ');
+  });
+  if (unresolved) messages.push(fallback());
+  else if (messages.length) onFields?.(fieldMessages);
+  return messages.join('\n') || fallback();
+}
 
 /**
  * Whether a planting-plan save was rejected because the selected crop has no
