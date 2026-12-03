@@ -1,0 +1,379 @@
+"""User-facing release notes: fragment validation, exact-revision assembly and PR policy."""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from scripts import release_notes as notes
+
+FIXTURES = Path(__file__).parent / 'fixtures' / 'release_notes'
+FIXED_DATE = '2026-12-01T12:00:00+00:00'
+GIT_ENV = {
+    'GIT_CONFIG_GLOBAL': os.devnull, 'GIT_CONFIG_NOSYSTEM': '1',
+    'GIT_AUTHOR_NAME': 'Synthetic', 'GIT_AUTHOR_EMAIL': 'synthetic@example.invalid',
+    'GIT_COMMITTER_NAME': 'Synthetic', 'GIT_COMMITTER_EMAIL': 'synthetic@example.invalid',
+    'GIT_AUTHOR_DATE': FIXED_DATE, 'GIT_COMMITTER_DATE': FIXED_DATE,
+}
+REPLACES_DATE_FIX = 'replaces = ["seed-export-date-fix"]\nhighlight = '
+
+
+def fixture(name: str) -> str:
+    return (FIXTURES / f'{name}.toml').read_text(encoding='utf-8')
+
+
+def fragment_files(*names: str) -> dict[str, bytes]:
+    return {f'release-notes/{name}.toml': fixture(name).encode() for name in names}
+
+
+class SyntheticRepo:
+    """A throwaway repository with fixed identities and dates, so commit SHAs are reproducible."""
+
+    def __init__(self, directory: str) -> None:
+        self.path = Path(directory)
+        self.git('init', '-q', '-b', 'main')
+        self.write('backend/config/version.py', 'VERSION = "1.0.0"\n')
+        self.write('app.txt', 'base\n')
+        self.commit('chore: initial import')
+
+    def git(self, *args: str) -> str:
+        return subprocess.run(['git', *args], cwd=self.path, check=True, capture_output=True,
+                              text=True, env={**os.environ, **GIT_ENV}).stdout.strip()
+
+    def write(self, path: str, content: str) -> None:
+        target = self.path / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content, encoding='utf-8')
+
+    def add_fragment(self, name: str, content: str | None = None) -> None:
+        self.write(f'release-notes/{name}.toml', fixture(name) if content is None else content)
+
+    def commit(self, message: str) -> str:
+        self.git('add', '-A')
+        self.git('commit', '-q', '-m', message)
+        return self.git('rev-parse', 'HEAD')
+
+    def set_version(self, version: str) -> None:
+        self.write('backend/config/version.py', f'VERSION = "{version}"\n')
+
+    def manifest(self, revision: str = 'HEAD') -> dict:
+        return json.loads(notes.build(self.path, revision))
+
+    @staticmethod
+    def ids(manifest: dict) -> list[str]:
+        return [entry['id'] for entry in manifest['entries']]
+
+
+class FragmentValidationTests(unittest.TestCase):
+    def assert_problem(self, content: str, expected: str) -> None:
+        with self.assertRaises(notes.ReleaseNotesError) as raised:
+            notes.collect_entries({'release-notes/broken.toml': content.encode()})
+        self.assertTrue(any(expected in problem for problem in raised.exception.problems),
+                        raised.exception.problems)
+
+    def test_fixture_fragments_are_valid(self) -> None:
+        entries, replaced = notes.collect_entries(fragment_files(
+            'bed-rotation-hint', 'seed-export-columns', 'seed-export-date-fix'))
+        self.assertEqual([entry.id for entry in entries],
+                         ['bed-rotation-hint', 'seed-export-columns', 'seed-export-date-fix'])
+        self.assertEqual(replaced, {})
+
+    def test_every_language_and_required_field_is_reported(self) -> None:
+        content = fixture('seed-export-date-fix').split('[text.nl]')[0].replace('category = "fixed"\n', '')
+        self.assert_problem(content, 'text.nl is missing')
+        self.assert_problem(content, '"category" is required')
+        self.assert_problem(fixture('seed-export-date-fix') + '\n[text.ru]\nsummary = "x"\n',
+                            'text.ru is not a supported language')
+
+    def test_categories_ids_highlight_and_unknown_fields_are_checked(self) -> None:
+        base = fixture('seed-export-date-fix')
+        self.assert_problem(base.replace('"fixed"', '"changed"'), 'category must be one of new, improved, fixed')
+        self.assert_problem(base.replace('"seed-export-date-fix"', '"Seed Export"'), 'id must be lowercase')
+        self.assert_problem(base.replace('highlight = false', 'highlight = "no"'), 'highlight must be true or false')
+        self.assert_problem(base.replace('highlight = false', 'highlight = false\npublished = true'),
+                            '"published" is not a known field')
+        self.assert_problem('id = [', 'not valid UTF-8 TOML')
+
+    def test_unsafe_markup_and_text_shape_are_rejected(self) -> None:
+        base = fixture('seed-export-date-fix')
+        original = 'The seed demand export shows dates correctly again.'
+        for unsafe, expected in [
+            ('<script>alert(1)</script>', 'HTML markup'),
+            ('Click <a href="x">here</a>', 'HTML markup'),
+            ('See [docs](https://example.com)', 'Markdown link markup'),
+            ('Run `rm -rf`', 'code markup'),
+            ('Hello {{name}}', 'template placeholders'),
+            ('Tom &amp; Jerry', 'HTML entities'),
+            ('Visit https://example.com', 'URLs'),
+            ('Open javascript:alert(1)', 'script URLs'),
+            ('Hidden‮override', 'U+202E'),
+            ('Two\nlines', 'single line'),
+            ('x' * 161, 'the limit is 160'),
+            (' padded', 'whitespace'),
+            ('Café', 'NFC'),
+        ]:
+            with self.subTest(unsafe=unsafe):
+                self.assert_problem(base.replace(json.dumps(original), json.dumps(unsafe)), expected)
+
+    def test_details_are_all_or_nothing_and_limited(self) -> None:
+        base = fixture('bed-rotation-hint')
+        without_french = base.replace(
+            'details = """\nLorsque vous planifiez une culture, vous voyez immédiatement si la rotation des '
+            'cultures est respectée sur cette planche.\n\nLa pause de rotation de la famille de plantes est prise '
+            'en compte automatiquement."""\n', '')
+        self.assertNotEqual(base, without_french)
+        self.assert_problem(without_french, 'details must be given in every language or in none')
+        self.assert_problem(base.replace('The plant family', '\n\nThe plant family'), 'single blank line')
+
+    def test_links_must_stay_inside_the_application(self) -> None:
+        base = fixture('bed-rotation-hint')
+        for link in ['https://evil.example/app', '//evil.example/app', 'javascript:alert(1)', '/app/../admin',
+                     '/admin', 'app/crops', '/app/crops?x=<y>', '/app/cr ops']:
+            with self.subTest(link=link):
+                self.assert_problem(base.replace('"/app/fields-beds"', json.dumps(link)),
+                                    'must be an application path')
+        for link in ['/app/fields-beds', '/app/crops?view=seed-demand', '/app/dashboard#help']:
+            with self.subTest(link=link):
+                notes.collect_entries({'release-notes/x.toml': base.replace('/app/fields-beds', link).encode()})
+
+    def test_duplicate_ids_and_replacement_conflicts_are_reported(self) -> None:
+        duplicate = fragment_files('seed-export-date-fix')
+        duplicate['release-notes/another-name.toml'] = duplicate['release-notes/seed-export-date-fix.toml']
+        with self.assertRaisesRegex(notes.ReleaseNotesError, 'duplicate entry ID "seed-export-date-fix"'):
+            notes.collect_entries(duplicate)
+        twice = fragment_files('bed-rotation-hint', 'seed-export-columns')
+        for path in twice:
+            twice[path] = twice[path].replace(b'highlight = ', REPLACES_DATE_FIX.encode())
+        with self.assertRaisesRegex(notes.ReleaseNotesError, 'replaced by both'):
+            notes.collect_entries(twice)
+        chain = fragment_files('seed-export-columns', 'seed-export-date-fix')
+        for path, older in [('release-notes/seed-export-columns.toml', REPLACES_DATE_FIX),
+                            ('release-notes/seed-export-date-fix.toml', 'replaces = ["older-note"]\nhighlight = ')]:
+            chain[path] = chain[path].replace(b'highlight = ', older.encode())
+        with self.assertRaisesRegex(notes.ReleaseNotesError, 'itself replaces other entries'):
+            notes.collect_entries(chain)
+        with self.assertRaisesRegex(notes.ReleaseNotesError, 'distinct IDs other than the entry itself'):
+            notes.collect_entries({'release-notes/x.toml': fixture('seed-export-date-fix').replace(
+                'highlight = ', 'replaces = ["seed-export-date-fix"]\nhighlight = ').encode()})
+
+    def test_only_lowercase_toml_files_belong_in_the_directory(self) -> None:
+        files = fragment_files('seed-export-date-fix')
+        files['release-notes/README.md'] = b'notes'
+        with self.assertRaisesRegex(notes.ReleaseNotesError, 'README.md: only lowercase'):
+            notes.collect_entries(files)
+
+
+class AssemblyTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.repo = SyntheticRepo(self.directory.name)
+
+    def test_synthetic_example_matches_the_golden_manifest_byte_for_byte(self) -> None:
+        self.repo.add_fragment('bed-rotation-hint')
+        self.repo.add_fragment('seed-export-date-fix')
+        self.repo.commit('feat: warn about early crop rotation')
+        first = notes.build(self.repo.path, 'HEAD')
+        self.repo.write('scratch.txt', 'uncommitted working-tree change\n')
+        (self.repo.path / 'release-notes/bed-rotation-hint.toml').write_text('broken', encoding='utf-8')
+        self.assertEqual(notes.build(self.repo.path, 'HEAD'), first)
+        self.assertEqual(first, (FIXTURES / 'expected-manifest.json').read_bytes())
+
+    def test_manifest_identifies_the_exact_commit_without_publication_state(self) -> None:
+        self.repo.add_fragment('seed-export-date-fix')
+        commit = self.repo.commit('fix: dates in seed export')
+        manifest = self.repo.manifest()
+        self.assertEqual(set(manifest), {'format', 'schema_version', 'source', 'languages',
+                                         'content_sha256', 'entries', 'replaced'})
+        self.assertEqual(manifest['source']['commit'], commit)
+        self.assertEqual(manifest['source']['tree'], self.repo.git('rev-parse', 'HEAD^{tree}'))
+        self.assertEqual(manifest['source']['app_version'], '1.0.0')
+        self.assertEqual(manifest['languages'], list(notes.LANGUAGES))
+        self.assertNotIn('published', json.dumps(manifest))
+
+    def test_empty_fragment_directory_bootstraps_an_empty_manifest(self) -> None:
+        manifest = self.repo.manifest()
+        self.assertEqual((manifest['entries'], manifest['replaced']), ([], {}))
+
+    def test_independent_pull_requests_merge_without_touching_a_shared_file(self) -> None:
+        self.repo.git('switch', '-q', '-c', 'pr-a')
+        self.repo.add_fragment('bed-rotation-hint')
+        self.repo.commit('feat: rotation hint')
+        self.repo.git('switch', '-q', '-c', 'pr-b', 'main')
+        self.repo.add_fragment('seed-export-date-fix')
+        self.repo.commit('fix: export dates')
+        self.repo.git('switch', '-q', 'main')
+        self.repo.git('merge', '-q', '--no-edit', 'pr-a')
+        self.repo.git('merge', '-q', '--no-edit', 'pr-b')
+        self.assertEqual(self.repo.ids(self.repo.manifest()), ['bed-rotation-hint', 'seed-export-date-fix'])
+
+    def test_build_uses_the_selected_revision_and_keeps_entries_of_intervening_releases(self) -> None:
+        self.repo.add_fragment('seed-export-date-fix')
+        self.repo.set_version('1.1.0')
+        self.repo.commit('fix: export dates')
+        self.repo.git('tag', 'v1.1.0')
+        self.repo.add_fragment('bed-rotation-hint')
+        self.repo.set_version('1.2.0')
+        self.repo.commit('feat: rotation hint')
+        self.repo.git('tag', 'v1.2.0')
+        self.repo.add_fragment('seed-export-columns')
+        self.repo.commit('feat: export columns (unreleased on main)')
+        old = self.repo.manifest('v1.1.0')
+        self.assertEqual(self.repo.ids(old), ['seed-export-date-fix'])
+        self.assertEqual(old['source']['commit'], self.repo.git('rev-parse', 'v1.1.0^{commit}'))
+        across = self.repo.manifest('v1.2.0')
+        self.assertEqual(self.repo.ids(across), ['bed-rotation-hint', 'seed-export-date-fix'])
+        self.assertEqual(across['source']['app_version'], '1.2.0')
+
+    def test_revert_removes_the_entry(self) -> None:
+        self.repo.add_fragment('seed-export-date-fix')
+        self.repo.commit('fix: export dates')
+        self.repo.add_fragment('bed-rotation-hint')
+        feature = self.repo.commit('feat: rotation hint')
+        self.repo.git('revert', '--no-edit', feature)
+        self.assertEqual(self.repo.ids(self.repo.manifest()), ['seed-export-date-fix'])
+
+    def test_translation_correction_keeps_the_entry_id(self) -> None:
+        self.repo.add_fragment('seed-export-date-fix')
+        self.repo.commit('fix: export dates')
+        before = self.repo.manifest()
+        corrected = fixture('seed-export-date-fix').replace('de nouveau correctement', 'à nouveau correctement')
+        self.repo.add_fragment('seed-export-date-fix', corrected)
+        self.repo.commit('docs: correct French release note')
+        after = self.repo.manifest()
+        self.assertEqual(self.repo.ids(before), self.repo.ids(after))
+        self.assertNotEqual(before['content_sha256'], after['content_sha256'])
+        self.assertIn('à nouveau', after['entries'][0]['text']['fr']['summary'])
+
+    def test_full_backport_adds_an_entry_to_a_hotfix_with_an_unchanged_version(self) -> None:
+        self.repo.set_version('1.1.0')
+        self.repo.commit('chore(release): v1.1.0')
+        self.repo.git('tag', 'v1.1.0')
+        self.repo.add_fragment('bed-rotation-hint')
+        self.repo.commit('feat: rotation hint')
+        self.repo.write('app.txt', 'dates fixed\n')
+        self.repo.add_fragment('seed-export-date-fix')
+        fix = self.repo.commit('fix: export dates')
+        self.repo.git('switch', '-q', '-c', 'hotfix', 'v1.1.0')
+        self.repo.git('cherry-pick', fix)
+        hotfix = self.repo.manifest()
+        stable = self.repo.manifest('v1.1.0')
+        self.assertEqual(hotfix['source']['app_version'], stable['source']['app_version'])
+        self.assertEqual(self.repo.ids(stable), [])
+        self.assertEqual(self.repo.ids(hotfix), ['seed-export-date-fix'])
+        main = self.repo.manifest('main')
+        self.assertEqual(self.repo.ids(main), ['bed-rotation-hint', 'seed-export-date-fix'])
+        self.assertEqual(hotfix['entries'][0], main['entries'][1])
+
+    def test_partial_backport_ships_its_own_entry_that_main_replaces(self) -> None:
+        self.repo.git('tag', 'v1.0.0')
+        self.repo.write('app.txt', 'dates fixed\ncolumns added\n')
+        self.repo.add_fragment('seed-export-columns')
+        feature = self.repo.commit('feat: export columns and date fix')
+        self.repo.add_fragment('seed-export-date-fix')
+        self.repo.add_fragment('seed-export-columns',
+                               fixture('seed-export-columns').replace('highlight = ', REPLACES_DATE_FIX))
+        backport_note = self.repo.commit('docs: release note for the date-fix backport')
+        self.repo.git('switch', '-q', '-c', 'hotfix', 'v1.0.0')
+        self.repo.write('app.txt', 'dates fixed\n')
+        self.repo.commit(f'fix: export dates (partial backport of {feature[:12]})')
+        self.repo.git('checkout', backport_note, '--', 'release-notes/seed-export-date-fix.toml')
+        self.repo.commit(f'docs: backport note from {backport_note[:12]}')
+        hotfix = self.repo.manifest()
+        self.assertEqual(self.repo.ids(hotfix), ['seed-export-date-fix'])
+        self.assertEqual(hotfix['replaced'], {})
+        main = self.repo.manifest('main')
+        self.assertEqual(self.repo.ids(main), ['seed-export-columns'])
+        self.assertEqual(main['replaced'], {'seed-export-date-fix': 'seed-export-columns'})
+        self.assertEqual(main['entries'][0]['replaces'], ['seed-export-date-fix'])
+
+    def test_invalid_or_non_file_entries_fail_the_build(self) -> None:
+        self.repo.add_fragment('seed-export-date-fix', fixture('seed-export-date-fix').replace('"fixed"', '"x"'))
+        self.repo.commit('fix: broken note')
+        with self.assertRaisesRegex(notes.ReleaseNotesError, 'category must be one of'):
+            notes.build(self.repo.path, 'HEAD')
+        self.repo.git('rm', '-q', '-r', 'release-notes')
+        self.repo.write('release-notes/nested/x.toml', fixture('seed-export-date-fix'))
+        self.repo.commit('chore: nested fragment')
+        with self.assertRaisesRegex(notes.ReleaseNotesError, 'only regular fragment files'):
+            notes.build(self.repo.path, 'HEAD')
+
+    def test_command_line_builds_checks_and_reports_errors(self) -> None:
+        self.repo.add_fragment('seed-export-date-fix')
+        self.repo.commit('fix: export dates')
+        output = self.repo.path / 'out' / 'manifest.json'
+        repo = str(self.repo.path)
+        with patch('sys.stdout'):
+            self.assertEqual(notes.main(['--repo', repo, 'build', '--output', str(output)]), 0)
+            self.assertEqual(notes.main(['--repo', repo, 'check']), 0)
+            self.assertEqual(notes.main(['--repo', repo, 'check', '--revision', 'HEAD']), 0)
+        self.assertEqual(output.read_bytes(), notes.build(self.repo.path, 'HEAD'))
+        self.repo.write('release-notes/bad.toml', 'id = "bad"\n')
+        with patch('sys.stdout'), patch('sys.stderr') as stderr:
+            self.assertEqual(notes.main(['--repo', repo, 'check']), 1)
+        self.assertIn('"category" is required', ''.join(call.args[0] for call in stderr.write.call_args_list))
+
+
+class PullRequestPolicyTests(unittest.TestCase):
+    def check(self, title: str, body: str = '', *, added: tuple[str, ...] = (), modified: tuple[str, ...] = (),
+              deleted: tuple[str, ...] = (), replaced: tuple[str, ...] = (),
+              added_ids: tuple[str, ...] = ()) -> list[str]:
+        problems, _ = notes.check_pull_request(
+            title, body, notes.FragmentChanges(added, modified, deleted), replaced, added_ids)
+        return problems
+
+    def test_release_triggering_titles_need_a_fragment_or_a_reason(self) -> None:
+        for title, body in [('feat(crops): add rotation hint', ''), ('fix: export dates', ''),
+                            ('perf: faster gantt', ''), ('refactor!: drop old API', ''),
+                            ('refactor: drop old API', 'BREAKING CHANGE: removed')]:
+            with self.subTest(title=title):
+                problems = self.check(title, body)
+                self.assertEqual(len(problems), 1)
+                self.assertIn('adds no user-facing release note', problems[0])
+        self.assertEqual(self.check('feat: rotation hint', added=('release-notes/a.toml',)), [])
+        self.assertEqual(self.check('fix: rotation hint wording', modified=('release-notes/a.toml',)), [])
+        self.assertEqual(self.check('fix: admin-only report',
+                                    'Release note: none - only visible to platform admins'), [])
+        self.assertEqual(self.check('fix: x', 'release note: NONE — fixes an unreleased change'), [])
+
+    def test_internal_release_and_revert_pull_requests_pass_unchanged(self) -> None:
+        release_body = ('Prepare **v1.320.0** from main.\n\n<!-- ofp-release-plan:v1 {"files": {}, '
+                        '"source": "' + 'a' * 40 + '", "version": "1.320.0"} -->\n')
+        self.assertEqual(self.check('chore(release): v1.320.0', release_body), [])
+        for title in ['ci: cache npm', 'docs: explain release notes', 'refactor(api): split views',
+                      'test: cover export', 'build(deps): bump vite', 'chore: tidy']:
+            self.assertEqual(self.check(title), [])
+        self.assertEqual(self.check('Revert "feat: rotation hint"', deleted=('release-notes/a.toml',)), [])
+        problems, notices = notes.check_pull_request('Update stuff', '', notes.FragmentChanges((), (), ()), (), ())
+        self.assertEqual(problems, [])
+        self.assertIn('not a Conventional Commit', notices[0])
+
+    def test_contradictory_or_weak_declarations_are_rejected(self) -> None:
+        self.assertIn('needs a short reason', self.check('fix: x', 'Release note: none - n/a')[0])
+        self.assertIn('keep one', self.check('feat: x', 'Release note: none - internal admin page only',
+                                             added=('release-notes/a.toml',))[0])
+        self.assertIn('never reused', self.check('feat: x', added=('release-notes/a.toml',),
+                                                 replaced=('old-id',), added_ids=('old-id',))[0])
+
+    def test_pr_check_reads_the_git_diff_and_the_environment(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            repo = SyntheticRepo(directory)
+            base = repo.git('rev-parse', 'HEAD')
+            repo.add_fragment('seed-export-date-fix')
+            repo.commit('fix: export dates')
+            args = ['--repo', directory, 'pr-check', '--base', base, '--head', 'HEAD']
+            with patch('sys.stdout'), patch('sys.stderr'):
+                with patch.dict(os.environ, {'PR_TITLE': 'fix: export dates', 'PR_BODY': ''}):
+                    self.assertEqual(notes.main(args), 0)
+                self.assertEqual(notes.main([*args[:-2], '--head', base, '--title', 'feat: x', '--body', '']), 1)
+            changes = notes.fragment_changes(repo.path, base, 'HEAD')
+            self.assertEqual(changes.added, ('release-notes/seed-export-date-fix.toml',))
+
+
+if __name__ == '__main__':
+    unittest.main()

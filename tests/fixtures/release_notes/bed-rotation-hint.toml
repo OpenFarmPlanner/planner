@@ -1,0 +1,53 @@
+id = "bed-rotation-hint"
+category = "new"
+highlight = true
+link = "/app/fields-beds"
+
+[text.de]
+summary = "Die Beetplanung warnt jetzt, wenn eine Pflanzenfamilie zu früh auf dasselbe Beet zurückkehrt."
+details = """
+Beim Planen einer Kultur siehst du sofort, ob die Fruchtfolge auf diesem Beet eingehalten wird.
+
+Die Anbaupause der Pflanzenfamilie wird automatisch berücksichtigt."""
+
+[text.en]
+summary = "Bed planning now warns you when a plant family returns to the same bed too early."
+details = """
+When you plan a crop, you immediately see whether the crop rotation on that bed is kept.
+
+The plant family's rotation break is taken into account automatically."""
+
+[text.fr]
+summary = "La planification des planches vous avertit désormais si une famille de plantes revient trop tôt sur la même planche."
+details = """
+Lorsque vous planifiez une culture, vous voyez immédiatement si la rotation des cultures est respectée sur cette planche.
+
+La pause de rotation de la famille de plantes est prise en compte automatiquement."""
+
+[text.es]
+summary = "La planificación de bancales te avisa ahora si una familia de plantas vuelve demasiado pronto al mismo bancal."
+details = """
+Al planificar un cultivo ves enseguida si se respeta la rotación de cultivos en ese bancal.
+
+La pausa de rotación de la familia de plantas se tiene en cuenta automáticamente."""
+
+[text.it]
+summary = "La pianificazione delle aiuole ora ti avvisa se una famiglia botanica torna troppo presto sulla stessa aiuola."
+details = """
+Quando pianifichi una coltura vedi subito se la rotazione colturale su quell'aiuola è rispettata.
+
+La pausa di rotazione della famiglia botanica viene considerata automaticamente."""
+
+[text.pt]
+summary = "O planeamento de canteiros avisa agora quando uma família de plantas regressa demasiado cedo ao mesmo canteiro."
+details = """
+Ao planear uma cultura, vê-se de imediato se a rotação de culturas nesse canteiro é respeitada.
+
+A pausa de rotação da família de plantas é considerada automaticamente."""
+
+[text.nl]
+summary = "De bedplanning waarschuwt je nu als een plantenfamilie te vroeg op hetzelfde bed terugkomt."
+details = """
+Bij het plannen van een teelt zie je meteen of de vruchtwisseling op dat bed wordt aangehouden.
+
+De teeltpauze van de plantenfamilie wordt automatisch meegenomen."""

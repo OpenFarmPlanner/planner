@@ -1,0 +1,25 @@
+id = "seed-export-columns"
+category = "improved"
+highlight = false
+link = "/app/crops?view=seed-demand"
+
+[text.de]
+summary = "Der Export des Saatgutbedarfs enthält jetzt Sorte und Aussaattermin und zeigt die Daten korrekt an."
+
+[text.en]
+summary = "The seed demand export now includes the variety and sowing date and shows dates correctly."
+
+[text.fr]
+summary = "L'export du besoin en semences inclut désormais la variété et la date de semis, avec des dates correctes."
+
+[text.es]
+summary = "La exportación de la necesidad de semillas incluye ahora la variedad y la fecha de siembra, con fechas correctas."
+
+[text.it]
+summary = "L'esportazione del fabbisogno di sementi ora include varietà e data di semina e mostra le date correttamente."
+
+[text.pt]
+summary = "A exportação das necessidades de sementes inclui agora a variedade e a data de sementeira, com datas corretas."
+
+[text.nl]
+summary = "De export van de zaadbehoefte bevat nu het ras en de zaaidatum en toont datums correct."
