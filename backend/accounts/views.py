@@ -48,6 +48,7 @@ from .models import (
     PublicProfile,
     UserProjectSettings,
 )
+from .operator_alerts import report_mail_failure
 from .registration_abuse import record_registration_success, registration_ip_limit_exceeded
 from .registration_alerts import (
     RegistrationAlertMixin,
@@ -535,10 +536,8 @@ class AccountEmailChangeRequestView(AccountAPIView):
                 language=resolve_email_language(recipient=request.user, request=request),
             )
         except Exception:  # noqa: BLE001
-            logger.exception(
-                'Failed to send email change confirmation',
-                extra={'user_id': request.user.id, 'email_change_request_id': email_change_request.id},
-            )
+            if not _uses_local_non_delivery_email_backend():
+                report_mail_failure('email_change', request=request)
             email_change_request.delete()
             return _email_send_failed_response(
                 GENERIC_EMAIL_SEND_FAILED_MESSAGE,
@@ -837,14 +836,9 @@ class PasswordResetRequestView(AccountAPIView):
             try:
                 _send_password_reset_email(user, language=resolve_email_language(recipient=user, request=request))
             except Exception:  # noqa: BLE001
-                logger.exception(
-                    'Failed to send password reset email',
-                    extra={'user_id': user.id},
-                )
-                return _email_send_failed_response(
-                    GENERIC_EMAIL_SEND_FAILED_MESSAGE,
-                    status.HTTP_503_SERVICE_UNAVAILABLE,
-                )
+                if not _uses_local_non_delivery_email_backend():
+                    report_mail_failure('password_reset')
+                # Keep the response identical for registered and unknown addresses.
 
         return Response({'detail': GENERIC_EMAIL_SENT_MESSAGE})
 

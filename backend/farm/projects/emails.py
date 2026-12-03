@@ -12,6 +12,7 @@ from accounts.email_templates import (
     render_email,
     render_project_role_label,
 )
+from accounts.operator_alerts import report_mail_failure
 from config.frontend_urls import build_public_frontend_url
 from config.languages import resolve_email_language
 from farm.models import ProjectInvitation
@@ -65,20 +66,11 @@ def _send_project_invitation_email(
         sent_count = send_mail(email.subject, email.text, settings.DEFAULT_FROM_EMAIL, [invitation.email], fail_silently=False)
         if sent_count > 0:
             return True, ''
-        logger.error(
-            'Project invitation email backend accepted request but returned zero deliveries',
-            extra={'project_id': invitation.project_id, 'invitation_id': invitation.id},
-        )
-        return False, (
-            'Die E-Mail konnte nicht gesendet werden. '
-            f'Bitte kontaktiere [{support_mail}](mailto:{support_mail}).'
-        )
-    except Exception as exc:  # noqa: BLE001
-        logger.exception(
-            'Project invitation email could not be sent',
-            extra={'project_id': invitation.project_id, 'invitation_id': invitation.id},
-        )
-        return False, (
-            'Die E-Mail konnte nicht gesendet werden. '
-            f'Bitte kontaktiere [{support_mail}](mailto:{support_mail}).'
-        )
+    except Exception:  # noqa: BLE001 - zero accepts and transport errors share the retry path
+        pass
+
+    report_mail_failure('project_invitation')
+    return False, (
+        'Die E-Mail konnte nicht gesendet werden. '
+        f'Bitte kontaktiere [{support_mail}](mailto:{support_mail}).'
+    )

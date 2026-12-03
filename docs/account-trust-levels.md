@@ -361,6 +361,9 @@ checks above; it does not replace the throttles.
 
 ### Registration failure alerts
 
+For browser validation/runtime incidents and transactional mail failures, see
+[application incident email](application-incidents.md).
+
 `accounts/registration_alerts.py` emails the operators when registration
 fails for a reason that is **not the visitor's fault**, so a broken signup is
 noticed within minutes instead of through complaints. The motivating incident
@@ -429,8 +432,7 @@ pipeline as every other alert.
 unhandled exception anywhere in the app to `ADMINS` (comma-separated
 addresses, empty by default) when `DEBUG=False`. `settings.LOGGING` redeclares
 it with two email-only filters. `config.logging_filters.SkipRegistrationAlertedRequests`
-skips requests marked by `report_registration_failure`, so one exception never
-produces both emails.
+skips requests already covered by a dedicated registration or transactional alert.
 `SkipDisallowedHostEmails` skips records from Django's
 `django.security.DisallowedHost` logger, which reports requests rejected by
 hostname validation. These rejected requests still return HTTP 400 and remain

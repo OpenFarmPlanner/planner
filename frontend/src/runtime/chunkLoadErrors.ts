@@ -164,7 +164,14 @@ export function clearRouteLoadRetry(routeKey = getCurrentRouteKey()): void {
  * this reload an actual recovery attempt rather than a repeat of the same
  * failure.
  */
+let reloadPendingUntil = 0;
+
+export function isChunkReloadPending(): boolean {
+  return performance.now() < reloadPendingUntil;
+}
+
 export function reloadPage(): void {
+  reloadPendingUntil = performance.now() + PAGE_UNLOAD_SETTLE_MS;
   void unregisterServiceWorkers()
     .catch(() => {
       /* unregisterServiceWorkers already swallows its own failures; this is

@@ -357,12 +357,14 @@ describe('ProjectSettingsPage', () => {
     expect(alertElement?.className).toContain('MuiAlert-colorWarning');
   });
 
-  it('prefers structured backend message for invitation errors and hides HTML details', async () => {
+  it('localizes a known invitation error and hides server text and HTML', async () => {
     inviteMock.mockRejectedValueOnce({
+      isAxiosError: true,
       response: {
+        status: 503,
         data: {
           code: 'email_send_failed',
-          message: 'Die E-Mail konnte nicht gesendet werden. Bitte kontaktiere info@openfarmplanner.org.',
+          message: 'private message',
           detail: '<!DOCTYPE html><html><body>500 Internal Server Error</body></html>',
         },
       },

@@ -11,6 +11,7 @@
   "cancel": "Cancelar",
   "addDomain": "Añadir dominio",
   "add": "Añadir",
+  "duplicateName": "Ya existe un proveedor con este nombre.",
   "saveError": "No se ha podido guardar el proveedor.",
   "loadError": "No se han podido cargar los proveedores.",
   "yes": "Sí",

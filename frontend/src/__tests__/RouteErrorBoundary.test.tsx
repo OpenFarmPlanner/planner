@@ -1,7 +1,7 @@
 import { StrictMode } from 'react';
 import { render, screen } from '@testing-library/react';
 import { RouterProvider, createMemoryRouter } from 'react-router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import RouteErrorBoundary from '../components/runtime/RouteErrorBoundary';
 import { watchPageUnload } from '../runtime/chunkLoadErrors';
 
@@ -42,10 +42,15 @@ describe('RouteErrorBoundary', () => {
     reloadPage.mockClear();
   });
 
+  const capture = () => vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
+  afterEach(() => vi.restoreAllMocks());
+
   it('reloads once when a lazy route chunk fails to load', async () => {
+    const post = capture();
     renderBoundary(new TypeError('Failed to fetch dynamically imported module: /src/crop-library/pages/PublicCropLibraryPage.tsx'));
 
     await vi.waitFor(() => expect(reloadPage).toHaveBeenCalledTimes(1));
+    expect(post).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: 'Seite neu laden' })).not.toBeInTheDocument();
   });
 
@@ -64,6 +69,7 @@ describe('RouteErrorBoundary', () => {
   });
 
   it('offers a manual reload once the automatic retry is used up, without an interim blank state', async () => {
+    const post = capture();
     sessionStorage.setItem('openFarmPlanner.routeLoadRetry./app/crop-library', String(Date.now()));
 
     renderBoundary(new TypeError('Failed to fetch dynamically imported module: /src/crop-library/pages/PublicCropLibraryPage.tsx'));
@@ -72,13 +78,18 @@ describe('RouteErrorBoundary', () => {
     // committed render already shows the fallback instead of a blank screen.
     expect(await screen.findByRole('button', { name: 'Seite neu laden' })).toBeInTheDocument();
     expect(screen.getByText('Die Anwendung konnte nicht automatisch aktualisiert werden. Bitte lade die Seite neu.')).toBeInTheDocument();
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(post.mock.calls[0][1]?.body)).category).toBe('chunk_recovery');
     expect(reloadPage).not.toHaveBeenCalled();
   });
 
   it('shows the route fallback without reloading for unrelated route errors', async () => {
+    const post = capture();
     renderBoundary(new Error('Boom'));
 
     expect(await screen.findByText('Die Seite konnte nicht automatisch wiederhergestellt werden. Bitte lade die Seite neu.')).toBeInTheDocument();
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(post.mock.calls[0][1]?.body)).category).toBe('route_render');
     expect(reloadPage).not.toHaveBeenCalled();
   });
 });

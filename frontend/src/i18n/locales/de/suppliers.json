@@ -11,6 +11,7 @@
   "cancel": "Abbrechen",
   "addDomain": "Domain hinzufügen",
   "add": "Hinzufügen",
+  "duplicateName": "Ein Lieferant mit diesem Namen existiert bereits.",
   "saveError": "Lieferant konnte nicht gespeichert werden.",
   "loadError": "Lieferanten konnten nicht geladen werden.",
   "yes": "Ja",

@@ -1,0 +1,229 @@
+import time
+from unittest.mock import patch
+
+from django.contrib.auth import get_user_model
+from django.core import mail
+from django.core.cache import cache
+from django.core.mail.backends.locmem import EmailBackend
+from django.test import override_settings
+from rest_framework.test import APIClient, APITestCase
+
+from accounts.models import AccountEmailChangeRequest
+from accounts.operator_alerts import COOLDOWN
+from farm.models import Project, ProjectMembership
+
+
+class CapturedTransport(EmailBackend):
+    """Exercise the delivery-capable branch while retaining every message in memory."""
+
+
+URL = '/openfarmplanner/api/client-errors/application/'
+CAPTURE = 'accounts.tests.test_operator_alerts.CapturedTransport'
+RECIPIENT = 'incident@example.test'
+REPORT = {
+    'category': 'unknown_message',
+    'operation': 'crop_save',
+    'field': 'rotation_break_years',
+    'code': 'invalid_integer',
+    'status': 400,
+    'locale': 'de',
+}
+
+
+@override_settings(
+    OPERATOR_ALERT_EMAILS=[RECIPIENT],
+    REGISTRATION_ALERT_SEND_ASYNC=False,
+    EMAIL_BACKEND=CAPTURE,
+    DEPLOYMENT_ENVIRONMENT='test',
+)
+class OperatorAlertsTest(APITestCase):
+    def setUp(self):
+        cache.clear()
+        self.user = get_user_model().objects.create_user(
+            username='synthetic', email='grower@example.test', password='synthetic'
+        )
+        self.client.force_authenticate(self.user)
+
+    def report(self, **changes):
+        return self.client.post(URL, {**REPORT, **changes}, format='json')
+
+    def test_safe_first_event_and_cross_client_counts_after_cooldown(self):
+        self.assertEqual(self.report().status_code, 204)
+        other = APIClient()
+        other.force_authenticate(get_user_model().objects.create_user(username='second'))
+        self.assertEqual(
+            other.post(
+                URL, {**REPORT, 'locale': 'en'}, format='json', REMOTE_ADDR='192.0.2.3'
+            ).status_code,
+            204,
+        )
+        self.report()
+        self.assertEqual(len(mail.outbox), 1)
+        message = mail.outbox[0]
+        self.assertEqual(message.to, [RECIPIENT])
+        self.assertEqual(message.subject, '[OpenFarmPlanner] Application incident')
+        for allowed in (
+            'Occurrences: 1',
+            'Timestamp (UTC):',
+            'Environment: test',
+            'HTTP status: 400',
+            'invalid_integer',
+            'rotation_break_years',
+            'Triage:',
+            'UI locale: de',
+        ):
+            self.assertIn(allowed, message.body)
+        self.assertNotIn(self.user.email, message.body)
+        self.assertNotIn('192.0.2', message.body)
+        with (
+            patch('time.time', return_value=time.time() + COOLDOWN + 1),
+            self.settings(APP_VERSION='2.0.1'),
+        ):
+            self.assertEqual(len(mail.outbox), 1)
+            self.report()
+        self.assertEqual(len(mail.outbox), 2)
+        self.assertIn('Occurrences: 3', mail.outbox[1].body)
+        self.assertIn('API release: 2.0.1', mail.outbox[1].body)
+
+    def test_rejects_bad_schema_and_oversize_without_mail(self):
+        for changes in [
+            {'field': 'customer-note'},
+            {'code': ['private']},
+            {'category': 'mail_delivery'},
+            {'operation': 'project_invitation'},
+            {'status': True},
+            {'locale': 'email@example.test'},
+            {'release': 'injected'},
+            {'status': 503},
+        ]:
+            self.assertEqual(self.report(**changes).status_code, 400)
+        self.assertEqual(
+            self.client.generic(
+                'POST', URL, b' ' * 769, content_type='application/json'
+            ).status_code,
+            413,
+        )
+        self.assertEqual(
+            self.client.generic('POST', URL, b'{', content_type='application/json').status_code, 400
+        )
+        self.assertEqual(
+            self.client.post(
+                URL, REPORT, format='json', HTTP_SEC_FETCH_SITE='cross-site'
+            ).status_code,
+            415,
+        )
+        self.assertFalse(mail.outbox)
+
+    def test_session_csrf_and_public_runtime_scope(self):
+        client = APIClient(enforce_csrf_checks=True)
+        self.assertEqual(client.post(URL, REPORT, format='json').status_code, 403)
+        runtime = {
+            **REPORT,
+            'operation': 'app_runtime',
+            'category': 'route_render',
+            'field': 'unknown',
+            'code': 'unknown',
+            'status': 0,
+        }
+        self.assertEqual(client.post(URL, runtime, format='json').status_code, 204)
+        client.force_login(self.user)
+        self.assertEqual(client.post(URL, REPORT, format='json').status_code, 403)
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_trusted_peer_and_global_limits(self):
+        for i in range(12):
+            self.assertEqual(
+                self.client.post(
+                    URL, REPORT, format='json', HTTP_X_FORWARDED_FOR=f'192.0.2.{i}'
+                ).status_code,
+                204,
+            )
+        self.assertEqual(self.report().status_code, 429)
+        cache.set('incident:requests:global', 120, timeout=3600)
+        self.assertEqual(
+            self.client.post(URL, REPORT, format='json', REMOTE_ADDR='192.0.2.7').status_code, 429
+        )
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_mail_cap_and_cache_failure_close_the_alert_path(self):
+        cache.set('incident:mail:quota:browser', 12, timeout=3600)
+        self.assertEqual(self.report().status_code, 204)
+        for failure in (ValueError, ConnectionError, TimeoutError):
+            with patch('accounts.operator_alerts.cache.incr', side_effect=failure):
+                self.assertEqual(self.report().status_code, 204)
+        self.assertFalse(mail.outbox)
+
+    def test_failed_transport_never_changes_report_response(self):
+        with patch(
+            'accounts.operator_alerts._deliver', side_effect=OSError('private transport detail')
+        ):
+            self.assertEqual(self.report().status_code, 204)
+        self.assertFalse(mail.outbox)
+
+    def test_transactional_failures_have_safe_recovery_and_only_one_alert(self):
+        project = Project.objects.create(name='Synthetic')
+        ProjectMembership.objects.create(project=project, user=self.user, role='admin')
+        cases = [
+            (
+                'password_reset',
+                '/openfarmplanner/api/auth/password-reset/',
+                {'email': self.user.email},
+                'accounts.emails.send_mail',
+                200,
+            ),
+            (
+                'email_change',
+                '/openfarmplanner/api/auth/account/change-email/',
+                {'current_password': 'synthetic', 'new_email': 'change@example.test'},
+                'accounts.emails.send_mail',
+                503,
+            ),
+            (
+                'project_invitation',
+                f'/openfarmplanner/api/projects/{project.pk}/invitations/',
+                {'email': 'invitee@example.test', 'role': 'member'},
+                'farm.projects.emails.send_mail',
+                201,
+            ),
+        ]
+        for operation, url, payload, target, status in cases:
+            for outcome in (0, OSError('private transport detail')):
+                with self.subTest(operation=operation, outcome=outcome):
+                    cache.clear()
+                    mail.outbox.clear()
+                    with patch(target, side_effect=[outcome]):
+                        response = self.client.post(url, payload, format='json')
+                    expected = (
+                        200
+                        if operation == 'project_invitation' and isinstance(outcome, OSError)
+                        else status
+                    )
+                    self.assertEqual(response.status_code, expected)
+                    if operation == 'password_reset':
+                        unknown = self.client.post(
+                            url, {'email': 'unknown@example.test'}, format='json'
+                        )
+                        self.assertEqual(
+                            (response.status_code, response.data),
+                            (unknown.status_code, unknown.data),
+                        )
+                    if operation == 'email_change':
+                        self.assertFalse(AccountEmailChangeRequest.objects.exists())
+                    if operation == 'project_invitation':
+                        self.assertFalse(response.data['mail_sent'])
+                        self.assertIn('invite_link', response.data)
+                    self.assertEqual([msg.to for msg in mail.outbox], [[RECIPIENT]])
+                    self.assertIn(f'Operation: {operation}', mail.outbox[0].body)
+                    self.assertNotIn('@', mail.outbox[0].body)
+                    self.assertNotIn('private transport detail', mail.outbox[0].body)
+            cache.clear()
+            mail.outbox.clear()
+            with patch(target, return_value=1):
+                self.client.post(url, payload, format='json')
+            self.assertFalse(mail.outbox)
+            with (
+                self.settings(EMAIL_BACKEND='django.core.mail.backends.dummy.EmailBackend'),
+                patch(target, return_value=0),
+            ):
+                self.client.post(url, payload, format='json')
+            self.assertFalse(mail.outbox)

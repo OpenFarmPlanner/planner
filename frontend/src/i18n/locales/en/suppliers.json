@@ -11,6 +11,7 @@
   "cancel": "Cancel",
   "addDomain": "Add domain",
   "add": "Add",
+  "duplicateName": "A supplier with this name already exists.",
   "saveError": "Failed to save supplier.",
   "loadError": "Failed to load suppliers.",
   "yes": "Yes",

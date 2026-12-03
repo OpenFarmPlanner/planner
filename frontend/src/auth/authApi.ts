@@ -37,6 +37,7 @@ export class AuthApiError extends Error {
     scheduledDeletionAt?: string,
   ) {
     super(message);
+    this.name = 'AuthApiError';
     if (typeof options === 'string') {
       this.code = options;
       this.scheduledDeletionAt = scheduledDeletionAt;

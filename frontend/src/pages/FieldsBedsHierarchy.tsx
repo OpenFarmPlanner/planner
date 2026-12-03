@@ -8,6 +8,8 @@
  * @returns The hierarchical Fields/Beds page component
  */
 
+import { isAxiosError } from 'axios';
+import { extractApiErrorMessage } from '../api/errors';
 import React, {
   useCallback,
   useContext,
@@ -716,7 +718,8 @@ function FieldsBedsHierarchy({
         );
       }
     },
-    onError: setError,
+    onError: (message, cause) => setError(isAxiosError(cause) || cause instanceof TypeError
+      ? extractApiErrorMessage(cause, t, t('errors.save'), 'area_save') : message),
   });
 
   /**

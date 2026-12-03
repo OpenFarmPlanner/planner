@@ -1,0 +1,81 @@
+# Application incident email
+
+Use the incident category and operation in the email to choose the first investigation.
+
+| Category | Triage |
+| --- | --- |
+| `unknown_field`, `unknown_code`, `unknown_message`, `invalid_shape`, `missing_translation` | Reproduce the operation on the indicated API release with synthetic data. Compare its request mapper, serializer, field-label map and active-language resources. A crop save that rejects a normalized rotation break is a regression candidate. |
+| `save_failure` | Inspect the core save handler for a caught JavaScript failure, missing row ID or unsupported method/content type. The original form keeps its failed-save state. |
+| `route_render`, `application_error`, `application_rejection` | Exercise route rendering and recovery in a clean browser. Global events need an originating application bundle or development source. |
+| `chunk_recovery` | Check the deployment's HTML, service worker and asset availability. The browser has already used its automatic reload budget. |
+| `mail_delivery` | Check the mail transport for project invitations, password resets or email changes. For an invitation the admin can still share the link or retry. A failed email change discards the pending change. The password-reset acknowledgement stays identical for existing and unknown accounts. |
+
+The browser resolver translates recognized DRF field errors, including lists and nested
+field errors, stable codes and known legacy messages. Unresolved content gets localized
+recovery text. Crop editing, planting-plan editing and notes, growing-area editing,
+supplier editing, project invitation/member actions and the shared data grid use this
+path. The renderer never submits the payload that caused the error. Operation-specific
+conflict, spacing, library-pinning and auth handlers retain their existing recovery.
+Session expiry, permission failures, transport cancellation, offline and maintenance
+responses, and HTTP 5xx are excluded. Django continues to handle server errors and
+the existing registration/activation alerts retain their own filtering.
+
+The route boundary covers a render/loader failure even when a window event is absent.
+Global listeners only attribute errors to the first application-owned source location.
+Third-party scripts, browser extensions, HTTP rejections and deliberate navigation
+are excluded. Error objects are deduplicated across handlers in the current document.
+There is no console interception. Delivery requires a reachable API.
+
+## Configuration and data
+
+Production inherits `REGISTRATION_ALERT_EMAILS`, then `ADMINS`, unless
+`OPERATOR_ALERT_EMAILS` explicitly sets the comma-separated recipients. An explicit
+empty value disables the new mail. Staging and local environments default to no
+recipients. Set `DEPLOYMENT_ENVIRONMENT=staging` and a dedicated capture/test
+recipient in staging. Local tests use Django's memory or console mail backend.
+Production uses the existing shared `CACHE_REDIS_URL` across workers.
+
+The browser sends a JSON POST of at most 768 bytes to the first-party
+`/api/client-errors/application/` endpoint. API incidents require an authenticated
+session. Runtime incidents also work before login. Session CSRF checks apply.
+The body carries only allowlisted category, operation, status, field, code and UI
+locale. Unknown identifiers become `unknown` before transmission. The recipient
+and subject are fixed by the server, which adds UTC time and its installed release.
+This release identifies the serving API. A stale browser bundle can be older.
+There are no project IDs, full URLs, field values, accounts, exception messages,
+stacks, or script paths in the incident data. Request cookies and the CSRF token
+are used only by the ordinary same-origin session transport. The reporter omits the
+referrer and project headers.
+
+Django sends the first eligible event immediately on a background thread. Identical
+category/operation/field/code combinations share a 15-minute cooldown across clients,
+languages and releases. The next eligible event reports its own occurrence plus the
+ones suppressed since the previous send. Pending counts expire after 24 hours of
+inactivity. Quiet periods send no recovery email. A recurrence can notify again,
+including in a later release. The cache holds only finite fingerprints, expiry times
+and counters. The browser endpoint permits 12 reports per hour per keyed peer bucket
+and 120 across all peers. It uses 256 fixed buckets derived from the trusted proxy
+middleware's resolved peer. Peers sharing a bucket share the limit. Twelve new
+emails per hour are allowed for browser incidents, with a separate twelve for
+transactional delivery failures. Cache failure drops reports. The mailbox follows
+the operator's mailbox retention policy.
+
+Registration mail uses its existing dedicated alerts. Invitation failures were
+caught by a project logger, password reset and email change by an accounts logger.
+Those loggers do not route failures to Django's generic admin mail. The new path
+handles both raised send errors and zero accepted messages. Deliberate local
+non-delivery is excluded. SMTP acceptance cannot confirm inbox delivery. An SMTP
+outage may also prevent the incident email itself from arriving. The safe server
+log records the affected transactional operation.
+
+## Synthetic local verification
+
+Use a separate development checkout and disposable SQLite database, with a loopback
+frontend and backend. Keep the staging and production services out of this check.
+For the browser journey set `DJANGO_ENV=development`, `DEPLOYMENT_ENVIRONMENT=development`,
+`EMAIL_BACKEND=django.core.mail.backends.console.EmailBackend` and
+`OPERATOR_ALERT_EMAILS=capture@example.invalid`. The console captures mail locally.
+
+1. From `frontend/`, run `npm run build` then `npx playwright test crop-rotation-break-save.spec.ts --project=chromium`. The normal E2E setup creates and cleans up its own synthetic scenario and temporarily intercepts one write to its own variety. It checks the localized message, retained draft, one first-party report, then a successful save and reopen. Inspect the console capture for one application incident with `crop_save`, status 400 and `rotation_break_years`.
+2. Run `npx vitest run src/__tests__/errors.test.ts src/__tests__/RouteErrorBoundary.test.tsx src/__tests__/runtimeIncidents.test.tsx` to check recognized validation without alerts, every supported language, and browser recovery.
+3. From `backend/`, run `pdm run pytest -o addopts= accounts/tests/test_operator_alerts.py accounts/tests/test_registration_alerts.py`. The in-memory transport checks the first alert, repeated events, cooldown, later-release recurrence, mail exceptions and zero sends. The registration suite also exercises the existing independent generic 500 mail path.

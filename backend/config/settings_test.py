@@ -9,6 +9,7 @@ os.environ.setdefault('PUBLIC_FRONTEND_URL', 'http://localhost:5173')
 from .settings import *  # noqa: F403, F401
 
 ADMIN_NOTIFICATION_EMAIL = ''
+OPERATOR_ALERT_EMAILS: list[str] = []
 REGISTRATION_ALERT_EMAILS: list[str] = []
 REGISTRATION_ALERT_SEND_ASYNC = False
 ADMINS: list[tuple[str, str]] = []

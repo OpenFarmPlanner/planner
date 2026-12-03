@@ -19,6 +19,8 @@ for step-by-step procedures of recurring tasks, see the skills in
 - **[Backend guide](../backend/README.md)** and **[frontend guide](../frontend/README.md)**
   cover local development, authentication and API details, and deployment checks.
 
+- **[Application incident email](./application-incidents.md)** — operator triage for unresolved validation, runtime recovery and transactional email, with privacy, rate limits and captured-mail verification.
+
 ## Complex features
 
 - **[Tasks](./tasks.md)** — task ownership, REST filters, date overrides, stable

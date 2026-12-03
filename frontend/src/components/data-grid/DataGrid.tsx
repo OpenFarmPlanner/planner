@@ -72,7 +72,7 @@ import { useNotesEditor } from './useNotesEditor';
 import { useRowEditTracking } from './useRowEditTracking';
 import { useNotesPreview } from './useNotesPreview';
 import { NotesPreviewPopover } from './NotesPreviewPopover';
-import { extractApiErrorMessage } from '../../api/errors';
+import { extractApiErrorMessage, InvalidSaveResponse } from '../../api/errors';
 import { getDataGridLocaleText } from './localeText';
 import { TableCopyMenuItems } from './TableCopyMenuItems';
 import { buildClipboardRowValues, buildClipboardTableRows, type TableClipboardRow } from './tableClipboard';
@@ -589,7 +589,7 @@ export function EditableDataGrid<T extends EditableRow>({
     const apiData = await mapToApiData(updatedRow);
     const response = await api.update(numericId, apiData);
     if (!response.data.id) {
-      throw new Error('API response missing ID');
+      throw new InvalidSaveResponse('API response missing ID');
     }
 
     const savedRow = mapToRow(response.data as T);
@@ -606,8 +606,8 @@ export function EditableDataGrid<T extends EditableRow>({
       const updatedRow = { ...row, [field]: value } as T;
       await saveUpdatedRow(updatedRow);
     },
-    onError: (errorMessage) => {
-      const extractedError = extractApiErrorMessage(errorMessage, t, saveErrorMessage);
+    onError: (_message, cause) => {
+      const extractedError = extractApiErrorMessage(cause, t, saveErrorMessage, 'grid_save');
       setError(extractedError);
     },
   });
@@ -1359,7 +1359,7 @@ export function EditableDataGrid<T extends EditableRow>({
         const response = await api.create(apiData);
         setError('');
         if (!response.data.id) {
-          throw new Error('API response missing ID');
+          throw new InvalidSaveResponse('API response missing ID');
         }
 
         // Remove the temporary row and add the saved row
@@ -1392,7 +1392,7 @@ export function EditableDataGrid<T extends EditableRow>({
         const response = await api.update(rowAfterSaveGate.id, apiData);
         setError('');
         if (!response.data.id) {
-          throw new Error('API response missing ID');
+          throw new InvalidSaveResponse('API response missing ID');
         }
         // Map the response through mapToRow to ensure all fields are properly formatted
         // This is important for auto-calculated fields like harvest dates
@@ -1406,7 +1406,7 @@ export function EditableDataGrid<T extends EditableRow>({
         throw err;
       }
       // Extract user-friendly error message
-      const errorMessage = extractApiErrorMessage(err, t, saveErrorMessage);
+      const errorMessage = extractApiErrorMessage(err, t, saveErrorMessage, 'grid_save');
       setError(errorMessage);
       setSaveErrorAction({ message: errorMessage, action: getSaveErrorAction?.(err, rowAfterSaveGate) ?? null });
       console.error('Error saving data:', err);

@@ -466,17 +466,17 @@ describe('SupplierFormDialog', () => {
     const axiosError = (data: unknown) =>
       Object.assign(new Error('Request failed'), {
         isAxiosError: true,
-        response: { data },
+        response: { status: 400, data },
       });
 
     it('shows a field error against the field it belongs to', async () => {
       const user = userEvent.setup();
-      mocks.create.mockRejectedValue(axiosError({ name: 'Dieser Name ist bereits vergeben.' }));
+      mocks.create.mockRejectedValue(axiosError({ code: 'duplicate_supplier_name', name: ['Ein Lieferant mit diesem Namen existiert bereits.'] }));
       renderDialog();
 
       await saveWith(user, { name: 'Reinsaat' });
 
-      expect(await screen.findByText('Dieser Name ist bereits vergeben.')).toBeInTheDocument();
+      expect(await screen.findByText('Ein Lieferant mit diesem Namen existiert bereits.')).toBeInTheDocument();
       expect(
         screen.queryByText('Lieferant konnte nicht gespeichert werden.'),
       ).not.toBeInTheDocument();
@@ -485,7 +485,7 @@ describe('SupplierFormDialog', () => {
     it('joins a list of complaints about one field into one message', async () => {
       const user = userEvent.setup();
       mocks.create.mockRejectedValue(
-        axiosError({ homepage_url: ['Ungültige URL.', 'Domain nicht erreichbar.'] }),
+        axiosError({ code: 'invalid_supplier_payload', homepage_url: ['Bitte geben Sie eine gültige URL ein.', 'This field is required.'] }),
       );
       renderDialog();
 
@@ -494,7 +494,7 @@ describe('SupplierFormDialog', () => {
       // DRF returns a list per field; showing only the first would hide the
       // second reason the save was refused.
       expect(
-        await screen.findByText('Ungültige URL. Domain nicht erreichbar.'),
+        await screen.findByText('Bitte geben Sie eine gültige URL ein (z.B. https://example.com). Dieses Feld ist erforderlich.'),
       ).toBeInTheDocument();
     });
 
@@ -506,7 +506,7 @@ describe('SupplierFormDialog', () => {
       await saveWith(user, { name: 'Reinsaat' });
 
       expect(
-        await screen.findByText('Lieferant konnte nicht gespeichert werden.'),
+        await screen.findByText('Ein unerwarteter Fehler ist aufgetreten. Bitte versuchen Sie es erneut.'),
       ).toBeInTheDocument();
     });
 
@@ -528,7 +528,7 @@ describe('SupplierFormDialog', () => {
       const { onClose } = renderDialog();
 
       await saveWith(user, { name: 'Reinsaat' });
-      await screen.findByText('Lieferant konnte nicht gespeichert werden.');
+      await screen.findByText('Ein unerwarteter Fehler ist aufgetreten. Bitte versuchen Sie es erneut.');
 
       expect(onClose).not.toHaveBeenCalled();
       expect(nameField()).toHaveValue('Reinsaat');
@@ -537,26 +537,26 @@ describe('SupplierFormDialog', () => {
 
     it('clears the previous complaint when the save is retried', async () => {
       const user = userEvent.setup();
-      mocks.create.mockRejectedValueOnce(axiosError({ name: 'Bereits vergeben.' }));
+      mocks.create.mockRejectedValueOnce(axiosError({ name: 'Ein Lieferant mit diesem Namen existiert bereits.' }));
       renderDialog();
 
       await saveWith(user, { name: 'Reinsaat' });
-      await screen.findByText('Bereits vergeben.');
+      await screen.findByText('Ein Lieferant mit diesem Namen existiert bereits.');
 
       await user.click(submitButton());
 
       // A stale error next to a field that has just been accepted is worse
       // than no error at all.
-      await waitFor(() => expect(screen.queryByText('Bereits vergeben.')).not.toBeInTheDocument());
+      await waitFor(() => expect(screen.queryByText('Ein Lieferant mit diesem Namen existiert bereits.')).not.toBeInTheDocument());
     });
 
     it('forgets the complaint when reopened', async () => {
       const user = userEvent.setup();
-      mocks.create.mockRejectedValue(axiosError({ name: 'Bereits vergeben.' }));
+      mocks.create.mockRejectedValue(axiosError({ name: 'Ein Lieferant mit diesem Namen existiert bereits.' }));
       const { rerender } = renderDialog();
 
       await saveWith(user, { name: 'Reinsaat' });
-      await screen.findByText('Bereits vergeben.');
+      await screen.findByText('Ein Lieferant mit diesem Namen existiert bereits.');
 
       rerender(
         <SupplierFormDialog open={false} supplier={null} onClose={vi.fn()} onSaved={vi.fn()} />,
@@ -565,24 +565,24 @@ describe('SupplierFormDialog', () => {
         <SupplierFormDialog open supplier={null} onClose={vi.fn()} onSaved={vi.fn()} />,
       );
 
-      await waitFor(() => expect(screen.queryByText('Bereits vergeben.')).not.toBeInTheDocument());
+      await waitFor(() => expect(screen.queryByText('Ein Lieferant mit diesem Namen existiert bereits.')).not.toBeInTheDocument());
     });
 
     it('clears a name complaint when the name is edited, leaving the website alone', async () => {
       const user = userEvent.setup();
       mocks.create.mockRejectedValue(
-        axiosError({ name: 'Bereits vergeben.', homepage_url: 'Ungültige URL.' }),
+        axiosError({ name: 'Ein Lieferant mit diesem Namen existiert bereits.', homepage_url: 'Enter a valid URL.' }),
       );
       renderDialog();
 
       await saveWith(user, { name: 'Reinsaat', website: 'reinsaat.at' });
-      await screen.findByText('Bereits vergeben.');
-      expect(screen.getByText('Ungültige URL.')).toBeInTheDocument();
+      await screen.findByText('Ein Lieferant mit diesem Namen existiert bereits.');
+      expect(screen.getByText('Bitte geben Sie eine gültige URL ein (z.B. https://example.com).')).toBeInTheDocument();
 
       await user.type(nameField(), ' GmbH');
 
-      expect(screen.queryByText('Bereits vergeben.')).not.toBeInTheDocument();
-      expect(screen.getByText('Ungültige URL.')).toBeInTheDocument();
+      expect(screen.queryByText('Ein Lieferant mit diesem Namen existiert bereits.')).not.toBeInTheDocument();
+      expect(screen.getByText('Bitte geben Sie eine gültige URL ein (z.B. https://example.com).')).toBeInTheDocument();
     });
   });
 

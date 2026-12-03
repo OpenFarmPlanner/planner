@@ -91,7 +91,7 @@ describe('useNotesEditor', () => {
     act(() => { result.current.setDraft('unsaved edit'); });
     await act(async () => { await result.current.handleSave(); });
 
-    expect(onError).toHaveBeenCalledWith('Speichern fehlgeschlagen');
+    expect(onError).toHaveBeenCalledWith('Speichern fehlgeschlagen', expect.any(Error));
     expect(result.current.isOpen).toBe(true);
     expect(result.current.draft).toBe('unsaved edit');
     expect(result.current.isSaving).toBe(false);
