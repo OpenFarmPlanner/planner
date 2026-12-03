@@ -225,19 +225,17 @@
     },
     "moveSelection": {
       "layouts": {
-        "label": "Pflanzmuster verschieben",
-        "title_one": "{{count}} Pflanzmuster verschieben",
-        "title_other": "{{count}} Pflanzmuster verschieben",
-        "hint": "Weitere Pflanzmuster im selben Beet antippen oder mit Umschalttaste anklicken. Gemeinsam ziehen oder mit den Pfeiltasten verschieben (10 cm, mit Umschalttaste 1 m).",
+        "label": "Ausgewählte Pflanzmuster",
+        "title_one": "{{count}} Pflanzmuster ausgewählt",
+        "title_other": "{{count}} Pflanzmuster ausgewählt",
         "sameBed": "Wähle nur Pflanzmuster im selben Beet aus.",
         "outside": "Die Auswahl muss im Beet bleiben.",
         "changed": "Die Pflanzmuster oder ihr Beet wurden geändert. Prüfe die aktuellen Positionen und versuche es erneut.",
         "overlap": "Am Ziel steht zur selben Zeit eine andere Kultur."
       },
-      "label": "Beete verschieben",
-      "title_one": "{{count}} Beet verschieben",
-      "title_other": "{{count}} Beete verschieben",
-      "hint": "Weitere Flächen antippen oder mit Umschalt anklicken. Ziehen oder Pfeiltasten verschieben alle (10 cm, mit Umschalt 1 m).",
+      "label": "Ausgewählte Beete",
+      "title_one": "{{count}} Beet ausgewählt",
+      "title_other": "{{count}} Beete ausgewählt",
       "saveError": "Die Positionen konnten nicht gespeichert werden.",
       "clear": "Auswahl aufheben",
       "overlap": "Die Position überschneidet sich mit einer benachbarten Anbaufläche.",
@@ -245,11 +243,10 @@
       "busy": "Im Projekt wird gerade eine andere Änderung gespeichert. Versuche es erneut.",
       "outside": "Die Auswahl muss innerhalb ihrer Anbaufläche bleiben.",
       "parcels": {
-        "label": "Parzellen verschieben",
-        "title_one": "{{count}} Parzelle verschieben",
-        "title_other": "{{count}} Parzellen verschieben"
-      },
-      "start": "Mehrere verschieben"
+        "label": "Ausgewählte Parzellen",
+        "title_one": "{{count}} Parzelle ausgewählt",
+        "title_other": "{{count}} Parzellen ausgewählt"
+      }
     },
     "planCreated": "Anbauplan für „{{bed}}“ angelegt.",
     "openPlan": "Anbauplan öffnen",

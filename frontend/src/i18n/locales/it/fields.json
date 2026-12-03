@@ -213,7 +213,7 @@
       "hint": "Tocca o fai clic su superfici dello stesso tipo per selezionarle",
       "remove": "Rimuovi superfici",
       "clear": "Annulla selezione",
-      "start": "Selezionane diverse"
+      "start": "Seleziona più elementi"
     },
     "navigation": {
       "rotateLeftShortcut": "Maiusc+R"
@@ -231,21 +231,19 @@
     },
     "moveSelection": {
       "layouts": {
-        "label": "Sposta le disposizioni delle colture",
-        "title_one": "Sposta {{count}} disposizione della coltura",
-        "title_many": "Sposta {{count}} disposizioni delle colture",
-        "title_other": "Sposta {{count}} disposizioni delle colture",
-        "hint": "Tocca altre disposizioni della stessa aiuola o fai clic con Maiusc. Trascinale o usa le frecce per spostarle insieme (10 cm, con Maiusc 1 m).",
+        "label": "Disposizioni delle colture selezionate",
+        "title_one": "{{count}} disposizione della coltura selezionata",
+        "title_many": "{{count}} disposizioni delle colture selezionate",
+        "title_other": "{{count}} disposizioni delle colture selezionate",
         "sameBed": "Seleziona disposizioni della stessa aiuola.",
         "outside": "Mantieni le disposizioni selezionate all’interno della loro aiuola.",
         "changed": "Le disposizioni o la loro aiuola sono cambiate. Controlla le posizioni attuali e riprova.",
         "overlap": "Un’altra coltura occupa parte della destinazione nello stesso periodo."
       },
-      "label": "Sposta aiuole",
-      "title_one": "Sposta {{count}} aiuola",
-      "title_many": "Sposta {{count}} aiuole",
-      "title_other": "Sposta {{count}} aiuole",
-      "hint": "Tocca o fai clic con Maiusc su altre superfici. Trascina o usa le frecce per spostarle tutte (10 cm, con Maiusc 1 m).",
+      "label": "Aiuole selezionate",
+      "title_one": "{{count}} aiuola selezionata",
+      "title_many": "{{count}} aiuole selezionate",
+      "title_other": "{{count}} aiuole selezionate",
       "saveError": "Impossibile salvare le posizioni.",
       "clear": "Deseleziona",
       "overlap": "Questa posizione si sovrappone a un’area di coltivazione adiacente.",
@@ -253,12 +251,11 @@
       "busy": "È in corso il salvataggio di un’altra modifica nel progetto. Riprova.",
       "outside": "Mantieni la selezione nell’area che la contiene.",
       "parcels": {
-        "label": "Sposta appezzamenti",
-        "title_one": "Sposta {{count}} appezzamento",
-        "title_many": "Sposta {{count}} appezzamenti",
-        "title_other": "Sposta {{count}} appezzamenti"
-      },
-      "start": "Sposta più elementi"
+        "label": "Appezzamenti selezionati",
+        "title_one": "{{count}} appezzamento selezionato",
+        "title_many": "{{count}} appezzamenti selezionati",
+        "title_other": "{{count}} appezzamenti selezionati"
+      }
     },
     "planCreated": "Serie per «{{bed}}» creata.",
     "openPlan": "Apri serie",
@@ -548,7 +545,7 @@
       "hint": "Tocca o fai clic sulle piante per selezionarle",
       "remove": "Rimuovi piante",
       "clear": "Annulla selezione",
-      "start": "Seleziona più piante"
+      "start": "Seleziona più elementi"
     }
   }
 }

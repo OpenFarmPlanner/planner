@@ -349,12 +349,12 @@ export function useIndividualPlants(
     }
   };
 
-  const moveSavedStem = (plan: PlantingPlan, stem: string, delta: { dx_m: number; dy_m: number },
+  const moveSavedStems = (plan: PlantingPlan, stems: readonly string[], delta: { dx_m: number; dy_m: number },
     point?: GraphicStemPoint, scene?: GraphicPlacementScene) => {
     const known = plans.find(item => item.id === plan.id);
     if (plan.id === undefined || !plan.updated_at || known?.updated_at !== plan.updated_at
-      || !known.individual_positions?.some(position => position.id === stem)
-      || !canEdit || saving.current || editor.draft || movingPlans.has(plan.id) || (point && !scene)) return null;
+      || !stems.length || !stems.every(stem => known.individual_positions?.some(position => position.id === stem))
+      || !canEdit || saving.current || editor.draft || movingPlans.has(plan.id) || (point && (!scene || stems.length !== 1))) return null;
     if (!point && !delta.dx_m && !delta.dy_m) return null;
     const generation = scopeGeneration.current;
     const expected = { placement_updated_at: plan.updated_at };
@@ -365,11 +365,11 @@ export function useIndividualPlants(
     return (async () => {
       try {
         if (point && scene) {
-          const { data } = await plantingPlanAPI.moveIndividualStem(planId, { ...expected, stem, point, scene });
+          const { data } = await plantingPlanAPI.moveIndividualStem(planId, { ...expected, stem: stems[0], point, scene });
           return mergeConfirmedPlans(data.plans, generation, true) ? data.undo_batch_id ?? null : null;
         }
         const { data } = await plantingPlanAPI.translateIndividualStems(planId, {
-          ...expected, stems: [stem], ...delta, ...(scene && { scene }),
+          ...expected, stems: [...stems], ...delta, ...(scene && { scene }),
         });
         return mergeConfirmedPlans([data.plan], generation, true) ? data.batch_id : null;
       } catch (error) {
@@ -488,7 +488,7 @@ export function useIndividualPlants(
     plans, editor, canEdit, update, translate, purePositionEdit, refreshSavedStemDraft, removeSavedStems, updateDraft, select, startDraft, addStem, addStems, changeStem, changeStems, save,
     undoStems: () => stepStems('undo'), redoStems: () => stepStems('redo'),
     canUndoStems: Boolean(editor.draft?.history?.past.length), canRedoStems: Boolean(editor.draft?.history?.future.length),
-    movingPlans, moveSavedStem, showMoveError, moveError: moveFailure?.scope === scope ? moveFailure.error : null,
+    movingPlans, moveSavedStems, showMoveError, moveError: moveFailure?.scope === scope ? moveFailure.error : null,
     moveErrorAction: moveFailure?.scope === scope ? moveFailure.action : undefined,
     loading: Boolean(scope) && !current, failed: current?.failed ?? false,
     refresh: () => setAttempt(value => value + 1),

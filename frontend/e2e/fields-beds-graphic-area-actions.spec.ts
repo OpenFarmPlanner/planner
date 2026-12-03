@@ -217,7 +217,7 @@ test('selects beds of one kind with Shift and removes them together with one Und
   // A parcel would make the batch ambiguous; it is not added.
   await target(field.id, 'field').press('Shift+Enter');
   const bar = page.getByTestId('graphical-move-selection');
-  await expect(bar.getByRole('heading')).toHaveText('2 Beete verschieben');
+  await expect(bar.getByRole('heading')).toHaveText('2 Beete ausgewählt');
   await expect(target(beds[0].id)).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('graphical-object-preview')).toHaveCount(0);
 
@@ -355,7 +355,7 @@ test('duplicates the selected beds with Ctrl+D in one batch and selects the copi
   };
   await ctrlClick(beds[0].id);
   await ctrlClick(beds[1].id);
-  await expect(page.getByTestId('graphical-move-selection').getByRole('heading')).toHaveText('2 Beete verschieben');
+  await expect(page.getByTestId('graphical-move-selection').getByRole('heading')).toHaveText('2 Beete ausgewählt');
 
   const batch = page.waitForResponse(response => response.url().endsWith('/beds/bulk-create/')
     && response.request().method() === 'POST');
@@ -433,13 +433,13 @@ test('coalesces keyboard repeats into one checked bed move with undo and redo', 
   });
   await openGraphic(page, location.id);
   await toggleGraphicEdit(page);
-  const toolbar = page.getByRole('region', { name: 'Beete verschieben' });
+  const toolbar = page.getByRole('region', { name: 'Ausgewählte Beete' });
   for (const [index, { id }] of beds.slice(0, 2).entries()) {
     const point = await canvasInteractionPoint(page, `bed-rect-${id}`);
     await page.keyboard.down('Shift');
     await page.mouse.click(point.x, point.y);
     await page.keyboard.up('Shift');
-    await expect(toolbar).toContainText(index === 0 ? '1 Beet verschieben' : '2 Beete verschieben');
+    await expect(toolbar).toContainText(index === 0 ? '1 Beet ausgewählt' : '2 Beete ausgewählt');
   }
   await expect(toolbar.getByRole('button', { name: 'Speichern' })).toHaveCount(0);
   await expect(toolbar.getByRole('button', { name: 'Abbrechen' })).toHaveCount(0);
@@ -466,7 +466,7 @@ test('coalesces keyboard repeats into one checked bed move with undo and redo', 
   expect((await nextWrite).ok()).toBe(true);
   await expect(page.getByTestId('graphical-history-tools').getByRole('button', { name: 'Rückgängig' })).toBeEnabled();
   expect(writes).toEqual([expect.objectContaining({ kind: 'bed', ids: [beds[0].id, beds[1].id] })]);
-  await expect(toolbar).toContainText('2 Beete verschieben');
+  await expect(toolbar).toContainText('2 Beete ausgewählt');
   await expect.poll(drawn).toEqual(during);
 
   let releaseUndo!: () => void;
@@ -531,8 +531,8 @@ test('saves a parcel group on release, retains its pending preview and rejects a
     await page.mouse.click(target.x, target.y);
     await page.keyboard.up('Shift');
   }
-  const toolbar = page.getByRole('region', { name: 'Parzellen verschieben' });
-  await expect(toolbar).toContainText('2 Parzellen verschieben');
+  const toolbar = page.getByRole('region', { name: 'Ausgewählte Parzellen' });
+  await expect(toolbar).toContainText('2 Parzellen ausgewählt');
   await expect(toolbar.getByRole('button', { name: 'Speichern' })).toHaveCount(0);
   const drawn = () => Promise.all(parcels.map(parcel => screenRect(page, `field-rect-${parcel.id}`)));
   const before = await drawn();
@@ -645,8 +645,8 @@ test('selects beds or whole parcels with a selection box in Edit graphic', async
   // The tool box picks the two fully contained beds and writes nothing.
   await activateCanvasTool(page, 'Mit Rahmen auswählen');
   await drag({ x: left, y: rects[0].y - 8 }, { x: right, y: (rects[1].y + rects[1].height + rects[2].y) / 2 });
-  const bedToolbar = page.getByRole('region', { name: 'Beete verschieben' });
-  await expect(bedToolbar).toContainText('2 Beete verschieben');
+  const bedToolbar = page.getByRole('region', { name: 'Ausgewählte Beete' });
+  await expect(bedToolbar).toContainText('2 Beete ausgewählt');
   await page.keyboard.press('Escape');
   await expect(bedToolbar).toHaveCount(0);
 
@@ -657,7 +657,7 @@ test('selects beds or whole parcels with a selection box in Edit graphic', async
   await drag({ x: parcel.x + parcel.width + 12, y: parcel.y - 12 },
     { x: parcel.x - 12, y: parcel.y + parcel.height + 12 });
   await page.keyboard.up('Shift');
-  await expect(page.getByRole('region', { name: 'Parzellen verschieben' })).toContainText('1 Parzelle verschieben');
+  await expect(page.getByRole('region', { name: 'Ausgewählte Parzellen' })).toContainText('1 Parzelle ausgewählt');
   expect(writes).toEqual([]);
 });
 
@@ -849,14 +849,18 @@ test.describe('numeric position and group movement on touch', () => {
       await expect(dialog).toBeHidden();
     }
 
-    await tap(beds[0].id);
-    await page.getByTestId('graphical-area-dimensions').getByRole('button', { name: 'Mehrere verschieben' }).tap();
-    const toolbar = page.getByRole('region', { name: 'Beete verschieben' });
-    await expect(toolbar).toContainText('1 Beet verschieben');
+    const first = await bedPoint(beds[0].id);
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [first] });
+    const selectionMenu = page.getByRole('menu', { name: 'Beet Nord' });
+    await expect(selectionMenu).toBeVisible();
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await selectionMenu.getByRole('menuitem', { name: 'Mehrere auswählen' }).tap();
+    const toolbar = page.getByRole('region', { name: 'Ausgewählte Beete' });
+    await expect(toolbar).toContainText('1 Beet ausgewählt');
     await tap(beds[1].id);
-    await expect(toolbar).toContainText('2 Beete verschieben');
+    await expect(toolbar).toContainText('2 Beete ausgewählt');
     await tap(beds[1].id);
-    await expect(toolbar).toContainText('1 Beet verschieben');
+    await expect(toolbar).toContainText('1 Beet ausgewählt');
     await tap(beds[1].id);
     const drawn = () => Promise.all(beds.map(bed => screenRect(page, `bed-rect-${bed.id}`, true)));
     const before = await drawn();

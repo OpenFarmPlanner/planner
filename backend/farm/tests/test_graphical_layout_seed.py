@@ -7,7 +7,7 @@ from django.core.management.base import CommandError
 from django.db import connection
 from django.test import TestCase, override_settings
 
-from farm.models import Bed, Field, FieldLayout, Project
+from farm.models import Bed, Field, FieldLayout, PlantingPlan, Project
 
 
 @override_settings(DJANGO_ENV='development')
@@ -63,3 +63,21 @@ class GraphicalLayoutSeedTests(TestCase):
         project.refresh_from_db()
         self.assertEqual(project.name, 'Existing')
         self.assertFalse(Field.objects.filter(project=project).exists())
+
+
+    def test_selection_fixture_uses_its_own_project_and_keeps_moved_plans(self):
+        before = Project.objects.count()
+        self.seed(include_multiselection=True)
+        self.assertEqual(Project.objects.count(), before)
+        self.seed(include_multiselection=True, apply=True)
+        project = Project.objects.get(slug=f'local-graphic-selection-{self.user.pk}')
+        plans = PlantingPlan.objects.filter(project=project)
+        self.assertEqual(plans.exclude(layout={}).count(), 3)
+        self.assertEqual(len(plans.get(individual_bed=True).individual_positions), 2)
+        plan = plans.filter(bed__name='Layouts').first()
+        plan.layout['x_m'] = 1.25
+        plan.save()
+        self.seed(include_multiselection=True, apply=True)
+        plan.refresh_from_db()
+        self.assertEqual(plan.layout['x_m'], 1.25)
+        self.assertEqual(Project.objects.count(), before + 1)

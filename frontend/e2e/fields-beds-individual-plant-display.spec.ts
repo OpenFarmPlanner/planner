@@ -358,6 +358,70 @@ test('selects plants across plans with Shift and removes them in one validated b
   await expect(bar).toHaveCount(0);
 });
 
+test('nudges and drags compatible saved stems together in browsing mode', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { plan } = await fixture(page, request, 'individual-selected-moves');
+  const [a, b] = plan.individual_positions;
+  await openGraphic(page);
+  await selectGraphicDisplay(page, 'Pflanzdetails');
+  const read = () => apiRequest<SavedPlantPlan>(page, 'GET', `/planting-plans/${plan.id}/`);
+  const path = /\/graphic-translation\/$/;
+  const requests: string[][] = [];
+  page.on('request', request => { if (path.test(request.url())) requests.push(request.postDataJSON().stems); });
+  const bar = page.getByTestId('individual-plant-selection');
+  await page.keyboard.down('Shift');
+  await clickStem(page, a.id);
+  await page.keyboard.up('Shift');
+  await expect(bar.getByRole('status')).toHaveText('1 Pflanze ausgewählt');
+  await page.keyboard.down('Control');
+  await clickStem(page, b.id);
+  await page.keyboard.up('Control');
+  await expect(bar.getByRole('status')).toHaveText('2 Pflanzen ausgewählt');
+  expect(requests).toEqual([]);
+  await bar.getByRole('button', { name: 'Auswahl aufheben' }).focus();
+  const before = (await stem(page, a.id))!.world;
+  await page.keyboard.down('ArrowRight');
+  await expect.poll(async () => (await stem(page, a.id))!.world).not.toEqual(before);
+  await bar.getByRole('button', { name: 'Auswahl aufheben' }).click();
+  await expect(bar).toHaveCount(0);
+  await page.keyboard.up('ArrowRight');
+  await expect.poll(async () => (await stem(page, a.id))!.world).toEqual(before);
+  expect(requests).toEqual([]);
+  await page.keyboard.down('Shift');
+  await clickStem(page, a.id);
+  await expect(bar.getByRole('status')).toHaveText('1 Pflanze ausgewählt');
+  await clickStem(page, b.id);
+  await page.keyboard.up('Shift');
+  await expect(bar.getByRole('status')).toHaveText('2 Pflanzen ausgewählt');
+  await bar.getByRole('button', { name: 'Auswahl aufheben' }).focus();
+  let save = page.waitForResponse(path);
+  await page.keyboard.press('ArrowRight');
+  expect((await save).ok()).toBe(true);
+  const nudged = await read();
+  const position = await point(page, b.id);
+  save = page.waitForResponse(path);
+  await page.mouse.move(position.x, position.y);
+  await page.mouse.down();
+  await page.mouse.move(position.x + 8, position.y + 16, { steps: 8 });
+  await page.mouse.up();
+  expect((await save).ok()).toBe(true);
+  expect(requests).toEqual([[a.id, b.id], [a.id, b.id]]);
+  const moved = await read();
+  expect(moved.individual_positions.map(p => p.id)).toEqual([a.id, b.id]);
+  expect(moved.plants_count).toBe(plan.plants_count);
+  const [first, second] = moved.individual_positions;
+  expect(second.x_m - first.x_m).toBeCloseTo(b.x_m - a.x_m);
+  expect(second.y_m - first.y_m).toBeCloseTo(b.y_m - a.y_m);
+  await bar.getByRole('button', { name: 'Auswahl aufheben' }).focus();
+  await page.keyboard.press('ControlOrMeta+Z');
+  await expect.poll(async () => (await read()).individual_positions).toEqual(nudged.individual_positions);
+  await expect(page.getByRole('button', { name: 'Wiederholen', exact: true })).toBeEnabled();
+  await page.keyboard.press('ControlOrMeta+Shift+Z');
+  await expect.poll(async () => (await read()).individual_positions).toEqual(moved.individual_positions);
+  await page.reload();
+  expect((await read()).individual_positions).toEqual(moved.individual_positions);
+});
+
 test.describe('plant multi-selection by touch', () => {
   test.use({ hasTouch: true });
 
@@ -379,6 +443,18 @@ test.describe('plant multi-selection by touch', () => {
     await expect(inspector).toHaveCount(0);
     await bar.getByRole('button', { name: 'Auswahl aufheben' }).tap();
     await expect(bar).toHaveCount(0);
+
+    const firstPoint = await point(page, first.id);
+    const touch = await page.context().newCDPSession(page);
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [firstPoint] });
+    const menu = page.getByRole('menu');
+    await expect(menu).toBeVisible();
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await menu.getByRole('menuitem', { name: 'Mehrere auswählen' }).tap();
+    await expect(bar.getByRole('status')).toHaveText('1 Pflanze ausgewählt');
+    const next = await point(page, second.id);
+    await page.touchscreen.tap(next.x, next.y);
+    await expect(bar.getByRole('status')).toHaveText('2 Pflanzen ausgewählt');
   });
 });
 

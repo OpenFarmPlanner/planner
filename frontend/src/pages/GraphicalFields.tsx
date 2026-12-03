@@ -302,13 +302,14 @@ export default function GraphicalFields({
   const [placementCursor, setPlacementCursor] = useState<{ location: number; point: Point } | null>(null);
   const [stemKeyPreview, setStemKeyPreview] = useState<{ requestId: string; proposal: StemMoveProposal } | null>(null);
   const stemMoveKeys = useRef<{ requestId: string; held: Set<string>; delta: Point; proposal: StemMoveProposal } | null>(null);
-  const [draggedStem, setDraggedStem] = useState<{ location: number; key: string; point: Point } | null>(null);
+  const [draggedStem, setDraggedStem] = useState<{ location: number; key: string; point: Point; proposal?: StemMoveProposal | null } | null>(null);
   const savedStemPress = useRef<{
     plant: GraphicalIndividualPlant; source: { id: string; key: string; x_m: number; y_m: number };
+    keys: string[];
     start: Point; context: GraphicPlacementContext; rotation: GraphicalRotation;
   } | null>(null);
   const [savedStemPreview, setSavedStemPreview] = useState<{
-    plant: GraphicalIndividualPlant; offset: Point;
+    plant: GraphicalIndividualPlant; keys: readonly string[]; offset: Point;
   } | null>(null);
   const [graphicEditPlant, setGraphicEditPlant] = useState<{ scope: string; key: string } | null>(null);
   const [plantDistanceGuide, setPlantDistanceGuide] = useState<{ location: number; guide: PlantDistanceGuide } | null>(null);
@@ -441,7 +442,7 @@ export default function GraphicalFields({
     areaRemovalUndoAction.current = undefined;
   }, [canEditPhysicalAreas, selectionScope]);
   const [plantSelection, setPlantSelection] = useState({ scope: selectionScope, keys: [] as string[], mode: false });
-  const currentPlantSelection = plantSelection.scope === selectionScope && browseIndividualPlants
+  const currentPlantSelection = plantSelection.scope === selectionScope && (browseIndividualPlants || editGraphicStems)
     ? plantSelection : { scope: selectionScope, keys: [] as string[], mode: false };
   const togglePlantSelection = (key: string, previewed: string | null = null) => setPlantSelection(value => {
     const base = value.scope === selectionScope ? value : { scope: selectionScope, keys: [], mode: false };
@@ -510,20 +511,34 @@ export default function GraphicalFields({
   const [draftStemSelection, setDraftStemSelection] = useState<{ requestId: string; keys: string[] } | null>(null);
   // The selection box (#1779): one box from the tool, or Shift+drag from empty canvas space.
   const [boxToolLocation, setBoxToolLocation] = useState<number | null>(null);
+  const consumedBox = useRef(false);
   const [selectionBox, setSelectionBox] = useState<{
     locationId: number; start: Point; current: Point; additive: boolean;
     /** In Edit graphic the box feeds the move selection, otherwise the plant or area multi-selection. */
     target: 'move' | 'select';
   } | null>(null);
   const objects = useGraphicalObjectInteraction(areaInteractionEnabled, activeLocationId, displayMode, editingAreas,
-    (key, additive, previewed) => {
+    (key, additive, previewed, touch) => {
       if (key.startsWith('plant:')) {
-        if (!browseIndividualPlants || !(additive || currentPlantSelection.mode)) return false;
+        if ((additive || touch) && layoutMoveSelection) return true;
+        if ((additive || (touch && currentAreaSelection.mode)) && currentAreaSelection.keys.length) return true;
+        if (!browseIndividualPlants) return false;
+        if (!(additive || (touch && currentPlantSelection.mode))) {
+          clearPlantSelection();
+          return false;
+        }
+        selectionModel.clear();
         clearAreaSelection();
         togglePlantSelection(key, previewed);
         return true;
       }
-      if (!selectAreas || !(additive || currentAreaSelection.mode || currentAreaSelection.keys.length)) return false;
+      if ((additive || touch) && layoutMoveSelection) return true;
+      if ((additive || (touch && currentPlantSelection.mode)) && currentPlantSelection.keys.length) return true;
+      if (!selectAreas || !(additive || (touch && currentAreaSelection.mode))) {
+        clearPlantSelection();
+        clearAreaSelection();
+        return false;
+      }
       clearPlantSelection();
       toggleAreaSelection(key, previewed);
       return true;
@@ -952,16 +967,31 @@ export default function GraphicalFields({
     ? draftStemSelection.keys : [];
   /** Shift or Ctrl/⌘+click adds a draft stem to the stems moved together; a plain click selects one. */
   const selectDraftStem = (stem: { key: string; planId: number | null }, parent: PlacementParent, additive: boolean) => {
+    if (objects.menu) return;
+    objects.cancelPress();
     if (additive && activeDraft) {
       const selectedKey = individualPlants.editor.selectedKey;
       const base = selectedDraftStems.length ? selectedDraftStems : selectedKey ? [selectedKey] : [];
       const keys = base.includes(stem.key) ? base.filter(key => key !== stem.key) : [...base, stem.key];
       setDraftStemSelection({ requestId: activeDraft.requestId, keys });
+      individualPlants.select(stem.planId, parent, keys[0] ?? null);
       return;
     }
     setDraftStemSelection(null);
     individualPlants.select(stem.planId, parent, stem.key);
   };
+  useEffect(() => {
+    if (!activeDraft || !selectedDraftStems.length) return;
+    const clearSelection = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || !acceptsGraphicKeys(document.activeElement) || stemMoveKeys.current) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setDraftStemSelection(null);
+      individualPlants.select(activeDraft.planId ?? null, activeDraft.parent);
+    };
+    window.addEventListener('keydown', clearSelection, true);
+    return () => window.removeEventListener('keydown', clearSelection, true);
+  });
   // Ctrl/⌘+Z and Ctrl/⌘+Y or Ctrl/⌘+Shift+Z step through the position draft's placements,
   // moves and removals (#1780); the move and size drafts handle their own steps.
   useEffect(() => {
@@ -1019,54 +1049,6 @@ export default function GraphicalFields({
   const liveStemPositions = liveStemProposal && 'changes' in liveStemProposal
     && [...liveStemProposal.changes.values()].every(point => !point.graphic) ? liveStemProposal.changes : null;
 
-  // Repeats and simultaneously held arrows form one keyboard translation.
-  useEffect(() => {
-    if (!activeDraft || !stemMoveContext || individualPlants.editor.placing || individualPlants.editor.saving
-      || moveSaving) return;
-    const cancel = () => {
-      if (!stemMoveKeys.current) return false;
-      stemMoveKeys.current = null;
-      setStemKeyPreview(null);
-      return true;
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented) return;
-      if (event.key === 'Escape' && cancel()) { event.preventDefault(); return; }
-      const direction = NUDGE_DIRECTIONS.get(event.key);
-      const target = event.target instanceof Element ? event.target : document.activeElement;
-      const selected = individualPlants.editor.selectedKey;
-      if (!direction || !selected || event.altKey || event.ctrlKey || event.metaKey || draggedStem
-        || !acceptsGraphicKeys(target) || event.isComposing
-        || committedUndo.isPending()) return;
-      const old = stemMoveKeys.current;
-      const step = (event.shiftKey ? 1 : 0.1) * FIELD_WORLD_PX_PER_METER;
-      const base = old?.requestId === activeDraft.requestId ? old.delta : { x: 0, y: 0 };
-      const delta = { x: base.x + direction[0] * step, y: base.y + direction[1] * step };
-      const keys = selectedDraftStems.length ? selectedDraftStems : [selected];
-      const proposal = translateDraftStems(keys, delta);
-      event.preventDefault();
-      if (!proposal) return;
-      if ('error' in proposal) { individualPlants.update({ error: proposal.error }); return; }
-      const held = old?.requestId === activeDraft.requestId ? old.held : new Set<string>();
-      held.add(event.key);
-      stemMoveKeys.current = { requestId: activeDraft.requestId, held, delta, proposal };
-      setStemKeyPreview({ requestId: activeDraft.requestId, proposal });
-    };
-    const onKeyUp = (event: KeyboardEvent) => {
-      const active = stemMoveKeys.current;
-      if (active?.requestId !== activeDraft.requestId || !active.held.delete(event.key) || active.held.size) return;
-      cancel();
-      finishStemTranslation(active.proposal);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('keyup', onKeyUp);
-    window.addEventListener('blur', cancel);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('keyup', onKeyUp);
-      window.removeEventListener('blur', cancel);
-    };
-  });
   const plantSnapPlans = useMemo(() => individualPlants.plans.flatMap(plan => {
     const parent = planPlacementParent(plan);
     const period = individualPlacementPeriod(plan.planting_date ?? '', undefined, plan);
@@ -1155,10 +1137,16 @@ export default function GraphicalFields({
     return result;
   }, [activeLayout, activeScene, areaObjects, bedsById, plansByParent, t]);
   const objectModel = useMemo(() => new Map<string, GraphicalObject>([
-    ...areaObjects, ...(browseIndividualPlants || editGraphicStems ? [...plantObjects] : []),
-  ]), [areaObjects, browseIndividualPlants, editGraphicStems, plantObjects]);
+    ...areaObjects, ...(browseIndividualPlants || editGraphicStems ? [...plantObjects]
+      : [...plantObjects].filter(([, plant]) => activeDraft?.planId === plant.id)),
+  ]), [areaObjects, browseIndividualPlants, editGraphicStems, plantObjects, activeDraft?.planId]);
   const graphicEditPlantKey = editGraphicStems && graphicEditPlant?.scope === selectionScope ? graphicEditPlant.key : null;
-  const canMoveGraphicStem = (plant: GraphicalIndividualPlant) => editGraphicStems && individualPlants.canEdit
+  const selectedPlants = currentPlantSelection.keys.flatMap(key => plantObjects.get(key) ?? []);
+  const compatibleStemGroup = selectedPlants.length && selectedPlants.length === currentPlantSelection.keys.length
+    && selectedPlants.every(plant => plant.id === selectedPlants[0].id) ? selectedPlants : [];
+  const canMoveGraphicStem = (plant: GraphicalIndividualPlant) => !cropDraftActive && individualPlants.canEdit
+    && (editGraphicStems || (browseIndividualPlants && compatibleStemGroup.some(member => member.key === plant.key)))
+    && (!currentPlantSelection.keys.includes(plant.key) || compatibleStemGroup.length > 0)
     && Boolean(plant.plan.updated_at) && !individualPlants.movingPlans.has(plant.id)
     && !areaDraft && boxToolLocation !== activeLocationId && !moveSaving && !dimensionSaving
     && !individualPlants.editor.saving
@@ -1172,14 +1160,21 @@ export default function GraphicalFields({
     const context = placementContext ?? createParentLocalPlacement(plant.parent, activeScene.parcels, activeLayout.rotation);
     const start = stem && context?.projectToWorld(plant.parent, stem);
     if (!stem || !context || !start) return;
-    savedStemPress.current = { plant, source: { ...stem, key: stem.id }, start, context, rotation: activeLayout.rotation };
+    const keys = compatibleStemGroup.some(member => member.key === key)
+      ? compatibleStemGroup.map(member => member.stemId) : [stem.id];
+    savedStemPress.current = { plant, source: { ...stem, key: stem.id }, keys, start, context, rotation: activeLayout.rotation };
   };
   const planSavedStemDrag = useEventCallback((point: Point) => {
     const press = savedStemPress.current;
     if (!press) return null;
-    const { plant, source, context, start, rotation } = press;
-    return proposeStemMove([source], [source.key], plant.parent, context,
+    const { plant, keys, context, start, rotation } = press;
+    const stems = plant.plan.individual_positions?.map(stem => ({ ...stem, key: stem.id })) ?? [];
+    const proposal = proposeStemMove(stems, keys, plant.parent, context,
       { x: point.x - start.x, y: point.y - start.y }, rotation);
+    if (keys.length > 1 && 'changes' in proposal && [...proposal.changes.values()].some(point => point.graphic)) {
+      return { error: 'geometryChanged' } as const;
+    }
+    return proposal;
   });
   const savedStemDragContext = useEventCallback(() => savedStemPress.current?.context ?? null);
   const finishSavedStemDrag = useEventCallback((key: string, point: Point) => {
@@ -1192,24 +1187,104 @@ export default function GraphicalFields({
       individualPlants.showMoveError(proposal.error);
       return;
     }
-    const { plant, start, context, source } = press;
+    const { plant, start, context } = press;
     const local = proposal.changes.get(key);
     if (!local) return;
     const end = context.projectToWorld(local.graphic?.parent ?? plant.parent, local);
     if (!end) return;
-    const pending = individualPlants.moveSavedStem(plant.plan, source.id,
+    const pending = individualPlants.moveSavedStems(plant.plan, press.keys,
       { dx_m: proposal.dx_m, dy_m: proposal.dy_m }, local.graphic, context.scene);
     if (!pending) return;
-    setSavedStemPreview({ plant, offset: { x: end.x - start.x, y: end.y - start.y } });
+    setSavedStemPreview({ plant, keys: press.keys, offset: { x: end.x - start.x, y: end.y - start.y } });
     void pending.then(batchId => {
       setSavedStemPreview(current => current?.plant === plant ? null : current);
       finishCheckedPlantMove(batchId, selectionScope);
     });
   });
+  const previewStemDrag = useEventCallback((key: string, point: Point | null) => {
+    if (activeLocationId === null) return;
+    setDraggedStem(point && { location: activeLocationId, key, point, proposal: planSavedStemDrag(point) });
+    if (!point) setPlantDistanceGuide(null);
+  });
+  const clickDraftStem = useEventCallback((stem: CanvasStem, parent: PlacementParent, additive: boolean, touch: boolean) => {
+    if (!consumedBox.current) selectDraftStem(stem, parent, additive || (touch && selectedDraftStems.length > 0));
+  });
+  const savedProposal = !activeDraft && (stemKeyPreview?.proposal ?? draggedStem?.proposal);
+  const savedStemPositions = savedProposal && 'changes' in savedProposal ? savedProposal.changes : undefined;
   const finishRenderedStemDrag = useEventCallback((key: string, point: Point) => {
     if (savedStemPress.current?.source.key === key) finishSavedStemDrag(key, point);
     else if (activeDraft && !editingAreas) finishStemDrag(key, point);
   });
+  // The held-key transaction belongs to the exact selected stems. Keep its listeners
+  // through preview renders, and cancel it if selection or editing eligibility changes.
+  const selectedSavedStem = compatibleStemGroup[0];
+  const stemNudgeRequest = individualPlants.editor.placing || individualPlants.editor.saving || moveSaving ? null
+    : activeDraft?.requestId ?? (selectedSavedStem && canMoveGraphicStem(selectedSavedStem)
+      ? `saved:${selectionScope}:${selectedSavedStem.id}` : null);
+  const stemNudgeMembers = activeDraft ? draftStemSelection?.keys : plantSelection.keys;
+  const focusedDraftStem = activeDraft ? individualPlants.editor.selectedKey : null;
+  const cancelStemNudge = useEventCallback(() => {
+    if (!stemMoveKeys.current) return false;
+    stemMoveKeys.current = null;
+    savedStemPress.current = null;
+    setStemKeyPreview(null);
+    return true;
+  });
+  const onStemKeyDown = useEventCallback((event: KeyboardEvent) => {
+    const requestId = stemNudgeRequest;
+    if (!requestId || event.defaultPrevented) return;
+    if (event.key === 'Escape' && cancelStemNudge()) { event.preventDefault(); return; }
+    const direction = NUDGE_DIRECTIONS.get(event.key);
+    const target = event.target instanceof Element ? event.target : document.activeElement;
+    const selected = activeDraft ? individualPlants.editor.selectedKey : selectedSavedStem?.stemId;
+    if (!direction || !selected || event.altKey || event.ctrlKey || event.metaKey || draggedStem
+      || !acceptsGraphicKeys(target) || event.isComposing
+      || committedUndo.isPending()) return;
+    const old = stemMoveKeys.current;
+    const step = (event.shiftKey ? 1 : 0.1) * FIELD_WORLD_PX_PER_METER;
+    const base = old?.requestId === requestId ? old.delta : { x: 0, y: 0 };
+    const delta = { x: base.x + direction[0] * step, y: base.y + direction[1] * step };
+    const keys = selectedDraftStems.length ? selectedDraftStems : [selected];
+    if (!activeDraft && !old) captureSavedStemPress(selectedSavedStem.key);
+    const press = savedStemPress.current;
+    const proposal = activeDraft ? translateDraftStems(keys, delta)
+      : press && planSavedStemDrag({ x: press.start.x + delta.x, y: press.start.y + delta.y });
+    event.preventDefault();
+    if (!proposal) return;
+    if ('error' in proposal) {
+      if (activeDraft) individualPlants.update({ error: proposal.error });
+      else individualPlants.showMoveError(proposal.error);
+      return;
+    }
+    const held = old?.requestId === requestId ? old.held : new Set<string>();
+    held.add(event.key);
+    stemMoveKeys.current = { requestId, held, delta, proposal };
+    setStemKeyPreview({ requestId, proposal });
+  });
+  const onStemKeyUp = useEventCallback((event: KeyboardEvent) => {
+    const requestId = stemNudgeRequest;
+    const active = stemMoveKeys.current;
+    if (!active || active.requestId !== requestId || !active.held.delete(event.key) || active.held.size) return;
+    const press = savedStemPress.current;
+    stemMoveKeys.current = null;
+    setStemKeyPreview(null);
+    if (activeDraft) finishStemTranslation(active.proposal);
+    else if (press) finishSavedStemDrag(press.source.key, {
+      x: press.start.x + active.delta.x, y: press.start.y + active.delta.y,
+    });
+  });
+  useLayoutEffect(() => {
+    if (!stemNudgeRequest) return;
+    window.addEventListener('keydown', onStemKeyDown);
+    window.addEventListener('keyup', onStemKeyUp);
+    window.addEventListener('blur', cancelStemNudge);
+    return () => {
+      window.removeEventListener('keydown', onStemKeyDown);
+      window.removeEventListener('keyup', onStemKeyUp);
+      window.removeEventListener('blur', cancelStemNudge);
+      cancelStemNudge();
+    };
+  }, [stemNudgeRequest, stemNudgeMembers, focusedDraftStem, onStemKeyDown, onStemKeyUp, cancelStemNudge]);
   // Selected plants that are no longer shown (other date, location or display mode) drop out.
   const selectedPlantKeys = useMemo(() => new Set(currentPlantSelection.keys.filter(key => plantObjects.has(key))),
     [currentPlantSelection.keys, plantObjects]);
@@ -1471,7 +1546,8 @@ export default function GraphicalFields({
   };
 
   const selectAtStage = (locationId: number, event: KonvaEventObject<MouseEvent | TouchEvent>) => {
-    if (layoutMoveSelection && !movePending.current
+    if (consumedBox.current) return;
+    if (layoutMoveSelection && !movePending.current && !isAdditiveClick(event.evt)
       && !(event.target as Konva.Node).getAttr('data-crop-layout-plan') && 'button' in event.evt) {
       selectionModel.clear();
       setMoveError(null);
@@ -1503,17 +1579,18 @@ export default function GraphicalFields({
       || !canModifyCropLayout(entry.plan, activeSeasonId)) return null;
     return { item: { id: planId, ...layoutRect(entry.plan.layout) }, updated_at: entry.plan.updated_at };
   };
-  const selectLayoutMove = useEventCallback((bedId: number, planId: number, includePreview: boolean) => {
+  const selectLayoutMove = useEventCallback((bedId: number, planId: number, includePreview: boolean, start = false) => {
     if (isLayoutMoveBlocked() || layoutMoveGesture.current) return false;
     const target = layoutMoveTarget(bedId);
     const entry = layoutMoveEntry(bedId, planId);
     if (!target || !entry) return false;
+    if (includePreview && (currentPlantSelection.keys.length || currentAreaSelection.keys.length)) return true;
     if (includePreview && selectedCropLayout && selectedBedId !== bedId) {
       setMoveError({ locationId: target.locationId, message: t('fields:graphical.moveSelection.layouts.sameBed') });
       return true;
     }
     setMoveError(null);
-    if (layoutMoveSelection) {
+    if (layoutMoveSelection && !start) {
       if (!selectionModel.toggle(target, entry.item)) {
         setMoveError({ locationId: target.locationId, message: t('fields:graphical.moveSelection.layouts.sameBed') });
       }
@@ -1685,6 +1762,8 @@ export default function GraphicalFields({
   if (shownMoveScope !== moveScope) {
     setShownMoveScope(moveScope);
     if (selectionModel.selection) selectionModel.clear();
+    if (plantSelection.keys.length || plantSelection.mode) clearPlantSelection();
+    if (areaSelection.keys.length || areaSelection.mode) clearAreaSelection();
     setBoxToolLocation(null);
     setSelectionBox(null);
   }
@@ -2618,9 +2697,9 @@ export default function GraphicalFields({
       const direction = undoRedoShortcut(event);
       if (!direction || event.defaultPrevented) return;
       const target = event.target instanceof Element ? event.target : document.activeElement;
-      const layoutToolbar = layoutMoveSelection && target?.closest('[data-testid="graphical-move-selection"]');
+      const selectionOwnsHistory = (layoutMoveSelection || compatibleStemGroup.length > 0) && acceptsGraphicKeys(target);
       const inWorkspace = !target || target === document.body
-        || Boolean(physicalSelection || dimensionEdit || cropLayout.edit || activeDraft || layoutToolbar || graphicEditPlantKey)
+        || Boolean(physicalSelection || dimensionEdit || cropLayout.edit || activeDraft || selectionOwnsHistory || graphicEditPlantKey)
         || Boolean(historyToolbarTarget?.contains(target))
         || (activeLocationId !== null && Boolean(locationCanvasRefs.current[activeLocationId]?.contains(target)));
       if (!inWorkspace || isTypingInEditableElement(target)
@@ -2920,7 +2999,7 @@ export default function GraphicalFields({
     // Fit after the toolbar is measured and when the available canvas changes size.
     const placementBed = cropLayout.edit?.plan.bed ?? layoutMoveSelection?.parentId;
     const openingPlacement = previous.height === 0
-      && (cropLayout.edit?.placingExisting || cropLayout.edit?.creation || (coarsePointer && layoutMoveSelection));
+      && (cropLayout.edit?.placingExisting || cropLayout.edit?.creation || (objects.device === 'touch' && layoutMoveSelection));
     if (contextToolbarHeight > 0 && placementBed != null && (stageResized || openingPlacement)) {
       const rect = areaObjects.get(graphicalObjectKey('bed', placementBed))?.rect;
       const bounds = rect && getContentBoundsFromRects([rect]);
@@ -2982,6 +3061,7 @@ export default function GraphicalFields({
     if ("touches" in event.evt && event.evt.touches.length > 1) {
       return false;
     }
+    if (target !== stage && compatibleStemGroup.some(member => member.key === graphicalObjectAt(event)) && individualPlants.canEdit) return false;
     if (target !== stage && layoutMoveSelection?.items.some(
       item => item.id === (target as Konva.Node).getAttr('data-crop-layout-plan'),
     )) return false;
@@ -3033,6 +3113,7 @@ export default function GraphicalFields({
   const cancelObjectGesturesForPinch = (locationId: number): void => {
     if (activePinches.current.has(locationId)) return;
     activePinches.current.add(locationId);
+    setSelectionBox(null);
     savedStemPress.current = null;
     cancelAreaGesture();
     cancelLayoutMoveGesture();
@@ -3057,6 +3138,8 @@ export default function GraphicalFields({
     }
 
     if (touches.length === 1) {
+      if (activePinches.current.has(locationId)) return;
+      if (boxPointerMove(locationId)) { event.evt.preventDefault(); return; }
       pinchStateRef.current[locationId] = null;
       if (!panSessionRef.current[locationId]) return;
       continuePanSession(locationId, event);
@@ -3099,6 +3182,7 @@ export default function GraphicalFields({
     viewport: ViewportState,
     event: KonvaEventObject<MouseEvent>,
   ): void => {
+    consumedBox.current = false;
     if (drawPointerDown(locationId, event)) return;
     if (boxPointerDown(locationId, event)) return;
     captureSavedStemPress(objects.beginStage(event));
@@ -3135,6 +3219,8 @@ export default function GraphicalFields({
     event: KonvaEventObject<TouchEvent>,
   ): void => {
     const touches = event.evt.touches;
+    consumedBox.current = false;
+    if (touches.length === 1 && boxPointerDown(locationId, event)) return;
     if (drawPointerDown(locationId, event)) return;
     captureSavedStemPress(objects.beginStage(event));
     if (touches.length === 1) {
@@ -3147,42 +3233,87 @@ export default function GraphicalFields({
   };
 
   const boxPoint = (locationId: number) => stageRefs.current[locationId]?.getRelativePointerPosition() ?? null;
-  const boxPointerDown = (locationId: number, event: KonvaEventObject<MouseEvent>): boolean => {
-    if (drawing || event.evt.button !== 0) return false;
+  const boxPointerDown = (locationId: number, event: KonvaEventObject<MouseEvent | TouchEvent>): boolean => {
+    if (drawing || ('button' in event.evt && event.evt.button !== 0)) return false;
     const editing = isLocationEditMode(locationId);
-    const fromTool = editing && boxToolLocation === locationId;
+    const fromTool = boxToolLocation === locationId;
     // Empty space is the canvas itself or the free area inside the location boundary.
     const fromEmptySpace = event.evt.shiftKey && (event.target === event.target.getStage()
       || String((event.target as Konva.Node).getAttr('data-graphical-object-key') ?? '').startsWith('location:'));
     if (!fromTool && !fromEmptySpace) return false;
     // Outside Edit graphic, Shift+drag selects plants or areas like Shift+click does.
-    if (!editing && !browseIndividualPlants && !selectAreas) return false;
+    if (!editing && !browseIndividualPlants && !selectAreas && !activeDraft) return false;
     const point = boxPoint(locationId);
     if (!point) return false;
+    consumedBox.current = true;
+    objects.cancelPress();
+    endPanSession(locationId);
     setSelectionBox({
       locationId, start: point, current: point, additive: isAdditiveClick(event.evt), target: editing ? 'move' : 'select',
     });
     return true;
   };
-  /**
-   * Outside Edit graphic a box picks the plants whose stem lies inside it, else the fully contained
-   * parcels, else beds, for the existing multi-selections (#1727, #1637); nothing is written.
-   */
-  const finishSelectBox = (rect: PlacementRect, additive: boolean) => {
-    const inside = (point: Point) => point.x >= rect.x && point.y >= rect.y
-      && point.x <= rect.x + rect.width && point.y <= rect.y + rect.height;
-    const plants = browseIndividualPlants ? [...plantObjects.values()].filter(plant => inside({
+  const insideBox = (rect: PlacementRect, point: Point) => point.x >= rect.x && point.y >= rect.y
+    && point.x <= rect.x + rect.width && point.y <= rect.y + rect.height;
+  const selectBoxedPlants = (rect: PlacementRect, additive: boolean) => {
+    const keys = [...plantObjects.values()].filter(plant => insideBox(rect, {
       x: plant.rect.x + plant.rect.width / 2, y: plant.rect.y + plant.rect.height / 2,
-    })).map(plant => plant.key) : [];
-    if (plants.length) {
-      clearAreaSelection();
-      setPlantSelection(value => {
-        const base = additive && value.scope === selectionScope ? value.keys : [];
-        return { scope: selectionScope, keys: [...new Set([...base, ...plants])], mode: false };
-      });
+    })).map(plant => plant.key);
+    if (!keys.length) return false;
+    clearAreaSelection();
+    setDimensionEdit(null);
+    setGraphicEditPlant(null);
+    selectionModel.clear();
+    setPlantSelection(value => {
+      const base = additive && value.scope === selectionScope ? value.keys : [];
+      return { scope: selectionScope, keys: [...new Set([...base, ...keys])], mode: true };
+    });
+    objects.close();
+    return true;
+  };
+  const finishSelectBox = (rect: PlacementRect, additive: boolean) => {
+    const inside = (point: Point) => insideBox(rect, point);
+    if (activeDraft && stemMoveContext) {
+      const keys = activeDraft.stems.filter(stem => {
+        const point = stemMoveContext.projectToWorld(stem.graphic?.parent ?? activeDraft.parent, stem);
+        return point && inside(point);
+      }).map(stem => stem.key);
+      const selected = additive ? [...new Set([...selectedDraftStems, ...keys])] : keys;
+      setDraftStemSelection({ requestId: activeDraft.requestId, keys: selected });
+      individualPlants.select(activeDraft.planId ?? null, activeDraft.parent, selected[0] ?? null);
       return;
     }
-    if (!selectAreas) return;
+    const stage = activeLocationId !== null && stageRefs.current[activeLocationId];
+    const layouts = stage && !isLayoutMoveBlocked() ? stage.find('Rect').flatMap(node => {
+      const id = node.getAttr('data-crop-layout-plan');
+      if (typeof id !== 'number' || !node.isVisible() || !node.isListening()) return [];
+      const bedId = Number(String(node.getAttr('data-graphical-object-key')).split(':')[1]);
+      const bounds = node.getClientRect({ relativeTo: stage, skipStroke: true });
+      const entry = layoutMoveEntry(bedId, id);
+      return entry && inside(bounds) && inside({ x: bounds.x + bounds.width, y: bounds.y + bounds.height })
+        ? [{ bedId, item: entry.item }] : [];
+    }) : [];
+    if (layouts.length && !(additive && (selectedPlantKeys.size || selectedAreaKeys.size))) {
+      const bedId = layouts[0].bedId;
+      if (layouts.some(entry => entry.bedId !== bedId) || (additive && layoutMoveSelection && layoutMoveSelection.parentId !== bedId)) {
+        setMoveError({ locationId: activeLocationId!, message: t('fields:graphical.moveSelection.layouts.sameBed') });
+        return;
+      }
+      const target = layoutMoveTarget(bedId);
+      if (target && selectionModel.select(target, layouts.map(entry => entry.item), additive)) {
+        objects.close();
+        clearPlantSelection();
+        clearAreaSelection();
+        setMoveError(null);
+      }
+      return;
+    }
+    if (layoutMoveSelection) {
+      if (additive) return;
+      selectionModel.clear();
+    }
+    if (browseIndividualPlants && !(additive && selectedAreaKeys.size) && selectBoxedPlants(rect, additive)) return;
+    if (!selectAreas || (additive && selectedPlantKeys.size)) return;
     const contained = [...areaObjects.values()].filter(area => (area.type === 'bed' || area.type === 'field') && area.rect
       && inside(area.rect) && inside({ x: area.rect.x + area.rect.width, y: area.rect.y + area.rect.height }));
     const fields = contained.filter(area => area.type === 'field');
@@ -3227,6 +3358,7 @@ export default function GraphicalFields({
     }
     const picked = pickBoxedAreas(boxRect(box), areas);
     if (!picked) {
+      if (editGraphicStems && (!box.additive || !physicalSelection) && selectBoxedPlants(boxRect(box), box.additive)) return true;
       if (!box.additive && !moveSelection.moved) moveSelection.clear();
       return true;
     }
@@ -3235,6 +3367,10 @@ export default function GraphicalFields({
       return true;
     }
     const described = picked.ids.map(id => moveTargets.get(graphicalObjectKey(picked.kind, id))!);
+    if (box.additive && (selectedPlantKeys.size || (physicalSelection && (physicalSelection.kind !== picked.kind
+      || physicalSelection.parentId !== picked.parentId)))) return true;
+    clearPlantSelection();
+    setGraphicEditPlant(null);
     setDimensionEdit(null);
     moveSelection.select(described[0].target, described.map(entry => entry.item), box.additive);
     return true;
@@ -3259,19 +3395,19 @@ export default function GraphicalFields({
     return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [boxToolLocation, selectionBox]);
 
-  /** "Move several" in the size toolbar: the selected area starts a move selection, then taps add more. */
-  const startMoveSeveral = (edit: { kind: DimensionEdit['kind']; id: number }) => {
-    const described = moveTargets.get(graphicalObjectKey(edit.kind, edit.id));
-    if (!described) return;
-    const { target, item } = described;
-    setDimensionEdit(null);
-    moveSelection.select(target, [item], false);
-  };
   const selectGraphicEditTarget = useEventCallback((key: string, additive: boolean, touch: boolean) => {
     if (activeLocationId === null || !canEditPhysicalAreas || activePinches.current.has(activeLocationId)
       || movePending.current || moveKeys.current || individualPlants.editor.placing) return;
     if (!leaveDimensions()) return;
     if (editGraphicStems && plantObjects.has(key)) {
+      if (additive || (touch && currentPlantSelection.mode)) {
+        if (physicalSelection) return;
+        togglePlantSelection(key, graphicEditPlantKey);
+        setGraphicEditPlant(null);
+        setDimensionEdit(null);
+        return;
+      }
+      clearPlantSelection();
       moveSelection.clear();
       clearAreaSelection();
       setDimensionEdit(null);
@@ -3279,11 +3415,12 @@ export default function GraphicalFields({
       return;
     }
     const area = areaObjects.get(key);
-    if (!area) return;
+    if (!area || ((additive || touch) && currentPlantSelection.keys.length)) return;
+    clearPlantSelection();
     focusGraphicWorkspace();
     setGraphicEditPlant(null);
     if (currentAreaSelection.mode || currentAreaSelection.keys.length) {
-      if (additive || touch || currentAreaSelection.mode) {
+      if (additive || (touch && currentAreaSelection.mode)) {
         toggleAreaSelection(key);
         return;
       }
@@ -3294,10 +3431,11 @@ export default function GraphicalFields({
     if (kind !== 'location' && (additive || (touch && group))) {
       const described = moveTargets.get(key);
       if (!described) return;
+      const previous = !physicalSelection && dimensionEdit && moveTargets.get(graphicalObjectKey(dimensionEdit.kind, dimensionEdit.id));
+      if (previous && (previous.target.kind !== kind || previous.target.parentId !== described.target.parentId)) return;
       setDimensionEdit(null);
-      moveSelection.toggle(described.target, described.item);
-    } else if (kind !== 'location' && group) {
-      if (!moveSelection.moved) moveSelection.clear();
+      if (previous && previous.item.id !== id) moveSelection.select(described.target, [previous.item, described.item], false);
+      else moveSelection.toggle(described.target, described.item);
     } else {
       moveSelection.clear();
       if (dimensionEdit?.kind !== kind || dimensionEdit.id !== id) startDimensionEdit(kind, id);
@@ -3319,7 +3457,7 @@ export default function GraphicalFields({
       || !objects.claimStageDrag(event, press.plant.key)
       || !canMoveGraphicStem(press.plant)) return false;
     endPanSession(activeLocationId);
-    selectGraphicEditTarget(press.plant.key, false, false);
+    if (!compatibleStemGroup.some(member => member.key === press.plant.key)) selectGraphicEditTarget(press.plant.key, false, false);
     individualPlants.showMoveError(null);
     return true;
   });
@@ -3362,7 +3500,8 @@ export default function GraphicalFields({
     }
   });
   const clickCropLayout = useEventCallback((event: KonvaEventObject<MouseEvent | TouchEvent>,
-    bedId: number, planId: number, selected: boolean, touch: boolean) => {
+    bedId: number, planId: number, touch: boolean) => {
+    if (consumedBox.current || objects.menu) return;
     const tapToAdd = layoutMoveSelection && !objects.menu && !activePinches.current.has(layoutMoveSelection.locationId);
     if (touch ? tapToAdd : isAdditiveClick(event.evt)) {
       if (selectLayoutMove(bedId, planId, !touch) || layoutMoveSelection) {
@@ -3370,19 +3509,14 @@ export default function GraphicalFields({
         objects.cancelPress();
       }
     } else if (layoutMoveSelection && !touch && !movePending.current) {
-      if (selected) {
-        event.cancelBubble = true;
-        objects.cancelPress();
-      } else {
-        selectionModel.clear();
-        setMoveError(null);
-      }
+      selectionModel.clear();
+      setMoveError(null);
     }
   });
   const cropMoveEvents = (bedId: number, planId: number, selected: boolean): KonvaNodeEvents => ({
-    onClick: event => clickCropLayout(event, bedId, planId, selected, false),
-    onTap: event => clickCropLayout(event, bedId, planId, selected, true),
-    ...(selected && !moveSaving && {
+    onClick: event => clickCropLayout(event, bedId, planId, false),
+    onTap: event => clickCropLayout(event, bedId, planId, true),
+    ...(selected && !moveSaving && boxToolLocation === null && {
       onMouseDown: captureLayoutMovePress, onTouchStart: captureLayoutMovePress,
       onDragStart: beginLayoutDrag, onDragMove: event => dragLayoutSelection(event),
       onDragEnd: event => dragLayoutSelection(event, true),
@@ -3553,7 +3687,7 @@ export default function GraphicalFields({
     && (moveDrag.current || moveKeys.current || movePending.current || layoutMoveGesture.current
       || stemMoveKeys.current || layoutMoveKeys.current.size || draggedStem || selectionBox || drawPress.current
       || resizeStart.current || activePinches.current.has(activeLocationId) || panSessionRef.current[activeLocationId])));
-  const objectOwnsArrows = Boolean(layoutMoveSelection || cropLayout.edit || (activeDraft && individualPlants.editor.selectedKey)
+  const objectOwnsArrows = Boolean((compatibleStemGroup[0] && canMoveGraphicStem(compatibleStemGroup[0])) || layoutMoveSelection || cropLayout.edit || (activeDraft && individualPlants.editor.selectedKey)
     || editingAreas && (physicalSelection || (dimensionEdit && dimensionEdit.kind !== 'location')));
   const zoomSelectionKey = (() => {
     if (graphicEditPlantKey || selectedCropLayout) return null;
@@ -4003,9 +4137,9 @@ export default function GraphicalFields({
               if (canManage) actions.push({ id: 'edit-layout', group: 'create',
                 label: t('fields:graphical.cropLayout.editAction'), icon: <OpenWithIcon fontSize="small" />,
                 onClick: () => openCropLayout(cropMenuBedId, entry, locationId, { focusInputs: true }) });
-              if (canManage) actions.push({ id: 'move-layouts', group: 'create',
-                label: t('fields:graphical.moveSelection.start'), icon: <OpenWithIcon fontSize="small" />,
-                onClick: () => selectLayoutMove(cropMenuBedId, plan.id, false) });
+              if (canManage && (objects.menu?.gesture === 'touch' || objects.menu?.trigger)) actions.push({ id: 'select-layouts', group: 'create',
+                label: t('fields:graphical.areaSelection.start'), icon: <OpenWithIcon fontSize="small" />,
+                onClick: () => selectLayoutMove(cropMenuBedId, plan.id, false, true) });
             }
             if (switching) actions.push({ id: 'switch-direction', group: 'create',
               label: t('fields:graphical.cropLayout.switchDirection'), icon: <AutorenewIcon fontSize="small" />,
@@ -4060,7 +4194,8 @@ export default function GraphicalFields({
                 return { ...stem, key: stem.id, planId: plan.id, phase, phaseColor, urgency, neutralCrop, taskCount: summary?.outstanding,
                   objectKey: browseIndividualPlants || editGraphicStems ? object?.key : undefined,
                   movable: Boolean(object && canMoveGraphicStem(object)),
-                  previewOffset: savedStemPreview?.plant.key === key && savedStemPreview.plant.id === plan.id
+                  ...(draggedStem?.key !== stem.id && savedStemPositions?.get(stem.id)),
+                  previewOffset: savedStemPreview?.keys.includes(stem.id) && savedStemPreview.plant.id === plan.id
                     && savedStemPreview.plant.plan.updated_at === plan.updated_at ? savedStemPreview.offset : undefined,
                   canopy: Number(plan.estimated_canopy_diameter_m ?? 0),
                   label: label && object ? { ...label, name: object.name } : undefined,
@@ -4071,7 +4206,7 @@ export default function GraphicalFields({
             const added = stemDraft?.stems.filter(stem => matchesPlacementParent(stem.graphic?.parent ?? stemDraft.parent, parent)) ?? [];
             stems.push(...added.map(stem => ({ ...stem,
               ...(draggedStem?.key !== stem.key ? liveStemPositions?.get(stem.key) : undefined),
-              planId: stemDraft?.planId ?? null, draft: true,
+              planId: stemDraft?.planId ?? null, draft: true, objectKey: stem.id ? individualPlantObjectKey(stem.id) : undefined,
               canopy: Number(stemDraft?.canopy ?? 0),
               selected: stem.key === individualPlants.editor.selectedKey || selectedDraftStems.includes(stem.key) })));
             if (!stems.length) return null;
@@ -4085,11 +4220,8 @@ export default function GraphicalFields({
               activeDragKey={movingStem?.key}
               shouldCancelDrag={() => activePinches.current.has(locationId)}
               claimDrag={claimSavedStemDrag}
-              canDragDraft={!individualPlants.editor.saving && !placingStems && !moveSaving}
-              onDragPreview={(key, point) => {
-                setDraggedStem(point && { location: locationId, key, point });
-                if (!point) setPlantDistanceGuide(null);
-              }}
+              canDragDraft={boxToolLocation !== locationId && !individualPlants.editor.saving && !placingStems && !moveSaving}
+              onDragPreview={previewStemDrag}
               onDragReapply={apply => { plantDragReapply.current = apply; }}
               resolveDragPoint={(stem, raw, previousKey, bypass) => {
                 if (stem.draft) return resolvePlantSnap(raw, draftPlacement, draftPeriod, draftSpacing, stem.key, previousKey, bypass);
@@ -4097,14 +4229,14 @@ export default function GraphicalFields({
                 return resolvePlantSnap(raw, savedStemDragContext(), source?.period ?? null,
                   source?.plan.recommended_within_row_spacing_m, stem.key, previousKey, bypass, true);
               }}
-              onMoveWorld={placementContext || editGraphicStems ? finishRenderedStemDrag : undefined}
+              onMoveWorld={placementContext || editGraphicStems || compatibleStemGroup.length ? finishRenderedStemDrag : undefined}
               onMove={(key, position) => {
                 if (!added.some(stem => stem.key === key && !stem.graphic)) return;
                 const world = stemDraft && stemMoveContext?.projectToWorld(stemDraft.parent, position);
                 if (world) finishStemDrag(key, world);
                 else individualPlants.changeStem(key, position);
               }}
-              onSelect={added.length ? (stem, additive) => selectDraftStem(stem, parent, additive) : undefined} />;
+              onSelect={added.length ? (stem, additive, touch) => clickDraftStem(stem, parent, additive, touch) : undefined} />;
           };
 
           const plantMoveError = individualPlants.moveError;
@@ -4160,11 +4292,9 @@ export default function GraphicalFields({
                           : activeMoveSelection.kind === 'field'
                             ? 'fields:graphical.moveSelection.parcels.title' : 'fields:graphical.moveSelection.title',
                         { count: activeMoveSelection.items.length })}
-                      hint={activeMoveSelection.group ? t(layoutMoveSelection
-                        ? 'fields:graphical.moveSelection.layouts.hint' : 'fields:graphical.moveSelection.hint') : undefined}
                       actions={<>
                         {!locationIsEditable && (committedUndo.canUndo || committedUndo.canRedo) &&
-                          <DraftHistoryButtons {...committedControls} disabled={moveSaving} />}
+                          <DraftHistoryButtons {...committedControls} compactRedo disabled={moveSaving} />}
                         {physicalSelection && canStartPhysicalAreaAction && <IconButton color="error"
                           aria-label={t('fields:graphical.areaSelection.remove')} aria-keyshortcuts="Delete"
                           onClick={() => requestAreaRemoval(selectedPhysicalAreaKeys)} sx={{ width: 44, height: 44 }}>
@@ -4219,7 +4349,7 @@ export default function GraphicalFields({
                       } : undefined}
                       onSave={() => { void saveDimensions(); }} onCancel={cancelDimensionEdit} onEscape={escapeDimensionEdit}
                       onRemove={canStartPhysicalAreaAction ? () => removeAreaFromMenu(graphicalObjectKey(dimensionEdit.kind, dimensionEdit.id)) : undefined}
-                      onMoveSeveral={dimensionEdit.kind === 'location' || dimensionEdit.correction ? undefined : () => startMoveSeveral(dimensionEdit)} />
+                      />
                   )}
                   <Box ref={(node: HTMLDivElement | null) => { activeCanvasRef.current = node; }}
                     sx={{ position: "relative" }}>
@@ -4263,7 +4393,7 @@ export default function GraphicalFields({
                     onRotate={direction => handleRotate(locationId, direction)}
                     warnings={<GraphicalGeometryWarnings t={t} parcels={parcels} analysis={geometry}
                       outsideParcels={fieldsOutsideBoundary} focusArea={focusArea} />}
-                    selectionBox={locationIsEditable ? {
+                    selectionBox={areaInteractionEnabled && !cropLayout.edit && !planCreateTarget ? {
                       active: boxToolLocation === locationId, toggle: () => toggleSelectionBoxTool(locationId),
                     } : undefined}
                     individualPlants={individualSeason && individualPlants.canEdit && !individualPlantsInWorkspaceToolbar
@@ -4358,9 +4488,11 @@ export default function GraphicalFields({
                     }}
                     onTouchEnd={event => {
                       objects.endTouch(event.evt);
+                      if (!event.evt.touches.length) finishSelectionBox();
                       handleStageTouchEnd(locationId, event.evt.touches.length);
                     }}
                     onTouchCancel={event => {
+                      setSelectionBox(null);
                       savedStemPress.current = null;
                       cancelLayoutMoveGesture();
                       objects.endTouch(event.evt);
@@ -4639,9 +4771,14 @@ export default function GraphicalFields({
                       </Typography>
                     )}
                   />
-                  {browseIndividualPlants && (currentPlantSelection.mode || selectedPlantKeys.size > 0) && (
+                  {selectedDraftStems.length > 0 && <GraphicalSelectionBar texts="individualPlants.selection"
+                    testId="individual-plant-selection" count={selectedDraftStems.length}
+                    onClear={() => { setDraftStemSelection(null); individualPlants.select(activeDraft?.planId ?? null, activeDraft?.parent ?? null); }} />}
+                  {(browseIndividualPlants || editGraphicStems) && (currentPlantSelection.mode || selectedPlantKeys.size > 0) && (
                     <GraphicalSelectionBar texts="individualPlants.selection" testId="individual-plant-selection"
                       count={selectedPlantKeys.size} onClear={clearPlantSelection}
+                      history={!locationIsEditable && compatibleStemGroup.length > 0 && (committedUndo.canUndo || committedUndo.canRedo)
+                        && <DraftHistoryButtons {...committedControls} compactRedo disabled={moveSaving || individualPlants.editor.saving} />}
                       onRemove={individualPlants.canEdit ? () => requestPlantRemoval() : undefined} />
                   )}
                   {canEditPhysicalAreas && drawing?.locationId === locationId && (
@@ -4716,16 +4853,46 @@ export default function GraphicalFields({
                         if (canEditPhysicalAreas) selectGraphicEditTarget(key, true, false);
                         else { clearPlantSelection(); toggleAreaSelection(key); }
                       },
-                      start: key => { clearPlantSelection(); setAreaSelection({ scope: selectionScope, keys: [key], mode: true }); },
+                      start: key => {
+                        clearPlantSelection();
+                        if (!canEditPhysicalAreas) {
+                          setAreaSelection({ scope: selectionScope, keys: [key], mode: true });
+                          return;
+                        }
+                        const area = moveTargets.get(key);
+                        if (!area || !leaveDimensions() || movePending.current) return;
+                        clearAreaSelection();
+                        setDimensionEdit(null);
+                        moveSelection.select(area.target, [area.item], false);
+                      },
                     } : undefined}
                     onRemoveArea={canStartPhysicalAreaAction ? object => removeAreaFromMenu(object.key) : undefined}
                     onSelectEditArea={key => selectGraphicEditTarget(key, false, false)}
                     selectedEditAreas={canEditPhysicalAreas ? selectedPhysicalAreaKeys : undefined}
                     onRemovePlant={individualPlants.canEdit ? requestPlantRemoval : undefined}
-                    plantMultiSelect={browseIndividualPlants ? {
+                    plantMultiSelect={activeDraft ? {
+                      active: selectedDraftStems.length > 0, selected: new Set(selectedDraftStems.map(individualPlantObjectKey)),
+                      toggle: key => {
+                        const plant = plantObjects.get(key);
+                        if (plant && plant.id === activeDraft.planId) selectDraftStem({ key: plant.stemId, planId: plant.id }, activeDraft.parent, true);
+                      },
+                      start: key => {
+                        const plant = plantObjects.get(key);
+                        if (!plant || plant.id !== activeDraft.planId) return;
+                        setDraftStemSelection({ requestId: activeDraft.requestId, keys: [plant.stemId] });
+                        individualPlants.select(plant.id, activeDraft.parent, plant.stemId);
+                      },
+                    } : browseIndividualPlants || editGraphicStems ? {
                       active: currentPlantSelection.mode, selected: selectedPlantKeys,
                       toggle: key => togglePlantSelection(key),
-                      start: key => setPlantSelection({ scope: selectionScope, keys: [key], mode: true }),
+                      start: key => {
+                        if (dimensionEdit && !leaveDimensions()) return;
+                        setDimensionEdit(null);
+                        setGraphicEditPlant(null);
+                        selectionModel.clear();
+                        clearAreaSelection();
+                        setPlantSelection({ scope: selectionScope, keys: [key], mode: true });
+                      },
                     } : undefined} bedTasks={previewTasks} plantTasks={bedTasks} cropPreview={cropPreview}
                     cropLayout={selectedCropLayout} cropLayoutRect={selectedLayoutBounds} cropLayoutMenu={cropLayoutMenu}
                     onOpenCropLayoutPlan={onOpenIndividualPlan}

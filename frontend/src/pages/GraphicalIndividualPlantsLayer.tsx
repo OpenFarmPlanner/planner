@@ -54,7 +54,7 @@ export function GraphicalIndividualPlantsLayer({
   activeDragKey?: string;
   canDragDraft: boolean;
   /** `additive`: Shift or Ctrl/⌘ held, to add the stem to a selection of draft stems (#1779). */
-  onSelect?: (stem: CanvasStem, additive: boolean) => void;
+  onSelect?: (stem: CanvasStem, additive: boolean, touch: boolean) => void;
   onMove: (key: string, position: StemCoordinates) => void;
   onMoveWorld?: (key: string, point: Position) => void;
   onDragPreview?: (key: string, point: Position | null) => void;
@@ -153,7 +153,7 @@ export function GraphicalIndividualPlantsLayer({
         const canDrag = Boolean(stem.draft ? canDragDraft : stem.movable);
         const freeDrag = canDrag ? onMoveWorld : undefined;
         const selectStem = stem.draft && onSelect ? (event: Press) => onSelect(stem,
-          'shiftKey' in event.evt && isAdditiveClick(event.evt)) : undefined;
+          isAdditiveClick(event.evt), 'touches' in event.evt) : undefined;
         const taskColors = stem.urgency ? bedTaskColors(theme, stem.urgency) : null;
         const colors = graphicalPlantColors(theme, stem.phaseColor, taskColors, stem.neutralCrop);
         const taskBadge = stem.urgency && isInViewport(point, visibleRect) && stem.planId !== null && !shownTaskBadges.has(stem.planId)

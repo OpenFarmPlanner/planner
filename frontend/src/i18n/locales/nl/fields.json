@@ -225,19 +225,17 @@
     },
     "moveSelection": {
       "layouts": {
-        "label": "Plantpatronen verplaatsen",
-        "title_one": "{{count}} plantpatroon verplaatsen",
-        "title_other": "{{count}} plantpatronen verplaatsen",
-        "hint": "Tik op andere plantpatronen in hetzelfde bed of klik met Shift. Sleep ze of gebruik de pijltjestoetsen om ze samen te verplaatsen (10 cm, met Shift 1 m).",
+        "label": "Geselecteerde plantpatronen",
+        "title_one": "{{count}} plantpatroon geselecteerd",
+        "title_other": "{{count}} plantpatronen geselecteerd",
         "sameBed": "Selecteer plantpatronen uit hetzelfde bed.",
         "outside": "Houd de geselecteerde plantpatronen binnen hun bed.",
         "changed": "De plantpatronen of hun bed zijn gewijzigd. Controleer de huidige posities en probeer het opnieuw.",
         "overlap": "In dezelfde periode staat er een ander gewas op een deel van de bestemming."
       },
-      "label": "Bedden verplaatsen",
-      "title_one": "{{count}} bed verplaatsen",
-      "title_other": "{{count}} bedden verplaatsen",
-      "hint": "Tik of Shift-klik op meer vlakken. Sleep of gebruik de pijltoetsen om ze allemaal te verplaatsen (10 cm, met Shift 1 m).",
+      "label": "Geselecteerde bedden",
+      "title_one": "{{count}} bed geselecteerd",
+      "title_other": "{{count}} bedden geselecteerd",
       "saveError": "De posities konden niet worden opgeslagen.",
       "clear": "Selectie wissen",
       "overlap": "Deze positie overlapt met een aangrenzend teeltgebied.",
@@ -245,11 +243,10 @@
       "busy": "Er wordt een andere wijziging opgeslagen in dit project. Probeer het opnieuw.",
       "outside": "Houd de selectie binnen het bovenliggende gebied.",
       "parcels": {
-        "label": "Percelen verplaatsen",
-        "title_one": "{{count}} perceel verplaatsen",
-        "title_other": "{{count}} percelen verplaatsen"
-      },
-      "start": "Meerdere verplaatsen"
+        "label": "Geselecteerde percelen",
+        "title_one": "{{count}} perceel geselecteerd",
+        "title_other": "{{count}} percelen geselecteerd"
+      }
     },
     "planCreated": "Teelt voor ‘{{bed}}’ aangemaakt.",
     "openPlan": "Teelt openen",

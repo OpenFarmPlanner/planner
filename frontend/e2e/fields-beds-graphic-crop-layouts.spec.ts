@@ -71,7 +71,7 @@ async function openPlacedLayoutGroup(page: Page, request: Parameters<typeof logi
     const [shape] = await shapes(page, region(plan.id));
     return shape && { x: shape.x, y: shape.y, width: shape.width, height: shape.height };
   }));
-  const toolbar = page.getByRole('region', { name: 'Pflanzmuster verschieben' });
+  const toolbar = page.getByRole('region', { name: 'Ausgewählte Pflanzmuster' });
   return { plans, otherPlan, region, readPlans, offset, getGeometry, toolbar };
 }
 
@@ -87,18 +87,18 @@ test('moves two layouts with one checked keyboard or mouse write and exact Undo 
   await page.keyboard.down('Shift');
   await page.mouse.click(first.x, first.y);
   await page.keyboard.up('Shift');
-  await expect(toolbar).toContainText('1 Pflanzmuster verschieben');
+  await expect(toolbar).toContainText('1 Pflanzmuster ausgewählt');
   const second = await canvasInteractionPoint(page, region(plans[1].id));
   await page.keyboard.down('Control');
   await page.mouse.click(second.x, second.y);
   await page.keyboard.up('Control');
-  await expect(toolbar).toContainText('2 Pflanzmuster verschieben');
+  await expect(toolbar).toContainText('2 Pflanzmuster ausgewählt');
   const foreign = await canvasInteractionPoint(page, region(otherPlan.id));
   await page.keyboard.down('Shift');
   await page.mouse.click(foreign.x, foreign.y);
   await page.keyboard.up('Shift');
   await expect(page.getByRole('alert').filter({ hasText: 'im selben Beet' })).toBeVisible();
-  await expect(toolbar).toContainText('2 Pflanzmuster verschieben');
+  await expect(toolbar).toContainText('2 Pflanzmuster ausgewählt');
 
   const writes: unknown[] = [];
   page.on('request', item => { if (layoutMovePath.test(item.url())) writes.push(item.postDataJSON()); });
@@ -135,7 +135,7 @@ test('moves two layouts with one checked keyboard or mouse write and exact Undo 
     expect(writes).toHaveLength(0);
     await page.keyboard.up(arrow);
     await expect.poll(() => writes.length).toBe(1);
-    await expect(toolbar).toContainText('2 Pflanzmuster verschieben');
+    await expect(toolbar).toContainText('2 Pflanzmuster ausgewählt');
     await expect(toolbar.getByRole('button', { name: 'Auswahl aufheben' })).toBeDisabled();
     expect(await positions()).toEqual(initial);
   } finally {
@@ -205,6 +205,47 @@ test('moves two layouts with one checked keyboard or mouse write and exact Undo 
   await expect.poll(positions).toEqual(final);
 });
 
+test.describe('rectangle selection on hybrid hardware', () => {
+  test.use({ hasTouch: true, viewport: { width: 1440, height: 900 } });
+
+  test('selects placed layouts with the same rectangle using a mouse or one finger', async ({ page, request }, info) => {
+    const { plans, region, toolbar, readPlans } = await openPlacedLayoutGroup(page, request, 'graphic-layout-box');
+    const before = await readPlans();
+    const writes: string[] = [];
+    page.on('request', request => {
+      if (request.method() !== 'GET' && request.url().includes('/planting-plans/')) writes.push(request.url());
+    });
+    const touch = await page.context().newCDPSession(page);
+    for (const input of ['mouse', 'touch'] as const) {
+      await activateCanvasTool(page, 'Mit Rahmen auswählen', input === 'touch' ? 'touch' : undefined);
+      const points = await Promise.all(plans.map(async plan => {
+        const [shape] = await shapes(page, region(plan.id));
+        const canvas = (await page.locator('.konvajs-content').boundingBox())!;
+        return { x: canvas.x + shape.x, y: canvas.y + shape.y, width: shape.width, height: shape.height };
+      }));
+      const start = { x: Math.min(...points.map(p => p.x)) - 3, y: Math.min(...points.map(p => p.y)) - 3 };
+      const end = { x: Math.max(...points.map(p => p.x + p.width)) + 3, y: Math.max(...points.map(p => p.y + p.height)) + 3 };
+      await expect.poll(() => page.evaluate(p => document.elementFromPoint(p.x, p.y)?.tagName, start)).toBe('CANVAS');
+      if (input === 'touch') {
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [start] });
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [end] });
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      } else {
+        await page.mouse.move(start.x, start.y);
+        await page.mouse.down();
+        await page.mouse.move(end.x, end.y, { steps: 5 });
+        await page.mouse.up();
+      }
+      await expect(toolbar).toContainText('2 Pflanzmuster ausgewählt');
+      await page.screenshot({ path: info.outputPath(`hybrid-layout-selection-${input}.png`), animations: 'disabled' });
+      await toolbar.getByRole('button', { name: 'Auswahl aufheben' }).click();
+      await expect(toolbar).toBeHidden();
+    }
+    expect(writes).toEqual([]);
+    expect(await readPlans()).toEqual(before);
+  });
+});
+
 test.describe('grouped planting layouts on a phone', () => {
   test.use({ viewport: { width: 375, height: 700 }, hasTouch: true, isMobile: true });
 
@@ -221,11 +262,11 @@ test.describe('grouped planting layouts on a phone', () => {
     const menu = page.getByRole('menu', { name: 'Mustermöhre' });
     await expect(menu).toBeVisible();
     await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    await menu.getByRole('menuitem', { name: 'Mehrere verschieben' }).tap();
-    await expect(toolbar).toContainText('1 Pflanzmuster verschieben');
+    await menu.getByRole('menuitem', { name: 'Mehrere auswählen' }).tap();
+    await expect(toolbar).toContainText('1 Pflanzmuster ausgewählt');
     const second = await canvasInteractionPoint(page, region(plans[1].id));
     await page.touchscreen.tap(second.x, second.y);
-    await expect(toolbar).toContainText('2 Pflanzmuster verschieben');
+    await expect(toolbar).toContainText('2 Pflanzmuster ausgewählt');
     await expect(page.getByTestId('graphical-crop-layout')).toHaveCount(0);
     const before = await getGeometry();
     const drag = await offset(0.5);
@@ -247,7 +288,7 @@ test.describe('grouped planting layouts on a phone', () => {
     await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     const response = await saved;
     expect(response.ok(), await response.text()).toBe(true);
-    await expect(toolbar).toContainText('2 Pflanzmuster verschieben');
+    await expect(toolbar).toContainText('2 Pflanzmuster ausgewählt');
     const moved = await readPlans();
     const firstDelta = Number(moved[0].layout.y_m) - Number(initial[0].layout.y_m);
     expect(firstDelta).toBeCloseTo(0.5, 1);

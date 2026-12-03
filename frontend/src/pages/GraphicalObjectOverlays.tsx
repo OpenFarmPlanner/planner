@@ -342,6 +342,10 @@ export function GraphicalObjectOverlays({
         { id: 'add-stem', group: 'placement', label: t('individualPlants.newPosition'), disabled: plant.count >= individualPositionLimit(plant.plan.individual_count),
           activate: () => onEditPlant(plant, 'add') },
       ]),
+      ...(plantMultiSelect && (menu?.gesture === 'touch' || menu?.trigger) ? [{
+        id: 'select-multiple', group: 'placement', label: t('graphical.areaSelection.start'),
+        activate: () => { plantMultiSelect.start(plant.key); close(); },
+      }] : []),
       ...(editAllowed && onRemovePlant ? [{ id: 'remove-plant', group: 'remove', label: t('individualPlants.removal.title'),
         activate: () => { close(); onRemovePlant(plant); } }] : []),
     ];
@@ -370,6 +374,10 @@ export function GraphicalObjectOverlays({
         }] : []),
         ...(editingAreas ? [] : handlers?.extraDetails ?? []),
         ...(positionAction ? [positionAction] : []),
+        ...(areaMultiSelect && object.type !== 'location' && (menu?.gesture === 'touch' || menu?.trigger) ? [{
+          id: 'select-multiple', group: 'details' as const, label: t('graphical.areaSelection.start'),
+          onClick: () => { areaMultiSelect.start(object.key); close(); },
+        }] : []),
       ],
     }, t);
   };

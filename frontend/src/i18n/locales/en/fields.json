@@ -207,7 +207,7 @@
       "hint": "Tap or click areas of the same kind to select them",
       "remove": "Remove areas",
       "clear": "Clear selection",
-      "start": "Select several"
+      "start": "Select multiple"
     },
     "navigation": {
       "rotateLeftShortcut": "Shift+R"
@@ -225,19 +225,17 @@
     },
     "moveSelection": {
       "layouts": {
-        "label": "Move planting layouts",
-        "title_one": "Move {{count}} planting layout",
-        "title_other": "Move {{count}} planting layouts",
-        "hint": "Tap or Shift-click more layouts in the same bed. Drag or use the arrow keys to move them together (10 cm, with Shift 1 m).",
+        "label": "Selected planting layouts",
+        "title_one": "{{count}} planting layout selected",
+        "title_other": "{{count}} planting layouts selected",
         "sameBed": "Select layouts from the same bed.",
         "outside": "Keep all selected layouts inside their bed.",
         "changed": "The layouts or their bed changed. Check the current positions and try again.",
         "overlap": "Another crop occupies part of the destination during the same period."
       },
-      "label": "Move beds",
-      "title_one": "Move {{count}} bed",
-      "title_other": "Move {{count}} beds",
-      "hint": "Tap or Shift-click more areas. Drag or use the arrow keys to move them all (10 cm, with Shift 1 m).",
+      "label": "Selected beds",
+      "title_one": "{{count}} bed selected",
+      "title_other": "{{count}} beds selected",
       "saveError": "The positions could not be saved.",
       "clear": "Clear selection",
       "overlap": "This position overlaps a neighboring growing area.",
@@ -245,11 +243,10 @@
       "busy": "Another change is saving in this project. Try again.",
       "outside": "Keep the selection inside its parent area.",
       "parcels": {
-        "label": "Move plots",
-        "title_one": "Move {{count}} plot",
-        "title_other": "Move {{count}} plots"
-      },
-      "start": "Move several"
+        "label": "Selected plots",
+        "title_one": "{{count}} plot selected",
+        "title_other": "{{count}} plots selected"
+      }
     },
     "planCreated": "Planting plan for “{{bed}}” created.",
     "openPlan": "Open planting plan",
@@ -533,7 +530,7 @@
       "hint": "Tap or click plants to select them",
       "remove": "Remove plants",
       "clear": "Clear selection",
-      "start": "Select several"
+      "start": "Select multiple"
     }
   }
 }
