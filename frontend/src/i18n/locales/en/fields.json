@@ -354,6 +354,7 @@
       "unmeasured": "Beds without length and width can only be duplicated one at a time."
     },
     "committedUndo": {
+      "recordsChanged": "Linked records changed. Review the planting plan before making another move.",
       "redone": "Saved change redone.",
       "undone": "Saved change undone.",
       "alreadyUndone": "This change has already been undone.",
@@ -396,6 +397,23 @@
     "reloadFailed": "The latest data could not be loaded."
   },
   "individualPlants": {
+    "parentUnavailable": "The destination was unavailable on the planting date. Choose another growing area.",
+    "reassignment": {
+      "separateEdits": "Save changes to the plant count separately, then move the plants and review these records.",
+      "title": "Review plant move",
+      "summary": "{{crop}} · {{moved}} of {{total}} plants · {{source}} → {{target}}",
+      "follows": "These records stay with the same planting plan.",
+      "original": "Confirm each record belongs only to plants remaining at the original area.",
+      "correction": "Confirm the destination was the actual growing area for each record. This corrects the plan’s location for its entire history.",
+      "planWide": "These records apply to the whole plan. Move all plants together, or keep their current area.",
+      "lossScope": "The recorded loss cannot be attributed to the remaining plants. Review the loss in the plan.",
+      "taskField": "This task records a different parcel. Review its location before correcting the plan.",
+      "attachment": "Attachment",
+      "note": "Note",
+      "task": "Task",
+      "openTask": "Open task “{{name}}”",
+      "confirm": "Confirm move"
+    },
     "atLocation": "Individual plants at this location",
     "pendingCount": "{{formatted}} not yet positioned",
     "predictedParent": "Parent · {{name}}",
