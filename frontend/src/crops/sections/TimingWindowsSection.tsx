@@ -1,10 +1,5 @@
-/**
- * A crop's general timing windows, one group per kind with any number of rows.
- * A row is in thirds of
- * a month or in calendar weeks (docs/timing-windows.md).
- * @remarks Row identities are local to the editor. The windows live in the form.
- */
-import { useState, type ChangeEvent } from 'react';
+/** Each window belongs to the form draft; editing state and row IDs are local to this section. */
+import { useId, useRef, useState, type ChangeEvent } from 'react';
 import {
   Box,
   Button,
@@ -17,6 +12,7 @@ import {
 } from '@mui/material';
 import type { SxProps, Theme } from '@mui/material/styles';
 import AddIcon from '@mui/icons-material/Add';
+import EditIcon from '@mui/icons-material/EditOutlined';
 import DeleteIcon from '@mui/icons-material/Delete';
 import type { TFunction } from 'i18next';
 
@@ -25,12 +21,14 @@ import {
   segmentedToggleButtonGroupSx,
   segmentedToggleButtonSx,
 } from '../../components/buttons/segmentedControlStyles';
-import { FieldInfoIcon } from '../FieldInfoIcon';
+import { varietySpecificValueHighlightSx } from '../varietyValueAccent';
 import {
   MAX_ISO_WEEK,
   TIMING_WINDOW_DECADES,
   TIMING_WINDOW_KINDS,
   emptyTimingWindow,
+  formatTimingWindow,
+  isTimingWindowComplete,
   wrapsYearEnd,
 } from '../timingWindows';
 
@@ -48,24 +46,22 @@ interface TimingWindowsSectionProps {
 }
 
 const selectSx = {
-  flexShrink: 0,
+  maxWidth: '100%',
   '& .MuiInputBase-root': { fontSize: '0.875rem', minHeight: (theme: Theme) => theme.spacing(5) },
   '& .MuiNativeSelect-select.MuiInputBase-input': { paddingInlineStart: 1, paddingInlineEnd: 3.5 },
 } as const;
 const endpointSx = { display: 'flex', alignItems: 'center', gap: 0.5, flexWrap: 'wrap' } as const;
-const categoryGridSx = {
-  display: 'grid',
-  // A column needs room for a month plus a month-third selector and their label.
-  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 16.75rem), 1fr))',
-  alignItems: 'start',
-  gap: 2,
-} as const;
+const rowSx = { border: 1, borderColor: 'divider', borderRadius: 1, minWidth: 0 } as const;
+const actionBarSx = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 0.5 } as const;
 
 type EndpointField = 'start_month' | 'start_decade' | 'end_month' | 'end_decade' | 'start_week' | 'end_week';
 
 interface TimingWindowRowProps {
   window: CropTimingWindow;
   error?: string;
+  position: number;
+  added: boolean;
+  highlight: boolean;
   t: TFunction;
   onChange: (window: CropTimingWindow) => void;
   onRemove: () => void;
@@ -81,7 +77,52 @@ interface TimingWindowRows {
   nextId: number;
 }
 
-function TimingWindowRow({ window, error, t, onChange, onRemove }: TimingWindowRowProps) {
+function TimingWindowRow({ window, error, t, onChange, onRemove, position, added, highlight }: TimingWindowRowProps) {
+  const complete = isTimingWindowComplete(window);
+  const [editing, setEditing] = useState(!complete);
+  const [attemptedDone, setAttemptedDone] = useState(false);
+  const focusOnMount = useRef(added);
+  const errorId = useId();
+  const focusAction = (button: HTMLButtonElement | null) => {
+    if (button && focusOnMount.current) {
+      focusOnMount.current = false;
+      button.focus();
+    }
+  };
+  const message = error || (attemptedDone && !complete ? t('timingWindows.incomplete') : undefined);
+  const range = formatTimingWindow(window, t);
+  const context = [t(`timingWindows.kinds.${window.kind}`), position].join(' ');
+  const actionName = (label: string) => [label, context, range].filter(Boolean).join(' · ');
+  const removeButton = (
+    <IconButton color="error" onClick={onRemove} aria-label={actionName(t('timingWindows.removeWindow'))}>
+      <DeleteIcon fontSize="small" />
+    </IconButton>
+  );
+
+  if (!editing && complete && !error) {
+    return (
+      <Box data-testid="timing-window-row" sx={{ ...rowSx, ...actionBarSx }}>
+        <Button
+          type="button"
+          color="inherit"
+          ref={focusAction}
+          aria-label={actionName(t('common:actions.edit'))}
+          onClick={() => {
+            focusOnMount.current = true;
+            setEditing(true);
+          }}
+          endIcon={<EditIcon fontSize="small" />}
+          sx={{ flex: 1, minWidth: 0, justifyContent: 'space-between', textAlign: 'start', textTransform: 'none' }}
+        >
+          <Typography component="span" variant="body2" sx={highlight ? varietySpecificValueHighlightSx : { overflowWrap: 'anywhere' }}>
+            {range}
+          </Typography>
+        </Button>
+        {removeButton}
+      </Box>
+    );
+  }
+
   const setField = (field: EndpointField) => (event: ChangeEvent<HTMLInputElement>): void => {
     const raw = event.target.value;
     const value = raw === '' ? null : field.endsWith('_decade') ? raw as TimingWindowDecade : Number(raw);
@@ -93,11 +134,11 @@ function TimingWindowRow({ window, error, t, onChange, onRemove }: TimingWindowR
       size="small"
       value={window[field] ?? ''}
       onChange={setField(field)}
-      error={Boolean(error) && window[field] === null}
+      error={Boolean(message) && window[field] === null}
       sx={selectSx}
       slotProps={{
         select: { native: true },
-        htmlInput: { 'aria-label': label },
+        htmlInput: { 'aria-label': label, 'aria-describedby': message ? errorId : undefined },
       }}
     >
       <option value="">–</option>
@@ -128,8 +169,8 @@ function TimingWindowRow({ window, error, t, onChange, onRemove }: TimingWindowR
   };
 
   return (
-    <Box data-testid="timing-window-row" sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
+    <Box data-testid="timing-window-row" sx={{ ...rowSx, display: 'flex', flexDirection: 'column', gap: 1, p: 1 }}>
+      <Box sx={{ ...actionBarSx, flexWrap: 'wrap' }}>
         <ToggleButtonGroup
           value={window.unit}
           exclusive
@@ -143,12 +184,22 @@ function TimingWindowRow({ window, error, t, onChange, onRemove }: TimingWindowR
             }
           }}
         >
-          <ToggleButton value="decade" sx={segmentedToggleButtonSx}>{t('timingWindows.unitMonth')}</ToggleButton>
-          <ToggleButton value="iso_week" sx={segmentedToggleButtonSx}>{t('timingWindows.unitWeek')}</ToggleButton>
+          <ToggleButton
+            ref={window.unit === 'decade' ? focusAction : undefined}
+            value="decade"
+            sx={segmentedToggleButtonSx}
+          >
+            {t('timingWindows.unitMonth')}
+          </ToggleButton>
+          <ToggleButton
+            ref={window.unit === 'iso_week' ? focusAction : undefined}
+            value="iso_week"
+            sx={segmentedToggleButtonSx}
+          >
+            {t('timingWindows.unitWeek')}
+          </ToggleButton>
         </ToggleButtonGroup>
-        <IconButton color="error" onClick={onRemove} aria-label={t('timingWindows.removeWindow')}>
-          <DeleteIcon fontSize="small" />
-        </IconButton>
+        {removeButton}
       </Box>
       <Box sx={{ display: 'flex', alignItems: 'center', columnGap: 2, rowGap: 1, flexWrap: 'wrap' }}>
         {endpoint('start')}
@@ -157,7 +208,23 @@ function TimingWindowRow({ window, error, t, onChange, onRemove }: TimingWindowR
       {wrapsYearEnd(window) ? (
         <FormHelperText>{t('timingWindows.wrapsYearEnd')}</FormHelperText>
       ) : null}
-      {error ? <FormHelperText error>{error}</FormHelperText> : null}
+      {message ? <FormHelperText id={errorId} error role="alert">{message}</FormHelperText> : null}
+      <Button
+        type="button"
+        size="small"
+        sx={{ alignSelf: 'flex-end' }}
+        onClick={() => {
+          if (!complete || error) {
+            setAttemptedDone(true);
+            return;
+          }
+          focusOnMount.current = true;
+          setAttemptedDone(false);
+          setEditing(false);
+        }}
+      >
+        {t('timingWindows.done')}
+      </Button>
     </Box>
   );
 }
@@ -174,6 +241,7 @@ export function TimingWindowsSection({ windows, errors, onChange, t, isPerennial
     unit: 'decade',
   });
 
+  const addButtons = useRef<Partial<Record<TimingWindowKind, HTMLButtonElement | null>>>({});
   let { rows, nextId } = rowState;
   if (rows.length !== windows.length || windows.some((window, index) => window !== rows[index].window)) {
     // The parent can replace the draft, for example when another crop opens.
@@ -187,6 +255,7 @@ export function TimingWindowsSection({ windows, errors, onChange, t, isPerennial
     onChange(updated.map(({ window }) => window));
   };
   const removeAt = (index: number): void => {
+    addButtons.current[rows[index].window.kind]?.focus();
     updateRows(rows.filter((_, currentIndex) => currentIndex !== index));
   };
   const addWindow = (kind: TimingWindowKind): void => {
@@ -210,16 +279,8 @@ export function TimingWindowsSection({ windows, errors, onChange, t, isPerennial
 
   return (
     <>
-      {/* Heading plus info icon as in BasicInfoSection's crop-rotation heading:
-          the icon stays beside the last word and outside the heading's name. */}
-      <Box sx={{ mt: 1, typography: 'h6' }}>
-        <Typography variant="h6" sx={{ display: 'inline' }}>{t('timingWindows.sectionTitle')}</Typography>
-        <Box component="span" sx={{ whiteSpace: 'nowrap' }}>
-          {'\u00A0'}
-          <FieldInfoIcon title={t(isPerennial ? 'timingWindows.sectionHelp' : 'timingWindows.harvestReferenceHelp')} />
-        </Box>
-      </Box>
-      <Box sx={categoryGridSx}>
+      <Typography variant="h6" sx={{ mt: 1 }}>{t('timingWindows.editorTitle')}</Typography>
+      <Box sx={{ width: '100%', maxWidth: (theme) => theme.spacing(80) }}>
         {TIMING_WINDOW_KINDS.filter(kind => kind !== 'harvest' || !isPerennial).map((kind) => {
           const highlightSx = getKindHighlightSx?.(kind);
           const kindRows = rows
@@ -227,15 +288,32 @@ export function TimingWindowsSection({ windows, errors, onChange, t, isPerennial
             .filter(({ window }) => window.kind === kind);
           return (
             <Box key={kind} role="group" aria-label={t(`timingWindows.kinds.${kind}`)} sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, minWidth: 0 }}>
-              <Typography variant="subtitle2">
-                {t(`timingWindows.categoryHeadings.${kind}`)}
-              </Typography>
+              <Box sx={actionBarSx}>
+                <Typography variant="subtitle2" sx={{ overflowWrap: 'anywhere' }}>
+                  {t(`timingWindows.categoryHeadings.${kind}`)}
+                </Typography>
+                <Button
+                  type="button"
+                  size="small"
+                  color="success"
+                  ref={(button) => { addButtons.current[kind] = button; }}
+                  onClick={() => addWindow(kind)}
+                  aria-label={[t('common:actions.add'), t(`timingWindows.kinds.${kind}`)].join(' · ')}
+                  sx={{ minWidth: (theme) => theme.spacing(5), minHeight: (theme) => theme.spacing(5) }}
+                >
+                  <AddIcon fontSize="small" />
+                  {kindRows.length === 0 && t('common:actions.add')}
+                </Button>
+              </Box>
               {kindRows.length > 0 ? (
                 <Box sx={[{ display: 'flex', flexDirection: 'column', gap: 1 }, ...(highlightSx ? [highlightSx].flat() : [])] as SxProps<Theme>}>
-                  {kindRows.map(({ id, window, index }) => (
+                  {kindRows.map(({ id, window, index }, kindIndex) => (
                     <TimingWindowRow
                       key={id}
                       window={window}
+                      position={kindIndex + 1}
+                      added={id === lastAdded.id}
+                      highlight={Boolean(highlightSx)}
                       error={errors[`timing_windows.${index}`]}
                       t={t}
                       onChange={handleRowChange(index)}
@@ -244,19 +322,6 @@ export function TimingWindowsSection({ windows, errors, onChange, t, isPerennial
                   ))}
                 </Box>
               ) : null}
-              <Box>
-                <Button
-                  type="button"
-                  variant="text"
-                  size="small"
-                  startIcon={<AddIcon />}
-                  onClick={() => {
-                    addWindow(kind);
-                  }}
-                >
-                  {t('timingWindows.addWindow')}
-                </Button>
-              </Box>
             </Box>
           );
         })}

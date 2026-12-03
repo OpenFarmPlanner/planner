@@ -574,8 +574,9 @@ class LocalLibraryImportSeedTests(TestCase):
         self.assertEqual(crops['Timing windows partial'].timing_windows.count(), 2)
         full = crops['Timing windows full']
         self.assertEqual(set(full.timing_windows.values_list('kind', flat=True)), {
-            'pre_cultivation', 'direct_sowing', 'planting',
+            'pre_cultivation', 'direct_sowing', 'planting', 'harvest',
         })
+        self.assertEqual(full.timing_windows.filter(kind='harvest').count(), 2)
         full.timing_windows.all().delete()
         call_command(command, apply=True, **arguments)
         self.assertFalse(full.timing_windows.exists())
@@ -750,7 +751,9 @@ class LocalLibraryImportSeedTests(TestCase):
             'OPTIONS': {'timeout': 20},
         }), self.assertRaises(CommandError):
             self.seed(apply=True, include_direct_import=True)
-        self.assertEqual(list(Project.objects.values_list('pk', flat=True)), self.project_ids_before)
+        self.assertEqual(
+            list(Project.objects.values_list('pk', flat=True)), self.project_ids_before
+        )
 
     def test_pending_migrations_and_missing_prerequisites_do_not_create_partial_data(self):
         with patch(

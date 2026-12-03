@@ -4,7 +4,7 @@ import { apiRequest, expectNoHorizontalPageOverflow, loginWithDeterministicProje
 test.use({ hasTouch: true });
 
 async function setMonthWindow(group: Locator, start: number, end: number) {
-  await group.getByRole('button', { name: 'Zeitraum hinzufügen' }).click();
+  await group.getByRole('button', { name: /^Hinzufügen ·/ }).click();
   const row = group.getByTestId('timing-window-row').last();
   await row.getByLabel('Von: Monatsdrittel', { exact: true }).selectOption('early');
   await row.getByLabel('Von: Monat', { exact: true }).selectOption(String(start));
@@ -29,7 +29,7 @@ test('annual harvest reference remains separate from the plan on a narrow phone'
     const cropSave = dialog.getByRole('button', { name: 'Speichern', exact: true });
     await setMonthWindow(dialog.getByRole('group', { name: 'Direktsaatzeitraum' }), 3, 5);
     await setMonthWindow(harvest, 7, 9);
-    await harvest.getByRole('button', { name: 'Zeitraum hinzufügen' }).tap();
+    await harvest.getByRole('button', { name: /^Hinzufügen ·/ }).tap();
     const weeks = harvest.getByTestId('timing-window-row').last();
     await weeks.getByRole('button', { name: 'KW', exact: true }).press('Enter');
     await weeks.getByLabel('Von: Kalenderwoche').selectOption('50');
@@ -44,8 +44,18 @@ test('annual harvest reference remains separate from the plan on a narrow phone'
     await expectNoHorizontalPageOverflow(page);
     await page.goto(cropEditor);
     await expect(harvest.getByTestId('timing-window-row')).toHaveCount(2);
+    const editWeeks = weeks.getByRole('button', { name: /Bearbeiten · Erntefenster 2 · KW 50 bis 2/ });
+    await editWeeks.tap();
     await expect(weeks.getByLabel('Von: Kalenderwoche')).toHaveValue('50');
-    await weeks.getByRole('button', { name: 'Zeitraum entfernen' }).click();
+    await weeks.getByLabel('Von: Kalenderwoche').selectOption('47');
+    await weeks.getByRole('button', { name: 'Fertig' }).press('Enter');
+    await expect(weeks.getByRole('button', { name: /Bearbeiten · Erntefenster 2 · KW 47 bis 2/ })).toBeFocused();
+    await dialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+    await page.getByRole('button', { name: 'Verwerfen', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await page.goto(cropEditor);
+    await expect(editWeeks).toBeVisible();
+    await weeks.getByRole('button', { name: /^Zeitraum entfernen ·/ }).click();
     await cropSave.click();
     await expect(dialog).toBeHidden();
     expect(await apiRequest(page, 'GET', `/crops/${crop.id}/`)).toMatchObject({

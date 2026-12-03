@@ -2023,8 +2023,8 @@
   },
   "timingWindows": {
     "sectionTitle": "Time windows",
-    "sectionHelp": "Planting plans flag dates outside these windows.",
-    "harvestReferenceHelp": "The harvest window is a guide for this crop. Set exact dates in the planting plan.",
+    "editorTitle": "Seasonal time windows",
+    "done": "Done",
     "categoryHeadings": {
       "pre_cultivation": "Propagation",
       "direct_sowing": "Direct sowing",
@@ -2037,7 +2037,6 @@
       "planting": "Transplanting window",
       "harvest": "Harvest window"
     },
-    "addWindow": "Add window",
     "removeWindow": "Remove window",
     "unitLabel": "Unit",
     "unitMonth": "Month",

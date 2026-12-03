@@ -1293,7 +1293,7 @@ Sorte.") are the only markers: fields carry no "inherited"/"own value" hover
 tooltip, and an inherited value is a real field value, never a placeholder.
 Kultur and Sorte share one form with the same section order: general
 information, crop rotation, timing (cultivation type, growth, harvest and
-propagation durations), plant spacing, yield, seed demand, time windows,
+propagation durations), project time windows, plant spacing, yield, seed demand,
 germination, site and plant health, companion planting, display colour, notes
 (project form only).
 

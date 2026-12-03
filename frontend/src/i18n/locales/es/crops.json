@@ -2091,8 +2091,8 @@
   },
   "timingWindows": {
     "sectionTitle": "Periodos",
-    "sectionHelp": "Los planes de cultivo señalan las fechas fuera de estos periodos.",
-    "harvestReferenceHelp": "El periodo de cosecha orienta sobre el cultivo. Fija las fechas exactas en el plan de cultivo.",
+    "editorTitle": "Periodos estacionales",
+    "done": "Listo",
     "categoryHeadings": {
       "pre_cultivation": "Semillero",
       "direct_sowing": "Siembra directa",
@@ -2105,7 +2105,6 @@
       "planting": "Periodo de trasplante",
       "harvest": "Periodo de cosecha"
     },
-    "addWindow": "Añadir periodo",
     "removeWindow": "Quitar periodo",
     "unitLabel": "Unidad",
     "unitMonth": "Mes",

@@ -38,28 +38,28 @@ describe('TimingWindowsSection', () => {
     const groups = screen.getAllByRole('group');
     expect(groups.map((element) => element.getAttribute('aria-label')))
       .toEqual(['Anzuchtzeitraum', 'Direktsaatzeitraum', 'Pflanzzeitraum', 'Erntefenster']);
-    expect(groups.map((element) => element.textContent?.split('Zeitraum hinzufügen')[0]))
+    expect(groups.map((element) => element.textContent?.split('Hinzufügen')[0]))
       .toEqual(['Anzucht', 'Direktsaat', 'Pflanzung', 'Ernte']);
-    expect(screen.getAllByRole('button', { name: 'Zeitraum hinzufügen' })).toHaveLength(4);
+    expect(screen.getAllByRole('button', { name: /^Hinzufügen ·/ })).toHaveLength(4);
   });
 
   it('hides the harvest reference editor for perennial crops', () => {
     render(<Harness initial={[]} isPerennial />);
     expect(screen.queryByRole('group', { name: 'Erntefenster' })).toBeNull();
-    expect(screen.getAllByRole('button', { name: 'Zeitraum hinzufügen' })).toHaveLength(3);
+    expect(screen.getAllByRole('button', { name: /^Hinzufügen ·/ })).toHaveLength(3);
   });
 
-  it('explains the section with a focusable info icon instead of a paragraph', () => {
+  it('shows only its heading and add actions when empty', () => {
     render(<Harness initial={[]} />);
-    const help = t('timingWindows.harvestReferenceHelp');
-    const icon = screen.getByRole('img', { name: help });
-    expect(icon).toHaveAttribute('tabindex', '0');
-    expect(screen.getByRole('heading', { name: 'Zeiträume' })).toBeInTheDocument();
-    expect(screen.queryByText(help)).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Saisonale Zeiträume' })).toBeVisible();
+    expect(screen.queryByRole('img')).toBeNull();
+    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(screen.getAllByRole('button')).toHaveLength(4);
   });
 
   it('puts the third of the month before the month', () => {
     render(<Harness initial={[decade('direct_sowing', { start_month: 4, start_decade: 'early', end_month: 5, end_decade: 'late' })]} />);
+    fireEvent.click(screen.getByRole('button', { name: /Bearbeiten · Direktsaatzeitraum 1 · April bis Mai/ }));
     const selects = within(group('Direktsaatzeitraum')).getAllByRole('combobox');
     expect(selects.map((select) => select.getAttribute('aria-label')))
       .toEqual(['Von: Monatsdrittel', 'Von: Monat', 'Bis: Monatsdrittel', 'Bis: Monat']);
@@ -68,7 +68,7 @@ describe('TimingWindowsSection', () => {
   it('adds a month row and fills it with native selects', async () => {
     const user = userEvent.setup();
     render(<Harness initial={[]} />);
-    await user.click(within(group('Direktsaatzeitraum')).getByRole('button', { name: 'Zeitraum hinzufügen' }));
+    await user.click(within(group('Direktsaatzeitraum')).getByRole('button', { name: /^Hinzufügen ·/ }));
 
     const row = within(group('Direktsaatzeitraum'));
     await user.selectOptions(row.getByLabelText('Von: Monatsdrittel'), 'Anfang');
@@ -84,6 +84,7 @@ describe('TimingWindowsSection', () => {
   it('clears the values when the unit of a row is switched', async () => {
     const user = userEvent.setup();
     render(<Harness initial={[decade('planting', { start_month: 7, start_decade: 'early', end_month: 9, end_decade: 'late' })]} />);
+    await user.click(screen.getByRole('button', { name: /^Bearbeiten · Pflanzzeitraum/ }));
     await user.click(within(group('Pflanzzeitraum')).getByRole('button', { name: 'KW' }));
 
     expect(currentWindows()).toEqual([emptyTimingWindow('planting', 'iso_week')]);
@@ -96,9 +97,9 @@ describe('TimingWindowsSection', () => {
   it('starts a new row in the unit of the row added last', async () => {
     const user = userEvent.setup();
     render(<Harness initial={[]} />);
-    await user.click(within(group('Anzuchtzeitraum')).getByRole('button', { name: 'Zeitraum hinzufügen' }));
+    await user.click(within(group('Anzuchtzeitraum')).getByRole('button', { name: /^Hinzufügen ·/ }));
     await user.click(within(group('Anzuchtzeitraum')).getByRole('button', { name: 'KW' }));
-    await user.click(within(group('Pflanzzeitraum')).getByRole('button', { name: 'Zeitraum hinzufügen' }));
+    await user.click(within(group('Pflanzzeitraum')).getByRole('button', { name: /^Hinzufügen ·/ }));
 
     expect(currentWindows().map((window) => [window.kind, window.unit])).toEqual([
       ['pre_cultivation', 'iso_week'],
@@ -108,6 +109,7 @@ describe('TimingWindowsSection', () => {
 
   it('notes a window across the turn of the year', () => {
     render(<Harness initial={[decade('direct_sowing', { start_month: 11, start_decade: 'early', end_month: 2, end_decade: 'late' })]} />);
+    fireEvent.click(screen.getByRole('button', { name: /Bearbeiten · Direktsaatzeitraum 1 · November bis Februar/ }));
     expect(screen.getByText('Über den Jahreswechsel')).toBeInTheDocument();
   });
 
@@ -121,7 +123,7 @@ describe('TimingWindowsSection', () => {
 
   it('removes a row', () => {
     render(<Harness initial={[decade('planting', { start_month: 5, start_decade: 'mid', end_month: 6, end_decade: 'early' })]} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Zeitraum entfernen' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Zeitraum entfernen ·/ }));
     expect(currentWindows()).toEqual([]);
   });
 
@@ -134,16 +136,52 @@ describe('TimingWindowsSection', () => {
     secondStart.focus();
     fireEvent.change(secondStart, { target: { value: '10' } });
 
-    fireEvent.click(sowing.getAllByRole('button', { name: 'Zeitraum entfernen' })[0]);
+    fireEvent.click(sowing.getAllByRole('button', { name: /^Zeitraum entfernen ·/ })[0]);
     expect(sowing.getByLabelText('Von: Monat')).toBe(secondStart);
-    expect(secondStart).toHaveFocus();
+    expect(sowing.getByRole('button', { name: /^Hinzufügen/ })).toHaveFocus();
 
-    fireEvent.click(within(group('Anzuchtzeitraum')).getByRole('button', { name: 'Zeitraum hinzufügen' }));
+    fireEvent.click(within(group('Anzuchtzeitraum')).getByRole('button', { name: /^Hinzufügen ·/ }));
     expect(sowing.getByLabelText('Von: Monat')).toBe(secondStart);
-    expect(secondStart).toHaveFocus();
+    expect(within(group('Anzuchtzeitraum')).getByRole('button', { name: 'Monat' })).toHaveFocus();
     expect(currentWindows()).toEqual([
       emptyTimingWindow('pre_cultivation', 'decade'), { ...second, start_month: 10 },
     ]);
+  });
+
+  it('finishes only complete rows and preserves other open drafts in mixed categories', async () => {
+    const user = userEvent.setup();
+    const first = decade('pre_cultivation', { start_month: 11, start_decade: 'mid', end_month: 2, end_decade: 'early' });
+    const weeks = { ...emptyTimingWindow('harvest', 'iso_week'), start_week: 50, end_week: 3 };
+    render(<Harness initial={[first, weeks]} />);
+    const harvest = within(group('Erntefenster'));
+    const propagation = within(group('Anzuchtzeitraum'));
+    await user.click(propagation.getByRole('button', { name: /^Hinzufügen/ }));
+    await user.click(propagation.getByRole('button', { name: 'Fertig' }));
+    expect(propagation.getByRole('alert')).toHaveTextContent('Bitte Anfang und Ende angeben.');
+    const start = propagation.getByLabelText('Von: Monat');
+    await user.selectOptions(start, '6');
+
+    await user.click(harvest.getByRole('button', { name: /Bearbeiten · Erntefenster 1 · KW 50 bis 3/ }));
+    expect(harvest.getByRole('button', { name: 'KW' })).toHaveFocus();
+    await user.selectOptions(harvest.getByLabelText('Bis: Kalenderwoche'), '4');
+    await user.click(harvest.getByRole('button', { name: 'Fertig' }));
+    expect(harvest.getByRole('button', { name: /Bearbeiten · Erntefenster 1 · KW 50 bis 4/ })).toHaveFocus();
+    expect(propagation.getByText('Mitte November bis Anfang Februar')).toBeVisible();
+    expect(propagation.getByLabelText('Von: Monat')).toBe(start);
+    expect(start).toHaveValue('6');
+    expect(currentWindows()).toEqual([first, decade('pre_cultivation', { start_month: 6 }), { ...weeks, end_week: 4 }]);
+  });
+
+  it('deletes the middle, last and first of three summaries by identity', async () => {
+    const user = userEvent.setup();
+    const initial = [8, 10, 12].map(start_week => ({ ...emptyTimingWindow('harvest', 'iso_week'), start_week, end_week: 16 }));
+    render(<Harness initial={initial} />);
+    for (const [index, remaining] of [[2, [8, 12]], [2, [8]], [1, []]] as const) {
+      await user.click(screen.getByRole('button', { name: new RegExp(`^Zeitraum entfernen · Erntefenster ${index} ·`) }));
+      expect(currentWindows().map(window => window.start_week)).toEqual(remaining);
+      expect(within(group('Erntefenster')).getByRole('button', { name: /^Hinzufügen/ })).toHaveFocus();
+    }
+    expect(within(group('Erntefenster')).getByText('Hinzufügen')).toBeVisible();
   });
 
   it('shows the field message of an incomplete row', () => {
