@@ -1975,6 +1975,7 @@ describe('GanttChartPage', () => {
 
         fireEvent.click(screen.getByRole('button', { name: 'Filter (1)' }));
         expect(await screen.findByText('Leere Beete ausblenden')).toBeInTheDocument();
+        expect(screen.getByLabelText('Parzelle')).toHaveAttribute('aria-disabled', 'true');
         fireEvent.mouseDown(await screen.findByLabelText('Standort'));
         fireEvent.click(await screen.findByRole('option', { name: 'Pacht' }));
 
@@ -1982,6 +1983,18 @@ describe('GanttChartPage', () => {
           expect(screen.getAllByText('Pacht').length).toBeGreaterThanOrEqual(2);
           expect(screen.getByText('Filter (2)')).toBeInTheDocument();
         });
+
+        fireEvent.mouseDown(screen.getByLabelText('Parzelle'));
+        expect(screen.queryByRole('option', { name: 'Nordfeld' })).not.toBeInTheDocument();
+        fireEvent.click(await screen.findByRole('option', { name: 'Südfeld' }));
+        expect(screen.getByText('Filter (3)')).toBeInTheDocument();
+        fireEvent.mouseDown(screen.getByLabelText('Standort'));
+        fireEvent.click(await screen.findByRole('option', { name: 'Hof' }));
+        expect(screen.getByLabelText('Parzelle')).toHaveTextContent('Alle Parzellen');
+        expect(screen.getByText('Filter (2)')).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Filter zurücksetzen' }));
+        expect(await screen.findByRole('button', { name: 'Filter', exact: true })).toBeInTheDocument();
+        expect(screen.getByPlaceholderText('Suche nach Kultur, Beet, Parzelle oder Standort…')).toHaveValue('Karotte');
       } finally {
         restoreViewport();
       }

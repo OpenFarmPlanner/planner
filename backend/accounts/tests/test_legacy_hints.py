@@ -37,7 +37,10 @@ class LegacyHintImportTest(APITestCase):
         self.assertFalse(UserProjectSettings.objects.filter(user=other).exists())
 
     def test_only_known_legacy_lessons_are_accepted_and_reset_blocks_old_browsers(self):
-        for unsupported in ('shortcut-discovery', 'table-edit', 'bad:other-user:key'):
+        unsupported_hints = (
+            'shortcut-discovery', 'graphic-plant-placement', 'table-edit', 'bad:other-user:key',
+        )
+        for unsupported in unsupported_hints:
             self.assertEqual(self.import_hints(unsupported).status_code, 400)
         self.assertEqual(self.import_hints(MOUSE).status_code, 200)
         reset = self.client.post(f'{ROOT}hints/', {

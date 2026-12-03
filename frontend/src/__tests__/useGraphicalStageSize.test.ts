@@ -101,6 +101,24 @@ describe('useGraphicalStageSize', () => {
     expect(result.current.stageHeight).toBe(692);
   });
 
+  it('lets the on-screen keyboard reduce the drawing and restores it when the keyboard closes', () => {
+    const viewport = Object.assign(new EventTarget(), { height: 800, offsetTop: 0 });
+    vi.stubGlobal('visualViewport', viewport);
+    try {
+      const canvas = canvasNode(375, 700, 100);
+      const { result } = renderHook(() => {
+        const size = useGraphicalStageSize(7);
+        size.locationCanvasRefs.current[7] = canvas;
+        return size;
+      });
+      expect(result.current.stageHeight).toBe(692);
+      act(() => { viewport.height = 420; viewport.dispatchEvent(new Event('resize')); });
+      expect(result.current.stageHeight).toBe(312);
+      act(() => { viewport.height = 800; viewport.dispatchEvent(new Event('resize')); });
+      expect(result.current.stageHeight).toBe(692);
+    } finally { vi.unstubAllGlobals(); }
+  });
+
   it('fills fullscreen and returns to the available page space on Escape', () => {
     const { result } = renderHook(() => useGraphicalStageSize(7));
     const canvas = canvasNode(1920, 1080, 100);

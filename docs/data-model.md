@@ -288,8 +288,8 @@ erDiagram
     Supplier ||--o{ CropSupplierData : supplies
     Crop ||--o{ SeedPackage : "package sizes (supplier-agnostic)"
     Crop ||--o{ CropTimingWindow : "Anzucht/Direktsaat/Pflanzung/Ernte windows"
-    Supplier ||--o{ Crop : "preferred supplier of (nullable)"
-    Supplier ||--o{ Crop : "seed-demand supplier of (nullable)"
+    Supplier ||--o{ Crop : "selected supplier of (nullable)"
+    Supplier ||--o{ Crop : "retired legacy reference of (nullable)"
     PublicCrop ||--o{ Crop : "import lineage (optional, nullable)"
     Crop ||--o{ PublicCrop : "publish lineage (optional, nullable)"
 ```
@@ -349,11 +349,22 @@ erDiagram
   for the whole package, with one explicit `package_currency` per offer.
   `Project.default_currency` supplies the editor's default for new offers.
   The original offer-level `price` column retains legacy amounts of unknown basis.
-  `Crop.selected_seed_demand_supplier` is a *separate* nullable FK from
-  `Crop.supplier` (the general "preferred supplier") — it specifically
-  drives which supplier's data feeds the Seed Demand calculation. See
-  [seed-demand-calculation.md](./seed-demand-calculation.md) for how these
-  pieces combine into an actual quantity.
+  `Crop.selected_seed_demand_supplier` is the crop's single authoritative
+  supplier choice (#1999). Users set it in Seed demand; it drives the
+  calculation, the offer order on crop details and the exported supplier
+  name. See [seed-demand-calculation.md](./seed-demand-calculation.md) for
+  how these pieces combine into an actual quantity.
+  `Crop.supplier` is the retired legacy "preferred supplier". It is kept as
+  a transitional compatibility field because the `unique_crop_normalized`
+  constraint, import matching of legacy duplicates, the crop-level product
+  URL domain check, old files and API clients, history snapshots and
+  supplier delete/undo still reference it. The app never edits it and no
+  feature reads it as a preference; the supplier filter and the delete
+  usage count still list it as an association. Migration `farm.0189` copied
+  it into an empty selection only where the crop had an offer from that same
+  supplier in its own project; every other value stays untouched and
+  recoverable. It can be dropped once portable files carry the explicit
+  selection and the identity constraint no longer includes it.
 - **`CropTimingWindow`** holds a crop's propagation, sowing, transplanting
   and general harvest windows, each in thirds of a month or ISO weeks.
   Non-perennial crops use the harvest kind as a reference. Exact dates are

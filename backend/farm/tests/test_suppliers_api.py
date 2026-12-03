@@ -511,6 +511,40 @@ class SupplierUnlinkAndRestoreTest(ProjectApiTestCase):
         self.assertEqual(restored_row.package_currency, 'CHF')
         self.assertEqual(restored_row.packaging_sizes, self.data_row.packaging_sizes)
 
+    def test_delete_and_undo_keep_legacy_only_and_differing_selections_apart(self) -> None:
+        """#1999: the retired legacy reference and the selection are restored separately."""
+        chosen = Supplier.objects.create(name='Gewählt', project=self.project)
+        legacy_only = Crop.objects.create(
+            name='Nur Altbezug', project=self.project, supplier=self.supplier,
+        )
+        differing = Crop.objects.create(
+            name='Abweichend', project=self.project,
+            supplier=self.supplier, selected_seed_demand_supplier=chosen,
+        )
+        CropSupplierData.objects.create(crop=differing, supplier=chosen, project=self.project)
+
+        deleted = self.client.post(
+            f'/openfarmplanner/api/suppliers/{self.supplier.id}/unlink-and-delete/'
+        )
+        self.assertEqual(deleted.status_code, status.HTTP_200_OK)
+        differing.refresh_from_db()
+        self.assertIsNone(differing.supplier_id)
+        self.assertEqual(differing.selected_seed_demand_supplier_id, chosen.id)
+
+        restore = self.client.post(
+            '/openfarmplanner/api/suppliers/restore-unlinked-delete/',
+            deleted.data['undo_payload'], format='json',
+        )
+
+        self.assertEqual(restore.status_code, status.HTTP_200_OK)
+        legacy_only.refresh_from_db()
+        differing.refresh_from_db()
+        self.assertEqual(legacy_only.supplier_id, self.supplier.id)
+        self.assertIsNone(legacy_only.selected_seed_demand_supplier_id)
+        self.assertFalse(legacy_only.supplier_data.exists())
+        self.assertEqual(differing.supplier_id, self.supplier.id)
+        self.assertEqual(differing.selected_seed_demand_supplier_id, chosen.id)
+
     def test_legacy_undo_payload_defaults_seed_statuses(self) -> None:
         response = self.client.post(
             f'/openfarmplanner/api/suppliers/{self.supplier.id}/unlink-and-delete/'

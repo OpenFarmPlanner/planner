@@ -63,7 +63,7 @@ describe('generated download filenames', () => {
 
   it('keeps user-provided parts as slugs and never drops the extension', () => {
     const t = i18n.getFixedT('de') as unknown as (key: string) => string;
-    const named = { ...crop, supplier: { id: 1, name: 'Müller & Söhne' }, variety: 'Grüner Zwerg' } as Crop;
+    const named = { ...crop, supplier: { id: 1, name: 'Müller & Söhne' }, selected_seed_demand_supplier: 1, variety: 'Grüner Zwerg' } as Crop;
     expect(buildSpreadsheetFilename('ods', 'single', t, named)).toBe(`kultur_muller_sohne_gruner_zwerg_${today}.ods`);
   });
 });

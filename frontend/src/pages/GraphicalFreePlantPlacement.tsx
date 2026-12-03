@@ -35,6 +35,8 @@ export function GraphicalFreePlantPlacement({
       onPreview(null);
       return;
     }
+    const pointer = stage?.getPointerPosition();
+    if (press.current && pointer && Math.hypot(press.current.x - pointer.x, press.current.y - pointer.y) > 8) press.current = null;
     onPreview(stage?.getRelativePointerPosition() ?? null, hasShift(event.evt));
   };
   const place = (event: Press) => {

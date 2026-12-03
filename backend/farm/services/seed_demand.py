@@ -494,7 +494,6 @@ def _aggregate_requirements_by_crop(
         .select_related(
             'crop',
             'crop__crop_species',
-            'crop__supplier',
             'crop__selected_seed_demand_supplier',
         )
         .prefetch_related('crop__crop_species__translations')
@@ -520,9 +519,6 @@ def _aggregate_requirements_by_crop(
                 'crop_display_name': crop_display_name,
                 'crop_display_language_code': crop_display_language_code,
                 'variety': crop.variety,
-                'supplier': (
-                    crop.supplier.name if crop.supplier else (crop.seed_supplier or '')
-                ),
                 'required_amount_by_unit': {
                     SEED_PACKAGE_UNIT_GRAMS: Decimal('0'),
                     SEED_PACKAGE_UNIT_SEEDS: Decimal('0'),

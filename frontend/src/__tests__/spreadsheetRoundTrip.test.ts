@@ -103,10 +103,11 @@ describe('crop spreadsheet export → import round trip', () => {
     const preferred = 'Saatgut, Nord; "Bio"';
     const other = '=Sementes, Coração';
     const sheet = buildSheetData([
-      { name: 'Carrot', variety: 'Early', supplier: { name: preferred },
-        supplier_data: [{ supplier_name: preferred }, { supplier_name: other }] },
+      { name: 'Carrot', variety: 'Early', supplier: { id: 1, name: other }, selected_seed_demand_supplier: 2,
+        supplier_data: [{ supplier_id: 2, supplier_name: preferred }, { supplier_id: 1, supplier_name: other }] },
       { name: 'Carrot', variety: 'Late', supplier_data: [{ supplier_name: other }] },
-      { name: 'Legacy', supplier: { name: preferred } },
+      // The retired legacy supplier is not exported as the selection (#1999).
+      { name: 'Legacy', supplier: { id: 2, name: preferred } },
     ], exportT);
     const supplierColumn = CROP_COLUMNS.findIndex(column => column.key === 'supplier_names');
     expect(sheet[0][supplierColumn]).toBe(exportT('export.columns.supplierNames'));
@@ -121,7 +122,8 @@ describe('crop spreadsheet export → import round trip', () => {
     });
     expect(result.entries[1]).toMatchObject({ name: 'Carrot', variety: 'Late', supplier_names: JSON.stringify([other]) });
     expect(result.entries[1]).not.toHaveProperty('supplier_name');
-    expect(result.entries[2]).toMatchObject({ name: 'Legacy', supplier_name: preferred });
+    expect(result.entries[2]).toMatchObject({ name: 'Legacy' });
+    expect(result.entries[2]).not.toHaveProperty('supplier_name');
     expect(result.entries[2]).not.toHaveProperty('supplier_names');
   });
 
@@ -289,6 +291,7 @@ describe('crop spreadsheet export → import round trip', () => {
     name: 'Tomate',
     variety: 'Roma',
     supplier: { id: 7, name: 'Bingenheimer Saatgut' },
+    selected_seed_demand_supplier: 7,
     supplier_data: [{ supplier_name: 'Bingenheimer Saatgut' }, { supplier_name: 'Graines, semences' }],
     seed_supplier: 'Bingenheimer Saatgut',
     botanical_name: 'Solanum lycopersicum var. cerasiforme',

@@ -20,6 +20,27 @@ export interface GraphicalStageSize {
   toggleFullscreen: (locationId: number) => Promise<void>;
 }
 
+/** Reserve the measured space of a hint or editor while its element is mounted. */
+export function useGraphicControlHeight() {
+  const [height, setHeight] = useState(0);
+  const observer = useRef<ResizeObserver | null>(null);
+  const ref = useCallback((node: HTMLElement | null) => {
+    observer.current?.disconnect();
+    observer.current = null;
+    if (!node) {
+      setHeight(0);
+      return;
+    }
+    const measure = () => setHeight(node.offsetHeight);
+    measure();
+    if (typeof ResizeObserver !== 'undefined') {
+      observer.current = new ResizeObserver(measure);
+      observer.current.observe(node);
+    }
+  }, []);
+  return [height, ref] as const;
+}
+
 /**
  * How large the Konva stages are drawn, and which location is fullscreen.
  *
@@ -48,21 +69,27 @@ export function useGraphicalStageSize(selectedLocationId?: number | null, ready 
       const fullscreenCanvas = fullscreenLocationId === null ? null : locationCanvasRefs.current[fullscreenLocationId];
       const target = fullscreenCanvas ?? getCanvas() ?? containerRef.current;
       const width = target?.clientWidth || window.innerWidth - FALLBACK_GUTTER * 2;
-      const top = Math.max(0, target?.getBoundingClientRect().top ?? 0);
+      const viewport = window.visualViewport;
+      const top = Math.max(0, (target?.getBoundingClientRect().top ?? 0) - (viewport?.offsetTop ?? 0));
+      const available = viewport?.height ?? window.innerHeight;
       const bottomGutter = main ? Number.parseFloat(getComputedStyle(main).paddingBottom) || FALLBACK_GUTTER : FALLBACK_GUTTER;
       const borders = target ? Math.max(0, target.offsetHeight - target.clientHeight) : 0;
       setStageWidth(Math.max(MIN_STAGE_SIZE, Math.floor(width)));
       setStageHeight(fullscreenCanvas
-        ? Math.max(MIN_STAGE_SIZE, fullscreenCanvas.clientHeight)
-        : Math.max(MIN_USABLE_STAGE_HEIGHT, Math.floor(window.innerHeight - top - bottomGutter - borders)));
+        ? Math.max(MIN_STAGE_SIZE, Math.min(viewport?.height ?? Infinity, document.fullscreenElement?.clientHeight ?? fullscreenCanvas.clientHeight))
+        : Math.max(MIN_USABLE_STAGE_HEIGHT, Math.floor(available - top - bottomGutter - borders)));
     };
     measure();
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
     for (const node of new Set([container, canvas, main, header])) if (node) observer?.observe(node);
     window.addEventListener('resize', measure);
+    window.visualViewport?.addEventListener('resize', measure);
+    window.visualViewport?.addEventListener('scroll', measure);
     return () => {
       observer?.disconnect();
       window.removeEventListener('resize', measure);
+      window.visualViewport?.removeEventListener('resize', measure);
+      window.visualViewport?.removeEventListener('scroll', measure);
     };
   }, [fullscreenLocationId, ready, selectedLocationId]);
 
@@ -74,7 +101,7 @@ export function useGraphicalStageSize(selectedLocationId?: number | null, ready 
         return;
       }
       const matchingLocationId = Object.entries(locationCanvasRefs.current).find(
-        ([, node]) => node === element,
+        ([, node]) => node === element || node?.closest('[data-graphical-workspace]') === element,
       )?.[0];
       setFullscreenLocationId(matchingLocationId ? Number(matchingLocationId) : null);
     };
@@ -85,7 +112,8 @@ export function useGraphicalStageSize(selectedLocationId?: number | null, ready 
   }, []);
 
   const toggleFullscreen = useCallback(async (locationId: number): Promise<void> => {
-    const target = locationCanvasRefs.current[locationId];
+    const canvas = locationCanvasRefs.current[locationId];
+    const target = canvas?.closest<HTMLElement>('[data-graphical-workspace]') ?? canvas;
     if (!target) {
       return;
     }

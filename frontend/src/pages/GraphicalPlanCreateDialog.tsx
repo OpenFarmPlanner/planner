@@ -255,6 +255,9 @@ export function GraphicalPlanCreateDialog({ bed, beds, season, onClose, onCreate
     <MobilePlanFormDialog open isEdit={false} form={form} setForm={setForm} error={error}
       title={t('fields:individualPlants.addTitle')} container={getGraphicalPortalContainer}
       submitLabel={asIndividual || place ? t('plantingPlans:placement.continueToPlacement') : undefined}
+      cropHelperText={asIndividual && suggested.inRowSpacingM ? t('fields:individualPlants.spacing', {
+        distance: number(suggested.inRowSpacingM),
+      }) : undefined}
       cropOptions={cropOptions} bedOptions={beds.map(option => ({ value: option.id, label: option.label }))}
       hideBed={asIndividual}
       cultivationTypeOptions={cultivationTypeOptions.filter(option => allowedCultivation.includes(option.value))}

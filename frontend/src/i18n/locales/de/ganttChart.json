@@ -155,7 +155,7 @@
     }
   },
   "capacity": {
-    "show": "Freie Flächen anzeigen",
+    "show": "Flächenauslastung anzeigen",
     "details": "Flächenverfügbarkeit für {{bed}}",
     "estimate": "Schätzung anhand der Beetfläche und der geplanten Belegungszeiträume.",
     "available": "{{free}} m² frei von {{total}} m² · {{used}} m² belegt",

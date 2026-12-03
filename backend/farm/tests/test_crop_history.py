@@ -87,6 +87,31 @@ class CropHistoryTests(TestCase):
         self.crop.refresh_from_db()
         self.assertEqual(self.crop.name, 'Carrot')
 
+    def test_restore_keeps_the_legacy_supplier_and_the_selection_apart(self):
+        """#1999: a version restores both references exactly as recorded."""
+        legacy = Supplier.objects.create(project=self.project, name='Legacy supplier')
+        chosen = Supplier.objects.create(project=self.project, name='Chosen supplier')
+        version = EntityRevision.objects.create(
+            project=self.project, entity_type='crop', object_id=self.crop.pk,
+            action=EntityRevision.ACTION_UPDATED,
+            snapshot={
+                **_serialize_instance(self.crop),
+                'supplier_id': legacy.pk, 'selected_seed_demand_supplier_id': chosen.pk,
+            },
+        )
+        self.crop.supplier = chosen
+        self.crop.save()
+
+        response = self.client.post(
+            f'/api/crops/{self.crop.pk}/restore/', {'history_id': version.pk},
+            content_type='application/json',
+        )
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.crop.refresh_from_db()
+        self.assertEqual(self.crop.supplier_id, legacy.pk)
+        self.assertEqual(self.crop.selected_seed_demand_supplier_id, chosen.pk)
+
     def assert_rejected_crop_restore(self, fields, code, *, field=None):
         from farm.history.project_restore import capture_project_state
 
