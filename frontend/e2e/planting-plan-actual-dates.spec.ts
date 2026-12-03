@@ -46,6 +46,7 @@ test('the grid sorts, filters and edits the displayed dates without writing plan
     await modes.click();
     await menu.getByRole('menuitemradio', { name, exact: true }).click();
     await expect(modes.getByText(name, { exact: true })).toBeVisible();
+    await expect(page.locator('[data-grid-view-control] [role="menu"]')).toHaveCount(0);
   };
   const grid = page.getByRole('grid');
   const rows = grid.locator('[role="row"][data-id]');
