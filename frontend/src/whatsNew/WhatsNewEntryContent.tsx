@@ -28,16 +28,17 @@ export function WhatsNewEntryContent({ entry, language, showDetails = false, onF
     <Stack spacing={0.5} sx={{ minWidth: 0 }}>
       <Typography variant="body2" sx={{ overflowWrap: 'anywhere', color: entry.available ? 'text.primary' : 'text.secondary' }}>
         {text.summary}
-      </Typography>
-      {markers.length > 0 || link ? (
-        <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
-          {markers}
-          {link ? (
-            <Link component={RouterLink} to={link} variant="body2" onClick={onFollowLink}>
+        {link ? (
+          <>
+            {' '}
+            <Link component={RouterLink} to={link} onClick={onFollowLink} sx={{ whiteSpace: 'nowrap' }}>
               {t('whatsNew.open')}
             </Link>
-          ) : null}
-        </Box>
+          </>
+        ) : null}
+      </Typography>
+      {markers.length > 0 ? (
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>{markers}</Box>
       ) : null}
       {paragraphs.length > 0 ? (
         <Disclosure label={t('whatsNew.details')} buttonProps={{ sx: { alignSelf: 'flex-start', px: 0 } }}>
