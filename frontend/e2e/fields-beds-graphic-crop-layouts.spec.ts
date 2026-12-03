@@ -663,7 +663,7 @@ test('asks which succession layout to inspect and deletes only the selected plan
   await chooser.getByRole('menuitem', { name: new RegExp(`Anbauplan ${first.id}$`) }).click();
 
   const inspector = page.getByRole('region', { name: 'Zweifache Möhre', exact: true });
-  await expect(inspector.getByText(`1.2.${year}`, { exact: false })).toBeVisible();
+  await expect(inspector.getByText(`Pflanztermin · 1.2.${year}`, { exact: true })).toBeVisible();
   await expect(page.getByTestId('graphical-crop-layout')).toHaveCount(0);
   const moreActions = inspector.getByRole('button', { name: 'Weitere Aktionen' });
   await moreActions.click();
