@@ -174,8 +174,12 @@ def assess_reassignment(plan, targets, *, split, remaining, retained_source, unc
         row['key'] = f"{row['kind']}:{row['id']}"
     decisions = [row['key'] for row in records if row['action'] in ('original', 'correction')]
     blocked = any(row['action'] not in ('original', 'correction', 'follows') for row in records)
+    source_name = plan.placement_parent.name
+    destinations = [area.entity.name for area in targets]
+    crop_name = str(plan.crop) if plan.crop else ''
     token = signing.Signer(salt='farm.individual-move.v1').sign(_digest([
         plan.pk, plan.updated_at.isoformat(), version, proposal, remaining, decisions,
+        source_name, destinations, crop_name,
     ]))
     if not blocked:
         if not decisions and resolution is None:
@@ -185,9 +189,9 @@ def assess_reassignment(plan, targets, *, split, remaining, retained_source, unc
     error = IndividualGraphicConflict('individual_split_protected')
     error.detail['assessment'] = {
         'plan': plan.pk,
-        'crop': str(plan.crop) if plan.crop else '',
-        'source': plan.placement_parent.name,
-        'destinations': [area.entity.name for area in targets],
+        'crop': crop_name,
+        'source': source_name,
+        'destinations': destinations,
         'total': plan.individual_total,
         'moved': plan.individual_total - remaining,
         'records': records,

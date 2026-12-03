@@ -1309,6 +1309,14 @@ for (const touch of [false, true]) {
       await expect(dialog.getByRole('link', { name: /Anbauplan/ })).toHaveAttribute('href', new RegExp(`/${plan.id}$`));
       await expect(dialog.getByRole('button', { name: 'Verschieben bestätigen' })).toBeDisabled();
       await page.screenshot({ path: info.outputPath('plant-attribution.png') });
+      const originalSize = page.viewportSize()!;
+      for (const viewport of touch ? [{ width: 800, height: 375 }] : [{ width: 768, height: 900 }, { width: 1024, height: 900 }]) {
+        await page.setViewportSize(viewport);
+        await expect(dialog.getByRole('button', { name: 'Abbrechen' })).toBeInViewport();
+        await expect(dialog.getByRole('button', { name: 'Verschieben bestätigen' })).toBeInViewport();
+        await page.screenshot({ path: info.outputPath(`plant-attribution-${viewport.width}.png`) });
+      }
+      await page.setViewportSize(originalSize);
       await dialog.getByRole('button', { name: 'Abbrechen' }).click();
       expect((await read()).individual_positions).toEqual(plan.individual_positions);
       await drag();

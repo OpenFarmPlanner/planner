@@ -21,6 +21,7 @@ from farm.models import (
     CropLoss,
     EntityRevision,
     Field,
+    GrowingAreaGeometryVersion,
     HarvestAllocation,
     HarvestRecord,
     Location,
@@ -848,6 +849,20 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
         for obj in (allocation, task, attachment, loss):
             obj.refresh_from_db()
             self.assertEqual(obj.planting_plan_id, plan.pk)
+        summaries = self.client.get(URL, {'individual_only': 'true'}).json()['results']
+        self.assertEqual({row['id']: row['pending_plants_count'] for row in summaries},
+                         {source['id']: 2, split['id']: 0})
+        demand = self.client.get('/openfarmplanner/api/young-plant-demand/').json()['results']
+        self.assertEqual(sum(row['plant_count'] for row in demand), 4)
+        allocations = self.client.get(f'/openfarmplanner/api/harvests/{harvest.pk}/').json()[
+            'allocations'
+        ]
+        self.assertEqual([(row['planting_plan'], Decimal(row['quantity'])) for row in allocations],
+                         [(plan.pk, Decimal('4'))])
+        for item in (source, split):
+            detail = self.client.get(f"{URL}{item['id']}/").json()
+            self.assertEqual((detail['season'], detail['plants_count']),
+                             (self.origin.pk, item['plants_count']))
         generated = Task.objects.filter(planting_plan_id=split['id']).count()
         self.assertGreater(generated, 0)
         undo = self.client.post(f"{HISTORY_BATCH_URL}{moved.data['undo_batch_id']}/revert/")
@@ -943,6 +958,26 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
         self.assertEqual(len(response.data['plans']), 2)
         task.refresh_from_db()
         self.assertEqual((task.planting_plan_id, task.field_id), (plan.pk, self.field.pk))
+
+    def test_move_rechecks_access_and_destination_availability_before_writing(self):
+        scene = self.graphic_scene()
+        original = self.create_plan().json()
+        plan = PlantingPlan.objects.get(pk=original['id'])
+        version = GrowingAreaGeometryVersion
+        version.objects.create(project=self.project, bed=self.bed, parent_field=self.field,
+                               effective_from=date(2026, 1, 1), state=version.STATE_RETIRED,
+                               origin=version.ORIGIN_RETIREMENT)
+        payload = {'scene': scene, 'placement_updated_at': original['updated_at'],
+                   'stem': original['individual_positions'][0]['id'],
+                   'point': self.graphic_point(self.bed, 2, 3)}
+        url = f'{URL}{plan.pk}/graphic-move/'
+        response = self.client.post(url, payload, format='json')
+        self.assertEqual(response.status_code, 409, response.data)
+        self.assertEqual(response.data['code'], 'individual_parent_unavailable')
+        self.client.force_authenticate(get_user_model().objects.create_user(username='other-farm'))
+        self.assertIn(self.client.post(url, payload, format='json').status_code, (403, 404))
+        plan.refresh_from_db()
+        self.assertEqual(plan.individual_positions, original['individual_positions'])
 
     def test_loss_extent_prevents_reducing_the_historical_denominator(self):
         scene = self.graphic_scene()

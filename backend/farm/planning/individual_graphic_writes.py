@@ -459,6 +459,8 @@ def move_graphic_stem(view, plan, data):
     groups = _group_points(scene, points)
     source_key = plan_parent_key(plan)
     if set(groups) == {source_key}:
+        if len(points) > 1:
+            raise serializers.ValidationError('Use graphic-translation for a same-area group move.')
         changed = {item['id']: item for item in groups[source_key]}
         return [_update_plan(view, plan, individual_positions=[
             changed.get(item['id'], item) for item in plan.individual_positions
