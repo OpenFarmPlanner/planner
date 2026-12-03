@@ -96,7 +96,12 @@ export async function openAddIndividualPlants(page: Page, crop: string, input: '
   const menu = page.getByRole('menu', { name: 'Weitere Grafikwerkzeuge' });
   const menuItem = menu.getByRole('menuitem', { name: 'Pflanzen hinzufügen', exact: true });
   const activate = input === 'touch' ? 'tap' : 'click';
+  const dialog = page.getByRole('dialog', { name: 'Pflanzen hinzufügen', exact: true });
+  // Wait for the drawing to mount before inspecting its responsive controls.
+  await expect(toolbar).toBeVisible();
   await expect(async () => {
+    // A previous click can have opened the modal before its actionability timeout.
+    if (await dialog.isVisible()) return;
     if (await action.isVisible()) {
       await action[activate]({ timeout: 1000 });
       return;

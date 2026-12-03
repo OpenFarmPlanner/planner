@@ -13,6 +13,7 @@ DISMISSIBLE_HINTS = (
     'graphic-context-menu-mouse',
     'graphic-context-menu-touch',
     'graphic-optional-planning',
+    'graphic-plant-placement',
     'shortcut-discovery',
 )
 TABLE_EDIT = 'table-edit'

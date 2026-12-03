@@ -14,6 +14,7 @@ import type { PlantGenerationGeometry } from '../pages/graphicalPlantPlacement';
 import { getActiveFormattingLocale } from '../utils/numberLocalization';
 
 interface Props {
+  container?: () => HTMLElement;
   dimensions: RectSize;
   suggestedSpacing: Pick<RegularPlantInputs, 'plantSpacing' | 'rowSpacing'>;
   occupied: readonly StemCoordinates[];
@@ -80,7 +81,7 @@ function PositionPreview({
 
 /** Shared by graphical placement and the planting-plan creation flow. */
 export function IndividualPlantGenerationDialog({
-  dimensions, suggestedSpacing, occupied, existingCount, geometry, countLimit, initialCount = null, confirmLabel, onConfirm, onClose,
+  container, dimensions, suggestedSpacing, occupied, existingCount, geometry, countLimit, initialCount = null, confirmLabel, onConfirm, onClose,
 }: Props) {
   const { t } = useTranslation(['fields', 'common']);
   const tr = (key: string) => t(`fields:individualPlants.generation.${key}`);
@@ -109,12 +110,12 @@ export function IndividualPlantGenerationDialog({
   );
 
   return (
-    <Dialog open onClose={onClose} aria-labelledby={title} fullWidth maxWidth="sm">
+    <Dialog open container={container} onClose={onClose} aria-labelledby={title} fullWidth maxWidth="sm">
       <DialogTitle id={title}>{tr('title')}</DialogTitle>
       <DialogContent dividers>
         <Stack spacing={1.5}>
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
-            <TextField select size="small" fullWidth label={tr('quantity')} value={mode}
+            <TextField select slotProps={{ select: { MenuProps: { container } } }} size="small" fullWidth label={tr('quantity')} value={mode}
               onChange={event => setMode(event.target.value === 'max' ? 'max' : 'exact')}>
               <MenuItem value="exact">{tr('exact')}</MenuItem>
               <MenuItem value="max">{tr('max')}</MenuItem>
@@ -123,7 +124,7 @@ export function IndividualPlantGenerationDialog({
               label={tr('extraCount')} value={inputs.count} onValueChange={count => update({ count })}
               onInvalidValue={() => update({ count: null })} />}
           </Stack>
-          <TextField select fullWidth size="small" label={tr('orientation')} value={inputs.along}
+          <TextField select slotProps={{ select: { MenuProps: { container } } }} fullWidth size="small" label={tr('orientation')} value={inputs.along}
             onChange={event => update({ along: event.target.value === 'length' ? 'length' : 'width' })}>
             <MenuItem value="length">{tr('length')}</MenuItem>
             <MenuItem value="width">{tr('width')}</MenuItem>

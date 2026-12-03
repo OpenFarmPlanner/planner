@@ -118,6 +118,7 @@ test.describe('orchard generation on a phone', () => {
     const generate = panel(page).getByRole('button', { name: generationTitle });
     const retry = panel(page).getByRole('button', { name: 'Erneut versuchen' });
     await expect(panel(page).getByText('Kulturen konnten nicht geladen werden.')).toBeVisible();
+    await panel(page).locator('button[aria-controls][aria-expanded]').first().tap();
     await expect(generate).toBeDisabled();
     const [cropDetails] = await Promise.all([
       page.waitForResponse(response => response.request().method() === 'GET'

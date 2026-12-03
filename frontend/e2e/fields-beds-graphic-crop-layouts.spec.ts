@@ -393,6 +393,31 @@ test('places the exact existing area and numeric row plans from details and bed 
   expect(await getPlan(rowPlan.id)).toMatchObject({ id: rowPlan.id, layout: { kind: 'rows' }, plants_count: 300 });
   const plans = await apiRequest<{ results: Plan[] }>(page, 'GET', `/planting-plans/?bed=${bed.id}`);
   expect(plans.results.map(plan => plan.id).sort()).toEqual([areaPlan.id, rowPlan.id].sort());
+  // Both placed layouts reopen compact. Neither resizing the viewport nor opening
+  // the sheet commits its localized field draft.
+  for (const [plan, width] of [[areaPlan, 320], [rowPlan, 375]] as const) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(`/app/fields-beds?cropLayoutPlan=${plan.id}&locationId=${location.id}`);
+    const disclosure = editor.getByRole('button', { name: 'Platzierungsmöhre', exact: true });
+    await expect(disclosure).toHaveAttribute('aria-expanded', 'false');
+    const before = await getPlan(plan.id);
+    const length = editor.getByRole('textbox', { name: 'Länge (m)' });
+    await expect(length).toBeHidden();
+    await expect(editor.getByRole('status')).toContainText('Pflanzen');
+    await expect.poll(async () => {
+      const canvas = (await page.locator('.konvajs-content').boundingBox())!;
+      return canvas.height > 400 && canvas.y + canvas.height <= (await editor.boundingBox())!.y + 1;
+    }).toBe(true);
+    await disclosure.press('Enter');
+    await length.fill('0,8');
+    await disclosure.press('Enter');
+    await page.setViewportSize({ width: 800, height: 375 });
+    await expect(length).toBeHidden();
+    await disclosure.press('Enter');
+    await expect(length).toHaveValue('0,8');
+    await editor.getByRole('button', { name: 'Abbrechen' }).click();
+    expect((await getPlan(plan.id)).layout).toEqual(before.layout);
+  }
 });
 
 test('draws a generated row layout at its spacing in Planting details', async ({ page, request }) => {
@@ -1006,7 +1031,9 @@ test('reviews recorded work before correcting a layout from plan details', async
 
   await page.goto(`/app/planting-plans/${plan.id}`);
   await page.getByRole('link', { name: 'Pflanzmuster bearbeiten' }).click();
+  await toolbar.getByRole('button', { name: 'Korrekturmöhre', exact: true }).click();
   await width.fill('0,5');
+  await toolbar.getByRole('button', { name: 'Korrekturmöhre', exact: true }).click();
   await save.click();
   await expect(toolbar.getByRole('alert')).toContainText(/125 Pflanzen erfasst, neu geplant 80 Pflanzen/);
   await expect(dialog).toHaveCount(0);
@@ -1327,7 +1354,8 @@ test('temporarily shows planting details for a layout opened from the bed menu',
   await length.fill('2');
   await length.press('Enter');
   expect((await failedSave).status()).toBe(400);
-  await expect(toolbar.getByRole('alert')).toContainText('Die Anordnung konnte nicht gespeichert werden.');
+  // An unrecognized response uses the shared localized error and keeps the draft open.
+  await expect(toolbar.getByRole('alert')).toContainText('Ein unerwarteter Fehler ist aufgetreten.');
   await expectGraphicDisplayMode(page, 'Pflanzdetails');
   await expect(length).toHaveValue('2');
   await page.unroute(planPath);
@@ -1364,7 +1392,7 @@ test('hands a crop chosen in Add plants to the individual plant editor', async (
   await page.getByRole('option', { name: 'Reihenhof', exact: true }).click();
   await selectGraphicDisplay(page, 'Aufgaben');
   await page.keyboard.press('Escape');
-  // The chooser stays in fullscreen; continuing to individual positions brings back the side editor.
+  // The chooser and the individual editor both stay inside the fullscreen workspace.
   await activateCanvasTool(page, 'Vollbild öffnen');
   const collapse = await expandCompactCanvasTools(page);
   await expect(page.getByRole('button', { name: 'Vollbild schließen' })).toBeVisible();
@@ -1394,7 +1422,7 @@ test('hands a crop chosen in Add plants to the individual plant editor', async (
   await expect(dialog).toBeHidden();
   const panel = individualPlantsPanel(page);
   await expect(panel).toBeVisible();
-  expect(await page.evaluate(() => document.fullscreenElement)).toBeNull();
+  expect(await panel.evaluate(element => document.fullscreenElement?.contains(element))).toBe(true);
   await expectGraphicDisplayMode(page, 'Pflanzdetails');
   await expect(panel.getByRole('combobox', { name: 'Kultur (Sorte)' })).toContainText('Einzelkohl');
   await expect(panel.getByRole('combobox', { name: 'Anbauart' })).toContainText('Pflanzung mit gekauften Pflanzen');
@@ -1529,8 +1557,9 @@ test('draws dense individual plants of a plan as one count at low zoom and zooms
     const canopyKeys = new Set(orchard.individual_positions.map(stem => `individual-canopy-${stem.id}`));
     expect((await groups('individual-canopy-')).filter(node => canopyKeys.has(node.id))).toHaveLength(2);
     const orchardStemKeys = new Set(orchard.individual_positions.map(stem => `individual-stem-${stem.id}`));
-    expect((await groups('individual-stem-')).filter(node => orchardStemKeys.has(node.id) && node.urgency))
-      .toHaveLength(mode.includes('Aufgaben') ? 1 : 0);
+    await expect.poll(async () => (await groups('individual-stem-'))
+      .filter(node => orchardStemKeys.has(node.id) && node.urgency).length)
+      .toBe(mode.includes('Aufgaben') ? 1 : 0);
     const orchardTaskMarkers = await groups(`individual-task-count-${orchard.id}`);
     if (mode.includes('Aufgaben')) {
       expect(orchardTaskMarkers.map(marker => marker.text)).toEqual([expect.stringMatching(/^[!◷→…] [1-9]\d*$/)]);
