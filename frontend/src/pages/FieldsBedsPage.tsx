@@ -234,7 +234,7 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
   const graphicalLocations = useMemo(() => locations.filter(item => typeof item.id === 'number' && item.id > 0), [locations]);
   const selectedLocation = graphicalLocations.find(item => item.id === locationSelection.id) ?? graphicalLocations[0];
   // Retain the actual selected ID when new/renamed/removed locations change order.
-  if (hasAreaDataLoaded && !areaDataError && locationSelection.locations !== locations) {
+  if (hierarchyData.hasCurrentSeasonData && locationSelection.locations !== locations) {
     setLocationSelection({ locations, id: selectedLocation?.id ?? null });
     if (locationSelection.id !== selectedLocation?.id) setIsEditingGraphic(false);
   }
