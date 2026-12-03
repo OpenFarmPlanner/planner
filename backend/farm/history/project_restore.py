@@ -4,7 +4,7 @@ import json
 from collections.abc import Iterable
 from contextlib import closing
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 from uuid import uuid4
 
@@ -553,6 +553,7 @@ def _check_planning_removal_assignments(project, target, current):
     removed = {(row.kind, row.owner_id): row.effective_from.isoformat() for row in markers}
     if not removed:
         return
+    today = date.today().isoformat()
     for model, label, date_key, assignments in (
         (PlantingPlan, 'planting_plan', 'planting_date',
          (('bed', 'bed_id'), ('field', 'parcel_id'), ('location', 'site_id'))),
@@ -561,15 +562,20 @@ def _check_planning_removal_assignments(project, target, current):
         for pk, row in target[model].items():
             before = current[label].get(str(pk), {})
             season = target[Season].get(row.get('season_id'), {})
-            day = row.get(date_key) or season.get('start_date')
+            day = row.get(date_key) or season.get('start_date') or today
             previous_season = current['season'].get(str(before.get('season_id')), {})
-            previous_day = before.get(date_key) or previous_season.get('start_date')
+            previous_day = before.get(date_key) or previous_season.get('start_date') or today
             rescheduled = day != previous_day or before.get('season_id') != row.get('season_id')
+            reopened = (
+                model is Task
+                and row.get('status') == 'pending'
+                and before.get('status') != 'pending'
+            )
             for kind, key in assignments:
                 boundary = removed.get((kind, row.get(key)))
-                if boundary is None or (day and str(day) < boundary):
+                if boundary is None or str(day) < boundary:
                     continue
-                if before.get(key) != row.get(key) or rescheduled:
+                if before.get(key) != row.get(key) or rescheduled or reopened:
                     raise ProjectRestoreGeometryConflict('assignment to a removed growing area')
 
 

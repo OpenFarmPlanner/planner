@@ -966,3 +966,79 @@ class RemovalResolutionTest(AreaRemovalTestCase):
                 target[group][str(row.pk)][attr] = self.start.isoformat()
                 with self.assertRaises(ProjectRestoreGeometryConflict):
                     _validated_target(self.project, target, current)
+
+    def test_resetting_generated_task_override_checks_the_calculated_date(self):
+        previous_day = self.start - timedelta(days=1)
+        self.pending.origin = 'automatic'
+        self.pending.source_key = 'plan:checked-event'
+        self.pending.calculated_due_date = self.start
+        self.pending.due_date = previous_day
+        self.pending.due_date_overridden = True
+        self.pending.save()
+        self.assertEqual(self.confirm(self.retained()).status_code, 200)
+        url = f'/openfarmplanner/api/tasks/{self.pending.pk}/'
+        headers = {'HTTP_X_SEASON_ID': str(self.next_season.pk)}
+        reset = self.client.patch(url, {'due_date_overridden': False}, format='json', **headers)
+        self.assertEqual(reset.status_code, 400, reset.data)
+        self.assertIn('field', reset.data)
+        self.pending.refresh_from_db()
+        self.assertEqual(
+            (self.pending.field_id, self.pending.due_date), (self.field.pk, previous_day)
+        )
+        self.assertTrue(self.pending.due_date_overridden)
+        # Releasing the field makes the same date change valid.
+        accepted = self.client.patch(
+            url, {'due_date_overridden': False, 'field': None}, format='json', **headers,
+        )
+        self.assertEqual(accepted.status_code, 200, accepted.data)
+        self.pending.refresh_from_db()
+        self.assertEqual((self.pending.field_id, self.pending.due_date), (None, self.start))
+        self.assertFalse(self.pending.due_date_overridden)
+
+    def test_assignment_uses_final_season_or_today_for_an_undated_legacy_plan(self):
+        current = Season.objects.create(
+            project=self.project, start_date=date.today().replace(month=1, day=1),
+            end_date=date.today().replace(month=12, day=31),
+        )
+        draft = PlantingPlan.objects.create(project=self.project, crop=self.crop_)
+        url = f'/openfarmplanner/api/planting-plans/{draft.pk}/'
+        receipt = self.confirm(self.preview('bed', [self.bed.pk], current, resolution='keep'))
+        self.assertEqual(receipt.status_code, 200, receipt.data)
+        blocked = self.client.patch(url, {'bed': self.bed.pk}, format='json')
+        self.assertEqual(blocked.status_code, 400, blocked.data)
+        self.assertIn('bed', blocked.data)
+        blocked = self.client.post('/openfarmplanner/api/planting-plans/', {
+            'crop': self.crop_.pk, 'bed': self.bed.pk,
+        }, format='json', HTTP_X_SEASON_ID=str(current.pk))
+        self.assertEqual(blocked.status_code, 400, blocked.data)
+        draft.refresh_from_db()
+        self.assertIsNone(draft.bed_id)
+
+    def test_completed_work_keeps_its_original_parcel_on_an_unrelated_edit(self):
+        old = Field.objects.create(
+            project=self.project, location=self.location, name='Former parcel'
+        )
+        self.done.field = old
+        self.done.save(update_fields=['field'])
+        proposal = self.preview('field', [old.pk], resolution='keep')
+        self.assertEqual(self.confirm(proposal).status_code, 200)
+        headers = {'HTTP_X_SEASON_ID': str(self.next_season.pk)}
+        updated = self.client.patch(f'/openfarmplanner/api/tasks/{self.done.pk}/', {
+            'field': old.pk, 'planting_plan': self.recorded.pk, 'description': 'Field observation',
+        }, format='json', **headers)
+        self.assertEqual(updated.status_code, 200, updated.data)
+        self.assertEqual(updated.data['field'], old.pk)
+        reopened = self.client.patch(
+            f'/openfarmplanner/api/tasks/{self.done.pk}/', {'status': 'pending'}, **headers,
+        )
+        self.assertEqual(reopened.status_code, 400, reopened.data)
+        self.done.refresh_from_db()
+        self.assertEqual((self.done.status, self.done.field_id), ('completed', old.pk))
+        for field_id, included in ((old.pk, True), (self.field.pk, False)):
+            response = self.client.get(
+                '/openfarmplanner/api/tasks/', {'field': field_id}, **headers
+            )
+            self.assertEqual(response.status_code, 200, response.data)
+            self.assertEqual(
+                self.done.pk in {row['id'] for row in response.data['results']}, included
+            )

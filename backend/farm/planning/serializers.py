@@ -1151,10 +1151,12 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
             return
         day = attrs.get('planting_date', getattr(current, 'planting_date', None))
         if day is None:
-            season = self._resolve_target_season(attrs)
-            day = season.start_date if season is not None else None
-        if day is None:
-            return
+            season = (
+                attrs.get('season', current.season)
+                if current
+                else self._resolve_target_season(attrs)
+            )
+            day = season.start_date if season is not None else geometry_view_date(None)
         kind, value = area
         index = AvailabilityIndex(value.project, **{f'{kind}s': [value.pk]})
         if not index.available(kind, value.pk, day):
@@ -1557,8 +1559,8 @@ class TaskSerializer(serializers.ModelSerializer):
                         name: 'Generated task relations are managed by the plan.',
                     })
         self._validate_task_relations(attrs, project)
-        self._validate_task_field(attrs)
         self._validate_due_date_override(attrs)
+        self._validate_task_field(attrs)
         return attrs
 
     def _validate_task_relations(self, attrs: dict[str, Any], project: Any) -> None:
@@ -1612,27 +1614,28 @@ class TaskSerializer(serializers.ModelSerializer):
         return schedule is not None and recurring_plan_visible_in_season(plan, season, schedule)
 
     def _validate_task_field(self, attrs: dict[str, Any]) -> None:
-        if (
-            self.instance is not None
-            and not {'field', 'planting_plan', 'season', 'due_date'} & attrs.keys()
-        ):
+        current = self.instance
+        field = attrs.get('field', getattr(current, 'field', None))
+        if field is None:
             return
-        plan = attrs.get('planting_plan', getattr(self.instance, 'planting_plan', None))
-        field = attrs.get('field', getattr(self.instance, 'field', None))
-        if field and (self.instance is None or self.instance.field_id != field.pk
-                      or any(name in attrs and attrs[name] != getattr(self.instance, name)
-                             for name in ('season', 'due_date'))):
-            season = attrs.get('season', getattr(self.instance, 'season', None))
-            day = attrs.get(
-                'due_date', getattr(self.instance, 'due_date', None)
-            ) or geometry_view_date(season)
+        field_changed = current is None or current.field_id != field.pk
+        rescheduled = current and any(
+            key in attrs and attrs[key] != getattr(current, key) for key in ('season', 'due_date')
+        )
+        reopened = current and current.status != 'pending' and attrs.get('status') == 'pending'
+        if field_changed or rescheduled or reopened:
+            season = attrs.get('season', getattr(current, 'season', None))
+            day = attrs.get('due_date', getattr(current, 'due_date', None)) or geometry_view_date(
+                season
+            )
             if not AvailabilityIndex(field.project, fields=[field.pk]).available(
                 'field', field.pk, day
             ):
                 raise serializers.ValidationError(
                     {'field': 'This growing area is unavailable on the task date.'}
                 )
-        if plan is not None and field is not None:
+        plan = attrs.get('planting_plan', getattr(current, 'planting_plan', None))
+        if plan is not None and (field_changed or current.planting_plan_id != plan.pk):
             parcel = plan.growing_area_parcel
             if parcel is None or field.pk != parcel.pk:
                 raise serializers.ValidationError({'field': 'Must match the planting plan field.'})
