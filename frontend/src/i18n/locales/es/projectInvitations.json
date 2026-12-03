@@ -147,7 +147,7 @@
     "timestamp": "Fecha de exportación (UTC)",
     "schema": "Versión del esquema",
     "scope": "Alcance",
-    "contents": "Datos actuales de todas las temporadas, incluidos los registros archivados. Las listas y los contenidos multilingües usan JSON. Los encabezados incluyen claves de campo estables.",
+    "contents": "Datos actuales de todas las temporadas, incluidos los registros archivados. Las listas y los contenidos multilingües usan JSON. Este resumen asigna a cada columna su clave de campo estable y a cada valor de selección su código.",
     "exclusions": "Exclusiones",
     "excluded": "Las imágenes y los adjuntos se representan con metadatos. Se excluyen cuentas, asignaciones personales, invitaciones, credenciales, biblioteca, administración interna e historial. Las especies, entradas de biblioteca, familias y planes de origen son referencias externas. Las contribuciones a la biblioteca usan CC BY-SA 4.0. Las entradas públicas incluyen atribución.",
     "domain": {
@@ -231,7 +231,40 @@
       "is_modified_from_source": "Modificado localmente",
       "source_public_version": "Versión vinculada de la biblioteca",
       "origin_attribution": "Atribución de origen",
-      "linked_source_attribution": "Atribución de la fuente vinculada"
+      "linked_source_attribution": "Atribución de la fuente vinculada",
+      "legacy_cultivation_type": "Tipo de cultivo anterior",
+      "seed_rate_by_cultivation": "Necesidad de semillas por tipo de cultivo",
+      "group_id": "Grupo de rotación",
+      "harvest_id": "Cosecha"
+    },
+    "sheet": "Hoja",
+    "domainKey": "Clave del ámbito",
+    "column": "Columna",
+    "heading": "Encabezado",
+    "fieldKey": "Clave del campo",
+    "code": "Código",
+    "label": "Valor mostrado",
+    "values": {
+      "origin_type": {
+        "manual": "Creado manualmente",
+        "imported": "Importado"
+      },
+      "geometry_state": {
+        "active": "Activa",
+        "retired": "Retirada"
+      },
+      "measurement_basis": {
+        "dimensions": "Longitud y anchura",
+        "declared_area": "Superficie indicada",
+        "unknown": "Desconocida"
+      },
+      "geometry_origin": {
+        "legacy_observation": "Datos existentes adoptados",
+        "new_area": "Nueva superficie",
+        "physical_change": "Cambio físico",
+        "retirement": "Superficie retirada",
+        "planning_removal": "Retirada de la planificación"
+      }
     }
   }
 }

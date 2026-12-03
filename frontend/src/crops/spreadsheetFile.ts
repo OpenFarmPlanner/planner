@@ -227,6 +227,11 @@ function parseOdsCell(cell: Element): SpreadsheetCell {
     const raw = getAttr(cell, 'boolean-value', 'urn:oasis:names:tc:opendocument:xmlns:office:1.0') ?? cell.getAttribute('office:boolean-value');
     return raw === 'true';
   }
+  if (valueType === 'date') {
+    // The paragraph is the localized display (20.05.2023); the value is ISO.
+    const raw = getAttr(cell, 'date-value', 'urn:oasis:names:tc:opendocument:xmlns:office:1.0') ?? cell.getAttribute('office:date-value');
+    if (raw) return raw.replace(/T00:00:00(?:\.0+)?$/, '');
+  }
   const paragraphs = getElements(cell, 'p');
   let remainingSpaces = 32_767;
   for (const space of getElements(cell, 's')) {
