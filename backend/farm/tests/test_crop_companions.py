@@ -97,7 +97,9 @@ class CropCompanionApiTests(CropCompanionTestCase):
     def test_both_crop_export_sources_are_project_scoped_and_require_membership(self):
         other = Project.objects.create(name='Other', slug='other-export')
         foreign = Crop.objects.create(name='Private crop', project=other)
-        CropCompanion.objects.create(project=other, crop=foreign, companion_text='Private companion', kind='good')
+        CropCompanion.objects.create(
+            project=other, crop=foreign, companion_text='Private companion', kind='good',
+        )
         local = self.relate(self.tomato, self.potato)
         crops_url = '/openfarmplanner/api/crops/?page_size=1000'
 
@@ -107,7 +109,8 @@ class CropCompanionApiTests(CropCompanionTestCase):
         self.assertEqual([row['id'] for row in self.client.get(COMPANIONS_URL).data], [local.id])
         for url in (crops_url, COMPANIONS_URL):
             with self.subTest(url=url):
-                self.assertEqual(self.client.get(url, HTTP_X_PROJECT_ID=str(other.pk)).status_code, 403)
+                response = self.client.get(url, HTTP_X_PROJECT_ID=str(other.pk))
+                self.assertEqual(response.status_code, 403)
 
     def test_a_crop_of_another_project_is_rejected(self):
         other_project = Project.objects.create(name='Other', slug='other')
