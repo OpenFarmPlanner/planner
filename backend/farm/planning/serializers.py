@@ -1227,7 +1227,8 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
 
         # Convert based on unit
         if area_input_unit == 'M2':
-            if area_input_value != getattr(self.instance, 'area_usage_sqm', None):
+            if ('quantity' not in attrs
+                    and area_input_value != getattr(self.instance, 'area_usage_sqm', None)):
                 attrs['quantity'] = None
             attrs['area_usage_sqm'] = area_input_value
         elif area_input_unit == 'PLANTS':
