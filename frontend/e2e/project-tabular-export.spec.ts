@@ -6,6 +6,8 @@ import { apiRequest, loginWithDeterministicProject } from './utils';
 test('downloads project workbooks and a multi-file CSV archive from project settings', async ({ page, request }, testInfo) => {
   await loginWithDeterministicProject(page, request, 'project-tabular-export', { loginAsAdmin: true });
   await apiRequest(page, 'POST', '/crops/', { name: 'Échalote 豆', growth_duration_days: 45, notes: '=example' });
+  const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', { start_date: '2023-01-01', end_date: '2023-12-31' });
+  await apiRequest(page, 'POST', '/tasks/', { title: 'Vlies abnehmen', season: season.id, due_date: '2023-05-20', status: 'cancelled' });
   await page.goto('/app/project-settings#project-export');
   const section = page.locator('#project-export');
   await section.scrollIntoViewIfNeeded();
@@ -22,12 +24,27 @@ test('downloads project workbooks and a multi-file CSV archive from project sett
     const path = testInfo.outputPath('project.' + ext);
     await download.saveAs(path);
     const files = unzipSync(await readFile(path));
-    if (ext === 'ods') expect(strFromU8(files['content.xml'])).toContain('Échalote 豆');
+    if (ext === 'ods') {
+      const content = strFromU8(files['content.xml']);
+      expect(content).toContain('Échalote 豆');
+      // Season dates are date cells shown date-only in German (no 00:00:00).
+      expect(content).toContain('table:style-name="ced" office:value-type="date" office:date-value="2023-05-20"><text:p>20.05.2023</text:p>');
+      expect(content).toContain('<text:p>Abgebrochen</text:p>');
+    }
     if (ext === 'xlsx') expect(strFromU8(files['xl/workbook.xml'])).toContain('Exportübersicht');
     if (ext === 'zip') {
       expect(Object.keys(files)).toHaveLength(26);
       expect(strFromU8(files['Kultur.csv'])).toContain("'=example");
-      expect(strFromU8(files['Exportübersicht.csv'])).toContain('project_id');
+      const [header, crop] = strFromU8(files['Kultur.csv']).split('\r\n');
+      expect(header).not.toContain('[');
+      expect(header).toContain('Projekt · ID,Projekt · Name');
+      expect(crop).toContain('Échalote 豆');
+      const manifest = strFromU8(files['Exportübersicht.csv']);
+      expect(manifest).toMatch(/\r\nKultur,crop,\d+,Projekt · ID,project_id\r\n/);
+      expect(manifest).toContain('\r\ntask,status,cancelled,Abgebrochen\r\n');
+      const [taskHeader, ...tasks] = strFromU8(files['Aufgabe.csv']).split('\r\n');
+      expect(taskHeader).toContain('Status');
+      expect(tasks.find(row => row.includes('Vlies abnehmen'))).toContain(',2023-05-20,Abgebrochen,');
     }
   }
   await page.reload();
