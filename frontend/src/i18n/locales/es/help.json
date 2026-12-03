@@ -274,7 +274,9 @@
             "Haz clic en un bancal o una parcela para mostrar sus detalles.",
             "Usa Editar superficies para mover bancales y parcelas.",
             "Arrastra un espacio vacío para desplazar la vista.",
-            "Amplía con la rueda del ratón o pellizcando."
+            "Amplía con la rueda del ratón o pellizcando.",
+            "Usa Mayús-clic o Ctrl/⌘-clic para añadir o quitar objetos. En una pantalla táctil, mantén pulsado un objeto, elige «Seleccionar varios» y toca otros objetos.",
+            "Usa el rectángulo de selección o arrastra desde un espacio vacío con Mayús. Arrastra un objeto seleccionado para mover el grupo."
           ]
         },
         {

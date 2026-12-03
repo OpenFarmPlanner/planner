@@ -56,7 +56,7 @@ function eventPoint(event: MouseEvent | TouchEvent): Point | undefined {
  * that is currently previewed, so the first additive click can include it; returns whether
  * the click was handled as a toggle.
  */
-export type GraphicalObjectToggle = (key: string, additive: boolean, previewed: string | null) => boolean;
+export type GraphicalObjectToggle = (key: string, additive: boolean, previewed: string | null, touch: boolean) => boolean;
 
 export function useGraphicalObjectInteraction(
   enabled: boolean, scope: number | null, mode: GraphicalDisplayMode, menuOnly = false,
@@ -144,7 +144,7 @@ export function useGraphicalObjectInteraction(
       if (key) click?.(key, additive, touch);
       return;
     }
-    if (key && toggle?.(key, additive, selection?.scope === scope ? selection.key : null)) {
+    if (key && toggle?.(key, additive, selection?.scope === scope ? selection.key : null, touch)) {
       cancelTap();
       setSelection(null);
       return;

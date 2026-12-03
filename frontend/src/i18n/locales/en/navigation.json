@@ -395,9 +395,10 @@
         "showGraphical": "Show graphical view",
         "toggleGraphicalEdit": "Toggle area editing",
         "selectAllOfKind": "Select all growing areas of the same kind in the graphic (Shift- or Ctrl-click adds to the selection)",
-        "moveSelection": "Move the selected beds or plots in Edit areas (with Shift by 1 m)",
-        "selectionBox": "In Edit areas, hold Shift and drag a box from empty space to select beds or plots",
-        "duplicateSelection": "Duplicate the selected growing areas in the graphic"
+        "moveSelection": "Move the selection together (1 m with Shift)",
+        "selectionBox": "Drag a selection rectangle from empty space",
+        "duplicateSelection": "Duplicate the selected growing areas in the graphic",
+        "multipleSelection": "Shift-click or Ctrl/⌘-click to add or remove objects. On touchscreens, long-press an object, choose “Select multiple”, then tap other objects."
       },
       "plans": {
         "title": "Planting plans",

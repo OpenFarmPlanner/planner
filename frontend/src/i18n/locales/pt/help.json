@@ -274,7 +274,9 @@
             "Clique num canteiro ou parcela para mostrar os detalhes.",
             "Usa Editar áreas para mover canteiros e parcelas.",
             "Arraste uma zona vazia para deslocar a vista.",
-            "Amplie com a roda do rato ou um gesto de pinça."
+            "Amplie com a roda do rato ou um gesto de pinça.",
+            "Use Shift-clique ou Ctrl/⌘-clique para adicionar ou remover objetos. Num ecrã tátil, prima um objeto sem soltar, escolha «Selecionar vários» e toque nos outros objetos.",
+            "Use o retângulo de seleção ou arraste a partir de um espaço vazio com Shift. Arraste um objeto selecionado para mover o grupo."
           ]
         },
         {

@@ -415,7 +415,7 @@ selection, adds to it with Shift or Ctrl/⌘, leaves a move gesture in progress 
 writes nothing (`pickBoxedAreas`).
 Outside Edit areas, Shift+drag from empty canvas space (also the free area
 inside the location boundary) draws the same box for the existing
-multi-selections: it picks the plants whose stem point lies inside it, else the
+multi-selections. The rectangle tool also works with a single finger. It picks fully contained placed layouts in one bed, then plants whose stem point lies inside it, else the
 fully contained parcels, else beds, and adds to a selection of the same kind.
 Ctrl/⌘+D, with the focus on the canvas, duplicates the move selection, else the
 multi-selection, else the selected area, with the existing operations: one bed
@@ -424,10 +424,10 @@ parcel in one undoable `beds/bulk-create` batch that copies dimensions and
 site conditions and selects the copies. Several parcels, beds of several
 parcels and beds without both dimensions are refused with a notice; a moved
 draft and a held key duplicate nothing.
-On touch, "Move several" in the size toolbar of a bed or parcel starts the move
-selection with that area; while a move selection exists, a tap adds or removes
-an area of the same kind and parent, dragging one moves all, and the move
-toolbar's Cancel ends it.
+On touch, long-press an object and choose “Select multiple”. The initiating object
+is selected immediately. Tap other compatible objects to toggle them, drag
+a selected member to translate the group, or clear the selection in its controls.
+The same action is available from the keyboard context menu.
 In Edit positions, Shift or Ctrl/⌘+click adds stems to the selection. Dragging or
 using the arrow keys applies one metric delta to all selected stems (10 cm per
 key repeat, 1 m with Shift). Pointer release or release of the final held arrow
@@ -443,8 +443,7 @@ confirmation. Undo and redo recheck the plan and the destination footprint
 before saving either inverse.
 
 Outside Edit areas, Shift or Ctrl/⌘+click selects placed crop layouts from the
-same bed. On touch, Move several in a layout's menu starts this selection and
-a tap adds or removes another layout. Dragging one outline or holding the arrow
+same bed. The rectangle tool can also select their footprints. Dragging one outline or holding the arrow
 keys previews the same translation for the whole group. Releasing the pointer or
 the last held arrow commits one checked move. Escape cancels before release.
 The move keeps each plan's allocation and uses the same Graphic history controls

@@ -274,7 +274,9 @@
             "Klicke auf ein Beet oder eine Parzelle, um Details anzuzeigen.",
             "Aktiviere „Flächen bearbeiten“, um Beete und Parzellen zu verschieben.",
             "Ziehe auf eine freie Fläche, um die Ansicht zu verschieben.",
-            "Zoome mit Mausrad oder Pinch-Geste."
+            "Zoome mit Mausrad oder Pinch-Geste.",
+            "Mit Umschalt-, Strg- oder ⌘-Klick Objekte zur Auswahl hinzufügen oder abwählen. Auf Touchscreens ein Objekt lange drücken, „Mehrere auswählen“ wählen und weitere Objekte antippen.",
+            "Mit dem Auswahlrechteck oder per Umschalt-Ziehen auf freier Fläche auswählen. Ein markiertes Objekt ziehen, um die Gruppe zu verschieben."
           ]
         },
         {

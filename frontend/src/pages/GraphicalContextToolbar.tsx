@@ -57,12 +57,13 @@ export const GraphicalContextToolbar = forwardRef<HTMLElement, {
  * Undo and redo of an unsaved draft in a contextual toolbar (#1780), the same steps as
  * Ctrl/⌘+Z and Ctrl/⌘+Y. Phones keep the actions in one row: Undo only, Redo stays on the keyboard.
  */
-export function DraftHistoryButtons({ canUndo, canRedo, disabled = false, onUndo, onRedo }: {
+export function DraftHistoryButtons({ canUndo, canRedo, disabled = false, onUndo, onRedo, compactRedo = false }: {
   canUndo: boolean;
   canRedo: boolean;
   disabled?: boolean;
   onUndo: () => void;
   onRedo: () => void;
+  compactRedo?: boolean;
 }) {
   const { t } = useTranslation('common');
   return <>
@@ -72,7 +73,7 @@ export function DraftHistoryButtons({ canUndo, canRedo, disabled = false, onUndo
         <UndoIcon fontSize="small" /></IconButton></span>
     </AppTooltip>
     <AppTooltip title={t('actions.redo')}>
-      <Box component="span" sx={{ display: { xs: 'none', sm: 'inline-flex' } }}>
+      <Box component="span" sx={{ display: { xs: compactRedo && canRedo ? 'inline-flex' : 'none', sm: 'inline-flex' } }}>
         <IconButton aria-label={t('actions.redo')} aria-keyshortcuts="Control+Y Meta+Shift+Z"
           disabled={!canRedo || disabled} onClick={onRedo} sx={{ width: 44, height: 44 }}>
           <RedoIcon fontSize="small" /></IconButton>

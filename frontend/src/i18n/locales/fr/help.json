@@ -274,7 +274,9 @@
             "Cliquez sur une planche ou une parcelle pour afficher ses détails.",
             "Utilisez Modifier les surfaces pour déplacer les planches et les parcelles.",
             "Faites glisser une zone vide pour déplacer la vue.",
-            "Zoomez avec la molette de la souris ou en pinçant."
+            "Zoomez avec la molette de la souris ou en pinçant.",
+            "Maj-clic ou Ctrl/⌘-clic ajoute ou retire un objet. Sur écran tactile, appuyez longuement sur un objet, choisissez « Sélection multiple », puis touchez les autres objets.",
+            "Utilisez le rectangle de sélection ou maintenez Maj et faites glisser depuis un espace vide. Faites glisser un objet sélectionné pour déplacer le groupe."
           ]
         },
         {

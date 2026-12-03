@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Button, Paper, Stack, Typography } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined';
@@ -11,8 +12,9 @@ export type GraphicalSelectionTexts = 'individualPlants.selection' | 'graphical.
  * Compact on-canvas controls for a multi-selection of individual plants (#1727)
  * or of growing areas of one kind (#1637).
  */
-export function GraphicalSelectionBar({ count, onRemove, onClear, texts, testId }: {
+export function GraphicalSelectionBar({ count, onRemove, onClear, texts, testId, history }: {
   count: number;
+  history?: ReactNode;
   /** Absent for read-only access. */
   onRemove?: () => void;
   onClear: () => void;
@@ -34,6 +36,7 @@ export function GraphicalSelectionBar({ count, onRemove, onClear, texts, testId 
         <Typography role="status" variant="body2" sx={{ fontWeight: 600 }}>
           {count ? t(`${texts}.count`, { count, formatted }) : t(`${texts}.hint`)}
         </Typography>
+        {history}
         {onRemove && (
           <Button size="small" color="error" startIcon={<DeleteOutlineIcon fontSize="small" />} disabled={!count}
             aria-keyshortcuts="Delete" onClick={onRemove} sx={{ minHeight: 44 }}>
