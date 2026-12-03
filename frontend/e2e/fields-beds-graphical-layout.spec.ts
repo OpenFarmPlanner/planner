@@ -168,7 +168,7 @@ test('fits unsaved plots together and shows readable beds in the schematic view'
   expect(restored.x).toBe(original.x);
   expect(restored.y).toBe(original.y);
   await card.getByRole('button', { name: 'Ansicht um 90° nach rechts drehen', exact: true }).hover();
-  await expect(page.getByRole('tooltip')).toHaveText('Ansicht um 90° nach rechts drehen');
+  await expect(page.getByRole('tooltip')).toHaveText('Ansicht um 90° nach rechts drehen (R)');
   await card.getByRole('button', { name: 'Ansicht um 90° nach links drehen', exact: true }).click();
   await card.getByRole('button', { name: 'Ansicht um 90° nach rechts drehen', exact: true }).click();
   const bed = (await canvasRects(page, `bed-rect-${bedIds[0]}`))[0];
@@ -199,7 +199,7 @@ test('fits unsaved plots together and shows readable beds in the schematic view'
   await page.setViewportSize({ width: 375, height: 800 });
   await page.reload();
   await page.getByRole('button', { name: 'Autres outils du plan', exact: true }).click();
-  const rotateRight = page.getByRole('menuitem', { name: 'Tourner la vue de 90° vers la droite', exact: true });
+  const rotateRight = page.getByRole('button', { name: 'Tourner la vue de 90° vers la droite', exact: true });
   await rotateRight.hover();
   await page.screenshot({ path: testInfo.outputPath('graphical-mobile-fr.png'), animations: 'disabled' });
   await rotateRight.click();
@@ -1927,7 +1927,8 @@ test('uses one metric zoom range for fitting a large site and working on a small
   await toggleGraphicEdit(page);
   await page.getByRole('button', { name: 'Beet · Kleines Messbeet' }).press('Shift+F10');
   await expect(page.getByRole('menuitem')).toHaveText([
-    'Auf Auswahl zoomen1', 'Position bearbeiten', 'Abmessungen bearbeiten', 'Falsche Maße berichtigen',
+    'Beetdetails', 'Auf Auswahl zoomen1', 'Position bearbeiten', 'Abmessungen bearbeiten',
+    'Falsche Maße berichtigen', 'Beet duplizieren', 'Entfernen',
   ]);
   await zoomTo.press('Enter');
   await expect(page.getByRole('button', { name: 'Flächen bearbeiten', exact: true })).toHaveAttribute('aria-pressed', 'true');
@@ -2138,10 +2139,12 @@ test('shows the location selector only while there is a choice of locations', as
   await page.getByRole('button', { name: 'Liste', exact: true }).click();
   const addedRow = page.locator(`[role="row"][data-id="location-${addedId}"]`);
   await addedRow.click({ button: 'right' });
-  const deleted = page.waitForResponse(response => response.url().endsWith(`/locations/${addedId}/`)
-    && response.request().method() === 'DELETE');
+  const deleted = page.waitForResponse(response => response.url().endsWith('/growing-area-removal/confirm/')
+    && response.request().method() === 'POST');
   await page.getByRole('menuitem', { name: 'Entfernen', exact: true }).click();
-  expect((await deleted).ok()).toBe(true);
+  const receipt = await deleted;
+  expect(receipt.ok()).toBe(true);
+  expect(await receipt.json()).toMatchObject({ targets: [{ id: addedId, outcome: 'delete' }] });
   await expect(addedRow).toHaveCount(0);
   await page.getByRole('button', { name: 'Grafik', exact: true }).click();
   await expect(page.getByRole('region', { name: `Standort: ${location.name}`, exact: true })).toBeVisible();

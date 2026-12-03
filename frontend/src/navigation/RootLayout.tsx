@@ -529,7 +529,10 @@ function RootLayout() {
     () => genericTopbarContextActions.filter((action) => !topbarModeControls.some((modeAction) => modeAction.id === action.id)),
     [genericTopbarContextActions, topbarModeControls],
   );
-  const showCropImportExportButton = isCropsPage;
+  // The navigation shell can render before the lazy Crops page registers its actions.
+  const showCropImportExportButton = cropImportExportActions.some(
+    (action) => action.id === 'crops-import' || action.id === 'crops-export',
+  );
   const mobileTopbarViewActions = useMemo(
     () => topbarModeControls.filter((action) => !action.hidden),
     [topbarModeControls],
@@ -1150,7 +1153,7 @@ function RootLayout() {
             <Box ref={pageActionsRef} sx={{ display: 'flex', alignItems: 'center', gap: TOPBAR_ACTION_GROUP_GAP, minWidth: isFieldsBedsPage ? 'max-content' : 0, flex: 1, justifyContent: 'flex-end', pr: 0.5 }}>
           {isCropsPage ? (
             <>
-              {showCropImportExportButton || isMobile ? (
+              {showCropImportExportButton ? (
                 <Button
                   size="small"
                   variant="outlined"
@@ -1805,7 +1808,7 @@ function RootLayout() {
             <Box sx={{ display: 'flex', alignItems: 'center', gap: TOPBAR_ACTION_GROUP_GAP, minHeight: COMPACT_TOPBAR_TOGGLE_SIZE, flexWrap: 'wrap', whiteSpace: 'normal', width: '100%' }}>
               {isCropsPage ? (
                 <>
-                  {showCropImportExportButton || isMobile ? (
+                  {showCropImportExportButton ? (
                     <AppTooltip title={t('cropActions.openImportExport')} enterTouchDelay={0}>
                       <IconButton
                         aria-label={t('cropActions.openImportExport')}
@@ -2150,6 +2153,7 @@ function RootLayout() {
 
       <AlertSnackbar
         open={snackbar.open}
+        ignoreClickAway={Boolean(snackbar.onAction)}
         autoHideDuration={snackbar.autoHideDuration}
         onClose={() => setSnackbar((prev) => ({ ...prev, open: false }))}
         message={snackbar.message}
