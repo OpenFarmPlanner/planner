@@ -104,8 +104,9 @@ for step-by-step procedures of recurring tasks, see the skills in
 - **[Exporting a table](./table-export-actions.md)** — supported pages, filters, columns and how to add another table.
 - **[Crop spreadsheet and JSON import](./crop-spreadsheet-import.md)** — bounded
   preview/apply batches, cross-batch identity and neighbours, source rows,
-  truthful partial results after an interrupted import, and the multi-table
-  supplier-offer format with its merge rules.
+  truthful partial results after an interrupted import, the multi-table
+  supplier-offer format with its merge rules, and the navigable ODS/XLSX
+  workbook (links, dropdowns, grouped keys, editing help).
 - **[Crop Library State Matrix](./crop-library-state-matrix.md)** — every
   state a private crop and its public library link can be in, what each
   action must do there, and the fixtures/tests that pin it.
