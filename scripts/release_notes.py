@@ -142,7 +142,7 @@ def check_text_content(value: str, where: str) -> list[str]:
 def check_link(value: object, where: str) -> list[str]:
     if value is None:
         return []
-    if not isinstance(value, str) or not LINK_PATTERN.fullmatch(value) or '/./' in value or '..' in value:
+    if not isinstance(value, str) or not LINK_PATTERN.fullmatch(value):
         return [f'{where} must be an application path such as "/app/crops" (no scheme, host or "..")']
     return []
 

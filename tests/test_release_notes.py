@@ -133,7 +133,7 @@ class FragmentValidationTests(unittest.TestCase):
     def test_links_must_stay_inside_the_application(self) -> None:
         base = fixture('bed-rotation-hint')
         for link in ['https://evil.example/app', '//evil.example/app', 'javascript:alert(1)', '/app/../admin',
-                     '/admin', 'app/crops', '/app/crops?x=<y>', '/app/cr ops']:
+                     '/admin', 'app/crops', '/app/crops?x=<y>', '/app/cr ops', '/app/./x', '/app/.hidden']:
             with self.subTest(link=link):
                 self.assert_problem(base.replace('"/app/fields-beds"', json.dumps(link)),
                                     'must be an application path')
