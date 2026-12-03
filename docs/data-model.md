@@ -394,7 +394,10 @@ erDiagram
   Individual plans leave exclusive area unset. A confirmed
   bed placement makes exact free area unknown while measured allocations still
   count. Estimated canopy diameter is an optional value in metres. A project
-  crop may supply an initial estimate that growers can override or clear.
+  crop's **Plant spacing** section holds the optional estimate for any life
+  cycle. A new individual plan takes the variety's own estimate or falls back
+  to its general crop's estimate. Growers can override or clear the plan's
+  value, and later crop edits leave existing plans unchanged.
   Geometry edits use the plan's `updated_at` to reject a stale replacement.
   An area plan may instead record explicit rows (#961): `row_count`, the
   common `row_length_m` and optional plan-local `row_spacing_m` and

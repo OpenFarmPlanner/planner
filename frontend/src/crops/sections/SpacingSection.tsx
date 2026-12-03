@@ -1,11 +1,9 @@
-/**
- * SpacingSection: planting distances and sowing depth.
- * @remarks Presentational, no internal state
- */
 import { Box, Typography, TextField } from '@mui/material';
 import type { Crop } from '../../api/types';
 import type { TFunction } from 'i18next';
-import { formGridFieldSx, formGridSx } from './styles.tsx';
+import { formGridDoubleColumnSx, formGridFieldSx, formGridSx } from './styles.tsx';
+import { LocalizedDecimalField } from '../../components/inputs/LocalizedDecimalField';
+import { formatLocalizedNumberForInput, getActiveFormattingLocale } from '../../utils/numberLocalization';
 import { RangeField } from '../../components/inputs/RangeField';
 import { mergeVarietyFieldSx, type GetVarietyFieldHighlightSx } from '../varietyValueAccent';
 import type { GetLibraryFieldPinProps } from '../libraryFieldPinProps';
@@ -15,11 +13,15 @@ interface SpacingSectionProps {
   errors: Record<string, string>;
   onChange: <K extends keyof Crop>(name: K, value: Crop[K]) => void;
   t: TFunction;
+  showEstimatedCanopy: boolean;
+  inheritedCanopy?: Crop['estimated_canopy_diameter_m'];
   getFieldHighlightSx?: GetVarietyFieldHighlightSx;
   getFieldPinProps?: GetLibraryFieldPinProps;
 }
 
-export function SpacingSection({ formData, errors, onChange, t, getFieldHighlightSx, getFieldPinProps }: SpacingSectionProps) {
+export function SpacingSection({
+  formData, errors, onChange, t, getFieldHighlightSx, getFieldPinProps, showEstimatedCanopy, inheritedCanopy,
+}: SpacingSectionProps) {
   const distanceWithinRowPin = getFieldPinProps?.('distance_within_row_cm');
   const rowSpacingPin = getFieldPinProps?.('row_spacing_cm');
   const sowingDepthPin = getFieldPinProps?.('sowing_depth_cm');
@@ -28,7 +30,7 @@ export function SpacingSection({ formData, errors, onChange, t, getFieldHighligh
   return (
     <>
       <Typography variant="h6" sx={{ mt: 1 }}>{t('form.sectionPlanting')}</Typography>
-      <Box sx={formGridSx}>
+      <Box sx={formGridSx} role="group" aria-label={t('form.sectionPlanting')}>
         <TextField
           sx={mergeVarietyFieldSx(formGridFieldSx, getFieldHighlightSx?.('distance_within_row_cm'), distanceWithinRowPin?.fieldSx)}
           type="number"
@@ -85,6 +87,20 @@ export function SpacingSection({ formData, errors, onChange, t, getFieldHighligh
           error={errors.sowing_depth_cm || errors.sowing_depth_max_cm}
           invalidRangeText={t('form.sowingDepthRangeError')}
         />
+        {showEstimatedCanopy && (
+          <LocalizedDecimalField
+            sx={formGridDoubleColumnSx}
+            label={t('fields:individualPlants.canopy')}
+            value={formData.estimated_canopy_diameter_m}
+            placeholder={inheritedCanopy == null ? undefined
+              : formatLocalizedNumberForInput(Number(inheritedCanopy), getActiveFormattingLocale())}
+            slotProps={{ inputLabel: { shrink: true } }}
+            onValueChange={value => onChange('estimated_canopy_diameter_m',
+              value === null ? null : Number(value.toFixed(2)))}
+            error={Boolean(errors.estimated_canopy_diameter_m)}
+            helperText={errors.estimated_canopy_diameter_m}
+          />
+        )}
       </Box>
     </>
   );

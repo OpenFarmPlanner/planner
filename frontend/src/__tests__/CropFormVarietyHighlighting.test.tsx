@@ -395,6 +395,31 @@ describe('CropForm section order', () => {
     expect(screen.queryByText('form.sectionHarvest')).not.toBeInTheDocument();
   });
 
+  it.each([
+    ['crop', undefined, ''],
+    ['crop', { ...SPECIES_CROP, life_cycle: 'annual' }, ''],
+    ['variety', INHERITING_VARIETY_CROP, ''],
+    ['variety', { ...INHERITING_VARIETY_CROP, life_cycle: 'perennial', estimated_canopy_diameter_m: '4.75' }, '4,75'],
+  ] as const)('shows the optional canopy in project %s spacing', (formKind, crop, expectedValue) => {
+    const parent = { ...LINKED_SPECIES_CROP, estimated_canopy_diameter_m: '3.50' };
+    render(<CropForm crop={crop} formKind={formKind} crops={[parent]} onSave={vi.fn()} onCancel={vi.fn()} />);
+
+    const spacing = within(screen.getByRole('group', { name: 'form.sectionPlanting' }));
+    expect(spacing.getByLabelText('form.rowSpacingCm')).toBeInTheDocument();
+    const canopy = spacing.getByRole('textbox', { name: 'fields:individualPlants.canopy' });
+    expect(canopy).not.toBeRequired();
+    expect(canopy).toHaveValue(expectedValue);
+    if (formKind === 'variety') expect(canopy).toHaveAttribute('placeholder', '3,5');
+    expect(screen.getAllByLabelText('fields:individualPlants.canopy')).toHaveLength(1);
+  });
+
+  it('keeps the public library editor limited to its supported spacing fields', () => {
+    render(<CropForm crop={SPECIES_CROP} variant="publicLibrary" onSave={vi.fn()} onCancel={vi.fn()} />);
+    const spacing = within(screen.getByRole('group', { name: 'form.sectionPlanting' }));
+    expect(spacing.getByLabelText('form.sowingDepthMaxCm')).toBeInTheDocument();
+    expect(screen.queryByLabelText('fields:individualPlants.canopy')).not.toBeInTheDocument();
+  });
+
   it('saves the existing propagation duration after switching to direct sowing only', async () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     const crop: Crop = {
