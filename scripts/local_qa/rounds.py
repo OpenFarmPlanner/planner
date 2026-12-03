@@ -84,7 +84,13 @@ def metadata(numbers, files=False):
     return out
 
 
+# Read by the running backend (settings.API_GUIDE_PATH), as in scripts/ci/classify_changes.cjs.
+RUNTIME_DOCS = {"docs/api.md"}
+
+
 def is_documentation(path):
+    if path in RUNTIME_DOCS:
+        return False
     return path.startswith("docs/") or path.endswith(".md")
 
 

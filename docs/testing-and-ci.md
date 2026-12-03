@@ -1170,7 +1170,8 @@ The same sync also removes documentation-only rows, which have no app behavior
 to accept: an unchecked issue row without a dashboard card whose issue is
 closed as completed and whose closing PRs are all merged into `main` and
 changed only files under `docs/` or Markdown files (including `CLAUDE.md` and
-skill instructions). The owner pre-authorizes these removals on the same
+skill instructions), except `docs/api.md`, which the backend serves as the
+API schema description. The owner pre-authorizes these removals on the same
 terms: verify the closure, every merge commit's ancestry and the changed files,
 confirm that no open or closed-unmerged implementation PR or `PR #N` gate
 remains, and re-verify immediately before writing. Archive each removed row with

@@ -408,6 +408,7 @@ class DocumentationOnlySyncTests(unittest.TestCase):
         docs = self.pr("docs/a.md")
         cases = {
             "code change": self.live(self.pr("docs/a.md", "frontend/src/App.tsx")),
+            "runtime API guide": self.live(self.pr("docs/api.md")),
             "second unmerged PR": self.live(
                 docs, self.pr("docs/b.md", state="CLOSED", number=1601)
             ),
