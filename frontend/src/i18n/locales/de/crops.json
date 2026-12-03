@@ -697,13 +697,41 @@
       "offerSupplierUrl": "Lieferanten-Link des Angebots",
       "legacyPrice": "Preis ohne Packungsgröße",
       "infoKey": "Eigenschaft",
-      "infoValue": "Wert"
+      "infoValue": "Wert",
+      "cropChoice": "Kulturauswahl",
+      "offerChoice": "Angebotsauswahl",
+      "offerLinks": "Angebote",
+      "cultureLink": "Zur Kultur",
+      "packageLinks": "Packungsgrößen",
+      "offerLink": "Zum Angebot"
     },
     "formatCsvZip": "CSV (.zip)",
     "tables": {
       "supplierOffers": "Lieferantenangebote",
       "packageSizes": "Packungsgrößen",
-      "info": "Dateiinfo"
+      "info": "Dateiinfo",
+      "guide": "Bearbeitungshilfe"
+    },
+    "links": {
+      "offers": "Angebote ({{number}}) →",
+      "noOffers": "Keine Angebote",
+      "packages": "Packungsgrößen ({{number}}) →",
+      "noPackages": "Keine Packungsgrößen",
+      "crop": "← Kultur",
+      "offer": "← Angebot"
+    },
+    "prompts": {
+      "chooseCrop": "Wähle die Kultur aus der Liste. Für eine neue Kultur gib ihren Schlüssel ein, z. B. {{key}}.",
+      "chooseOffer": "Wähle das Angebot aus der Liste. Für ein neues Angebot gib seinen Schlüssel ein, z. B. {{key}}."
+    },
+    "guide": {
+      "links": "Links wie „Angebote (2) →“ springen zu den zugehörigen Zeilen, „← Kultur“ und „← Angebot“ führen zurück. In LibreOffice dazu Strg gedrückt halten und klicken.",
+      "keys": "Zeilen sind über Schlüssel wie C1 und O1 verknüpft. Sie stehen in den eingeklappten Spalten links in „{{crops}}“ und „{{offers}}“ (mit + einblenden). Ändere bestehende Schlüssel nicht.",
+      "addCrop": "Neue Kultur: Zeile in „{{crops}}“ hinzufügen. Bekommt sie Angebote, trage in ihrer Schlüsselspalte einen neuen Schlüssel wie {{cropKey}} ein.",
+      "addOffer": "Neues Angebot: Zeile in „{{offers}}“ hinzufügen, die Kultur aus der Liste wählen und in der Schlüsselspalte einen neuen Angebotsschlüssel wie {{offerKey}} eintragen.",
+      "addPackage": "Neue Packungsgröße: Zeile in „{{packages}}“ hinzufügen und das Angebot aus der Liste wählen.",
+      "sorting": "Sortieren und Filtern ist sicher. Der Import verwendet nur die Schlüssel, nicht Zeilenpositionen, Links oder per Formel angezeigte Namen.",
+      "selection": "Die Spalte „{{supplier}}“ in „{{crops}}“ wählt den Lieferanten für den Saatgutbedarf; er braucht ein Angebot für diese Kultur."
     }
   },
   "buttons": {
@@ -900,7 +928,8 @@
       "invalidValue": "{{table}}, Zeile {{row}}: „{{value}}“ ist in „{{field}}“ nicht gültig.",
       "duplicateSupplier": "{{table}}, Zeile {{row}}: Diese Kultur hat bereits ein Angebot von {{value}}.",
       "missingColumn": "{{table}}: Die Spalte „{{field}}“ fehlt.",
-      "missingTable": "Die Tabelle „{{table}}“ fehlt."
+      "missingTable": "Die Tabelle „{{table}}“ fehlt.",
+      "formulaCell": "{{table}}, Zeile {{row}}: „{{field}}“ enthält eine Formel. Trage den Wert direkt ein."
     },
     "offers": {
       "summary": "Lieferantenangebote: {{offers}} · Packungsgrößen: {{packages}}",

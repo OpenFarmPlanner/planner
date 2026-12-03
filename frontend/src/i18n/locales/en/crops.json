@@ -697,13 +697,41 @@
       "offerSupplierUrl": "Supplier link of the offer",
       "legacyPrice": "Price without package size",
       "infoKey": "Property",
-      "infoValue": "Value"
+      "infoValue": "Value",
+      "cropChoice": "Crop selection",
+      "offerChoice": "Offer selection",
+      "offerLinks": "Offers",
+      "cultureLink": "Go to crop",
+      "packageLinks": "Package sizes",
+      "offerLink": "Go to offer"
     },
     "formatCsvZip": "CSV (.zip)",
     "tables": {
       "supplierOffers": "Supplier offers",
       "packageSizes": "Package sizes",
-      "info": "File info"
+      "info": "File info",
+      "guide": "Editing help"
+    },
+    "links": {
+      "offers": "Offers ({{number}}) →",
+      "noOffers": "No offers",
+      "packages": "Package sizes ({{number}}) →",
+      "noPackages": "No package sizes",
+      "crop": "← Crop",
+      "offer": "← Offer"
+    },
+    "prompts": {
+      "chooseCrop": "Choose the crop from the list. For a new crop, enter its key, e.g. {{key}}.",
+      "chooseOffer": "Choose the offer from the list. For a new offer, enter its key, e.g. {{key}}."
+    },
+    "guide": {
+      "links": "Links such as “Offers (2) →” jump to the related rows; “← Crop” and “← Offer” lead back. In LibreOffice, hold Ctrl while clicking.",
+      "keys": "Rows are linked by keys such as C1 and O1. They are in the collapsed columns on the left of “{{crops}}” and “{{offers}}” (show them with +). Do not change existing keys.",
+      "addCrop": "New crop: add a row in “{{crops}}”. If it gets offers, enter a new key such as {{cropKey}} in its key column.",
+      "addOffer": "New offer: add a row in “{{offers}}”, choose the crop from the list and enter a new offer key such as {{offerKey}} in the key column.",
+      "addPackage": "New package size: add a row in “{{packages}}” and choose the offer from the list.",
+      "sorting": "Sorting and filtering are safe. The import only uses the keys, not row positions, links or names shown by formulas.",
+      "selection": "The “{{supplier}}” column in “{{crops}}” selects the supplier for the seed demand; it needs an offer for that crop."
     }
   },
   "buttons": {
@@ -900,7 +928,8 @@
       "invalidValue": "{{table}}, row {{row}}: “{{value}}” is not valid in “{{field}}”.",
       "duplicateSupplier": "{{table}}, row {{row}}: This crop already has an offer from {{value}}.",
       "missingColumn": "{{table}}: The column “{{field}}” is missing.",
-      "missingTable": "The table “{{table}}” is missing."
+      "missingTable": "The table “{{table}}” is missing.",
+      "formulaCell": "{{table}}, row {{row}}: “{{field}}” contains a formula. Enter the value itself."
     },
     "offers": {
       "summary": "Supplier offers: {{offers}} · Package sizes: {{packages}}",

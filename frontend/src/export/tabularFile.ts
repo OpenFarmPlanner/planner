@@ -232,7 +232,7 @@ function odsSettings(sheets: WrittenSheet[]): string {
     ].join('')}</config:config-item-map-entry>`;
   }).join('');
   const view = `<config:config-item-map-entry>${configItem('ViewId', 'string', 'view1')}<config:config-item-map-named config:name="Tables">${tables}</config:config-item-map-named>${configItem('ActiveTable', 'string', xml(sheets[0]?.name ?? ''))}</config:config-item-map-entry>`;
-  return `${XML}<office:document-settings xmlns:office="${ODF}:office:1.0" xmlns:config="${ODF}:config:1.0" office:version="1.2"><office:settings><config:config-item-set config:name="ooo:view-settings"><config:config-item-map-indexed config:name="Views">${view}</config:config-item-map-indexed></config:config-item-set></office:settings></office:document-settings>`;
+  return `${XML}<office:document-settings xmlns:office="${ODF}:office:1.0" xmlns:config="${ODF}:config:1.0" xmlns:ooo="http://openoffice.org/2004/office" office:version="1.2"><office:settings><config:config-item-set config:name="ooo:view-settings"><config:config-item-map-indexed config:name="Views">${view}</config:config-item-map-indexed></config:config-item-set></office:settings></office:document-settings>`;
 }
 
 function odsFile(sheets: WrittenSheet[]): Uint8Array {
@@ -247,7 +247,7 @@ function odsFile(sheets: WrittenSheet[]): Uint8Array {
   return zipSync({
     mimetype: [strToU8(TABULAR_MIME.ods), { level: 0 }],
     'META-INF/manifest.xml': strToU8(`${XML}<manifest:manifest xmlns:manifest="${ODF}:manifest:1.0" manifest:version="1.2"><manifest:file-entry manifest:full-path="/" manifest:media-type="${TABULAR_MIME.ods}"/><manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/><manifest:file-entry manifest:full-path="settings.xml" manifest:media-type="text/xml"/></manifest:manifest>`),
-    'content.xml': strToU8(`${XML}<office:document-content ${namespaces} xmlns:fo="${ODF}:xsl-fo-compatible:1.0" office:version="1.2"><office:automatic-styles>${[...styles.values()].join('')}${cellStyles}</office:automatic-styles><office:body><office:spreadsheet>${calculation}${odsValidations(sheets)}${tables}</office:spreadsheet></office:body></office:document-content>`),
+    'content.xml': strToU8(`${XML}<office:document-content ${namespaces} xmlns:fo="${ODF}:xsl-fo-compatible:1.0" xmlns:of="${ODF}:of:1.2" office:version="1.2"><office:automatic-styles>${[...styles.values()].join('')}${cellStyles}</office:automatic-styles><office:body><office:spreadsheet>${calculation}${odsValidations(sheets)}${tables}</office:spreadsheet></office:body></office:document-content>`),
     'settings.xml': strToU8(odsSettings(sheets)),
   });
 }

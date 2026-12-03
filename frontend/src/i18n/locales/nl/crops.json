@@ -697,13 +697,41 @@
       "offerSupplierUrl": "Leverancierslink van de aanbieding",
       "legacyPrice": "Prijs zonder verpakkingsgrootte",
       "infoKey": "Eigenschap",
-      "infoValue": "Waarde"
+      "infoValue": "Waarde",
+      "cropChoice": "Gewaskeuze",
+      "offerChoice": "Aanbiedingskeuze",
+      "offerLinks": "Aanbiedingen",
+      "cultureLink": "Naar gewas",
+      "packageLinks": "Verpakkingsgroottes",
+      "offerLink": "Naar aanbieding"
     },
     "formatCsvZip": "CSV (.zip)",
     "tables": {
       "supplierOffers": "Aanbiedingen van leveranciers",
       "packageSizes": "Verpakkingsgroottes",
-      "info": "Bestandsinfo"
+      "info": "Bestandsinfo",
+      "guide": "Bewerkingshulp"
+    },
+    "links": {
+      "offers": "Aanbiedingen ({{number}}) →",
+      "noOffers": "Geen aanbiedingen",
+      "packages": "Verpakkingsgroottes ({{number}}) →",
+      "noPackages": "Geen verpakkingsgroottes",
+      "crop": "← Gewas",
+      "offer": "← Aanbieding"
+    },
+    "prompts": {
+      "chooseCrop": "Kies het gewas uit de lijst. Voer voor een nieuw gewas de sleutel in, bijv. {{key}}.",
+      "chooseOffer": "Kies de aanbieding uit de lijst. Voer voor een nieuwe aanbieding de sleutel in, bijv. {{key}}."
+    },
+    "guide": {
+      "links": "Links zoals ‘Aanbiedingen (2) →’ gaan naar de bijbehorende rijen; ‘← Gewas’ en ‘← Aanbieding’ gaan terug. Houd in LibreOffice Ctrl ingedrukt bij het klikken.",
+      "keys": "Rijen zijn gekoppeld via sleutels zoals C1 en O1. Ze staan in de samengevouwen kolommen links in ‘{{crops}}’ en ‘{{offers}}’ (toon ze met +). Wijzig bestaande sleutels niet.",
+      "addCrop": "Nieuw gewas: voeg een rij toe in ‘{{crops}}’. Krijgt het aanbiedingen, voer dan een nieuwe sleutel zoals {{cropKey}} in de sleutelkolom in.",
+      "addOffer": "Nieuwe aanbieding: voeg een rij toe in ‘{{offers}}’, kies het gewas uit de lijst en voer een nieuwe aanbiedingssleutel zoals {{offerKey}} in de sleutelkolom in.",
+      "addPackage": "Nieuwe verpakkingsgrootte: voeg een rij toe in ‘{{packages}}’ en kies de aanbieding uit de lijst.",
+      "sorting": "Sorteren en filteren is veilig. De import gebruikt alleen de sleutels, niet de rijposities, links of door formules getoonde namen.",
+      "selection": "De kolom ‘{{supplier}}’ in ‘{{crops}}’ kiest de leverancier voor de zaadbehoefte; die moet een aanbieding voor dat gewas hebben."
     }
   },
   "buttons": {
@@ -900,7 +928,8 @@
       "invalidValue": "{{table}}, rij {{row}}: ‘{{value}}’ is niet geldig in ‘{{field}}’.",
       "duplicateSupplier": "{{table}}, rij {{row}}: dit gewas heeft al een aanbieding van {{value}}.",
       "missingColumn": "{{table}}: de kolom ‘{{field}}’ ontbreekt.",
-      "missingTable": "De tabel ‘{{table}}’ ontbreekt."
+      "missingTable": "De tabel ‘{{table}}’ ontbreekt.",
+      "formulaCell": "{{table}}, rij {{row}}: ‘{{field}}’ bevat een formule. Voer de waarde zelf in."
     },
     "offers": {
       "summary": "Aanbiedingen van leveranciers: {{offers}} · Verpakkingsgroottes: {{packages}}",

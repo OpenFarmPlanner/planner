@@ -716,13 +716,41 @@
       "offerSupplierUrl": "Lien fournisseur de l’offre",
       "legacyPrice": "Prix sans conditionnement",
       "infoKey": "Propriété",
-      "infoValue": "Valeur"
+      "infoValue": "Valeur",
+      "cropChoice": "Sélection de la culture",
+      "offerChoice": "Sélection de l’offre",
+      "offerLinks": "Offres",
+      "cultureLink": "Vers la culture",
+      "packageLinks": "Conditionnements",
+      "offerLink": "Vers l’offre"
     },
     "formatCsvZip": "CSV (.zip)",
     "tables": {
       "supplierOffers": "Offres des fournisseurs",
       "packageSizes": "Conditionnements",
-      "info": "Infos du fichier"
+      "info": "Infos du fichier",
+      "guide": "Aide à la modification"
+    },
+    "links": {
+      "offers": "Offres ({{number}}) →",
+      "noOffers": "Aucune offre",
+      "packages": "Conditionnements ({{number}}) →",
+      "noPackages": "Aucun conditionnement",
+      "crop": "← Culture",
+      "offer": "← Offre"
+    },
+    "prompts": {
+      "chooseCrop": "Choisissez la culture dans la liste. Pour une nouvelle culture, saisissez sa clé, p. ex. {{key}}.",
+      "chooseOffer": "Choisissez l’offre dans la liste. Pour une nouvelle offre, saisissez sa clé, p. ex. {{key}}."
+    },
+    "guide": {
+      "links": "Les liens comme « Offres (2) → » mènent aux lignes associées ; « ← Culture » et « ← Offre » ramènent en arrière. Dans LibreOffice, maintenez Ctrl en cliquant.",
+      "keys": "Les lignes sont reliées par des clés comme C1 et O1. Elles se trouvent dans les colonnes repliées à gauche de « {{crops}} » et « {{offers}} » (affichez-les avec +). Ne modifiez pas les clés existantes.",
+      "addCrop": "Nouvelle culture : ajoutez une ligne dans « {{crops}} ». Si elle reçoit des offres, saisissez une nouvelle clé comme {{cropKey}} dans sa colonne de clé.",
+      "addOffer": "Nouvelle offre : ajoutez une ligne dans « {{offers}} », choisissez la culture dans la liste et saisissez une nouvelle clé d’offre comme {{offerKey}} dans la colonne de clé.",
+      "addPackage": "Nouveau conditionnement : ajoutez une ligne dans « {{packages}} » et choisissez l’offre dans la liste.",
+      "sorting": "Trier et filtrer ne pose aucun problème. L’import utilise uniquement les clés, pas les positions des lignes, les liens ni les noms affichés par des formules.",
+      "selection": "La colonne « {{supplier}} » de « {{crops}} » choisit le fournisseur pour le besoin en semences ; il doit avoir une offre pour cette culture."
     }
   },
   "buttons": {
@@ -928,7 +956,8 @@
       "invalidValue": "{{table}}, ligne {{row}} : « {{value}} » n’est pas valide dans « {{field}} ».",
       "duplicateSupplier": "{{table}}, ligne {{row}} : cette culture a déjà une offre de {{value}}.",
       "missingColumn": "{{table}} : la colonne « {{field}} » est manquante.",
-      "missingTable": "Le tableau « {{table}} » est manquant."
+      "missingTable": "Le tableau « {{table}} » est manquant.",
+      "formulaCell": "{{table}}, ligne {{row}} : « {{field}} » contient une formule. Saisissez directement la valeur."
     },
     "offers": {
       "summary": "Offres des fournisseurs : {{offers}} · Conditionnements : {{packages}}",

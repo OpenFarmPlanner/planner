@@ -1,5 +1,7 @@
 import type { Crop } from '../api/types';
-import { sheetFromRecords, tabularSheetNames, type TabularCell, type TabularColumn, type TabularSheet } from '../export/tabularSheet';
+import {
+  sheetFromRecords, tabularSheetNames, type TabularCell, type TabularColumn, type TabularLayout, type TabularSheet,
+} from '../export/tabularSheet';
 import { formatIsoDate } from '../utils/isoDate';
 import { CROP_EXPORT_SCHEMA_VERSION } from './exportUtils';
 import { PORTABLE_OFFER_VALUE_KEYS, toPortableOffers, type PortableOffer } from './supplierOffers';
@@ -80,6 +82,19 @@ export const INFO_COLUMNS: ExchangeColumn[] = [
 
 export const exchangeHeader = (t: T, headerKey: string, key: string): string => `${t(headerKey)} [${key}]`;
 
+/** Separates the key from its readable label in a workbook reference ("C1 · Karotte – Nantaise"). */
+export const CHOICE_SEPARATOR = ' · ';
+
+/**
+ * The export-local key a reference cell names: the whole text when that is a
+ * known key, otherwise the part before the first separator of a choice label.
+ */
+export const referenceKey = (text: string, isKnown: (key: string) => boolean): string => {
+  if (isKnown(text)) return text;
+  const index = text.indexOf(CHOICE_SEPARATOR);
+  return index > 0 ? text.slice(0, index).trim() : text;
+};
+
 /** The stable key in a header like "Label [key]", if any. */
 export const headerStableKey = (header: unknown): string | null => (
   typeof header === 'string' ? /\[([a-z_]+)\]\s*$/.exec(header)?.[1] ?? null : null
@@ -87,21 +102,21 @@ export const headerStableKey = (header: unknown): string | null => (
 
 export const cropRefs = (crops: readonly Crop[]): string[] => crops.map((_crop, index) => `C${index + 1}`);
 
-const decimalCell = (value: string | number | null): number | null => {
+export const decimalCell = (value: string | number | null): number | null => {
   if (value === null || value === '') return null;
   const number = Number(value);
   return Number.isFinite(number) ? number : null;
 };
 
-const tabularColumns = (columns: ExchangeColumn[], t: T): TabularColumn<string>[] => columns.map(column => ({
+export const tabularColumns = (columns: ExchangeColumn[], t: T): TabularColumn<string>[] => columns.map(column => ({
   key: column.key,
   header: exchangeHeader(t, column.headerKey, column.key),
   type: column.type === 'enum' ? 'string' : column.type,
 }));
 
-interface OfferRecord { ref: string; cropRef: string; crop: Crop; offer: PortableOffer }
+export interface OfferRecord { ref: string; cropRef: string; crop: Crop; offer: PortableOffer }
 
-function offerRecords(crops: readonly Crop[], refs: readonly string[]): OfferRecord[] {
+export function offerRecords(crops: readonly Crop[], refs: readonly string[]): OfferRecord[] {
   const records: OfferRecord[] = [];
   crops.forEach((crop, index) => {
     for (const offer of toPortableOffers(crop)) {
@@ -111,7 +126,7 @@ function offerRecords(crops: readonly Crop[], refs: readonly string[]): OfferRec
   return records;
 }
 
-function* offerRows(records: OfferRecord[], t: T): Generator<Partial<Record<string, TabularCell>>> {
+export function* offerRows(records: OfferRecord[], t: T): Generator<Partial<Record<string, TabularCell>>> {
   for (const { ref, cropRef, crop, offer } of records) {
     yield {
       offer_ref: ref, crop_ref: cropRef, crop_name: crop.name, variety: crop.variety || null,
@@ -123,7 +138,7 @@ function* offerRows(records: OfferRecord[], t: T): Generator<Partial<Record<stri
   }
 }
 
-function* packageRows(records: OfferRecord[], t: T): Generator<Partial<Record<string, TabularCell>>> {
+export function* packageRows(records: OfferRecord[], t: T): Generator<Partial<Record<string, TabularCell>>> {
   for (const { ref, crop, offer } of records) {
     for (const size of offer.packages) {
       yield {
@@ -136,7 +151,30 @@ function* packageRows(records: OfferRecord[], t: T): Generator<Partial<Record<st
   }
 }
 
-/** The four tables, cultures first so readers of the first worksheet still find the crops. */
+export interface ExchangeSheetNames { cultures: string; offers: string; packages: string; info: string; guide: string }
+
+/** Final worksheet names (CSV file names), unique and within the workbook limits. */
+export const exchangeSheetNames = (t: T): ExchangeSheetNames => {
+  const [cultures, offers, packages, info, guide] = tabularSheetNames([
+    t('title'), t('export.tables.supplierOffers'), t('export.tables.packageSizes'), t('export.tables.info'),
+    t('export.tables.guide'),
+  ]);
+  return { cultures, offers, packages, info, guide };
+};
+
+export const exchangeInfoSheet = (names: ExchangeSheetNames, t: T, exportedAt: Date, layout?: TabularLayout): TabularSheet => {
+  const infoRows: Record<string, TabularCell>[] = [
+    { key: 'format', value: CROP_EXCHANGE_FORMAT },
+    { key: 'schema_version', value: String(CROP_EXPORT_SCHEMA_VERSION) },
+    { key: 'exported_at', value: formatIsoDate(exportedAt) },
+    { key: 'table.cultures', value: names.cultures },
+    { key: 'table.supplier_offers', value: names.offers },
+    { key: 'table.package_sizes', value: names.packages },
+  ];
+  return sheetFromRecords(names.info, tabularColumns(INFO_COLUMNS, t), infoRows, layout);
+};
+
+/** The four tables of CSV, cultures first so readers of the first worksheet still find the crops. */
 export function exchangeSheets(
   crops: readonly Crop[],
   refs: readonly string[],
@@ -144,22 +182,12 @@ export function exchangeSheets(
   t: T,
   exportedAt: Date,
 ): TabularSheet[] {
-  const [cultures, offers, packages, info] = tabularSheetNames([
-    t('title'), t('export.tables.supplierOffers'), t('export.tables.packageSizes'), t('export.tables.info'),
-  ]);
+  const names = exchangeSheetNames(t);
   const records = offerRecords(crops, refs);
-  const infoRows: Record<string, TabularCell>[] = [
-    { key: 'format', value: CROP_EXCHANGE_FORMAT },
-    { key: 'schema_version', value: String(CROP_EXPORT_SCHEMA_VERSION) },
-    { key: 'exported_at', value: formatIsoDate(exportedAt) },
-    { key: 'table.cultures', value: cultures },
-    { key: 'table.supplier_offers', value: offers },
-    { key: 'table.package_sizes', value: packages },
-  ];
   return [
-    { name: cultures, rows: cultureRows },
-    sheetFromRecords(offers, tabularColumns(OFFER_COLUMNS, t), offerRows(records, t)),
-    sheetFromRecords(packages, tabularColumns(PACKAGE_COLUMNS, t), packageRows(records, t)),
-    sheetFromRecords(info, tabularColumns(INFO_COLUMNS, t), infoRows),
+    { name: names.cultures, rows: cultureRows },
+    sheetFromRecords(names.offers, tabularColumns(OFFER_COLUMNS, t), offerRows(records, t)),
+    sheetFromRecords(names.packages, tabularColumns(PACKAGE_COLUMNS, t), packageRows(records, t)),
+    exchangeInfoSheet(names, t, exportedAt),
   ];
 }

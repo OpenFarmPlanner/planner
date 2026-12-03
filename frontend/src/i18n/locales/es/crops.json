@@ -716,13 +716,41 @@
       "offerSupplierUrl": "Enlace del proveedor de la oferta",
       "legacyPrice": "Precio sin tamaño de envase",
       "infoKey": "Propiedad",
-      "infoValue": "Valor"
+      "infoValue": "Valor",
+      "cropChoice": "Selección del cultivo",
+      "offerChoice": "Selección de la oferta",
+      "offerLinks": "Ofertas",
+      "cultureLink": "Ir al cultivo",
+      "packageLinks": "Tamaños de envase",
+      "offerLink": "Ir a la oferta"
     },
     "formatCsvZip": "CSV (.zip)",
     "tables": {
       "supplierOffers": "Ofertas de proveedores",
       "packageSizes": "Tamaños de envase",
-      "info": "Info del archivo"
+      "info": "Info del archivo",
+      "guide": "Ayuda de edición"
+    },
+    "links": {
+      "offers": "Ofertas ({{number}}) →",
+      "noOffers": "Sin ofertas",
+      "packages": "Tamaños de envase ({{number}}) →",
+      "noPackages": "Sin tamaños de envase",
+      "crop": "← Cultivo",
+      "offer": "← Oferta"
+    },
+    "prompts": {
+      "chooseCrop": "Elige el cultivo de la lista. Para un cultivo nuevo, introduce su clave, p. ej. {{key}}.",
+      "chooseOffer": "Elige la oferta de la lista. Para una oferta nueva, introduce su clave, p. ej. {{key}}."
+    },
+    "guide": {
+      "links": "Los enlaces como «Ofertas (2) →» llevan a las filas relacionadas; «← Cultivo» y «← Oferta» vuelven atrás. En LibreOffice, mantén pulsado Ctrl al hacer clic.",
+      "keys": "Las filas se vinculan mediante claves como C1 y O1. Están en las columnas contraídas a la izquierda de «{{crops}}» y «{{offers}}» (muéstralas con +). No cambies las claves existentes.",
+      "addCrop": "Cultivo nuevo: añade una fila en «{{crops}}». Si va a tener ofertas, introduce una clave nueva como {{cropKey}} en su columna de clave.",
+      "addOffer": "Oferta nueva: añade una fila en «{{offers}}», elige el cultivo de la lista e introduce una clave de oferta nueva como {{offerKey}} en la columna de clave.",
+      "addPackage": "Tamaño de envase nuevo: añade una fila en «{{packages}}» y elige la oferta de la lista.",
+      "sorting": "Ordenar y filtrar es seguro. La importación solo usa las claves, no las posiciones de las filas, los enlaces ni los nombres mostrados por fórmulas.",
+      "selection": "La columna «{{supplier}}» de «{{crops}}» selecciona el proveedor para la necesidad de semillas; debe tener una oferta para ese cultivo."
     }
   },
   "buttons": {
@@ -928,7 +956,8 @@
       "invalidValue": "{{table}}, fila {{row}}: «{{value}}» no es válido en «{{field}}».",
       "duplicateSupplier": "{{table}}, fila {{row}}: este cultivo ya tiene una oferta de {{value}}.",
       "missingColumn": "{{table}}: falta la columna «{{field}}».",
-      "missingTable": "Falta la tabla «{{table}}»."
+      "missingTable": "Falta la tabla «{{table}}».",
+      "formulaCell": "{{table}}, fila {{row}}: «{{field}}» contiene una fórmula. Introduce el valor directamente."
     },
     "offers": {
       "summary": "Ofertas de proveedores: {{offers}} · Tamaños de envase: {{packages}}",

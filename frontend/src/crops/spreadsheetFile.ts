@@ -8,7 +8,13 @@ export type { SpreadsheetCell, SpreadsheetRows } from './spreadsheetTypes';
 export interface SpreadsheetTable {
   name: string;
   rows: SpreadsheetRows;
+  /** Cells holding a formula, as `row:column` indexes into `rows`; their values are cached results. */
+  formulas?: ReadonlySet<string>;
 }
+
+export const isFormulaCell = (table: SpreadsheetTable, row: number, col: number): boolean => (
+  table.formulas?.has(`${row}:${col}`) ?? false
+);
 
 /** An archive of the crop export's CSV files holds a few root-level CSV files only. */
 const CSV_ARCHIVE_LIMITS = {
@@ -172,9 +178,10 @@ function parseXlsxCell(cell: Element, sharedStrings: string[]): SpreadsheetCell 
   return Number.isFinite(numericValue) ? numericValue : rawValue;
 }
 
-function parseXlsxSheet(worksheetFile: Uint8Array, sharedStrings: string[]): SpreadsheetRows {
+function parseXlsxSheet(worksheetFile: Uint8Array, sharedStrings: string[]): Omit<SpreadsheetTable, 'name'> {
   const worksheet = parseXml(decodeUtf8(worksheetFile));
-  return getElements(worksheet, 'row').map((rowElement) => {
+  const formulas = new Set<string>();
+  const rows = getElements(worksheet, 'row').map((rowElement, rowIndex) => {
     const row: SpreadsheetCell[] = [];
     let fallbackColumnIndex = 0;
     for (const cell of getElements(rowElement, 'c')) {
@@ -183,19 +190,23 @@ function parseXlsxSheet(worksheetFile: Uint8Array, sharedStrings: string[]): Spr
         row.push(null);
       }
       row[columnIndex] = parseXlsxCell(cell, sharedStrings);
+      if (getElements(cell, 'f').length) formulas.add(`${rowIndex}:${columnIndex}`);
       fallbackColumnIndex = columnIndex + 1;
     }
     return row;
   });
+  return { rows, formulas };
 }
 
 function parseXlsxTables(buffer: ArrayBuffer): SpreadsheetTable[] {
   const files = safeUnzip(new Uint8Array(buffer), SPREADSHEET_ZIP_LIMITS);
   const sharedStrings = parseSharedStrings(files);
   return resolveWorksheets(files).flatMap(({ name, path }) => (
-    files[path] ? [{ name, rows: parseXlsxSheet(files[path], sharedStrings) }] : []
+    files[path] ? [{ name, ...parseXlsxSheet(files[path], sharedStrings) }] : []
   ));
 }
+
+const ODF_TABLE = 'urn:oasis:names:tc:opendocument:xmlns:table:1.0';
 
 function getRepeatedCount(element: Element, localName: string): number {
   const value = getAttr(element, localName, 'urn:oasis:names:tc:opendocument:xmlns:table:1.0')
@@ -229,23 +240,28 @@ function parseOdsCell(cell: Element): SpreadsheetCell {
   return paragraphs.length ? paragraphs.map(p => p.textContent ?? '').join('\n') : null;
 }
 
-function parseOdsTable(table: Element): SpreadsheetRows {
-  const rows: SpreadsheetRows = [];
+function parseOdsTable(table: Element): Omit<SpreadsheetTable, 'name'> {
+  const parsed: { cells: SpreadsheetCell[]; formulaColumns: number[] }[] = [];
   for (const rowElement of getElements(table, 'table-row')) {
     const row: SpreadsheetCell[] = [];
+    const formulaColumns: number[] = [];
     for (const cell of getElements(rowElement, 'table-cell')) {
       const repeatedCells = getRepeatedCount(cell, 'number-columns-repeated');
       const value = parseOdsCell(cell);
+      const formula = Boolean(getAttr(cell, 'formula', ODF_TABLE) ?? cell.getAttribute('table:formula'));
       for (let index = 0; index < repeatedCells; index++) {
+        if (formula) formulaColumns.push(row.length);
         row.push(value);
       }
     }
     const repeatedRows = getRepeatedCount(rowElement, 'number-rows-repeated');
     for (let index = 0; index < repeatedRows; index++) {
-      rows.push([...row]);
+      parsed.push({ cells: [...row], formulaColumns });
     }
   }
-  return rows.filter((row) => row.some((cell) => cell !== null && cell !== ''));
+  const kept = parsed.filter(({ cells }) => cells.some((cell) => cell !== null && cell !== ''));
+  const formulas = new Set(kept.flatMap(({ formulaColumns }, rowIndex) => formulaColumns.map(col => `${rowIndex}:${col}`)));
+  return { rows: kept.map(({ cells }) => cells), formulas };
 }
 
 function parseOdsTables(buffer: ArrayBuffer): SpreadsheetTable[] {
@@ -259,7 +275,7 @@ function parseOdsTables(buffer: ArrayBuffer): SpreadsheetTable[] {
   return getElements(document, 'table').map((table) => ({
     name: getAttr(table, 'name', 'urn:oasis:names:tc:opendocument:xmlns:table:1.0')
       ?? table.getAttribute('table:name') ?? '',
-    rows: parseOdsTable(table),
+    ...parseOdsTable(table),
   }));
 }
 
