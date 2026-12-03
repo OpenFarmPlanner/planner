@@ -571,13 +571,17 @@ test('zooms between footprint, row lines and visible planned plant centres', asy
   await activateCanvasTool(page, 'Ansicht um 90° nach links drehen');
   await expect.poll(level).toBe('points');
 
+  const stageWidth = () => page.locator('.konvajs-content').evaluate(canvas => canvas.clientWidth);
+  const desktopStageWidth = await stageWidth();
   await page.setViewportSize({ width: 375, height: 800 });
   await activateCanvasTool(page, 'Vollbild öffnen');
   await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
   await expect.poll(level).toBe('points');
   await page.screenshot({ path: info.outputPath('planned-centres-phone-fullscreen.png'), animations: 'disabled' });
   await activateCanvasTool(page, 'Vollbild schließen');
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement === null)).toBe(true);
   await page.setViewportSize({ width: 1440, height: 900 });
+  await expect.poll(stageWidth).toBe(desktopStageWidth);
   await zoomTo('lines', 100);
   await zoomTo('footprint', 100);
   expect(writes).toEqual([]);

@@ -136,6 +136,7 @@ test('growing areas fit collapsed bed names and overlay actions without moving t
   // A collapsed branch keeps the bed out of the DOM during the measurement.
   const collapseLocation = locationRow.getByTestId('expand-icon-slot').getByRole('button', { name: 'Eintrag zuklappen' });
   if (await collapseLocation.isVisible()) await collapseLocation.click();
+  await expect(locationRow.getByRole('button', { name: 'Eintrag aufklappen' })).toBeVisible();
   await expect(row).toHaveCount(0);
   await divider(name).dblclick();
   await expect.poll(() => width(name)).toBeGreaterThan(720);
@@ -143,9 +144,11 @@ test('growing areas fit collapsed bed names and overlay actions without moving t
   expect(await width(length)).toBe(originalLength);
 
   // This project has two descendant levels. The long row comes after the first viewport.
-  for (let level = 0; level < 2 && await expandLevel.isEnabled(); level += 1) {
-    await expandLevel.click();
-  }
+  await expandLevel.click();
+  const fieldRow = page.locator(`[role="row"][data-id="field-${field.id}"]`);
+  await expect(fieldRow.getByRole('button', { name: 'Eintrag aufklappen' })).toBeVisible();
+  await expandLevel.click();
+  await expect(fieldRow.getByRole('button', { name: 'Eintrag zuklappen' })).toBeVisible();
   await expect.poll(() => scroller.evaluate(node => node.scrollHeight - node.clientHeight)).toBeGreaterThan(200);
   await expect(row).toHaveCount(0);
   await scroller.evaluate(node => { node.scrollTop = node.scrollHeight; });
