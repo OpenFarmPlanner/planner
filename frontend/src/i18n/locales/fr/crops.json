@@ -2091,8 +2091,8 @@
   },
   "timingWindows": {
     "sectionTitle": "Périodes",
-    "sectionHelp": "Les plans de culture signalent les dates en dehors de ces périodes.",
-    "harvestReferenceHelp": "La fenêtre de récolte donne un repère pour la culture. Indiquez les dates exactes dans le plan de culture.",
+    "editorTitle": "Périodes saisonnières",
+    "done": "Terminé",
     "categoryHeadings": {
       "pre_cultivation": "Pépinière",
       "direct_sowing": "Semis direct",
@@ -2105,7 +2105,6 @@
       "planting": "Période de plantation",
       "harvest": "Fenêtre de récolte"
     },
-    "addWindow": "Ajouter une période",
     "removeWindow": "Supprimer la période",
     "unitLabel": "Unité",
     "unitMonth": "Mois",

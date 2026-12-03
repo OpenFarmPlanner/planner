@@ -46,8 +46,7 @@ viewport corresponding to 200% zoom.
 
 ## Section order
 
-The crop form is the canonical order, and both read views follow it with the
-form's headings:
+The read views use this section order:
 
 1. Sorten (a Kultur only: its varieties; "Sorte hinzufügen" on the crops page)
 2. Allgemeine Informationen
@@ -73,8 +72,8 @@ A cultivation method alone does not create an empty seed-demand section. Existin
 seed quantities, project safety margins, legacy quantities and local pin/variety
 markers remain in their respective groups.
 
-In the editor, life cycle and the perennial standing time appear together before
-time planning. Both read views show their effective values under General
+In the project editor, seasonal time windows follow the duration fields. Life
+cycle and the perennial standing time appear together before time planning. Both read views show their effective values under General
 information. Site and plant health groups light, water, winter hardiness,
 pest/disease assignments and the existing prevention/general notes. Assignments
 use a field label within that section, with the main heading also visible when

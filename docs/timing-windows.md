@@ -145,18 +145,19 @@ country, so months copied from someone else's farm would mislead. See
 
 ## Crop form and detail view
 
-- Section "Zeiträume", explained by an info icon with tooltip after the
-  heading (the shared `crops/FieldInfoIcon.tsx`: focusable, opens on tap),
-  with the groups Anzucht, Direktsaat, Pflanzung and Ernte. Perennials show the
-  first three groups. The groups wrap according to the available width. An empty
-  group shows its heading and "+ Zeitraum hinzufügen". Configured windows
-  stack within their group. A row has a "Monat"/"KW" switch, native selects for
-  "Von"/"Bis" (third before month, reading like "Anfang April", or week 1–52) and a
-  remove button ("Zeitraum entfernen"). Switching the unit clears the row; a
-  new row starts in the unit of the row added last in this form, else
-  "Monat" (form state only). A start after the end shows "Über den
-  Jahreswechsel". An incomplete row blocks saving with "Bitte Anfang und Ende
-  angeben.".
+- The project crop and variety forms show **Seasonal time windows** immediately
+  after the durations. Propagation, Direct sowing, Transplanting and Harvest
+  stay in a single vertical list at every width. Perennials show the first
+  three categories and keep their separate annual harvest controls.
+- Add a window directly in its category. Each configured window has its own
+  localized range summary, edit action and remove action. Opening a summary
+  or adding another window leaves other open rows and draft values in place.
+  The editor uses the same native From/To selectors for month thirds or ISO
+  weeks 1–52. Switching the unit clears only that row. A new row uses the
+  last added row's unit (initially Month). Cross-year ranges are valid.
+- **Done** collapses a complete row. Missing endpoints keep the editor open
+  and block saving. All changes, including deletions, follow the crop or
+  variety form's existing Save and Cancel actions.
 - The detail view hides the section when the crop has no effective window
   ([crop-detail.md](crop-detail.md)).
 - The detail view lists the effective windows per kind and draws a year bar
@@ -187,10 +188,9 @@ DJANGO_ENV=development OFP_LOCAL_TEST_DATA=1 pdm run python manage.py \
 ```
 
 In **Timing window editor acceptance**, open **Timing windows empty**,
-**Timing windows partial** and **Timing windows full** for editing. The three
-original categories and the Ernte group align across the wide dialog and
-stack as the available width shrinks. On the partial crop, edit the second propagation row, remove the
-first and add a row to another category. The edited value remains in the
+**Timing windows partial** and **Timing windows full** for editing. Check the four compact categories at desktop and phone widths. On the partial
+crop, open the second propagation summary, edit it, remove the first and add
+a row to another category. The edited value remains in the
 same row. Switch that row between Month and Week to verify it clears only
 its own values. Repeating the seed preserves edits.
 

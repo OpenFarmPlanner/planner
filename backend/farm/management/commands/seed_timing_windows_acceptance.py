@@ -52,6 +52,8 @@ class Command(LocalFixtureCommand):
             *PROPAGATION,
             TimingWindow.decade('direct_sowing', 9, 'mid', 10, 'late'),
             TimingWindow.weeks('planting', 32, 36),
+            TimingWindow.decade('harvest', 7, 'mid', 9, 'early'),
+            TimingWindow.weeks('harvest', 48, 3),
         )
         for name, windows in (
             ('Timing windows empty', ()),

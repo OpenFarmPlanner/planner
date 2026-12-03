@@ -2023,8 +2023,8 @@
   },
   "timingWindows": {
     "sectionTitle": "Zeiträume",
-    "sectionHelp": "Die Anbauplanung weist auf Termine außerhalb dieser Zeiträume hin.",
-    "harvestReferenceHelp": "Das Erntefenster ist ein Richtwert für die Kultur. Lege konkrete Termine im Anbauplan fest.",
+    "editorTitle": "Saisonale Zeiträume",
+    "done": "Fertig",
     "categoryHeadings": {
       "pre_cultivation": "Anzucht",
       "direct_sowing": "Direktsaat",
@@ -2037,7 +2037,6 @@
       "planting": "Pflanzzeitraum",
       "harvest": "Erntefenster"
     },
-    "addWindow": "Zeitraum hinzufügen",
     "removeWindow": "Zeitraum entfernen",
     "unitLabel": "Einheit",
     "unitMonth": "Monat",
