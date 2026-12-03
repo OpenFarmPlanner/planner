@@ -431,6 +431,10 @@
       "tests": 3,
       "duration_ms": 16000
     },
+    "e2e/fields-beds-graphic-task-details.spec.ts": {
+      "tests": 2,
+      "duration_ms": 59600
+    },
     "e2e/fields-beds-graphic-crop-layouts.spec.ts": {
       "tests": 7,
       "duration_ms": 58000
