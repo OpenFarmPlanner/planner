@@ -6,10 +6,11 @@ import { Link as RouterLink, useNavigate } from 'react-router';
 import {
   Alert,
   Box,
+  Card,
+  CardContent,
   CircularProgress,
-  FormControl,
   Link,
-  MenuItem,
+  Stack,
   Table,
   TableBody,
   TableCell,
@@ -17,17 +18,24 @@ import {
   TableHead,
   TableRow,
   Typography,
+  useMediaQuery,
+  useTheme,
 } from '@mui/material';
+import type { SxProps, Theme } from '@mui/material/styles';
+import type { SystemStyleObject } from '@mui/system';
 import EditIcon from '@mui/icons-material/Edit';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
-import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
-import WarningAmberOutlinedIcon from '@mui/icons-material/WarningAmberOutlined';
 import { bedAPI, cropAPI, fieldAPI, locationAPI, plantingPlanAPI, seedDemandAPI } from '../api/api';
 import type { SeedDemand } from '../api/types';
 import { useTranslation } from '../i18n';
 import { ContextMenuActionItem } from '../components/contextMenu/ContextMenuActionItem';
 import { ContextMenuIndicator } from '../components/contextMenu/ContextMenuIndicator';
-import { contextMenuActionsCellSx, contextMenuActionsCellTextSx, contextMenuActionsOverlaySx } from '../components/contextMenu/contextMenuIndicatorStyles';
+import {
+  contextMenuActionsCellSx,
+  contextMenuActionsCellTextSx,
+  contextMenuActionsOverlaySx,
+  contextMenuIndicatorHostSx,
+} from '../components/contextMenu/contextMenuIndicatorStyles';
 import { CustomContextMenu } from '../components/contextMenu/CustomContextMenu';
 import { useRowContextMenuState } from '../components/contextMenu/useRowContextMenuState';
 import { ROW_LONG_PRESS_MS, useLongPressTimer } from '../components/contextMenu/useLongPressTimer';
@@ -38,27 +46,81 @@ import TableSurface from '../components/layout/TableSurface';
 import { useProjectRequirement } from '../hooks/useProjectRequirement';
 import ProjectRequiredState from '../components/project/ProjectRequiredState';
 import EmptyStateCard from '../components/project/EmptyStateCard';
-import { ContextMenuHint, FullCellTooltip, TableCopyMenuItems, useContextMenuHint } from '../components/data-grid';
+import { ContextMenuHint, TableCopyMenuItems, useContextMenuHint } from '../components/data-grid';
 import { getFirstMissingProjectSetupStep, getTranslatedProjectSetupActions } from './requirementFlow';
 import { closestContextMenuElement, shouldOpenCustomContextMenu, suppressNativeContextMenu } from '../utils/contextMenu';
-import { TypeaheadSelect as Select } from '../components/inputs/TypeaheadSelect';
 import {
-  getPackageBlockerTooltip,
-  getPackageCellState,
+  getDisplayedPackageCellState,
   getRequiredAmountDiagnostic,
-  hasPackageCellTooltip,
-  seedDemandInputPath,
+  hasPackageInformation,
+  type SeedDemandInputLabelContext,
 } from './seedDemandDiagnostics';
+import { formatPackageSelection, formatSeedDemandAmount } from './seedDemandFormat';
 import {
-  formatPackageSelection,
-  formatRequiredSeedAmount,
-  formatUnit,
-} from './seedDemandFormat';
+  SeedDemandAmount,
+  SeedDemandBlockers,
+  SeedDemandCardField,
+  SeedDemandPackages,
+  SeedDemandSupplier,
+} from './SeedDemandCells';
 import { formatCropDisplayName } from '../crops/cropDisplay';
+import { getActiveFormattingLocale } from '../utils/numberLocalization';
 
 // Stable identity so the memos downstream do not see a new array on every
 // render while no project is selected.
 const EMPTY_SEED_DEMAND_ROWS: SeedDemand[] = [];
+
+const SEED_DEMAND_ITEM_SELECTOR = '[data-seed-demand-crop-id]';
+
+// Phones in portrait, and phones turned to landscape, keep the compact cards.
+const compactLayoutQuery = (theme: Theme): string => (
+  `${theme.breakpoints.down('sm')}, (max-width: 900px) and (max-height: 500px)`
+);
+
+const formatPlanDate = (isoDate: string): string => (
+  new Date(`${isoDate}T00:00:00`).toLocaleDateString(getActiveFormattingLocale())
+);
+
+const columnDivider = (theme: Theme): string => `1px solid ${theme.palette.divider}`;
+
+// One row per crop; every cell keeps its content between continuous dividers.
+const seedDemandTableSx: SxProps<Theme> = {
+  // Tighter cells between the phone cards and a full desktop keep all four columns visible.
+  '& .MuiTableCell-root': { py: 1, px: { sm: 1, md: 2 }, verticalAlign: 'top', borderBottom: columnDivider },
+  '& .MuiTableCell-root:not(:last-of-type)': { borderInlineEnd: columnDivider },
+  '& .MuiTableBody-root .MuiTableRow-root:last-of-type .MuiTableCell-root': { borderBottom: 0 },
+};
+
+// Long names wrap between words instead of widening the table or being cut off.
+const seedDemandCropTextSx: SxProps<Theme> = {
+  ...contextMenuActionsCellTextSx,
+  maxWidth: '16rem',
+  whiteSpace: 'normal',
+  overflowWrap: 'break-word',
+};
+
+const seedDemandBlockersCellSx: SxProps<Theme> = {
+  minWidth: { sm: '9rem', md: '14rem' },
+  maxWidth: '20rem',
+};
+
+const seedDemandSupplierCellSx: SxProps<Theme> = {
+  minWidth: { sm: '7rem', md: '12rem' },
+  '& > *': { maxWidth: '18rem' },
+};
+
+const seedDemandCardSx: SystemStyleObject<Theme> = {
+  WebkitTouchCallout: 'none',
+  '&:focus-visible': { outline: (theme) => `2px solid ${theme.palette.primary.main}`, outlineOffset: 1 },
+};
+
+const seedDemandCardFieldsSx: SxProps<Theme> = {
+  display: 'grid',
+  gridTemplateColumns: 'auto minmax(0, 1fr)',
+  columnGap: 1.5,
+  rowGap: 0.75,
+  alignItems: 'center',
+};
 
 /**
  * What the project has set up, which is what decides whether a seed demand can
@@ -92,6 +154,13 @@ export default function SeedDemandPage() {
   const [isFetching, setIsLoading] = useState(true);
   const [fetchError, setError] = useState<string | null>(null);
   const [setupCounts, setSetupCounts] = useState<ProjectSetupCounts>(NO_PROJECT_SETUP);
+  const [cropLabels, setCropLabels] = useState<ReadonlyMap<number, string>>(() => new Map());
+  const theme = useTheme();
+  const isCompactLayout = useMediaQuery(compactLayoutQuery(theme));
+  const inputLabelContext = useMemo<SeedDemandInputLabelContext>(
+    () => ({ cropLabels, formatDate: formatPlanDate }),
+    [cropLabels],
+  );
   // Without a project nothing is fetched, so the page reports an empty,
   // settled state. Derived during render rather than pushed into state from
   // the load effect below, which is what react-hooks/set-state-in-effect
@@ -184,6 +253,9 @@ export default function SeedDemandPage() {
         bedAPI.list(),
       ]);
       const crops = cropsResponse.results;
+      setCropLabels(new Map(crops.flatMap((crop) => (
+        crop.id === undefined ? [] : [[crop.id, formatCropDisplayName(crop)] as const]
+      ))));
       setSetupCounts({
         crops: crops.length,
         plans: plansResponse.data.results.filter(plan => !plan.carried_over).length,
@@ -239,46 +311,13 @@ export default function SeedDemandPage() {
     if (diagnostic) {
       return diagnostic.displayText;
     }
-    if (row.required_amount_value === null) {
-      return t('seedDemand.requiredAmountUnavailable', {
-        reason: t('seedDemand.calculationBlockers.missingData'),
-      });
-    }
-    return `${formatRequiredSeedAmount(row.required_amount_value)} ${formatUnit(row.required_amount_unit ?? 'g', t)}`;
+    return formatSeedDemandAmount(row, t) ?? t('seedDemand.requiredAmountUnavailable', {
+      reason: t('seedDemand.calculationBlockers.missingData'),
+    });
   }, [t]);
 
-  const renderRequiredAmountCell = useCallback((row: SeedDemand) => {
-    const diagnostic = getRequiredAmountDiagnostic(row, t);
-    if (!diagnostic) {
-      return <Typography variant="body2">{getRequiredAmountLabel(row)}</Typography>;
-    }
-
-    return (
-      <Box sx={{ display: 'grid', gap: 0.5, overflowWrap: 'anywhere' }}>
-        {diagnostic.reasons.map(({ label, inputs }, index) => (
-          <Typography key={index} variant="body2" component="div" color="text.secondary">
-            {inputs.length === 1 ? <Link component={RouterLink} to={seedDemandInputPath(inputs[0])}>
-              {label}
-            </Link> : label}
-            {inputs.length > 1 && <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-              {inputs.map(input => (
-                <Link key={seedDemandInputPath(input)} component={RouterLink} to={seedDemandInputPath(input)}>
-                  {'plan_id' in input ? t('fields:graphical.cropLayout.planNumber', { id: input.plan_id })
-                    : [t('seedDemand.inputCrop', { id: input.crop_id }),
-                      input.field === 'row_spacing_m' && t('detail.fields.rowSpacing'),
-                      input.field === 'distance_within_row_m' && t('detail.fields.distanceWithinRow'),
-                    ].filter(Boolean).join(' · ')}
-                </Link>
-              ))}
-            </Box>}
-          </Typography>
-        ))}
-      </Box>
-    );
-  }, [getRequiredAmountLabel, t]);
-
   const getPackageLabel = useCallback((row: SeedDemand): string => {
-    switch (getPackageCellState(row)) {
+    switch (getDisplayedPackageCellState(row)) {
       case 'computed':
         return formatPackageSelection(row, t);
       case 'chooseSupplier':
@@ -292,74 +331,19 @@ export default function SeedDemandPage() {
     }
   }, [t]);
 
-  const renderPackageCell = useCallback((row: SeedDemand) => {
-    const options = row.supplier_options ?? [];
-    const selected = options.length === 1 ? options[0] : options.find(option => option.supplier_id === row.selected_supplier_id);
-    const offerId = selected?.offer_id;
-    const state = offerId && row.seed_packages?.length === 0 ? 'notConfigured' : getPackageCellState(row);
-    const tooltip = getPackageBlockerTooltip(row, t);
-
-    switch (state) {
-      case 'computed':
-        return <Typography variant="body2">{formatPackageSelection(row, t)}</Typography>;
-      case 'chooseSupplier':
-        return (
-          <FullCellTooltip title={tooltip} describeChild focusable triggerSx={{ px: 2 }}>
-            <Typography variant="body2" color="text.secondary">—</Typography>
-          </FullCellTooltip>
-        );
-      case 'unavailableRequirement':
-        return (
-          <FullCellTooltip title={tooltip} describeChild focusable triggerSx={{ px: 2 }}>
-            <Typography variant="body2" color="text.secondary">—</Typography>
-          </FullCellTooltip>
-        );
-      case 'notConfigured':
-        if (!offerId) return <Typography variant="body2">{t('seedDemand.noPackagesAvailable')}</Typography>;
-        return (
-          <FullCellTooltip title={tooltip} describeChild triggerSx={{ px: 2 }}>
-            <Link
-              component={RouterLink}
-              to={`/app/crops?cropId=${row.crop_id}&offer=${offerId}`}
-              underline="hover"
-              variant="body2"
-              color="textSecondary"
-              sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5 }}
-            >
-              <Inventory2OutlinedIcon fontSize="inherit" />
-              {t('seedDemand.noPackagesAvailable')}
-            </Link>
-          </FullCellTooltip>
-        );
-      case 'calculationError':
-      default:
-        return (
-          <FullCellTooltip title={tooltip} describeChild focusable triggerSx={{ px: 2 }}>
-            <Typography
-              variant="body2"
-              color="warning.main"
-              sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5 }}
-            >
-              <WarningAmberOutlinedIcon fontSize="inherit" />
-              {t('seedDemand.noPackageCalculationPossible')}
-            </Typography>
-          </FullCellTooltip>
-        );
-    }
-  }, [t]);
-
+  // Same order as the visible columns.
   const getRowClipboardValues = useCallback((row: SeedDemand): string[] => [
     getCropLabel(row),
-    getSupplierLabel(row),
     getRequiredAmountLabel(row),
+    getSupplierLabel(row),
     getPackageLabel(row),
   ], [getCropLabel, getPackageLabel, getRequiredAmountLabel, getSupplierLabel]);
 
   const getTableClipboardRows = useCallback((records = rows): string[][] => [
     [
       t('seedDemand.columns.crop'),
-      t('seedDemand.columns.supplier'),
       t('seedDemand.columns.requiredAmount'),
+      t('seedDemand.columns.supplier'),
       t('seedDemand.columns.packages'),
     ],
     ...records.map(getRowClipboardValues),
@@ -367,7 +351,7 @@ export default function SeedDemandPage() {
 
   const isSeedDemandContextMenuTarget = useCallback((target: EventTarget | null): boolean => (
     shouldOpenCustomContextMenu(target) &&
-    closestContextMenuElement(target, 'tr[data-seed-demand-crop-id]') !== null
+    closestContextMenuElement(target, SEED_DEMAND_ITEM_SELECTOR) !== null
   ), []);
   const {
     state: contextMenuState,
@@ -377,7 +361,7 @@ export default function SeedDemandPage() {
   } = useRowContextMenuState<SeedDemand>({ isContextMenuTarget: isSeedDemandContextMenuTarget });
 
   const openContextMenu = useCallback((
-    event: MouseEvent<HTMLTableRowElement>,
+    event: MouseEvent<HTMLElement>,
     row: SeedDemand,
   ): void => {
     if (!isSeedDemandContextMenuTarget(event.target)) {
@@ -389,7 +373,7 @@ export default function SeedDemandPage() {
   }, [isSeedDemandContextMenuTarget, markContextMenuHintUsed, openContextMenuState]);
 
   const handleRowTouchStart = useCallback((
-    event: TouchEvent<HTMLTableRowElement>,
+    event: TouchEvent<HTMLElement>,
     row: SeedDemand,
   ): void => {
     if (event.touches.length !== 1 || !isSeedDemandContextMenuTarget(event.target)) {
@@ -411,12 +395,12 @@ export default function SeedDemandPage() {
   // also run whatever tap behavior the row's interactive contents have
   // (crop link, supplier select) right on top of the context menu the
   // long press just opened.
-  const handleRowTouchEnd = useCallback((event: TouchEvent<HTMLTableRowElement>): void => {
+  const handleRowTouchEnd = useCallback((event: TouchEvent<HTMLElement>): void => {
     rowLongPressTimer.endTouch(event);
   }, [rowLongPressTimer]);
 
   const openKeyboardContextMenu = useCallback((
-    event: KeyboardEvent<HTMLTableRowElement>,
+    event: KeyboardEvent<HTMLElement>,
     row: SeedDemand,
   ): void => {
     const shouldOpenContextMenu = event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10');
@@ -442,6 +426,23 @@ export default function SeedDemandPage() {
     const rect = event.currentTarget.getBoundingClientRect();
     openContextMenuState(row, rect.right - 8, rect.top + 12, event.currentTarget);
   }, [markContextMenuHintUsed, openContextMenuState]);
+
+  // Shared by table rows and cards: right-click, long press and the keyboard
+  // context-menu keys open the same row actions.
+  const getItemProps = (row: SeedDemand) => ({
+    'data-seed-demand-crop-id': row.crop_id,
+    tabIndex: 0,
+    onContextMenu: (event: MouseEvent<HTMLElement>) => openContextMenu(event, row),
+    onKeyDown: (event: KeyboardEvent<HTMLElement>) => openKeyboardContextMenu(event, row),
+    onTouchStart: (event: TouchEvent<HTMLElement>) => handleRowTouchStart(event, row),
+    onTouchMove: handleRowTouchMove,
+    onTouchEnd: handleRowTouchEnd,
+    onTouchCancel: handleRowTouchMove,
+  });
+
+  const handleSupplierSelection = (cropId: number, supplierId: number | null): void => {
+    void handleSupplierChange(cropId, supplierId);
+  };
 
   const openCrop = useCallback((row: SeedDemand): void => {
     navigate(`/app/crops?cropId=${row.crop_id}`);
@@ -476,6 +477,13 @@ export default function SeedDemandPage() {
     void loadRows();
   }, [shouldShowProjectRequiredState]);
 
+  const noResults = (
+    <EmptyStateCard
+      title={t('seedDemand.emptyStates.noResultsTitle')}
+      description={t('seedDemand.emptyStates.noResultsDescription')}
+    />
+  );
+
   if (shouldShowProjectRequiredState && missingProjectReason) {
     return (
       <PageContainer variant="standardCenteredPage">
@@ -488,7 +496,8 @@ export default function SeedDemandPage() {
 
   return (
     <PageContainer variant="standardCenteredPage">
-      <PageSurface variant="contentFit">
+      {/* Cards use the full width; the table keeps its content width. */}
+      <PageSurface variant={isCompactLayout ? 'standardCenteredPage' : 'contentFit'}>
 
         {!isLoading && !error && <Box sx={{ width: '100%', textAlign: 'right' }}>
           <TableExportAction projectId={activeProjectId} title={t('seedDemand.title')}
@@ -523,68 +532,81 @@ export default function SeedDemandPage() {
           />
         ) : null}
 
-        {!isLoading && !error && canCalculateSeedDemand && (
+        {!isLoading && !error && canCalculateSeedDemand && isCompactLayout && (
+          rows.length === 0 ? noResults : (
+            <Stack component="ul" spacing={1} sx={{ listStyle: 'none', m: 0, p: 0 }}>
+              {rows.map((row) => {
+                const amount = formatSeedDemandAmount(row, t);
+                return (
+                  <Card
+                    key={row.crop_id}
+                    component="li"
+                    variant="outlined"
+                    {...getItemProps(row)}
+                    sx={[seedDemandCardSx, contextMenuIndicatorHostSx]}
+                  >
+                    <CardContent sx={{ px: 1.5, py: 1.25, '&:last-child': { pb: 1.25 } }}>
+                      <Stack spacing={1}>
+                        <Stack direction="row" spacing={1} sx={{ alignItems: 'flex-start' }}>
+                          <Typography variant="subtitle1" sx={{ flex: 1, minWidth: 0, fontWeight: 600, lineHeight: 1.3, overflowWrap: 'break-word' }}>
+                            <Link component={RouterLink} to={`/app/crops?cropId=${row.crop_id}`} underline="hover">
+                              {getCropLabel(row)}
+                            </Link>
+                          </Typography>
+                          {amount !== null && (
+                            <SeedDemandAmount row={row} sx={{ typography: 'subtitle1', fontWeight: 600, lineHeight: 1.3 }} />
+                          )}
+                          <ContextMenuIndicator
+                            label={t('common:actions.actions')}
+                            onClick={(event) => openInlineActionMenu(event, row)}
+                            sx={{ my: -0.75, '@media (hover: none)': { display: 'none' } }}
+                          />
+                        </Stack>
+                        <SeedDemandBlockers row={row} labelContext={inputLabelContext} />
+                        <Box sx={seedDemandCardFieldsSx}>
+                          <SeedDemandCardField label={t('seedDemand.columns.supplier')}>
+                            <SeedDemandSupplier row={row} onChange={handleSupplierSelection} />
+                          </SeedDemandCardField>
+                          {hasPackageInformation(row) && (
+                            <SeedDemandCardField label={t('seedDemand.columns.packages')}>
+                              <SeedDemandPackages row={row} compact />
+                            </SeedDemandCardField>
+                          )}
+                        </Box>
+                      </Stack>
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </Stack>
+          )
+        )}
+
+        {!isLoading && !error && canCalculateSeedDemand && !isCompactLayout && (
           <TableSurface sizingMode="contentFit">
           <TableContainer>
-            <Table
-              sx={{
-                '& .MuiTableCell-root': { py: 1 },
-                '@media (max-width: 599px)': {
-                  display: 'block',
-                  '& thead': { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)' },
-                  '& tbody': { display: 'block' },
-                  '& tbody tr': { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', borderBottom: 1, borderColor: 'divider' },
-                  '& tbody td': { display: 'block', minWidth: 0, border: 0, px: 1, overflowWrap: 'anywhere', textAlign: 'start' },
-                  '& .ofp-full-cell-tooltip-trigger': { position: 'static', px: 0 },
-                  '& .MuiSelect-select': { whiteSpace: 'normal', textOverflow: 'clip' },
-                  '& tbody td::before': { content: 'attr(data-label)', display: 'block', typography: 'caption', color: 'text.secondary' },
-                },
-              }}
-            >
+            <Table sx={seedDemandTableSx}>
             <TableHead>
               <TableRow>
                 <TableCell>{t('seedDemand.columns.crop')}</TableCell>
+                <TableCell align="right">{t('seedDemand.columns.requiredAmount')}</TableCell>
                 <TableCell>{t('seedDemand.columns.supplier')}</TableCell>
-                <TableCell align="right">
-                  {t('seedDemand.columns.requiredAmount')}
-                </TableCell>
                 <TableCell>{t('seedDemand.columns.packages')}</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
               {rows.map((row) => {
-                const supplierOptions = row.supplier_options ?? [];
-                const supplierCount = supplierOptions.length;
-                const supplierOptionValues = new Set(supplierOptions.map((option) => String(option.supplier_id)));
-                const selectedSupplierValue = row.selected_supplier_id !== null && row.selected_supplier_id !== undefined
-                  ? String(row.selected_supplier_id)
-                  : '';
-                const selectValue = supplierOptionValues.has(selectedSupplierValue) ? selectedSupplierValue : '';
-                const singleSupplierOption = supplierCount === 1 ? supplierOptions[0] : null;
-
+                const hasAmount = formatSeedDemandAmount(row, t) !== null;
                 return (
                   <TableRow
                     key={row.crop_id}
-                    data-seed-demand-crop-id={row.crop_id}
                     hover
-                    tabIndex={0}
-                    onContextMenu={(event) => openContextMenu(event, row)}
-                    onKeyDown={(event) => openKeyboardContextMenu(event, row)}
-                    onTouchStart={(event) => handleRowTouchStart(event, row)}
-                    onTouchMove={handleRowTouchMove}
-                    onTouchEnd={handleRowTouchEnd}
-                    onTouchCancel={handleRowTouchMove}
-                    sx={{
-                      WebkitTouchCallout: 'none',
-                    }}
+                    {...getItemProps(row)}
+                    sx={{ WebkitTouchCallout: 'none' }}
                   >
-                    <TableCell data-label={t('seedDemand.columns.crop')}>
-                      <Box
-                        sx={contextMenuActionsCellSx}
-                      >
-                        <Box
-                          sx={contextMenuActionsCellTextSx}
-                        >
+                    <TableCell>
+                      <Box sx={contextMenuActionsCellSx}>
+                        <Box sx={seedDemandCropTextSx}>
                           <Link component={RouterLink} to={`/app/crops?cropId=${row.crop_id}`} underline="hover">
                             {getCropLabel(row)}
                           </Link>
@@ -600,67 +622,25 @@ export default function SeedDemandPage() {
                         </Box>
                       </Box>
                     </TableCell>
-                    <TableCell data-label={t('seedDemand.columns.supplier')}>
-                      {supplierCount > 1 ? (
-                        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
-                          <FormControl size="small" sx={{ minWidth: 0, maxWidth: '100%' }}>
-                            <Select
-                              fullWidth
-                              inputProps={{ 'aria-label': t('seedDemand.columns.supplier') }}
-                              value={selectValue}
-                              sx={{
-                                '& .MuiSelect-select': { py: 0.75 },
-                              }}
-                              onChange={(event) => {
-                                const selectedValue = String(event.target.value ?? '');
-                                void handleSupplierChange(
-                                  row.crop_id,
-                                  selectedValue ? Number(selectedValue) : null,
-                                );
-                              }}
-                              displayEmpty
-                            >
-                              {selectValue === '' ? <MenuItem value="">{t('seedDemand.selectSupplier')}</MenuItem> : null}
-                              {supplierOptions.map((option) => (
-                                <MenuItem key={option.supplier_id} value={String(option.supplier_id)}>
-                                  {option.supplier_name}
-                                </MenuItem>
-                              ))}
-                            </Select>
-                          </FormControl>
+                    <TableCell align={hasAmount ? 'right' : 'left'}>
+                      {hasAmount ? <SeedDemandAmount row={row} /> : (
+                        <Box sx={seedDemandBlockersCellSx}>
+                          <SeedDemandBlockers row={row} labelContext={inputLabelContext} />
                         </Box>
-                      ) : supplierCount === 1 && singleSupplierOption ? (
-                        // Only one supplier is assigned, so there is nothing to
-                        // choose: show it as text rather than a disabled select.
-                        <Typography variant="body2" data-testid={`seed-demand-supplier-${row.crop_id}`}>
-                          {singleSupplierOption.supplier_name}
-                        </Typography>
-                      ) : (
-                        <Link component={RouterLink} to={`/app/crops?cropId=${row.crop_id}&offer=new`}
-                          underline="hover" variant="body2">
-                          <span aria-hidden="true">+ </span>{t('seedDemand.assignSupplierAction')}
-                        </Link>
                       )}
                     </TableCell>
-                    <TableCell data-label={t('seedDemand.columns.requiredAmount')} align="right">
-                      {renderRequiredAmountCell(row)}
+                    <TableCell sx={seedDemandSupplierCellSx}>
+                      <SeedDemandSupplier row={row} onChange={handleSupplierSelection} />
                     </TableCell>
-                    <TableCell data-label={t('seedDemand.columns.packages')} sx={hasPackageCellTooltip(row) ? { position: 'relative' } : undefined}>
-                      {renderPackageCell(row)}
+                    <TableCell sx={{ position: 'relative' }}>
+                      <SeedDemandPackages row={row} />
                     </TableCell>
                   </TableRow>
                 );
               })}
             </TableBody>
             </Table>
-            {rows.length === 0 ? (
-              <Box sx={{ p: 2 }}>
-                <EmptyStateCard
-                  title={t('seedDemand.emptyStates.noResultsTitle')}
-                  description={t('seedDemand.emptyStates.noResultsDescription')}
-                />
-              </Box>
-            ) : null}
+            {rows.length === 0 ? <Box sx={{ p: 2 }}>{noResults}</Box> : null}
           </TableContainer>
           </TableSurface>
         )}

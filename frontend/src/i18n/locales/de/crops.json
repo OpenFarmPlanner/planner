@@ -455,10 +455,23 @@
     "noSupplierAvailable": "Keine Lieferantendaten hinterlegt",
     "noSupplierInProject": "Noch kein Lieferant angelegt",
     "inputCrop": "Kultur #{{id}}",
+    "inputActions": {
+      "area": "Beetfläche ergänzen",
+      "rowSpacing": "Reihenabstand ergänzen",
+      "distanceWithinRow": "Abstand in der Reihe ergänzen",
+      "rowLength": "Reihenlänge ergänzen",
+      "seedRate": "Aussaatmenge ergänzen",
+      "seedRateUnit": "Einheit der Aussaatmenge prüfen",
+      "cultivationType": "Anbauart wählen",
+      "cultivationTypes": "Anbauarten prüfen",
+      "tkg": "TKG ergänzen",
+      "other": "Angabe ergänzen"
+    },
     "assignSupplierAction": "Lieferant zuordnen",
     "noSupplierConfiguredTooltip": "Für diese Kultur ist noch kein Lieferant mit Bestellinformationen hinterlegt. Ergänze einen Lieferanten bei der Kultur, um eine Packungsempfehlung zu erhalten.",
     "supplierNotSelectedTooltip": "Für diese Kultur ist noch kein Lieferant ausgewählt. Wähle einen Lieferanten in der Spalte „Lieferant“, damit die passende Packungsgröße berechnet werden kann.",
     "noPackagesAvailable": "Noch nicht hinterlegt",
+    "addPackageSize": "Packungsgröße ergänzen",
     "noPackagesAvailableTooltip": "Für den ausgewählten Lieferanten sind keine Packungsgrößen hinterlegt. Ergänze sie bei der Kultur, um eine Packungsempfehlung zu erhalten.",
     "noPackageCalculationPossible": "Nicht berechenbar",
     "noPackageCalculationPossibleTooltip": "Es konnte keine Packungsempfehlung berechnet werden. Prüfe Gesamtbedarf, ausgewählten Lieferanten und Packungsgrößen.",
@@ -487,7 +500,7 @@
       "crop": "Kultur",
       "supplier": "Lieferant",
       "requiredAmount": "Gesamtbedarf",
-      "packages": "Packungsgrößen"
+      "packages": "Packungen"
     },
     "contextMenu": {
       "openCrop": "Kultur öffnen",

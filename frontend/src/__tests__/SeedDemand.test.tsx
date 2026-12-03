@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import SeedDemandPage from '../pages/SeedDemand';
 import { CommandProvider } from '../commands/CommandProvider';
@@ -66,6 +66,8 @@ vi.mock('../i18n', () => ({
         'seedDemand.calculationBlockers.missingTkg': 'TKG fehlt',
         'seedDemand.calculationBlockers.missingData': 'notwendige Angaben fehlen',
         'seedDemand.packageBlockers.requiredAmountUnavailable': 'Kein Packungsvorschlag. {{details}}',
+        'seedDemand.inputActions.area': 'Beetfläche ergänzen',
+        'seedDemand.inputActions.rowSpacing': 'Reihenabstand ergänzen',
       };
       return Object.entries(options).reduce(
         (text, [name, value]) => text.replace(`{{${name}}}`, String(value)),
@@ -402,7 +404,7 @@ describe('SeedDemandPage', () => {
 
     await waitFor(() => {
       expect(writeText).toHaveBeenCalledWith(
-        'Bohne (Canadian Wonder)\tReinsaat\t184,20 seedDemand.unitGrams\t25 seedDemand.unitGrams × 8',
+        'Bohne (Canadian Wonder)\t184,20 seedDemand.unitGrams\tReinsaat\t25 seedDemand.unitGrams × 8',
       );
     });
   });
@@ -727,8 +729,8 @@ describe('SeedDemandPage', () => {
     await waitFor(() => {
       expect(writeText).toHaveBeenCalledWith(
         [
-          'seedDemand.columns.crop\tseedDemand.columns.supplier\tseedDemand.columns.requiredAmount\tseedDemand.columns.packages',
-          'Salat\tReinsaat\t0,25 seedDemand.unitGrams\tseedDemand.noPackagesAvailable',
+          'seedDemand.columns.crop\tseedDemand.columns.requiredAmount\tseedDemand.columns.supplier\tseedDemand.columns.packages',
+          'Salat\t0,25 seedDemand.unitGrams\tReinsaat\tseedDemand.noPackagesAvailable',
         ].join('\n'),
       );
     });
@@ -824,7 +826,7 @@ describe('SeedDemandPage', () => {
 
     await waitFor(() => {
       expect(writeText).toHaveBeenCalledWith(
-        'Kresse\tReinsaat\tTKG fehlt\t1.000 seedDemand.unitSeeds × 2',
+        'Kresse\tTKG fehlt\tReinsaat\t1.000 seedDemand.unitSeeds × 2',
       );
     });
   });
@@ -1244,9 +1246,9 @@ describe('SeedDemandPage', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByRole('link', { name: /seedDemand.noPackagesAvailable/ })).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /seedDemand.addPackageSize/ })).toBeInTheDocument();
     });
-    expect(screen.getByRole('link', { name: /seedDemand.noPackagesAvailable/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /seedDemand.addPackageSize/ })).toHaveAttribute(
       'href',
       '/app/crops?cropId=8&offer=27',
     );
@@ -1312,7 +1314,10 @@ describe('SeedDemandPage', () => {
             seed_packages: [{ size_value: 25, size_unit: 'g' }],
             package_suggestion: null,
             blocker_inputs: {
-              missing_area: [{ field: 'area_usage_sqm', plan_id: 83, season_id: 7 }, { field: 'area_usage_sqm', plan_id: 86, season_id: 7 }],
+              missing_area: [
+                { field: 'area_usage_sqm', plan_id: 83, season_id: 7, area_name: 'Beet 1', planting_date: '2026-04-01' },
+                { field: 'area_usage_sqm', plan_id: 86, season_id: 7, area_name: 'Beet 2', planting_date: '2026-04-02' },
+              ],
               missing_row_spacing: [{ field: 'row_spacing_m', crop_id: 8 }],
             },
             package_blocker: 'required_amount_unavailable',
@@ -1320,6 +1325,9 @@ describe('SeedDemandPage', () => {
           },
         ],
       },
+    });
+    cropListMock.mockResolvedValue({
+      data: { results: [{ id: 8, name: 'Mais', seed_rate_value: 1, seed_rate_direct_value: null, seed_rate_pre_cultivation_value: null }] },
     });
 
     render(
@@ -1334,15 +1342,20 @@ describe('SeedDemandPage', () => {
     const row = cropLink.closest('tr');
     expect(row).not.toBeNull();
     const cells = Array.from((row as HTMLTableRowElement).querySelectorAll('td'));
-    const links = cells.at(-2)?.querySelectorAll('a');
-    expect(cells.at(-2)).toHaveTextContent('Beetfläche fehlt');
-    expect(cells.at(-2)).toHaveTextContent('Reihenabstand fehlt');
-    expect(Array.from(links ?? [], link => link.getAttribute('href'))).toEqual([
-      '/app/planting-plans?planId=83&edit=true&demandField=area_m2&sourceSeason=7',
-      '/app/planting-plans?planId=86&edit=true&demandField=area_m2&sourceSeason=7',
-      '/app/crops?cropId=8&action=edit&focus=row_spacing_m',
+    expect(cells).toHaveLength(4);
+    const totalDemandCell = cells[1];
+    expect(totalDemandCell).toHaveTextContent('Beetfläche fehlt');
+    expect(totalDemandCell).toHaveTextContent('Reihenabstand fehlt');
+    expect(totalDemandCell).toHaveClass('MuiTableCell-alignLeft');
+    const links = Array.from(totalDemandCell.querySelectorAll('a'));
+    expect(links.map(link => [link.textContent, link.getAttribute('href')])).toEqual([
+      [expect.stringMatching(/^Beetfläche ergänzen\u00a0· Beet 1\u00a0· /), '/app/planting-plans?planId=83&edit=true&demandField=area_m2&sourceSeason=7'],
+      [expect.stringMatching(/^Beetfläche ergänzen\u00a0· Beet 2\u00a0· /), '/app/planting-plans?planId=86&edit=true&demandField=area_m2&sourceSeason=7'],
+      ['Reihenabstand ergänzen\u00a0· Mais', '/app/crops?cropId=8&action=edit&focus=row_spacing_m'],
     ]);
-    expect(cells.at(-1)?.textContent).toBe('—');
+    expect(totalDemandCell).not.toHaveTextContent('#');
+    expect(cells[2]).toHaveTextContent('Reinsaat');
+    expect(cells[3].textContent).toBe('—');
 
     const packageTrigger = cells.at(-1)?.querySelector('.ofp-full-cell-tooltip-trigger');
     expect(packageTrigger).not.toBeNull();
@@ -1350,5 +1363,117 @@ describe('SeedDemandPage', () => {
     expect(await screen.findByRole('tooltip', { name: /Kein Packungsvorschlag/ })).toHaveTextContent(
       'Kein Packungsvorschlag. Fehlende Angaben: Beetfläche fehlt, Reihenabstand fehlt.',
     );
+  });
+
+  it('orders the columns crop, total demand, supplier and packages with right-aligned amounts', async () => {
+    listMock.mockResolvedValue({
+      data: {
+        count: 1, next: null, previous: null,
+        results: [{
+          crop_id: 1, crop_name: 'Bohne', supplier: 'Reinsaat',
+          supplier_options: [{ supplier_id: 10, supplier_name: 'Reinsaat' }], selected_supplier_id: 10,
+          required_amount_value: 4, required_amount_unit: 'g', total_grams: 4,
+          package_suggestion: null, warning: null,
+        }],
+      },
+    });
+
+    render(
+      <MemoryRouter>
+        <FocusManagerProvider><CommandProvider>
+          <SeedDemandPage />
+        </CommandProvider></FocusManagerProvider>
+      </MemoryRouter>
+    );
+
+    const cropLink = await screen.findByRole('link', { name: 'Bohne' });
+    expect(screen.getAllByRole('columnheader').map(header => header.textContent)).toEqual([
+      'seedDemand.columns.crop',
+      'seedDemand.columns.requiredAmount',
+      'seedDemand.columns.supplier',
+      'seedDemand.columns.packages',
+    ]);
+    const cells = Array.from(cropLink.closest('tr')?.querySelectorAll('td') ?? []);
+    expect(cells[1]).toHaveTextContent('4,00 seedDemand.unitGrams');
+    expect(cells[1]).toHaveClass('MuiTableCell-alignRight');
+    expect(cells[2]).toHaveTextContent('Reinsaat');
+  });
+
+  describe('on a phone', () => {
+    const originalMatchMedia = window.matchMedia;
+
+    beforeEach(() => {
+      window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+        matches: true,
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      }));
+    });
+
+    afterEach(() => {
+      window.matchMedia = originalMatchMedia;
+    });
+
+    it('shows compact cards with every correction and no disclosure', async () => {
+      listMock.mockResolvedValue({
+        data: {
+          count: 2, next: null, previous: null,
+          results: [
+            {
+              crop_id: 10, crop_name: 'Karotte', supplier: '', supplier_options: [], selected_supplier_id: null,
+              required_amount_value: null, required_amount_unit: 'g', total_grams: null,
+              calculation_blockers: ['missing_area', 'missing_row_spacing'],
+              blocker_inputs: {
+                missing_area: [{ field: 'area_usage_sqm', plan_id: 83, season_id: 7, area_name: 'Beet 1', planting_date: null }],
+                missing_row_spacing: [{ field: 'row_spacing_m', crop_id: 10 }],
+              },
+              package_blocker: 'required_amount_unavailable', package_suggestion: null, warning: null,
+            },
+            {
+              crop_id: 11, crop_name: 'Kresse', supplier: '',
+              supplier_options: [{ supplier_id: 10, supplier_name: 'Nord' }, { supplier_id: 11, supplier_name: 'Süd' }],
+              selected_supplier_id: 11, required_amount_value: 4, required_amount_unit: 'g', total_grams: 4,
+              seed_packages: [{ size_value: 5, size_unit: 'g' }],
+              package_suggestion: { selection: [{ size_value: 5, size_unit: 'g', count: 1 }], total_amount: 5, overage: 1, pack_count: 1 },
+              warning: null,
+            },
+          ],
+        },
+      });
+
+      render(
+        <MemoryRouter>
+          <FocusManagerProvider><CommandProvider>
+            <SeedDemandPage />
+          </CommandProvider></FocusManagerProvider>
+        </MemoryRouter>
+      );
+
+      const carrot = (await screen.findByRole('link', { name: 'Karotte' })).closest('li') as HTMLElement;
+      expect(screen.queryByRole('table')).not.toBeInTheDocument();
+      expect(document.querySelector('button[aria-expanded]')).toBeNull();
+      expect(carrot).toHaveTextContent('Beetfläche fehlt');
+      expect(within(carrot).getByRole('link', { name: 'Beetfläche ergänzen\u00a0· Beet 1' })).toHaveAttribute(
+        'href', '/app/planting-plans?planId=83&edit=true&demandField=area_m2&sourceSeason=7',
+      );
+      expect(within(carrot).getByRole('link', { name: 'Reihenabstand ergänzen' })).toBeInTheDocument();
+      expect(within(carrot).getByRole('link', { name: /seedDemand.assignSupplierAction/ })).toBeInTheDocument();
+      expect(within(carrot).queryByText('seedDemand.columns.packages')).not.toBeInTheDocument();
+      expect(within(carrot).queryByText('seedDemand.columns.crop')).not.toBeInTheDocument();
+
+      const cress = screen.getByRole('link', { name: 'Kresse' }).closest('li') as HTMLElement;
+      expect(within(cress).getByText('4,00 seedDemand.unitGrams')).toBeInTheDocument();
+      expect(within(cress).getByRole('combobox', { name: 'seedDemand.columns.supplier' })).toHaveTextContent('Süd');
+      expect(within(cress).getByText('seedDemand.columns.packages')).toBeInTheDocument();
+      expect(within(cress).getByText('5 seedDemand.unitGrams')).toBeInTheDocument();
+
+      fireEvent.contextMenu(cress);
+      expect(screen.getByRole('menuitem', { name: 'seedDemand.contextMenu.openCrop' })).toBeInTheDocument();
+    });
   });
 });

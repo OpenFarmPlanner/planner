@@ -464,10 +464,23 @@
     "noSupplierAvailable": "Nessun dato del fornitore registrato",
     "noSupplierInProject": "Nessun fornitore ancora creato",
     "inputCrop": "Coltura n. {{id}}",
+    "inputActions": {
+      "area": "Aggiungi la superficie dell'aiuola",
+      "rowSpacing": "Aggiungi la distanza tra le file",
+      "distanceWithinRow": "Aggiungi la distanza sulla fila",
+      "rowLength": "Aggiungi la lunghezza delle file",
+      "seedRate": "Aggiungi la dose di semina",
+      "seedRateUnit": "Controlla l'unità della dose di semina",
+      "cultivationType": "Scegli il tipo di coltivazione",
+      "cultivationTypes": "Controlla i tipi di coltivazione",
+      "tkg": "Aggiungi il peso di mille semi",
+      "other": "Completa il dato"
+    },
     "assignSupplierAction": "Assegna fornitore",
     "noSupplierConfiguredTooltip": "Questa coltura non ha ancora un fornitore con informazioni per l'ordine. Aggiungi un fornitore alla coltura per ottenere un suggerimento di confezioni.",
     "supplierNotSelectedTooltip": "Non è ancora stato selezionato un fornitore per questa coltura. Scegline uno nella colonna «Fornitore» per calcolare il formato adatto della confezione.",
     "noPackagesAvailable": "Non ancora registrato",
+    "addPackageSize": "Aggiungi il formato della confezione",
     "noPackagesAvailableTooltip": "Non sono registrati formati di confezioni per il fornitore selezionato. Aggiungili alla coltura per ottenere un suggerimento di confezioni.",
     "noPackageCalculationPossible": "Non calcolabile",
     "noPackageCalculationPossibleTooltip": "Impossibile calcolare un suggerimento di confezioni. Verifica fabbisogno totale, fornitore selezionato e formati delle confezioni.",
@@ -496,7 +509,7 @@
       "crop": "Coltura",
       "supplier": "Fornitore",
       "requiredAmount": "Fabbisogno totale",
-      "packages": "Formati delle confezioni"
+      "packages": "Confezioni"
     },
     "contextMenu": {
       "openCrop": "Apri coltura",
