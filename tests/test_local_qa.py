@@ -362,7 +362,7 @@ class DocumentationOnlySyncTests(unittest.TestCase):
             "mergeCommit": {"oid": f"merge-{number}"} if state == "MERGED" else None,
             "files": {
                 "pageInfo": {"hasNextPage": more},
-                "nodes": [{"path": p} for p in paths],
+                "nodes": [{"path": p, "changeType": "MODIFIED"} for p in paths],
             },
         }
 
@@ -403,6 +403,20 @@ class DocumentationOnlySyncTests(unittest.TestCase):
                 }
             ],
         )
+
+    def test_file_changes_with_unverified_source_paths_retain_the_queue_row(self):
+        for change in ("RENAMED", "COPIED", "CHANGED", None):
+            with self.subTest(change=change):
+                docs = self.pr("docs/api-guide.md")
+                docs["files"]["nodes"][0]["changeType"] = change
+                self.assertEqual(self.sync({1700: self.live(docs)}), [])
+
+    def test_added_and_deleted_guides_can_qualify_for_documentation_only_sync(self):
+        docs = self.pr("docs/guide.md", "docs/obsolete.md")
+        added, deleted = docs["files"]["nodes"]
+        added["changeType"] = "ADDED"
+        deleted["changeType"] = "DELETED"
+        self.assertTrue(qa.rounds.documentation_only(self.live(docs)))
 
     def test_rows_needing_review_or_evidence_are_not_proposed(self):
         docs = self.pr("docs/a.md")

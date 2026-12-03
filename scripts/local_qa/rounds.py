@@ -60,7 +60,9 @@ def metadata(numbers, files=False):
     """Fetch lightweight implementation evidence. Codex resolves ambiguous links in the live preflight."""
     out = {}
     changed = (
-        " files(first:100) { pageInfo { hasNextPage } nodes { path } }" if files else ""
+        " files(first:100) { pageInfo { hasNextPage } nodes { path changeType } }"
+        if files
+        else ""
     )
     for start in range(0, len(numbers), 25):
         chunk = numbers[start : start + 25]
@@ -115,7 +117,12 @@ def documentation_only(live):
             or not changed
             or changed["pageInfo"]["hasNextPage"]
             or not changed["nodes"]
-            or not all(is_documentation(f["path"]) for f in changed["nodes"])
+            # Renames and copies expose only their destination in this API.
+            or not all(
+                f.get("changeType") in {"ADDED", "MODIFIED", "DELETED"}
+                and is_documentation(f["path"])
+                for f in changed["nodes"]
+            )
         ):
             return False
     return True
