@@ -20,6 +20,8 @@ const labels: Record<string, string> = {
   'globalMenu.pageHelpUnavailable': 'Für diese Seite ist keine spezifische Hilfe verfügbar.',
   'globalMenu.appHelp': 'App-Hilfe',
   'globalMenu.feedback': 'Feedback geben',
+  'globalMenu.whatsNew': 'Was ist neu?',
+  'globalMenu.whatsNewUnread': 'Neu',
   'commandPalette.commands.logout': 'Abmelden',
   'language.label': 'Sprache',
   'projectSwitcher.ariaLabel': 'Aktives Projekt wechseln',
@@ -51,6 +53,23 @@ const baseProps = {
 };
 
 describe('GlobalMenu (desktop)', () => {
+  it('offers What\'s New after the app help, marked while entries are unread', async () => {
+    const anchor = document.createElement('button');
+    document.body.appendChild(anchor);
+    const onOpenWhatsNew = vi.fn();
+    const onClose = vi.fn();
+    const { rerender } = render(
+      <GlobalMenu {...baseProps} onClose={onClose} anchorEl={anchor} onOpenWhatsNew={onOpenWhatsNew} whatsNewUnread />,
+    );
+    const items = screen.getAllByRole('menuitem').map((item) => item.textContent);
+    expect(items.slice(3, 5)).toEqual(['App-Hilfe', 'Was ist neu?Neu']);
+    rerender(<GlobalMenu {...baseProps} onClose={onClose} anchorEl={anchor} onOpenWhatsNew={onOpenWhatsNew} />);
+    const entry = screen.getByRole('menuitem', { name: 'Was ist neu?' });
+    await userEvent.click(entry);
+    expect(onClose).toHaveBeenCalled();
+    expect(onOpenWhatsNew).toHaveBeenCalled();
+  });
+
   it('keeps the global menu scoped to project, account, and application settings', () => {
     const anchor = document.createElement('button');
     document.body.appendChild(anchor);

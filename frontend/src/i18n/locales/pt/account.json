@@ -218,5 +218,13 @@
       "usageHint": "Utilizar como cabeçalho HTTP: Authorization: Bearer <token>",
       "confirm": "Já guardei o token"
     }
+  },
+  "whatsNew": {
+    "title": "O que há de novo?",
+    "description": "Após atualizações importantes, um breve resumo no máximo uma vez por semana. O histórico continua disponível no menu.",
+    "autoShow": "Mostrar atualizações automaticamente",
+    "openHistory": "Mostrar todas as novidades",
+    "saved": "Guardado.",
+    "saveFailed": "Não foi possível guardar a definição. Tente novamente."
   }
 }

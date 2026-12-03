@@ -294,7 +294,10 @@
     "expandSidebar": "Expand sidebar",
     "dashboardLink": "Go to dashboard",
     "openMobileMenu": "Open menu",
-    "moreActions": "More"
+    "moreActions": "More",
+    "whatsNew": "What's new?",
+    "whatsNewUnread": "New",
+    "moreActionsWithUpdates": "More, new updates available"
   },
   "pageHelp": {
     "dashboard": "Help for dashboard",
@@ -497,5 +500,20 @@
   "backToProject": {
     "named": "Back to {{project}}",
     "overview": "Back to the overview"
+  },
+  "whatsNew": {
+    "title": "What's new?",
+    "readMore": "Read more",
+    "categories": {
+      "new": "New",
+      "improved": "Improved",
+      "fixed": "Fixed"
+    },
+    "unread": "Unread",
+    "unavailable": "No longer available",
+    "details": "Details",
+    "open": "Take a look",
+    "empty": "No news yet.",
+    "loadFailed": "The news could not be loaded."
   }
 }
