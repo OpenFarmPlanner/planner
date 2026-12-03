@@ -23,6 +23,7 @@ test('only verified completion or an explicit exemption/approval can allow the g
     ['review_pending', {}],
     ['claude_allowance_exhausted', { claude: { state: 'claude_allowance_exhausted' } }],
     ['claude_failed', { failed: true }],
+    ['review_pending', { claude: { ...completed, state: 'claude_finishing' } }],
     ['codex_pending', { request: {} }],
     ['codex_rejected', { request: {}, rejection: {} }],
     ['manual_review_required', { triage: { ...triage, self_changed: true } }],
@@ -132,6 +133,96 @@ test('snapshot requires completed provider job and evidence for current head/sco
   assert.equal((await snapshot(f.args)).state, 'stale_review');
   f.pr.head.sha = OLD;
   assert.equal((await snapshot(f.args)).state, 'stale_head');
+});
+
+test('completion evidence read while its provider job is still finishing stays pending', async () => {
+  for (const status of ['queued', 'in_progress']) {
+    const f = fixture();
+    Object.assign(f.jobs[1], { status, conclusion: null });
+    const reader = f.args.artifactReader;
+    // The jobs list predates the artifact read; success becomes visible in between.
+    f.args.artifactReader = async args => {
+      const report = await reader(args);
+      if (args.name === 'security-review-completion') f.jobs[1] = { ...f.jobs[1], status: 'completed', conclusion: 'success' };
+      return report;
+    };
+    const pending = await snapshot(f.args);
+    assert.deepEqual([pending.state, pending.allowed], ['review_pending', false], status);
+    assert.equal((await snapshot(f.args)).state, 'claude_completed', status);
+  }
+  const f = fixture();
+  Object.assign(f.jobs[1], { status: 'in_progress', conclusion: null });
+  f.artifacts['security-review-completion'] = { ...completed, head_sha: OLD };
+  assert.equal((await snapshot(f.args)).state, 'review_pending');
+  Object.assign(f.jobs[1], { status: 'completed', conclusion: 'success' });
+  assert.equal((await snapshot(f.args)).state, 'stale_review');
+  for (const changes of [{ scope: [] }, { result: 'issues_open' }, { provider: 'codex' }]) {
+    f.artifacts['security-review-completion'] = { ...completed, ...changes };
+    assert.equal((await snapshot(f.args)).allowed, false, JSON.stringify(changes));
+  }
+  f.artifacts['security-review-completion'] = completed;
+  for (const conclusion of ['failure', 'cancelled', 'timed_out', 'skipped', 'neutral']) {
+    Object.assign(f.jobs[1], { status: 'completed', conclusion });
+    assert.equal((await snapshot(f.args)).state, 'claude_failed', conclusion);
+  }
+  Object.assign(f.jobs[1], { status: 'in_progress', conclusion: null });
+  f.jobs[0].conclusion = 'failure';
+  assert.equal((await snapshot(f.args)).state, 'claude_failed');
+  f.jobs[0].conclusion = 'success';
+  // A wrong run or attempt yields no evidence; an unfinished job never fills that gap.
+  delete f.artifacts['security-review-completion'];
+  assert.equal((await snapshot(f.args)).state, 'review_pending');
+  Object.assign(f.jobs[1], { status: 'completed', conclusion: 'success' });
+  assert.equal((await snapshot(f.args)).state, 'review_pending');
+  f.jobs.splice(1, 1);
+  f.artifacts['security-review-completion'] = completed;
+  assert.equal((await snapshot(f.args)).state, 'claude_failed');
+});
+
+test('a completion artifact that is listed but not yet downloadable stays pending only while its job finishes', async () => {
+  const f = fixture();
+  Object.assign(f.jobs[1], { status: 'in_progress', conclusion: null });
+  const reader = f.args.artifactReader;
+  const failWith = error => async args => {
+    if (args.name === 'security-review-completion') throw error;
+    return reader(args);
+  };
+  f.args.artifactReader = failWith(Object.assign(new Error('Not Found'), { status: 404 }));
+  assert.equal((await snapshot(f.args)).state, 'review_pending');
+  // Once the job has a conclusion, an unreadable artifact is no longer a timing gap.
+  Object.assign(f.jobs[1], { status: 'completed', conclusion: 'success' });
+  await assert.rejects(snapshot(f.args), /Not Found/);
+  // Other read errors are never treated as pending.
+  Object.assign(f.jobs[1], { status: 'in_progress', conclusion: null });
+  f.args.artifactReader = failWith(Object.assign(new Error('Forbidden'), { status: 403 }));
+  await assert.rejects(snapshot(f.args), /Forbidden/);
+});
+
+test('bounded polling waits for a finishing provider job and stops on its real conclusion', async () => {
+  let time = 0, polls = 0;
+  const core = { info() {}, setOutput() {}, setFailed() {},
+    summary: { addHeading() { return this; }, addRaw() { return this; }, async write() {} } };
+  const poll = async (conclusion, finishAfter) => {
+    const f = fixture();
+    Object.assign(f.jobs[1], { status: 'in_progress', conclusion: null });
+    time = 0; polls = 0;
+    const result = await enforce({ github: f.args.github, context: f.args.context, core, expectedHead: HEAD,
+      timeoutMs: 100, intervalMs: 30, now: () => time, wait: async ms => { time += ms; },
+      inspect: async args => {
+        if (++polls > finishAfter) Object.assign(f.jobs[1], { status: 'completed', conclusion });
+        return snapshot({ ...f.args, ...args });
+      } });
+    return { result, polls };
+  };
+  let { result, polls: count } = await poll('success', 2);
+  assert.deepEqual([result.state, result.allowed, count], ['claude_completed', true, 3]);
+  ({ result, polls: count } = await poll('failure', 1));
+  assert.deepEqual([result.state, result.allowed, count], ['claude_failed', false, 2]);
+  ({ result } = await poll('cancelled', 1));
+  assert.equal(result.state, 'claude_failed');
+  ({ result } = await poll('success', Infinity));
+  assert.deepEqual([result.state, result.allowed], ['timed_out', false]);
+  assert.match(result.reason, /review_pending/);
 });
 
 test('authenticated local execution is accepted without a manual approval or available cloud provider', async () => {

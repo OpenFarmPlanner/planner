@@ -4,7 +4,7 @@ Use the download button beside the table controls. On a phone, the Growing Areas
 
 **Current view** includes every saved row matching the active filters, across API pages, grid pages and collapsed groups. **All records in this table** ignores search and filters. Both use the current project and the page’s season context. The export fetches the data again with the signed-in user’s access. A failed request or a context change interrupts the download. Recoverable errors and empty selections keep the dialog open for retry. An expired session returns you to sign-in.
 
-Files use the current interface language for headers and the download name. ODS, XLSX and CSV appear in that order. The table dialogs remember the last successful format in this browser. Crops retains its own saved preference and its portable JSON option. Copy table remains available in the existing row context menus.
+Files use the current interface language for headers, choice values and the download name. Calendar dates are date cells shown without a time in that language's date format (20.05.2023 in German). ODS, XLSX and CSV appear in that order. The table dialogs remember the last successful format in this browser. Crops retains its own saved preference and its portable JSON option. Copy table remains available in the existing row context menus.
 
 | Page | Exported rows and columns |
 | --- | --- |

@@ -217,8 +217,13 @@ exact sorted file scope, a completed result and no unresolved findings. After
 fixes, Claude re-reviews the final diff. Validation uses the parser from the
 immutable base, not its PR-modified copy. Normalized evidence (not raw execution
 logs) is published as an artifact bound to the workflow run and attempt.
-The gate checks the provider job actually succeeded too. Expired, missing,
-malformed, wrong-PR, old-attempt and stale-head evidence never passes.
+The gate checks the provider job actually succeeded too. The job uploads its
+evidence before it ends, so `claude_completed` evidence whose job is still
+queued or running, or an evidence artifact that is listed but not yet
+downloadable (404) while the job runs, stays `review_pending` until the job's
+own conclusion is known: success completes, failure, cancellation, timeout or skip is
+`claude_failed` (#1091). Expired, missing, malformed, wrong-PR, old-attempt
+and stale-head evidence never passes.
 
 | State | Meaning and check behavior |
 | --- | --- |

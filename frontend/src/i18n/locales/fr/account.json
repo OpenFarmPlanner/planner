@@ -218,5 +218,13 @@
       "usageHint": "Utilisez-le comme en-tête HTTP : Authorization: Bearer <token>",
       "confirm": "J'ai conservé le jeton"
     }
+  },
+  "whatsNew": {
+    "title": "Quoi de neuf ?",
+    "description": "Après les mises à jour importantes, un bref aperçu au plus une fois par semaine. L’historique reste accessible dans le menu.",
+    "autoShow": "Afficher automatiquement les mises à jour",
+    "openHistory": "Afficher toutes les nouveautés",
+    "saved": "Enregistré.",
+    "saveFailed": "Le paramètre n’a pas pu être enregistré. Veuillez réessayer."
   }
 }
