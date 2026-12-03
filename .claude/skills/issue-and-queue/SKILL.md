@@ -32,7 +32,9 @@ Search open **and closed** issues, related implementation PRs and existing epics
 Search both the concrete problem and its domain terms; inspect candidate bodies
 and outcomes. Reuse/update an appropriate open issue. Link prior fixes and
 explain a distinct regression before creating another issue. Do not reopen a
-closed issue without authorization. An existing open PR remains a queue gate.
+closed issue without authorization. An existing open implementation PR prevents
+duplicate or conflicting work; explicit PR rows remain global selection gates
+under the canonical execution rules.
 
 ## 3. Capture the agreed issue
 
@@ -82,6 +84,13 @@ File the follow-up without routine confirmation, but add it to #1058 only on
 explicit owner instruction. Filing does not commission its implementation.
 
 ## 4. Apply the smallest queue edit
+
+During commissioned parallel execution, only the coordinator performs queue
+edits, cleanup, gate insertion, manual-test backfill and marker verification.
+Delegated workers report their evidence and test hints to the coordinator.
+Preserve its active assignment record; an owner-directed administrative edit
+does not transfer coordination or start another worker. Follow the canonical
+[assignment procedure](../../../docs/work-execution-queue.md#assignment-ownership-and-isolation).
 
 Use only #1058. Apply the requested position exactly; use the documented append
 rule when a queue request has no position. Preserve unrelated prose, PR gates,
