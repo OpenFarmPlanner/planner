@@ -2,6 +2,7 @@ import AddIcon from '@mui/icons-material/Add';
 import AgricultureIcon from '@mui/icons-material/Agriculture';
 import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
+import CloudDoneOutlinedIcon from '@mui/icons-material/CloudDoneOutlined';
 import DeleteIcon from '@mui/icons-material/Delete';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined';
 import EditIcon from '@mui/icons-material/Edit';
@@ -23,6 +24,7 @@ import RoomOutlinedIcon from '@mui/icons-material/RoomOutlined';
 import SwapHorizIcon from '@mui/icons-material/SwapHoriz';
 import SwapVertIcon from '@mui/icons-material/SwapVert';
 import TabIcon from '@mui/icons-material/Tab';
+import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import {
   Box,
@@ -169,6 +171,8 @@ const PAGE_SYMBOL_DEFINITIONS: Partial<Record<HelpPageKey, SymbolDefinition[]>> 
     { key: 'fit', icon: <FitScreenIcon fontSize="small" /> },
     { key: 'fullscreen', icon: <FullscreenIcon fontSize="small" /> },
     { key: 'editToggle', icon: <EditOutlinedIcon fontSize="small" sx={{ color: 'success.dark' }} /> },
+    { key: 'saveStatus', icon: <CloudDoneOutlinedIcon fontSize="small" sx={{ color: 'text.secondary' }} /> },
+    { key: 'layoutWarnings', icon: <WarningAmberIcon fontSize="small" sx={{ color: 'warning.main' }} /> },
     ...(['site', 'parcel'] as const).map(kind => ({
       key: kind === 'site' ? 'freeSite' : 'freeParcel',
       icon: <Box aria-hidden sx={theme => ({

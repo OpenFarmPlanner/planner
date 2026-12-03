@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import {
   Alert,
   Box,
@@ -31,8 +31,11 @@ import { dismissActionSnackbar, removeGlobalSnackbarAction, showGlobalSnackbar, 
 import { DELETE_UNDO_DURATION_MS } from "../components/data-grid/DeleteUndoSnackbar";
 import { AreaRemovalDialog } from "../components/hierarchy/geometryChange/AreaRemovalDialog";
 import { areaRemovalMessage } from "../components/hierarchy/geometryChange/areaRemovalFeedback";
-import { GEOMETRY_CHANGE_COMMITTED_EVENT, type AreaRemovalRequest, type GeometryChangeCommitted } from "../components/hierarchy/geometryChange/geometryChangeBridge";
+import {
+  GEOMETRY_CHANGE_COMMITTED_EVENT, isGeometryChangeOpen, subscribeGeometryChangeOpen, type AreaRemovalRequest, type GeometryChangeCommitted,
+} from "../components/hierarchy/geometryChange/geometryChangeBridge";
 import { useCommittedGraphicUndo } from "./useCommittedGraphicUndo";
+import { useGraphicSaveStatus } from "./graphicalSaveStatus";
 import { GraphicalPlanCreateDialog } from "./GraphicalPlanCreateDialog";
 import { GraphicalAreaPositionDialog } from './GraphicalAreaPositionDialog';
 import {
@@ -74,7 +77,11 @@ import {
   clampDelta, moveDeltaToStored, moveDeltaToView, moveFits, pickBoxedAreas, storedDelta, useGraphicalMoveSelection,
   type BoxableArea, type MoveKind, type MoveSelection, type MoveSelectionItem, type MoveTarget,
 } from "./useGraphicalMoveSelection";
-import { DraftHistoryButtons, GraphicalContextToolbar } from "./GraphicalContextToolbar";
+import { GraphicalContextToolbar } from "./GraphicalContextToolbar";
+import { GRAPHICAL_SIDEBAR_RAIL_WIDTH, GRAPHICAL_SIDEBAR_WIDTH, GraphicalSidebar, type GraphicalSidebarAction } from "./GraphicalSidebar";
+import { AppTooltip } from "../components/AppTooltip";
+import AddIcon from "@mui/icons-material/Add";
+import ControlPointDuplicateIcon from "@mui/icons-material/ControlPointDuplicate";
 import SpaceDashboardOutlinedIcon from "@mui/icons-material/SpaceDashboardOutlined";
 import { cropLayoutChanged, cropLayoutRect, cropLayoutSpacing, useCropLayoutEdit } from "./useCropLayoutEdit";
 import { AGGREGATE_MIN_STEMS, AGGREGATE_MIN_TASK_STEMS } from "./individualPlantAggregation";
@@ -185,6 +192,12 @@ import { hasPendingFieldLayout, saveTrackedFieldLayout, waitForLocationLayoutSav
 
 /** Space kept between the dimension toolbar and an area selected near the top of the canvas (#1776). */
 const TOOLBAR_SELECTION_MARGIN = 8;
+const SIDEBAR_STORAGE_KEY = 'graphicalSidebar';
+
+/** Expanded on first use; afterwards the grower's explicit choice for this browser session. */
+function readSidebarExpanded(): boolean {
+  try { return sessionStorage.getItem(SIDEBAR_STORAGE_KEY) !== 'collapsed'; } catch { return true; }
+}
 
 /** Object keys look like `bed:12`; an area selection holds one kind and no plants (#1637). */
 function sameAreaKind(first: string, second: string): boolean {
@@ -262,8 +275,6 @@ export default function GraphicalFields({
   requestedIndividualPlan,
   editRequestedIndividualPlan,
   requestedCropLayout,
-  cropCreationLocation,
-  onCropCreationHandled,
   individualCreationTarget,
   onIndividualCreationHandled,
   individualPlantsInWorkspaceToolbar = false,
@@ -276,6 +287,7 @@ export default function GraphicalFields({
   selectedLocationId,
   cameraState: controlledCameraState,
   onCameraStateChange,
+  onSaveStatusChange,
 }: GraphicalFieldsProps) {
   const { t } = useTranslation(["fields", "common", "ganttChart", "plantingPlans"]);
   const theme = useTheme();
@@ -366,6 +378,7 @@ export default function GraphicalFields({
   const [areaPositionDraft, setAreaPositionDraft] = useState<AreaPositionDraft | null>(null);
   const [moveOverlapping, setMoveOverlapping] = useState(false);
   const [moveSaving, setMoveSaving] = useState(false);
+  const [historyFailed, setHistoryFailed] = useState(false);
   const movePending = useRef(false);
   const moveDrag = useRef<{ node: Konva.Node; drag: AreaDragOptions } | null>(null);
   const moveKeys = useRef<{ session: AreaMoveSession; held: Set<string>; dx: number; dy: number } | null>(null);
@@ -499,6 +512,12 @@ export default function GraphicalFields({
   }, [cropLayoutMoveScope, cancelLayoutMoveGesture]);
   // Ctrl/⌘+Z for checked saved changes of this Graphic session (#1780).
   const committedUndo = useCommittedGraphicUndo(canRevertHistory, canEditPhysicalAreas);
+  // Every checked write that returns a batch was acknowledged by the server, also those finished by a dialog.
+  const [acknowledgedWrites, setAcknowledgedWrites] = useState(0);
+  const recordCommittedWrite: typeof committedUndo.record = (...args) => {
+    setAcknowledgedWrites(count => count + 1);
+    committedUndo.record(...args);
+  };
   const resetCommittedHistory = committedUndo.reset;
   useEffect(() => { queueMicrotask(resetCommittedHistory); }, [selectionScope, resetCommittedHistory]);
   useEffect(() => {
@@ -506,7 +525,7 @@ export default function GraphicalFields({
       const { batchId, graphicScope } = (event as CustomEvent<GeometryChangeCommitted>).detail;
       if (graphicScope && (graphicScope.locationId !== activeLocationId
         || graphicScope.season !== (activeSeasonId ?? null))) return;
-      committedUndo.record(batchId, false, true);
+      recordCommittedWrite(batchId, false, true);
     };
     window.addEventListener(GEOMETRY_CHANGE_COMMITTED_EVENT, onCommitted);
     return () => window.removeEventListener(GEOMETRY_CHANGE_COMMITTED_EVENT, onCommitted);
@@ -715,7 +734,18 @@ export default function GraphicalFields({
   const [optionalHintHeight, optionalHintRef] = useGraphicControlHeight();
   const [individualSheetHeight, individualSheetRef] = useGraphicControlHeight();
   const compactPlanting = useMediaQuery(theme.breakpoints.down('md'));
-  const stageHeight = Math.max(1, measuredStageHeight - optionalHintHeight - (compactPlanting ? individualSheetHeight : 0));
+  // The contextual sidebar (#1993) docks to the right on wide layouts and is a bottom sheet below.
+  const wideSidebar = !compactPlanting;
+  const [sidebarExpanded, setSidebarExpandedState] = useState(readSidebarExpanded);
+  const setSidebarExpanded = useCallback((expanded: boolean) => {
+    setSidebarExpandedState(expanded);
+    try { sessionStorage.setItem(SIDEBAR_STORAGE_KEY, expanded ? 'expanded' : 'collapsed'); } catch { /* Storage may be disabled. */ }
+  }, []);
+  const [sheetExpanded, setSheetExpanded] = useState(false);
+  const [inspectorTarget, setInspectorTarget] = useState<HTMLDivElement | null>(null);
+  const [sidebarSheetHeight, sidebarSheetRef] = useGraphicControlHeight();
+  const stageHeight = Math.max(1, measuredStageHeight - optionalHintHeight
+    - (compactPlanting ? individualSheetHeight + sidebarSheetHeight : 0));
   useEffect(() => {
     onFullscreenChange?.(fullscreenLocationId !== null);
   }, [fullscreenLocationId, onFullscreenChange]);
@@ -1016,7 +1046,7 @@ export default function GraphicalFields({
   );
   const finishCheckedPlantMove = useEventCallback((batchId: number | null, scope: string) => {
     if (batchId === null || scope !== selectionScope) return;
-    committedUndo.record(batchId, true);
+    recordCommittedWrite(batchId, true);
     locationPlans.invalidate();
     selectedPlans.refresh();
   });
@@ -1401,7 +1431,7 @@ export default function GraphicalFields({
         const { data } = await layoutAPI.moveByLocation(locationId, { ...request, dx, dy });
         applyLocationLayouts(locationId, data);
         if (activeLocationRef.current === locationId) {
-          committedUndo.record(data.batch_id, true, true);
+          recordCommittedWrite(data.batch_id, true, true);
           if (moveModeRef.current) moveSelection.show({ ...selection,
             items: selection.items.map(item => ({ ...item, x: item.x + dx, y: item.y + dy })),
           });
@@ -1649,7 +1679,7 @@ export default function GraphicalFields({
       selectionModel.show({ ...selection, items: selection.items.map(item => ({
         id: item.id, ...layoutRect(updated.get(item.id)!.layout),
       })) });
-      committedUndo.record(data.batch_id, true);
+      recordCommittedWrite(data.batch_id, true);
       locationPlans.refresh();
       selectedPlans.refresh();
     } catch (failure) {
@@ -2179,7 +2209,7 @@ export default function GraphicalFields({
       if (!edit.automatic) {
         setDimensionEdit(null);
         focusAreaTarget(graphicalObjectKey(edit.kind, edit.id));
-        showGlobalSnackbar({ severity: 'success', message: t('fields:graphical.dimensions.saved', { name: edit.name }) });
+        // The toolbar's save status confirms the write (#1993); no success toast.
         return;
       }
       const basis = dimensionEditBasis(data);
@@ -2486,6 +2516,7 @@ export default function GraphicalFields({
     selectedPlans.refresh();
   };
   const showCommittedUndoOutcome = (outcome: Awaited<ReturnType<typeof committedUndo.revert>>) => {
+    if (outcome !== 'busy') setHistoryFailed(outcome !== 'undone' && outcome !== 'redone' && outcome !== 'alreadyUndone');
     if (outcome === 'busy' || outcome === 'undone' || outcome === 'redone') return;
     showGlobalSnackbar({
       severity: outcome === 'alreadyUndone' ? 'info' : 'error',
@@ -2503,7 +2534,7 @@ export default function GraphicalFields({
       showCommittedUndoOutcome(outcome);
       if (outcome !== 'busy') refreshPlantPlans();
     };
-    committedUndo.record(batchId, false, false, () => dismissActionSnackbar(undo));
+    recordCommittedWrite(batchId, false, false, () => dismissActionSnackbar(undo));
     showGlobalSnackbar({
       severity: 'success',
       message,
@@ -2583,7 +2614,7 @@ export default function GraphicalFields({
     hierarchy.applyRemoval(receipt);
     reconcileAreaRemoval();
     const undo = canRevertHistory ? () => undoPhysicalRemoval(receipt.batch_id) : undefined;
-    committedUndo.record(receipt.batch_id, false, true, () => {
+    recordCommittedWrite(receipt.batch_id, false, true, () => {
       if (undo) dismissActionSnackbar(undo);
       restoreRemovalSelection(scope, restoredKeys);
     });
@@ -2682,14 +2713,56 @@ export default function GraphicalFields({
       event.stopPropagation();
     }
   };
-  const historyBlocked = dimensionSaving || dimensionUnresolved || moveSaving
-    || Boolean(areaDraft || drawing || areaRemoval || cropDraftActive);
-  const physicalHistory = { ...committedControls,
-    canUndo: committedControls.canUndo && !historyBlocked,
-    canRedo: committedControls.canRedo && !historyBlocked,
-  };
   const cropLayoutHasDraft = Boolean(cropLayout.edit && (cropLayout.edit.creation || cropLayout.edit.placingExisting
     || cropLayoutChanged(cropLayout.edit) || cropLayout.canRedo));
+  // One stable Undo/Redo pair for the workspace in both modes (#1993). An open draft keeps its own
+  // draft history in its editor, so the saved history waits until the draft is finished.
+  const savedHistoryBlocked = Boolean(dimensionSaving || dimensionUnresolved || moveSaving || areaDraft || drawing
+    || areaRemoval || planCreateTarget || cropLayoutHasDraft || cropLayout.saving
+    || (activeDraft && (!individualPlants.purePositionEdit || individualPlants.canRedoStems || individualPlants.editor.saving)));
+  const workspaceHistory = { ...committedControls,
+    canUndo: committedControls.canUndo && !savedHistoryBlocked,
+    canRedo: committedControls.canRedo && !savedHistoryBlocked,
+  };
+  // Starting an edit or creation reveals its fields in a collapsed sidebar; afterwards the sidebar
+  // returns to the grower's explicit choice (#1993). Selections never expand it.
+  const sidebarEditorKey = activeDraft && individualPlants.editor.open ? `plants:${activeDraft.requestId}`
+    : cropLayout.edit ? `layout:${cropLayout.edit.plan.id ?? 'new'}`
+      : areaDraft ? `area:${areaDraft.kind}:${areaDraft.parentId}`
+        : dimensionEdit ? `dimensions:${dimensionEdit.kind}:${dimensionEdit.id}` : null;
+  const [sidebarReveal, setSidebarReveal] = useState({ key: sidebarEditorKey, open: false });
+  if (sidebarReveal.key !== sidebarEditorKey) {
+    setSidebarReveal({ key: sidebarEditorKey, open: Boolean(sidebarEditorKey
+      && !(sidebarEditorKey.startsWith('dimensions:') && !dimensionEdit?.focusInputs)) });
+  }
+  const sidebarOpen = sidebarExpanded || sidebarReveal.open;
+  const toggleSidebar = (expanded: boolean) => {
+    setSidebarReveal(reveal => ({ ...reveal, open: false }));
+    setSidebarExpanded(expanded);
+  };
+  // A write that waits in the consequence dialog awaits the user's decision, not the server.
+  const geometryChangeOpen = useSyncExternalStore(subscribeGeometryChangeOpen, isGeometryChangeOpen);
+  const workspaceWriting = !geometryChangeOpen
+    && (moveSaving || dimensionSaving || draftSaving || cropLayout.saving || individualPlants.editor.saving);
+  const [writingTracked, setWritingTracked] = useState(workspaceWriting);
+  if (writingTracked !== workspaceWriting) {
+    // A new write supersedes the failed undo or redo.
+    setWritingTracked(workspaceWriting);
+    if (workspaceWriting) setHistoryFailed(false);
+  }
+  const saveState = useGraphicSaveStatus({
+    acknowledgedWrites,
+    writing: workspaceWriting,
+    failed: Boolean((moveError?.locationId === activeLocationId && moveError.message) || cropLayout.error || dimensionError
+      || draftError || individualPlants.moveError || individualPlants.editor.error || activeDraft?.conflict || historyFailed),
+    confirmation: Boolean(geometryChangeOpen || cropLayout.confirmation || individualPlants.review || areaRemoval || removingPlants.length
+      || removingCropLayout || deletingCropLayoutPlan),
+    draft: Boolean(areaDraft || drawing || dimensionUnresolved || areaPositionDraft || cropLayoutHasDraft
+      || (activeDraft && !individualPlants.purePositionEdit) || individualPlants.canRedoStems || planCreateTarget),
+  });
+  const saveStatus = canEditAreas || individualPlants.canEdit ? saveState : null;
+  useEffect(() => { onSaveStatusChange?.(saveStatus); }, [onSaveStatusChange, saveStatus]);
+  useEffect(() => () => onSaveStatusChange?.(null), [onSaveStatusChange]);
   // Unsaved measurements keep their shortcuts while a clean selection can use saved history.
   useEffect(() => {
     if ((!committedUndo.canUndo && !committedUndo.canRedo) || areaDraft || drawing
@@ -2830,11 +2903,6 @@ export default function GraphicalFields({
     objects.close();
     setPlanCreateTarget(target);
   });
-  useEffect(() => {
-    if (cropCreationLocation !== activeLocationId || cropCreationLocation == null || loading || !layoutReady || layoutFailed) return;
-    startCropPlan();
-    onCropCreationHandled?.();
-  }, [cropCreationLocation, activeLocationId, loading, layoutReady, layoutFailed, startCropPlan, onCropCreationHandled]);
   const focusRequestedIndividualPlan = useEventCallback(focusIndividualParent);
   const openExistingCropLayout = useEventCallback((planId: number) => {
     if (activeLocationId === null || !canEditIndividualPlants || !objectInteractionEnabled || cropDraftActive) return false;
@@ -2971,7 +3039,12 @@ export default function GraphicalFields({
 
   // The dimension toolbar (#1776) takes its height from the drawing area, never from the page,
   // so layouts and the fitted overview keep the measured stage size.
-  const [contextToolbarHeight, contextToolbarRef] = useGraphicControlHeight();
+  const [measuredToolbarHeight, contextToolbarRef] = useGraphicControlHeight();
+  // On wide layouts the contextual editors sit in the sidebar (#1993) and leave the drawing's height alone.
+  const contextToolbarHeight = wideSidebar ? 0 : measuredToolbarHeight;
+  const editorToolbarRef = wideSidebar ? undefined : contextToolbarRef;
+  // A placement still fits its bed when it opens in the sidebar, as it did when it shortened the drawing.
+  const placementSignal = wideSidebar ? (cropLayout.edit || layoutMoveSelection ? 1 : 0) : contextToolbarHeight;
   const fullscreenWorkspaceRight = stageWidth >= theme.breakpoints.values.lg ? 110 : 64;
   const drawingHeight = Math.max(1, stageHeight - contextToolbarHeight);
   // While the toolbar is open the drawing starts lower. The camera follows, so the picture
@@ -2982,8 +3055,8 @@ export default function GraphicalFields({
   useLayoutEffect(() => {
     const previous = toolbarShift.current;
     const stageResized = previous.stageWidth !== stageWidth || previous.stageHeight !== stageHeight;
-    if ((!stageResized && contextToolbarHeight === previous.height) || activeLocationId === null) return;
-    const measurement = { height: contextToolbarHeight, stageWidth, stageHeight };
+    if ((!stageResized && placementSignal === previous.height) || activeLocationId === null) return;
+    const measurement = { height: placementSignal, stageWidth, stageHeight };
     // Fit after the toolbar is measured and when the available canvas changes size.
     const placementBed = cropLayout.edit?.plan.bed ?? layoutMoveSelection?.parentId;
     const fitPlacement = cropLayout.edit?.placingExisting || cropLayout.edit?.creation
@@ -2991,7 +3064,7 @@ export default function GraphicalFields({
     // The stage and sheet resize independently during rotation. Finish fitting the bed
     // after either measurement settles, until the grower takes control of the camera.
     const stillFitted = fittedPlacementViewport.current === viewportByLocation[activeLocationId];
-    if (fitPlacement && contextToolbarHeight > 0 && placementBed != null && (stageResized || previous.height === 0 || stillFitted)) {
+    if (fitPlacement && placementSignal > 0 && placementBed != null && (stageResized || previous.height === 0 || stillFitted)) {
       const rect = areaObjects.get(graphicalObjectKey('bed', placementBed))?.rect;
       const bounds = rect && getContentBoundsFromRects([rect]);
       if (bounds) {
@@ -3022,7 +3095,7 @@ export default function GraphicalFields({
     if (dy) setViewportByLocation(viewports => ({ ...viewports, [activeLocationId]: { ...current, y: current.y + dy } }));
   // Runs when the toolbar opens, closes or wraps, or the stage changes size.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [contextToolbarHeight, stageWidth, stageHeight]);
+  }, [placementSignal, stageWidth, stageHeight]);
 
   const handleStageWheel = (
     locationId: number,
@@ -4097,7 +4170,6 @@ export default function GraphicalFields({
               .find(item => item.id === plan.bed)?.placementRotation ?? DEFAULT_GRAPHICAL_ROTATION;
             return projectRectInParent(layoutRect(plan.layout), size, bed.rect, rotation);
           };
-          const selectedLayoutBounds = selectedCropLayout && cropLayoutBounds(selectedCropLayout);
           const cropMenuBedId = objects.menu?.key.startsWith('bed:') && objects.menu.cropLayoutIds?.length
             ? Number(objects.menu.key.slice(4)) : null;
           const cropMenuEntries = cropMenuBedId === null ? [] : (cropLayoutsByBed.get(cropMenuBedId) ?? [])
@@ -4235,45 +4307,9 @@ export default function GraphicalFields({
           const moveMessage = plantConflict ? graphicConflictMessage(t, plantConflict, individualPlants.moveErrorAction ?? 'move')
             : typeof plantMoveError === 'string' ? t(`fields:individualPlants.${plantMoveError}`) : localMoveError?.message;
 
-          return (
-            <Box key={locationId} ref={graphicWorkspaceRef} role="region" tabIndex={0} className="ofp-focus-region"
-              aria-label={t("fields:graphical.locationTitle", { name: location.name })}
-              aria-keyshortcuts={canStartPhysicalAreaAction && selectedPhysicalAreaKeys.length ? 'Delete' : undefined}
-              onKeyDown={handleAreaDelete}
-              onPointerDownCapture={event => {
-                if (event.target instanceof HTMLCanvasElement) focusGraphicWorkspace();
-              }}>
-                <Box data-graphical-workspace sx={{
-                  '--graphic-available-height': `${measuredStageHeight}px`,
-                  '&:fullscreen': { bgcolor: 'background.paper', overflow: 'auto', alignContent: 'start' },
-                  display: "grid", alignItems: "start", gap: { xs: 0, md: showIndividualPanel ? 1.5 : 0 },
-                  gridTemplateColumns: { xs: "minmax(0, 1fr)", md: showIndividualPanel ? "minmax(0, 1fr) 324px" : "minmax(0, 1fr)" },
-                }}>
-                <Box
-                  ref={(node: HTMLDivElement | null) => {
-                    locationCanvasRefs.current[locationId] = node;
-                  }}
-                  tabIndex={-1}
-                  sx={{
-                    width: "100%",
-                    display: cropLayout.edit ? { xs: 'flex', md: 'block' } : 'block', flexDirection: 'column',
-                    overflow: "hidden",
-                    borderRadius: 2,
-                    border: "1px solid",
-                    borderColor: "divider",
-                    '& .konvajs-content': { touchAction: 'none' },
-                    position: "relative",
-                    bgcolor: "background.paper",
-
-                  }}
-                >
-                  {optionalPlanningHint.show && locationId === activeLocationId && (
-                    <GraphicalOptionalPlanningHint ref={optionalHintRef} onClose={optionalPlanningHint.close} />
-                  )}
-                  {/* Outside the drawing area, so it never covers the selection or its handles (#1776). */}
-                  {activeMoveSelection?.locationId === locationId && !dimensionEdit && !cropDraftActive
+          const moveToolbar = activeMoveSelection?.locationId === locationId && !dimensionEdit && !cropDraftActive
                     && (activeMoveSelection.group || !selectionModel.moved) && (
-                    <GraphicalContextToolbar ref={contextToolbarRef} testId="graphical-move-selection"
+                    <GraphicalContextToolbar ref={editorToolbarRef} testId="graphical-move-selection"
                       label={t(layoutMoveSelection ? 'fields:graphical.moveSelection.layouts.label'
                         : activeMoveSelection.kind === 'field'
                           ? 'fields:graphical.moveSelection.parcels.label' : 'fields:graphical.moveSelection.label')}
@@ -4282,8 +4318,6 @@ export default function GraphicalFields({
                             ? 'fields:graphical.moveSelection.parcels.title' : 'fields:graphical.moveSelection.title',
                         { count: activeMoveSelection.items.length })}
                       actions={<>
-                        {!locationIsEditable && (committedUndo.canUndo || committedUndo.canRedo) &&
-                          <DraftHistoryButtons {...committedControls} compactRedo disabled={moveSaving} />}
                         {physicalSelection && canStartPhysicalAreaAction && <IconButton color="error"
                           aria-label={t('fields:graphical.areaSelection.remove')} aria-keyshortcuts="Delete"
                           onClick={() => requestAreaRemoval(selectedPhysicalAreaKeys)} sx={{ width: 44, height: 44 }}>
@@ -4299,24 +4333,40 @@ export default function GraphicalFields({
                         </Button>
                       </>}>
                     </GraphicalContextToolbar>
-                  )}
-                  {cropLayout.edit?.locationId === locationId && !dimensionEdit && (
-                    <GraphicalCropLayoutToolbar ref={contextToolbarRef} key={`crop-layout-${cropLayout.edit.plan.id}`}
+                  );
+          const cropLayoutEditor = cropLayout.edit?.locationId === locationId && !dimensionEdit && (
+                    <GraphicalCropLayoutToolbar ref={editorToolbarRef} key={`crop-layout-${cropLayout.edit.plan.id}`}
                       plantsPerSqm={cropOptions.crops?.find(crop => crop.id === editingAreaCrop)?.plants_per_m2}
                       edit={cropLayout.edit} saving={cropLayout.saving || moveSaving} error={cropLayout.error}
                       recovery={cropLayout.recovery ? { draft: cropLayout.recovery === 'draft',
                         onReload: () => { void cropLayout.reloadConflict(); } } : undefined}
                       problem={cropLayout.problem} onChange={cropLayout.change} onChangeDirection={cropLayout.changeDirection} onInputsBlur={cropLayout.endTyping}
                       history={cropLayoutHasDraft ? { canUndo: cropLayout.canUndo, canRedo: cropLayout.canRedo,
-                        onUndo: cropLayout.undo, onRedo: cropLayout.redo } : committedControls}
+                        onUndo: cropLayout.undo, onRedo: cropLayout.redo } : undefined}
                       onSave={() => { void cropLayout.save(finishCropLayoutChange, false, finishCropPlanCreation); }}
                       confirmation={cropLayout.confirmation}
                       onConfirm={() => { void cropLayout.save(finishCropLayoutChange, true); }}
                       onDismissConfirmation={cropLayout.dismissConfirmation}
                       onCancel={cropLayout.close} onEscape={cropLayout.escape} />
-                  )}
-                  {canEditPhysicalAreas && dimensionEdit?.locationId === locationId && (
-                    <GraphicalDimensionToolbar ref={contextToolbarRef}
+                  );
+          // The sidebar shows the selected area's own actions beside its measurements (#1993).
+          const dimensionKey = dimensionEdit ? graphicalObjectKey(dimensionEdit.kind, dimensionEdit.id) : null;
+          const dimensionExtraActions = wideSidebar && dimensionEdit && dimensionKey && canStartPhysicalAreaAction
+            && dimensionEdit.kind !== 'location' ? <>
+              <AppTooltip title={tHierarchy(dimensionEdit.kind === 'field' ? 'actions.duplicateField' : 'actions.duplicateBed')}>
+                <IconButton aria-label={tHierarchy(dimensionEdit.kind === 'field' ? 'actions.duplicateField' : 'actions.duplicateBed')}
+                  onClick={() => {
+                    if (dimensionEdit.kind === 'field') openDuplicateField(dimensionEdit.id);
+                    else void duplicateBedInPlace(dimensionEdit.id);
+                  }} sx={{ width: 44, height: 44 }}><ControlPointDuplicateIcon fontSize="small" /></IconButton>
+              </AppTooltip>
+              {areaPositionBasis(dimensionKey) && <AppTooltip title={t('fields:graphical.position.title')}>
+                <IconButton aria-label={t('fields:graphical.position.title')} onClick={() => openAreaPosition(dimensionKey)}
+                  sx={{ width: 44, height: 44 }}><OpenWithIcon fontSize="small" /></IconButton>
+              </AppTooltip>}
+            </> : undefined;
+          const dimensionEditor = canEditPhysicalAreas && dimensionEdit?.locationId === locationId && (
+                    <GraphicalDimensionToolbar ref={editorToolbarRef}
                       key={`dimensions-${dimensionEdit.kind}-${dimensionEdit.id}-${dimensionEdit.correction ? 'correction' : 'regular'}`}
                       name={dimensionEdit.name} correction={dimensionEdit.correction} automatic={dimensionEdit.automatic}
                       values={dimensionEdit}
@@ -4339,8 +4389,109 @@ export default function GraphicalFields({
                       } : undefined}
                       onSave={() => { void saveDimensions(); }} onCancel={cancelDimensionEdit} onEscape={escapeDimensionEdit}
                       onRemove={canStartPhysicalAreaAction ? () => removeAreaFromMenu(graphicalObjectKey(dimensionEdit.kind, dimensionEdit.id)) : undefined}
+                      extraActions={dimensionExtraActions}
                       />
+                  );
+          const areaDraftPanel = canEditPhysicalAreas && areaDraft?.locationId === locationId && (
+                    <GraphicalAreaDraftPanel key={`${areaDraft.kind}-${areaDraft.parentId}`} values={areaDraft}
+                      title={t(areaDraft.kind === 'field' ? 'fields:graphical.draft.newParcel' : 'fields:graphical.draft.newBed')}
+                      blockedReason={draftBlockedReason} saving={draftSaving} error={draftError}
+                      onChange={resizeAreaDraft}
+                      onNudge={(dxM, dyM) => {
+                        const position = draftStoredPosition(dxM, dyM);
+                        if (position) setAreaDraft(draft => draft && { ...draft, position });
+                      }}
+                      onSave={() => { void saveAreaDraft(); }} onCancel={cancelAreaDraft} inline={wideSidebar} />
+                  );
+          const showSelectionBars = selectedDraftStems.length > 0
+            || ((browseIndividualPlants || editGraphicStems) && (currentPlantSelection.mode || selectedPlantKeys.size > 0))
+            || (selectAreas && (currentAreaSelection.mode || selectedAreaKeys.size > 0));
+          const selectionBars = <>
+                  {selectedDraftStems.length > 0 && <GraphicalSelectionBar inline={wideSidebar} texts="individualPlants.selection"
+                    testId="individual-plant-selection" count={selectedDraftStems.length}
+                    onClear={() => { setDraftStemSelection(null); individualPlants.select(activeDraft?.planId ?? null, activeDraft?.parent ?? null); }} />}
+                  {(browseIndividualPlants || editGraphicStems) && (currentPlantSelection.mode || selectedPlantKeys.size > 0) && (
+                    <GraphicalSelectionBar inline={wideSidebar} texts="individualPlants.selection" testId="individual-plant-selection"
+                      count={selectedPlantKeys.size} onClear={clearPlantSelection}
+                      onRemove={individualPlants.canEdit ? () => requestPlantRemoval() : undefined} />
                   )}
+                  {selectAreas && (currentAreaSelection.mode || selectedAreaKeys.size > 0) && (
+                    <GraphicalSelectionBar inline={wideSidebar} texts="graphical.areaSelection" testId="graphical-area-selection"
+                      count={selectedAreaKeys.size} onClear={clearAreaSelection} onRemove={canStartPhysicalAreaAction
+                        ? () => requestAreaRemoval([...selectedAreaKeys]) : undefined} />
+                  )}
+          </>;
+          const individualPanel = showIndividualPanel && (
+                  <GraphicalIndividualPlantsPanel sheetRef={individualSheetRef} key={stemDraft?.requestId} location={location} fields={parcels.map(({ field }) => field)} beds={beds}
+                    season={individualSeason} controller={individualPlants} cropOptions={cropOptions}
+                    lesson={plantPlacementHint} historyPending={moveSaving}
+                    placementContext={draftPlacement} preview={placementPreview} onKeyboardPlacement={keyboardPlacement}
+                    onRefreshGeometry={() => setLayoutAttempt(attempt => attempt + 1)}
+                    onPlacementSaved={batchId => finishPlantBatch(
+                      batchId, t('fields:individualPlants.placementSaved'), selectionScope,
+                    )}
+                    onClose={() => canvasToolsRefs.current[locationId]?.focus({ preventScroll: true })}
+                    onFocusParent={focusIndividualParent} />
+          );
+          const hasInspector = !locationIsEditable && areaInteractionEnabled && !cropLayout.edit
+            && Boolean(objects.selection && objectModel.has(objects.selection));
+          const sidebarEditor = individualPanel || cropLayoutEditor || dimensionEditor || areaDraftPanel || moveToolbar || null;
+          const sidebarHasContent = Boolean(sidebarEditor) || showSelectionBars || hasInspector;
+          const parcelForNewBed = dimensionEdit?.kind === 'field' ? dimensionEdit.id
+            : dimensionEdit?.kind === 'bed' ? beds.find(bed => bed.id === dimensionEdit.id)?.field ?? null
+              : parcels.length === 1 ? parcels[0].field.id ?? null : null;
+          // The mode's creation actions (#1993): Add plants in Planning, Add parcel / Add bed in Edit areas.
+          const sidebarActions: GraphicalSidebarAction[] = locationIsEditable ? canStartPhysicalAreaAction ? [
+            { id: 'add-parcel', label: tHierarchy('actions.addField'), icon: <AddIcon fontSize="small" />,
+              onClick: () => startAreaDraft('field', locationId) },
+            ...(parcelForNewBed == null ? [] : [{ id: 'add-bed', label: tHierarchy('actions.addBed'),
+              icon: <AddIcon fontSize="small" />, onClick: () => startAreaDraft('bed', parcelForNewBed) }]),
+          ] : [] : individualSeason && individualPlants.canEdit && canEditIndividualPlants && !cropDraftActive ? [
+            { id: 'add-plants', label: t('fields:individualPlants.addTitle'), icon: <AddIcon fontSize="small" />,
+              onClick: () => startCropPlan() },
+          ] : [];
+          const showWideSidebar = wideSidebar && (canEditAreas || individualPlants.canEdit || sidebarHasContent);
+          const compactEditorOpen = Boolean(moveToolbar || cropLayoutEditor || dimensionEditor || areaDraftPanel
+            || drawing || showIndividualPanel);
+          const inspectorNode = <Box ref={setInspectorTarget} data-testid="graphical-inspector" />;
+          const sidebarColumnWidth = (sidebarOpen ? GRAPHICAL_SIDEBAR_WIDTH : GRAPHICAL_SIDEBAR_RAIL_WIDTH) + 12;
+          return (
+            <Box key={locationId} ref={graphicWorkspaceRef} role="region" tabIndex={0} className="ofp-focus-region"
+              aria-label={t("fields:graphical.locationTitle", { name: location.name })}
+              aria-keyshortcuts={canStartPhysicalAreaAction && selectedPhysicalAreaKeys.length ? 'Delete' : undefined}
+              onKeyDown={handleAreaDelete}
+              onPointerDownCapture={event => {
+                if (event.target instanceof HTMLCanvasElement) focusGraphicWorkspace();
+              }}>
+                <Box data-graphical-workspace sx={{
+                  '--graphic-available-height': `${measuredStageHeight}px`,
+                  '&:fullscreen': { bgcolor: 'background.paper', overflow: 'auto', alignContent: 'start' },
+                  display: "grid", alignItems: "start", gap: { xs: 0, md: showWideSidebar ? 1.5 : 0 },
+                  gridTemplateColumns: { xs: "minmax(0, 1fr)", md: showWideSidebar
+                    ? `minmax(0, 1fr) ${sidebarOpen ? GRAPHICAL_SIDEBAR_WIDTH : GRAPHICAL_SIDEBAR_RAIL_WIDTH}px` : "minmax(0, 1fr)" },
+                }}>
+                <Box
+                  ref={(node: HTMLDivElement | null) => {
+                    locationCanvasRefs.current[locationId] = node;
+                  }}
+                  tabIndex={-1}
+                  sx={{
+                    width: "100%",
+                    display: { xs: 'flex', md: 'block' }, flexDirection: 'column',
+                    overflow: "hidden",
+                    borderRadius: 2,
+                    border: "1px solid",
+                    borderColor: "divider",
+                    '& .konvajs-content': { touchAction: 'none' },
+                    position: "relative",
+                    bgcolor: "background.paper",
+
+                  }}
+                >
+                  {optionalPlanningHint.show && locationId === activeLocationId && (
+                    <GraphicalOptionalPlanningHint ref={optionalHintRef} onClose={optionalPlanningHint.close} />
+                  )}
+                  {!wideSidebar && <>{moveToolbar}{cropLayoutEditor}{dimensionEditor}</>}
                   <Box ref={(node: HTMLDivElement | null) => { activeCanvasRef.current = node; }}
                     sx={{ position: "relative", flexShrink: 0 }}>
                   {!areaPositionDraft && (moveOverlapping || moveMessage) && (
@@ -4366,8 +4517,10 @@ export default function GraphicalFields({
                     </Alert>
                   )}
                   <GraphicalCanvasTools key={activeSeasonId ?? 'no-season'}
-                    width={stageWidth} height={drawingHeight} fullscreen={fullscreenLocationId === locationId}
-                    history={locationIsEditable && !cropDraftActive ? physicalHistory : undefined}
+                    // The docked sidebar does not change the canvas tools' density (#1993).
+                    width={showWideSidebar ? stageWidth + sidebarColumnWidth : stageWidth} height={drawingHeight}
+                    fullscreen={fullscreenLocationId === locationId}
+                    history={canEditAreas || individualPlants.canEdit ? workspaceHistory : undefined}
                     wideHistoryTarget={fullscreenLocationId === locationId ? null : historyToolbarTarget}
                     layers={onDisplayModeChange && <GraphicalLayersControl mode={displayMode} locked={cropDraftActive}
                       onMode={mode => {
@@ -4383,9 +4536,10 @@ export default function GraphicalFields({
                     onRotate={direction => handleRotate(locationId, direction)}
                     warnings={<GraphicalGeometryWarnings t={t} parcels={parcels} analysis={geometry}
                       outsideParcels={fieldsOutsideBoundary} focusArea={focusArea} />}
-                    selectionBox={areaInteractionEnabled && !cropLayout.edit && !planCreateTarget ? {
+                    selectionBox={{
                       active: boxToolLocation === locationId, toggle: () => toggleSelectionBoxTool(locationId),
-                    } : undefined}
+                      disabled: !areaInteractionEnabled || Boolean(cropLayout.edit || planCreateTarget),
+                    }}
                     individualPlants={individualSeason && individualPlants.canEdit && !individualPlantsInWorkspaceToolbar
                       && !locationIsEditable && fullscreenLocationId !== locationId ? {
                       active: Boolean(showIndividualPanel),
@@ -4417,27 +4571,6 @@ export default function GraphicalFields({
                       )}
                     </Stack>
                   )}
-                  <Typography
-                    data-graphical-annotation-obstacle
-                    variant="caption"
-                    color="text.secondary"
-                    sx={{
-                      display: { xs: "none", md: "block" },
-                      position: "absolute",
-                      left: 12,
-                      top: 12,
-                      zIndex: 2,
-                      px: 1,
-                      py: 0.5,
-                      borderRadius: 2,
-                      bgcolor: (theme) => alpha(theme.palette.common.white, 0.78),
-                      backdropFilter: "blur(2px)",
-                    }}
-                  >
-                    {t("fields:graphical.zoomLevel", {
-                      value: viewport.scale.toFixed(Math.max(2, Math.ceil(-Math.log10(viewport.scale)) + 1)),
-                    })}
-                  </Typography>
                   <Stage
                     key={`stage-${locationId}-${interactionMode}-${locationIsEditable ? "edit" : "view"}`}
                     width={stageWidth}
@@ -4761,16 +4894,7 @@ export default function GraphicalFields({
                       </Typography>
                     )}
                   />
-                  {selectedDraftStems.length > 0 && <GraphicalSelectionBar texts="individualPlants.selection"
-                    testId="individual-plant-selection" count={selectedDraftStems.length}
-                    onClear={() => { setDraftStemSelection(null); individualPlants.select(activeDraft?.planId ?? null, activeDraft?.parent ?? null); }} />}
-                  {(browseIndividualPlants || editGraphicStems) && (currentPlantSelection.mode || selectedPlantKeys.size > 0) && (
-                    <GraphicalSelectionBar texts="individualPlants.selection" testId="individual-plant-selection"
-                      count={selectedPlantKeys.size} onClear={clearPlantSelection}
-                      history={!locationIsEditable && compatibleStemGroup.length > 0 && (committedUndo.canUndo || committedUndo.canRedo)
-                        && <DraftHistoryButtons {...committedControls} compactRedo disabled={moveSaving || individualPlants.editor.saving} />}
-                      onRemove={individualPlants.canEdit ? () => requestPlantRemoval() : undefined} />
-                  )}
+                  {!wideSidebar && selectionBars}
                   {canEditPhysicalAreas && drawing?.locationId === locationId && (
                     <GraphicalDrawingBanner
                       title={t(drawing.kind === 'field' ? 'fields:graphical.draw.parcel' : 'fields:graphical.draw.bed', {
@@ -4780,22 +4904,7 @@ export default function GraphicalFields({
                       })}
                       sizeLabel={drawnSizeLabel} onCancel={cancelDrawing} />
                   )}
-                  {canEditPhysicalAreas && areaDraft?.locationId === locationId && (
-                    <GraphicalAreaDraftPanel key={`${areaDraft.kind}-${areaDraft.parentId}`} values={areaDraft}
-                      title={t(areaDraft.kind === 'field' ? 'fields:graphical.draft.newParcel' : 'fields:graphical.draft.newBed')}
-                      blockedReason={draftBlockedReason} saving={draftSaving} error={draftError}
-                      onChange={resizeAreaDraft}
-                      onNudge={(dxM, dyM) => {
-                        const position = draftStoredPosition(dxM, dyM);
-                        if (position) setAreaDraft(draft => draft && { ...draft, position });
-                      }}
-                      onSave={() => { void saveAreaDraft(); }} onCancel={cancelAreaDraft} />
-                  )}
-                  {selectAreas && (currentAreaSelection.mode || selectedAreaKeys.size > 0) && (
-                    <GraphicalSelectionBar texts="graphical.areaSelection" testId="graphical-area-selection"
-                      count={selectedAreaKeys.size} onClear={clearAreaSelection} onRemove={canStartPhysicalAreaAction
-                        ? () => requestAreaRemoval([...selectedAreaKeys]) : undefined} />
-                  )}
+                  {!wideSidebar && areaDraftPanel}
                   {areaInteractionEnabled && <GraphicalObjectOverlays interaction={objects} objects={objectModel}
                     viewport={viewport} stageWidth={stageWidth} stageHeight={drawingHeight}
                     openDetails={details} onOpenCrop={onOpenIndividualCrop} onFocusObject={focusArea} onZoomObject={zoomToArea}
@@ -4884,7 +4993,7 @@ export default function GraphicalFields({
                         setPlantSelection({ scope: selectionScope, keys: [key], mode: true });
                       },
                     } : undefined} bedTasks={previewTasks} plantTasks={bedTasks} cropPreview={cropPreview}
-                    cropLayout={selectedCropLayout} cropLayoutRect={selectedLayoutBounds} cropLayoutMenu={cropLayoutMenu}
+                    cropLayout={selectedCropLayout} cropLayoutMenu={cropLayoutMenu}
                     onOpenCropLayoutPlan={onOpenIndividualPlan}
                     onEditCropLayout={selectedCropLayout && selectedBedId !== null && canEditPlacedCropLayout(selectedCropLayout)
                       ? () => openCropLayout(selectedBedId, selectedCropLayout, locationId, { focusInputs: true }) : undefined}
@@ -4893,9 +5002,25 @@ export default function GraphicalFields({
                     cropReference={showCrops ? cropReference : undefined}
                     taskLayer={showTasks && activeSeasonId !== undefined
                       ? { summaries: taskSummaries, plantSummaries: plantTaskSummaries } : undefined}
-                    seasonId={activeSeasonId} canComplete={canCompleteTasks} showLocationLabel={showFallbackLocationLabel} />}
+                    seasonId={activeSeasonId} canComplete={canCompleteTasks} showLocationLabel={showFallbackLocationLabel}
+                    inspectorTarget={inspectorTarget} />}
                   </Box>
+                  {!wideSidebar && !compactEditorOpen && (
+                    <GraphicalSidebar variant="sheet" sheetRef={sidebarSheetRef} expanded={sheetExpanded}
+                      onExpandedChange={setSheetExpanded} actions={sidebarActions}
+                      hasContent={hasInspector || showSelectionBars}>
+                      {inspectorNode}
+                    </GraphicalSidebar>
+                  )}
                 </Box>
+                {showWideSidebar && (
+                  <GraphicalSidebar variant="side" expanded={sidebarOpen} onExpandedChange={toggleSidebar}
+                    actions={sidebarActions} hasContent={sidebarHasContent}>
+                    {sidebarEditor}
+                    {showSelectionBars && selectionBars}
+                    {inspectorNode}
+                  </GraphicalSidebar>
+                )}
                 {canEditPhysicalAreas && bulkCreateField?.location === locationId && (
                   // Mounted per opening so its defaults follow the parcel's beds at that moment.
                   <BulkBedCreateDialog key={bulkCreateField.id} open field={bulkCreateField}
@@ -4990,19 +5115,7 @@ export default function GraphicalFields({
                       });
                     }} />
                 )}
-                {showIndividualPanel && (
-                  <GraphicalIndividualPlantsPanel sheetRef={individualSheetRef} key={stemDraft?.requestId} location={location} fields={parcels.map(({ field }) => field)} beds={beds}
-                    season={individualSeason} controller={individualPlants} cropOptions={cropOptions}
-                    lesson={plantPlacementHint} historyPending={moveSaving}
-                    committedHistory={individualPlants.purePositionEdit && !individualPlants.canRedoStems ? committedControls : undefined}
-                    placementContext={draftPlacement} preview={placementPreview} onKeyboardPlacement={keyboardPlacement}
-                    onRefreshGeometry={() => setLayoutAttempt(attempt => attempt + 1)}
-                    onPlacementSaved={batchId => finishPlantBatch(
-                      batchId, t('fields:individualPlants.placementSaved'), selectionScope,
-                    )}
-                    onClose={() => canvasToolsRefs.current[locationId]?.focus({ preventScroll: true })}
-                    onFocusParent={focusIndividualParent} />
-                )}
+                {!wideSidebar && individualPanel}
                 </Box>
             </Box>
           );

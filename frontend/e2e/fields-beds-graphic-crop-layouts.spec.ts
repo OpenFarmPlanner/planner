@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
   activateCanvasTool, apiRequest, expandCompactCanvasTools, canvasInteractionPoint, expectGraphicDisplayMode, individualPlantsPanel, loginWithDeterministicProject, selectGraphicDisplay,
-  toggleGraphicEdit,
+  graphicZoom, toggleGraphicEdit,
 } from './utils';
 
 // A placed crop layout (#1582) appears in its bed: Planting details draws the
@@ -168,13 +168,15 @@ test('moves two layouts with one checked keyboard or mouse write and exact Undo 
       plants_count: plans[index].plants_count, layout: { kind: plans[index].layout.kind },
     });
   }
-  await toolbar.getByRole('button', { name: 'Rückgängig' }).click();
+  // Saved history lives in the workspace toolbar, not in the selection bar (#1993).
+  const history = page.getByTestId('graphical-history-tools');
+  await history.getByRole('button', { name: 'Rückgängig' }).click();
   await expect.poll(positions).toEqual(shifted);
-  await toolbar.getByRole('button', { name: 'Wiederholen' }).click();
+  await history.getByRole('button', { name: 'Wiederholen' }).click();
   await expect.poll(positions).toEqual(final);
   // The database can already report the new positions while Graphic is still
   // finishing the checked Redo and refreshing its layout.
-  await expect(toolbar.getByRole('button', { name: 'Rückgängig' })).toBeEnabled();
+  await expect(history.getByRole('button', { name: 'Rückgängig' })).toBeEnabled();
   await expect.poll(async () => (await getGeometry()).every(Boolean)).toBe(true);
 
   const restored = await getGeometry();
@@ -293,7 +295,8 @@ test.describe('grouped planting layouts on a phone', () => {
     const firstDelta = Number(moved[0].layout.y_m) - Number(initial[0].layout.y_m);
     expect(firstDelta).toBeCloseTo(0.5, 1);
     expect(Number(moved[1].layout.y_m) - Number(initial[1].layout.y_m)).toBeCloseTo(firstDelta, 8);
-    await toolbar.getByRole('button', { name: 'Rückgängig' }).tap();
+    // Phones reach saved history through the canvas tools disclosure (#1993).
+    await activateCanvasTool(page, 'Rückgängig', 'touch');
     await expect.poll(async () => (await readPlans()).map(plan => plan.layout)).toEqual(initial.map(plan => plan.layout));
   });
 });
@@ -534,6 +537,9 @@ test('zooms between footprint, row lines and visible planned plant centres', asy
   await page.getByRole('button', { name: 'Grafik', exact: true }).click();
   await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
   await page.getByRole('option', { name: 'Punktgarten', exact: true }).click();
+  // Collapse the sidebar so the drawing keeps the width these zoom levels were measured with (#1993).
+  await page.getByTestId('graphical-sidebar-toggle').click();
+  await expect(page.getByTestId('graphical-sidebar')).toHaveAttribute('data-expanded', 'false');
   await selectGraphicDisplay(page, 'Pflanzdetails');
   await page.keyboard.press('Escape');
   const regionId = `crop-layout-region-${plan.id}`;
@@ -588,6 +594,10 @@ test('zooms between footprint, row lines and visible planned plant centres', asy
     && y > 45 && y < box.height - 65)!;
   await page.mouse.click(box.x + point.x, box.y + point.y);
   const inspector = page.getByRole('region', { name: 'Punktmöhre', exact: true });
+  // A selection keeps the sidebar collapsed; expanding it shows the selection's inspector.
+  await expect(page.getByTestId('graphical-object-preview')).toHaveCount(1);
+  await expect(inspector).toBeHidden();
+  await page.getByTestId('graphical-sidebar-toggle').click();
   await expect(inspector).toBeVisible();
   await inspector.getByRole('button', { name: 'Pflanzmuster bearbeiten' }).click();
   const toolbar = page.getByTestId('graphical-crop-layout');
@@ -891,7 +901,8 @@ test('previews a new crop footprint and its margins before creating a plan', asy
   const browsePositions = await sharedPositions();
   const settingsPosition = await settings.boundingBox();
   await openNewFootprint(true);
-  await expect(editAreas).toHaveCount(0);
+  // Edit areas stays in the mode selector, disabled while the draft is open (#1993).
+  await expect(editAreas).toBeDisabled();
   await expect.poll(sharedPositions).toEqual(browsePositions);
   await expect.poll(() => settings.boundingBox()).toEqual(settingsPosition);
 
@@ -1208,15 +1219,17 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   const movedOffset = Number(moved.layout.y_m);
   expect(movedOffset).not.toBe(savedOffset);
   await expect(saveButton).toBeDisabled();
-  await expect(toolbar.getByRole('button', { name: 'Rückgängig' })).toBeEnabled();
-  await toolbar.getByRole('button', { name: 'Rückgängig' }).click();
+  // The saved move is undone from the workspace toolbar's history (#1993).
+  const history = page.getByTestId('graphical-history-tools');
+  await expect(history.getByRole('button', { name: 'Rückgängig' })).toBeEnabled();
+  await history.getByRole('button', { name: 'Rückgängig' }).click();
   await expect.poll(storedOffset).toBe(savedOffset);
-  await toolbar.getByRole('button', { name: 'Wiederholen' }).click();
+  await history.getByRole('button', { name: 'Wiederholen' }).click();
   await expect.poll(storedOffset).toBe(movedOffset);
-  await toolbar.getByRole('button', { name: 'Rückgängig' }).click();
+  await history.getByRole('button', { name: 'Rückgängig' }).click();
   await expect.poll(storedOffset).toBe(savedOffset);
   // Editing physical areas is unavailable while a crop draft is open.
-  await expect(page.getByRole('button', { name: 'Flächen bearbeiten', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Flächen bearbeiten', exact: true })).toBeDisabled();
   await toolbar.getByRole('button', { name: 'Abbrechen' }).click();
   await expect(toolbar).toBeHidden();
   await toggleGraphicEdit(page);
@@ -1452,8 +1465,8 @@ test('plans a bed from its menu: Planting details, zoomed to that bed', async ({
   await selectGraphicDisplay(page, 'Kulturen');
   await page.keyboard.press('Escape');
   await expect(page.locator('[role="menu"]')).toHaveCount(0);
-  const zoomLabel = page.getByRole('region', { name: 'Standort: Reihenhof', exact: true }).getByText(/^Zoom: /);
-  const zoom = async () => Number.parseFloat((await zoomLabel.innerText()).replace('Zoom: ', ''));
+  await expect(page.getByRole('region', { name: 'Standort: Reihenhof', exact: true })).toBeVisible();
+  const zoom = () => graphicZoom(page);
   const before = await zoom();
 
   await page.locator(`[data-graphical-object-target="bed:${bed.id}"]`).press('Shift+F10');

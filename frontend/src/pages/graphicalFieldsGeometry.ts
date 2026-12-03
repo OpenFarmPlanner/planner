@@ -12,6 +12,7 @@ import type { Season } from "../api/types";
 import type { CropReference, GraphicalDisplayMode } from "./graphicalCultivation";
 import type { HierarchyEntityType } from "../components/hierarchy/details/hierarchyDetailRoutes";
 import type { IndividualCreationTarget } from '../planting-plans/individualPlantActions';
+import type { GraphicSaveStatus } from './graphicalSaveStatus';
 
 export interface Point {
   x: number;
@@ -84,10 +85,8 @@ export interface GraphicalFieldsProps {
   requestedIndividualPlan?: number;
   editRequestedIndividualPlan?: boolean;
   requestedCropLayout?: { planId: number; locationId: number; requestKey: string };
-  cropCreationLocation?: number | null;
-  onCropCreationHandled?: () => void;
   individualCreationTarget?: IndividualCreationTarget | null;
-  /** The workspace toolbar offers "Add individual plants", so the canvas tools omit it. */
+  /** The workspace sidebar offers "Add plants", so the canvas tools omit it. */
   individualPlantsInWorkspaceToolbar?: boolean;
   onIndividualCreationHandled?: () => void;
   onOpenDetails?: (type: HierarchyEntityType, id: number) => void;
@@ -99,6 +98,8 @@ export interface GraphicalFieldsProps {
   selectedLocationId?: number | null;
   cameraState?: GraphicalCameraState;
   onCameraStateChange?: Dispatch<SetStateAction<GraphicalCameraState>>;
+  /** The workspace save status for the toolbar indicator (#1993); null when there is nothing to report. */
+  onSaveStatusChange?: (status: GraphicSaveStatus | null) => void;
 }
 
 export interface GraphicalCameraState {

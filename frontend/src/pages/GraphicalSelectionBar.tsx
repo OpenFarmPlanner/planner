@@ -12,8 +12,10 @@ export type GraphicalSelectionTexts = 'individualPlants.selection' | 'graphical.
  * Compact on-canvas controls for a multi-selection of individual plants (#1727)
  * or of growing areas of one kind (#1637).
  */
-export function GraphicalSelectionBar({ count, onRemove, onClear, texts, testId, history }: {
+export function GraphicalSelectionBar({ count, onRemove, onClear, texts, testId, history, inline = false }: {
   count: number;
+  /** In the sidebar (#1993) instead of floating over the canvas. */
+  inline?: boolean;
   history?: ReactNode;
   /** Absent for read-only access. */
   onRemove?: () => void;
@@ -26,12 +28,13 @@ export function GraphicalSelectionBar({ count, onRemove, onClear, texts, testId,
   const label = t(`${texts}.label`);
   return (
     <Paper component="section" aria-label={label} data-graphical-annotation-obstacle data-testid={testId}
-      elevation={3} onKeyDown={event => {
+      elevation={inline ? 0 : 3} onKeyDown={event => {
         if (event.key !== 'Delete' || event.repeat || !count || !onRemove) return;
         event.preventDefault();
         onRemove();
       }}
-      sx={{ position: 'absolute', zIndex: 2, top: 48, left: 12, maxWidth: 'calc(100% - 88px)', px: 1.5, py: 0.5 }}>
+      sx={inline ? { px: 1.5, py: 0.5, borderBottom: '1px solid', borderColor: 'divider', borderRadius: 0 }
+        : { position: 'absolute', zIndex: 2, top: 12, left: 12, maxWidth: 'calc(100% - 88px)', px: 1.5, py: 0.5 }}>
       <Stack direction="row" useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap', columnGap: 1 }}>
         <Typography role="status" variant="body2" sx={{ fontWeight: 600 }}>
           {count ? t(`${texts}.count`, { count, formatted }) : t(`${texts}.hint`)}

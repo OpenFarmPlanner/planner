@@ -129,16 +129,20 @@
     },
     "geometry": {
       "title": "Layout checks",
-      "open": "Layout checks ({{count}})",
       "focus": "Show {{name}} on the graphic",
       "parcelOutside": "{{name}} extends beyond the location boundary.",
       "bedOutside": "{{name}} extends beyond the usable area of {{parent}}.",
       "overlap": "{{first}} overlaps {{second}}.",
       "shortGap": "The gap between {{first}} and {{second}} is {{actual}} cm. The recommended gap is {{recommended}} cm.",
       "noPathSpace": "Beds fill {{name}}. There is no room for the recommended paths.",
-      "unknownLocation": "Set the location dimensions in List to check its boundary.",
       "unknownParcels": "Exact parcel checks are unavailable for {{names}} because their dimensions are missing or their outlines are enlarged.",
-      "unknownBeds": "The bed footprint in {{name}} could not be measured for {{names}}. Check the parcel and bed dimensions in List."
+      "unknownBeds": "The bed footprint in {{name}} could not be measured for {{names}}. Check the parcel and bed dimensions in List.",
+      "problems_one": "{{count}} layout problem",
+      "problems_other": "{{count}} layout problems",
+      "warnings_one": "{{count}} layout warning",
+      "warnings_other": "{{count}} layout warnings",
+      "problem": "Problem",
+      "warning": "Warning"
     },
     "settings": "Graphic settings",
     "spacing": {
@@ -166,7 +170,6 @@
     "viewModeDescription": "Navigate, zoom and inspect details. Fields and beds can only be moved or edited in edit mode.",
     "editModeDescription": "Move areas or change their dimensions.",
     "editModeBanner": "Area editing active",
-    "locationEditModeHelp": "Edit growing areas here. Delete checks removal of the selection.",
     "editModeShortcut": "Shortcut: Alt+E",
     "locationEditModeAction": "Edit areas",
     "locationEditModeExit": "Finish editing areas",
@@ -187,7 +190,6 @@
     "fitToView": "Fit all",
     "enterFullscreen": "Enter fullscreen",
     "exitFullscreen": "Exit fullscreen",
-    "zoomLevel": "Zoom: {{value}}×",
     "canvasTools": "Canvas tools",
     "moreTools": "More canvas tools",
     "toolActive": "Active",
@@ -292,7 +294,6 @@
       "margin": "Edge margin (m, optional)",
       "tighterSpacing": "Spacing is tighter than this crop’s recommendation.",
       "suggestedRepresentation": "Suggested: {{choice}}",
-      "addShort": "Plants",
       "spacing": "Plant spacing",
       "editAction": "Edit planting layout",
       "editPlan": "Edit planting plan",
@@ -361,6 +362,25 @@
       "alreadyUndone": "This change has already been undone.",
       "conflict": "The change can't be undone anymore because later changes depend on it.",
       "failed": "The change could not be undone."
+    },
+    "mode": {
+      "planning": "Planning",
+      "draftOpen": "Close the open plant draft first."
+    },
+    "workspaceTools": "Editing tools",
+    "sidebar": {
+      "label": "Graphic sidebar",
+      "collapse": "Collapse sidebar",
+      "expand": "Expand sidebar",
+      "expandSheet": "Enlarge panel",
+      "collapseSheet": "Shrink panel"
+    },
+    "saveStatus": {
+      "saved": "All changes saved",
+      "saving": "Saving…",
+      "failed": "Change not saved",
+      "draft": "Unsaved draft",
+      "confirmation": "Confirmation required"
     }
   },
   "commands": {

@@ -77,7 +77,9 @@ test('edits the dimensions of a parcel and a site with a live preview', async ({
   await panel.getByRole('button', { name: 'Speichern' }).click();
   expect((await saved).status()).toBe(200);
   await expect(panel).toBeHidden();
-  await expect(page.getByText('Abmessungen von „Bestandsparzelle“ gespeichert.')).toBeVisible();
+  // The toolbar's save status confirms the write instead of a success toast (#1993).
+  await expect(page.getByTestId('graphical-save-status')).toHaveAttribute('data-status', 'saved');
+  await expect(page.getByText('Abmessungen von „Bestandsparzelle“ gespeichert.')).toHaveCount(0);
   expect(await apiRequest(page, 'GET', `/fields/${field.id}/`)).toMatchObject({ length_m: 22.5, width_m: 10.1 });
   await expect(page.locator(`[data-graphical-object-target="field:${field.id}"]`)).toBeFocused();
 
@@ -96,7 +98,7 @@ test('edits the dimensions of a parcel and a site with a live preview', async ({
   await expect(stalePanel.getByRole('alert')).toContainText('Die Parzelle wurde über dein Benutzerkonto geändert');
   await expect(stalePanel.getByRole('textbox', { name: 'Breite (m)' })).toHaveValue('10,2');
   await expect(stalePanel.getByRole('button', { name: 'Speichern' })).toBeDisabled();
-  await expect(secondTab.getByText('Abmessungen von „Bestandsparzelle“ gespeichert.')).toHaveCount(0);
+  await expect(secondTab.getByTestId('graphical-save-status')).toHaveAttribute('data-status', 'failed');
   expect(unintendedWrites).toEqual([]);
   expect(await apiRequest(page, 'GET', `/fields/${field.id}/`)).toMatchObject({
     length_m: 22.5, width_m: 10.1, notes: 'Ergänzte Notiz',
@@ -247,6 +249,7 @@ test('undoes and redoes typed measurements as one step each (#1780)', async ({ p
   const list = page.getByRole('button', { name: 'Liste', exact: true });
   const graphic = page.getByRole('button', { name: 'Grafik', exact: true });
   const edit = page.getByRole('button', { name: 'Flächen bearbeiten', exact: true });
+  const planning = page.getByRole('button', { name: 'Anbauplanung', exact: true });
   const discard = page.getByRole('dialog', { name: 'Änderungen verwerfen?' });
   await expect(undo).toHaveCount(0);
 
@@ -258,7 +261,7 @@ test('undoes and redoes typed measurements as one step each (#1780)', async ({ p
   await openDimensions(page, `field:${field.id}`, 'Rückgängigparzelle');
 
   await length.fill('17,5');
-  await edit.click();
+  await planning.click();
   await expect(discard).toBeVisible();
   await discard.getByRole('button', { name: 'Weiter bearbeiten' }).click();
   await expect(edit).toHaveAttribute('aria-pressed', 'true');

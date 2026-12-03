@@ -134,16 +134,22 @@
     },
     "geometry": {
       "title": "Verifica dello schema",
-      "open": "Verifica dello schema ({{count}})",
       "focus": "Mostra {{name}} nel grafico",
       "parcelOutside": "{{name}} supera il limite del sito.",
       "bedOutside": "{{name}} supera la superficie utilizzabile di {{parent}}.",
       "overlap": "{{first}} si sovrappone a {{second}}.",
       "shortGap": "Fra {{first}} e {{second}} ci sono {{actual}} cm. La distanza consigliata è di {{recommended}} cm.",
       "noPathSpace": "Le aiuole occupano tutta la superficie di {{name}}. Non resta spazio per i passaggi consigliati.",
-      "unknownLocation": "Imposta le dimensioni del sito nell’elenco per verificarne il limite.",
       "unknownParcels": "Non è possibile verificare con esattezza {{names}} perché le dimensioni mancano o i contorni sono ingranditi.",
-      "unknownBeds": "Non è possibile misurare la superficie occupata da {{names}} in {{name}}. Controlla le dimensioni dell’appezzamento e delle aiuole nell’elenco."
+      "unknownBeds": "Non è possibile misurare la superficie occupata da {{names}} in {{name}}. Controlla le dimensioni dell’appezzamento e delle aiuole nell’elenco.",
+      "problems_one": "{{count}} problema nello schema",
+      "problems_many": "{{count}} problemi nello schema",
+      "problems_other": "{{count}} problemi nello schema",
+      "warnings_one": "{{count}} avviso nello schema",
+      "warnings_many": "{{count}} avvisi nello schema",
+      "warnings_other": "{{count}} avvisi nello schema",
+      "problem": "Problema",
+      "warning": "Avviso"
     },
     "settings": "Impostazioni grafiche",
     "spacing": {
@@ -171,7 +177,6 @@
     "viewModeDescription": "Naviga, usa lo zoom e consulta i dettagli. Puoi spostare o modificare appezzamenti e aiuole solo in modalità modifica.",
     "editModeDescription": "Sposta le superfici o modifica le loro dimensioni.",
     "editModeBanner": "Modifica delle superfici attiva",
-    "locationEditModeHelp": "Modifica qui le superfici. Canc verifica se puoi rimuovere la selezione.",
     "editModeShortcut": "Scorciatoia: Alt+E",
     "locationEditModeAction": "Modifica superfici",
     "locationEditModeExit": "Termina la modifica delle superfici",
@@ -192,7 +197,6 @@
     "fitToView": "Adatta tutto",
     "enterFullscreen": "Apri a schermo intero",
     "exitFullscreen": "Esci dallo schermo intero",
-    "zoomLevel": "Zoom: {{value}}×",
     "canvasTools": "Strumenti della mappa",
     "moreTools": "Altri strumenti della mappa",
     "toolActive": "Attivo",
@@ -301,7 +305,6 @@
       "margin": "Margine dal bordo (m, facoltativo)",
       "tighterSpacing": "Le distanze sono inferiori a quelle consigliate per questa coltura.",
       "suggestedRepresentation": "Suggerimento: {{choice}}",
-      "addShort": "Piante",
       "spacing": "Distanze di impianto",
       "editAction": "Modifica la disposizione della coltura",
       "editPlan": "Modifica il piano di coltivazione",
@@ -371,6 +374,25 @@
       "alreadyUndone": "Questa modifica è già stata annullata.",
       "conflict": "La modifica non si può più annullare perché modifiche successive dipendono da essa.",
       "failed": "Non è stato possibile annullare la modifica."
+    },
+    "mode": {
+      "planning": "Pianificazione",
+      "draftOpen": "Chiudi prima la bozza di piante aperta."
+    },
+    "workspaceTools": "Strumenti di modifica",
+    "sidebar": {
+      "label": "Pannello laterale del grafico",
+      "collapse": "Comprimi pannello laterale",
+      "expand": "Espandi pannello laterale",
+      "expandSheet": "Ingrandisci pannello",
+      "collapseSheet": "Riduci pannello"
+    },
+    "saveStatus": {
+      "saved": "Tutte le modifiche salvate",
+      "saving": "Salvataggio…",
+      "failed": "Modifica non salvata",
+      "draft": "Bozza non salvata",
+      "confirmation": "Conferma necessaria"
     }
   },
   "commands": {

@@ -60,8 +60,23 @@ export async function selectGraphicDisplay(page: Page, mode: string) {
   await expectGraphicDisplayMode(page, mode);
 }
 
+/** The Graphic's current zoom, read from the drawing; the numeric zoom readout is gone (#1993). */
+export async function graphicZoom(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const stages = (window as unknown as { Konva?: { stages: Array<{ container(): HTMLElement | null; scaleX(): number }> } })
+      .Konva?.stages ?? [];
+    const stage = stages.find(item => item.container()?.isConnected);
+    return stage ? Math.abs(stage.scaleX()) : Number.NaN;
+  });
+}
+
+export const graphicModeButton = (page: Page, mode: 'Anbauplanung' | 'Flächen bearbeiten') =>
+  graphicWorkspaceToolbar(page).getByTestId('graphical-mode-selector').getByRole('button', { name: mode, exact: true });
+
+/** Switches between the Planning and Edit areas modes of the Graphic (#1993). */
 export async function toggleGraphicEdit(page: Page, input: 'mouse' | 'touch' = 'mouse') {
-  const button = graphicWorkspaceToolbar(page).getByRole('button', { name: 'Flächen bearbeiten', exact: true });
+  const editing = await graphicModeButton(page, 'Flächen bearbeiten').getAttribute('aria-pressed') === 'true';
+  const button = graphicModeButton(page, editing ? 'Anbauplanung' : 'Flächen bearbeiten');
   if (input === 'touch') await button.tap();
   else await button.click();
 }
@@ -89,7 +104,7 @@ export async function continueIndividualPlacement(page: Page, crop: string) {
   await expect(individualPlantsPanel(page)).toBeVisible();
 }
 
-/** Starts adding plants from the workspace toolbar on wide layouts, otherwise from the canvas tools. */
+/** Starts adding plants from the Graphic sidebar, or its bottom sheet on narrow layouts (#1993). */
 export async function openAddIndividualPlants(page: Page, crop: string, input: 'mouse' | 'touch' = 'mouse') {
   const action = page.getByRole('button', { name: 'Pflanzen hinzufügen', exact: true }).first();
   const toolbar = page.getByTestId('graphical-canvas-tools');
@@ -141,6 +156,12 @@ export async function activateCanvasTool(page: Page, name: string, input: 'mouse
   await expect(toolbar).toBeVisible();
   const direct = toolbar.getByRole('button', { name, exact: true });
   const tapOrClick = input === 'touch' ? 'tap' : 'click';
+  // Wide workspaces keep Undo, Redo and the selection rectangle in the toolbar (#1993).
+  const workspaceTool = page.getByTestId('graphical-history-tools').getByRole('button', { name, exact: true });
+  if (await workspaceTool.isVisible()) {
+    await workspaceTool[tapOrClick]();
+    return;
+  }
   if (await direct.isVisible()) {
     await direct[tapOrClick]();
     return;

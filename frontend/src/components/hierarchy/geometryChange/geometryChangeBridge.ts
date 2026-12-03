@@ -28,9 +28,31 @@ export function geometryPreviewRequest(error: unknown): GeometryPreviewRequired 
   return data as GeometryPreviewRequired;
 }
 
+let openChanges = 0;
+const openChangeListeners = new Set<() => void>();
+const notifyOpenChanges = () => openChangeListeners.forEach(listener => listener());
+
+/** Lets a save status tell a write that waits for the user's decision from one in flight (#1993). */
+export function subscribeGeometryChangeOpen(listener: () => void): () => void {
+  openChangeListeners.add(listener);
+  return () => { openChangeListeners.delete(listener); };
+}
+
+export function isGeometryChangeOpen(): boolean {
+  return openChanges > 0;
+}
+
 /** Returns the outcome of the preview, including a change confirmed for a later season. */
 export async function requestGeometryChange(request: GeometryPreviewRequired): Promise<GeometryChangeResult> {
-  return activeHandler ? activeHandler(request) : false;
+  if (!activeHandler) return false;
+  openChanges += 1;
+  notifyOpenChanges();
+  try {
+    return await activeHandler(request);
+  } finally {
+    openChanges -= 1;
+    notifyOpenChanges();
+  }
 }
 
 export interface AreaRemovalRequest {

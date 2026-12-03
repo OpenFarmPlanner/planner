@@ -56,8 +56,12 @@ describe('PageHelp', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Hilfe anzeigen' }));
 
     expect(await screen.findByText('Wähle den Standort in der Werkzeugleiste über der Grafik.', { exact: false })).toBeInTheDocument();
-    expect(screen.getByText('Mit „Flächen bearbeiten“ änderst du seine Anordnung.', { exact: false })).toBeInTheDocument();
-    expect(screen.getByText('Flächen bearbeiten und per Drag-and-Drop verschieben')).toBeInTheDocument();
+    expect(screen.getByText('In „Anbauplanung“ planst du Pflanzen, mit „Flächen bearbeiten“ änderst du seine Anordnung.', { exact: false }))
+      .toBeInTheDocument();
+    expect(screen.getByText('Modus „Flächen bearbeiten“: Flächen hinzufügen, verschieben und ändern')).toBeInTheDocument();
+    // The save status and the layout warning replace the former Save button and Layout check (#1993).
+    expect(screen.getByTestId('CloudDoneOutlinedIcon')).toBeInTheDocument();
+    expect(screen.getByTestId('WarningAmberIcon')).toBeInTheDocument();
     expect(screen.getByTestId('EditOutlinedIcon')).toBeInTheDocument();
     // The stem/canopy explanation moved here from the individual-plant panel (#1575).
     expect(screen.getByText('Der Punkt zeigt die Stammposition. Der durchscheinende Kreis zeigt die geschätzte Krone.'))

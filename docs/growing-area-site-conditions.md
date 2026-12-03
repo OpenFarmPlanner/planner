@@ -130,14 +130,26 @@ logic stays separate: `components/hierarchy/utils/growingAreaSearch.ts` here,
 ## Graphic workspace toolbar
 
 List and Graphic stay in the shared topbar. Add location appears there in List
-and in Edit areas. The Graphic workspace
-toolbar groups the location selector, **Edit areas** and **Add plants** on its
-left. The reference date and Graphic settings sit on the right. When the date
-is irrelevant, the editing controls and settings stay in place. A project with
-one location does not need a selector. Narrow layouts use labeled icon buttons.
-Compact dates include a two-digit year when space allows, and the date button's
-accessible name includes the full date. In fullscreen, date and settings stay
-together beside the canvas tools.
+and in Edit areas. The Graphic workspace has exactly one content toolbar
+(#1993). Its left side holds the location selector (with more than one
+location) and a two-option mode selector, **Planning** (default) and **Edit
+areas**; from 1200 px it also holds the icon group Undo, Redo and the
+multi-selection rectangle, which stays reachable whether the sidebar is open or
+not. Its right side holds the reference date (Planning only), the save status
+and Graphic settings. When the date is irrelevant, the other controls stay in
+place. Narrow toolbars show the mode options as icons with tooltips; a visible
+text label never gets a redundant tooltip. Compact dates include a two-digit
+year when space allows, and the date button's accessible name includes the full
+date. In fullscreen, date, save status and settings stay together beside the
+canvas tools.
+
+The save status is an indicator, not an action: saved, saving, failed (error
+colour), unsaved draft or confirmation required. It only reports the
+workspace's own checked writes and stays empty until something was saved in
+this session; there is no Save button and no success toast for routine saves.
+
+Add plants (Planning) and Add parcel / Add bed (Edit areas) live in the
+Graphic sidebar, see [architecture overview](./architecture-overview.md).
 
 The Legend button stays in the bottom-left corner of the canvas during pan,
 zoom and fullscreen. It opens a scrollable popover with the current display

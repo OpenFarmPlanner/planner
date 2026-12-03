@@ -217,14 +217,33 @@ and the primary action into a shared wrapping row otherwise. Route resets
 clear the slot before the next page's registration.
 
 Growing Areas keeps List and Graphic in the shared title row. Add location
-uses the same row in List and in Graphic → Edit areas (#1963). The Graphic content toolbar above the
-canvas groups the location selector, Edit areas and Add plants on the left,
-with the crop date and Graphic settings on the right. The selector appears when there are
-multiple locations, and controls use compact icon buttons as space tightens.
-Edit areas hides plant creation and the crop date. A plant draft hides physical
-editing until the draft is saved or cancelled. The remaining controls keep
-their positions. Selection-specific controls live in a separate contextual
-toolbar above the canvas (#1776). The Path spacing section in Graphic settings shows the Shift hint
+uses the same row in List and in Graphic → Edit areas (#1963). The Graphic has
+one content toolbar above the canvas (#1993): the location selector and the
+two-option mode selector `GraphicalModeSelector` (Planning, the default, and
+Edit areas) on the left, followed on wide layouts by the Undo/Redo/selection
+rectangle group; the crop date, the save status (`GraphicalSaveStatus`,
+derived in `graphicalSaveStatus.ts`) and Graphic settings on the right. The
+selector appears when there are multiple locations, and the mode options become
+icons with tooltips as space tightens. Edit areas hides plant creation and the
+crop date. While a plant draft is open, Edit areas stays visible but disabled
+with the reason in its tooltip. The remaining controls keep their positions.
+
+Selection-specific content lives in one contextual sidebar (`GraphicalSidebar`,
+#1993) instead of floating popups and bars over the drawing. From the `md`
+breakpoint it is docked to the right of the canvas inside the workspace (and
+therefore also in fullscreen), expanded by default, and collapses to a rail
+that keeps the mode's creation actions as icon buttons. The collapse state is
+kept per browser session (`graphicalSidebar` in sessionStorage); selections and
+mode switches keep an explicit collapse, while explicitly starting an editor
+(dimensions command, area draft, crop layout, plant placement) temporarily
+reveals it. It has no generic title: the creation actions come first (Add
+plants in Planning; Add parcel, and Add bed when the target parcel is known, in
+Edit areas), then the inspector of the selection: the object preview with its
+details and tasks, the multi-selection bars, the area draft, the crop layout
+editor or the dimension editor with duplicate and position actions. Narrow
+layouts show the same content as a non-modal bottom sheet below the canvas,
+compact until expanded; editors that already have a compact placement (#1979)
+keep it and hide the sheet meanwhile. The Path spacing section in Graphic settings shows the Shift hint
 for keyboard interaction. The canvas Layers button opens the four display
 modes and shows the current choice. Planting details (stored as `areas`, the
 former Growing areas mode, so saved preferences carry over) shows placed plants
@@ -238,10 +257,11 @@ two appear in sequence. Graphic keeps its gesture lessons separate from the
 shared table lesson for each input mode. Show hints again in Account settings
 restores both Graphic lessons and the optional planning note across devices.
 Selecting a location, parcel or bed in Edit areas, or using the *Edit
-dimensions* command, opens a contextual toolbar above the drawing area
-(`GraphicalContextToolbar`, #1776) with its name, length, width and area.
-Canvas selection keeps keyboard focus in Graphic and writes nothing. The command
-focuses the inputs. The toolbar shortens the drawn stage instead of the page,
+dimensions* command, opens the dimension editor (`GraphicalContextToolbar`,
+#1776) with its name, length, width and area in the sidebar; on narrow layouts
+it stays a contextual toolbar above the drawing area. Canvas selection keeps
+keyboard focus in Graphic and writes nothing. The command focuses the inputs.
+On narrow layouts the toolbar shortens the drawn stage instead of the page,
 and the camera follows so the picture stays put, except that a selection near
 the top moves down just enough to stay uncovered. Escape first drops unsaved
 values, then clears the selection. Releasing a handle or pressing Enter or
@@ -258,8 +278,9 @@ areas enables creating, duplicating, moving, resizing and removing physical
 areas. The context menu, selection toolbar and Delete key use the same checked
 removal for the selected area or compatible group.
 
-Edit areas uses the committed history for area changes, independent of
-selection. Undo and Redo sit beside Edit areas on wide layouts and inside
+Both modes use the committed history for saved area and plant changes,
+independent of selection; unsaved drafts keep their own draft undo in their
+editor. Undo and Redo sit in the toolbar's icon group on wide layouts and inside
 the canvas tools disclosure on compact layouts. Ctrl/⌘+Z, Ctrl/⌘+Y and
 Ctrl/⌘+Shift+Z use the same checked history. An input keeps native text undo.
 In Planting details (outside Edit areas), clicking a placed crop layout (#1582)
@@ -331,9 +352,9 @@ The overflow slot shows a tool's own button when only one action remains.
 It groups multiple actions in More canvas tools and disappears when there
 are none.
 
-Individual plants are canvas-first (#1727). Normal Graphic has no plant
-sidebar. Add plants is available directly in the Graphic content toolbar at
-all widths. It starts the same contextual panel as the List and Graphic object
+Individual plants are canvas-first (#1727). Add plants is the Planning
+mode's creation action in the Graphic sidebar, or its bottom sheet on narrow
+layouts (#1993). It starts the same contextual panel as the List and Graphic object
 menus. Free placement from the toolbar keeps the camera and locks no
 parent; the deepest measured parent is still classified per stem. The preview
 checks each parent for compatible plans in the originating season. Past
@@ -508,7 +529,14 @@ variety name. The crop phase, occupancy and dates stay in the hover tooltip
 and the preview, and the phase colors are explained by the legend. Label
 sizes and collision bounds are measured from that visible name alone.
 The location also keeps a fixed preview button when its boundary is unmeasured
-or outside the viewport.
+or outside the viewport. The canvas has no numeric zoom readout; the metric
+scale is the size reference (#1993).
+
+The layout check (`GraphicalGeometryWarnings`) appears in the canvas tools only
+when there are real issues (#1993): overlaps and areas outside their boundary
+are problems (error colour), short path gaps and parcels without path space are
+warnings. Missing location dimensions alone show nothing; notes about imprecise
+parcel or bed checks are only listed alongside real issues.
 
 `useGraphicalStageSize` measures the selected canvas width and its actual top
 edge below the rendered header, leaving the main content's bottom gutter.
