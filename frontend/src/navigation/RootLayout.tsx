@@ -2049,6 +2049,7 @@ function RootLayout() {
           hasSeasons: activeSeason.seasons.length > 0,
           requestSeasonCreation,
           requestSeasonSelection,
+          openProjectHistory: handleOpenProjectHistory,
           reloadActiveSeason: () => { void activeSeason.reload(); },
           notifications,
         } satisfies RootLayoutOutletContext} />}

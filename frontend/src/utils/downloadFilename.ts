@@ -9,6 +9,7 @@ export type DownloadFilenameKey =
   | 'cropExport'
   | 'crop'
   | 'unknown'
+  | 'projectExport'
   | 'accountDataExport';
 
 type FilenameT = (key: string) => string;

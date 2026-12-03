@@ -77,6 +77,20 @@ PAGE_SIZE = 100
 class ListEndpointQueryCountTest(ProjectApiTestCase):
     """Each list endpoint must cost the same number of queries for every row."""
 
+    def test_project_export_loads_all_domains_with_constant_queries(self):
+        url = '/openfarmplanner/api/project-tabular-export/'
+        with CaptureQueriesContext(connection) as baseline:
+            first = self.client.get(url)
+        self.assertEqual(first.status_code, 200)
+        Location.objects.bulk_create([
+            Location(project=self.project, name=f'Export location {i}') for i in range(250)
+        ])
+        with self.assertNumQueries(len(baseline)):
+            response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        before = len(first.data['domains']['location']['rows'])
+        self.assertEqual(len(response.data['domains']['location']['rows']), before + 250)
+
     def test_location_bed_layouts_load_with_constant_queries(self):
         def create_layout(index):
             parcel = Field.objects.create(

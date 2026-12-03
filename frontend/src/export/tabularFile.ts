@@ -1,6 +1,6 @@
 import { strToU8, zipSync, type Zippable } from 'fflate';
-import { TABULAR_MIME, type TabularFormat } from './tabularFormats';
-import type { TabularCell, TabularSheet } from './tabularSheet';
+import { TABULAR_MIME, TabularSizeError, type TabularFormat } from './tabularFormats';
+import { xmlText, tabularSheetNames, type TabularCell, type TabularSheet } from './tabularSheet';
 
 const XML = '<?xml version="1.0" encoding="UTF-8"?>';
 const OOXML = 'http://schemas.openxmlformats.org';
@@ -13,28 +13,6 @@ const MAX_SERIALIZED_CHARS = 32 * 1024 * 1024;
 function xml(value: string): string {
   return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;').replace(/'/g, '&apos;');
-}
-
-function xmlText(value: string): string {
-  // XML 1.0 allows tab, CR and LF, but no other C0 controls or lone surrogates.
-  return value.replace(/[^\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu, '\uFFFD');
-}
-
-function sheetNames(sheets: readonly TabularSheet[]): string[] {
-  const used = new Set<string>(['history']); // Reserved by Excel.
-  return sheets.map(({ name }, index) => {
-    const stem = xmlText(name).replace(/[\\/:?*[\]\t\n\r]/g, '_').trim().replace(/^'+|'+$/g, '') || `Sheet ${index + 1}`;
-    let suffix = '';
-    for (let attempt = 1; ; attempt++) {
-      const prefix = stem.slice(0, 31 - suffix.length).replace(/[\uD800-\uDBFF]$/u, '').replace(/'+$/g, '');
-      const candidate = prefix + suffix;
-      if (!used.has(candidate.toLowerCase())) {
-        used.add(candidate.toLowerCase());
-        return candidate;
-      }
-      suffix = ` (${attempt + 1})`;
-    }
-  });
 }
 
 function columnName(index: number): string {
@@ -53,7 +31,7 @@ function displayText(value: TabularCell): string {
     return iso.slice(0, 10);
   }
   if (typeof value === 'number' && !Number.isFinite(value)) throw new Error('Invalid spreadsheet number.');
-  if (typeof value === 'string' && value.length > 32_767) throw new Error('Spreadsheet cell is too long.');
+  if (typeof value === 'string' && value.length > 32_767) throw new TabularSizeError('Spreadsheet cell is too long.');
   return String(value);
 }
 
@@ -130,19 +108,18 @@ function odsFile(sheets: WrittenSheet[]): Uint8Array {
   });
 }
 
-export function writeTabularFile(sheets: readonly TabularSheet[], format: TabularFormat): Uint8Array | string {
-  if (!sheets.length || (format === 'csv' && sheets.length !== 1)) throw new Error('Invalid sheet count.');
-  const names = sheetNames(sheets);
+function serializeSheets(sheets: readonly TabularSheet[], format: TabularFormat): WrittenSheet[] {
+  const names = tabularSheetNames(sheets.map(sheet => sheet.name));
   let size = 0;
-  const written = sheets.map(({ rows }, index) => {
+  return sheets.map(({ rows }, index) => {
     const widths: number[] = [];
     const output: string[] = [];
     let rowNumber = 0;
     for (const row of rows) {
       rowNumber++;
-      if (rowNumber > 1_048_576 || row.length > 16_384) throw new Error('Spreadsheet dimensions exceeded.');
+      if (rowNumber > 1_048_576 || row.length > 16_384) throw new TabularSizeError('Spreadsheet dimensions exceeded.');
       size += 64 + row.length; // Include row markup and delimiters, including empty cells.
-      if (size > MAX_SERIALIZED_CHARS) throw new Error('Spreadsheet exceeds the browser export limit.');
+      if (size > MAX_SERIALIZED_CHARS) throw new TabularSizeError('Spreadsheet exceeds the browser export limit.');
       const cells = row.map((value, col) => {
         const text = displayText(value);
         let cell: string;
@@ -153,7 +130,7 @@ export function writeTabularFile(sheets: readonly TabularSheet[], format: Tabula
           cell = format === 'ods' ? odsCell(value, text) : xlsxCell(value, text, rowNumber, col);
         }
         size += cell.length;
-        if (size > MAX_SERIALIZED_CHARS) throw new Error('Spreadsheet exceeds the browser export limit.');
+        if (size > MAX_SERIALIZED_CHARS) throw new TabularSizeError('Spreadsheet exceeds the browser export limit.');
         return cell;
       });
       if (format === 'csv') output.push(cells.join(','));
@@ -162,13 +139,28 @@ export function writeTabularFile(sheets: readonly TabularSheet[], format: Tabula
     }
     return { name: names[index], data: output.join(format === 'csv' ? '\r\n' : ''), widths };
   });
+}
+
+/** One UTF-8 CSV per localized sheet, with the same whole-file budget as a workbook. */
+export function writeCsvArchive(sheets: readonly TabularSheet[]): Uint8Array {
+  if (!sheets.length) throw new Error('Invalid sheet count.');
+  const entries = serializeSheets(sheets, 'csv').map(({ name, data }) => [
+    `${name}.csv`, strToU8(data),
+  ]);
+  return zipSync(Object.fromEntries(entries));
+}
+
+export function writeTabularFile(sheets: readonly TabularSheet[], format: TabularFormat): Uint8Array | string {
+  if (!sheets.length || (format === 'csv' && sheets.length !== 1)) throw new Error('Invalid sheet count.');
+  const written = serializeSheets(sheets, format);
   if (format === 'csv') return written[0].data;
   return format === 'ods' ? odsFile(written) : xlsxFile(written);
 }
 
-export function downloadTabularFile(sheets: readonly TabularSheet[], format: TabularFormat, filename: string): void {
-  const data = writeTabularFile(sheets, format);
-  const url = URL.createObjectURL(new Blob([data as BlobPart], { type: TABULAR_MIME[format] }));
+export function downloadTabularFile(sheets: readonly TabularSheet[], format: TabularFormat | 'zip', filename: string): void {
+  const data = format === 'zip' ? writeCsvArchive(sheets) : writeTabularFile(sheets, format);
+  const mime = format === 'zip' ? 'application/zip' : TABULAR_MIME[format];
+  const url = URL.createObjectURL(new Blob([data as BlobPart], { type: mime }));
   const anchor = document.createElement('a');
   anchor.href = url;
   anchor.download = filename;

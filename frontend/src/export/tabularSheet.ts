@@ -35,3 +35,25 @@ export function sheetFromRecords<Key extends string>(
   }
   return { name, rows: rows() };
 }
+
+export function xmlText(value: string): string {
+  // XML 1.0 allows tab, CR and LF, but no other C0 controls or lone surrogates.
+  return value.replace(/[^\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu, '\uFFFD');
+}
+
+export function tabularSheetNames(sheetTitles: readonly string[]): string[] {
+  const used = new Set<string>(['history']); // Reserved by Excel.
+  return sheetTitles.map((name, index) => {
+    const stem = xmlText(name).replace(/[\\/:?*[\]\t\n\r]/g, '_').trim().replace(/^'+|'+$/g, '') || `Sheet ${index + 1}`;
+    let suffix = '';
+    for (let attempt = 1; ; attempt++) {
+      const prefix = stem.slice(0, 31 - suffix.length).replace(/[\uD800-\uDBFF]$/u, '').replace(/'+$/g, '');
+      const candidate = prefix + suffix;
+      if (!used.has(candidate.toLowerCase())) {
+        used.add(candidate.toLowerCase());
+        return candidate;
+      }
+      suffix = ` (${attempt + 1})`;
+    }
+  });
+}

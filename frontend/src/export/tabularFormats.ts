@@ -27,3 +27,5 @@ export function saveExportFormat(storageKey: string, format: string): boolean {
     return false;
   }
 }
+
+export class TabularSizeError extends Error {}
