@@ -827,6 +827,9 @@ class RemovalResolutionTest(AreaRemovalTestCase):
         )
 
     def test_removed_geometry_keeps_unknown_dates_unknown_and_protects_restore(self) -> None:
+        from copy import deepcopy
+
+        from farm.history.geometry_evidence import GEOMETRY_ENTITY_TYPE
         from farm.history.project_restore import (
             ProjectRestoreConflict,
             _validated_target,
@@ -850,8 +853,11 @@ class RemovalResolutionTest(AreaRemovalTestCase):
         self.assertEqual((entry.assignable, entry.area_sqm), (False, None))
         current = capture_project_state(self.project)
         _validated_target(self.project, current, current)
+        # A complete historical target reverts the removal with its records (#1981).
+        _validated_target(self.project, deepcopy(before), current)
+        legacy = {label: rows for label, rows in before.items() if label != GEOMETRY_ENTITY_TYPE}
         with self.assertRaises(ProjectRestoreConflict):
-            _validated_target(self.project, before, current)
+            _validated_target(self.project, legacy, current)
 
     def test_harvest_reallocation_after_combined_delete_protects_inverse(self) -> None:
         proposed = self.preview('field', [self.field.pk], resolution='delete')

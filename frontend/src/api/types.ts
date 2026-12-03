@@ -2760,7 +2760,9 @@ export interface ProjectRestoreImpactCount {
 }
 
 export interface ProjectRestoreImpact {
-  category: 'crops' | 'varieties' | 'planting_plans' | 'locations' | 'fields' | 'beds' | 'other';
+  category:
+    | 'crops' | 'varieties' | 'planting_plans' | 'locations' | 'fields' | 'beds'
+    | 'area_measurements' | 'harvests' | 'crop_losses' | 'tasks' | 'other';
   removed: ProjectRestoreImpactCount;
   restored: ProjectRestoreImpactCount;
   changed: ProjectRestoreImpactCount;

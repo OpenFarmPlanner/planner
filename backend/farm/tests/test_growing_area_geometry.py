@@ -10,6 +10,7 @@ from django.test.utils import CaptureQueriesContext
 
 from farm.history.project_restore import (
     ProjectRestoreConflict,
+    _keep_live_geometry,
     _validate_delete,
     capture_project_state,
     record_project_checkpoint,
@@ -296,12 +297,19 @@ class RestoreAndDeletionTest(GeometryTimelineTestCase):
         self.assertFalse(Bed.objects.filter(pk=extra.pk).exists())
         self.assertEqual(Version.objects.get(bed=self.bed).confirmed_area_sqm, Decimal('10.0'))
 
-    def test_only_setup_records_cascade_with_a_removed_area(self):
+    def test_a_legacy_target_removes_an_area_only_with_its_setup_records(self):
+        state = capture_project_state(self.project)
+        target = {**state, 'bed': {}}
+        _keep_live_geometry(target, set(), state)
+        self.assertEqual(target['growing_area_geometry_version'].keys() & {
+            str(pk) for pk in Version.objects.filter(bed=self.bed).values_list('pk', flat=True)
+        }, set())
         _validate_delete(self.project, [self.bed])
         _version(self.bed, date.today() + timedelta(days=10), length_m=12, width_m=1,
                  confirmed_area_sqm=Decimal('12.0'))
+        state = capture_project_state(self.project)
         with self.assertRaises(ProjectRestoreConflict):
-            _validate_delete(self.project, [self.bed])
+            _keep_live_geometry({**state, 'bed': {}}, set(), state)
 
     def test_an_old_parent_of_a_moved_bed_cannot_be_deleted(self):
         other = Field.objects.create(project=self.project, location=self.location, name='Neu')

@@ -13,14 +13,23 @@ if TYPE_CHECKING:
 
 _NAMES_PER_CHANGE = 5
 _TOKEN_SALT = "farm.project-restore-preview.v1"
-_NAMED_CATEGORIES = ("crops", "varieties", "planting_plans", "locations", "fields", "beds")
+_NAMED_CATEGORIES = (
+    "crops", "varieties", "planting_plans", "locations", "fields", "beds",
+    "area_measurements", "harvests", "crop_losses", "tasks",
+)
 _CHANGE_TYPES = ("removed", "restored", "changed")
 _CATEGORY_BY_LABEL = {
     "planting_plan": "planting_plans",
     "location": "locations",
     "field": "fields",
     "bed": "beds",
+    # Dated measurements and availability of a growing area (#1981).
+    "growing_area_geometry_version": "area_measurements",
+    "harvest_record": "harvests",
+    "crop_loss": "crop_losses",
+    "task": "tasks",
 }
+_AREA_KINDS = ("bed", "field", "location")
 _AUDIT_FIELDS = {"created_at", "updated_at", "name_normalized", "variety_normalized"}
 _LAYOUT_FIELDS = ("x", "y", "scale", "location_id")
 
@@ -59,6 +68,17 @@ def _name(label: str, row: dict, state: "ProjectState") -> str:
         return " · ".join(filter(None, (_name("crop", crop, state), parent.get("name"))))
     if label == "crop":
         return format_crop_display_name(row.get("name"), row.get("variety")) or ""
+    if label == "growing_area_geometry_version":
+        kind = next((kind for kind in _AREA_KINDS if row.get(f"{kind}_id") is not None), None)
+        area = state[kind].get(str(row.get(f"{kind}_id")), {}) if kind else {}
+        return " · ".join(filter(None, (area.get("name"), str(row.get("effective_from") or ""))))
+    if label == "harvest_record":
+        return _name("crop", state["crop"].get(str(row.get("crop_id")), {}), state)
+    if label == "crop_loss":
+        plan = state["planting_plan"].get(str(row.get("planting_plan_id")), {})
+        return _name("planting_plan", plan, state) if plan else ""
+    if label == "task":
+        return row.get("title") or ""
     return row.get("name") or ""
 
 
@@ -69,6 +89,12 @@ def _changed(label: str, old: dict, new: dict) -> bool:
     )
 
 
+def _area_in_both(row: dict, current: "ProjectState", target: "ProjectState") -> bool:
+    kind = next((kind for kind in _AREA_KINDS if row.get(f"{kind}_id") is not None), None)
+    key = str(row.get(f"{kind}_id"))
+    return kind is not None and key in current[kind] and key in target[kind]
+
+
 def _area_layouts(state: "ProjectState") -> dict[str, dict[str, tuple]]:
     return {
         label: {
@@ -77,6 +103,25 @@ def _area_layouts(state: "ProjectState") -> dict[str, dict[str, tuple]]:
         }
         for label in ("bed", "field")
     }
+
+
+def _classify(
+    label: str, old: dict | None, new: dict | None, current: "ProjectState",
+    target: "ProjectState", *, same_layout: bool,
+) -> tuple[str, dict, "ProjectState"] | None:
+    active_now = old is not None and old.get("deleted_at") is None
+    active_then = new is not None and new.get("deleted_at") is None
+    if not active_now and not active_then:
+        return None
+    if label == "growing_area_geometry_version" and not _area_in_both(old or new, current, target):
+        return None  # A removed or restored area already counts with its timeline.
+    if not active_then:
+        return "removed", old, current
+    if not active_now:
+        return "restored", new, target
+    if same_layout and not _changed(label, old, new):
+        return None
+    return "changed", new, target
 
 
 def summarize_restore(current: "ProjectState", target: "ProjectState") -> list[dict]:
@@ -93,20 +138,13 @@ def summarize_restore(current: "ProjectState", target: "ProjectState") -> list[d
         current_layout = current_layouts.get(label, {})
         target_layout = target_layouts.get(label, {})
         for key in sorted(current_rows.keys() | target_rows.keys(), key=int):
-            old, new = current_rows.get(key), target_rows.get(key)
-            active_now = old is not None and old.get("deleted_at") is None
-            active_then = new is not None and new.get("deleted_at") is None
-            if not active_now and not active_then:
+            change = _classify(
+                label, current_rows.get(key), target_rows.get(key), current, target,
+                same_layout=current_layout.get(key) == target_layout.get(key),
+            )
+            if change is None:
                 continue
-            if not active_then:
-                action, row, state = "removed", old, current
-            elif not active_now:
-                action, row, state = "restored", new, target
-            else:
-                same_layout = current_layout.get(key) == target_layout.get(key)
-                if same_layout and not _changed(label, old, new):
-                    continue
-                action, row, state = "changed", new, target
+            action, row, state = change
             category = _category(label, row)
             entry = counts[category][action]
             entry["count"] += 1

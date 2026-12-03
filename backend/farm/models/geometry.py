@@ -16,9 +16,45 @@ from .seasons import Season
 from .structure import Bed, Field, Location
 
 
+def _record(model: type, ids: list[int], action: str) -> None:
+    from farm.history.geometry_evidence import record_geometry_ids
+
+    record_geometry_ids(model, ids, action)
+
+
+def _record_rows(rows: list[dict], action: str) -> None:
+    from farm.history.geometry_evidence import record_geometry_rows
+
+    record_geometry_rows(rows, action)
+
+
 class GeometryVersionQuerySet(models.QuerySet):
+    """Every write records geometry evidence for full project restore (#1981)."""
+
     def applicable(self):
         return self.filter(superseded=False)
+
+    def update(self, **kwargs):
+        ids = list(self.values_list('pk', flat=True))
+        count = super().update(**kwargs)
+        _record(self.model, ids, 'updated')
+        return count
+
+    update.alters_data = True
+
+    def delete(self):
+        rows = list(self.order_by().values())
+        result = super().delete()
+        _record_rows(rows, 'deleted')
+        return result
+
+    delete.alters_data = True
+    delete.queryset_only = True
+
+    def bulk_create(self, objs, *args, **kwargs):
+        created = super().bulk_create(objs, *args, **kwargs)
+        _record(self.model, [obj.pk for obj in created if obj.pk is not None], 'created')
+        return created
 
 
 class GrowingAreaGeometryVersion(TimestampedModel):
@@ -164,6 +200,19 @@ class GrowingAreaGeometryVersion(TimestampedModel):
                 fields=['project', 'effective_from'], name='farm_geometry_project_date_idx',
             ),
         ]
+
+    def save(self, *args, **kwargs) -> None:
+        """Save and record the stored row as geometry evidence."""
+        created = self._state.adding
+        super().save(*args, **kwargs)
+        _record(type(self), [self.pk], 'created' if created else 'updated')
+
+    def delete(self, *args, **kwargs):
+        """Delete and record the removed row as geometry evidence."""
+        rows = list(type(self)._base_manager.filter(pk=self.pk).values())
+        result = super().delete(*args, **kwargs)
+        _record_rows(rows, 'deleted')
+        return result
 
     @property
     def kind(self) -> str:

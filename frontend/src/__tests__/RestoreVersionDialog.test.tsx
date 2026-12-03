@@ -100,6 +100,24 @@ describe('RestoreVersionDialog', () => {
     expect(summary).toHaveTextContent(tCrops('restoreDialog.preview.sample', { shown: 1, total: 12 }));
   });
 
+  it('names seasonal measurements and later records that a full restore reverts', () => {
+    const categories = ['area_measurements', 'harvests', 'crop_losses', 'tasks'] as const;
+    renderDialog(entry(), {
+      status: 'ready',
+      data: { token: 'token', impact: categories.map(category => ({
+        category,
+        removed: { count: 1, names: [] },
+        restored: { count: 0, names: [] },
+        changed: { count: 0, names: [] },
+      })) },
+    });
+    const summary = screen.getByRole('region', { name: tCrops('restoreDialog.preview.title') });
+    for (const category of categories) {
+      expect(summary).toHaveTextContent(tCrops(`restoreDialog.preview.categories.${category}`));
+    }
+    expect(confirmButton()).toBeEnabled();
+  });
+
   it('uses the singular and plural forms for impact counts', () => {
     renderDialog(entry(), {
       status: 'ready',

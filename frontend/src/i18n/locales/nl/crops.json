@@ -1916,7 +1916,7 @@
       "loading": "Wijzigingen controleren…",
       "unavailable": "Het overzicht is niet beschikbaar. Vernieuw het om het project opnieuw te controleren.",
       "conflict": "Deze versie kan niet veilig worden hersteld. Kies een andere versie of vernieuw het overzicht.",
-      "geometry_conflict": "Deze versie zou beschermde afmetingen van teeltgebieden wijzigen. Kies een andere versie.",
+      "geometry_conflict": "De afmetingen of beschikbaarheid van teeltgebieden kunnen voor deze versie niet veilig worden hersteld. Kies een latere versie.",
       "stale": "Het project of de gekozen versie is gewijzigd. Vernieuw het overzicht en controleer de wijzigingen voordat je herstelt.",
       "too_large": "Dit project is te groot voor een hersteloverzicht. Neem contact op met support.",
       "throttled": "Te veel verzoeken voor het overzicht. Wacht even en vernieuw het overzicht.",
@@ -1931,6 +1931,10 @@
         "locations": "Locaties",
         "fields": "Percelen",
         "beds": "Bedden",
+        "area_measurements": "Seizoensafmetingen van teeltgebieden",
+        "harvests": "Oogsten",
+        "crop_losses": "Teeltuitval",
+        "tasks": "Taken",
         "other": "Overige projectitems"
       },
       "actions": {
