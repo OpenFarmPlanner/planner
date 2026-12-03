@@ -380,7 +380,11 @@ class Crop(TimestampedModel):
         blank=True,
         on_delete=models.SET_NULL,
         related_name='crops',
-        help_text="Seed supplier (preferred over seed_supplier text field)"
+        help_text=(
+            'Retired legacy supplier reference. Kept for old files and API clients, '
+            'legacy duplicate matching and the product URL domain check; never read '
+            'as a preference (see selected_seed_demand_supplier).'
+        ),
     )
     selected_seed_demand_supplier = models.ForeignKey(
         'Supplier',
@@ -388,7 +392,10 @@ class Crop(TimestampedModel):
         blank=True,
         on_delete=models.SET_NULL,
         related_name='seed_demand_crops',
-        help_text='Persisted supplier selection for seed-demand package calculations',
+        help_text=(
+            "The crop's single authoritative supplier choice: drives seed-demand "
+            'calculations, offer ordering and the exported supplier name.'
+        ),
     )
     supplier_product_url = models.URLField(null=True, blank=True, help_text='Supplier product page URL')
     project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='crops')
