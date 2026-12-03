@@ -1,0 +1,96 @@
+{
+  "content_sha256": "ddeeaa8dbb538b79573a065ca69f299684c850539900e1be589a9a80853c25e9",
+  "entries": [
+    {
+      "category": "new",
+      "highlight": true,
+      "id": "bed-rotation-hint",
+      "link": "/app/fields-beds",
+      "replaces": [],
+      "text": {
+        "de": {
+          "details": "Beim Planen einer Kultur siehst du sofort, ob die Fruchtfolge auf diesem Beet eingehalten wird.\n\nDie Anbaupause der Pflanzenfamilie wird automatisch berücksichtigt.",
+          "summary": "Die Beetplanung warnt jetzt, wenn eine Pflanzenfamilie zu früh auf dasselbe Beet zurückkehrt."
+        },
+        "en": {
+          "details": "When you plan a crop, you immediately see whether the crop rotation on that bed is kept.\n\nThe plant family's rotation break is taken into account automatically.",
+          "summary": "Bed planning now warns you when a plant family returns to the same bed too early."
+        },
+        "es": {
+          "details": "Al planificar un cultivo ves enseguida si se respeta la rotación de cultivos en ese bancal.\n\nLa pausa de rotación de la familia de plantas se tiene en cuenta automáticamente.",
+          "summary": "La planificación de bancales te avisa ahora si una familia de plantas vuelve demasiado pronto al mismo bancal."
+        },
+        "fr": {
+          "details": "Lorsque vous planifiez une culture, vous voyez immédiatement si la rotation des cultures est respectée sur cette planche.\n\nLa pause de rotation de la famille de plantes est prise en compte automatiquement.",
+          "summary": "La planification des planches vous avertit désormais si une famille de plantes revient trop tôt sur la même planche."
+        },
+        "it": {
+          "details": "Quando pianifichi una coltura vedi subito se la rotazione colturale su quell'aiuola è rispettata.\n\nLa pausa di rotazione della famiglia botanica viene considerata automaticamente.",
+          "summary": "La pianificazione delle aiuole ora ti avvisa se una famiglia botanica torna troppo presto sulla stessa aiuola."
+        },
+        "nl": {
+          "details": "Bij het plannen van een teelt zie je meteen of de vruchtwisseling op dat bed wordt aangehouden.\n\nDe teeltpauze van de plantenfamilie wordt automatisch meegenomen.",
+          "summary": "De bedplanning waarschuwt je nu als een plantenfamilie te vroeg op hetzelfde bed terugkomt."
+        },
+        "pt": {
+          "details": "Ao planear uma cultura, vê-se de imediato se a rotação de culturas nesse canteiro é respeitada.\n\nA pausa de rotação da família de plantas é considerada automaticamente.",
+          "summary": "O planeamento de canteiros avisa agora quando uma família de plantas regressa demasiado cedo ao mesmo canteiro."
+        }
+      }
+    },
+    {
+      "category": "fixed",
+      "highlight": false,
+      "id": "seed-export-date-fix",
+      "link": null,
+      "replaces": [],
+      "text": {
+        "de": {
+          "details": null,
+          "summary": "Der Export des Saatgutbedarfs zeigt Datumsangaben wieder korrekt an."
+        },
+        "en": {
+          "details": null,
+          "summary": "The seed demand export shows dates correctly again."
+        },
+        "es": {
+          "details": null,
+          "summary": "La exportación de la necesidad de semillas vuelve a mostrar las fechas correctamente."
+        },
+        "fr": {
+          "details": null,
+          "summary": "L'export du besoin en semences affiche de nouveau correctement les dates."
+        },
+        "it": {
+          "details": null,
+          "summary": "L'esportazione del fabbisogno di sementi mostra di nuovo le date correttamente."
+        },
+        "nl": {
+          "details": null,
+          "summary": "De export van de zaadbehoefte toont datums weer correct."
+        },
+        "pt": {
+          "details": null,
+          "summary": "A exportação das necessidades de sementes volta a mostrar as datas corretamente."
+        }
+      }
+    }
+  ],
+  "format": "openfarmplanner.user-release-notes",
+  "languages": [
+    "de",
+    "en",
+    "fr",
+    "es",
+    "it",
+    "pt",
+    "nl"
+  ],
+  "replaced": {},
+  "schema_version": 1,
+  "source": {
+    "app_version": "1.0.0",
+    "commit": "ac77576c8e8871342f021bf33f4c81e6b642fc16",
+    "tree": "12e5f8b4dc37dbfaaec59bbe87d4ba39e5ba11cb"
+  }
+}
