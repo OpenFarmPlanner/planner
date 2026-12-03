@@ -1215,67 +1215,76 @@ export default function GraphicalFields({
     if (savedStemPress.current?.source.key === key) finishSavedStemDrag(key, point);
     else if (activeDraft && !editingAreas) finishStemDrag(key, point);
   });
-  // Repeats and simultaneously held arrows form one keyboard translation.
-  useEffect(() => {
-    const saved = compatibleStemGroup[0];
-    const requestId = activeDraft?.requestId ?? (saved && `saved:${selectionScope}:${saved.id}`);
-    if (!requestId || (!activeDraft && !canMoveGraphicStem(saved)) || individualPlants.editor.placing
-      || individualPlants.editor.saving || moveSaving) return;
-    const cancel = () => {
-      if (!stemMoveKeys.current) return false;
-      stemMoveKeys.current = null;
-      setStemKeyPreview(null);
-      return true;
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented) return;
-      if (event.key === 'Escape' && cancel()) { event.preventDefault(); return; }
-      const direction = NUDGE_DIRECTIONS.get(event.key);
-      const target = event.target instanceof Element ? event.target : document.activeElement;
-      const selected = activeDraft ? individualPlants.editor.selectedKey : saved?.stemId;
-      if (!direction || !selected || event.altKey || event.ctrlKey || event.metaKey || draggedStem
-        || !acceptsGraphicKeys(target) || event.isComposing
-        || committedUndo.isPending()) return;
-      const old = stemMoveKeys.current;
-      const step = (event.shiftKey ? 1 : 0.1) * FIELD_WORLD_PX_PER_METER;
-      const base = old?.requestId === requestId ? old.delta : { x: 0, y: 0 };
-      const delta = { x: base.x + direction[0] * step, y: base.y + direction[1] * step };
-      const keys = selectedDraftStems.length ? selectedDraftStems : [selected];
-      if (!activeDraft && !old) captureSavedStemPress(saved.key);
-      const press = savedStemPress.current;
-      const proposal = activeDraft ? translateDraftStems(keys, delta)
-        : press && planSavedStemDrag({ x: press.start.x + delta.x, y: press.start.y + delta.y });
-      event.preventDefault();
-      if (!proposal) return;
-      if ('error' in proposal) {
-        if (activeDraft) individualPlants.update({ error: proposal.error });
-        else individualPlants.showMoveError(proposal.error);
-        return;
-      }
-      const held = old?.requestId === requestId ? old.held : new Set<string>();
-      held.add(event.key);
-      stemMoveKeys.current = { requestId, held, delta, proposal };
-      setStemKeyPreview({ requestId, proposal });
-    };
-    const onKeyUp = (event: KeyboardEvent) => {
-      const active = stemMoveKeys.current;
-      if (!active || active.requestId !== requestId || !active.held.delete(event.key) || active.held.size) return;
-      cancel();
-      if (activeDraft) finishStemTranslation(active.proposal);
-      else {
-        const press = savedStemPress.current;
-        if (press) finishSavedStemDrag(press.source.key, { x: press.start.x + active.delta.x, y: press.start.y + active.delta.y });
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('keyup', onKeyUp);
-    window.addEventListener('blur', cancel);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('keyup', onKeyUp);
-      window.removeEventListener('blur', cancel);
-    };
+  // The held-key transaction belongs to the exact selected stems. Keep its listeners
+  // through preview renders, and cancel it if selection or editing eligibility changes.
+  const selectedSavedStem = compatibleStemGroup[0];
+  const stemNudgeRequest = individualPlants.editor.placing || individualPlants.editor.saving || moveSaving ? null
+    : activeDraft?.requestId ?? (selectedSavedStem && canMoveGraphicStem(selectedSavedStem)
+      ? `saved:${selectionScope}:${selectedSavedStem.id}` : null);
+  const stemNudgeMembers = activeDraft ? draftStemSelection?.keys : plantSelection.keys;
+  const focusedDraftStem = activeDraft ? individualPlants.editor.selectedKey : null;
+  const cancelStemNudge = useEventCallback(() => {
+    if (!stemMoveKeys.current) return false;
+    stemMoveKeys.current = null;
+    savedStemPress.current = null;
+    setStemKeyPreview(null);
+    return true;
   });
+  const onStemKeyDown = useEventCallback((event: KeyboardEvent) => {
+    const requestId = stemNudgeRequest;
+    if (!requestId || event.defaultPrevented) return;
+    if (event.key === 'Escape' && cancelStemNudge()) { event.preventDefault(); return; }
+    const direction = NUDGE_DIRECTIONS.get(event.key);
+    const target = event.target instanceof Element ? event.target : document.activeElement;
+    const selected = activeDraft ? individualPlants.editor.selectedKey : selectedSavedStem?.stemId;
+    if (!direction || !selected || event.altKey || event.ctrlKey || event.metaKey || draggedStem
+      || !acceptsGraphicKeys(target) || event.isComposing
+      || committedUndo.isPending()) return;
+    const old = stemMoveKeys.current;
+    const step = (event.shiftKey ? 1 : 0.1) * FIELD_WORLD_PX_PER_METER;
+    const base = old?.requestId === requestId ? old.delta : { x: 0, y: 0 };
+    const delta = { x: base.x + direction[0] * step, y: base.y + direction[1] * step };
+    const keys = selectedDraftStems.length ? selectedDraftStems : [selected];
+    if (!activeDraft && !old) captureSavedStemPress(selectedSavedStem.key);
+    const press = savedStemPress.current;
+    const proposal = activeDraft ? translateDraftStems(keys, delta)
+      : press && planSavedStemDrag({ x: press.start.x + delta.x, y: press.start.y + delta.y });
+    event.preventDefault();
+    if (!proposal) return;
+    if ('error' in proposal) {
+      if (activeDraft) individualPlants.update({ error: proposal.error });
+      else individualPlants.showMoveError(proposal.error);
+      return;
+    }
+    const held = old?.requestId === requestId ? old.held : new Set<string>();
+    held.add(event.key);
+    stemMoveKeys.current = { requestId, held, delta, proposal };
+    setStemKeyPreview({ requestId, proposal });
+  });
+  const onStemKeyUp = useEventCallback((event: KeyboardEvent) => {
+    const requestId = stemNudgeRequest;
+    const active = stemMoveKeys.current;
+    if (!active || active.requestId !== requestId || !active.held.delete(event.key) || active.held.size) return;
+    const press = savedStemPress.current;
+    stemMoveKeys.current = null;
+    setStemKeyPreview(null);
+    if (activeDraft) finishStemTranslation(active.proposal);
+    else if (press) finishSavedStemDrag(press.source.key, {
+      x: press.start.x + active.delta.x, y: press.start.y + active.delta.y,
+    });
+  });
+  useLayoutEffect(() => {
+    if (!stemNudgeRequest) return;
+    window.addEventListener('keydown', onStemKeyDown);
+    window.addEventListener('keyup', onStemKeyUp);
+    window.addEventListener('blur', cancelStemNudge);
+    return () => {
+      window.removeEventListener('keydown', onStemKeyDown);
+      window.removeEventListener('keyup', onStemKeyUp);
+      window.removeEventListener('blur', cancelStemNudge);
+      cancelStemNudge();
+    };
+  }, [stemNudgeRequest, stemNudgeMembers, focusedDraftStem, onStemKeyDown, onStemKeyUp, cancelStemNudge]);
   // Selected plants that are no longer shown (other date, location or display mode) drop out.
   const selectedPlantKeys = useMemo(() => new Set(currentPlantSelection.keys.filter(key => plantObjects.has(key))),
     [currentPlantSelection.keys, plantObjects]);
