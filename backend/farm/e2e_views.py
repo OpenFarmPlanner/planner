@@ -15,15 +15,20 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from config.frontend_urls import build_public_frontend_url
 
+from accounts import e2e_whats_new
 from accounts.consent import record_acceptance
 from accounts.models import DocumentConsent
 from accounts.trust import grant_established_trust
+from config.frontend_urls import build_public_frontend_url
 from crops.permissions import grant_public_library_moderator_access
 from farm.e2e_cross_browser_data import CROSS_BROWSER_PROJECT_NAME, populate_cross_browser_project
 from farm.models import Project, ProjectInvitation, ProjectMembership, PublicCrop
-from farm.services.demo_project import get_demo_project_name, populate_demo_project, resolve_demo_language
+from farm.services.demo_project import (
+    get_demo_project_name,
+    populate_demo_project,
+    resolve_demo_language,
+)
 
 User = get_user_model()
 E2E_PASSWORD = 'Pass12345!'
@@ -135,6 +140,13 @@ class E2EInvitationFixtureView(APIView):
             return Response(self._remove_member(scenario))
         if action == 'revoke_invitation':
             return Response(self._revoke_invitation(request, scenario))
+        if action == 'whats_new_publish':
+            return Response(e2e_whats_new.publish(
+                scenario, _scenario_slug(str(request.data.get('release', ''))),
+                list(request.data.get('entries', [])), _scenario_user_emails(scenario),
+            ))
+        if action == 'whats_new_expire_cooldown':
+            return Response(e2e_whats_new.expire_cooldown(_scenario_user_emails(scenario)))
         raise PermissionDenied('Unsupported E2E action.')
 
     def _reset(self, scenario: str) -> None:
@@ -156,6 +168,7 @@ class E2EInvitationFixtureView(APIView):
         ProjectInvitation.objects.filter(project__slug=scenario).delete()
         Project.objects.filter(slug=scenario).delete()
         User.objects.filter(email__in=scenario_emails).delete()
+        e2e_whats_new.reset(scenario)
 
     def _setup_empty_user(self, scenario: str) -> dict[str, object]:
         self._reset(scenario)

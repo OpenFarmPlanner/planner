@@ -47,6 +47,7 @@ import { SettingsLayout, type SettingsLayoutSection } from '../components/settin
 import { SettingsSection } from '../components/settings/SettingsSection';
 import { settingsFlatAlertSx } from '../components/settings/settingsStyles';
 import { BackToProjectLink } from '../navigation/BackToProjectLink';
+import { AccountSettingsWhatsNewSection, WHATS_NEW_SECTION_ID } from './accountSettingsWhatsNewSection';
 
 export default function AccountSettingsPage() {
   const { user, requestAccountDeletion, refreshUser } = useAuth();
@@ -251,6 +252,7 @@ export default function AccountSettingsPage() {
     { id: 'api-access', label: t('sections.apiAccess') },
     { id: 'privacy', label: t('sections.privacy') },
     { id: 'hints', label: t('hints.title') },
+    { id: WHATS_NEW_SECTION_ID, label: t('whatsNew.title') },
     ...(import.meta.env.DEV ? [{ id: 'developer', label: t('developer.title') }] : []),
     { id: 'delete-account', label: t('sections.deleteAccount'), tone: 'danger' },
   ];
@@ -522,6 +524,8 @@ export default function AccountSettingsPage() {
               </Box>
             </Stack>
           </SettingsSection>
+
+          <AccountSettingsWhatsNewSection />
 
           {import.meta.env.DEV ? (
             <SettingsSection id="developer" title={t('developer.title')}>

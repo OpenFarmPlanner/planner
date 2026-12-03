@@ -7,6 +7,7 @@ import AccountSettingsPage from '../pages/AccountSettingsPage';
 import { DEV_ONBOARDING_PREVIEW_STORAGE_KEY } from '../projects/devOnboardingPreview';
 import { AuthContext, type AuthContextValue } from '../auth/authContextShared';
 import { GLOBAL_SNACKBAR_EVENT, type GlobalSnackbarDetail } from '../utils/globalSnackbar';
+import { WhatsNewContext, type WhatsNewContextValue } from '../whatsNew/whatsNewContext';
 
 const authState = {
   user: {
@@ -119,6 +120,7 @@ describe('AccountSettingsPage', () => {
       'API-Zugriff',
       'Datenschutz & Datenexport',
       'Hinweise',
+      'Was ist neu?',
       'Entwickler',
       'Konto löschen',
     ]);
@@ -141,6 +143,27 @@ describe('AccountSettingsPage', () => {
     expect(screen.getByRole('button', { name: 'Passwort ändern' })).toBeInTheDocument();
     expect(screen.queryByLabelText('Neue E-Mail-Adresse')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Neues Passwort')).not.toBeInTheDocument();
+  });
+
+  it('saves the automatic What\'s New preference and keeps the history reachable', async () => {
+    const setAutoShow = vi.fn().mockResolvedValue(undefined);
+    const openHistory = vi.fn();
+    const whatsNew = {
+      account: 1, status: { account: 1, published: true, auto_show: true, unread: 0, summary_due: false },
+      openingStatus: null, historyOpen: false, openHistory, closeHistory: vi.fn(), refresh: vi.fn(),
+      markSeen: vi.fn(), setAutoShow, claimSummary: vi.fn(), takeOpeningCheck: vi.fn(),
+    } satisfies WhatsNewContextValue;
+    render(
+      <MemoryRouter>
+        <WhatsNewContext.Provider value={whatsNew}><AccountSettingsPage /></WhatsNewContext.Provider>
+      </MemoryRouter>,
+    );
+    const toggle = screen.getByRole('switch', { name: 'Updates automatisch anzeigen' });
+    expect(toggle).toBeChecked();
+    fireEvent.click(toggle);
+    await waitFor(() => expect(setAutoShow).toHaveBeenCalledWith(false));
+    fireEvent.click(screen.getByRole('button', { name: 'Alle Neuigkeiten anzeigen' }));
+    expect(openHistory).toHaveBeenCalled();
   });
 
   it('groups both API token kinds as subsections of one API access card', async () => {

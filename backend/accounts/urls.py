@@ -32,6 +32,7 @@ from .views import (
     RegisterView,
     ResendActivationView,
 )
+from .whats_new_views import WhatsNewStatusView, WhatsNewSummaryView, WhatsNewView
 
 urlpatterns = [
     path('csrf/', CsrfTokenView.as_view(), name='auth-csrf'),
@@ -52,6 +53,15 @@ urlpatterns = [
     path(
         'account/legacy-hints/', AccountLegacyHintImportView.as_view(),
         name='auth-account-legacy-hints',
+    ),
+    path('account/whats-new/', WhatsNewView.as_view(), name='auth-account-whats-new'),
+    path(
+        'account/whats-new/status/', WhatsNewStatusView.as_view(),
+        name='auth-account-whats-new-status',
+    ),
+    path(
+        'account/whats-new/summary/', WhatsNewSummaryView.as_view(),
+        name='auth-account-whats-new-summary',
     ),
     path('account/change-email/', AccountEmailChangeRequestView.as_view(), name='auth-account-change-email'),
     path('account/confirm-email-change/', AccountEmailChangeConfirmView.as_view(), name='auth-account-confirm-email-change'),
