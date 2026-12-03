@@ -1062,7 +1062,7 @@ per grid, not one per row, opened after a 250ms hover delay). Notes are
 *not* edited inline — clicking opens `NotesDrawer.tsx`, a full markdown
 editor (Edit/Preview tabs, a formatting toolbar) that additionally supports
 photo attachments when the column has an `attachmentNoteIdField`: capture
-or pick a photo, crop it with a hand-rolled pointer-drag crop tool, and
+or pick a photo, crop it by dragging a corner or side (resize), the center (move), or outside the selection (draw), and
 downscale/re-encode to WebP (falling back to JPEG) client-side before
 upload. `noteAttachmentsCache.ts` caches attachment fetches per note id so
 re-hovering a row doesn't refetch; the drawer explicitly invalidates that
