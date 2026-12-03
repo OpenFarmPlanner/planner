@@ -365,6 +365,7 @@
       "unmeasured": "Les planches sans longueur ni largeur ne peuvent être dupliquées qu’une par une."
     },
     "committedUndo": {
+      "recordsChanged": "Les enregistrements liés ont changé. Vérifiez le plan avant tout autre déplacement.",
       "redone": "Modification enregistrée rétablie.",
       "undone": "Modification enregistrée annulée.",
       "alreadyUndone": "Cette modification a déjà été annulée.",
@@ -407,6 +408,23 @@
     "reloadFailed": "Impossible de charger les données actuelles."
   },
   "individualPlants": {
+    "parentUnavailable": "La zone de destination était indisponible à la date de culture. Choisissez une autre zone.",
+    "reassignment": {
+      "separateEdits": "Enregistrez le changement de nombre de plants séparément, puis déplacez les plants et vérifiez ces enregistrements.",
+      "title": "Vérifier le déplacement",
+      "summary": "{{crop}} · {{moved}} plants sur {{total}} · {{source}} → {{target}}",
+      "follows": "Ces enregistrements restent liés au même plan de culture.",
+      "original": "Confirmez que chaque enregistrement concerne uniquement les plants qui restent sur la zone initiale.",
+      "correction": "Confirmez que la zone de destination était le lieu de culture réel pour chaque enregistrement. Cette correction concerne tout l’historique du plan.",
+      "planWide": "Ces enregistrements concernent tout le plan. Déplacez tous les plants ensemble ou conservez leur zone actuelle.",
+      "lossScope": "La perte enregistrée ne peut pas être attribuée aux plants restants. Consultez la perte dans le plan.",
+      "taskField": "Cette tâche indique une autre parcelle. Vérifiez le lieu avant de corriger le plan.",
+      "attachment": "Pièce jointe",
+      "note": "Note",
+      "task": "Tâche",
+      "openTask": "Ouvrir la tâche « {{name}} »",
+      "confirm": "Confirmer le déplacement"
+    },
     "atLocation": "Plantes individuelles sur ce site",
     "pendingCount": "{{formatted}} sans position",
     "predictedParent": "Zone de culture · {{name}}",

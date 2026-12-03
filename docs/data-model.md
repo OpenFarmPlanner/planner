@@ -246,6 +246,9 @@ erDiagram
   for preview and repeat with `--apply` to create it. The command reuses the
   local fixture safeguards from `seed_library_import_acceptance`, preserves an
   existing fixture and manual edits, and never resets accounts or other projects.
+  Add `--include-plant-moves` to prepare **Graphic plant moves** with an annual
+  bed plan and parcel-direct fruit trees. One orchard plan has a harvest allocation,
+  a manual task and a pending plant. Another has an actual transplanting date.
   Inside a field, beds can only be placed in its usable area
   (`getFieldUsableArea` in `graphicalFieldsGeometry.ts`): a border and the
   label strip at the top stay free. The view paints that margin light grey
@@ -398,6 +401,15 @@ erDiagram
   cycle. A new individual plan takes the variety's own estimate or falls back
   to its general crop's estimate. Growers can override or clear the plan's
   value, and later crop edits leave existing plans unchanged.
+  Graphic assigns a moved stem to the deepest measured area containing its centre.
+  Moving an entire plan to one area preserves its ID. A subset creates a plan at
+  each destination. Pending plants and their count stay at the source. When a
+  recorded harvest allocation, attributable loss, note, attachment or manual task
+  belongs exclusively to the remaining plants, the grower can confirm this for
+  each record. Plan-wide dates and losses whose extent would change prevent a split.
+  A whole-plan correction with recorded cultivation requires confirmation of its
+  actual location. An explicitly conflicting task parcel prevents the correction.
+  Undo and redo check geometry and linked records before changing any placement.
   Geometry edits use the plan's `updated_at` to reject a stale replacement.
   An area plan may instead record explicit rows (#961): `row_count`, the
   common `row_length_m` and optional plan-local `row_spacing_m` and

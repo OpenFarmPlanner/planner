@@ -615,9 +615,13 @@ export const plantingPlanAPI = {
     scene?: import('./types').GraphicPlacementScene;
   }) => http.post<{ plan: PlantingPlan; batch_id: number | null }>(`/planting-plans/${id}/graphic-translation/`, data),
   moveIndividualStem: (id: number, data: {
-    placement_updated_at: string; stem: string;
-    scene: import('./types').GraphicPlacementScene; point: import('./types').GraphicStemPoint;
-  }) => http.post<{ plans: PlantingPlan[]; undo_batch_id?: number }>(`/planting-plans/${id}/graphic-move/`, data),
+    placement_updated_at: string;
+    scene: import('./types').GraphicPlacementScene;
+    points: (import('./types').GraphicStemPoint & { id: string })[];
+    resolution?: import('./types').IndividualMoveResolution;
+  }) => http.post<{ plans: PlantingPlan[]; undo_batch_id?: number }>(`/planting-plans/${id}/graphic-move/`,
+    data.points.length === 1 ? { placement_updated_at: data.placement_updated_at, scene: data.scene,
+      point: data.points[0], stem: data.points[0].id, resolution: data.resolution } : data),
   previewGraphicPlacement: (data: import('./types').GraphicPlacementInput, signal?: AbortSignal) =>
     http.post<{ groups: import('./types').GraphicAppendGroup[] }>('/planting-plans/graphic-placement-preview/', data, { signal }),
   saveGraphicPlacement: (data: import('./types').GraphicPlacementInput) =>

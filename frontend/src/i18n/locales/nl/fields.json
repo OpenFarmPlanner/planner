@@ -355,6 +355,7 @@
       "unmeasured": "Bedden zonder lengte en breedte kunnen alleen één voor één worden gedupliceerd."
     },
     "committedUndo": {
+      "recordsChanged": "Gekoppelde registraties zijn gewijzigd. Controleer het teeltplan voordat je de planten opnieuw verplaatst.",
       "redone": "Opgeslagen wijziging opnieuw uitgevoerd.",
       "undone": "Opgeslagen wijziging ongedaan gemaakt.",
       "alreadyUndone": "Deze wijziging is al ongedaan gemaakt.",
@@ -397,6 +398,23 @@
     "reloadFailed": "De actuele gegevens konden niet worden geladen."
   },
   "individualPlants": {
+    "parentUnavailable": "De bestemming was op de teeltdatum niet beschikbaar. Kies een ander teeltgebied.",
+    "reassignment": {
+      "separateEdits": "Sla de wijziging van het aantal planten apart op. Verplaats daarna de planten en controleer deze registraties.",
+      "title": "Verplaatsing controleren",
+      "summary": "{{crop}} · {{moved}} van {{total}} planten · {{source}} → {{target}}",
+      "follows": "Deze gegevens blijven bij hetzelfde teeltplan.",
+      "original": "Bevestig per registratie dat deze alleen geldt voor planten die op de oorspronkelijke plek blijven.",
+      "correction": "Bevestig per registratie dat de bestemming de werkelijke teeltplek was. Zo corrigeer je de locatie voor de hele geschiedenis van het plan.",
+      "planWide": "Deze gegevens gelden voor het hele teeltplan. Verplaats alle planten samen of behoud hun huidige teeltplek.",
+      "lossScope": "Het geregistreerde verlies kan niet aan de resterende planten worden toegeschreven. Bekijk het verlies in het teeltplan.",
+      "taskField": "Deze taak vermeldt een ander perceel. Controleer de locatie voordat je het teeltplan corrigeert.",
+      "attachment": "Bijlage",
+      "note": "Notitie",
+      "task": "Taak",
+      "openTask": "Taak ‘{{name}}’ openen",
+      "confirm": "Verplaatsing bevestigen"
+    },
     "atLocation": "Individuele planten op deze locatie",
     "pendingCount": "{{formatted}} nog niet geplaatst",
     "predictedParent": "Teeltgebied · {{name}}",

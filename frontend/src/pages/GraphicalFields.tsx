@@ -106,11 +106,12 @@ import { matchesPlacementParent, parcelMeters, planPlacementParent, stemToCanvas
 import { individualCropSpacings, individualPlacementPeriod, intersectsPlantingPeriod, type PlantingPeriod } from './individualPlantGeneration';
 import { snapIndividualStem, type PlantDistanceGuide, type PlantSnapResult } from './individualPlantSnapping';
 import { usePlacementCrops } from './usePlacementCrops';
-import { proposeStemMove, type StemMoveProposal } from './graphicalStemMoves';
+import { proposeStemMove, reparentPoints, type StemMoveProposal } from './graphicalStemMoves';
 import { GraphicalIndividualPlantsLayer, type CanvasStem } from "./GraphicalIndividualPlantsLayer";
 import { getIndividualPlantLabels, groupPlantsByPlan, individualPlantObjectKey, placeIndividualPlantObjects, projectIndividualPlants,
   type GraphicalIndividualPlant } from "./graphicalIndividualPlants";
 import { GraphicalIndividualPlantsPanel } from "./GraphicalIndividualPlantsPanel";
+import { IndividualMoveDialog } from "./IndividualMoveDialog";
 import { IndividualPlantRemovalDialog } from "./IndividualPlantRemovalDialog";
 import { GraphicalSelectionBar } from "./GraphicalSelectionBar";
 import { GraphicalFreePlantPlacement } from "./GraphicalFreePlantPlacement";
@@ -1035,6 +1036,15 @@ export default function GraphicalFields({
       return;
     }
     const { changes, dx_m, dy_m } = proposal;
+    if (activeDraft && individualPlants.purePositionEdit && placementContext) {
+      const points = reparentPoints(changes, activeDraft.parent, placementContext);
+      const plan = individualPlants.plans.find(item => item.id === activeDraft.planId);
+      if (points && plan) {
+        const move = individualPlants.moveSavedStems(plan, [...changes.keys()], { dx_m, dy_m }, points, placementContext.scene);
+        if (move) void move.then(batchId => finishCheckedPlantMove(batchId, selectionScope));
+        return;
+      }
+    }
     const pending = individualPlants.translate(changes, { dx_m, dy_m }, placementContext?.scene);
     if (!pending) {
       individualPlants.changeStems(changes);
@@ -1173,12 +1183,8 @@ export default function GraphicalFields({
     if (!press) return null;
     const { plant, keys, context, start, rotation } = press;
     const stems = plant.plan.individual_positions?.map(stem => ({ ...stem, key: stem.id })) ?? [];
-    const proposal = proposeStemMove(stems, keys, plant.parent, context,
+    return proposeStemMove(stems, keys, plant.parent, context,
       { x: point.x - start.x, y: point.y - start.y }, rotation);
-    if (keys.length > 1 && 'changes' in proposal && [...proposal.changes.values()].some(point => point.graphic)) {
-      return { error: 'geometryChanged' } as const;
-    }
-    return proposal;
   });
   const savedStemDragContext = useEventCallback(() => savedStemPress.current?.context ?? null);
   const finishSavedStemDrag = useEventCallback((key: string, point: Point) => {
@@ -1197,7 +1203,7 @@ export default function GraphicalFields({
     const end = context.projectToWorld(local.graphic?.parent ?? plant.parent, local);
     if (!end) return;
     const pending = individualPlants.moveSavedStems(plant.plan, press.keys,
-      { dx_m: proposal.dx_m, dy_m: proposal.dy_m }, local.graphic, context.scene);
+      { dx_m: proposal.dx_m, dy_m: proposal.dy_m }, reparentPoints(proposal.changes, plant.parent, context), context.scene);
     if (!pending) return;
     setSavedStemPreview({ plant, keys: press.keys, offset: { x: end.x - start.x, y: end.y - start.y } });
     void pending.then(batchId => {
@@ -4984,6 +4990,11 @@ export default function GraphicalFields({
                   confirmButtonProps={{ color: 'error', variant: 'contained' }}
                   onCancel={() => setDeletingCropLayoutPlan(null)}
                   onConfirm={() => { void deleteCropLayoutPlan(deletingCropLayoutPlan); }} />}
+                {individualPlants.review && <IndividualMoveDialog key={individualPlants.review.assessment.token ?? 'blocked'}
+                  assessment={individualPlants.review.assessment} refreshed={individualPlants.review.refreshed}
+                  onCancel={individualPlants.cancelReview} onConfirm={resolution => {
+                    void individualPlants.confirmReview(resolution).then(id => finishCheckedPlantMove(id, selectionScope));
+                  }} />}
                 {removingPlants.length > 0 && (
                   <IndividualPlantRemovalDialog plants={removingPlants}
                     onCancel={() => setRemovingPlants([])}

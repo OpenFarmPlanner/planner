@@ -365,6 +365,7 @@
       "unmeasured": "Los bancales sin largo y ancho solo se pueden duplicar de uno en uno."
     },
     "committedUndo": {
+      "recordsChanged": "Los registros vinculados han cambiado. Revisa el plan antes de mover las plantas de nuevo.",
       "redone": "Se ha rehecho el cambio guardado.",
       "undone": "Cambio guardado deshecho.",
       "alreadyUndone": "Este cambio ya se ha deshecho.",
@@ -407,6 +408,23 @@
     "reloadFailed": "No se han podido cargar los datos actuales."
   },
   "individualPlants": {
+    "parentUnavailable": "La zona de destino no estaba disponible en la fecha de cultivo. Elige otra zona.",
+    "reassignment": {
+      "separateEdits": "Guarda por separado el cambio en el número de plantas. Después, mueve las plantas y revisa estos registros.",
+      "title": "Revisar el traslado",
+      "summary": "{{crop}} · {{moved}} de {{total}} plantas · {{source}} → {{target}}",
+      "follows": "Estos registros siguen vinculados al mismo plan de cultivo.",
+      "original": "Confirma que cada registro corresponde solo a las plantas que permanecen en la zona original.",
+      "correction": "Confirma que el destino era el lugar de cultivo real de cada registro. La corrección afecta a todo el historial del plan.",
+      "planWide": "Estos registros corresponden al plan completo. Mueve todas las plantas juntas o conserva la zona actual.",
+      "lossScope": "La pérdida registrada no se puede atribuir a las plantas restantes. Revísala en el plan.",
+      "taskField": "Esta tarea indica otra parcela. Revisa su ubicación antes de corregir el plan.",
+      "attachment": "Adjunto",
+      "note": "Nota",
+      "task": "Tarea",
+      "openTask": "Abrir la tarea «{{name}}»",
+      "confirm": "Confirmar traslado"
+    },
     "atLocation": "Plantas individuales en esta ubicación",
     "pendingCount": "{{formatted}} aún sin posición",
     "predictedParent": "Área de cultivo · {{name}}",

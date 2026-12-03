@@ -365,6 +365,7 @@
       "unmeasured": "Canteiros sem comprimento e largura só podem ser duplicados um de cada vez."
     },
     "committedUndo": {
+      "recordsChanged": "Os registos associados mudaram. Verifique o plano antes de voltar a mover as plantas.",
       "redone": "Alteração guardada refeita.",
       "undone": "Alteração guardada anulada.",
       "alreadyUndone": "Esta alteração já foi anulada.",
@@ -407,6 +408,23 @@
     "reloadFailed": "Não foi possível carregar os dados atuais."
   },
   "individualPlants": {
+    "parentUnavailable": "A área de destino não estava disponível na data de cultivo. Escolha outra área.",
+    "reassignment": {
+      "separateEdits": "Guarde separadamente a alteração do número de plantas. Depois, mova as plantas e verifique estes registos.",
+      "title": "Rever a deslocação",
+      "summary": "{{crop}} · {{moved}} de {{total}} plantas · {{source}} → {{target}}",
+      "follows": "Estes registos continuam associados ao mesmo plano de cultivo.",
+      "original": "Confirme que cada registo se refere apenas às plantas que permanecem na área original.",
+      "correction": "Confirme que a área de destino era o local de cultivo real de cada registo. A correção aplica-se a todo o histórico do plano.",
+      "planWide": "Estes registos referem-se ao plano inteiro. Mova todas as plantas em conjunto ou mantenha a área atual.",
+      "lossScope": "A perda registada não pode ser atribuída às plantas restantes. Verifique a perda no plano.",
+      "taskField": "Esta tarefa indica outra parcela. Verifique o local antes de corrigir o plano.",
+      "attachment": "Anexo",
+      "note": "Nota",
+      "task": "Tarefa",
+      "openTask": "Abrir a tarefa «{{name}}»",
+      "confirm": "Confirmar deslocação"
+    },
     "atLocation": "Plantas individuais neste local",
     "pendingCount": "{{formatted}} ainda sem posição",
     "predictedParent": "Área de cultivo · {{name}}",

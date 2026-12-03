@@ -365,6 +365,7 @@
       "unmeasured": "Le aiuole senza lunghezza e larghezza si possono duplicare solo una alla volta."
     },
     "committedUndo": {
+      "recordsChanged": "I dati collegati sono cambiati. Controlla il piano prima di spostare di nuovo le piante.",
       "redone": "Modifica salvata ripristinata.",
       "undone": "Modifica salvata annullata.",
       "alreadyUndone": "Questa modifica è già stata annullata.",
@@ -407,6 +408,23 @@
     "reloadFailed": "Impossibile caricare i dati attuali."
   },
   "individualPlants": {
+    "parentUnavailable": "La destinazione non era disponibile alla data di coltivazione. Scegli un’altra zona.",
+    "reassignment": {
+      "separateEdits": "Salva separatamente le modifiche al numero di piante, poi sposta le piante e verifica questi dati.",
+      "title": "Verifica lo spostamento",
+      "summary": "{{crop}} · {{moved}} piante su {{total}} · {{source}} → {{target}}",
+      "follows": "Questi dati restano associati allo stesso piano di coltivazione.",
+      "original": "Conferma per ogni voce che riguarda solo le piante che rimangono nella zona originale.",
+      "correction": "Conferma per ogni voce che la destinazione era la zona di coltivazione effettiva. La correzione riguarda tutta la cronologia del piano.",
+      "planWide": "Questi dati riguardano il piano completo. Sposta tutte le piante insieme o mantieni la zona attuale.",
+      "lossScope": "La perdita registrata non può essere attribuita alle piante rimanenti. Verifica la perdita nel piano.",
+      "taskField": "Questa attività indica un altro appezzamento. Verifica la posizione prima di correggere il piano.",
+      "attachment": "Allegato",
+      "note": "Nota",
+      "task": "Attività",
+      "openTask": "Apri l’attività «{{name}}»",
+      "confirm": "Conferma spostamento"
+    },
     "atLocation": "Piante singole in questa sede",
     "pendingCount": "{{formatted}} non ancora posizionate",
     "predictedParent": "Area di coltivazione · {{name}}",

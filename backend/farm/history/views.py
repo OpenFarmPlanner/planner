@@ -17,7 +17,7 @@ from farm.crops.views.bulk_deletion import bulk_crop_deletion_error
 from farm.models import BatchOperation, Crop, EntityRevision
 from farm.planning.crop_layout_moves import revert_crop_layout_move
 from farm.planning.crop_layout_writes import undo_crop_layout
-from farm.planning.individual_placement_undo import undo_individual_placement
+from farm.planning.individual_placement_undo import redo_individual_move, undo_individual_placement
 from farm.planning.individual_removal import undo_individual_removal
 from farm.planning.individual_translation import undo_individual_translation
 from farm.project_context import get_active_project_or_400, require_project_admin
@@ -283,6 +283,10 @@ def _revert_other_batch(project, batch: BatchOperation, *, user_name: str) -> No
 
 
 def _revert_checked_or_other_batch(project, batch, *, actor_id, actor_label):
+    if batch.context.get('_reparent_redo'):
+        return redo_individual_move(project, batch, actor_label=actor_label, actor_id=actor_id)
+    if batch.context.get('_placement_undo', {}).get('source'):
+        return undo_individual_placement(project, batch, actor_label=actor_label, actor_id=actor_id)
     if (batch.operation_type == BatchOperation.TYPE_REVERTED
             and '_graphic_geometry_redo' in batch.context):
         return redo_graphic_measurement(project, batch, actor_id=actor_id, actor_label=actor_label)
@@ -307,7 +311,8 @@ class BatchOperationRevertView(ProjectHistoryActorMixin, APIView):
             and batch.context.get('position_only')
         )
         can_undo_own_move = (
-            batch.operation_type == BatchOperation.TYPE_AREA_MOVE or is_individual_move or (
+            batch.operation_type == BatchOperation.TYPE_AREA_MOVE or is_individual_move
+            or batch.context.get('_reparent_redo') or (
                 batch.operation_type == BatchOperation.TYPE_INDIVIDUAL_PLACEMENT
                 and batch.context.get('_placement_undo', {}).get('source')
             ) or (

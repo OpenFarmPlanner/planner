@@ -53,3 +53,13 @@ export function proposeStemMove(stems: readonly DraftStem[], keys: readonly stri
     (to.y - from.y) / FIELD_WORLD_PX_PER_METER, rotation);
   return { changes, dx_m: round(stored.dx), dy_m: round(stored.dy) };
 }
+
+/** Include the source-parent points of a selection that straddles a boundary. */
+export function reparentPoints(changes: ReadonlyMap<string, PointToAdd>, parent: PlacementParent,
+  context: GraphicPlacementContext) {
+  if (![...changes.values()].some(point => point.graphic)) return undefined;
+  return [...changes].flatMap(([id, value]) => {
+    const resolved = value.graphic ? { point: value.graphic } : context.resolveLocal(parent, value);
+    return 'point' in resolved && resolved.point ? [{ ...resolved.point, id }] : [];
+  });
+}
