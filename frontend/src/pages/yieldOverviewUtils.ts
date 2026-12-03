@@ -1,4 +1,5 @@
 import { type YieldCalendarWeek } from "../api/api";
+import { formatLocalizedNumber } from "../utils/numberLocalization";
 
 export type ChartPeriod = "week" | "month";
 
@@ -14,12 +15,26 @@ export interface YieldCropMeta {
 export type YieldCalendarCrop = YieldCalendarWeek["crops"][number];
 
 export function formatCompactYield(value: number, locale: string): string {
-  const formatter = new Intl.NumberFormat(locale, {
+  return formatLocalizedNumber(value, locale, {
     minimumFractionDigits: 0,
     maximumFractionDigits: value < 10 ? 1 : 0,
   });
+}
 
-  return formatter.format(value);
+/** Yield-axis tick label: always one fraction digit in the given formatting locale. */
+export function formatYieldAxisTick(value: number, locale: string): string {
+  return formatLocalizedNumber(value, locale, {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
+}
+
+/** Exact segment yield (tooltip, accessible name, copied summary): two fraction digits. */
+export function formatSegmentYield(value: number, locale: string): string {
+  return formatLocalizedNumber(value, locale, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
 }
 
 /** Formats a Date as YYYY-MM-DD using the local calendar date. */

@@ -25,6 +25,7 @@ import {
   parseAreaValue,
   parseDimensionValue,
 } from "./hierarchyAreaParsing";
+import { formatBedAreaOverflowValues } from "./dimensionCellState";
 
 export type HierarchyRowSaveMode = "create" | "update";
 
@@ -121,7 +122,7 @@ async function saveBedRow(
     const sum = getBedAreaSum(beds, field.id!, row.bedId, computedBedArea);
     if (sum > fieldArea) {
       throw new Error(
-        t("validation.bedAreaExceedsField", { sum: sum.toFixed(2), max: fieldArea.toFixed(2) }),
+        t("validation.bedAreaExceedsField", formatBedAreaOverflowValues(sum, fieldArea)),
       );
     }
   }
@@ -240,7 +241,7 @@ async function saveFieldRow(
   const sum = getBedAreaSum(beds, row.fieldId!);
   if (fieldArea !== undefined && sum > fieldArea) {
     throw new Error(
-      t("validation.bedAreaExceedsField", { sum: sum.toFixed(2), max: fieldArea.toFixed(2) }),
+      t("validation.bedAreaExceedsField", formatBedAreaOverflowValues(sum, fieldArea)),
     );
   }
 

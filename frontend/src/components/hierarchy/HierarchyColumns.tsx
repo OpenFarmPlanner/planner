@@ -16,6 +16,7 @@ import SwapVertIcon from '@mui/icons-material/SwapVert';
 import type { HierarchyRow } from './utils/types';
 import {
   calculateAreaValue,
+  formatDimensionDisplayValue,
   getDimensionRowState,
   isDimensionCellIncomplete,
   type DimensionCellType,
@@ -135,6 +136,12 @@ const getDimensionCellClassName = (row: HierarchyRow, type: DimensionCellType): 
 };
 
 const getNotesCellClassName = (): string => '';
+
+// Read at call time: the columns are rebuilt with a new `t` on a language
+// switch, so the cells follow the active UI language.
+const formatDimensionCellValue = (value: unknown): string => (
+  formatDimensionDisplayValue(value, getActiveFormattingLocale())
+);
 
 const renderDimensionCell = (
   params: GridRenderCellParams<HierarchyRow>,
@@ -326,6 +333,7 @@ export function createHierarchyColumns(
       editable: true,
       renderEditCell: renderDecimalEditInputCell,
       valueGetter: (_value, row: HierarchyRow) => row.length_m,
+      valueFormatter: formatDimensionCellValue,
       cellClassName: (params) => getDimensionCellClassName(params.row, 'length'),
       renderCell: (params) => renderDimensionCell(params, 'length', t),
       preProcessEditCellProps: (params) => ({
@@ -347,6 +355,7 @@ export function createHierarchyColumns(
       editable: true,
       renderEditCell: renderDecimalEditInputCell,
       valueGetter: (_value, row: HierarchyRow) => row.width_m,
+      valueFormatter: formatDimensionCellValue,
       cellClassName: (params) => getDimensionCellClassName(params.row, 'width'),
       renderCell: (params) => renderDimensionCell(params, 'width', t),
       preProcessEditCellProps: (params) => ({
@@ -364,6 +373,7 @@ export function createHierarchyColumns(
         tooltip: t('hierarchy:tooltips.calculatedArea'),
       }),
       valueGetter: (_value, row: HierarchyRow) => calculateAreaValue(row),
+      valueFormatter: formatDimensionCellValue,
       renderCell: (params: GridRenderCellParams<HierarchyRow>) => renderCalculatedValueCell(params, t),
     },
     {
