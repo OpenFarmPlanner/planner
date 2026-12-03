@@ -1,3 +1,4 @@
+import { TableExportAction } from '../export/TableExportAction';
 import { useCallback, useEffect, useMemo, useState, type KeyboardEvent, type MouseEvent, type TouchEvent } from 'react';
 import axios from 'axios';
 import {
@@ -97,7 +98,7 @@ export default function Suppliers() {
   const { t } = useTranslation(['suppliers', 'common']);
   const location = useLocation();
   const navigate = useNavigate();
-  const { shouldShowProjectRequiredState, missingProjectReason } = useProjectRequirement();
+  const { activeProjectId, shouldShowProjectRequiredState, missingProjectReason } = useProjectRequirement();
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [supplierLoadStatus, setSupplierLoadStatus] = useState<SupplierLoadStatus>('loading');
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -519,6 +520,12 @@ export default function Suppliers() {
             />
           </Box>
         ) : null}
+        {supplierLoadStatus === 'success' && <Box sx={{ width: '100%', maxWidth: 880, textAlign: 'right' }}>
+          <TableExportAction projectId={activeProjectId} title={t('title')} load={async ({ list }) => [
+            [t('name'), t('homepage'), t('allowedDomains')],
+            ...(await list<Supplier>('/suppliers/')).map(row => [row.name, row.homepage_url ?? null, row.allowed_domains.join('\n')]),
+          ]} />
+        </Box>}
         {showContextMenuHint ? (
           <ContextMenuHint
             variant="desktop"

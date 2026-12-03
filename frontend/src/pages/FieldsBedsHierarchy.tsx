@@ -1,3 +1,4 @@
+import { GrowingAreaExportAction } from '../components/hierarchy/GrowingAreaExportAction';
 /**
  * Hierarchical Fields and Beds page component.
  *
@@ -2065,7 +2066,8 @@ function FieldsBedsHierarchy({
             columnsPanelOpen={isColumnsPanelOpen}
             onColumnsPanelOpenChange={setIsColumnsPanelOpen}
             columnsButtonRef={setColumnsAnchorEl}
-            viewControls={manageRotationGroups ? <ParcelRotationManageButton onClick={manageRotationGroups} /> : undefined}
+            viewControls={<>{manageRotationGroups && <ParcelRotationManageButton onClick={manageRotationGroups} />}
+              <GrowingAreaExportAction projectId={projectId} sort={hierarchySortConfig} search={growingAreaSearch} /></>}
           />
         ) : null}
 

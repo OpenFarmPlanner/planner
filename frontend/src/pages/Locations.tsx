@@ -1,3 +1,6 @@
+import { TableExportAction } from '../export/TableExportAction';
+import { getSiteConditionFieldLabel, getSiteConditionValueLabel } from '../components/hierarchy/siteConditionLabels';
+import { INHERITED_SITE_CONDITION_FIELDS } from '../components/hierarchy/utils/siteConditions';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
@@ -122,6 +125,8 @@ const toFormState = (location: Location | null): LocationFormState => ({
   notes: location?.notes ?? '',
 });
 
+const isAvailableLocation = (row: Location) => row.geometry?.status !== 'retired' && row.geometry?.status !== 'not_yet_available';
+
 function Locations() {
   const seasonContext = useOutletContext<RootLayoutOutletContext | null>();
   const season = seasonContext?.activeSeason?.id;
@@ -129,11 +134,12 @@ function Locations() {
   const { activeProjectId, shouldShowProjectRequiredState, missingProjectReason } = useProjectRequirement();
   // The cards and any open form belong to the season that supplied their data.
   return <SeasonLocations key={`${activeProjectId ?? ''}:${season ?? ''}`}
-    season={season} seasonPending={seasonPending} projectRequired={shouldShowProjectRequiredState}
+    projectId={activeProjectId} season={season} seasonPending={seasonPending} projectRequired={shouldShowProjectRequiredState}
     missingProjectReason={missingProjectReason} />;
 }
 
-function SeasonLocations({ season, seasonPending, projectRequired, missingProjectReason }: {
+function SeasonLocations({ projectId, season, seasonPending, projectRequired, missingProjectReason }: {
+  projectId: number | null;
   season?: number;
   seasonPending: boolean;
   projectRequired: boolean;
@@ -169,8 +175,7 @@ function SeasonLocations({ season, seasonPending, projectRequired, missingProjec
     try {
       const { results } = await locationAPI.listAll(season ?? null);
       if (generation !== loadGeneration.current) return;
-      setLocations(results.filter(item => item.geometry?.status !== 'retired'
-        && item.geometry?.status !== 'not_yet_available'));
+      setLocations(results.filter(isAvailableLocation));
     } catch {
       if (generation !== loadGeneration.current) return;
       setLoadFailed(true);
@@ -338,6 +343,19 @@ function SeasonLocations({ season, seasonPending, projectRequired, missingProjec
           <ProjectRequiredState reason={missingProjectReason} />
         ) : null}
 
+        {!projectRequired && !loading && !loadFailed && <Box sx={{ textAlign: 'right' }}>
+          <TableExportAction projectId={projectId} title={t('locations:title')} load={async ({ list }) => [
+            [t('common:fields.name'), t('columns.address'), t('columns.latitude'), t('columns.longitude'),
+              t('columns.description'), t('columns.exposure'), ...INHERITED_SITE_CONDITION_FIELDS.map(field => getSiteConditionFieldLabel(t, field)),
+              ...['soil_description', 'wind_exposure', 'water_supply'].map(field => getSiteConditionFieldLabel(t, field)),
+              t('hierarchy:columns.length'), t('hierarchy:columns.width'), t('hierarchy:columns.area'), t('common:fields.notes')],
+            ...(await list<Location>('/locations/')).filter(isAvailableLocation).map(row => [row.name, row.address ?? null, row.latitude ?? null,
+              row.longitude ?? null, row.description ?? null, row.exposure ? t(`exposure.${row.exposure}`) : null,
+              ...INHERITED_SITE_CONDITION_FIELDS.map(field => row[field] ? getSiteConditionValueLabel(t, field, row[field]) : null),
+              row.soil_description ?? null, row.wind_exposure ?? null, row.water_supply ?? null,
+              row.length_m ?? null, row.width_m ?? null, row.area_sqm ?? null, row.notes ?? null]),
+          ]} />
+        </Box>}
         {loadFailed ? null : !loading && !projectRequired && locations.length === 0 ? (
           <EmptyStateCard
             title={t('locations:emptyState.title')}

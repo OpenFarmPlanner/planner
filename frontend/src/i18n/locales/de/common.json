@@ -1,4 +1,16 @@
 {
+  "tableExport": {
+    "unitWeight": "Stückgewicht (g)",
+    "measured": "Gemessenes Gewicht (kg)",
+    "estimated": "Geschätztes Gewicht (kg)",
+    "unallocated": "Nicht zugeordnete Menge",
+    "cancelled": "Abgebrochen",
+    "action": "Tabelle exportieren",
+    "view": "Aktuelle Ansicht (gefiltert)",
+    "all": "Alle Datensätze dieser Tabelle",
+    "empty": "Für diese Auswahl gibt es keine Datensätze zum Exportieren.",
+    "error": "Export fehlgeschlagen. Prüfe dein Projekt und versuche es erneut."
+  },
   "appName": "OpenFarmPlanner",
   "actions": {
     "resetColumnWidths": "Spaltenbreiten zurücksetzen",

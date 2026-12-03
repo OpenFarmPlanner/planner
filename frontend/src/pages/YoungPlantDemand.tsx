@@ -1,3 +1,4 @@
+import { TableExportAction } from '../export/TableExportAction';
 import { loadRetryAlertSx } from '../components/loadRetryStyles';
 import LoadRetryButton from '../components/LoadRetryButton';
 import { Fragment, useCallback, useEffect, useMemo, useState, type KeyboardEvent, type MouseEvent, type TouchEvent } from 'react';
@@ -160,7 +161,7 @@ export default function YoungPlantDemandPage() {
     getPlansSummary(row),
   ], [getPlansSummary, getPlantCountLabel, locale, t]);
 
-  const getTableClipboardRows = useCallback((): string[][] => [
+  const getTableClipboardRows = useCallback((records = rows): string[][] => [
     [
       t('youngPlantDemand.columns.crop'),
       t('youngPlantDemand.columns.variety'),
@@ -168,7 +169,7 @@ export default function YoungPlantDemandPage() {
       t('youngPlantDemand.columns.plantCount'),
       t('youngPlantDemand.columns.plans'),
     ],
-    ...rows.map(getRowClipboardValues),
+    ...records.map(getRowClipboardValues),
   ], [getRowClipboardValues, rows, t]);
 
   const isContextMenuTarget = useCallback((target: EventTarget | null): boolean => (
@@ -322,6 +323,21 @@ export default function YoungPlantDemandPage() {
   return (
     <PageContainer variant="standardCenteredPage">
       <PageSurface variant="contentFit">
+        {!isLoading && !error && <Box sx={{ width: '100%', textAlign: 'right' }}>
+          <TableExportAction projectId={activeProjectId} title={t('youngPlantDemand.title')}
+            load={async ({ list }) => {
+              const records = await list<YoungPlantDemand>(`/young-plant-demand/?reserve_percent=${reservePercent}`);
+              const [headers, ...summary] = getTableClipboardRows(records);
+              return [[...headers, t('youngPlantDemand.reserveLabel'), t('youngPlantDemand.detailColumns.area'),
+                t('youngPlantDemand.detailColumns.plantingDate'), t('youngPlantDemand.detailColumns.areaM2'),
+                t('youngPlantDemand.detailColumns.plantCount')],
+              ...records.map((record, index) => [...summary[index], record.reserve_percent,
+                record.plans.map(formatPlanLocation).join('\n'),
+                record.plans.map(plan => plan.planting_date ?? '').join('\n'),
+                record.plans.map(plan => plan.area_usage_sqm ?? '').join('\n'),
+                record.plans.map(plan => plan.plant_count ?? getPlantCountUnavailableText(plan, t)).join('\n')])];
+            }} />
+        </Box>}
         {!shouldShowProjectRequiredState ? (
           <Box sx={{ ...formRowSx, alignItems: 'center', mb: 1.5 }}>
             <LocalizedDecimalField

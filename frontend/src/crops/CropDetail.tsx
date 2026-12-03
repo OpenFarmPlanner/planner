@@ -107,6 +107,7 @@ interface CropDetailProps {
   onAddVariety?: (speciesCrop: Crop) => void;
   onCreatePlan?: () => void;
   onOpenHistory?: () => void;
+  exportViewRef?: React.RefObject<((records: Crop[]) => Crop[]) | null>;
   onExportCrop?: () => void;
   onPublishCrop?: () => void;
   /** Called after a pending public-library update was applied to the selected crop. */
@@ -155,6 +156,7 @@ export function CropDetail({
   onCreatePlan,
   onOpenHistory,
   onExportCrop,
+  exportViewRef,
   onPublishCrop,
   onPublicUpdateApplied,
   onSupplierDataSaved,
@@ -332,14 +334,14 @@ const detailSectionGridSx = {
   // Every filter except the search term. The search runs on top of this
   // because it widens matches to whole Kultur groups (see below), and that
   // widening must never reach past the other filters.
-  const filterMatchingCrops = useMemo(() => {
+  const filterForView = useCallback((records: Crop[]) => {
     const parsedGrowthDaysMin = filters.growthDaysMin ? Number(filters.growthDaysMin) : null;
     const parsedGrowthDaysMax = filters.growthDaysMax ? Number(filters.growthDaysMax) : null;
     const parsedYieldMin = filters.yieldMin ? Number(filters.yieldMin) : null;
     const parsedYieldMax = filters.yieldMax ? Number(filters.yieldMax) : null;
 
     const selectedSupplierId = filters.selectedSupplierFilter ? Number(filters.selectedSupplierFilter) : null;
-    return crops.filter((crop) => {
+    const filterMatchingCrops = records.filter((crop) => {
       const familyMatches = filters.selectedFamilyFilter.length === 0
         || getEffectiveCropValue(crop, 'crop_family') === filters.selectedFamilyFilter;
       const effectiveTags = getEffectiveCropTags(crop).map((tag) => tag.toLocaleLowerCase());
@@ -395,20 +397,17 @@ const detailSectionGridSx = {
         && supplierMatches
         && sowingMatches;
     });
-  }, [
-    crops,
-    filters,
-  ]);
+    return filterCropGroupsForSearch({
+      crops: records, filterMatchingCrops, normalizedSearchQuery, matchesSearchQuery: cropMatchesSearchQuery,
+    });
+  }, [filters, normalizedSearchQuery]);
 
-  const { filteredCrops, matchingCrops, matchedGroupRowIds } = useMemo(
-    () => filterCropGroupsForSearch({
-      crops,
-      filterMatchingCrops,
-      normalizedSearchQuery,
-      matchesSearchQuery: cropMatchesSearchQuery,
-    }),
-    [crops, filterMatchingCrops, normalizedSearchQuery],
-  );
+  const { filteredCrops, matchingCrops, matchedGroupRowIds } = useMemo(() => filterForView(crops), [crops, filterForView]);
+  useLayoutEffect(() => {
+    if (!exportViewRef) return;
+    exportViewRef.current = records => filterForView(records).matchingCrops;
+    return () => { exportViewRef.current = null; };
+  }, [exportViewRef, filterForView]);
 
   const bulkVisibleCropIds = useMemo(
     () => matchingCrops.flatMap(({ id }) => id === undefined ? [] : [id]),

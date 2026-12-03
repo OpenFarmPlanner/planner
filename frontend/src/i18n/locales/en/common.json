@@ -1,4 +1,16 @@
 {
+  "tableExport": {
+    "unitWeight": "Unit weight (g)",
+    "measured": "Measured weight (kg)",
+    "estimated": "Estimated weight (kg)",
+    "unallocated": "Unallocated quantity",
+    "cancelled": "Cancelled",
+    "action": "Export table",
+    "view": "Current view (filtered)",
+    "all": "All records in this table",
+    "empty": "No records to export for this selection.",
+    "error": "Export failed. Check your project and try again."
+  },
   "appName": "OpenFarmPlanner",
   "actions": {
     "resetColumnWidths": "Reset column widths",
