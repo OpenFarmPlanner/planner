@@ -501,7 +501,7 @@ describe('processRowUpdate — field rows', () => {
     );
   });
 
-  it('leaves an unrelated backend error message intact', async () => {
+  it('keeps an unresolved technical message out of the editor', async () => {
     const { result } = setup();
     fieldUpdateMock.mockRejectedValue(
       validationError({ non_field_errors: ['Etwas ist schiefgelaufen'] }),
@@ -509,7 +509,7 @@ describe('processRowUpdate — field rows', () => {
 
     await act(async () => {
       await expect(result.current.processRowUpdate(fieldRow({})))
-        .rejects.toThrow('Etwas ist schiefgelaufen');
+        .rejects.toThrow('Ein unerwarteter Fehler ist aufgetreten. Bitte versuchen Sie es erneut.');
     });
   });
 });

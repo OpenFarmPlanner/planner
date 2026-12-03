@@ -78,7 +78,7 @@ describe('RouteErrorBoundary', () => {
     // committed render already shows the fallback instead of a blank screen.
     expect(await screen.findByRole('button', { name: 'Seite neu laden' })).toBeInTheDocument();
     expect(screen.getByText('Die Anwendung konnte nicht automatisch aktualisiert werden. Bitte lade die Seite neu.')).toBeInTheDocument();
-    expect(post).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(post).toHaveBeenCalledTimes(1));
     expect(JSON.parse(String(post.mock.calls[0][1]?.body)).category).toBe('chunk_recovery');
     expect(reloadPage).not.toHaveBeenCalled();
   });
@@ -88,7 +88,7 @@ describe('RouteErrorBoundary', () => {
     renderBoundary(new Error('Boom'));
 
     expect(await screen.findByText('Die Seite konnte nicht automatisch wiederhergestellt werden. Bitte lade die Seite neu.')).toBeInTheDocument();
-    expect(post).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(post).toHaveBeenCalledTimes(1));
     expect(JSON.parse(String(post.mock.calls[0][1]?.body)).category).toBe('route_render');
     expect(reloadPage).not.toHaveBeenCalled();
   });

@@ -61,31 +61,45 @@ function getCurrentRouteKey(): string {
 // recovery runs after all.
 const PAGE_UNLOAD_SETTLE_MS = 10_000;
 let pageUnloadPendingUntil = 0;
+let pageHidden = false;
+let pageExitCount = 0;
 
 /** Starts tracking `beforeunload`; returns the cleanup. Mounted once by the app shell. */
 export function watchPageUnload(): () => void {
   const markUnloadStarted = (): void => {
     pageUnloadPendingUntil = performance.now() + PAGE_UNLOAD_SETTLE_MS;
   };
+  const markPageHidden = (): void => {
+    pageHidden = true;
+    pageExitCount += 1;
+  };
   const markPageShown = (): void => {
+    pageHidden = false;
     pageUnloadPendingUntil = 0;
   };
   window.addEventListener('beforeunload', markUnloadStarted);
   window.addEventListener('pageshow', markPageShown);
+  window.addEventListener('pagehide', markPageHidden);
   return () => {
     window.removeEventListener('beforeunload', markUnloadStarted);
     window.removeEventListener('pageshow', markPageShown);
+    window.removeEventListener('pagehide', markPageHidden);
   };
 }
 
 /** Runs the chunk-error `recovery` now, or once a page unload in progress has had time to complete. */
 export function recoverUnlessPageIsUnloading(recovery: () => void): void {
+  if (pageHidden) return;
   const remainingMs = pageUnloadPendingUntil - performance.now();
   if (remainingMs <= 0) {
     recovery();
     return;
   }
-  window.setTimeout(recovery, remainingMs);
+  const exitCount = pageExitCount;
+  window.setTimeout(() => {
+    // A cached document can resume its timers after a genuine navigation.
+    if (!pageHidden && pageExitCount === exitCount) recovery();
+  }, remainingMs);
 }
 
 export function isDynamicImportLoadError(error: unknown): boolean {

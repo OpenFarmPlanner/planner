@@ -78,6 +78,7 @@ const backendMessageMap: Record<string, string> = {
   'recorded harvests must be ordered by occurrence and cannot overlap.': 'plantingPlans:actualDates.harvestErrors.overlap',
   'select a harvest occurrence in this season.': 'plantingPlans:actualDates.harvestErrors.season',
   'this field is required.': 'validation.required',
+  'die fläche dieses beets wird im überlappenden zeitraum überschritten.': 'plantingPlans:validation.areaExceedsRemaining',
   'crop_name_conflict': 'form.cropNameConflict',
   'duplicate_supplier_name': 'suppliers:duplicateName',
   'ein lieferant mit diesem namen existiert bereits.': 'suppliers:duplicateName',
@@ -189,16 +190,21 @@ function resolveFieldLabel(t: TFunction, field: string): string | undefined {
     ?? (bareFields.has(field) ? translateLabel(t, field) : undefined) ?? fieldLabelFallback(t, field);
 }
 
-type ValidationToken = { key?: string; code?: string; count?: number; failure?: ApiCategory };
+type ValidationToken = { key?: string; code?: string; count?: number; standalone?: boolean; failure?: ApiCategory };
 
 function validationToken(value: unknown, field: string, operation: SaveOperation): ValidationToken {
   if (value && typeof value === 'object' && 'code' in value && typeof value.code === 'string') {
     const code = value.code;
+    if (field === 'area_sqm' && code === 'max_digits') return { key: 'hierarchy:validation.areaTooLarge', standalone: true };
     return Object.hasOwn(structuredValidationKeys, code)
       ? { key: structuredValidationKeys[code], code } : { failure: 'unknown_code', code };
   }
   if (typeof value !== 'string') return { failure: 'invalid_shape' };
   const normalized = value.trim().toLowerCase();
+  if (field === 'area_sqm' && (normalized === 'max_digits'
+    || /^ensure that there are no more than \d{1,2} digits(?: in total)?\.?$/.test(normalized))) {
+    return { key: 'hierarchy:validation.areaTooLarge', standalone: true };
+  }
   if (normalized === 'a valid integer is required.') {
     // The rotation editor already checked and normalized this value before sending.
     return operation === 'crop_save' && field === 'rotation_break_years'
@@ -234,6 +240,16 @@ function visitValidation(
   visit(root, '', 0);
 }
 
+export function isRequiredFieldError(error: unknown, field: string): boolean {
+  if (!axios.isAxiosError(error) || error.response?.status !== 400) return false;
+  const data = error.response.data;
+  const value = data?.field_errors?.[field] ?? data?.[field];
+  return (Array.isArray(value) ? value : [value]).some(entry => {
+    const key = validationToken(entry, field, 'api_action').key;
+    return key === 'common:validation.required' || key === 'validation.required';
+  });
+}
+
 export class InvalidSaveResponse extends Error {}
 
 /** Resolve only application-owned translation keys. Payload strings never become UI text. */
@@ -247,7 +263,7 @@ export function extractApiErrorMessage(
     if (operation !== 'api_action' && (error instanceof InvalidSaveResponse || error instanceof TypeError || error instanceof ReferenceError || error instanceof RangeError)) {
       reportApplicationIncident(error, 'save_failure', operation);
     }
-    return fallbackMessage;
+    return operation === 'api_action' ? translatedOrFallback(t, 'errors.generic', fallbackMessage) : fallbackMessage;
   }
   const status = error.response?.status;
   const data: unknown = error.response?.data;
@@ -312,7 +328,7 @@ export function extractApiErrorMessage(
     const translated = localized(token.key, field, token.code ?? '');
     if (!translated) return;
     const message = token.count === undefined ? translated : translated.replace('{{count}}', String(token.count));
-    messages.push(label ? `${label}: ${message}` : message);
+    messages.push(label && !token.standalone ? `${label}: ${message}` : message);
     if (field) fieldMessages[field] = [fieldMessages[field], message].filter(Boolean).join(' ');
   });
   if (unresolved) messages.push(fallback());

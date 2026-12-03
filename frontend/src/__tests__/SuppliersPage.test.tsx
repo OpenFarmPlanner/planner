@@ -710,7 +710,9 @@ describe('Suppliers page empty and table states', () => {
     mocks.create.mockRejectedValue({
       isAxiosError: true,
       response: {
+        status: 400,
         data: {
+          code: 'duplicate_supplier_name',
           name: ['Ein Lieferant mit diesem Namen existiert bereits.'],
         },
       },

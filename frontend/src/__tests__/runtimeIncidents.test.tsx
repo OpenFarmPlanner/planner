@@ -49,6 +49,22 @@ describe('global runtime incidents', () => {
     expect(post).not.toHaveBeenCalled();
   });
 
+  it('discards unload failures when a cached document comes back', () => {
+    vi.useFakeTimers();
+    try {
+      const post = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response());
+      render(<GlobalRuntimeErrorHandler>Original</GlobalRuntimeErrorHandler>);
+      window.dispatchEvent(new Event('beforeunload'));
+      act(() => window.dispatchEvent(rejection(errorAt(owned))));
+      window.dispatchEvent(new Event('pagehide'));
+      act(() => window.dispatchEvent(rejection(errorAt(owned))));
+      window.dispatchEvent(new Event('pageshow'));
+      act(() => vi.advanceTimersByTime(11_000));
+      expect(post).not.toHaveBeenCalled();
+      expect(screen.getByText('Original')).toBeInTheDocument();
+    } finally { vi.useRealTimers(); }
+  });
+
   it('defers a global failure on an unloading document', () => {
     const post = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response());
     render(<GlobalRuntimeErrorHandler>Original</GlobalRuntimeErrorHandler>);

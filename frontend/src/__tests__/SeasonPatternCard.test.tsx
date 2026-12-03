@@ -423,7 +423,7 @@ describe('SeasonPatternCard', () => {
       expect(onSaved).not.toHaveBeenCalled();
     });
 
-    it('prefers the reason the server gave', async () => {
+    it('shows localized recovery for an unrecognized season-pattern rejection', async () => {
       // Field-level extraction is gated on a 400; without the status the
       // helper falls straight through to the generic message.
       mocks.update.mockRejectedValue({
@@ -438,7 +438,8 @@ describe('SeasonPatternCard', () => {
       await waitFor(() => expect(saveButton()).toBeEnabled());
       await user.click(saveButton());
 
-      expect(await screen.findByText(/Der 31. Februar existiert nicht./)).toBeInTheDocument();
+      expect(await screen.findByText('Ein unerwarteter Fehler ist aufgetreten. Bitte versuchen Sie es erneut.')).toBeInTheDocument();
+      expect(screen.queryByText(/Der 31. Februar existiert nicht/)).not.toBeInTheDocument();
     });
 
     it('clears a previous failure when the save is retried', async () => {
