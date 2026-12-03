@@ -2,7 +2,7 @@ import { downloadTabularFile } from '../export/tabularFile';
 import type { Crop, CropSpecies } from '../api/types';
 import { fetchAllPaginated } from '../api/api';
 import { buildSheetData, type SpreadsheetExportFormat } from './spreadsheetExport';
-import { CROP_COLUMNS } from './spreadsheetColumns';
+import { EXPORTED_CROP_COLUMNS } from './spreadsheetColumns';
 import { emptyTimingWindow } from './timingWindows';
 import { buildDownloadFilename } from '../utils/downloadFilename';
 
@@ -86,7 +86,7 @@ export const buildCropImportTemplateRows = (t: TemplateT, species: readonly Temp
   }
   const crops = buildTemplateCrops(t, potatoSpecies);
   const rows = buildSheetData(crops, t);
-  const columnIndex = (key: string) => CROP_COLUMNS.findIndex((column) => column.key === key);
+  const columnIndex = (key: string) => EXPORTED_CROP_COLUMNS.findIndex((column) => column.key === key);
   rows[1][columnIndex('pre_cultivation_windows')] = '02b-03c';
   rows[1][columnIndex('planting_windows')] = 'KW19-22';
   rows[2][columnIndex('direct_sowing_windows')] = '03a-06c; W30';

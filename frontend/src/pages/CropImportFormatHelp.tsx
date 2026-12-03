@@ -2,7 +2,8 @@ import { Alert, Box, Button, Collapse, List, ListItem, ListItemText, Typography 
 import FileDownloadOutlinedIcon from '@mui/icons-material/FileDownloadOutlined';
 import { useState } from 'react';
 import { downloadCropImportTemplate } from '../crops/importTemplate';
-import { getLocalizedCropColumns, LIST_CELL_SEPARATOR } from '../crops/spreadsheetColumns';
+import { getLocalizedCropColumns, LIST_CELL_SEPARATOR, PLANT_HEALTH_STATE_LABELS } from '../crops/spreadsheetColumns';
+import { formatPlantHealthNames } from '../crops/plantHealthExchange';
 import { emptyTimingWindow, formatTimingWindow } from '../crops/timingWindows';
 import type { SpreadsheetExportFormat } from '../crops/spreadsheetExport';
 import LoadRetryButton from '../components/LoadRetryButton';
@@ -95,6 +96,18 @@ export function CropImportFormatHelp({ t }: { t: Translator }) {
       t('import.help.suppliers.keys'),
       t('import.help.suppliers.selection', { column: header('supplier_name') }),
       t('import.help.suppliers.merge'),
+    ] },
+    { key: 'plantHealth', rules: [
+      t('import.help.plantHealth.names', {
+        names: header('plant_health_names'),
+        example: formatPlantHealthNames([t('plantHealth.templateEntry'), `${t('plantHealth.templateEntry')}; 2`]),
+      }),
+      t('import.help.plantHealth.source', {
+        source: header('plant_health_state'),
+        ...Object.fromEntries(Object.entries(PLANT_HEALTH_STATE_LABELS).map(([state, label]) => [state, t(label)])),
+      }),
+      t('import.help.plantHealth.references', { table: t('export.tables.plantHealth') }),
+      t('import.help.plantHealth.legacy', { legacy: header('plant_health') }),
     ] },
     { key: 'quantities', rules: [
       t('import.help.quantities.yield', { yield: header('expected_yield'), unit: header('harvest_method') }),

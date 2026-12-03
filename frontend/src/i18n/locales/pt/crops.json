@@ -734,14 +734,18 @@
       "offerLinks": "Ofertas",
       "cultureLink": "Ir para a cultura",
       "packageLinks": "Tamanhos de embalagem",
-      "offerLink": "Ir para a oferta"
+      "offerLink": "Ir para a oferta",
+      "plantHealthName": "Entrada",
+      "catalogueIdentity": "Referência do catálogo",
+      "plantHealthLinks": "Pragas e doenças"
     },
     "formatCsvZip": "CSV (.zip)",
     "tables": {
       "supplierOffers": "Ofertas de fornecedores",
       "packageSizes": "Tamanhos de embalagem",
       "info": "Info do ficheiro",
-      "guide": "Ajuda de edição"
+      "guide": "Ajuda de edição",
+      "plantHealth": "Pragas e doenças"
     },
     "links": {
       "offers": "Ofertas ({{number}}) →",
@@ -749,7 +753,9 @@
       "packages": "Tamanhos de embalagem ({{number}}) →",
       "noPackages": "Sem tamanhos de embalagem",
       "crop": "← Cultura",
-      "offer": "← Oferta"
+      "offer": "← Oferta",
+      "plantHealth": "Entradas ({{number}}) →",
+      "noPlantHealth": "Sem entradas"
     },
     "prompts": {
       "chooseCrop": "Escolha a cultura na lista. Para uma nova cultura, introduza a respetiva chave, p. ex. {{key}}.",
@@ -762,7 +768,10 @@
       "addOffer": "Nova oferta: adicionar uma linha em «{{offers}}», escolher a cultura na lista e introduzir uma nova chave de oferta como {{offerKey}} na coluna de chave.",
       "addPackage": "Novo tamanho de embalagem: adicionar uma linha em «{{packages}}» e escolher a oferta na lista.",
       "sorting": "Ordenar e filtrar é seguro. A importação usa apenas as chaves, não as posições das linhas, as ligações nem os nomes mostrados por fórmulas.",
-      "selection": "A coluna «{{supplier}}» em «{{crops}}» seleciona o fornecedor para as necessidades de sementes; tem de ter uma oferta para essa cultura."
+      "selection": "A coluna «{{supplier}}» em «{{crops}}» seleciona o fornecedor para as necessidades de sementes; tem de ter uma oferta para essa cultura.",
+      "plantHealthNames": "Pragas e doenças: edite os nomes na coluna «{{names}}» de «{{crops}}», separados por «; ». Coloque entre aspas um nome que contenha «;» ou aspas, p. ex. \"Ferrugem; folhas\".",
+      "plantHealthSource": "«{{source}}» define o que se aplica: «{{own}}» usa os nomes, «{{inherited}}» usa as entradas da cultura, «{{empty}}» guarda uma seleção vazia. Nomes alterados exigem «{{own}}».",
+      "plantHealthReferences": "«{{plantHealth}}» guarda as referências do catálogo dos nomes. Não adicione entradas aí: os nomes novos em «{{crops}}» passam a ser nomes privados e os nomes eliminados não são importados."
     }
   },
   "buttons": {
@@ -885,7 +894,8 @@
         "quantities": "Quantidades e rendimentos",
         "timing": "Períodos",
         "notes": "Listas com notas",
-        "suppliers": "Ofertas de fornecedores"
+        "suppliers": "Ofertas de fornecedores",
+        "plantHealth": "Pragas e doenças"
       },
       "basics": {
         "required": "Apenas a coluna «{{name}}» é obrigatória. Todas as outras colunas podem ficar vazias ou faltar por completo. A ordem das colunas não importa.",
@@ -934,6 +944,12 @@
         "keys": "As linhas estão ligadas por chaves como C1 e O1. Não as altere; uma chave em falta ou desconhecida interrompe a importação.",
         "selection": "«{{column}}» nas culturas define o fornecedor para as necessidades de sementes. Uma célula vazia remove a seleção.",
         "merge": "As ofertas existentes são completadas, não substituídas: as células vazias não alteram nada e as ofertas que só existem no projeto mantêm-se."
+      },
+      "plantHealth": {
+        "names": "«{{names}}»: nomes individuais separados por «; », p. ex. {{example}}. Os nomes com «;» ou aspas ficam entre aspas. Uma célula vazia não significa que a cultura seja resistente.",
+        "source": "«{{source}}»: «{{own}}» usa os nomes, «{{inherited}}» usa as entradas da cultura, «{{empty}}» guarda uma seleção vazia. Sem origem, os nomes indicados passam a ser a seleção própria; se ambas as células estiverem vazias, nada muda.",
+        "references": "Os ficheiros exportados contêm a tabela «{{table}}» com as referências do catálogo. Os nomes sem referência continuam a ser nomes privados.",
+        "legacy": "Os ficheiros antigos com «{{legacy}}» continuam a ser lidos: vazio não altera nada, null usa as entradas da cultura, [] esvazia a seleção."
       }
     },
     "timingWindowIssue": "Linha {{row}}, {{column}}: {{message}} O valor não é importado.",
@@ -961,7 +977,7 @@
     "skipped_many": "{{count}} culturas ignoradas",
     "fieldsChanged_many": "alterar {{count}} campos",
     "exchange": {
-      "blocked": "O ficheiro não foi importado porque as ofertas de fornecedores ou os tamanhos de embalagem contêm erros. Corrija-os e selecione novamente o ficheiro.",
+      "blocked": "O ficheiro não foi importado porque contém erros. Corrija-os e selecione novamente o ficheiro.",
       "missingKey": "{{table}}, linha {{row}}: falta a chave.",
       "duplicateKey": "{{table}}, linha {{row}}: a chave {{key}} aparece mais de uma vez.",
       "unknownKey": "{{table}}, linha {{row}}: a chave {{key}} não remete para nenhuma linha.",
@@ -969,7 +985,10 @@
       "duplicateSupplier": "{{table}}, linha {{row}}: esta cultura já tem uma oferta de {{value}}.",
       "missingColumn": "{{table}}: falta a coluna «{{field}}».",
       "missingTable": "Falta a tabela «{{table}}».",
-      "formulaCell": "{{table}}, linha {{row}}: «{{field}}» contém uma fórmula. Introduza o valor diretamente."
+      "formulaCell": "{{table}}, linha {{row}}: «{{field}}» contém uma fórmula. Introduza o valor diretamente.",
+      "plantHealthEdited": "{{table}}, linha {{row}}: as entradas de pragas e doenças foram alteradas, mas a origem indica «{{value}}». Escolha «{{own}}» para manter a alteração ou esvazie as entradas.",
+      "plantHealthAmbiguous": "{{table}}, linha {{row}}: «{{value}}» corresponde a várias referências do catálogo em «{{sheet}}». Elimine aí as linhas que já não se aplicam.",
+      "plantHealthUnlisted": "{{table}}, linha {{row}}: «{{value}}» já não consta de {{key}} e não será importado."
     },
     "offers": {
       "summary": "Ofertas de fornecedores: {{offers}} · Tamanhos de embalagem: {{packages}}",
@@ -2548,6 +2567,16 @@
     "qualifiedVariety": "Evidência específica da variedade: {{name}}",
     "speciesHost": "Evidência ao nível da espécie cultivada; consulta as indicações sobre variedades.",
     "relationshipsError": "Não foi possível carregar as relações de hospedeiros.",
-    "relationshipsActionHint": "Seleciona uma entrada do catálogo para consultar relações de hospedeiros documentadas."
+    "relationshipsActionHint": "Seleciona uma entrada do catálogo para consultar relações de hospedeiros documentadas.",
+    "spreadsheet": {
+      "names": "Entradas de pragas e doenças",
+      "state": "Origem das entradas de pragas e doenças",
+      "states": {
+        "own": "Seleção própria",
+        "inherited": "Herdada da cultura",
+        "empty": "Explicitamente sem entradas",
+        "unspecified": "Não indicado"
+      }
+    }
   }
 }

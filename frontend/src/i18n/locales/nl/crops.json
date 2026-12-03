@@ -716,14 +716,18 @@
       "offerLinks": "Aanbiedingen",
       "cultureLink": "Naar gewas",
       "packageLinks": "Verpakkingsgroottes",
-      "offerLink": "Naar aanbieding"
+      "offerLink": "Naar aanbieding",
+      "plantHealthName": "Vermelding",
+      "catalogueIdentity": "Catalogusverwijzing",
+      "plantHealthLinks": "Plagen en ziekten"
     },
     "formatCsvZip": "CSV (.zip)",
     "tables": {
       "supplierOffers": "Aanbiedingen van leveranciers",
       "packageSizes": "Verpakkingsgroottes",
       "info": "Bestandsinfo",
-      "guide": "Bewerkingshulp"
+      "guide": "Bewerkingshulp",
+      "plantHealth": "Plagen en ziekten"
     },
     "links": {
       "offers": "Aanbiedingen ({{number}}) →",
@@ -731,7 +735,9 @@
       "packages": "Verpakkingsgroottes ({{number}}) →",
       "noPackages": "Geen verpakkingsgroottes",
       "crop": "← Gewas",
-      "offer": "← Aanbieding"
+      "offer": "← Aanbieding",
+      "plantHealth": "Vermeldingen ({{number}}) →",
+      "noPlantHealth": "Geen vermeldingen"
     },
     "prompts": {
       "chooseCrop": "Kies het gewas uit de lijst. Voer voor een nieuw gewas de sleutel in, bijv. {{key}}.",
@@ -744,7 +750,10 @@
       "addOffer": "Nieuwe aanbieding: voeg een rij toe in ‘{{offers}}’, kies het gewas uit de lijst en voer een nieuwe aanbiedingssleutel zoals {{offerKey}} in de sleutelkolom in.",
       "addPackage": "Nieuwe verpakkingsgrootte: voeg een rij toe in ‘{{packages}}’ en kies de aanbieding uit de lijst.",
       "sorting": "Sorteren en filteren is veilig. De import gebruikt alleen de sleutels, niet de rijposities, links of door formules getoonde namen.",
-      "selection": "De kolom ‘{{supplier}}’ in ‘{{crops}}’ kiest de leverancier voor de zaadbehoefte; die moet een aanbieding voor dat gewas hebben."
+      "selection": "De kolom ‘{{supplier}}’ in ‘{{crops}}’ kiest de leverancier voor de zaadbehoefte; die moet een aanbieding voor dat gewas hebben.",
+      "plantHealthNames": "Plagen en ziekten: bewerk de namen in de kolom ‘{{names}}’ van ‘{{crops}}’, gescheiden door ‘; ’. Zet een naam met ‘;’ of aanhalingstekens tussen aanhalingstekens, bijv. \"Roest; bladeren\".",
+      "plantHealthSource": "‘{{source}}’ bepaalt wat geldt: ‘{{own}}’ gebruikt de namen, ‘{{inherited}}’ gebruikt de vermeldingen van het gewas, ‘{{empty}}’ slaat een lege selectie op. Gewijzigde namen hebben ‘{{own}}’ nodig.",
+      "plantHealthReferences": "‘{{plantHealth}}’ bewaart de catalogusverwijzingen van de namen. Voeg daar geen vermeldingen toe: nieuwe namen in ‘{{crops}}’ worden privénamen en verwijderde namen worden niet geïmporteerd."
     }
   },
   "buttons": {
@@ -866,7 +875,8 @@
         "quantities": "Hoeveelheden en opbrengsten",
         "timing": "Perioden",
         "notes": "Lijsten met notities",
-        "suppliers": "Aanbiedingen van leveranciers"
+        "suppliers": "Aanbiedingen van leveranciers",
+        "plantHealth": "Plagen en ziekten"
       },
       "basics": {
         "required": "Alleen de kolom ‘{{name}}’ is verplicht. Alle andere kolommen mogen leeg zijn of helemaal ontbreken. De volgorde van de kolommen maakt niet uit.",
@@ -915,6 +925,12 @@
         "keys": "Rijen zijn gekoppeld via sleutels zoals C1 en O1. Wijzig ze niet; een ontbrekende of onbekende sleutel stopt de import.",
         "selection": "‘{{column}}’ in de gewassen bepaalt de leverancier voor de zaadbehoefte. Een lege cel heft de keuze op.",
         "merge": "Bestaande aanbiedingen worden aangevuld, niet vervangen: lege cellen veranderen niets en aanbiedingen die alleen in het project staan, blijven behouden."
+      },
+      "plantHealth": {
+        "names": "‘{{names}}’: losse namen, gescheiden door ‘; ’, bijv. {{example}}. Namen met ‘;’ of aanhalingstekens staan tussen aanhalingstekens. Een lege cel betekent niet dat het gewas resistent is.",
+        "source": "‘{{source}}’: ‘{{own}}’ gebruikt de namen, ‘{{inherited}}’ gebruikt de vermeldingen van het gewas, ‘{{empty}}’ slaat een lege selectie op. Zonder herkomst worden vermelde namen de eigen selectie; als beide cellen leeg zijn, verandert er niets.",
+        "references": "Geëxporteerde bestanden bevatten de tabel ‘{{table}}’ met de catalogusverwijzingen. Namen zonder verwijzing blijven privénamen.",
+        "legacy": "Oudere bestanden met ‘{{legacy}}’ worden nog gelezen: leeg verandert niets, null gebruikt de vermeldingen van het gewas, [] maakt de selectie leeg."
       }
     },
     "timingWindowIssue": "Rij {{row}}, {{column}}: {{message}} De waarde wordt niet geïmporteerd.",
@@ -934,7 +950,7 @@
     "rowLabel": "Rij {{row}}",
     "companionFailure": "Gewas opgeslagen; buurgewassen zijn niet toegevoegd: {{message}}",
     "exchange": {
-      "blocked": "Het bestand is niet geïmporteerd omdat de aanbiedingen van leveranciers of de verpakkingsgroottes fouten bevatten. Corrigeer ze en kies het bestand opnieuw.",
+      "blocked": "Het bestand is niet geïmporteerd omdat het fouten bevat. Corrigeer ze en kies het bestand opnieuw.",
       "missingKey": "{{table}}, rij {{row}}: de sleutel ontbreekt.",
       "duplicateKey": "{{table}}, rij {{row}}: de sleutel {{key}} komt meer dan eens voor.",
       "unknownKey": "{{table}}, rij {{row}}: de sleutel {{key}} verwijst naar geen enkele rij.",
@@ -942,7 +958,10 @@
       "duplicateSupplier": "{{table}}, rij {{row}}: dit gewas heeft al een aanbieding van {{value}}.",
       "missingColumn": "{{table}}: de kolom ‘{{field}}’ ontbreekt.",
       "missingTable": "De tabel ‘{{table}}’ ontbreekt.",
-      "formulaCell": "{{table}}, rij {{row}}: ‘{{field}}’ bevat een formule. Voer de waarde zelf in."
+      "formulaCell": "{{table}}, rij {{row}}: ‘{{field}}’ bevat een formule. Voer de waarde zelf in.",
+      "plantHealthEdited": "{{table}}, rij {{row}}: de vermeldingen van plagen en ziekten zijn gewijzigd, maar als herkomst staat ‘{{value}}’. Kies ‘{{own}}’ om de wijziging te behouden, of maak de vermeldingen leeg.",
+      "plantHealthAmbiguous": "{{table}}, rij {{row}}: ‘{{value}}’ past bij meerdere catalogusverwijzingen in ‘{{sheet}}’. Verwijder daar de rijen die niet meer gelden.",
+      "plantHealthUnlisted": "{{table}}, rij {{row}}: ‘{{value}}’ staat niet meer bij {{key}} en wordt niet geïmporteerd."
     },
     "offers": {
       "summary": "Aanbiedingen van leveranciers: {{offers}} · Verpakkingsgroottes: {{packages}}",
@@ -2478,6 +2497,16 @@
     "qualifiedVariety": "Rasspecifiek bewijs: {{name}}",
     "speciesHost": "Bewijs op het niveau van de gewassoort; bekijk de voorwaarden voor rassen.",
     "relationshipsError": "Waardplantrelaties konden niet worden geladen.",
-    "relationshipsActionHint": "Kies een catalogusvermelding om onderbouwde waardplantrelaties te bekijken."
+    "relationshipsActionHint": "Kies een catalogusvermelding om onderbouwde waardplantrelaties te bekijken.",
+    "spreadsheet": {
+      "names": "Vermeldingen van plagen en ziekten",
+      "state": "Herkomst van de vermeldingen van plagen en ziekten",
+      "states": {
+        "own": "Eigen selectie",
+        "inherited": "Overgenomen van het gewas",
+        "empty": "Uitdrukkelijk geen vermeldingen",
+        "unspecified": "Niet opgegeven"
+      }
+    }
   }
 }
