@@ -1,3 +1,8 @@
+import { CROP_EXPORT_SCHEMA_VERSION } from './exportUtils';
+
+/** A file written by a newer app version, whose structure this version cannot read. */
+export class UnsupportedCropExportVersionError extends Error {}
+
 export interface ParsedCropImport {
   entries: Record<string, unknown>[];
   originalCount: number;
@@ -6,6 +11,7 @@ export interface ParsedCropImport {
 }
 
 type ImportEnvelope = {
+  schemaVersion?: unknown;
   type?: unknown;
   crop?: unknown;
   crops?: unknown;
@@ -87,6 +93,9 @@ const extractImportItems = (parsed: unknown): unknown[] => {
   }
 
   const envelope = parsed as ImportEnvelope;
+  if (typeof envelope.schemaVersion === 'number' && envelope.schemaVersion > CROP_EXPORT_SCHEMA_VERSION) {
+    throw new UnsupportedCropExportVersionError();
+  }
 
   if (envelope.type === 'crop' && isRecord(envelope.crop)) {
     return [envelope.crop];

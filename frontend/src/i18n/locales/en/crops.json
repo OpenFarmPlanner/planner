@@ -690,7 +690,20 @@
       "supplierNames": "Associated seed suppliers",
       "expectedYieldKgPerSqm": "Expected yield (kg/m²)",
       "safetyPercentDirect": "Direct sowing: Seed safety surcharge (%)",
-      "safetyPercentPreCultivation": "Transplanting: Seed safety surcharge (%)"
+      "safetyPercentPreCultivation": "Transplanting: Seed safety surcharge (%)",
+      "cropKey": "Crop key",
+      "offerKey": "Offer key",
+      "supplierHomepage": "Supplier website",
+      "offerSupplierUrl": "Supplier link of the offer",
+      "legacyPrice": "Price without package size",
+      "infoKey": "Property",
+      "infoValue": "Value"
+    },
+    "formatCsvZip": "CSV (.zip)",
+    "tables": {
+      "supplierOffers": "Supplier offers",
+      "packageSizes": "Package sizes",
+      "info": "File info"
     }
   },
   "buttons": {
@@ -720,7 +733,7 @@
     "title": "Import crops",
     "selectFileTitle": "Import crops",
     "selectFileButton": "Choose file",
-    "supportedFormats": "Supported formats: OpenDocument (.ods), Excel (.xlsx), CSV, JSON",
+    "supportedFormats": "Supported formats: OpenDocument (.ods), Excel (.xlsx), CSV (.csv or .zip), JSON",
     "formatHintTable": "ODS, Excel, CSV: easy editing in spreadsheets such as LibreOffice or Excel.",
     "formatHintJson": "JSON: lossless exchange and backup format.",
     "foundCount_one": "{{count}} entry found",
@@ -755,7 +768,7 @@
     "errors": {
       "notArray": "The file must contain a JSON array.",
       "noValidEntries": "No valid entries found.",
-      "unsupportedFormat": "This file format is not supported. Please use JSON, CSV, XLSX or ODS.",
+      "unsupportedFormat": "This file format is not supported. Please use JSON, CSV, ZIP, XLSX or ODS.",
       "noSpreadsheetTable": "No table was found in the file.",
       "parse": "The file could not be read.",
       "server": "Import failed.",
@@ -775,7 +788,15 @@
       "refresh": "The crop list could not be refreshed. Reload the page to see the latest crops.",
       "unconfirmed": "The import outcome is unknown. Reload the page and check the crops before importing again.",
       "incomplete": "The import is not fully confirmed. Check the details for each row before importing again.",
-      "projectChanged": "The active project changed and the import stopped. Already confirmed rows belong to the original project. Switch back and check its crops before importing again."
+      "projectChanged": "The active project changed and the import stopped. Already confirmed rows belong to the original project. Switch back and check its crops before importing again.",
+      "unsupportedVersion": "This file comes from a newer version of OpenFarmPlanner and cannot be imported here.",
+      "archiveInvalid": "The ZIP archive could not be read.",
+      "archiveTooLarge": "The ZIP archive is too large or contains too many files.",
+      "archiveEntry": "The ZIP archive contains the unexpected file “{{name}}”. Only import archives you exported from OpenFarmPlanner.",
+      "archiveNotExport": "The ZIP archive is not an OpenFarmPlanner crop export.",
+      "supplierOffersInvalid": "The supplier offers of this crop contain invalid values.",
+      "supplierOfferCurrencyConflict": "The currency of an offer differs from existing package prices. Adjust the currency in the file or in the project.",
+      "selectedSupplierWithoutOffer": "The supplier selected for seed demand has no offer for this crop."
     },
     "template": {
       "speciesName": "Tomato",
@@ -803,7 +824,8 @@
         "varieties": "Crop and variety",
         "quantities": "Quantities and yields",
         "timing": "Time windows",
-        "notes": "Lists with notes"
+        "notes": "Lists with notes",
+        "suppliers": "Supplier offers"
       },
       "basics": {
         "required": "Only the “{{name}}” column is required. All other columns may be empty or missing entirely. The column order does not matter.",
@@ -846,7 +868,13 @@
         "other": "Other properties"
       },
       "templateSamples": "Replace or delete the example rows before importing your data.",
-      "templateError": "The template could not be loaded."
+      "templateError": "The template could not be loaded.",
+      "suppliers": {
+        "tables": "Besides the crops, exported files contain the tables “{{offers}}” and “{{packages}}”, with one row per offer or package size.",
+        "keys": "Rows are linked by keys such as C1 and O1. Do not change them; missing or unknown keys stop the import.",
+        "selection": "“{{column}}” in the crops sets the supplier for seed demand. An empty cell clears the selection.",
+        "merge": "Existing offers are added to, not replaced: empty cells change nothing, and offers that exist only in the project are kept."
+      }
     },
     "timingWindowIssue": "Row {{row}}, {{column}}: {{message}} The value is not imported.",
     "timingWindowIssueWithValue": "Row {{row}}, {{column}}, “{{value}}”: {{message}} The value is not imported.",
@@ -863,7 +891,28 @@
     "confirmedRows": "Successfully saved rows: {{rows}}",
     "incompleteEntries": "Entries with an incomplete import",
     "rowLabel": "Row {{row}}",
-    "companionFailure": "Crop saved; neighbours were not added: {{message}}"
+    "companionFailure": "Crop saved; neighbours were not added: {{message}}",
+    "exchange": {
+      "blocked": "The file was not imported because the supplier offers or package sizes contain errors. Correct them and select the file again.",
+      "missingKey": "{{table}}, row {{row}}: The key is missing.",
+      "duplicateKey": "{{table}}, row {{row}}: The key {{key}} appears more than once.",
+      "unknownKey": "{{table}}, row {{row}}: The key {{key}} does not refer to any row.",
+      "invalidValue": "{{table}}, row {{row}}: “{{value}}” is not valid in “{{field}}”.",
+      "duplicateSupplier": "{{table}}, row {{row}}: This crop already has an offer from {{value}}.",
+      "missingColumn": "{{table}}: The column “{{field}}” is missing.",
+      "missingTable": "The table “{{table}}” is missing."
+    },
+    "offers": {
+      "summary": "Supplier offers: {{offers}} · Package sizes: {{packages}}",
+      "selection": "Selected for seed demand: {{supplier}}",
+      "noSelection": "no supplier",
+      "selectionChanged": "Selected for seed demand: {{current}} → {{new}}",
+      "added": "New offer from {{supplier}} · Package sizes: {{packages}}",
+      "valueChanged": "Offer from {{supplier}}, {{field}}: {{current}} → {{new}}",
+      "packageAdded": "Offer from {{supplier}}: new package size {{package}} at {{price}}",
+      "packageRepriced": "Offer from {{supplier}}, package size {{package}}: {{current}} → {{new}}",
+      "exemptionRecheck": "The file contains seed exemption notes. After importing, check whether they apply to your farm, intended use and period."
+    }
   },
   "library": {
     "openButton": "Import from library",

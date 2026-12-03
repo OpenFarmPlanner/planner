@@ -690,7 +690,20 @@
       "supplierNames": "Gekoppelde zaadleveranciers",
       "expectedYieldKgPerSqm": "Verwachte opbrengst (kg/m²)",
       "safetyPercentDirect": "Directe zaai: veiligheidstoeslag voor zaad (%)",
-      "safetyPercentPreCultivation": "Uitplanten: veiligheidstoeslag voor zaad (%)"
+      "safetyPercentPreCultivation": "Uitplanten: veiligheidstoeslag voor zaad (%)",
+      "cropKey": "Gewassleutel",
+      "offerKey": "Aanbiedingssleutel",
+      "supplierHomepage": "Website van de leverancier",
+      "offerSupplierUrl": "Leverancierslink van de aanbieding",
+      "legacyPrice": "Prijs zonder verpakkingsgrootte",
+      "infoKey": "Eigenschap",
+      "infoValue": "Waarde"
+    },
+    "formatCsvZip": "CSV (.zip)",
+    "tables": {
+      "supplierOffers": "Aanbiedingen van leveranciers",
+      "packageSizes": "Verpakkingsgroottes",
+      "info": "Bestandsinfo"
     }
   },
   "buttons": {
@@ -720,7 +733,7 @@
     "title": "Gewassen importeren",
     "selectFileTitle": "Gewassen importeren",
     "selectFileButton": "Bestand kiezen",
-    "supportedFormats": "Ondersteunde formaten: OpenDocument (.ods), Excel (.xlsx), CSV, JSON",
+    "supportedFormats": "Ondersteunde formaten: OpenDocument (.ods), Excel (.xlsx), CSV (.csv of .zip), JSON",
     "formatHintTable": "ODS, Excel, CSV: eenvoudig bewerken in spreadsheets zoals LibreOffice of Excel.",
     "formatHintJson": "JSON: uitwisseling en back-ups zonder gegevensverlies.",
     "foundCount_one": "{{count}} item gevonden",
@@ -755,7 +768,7 @@
     "errors": {
       "notArray": "Het bestand moet een JSON-array bevatten.",
       "noValidEntries": "Geen geldige items gevonden.",
-      "unsupportedFormat": "Dit bestandsformaat wordt niet ondersteund. Gebruik JSON, CSV, XLSX of ODS.",
+      "unsupportedFormat": "Dit bestandsformaat wordt niet ondersteund. Gebruik JSON, CSV, ZIP, XLSX of ODS.",
       "noSpreadsheetTable": "In het bestand is geen tabel gevonden.",
       "parse": "Het bestand kon niet worden gelezen.",
       "server": "Import mislukt.",
@@ -775,7 +788,15 @@
       "refresh": "De gewassenlijst kon niet worden vernieuwd. Laad de pagina opnieuw om de actuele lijst te zien.",
       "unconfirmed": "De uitkomst van de import is niet bevestigd. Laad de pagina opnieuw en controleer de gewassen voordat je opnieuw importeert.",
       "incomplete": "De import is niet volledig bevestigd. Controleer de details per rij voordat je opnieuw importeert.",
-      "projectChanged": "Het actieve project is veranderd en de import is gestopt. Al bevestigde rijen horen bij het oorspronkelijke project. Schakel terug en controleer de gewassen voordat je opnieuw importeert."
+      "projectChanged": "Het actieve project is veranderd en de import is gestopt. Al bevestigde rijen horen bij het oorspronkelijke project. Schakel terug en controleer de gewassen voordat je opnieuw importeert.",
+      "unsupportedVersion": "Dit bestand komt uit een nieuwere versie van OpenFarmPlanner en kan hier niet worden geïmporteerd.",
+      "archiveInvalid": "Het ZIP-archief kon niet worden gelezen.",
+      "archiveTooLarge": "Het ZIP-archief is te groot of bevat te veel bestanden.",
+      "archiveEntry": "Het ZIP-archief bevat het onverwachte bestand ‘{{name}}’. Importeer alleen archieven die je uit OpenFarmPlanner hebt geëxporteerd.",
+      "archiveNotExport": "Het ZIP-archief is geen gewasexport van OpenFarmPlanner.",
+      "supplierOffersInvalid": "De aanbiedingen van leveranciers voor dit gewas bevatten ongeldige waarden.",
+      "supplierOfferCurrencyConflict": "De valuta van een aanbieding wijkt af van bestaande verpakkingsprijzen. Pas de valuta aan in het bestand of in het project.",
+      "selectedSupplierWithoutOffer": "De voor de zaadbehoefte gekozen leverancier heeft geen aanbieding voor dit gewas."
     },
     "template": {
       "speciesName": "Tomaat",
@@ -803,7 +824,8 @@
         "varieties": "Gewas en ras",
         "quantities": "Hoeveelheden en opbrengsten",
         "timing": "Perioden",
-        "notes": "Lijsten met notities"
+        "notes": "Lijsten met notities",
+        "suppliers": "Aanbiedingen van leveranciers"
       },
       "basics": {
         "required": "Alleen de kolom ‘{{name}}’ is verplicht. Alle andere kolommen mogen leeg zijn of helemaal ontbreken. De volgorde van de kolommen maakt niet uit.",
@@ -846,7 +868,13 @@
         "other": "Overige eigenschappen"
       },
       "templateSamples": "Vervang of verwijder de voorbeeldrijen voordat je je gegevens importeert.",
-      "templateError": "Het sjabloon kon niet worden geladen."
+      "templateError": "Het sjabloon kon niet worden geladen.",
+      "suppliers": {
+        "tables": "Naast de gewassen bevatten geëxporteerde bestanden de tabellen ‘{{offers}}’ en ‘{{packages}}’, met één rij per aanbieding of verpakkingsgrootte.",
+        "keys": "Rijen zijn gekoppeld via sleutels zoals C1 en O1. Wijzig ze niet; een ontbrekende of onbekende sleutel stopt de import.",
+        "selection": "‘{{column}}’ in de gewassen bepaalt de leverancier voor de zaadbehoefte. Een lege cel heft de keuze op.",
+        "merge": "Bestaande aanbiedingen worden aangevuld, niet vervangen: lege cellen veranderen niets en aanbiedingen die alleen in het project staan, blijven behouden."
+      }
     },
     "timingWindowIssue": "Rij {{row}}, {{column}}: {{message}} De waarde wordt niet geïmporteerd.",
     "timingWindowIssueWithValue": "Rij {{row}}, {{column}}, ‘{{value}}’: {{message}} De waarde wordt niet geïmporteerd.",
@@ -863,7 +891,28 @@
     "confirmedRows": "Opgeslagen rijen: {{rows}}",
     "incompleteEntries": "Items met een onvolledige import",
     "rowLabel": "Rij {{row}}",
-    "companionFailure": "Gewas opgeslagen; buurgewassen zijn niet toegevoegd: {{message}}"
+    "companionFailure": "Gewas opgeslagen; buurgewassen zijn niet toegevoegd: {{message}}",
+    "exchange": {
+      "blocked": "Het bestand is niet geïmporteerd omdat de aanbiedingen van leveranciers of de verpakkingsgroottes fouten bevatten. Corrigeer ze en kies het bestand opnieuw.",
+      "missingKey": "{{table}}, rij {{row}}: de sleutel ontbreekt.",
+      "duplicateKey": "{{table}}, rij {{row}}: de sleutel {{key}} komt meer dan eens voor.",
+      "unknownKey": "{{table}}, rij {{row}}: de sleutel {{key}} verwijst naar geen enkele rij.",
+      "invalidValue": "{{table}}, rij {{row}}: ‘{{value}}’ is niet geldig in ‘{{field}}’.",
+      "duplicateSupplier": "{{table}}, rij {{row}}: dit gewas heeft al een aanbieding van {{value}}.",
+      "missingColumn": "{{table}}: de kolom ‘{{field}}’ ontbreekt.",
+      "missingTable": "De tabel ‘{{table}}’ ontbreekt."
+    },
+    "offers": {
+      "summary": "Aanbiedingen van leveranciers: {{offers}} · Verpakkingsgroottes: {{packages}}",
+      "selection": "Gekozen voor de zaadbehoefte: {{supplier}}",
+      "noSelection": "geen leverancier",
+      "selectionChanged": "Gekozen voor de zaadbehoefte: {{current}} → {{new}}",
+      "added": "Nieuwe aanbieding van {{supplier}} · Verpakkingsgroottes: {{packages}}",
+      "valueChanged": "Aanbieding van {{supplier}}, {{field}}: {{current}} → {{new}}",
+      "packageAdded": "Aanbieding van {{supplier}}: nieuwe verpakkingsgrootte {{package}} voor {{price}}",
+      "packageRepriced": "Aanbieding van {{supplier}}, verpakkingsgrootte {{package}}: {{current}} → {{new}}",
+      "exemptionRecheck": "Het bestand bevat notities over zaadontheffingen. Controleer na de import of ze gelden voor je bedrijf, het beoogde gebruik en de periode."
+    }
   },
   "library": {
     "openButton": "Uit bibliotheek importeren",

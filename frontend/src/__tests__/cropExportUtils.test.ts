@@ -5,7 +5,7 @@ import i18n from '../i18n';
 const de = i18n.getFixedT('de') as unknown as (key: string) => string;
 import type { Crop, CropTimingWindow } from '../api/types';
 import { buildCompanionItemsByCrop } from '../crops/companions';
-import { parseCropImportJson } from '../crops/importUtils';
+import { parseCropImportJson, UnsupportedCropExportVersionError } from '../crops/importUtils';
 
 describe('crop export mapping', () => {
   const crop: Crop = {
@@ -64,23 +64,42 @@ describe('crop export mapping', () => {
     });
   });
 
-  it('round-trips the preferred supplier separately from all portable associations', () => {
+  it('round-trips every offer and the explicit selection instead of names only (#2000)', () => {
     const second = 'Graines, semences; „Öko“';
     const early = { ...crop, supplier_data: [
-      { supplier: crop.supplier, supplier_product_name: 'This offer detail stays private' },
+      { supplier: crop.supplier, supplier_product_name: 'Roma 100 Korn', package_currency: 'EUR',
+        packaging_sizes: [{ size_value: 100, size_unit: 'seeds' as const, price: '4.0000' }] },
       { supplier: { name: second }, supplier_name: 'Old name', seed_status: 'organic' as const },
       { supplier_name: second },
     ] };
-    const late = { ...crop, variety: 'Later', supplier: null, supplier_data: [{ supplier_name: second }] };
+    const late = { ...crop, variety: 'Later', supplier: null, selected_seed_demand_supplier: null,
+      supplier_data: [{ supplier_name: second }] };
     const exported = buildAllCropsExport([early, late]);
-    expect(exported.crops.map(({ supplierName, supplier_names }) => [supplierName, supplier_names]))
-      .toEqual([['Bingenheimer', ['Bingenheimer', second]], ['', [second]]]);
+    expect(exported.crops.map((portable) => [
+      portable.selected_supplier_name, portable.supplier_offers.map((offer) => offer.supplier_name),
+    ])).toEqual([['Bingenheimer', ['Bingenheimer', second, second]], [null, [second]]]);
+    expect(exported.crops[0]).not.toHaveProperty('supplier_names');
+    expect(exported.crops[0].supplier_offers[0]).toMatchObject({
+      supplier_product_name: 'Roma 100 Korn', package_currency: 'EUR',
+      packages: [{ size_value: 100, size_unit: 'seeds', price: '4.0000' }],
+    });
     const imported = parseCropImportJson(JSON.stringify(exported)).entries;
-    expect(imported[0]).toMatchObject({ supplier_name: 'Bingenheimer', supplier_names: ['Bingenheimer', second] });
-    expect(imported[1]).toMatchObject({ supplier_names: [second] });
-    expect(imported[1]).not.toHaveProperty('supplier_name');
+    expect(imported[0]).toMatchObject({
+      selected_supplier_name: 'Bingenheimer', supplier_offers: exported.crops[0].supplier_offers,
+    });
+    expect(imported[1]).toMatchObject({ selected_supplier_name: null });
     expect(imported[0]).not.toHaveProperty('supplier_data');
-    expect(buildSingleCropExport(early).crop.supplier_names).toEqual(['Bingenheimer', second]);
+  });
+
+  it('still reads #1986 files with supplier names only, and refuses newer versions', () => {
+    const legacy = { schemaVersion: 1, type: 'crops', crops: [
+      { name: 'Tomate', supplierName: 'Bingenheimer', supplier_names: ['Bingenheimer', 'Sativa'] },
+    ] };
+    const [entry] = parseCropImportJson(JSON.stringify(legacy)).entries;
+    expect(entry).toMatchObject({ supplier_name: 'Bingenheimer', supplier_names: ['Bingenheimer', 'Sativa'] });
+    expect(entry).not.toHaveProperty('selected_supplier_name');
+    expect(() => parseCropImportJson(JSON.stringify({ ...legacy, schemaVersion: 3 })))
+      .toThrow(UnsupportedCropExportVersionError);
   });
 
   it('exports the seed-demand selection, never the retired legacy supplier (#1999)', () => {
@@ -146,14 +165,14 @@ describe('crop export mapping', () => {
     const all = buildAllCropsExport([crop], new Date('2026-01-15T00:00:00Z'));
 
     expect(single).toEqual({
-      schemaVersion: 1,
+      schemaVersion: 2,
       exportedAt: '2026-01-15',
       type: 'crop',
       crop: expect.objectContaining({ supplierName: 'Bingenheimer', variety: 'Roma' }),
     });
 
     expect(all).toEqual({
-      schemaVersion: 1,
+      schemaVersion: 2,
       exportedAt: '2026-01-15',
       type: 'crops',
       crops: [expect.objectContaining({ supplierName: 'Bingenheimer', variety: 'Roma' })],

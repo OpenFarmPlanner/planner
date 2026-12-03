@@ -16,7 +16,7 @@ export type ImportPreviewResult = {
   row_number?: number;
   duplicate_of_row_number?: number;
   matched_crop_id?: number;
-  diff?: Array<{ field: string; current: unknown; new: unknown }>;
+  diff?: ImportDiffEntry[];
   import_data: Record<string, unknown>;
   normalized_identity?: CropImportIdentity | null;
   error?: string;
@@ -27,6 +27,17 @@ export type ImportPreviewResult = {
    * Despite the name, also range cells (germination, sowing depth).
    */
   timing_window_issues?: TimingWindowImportIssue[];
+};
+
+/** One changed value; supplier-offer entries (#2000) also name the action and the supplier. */
+export type ImportDiffEntry = {
+  field: string;
+  current: unknown;
+  new: unknown;
+  action?: 'add' | 'update' | 'add_package' | 'update_package';
+  supplier?: string;
+  offer_field?: string;
+  currency?: string;
 };
 
 export type TimingWindowImportIssue = {
@@ -182,11 +193,21 @@ export const buildSpecificPropertyPreviewErrors = (
 ): string[] => results.filter((result) => result.error_code === 'specific_properties_invalid')
   .map((result) => t('specificProperties.importRowInvalid', { row: rowNumber(result.index) }));
 
+/** Row errors of the supplier names (#1986) and supplier offers (#2000) of a file. */
+export const SUPPLIER_IMPORT_ERROR_KEYS: Record<string, string> = {
+  invalid_supplier_names: 'import.errors.supplierNamesInvalid',
+  invalid_supplier_offers: 'import.errors.supplierOffersInvalid',
+  supplier_offer_currency_conflict: 'import.errors.supplierOfferCurrencyConflict',
+  selected_supplier_without_offer: 'import.errors.selectedSupplierWithoutOffer',
+};
+
 export const buildSupplierNamesPreviewErrors = (
   results: ImportPreviewResult[], rowNumber: (index: number) => number,
   t: (key: string) => string,
-): string[] => results.filter((result) => result.error_code === 'invalid_supplier_names')
-  .map((result) => `${t('import.invalidEntry')} ${rowNumber(result.index)}. ${t('import.errors.supplierNamesInvalid')}`);
+): string[] => results.flatMap((result) => {
+  const key = result.error_code ? SUPPLIER_IMPORT_ERROR_KEYS[result.error_code] : undefined;
+  return key ? [`${t('import.invalidEntry')} ${rowNumber(result.index)}. ${t(key)}`] : [];
+});
 
 export const buildCompanionPreviewErrors = (
   results: ImportPreviewResult[], rowNumber: (index: number) => number,

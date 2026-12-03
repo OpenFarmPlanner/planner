@@ -1,8 +1,21 @@
-import { unzipSync } from 'fflate';
-import { writeTabularFile } from '../export/tabularFile';
+import { restoreCsvFormulaText, writeTabularFile } from '../export/tabularFile';
+import { SPREADSHEET_ZIP_LIMITS, safeUnzip } from '../utils/safeUnzip';
 import type { SpreadsheetCell, SpreadsheetFormat, SpreadsheetRows } from './spreadsheetTypes';
 
 export type { SpreadsheetCell, SpreadsheetRows } from './spreadsheetTypes';
+
+/** One worksheet of a workbook, or one CSV file of an archive. */
+export interface SpreadsheetTable {
+  name: string;
+  rows: SpreadsheetRows;
+}
+
+/** An archive of the crop export's CSV files holds a few root-level CSV files only. */
+const CSV_ARCHIVE_LIMITS = {
+  ...SPREADSHEET_ZIP_LIMITS,
+  maxEntries: 16,
+  allowEntry: (name: string) => !name.includes('/') && /\.csv$/i.test(name),
+};
 
 const textDecoder = new TextDecoder();
 
@@ -99,11 +112,11 @@ function parseCsvRecords(text: string, delimiter: string): string[][] {
   return records;
 }
 
-function parseCsv(text: string): SpreadsheetRows {
+function parseCsv(text: string, delimiter?: ',' | ';'): SpreadsheetRows {
   const normalized = text.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
   const firstLine = normalized.split('\n', 1)[0] ?? '';
-  const delimiter = (firstLine.match(/;/g)?.length ?? 0) > (firstLine.match(/,/g)?.length ?? 0) ? ';' : ',';
-  return parseCsvRecords(normalized, delimiter)
+  const detected = (firstLine.match(/;/g)?.length ?? 0) > (firstLine.match(/,/g)?.length ?? 0) ? ';' : ',';
+  return parseCsvRecords(normalized, delimiter ?? detected)
     .filter((record) => record.some((cell) => cell.trim().length > 0));
 }
 
@@ -118,24 +131,25 @@ function parseSharedStrings(files: Record<string, Uint8Array>): string[] {
   ));
 }
 
-function resolveFirstWorksheetPath(files: Record<string, Uint8Array>): string {
+function resolveWorksheets(files: Record<string, Uint8Array>): { name: string; path: string }[] {
+  const fallback = [{ name: 'Sheet1', path: 'xl/worksheets/sheet1.xml' }];
   const workbookFile = files['xl/workbook.xml'];
   const relsFile = files['xl/_rels/workbook.xml.rels'];
   if (!workbookFile || !relsFile) {
-    return 'xl/worksheets/sheet1.xml';
+    return fallback;
   }
 
   const workbook = parseXml(decodeUtf8(workbookFile));
   const rels = parseXml(decodeUtf8(relsFile));
-  const firstSheet = getElements(workbook, 'sheet')[0];
-  const relationId = firstSheet?.getAttribute('r:id') ?? firstSheet?.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
-  if (!relationId) {
-    return 'xl/worksheets/sheet1.xml';
-  }
-
-  const relationship = getElements(rels, 'Relationship').find((entry) => entry.getAttribute('Id') === relationId);
-  const target = relationship?.getAttribute('Target');
-  return target ? normalizeZipPath('xl', target) : 'xl/worksheets/sheet1.xml';
+  const relationships = getElements(rels, 'Relationship');
+  const sheets = getElements(workbook, 'sheet').flatMap((sheet) => {
+    const relationId = sheet.getAttribute('r:id') ?? sheet.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
+    const target = relationships.find((entry) => entry.getAttribute('Id') === relationId)?.getAttribute('Target');
+    // External or unresolved targets are never followed.
+    return target && !/^[a-z]+:/i.test(target)
+      ? [{ name: sheet.getAttribute('name') ?? '', path: normalizeZipPath('xl', target) }] : [];
+  });
+  return sheets.length ? sheets : fallback;
 }
 
 function parseXlsxCell(cell: Element, sharedStrings: string[]): SpreadsheetCell {
@@ -158,14 +172,7 @@ function parseXlsxCell(cell: Element, sharedStrings: string[]): SpreadsheetCell 
   return Number.isFinite(numericValue) ? numericValue : rawValue;
 }
 
-function parseXlsx(buffer: ArrayBuffer): SpreadsheetRows {
-  const files = unzipSync(new Uint8Array(buffer));
-  const worksheetFile = files[resolveFirstWorksheetPath(files)];
-  if (!worksheetFile) {
-    return [];
-  }
-
-  const sharedStrings = parseSharedStrings(files);
+function parseXlsxSheet(worksheetFile: Uint8Array, sharedStrings: string[]): SpreadsheetRows {
   const worksheet = parseXml(decodeUtf8(worksheetFile));
   return getElements(worksheet, 'row').map((rowElement) => {
     const row: SpreadsheetCell[] = [];
@@ -180,6 +187,14 @@ function parseXlsx(buffer: ArrayBuffer): SpreadsheetRows {
     }
     return row;
   });
+}
+
+function parseXlsxTables(buffer: ArrayBuffer): SpreadsheetTable[] {
+  const files = safeUnzip(new Uint8Array(buffer), SPREADSHEET_ZIP_LIMITS);
+  const sharedStrings = parseSharedStrings(files);
+  return resolveWorksheets(files).flatMap(({ name, path }) => (
+    files[path] ? [{ name, rows: parseXlsxSheet(files[path], sharedStrings) }] : []
+  ));
 }
 
 function getRepeatedCount(element: Element, localName: string): number {
@@ -214,19 +229,7 @@ function parseOdsCell(cell: Element): SpreadsheetCell {
   return paragraphs.length ? paragraphs.map(p => p.textContent ?? '').join('\n') : null;
 }
 
-function parseOds(buffer: ArrayBuffer): SpreadsheetRows {
-  const files = unzipSync(new Uint8Array(buffer));
-  const contentFile = files['content.xml'];
-  if (!contentFile) {
-    return [];
-  }
-
-  const document = parseXml(decodeUtf8(contentFile));
-  const table = getElements(document, 'table')[0];
-  if (!table) {
-    return [];
-  }
-
+function parseOdsTable(table: Element): SpreadsheetRows {
   const rows: SpreadsheetRows = [];
   for (const rowElement of getElements(table, 'table-row')) {
     const row: SpreadsheetCell[] = [];
@@ -245,14 +248,42 @@ function parseOds(buffer: ArrayBuffer): SpreadsheetRows {
   return rows.filter((row) => row.some((cell) => cell !== null && cell !== ''));
 }
 
+function parseOdsTables(buffer: ArrayBuffer): SpreadsheetTable[] {
+  const files = safeUnzip(new Uint8Array(buffer), SPREADSHEET_ZIP_LIMITS);
+  const contentFile = files['content.xml'];
+  if (!contentFile) {
+    return [];
+  }
+
+  const document = parseXml(decodeUtf8(contentFile));
+  return getElements(document, 'table').map((table) => ({
+    name: getAttr(table, 'name', 'urn:oasis:names:tc:opendocument:xmlns:table:1.0')
+      ?? table.getAttribute('table:name') ?? '',
+    rows: parseOdsTable(table),
+  }));
+}
+
+/** The CSV files of an exported archive, read in place without extraction. */
+function parseCsvArchive(buffer: ArrayBuffer): SpreadsheetTable[] {
+  const files = safeUnzip(new Uint8Array(buffer), CSV_ARCHIVE_LIMITS);
+  return Object.entries(files).map(([name, bytes]) => ({
+    name: name.replace(/\.csv$/i, ''),
+    rows: parseCsv(decodeUtf8(bytes), ',').map((row) => row.map((cell) => (
+      typeof cell === 'string' ? restoreCsvFormulaText(cell) : cell
+    ))),
+  }));
+}
+
+/** Every table of the file: all worksheets of a workbook, every CSV of an archive. */
+export function parseSpreadsheetTables(buffer: ArrayBuffer, format: SpreadsheetFormat | 'zip'): SpreadsheetTable[] {
+  if (format === 'zip') return parseCsvArchive(buffer);
+  if (format === 'csv') return [{ name: '', rows: parseCsv(decodeUtf8(new Uint8Array(buffer))) }];
+  return format === 'ods' ? parseOdsTables(buffer) : parseXlsxTables(buffer);
+}
+
+/** The first worksheet (or the CSV file), as the flat crop import reads it. */
 export function parseSpreadsheetRows(buffer: ArrayBuffer, format: SpreadsheetFormat): SpreadsheetRows {
-  if (format === 'csv') {
-    return parseCsv(decodeUtf8(new Uint8Array(buffer)));
-  }
-  if (format === 'ods') {
-    return parseOds(buffer);
-  }
-  return parseXlsx(buffer);
+  return parseSpreadsheetTables(buffer, format)[0]?.rows ?? [];
 }
 
 export function buildSpreadsheetFile(rows: SpreadsheetRows, format: SpreadsheetFormat): Uint8Array | string {

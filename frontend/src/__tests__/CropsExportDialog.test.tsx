@@ -118,7 +118,7 @@ describe('CropsExportDialog', () => {
       const user = userEvent.setup();
       window.localStorage.setItem('ofp.crops.exportFormat', 'xlsx');
       const { rerenderWith, onExport } = renderDialog();
-      await user.click(radio('CSV (.csv)'));
+      await user.click(radio('CSV (.zip)'));
       await user.click(cancelButton());
       rerenderWith({ open: false });
       rerenderWith({ open: true });
@@ -168,7 +168,7 @@ describe('CropsExportDialog', () => {
     it('offers the three spreadsheet formats and JSON, starting on ods', () => {
       renderDialog();
       expect(radio('OpenDocument Tabelle (.ods)')).toBeChecked();
-      ['Excel (.xlsx)', 'CSV (.csv)', 'JSON (.json)'].forEach((label) => {
+      ['Excel (.xlsx)', 'CSV (.zip)', 'JSON (.json)'].forEach((label) => {
         expect(radio(label)).toBeEnabled();
         expect(radio(label)).not.toBeChecked();
       });
@@ -184,7 +184,7 @@ describe('CropsExportDialog', () => {
     it.each([
       ['Excel (.xlsx)', 'xlsx' as const],
       ['OpenDocument Tabelle (.ods)', 'ods' as const],
-      ['CSV (.csv)', 'csv' as const],
+      ['CSV (.zip)', 'csv' as const],
       ['JSON (.json)', 'json' as const],
     ])('hands over %s as %s', async (label, format) => {
       const user = userEvent.setup();
@@ -237,16 +237,16 @@ describe('CropsExportDialog', () => {
       const read = failure !== 'unwritable'
         ? vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('Unavailable'); }) : null;
       try {
-        await user.click(radio('CSV (.csv)'));
+        await user.click(radio('CSV (.zip)'));
         await user.click(submitButton());
         view.rerenderWith({ open: false });
         view.rerenderWith({ open: true });
-        expect(radio('CSV (.csv)')).toBeChecked();
+        expect(radio('CSV (.zip)')).toBeChecked();
         await user.click(radio('JSON (.json)'));
         await user.click(cancelButton());
         view.rerenderWith({ open: false });
         view.rerenderWith({ open: true });
-        expect(radio('CSV (.csv)')).toBeChecked();
+        expect(radio('CSV (.zip)')).toBeChecked();
         view.unmount();
       } finally {
         read?.mockRestore();
@@ -266,7 +266,7 @@ describe('CropsExportDialog', () => {
       window.localStorage.setItem('ofp.crops.exportFormat', 'xlsx');
       const onExport = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
       const { onClose } = renderDialog({ onExport });
-      await user.click(radio('CSV (.csv)'));
+      await user.click(radio('CSV (.zip)'));
       await user.click(submitButton());
       expect(onClose).not.toHaveBeenCalled();
       expect(window.localStorage.getItem('ofp.crops.exportFormat')).toBe('xlsx');

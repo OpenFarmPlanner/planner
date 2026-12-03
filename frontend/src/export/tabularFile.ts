@@ -35,9 +35,18 @@ function displayText(value: TabularCell): string {
   return String(value);
 }
 
+const needsCsvFormulaGuard = (text: string): boolean => (
+  /^[\t\r\n]/.test(text) || /^[\s\p{Cc}]*[=+@＝＋＠－-]/u.test(text)
+);
+
+/** Reverses the guard apostrophe `csvCell` puts before formula-like text. */
+export function restoreCsvFormulaText(text: string): string {
+  return text.startsWith("'") && needsCsvFormulaGuard(text.slice(1)) ? text.slice(1) : text;
+}
+
 function csvCell(value: TabularCell, text: string): string {
   // CSV has no string type. Quote syntax alone does not force literal text.
-  if (typeof value === 'string' && (/^[\t\r\n]/.test(text) || /^[\s\p{Cc}]*[=+@＝＋＠－-]/u.test(text))) {
+  if (typeof value === 'string' && needsCsvFormulaGuard(text)) {
     text = `'${text}`;
   }
   return /[",\r\n;]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
