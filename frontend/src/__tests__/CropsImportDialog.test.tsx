@@ -193,6 +193,64 @@ describe('CropsImportDialog', () => {
     expect(screen.queryByText(/nutrient_demand/)).not.toBeInTheDocument();
   });
 
+  it('previews supplier offers, packages and the selection, and asks to recheck exemption notes (#2000)', () => {
+    const north = 'Saatgut, Nord; "Bio"';
+    render(
+      <CropsImportDialog
+        open
+        importState={buildState({
+          previewCount: 2,
+          validCount: 2,
+          previewResults: [
+            { index: 0, status: 'create', import_data: {
+              name: 'Karotte', selected_supplier_name: north, supplier_offers: [
+                { supplier_name: north, seed_exemption_status: 'unknown', packages: [{}, {}] },
+                { supplier_name: 'Sementes', seed_exemption_status: 'approved', packages: [{}] },
+              ],
+            } },
+            { index: 1, status: 'update_candidate', import_data: { name: 'Bohne' }, diff: [
+              { field: 'supplier_offer', action: 'add', supplier: 'Sementes', current: null,
+                new: { supplier_name: 'Sementes', packages: [{}, {}] } },
+              { field: 'supplier_offer', action: 'update', supplier: north, offer_field: 'seed_status',
+                current: 'conventional', new: 'organic' },
+              { field: 'supplier_offer', action: 'add_package', supplier: north, currency: 'EUR', current: null,
+                new: { size_value: 100, size_unit: 'seeds', price: '4.0000' } },
+              { field: 'supplier_offer', action: 'update_package', supplier: north, currency: 'EUR',
+                current: { size_value: 10, size_unit: 'g', price: '2.5000' },
+                new: { size_value: 10, size_unit: 'g', price: '0.0000' } },
+              { field: 'selected_seed_demand_supplier', current: null, new: north },
+            ] },
+          ],
+        })}
+        hasImportableEntries
+        confirmUpdates={false}
+        onConfirmUpdatesChange={vi.fn()}
+        onClose={vi.fn()}
+        onImportStart={vi.fn()}
+        t={t}
+      />,
+    );
+
+    expect(screen.getByText('import.offers.exemptionRecheck')).toBeInTheDocument();
+    expect(screen.getByText('Lieferantenangebote: 2 · Packungsgrößen: 3')).toBeInTheDocument();
+    expect(screen.getByText(`Für den Saatgutbedarf ausgewählt: ${north}`)).toBeInTheDocument();
+    expect(screen.getByText('Neues Angebot von Sementes · Packungsgrößen: 2')).toBeInTheDocument();
+    expect(screen.getByText(`Angebot von ${north}, Saatgutstatus: Konventionell → Bio`)).toBeInTheDocument();
+    // Testing Library collapses the no-break space Intl puts before the currency code.
+    expect(screen.getByText(`Angebot von ${north}: neue Packungsgröße 100 Korn zu 4,00 EUR`)).toBeInTheDocument();
+    expect(screen.getByText(`Angebot von ${north}, Packungsgröße 10 g: 2,50 EUR → 0,00 EUR`)).toBeInTheDocument();
+    expect(screen.getByText(`Für den Saatgutbedarf ausgewählt: kein Lieferant → ${north}`)).toBeInTheDocument();
+  });
+
+  it('does not ask to recheck exemption notes when every offer leaves them unknown', () => {
+    render(<CropsImportDialog open importState={buildState({ previewResults: [{ index: 0, status: 'create',
+      import_data: { name: 'Karotte', supplier_offers: [{ supplier_name: 'A', seed_exemption_status: 'unknown', packages: [] }] },
+    }] })} hasImportableEntries confirmUpdates={false} onConfirmUpdatesChange={vi.fn()}
+    onClose={vi.fn()} onImportStart={vi.fn()} t={t} />);
+    expect(screen.queryByText('import.offers.exemptionRecheck')).not.toBeInTheDocument();
+    expect(screen.getByText('Lieferantenangebote: 1 · Packungsgrößen: 0')).toBeInTheDocument();
+  });
+
   it('names the rejected field and value instead of the raw validation payload', () => {
     render(
       <CropsImportDialog

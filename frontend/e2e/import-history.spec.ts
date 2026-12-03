@@ -321,8 +321,9 @@ for (const [width, height] of [[375, 800], [1440, 900]]) {
   });
 }
 
-test('whole-project restore preview refuses protected dated bed measurements', async ({ page, request }, info) => {
-  const scenario = 'protected-geometry-restore';
+test('whole-project restore reverts a seasonal bed resize and its backup brings it back', async ({ page, request }, info) => {
+  test.setTimeout(120_000);
+  const scenario = 'seasonal-geometry-restore';
   await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true });
   const calendarDate = (offset: number) => new Date(Date.now() + offset * 86_400_000)
     .toISOString().slice(0, 10);
@@ -347,22 +348,51 @@ test('whole-project restore preview refuses protected dated bed measurements', a
     await apiRequest(page, 'POST', '/growing-area-geometry/confirm/', {
       token: change.token, request_id: randomUUID(),
     });
+    // A completed restore reloads the app, so read the bed once the page has settled.
+    const bedArea = async () => {
+      await page.waitForLoadState('load');
+      return (await apiRequest<{ area_sqm: string }>(page, 'GET', `/beds/${bed.id}/`)).area_sqm;
+    };
+    expect(await bedArea()).toBe('10.0');
     await page.goto('/app/crops');
-    const versions = await history(page);
+    let versions = await history(page);
     const earlier = versions.getByRole('listitem').filter({ hasText: marker });
     const [preview] = await Promise.all([
       page.waitForResponse(response => response.url().includes('/history/project/restore-preview/')),
       earlier.getByRole('button', { name: navigation.commandPalette.restoreVersion, exact: true }).click(),
     ]);
-    expect(preview.status()).toBe(409);
-    const restore = page.getByRole('dialog', { name: de.restoreDialog.title, exact: true });
-    const warning = restore.getByRole('alert');
+    expect(preview.status()).toBe(200);
+    let restore = page.getByRole('dialog', { name: de.restoreDialog.title, exact: true });
+    const impact = restore.getByRole('region', { name: de.restoreDialog.preview.title });
+    const confirm = restore.getByRole('button', { name: de.restoreDialog.confirm, exact: true });
     for (const [width, height] of [[1440, 900], [375, 800]]) {
       await page.setViewportSize({ width, height });
-      await expect(warning).toHaveText(de.restoreDialog.preview.geometry_conflict);
-      await expect(restore.getByRole('button', { name: de.restoreDialog.confirm, exact: true })).toBeDisabled();
-      await page.screenshot({ path: info.outputPath(`protected-restore-${width}.png`), animations: 'disabled' });
+      await expect(impact).toContainText(de.restoreDialog.preview.categories.area_measurements);
+      await expect(impact).toContainText(de.restoreDialog.preview.categories.beds);
+      await expect(confirm).toBeEnabled();
+      await page.screenshot({ path: info.outputPath(`seasonal-restore-${width}.png`), animations: 'disabled' });
     }
+    const [restored] = await Promise.all([
+      page.waitForResponse(response => response.url().includes('/history/project/restore/')),
+      confirm.click(),
+    ]);
+    expect(restored.status()).toBe(200);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect.poll(() => bedArea().catch(() => null)).toBe('6.0');
+
+    versions = await history(page);
+    const backupEntry = versions.getByRole('listitem').filter({ hasText: de.history.automaticBackup });
+    await backupEntry.getByRole('button', { name: navigation.commandPalette.restoreVersion, exact: true }).click();
+    restore = page.getByRole('dialog', { name: de.restoreDialog.title, exact: true });
+    const confirmBackup = restore.getByRole('button', { name: de.restoreDialog.confirm, exact: true });
+    await expect(confirmBackup).toBeEnabled();
+    const [backup] = await Promise.all([
+      page.waitForResponse(response => response.url().includes('/history/project/restore/')),
+      confirmBackup.click(),
+    ]);
+    expect(backup.status()).toBe(200);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect.poll(() => bedArea().catch(() => null)).toBe('10.0');
   } finally {
     await resetE2EScenario(request, scenario);
   }

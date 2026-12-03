@@ -326,14 +326,16 @@ class FieldViewSet(
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
         try:
-            with transaction.atomic(), creation_season(request), batched_initial_versions():
-                result = duplicate_field(
-                    source,
-                    name=data['name'],
-                    copy_beds=data['copy_beds'],
-                    search=data['replace_search'],
-                    replacement=data['replace_with'],
-                )
+            with transaction.atomic():
+                # The dated setup records precede the completed version (#1981).
+                with creation_season(request), batched_initial_versions():
+                    result = duplicate_field(
+                        source,
+                        name=data['name'],
+                        copy_beds=data['copy_beds'],
+                        search=data['replace_search'],
+                        replacement=data['replace_with'],
+                    )
                 with internal_project_versions():
                     for bed in result.beds:
                         self.record_revision(bed, EntityRevision.ACTION_CREATED)
@@ -470,23 +472,14 @@ class BedViewSet(
         undo_snapshot: dict[int, list[str | None]] = {}
         user_name = _current_actor_label(request)
         try:
-            with transaction.atomic(), creation_season(request), batched_initial_versions():
-                field = lock_individual_parcel(field)
-                for entry in serializer.validated_data['beds']:
-                    bed = Bed.objects.create(
-                        project=request.active_project,
-                        field=field,
-                        name=entry['name'],
-                        length_m=entry['length_m'],
-                        width_m=entry['width_m'],
-                        light_condition=entry.get('light_condition'),
-                        soil_moisture=entry.get('soil_moisture'),
-                        irrigation=entry.get('irrigation'),
-                        soil_type=entry.get('soil_type'),
+            with transaction.atomic(), creation_season(request):
+                with batched_initial_versions():
+                    field = lock_individual_parcel(field)
+                    created_layouts = self._create_bulk_beds(
+                        request, field, serializer.validated_data['beds'], user_name,
                     )
-                    layout = None
-                    if 'layout' in entry:
-                        layout = create_bed_layout(bed, entry['layout'], user_name=user_name)
+                # The dated setup records precede the completed versions (#1981).
+                for bed, layout in created_layouts:
                     self.record_revision(bed, EntityRevision.ACTION_CREATED)
                     undo_snapshot[bed.pk] = [
                         bed.updated_at.isoformat(),
@@ -501,6 +494,29 @@ class BedViewSet(
         data = BedSerializer(created, many=True, context=dated_context(self, created)).data
         return Response(data, status=status.HTTP_201_CREATED,
                         headers={BULK_BED_UNDO_HEADER: token})
+
+    @staticmethod
+    def _create_bulk_beds(
+        request, field: Field, entries: list[dict], user_name: str,
+    ) -> list[tuple[Bed, BedLayout | None]]:
+        created: list[tuple[Bed, BedLayout | None]] = []
+        for entry in entries:
+            bed = Bed.objects.create(
+                project=request.active_project,
+                field=field,
+                name=entry['name'],
+                length_m=entry['length_m'],
+                width_m=entry['width_m'],
+                light_condition=entry.get('light_condition'),
+                soil_moisture=entry.get('soil_moisture'),
+                irrigation=entry.get('irrigation'),
+                soil_type=entry.get('soil_type'),
+            )
+            layout = None
+            if 'layout' in entry:
+                layout = create_bed_layout(bed, entry['layout'], user_name=user_name)
+            created.append((bed, layout))
+        return created
 
     @action(detail=False, methods=['post'], url_path='undo-bulk-create')
     def undo_bulk_create(self, request) -> Response:

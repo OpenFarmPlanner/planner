@@ -88,6 +88,14 @@ export function CropImportFormatHelp({ t }: { t: Translator }) {
       }),
       t('import.help.varieties.matching', { confirm: t('import.confirmUpdates') }),
     ] },
+    { key: 'suppliers', rules: [
+      t('import.help.suppliers.tables', {
+        offers: t('export.tables.supplierOffers'), packages: t('export.tables.packageSizes'),
+      }),
+      t('import.help.suppliers.keys'),
+      t('import.help.suppliers.selection', { column: header('supplier_name') }),
+      t('import.help.suppliers.merge'),
+    ] },
     { key: 'quantities', rules: [
       t('import.help.quantities.yield', { yield: header('expected_yield'), unit: header('harvest_method') }),
       t('import.help.quantities.wholeSeeds', { unit: seedUnitLabels.seeds_per_plant ?? 'seeds_per_plant' }),

@@ -85,7 +85,7 @@ describe('CropsImportStartDialog', () => {
       renderDialog();
       expect(screen.getByText('Kulturen importieren')).toBeInTheDocument();
       expect(
-        screen.getByText('Unterstützte Formate: OpenDocument (.ods), Excel (.xlsx), CSV, JSON'),
+        screen.getByText('Unterstützte Formate: OpenDocument (.ods), Excel (.xlsx), CSV (.csv oder .zip), JSON'),
       ).toBeInTheDocument();
     });
 
@@ -98,7 +98,7 @@ describe('CropsImportStartDialog', () => {
     /** The dialog's accept list has to match the formats it advertises. */
     it('accepts exactly the formats it advertises', () => {
       renderDialog();
-      expect(fileInput()).toHaveAttribute('accept', '.json,.csv,.xlsx,.ods');
+      expect(fileInput()).toHaveAttribute('accept', '.json,.csv,.zip,.xlsx,.ods');
     });
 
     it('keeps the file input out of the layout', () => {

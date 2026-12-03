@@ -2,6 +2,9 @@ import { CROP_EXPORT_FORMATS, readStoredExportFormat, storeExportFormat, type Cr
 import { ExportDialog } from '../export/ExportDialog';
 import type { ExportScope } from './useCropImportExport';
 
+// The crop CSV export is one ZIP archive of the cultures, offers and package tables.
+const CROP_FORMAT_LABEL_KEYS = { csv: 'formatCsvZip' } as const;
+
 interface Props {
   open: boolean;
   hasCurrentCrop: boolean;
@@ -19,5 +22,5 @@ export function CropsExportDialog({ open, hasCurrentCrop, includeView, initialSc
       disabledReason: hasCurrentCrop ? undefined : t('export.scopeCurrentDisabled') },
     ...(includeView ? [{ value: 'view' as const, label: t('common:tableExport.view') }] : []),
   ]} formats={CROP_EXPORT_FORMATS} readFormat={readStoredExportFormat} saveFormat={storeExportFormat}
-    onClose={onClose} onExport={onExport} />;
+    formatLabelKeys={CROP_FORMAT_LABEL_KEYS} onClose={onClose} onExport={onExport} />;
 }

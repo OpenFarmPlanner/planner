@@ -37,9 +37,9 @@ describe('generated download filenames', () => {
   it('follows a language switch on the next download', async () => {
     await loadLanguages(['en']);
     await i18n.changeLanguage('de');
-    expect(buildSpreadsheetFilename('csv', 'all', i18n.t.bind(i18n))).toBe(`kulturen_export_${today}.csv`);
+    expect(buildSpreadsheetFilename('csv', 'all', i18n.t.bind(i18n))).toBe(`kulturen_export_${today}.zip`);
     await i18n.changeLanguage('en');
-    expect(buildSpreadsheetFilename('csv', 'all', i18n.t.bind(i18n))).toBe(`crops_export_${today}.csv`);
+    expect(buildSpreadsheetFilename('csv', 'all', i18n.t.bind(i18n))).toBe(`crops_export_${today}.zip`);
   });
 
   it('names every download in plain ASCII so browsers keep the suggested name', async () => {
@@ -63,7 +63,7 @@ describe('generated download filenames', () => {
 
   it('keeps user-provided parts as slugs and never drops the extension', () => {
     const t = i18n.getFixedT('de') as unknown as (key: string) => string;
-    const named = { ...crop, supplier: { id: 1, name: 'Müller & Söhne' }, variety: 'Grüner Zwerg' } as Crop;
+    const named = { ...crop, supplier: { id: 1, name: 'Müller & Söhne' }, selected_seed_demand_supplier: 1, variety: 'Grüner Zwerg' } as Crop;
     expect(buildSpreadsheetFilename('ods', 'single', t, named)).toBe(`kultur_muller_sohne_gruner_zwerg_${today}.ods`);
   });
 });

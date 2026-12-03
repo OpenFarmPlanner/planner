@@ -228,3 +228,72 @@ class SeedDemandSupplierSelectionApiTest(APITestCase):
 
         scoped = self.client.get('/openfarmplanner/api/seed-demand/', HTTP_X_SEASON_ID=str(season_a.id))
         self.assertEqual({row['crop_name'] for row in scoped.data['results']}, {'Karotte'})
+
+    def _rows_by_crop(self) -> dict[int, dict]:
+        response = self.client.get('/openfarmplanner/api/seed-demand/')
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        return {row['crop_id']: row for row in response.data['results']}
+
+    def test_the_retired_legacy_supplier_never_drives_the_calculation(self):
+        """Only the selection counts: legacy values neither select nor block (#1999)."""
+        north = Supplier.objects.create(name='North', project=self.project)
+        south = Supplier.objects.create(name='South', project=self.project)
+
+        def crop(name: str, legacy: Supplier | None, offers: tuple[Supplier, ...]) -> Crop:
+            created = Crop.objects.create(
+                name=name, supplier=legacy, cultivation_types=['direct_sowing'],
+                seed_rate_direct_value=2, seed_rate_direct_unit='g_per_m2', project=self.project,
+            )
+            for supplier in offers:
+                CropSupplierData.objects.create(
+                    crop=created, supplier=supplier, project=self.project,
+                    packaging_sizes=[
+                        {'size_value': 5 if supplier == north else 25, 'size_unit': 'g'},
+                    ],
+                )
+            self._create_plan(created, 5)
+            return created
+
+        several = crop('Several', north, (north, south))
+        explicit = crop('Explicit', north, (north, south))
+        explicit.selected_seed_demand_supplier = south
+        explicit.save(update_fields=['selected_seed_demand_supplier'])
+        single = crop('Single', north, (south,))
+        legacy_only = crop('Legacy only', north, ())
+
+        rows = self._rows_by_crop()
+        self.assertIsNone(rows[several.id]['selected_supplier_id'])
+        self.assertEqual(rows[several.id]['package_blocker'], 'supplier_not_selected')
+        self.assertEqual(rows[several.id]['supplier'], '')
+        self.assertEqual(rows[explicit.id]['selected_supplier_id'], south.id)
+        self.assertEqual(rows[explicit.id]['supplier'], 'South')
+        self.assertEqual(rows[single.id]['selected_supplier_id'], south.id)
+        self.assertEqual(rows[legacy_only.id]['package_blocker'], 'supplier_data_missing')
+        self.assertEqual(rows[legacy_only.id]['supplier'], '')
+
+    def test_a_cleared_selection_stays_cleared_even_with_a_legacy_supplier(self):
+        north = Supplier.objects.create(name='North', project=self.project)
+        south = Supplier.objects.create(name='South', project=self.project)
+        crop = Crop.objects.create(
+            name='Cleared', supplier=north, selected_seed_demand_supplier=north,
+            cultivation_types=['direct_sowing'], seed_rate_direct_value=2,
+            seed_rate_direct_unit='g_per_m2', project=self.project,
+        )
+        for supplier in (north, south):
+            CropSupplierData.objects.create(crop=crop, supplier=supplier, project=self.project)
+        self._create_plan(crop, 5)
+
+        cleared = self.client.post(
+            '/openfarmplanner/api/seed-demand/', {'crop_id': crop.id, 'supplier_id': None},
+            format='json',
+        )
+        self.assertEqual(cleared.status_code, status.HTTP_200_OK)
+        edited = self.client.patch(
+            f'/openfarmplanner/api/crops/{crop.id}/', {'notes': 'Unrelated edit'}, format='json',
+        )
+        self.assertEqual(edited.status_code, status.HTTP_200_OK)
+
+        crop.refresh_from_db()
+        self.assertIsNone(crop.selected_seed_demand_supplier_id)
+        self.assertEqual(crop.supplier_id, north.id)
+        self.assertIsNone(self._rows_by_crop()[crop.id]['selected_supplier_id'])

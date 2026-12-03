@@ -1,6 +1,7 @@
 import { SPECIFIC_PROPERTY_PREFIX, specificPropertyDefinitions } from './specificProperties';
 import type { Crop } from '../api/types';
 import { toPortableCrop, slugifyFilenamePart } from './exportUtils';
+import { selectedSupplierName } from './supplierDataRows';
 import { buildDownloadFilename, downloadFilenameWord } from '../utils/downloadFilename';
 import { formatCompanionCell, type CompanionItemsByKind } from './companions';
 import { getLocalizedCropColumns, LIST_CELL_SEPARATOR } from './spreadsheetColumns';
@@ -9,6 +10,8 @@ import type { TimingWindowKind } from '../api/types';
 import { formatIsoDate } from '../utils/isoDate';
 import { downloadTabularFile } from '../export/tabularFile';
 import type { SpreadsheetFormat } from './spreadsheetTypes';
+import { CROP_REF_KEY, cropRefs as buildCropRefs, exchangeHeader, exchangeSheets } from './cropExchangeColumns';
+import type { TabularSheet } from '../export/tabularSheet';
 
 export type SpreadsheetExportFormat = SpreadsheetFormat;
 
@@ -21,21 +24,29 @@ const formatWindowCell = (crop: Crop, columnKey: string, t: SheetT): string | nu
   return text || null;
 };
 
+/**
+ * The culture rows. With `cropRefs` (the multi-table export, #2000) each row
+ * starts with its export-local key and the names-only supplier column is left
+ * out, because the offers table lists every supplier.
+ */
 function* cropSheetRows(
   crops: Crop[],
   t: SheetT,
   companionsByCrop?: ReadonlyMap<number, CompanionItemsByKind>,
   companionNoteLanguage = 'de',
+  cropRefs?: readonly string[],
 ): Generator<(string | number | null)[]> {
   const relevantProperties = new Set(crops.flatMap((crop) => Object.keys(specificPropertyDefinitions(crop.specific_property_profile))));
-  const cropColumns = getLocalizedCropColumns(t).filter((column) => !column.key.startsWith(SPECIFIC_PROPERTY_PREFIX)
-    || relevantProperties.has(column.key.slice(SPECIFIC_PROPERTY_PREFIX.length)));
-  yield cropColumns.map(col => col.header);
-  for (const crop of crops) {
+  const cropColumns = getLocalizedCropColumns(t).filter((column) => (!column.key.startsWith(SPECIFIC_PROPERTY_PREFIX)
+    || relevantProperties.has(column.key.slice(SPECIFIC_PROPERTY_PREFIX.length)))
+    && !(cropRefs && column.key === 'supplier_names'));
+  const headers = cropColumns.map(col => col.header);
+  yield cropRefs ? [exchangeHeader(t, 'export.columns.cropKey', CROP_REF_KEY), ...headers] : headers;
+  for (const [index, crop] of crops.entries()) {
     const portableCrop = toPortableCrop(crop, crop.id === undefined ? undefined : companionsByCrop?.get(crop.id));
     // The JSON format names the supplier `supplierName`; the sheet column is `supplier_name`.
     const portable: Record<string, unknown> = { ...portableCrop, supplier_name: portableCrop.supplierName };
-    yield cropColumns.map((col) => {
+    const cells = cropColumns.map((col) => {
       if (col.type === 'plantHealth') {
         if (crop.plant_health === undefined) return null;
         return JSON.stringify(crop.plant_health === null ? null : crop.plant_health.entries);
@@ -67,12 +78,28 @@ function* cropSheetRows(
       if (typeof raw === 'boolean') return raw ? t('detail.boolean.yes') : t('detail.boolean.no');
       return String(raw);
     });
+    yield cropRefs ? [cropRefs[index], ...cells] : cells;
   }
 }
 
 // The editable import-template examples and existing round-trip callers use a matrix.
 export const buildSheetData = (...args: Parameters<typeof cropSheetRows>) => Array.from(cropSheetRows(...args));
 
+/** Cultures, supplier offers, package sizes and the info table of the portable export. */
+export const buildCropExchangeSheets = (
+  crops: Crop[],
+  t: SheetT,
+  companionsByCrop?: ReadonlyMap<number, CompanionItemsByKind>,
+  companionNoteLanguage = 'de',
+  exportedAt = new Date(),
+): TabularSheet[] => {
+  const refs = buildCropRefs(crops);
+  return exchangeSheets(
+    crops, refs, cropSheetRows(crops, t, companionsByCrop, companionNoteLanguage, refs), t, exportedAt,
+  );
+};
+
+/** ODS and XLSX write one workbook, CSV one ZIP archive of the same tables. */
 export const exportCropsToSpreadsheet = (
   crops: Crop[],
   format: SpreadsheetExportFormat,
@@ -81,8 +108,8 @@ export const exportCropsToSpreadsheet = (
   companionsByCrop?: ReadonlyMap<number, CompanionItemsByKind>,
   companionNoteLanguage = 'de',
 ): void => {
-  const rows = cropSheetRows(crops, t, companionsByCrop, companionNoteLanguage);
-  downloadTabularFile([{ name: t('title'), rows }], format, filename);
+  const sheets = buildCropExchangeSheets(crops, t, companionsByCrop, companionNoteLanguage);
+  downloadTabularFile(sheets, format === 'csv' ? 'zip' : format, filename);
 };
 
 export const buildSpreadsheetFilename = (
@@ -91,11 +118,12 @@ export const buildSpreadsheetFilename = (
   t: (key: string) => string,
   crop?: Crop,
 ): string => {
+  const extension = format === 'csv' ? 'zip' : format;
   if (scope === 'single' && crop) {
     const unknown = downloadFilenameWord(t, 'unknown');
-    const supplier = slugifyFilenamePart(crop.supplier?.name ?? crop.seed_supplier ?? '', unknown);
+    const supplier = slugifyFilenamePart(selectedSupplierName(crop) || crop.seed_supplier || '', unknown);
     const variety = slugifyFilenamePart(crop.variety ?? '', unknown);
-    return buildDownloadFilename(t, 'crop', format, [supplier, variety, formatIsoDate()]);
+    return buildDownloadFilename(t, 'crop', extension, [supplier, variety, formatIsoDate()]);
   }
-  return buildDownloadFilename(t, 'cropExport', format, [formatIsoDate()]);
+  return buildDownloadFilename(t, 'cropExport', extension, [formatIsoDate()]);
 };

@@ -43,6 +43,20 @@ from .supplier_associations import (
     parse_supplier_associations,
     supplier_association_diff,
 )
+from .supplier_offers import (
+    INVALID_SUPPLIER_OFFERS,
+    SELECTED_SUPPLIER_WITHOUT_OFFER,
+    SUPPLIER_OFFER_CURRENCY_CONFLICT,
+    OfferImport,
+    apply_offer_import,
+    check_selection,
+    drop_superseded_supplier_inputs,
+    offer_import_diff,
+    offered_supplier_names,
+    plan_offer_changes,
+    pop_offer_import,
+    read_offer_import,
+)
 from .timing_windows import (
     PARSE_ERROR_MESSAGES,
     TimingWindowParseError,
@@ -278,6 +292,7 @@ def _values_equal(import_value: Any, existing_value: Any) -> bool:
 
 def compute_crop_diff(
     existing_crop: Crop, import_data: dict, supplier_names: dict[str, str],
+    offer_import: OfferImport | None = None,
 ) -> list[dict]:
     """Field-by-field differences the import row would apply to the crop."""
     diff = []
@@ -312,20 +327,59 @@ def compute_crop_diff(
                 })
 
     diff.extend(_timing_window_diff(existing_crop, import_data))
-    supplier_diff = _supplier_diff(existing_crop, import_data)
-    if supplier_diff is not None:
-        diff.append(supplier_diff)
-    association_diff = supplier_association_diff(existing_crop, supplier_names)
-    if association_diff is not None:
-        diff.append(association_diff)
-
+    diff.extend(_supplier_diffs(existing_crop, import_data, supplier_names, offer_import))
     return diff
 
 
+def _supplier_diffs(
+    existing_crop: Crop, import_data: dict, supplier_names: dict[str, str],
+    offer_import: OfferImport | None,
+) -> list[dict]:
+    """Legacy supplier, name-only associations, complete offers and the selection."""
+    diff = [
+        entry for entry in (
+            _supplier_diff(existing_crop, import_data),
+            supplier_association_diff(existing_crop, supplier_names),
+        ) if entry is not None
+    ]
+    if offer_import is not None:
+        diff.extend(offer_import_diff(existing_crop, offer_import))
+    return diff
+
+
+_LEGACY_SUPPLIER_INPUTS = ('supplier_name', 'supplier_id')
+# The selection's database id never comes from a file: a portable file names
+# the supplier in `selected_supplier_name` (#2000), older files leave the
+# selection alone. See docs/crop-spreadsheet-import.md.
+_SELECTION_INPUTS = ('selected_seed_demand_supplier', 'selected_seed_demand_supplier_id')
+
+
+def _strip_selection_inputs(crop_data: dict) -> None:
+    for key in _SELECTION_INPUTS:
+        crop_data.pop(key, None)
+
+
+def _names_current_selection(existing_crop: Crop, import_supplier: object) -> bool:
+    selected = existing_crop.selected_seed_demand_supplier
+    name = import_supplier if isinstance(import_supplier, str) else None
+    normalized = normalize_supplier_name(name)
+    return bool(selected and normalized and normalized == selected.name_normalized)
+
+
+def _drop_supplier_input_naming_selection(crop_data: dict, matching_crop: Crop | None) -> None:
+    """A file naming the crop's selected supplier (as exports do) changes nothing."""
+    import_supplier = crop_data.get('supplier_name') or crop_data.get('seed_supplier')
+    if matching_crop is not None and _names_current_selection(matching_crop, import_supplier):
+        for key in _LEGACY_SUPPLIER_INPUTS:
+            crop_data.pop(key, None)
+
+
 def _supplier_diff(existing_crop: Crop, import_data: dict) -> dict | None:
-    """The preferred-supplier change a row would make, if it names another one."""
+    """The legacy supplier change a row would make, if it names another one."""
     import_supplier = import_data.get('supplier_name') or import_data.get('seed_supplier')
     if not normalize_supplier_name(import_supplier):
+        return None
+    if _names_current_selection(existing_crop, import_supplier):
         return None
     current = existing_crop.supplier.name if existing_crop.supplier else existing_crop.seed_supplier
     if normalize_supplier_name(import_supplier) == normalize_supplier_name(current):
@@ -387,6 +441,8 @@ def _import_error_details(error: Exception) -> dict[str, Any]:
         for code in (
             'companion_notes_invalid', LEGACY_COMPANION_LIMIT_CODE, 'invalid_color',
             'color_inherit_requires_variety', INVALID_SUPPLIER_NAMES,
+            INVALID_SUPPLIER_OFFERS, SUPPLIER_OFFER_CURRENCY_CONFLICT,
+            SELECTED_SUPPLIER_WITHOUT_OFFER,
         ):
             if code in codes:
                 details['error_code'] = code
@@ -466,11 +522,16 @@ def preview_crop_import(
             continue
 
         try:
-            supplier_names = parse_supplier_associations(crop_data.get('supplier_names'))
+            offer_import = read_offer_import(crop_data)
+            drop_superseded_supplier_inputs(crop_data, offer_import)
+            supplier_names = _names_without_offers(
+                parse_supplier_associations(crop_data.get('supplier_names')), offer_import,
+            )
             _validate_perennial_harvest_cells(crop_data, field_validator)
             _validate_display_color_cell(crop_data, field_validator)
             germination_issues = apply_germination_cells(crop_data)
             _normalize_crop_family(crop_data)
+            _strip_selection_inputs(crop_data)
             matching_crop = _match_import_row(project, crop_data)
             apply_plant_health_cell(crop_data, project.pk, matching_crop)
             apply_specific_property_cells(crop_data, matching_crop)
@@ -478,13 +539,16 @@ def preview_crop_import(
             timing_window_issues = [
                 *germination_issues, *apply_timing_window_cells(crop_data, matching_crop),
             ]
+            _check_offer_import(matching_crop, offer_import)
 
             if matching_crop:
                 result = {
                     'index': idx,
                     'status': 'update_candidate',
                     'matched_crop_id': matching_crop.id,
-                    'diff': compute_crop_diff(matching_crop, crop_data, supplier_names),
+                    'diff': compute_crop_diff(
+                        matching_crop, crop_data, supplier_names, offer_import,
+                    ),
                     'import_data': crop_data,
                 }
             else:
@@ -510,19 +574,44 @@ def preview_crop_import(
     return results
 
 
+def _names_without_offers(
+    supplier_names: dict[str, str], offer_import: OfferImport | None,
+) -> dict[str, str]:
+    covered = offered_supplier_names(offer_import)
+    return {key: name for key, name in supplier_names.items() if key not in covered}
+
+
+def _check_offer_import(crop: Crop | None, offer_import: OfferImport | None) -> None:
+    """Raise the row's offer conflicts (currency, selection) before anything is written."""
+    if offer_import is None:
+        return
+    plan_offer_changes(crop, offer_import.offers or ())
+    check_selection(crop, offer_import)
+
+
+def _add_supplier_rows(
+    crop: Crop, supplier_names: dict[str, str], offer_import: OfferImport | None,
+) -> None:
+    if offer_import is not None:
+        apply_offer_import(crop, offer_import)
+    if supplier_names:
+        add_supplier_associations(crop, supplier_names)
+
+
 @transaction.atomic
 def _save_import_row(
     project: Project, crop_data: dict, matching_crop: Crop | None, supplier_names: dict[str, str],
+    offer_import: OfferImport | None = None,
 ) -> tuple[Crop | None, dict]:
-    if supplier_names:
+    if supplier_names or offer_import is not None:
         lock_crop_project(project.pk)
         if matching_crop is not None:
             matching_crop = Crop.objects.get(project=project, pk=matching_crop.pk)
-            # A row specifying only the existing identity and supplier names
+            # A row specifying only the existing identity and supplier data
             # has no crop write to make, including no timestamp change.
             if all(field in {'name', 'variety'} and value == getattr(matching_crop, field)
                    for field, value in crop_data.items()):
-                add_supplier_associations(matching_crop, supplier_names)
+                _add_supplier_rows(matching_crop, supplier_names, offer_import)
                 return matching_crop, {}
     if matching_crop is None:
         resolve_import_crop_species(crop_data)
@@ -541,8 +630,7 @@ def _save_import_row(
         if matching_crop is None else {}
     )
     crop = serializer.save(**defaults)
-    if supplier_names:
-        add_supplier_associations(crop, supplier_names)
+    _add_supplier_rows(crop, supplier_names, offer_import)
     return crop, {}
 
 
@@ -585,13 +673,19 @@ def apply_crop_import(
             continue
 
         try:
-            supplier_names = parse_supplier_associations(crop_data.pop('supplier_names', None))
+            offer_import = pop_offer_import(crop_data)
+            drop_superseded_supplier_inputs(crop_data, offer_import)
+            supplier_names = _names_without_offers(
+                parse_supplier_associations(crop_data.pop('supplier_names', None)), offer_import,
+            )
             _validate_display_color_cell(crop_data, field_validator)
             companions = _pop_companions(crop_data)
             preview_row_companions(companion_resolver, {} if defer_companions else companions)
             germination_issues = apply_germination_cells(crop_data)
             _normalize_crop_family(crop_data)
+            _strip_selection_inputs(crop_data)
             matching_crop = _match_import_row(project, crop_data)
+            _drop_supplier_input_naming_selection(crop_data, matching_crop)
             apply_plant_health_cell(crop_data, project.pk, matching_crop)
             apply_specific_property_cells(crop_data, matching_crop)
             if matching_crop and not confirm_updates:
@@ -601,8 +695,9 @@ def apply_crop_import(
             timing_window_issues.extend(
                 {'index': idx, **issue} for issue in [*germination_issues, *row_timing_issues]
             )
+            _check_offer_import(matching_crop, offer_import)
             saved, validation_errors = _save_import_row(
-                project, crop_data, matching_crop, supplier_names,
+                project, crop_data, matching_crop, supplier_names, offer_import,
             )
             if saved is None:
                 errors.append({'index': idx, 'error': validation_errors})

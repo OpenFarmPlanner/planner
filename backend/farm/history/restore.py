@@ -717,6 +717,7 @@ def _batch_revert_rows(
 
 def revert_batch_operation(
     project: Project, batch, *, user_name: str = '', revisions=None,
+    restore_geometry: Callable[[], None] | None = None,
 ):
     """Undo a whole `BatchOperation`: every entity it touched goes back to its
     state just before the batch. `created` entities are deleted, `deleted` ones
@@ -811,6 +812,9 @@ def revert_batch_operation(
             )
 
         reconcile_media_orphans(project.pk)
+        if restore_geometry is not None:
+            # Recorded timelines go back before the result checkpoint (#1981).
+            restore_geometry()
         # Reverted rows bypass save(); keep the dated geometry timeline in step.
         try:
             reconcile_project_geometry(project)

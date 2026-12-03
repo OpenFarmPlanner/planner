@@ -98,7 +98,9 @@ not inheritable and stay the Sorte's own.
    by the same GET that also displays the result) → the persisted
    `crop.selected_seed_demand_supplier` → if there's exactly one supplier
    option, auto-use it for display **without persisting it** (confirmed by
-   a dedicated regression test — see below).
+   a dedicated regression test — see below). The retired legacy
+   `crop.supplier` is never consulted: it neither selects an offer nor
+   blocks the calculation, and a cleared selection stays cleared (#1999).
 
 5. **Thousand-kernel-weight (TKG) resolution**: the *selected supplier's*
    `CropSupplierData.thousand_kernel_weight_g` takes priority over the
@@ -262,3 +264,15 @@ then edit the existing plan. Its per-plant seed rate is 1. Set the area to
 (one without packages), and Salat has no seed rate or offer. In **empty**, add
 the project's first supplier through the offer form. Check cancellation,
 reload, saving, the browser Back button, and the same actions on a phone.
+
+### Supplier selection acceptance (#1999)
+
+`seed_supplier_selection_acceptance` takes the same arguments and guards.
+Its private **Supplier selection QA** project has five crops, each with a
+plan. Karotte had only the legacy supplier Saatgut Nord, and the fixture's
+run of the migration rule adopted it as the selection. Bohne keeps its
+explicit Saatgut Süd selection although its legacy value is Nord. Erbse
+(legacy Ost, offers Nord and Süd) and Kresse (legacy Ost, no offer) are not
+adopted. Salat has one offer that is used without being saved. Change and
+clear selections in Seed demand, reload, and check that crop details list
+the selected offer first and that a JSON export names it as `supplierName`.

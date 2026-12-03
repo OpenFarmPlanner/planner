@@ -23,7 +23,7 @@ const crop = (overrides: Partial<Crop> = {}): Crop => ({
 const columnIndex = (key: string): number =>
   getLocalizedCropColumns(t).findIndex((column) => column.key === key);
 
-/** Captures the Blob the download path builds, decoded as text. */
+/** Captures the CSV archive the download path builds and returns its culture table. */
 async function exportedCsv(crops: Crop[]): Promise<string> {
   const blobs: Blob[] = [];
   const createObjectURL = vi.fn((blob: Blob) => {
@@ -33,10 +33,14 @@ async function exportedCsv(crops: Crop[]): Promise<string> {
   const revokeObjectURL = vi.fn();
   vi.stubGlobal('URL', { ...URL, createObjectURL, revokeObjectURL });
 
-  exportCropsToSpreadsheet(crops, 'csv', 'kulturen.csv', t);
+  exportCropsToSpreadsheet(crops, 'csv', 'kulturen.zip', t);
 
   expect(blobs).toHaveLength(1);
-  return blobs[0].text();
+  const files = unzipSync(new Uint8Array(await blobs[0].arrayBuffer()));
+  expect(Object.keys(files)).toEqual([
+    'title.csv', 'export.tables.supplierOffers.csv', 'export.tables.packageSizes.csv', 'export.tables.info.csv',
+  ]);
+  return strFromU8(files['title.csv']);
 }
 
 afterEach(() => {
@@ -138,10 +142,11 @@ describe('exportCropsToSpreadsheet', () => {
 
   it('keeps numbers as numbers so the spreadsheet can compute with them', async () => {
     const text = await exportedCsv([crop({ growth_duration_days: 45 })]);
-    const index = columnIndex('growth_duration_days');
+    const [header, row] = text.trim().split('\n');
+    const index = header.split(',').indexOf(getLocalizedCropColumns(t)[columnIndex('growth_duration_days')].header);
 
     expect(index).toBeGreaterThanOrEqual(0);
-    expect(text.trim().split('\n')[1].split(',')[index]).toBe('45');
+    expect(row.split(',')[index]).toBe('45');
   });
 
   it('names the download and revokes the object URL it created', async () => {
@@ -150,7 +155,7 @@ describe('exportCropsToSpreadsheet', () => {
     vi.stubGlobal('URL', { ...URL, createObjectURL, revokeObjectURL });
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
 
-    exportCropsToSpreadsheet([crop()], 'csv', 'meine_kulturen.csv', t);
+    exportCropsToSpreadsheet([crop()], 'csv', 'meine_kulturen.zip', t);
 
     expect(click).toHaveBeenCalledTimes(1);
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:mock');
@@ -167,12 +172,12 @@ describe('exportCropsToSpreadsheet', () => {
       revokeObjectURL: vi.fn(),
     });
 
-    exportCropsToSpreadsheet([crop()], 'csv', 'a.csv', t);
+    exportCropsToSpreadsheet([crop()], 'csv', 'a.zip', t);
     exportCropsToSpreadsheet([crop()], 'xlsx', 'a.xlsx', t);
     exportCropsToSpreadsheet([crop()], 'ods', 'a.ods', t);
 
     expect(blobs.map((blob) => blob.type)).toEqual([
-      'text/csv;charset=utf-8',
+      'application/zip',
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       'application/vnd.oasis.opendocument.spreadsheet',
     ]);
@@ -184,7 +189,7 @@ describe('buildSpreadsheetFilename', () => {
   const today = new Date().toISOString().slice(0, 10);
 
   it('names an all-crops export by date', () => {
-    expect(buildSpreadsheetFilename('csv', 'all', de)).toBe(`kulturen_export_${today}.csv`);
+    expect(buildSpreadsheetFilename('csv', 'all', de)).toBe(`kulturen_export_${today}.zip`);
   });
 
   it('uses the chosen format as the extension', () => {
@@ -193,20 +198,20 @@ describe('buildSpreadsheetFilename', () => {
   });
 
   it('names a single-crop export after its supplier and variety', () => {
-    const single = crop({ supplier: { id: 1, name: 'Bingenheimer' }, variety: 'Roma' } as Partial<Crop>);
+    const single = crop({ supplier: { id: 1, name: 'Bingenheimer' }, selected_seed_demand_supplier: 1, variety: 'Roma' } as Partial<Crop>);
 
     expect(buildSpreadsheetFilename('csv', 'single', de, single)).toBe(
-      `kultur_bingenheimer_roma_${today}.csv`,
+      `kultur_bingenheimer_roma_${today}.zip`,
     );
   });
 
   it('slugifies umlauts and punctuation out of the filename', () => {
     const single = crop({
-      supplier: { id: 1, name: 'Müller & Söhne GmbH' }, variety: 'Grüner Zwerg',
+      supplier: { id: 1, name: 'Müller & Söhne GmbH' }, selected_seed_demand_supplier: 1, variety: 'Grüner Zwerg',
     } as Partial<Crop>);
 
     expect(buildSpreadsheetFilename('csv', 'single', de, single)).toBe(
-      `kultur_muller_sohne_gmbh_gruner_zwerg_${today}.csv`,
+      `kultur_muller_sohne_gmbh_gruner_zwerg_${today}.zip`,
     );
   });
 
@@ -214,27 +219,36 @@ describe('buildSpreadsheetFilename', () => {
     const single = crop({ seed_supplier: 'Sativa', variety: 'Roma' } as Partial<Crop>);
 
     expect(buildSpreadsheetFilename('csv', 'single', de, single)).toBe(
-      `kultur_sativa_roma_${today}.csv`,
+      `kultur_sativa_roma_${today}.zip`,
     );
   });
 
-  it('prefers the linked supplier over the free-text one', () => {
+  it('prefers the selected supplier over the free-text one', () => {
     const single = crop({
-      supplier: { id: 1, name: 'Bingenheimer' }, seed_supplier: 'Sativa', variety: 'Roma',
+      supplier: { id: 1, name: 'Bingenheimer' }, selected_seed_demand_supplier: 1,
+      seed_supplier: 'Sativa', variety: 'Roma',
     } as Partial<Crop>);
 
     expect(buildSpreadsheetFilename('csv', 'single', de, single)).toContain('bingenheimer');
+  });
+
+  it('never names the file after the retired legacy supplier (#1999)', () => {
+    const single = crop({ supplier: { id: 1, name: 'Bingenheimer' }, variety: 'Roma' } as Partial<Crop>);
+
+    expect(buildSpreadsheetFilename('csv', 'single', de, single)).toBe(
+      `kultur_unbekannt_roma_${today}.zip`,
+    );
   });
 
   it('uses a placeholder rather than an empty segment when a part is missing', () => {
     const single = crop({ variety: undefined } as Partial<Crop>);
 
     expect(buildSpreadsheetFilename('csv', 'single', de, single)).toBe(
-      `kultur_unbekannt_unbekannt_${today}.csv`,
+      `kultur_unbekannt_unbekannt_${today}.zip`,
     );
   });
 
   it('falls back to the all-crops name when single scope has no crop', () => {
-    expect(buildSpreadsheetFilename('csv', 'single', de)).toBe(`kulturen_export_${today}.csv`);
+    expect(buildSpreadsheetFilename('csv', 'single', de)).toBe(`kulturen_export_${today}.zip`);
   });
 });

@@ -690,7 +690,20 @@
       "supplierNames": "Zugeordnete Saatgutlieferanten",
       "expectedYieldKgPerSqm": "Erwarteter Ertrag (kg/m²)",
       "safetyPercentDirect": "Direktsaat: Sicherheitszuschlag für Saatgut (%)",
-      "safetyPercentPreCultivation": "Pflanzung: Sicherheitszuschlag für Saatgut (%)"
+      "safetyPercentPreCultivation": "Pflanzung: Sicherheitszuschlag für Saatgut (%)",
+      "cropKey": "Kulturschlüssel",
+      "offerKey": "Angebotsschlüssel",
+      "supplierHomepage": "Website des Lieferanten",
+      "offerSupplierUrl": "Lieferanten-Link des Angebots",
+      "legacyPrice": "Preis ohne Packungsgröße",
+      "infoKey": "Eigenschaft",
+      "infoValue": "Wert"
+    },
+    "formatCsvZip": "CSV (.zip)",
+    "tables": {
+      "supplierOffers": "Lieferantenangebote",
+      "packageSizes": "Packungsgrößen",
+      "info": "Dateiinfo"
     }
   },
   "buttons": {
@@ -720,7 +733,7 @@
     "title": "Kulturen importieren",
     "selectFileTitle": "Kulturen importieren",
     "selectFileButton": "Datei auswählen",
-    "supportedFormats": "Unterstützte Formate: OpenDocument (.ods), Excel (.xlsx), CSV, JSON",
+    "supportedFormats": "Unterstützte Formate: OpenDocument (.ods), Excel (.xlsx), CSV (.csv oder .zip), JSON",
     "formatHintTable": "ODS, Excel, CSV: einfache Bearbeitung in Tabellenkalkulationen wie LibreOffice oder Excel.",
     "formatHintJson": "JSON: verlustfreies Austausch- und Backup-Format.",
     "foundCount_one": "{{count}} Eintrag gefunden",
@@ -755,7 +768,7 @@
     "errors": {
       "notArray": "Die Datei muss ein JSON-Array enthalten.",
       "noValidEntries": "Keine gültigen Einträge gefunden.",
-      "unsupportedFormat": "Dieses Dateiformat wird nicht unterstützt. Bitte JSON, CSV, XLSX oder ODS verwenden.",
+      "unsupportedFormat": "Dieses Dateiformat wird nicht unterstützt. Bitte JSON, CSV, ZIP, XLSX oder ODS verwenden.",
       "noSpreadsheetTable": "Keine Tabelle in der Datei gefunden.",
       "parse": "Die Datei konnte nicht gelesen werden.",
       "server": "Import fehlgeschlagen.",
@@ -775,7 +788,15 @@
       "refresh": "Die Kulturliste konnte nicht aktualisiert werden. Lade die Seite neu, um die aktuelle Liste zu sehen.",
       "unconfirmed": "Das Ergebnis des Imports ist unklar. Lade die Seite neu und prüfe die Kulturen, bevor du erneut importierst.",
       "incomplete": "Der Import ist nicht vollständig bestätigt. Prüfe die Hinweise zu den einzelnen Zeilen vor einem erneuten Import.",
-      "projectChanged": "Das aktive Projekt wurde geändert. Der Import wurde gestoppt. Bereits bestätigte Zeilen gehören zum ursprünglichen Projekt. Wechsle dorthin zurück und prüfe die Kulturen vor einem erneuten Import."
+      "projectChanged": "Das aktive Projekt wurde geändert. Der Import wurde gestoppt. Bereits bestätigte Zeilen gehören zum ursprünglichen Projekt. Wechsle dorthin zurück und prüfe die Kulturen vor einem erneuten Import.",
+      "unsupportedVersion": "Diese Datei stammt aus einer neueren Version von OpenFarmPlanner und kann hier nicht importiert werden.",
+      "archiveInvalid": "Das ZIP-Archiv konnte nicht gelesen werden.",
+      "archiveTooLarge": "Das ZIP-Archiv ist zu groß oder enthält zu viele Dateien.",
+      "archiveEntry": "Das ZIP-Archiv enthält die unerwartete Datei „{{name}}“. Importiere nur Archive, die du aus OpenFarmPlanner exportiert hast.",
+      "archiveNotExport": "Das ZIP-Archiv ist kein Kulturexport von OpenFarmPlanner.",
+      "supplierOffersInvalid": "Die Lieferantenangebote dieser Kultur enthalten ungültige Werte.",
+      "supplierOfferCurrencyConflict": "Die Währung eines Angebots weicht von vorhandenen Packungspreisen ab. Passe die Währung in der Datei oder im Projekt an.",
+      "selectedSupplierWithoutOffer": "Der für den Saatgutbedarf ausgewählte Lieferant hat kein Angebot für diese Kultur."
     },
     "template": {
       "speciesName": "Tomate",
@@ -803,7 +824,8 @@
         "varieties": "Kultur und Sorte",
         "quantities": "Mengen und Erträge",
         "timing": "Zeiträume",
-        "notes": "Listen mit Notizen"
+        "notes": "Listen mit Notizen",
+        "suppliers": "Lieferantenangebote"
       },
       "basics": {
         "required": "Pflicht ist nur die Spalte „{{name}}“. Alle anderen Spalten dürfen leer sein oder ganz fehlen. Die Reihenfolge der Spalten ist egal.",
@@ -846,7 +868,13 @@
         "other": "Weitere Eigenschaften"
       },
       "templateSamples": "Ersetze oder lösche die Beispielzeilen vor dem Import deiner Daten.",
-      "templateError": "Die Vorlage konnte nicht geladen werden."
+      "templateError": "Die Vorlage konnte nicht geladen werden.",
+      "suppliers": {
+        "tables": "Exportierte Dateien enthalten neben den Kulturen die Tabellen „{{offers}}“ und „{{packages}}“, mit einer Zeile je Angebot bzw. Packungsgröße.",
+        "keys": "Die Zeilen sind über Schlüssel wie C1 und O1 verknüpft. Ändere sie nicht; fehlende oder unbekannte Schlüssel stoppen den Import.",
+        "selection": "„{{column}}“ in den Kulturen legt den Lieferanten für den Saatgutbedarf fest. Eine leere Zelle hebt die Auswahl auf.",
+        "merge": "Vorhandene Angebote werden ergänzt, nicht ersetzt: Leere Zellen ändern nichts, und Angebote, die nur im Projekt stehen, bleiben erhalten."
+      }
     },
     "timingWindowIssue": "Zeile {{row}}, {{column}}: {{message}} Der Wert wird nicht übernommen.",
     "timingWindowIssueWithValue": "Zeile {{row}}, {{column}}, „{{value}}“: {{message}} Der Wert wird nicht übernommen.",
@@ -863,7 +891,28 @@
     "confirmedRows": "Erfolgreich gespeicherte Zeilen: {{rows}}",
     "incompleteEntries": "Nicht vollständig importierte Einträge",
     "rowLabel": "Zeile {{row}}",
-    "companionFailure": "Kultur gespeichert; Nachbarn nicht übernommen: {{message}}"
+    "companionFailure": "Kultur gespeichert; Nachbarn nicht übernommen: {{message}}",
+    "exchange": {
+      "blocked": "Die Datei wurde nicht importiert, weil die Lieferantenangebote oder Packungsgrößen Fehler enthalten. Korrigiere sie und wähle die Datei erneut aus.",
+      "missingKey": "{{table}}, Zeile {{row}}: Der Schlüssel fehlt.",
+      "duplicateKey": "{{table}}, Zeile {{row}}: Der Schlüssel {{key}} kommt mehrfach vor.",
+      "unknownKey": "{{table}}, Zeile {{row}}: Der Schlüssel {{key}} verweist auf keine Zeile.",
+      "invalidValue": "{{table}}, Zeile {{row}}: „{{value}}“ ist in „{{field}}“ nicht gültig.",
+      "duplicateSupplier": "{{table}}, Zeile {{row}}: Diese Kultur hat bereits ein Angebot von {{value}}.",
+      "missingColumn": "{{table}}: Die Spalte „{{field}}“ fehlt.",
+      "missingTable": "Die Tabelle „{{table}}“ fehlt."
+    },
+    "offers": {
+      "summary": "Lieferantenangebote: {{offers}} · Packungsgrößen: {{packages}}",
+      "selection": "Für den Saatgutbedarf ausgewählt: {{supplier}}",
+      "noSelection": "kein Lieferant",
+      "selectionChanged": "Für den Saatgutbedarf ausgewählt: {{current}} → {{new}}",
+      "added": "Neues Angebot von {{supplier}} · Packungsgrößen: {{packages}}",
+      "valueChanged": "Angebot von {{supplier}}, {{field}}: {{current}} → {{new}}",
+      "packageAdded": "Angebot von {{supplier}}: neue Packungsgröße {{package}} zu {{price}}",
+      "packageRepriced": "Angebot von {{supplier}}, Packungsgröße {{package}}: {{current}} → {{new}}",
+      "exemptionRecheck": "Die Datei enthält Vermerke zur Ausnahmegenehmigung. Prüfe nach dem Import, ob sie für deinen Betrieb, die Verwendung und den Zeitraum gelten."
+    }
   },
   "library": {
     "openButton": "Aus Bibliothek importieren",
@@ -1916,7 +1965,7 @@
       "loading": "Die Änderungen werden ermittelt …",
       "unavailable": "Die Vorschau ist nicht verfügbar. Aktualisiere sie, um das Projekt erneut zu prüfen.",
       "conflict": "Diese Version kann nicht sicher wiederhergestellt werden. Wähle eine andere Version oder aktualisiere die Vorschau.",
-      "geometry_conflict": "Diese Version würde geschützte Maße von Anbauflächen verändern. Wähle eine andere Version.",
+      "geometry_conflict": "Die Maße oder die Verfügbarkeit von Anbauflächen können für diese Version nicht sicher wiederhergestellt werden. Wähle eine spätere Version.",
       "stale": "Das Projekt oder die ausgewählte Version hat sich geändert. Aktualisiere die Vorschau und prüfe die Änderungen vor der Wiederherstellung.",
       "too_large": "Dieses Projekt überschreitet die Größenbegrenzung für die Vorschau. Wende dich an den Support.",
       "throttled": "Zu viele Anfragen für die Vorschau. Warte kurz und aktualisiere sie dann.",
@@ -1931,6 +1980,10 @@
         "locations": "Standorte",
         "fields": "Parzellen",
         "beds": "Beete",
+        "area_measurements": "Maße von Anbauflächen je Saison",
+        "harvests": "Ernten",
+        "crop_losses": "Ausfälle",
+        "tasks": "Aufgaben",
         "other": "Weitere Projekteinträge"
       },
       "actions": {

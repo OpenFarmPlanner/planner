@@ -2,11 +2,16 @@ import i18n from '../i18n/config';
 import { SUPPORTED_LANGUAGES } from '../i18n/languages';
 import type { Crop, CropTimingWindow } from '../api/types';
 import { emptyTimingWindow, formatTimingWindows } from '../crops/timingWindows';
-import { buildSheetData } from '../crops/spreadsheetExport';
 import { buildCropImportTemplateRows } from '../crops/importTemplate';
 import { CROP_COLUMNS } from '../crops/spreadsheetColumns';
 import { buildSpreadsheetFile, parseSpreadsheetRows } from '../crops/spreadsheetFile';
 import { parseSpreadsheetFile } from '../crops/spreadsheetImport';
+import { strToU8, zipSync } from 'fflate';
+import { buildCropExchangeSheets, buildSheetData } from '../crops/spreadsheetExport';
+import { buildAllCropsExport } from '../crops/exportUtils';
+import type { PortableOffer } from '../crops/supplierOffers';
+import { writeCsvArchive, writeTabularFile } from '../export/tabularFile';
+import type { TabularCell, TabularSheet } from '../export/tabularSheet';
 
 // Uses the real translations (unlike spreadsheetImport.test.ts, which mocks
 // i18next) because the bug class is "the export writes a localized label the
@@ -103,10 +108,11 @@ describe('crop spreadsheet export → import round trip', () => {
     const preferred = 'Saatgut, Nord; "Bio"';
     const other = '=Sementes, Coração';
     const sheet = buildSheetData([
-      { name: 'Carrot', variety: 'Early', supplier: { name: preferred },
-        supplier_data: [{ supplier_name: preferred }, { supplier_name: other }] },
+      { name: 'Carrot', variety: 'Early', supplier: { id: 1, name: other }, selected_seed_demand_supplier: 2,
+        supplier_data: [{ supplier_id: 2, supplier_name: preferred }, { supplier_id: 1, supplier_name: other }] },
       { name: 'Carrot', variety: 'Late', supplier_data: [{ supplier_name: other }] },
-      { name: 'Legacy', supplier: { name: preferred } },
+      // The retired legacy supplier is not exported as the selection (#1999).
+      { name: 'Legacy', supplier: { id: 2, name: preferred } },
     ], exportT);
     const supplierColumn = CROP_COLUMNS.findIndex(column => column.key === 'supplier_names');
     expect(sheet[0][supplierColumn]).toBe(exportT('export.columns.supplierNames'));
@@ -121,7 +127,8 @@ describe('crop spreadsheet export → import round trip', () => {
     });
     expect(result.entries[1]).toMatchObject({ name: 'Carrot', variety: 'Late', supplier_names: JSON.stringify([other]) });
     expect(result.entries[1]).not.toHaveProperty('supplier_name');
-    expect(result.entries[2]).toMatchObject({ name: 'Legacy', supplier_name: preferred });
+    expect(result.entries[2]).toMatchObject({ name: 'Legacy' });
+    expect(result.entries[2]).not.toHaveProperty('supplier_name');
     expect(result.entries[2]).not.toHaveProperty('supplier_names');
   });
 
@@ -289,6 +296,7 @@ describe('crop spreadsheet export → import round trip', () => {
     name: 'Tomate',
     variety: 'Roma',
     supplier: { id: 7, name: 'Bingenheimer Saatgut' },
+    selected_seed_demand_supplier: 7,
     supplier_data: [{ supplier_name: 'Bingenheimer Saatgut' }, { supplier_name: 'Graines, semences' }],
     seed_supplier: 'Bingenheimer Saatgut',
     botanical_name: 'Solanum lycopersicum var. cerasiforme',
@@ -537,5 +545,149 @@ describe('germination spreadsheet round trip', () => {
     const parsed = await parseSpreadsheetFile(csvFile('Name;Keim-temperatur (°C);Keim-dauer (Tage);Mindestkeimtemperatur;Kaltkeimer;Lichtkeimer\nTest;18-25;7;5;ja;ja'));
     expect(parsed.warnings).toEqual([]);
     expect(parsed.entries[0]).toMatchObject({ germination_temperature_optimal: '18-25', germination_days: '7', germination_temperature_min_c: 5, germination_cold: true, germination_light: true });
+  });
+});
+
+describe('portable crop export with supplier offers (#2000)', () => {
+  const originalLanguage = i18n.language;
+  afterEach(async () => {
+    await i18n.changeLanguage(originalLanguage);
+  });
+
+  const NORTH = 'Saatgut, Nord; "Bio"';
+  const SOUTH = '=Sementes, Coração';
+  const OFFER_CROPS = [
+    { id: 1, name: 'Karotte', variety: 'Nantaise 2', selected_seed_demand_supplier: 2, supplier_data: [
+      { supplier: { id: 2, name: NORTH, homepage_url: 'https://nord.example' },
+        supplier_product_name: 'Nantaise 2 – Bio', supplier_product_url: 'https://nord.example/p?x=1&y=2',
+        source_url: 'https://nord.example/katalog', seed_status: 'organic', seed_exemption_status: 'not_required',
+        germination_rate: 92, package_currency: 'EUR', price: '4.00', notes: 'Zeile 1; "zitiert", ok\nZeile 2',
+        packaging_sizes: [
+          { size_value: 100, size_unit: 'seeds', price: '4.0000' },
+          { size_value: 10, size_unit: 'g', price: '0.0000' },
+          { size_value: 50, size_unit: 'g', price: null },
+        ] },
+      { supplier: { id: 1, name: SOUTH, homepage_url: 'https://example.invalid' },
+        seed_status: 'conventional', seed_exemption_status: 'approved', package_currency: 'CHF',
+        packaging_sizes: [
+          { size_value: 0.5, size_unit: 'g', price: '3.5000' },
+          { size_value: 1000, size_unit: 'seeds', price: '12.9000' },
+        ] },
+    ] },
+    { id: 2, name: 'Karotte', variety: 'Rote Riesen', selected_seed_demand_supplier: null, supplier_data: [
+      { supplier: { id: 1, name: SOUTH }, package_currency: 'CHF', packaging_sizes: [] },
+    ] },
+    { id: 3, name: 'Phacelia' },
+  ] as unknown as Crop[];
+
+  /** Decimal strings differ in their trailing zeros between formats; the backend normalizes them. */
+  const comparable = (offers: unknown) => (offers as PortableOffer[]).map(offer => ({
+    ...offer,
+    legacy_price: offer.legacy_price === null ? null : Number(offer.legacy_price),
+    packages: offer.packages.map(size => ({ ...size, price: size.price === null ? null : Number(size.price) })),
+  }));
+
+  const writeFile = (sheets: TabularSheet[], format: 'csv' | 'xlsx' | 'ods'): File => {
+    const data = format === 'csv' ? writeCsvArchive(sheets) : writeTabularFile(sheets, format);
+    return new File([data as BlobPart], `kulturen.${format === 'csv' ? 'zip' : format}`);
+  };
+
+  const materialize = (sheets: TabularSheet[]): { name: string; rows: TabularCell[][] }[] => (
+    sheets.map(sheet => ({ name: sheet.name, rows: Array.from(sheet.rows, row => [...row]) }))
+  );
+
+  const expected = buildAllCropsExport(OFFER_CROPS).crops;
+
+  it.each(SUPPORTED_LANGUAGES.flatMap(({ code }) => (['csv', 'xlsx', 'ods'] as const)
+    .map(format => [code, format] as const)))('reads every offer and the selection exported in %s as %s', async (language, format) => {
+    const exportT = i18n.getFixedT(language, 'crops');
+    const file = writeFile(buildCropExchangeSheets(OFFER_CROPS, exportT), format);
+    await i18n.changeLanguage(language === 'de' ? 'pt' : 'de');
+
+    const result = await parseSpreadsheetFile(file);
+
+    expect(result.warnings).toEqual([]);
+    expect(result.blockingErrors).toBeUndefined();
+    expect(result.entries.map(entry => [entry.name, entry.variety ?? null, entry.selected_supplier_name])).toEqual([
+      ['Karotte', 'Nantaise 2', NORTH], ['Karotte', 'Rote Riesen', null], ['Phacelia', null, null],
+    ]);
+    result.entries.forEach((entry, index) => {
+      expect(entry).not.toHaveProperty('supplier_names');
+      expect(comparable(entry.supplier_offers)).toEqual(comparable(expected[index].supplier_offers));
+    });
+    expect(comparable(result.entries[0].supplier_offers)[0]).toMatchObject({
+      supplier_homepage_url: 'https://nord.example', supplier_product_url: 'https://nord.example/p?x=1&y=2',
+      notes: 'Zeile 1; "zitiert", ok\nZeile 2', legacy_price: 4,
+      packages: [
+        { size_value: 100, size_unit: 'seeds', price: 4 },
+        { size_value: 10, size_unit: 'g', price: 0 },
+        { size_value: 50, size_unit: 'g', price: null },
+      ],
+    });
+  });
+
+  it('exports one crop with only its own offers', async () => {
+    const t = i18n.getFixedT('en', 'crops');
+    const result = await parseSpreadsheetFile(writeFile(buildCropExchangeSheets([OFFER_CROPS[1]], t), 'csv'));
+
+    expect(result.entries).toHaveLength(1);
+    expect(comparable(result.entries[0].supplier_offers)).toEqual(comparable(expected[1].supplier_offers));
+  });
+
+  const OFFERS = 1;
+  const PACKAGES = 2;
+  const INFO = 3;
+  it.each<[string, (tables: { rows: TabularCell[][] }[]) => void, string]>([
+    ['an offer pointing to an unknown crop', tables => { tables[OFFERS].rows[1][1] = 'C9'; }, 'import.exchange.unknownKey'],
+    ['a duplicate offer key', tables => { tables[OFFERS].rows[2][0] = 'O1'; }, 'import.exchange.duplicateKey'],
+    ['a missing offer key', tables => { tables[OFFERS].rows[1][0] = null; }, 'import.exchange.missingKey'],
+    ['a package of an unknown offer', tables => { tables[PACKAGES].rows[1][0] = 'O99'; }, 'import.exchange.unknownKey'],
+    ['an unknown seed status', tables => {
+      const column = tables[OFFERS].rows[0].findIndex(cell => String(cell).endsWith('[seed_status]'));
+      tables[OFFERS].rows[1][column] = 'Fantasie';
+    }, 'import.exchange.invalidValue'],
+    ['a second offer of one supplier', tables => {
+      tables[OFFERS].rows.push([...tables[OFFERS].rows[1]]);
+      tables[OFFERS].rows.at(-1)![0] = 'O9';
+    }, 'import.exchange.duplicateSupplier'],
+    ['a file of a newer version', tables => {
+      tables[INFO].rows.find(row => row[0] === 'schema_version')![1] = '3';
+    }, 'import.errors.unsupportedVersion'],
+  ])('blocks the whole file on %s', async (_case, edit, message) => {
+    await i18n.changeLanguage('en');
+    const tables = materialize(buildCropExchangeSheets(OFFER_CROPS, i18n.getFixedT('en', 'crops')));
+    edit(tables);
+
+    const result = await parseSpreadsheetFile(writeFile(tables, 'csv'));
+
+    expect(result.entries).toEqual([]);
+    // The message with any value in its placeholders.
+    const pattern = new RegExp(`^${i18n.t(`crops:${message}`, { table: '\0', row: '\0', key: '\0', field: '\0', value: '\0' })
+      .split('\0').map(part => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`);
+    expect(result.blockingErrors?.some(error => pattern.test(error))).toBe(true);
+  });
+
+  it.each<[string, Record<string, Uint8Array>, string]>([
+    ['a nested entry', { 'tables/Crops.csv': strToU8('Name\nKarotte') }, 'import.errors.archiveEntry'],
+    ['a traversal entry', { '../Crops.csv': strToU8('Name\nKarotte') }, 'import.errors.archiveEntry'],
+    ['an entry that is no CSV', { 'Crops.csv': strToU8('Name\nKarotte'), 'run.sh': strToU8('echo') }, 'import.errors.archiveEntry'],
+    ['two unrelated tables', { 'a.csv': strToU8('Name\nKarotte'), 'b.csv': strToU8('Name\nMöhre') }, 'import.errors.archiveNotExport'],
+  ])('rejects an archive with %s', async (_case, entries, message) => {
+    await i18n.changeLanguage('en');
+    const result = await parseSpreadsheetFile(new File([zipSync(entries) as BlobPart], 'kulturen.zip'));
+
+    expect(result.entries).toEqual([]);
+    expect(result.warnings[0]).toBe(i18n.t(`crops:${message}`, { name: Object.keys(entries).at(-1) }));
+  });
+
+  it('rejects a damaged archive', async () => {
+    const result = await parseSpreadsheetFile(new File([strToU8('PK not really')], 'kulturen.zip'));
+    expect(result.warnings).toEqual([i18n.t('crops:import.errors.archiveInvalid')]);
+  });
+
+  it('still reads a single flat culture table in a ZIP archive', async () => {
+    const result = await parseSpreadsheetFile(new File([zipSync({ 'Crops.csv': strToU8('Name\nKarotte') }) as BlobPart], 'kulturen.zip'));
+    expect(result.entries).toEqual([expect.objectContaining({ name: 'Karotte' })]);
+    expect(result.entries[0]).not.toHaveProperty('supplier_offers');
   });
 });

@@ -2,8 +2,12 @@
 
 The Crops dialog and its import template use the browser writers in
 `frontend/src/export/`. The format order is ODS, XLSX, CSV. The Crops dialog
-also offers its portable JSON format and saves the last successful choice
-under `ofp.crops.exportFormat`. Other dialogs can use `TABULAR_FORMATS` and
+writes its CSV choice as a ZIP of CSV files, labelled **CSV (.zip)**, because
+the export has several tables (see
+[crop spreadsheet import](crop-spreadsheet-import.md#supplier-offers-2000)).
+It also offers its portable JSON format and saves the last successful choice
+under `ofp.crops.exportFormat`; the stored value `csv` keeps meaning this
+archive. The import template stays a single sheet. Other dialogs can use `TABULAR_FORMATS` and
 the format-preference helpers with their own storage key. JSON is the
 full-fidelity project backup and restore format.
 
@@ -21,7 +25,8 @@ the header row. The crop adapter uses its existing localized exchange schema.
 
 `writeTabularFile(sheets, format)` and `downloadTabularFile(sheets, format, filename)`
 consume sheets and rows in their supplied order. Workbooks can contain multiple
-sheets. Supply a single sheet for each CSV. Workbook names are cleaned and
+sheets. Supply a single sheet for each CSV, or pass `'zip'` to
+`downloadTabularFile` (`writeCsvArchive`) for one CSV file per sheet. Workbook names are cleaned and
 shortened to the 31-character Excel limit. Case-insensitive collisions receive
 numbered suffixes. Use `buildDownloadFilename` with the same translator for
 the download.

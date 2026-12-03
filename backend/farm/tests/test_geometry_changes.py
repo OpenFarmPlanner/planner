@@ -810,8 +810,18 @@ class CorrectionAndUndoTest(GeometryChangeTestCase):
         self.assertEqual(response.data['code'], 'geometry_undo_blocked')
         self.assertEqual(Version.objects.filter(bed=self.bed).count(), 2)
 
-    def test_project_restore_keeps_a_later_scheduled_version(self):
+    def test_project_restore_removes_a_later_scheduled_version(self):
         record_project_checkpoint(self.project, capture_project_state(self.project))
+        checkpoint = EntityRevision.objects.filter(project=self.project).latest('created_at')
+        self.confirm(self.preview(width_m=1.5))
+        restore_project_version(self.project, checkpoint, user_name='tester')
+        self.assertEqual(self.bed_at(date(NEXT_YEAR, 6, 1)).area_sqm, Decimal('10.00'))
+        self.assertEqual(Version.objects.filter(bed=self.bed).count(), 1)
+
+    def test_legacy_project_restore_keeps_a_later_scheduled_version(self):
+        state = capture_project_state(self.project)
+        state.pop('growing_area_geometry_version')
+        record_project_checkpoint(self.project, state)
         checkpoint = EntityRevision.objects.filter(project=self.project).latest('created_at')
         self.confirm(self.preview(width_m=1.5))
         restore_project_version(self.project, checkpoint, user_name='tester')

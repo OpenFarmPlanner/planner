@@ -709,7 +709,20 @@
       "supplierNames": "Proveedores de semillas asociados",
       "expectedYieldKgPerSqm": "Rendimiento previsto (kg/m²)",
       "safetyPercentDirect": "Siembra directa: Recargo de seguridad de semillas (%)",
-      "safetyPercentPreCultivation": "Trasplante: Recargo de seguridad de semillas (%)"
+      "safetyPercentPreCultivation": "Trasplante: Recargo de seguridad de semillas (%)",
+      "cropKey": "Clave del cultivo",
+      "offerKey": "Clave de la oferta",
+      "supplierHomepage": "Sitio web del proveedor",
+      "offerSupplierUrl": "Enlace del proveedor de la oferta",
+      "legacyPrice": "Precio sin tamaño de envase",
+      "infoKey": "Propiedad",
+      "infoValue": "Valor"
+    },
+    "formatCsvZip": "CSV (.zip)",
+    "tables": {
+      "supplierOffers": "Ofertas de proveedores",
+      "packageSizes": "Tamaños de envase",
+      "info": "Info del archivo"
     }
   },
   "buttons": {
@@ -740,7 +753,7 @@
     "title": "Importar cultivos",
     "selectFileTitle": "Importar cultivos",
     "selectFileButton": "Elegir archivo",
-    "supportedFormats": "Formatos admitidos: OpenDocument (.ods), Excel (.xlsx), CSV, JSON",
+    "supportedFormats": "Formatos admitidos: OpenDocument (.ods), Excel (.xlsx), CSV (.csv o .zip), JSON",
     "formatHintTable": "ODS, Excel, CSV: edición sencilla en hojas de cálculo como LibreOffice o Excel.",
     "formatHintJson": "JSON: formato de intercambio y copia de seguridad sin pérdidas.",
     "foundCount_one": "{{count}} entrada encontrada",
@@ -782,7 +795,7 @@
     "errors": {
       "notArray": "El archivo debe contener un array JSON.",
       "noValidEntries": "No se han encontrado entradas válidas.",
-      "unsupportedFormat": "Este formato de archivo no se admite. Usa JSON, CSV, XLSX u ODS.",
+      "unsupportedFormat": "Este formato de archivo no se admite. Usa JSON, CSV, ZIP, XLSX u ODS.",
       "noSpreadsheetTable": "No se ha encontrado ninguna tabla en el archivo.",
       "parse": "No se ha podido leer el archivo.",
       "server": "La importación ha fallado.",
@@ -803,7 +816,15 @@
       "refresh": "No se pudo actualizar la lista de cultivos. Recarga la página para ver la lista actual.",
       "unconfirmed": "No se ha confirmado el resultado de la importación. Recarga la página y revisa los cultivos antes de volver a importar.",
       "incomplete": "La importación no está confirmada por completo. Revisa los detalles de cada fila antes de volver a importar.",
-      "projectChanged": "El proyecto activo ha cambiado y la importación se ha detenido. Las filas ya confirmadas pertenecen al proyecto original. Vuelve a ese proyecto y revisa sus cultivos antes de volver a importar."
+      "projectChanged": "El proyecto activo ha cambiado y la importación se ha detenido. Las filas ya confirmadas pertenecen al proyecto original. Vuelve a ese proyecto y revisa sus cultivos antes de volver a importar.",
+      "unsupportedVersion": "Este archivo procede de una versión más reciente de OpenFarmPlanner y no se puede importar aquí.",
+      "archiveInvalid": "No se ha podido leer el archivo ZIP.",
+      "archiveTooLarge": "El archivo ZIP es demasiado grande o contiene demasiados archivos.",
+      "archiveEntry": "El archivo ZIP contiene el archivo inesperado «{{name}}». Importa solo archivos ZIP exportados desde OpenFarmPlanner.",
+      "archiveNotExport": "El archivo ZIP no es una exportación de cultivos de OpenFarmPlanner.",
+      "supplierOffersInvalid": "Las ofertas de proveedores de este cultivo contienen valores no válidos.",
+      "supplierOfferCurrencyConflict": "La moneda de una oferta no coincide con los precios de envase existentes. Ajusta la moneda en el archivo o en el proyecto.",
+      "selectedSupplierWithoutOffer": "El proveedor seleccionado para la necesidad de semillas no tiene ninguna oferta para este cultivo."
     },
     "template": {
       "speciesName": "Tomate",
@@ -831,7 +852,8 @@
         "varieties": "Cultivo y variedad",
         "quantities": "Cantidades y rendimientos",
         "timing": "Periodos",
-        "notes": "Listas con notas"
+        "notes": "Listas con notas",
+        "suppliers": "Ofertas de proveedores"
       },
       "basics": {
         "required": "Solo la columna «{{name}}» es obligatoria. Las demás columnas pueden quedar vacías o faltar. El orden de las columnas no importa.",
@@ -874,7 +896,13 @@
         "other": "Otras propiedades"
       },
       "templateSamples": "Sustituye o elimina las filas de ejemplo antes de importar tus datos.",
-      "templateError": "No se ha podido cargar la plantilla."
+      "templateError": "No se ha podido cargar la plantilla.",
+      "suppliers": {
+        "tables": "Además de los cultivos, los archivos exportados contienen las tablas «{{offers}}» y «{{packages}}», con una fila por oferta o por tamaño de envase.",
+        "keys": "Las filas están vinculadas mediante claves como C1 y O1. No las cambies; una clave que falta o es desconocida detiene la importación.",
+        "selection": "«{{column}}» en los cultivos define el proveedor para la necesidad de semillas. Una celda vacía elimina la selección.",
+        "merge": "Las ofertas existentes se completan, no se sustituyen: las celdas vacías no cambian nada y se conservan las ofertas que solo existen en el proyecto."
+      }
     },
     "timingWindowIssue": "Fila {{row}}, {{column}}: {{message}} El valor no se importa.",
     "timingWindowIssueWithValue": "Fila {{row}}, {{column}}, «{{value}}»: {{message}} El valor no se importa.",
@@ -891,7 +919,28 @@
     "confirmedRows": "Filas guardadas correctamente: {{rows}}",
     "incompleteEntries": "Entradas con importación incompleta",
     "rowLabel": "Fila {{row}}",
-    "companionFailure": "Cultivo guardado; no se añadieron los vecinos: {{message}}"
+    "companionFailure": "Cultivo guardado; no se añadieron los vecinos: {{message}}",
+    "exchange": {
+      "blocked": "El archivo no se ha importado porque las ofertas de proveedores o los tamaños de envase contienen errores. Corrígelos y vuelve a seleccionar el archivo.",
+      "missingKey": "{{table}}, fila {{row}}: falta la clave.",
+      "duplicateKey": "{{table}}, fila {{row}}: la clave {{key}} aparece más de una vez.",
+      "unknownKey": "{{table}}, fila {{row}}: la clave {{key}} no remite a ninguna fila.",
+      "invalidValue": "{{table}}, fila {{row}}: «{{value}}» no es válido en «{{field}}».",
+      "duplicateSupplier": "{{table}}, fila {{row}}: este cultivo ya tiene una oferta de {{value}}.",
+      "missingColumn": "{{table}}: falta la columna «{{field}}».",
+      "missingTable": "Falta la tabla «{{table}}»."
+    },
+    "offers": {
+      "summary": "Ofertas de proveedores: {{offers}} · Tamaños de envase: {{packages}}",
+      "selection": "Seleccionado para la necesidad de semillas: {{supplier}}",
+      "noSelection": "ningún proveedor",
+      "selectionChanged": "Seleccionado para la necesidad de semillas: {{current}} → {{new}}",
+      "added": "Nueva oferta de {{supplier}} · Tamaños de envase: {{packages}}",
+      "valueChanged": "Oferta de {{supplier}}, {{field}}: {{current}} → {{new}}",
+      "packageAdded": "Oferta de {{supplier}}: nuevo tamaño de envase {{package}} a {{price}}",
+      "packageRepriced": "Oferta de {{supplier}}, tamaño de envase {{package}}: {{current}} → {{new}}",
+      "exemptionRecheck": "El archivo contiene notas sobre la excepción para las semillas. Tras la importación, comprueba si son válidas para tu explotación, el uso previsto y el período."
+    }
   },
   "library": {
     "openButton": "Importar desde la biblioteca",
@@ -1977,7 +2026,7 @@
       "loading": "Comprobando los cambios…",
       "unavailable": "La vista previa no está disponible. Actualízala para volver a comprobar el proyecto.",
       "conflict": "Esta versión no se puede restaurar de forma segura. Elige otra versión o actualiza la vista previa.",
-      "geometry_conflict": "Esta versión cambiaría medidas protegidas de las áreas de cultivo. Elige otra versión.",
+      "geometry_conflict": "Las medidas o la disponibilidad de las áreas de cultivo no se pueden restaurar de forma segura para esta versión. Elige una versión posterior.",
       "stale": "El proyecto o la versión seleccionada ha cambiado. Actualiza la vista previa y revisa los cambios antes de restaurar.",
       "too_large": "Este proyecto supera el tamaño máximo para la vista previa. Contacta con el equipo de soporte.",
       "throttled": "Hay demasiadas solicitudes de vista previa. Espera un momento y actualízala.",
@@ -1992,6 +2041,10 @@
         "locations": "Ubicaciones",
         "fields": "Parcelas",
         "beds": "Bancales",
+        "area_measurements": "Medidas por temporada de las áreas de cultivo",
+        "harvests": "Cosechas",
+        "crop_losses": "Pérdidas del cultivo",
+        "tasks": "Tareas",
         "other": "Otros registros del proyecto"
       },
       "actions": {

@@ -5,11 +5,16 @@ import type { CompanionItemsByKind } from './companions';
 import { formatIsoDate } from '../utils/isoDate';
 import { buildDownloadFilename, downloadFilenameWord } from '../utils/downloadFilename';
 import { INHERIT_DISPLAY_COLOR } from './displayColor';
+import { selectedSupplierName } from './supplierDataRows';
+import { portableSelectedSupplier, toPortableOffers, type PortableOffer } from './supplierOffers';
 
 type FilenameT = (key: string) => string;
 
+/** Version 2 adds complete supplier offers and the explicit selection (#2000). */
+export const CROP_EXPORT_SCHEMA_VERSION = 2;
+
 interface ExportEnvelopeBase {
-  schemaVersion: 1;
+  schemaVersion: typeof CROP_EXPORT_SCHEMA_VERSION;
   exportedAt: string;
 }
 
@@ -85,14 +90,20 @@ export interface PortableCrop {
   bad_companions?: CompanionImportItem[];
 }
 
+/** A crop of a version 2 file: every offer and the selection, an explicit null for none. */
+export interface PortableCropWithOffers extends Omit<PortableCrop, 'supplier_names'> {
+  selected_supplier_name: string | null;
+  supplier_offers: PortableOffer[];
+}
+
 export interface SingleCropExport extends ExportEnvelopeBase {
   type: 'crop';
-  crop: PortableCrop;
+  crop: PortableCropWithOffers;
 }
 
 export interface AllCropsExport extends ExportEnvelopeBase {
   type: 'crops';
-  crops: PortableCrop[];
+  crops: PortableCropWithOffers[];
 }
 
 /** ASCII slug of a user-provided name part; `fallback` stands in for an empty one. */
@@ -128,7 +139,7 @@ export const toPortableCrop = (crop: Crop, companions?: CompanionItemsByKind): P
   const portableCrop: PortableCrop = {
     name: crop.name,
     variety: crop.variety ?? '',
-    supplierName: crop.supplier?.name ?? crop.seed_supplier ?? '',
+    supplierName: selectedSupplierName(crop),
     supplier_names: supplierNames.length ? supplierNames : undefined,
     seed_supplier: crop.seed_supplier || undefined,
     notes: crop.notes,
@@ -199,15 +210,28 @@ export const toPortableCrop = (crop: Crop, companions?: CompanionItemsByKind): P
   return Object.fromEntries(Object.entries(portableCrop).filter(([, value]) => value !== undefined)) as PortableCrop;
 };
 
+/** The offers carry the supplier names, so the names-only association list is left out. */
+export const toPortableCropWithOffers = (
+  crop: Crop, companions?: CompanionItemsByKind,
+): PortableCropWithOffers => {
+  const portable: Partial<PortableCrop> = toPortableCrop(crop, companions);
+  delete portable.supplier_names;
+  return {
+    ...portable as Omit<PortableCrop, 'supplier_names'>,
+    selected_supplier_name: portableSelectedSupplier(crop),
+    supplier_offers: toPortableOffers(crop),
+  };
+};
+
 export const buildSingleCropExport = (
   crop: Crop,
   date = new Date(),
   companionsByCrop?: ReadonlyMap<number, CompanionItemsByKind>,
 ): SingleCropExport => ({
-  schemaVersion: 1,
+  schemaVersion: CROP_EXPORT_SCHEMA_VERSION,
   exportedAt: formatIsoDate(date),
   type: 'crop',
-  crop: toPortableCrop(crop, crop.id === undefined ? undefined : companionsByCrop?.get(crop.id)),
+  crop: toPortableCropWithOffers(crop, crop.id === undefined ? undefined : companionsByCrop?.get(crop.id)),
 });
 
 export const buildAllCropsExport = (
@@ -215,10 +239,12 @@ export const buildAllCropsExport = (
   date = new Date(),
   companionsByCrop?: ReadonlyMap<number, CompanionItemsByKind>,
 ): AllCropsExport => ({
-  schemaVersion: 1,
+  schemaVersion: CROP_EXPORT_SCHEMA_VERSION,
   exportedAt: formatIsoDate(date),
   type: 'crops',
-  crops: crops.map((crop) => toPortableCrop(crop, crop.id === undefined ? undefined : companionsByCrop?.get(crop.id))),
+  crops: crops.map((crop) => toPortableCropWithOffers(
+    crop, crop.id === undefined ? undefined : companionsByCrop?.get(crop.id),
+  )),
 });
 
 export const downloadJsonFile = (data: object, filename: string): void => {

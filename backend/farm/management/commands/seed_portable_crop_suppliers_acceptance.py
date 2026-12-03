@@ -1,4 +1,4 @@
-"""Prepare private fixtures for portable crop supplier associations."""
+"""Prepare private fixtures for portable crop supplier offers (#1986, #2000)."""
 
 from django.contrib.auth import get_user_model
 from django.core.management.base import CommandError, CommandParser
@@ -27,8 +27,9 @@ class Command(LocalFixtureCommand):
         self.stdout.write(f'Target: {engine}, host={host or "local file"}, database={database}.')
         if not options['apply']:
             self.stdout.write(
-                'Preview only: one source project with two seed suppliers and two varieties, '
-                'and one empty target project. Existing projects and offers are kept.'
+                'Preview only: one source project with two seed suppliers, complete offers '
+                'in EUR and CHF on two varieties, and one empty target project. '
+                'Existing projects and offers are kept.'
             )
             return
 
@@ -60,14 +61,28 @@ class Command(LocalFixtureCommand):
         other = Supplier.objects.create(project=project, name='Sementes, Coração')
         name = 'Synthetic carrot'
         Crop.objects.create(project=project, name=name)
-        early = Crop.objects.create(project=project, name=name, variety='Early', supplier=preferred)
+        early = Crop.objects.create(
+            project=project, name=name, variety='Early', supplier=preferred,
+            selected_seed_demand_supplier=preferred,
+        )
         late = Crop.objects.create(project=project, name=name, variety='Late')
         CropSupplierData.objects.create(
             project=project, crop=early, supplier=preferred, seed_status='organic',
-            supplier_product_url='https://nord.example.invalid/karotte',
+            seed_exemption_status='not_required', germination_rate=92,
+            supplier_product_name='Karotte Early, 100 Korn',
+            supplier_product_url='https://nord.example.invalid/karotte?size=100',
+            notes='Quelle: Katalog 2026; "Bio", Nachbau möglich',
             package_currency='EUR', packaging_sizes=[
                 {'size_value': 100, 'size_unit': 'seeds', 'price': '4.0000'},
+                {'size_value': 10, 'size_unit': 'g', 'price': '0.0000'},
+                {'size_value': 50, 'size_unit': 'g', 'price': None},
             ],
         )
-        for crop in (early, late):
-            CropSupplierData.objects.create(project=project, crop=crop, supplier=other)
+        CropSupplierData.objects.create(
+            project=project, crop=early, supplier=other, seed_status='conventional',
+            seed_exemption_status='approved', package_currency='CHF', packaging_sizes=[
+                {'size_value': 0.5, 'size_unit': 'g', 'price': '3.5000'},
+                {'size_value': 1000, 'size_unit': 'seeds', 'price': '12.9000'},
+            ],
+        )
+        CropSupplierData.objects.create(project=project, crop=late, supplier=other)

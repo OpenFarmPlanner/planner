@@ -12,8 +12,14 @@ import {
   CROP_COLUMNS,
   type SpreadsheetColumnDef,
 } from './spreadsheetColumns';
-import { parseSpreadsheetRows } from './spreadsheetFile';
-import type { SpreadsheetFormat } from './spreadsheetTypes';
+import { parseSpreadsheetTables, type SpreadsheetTable } from './spreadsheetFile';
+import type { SpreadsheetRows } from './spreadsheetTypes';
+import { SafeUnzipError } from '../utils/safeUnzip';
+import { CROP_REF_KEY, headerStableKey } from './cropExchangeColumns';
+import { attachExchangeOffers, classifyExchangeTables, formatExchangeIssue } from './cropExchangeImport';
+
+/** The portable file's explicit seed-demand selection, read by the backend import. */
+const SELECTED_SUPPLIER_KEY = 'selected_supplier_name';
 
 export type SpreadsheetParseResult = {
   entries: Record<string, unknown>[];
@@ -21,6 +27,8 @@ export type SpreadsheetParseResult = {
   rowNumbers: number[];
   skippedRows: number;
   warnings: string[];
+  /** Broken links between the tables of a portable export; nothing is imported. */
+  blockingErrors?: string[];
 };
 
 const HARVEST_DURATION_KEY = 'harvest_duration_days';
@@ -79,38 +87,36 @@ const parseRawValue = (
   return s;
 };
 
-export const parseSpreadsheetFile = async (file: File): Promise<SpreadsheetParseResult> => {
-  const buffer = await readFileAsArrayBuffer(file);
-  const extension = file.name.split('.').pop()?.toLowerCase() as SpreadsheetFormat | undefined;
-  if (extension !== 'xlsx' && extension !== 'ods' && extension !== 'csv') {
-    return { entries: [], rowNumbers: [], skippedRows: 0, warnings: [i18n.t('crops:import.errors.unsupportedFormat')] };
-  }
-  const rows = parseSpreadsheetRows(buffer, extension);
-  if (rows.length < 1) {
-    return { entries: [], rowNumbers: [], skippedRows: 0, warnings: [i18n.t('crops:import.errors.noSpreadsheetTable')] };
-  }
+type CropT = (key: string, options?: Record<string, unknown>) => string;
 
+interface CultureParseResult extends SpreadsheetParseResult {
+  /** The export-local key of each entry, in a portable export (#2000). */
+  refs: (string | null)[];
+}
+
+/**
+ * The culture rows of a flat sheet or of the cultures table. In a portable
+ * export (`portable`), the Supplier column states the seed-demand selection
+ * explicitly: a blank cell means none.
+ */
+const parseCultureRows = (
+  rows: SpreadsheetRows, translators: CropT[], portable: boolean,
+): CultureParseResult => {
   const headerRow = rows[0] as (string | null)[];
-  // Headers and values may come in any UI language, and only the active
-  // language is loaded up front (i18n/config.ts).
-  await loadLanguages();
-  // The current language goes last so its labels win any cross-language clash.
-  const currentLanguage = i18n.resolvedLanguage ?? i18n.language;
-  const translators = [
-    ...SUPPORTED_LANGUAGES.map(({ code }) => code).filter((code) => code !== currentLanguage),
-    currentLanguage,
-  ].map((code) => i18n.getFixedT(code, 'crops'));
   const headerToKey = buildHeaderToKeyMap(...translators);
   const enumImportMaps = buildEnumImportMaps(...translators);
-  const columnMap: (string | null)[] = headerRow.map((h) => {
-    if (!h) return null;
+  const refLabels = new Set(translators.map(t => normalizeHeaderForLookup(t('export.columns.cropKey'))));
+  const refColumn = portable ? headerRow.findIndex((h) => headerStableKey(h) === CROP_REF_KEY
+    || (typeof h === 'string' && refLabels.has(normalizeHeaderForLookup(h)))) : -1;
+  const columnMap: (string | null)[] = headerRow.map((h, index) => {
+    if (!h || index === refColumn) return null;
     return headerToKey.get(normalizeHeaderForLookup(String(h))) ?? null;
   });
 
   const keyToColDef = new Map(CROP_COLUMNS.map((col) => [col.key, col]));
 
   const warnings: string[] = [];
-  const unrecognized = headerRow.filter((h, i) => h && !columnMap[i]);
+  const unrecognized = headerRow.filter((h, i) => h && !columnMap[i] && i !== refColumn);
   if (unrecognized.length > 0) {
     warnings.push(i18n.t('crops:import.unrecognizedColumns', { columns: unrecognized.filter(Boolean).join(', ') }));
   }
@@ -120,6 +126,7 @@ export const parseSpreadsheetFile = async (file: File): Promise<SpreadsheetParse
   let skippedRows = 0;
   const entries: Record<string, unknown>[] = [];
   const rowNumbers: number[] = [];
+  const refs: (string | null)[] = [];
 
   for (const [dataIndex, rawRow] of dataRows.entries()) {
     const row = rawRow as (unknown | null)[];
@@ -155,9 +162,68 @@ export const parseSpreadsheetFile = async (file: File): Promise<SpreadsheetParse
       continue;
     }
 
+    if (portable) {
+      entry[SELECTED_SUPPLIER_KEY] = typeof entry.supplier_name === 'string' ? entry.supplier_name : null;
+      delete entry.supplier_name;
+    }
     entries.push(normalizeImportCropEntry(entry));
     rowNumbers.push(dataIndex + 2);
+    const ref = refColumn === -1 ? '' : String(row[refColumn] ?? '').trim();
+    refs.push(ref || null);
   }
 
-  return { entries, rowNumbers, skippedRows, warnings: [...warnings, ...numberCellWarnings] };
+  return { entries, rowNumbers, skippedRows, warnings: [...warnings, ...numberCellWarnings], refs };
+};
+
+const SPREADSHEET_EXTENSIONS = ['xlsx', 'ods', 'csv', 'zip'] as const;
+type SpreadsheetExtension = typeof SPREADSHEET_EXTENSIONS[number];
+
+const archiveError = (error: unknown): string => {
+  if (!(error instanceof SafeUnzipError)) return i18n.t('crops:import.errors.parse');
+  if (error.code === 'too_large') return i18n.t('crops:import.errors.archiveTooLarge');
+  if (error.code === 'invalid') return i18n.t('crops:import.errors.archiveInvalid');
+  return i18n.t('crops:import.errors.archiveEntry', { name: error.entry ?? '' });
+};
+
+const emptyResult = (warning: string): SpreadsheetParseResult => (
+  { entries: [], rowNumbers: [], skippedRows: 0, warnings: [warning] }
+);
+
+export const parseSpreadsheetFile = async (file: File): Promise<SpreadsheetParseResult> => {
+  const buffer = await readFileAsArrayBuffer(file);
+  const extension = file.name.split('.').pop()?.toLowerCase() as SpreadsheetExtension | undefined;
+  if (!extension || !SPREADSHEET_EXTENSIONS.includes(extension)) {
+    return emptyResult(i18n.t('crops:import.errors.unsupportedFormat'));
+  }
+  let tables: SpreadsheetTable[];
+  try {
+    tables = parseSpreadsheetTables(buffer, extension);
+  } catch (error) {
+    return emptyResult(archiveError(error));
+  }
+
+  // Headers and values may come in any UI language, and only the active
+  // language is loaded up front (i18n/config.ts).
+  await loadLanguages();
+  // The current language goes last so its labels win any cross-language clash.
+  const currentLanguage = i18n.resolvedLanguage ?? i18n.language;
+  const translators = [
+    ...SUPPORTED_LANGUAGES.map(({ code }) => code).filter((code) => code !== currentLanguage),
+    currentLanguage,
+  ].map((code) => i18n.getFixedT(code, 'crops'));
+
+  const exchange = classifyExchangeTables(tables, translators);
+  if (!exchange && extension === 'zip' && tables.length !== 1) {
+    return emptyResult(i18n.t('crops:import.errors.archiveNotExport'));
+  }
+  const rows = exchange ? exchange.cultures.rows : tables[0]?.rows ?? [];
+  if (rows.length < 1) {
+    return emptyResult(i18n.t('crops:import.errors.noSpreadsheetTable'));
+  }
+  const { refs, ...result } = parseCultureRows(rows, translators, Boolean(exchange));
+  if (!exchange) return result;
+  const issues = attachExchangeOffers(exchange, result.entries, refs, result.rowNumbers, translators);
+  if (!issues.length) return result;
+  const t = i18n.getFixedT(currentLanguage, 'crops');
+  return { ...result, entries: [], rowNumbers: [], blockingErrors: issues.map(issue => formatExchangeIssue(issue, t)) };
 };

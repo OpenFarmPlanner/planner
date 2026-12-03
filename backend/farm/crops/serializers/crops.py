@@ -287,14 +287,20 @@ class CropSerializer(serializers.ModelSerializer):
         write_only=True,
         required=False,
         allow_null=True,
-        help_text='Supplier ID (alternative to supplier_name)'
+        help_text=(
+            'Deprecated: retired legacy supplier reference, accepted for old clients. '
+            'It does not change selected_seed_demand_supplier.'
+        ),
     )
     supplier_name = serializers.CharField(
         write_only=True,
         required=False,
         allow_blank=True,
         allow_null=True,
-        help_text='Supplier name for get-or-create (alternative to supplier_id)'
+        help_text=(
+            'Deprecated: legacy supplier name for get-or-create, accepted for old '
+            'clients. It does not change selected_seed_demand_supplier.'
+        ),
     )
 
     origin_type = serializers.CharField(required=False, allow_blank=True)
