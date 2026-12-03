@@ -9,11 +9,13 @@ import sys
 import re
 from pathlib import Path
 
-from scripts.ci.release_pr import REPO, VERSION, api, blob, git, require_checks, versions
+from scripts.ci.release_pr import REPO, VERSION, api, blob, git, require_checks, run, versions
 
 PLAN = Path('scripts/ci/hotfix_release_plan.json')
 RELEASE_WORKFLOW = '.github/workflows/release-e2e.yml'
 CODE_REVIEW_WORKFLOW = '.github/workflows/claude-pr.yml'
+CLAUDE_BOT_ID = 209825114
+CLAUDE_APP_ID = 1236702
 CHECKS = ('quality', 'security-review-completion', 'backend-tests',
           'backend-compatibility-tests (3.12)', 'backend-compatibility-tests (3.14)',
           'frontend-tests (1)', 'frontend-tests (2)', 'frontend-tests (3)',
@@ -114,6 +116,27 @@ def require_hotfix_checks(pr: dict, rules: list[dict], supplemental: tuple[str, 
                    passing_conclusions=frozenset({'success'}))
 
 
+def clean_claude_review(number: int, step: dict, head: str) -> bool:
+    comments = api(f'issues/{number}/comments?since={step["started_at"]}&per_page=100')
+    reports = [comment for comment in comments if
+               (comment.get('user') or {}).get('id') == CLAUDE_BOT_ID
+               and (comment.get('performed_via_github_app') or {}).get('id') == CLAUDE_APP_ID
+               and step['started_at'] <= comment['created_at'] <= step['completed_at']]
+    if len(comments) >= 100 or len(reports) != 1:
+        return False
+    report = reports[0]
+    message = re.fullmatch(r'Claude code review found no issues(?: \(reviewed head ([0-9a-f]{7,40})\))?\.',
+                           report['body'].strip())
+    if message is None or (message[1] and not head.startswith(message[1])):
+        return False
+    result = json.loads(run(
+        'gh', 'api', 'graphql', '-f', 'query=query($id: ID!) { node(id: $id) { '
+        '... on IssueComment { body lastEditedAt editor { __typename } } } }',
+        '-f', f'id={report["node_id"]}',
+    ))['data']['node']
+    return result == {'body': report['body'], 'lastEditedAt': None, 'editor': None}
+
+
 def require_code_review(pr: dict) -> None:
     number, head, base = pr['number'], pr['head']['sha'], pr['base']['sha']
     reviews = api(f'pulls/{number}/reviews?per_page=100')
@@ -130,18 +153,19 @@ def require_code_review(pr: dict) -> None:
     if blob(head, CODE_REVIEW_WORKFLOW) != blob('HEAD', CODE_REVIEW_WORKFLOW):
         raise ValueError('The backport needs the trusted code review workflow or independent owner approval.')
     runs = api(f'actions/workflows/claude-pr.yml/runs?event=pull_request&head_sha={head}&per_page=100')
-    for run in runs['workflow_runs']:
-        if (run['head_sha'] != head or run['path'] != CODE_REVIEW_WORKFLOW
+    for review_run in runs['workflow_runs']:
+        if (review_run['head_sha'] != head or review_run['path'] != CODE_REVIEW_WORKFLOW
                 or not any(pull['number'] == number and pull['head']['sha'] == head
-                           and pull['base']['sha'] == base for pull in run['pull_requests'])):
+                           and pull['base']['sha'] == base for pull in review_run['pull_requests'])):
             continue
-        jobs = api(f'actions/runs/{run["id"]}/attempts/{run["run_attempt"]}/jobs?per_page=100')
+        jobs = api(f'actions/runs/{review_run["id"]}/attempts/{review_run["run_attempt"]}/jobs?per_page=100')
         if any(job['name'] == 'Claude code review' and job['head_sha'] == head
                and job['conclusion'] == 'success'
                and any(step['name'] == 'Run Claude code review' and step['conclusion'] == 'success'
+                       and clean_claude_review(number, step, head)
                        for step in job['steps']) for job in jobs['jobs']):
             return
-    raise ValueError('The exact hotfix head needs a completed independent code review.')
+    raise ValueError('The exact hotfix head needs a clean, completed independent code review.')
 
 
 def validate(plan: dict, *, required_checks: list[dict] | None = None) -> tuple[str, str]:

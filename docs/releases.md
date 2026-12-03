@@ -159,8 +159,10 @@ E2E workflow for its exact head. Release E2E and the configured live staging
 check remain production gates.
 
 For code-review evidence, use a completed Claude code-review job for the exact
-backport PR, base and head. Add `claude-review` if triage would otherwise skip
-the job. An independent repository owner's GitHub approval on the exact head
+backport PR, base and head with the bot's unedited `Claude code review found
+no issues.` summary posted during the review. Add `claude-review` if triage
+would otherwise skip the job. Address findings before requesting a fresh
+review. An independent repository owner's GitHub approval on the exact head
 also qualifies. Security-review completion remains a separate check.
 
 A separately reviewed PR to main adds `scripts/ci/hotfix_release_plan.json`

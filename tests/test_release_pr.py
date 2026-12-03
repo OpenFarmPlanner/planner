@@ -403,26 +403,46 @@ class HotfixPublicationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'PR head and production base'):
                 self.hotfix.validate(self.plan)
 
-    def test_code_review_requires_successful_claude_job_for_exact_pr_base_and_head(self):
+    def test_code_review_requires_exact_successful_claude_job_and_clean_summary(self):
         pull = {'number': 99, 'head': {'sha': self.head}, 'base': {'sha': self.base}}
         run = {'id': 123, 'run_attempt': 2, 'head_sha': self.head, 'pull_requests': [pull],
                'path': self.hotfix.CODE_REVIEW_WORKFLOW}
-        job = {'name': 'Claude code review', 'head_sha': self.head, 'conclusion': 'success',
-               'steps': [{'name': 'Run Claude code review', 'conclusion': 'success'}]}
+        step = {'name': 'Run Claude code review', 'conclusion': 'success',
+                'started_at': '2026-12-03T06:00:00Z', 'completed_at': '2026-12-03T06:02:00Z'}
+        job = {'name': 'Claude code review', 'head_sha': self.head, 'conclusion': 'success', 'steps': [step]}
+        clean_body = 'Claude code review found no issues.'
+        report = {'body': clean_body, 'node_id': 'comment-id', 'created_at': '2026-12-03T06:01:00Z',
+                  'user': {'id': self.hotfix.CLAUDE_BOT_ID},
+                  'performed_via_github_app': {'id': self.hotfix.CLAUDE_APP_ID}}
+        comment = {'body': clean_body, 'lastEditedAt': None, 'editor': None}
         endpoints = {'pulls/99/reviews?per_page=100': [],
                      f'actions/workflows/claude-pr.yml/runs?event=pull_request&head_sha={self.head}&per_page=100':
                          {'workflow_runs': [run]},
-                     'actions/runs/123/attempts/2/jobs?per_page=100': {'jobs': [job]}}
+                     'actions/runs/123/attempts/2/jobs?per_page=100': {'jobs': [job]},
+                     f'issues/99/comments?since={step["started_at"]}&per_page=100': [report]}
         with (
             patch.object(self.hotfix, 'blob', return_value=b'trusted workflow'),
             patch.object(self.hotfix, 'api', side_effect=endpoints.__getitem__),
+            patch.object(self.hotfix, 'run', side_effect=lambda *args: json.dumps({'data': {'node': comment}})),
         ):
             self.hotfix.require_code_review(self.pr)
             pull['base']['sha'] = 'f' * 40
             with self.assertRaisesRegex(ValueError, 'completed independent code review'):
                 self.hotfix.require_code_review(self.pr)
             pull['base']['sha'] = self.base
-            job['steps'][0]['conclusion'] = 'skipped'
+            step['conclusion'] = 'skipped'
+            with self.assertRaisesRegex(ValueError, 'completed independent code review'):
+                self.hotfix.require_code_review(self.pr)
+            step['conclusion'] = 'success'
+            report['body'] = 'One workflow finding could not be fixed.'
+            with self.assertRaisesRegex(ValueError, 'completed independent code review'):
+                self.hotfix.require_code_review(self.pr)
+            report['body'] = clean_body
+            comment['lastEditedAt'] = '2026-12-03T06:01:10Z'
+            with self.assertRaisesRegex(ValueError, 'completed independent code review'):
+                self.hotfix.require_code_review(self.pr)
+            comment['lastEditedAt'] = None
+            report['performed_via_github_app']['id'] = 1
             with self.assertRaisesRegex(ValueError, 'completed independent code review'):
                 self.hotfix.require_code_review(self.pr)
 
