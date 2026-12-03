@@ -1,6 +1,10 @@
 import { strToU8, zipSync, type Zippable } from 'fflate';
 import { TABULAR_MIME, TabularSizeError, type TabularFormat } from './tabularFormats';
-import { xmlText, tabularSheetNames, type TabularCell, type TabularSheet } from './tabularSheet';
+import {
+  xmlText, tabularSheetNames, type TabularCell, type TabularLayout, type TabularSheet, type TabularSheetCell,
+  type TabularValidation,
+} from './tabularSheet';
+import { columnLetter, isTabularFormula, renderFormula, type TabularFormula } from './workbookFormula';
 
 const XML = '<?xml version="1.0" encoding="UTF-8"?>';
 const OOXML = 'http://schemas.openxmlformats.org';
@@ -9,18 +13,12 @@ const OFFICE_REL = `${OOXML}/officeDocument/2006/relationships`;
 const PACKAGE_REL = `${OOXML}/package/2006/relationships`;
 const ODF = 'urn:oasis:names:tc:opendocument:xmlns';
 const MAX_SERIALIZED_CHARS = 32 * 1024 * 1024;
+/** Empty rows below an ODS table that still carry its dropdowns, for added records. */
+const ODS_VALIDATED_EXTRA_ROWS = 1000;
 
 function xml(value: string): string {
   return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;').replace(/'/g, '&apos;');
-}
-
-function columnName(index: number): string {
-  let name = '';
-  for (let n = index + 1; n > 0; n = Math.floor((n - 1) / 26)) {
-    name = String.fromCharCode(65 + (n - 1) % 26) + name;
-  }
-  return name;
 }
 
 function displayText(value: TabularCell): string {
@@ -44,6 +42,8 @@ export function restoreCsvFormulaText(text: string): string {
   return text.startsWith("'") && needsCsvFormulaGuard(text.slice(1)) ? text.slice(1) : text;
 }
 
+const plainValue = (value: TabularSheetCell): TabularCell => (isTabularFormula(value) ? value.value : value);
+
 function csvCell(value: TabularCell, text: string): string {
   // CSV has no string type. Quote syntax alone does not force literal text.
   if (typeof value === 'string' && needsCsvFormulaGuard(text)) {
@@ -52,91 +52,234 @@ function csvCell(value: TabularCell, text: string): string {
   return /[",\r\n;]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
-function xlsxCell(value: TabularCell, text: string, row: number, col: number): string {
-  if (value === null) return '';
-  const ref = `r="${columnName(col)}${row}"`;
-  if (typeof value === 'number') return `<c ${ref}><v>${text}</v></c>`;
-  if (value instanceof Date) return `<c ${ref} s="1" t="d"><v>${text}</v></c>`;
-  if (typeof value === 'boolean') return `<c ${ref} t="b"><v>${value ? 1 : 0}</v></c>`;
-  return `<c ${ref} t="inlineStr"><is><t xml:space="preserve">${xml(xmlText(text)).replace(/\r/g, '&#13;')}</t></is></c>`;
+/** XLSX `cellXfs` indexes and ODS cell style names of the written styles. */
+const XLSX_STYLE = { date: 1, header: 2, link: 3 } as const;
+const ODS_STYLE = { header: 'ceh', link: 'cel' } as const;
+
+interface CellContext { row: number; col: number; header: boolean; validation?: string }
+
+function xlsxFormulaCell(value: TabularFormula, text: string, ref: string, row: number): string {
+  const style = value.link ? ` s="${XLSX_STYLE.link}"` : '';
+  const formula = `<f>${xml(renderFormula(value.formula, row, 'xlsx'))}</f>`;
+  if (typeof value.value === 'number') return `<c ${ref}${style}>${formula}<v>${text}</v></c>`;
+  return `<c ${ref}${style} t="str">${formula}<v>${xml(xmlText(text))}</v></c>`;
 }
 
-function odsCell(value: TabularCell, text: string): string {
-  if (value === null) return '<table:table-cell/>';
+function xlsxCell(value: TabularSheetCell, text: string, { row, col, header }: CellContext): string {
+  if (value === null) return '';
+  const ref = `r="${columnLetter(col)}${row}"`;
+  if (isTabularFormula(value)) return xlsxFormulaCell(value, text, ref, row);
+  if (typeof value === 'number') return `<c ${ref}><v>${text}</v></c>`;
+  if (value instanceof Date) return `<c ${ref} s="${XLSX_STYLE.date}" t="d"><v>${text}</v></c>`;
+  if (typeof value === 'boolean') return `<c ${ref} t="b"><v>${value ? 1 : 0}</v></c>`;
+  const style = header ? ` s="${XLSX_STYLE.header}"` : '';
+  return `<c ${ref}${style} t="inlineStr"><is><t xml:space="preserve">${xml(xmlText(text)).replace(/\r/g, '&#13;')}</t></is></c>`;
+}
+
+function odsCell(value: TabularSheetCell, text: string, { row, header, validation }: CellContext): string {
+  const validationAttr = validation ? ` table:content-validation-name="${validation}"` : '';
+  if (value === null) return `<table:table-cell${validationAttr}/>`;
+  const plain = plainValue(value);
   let attrs = 'office:value-type="string"';
-  if (typeof value === 'number') attrs = `office:value-type="float" office:value="${text}"`;
-  if (typeof value === 'boolean') attrs = `office:value-type="boolean" office:boolean-value="${text}"`;
-  if (value instanceof Date) attrs = `office:value-type="date" office:date-value="${text}"`;
+  if (typeof plain === 'number') attrs = `office:value-type="float" office:value="${text}"`;
+  if (typeof plain === 'boolean') attrs = `office:value-type="boolean" office:boolean-value="${text}"`;
+  if (plain instanceof Date) attrs = `office:value-type="date" office:date-value="${text}"`;
+  if (isTabularFormula(value)) {
+    attrs = `table:formula="${xml(renderFormula(value.formula, row, 'ods'))}" ${attrs}`;
+    if (value.link) attrs = `table:style-name="${ODS_STYLE.link}" ${attrs}`;
+  } else if (header && typeof plain === 'string') {
+    attrs = `table:style-name="${ODS_STYLE.header}" ${attrs}`;
+  }
   const paragraphs = xml(xmlText(text)).split(/\r\n?|\n/).map(line => {
     const content = line.replace(/^ +| +$| {2,}/g, spaces => `<text:s text:c="${spaces.length}"/>`)
       .replace(/\t/g, '<text:tab/>');
     return `<text:p>${content}</text:p>`;
   }).join('');
-  return `<table:table-cell ${attrs}>${paragraphs}</table:table-cell>`;
+  return `<table:table-cell ${attrs}${validationAttr}>${paragraphs}</table:table-cell>`;
 }
 
-interface WrittenSheet { name: string; data: string; widths: number[] }
+interface WrittenSheet {
+  name: string;
+  data: string;
+  widths: number[];
+  layout: TabularLayout;
+  /** Validations with their ODS names, in `layout.validations` order. */
+  validationNames: string[];
+  hasFormula: boolean;
+}
+
+const quotedSheet = (sheet: string): string => `'${sheet.replace(/'/g, "''")}'`;
+
+const firstVisibleColumn = (layout: TabularLayout): number => {
+  let col = 0;
+  while (layout.hiddenColumns?.includes(col)) col++;
+  return col;
+};
+
+/** Literal choices for an XLSX list, which separates them by commas and allows 255 characters. */
+const xlsxListValues = (values: readonly string[]): string | null => {
+  const joined = values.join(',');
+  return values.some(value => /[",]/.test(value)) || joined.length > 255 ? null : `"${joined}"`;
+};
+
+function xlsxValidations(validations: readonly TabularValidation[]): string {
+  const items = validations.flatMap(({ column, source, prompt }) => {
+    let formula: string | null;
+    if ('values' in source) formula = xlsxListValues(source.values);
+    else {
+      const letter = columnLetter(source.column);
+      formula = `${quotedSheet(source.sheet)}!$${letter}$${source.firstRow}:$${letter}$${source.lastRow}`;
+    }
+    if (!formula) return [];
+    const letter = columnLetter(column);
+    const message = prompt ? ` showInputMessage="1" prompt="${xml(xmlText(prompt.slice(0, 255)))}"` : '';
+    return [`<dataValidation type="list" errorStyle="warning" allowBlank="1" showErrorMessage="1"${message} sqref="${letter}2:${letter}1048576"><formula1>${xml(formula)}</formula1></dataValidation>`];
+  });
+  return items.length ? `<dataValidations count="${items.length}">${items.join('')}</dataValidations>` : '';
+}
+
+function xlsxWorksheet({ data, widths, layout }: WrittenSheet, index: number): string {
+  const hidden = new Set(layout.hiddenColumns ?? []);
+  const cols = widths.map((w, i) => {
+    const outline = hidden.has(i) ? ' hidden="1" outlineLevel="1"' : '';
+    const collapsed = !hidden.has(i) && hidden.has(i - 1) ? ' collapsed="1"' : '';
+    return `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"${outline}${collapsed}/>`;
+  }).join('');
+  const active = `${columnLetter(firstVisibleColumn(layout))}${layout.header ? 2 : 1}`;
+  const pane = layout.header
+    ? `<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="${active}" sqref="${active}"/>`
+    : `<selection activeCell="${active}" sqref="${active}"/>`;
+  const views = `<sheetViews><sheetView workbookViewId="0"${index === 0 ? ' tabSelected="1"' : ''}>${pane}</sheetView></sheetViews>`;
+  const format = hidden.size ? '<sheetFormatPr defaultRowHeight="15" outlineLevelCol="1"/>' : '';
+  return `${XML}<worksheet xmlns="${SPREADSHEET}">${views}${format}${cols && `<cols>${cols}</cols>`}<sheetData>${data}</sheetData>${xlsxValidations(layout.validations ?? [])}</worksheet>`;
+}
 
 function xlsxFile(sheets: WrittenSheet[]): Uint8Array {
   const files: Zippable = {};
   // An explicit date style keeps Calc from displaying ISO date cells as serial numbers.
-  files['xl/styles.xml'] = strToU8(`${XML}<styleSheet xmlns="${SPREADSHEET}"><numFmts count="1"><numFmt numFmtId="164" formatCode="yyyy-mm-dd"/></numFmts><fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`);
+  files['xl/styles.xml'] = strToU8(`${XML}<styleSheet xmlns="${SPREADSHEET}"><numFmts count="1"><numFmt numFmtId="164" formatCode="yyyy-mm-dd"/></numFmts><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><u/><sz val="11"/><color rgb="FF0563C1"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`);
   const types = ['<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'];
   const relations = [`<Relationship Id="styles" Type="${OFFICE_REL}/styles" Target="styles.xml"/>`];
   const entries: string[] = [];
-  sheets.forEach(({ name, data, widths }, index) => {
+  sheets.forEach((sheet, index) => {
     const id = index + 1;
     const path = `worksheets/sheet${id}.xml`;
-    const cols = widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('');
-    files[`xl/${path}`] = strToU8(`${XML}<worksheet xmlns="${SPREADSHEET}">${cols && `<cols>${cols}</cols>`}<sheetData>${data}</sheetData></worksheet>`);
+    files[`xl/${path}`] = strToU8(xlsxWorksheet(sheet, index));
     types.push(`<Override PartName="/xl/${path}" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`);
     relations.push(`<Relationship Id="rId${id}" Type="${OFFICE_REL}/worksheet" Target="${path}"/>`);
-    entries.push(`<sheet name="${xml(name)}" sheetId="${id}" r:id="rId${id}"/>`);
+    entries.push(`<sheet name="${xml(sheet.name)}" sheetId="${id}" r:id="rId${id}"/>`);
   });
+  // Generated formulas carry their export-time results; applications recalculate them on opening.
+  const calc = sheets.some(sheet => sheet.hasFormula) ? '<calcPr fullCalcOnLoad="1"/>' : '';
   files['[Content_Types].xml'] = strToU8(`${XML}<Types xmlns="${OOXML}/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${types.join('')}</Types>`);
   files['_rels/.rels'] = strToU8(`${XML}<Relationships xmlns="${PACKAGE_REL}"><Relationship Id="rId1" Type="${OFFICE_REL}/officeDocument" Target="xl/workbook.xml"/></Relationships>`);
-  files['xl/workbook.xml'] = strToU8(`${XML}<workbook xmlns="${SPREADSHEET}" xmlns:r="${OFFICE_REL}"><sheets>${entries.join('')}</sheets></workbook>`);
+  files['xl/workbook.xml'] = strToU8(`${XML}<workbook xmlns="${SPREADSHEET}" xmlns:r="${OFFICE_REL}"><sheets>${entries.join('')}</sheets>${calc}</workbook>`);
   files['xl/_rels/workbook.xml.rels'] = strToU8(`${XML}<Relationships xmlns="${PACKAGE_REL}">${relations.join('')}</Relationships>`);
   return zipSync(files);
 }
 
+function odsValidations(sheets: WrittenSheet[]): string {
+  const items = sheets.flatMap(({ name, layout, validationNames }) => (layout.validations ?? []).map((validation, index) => {
+    const { source, prompt } = validation;
+    const list = 'values' in source
+      ? source.values.map(value => `"${value.replace(/"/g, '""')}"`).join(';')
+      : `[$${quotedSheet(source.sheet)}.$${columnLetter(source.column)}$${source.firstRow}:.$${columnLetter(source.column)}$${source.lastRow}]`;
+    const help = prompt ? `<table:help-message table:display="true"><text:p>${xml(xmlText(prompt))}</text:p></table:help-message>` : '';
+    return `<table:content-validation table:name="${validationNames[index]}" table:condition="${xml(`of:cell-content-is-in-list(${list})`)}" table:allow-empty-cell="true" table:display-list="unsorted" table:base-cell-address="${xml(`${quotedSheet(name)}.${columnLetter(validation.column)}2`)}">${help}<table:error-message table:display="true" table:message-type="warning"/></table:content-validation>`;
+  }));
+  return items.length ? `<table:content-validations>${items.join('')}</table:content-validations>` : '';
+}
+
+function odsColumns(widths: number[], layout: TabularLayout, styles: Map<number, string>): string {
+  const hidden = new Set(layout.hiddenColumns ?? []);
+  let markup = '';
+  widths.forEach((width, index) => {
+    styles.set(width, `<style:style style:name="w${width}" style:family="table-column"><style:table-column-properties style:column-width="${(width * 0.2).toFixed(2)}cm"/></style:style>`);
+    const column = `<table:table-column table:style-name="w${width}"${hidden.has(index) ? ' table:visibility="collapse"' : ''}/>`;
+    const opens = hidden.has(index) && !hidden.has(index - 1);
+    const closes = hidden.has(index) && !hidden.has(index + 1);
+    markup += `${opens ? '<table:table-column-group table:display="false">' : ''}${column}${closes ? '</table:table-column-group>' : ''}`;
+  });
+  return markup;
+}
+
+/** Empty rows below the data whose cells keep the sheet's dropdowns. */
+function odsValidatedRows({ layout, validationNames }: WrittenSheet): string {
+  const validations = layout.validations ?? [];
+  if (!validations.length) return '';
+  const last = Math.max(...validations.map(validation => validation.column));
+  const cells = Array.from({ length: last + 1 }, (_, col) => {
+    const index = validations.findIndex(validation => validation.column === col);
+    return index === -1 ? '<table:table-cell/>' : `<table:table-cell table:content-validation-name="${validationNames[index]}"/>`;
+  }).join('');
+  return `<table:table-row table:number-rows-repeated="${ODS_VALIDATED_EXTRA_ROWS}">${cells}</table:table-row>`;
+}
+
+const configItem = (name: string, type: 'int' | 'short' | 'string', value: string | number): string => (
+  `<config:config-item config:name="${name}" config:type="${type}">${value}</config:config-item>`
+);
+
+/** View settings: the frozen header row and the cursor in the first visible data cell. */
+function odsSettings(sheets: WrittenSheet[]): string {
+  const tables = sheets.map(({ name, layout }) => {
+    const frozen = layout.header ? 1 : 0;
+    return `<config:config-item-map-entry config:name="${xml(name)}">${[
+      configItem('CursorPositionX', 'int', firstVisibleColumn(layout)), configItem('CursorPositionY', 'int', frozen),
+      configItem('HorizontalSplitMode', 'short', 0), configItem('VerticalSplitMode', 'short', frozen ? 2 : 0),
+      configItem('HorizontalSplitPosition', 'int', 0), configItem('VerticalSplitPosition', 'int', frozen),
+      configItem('ActiveSplitRange', 'short', frozen ? 2 : 0), configItem('PositionLeft', 'int', 0),
+      configItem('PositionRight', 'int', 0), configItem('PositionTop', 'int', 0), configItem('PositionBottom', 'int', frozen),
+    ].join('')}</config:config-item-map-entry>`;
+  }).join('');
+  const view = `<config:config-item-map-entry>${configItem('ViewId', 'string', 'view1')}<config:config-item-map-named config:name="Tables">${tables}</config:config-item-map-named>${configItem('ActiveTable', 'string', xml(sheets[0]?.name ?? ''))}</config:config-item-map-entry>`;
+  return `${XML}<office:document-settings xmlns:office="${ODF}:office:1.0" xmlns:config="${ODF}:config:1.0" office:version="1.2"><office:settings><config:config-item-set config:name="ooo:view-settings"><config:config-item-map-indexed config:name="Views">${view}</config:config-item-map-indexed></config:config-item-set></office:settings></office:document-settings>`;
+}
+
 function odsFile(sheets: WrittenSheet[]): Uint8Array {
   const styles = new Map<number, string>();
-  const tables = sheets.map(({ name, data, widths }) => {
-    const cols = widths.map(width => {
-      styles.set(width, `<style:style style:name="w${width}" style:family="table-column"><style:table-column-properties style:column-width="${(width * 0.2).toFixed(2)}cm"/></style:style>`);
-      return `<table:table-column table:style-name="w${width}"/>`;
-    }).join('');
-    return `<table:table table:name="${xml(name)}">${cols}${data}</table:table>`;
-  }).join('');
+  const tables = sheets.map(sheet => (
+    `<table:table table:name="${xml(sheet.name)}">${odsColumns(sheet.widths, sheet.layout, styles)}${sheet.data}${odsValidatedRows(sheet)}</table:table>`
+  )).join('');
   const namespaces = ['office', 'style', 'table', 'text'].map(ns => `xmlns:${ns}="${ODF}:${ns}:1.0"`).join(' ');
+  const cellStyles = `<style:style style:name="${ODS_STYLE.header}" style:family="table-cell"><style:text-properties fo:font-weight="bold"/></style:style><style:style style:name="${ODS_STYLE.link}" style:family="table-cell"><style:text-properties fo:color="#0563c1" style:text-underline-style="solid" style:text-underline-width="auto" style:text-underline-color="font-color"/></style:style>`;
+  // Lookups match "key · label" choices with a trailing wildcard, as Excel does.
+  const calculation = '<table:calculation-settings table:use-wildcards="true" table:use-regular-expressions="false"/>';
   return zipSync({
     mimetype: [strToU8(TABULAR_MIME.ods), { level: 0 }],
-    'META-INF/manifest.xml': strToU8(`${XML}<manifest:manifest xmlns:manifest="${ODF}:manifest:1.0" manifest:version="1.2"><manifest:file-entry manifest:full-path="/" manifest:media-type="${TABULAR_MIME.ods}"/><manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/></manifest:manifest>`),
-    'content.xml': strToU8(`${XML}<office:document-content ${namespaces} office:version="1.2"><office:automatic-styles>${[...styles.values()].join('')}</office:automatic-styles><office:body><office:spreadsheet>${tables}</office:spreadsheet></office:body></office:document-content>`),
+    'META-INF/manifest.xml': strToU8(`${XML}<manifest:manifest xmlns:manifest="${ODF}:manifest:1.0" manifest:version="1.2"><manifest:file-entry manifest:full-path="/" manifest:media-type="${TABULAR_MIME.ods}"/><manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/><manifest:file-entry manifest:full-path="settings.xml" manifest:media-type="text/xml"/></manifest:manifest>`),
+    'content.xml': strToU8(`${XML}<office:document-content ${namespaces} xmlns:fo="${ODF}:xsl-fo-compatible:1.0" office:version="1.2"><office:automatic-styles>${[...styles.values()].join('')}${cellStyles}</office:automatic-styles><office:body><office:spreadsheet>${calculation}${odsValidations(sheets)}${tables}</office:spreadsheet></office:body></office:document-content>`),
+    'settings.xml': strToU8(odsSettings(sheets)),
   });
 }
 
 function serializeSheets(sheets: readonly TabularSheet[], format: TabularFormat): WrittenSheet[] {
   const names = tabularSheetNames(sheets.map(sheet => sheet.name));
   let size = 0;
-  return sheets.map(({ rows }, index) => {
+  return sheets.map(({ rows, layout = {} }, index) => {
     const widths: number[] = [];
     const output: string[] = [];
+    const validationNames = (layout.validations ?? []).map((_validation, i) => `val${index + 1}_${i + 1}`);
+    const validationByColumn = new Map((layout.validations ?? []).map((validation, i) => [validation.column, validationNames[i]]));
     let rowNumber = 0;
+    let hasFormula = false;
     for (const row of rows) {
       rowNumber++;
       if (rowNumber > 1_048_576 || row.length > 16_384) throw new TabularSizeError('Spreadsheet dimensions exceeded.');
       size += 64 + row.length; // Include row markup and delimiters, including empty cells.
       if (size > MAX_SERIALIZED_CHARS) throw new TabularSizeError('Spreadsheet exceeds the browser export limit.');
+      const header = rowNumber === 1 && Boolean(layout.header);
       const cells = row.map((value, col) => {
-        const text = displayText(value);
+        const text = displayText(plainValue(value));
         let cell: string;
-        if (format === 'csv') cell = csvCell(value, text);
+        if (format === 'csv') cell = csvCell(plainValue(value), text);
         else {
           const longest = text.split('\n').reduce((n, line) => Math.max(n, line.length), 0);
           widths[col] = Math.max(widths[col] ?? 6, Math.min(50, longest + 2));
-          cell = format === 'ods' ? odsCell(value, text) : xlsxCell(value, text, rowNumber, col);
+          hasFormula ||= isTabularFormula(value);
+          const context: CellContext = {
+            row: rowNumber, col, header, validation: rowNumber > 1 ? validationByColumn.get(col) : undefined,
+          };
+          cell = format === 'ods' ? odsCell(value, text, context) : xlsxCell(value, text, context);
         }
         size += cell.length;
         if (size > MAX_SERIALIZED_CHARS) throw new TabularSizeError('Spreadsheet exceeds the browser export limit.');
@@ -146,7 +289,9 @@ function serializeSheets(sheets: readonly TabularSheet[], format: TabularFormat)
       else if (format === 'ods') output.push(`<table:table-row>${cells.join('')}</table:table-row>`);
       else output.push(`<row r="${rowNumber}">${cells.join('')}</row>`);
     }
-    return { name: names[index], data: output.join(format === 'csv' ? '\r\n' : ''), widths };
+    return {
+      name: names[index], data: output.join(format === 'csv' ? '\r\n' : ''), widths, layout, validationNames, hasFormula,
+    };
   });
 }
 
