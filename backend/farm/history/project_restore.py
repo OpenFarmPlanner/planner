@@ -545,7 +545,9 @@ def _validate_geometry_removal(
     raise ProjectRestoreConflict("untracked dependent data")
 
 
-def _check_planning_removal_assignments(project, target, current):
+def _check_planning_removal_assignments(
+    project: Project, target: ValidatedRows, current: ProjectState,
+) -> None:
     """Project snapshots restore entities but do not roll back dated planning removals."""
     markers = GrowingAreaGeometryVersion.objects.applicable().filter(
         project=project, origin=GrowingAreaGeometryVersion.ORIGIN_PLANNING_REMOVAL,

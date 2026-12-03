@@ -2,8 +2,11 @@
 from datetime import date, timedelta
 from decimal import Decimal
 from tempfile import TemporaryDirectory
+from typing import Any
 from unittest.mock import patch
 from uuid import uuid4
+
+from rest_framework.response import Response
 
 from farm.models import (
     BatchOperation,
@@ -671,7 +674,7 @@ class RemovalContractTest(AreaRemovalTestCase):
 
 
 class RemovalResolutionTest(AreaRemovalTestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         self.start = self.next_season.start_date
         self.recorded = self.plan(self.bed, self.start, self.start + timedelta(days=70))
@@ -706,10 +709,10 @@ class RemovalResolutionTest(AreaRemovalTestCase):
             due_date=self.future.planting_date,
         )
 
-    def retained(self):
+    def retained(self) -> Response:
         return self.preview('field', [self.field.pk], resolution='keep')
 
-    def test_retains_facts_unassigns_only_future_work_and_restores_exact_ids(self):
+    def test_retains_facts_unassigns_only_future_work_and_restores_exact_ids(self) -> None:
         proposed = self.retained()
         self.assertTrue(proposed.data['can_confirm'], proposed.data)
         scope = proposed.data['targets'][0]['entries']
@@ -747,7 +750,9 @@ class RemovalResolutionTest(AreaRemovalTestCase):
             HarvestAllocation.objects.get(pk=self.allocation.pk).planting_plan_id, self.recorded.pk
         )
 
-    def test_deletion_discloses_attribution_preserves_unallocated_harvest_and_undo_links(self):
+    def test_deletion_discloses_attribution_preserves_unallocated_harvest_and_undo_links(
+        self,
+    ) -> None:
         from farm.models import CropLoss
 
         loss = CropLoss.objects.create(project=self.project, planting_plan=self.recorded,
@@ -782,7 +787,7 @@ class RemovalResolutionTest(AreaRemovalTestCase):
         self.assertEqual((loss.planting_plan_id, self.allocation.harvest_id),
                          (self.recorded.pk, self.harvest.pk))
 
-    def test_stale_preview_and_inverse_reject_entire_set(self):
+    def test_stale_preview_and_inverse_reject_entire_set(self) -> None:
         unused = Field.objects.create(project=self.project, location=self.location, name='Empty')
         proposed = self.preview('field', [self.field.pk, unused.pk], resolution='keep')
         Task.objects.create(
@@ -798,7 +803,7 @@ class RemovalResolutionTest(AreaRemovalTestCase):
         self.pending.refresh_from_db()
         self.assertIsNone(self.pending.field_id)
 
-    def test_positioned_plan_needs_a_move_and_past_work_prevents_deletion(self):
+    def test_positioned_plan_needs_a_move_and_past_work_prevents_deletion(self) -> None:
         self.future.individual_bed = True
         self.future.individual_count = 2
         self.future.quantity = self.future.area_usage_sqm = None
@@ -821,7 +826,7 @@ class RemovalResolutionTest(AreaRemovalTestCase):
             'area_removal_protected_entries', [c['code'] for c in deleted.data['conflicts']]
         )
 
-    def test_removed_geometry_keeps_unknown_dates_unknown_and_protects_restore(self):
+    def test_removed_geometry_keeps_unknown_dates_unknown_and_protects_restore(self) -> None:
         from farm.history.project_restore import (
             ProjectRestoreConflict,
             _validated_target,
@@ -848,7 +853,7 @@ class RemovalResolutionTest(AreaRemovalTestCase):
         with self.assertRaises(ProjectRestoreConflict):
             _validated_target(self.project, before, current)
 
-    def test_harvest_reallocation_after_combined_delete_protects_inverse(self):
+    def test_harvest_reallocation_after_combined_delete_protects_inverse(self) -> None:
         proposed = self.preview('field', [self.field.pk], resolution='delete')
         self.assertEqual(self.confirm(proposed).status_code, 200)
         self.harvest.quantity = Decimal('1.5')
@@ -857,7 +862,7 @@ class RemovalResolutionTest(AreaRemovalTestCase):
         self.assertFalse(PlantingPlan.objects.filter(pk=self.recorded.pk).exists())
         self.assertFalse(HarvestAllocation.objects.filter(pk=self.allocation.pk).exists())
 
-    def test_planned_only_bed_task_keeps_plan_and_no_incompatible_parcel(self):
+    def test_planned_only_bed_task_keeps_plan_and_no_incompatible_parcel(self) -> None:
         self.assertEqual(
             self.confirm(self.preview('bed', [self.bed.pk], resolution='keep')).status_code, 200
         )
@@ -871,7 +876,7 @@ class RemovalResolutionTest(AreaRemovalTestCase):
         self.pending.refresh_from_db()
         self.assertEqual(self.pending.field_id, self.field.pk)
 
-    def test_retention_keeps_reporting_demand_and_allows_later_reassignment(self):
+    def test_retention_keeps_reporting_demand_and_allows_later_reassignment(self) -> None:
         from farm.services.crop_rotation import RotationService
 
         api = '/openfarmplanner/api/'
@@ -879,14 +884,14 @@ class RemovalResolutionTest(AreaRemovalTestCase):
         self.crop_.expected_yield = Decimal('3')
         self.crop_.save(update_fields=['expected_yield'])
 
-        def report():
+        def report() -> dict[str, Any]:
             response = self.client.get(
                 api + 'yield-calendar/comparison/', {'crop_id': self.crop_.pk}, **headers
             )
             self.assertEqual(response.status_code, 200, response.data)
             return next(row for row in response.data['seasons'] if row['id'] == self.next_season.pk)
 
-        def demand():
+        def demand() -> dict[str, Any]:
             response = self.client.get(api + 'seed-demand/', **headers)
             self.assertEqual(response.status_code, 200, response.data)
             return response.data
@@ -910,7 +915,7 @@ class RemovalResolutionTest(AreaRemovalTestCase):
         self.future.refresh_from_db()
         self.assertEqual((self.future.bed_id, self.future.quantity), (self.other.pk, 22))
 
-    def test_earlier_task_link_is_protected_on_planned_bed(self):
+    def test_earlier_task_link_is_protected_on_planned_bed(self) -> None:
         earlier = Task.objects.create(
             project=self.project, planting_plan=self.future, field=self.field, title='Earlier note',
             due_date=self.start - timedelta(days=1),
@@ -921,7 +926,7 @@ class RemovalResolutionTest(AreaRemovalTestCase):
             (earlier.field_id, earlier.planting_plan_id), (self.field.pk, self.future.pk)
         )
 
-    def test_future_plan_with_only_a_note_photo_retains_its_original_bed(self):
+    def test_future_plan_with_only_a_note_photo_retains_its_original_bed(self) -> None:
         from django.core.files.uploadedfile import SimpleUploadedFile
         from django.test import override_settings
 
@@ -941,7 +946,7 @@ class RemovalResolutionTest(AreaRemovalTestCase):
             self.assertEqual((photo.planting_plan_id, photo.image.name), (self.future.pk, original))
             self.assertTrue(photo.image.storage.exists(original))
 
-    def test_project_restore_rejects_rescheduling_with_unchanged_historical_area(self):
+    def test_project_restore_rejects_rescheduling_with_unchanged_historical_area(self) -> None:
         from copy import deepcopy
 
         from farm.history.project_restore import (
@@ -967,7 +972,7 @@ class RemovalResolutionTest(AreaRemovalTestCase):
                 with self.assertRaises(ProjectRestoreGeometryConflict):
                     _validated_target(self.project, target, current)
 
-    def test_resetting_generated_task_override_checks_the_calculated_date(self):
+    def test_resetting_generated_task_override_checks_the_calculated_date(self) -> None:
         previous_day = self.start - timedelta(days=1)
         self.pending.origin = 'automatic'
         self.pending.source_key = 'plan:checked-event'
@@ -995,7 +1000,7 @@ class RemovalResolutionTest(AreaRemovalTestCase):
         self.assertEqual((self.pending.field_id, self.pending.due_date), (None, self.start))
         self.assertFalse(self.pending.due_date_overridden)
 
-    def test_assignment_uses_final_season_or_today_for_an_undated_legacy_plan(self):
+    def test_assignment_uses_final_season_or_today_for_an_undated_legacy_plan(self) -> None:
         current = Season.objects.create(
             project=self.project, start_date=date.today().replace(month=1, day=1),
             end_date=date.today().replace(month=12, day=31),
@@ -1014,7 +1019,7 @@ class RemovalResolutionTest(AreaRemovalTestCase):
         draft.refresh_from_db()
         self.assertIsNone(draft.bed_id)
 
-    def test_completed_work_keeps_its_original_parcel_on_an_unrelated_edit(self):
+    def test_completed_work_keeps_its_original_parcel_on_an_unrelated_edit(self) -> None:
         old = Field.objects.create(
             project=self.project, location=self.location, name='Former parcel'
         )

@@ -510,6 +510,8 @@ def confirm_area_removal(
 def _entry_guard(
     project: Project, kind: AreaKind, season: Season | None, guard: dict[str, Any]
 ) -> str:
+    if season is None:
+        raise GeometryChangeConflict('geometry_preview_stale', 'The removal season is unavailable.')
     return removal_entries(
         project, kind, guard['area'], season, lock=True,
         extra_plan_ids=guard['plans'], extra_task_ids=guard['tasks'],

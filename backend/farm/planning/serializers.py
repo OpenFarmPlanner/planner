@@ -19,7 +19,17 @@ from farm.common.serializer_fields import (
     AuditUserSerializer,
     _resolve_active_project_from_serializer,
 )
-from farm.models import Bed, Crop, Field, Location, PlantingPlan, Project, Season, Task
+from farm.models import (
+    Bed,
+    Crop,
+    Field,
+    GrowingAreaGeometryVersion,
+    Location,
+    PlantingPlan,
+    Project,
+    Season,
+    Task,
+)
 from farm.planning.individual_planting import (
     MAX_INDIVIDUAL_POSITIONS,
     IndividualPlantParentField,
@@ -1340,7 +1350,7 @@ class PlantingPlanDetailSerializer(PlantingPlanSerializer):
             return None
         return area_estimate_plant_count(obj, self._general_crop_index(obj)).count
 
-    def _historical_parents(self, obj: PlantingPlan):
+    def _historical_parents(self, obj: PlantingPlan) -> tuple[Field | None, Location | None]:
         cache = self.context.setdefault('historical_area_parents', {})
         if obj.pk not in cache:
             _, version = self._attribution(obj)
@@ -1370,7 +1380,7 @@ class PlantingPlanDetailSerializer(PlantingPlanSerializer):
         )
         return location.name if location else None
 
-    def _attribution(self, obj: PlantingPlan):
+    def _attribution(self, obj: PlantingPlan) -> tuple[bool, GrowingAreaGeometryVersion | None]:
         area = obj.bed or obj.parcel or obj.site
         if area is None:
             return False, None

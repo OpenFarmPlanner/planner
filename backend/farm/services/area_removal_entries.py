@@ -5,20 +5,26 @@ from __future__ import annotations
 import hashlib
 import json
 from collections import Counter
+from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass, field
+from datetime import date
+from typing import Any, TypedDict, TypeVar
 
-from django.db.models import Q
+from django.db.models import Model, Q, QuerySet
 from django.utils import timezone
 
 from farm.history.project_restore import ProjectStateEncoder, retain_upload_paths
 from farm.history.records import _entity_display_name, _entity_type_for, record_entity_revision
 from farm.models import (
+    BatchOperation,
     CropLoss,
     EntityRevision,
     HarvestAllocation,
     HarvestRecord,
     NoteAttachment,
     PlantingPlan,
+    Project,
+    Season,
     Task,
 )
 from farm.planning.crop_layout_consequences import _recorded_events
@@ -29,25 +35,38 @@ from farm.services.geometry_changes import (
     _subtree_plan_filter,
     _task_dependency_summary,
 )
+from farm.services.growing_area_geometry import AreaKind
+
+RowT = TypeVar('RowT', bound=Model)
+Snapshot = dict[str, Any]
+
+
+class EntryChange(TypedDict):
+    """The original row and fingerprint of the state a checked inverse expects."""
+
+    model: str
+    before: Snapshot
+    after: str
+
 
 MODELS = (PlantingPlan, Task, HarvestAllocation, CropLoss, NoteAttachment)
 MODELS_BY_NAME = {model._meta.model_name: model for model in MODELS}
 
 
-def snapshot(row):
+def snapshot(row: Model) -> Snapshot:
     values = {f.attname: f.value_from_object(row) for f in row._meta.concrete_fields}
     if isinstance(row, NoteAttachment):
         values['image'] = row.image.name
     return json.loads(json.dumps(values, cls=ProjectStateEncoder))
 
 
-def digest(value):
+def digest(value: object) -> str:
     return hashlib.sha256(
         json.dumps(value, cls=ProjectStateEncoder, sort_keys=True).encode()
     ).hexdigest()
 
 
-def rows(query, lock):
+def rows(query: QuerySet[RowT], lock: bool) -> list[RowT]:
     if lock:
         query = query.select_for_update(of=('self',))
     return list(query.order_by('pk'))
@@ -64,13 +83,13 @@ class RemovalEntries:
     unassign_tasks: set[int] = field(default_factory=set)
     positioned: set[int] = field(default_factory=set)
     protected_delete: bool = False
-    harvest_versions: list = field(default_factory=list)
+    harvest_versions: list[Snapshot] = field(default_factory=list)
 
-    def groups(self):
+    def groups(self) -> tuple[Sequence[Model], ...]:
         return (self.plans, self.tasks, self.allocations, self.losses, self.attachments)
 
     @classmethod
-    def combine(cls, selections):
+    def combine(cls, selections: Sequence[RemovalEntries]) -> RemovalEntries:
         result = cls()
         for attr in ('plans', 'tasks', 'allocations', 'losses', 'attachments'):
             distinct = {row.pk: row for item in selections for row in getattr(item, attr)}
@@ -80,7 +99,7 @@ class RemovalEntries:
             result.unassign_tasks.update(item.unassign_tasks)
         return result
 
-    def fingerprint(self, *, eligibility=True):
+    def fingerprint(self, *, eligibility: bool = True) -> str:
         return digest(
             [
                 [[snapshot(row) for row in group] for group in self.groups()],
@@ -96,7 +115,7 @@ class RemovalEntries:
             ]
         )
 
-    def describe_plans(self, summary):
+    def describe_plans(self, summary: dict[str, Any]) -> dict[str, Any]:
         by_id = {row['id']: row for row in summary['results']}
         for plan in self.plans:
             if plan.pk not in by_id:
@@ -130,7 +149,9 @@ class RemovalEntries:
                 )
         return summary
 
-    def consequences(self, task_offset, page_size, seen_tasks):
+    def consequences(
+        self, task_offset: int, page_size: int, seen_tasks: set[int]
+    ) -> dict[str, Any]:
         visible = [
             t
             for t in self.tasks
@@ -161,8 +182,15 @@ class RemovalEntries:
 
 
 def removal_entries(
-    project, kind, area_id, season, *, lock=False, extra_plan_ids=(), extra_task_ids=()
-):
+    project: Project,
+    kind: AreaKind,
+    area_id: int,
+    season: Season,
+    *,
+    lock: bool = False,
+    extra_plan_ids: Iterable[int] = (),
+    extra_task_ids: Iterable[int] = (),
+) -> RemovalEntries:
     start = season.start_date
     assigned = PlantingPlan.objects.filter(_subtree_plan_filter(kind, area_id), project=project)
     spanning = _retirement_plans(project, kind, area_id, start)
@@ -246,7 +274,7 @@ def removal_entries(
     return entries
 
 
-def _check_project_scope(project, entries, ids):
+def _check_project_scope(project: Project, entries: RemovalEntries, ids: list[int]) -> None:
     foreign_tasks = Task.objects.filter(planting_plan_id__in=ids).exclude(project=project)
     if foreign_tasks.exists() or any(
         row.project_id != project.pk for group in entries.groups() for row in group
@@ -272,9 +300,9 @@ def _check_project_scope(project, entries, ids):
         raise GeometryChangeConflict('geometry_change_blocked', 'A task has a foreign reference.')
 
 
-def _protected_task(task, start):
+def _protected_task(task: Task, start: date) -> bool:
     boundary = task.due_date or (task.season and task.season.end_date)
-    return (
+    return bool(
         (boundary and boundary < start)
         or task.deleted_at
         or task.suppressed_by_harvest_configuration
@@ -282,7 +310,7 @@ def _protected_task(task, start):
     )
 
 
-def _classify_tasks(entries, kind, area_id, start):
+def _classify_tasks(entries: RemovalEntries, kind: AreaKind, area_id: int, start: date) -> set[int]:
     entries.protected_delete = any(a.harvest.date < start for a in entries.allocations) or any(
         loss.date < start for loss in entries.losses
     )
@@ -292,7 +320,7 @@ def _classify_tasks(entries, kind, area_id, start):
         for row in (*entries.allocations, *entries.losses, *entries.attachments)
     }
     for task in entries.tasks:
-        if task.status in ('completed', 'in_progress'):
+        if task.planting_plan_id and task.status in ('completed', 'in_progress'):
             history.add(task.planting_plan_id)
         if _protected_task(task, start):
             entries.protected_delete = True
@@ -308,7 +336,7 @@ def _classify_tasks(entries, kind, area_id, start):
     return history
 
 
-def _classify_plans(entries, history, start):
+def _classify_plans(entries: RemovalEntries, history: set[int], start: date) -> None:
     today = timezone.localdate()
     for plan in entries.plans:
         events = _recorded_events(plan)
@@ -342,7 +370,13 @@ def _classify_plans(entries, history, start):
             entries.unassign_plans.add(plan.pk)
 
 
-def _record(row, before, after, batch, actor_label):
+def _record(
+    row: Model,
+    before: Snapshot | None,
+    after: Snapshot | None,
+    batch: BatchOperation,
+    actor_label: str,
+) -> None:
     action = (
         EntityRevision.ACTION_UPDATED
         if before and after
@@ -368,7 +402,12 @@ def _record(row, before, after, batch, actor_label):
     )
 
 
-def _write_entry(row, fields, batch, actor_label):
+def _write_entry(
+    row: Model,
+    fields: dict[str, Any] | None,
+    batch: BatchOperation,
+    actor_label: str,
+) -> EntryChange:
     before = snapshot(row)
     manager = type(row).objects.filter(pk=row.pk)
     if fields is None:
@@ -385,10 +424,15 @@ def _write_entry(row, fields, batch, actor_label):
     return {'model': row._meta.model_name, 'before': before, 'after': digest(after)}
 
 
-def apply_entries(entries, resolution, batch, actor_label):
+def apply_entries(
+    entries: RemovalEntries,
+    resolution: str,
+    batch: BatchOperation,
+    actor_label: str,
+) -> list[EntryChange]:
     changes = []
 
-    def write(row, fields=None):
+    def write(row: Model, fields: dict[str, Any] | None = None) -> None:
         changes.append(_write_entry(row, fields, batch, actor_label))
 
     if resolution == 'delete':
@@ -416,7 +460,7 @@ def apply_entries(entries, resolution, batch, actor_label):
     return changes
 
 
-def harvest_guard(project, ids):
+def harvest_guard(project: Project, ids: Collection[int]) -> str:
     """Undo may restore an allocation only to the same harvest and remaining allocation set."""
     return digest(
         [
@@ -432,7 +476,9 @@ def harvest_guard(project, ids):
     )
 
 
-def restore_entries(changes, batch, actor_label):
+def restore_entries(
+    changes: Sequence[EntryChange], batch: BatchOperation, actor_label: str
+) -> None:
     """Check all rows and their exact references before restoring parents, then children."""
     from django.core.files.storage import default_storage
 
