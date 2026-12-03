@@ -1,8 +1,9 @@
-import type { SpreadsheetCell, SpreadsheetTable } from './spreadsheetFile';
+import { isFormulaCell, type SpreadsheetCell, type SpreadsheetTable } from './spreadsheetFile';
 import {
   CROP_EXCHANGE_FORMAT, CROP_REF_KEY, INFO_COLUMNS, OFFER_COLUMNS, OFFER_REF_KEY, PACKAGE_COLUMNS,
-  headerStableKey, type ExchangeColumn,
+  headerStableKey, referenceKey, type ExchangeColumn,
 } from './cropExchangeColumns';
+import { WORKBOOK_COLUMN_KEYS } from './cropWorkbook';
 import { CROP_EXPORT_SCHEMA_VERSION } from './exportUtils';
 import { normalizeEnumValueForLookup, normalizeHeaderForLookup } from './spreadsheetColumns';
 import type { PortableOffer, PortablePackage } from './supplierOffers';
@@ -17,7 +18,7 @@ type T = (key: string, options?: Record<string, unknown>) => string;
 
 export type ExchangeIssueCode =
   | 'missing_key' | 'duplicate_key' | 'unknown_key' | 'invalid_value' | 'duplicate_supplier'
-  | 'missing_column' | 'missing_table' | 'unsupported_version';
+  | 'missing_column' | 'missing_table' | 'unsupported_version' | 'formula_cell';
 
 export interface ExchangeIssue {
   code: ExchangeIssueCode;
@@ -33,8 +34,8 @@ interface KeyedTable {
   name: string;
   /** Stable column key per column index. */
   keys: (string | null)[];
-  /** Data rows with their sheet row numbers (header = 1). */
-  rows: { cells: SpreadsheetCell[]; rowNumber: number }[];
+  /** Data rows with their sheet row numbers (header = 1) and the indexes of formula cells. */
+  rows: { cells: SpreadsheetCell[]; rowNumber: number; formulaColumns: number[] }[];
 }
 
 export interface ExchangeTables {
@@ -59,9 +60,23 @@ const keyedTable = (table: SpreadsheetTable, columns: ExchangeColumn[], translat
     name: table.name,
     keys: header.map(cell => headerStableKey(cell)
       ?? (typeof cell === 'string' ? labels.get(normalizeHeaderForLookup(cell)) ?? null : null)),
-    rows: rows.map((cells, index) => ({ cells, rowNumber: index + 2 }))
-      .filter(({ cells }) => cells.some(cell => cell !== null && String(cell).trim() !== '')),
+    rows: rows.map((cells, index) => ({
+      cells, rowNumber: index + 2,
+      formulaColumns: cells.flatMap((_cell, col) => (isFormulaCell(table, index + 1, col) ? [col] : [])),
+    })).filter(({ cells }) => cells.some(cell => cell !== null && String(cell).trim() !== '')),
   };
+};
+
+/**
+ * A formula in a column the import reads would import its cached result,
+ * which the application calculated and may be stale; only literal values
+ * count. Readable lookup and link columns are not read and may hold formulas.
+ */
+const formulaIssues = (table: KeyedTable, columns: ExchangeColumn[]): ExchangeIssue[] => {
+  const read = new Set(columns.filter(column => !column.context).map(column => column.key));
+  return table.rows.flatMap(({ rowNumber, formulaColumns }) => formulaColumns
+    .filter(col => read.has(table.keys[col] ?? ''))
+    .map(col => ({ code: 'formula_cell' as const, table: table.name, row: rowNumber, field: table.keys[col] ?? '' })));
 };
 
 const headerKeys = (table: SpreadsheetTable): Set<string> => new Set(
@@ -82,7 +97,7 @@ export function classifyExchangeTables(tables: SpreadsheetTable[], translators: 
     if (keys.has(OFFER_REF_KEY) && keys.has(CROP_REF_KEY)) offers ??= table;
     else if (keys.has(OFFER_REF_KEY) && keys.has('size_value')) packages ??= table;
     else if (keys.has('key') && keys.has('value')) info ??= table;
-    else others.push(table);
+    else if (!keys.has(WORKBOOK_COLUMN_KEYS.guide)) others.push(table);
   }
   if (!offers && !packages && !info) return null;
   const issues: ExchangeIssue[] = [];
@@ -164,7 +179,7 @@ function readOffers(
   const suppliersByCrop = new Map<number, Set<string>>();
   for (const { cells, rowNumber } of table.rows) {
     const ref = textOf(cellOf(table, cells, OFFER_REF_KEY));
-    const cropRef = textOf(cellOf(table, cells, CROP_REF_KEY));
+    const cropRef = referenceKey(textOf(cellOf(table, cells, CROP_REF_KEY)), key => cropRefs.has(key));
     const supplierName = textOf(cellOf(table, cells, 'supplier_name'));
     const before = issues.length;
     if (!ref || !cropRef) issues.push({ code: 'missing_key', table: table.name, row: rowNumber });
@@ -206,7 +221,7 @@ function readPackages(
 ): void {
   const reader: CellReader = { table, issues, enumMaps: enumMaps(PACKAGE_COLUMNS, translators) };
   for (const { cells, rowNumber } of table.rows) {
-    const ref = textOf(cellOf(table, cells, OFFER_REF_KEY));
+    const ref = referenceKey(textOf(cellOf(table, cells, OFFER_REF_KEY)), key => offers.has(key));
     const before = issues.length;
     const target = offers.get(ref);
     if (!ref) issues.push({ code: 'missing_key', table: table.name, row: rowNumber });
@@ -233,8 +248,13 @@ export function attachExchangeOffers(
   refs: readonly (string | null)[],
   cultureRowNumbers: readonly number[],
   translators: T[],
+  /** Culture rows whose key cell holds a formula. */
+  formulaRefRows: readonly number[] = [],
 ): ExchangeIssue[] {
   const issues = [...tables.issues];
+  for (const row of formulaRefRows) {
+    issues.push({ code: 'formula_cell', table: tables.cultures.name, row, field: CROP_REF_KEY });
+  }
   const cropRefs = new Map<string, number>();
   refs.forEach((ref, index) => {
     if (!ref) return;
@@ -247,6 +267,8 @@ export function attachExchangeOffers(
     issues.push({ code: 'missing_column', table: tables.cultures.name, field: CROP_REF_KEY });
     return issues;
   }
+  issues.push(...formulaIssues(tables.offers, OFFER_COLUMNS));
+  if (tables.packages) issues.push(...formulaIssues(tables.packages, PACKAGE_COLUMNS));
   const offers = readOffers(tables.offers, cropRefs, translators, issues);
   if (tables.packages) readPackages(tables.packages, offers, translators, issues);
   entries.forEach(entry => { entry.supplier_offers = []; });
@@ -270,6 +292,7 @@ export const formatExchangeIssue = (issue: ExchangeIssue, t: T): string => {
     unknown_key: 'import.exchange.unknownKey', invalid_value: 'import.exchange.invalidValue',
     duplicate_supplier: 'import.exchange.duplicateSupplier', missing_column: 'import.exchange.missingColumn',
     missing_table: 'import.exchange.missingTable', unsupported_version: 'import.errors.unsupportedVersion',
+    formula_cell: 'import.exchange.formulaCell',
   };
   return t(keys[issue.code], values);
 };

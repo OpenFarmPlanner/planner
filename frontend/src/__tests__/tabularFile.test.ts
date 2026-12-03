@@ -4,6 +4,7 @@ import { parseSpreadsheetRows } from '../crops/spreadsheetFile';
 import { writeTabularFile } from '../export/tabularFile';
 import { DEFAULT_TABULAR_FORMAT, TABULAR_FORMATS, readExportFormat, saveExportFormat } from '../export/tabularFormats';
 import { sheetFromRecords, type TabularSheet } from '../export/tabularSheet';
+import { call, cell, column, concat, internalLinkPrefix, num, text as literal } from '../export/workbookFormula';
 
 const text = '  Basilic, "紫蘇";  Ä\tB\nC';
 const date = new Date('2026-03-04T00:00:00Z');
@@ -83,5 +84,63 @@ describe('ordered tabular exports', () => {
     expect(readExportFormat('table-a', TABULAR_FORMATS, DEFAULT_TABULAR_FORMAT)).toBe('csv');
     expect(readExportFormat('table-b', TABULAR_FORMATS, DEFAULT_TABULAR_FORMAT)).toBe('ods');
     expect(localStorage.getItem('table-b')).toBe('json');
+  });
+});
+
+describe('workbook formulas and layout (#2001)', () => {
+  const linkSheet = (): TabularSheet => ({
+    name: "Offers 'A'",
+    rows: [
+      ['Key', 'Label', 'Link'],
+      ['O1', '=HYPERLINK("https://example.invalid","x")', {
+        formula: call('HYPERLINK', concat(literal(internalLinkPrefix("Offers 'A'", 1)), call('MATCH', cell(0), column("Offers 'A'", 0), num(0))), literal('Go "there"')),
+        value: 'Go "there"', link: true,
+      }],
+    ],
+    layout: {
+      header: true, hiddenColumns: [0],
+      validations: [
+        { column: 1, source: { sheet: 'Crops', column: 1, firstRow: 2, lastRow: 4 }, prompt: 'Choose' },
+        { column: 2, source: { values: ['g', 'seeds'] } },
+      ],
+    },
+  });
+
+  it('writes generated XLSX formulas with Excel references and keeps user text literal', () => {
+    const sheet = strFromU8(files('xlsx', [linkSheet()])['xl/worksheets/sheet1.xml']).replace(/&quot;/g, '"').replace(/&apos;/g, "'");
+    expect(sheet).toContain('s="3" t="str"><f>HYPERLINK(("#\'Offers \'\'A\'\'\'!B"&amp;MATCH(A2,\'Offers \'\'A\'\'\'!$A$1:$A$1048576,0)),"Go ""there""")</f><v>Go "there"</v>');
+    expect(sheet.match(/<f>/g)).toHaveLength(1);
+    expect(sheet).toContain('t="inlineStr"><is><t xml:space="preserve">=HYPERLINK("https://example.invalid","x")</t>');
+    expect(sheet).toContain('<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>');
+    expect(sheet).toContain('<col min="1" max="1" width="6" customWidth="1" hidden="1" outlineLevel="1"/><col min="2" max="2"');
+    expect(sheet).toContain('errorStyle="warning"');
+    expect(sheet).toContain('<formula1>\'Crops\'!$B$2:$B$4</formula1>');
+    expect(sheet).toContain('<formula1>"g,seeds"</formula1>');
+  });
+
+  it('writes generated ODS formulas in OpenFormula with dropdowns, frozen header and collapsed key columns', () => {
+    const ods = files('ods', [linkSheet()]);
+    const content = strFromU8(ods['content.xml']);
+    expect(content).toContain('table:formula="of:=HYPERLINK((&quot;#&apos;Offers &apos;&apos;A&apos;&apos;&apos;!B&quot;&amp;MATCH([.A2];[$&apos;Offers &apos;&apos;A&apos;&apos;&apos;.$A$1:.$A$1048576];0));&quot;Go &quot;&quot;there&quot;&quot;&quot;)"');
+    expect(content.match(/table:formula=/g)).toHaveLength(1);
+    expect(content).toContain('<table:table-column-group table:display="false"><table:table-column table:style-name="w6" table:visibility="collapse"/></table:table-column-group>');
+    expect(content).toContain('of:cell-content-is-in-list([$&apos;Crops&apos;.$B$2:.$B$4])');
+    expect(content).toContain('table:message-type="warning"');
+    expect(strFromU8(ods['settings.xml'])).toContain('<config:config-item config:name="VerticalSplitMode" config:type="short">2</config:config-item>');
+  });
+
+  it('writes the value of a generated formula to CSV', () => {
+    expect(writeTabularFile([{ name: 'Offers', rows: [['Link'], [{ formula: literal('x'), value: '=label' }]] }], 'csv'))
+      .toBe("Link\r\n'=label");
+  });
+
+  it('reads back cached values and marks formula cells', async () => {
+    const { parseSpreadsheetTables } = await import('../crops/spreadsheetFile');
+    for (const format of ['xlsx', 'ods'] as const) {
+      const bytes = writeTabularFile([linkSheet()], format) as Uint8Array<ArrayBuffer>;
+      const [table] = parseSpreadsheetTables(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), format);
+      expect(table.rows).toEqual([['Key', 'Label', 'Link'], ['O1', '=HYPERLINK("https://example.invalid","x")', 'Go "there"']]);
+      expect([...table.formulas ?? []]).toEqual(['1:2']);
+    }
   });
 });

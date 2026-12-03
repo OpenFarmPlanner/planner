@@ -728,13 +728,41 @@
       "offerSupplierUrl": "Link del fornitore per l’offerta",
       "legacyPrice": "Prezzo senza formato della confezione",
       "infoKey": "Proprietà",
-      "infoValue": "Valore"
+      "infoValue": "Valore",
+      "cropChoice": "Selezione della coltura",
+      "offerChoice": "Selezione dell’offerta",
+      "offerLinks": "Offerte",
+      "cultureLink": "Vai alla coltura",
+      "packageLinks": "Formati delle confezioni",
+      "offerLink": "Vai all’offerta"
     },
     "formatCsvZip": "CSV (.zip)",
     "tables": {
       "supplierOffers": "Offerte dei fornitori",
       "packageSizes": "Formati delle confezioni",
-      "info": "Info sul file"
+      "info": "Info sul file",
+      "guide": "Guida alla modifica"
+    },
+    "links": {
+      "offers": "Offerte ({{number}}) →",
+      "noOffers": "Nessuna offerta",
+      "packages": "Formati delle confezioni ({{number}}) →",
+      "noPackages": "Nessun formato della confezione",
+      "crop": "← Coltura",
+      "offer": "← Offerta"
+    },
+    "prompts": {
+      "chooseCrop": "Scegli la coltura dall’elenco. Per una nuova coltura inserisci la sua chiave, ad es. {{key}}.",
+      "chooseOffer": "Scegli l’offerta dall’elenco. Per una nuova offerta inserisci la sua chiave, ad es. {{key}}."
+    },
+    "guide": {
+      "links": "I link come «Offerte (2) →» portano alle righe collegate; «← Coltura» e «← Offerta» riportano indietro. In LibreOffice tieni premuto Ctrl mentre fai clic.",
+      "keys": "Le righe sono collegate da chiavi come C1 e O1. Si trovano nelle colonne compresse a sinistra di «{{crops}}» e «{{offers}}» (mostrale con +). Non modificare le chiavi esistenti.",
+      "addCrop": "Nuova coltura: aggiungi una riga in «{{crops}}». Se avrà offerte, inserisci una nuova chiave come {{cropKey}} nella sua colonna della chiave.",
+      "addOffer": "Nuova offerta: aggiungi una riga in «{{offers}}», scegli la coltura dall’elenco e inserisci una nuova chiave dell’offerta come {{offerKey}} nella colonna della chiave.",
+      "addPackage": "Nuovo formato della confezione: aggiungi una riga in «{{packages}}» e scegli l’offerta dall’elenco.",
+      "sorting": "Ordinare e filtrare è sicuro. L’importazione usa solo le chiavi, non le posizioni delle righe, i link o i nomi mostrati dalle formule.",
+      "selection": "La colonna «{{supplier}}» in «{{crops}}» sceglie il fornitore per il fabbisogno di sementi; deve avere un’offerta per quella coltura."
     }
   },
   "buttons": {
@@ -940,7 +968,8 @@
       "invalidValue": "{{table}}, riga {{row}}: «{{value}}» non è valido in «{{field}}».",
       "duplicateSupplier": "{{table}}, riga {{row}}: questa coltura ha già un’offerta di {{value}}.",
       "missingColumn": "{{table}}: manca la colonna «{{field}}».",
-      "missingTable": "Manca la tabella «{{table}}»."
+      "missingTable": "Manca la tabella «{{table}}».",
+      "formulaCell": "{{table}}, riga {{row}}: «{{field}}» contiene una formula. Inserisci direttamente il valore."
     },
     "offers": {
       "summary": "Offerte dei fornitori: {{offers}} · Formati delle confezioni: {{packages}}",

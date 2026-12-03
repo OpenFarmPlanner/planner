@@ -12,6 +12,7 @@ import { downloadTabularFile } from '../export/tabularFile';
 import type { SpreadsheetFormat } from './spreadsheetTypes';
 import { CROP_REF_KEY, cropRefs as buildCropRefs, exchangeHeader, exchangeSheets } from './cropExchangeColumns';
 import type { TabularSheet } from '../export/tabularSheet';
+import { workbookSheets } from './cropWorkbook';
 
 export type SpreadsheetExportFormat = SpreadsheetFormat;
 
@@ -85,18 +86,21 @@ function* cropSheetRows(
 // The editable import-template examples and existing round-trip callers use a matrix.
 export const buildSheetData = (...args: Parameters<typeof cropSheetRows>) => Array.from(cropSheetRows(...args));
 
-/** Cultures, supplier offers, package sizes and the info table of the portable export. */
+/**
+ * Cultures, supplier offers, package sizes and the info table of the portable
+ * export. A `workbook` (ODS, XLSX) adds navigation, dropdowns and editing help.
+ */
 export const buildCropExchangeSheets = (
   crops: Crop[],
   t: SheetT,
   companionsByCrop?: ReadonlyMap<number, CompanionItemsByKind>,
   companionNoteLanguage = 'de',
   exportedAt = new Date(),
+  workbook = false,
 ): TabularSheet[] => {
   const refs = buildCropRefs(crops);
-  return exchangeSheets(
-    crops, refs, cropSheetRows(crops, t, companionsByCrop, companionNoteLanguage, refs), t, exportedAt,
-  );
+  const rows = cropSheetRows(crops, t, companionsByCrop, companionNoteLanguage, refs);
+  return (workbook ? workbookSheets : exchangeSheets)(crops, refs, rows, t, exportedAt);
 };
 
 /** ODS and XLSX write one workbook, CSV one ZIP archive of the same tables. */
@@ -108,7 +112,7 @@ export const exportCropsToSpreadsheet = (
   companionsByCrop?: ReadonlyMap<number, CompanionItemsByKind>,
   companionNoteLanguage = 'de',
 ): void => {
-  const sheets = buildCropExchangeSheets(crops, t, companionsByCrop, companionNoteLanguage);
+  const sheets = buildCropExchangeSheets(crops, t, companionsByCrop, companionNoteLanguage, new Date(), format !== 'csv');
   downloadTabularFile(sheets, format === 'csv' ? 'zip' : format, filename);
 };
 

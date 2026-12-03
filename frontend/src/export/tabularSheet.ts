@@ -1,22 +1,52 @@
+import { isTabularFormula, type TabularFormula } from './workbookFormula';
+
 /** Dates represent a civil date at UTC midnight. Keep IDs with leading zeros as text. */
 export type TabularCell = string | number | boolean | Date | null;
+/** A cell of a written sheet: a value, or a generated formula (ODS and XLSX; CSV writes its value). */
+export type TabularSheetCell = TabularCell | TabularFormula;
+
+/** A dropdown for the data rows of one column: the values of another sheet's column, or fixed choices. */
+export interface TabularValidation {
+  column: number;
+  source: { sheet: string; column: number; firstRow: number; lastRow: number } | { values: readonly string[] };
+  /** Input hint shown on the selected cell, at most 255 characters. */
+  prompt?: string;
+}
+
+/**
+ * Workbook presentation; CSV ignores it. Validations only warn, so a value
+ * outside the list (a newly added key) can still be entered.
+ */
+export interface TabularLayout {
+  /** Bold, frozen first row. */
+  header?: boolean;
+  /** Technical columns, grouped and collapsed so they can be shown again. */
+  hiddenColumns?: readonly number[];
+  validations?: readonly TabularValidation[];
+}
+
 export interface TabularSheet {
   name: string;
   /** Includes the header. Each source is consumed once, in caller-defined order. */
-  rows: Iterable<readonly TabularCell[]>;
+  rows: Iterable<readonly TabularSheetCell[]>;
+  layout?: TabularLayout;
 }
 
 export interface TabularColumn<Key extends string> {
   key: Key;
   header: string;
   /** Use id for both an entity's key and a foreign key in another dataset. */
-  type: 'string' | 'number' | 'boolean' | 'date' | 'id';
+  type: 'string' | 'number' | 'boolean' | 'date' | 'id' | 'formula';
 }
 
-function fieldValue<Key extends string>(record: Partial<Record<Key, TabularCell>>, column: TabularColumn<Key>): TabularCell {
+function fieldValue<Key extends string>(
+  record: Partial<Record<Key, TabularSheetCell>>, column: TabularColumn<Key>,
+): TabularSheetCell {
   const value = Object.hasOwn(record, column.key) ? record[column.key] : null;
   if (value == null) return null;
-  if (column.type === 'id') {
+  if (isTabularFormula(value)) {
+    if (column.type === 'formula') return value;
+  } else if (column.type === 'id') {
     if (typeof value === 'string' || (typeof value === 'number' && Number.isSafeInteger(value))) return String(value);
   } else if (column.type === (value instanceof Date ? 'date' : typeof value)) {
     return value;
@@ -27,13 +57,14 @@ function fieldValue<Key extends string>(record: Partial<Record<Key, TabularCell>
 export function sheetFromRecords<Key extends string>(
   name: string,
   columns: readonly TabularColumn<Key>[],
-  records: Iterable<Partial<Record<Key, TabularCell>>>,
+  records: Iterable<Partial<Record<Key, TabularSheetCell>>>,
+  layout?: TabularLayout,
 ): TabularSheet {
   function* rows() {
     yield columns.map(column => column.header);
     for (const record of records) yield columns.map(column => fieldValue(record, column));
   }
-  return { name, rows: rows() };
+  return { name, rows: rows(), layout };
 }
 
 export function xmlText(value: string): string {

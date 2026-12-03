@@ -728,13 +728,41 @@
       "offerSupplierUrl": "Ligação do fornecedor para a oferta",
       "legacyPrice": "Preço sem tamanho de embalagem",
       "infoKey": "Propriedade",
-      "infoValue": "Valor"
+      "infoValue": "Valor",
+      "cropChoice": "Seleção da cultura",
+      "offerChoice": "Seleção da oferta",
+      "offerLinks": "Ofertas",
+      "cultureLink": "Ir para a cultura",
+      "packageLinks": "Tamanhos de embalagem",
+      "offerLink": "Ir para a oferta"
     },
     "formatCsvZip": "CSV (.zip)",
     "tables": {
       "supplierOffers": "Ofertas de fornecedores",
       "packageSizes": "Tamanhos de embalagem",
-      "info": "Info do ficheiro"
+      "info": "Info do ficheiro",
+      "guide": "Ajuda de edição"
+    },
+    "links": {
+      "offers": "Ofertas ({{number}}) →",
+      "noOffers": "Sem ofertas",
+      "packages": "Tamanhos de embalagem ({{number}}) →",
+      "noPackages": "Sem tamanhos de embalagem",
+      "crop": "← Cultura",
+      "offer": "← Oferta"
+    },
+    "prompts": {
+      "chooseCrop": "Escolha a cultura na lista. Para uma nova cultura, introduza a respetiva chave, p. ex. {{key}}.",
+      "chooseOffer": "Escolha a oferta na lista. Para uma nova oferta, introduza a respetiva chave, p. ex. {{key}}."
+    },
+    "guide": {
+      "links": "As ligações como «Ofertas (2) →» levam às linhas relacionadas; «← Cultura» e «← Oferta» voltam atrás. No LibreOffice, mantenha Ctrl premido ao clicar.",
+      "keys": "As linhas estão ligadas por chaves como C1 e O1. Encontram-se nas colunas recolhidas à esquerda de «{{crops}}» e «{{offers}}» (mostrar com +). Não altere as chaves existentes.",
+      "addCrop": "Nova cultura: adicionar uma linha em «{{crops}}». Se tiver ofertas, introduzir uma nova chave como {{cropKey}} na respetiva coluna de chave.",
+      "addOffer": "Nova oferta: adicionar uma linha em «{{offers}}», escolher a cultura na lista e introduzir uma nova chave de oferta como {{offerKey}} na coluna de chave.",
+      "addPackage": "Novo tamanho de embalagem: adicionar uma linha em «{{packages}}» e escolher a oferta na lista.",
+      "sorting": "Ordenar e filtrar é seguro. A importação usa apenas as chaves, não as posições das linhas, as ligações nem os nomes mostrados por fórmulas.",
+      "selection": "A coluna «{{supplier}}» em «{{crops}}» seleciona o fornecedor para as necessidades de sementes; tem de ter uma oferta para essa cultura."
     }
   },
   "buttons": {
@@ -940,7 +968,8 @@
       "invalidValue": "{{table}}, linha {{row}}: «{{value}}» não é válido em «{{field}}».",
       "duplicateSupplier": "{{table}}, linha {{row}}: esta cultura já tem uma oferta de {{value}}.",
       "missingColumn": "{{table}}: falta a coluna «{{field}}».",
-      "missingTable": "Falta a tabela «{{table}}»."
+      "missingTable": "Falta a tabela «{{table}}».",
+      "formulaCell": "{{table}}, linha {{row}}: «{{field}}» contém uma fórmula. Introduza o valor diretamente."
     },
     "offers": {
       "summary": "Ofertas de fornecedores: {{offers}} · Tamanhos de embalagem: {{packages}}",

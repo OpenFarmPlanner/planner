@@ -12,8 +12,8 @@ import {
   CROP_COLUMNS,
   type SpreadsheetColumnDef,
 } from './spreadsheetColumns';
-import { parseSpreadsheetTables, type SpreadsheetTable } from './spreadsheetFile';
-import type { SpreadsheetRows } from './spreadsheetTypes';
+import { isFormulaCell, parseSpreadsheetTables, type SpreadsheetTable } from './spreadsheetFile';
+import { WORKBOOK_ONLY_KEYS } from './cropWorkbook';
 import { SafeUnzipError } from '../utils/safeUnzip';
 import { CROP_REF_KEY, headerStableKey } from './cropExchangeColumns';
 import { attachExchangeOffers, classifyExchangeTables, formatExchangeIssue } from './cropExchangeImport';
@@ -92,6 +92,8 @@ type CropT = (key: string, options?: Record<string, unknown>) => string;
 interface CultureParseResult extends SpreadsheetParseResult {
   /** The export-local key of each entry, in a portable export (#2000). */
   refs: (string | null)[];
+  /** Sheet row numbers whose key cell is a formula instead of a literal key. */
+  formulaRefRows: number[];
 }
 
 /**
@@ -100,23 +102,26 @@ interface CultureParseResult extends SpreadsheetParseResult {
  * explicitly: a blank cell means none.
  */
 const parseCultureRows = (
-  rows: SpreadsheetRows, translators: CropT[], portable: boolean,
+  table: SpreadsheetTable, translators: CropT[], portable: boolean,
 ): CultureParseResult => {
+  const { rows } = table;
   const headerRow = rows[0] as (string | null)[];
   const headerToKey = buildHeaderToKeyMap(...translators);
   const enumImportMaps = buildEnumImportMaps(...translators);
   const refLabels = new Set(translators.map(t => normalizeHeaderForLookup(t('export.columns.cropKey'))));
   const refColumn = portable ? headerRow.findIndex((h) => headerStableKey(h) === CROP_REF_KEY
     || (typeof h === 'string' && refLabels.has(normalizeHeaderForLookup(h)))) : -1;
+  // Links and selection labels of an ODS/XLSX export (#2001) are generated, never data.
+  const workbookOnly = headerRow.map((h) => portable && WORKBOOK_ONLY_KEYS.has(headerStableKey(h) ?? ''));
   const columnMap: (string | null)[] = headerRow.map((h, index) => {
-    if (!h || index === refColumn) return null;
+    if (!h || index === refColumn || workbookOnly[index]) return null;
     return headerToKey.get(normalizeHeaderForLookup(String(h))) ?? null;
   });
 
   const keyToColDef = new Map(CROP_COLUMNS.map((col) => [col.key, col]));
 
   const warnings: string[] = [];
-  const unrecognized = headerRow.filter((h, i) => h && !columnMap[i] && i !== refColumn);
+  const unrecognized = headerRow.filter((h, i) => h && !columnMap[i] && i !== refColumn && !workbookOnly[i]);
   if (unrecognized.length > 0) {
     warnings.push(i18n.t('crops:import.unrecognizedColumns', { columns: unrecognized.filter(Boolean).join(', ') }));
   }
@@ -127,6 +132,7 @@ const parseCultureRows = (
   const entries: Record<string, unknown>[] = [];
   const rowNumbers: number[] = [];
   const refs: (string | null)[] = [];
+  const formulaRefRows: number[] = [];
 
   for (const [dataIndex, rawRow] of dataRows.entries()) {
     const row = rawRow as (unknown | null)[];
@@ -170,9 +176,10 @@ const parseCultureRows = (
     rowNumbers.push(dataIndex + 2);
     const ref = refColumn === -1 ? '' : String(row[refColumn] ?? '').trim();
     refs.push(ref || null);
+    if (refColumn !== -1 && isFormulaCell(table, dataIndex + 1, refColumn)) formulaRefRows.push(dataIndex + 2);
   }
 
-  return { entries, rowNumbers, skippedRows, warnings: [...warnings, ...numberCellWarnings], refs };
+  return { entries, rowNumbers, skippedRows, warnings: [...warnings, ...numberCellWarnings], refs, formulaRefRows };
 };
 
 const SPREADSHEET_EXTENSIONS = ['xlsx', 'ods', 'csv', 'zip'] as const;
@@ -216,13 +223,13 @@ export const parseSpreadsheetFile = async (file: File): Promise<SpreadsheetParse
   if (!exchange && extension === 'zip' && tables.length !== 1) {
     return emptyResult(i18n.t('crops:import.errors.archiveNotExport'));
   }
-  const rows = exchange ? exchange.cultures.rows : tables[0]?.rows ?? [];
-  if (rows.length < 1) {
+  const cultures = exchange ? exchange.cultures : tables[0] ?? { name: '', rows: [] };
+  if (cultures.rows.length < 1) {
     return emptyResult(i18n.t('crops:import.errors.noSpreadsheetTable'));
   }
-  const { refs, ...result } = parseCultureRows(rows, translators, Boolean(exchange));
+  const { refs, formulaRefRows, ...result } = parseCultureRows(cultures, translators, Boolean(exchange));
   if (!exchange) return result;
-  const issues = attachExchangeOffers(exchange, result.entries, refs, result.rowNumbers, translators);
+  const issues = attachExchangeOffers(exchange, result.entries, refs, result.rowNumbers, translators, formulaRefRows);
   if (!issues.length) return result;
   const t = i18n.getFixedT(currentLanguage, 'crops');
   return { ...result, entries: [], rowNumbers: [], blockingErrors: issues.map(issue => formatExchangeIssue(issue, t)) };

@@ -11,7 +11,8 @@ import { buildCropExchangeSheets, buildSheetData } from '../crops/spreadsheetExp
 import { buildAllCropsExport } from '../crops/exportUtils';
 import type { PortableOffer } from '../crops/supplierOffers';
 import { writeCsvArchive, writeTabularFile } from '../export/tabularFile';
-import type { TabularCell, TabularSheet } from '../export/tabularSheet';
+import type { TabularSheet, TabularSheetCell } from '../export/tabularSheet';
+import { isTabularFormula, text as formulaText } from '../export/workbookFormula';
 
 // Uses the real translations (unlike spreadsheetImport.test.ts, which mocks
 // i18next) because the bug class is "the export writes a localized label the
@@ -592,7 +593,7 @@ describe('portable crop export with supplier offers (#2000)', () => {
     return new File([data as BlobPart], `kulturen.${format === 'csv' ? 'zip' : format}`);
   };
 
-  const materialize = (sheets: TabularSheet[]): { name: string; rows: TabularCell[][] }[] => (
+  const materialize = (sheets: TabularSheet[]): { name: string; rows: TabularSheetCell[][] }[] => (
     sheets.map(sheet => ({ name: sheet.name, rows: Array.from(sheet.rows, row => [...row]) }))
   );
 
@@ -637,7 +638,7 @@ describe('portable crop export with supplier offers (#2000)', () => {
   const OFFERS = 1;
   const PACKAGES = 2;
   const INFO = 3;
-  it.each<[string, (tables: { rows: TabularCell[][] }[]) => void, string]>([
+  it.each<[string, (tables: { rows: TabularSheetCell[][] }[]) => void, string]>([
     ['an offer pointing to an unknown crop', tables => { tables[OFFERS].rows[1][1] = 'C9'; }, 'import.exchange.unknownKey'],
     ['a duplicate offer key', tables => { tables[OFFERS].rows[2][0] = 'O1'; }, 'import.exchange.duplicateKey'],
     ['a missing offer key', tables => { tables[OFFERS].rows[1][0] = null; }, 'import.exchange.missingKey'],
@@ -683,6 +684,110 @@ describe('portable crop export with supplier offers (#2000)', () => {
   it('rejects a damaged archive', async () => {
     const result = await parseSpreadsheetFile(new File([strToU8('PK not really')], 'kulturen.zip'));
     expect(result.warnings).toEqual([i18n.t('crops:import.errors.archiveInvalid')]);
+  });
+
+  describe('navigable workbooks (#2001)', () => {
+    const workbook = (crops: Crop[], language = 'en') => materialize(
+      buildCropExchangeSheets(crops, i18n.getFixedT(language, 'crops'), undefined, 'de', new Date(), true),
+    );
+    const column = (table: { rows: TabularSheetCell[][] }, key: string) => (
+      table.rows[0].findIndex(cell => typeof cell === 'string' && cell.endsWith(`[${key}]`))
+    );
+    const valueOf = (cell: TabularSheetCell) => (isTabularFormula(cell) ? cell.value : cell);
+    const offersOf = (entry: Record<string, unknown>) => (entry.supplier_offers as PortableOffer[])
+      .map(offer => [offer.supplier_name, offer.packages.map(size => [size.size_value, size.size_unit, size.price === null ? null : Number(size.price)])]);
+
+    it.each(SUPPORTED_LANGUAGES.flatMap(({ code }) => (['xlsx', 'ods'] as const)
+      .map(format => [code, format] as const)))('reads every offer back from a %s %s workbook', async (language, format) => {
+      const sheets = buildCropExchangeSheets(OFFER_CROPS, i18n.getFixedT(language, 'crops'), undefined, 'de', new Date(), true);
+      const file = writeFile(sheets, format);
+      await i18n.changeLanguage(language === 'de' ? 'pt' : 'de');
+
+      const result = await parseSpreadsheetFile(file);
+
+      expect(result.warnings).toEqual([]);
+      expect(result.blockingErrors).toBeUndefined();
+      expect(result.entries.map(entry => entry.selected_supplier_name)).toEqual([NORTH, null, null]);
+      result.entries.forEach((entry, index) => {
+        expect(comparable(entry.supplier_offers)).toEqual(comparable(expected[index].supplier_offers));
+      });
+    });
+
+    it('adds links, lookups, dropdowns and grouped keys only to the workbook', () => {
+      const [cultures, offers, packages, guide, info] = workbook(OFFER_CROPS);
+      expect(cultures.rows[1].slice(0, 5).map(valueOf)).toEqual(['C1', 'C1 · Karotte – Nantaise 2', 'Karotte', 'Nantaise 2', 'Offers (2) →']);
+      expect(cultures.rows[3].slice(0, 5).map(valueOf)).toEqual(['C3', 'C3 · Phacelia', 'Phacelia', '', 'No offers']);
+      expect(offers.rows[3][column(offers, 'crop_ref')]).toBe('C2 · Karotte – Rote Riesen');
+      expect(valueOf(offers.rows[1][column(offers, 'offer_choice')])).toBe(`O1 · Karotte – Nantaise 2 · ${NORTH}`);
+      expect(valueOf(offers.rows[1][column(offers, 'package_links')])).toBe('Package sizes (3) →');
+      expect(valueOf(offers.rows[3][column(offers, 'package_links')])).toBe('No package sizes');
+      expect(valueOf(packages.rows[4][column(packages, 'supplier_name')])).toBe(SOUTH);
+      expect(packages.rows[4][column(packages, 'offer_ref')]).toBe(`O2 · Karotte – Nantaise 2 · ${SOUTH}`);
+      expect(guide.rows).toHaveLength(8);
+      expect(info.rows[1]).toEqual(['format', 'openfarmplanner.crops']);
+      // CSV keeps the #2000 tables without workbook-only columns or bare-key labels.
+      const csv = materialize(buildCropExchangeSheets(OFFER_CROPS, i18n.getFixedT('en', 'crops')));
+      expect(csv).toHaveLength(4);
+      expect(column(csv[1], 'offer_choice')).toBe(-1);
+      expect(csv[1].rows[1][column(csv[1], 'crop_ref')]).toBe('C1');
+      expect(csv.flatMap(table => table.rows.flat()).some(isTabularFormula)).toBe(false);
+    });
+
+    it.each(['xlsx', 'ods'] as const)('keeps references through sorted rows, duplicate names and an added package in %s', async (format) => {
+      await i18n.changeLanguage('en');
+      const crops = [
+        ...OFFER_CROPS,
+        { id: 4, name: 'Pastinake', variety: 'Nantaise 2', supplier_data: [
+          { supplier: { id: 2, name: NORTH }, package_currency: 'EUR', packaging_sizes: [{ size_value: 5, size_unit: 'g', price: '2.0000' }] },
+        ] },
+      ] as unknown as Crop[];
+      const [cultures, offers, packages, ...rest] = workbook(crops);
+      const reversed = (rows: TabularSheetCell[][]) => [rows[0], ...rows.slice(1).reverse()];
+      // The offer of "Karotte – Rote Riesen" gets a package chosen by its label.
+      const riesen = offers.rows.find(row => row[column(offers, 'offer_ref')] === 'O3')!;
+      const added: TabularSheetCell[] = packages.rows[0].map(() => null);
+      added[column(packages, 'offer_ref')] = valueOf(riesen[column(offers, 'offer_choice')]);
+      added[column(packages, 'size_value')] = 25;
+      added[column(packages, 'size_unit')] = 'g';
+      added[column(packages, 'price')] = 1.2;
+      const file = writeFile([
+        { name: cultures.name, rows: reversed(cultures.rows) },
+        { name: offers.name, rows: reversed(offers.rows) },
+        { name: packages.name, rows: [...reversed(packages.rows), added] },
+        ...rest,
+      ], format);
+
+      const result = await parseSpreadsheetFile(file);
+
+      expect(result.warnings).toEqual([]);
+      expect(result.blockingErrors).toBeUndefined();
+      expect(result.entries.map(entry => [entry.name, entry.variety ?? null])).toEqual([
+        ['Pastinake', 'Nantaise 2'], ['Phacelia', null], ['Karotte', 'Rote Riesen'], ['Karotte', 'Nantaise 2'],
+      ]);
+      expect(offersOf(result.entries[0])).toEqual([[NORTH, [[5, 'g', 2]]]]);
+      expect(offersOf(result.entries[2])).toEqual([[SOUTH, [[25, 'g', 1.2]]]]);
+      expect(offersOf(result.entries[3])).toEqual([
+        [SOUTH, [[1000, 'seeds', 12.9], [0.5, 'g', 3.5]]],
+        [NORTH, [[50, 'g', null], [10, 'g', 0], [100, 'seeds', 4]]],
+      ]);
+    });
+
+    it.each<[string, (tables: { rows: TabularSheetCell[][] }[]) => void]>([
+      ['an offer reference', tables => { tables[1].rows[1][column(tables[1], 'crop_ref')] = { formula: formulaText('C2'), value: 'C2' }; }],
+      ['a package price', tables => { tables[2].rows[1][column(tables[2], 'price')] = { formula: formulaText('9'), value: 9 }; }],
+      ['a culture key', tables => { tables[0].rows[1][0] = { formula: formulaText('C1'), value: 'C1' }; }],
+    ])('blocks a formula in %s instead of importing its cached result', async (_case, edit) => {
+      await i18n.changeLanguage('en');
+      for (const format of ['xlsx', 'ods'] as const) {
+        const tables = workbook(OFFER_CROPS);
+        edit(tables);
+
+        const result = await parseSpreadsheetFile(writeFile(tables, format));
+
+        expect(result.entries).toEqual([]);
+        expect(result.blockingErrors).toEqual([expect.stringMatching(/contains a formula/)]);
+      }
+    });
   });
 
   it('still reads a single flat culture table in a ZIP archive', async () => {

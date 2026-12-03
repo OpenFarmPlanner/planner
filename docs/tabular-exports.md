@@ -46,6 +46,20 @@ receives a leading apostrophe in CSV, including in headers. Workbook string
 cells keep the literal value. Culture-specific enum and boolean labels come
 from the crop adapter in the chosen language.
 
+## Workbook formulas and layout
+
+A sheet can carry a `layout` (ignored by CSV): a bold, frozen header row,
+`hiddenColumns` written as a collapsed column group, and `validations`, list
+dropdowns over another sheet's column or fixed labels with an optional input
+hint. Dropdowns only warn. A cell can also be a `TabularFormula`, built from
+the expression tree in `export/workbookFormula.ts` and rendered as Excel A1
+syntax (XLSX) or OpenFormula (ODS); the formula carries its export-time value,
+which CSV writes instead. Formulas are generated only from that tree, never
+from user text, so formula-like strings stay literal cells. XLSX sets
+`fullCalcOnLoad`; the readers mark formula cells (`SpreadsheetTable.formulas`)
+so an import can refuse cached results. The crop workbook uses this for its
+navigation, see [crop spreadsheet import](crop-spreadsheet-import.md#workbook-navigation-2001).
+
 ## Project scope and size
 
 Dataset loaders own authorization. Use the existing membership-enforced API
