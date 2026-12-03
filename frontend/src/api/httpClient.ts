@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { assertActiveProject } from './projectRequestScope';
 import type { InternalAxiosRequestConfig } from 'axios';
 import i18n from 'i18next';
 import { isAuthenticationExpiredError, isMissingProjectHeaderError } from './errors';
@@ -121,6 +122,7 @@ httpClient.interceptors.request.use((config) => {
   // after switchActiveProject(). See docs/architecture-overview.md
   // ("Project, user, and permission model").
   const activeProjectId = window.localStorage.getItem('activeProjectId');
+  if (config.expectedProjectId !== undefined) assertActiveProject(config.expectedProjectId, activeProjectId);
   if (activeProjectId) {
     config.headers = config.headers ?? {};
     config.headers['X-Project-Id'] = activeProjectId;

@@ -1,4 +1,5 @@
 import { useState, useCallback, useRef, type ChangeEvent } from 'react';
+import { assertActiveProject } from '../api/projectRequestScope';
 import { cropAPI, cropCompanionAPI, type Crop } from '../api/api';
 import { buildCompanionItemsByCrop, type CompanionItemsByKind } from '../crops/companions';
 import { usePlantFamilies } from '../crops/plantFamilies';
@@ -31,12 +32,14 @@ export type ExportFormat = SpreadsheetExportFormat | 'json';
 export type ExportScope = 'current' | 'all';
 
 interface UseCropImportExportConfig {
+  activeProjectId: number | null;
   selectedCrop: Crop | undefined;
   refreshCropsAfterImport: (projectId: number) => Promise<boolean>;
   showSnackbar: (message: string, severity: 'success' | 'error' | 'info') => void;
 }
 
 export function useCropImportExport({
+  activeProjectId,
   selectedCrop,
   refreshCropsAfterImport,
   showSnackbar,
@@ -232,13 +235,13 @@ export function useCropImportExport({
 
   // Neighbours name their crops, so the whole crop list is needed even when
   // exporting a single Kultur.
-  const loadCompanionsByCrop = useCallback(async (): Promise<{
+  const loadCompanionsByCrop = useCallback(async (projectId: number): Promise<{
     allCrops: Crop[];
     companionsByCrop: Map<number, CompanionItemsByKind>;
   }> => {
     const [allCrops, relations] = await Promise.all([
-      cropAPI.listAll().then((response) => response.results),
-      cropCompanionAPI.list().then((response) => response.data),
+      cropAPI.listAll(undefined, projectId).then((response) => response.results),
+      cropCompanionAPI.list(projectId).then((response) => response.data),
     ]);
     return { allCrops, companionsByCrop: buildCompanionItemsByCrop(allCrops, relations, plantFamilies.getName) };
   }, [plantFamilies.getName]);
@@ -247,23 +250,26 @@ export function useCropImportExport({
     const exportLanguage = normalizeLanguageTag(i18n?.resolvedLanguage ?? i18n?.language) ?? 'de';
     const exportT = i18n?.getFixedT ? i18n.getFixedT(exportLanguage, 'crops') : t;
     try {
-      const { allCrops, companionsByCrop } = await loadCompanionsByCrop();
+      assertActiveProject(activeProjectId);
+      const { allCrops, companionsByCrop } = await loadCompanionsByCrop(activeProjectId);
+      assertActiveProject(activeProjectId);
       const currentCrop = scope === 'current' && selectedCrop
-        ? allCrops.find(crop => crop.id === selectedCrop.id) ?? selectedCrop
+        ? allCrops.find(crop => crop.id === selectedCrop.id)
         : undefined;
+      if (scope === 'current' && !currentCrop) throw new Error('The selected crop is unavailable.');
       if (format === 'json') {
         if (currentCrop) {
           const exportPayload = buildSingleCropExport(currentCrop, undefined, companionsByCrop);
-          const filename = buildSingleCropFilename(currentCrop, t);
+          const filename = buildSingleCropFilename(currentCrop, exportT);
           downloadJsonFile(exportPayload, filename);
         } else {
           const exportPayload = buildAllCropsExport(allCrops, undefined, companionsByCrop);
-          const filename = buildAllCropsFilename(t);
+          const filename = buildAllCropsFilename(exportT);
           downloadJsonFile(exportPayload, filename);
         }
       } else {
         const cropsToExport: Crop[] = currentCrop ? [currentCrop] : allCrops;
-        const filename = buildSpreadsheetFilename(format, scope === 'current' ? 'single' : 'all', t, currentCrop);
+        const filename = buildSpreadsheetFilename(format, scope === 'current' ? 'single' : 'all', exportT, currentCrop);
         exportCropsToSpreadsheet(cropsToExport, format, filename, exportT, companionsByCrop, exportLanguage);
       }
       showSnackbar(t('export.success'), 'success');
@@ -273,7 +279,7 @@ export function useCropImportExport({
       showSnackbar(t('messages.fetchError'), 'error');
       return false;
     }
-  }, [loadCompanionsByCrop, selectedCrop, showSnackbar, t, i18n]);
+  }, [activeProjectId, loadCompanionsByCrop, selectedCrop, showSnackbar, t, i18n]);
 
   const handleImportStart = async () => {
     const projectId = importProjectRef.current;

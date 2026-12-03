@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { unzipSync } from 'fflate';
 import {
   buildSpreadsheetFile,
-  computeColumnWidths,
   parseSpreadsheetRows,
   type SpreadsheetRows,
 } from '../crops/spreadsheetFile';
@@ -22,8 +21,8 @@ describe('spreadsheetFile', () => {
     const expectedRows = format === 'csv'
       ? [
         ['Name', 'Sorte', 'Wachstumszeit', 'Mehrjährig'],
-        ['Tomate', 'Roma', '70', 'nein'],
-        ['Salat', 'Maikönig', '42', 'ja'],
+        ['Tomate', 'Roma', '70', 'false'],
+        ['Salat', 'Maikönig', '42', 'true'],
       ]
       : rows;
 
@@ -62,16 +61,15 @@ describe('spreadsheetFile', () => {
   });
 
   describe('column widths', () => {
-    it('fits each column to its longest cell, header included', () => {
-      expect(computeColumnWidths(rows)).toEqual([8, 10, 15, 12]);
-    });
-
-    it('caps a very long cell and keeps short columns readable', () => {
-      expect(computeColumnWidths([['Notizen', 'x'], ['a'.repeat(500), null]])).toEqual([50, 6]);
-    });
-
     const unzipText = (file: Uint8Array | string, path: string): string =>
       new TextDecoder().decode(unzipSync(file as Uint8Array)[path]);
+
+    it('caps long notes and gives empty or short columns a readable width', () => {
+      const file = buildSpreadsheetFile([['Notes', 'x'], ['a'.repeat(500), null]], 'xlsx');
+      const sheet = unzipText(file, 'xl/worksheets/sheet1.xml');
+      expect(sheet).toContain('<col min="1" max="1" width="50"');
+      expect(sheet).toContain('<col min="2" max="2" width="6"');
+    });
 
     it('writes the widths into an xlsx sheet', () => {
       const sheet = unzipText(buildSpreadsheetFile(rows, 'xlsx'), 'xl/worksheets/sheet1.xml');
@@ -83,7 +81,7 @@ describe('spreadsheetFile', () => {
       const content = unzipText(buildSpreadsheetFile(rows, 'ods'), 'content.xml');
 
       expect(content).toContain('style:column-width="3.00cm"');
-      expect(content).toContain('<table:table-column table:style-name="co3"/>');
+      expect(content).toContain('<table:table-column table:style-name="w15"/>');
     });
   });
 });

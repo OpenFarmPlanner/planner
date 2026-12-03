@@ -56,13 +56,18 @@ def live_queue():
     return queue, rows
 
 
-def metadata(numbers):
+def metadata(numbers, files=False):
     """Fetch lightweight implementation evidence. Codex resolves ambiguous links in the live preflight."""
     out = {}
+    changed = (
+        " files(first:100) { pageInfo { hasNextPage } nodes { path changeType } }"
+        if files
+        else ""
+    )
     for start in range(0, len(numbers), 25):
         chunk = numbers[start : start + 25]
         fields = " ".join(
-            f"i{n}: issue(number:{n}) {{ number state stateReason title closedByPullRequestsReferences(first:50,includeClosedPrs:true) {{ pageInfo {{ hasNextPage }} nodes {{ number state mergeCommit {{ oid }} }} }} }}"
+            f"i{n}: issue(number:{n}) {{ number state stateReason title closedByPullRequestsReferences(first:50,includeClosedPrs:true) {{ pageInfo {{ hasNextPage }} nodes {{ number state mergeCommit {{ oid }}{changed} }} }} }}"
             for n in chunk
         )
         query = (
@@ -79,6 +84,48 @@ def metadata(numbers):
                 raise ValueError(f"Cannot verify queue issue #{n}.")
             out[n] = issue
     return out
+
+
+# Read by the running backend (settings.API_GUIDE_PATH), as in scripts/ci/classify_changes.cjs.
+RUNTIME_DOCS = {"docs/api.md"}
+
+
+def is_documentation(path):
+    if path in RUNTIME_DOCS:
+        return False
+    if path.startswith("docs/"):
+        return True
+    return path.endswith(".md") and ("/" not in path or path.startswith(".claude/"))
+
+
+def documentation_only(live):
+    """Closed as completed, with only merged closing PRs that changed documentation alone."""
+    linked = live.get("closedByPullRequestsReferences") or {}
+    prs = linked.get("nodes") or []
+    if (
+        live.get("state") != "CLOSED"
+        or live.get("stateReason") != "COMPLETED"
+        or not prs
+        or linked["pageInfo"]["hasNextPage"]
+    ):
+        return False
+    for pr in prs:
+        changed = pr.get("files")
+        if (
+            pr["state"] != "MERGED"
+            or not pr.get("mergeCommit")
+            or not changed
+            or changed["pageInfo"]["hasNextPage"]
+            or not changed["nodes"]
+            # Renames and copies expose only their destination in this API.
+            or not all(
+                f.get("changeType") in {"ADDED", "MODIFIED", "DELETED"}
+                and is_documentation(f["path"])
+                for f in changed["nodes"]
+            )
+        ):
+            return False
+    return True
 
 
 def plan(mode, results, decisions, queue, rows, info):
@@ -114,6 +161,21 @@ def plan(mode, results, decisions, queue, rows, info):
             else:
                 reason = "verify for batch removal"
             entries.append(entry(n, reason))
+        for n, row in rows.items():
+            if row["pr"] or row["checked"] or n in active:
+                continue
+            live = info.get(n, {})
+            if documentation_only(live):
+                item = entry(n, "verify documentation-only removal")
+                item["implementation"] = [
+                    dict(
+                        pr=p["number"],
+                        mergeCommit=p["mergeCommit"]["oid"],
+                        files=[f["path"] for f in p["files"]["nodes"]],
+                    )
+                    for p in live["closedByPullRequestsReferences"]["nodes"]
+                ]
+                entries.append(item)
     else:
         for n, row in rows.items():
             if row["pr"] or row["checked"]:
@@ -179,13 +241,16 @@ def launch(mode, preview=False, agent="auto"):
     numbers = [
         n
         for n, row in rows.items()
-        if not row["pr"] and (mode == "refresh" or n in accepted)
+        if not row["pr"] and (mode == "refresh" or n in accepted or not row["checked"])
     ]
-    info = metadata(numbers)
-    if mode == "sync":
-        for n, sources in references(numbers).items():
-            info[n]["issueReferences"] = issue_links(n, sources)
+    info = metadata(numbers, files=mode == "sync")
     job = plan(mode, results, decisions, queue, rows, info)
+    if mode == "sync":
+        candidates = {
+            entry["issue"]: entry for entry in job["entries"] if entry["issue"] in info
+        }
+        for n, sources in references(sorted(candidates)).items():
+            candidates[n]["references"] = issue_links(n, sources)
     print(f"OpenFarmPlanner #{job['queue']} · {mode}")
     positional = [
         i

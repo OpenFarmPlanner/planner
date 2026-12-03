@@ -42,6 +42,12 @@ export function buildDownloadFilename(
   extension: string,
   parts: readonly string[] = [],
 ): string {
-  const stem = [downloadFilenameWord(t, key), ...parts.filter(Boolean)].join('_');
+  if (!/^[a-z0-9]{1,10}$/i.test(extension)) throw new Error('Invalid download extension.');
+  const safeParts = parts.map(part => withoutControlCharacters(part).replace(UNSAFE_CHARACTERS, '_').trim());
+  const fullStem = [downloadFilenameWord(t, key), ...safeParts.filter(Boolean)].join('_');
+  // Reserve space for the extension and a possible Windows device-name prefix.
+  const { read } = new TextEncoder().encodeInto(fullStem, new Uint8Array(253 - extension.length));
+  let stem = fullStem.slice(0, read).replace(/[. ]+$/g, '') || 'export';
+  if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(stem)) stem = '_' + stem;
   return `${stem}.${extension}`;
 }

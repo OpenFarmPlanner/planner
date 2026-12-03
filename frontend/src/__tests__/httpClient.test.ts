@@ -156,6 +156,25 @@ describe('httpClient', () => {
       expect(adapter.mock.calls[1][0].timeout).toBe(0);
     });
 
+    it('only dispatches a pinned export request in its originating project', async () => {
+      const { default: httpClient } = await import('../api/httpClient');
+      const adapter = vi.fn<AxiosAdapter>(async config => ({
+        data: {}, status: 200, statusText: 'OK', headers: {}, config,
+      }));
+      const previous = localStorage.getItem('activeProjectId');
+      try {
+        localStorage.setItem('activeProjectId', '31');
+        await httpClient.get('/crops/', { expectedProjectId: 31, adapter });
+        localStorage.setItem('activeProjectId', '32');
+        await expect(httpClient.get('/crops/?page=2', { expectedProjectId: 31, adapter })).rejects.toThrow();
+        expect(adapter).toHaveBeenCalledTimes(1);
+        expect(adapter.mock.calls[0][0].headers.get('X-Project-Id')).toBe('31');
+      } finally {
+        if (previous === null) localStorage.removeItem('activeProjectId');
+        else localStorage.setItem('activeProjectId', previous);
+      }
+    });
+
     it('preserves explicit season scope on a single request without changing the saved selection', async () => {
       const { default: httpClient } = await import('../api/httpClient');
       const adapter = vi.fn<AxiosAdapter>(async config => ({

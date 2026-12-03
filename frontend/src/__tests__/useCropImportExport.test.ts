@@ -55,6 +55,7 @@ function setup(selectedCrop: Crop | null = CROP) {
   const refreshCropsAfterImport = vi.fn().mockResolvedValue(true);
   const showSnackbar = vi.fn();
   const view = renderHook(() => useCropImportExport({
+    activeProjectId: 42,
     selectedCrop: selectedCrop ?? undefined,
     refreshCropsAfterImport,
     showSnackbar,
@@ -578,12 +579,25 @@ describe('useCropImportExport', () => {
       expect(json.downloadJson).toHaveBeenCalledWith({ crops: [CROP] }, 'all.json');
     });
 
-    it('falls back to fetching everything when "current" has no crop selected', async () => {
-      const view = setup(null);
+    it.each(['ods', 'xlsx', 'csv', 'json'] as const)('rejects stale or missing selections in %s', async format => {
+      for (const selected of [null, { id: 99, name: 'Previous project' } as Crop]) {
+        const view = setup(selected);
+        await act(async () => { expect(await view.result.current.handleExport('current', format)).toBe(false); });
+      }
+      expect(json.downloadJson).not.toHaveBeenCalled();
+      expect(spreadsheet.exportToSpreadsheet).not.toHaveBeenCalled();
+    });
 
-      await act(async () => { await view.result.current.handleExport('current', 'json'); });
-
-      expect(api.listAll).toHaveBeenCalled();
+    it('pins both sources and discards results after a project switch', async () => {
+      api.listCompanions.mockImplementationOnce(async () => {
+        window.localStorage.setItem('activeProjectId', '43');
+        return { data: [] };
+      });
+      const view = setup();
+      await act(async () => { expect(await view.result.current.handleExport('all', 'ods')).toBe(false); });
+      expect(api.listAll).toHaveBeenCalledWith(undefined, 42);
+      expect(api.listCompanions).toHaveBeenCalledWith(42);
+      expect(spreadsheet.exportToSpreadsheet).not.toHaveBeenCalled();
     });
 
     it('writes a spreadsheet for a spreadsheet format', async () => {

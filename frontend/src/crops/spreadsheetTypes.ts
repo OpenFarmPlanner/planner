@@ -1,5 +1,5 @@
 /** Spreadsheet formats supported by crop import and export. */
-export type SpreadsheetFormat = 'xlsx' | 'ods' | 'csv';
+export type { TabularFormat as SpreadsheetFormat } from '../export/tabularFormats';
 
 /** A scalar value that can be represented in a spreadsheet cell. */
 export type SpreadsheetCell = string | number | boolean | null;

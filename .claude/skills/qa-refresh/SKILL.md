@@ -1,6 +1,6 @@
 ---
 name: qa-refresh
-description: Update the owner's local .qa-review acceptance dashboard for OpenFarmPlanner's queue #1058 - first remove verified Accepted rows from the queue and archive their cards (sync), then build new cards for recently closed, merged implementation work (refresh). Use for an owner-requested QA dashboard refresh or sync.
+description: Update the owner's local .qa-review acceptance dashboard for OpenFarmPlanner's queue #1058 - first remove verified Accepted and documentation-only rows from the queue and archive them (sync), then build new cards for recently closed, merged implementation work (refresh). Use for an owner-requested QA dashboard refresh or sync.
 ---
 
 # QA refresh
@@ -9,8 +9,8 @@ Rules: `CLAUDE.md` ("QA / Exploratory Testing") and `docs/testing-and-ci.md`
 ("Keeping a local acceptance dashboard on main"), which owns the standing
 pre-authorization for this workflow. A refresh has two phases, in this order:
 
-0. **Sync** — remove the queue rows whose dashboard decision is Accepted and
-   archive their cards (section 0). Its single verified queue edit is the only
+0. **Sync** — remove the queue rows whose dashboard decision is Accepted, and
+   verified documentation-only rows, and archive them (section 0). Its single verified queue edit is the only
    GitHub write this skill makes.
 1. **Refresh** — add cards for work finished since the last refresh
    (sections 1–5), read-only on GitHub: no issues, comments, labels or queue
@@ -23,7 +23,7 @@ first. For `ofp-qa sync` or a cleanup-only request, run section 0 alone. Do not
 confuse this with `issue-and-queue`'s cleanup, which removes rows the owner
 **checked** in #1058; dashboard Accepted rows stay unchecked by design.
 
-## 0. Sync: remove Accepted rows
+## 0. Sync: remove Accepted and documentation-only rows
 
 1. Start from current trusted `main`. Freeze a candidate manifest the way the
    launcher does: preview with
@@ -43,6 +43,13 @@ confuse this with `issue-and-queue`'s cleanup, which removes rows the owner
    or closed-unmerged implementation PR or an explicit `PR #N` gate prevents
    removal. Skip anything changed or uncertain and say why. Rows already absent
    are local-only reconciliations.
+   For a `verify documentation-only removal` entry there is no card or
+   decision. Instead verify that the issue is closed as completed, and that
+   every implementation PR (closing and timeline-connected) is merged, has its
+   merge commit on `origin/main` and changed only `docs/`, root or `.claude/` Markdown files
+   other than `docs/api.md` (the served API schema description). Keep renames,
+   copies and unrecognized change types on the normal QA route because the file
+   list supplies only one path. Any other changed file also keeps that route.
 3. Show the eligible rows (with their manual hints), the skips and each
    explicit QA follow-up. Follow-ups keep their own rows; never remove them
    with the original.
@@ -61,6 +68,8 @@ confuse this with `issue-and-queue`'s cleanup, which removes rows the owner
    `related-issues.json`, `linked-followups.json`, the pre-publication
    `report.md`/`sync-preview.json`, `test-data/dist/qa-projects.json` as
    `qa-projects.json`, and copies of the cards' screenshots and logs.
+   Record removed documentation-only rows with their PRs, merge commits and
+   changed files in `documentation-only.json`.
    Originals stay in place so existing links keep working.
 6. Remove those cards and decisions from the active files. Re-read the live
    decisions first and never write back an earlier snapshot. Set the remaining
@@ -98,7 +107,8 @@ confuse this with `issue-and-queue`'s cleanup, which removes rows the owner
    cards against those same states when inspecting the live queue.
 5. Exclude discovery/RFC-only rows (doc-only PRs, no app behavior — check the
    PR's changed files) the same way the existing `results.json` `exclusions`
-   field already tracks them.
+   field already tracks them. The next sync removes such rows from the queue
+   (section 0); keep GitHub read-only here.
 6. List what you found before testing anything, the same way section 0
    previews before writing.
 
