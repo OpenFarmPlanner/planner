@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 import os
 import shutil
@@ -291,6 +292,305 @@ match = "^main$"
         with patch.object(release, 'git', return_value=f'{sha} {plan["source"]} {"a" * 40}'), \
              self.assertRaises(ValueError):
             release.validate_commit(sha, plan)
+
+
+    def test_hotfix_prerelease_on_production_backport_does_not_change_main_version(self):
+        self.real_run('git', 'switch', '--detach', 'v1.0.0')
+        self.real_run('git', 'commit', '--allow-empty', '-qm', 'fix: backport only')
+        self.real_run('git', 'tag', 'v1.0.0-hotfix.1')
+        self.real_run('git', 'switch', 'main')
+        self.assertEqual(self.real_run('semantic-release', 'version', '--print'), '1.0.1')
+
+
+class HotfixPublicationTests(unittest.TestCase):
+    def setUp(self):
+        from scripts.ci import hotfix_release
+
+        self.hotfix = hotfix_release
+        self.base, self.head, self.source, self.parent = ('a' * 40, 'b' * 40, 'c' * 40, 'd' * 40)
+        self.tree = 'e' * 40
+        self.frontend_changes = ''
+        self.rules = [{'context': 'quality', 'app_id': 15368}]
+        self.plan = {'tag': 'v1.2.3-hotfix.1', 'base': self.base, 'head': self.head,
+                     'patches': [{'commit': self.source}], 'review_pr': 99}
+        repo = {'full_name': release.REPO}
+        self.pr = {'number': 99, 'user': {'id': 1}, 'state': 'open', 'draft': False, 'merged': False,
+                   'head': {'sha': self.head, 'ref': 'hotfix/fix', 'repo': repo},
+                   'base': {'sha': self.base, 'ref': 'hotfix/base', 'repo': repo}}
+
+    def api(self, endpoint, payload=None, *, missing=False):
+        if endpoint == 'releases/tags/v1.2.3':
+            return {'tag_name': 'v1.2.3', 'draft': False, 'prerelease': False}
+        if endpoint == 'branches/main/protection/required_status_checks':
+            return {'strict': True, 'checks': self.rules}
+        if endpoint == 'pulls/99':
+            return self.pr
+        raise AssertionError(endpoint)
+
+    def git(self, *args):
+        if args[0] in ('fetch', 'merge-base'):
+            return ''
+        if args == ('rev-parse', 'FETCH_HEAD'):
+            return self.head
+        if args == ('rev-parse', f'{self.source}^'):
+            return self.parent
+        if args[:2] == ('diff', '--name-only'):
+            return self.frontend_changes
+        if args[:2] == ('rev-list', '--first-parent'):
+            return self.head
+        if args[0] == 'rev-list':
+            return f'{args[-1]} {self.base if args[-1] == self.head else self.parent}'
+        if args[0] == 'merge-tree' or args == ('rev-parse', f'{self.head}^{{tree}}'):
+            return self.tree
+        raise AssertionError(args)
+
+    def test_missing_plan_prevents_workflow_publication(self):
+        with tempfile.TemporaryDirectory() as directory:
+            plan = Path(directory) / 'hotfix_release_plan.json'
+            output = Path(directory) / 'output'
+            output.touch()
+            with (
+                patch.object(self.hotfix, 'PLAN', plan),
+                patch.dict(os.environ, {'GITHUB_OUTPUT': str(output)}),
+                patch.object(self.hotfix, 'verify') as verify,
+                patch.object(self.hotfix, 'publish') as publish,
+            ):
+                self.hotfix.main(['verify'])
+                self.assertEqual(output.read_text(encoding='utf-8'), '')
+                with self.assertRaisesRegex(SystemExit, 'No reviewed hotfix release plan'):
+                    self.hotfix.main(['publish'])
+                verify.assert_not_called()
+                publish.assert_not_called()
+
+    def test_hotfix_checks_exact_tree_pr_base_and_successful_actions(self):
+        with (
+            patch.object(self.hotfix, 'tag_commit', return_value=self.base),
+            patch.object(self.hotfix, 'api', side_effect=self.api),
+            patch.object(self.hotfix, 'git', side_effect=self.git),
+            patch.object(self.hotfix, 'blob', return_value=b'fixture'),
+            patch.object(self.hotfix, 'versions', return_value='1.2.3'),
+            patch.object(self.hotfix, 'validate_release_workflow', return_value=self.head),
+            patch.object(self.hotfix, 'require_checks') as required,
+            patch.object(self.hotfix, 'require_code_review') as require_code_review,
+        ):
+            self.assertEqual(self.hotfix.validate(self.plan), (self.plan['tag'], self.head))
+            pr, rules = required.call_args.args
+            self.assertEqual(pr['head']['sha'], self.head)
+            contexts = [rule['context'] for rule in rules]
+            self.assertIn('security-review-completion', contexts)
+            self.assertIn('Full release E2E result', contexts)
+            self.assertIn('backend-postgres-tests (15)', contexts)
+            self.assertIn('backend-postgres-tests (16)', contexts)
+            self.assertIn('backend-compatibility-tests (3.12)', contexts)
+            self.assertIn('backend-compatibility-tests (3.14)', contexts)
+            self.assertNotIn('backend-postgres-tests', contexts)
+            self.assertNotIn('frontend-build', contexts)
+            self.assertNotIn('Review dependency changes', contexts)
+            self.frontend_changes = 'frontend/package-lock.json\nbackend/pdm.lock'
+            with patch.object(self.hotfix, 'LEGACY_CI_SHA256', hashlib.sha256(b'fixture').hexdigest()):
+                self.assertEqual(self.hotfix.validate(self.plan), (self.plan['tag'], self.head))
+                legacy_contexts = [rule['context'] for rule in required.call_args.args[1]]
+                self.assertIn('backend-postgres-tests', legacy_contexts)
+                self.assertIn('frontend-build', legacy_contexts)
+                self.assertNotIn('backend-postgres-tests (15)', legacy_contexts)
+                self.assertIn('Review dependency changes', legacy_contexts)
+                self.assertIn('npm audit (frontend)', legacy_contexts)
+                self.assertIn('pip-audit (backend)', legacy_contexts)
+            self.assertTrue(all(rule['app_id'] == 15368 for rule in rules))
+            self.assertEqual(required.call_args.kwargs['passing_conclusions'], {'success'})
+            require_code_review.assert_called_with(self.pr)
+            self.pr['head']['sha'] = 'f' * 40
+            with self.assertRaisesRegex(ValueError, 'PR head and production base'):
+                self.hotfix.validate(self.plan)
+
+    def test_code_review_requires_exact_successful_claude_job_and_clean_summary(self):
+        pull = {'number': 99, 'head': {'sha': self.head}, 'base': {'sha': self.base}}
+        run = {'id': 123, 'run_attempt': 2, 'head_sha': self.head, 'pull_requests': [pull],
+               'path': self.hotfix.CODE_REVIEW_WORKFLOW}
+        step = {'name': 'Run Claude code review', 'conclusion': 'success',
+                'started_at': '2026-12-03T06:00:00Z', 'completed_at': '2026-12-03T06:02:00Z'}
+        job = {'name': 'Claude code review', 'head_sha': self.head, 'conclusion': 'success', 'steps': [step]}
+        clean_body = 'Claude code review found no issues.'
+        report = {'body': clean_body, 'node_id': 'comment-id', 'created_at': '2026-12-03T06:01:00Z',
+                  'user': {'id': self.hotfix.CLAUDE_BOT_ID},
+                  'performed_via_github_app': {'id': self.hotfix.CLAUDE_APP_ID}}
+        comment = {'body': clean_body, 'lastEditedAt': None, 'editor': None}
+        endpoints = {'pulls/99/reviews?per_page=100': [],
+                     f'actions/workflows/claude-pr.yml/runs?event=pull_request&head_sha={self.head}&per_page=100':
+                         {'workflow_runs': [run]},
+                     'actions/runs/123/attempts/2/jobs?per_page=100': {'jobs': [job]},
+                     f'issues/99/comments?since={step["started_at"]}&per_page=100': [report]}
+        with (
+            patch.object(self.hotfix, 'blob', return_value=b'trusted workflow'),
+            patch.object(self.hotfix, 'api', side_effect=endpoints.__getitem__),
+            patch.object(self.hotfix, 'run', side_effect=lambda *args: json.dumps({'data': {'node': comment}})),
+        ):
+            self.hotfix.require_code_review(self.pr)
+            pull['base']['sha'] = 'f' * 40
+            with self.assertRaisesRegex(ValueError, 'completed independent code review'):
+                self.hotfix.require_code_review(self.pr)
+            pull['base']['sha'] = self.base
+            step['conclusion'] = 'skipped'
+            with self.assertRaisesRegex(ValueError, 'completed independent code review'):
+                self.hotfix.require_code_review(self.pr)
+            step['conclusion'] = 'success'
+            report['body'] = 'One workflow finding could not be fixed.'
+            with self.assertRaisesRegex(ValueError, 'completed independent code review'):
+                self.hotfix.require_code_review(self.pr)
+            report['body'] = clean_body
+            comment['lastEditedAt'] = '2026-12-03T06:01:10Z'
+            with self.assertRaisesRegex(ValueError, 'completed independent code review'):
+                self.hotfix.require_code_review(self.pr)
+            comment['lastEditedAt'] = None
+            report['performed_via_github_app']['id'] = 1
+            with self.assertRaisesRegex(ValueError, 'completed independent code review'):
+                self.hotfix.require_code_review(self.pr)
+
+    def test_owner_code_review_requires_independence_current_head_and_active_approval(self):
+        approval = {'user': {'id': 2, 'type': 'User'}, 'author_association': 'OWNER',
+                    'commit_id': self.head, 'state': 'APPROVED'}
+        reviews = [approval]
+        with (
+            patch.object(self.hotfix, 'blob', side_effect=[b'candidate', b'trusted'] * 3),
+            patch.object(self.hotfix, 'api', return_value=reviews),
+        ):
+            self.hotfix.require_code_review(self.pr)
+            approval['commit_id'] = 'f' * 40
+            with self.assertRaisesRegex(ValueError, 'independent owner approval'):
+                self.hotfix.require_code_review(self.pr)
+            approval['commit_id'] = self.head
+            reviews.append({**approval, 'state': 'CHANGES_REQUESTED'})
+            with self.assertRaisesRegex(ValueError, 'independent owner approval'):
+                self.hotfix.require_code_review(self.pr)
+            reviews.pop()
+            approval['user']['id'] = self.pr['user']['id']
+            with self.assertRaisesRegex(ValueError, 'independent owner approval'):
+                self.hotfix.require_code_review(self.pr)
+
+    def test_live_required_checks_keep_their_app_and_require_reviewed_browser_coverage(self):
+        rules = [*self.rules, {'context': 'new required check', 'app_id': 12345},
+                 {'context': 'e2e (shard 2/3)', 'app_id': 15368}]
+        approved = hashlib.sha256(b'reviewed smoke workflow').hexdigest()
+        with (
+            patch.object(self.hotfix, 'PR_SMOKE_SHA256', approved),
+            patch.object(self.hotfix, 'blob', return_value=b'reviewed smoke workflow') as blob,
+            patch.object(self.hotfix, 'require_checks') as required,
+        ):
+            self.hotfix.require_hotfix_checks(self.pr, rules, ('Full release E2E result',))
+            self.assertIn({'context': 'new required check', 'app_id': 12345}, required.call_args.args[1])
+            self.assertIn({'context': 'Full Chromium (shard 2/3)', 'app_id': 15368}, required.call_args.args[1])
+            self.assertNotIn(rules[-1], required.call_args.args[1])
+            blob.return_value = b'changed smoke workflow'
+            with self.assertRaisesRegex(ValueError, 'changed its PR smoke workflow'):
+                self.hotfix.require_hotfix_checks(self.pr, rules, ())
+        with self.assertRaisesRegex(ValueError, 'app-bound'):
+            self.hotfix.require_hotfix_checks(self.pr, [{'context': 'fake', 'app_id': -1}], ())
+        with patch.object(self.hotfix, 'api', return_value={'strict': False, 'checks': self.rules}):
+            with self.assertRaisesRegex(ValueError, 'Strict main branch protection'):
+                self.hotfix.read_protection()
+
+    def test_same_patch_with_extra_changes_is_rejected(self):
+        def different_tree(*args):
+            return 'f' * 40 if args[0] == 'merge-tree' else self.git(*args)
+
+        with (
+            patch.object(self.hotfix, 'tag_commit', return_value=self.base),
+            patch.object(self.hotfix, 'api', side_effect=self.api),
+            patch.object(self.hotfix, 'git', side_effect=different_tree),
+            patch.object(self.hotfix, 'validate_release_workflow', return_value=self.head),
+        ):
+            with self.assertRaisesRegex(ValueError, 'unchanged cherry-pick'):
+                self.hotfix.validate(self.plan)
+
+    def test_release_e2e_pin_allows_only_the_reviewed_action_pins(self):
+        path = self.hotfix.RELEASE_WORKFLOW
+        original = b'        uses: actions/checkout@v7\n'
+        pinned = b'        uses: actions/checkout@' + b'1' * 40 + b' # v7\n'
+        with (
+            patch.object(self.hotfix, 'blob', side_effect=[pinned, pinned, original]),
+            patch.object(self.hotfix, 'git', side_effect=[f'{self.head} {self.parent}', path]),
+        ):
+            self.assertEqual(self.hotfix.validate_release_workflow(self.head, True), self.parent)
+        with (
+            patch.object(self.hotfix, 'blob', side_effect=[pinned, pinned]),
+            patch.object(self.hotfix, 'git', side_effect=[f'{self.head} {self.parent}', f'{path}\nbackend/sneak.py']),
+            self.assertRaisesRegex(ValueError, 'only its workflow'),
+        ):
+            self.hotfix.validate_release_workflow(self.head, True)
+        with (
+            patch.object(self.hotfix, 'blob', return_value=original),
+            self.assertRaisesRegex(ValueError, 'full commit pins'),
+        ):
+            self.hotfix.validate_release_workflow(self.head, False)
+        changed = pinned + b'        run: new-step\n'
+        with (
+            patch.object(self.hotfix, 'blob', side_effect=[changed, changed, original]),
+            patch.object(self.hotfix, 'git', side_effect=[f'{self.head} {self.parent}', path]),
+            self.assertRaisesRegex(ValueError, 'only replace action tags'),
+        ):
+            self.hotfix.validate_release_workflow(self.head, True)
+
+    def test_selected_paths_must_match_source_and_leave_other_paths_out(self):
+        approved = 'frontend/src/tooltip.ts'
+        changed = [approved]
+        expected_diff = ''
+
+        def selected_git(*args):
+            if args[:3] == ('diff', '--name-only', '--no-renames'):
+                return '\n'.join(changed)
+            if args[:3] == ('--literal-pathspecs', 'diff', '--name-only'):
+                self.assertEqual(args[-1], approved)
+                return expected_diff
+            return self.git(*args)
+
+        patches = [{'commit': self.source, 'paths': [approved]}]
+        with patch.object(self.hotfix, 'git', side_effect=selected_git):
+            self.hotfix.validate_backports(self.base, self.head, patches)
+            changed.append('frontend/src/unapproved.ts')
+            with self.assertRaisesRegex(ValueError, 'reviewed source paths'):
+                self.hotfix.validate_backports(self.base, self.head, patches)
+            changed.pop()
+            expected_diff = approved
+            with self.assertRaisesRegex(ValueError, 'reviewed source paths'):
+                self.hotfix.validate_backports(self.base, self.head, patches)
+
+    def test_publication_creates_only_exact_hotfix_tag_and_prerelease(self):
+        tag = self.plan['tag']
+        candidate = {'tag': tag, 'head': self.head, 'main': self.parent, 'required_checks': self.rules}
+        with (
+            patch.object(self.hotfix, 'validate', return_value=(tag, self.head)),
+            patch.object(self.hotfix, 'tag_commit', side_effect=[None, self.head]),
+            patch.object(self.hotfix, 'git', return_value=self.parent),
+            patch.object(self.hotfix, 'api', side_effect=[None, {'object': {'sha': self.parent}}, {}, {}]) as api,
+            patch.object(self.hotfix, 'read_protection', return_value=self.rules) as policy,
+        ):
+            self.hotfix.publish(self.plan, candidate, 'read-only-in-tests')
+            policy.assert_called_once_with('read-only-in-tests')
+            self.assertEqual(api.call_args_list[2].args, ('git/refs', {'ref': f'refs/tags/{tag}', 'sha': self.head}))
+            endpoint, release_fields = api.call_args_list[3].args
+            self.assertEqual(endpoint, 'releases')
+            self.assertEqual(release_fields['target_commitish'], self.head)
+            self.assertTrue(release_fields['prerelease'])
+            self.assertEqual(release_fields['make_latest'], 'false')
+        with (
+            patch.object(self.hotfix, 'validate', return_value=(tag, self.head)),
+            patch.object(self.hotfix, 'tag_commit', return_value=self.base),
+            patch.object(self.hotfix, 'git', return_value=self.parent),
+            patch.object(self.hotfix, 'api') as api,
+        ):
+            with self.assertRaisesRegex(ValueError, 'it will not be moved'):
+                self.hotfix.publish(self.plan, candidate, 'read-only-in-tests')
+            api.assert_not_called()
+        with (
+            patch.object(self.hotfix, 'validate', return_value=(tag, self.head)),
+            patch.object(self.hotfix, 'tag_commit', return_value=None),
+            patch.object(self.hotfix, 'git', return_value=self.parent),
+            patch.object(self.hotfix, 'api', side_effect=[None, {'object': {'sha': self.parent}}]) as api,
+            patch.object(self.hotfix, 'read_protection', return_value=[{'context': 'new rule', 'app_id': 15368}]),
+        ):
+            with self.assertRaisesRegex(ValueError, 'protection changed'):
+                self.hotfix.publish(self.plan, candidate, 'read-only-in-tests')
+            self.assertEqual(len(api.call_args_list), 2)
 
 
 if __name__ == '__main__':
