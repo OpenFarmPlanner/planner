@@ -88,8 +88,9 @@ explicit owner instruction. Filing does not commission its implementation.
 During commissioned parallel execution, only the coordinator performs queue
 edits, cleanup, gate insertion, manual-test backfill and marker verification.
 Delegated workers report their evidence and test hints to the coordinator.
-Preserve its active assignment record; an owner-directed administrative edit
-does not transfer coordination or start another worker. Follow the canonical
+Preserve its active assignment record. An administrative edit alone does not
+transfer coordination or start a worker; an explicit owner-authorized handoff
+follows the canonical
 [assignment procedure](../../../docs/work-execution-queue.md#assignment-ownership-and-isolation).
 
 Use only #1058. Apply the requested position exactly; use the documented append
