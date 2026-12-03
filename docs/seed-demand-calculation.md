@@ -236,15 +236,42 @@ change the conversion rule if it ever needs to change.
 
 The amount cell lists each distinct reason when a total is unavailable. The
 optional `blocker_inputs` map records the crop field or the affected plan ID,
-source season and field as each plan is evaluated. Several plans can block the
-same crop. If a draft lacks the cultivation type needed to select a configured
-seed rate, its link opens that plan's cultivation-type selector. Older responses without attribution still show the reason. A zero
-and an inherited value retain their existing calculation semantics.
+source season and field as each plan is evaluated; a plan target also carries
+its `area_name` (bed, parcel or location) and `planting_date`, read from the
+same plan query. Several plans can block the same crop. If a draft lacks the
+cultivation type needed to select a configured seed rate, its link opens that
+plan's cultivation-type selector. Older responses without attribution still
+show the reason. A zero and an inherited value retain their existing
+calculation semantics.
+
+Each reason is followed by its correction links, labelled with the field
+action ("Reihenabstand ergänzen") rather than an internal ID
+(`getSeedDemandInputLinks` in `frontend/src/pages/seedDemandDiagnostics.ts`).
+A plan link adds the plan's area and date, and the plan number only when two
+plans share both or neither is known. An input inherited from another crop
+names that crop by its display name from the loaded crop list; the "Kultur #ID"
+label is only the fallback when that name is unavailable. An offer input names
+its supplier.
 
 Use **Assign supplier** on a row without an offer to open that crop's offer
 form. The form supports selecting a project supplier or creating one. A
-missing-package link opens the selected offer by its offer ID. The crop-name
-link still opens details. Returning to Seed demand loads the saved data.
+selected offer without package sizes shows **Add package size**, which opens
+that offer by its offer ID. The crop-name link still opens details. Returning
+to Seed demand loads the saved data.
+
+### Layout (#2034)
+
+From the `sm` breakpoint the page is one table row per crop in four columns,
+**Crop → Total demand → Supplier → Packages**, with continuous vertical and
+horizontal dividers. Every reason and its links stay inside the Total demand
+cell, left-aligned and wrapping; calculated amounts stay right-aligned. No
+cell spans columns. Below `sm`, and on phones turned to landscape
+(`max-width: 900px` and `max-height: 500px`), each crop is a compact card: the
+crop as heading with the known amount beside it, all reasons and links, then
+labelled supplier and package lines. A package line that would only show a
+dash is omitted, because its reason is visible in the card. Cards have no
+disclosure; long press, right-click and Shift+F10 open the same row actions
+as the table. Row and table copy follow the visible column order.
 
 For local acceptance, run the following in `backend/` with an active local
 test account and the exact database name from local settings:

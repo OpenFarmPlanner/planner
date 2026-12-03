@@ -19,3 +19,10 @@ export const formatPackageSelection = (row: SeedDemand, t: SeedDemandTranslator)
     .map((item) => `${formatSeedAmount(item.size_value)} ${formatUnit(item.size_unit, t)}${item.count > 1 ? ` × ${item.count}` : ''}`)
     .join(' + ')
 );
+
+/** Visible total, or null when the row shows its blockers instead; never a zero for missing. */
+export const formatSeedDemandAmount = (row: SeedDemand, t: SeedDemandTranslator): string | null => (
+  row.required_amount_value === null || row.required_amount_unit === null
+    ? null
+    : `${formatRequiredSeedAmount(row.required_amount_value)} ${formatUnit(row.required_amount_unit, t)}`
+);

@@ -3,8 +3,10 @@ import type { SeedDemand } from '../api/types';
 import {
   getPackageBlockerTooltip,
   getPackageCellState,
+  getDisplayedPackageCellState,
   getRequiredAmountDiagnostic,
-  hasPackageCellTooltip,
+  getSeedDemandInputLinks,
+  hasPackageInformation,
   seedDemandInputPath,
   type SeedDemandTranslator,
 } from '../pages/seedDemandDiagnostics';
@@ -26,6 +28,13 @@ const translations: Record<string, string> = {
   'seedDemand.noSupplierConfiguredTooltip': 'Keine Lieferantendaten.',
   'seedDemand.supplierNotSelectedTooltip': 'Kein Lieferant ausgewählt.',
   'seedDemand.noPackagesAvailableTooltip': 'Keine Packungsgrößen hinterlegt.',
+  'seedDemand.inputCrop': 'Kultur #{{id}}',
+  'seedDemand.inputActions.area': 'Beetfläche ergänzen',
+  'seedDemand.inputActions.rowSpacing': 'Reihenabstand ergänzen',
+  'seedDemand.inputActions.distanceWithinRow': 'Abstand in der Reihe ergänzen',
+  'seedDemand.inputActions.tkg': 'TKG ergänzen',
+  'seedDemand.inputActions.other': 'Angabe ergänzen',
+  'fields:graphical.cropLayout.planNumber': 'Anbauplan #{{id}}',
 };
 
 const t: SeedDemandTranslator = (key, options = {}) => Object.entries(options).reduce(
@@ -118,15 +127,69 @@ describe('getPackageCellState', () => {
   });
 });
 
-describe('hasPackageCellTooltip', () => {
-  it('is false when a package selection exists', () => {
-    expect(hasPackageCellTooltip(row({
-      required_amount_value: 10,
-      package_suggestion: { selection: [{ size_value: 5, size_unit: 'g', count: 1 }] },
-    } as Partial<SeedDemand>))).toBe(false);
+describe('package information', () => {
+  it('asks for the package sizes of the selected offer even while the total is blocked', () => {
+    const blocked = row({
+      supplier_options: [{ supplier_id: 10, supplier_name: 'Nord', offer_id: 27 }],
+      selected_supplier_id: 10,
+      seed_packages: [],
+      package_blocker: 'required_amount_unavailable',
+    });
+    expect(getDisplayedPackageCellState(blocked)).toBe('notConfigured');
+    expect(hasPackageInformation(blocked)).toBe(true);
   });
 
-  it('is true when a blocker prevents a package suggestion', () => {
-    expect(hasPackageCellTooltip(row({ required_amount_value: null }))).toBe(true);
+  it('has nothing to add when the reason is shown in another column', () => {
+    expect(hasPackageInformation(row({ package_blocker: 'required_amount_unavailable' }))).toBe(false);
+    expect(hasPackageInformation(row({
+      required_amount_value: 10,
+      supplier_options: [{ supplier_id: 10, supplier_name: 'Nord' }, { supplier_id: 11, supplier_name: 'Süd' }],
+    }))).toBe(false);
+  });
+});
+
+describe('getSeedDemandInputLinks', () => {
+  const context = {
+    cropLabels: new Map([[1, 'Erbse (Early)'], [2, 'Erbse']]),
+    formatDate: (isoDate: string) => isoDate.split('-').reverse().join('.'),
+  };
+
+  it('names field actions without an internal crop identifier', () => {
+    const links = getSeedDemandInputLinks(row({}), [
+      { crop_id: 1, field: 'row_spacing_m' },
+      { crop_id: 1, field: 'distance_within_row_m' },
+    ], t, context);
+    expect(links.map(link => link.label)).toEqual(['Reihenabstand ergänzen', 'Abstand in der Reihe ergänzen']);
+    expect(links[0].path).toBe('/app/crops?cropId=1&action=edit&focus=row_spacing_m');
+  });
+
+  it('names the inherited source crop, and its identifier only when the name is unknown', () => {
+    const labels = getSeedDemandInputLinks(row({}), [
+      { crop_id: 2, field: 'row_spacing_m' },
+      { crop_id: 99, field: 'tkg_unknown' },
+    ], t, context).map(link => link.label);
+    expect(labels).toEqual(['Reihenabstand ergänzen\u00a0· Erbse', 'Angabe ergänzen\u00a0· Kultur #99']);
+  });
+
+  it('tells plans apart by area and date and keeps the plan number for exact duplicates', () => {
+    const plan = (planId: number, date: string | null, area: string | null = 'Beet 1') => ({
+      plan_id: planId, season_id: 7, field: 'area_usage_sqm', area_name: area, planting_date: date,
+    });
+    const labels = getSeedDemandInputLinks(row({}), [
+      plan(83, '2026-04-01'), plan(86, '2026-04-02'), plan(90, '2026-04-02'), plan(91, null, null),
+    ], t, context).map(link => link.label);
+    expect(labels).toEqual([
+      'Beetfläche ergänzen\u00a0· Beet 1\u00a0· 01.04.2026',
+      'Beetfläche ergänzen\u00a0· Beet 1\u00a0· 02.04.2026\u00a0· Anbauplan #86',
+      'Beetfläche ergänzen\u00a0· Beet 1\u00a0· 02.04.2026\u00a0· Anbauplan #90',
+      'Beetfläche ergänzen\u00a0· Anbauplan #91',
+    ]);
+  });
+
+  it('names the supplier of an offer input', () => {
+    const offerRow = row({ supplier_options: [{ supplier_id: 10, supplier_name: 'Saatgut Nord', offer_id: 27 }] });
+    expect(getSeedDemandInputLinks(offerRow, [
+      { crop_id: 1, offer_id: 27, field: 'thousand_kernel_weight_g' },
+    ], t, context)).toEqual([{ label: 'TKG ergänzen\u00a0· Saatgut Nord', path: '/app/crops?cropId=1&offer=27' }]);
   });
 });

@@ -82,6 +82,14 @@ def _create_plan(crop: Crop, bed: Bed, area: float, quantity: int | None = None,
     )
 
 
+def _plan_target(plan: PlantingPlan, field: str) -> dict:
+    """A plan correction target as the seed-demand API reports it."""
+    return {
+        'plan_id': plan.pk, 'season_id': plan.season_id, 'field': field,
+        'area_name': plan.bed.name, 'planting_date': '2025-03-01',
+    }
+
+
 def _create_supplier_data(
     crop: Crop,
     package_size: float,
@@ -913,8 +921,7 @@ def test_blocker_inputs_identify_affected_plans(api_client: APIClient, bed: Bed)
     [row] = api_client.get('/openfarmplanner/api/seed-demand/').json()['results']
     assert row['required_amount_value'] is None
     assert row['blocker_inputs']['missing_area'] == [
-        {'plan_id': plan.pk, 'season_id': plan.season_id, 'field': 'area_usage_sqm'}
-        for plan in (first, second)
+        _plan_target(plan, 'area_usage_sqm') for plan in (first, second)
     ]
     assert row['blocker_inputs']['missing_row_spacing'] == [
         {'crop_id': crop.pk, 'field': 'row_spacing_m'},
@@ -986,7 +993,7 @@ def test_missing_area_count_links_to_the_missing_spacing_and_area(api_client, be
     [row] = api_client.get('/openfarmplanner/api/seed-demand/').json()['results']
     assert row['blocker_inputs']['missing_plant_quantity'] == [
         {'crop_id': crop.pk, 'field': 'row_spacing_m'},
-        {'plan_id': plan.pk, 'season_id': plan.season_id, 'field': 'area_usage_sqm'},
+        _plan_target(plan, 'area_usage_sqm'),
     ]
 
 
@@ -1001,7 +1008,7 @@ def test_draft_links_to_plan_method_and_clears_after_selection(api_client, bed):
     [row] = api_client.get(url).json()['results']
     assert row['calculation_blockers'] == ['missing_cultivation_type']
     assert row['blocker_inputs']['missing_cultivation_type'] == [
-        {'plan_id': plan.pk, 'season_id': plan.season_id, 'field': 'cultivation_type'},
+        _plan_target(plan, 'cultivation_type'),
     ]
     updated = api_client.patch(
         f'/openfarmplanner/api/planting-plans/{plan.pk}/',

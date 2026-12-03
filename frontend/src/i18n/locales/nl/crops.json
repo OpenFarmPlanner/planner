@@ -455,10 +455,23 @@
     "noSupplierAvailable": "Geen leveranciersgegevens vastgelegd",
     "noSupplierInProject": "Nog geen leverancier gemaakt",
     "inputCrop": "Gewas #{{id}}",
+    "inputActions": {
+      "area": "Bedoppervlakte toevoegen",
+      "rowSpacing": "Rijafstand toevoegen",
+      "distanceWithinRow": "Plantafstand in de rij toevoegen",
+      "rowLength": "Rijlengte toevoegen",
+      "seedRate": "Zaaihoeveelheid toevoegen",
+      "seedRateUnit": "Eenheid van de zaaihoeveelheid controleren",
+      "cultivationType": "Teeltwijze kiezen",
+      "cultivationTypes": "Teeltwijzen controleren",
+      "tkg": "DKG toevoegen",
+      "other": "Gegevens aanvullen"
+    },
     "assignSupplierAction": "Leverancier toewijzen",
     "noSupplierConfiguredTooltip": "Dit gewas heeft nog geen leverancier met bestelinformatie. Voeg een leverancier aan het gewas toe voor een verpakkingssuggestie.",
     "supplierNotSelectedTooltip": "Voor dit gewas is nog geen leverancier gekozen. Kies een leverancier in de kolom ‘Leverancier’ om de passende verpakkingsgrootte te kunnen berekenen.",
     "noPackagesAvailable": "Nog niet vastgelegd",
+    "addPackageSize": "Verpakkingsgrootte toevoegen",
     "noPackagesAvailableTooltip": "Voor de gekozen leverancier zijn geen verpakkingsgroottes vastgelegd. Voeg ze aan het gewas toe voor een verpakkingssuggestie.",
     "noPackageCalculationPossible": "Kan niet worden berekend",
     "noPackageCalculationPossibleTooltip": "Er kon geen verpakkingssuggestie worden berekend. Controleer de totale behoefte, de gekozen leverancier en de verpakkingsgroottes.",
@@ -487,7 +500,7 @@
       "crop": "Gewas",
       "supplier": "Leverancier",
       "requiredAmount": "Totale behoefte",
-      "packages": "Verpakkingsgroottes"
+      "packages": "Verpakkingen"
     },
     "contextMenu": {
       "openCrop": "Gewas openen",

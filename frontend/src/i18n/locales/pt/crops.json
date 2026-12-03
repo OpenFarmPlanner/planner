@@ -464,10 +464,23 @@
     "noSupplierAvailable": "Sem dados de fornecedor registados",
     "noSupplierInProject": "Ainda não foi criado nenhum fornecedor",
     "inputCrop": "Cultura n.º {{id}}",
+    "inputActions": {
+      "area": "Adicionar a área do canteiro",
+      "rowSpacing": "Adicionar a distância entre linhas",
+      "distanceWithinRow": "Adicionar a distância entre plantas",
+      "rowLength": "Adicionar o comprimento das linhas",
+      "seedRate": "Adicionar a dose de sementeira",
+      "seedRateUnit": "Verificar a unidade da dose de sementeira",
+      "cultivationType": "Escolher o tipo de cultivo",
+      "cultivationTypes": "Verificar os tipos de cultivo",
+      "tkg": "Adicionar o PMS",
+      "other": "Completar a informação"
+    },
     "assignSupplierAction": "Atribuir fornecedor",
     "noSupplierConfiguredTooltip": "Esta cultura ainda não tem um fornecedor com informações de encomenda. Adicione um fornecedor à cultura para obter uma sugestão de embalagens.",
     "supplierNotSelectedTooltip": "Ainda não foi selecionado um fornecedor para esta cultura. Escolha um fornecedor na coluna «Fornecedor» para calcular o tamanho de embalagem adequado.",
     "noPackagesAvailable": "Ainda não registado",
+    "addPackageSize": "Adicionar tamanho de embalagem",
     "noPackagesAvailableTooltip": "Não existem tamanhos de embalagem registados para o fornecedor selecionado. Adicione-os à cultura para obter uma sugestão de embalagens.",
     "noPackageCalculationPossible": "Não é possível calcular",
     "noPackageCalculationPossibleTooltip": "Não foi possível calcular uma sugestão de embalagens. Verifique as necessidades totais, o fornecedor selecionado e os tamanhos de embalagem.",
@@ -496,7 +509,7 @@
       "crop": "Cultura",
       "supplier": "Fornecedor",
       "requiredAmount": "Necessidades totais",
-      "packages": "Tamanhos de embalagem"
+      "packages": "Embalagens"
     },
     "contextMenu": {
       "openCrop": "Abrir cultura",

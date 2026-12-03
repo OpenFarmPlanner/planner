@@ -399,6 +399,10 @@
       "tests": 7,
       "duration_ms": 65000
     },
+    "e2e/seed-demand-layout.spec.ts": {
+      "tests": 7,
+      "duration_ms": 35000
+    },
     "e2e/specific-properties.spec.ts": {
       "tests": 9,
       "duration_ms": 63778
