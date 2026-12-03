@@ -86,6 +86,12 @@
   "overrides": {
     "react": "$react",
     "react-dom": "$react-dom",
-    "qs": "^6.15.3"
+    "qs": "^6.15.3",
+    "workbox-build": {
+      "glob": "^14.0.7"
+    },
+    "@stryker-mutator/core": {
+      "minimatch": "^11.0.10"
+    }
   }
 }
