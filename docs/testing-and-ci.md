@@ -1118,6 +1118,17 @@ if anything does not check out cleanly. Verified removals are archived locally
 with their decisions and evidence before their cards leave the dashboard.
 Separate follow-up issues remain in the queue.
 
+The same sync also removes documentation-only rows, which have no app behavior
+to accept: an unchecked issue row without a dashboard card whose issue is
+closed as completed and whose closing PRs are all merged into `main` and
+changed only files under `docs/` or Markdown files (including `CLAUDE.md` and
+skill instructions). The owner pre-authorizes these removals on the same
+terms: verify the closure, every merge commit's ancestry and the changed files,
+confirm that no open or closed-unmerged implementation PR or `PR #N` gate
+remains, and re-verify immediately before writing. Archive each removed row with
+its implementation evidence. A row whose PR also changed anything else keeps
+the normal review route.
+
 A dashboard Accepted decision is the owner's acceptance for this workflow,
 recorded locally instead of on the GitHub issue; removing the row does not
 additionally require checking that row's `#1058` box. The box stays reserved

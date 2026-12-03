@@ -56,13 +56,16 @@ def live_queue():
     return queue, rows
 
 
-def metadata(numbers):
+def metadata(numbers, files=False):
     """Fetch lightweight implementation evidence. Codex resolves ambiguous links in the live preflight."""
     out = {}
+    changed = (
+        " files(first:100) { pageInfo { hasNextPage } nodes { path } }" if files else ""
+    )
     for start in range(0, len(numbers), 25):
         chunk = numbers[start : start + 25]
         fields = " ".join(
-            f"i{n}: issue(number:{n}) {{ number state stateReason title closedByPullRequestsReferences(first:50,includeClosedPrs:true) {{ pageInfo {{ hasNextPage }} nodes {{ number state mergeCommit {{ oid }} }} }} }}"
+            f"i{n}: issue(number:{n}) {{ number state stateReason title closedByPullRequestsReferences(first:50,includeClosedPrs:true) {{ pageInfo {{ hasNextPage }} nodes {{ number state mergeCommit {{ oid }}{changed} }} }} }}"
             for n in chunk
         )
         query = (
@@ -79,6 +82,35 @@ def metadata(numbers):
                 raise ValueError(f"Cannot verify queue issue #{n}.")
             out[n] = issue
     return out
+
+
+def is_documentation(path):
+    return path.startswith("docs/") or path.endswith(".md")
+
+
+def documentation_only(live):
+    """Closed as completed, with only merged closing PRs that changed documentation alone."""
+    linked = live.get("closedByPullRequestsReferences") or {}
+    prs = linked.get("nodes") or []
+    if (
+        live.get("state") != "CLOSED"
+        or live.get("stateReason") != "COMPLETED"
+        or not prs
+        or linked["pageInfo"]["hasNextPage"]
+    ):
+        return False
+    for pr in prs:
+        changed = pr.get("files")
+        if (
+            pr["state"] != "MERGED"
+            or not pr.get("mergeCommit")
+            or not changed
+            or changed["pageInfo"]["hasNextPage"]
+            or not changed["nodes"]
+            or not all(is_documentation(f["path"]) for f in changed["nodes"])
+        ):
+            return False
+    return True
 
 
 def plan(mode, results, decisions, queue, rows, info):
@@ -114,6 +146,21 @@ def plan(mode, results, decisions, queue, rows, info):
             else:
                 reason = "verify for batch removal"
             entries.append(entry(n, reason))
+        for n, row in rows.items():
+            if row["pr"] or row["checked"] or n in active:
+                continue
+            live = info.get(n, {})
+            if documentation_only(live):
+                item = entry(n, "verify documentation-only removal")
+                item["implementation"] = [
+                    dict(
+                        pr=p["number"],
+                        mergeCommit=p["mergeCommit"]["oid"],
+                        files=[f["path"] for f in p["files"]["nodes"]],
+                    )
+                    for p in live["closedByPullRequestsReferences"]["nodes"]
+                ]
+                entries.append(item)
     else:
         for n, row in rows.items():
             if row["pr"] or row["checked"]:
@@ -179,11 +226,11 @@ def launch(mode, preview=False, agent="auto"):
     numbers = [
         n
         for n, row in rows.items()
-        if not row["pr"] and (mode == "refresh" or n in accepted)
+        if not row["pr"] and (mode == "refresh" or n in accepted or not row["checked"])
     ]
-    info = metadata(numbers)
+    info = metadata(numbers, files=mode == "sync")
     if mode == "sync":
-        for n, sources in references(numbers).items():
+        for n, sources in references(sorted(accepted & set(numbers))).items():
             info[n]["issueReferences"] = issue_links(n, sources)
     job = plan(mode, results, decisions, queue, rows, info)
     print(f"OpenFarmPlanner #{job['queue']} · {mode}")
