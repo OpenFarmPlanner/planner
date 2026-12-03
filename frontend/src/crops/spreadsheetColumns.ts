@@ -520,7 +520,8 @@ const buildSeedRateUnitExport = (t: SpreadsheetT): Record<string, string> => ({
   seeds_per_plant: t('detail.seedUnits.seedsPerPlant'),
 });
 
-const getLocalizedEnumExport = (columnKey: string, t: SpreadsheetT): Record<string, string> | undefined => {
+/** Localized display values of a crop exchange column, keyed by stored code. */
+export const getLocalizedEnumExport = (columnKey: string, t: SpreadsheetT): Record<string, string> | undefined => {
   if (columnKey.startsWith(SPECIFIC_PROPERTY_PREFIX)) {
     const definition = SPECIFIC_PROPERTY_REGISTRY.properties[columnKey.slice(SPECIFIC_PROPERTY_PREFIX.length)];
     return definition?.options ? Object.fromEntries(Object.entries(definition.options).map(([value, label]) => [value, t(label)])) : undefined;

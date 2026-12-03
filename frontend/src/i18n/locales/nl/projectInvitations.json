@@ -147,7 +147,7 @@
     "timestamp": "Exporttijd (UTC)",
     "schema": "Schemaversie",
     "scope": "Bereik",
-    "contents": "Huidige projectgegevens van alle seizoenen, inclusief gearchiveerde records. Lijsten en meertalige inhoud staan in JSON. Kolomkoppen bevatten vaste veldsleutels.",
+    "contents": "Huidige projectgegevens van alle seizoenen, inclusief gearchiveerde records. Lijsten en meertalige inhoud staan in JSON. Dit overzicht koppelt elke kolom aan zijn vaste veldsleutel en elke keuzewaarde aan zijn code.",
     "exclusions": "Uitsluitingen",
     "excluded": "Afbeeldingen en bijlagen zijn opgenomen als metadata. Accounts, persoonlijke toewijzingen, uitnodigingen, inloggegevens, bibliotheekgegevens, intern beheer en versiegeschiedenis zijn uitgesloten. Soorten, bibliotheekverwijzingen, families en historische bronplannen zijn externe verwijzingen. Bibliotheekbijdragen vallen onder CC BY-SA 4.0. Openbare items bevatten bronvermelding.",
     "domain": {
@@ -231,7 +231,40 @@
       "is_modified_from_source": "Lokaal gewijzigd",
       "source_public_version": "Gekoppelde bibliotheekversie",
       "origin_attribution": "Oorspronkelijke bronvermelding",
-      "linked_source_attribution": "Bronvermelding gekoppeld item"
+      "linked_source_attribution": "Bronvermelding gekoppeld item",
+      "legacy_cultivation_type": "Vorige teeltwijze",
+      "seed_rate_by_cultivation": "Zaad per teeltwijze",
+      "group_id": "Vruchtwisselingsgroep",
+      "harvest_id": "Oogst"
+    },
+    "sheet": "Werkblad",
+    "domainKey": "Domeinsleutel",
+    "column": "Kolom",
+    "heading": "Kop",
+    "fieldKey": "Veldsleutel",
+    "code": "Code",
+    "label": "Weergavewaarde",
+    "values": {
+      "origin_type": {
+        "manual": "Handmatig aangemaakt",
+        "imported": "Geïmporteerd"
+      },
+      "geometry_state": {
+        "active": "Actief",
+        "retired": "Opgeheven"
+      },
+      "measurement_basis": {
+        "dimensions": "Lengte en breedte",
+        "declared_area": "Opgegeven oppervlak",
+        "unknown": "Onbekend"
+      },
+      "geometry_origin": {
+        "legacy_observation": "Bestaande gegevens overgenomen",
+        "new_area": "Nieuw oppervlak",
+        "physical_change": "Fysieke wijziging",
+        "retirement": "Oppervlak opgeheven",
+        "planning_removal": "Uit de planning verwijderd"
+      }
     }
   }
 }

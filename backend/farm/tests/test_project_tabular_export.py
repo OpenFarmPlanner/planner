@@ -1,3 +1,5 @@
+import json
+from pathlib import Path
 from unittest.mock import patch
 
 from django.utils import timezone
@@ -7,6 +9,9 @@ from crops.models import CropSpecies
 from farm.models import Crop, Field, Location, MediaFile, Project, ProjectMembership, PublicCrop
 from farm.projects.tabular_export import DOMAINS
 from farm.tests.api_base import ProjectApiTestCase
+
+
+SCHEMA_FIXTURE = Path(__file__).resolve().parents[3] / 'tests' / 'fixtures' / 'project_export_schema.json'
 
 
 class ProjectTabularExportTest(ProjectApiTestCase):
@@ -35,6 +40,24 @@ class ProjectTabularExportTest(ProjectApiTestCase):
         self.assertEqual(records('bed')[0]['field_id'], str(self.field.pk))
         self.assertEqual(set(domains), {key for key, _, _ in DOMAINS})
         self.assertNotIn('membership', domains)
+
+    def test_shared_schema_fixture_matches_columns_and_choices(self):
+        # The frontend localizes headings and choice values from this fixture's
+        # column keys and codes (projectTabularExport.test.ts); keep them in step.
+        fixture = json.loads(SCHEMA_FIXTURE.read_text(encoding='utf-8'))
+        domains = self.client.get(self.url).data['domains']
+        self.assertEqual(
+            {key: [{k: v for k, v in column.items() if k != 'choices'} for column in columns]
+             for key, columns in fixture.items()},
+            {key: domain['columns'] for key, domain in domains.items()},
+        )
+        for key, model, _ in DOMAINS:
+            for column in fixture[key]:
+                if column['type'] != 'string' or not hasattr(model, column['key']):
+                    continue
+                field = model._meta.get_field(column['key'])
+                choices = [value for value, _ in field.choices or () if value != '']
+                self.assertEqual(column.get('choices', []), choices, f'{key}.{column["key"]}')
 
     def test_inactive_deleted_foreign_and_anonymous_projects_are_denied(self):
         response = self.client.get(self.url, HTTP_X_PROJECT_ID=self.other.pk)
