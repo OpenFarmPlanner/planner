@@ -163,13 +163,17 @@ the new selections column and its values.
 
 ### Portable files and compatibility
 
-JSON exchange carries the same object/null API value and stable UUIDs. The new
-localized **Pest and disease entries (JSON)** spreadsheet column uses a JSON
-array of names or reference objects; `[]` explicitly clears, `null` restores
-inheritance, and an empty/absent cell leaves selections unspecified. JSON
-escaping preserves delimiters and quotes inside individual names. The backend
-also accepts the full selections object in that column. Invalid JSON and
-unavailable identities are reported in preview before writes.
+JSON exchange carries the same object/null API value and stable UUIDs.
+Crop spreadsheets (#2065) show readable names with a localized source column
+(own, inherited, explicitly empty, not specified) and keep catalogue UUIDs in
+a related **Pests and diseases** table; see
+[crop spreadsheet import](crop-spreadsheet-import.md#pest-and-disease-entries-2065)
+for the cell grammar and which cells are authoritative. The former
+**Pest and disease entries (JSON)** column is still read from older files:
+`[]` explicitly clears, `null` restores inheritance, and an empty/absent cell
+leaves selections unchanged. The backend also accepts the full selections
+object in that column. Invalid JSON, broken references and unavailable
+identities are reported before writes.
 
 **Pest and disease notes** is the existing `pests_diseases` column under a more
 explicit label. All seven former translated headers, including **Schädlinge und

@@ -1,0 +1,39 @@
+id = "2065-readable-pest-disease-spreadsheets"
+category = "improved"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Kultur-Exporte zeigen Schädlinge und Krankheiten jetzt als lesbare Namen, die du in der Tabelle bearbeiten und wieder importieren kannst."
+details = """
+Eine Spalte zeigt, ob die Einträge eine eigene Auswahl sind, von der Kultur übernommen werden oder ausdrücklich leer sind. Katalogverweise bleiben beim Import erhalten, ältere Dateien lassen sich weiterhin importieren."""
+
+[text.en]
+summary = "Crop exports now show pests and diseases as readable names that you can edit in the spreadsheet and import again."
+details = """
+A column shows whether the entries are your own selection, inherited from the crop or explicitly empty. Catalogue references are kept on import, and older files can still be imported."""
+
+[text.fr]
+summary = "Les exports de cultures affichent désormais les ravageurs et maladies sous forme de noms lisibles, modifiables dans le tableur puis réimportables."
+details = """
+Une colonne indique si les entrées sont une sélection propre, reprises de la culture ou explicitement vides. Les références du catalogue sont conservées à l'import, et les anciens fichiers restent importables."""
+
+[text.es]
+summary = "Las exportaciones de cultivos muestran ahora plagas y enfermedades como nombres legibles que puedes editar en la hoja y volver a importar."
+details = """
+Una columna indica si las entradas son una selección propia, se heredan del cultivo o están explícitamente vacías. Las referencias del catálogo se conservan al importar y los archivos antiguos se pueden seguir importando."""
+
+[text.it]
+summary = "Le esportazioni delle colture mostrano ora parassiti e malattie come nomi leggibili che puoi modificare nel foglio e importare di nuovo."
+details = """
+Una colonna indica se le voci sono una selezione propria, ereditate dalla coltura o esplicitamente vuote. I riferimenti del catalogo restano all'importazione e i file precedenti si possono ancora importare."""
+
+[text.pt]
+summary = "As exportações de culturas mostram agora pragas e doenças como nomes legíveis, que podem ser editados na folha de cálculo e importados de novo."
+details = """
+Uma coluna indica se as entradas são uma seleção própria, herdadas da cultura ou explicitamente vazias. As referências do catálogo mantêm-se na importação e os ficheiros antigos continuam a poder ser importados."""
+
+[text.nl]
+summary = "Gewasexports tonen plagen en ziekten nu als leesbare namen die je in het rekenblad kunt bewerken en opnieuw kunt importeren."
+details = """
+Een kolom toont of de vermeldingen een eigen selectie zijn, van het gewas zijn overgenomen of uitdrukkelijk leeg zijn. Catalogusverwijzingen blijven bij het importeren behouden en oudere bestanden kun je nog steeds importeren."""

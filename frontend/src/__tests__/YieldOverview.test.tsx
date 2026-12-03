@@ -7,6 +7,7 @@ import { LONG_PRESS_THRESHOLD_MS } from "../utils/contextMenu";
 import YieldOverviewPage from "../pages/YieldOverview";
 import type { IncompleteYieldPlan, YieldForecastCropGroup } from "../api/types";
 import { getYieldAxisLabelStep } from "../pages/yieldOverviewUtils";
+import i18n from "../i18n";
 
 const mocks = vi.hoisted(() => ({
   planList: vi.fn(),
@@ -234,7 +235,7 @@ describe("YieldOverviewPage", () => {
 
     fireEvent.mouseOver(screen.getByTestId("yield-bar-2026-W13-1"));
     expect(await screen.findByText("W13 Mär")).toBeInTheDocument();
-    expect(screen.getByText("0.70 kg")).toBeInTheDocument();
+    expect(screen.getByText("0,70 kg")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Monat" }));
 
@@ -276,7 +277,7 @@ describe("YieldOverviewPage", () => {
 
     fireEvent.contextMenu(segment);
     fireEvent.click(await screen.findByRole("menuitem", { name: "Zeile kopieren" }));
-    await waitFor(() => expect(writeText).toHaveBeenCalledWith("Kohl · W13 Mär · 0.70 kg"));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith("Kohl · W13 Mär · 0,70 kg"));
     writeText.mockRestore();
   });
 
@@ -391,13 +392,13 @@ describe("YieldOverviewPage", () => {
       );
 
       const week13Kohl = await screen.findByTestId("yield-bar-2026-W13-1");
-      expect(screen.queryByText("0.70 kg")).not.toBeInTheDocument();
+      expect(screen.queryByText("0,70 kg")).not.toBeInTheDocument();
 
       fireEvent.keyDown(week13Kohl, { key: " " });
-      expect(await screen.findByText("0.70 kg")).toBeInTheDocument();
+      expect(await screen.findByText("0,70 kg")).toBeInTheDocument();
 
       fireEvent.keyDown(week13Kohl, { key: " " });
-      await waitFor(() => expect(screen.queryByText("0.70 kg")).not.toBeInTheDocument());
+      await waitFor(() => expect(screen.queryByText("0,70 kg")).not.toBeInTheDocument());
     });
 
     it("opens the context menu at the focused segment with the ContextMenu key", async () => {
@@ -838,7 +839,7 @@ describe("YieldDistributionChart", () => {
       // place the precise number is available to someone who cannot see the
       // tooltip.
       expect(await screen.findByTestId("yield-bar-2026-W13-1")).toHaveAccessibleName(
-        "Kohl, W13 Mär, 4.00 kg",
+        "Kohl, W13 Mär, 4,00 kg",
       );
     });
   });
@@ -883,9 +884,9 @@ describe("YieldDistributionChart", () => {
       await screen.findByRole("heading", { name: "Ertragsverteilung" });
 
       expect(screen.getAllByText(/kg$/, { selector: "span" }).filter(
-        (element) => /^\d+\.\d kg$/.test(element.textContent ?? ""),
+        (element) => /^\d+,\d kg$/.test(element.textContent ?? ""),
       )).toHaveLength(1);
-      expect(screen.getByText("0.0 kg")).toBeInTheDocument();
+      expect(screen.getByText("0,0 kg")).toBeInTheDocument();
     });
   });
 
@@ -905,9 +906,50 @@ describe("YieldDistributionChart", () => {
       // Evenly spaced across four gaps, so the top tick is the maximum
       // itself: dividing by the tick count instead would leave the tallest
       // bar rising past the last labelled line.
-      ["0.0 kg", "1.5 kg", "3.0 kg", "4.5 kg", "6.0 kg"].forEach((tick) => {
+      ["0,0 kg", "1,5 kg", "3,0 kg", "4,5 kg", "6,0 kg"].forEach((tick) => {
         expect(screen.getByText(tick)).toBeInTheDocument();
       });
+    });
+  });
+
+  describe("localized decimals", () => {
+    afterEach(async () => {
+      await act(async () => {
+        await i18n.changeLanguage("de");
+      });
+    });
+
+    it("follows a live language switch on the axis, legend and segment label (#1132)", async () => {
+      mocks.yieldList.mockResolvedValue({
+        data: [
+          week("2026-W13", "2026-03-23", [
+            { ...KOHL, yield: 0.75 },
+            { ...KAROTTE, yield: 7.65 },
+          ]),
+        ],
+      });
+      renderPage();
+      const segment = await screen.findByTestId("yield-bar-2026-W13-1");
+
+      expect(screen.getByText("2,1 kg")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Kohl 0,8 kg" })).toBeInTheDocument();
+      expect(segment).toHaveAccessibleName(/, 0,75 kg$/);
+
+      await act(async () => {
+        await i18n.changeLanguage("en");
+      });
+      expect(await screen.findByText("2.1 kg")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /^Kohl 0\.8 kg$/ })).toBeInTheDocument();
+      expect(screen.getByTestId("yield-bar-2026-W13-1")).toHaveAccessibleName(/, 0\.75 kg$/);
+
+      await act(async () => {
+        await i18n.changeLanguage("pt");
+      });
+      expect(await screen.findByText("8,4 kg")).toBeInTheDocument();
+      expect(screen.getByTestId("yield-bar-2026-W13-1")).toHaveAccessibleName(/, 0,75 kg$/);
+
+      fireEvent.mouseOver(screen.getByTestId("yield-bar-2026-W13-1"));
+      expect(await screen.findByText("0,75 kg")).toBeInTheDocument();
     });
   });
 
@@ -1132,12 +1174,12 @@ describe("YieldDistributionChart roving tab stop", () => {
     const first = await screen.findByTestId("yield-bar-2026-W13-1");
 
     fireEvent.keyDown(first, { key: " " });
-    expect(await screen.findByText("4.00 kg")).toBeInTheDocument();
+    expect(await screen.findByText("4,00 kg")).toBeInTheDocument();
 
     fireEvent.keyDown(first, { key: "ArrowRight" });
 
     // Otherwise the tooltip would hang over a segment the user has left.
-    await waitFor(() => expect(screen.queryByText("4.00 kg")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText("4,00 kg")).not.toBeInTheDocument());
   });
 
   it("toggles the tooltip for a browser that reports Space by its legacy name", async () => {
@@ -1146,11 +1188,11 @@ describe("YieldDistributionChart roving tab stop", () => {
 
     fireEvent.keyDown(first, { key: "Spacebar" });
 
-    expect(await screen.findByText("4.00 kg")).toBeInTheDocument();
+    expect(await screen.findByText("4,00 kg")).toBeInTheDocument();
 
     fireEvent.keyDown(first, { key: "Spacebar" });
 
-    await waitFor(() => expect(screen.queryByText("4.00 kg")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText("4,00 kg")).not.toBeInTheDocument());
   });
 
   it("opens the context menu with Shift+F10 but leaves plain F10 to the browser", async () => {
@@ -1296,7 +1338,7 @@ describe("YieldDistributionChart segment affordances", () => {
     const kohl13 = await screen.findByTestId("yield-bar-2026-W13-1");
 
     fireEvent.mouseEnter(kohl13);
-    expect(await screen.findByText("4.00 kg")).toBeInTheDocument();
+    expect(await screen.findByText("4,00 kg")).toBeInTheDocument();
 
     // A leave for a different segment is stale by definition -- clearing the
     // hover unconditionally would close the tooltip the pointer is on.
@@ -1313,7 +1355,7 @@ describe("YieldDistributionChart segment affordances", () => {
       });
     });
 
-    expect(screen.getByText("4.00 kg")).toBeInTheDocument();
+    expect(screen.getByText("4,00 kg")).toBeInTheDocument();
   });
 
   it("closes the tooltip when the pointer leaves the hovered segment", async () => {
@@ -1321,11 +1363,11 @@ describe("YieldDistributionChart segment affordances", () => {
     const kohl13 = await screen.findByTestId("yield-bar-2026-W13-1");
 
     fireEvent.mouseEnter(kohl13);
-    expect(await screen.findByText("4.00 kg")).toBeInTheDocument();
+    expect(await screen.findByText("4,00 kg")).toBeInTheDocument();
 
     fireEvent.mouseLeave(kohl13);
 
-    await waitFor(() => expect(screen.queryByText("4.00 kg")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText("4,00 kg")).not.toBeInTheDocument());
   });
 
   it("moves its menu to another bar on a second right-click", async () => {
@@ -1821,15 +1863,15 @@ describe("YieldFilterBar", () => {
   it("rescales the y axis to the crop left in view", async () => {
     const user = userEvent.setup();
     renderPage();
-    await screen.findByText("6.0 kg");
+    await screen.findByText("6,0 kg");
 
     await user.click(screen.getByRole("combobox", { name: "Kultur", exact: true }));
     await user.click(await screen.findByRole("option", { name: "Karotte" }));
 
     // Otherwise a single crop would sit in the bottom third of a chart still
     // scaled to a total it is no longer part of.
-    await waitFor(() => expect(screen.getByText("2.0 kg")).toBeInTheDocument());
-    expect(screen.queryByText("6.0 kg")).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText("2,0 kg")).toBeInTheDocument());
+    expect(screen.queryByText("6,0 kg")).not.toBeInTheDocument();
   });
 
   it("ignores a click on the already-active period instead of clearing it", async () => {

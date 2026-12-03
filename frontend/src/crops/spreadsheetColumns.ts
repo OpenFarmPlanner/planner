@@ -15,8 +15,13 @@ export type SpreadsheetColumnDef = {
    *   read into `{name, reason, note}` items (see crops/companionCells.ts).
    * `timingWindows`: the windows of one kind as text ("Anfang März bis Ende
    *   April; KW 30"); exported canonically, parsed by the backend import.
+   * `plantHealthNames`/`plantHealthState`: the readable entries and their
+   *   source (crops/plantHealthExchange.ts); `plantHealth`: the legacy JSON cell.
    */
-  type: 'string' | 'number' | 'boolean' | 'list' | 'jsonList' | 'companions' | 'timingWindows' | 'range' | 'plantHealth';
+  type: 'string' | 'number' | 'boolean' | 'list' | 'jsonList' | 'companions' | 'timingWindows' | 'range'
+    | 'plantHealth' | 'plantHealthNames' | 'plantHealthState';
+  /** Still read from older files, never written. */
+  importOnly?: boolean;
   /**
    * `range` only: the lower and upper field the cell is exported from
    * ("18–25", or "2" when both are equal). The backend import splits it.
@@ -24,6 +29,16 @@ export type SpreadsheetColumnDef = {
   rangeFields?: readonly [string, string];
   enumExport?: Record<string, string>;
   enumImport?: Record<string, string>;
+};
+
+/** Where a crop's pest and disease entries come from (#2065, crops/plantHealthExchange.ts). */
+export type PlantHealthState = 'own' | 'inherited' | 'empty' | 'unspecified';
+
+export const PLANT_HEALTH_STATE_LABELS: Record<PlantHealthState, string> = {
+  own: 'plantHealth.spreadsheet.states.own',
+  inherited: 'plantHealth.spreadsheet.states.inherited',
+  empty: 'plantHealth.spreadsheet.states.empty',
+  unspecified: 'plantHealth.spreadsheet.states.unspecified',
 };
 
 /** The one separator between several values inside a culture spreadsheet cell. */
@@ -286,7 +301,11 @@ export const CROP_COLUMNS: SpreadsheetColumnDef[] = [
   { key: 'first_harvest_delay_years', headerKey: 'annualHarvest.delay', aliases: ['first_harvest_delay_years'], type: 'number' },
   { key: 'winter_hardiness', headerKey: 'siteHealth.fields.winter_hardiness', aliases: ['winterhärte', 'winterhart', 'winter_hardiness'], type: 'string', enumImport: SITE_HEALTH_IMPORT.winter_hardiness },
   { key: 'pests_diseases', headerKey: 'plantHealth.notes', aliases: ["schädlinge", "krankheiten", "pests_diseases", "Pests and diseases", "Schädlinge und Krankheiten", "Ravageurs et maladies", "Plagas y enfermedades", "Parassiti e malattie", "Pragas e doenças", "Plagen en ziekten"], type: 'string' },
-  { key: 'plant_health', headerKey: 'plantHealth.spreadsheetHeader', aliases: ['plant_health'], type: 'plantHealth' },
+  { key: 'plant_health_names', headerKey: 'plantHealth.spreadsheet.names', aliases: ['plant_health_names'], type: 'plantHealthNames' },
+  { key: 'plant_health_state', headerKey: 'plantHealth.spreadsheet.state', aliases: ['plant_health_state'], type: 'plantHealthState',
+    enumImport: Object.fromEntries(Object.keys(PLANT_HEALTH_STATE_LABELS).map((state) => [state, state])) },
+  // Deprecated (#2065): the former JSON cell; blank keeps, `null` inherits, `[]` clears.
+  { key: 'plant_health', headerKey: 'plantHealth.spreadsheetHeader', aliases: ['plant_health'], type: 'plantHealth', importOnly: true },
   { key: 'germination_temperature_optimal', headerKey: 'germination.optimalTemperature', aliases: ['keimtemperatur', 'keim-temperatur (°C)'], type: 'range', rangeFields: ['germination_temperature_optimal_min_c', 'germination_temperature_optimal_max_c'] },
   { key: 'germination_days', headerKey: 'germination.days', aliases: ['keimdauer', 'keim-dauer (Tage)'], type: 'range', rangeFields: ['germination_days_min', 'germination_days_max'] },
   { key: 'germination_types', headerKey: 'germination.fields.germination_types', aliases: ['keimverhalten', 'germination_types'], type: 'list', enumImport: { kaltkeimer: 'cold', frostkeimer: 'frost', lichtkeimer: 'light', dunkelkeimer: 'dark' } },
@@ -523,8 +542,14 @@ const getLocalizedEnumExport = (columnKey: string, t: SpreadsheetT): Record<stri
   if (columnKey === 'seed_rate_direct_unit' || columnKey === 'seed_rate_pre_cultivation_unit') {
     return buildSeedRateUnitExport(t);
   }
+  if (columnKey === 'plant_health_state') {
+    return Object.fromEntries(Object.entries(PLANT_HEALTH_STATE_LABELS).map(([state, label]) => [state, t(label)]));
+  }
   return undefined;
 };
+
+/** The columns crop exports and the import template write. */
+export const EXPORTED_CROP_COLUMNS = CROP_COLUMNS.filter((column) => !column.importOnly);
 
 export const getLocalizedCropColumns = (t: SpreadsheetT): LocalizedSpreadsheetColumnDef[] =>
   CROP_COLUMNS.map((column) => ({
