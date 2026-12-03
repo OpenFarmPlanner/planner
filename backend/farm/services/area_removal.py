@@ -400,7 +400,7 @@ def _delete(project: Project, item: RemovalItem, batch: BatchOperation, actor_la
     return saved
 
 
-def _require_current_membership(project, user_id):
+def _require_current_membership(project: Project, user_id: int) -> None:
     from rest_framework.exceptions import PermissionDenied
 
     if not ProjectMembership.objects.select_for_update().filter(
@@ -507,7 +507,9 @@ def confirm_area_removal(
     return {**_public(batch.context), 'batch_id': batch.pk}
 
 
-def _entry_guard(project, kind, season, guard):
+def _entry_guard(
+    project: Project, kind: AreaKind, season: Season | None, guard: dict[str, Any]
+) -> str:
     return removal_entries(
         project, kind, guard['area'], season, lock=True,
         extra_plan_ids=guard['plans'], extra_task_ids=guard['tasks'],
