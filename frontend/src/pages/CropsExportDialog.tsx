@@ -1,148 +1,23 @@
-import {
-  Box,
-  Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  FormControlLabel,
-  Radio,
-  RadioGroup,
-  Typography,
-} from '@mui/material';
-import { useEffect, useRef, useState } from 'react';
-import {
-  CROP_EXPORT_FORMATS,
-  readStoredExportFormat,
-  storeExportFormat,
-  type CropExportFormat,
-} from '../crops/exportFormatPreference';
-import { DisabledActionTooltip } from '../components/DisabledActionTooltip';
+import { CROP_EXPORT_FORMATS, readStoredExportFormat, storeExportFormat, type CropExportFormat } from '../crops/exportFormatPreference';
+import { ExportDialog } from '../export/ExportDialog';
+import type { ExportScope } from './useCropImportExport';
 
-type ExportScope = 'current' | 'all';
-type ExportFormat = CropExportFormat;
-const FORMAT_LABELS: Record<ExportFormat, string> = {
-  ods: 'export.formatOds', xlsx: 'export.formatXlsx', csv: 'export.formatCsv', json: 'export.formatJson',
-};
-
-type Translator = (key: string, options?: Record<string, unknown>) => string;
-
-type CropsExportDialogProps = {
+interface Props {
   open: boolean;
   hasCurrentCrop: boolean;
-  // Default scope depends on the entry point (Import/Export menu -> 'all',
-  // a single crop's own kebab menu -> 'current'), but stays changeable.
+  includeView?: boolean;
   initialScope?: ExportScope;
   onClose: () => void;
-  onExport: (scope: ExportScope, format: ExportFormat) => Promise<boolean>;
-  t: Translator;
-};
+  onExport: (scope: ExportScope, format: CropExportFormat) => Promise<boolean | 'empty'>;
+  t: (key: string, options?: Record<string, unknown>) => string;
+}
 
-export function CropsExportDialog({
-  open,
-  hasCurrentCrop,
-  initialScope = 'all',
-  onClose,
-  onExport,
-  t,
-}: CropsExportDialogProps) {
-  const [scope, setScope] = useState<ExportScope>(initialScope);
-  const [format, setFormat] = useState<ExportFormat>(readStoredExportFormat);
-  const [exporting, setExporting] = useState(false);
-  const successfulFormat = useRef({ format, persisted: true });
-
-  useEffect(() => {
-    if (open) {
-      setScope(initialScope);
-    }
-  }, [open, initialScope]);
-
-  useEffect(() => {
-    if (open) {
-      const last = successfulFormat.current;
-      setFormat(last.persisted ? readStoredExportFormat(last.format) : last.format);
-    }
-  }, [open]);
-
-  const handleExport = async () => {
-    setExporting(true);
-    try {
-      if (!await onExport(scope, format)) return;
-      successfulFormat.current = { format, persisted: storeExportFormat(format) };
-      onClose();
-    } finally {
-      setExporting(false);
-    }
-  };
-
-  return (
-    <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
-      <DialogTitle>{t('export.dialogTitle')}</DialogTitle>
-      <DialogContent>
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5, mt: 0.5 }}>
-          <Box>
-            <Typography variant="subtitle2" sx={{ mb: 1 }}>
-              {t('export.scopeLabel')}
-            </Typography>
-            <RadioGroup
-              value={scope}
-              onChange={(e) => setScope(e.target.value as ExportScope)}
-            >
-              <FormControlLabel
-                value="all"
-                control={<Radio size="small" />}
-                label={t('export.scopeAll')}
-              />
-              <FormControlLabel
-                value="current"
-                control={<Radio size="small" />}
-                label={t('export.scopeCurrent')}
-                disabled={!hasCurrentCrop}
-              />
-              {!hasCurrentCrop && scope === 'current' && (
-                <Typography variant="caption" color="text.secondary" sx={{ ml: 4 }}>
-                  {t('export.scopeCurrentDisabled')}
-                </Typography>
-              )}
-            </RadioGroup>
-          </Box>
-
-          <Box>
-            <Typography variant="subtitle2" sx={{ mb: 1 }}>
-              {t('export.formatLabel')}
-            </Typography>
-            <RadioGroup
-              value={format}
-              onChange={(e) => setFormat(e.target.value as ExportFormat)}
-            >
-              {CROP_EXPORT_FORMATS.map(option => (
-                <FormControlLabel
-                  key={option}
-                  value={option}
-                  control={<Radio size="small" />}
-                  label={t(FORMAT_LABELS[option])}
-                />
-              ))}
-            </RadioGroup>
-          </Box>
-        </Box>
-      </DialogContent>
-      <DialogActions>
-        <DisabledActionTooltip title={exporting ? t('common:disabledReasons.busy') : ''}>
-          <Button variant="outlined" onClick={onClose} disabled={exporting}>
-            {t('export.cancel')}
-          </Button>
-        </DisabledActionTooltip>
-        <DisabledActionTooltip title={exporting ? t('common:disabledReasons.busy') : scope === 'current' && !hasCurrentCrop ? t('export.scopeCurrentDisabled') : ''}>
-          <Button
-            variant="contained"
-            onClick={() => void handleExport()}
-            disabled={exporting || (scope === 'current' && !hasCurrentCrop)}
-          >
-            {t('export.submit')}
-          </Button>
-        </DisabledActionTooltip>
-      </DialogActions>
-    </Dialog>
-  );
+export function CropsExportDialog({ open, hasCurrentCrop, includeView, initialScope = 'all', onClose, onExport, t }: Props) {
+  return <ExportDialog open={open} title={t('export.dialogTitle')} initialScope={initialScope} scopes={[
+    { value: 'all', label: t('export.scopeAll') },
+    { value: 'current', label: t('export.scopeCurrent'),
+      disabledReason: hasCurrentCrop ? undefined : t('export.scopeCurrentDisabled') },
+    ...(includeView ? [{ value: 'view' as const, label: t('common:tableExport.view') }] : []),
+  ]} formats={CROP_EXPORT_FORMATS} readFormat={readStoredExportFormat} saveFormat={storeExportFormat}
+    onClose={onClose} onExport={onExport} />;
 }

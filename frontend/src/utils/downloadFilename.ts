@@ -28,7 +28,11 @@ const withoutControlCharacters = (value: string): string => (
  * "download" (#1185).
  */
 export function downloadFilenameWord(t: FilenameT, key: DownloadFilenameKey): string {
-  return withoutControlCharacters(t(`common:downloadFilenames.${key}`))
+  return sanitizeWord(t(`common:downloadFilenames.${key}`));
+}
+
+function sanitizeWord(word: string) {
+  return withoutControlCharacters(word)
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .trim()
@@ -43,9 +47,13 @@ export function buildDownloadFilename(
   extension: string,
   parts: readonly string[] = [],
 ): string {
+  return buildLocalizedDownloadFilename(t(`common:downloadFilenames.${key}`), extension, parts);
+}
+
+export function buildLocalizedDownloadFilename(title: string, extension: string, parts: readonly string[] = []): string {
   if (!/^[a-z0-9]{1,10}$/i.test(extension)) throw new Error('Invalid download extension.');
   const safeParts = parts.map(part => withoutControlCharacters(part).replace(UNSAFE_CHARACTERS, '_').trim());
-  const fullStem = [downloadFilenameWord(t, key), ...safeParts.filter(Boolean)].join('_');
+  const fullStem = [sanitizeWord(title), ...safeParts.filter(Boolean)].join('_');
   // Reserve space for the extension and a possible Windows device-name prefix.
   const { read } = new TextEncoder().encodeInto(fullStem, new Uint8Array(253 - extension.length));
   let stem = fullStem.slice(0, read).replace(/[. ]+$/g, '') || 'export';

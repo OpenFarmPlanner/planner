@@ -271,7 +271,7 @@ export default function Dashboard() {
         {saveError && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setSaveError(false)}>
           {t('dashboard:board.saveError')}
         </Alert>}
-        <TaskBoard tasks={tasks} crops={crops} fields={fields} beds={beds} plans={plans}
+        <TaskBoard exportProjectId={activeProjectId} tasks={tasks} crops={crops} fields={fields} beds={beds} plans={plans}
           members={members} savingIds={savingIds} filters={filters} onFiltersChange={setFilters}
           onStatusChange={changeStatus}
           hasSeason={Boolean(seasonId)} onCreate={() => {

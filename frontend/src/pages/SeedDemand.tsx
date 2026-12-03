@@ -1,3 +1,4 @@
+import { TableExportAction } from '../export/TableExportAction';
 import { loadRetryAlertSx } from '../components/loadRetryStyles';
 import LoadRetryButton from '../components/LoadRetryButton';
 import { useCallback, useEffect, useMemo, useState, type KeyboardEvent, type MouseEvent, type TouchEvent } from 'react';
@@ -86,7 +87,7 @@ export default function SeedDemandPage() {
   useCommandContextTag('seedDemand');
   const { t } = useTranslation(['crops', 'common', 'plantingPlans']);
   const navigate = useNavigate();
-  const { shouldShowProjectRequiredState, missingProjectReason } = useProjectRequirement();
+  const { activeProjectId, shouldShowProjectRequiredState, missingProjectReason } = useProjectRequirement();
   const [loadedRows, setRows] = useState<SeedDemand[]>([]);
   const [isFetching, setIsLoading] = useState(true);
   const [fetchError, setError] = useState<string | null>(null);
@@ -354,14 +355,14 @@ export default function SeedDemandPage() {
     getPackageLabel(row),
   ], [getCropLabel, getPackageLabel, getRequiredAmountLabel, getSupplierLabel]);
 
-  const getTableClipboardRows = useCallback((): string[][] => [
+  const getTableClipboardRows = useCallback((records = rows): string[][] => [
     [
       t('seedDemand.columns.crop'),
       t('seedDemand.columns.supplier'),
       t('seedDemand.columns.requiredAmount'),
       t('seedDemand.columns.packages'),
     ],
-    ...rows.map(getRowClipboardValues),
+    ...records.map(getRowClipboardValues),
   ], [getRowClipboardValues, rows, t]);
 
   const isSeedDemandContextMenuTarget = useCallback((target: EventTarget | null): boolean => (
@@ -489,6 +490,10 @@ export default function SeedDemandPage() {
     <PageContainer variant="standardCenteredPage">
       <PageSurface variant="contentFit">
 
+        {!isLoading && !error && <Box sx={{ width: '100%', textAlign: 'right' }}>
+          <TableExportAction projectId={activeProjectId} title={t('seedDemand.title')}
+            load={async ({ list }) => getTableClipboardRows(await list<SeedDemand>('/seed-demand/'))} />
+        </Box>}
         {isLoading && <CircularProgress />}
         {error && <Alert severity="error" sx={loadRetryAlertSx} action={<LoadRetryButton disabled={isLoading} onClick={() => { void loadRows(); }} />}>{error}</Alert>}
 

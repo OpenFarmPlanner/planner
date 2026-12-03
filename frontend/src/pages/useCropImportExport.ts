@@ -29,9 +29,10 @@ import { useCropImportState } from './useCropImportState';
 import { applyCropImportBatches, previewCropImportBatches, CropImportBatchError, isImportBodyLimitError, isImportProjectChangedError, type ImportProgress } from './cropImportBatches';
 
 export type ExportFormat = SpreadsheetExportFormat | 'json';
-export type ExportScope = 'current' | 'all';
+export type ExportScope = 'current' | 'all' | 'view';
 
 interface UseCropImportExportConfig {
+  exportViewRef?: React.RefObject<((records: Crop[]) => Crop[]) | null>;
   activeProjectId: number | null;
   selectedCrop: Crop | undefined;
   refreshCropsAfterImport: (projectId: number) => Promise<boolean>;
@@ -39,6 +40,7 @@ interface UseCropImportExportConfig {
 }
 
 export function useCropImportExport({
+  exportViewRef,
   activeProjectId,
   selectedCrop,
   refreshCropsAfterImport,
@@ -246,7 +248,7 @@ export function useCropImportExport({
     return { allCrops, companionsByCrop: buildCompanionItemsByCrop(allCrops, relations, plantFamilies.getName) };
   }, [plantFamilies.getName]);
 
-  const handleExport = useCallback(async (scope: ExportScope, format: ExportFormat): Promise<boolean> => {
+  const handleExport = useCallback(async (scope: ExportScope, format: ExportFormat): Promise<boolean | 'empty'> => {
     const exportLanguage = normalizeLanguageTag(i18n?.resolvedLanguage ?? i18n?.language) ?? 'de';
     const exportT = i18n?.getFixedT ? i18n.getFixedT(exportLanguage, 'crops') : t;
     try {
@@ -257,18 +259,20 @@ export function useCropImportExport({
         ? allCrops.find(crop => crop.id === selectedCrop.id)
         : undefined;
       if (scope === 'current' && !currentCrop) throw new Error('The selected crop is unavailable.');
+      const cropsToExport = scope === 'view' ? exportViewRef?.current?.(allCrops) ?? []
+        : currentCrop ? [currentCrop] : allCrops;
+      if (!cropsToExport.length) return 'empty';
       if (format === 'json') {
         if (currentCrop) {
           const exportPayload = buildSingleCropExport(currentCrop, undefined, companionsByCrop);
           const filename = buildSingleCropFilename(currentCrop, exportT);
           downloadJsonFile(exportPayload, filename);
         } else {
-          const exportPayload = buildAllCropsExport(allCrops, undefined, companionsByCrop);
+          const exportPayload = buildAllCropsExport(cropsToExport, undefined, companionsByCrop);
           const filename = buildAllCropsFilename(exportT);
           downloadJsonFile(exportPayload, filename);
         }
       } else {
-        const cropsToExport: Crop[] = currentCrop ? [currentCrop] : allCrops;
         const filename = buildSpreadsheetFilename(format, scope === 'current' ? 'single' : 'all', exportT, currentCrop);
         exportCropsToSpreadsheet(cropsToExport, format, filename, exportT, companionsByCrop, exportLanguage);
       }
@@ -279,7 +283,7 @@ export function useCropImportExport({
       showSnackbar(t('messages.fetchError'), 'error');
       return false;
     }
-  }, [activeProjectId, loadCompanionsByCrop, selectedCrop, showSnackbar, t, i18n]);
+  }, [activeProjectId, exportViewRef, loadCompanionsByCrop, selectedCrop, showSnackbar, t, i18n]);
 
   const handleImportStart = async () => {
     const projectId = importProjectRef.current;

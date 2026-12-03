@@ -403,6 +403,10 @@
       "tests": 6,
       "duration_ms": 35879
     },
+    "e2e/table-export.spec.ts": {
+      "tests": 6,
+      "duration_ms": 85800
+    },
     "e2e/task-dashboard.spec.ts": {
       "tests": 14,
       "duration_ms": 46825
