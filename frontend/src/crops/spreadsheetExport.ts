@@ -1,6 +1,7 @@
 import { SPECIFIC_PROPERTY_PREFIX, specificPropertyDefinitions } from './specificProperties';
 import type { Crop } from '../api/types';
 import { toPortableCrop, slugifyFilenamePart } from './exportUtils';
+import { selectedSupplierName } from './supplierDataRows';
 import { buildDownloadFilename, downloadFilenameWord } from '../utils/downloadFilename';
 import { formatCompanionCell, type CompanionItemsByKind } from './companions';
 import { getLocalizedCropColumns, LIST_CELL_SEPARATOR } from './spreadsheetColumns';
@@ -93,7 +94,7 @@ export const buildSpreadsheetFilename = (
 ): string => {
   if (scope === 'single' && crop) {
     const unknown = downloadFilenameWord(t, 'unknown');
-    const supplier = slugifyFilenamePart(crop.supplier?.name ?? crop.seed_supplier ?? '', unknown);
+    const supplier = slugifyFilenamePart(selectedSupplierName(crop) || crop.seed_supplier || '', unknown);
     const variety = slugifyFilenamePart(crop.variety ?? '', unknown);
     return buildDownloadFilename(t, 'crop', format, [supplier, variety, formatIsoDate()]);
   }

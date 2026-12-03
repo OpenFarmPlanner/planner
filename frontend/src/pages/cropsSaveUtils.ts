@@ -159,11 +159,13 @@ export function buildCropSavePayload(crop: Crop): CropSavePayload {
     seed_rate_by_cultivation: seedRateFallbackFields.seed_rate_by_cultivation,
     seeding_requirement_type: normalizeSeedingRequirementType(crop.seeding_requirement_type),
     ...(crop.supplier_data !== undefined || crop.supplier !== undefined ? {
-      supplier_id: crop.supplier?.id || null,
-      supplier_name: crop.supplier && !crop.supplier.id ? crop.supplier.name : undefined,
       supplier_data_input: supplierPayloadRows,
     } : {}),
+    // The retired legacy supplier is never written from the app, and the
+    // seed-demand selection is changed only in Seed demand: echoing a loaded
+    // value could reintroduce a cleared selection or copy it to a new variety.
     supplier: undefined,
+    selected_seed_demand_supplier: undefined,
   };
 
   delete (payload as unknown as Record<string, unknown>).distance_within_row_m;

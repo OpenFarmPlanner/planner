@@ -18,6 +18,7 @@ describe('crop export mapping', () => {
       created_at: '2024-01-01T00:00:00Z',
       updated_at: '2024-01-02T00:00:00Z',
     },
+    selected_seed_demand_supplier: 7,
     growth_duration_days: 80,
     harvest_duration_days: 30,
     created_at: '2024-01-10T00:00:00Z',
@@ -80,6 +81,22 @@ describe('crop export mapping', () => {
     expect(imported[1]).not.toHaveProperty('supplier_name');
     expect(imported[0]).not.toHaveProperty('supplier_data');
     expect(buildSingleCropExport(early).crop.supplier_names).toEqual(['Bingenheimer', second]);
+  });
+
+  it('exports the seed-demand selection, never the retired legacy supplier (#1999)', () => {
+    const offers = [
+      { supplier_id: 7, supplier_name: 'Bingenheimer' },
+      { supplier: { id: 9, name: 'Reinsaat' }, supplier_name: 'Old name' },
+    ];
+    const portable = (selection: number | null | undefined) => toPortableCrop({
+      ...crop, selected_seed_demand_supplier: selection, supplier_data: offers,
+    }).supplierName;
+
+    expect(portable(9)).toBe('Reinsaat');
+    expect(portable(null)).toBe('');
+    expect(portable(undefined)).toBe('');
+    expect(toPortableCrop({ ...crop, selected_seed_demand_supplier: null, supplier_data: [offers[0]] }).supplierName)
+      .toBe('');
   });
 
   it.each([

@@ -116,6 +116,39 @@ class LocalLibraryImportSeedTests(TestCase):
         self.assertEqual(offer.notes, 'Keep the manual edit')
         self.assertEqual(target.crops.get().name, 'Imported later')
 
+    def test_supplier_selection_fixture_adopts_only_unambiguous_legacy_suppliers(self):
+        command = 'seed_supplier_selection_acceptance'
+        arguments = {
+            key: value for key, value in self.arguments.items() if key != 'public_crop_id'
+        }
+        projects = Project.objects.filter(slug=f'ofp-local-supplier-selection-{self.user.pk}')
+        call_command(command, **arguments)
+        with self.assertRaisesMessage(CommandError, 'does not match'):
+            call_command(command, apply=True, **{**arguments, 'database_name': 'wrong-target'})
+        self.assertFalse(projects.exists())
+
+        call_command(command, apply=True, **arguments)
+        project = projects.get()
+        self.assertTrue(project.memberships.filter(user=self.user, role='admin').exists())
+        crops = {crop.name: crop for crop in project.crops.select_related(
+            'supplier', 'selected_seed_demand_supplier',
+        )}
+        selection = {name: getattr(crop.selected_seed_demand_supplier, 'name', None)
+                     for name, crop in crops.items()}
+        self.assertEqual(selection, {
+            'Karotte': 'Saatgut Nord', 'Bohne': 'Saatgut Süd', 'Erbse': None,
+            'Kresse': None, 'Salat': None,
+        })
+        self.assertEqual(crops['Erbse'].supplier.name, 'Saatgut Ost')
+        self.assertFalse(crops['Kresse'].supplier_data.exists())
+        crops['Bohne'].selected_seed_demand_supplier = None
+        crops['Bohne'].save(update_fields=['selected_seed_demand_supplier'])
+
+        call_command(command, apply=True, **arguments)
+        self.assertEqual(projects.count(), 1)
+        crops['Bohne'].refresh_from_db()
+        self.assertIsNone(crops['Bohne'].selected_seed_demand_supplier_id)
+
     def test_bed_picker_fixture_previews_and_is_idempotent(self):
         command = 'seed_bed_picker_acceptance'
         arguments = {key: value for key, value in self.arguments.items() if key != 'public_crop_id'}

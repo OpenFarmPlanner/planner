@@ -60,7 +60,10 @@ class Command(LocalFixtureCommand):
         other = Supplier.objects.create(project=project, name='Sementes, Coração')
         name = 'Synthetic carrot'
         Crop.objects.create(project=project, name=name)
-        early = Crop.objects.create(project=project, name=name, variety='Early', supplier=preferred)
+        early = Crop.objects.create(
+            project=project, name=name, variety='Early', supplier=preferred,
+            selected_seed_demand_supplier=preferred,
+        )
         late = Crop.objects.create(project=project, name=name, variety='Late')
         CropSupplierData.objects.create(
             project=project, crop=early, supplier=preferred, seed_status='organic',

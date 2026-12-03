@@ -193,7 +193,7 @@ describe('buildSpreadsheetFilename', () => {
   });
 
   it('names a single-crop export after its supplier and variety', () => {
-    const single = crop({ supplier: { id: 1, name: 'Bingenheimer' }, variety: 'Roma' } as Partial<Crop>);
+    const single = crop({ supplier: { id: 1, name: 'Bingenheimer' }, selected_seed_demand_supplier: 1, variety: 'Roma' } as Partial<Crop>);
 
     expect(buildSpreadsheetFilename('csv', 'single', de, single)).toBe(
       `kultur_bingenheimer_roma_${today}.csv`,
@@ -202,7 +202,7 @@ describe('buildSpreadsheetFilename', () => {
 
   it('slugifies umlauts and punctuation out of the filename', () => {
     const single = crop({
-      supplier: { id: 1, name: 'Müller & Söhne GmbH' }, variety: 'Grüner Zwerg',
+      supplier: { id: 1, name: 'Müller & Söhne GmbH' }, selected_seed_demand_supplier: 1, variety: 'Grüner Zwerg',
     } as Partial<Crop>);
 
     expect(buildSpreadsheetFilename('csv', 'single', de, single)).toBe(
@@ -218,12 +218,21 @@ describe('buildSpreadsheetFilename', () => {
     );
   });
 
-  it('prefers the linked supplier over the free-text one', () => {
+  it('prefers the selected supplier over the free-text one', () => {
     const single = crop({
-      supplier: { id: 1, name: 'Bingenheimer' }, seed_supplier: 'Sativa', variety: 'Roma',
+      supplier: { id: 1, name: 'Bingenheimer' }, selected_seed_demand_supplier: 1,
+      seed_supplier: 'Sativa', variety: 'Roma',
     } as Partial<Crop>);
 
     expect(buildSpreadsheetFilename('csv', 'single', de, single)).toContain('bingenheimer');
+  });
+
+  it('never names the file after the retired legacy supplier (#1999)', () => {
+    const single = crop({ supplier: { id: 1, name: 'Bingenheimer' }, variety: 'Roma' } as Partial<Crop>);
+
+    expect(buildSpreadsheetFilename('csv', 'single', de, single)).toBe(
+      `kultur_unbekannt_roma_${today}.csv`,
+    );
   });
 
   it('uses a placeholder rather than an empty segment when a part is missing', () => {

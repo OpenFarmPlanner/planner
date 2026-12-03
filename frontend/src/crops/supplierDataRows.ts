@@ -1,4 +1,4 @@
-import type { CropSupplierData, CropSupplierDataInput } from '../api/types';
+import type { Crop, CropSupplierData, CropSupplierDataInput } from '../api/types';
 
 type SupplierDataDraft = CropSupplierData | CropSupplierDataInput;
 
@@ -35,4 +35,20 @@ export function isEmptySupplierDataRow(row: SupplierDataDraft): boolean {
 
 export function hasSupplierDataRowMissingSupplier(rows: SupplierDataDraft[] | undefined): boolean {
   return (rows ?? []).some((row) => !hasSelectedSupplier(row) && hasSupplierInformation(row));
+}
+
+export const offerSupplierId = (row: CropSupplierData): number | undefined => (
+  row.supplier?.id ?? row.supplier_id ?? undefined
+);
+
+/**
+ * Name of the crop's seed-demand selection, its single authoritative supplier
+ * choice (#1999). The retired legacy `crop.supplier` is never used as a fallback.
+ */
+export function selectedSupplierName(crop: Crop): string {
+  const selectedId = crop.selected_seed_demand_supplier;
+  if (typeof selectedId !== 'number') return '';
+  const offer = crop.supplier_data?.find((row) => offerSupplierId(row) === selectedId);
+  if (offer) return offer.supplier?.name || offer.supplier_name || '';
+  return crop.supplier?.id === selectedId ? crop.supplier.name : '';
 }

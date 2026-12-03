@@ -3,6 +3,7 @@
 import json
 from uuid import uuid4
 
+from django.db import models
 from rest_framework.test import APITestCase as DRFAPITestCase
 
 from crops.models import CropSpecies
@@ -374,6 +375,60 @@ class CropImportAPITest(DRFAPITestCase):
         self.assertEqual(applied.data['updated_count'], 1)
         self.existing_crop.refresh_from_db()
         self.assertEqual(self.existing_crop.supplier.name, 'Other Seeds')
+
+    def test_a_row_naming_the_selected_supplier_changes_nothing(self):
+        """Exports name the seed-demand selection; re-importing it is not a change (#1999)."""
+        selected = Supplier.objects.create(name='Selected Seeds', project=self.project)
+        CropSupplierData.objects.create(
+            project=self.project, crop=self.existing_crop, supplier=selected,
+        )
+        self.existing_crop.selected_seed_demand_supplier = selected
+        self.existing_crop.save(update_fields=['selected_seed_demand_supplier'])
+        row = {'name': 'Tomato', 'variety': 'Cherry', 'supplier_name': 'selected seeds'}
+
+        preview = self.client.post('/api/crops/import/preview/', [dict(row)], format='json')
+        applied = self.client.post(
+            '/api/crops/import/apply/', {'items': [dict(row)], 'confirm_updates': True},
+            format='json',
+        )
+
+        self.assertEqual(preview.data['results'][0]['diff'], [])
+        self.assertEqual(applied.data['errors'], [])
+        after = Crop.objects.filter(pk=self.existing_crop.pk).values().get()
+        self.assertEqual(after['supplier_id'], self.supplier.pk)
+        self.assertEqual(after['selected_seed_demand_supplier_id'], selected.pk)
+
+    def test_an_old_file_supplier_never_sets_replaces_or_reintroduces_a_selection(self):
+        """Old files only know the legacy supplier; the selection stays a project choice."""
+        chosen = Supplier.objects.create(name='Chosen Seeds', project=self.project)
+        CropSupplierData.objects.create(
+            project=self.project, crop=self.existing_crop, supplier=chosen,
+        )
+        cleared = Crop.objects.create(
+            project=self.project, name='Tomato', variety='Roma', supplier=chosen,
+        )
+        CropSupplierData.objects.create(project=self.project, crop=cleared, supplier=chosen)
+        self.existing_crop.selected_seed_demand_supplier = chosen
+        self.existing_crop.save(update_fields=['selected_seed_demand_supplier'])
+        rows = [
+            {'name': 'Tomato', 'variety': 'Cherry', 'supplier_name': 'Test Supplier'},
+            {'name': 'Tomato', 'variety': 'Roma', 'supplier_name': 'Chosen Seeds'},
+            {'name': 'Tomato', 'variety': 'Plum', 'supplier_name': 'Chosen Seeds'},
+        ]
+
+        applied = self.client.post(
+            '/api/crops/import/apply/', {'items': rows, 'confirm_updates': True}, format='json',
+        )
+
+        self.assertEqual(applied.data['errors'], [])
+        self.existing_crop.refresh_from_db()
+        cleared.refresh_from_db()
+        created = Crop.objects.get(project=self.project, name='Tomato', variety='Plum')
+        self.assertEqual(self.existing_crop.selected_seed_demand_supplier_id, chosen.pk)
+        self.assertIsNone(cleared.selected_seed_demand_supplier_id)
+        self.assertIsNone(created.selected_seed_demand_supplier_id)
+        self.assertEqual(created.supplier_id, chosen.pk)
+        self.assertFalse(created.supplier_data.exists())
 
     def test_import_rejects_a_display_color_that_is_not_hex(self):
         data = {'items': [{'name': 'Spinat', 'display_color': 'rot'}], 'confirm_updates': False}
@@ -873,13 +928,17 @@ class CropImportProjectBoundaryTest(DRFAPITestCase):
             'a crop must never end up referencing another project\'s supplier',
         )
 
-    def test_import_apply_rejects_seed_demand_supplier_from_other_project(self) -> None:
+    def test_import_apply_ignores_a_seed_demand_supplier_in_the_file(self) -> None:
+        # Files never carry the project-local selection (#1999); a foreign id
+        # in one is dropped instead of reaching the serializer.
         response = self._apply(
             {**self._base_item(), 'selected_seed_demand_supplier': self.other_supplier.id},
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.data['created_count'], 0)
+        self.assertEqual(response.data['created_count'], 1, response.data['errors'])
+        crop = Crop.objects.get(project=self.project, name='Boundary Probe')
+        self.assertIsNone(crop.selected_seed_demand_supplier_id)
         self.assertFalse(
             Crop.all_objects.filter(selected_seed_demand_supplier=self.other_supplier).exists(),
             'a crop must never end up referencing another project\'s supplier',
@@ -930,6 +989,11 @@ SPREADSHEET_NUMBER_KEYS = frozenset({
 })
 
 
+def _selected_supplier_name(crop: Crop) -> str | None:
+    selected = crop.selected_seed_demand_supplier
+    return selected.name if selected else None
+
+
 def _same_value(left: object, right: object) -> bool:
     """Equal, with numbers compared by value ("5.60" == 5.6) and empty == missing."""
     if left in (None, '', []) and right in (None, '', []):
@@ -958,13 +1022,19 @@ class CropSpreadsheetRoundTripTest(DRFAPITestCase):
             ProjectMembership.objects.create(user=self.user, project=project, role='admin')
         populate_demo_project(self.source, owner=self.user, language_code='de')
 
+    def _source_crops(self) -> models.QuerySet[Crop]:
+        return Crop.objects.filter(project=self.source).select_related(
+            'selected_seed_demand_supplier',
+        ).order_by('id')
+
     def _export_rows(self) -> list[dict]:
         rows = []
-        for crop in Crop.objects.filter(project=self.source).select_related('supplier').order_by('id'):
+        for crop in self._source_crops():
             data = dict(CropSerializer(crop).data)
             if crop.variety_normalized:
                 data['display_color'] = data['display_color_override'] or INHERIT_DISPLAY_COLOR
-            data['supplier_name'] = crop.supplier.name if crop.supplier else crop.seed_supplier
+            # Exports name the seed-demand selection (exportUtils.toPortableCrop).
+            data['supplier_name'] = _selected_supplier_name(crop)
             # Empty cells are left out on import, exactly like here.
             rows.append({
                 key: float(data[key]) if key in SPREADSHEET_NUMBER_KEYS else data[key]
@@ -976,13 +1046,13 @@ class CropSpreadsheetRoundTripTest(DRFAPITestCase):
     def _export_json_rows(self) -> list[dict]:
         """Rows as the JSON export writes them: every field, empty ones included."""
         rows = []
-        for crop in Crop.objects.filter(project=self.source).select_related('supplier').order_by('id'):
+        for crop in self._source_crops():
             data = dict(CropSerializer(crop).data)
             if crop.variety_normalized:
                 data['display_color'] = data['display_color_override'] or INHERIT_DISPLAY_COLOR
             row = {key: data.get(key) for key in SPREADSHEET_COLUMN_KEYS}
             # What importUtils.normalizeImportCropEntry sends for `supplierName`.
-            row['supplier_name'] = crop.supplier.name if crop.supplier else None
+            row['supplier_name'] = _selected_supplier_name(crop)
             if not row.get('cultivation_types'):
                 row.pop('cultivation_types', None)
             rows.append(row)
