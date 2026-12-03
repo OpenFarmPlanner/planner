@@ -102,7 +102,6 @@ export function NotesDrawer({ open, title, value, onChange, onSave, onClose, has
   const [confirmDiscardOpen, setConfirmDiscardOpen] = useState<boolean>(false);
 
   const [pendingFile, setPendingFile] = useState<File | null>(null);
-  const [pendingPreviewUrl, setPendingPreviewUrl] = useState<string | null>(null);
   const [sourceSize, setSourceSize] = useState<{ width: number; height: number } | null>(null);
   const [cropRect, setCropRect] = useState<CropRect | null>(null);
   const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
@@ -127,23 +126,11 @@ export function NotesDrawer({ open, title, value, onChange, onSave, onClose, has
     }
   }, [open, noteId]);
 
-  useEffect(() => {
-    return () => {
-      if (pendingPreviewUrl) {
-        URL.revokeObjectURL(pendingPreviewUrl);
-      }
-    };
-  }, [pendingPreviewUrl]);
-
   const clearPendingSelection = (): void => {
-    if (pendingPreviewUrl) URL.revokeObjectURL(pendingPreviewUrl);
     setPendingFile(null);
-    setPendingPreviewUrl(null);
     setCropRect(null);
     setSourceSize(null);
   };
-
-
 
   useEffect(() => {
     if (!open || !focusAttachments) return;
@@ -151,11 +138,8 @@ export function NotesDrawer({ open, title, value, onChange, onSave, onClose, has
     attachmentsSectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [open, focusAttachments, focusRequestId, attachments.length]);
   const openCropDialog = (file: File): void => {
-    const nextUrl = URL.createObjectURL(file);
-    if (pendingPreviewUrl) URL.revokeObjectURL(pendingPreviewUrl);
     setUploadError('');
     setPendingFile(file);
-    setPendingPreviewUrl(nextUrl);
     setCropRect(null);
     setSourceSize(null);
   };
@@ -446,7 +430,7 @@ export function NotesDrawer({ open, title, value, onChange, onSave, onClose, has
         <DialogTitle>{t('notesDrawer.cropDialogTitle')}</DialogTitle>
         <DialogContent>
           {uploadError && <Alert severity="error" sx={{ mb: 2 }}>{uploadError}</Alert>}
-          {pendingPreviewUrl && <ImageCropStage src={pendingPreviewUrl} rect={cropRect} onChange={setCropRect}
+          {pendingFile && <ImageCropStage file={pendingFile} rect={cropRect} onChange={setCropRect}
             aspectRatio={sourceSize ? sourceSize.width / sourceSize.height : undefined}
             onImageSize={(width, height) => {
               setSourceSize({ width, height });

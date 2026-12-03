@@ -1,4 +1,4 @@
-import { useId, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import type { KeyboardEvent, PointerEvent } from 'react';
 import { Box, Typography } from '@mui/material';
 import { alpha } from '@mui/material/styles';
@@ -23,8 +23,8 @@ function hitTracks(start: number, size: number): string {
   return `${near.outside} ${near.handle} 1fr ${far.handle} ${far.outside}`;
 }
 
-export function ImageCropStage({ src, aspectRatio, rect, onChange, onImageSize }: {
-  src: string;
+export function ImageCropStage({ file, aspectRatio, rect, onChange, onImageSize }: {
+  file: File;
   aspectRatio?: number;
   rect: CropRect | null;
   onChange: (rect: CropRect) => void;
@@ -33,6 +33,15 @@ export function ImageCropStage({ src, aspectRatio, rect, onChange, onImageSize }
   const { t } = useTranslation('common');
   const hintId = useId();
   const drag = useRef<{ id: number; mode: CropMode; anchor: CropPoint; initial: CropRect } | null>(null);
+
+  const imageRef = useRef<HTMLImageElement>(null);
+  useEffect(() => {
+    const image = imageRef.current;
+    if (!image) return;
+    const url = URL.createObjectURL(file);
+    image.src = url;
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
 
   function pointerDown(event: PointerEvent<HTMLDivElement>) {
     if (!rect || event.button !== 0 || !event.isPrimary || drag.current) return;
@@ -88,7 +97,7 @@ export function ImageCropStage({ src, aspectRatio, rect, onChange, onImageSize }
           '&:focus-visible': { outline: '3px solid', outlineColor: 'primary.main', outlineOffset: 2 },
           '&:focus-visible + span': { display: 'block' },
         }}>
-        <img src={src} draggable={false} alt={t('notesDrawer.cropSourceAlt')} onLoad={({ currentTarget }) => onImageSize(currentTarget.naturalWidth, currentTarget.naturalHeight)}
+        <img ref={imageRef} draggable={false} alt={t('notesDrawer.cropSourceAlt')} onLoad={({ currentTarget }) => onImageSize(currentTarget.naturalWidth, currentTarget.naturalHeight)}
           style={{ display: 'block', width: '100%', maxHeight: 'var(--crop-height)' }} />
         {rect && <>
           <Box data-testid="crop-selection" sx={{ position: 'absolute', pointerEvents: 'none', boxSizing: 'border-box',
