@@ -12,6 +12,7 @@ import {
 } from '@mui/material';
 import { useEffect, useRef, useState } from 'react';
 import {
+  CROP_EXPORT_FORMATS,
   readStoredExportFormat,
   storeExportFormat,
   type CropExportFormat,
@@ -20,6 +21,9 @@ import { DisabledActionTooltip } from '../components/DisabledActionTooltip';
 
 type ExportScope = 'current' | 'all';
 type ExportFormat = CropExportFormat;
+const FORMAT_LABELS: Record<ExportFormat, string> = {
+  ods: 'export.formatOds', xlsx: 'export.formatXlsx', csv: 'export.formatCsv', json: 'export.formatJson',
+};
 
 type Translator = (key: string, options?: Record<string, unknown>) => string;
 
@@ -111,26 +115,14 @@ export function CropsExportDialog({
               value={format}
               onChange={(e) => setFormat(e.target.value as ExportFormat)}
             >
-              <FormControlLabel
-                value="ods"
-                control={<Radio size="small" />}
-                label={t('export.formatOds')}
-              />
-              <FormControlLabel
-                value="xlsx"
-                control={<Radio size="small" />}
-                label={t('export.formatXlsx')}
-              />
-              <FormControlLabel
-                value="csv"
-                control={<Radio size="small" />}
-                label={t('export.formatCsv')}
-              />
-              <FormControlLabel
-                value="json"
-                control={<Radio size="small" />}
-                label={t('export.formatJson')}
-              />
+              {CROP_EXPORT_FORMATS.map(option => (
+                <FormControlLabel
+                  key={option}
+                  value={option}
+                  control={<Radio size="small" />}
+                  label={t(FORMAT_LABELS[option])}
+                />
+              ))}
             </RadioGroup>
           </Box>
         </Box>

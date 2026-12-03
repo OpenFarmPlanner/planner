@@ -359,6 +359,7 @@ function Crops() {
     setImportStartDialogOpen,
     setExportDialogOpen,
   } = useCropImportExport({
+    activeProjectId,
     selectedCrop,
     refreshCropsAfterImport: (projectId) => loadCrops(undefined, projectId),
     showSnackbar,

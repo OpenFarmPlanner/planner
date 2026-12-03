@@ -7,16 +7,10 @@ import { getLocalizedCropColumns, LIST_CELL_SEPARATOR } from './spreadsheetColum
 import { formatTimingWindows, windowsOfKind } from './timingWindows';
 import type { TimingWindowKind } from '../api/types';
 import { formatIsoDate } from '../utils/isoDate';
-import { buildSpreadsheetFile } from './spreadsheetFile';
+import { downloadTabularFile } from '../export/tabularFile';
 import type { SpreadsheetFormat } from './spreadsheetTypes';
 
 export type SpreadsheetExportFormat = SpreadsheetFormat;
-
-const MIME_TYPES: Record<SpreadsheetExportFormat, string> = {
-  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  ods: 'application/vnd.oasis.opendocument.spreadsheet',
-  csv: 'text/csv;charset=utf-8',
-};
 
 type SheetT = (key: string, options?: Record<string, unknown>) => string;
 
@@ -27,21 +21,21 @@ const formatWindowCell = (crop: Crop, columnKey: string, t: SheetT): string | nu
   return text || null;
 };
 
-export const buildSheetData = (
+function* cropSheetRows(
   crops: Crop[],
   t: SheetT,
   companionsByCrop?: ReadonlyMap<number, CompanionItemsByKind>,
   companionNoteLanguage = 'de',
-): (string | number | null)[][] => {
+): Generator<(string | number | null)[]> {
   const relevantProperties = new Set(crops.flatMap((crop) => Object.keys(specificPropertyDefinitions(crop.specific_property_profile))));
   const cropColumns = getLocalizedCropColumns(t).filter((column) => !column.key.startsWith(SPECIFIC_PROPERTY_PREFIX)
     || relevantProperties.has(column.key.slice(SPECIFIC_PROPERTY_PREFIX.length)));
-  const headers = cropColumns.map((col) => col.header);
-  const rows = crops.map((crop) => {
+  yield cropColumns.map(col => col.header);
+  for (const crop of crops) {
     const portableCrop = toPortableCrop(crop, crop.id === undefined ? undefined : companionsByCrop?.get(crop.id));
     // The JSON format names the supplier `supplierName`; the sheet column is `supplier_name`.
     const portable: Record<string, unknown> = { ...portableCrop, supplier_name: portableCrop.supplierName };
-    return cropColumns.map((col) => {
+    yield cropColumns.map((col) => {
       if (col.type === 'plantHealth') {
         if (crop.plant_health === undefined) return null;
         return JSON.stringify(crop.plant_health === null ? null : crop.plant_health.entries);
@@ -73,29 +67,11 @@ export const buildSheetData = (
       if (typeof raw === 'boolean') return raw ? t('detail.boolean.yes') : t('detail.boolean.no');
       return String(raw);
     });
-  });
-  return [headers, ...rows];
-};
+  }
+}
 
-const triggerDownload = (data: Uint8Array | string, filename: string, mimeType: string): void => {
-  const blob = new Blob([data as BlobPart], { type: mimeType });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = filename;
-  document.body.appendChild(anchor);
-  anchor.click();
-  document.body.removeChild(anchor);
-  URL.revokeObjectURL(url);
-};
-
-export const downloadSpreadsheet = (
-  rows: (string | number | null)[][],
-  format: SpreadsheetExportFormat,
-  filename: string,
-): void => {
-  triggerDownload(buildSpreadsheetFile(rows, format), filename, MIME_TYPES[format]);
-};
+// The editable import-template examples and existing round-trip callers use a matrix.
+export const buildSheetData = (...args: Parameters<typeof cropSheetRows>) => Array.from(cropSheetRows(...args));
 
 export const exportCropsToSpreadsheet = (
   crops: Crop[],
@@ -105,7 +81,8 @@ export const exportCropsToSpreadsheet = (
   companionsByCrop?: ReadonlyMap<number, CompanionItemsByKind>,
   companionNoteLanguage = 'de',
 ): void => {
-  downloadSpreadsheet(buildSheetData(crops, t, companionsByCrop, companionNoteLanguage), format, filename);
+  const rows = cropSheetRows(crops, t, companionsByCrop, companionNoteLanguage);
+  downloadTabularFile([{ name: t('title'), rows }], format, filename);
 };
 
 export const buildSpreadsheetFilename = (
