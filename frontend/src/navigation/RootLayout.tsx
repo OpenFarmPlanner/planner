@@ -2150,6 +2150,7 @@ function RootLayout() {
 
       <AlertSnackbar
         open={snackbar.open}
+        ignoreClickAway={Boolean(snackbar.onAction)}
         autoHideDuration={snackbar.autoHideDuration}
         onClose={() => setSnackbar((prev) => ({ ...prev, open: false }))}
         message={snackbar.message}

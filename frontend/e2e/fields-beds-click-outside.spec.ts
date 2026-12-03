@@ -110,7 +110,10 @@ test.describe('fields-beds row edit exit behavior with existing rows', () => {
 
   test('clicking into a different row discards a completely empty new bed, without a validation error', async ({ page }) => {
     const rows = page.locator('[role="row"][data-id]');
-    const rowCountBefore = await rows.count();
+    const bedWrites: string[] = [];
+    page.on('request', request => {
+      if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/beds/') bedWrites.push(request.url());
+    });
     const existingFieldRow = rows.filter({ has: page.getByRole('button', { name: /^Beet.*hinzufügen/ }) }).first();
     const existingRowId = await existingFieldRow.getAttribute('data-id');
 
@@ -118,6 +121,8 @@ test.describe('fields-beds row edit exit behavior with existing rows', () => {
     await page.getByRole('menuitem', { name: /^Beet hinzufügen/ }).click();
     await page.waitForTimeout(400);
     await expect(page.locator('.MuiDataGrid-row--editing')).toHaveCount(1);
+    const draftId = await page.locator('.MuiDataGrid-row--editing').getAttribute('data-id');
+    expect(draftId).toBeTruthy();
     await clearPrefilledBedDraft(page, ['name', 'length_m', 'width_m']);
 
     // Click a cell in a DIFFERENT, existing row - not a click outside the grid
@@ -127,7 +132,9 @@ test.describe('fields-beds row edit exit behavior with existing rows', () => {
     await page.locator(`[role="row"][data-id="${existingRowId}"] [data-field="name"]`).click();
 
     await expect(page.getByText('Name ist ein Pflichtfeld')).not.toBeVisible();
-    await expect(rows).toHaveCount(rowCountBefore, { timeout: 5000 });
+    await expect(page.locator(`[role="row"][data-id="${draftId}"]`)).toHaveCount(0);
+    await expect(existingFieldRow).toBeVisible();
+    expect(bedWrites).toEqual([]);
   });
 
   test('clicking into a different row shows the unsaved-row dialog for a partially filled new bed', async ({ page }) => {

@@ -281,6 +281,8 @@ test('selects plants across plans with Shift and removes them in one validated b
   const [tree] = orchard.individual_positions;
   await openGraphic(page);
   await expect.poll(() => stem(page, first.id)).not.toBeNull();
+  // Wait for the demo plan's tasks as well as its marker before comparing the full rendering after Undo.
+  await expect.poll(async () => (await stem(page, first.id))?.urgency).toBe('overdue');
   const positionBeforeUndo = await stem(page, first.id);
   const cropDate = page.getByRole('button', { name: /^Stichtag für Kulturen · / });
   const dateBeforeUndo = await cropDate.textContent();

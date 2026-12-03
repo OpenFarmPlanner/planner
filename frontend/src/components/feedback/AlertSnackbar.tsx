@@ -19,6 +19,7 @@ interface AlertSnackbarProps {
   message: ReactNode;
   severity: NonNullable<AlertProps['severity']>;
   onClose: () => void;
+  ignoreClickAway?: boolean;
   autoHideDuration?: SnackbarProps['autoHideDuration'];
   anchorOrigin?: SnackbarProps['anchorOrigin'];
   closeText?: string;
@@ -33,6 +34,7 @@ export function AlertSnackbar({
   message,
   severity,
   onClose,
+  ignoreClickAway = false,
   autoHideDuration = 5000,
   anchorOrigin = DEFAULT_ANCHOR_ORIGIN,
   closeText,
@@ -41,7 +43,8 @@ export function AlertSnackbar({
   snackbarSx,
   alertSx,
 }: AlertSnackbarProps) {
-  const handleSnackbarClose: NonNullable<SnackbarProps['onClose']> = () => {
+  const handleSnackbarClose: NonNullable<SnackbarProps['onClose']> = (_event, reason) => {
+    if (ignoreClickAway && reason === 'clickaway') return;
     onClose();
   };
 

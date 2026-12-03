@@ -1040,7 +1040,7 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   const camera = () => page.evaluate(() => (window as unknown as { Konva: { stages: import('konva').default.Stage[] } })
     .Konva.stages.find(stage => stage.container().isConnected)!.position());
   const beforePan = await camera();
-  await page.keyboard.press('ArrowLeft');
+  await page.getByRole('region', { name: 'Standort: Reihenhof', exact: true }).press('ArrowLeft');
   await expect.poll(camera).not.toEqual(beforePan);
   expect((await layoutSnapshot()).layout).toMatchObject({ x_m: '0.00', y_m: '0.00' });
   await activateCanvasTool(page, 'Alles einpassen');
