@@ -16,12 +16,13 @@ import {
   Typography,
 } from '@mui/material';
 import { useTranslation } from '../i18n';
-import type { ImportPreviewResult } from './cropsPageUtils';
+import type { ImportDiffEntry, ImportPreviewResult } from './cropsPageUtils';
 import type { TFunction } from 'i18next';
 import { DISPLAY_COLOR_PATTERN, INHERIT_DISPLAY_COLOR } from '../crops/displayColor';
 import { getCropFieldLabel } from './cropsHistoryUtils';
 import { formatImportDiffChange, formatImportFailure, formatImportValue, formatImportRowRanges } from './cropsImportUtils';
 import type { CropImportState } from './useCropImportState';
+import { formatNewCropOffers, hasExemptionNotes } from './cropImportOffers';
 
 type Translator = (key: string, options?: Record<string, unknown>) => string;
 
@@ -37,7 +38,7 @@ type CropsImportDialogProps = {
   progressLabel?: string;
 };
 
-type ImportDiffChange = NonNullable<ImportPreviewResult['diff']>[number];
+type ImportDiffChange = ImportDiffEntry;
 
 /** A color value with a small swatch in front, so "#b91c1c" reads as a color. */
 function ColorValue({ value, t }: { value: unknown; t: TFunction<'crops'> }) {
@@ -96,15 +97,17 @@ function NewCropsSection({ entries, t }: { entries: ImportPreviewResult[]; t: Tr
           const color = result.import_data.display_color
             || (result.import_data.variety ? INHERIT_DISPLAY_COLOR : undefined);
           const windows = result.import_data.timing_windows;
+          const offers = formatNewCropOffers(result.import_data, cropsT);
           return (
             <ListItem key={result.index}>
               <ListItemText
                 primary={renderCropLabel(result)}
-                secondary={color || Array.isArray(windows) ? <>
+                secondary={color || Array.isArray(windows) || offers.length ? <>
                   {color ? <Box component="span" sx={{ display: 'block' }}>
                     {cropsT('form.displayColor')} {'·'} <ColorValue value={color} t={cropsT} />
                   </Box> : null}
                   {Array.isArray(windows) ? formatImportValue(windows, 'timing_windows', cropsT) : null}
+                  {offers.map((line) => <Box key={line} component="span" sx={{ display: 'block' }}>{line}</Box>)}
                 </> : undefined}
               />
             </ListItem>
@@ -249,6 +252,9 @@ export function CropsImportDialog({
               </Typography>
             )}
 
+            {hasExemptionNotes(importState.previewResults) && (
+              <Alert severity="info">{t('import.offers.exemptionRecheck')}</Alert>
+            )}
             <NewCropsSection entries={newCrops} t={t} />
             {duplicates.length > 0 && (
               <Box sx={{ mt: 2 }}>

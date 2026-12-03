@@ -37,9 +37,9 @@ describe('generated download filenames', () => {
   it('follows a language switch on the next download', async () => {
     await loadLanguages(['en']);
     await i18n.changeLanguage('de');
-    expect(buildSpreadsheetFilename('csv', 'all', i18n.t.bind(i18n))).toBe(`kulturen_export_${today}.csv`);
+    expect(buildSpreadsheetFilename('csv', 'all', i18n.t.bind(i18n))).toBe(`kulturen_export_${today}.zip`);
     await i18n.changeLanguage('en');
-    expect(buildSpreadsheetFilename('csv', 'all', i18n.t.bind(i18n))).toBe(`crops_export_${today}.csv`);
+    expect(buildSpreadsheetFilename('csv', 'all', i18n.t.bind(i18n))).toBe(`crops_export_${today}.zip`);
   });
 
   it('names every download in plain ASCII so browsers keep the suggested name', async () => {

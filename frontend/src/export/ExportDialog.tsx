@@ -15,6 +15,8 @@ interface Props<S extends string, F extends CropExportFormat> {
   saveFormat: (format: F) => boolean;
   onExport: (scope: S, format: F) => Promise<boolean | 'empty'>;
   onClose: () => void;
+  /** Label keys under `crops:export.` that replace the default label of a format. */
+  formatLabelKeys?: Partial<Record<F, string>>;
 }
 
 const FORMAT_KEYS = { ods: 'formatOds', xlsx: 'formatXlsx', csv: 'formatCsv', json: 'formatJson' };
@@ -29,6 +31,7 @@ export function ExportDialog<S extends string, F extends CropExportFormat>(props
 
 function ExportForm<S extends string, F extends CropExportFormat>({
   title, scopes, initialScope, formats, readFormat, saveFormat, onExport, onClose, last, remember,
+  formatLabelKeys,
 }: Props<S, F> & { last?: SavedFormat<F>; remember: (choice: SavedFormat<F>) => void }) {
   const { t } = useTranslation(['crops', 'common']);
   const id = useId();
@@ -79,7 +82,7 @@ function ExportForm<S extends string, F extends CropExportFormat>({
           <Typography id={id + '-format'} variant="subtitle2">{t('export.formatLabel')}</Typography>
           <RadioGroup aria-labelledby={id + '-format'} value={format} onChange={event => setFormat(event.target.value as F)}>
             {formats.map(value => <FormControlLabel key={value} value={value} disabled={loading}
-              label={t('export.' + FORMAT_KEYS[value])} control={<Radio size="small" />} />)}
+              label={t('export.' + (formatLabelKeys?.[value] ?? FORMAT_KEYS[value]))} control={<Radio size="small" />} />)}
           </RadioGroup>
         </div>
         {message && <Alert severity={message === 'empty' ? 'info' : 'error'}>{t('common:tableExport.' + message)}</Alert>}

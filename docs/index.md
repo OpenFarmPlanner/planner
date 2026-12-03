@@ -103,8 +103,9 @@ for step-by-step procedures of recurring tasks, see the skills in
 - **[Tabular exports](./tabular-exports.md)** — project scope, column and sheet order, workbook types and CSV conventions.
 - **[Exporting a table](./table-export-actions.md)** — supported pages, filters, columns and how to add another table.
 - **[Crop spreadsheet and JSON import](./crop-spreadsheet-import.md)** — bounded
-  preview/apply batches, cross-batch identity and neighbours, source rows and
-  truthful partial results after an interrupted import.
+  preview/apply batches, cross-batch identity and neighbours, source rows,
+  truthful partial results after an interrupted import, and the multi-table
+  supplier-offer format with its merge rules.
 - **[Crop Library State Matrix](./crop-library-state-matrix.md)** — every
   state a private crop and its public library link can be in, what each
   action must do there, and the fixtures/tests that pin it.
@@ -166,7 +167,7 @@ for step-by-step procedures of recurring tasks, see the skills in
   "Anbauplanung"), errors vs. harvest-overlap infos, and where the UI shows
   them.
 - **[Supplier Seed Status](./supplier-seed-status.md)** — offer-level seed
-  status, manual exemption notes, and import/export limitations.
+  status, manual exemption notes, and how offers travel through import/export.
 - **[Seed Demand Calculation](./seed-demand-calculation.md)** — how
   required seed amounts and package suggestions are computed, with worked
   examples.

@@ -283,6 +283,20 @@ describe('useCropImportExport', () => {
       expect(view.result.current.hasImportableEntries).toBe(false);
     });
 
+    it('blocks a portable archive with broken table links before any preview request (#2000)', async () => {
+      spreadsheet.parse.mockResolvedValue({
+        entries: [], rowNumbers: [], skippedRows: 0, warnings: [], blockingErrors: ['Offers, row 3: unknown key C9'],
+      });
+      const view = setup();
+
+      await act(async () => { await view.result.current.handleImportFileSelected(file('kulturen.ZIP')); });
+
+      expect(api.importPreview).not.toHaveBeenCalled();
+      expect(view.result.current.importState.previewError).toBe('import.exchange.blocked');
+      expect(view.result.current.importState.invalidEntries).toEqual(['Offers, row 3: unknown key C9']);
+      expect(view.result.current.hasImportableEntries).toBe(false);
+    });
+
     it('surfaces a failing preview request as an error', async () => {
       api.importPreview.mockRejectedValue(new Error('boom'));
       const view = setup();

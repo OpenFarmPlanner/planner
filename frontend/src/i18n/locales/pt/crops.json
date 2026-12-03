@@ -708,7 +708,20 @@
       "supplierNames": "Fornecedores de sementes associados",
       "expectedYieldKgPerSqm": "Rendimento esperado (kg/m²)",
       "safetyPercentDirect": "Sementeira direta: margem de segurança de sementes (%)",
-      "safetyPercentPreCultivation": "Transplantação: margem de segurança de sementes (%)"
+      "safetyPercentPreCultivation": "Transplantação: margem de segurança de sementes (%)",
+      "cropKey": "Chave da cultura",
+      "offerKey": "Chave da oferta",
+      "supplierHomepage": "Sítio web do fornecedor",
+      "offerSupplierUrl": "Ligação do fornecedor para a oferta",
+      "legacyPrice": "Preço sem tamanho de embalagem",
+      "infoKey": "Propriedade",
+      "infoValue": "Valor"
+    },
+    "formatCsvZip": "CSV (.zip)",
+    "tables": {
+      "supplierOffers": "Ofertas de fornecedores",
+      "packageSizes": "Tamanhos de embalagem",
+      "info": "Info do ficheiro"
     }
   },
   "buttons": {
@@ -738,7 +751,7 @@
     "title": "Importar culturas",
     "selectFileTitle": "Importar culturas",
     "selectFileButton": "Escolher ficheiro",
-    "supportedFormats": "Formatos suportados: OpenDocument (.ods), Excel (.xlsx), CSV, JSON",
+    "supportedFormats": "Formatos suportados: OpenDocument (.ods), Excel (.xlsx), CSV (.csv ou .zip), JSON",
     "formatHintTable": "ODS, Excel, CSV: edição simples em folhas de cálculo como o LibreOffice ou o Excel.",
     "formatHintJson": "JSON: formato de troca e cópia de segurança sem perda de dados.",
     "foundCount_one": "{{count}} registo encontrado",
@@ -773,7 +786,7 @@
     "errors": {
       "notArray": "O ficheiro tem de conter um array JSON.",
       "noValidEntries": "Não foram encontrados registos válidos.",
-      "unsupportedFormat": "Este formato de ficheiro não é suportado. Utilize JSON, CSV, XLSX ou ODS.",
+      "unsupportedFormat": "Este formato de ficheiro não é suportado. Utilize JSON, CSV, ZIP, XLSX ou ODS.",
       "noSpreadsheetTable": "Não foi encontrada nenhuma tabela no ficheiro.",
       "parse": "Não foi possível ler o ficheiro.",
       "server": "A importação falhou.",
@@ -794,7 +807,15 @@
       "unconfirmed": "O resultado da importação não foi confirmado. Recarregue a página e verifique as culturas antes de voltar a importar.",
       "incomplete": "A importação não está totalmente confirmada. Verifique os detalhes de cada linha antes de voltar a importar.",
       "projectChanged": "O projeto ativo mudou e a importação foi interrompida. As linhas já confirmadas pertencem ao projeto original. Regresse a esse projeto e verifique as culturas antes de voltar a importar.",
-      "someFailures_many": "Não foi possível importar {{count}} registos."
+      "someFailures_many": "Não foi possível importar {{count}} registos.",
+      "unsupportedVersion": "Este ficheiro provém de uma versão mais recente do OpenFarmPlanner e não pode ser importado aqui.",
+      "archiveInvalid": "Não foi possível ler o arquivo ZIP.",
+      "archiveTooLarge": "O arquivo ZIP é demasiado grande ou contém demasiados ficheiros.",
+      "archiveEntry": "O arquivo ZIP contém o ficheiro inesperado «{{name}}». Importe apenas arquivos exportados do OpenFarmPlanner.",
+      "archiveNotExport": "O arquivo ZIP não é uma exportação de culturas do OpenFarmPlanner.",
+      "supplierOffersInvalid": "As ofertas de fornecedores desta cultura contêm valores inválidos.",
+      "supplierOfferCurrencyConflict": "A moeda de uma oferta difere dos preços de embalagem existentes. Ajuste a moeda no ficheiro ou no projeto.",
+      "selectedSupplierWithoutOffer": "O fornecedor selecionado para as necessidades de sementes não tem oferta para esta cultura."
     },
     "template": {
       "speciesName": "Tomate",
@@ -822,7 +843,8 @@
         "varieties": "Cultura e variedade",
         "quantities": "Quantidades e rendimentos",
         "timing": "Períodos",
-        "notes": "Listas com notas"
+        "notes": "Listas com notas",
+        "suppliers": "Ofertas de fornecedores"
       },
       "basics": {
         "required": "Apenas a coluna «{{name}}» é obrigatória. Todas as outras colunas podem ficar vazias ou faltar por completo. A ordem das colunas não importa.",
@@ -865,7 +887,13 @@
         "other": "Outras propriedades"
       },
       "templateSamples": "Substitua ou elimine as linhas de exemplo antes de importar os dados.",
-      "templateError": "Não foi possível carregar o modelo."
+      "templateError": "Não foi possível carregar o modelo.",
+      "suppliers": {
+        "tables": "Além das culturas, os ficheiros exportados contêm as tabelas «{{offers}}» e «{{packages}}», com uma linha por oferta ou por tamanho de embalagem.",
+        "keys": "As linhas estão ligadas por chaves como C1 e O1. Não as altere; uma chave em falta ou desconhecida interrompe a importação.",
+        "selection": "«{{column}}» nas culturas define o fornecedor para as necessidades de sementes. Uma célula vazia remove a seleção.",
+        "merge": "As ofertas existentes são completadas, não substituídas: as células vazias não alteram nada e as ofertas que só existem no projeto mantêm-se."
+      }
     },
     "timingWindowIssue": "Linha {{row}}, {{column}}: {{message}} O valor não é importado.",
     "timingWindowIssueWithValue": "Linha {{row}}, {{column}}, «{{value}}»: {{message}} O valor não é importado.",
@@ -890,7 +918,28 @@
     "created_many": "{{count}} novas culturas criadas",
     "updated_many": "{{count}} culturas atualizadas",
     "skipped_many": "{{count}} culturas ignoradas",
-    "fieldsChanged_many": "alterar {{count}} campos"
+    "fieldsChanged_many": "alterar {{count}} campos",
+    "exchange": {
+      "blocked": "O ficheiro não foi importado porque as ofertas de fornecedores ou os tamanhos de embalagem contêm erros. Corrija-os e selecione novamente o ficheiro.",
+      "missingKey": "{{table}}, linha {{row}}: falta a chave.",
+      "duplicateKey": "{{table}}, linha {{row}}: a chave {{key}} aparece mais de uma vez.",
+      "unknownKey": "{{table}}, linha {{row}}: a chave {{key}} não remete para nenhuma linha.",
+      "invalidValue": "{{table}}, linha {{row}}: «{{value}}» não é válido em «{{field}}».",
+      "duplicateSupplier": "{{table}}, linha {{row}}: esta cultura já tem uma oferta de {{value}}.",
+      "missingColumn": "{{table}}: falta a coluna «{{field}}».",
+      "missingTable": "Falta a tabela «{{table}}»."
+    },
+    "offers": {
+      "summary": "Ofertas de fornecedores: {{offers}} · Tamanhos de embalagem: {{packages}}",
+      "selection": "Selecionado para as necessidades de sementes: {{supplier}}",
+      "noSelection": "nenhum fornecedor",
+      "selectionChanged": "Selecionado para as necessidades de sementes: {{current}} → {{new}}",
+      "added": "Nova oferta de {{supplier}} · Tamanhos de embalagem: {{packages}}",
+      "valueChanged": "Oferta de {{supplier}}, {{field}}: {{current}} → {{new}}",
+      "packageAdded": "Oferta de {{supplier}}: novo tamanho de embalagem {{package}} a {{price}}",
+      "packageRepriced": "Oferta de {{supplier}}, tamanho de embalagem {{package}}: {{current}} → {{new}}",
+      "exemptionRecheck": "O ficheiro contém notas sobre a autorização de derrogação para sementes. Após a importação, verifique se se aplicam à exploração, à utilização prevista e ao período."
+    }
   },
   "library": {
     "openButton": "Importar da biblioteca",

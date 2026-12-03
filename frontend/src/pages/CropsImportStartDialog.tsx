@@ -97,7 +97,7 @@ export function CropsImportStartDialog({
               <input
                 ref={fileInputRef}
                 type="file"
-                accept=".json,.csv,.xlsx,.ods"
+                accept=".json,.csv,.zip,.xlsx,.ods"
                 style={{ display: 'none' }}
                 onChange={handleFileChange}
                 disabled={preparing}

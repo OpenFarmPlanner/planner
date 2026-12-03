@@ -103,11 +103,19 @@ export function useCropImportExport({
     }
 
     const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
-    const isSpreadsheet = ['xlsx', 'ods', 'csv'].includes(ext);
+    const isSpreadsheet = ['xlsx', 'ods', 'csv', 'zip'].includes(ext);
 
     if (isSpreadsheet) {
       try {
-        const { entries, rowNumbers, skippedRows, warnings } = await parseSpreadsheetFile(file);
+        const { entries, rowNumbers, skippedRows, warnings, blockingErrors } = await parseSpreadsheetFile(file);
+
+        if (blockingErrors?.length) {
+          setImportErrorState({
+            error: t('import.exchange.blocked'), previewCount: 0, validCount: 0, invalidEntries: blockingErrors,
+          });
+          setImportDialogOpen(true);
+          return;
+        }
 
         if (entries.length === 0) {
           const warningText = warnings.length > 0 ? warnings.join(' ') : t('import.errors.noValidEntries');

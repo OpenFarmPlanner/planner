@@ -6,7 +6,9 @@ import {
   formatImportDiffChange,
   formatImportFailure,
 } from '../pages/cropsImportUtils';
-import { buildCompanionPreviewErrors, buildTimingWindowPreviewWarnings } from '../pages/cropsPageUtils';
+import {
+  buildCompanionPreviewErrors, buildSupplierNamesPreviewErrors, buildTimingWindowPreviewWarnings,
+} from '../pages/cropsPageUtils';
 
 const t = (key: string): string => key;
 
@@ -23,6 +25,20 @@ it('localizes legacy companion limits separately from note validation', () => {
   expect(buildCompanionPreviewErrors([
     { ...row, error_code: 'companion_notes_invalid' },
   ], () => 7, translate)).toEqual([translate('companions.import.invalidRow', { row: 7 })]);
+});
+
+it.each([
+  ['invalid_supplier_offers', 'import.errors.supplierOffersInvalid'],
+  ['supplier_offer_currency_conflict', 'import.errors.supplierOfferCurrencyConflict'],
+  ['selected_supplier_without_offer', 'import.errors.selectedSupplierWithoutOffer'],
+  ['invalid_supplier_names', 'import.errors.supplierNamesInvalid'],
+])('localizes the supplier import error %s in the preview and the result', (code, key) => {
+  const translate = i18n.getFixedT('de', 'crops');
+  const row = { index: 0, status: 'create' as const, import_data: { name: 'Karotte' }, error: 'raw', error_code: code };
+  expect(buildSupplierNamesPreviewErrors([row], () => 4, translate)).toEqual([
+    `${translate('import.invalidEntry')} 4. ${translate(key)}`,
+  ]);
+  expect(formatImportFailure(row, translate)).toBe(translate(key));
 });
 
 it('makes a plant-health import diff reviewable and distinguishes a clear from inheritance', () => {

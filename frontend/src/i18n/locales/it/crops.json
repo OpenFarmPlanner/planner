@@ -708,7 +708,20 @@
       "supplierNames": "Fornitori di sementi associati",
       "expectedYieldKgPerSqm": "Resa prevista (kg/m²)",
       "safetyPercentDirect": "Semina diretta: maggiorazione di sicurezza delle sementi (%)",
-      "safetyPercentPreCultivation": "Trapianto: maggiorazione di sicurezza delle sementi (%)"
+      "safetyPercentPreCultivation": "Trapianto: maggiorazione di sicurezza delle sementi (%)",
+      "cropKey": "Chiave della coltura",
+      "offerKey": "Chiave dell’offerta",
+      "supplierHomepage": "Sito web del fornitore",
+      "offerSupplierUrl": "Link del fornitore per l’offerta",
+      "legacyPrice": "Prezzo senza formato della confezione",
+      "infoKey": "Proprietà",
+      "infoValue": "Valore"
+    },
+    "formatCsvZip": "CSV (.zip)",
+    "tables": {
+      "supplierOffers": "Offerte dei fornitori",
+      "packageSizes": "Formati delle confezioni",
+      "info": "Info sul file"
     }
   },
   "buttons": {
@@ -738,7 +751,7 @@
     "title": "Importa colture",
     "selectFileTitle": "Importa colture",
     "selectFileButton": "Scegli file",
-    "supportedFormats": "Formati supportati: OpenDocument (.ods), Excel (.xlsx), CSV, JSON",
+    "supportedFormats": "Formati supportati: OpenDocument (.ods), Excel (.xlsx), CSV (.csv o .zip), JSON",
     "formatHintTable": "ODS, Excel, CSV: modifica semplice nei fogli di calcolo come LibreOffice o Excel.",
     "formatHintJson": "JSON: formato di scambio e copia di sicurezza senza perdita di dati.",
     "foundCount_one": "{{count}} voce trovata",
@@ -773,7 +786,7 @@
     "errors": {
       "notArray": "Il file deve contenere un array JSON.",
       "noValidEntries": "Nessuna voce valida trovata.",
-      "unsupportedFormat": "Questo formato di file non è supportato. Usa JSON, CSV, XLSX o ODS.",
+      "unsupportedFormat": "Questo formato di file non è supportato. Usa JSON, CSV, ZIP, XLSX o ODS.",
       "noSpreadsheetTable": "Nessuna tabella trovata nel file.",
       "parse": "Impossibile leggere il file.",
       "server": "Importazione non riuscita.",
@@ -794,7 +807,15 @@
       "unconfirmed": "L’esito dell’importazione non è confermato. Ricarica la pagina e controlla le colture prima di importare di nuovo.",
       "incomplete": "L'importazione non è completamente confermata. Controlla i dettagli di ogni riga prima di importare di nuovo.",
       "projectChanged": "Il progetto attivo è cambiato e l'importazione è stata interrotta. Le righe già confermate appartengono al progetto originale. Torna a quel progetto e controlla le colture prima di importare di nuovo.",
-      "someFailures_many": "Impossibile importare {{count}} voci."
+      "someFailures_many": "Impossibile importare {{count}} voci.",
+      "unsupportedVersion": "Questo file proviene da una versione più recente di OpenFarmPlanner e non può essere importato qui.",
+      "archiveInvalid": "Non è stato possibile leggere l’archivio ZIP.",
+      "archiveTooLarge": "L’archivio ZIP è troppo grande o contiene troppi file.",
+      "archiveEntry": "L’archivio ZIP contiene il file inatteso «{{name}}». Importa solo archivi esportati da OpenFarmPlanner.",
+      "archiveNotExport": "L’archivio ZIP non è un’esportazione di colture di OpenFarmPlanner.",
+      "supplierOffersInvalid": "Le offerte dei fornitori di questa coltura contengono valori non validi.",
+      "supplierOfferCurrencyConflict": "La valuta di un’offerta è diversa da quella dei prezzi delle confezioni esistenti. Adegua la valuta nel file o nel progetto.",
+      "selectedSupplierWithoutOffer": "Il fornitore selezionato per il fabbisogno di sementi non ha offerte per questa coltura."
     },
     "template": {
       "speciesName": "Pomodoro",
@@ -822,7 +843,8 @@
         "varieties": "Coltura e varietà",
         "quantities": "Quantità e rese",
         "timing": "Periodi",
-        "notes": "Elenchi con note"
+        "notes": "Elenchi con note",
+        "suppliers": "Offerte dei fornitori"
       },
       "basics": {
         "required": "È obbligatoria solo la colonna «{{name}}». Tutte le altre colonne possono restare vuote o mancare del tutto. L’ordine delle colonne non conta.",
@@ -865,7 +887,13 @@
         "other": "Altre proprietà"
       },
       "templateSamples": "Sostituisci o elimina le righe di esempio prima di importare i tuoi dati.",
-      "templateError": "Impossibile caricare il modello."
+      "templateError": "Impossibile caricare il modello.",
+      "suppliers": {
+        "tables": "Oltre alle colture, i file esportati contengono le tabelle «{{offers}}» e «{{packages}}», con una riga per offerta o per formato.",
+        "keys": "Le righe sono collegate da chiavi come C1 e O1. Non modificarle; una chiave mancante o sconosciuta interrompe l’importazione.",
+        "selection": "«{{column}}» nelle colture stabilisce il fornitore per il fabbisogno di sementi. Una cella vuota rimuove la selezione.",
+        "merge": "Le offerte esistenti vengono completate, non sostituite: le celle vuote non cambiano nulla e le offerte presenti solo nel progetto restano."
+      }
     },
     "timingWindowIssue": "Riga {{row}}, {{column}}: {{message}} Il valore non viene importato.",
     "timingWindowIssueWithValue": "Riga {{row}}, {{column}}, «{{value}}»: {{message}} Il valore non viene importato.",
@@ -890,7 +918,28 @@
     "created_many": "{{count}} nuove colture create",
     "updated_many": "{{count}} colture aggiornate",
     "skipped_many": "{{count}} colture saltate",
-    "fieldsChanged_many": "modifica {{count}} campi"
+    "fieldsChanged_many": "modifica {{count}} campi",
+    "exchange": {
+      "blocked": "Il file non è stato importato perché le offerte dei fornitori o i formati delle confezioni contengono errori. Correggili e seleziona di nuovo il file.",
+      "missingKey": "{{table}}, riga {{row}}: manca la chiave.",
+      "duplicateKey": "{{table}}, riga {{row}}: la chiave {{key}} compare più volte.",
+      "unknownKey": "{{table}}, riga {{row}}: la chiave {{key}} non rimanda a nessuna riga.",
+      "invalidValue": "{{table}}, riga {{row}}: «{{value}}» non è valido in «{{field}}».",
+      "duplicateSupplier": "{{table}}, riga {{row}}: questa coltura ha già un’offerta di {{value}}.",
+      "missingColumn": "{{table}}: manca la colonna «{{field}}».",
+      "missingTable": "Manca la tabella «{{table}}»."
+    },
+    "offers": {
+      "summary": "Offerte dei fornitori: {{offers}} · Formati delle confezioni: {{packages}}",
+      "selection": "Selezionato per il fabbisogno di sementi: {{supplier}}",
+      "noSelection": "nessun fornitore",
+      "selectionChanged": "Selezionato per il fabbisogno di sementi: {{current}} → {{new}}",
+      "added": "Nuova offerta di {{supplier}} · Formati delle confezioni: {{packages}}",
+      "valueChanged": "Offerta di {{supplier}}, {{field}}: {{current}} → {{new}}",
+      "packageAdded": "Offerta di {{supplier}}: nuovo formato {{package}} a {{price}}",
+      "packageRepriced": "Offerta di {{supplier}}, formato {{package}}: {{current}} → {{new}}",
+      "exemptionRecheck": "Il file contiene note sulla deroga per le sementi. Dopo l’importazione verifica che valgano per la tua azienda, l’uso previsto e il periodo."
+    }
   },
   "library": {
     "openButton": "Importa dalla biblioteca",

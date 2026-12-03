@@ -42,35 +42,21 @@ and `/crop-supplier-data/` expose both values. API clients exporting supplier
 rows must retain them per row and use the existing write contract to restore
 them in the intended project. Recheck exemption applicability after transfer.
 
-Portable crop exports include the selected seed-demand supplier and the
-names of all supplier offers on each crop or variety. JSON stores the offer names in
-`supplier_names`. CSV, XLSX and ODS place the same JSON array in the localized
-**Associated seed suppliers** column. For example, `["Seeds, North","Semences; Bio"]`
-identifies two suppliers even though their names contain delimiters. The
-supplier field (`supplierName` in JSON, **Supplier** in sheets) names the
-crop's saved Seed demand selection, its single authoritative supplier choice
-(#1999). It is empty without a saved selection, also for a single offer that
-Seed demand only uses automatically. Before #1999 it named the retired legacy
-`Crop.supplier`, which is no longer exported.
+Portable crop exports (#2000) carry every offer with its statuses, product
+and links, germination rate, notes, currency and package prices, plus the
+saved seed-demand selection, in ODS, XLSX, CSV (.zip) and JSON. Import merges
+them into the target project without clearing stored values; target-only
+offers and packages stay. Exemption notes are statements about one farm, use
+and period, so the import preview asks to recheck them after a transfer. The
+format, merge rules and limits are in
+[crop spreadsheet import](crop-spreadsheet-import.md#supplier-offers-2000).
 
-Import resolves names within the active project, matches the crop or variety
-by its existing identity, and adds missing associations. Repeated names use
-the project's normal supplier-name matching. A blank, omitted or empty
-association list leaves existing offers in place. The association list never
-selects a supplier. Files do not carry the selection yet: import ignores a
-`selected_seed_demand_supplier` key and never sets, replaces or clears a
-selection, so a deliberately cleared one stays cleared. A supplier name that
-equals the crop's current selection is no change. Any other supplier name,
-from old and new files alike, only updates the retired legacy reference
-through the normal preview and confirmation.
-
-Portable crop files carry supplier names. Product links, package sizes and
-prices, currencies, germination rates, offer notes, statuses, and the separate
-seed-demand calculation selection stay in the source project; a follow-up
-portable-export issue will serialize the selection and complete offers. Existing target
-offers keep their metadata, and new offers use the default unknown statuses.
-Use project history or the nested supplier API for workflows that need that
-offer metadata.
+Files from before #2000 stay importable. Their supplier field
+(`supplierName` in JSON, **Supplier** in sheets) and the JSON array of offer
+names (`supplier_names`, the **Associated seed suppliers** column) add missing
+name-only associations with unknown statuses, keep existing offers and never
+change the selection; a supplier name other than the current selection only
+updates the retired legacy reference through the normal confirmation.
 
 Supplier deletion/undo explicitly carries both statuses, and legacy undo
 payloads without them restore `unknown`. Project history snapshots include

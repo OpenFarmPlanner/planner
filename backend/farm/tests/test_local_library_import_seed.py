@@ -102,7 +102,13 @@ class LocalLibraryImportSeedTests(TestCase):
         late = source.crops.get(variety='Late')
         self.assertEqual(early.supplier_data.count(), 2)
         self.assertIsNotNone(early.supplier_id)
+        self.assertEqual(early.selected_seed_demand_supplier_id, early.supplier_id)
+        self.assertEqual(
+            sorted(early.supplier_data.values_list('package_currency', flat=True)), ['CHF', 'EUR'],
+        )
+        self.assertTrue(all(len(row.packaging_sizes) >= 2 for row in early.supplier_data.all()))
         self.assertIsNone(late.supplier_id)
+        self.assertIsNone(late.selected_seed_demand_supplier_id)
         self.assertEqual(late.supplier_data.count(), 1)
         self.assertFalse(target.crops.exists())
         offer = early.supplier_data.get(supplier=early.supplier)

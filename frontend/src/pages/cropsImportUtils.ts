@@ -1,10 +1,11 @@
 import type { TFunction } from 'i18next';
-import { parseCropImportJson } from '../crops/importUtils';
+import { parseCropImportJson, UnsupportedCropExportVersionError } from '../crops/importUtils';
 import type { SeedRateUnit, SeedRateUnitConstraints } from '../api/types';
 import { seedRateValueViolatesConstraint } from '../crops/seedRateConstraints';
 import { CROP_COLUMNS } from '../crops/spreadsheetColumns';
 import { INHERIT_DISPLAY_COLOR } from '../crops/displayColor';
-import type { ImportFailedEntry, ImportPreviewResult } from './cropsPageUtils';
+import { SUPPLIER_IMPORT_ERROR_KEYS, type ImportDiffEntry, type ImportFailedEntry } from './cropsPageUtils';
+import { formatOfferDiffChange, isOfferDiffChange } from './cropImportOffers';
 import { formatHistoryChangeValue, getCropFieldLabel } from './cropsHistoryUtils';
 
 type Translator = (key: string, options?: Record<string, unknown>) => string;
@@ -39,7 +40,8 @@ export type ImportAnalysisResult =
     }
   | {
       status: 'error';
-      errorKey: 'import.errors.notArray' | 'import.errors.noValidEntries' | 'import.errors.parse';
+      errorKey: 'import.errors.notArray' | 'import.errors.noValidEntries' | 'import.errors.parse'
+        | 'import.errors.unsupportedVersion';
       originalCount: number;
       invalidEntries: string[];
     };
@@ -105,10 +107,11 @@ export const analyzeCropImportJson = (
       rowNumbers,
       invalidEntries,
     };
-  } catch {
+  } catch (error) {
     return {
       status: 'error',
-      errorKey: 'import.errors.parse',
+      errorKey: error instanceof UnsupportedCropExportVersionError
+        ? 'import.errors.unsupportedVersion' : 'import.errors.parse',
       originalCount: 0,
       invalidEntries: [],
     };
@@ -124,7 +127,7 @@ export const readFileAsText = (file: File): Promise<string> => (
   })
 );
 
-type ImportDiffChange = NonNullable<ImportPreviewResult['diff']>[number];
+type ImportDiffChange = ImportDiffEntry;
 
 const NUMERIC_IMPORT_FIELDS = new Set(
   CROP_COLUMNS.filter((column) => column.type === 'number').map((column) => column.key),
@@ -146,8 +149,9 @@ export const formatImportValue = (value: unknown, field: string, t: TFunction<'c
 };
 
 export const formatImportDiffChange = (change: ImportDiffChange, t: TFunction<'crops'>): string => (
-  `${getCropFieldLabel(change.field, t)}: ${formatImportValue(change.current, change.field, t)}`
-  + ` → ${formatImportValue(change.new, change.field, t)}`
+  isOfferDiffChange(change) ? formatOfferDiffChange(change, t)
+    : `${getCropFieldLabel(change.field, t)}: ${formatImportValue(change.current, change.field, t)}`
+      + ` → ${formatImportValue(change.new, change.field, t)}`
 );
 
 const SEED_RATE_UNIT_FIELD_BY_VALUE_FIELD: Record<string, string> = {
@@ -186,7 +190,7 @@ export const formatImportFailure = (
     not_sent: 'import.errors.notSent', unknown: 'import.errors.unknown',
     companions_not_sent: 'import.errors.companionsNotSent', companions_unknown: 'import.errors.companionsUnknown',
     invalid_crop_import_reference: 'import.errors.invalidReference',
-    invalid_supplier_names: 'import.errors.supplierNamesInvalid',
+    ...SUPPLIER_IMPORT_ERROR_KEYS,
   };
   if (entry.error_code && outcomeKeys[entry.error_code]) return t(outcomeKeys[entry.error_code]);
   if (entry.error_code === 'companion_notes_invalid') return t('companions.import.invalid');

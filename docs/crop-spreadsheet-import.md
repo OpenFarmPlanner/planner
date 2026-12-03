@@ -1,6 +1,7 @@
 # Crop spreadsheet and JSON import
 
-The crops page parses CSV, XLSX, ODS and JSON locally. It sends sequential
+The crops page parses CSV, XLSX, ODS, ZIP archives of CSV files and JSON
+locally. It sends sequential
 preview and apply batches through `cropImportBatches.ts`, bounded by **200
 rows and 1 MiB of serialized UTF-8 request body**, including the envelope,
 options and companion name context. A single oversized row or context is
@@ -52,6 +53,85 @@ to remove a saved override. The preview identifies that reset, and exports
 use `inherit` so a reimport preserves the inheritance setting. An explicit
 general row is applied before its varieties, regardless of its position in
 the file.
+
+## Supplier offers (#2000)
+
+Crop exports carry every supplier offer of a crop or variety and the saved
+seed-demand selection, so a file restores them in another project.
+
+- **ODS and XLSX** hold four worksheets: the cultures, **Supplier offers**
+  (one row per offer), **Package sizes** (one row per package) and a file
+  info sheet with `format = openfarmplanner.crops` and `schema_version = 2`.
+- **CSV (.zip)** holds the same tables as one UTF-8 CSV file each at the
+  archive root. The formula guard of the CSV writer is undone on import.
+- **JSON** (`schemaVersion: 2`) nests `supplier_offers` with their `packages`
+  in each crop and adds `selected_supplier_name`.
+
+Headers read `Localized label [stable_key]`, so a file is recognised in any UI
+language. Rows are linked by export-local keys: cultures by `crop_ref`
+(`C1`…), offers by `offer_ref` (`O1`…), and package rows point to their
+offer. Database IDs never appear. Crop name, variety and supplier columns on
+the offer and package sheets are context for readers only. A missing,
+duplicate or unknown key, an unknown status or unit, a non-numeric value, two
+offers of one supplier on one crop or a newer `schema_version` blocks the
+whole file before any request, with one message per problem; nothing is
+guessed.
+
+An offer carries the supplier name and homepage, product name and link,
+offer and source links, seed status, exemption note, germination rate, offer
+currency, the legacy offer price without package, notes and its package
+sizes with optional prices. `0` is a price and an empty cell is no price.
+The culture **Supplier** column states the seed-demand selection in these
+files: a name selects that supplier, an empty cell is an explicit "no
+selection". JSON sends `null` for that. Older flat sheets and #1986 JSON omit
+the key and leave the selection unchanged. The selection has to name a
+supplier with an offer on that crop (`selected_supplier_without_offer`).
+
+Import resolves supplier names in the active project and creates a missing
+supplier with the file's homepage; it never edits an existing supplier. On an
+existing crop the import merges, after the normal update confirmation:
+
+- a new offer is added with all its values;
+- on an existing offer, each nonempty value from the file replaces the stored
+  one; empty cells and the status `unknown` never clear stored data;
+- packages are matched by unit and size: new ones are added, a different
+  nonempty price replaces the stored one, packages only in the target stay;
+- offers only in the target stay.
+
+A currency change on an offer whose target-only packages have prices is
+refused (`supplier_offer_currency_conflict`), because those prices would
+silently change currency. Invalid offer values report
+`invalid_supplier_offers`. Reimporting the same file is a no-op: the preview
+shows no change and apply writes no revision.
+
+The preview lists new offers with their package count, changed offer values,
+added and repriced packages and a changed selection. Exemption notes from the
+file show a hint to recheck their applicability for the target farm, use and
+period. Offers, suppliers and the selection are written in the same
+transaction and grouped history entry as the crop, so the grouped undo
+reverts them together. Legacy flat sheets with the **Associated seed
+suppliers** column and #1986 JSON `supplier_names` still add name-only
+associations as before.
+
+Archives are read with bounded extraction (`utils/safeUnzip.ts`): at most 16
+entries, root-level `.csv` files only, no duplicate (case-insensitive),
+absolute or traversal names, and size limits checked from the declared sizes
+before inflating. ODS and XLSX containers use the same reader with wider
+limits. Plant-health tables (#2065) and workbook navigation (#2001) are not
+part of this format yet.
+
+For manual acceptance, prepare a source project with complete offers and an
+empty target project in a local development database:
+
+```bash
+cd backend
+DJANGO_ENV=development OFP_LOCAL_TEST_DATA=1 pdm run python manage.py \
+  seed_portable_crop_suppliers_acceptance --username LOCAL_ACCOUNT \
+  --database-name LOCAL_DATABASE --apply
+```
+
+Without `--apply` the command only previews. Rerunning it keeps both projects
+and any edits.
 
 ## Preview and identity
 

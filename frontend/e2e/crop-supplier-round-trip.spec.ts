@@ -3,9 +3,21 @@ import de from '../src/i18n/locales/de/crops.json' with { type: 'json' };
 import navigation from '../src/i18n/locales/de/navigation.json' with { type: 'json' };
 import { apiRequest, loginWithDeterministicProject, resetE2EScenario } from './utils';
 
-type Supplier = { id: number; name: string };
-type Offer = { id: number; supplier: Supplier; seed_status: string; notes: string };
-type CropRow = { id: number; variety: string; supplier: Supplier | null; supplier_data: Offer[] };
+type Supplier = { id: number; name: string; homepage_url?: string };
+type Package = { size_value: number; size_unit: 'g' | 'seeds'; price: string | null };
+type Offer = {
+  id: number; supplier: Supplier; seed_status: string; seed_exemption_status: string; notes: string;
+  supplier_product_name: string; supplier_product_url: string; package_currency: string;
+  packaging_sizes: Package[]; germination_rate: number | null;
+};
+type CropRow = {
+  id: number; name: string; variety: string; selected_seed_demand_supplier: number | null; supplier_data: Offer[];
+};
+
+const NORTH = 'Saatgut, Nord; "Bio"';
+const SOUTH = 'Sementes, Coração';
+const LOCAL = 'Hofeigener Nachbau';
+const PRODUCT_URL = 'https://saatgut-nord.example/karotte-early?size=100';
 
 async function openImport(page: Page, path: string) {
   await page.getByRole('button', { name: navigation.cropActions.openImportExport, exact: true }).click();
@@ -14,32 +26,56 @@ async function openImport(page: Page, path: string) {
   const preview = page.waitForResponse(response => response.request().method() === 'POST'
     && response.url().includes('/crops/import/preview/'), { timeout: 15_000 });
   await chooser.locator('input[type=file]').setInputFiles(path);
-  const response = await preview;
-  expect(response.ok()).toBe(true);
+  expect((await preview).ok()).toBe(true);
   const dialog = page.getByRole('dialog', { name: de.import.title, exact: true });
   await expect(dialog).toBeVisible();
-  return { dialog, payload: response.request().postDataJSON().items };
+  return dialog;
 }
 
-test('ODS transfers supplier associations between projects and reimport preserves local offers', async ({ page, request }, testInfo) => {
-  test.setTimeout(90_000);
+/** Switches like a user does: the project switcher in the header, then the project's menu item. */
+async function switchProjectInHeader(page: Page, projectName: string) {
+  const switcher = page.getByRole('button', { name: navigation.projectSwitcher.ariaLabel, exact: true });
+  await switcher.click();
+  await page.getByRole('menuitem', { name: projectName, exact: true }).click();
+  await expect(switcher).toContainText(projectName);
+}
+
+const fill = (template: string, values: Record<string, string | number>) => (
+  Object.entries(values).reduce((text, [key, value]) => text.replaceAll(`{{${key}}}`, String(value)), template)
+);
+
+test('ODS transfers complete supplier offers between projects and reimport keeps local data', async ({ page, request }, testInfo) => {
+  test.setTimeout(120_000);
   const scenario = 'portable-crop-suppliers';
   await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true, languageCode: 'de' });
   let targetSlug: string | undefined;
   try {
-    const preferred = await apiRequest<Supplier>(page, 'POST', '/suppliers/', { name: 'Saatgut, Nord; "Bio"' });
-    const other = await apiRequest<Supplier>(page, 'POST', '/suppliers/', { name: 'Sementes, Coração' });
+    const north = await apiRequest<Supplier>(page, 'POST', '/suppliers/', {
+      name: NORTH, homepage_url: 'https://saatgut-nord.example',
+    });
+    const south = await apiRequest<Supplier>(page, 'POST', '/suppliers/', { name: SOUTH });
     const name = 'Synthetic portable crop';
     await apiRequest<CropRow>(page, 'POST', '/crops/', { name });
     const early = await apiRequest<CropRow>(page, 'POST', '/crops/', {
-      name, variety: 'Early', supplier_id: preferred.id,
-      supplier_data_input: [
-        { supplier_id: preferred.id, seed_status: 'organic', notes: 'Source-only evidence' },
-        { supplier_id: other.id },
+      name, variety: 'Early', supplier_data_input: [
+        { supplier_id: north.id, seed_status: 'organic', seed_exemption_status: 'not_required',
+          supplier_product_name: 'Karotte Early, 100 Korn', supplier_product_url: PRODUCT_URL,
+          germination_rate: 92, notes: 'Quelle: Katalog 2026; "Bio"', package_currency: 'EUR',
+          packaging_sizes: [
+            { size_value: 100, size_unit: 'seeds', price: '4.00' },
+            { size_value: 10, size_unit: 'g', price: '0' },
+            { size_value: 50, size_unit: 'g', price: null },
+          ] },
+        { supplier_id: south.id, seed_status: 'conventional', package_currency: 'CHF',
+          packaging_sizes: [
+            { size_value: 0.5, size_unit: 'g', price: '3.50' },
+            { size_value: 1000, size_unit: 'seeds', price: '12.90' },
+          ] },
       ],
     });
+    await apiRequest(page, 'PATCH', `/crops/${early.id}/`, { selected_seed_demand_supplier: north.id });
     await apiRequest<CropRow>(page, 'POST', '/crops/', {
-      name, variety: 'Late', supplier_data_input: [{ supplier_id: other.id }],
+      name, variety: 'Late', supplier_data_input: [{ supplier_id: south.id }],
     });
 
     await page.goto(`/app/crops?cropId=${early.id}`);
@@ -52,58 +88,94 @@ test('ODS transfers supplier associations between projects and reimport preserve
       exportDialog.getByRole('button', { name: de.export.submit, exact: true }).click(),
     ]);
     expect(download.suggestedFilename()).toMatch(/\.ods$/);
-    const path = testInfo.outputPath('supplier-associations.ods');
+    const path = testInfo.outputPath('supplier-offers.ods');
     await download.saveAs(path);
     await expect(exportDialog).toBeHidden();
 
-    const target = await apiRequest<{ id: number; slug: string }>(page, 'POST', '/projects/', {
-      name: `Portable crop supplier target ${Date.now()}`,
-    });
+    const targetName = `Portable crop supplier target ${Date.now()}`;
+    const target = await apiRequest<{ id: number; slug: string }>(page, 'POST', '/projects/', { name: targetName });
     targetSlug = target.slug;
-    await apiRequest(page, 'POST', '/projects-switch/', { project_id: target.id });
+    // The header reads the memberships when the app loads.
+    await page.reload();
+    await switchProjectInHeader(page, targetName);
     await page.goto('/app/crops');
-    await expect.poll(() => page.evaluate(() => localStorage.getItem('activeProjectId'))).toBe(String(target.id));
-    const first = await openImport(page, path);
-    const earlyPayload = first.payload.find((row: CropRow) => row.variety === 'Early');
-    const latePayload = first.payload.find((row: CropRow) => row.variety === 'Late');
-    expect(earlyPayload.supplier_name).toBe(preferred.name);
-    expect(JSON.parse(earlyPayload.supplier_names)).toEqual(expect.arrayContaining([preferred.name, other.name]));
-    expect(JSON.parse(latePayload.supplier_names)).toEqual([other.name]);
-    expect(latePayload).not.toHaveProperty('supplier_name');
-    await first.dialog.getByRole('button', { name: de.import.start, exact: true }).click();
-    await expect(first.dialog).toBeHidden();
-    await expect(page.getByText(de.import.created_other.replace('{{count}}', '3'), { exact: true })).toBeVisible();
 
-    const rows = () => apiRequest<{ results: CropRow[] }>(page, 'GET', '/crops/?page_size=100');
-    const imported = (await rows()).results;
+    const first = await openImport(page, path);
+    await expect(first.getByText(fill(de.import.offers.summary, { offers: 2, packages: 5 }), { exact: true }))
+      .toBeVisible();
+    await expect(first.getByText(fill(de.import.offers.selection, { supplier: NORTH }), { exact: true }))
+      .toBeVisible();
+    await expect(first.getByText(de.import.offers.exemptionRecheck, { exact: true })).toBeVisible();
+    await first.getByRole('button', { name: de.import.start, exact: true }).click();
+    await expect(first).toBeHidden();
+    await expect(page.getByText(fill(de.import.created_other, { count: 3 }), { exact: true })).toBeVisible();
+
+    const rows = async () => (await apiRequest<{ results: CropRow[] }>(page, 'GET', '/crops/?page_size=100')).results;
+    const imported = await rows();
     expect(imported).toHaveLength(3);
     const importedEarly = imported.find(row => row.variety === 'Early')!;
     const importedLate = imported.find(row => row.variety === 'Late')!;
-    expect(importedEarly.supplier?.name).toBe(preferred.name);
-    expect(importedEarly.supplier?.id).not.toBe(preferred.id);
-    expect(importedLate.supplier).toBeNull();
-    expect(importedEarly.supplier_data.map(offer => offer.supplier.name).sort()).toEqual([preferred.name, other.name].sort());
-    expect(importedLate.supplier_data.map(offer => offer.supplier.name)).toEqual([other.name]);
-    const localOffer = importedEarly.supplier_data.find(offer => offer.supplier.name === preferred.name)!;
-    expect(localOffer).toMatchObject({ seed_status: 'unknown', notes: '' });
-    await apiRequest(page, 'PATCH', `/crop-supplier-data/${localOffer.id}/`, {
-      seed_status: 'conventional', notes: 'Keep the local lot and price',
-      package_currency: 'EUR', packaging_sizes: [{ size_value: 25, size_unit: 'g', price: 4.5 }],
+    const offerOf = (row: CropRow, supplier: string) => row.supplier_data.find(offer => offer.supplier.name === supplier)!;
+    const northOffer = offerOf(importedEarly, NORTH);
+    expect(northOffer.supplier.id).not.toBe(north.id);
+    expect(northOffer.supplier.homepage_url).toBe('https://saatgut-nord.example');
+    expect(importedEarly.selected_seed_demand_supplier).toBe(northOffer.supplier.id);
+    expect(northOffer).toMatchObject({
+      seed_status: 'organic', seed_exemption_status: 'not_required', supplier_product_name: 'Karotte Early, 100 Korn',
+      supplier_product_url: PRODUCT_URL, germination_rate: 92, notes: 'Quelle: Katalog 2026; "Bio"',
+      package_currency: 'EUR',
     });
-    const before = await apiRequest<Offer>(page, 'GET', `/crop-supplier-data/${localOffer.id}/`);
+    expect(northOffer.packaging_sizes).toEqual(expect.arrayContaining([
+      { size_value: 100, size_unit: 'seeds', price: '4.0000' },
+      { size_value: 10, size_unit: 'g', price: '0.0000' },
+      { size_value: 50, size_unit: 'g', price: null },
+    ]));
+    expect(northOffer.packaging_sizes).toHaveLength(3);
+    expect(offerOf(importedEarly, SOUTH)).toMatchObject({ seed_status: 'conventional', package_currency: 'CHF' });
+    expect(offerOf(importedEarly, SOUTH).packaging_sizes).toHaveLength(2);
+    expect(importedLate.selected_seed_demand_supplier).toBeNull();
+    expect(importedLate.supplier_data.map(offer => offer.supplier.name)).toEqual([SOUTH]);
+
+    // Local edits in the target: another price, a local package, a local offer, no selection.
+    await apiRequest(page, 'PATCH', `/crop-supplier-data/${northOffer.id}/`, {
+      packaging_sizes: [
+        { size_value: 100, size_unit: 'seeds', price: '5.00' },
+        { size_value: 10, size_unit: 'g', price: '0' },
+        { size_value: 50, size_unit: 'g', price: null },
+        { size_value: 25, size_unit: 'g', price: '1.50' },
+      ],
+    });
+    const local = await apiRequest<Supplier>(page, 'POST', '/suppliers/', { name: LOCAL });
+    await apiRequest(page, 'POST', '/crop-supplier-data/', {
+      crop: importedEarly.id, supplier_id: local.id, notes: 'Nur im Zielprojekt',
+    });
+    await apiRequest(page, 'PATCH', `/crops/${importedEarly.id}/`, { selected_seed_demand_supplier: null });
 
     const repeat = await openImport(page, path);
-    await repeat.dialog.getByRole('checkbox', { name: de.import.confirmUpdates, exact: true }).check();
-    await repeat.dialog.getByRole('button', { name: de.import.start, exact: true }).click();
-    await expect(repeat.dialog).toBeHidden();
-    await expect(page.getByText(de.import.updated_other.replace('{{count}}', '3'), { exact: true })).toBeVisible();
+    await expect(repeat.getByText(fill(de.import.offers.packageRepriced, {
+      supplier: NORTH, package: '100 Korn', current: '5,00 EUR', new: '4,00 EUR',
+    }), { exact: true })).toBeVisible();
+    await expect(repeat.getByText(fill(de.import.offers.selectionChanged, {
+      current: de.import.offers.noSelection, new: NORTH,
+    }), { exact: true })).toBeVisible();
+    await repeat.getByRole('checkbox', { name: de.import.confirmUpdates, exact: true }).check();
+    await repeat.getByRole('button', { name: de.import.start, exact: true }).click();
+    await expect(repeat).toBeHidden();
+    await expect(page.getByText(fill(de.import.updated_other, { count: 3 }), { exact: true })).toBeVisible();
 
-    expect(await apiRequest<Offer>(page, 'GET', `/crop-supplier-data/${localOffer.id}/`)).toEqual(before);
-    const after = (await rows()).results;
+    const after = await rows();
     expect(after.map(row => row.id).sort()).toEqual(imported.map(row => row.id).sort());
     const afterEarly = after.find(row => row.id === importedEarly.id)!;
-    expect(afterEarly.supplier?.id).toBe(importedEarly.supplier?.id);
-    expect(afterEarly.supplier_data.map(offer => offer.id).sort()).toEqual(importedEarly.supplier_data.map(offer => offer.id).sort());
+    expect(afterEarly.selected_seed_demand_supplier).toBe(northOffer.supplier.id);
+    const afterNorth = offerOf(afterEarly, NORTH);
+    expect(afterNorth.id).toBe(northOffer.id);
+    expect(afterNorth.packaging_sizes).toEqual(expect.arrayContaining([
+      { size_value: 100, size_unit: 'seeds', price: '4.0000' },
+      { size_value: 25, size_unit: 'g', price: '1.5000' },
+    ]));
+    expect(afterNorth.packaging_sizes).toHaveLength(4);
+    expect(offerOf(afterEarly, LOCAL)).toMatchObject({ notes: 'Nur im Zielprojekt' });
+    expect(afterEarly.supplier_data).toHaveLength(3);
   } finally {
     try {
       if (targetSlug) await resetE2EScenario(request, targetSlug);
