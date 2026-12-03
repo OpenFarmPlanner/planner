@@ -22,6 +22,7 @@ import { showGlobalSnackbar } from '../utils/globalSnackbar';
 import { currencyForRegion } from '../utils/currency';
 import { bedDimensionInputFormat } from '../components/hierarchy/utils/bedDimensions';
 import { formatLocalizedNumberForInput, getActiveFormattingLocale, parseLocalizedNumber } from '../utils/numberLocalization';
+import { ProjectExportSection } from './ProjectExportSection';
 import { ProjectSettingsMembersSection } from './projectSettingsMembersSection';
 import { ProjectSettingsSchedulingSection } from './projectSettingsSchedulingSection';
 import type { MembersFeedback, ProjectRole } from './projectSettingsMembers';
@@ -301,6 +302,7 @@ export default function ProjectSettingsPage() {
     { id: 'season-pattern', label: t('navigation:seasonPattern.title') },
     { id: 'scheduling', label: t('scheduling.title') },
     { id: 'members', label: t('membersSectionTitle') },
+    { id: 'project-export', label: t('crops:export.submit') },
     ...(isProjectAdmin ? [{ id: 'delete-project', label: t('projectDelete.title'), tone: 'danger' as const }] : []),
   ];
 
@@ -444,6 +446,8 @@ export default function ProjectSettingsPage() {
           onRequestRemove={setPendingRemovalMember}
           onRevokeInvitation={(invitationId) => void handleRevoke(invitationId)}
         />
+
+        <ProjectExportSection key={activeMembership.project_id} projectId={activeMembership.project_id} openHistory={outletContext?.openProjectHistory} />
 
         {isProjectAdmin ? (
           <SettingsSection

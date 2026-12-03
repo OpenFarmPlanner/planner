@@ -60,6 +60,7 @@ export interface RootLayoutOutletContext {
   requestSeasonCreation: () => void;
   /** Opens the topbar's existing season picker. */
   requestSeasonSelection?: () => void;
+  openProjectHistory?: () => void;
   /**
    * Re-fetches the active project's seasons and the due-season suggestion.
    * Call after something outside the season list changes what the suggestion

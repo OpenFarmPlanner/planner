@@ -59,6 +59,7 @@ from .planning.views import (
     YieldCalendarListView,
     YieldComparisonView,
 )
+from .projects.tabular_export import ProjectTabularExportView
 from .projects.views import (
     AcceptPendingProjectInvitationView,
     AcceptProjectInvitationByTokenView,
@@ -194,6 +195,10 @@ urlpatterns = [
     path(
         'growing-area-removal/confirm/', GrowingAreaRemovalConfirmView.as_view(),
         name='growing-area-removal-confirm',
+    ),
+    path(
+        'project-tabular-export/', ProjectTabularExportView.as_view(),
+        name='project-tabular-export',
     ),
     path('projects-bootstrap/', MyProjectsView.as_view(), name='projects-bootstrap'),
     path('projects-switch/', ProjectSwitchView.as_view(), name='projects-switch'),

@@ -295,6 +295,7 @@
     "cropExport": "gewassen_export",
     "crop": "gewas",
     "unknown": "onbekend",
-    "accountDataExport": "openfarmplanner-gegevensexport"
+    "accountDataExport": "openfarmplanner-gegevensexport",
+    "projectExport": "projectgegevens"
   }
 }

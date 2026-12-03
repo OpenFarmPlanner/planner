@@ -295,6 +295,7 @@
     "cropExport": "crops_export",
     "crop": "crop",
     "unknown": "unknown",
-    "accountDataExport": "openfarmplanner-data-export"
+    "accountDataExport": "openfarmplanner-data-export",
+    "projectExport": "project_data"
   }
 }
