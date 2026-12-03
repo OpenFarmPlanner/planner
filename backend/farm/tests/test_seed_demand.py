@@ -903,8 +903,10 @@ def test_compute_plan_requirement_blocks_a_unit_it_does_not_understand():
 
 @pytest.mark.django_db
 def test_blocker_inputs_identify_affected_plans(api_client: APIClient, bed: Bed):
-    crop = Crop.objects.create(project=bed.project, name='Rows', cultivation_types=['direct_sowing'],
-                              seed_rate_direct_value=1, seed_rate_direct_unit='g_per_lfm')
+    crop = Crop.objects.create(
+        project=bed.project, name='Rows', cultivation_types=['direct_sowing'],
+        seed_rate_direct_value=1, seed_rate_direct_unit='g_per_lfm',
+    )
     first = _create_plan(crop, bed, None)
     second = _create_plan(crop, bed, None)
     _create_plan(crop, bed, 10)
@@ -940,4 +942,49 @@ def test_blocker_inputs_follow_nonpositive_inherited_seed_rate(api_client: APICl
     assert row['crop_id'] == variety.pk
     assert row['blocker_inputs']['missing_seed_rate'] == [
         {'crop_id': parent.pk, 'field': 'seed_rate_direct_value'},
+    ]
+
+
+@pytest.mark.django_db
+def test_area_and_plant_edits_share_the_count_with_seed_demand(api_client, bed):
+    crop = Crop.objects.create(
+        project=bed.project, name='Cress', row_spacing_m=0.1, distance_within_row_m=0.025,
+        cultivation_types=['direct_sowing'], seed_rate_direct_value=2,
+        seed_rate_direct_unit=SEED_RATE_UNIT_SEEDS_PER_PLANT,
+    )
+    plan = _create_plan(crop, bed, 1, quantity=999)
+    _create_supplier_data(crop, 10, 'seeds', thousand_kernel_weight_g=10)
+    url = f'/openfarmplanner/api/planting-plans/{plan.pk}/'
+
+    def assert_count(expected):
+        assert api_client.get(url).json()['plants_count'] == expected
+        [row] = api_client.get('/openfarmplanner/api/seed-demand/').json()['results']
+        assert row['required_amount_unit'] == 'g'
+        assert row['required_amount_value'] == pytest.approx(2 * expected * 10 / 1000)
+
+    assert_count(400)
+    # 101 plants occupy 0.2525 m²; reloading the rounded area alone would yield 100.
+    response = api_client.patch(url, {'area_input_unit': 'PLANTS', 'area_input_value': 101})
+    assert response.status_code == 200, response.content
+    assert response.json()['area_usage_sqm'] == '0.25'
+    assert_count(101)
+    api_client.patch(url, {'area_input_unit': 'M2', 'area_input_value': 0.25, 'notes': 'keep'})
+    assert_count(101)
+    response = api_client.patch(url, {'area_input_unit': 'M2', 'area_input_value': 0.4})
+    assert response.status_code == 200, response.content
+    assert_count(160)
+
+
+@pytest.mark.django_db
+def test_missing_area_count_links_to_the_missing_spacing_and_area(api_client, bed):
+    crop = Crop.objects.create(
+        project=bed.project, name='Pea', cultivation_types=['direct_sowing'],
+        seed_rate_direct_value=1, seed_rate_direct_unit=SEED_RATE_UNIT_SEEDS_PER_PLANT,
+        distance_within_row_m=0.2,
+    )
+    plan = _create_plan(crop, bed, None)
+    [row] = api_client.get('/openfarmplanner/api/seed-demand/').json()['results']
+    assert row['blocker_inputs']['missing_plant_quantity'] == [
+        {'crop_id': crop.pk, 'field': 'row_spacing_m'},
+        {'plan_id': plan.pk, 'season_id': plan.season_id, 'field': 'area_usage_sqm'},
     ]

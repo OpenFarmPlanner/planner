@@ -263,7 +263,10 @@ export default function SeedDemandPage() {
               {inputs.map(input => (
                 <Link key={seedDemandInputPath(input)} component={RouterLink} to={seedDemandInputPath(input)}>
                   {'plan_id' in input ? t('fields:graphical.cropLayout.planNumber', { id: input.plan_id })
-                    : t('seedDemand.inputCrop', { id: input.crop_id })}
+                    : [t('seedDemand.inputCrop', { id: input.crop_id }),
+                      input.field === 'row_spacing_m' && t('detail.fields.rowSpacing'),
+                      input.field === 'distance_within_row_m' && t('detail.fields.distanceWithinRow'),
+                    ].filter(Boolean).join(' · ')}
                 </Link>
               ))}
             </Box>}

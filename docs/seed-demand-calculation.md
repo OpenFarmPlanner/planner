@@ -10,16 +10,12 @@ renders the result and lets the user pick a supplier per crop.
 
 ## Purpose and user interaction
 
-One row per crop, aggregated across every planting plan of that crop
-in the project — there's no per-plan or per-project drill-down UI. The only
-interaction that changes the underlying data is choosing a supplier from a
-per-row dropdown (only shown when a crop has more than one supplier with
-seed data; a single supplier is shown as plain text, since there is nothing
-to choose, never as a disabled control). A crop without supplier data says
-what is missing and links to the right next step: "Lieferant anlegen"
-(`/app/suppliers?create=1`) while the project has no supplier at all,
-otherwise "Lieferant zuordnen" (the crop's editor); everything else (amount, package suggestion) is read-only,
-computed server-side. `frontend/src/pages/requirementFlow.ts`, despite the
+Each row aggregates a crop's planting plans in the active scope. For multiple
+supplier offers, the dropdown selects the supplier. A single supplier appears
+as plain text. **Assign supplier** opens the crop's offer form, where a user
+can select or create a supplier. Missing inputs and package sizes link to
+their editors. Amounts and package suggestions are computed server-side.
+`frontend/src/pages/requirementFlow.ts`, despite the
 name, is *not* part of the calculation — it only decides which "you're
 missing setup step X" empty-state card to show when the project has no
 fields/beds/crops/plans yet.
@@ -65,9 +61,12 @@ not inheritable and stay the Sorte's own.
      a plan with explicit rows (#961) uses its planned row metres instead,
      `row_count × row_length_m × rate` (a missing row length blocks it as
      `missing_row_length`)
-   - `seeds_per_plant` → `plan.quantity × rate` for an area-based plan, the
-     counted row plants × rate for a plan with explicit rows, or confirmed
-     stem count × rate for an individual plant plan
+   - `seeds_per_plant` → the plant count shown in the planting plan × rate.
+     On an area plan, editing the area estimates whole plants from the effective
+     crop spacing. Entering a whole count preserves that count even when the
+     converted area rounds to hundredths of a square metre. Older count-only
+     plans retain their count. Explicit rows use counted row plants and
+     individual plant plans use confirmed stems.
 
    If the plan's `cultivation_type` is set but isn't (or is no longer) one of
    the crop's enabled `cultivation_types`, the plan is silently excluded
@@ -255,7 +254,10 @@ DJANGO_ENV=development OFP_LOCAL_TEST_DATA=1 uv run python manage.py \
 Check the previewed target, then repeat with `--apply`. The two private
 **Seed demand QA** projects preserve existing fixtures. In **offers**, Karotte
 has two plans without an area and also lacks row spacing. Follow both plan
-links and the crop link. Erbse has a per-plant seed rate, Kresse has two offers
+links and the crop link. For Erbse, enter row and plant spacing of 0.2 m,
+then edit the existing plan. Its per-plant seed rate is 1. Set the area to
+2 m² (50 plants), enter 40 plants (1.60 m²), and verify that Seed demand uses
+9 g and then 7.2 g after reloading (180 g per thousand seeds). Kresse has two offers
 (one without packages), and Salat has no seed rate or offer. In **empty**, add
 the project's first supplier through the offer form. Check cancellation,
 reload, saving, the browser Back button, and the same actions on a phone.

@@ -361,12 +361,6 @@ def compute_plan_requirement(
 
     area = Decimal(str(plan.area_usage_sqm or 0))
     method = plant_count_method(plan)
-    if method == PLANT_COUNT_METHOD_ROWS:
-        # Explicit rows (#961) count their own plants; per-area rates keep the area allocation.
-        index = crop.index if isinstance(crop, EffectiveCrop) else None
-        quantity = Decimal(compute_plan_plant_count(plan, index).count or 0)
-    else:
-        quantity = Decimal(plan.individual_total if plan.is_individual else plan.quantity or 0)
     row_spacing = Decimal(str(plan.row_spacing_m or crop.row_spacing_m or 0))
 
     if unit in {SEED_RATE_UNIT_G_PER_M2, SEED_RATE_UNIT_SEEDS_PER_M2}:
@@ -378,14 +372,18 @@ def compute_plan_requirement(
         return _lfm_based_requirement(unit, value, area, row_spacing)
 
     if unit == SEED_RATE_UNIT_SEEDS_PER_PLANT:
-        if quantity <= 0 and not plan.is_individual:
+        index = crop.index if isinstance(crop, EffectiveCrop) else None
+        quantity = compute_plan_plant_count(plan, index).count
+        if not quantity and not plan.is_individual:
             return PlanRequirementResult(
                 value=None,
                 unit=None,
                 blockers=(CALCULATION_BLOCKER_MISSING_PLANT_QUANTITY,),
                 warning='Missing plant quantity for seeds-per-plant requirement.',
             )
-        return PlanRequirementResult(value=quantity * value, unit=SEED_PACKAGE_UNIT_SEEDS)
+        return PlanRequirementResult(
+            value=Decimal(quantity or 0) * value, unit=SEED_PACKAGE_UNIT_SEEDS,
+        )
 
     return PlanRequirementResult(
         value=None,
@@ -421,6 +419,29 @@ def _seed_rate_input(plan: PlantingPlan, index: GeneralCropIndex, blocker: str) 
     return _crop_input(plan.crop, index, 'cultivation_types')
 
 
+def _plant_quantity_inputs(plan: PlantingPlan, index: GeneralCropIndex) -> list[dict]:
+    def plan_input(field: str) -> dict:
+        return {'plan_id': plan.pk, 'season_id': plan.season_id, 'field': field}
+
+    count = compute_plan_plant_count(plan, index)
+    if plant_count_method(plan) == PLANT_COUNT_METHOD_ROWS:
+        inputs = []
+        if 'missing_plant_spacing' in count.blockers:
+            inputs.append(plan_input('in_row_spacing_m') if plan.in_row_spacing_m
+                          else _crop_input(plan.crop, index, 'distance_within_row_m'))
+        if 'missing_row_length' in count.blockers or not inputs:
+            inputs.append(plan_input('row_length_m'))
+        return inputs
+    inputs = [
+        _crop_input(plan.crop, index, field)
+        for field in ('row_spacing_m', 'distance_within_row_m')
+        if (resolve_crop_field(plan.crop, field, index) or 0) <= 0
+    ]
+    if 'missing_area' in count.blockers or not inputs:
+        inputs.append(plan_input('area_usage_sqm'))
+    return inputs
+
+
 def _plan_blocker_inputs(plan: PlantingPlan, blocker: str, index: GeneralCropIndex) -> list[dict]:
     def plan_input(field: str) -> dict:
         return {'plan_id': plan.pk, 'season_id': plan.season_id, 'field': field}
@@ -430,16 +451,7 @@ def _plan_blocker_inputs(plan: PlantingPlan, blocker: str, index: GeneralCropInd
     if blocker == CALCULATION_BLOCKER_MISSING_ROW_LENGTH:
         return [plan_input('row_length_m')]
     if blocker == CALCULATION_BLOCKER_MISSING_PLANT_QUANTITY:
-        if plant_count_method(plan) != PLANT_COUNT_METHOD_ROWS:
-            return [plan_input('quantity')]
-        count = compute_plan_plant_count(plan, index)
-        inputs = []
-        if 'missing_row_length' in count.blockers:
-            inputs.append(plan_input('row_length_m'))
-        if 'missing_plant_spacing' in count.blockers:
-            inputs.append(plan_input('in_row_spacing_m') if plan.in_row_spacing_m
-                          else _crop_input(plan.crop, index, 'distance_within_row_m'))
-        return inputs or [plan_input('row_length_m')]
+        return _plant_quantity_inputs(plan, index)
     if blocker == CALCULATION_BLOCKER_MISSING_ROW_SPACING:
         return [plan_input('row_spacing_m') if plan.row_spacing_m
                 else _crop_input(plan.crop, index, 'row_spacing_m')]

@@ -470,7 +470,7 @@ function Crops() {
     } else {
       setPublishWizardOpen(true);
     }
-  }, [blockInGuestDemo, selectedCrop?.can_republish_public_crop]);
+  }, [blockInGuestDemo, selectedCrop?.can_republish_public_crop, setRepublishOpen, setPublishWizardOpen]);
 
   const handleRequestUnlinkPublicCrop = useCallback((crop: Crop) => {
     if (!blockInGuestDemo('unlinkPublicCrop')) {
@@ -498,6 +498,7 @@ function Crops() {
     handlePublishCurrentCrop,
     republishAsGeneral,
     republishLanguageCode,
+    setRepublishOpen,
     selectedCrop,
     user?.public_library_terms_accepted,
   ]);
@@ -524,7 +525,7 @@ function Crops() {
     });
     if (success) setPublishWizardOpen(false);
     return success;
-  }, [handlePublishCurrentCrop]);
+  }, [handlePublishCurrentCrop, setPublishWizardOpen]);
 
   // Unlike handlePublishingWizardPublish, this is awaited: the wizard's
   // link-confirmation view stays open (and shows the error inline) if the
@@ -538,7 +539,7 @@ function Crops() {
       setPublishWizardOpen(false);
     }
     return success;
-  }, [handleLinkPublicCrop]);
+  }, [handleLinkPublicCrop, setPublishWizardOpen]);
 
   const handleSyncPublicCropSubmit = useCallback(async (
     data: Parameters<typeof handleSyncPublicCrop>[0],
@@ -548,7 +549,7 @@ function Crops() {
       setPublishWizardOpen(false);
     }
     return result;
-  }, [handleSyncPublicCrop]);
+  }, [handleSyncPublicCrop, setPublishWizardOpen]);
 
   // Fetch crops on mount
   useEffect(() => {

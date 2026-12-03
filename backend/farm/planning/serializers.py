@@ -1200,6 +1200,9 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         area_input_unit = attrs.pop('area_input_unit', None)
 
         if area_input_value is None:
+            if ('area_usage_sqm' in attrs and 'quantity' not in attrs
+                    and attrs['area_usage_sqm'] != getattr(self.instance, 'area_usage_sqm', None)):
+                attrs['quantity'] = None
             return
 
         # Value must be positive
@@ -1224,10 +1227,17 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
 
         # Convert based on unit
         if area_input_unit == 'M2':
-            # Direct assignment
+            if area_input_value != getattr(self.instance, 'area_usage_sqm', None):
+                attrs['quantity'] = None
             attrs['area_usage_sqm'] = area_input_value
         elif area_input_unit == 'PLANTS':
-            attrs['area_usage_sqm'] = self._plants_to_area(area_input_value, crop)
+            attrs['area_usage_sqm'] = self._plants_to_area(area_input_value, crop).quantize(
+                Decimal('0.01')
+            )
+            attrs['quantity'] = (
+                int(area_input_value) if area_input_value == area_input_value.to_integral_value()
+                else None
+            )
 
     def _plants_to_area(self, plant_count, crop):
         """Convert a plant count into an area in m² using the crop's spacing."""
