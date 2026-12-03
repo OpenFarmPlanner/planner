@@ -198,6 +198,22 @@ describe('extractApiErrorMessage', () => {
     );
   });
 
+  it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))(
+    'identifies invalid crop supplier links in %s', async (language) => {
+      await loadLanguages([language]);
+      const t = i18n.getFixedT(language, 'crops');
+      const message = t('suppliers:invalidUrl');
+      for (const [field, labelKey] of [
+        ['supplier_product_url', 'form.supplierProductUrl'],
+        ['source_url', 'form.supplierSourceUrl'],
+      ]) {
+        expect(extractApiErrorMessage(createAxiosError(400, {
+          [field]: ['Enter a valid URL.'],
+        }), t, fallbackMessage, 'crop_save')).toBe(`${t(labelKey)}: ${message}`);
+      }
+    },
+  );
+
   it('maps duplicate supplier-data backend codes to localized text', () => {
     const t = createT({
       'fields.supplier_id': 'Lieferant',

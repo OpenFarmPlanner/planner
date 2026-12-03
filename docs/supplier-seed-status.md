@@ -106,6 +106,9 @@ packaging values, status fields and other offer data are preserved. Removing all
 rows sends an explicit empty list; the retired legacy supplier does not recreate
 them. Failed saves retain the draft.
 
+An invalid product or source link is identified by its field label in the
+save error. After correcting the URL, the user can retry in the same editor.
+
 Before saving, the UI reads the latest crop and merges the edited offer into
 its supplier collection. Other offers added since opening the dialog are kept.
 If the selected offer itself changed or was removed, saving is refused and the
