@@ -507,10 +507,6 @@ build a throwaway local integration branch; never a shared branch:
   [execution and authorization](docs/work-execution-queue.md#execution-and-authorization),
   [independent review handoff](docs/work-execution-queue.md#subscription-execution-and-independent-review-handoff)
   and any explicitly authorized [automatic maintenance](docs/work-execution-queue.md#automatic-maintenance-during-commissioned-queue-execution).
-  When coordinated subscription execution is authorized, the existing session
-  owns assignments and serialized merges; delegated workers follow the
-  [ownership and isolation procedure](docs/work-execution-queue.md#assignment-ownership-and-isolation)
-  instead of independently consuming or editing #1058.
 - For queue inspection/edits and issue capture, follow the shared
   [issue-and-queue skill](.claude/skills/issue-and-queue/SKILL.md) and
   [personal acceptance and cleanup](docs/work-execution-queue.md#personal-acceptance-and-queue-cleanup).

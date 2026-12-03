@@ -569,4 +569,3 @@ After merging, dispatch the queue and confirm only its first eligible item has
 `queue:next`. Dispatch the parent workflow for an existing declared child and
 verify its native parent. A GitHub Project may visualize the queue but must not
 introduce a competing order.
-
