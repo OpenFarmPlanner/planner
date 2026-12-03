@@ -97,6 +97,7 @@
     "attachmentPreviewAlt": "Aperçu de la pièce jointe",
     "cropDialogTitle": "Recadrer",
     "cropInstructions": "Faites glisser un coin ou un bord pour redimensionner la sélection. Faites glisser le centre pour la déplacer.",
+    "cropLargeHandles": "Faites glisser les grandes poignées",
     "cropKeyboard": "Utilisez les flèches pour déplacer la sélection et Maj + flèche pour la redimensionner.",
     "cropSourceAlt": "Image source du recadrage",
     "backendUnavailable": "Le traitement des images est actuellement indisponible sur le serveur. Veuillez installer Pillow et redémarrer le backend.",

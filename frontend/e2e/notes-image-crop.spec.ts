@@ -7,10 +7,10 @@ async function box(locator: Locator) {
   return bounds;
 }
 
-async function drag(page: Page, touch: CDPSession | undefined, target: Locator, dx: number, dy: number) {
+async function drag(page: Page, touch: CDPSession | undefined, target: Locator, dx: number, dy: number, offset = 0) {
   const bounds = await box(target);
-  const x = Math.round(bounds.x + bounds.width / 2);
-  const y = Math.round(bounds.y + bounds.height / 2);
+  const x = Math.round(bounds.x + bounds.width / 2 + offset);
+  const y = Math.round(bounds.y + bounds.height / 2 + offset);
   if (touch) {
     await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
     await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + dx, y: y + dy }] });
@@ -110,11 +110,29 @@ for (const touch of [true, false]) {
         const small = await box(selection);
         expect(small.width).toBeCloseTo(24, 0);
         expect(small.height).toBeCloseTo(24, 0);
-        const middle = await box(handle('move'));
-        expect(middle.x + middle.width / 2).toBeLessThan(small.x + small.width);
-        expect(middle.y + middle.height / 2).toBeLessThan(small.y + small.height);
-        await drag(page, session, handle('move'), 9, 8);
-        expect((await box(selection)).x).toBeCloseTo(small.x + 9, 0);
+        if (touch) {
+          const large = page.getByTestId('crop-large-handles');
+          await expect(large).toBeVisible();
+          const control = (mode: string) => large.locator(`[data-crop-mode="${mode}"]`);
+          for (const cell of await large.locator('[data-crop-mode]').all()) {
+            const target = await box(cell);
+            expect(target.width).toBeGreaterThanOrEqual(44);
+            expect(target.height).toBeGreaterThanOrEqual(44);
+          }
+          // Grab away from the target centers with a fingertip. Cross most of the photo,
+          // then resize at its far boundary and come back without losing the full-image view.
+          await drag(page, session, control('move'), Math.floor(full.width), 0, -14);
+          let atEdge = await box(selection);
+          expect(atEdge.x + atEdge.width).toBeCloseTo(full.x + full.width, 0);
+          await drag(page, session, control('w'), -20, 0, 14);
+          atEdge = await box(selection);
+          expect(atEdge.width).toBeCloseTo(44, 0);
+          await drag(page, session, control('move'), -Math.ceil(full.width), 0, 12);
+          expect((await box(selection)).x).toBeCloseTo(full.x, 0);
+        } else {
+          await drag(page, session, handle('move'), 9, 8);
+          expect((await box(selection)).x).toBeCloseTo(small.x + 9, 0);
+        }
         // Start in the dimmed center and drag past both image boundaries.
         await drag(page, session, stage, Math.ceil(full.width), Math.ceil(full.height));
         const drawn = await box(selection);

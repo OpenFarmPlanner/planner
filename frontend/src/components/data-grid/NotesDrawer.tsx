@@ -53,18 +53,26 @@ export interface NotesDrawerProps {
 }
 
 const MAX_SIDE = 2560;
-async function fileToImage(file: File): Promise<HTMLImageElement> {
+type DecodedImage = HTMLImageElement | ImageBitmap;
+
+async function fileToImage(file: File): Promise<DecodedImage> {
+  if (typeof createImageBitmap === 'function') {
+    try {
+      return await createImageBitmap(file, { imageOrientation: 'from-image' });
+    } catch {
+      // Some image formats supported by <img> (including SVG) have no bitmap decoder.
+    }
+  }
   return new Promise((resolve, reject) => {
     const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error('Failed to load image.'));
+    img.onload = () => { URL.revokeObjectURL(img.src); resolve(img); };
+    img.onerror = () => { URL.revokeObjectURL(img.src); reject(new Error('Failed to load image.')); };
     img.src = URL.createObjectURL(file);
   });
 }
 
-async function renderProcessedFile(file: File, cropRect?: CropRect): Promise<File> {
-  const image = await fileToImage(file);
-  const crop = cropRect ?? { x: 0, y: 0, width: image.width, height: image.height };
+async function renderProcessedFile(file: File, image: DecodedImage, rect: CropRect): Promise<File> {
+  const crop = { x: rect.x * image.width, y: rect.y * image.height, width: rect.width * image.width, height: rect.height * image.height };
 
   const rawWidth = Math.max(1, Math.round(crop.width));
   const rawHeight = Math.max(1, Math.round(crop.height));
@@ -102,7 +110,7 @@ export function NotesDrawer({ open, title, value, onChange, onSave, onClose, has
   const [confirmDiscardOpen, setConfirmDiscardOpen] = useState<boolean>(false);
 
   const [pendingFile, setPendingFile] = useState<File | null>(null);
-  const [sourceSize, setSourceSize] = useState<{ width: number; height: number } | null>(null);
+  const [source, setSource] = useState<DecodedImage | null>(null);
   const [cropRect, setCropRect] = useState<CropRect | null>(null);
   const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
   const [cameraReady, setCameraReady] = useState<boolean>(false);
@@ -126,10 +134,31 @@ export function NotesDrawer({ open, title, value, onChange, onSave, onClose, has
     }
   }, [open, noteId]);
 
+  useEffect(() => {
+    if (!pendingFile) return;
+    let cancelled = false;
+    let decoded: DecodedImage | undefined;
+    void fileToImage(pendingFile).then(image => {
+      if (cancelled) {
+        if ('close' in image) image.close();
+        return;
+      }
+      decoded = image;
+      setSource(image);
+      setCropRect(FULL_IMAGE);
+    }).catch(() => {
+      if (!cancelled) setUploadError(t('notesDrawer.uploadFailed'));
+    });
+    return () => {
+      cancelled = true;
+      if (decoded && 'close' in decoded) decoded.close();
+    };
+  }, [pendingFile, t]);
+
   const clearPendingSelection = (): void => {
     setPendingFile(null);
     setCropRect(null);
-    setSourceSize(null);
+    setSource(null);
   };
 
   useEffect(() => {
@@ -141,7 +170,7 @@ export function NotesDrawer({ open, title, value, onChange, onSave, onClose, has
     setUploadError('');
     setPendingFile(file);
     setCropRect(null);
-    setSourceSize(null);
+    setSource(null);
   };
 
   const cameraStreamRef = useRef<MediaStream | null>(null);
@@ -226,20 +255,10 @@ export function NotesDrawer({ open, title, value, onChange, onSave, onClose, has
   };
 
   const handleUpload = async (): Promise<void> => {
-    if (!noteId || !pendingFile) return;
+    if (!noteId || !pendingFile || !source || !cropRect) return;
     setUploading(true);
     try {
-      let sourceCrop: CropRect | undefined;
-      if (cropRect && sourceSize) {
-        sourceCrop = {
-          x: cropRect.x * sourceSize.width,
-          y: cropRect.y * sourceSize.height,
-          width: cropRect.width * sourceSize.width,
-          height: cropRect.height * sourceSize.height,
-        };
-      }
-
-      const processed = await renderProcessedFile(pendingFile, sourceCrop);
+      const processed = await renderProcessedFile(pendingFile, source, cropRect);
       await noteAttachmentAPI.upload(noteId, processed, '', setUploadProgress);
       invalidateNoteAttachmentsCache(noteId);
       onAttachmentsChanged?.();
@@ -424,26 +443,22 @@ export function NotesDrawer({ open, title, value, onChange, onSave, onClose, has
       </Dialog>
 
       <Dialog open={Boolean(pendingFile)} onClose={clearPendingSelection} maxWidth="md" fullWidth
-        slotProps={{ paper: { sx: { '@media (max-width: 599px), (max-height: 500px)': {
+        slotProps={{ container: { sx: { '@media (any-pointer: coarse)': { alignItems: 'flex-start' } } },
+          paper: { sx: { '@media (max-width: 599px), (max-height: 500px)': {
           m: 1, width: 'calc(100% - 16px)', maxHeight: 'calc(100% - 16px)',
         } } } }}>
         <DialogTitle>{t('notesDrawer.cropDialogTitle')}</DialogTitle>
         <DialogContent>
           {uploadError && <Alert severity="error" sx={{ mb: 2 }}>{uploadError}</Alert>}
-          {pendingFile && <ImageCropStage file={pendingFile} rect={cropRect} onChange={setCropRect}
-            aspectRatio={sourceSize ? sourceSize.width / sourceSize.height : undefined}
-            onImageSize={(width, height) => {
-              setSourceSize({ width, height });
-              setCropRect(FULL_IMAGE);
-            }} />}
+          {source && cropRect && <ImageCropStage source={source} rect={cropRect} onChange={setCropRect} />}
         </DialogContent>
         <DialogActions disableSpacing sx={{ flexWrap: 'wrap', gap: 1,
           '@media (max-width: 599px)': { '& .MuiButton-root': { minWidth: 0, minHeight: 44, px: 1 } },
         }}>
           <Button onClick={clearPendingSelection}>{t('actions.cancel')}</Button>
           <Button onClick={() => setCropRect(FULL_IMAGE)}>{t('actions.reset')}</Button>
-          <DisabledActionTooltip title={uploading ? t('disabledReasons.busy') : !pendingFile ? t('disabledReasons.selectFile') : ''}>
-            <Button onClick={() => void handleUpload()} disabled={uploading || !pendingFile} variant="contained">{t('actions.save')}</Button>
+          <DisabledActionTooltip title={uploading ? t('disabledReasons.busy') : !source ? t('disabledReasons.selectFile') : ''}>
+            <Button onClick={() => void handleUpload()} disabled={uploading || !source} variant="contained">{t('actions.save')}</Button>
           </DisabledActionTooltip>
         </DialogActions>
       </Dialog>

@@ -96,6 +96,7 @@
     "attachmentPreviewAlt": "Anhangsvorschau",
     "cropDialogTitle": "Zuschneiden",
     "cropInstructions": "Ziehe an einer Ecke oder Kante, um den Ausschnitt zu ändern. Ziehe in der Mitte, um ihn zu verschieben.",
+    "cropLargeHandles": "Große Griffe zum Ziehen",
     "cropKeyboard": "Pfeiltasten verschieben den Ausschnitt. Mit Umschalt- und Pfeiltaste änderst du seine Größe.",
     "cropSourceAlt": "Zuschneidequelle",
     "backendUnavailable": "Bildverarbeitung ist auf dem Server derzeit nicht verfügbar. Bitte installiere Pillow und starte das Backend neu.",

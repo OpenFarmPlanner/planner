@@ -97,6 +97,7 @@
     "attachmentPreviewAlt": "Pré-visualização do anexo",
     "cropDialogTitle": "Recortar imagem",
     "cropInstructions": "Arraste um canto ou uma margem para ajustar o recorte. Arraste o centro para o mover.",
+    "cropLargeHandles": "Arraste as pegas ampliadas",
     "cropKeyboard": "Use as setas para mover o recorte e Shift + seta para o redimensionar.",
     "cropSourceAlt": "Imagem original",
     "backendUnavailable": "O processamento de imagens não está disponível no servidor. Instale o Pillow e reinicie o backend.",

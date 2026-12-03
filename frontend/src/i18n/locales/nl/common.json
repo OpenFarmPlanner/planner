@@ -96,6 +96,7 @@
     "attachmentPreviewAlt": "Voorbeeld van bijlage",
     "cropDialogTitle": "Afbeelding bijsnijden",
     "cropInstructions": "Sleep een hoek of rand om de uitsnede te vergroten of te verkleinen. Sleep het midden om de uitsnede te verplaatsen.",
+    "cropLargeHandles": "Sleep de vergrote grepen",
     "cropKeyboard": "Verplaats de uitsnede met de pijltjestoetsen. Wijzig de grootte met Shift + een pijltjestoets.",
     "cropSourceAlt": "Bronafbeelding voor bijsnijden",
     "backendUnavailable": "Beeldverwerking is momenteel niet beschikbaar op de server. Installeer Pillow en start de backend opnieuw.",
