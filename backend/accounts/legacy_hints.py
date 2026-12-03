@@ -11,7 +11,10 @@ from .account_hints import (
     serialize_account_hints,
 )
 
-LEGACY_HINTS = tuple(hint for hint in DISMISSIBLE_HINTS if hint != 'shortcut-discovery')
+# Hints introduced after the browser-key era have no legacy dismissal to import.
+LEGACY_HINTS = tuple(
+    hint for hint in DISMISSIBLE_HINTS if hint not in ('shortcut-discovery', 'graphic-plant-placement')
+)
 
 
 class LegacyHintImportSerializer(AccountHintScopeSerializer):
