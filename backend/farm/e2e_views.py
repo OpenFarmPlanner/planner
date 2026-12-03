@@ -15,16 +15,20 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from config.frontend_urls import build_public_frontend_url
 
 from accounts import e2e_whats_new
 from accounts.consent import record_acceptance
 from accounts.models import DocumentConsent
 from accounts.trust import grant_established_trust
+from config.frontend_urls import build_public_frontend_url
 from crops.permissions import grant_public_library_moderator_access
 from farm.e2e_cross_browser_data import CROSS_BROWSER_PROJECT_NAME, populate_cross_browser_project
 from farm.models import Project, ProjectInvitation, ProjectMembership, PublicCrop
-from farm.services.demo_project import get_demo_project_name, populate_demo_project, resolve_demo_language
+from farm.services.demo_project import (
+    get_demo_project_name,
+    populate_demo_project,
+    resolve_demo_language,
+)
 
 User = get_user_model()
 E2E_PASSWORD = 'Pass12345!'
