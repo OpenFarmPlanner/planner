@@ -1,7 +1,7 @@
 # Work execution queue and native epic links
 
 GitHub issue [#1058](https://github.com/OpenFarmPlanner/planner/issues/1058)
-is the sole execution-order source for any coding agent or human. Move its
+is the sole priority-order source for any coding agent or human. Move its
 checkbox rows under **Ordered work items** to reorder work. Priority labels
 indicate urgency, not order. Keep the queue issue open.
 
@@ -18,29 +18,101 @@ duplicates and malformed rows also fail before labels change.
 
 The live #1058 execution mode and standing authorization determine the active
 worker route and commissioned scope. Queue entries and labels alone do not start
-a worker. Use one worker at a time; never start another or interrupt an active task.
-At each task boundary, refresh trusted main and the live queue, check existing
-claims and implementation PRs, and check explicitly authorized automatic
-maintenance before selecting the first eligible ordered item. Do not reorder
-the ordered list because maintenance takes precedence.
+a session. For coordinated subscription execution, the already commissioned
+session is the single coordinator and may assign at most **two active
+implementation work items** in total. The coordinator counts as one implementer
+if it also writes a task's changes. Without this explicit live authorization,
+continue sequentially. Do not start a competing coordinator or interrupt work
+already in progress.
+
+The coordinator alone selects and assigns work, maintains queue state and
+discovers authorized automatic maintenance. At each assignment boundary, refresh
+trusted main and the live queue, verify authorized task input, and reconcile
+existing assignments and implementation PRs. Apply the live maintenance priority
+before new ordered work, without preempting active assignments or reordering the
+list. Choose the earliest unclaimed eligible row whose prerequisites are merged
+and whose scope is independent of every active assignment. Record why an earlier
+open row cannot start. Priority labels do not override the list; owner-approved
+P1-first ordering must be reflected in the rows.
 
 Skip closed implementation issues and those labeled `blocked` or
-`needs-decision`, subject to the explicit PR gates and linked-PR discovery
-rules below. Cloud/manual implementers claim `queue:active` before coding and
-open a PR with `Fixes #<issue>`. Finish the current PR, including independent
-code/security review and merge, before starting another. A PR closed without
-merging requires resolution; stop when neither eligible maintenance nor ordered
-work remains.
+`needs-decision`, subject to linked-PR discovery and explicit PR gates. An
+ordinary active implementation PR blocks duplicate, dependent or conflicting
+work, but another independent item may use the other slot. An explicit
+`- [ ] PR #N` row remains a global selection boundary: do not assign work beyond
+it until it is merged. A new gate does not interrupt an existing assignment.
+A PR closed without merging requires coordinator resolution, never an automatic
+skip. Stop when no authorized eligible work remains.
 
-The commissioned worker may implement, test, push, open or adopt PRs, fix
-findings, merge after all applicable repository checks and independent reviews
-pass on the current head/base, and continue without routine per-PR confirmation.
+Each assigned worker may implement, test, push and open or repair its assigned
+PR, using `Fixes #<issue>`. The coordinator alone merges, after all applicable
+repository checks and independent code/security reviews pass on the current
+head/base. Finish each assigned item, including review and merge, before that
+worker takes another; this is a per-assignment rule, not a global ban on the
+second slot. No routine per-PR confirmation is needed.
+
 Do not deploy production, change signing/verification/branch-protection policy,
-weaken gates, self-approve or fabricate review evidence. For the subscription
-route, do not incur additional metered model API costs or enable the optional
-API controller or disabled API auto-fix. The historical bounded API authorization
-of 2026-11-13 applies only if the owner expressly selects and authorizes that
+weaken gates, self-approve or fabricate review evidence. Subscription execution
+must not incur additional metered model API costs or enable the optional API
+controller or disabled API auto-fix. The historical bounded API authorization of
+2026-11-13 applies only if the owner expressly selects and authorizes that
 optional route in the live queue; it is not permission to switch routes.
+
+### Assignment ownership and isolation
+
+Keep a single **Active assignments** section in #1058, outside **Ordered work
+items**, with the coordinator's session reference and a plain table recording
+each work item, assigned worker/session, branch/PR, prerequisites or overlapping
+contracts, and status. This is a claim record, not another priority list. Do not
+put queue checkbox rows in it. The coordinator writes and re-reads the assignment
+before dispatching the worker; the worker verifies its exact assignment before
+coding. The coordinator maintains `queue:active` for these assignments; the
+label remains a compatibility hint and is not an atomic lock.
+Workers never self-select from `queue:next` or edit #1058 independently.
+
+The two-slot limit includes implementation, repair, CI/review waits, paused work,
+authorized maintenance and cross-repository tasks. Read-only independent review
+services are separate from implementation capacity; this creates no new review
+authority. A cross-repository assignment retains its slot until its full scope
+is complete, not merely its first sub-PR. Keep both linked issues and branches
+visible when a paused task is handed off.
+
+No elapsed-time timeout transfers ownership. Before reassigning or releasing
+unfinished work, obtain acknowledgement that the old writer has stopped, inspect
+its branch/PR and record the disposition and remaining blockers. An open PR's
+dependencies and conflicts remain even after a deliberate handoff. If the
+coordinator's identity or an assignment is uncertain, make no new assignments
+until the existing coordinator or owner resolves it. Issue-body writes are not
+atomic: re-fetch, apply only the intended delta, re-read and stop on conflicting
+unreconciled edits. Never overwrite the owner's acceptance changes.
+
+Give each implementer its own branch and checkout/worktree, isolated test
+database, media/output directories and development-server ports. Start from
+fresh trusted main. Share no writable checkout or test data with another
+worker. Select by behavior as well as file paths: shared mutation rules,
+API/data contracts, migration chains, history/restore and central form/error
+handling can conflict even when files differ. Small independent translation or
+route additions are not automatically conflicts. Serialize uncertain overlaps;
+a dependent task starts only after its prerequisite PR is merged and its worker
+has refreshed main. Do not silently introduce stacked branches or partial
+completion of a prerequisite.
+
+### Serialized integration and adoption
+
+The coordinator integrates one PR at a time; it does not arm independent
+auto-merges for several active tasks. Before each merge, refresh main, check
+the exact head/base and all required checks/review evidence, and resolve open
+findings under the existing review policy. After a main advance, update the
+remaining candidate when required and renew affected checks and independent
+reviews for its current head/base. No stale evidence, bypass or author
+self-approval. Shared migrations and contracts must be reconciled before merge.
+
+Adopt this mode only after its procedure is merged to trusted main and the
+existing commissioned session refreshes it at a task boundary. Retain the
+current task and branch; record the coordinator and existing assignment before
+opening the second slot. Editing documentation or the issue neither starts a
+new session nor remotely reconfigures an already-running one. If delegation is
+unavailable, that same coordinator continues sequentially under the same queue.
 
 ## Issue capture and queue edits
 
@@ -60,6 +132,10 @@ Do not change unrelated rows or prose. The standing maintenance below is an
 explicit exception for queue inspections, including create-only issue requests:
 acceptance cleanup, missing completed-item test hints and implementation-PR
 gates. An explicit user instruction not to edit the queue takes precedence.
+During commissioned execution, the coordinator performs queue edits and standing
+inspection maintenance. Delegated workers send their findings and manual-test
+hints to that coordinator instead of editing #1058. Owner-directed administrative
+edits must preserve and recheck active assignments before and after the write.
 Re-fetch before writing and verify live
 order afterward; issue-body writes do not offer atomic compare-and-swap through
 these clients, so report unreconciled concurrent edits instead of overwriting.
@@ -114,7 +190,7 @@ prose, then verify the live result. This standing cleanup authorization applies
 to agents following these instructions; the marker workflow only reconciles
 labels and does not remove rows.
 
-Interactive commissioned agents perform this maintenance directly. The optional
+The commissioned coordinator performs this maintenance directly. The optional
 API controller currently neither retains manual-test instructions in its author
 output nor writes them after merging, and it does not perform the cleanup or
 linked-PR discovery above. It is not an implementation of these maintenance
@@ -305,13 +381,16 @@ Do not manufacture approval or describe the advisory marker as a review service.
 
 ## Automatic maintenance during commissioned queue execution
 
-Only when expressly authorized in the live #1058, the commissioned
-subscription worker may discover, investigate, repair, review and merge the
-authorized maintenance categories in this repository without a separate
-per-item owner instruction or insertion into the ordered list. Follow the
-live queue's category priority. Check at every task boundary, including when
-the ordered list is exhausted, without interrupting an active task or starting
-another worker. Stop if the live authorization no longer covers the work.
+Only when expressly authorized in the live #1058, the commissioned subscription
+coordinator may discover and assign the authorized maintenance categories without
+a separate per-item owner instruction or insertion into the ordered list. It
+alone checks at assignment boundaries, including when the ordered list is
+exhausted, and deduplicates runs, issues and PRs. Follow the live category priority
+before new assignments, never preempt active work, and count maintenance within
+the same two implementation slots. A delegated worker repairs only its assigned
+maintenance item; it does not start another maintenance loop. The coordinator
+retains serialized integration and the exact-candidate full-release-E2E gates
+below. Stop if the live authorization no longer covers the work.
 
 ### Nightly full E2E failures
 
@@ -334,7 +413,9 @@ another worker. Stop if the live authorization no longer covers the work.
 ## Cloud worker
 
 This is the optional API-backed mode. The controller remains disabled for the
-current subscription workflow. Start it only if the owner expressly selects
+current subscription workflow. It remains a sequential controller and does not
+implement the coordinated subscription assignment record or two-slot policy.
+Start it only if the owner expressly selects
 and authorizes that mode in the live queue and its documented limitations are
 resolved; subscription execution does not enable it.
 
@@ -422,7 +503,11 @@ required for this cloud workflow.
 `.github/workflows/work-queue.yml` reads the queue and puts `queue:next` on its
 first eligible issue or PR, removing obsolete markers even from closed items.
 It also retires the former `codex:next` markers. Marker changes do not trigger
-another reconciliation.
+another reconciliation. This is an advisory first-pending-row marker, not a
+scheduler, assignment lock or independence check. It may still point to a
+claimed item; only the coordinator's verified assignment record dispatches work.
+No workflow/controller change or second marker is needed for supervised
+subscription delegation.
 
 The workflow runs for queue edits, changes to `blocked`/`needs-decision`,
 trusted issue close/reopen events and trusted PR close/reopen events. A trusted
@@ -440,8 +525,10 @@ around the same implementation. It can be removed after existing commands and
 bookmarks migrate. There is no second ordering source or marker implementation.
 
 No PR code is checked out or executed. The workflow uses only GitHub's token
-with issue-write and pull-request-read permissions. Eligible reconciliation
-jobs share a concurrency group so marker updates do not overlap.
+with issue-write and pull-request-write permissions: GitHub requires PR write
+access to update labels on explicit PR gates. The deprecated dispatch wrapper
+passes through the same permissions. Eligible reconciliation jobs share a
+concurrency group so marker updates do not overlap.
 
 ## Native epic hierarchy
 
