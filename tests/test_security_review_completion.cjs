@@ -179,6 +179,25 @@ test('completion evidence read while its provider job is still finishing stays p
   assert.equal((await snapshot(f.args)).state, 'claude_failed');
 });
 
+test('a completion artifact that is listed but not yet downloadable stays pending only while its job finishes', async () => {
+  const f = fixture();
+  Object.assign(f.jobs[1], { status: 'in_progress', conclusion: null });
+  const reader = f.args.artifactReader;
+  const failWith = error => async args => {
+    if (args.name === 'security-review-completion') throw error;
+    return reader(args);
+  };
+  f.args.artifactReader = failWith(Object.assign(new Error('Not Found'), { status: 404 }));
+  assert.equal((await snapshot(f.args)).state, 'review_pending');
+  // Once the job has a conclusion, an unreadable artifact is no longer a timing gap.
+  Object.assign(f.jobs[1], { status: 'completed', conclusion: 'success' });
+  await assert.rejects(snapshot(f.args), /Not Found/);
+  // Other read errors are never treated as pending.
+  Object.assign(f.jobs[1], { status: 'in_progress', conclusion: null });
+  f.args.artifactReader = failWith(Object.assign(new Error('Forbidden'), { status: 403 }));
+  await assert.rejects(snapshot(f.args), /Forbidden/);
+});
+
 test('bounded polling waits for a finishing provider job and stops on its real conclusion', async () => {
   let time = 0, polls = 0;
   const core = { info() {}, setOutput() {}, setFailed() {},
