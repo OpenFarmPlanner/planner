@@ -312,6 +312,36 @@ class LocalQARoundTests(unittest.TestCase):
         self.assertFalse((self.workspace / "runs").exists())
         self.assertEqual((self.workspace / "decisions.json").read_bytes(), decisions)
 
+    def test_sync_preview_includes_followups_for_documentation_rows_without_cards(self):
+        (self.workspace / "results.json").write_text(json.dumps({"issues": []}))
+        (self.workspace / "decisions.json").write_text("{}")
+        closing_pr = qa.rounds.metadata.return_value[1457][
+            "closedByPullRequestsReferences"
+        ]["nodes"][0]
+        closing_pr.update(
+            number=1500,
+            files={
+                "nodes": [{"path": "docs/guide.md", "changeType": "ADDED"}],
+                "pageInfo": {"hasNextPage": False},
+            },
+        )
+        qa.rounds.references.return_value = {
+            1457: [
+                {
+                    "__typename": "Issue",
+                    "number": 1501,
+                    "state": "OPEN",
+                    "title": "Verify the guide",
+                    "body": "QA follow-up to #1457",
+                    "repository": {"nameWithOwner": "OpenFarmPlanner/planner"},
+                }
+            ]
+        }
+        with patch("builtins.print") as output:
+            qa.rounds.launch("sync", preview=True)
+        qa.rounds.references.assert_called_once_with([1457])
+        output.assert_any_call("    QA follow-up: #1501 Verify the guide")
+
     def test_claude_sync_keeps_existing_arguments(self):
         with patch.object(qa.rounds.os, "execv") as execute:
             qa.rounds.launch("sync", agent="claude")

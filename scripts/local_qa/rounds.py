@@ -244,10 +244,13 @@ def launch(mode, preview=False, agent="auto"):
         if not row["pr"] and (mode == "refresh" or n in accepted or not row["checked"])
     ]
     info = metadata(numbers, files=mode == "sync")
-    if mode == "sync":
-        for n, sources in references(sorted(accepted & set(numbers))).items():
-            info[n]["issueReferences"] = issue_links(n, sources)
     job = plan(mode, results, decisions, queue, rows, info)
+    if mode == "sync":
+        candidates = {
+            entry["issue"]: entry for entry in job["entries"] if entry["issue"] in info
+        }
+        for n, sources in references(sorted(candidates)).items():
+            candidates[n]["references"] = issue_links(n, sources)
     print(f"OpenFarmPlanner #{job['queue']} · {mode}")
     positional = [
         i
