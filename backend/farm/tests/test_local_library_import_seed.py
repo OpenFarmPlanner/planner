@@ -98,8 +98,10 @@ class LocalLibraryImportSeedTests(TestCase):
         target = projects.get(slug__endswith='-target')
         for project in (source, target):
             self.assertTrue(project.memberships.filter(user=self.user, role='admin').exists())
-        early = source.crops.get(variety='Early')
+        early = source.crops.get(name='Synthetic carrot', variety='Early')
         late = source.crops.get(variety='Late')
+        parsnip = source.crops.get(name='Synthetic parsnip', variety='Early')
+        self.assertEqual(parsnip.supplier_data.get().supplier_id, early.supplier_id)
         self.assertEqual(early.supplier_data.count(), 2)
         self.assertIsNotNone(early.supplier_id)
         self.assertEqual(early.selected_seed_demand_supplier_id, early.supplier_id)

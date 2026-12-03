@@ -1,4 +1,4 @@
-"""Prepare private fixtures for portable crop supplier offers (#1986, #2000)."""
+"""Prepare private fixtures for portable crop supplier offers (#1986, #2000, #2001)."""
 
 from django.contrib.auth import get_user_model
 from django.core.management.base import CommandError, CommandParser
@@ -28,7 +28,8 @@ class Command(LocalFixtureCommand):
         if not options['apply']:
             self.stdout.write(
                 'Preview only: one source project with two seed suppliers, complete offers '
-                'in EUR and CHF on two varieties, and one empty target project. '
+                'in EUR and CHF on two carrot varieties, a parsnip variety with the same '
+                'name as a carrot variety, and one empty target project. '
                 'Existing projects and offers are kept.'
             )
             return
@@ -86,3 +87,9 @@ class Command(LocalFixtureCommand):
             ],
         )
         CropSupplierData.objects.create(project=project, crop=late, supplier=other)
+        # The same readable variety name under another crop (workbook dropdowns, #2001).
+        parsnip = Crop.objects.create(project=project, name='Synthetic parsnip', variety='Early')
+        CropSupplierData.objects.create(
+            project=project, crop=parsnip, supplier=preferred, package_currency='EUR',
+            packaging_sizes=[{'size_value': 5, 'size_unit': 'g', 'price': '2.5000'}],
+        )
