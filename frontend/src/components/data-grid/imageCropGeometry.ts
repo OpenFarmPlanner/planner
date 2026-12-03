@@ -12,7 +12,8 @@ function dragAxis(start: number, size: number, anchor: number, delta: number, mi
   const end = start + size;
   if (mode === 'move') return [clamp(start + delta, 0, 1 - size), size];
   if (mode === 'draw') {
-    const length = clamp(Math.abs(delta), min, 1);
+    const endpoint = clamp(anchor + delta, 0, 1);
+    const length = Math.max(min, Math.abs(endpoint - anchor));
     return [clamp(delta < 0 ? anchor - length : anchor, 0, 1 - length), length];
   }
   if (mode.includes(near)) {

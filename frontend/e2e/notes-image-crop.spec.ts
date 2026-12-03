@@ -115,6 +115,13 @@ for (const touch of [true, false]) {
         expect(middle.y + middle.height / 2).toBeLessThan(small.y + small.height);
         await drag(page, session, handle('move'), 9, 8);
         expect((await box(selection)).x).toBeCloseTo(small.x + 9, 0);
+        // Start in the dimmed center and drag past both image boundaries.
+        await drag(page, session, stage, Math.ceil(full.width), Math.ceil(full.height));
+        const drawn = await box(selection);
+        expect(drawn.x).toBeCloseTo(Math.round(full.x + full.width / 2), 0);
+        expect(drawn.y).toBeCloseTo(Math.round(full.y + full.height / 2), 0);
+        expect(drawn.x + drawn.width).toBeCloseTo(full.x + full.width, 0);
+        expect(drawn.y + drawn.height).toBeCloseTo(full.y + full.height, 0);
         await reset.click();
         await drag(page, session, handle('nw'), 44, 35);
         await drag(page, session, handle('se'), -52, -40);
