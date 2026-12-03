@@ -118,14 +118,13 @@ def _area_plant_count(
     plants_per_m2 = resolve_plants_per_m2(plan.crop, general_crop_index)
     if not plants_per_m2 or plants_per_m2 <= 0:
         blockers.append(PLANT_COUNT_BLOCKER_MISSING_PLANT_SPACING)
-    # Older plans may have only a quantity. For complete geometry, an entered
-    # whole count disambiguates densities where several counts round to the same 0.01 m².
-    if entered_count and entered_count > 0 and (
-        blockers or (Decimal(entered_count) / plants_per_m2).quantize(Decimal('0.01')) == area
-    ):
-        return PlantCountResult(count=entered_count)
     if blockers:
         return PlantCountResult(count=None, blockers=tuple(blockers))
+    # Several whole counts can occupy the same footprint rounded to 0.01 m².
+    if entered_count and entered_count > 0:
+        footprint = (Decimal(entered_count) / plants_per_m2).quantize(Decimal('0.01'))
+        if footprint == area:
+            return PlantCountResult(count=entered_count)
     estimate = (area * plants_per_m2).to_integral_value(rounding=ROUND_HALF_UP)
     return PlantCountResult(count=int(estimate))
 
@@ -141,3 +140,13 @@ def compute_plan_plant_count(
     if method == PLANT_COUNT_METHOD_ROWS:
         return _row_plant_count(plan, general_crop_index)
     return _area_plant_count(plan, general_crop_index, entered_count=plan.quantity)
+
+
+def planting_plan_display_count(
+    plan: PlantingPlan, general_crop_index: GeneralCropIndex | None = None,
+) -> int | None:
+    """The editor and seed demand also support older area plans with only a quantity."""
+    count = compute_plan_plant_count(plan, general_crop_index).count
+    if count is None and plant_count_method(plan) == PLANT_COUNT_METHOD_AREA:
+        return plan.quantity if (plan.quantity or 0) > 0 else None
+    return count

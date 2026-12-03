@@ -45,6 +45,7 @@ from farm.services.plant_count import (
     compute_plan_plant_count,
     planned_row_metres,
     plant_count_method,
+    planting_plan_display_count,
 )
 from farm.services.seed_packages import PackageOption, compute_seed_package_suggestion
 
@@ -373,7 +374,7 @@ def compute_plan_requirement(
 
     if unit == SEED_RATE_UNIT_SEEDS_PER_PLANT:
         index = crop.index if isinstance(crop, EffectiveCrop) else None
-        quantity = compute_plan_plant_count(plan, index).count
+        quantity = planting_plan_display_count(plan, index)
         if not quantity and not plan.is_individual:
             return PlanRequirementResult(
                 value=None,

@@ -59,11 +59,11 @@ from farm.services.growing_area_geometry import (
 from farm.services.harvests import HarvestTotals, plan_harvest_totals
 from farm.services.plant_count import (
     area_estimate_plant_count,
-    compute_plan_plant_count,
     effective_in_row_spacing_m,
     effective_row_spacing_m,
     planned_row_metres,
     plant_count_method,
+    planting_plan_display_count,
 )
 from farm.services.plant_layouts import (
     DIRECTION_ALONG_LENGTH,
@@ -676,7 +676,7 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         """Compute plant count from area and the crop's effective spacing."""
         if not obj.crop:
             return None
-        return compute_plan_plant_count(obj, self._general_crop_index(obj)).count
+        return planting_plan_display_count(obj, self._general_crop_index(obj))
 
     def get_layout_spacing(self, obj: PlantingPlan) -> dict[str, float] | None:
         if not obj.row_count and (obj.layout or {}).get('kind') != LAYOUT_ROWS:
