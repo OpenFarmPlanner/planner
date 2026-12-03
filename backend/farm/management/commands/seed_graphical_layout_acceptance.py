@@ -41,7 +41,7 @@ class Command(LocalFixtureCommand):
         scenario.add_argument('--include-multiselection', action='store_true',
                             help='Create a separate fixture for group selection.')
         scenario.add_argument('--planting-editors', action='store_true',
-                            help='Create a separate fixture for graphical area, row and individual editing.')
+                            help='Create a fixture for area, row and individual editing.')
         parser.add_argument('--apply', action='store_true')
 
     def handle(self, *args: object, **options: object) -> None:
@@ -83,24 +83,29 @@ class Command(LocalFixtureCommand):
                 self.stdout.write(f'Created project {project.pk}: {project.name}.')
                 self.stdout.write('Choose Planting details with today’s date.')
                 return
-            location = Location.objects.create(project=project, name='Schematic layout')
-            for index, width, length, bed_width, bed_length in [
-                (1, 10, 20, 2, 15), (2, 24, 10, 18, 3), (3, 8, 8, 4, 4),
-            ]:
-                field = Field.objects.create(
-                    project=project, location=location, name=f'Plot {index}',
-                    width_m=width, length_m=length,
-                )
-                Bed.objects.create(
-                    project=project, field=field, name=f'Bed {index} with a long readable name',
-                    width_m=bed_width, length_m=bed_length,
-                )
+            self._populate_schematic(project)
             self.stdout.write(f'Created project {project.pk}: {project.name}.')
+
+    @staticmethod
+    def _populate_schematic(project: Project) -> None:
+        location = Location.objects.create(project=project, name='Schematic layout')
+        for index, width, length, bed_width, bed_length in [
+            (1, 10, 20, 2, 15), (2, 24, 10, 18, 3), (3, 8, 8, 4, 4),
+        ]:
+            field = Field.objects.create(
+                project=project, location=location, name=f'Plot {index}',
+                width_m=width, length_m=length,
+            )
+            Bed.objects.create(
+                project=project, field=field, name=f'Bed {index} with a long readable name',
+                width_m=bed_width, length_m=bed_length,
+            )
 
     def _preview_fixture(self, selection, moves, editors):
         if editors:
-            description = ('a separate project with carrot area and row layouts, an apple variety with a '
-                           'stored canopy and pending stem, beetroot and a crop with unknown spacing.')
+            description = ('a separate project with carrot area and row layouts, an apple variety '
+                           'with a stored canopy and pending stem, beetroot and a crop with '
+                           'unknown spacing.')
         elif moves:
             description = ('a separate plant-move project with annual and perennial plants, '
                            'pending plants, a harvest allocation, a task and an actual date.')
@@ -158,18 +163,24 @@ class Command(LocalFixtureCommand):
             layout={'kind': 'rows', 'x_m': 0.25, 'y_m': 2, 'width_m': 1, 'length_m': 3},
         )
         apple = Crop.objects.create(
-            project=project, name='Apple', variety='Topaz', life_cycle='perennial', standing_time_years=12,
+            project=project, name='Apple', variety='Topaz', life_cycle='perennial',
+            standing_time_years=12,
             cultivation_types=['purchased_transplant'], row_spacing_m=4.5, distance_within_row_m=4,
             estimated_canopy_diameter_m=3.8,
         )
         PlantingPlan.objects.create(
             project=project, season=season, crop=apple, parcel=bed.field, planting_date=today,
-            cultivation_type='purchased_transplant', estimated_canopy_diameter_m=3.8, individual_count=2,
+            cultivation_type='purchased_transplant', estimated_canopy_diameter_m=3.8,
+            individual_count=2,
             individual_positions=[{'id': str(uuid4()), 'x_m': 2, 'y_m': 3}],
         )
-        Crop.objects.create(project=project, name='Beetroot', growth_duration_days=70,
-                            cultivation_types=['direct_sowing'], row_spacing_m=0.3, distance_within_row_m=0.1)
-        Crop.objects.create(project=project, name='Custom crop', cultivation_types=['direct_sowing'])
+        Crop.objects.create(
+            project=project, name='Beetroot', growth_duration_days=70,
+            cultivation_types=['direct_sowing'], row_spacing_m=0.3, distance_within_row_m=0.1,
+        )
+        Crop.objects.create(
+            project=project, name='Custom crop', cultivation_types=['direct_sowing'],
+        )
 
     @staticmethod
     def _populate_move_records(project: Project) -> None:

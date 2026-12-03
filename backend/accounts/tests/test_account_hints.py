@@ -63,7 +63,8 @@ class AccountHintsTest(APITestCase):
         UserProjectSettings.objects.create(
             user=self.user, ui_language='fr', default_project=project,
         )
-        self.assertIn('graphic-plant-placement', self.event('used', 'graphic-plant-placement').data['retired'])
+        used = self.event('used', 'graphic-plant-placement')
+        self.assertIn('graphic-plant-placement', used.data['retired'])
         for hint in (TABLE_MOUSE, 'shortcut-discovery', 'task-drag'):
             self.assertEqual(self.event('dismissed', hint).status_code, 200)
         shown = self.event('shown', 'table-edit', display_id=str(uuid4()))
