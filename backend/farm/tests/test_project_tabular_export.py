@@ -10,8 +10,9 @@ from farm.models import Crop, Field, Location, MediaFile, Project, ProjectMember
 from farm.projects.tabular_export import DOMAINS
 from farm.tests.api_base import ProjectApiTestCase
 
-
-SCHEMA_FIXTURE = Path(__file__).resolve().parents[3] / 'tests' / 'fixtures' / 'project_export_schema.json'
+SCHEMA_FIXTURE = (
+    Path(__file__).resolve().parents[3] / 'tests' / 'fixtures' / 'project_export_schema.json'
+)
 
 
 class ProjectTabularExportTest(ProjectApiTestCase):
