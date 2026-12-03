@@ -150,7 +150,7 @@ Only project admins can change it, like the other general project settings.
   the actual harvest end is hatched (`Task.fadedTailFraction`, styled from the
   theme in `GanttChart.tsx`), and the tooltip adds "Ernte endet spätestens".
   After a drag the plans are refetched so other bars follow.
-  **Show free areas** adds a capacity band to each visible bed. The band
+  **Show area utilization** adds a capacity band to each visible bed. The band
   estimates free area within the selected season by counting each plan's
   stored area once through its inclusive occupancy end, including carried-over
   plans. An unfilled band means the whole bed is available, hatching indicates
@@ -217,8 +217,8 @@ name and an existing local username. After inspecting the target, repeat with
 DJANGO_ENV=development OFP_LOCAL_TEST_DATA=1 pdm run python manage.py seed_bed_capacity_acceptance --legend --username martin --database-name LOCAL_DATABASE
 ```
 
-Open **Crop Calendar capacity legend acceptance** and turn on **Show free areas**
-in **Field occupancy**. Clear **Only occupied beds** to show the empty bed.
+Open **Crop Calendar capacity legend acceptance** and turn on **Show area utilization**
+in **Field occupancy**. Clear **Hide empty beds** to show the empty bed.
 In April, check **Unused bed**, **Carrot and lettuce**, and **Full bed** for the
 three legend states. The overlapping carrot and lettuce plans leave 2 m² free.
 Select **Unmeasured planting** to see the missing-usage explanation. In May,

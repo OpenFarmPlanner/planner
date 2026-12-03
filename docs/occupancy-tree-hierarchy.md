@@ -59,6 +59,15 @@ Standort/Parzelle rows currently show a **meta-text summary** in place of bars (
 
 The filter bar (`GanttChart.tsx`, occupancy mode only) has: free-text search, a Standort `<Select>`, a Parzelle `<Select>` (populated from the selected Standort's fields, disabled until one is chosen), and a "Nur belegte Beete" checkbox (defaults to checked, matching the old always-hide-empty-beds behavior). Search matches a bed's own name, its field's name, its location's name, or any of its planting plans' crop names, case-insensitively.
 
+On desktop, the search field is 280 px wide and the three hierarchy filters
+sit next to it. Below the desktop breakpoint the Filter button opens the
+same three filters. Its count includes each selected location, selected field
+and checked **Hide empty beds**. Reset clears all three. The **Show area
+utilization** checkbox (Layers button on narrow screens) sits beside **Shift
+period** and displays the [capacity bands and legend](bed-occupancy.md#ui).
+It starts off and preserves the filter selection. A season with no plans
+starts with empty beds included so its capacity can also be inspected.
+
 The seedling/Anzucht view has its own, much simpler filter bar: free-text search only (`seedlingSearchText`, matching a task group's crop name), no Standort/Parzelle `<Select>`s and no "Nur belegte Beete" checkbox, since that view is a flat, crop-grouped list with no bed/field/location hierarchy at all. Both search fields share one `searchInputRef`/`focusSearch()` pair — only one is ever mounted at a time (gated on `calendarMode`), so the ref always points at whichever field is currently visible. `/` (the `calendar.focusSearch` command) focuses and selects whichever search field is active — the app-wide "jump to search" key, see [keyboard-architecture.md](./keyboard-architecture.md).
 
 ## Tests

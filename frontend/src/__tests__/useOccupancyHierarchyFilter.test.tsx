@@ -1,7 +1,7 @@
 import { renderHook, act } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OCCUPANCY_TREE_AUTO_EXPAND_ALL_THRESHOLD } from '../pages/ganttChartState';
-import type { Location } from '../api/api';
+import type { Location, PlantingPlan } from '../api/api';
 import type { OccupancyHierarchyNode } from '../pages/ganttChartUtils';
 import { useOccupancyHierarchyFilter } from '../pages/useOccupancyHierarchyFilter';
 
@@ -52,11 +52,12 @@ const EMPTY_DATA = {
 const setup = ({
   nodes = SMALL_TREE,
   activeProjectId = 1 as number | null,
-}: { nodes?: OccupancyHierarchyNode[]; activeProjectId?: number | null } = {}) => {
+  plantingPlans = [{ id: 1, crop: 1, bed: 1, planting_date: '2026-03-01' }],
+}: { nodes?: OccupancyHierarchyNode[]; activeProjectId?: number | null; plantingPlans?: PlantingPlan[] } = {}) => {
   buildHierarchyMock.mockReturnValue(nodes);
   return renderHook(
     ({ locations }: { locations: Location[] }) => useOccupancyHierarchyFilter({
-      ...EMPTY_DATA, locations, activeProjectId,
+      ...EMPTY_DATA, locations, plantingPlans, activeProjectId,
     }),
     { initialProps: { locations: EMPTY_DATA.locations as Location[] } },
   );
@@ -77,6 +78,15 @@ describe('useOccupancyHierarchyFilter — filters', () => {
     expect(result.current.occupancyLocationFilter).toBe('all');
     expect(result.current.occupancyFieldFilter).toBe('all');
     expect(result.current.onlyOccupiedBeds).toBe(true);
+  });
+
+  it('includes empty beds in an unplanned season and respects an explicit filter choice', () => {
+    const { result } = setup({ plantingPlans: [] });
+    expect(result.current.onlyOccupiedBeds).toBe(false);
+    expect(result.current.activeHierarchyFilterCount).toBe(0);
+    act(() => result.current.setOnlyOccupiedBeds(true));
+    expect(result.current.onlyOccupiedBeds).toBe(true);
+    expect(result.current.activeHierarchyFilterCount).toBe(1);
   });
 
   it('counts the default occupied-beds filter as active', () => {

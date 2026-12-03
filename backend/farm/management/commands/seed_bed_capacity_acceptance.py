@@ -54,7 +54,9 @@ class Command(LocalFixtureCommand):
                 project=project, user=user, role='admin',
             ).exists():
                 raise CommandError('Fixture slug has different ownership; nothing changed.')
-        self.stdout.write(f'Open project {project.pk} in Crop Calendar and enable Show free areas.')
+        self.stdout.write(
+            f'Open project {project.pk} in Crop Calendar and enable Show area utilization.'
+        )
 
     def _populate(self, project: Project, *, legend: bool) -> None:
         year = date.today().year
