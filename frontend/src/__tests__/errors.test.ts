@@ -7,6 +7,7 @@ import {
   isGuestDemoRestrictedError,
   isMissingProjectHeaderError,
 } from '../api/errors';
+import { SUPPORTED_LANGUAGES } from '../i18n/languages';
 import i18n, { loadLanguages } from '../i18n/config';
 
 const fallbackMessage = 'Ein Fehler ist aufgetreten';
@@ -163,7 +164,7 @@ describe('extractApiErrorMessage', () => {
     expect(extractApiErrorMessage(error, createT({}), fallbackMessage)).toBe(fallbackMessage);
   });
 
-  it.each(['de', 'en', 'fr', 'es', 'it', 'pt', 'nl'])(
+  it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))(
     'renders variety conflicts in %s with a real translation function', async (language) => {
       await loadLanguages([language]);
       const t = i18n.getFixedT(language, 'common');
@@ -175,7 +176,7 @@ describe('extractApiErrorMessage', () => {
     },
   );
 
-  it.each(['de', 'en', 'fr', 'es', 'it', 'pt', 'nl'])(
+  it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))(
     'localizes the individual-plant lifecycle conflict in %s', async (language) => {
       await loadLanguages([language]);
       const t = i18n.getFixedT(language, 'common');
@@ -374,22 +375,26 @@ describe('extractApiErrorMessage', () => {
     );
   });
 
-  it.each(['de', 'en', 'fr', 'es', 'it', 'pt', 'nl'])('protects unresolved and known nested validation in %s', async language => {
-    await loadLanguages([language]);
+  it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))('protects unresolved and known nested validation in %s', async language => {
+    await i18n.changeLanguage(language);
     const t = i18n.getFixedT(language, ['crops', 'common']);
+    const integerMessage = i18n.getResource(language, 'common', 'validation.integer');
+    const genericMessage = i18n.getResource(language, 'common', 'errors.generic');
+    expect(integerMessage).toEqual(expect.stringMatching(/\S/));
+    expect(genericMessage).toEqual(expect.stringMatching(/\S/));
     const send = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
     const required = createAxiosError(400, { field_errors: { rotation_break_years: [{ code: 'invalid_integer' }] }, code: 'validation_error' });
-    expect(extractApiErrorMessage(required, t, fallbackMessage, 'crop_save')).toContain(t('common:validation.integer'));
+    expect(extractApiErrorMessage(required, t, fallbackMessage, 'crop_save')).toContain(integerMessage);
     expect(send).not.toHaveBeenCalled();
     const regression = createAxiosError(400, { rotation_break_years: ['A valid integer is required.'] });
-    expect(extractApiErrorMessage(regression, t, fallbackMessage, 'crop_save')).toBe(t('common:errors.generic'));
+    expect(extractApiErrorMessage(regression, t, fallbackMessage, 'crop_save')).toBe(genericMessage);
     expect(JSON.parse(String(send.mock.calls[0][1]?.body))).toMatchObject({
-      category: 'unknown_message', operation: 'crop_save', field: 'rotation_break_years', code: 'invalid_integer', status: 400,
+      category: 'unknown_message', operation: 'crop_save', field: 'rotation_break_years', code: 'invalid_integer', status: 400, locale: language,
     });
     extractApiErrorMessage(regression, t, fallbackMessage, 'crop_save');
     expect(send).toHaveBeenCalledTimes(1);
     const nested = createAxiosError(400, { offers: [{ private_field: ['private user input'] }] });
-    expect(extractApiErrorMessage(nested, t, fallbackMessage)).toBe(t('common:errors.generic'));
+    expect(extractApiErrorMessage(nested, t, fallbackMessage)).toBe(genericMessage);
     expect(JSON.parse(String(send.mock.calls[1][1]?.body))).toMatchObject({ category: 'unknown_field', field: 'unknown' });
     expect(JSON.stringify(send.mock.calls)).not.toContain('private');
   });
