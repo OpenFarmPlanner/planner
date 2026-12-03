@@ -595,6 +595,30 @@ node --test tests/test_codex_security_request.cjs tests/test_security_review_com
 
 ## Security decisions
 
+### 2026-12-03 — Scoped npm overrides for `glob` and `minimatch` (#1219)
+
+Two frontend build-tool parents pin vulnerable versions, and neither has a
+compatible upstream release that fixes it. `frontend/package.json` therefore
+overrides only the affected child of each:
+
+- `workbox-build` (7.4.1, the latest release, via `vite-plugin-pwa` 2.0.0)
+  requires `glob` `^11.0.1`, affected by GHSA-3g3m-2fjr-6pw4. It gets
+  `glob` `^14.0.7`; workbox calls only `globSync` with `cwd`, `follow` and
+  `ignore`, which glob 14 keeps. This version also brings a `minimatch` 11
+  that the two `minimatch` advisories do not affect, which `glob` 13.0.7
+  would not.
+- `@stryker-mutator/core` (10.1.1, the latest release) requires `minimatch`
+  `~10.2.4`, affected by GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4. It gets
+  `minimatch` `^11.0.10`; Stryker uses only `minimatch()` and
+  `new Minimatch(...)`.
+
+The `minimatch` 5 copy under `ejs` › `jake` › `filelist` is below both
+advisory ranges and stays as it is. `npm audit fix --force` would downgrade
+`vite-plugin-pwa` and `@stryker-mutator/core` instead, so it is not used.
+Remove each override once a release of its parent allows a patched version:
+check the `glob` and `minimatch` ranges of new `workbox-build` and
+`@stryker-mutator/core` releases.
+
 ### 2026-11-15 — Automatic native Codex completion
 
 The owner explicitly removed mandatory human confirmation of completed native
