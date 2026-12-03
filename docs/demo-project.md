@@ -47,8 +47,11 @@ available from the topbar in List and in Edit areas. Fullscreen stays optional.
 Use the Graphic display dropdown in Pachtacker Lindenhof to compare all four
 modes. Crops shows phase colors. Tasks and Crops & tasks use the most urgent
 open task to color each bed. Crops & tasks also shows the crop and its phase
-when the bed has room for labels. Hover the harvest bed for its open task titles
-and dates, or select it by mouse, touch or keyboard to preview and complete a task.
+when the bed has room for labels. Click or tap the harvest bed, or focus it and
+press Enter, to see its open tasks in due-date order. Select a placed layout
+or an individual plant to inspect tasks for that planting plan. Each row shows
+the title, due date and, for members with permission, a completion action.
+The preview shows up to three tasks and links to the remaining tasks.
 Open the crop calendar and scrub the season slider to compare phases. Choose a
 range spanning the earlier salad and the later crops in the succession bed.
 The preview lists their occupation dates in order. Check that the harvest

@@ -2,10 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Konva from 'konva';
 import type { KonvaEventObject } from 'konva/lib/Node';
 import { ROW_LONG_PRESS_MS, useLongPressTimer } from '../components/contextMenu/useLongPressTimer';
-import { useContextMenuOpenSnapshot } from '../components/contextMenu/contextMenuOpenState';
 import type { HierarchyEntityType } from '../components/hierarchy/details/hierarchyDetailRoutes';
 import type { Point } from './graphicalFieldsGeometry';
-import type { GraphicalDisplayMode } from './graphicalCultivation';
 import { isApplePlatform } from '../utils/platform';
 
 type Device = 'desktop' | 'touch';
@@ -59,12 +57,10 @@ function eventPoint(event: MouseEvent | TouchEvent): Point | undefined {
 export type GraphicalObjectToggle = (key: string, additive: boolean, previewed: string | null, touch: boolean) => boolean;
 
 export function useGraphicalObjectInteraction(
-  enabled: boolean, scope: number | null, mode: GraphicalDisplayMode, menuOnly = false,
+  enabled: boolean, scope: number | null, menuOnly = false,
   toggle?: GraphicalObjectToggle,
 ) {
   const [selection, setSelection] = useState<{ key: string; scope: number | null; cropLayoutIds?: readonly number[] } | null>(null);
-  const [hover, setHover] = useState<{ key: string; point: Point; mode: GraphicalDisplayMode; menuSequence: number } | null>(null);
-  const { open: contextMenuOpen, openSequence: menuSequence } = useContextMenuOpenSnapshot();
   const [menu, setMenu] = useState<{ point: Point; key: string; trigger?: HTMLElement; gesture?: Device;
     cropLayoutIds?: readonly number[] } | null>(null);
   const [device, setDevice] = useState<Device | null>(null);
@@ -84,7 +80,6 @@ export function useGraphicalObjectInteraction(
     press.current = null;
   }, [cancelTap, clear]);
   const close = useCallback(() => {
-    setHover(null);
     setSelection(null);
     setMenu(null);
     cancelPress();
@@ -98,12 +93,10 @@ export function useGraphicalObjectInteraction(
   const select = (key: string, cropLayoutIds?: readonly number[]) => {
     cancelTap();
     setMenu(null);
-    setHover(null);
     if (!menuOnly) setSelection({ key, scope, cropLayoutIds });
   };
 
   const openMenu = (key: string, point: Point, trigger?: HTMLElement, gesture?: Device, cropLayoutIds?: readonly number[]) => {
-    setHover(null);
     if (!trigger || !cropLayoutIds?.length) setSelection(null);
     setMenu({ key, point, trigger, gesture, cropLayoutIds });
     cancelPress();
@@ -111,7 +104,6 @@ export function useGraphicalObjectInteraction(
 
   const begin = (key: string | null, point: Point, input: Device, cropLayoutIds?: readonly number[], target?: Konva.Node) => {
     setDevice(input);
-    setHover(null);
     press.current = { key, point, target, cropLayoutIds };
     if (key && input === 'touch') {
       start(() => {
@@ -130,7 +122,6 @@ export function useGraphicalObjectInteraction(
     current.moved = true;
     clear();
     cancelTap();
-    setHover(null);
     return true;
   };
 
@@ -162,14 +153,6 @@ export function useGraphicalObjectInteraction(
     pendingTap.current = { timer, key };
   };
 
-  const hoverObject = (key: string | null, point: Point | undefined) => {
-    if (menuOnly) return;
-    if (key && point) setDevice('desktop');
-    setHover(current => key && point && !menu && !selection && !contextMenuOpen
-      ? (current?.key === key && current.mode === mode && current.menuSequence === menuSequence
-        ? current : { key, point, mode, menuSequence }) : null);
-  };
-
   const beginStage = (event: StagePressEvent) => {
     if (!enabled) return;
     const input = 'touches' in event.evt ? 'touch' : 'desktop';
@@ -199,7 +182,6 @@ export function useGraphicalObjectInteraction(
     selection: enabled && !menuOnly && selection?.scope === scope ? selection.key : null,
     selectedCropLayoutIds: enabled && !menuOnly && selection?.scope === scope ? selection.cropLayoutIds : undefined,
     menu: enabled ? menu : null,
-    hover: enabled && !menuOnly && !contextMenuOpen && hover?.mode === mode && hover.menuSequence === menuSequence ? hover : null,
     device,
     noteDevice: setDevice,
     select,
@@ -207,8 +189,6 @@ export function useGraphicalObjectInteraction(
     closeMenu: () => setMenu(null),
     close,
     cancelPress,
-    clearHover: () => setHover(null),
-    hoverObject,
     isObjectTarget: (event: StagePressEvent) => enabled && !menuOnly && graphicalObjectAt(event) !== null,
     beginStage,
     claimStageDrag,
@@ -224,7 +204,7 @@ export function useGraphicalObjectInteraction(
         moved(point);
         return;
       }
-      hoverObject(graphicalObjectAt(event), point);
+      if (!menuOnly && graphicalObjectAt(event)) setDevice('desktop');
     },
     endTouch: (event: TouchEvent) => endTouch(event),
     releaseStage: (event: StagePressEvent, click?: StageClick) => {

@@ -7,7 +7,9 @@ import { useTranslation } from '../../i18n';
 import { formatSeasonDate, resolveSeasonDateLocale } from '../../seasons/formatSeasonDate';
 import LoadRetryButton from '../LoadRetryButton';
 import { isOpenTask } from './taskBoard';
-import { bedTaskDateBounds, bedTaskUrgencyLabel, orderBedTasks, summarizeBedTasks } from './bedTaskUrgency';
+import { useBedTaskDateBounds } from './useBedTaskDateBounds';
+import { bedTaskUrgencyLabel, orderBedTasks, summarizeBedTasks } from './bedTaskUrgency';
+import { CompactBedTaskRow } from './CompactBedTaskRow';
 import { taskDisplayTitle } from './taskTitles';
 
 interface BedTaskListProps {
@@ -38,7 +40,8 @@ export function BedTaskList({
     completed: ordered.filter(task => task.status === 'completed'),
     cancelled: ordered.filter(task => task.status === 'cancelled'),
   };
-  const { urgency, outstanding, undated } = summarizeBedTasks(compact ? open : ordered, bedTaskDateBounds(new Date()));
+  const bounds = useBedTaskDateBounds();
+  const { urgency, outstanding, undated } = summarizeBedTasks(ordered, bounds);
   const visible = compact ? open.slice(0, 3) : open;
   const more = open.length - visible.length;
 
@@ -63,12 +66,14 @@ export function BedTaskList({
   };
 
   const renderTask = (task: Task) => {
+    if (compact) return <CompactBedTaskRow key={task.id} task={task} bounds={bounds} saving={saving}
+      onComplete={canComplete ? complete : undefined} />;
     const title = taskDisplayTitle(task, t);
     return (
       <ListItem key={task.id} disableGutters sx={{ py: 0.5, gap: 1, alignItems: 'center' }}>
         <Stack spacing={0.25} sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
-          <Typography variant={compact ? 'body2' : 'body1'}>{title}</Typography>
-          <Typography variant={compact ? 'caption' : 'body2'} color="text.secondary">
+          <Typography variant="body1">{title}</Typography>
+          <Typography variant="body2" color="text.secondary">
             {task.due_date ? formatSeasonDate(task.due_date, locale) : t('dashboard:board.noDate')}
             {' · '}{t(task.status === 'cancelled' ? 'graphical.display.cancelledStatus' : `dashboard:board.status.${task.status}`)}
           </Typography>
@@ -85,7 +90,8 @@ export function BedTaskList({
   };
 
   return (
-    <Box ref={taskList} tabIndex={-1} aria-label={t('dashboard:board.title')}>
+    <Box ref={taskList} tabIndex={-1} aria-label={t('dashboard:board.title')}
+      sx={compact ? { borderTop: 1, borderColor: 'divider', pt: 1 } : undefined}>
       {loading ? <CircularProgress size={20} aria-label={t('common:messages.loading')} /> : null}
       {failed ? <Alert severity="error" action={<LoadRetryButton onClick={refresh} />}>
         {loadErrorMessage ?? t('fields:graphical.taskLayer.loadError')}
@@ -100,9 +106,9 @@ export function BedTaskList({
           {(compact ? open.length : ordered.length) === 0
             ? noOpenTasksLabel ?? t(compact ? 'graphical.objects.noOpenTasks' : 'graphical.taskLayer.none') : (
             <>
-              {urgency ? `${bedTaskUrgencyLabel(urgency, t)} · ` : ''}
+              {!compact && urgency ? `${bedTaskUrgencyLabel(urgency, t)} · ` : ''}
               {t('graphical.taskLayer.outstanding', { count: outstanding })}
-              {undated > 0 ? ` · ${t('graphical.taskLayer.undatedCount', { count: undated })}` : ''}
+              {!compact && undated > 0 ? ` · ${t('graphical.taskLayer.undatedCount', { count: undated })}` : ''}
             </>
           )}
         </Typography>

@@ -106,6 +106,7 @@
       "moreTasks_other": "+{{count}} weitere Aufgaben"
     },
     "taskLayer": {
+      "tomorrow": "Morgen",
       "title": "Aufgaben im Beet",
       "show": "Aufgaben anzeigen",
       "urgency": {

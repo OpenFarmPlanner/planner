@@ -1,0 +1,79 @@
+import { act, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Task } from '../api/types';
+import { BedTaskList } from '../components/tasks/BedTaskList';
+import i18n from '../i18n';
+
+const task = (id: number, due_date: string | null, status: Task['status'] = 'pending'): Task => ({
+  id, project: 1, season: 1, planting_plan: 1, crop: 1, title: `Task ${id}`, due_date, status,
+  description: '', assigned_to: null, origin: 'manual', calculated_due_date: null,
+  due_date_overridden: false, source_key: '', occurrence_index: 0, created_at: '', updated_at: '',
+});
+
+const list = (tasks: Task[], props: Partial<Parameters<typeof BedTaskList>[0]> = {}) => (
+  <BedTaskList tasks={tasks} loading={false} failed={false} refresh={vi.fn()} canComplete={false}
+    onOpenDetails={vi.fn()} {...props} />
+);
+
+afterEach(async () => { vi.useRealTimers(); await i18n.changeLanguage('de'); });
+
+describe('Graphic selection tasks', () => {
+  it.each([
+    ['de', 'Heute', 'Morgen', 'in 3 Tagen'], ['en', 'Today', 'Tomorrow', 'in 3 days'],
+    ['fr', 'Aujourd’hui', 'Demain', 'dans 3 jours'], ['es', 'Hoy', 'Mañana', 'dentro de 3 días'],
+    ['it', 'Oggi', 'Domani', 'tra 3 giorni'], ['pt', 'Hoje', 'Amanhã', 'dentro de 3 dias'],
+    ['nl', 'Vandaag', 'Morgen', 'over 3 dagen'],
+  ])('pairs each title with its localized near-term date in %s', async (language, today, tomorrow, inThreeDays) => {
+    await i18n.changeLanguage(language);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 2, 28, 12));
+    render(list([task(9, '2026-03-31'), task(1, '2026-03-28'), task(3, '2026-03-29')]));
+    const dates = screen.getAllByRole('listitem').map(row => row.querySelector('time')?.textContent);
+    expect(dates).toEqual([today, tomorrow, inThreeDays]);
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('orders equal dates by identity, limits open tasks and keeps overdue and undated work explicit', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 3, 12));
+    const tasks = [task(3, '2027-01-29'), task(2, '2027-01-29'), task(4, null),
+      task(1, '2026-12-02'), task(7, '2026-11-01', 'completed'), task(8, null, 'cancelled')];
+    const { rerender } = render(list(tasks));
+    const rows = screen.getAllByRole('listitem');
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toHaveTextContent(/Task 1.*Überfällig.*2.12.2026/);
+    expect(rows[1]).toHaveTextContent('Task 229.1.2027');
+    expect(rows[2]).toHaveTextContent('Task 329.1.2027');
+    expect(screen.getByRole('button', { name: '+1 weitere Aufgabe' })).toBeVisible();
+    expect(screen.getByRole('status')).toHaveTextContent(/^4 offene Aufgaben$/);
+    rerender(list(tasks.filter(item => item.id >= 4)));
+    expect(within(screen.getByRole('listitem')).getByText(i18n.t('dashboard:board.noDate'))).toBeVisible();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('updates dates and urgency across local midnight while the selection stays open', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 31, 23, 59, 59));
+    render(list([task(1, '2026-12-31'), task(2, '2027-01-01'), task(3, '2027-01-08')]));
+    const rows = screen.getAllByRole('listitem');
+    expect(rows[0]).toHaveTextContent('Heute');
+    expect(rows[1]).toHaveTextContent('Morgen');
+    expect(rows[2]).toHaveTextContent('8.1.2027');
+    act(() => vi.advanceTimersByTime(1000));
+    expect(rows[0]).toHaveTextContent(/Überfällig.*31.12.2026/);
+    expect(rows[1]).toHaveTextContent('Heute');
+    expect(rows[2]).toHaveTextContent('in 7 Tagen');
+  });
+
+  it('distinguishes loading, read failure and no outstanding tasks', () => {
+    const { rerender } = render(list([], { loading: true }));
+    expect(screen.getByRole('progressbar')).toBeVisible();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    rerender(list([], { failed: true }));
+    expect(within(screen.getByRole('alert')).getByRole('button')).toBeVisible();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    rerender(list([task(1, null, 'completed')]));
+    expect(screen.getByRole('status')).toHaveTextContent('Keine offenen Aufgaben für dieses Beet.');
+    expect(screen.queryByRole('listitem')).not.toBeInTheDocument();
+  });
+});

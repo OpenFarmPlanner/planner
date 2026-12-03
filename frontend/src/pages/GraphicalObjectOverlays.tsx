@@ -1,4 +1,4 @@
-import { forwardRef, useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from 'react';
+import { forwardRef, useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { Box, Button, IconButton, MenuItem, Paper, Stack, Typography } from '@mui/material';
 import useEventCallback from '@mui/utils/useEventCallback';
 import CloseIcon from '@mui/icons-material/Close';
@@ -15,11 +15,9 @@ import { useContextMenuOpenRegistration } from '../components/contextMenu/contex
 import { useCloseCustomContextMenuOnNativeContextMenu } from '../utils/contextMenu';
 import { GraphicalCropPreview, type CropPreviewData } from './GraphicalCropPreview';
 import { SiteSuitabilityHints } from '../components/planting-plans/rotation/SiteSuitabilityHints';
-import { GraphicalBedHoverDetails } from './GraphicalBedHoverDetails';
 import { BedTaskList } from '../components/tasks/BedTaskList';
-import { bedTaskUrgencyLabel, orderBedTasks, type BedTaskSummary, type bedTaskDateBounds } from '../components/tasks/bedTaskUrgency';
-import { isOpenTask } from '../components/tasks/taskBoard';
-import type { GrowingAreaGeometry, Task } from '../api/types';
+import { bedTaskUrgencyLabel, type BedTaskSummary } from '../components/tasks/bedTaskUrgency';
+import type { GrowingAreaGeometry } from '../api/types';
 import type { HierarchyEntityType } from '../components/hierarchy/details/hierarchyDetailRoutes';
 import type { MetricCoverage } from '../components/hierarchy/utils/growingAreaGeometry';
 import { useTranslation } from '../i18n';
@@ -31,7 +29,7 @@ import type { useBedTasks } from '../components/tasks/useBedTasks';
 import type { Rect } from './graphicalLayoutUtils';
 import { projectViewportRect, type ViewportState } from './graphicalViewport';
 import { graphicalObjectKey, isAdditiveClick, type GraphicalObjectInteraction } from './useGraphicalObjectInteraction';
-import type { BedCultivationEntry, CropReference } from './graphicalCultivation';
+import { bedCropPhaseLabel, type CropReference } from './graphicalCultivation';
 import { formatCropOccupation } from './graphicalCropTimeLabels';
 import { getGraphicalPortalContainer } from './useGraphicalStageSize';
 import type { GraphicalIndividualPlant } from './graphicalIndividualPlants';
@@ -58,7 +56,7 @@ export interface GraphicalAreaObject {
 
 export type GraphicalObject = GraphicalAreaObject | GraphicalIndividualPlant;
 
-function CropLayoutFacts({ crop }: { crop: CropLayoutEntry }) {
+function CropLayoutFacts({ crop, bed, phase }: { crop: CropLayoutEntry; bed: string; phase: string | null }) {
   const { t, i18n } = useTranslation(['fields', 'plantingPlans']);
   const locale = resolveSeasonDateLocale(i18n);
   const { plan } = crop;
@@ -66,6 +64,7 @@ function CropLayoutFacts({ crop }: { crop: CropLayoutEntry }) {
     formatLocalizedNumber(Number(value), locale, { maximumFractionDigits })
   );
   return <Stack spacing={0.25}>
+    <Typography variant="caption" color="text.secondary">{[bed, phase].filter(Boolean).join(' · ')}</Typography>
     {plan.planting_date && <Typography variant="body2">
       {t('plantingPlans:columns.plantingDate')} · {formatSeasonDate(plan.planting_date, locale)}
     </Typography>}
@@ -89,7 +88,7 @@ const positive = (value: unknown): number | null => {
 
 const numberText = (value: number) => formatLocalizedNumber(value, getActiveFormattingLocale(), { maximumFractionDigits: 2 });
 
-function ObjectFacts({ object, compact = false }: { object: GraphicalAreaObject; compact?: boolean }) {
+function ObjectFacts({ object }: { object: GraphicalAreaObject }) {
   const { t } = useTranslation(['fields', 'hierarchy', 'common']);
   const width = positive(object.metrics.width_m);
   const length = positive(object.metrics.length_m);
@@ -98,7 +97,7 @@ function ObjectFacts({ object, compact = false }: { object: GraphicalAreaObject;
   const coverage = object.coverage;
   return (
     <>
-      {!compact && object.parent && <Typography variant="caption" color="text.secondary">
+      {object.parent && <Typography variant="caption" color="text.secondary">
         {t(object.type === 'bed' ? 'graphical.parentField' : 'graphical.location')}: {object.parent}
       </Typography>}
       {object.metrics.geometry?.status === 'unknown' && <Typography variant="caption" color="text.secondary">
@@ -111,7 +110,7 @@ function ObjectFacts({ object, compact = false }: { object: GraphicalAreaObject;
         {t(width !== null ? 'hierarchy:columns.width' : 'hierarchy:columns.length')}: {numberText((width ?? length)!)}
       </Typography>}
       {area !== null && <Typography variant="caption">{t('graphical.area')}: {areaText(area)}</Typography>}
-      {!compact && coverage?.footprintArea != null && coverage.remainingArea !== null && (
+      {coverage?.footprintArea != null && coverage.remainingArea !== null && (
         <Box component="dl" sx={{ display: 'grid', gridTemplateColumns: '1fr auto', rowGap: 0.25, columnGap: 1, m: 0 }}>
           <Typography component="dt" variant="caption">{t(object.type === 'location'
             ? 'hierarchy:details.coverage.parcelFootprint' : 'hierarchy:details.coverage.bedFootprint')}</Typography>
@@ -131,7 +130,6 @@ interface OverlayProps {
   viewport: ViewportState;
   stageWidth: number;
   stageHeight: number;
-  root: RefObject<HTMLDivElement | null>;
   openDetails: (object: GraphicalObject) => void;
   onOpenCrop?: (id: number) => void;
   onStartCropPlan?: (object: GraphicalAreaObject) => void;
@@ -174,14 +172,9 @@ interface OverlayProps {
   onEditCropLayout?: () => void;
   onOpenCropLayoutPlan?: (id: number) => void;
   cropReference?: CropReference;
-  hoverLayerData?: {
-    byBed: ReadonlyMap<number, readonly Task[]>;
+  taskLayer?: {
     summaries: ReadonlyMap<number, BedTaskSummary>;
     plantSummaries: ReadonlyMap<number, BedTaskSummary>;
-    bounds?: ReturnType<typeof bedTaskDateBounds>;
-    crops?: ReadonlyMap<number, readonly BedCultivationEntry[]>;
-    cropLoading: boolean;
-    cropFailed: boolean;
   };
   seasonId?: number;
   canComplete: boolean;
@@ -214,9 +207,9 @@ const objectTargetsSx = {
 } as const;
 
 export function GraphicalObjectOverlays({
-  interaction, objects, viewport, stageWidth, stageHeight, root, openDetails, onOpenCrop, onStartCropPlan,
+  interaction, objects, viewport, stageWidth, stageHeight, openDetails, onOpenCrop, onStartCropPlan,
   areaActionHandlers, editPositionAction, onRemoveArea, onSelectEditArea, selectedEditAreas, areaMultiSelect,
-  canEditPlant, onEditPlant, onRemovePlant, plantMultiSelect, onFocusObject, onZoomObject, editingAreas, hidePreview = false, bedTasks, plantTasks, cropPreview, cropReference, hoverLayerData, seasonId,
+  canEditPlant, onEditPlant, onRemovePlant, plantMultiSelect, onFocusObject, onZoomObject, editingAreas, hidePreview = false, bedTasks, plantTasks, cropPreview, cropReference, taskLayer, seasonId,
   canComplete, showLocationLabel, cropLayout, cropLayoutRect, cropLayoutMenu, onEditCropLayout, onOpenCropLayoutPlan,
   selectedEditPlant,
 }: OverlayProps) {
@@ -227,7 +220,6 @@ export function GraphicalObjectOverlays({
   const zoomFocus = useRef<HTMLElement | null>(null);
   const targets = useRef(new Map<string, HTMLButtonElement>());
   const selection = !hidePreview && interaction.selection ? objects.get(interaction.selection) : null;
-  const hovered = !hidePreview && interaction.hover ? objects.get(interaction.hover.key) : null;
   const menu = interaction.menu;
   const menuObject = menu ? objects.get(menu.key) : null;
   const [keyboardPlants, setKeyboardPlants] = useState<Record<number, string>>({});
@@ -257,9 +249,10 @@ export function GraphicalObjectOverlays({
   useCloseCustomContextMenuOnNativeContextMenu(Boolean(menuObject), closeMenu, isGraphicalMenu);
 
   const selectedKey = selection?.key;
+  const layoutId = cropLayout?.plan.id;
   useEffect(() => {
     if (selectedKey && keyboardPreview.current) preview.current?.focus({ preventScroll: true });
-  }, [selectedKey]);
+  }, [selectedKey, layoutId]);
 
   useEffect(() => {
     if (!selection) return;
@@ -314,19 +307,18 @@ export function GraphicalObjectOverlays({
   }), [t]);
   const plantTargetLabels = useMemo(() => new Map<string, string>([...plantsByPlan.values()].flatMap(plants =>
     plants.map(plant => [plant.key, `${plant.name} · ${plantPositionLabel(plant)}`] as const))), [plantsByPlan, plantPositionLabel]);
-  const plantFacts = (plant: GraphicalIndividualPlant, compact = false) => {
+  const plantFacts = (plant: GraphicalIndividualPlant) => {
     const parent = objects.get(graphicalObjectKey(plant.parent.kind, plant.parent.id));
     const occupation = cropReference?.kind === 'range' && plant.cropProjected
       ? formatCropOccupation(plant.crop.plan, resolveSeasonDateLocale(i18n), t) : null;
-    const outside = Boolean(cropReference && !plant.cropProjected && hoverLayerData?.bounds);
+    const outside = Boolean(cropReference && !plant.cropProjected && taskLayer);
     return <>
-      <Typography variant="caption">{plantPositionLabel(plant)}</Typography>
-      {plant.phase && <Typography variant="caption" color="text.secondary">{plant.phase}</Typography>}
+      <Typography variant="caption" color="text.secondary">{[plantPositionLabel(plant), plant.phase].filter(Boolean).join(' · ')}</Typography>
       {occupation && <Typography variant="caption" color="text.secondary">{occupation}</Typography>}
       {outside && <Typography variant="caption" color="text.secondary">{t('graphical.display.outsideCropPeriod')}</Typography>}
-      {!compact && parent && <Typography variant="caption" color="text.secondary">{parent.name}</Typography>}
-      {!compact && <PlantCounts plant={plant} />}
-      {!compact && <SiteSuitabilityHints findings={plant.plan.site_suitability_findings} scope={plant.parent.kind} />}
+      {parent && <Typography variant="caption" color="text.secondary">{parent.name}</Typography>}
+      <PlantCounts plant={plant} />
+      <SiteSuitabilityHints findings={plant.plan.site_suitability_findings} scope={plant.parent.kind} />
     </>;
   };
   const plantMenuActions = (plant: GraphicalIndividualPlant) => {
@@ -393,12 +385,15 @@ export function GraphicalObjectOverlays({
 
   const detailsLabel = t('graphical.objects.viewDetails');
   const noPlantTasks = t('individualPlants.noOpenTasks');
+  const selectedCultivation = cropPreview?.entries.find(entry => entry.plan.id === cropLayout?.plan.id);
+  const layoutPhase = cropReference && selectedCultivation ? bedCropPhaseLabel(selectedCultivation, t)
+    : cropReference && cropLayout?.taskOnly ? t('graphical.display.outsideCropPeriod') : null;
   const selectionBounds = cropLayoutRect ?? selection?.rect;
   const selectedRect = selectionBounds ? projectViewportRect(selectionBounds, viewport) : null;
   const narrow = stageWidth < 650 || interaction.device === 'touch';
   const cropDateDiffers = cropPreview && (cropPreview.reference.kind !== 'date'
     || cropPreview.reference.date !== formatDateToAPI(new Date()));
-  const previewWidth = Math.min(320, Math.max(124, stageWidth - (narrow && (cropLayout || selection?.type === 'plant') ? 72 : 120)));
+  const previewWidth = Math.min(320, Math.max(124, stageWidth - (narrow && (selection?.type === 'bed' || selection?.type === 'plant') ? 72 : 120)));
   const cx = selectedRect ? selectedRect.x + selectedRect.width / 2 : 12;
   const below = selectedRect ? selectedRect.y + selectedRect.height + 8 : 50;
   const previewLeft = narrow ? 8 : Math.max(8, Math.min(stageWidth - previewWidth - 110, cx - previewWidth / 2));
@@ -411,25 +406,16 @@ export function GraphicalObjectOverlays({
         : { bottom: Math.max(8, Math.min(stageHeight * 0.45, stageHeight - (selectedRect?.y ?? stageHeight) + 8)) };
   const previewOffset = previewPlacement.top ?? previewPlacement.bottom ?? 0;
   const previewHeight = Math.max(0, Math.min(previewMaxHeight, stageHeight - previewOffset - 8));
-  const pointer = interaction.hover?.point;
-  const canvas = pointer && hovered ? root.current?.getBoundingClientRect() : undefined;
-  const tooltipWidth = Math.min(264, stageWidth - 16);
-  const tooltipY = pointer && canvas ? pointer.y - canvas.top : 0;
-  const hoverBelow = tooltipY < stageHeight / 2;
-  const detailedTooltip = hoverLayerData && (hovered?.type === 'bed' || hovered?.type === 'plant');
-  const tooltipOffset = Math.max(8, Math.min(stageHeight - (detailedTooltip ? cropReference?.kind === 'range' ? 330 : 260 : 100),
-    hoverBelow ? tooltipY + 14 : stageHeight - tooltipY + 8));
-  const tooltipHeight = Math.max(0, stageHeight - tooltipOffset - 8);
   const bedTaskDescription = (id: number) => {
-    if (!hoverLayerData?.bounds) return undefined;
+    if (!taskLayer) return undefined;
     if (bedTasks.failed) return t('graphical.taskLayer.loadError');
     if (bedTasks.loading) return t('common:messages.loading');
-    const summary = hoverLayerData.summaries.get(id);
+    const summary = taskLayer.summaries.get(id);
     if (!summary?.outstanding || !summary.urgency) return t('graphical.objects.noOpenTasks');
     return `${bedTaskUrgencyLabel(summary.urgency, t)} · ${t('graphical.taskLayer.outstanding', { count: summary.outstanding })}`;
   };
-  const includeTaskDescriptions = Boolean(hoverLayerData?.bounds);
-  const plantSummaries = hoverLayerData?.plantSummaries;
+  const includeTaskDescriptions = Boolean(taskLayer);
+  const plantSummaries = taskLayer?.plantSummaries;
   const taskLoadDescription = plantTasks.planTasksFailed ? t('graphical.taskLayer.loadError')
     : plantTasks.planTasksLoading ? t('common:messages.loading') : null;
   const plantTaskDescriptions = useMemo(() => new Map<number, string>(includeTaskDescriptions ? [...plantsByPlan.keys()].map(id => {
@@ -439,10 +425,6 @@ export function GraphicalObjectOverlays({
       : noPlantTasks);
     return [id, description] as const;
   }) : []), [includeTaskDescriptions, noPlantTasks, plantSummaries, plantsByPlan, t, taskLoadDescription]);
-  const hoveredPlant = hovered?.type === 'plant' ? hovered : null;
-  const hoveredPlantTasks = hoveredPlant && hoverLayerData?.bounds
-    ? orderBedTasks((plantTasks.tasksByPlan.get(hoveredPlant.id) ?? []).filter(isOpenTask)) : [];
-
   return (
     <>
       <Box sx={objectTargetsSx}>{[...objects.values()].map(object => {
@@ -511,12 +493,6 @@ export function GraphicalObjectOverlays({
               interaction.begin(object.key, { x: event.clientX, y: event.clientY },
                 event.pointerType === 'touch' ? 'touch' : 'desktop');
             }}
-            onPointerEnter={event => {
-              if (visibleLabel && event.pointerType !== 'touch' && !event.buttons) {
-                interaction.hoverObject(object.key, { x: event.clientX, y: event.clientY });
-              }
-            }}
-            onPointerLeave={() => { if (visibleLabel) interaction.clearHover(); }}
             onPointerMove={event => {
               if (visibleLabel && event.buttons) interaction.moved({ x: event.clientX, y: event.clientY });
             }}
@@ -543,30 +519,6 @@ export function GraphicalObjectOverlays({
           </button>
         );
       })}</Box>
-      {hovered && pointer && canvas && (
-        <Paper role="tooltip" elevation={4} sx={{ position: 'absolute', pointerEvents: 'none', zIndex: 3, p: 1,
-          left: Math.max(8, Math.min(stageWidth - tooltipWidth - 8, pointer.x - canvas.left + 12)),
-          [hoverBelow ? 'top' : 'bottom']: tooltipOffset,
-          width: 'max-content', maxWidth: tooltipWidth, maxHeight: tooltipHeight,
-          overflow: 'hidden', overflowWrap: 'anywhere',
-          '& .MuiTypography-caption': { lineHeight: 1.4 },
-        }}>
-          <Stack><Typography variant="body2" sx={{ fontWeight: 700 }}>{hovered.name}</Typography>
-            {hovered.type === 'plant' ? plantFacts(hovered, true) : <ObjectFacts object={hovered} compact />}
-            {hovered.type === 'bed' && hoverLayerData && <GraphicalBedHoverDetails
-              tasks={hoverLayerData.byBed.get(hovered.id) ?? []}
-              taskLoading={Boolean(hoverLayerData.bounds) && bedTasks.loading} taskFailed={bedTasks.failed}
-              taskBounds={hoverLayerData.bounds} crops={hoverLayerData.crops?.get(hovered.id)}
-              showOccupation={cropReference?.kind === 'range'}
-              taskLimit={tooltipHeight >= 240 ? 3 : tooltipHeight >= 190 ? 2 : 1}
-              cropLoading={hoverLayerData.cropLoading} cropFailed={hoverLayerData.cropFailed} />}
-            {hoveredPlant && hoverLayerData?.bounds && <GraphicalBedHoverDetails tasks={hoveredPlantTasks}
-              taskLoading={plantTasks.planTasksLoading} taskFailed={plantTasks.planTasksFailed} taskBounds={hoverLayerData.bounds}
-              taskLimit={tooltipHeight >= 240 ? 3 : tooltipHeight >= 190 ? 2 : 1} noOpenTasksLabel={noPlantTasks}
-              cropLoading={false} cropFailed={false} />}
-          </Stack>
-        </Paper>
-      )}
       {selection && (
         <Paper ref={preview} tabIndex={-1} role="region" aria-labelledby={titleId} data-testid="graphical-object-preview"
           onKeyDown={event => {
@@ -607,7 +559,7 @@ export function GraphicalObjectOverlays({
               }} sx={{ width: 36, height: 36 }}><CloseIcon fontSize="small" /></IconButton>
             </Stack>
             {cropLayout ? <>
-              <CropLayoutFacts crop={cropLayout} />
+              <CropLayoutFacts crop={cropLayout} bed={selection.name} phase={layoutPhase} />
               {onEditCropLayout && <Button onClick={onEditCropLayout} size="small" variant="outlined"
                 sx={{ minHeight: 44, alignSelf: 'flex-start' }}>{t('graphical.cropLayout.editAction')}</Button>}
             </> : selection.type === 'plant' ? plantFacts(selection) : <ObjectFacts object={selection} />}

@@ -161,23 +161,30 @@ test('shows scoped open task titles, dates and urgency as the task state and zoo
     await page.mouse.move(point.x, point.y);
   };
   const tooltip = page.getByRole('tooltip').filter({ hasText: 'Vollbeet' });
+  const preview = page.getByTestId('graphical-object-preview');
+  const target = page.locator(`[data-graphical-object-target="bed:${bedId}"]`);
   await hoverBed();
-  await expect(tooltip).toContainText('Lädt...');
-  await expect(tooltip).not.toContainText('Keine offenen Aufgaben');
+  await expect(tooltip).toHaveCount(0);
+  await target.press('Enter');
+  await expect(preview.getByRole('progressbar')).toBeVisible();
+  await expect(preview).not.toContainText('Keine offenen Aufgaben');
   rejectRead();
-  await expect(tooltip).toContainText('Die Beetaufgaben konnten nicht geladen werden.');
-  await expect(tooltip).not.toContainText('Keine offenen Aufgaben');
-  await page.reload();
+  await expect(preview.getByRole('alert')).toContainText('Die Beetaufgaben konnten nicht geladen werden.');
+  await expect(preview).not.toContainText('Keine offenen Aufgaben');
+  await preview.getByRole('alert').getByRole('button').click();
   await expect.poll(async () => (await getBed())?.urgency).toBe('overdue');
   const settledReads = reads;
+  await expect(preview).toContainText('5 offene Aufgaben');
+  const rows = preview.getByRole('listitem').filter({ has: page.getByRole('button', { name: /als erledigt markieren/ }) });
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(0)).toContainText(/Werkzeug prüfen.*Überfällig.*14\.0?5\.2026/s);
+  await expect(rows.nth(1)).toContainText('in 7 Tagen');
+  await expect(rows.nth(2)).toContainText(/Mulch nachfüllen.*23\.0?5\.2026/s);
+  await expect(preview).toContainText('+2 weitere Aufgaben');
+  await expect(preview).not.toContainText(/Nur Parzelle|Diese Aufgabe wurde/);
+  await page.keyboard.press('Escape');
   await hoverBed();
-  await expect(tooltip).toContainText('5 offene Aufgaben');
-  await expect(tooltip.getByRole('listitem')).toHaveCount(3);
-  await expect(tooltip.getByRole('listitem').nth(0)).toContainText(/Werkzeug prüfen.*Überfällig.*14\.0?5\.2026/s);
-  await expect(tooltip.getByRole('listitem').nth(1)).toContainText(/Pflanzen kontrollieren.*22\.0?5\.2026/s);
-  await expect(tooltip.getByRole('listitem').nth(2)).toContainText(/Mulch nachfüllen.*23\.0?5\.2026/s);
-  await expect(tooltip).toContainText('+2 weitere Aufgaben');
-  await expect(tooltip).not.toContainText(/Nur Parzelle|Diese Aufgabe wurde/);
+  await expect(tooltip).toHaveCount(0);
   expect(reads).toBe(settledReads);
 
   await page.getByRole('button', { name: 'Flächen bearbeiten', exact: true }).click();
@@ -195,12 +202,10 @@ test('shows scoped open task titles, dates and urgency as the task state and zoo
       .map(node => node.text()) ?? [];
   }, bedId);
   await expect.poll(labels).toEqual(expect.arrayContaining(['Werkzeug prüfen', expect.stringMatching(/14\.0?5\.2026/), '+3 weitere Aufgaben']));
-  const target = page.locator(`[data-graphical-object-target="bed:${bedId}"]`);
   await target.focus();
   await expect(target).toHaveAccessibleDescription('Überfällig · 5 offene Aufgaben');
   await page.screenshot({ path: testInfo.outputPath('zoomed-rotated-bed-task-labels.png') });
   await target.press('Enter');
-  const preview = page.getByTestId('graphical-object-preview');
   await expect(preview).toHaveAccessibleName('Vollbeet');
   const observedFills = [(await getBed())?.fill];
   for (const [title, urgency] of [
@@ -215,16 +220,16 @@ test('shows scoped open task titles, dates and urgency as the task state and zoo
   await expect(preview).toHaveCount(0);
   await activateCanvasTool(page, 'Alles einpassen');
   await hoverBed();
-  await expect(tooltip).toContainText('2 offene Aufgaben');
-  await expect(tooltip).toContainText(/Ohne Datum|Ohne Termin/);
-  await selectGraphicDisplay(page, 'Aufgaben');
-  await hoverBed();
-  await expect(tooltip).toContainText('Etiketten vorbereiten');
-  await selectGraphicDisplay(page, 'Kulturen');
   await expect(tooltip).toHaveCount(0);
-  await hoverBed();
-  await expect(tooltip).toBeVisible();
-  await expect(tooltip).not.toContainText('Etiketten vorbereiten');
+  await target.press('Enter');
+  await expect(preview).toContainText('2 offene Aufgaben');
+  await expect(preview).toContainText(/Ohne Datum|Ohne Termin/);
+  await page.keyboard.press('Escape');
+  for (const displayMode of ['Aufgaben', 'Kulturen']) {
+    await selectGraphicDisplay(page, displayMode);
+    await hoverBed();
+    await expect(tooltip).toHaveCount(0);
+  }
 });
 
 for (const mobile of [false, true]) {
@@ -321,7 +326,7 @@ for (const mobile of [false, true]) {
         await selectGraphicDisplay(page, mode);
         await bedTarget.press('Enter');
         await expect(preview).toHaveAccessibleName('Südbeet');
-        await expect(preview.getByText(/2 offene Aufgaben.*1 ohne Termin/)).toBeVisible();
+        await expect(preview.getByText('2 offene Aufgaben', { exact: true })).toBeVisible();
         await expect(preview.getByText('Überfällige Kontrolle')).toBeVisible();
         await expect(preview.getByText('Material besorgen')).toBeVisible();
         await expect(preview.getByText('Parzellenzaun prüfen')).toHaveCount(0);
@@ -399,7 +404,7 @@ for (const mobile of [false, true]) {
       await activateCanvasTool(page, 'Alles einpassen', mobile ? 'touch' : 'mouse');
       await openBedPreview();
       await expect(preview.getByText(/14\.5\.2026/)).toBeVisible();
-      await expect(preview.getByText(/Überfällig · 2 offene Aufgaben/)).toBeVisible();
+      await expect(preview.getByText('2 offene Aufgaben', { exact: true })).toBeVisible();
       await preview.getByRole('button', { name: 'Details anzeigen' }).click();
       await expect(page).toHaveURL(new RegExp(`/fields-beds/beds/${bedId}$`));
       await expect(page.getByRole('heading', { name: 'Südbeet', level: 1 })).toBeVisible();

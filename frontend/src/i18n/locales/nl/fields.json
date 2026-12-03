@@ -106,6 +106,7 @@
       "moreTasks_other": "+{{count}} andere taken"
     },
     "taskLayer": {
+      "tomorrow": "Morgen",
       "title": "Taken per bed",
       "show": "Taken tonen",
       "urgency": {

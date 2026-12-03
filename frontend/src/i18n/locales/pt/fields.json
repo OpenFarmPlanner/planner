@@ -109,6 +109,7 @@
       "moreTasks_many": "+{{count}} tarefas adicionais"
     },
     "taskLayer": {
+      "tomorrow": "Amanhã",
       "title": "Tarefas dos canteiros",
       "show": "Mostrar tarefas",
       "urgency": {

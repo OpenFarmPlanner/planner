@@ -109,6 +109,7 @@
       "moreTasks_many": "+{{count}} altre attività"
     },
     "taskLayer": {
+      "tomorrow": "Domani",
       "title": "Attività delle aiuole",
       "show": "Mostra attività",
       "urgency": {
