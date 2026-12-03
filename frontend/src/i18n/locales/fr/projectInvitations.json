@@ -147,7 +147,7 @@
     "timestamp": "Date de l’export (UTC)",
     "schema": "Version du schéma",
     "scope": "Périmètre",
-    "contents": "Données actuelles du projet toutes saisons confondues, archives comprises. Les listes et contenus multilingues sont au format JSON. Les en-têtes contiennent les clés stables des champs.",
+    "contents": "Données actuelles du projet toutes saisons confondues, archives comprises. Les listes et contenus multilingues sont au format JSON. Ce descriptif associe chaque colonne à sa clé de champ stable et chaque valeur de choix à son code.",
     "exclusions": "Exclusions",
     "excluded": "Les images et pièces jointes sont décrites par leurs métadonnées. Comptes, affectations aux personnes, invitations, identifiants, bibliothèque, administration interne et historique sont exclus. Les espèces, les entrées de bibliothèque, les familles et les plans d’origine sont des références externes. Les contributions à la bibliothèque sont sous CC BY-SA 4.0. Les entrées publiques comportent une attribution.",
     "domain": {
@@ -231,7 +231,40 @@
       "is_modified_from_source": "Modifié localement",
       "source_public_version": "Version liée dans la bibliothèque",
       "origin_attribution": "Attribution de l’origine",
-      "linked_source_attribution": "Attribution de la source liée"
+      "linked_source_attribution": "Attribution de la source liée",
+      "legacy_cultivation_type": "Ancien mode de culture",
+      "seed_rate_by_cultivation": "Besoin en semences par mode de culture",
+      "group_id": "Groupe de rotation",
+      "harvest_id": "Récolte"
+    },
+    "sheet": "Feuille",
+    "domainKey": "Clé du domaine",
+    "column": "Colonne",
+    "heading": "En-tête",
+    "fieldKey": "Clé du champ",
+    "code": "Code",
+    "label": "Valeur affichée",
+    "values": {
+      "origin_type": {
+        "manual": "Créée manuellement",
+        "imported": "Importée"
+      },
+      "geometry_state": {
+        "active": "Active",
+        "retired": "Abandonnée"
+      },
+      "measurement_basis": {
+        "dimensions": "Longueur et largeur",
+        "declared_area": "Surface indiquée",
+        "unknown": "Inconnue"
+      },
+      "geometry_origin": {
+        "legacy_observation": "Données existantes reprises",
+        "new_area": "Nouvelle surface",
+        "physical_change": "Modification physique",
+        "retirement": "Surface abandonnée",
+        "planning_removal": "Retirée de la planification"
+      }
     }
   }
 }

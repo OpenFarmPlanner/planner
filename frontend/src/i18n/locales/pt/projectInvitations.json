@@ -147,7 +147,7 @@
     "timestamp": "Data de exportação (UTC)",
     "schema": "Versão do esquema",
     "scope": "Âmbito",
-    "contents": "Dados atuais de todas as épocas, incluindo registos arquivados. Listas e conteúdos multilingues em JSON. Os cabeçalhos incluem chaves estáveis.",
+    "contents": "Dados atuais de todas as épocas, incluindo registos arquivados. Listas e conteúdos multilingues em JSON. Este resumo associa cada coluna à sua chave estável e cada valor de escolha ao seu código.",
     "exclusions": "Exclusões",
     "excluded": "As imagens e os anexos são representados por metadados. Excluem-se contas, atribuições pessoais, convites, credenciais, biblioteca, administração interna e histórico. Espécies, entradas da biblioteca, famílias e planos de origem são referências externas. Os contributos da biblioteca estão sob CC BY-SA 4.0. As entradas públicas incluem atribuição.",
     "domain": {
@@ -231,7 +231,40 @@
       "is_modified_from_source": "Modificado localmente",
       "source_public_version": "Versão associada da biblioteca",
       "origin_attribution": "Atribuição de origem",
-      "linked_source_attribution": "Atribuição da origem associada"
+      "linked_source_attribution": "Atribuição da origem associada",
+      "legacy_cultivation_type": "Tipo de cultivo anterior",
+      "seed_rate_by_cultivation": "Sementes por tipo de cultivo",
+      "group_id": "Grupo de rotação",
+      "harvest_id": "Colheita"
+    },
+    "sheet": "Folha",
+    "domainKey": "Chave do domínio",
+    "column": "Coluna",
+    "heading": "Cabeçalho",
+    "fieldKey": "Chave do campo",
+    "code": "Código",
+    "label": "Valor apresentado",
+    "values": {
+      "origin_type": {
+        "manual": "Criada manualmente",
+        "imported": "Importada"
+      },
+      "geometry_state": {
+        "active": "Ativa",
+        "retired": "Desativada"
+      },
+      "measurement_basis": {
+        "dimensions": "Comprimento e largura",
+        "declared_area": "Área indicada",
+        "unknown": "Desconhecida"
+      },
+      "geometry_origin": {
+        "legacy_observation": "Dados existentes adotados",
+        "new_area": "Nova área",
+        "physical_change": "Alteração física",
+        "retirement": "Área desativada",
+        "planning_removal": "Removida do planeamento"
+      }
     }
   }
 }

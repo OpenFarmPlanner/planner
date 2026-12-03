@@ -36,8 +36,15 @@ the download.
 | String, including a textual ID | Literal string | Text, quoted when needed |
 | Finite number | Numeric cell | Decimal text with a dot |
 | Boolean | Boolean cell | `true` or `false` |
-| Calendar date (JS `Date` at midnight UTC) | Date cell | `YYYY-MM-DD` |
+| Calendar date (JS `Date` at midnight UTC) | Date cell, date-only style of the UI locale | `YYYY-MM-DD` |
 | Null or missing field | Blank cell | Empty field |
+
+Date cells keep their typed value (`office:date-value`, XLSX `t="d"`) and get a
+date-only number style built from the UI's formatting locale
+(`getActiveFormattingLocale()`, or `TabularWriteOptions.locale`): 20.05.2023 in
+German, 05/20/2023 in English, never a 00:00:00 time. The ODS paragraph holds
+the same display text; the ODS reader reads the date value, so imports still
+receive `YYYY-MM-DD`. Timestamps stay ISO text.
 
 Use text for identifiers with leading zeros or numbers that require precision
 beyond a spreadsheet's numeric type. CSV readers must import such columns as
@@ -82,17 +89,31 @@ In **Project settings → Export project data**, select ODS, XLSX or a ZIP of
 UTF-8 CSV files. The first spreadsheet defaults to ODS. A successful export
 remembers its format under `ofp.project.exportFormat`, independently of the
 Crops dialog. The current UI language determines the filename, manifest,
-worksheet or CSV names and headings. Stable field keys in square brackets
-and text IDs support joins across languages.
+worksheet or CSV names, headings and choice values; there is no separate
+export language. Headings carry no field keys. A reference becomes two
+columns, `<Target> · ID` and `<Target> · Name` (e.g. "Kultur · ID",
+"Kultur · Name"); the text IDs support joins across sheets and languages.
 
 `GET /api/project-tabular-export/` is a session-authenticated, membership-scoped
 read of the active project, across all seasons. It reads one database snapshot
 and checks every project foreign key against its exported target rows. Each
-domain has a column schema even when empty. The manifest maps domain keys to
-the final sheet names. Decimal measures are numeric in the workbooks, calendar
+domain has a column schema even when empty. The manifest (first sheet, or
+the manifest CSV in the ZIP) has three tables separated by an empty row:
+export properties; one row per written column with its sheet, domain key,
+1-based position, localized heading and canonical field key (reference name
+columns use `<field>_name`, e.g. `crop_name`); and one row per choice code
+with its domain key, field key, code and localized label. Decimal measures are numeric in the workbooks, calendar
 dates are date cells and timestamps are ISO text. Collections, localized notes,
 properties and saved plan layouts use JSON in cells, retaining their keys and
-structure. Enum codes stay language-neutral. Archived crops, seasons, templates
+structure. Choice values are written with the UI's labels
+(`projects/projectExportValues.ts`; crop choices reuse the crop spreadsheet's
+vocabulary); a code without a label, IDs, foreign keys, taxonomy codes, JSON
+cells and user text stay unchanged, and an empty value stays empty. Headings
+come from `projects/projectExportLabels.ts`. `tests/fixtures/project_export_schema.json`
+pins the backend's columns and choices: a backend test compares it with the
+API, and the frontend tests check every heading (distinct per sheet) and
+every choice label in all seven languages. A remaining heading collision
+gets a numbered suffix. Archived crops, seasons, templates
 and tasks retain their deletion timestamps.
 
 The inventory includes project settings, locations, plots, beds, rotation

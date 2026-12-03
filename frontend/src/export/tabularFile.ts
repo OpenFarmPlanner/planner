@@ -5,6 +5,7 @@ import {
   type TabularValidation,
 } from './tabularSheet';
 import { columnLetter, isTabularFormula, renderFormula, type TabularFormula } from './workbookFormula';
+import { getActiveFormattingLocale } from '../utils/numberLocalization';
 
 const XML = '<?xml version="1.0" encoding="UTF-8"?>';
 const OOXML = 'http://schemas.openxmlformats.org';
@@ -44,6 +45,45 @@ export function restoreCsvFormulaText(text: string): string {
 
 const plainValue = (value: TabularSheetCell): TabularCell => (isTabularFormula(value) ? value.value : value);
 
+export interface TabularWriteOptions {
+  /** BCP 47 locale of the workbook date display; defaults to the UI's formatting locale. */
+  locale?: string;
+}
+
+type DatePart = { type: 'day' | 'month' | 'year' } | { type: 'literal'; value: string };
+
+/** The numeric date order and separators of a locale, e.g. 20.05.2023 for de-DE. */
+function localeDateParts(locale: string): DatePart[] {
+  const format = new Intl.DateTimeFormat(locale, { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'UTC' });
+  const parts = format.formatToParts(new Date(Date.UTC(2023, 4, 20))).flatMap((part): DatePart[] => {
+    if (part.type === 'day' || part.type === 'month' || part.type === 'year') return [{ type: part.type }];
+    return part.type === 'literal' ? [{ type: 'literal', value: part.value }] : [];
+  });
+  const fields = parts.filter(part => part.type !== 'literal');
+  return fields.length === 3 ? parts : [{ type: 'year' }, { type: 'literal', value: '-' }, { type: 'month' }, { type: 'literal', value: '-' }, { type: 'day' }];
+}
+
+function formatDateParts(parts: DatePart[], iso: string): string {
+  const values = { year: iso.slice(0, 4), month: iso.slice(5, 7), day: iso.slice(8, 10) };
+  return parts.map(part => (part.type === 'literal' ? part.value : values[part.type])).join('');
+}
+
+/** Excel number format; every literal is escaped so no locale replaces it. */
+function xlsxDateFormat(parts: DatePart[]): string {
+  const codes = { day: 'dd', month: 'mm', year: 'yyyy' };
+  return parts.map(part => (part.type === 'literal' ? [...part.value].map(char => `\\${char}`).join('') : codes[part.type])).join('');
+}
+
+/** ODF date-only data style: no time, so a calendar date never shows 00:00:00. */
+function odsDateStyle(parts: DatePart[], locale: string): string {
+  const { language, region: country } = new Intl.Locale(locale);
+  const region = country ? ` number:country="${xml(country)}"` : '';
+  const body = parts.map(part => (part.type === 'literal'
+    ? `<number:text>${xml(part.value)}</number:text>`
+    : `<number:${part.type} number:style="long"/>`)).join('');
+  return `<number:date-style style:name="${ODS_STYLE.dateData}" number:language="${xml(language)}"${region}>${body}</number:date-style>`;
+}
+
 function csvCell(value: TabularCell, text: string): string {
   // CSV has no string type. Quote syntax alone does not force literal text.
   if (typeof value === 'string' && needsCsvFormulaGuard(text)) {
@@ -54,9 +94,9 @@ function csvCell(value: TabularCell, text: string): string {
 
 /** XLSX `cellXfs` indexes and ODS cell style names of the written styles. */
 const XLSX_STYLE = { date: 1, header: 2, link: 3 } as const;
-const ODS_STYLE = { header: 'ceh', link: 'cel' } as const;
+const ODS_STYLE = { header: 'ceh', link: 'cel', date: 'ced', dateData: 'N1' } as const;
 
-interface CellContext { row: number; col: number; header: boolean; validation?: string }
+interface CellContext { row: number; col: number; header: boolean; validation?: string; dateText?: string }
 
 function xlsxFormulaCell(value: TabularFormula, text: string, ref: string, row: number): string {
   const style = value.link ? ` s="${XLSX_STYLE.link}"` : '';
@@ -76,21 +116,24 @@ function xlsxCell(value: TabularSheetCell, text: string, { row, col, header }: C
   return `<c ${ref}${style} t="inlineStr"><is><t xml:space="preserve">${xml(xmlText(text)).replace(/\r/g, '&#13;')}</t></is></c>`;
 }
 
-function odsCell(value: TabularSheetCell, text: string, { row, header, validation }: CellContext): string {
+function odsCell(value: TabularSheetCell, text: string, { row, header, validation, dateText }: CellContext): string {
   const validationAttr = validation ? ` table:content-validation-name="${validation}"` : '';
   if (value === null) return `<table:table-cell${validationAttr}/>`;
   const plain = plainValue(value);
   let attrs = 'office:value-type="string"';
+  let style: string | null = header && typeof plain === 'string' ? ODS_STYLE.header : null;
   if (typeof plain === 'number') attrs = `office:value-type="float" office:value="${text}"`;
   if (typeof plain === 'boolean') attrs = `office:value-type="boolean" office:boolean-value="${text}"`;
-  if (plain instanceof Date) attrs = `office:value-type="date" office:date-value="${text}"`;
+  if (plain instanceof Date) {
+    attrs = `office:value-type="date" office:date-value="${text}"`;
+    style = ODS_STYLE.date;
+  }
   if (isTabularFormula(value)) {
     attrs = `table:formula="${xml(renderFormula(value.formula, row, 'ods'))}" ${attrs}`;
-    if (value.link) attrs = `table:style-name="${ODS_STYLE.link}" ${attrs}`;
-  } else if (header && typeof plain === 'string') {
-    attrs = `table:style-name="${ODS_STYLE.header}" ${attrs}`;
+    style = value.link ? ODS_STYLE.link : style === ODS_STYLE.date ? style : null;
   }
-  const paragraphs = xml(xmlText(text)).split(/\r\n?|\n/).map(line => {
+  if (style) attrs = `table:style-name="${style}" ${attrs}`;
+  const paragraphs = xml(xmlText(plain instanceof Date && dateText ? dateText : text)).split(/\r\n?|\n/).map(line => {
     const content = line.replace(/^ +| +$| {2,}/g, spaces => `<text:s text:c="${spaces.length}"/>`)
       .replace(/\t/g, '<text:tab/>');
     return `<text:p>${content}</text:p>`;
@@ -154,10 +197,10 @@ function xlsxWorksheet({ data, widths, layout }: WrittenSheet, index: number): s
   return `${XML}<worksheet xmlns="${SPREADSHEET}">${views}${format}${cols && `<cols>${cols}</cols>`}<sheetData>${data}</sheetData>${xlsxValidations(layout.validations ?? [])}</worksheet>`;
 }
 
-function xlsxFile(sheets: WrittenSheet[]): Uint8Array {
+function xlsxFile(sheets: WrittenSheet[], dateParts: DatePart[]): Uint8Array {
   const files: Zippable = {};
   // An explicit date style keeps Calc from displaying ISO date cells as serial numbers.
-  files['xl/styles.xml'] = strToU8(`${XML}<styleSheet xmlns="${SPREADSHEET}"><numFmts count="1"><numFmt numFmtId="164" formatCode="yyyy-mm-dd"/></numFmts><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><u/><sz val="11"/><color rgb="FF0563C1"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`);
+  files['xl/styles.xml'] = strToU8(`${XML}<styleSheet xmlns="${SPREADSHEET}"><numFmts count="1"><numFmt numFmtId="164" formatCode="${xml(xlsxDateFormat(dateParts))}"/></numFmts><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><u/><sz val="11"/><color rgb="FF0563C1"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`);
   const types = ['<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'];
   const relations = [`<Relationship Id="styles" Type="${OFFICE_REL}/styles" Target="styles.xml"/>`];
   const entries: string[] = [];
@@ -235,24 +278,25 @@ function odsSettings(sheets: WrittenSheet[]): string {
   return `${XML}<office:document-settings xmlns:office="${ODF}:office:1.0" xmlns:config="${ODF}:config:1.0" xmlns:ooo="http://openoffice.org/2004/office" office:version="1.2"><office:settings><config:config-item-set config:name="ooo:view-settings"><config:config-item-map-indexed config:name="Views">${view}</config:config-item-map-indexed></config:config-item-set></office:settings></office:document-settings>`;
 }
 
-function odsFile(sheets: WrittenSheet[]): Uint8Array {
+function odsFile(sheets: WrittenSheet[], dateParts: DatePart[], locale: string): Uint8Array {
   const styles = new Map<number, string>();
   const tables = sheets.map(sheet => (
     `<table:table table:name="${xml(sheet.name)}">${odsColumns(sheet.widths, sheet.layout, styles)}${sheet.data}${odsValidatedRows(sheet)}</table:table>`
   )).join('');
   const namespaces = ['office', 'style', 'table', 'text'].map(ns => `xmlns:${ns}="${ODF}:${ns}:1.0"`).join(' ');
+  const dateStyles = `${odsDateStyle(dateParts, locale)}<style:style style:name="${ODS_STYLE.date}" style:family="table-cell" style:data-style-name="${ODS_STYLE.dateData}"/>`;
   const cellStyles = `<style:style style:name="${ODS_STYLE.header}" style:family="table-cell"><style:text-properties fo:font-weight="bold"/></style:style><style:style style:name="${ODS_STYLE.link}" style:family="table-cell"><style:text-properties fo:color="#0563c1" style:text-underline-style="solid" style:text-underline-width="auto" style:text-underline-color="font-color"/></style:style>`;
   // Lookups match "key · label" choices with a trailing wildcard, as Excel does.
   const calculation = '<table:calculation-settings table:use-wildcards="true" table:use-regular-expressions="false"/>';
   return zipSync({
     mimetype: [strToU8(TABULAR_MIME.ods), { level: 0 }],
     'META-INF/manifest.xml': strToU8(`${XML}<manifest:manifest xmlns:manifest="${ODF}:manifest:1.0" manifest:version="1.2"><manifest:file-entry manifest:full-path="/" manifest:media-type="${TABULAR_MIME.ods}"/><manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/><manifest:file-entry manifest:full-path="settings.xml" manifest:media-type="text/xml"/></manifest:manifest>`),
-    'content.xml': strToU8(`${XML}<office:document-content ${namespaces} xmlns:fo="${ODF}:xsl-fo-compatible:1.0" xmlns:of="${ODF}:of:1.2" office:version="1.2"><office:automatic-styles>${[...styles.values()].join('')}${cellStyles}</office:automatic-styles><office:body><office:spreadsheet>${calculation}${odsValidations(sheets)}${tables}</office:spreadsheet></office:body></office:document-content>`),
+    'content.xml': strToU8(`${XML}<office:document-content ${namespaces} xmlns:fo="${ODF}:xsl-fo-compatible:1.0" xmlns:number="${ODF}:datastyle:1.0" xmlns:of="${ODF}:of:1.2" office:version="1.2"><office:automatic-styles>${[...styles.values()].join('')}${dateStyles}${cellStyles}</office:automatic-styles><office:body><office:spreadsheet>${calculation}${odsValidations(sheets)}${tables}</office:spreadsheet></office:body></office:document-content>`),
     'settings.xml': strToU8(odsSettings(sheets)),
   });
 }
 
-function serializeSheets(sheets: readonly TabularSheet[], format: TabularFormat): WrittenSheet[] {
+function serializeSheets(sheets: readonly TabularSheet[], format: TabularFormat, dateParts: DatePart[] = []): WrittenSheet[] {
   const names = tabularSheetNames(sheets.map(sheet => sheet.name));
   let size = 0;
   return sheets.map(({ rows, layout = {} }, index) => {
@@ -269,15 +313,17 @@ function serializeSheets(sheets: readonly TabularSheet[], format: TabularFormat)
       if (size > MAX_SERIALIZED_CHARS) throw new TabularSizeError('Spreadsheet exceeds the browser export limit.');
       const header = rowNumber === 1 && Boolean(layout.header);
       const cells = row.map((value, col) => {
-        const text = displayText(plainValue(value));
+        const plain = plainValue(value);
+        const text = displayText(plain);
         let cell: string;
-        if (format === 'csv') cell = csvCell(plainValue(value), text);
+        if (format === 'csv') cell = csvCell(plain, text);
         else {
-          const longest = text.split('\n').reduce((n, line) => Math.max(n, line.length), 0);
+          const dateText = plain instanceof Date ? formatDateParts(dateParts, text) : undefined;
+          const longest = (dateText ?? text).split('\n').reduce((n, line) => Math.max(n, line.length), 0);
           widths[col] = Math.max(widths[col] ?? 6, Math.min(50, longest + 2));
           hasFormula ||= isTabularFormula(value);
           const context: CellContext = {
-            row: rowNumber, col, header, validation: rowNumber > 1 ? validationByColumn.get(col) : undefined,
+            row: rowNumber, col, header, validation: rowNumber > 1 ? validationByColumn.get(col) : undefined, dateText,
           };
           cell = format === 'ods' ? odsCell(value, text, context) : xlsxCell(value, text, context);
         }
@@ -304,15 +350,20 @@ export function writeCsvArchive(sheets: readonly TabularSheet[]): Uint8Array {
   return zipSync(Object.fromEntries(entries));
 }
 
-export function writeTabularFile(sheets: readonly TabularSheet[], format: TabularFormat): Uint8Array | string {
+export function writeTabularFile(
+  sheets: readonly TabularSheet[], format: TabularFormat, { locale = getActiveFormattingLocale() }: TabularWriteOptions = {},
+): Uint8Array | string {
   if (!sheets.length || (format === 'csv' && sheets.length !== 1)) throw new Error('Invalid sheet count.');
-  const written = serializeSheets(sheets, format);
+  const dateParts = localeDateParts(locale);
+  const written = serializeSheets(sheets, format, dateParts);
   if (format === 'csv') return written[0].data;
-  return format === 'ods' ? odsFile(written) : xlsxFile(written);
+  return format === 'ods' ? odsFile(written, dateParts, locale) : xlsxFile(written, dateParts);
 }
 
-export function downloadTabularFile(sheets: readonly TabularSheet[], format: TabularFormat | 'zip', filename: string): void {
-  const data = format === 'zip' ? writeCsvArchive(sheets) : writeTabularFile(sheets, format);
+export function downloadTabularFile(
+  sheets: readonly TabularSheet[], format: TabularFormat | 'zip', filename: string, options?: TabularWriteOptions,
+): void {
+  const data = format === 'zip' ? writeCsvArchive(sheets) : writeTabularFile(sheets, format, options);
   const mime = format === 'zip' ? 'application/zip' : TABULAR_MIME[format];
   const url = URL.createObjectURL(new Blob([data as BlobPart], { type: mime }));
   const anchor = document.createElement('a');
