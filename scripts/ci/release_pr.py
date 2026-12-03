@@ -37,12 +37,16 @@ def blob(revision: str, filename: str) -> bytes:
     )
 
 
-def api(endpoint: str, payload: dict[str, Any] | None = None, *, missing: bool = False) -> Any:
+def api(endpoint: str, payload: dict[str, Any] | None = None, *, missing: bool = False,
+        read_token: str | None = None) -> Any:
     args = ['gh', 'api', f'repos/{REPO}/{endpoint}']
+    if payload is not None and read_token is not None:
+        raise ValueError('The scoped read credential may only be used for GET requests.')
     if payload is not None:
         args += ['--method', 'POST', '--input', '-']
+    env = None if read_token is None else {**os.environ, 'GH_TOKEN': read_token}
     result = subprocess.run(args, input=json.dumps(payload) if payload is not None else None,
-                            text=True, capture_output=True, timeout=120)
+                            text=True, capture_output=True, timeout=120, env=env)
     if missing and result.returncode and 'HTTP 404' in result.stderr:
         return None
     if result.returncode:

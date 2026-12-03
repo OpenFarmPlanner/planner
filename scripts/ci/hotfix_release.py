@@ -12,6 +12,7 @@ from pathlib import Path
 from scripts.ci.release_pr import REPO, VERSION, api, blob, git, require_checks, versions
 
 PLAN = Path('scripts/ci/hotfix_release_plan.json')
+RELEASE_WORKFLOW = '.github/workflows/release-e2e.yml'
 CHECKS = ('quality', 'security-review-completion', 'backend-tests',
           'frontend-tests (1)', 'frontend-tests (2)', 'frontend-tests (3)',
           'Analyze (python)', 'Analyze (javascript-typescript)', 'Full release E2E result')
@@ -63,8 +64,31 @@ def validate_backports(base: str, head: str, patches: list[dict]) -> None:
         previous = backport
 
 
-def read_protection() -> list[dict]:
-    protection = api('branches/main/protection/required_status_checks')
+def validate_release_workflow(head: str, pin_update: bool) -> str:
+    workflow = blob(head, RELEASE_WORKFLOW)
+    if workflow != blob('HEAD', RELEASE_WORKFLOW):
+        raise ValueError('Hotfix must carry the currently reviewed release E2E workflow.')
+    actions = re.findall(rb'(?m)^\s*(?:-\s*)?uses:\s*(\S+)', workflow)
+    if not actions or any(not re.fullmatch(rb'[^@]+@[0-9a-f]{40}', action) for action in actions):
+        raise ValueError('Release E2E actions must use full commit pins.')
+    if not pin_update:
+        return head
+
+    commits = git('rev-list', '--parents', '-n', '1', head).split()
+    if len(commits) != 2 or commits[0] != head:
+        raise ValueError('Expected a single-parent release E2E pin commit.')
+    parent = commits[1]
+    if git('diff', '--name-only', '--no-renames', parent, head) != RELEASE_WORKFLOW:
+        raise ValueError('The release E2E pin commit may change only its workflow.')
+    original = re.sub(rb'(?m)(uses:[ \t]+[^\s@]+)@[0-9a-f]{40} # (v[0-9]+)$', rb'\1@\2', workflow)
+    if original != blob(parent, RELEASE_WORKFLOW):
+        raise ValueError('The release E2E change must only replace action tags with commit pins.')
+    return parent
+
+
+def read_protection(read_token: str | None = None) -> list[dict]:
+    endpoint = 'branches/main/protection/required_status_checks'
+    protection = api(endpoint) if read_token is None else api(endpoint, read_token=read_token)
     if protection.get('strict') is not True:
         raise ValueError('Strict main branch protection is required.')
     return protection.get('checks', [])
@@ -89,7 +113,8 @@ def require_hotfix_checks(pr: dict, rules: list[dict], supplemental: tuple[str, 
 
 
 def validate(plan: dict, *, required_checks: list[dict] | None = None) -> tuple[str, str]:
-    if set(plan) != {'tag', 'base', 'head', 'patches', 'review_pr'}:
+    fields = {'tag', 'base', 'head', 'patches', 'review_pr'}
+    if set(plan) not in (fields, fields | {'pin_release_e2e'}) or type(plan.get('pin_release_e2e', False)) is not bool:
         raise ValueError('Invalid hotfix release plan.')
     tag, base, head, patches, number = (plan[key] for key in ('tag', 'base', 'head', 'patches', 'review_pr'))
     if (not all(isinstance(value, str) and SHA.fullmatch(value) for value in (base, head))
@@ -127,12 +152,10 @@ def validate(plan: dict, *, required_checks: list[dict] | None = None) -> tuple[
     if git('rev-parse', 'FETCH_HEAD') != head:
         raise ValueError('Review PR changed while fetching the candidate.')
     git('merge-base', '--is-ancestor', base, 'HEAD')
-    validate_backports(base, head, patches)
+    backport_head = validate_release_workflow(head, plan.get('pin_release_e2e', False))
+    validate_backports(base, backport_head, patches)
     if versions(blob(head, 'backend/config/version.py'), blob(head, 'backend/pyproject.toml')) != tag_match[1]:
         raise ValueError('Hotfix must retain the backend version of the stable production base.')
-    workflow = '.github/workflows/release-e2e.yml'
-    if blob(head, workflow) != blob('HEAD', workflow):
-        raise ValueError('Hotfix must carry the currently reviewed release E2E workflow.')
     ci_digest = hashlib.sha256(blob(head, '.github/workflows/ci.yml')).hexdigest()
     postgres_checks = (('backend-postgres-tests',) if ci_digest == LEGACY_CI_SHA256 else
                        ('backend-postgres-tests (15)', 'backend-postgres-tests (16)'))
@@ -152,7 +175,7 @@ def verify(plan: dict) -> None:
         output.write(f'candidate={json.dumps(candidate, separators=(",", ":"))}\n')
 
 
-def publish(plan: dict, candidate: dict) -> None:
+def publish(plan: dict, candidate: dict, policy_token: str) -> None:
     if candidate['main'] != git('rev-parse', 'HEAD'):
         raise ValueError('Publication must use the exact verified plan commit.')
     tag, head = validate(plan, required_checks=candidate['required_checks'])
@@ -169,6 +192,8 @@ def publish(plan: dict, candidate: dict) -> None:
         return
     if api('git/ref/heads/main')['object']['sha'] != git('rev-parse', 'HEAD'):
         raise ValueError('Main advanced since the protected plan was checked out.')
+    if not policy_token or read_protection(policy_token) != candidate['required_checks']:
+        raise ValueError('Main branch protection changed since verification. Rerun the whole workflow.')
     if reference is None:
         api('git/refs', {'ref': f'refs/tags/{tag}', 'sha': head})
     if tag_commit(tag) != head:
@@ -186,6 +211,7 @@ if __name__ == '__main__':
     if sys.argv[1:] == ['verify']:
         verify(plan)
     elif sys.argv[1:] == ['publish']:
-        publish(plan, json.loads(os.environ['OFP_HOTFIX_CANDIDATE']))
+        policy_token = os.environ.pop('OFP_POLICY_READ_TOKEN')
+        publish(plan, json.loads(os.environ['OFP_HOTFIX_CANDIDATE']), policy_token)
     else:
         raise SystemExit('Specify verify or publish.')

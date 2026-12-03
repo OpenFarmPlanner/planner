@@ -1,7 +1,7 @@
 {
   "tag": "v1.209.5-hotfix.1",
   "base": "a2760428a9967980a3d0c2f6a19080501ef7e181",
-  "head": "e1222df6caa87a157e4bb3061114be8dd917b505",
+  "head": "1acf8153a32ba06add889f53fe661085bd341f66",
   "review_pr": 2004,
   "patches": [
     {
@@ -18,5 +18,6 @@
     {
       "commit": "1158581228e311895611996fae668de2de32f813"
     }
-  ]
+  ],
+  "pin_release_e2e": true
 }

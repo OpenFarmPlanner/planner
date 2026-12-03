@@ -170,8 +170,12 @@ corresponding full Chromium release checks on the exact backport. The publisher
 requires a reviewed mapping if the normal smoke workflow changes. A separate
 verification job reads live branch protection using the existing release PAT.
 The publication job uses the normal GitHub Actions token and revalidates the
-reviewed plan and exact-head checks against that policy snapshot. It reads the
-candidate as Git objects and publishes only the planned GitHub prerelease tag.
+reviewed plan and exact-head checks against that policy snapshot. It rereads
+branch protection immediately before creating a tag or release. The release
+PAT is used for that GET request. The GitHub Actions token performs publication.
+The workflow reads candidate Git objects and publishes the planned prerelease.
+The reviewed plan can authorize a final CI-only pin commit matching the protected
+release E2E workflow exactly. This commit may change only the action references.
 A published matching tag can be retried if release notes fail.
 
 The tag is `v<stable version>-hotfix.<sequence>`. The application version remains

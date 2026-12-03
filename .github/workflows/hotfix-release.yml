@@ -60,4 +60,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           OFP_HOTFIX_CANDIDATE: ${{ needs.verify.outputs.candidate }}
+          OFP_POLICY_READ_TOKEN: ${{ secrets.RELEASE_PAT }}
         run: python -m scripts.ci.hotfix_release publish

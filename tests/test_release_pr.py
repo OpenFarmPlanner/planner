@@ -351,6 +351,7 @@ class HotfixPublicationTests(unittest.TestCase):
             patch.object(self.hotfix, 'git', side_effect=self.git),
             patch.object(self.hotfix, 'blob', return_value=b'fixture'),
             patch.object(self.hotfix, 'versions', return_value='1.2.3'),
+            patch.object(self.hotfix, 'validate_release_workflow', return_value=self.head),
             patch.object(self.hotfix, 'require_checks') as required,
         ):
             self.assertEqual(self.hotfix.validate(self.plan), (self.plan['tag'], self.head))
@@ -406,9 +407,38 @@ class HotfixPublicationTests(unittest.TestCase):
             patch.object(self.hotfix, 'tag_commit', return_value=self.base),
             patch.object(self.hotfix, 'api', side_effect=self.api),
             patch.object(self.hotfix, 'git', side_effect=different_tree),
+            patch.object(self.hotfix, 'validate_release_workflow', return_value=self.head),
         ):
             with self.assertRaisesRegex(ValueError, 'unchanged cherry-pick'):
                 self.hotfix.validate(self.plan)
+
+    def test_release_e2e_pin_allows_only_the_reviewed_action_pins(self):
+        path = self.hotfix.RELEASE_WORKFLOW
+        original = b'        uses: actions/checkout@v7\n'
+        pinned = b'        uses: actions/checkout@' + b'1' * 40 + b' # v7\n'
+        with (
+            patch.object(self.hotfix, 'blob', side_effect=[pinned, pinned, original]),
+            patch.object(self.hotfix, 'git', side_effect=[f'{self.head} {self.parent}', path]),
+        ):
+            self.assertEqual(self.hotfix.validate_release_workflow(self.head, True), self.parent)
+        with (
+            patch.object(self.hotfix, 'blob', side_effect=[pinned, pinned]),
+            patch.object(self.hotfix, 'git', side_effect=[f'{self.head} {self.parent}', f'{path}\nbackend/sneak.py']),
+            self.assertRaisesRegex(ValueError, 'only its workflow'),
+        ):
+            self.hotfix.validate_release_workflow(self.head, True)
+        with (
+            patch.object(self.hotfix, 'blob', return_value=original),
+            self.assertRaisesRegex(ValueError, 'full commit pins'),
+        ):
+            self.hotfix.validate_release_workflow(self.head, False)
+        changed = pinned + b'        run: new-step\n'
+        with (
+            patch.object(self.hotfix, 'blob', side_effect=[changed, changed, original]),
+            patch.object(self.hotfix, 'git', side_effect=[f'{self.head} {self.parent}', path]),
+            self.assertRaisesRegex(ValueError, 'only replace action tags'),
+        ):
+            self.hotfix.validate_release_workflow(self.head, True)
 
     def test_selected_paths_must_match_source_and_leave_other_paths_out(self):
         approved = 'frontend/src/tooltip.ts'
@@ -442,8 +472,10 @@ class HotfixPublicationTests(unittest.TestCase):
             patch.object(self.hotfix, 'tag_commit', side_effect=[None, self.head]),
             patch.object(self.hotfix, 'git', return_value=self.parent),
             patch.object(self.hotfix, 'api', side_effect=[None, {'object': {'sha': self.parent}}, {}, {}]) as api,
+            patch.object(self.hotfix, 'read_protection', return_value=self.rules) as policy,
         ):
-            self.hotfix.publish(self.plan, candidate)
+            self.hotfix.publish(self.plan, candidate, 'read-only-in-tests')
+            policy.assert_called_once_with('read-only-in-tests')
             self.assertEqual(api.call_args_list[2].args, ('git/refs', {'ref': f'refs/tags/{tag}', 'sha': self.head}))
             endpoint, release_fields = api.call_args_list[3].args
             self.assertEqual(endpoint, 'releases')
@@ -457,8 +489,18 @@ class HotfixPublicationTests(unittest.TestCase):
             patch.object(self.hotfix, 'api') as api,
         ):
             with self.assertRaisesRegex(ValueError, 'it will not be moved'):
-                self.hotfix.publish(self.plan, candidate)
+                self.hotfix.publish(self.plan, candidate, 'read-only-in-tests')
             api.assert_not_called()
+        with (
+            patch.object(self.hotfix, 'validate', return_value=(tag, self.head)),
+            patch.object(self.hotfix, 'tag_commit', return_value=None),
+            patch.object(self.hotfix, 'git', return_value=self.parent),
+            patch.object(self.hotfix, 'api', side_effect=[None, {'object': {'sha': self.parent}}]) as api,
+            patch.object(self.hotfix, 'read_protection', return_value=[{'context': 'new rule', 'app_id': 15368}]),
+        ):
+            with self.assertRaisesRegex(ValueError, 'protection changed'):
+                self.hotfix.publish(self.plan, candidate, 'read-only-in-tests')
+            self.assertEqual(len(api.call_args_list), 2)
 
 
 if __name__ == '__main__':
