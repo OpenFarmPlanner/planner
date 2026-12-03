@@ -13,6 +13,7 @@ import { resolveLocaleFromLanguage } from '../utils/numberLocalization';
 import { currencyForRegion, formatOfferPrice } from '../utils/currency';
 import { CropForm } from './CropForm';
 import { formatNumber, formatPackageSizes } from './cropDetailFormatters';
+import { offerSupplierId } from './supplierDataRows';
 import { CropDetailList, CropDetailListRow } from './CropDetailList';
 
 interface CropSupplierDataSectionProps {
@@ -44,11 +45,10 @@ export function CropSupplierDataSection({ crop, crops, onSaved, requestedOffer, 
   const locale = resolveLocaleFromLanguage(i18n.resolvedLanguage ?? i18n.language);
   const rows = useMemo(() => {
     const offers = crop.supplier_data ?? [];
-    const preferred = crop.supplier?.id ?? crop.selected_seed_demand_supplier;
+    const selected = crop.selected_seed_demand_supplier;
     return [...offers].sort((a, b) =>
-      Number((b.supplier?.id ?? b.supplier_id) === preferred)
-      - Number((a.supplier?.id ?? a.supplier_id) === preferred));
-  }, [crop.supplier_data, crop.supplier?.id, crop.selected_seed_demand_supplier]);
+      Number(offerSupplierId(b) === selected) - Number(offerSupplierId(a) === selected));
+  }, [crop.supplier_data, crop.selected_seed_demand_supplier]);
   const supplierName = (row: CropSupplierData) => row.supplier?.name || row.supplier_name || t('crops:form.supplier');
   const offerDraft = (row?: CropSupplierData): EditingOffer => {
     const draft = row ?? { supplier_name_input: '', packaging_sizes: [] };

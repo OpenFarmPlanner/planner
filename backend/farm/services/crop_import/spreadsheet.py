@@ -322,10 +322,38 @@ def compute_crop_diff(
     return diff
 
 
+_LEGACY_SUPPLIER_INPUTS = ('supplier_name', 'supplier_id')
+# The seed-demand selection is a project-local choice: a file never sets or
+# clears it (absence is not an explicit null), see docs/supplier-seed-status.md.
+_SELECTION_INPUTS = ('selected_seed_demand_supplier', 'selected_seed_demand_supplier_id')
+
+
+def _strip_selection_inputs(crop_data: dict) -> None:
+    for key in _SELECTION_INPUTS:
+        crop_data.pop(key, None)
+
+
+def _names_current_selection(existing_crop: Crop, import_supplier: object) -> bool:
+    selected = existing_crop.selected_seed_demand_supplier
+    name = import_supplier if isinstance(import_supplier, str) else None
+    normalized = normalize_supplier_name(name)
+    return bool(selected and normalized and normalized == selected.name_normalized)
+
+
+def _drop_supplier_input_naming_selection(crop_data: dict, matching_crop: Crop | None) -> None:
+    """A file naming the crop's selected supplier (as exports do) changes nothing."""
+    import_supplier = crop_data.get('supplier_name') or crop_data.get('seed_supplier')
+    if matching_crop is not None and _names_current_selection(matching_crop, import_supplier):
+        for key in _LEGACY_SUPPLIER_INPUTS:
+            crop_data.pop(key, None)
+
+
 def _supplier_diff(existing_crop: Crop, import_data: dict) -> dict | None:
-    """The preferred-supplier change a row would make, if it names another one."""
+    """The legacy supplier change a row would make, if it names another one."""
     import_supplier = import_data.get('supplier_name') or import_data.get('seed_supplier')
     if not normalize_supplier_name(import_supplier):
+        return None
+    if _names_current_selection(existing_crop, import_supplier):
         return None
     current = existing_crop.supplier.name if existing_crop.supplier else existing_crop.seed_supplier
     if normalize_supplier_name(import_supplier) == normalize_supplier_name(current):
@@ -471,6 +499,7 @@ def preview_crop_import(
             _validate_display_color_cell(crop_data, field_validator)
             germination_issues = apply_germination_cells(crop_data)
             _normalize_crop_family(crop_data)
+            _strip_selection_inputs(crop_data)
             matching_crop = _match_import_row(project, crop_data)
             apply_plant_health_cell(crop_data, project.pk, matching_crop)
             apply_specific_property_cells(crop_data, matching_crop)
@@ -591,7 +620,9 @@ def apply_crop_import(
             preview_row_companions(companion_resolver, {} if defer_companions else companions)
             germination_issues = apply_germination_cells(crop_data)
             _normalize_crop_family(crop_data)
+            _strip_selection_inputs(crop_data)
             matching_crop = _match_import_row(project, crop_data)
+            _drop_supplier_input_naming_selection(crop_data, matching_crop)
             apply_plant_health_cell(crop_data, project.pk, matching_crop)
             apply_specific_property_cells(crop_data, matching_crop)
             if matching_crop and not confirm_updates:

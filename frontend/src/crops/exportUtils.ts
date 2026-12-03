@@ -5,6 +5,7 @@ import type { CompanionItemsByKind } from './companions';
 import { formatIsoDate } from '../utils/isoDate';
 import { buildDownloadFilename, downloadFilenameWord } from '../utils/downloadFilename';
 import { INHERIT_DISPLAY_COLOR } from './displayColor';
+import { selectedSupplierName } from './supplierDataRows';
 
 type FilenameT = (key: string) => string;
 
@@ -128,7 +129,7 @@ export const toPortableCrop = (crop: Crop, companions?: CompanionItemsByKind): P
   const portableCrop: PortableCrop = {
     name: crop.name,
     variety: crop.variety ?? '',
-    supplierName: crop.supplier?.name ?? crop.seed_supplier ?? '',
+    supplierName: selectedSupplierName(crop),
     supplier_names: supplierNames.length ? supplierNames : undefined,
     seed_supplier: crop.seed_supplier || undefined,
     notes: crop.notes,

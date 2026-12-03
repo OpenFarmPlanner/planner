@@ -814,3 +814,16 @@ it('keeps an explicit empty supplier list empty even with a legacy supplier refe
   const payload = buildCropSavePayload({ id: 9, name: 'Crop', supplier_data: [], supplier: { id: 2, name: 'Old' } });
   expect(payload.supplier_data_input).toEqual([]);
 });
+
+it('never echoes the seed-demand selection or the retired legacy supplier (#1999)', () => {
+  const payload = buildCropSavePayload({
+    id: 9, name: 'Crop', variety: 'Early', selected_seed_demand_supplier: 4,
+    supplier: { id: 3, name: 'Legacy' }, supplier_data: [{ supplier_id: 4 }],
+  } as Crop);
+  const serialized = JSON.parse(JSON.stringify(payload));
+  expect(serialized).not.toHaveProperty('selected_seed_demand_supplier');
+  expect(serialized).not.toHaveProperty('supplier_id');
+  expect(serialized).not.toHaveProperty('supplier_name');
+  expect(serialized).not.toHaveProperty('supplier');
+  expect(serialized.supplier_data_input).toEqual([expect.objectContaining({ supplier_id: 4 })]);
+});

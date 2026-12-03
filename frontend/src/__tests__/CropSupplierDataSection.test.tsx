@@ -142,6 +142,16 @@ describe('CropSupplierDataSection', () => {
     expect(api.patch).toHaveBeenLastCalledWith(8, [expect.objectContaining({ id: 72, supplier_id: 2, notes: 'Keep offer notes' })]);
   });
 
+  it('lists the seed-demand selection first and ignores the retired legacy supplier (#1999)', () => {
+    const offerOrder = () => screen.getAllByRole('button', { name: /^Weitere Aktionen — / })
+      .map((button) => button.getAttribute('aria-label'));
+    const { unmount } = render(<Harness crop={{ ...initial, supplier: suppliers[0], selected_seed_demand_supplier: 2 }} />);
+    expect(offerOrder()).toEqual(['Weitere Aktionen — Second supplier', 'Weitere Aktionen — First supplier']);
+    unmount();
+    render(<Harness crop={{ ...initial, supplier: suppliers[1], selected_seed_demand_supplier: null }} />);
+    expect(offerOrder()).toEqual(['Weitere Aktionen — First supplier', 'Weitere Aktionen — Second supplier']);
+  });
+
   it('keeps the offer product, package units, price and notes visible within its own row', () => {
     render(<Harness />);
     const row = screen.getAllByRole('listitem').find(item => item.textContent?.includes('Second supplier'))!;
