@@ -1,4 +1,4 @@
-.PHONY: setup quality bump-version release-e2e
+.PHONY: setup quality bump-version release-e2e release-notes
 
 setup:
 	git config core.hooksPath .githooks
@@ -13,3 +13,7 @@ bump-version:
 
 release-e2e:
 	@python3 -m scripts.ci.dispatch_release_e2e
+
+# Assemble the user release-note manifest of an exact revision (docs/user-release-notes.md).
+release-notes:
+	python3 scripts/release_notes.py build --revision "$(or $(REVISION),HEAD)" --output "$(or $(OUTPUT),reports/release-notes.json)"

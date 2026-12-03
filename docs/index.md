@@ -215,6 +215,9 @@ table of what is and isn't implemented.
 
 - [`releases.md`](./releases.md) — protected version PRs, automatic merge,
   exact-commit tags, release credentials and recovery without bypassing main.
+- [`user-release-notes.md`](./user-release-notes.md) — per-change localized
+  release-note fragments, the no-note rule, CI validation, exact-revision
+  manifest contract for the app and Ops, reverts and backports.
 - [`agent-skills.md`](./agent-skills.md) — canonical shared skills, Codex/Claude
   discovery, GitHub CLI setup, execution prerequisites and checkout validation.
 - [`usage-analytics.md`](./usage-analytics.md) — admin dashboard populations,

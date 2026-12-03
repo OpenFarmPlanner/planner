@@ -277,9 +277,11 @@ jobs:
     permissions:
       contents: read
     steps:
+      # Depth 2 keeps the PR merge commit's base (HEAD^1) for the release-note check.
       - name: Checkout
         uses: actions/checkout@v7
         with:
+          fetch-depth: 2
           persist-credentials: false
 
       - name: Setup Node (LTS)
@@ -358,6 +360,25 @@ jobs:
         run: |
           python3 -m pip install python-semantic-release==10.5.3
           python3 -m unittest discover -s tests -p test_release_pr.py
+
+      # Every PR, metadata-only ones included: fragments must stay valid, a
+      # release-triggering PR must declare its user-facing note, and the manifest
+      # of this exact commit must rebuild byte for byte (docs/user-release-notes.md).
+      - name: Validate and assemble user release notes
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          python3 -m unittest discover -s tests -p test_release_notes.py
+          python3 scripts/release_notes.py check
+          if [ "$EVENT_NAME" = pull_request ]; then
+            python3 scripts/release_notes.py pr-check --base HEAD^1 --head HEAD
+          fi
+          mkdir -p reports
+          python3 scripts/release_notes.py build --revision HEAD --output reports/release-notes.json
+          python3 scripts/release_notes.py build --revision HEAD --output "$RUNNER_TEMP/release-notes.json"
+          cmp reports/release-notes.json "$RUNNER_TEMP/release-notes.json"
 
       - name: Enforce security review completion
         if: github.event_name == 'pull_request' && needs.security-review-completion.result != 'success'

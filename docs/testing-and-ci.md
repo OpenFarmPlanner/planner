@@ -63,7 +63,8 @@ would not report its expanded names (`frontend-tests (1)`, `e2e (shard 1/3)`),
 so those matrix jobs still start and skip only their steps. `backend-tests`,
 `backend-postgres-tests`, cross-browser, ZAP and both dependency audits are
 skipped as whole jobs. `security-review-completion`, `quality` (which also
-checks that the two version declarations agree), CodeQL and dependency review
+checks that the two version declarations agree and validates and rebuilds the
+[user release notes](user-release-notes.md#ci)), CodeQL and dependency review
 always run. `tests/test_classify_changes.cjs` covers the classifier and runs in
 `quality`.
 
