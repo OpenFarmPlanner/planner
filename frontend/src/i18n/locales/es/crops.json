@@ -465,10 +465,23 @@
     "noSupplierAvailable": "No hay datos del proveedor registrados",
     "noSupplierInProject": "Todavía no hay ningún proveedor",
     "inputCrop": "Cultivo n.º {{id}}",
+    "inputActions": {
+      "area": "Añadir la superficie del bancal",
+      "rowSpacing": "Añadir la distancia entre filas",
+      "distanceWithinRow": "Añadir la distancia entre plantas",
+      "rowLength": "Añadir la longitud de las filas",
+      "seedRate": "Añadir la dosis de siembra",
+      "seedRateUnit": "Revisar la unidad de la dosis de siembra",
+      "cultivationType": "Elegir el tipo de cultivo",
+      "cultivationTypes": "Revisar los tipos de cultivo",
+      "tkg": "Añadir el PMS",
+      "other": "Completar el dato"
+    },
     "assignSupplierAction": "Asignar proveedor",
     "noSupplierConfiguredTooltip": "Este cultivo todavía no tiene un proveedor con información de pedido. Añade un proveedor al cultivo para obtener una sugerencia de envase.",
     "supplierNotSelectedTooltip": "Todavía no se ha seleccionado ningún proveedor para este cultivo. Elige un proveedor en la columna «Proveedor» para que se pueda calcular el tamaño de envase adecuado.",
     "noPackagesAvailable": "Todavía sin registrar",
+    "addPackageSize": "Añadir tamaño de envase",
     "noPackagesAvailableTooltip": "No hay tamaños de envase registrados para el proveedor seleccionado. Añádelos al cultivo para obtener una sugerencia de envase.",
     "noPackageCalculationPossible": "No se puede calcular",
     "noPackageCalculationPossibleTooltip": "No se ha podido calcular ninguna sugerencia de envase. Revisa la necesidad total, el proveedor seleccionado y los tamaños de envase.",
@@ -497,7 +510,7 @@
       "crop": "Cultivo",
       "supplier": "Proveedor",
       "requiredAmount": "Necesidad total",
-      "packages": "Tamaños de envase"
+      "packages": "Envases"
     },
     "contextMenu": {
       "openCrop": "Abrir cultivo",

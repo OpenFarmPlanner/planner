@@ -433,18 +433,27 @@ def _seed_rate_input(plan: PlantingPlan, index: GeneralCropIndex, blocker: str) 
     return _crop_input(plan.crop, index, 'cultivation_types')
 
 
-def _plant_quantity_inputs(plan: PlantingPlan, index: GeneralCropIndex) -> list[dict]:
-    def plan_input(field: str) -> dict:
-        return {'plan_id': plan.pk, 'season_id': plan.season_id, 'field': field}
+def _plan_input(plan: PlantingPlan, field: str) -> dict:
+    """Target one plan's field, with the area and date that tell plans apart."""
+    area = plan.bed or plan.parcel or plan.site
+    return {
+        'plan_id': plan.pk,
+        'season_id': plan.season_id,
+        'field': field,
+        'area_name': area.name if area else None,
+        'planting_date': plan.planting_date.isoformat() if plan.planting_date else None,
+    }
 
+
+def _plant_quantity_inputs(plan: PlantingPlan, index: GeneralCropIndex) -> list[dict]:
     count = compute_plan_plant_count(plan, index)
     if plant_count_method(plan) == PLANT_COUNT_METHOD_ROWS:
         inputs = []
         if 'missing_plant_spacing' in count.blockers:
-            inputs.append(plan_input('in_row_spacing_m') if plan.in_row_spacing_m
+            inputs.append(_plan_input(plan, 'in_row_spacing_m') if plan.in_row_spacing_m
                           else _crop_input(plan.crop, index, 'distance_within_row_m'))
         if 'missing_row_length' in count.blockers or not inputs:
-            inputs.append(plan_input('row_length_m'))
+            inputs.append(_plan_input(plan, 'row_length_m'))
         return inputs
     inputs = [
         _crop_input(plan.crop, index, field)
@@ -452,24 +461,21 @@ def _plant_quantity_inputs(plan: PlantingPlan, index: GeneralCropIndex) -> list[
         if (resolve_crop_field(plan.crop, field, index) or 0) <= 0
     ]
     if 'missing_area' in count.blockers or not inputs:
-        inputs.append(plan_input('area_usage_sqm'))
+        inputs.append(_plan_input(plan, 'area_usage_sqm'))
     return inputs
 
 
 def _plan_blocker_inputs(plan: PlantingPlan, blocker: str, index: GeneralCropIndex) -> list[dict]:
-    def plan_input(field: str) -> dict:
-        return {'plan_id': plan.pk, 'season_id': plan.season_id, 'field': field}
-
     if blocker == CALCULATION_BLOCKER_MISSING_CULTIVATION_TYPE:
-        return [plan_input('cultivation_type')]
+        return [_plan_input(plan, 'cultivation_type')]
     if blocker == CALCULATION_BLOCKER_MISSING_AREA:
-        return [plan_input('area_usage_sqm')]
+        return [_plan_input(plan, 'area_usage_sqm')]
     if blocker == CALCULATION_BLOCKER_MISSING_ROW_LENGTH:
-        return [plan_input('row_length_m')]
+        return [_plan_input(plan, 'row_length_m')]
     if blocker == CALCULATION_BLOCKER_MISSING_PLANT_QUANTITY:
         return _plant_quantity_inputs(plan, index)
     if blocker == CALCULATION_BLOCKER_MISSING_ROW_SPACING:
-        return [plan_input('row_spacing_m') if plan.row_spacing_m
+        return [_plan_input(plan, 'row_spacing_m') if plan.row_spacing_m
                 else _crop_input(plan.crop, index, 'row_spacing_m')]
     if blocker in {
         CALCULATION_BLOCKER_MISSING_SEED_RATE, CALCULATION_BLOCKER_UNSUPPORTED_SEED_RATE_UNIT,
@@ -495,6 +501,10 @@ def _aggregate_requirements_by_crop(
             'crop',
             'crop__crop_species',
             'crop__selected_seed_demand_supplier',
+            # Correction links name the plan by its area and date.
+            'bed',
+            'parcel',
+            'site',
         )
         .prefetch_related('crop__crop_species__translations')
         .order_by('crop__name', 'crop__variety')

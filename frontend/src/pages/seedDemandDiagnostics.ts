@@ -104,6 +104,89 @@ export function seedDemandInputPath(input: SeedDemandInput): string {
   return `/app/crops?${params}`;
 }
 
+const INPUT_ACTION_KEYS: Record<string, string> = {
+  area_usage_sqm: 'seedDemand.inputActions.area',
+  row_spacing_m: 'seedDemand.inputActions.rowSpacing',
+  distance_within_row_m: 'seedDemand.inputActions.distanceWithinRow',
+  in_row_spacing_m: 'seedDemand.inputActions.distanceWithinRow',
+  row_length_m: 'seedDemand.inputActions.rowLength',
+  seed_rate_value: 'seedDemand.inputActions.seedRate',
+  seed_rate_direct_value: 'seedDemand.inputActions.seedRate',
+  seed_rate_pre_cultivation_value: 'seedDemand.inputActions.seedRate',
+  seed_rate_unit: 'seedDemand.inputActions.seedRateUnit',
+  seed_rate_direct_unit: 'seedDemand.inputActions.seedRateUnit',
+  seed_rate_pre_cultivation_unit: 'seedDemand.inputActions.seedRateUnit',
+  cultivation_type: 'seedDemand.inputActions.cultivationType',
+  cultivation_types: 'seedDemand.inputActions.cultivationTypes',
+  thousand_kernel_weight_g: 'seedDemand.inputActions.tkg',
+};
+
+export interface SeedDemandInputLabelContext {
+  /** Display names of the project's crops, for inputs inherited from another crop. */
+  cropLabels: ReadonlyMap<number, string>;
+  formatDate: (isoDate: string) => string;
+}
+
+export interface SeedDemandInputLink {
+  path: string;
+  label: string;
+}
+
+// Keeps the dot with the preceding part, so a wrapped label starts with a name or date.
+const LABEL_SEPARATOR = '\u00a0· ';
+
+const planNumber = (input: { plan_id: number }, t: SeedDemandTranslator): string => (
+  t('fields:graphical.cropLayout.planNumber', { id: input.plan_id })
+);
+
+/** Names the record an input belongs to, or nothing for the row's own crop. */
+const getInputTargetLabel = (
+  row: SeedDemand,
+  input: SeedDemandInput,
+  t: SeedDemandTranslator,
+  { cropLabels, formatDate }: SeedDemandInputLabelContext,
+): string | null => {
+  if ('plan_id' in input) {
+    const context = [input.area_name, input.planting_date ? formatDate(input.planting_date) : null]
+      .filter(Boolean)
+      .join(LABEL_SEPARATOR);
+    return context || planNumber(input, t);
+  }
+  if (input.offer_id) {
+    return row.supplier_options?.find(option => option.offer_id === input.offer_id)?.supplier_name ?? null;
+  }
+  if (input.crop_id === row.crop_id) {
+    return null;
+  }
+  return cropLabels.get(input.crop_id) || t('seedDemand.inputCrop', { id: input.crop_id });
+};
+
+/**
+ * Correction links of one reason: the field action, plus the plan or source
+ * crop when it is not the row's own crop. Plans that the area and date cannot
+ * tell apart keep their plan number.
+ */
+export const getSeedDemandInputLinks = (
+  row: SeedDemand,
+  inputs: SeedDemandInput[],
+  t: SeedDemandTranslator,
+  context: SeedDemandInputLabelContext,
+): SeedDemandInputLink[] => {
+  const labels = inputs.map(input => [
+    t(INPUT_ACTION_KEYS[input.field] ?? 'seedDemand.inputActions.other'),
+    getInputTargetLabel(row, input, t, context),
+  ].filter(Boolean).join(LABEL_SEPARATOR));
+  return inputs.map((input, index) => {
+    const isAmbiguous = labels.indexOf(labels[index]) !== labels.lastIndexOf(labels[index]);
+    return {
+      path: seedDemandInputPath(input),
+      label: isAmbiguous && 'plan_id' in input
+        ? `${labels[index]}${LABEL_SEPARATOR}${planNumber(input, t)}`
+        : labels[index],
+    };
+  });
+};
+
 export const getEffectivePackageBlocker = (row: SeedDemand): string | null => {
   if ((row.package_suggestion?.selection ?? []).length > 0) {
     return null;
@@ -171,5 +254,22 @@ export const getPackageCellState = (row: SeedDemand): PackageCellState => {
   }
 };
 
-export const hasPackageCellTooltip = (row: SeedDemand): boolean =>
-  getEffectivePackageBlocker(row) !== null;
+/** The offer whose package sizes the row uses: the only one, or the selected one. */
+export const getPackageOfferId = (row: SeedDemand): number | undefined => {
+  const options = row.supplier_options ?? [];
+  const selected = options.length === 1
+    ? options[0]
+    : options.find(option => option.supplier_id === row.selected_supplier_id);
+  return selected?.offer_id;
+};
+
+/** A selected offer without package sizes always asks for them, whatever else blocks. */
+export const getDisplayedPackageCellState = (row: SeedDemand): PackageCellState => (
+  getPackageOfferId(row) && row.seed_packages?.length === 0 ? 'notConfigured' : getPackageCellState(row)
+);
+
+/** Whether the packages show more than a dash whose reason is visible elsewhere. */
+export const hasPackageInformation = (row: SeedDemand): boolean => {
+  const state = getDisplayedPackageCellState(row);
+  return state !== 'chooseSupplier' && state !== 'unavailableRequirement';
+};

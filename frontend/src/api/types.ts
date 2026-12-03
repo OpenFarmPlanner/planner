@@ -1143,7 +1143,15 @@ export interface YoungPlantDemand {
 }
 
 export type SeedDemandInput =
-  | { field: string; plan_id: number; season_id: number | null }
+  | {
+    field: string;
+    plan_id: number;
+    season_id: number | null;
+    /** Bed, parcel or location of the plan; absent in older responses. */
+    area_name?: string | null;
+    /** ISO date (YYYY-MM-DD); absent in older responses. */
+    planting_date?: string | null;
+  }
   | { field: string; crop_id: number; offer_id?: number };
 
 export interface SeedDemand {

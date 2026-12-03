@@ -764,6 +764,21 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
         PlantingPlan.objects.filter(project=self.project).update(row_count=2, row_length_m=5)
         self.assert_list_query_count('/openfarmplanner/api/seed-demand/', 7)
 
+    def test_seed_demand_names_blocking_plans_without_a_query_per_plan(self) -> None:
+        """Correction links name each plan by its bed and date from the plan query."""
+        Crop.objects.filter(pk__in=[crop.pk for crop in self.crops]).update(
+            seed_rate_value=2, seed_rate_unit='g_per_m2',
+        )
+        PlantingPlan.objects.filter(project=self.project).update(area_usage_sqm=None)
+        with self.assertNumQueries(7):
+            response = self.client.get('/openfarmplanner/api/seed-demand/')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data['results']), ROW_COUNT)
+        for row in response.data['results']:
+            [target] = row['blocker_inputs']['missing_area']
+            self.assertTrue(target['area_name'])
+            self.assertEqual(target['planting_date'], '2026-04-01')
+
     def test_seed_packages_list_query_count(self):
         self.assert_list_query_count('/openfarmplanner/api/seed-packages/', 5)
 

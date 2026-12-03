@@ -455,10 +455,23 @@
     "noSupplierAvailable": "No supplier data recorded",
     "noSupplierInProject": "No supplier created yet",
     "inputCrop": "Crop #{{id}}",
+    "inputActions": {
+      "area": "Add bed area",
+      "rowSpacing": "Add row spacing",
+      "distanceWithinRow": "Add in-row spacing",
+      "rowLength": "Add row length",
+      "seedRate": "Add seed rate",
+      "seedRateUnit": "Check seed rate unit",
+      "cultivationType": "Choose cultivation type",
+      "cultivationTypes": "Check cultivation types",
+      "tkg": "Add TKW",
+      "other": "Add missing detail"
+    },
     "assignSupplierAction": "Assign supplier",
     "noSupplierConfiguredTooltip": "This crop does not have a supplier with ordering information yet. Add a supplier to the crop to get a package suggestion.",
     "supplierNotSelectedTooltip": "No supplier has been selected for this crop yet. Choose a supplier in the “Supplier” column so the matching package size can be calculated.",
     "noPackagesAvailable": "Not recorded yet",
+    "addPackageSize": "Add package size",
     "noPackagesAvailableTooltip": "No package sizes are recorded for the selected supplier. Add them to the crop to get a package suggestion.",
     "noPackageCalculationPossible": "Cannot be calculated",
     "noPackageCalculationPossibleTooltip": "No package suggestion could be calculated. Check the total demand, the selected supplier and the package sizes.",
@@ -487,7 +500,7 @@
       "crop": "Crop",
       "supplier": "Supplier",
       "requiredAmount": "Total demand",
-      "packages": "Package sizes"
+      "packages": "Packages"
     },
     "contextMenu": {
       "openCrop": "Open crop",
