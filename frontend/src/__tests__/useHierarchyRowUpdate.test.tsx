@@ -336,7 +336,7 @@ describe('processRowUpdate — bed rows', () => {
 
     await act(async () => {
       await expect(result.current.processRowUpdate(bedRow({ area_sqm: '50' })))
-        .rejects.toThrow(/überschreitet die Fläche der Parzelle \(100.00 m²\)/);
+        .rejects.toThrow(/überschreitet die Fläche der Parzelle \(100,00 m²\)/);
     });
   });
 

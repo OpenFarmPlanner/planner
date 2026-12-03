@@ -15,6 +15,7 @@ import {
   parseAreaValue,
   parseDimensionValue,
 } from "../utils/hierarchyAreaParsing";
+import { formatBedAreaOverflowValues } from "../utils/dimensionCellState";
 import type { TFunction } from "i18next";
 
 // Tags a rejected processRowUpdate error with the row it failed for, so
@@ -356,10 +357,7 @@ export function useHierarchyRowUpdate({
           const fieldArea = parseAreaValue(field.area_sqm) ?? NaN;
           const sum = getBedAreaSum(field.id!, newRow.bedId, computedBedArea);
           if (sum > fieldArea) {
-            const msg = t("validation.bedAreaExceedsField", {
-              sum: sum.toFixed(2),
-              max: fieldArea.toFixed(2),
-            });
+            const msg = t("validation.bedAreaExceedsField", formatBedAreaOverflowValues(sum, fieldArea));
             setError(msg);
             throw new Error(msg);
           }
@@ -479,10 +477,7 @@ export function useHierarchyRowUpdate({
 
         const sum = getBedAreaSum(newRow.fieldId!);
         if (fieldArea !== undefined && sum > fieldArea) {
-          const msg = t("validation.bedAreaExceedsField", {
-            sum: sum.toFixed(2),
-            max: fieldArea.toFixed(2),
-          });
+          const msg = t("validation.bedAreaExceedsField", formatBedAreaOverflowValues(sum, fieldArea));
           setError(msg);
           throw new Error(msg);
         }
