@@ -19,8 +19,10 @@ duplicates and malformed rows also fail before labels change.
 The live #1058 execution mode and standing authorization determine the active
 worker route and commissioned scope. Queue entries and labels alone do not start
 a session. For coordinated subscription execution, the already commissioned
-session is the single coordinator and may assign at most **two active
-implementation work items** in total. The coordinator counts as one implementer
+session is the single coordinator and may assign at most **four active
+implementation work items** in total across all workers and sessions. The
+coordinator chooses how many independent items to run within this ceiling; it
+does not have to fill every slot. The coordinator counts as one implementer
 if it also writes a task's changes. Without this explicit live authorization,
 continue sequentially. Do not start a competing coordinator or interrupt work
 already in progress.
@@ -38,7 +40,7 @@ P1-first ordering must be reflected in the rows.
 Skip closed implementation issues and those labeled `blocked` or
 `needs-decision`, subject to linked-PR discovery and explicit PR gates. An
 ordinary active implementation PR blocks duplicate, dependent or conflicting
-work, but another independent item may use the other slot. An explicit
+work, but other independent items may use available slots. An explicit
 `- [ ] PR #N` row remains a global selection boundary: do not assign work beyond
 it until it is merged. A new gate does not interrupt an existing assignment.
 A PR closed without merging requires coordinator resolution, never an automatic
@@ -48,8 +50,8 @@ Each assigned worker may implement, test, push and open or repair its assigned
 PR, using `Fixes #<issue>`. The coordinator alone merges, after all applicable
 repository checks and independent code/security reviews pass on the current
 head/base. Finish each assigned item, including review and merge, before that
-worker takes another; this is a per-assignment rule, not a global ban on the
-second slot. No routine per-PR confirmation is needed.
+worker takes another. Other independently assigned work may use available
+slots. No routine per-PR confirmation is needed.
 
 Do not deploy production, change signing/verification/branch-protection policy,
 weaken gates, self-approve or fabricate review evidence. Subscription execution
@@ -70,7 +72,7 @@ coding. The coordinator maintains `queue:active` for these assignments; the
 label remains a compatibility hint and is not an atomic lock.
 Workers never self-select from `queue:next` or edit #1058 independently.
 
-The two-slot limit includes implementation, repair, CI/review waits, paused work,
+The four-slot limit includes implementation, repair, CI/review waits, paused work,
 authorized maintenance and cross-repository tasks. Read-only independent review
 services are separate from implementation capacity; this creates no new review
 authority. A cross-repository assignment retains its slot until its full scope
@@ -107,12 +109,13 @@ remaining candidate when required and renew affected checks and independent
 reviews for its current head/base. No stale evidence, bypass or author
 self-approval. Shared migrations and contracts must be reconciled before merge.
 
-Adopt this mode only after its procedure is merged to trusted main and the
-existing commissioned session refreshes it at a task boundary. Retain the
-current task and branch; record the coordinator and existing assignment before
-opening the second slot. Editing documentation or the issue neither starts a
-new session nor remotely reconfigures an already-running one. If delegation is
-unavailable, that same coordinator continues sequentially under the same queue.
+Adopt this mode or a higher capacity only after the applicable procedure is
+merged to trusted main and the existing commissioned session refreshes it at a
+task boundary. Retain current tasks and branches; record the coordinator and
+existing assignments before opening additional slots. Editing documentation or
+the issue neither starts a new session nor remotely reconfigures an
+already-running one. If delegation is unavailable, that same coordinator
+continues sequentially under the same queue.
 
 ## Issue capture and queue edits
 
@@ -387,7 +390,7 @@ a separate per-item owner instruction or insertion into the ordered list. It
 alone checks at assignment boundaries, including when the ordered list is
 exhausted, and deduplicates runs, issues and PRs. Follow the live category priority
 before new assignments, never preempt active work, and count maintenance within
-the same two implementation slots. A delegated worker repairs only its assigned
+the same four implementation slots. A delegated worker repairs only its assigned
 maintenance item; it does not start another maintenance loop. The coordinator
 retains serialized integration and the exact-candidate full-release-E2E gates
 below. Stop if the live authorization no longer covers the work.
@@ -414,7 +417,7 @@ below. Stop if the live authorization no longer covers the work.
 
 This is the optional API-backed mode. The controller remains disabled for the
 current subscription workflow. It remains a sequential controller and does not
-implement the coordinated subscription assignment record or two-slot policy.
+implement the coordinated subscription assignment record or four-slot policy.
 Start it only if the owner expressly selects
 and authorizes that mode in the live queue and its documented limitations are
 resolved; subscription execution does not enable it.
