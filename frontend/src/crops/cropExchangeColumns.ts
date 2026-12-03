@@ -1,10 +1,11 @@
-import type { Crop } from '../api/types';
+import type { Crop, PlantHealthSelection } from '../api/types';
 import {
   sheetFromRecords, tabularSheetNames, type TabularCell, type TabularColumn, type TabularLayout, type TabularSheet,
 } from '../export/tabularSheet';
 import { formatIsoDate } from '../utils/isoDate';
 import { CROP_EXPORT_SCHEMA_VERSION } from './exportUtils';
 import { PORTABLE_OFFER_VALUE_KEYS, toPortableOffers, type PortableOffer } from './supplierOffers';
+import { exportedPlantHealth } from './plantHealthExchange';
 
 /**
  * The tables of the portable crop export (#2000): one row per culture, per
@@ -17,8 +18,10 @@ type T = (key: string, options?: Record<string, unknown>) => string;
 export const CROP_EXCHANGE_FORMAT = 'openfarmplanner.crops';
 export const CROP_REF_KEY = 'crop_ref';
 export const OFFER_REF_KEY = 'offer_ref';
+export const PLANT_HEALTH_NAME_KEY = 'plant_health_name';
+export const CATALOGUE_IDENTITY_KEY = 'catalogue_identity';
 
-export type ExchangeTableKey = 'cultures' | 'supplier_offers' | 'package_sizes' | 'info';
+export type ExchangeTableKey = 'cultures' | 'supplier_offers' | 'package_sizes' | 'plant_health' | 'info';
 
 export interface ExchangeColumn {
   key: string;
@@ -73,6 +76,18 @@ export const PACKAGE_COLUMNS: ExchangeColumn[] = [
   { key: 'size_unit', headerKey: 'form.packageUnitLabel', type: 'enum', options: PACKAGE_UNIT_OPTIONS },
   { key: 'price', headerKey: 'form.offerPackagePrice', type: 'number' },
   { key: 'package_currency', headerKey: 'form.offerCurrency', type: 'string', context: true },
+];
+
+/**
+ * One row per effective pest and disease entry of a culture (#2065). The
+ * culture's names cell decides which entries it has; these rows keep the
+ * catalogue identity of each name.
+ */
+export const PLANT_HEALTH_COLUMNS: ExchangeColumn[] = [
+  { key: CROP_REF_KEY, headerKey: 'export.columns.cropKey', type: 'id' },
+  ...CONTEXT_COLUMNS,
+  { key: PLANT_HEALTH_NAME_KEY, headerKey: 'export.columns.plantHealthName', type: 'string' },
+  { key: CATALOGUE_IDENTITY_KEY, headerKey: 'export.columns.catalogueIdentity', type: 'id' },
 ];
 
 export const INFO_COLUMNS: ExchangeColumn[] = [
@@ -151,15 +166,34 @@ export function* packageRows(records: OfferRecord[], t: T): Generator<Partial<Re
   }
 }
 
-export interface ExchangeSheetNames { cultures: string; offers: string; packages: string; info: string; guide: string }
+export interface PlantHealthRecord { cropRef: string; crop: Crop; entry: PlantHealthSelection }
+
+/** The effective entries of every culture, inherited ones included, in culture order. */
+export const plantHealthRecords = (crops: readonly Crop[], refs: readonly string[]): PlantHealthRecord[] => (
+  crops.flatMap((crop, index) => (exportedPlantHealth(crop)?.entries ?? [])
+    .map(entry => ({ cropRef: refs[index], crop, entry })))
+);
+
+export function* plantHealthRows(records: readonly PlantHealthRecord[]): Generator<Partial<Record<string, TabularCell>>> {
+  for (const { cropRef, crop, entry } of records) {
+    yield {
+      crop_ref: cropRef, crop_name: crop.name, variety: crop.variety || null,
+      [PLANT_HEALTH_NAME_KEY]: entry.name, [CATALOGUE_IDENTITY_KEY]: entry.catalogue_identity ?? null,
+    };
+  }
+}
+
+export interface ExchangeSheetNames {
+  cultures: string; offers: string; packages: string; info: string; guide: string; plantHealth: string;
+}
 
 /** Final worksheet names (CSV file names), unique and within the workbook limits. */
 export const exchangeSheetNames = (t: T): ExchangeSheetNames => {
-  const [cultures, offers, packages, info, guide] = tabularSheetNames([
+  const [cultures, offers, packages, info, guide, plantHealth] = tabularSheetNames([
     t('title'), t('export.tables.supplierOffers'), t('export.tables.packageSizes'), t('export.tables.info'),
-    t('export.tables.guide'),
+    t('export.tables.guide'), t('export.tables.plantHealth'),
   ]);
-  return { cultures, offers, packages, info, guide };
+  return { cultures, offers, packages, info, guide, plantHealth };
 };
 
 export const exchangeInfoSheet = (names: ExchangeSheetNames, t: T, exportedAt: Date, layout?: TabularLayout): TabularSheet => {
@@ -170,11 +204,12 @@ export const exchangeInfoSheet = (names: ExchangeSheetNames, t: T, exportedAt: D
     { key: 'table.cultures', value: names.cultures },
     { key: 'table.supplier_offers', value: names.offers },
     { key: 'table.package_sizes', value: names.packages },
+    { key: 'table.plant_health', value: names.plantHealth },
   ];
   return sheetFromRecords(names.info, tabularColumns(INFO_COLUMNS, t), infoRows, layout);
 };
 
-/** The four tables of CSV, cultures first so readers of the first worksheet still find the crops. */
+/** The tables of CSV, cultures first so readers of the first worksheet still find the crops. */
 export function exchangeSheets(
   crops: readonly Crop[],
   refs: readonly string[],
@@ -188,6 +223,7 @@ export function exchangeSheets(
     { name: names.cultures, rows: cultureRows },
     sheetFromRecords(names.offers, tabularColumns(OFFER_COLUMNS, t), offerRows(records, t)),
     sheetFromRecords(names.packages, tabularColumns(PACKAGE_COLUMNS, t), packageRows(records, t)),
+    sheetFromRecords(names.plantHealth, tabularColumns(PLANT_HEALTH_COLUMNS, t), plantHealthRows(plantHealthRecords(crops, refs))),
     exchangeInfoSheet(names, t, exportedAt),
   ];
 }

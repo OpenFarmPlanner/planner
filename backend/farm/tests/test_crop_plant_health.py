@@ -259,6 +259,44 @@ class PrivatePlantHealthTests(ProjectApiTestCase):
         self.assertEqual(crop.plant_health, selections(), response.data)
         self.assertEqual(crop.pests_diseases, prose)
 
+    def test_readable_spreadsheet_values_keep_identities_inheritance_and_empty_overrides(self):
+        """The crops page resolves the #2065 names, source and reference cells to these values."""
+        identity = str(self.entry.identity_key)
+        own = {"entries": [
+            {"name": self.entry.name, "catalogue_identity": identity}, {"name": "Local; name"},
+        ]}
+        rows = [
+            {"name": "Readable fixture", "plant_health": own, "pests_diseases": "Prose stays."},
+            {"name": "Readable fixture", "variety": "Inheriting", "plant_health": None},
+            {"name": "Readable fixture", "variety": "Empty", "plant_health": {"entries": []}},
+        ]
+
+        def post(step, items):
+            return self.client.post(
+                f"{CROPS_URL}import/{step}/", {"items": items, "confirm_updates": True}, format="json",
+            )
+
+        self.assertEqual(post("apply", rows).status_code, 200)
+        crops = {
+            crop.variety or "": crop
+            for crop in Crop.objects.filter(project=self.project, name="Readable fixture")
+        }
+        self.assertEqual(crops[""].plant_health, own)
+        self.assertEqual(crops[""].pests_diseases, "Prose stays.")
+        self.assertIsNone(crops["Inheriting"].plant_health)
+        self.assertEqual(crops["Empty"].plant_health, selections())
+
+        preview = post("preview", rows)
+        self.assertEqual(preview.status_code, 200, preview.data)
+        self.assertEqual(
+            [[change["field"] for change in result["diff"]] for result in preview.data["results"]],
+            [[], [], []],
+        )
+        changed = post("preview", [{**rows[1], "plant_health": selections("Local; name")}])
+        self.assertEqual(changed.data["results"][0]["diff"], [
+            {"field": "plant_health", "current": None, "new": selections("Local; name")},
+        ])
+
     def test_agent_preview_validates_references_without_writing(self):
         preview = analyze_import_payload(
             [

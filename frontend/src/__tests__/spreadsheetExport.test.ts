@@ -21,7 +21,7 @@ const crop = (overrides: Partial<Crop> = {}): Crop => ({
 } as Crop);
 
 const columnIndex = (key: string): number =>
-  getLocalizedCropColumns(t).findIndex((column) => column.key === key);
+  getLocalizedCropColumns(t).filter((column) => !column.importOnly).findIndex((column) => column.key === key);
 
 /** Captures the CSV archive the download path builds and returns its culture table. */
 async function exportedCsv(crops: Crop[]): Promise<string> {
@@ -38,7 +38,8 @@ async function exportedCsv(crops: Crop[]): Promise<string> {
   expect(blobs).toHaveLength(1);
   const files = unzipSync(new Uint8Array(await blobs[0].arrayBuffer()));
   expect(Object.keys(files)).toEqual([
-    'title.csv', 'export.tables.supplierOffers.csv', 'export.tables.packageSizes.csv', 'export.tables.info.csv',
+    'title.csv', 'export.tables.supplierOffers.csv', 'export.tables.packageSizes.csv', 'export.tables.plantHealth.csv',
+    'export.tables.info.csv',
   ]);
   return strFromU8(files['title.csv']);
 }
@@ -108,6 +109,7 @@ describe('exportCropsToSpreadsheet', () => {
     const types = new Set(getLocalizedCropColumns(t).map((column) => column.type));
     expect(types).toEqual(new Set([
       'string', 'number', 'list', 'jsonList', 'companions', 'timingWindows', 'range', 'boolean', 'plantHealth',
+      'plantHealthNames', 'plantHealthState',
     ]));
     const rows = buildSheetData([crop({
       germination_temperature_optimal_min_c: 18,

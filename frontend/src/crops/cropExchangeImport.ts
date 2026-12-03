@@ -1,8 +1,9 @@
 import { isFormulaCell, type SpreadsheetCell, type SpreadsheetTable } from './spreadsheetFile';
 import {
-  CROP_EXCHANGE_FORMAT, CROP_REF_KEY, INFO_COLUMNS, OFFER_COLUMNS, OFFER_REF_KEY, PACKAGE_COLUMNS,
-  headerStableKey, referenceKey, type ExchangeColumn,
+  CROP_EXCHANGE_FORMAT, CROP_REF_KEY, INFO_COLUMNS, OFFER_COLUMNS, OFFER_REF_KEY, PACKAGE_COLUMNS, PLANT_HEALTH_COLUMNS,
+  PLANT_HEALTH_NAME_KEY, headerStableKey, referenceKey, type ExchangeColumn,
 } from './cropExchangeColumns';
+import { PLANT_HEALTH_STATE_LABELS } from './spreadsheetColumns';
 import { WORKBOOK_COLUMN_KEYS } from './cropWorkbook';
 import { CROP_EXPORT_SCHEMA_VERSION } from './exportUtils';
 import { normalizeEnumValueForLookup, normalizeHeaderForLookup } from './spreadsheetColumns';
@@ -18,7 +19,8 @@ type T = (key: string, options?: Record<string, unknown>) => string;
 
 export type ExchangeIssueCode =
   | 'missing_key' | 'duplicate_key' | 'unknown_key' | 'invalid_value' | 'duplicate_supplier'
-  | 'missing_column' | 'missing_table' | 'unsupported_version' | 'formula_cell';
+  | 'missing_column' | 'missing_table' | 'unsupported_version' | 'formula_cell'
+  | 'plant_health_edited' | 'plant_health_ambiguous' | 'plant_health_unlisted';
 
 export interface ExchangeIssue {
   code: ExchangeIssueCode;
@@ -28,9 +30,11 @@ export interface ExchangeIssue {
   /** The header key of the offending column. */
   field?: string;
   value?: string;
+  /** Another table the message names. */
+  sheet?: string;
 }
 
-interface KeyedTable {
+export interface KeyedTable {
   name: string;
   /** Stable column key per column index. */
   keys: (string | null)[];
@@ -42,6 +46,7 @@ export interface ExchangeTables {
   cultures: SpreadsheetTable;
   offers?: KeyedTable;
   packages?: KeyedTable;
+  plantHealth?: KeyedTable;
   issues: ExchangeIssue[];
 }
 
@@ -53,7 +58,7 @@ const labelLookup = (columns: ExchangeColumn[], translators: T[]): Map<string, s
   return lookup;
 };
 
-const keyedTable = (table: SpreadsheetTable, columns: ExchangeColumn[], translators: T[]): KeyedTable => {
+export const keyedTable = (table: SpreadsheetTable, columns: ExchangeColumn[], translators: T[]): KeyedTable => {
   const [header = [], ...rows] = table.rows;
   const labels = labelLookup(columns, translators);
   return {
@@ -72,7 +77,7 @@ const keyedTable = (table: SpreadsheetTable, columns: ExchangeColumn[], translat
  * which the application calculated and may be stale; only literal values
  * count. Readable lookup and link columns are not read and may hold formulas.
  */
-const formulaIssues = (table: KeyedTable, columns: ExchangeColumn[]): ExchangeIssue[] => {
+export const formulaIssues = (table: KeyedTable, columns: ExchangeColumn[]): ExchangeIssue[] => {
   const read = new Set(columns.filter(column => !column.context).map(column => column.key));
   return table.rows.flatMap(({ rowNumber, formulaColumns }) => formulaColumns
     .filter(col => read.has(table.keys[col] ?? ''))
@@ -91,15 +96,17 @@ export function classifyExchangeTables(tables: SpreadsheetTable[], translators: 
   let offers: SpreadsheetTable | undefined;
   let packages: SpreadsheetTable | undefined;
   let info: SpreadsheetTable | undefined;
+  let plantHealth: SpreadsheetTable | undefined;
   const others: SpreadsheetTable[] = [];
   for (const table of tables) {
     const keys = headerKeys(table);
     if (keys.has(OFFER_REF_KEY) && keys.has(CROP_REF_KEY)) offers ??= table;
+    else if (keys.has(PLANT_HEALTH_NAME_KEY) && keys.has(CROP_REF_KEY)) plantHealth ??= table;
     else if (keys.has(OFFER_REF_KEY) && keys.has('size_value')) packages ??= table;
     else if (keys.has('key') && keys.has('value')) info ??= table;
     else if (!keys.has(WORKBOOK_COLUMN_KEYS.guide)) others.push(table);
   }
-  if (!offers && !packages && !info) return null;
+  if (!offers && !packages && !info && !plantHealth) return null;
   const issues: ExchangeIssue[] = [];
   const cultures = others.find(table => table.rows.length > 0) ?? { name: '', rows: [] };
   if (info) {
@@ -117,6 +124,7 @@ export function classifyExchangeTables(tables: SpreadsheetTable[], translators: 
     cultures,
     offers: offers && keyedTable(offers, OFFER_COLUMNS, translators),
     packages: packages && keyedTable(packages, PACKAGE_COLUMNS, translators),
+    plantHealth: plantHealth && keyedTable(plantHealth, PLANT_HEALTH_COLUMNS, translators),
     issues,
   };
 }
@@ -127,12 +135,12 @@ interface CellReader {
   enumMaps: Map<string, Map<string, string>>;
 }
 
-const cellOf = (table: KeyedTable, cells: SpreadsheetCell[], key: string): SpreadsheetCell => {
+export const cellOf = (table: KeyedTable, cells: SpreadsheetCell[], key: string): SpreadsheetCell => {
   const index = table.keys.indexOf(key);
   return index === -1 ? null : cells[index] ?? null;
 };
 
-const textOf = (value: SpreadsheetCell): string => (
+export const textOf = (value: SpreadsheetCell): string => (
   value === null || value === undefined ? '' : String(value).trim()
 );
 
@@ -279,20 +287,30 @@ export function attachExchangeOffers(
 }
 
 const FIELD_LABEL_KEYS = new Map(
-  [...OFFER_COLUMNS, ...PACKAGE_COLUMNS, { key: CROP_REF_KEY, headerKey: 'export.columns.cropKey' }]
-    .map(column => [column.key, column.headerKey]),
+  [
+    ...OFFER_COLUMNS, ...PACKAGE_COLUMNS, ...PLANT_HEALTH_COLUMNS, { key: CROP_REF_KEY, headerKey: 'export.columns.cropKey' },
+    { key: 'plant_health_names', headerKey: 'plantHealth.spreadsheet.names' },
+    { key: 'plant_health_state', headerKey: 'plantHealth.spreadsheet.state' },
+  ].map(column => [column.key, column.headerKey]),
 );
 
 export const formatExchangeIssue = (issue: ExchangeIssue, t: T): string => {
   const table = issue.table === 'supplier_offers' ? t('export.tables.supplierOffers') : issue.table;
   const field = issue.field ? t(FIELD_LABEL_KEYS.get(issue.field) ?? issue.field) : '';
-  const values = { table, row: issue.row, key: issue.key, field, value: issue.value };
+  // The edited-entries message names the source, which the issue holds as a state code.
+  const value = issue.code === 'plant_health_edited' && issue.value && issue.value in PLANT_HEALTH_STATE_LABELS
+    ? t(PLANT_HEALTH_STATE_LABELS[issue.value as keyof typeof PLANT_HEALTH_STATE_LABELS]) : issue.value;
+  const values = {
+    table, row: issue.row, key: issue.key, field, value, sheet: issue.sheet,
+    own: t(PLANT_HEALTH_STATE_LABELS.own),
+  };
   const keys: Record<ExchangeIssueCode, string> = {
     missing_key: 'import.exchange.missingKey', duplicate_key: 'import.exchange.duplicateKey',
     unknown_key: 'import.exchange.unknownKey', invalid_value: 'import.exchange.invalidValue',
     duplicate_supplier: 'import.exchange.duplicateSupplier', missing_column: 'import.exchange.missingColumn',
     missing_table: 'import.exchange.missingTable', unsupported_version: 'import.errors.unsupportedVersion',
-    formula_cell: 'import.exchange.formulaCell',
+    formula_cell: 'import.exchange.formulaCell', plant_health_edited: 'import.exchange.plantHealthEdited',
+    plant_health_ambiguous: 'import.exchange.plantHealthAmbiguous', plant_health_unlisted: 'import.exchange.plantHealthUnlisted',
   };
   return t(keys[issue.code], values);
 };

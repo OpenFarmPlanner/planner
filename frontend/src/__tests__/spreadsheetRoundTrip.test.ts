@@ -3,7 +3,7 @@ import { SUPPORTED_LANGUAGES } from '../i18n/languages';
 import type { Crop, CropTimingWindow } from '../api/types';
 import { emptyTimingWindow, formatTimingWindows } from '../crops/timingWindows';
 import { buildCropImportTemplateRows } from '../crops/importTemplate';
-import { CROP_COLUMNS } from '../crops/spreadsheetColumns';
+import { EXPORTED_CROP_COLUMNS } from '../crops/spreadsheetColumns';
 import { buildSpreadsheetFile, parseSpreadsheetRows } from '../crops/spreadsheetFile';
 import { parseSpreadsheetFile } from '../crops/spreadsheetImport';
 import { strToU8, zipSync } from 'fflate';
@@ -13,6 +13,7 @@ import type { PortableOffer } from '../crops/supplierOffers';
 import { writeCsvArchive, writeTabularFile } from '../export/tabularFile';
 import type { TabularSheet, TabularSheetCell } from '../export/tabularSheet';
 import { isTabularFormula, text as formulaText } from '../export/workbookFormula';
+import { formatPlantHealthNames, parsePlantHealthNames } from '../crops/plantHealthExchange';
 
 // Uses the real translations (unlike spreadsheetImport.test.ts, which mocks
 // i18next) because the bug class is "the export writes a localized label the
@@ -115,7 +116,7 @@ describe('crop spreadsheet export → import round trip', () => {
       // The retired legacy supplier is not exported as the selection (#1999).
       { name: 'Legacy', supplier: { id: 2, name: preferred } },
     ], exportT);
-    const supplierColumn = CROP_COLUMNS.findIndex(column => column.key === 'supplier_names');
+    const supplierColumn = EXPORTED_CROP_COLUMNS.findIndex(column => column.key === 'supplier_names');
     expect(sheet[0][supplierColumn]).toBe(exportT('export.columns.supplierNames'));
     expect(sheet[1][supplierColumn]).toBe(JSON.stringify([preferred, other]));
     const file = buildSpreadsheetFile(sheet, format);
@@ -189,7 +190,7 @@ describe('crop spreadsheet export → import round trip', () => {
         { name: 'Fenchel', reason: 'other' as const, note: '' },
       ],
     };
-    const column = (key: string) => CROP_COLUMNS.findIndex((col) => col.key === key);
+    const column = (key: string) => EXPORTED_CROP_COLUMNS.findIndex((col) => col.key === key);
 
     it('separates the values of every multi-value cell with "; "', () => {
       const [, row] = buildSheetData([multiValueCrop], i18n.getFixedT('de', 'crops'), new Map([[1, companions]]), 'de');
@@ -290,7 +291,7 @@ describe('crop spreadsheet export → import round trip', () => {
   });
 
   // A crop with a value in every exported column. A column added to
-  // CROP_COLUMNS without a value here fails the coverage check below, so a new
+  // EXPORTED_CROP_COLUMNS without a value here fails the coverage check below, so a new
   // column cannot silently skip the round trip.
   const FULL_CROP = {
     id: 1,
@@ -391,7 +392,9 @@ describe('crop spreadsheet export → import round trip', () => {
   const EXPECTED_IMPORT: Record<string, unknown> = {
     ...(FULL_CROP as unknown as Record<string, unknown>),
     light_requirement: ['partial_shade'],
-    plant_health: JSON.stringify(FULL_CROP.plant_health?.entries),
+    // The readable cells become one import value (#2065).
+    plant_health_names: FULL_CROP.plant_health,
+    plant_health_state: FULL_CROP.plant_health,
     ...windowCells(i18n.getFixedT('de', 'crops')),
     supplier_name: 'Bingenheimer Saatgut',
     supplier_names: '["Bingenheimer Saatgut","Graines, semences"]',
@@ -406,9 +409,11 @@ describe('crop spreadsheet export → import round trip', () => {
   };
 
   it('has a test value for every exported column', () => {
-    const missing = CROP_COLUMNS.map((column) => column.key).filter((key) => EXPECTED_IMPORT[key] === undefined);
+    const missing = EXPORTED_CROP_COLUMNS.map((column) => column.key).filter((key) => EXPECTED_IMPORT[key] === undefined);
     expect(missing).toEqual([]);
   });
+  // The entry key each column imports to.
+  const importKey = (key: string) => (key.startsWith('plant_health_') ? 'plant_health' : key);
 
   it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))('reads back every column unchanged (%s)', async (language) => {
     await i18n.changeLanguage(language);
@@ -419,9 +424,9 @@ describe('crop spreadsheet export → import round trip', () => {
 
     expect(result.warnings).toEqual([]);
     const [entry] = result.entries;
-    const roundTripped = Object.fromEntries(CROP_COLUMNS.map(({ key }) => [key, entry?.[key]]));
+    const roundTripped = Object.fromEntries(EXPORTED_CROP_COLUMNS.map(({ key }) => [key, entry?.[importKey(key)]]));
     const expectedImport = { ...EXPECTED_IMPORT, ...windowCells(i18n.getFixedT(language, 'crops')) };
-    const expected = Object.fromEntries(CROP_COLUMNS.map(({ key }) => [key, expectedImport[key]]));
+    const expected = Object.fromEntries(EXPORTED_CROP_COLUMNS.map(({ key }) => [key, expectedImport[key]]));
     expect(roundTripped).toEqual(expected);
   });
 
@@ -434,8 +439,8 @@ describe('crop spreadsheet export → import round trip', () => {
 
   it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))('fills every template column with a valid example and keeps ODS/XLSX identical (%s)', (language) => {
     const rows = buildCropImportTemplateRows(i18n.getFixedT(language, 'crops'), TEMPLATE_SPECIES);
-    expect(rows[0]).toHaveLength(CROP_COLUMNS.length);
-    for (const [index, column] of CROP_COLUMNS.entries()) {
+    expect(rows[0]).toHaveLength(EXPORTED_CROP_COLUMNS.length);
+    for (const [index, column] of EXPORTED_CROP_COLUMNS.entries()) {
       expect(rows.slice(1).some(row => row[index] !== null && row[index] !== undefined && row[index] !== ''), column.key).toBe(true);
     }
     const read = (format: 'ods' | 'xlsx') => {
@@ -476,21 +481,22 @@ describe('crop spreadsheet export → import round trip', () => {
       annual_harvest_window: '04-15/06-24', first_harvest_delay_years: 1,
     });
     for (const entry of result.entries) expect(entry.notes).toContain(i18n.t('crops:import.template.sampleNote'));
+    expect(result.entries[0].plant_health).toEqual({ entries: [{ name: i18n.t('crops:plantHealth.templateEntry') }] });
+    expect(result.entries.slice(1).map(entry => entry.plant_health)).toEqual([undefined, undefined, undefined]);
   });
 });
 
 describe('germination spreadsheet round trip', () => {
   it.each(SUPPORTED_LANGUAGES.flatMap(({ code }) => ['csv', 'xlsx', 'ods'].map(format => [code, format] as const)))(
-    'preserves explicit health identities, escaped names and separate notes in %s %s', async (language, format) => {
+    'reads readable health names as private names beside separate notes in a flat %s %s sheet', async (language, format) => {
       const crop = { name: 'Synthetic structured-health crop', plant_health: { entries: [
-        { name: 'Name; with, delimiters and "quotes"' },
-        { name: 'Official snapshot', catalogue_identity: '00000000-0000-4000-8000-000000000001' },
+        { name: 'Name; with, delimiters and "quotes"' }, { name: 'Ünïcödé 🌱' },
       ] }, pests_diseases: 'Early sowing protects against carrot fly. Repels aphids.' } as Crop;
       const data = buildSpreadsheetFile(buildSheetData([crop], i18n.getFixedT(language, 'crops')), format as 'csv' | 'xlsx' | 'ods');
       const file = new File([data as BlobPart], `synthetic-health.${format}`);
       const parsed = await parseSpreadsheetFile(file);
       expect(parsed.warnings).toEqual([]);
-      expect(JSON.parse(parsed.entries[0].plant_health as string)).toEqual(crop.plant_health?.entries);
+      expect(parsed.entries[0].plant_health).toEqual(crop.plant_health);
       expect(parsed.entries[0].pests_diseases).toBe(crop.pests_diseases);
     },
   );
@@ -637,7 +643,7 @@ describe('portable crop export with supplier offers (#2000)', () => {
 
   const OFFERS = 1;
   const PACKAGES = 2;
-  const INFO = 3;
+  const INFO = 4;
   it.each<[string, (tables: { rows: TabularSheetCell[][] }[]) => void, string]>([
     ['an offer pointing to an unknown crop', tables => { tables[OFFERS].rows[1][1] = 'C9'; }, 'import.exchange.unknownKey'],
     ['a duplicate offer key', tables => { tables[OFFERS].rows[2][0] = 'O1'; }, 'import.exchange.duplicateKey'],
@@ -714,7 +720,7 @@ describe('portable crop export with supplier offers (#2000)', () => {
     });
 
     it('adds links, lookups, dropdowns and grouped keys only to the workbook', () => {
-      const [cultures, offers, packages, guide, info] = workbook(OFFER_CROPS);
+      const [cultures, offers, packages, , guide, info] = workbook(OFFER_CROPS);
       expect(cultures.rows[1].slice(0, 5).map(valueOf)).toEqual(['C1', 'C1 · Karotte – Nantaise 2', 'Karotte', 'Nantaise 2', 'Offers (2) →']);
       expect(cultures.rows[3].slice(0, 5).map(valueOf)).toEqual(['C3', 'C3 · Phacelia', 'Phacelia', '', 'No offers']);
       expect(offers.rows[3][column(offers, 'crop_ref')]).toBe('C2 · Karotte – Rote Riesen');
@@ -723,11 +729,11 @@ describe('portable crop export with supplier offers (#2000)', () => {
       expect(valueOf(offers.rows[3][column(offers, 'package_links')])).toBe('No package sizes');
       expect(valueOf(packages.rows[4][column(packages, 'supplier_name')])).toBe(SOUTH);
       expect(packages.rows[4][column(packages, 'offer_ref')]).toBe(`O2 · Karotte – Nantaise 2 · ${SOUTH}`);
-      expect(guide.rows).toHaveLength(8);
+      expect(guide.rows).toHaveLength(11);
       expect(info.rows[1]).toEqual(['format', 'openfarmplanner.crops']);
       // CSV keeps the #2000 tables without workbook-only columns or bare-key labels.
       const csv = materialize(buildCropExchangeSheets(OFFER_CROPS, i18n.getFixedT('en', 'crops')));
-      expect(csv).toHaveLength(4);
+      expect(csv).toHaveLength(5);
       expect(column(csv[1], 'offer_choice')).toBe(-1);
       expect(csv[1].rows[1][column(csv[1], 'crop_ref')]).toBe('C1');
       expect(csv.flatMap(table => table.rows.flat()).some(isTabularFormula)).toBe(false);
@@ -787,6 +793,225 @@ describe('portable crop export with supplier offers (#2000)', () => {
         expect(result.entries).toEqual([]);
         expect(result.blockingErrors).toEqual([expect.stringMatching(/contains a formula/)]);
       }
+    });
+  });
+
+  describe('readable pest and disease entries (#2065)', () => {
+    const APHIDS = '00000000-0000-4000-8000-000000000001';
+    const MILDEW_A = '00000000-0000-4000-8000-000000000002';
+    const MILDEW_B = '00000000-0000-4000-8000-000000000003';
+    const DELIMITED = 'Name; with, delimiters and "quotes"';
+    const UNICODE = 'Kohlhernie – Plasmodiophora brassicae 🌱';
+    const PROSE = 'Early sowing protects against carrot fly; repels aphids.';
+    const GENERAL = [{ name: 'Blattläuse', catalogue_identity: APHIDS }, { name: 'Mehltau' }, { name: DELIMITED }, { name: UNICODE }];
+    const OWN = [{ name: 'Mehltau', catalogue_identity: MILDEW_A }, { name: 'Mehltau', catalogue_identity: MILDEW_B }, { name: 'Blattläuse' }];
+    const HEALTH_CROPS = [
+      { id: 1, name: 'Kohl', plant_health: { entries: GENERAL }, pests_diseases: PROSE },
+      { id: 2, name: 'Kohl', variety: 'Erbe', general_crop: 1, plant_health: null, effective_values: { plant_health: { entries: GENERAL } } },
+      { id: 3, name: 'Kohl', variety: 'Eigen', general_crop: 1, plant_health: { entries: OWN } },
+      { id: 4, name: 'Kohl', variety: 'Leer', general_crop: 1, plant_health: { entries: [] }, effective_values: { plant_health: { entries: [] } } },
+      { id: 5, name: 'Phacelia', plant_health: null },
+    ] as unknown as Crop[];
+    const EXPECTED = [{ entries: GENERAL }, null, { entries: OWN }, { entries: [] }, null];
+
+    const tablesOf = (format: 'csv' | 'xlsx' | 'ods', language = 'en') => materialize(
+      buildCropExchangeSheets(HEALTH_CROPS, i18n.getFixedT(language, 'crops'), undefined, 'de', new Date(), format !== 'csv'),
+    );
+    const t = (key: string) => i18n.getFixedT('en', 'crops')(key);
+    const plain = (cell: TabularSheetCell) => (isTabularFormula(cell) ? cell.value : cell);
+    const headerIndex = (table: { rows: TabularSheetCell[][] }, header: string) => table.rows[0].findIndex(cell => cell === header);
+    const column = (table: { rows: TabularSheetCell[][] }, key: string) => (
+      table.rows[0].findIndex(cell => typeof cell === 'string' && cell.endsWith(`[${key}]`))
+    );
+    const cultureRow = (table: { rows: TabularSheetCell[][] }, ref: string) => table.rows.find(row => row[0] === ref)!;
+    const healthTable = (tables: { name: string; rows: TabularSheetCell[][] }[]) => tables.find(table => table.name === t('export.tables.plantHealth'))!;
+    const setCulture = (tables: { rows: TabularSheetCell[][] }[], ref: string, header: string, value: TabularSheetCell) => {
+      cultureRow(tables[0], ref)[headerIndex(tables[0], header)] = value;
+    };
+    const NAMES = 'Pest and disease entries';
+    const SOURCE = 'Source of pest and disease entries';
+    const reversed = (rows: TabularSheetCell[][]) => [rows[0], ...rows.slice(1).reverse()];
+
+    it.each(SUPPORTED_LANGUAGES.flatMap(({ code }) => (['csv', 'xlsx', 'ods'] as const)
+      .map(format => [code, format] as const)))('keeps own, inherited and empty selections with their identities (%s %s)', async (language, format) => {
+      const file = writeFile(buildCropExchangeSheets(
+        HEALTH_CROPS, i18n.getFixedT(language, 'crops'), undefined, 'de', new Date(), format !== 'csv',
+      ), format);
+      await i18n.changeLanguage(language === 'de' ? 'nl' : 'de');
+
+      const result = await parseSpreadsheetFile(file);
+
+      expect(result.blockingErrors).toBeUndefined();
+      expect(result.warnings).toEqual([]);
+      expect(result.entries.map(entry => entry.plant_health)).toEqual(EXPECTED);
+      expect(result.entries[0].pests_diseases).toBe(PROSE);
+      for (const entry of result.entries) {
+        expect(entry).not.toHaveProperty('plant_health_names');
+        expect(entry).not.toHaveProperty('plant_health_state');
+      }
+    });
+
+    it('writes readable names, blank cells and the source instead of JSON', () => {
+      const tables = tablesOf('csv');
+      const [cultures] = tables;
+      expect(cultures.rows[0]).toContain(NAMES);
+      expect(cultures.rows[0].some(cell => String(cell).includes('(JSON)'))).toBe(false);
+      const cells = (ref: string) => [NAMES, SOURCE].map(header => cultureRow(cultures, ref)[headerIndex(cultures, header)]);
+      const generalNames = `Blattläuse; Mehltau; ${JSON.stringify(DELIMITED)}; ${UNICODE}`;
+      expect(cells('C1')).toEqual([generalNames, 'Own selection']);
+      expect(cells('C2')).toEqual([generalNames, 'Inherited from crop']);
+      expect(cells('C3')).toEqual(['Mehltau; Mehltau; Blattläuse', 'Own selection']);
+      expect(cells('C4')).toEqual([null, 'Explicitly no entries']);
+      expect(cells('C5')).toEqual([null, 'Not specified']);
+      const cultureText = cultures.rows.flat().filter(cell => cell !== null).map(String);
+      expect(cultureText.filter(text => text === 'null' || text === '[]' || /0000-4000/.test(text))).toEqual([]);
+      const health = healthTable(tables);
+      expect(health.rows.slice(1).map(row => [row[0], row[3], row[4]])).toEqual([
+        ...GENERAL.map(entry => ['C1', entry.name, entry.catalogue_identity ?? null]),
+        ...GENERAL.map(entry => ['C2', entry.name, entry.catalogue_identity ?? null]),
+        ...OWN.map(entry => ['C3', entry.name, entry.catalogue_identity ?? null]),
+      ]);
+      expect(tables.at(-1)!.rows).toContainEqual(['table.plant_health', t('export.tables.plantHealth')]);
+    });
+
+    it('links to the entries and offers the sources as a dropdown in a workbook', () => {
+      const sheets = buildCropExchangeSheets(HEALTH_CROPS, i18n.getFixedT('en', 'crops'), undefined, 'de', new Date(), true);
+      const tables = materialize(sheets);
+      const [cultures] = tables;
+      const links = cultures.rows[0].findIndex(cell => String(cell).endsWith('[plant_health_links]'));
+      expect(links).toBe(headerIndex(cultures, SOURCE) + 1);
+      expect(cultures.rows.slice(1).map(row => plain(row[links]))).toEqual([
+        'Entries (4) →', 'Entries (4) →', 'Entries (3) →', 'No entries', 'No entries',
+      ]);
+      expect(sheets[0].layout?.validations).toEqual([{
+        column: headerIndex(cultures, SOURCE),
+        source: { values: ['Own selection', 'Inherited from crop', 'Explicitly no entries', 'Not specified'] },
+      }]);
+      const health = healthTable(tables);
+      const healthSheet = sheets.find(sheet => sheet.name === health.name)!;
+      expect(healthSheet.layout?.hiddenColumns).toEqual([column(health, 'catalogue_identity')]);
+      expect(health.rows[1][column(health, 'crop_ref')]).toBe('C1 · Kohl');
+      expect(plain(health.rows[5][column(health, 'variety')])).toBe('Erbe');
+      expect(plain(health.rows[5][column(health, 'culture_link')])).toBe('← Crop');
+    });
+
+    it.each(['csv', 'xlsx', 'ods'] as const)('applies edited names and sources after sorting in %s', async (format) => {
+      await i18n.changeLanguage('en');
+      const tables = tablesOf(format);
+      setCulture(tables, 'C1', NAMES, `Blattläuse; ${JSON.stringify(DELIMITED)}; ${UNICODE}; Rost`);
+      setCulture(tables, 'C2', SOURCE, 'Own selection');
+      setCulture(tables, 'C4', SOURCE, 'Inherited from crop');
+      setCulture(tables, 'C5', NAMES, 'Rost; "A; B"');
+      setCulture(tables, 'C5', SOURCE, null);
+      const health = healthTable(tables);
+      const sorted = tables.map(table => (table === tables[0] || table === health ? { ...table, rows: reversed(table.rows) } : table));
+
+      const result = await parseSpreadsheetFile(writeFile(sorted, format));
+
+      expect(result.blockingErrors).toBeUndefined();
+      expect(result.entries.map(entry => entry.variety ?? entry.name)).toEqual(['Phacelia', 'Leer', 'Eigen', 'Erbe', 'Kohl']);
+      expect(result.entries.map(entry => entry.plant_health)).toEqual([
+        { entries: [{ name: 'Rost' }, { name: 'A; B' }] },
+        null,
+        // Entries sharing a name keep their identities and follow the entries table's row order.
+        { entries: [OWN[1], OWN[0], OWN[2]] },
+        { entries: GENERAL },
+        { entries: [GENERAL[0], GENERAL[2], GENERAL[3], { name: 'Rost' }] },
+      ]);
+      expect(result.warnings).toEqual([expect.stringMatching(/“Mehltau” is no longer listed for Kohl and will not be imported/)]);
+    });
+
+    it('accepts an inherited row that shows the edited entries of its crop', async () => {
+      await i18n.changeLanguage('en');
+      const tables = tablesOf('csv');
+      setCulture(tables, 'C1', NAMES, 'Rost');
+      setCulture(tables, 'C2', NAMES, 'Rost');
+
+      const result = await parseSpreadsheetFile(writeFile(tables, 'csv'));
+
+      expect(result.blockingErrors).toBeUndefined();
+      expect(result.entries.slice(0, 2).map(entry => entry.plant_health)).toEqual([{ entries: [{ name: 'Rost' }] }, null]);
+    });
+
+    it.each<[string, (tables: { name: string; rows: TabularSheetCell[][] }[]) => void, string]>([
+      ['edited names of an inherited row', tables => setCulture(tables, 'C2', NAMES, 'Rost'), 'import.exchange.plantHealthEdited'],
+      ['names on an explicitly empty row', tables => setCulture(tables, 'C4', NAMES, 'Rost'), 'import.exchange.plantHealthEdited'],
+      ['one of two catalogue entries with the same name removed', tables => setCulture(tables, 'C3', NAMES, 'Mehltau; Blattläuse'),
+        'import.exchange.plantHealthAmbiguous'],
+      ['an unknown source', tables => setCulture(tables, 'C1', SOURCE, 'Maybe'), 'import.exchange.invalidValue'],
+      ['a broken quote', tables => setCulture(tables, 'C1', NAMES, '"Rost; Mehltau'), 'import.exchange.invalidValue'],
+      ['an entry of an unknown crop', tables => { healthTable(tables).rows[1][0] = 'C9'; }, 'import.exchange.unknownKey'],
+      ['an invalid catalogue reference', tables => { healthTable(tables).rows[1][4] = 'not-a-uuid'; }, 'import.exchange.invalidValue'],
+    ])('blocks the whole file on %s', async (_case, edit, message) => {
+      await i18n.changeLanguage('en');
+      const tables = tablesOf('csv');
+      edit(tables);
+
+      const result = await parseSpreadsheetFile(writeFile(tables, 'csv'));
+
+      expect(result.entries).toEqual([]);
+      const pattern = new RegExp(`^${i18n.t(`crops:${message}`, {
+        table: '\0', row: '\0', key: '\0', field: '\0', value: '\0', sheet: '\0', own: 'Own selection',
+      }).split('\0').map(part => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`);
+      expect(result.blockingErrors?.some(error => pattern.test(error)), result.blockingErrors?.join('\n')).toBe(true);
+    });
+
+    it.each(['xlsx', 'ods'] as const)('blocks a formula in an entry name or a names cell in %s', async (format) => {
+      await i18n.changeLanguage('en');
+      for (const edit of [
+        (tables: { name: string; rows: TabularSheetCell[][] }[]) => { healthTable(tables).rows[1][4] = { formula: formulaText('Rost'), value: 'Rost' }; },
+        (tables: { name: string; rows: TabularSheetCell[][] }[]) => setCulture(tables, 'C1', NAMES, { formula: formulaText('Rost'), value: 'Rost' }),
+      ]) {
+        const tables = tablesOf(format);
+        edit(tables);
+        const result = await parseSpreadsheetFile(writeFile(tables, format));
+        expect(result.entries).toEqual([]);
+        expect(result.blockingErrors).toEqual([expect.stringMatching(/contains a formula/)]);
+      }
+    });
+
+    it('leaves selections untouched when a file has no pest and disease data', async () => {
+      await i18n.changeLanguage('en');
+      const tables = tablesOf('csv').filter(table => table.name !== t('export.tables.plantHealth'));
+      const drop = [headerIndex(tables[0], NAMES), headerIndex(tables[0], SOURCE)];
+      tables[0].rows = tables[0].rows.map(row => row.filter((_cell, index) => !drop.includes(index)));
+
+      const result = await parseSpreadsheetFile(writeFile(tables, 'csv'));
+
+      expect(result.blockingErrors).toBeUndefined();
+      for (const entry of result.entries) expect(entry).not.toHaveProperty('plant_health');
+    });
+
+    it.each(['Pest and disease entries (JSON)', 'Schädlings- und Krankheitseinträge (JSON)'])(
+      'still passes the legacy JSON column "%s" to the backend unchanged', async (header) => {
+        const csv = `Name;${header}\nInherit;null\nClear;[]\nKeep;\nNames;"[""A; B"", ""Rost""]"\n`;
+        const result = await parseSpreadsheetFile(csvFile(csv));
+        expect(result.warnings).toEqual([]);
+        expect(result.entries.map(entry => entry.plant_health)).toEqual(['null', '[]', undefined, '["A; B", "Rost"]']);
+      },
+    );
+
+    it.each([
+      ['Rost', ['Rost']],
+      ['Blattläuse; Mehltau', ['Blattläuse', 'Mehltau']],
+      ['Rost\nMehltau', ['Rost', 'Mehltau']],
+      ['5" Wurm; Rost', ['5" Wurm', 'Rost']],
+      ['"A; B"; "C \\"D\\""; "E\\nF"', ['A; B', 'C "D"', 'E\nF']],
+      [' ; ;', []],
+    ])('reads the names cell %j', (cell, names) => {
+      expect(parsePlantHealthNames(cell)).toEqual(names);
+    });
+
+    it.each([['"A; B" C'], ['"unterminated'], ['"bad \\x escape"']])('rejects the broken quoting %j', (cell) => {
+      expect(parsePlantHealthNames(cell)).toBeNull();
+    });
+
+    it('writes names that it reads back unchanged', () => {
+      const names = ['Rost', 'A; B', 'C "D"', 'E\nF', ' padded ', '"quoted"', 'Back\\slash', 'Ünïcödé 🌱', 'Komma, ok'];
+      const cell = formatPlantHealthNames(names);
+      expect(cell).toContain('Rost; "A; B"; ');
+      expect(cell).toContain('; Komma, ok');
+      expect(parsePlantHealthNames(cell)).toEqual(names);
     });
   });
 

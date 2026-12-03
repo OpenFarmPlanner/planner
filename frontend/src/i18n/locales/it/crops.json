@@ -734,14 +734,18 @@
       "offerLinks": "Offerte",
       "cultureLink": "Vai alla coltura",
       "packageLinks": "Formati delle confezioni",
-      "offerLink": "Vai all’offerta"
+      "offerLink": "Vai all’offerta",
+      "plantHealthName": "Voce",
+      "catalogueIdentity": "Riferimento del catalogo",
+      "plantHealthLinks": "Parassiti e malattie"
     },
     "formatCsvZip": "CSV (.zip)",
     "tables": {
       "supplierOffers": "Offerte dei fornitori",
       "packageSizes": "Formati delle confezioni",
       "info": "Info sul file",
-      "guide": "Guida alla modifica"
+      "guide": "Guida alla modifica",
+      "plantHealth": "Parassiti e malattie"
     },
     "links": {
       "offers": "Offerte ({{number}}) →",
@@ -749,7 +753,9 @@
       "packages": "Formati delle confezioni ({{number}}) →",
       "noPackages": "Nessun formato della confezione",
       "crop": "← Coltura",
-      "offer": "← Offerta"
+      "offer": "← Offerta",
+      "plantHealth": "Voci ({{number}}) →",
+      "noPlantHealth": "Nessuna voce"
     },
     "prompts": {
       "chooseCrop": "Scegli la coltura dall’elenco. Per una nuova coltura inserisci la sua chiave, ad es. {{key}}.",
@@ -762,7 +768,10 @@
       "addOffer": "Nuova offerta: aggiungi una riga in «{{offers}}», scegli la coltura dall’elenco e inserisci una nuova chiave dell’offerta come {{offerKey}} nella colonna della chiave.",
       "addPackage": "Nuovo formato della confezione: aggiungi una riga in «{{packages}}» e scegli l’offerta dall’elenco.",
       "sorting": "Ordinare e filtrare è sicuro. L’importazione usa solo le chiavi, non le posizioni delle righe, i link o i nomi mostrati dalle formule.",
-      "selection": "La colonna «{{supplier}}» in «{{crops}}» sceglie il fornitore per il fabbisogno di sementi; deve avere un’offerta per quella coltura."
+      "selection": "La colonna «{{supplier}}» in «{{crops}}» sceglie il fornitore per il fabbisogno di sementi; deve avere un’offerta per quella coltura.",
+      "plantHealthNames": "Parassiti e malattie: modifica i nomi nella colonna «{{names}}» di «{{crops}}», separati da «; ». Metti tra virgolette un nome che contiene «;» o virgolette, ad es. \"Ruggine; foglie\".",
+      "plantHealthSource": "«{{source}}» stabilisce cosa vale: «{{own}}» usa i nomi, «{{inherited}}» usa le voci della coltura, «{{empty}}» salva una selezione vuota. I nomi modificati richiedono «{{own}}».",
+      "plantHealthReferences": "«{{plantHealth}}» conserva i riferimenti del catalogo dei nomi. Non aggiungere voci lì: i nuovi nomi in «{{crops}}» diventano nomi privati, i nomi eliminati non vengono importati."
     }
   },
   "buttons": {
@@ -885,7 +894,8 @@
         "quantities": "Quantità e rese",
         "timing": "Periodi",
         "notes": "Elenchi con note",
-        "suppliers": "Offerte dei fornitori"
+        "suppliers": "Offerte dei fornitori",
+        "plantHealth": "Parassiti e malattie"
       },
       "basics": {
         "required": "È obbligatoria solo la colonna «{{name}}». Tutte le altre colonne possono restare vuote o mancare del tutto. L’ordine delle colonne non conta.",
@@ -934,6 +944,12 @@
         "keys": "Le righe sono collegate da chiavi come C1 e O1. Non modificarle; una chiave mancante o sconosciuta interrompe l’importazione.",
         "selection": "«{{column}}» nelle colture stabilisce il fornitore per il fabbisogno di sementi. Una cella vuota rimuove la selezione.",
         "merge": "Le offerte esistenti vengono completate, non sostituite: le celle vuote non cambiano nulla e le offerte presenti solo nel progetto restano."
+      },
+      "plantHealth": {
+        "names": "«{{names}}»: nomi singoli separati da «; », ad es. {{example}}. I nomi con «;» o virgolette vanno tra virgolette. Una cella vuota non significa che la coltura sia resistente.",
+        "source": "«{{source}}»: «{{own}}» usa i nomi, «{{inherited}}» usa le voci della coltura, «{{empty}}» salva una selezione vuota. Senza origine, i nomi indicati diventano la selezione propria; se entrambe le celle sono vuote, non cambia nulla.",
+        "references": "I file esportati contengono la tabella «{{table}}» con i riferimenti del catalogo. I nomi senza riferimento restano nomi privati.",
+        "legacy": "I file precedenti con «{{legacy}}» vengono ancora letti: vuoto non cambia nulla, null usa le voci della coltura, [] svuota la selezione."
       }
     },
     "timingWindowIssue": "Riga {{row}}, {{column}}: {{message}} Il valore non viene importato.",
@@ -961,7 +977,7 @@
     "skipped_many": "{{count}} colture saltate",
     "fieldsChanged_many": "modifica {{count}} campi",
     "exchange": {
-      "blocked": "Il file non è stato importato perché le offerte dei fornitori o i formati delle confezioni contengono errori. Correggili e seleziona di nuovo il file.",
+      "blocked": "Il file non è stato importato perché contiene errori. Correggili e seleziona di nuovo il file.",
       "missingKey": "{{table}}, riga {{row}}: manca la chiave.",
       "duplicateKey": "{{table}}, riga {{row}}: la chiave {{key}} compare più volte.",
       "unknownKey": "{{table}}, riga {{row}}: la chiave {{key}} non rimanda a nessuna riga.",
@@ -969,7 +985,10 @@
       "duplicateSupplier": "{{table}}, riga {{row}}: questa coltura ha già un’offerta di {{value}}.",
       "missingColumn": "{{table}}: manca la colonna «{{field}}».",
       "missingTable": "Manca la tabella «{{table}}».",
-      "formulaCell": "{{table}}, riga {{row}}: «{{field}}» contiene una formula. Inserisci direttamente il valore."
+      "formulaCell": "{{table}}, riga {{row}}: «{{field}}» contiene una formula. Inserisci direttamente il valore.",
+      "plantHealthEdited": "{{table}}, riga {{row}}: le voci di parassiti e malattie sono state modificate, ma l’origine indica «{{value}}». Scegli «{{own}}» per mantenere la modifica oppure svuota le voci.",
+      "plantHealthAmbiguous": "{{table}}, riga {{row}}: «{{value}}» corrisponde a più riferimenti del catalogo in «{{sheet}}». Elimina lì le righe che non valgono più.",
+      "plantHealthUnlisted": "{{table}}, riga {{row}}: «{{value}}» non è più indicato per {{key}} e non verrà importato."
     },
     "offers": {
       "summary": "Offerte dei fornitori: {{offers}} · Formati delle confezioni: {{packages}}",
@@ -2548,6 +2567,16 @@
     "qualifiedVariety": "Prova specifica per la varietà: {{name}}",
     "speciesHost": "Prova a livello di specie coltivata; consulta le precisazioni sulle varietà.",
     "relationshipsError": "Impossibile caricare le relazioni con piante ospiti.",
-    "relationshipsActionHint": "Seleziona una voce del catalogo per consultare le relazioni documentate con piante ospiti."
+    "relationshipsActionHint": "Seleziona una voce del catalogo per consultare le relazioni documentate con piante ospiti.",
+    "spreadsheet": {
+      "names": "Voci di parassiti e malattie",
+      "state": "Origine delle voci di parassiti e malattie",
+      "states": {
+        "own": "Selezione propria",
+        "inherited": "Ereditata dalla coltura",
+        "empty": "Esplicitamente nessuna voce",
+        "unspecified": "Non indicato"
+      }
+    }
   }
 }
