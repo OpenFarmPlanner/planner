@@ -4,7 +4,7 @@ import json
 from collections.abc import Iterable
 from contextlib import closing
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import datetime
 from typing import Any
 from uuid import uuid4
 
@@ -555,7 +555,7 @@ def _check_planning_removal_assignments(
     removed = {(row.kind, row.owner_id): row.effective_from.isoformat() for row in markers}
     if not removed:
         return
-    today = date.today().isoformat()
+    today = timezone.localdate().isoformat()
     for model, label, date_key, assignments in (
         (PlantingPlan, 'planting_plan', 'planting_date',
          (('bed', 'bed_id'), ('field', 'parcel_id'), ('location', 'site_id'))),
