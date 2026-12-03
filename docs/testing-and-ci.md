@@ -554,6 +554,54 @@ for states, actual completion evidence, manual commands and provider limitations
 Policy regression tests run in quality, not in the classifier before triage.
 There is no application/backend behavior change or schema migration.
 
+## Write-form round trips
+
+For a new or materially changed write form, open a representative stored record,
+save it unchanged (or verify its deliberate no-op), then change one field.
+Assert the outgoing write and read the record again from the server. Check the
+intended change and unrelated stored values. Cover inherited/default versus
+explicit values, zero, clears and invalid input where the domain distinguishes
+them. Run these checks at the cheapest layer that crosses the relevant boundary.
+Reuse the existing real-browser journey when focus, parsing or full-form
+serialization depends on the UI. A success response alone cannot establish
+persistence. The location API negative control suppresses the database write:
+its HTTP 200 echoes the edited note while a fresh GET returns the original.
+
+| Editing flow | Main risk and representative coverage |
+| --- | --- |
+| Local cultures and varieties | A displayed parent or family value can become a stored override. [Draft and payload tests](../frontend/src/__tests__/cropFormDraft.test.ts) cover null, zero, an explicit integer and a notes edit. The [DRF inheritance cases](../backend/farm/tests/test_crops_api.py) check accepted and rejected writes. The [German seed/rotation journey](../frontend/e2e/crop-rotation-break-save.spec.ts) exercises invalid integer input, decimal entry, a linked variety, a family default, an explicit value and an unset value. It reopens the saved forms and checks the linked variety's unchanged save. |
+| Public crop library | A full edit can overwrite a translated field or publish a proposed edit immediately. The [adapter](../frontend/src/__tests__/publicCropFormAdapter.test.ts), [live library edits](../frontend/e2e/public-crop-library.spec.ts) and [moderation API](../backend/farm/tests/test_public_crops_api.py) cover different boundaries. The low-trust browser handoff is tracked in [#1494](https://github.com/OpenFarmPlanner/planner/issues/1494). |
+| Planting plans | The [desktop date editor](../frontend/e2e/planting-plans-sowing-date-edit.spec.ts) checks a no-op, the next one-field PUT and the saved date with the original bed, crop, season and notes. The mobile immediate-reopen race is tracked in [#2017](https://github.com/OpenFarmPlanner/planner/issues/2017). |
+| Locations, parcels and beds | The [hierarchy save tests](../frontend/src/__tests__/useHierarchyRowUpdate.test.tsx) and [structure API](../backend/farm/tests/test_structure_api.py) share [synthetic location values](../tests/fixtures/location_form_round_trip.json) for unchanged, decimal and cleared widths. They retain a zero coordinate, length, notes and address. Existing cases cover parcel/bed area derivation, name validation and dimension clears. |
+| Tasks and harvests | The [task dashboard](../frontend/e2e/task-dashboard.spec.ts) reloads manual edits and checks generated task identity. [Harvest recording](../frontend/e2e/harvest-recording.spec.ts) exercises rejected input, assignment and allocation. |
+| Supplier offers | [Supplier data API](../backend/farm/tests/test_crop_supplier_data.py) covers free, missing and legacy prices and atomic rejection. The [ODS round trip](../frontend/e2e/crop-supplier-round-trip.spec.ts) reads the original offer and its identities after reimport. |
+| Project and season settings | [Project API](../backend/farm/tests/test_projects_api.py) verifies the currency default, explicit override and reset with the stored region retained. [Seasons](../backend/farm/tests/test_seasons.py) checks date edits, rejected creation and pattern preservation. First-project and trash/restore gaps are tracked in [#1495](https://github.com/OpenFarmPlanner/planner/issues/1495) and [#1496](https://github.com/OpenFarmPlanner/planner/issues/1496). |
+
+New localization keys go through [key parity](../frontend/src/__tests__/i18nKeyParity.test.ts).
+The [central resolver tests](../frontend/src/__tests__/errors.test.ts) exercise known validation
+and unexpected errors in each active language, including European Portuguese
+(`pt`). They check the active bundle's resources. Translation quality still
+requires language review. Use one language for functional browser checks
+unless the behavior itself depends on the locale.
+
+Focused commands, from the respective frontend or backend directory:
+
+```bash
+npx vitest run cropFormDraft useHierarchyRowUpdate errors.test i18nKeyParity
+python -m pytest -n0 --no-cov \
+  farm/tests/test_structure_api.py::StructureApiTest \
+  farm/tests/test_projects_api.py::ProjectsApiTests::test_project_offer_currency_can_be_set_and_returned_to_regional_default \
+  farm/tests/test_crops_api.py::CropInheritanceApiTest
+# With the production bundle built, run the two existing Chromium journeys.
+npx playwright test crop-rotation-break-save.spec.ts planting-plans-sowing-date-edit.spec.ts --project=chromium -g 'seed requirements save and reopen|a no-op edit makes no request'
+```
+
+These synthetic checks run before release. Operational readiness and external
+availability monitors test service health. The [critical-workflow audit](test-coverage-audit-2026-11-23.md)
+and [history invariants](https://github.com/OpenFarmPlanner/planner/issues/1198)
+track separate coverage. The browser cases above belong to the full nightly
+and exact-commit release suite. The PR smoke manifest is unchanged.
+
 ## Required PR smoke journeys
 
 Application PRs run seven existing journeys in three isolated production-build

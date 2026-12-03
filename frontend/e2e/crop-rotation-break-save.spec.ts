@@ -115,6 +115,20 @@ test('seed requirements save and reopen without overriding explicit, inherited o
       const reopenedRotation = reopened.getByRole('textbox', { name: 'Anbaupause (Jahre)' });
       await expect(reopenedRotation).toHaveValue(variety || stored !== null ? '4' : '');
       if (crop === family) await expect(reopenedRotation).toHaveAttribute('placeholder', '4');
+      if (crop === linked) {
+        const writes: string[] = [];
+        page.on('request', request => {
+          if (new URL(request.url()).pathname === `/api/crops/${crop.id}/` && request.method() !== 'GET') {
+            writes.push(request.method());
+          }
+        });
+        await reopened.getByRole('button', { name: 'Speichern', exact: true }).click();
+        await expect(reopened).toBeHidden();
+        expect(writes).toEqual([]);
+        expect(await apiRequest(page, 'GET', `/crops/${crop.id}/`)).toMatchObject({
+          rotation_break_years: null, effective_rotation_break_years: 4, thousand_kernel_weight_g: 4.2,
+        });
+      }
     }
   } finally {
     try {

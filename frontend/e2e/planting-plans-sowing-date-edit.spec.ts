@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import type { PlantingPlan } from '../src/api/types';
 import { loginWithDeterministicProject } from './utils';
 
 const backendPort = process.env.BACKEND_PORT ?? '8000';
@@ -7,9 +8,11 @@ const apiBase = `http://127.0.0.1:${backendPort}/api`;
 interface SowingDateEditFixture {
   planId: number;
   bedId: number;
+  cropId: number;
+  seasonId: number;
   propagationDurationDays: number;
   api: <T>(path: string, data: Record<string, unknown>) => Promise<T>;
-  getPlan: () => Promise<{ planting_date: string; planned_propagation_start_date: string | null }>;
+  getPlan: () => Promise<PlantingPlan>;
 }
 
 async function createSowingDateEditFixture(
@@ -59,6 +62,7 @@ async function createSowingDateEditFixture(
     planting_date: '2026-05-01',
     planned_propagation_start_date: plannedPropagationStart,
     area_usage_sqm: 1,
+    notes: 'Synthetic propagation note',
   });
 
   const getPlan = async (): ReturnType<SowingDateEditFixture['getPlan']> => {
@@ -69,7 +73,10 @@ async function createSowingDateEditFixture(
     return response.json();
   };
 
-  return { planId: plan.id, bedId: bed.id, propagationDurationDays, api, getPlan };
+  return {
+    planId: plan.id, bedId: bed.id, cropId: crop.id, seasonId: season.id,
+    propagationDurationDays, api, getPlan,
+  };
 }
 
 async function selectPlannedDates(page: Page): Promise<void> {
@@ -101,6 +108,14 @@ test.describe('planting plans sowing date edit', () => {
     await expect(input).toHaveCount(0);
     expect(requests).toEqual([]);
 
+    const retained = {
+      bed: fixture.bedId, crop: fixture.cropId, season: fixture.seasonId,
+      cultivation_type: 'pre_cultivation', notes: 'Synthetic propagation note',
+    };
+    expect(await fixture.getPlan()).toMatchObject({ ...retained, planting_date: '2026-05-01' });
+    const write = page.waitForRequest(request =>
+      new URL(request.url()).pathname === `/api/planting-plans/${fixture.planId}/` && request.method() === 'PUT',
+    );
     await cell.dblclick();
     await expect(input).toBeFocused();
     await input.fill('10.05.2026');
@@ -131,7 +146,8 @@ test.describe('planting plans sowing date edit', () => {
       { method: 'PUT', pathname: `/api/planting-plans/${fixture.planId}/`, bed: null },
       { method: 'GET', pathname: '/api/planting-plans/', bed: refreshedBed },
     ]);
-    expect(await fixture.getPlan()).toMatchObject({ planting_date: '2026-05-10' });
+    expect((await write).postDataJSON()).toMatchObject({ planting_date: '2026-05-10' });
+    expect(await fixture.getPlan()).toMatchObject({ ...retained, planting_date: '2026-05-10' });
   });
 
   test('editing Aussaattermin on an existing row persists the shifted Pflanztermin on save', async ({ page, request }) => {

@@ -1,0 +1,15 @@
+{
+  "stored": {
+    "name": "Synthetic plot",
+    "notes": "Keep the survey note",
+    "address": "Synthetic lane",
+    "latitude": 0,
+    "length_m": 30,
+    "width_m": 20
+  },
+  "widthEdits": [
+    { "label": "unchanged", "input": "20,0", "width": 20 },
+    { "label": "decimal", "input": "12,5", "width": 12.5 },
+    { "label": "clear", "input": "", "width": null }
+  ]
+}
