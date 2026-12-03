@@ -448,8 +448,8 @@ export function NotesDrawer({ open, title, value, onChange, onSave, onClose, has
           {uploadError && <Alert severity="error" sx={{ mb: 2 }}>{uploadError}</Alert>}
           {pendingPreviewUrl && <ImageCropStage src={pendingPreviewUrl} rect={cropRect} onChange={setCropRect}
             aspectRatio={sourceSize ? sourceSize.width / sourceSize.height : undefined}
-            onLoad={image => {
-              setSourceSize({ width: image.naturalWidth, height: image.naturalHeight });
+            onImageSize={(width, height) => {
+              setSourceSize({ width, height });
               setCropRect(FULL_IMAGE);
             }} />}
         </DialogContent>

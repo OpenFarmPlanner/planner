@@ -23,12 +23,12 @@ function hitTracks(start: number, size: number): string {
   return `${near.outside} ${near.handle} 1fr ${far.handle} ${far.outside}`;
 }
 
-export function ImageCropStage({ src, aspectRatio, rect, onChange, onLoad }: {
+export function ImageCropStage({ src, aspectRatio, rect, onChange, onImageSize }: {
   src: string;
   aspectRatio?: number;
   rect: CropRect | null;
   onChange: (rect: CropRect) => void;
-  onLoad: (image: HTMLImageElement) => void;
+  onImageSize: (width: number, height: number) => void;
 }) {
   const { t } = useTranslation('common');
   const hintId = useId();
@@ -88,7 +88,7 @@ export function ImageCropStage({ src, aspectRatio, rect, onChange, onLoad }: {
           '&:focus-visible': { outline: '3px solid', outlineColor: 'primary.main', outlineOffset: 2 },
           '&:focus-visible + span': { display: 'block' },
         }}>
-        <img src={src} draggable={false} alt={t('notesDrawer.cropSourceAlt')} onLoad={event => onLoad(event.currentTarget)}
+        <img src={src} draggable={false} alt={t('notesDrawer.cropSourceAlt')} onLoad={({ currentTarget }) => onImageSize(currentTarget.naturalWidth, currentTarget.naturalHeight)}
           style={{ display: 'block', width: '100%', maxHeight: 'var(--crop-height)' }} />
         {rect && <>
           <Box data-testid="crop-selection" sx={{ position: 'absolute', pointerEvents: 'none', boxSizing: 'border-box',
