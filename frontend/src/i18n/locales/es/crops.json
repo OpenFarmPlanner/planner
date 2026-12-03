@@ -735,14 +735,18 @@
       "offerLinks": "Ofertas",
       "cultureLink": "Ir al cultivo",
       "packageLinks": "Tamaños de envase",
-      "offerLink": "Ir a la oferta"
+      "offerLink": "Ir a la oferta",
+      "plantHealthName": "Entrada",
+      "catalogueIdentity": "Referencia del catálogo",
+      "plantHealthLinks": "Plagas y enfermedades"
     },
     "formatCsvZip": "CSV (.zip)",
     "tables": {
       "supplierOffers": "Ofertas de proveedores",
       "packageSizes": "Tamaños de envase",
       "info": "Info del archivo",
-      "guide": "Ayuda de edición"
+      "guide": "Ayuda de edición",
+      "plantHealth": "Plagas y enfermedades"
     },
     "links": {
       "offers": "Ofertas ({{number}}) →",
@@ -750,7 +754,9 @@
       "packages": "Tamaños de envase ({{number}}) →",
       "noPackages": "Sin tamaños de envase",
       "crop": "← Cultivo",
-      "offer": "← Oferta"
+      "offer": "← Oferta",
+      "plantHealth": "Entradas ({{number}}) →",
+      "noPlantHealth": "Sin entradas"
     },
     "prompts": {
       "chooseCrop": "Elige el cultivo de la lista. Para un cultivo nuevo, introduce su clave, p. ej. {{key}}.",
@@ -763,7 +769,10 @@
       "addOffer": "Oferta nueva: añade una fila en «{{offers}}», elige el cultivo de la lista e introduce una clave de oferta nueva como {{offerKey}} en la columna de clave.",
       "addPackage": "Tamaño de envase nuevo: añade una fila en «{{packages}}» y elige la oferta de la lista.",
       "sorting": "Ordenar y filtrar es seguro. La importación solo usa las claves, no las posiciones de las filas, los enlaces ni los nombres mostrados por fórmulas.",
-      "selection": "La columna «{{supplier}}» de «{{crops}}» selecciona el proveedor para la necesidad de semillas; debe tener una oferta para ese cultivo."
+      "selection": "La columna «{{supplier}}» de «{{crops}}» selecciona el proveedor para la necesidad de semillas; debe tener una oferta para ese cultivo.",
+      "plantHealthNames": "Plagas y enfermedades: edita los nombres en la columna «{{names}}» de «{{crops}}», separados por «; ». Pon entre comillas un nombre que contenga «;» o comillas, p. ej. \"Roya; hojas\".",
+      "plantHealthSource": "«{{source}}» decide qué se aplica: «{{own}}» usa los nombres, «{{inherited}}» usa las entradas del cultivo, «{{empty}}» guarda una selección vacía. Los nombres modificados necesitan «{{own}}».",
+      "plantHealthReferences": "«{{plantHealth}}» conserva las referencias del catálogo de los nombres. No añadas entradas allí: los nombres nuevos en «{{crops}}» se convierten en nombres privados y los nombres eliminados no se importan."
     }
   },
   "buttons": {
@@ -894,7 +903,8 @@
         "quantities": "Cantidades y rendimientos",
         "timing": "Periodos",
         "notes": "Listas con notas",
-        "suppliers": "Ofertas de proveedores"
+        "suppliers": "Ofertas de proveedores",
+        "plantHealth": "Plagas y enfermedades"
       },
       "basics": {
         "required": "Solo la columna «{{name}}» es obligatoria. Las demás columnas pueden quedar vacías o faltar. El orden de las columnas no importa.",
@@ -943,6 +953,12 @@
         "keys": "Las filas están vinculadas mediante claves como C1 y O1. No las cambies; una clave que falta o es desconocida detiene la importación.",
         "selection": "«{{column}}» en los cultivos define el proveedor para la necesidad de semillas. Una celda vacía elimina la selección.",
         "merge": "Las ofertas existentes se completan, no se sustituyen: las celdas vacías no cambian nada y se conservan las ofertas que solo existen en el proyecto."
+      },
+      "plantHealth": {
+        "names": "«{{names}}»: nombres individuales separados por «; », p. ej. {{example}}. Los nombres con «;» o comillas van entre comillas. Una celda vacía no significa que el cultivo sea resistente.",
+        "source": "«{{source}}»: «{{own}}» usa los nombres, «{{inherited}}» usa las entradas del cultivo, «{{empty}}» guarda una selección vacía. Sin origen, los nombres indicados pasan a ser la selección propia; si ambas celdas están vacías, no cambia nada.",
+        "references": "Los archivos exportados contienen la tabla «{{table}}» con las referencias del catálogo. Los nombres sin referencia siguen siendo nombres privados.",
+        "legacy": "Los archivos antiguos con «{{legacy}}» se siguen leyendo: vacío no cambia nada, null usa las entradas del cultivo, [] vacía la selección."
       }
     },
     "timingWindowIssue": "Fila {{row}}, {{column}}: {{message}} El valor no se importa.",
@@ -962,7 +978,7 @@
     "rowLabel": "Fila {{row}}",
     "companionFailure": "Cultivo guardado; no se añadieron los vecinos: {{message}}",
     "exchange": {
-      "blocked": "El archivo no se ha importado porque las ofertas de proveedores o los tamaños de envase contienen errores. Corrígelos y vuelve a seleccionar el archivo.",
+      "blocked": "El archivo no se ha importado porque contiene errores. Corrígelos y vuelve a seleccionar el archivo.",
       "missingKey": "{{table}}, fila {{row}}: falta la clave.",
       "duplicateKey": "{{table}}, fila {{row}}: la clave {{key}} aparece más de una vez.",
       "unknownKey": "{{table}}, fila {{row}}: la clave {{key}} no remite a ninguna fila.",
@@ -970,7 +986,10 @@
       "duplicateSupplier": "{{table}}, fila {{row}}: este cultivo ya tiene una oferta de {{value}}.",
       "missingColumn": "{{table}}: falta la columna «{{field}}».",
       "missingTable": "Falta la tabla «{{table}}».",
-      "formulaCell": "{{table}}, fila {{row}}: «{{field}}» contiene una fórmula. Introduce el valor directamente."
+      "formulaCell": "{{table}}, fila {{row}}: «{{field}}» contiene una fórmula. Introduce el valor directamente.",
+      "plantHealthEdited": "{{table}}, fila {{row}}: las entradas de plagas y enfermedades se han cambiado, pero el origen indica «{{value}}». Elige «{{own}}» para conservar el cambio o vacía las entradas.",
+      "plantHealthAmbiguous": "{{table}}, fila {{row}}: «{{value}}» coincide con varias referencias del catálogo en «{{sheet}}». Elimina allí las filas que ya no correspondan.",
+      "plantHealthUnlisted": "{{table}}, fila {{row}}: «{{value}}» ya no figura en {{key}} y no se importará."
     },
     "offers": {
       "summary": "Ofertas de proveedores: {{offers}} · Tamaños de envase: {{packages}}",
@@ -2548,6 +2567,16 @@
     "qualifiedVariety": "Evidencia específica de la variedad: {{name}}",
     "speciesHost": "Evidencia a nivel de especie cultivada; consulta las precisiones sobre variedades.",
     "relationshipsError": "No se pudieron cargar las relaciones de hospedantes.",
-    "relationshipsActionHint": "Selecciona una entrada del catálogo para consultar las relaciones de hospedantes documentadas."
+    "relationshipsActionHint": "Selecciona una entrada del catálogo para consultar las relaciones de hospedantes documentadas.",
+    "spreadsheet": {
+      "names": "Entradas de plagas y enfermedades",
+      "state": "Origen de las entradas de plagas y enfermedades",
+      "states": {
+        "own": "Selección propia",
+        "inherited": "Heredada del cultivo",
+        "empty": "Explícitamente sin entradas",
+        "unspecified": "Sin indicar"
+      }
+    }
   }
 }

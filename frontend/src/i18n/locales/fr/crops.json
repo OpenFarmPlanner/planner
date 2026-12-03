@@ -735,14 +735,18 @@
       "offerLinks": "Offres",
       "cultureLink": "Vers la culture",
       "packageLinks": "Conditionnements",
-      "offerLink": "Vers l’offre"
+      "offerLink": "Vers l’offre",
+      "plantHealthName": "Entrée",
+      "catalogueIdentity": "Référence du catalogue",
+      "plantHealthLinks": "Ravageurs et maladies"
     },
     "formatCsvZip": "CSV (.zip)",
     "tables": {
       "supplierOffers": "Offres des fournisseurs",
       "packageSizes": "Conditionnements",
       "info": "Infos du fichier",
-      "guide": "Aide à la modification"
+      "guide": "Aide à la modification",
+      "plantHealth": "Ravageurs et maladies"
     },
     "links": {
       "offers": "Offres ({{number}}) →",
@@ -750,7 +754,9 @@
       "packages": "Conditionnements ({{number}}) →",
       "noPackages": "Aucun conditionnement",
       "crop": "← Culture",
-      "offer": "← Offre"
+      "offer": "← Offre",
+      "plantHealth": "Entrées ({{number}}) →",
+      "noPlantHealth": "Aucune entrée"
     },
     "prompts": {
       "chooseCrop": "Choisissez la culture dans la liste. Pour une nouvelle culture, saisissez sa clé, p. ex. {{key}}.",
@@ -763,7 +769,10 @@
       "addOffer": "Nouvelle offre : ajoutez une ligne dans « {{offers}} », choisissez la culture dans la liste et saisissez une nouvelle clé d’offre comme {{offerKey}} dans la colonne de clé.",
       "addPackage": "Nouveau conditionnement : ajoutez une ligne dans « {{packages}} » et choisissez l’offre dans la liste.",
       "sorting": "Trier et filtrer ne pose aucun problème. L’import utilise uniquement les clés, pas les positions des lignes, les liens ni les noms affichés par des formules.",
-      "selection": "La colonne « {{supplier}} » de « {{crops}} » choisit le fournisseur pour le besoin en semences ; il doit avoir une offre pour cette culture."
+      "selection": "La colonne « {{supplier}} » de « {{crops}} » choisit le fournisseur pour le besoin en semences ; il doit avoir une offre pour cette culture.",
+      "plantHealthNames": "Ravageurs et maladies : modifiez les noms dans la colonne « {{names}} » de « {{crops}} », séparés par « ; ». Mettez entre guillemets un nom contenant « ; » ou des guillemets, p. ex. \"Rouille; feuilles\".",
+      "plantHealthSource": "« {{source}} » détermine ce qui s’applique : « {{own}} » reprend les noms, « {{inherited}} » utilise les entrées de la culture, « {{empty}} » enregistre une sélection vide. Des noms modifiés nécessitent « {{own}} ».",
+      "plantHealthReferences": "« {{plantHealth}} » conserve les références du catalogue des noms. N’y ajoutez pas d’entrées : les nouveaux noms dans « {{crops}} » deviennent des noms privés, les noms supprimés ne sont pas importés."
     }
   },
   "buttons": {
@@ -894,7 +903,8 @@
         "quantities": "Quantités et rendements",
         "timing": "Périodes",
         "notes": "Listes avec notes",
-        "suppliers": "Offres des fournisseurs"
+        "suppliers": "Offres des fournisseurs",
+        "plantHealth": "Ravageurs et maladies"
       },
       "basics": {
         "required": "Seule la colonne « {{name}} » est obligatoire. Toutes les autres colonnes peuvent rester vides ou manquer. L’ordre des colonnes n’a pas d’importance.",
@@ -943,6 +953,12 @@
         "keys": "Les lignes sont reliées par des clés comme C1 et O1. Ne les modifiez pas ; une clé manquante ou inconnue arrête l’import.",
         "selection": "« {{column}} » dans les cultures définit le fournisseur pour le besoin en semences. Une cellule vide supprime la sélection.",
         "merge": "Les offres existantes sont complétées, pas remplacées : les cellules vides ne changent rien et les offres présentes uniquement dans le projet sont conservées."
+      },
+      "plantHealth": {
+        "names": "« {{names}} » : noms individuels séparés par « ; », p. ex. {{example}}. Les noms contenant « ; » ou des guillemets sont mis entre guillemets. Une cellule vide ne signifie pas que la culture est résistante.",
+        "source": "« {{source}} » : « {{own}} » reprend les noms, « {{inherited}} » utilise les entrées de la culture, « {{empty}} » enregistre une sélection vide. Sans origine, les noms indiqués deviennent la sélection propre ; si les deux cellules sont vides, rien ne change.",
+        "references": "Les fichiers exportés contiennent le tableau « {{table}} » avec les références du catalogue. Les noms sans référence restent des noms privés.",
+        "legacy": "Les anciens fichiers avec « {{legacy}} » restent lisibles : vide ne change rien, null reprend les entrées de la culture, [] vide la sélection."
       }
     },
     "timingWindowIssue": "Ligne {{row}}, {{column}} : {{message}} La valeur n’est pas importée.",
@@ -962,7 +978,7 @@
     "rowLabel": "Ligne {{row}}",
     "companionFailure": "Culture enregistrée ; voisins non ajoutés : {{message}}",
     "exchange": {
-      "blocked": "Le fichier n’a pas été importé, car les offres des fournisseurs ou les conditionnements contiennent des erreurs. Corrigez-les et sélectionnez à nouveau le fichier.",
+      "blocked": "Le fichier n’a pas été importé, car il contient des erreurs. Corrigez-les et sélectionnez à nouveau le fichier.",
       "missingKey": "{{table}}, ligne {{row}} : la clé est manquante.",
       "duplicateKey": "{{table}}, ligne {{row}} : la clé {{key}} apparaît plusieurs fois.",
       "unknownKey": "{{table}}, ligne {{row}} : la clé {{key}} ne renvoie à aucune ligne.",
@@ -970,7 +986,10 @@
       "duplicateSupplier": "{{table}}, ligne {{row}} : cette culture a déjà une offre de {{value}}.",
       "missingColumn": "{{table}} : la colonne « {{field}} » est manquante.",
       "missingTable": "Le tableau « {{table}} » est manquant.",
-      "formulaCell": "{{table}}, ligne {{row}} : « {{field}} » contient une formule. Saisissez directement la valeur."
+      "formulaCell": "{{table}}, ligne {{row}} : « {{field}} » contient une formule. Saisissez directement la valeur.",
+      "plantHealthEdited": "{{table}}, ligne {{row}} : les entrées de ravageurs et maladies ont été modifiées, mais l’origine indique « {{value}} ». Choisissez « {{own}} » pour conserver la modification, ou videz les entrées.",
+      "plantHealthAmbiguous": "{{table}}, ligne {{row}} : « {{value}} » correspond à plusieurs références du catalogue dans « {{sheet}} ». Supprimez-y les lignes qui ne s’appliquent plus.",
+      "plantHealthUnlisted": "{{table}}, ligne {{row}} : « {{value}} » n’est plus indiqué pour {{key}} et ne sera pas importé."
     },
     "offers": {
       "summary": "Offres des fournisseurs : {{offers}} · Conditionnements : {{packages}}",
@@ -2548,6 +2567,16 @@
     "qualifiedVariety": "Preuve concernant une variété : {{name}}",
     "speciesHost": "Preuve au niveau de l’espèce cultivée ; consulte les précisions sur les variétés.",
     "relationshipsError": "Impossible de charger les relations avec des plantes hôtes.",
-    "relationshipsActionHint": "Sélectionne une entrée du catalogue pour consulter les relations documentées avec des plantes hôtes."
+    "relationshipsActionHint": "Sélectionne une entrée du catalogue pour consulter les relations documentées avec des plantes hôtes.",
+    "spreadsheet": {
+      "names": "Entrées de ravageurs et maladies",
+      "state": "Origine des entrées de ravageurs et maladies",
+      "states": {
+        "own": "Sélection propre",
+        "inherited": "Reprise de la culture",
+        "empty": "Explicitement aucune entrée",
+        "unspecified": "Non renseigné"
+      }
+    }
   }
 }

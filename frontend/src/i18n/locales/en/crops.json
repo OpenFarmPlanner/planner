@@ -716,14 +716,18 @@
       "offerLinks": "Offers",
       "cultureLink": "Go to crop",
       "packageLinks": "Package sizes",
-      "offerLink": "Go to offer"
+      "offerLink": "Go to offer",
+      "plantHealthName": "Entry",
+      "catalogueIdentity": "Catalogue reference",
+      "plantHealthLinks": "Pests and diseases"
     },
     "formatCsvZip": "CSV (.zip)",
     "tables": {
       "supplierOffers": "Supplier offers",
       "packageSizes": "Package sizes",
       "info": "File info",
-      "guide": "Editing help"
+      "guide": "Editing help",
+      "plantHealth": "Pests and diseases"
     },
     "links": {
       "offers": "Offers ({{number}}) →",
@@ -731,7 +735,9 @@
       "packages": "Package sizes ({{number}}) →",
       "noPackages": "No package sizes",
       "crop": "← Crop",
-      "offer": "← Offer"
+      "offer": "← Offer",
+      "plantHealth": "Entries ({{number}}) →",
+      "noPlantHealth": "No entries"
     },
     "prompts": {
       "chooseCrop": "Choose the crop from the list. For a new crop, enter its key, e.g. {{key}}.",
@@ -744,7 +750,10 @@
       "addOffer": "New offer: add a row in “{{offers}}”, choose the crop from the list and enter a new offer key such as {{offerKey}} in the key column.",
       "addPackage": "New package size: add a row in “{{packages}}” and choose the offer from the list.",
       "sorting": "Sorting and filtering are safe. The import only uses the keys, not row positions, links or names shown by formulas.",
-      "selection": "The “{{supplier}}” column in “{{crops}}” selects the supplier for the seed demand; it needs an offer for that crop."
+      "selection": "The “{{supplier}}” column in “{{crops}}” selects the supplier for the seed demand; it needs an offer for that crop.",
+      "plantHealthNames": "Pests and diseases: edit the names in the “{{names}}” column of “{{crops}}”, separated by “; ”. Put a name containing “;” or quotes in quotes, e.g. \"Rust; leaves\".",
+      "plantHealthSource": "“{{source}}” decides what applies: “{{own}}” uses the names, “{{inherited}}” uses the crop’s entries, “{{empty}}” saves an empty selection. Changed names need “{{own}}”.",
+      "plantHealthReferences": "“{{plantHealth}}” keeps the catalogue references of the names. Do not add entries there: new names in “{{crops}}” become private names, and deleted names are not imported."
     }
   },
   "buttons": {
@@ -866,7 +875,8 @@
         "quantities": "Quantities and yields",
         "timing": "Time windows",
         "notes": "Lists with notes",
-        "suppliers": "Supplier offers"
+        "suppliers": "Supplier offers",
+        "plantHealth": "Pests and diseases"
       },
       "basics": {
         "required": "Only the “{{name}}” column is required. All other columns may be empty or missing entirely. The column order does not matter.",
@@ -915,6 +925,12 @@
         "keys": "Rows are linked by keys such as C1 and O1. Do not change them; missing or unknown keys stop the import.",
         "selection": "“{{column}}” in the crops sets the supplier for seed demand. An empty cell clears the selection.",
         "merge": "Existing offers are added to, not replaced: empty cells change nothing, and offers that exist only in the project are kept."
+      },
+      "plantHealth": {
+        "names": "“{{names}}”: individual names separated by “; ”, e.g. {{example}}. Names containing “;” or quotes are put in quotes. An empty cell does not mean that the crop is resistant.",
+        "source": "“{{source}}”: “{{own}}” uses the names, “{{inherited}}” uses the crop’s entries, “{{empty}}” saves an empty selection. Without a source, listed names become the own selection; if both cells are empty, nothing changes.",
+        "references": "Exported files contain the table “{{table}}” with the catalogue references. Names without a reference stay private names.",
+        "legacy": "Older files with “{{legacy}}” are still read: empty changes nothing, null uses the crop’s entries, [] clears the selection."
       }
     },
     "timingWindowIssue": "Row {{row}}, {{column}}: {{message}} The value is not imported.",
@@ -934,7 +950,7 @@
     "rowLabel": "Row {{row}}",
     "companionFailure": "Crop saved; neighbours were not added: {{message}}",
     "exchange": {
-      "blocked": "The file was not imported because the supplier offers or package sizes contain errors. Correct them and select the file again.",
+      "blocked": "The file was not imported because it contains errors. Correct them and select the file again.",
       "missingKey": "{{table}}, row {{row}}: The key is missing.",
       "duplicateKey": "{{table}}, row {{row}}: The key {{key}} appears more than once.",
       "unknownKey": "{{table}}, row {{row}}: The key {{key}} does not refer to any row.",
@@ -942,7 +958,10 @@
       "duplicateSupplier": "{{table}}, row {{row}}: This crop already has an offer from {{value}}.",
       "missingColumn": "{{table}}: The column “{{field}}” is missing.",
       "missingTable": "The table “{{table}}” is missing.",
-      "formulaCell": "{{table}}, row {{row}}: “{{field}}” contains a formula. Enter the value itself."
+      "formulaCell": "{{table}}, row {{row}}: “{{field}}” contains a formula. Enter the value itself.",
+      "plantHealthEdited": "{{table}}, row {{row}}: The pest and disease entries were changed, but the source says “{{value}}”. Choose “{{own}}” to keep the change, or clear the entries.",
+      "plantHealthAmbiguous": "{{table}}, row {{row}}: “{{value}}” matches several catalogue references in “{{sheet}}”. Delete the rows there that no longer apply.",
+      "plantHealthUnlisted": "{{table}}, row {{row}}: “{{value}}” is no longer listed for {{key}} and will not be imported."
     },
     "offers": {
       "summary": "Supplier offers: {{offers}} · Package sizes: {{packages}}",
@@ -2478,6 +2497,16 @@
     "qualifiedVariety": "Variety-specific evidence: {{name}}",
     "speciesHost": "Species-level evidence; check variety qualifications.",
     "relationshipsError": "Host relationships could not be loaded.",
-    "relationshipsActionHint": "Select a catalogue entry to inspect sourced host relationships."
+    "relationshipsActionHint": "Select a catalogue entry to inspect sourced host relationships.",
+    "spreadsheet": {
+      "names": "Pest and disease entries",
+      "state": "Source of pest and disease entries",
+      "states": {
+        "own": "Own selection",
+        "inherited": "Inherited from crop",
+        "empty": "Explicitly no entries",
+        "unspecified": "Not specified"
+      }
+    }
   }
 }

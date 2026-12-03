@@ -716,14 +716,18 @@
       "offerLinks": "Angebote",
       "cultureLink": "Zur Kultur",
       "packageLinks": "Packungsgrößen",
-      "offerLink": "Zum Angebot"
+      "offerLink": "Zum Angebot",
+      "plantHealthName": "Eintrag",
+      "catalogueIdentity": "Katalogverweis",
+      "plantHealthLinks": "Schädlinge und Krankheiten"
     },
     "formatCsvZip": "CSV (.zip)",
     "tables": {
       "supplierOffers": "Lieferantenangebote",
       "packageSizes": "Packungsgrößen",
       "info": "Dateiinfo",
-      "guide": "Bearbeitungshilfe"
+      "guide": "Bearbeitungshilfe",
+      "plantHealth": "Schädlinge und Krankheiten"
     },
     "links": {
       "offers": "Angebote ({{number}}) →",
@@ -731,7 +735,9 @@
       "packages": "Packungsgrößen ({{number}}) →",
       "noPackages": "Keine Packungsgrößen",
       "crop": "← Kultur",
-      "offer": "← Angebot"
+      "offer": "← Angebot",
+      "plantHealth": "Einträge ({{number}}) →",
+      "noPlantHealth": "Keine Einträge"
     },
     "prompts": {
       "chooseCrop": "Wähle die Kultur aus der Liste. Für eine neue Kultur gib ihren Schlüssel ein, z. B. {{key}}.",
@@ -744,7 +750,10 @@
       "addOffer": "Neues Angebot: Zeile in „{{offers}}“ hinzufügen, die Kultur aus der Liste wählen und in der Schlüsselspalte einen neuen Angebotsschlüssel wie {{offerKey}} eintragen.",
       "addPackage": "Neue Packungsgröße: Zeile in „{{packages}}“ hinzufügen und das Angebot aus der Liste wählen.",
       "sorting": "Sortieren und Filtern ist sicher. Der Import verwendet nur die Schlüssel, nicht Zeilenpositionen, Links oder per Formel angezeigte Namen.",
-      "selection": "Die Spalte „{{supplier}}“ in „{{crops}}“ wählt den Lieferanten für den Saatgutbedarf; er braucht ein Angebot für diese Kultur."
+      "selection": "Die Spalte „{{supplier}}“ in „{{crops}}“ wählt den Lieferanten für den Saatgutbedarf; er braucht ein Angebot für diese Kultur.",
+      "plantHealthNames": "Schädlinge und Krankheiten: Bearbeite die Namen in der Spalte „{{names}}“ in „{{crops}}“, getrennt durch „; “. Setze einen Namen mit „;“ oder Anführungszeichen in Anführungszeichen, z. B. \"Rost; Blätter\".",
+      "plantHealthSource": "„{{source}}“ legt fest, was gilt: „{{own}}“ übernimmt die Namen, „{{inherited}}“ verwendet die Einträge der Kultur, „{{empty}}“ speichert eine leere Auswahl. Geänderte Namen brauchen „{{own}}“.",
+      "plantHealthReferences": "„{{plantHealth}}“ hält die Katalogverweise zu den Namen fest. Füge dort keine Einträge hinzu: Neue Namen in „{{crops}}“ werden private Namen, gelöschte Namen werden nicht importiert."
     }
   },
   "buttons": {
@@ -866,7 +875,8 @@
         "quantities": "Mengen und Erträge",
         "timing": "Zeiträume",
         "notes": "Listen mit Notizen",
-        "suppliers": "Lieferantenangebote"
+        "suppliers": "Lieferantenangebote",
+        "plantHealth": "Schädlinge und Krankheiten"
       },
       "basics": {
         "required": "Pflicht ist nur die Spalte „{{name}}“. Alle anderen Spalten dürfen leer sein oder ganz fehlen. Die Reihenfolge der Spalten ist egal.",
@@ -915,6 +925,12 @@
         "keys": "Die Zeilen sind über Schlüssel wie C1 und O1 verknüpft. Ändere sie nicht; fehlende oder unbekannte Schlüssel stoppen den Import.",
         "selection": "„{{column}}“ in den Kulturen legt den Lieferanten für den Saatgutbedarf fest. Eine leere Zelle hebt die Auswahl auf.",
         "merge": "Vorhandene Angebote werden ergänzt, nicht ersetzt: Leere Zellen ändern nichts, und Angebote, die nur im Projekt stehen, bleiben erhalten."
+      },
+      "plantHealth": {
+        "names": "„{{names}}“: einzelne Namen, getrennt durch „; “, z. B. {{example}}. Namen mit „;“ oder Anführungszeichen stehen in Anführungszeichen. Eine leere Zelle bedeutet nicht, dass die Kultur resistent ist.",
+        "source": "„{{source}}“: „{{own}}“ übernimmt die Namen, „{{inherited}}“ verwendet die Einträge der Kultur, „{{empty}}“ speichert eine leere Auswahl. Ohne Angabe werden aufgeführte Namen zur eigenen Auswahl; sind beide Zellen leer, ändert sich nichts.",
+        "references": "Exportierte Dateien enthalten die Tabelle „{{table}}“ mit den Katalogverweisen. Namen ohne Verweis bleiben private Namen.",
+        "legacy": "Ältere Dateien mit „{{legacy}}“ werden weiter gelesen: leer ändert nichts, null übernimmt die Einträge der Kultur, [] leert die Auswahl."
       }
     },
     "timingWindowIssue": "Zeile {{row}}, {{column}}: {{message}} Der Wert wird nicht übernommen.",
@@ -934,7 +950,7 @@
     "rowLabel": "Zeile {{row}}",
     "companionFailure": "Kultur gespeichert; Nachbarn nicht übernommen: {{message}}",
     "exchange": {
-      "blocked": "Die Datei wurde nicht importiert, weil die Lieferantenangebote oder Packungsgrößen Fehler enthalten. Korrigiere sie und wähle die Datei erneut aus.",
+      "blocked": "Die Datei wurde nicht importiert, weil sie Fehler enthält. Korrigiere sie und wähle die Datei erneut aus.",
       "missingKey": "{{table}}, Zeile {{row}}: Der Schlüssel fehlt.",
       "duplicateKey": "{{table}}, Zeile {{row}}: Der Schlüssel {{key}} kommt mehrfach vor.",
       "unknownKey": "{{table}}, Zeile {{row}}: Der Schlüssel {{key}} verweist auf keine Zeile.",
@@ -942,7 +958,10 @@
       "duplicateSupplier": "{{table}}, Zeile {{row}}: Diese Kultur hat bereits ein Angebot von {{value}}.",
       "missingColumn": "{{table}}: Die Spalte „{{field}}“ fehlt.",
       "missingTable": "Die Tabelle „{{table}}“ fehlt.",
-      "formulaCell": "{{table}}, Zeile {{row}}: „{{field}}“ enthält eine Formel. Trage den Wert direkt ein."
+      "formulaCell": "{{table}}, Zeile {{row}}: „{{field}}“ enthält eine Formel. Trage den Wert direkt ein.",
+      "plantHealthEdited": "{{table}}, Zeile {{row}}: Die Schädlings- und Krankheitseinträge wurden geändert, als Herkunft steht aber „{{value}}“. Wähle „{{own}}“, um die Änderung zu übernehmen, oder leere die Einträge.",
+      "plantHealthAmbiguous": "{{table}}, Zeile {{row}}: „{{value}}“ passt zu mehreren Katalogverweisen in „{{sheet}}“. Lösche dort die Zeilen, die nicht mehr gelten.",
+      "plantHealthUnlisted": "{{table}}, Zeile {{row}}: „{{value}}“ steht nicht mehr bei {{key}} und wird nicht importiert."
     },
     "offers": {
       "summary": "Lieferantenangebote: {{offers}} · Packungsgrößen: {{packages}}",
@@ -2478,6 +2497,16 @@
     "qualifiedVariety": "Sortenbezogener Beleg: {{name}}",
     "speciesHost": "Beleg auf Ebene der Kulturart; Sortenhinweise beachten.",
     "relationshipsError": "Wirtsbeziehungen konnten nicht geladen werden.",
-    "relationshipsActionHint": "Wähle einen Katalogeintrag, um belegte Wirtsbeziehungen anzusehen."
+    "relationshipsActionHint": "Wähle einen Katalogeintrag, um belegte Wirtsbeziehungen anzusehen.",
+    "spreadsheet": {
+      "names": "Schädlings- und Krankheitseinträge",
+      "state": "Herkunft der Schädlings- und Krankheitseinträge",
+      "states": {
+        "own": "Eigene Auswahl",
+        "inherited": "Von der Kultur übernommen",
+        "empty": "Ausdrücklich keine Einträge",
+        "unspecified": "Nicht angegeben"
+      }
+    }
   }
 }
