@@ -491,3 +491,29 @@ class WhatsNewApiTest(APITestCase):
         self.assertEqual(row.whats_new_seen, [])
         self.assertIsNotNone(row.whats_new_summary_at)
         self.assertLessEqual(row.whats_new_summary_at, timezone.now())
+
+
+class E2ETimelineFixtureTest(TestCase):
+    def test_publishes_scenario_timeline_and_resets_only_its_rows(self):
+        from accounts import e2e_whats_new
+
+        user = get_user_model().objects.create_user(
+            username='e2e', email='s1-admin@e2e.local', password='x'
+        )
+        first = e2e_whats_new.publish(
+            's1',
+            'r1',
+            [{'key': 'a'}, {'key': 'fix', 'category': 'fixed', 'highlight': False}],
+            [user.email],
+        )
+        self.assertEqual(first, {'status': 'activated', 'entries': ['e2e-s1-a', 'e2e-s1-fix']})
+        user.refresh_from_db()
+        self.assertLess(user.date_joined, timezone.now() - timedelta(days=29))
+        UserProjectSettings.objects.create(user=user, whats_new_summary_at=timezone.now())
+        e2e_whats_new.expire_cooldown([user.email])
+        row = UserProjectSettings.objects.get(user=user)
+        self.assertLess(row.whats_new_summary_at, timezone.now() - timedelta(days=7))
+        e2e_whats_new.reset('s1')
+        self.assertFalse(ReleaseNoteEntry.objects.exists())
+        self.assertFalse(ReleaseNotePublication.objects.exists())
+        self.assertIsNone(ReleaseNoteFeed.objects.get().active)

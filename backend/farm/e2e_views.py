@@ -17,6 +17,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from config.frontend_urls import build_public_frontend_url
 
+from accounts import e2e_whats_new
 from accounts.consent import record_acceptance
 from accounts.models import DocumentConsent
 from accounts.trust import grant_established_trust
@@ -135,6 +136,13 @@ class E2EInvitationFixtureView(APIView):
             return Response(self._remove_member(scenario))
         if action == 'revoke_invitation':
             return Response(self._revoke_invitation(request, scenario))
+        if action == 'whats_new_publish':
+            return Response(e2e_whats_new.publish(
+                scenario, _scenario_slug(str(request.data.get('release', ''))),
+                list(request.data.get('entries', [])), _scenario_user_emails(scenario),
+            ))
+        if action == 'whats_new_expire_cooldown':
+            return Response(e2e_whats_new.expire_cooldown(_scenario_user_emails(scenario)))
         raise PermissionDenied('Unsupported E2E action.')
 
     def _reset(self, scenario: str) -> None:
@@ -156,6 +164,7 @@ class E2EInvitationFixtureView(APIView):
         ProjectInvitation.objects.filter(project__slug=scenario).delete()
         Project.objects.filter(slug=scenario).delete()
         User.objects.filter(email__in=scenario_emails).delete()
+        e2e_whats_new.reset(scenario)
 
     def _setup_empty_user(self, scenario: str) -> dict[str, object]:
         self._reset(scenario)

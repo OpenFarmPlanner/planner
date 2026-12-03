@@ -179,6 +179,8 @@ is never committed or carried by the version PR.
 - **Planner app (#2054):** reads only the activated manifest. Which entries a
   user has seen is user state in the app; "new" means "an ID the user has not
   seen", never "a higher version". Rollbacks therefore do not re-announce.
+  The app side is described in [Activation in the app](#activation-in-the-app)
+  and [What's New in the app](#whats-new-in-the-app).
 
 ## Lifecycle rules
 
@@ -215,6 +217,123 @@ valid empty manifest. All entries in the first manifest Ops activates were
 therefore written after production's previous release and are genuinely new
 there. From then on, the user's seen IDs (not a version comparison) are the
 baseline.
+
+In the app, an entry counts as new for an account only when its environment
+first activated it **after the account was created** and the activation was
+not a historical baseline (`--historical`, below). Existing accounts therefore
+start from the first activation, newly registered accounts start at whatever is
+already active, and the earlier history stays readable in the app without
+being announced.
+
+## Activation in the app
+
+Planner never activates anything by itself: until an operator activates a
+manifest, the What's New menu entry shows a quiet empty history and nothing is
+announced. Activation is a management command on the deployed installation, so
+it is reachable only with shell access to that host; there is no HTTP endpoint
+and the admin shows the activations read-only.
+
+```bash
+python manage.py activate_release_notes \
+  --manifest /path/release-notes.json \
+  --environment production \
+  --deployment-id <stable id of this deployment, e.g. the Ops run id> \
+  --deployed-at 2026-12-03T10:15:00Z \
+  --commit <40-hex SHA of the deployed commit> \
+  [--historical] [--check]
+```
+
+| Check | Rejects with |
+|---|---|
+| Manifest: known `format`, `schema_version` 1, all seven languages, every entry field, plain text only (the same rules as fragments), `/app/` links only, `replaced` consistent, `content_sha256` recomputed over `entries` and `replaced`, at most 5 MB | exit 3 |
+| `--environment` equals the installation's `DEPLOYMENT_ENVIRONMENT` (staging activates only on staging, with its own database and account state) | exit 3 |
+| `--commit` equals `source.commit`; when the backend runs from a Git checkout, its `HEAD` must equal it too; `source.app_version` equals the running version | exit 3 |
+| `--deployed-at` has a UTC offset; `--deployment-id` matches `[A-Za-z0-9][A-Za-z0-9._:+-]{0,127}` | exit 3 (argparse errors: exit 2) |
+| The environment's active deployment started at or after `--deployed-at` | exit 4 (stale) |
+| The same `--deployment-id` was activated with a different commit, content, time or baseline flag, or was already replaced by a later deployment | exit 4 (stale/conflict) |
+
+On success the command prints one JSON line with `status` `activated`, or
+`unchanged` when exactly this deployment is already active (a retry is a
+no-op), or `valid` with `--check`, which validates without writing. Ordering
+uses the deployment start time the operator states, never the app version,
+tag names or commit dates: a rollback is a newer deployment of an older commit
+and is accepted. One transaction locks the environment's feed row, stores the
+publication, updates the entries and moves the active pointer, so concurrent
+attempts are serialized and a failed attempt changes nothing.
+
+Entries are kept per environment and entry ID. An entry missing from the newly
+active manifest becomes unavailable: it leaves the automatic overview and the
+unread count and stays in the history marked "no longer available"; an ID
+listed in `replaced` is hidden instead. Deploying it again makes it available
+with its original first-activation date, and accounts that saw it never see it
+as new again. `--historical` marks the entries this activation introduces as
+history only (an explicit baseline, for example for a first activation that
+should announce nothing).
+
+Ops (#2055) calls the command after a successful production verification,
+with the manifest built from the exact deployed tag (`make release-notes`),
+and treats exit 4 as "a newer deployment is already active", not as a failure
+to retry.
+
+## What's New in the app
+
+- **Menu.** "Was ist neu?" sits in the App group of the existing topbar menu
+  (desktop and compact layouts). While the account has unread entries, the
+  menu button carries a small dot (on the compact layout only when no
+  notification count is shown) and the entry a "Neu" marker.
+- **History.** A dialog lists every active or retained entry grouped by the
+  date of its first activation and then by New / Improved / Fixed, in the
+  active UI language, with optional details and the entry's in-app link.
+  Opening it acknowledges exactly the unread entries of that fetched snapshot;
+  content activated afterwards stays unread.
+- **Automatic overview.** After sign-in or a restored session, once per app
+  opening, the app may show one dialog with at most three highlights
+  (`highlight = true`, newest activation first). It appears only when an unread
+  highlight was activated after the last overview, the last overview is at
+  least seven days old, the account has "Show updates automatically" on, a
+  project is open outside onboarding/setup prompts, and the page is at a safe
+  point: no unsaved edits (anything using `useNavigationBlocker` or
+  `useBeforeUnloadProtection`), no pressed pointer or drag, no open dialog,
+  menu or grid cell edit and no typing. If it is not safe at that moment, it
+  waits for the next app opening; a status refresh later in the session never
+  opens it. The claim is a single locked request, so parallel tabs and devices
+  show it at most once. It records only the shown entries; omitted highlights
+  stay unread in the history and can fill a later overview, but never trigger
+  one alone.
+- **Account state** lives on `UserProjectSettings` (`whats_new_seen`,
+  `whats_new_summarized`, `whats_new_summary_at`, `whats_new_auto_show`), so it
+  follows the account across projects, devices and tabs (tabs reconcile on
+  focus, visibility and a `BroadcastChannel` message after each write), and
+  resetting hints does not touch it. Language switches and translation
+  corrections change no state. A failed status or history request leaves the
+  app usable; the history dialog then shows the error with a retry.
+- **API** (session-authenticated, `account` must be the signed-in user):
+  `GET /api/auth/account/whats-new/status/?account=`,
+  `GET /api/auth/account/whats-new/?account=&language=`,
+  `POST /api/auth/account/whats-new/` with `{"event": "seen", "entries": [...]}`
+  or `{"event": "auto_show", "enabled": bool}`, and
+  `POST /api/auth/account/whats-new/summary/` (the claim). GET requests never
+  write; responses are never cached by the service worker.
+
+### Reproducing the cases without production data
+
+- **Backend tests** (`backend/accounts/tests/test_whats_new.py`) run a
+  synthetic timeline with mocked clocks: exact identity, unchanged-version
+  hotfix, stale and conflicting activations, retries, rollback and redeploy,
+  replacement, baseline, the seven-day cooldown, two accounts, opt-out and the
+  query count of the history.
+- **Browser** (`frontend/e2e/whats-new.spec.ts`) uses the debug-only E2E
+  fixture (`whats_new_publish`, `whats_new_expire_cooldown`; only with
+  `DEBUG=True` and `E2E_TEST_TOKEN`) with two accounts and two browser
+  contexts.
+- **Manually on a local or throwaway database:** build a manifest from a
+  local commit (`python3 scripts/release_notes.py build --revision HEAD
+  --output /tmp/notes.json`), make sure `config/version.py` of the running
+  backend matches its `app_version`, and activate it with
+  `--environment development --commit "$(git rev-parse HEAD)"` and an
+  increasing `--deployed-at`. To see the overview again before seven days have
+  passed, move `whats_new_summary_at` of your own local account back in the
+  Django shell. Never do this on production data.
 
 ## Synthetic example and tests
 
