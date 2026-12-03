@@ -196,14 +196,12 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
   onCancel: () => void;
   onEscape: () => void;
   onRemove?: () => void;
-  /** Starts moving this area together with others: the touch route to a move selection (#1779). */
-  onMoveSeveral?: () => void;
   /** Undo and redo of the unsaved measurements (#1780). */
   history?: { canUndo: boolean; canRedo: boolean; onUndo: () => void; onRedo: () => void };
   /** The measurement group lost focus. */
   onInputsBlur?: () => void;
 }>(function GraphicalDimensionToolbar({
-  name, correction, automatic, allowPartial, values, notice, saving, blocked, error, unchanged, focusInputs, onChange, onSave, onCancel, onEscape, onMoveSeveral,
+  name, correction, automatic, allowPartial, values, notice, saving, blocked, error, unchanged, focusInputs, onChange, onSave, onCancel, onEscape,
   history, onInputsBlur, reviewCurrent, onDeclaredAreaChange, onRemove,
 }, ref) {
   const { t } = useTranslation(['fields', 'common', 'hierarchy']);
@@ -220,7 +218,6 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
     : (normalizeAreaValue(parseAreaValue(values.declaredArea)) ?? 0) > 0;
   const canSave = measured && !saving && !blocked && !unchanged && !reviewCurrent;
   const toolbarTitle = correction ? t('hierarchy:geometryChange.correction') : name;
-  const moveSeveralLabel = t('graphical.moveSelection.start');
   return (
     <GraphicalContextToolbar ref={ref} label={correction ? toolbarTitle : t('graphical.dimensions.title', { name })} title={toolbarTitle}
       hint={notice} testId="graphical-area-dimensions"
@@ -256,15 +253,6 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
           <IconButton aria-label={t('common:actions.delete')} aria-keyshortcuts="Delete" color="error"
             onClick={onRemove} sx={{ width: 44, height: 44 }}><DeleteOutlineIcon fontSize="small" /></IconButton>
         </AppTooltip>}
-        {onMoveSeveral && unchanged && (
-          <AppTooltip title={moveSeveralLabel}>
-            <Button onClick={onMoveSeveral} disabled={saving} aria-label={moveSeveralLabel}
-              sx={{ minHeight: 44, minWidth: { xs: 44, sm: 64 }, px: { xs: 0, sm: 2 } }}>
-              <OpenWithIcon sx={{ display: { xs: 'block', sm: 'none' } }} fontSize="small" />
-              <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>{moveSeveralLabel}</Box>
-            </Button>
-          </AppTooltip>
-        )}
         {!automatic && <Button onClick={onCancel} sx={{ minHeight: 44, px: { xs: 1, sm: 2 } }}>{t('common:actions.cancel')}</Button>}
         {!automatic && <Button type="submit" form="graphical-dimension-form" variant="contained" disabled={!canSave}
           sx={{ minHeight: 44, px: { xs: 1, sm: 2 } }}>{t('common:actions.save')}</Button>}

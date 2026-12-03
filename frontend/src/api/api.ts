@@ -131,6 +131,7 @@ export async function fetchAllPaginated<T>(
   initialPath: string,
   signal?: AbortSignal,
   sourceSeason?: number | null,
+  expectedProjectId?: number,
 ): Promise<PaginatedResponse<T>> {
   const results: T[] = [];
   const [basePath] = initialPath.split('?');
@@ -139,8 +140,8 @@ export async function fetchAllPaginated<T>(
   let count = 0;
 
   while (nextPath) {
-    const response: { data: PaginatedResponse<T> } = signal || sourceSeason !== undefined
-      ? await http.get<PaginatedResponse<T>>(nextPath, { signal, ...seasonRequestConfig(sourceSeason) })
+    const response: { data: PaginatedResponse<T> } = signal || sourceSeason !== undefined || expectedProjectId !== undefined
+      ? await http.get<PaginatedResponse<T>>(nextPath, { signal, expectedProjectId, ...seasonRequestConfig(sourceSeason) })
       : await http.get<PaginatedResponse<T>>(nextPath);
     results.push(...response.data.results);
     count = response.data.count;
@@ -188,7 +189,7 @@ const withActiveProject = <T extends object>(data: T): T | (T & { project: numbe
 
 export const cropAPI = {
   list: (url = '/crops/') => http.get<PaginatedResponse<Crop>>(url),
-  listAll: (signal?: AbortSignal) => fetchAllPaginated<Crop>('/crops/', signal),
+  listAll: (signal?: AbortSignal, expectedProjectId?: number) => fetchAllPaginated<Crop>('/crops/', signal, undefined, expectedProjectId),
   get: (id: number) => http.get<Crop>(`/crops/${id}/`),
   duplicateCheck: (params: { name: string; variety: string; exclude_id?: number }, signal?: AbortSignal) =>
     http.get<CropDuplicateCheckResponse>('/crops/duplicate-check/', { params, signal }),
@@ -485,7 +486,7 @@ export const cropSupplierDataAPI = {
 export const cropCompanionAPI = {
   // Unpaginated: a project's whole neighbour list, a relation between two
   // Kulturen once (see docs/crop-companions.md).
-  list: () => http.get<CropCompanion[]>('/crop-companions/'),
+  list: (expectedProjectId?: number) => http.get<CropCompanion[]>('/crop-companions/', { expectedProjectId }),
   /** One Kultur's relations, from both sides of a pair. */
   listForCrop: (crop: number) => http.get<CropCompanion[]>('/crop-companions/', { params: { crop } }),
   create: (data: Omit<CropCompanion, 'id'>) => http.post<CropCompanion>('/crop-companions/', data),

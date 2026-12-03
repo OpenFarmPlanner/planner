@@ -416,9 +416,10 @@
         "showGraphical": "Mostrar vista gráfica",
         "toggleGraphicalEdit": "Ativar ou desativar a edição de áreas",
         "selectAllOfKind": "Selecionar no gráfico todas as áreas de cultivo do mesmo tipo (Shift- ou Ctrl-clique acrescenta à seleção)",
-        "moveSelection": "Mover os canteiros ou parcelas selecionados em «Editar áreas» (com Shift, 1 m)",
-        "selectionBox": "Em «Editar áreas», manter Shift e desenhar uma caixa a partir de um espaço livre para selecionar canteiros ou parcelas",
-        "duplicateSelection": "Duplicar no gráfico as áreas de cultivo selecionadas"
+        "moveSelection": "Mover a seleção (1 m com Shift)",
+        "selectionBox": "Traçar um retângulo de seleção a partir de um espaço vazio",
+        "duplicateSelection": "Duplicar no gráfico as áreas de cultivo selecionadas",
+        "multipleSelection": "Use Shift-clique ou Ctrl/⌘-clique para adicionar ou remover objetos. Num ecrã tátil, prima um objeto sem soltar, escolha «Selecionar vários» e toque nos outros objetos."
       },
       "plans": {
         "title": "Plano de cultivo",

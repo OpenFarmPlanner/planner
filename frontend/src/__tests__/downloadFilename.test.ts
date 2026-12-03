@@ -52,6 +52,15 @@ describe('generated download filenames', () => {
     }
   });
 
+  it('sanitizes caller parts and retains the extension within the component byte limit', () => {
+    const t = () => 'CON';
+    expect(buildDownloadFilename(t, 'crop', 'ods')).toBe('_CON.ods');
+    const filename = buildDownloadFilename(t, 'crop', 'xlsx', ['/Résumé:' + '苗'.repeat(160)]);
+    expect(filename).toMatch(/^CON__Résumé_苗+\.xlsx$/);
+    expect(new TextEncoder().encode(filename).byteLength).toBeLessThanOrEqual(255);
+    expect(() => buildDownloadFilename(t, 'crop', '../ods')).toThrow();
+  });
+
   it('keeps user-provided parts as slugs and never drops the extension', () => {
     const t = i18n.getFixedT('de') as unknown as (key: string) => string;
     const named = { ...crop, supplier: { id: 1, name: 'Müller & Söhne' }, variety: 'Grüner Zwerg' } as Crop;

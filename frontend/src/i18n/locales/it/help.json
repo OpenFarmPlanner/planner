@@ -274,7 +274,9 @@
             "Fai clic su un'aiuola o un appezzamento per mostrarne i dettagli.",
             "Usa Modifica superfici per spostare aiuole e appezzamenti.",
             "Trascina uno spazio vuoto per spostare la vista.",
-            "Usa lo zoom con la rotellina del mouse o un gesto di pizzicamento."
+            "Usa lo zoom con la rotellina del mouse o un gesto di pizzicamento.",
+            "Usa Maiusc-clic o Ctrl/⌘-clic per aggiungere o togliere oggetti. Sul touchscreen tieni premuto un oggetto, scegli «Seleziona più elementi» e tocca gli altri oggetti.",
+            "Usa il rettangolo di selezione o trascina da uno spazio vuoto tenendo premuto Maiusc. Trascina un oggetto selezionato per spostare il gruppo."
           ]
         },
         {

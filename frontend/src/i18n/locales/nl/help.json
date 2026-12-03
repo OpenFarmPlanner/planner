@@ -274,7 +274,9 @@
             "Klik op een bed of perceel om details te tonen.",
             "Gebruik Oppervlakten bewerken om bedden en percelen te verplaatsen.",
             "Sleep in de lege ruimte om de weergave te verschuiven.",
-            "Zoom met het muiswiel of een knijpbeweging."
+            "Zoom met het muiswiel of een knijpbeweging.",
+            "Voeg objecten toe of verwijder ze met Shift-klik of Ctrl/⌘-klik. Houd op een aanraakscherm een object ingedrukt, kies ‘Meerdere selecteren’ en tik op andere objecten.",
+            "Gebruik de selectierechthoek of sleep met Shift vanuit een lege ruimte. Versleep een geselecteerd object om de groep te verplaatsen."
           ]
         },
         {

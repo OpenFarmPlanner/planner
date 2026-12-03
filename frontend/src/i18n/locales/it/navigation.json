@@ -416,9 +416,10 @@
         "showGraphical": "Mostra vista grafica",
         "toggleGraphicalEdit": "Attiva o termina la modifica delle superfici",
         "selectAllOfKind": "Seleziona nel grafico tutte le superfici coltivate dello stesso tipo (Maiusc- o Ctrl-clic amplia la selezione)",
-        "moveSelection": "Spostare le aiuole o gli appezzamenti selezionati in «Modifica superfici» (con Maiusc di 1 m)",
-        "selectionBox": "In «Modifica superfici», tenere premuto Maiusc e tracciare un riquadro da uno spazio libero per selezionare aiuole o appezzamenti",
-        "duplicateSelection": "Duplicare nel grafico le superfici coltivate selezionate"
+        "moveSelection": "Sposta la selezione (1 m con Maiusc)",
+        "selectionBox": "Traccia un rettangolo di selezione da uno spazio vuoto",
+        "duplicateSelection": "Duplicare nel grafico le superfici coltivate selezionate",
+        "multipleSelection": "Usa Maiusc-clic o Ctrl/⌘-clic per aggiungere o togliere oggetti. Sul touchscreen tieni premuto un oggetto, scegli «Seleziona più elementi» e tocca gli altri oggetti."
       },
       "plans": {
         "title": "Piano colturale",

@@ -141,7 +141,7 @@ describe('useIndividualPlants position drafts', () => {
     const { result } = renderHook(() => useIndividualPlants(5, season, true));
     await waitFor(() => expect(result.current.plans).toEqual([original]));
     await act(async () => {
-      if (action === 'move') await result.current.moveSavedStem(original, 'a', { dx_m: 0.3, dy_m: 0 });
+      if (action === 'move') await result.current.moveSavedStems(original, ['a'], { dx_m: 0.3, dy_m: 0 });
       else await result.current.removeSavedStems([{ planId: 7, stemIds: ['a'] }], 'position');
     });
     await waitFor(() => expect(result.current.plans).toEqual([confirmed]));

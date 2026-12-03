@@ -1,35 +1,15 @@
-/**
- * The crop export format is a per-viewer convenience: the dialog preselects
- * the format this browser used last. A first-time export defaults to the
- * open OpenDocument format.
- */
-import type { SpreadsheetExportFormat } from './spreadsheetExport';
+import { DEFAULT_TABULAR_FORMAT, TABULAR_FORMATS, readExportFormat, saveExportFormat } from '../export/tabularFormats';
 
-export type CropExportFormat = SpreadsheetExportFormat | 'json';
+export const CROP_EXPORT_FORMATS = [...TABULAR_FORMATS, 'json'] as const;
+export type CropExportFormat = typeof CROP_EXPORT_FORMATS[number];
 
-export const DEFAULT_EXPORT_FORMAT: CropExportFormat = 'ods';
+export const DEFAULT_EXPORT_FORMAT: CropExportFormat = DEFAULT_TABULAR_FORMAT;
 const EXPORT_FORMAT_STORAGE_KEY = 'ofp.crops.exportFormat';
-const EXPORT_FORMATS: readonly CropExportFormat[] = ['ods', 'xlsx', 'csv', 'json'];
-
-const isExportFormat = (value: string | null): value is CropExportFormat => (
-  value !== null && (EXPORT_FORMATS as readonly string[]).includes(value)
-);
 
 export function readStoredExportFormat(unavailableFallback = DEFAULT_EXPORT_FORMAT): CropExportFormat {
-  try {
-    const stored = window.localStorage.getItem(EXPORT_FORMAT_STORAGE_KEY);
-    return isExportFormat(stored) ? stored : DEFAULT_EXPORT_FORMAT;
-  } catch {
-    return unavailableFallback;
-  }
+  return readExportFormat(EXPORT_FORMAT_STORAGE_KEY, CROP_EXPORT_FORMATS, DEFAULT_EXPORT_FORMAT, unavailableFallback);
 }
 
 export function storeExportFormat(format: CropExportFormat): boolean {
-  try {
-    window.localStorage.setItem(EXPORT_FORMAT_STORAGE_KEY, format);
-    return true;
-  } catch {
-    // Let the caller retain the successful choice for this visit.
-    return false;
-  }
+  return saveExportFormat(EXPORT_FORMAT_STORAGE_KEY, format);
 }

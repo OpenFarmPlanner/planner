@@ -213,7 +213,7 @@
       "hint": "Toque ou clique em áreas do mesmo tipo para as selecionar",
       "remove": "Remover áreas",
       "clear": "Limpar seleção",
-      "start": "Selecionar várias"
+      "start": "Selecionar vários"
     },
     "navigation": {
       "rotateLeftShortcut": "Shift+R"
@@ -231,21 +231,19 @@
     },
     "moveSelection": {
       "layouts": {
-        "label": "Mover disposições de plantação",
-        "title_one": "Mover {{count}} disposição de plantação",
-        "title_many": "Mover {{count}} disposições de plantação",
-        "title_other": "Mover {{count}} disposições de plantação",
-        "hint": "Toque noutras disposições do mesmo canteiro ou clique com Shift. Arraste-as ou use as setas para movê-las em conjunto (10 cm, com Shift 1 m).",
+        "label": "Disposições de plantação selecionadas",
+        "title_one": "{{count}} disposição de plantação selecionada",
+        "title_many": "{{count}} disposições de plantação selecionadas",
+        "title_other": "{{count}} disposições de plantação selecionadas",
         "sameBed": "Selecione disposições do mesmo canteiro.",
         "outside": "Mantenha as disposições selecionadas dentro do respetivo canteiro.",
         "changed": "As disposições ou o canteiro foram alterados. Verifique as posições atuais e tente novamente.",
         "overlap": "Outra cultura ocupa parte do destino durante o mesmo período."
       },
-      "label": "Mover canteiros",
-      "title_one": "Mover {{count}} canteiro",
-      "title_many": "Mover {{count}} canteiros",
-      "title_other": "Mover {{count}} canteiros",
-      "hint": "Toque ou clique com Shift noutras áreas. Arraste ou use as setas para as mover todas (10 cm, com Shift 1 m).",
+      "label": "Canteiros selecionados",
+      "title_one": "{{count}} canteiro selecionado",
+      "title_many": "{{count}} canteiros selecionados",
+      "title_other": "{{count}} canteiros selecionados",
       "saveError": "Não foi possível guardar as posições.",
       "clear": "Limpar seleção",
       "overlap": "Esta posição sobrepõe-se a uma área de cultivo vizinha.",
@@ -253,12 +251,11 @@
       "busy": "Está a ser guardada outra alteração neste projeto. Tenta novamente.",
       "outside": "Mantém a seleção dentro da área que a contém.",
       "parcels": {
-        "label": "Mover parcelas",
-        "title_one": "Mover {{count}} parcela",
-        "title_many": "Mover {{count}} parcelas",
-        "title_other": "Mover {{count}} parcelas"
-      },
-      "start": "Mover várias"
+        "label": "Parcelas selecionadas",
+        "title_one": "{{count}} parcela selecionada",
+        "title_many": "{{count}} parcelas selecionadas",
+        "title_other": "{{count}} parcelas selecionadas"
+      }
     },
     "planCreated": "Série para «{{bed}}» criada.",
     "openPlan": "Abrir série",
@@ -548,7 +545,7 @@
       "hint": "Toque ou clique nas plantas para as selecionar",
       "remove": "Remover plantas",
       "clear": "Limpar seleção",
-      "start": "Selecionar várias"
+      "start": "Selecionar vários"
     }
   }
 }

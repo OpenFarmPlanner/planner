@@ -48,7 +48,7 @@ function isRead(config: InternalAxiosRequestConfig): boolean {
 
 function cacheKey(config: InternalAxiosRequestConfig): string | null {
   const url = config.url ?? '';
-  if ((config.method ?? 'get').toLowerCase() !== 'get' || config.signal || !CACHEABLE_LIST.test(url)) {
+  if ((config.method ?? 'get').toLowerCase() !== 'get' || config.signal || config.expectedProjectId !== undefined || !CACHEABLE_LIST.test(url)) {
     return null;
   }
   return JSON.stringify([

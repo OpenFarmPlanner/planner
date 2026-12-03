@@ -213,7 +213,7 @@
       "hint": "Touchez ou cliquez des surfaces du même type pour les sélectionner",
       "remove": "Retirer les surfaces",
       "clear": "Effacer la sélection",
-      "start": "En sélectionner plusieurs"
+      "start": "Sélection multiple"
     },
     "navigation": {
       "rotateLeftShortcut": "Maj+R"
@@ -231,21 +231,19 @@
     },
     "moveSelection": {
       "layouts": {
-        "label": "Déplacer les dispositions de plantation",
-        "title_one": "Déplacer {{count}} disposition de plantation",
-        "title_many": "Déplacer {{count}} dispositions de plantation",
-        "title_other": "Déplacer {{count}} dispositions de plantation",
-        "hint": "Touchez d’autres dispositions de la même planche ou cliquez avec Maj. Faites-les glisser ou utilisez les flèches pour les déplacer ensemble (10 cm, 1 m avec Maj).",
+        "label": "Dispositions de plantation sélectionnées",
+        "title_one": "{{count}} disposition de plantation sélectionnée",
+        "title_many": "{{count}} dispositions de plantation sélectionnées",
+        "title_other": "{{count}} dispositions de plantation sélectionnées",
         "sameBed": "Sélectionnez des dispositions de la même planche.",
         "outside": "Gardez les dispositions sélectionnées à l’intérieur de leur planche.",
         "changed": "Les dispositions ou leur planche ont changé. Vérifiez les positions actuelles et réessayez.",
         "overlap": "Une autre culture occupe une partie de la destination pendant la même période."
       },
-      "label": "Déplacer des planches",
-      "title_one": "Déplacer {{count}} planche",
-      "title_many": "Déplacer {{count}} planches",
-      "title_other": "Déplacer {{count}} planches",
-      "hint": "Touchez ou cliquez avec Maj d’autres surfaces. Faites glisser ou utilisez les flèches pour toutes les déplacer (10 cm, avec Maj 1 m).",
+      "label": "Planches sélectionnées",
+      "title_one": "{{count}} planche sélectionnée",
+      "title_many": "{{count}} planches sélectionnées",
+      "title_other": "{{count}} planches sélectionnées",
       "saveError": "Les positions n’ont pas pu être enregistrées.",
       "clear": "Effacer la sélection",
       "overlap": "Cette position chevauche une surface de culture voisine.",
@@ -253,12 +251,11 @@
       "busy": "Une autre modification est en cours d’enregistrement dans ce projet. Réessayez.",
       "outside": "Gardez la sélection dans la surface qui la contient.",
       "parcels": {
-        "label": "Déplacer des parcelles",
-        "title_one": "Déplacer {{count}} parcelle",
-        "title_many": "Déplacer {{count}} parcelles",
-        "title_other": "Déplacer {{count}} parcelles"
-      },
-      "start": "Déplacer plusieurs"
+        "label": "Parcelles sélectionnées",
+        "title_one": "{{count}} parcelle sélectionnée",
+        "title_many": "{{count}} parcelles sélectionnées",
+        "title_other": "{{count}} parcelles sélectionnées"
+      }
     },
     "planCreated": "Série pour « {{bed}} » créée.",
     "openPlan": "Ouvrir la série",
@@ -548,7 +545,7 @@
       "hint": "Touchez ou cliquez sur des plants pour les sélectionner",
       "remove": "Supprimer les plants",
       "clear": "Effacer la sélection",
-      "start": "En sélectionner plusieurs"
+      "start": "Sélection multiple"
     }
   }
 }
