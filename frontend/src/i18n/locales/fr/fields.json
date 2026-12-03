@@ -109,6 +109,7 @@
       "moreTasks_many": "+{{count}} autres tâches"
     },
     "taskLayer": {
+      "tomorrow": "Demain",
       "title": "Tâches des planches",
       "show": "Afficher les tâches",
       "urgency": {

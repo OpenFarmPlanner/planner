@@ -517,7 +517,7 @@ export default function GraphicalFields({
     /** In Edit graphic the box feeds the move selection, otherwise the plant or area multi-selection. */
     target: 'move' | 'select';
   } | null>(null);
-  const objects = useGraphicalObjectInteraction(areaInteractionEnabled, activeLocationId, displayMode, editingAreas,
+  const objects = useGraphicalObjectInteraction(areaInteractionEnabled, activeLocationId, editingAreas,
     (key, additive, previewed, touch) => {
       if (key.startsWith('plant:')) {
         if ((additive || touch) && layoutMoveSelection) return true;
@@ -648,6 +648,9 @@ export default function GraphicalFields({
     placePlans: placeableBedPlans,
     onPlacePlan: (id: number) => openExistingCropLayout(id),
     positionedPlans: new Map(cropLayoutsByBed.get(selectedBedId)?.map(({ plan }) => [plan.id, planChoice(plan)])),
+    outsidePeriodLayouts: cropLayoutsByBed.get(selectedBedId)?.filter(entry => entry.taskOnly
+      && (!objects.selectedCropLayoutIds?.length || objects.selectedCropLayoutIds.includes(entry.plan.id)))
+      .map(({ plan }) => plan.id),
     onSelectLayout: (id: number) => objects.select(graphicalObjectKey('bed', selectedBedId), [id]),
   } : undefined;
   const coarsePointer = useMediaQuery('(pointer: coarse)');
@@ -2960,7 +2963,6 @@ export default function GraphicalFields({
     deltaX: number,
     deltaY: number,
   ): void => {
-    objects.clearHover();
     updateViewport(locationId, (current) => ({
       ...current,
       x: current.x + deltaX,
@@ -3097,7 +3099,6 @@ export default function GraphicalFields({
       return;
     }
     if (Math.hypot(pointer.x - session.startPointerX, pointer.y - session.startPointerY) <= GRAPHICAL_DRAG_DISTANCE) return;
-    objects.clearHover();
     if ("touches" in event.evt) {
       event.evt.preventDefault();
     }
@@ -4466,7 +4467,6 @@ export default function GraphicalFields({
                     onMouseLeave={() => {
                       handleStageMouseUp(locationId);
                       objects.cancelPress();
-                      objects.clearHover();
                       const stage = stageRefs.current[locationId];
                       if (stage) stage.container().style.cursor = '';
                     }}
@@ -4807,7 +4807,7 @@ export default function GraphicalFields({
                         ? () => requestAreaRemoval([...selectedAreaKeys]) : undefined} />
                   )}
                   {areaInteractionEnabled && <GraphicalObjectOverlays interaction={objects} objects={objectModel}
-                    viewport={viewport} stageWidth={stageWidth} stageHeight={drawingHeight} root={activeCanvasRef}
+                    viewport={viewport} stageWidth={stageWidth} stageHeight={drawingHeight}
                     openDetails={details} onOpenCrop={onOpenIndividualCrop} onFocusObject={focusArea} onZoomObject={zoomToArea}
                     editingAreas={editingAreas} hidePreview={Boolean(cropLayout.edit)} selectedEditPlant={graphicEditPlantKey}
                     canEditPlant={canEditPlant} onEditPlant={editPlant}
@@ -4901,12 +4901,8 @@ export default function GraphicalFields({
                     onStartCropPlan={individualSeason && individualPlants.canEdit && !cropDraftActive
                       ? object => startCropPlan({ kind: object.type, id: object.id }) : undefined}
                     cropReference={showCrops ? cropReference : undefined}
-                    hoverLayerData={(showTasks || showCrops) && activeSeasonId !== undefined ? {
-                      byBed: openTasksByBed, summaries: taskSummaries, plantSummaries: plantTaskSummaries,
-                      bounds: showTasks ? { today, upcomingEnd } : undefined,
-                      crops: showCrops ? cropsByBed : undefined, cropLoading: showCrops && locationPlans.loading,
-                      cropFailed: showCrops && locationPlans.failed,
-                    } : undefined}
+                    taskLayer={showTasks && activeSeasonId !== undefined
+                      ? { summaries: taskSummaries, plantSummaries: plantTaskSummaries } : undefined}
                     seasonId={activeSeasonId} canComplete={canCompleteTasks} showLocationLabel={showFallbackLocationLabel} />}
                   </Box>
                 </Box>

@@ -109,6 +109,7 @@
       "moreTasks_many": "+{{count}} tareas más"
     },
     "taskLayer": {
+      "tomorrow": "Mañana",
       "title": "Tareas del bancal",
       "show": "Mostrar tareas",
       "urgency": {

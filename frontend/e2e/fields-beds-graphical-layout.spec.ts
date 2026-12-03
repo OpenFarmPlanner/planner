@@ -288,11 +288,11 @@ test('keeps growing-area annotations clear of dense beds and preserves access to
   const point = shapePoint((await canvasRects(page, `field-rect-${crowded.id}`))[0]);
   await page.mouse.move(point.x, point.y);
   const tooltip = page.getByRole('tooltip');
-  await expect(tooltip).toContainText(longName);
-  expect(await tooltip.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+  await expect(tooltip).toHaveCount(0);
   await page.mouse.click(point.x, point.y);
   const preview = page.getByTestId('graphical-object-preview');
   await expect(preview).toHaveAccessibleName(longName);
+  expect(await preview.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
   await page.keyboard.press('Escape');
   const target = card.locator(`[data-graphical-object-target="field:${crowded.id}"]`);
   await target.press('Enter');
@@ -345,9 +345,10 @@ test('selects the deepest object, keeps the native blank-canvas menu and support
   const at = async (id: string, x?: number, y?: number) => shapePoint((await canvasRects(page, id))[0], x, y);
   const bedPoint = await canvasInteractionPoint(page, `bed-rect-${bed.id}`);
   await page.mouse.move(bedPoint.x, bedPoint.y);
-  await expect(page.getByRole('tooltip')).toContainText('2 × 4 m');
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
   await page.mouse.click(bedPoint.x, bedPoint.y);
   await expect(preview).toHaveAccessibleName('Lernbeet');
+  await expect(preview).toContainText('2 × 4 m');
   await expect(preview).toContainText('Lernparzelle');
   await expect(page.getByRole('tooltip')).toHaveCount(0);
   await expect(page).toHaveURL(/fields-beds$/);
@@ -363,12 +364,13 @@ test('selects the deepest object, keeps the native blank-canvas menu and support
   await expect(preview).toHaveAccessibleName('Lernhof');
   await expect(preview).toContainText('Freifläche außerhalb der Parzellen');
   await expect(preview).toContainText('552 m²');
+  await expect(preview).toContainText('24 × 28 m');
   await page.screenshot({ path: testInfo.outputPath('graphical-location-preview.png') });
   await page.keyboard.press('Escape');
   await expect(preview).toHaveCount(0);
 
   await page.mouse.move(free.x, free.y);
-  await expect(page.getByRole('tooltip')).toContainText('24 × 28 m');
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
   await page.mouse.click(free.x, free.y, { button: 'right' });
   await expect(page.getByRole('menu', { name: 'Lernhof' })).toBeVisible();
   await expect(page.getByText(/Rechtsklick auf einen Standort/)).toBeVisible();
@@ -2213,16 +2215,15 @@ test('projects demo crops by date, preserves real task urgency and remembers the
   const hover = page.getByRole('tooltip').filter({ hasText: 'Erntebeet' });
   const harvestPoint = shapePoint((await canvasRects(page, `bed-rect-${harvest}`))[0]);
   await page.mouse.move(harvestPoint.x, harvestPoint.y);
-  await expect(hover).toContainText('Erntereife prüfen');
-  await expect(hover).toContainText('Geplante Ernte');
-  await expect(hover).not.toContainText('Erntewerkzeug vorbereiten');
-  await expect(hover.getByRole('button')).toHaveCount(0);
-  await page.screenshot({ path: testInfo.outputPath('graphic-display-task-tooltip.png') });
-  await display.press('Enter');
   await expect(hover).toHaveCount(0);
+  await page.mouse.click(harvestPoint.x, harvestPoint.y);
+  const preview = page.getByTestId('graphical-object-preview');
+  await expect(preview).toContainText('Erntereife prüfen');
+  await expect(preview).toContainText('Geplante Ernte');
+  await expect(preview).not.toContainText('Erntewerkzeug vorbereiten');
+  await page.screenshot({ path: testInfo.outputPath('graphic-display-task-preview.png') });
   await page.keyboard.press('Escape');
 
-  const preview = page.getByTestId('graphical-object-preview');
   const target = (id: number) => page.locator(`[data-graphical-object-target="bed:${id}"]`);
   await target(mixed).press('Enter');
   await expect(preview).toHaveAccessibleName('Misch- und Folgebeet');
