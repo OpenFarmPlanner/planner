@@ -144,3 +144,66 @@ For a failure, inspect the failing job and download its release-results artifact
 Use **Re-run all jobs** or dispatch the same tag again. Each attempt needs fresh
 evidence from all three shards. Nightly runs diagnose regressions on main;
 production evidence requires a successful manual dispatch on the release SHA.
+
+## Backports from a deployed release
+
+Use this path when a fix has already merged to main and production must stay
+on an older release. Branch from the stable release identified by the production
+deploy marker. Cherry-pick the approved fix commits with their regression
+coverage. Record the exact paths when carrying part of a source commit. For a
+second hotfix before the next stable release, extend the currently deployed
+hotfix commit and keep all the backports listed in the plan.
+Open a review PR against a branch pointing at that stable release, and leave the
+PR open. Run CI, CodeQL, independent code and security review and the full release
+E2E workflow for its exact head. Release E2E and the configured live staging
+check remain production gates.
+
+For code-review evidence, use a completed Claude code-review job for the exact
+backport PR, base and head with the bot's unedited `Claude code review found
+no issues.` summary posted during the review. Add `claude-review` if triage
+would otherwise skip the job. Address findings before requesting a fresh
+review. An independent repository owner's GitHub approval on the exact head
+also qualifies. Security-review completion remains a separate check.
+
+A separately reviewed PR to main adds `scripts/ci/hotfix_release_plan.json`
+for the specific release. Record the `tag`, the `base` and `head` commit SHAs,
+the `review_pr` number, and the ordered `patches` from main. Each patch has a
+`commit` SHA and may specify the approved `paths`. The reviewed plan is the
+release authorization. Dispatch **Publish protected hotfix** on main as the
+release owner. When the plan file is absent, the workflow skips publication.
+The workflow compares the Git tree with a three-way application
+of each exact source patch or its approved paths, checks the immutable production
+base and PR identity, and requires the live strict, app-bound checks for main
+plus hotfix-specific checks. Those include the Python compatibility matrix
+and, when dependency files change, dependency review and the applicable audit.
+For older deployments, backport the reviewed CI workflows if the base lacks
+the applicable checks. The main-only Chromium smoke checks map to the
+corresponding full Chromium release checks on the exact backport. The publisher
+requires a reviewed mapping if the normal smoke workflow changes. A separate
+verification job reads live branch protection using the existing release PAT.
+The publication job uses the normal GitHub Actions token and revalidates the
+reviewed plan and exact-head checks against that policy snapshot. It rereads
+branch protection immediately before creating a tag or release. The release
+PAT is used for that GET request. The GitHub Actions token performs publication.
+The workflow reads candidate Git objects and publishes the planned prerelease.
+The reviewed plan can authorize a final CI-only pin commit matching the protected
+release E2E workflow exactly. This commit may change only the action references.
+A published matching tag can be retried if release notes fail.
+
+The tag is `v<stable version>-hotfix.<sequence>`. The application version remains
+the stable version, because the hotfix contains the exact reviewed backport.
+The deploy marker identifies the actual commit and hotfix tag. The workflow keeps
+the GitHub latest stable release and existing main release automation separate.
+Choose a fresh sequence for a new plan. Check out the published tag in a clean
+planner checkout next to the approved Ops checkout and run
+`./deploy/stage_hotfix.sh deploy` from Ops. This backs up the regular public
+staging deployment and rolls out the hotfix on the same host with its own
+PostgreSQL database. Test the fix on public staging in a fresh Playwright
+session and leave the hotfix live for promotion.
+
+The release owner runs `./deploy/deploy_all.sh --env production --dry-run` and
+then `./deploy/deploy_all.sh --env production` from the exact published tag.
+After production verification, run `./deploy/stage_hotfix.sh restore` to bring
+back and verify regular staging. The Ops hotfix runbook covers rollback and
+interrupted deploys. After the release and staging restoration, remove the
+completed plan through a PR to main and close the backport review PR.
