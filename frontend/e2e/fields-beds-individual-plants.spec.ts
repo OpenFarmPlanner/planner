@@ -214,7 +214,8 @@ test('snaps and moves an individual stem with centimetre precision at the metric
     const canvas = stage.getContent().getBoundingClientRect();
     return stage.getIntersection({ x: x - canvas.x, y: y - canvas.y })?.getAttr('data-testid');
   }, probe)).toBe('individual-free-placement-surface');
-  await page.mouse.move(probe.x, probe.y);
+  // The pointer rests on the drawing after the Add plants dialog closes (#1993); approach the probe like a real hover.
+  await page.mouse.move(probe.x, probe.y, { steps: 4 });
   await expect.poll(() => distanceGuide(page)).toMatchObject({ snapped: true });
   await page.keyboard.down('Shift');
   await expect.poll(() => distanceGuide(page)).toMatchObject({ snapped: false });

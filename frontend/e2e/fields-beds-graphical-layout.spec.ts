@@ -756,7 +756,7 @@ test.describe('responsive canvas tools', () => {
     await expect(plants.getByRole('radio', { name: 'Einzelpflanzen' })).toBeVisible();
     // The open draft owns the Save and Cancel controls (#1777).
     await expect(addPlants).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Flächen bearbeiten' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Flächen bearbeiten' })).toHaveCount(0);
     await plants.getByRole('button', { name: 'Abbrechen' }).tap();
     await expect(plants).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Flächen bearbeiten' })).toBeEnabled();
@@ -830,7 +830,7 @@ test.describe('location spacing in a touch-capable browser', () => {
     await page.goto('/app/fields-beds');
     await page.getByRole('button', { name: 'Grafik', exact: true }).click();
     await selectLocation(page, 'Hofgarten');
-    await expect(page.getByRole('button', { name: /^Layoutprüfung/ })).toHaveCount(0);
+    await expect(page.getByTestId('graphical-geometry-warnings')).toHaveCount(0);
     const trigger = page.getByRole('button', { name: 'Grafikeinstellungen', exact: true });
     const dialog = page.getByRole('dialog', { name: 'Grafikeinstellungen' });
     const bed = dialog.getByRole('textbox', { name: 'Zwischen Beeten (cm)' });
@@ -878,7 +878,7 @@ test.describe('location spacing in a touch-capable browser', () => {
     expect(await apiRequest(page, 'GET', layouts)).toEqual(originalGeometry);
 
     await selectLocation(page, 'Acker am Bach');
-    await expect(page.getByRole('button', { name: /^Layoutprüfung/ })).toHaveCount(0);
+    await expect(page.getByTestId('graphical-geometry-warnings')).toHaveCount(0);
     await trigger.click();
     await expect(bed).toHaveValue('45');
     await expect(parcel).toHaveValue('100');
@@ -1610,7 +1610,7 @@ test('draws a sized location boundary and flags plots that cross it', async ({ p
   });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.reload();
-  await page.getByRole('button', { name: /^Layoutprüfung/ }).click();
+  await page.getByTestId('graphical-geometry-warnings').click();
   await page.getByRole('button', { name: 'Zu groß in der Grafik anzeigen', exact: true }).click();
   await expect.poll(async () => {
     const { bounds, stage } = (await canvasRects(page, `location-boundary-${location.id}`))[0];
@@ -1923,7 +1923,7 @@ test('uses one metric zoom range for fitting a large site and working on a small
   await toggleGraphicEdit(page);
   await page.getByRole('button', { name: 'Beet · Kleines Messbeet' }).press('Shift+F10');
   await expect(page.getByRole('menuitem')).toHaveText([
-    'Beetdetails', 'Auf Auswahl zoomen1', 'Position bearbeiten', 'Abmessungen bearbeiten',
+    'Beetdetails', 'Auf Auswahl zoomen1', 'Position bearbeiten', 'Mehrere auswählen', 'Abmessungen bearbeiten',
     'Falsche Maße berichtigen', 'Beet duplizieren', 'Entfernen',
   ]);
   await zoomTo.press('Enter');

@@ -537,6 +537,9 @@ test('zooms between footprint, row lines and visible planned plant centres', asy
   await page.getByRole('button', { name: 'Grafik', exact: true }).click();
   await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
   await page.getByRole('option', { name: 'Punktgarten', exact: true }).click();
+  // Collapse the sidebar so the drawing keeps the width these zoom levels were measured with (#1993).
+  await page.getByTestId('graphical-sidebar-toggle').click();
+  await expect(page.getByTestId('graphical-sidebar')).toHaveAttribute('data-expanded', 'false');
   await selectGraphicDisplay(page, 'Pflanzdetails');
   await page.keyboard.press('Escape');
   const regionId = `crop-layout-region-${plan.id}`;
@@ -591,6 +594,10 @@ test('zooms between footprint, row lines and visible planned plant centres', asy
     && y > 45 && y < box.height - 65)!;
   await page.mouse.click(box.x + point.x, box.y + point.y);
   const inspector = page.getByRole('region', { name: 'Punktmöhre', exact: true });
+  // A selection keeps the sidebar collapsed; expanding it shows the selection's inspector.
+  await expect(page.getByTestId('graphical-object-preview')).toHaveCount(1);
+  await expect(inspector).toBeHidden();
+  await page.getByTestId('graphical-sidebar-toggle').click();
   await expect(inspector).toBeVisible();
   await inspector.getByRole('button', { name: 'Pflanzmuster bearbeiten' }).click();
   const toolbar = page.getByTestId('graphical-crop-layout');

@@ -182,6 +182,9 @@ test('shows phases and shared plan tasks on orchard and mixed-bed markers in all
   await expect.poll(() => stem(page, first.id)).toMatchObject({ phase: 'growth', urgency: null, fill: neutral });
   await page.reload();
   await expect.poll(() => stem(page, first.id)).toMatchObject({ phase: 'growth', urgency: null, fill: neutral });
+  // Collapse the sidebar so the zoomed drawing keeps both plantings in view (#1993).
+  await page.getByTestId('graphical-sidebar-toggle').click();
+  await expect(page.getByTestId('graphical-sidebar')).toHaveAttribute('data-expanded', 'false');
   const anchor = await point(page, apple.id);
   await page.mouse.move(anchor.x, anchor.y);
   for (let index = 0; index < 5; index += 1) await page.mouse.wheel(0, -140);
