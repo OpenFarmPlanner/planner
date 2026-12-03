@@ -1354,7 +1354,8 @@ test('temporarily shows planting details for a layout opened from the bed menu',
   await length.fill('2');
   await length.press('Enter');
   expect((await failedSave).status()).toBe(400);
-  await expect(toolbar.getByRole('alert')).toContainText('Die Anordnung konnte nicht gespeichert werden.');
+  // An unrecognized response uses the shared localized error and keeps the draft open.
+  await expect(toolbar.getByRole('alert')).toContainText('Ein unerwarteter Fehler ist aufgetreten.');
   await expectGraphicDisplayMode(page, 'Pflanzdetails');
   await expect(length).toHaveValue('2');
   await page.unroute(planPath);

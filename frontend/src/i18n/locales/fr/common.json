@@ -19,7 +19,7 @@
     "edit": "Modifier",
     "duplicate": "Dupliquer",
     "delete": "Supprimer",
-    "undo": "Annuler",
+    "undo": "Annuler la dernière action",
     "redo": "Rétablir",
     "copyRow": "Copier la ligne",
     "copyTable": "Copier le tableau",
