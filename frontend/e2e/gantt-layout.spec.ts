@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import calendar from '../src/i18n/locales/de/ganttChart.json' with { type: 'json' };
+import frenchCalendar from '../src/i18n/locales/fr/ganttChart.json' with { type: 'json' };
 import { apiRequest, expectNoHorizontalPageOverflow, loginWithDeterministicProject, resetE2EScenario, submitLoginFormAndAwaitApp } from './utils';
 
 const backendPort = process.env.BACKEND_PORT ?? '8000';
@@ -193,6 +194,10 @@ test.describe('Gantt free bed area', () => {
       const legend = page.getByRole('list').filter({ has: page.getByText(calendar.capacity.status.free, { exact: true }) });
       const cropBar = page.locator(`[data-task-id="plan-${first.id}-growth"]`);
       const firstUsedInterval = band.locator('[data-capacity-status="partial"]').first();
+      const search = page.getByPlaceholder(calendar.treeFilters.searchPlaceholder);
+      const searchWidth = await search.evaluate(el => el.closest('.MuiTextField-root')!.getBoundingClientRect().width);
+      expect(searchWidth).toBeGreaterThanOrEqual(250);
+      expect(searchWidth).toBeLessThanOrEqual(300);
       await expect(toggle).not.toBeChecked();
       await expect(legend).toHaveCount(0);
       await expect(band).toHaveCount(0);
@@ -289,9 +294,17 @@ test.describe('Gantt free bed area', () => {
       expect(await response.json()).toMatchObject({ planting_date: '2026-04-03' });
       await edit.click();
 
-      for (const [width, height] of [[1024, 768], [768, 1024], [375, 800], [800, 375]]) {
+      const compactToggle = page.getByRole('button', { name: calendar.capacity.show, exact: true });
+      const scale = page.getByRole('combobox', { name: calendar.viewSelectorAriaLabel });
+      for (const [width, height] of [[1024, 768], [768, 1024], [320, 800], [375, 800], [414, 800], [800, 375]]) {
         await page.setViewportSize({ width, height });
-        await expect(toggle).toBeInViewport({ ratio: 1 });
+        await expect(width < 900 ? compactToggle : toggle).toBeInViewport({ ratio: 1 });
+        if (width < 900) {
+          await expect(compactToggle).toHaveAttribute('aria-pressed', 'true');
+          const boxes = await Promise.all([edit, compactToggle, scale].map(control => control.boundingBox()));
+          const centers = boxes.map(box => box!.y + box!.height / 2);
+          expect(Math.max(...centers) - Math.min(...centers)).toBeLessThan(2);
+        }
         await expectNoHorizontalPageOverflow(page);
         await page.screenshot({ path: info.outputPath(`free-areas-${width}.png`), animations: 'disabled' });
       }
@@ -300,13 +313,88 @@ test.describe('Gantt free bed area', () => {
       await expect(unknown.getByText(/Freie Fläche unbekannt/)).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(unknown).toBeHidden();
-      await toggle.uncheck();
+      await compactToggle.tap();
       await expect(band).toHaveCount(0);
       await expect(cropBar).toBeVisible();
     } finally {
       await resetE2EScenario(request, scenario);
     }
   });
+  test('keeps the utilization display independent of cascading filters when resizing', async ({ page, request }, info) => {
+    const scenario = `gantt-filter-toolbar-${Date.now()}`;
+    const labels = frenchCalendar.treeFilters;
+    try {
+      await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true });
+      await createCalendarFixture(page);
+      const fields = await apiRequest<{ results: { id: number; name: string }[] }>(page, 'GET', '/fields/');
+      const field = fields.results.find(item => item.name === 'Layout Testfeld')!;
+      await apiRequest(page, 'POST', '/beds/', { field: field.id, name: 'Empty bed', area_sqm: 10 });
+      await apiRequest(page, 'PUT', '/auth/account/language/', { ui_language: 'fr' });
+      await page.setViewportSize({ width: 320, height: 800 });
+      await page.goto('/app/gantt-chart');
+      const toggle = page.getByRole('button', { name: frenchCalendar.capacity.show, exact: true });
+      const filterButton = (count: number) => page.getByRole('button', {
+        name: count ? labels.filterButtonWithCount.replace('{{count}}', String(count)) : labels.filterButton,
+        exact: true,
+      });
+      const dialog = page.getByRole('dialog', { name: labels.filterButton });
+      const occupied = dialog.getByRole('checkbox', { name: labels.onlyOccupiedBeds });
+      const emptyBed = page.locator('[data-rmg-component="task-group"]').filter({ hasText: 'Empty bed' });
+      const visibleBeds = page.locator('[data-testid^="task-group-bed-"]');
+      const legend = page.getByRole('list').filter({ hasText: frenchCalendar.capacity.status.free });
+      const scale = page.getByRole('combobox', { name: frenchCalendar.viewSelectorAriaLabel });
+      await scale.click();
+      await page.getByRole('option', { name: frenchCalendar.chartLocaleText.viewModes.quarter }).click();
+      await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+      await expect(visibleBeds).toHaveCount(1);
+      await toggle.tap();
+      await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+      await expect(legend).toBeVisible();
+      await expect(visibleBeds).toHaveCount(1);
+      await expect(filterButton(1)).toBeVisible();
+      await expectNoHorizontalPageOverflow(page);
+      const controls = [page.getByRole('button', { name: frenchCalendar.moveModeOption, exact: true }), toggle, scale];
+      const boxes = await Promise.all(controls.map(control => control.boundingBox()));
+      const centers = boxes.map(box => box!.y + box!.height / 2);
+      expect(Math.max(...centers) - Math.min(...centers)).toBeLessThan(2);
+
+      await filterButton(1).tap();
+      const parcel = dialog.getByRole('combobox', { name: labels.fieldLabel });
+      await expect(parcel).toBeDisabled();
+      await dialog.getByRole('combobox', { name: labels.locationLabel }).click();
+      await page.getByRole('option', { name: 'Layout Testhof', exact: true }).click();
+      await parcel.click();
+      await page.getByRole('option', { name: field.name, exact: true }).click();
+      await page.keyboard.press('Escape');
+      await expect(filterButton(3)).toBeVisible();
+      await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+      await filterButton(3).tap();
+      await occupied.uncheck();
+      await page.screenshot({ path: info.outputPath('calendar-filters-fr-320.png'), animations: 'disabled' });
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await expect(dialog).toHaveCount(0);
+      await expect(page.getByRole('combobox', { name: labels.fieldLabel })).toHaveText(field.name);
+      await expect(page.getByRole('checkbox', { name: frenchCalendar.capacity.show })).toBeChecked();
+      await expect(emptyBed).toBeVisible();
+      await page.setViewportSize({ width: 375, height: 800 });
+      await expect(dialog).toHaveCount(0);
+      await filterButton(2).tap();
+      await dialog.getByRole('button', { name: labels.resetFilters }).tap();
+      await expect(filterButton(0)).toBeVisible();
+      await expect(visibleBeds).toHaveCount(2);
+      await toggle.focus();
+      await toggle.press('Space');
+      await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+      await expect(legend).toHaveCount(0);
+      await expect(visibleBeds).toHaveCount(2);
+      await expect(filterButton(0)).toBeVisible();
+      await toggle.press('Enter');
+      await expect(legend).toBeVisible();
+    } finally {
+      await resetE2EScenario(request, scenario);
+    }
+  });
+
 });
 
 async function readLayoutMetrics(page: Page): Promise<LayoutMetrics> {

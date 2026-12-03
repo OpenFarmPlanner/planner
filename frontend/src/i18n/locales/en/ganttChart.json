@@ -155,7 +155,7 @@
     }
   },
   "capacity": {
-    "show": "Show free areas",
+    "show": "Show area utilization",
     "details": "Bed capacity for {{bed}}",
     "estimate": "Estimate based on the bed area and planned occupancy dates.",
     "available": "{{free}} m² free of {{total}} m² · {{used}} m² used",

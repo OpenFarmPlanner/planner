@@ -155,7 +155,7 @@
     }
   },
   "capacity": {
-    "show": "Mostrar áreas livres",
+    "show": "Mostrar a ocupação da área",
     "details": "Área disponível em {{bed}}",
     "estimate": "Estimativa baseada na área do canteiro e nos períodos de ocupação previstos.",
     "available": "{{free}} m² livres de {{total}} m² · {{used}} m² ocupados",
