@@ -1,8 +1,10 @@
-import type { SeedDemand } from '../api/types';
+import { plantingPlanDependencyPath } from '../planting-plans/plantingPlanDetailRoutes';
+import type { SeedDemand, SeedDemandInput } from '../api/types';
 
 export type SeedDemandTranslator = (key: string, options?: Record<string, unknown>) => string;
 
 const CALCULATION_BLOCKER_PRIORITY = [
+  'missing_cultivation_type',
   'missing_seed_rate',
   'missing_area',
   'missing_plant_quantity',
@@ -22,6 +24,7 @@ const LEGACY_WARNING_BLOCKERS: Record<string, string> = {
 };
 
 const BLOCKER_LABEL_KEYS: Record<string, string> = {
+  missing_cultivation_type: 'plantingPlans:validation.cultivationTypeRequired',
   missing_seed_rate: 'seedDemand.calculationBlockers.missingSeedRate',
   missing_area: 'seedDemand.calculationBlockers.missingArea',
   missing_plant_quantity: 'seedDemand.calculationBlockers.missingPlantQuantity',
@@ -54,6 +57,7 @@ const getBlockerLabel = (blocker: string, t: SeedDemandTranslator): string => (
 );
 
 export interface RequiredAmountDiagnostic {
+  reasons: { label: string; inputs: SeedDemandInput[] }[];
   displayText: string;
   tooltipText: string;
 }
@@ -72,12 +76,33 @@ export const getRequiredAmountDiagnostic = (
     : [t('seedDemand.calculationBlockers.missingData')];
 
   return {
-    displayText: t('seedDemand.requiredAmountUnavailable', { reason: labels[0] }),
+    reasons: labels.map((label, index) => ({ label, inputs: row.blocker_inputs?.[blockers[index]] ?? [] })),
+    displayText: [...new Set(labels)].join(', '),
     tooltipText: labels.length === 1
       ? t('seedDemand.requiredAmountUnavailableTooltip', { reason: labels[0] })
       : t('seedDemand.requiredAmountUnavailableMultipleTooltip', { reasons: labels.join(', ') }),
   };
 };
+
+export function seedDemandInputPath(input: SeedDemandInput): string {
+  if ('plan_id' in input) {
+    if (input.field === 'area_usage_sqm' || input.field === 'cultivation_type') {
+      const demandField = input.field === 'area_usage_sqm' ? 'area_m2' : input.field;
+      const params = new URLSearchParams({ planId: String(input.plan_id), edit: 'true', demandField });
+      if (input.season_id != null) params.set('sourceSeason', String(input.season_id));
+      return `/app/planting-plans?${params}`;
+    }
+    return plantingPlanDependencyPath(input.plan_id, input.season_id ?? undefined)
+      + (input.season_id == null ? '?' : '&') + new URLSearchParams({ demandField: input.field });
+  }
+  const params = new URLSearchParams({ cropId: String(input.crop_id) });
+  if (input.offer_id) params.set('offer', String(input.offer_id));
+  else {
+    params.set('action', 'edit');
+    params.set('focus', input.field);
+  }
+  return `/app/crops?${params}`;
+}
 
 export const getEffectivePackageBlocker = (row: SeedDemand): string | null => {
   if ((row.package_suggestion?.selection ?? []).length > 0) {

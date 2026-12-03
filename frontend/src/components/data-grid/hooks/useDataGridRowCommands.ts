@@ -112,7 +112,7 @@ export function useDataGridRowCommands<T extends EditableRow>({
   // mode on it — used by pages that deep-link into this grid (e.g.
   // "Anbauplan öffnen"/"bearbeiten" from the Gantt calendar's context menu)
   // instead of just prefilling a brand-new draft row via `initialRow`.
-  const openRowById = useCallback((rowId: GridRowId, options?: { startEdit?: boolean }): void => {
+  const openRowById = useCallback((rowId: GridRowId, options?: { startEdit?: boolean; field?: string }): void => {
     const api = gridApiRef.current;
     const row = rowsById.get(String(rowId));
     if (!api || !row) return;
@@ -124,7 +124,7 @@ export function useDataGridRowCommands<T extends EditableRow>({
     // view-only (non-edit) case.
     scrollAndFocusRow(api, rowId, { focus: !shouldStartEdit, delayFrames: changedPage ? 2 : 1 });
     if (shouldStartEdit) {
-      handleStartRowEdit(rowId);
+      handleStartRowEdit(rowId, options?.field);
     }
   }, [ensureRowVisible, gridApiRef, handleStartRowEdit, isReadOnlyRow, rowsById, setSelectedRowIds]);
 

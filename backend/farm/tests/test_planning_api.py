@@ -407,6 +407,22 @@ class PlantingPlanAreaInputTest(DRFAPITestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertEqual(float(response.data['area_usage_sqm']), 2.50)
     
+    def test_area_input_m2_keeps_explicit_quantity(self):
+        """An explicit quantity sent with an M2 area is not discarded."""
+        data = {
+            'crop': self.crop_with_spacing.id,
+            'bed': self.bed.id,
+            'planting_date': '2024-03-01',
+            'area_input_value': '2.50',
+            'area_input_unit': 'M2',
+            'quantity': 12,
+        }
+
+        response = self.client.post('/openfarmplanner/api/planting-plans/', data, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data['quantity'], 12)
+
     def test_area_input_plants_converts_correctly(self):
         """Test creating planting plan with PLANTS input converts to m²."""
         # 10 plants / 5 plants_per_m2 = 2.0 m²

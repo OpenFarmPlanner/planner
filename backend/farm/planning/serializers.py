@@ -59,11 +59,11 @@ from farm.services.growing_area_geometry import (
 from farm.services.harvests import HarvestTotals, plan_harvest_totals
 from farm.services.plant_count import (
     area_estimate_plant_count,
-    compute_plan_plant_count,
     effective_in_row_spacing_m,
     effective_row_spacing_m,
     planned_row_metres,
     plant_count_method,
+    planting_plan_display_count,
 )
 from farm.services.plant_layouts import (
     DIRECTION_ALONG_LENGTH,
@@ -676,7 +676,7 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         """Compute plant count from area and the crop's effective spacing."""
         if not obj.crop:
             return None
-        return compute_plan_plant_count(obj, self._general_crop_index(obj)).count
+        return planting_plan_display_count(obj, self._general_crop_index(obj))
 
     def get_layout_spacing(self, obj: PlantingPlan) -> dict[str, float] | None:
         if not obj.row_count and (obj.layout or {}).get('kind') != LAYOUT_ROWS:
@@ -1200,6 +1200,9 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         area_input_unit = attrs.pop('area_input_unit', None)
 
         if area_input_value is None:
+            if ('area_usage_sqm' in attrs and 'quantity' not in attrs
+                    and attrs['area_usage_sqm'] != getattr(self.instance, 'area_usage_sqm', None)):
+                attrs['quantity'] = None
             return
 
         # Value must be positive
@@ -1224,10 +1227,18 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
 
         # Convert based on unit
         if area_input_unit == 'M2':
-            # Direct assignment
+            if ('quantity' not in attrs
+                    and area_input_value != getattr(self.instance, 'area_usage_sqm', None)):
+                attrs['quantity'] = None
             attrs['area_usage_sqm'] = area_input_value
         elif area_input_unit == 'PLANTS':
-            attrs['area_usage_sqm'] = self._plants_to_area(area_input_value, crop)
+            attrs['area_usage_sqm'] = self._plants_to_area(area_input_value, crop).quantize(
+                Decimal('0.01')
+            )
+            attrs['quantity'] = (
+                int(area_input_value) if area_input_value == area_input_value.to_integral_value()
+                else None
+            )
 
     def _plants_to_area(self, plant_count, crop):
         """Convert a plant count into an area in m² using the crop's spacing."""

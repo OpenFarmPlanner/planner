@@ -353,6 +353,7 @@ def _create_crops(project: Project, suppliers: dict[str, Supplier]) -> dict[str,
         'missing_quantity': {
             **base_kwargs,
             'name': 'Saatgutmenge – Pflanzenanzahl fehlt',
+            'distance_within_row_m': None,
             'variety': 'Jungpflanzenwarnung',
             'cultivation_types': ['pre_cultivation'],
             'cultivation_type': 'pre_cultivation',

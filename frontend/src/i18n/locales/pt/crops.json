@@ -463,6 +463,7 @@
     "noSupplierData": "Sem dados de fornecedor disponíveis",
     "noSupplierAvailable": "Sem dados de fornecedor registados",
     "noSupplierInProject": "Ainda não foi criado nenhum fornecedor",
+    "inputCrop": "Cultura n.º {{id}}",
     "assignSupplierAction": "Atribuir fornecedor",
     "noSupplierConfiguredTooltip": "Esta cultura ainda não tem um fornecedor com informações de encomenda. Adicione um fornecedor à cultura para obter uma sugestão de embalagens.",
     "supplierNotSelectedTooltip": "Ainda não foi selecionado um fornecedor para esta cultura. Escolha um fornecedor na coluna «Fornecedor» para calcular o tamanho de embalagem adequado.",

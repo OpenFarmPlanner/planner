@@ -32,6 +32,7 @@ export function SpacingSection({ formData, errors, onChange, t, getFieldHighligh
         <TextField
           sx={mergeVarietyFieldSx(formGridFieldSx, getFieldHighlightSx?.('distance_within_row_cm'), distanceWithinRowPin?.fieldSx)}
           type="number"
+          data-demand-field="distance_within_row_m"
           label={t('form.distanceWithinRowCm')}
           placeholder={t('form.distanceWithinRowCmPlaceholder')}
           value={formData.distance_within_row_cm ?? ''}
@@ -46,6 +47,7 @@ export function SpacingSection({ formData, errors, onChange, t, getFieldHighligh
         <TextField
           sx={mergeVarietyFieldSx(formGridFieldSx, getFieldHighlightSx?.('row_spacing_cm'), rowSpacingPin?.fieldSx)}
           type="number"
+          data-demand-field="row_spacing_m"
           label={t('form.rowSpacingCm')}
           placeholder={t('form.rowSpacingCmPlaceholder')}
           value={formData.row_spacing_cm ?? ''}

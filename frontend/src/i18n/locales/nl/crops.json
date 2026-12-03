@@ -454,6 +454,7 @@
     "noSupplierData": "Geen leveranciersgegevens beschikbaar",
     "noSupplierAvailable": "Geen leveranciersgegevens vastgelegd",
     "noSupplierInProject": "Nog geen leverancier gemaakt",
+    "inputCrop": "Gewas #{{id}}",
     "assignSupplierAction": "Leverancier toewijzen",
     "noSupplierConfiguredTooltip": "Dit gewas heeft nog geen leverancier met bestelinformatie. Voeg een leverancier aan het gewas toe voor een verpakkingssuggestie.",
     "supplierNotSelectedTooltip": "Voor dit gewas is nog geen leverancier gekozen. Kies een leverancier in de kolom ‘Leverancier’ om de passende verpakkingsgrootte te kunnen berekenen.",

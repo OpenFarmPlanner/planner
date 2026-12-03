@@ -56,6 +56,7 @@ export interface MobilePlanRotationProps {
 }
 
 interface MobilePlanFormDialogProps {
+  focusField?: 'area_m2' | 'cultivation_type';
   open: boolean;
   /** Edit mode changes only the title and submit label; the form is shared. */
   isEdit: boolean;
@@ -118,6 +119,7 @@ interface MobilePlanFormDialogProps {
 export function MobilePlanFormDialog({
   open,
   isEdit,
+  focusField,
   title,
   submitLabel,
   container,
@@ -314,6 +316,7 @@ export function MobilePlanFormDialog({
             <Select
               fullWidth
               MenuProps={{ container }}
+              autoFocus={focusField === 'cultivation_type'}
               value={form.cultivation_type}
               label={t("plantingPlans:columns.cultivationType")}
               onChange={(event) => {
@@ -447,6 +450,7 @@ export function MobilePlanFormDialog({
             <TextField
               type="text"
               inputMode="decimal"
+              autoFocus={focusField === 'area_m2'}
               label={t("plantingPlans:columns.areaM2")}
               disabled={individual}
               value={form.area_m2}
