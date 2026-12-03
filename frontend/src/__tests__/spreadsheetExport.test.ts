@@ -58,7 +58,7 @@ describe('exportCropsToSpreadsheet', () => {
   }))('uses the %s UI language for sheet names and headers', async (language, title) => {
     await loadLanguages([language]);
     const translate = i18n.getFixedT(language, 'crops');
-    const createObjectURL = vi.fn((_blob: Blob) => 'blob:mock');
+    const createObjectURL = vi.fn<(blob: Blob) => string>(() => 'blob:mock');
     vi.stubGlobal('URL', { ...URL, createObjectURL, revokeObjectURL: vi.fn() });
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
     exportCropsToSpreadsheet([crop()], 'xlsx', 'crops.xlsx', translate);
