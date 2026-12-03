@@ -149,7 +149,7 @@
     "scope": "Umfang",
     "contents": "Aktuelle Projektdaten aller Saisons einschließlich archivierter Datensätze. Listen und mehrsprachige Inhalte sind als JSON gespeichert. Spaltennamen enthalten stabile Feldschlüssel.",
     "exclusions": "Auslassungen",
-    "excluded": "Bilder und Anhänge sind nur durch Metadaten vertreten. Konten, Zuweisungen an Personen, Einladungen, Zugangsdaten, Bibliotheksdatensätze, interne Verwaltungsdaten und Versionsverlauf sind ausgeschlossen. Familiencodes und historische Quellplan-IDs sind externe Referenzen.",
+    "excluded": "Bilder und Anhänge sind nur durch Metadaten vertreten. Konten, Zuweisungen an Personen, Einladungen, Zugangsdaten, Bibliotheksdatensätze, interne Verwaltungsdaten und Versionsverlauf sind ausgeschlossen. Kulturart-, Bibliotheks- und Familiencodes sowie historische Quellplan-IDs sind externe Referenzen. Bibliotheksbeiträge stehen unter CC BY-SA 4.0. Quellenangaben erscheinen für öffentlich sichtbare Einträge.",
     "domain": {
       "parcel_rotation_group": "Fruchtfolgegruppen",
       "parcel_rotation_member": "Fruchtfolgeparzellen",
@@ -226,7 +226,11 @@
       "x": "X",
       "y": "Y",
       "day_offset": "Zeitversatz (Tage)",
-      "layout": "Anordnung"
+      "layout": "Anordnung",
+      "general_crop_id": "Allgemeine Kultur",
+      "library_attribution": "Quellenangabe der Bibliothek",
+      "is_modified_from_source": "Lokal geändert",
+      "source_public_version": "Verknüpfte Bibliotheksversion"
     }
   }
 }

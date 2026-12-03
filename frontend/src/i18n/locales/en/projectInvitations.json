@@ -149,7 +149,7 @@
     "scope": "Scope",
     "contents": "Current project data across all seasons, including archived records. Lists and multilingual content use JSON. Column headings include stable field keys.",
     "exclusions": "Exclusions",
-    "excluded": "Images and attachments are represented by metadata. Accounts, personal assignments, invitations, credentials, library records, internal administration and version history are excluded. Family codes and historical source plan IDs are external references.",
+    "excluded": "Images and attachments are represented by metadata. Accounts, personal assignments, invitations, credentials, library records, internal administration and version history are excluded. Species, library and family references and historical source plan IDs are external. Library contributions use CC BY-SA 4.0. Attribution is provided for publicly visible entries.",
     "domain": {
       "parcel_rotation_group": "Rotation groups",
       "parcel_rotation_member": "Rotation plots",
@@ -226,7 +226,11 @@
       "x": "X",
       "y": "Y",
       "day_offset": "Offset (days)",
-      "layout": "Layout"
+      "layout": "Layout",
+      "general_crop_id": "General crop",
+      "library_attribution": "Library attribution",
+      "is_modified_from_source": "Locally modified",
+      "source_public_version": "Linked library version"
     }
   }
 }

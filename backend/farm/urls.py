@@ -197,7 +197,8 @@ urlpatterns = [
         name='growing-area-removal-confirm',
     ),
     path(
-        'project-tabular-export/', ProjectTabularExportView.as_view(), name='project-tabular-export',
+        'project-tabular-export/', ProjectTabularExportView.as_view(),
+        name='project-tabular-export',
     ),
     path('projects-bootstrap/', MyProjectsView.as_view(), name='projects-bootstrap'),
     path('projects-switch/', ProjectSwitchView.as_view(), name='projects-switch'),

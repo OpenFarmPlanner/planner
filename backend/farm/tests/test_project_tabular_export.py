@@ -2,7 +2,9 @@ from unittest.mock import patch
 
 from django.utils import timezone
 
-from farm.models import Crop, Field, Location, Project, ProjectMembership
+from accounts.models import PublicProfile
+from crops.models import CropSpecies
+from farm.models import Crop, Field, Location, MediaFile, Project, ProjectMembership, PublicCrop
 from farm.projects.tabular_export import DOMAINS
 from farm.tests.api_base import ProjectApiTestCase
 
@@ -74,6 +76,56 @@ class ProjectTabularExportTest(ProjectApiTestCase):
         self.assertEqual(values['tags'], ['été', '豆'])
         self.assertEqual(values['notes'], 'line 1\n"line 2"')
         self.assertTrue(values['deleted_at'])
+
+    def test_only_legacy_global_media_referenced_by_this_project_is_included(self):
+        image = MediaFile.objects.create(storage_path='legacy/scoped.png')
+        MediaFile.objects.create(storage_path='legacy/unrelated.png')
+        Crop.all_objects.filter(pk=self.crop.pk).update(image_file=image)
+        result = self.client.get(self.url)
+        self.assertEqual(result.status_code, 200)
+        media = result.data['domains']['media_file']
+        self.assertEqual([row[0] for row in media['rows']], [str(image.pk)])
+        self.assertNotIn('storage_path', [c['key'] for c in media['columns']])
+        image.project = self.other
+        image.save(update_fields=['project'])
+        self.assertEqual(self.client.get(self.url).status_code, 400)
+
+    def test_variety_parent_and_public_attribution_survive_unlink(self):
+        species = CropSpecies.objects.create(name='Export species')
+        Crop.objects.filter(pk=self.crop.pk).update(crop_species=species)
+        public = PublicCrop.objects.create(
+            name='Published crop', variety='Export variety', created_by=self.user,
+            source_project=self.other,
+        )
+        PublicProfile.objects.update_or_create(
+            user=self.user, defaults={'public_display_name': 'Public grower'},
+        )
+        variety = Crop.objects.create(
+            project=self.project, name=self.crop.name, variety='Export variety',
+            crop_species=species, derived_from_public_crop=public,
+        )
+
+        def export_variety():
+            response = self.client.get(self.url)
+            self.assertEqual(response.status_code, 200)
+            domain = response.data['domains']['crop']
+            row = next(row for row in domain['rows'] if row[0] == str(variety.pk))
+            return dict(zip([c['key'] for c in domain['columns']], row, strict=True))
+
+        record = export_variety()
+        self.assertEqual(record['general_crop_id'], str(self.crop.pk))
+        self.assertEqual(record['crop_species_id'], str(species.pk))
+        self.assertIsNone(record['source_public_crop_id'])
+        self.assertEqual(record['derived_from_public_crop_id'], str(public.pk))
+        credit = record['library_attribution']
+        self.assertEqual(credit['author'], 'Public grower')
+        self.assertEqual(credit['title'], 'Published crop')
+        self.assertEqual(credit['license'], 'CC BY-SA 4.0')
+        self.assertTrue(credit['url'].endswith(f'?cropId={public.pk}'))
+        PublicCrop.objects.filter(pk=public.pk).update(status=PublicCrop.STATUS_REMOVED)
+        hidden = export_variety()
+        self.assertEqual(hidden['derived_from_public_crop_id'], str(public.pk))
+        self.assertIsNone(hidden['library_attribution'])
 
     @patch('farm.projects.tabular_export.MAX_EXPORT_BYTES', 1)
     def test_over_budget_returns_no_partial_export(self):

@@ -149,7 +149,7 @@
     "scope": "Âmbito",
     "contents": "Dados atuais de todas as épocas, incluindo registos arquivados. Listas e conteúdos multilingues em JSON. Os cabeçalhos incluem chaves estáveis.",
     "exclusions": "Exclusões",
-    "excluded": "As imagens e os anexos são representados por metadados. Excluem-se contas, atribuições pessoais, convites, credenciais, biblioteca, administração interna e histórico. Os códigos de família e os identificadores dos planos de origem são referências externas.",
+    "excluded": "As imagens e os anexos são representados por metadados. Excluem-se contas, atribuições pessoais, convites, credenciais, biblioteca, administração interna e histórico. Espécies, entradas da biblioteca, famílias e planos de origem são referências externas. Os contributos da biblioteca estão sob CC BY-SA 4.0. As entradas públicas incluem atribuição.",
     "domain": {
       "parcel_rotation_group": "Grupos de rotação",
       "parcel_rotation_member": "Parcelas de rotação",
@@ -226,7 +226,11 @@
       "x": "X",
       "y": "Y",
       "day_offset": "Desvio (dias)",
-      "layout": "Disposição"
+      "layout": "Disposição",
+      "general_crop_id": "Cultura geral",
+      "library_attribution": "Atribuição da biblioteca",
+      "is_modified_from_source": "Modificado localmente",
+      "source_public_version": "Versão associada da biblioteca"
     }
   }
 }

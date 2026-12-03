@@ -149,7 +149,7 @@
     "scope": "Alcance",
     "contents": "Datos actuales de todas las temporadas, incluidos los registros archivados. Las listas y los contenidos multilingües usan JSON. Los encabezados incluyen claves de campo estables.",
     "exclusions": "Exclusiones",
-    "excluded": "Las imágenes y los adjuntos se representan con metadatos. Se excluyen cuentas, asignaciones personales, invitaciones, credenciales, biblioteca, administración interna e historial. Los códigos de familia y los identificadores de planes de origen son referencias externas.",
+    "excluded": "Las imágenes y los adjuntos se representan con metadatos. Se excluyen cuentas, asignaciones personales, invitaciones, credenciales, biblioteca, administración interna e historial. Las especies, entradas de biblioteca, familias y planes de origen son referencias externas. Las contribuciones a la biblioteca usan CC BY-SA 4.0. Las entradas públicas incluyen atribución.",
     "domain": {
       "parcel_rotation_group": "Grupos de rotación",
       "parcel_rotation_member": "Parcelas de rotación",
@@ -226,7 +226,11 @@
       "x": "X",
       "y": "Y",
       "day_offset": "Desfase (días)",
-      "layout": "Disposición"
+      "layout": "Disposición",
+      "general_crop_id": "Cultivo general",
+      "library_attribution": "Atribución de la biblioteca",
+      "is_modified_from_source": "Modificado localmente",
+      "source_public_version": "Versión vinculada de la biblioteca"
     }
   }
 }

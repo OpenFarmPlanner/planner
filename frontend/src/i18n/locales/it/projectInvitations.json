@@ -149,7 +149,7 @@
     "scope": "Ambito",
     "contents": "Dati attuali di tutte le stagioni, inclusi i record archiviati. Elenchi e contenuti multilingue sono in JSON. Le intestazioni includono chiavi di campo stabili.",
     "exclusions": "Esclusioni",
-    "excluded": "Immagini e allegati sono rappresentati dai metadati. Sono esclusi account, assegnazioni personali, inviti, credenziali, biblioteca, amministrazione interna e cronologia. I codici delle famiglie e gli ID dei piani di origine sono riferimenti esterni.",
+    "excluded": "Immagini e allegati sono rappresentati dai metadati. Sono esclusi account, assegnazioni personali, inviti, credenziali, biblioteca, amministrazione interna e cronologia. Specie, voci di biblioteca, famiglie e piani di origine sono riferimenti esterni. I contributi alla biblioteca usano la licenza CC BY-SA 4.0. È indicata l’attribuzione delle voci pubbliche.",
     "domain": {
       "parcel_rotation_group": "Gruppi di rotazione",
       "parcel_rotation_member": "Parcelle di rotazione",
@@ -226,7 +226,11 @@
       "x": "X",
       "y": "Y",
       "day_offset": "Scostamento (giorni)",
-      "layout": "Disposizione"
+      "layout": "Disposizione",
+      "general_crop_id": "Coltura generale",
+      "library_attribution": "Attribuzione della biblioteca",
+      "is_modified_from_source": "Modificato localmente",
+      "source_public_version": "Versione collegata della biblioteca"
     }
   }
 }

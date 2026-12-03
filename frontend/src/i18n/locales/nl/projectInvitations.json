@@ -149,7 +149,7 @@
     "scope": "Bereik",
     "contents": "Huidige projectgegevens van alle seizoenen, inclusief gearchiveerde records. Lijsten en meertalige inhoud staan in JSON. Kolomkoppen bevatten vaste veldsleutels.",
     "exclusions": "Uitsluitingen",
-    "excluded": "Afbeeldingen en bijlagen zijn opgenomen als metadata. Accounts, persoonlijke toewijzingen, uitnodigingen, inloggegevens, bibliotheekgegevens, intern beheer en versiegeschiedenis zijn uitgesloten. Familiecodes en historische bronplan-ID’s zijn externe verwijzingen.",
+    "excluded": "Afbeeldingen en bijlagen zijn opgenomen als metadata. Accounts, persoonlijke toewijzingen, uitnodigingen, inloggegevens, bibliotheekgegevens, intern beheer en versiegeschiedenis zijn uitgesloten. Soorten, bibliotheekverwijzingen, families en historische bronplannen zijn externe verwijzingen. Bibliotheekbijdragen vallen onder CC BY-SA 4.0. Openbare items bevatten bronvermelding.",
     "domain": {
       "parcel_rotation_group": "Vruchtwisselingsgroepen",
       "parcel_rotation_member": "Vruchtwisselingspercelen",
@@ -226,7 +226,11 @@
       "x": "X",
       "y": "Y",
       "day_offset": "Verschuiving (dagen)",
-      "layout": "Indeling"
+      "layout": "Indeling",
+      "general_crop_id": "Algemeen gewas",
+      "library_attribution": "Bronvermelding bibliotheek",
+      "is_modified_from_source": "Lokaal gewijzigd",
+      "source_public_version": "Gekoppelde bibliotheekversie"
     }
   }
 }

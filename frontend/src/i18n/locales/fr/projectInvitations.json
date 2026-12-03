@@ -149,7 +149,7 @@
     "scope": "Périmètre",
     "contents": "Données actuelles du projet toutes saisons confondues, archives comprises. Les listes et contenus multilingues sont au format JSON. Les en-têtes contiennent les clés stables des champs.",
     "exclusions": "Exclusions",
-    "excluded": "Les images et pièces jointes sont décrites par leurs métadonnées. Comptes, affectations aux personnes, invitations, identifiants, bibliothèque, administration interne et historique sont exclus. Les codes de famille et les identifiants des plans d’origine sont des références externes.",
+    "excluded": "Les images et pièces jointes sont décrites par leurs métadonnées. Comptes, affectations aux personnes, invitations, identifiants, bibliothèque, administration interne et historique sont exclus. Les espèces, les entrées de bibliothèque, les familles et les plans d’origine sont des références externes. Les contributions à la bibliothèque sont sous CC BY-SA 4.0. Les entrées publiques comportent une attribution.",
     "domain": {
       "parcel_rotation_group": "Groupes de rotation",
       "parcel_rotation_member": "Parcelles de rotation",
@@ -226,7 +226,11 @@
       "x": "X",
       "y": "Y",
       "day_offset": "Décalage (jours)",
-      "layout": "Disposition"
+      "layout": "Disposition",
+      "general_crop_id": "Culture générale",
+      "library_attribution": "Attribution de la bibliothèque",
+      "is_modified_from_source": "Modifié localement",
+      "source_public_version": "Version liée dans la bibliothèque"
     }
   }
 }

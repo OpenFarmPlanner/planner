@@ -42,6 +42,8 @@ from farm.models import (
 )
 from farm.project_context import get_active_project_or_400
 
+from .export_crop_relations import CROP_RELATION_COLUMNS, with_crop_export_relations
+
 # Both model and column lists are deliberate. A new private field must never
 # become downloadable just because it was added to one of these models.
 DOMAINS = (
@@ -84,7 +86,9 @@ DOMAINS = (
     ).split()),
     ("crop", Crop, (
         "id name variety seed_type notes seed_supplier deleted_at image_file_id supplier_id "
-        "selected_seed_demand_supplier_id supplier_product_url project_id origin_type "
+        "selected_seed_demand_supplier_id supplier_product_url project_id crop_species_id "
+        "source_public_crop_id derived_from_public_crop_id source_public_version "
+        "is_modified_from_source origin_type "
         "creation_origin library_pinned_fields botanical_name crop_family_id nutrient_demand "
         "rotation_break_years cultivation_types tags cultivation_type growth_duration_days "
         "harvest_duration_days annual_harvest_window first_harvest_delay_years "
@@ -203,6 +207,22 @@ def _validate_references(domains: dict) -> None:
                 raise ValidationError("This project contains an unresolved record reference.")
 
 
+def _domain_rows(model: type[models.Model], project: Project):
+    manager = model._base_manager  # Includes archived crops and seasons referenced by plans.
+    if model is Project:
+        return manager.filter(pk=project.pk)
+    if model is CropTimingWindow:
+        return manager.filter(crop__project_id=project.pk)
+    if model is MediaFile:
+        # Project history can retain pre-tenancy crop images. Include metadata only
+        # for global media actually referenced by this project's own crops.
+        used = Crop.all_objects.filter(project=project).values("image_file_id")
+        return manager.filter(
+            models.Q(project_id=project.pk) | models.Q(project__isnull=True, pk__in=used)
+        )
+    return manager.filter(project_id=project.pk)
+
+
 def build_project_dataset(project: Project) -> dict:
     domains = {}
     byte_count = row_count = 0
@@ -214,14 +234,11 @@ def build_project_dataset(project: Project) -> dict:
              "target": _MODEL_KEYS.get(field.related_model)}
             for field in fields
         ]
-        if model is Project:
-            scope = {"pk": project.pk}
-        elif model is CropTimingWindow:
-            scope = {"crop__project_id": project.pk}
-        else:
-            scope = {"project_id": project.pk}
-        # Use the base manager to retain archived crops/seasons referenced by plans.
-        source = model._base_manager.filter(**scope).order_by("pk").values_list(*keys)
+        source = _domain_rows(model, project).order_by("pk")
+        if model is Crop:
+            source = with_crop_export_relations(source)
+            columns.extend(CROP_RELATION_COLUMNS)
+        source = source.values_list(*(column["key"] for column in columns))
         rows = []
         for values in source.iterator(chunk_size=256):
             row = [
