@@ -5,7 +5,8 @@ import { formatSeasonDate } from '../seasons/formatSeasonDate';
 import {
   formatLocalizedNumber, formatLocalizedNumberForInput, getActiveFormattingLocale, parseLocalizedNumber,
 } from '../utils/numberLocalization';
-import { DraftHistoryButtons, GraphicalContextToolbar } from './GraphicalContextToolbar';
+import { DraftHistoryButtons } from './GraphicalContextToolbar';
+import { GraphicalPlantingEditor } from './GraphicalPlantingEditor';
 import { CropLayoutCorrectionContent } from '../planting-plans/CropLayoutCorrectionContent';
 import type { RowDirection } from '../planting-plans/plantLayouts';
 import { GraphicalRowDirectionField } from './GraphicalRowDirectionField';
@@ -59,6 +60,7 @@ function MetreField({ label, value, disabled, inputRef, onChange }: {
  */
 export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   edit: CropLayoutEdit;
+  plantsPerSqm?: number | null;
   saving: boolean;
   error: string | null;
   recovery?: { draft: boolean; onReload: () => void };
@@ -76,7 +78,7 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   /** An input lost the focus: its typed value ends as one step. */
   onInputsBlur?: () => void;
 }>(function GraphicalCropLayoutToolbar({
-  edit, saving, error, problem, onChange, onChangeDirection, onSave, onCancel, onEscape, history, onInputsBlur,
+  edit, plantsPerSqm, saving, error, problem, onChange, onChangeDirection, onSave, onCancel, onEscape, history, onInputsBlur,
   confirmation, onConfirm, onDismissConfirmation, recovery,
 }, ref) {
   const { t } = useTranslation(['fields', 'hierarchy', 'plantingPlans', 'common']);
@@ -84,16 +86,20 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   const lengthInput = useRef<HTMLInputElement>(null);
   const spacingId = useId();
   const [spacingAnchor, setSpacingAnchor] = useState<HTMLButtonElement | null>(null);
-  useFocusAfterMenu(lengthInput, edit.focusInputs);
   const { values } = edit;
   const complete = Object.values(values).every(value => value !== null);
   const placing = edit.placingExisting || Boolean(edit.creation);
+  const disclosure = useRef<HTMLButtonElement>(null);
+  useFocusAfterMenu(lengthInput, edit.focusInputs, disclosure);
   const canSave = complete && !problem && !saving && !recovery?.draft && (placing || cropLayoutChanged(edit));
   const inputsDisabled = saving;
   const rows = cropLayoutRows(edit);
   const area = values.widthM !== null && values.lengthM !== null
     ? roundHalfEven(values.widthM * values.lengthM * 100) / 100 : null;
-  const density = edit.creation?.plantsPerSqm;
+  const density = edit.creation?.plantsPerSqm ?? plantsPerSqm;
+  const plantCount = rows ? rows.rowCount * rows.plantsPerRow
+    : edit.plan.plants_count != null && area === Number(edit.plan.area_usage_sqm) ? edit.plan.plants_count
+    : density && area != null ? Math.round(area * density) : null;
   const spacing = cropLayoutSpacing(values);
   const recommendedSpacing = edit.plan.layout_recommended_spacing;
   const tighter = spacing && recommendedSpacing
@@ -101,7 +107,9 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   const set = (name: 'lengthM' | 'widthM') => (value: number | null) => onChange({ ...values, [name]: value });
   const number = (value: number, digits = 2) => formatLocalizedNumber(value, locale, { maximumFractionDigits: digits });
   return <>
-    <GraphicalContextToolbar ref={ref} label={placing ? t('fields:graphical.cropLayout.place')
+    <GraphicalPlantingEditor ref={ref} initiallyExpanded={placing} disclosureRef={disclosure}
+      collapsedFeedback={values.lengthM == null || values.widthM == null ? t('fields:graphical.dimensions.invalid') : null}
+      count={plantCount == null ? undefined : t('plantingPlans:rows.previewPlants', { count: plantCount, formatted: number(plantCount, 0) })} label={placing ? t('fields:graphical.cropLayout.place')
       : t('fields:graphical.cropLayout.title', { name: edit.name })}
       title={edit.name} testId="graphical-crop-layout"
       footer={error || problem ? <Alert severity="error" sx={{ py: 0 }} action={recovery && (
@@ -132,7 +140,7 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
           event.preventDefault();
           if (canSave) onSave();
         }}>
-        {placing && edit.plan.planting_date && <Typography variant="body2" color="text.secondary">
+        {edit.plan.planting_date && <Typography variant="body2" color="text.secondary">
           {formatSeasonDate(edit.plan.planting_date, locale)}
         </Typography>}
         <MetreField label={t('hierarchy:columns.length')} value={values.lengthM} disabled={inputsDisabled}
@@ -153,14 +161,14 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
               margin={{ value: values.marginM, onChange: marginM => onChange({ ...values, marginM }) }} />
           </Popover>
         </>}
-        {placing && area !== null && <Typography variant="body2">
+        {area !== null && <Typography variant="body2">
           {t('fields:graphical.cropLayout.allocationArea', { value: number(area) })}
-          {edit.plan.layout?.kind === 'area' && area > 0 && density ? ` · ${t('fields:graphical.cropLayout.allocationPlants', {
-            value: number(roundHalfEven(area * density), 0),
-          })}` : null}
+          {edit.plan.layout?.kind === 'area' && plantCount != null && ` · ${t('fields:graphical.cropLayout.allocationPlants', {
+            value: number(plantCount, 0),
+          })}`}
         </Typography>}
         {rows && rows.rowCount > 0 && (
-          <Typography variant="body2" role="status" data-testid="crop-layout-rows" sx={{ whiteSpace: 'nowrap' }}>
+          <Typography variant="body2" role="status" data-testid="crop-layout-rows" sx={{ overflowWrap: 'anywhere' }}>
             {t('plantingPlans:placement.rowsPreview', {
               count: rows.rowCount, rows: number(rows.rowCount, 0), length: number(rows.rowLengthM),
               plants: number(rows.rowCount * rows.plantsPerRow, 0),
@@ -168,7 +176,7 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
           </Typography>
         )}
       </Stack>
-    </GraphicalContextToolbar>
+    </GraphicalPlantingEditor>
     {confirmation && <Dialog open onClose={saving ? undefined : onDismissConfirmation}
       aria-labelledby="crop-layout-allocation-title" container={getGraphicalPortalContainer()}>
       <DialogTitle id="crop-layout-allocation-title">{t(confirmation.recorded_work

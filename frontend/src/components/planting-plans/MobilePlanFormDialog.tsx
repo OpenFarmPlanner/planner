@@ -1,6 +1,6 @@
 import { GerminationInfo } from "./GerminationInfo";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import CalendarTodayIcon from "@mui/icons-material/CalendarToday";
 import {
   Alert,
@@ -11,6 +11,7 @@ import {
   DialogContent,
   DialogTitle,
   FormControl,
+  FormHelperText,
   IconButton,
   InputAdornment,
   InputLabel,
@@ -70,6 +71,7 @@ interface MobilePlanFormDialogProps {
   /** Optional fix-it action shown inside the error alert. */
   errorAction?: ReactNode;
   cropOptions: SearchableSelectOption[];
+  cropHelperText?: string;
   bedOptions: { value: string | number; label: string }[];
   hideBed?: boolean;
   cultivationTypeOptions: CultivationTypeSelectOption[];
@@ -128,6 +130,7 @@ export function MobilePlanFormDialog({
   error,
   errorAction,
   cropOptions,
+  cropHelperText,
   bedOptions,
   hideBed = false,
   cultivationTypeOptions,
@@ -150,6 +153,7 @@ export function MobilePlanFormDialog({
   submitting = false,
   submitDisabled = false,
 }: MobilePlanFormDialogProps) {
+  const cropHintId = useId();
   const { t } = useTranslation(["plantingPlans", "common", "fields"]);
   const plantingDatePickerRef = useRef<HTMLInputElement | null>(null);
   const sowingDatePickerRef = useRef<HTMLInputElement | null>(null);
@@ -256,6 +260,7 @@ export function MobilePlanFormDialog({
             <Select
               fullWidth
               MenuProps={{ container }}
+              inputProps={{ 'aria-describedby': cropHelperText ? cropHintId : undefined }}
               value={form.crop}
               label={t("plantingPlans:columns.crop")}
               onChange={(event) =>
@@ -275,6 +280,7 @@ export function MobilePlanFormDialog({
                 <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>
               ))}
             </Select>
+            {cropHelperText && <FormHelperText id={cropHintId}>{cropHelperText}</FormHelperText>}
           </FormControl>
           {placement}
           {!hideBed && <FormControl sx={wideSingleColumnFieldSx}>

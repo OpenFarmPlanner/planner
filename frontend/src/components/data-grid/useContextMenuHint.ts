@@ -82,8 +82,11 @@ export function useContextMenuHint({
   };
 }
 
-export function useFirstUseHint(hint: 'graphic-optional-planning', enabled = true) {
+export function useFirstUseHint(hint: 'graphic-optional-planning' | 'graphic-plant-placement', enabled = true) {
   const account = useAccountHints();
   const show = Boolean(enabled && account?.legacyReady && !account.state.retired.includes(hint));
-  return { show, close: () => { if (show) account?.record({ event: 'dismissed', hint }); } };
+  const ready = Boolean(account?.legacyReady && !account.state.retired.includes(hint));
+  const record = account?.record;
+  const markUsed = useCallback(() => { if (ready) record?.({ event: 'used', hint }); }, [hint, ready, record]);
+  return { show, close: () => { if (show) record?.({ event: 'dismissed', hint }); }, markUsed };
 }

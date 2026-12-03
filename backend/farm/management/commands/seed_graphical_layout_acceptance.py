@@ -40,6 +40,8 @@ class Command(LocalFixtureCommand):
         )
         scenario.add_argument('--include-multiselection', action='store_true',
                             help='Create a separate fixture for group selection.')
+        scenario.add_argument('--planting-editors', action='store_true',
+                            help='Create a separate fixture for graphical area, row and individual editing.')
         parser.add_argument('--apply', action='store_true')
 
     def handle(self, *args: object, **options: object) -> None:
@@ -50,13 +52,16 @@ class Command(LocalFixtureCommand):
         self.stdout.write(f'Target: {engine}, host={host or "local file"}, database={name}.')
         selection = options['include_multiselection']
         moves = options['include_plant_moves']
+        editors = options['planting_editors']
         if not options['apply']:
-            self._preview_fixture(selection, moves)
+            self._preview_fixture(selection, moves, editors)
             return
         slug = 'local-graphic-selection' if selection else 'local-graphical-layout'
         title = 'Graphic multi-selection' if selection else 'Graphical layout acceptance'
         if moves:
             slug, title = 'local-graphic-plant-moves', 'Graphic plant moves'
+        if editors:
+            slug, title = 'local-graphic-planting-editors', 'Graphic planting editors'
         with transaction.atomic():
             project, created = Project.objects.get_or_create(
                 slug=f'{slug}-{user.pk}', defaults={'name': title, 'description': MARKER},
@@ -69,8 +74,10 @@ class Command(LocalFixtureCommand):
                 self.stdout.write(f'Kept project {project.pk}; no reset performed.')
                 return
             ProjectMembership.objects.create(project=project, user=user, role='admin')
-            if selection or moves:
+            if selection or moves or editors:
                 self._populate_selection(project)
+                if editors:
+                    self._populate_planting_editors(project)
                 if moves:
                     self._populate_move_records(project)
                 self.stdout.write(f'Created project {project.pk}: {project.name}.')
@@ -90,8 +97,11 @@ class Command(LocalFixtureCommand):
                 )
             self.stdout.write(f'Created project {project.pk}: {project.name}.')
 
-    def _preview_fixture(self, selection, moves):
-        if moves:
+    def _preview_fixture(self, selection, moves, editors):
+        if editors:
+            description = ('a separate project with carrot area and row layouts, an apple variety with a '
+                           'stored canopy and pending stem, beetroot and a crop with unknown spacing.')
+        elif moves:
             description = ('a separate plant-move project with annual and perennial plants, '
                            'pending plants, a harvest allocation, a task and an actual date.')
         elif selection:
@@ -135,6 +145,31 @@ class Command(LocalFixtureCommand):
             **plan, bed=beds[1], individual_bed=True, individual_count=2,
             individual_positions=[{'id': str(uuid4()), 'x_m': 1, 'y_m': y} for y in (1, 3)],
         )
+
+    @staticmethod
+    def _populate_planting_editors(project: Project) -> None:
+        season = project.seasons.get()
+        today = date.today()
+        bed = Bed.objects.get(project=project, name='Other layout')
+        carrots = Crop.objects.get(project=project, name='Selection carrots')
+        PlantingPlan.objects.create(
+            project=project, season=season, crop=carrots, bed=bed, planting_date=today,
+            cultivation_type='direct_sowing', area_usage_sqm=3, row_count=4, row_length_m=3,
+            layout={'kind': 'rows', 'x_m': 0.25, 'y_m': 2, 'width_m': 1, 'length_m': 3},
+        )
+        apple = Crop.objects.create(
+            project=project, name='Apple', variety='Topaz', life_cycle='perennial', standing_time_years=12,
+            cultivation_types=['purchased_transplant'], row_spacing_m=4.5, distance_within_row_m=4,
+            estimated_canopy_diameter_m=3.8,
+        )
+        PlantingPlan.objects.create(
+            project=project, season=season, crop=apple, parcel=bed.field, planting_date=today,
+            cultivation_type='purchased_transplant', estimated_canopy_diameter_m=3.8, individual_count=2,
+            individual_positions=[{'id': str(uuid4()), 'x_m': 2, 'y_m': 3}],
+        )
+        Crop.objects.create(project=project, name='Beetroot', growth_duration_days=70,
+                            cultivation_types=['direct_sowing'], row_spacing_m=0.3, distance_within_row_m=0.1)
+        Crop.objects.create(project=project, name='Custom crop', cultivation_types=['direct_sowing'])
 
     @staticmethod
     def _populate_move_records(project: Project) -> None:

@@ -254,7 +254,7 @@ test('opens exact plan actions by keyboard and removes the selected plant direct
   await clickStem(page, first.id, 'right');
   await menu.getByRole('menuitem', { name: 'Neue Stammposition' }).click();
   const panel = individualPlantsPanel(page);
-  await panel.getByRole('button', { name: 'Platzierung beenden' }).click();
+  await panel.getByRole('button', { name: 'Platzierung pausieren' }).click();
   await expect(panel.getByRole('button', { name: 'Pflanzen in der Grafik platzieren' })).toBeVisible();
   await panel.getByRole('button', { name: 'Schließen', exact: true }).click();
   await expect(panel).toHaveCount(0);

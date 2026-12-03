@@ -121,7 +121,7 @@ test('previews adding fresh stems to a compatible plan while preserving its pend
       await expect(panel.getByRole('status').filter({ hasText: 'Anbaufläche · Parzelle für neue Pflanzen' })).toBeVisible();
       await page.mouse.click(at.x, at.y);
     }
-    await panel.getByRole('button', { name: 'Platzierung beenden', exact: true }).click();
+    await panel.getByRole('button', { name: 'Platzierung pausieren', exact: true }).click();
   };
   await place([0.3, 0.5, 0.7]);
   await expect(append).toBeChecked();
@@ -220,7 +220,7 @@ test('snaps and moves an individual stem with centimetre precision at the metric
   await expect.poll(() => distanceGuide(page)).toMatchObject({ snapped: false });
   await page.keyboard.up('Shift');
   await page.mouse.click(probe.x, probe.y);
-  await panel.getByRole('button', { name: 'Platzierung beenden', exact: true }).click();
+  await panel.getByRole('button', { name: 'Platzierung pausieren', exact: true }).click();
   const save = page.waitForResponse(response => response.request().method() === 'POST' && response.url().endsWith('/graphic-placement/'));
   await panel.getByRole('button', { name: 'Speichern', exact: true }).click();
   const response = await save;
@@ -288,7 +288,7 @@ test('places stems at three actual parents in one operation and reassigns a drag
   }
   const groups = panel.getByRole('list', { name: 'Pflanzen nach Anbaufläche' });
   await expect(groups.getByRole('listitem')).toHaveCount(3);
-  await panel.getByRole('button', { name: 'Platzierung beenden', exact: true }).click();
+  await panel.getByRole('button', { name: 'Platzierung pausieren', exact: true }).click();
   await expect(groups.getByText('Neuen Anbauplan anlegen', { exact: true })).toHaveCount(3);
   const save = page.waitForResponse(response => response.request().method() === 'POST' && response.url().endsWith('/graphic-placement/'));
   await panel.getByRole('button', { name: 'Speichern', exact: true }).click();
@@ -375,7 +375,7 @@ test('snaps to an occupied neighbouring bed, previews its parent and supports Sh
   await expect(status).toContainText('Salat 1');
   await page.mouse.up();
   await expect(panel.getByRole('list', { name: 'Pflanzen nach Anbaufläche' })).toContainText('Salat 1');
-  await panel.getByRole('button', { name: 'Platzierung beenden', exact: true }).click();
+  await panel.getByRole('button', { name: 'Platzierung pausieren', exact: true }).click();
   await expect.poll(() => distanceGuide(page)).toBeNull();
   const save = page.waitForResponse(response => response.request().method() === 'POST' && response.url().endsWith('/graphic-placement/'));
   await panel.getByRole('button', { name: 'Speichern', exact: true }).click();
@@ -516,11 +516,15 @@ test('creates, drags and edits stems with the keyboard and keeps the parcel offs
   const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', { start_date: '2026-01-01', end_date: '2026-12-31' });
   const apple = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
     name: 'Apfel', life_cycle: 'perennial', standing_time_years: 15,
-    distance_within_row_cm: 400, estimated_canopy_diameter_m: 3.8,
+    distance_within_row_cm: 400, row_spacing_cm: 450, estimated_canopy_diameter_m: 3.8,
     cultivation_types: ['pre_cultivation'], light_requirement: ['full_sun'],
   });
   const rhubarb = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
     name: 'Rhabarber', life_cycle: 'perennial', standing_time_years: 8, cultivation_types: ['pre_cultivation'],
+  });
+  await apiRequest(page, 'POST', '/crops/', {
+    name: 'Rote Bete', life_cycle: 'annual', growth_duration_days: 70, cultivation_types: ['direct_sowing'],
+    distance_within_row_cm: 12, row_spacing_cm: 40,
   });
   const otherPlan = await apiRequest<Plan>(page, 'POST', '/planting-plans/', {
     season: season.id, crop: rhubarb.id, parcel: plot.id, planting_date: '2026-05-01',
@@ -556,18 +560,49 @@ test('creates, drags and edits stems with the keyboard and keeps the parcel offs
   await expect(panel.getByRole('textbox', { name: /Kronendurchmesser/ })).toHaveCount(0);
   await panel.getByRole('button', { name: 'Kronendurchmesser angeben (optional)' }).click();
   await expect(panel.getByRole('textbox', { name: /Kronendurchmesser/ })).toHaveValue('');
+  const picker = panel.getByRole('combobox', { name: 'Kultur (Sorte)', exact: true });
+  const roughEstimate = panel.getByRole('button', { name: /Pflanzabstand.*Schätzwert/ });
+  await expect(roughEstimate).toHaveCount(0);
+  await picker.click();
+  await page.getByRole('option', { name: 'Rote Bete', exact: true }).click();
+  const diameter = panel.getByRole('textbox', { name: /Kronendurchmesser/ });
+  await expect(diameter).toHaveCount(0);
+  await panel.getByRole('button', { name: 'Kronendurchmesser angeben (optional)' }).click();
+  await expect(diameter).toHaveValue('');
+  await expect(roughEstimate).toContainText('0,12 m');
+  await roughEstimate.click();
+  await expect(diameter).toHaveValue('0,12');
+  await diameter.fill('0,2');
+  await diameter.blur();
+  await expect(diameter).toHaveValue('0,2');
+  await diameter.fill('');
+  await diameter.blur();
+  await expect(diameter).toHaveValue('');
   await panel.getByRole('combobox', { name: 'Kultur (Sorte)', exact: true }).click();
   await page.getByRole('option', { name: 'Apfel', exact: true }).click();
   await expect(panel.getByRole('textbox', { name: /Kronendurchmesser/ })).toHaveValue('3,8');
-  await expect(panel.getByRole('button', { name: 'Platzierung beenden', exact: true })).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Platzierung pausieren', exact: true })).toBeVisible();
   await expect(panel.getByText('0 Einzelpflanzen', { exact: true })).toBeVisible();
 
   // Manual coordinates start collapsed and open with the keyboard.
-  const manual = panel.getByRole('button', { name: 'Koordinaten manuell eingeben' });
+  const manual = panel.getByRole('button', { name: 'Pflanzen (0)' });
   await expect(manual).toHaveAttribute('aria-expanded', 'false');
   await expect(panel.getByRole('textbox', { name: 'X (m)', exact: true })).toBeHidden();
   await manual.focus();
   await page.keyboard.press('Enter');
+  await expect(manual).toHaveAttribute('aria-expanded', 'true');
+
+  const previewPoint = panel.getByRole('button', { name: 'Am Vorschaupunkt platzieren' });
+  await previewPoint.press('ArrowRight');
+  const [hintUpdate] = await Promise.all([
+    page.waitForResponse(response => response.request().method() === 'POST'
+      && new URL(response.url()).pathname === '/api/auth/account/hints/'
+      && response.request().postDataJSON().hint === 'graphic-plant-placement'),
+    previewPoint.press('Enter'),
+  ]);
+  expect(hintUpdate.ok()).toBe(true);
+  await expect(panel.getByText('1 Einzelpflanze', { exact: true })).toBeVisible();
+  await panel.getByRole('button', { name: 'Rückgängig', exact: true }).click();
   await expect(manual).toHaveAttribute('aria-expanded', 'true');
 
   for (const [index, coordinates] of [['3,5', '3'], ['3,5', '6,4']].entries()) {
@@ -579,10 +614,9 @@ test('creates, drags and edits stems with the keyboard and keeps the parcel offs
   }
   await expect(panel.getByText(/kleinste Stammabstand beträgt 3,4 m/)).toBeVisible();
   await expect(panel.getByText('2 Einzelpflanzen', { exact: true })).toBeVisible();
-  const draftStem = await shape(page, 'individual-stem-new-0');
-  expect(draftStem).not.toBeNull();
-  // The plant list stays out of the way until it is opened on demand.
-  await panel.getByRole('button', { name: 'Pflanzen (2)' }).click();
+  // Undo preserves draft identity allocation: the preview stem had the first key.
+  await expect.poll(() => shape(page, 'individual-stem-new-1')).not.toBeNull();
+  // Exact entry and the list share one disclosure.
   const firstRow = panel.getByRole('button', { name: 'Pflanze 1', exact: true });
   await firstRow.click();
   await expect(firstRow).toHaveAttribute('aria-pressed', 'true');
@@ -846,7 +880,7 @@ test('places annual beans in a mixed bed and moves the bed separately from parce
   await expect(panel.getByText('2 Einzelpflanzen', { exact: true })).toBeVisible();
   await dragScreen(page, point(0.2, 0.6), { x: 35, y: 16 });
   await expect(panel.getByText('2 Einzelpflanzen', { exact: true })).toBeVisible();
-  await panel.getByRole('button', { name: 'Platzierung beenden' }).click();
+  await panel.getByRole('button', { name: 'Platzierung pausieren' }).click();
   const [saved] = await Promise.all([
     page.waitForResponse(response => response.request().method() === 'POST'
       && new URL(response.url()).pathname === '/api/planting-plans/graphic-placement/'),
@@ -1502,8 +1536,7 @@ test.describe('individual plants on a phone', () => {
     await expect(inspector.getByTestId('individual-plant-counts')).toHaveText('3 von 3 positioniert');
     await inspector.getByRole('button', { name: 'Positionen bearbeiten' }).tap();
     await expect(panel.getByText('3 Einzelpflanzen', { exact: true })).toBeVisible();
-    // At the fitted phone scale the draft's touch targets of neighbouring trees overlap; zoom in once.
-    await activateCanvasTool(page, 'Hineinzoomen', 'touch');
+    await activateCanvasTool(page, 'Alles einpassen', 'touch');
     expect(await shape(page, 'individual-free-placement-surface')).toBeNull();
     expect(await panel.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
     await expect(panel.getByRole('button', { name: 'In der Grafik verschieben' })).toHaveCount(0);
@@ -1512,22 +1545,30 @@ test.describe('individual plants on a phone', () => {
     const origin = await canvasInteractionPoint(page, `individual-stem-${first.id}`);
     const touch = await page.context().newCDPSession(page);
     await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [origin] });
-    for (const step of [9, 18]) {
+    // The demo tree starts over a bed. Drag past the bed end within its original parcel.
+    for (const step of [10, 40, 80]) {
       await touch.send('Input.dispatchTouchEvent', {
-        type: 'touchMove', touchPoints: [{ x: origin.x - step, y: origin.y + step }],
+        type: 'touchMove', touchPoints: [{ x: origin.x - step, y: origin.y }],
       });
     }
     await expectCanopyCentered(page, first.id);
-    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    await expect.poll(async () => (await shape(page, `individual-stem-${first.id}`))?.x_m).not.toBe(first.x_m);
+    const [move] = await Promise.all([
+      waitForStemTranslation(page),
+      touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }),
+    ]);
+    expect(move.status(), await move.text()).toBe(200);
     await expect(panel.getByText('3 Einzelpflanzen', { exact: true })).toBeVisible();
+    const sheet = panel.locator('button[aria-controls][aria-expanded]').first();
+    await sheet.tap();
     await panel.getByRole('button', { name: 'Pflanzen in der Grafik platzieren', exact: true }).tap();
+    await sheet.tap();
     await expect.poll(() => shape(page, surfaceId)).not.toBeNull();
     await page.locator('.konvajs-content').scrollIntoViewIfNeeded();
     const add = (await shape(page, `field-rect-${orchard.parcel}`))!.screen;
     await page.touchscreen.tap(add.x + add.width * 0.25, add.y + add.height * 0.7);
     await expect(panel.getByText('4 Einzelpflanzen', { exact: true })).toBeVisible();
-    await panel.getByRole('button', { name: 'Platzierung beenden', exact: true }).tap();
+    await sheet.tap();
+    await panel.getByRole('button', { name: 'Platzierung pausieren', exact: true }).tap();
     await testInfo.attach('individual-plants-phone', { body: await panel.screenshot(), contentType: 'image/png' });
     await panel.getByRole('button', { name: 'Speichern', exact: true }).tap();
     await expect(panel).toHaveCount(0);
@@ -1545,13 +1586,16 @@ test.describe('individual plants on a phone', () => {
     await frenchInspector.getByRole('button', { name: 'Modifier les positions' }).tap();
     const french = page.getByRole('region', { name: 'Modifier les positions', exact: true });
     await expect(french.getByText('4 plantes individuelles', { exact: true })).toBeVisible();
+    const frenchSheet = french.locator('button[aria-controls][aria-expanded]').first();
+    await expect(frenchSheet).toHaveAttribute('aria-expanded', 'false');
+    await frenchSheet.tap();
     await expect(french.getByRole('textbox', { name: 'Diamètre estimé du houppier (m)' })).toHaveValue('3,8');
     expect(await french.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
     await testInfo.attach('individual-plants-phone-french', { body: await french.screenshot(), contentType: 'image/png' });
     await page.setViewportSize({ width: 800, height: 375 });
     // The origin and bounds guidance sits in the collapsed manual-coordinates section (#1575).
     await expect(french.getByText(/Depuis le coin supérieur gauche/)).toBeHidden();
-    await french.getByRole('button', { name: 'Saisir les coordonnées manuellement' }).tap();
+    await french.getByRole('button', { name: 'Plantes (4)' }).tap();
     await expect(french.getByText(/Depuis le coin supérieur gauche/)).toBeVisible();
     expect(await french.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
   });

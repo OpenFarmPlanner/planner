@@ -103,7 +103,7 @@ import { useAreaPlantingPlans, useBedTasks } from "../components/tasks/useBedTas
 import { isOpenTask } from "../components/tasks/taskBoard";
 import { readyForPlacement, useIndividualPlants, type IndividualPlacementAction } from "./useIndividualPlants";
 import { matchesPlacementParent, parcelMeters, planPlacementParent, stemToCanvas, type PlacementDimensions, type PlacementParent } from "./individualPlantGeometry";
-import { individualCropSpacings, individualPlacementPeriod, intersectsPlantingPeriod, type PlantingPeriod } from './individualPlantGeneration';
+import { individualCropSpacings, individualPlacementPeriod, individualPositionLimit, intersectsPlantingPeriod, type PlantingPeriod } from './individualPlantGeneration';
 import { snapIndividualStem, type PlantDistanceGuide, type PlantSnapResult } from './individualPlantSnapping';
 import { usePlacementCrops } from './usePlacementCrops';
 import { proposeStemMove, reparentPoints, type StemMoveProposal } from './graphicalStemMoves';
@@ -178,7 +178,7 @@ import {
 } from "./graphicalFieldsGeometry";
 import { previewMovedParcels, worsensAreaOverlap } from "./graphicalAreaMoves";
 import { useAreaDrag, type AreaDragOptions, type DragSnapping } from "./graphicalAreaDrag";
-import { getGraphicalPortalContainer, useGraphicalStageSize } from "./useGraphicalStageSize";
+import { getGraphicalPortalContainer, useGraphicControlHeight, useGraphicalStageSize } from "./useGraphicalStageSize";
 import { formatLocalizedNumber, getActiveFormattingLocale } from "../utils/numberLocalization";
 import LoadRetryButton from '../components/LoadRetryButton';
 import { hasPendingFieldLayout, saveTrackedFieldLayout, waitForLocationLayoutSaves } from './graphicalLayoutRequests';
@@ -299,7 +299,6 @@ export default function GraphicalFields({
     activeLocationId, individualSeason, canEditIndividualPlants, requestedIndividualPlan, editRequestedIndividualPlan,
   );
   const activeDraft = individualPlants.editor.draft;
-  const cropOptions = usePlacementCrops(activeDraft && !activeDraft.planId ? 'all' : activeDraft?.crop ?? null);
   const [removingPlants, setRemovingPlants] = useState<readonly GraphicalIndividualPlant[]>([]);
   const [placementCursor, setPlacementCursor] = useState<{ location: number; point: Point } | null>(null);
   const [stemKeyPreview, setStemKeyPreview] = useState<{ requestId: string; proposal: StemMoveProposal } | null>(null);
@@ -396,6 +395,9 @@ export default function GraphicalFields({
   // a temporary mode switch so the exact layout stays available to the editor.
   const locationPlans = useAreaPlantingPlans('location', activeLocationId, activeSeasonId);
   const cropLayout = useCropLayoutEdit();
+  const editingAreaCrop = cropLayout.edit?.plan.layout?.kind === 'area' && !cropLayout.edit.creation
+    ? cropLayout.edit.plan.crop : null;
+  const cropOptions = usePlacementCrops(activeDraft && !activeDraft.planId ? 'all' : activeDraft?.crop ?? editingAreaCrop);
   const layoutMoveKeys = useRef(new Set<string>());
   const [removingCropLayout, setRemovingCropLayout] = useState<EditableCropLayoutPlan | null>(null);
   const [deletingCropLayoutPlan, setDeletingCropLayoutPlan] = useState<EditableCropLayoutPlan | null>(null);
@@ -670,7 +672,8 @@ export default function GraphicalFields({
     isTouch: device === 'touch',
   });
   // Shown once, before the context-menu hint, so the two never stack (#1582).
-  const optionalPlanningHint = useFirstUseHint('graphic-optional-planning', objectInteractionEnabled);
+  const plantPlacementHint = useFirstUseHint('graphic-plant-placement', Boolean(activeDraft));
+  const optionalPlanningHint = useFirstUseHint('graphic-optional-planning', objectInteractionEnabled && !cropDraftActive);
   const menuGesture = objects.menu?.gesture;
   useEffect(() => {
     if (menuGesture === 'touch') markTouchContextMenuHintUsed();
@@ -705,26 +708,14 @@ export default function GraphicalFields({
   } = useGraphicalStageSize(activeLocationId, !loading && layoutReady && !layoutFailed);
   const focusGraphicWorkspace = useEventCallback(() => {
     const canvas = activeLocationId === null ? null : locationCanvasRefs.current[activeLocationId];
-    (canvas && document.fullscreenElement === canvas ? canvas : graphicWorkspaceRef.current)?.focus({ preventScroll: true });
+    (document.fullscreenElement && canvas ? canvas : graphicWorkspaceRef.current)?.focus({ preventScroll: true });
   });
   // The first-use note sits above the drawing area (#1778): the canvas is that much shorter,
   // for layout and fit alike, until the note is closed.
-  const [optionalHintHeight, setOptionalHintHeight] = useState(0);
-  const optionalHintObserver = useRef<ResizeObserver | null>(null);
-  const optionalHintRef = useCallback((node: HTMLDivElement | null) => {
-    optionalHintObserver.current?.disconnect();
-    optionalHintObserver.current = null;
-    if (!node) {
-      setOptionalHintHeight(0);
-      return;
-    }
-    const measure = () => setOptionalHintHeight(node.offsetHeight);
-    measure();
-    if (typeof ResizeObserver === 'undefined') return;
-    optionalHintObserver.current = new ResizeObserver(measure);
-    optionalHintObserver.current.observe(node);
-  }, []);
-  const stageHeight = Math.max(1, measuredStageHeight - optionalHintHeight);
+  const [optionalHintHeight, optionalHintRef] = useGraphicControlHeight();
+  const [individualSheetHeight, individualSheetRef] = useGraphicControlHeight();
+  const compactPlanting = useMediaQuery(theme.breakpoints.down('md'));
+  const stageHeight = Math.max(1, measuredStageHeight - optionalHintHeight - (compactPlanting ? individualSheetHeight : 0));
   useEffect(() => {
     onFullscreenChange?.(fullscreenLocationId !== null);
   }, [fullscreenLocationId, onFullscreenChange]);
@@ -2980,26 +2971,13 @@ export default function GraphicalFields({
 
   // The dimension toolbar (#1776) takes its height from the drawing area, never from the page,
   // so layouts and the fitted overview keep the measured stage size.
-  const [contextToolbarHeight, setContextToolbarHeight] = useState(0);
-  const contextToolbarObserver = useRef<ResizeObserver | null>(null);
-  const contextToolbarRef = useCallback((node: HTMLElement | null) => {
-    contextToolbarObserver.current?.disconnect();
-    contextToolbarObserver.current = null;
-    if (!node) {
-      setContextToolbarHeight(0);
-      return;
-    }
-    const measure = () => setContextToolbarHeight(node.offsetHeight);
-    measure();
-    if (typeof ResizeObserver === 'undefined') return;
-    contextToolbarObserver.current = new ResizeObserver(measure);
-    contextToolbarObserver.current.observe(node);
-  }, []);
+  const [contextToolbarHeight, contextToolbarRef] = useGraphicControlHeight();
   const fullscreenWorkspaceRight = stageWidth >= theme.breakpoints.values.lg ? 110 : 64;
   const drawingHeight = Math.max(1, stageHeight - contextToolbarHeight);
   // While the toolbar is open the drawing starts lower. The camera follows, so the picture
   // stays where it was, except that a selected area near the top moves down just enough to
   // stay uncovered. Closing the toolbar undoes the same shift.
+  const fittedPlacementViewport = useRef<ViewportState | null>(null);
   const toolbarShift = useRef({ height: 0, offset: 0, stageWidth: 0, stageHeight: 0 });
   useLayoutEffect(() => {
     const previous = toolbarShift.current;
@@ -3008,9 +2986,12 @@ export default function GraphicalFields({
     const measurement = { height: contextToolbarHeight, stageWidth, stageHeight };
     // Fit after the toolbar is measured and when the available canvas changes size.
     const placementBed = cropLayout.edit?.plan.bed ?? layoutMoveSelection?.parentId;
-    const openingPlacement = previous.height === 0
-      && (cropLayout.edit?.placingExisting || cropLayout.edit?.creation || (objects.device === 'touch' && layoutMoveSelection));
-    if (contextToolbarHeight > 0 && placementBed != null && (stageResized || openingPlacement)) {
+    const openingPlacement = previous.height === 0 && (cropLayout.edit?.placingExisting || cropLayout.edit?.creation
+      || (compactPlanting && cropLayout.edit) || (objects.device === 'touch' && layoutMoveSelection));
+    // The stage and sheet resize independently during rotation. Finish fitting the bed
+    // after either measurement settles, until the grower takes control of the camera.
+    const stillFitted = fittedPlacementViewport.current === viewportByLocation[activeLocationId];
+    if (contextToolbarHeight > 0 && placementBed != null && (stageResized || openingPlacement || stillFitted)) {
       const rect = areaObjects.get(graphicalObjectKey('bed', placementBed))?.rect;
       const bounds = rect && getContentBoundsFromRects([rect]);
       if (bounds) {
@@ -3018,15 +2999,17 @@ export default function GraphicalFields({
         const next = fitBoundsToStage(bounds, { width: stageWidth, height: drawingHeight }, {
           ...padding, top: Math.min(padding.top, drawingHeight * 0.2),
         }, zoomCeiling);
+        fittedPlacementViewport.current = next;
         toolbarShift.current = { ...measurement, offset: 0 };
         setViewportByLocation(viewports => ({ ...viewports, [activeLocationId]: next }));
         return;
       }
     }
+    fittedPlacementViewport.current = null;
     const overview = fitCanvas(getContentBoundsForLocation(activeLocationId));
     const current = readViewport(viewportByLocation[activeLocationId], overview);
     let offset = 0;
-    if (contextToolbarHeight > 0) {
+    if (contextToolbarHeight > 0 && !(compactPlanting && cropLayout.edit)) {
       const key = dimensionEdit ? graphicalObjectKey(dimensionEdit.kind, dimensionEdit.id) : null;
       const rect = key ? areaObjects.get(key)?.rect : undefined;
       const top = rect ? current.y + rect.y * current.scale : Infinity;
@@ -3901,7 +3884,7 @@ export default function GraphicalFields({
           const contentBounds = getContentBoundsForLocation(locationId);
           const locationIsEditable = isLocationEditMode(locationId);
           const showIndividualPanel = individualSeason && individualPlants.editor.open && individualPlants.editor.draft
-            && !locationIsEditable && fullscreenLocationId !== locationId;
+            && !locationIsEditable;
           const stemDraft = showIndividualPanel ? individualPlants.editor.draft : null;
           const localPlacement = !placementContext && stemDraft
             ? createParentLocalPlacement(stemDraft.parent, parcels, rotation) : null;
@@ -3974,6 +3957,7 @@ export default function GraphicalFields({
             const resolution = previewPlacement(point, bypass);
             if (resolution && 'local' in resolution) {
               individualPlants.addStem({ ...resolution.local, graphic: resolution.point });
+              if (stemDraft && stemDraft.stems.length < individualPositionLimit(stemDraft.count)) plantPlacementHint.markUsed();
               plantPlacementSnap.current = null;
               setPlantDistanceGuide(null);
             }
@@ -4167,19 +4151,15 @@ export default function GraphicalFields({
             && !(dimensionEdit && dimensionEditChanged(dimensionEdit));
           const editPlant = (plant: GraphicalIndividualPlant, action: IndividualPlacementAction) => {
             if (!canEditPlant(plant)) return;
-            const start = () => {
-              objects.close();
-              if (locationIsEditable) {
-                setDimensionEdit(null);
-                moveSelection.clear();
-                setEditableLocationId(null);
-                setInteractionMode('view');
-              }
-              individualPlants.startDraft(plant.parent, plant.plan, { action, stemId: plant.stemId });
-              focusIndividualParent(plant.parent);
-            };
-            if (fullscreenLocationId === locationId) void toggleFullscreen(locationId).then(start);
-            else start();
+            objects.close();
+            if (locationIsEditable) {
+              setDimensionEdit(null);
+              moveSelection.clear();
+              setEditableLocationId(null);
+              setInteractionMode('view');
+            }
+            individualPlants.startDraft(plant.parent, plant.plan, { action, stemId: plant.stemId });
+            focusIndividualParent(plant.parent);
           };
           const renderPlacement = (parent: PlacementParent, dimensions: PlacementDimensions, surface: PlacementRect,
             placementRotation: GraphicalRotation) => {
@@ -4263,8 +4243,10 @@ export default function GraphicalFields({
               onPointerDownCapture={event => {
                 if (event.target instanceof HTMLCanvasElement) focusGraphicWorkspace();
               }}>
-                <Box sx={{
-                  display: "grid", alignItems: "start", gap: showIndividualPanel ? 1.5 : 0,
+                <Box data-graphical-workspace sx={{
+                  '--graphic-available-height': `${measuredStageHeight}px`,
+                  '&:fullscreen': { bgcolor: 'background.paper', overflow: 'auto', alignContent: 'start' },
+                  display: "grid", alignItems: "start", gap: { xs: 0, md: showIndividualPanel ? 1.5 : 0 },
                   gridTemplateColumns: { xs: "minmax(0, 1fr)", md: showIndividualPanel ? "minmax(0, 1fr) 324px" : "minmax(0, 1fr)" },
                 }}>
                 <Box
@@ -4274,6 +4256,7 @@ export default function GraphicalFields({
                   tabIndex={-1}
                   sx={{
                     width: "100%",
+                    display: cropLayout.edit ? { xs: 'flex', md: 'block' } : 'block', flexDirection: 'column',
                     overflow: "hidden",
                     borderRadius: 2,
                     border: "1px solid",
@@ -4281,10 +4264,7 @@ export default function GraphicalFields({
                     '& .konvajs-content': { touchAction: 'none' },
                     position: "relative",
                     bgcolor: "background.paper",
-                    height:
-                      fullscreenLocationId === locationId
-                        ? "100vh"
-                        : undefined,
+
                   }}
                 >
                   {optionalPlanningHint.show && locationId === activeLocationId && (
@@ -4322,6 +4302,7 @@ export default function GraphicalFields({
                   )}
                   {cropLayout.edit?.locationId === locationId && !dimensionEdit && (
                     <GraphicalCropLayoutToolbar ref={contextToolbarRef} key={`crop-layout-${cropLayout.edit.plan.id}`}
+                      plantsPerSqm={cropOptions.crops?.find(crop => crop.id === editingAreaCrop)?.plants_per_m2}
                       edit={cropLayout.edit} saving={cropLayout.saving || moveSaving} error={cropLayout.error}
                       recovery={cropLayout.recovery ? { draft: cropLayout.recovery === 'draft',
                         onReload: () => { void cropLayout.reloadConflict(); } } : undefined}
@@ -4361,7 +4342,7 @@ export default function GraphicalFields({
                       />
                   )}
                   <Box ref={(node: HTMLDivElement | null) => { activeCanvasRef.current = node; }}
-                    sx={{ position: "relative" }}>
+                    sx={{ position: "relative", flexShrink: 0 }}>
                   {!areaPositionDraft && (moveOverlapping || moveMessage) && (
                     <Alert severity={moveOverlapping ? 'warning' : 'error'} role={moveOverlapping ? 'status' : 'alert'}
                       action={!moveOverlapping && refreshConflict ? <Button color="inherit" size="small"
@@ -4441,6 +4422,7 @@ export default function GraphicalFields({
                     variant="caption"
                     color="text.secondary"
                     sx={{
+                      display: { xs: "none", md: "block" },
                       position: "absolute",
                       left: 12,
                       top: 12,
@@ -4768,7 +4750,7 @@ export default function GraphicalFields({
                     timeRange={cropTimeRange}
                     scaleIndicator={<GraphicalScaleIndicator scale={viewport.scale} compact={stageWidth < 600}
                       measured={hasMetricGeometry} approximate={hasApproximateGeometry} />}
-                    canvasHint={!optionalPlanningHint.show && device && !objects.selection && (device === 'touch' ? showTouchContextMenuHint : showContextMenuHint) && (
+                    canvasHint={!cropDraftActive && !optionalPlanningHint.show && device && !objects.selection && (device === 'touch' ? showTouchContextMenuHint : showContextMenuHint) && (
                         <GraphicalObjectHint device={device} onClose={device === 'touch' ? closeTouchContextMenuHint : closeContextMenuHint} />
                       )}
                     boundaryWarning={fieldsOutsideBoundary.size > 0 && (
@@ -4941,14 +4923,10 @@ export default function GraphicalFields({
                   return <GraphicalPlanCreateDialog bed={options.length === 1 ? options[0] : undefined}
                     beds={options} season={individualSeason} onClose={() => setPlanCreateTarget(null)}
                     onIndividual={individualSeason && individualPlants.canEdit && !individualPlants.editor.draft ? start => {
-                      const startPositions = () => {
-                        setPlanCreateTarget(null);
-                        startAutomaticIndividualPlan(target);
-                        individualPlants.updateDraft({ crop: start.crop, date: start.plantingDate,
-                          cultivation: start.cultivation, canopy: start.canopy });
-                      };
-                      if (fullscreenLocationId === locationId) void toggleFullscreen(locationId).then(startPositions);
-                      else startPositions();
+                      setPlanCreateTarget(null);
+                      startAutomaticIndividualPlan(target);
+                      individualPlants.updateDraft({ crop: start.crop, date: start.plantingDate,
+                        cultivation: start.cultivation, canopy: start.canopy });
                     } : undefined}
                     onPlace={creation => {
                       const bedId = creation.input.bed;
@@ -5013,9 +4991,9 @@ export default function GraphicalFields({
                     }} />
                 )}
                 {showIndividualPanel && (
-                  <GraphicalIndividualPlantsPanel location={location} fields={parcels.map(({ field }) => field)} beds={beds}
+                  <GraphicalIndividualPlantsPanel sheetRef={individualSheetRef} key={stemDraft?.requestId} location={location} fields={parcels.map(({ field }) => field)} beds={beds}
                     season={individualSeason} controller={individualPlants} cropOptions={cropOptions}
-                    historyPending={moveSaving}
+                    lesson={plantPlacementHint} historyPending={moveSaving}
                     committedHistory={individualPlants.purePositionEdit && !individualPlants.canRedoStems ? committedControls : undefined}
                     placementContext={draftPlacement} preview={placementPreview} onKeyboardPlacement={keyboardPlacement}
                     onRefreshGeometry={() => setLayoutAttempt(attempt => attempt + 1)}
