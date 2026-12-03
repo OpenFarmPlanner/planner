@@ -314,7 +314,7 @@ class HotfixPublicationTests(unittest.TestCase):
         self.plan = {'tag': 'v1.2.3-hotfix.1', 'base': self.base, 'head': self.head,
                      'patches': [{'commit': self.source}], 'review_pr': 99}
         repo = {'full_name': release.REPO}
-        self.pr = {'state': 'open', 'draft': False, 'merged': False,
+        self.pr = {'number': 99, 'user': {'id': 1}, 'state': 'open', 'draft': False, 'merged': False,
                    'head': {'sha': self.head, 'ref': 'hotfix/fix', 'repo': repo},
                    'base': {'sha': self.base, 'ref': 'hotfix/base', 'repo': repo}}
 
@@ -371,6 +371,7 @@ class HotfixPublicationTests(unittest.TestCase):
             patch.object(self.hotfix, 'versions', return_value='1.2.3'),
             patch.object(self.hotfix, 'validate_release_workflow', return_value=self.head),
             patch.object(self.hotfix, 'require_checks') as required,
+            patch.object(self.hotfix, 'require_code_review') as require_code_review,
         ):
             self.assertEqual(self.hotfix.validate(self.plan), (self.plan['tag'], self.head))
             pr, rules = required.call_args.args
@@ -380,20 +381,71 @@ class HotfixPublicationTests(unittest.TestCase):
             self.assertIn('Full release E2E result', contexts)
             self.assertIn('backend-postgres-tests (15)', contexts)
             self.assertIn('backend-postgres-tests (16)', contexts)
+            self.assertIn('backend-compatibility-tests (3.12)', contexts)
+            self.assertIn('backend-compatibility-tests (3.14)', contexts)
             self.assertNotIn('backend-postgres-tests', contexts)
             self.assertNotIn('frontend-build', contexts)
-            self.frontend_changes = 'frontend/src/tooltip.ts'
+            self.assertNotIn('Review dependency changes', contexts)
+            self.frontend_changes = 'frontend/package-lock.json\nbackend/pdm.lock'
             with patch.object(self.hotfix, 'LEGACY_CI_SHA256', hashlib.sha256(b'fixture').hexdigest()):
                 self.assertEqual(self.hotfix.validate(self.plan), (self.plan['tag'], self.head))
                 legacy_contexts = [rule['context'] for rule in required.call_args.args[1]]
                 self.assertIn('backend-postgres-tests', legacy_contexts)
                 self.assertIn('frontend-build', legacy_contexts)
                 self.assertNotIn('backend-postgres-tests (15)', legacy_contexts)
+                self.assertIn('Review dependency changes', legacy_contexts)
+                self.assertIn('npm audit (frontend)', legacy_contexts)
+                self.assertIn('pip-audit (backend)', legacy_contexts)
             self.assertTrue(all(rule['app_id'] == 15368 for rule in rules))
             self.assertEqual(required.call_args.kwargs['passing_conclusions'], {'success'})
+            require_code_review.assert_called_with(self.pr)
             self.pr['head']['sha'] = 'f' * 40
             with self.assertRaisesRegex(ValueError, 'PR head and production base'):
                 self.hotfix.validate(self.plan)
+
+    def test_code_review_requires_successful_claude_job_for_exact_pr_base_and_head(self):
+        pull = {'number': 99, 'head': {'sha': self.head}, 'base': {'sha': self.base}}
+        run = {'id': 123, 'run_attempt': 2, 'head_sha': self.head, 'pull_requests': [pull],
+               'path': self.hotfix.CODE_REVIEW_WORKFLOW}
+        job = {'name': 'Claude code review', 'head_sha': self.head, 'conclusion': 'success',
+               'steps': [{'name': 'Run Claude code review', 'conclusion': 'success'}]}
+        endpoints = {'pulls/99/reviews?per_page=100': [],
+                     f'actions/workflows/claude-pr.yml/runs?event=pull_request&head_sha={self.head}&per_page=100':
+                         {'workflow_runs': [run]},
+                     'actions/runs/123/attempts/2/jobs?per_page=100': {'jobs': [job]}}
+        with (
+            patch.object(self.hotfix, 'blob', return_value=b'trusted workflow'),
+            patch.object(self.hotfix, 'api', side_effect=endpoints.__getitem__),
+        ):
+            self.hotfix.require_code_review(self.pr)
+            pull['base']['sha'] = 'f' * 40
+            with self.assertRaisesRegex(ValueError, 'completed independent code review'):
+                self.hotfix.require_code_review(self.pr)
+            pull['base']['sha'] = self.base
+            job['steps'][0]['conclusion'] = 'skipped'
+            with self.assertRaisesRegex(ValueError, 'completed independent code review'):
+                self.hotfix.require_code_review(self.pr)
+
+    def test_owner_code_review_requires_independence_current_head_and_active_approval(self):
+        approval = {'user': {'id': 2, 'type': 'User'}, 'author_association': 'OWNER',
+                    'commit_id': self.head, 'state': 'APPROVED'}
+        reviews = [approval]
+        with (
+            patch.object(self.hotfix, 'blob', side_effect=[b'candidate', b'trusted'] * 3),
+            patch.object(self.hotfix, 'api', return_value=reviews),
+        ):
+            self.hotfix.require_code_review(self.pr)
+            approval['commit_id'] = 'f' * 40
+            with self.assertRaisesRegex(ValueError, 'independent owner approval'):
+                self.hotfix.require_code_review(self.pr)
+            approval['commit_id'] = self.head
+            reviews.append({**approval, 'state': 'CHANGES_REQUESTED'})
+            with self.assertRaisesRegex(ValueError, 'independent owner approval'):
+                self.hotfix.require_code_review(self.pr)
+            reviews.pop()
+            approval['user']['id'] = self.pr['user']['id']
+            with self.assertRaisesRegex(ValueError, 'independent owner approval'):
+                self.hotfix.require_code_review(self.pr)
 
     def test_live_required_checks_keep_their_app_and_require_reviewed_browser_coverage(self):
         rules = [*self.rules, {'context': 'new required check', 'app_id': 12345},

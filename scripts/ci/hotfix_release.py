@@ -13,7 +13,9 @@ from scripts.ci.release_pr import REPO, VERSION, api, blob, git, require_checks,
 
 PLAN = Path('scripts/ci/hotfix_release_plan.json')
 RELEASE_WORKFLOW = '.github/workflows/release-e2e.yml'
+CODE_REVIEW_WORKFLOW = '.github/workflows/claude-pr.yml'
 CHECKS = ('quality', 'security-review-completion', 'backend-tests',
+          'backend-compatibility-tests (3.12)', 'backend-compatibility-tests (3.14)',
           'frontend-tests (1)', 'frontend-tests (2)', 'frontend-tests (3)',
           'Analyze (python)', 'Analyze (javascript-typescript)', 'Full release E2E result')
 # This reviewed CI workflow predates the required PostgreSQL matrix.
@@ -112,6 +114,36 @@ def require_hotfix_checks(pr: dict, rules: list[dict], supplemental: tuple[str, 
                    passing_conclusions=frozenset({'success'}))
 
 
+def require_code_review(pr: dict) -> None:
+    number, head, base = pr['number'], pr['head']['sha'], pr['base']['sha']
+    reviews = api(f'pulls/{number}/reviews?per_page=100')
+    if len(reviews) < 100:
+        decisions = {review['user']['id']: review for review in reviews
+                     if review['state'] in {'APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'}
+                     and review['user']['type'] == 'User' and review['user']['id'] != pr['user']['id']
+                     and review['author_association'] == 'OWNER'}
+        if (not any(review['state'] == 'CHANGES_REQUESTED' for review in decisions.values())
+                and any(review['state'] == 'APPROVED' and review['commit_id'] == head
+                        for review in decisions.values())):
+            return
+
+    if blob(head, CODE_REVIEW_WORKFLOW) != blob('HEAD', CODE_REVIEW_WORKFLOW):
+        raise ValueError('The backport needs the trusted code review workflow or independent owner approval.')
+    runs = api(f'actions/workflows/claude-pr.yml/runs?event=pull_request&head_sha={head}&per_page=100')
+    for run in runs['workflow_runs']:
+        if (run['head_sha'] != head or run['path'] != CODE_REVIEW_WORKFLOW
+                or not any(pull['number'] == number and pull['head']['sha'] == head
+                           and pull['base']['sha'] == base for pull in run['pull_requests'])):
+            continue
+        jobs = api(f'actions/runs/{run["id"]}/attempts/{run["run_attempt"]}/jobs?per_page=100')
+        if any(job['name'] == 'Claude code review' and job['head_sha'] == head
+               and job['conclusion'] == 'success'
+               and any(step['name'] == 'Run Claude code review' and step['conclusion'] == 'success'
+                       for step in job['steps']) for job in jobs['jobs']):
+            return
+    raise ValueError('The exact hotfix head needs a completed independent code review.')
+
+
 def validate(plan: dict, *, required_checks: list[dict] | None = None) -> tuple[str, str]:
     fields = {'tag', 'base', 'head', 'patches', 'review_pr'}
     if set(plan) not in (fields, fields | {'pin_release_e2e'}) or type(plan.get('pin_release_e2e', False)) is not bool:
@@ -159,11 +191,17 @@ def validate(plan: dict, *, required_checks: list[dict] | None = None) -> tuple[
     ci_digest = hashlib.sha256(blob(head, '.github/workflows/ci.yml')).hexdigest()
     postgres_checks = (('backend-postgres-tests',) if ci_digest == LEGACY_CI_SHA256 else
                        ('backend-postgres-tests (15)', 'backend-postgres-tests (16)'))
-    frontend_changes = git('diff', '--name-only', base, head, '--',
-                           'frontend/', '.github/workflows/frontend-build.yml')
-    build_checks = ('frontend-build',) if frontend_changes else ()
+    changed = set(git('diff', '--name-only', '--no-renames', base, head).splitlines())
+    supplemental = [*CHECKS, *postgres_checks]
+    if any(path.startswith('frontend/') or path == '.github/workflows/frontend-build.yml' for path in changed):
+        supplemental.append('frontend-build')
+    if changed & {'backend/pyproject.toml', 'backend/pdm.lock'}:
+        supplemental.extend(('Review dependency changes', 'pip-audit (backend)'))
+    if changed & {'frontend/package.json', 'frontend/package-lock.json'}:
+        supplemental.extend(('Review dependency changes', 'npm audit (frontend)'))
     rules = read_protection() if required_checks is None else required_checks
-    require_hotfix_checks(pr, rules, (*CHECKS, *postgres_checks, *build_checks))
+    require_hotfix_checks(pr, rules, tuple(supplemental))
+    require_code_review(pr)
     return tag, head
 
 

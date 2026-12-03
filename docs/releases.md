@@ -158,6 +158,11 @@ PR open. Run CI, CodeQL, independent code and security review and the full relea
 E2E workflow for its exact head. Release E2E and the configured live staging
 check remain production gates.
 
+For code-review evidence, use a completed Claude code-review job for the exact
+backport PR, base and head. Add `claude-review` if triage would otherwise skip
+the job. An independent repository owner's GitHub approval on the exact head
+also qualifies. Security-review completion remains a separate check.
+
 A separately reviewed PR to main adds `scripts/ci/hotfix_release_plan.json`
 for the specific release. Record the `tag`, the `base` and `head` commit SHAs,
 the `review_pr` number, and the ordered `patches` from main. Each patch has a
@@ -167,7 +172,10 @@ release owner. When the plan file is absent, the workflow skips publication.
 The workflow compares the Git tree with a three-way application
 of each exact source patch or its approved paths, checks the immutable production
 base and PR identity, and requires the live strict, app-bound checks for main
-plus hotfix-specific checks. The main-only Chromium smoke checks map to the
+plus hotfix-specific checks. Those include the Python compatibility matrix
+and, when dependency files change, dependency review and the applicable audit.
+For older deployments, backport the reviewed CI workflows if the base lacks
+the applicable checks. The main-only Chromium smoke checks map to the
 corresponding full Chromium release checks on the exact backport. The publisher
 requires a reviewed mapping if the normal smoke workflow changes. A separate
 verification job reads live branch protection using the existing release PAT.
