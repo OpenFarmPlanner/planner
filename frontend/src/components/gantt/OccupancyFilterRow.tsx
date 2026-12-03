@@ -56,10 +56,11 @@ export function OccupancyFilterRow({
         value={searchText}
         onValueChange={onSearchTextChange}
         inputRef={searchInputRef}
-        sx={{ minWidth: 240, flex: '1 1 240px' }}
+        sx={{ width: 280, maxWidth: '100%' }}
       />
       <Select
         size="small"
+        inputProps={{ 'aria-label': t('ganttChart:treeFilters.locationLabel') }}
         value={locationFilter === 'all' ? 'all' : String(locationFilter)}
         onChange={(event) => {
           const { value } = event.target;
@@ -74,6 +75,7 @@ export function OccupancyFilterRow({
       </Select>
       <Select
         size="small"
+        inputProps={{ 'aria-label': t('ganttChart:treeFilters.fieldLabel') }}
         value={fieldFilter === 'all' ? 'all' : String(fieldFilter)}
         onChange={(event) => {
           const { value } = event.target;

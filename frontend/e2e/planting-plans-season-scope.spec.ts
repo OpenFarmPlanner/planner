@@ -95,6 +95,14 @@ test('the Crop Calendar follows the selected season and includes carried plans',
     await freeAreas.check();
     await expect(timeline).toBeVisible();
     await expect(timeline.locator('[data-capacity-status="free"]')).toHaveCount(1);
+    const hideEmptyBeds = page.getByRole('checkbox', { name: calendar.treeFilters.onlyOccupiedBeds });
+    await hideEmptyBeds.check();
+    await expect(timeline.locator('[data-capacity-status="free"]')).toHaveCount(0);
+    await freeAreas.uncheck();
+    await freeAreas.check();
+    await expect(hideEmptyBeds).toBeChecked();
+    await hideEmptyBeds.uncheck();
+    await expect(timeline.locator('[data-capacity-status="free"]')).toHaveCount(1);
     await expect(add).toBeVisible();
     const propagation = page.getByRole('button', { name: calendar.modes.seedlings, exact: true });
     const occupancy = page.getByRole('button', { name: calendar.modes.occupancy, exact: true });

@@ -60,7 +60,7 @@ export function CalendarFiltersPopover({
       anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
       transformOrigin={{ vertical: 'top', horizontal: 'left' }}
       slotProps={{
-        paper: { sx: { width: 'min(92vw, 360px)', p: 1.5 } }
+        paper: { role: 'dialog', 'aria-label': t('ganttChart:treeFilters.filterButton'), sx: { width: 'min(92vw, 360px)', p: 1.5 } }
       }}
     >
       <Stack spacing={1.25}>

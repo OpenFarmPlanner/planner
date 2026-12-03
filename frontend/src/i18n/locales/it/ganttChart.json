@@ -155,7 +155,7 @@
     }
   },
   "capacity": {
-    "show": "Mostra superfici libere",
+    "show": "Mostra l’occupazione delle superfici",
     "details": "Superficie disponibile per {{bed}}",
     "estimate": "Stima basata sulla superficie dell’aiuola e sui periodi di occupazione previsti.",
     "available": "{{free}} m² liberi su {{total}} m² · {{used}} m² occupati",

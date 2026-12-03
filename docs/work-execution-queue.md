@@ -18,14 +18,13 @@ duplicates and malformed rows also fail before labels change.
 
 The live #1058 execution mode and standing authorization determine the active
 worker route and commissioned scope. Queue entries and labels alone do not start
-a session. For coordinated subscription execution, the already commissioned
-session is the single coordinator and may assign at most **four active
-implementation work items** in total across all workers and sessions. The
-coordinator chooses how many independent items to run within this ceiling; it
-does not have to fill every slot. The coordinator counts as one implementer
-if it also writes a task's changes. Without this explicit live authorization,
-continue sequentially. Do not start a competing coordinator or interrupt work
-already in progress.
+a session. For coordinated subscription execution, the currently commissioned
+session (any approved coding agent) is the single coordinator and may assign
+at most **four active implementation work items** across all workers and
+sessions, subject to any stricter owner-approved session limits in #1058. It
+need not fill every slot and counts as an implementer when writing a task's
+changes. Without explicit parallel authorization, continue sequentially. Do
+not start a competing coordinator or interrupt active work.
 
 The coordinator alone selects and assigns work, maintains queue state and
 discovers authorized automatic maintenance. At each assignment boundary, refresh
@@ -79,14 +78,26 @@ authority. A cross-repository assignment retains its slot until its full scope
 is complete, not merely its first sub-PR. Keep both linked issues and branches
 visible when a paused task is handed off.
 
-No elapsed-time timeout transfers ownership. Before reassigning or releasing
-unfinished work, obtain acknowledgement that the old writer has stopped, inspect
-its branch/PR and record the disposition and remaining blockers. An open PR's
-dependencies and conflicts remain even after a deliberate handoff. If the
-coordinator's identity or an assignment is uncertain, make no new assignments
-until the existing coordinator or owner resolves it. Issue-body writes are not
-atomic: re-fetch, apply only the intended delta, re-read and stop on conflicting
-unreconciled edits. Never overwrite the owner's acceptance changes.
+No elapsed-time timeout transfers ownership. An explicit owner instruction to
+continue #1058 in another session authorizes a coordinator handoff, including
+across coding providers. The successor confirms the outgoing coordinator has
+stopped writing (an explicit owner confirmation is sufficient), refreshes
+trusted main and verified task context, reconciles existing assignments and
+PRs, and records its session in #1058 before assigning or merging. The outgoing
+coordinator must not resume without another owner-authorized handoff. Before
+writing queue state, dispatching or merging, every coordinator verifies its
+current authority against the live queue.
+
+Before reassigning or releasing unfinished work, obtain acknowledgement that
+the old writer has stopped or explicit owner confirmation of that fact;
+inspect its branch/PR and record the disposition and remaining blockers.
+Preserve active claims and open-PR dependencies/conflicts through a handoff.
+If the reconciled claims exceed capacity, do not add work until a slot is
+available; do not abandon existing work. If ownership is uncertain, stop new
+assignments until the current coordinator or owner resolves it. Issue-body
+writes are not atomic: re-fetch, apply only the intended delta, re-read and
+stop on conflicting unreconciled edits. Never overwrite the owner's acceptance
+changes.
 
 Give each implementer its own branch and checkout/worktree, isolated test
 database, media/output directories and development-server ports. Start from
@@ -110,12 +121,12 @@ reviews for its current head/base. No stale evidence, bypass or author
 self-approval. Shared migrations and contracts must be reconciled before merge.
 
 Adopt this mode or a higher capacity only after the applicable procedure is
-merged to trusted main and the existing commissioned session refreshes it at a
-task boundary. Retain current tasks and branches; record the coordinator and
-existing assignments before opening additional slots. Editing documentation or
-the issue neither starts a new session nor remotely reconfigures an
-already-running one. If delegation is unavailable, that same coordinator
-continues sequentially under the same queue.
+merged to trusted main and the current commissioned session refreshes it at a
+task boundary. A handoff within an already authorized mode is not a capacity
+increase. Retain tasks and branches; record assignments before opening slots.
+Editing documentation or the issue neither starts nor remotely reconfigures a
+session. If delegation is unavailable, the current coordinator continues
+sequentially.
 
 ## Issue capture and queue edits
 
@@ -131,7 +142,10 @@ When queueing is requested without a
 position, append an absent item; keep an existing item at its current position.
 Explicit positions refer to displayed rows under Ordered work items, including
 completed rows and PR gates, unless the user specifies eligible items instead.
-Do not change unrelated rows or prose. The standing maintenance below is an
+Keep live mode, authorization, limits, assignments, priority and test hints
+in #1058; link this canonical procedure rather than repeating generic rules or
+accumulating superseded session history. Do not change unrelated rows or
+prose. The standing maintenance below is an
 explicit exception for queue inspections, including create-only issue requests:
 acceptance cleanup, missing completed-item test hints and implementation-PR
 gates. An explicit user instruction not to edit the queue takes precedence.
@@ -292,9 +306,10 @@ acceptance comments, reminder policies or mandatory version bookkeeping.
 ## Subscription execution and independent review handoff
 
 Follow the [execution and authorization rules](#execution-and-authorization).
-When the owner selects subscription execution, continue in the existing
-commissioned session (any approved coding agent), with the optional API
-controller disabled.
+When the owner selects subscription execution, use the current commissioned
+session (any approved coding agent), including an owner-authorized successor
+under the [handoff rules](#assignment-ownership-and-isolation). Keep the
+optional API controller disabled.
 
 Resolve failed CI, reviews and review-completion checks through normal PR
 fixes and fresh exact-head/base review. Retry only for a stated reason or a
