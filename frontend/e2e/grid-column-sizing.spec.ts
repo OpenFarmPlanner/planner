@@ -143,6 +143,12 @@ test('growing areas fit collapsed bed names and overlay actions without moving t
   const fitted = await width(name);
   expect(await width(length)).toBe(originalLength);
 
+  // Verify persistence before operating the tree. MUI briefly captures clicks
+  // anywhere in the document after a separator gesture.
+  await page.reload();
+  await expect.poll(() => width(name)).toBe(fitted);
+  await expect(locationRow.getByRole('button', { name: 'Eintrag aufklappen' })).toBeVisible();
+
   // This project has two descendant levels. The long row comes after the first viewport.
   await expandLevel.click();
   const fieldRow = page.locator(`[role="row"][data-id="field-${field.id}"]`);
@@ -195,8 +201,6 @@ test('growing areas fit collapsed bed names and overlay actions without moving t
   expect(await width(name)).toBe(fitted);
   await search.clear();
 
-  await page.reload();
-  await expect.poll(() => width(name)).toBe(fitted);
   await page.setViewportSize({ width: 768, height: 900 });
   await expect.poll(() => scroller.evaluate(node => node.scrollWidth - node.clientWidth)).toBeGreaterThan(200);
   await expectNoHorizontalPageOverflow(page);
