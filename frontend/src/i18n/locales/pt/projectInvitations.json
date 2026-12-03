@@ -228,9 +228,10 @@
       "day_offset": "Desvio (dias)",
       "layout": "Disposição",
       "general_crop_id": "Cultura geral",
-      "library_attribution": "Atribuição da biblioteca",
       "is_modified_from_source": "Modificado localmente",
-      "source_public_version": "Versão associada da biblioteca"
+      "source_public_version": "Versão associada da biblioteca",
+      "origin_attribution": "Atribuição de origem",
+      "linked_source_attribution": "Atribuição da origem associada"
     }
   }
 }

@@ -11,7 +11,8 @@ from farm.services.crop_inheritance import GENERAL_CROP_ROW_Q
 
 CROP_RELATION_COLUMNS = (
     {"key": "general_crop_id", "type": "id", "target": "crop"},
-    {"key": "library_attribution", "type": "json", "target": None},
+    {"key": "origin_attribution", "type": "json", "target": None},
+    {"key": "linked_source_attribution", "type": "json", "target": None},
 )
 
 
@@ -22,11 +23,11 @@ def with_crop_export_relations(queryset):
         crop_species_id=OuterRef("crop_species_id"),
     ).order_by("pk")
     public_source = PublicCrop.objects.filter(
-        visible_public_crop_species_query(), pk=OuterRef("attribution_id"),
+        visible_public_crop_species_query(),
         status=PublicCrop.STATUS_PUBLISHED,
     ).annotate(
         attribution=JSONObject(
-            title=F("name"), variety=F("variety"),
+            id=Cast("pk", models.CharField()), title=F("name"), variety=F("variety"),
             # PublicCrop.created_by_label uses only this explicitly public name.
             author=Coalesce(F("created_by__public_profile__public_display_name"), Value("")),
             url=Concat(Value(build_public_frontend_url("/app/crop-library") + "?cropId="),
@@ -35,12 +36,14 @@ def with_crop_export_relations(queryset):
             license_url=Value("https://creativecommons.org/licenses/by-sa/4.0/"),
         ),
     )
-    return queryset.alias(
-        attribution_id=Coalesce("derived_from_public_crop_id", "source_public_crop_id"),
-    ).annotate(
+    def attribution(reference: str):
+        return Subquery(public_source.filter(pk=OuterRef(reference)).values("attribution")[:1])
+
+    return queryset.annotate(
         general_crop_id=models.Case(
             models.When(~GENERAL_CROP_ROW_Q, then=Subquery(general.values("pk")[:1])),
             default=None,
         ),
-        library_attribution=Subquery(public_source.values("attribution")[:1]),
+        origin_attribution=attribution("derived_from_public_crop_id"),
+        linked_source_attribution=attribution("source_public_crop_id"),
     )

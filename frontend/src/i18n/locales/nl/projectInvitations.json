@@ -228,9 +228,10 @@
       "day_offset": "Verschuiving (dagen)",
       "layout": "Indeling",
       "general_crop_id": "Algemeen gewas",
-      "library_attribution": "Bronvermelding bibliotheek",
       "is_modified_from_source": "Lokaal gewijzigd",
-      "source_public_version": "Gekoppelde bibliotheekversie"
+      "source_public_version": "Gekoppelde bibliotheekversie",
+      "origin_attribution": "Oorspronkelijke bronvermelding",
+      "linked_source_attribution": "Bronvermelding gekoppeld item"
     }
   }
 }

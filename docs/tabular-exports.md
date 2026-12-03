@@ -86,9 +86,9 @@ private accounts and task assignees, invitations, access tokens, library
 records and private moderation data, revision history and operational metadata
 are excluded. A variety’s `general_crop_id` identifies its live private defaults,
 and the species and family codes reference the global taxonomy. Crop rows distinguish
-the current linked source from the permanent origin ID retained after unlinking. For a visible
-published source the attribution cell includes its title, variety, opt-in public
-author name, source URL and CC BY-SA 4.0 license. Hidden or withdrawn entries
+the current linked source from the permanent origin ID retained after unlinking. Each visible
+published source has its own attribution cell with the entry ID, title, variety,
+opt-in public author name, source URL and CC BY-SA 4.0 license. Hidden or withdrawn entries
 contribute no public metadata. Copied
 plans may retain a historical source ID after that plan has been removed.
 No separate seed-lot stock ledger exists in the project schema.

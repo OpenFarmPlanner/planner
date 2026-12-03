@@ -117,15 +117,23 @@ class ProjectTabularExportTest(ProjectApiTestCase):
         self.assertEqual(record['crop_species_id'], str(species.pk))
         self.assertIsNone(record['source_public_crop_id'])
         self.assertEqual(record['derived_from_public_crop_id'], str(public.pk))
-        credit = record['library_attribution']
+        self.assertIsNone(record['linked_source_attribution'])
+        credit = record['origin_attribution']
         self.assertEqual(credit['author'], 'Public grower')
         self.assertEqual(credit['title'], 'Published crop')
         self.assertEqual(credit['license'], 'CC BY-SA 4.0')
         self.assertTrue(credit['url'].endswith(f'?cropId={public.pk}'))
+        linked = PublicCrop.objects.create(name='New linked source', source_project=self.other)
+        Crop.objects.filter(pk=variety.pk).update(source_public_crop=linked)
+        relinked = export_variety()
+        self.assertEqual(relinked['origin_attribution']['id'], str(public.pk))
+        self.assertEqual(relinked['linked_source_attribution']['id'], str(linked.pk))
+        self.assertEqual(relinked['linked_source_attribution']['title'], 'New linked source')
         PublicCrop.objects.filter(pk=public.pk).update(status=PublicCrop.STATUS_REMOVED)
         hidden = export_variety()
         self.assertEqual(hidden['derived_from_public_crop_id'], str(public.pk))
-        self.assertIsNone(hidden['library_attribution'])
+        self.assertIsNone(hidden['origin_attribution'])
+        self.assertEqual(hidden['linked_source_attribution']['id'], str(linked.pk))
 
     @patch('farm.projects.tabular_export.MAX_EXPORT_BYTES', 1)
     def test_over_budget_returns_no_partial_export(self):

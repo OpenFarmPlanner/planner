@@ -228,9 +228,10 @@
       "day_offset": "Offset (days)",
       "layout": "Layout",
       "general_crop_id": "General crop",
-      "library_attribution": "Library attribution",
       "is_modified_from_source": "Locally modified",
-      "source_public_version": "Linked library version"
+      "source_public_version": "Linked library version",
+      "origin_attribution": "Original library attribution",
+      "linked_source_attribution": "Linked library attribution"
     }
   }
 }

@@ -228,9 +228,10 @@
       "day_offset": "Scostamento (giorni)",
       "layout": "Disposizione",
       "general_crop_id": "Coltura generale",
-      "library_attribution": "Attribuzione della biblioteca",
       "is_modified_from_source": "Modificato localmente",
-      "source_public_version": "Versione collegata della biblioteca"
+      "source_public_version": "Versione collegata della biblioteca",
+      "origin_attribution": "Attribuzione di origine",
+      "linked_source_attribution": "Attribuzione della fonte collegata"
     }
   }
 }

@@ -79,6 +79,9 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
 
     def test_project_export_loads_all_domains_with_constant_queries(self):
         url = '/openfarmplanner/api/project-tabular-export/'
+        # SQLite probes JSON support once under a savepoint. Keep those three
+        # connection-initialization statements outside the per-request budget.
+        self.assertTrue(connection.features.has_json_object_function)
         with CaptureQueriesContext(connection) as baseline:
             first = self.client.get(url)
         self.assertEqual(first.status_code, 200)
