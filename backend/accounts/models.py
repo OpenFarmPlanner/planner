@@ -78,6 +78,25 @@ class UserProjectSettings(models.Model):
     retired_hints = models.JSONField(default=list, blank=True)
     hint_generation = models.PositiveIntegerField(default=0)
     table_edit_hint_display_ids = models.JSONField(default=list, blank=True)
+    whats_new_auto_show = models.BooleanField(
+        default=True,
+        help_text='Show the What\'s New overview automatically after significant updates.',
+    )
+    whats_new_seen = models.JSONField(
+        default=list,
+        blank=True,
+        help_text='Release-note entry IDs acknowledged in the full What\'s New history.',
+    )
+    whats_new_summarized = models.JSONField(
+        default=list,
+        blank=True,
+        help_text='Release-note entry IDs already presented in an automatic overview.',
+    )
+    whats_new_summary_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text='Last automatic What\'s New overview (seven-day cooldown).',
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -305,3 +324,84 @@ class GuestDemoUsageDay(models.Model):
 
     def __str__(self) -> str:
         return f'Guest demo usage {self.date}'
+
+
+class ReleaseNotePublication(models.Model):
+    """One activated user release-notes manifest of a deployment environment.
+
+    Rows are written only by the operator activation command
+    (``accounts.release_note_activation``); see docs/user-release-notes.md.
+    """
+
+    environment = models.CharField(max_length=32, help_text='DEPLOYMENT_ENVIRONMENT value.')
+    deployment_id = models.CharField(max_length=128, help_text='Operator-supplied deployment ID.')
+    deployed_at = models.DateTimeField(
+        help_text='Deployment start from the operator; orders activations.',
+    )
+    source_commit = models.CharField(max_length=40)
+    source_tree = models.CharField(max_length=40)
+    app_version = models.CharField(max_length=32, help_text='Informative only.')
+    content_sha256 = models.CharField(max_length=64)
+    historical = models.BooleanField(
+        default=False,
+        help_text='Baseline: entries it introduces are history, never new.',
+    )
+    activated_at = models.DateTimeField()
+
+    class Meta:
+        ordering = ['-activated_at']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['environment', 'deployment_id'], name='unique_release_note_deployment',
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f'{self.environment} {self.deployment_id} ({self.source_commit[:12]})'
+
+
+class ReleaseNoteFeed(models.Model):
+    """The active publication of one environment; locked while activating."""
+
+    environment = models.CharField(max_length=32, unique=True)
+    active = models.ForeignKey(
+        ReleaseNotePublication, on_delete=models.PROTECT, null=True, blank=True, related_name='+',
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self) -> str:
+        return f'Release notes feed {self.environment}'
+
+
+class ReleaseNoteEntry(models.Model):
+    """One user-facing release-note entry as known to an environment.
+
+    The row survives rollbacks (``available`` turns false) so the first
+    activation date and every account's acknowledgement stay stable when the
+    same entry is deployed again.
+    """
+
+    CATEGORY_CHOICES = [('new', 'New'), ('improved', 'Improved'), ('fixed', 'Fixed')]
+
+    environment = models.CharField(max_length=32)
+    entry_id = models.CharField(max_length=80)
+    category = models.CharField(max_length=16, choices=CATEGORY_CHOICES)
+    highlight = models.BooleanField(default=False)
+    link = models.CharField(max_length=500, blank=True, default='')
+    text = models.JSONField(help_text='Plain-text summary and details per UI language.')
+    introduced_by = models.ForeignKey(
+        ReleaseNotePublication, on_delete=models.PROTECT, related_name='introduced_entries',
+    )
+    available = models.BooleanField(default=True, help_text='Part of the active publication.')
+    superseded_by = models.CharField(max_length=80, blank=True, default='')
+
+    class Meta:
+        ordering = ['-introduced_by__activated_at', 'entry_id']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['environment', 'entry_id'], name='unique_release_note_entry',
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f'{self.environment} {self.entry_id}'

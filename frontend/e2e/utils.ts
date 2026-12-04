@@ -199,7 +199,7 @@ export const MAIN_ROUTES = [
   { key: 'lieferanten', path: '/app/suppliers', ready: /Lieferanten/i },
 ] as const;
 
-async function invokeE2EAction(request: APIRequestContext, action: string, payload: Record<string, unknown>): Promise<Record<string, unknown>> {
+export async function invokeE2EAction(request: APIRequestContext, action: string, payload: Record<string, unknown>): Promise<Record<string, unknown>> {
   return test.step(`Fixture: ${action}`, async () => {
     const response = await request.post(e2eApiBase, {
       headers: { 'X-E2E-Token': e2eToken },

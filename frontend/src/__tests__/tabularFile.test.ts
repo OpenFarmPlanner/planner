@@ -43,6 +43,23 @@ describe('ordered tabular exports', () => {
     expect(ods).not.toContain('table:formula');
   });
 
+  it.each([
+    ['de-DE', '04.03.2026', 'dd\\.mm\\.yyyy', 'number:language="de" number:country="DE"><number:day number:style="long"/><number:text>.</number:text><number:month'],
+    ['en-US', '03/04/2026', 'mm\\/dd\\/yyyy', 'number:language="en" number:country="US"><number:month number:style="long"/><number:text>/</number:text><number:day'],
+    ['nl-NL', '04-03-2026', 'dd\\-mm\\-yyyy', 'number:language="nl" number:country="NL"><number:day'],
+  ])('styles calendar dates date-only for %s and reads them back as ISO dates', (locale, display, xlsxFormat, odsStyle) => {
+    const ods = writeTabularFile([crops()], 'ods', { locale }) as Uint8Array<ArrayBuffer>;
+    const content = strFromU8(unzipSync(ods)['content.xml']);
+    expect(content).toContain(odsStyle);
+    expect(content).toContain('<style:style style:name="ced" style:family="table-cell" style:data-style-name="N1"/>');
+    expect(content).toContain(`table:style-name="ced" office:value-type="date" office:date-value="2026-03-04"><text:p>${display}</text:p>`);
+    expect(content).not.toMatch(/number:(hours|minutes|seconds)/);
+    expect(parseSpreadsheetRows(ods.buffer.slice(ods.byteOffset, ods.byteOffset + ods.byteLength), 'ods')[1][3]).toBe('2026-03-04');
+    const xlsx = unzipSync(writeTabularFile([crops()], 'xlsx', { locale }) as Uint8Array);
+    expect(strFromU8(xlsx['xl/styles.xml'])).toContain(`<numFmt numFmtId="164" formatCode="${xlsxFormat}"/>`);
+    expect(writeTabularFile([crops()], 'csv', { locale })).toContain(',2026-03-04,');
+  });
+
   it('escapes CSV content and prefixes formula-like text cells including headers', () => {
     const csv = writeTabularFile([crops()], 'csv') as string;
     const parsed = parseSpreadsheetRows(new TextEncoder().encode(csv).buffer, 'csv');

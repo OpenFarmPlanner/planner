@@ -427,6 +427,10 @@
       "tests": 3,
       "duration_ms": 33058
     },
+    "e2e/whats-new.spec.ts": {
+      "tests": 1,
+      "duration_ms": 35000
+    },
     "e2e/yield-season-comparison.spec.ts": {
       "tests": 2,
       "duration_ms": 11311

@@ -218,5 +218,13 @@
       "usageHint": "Usalo come intestazione HTTP: Authorization: Bearer <token>",
       "confirm": "Ho conservato il token"
     }
+  },
+  "whatsNew": {
+    "title": "Novità",
+    "description": "Dopo gli aggiornamenti importanti, una breve panoramica al massimo una volta a settimana. La cronologia resta disponibile nel menu.",
+    "autoShow": "Mostra automaticamente gli aggiornamenti",
+    "openHistory": "Mostra tutte le novità",
+    "saved": "Salvato.",
+    "saveFailed": "Impossibile salvare l’impostazione. Riprova."
   }
 }

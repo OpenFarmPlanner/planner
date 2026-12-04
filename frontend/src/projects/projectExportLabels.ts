@@ -46,10 +46,10 @@ export const fieldLabels: Readonly<Record<string, string>> = {
   extent_value: 'plantingPlans:cropLosses.extent',
   field_id: 'crops:history.objectTypes.field',
   germination_rate: 'crops:form.germinationRate',
-  group_id: 'projectInvitations:tabular.domain.parcel_rotation_group',
+  group_id: 'projectInvitations:tabular.field.group_id',
   harvest_date: 'harvests:date',
   harvest_end_date: 'plantingPlans:search.fields.harvestEndDate',
-  harvest_id: 'projectInvitations:tabular.domain.harvest_record',
+  harvest_id: 'projectInvitations:tabular.field.harvest_id',
   harvest_window_overrides: 'plantingPlans:harvestWindows.override',
   harvested_area_sqm: 'harvests:harvestedArea',
   homepage_url: 'suppliers:homepage',
@@ -83,6 +83,7 @@ export const fieldLabels: Readonly<Record<string, string>> = {
   row_length_m: 'plantingPlans:rows.fields.rowLength',
   row_spacing_m: 'crops:library.publishWizard.comparison.fields.row_spacing_m',
   season_id: 'crops:history.objectTypes.season',
+  seed_rate_by_cultivation: 'projectInvitations:tabular.field.seed_rate_by_cultivation',
   seed_exemption_status: 'crops:form.seedExemptionStatus',
   seed_status: 'crops:form.seedStatus',
   site_id: 'crops:history.objectTypes.location',
@@ -108,4 +109,10 @@ export const fieldLabels: Readonly<Record<string, string>> = {
   water_supply: 'hierarchy:siteConditions.labels.water_supply',
   width_m: 'hierarchy:columns.width',
   wind_exposure: 'hierarchy:siteConditions.labels.wind_exposure',
+};
+
+/** Labels that differ from the field's general label in one domain, keyed by `domain.field`. */
+export const domainFieldLabels: Readonly<Record<string, string>> = {
+  // The deprecated single type beside the crop's current cultivation types.
+  'crop.cultivation_type': 'projectInvitations:tabular.field.legacy_cultivation_type',
 };

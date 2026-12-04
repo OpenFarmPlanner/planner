@@ -7,6 +7,7 @@ import HistoryOutlinedIcon from '@mui/icons-material/HistoryOutlined';
 import KeyboardOutlinedIcon from '@mui/icons-material/KeyboardOutlined';
 import HelpOutlineIcon from '@mui/icons-material/HelpOutlineOutlined';
 import ChatBubbleOutlineIcon from '@mui/icons-material/ChatBubbleOutlineOutlined';
+import NewReleasesOutlinedIcon from '@mui/icons-material/NewReleasesOutlined';
 import ExitToAppIcon from '@mui/icons-material/ExitToApp';
 import LogoutIcon from '@mui/icons-material/Logout';
 import { ACTION_MENU_ICON_PROPS, ACTION_MENU_ITEM_ICON_SX, MENU_SECTION_LABEL_SX } from './topbarMenuStyles';
@@ -33,10 +34,10 @@ interface GlobalMenuProps {
   onOpenShortcuts: () => void;
   onOpenHelp: () => void;
   onOpenFeedback: () => void;
-  /**
-   * Highlights the feedback entry as new until it has been opened once — the
-   * owner persists that per user, so the badge never comes back afterwards.
-   */
+  /** Opens the What's New history; omitted for signed-out or provider-less renders. */
+  onOpenWhatsNew?: () => void;
+  /** Marks the What's New entry while the account has unread entries. */
+  whatsNewUnread?: boolean;
   /**
    * Page-specific help (the "?" icon content) — only wired up for the mobile
    * layout, where that icon is removed from the topbar in favor of this menu
@@ -75,6 +76,8 @@ export function GlobalMenu(props: GlobalMenuProps) {
     onOpenShortcuts,
     onOpenHelp,
     onOpenFeedback,
+    onOpenWhatsNew,
+    whatsNewUnread = false,
     onOpenPageHelp,
     pageHelpAvailable,
     pageHelpUnavailableReason,
@@ -97,6 +100,18 @@ export function GlobalMenu(props: GlobalMenuProps) {
       {t('globalMenu.feedback')}
     </MenuItem>
   );
+
+  const whatsNewItem = (key: string): ReactNode => (onOpenWhatsNew ? (
+    <MenuItem key={key} onClick={wrap(onOpenWhatsNew)} sx={ITEM_SX}>
+      {icon(<NewReleasesOutlinedIcon {...ACTION_MENU_ICON_PROPS} />)}
+      <ListItemText primary={t('globalMenu.whatsNew')} />
+      {whatsNewUnread ? (
+        <Typography variant="caption" color="primary" sx={{ ml: 2, fontWeight: 600 }}>
+          {t('globalMenu.whatsNewUnread')}
+        </Typography>
+      ) : null}
+    </MenuItem>
+  ) : null);
 
   const pageHelpMenuItem = (key: string): ReactNode => {
     if (!onOpenPageHelp) return null;
@@ -207,6 +222,7 @@ export function GlobalMenu(props: GlobalMenuProps) {
     shortcutsItem('mobile-app-shortcuts'),
     pageHelpMenuItem('mobile-app-page-help'),
     appHelpItem('mobile-app-help'),
+    whatsNewItem('mobile-app-whats-new'),
     feedbackItem('mobile-app-feedback'),
     <Divider key="mobile-divider-app-account" />,
     <MenuItem key="mobile-section-account" disabled sx={MENU_SECTION_LABEL_SX}>{t('globalMenu.account')}</MenuItem>,
@@ -220,6 +236,7 @@ export function GlobalMenu(props: GlobalMenuProps) {
     <Divider key="desktop-divider-project" />,
     shortcutsItem('desktop-shortcuts'),
     appHelpItem('desktop-help'),
+    whatsNewItem('desktop-whats-new'),
     feedbackItem('desktop-feedback'),
     <Divider key="desktop-divider-help" />,
     accountSettingsItem('desktop-account-settings'),

@@ -147,7 +147,7 @@
     "timestamp": "Export time (UTC)",
     "schema": "Schema version",
     "scope": "Scope",
-    "contents": "Current project data across all seasons, including archived records. Lists and multilingual content use JSON. Column headings include stable field keys.",
+    "contents": "Current project data across all seasons, including archived records. Lists and multilingual content use JSON. This manifest maps each column to its stable field key and each choice value to its code.",
     "exclusions": "Exclusions",
     "excluded": "Images and attachments are represented by metadata. Accounts, personal assignments, invitations, credentials, library records, internal administration and version history are excluded. Species, library and family references and historical source plan IDs are external. Library contributions use CC BY-SA 4.0. Attribution is provided for publicly visible entries.",
     "domain": {
@@ -231,7 +231,40 @@
       "is_modified_from_source": "Locally modified",
       "source_public_version": "Linked library version",
       "origin_attribution": "Original library attribution",
-      "linked_source_attribution": "Linked library attribution"
+      "linked_source_attribution": "Linked library attribution",
+      "legacy_cultivation_type": "Former cultivation type",
+      "seed_rate_by_cultivation": "Seed demand by cultivation type",
+      "group_id": "Rotation group",
+      "harvest_id": "Harvest"
+    },
+    "sheet": "Sheet",
+    "domainKey": "Domain key",
+    "column": "Column",
+    "heading": "Heading",
+    "fieldKey": "Field key",
+    "code": "Code",
+    "label": "Display value",
+    "values": {
+      "origin_type": {
+        "manual": "Created manually",
+        "imported": "Imported"
+      },
+      "geometry_state": {
+        "active": "Active",
+        "retired": "Retired"
+      },
+      "measurement_basis": {
+        "dimensions": "Length and width",
+        "declared_area": "Stated area",
+        "unknown": "Unknown"
+      },
+      "geometry_origin": {
+        "legacy_observation": "Existing data adopted",
+        "new_area": "New area",
+        "physical_change": "Physical change",
+        "retirement": "Area retired",
+        "planning_removal": "Removed from planning"
+      }
     }
   }
 }

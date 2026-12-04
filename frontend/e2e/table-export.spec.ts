@@ -113,8 +113,10 @@ test('the existing crop exporter offers the filtered list and keeps its crop-spe
   await expect(dialog.getByRole('radio', { name: crops.export.scopeAll })).toBeChecked();
   await expect(dialog.getByRole('radio', { name: crops.export.scopeCurrent })).toBeEnabled();
   await dialog.getByRole('radio', { name: 'Aktuelle Ansicht (gefiltert)' }).check();
-  await dialog.getByRole('radio', { name: crops.export.formatCsv }).check();
-  const csv = await content(await submit(page));
+  // Crops writes its CSV choice as a ZIP of its tables (#2000).
+  await dialog.getByRole('radio', { name: crops.export.formatCsvZip }).check();
+  const archive = unzipSync(await readFile((await (await submit(page)).path())!));
+  const csv = Object.values(archive).map(entry => strFromU8(entry)).join('\n');
   expect(csv).toContain('Mangold');
   expect(csv).toContain('Ruby');
   expect(csv).not.toContain('Kresse');

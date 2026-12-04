@@ -218,5 +218,13 @@
       "usageHint": "Verwendung als HTTP-Header: Authorization: Bearer <token>",
       "confirm": "Ich habe das Token gespeichert"
     }
+  },
+  "whatsNew": {
+    "title": "Was ist neu?",
+    "description": "Nach größeren Updates höchstens einmal pro Woche eine kurze Übersicht. Der Verlauf bleibt im Menü abrufbar.",
+    "autoShow": "Updates automatisch anzeigen",
+    "openHistory": "Alle Neuigkeiten anzeigen",
+    "saved": "Gespeichert.",
+    "saveFailed": "Die Einstellung konnte nicht gespeichert werden. Versuche es erneut."
   }
 }
