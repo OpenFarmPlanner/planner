@@ -531,6 +531,7 @@
     "releaseMeta_one": "Versão {{versions}} · {{date}}",
     "releaseMeta_many": "Versões {{versions}} · {{date}}",
     "releaseMeta_other": "Versões {{versions}} · {{date}}",
+    "releaseOccurrence": "{{label}} ({{position}})",
     "readMore": "Ler mais",
     "categories": {
       "new": "Novo",

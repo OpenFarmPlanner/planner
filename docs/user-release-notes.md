@@ -289,7 +289,9 @@ to retry.
   with optional details and the entry's in-app link. Each section is headed
   by that publication's version and activation date ("Version 1.8.0 ·
   4. Dezember 2026"); when two headings would read alike (an unchanged-version
-  hotfix on the same day), both also show the time. Sections are keyed by the
+  hotfix on the same day), both also show the time, with seconds if they share
+  the minute, and are numbered in activation order ("(1)", "(2)") if they
+  share even the second. Sections are keyed by the
   publication's identity, never by version or date, so identical versions
   and same-day publications stay separate. Opening it acknowledges exactly
   the unread entries of that fetched snapshot; content activated afterwards

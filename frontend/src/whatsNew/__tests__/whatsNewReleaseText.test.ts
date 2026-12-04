@@ -83,4 +83,15 @@ describe('release labels', () => {
     expect(labels[1]).toMatch(/^Version 1\.8\.0 · 1\. Dezember 2026 um \d{2}:\d{2}:40$/);
     expect(labels[2]).toMatch(/^Version 1\.8\.0 · 1\. Dezember 2026 um \d{2}:\d{2}:05$/);
   });
+
+  it('numbers publications in activation order when even the second is shared', () => {
+    const labels = text('de').labels([
+      publication(4, '1.8.0', 1, 12, 5), publication(3, '1.8.0', 1, 12, 5),
+      publication(2, '1.8.0', 1, 12, 5), publication(1, '1.7.0', 1),
+    ]);
+    expect(labels[0]).toMatch(/^Version 1\.8\.0 · 1\. Dezember 2026 um \d{2}:\d{2}:05 \(3\)$/);
+    expect(labels[1]).toMatch(/ \(2\)$/);
+    expect(labels[2]).toMatch(/ \(1\)$/);
+    expect(labels[3]).toBe('Version 1.7.0 · 1. Dezember 2026');
+  });
 });

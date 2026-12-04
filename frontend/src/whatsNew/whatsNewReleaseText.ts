@@ -27,7 +27,8 @@ function releaseLine(t: NavigationT, locale: string, versions: string[], date: s
  * "Version 1.8.0 · 4 December 2026" per publication, keyed by its identity.
  * Publications that would read alike (an unchanged-version hotfix on the
  * same day) also show the time, with seconds if the minute is shared too,
- * so separate sections never look duplicated.
+ * and are numbered in activation order if even the second is shared, so
+ * separate sections never look duplicated.
  */
 export function releaseLabels(
   releases: readonly WhatsNewPublication[], t: NavigationT, locale: string,
@@ -38,16 +39,24 @@ export function releaseLabels(
   );
   const labels = new Map<number, string>();
   let ambiguous = [...releases];
-  LABEL_PRECISIONS.forEach((options, level) => {
+  LABEL_PRECISIONS.forEach(options => {
     const texts = ambiguous.map(release => label(release, options));
-    const finest = level === LABEL_PRECISIONS.length - 1;
     ambiguous = ambiguous.filter((release, index) => {
-      const shared = texts.indexOf(texts[index]) !== texts.lastIndexOf(texts[index]);
-      if (shared && !finest) return true;
+      if (texts.indexOf(texts[index]) !== texts.lastIndexOf(texts[index])) return true;
       labels.set(release.id, texts[index]);
       return false;
     });
   });
+  const finest = LABEL_PRECISIONS[LABEL_PRECISIONS.length - 1];
+  const positions = new Map<string, number>();
+  [...ambiguous]
+    .sort((a, b) => Date.parse(a.date) - Date.parse(b.date) || a.id - b.id)
+    .forEach(release => {
+      const text = label(release, finest);
+      const position = (positions.get(text) ?? 0) + 1;
+      positions.set(text, position);
+      labels.set(release.id, t('whatsNew.releaseOccurrence', { label: text, position }));
+    });
   return new Map(releases.map(release => [release.id, labels.get(release.id) ?? '']));
 }
 
