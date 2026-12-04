@@ -17,7 +17,7 @@ import { SafeUnzipError } from '../utils/safeUnzip';
 import { CROP_REF_KEY, WORKBOOK_COLUMN_KEYS, headerStableKey } from './cropExchangeColumns';
 import {
   attachExchangeOffers, classifyExchangeTables, cultureIndex, formatExchangeIssue, isWorkbookOnlyKey, navigationHeadings,
-  plantHealthReadColumns, type ExchangeTables,
+  plantHealthReadColumns, type ExchangeIssue, type ExchangeTables,
 } from './cropExchangeImport';
 import { PLANT_HEALTH_NAMES_KEY, PLANT_HEALTH_STATE_KEY } from './plantHealthExchange';
 import { applyPlantHealthCells, type PlantHealthCultureCells } from './plantHealthExchangeImport';
@@ -100,6 +100,8 @@ interface CultureParseResult extends SpreadsheetParseResult {
   formulaRefRows: number[];
   /** The readable pest and disease cells of each entry (#2065), resolved after the related tables. */
   plantHealth: (PlantHealthCultureCells | null)[];
+  /** Formulas in read culture columns of a portable export; those cells would import a cached result. */
+  formulaIssues: ExchangeIssue[];
 }
 
 const PLANT_HEALTH_CELL_KEYS: ReadonlySet<string> = new Set([PLANT_HEALTH_NAMES_KEY, PLANT_HEALTH_STATE_KEY]);
@@ -161,6 +163,7 @@ const parseCultureRows = (
   const refs: (string | null)[] = [];
   const formulaRefRows: number[] = [];
   const plantHealth: (PlantHealthCultureCells | null)[] = [];
+  const formulaIssues: ExchangeIssue[] = [];
   const hasPlantHealth = columnMap.some((key) => key !== null && PLANT_HEALTH_CELL_KEYS.has(key));
 
   for (const [dataIndex, rawRow] of dataRows.entries()) {
@@ -174,6 +177,13 @@ const parseCultureRows = (
       const colDef = keyToColDef.get(key);
       if (!colDef) continue;
       const raw = i < row.length ? row[i] : null;
+      // Rows are linked by these values, so a portable export takes literals only; flat sheets keep their behaviour.
+      if (portable && !PLANT_HEALTH_CELL_KEYS.has(key) && isFormulaCell(table, dataIndex + 1, i)) {
+        formulaIssues.push({
+          code: 'formula_cell', table: table.name, row: dataIndex + 2, field: key,
+          fieldLabelKey: colDef.portableHeaderKey ?? colDef.headerKey,
+        });
+      }
       if (PLANT_HEALTH_CELL_KEYS.has(key)) {
         if (isFormulaCell(table, dataIndex + 1, i)) healthCells.formulaFields.push(key);
         if (key === PLANT_HEALTH_NAMES_KEY) healthCells.names = raw === undefined ? null : raw as SpreadsheetCell;
@@ -216,7 +226,9 @@ const parseCultureRows = (
     if (refColumn !== -1 && isFormulaCell(table, dataIndex + 1, refColumn)) formulaRefRows.push(dataIndex + 2);
   }
 
-  return { entries, rowNumbers, skippedRows, warnings: [...warnings, ...numberCellWarnings], refs, formulaRefRows, plantHealth };
+  return {
+    entries, rowNumbers, skippedRows, warnings: [...warnings, ...numberCellWarnings], refs, formulaRefRows, plantHealth, formulaIssues,
+  };
 };
 
 const SPREADSHEET_EXTENSIONS = ['xlsx', 'ods', 'csv', 'zip'] as const;
@@ -264,8 +276,8 @@ export const parseSpreadsheetFile = async (file: File): Promise<SpreadsheetParse
   if (cultures.rows.length < 1) {
     return emptyResult(i18n.t('crops:import.errors.noSpreadsheetTable'));
   }
-  const { refs, formulaRefRows, plantHealth, ...parsed } = parseCultureRows(cultures, translators, exchange);
-  const issues = [...exchange?.issues ?? []];
+  const { refs, formulaRefRows, plantHealth, formulaIssues, ...parsed } = parseCultureRows(cultures, translators, exchange);
+  const issues = [...exchange?.issues ?? [], ...formulaIssues];
   const cultureIndexOf = exchange && cultureIndex(exchange, {
     entries: parsed.entries, refs, rowNumbers: parsed.rowNumbers, table: cultures.name,
   }, issues);

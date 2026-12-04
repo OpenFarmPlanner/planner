@@ -39,6 +39,8 @@ export interface ExchangeIssue {
   key?: string;
   /** The header key of the offending column. */
   field?: string;
+  /** The label key of that column where its field key alone is ambiguous, as on the cultures sheet. */
+  fieldLabelKey?: string;
   value?: string;
   /** Another table the message names. */
   sheet?: string;
@@ -156,7 +158,10 @@ function classifyLegacyTables(tables: SpreadsheetTable[], translators: T[]): Exc
   }
   const issues: ExchangeIssue[] = [];
   if (info) {
-    const values = new Map(info.rows.slice(1).map(([key, value]) => [String(key ?? ''), value]));
+    // The columns are found by their header keys, so a reordered info sheet still reads.
+    const header = (info.rows[0] ?? []).map(headerStableKey);
+    const [keyColumn, valueColumn] = [header.indexOf('key'), header.indexOf('value')];
+    const values = new Map(info.rows.slice(1).map(row => [String(row[keyColumn] ?? ''), row[valueColumn]]));
     const version = Number(values.get('schema_version'));
     if (values.get('format') !== CROP_EXCHANGE_FORMAT || !(version <= CROP_EXPORT_SCHEMA_VERSION)) {
       issues.push({ code: 'unsupported_version', table: info.name });
@@ -661,7 +666,7 @@ export const formatExchangeIssue = (issue: ExchangeIssue, t: T): string => {
     supplier_offers: 'export.tables.supplierOffers', plant_health: 'export.tables.plantHealth',
   };
   const table = issue.table in tableKeys ? t(tableKeys[issue.table]) : issue.table;
-  const field = issue.field ? t(FIELD_LABEL_KEYS.get(issue.field) ?? issue.field) : '';
+  const field = issue.field ? t(issue.fieldLabelKey ?? FIELD_LABEL_KEYS.get(issue.field) ?? issue.field) : '';
   // The edited-entries message names the source, which the issue holds as a state code.
   const value = issue.code === 'plant_health_edited' && issue.value && issue.value in PLANT_HEALTH_STATE_LABELS
     ? t(PLANT_HEALTH_STATE_LABELS[issue.value as keyof typeof PLANT_HEALTH_STATE_LABELS]) : issue.value;

@@ -942,6 +942,10 @@ describe('portable crop export with supplier offers (#2000)', () => {
       ['a crop of supplier data', tables => { tables[1].rows[1][column(tables, 1, 'crop_name')] = { formula: formulaText('Karotte'), value: 'Karotte' }; }],
       ['a package price', tables => { tables[2].rows[1][column(tables, 2, 'price')] = { formula: formulaText('9'), value: 9 }; }],
       ['a culture key', tables => { tables[0].rows[1][0] = { formula: formulaText('C1'), value: 'C1' }; }],
+      ['a culture name', tables => { tables[0].rows[1][column(tables, 0, 'name')] = { formula: formulaText('Karotte'), value: 'Karotte' }; }],
+      ['a culture variety', tables => { tables[0].rows[3][column(tables, 0, 'variety')] = { formula: formulaText(''), value: '' }; }],
+      ['the seed demand supplier', tables => { tables[0].rows[1][column(tables, 0, 'supplier_name')] = { formula: formulaText(NORTH), value: NORTH }; }],
+      ['another culture value', tables => { tables[0].rows[2][column(tables, 0, 'botanical_name')] = { formula: formulaText('Daucus'), value: 'Daucus' }; }],
     ])('blocks a formula in %s instead of importing its cached result', async (_case, edit) => {
       await i18n.changeLanguage('en');
       for (const format of ['xlsx', 'ods'] as const) {
@@ -953,6 +957,20 @@ describe('portable crop export with supplier offers (#2000)', () => {
         expect(result.entries).toEqual([]);
         expect(result.blockingErrors).toEqual([expect.stringMatching(/contains a formula/)]);
       }
+    });
+
+    it('names the culture sheet, row and column of a formula', async () => {
+      await i18n.changeLanguage('en');
+      const tables = workbook(OFFER_CROPS);
+      tables[0].rows[1][column(tables, 0, 'name')] = { formula: formulaText('Karotte'), value: 'Karotte' };
+      tables[0].rows[1][column(tables, 0, 'supplier_name')] = { formula: formulaText(NORTH), value: NORTH };
+
+      const result = await parseSpreadsheetFile(writeFile(tables, 'ods'));
+
+      expect(result.blockingErrors).toEqual([
+        `${tables[0].name}, row 2: “Name” contains a formula. Enter the value itself.`,
+        `${tables[0].name}, row 2: “Seed demand supplier” contains a formula. Enter the value itself.`,
+      ]);
     });
   });
 
@@ -1146,6 +1164,22 @@ describe('portable crop export with supplier offers (#2000)', () => {
           expect(result.entries[0].plant_health).toEqual({ entries: [{ name: 'Möhrenfliege', catalogue_identity: MOEHRENFLIEGE }] });
         },
       );
+
+      it('reads a reordered file info sheet by its header keys', async () => {
+        await i18n.changeLanguage('en');
+        const tables = materialize(LEGACY.csv);
+        const info = tables.at(-1)!;
+        info.rows = info.rows.map(([key, value]) => [value, key]);
+
+        const result = await parseSpreadsheetFile(writeFile(tables, 'csv'));
+
+        expect(result.blockingErrors).toBeUndefined();
+        expect(result.entries).toHaveLength(3);
+
+        info.rows = info.rows.map(row => (row[1] === 'schema_version' ? ['9', 'schema_version'] : row));
+        const newer = await parseSpreadsheetFile(writeFile(tables, 'csv'));
+        expect(newer.blockingErrors).toEqual([expect.stringMatching(messagePattern('import.errors.unsupportedVersion'))]);
+      });
 
       it('links a bracketed-key export by keys only, as it always did', async () => {
         await i18n.changeLanguage('en');
