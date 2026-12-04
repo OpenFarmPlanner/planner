@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Download, type Page } from '@playwright/test';
+import { strFromU8, unzipSync } from 'fflate';
 import { apiRequest, loginWithDeterministicProject } from './utils';
 import de from '../src/i18n/locales/de/crops.json' with { type: 'json' };
 import deCommon from '../src/i18n/locales/de/common.json' with { type: 'json' };
@@ -13,6 +14,12 @@ import esNavigation from '../src/i18n/locales/es/navigation.json' with { type: '
 
 type Crop = { id: number; name: string };
 type Relation = { id: number; notes: Record<string, string> };
+
+// The crop CSV export is a zip archive with one CSV per related table.
+async function zippedCsv(download: Download) {
+  const archive = unzipSync(await readFile((await download.path())!));
+  return Object.values(archive).map(entry => strFromU8(entry)).join('\n');
+}
 
 async function createSource(page: Page, species?: { id: number; name: string }) {
   const crop = await apiRequest<Crop>(page, 'POST', '/crops/', {
@@ -246,14 +253,15 @@ for (const viewport of [{ width: 375, height: 800 }, { width: 800, height: 375 }
     await page.waitForLoadState('networkidle');
     dialog = await openExport(page, 'fr');
     await page.setViewportSize(viewport);
-    await dialog.getByRole('radio', { name: 'CSV (.csv)', exact: true }).check();
+    await dialog.getByRole('radio', { name: fr.export.formatCsvZip, exact: true }).check();
     expect(await dialog.evaluate((element) => element.scrollWidth > element.clientWidth + 1)).toBe(false);
     await dialog.locator('.MuiDialogContent-root').evaluate(element => { element.scrollTop = 0; });
     await page.screenshot({ animations: 'disabled', path: testInfo.outputPath('export-note-language.png') });
     const [download] = await Promise.all([
       page.waitForEvent('download'), dialog.getByRole('button', { name: fr.export.submit, exact: true }).click(),
     ]);
-    const contents = await readFile((await download.path())!, 'utf8');
+    expect(download.suggestedFilename()).toMatch(/\.zip$/);
+    const contents = await zippedCsv(download);
     expect(contents).toContain('Source FR 2025');
     expect(contents).toContain(' | ');
   });
@@ -268,15 +276,16 @@ for (const format of ['csv', 'xlsx', 'ods'] as const) {
     await expect(page.getByRole('heading', { name: crop.name, exact: true })).toBeVisible();
     await page.waitForLoadState('networkidle');
     let dialog = await openExport(page, 'fr');
-    const label = { csv: fr.export.formatCsv, xlsx: fr.export.formatXlsx, ods: fr.export.formatOds }[format];
+    const extension = format === 'csv' ? 'zip' : format;
+    const label = { csv: fr.export.formatCsvZip, xlsx: fr.export.formatXlsx, ods: fr.export.formatOds }[format];
     await dialog.getByRole('radio', { name: label, exact: true }).check();
     const [download] = await Promise.all([
       page.waitForEvent('download'), dialog.getByRole('button', { name: fr.export.submit, exact: true }).click(),
     ]);
     expect(download.suggestedFilename()).toMatch(
-      new RegExp(`^${frCommon.downloadFilenames.cropExport}_\\d{4}-\\d{2}-\\d{2}\\.${format}$`),
+      new RegExp(`^${frCommon.downloadFilenames.cropExport}_\\d{4}-\\d{2}-\\d{2}\\.${extension}$`),
     );
-    const path = testInfo.outputPath(`export.${format}`);
+    const path = testInfo.outputPath(`export.${extension}`);
     await download.saveAs(path);
     await expect(dialog).toBeHidden();
     await page.getByRole('button', { name: frNavigation.cropActions.openImportExport, exact: true }).click();
@@ -330,7 +339,7 @@ test.describe('export failure recovery', () => {
     let dialog = await openExport(page, 'de');
     await page.setViewportSize({ width: 375, height: 800 });
     await expect(dialog.getByRole('radio', { name: de.export.formatXlsx, exact: true })).toBeChecked();
-    await dialog.getByRole('radio', { name: de.export.formatCsv, exact: true }).check();
+    await dialog.getByRole('radio', { name: de.export.formatCsvZip, exact: true }).check();
     const [failed] = await Promise.all([
       page.waitForResponse(response => response.url().includes('/api/crop-companions/') && response.status() === 503),
       dialog.getByRole('button', { name: de.export.submit, exact: true }).click(),
@@ -343,19 +352,19 @@ test.describe('export failure recovery', () => {
     const [download] = await Promise.all([
       page.waitForEvent('download'), dialog.getByRole('button', { name: de.export.submit, exact: true }).click(),
     ]);
-    expect(download.suggestedFilename()).toMatch(/\.csv$/);
+    expect(download.suggestedFilename()).toMatch(/\.zip$/);
     await expect(dialog).toBeHidden();
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.reload();
     await expect(page.getByRole('heading', { name: crop.name, exact: true })).toBeVisible();
     await page.waitForLoadState('networkidle');
     dialog = await openExport(page, 'de');
-    await expect(dialog.getByRole('radio', { name: de.export.formatCsv, exact: true })).toBeChecked();
+    await expect(dialog.getByRole('radio', { name: de.export.formatCsvZip, exact: true })).toBeChecked();
     await dialog.getByRole('radio', { name: de.export.formatJson, exact: true }).check();
     await dialog.getByRole('button', { name: de.export.cancel, exact: true }).click();
     dialog = await openExport(page, 'de');
     await page.setViewportSize({ width: 375, height: 800 });
-    await expect(dialog.getByRole('radio', { name: de.export.formatCsv, exact: true })).toBeChecked();
+    await expect(dialog.getByRole('radio', { name: de.export.formatCsvZip, exact: true })).toBeChecked();
     await page.screenshot({ animations: 'disabled', path: testInfo.outputPath('export-format-preference-375.png') });
   });
 });
