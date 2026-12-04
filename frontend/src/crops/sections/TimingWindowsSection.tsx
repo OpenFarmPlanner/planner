@@ -279,7 +279,7 @@ export function TimingWindowsSection({ windows, errors, onChange, t, isPerennial
 
   return (
     <>
-      <Typography variant="h6" sx={{ mt: 1 }}>{t('timingWindows.editorTitle')}</Typography>
+      <Typography variant="h6" sx={{ mt: 1 }}>{t('timingWindows.sectionTitle')}</Typography>
       <Box sx={{ width: '100%', maxWidth: (theme) => theme.spacing(80) }}>
         {TIMING_WINDOW_KINDS.filter(kind => kind !== 'harvest' || !isPerennial).map((kind) => {
           const highlightSx = getKindHighlightSx?.(kind);

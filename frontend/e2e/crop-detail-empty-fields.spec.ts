@@ -16,7 +16,7 @@ const SECTION_ORDER = [
   'Pflanzabstände',
   'Ertrag',
   'Saatgutbedarf',
-  'Zeiträume',
+  'Saisonale Zeiträume',
   'Keimung',
   'Standort und Pflanzengesundheit',
   'Mischkultur',

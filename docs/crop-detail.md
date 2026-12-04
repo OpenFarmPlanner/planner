@@ -56,7 +56,7 @@ The read views use this section order:
 6. Pflanzabstände
 7. Ertrag
 8. Saatgutbedarf (direct-sowing quantities, transplanting quantities, thousand-kernel weight)
-9. Zeiträume (crops page only: timing windows are project data)
+9. Saisonale Zeiträume (crops page only: timing windows are project data)
 10. Keimung
 11. Standort und Pflanzengesundheit
 12. Mischkultur
@@ -126,9 +126,12 @@ for each range endpoint.
 only what is set; a seed rate in the per-method table without a safety margin
 shows "-" because a table cell cannot be left out.
 
-The project timing section uses the same Anzuchtzeitraum, Direktsaatzeitraum
-and Pflanzzeitraum labels as the edit form and spreadsheets. These windows
-describe when to propagate, sow or plant. See [timing windows](timing-windows.md).
+The project's **Saisonale Zeiträume** section uses the same title and the same
+short activity names (Anzucht, Direktsaat, Pflanzung, Ernte) as the edit form;
+spreadsheets and other standalone labels use the full window names
+(Anzuchtfenster, …). These windows describe when to propagate, sow, plant or
+harvest in general; the durations above count days of one planting. See
+[timing windows](timing-windows.md#kinds-and-terms).
 
 ## Perennial harvest planning
 

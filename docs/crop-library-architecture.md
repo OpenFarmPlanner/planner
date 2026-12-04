@@ -1293,7 +1293,7 @@ Sorte.") are the only markers: fields carry no "inherited"/"own value" hover
 tooltip, and an inherited value is a real field value, never a placeholder.
 Kultur and Sorte share one form with the same section order: general
 information, crop rotation, timing (cultivation type, growth, harvest and
-propagation durations), project time windows, plant spacing, yield, seed demand,
+propagation durations), seasonal time windows (project-only), plant spacing, yield, seed demand,
 germination, site and plant health, companion planting, display colour, notes
 (project form only).
 
@@ -2413,8 +2413,8 @@ The columns use the following presentation owners:
 | Columns | Label / meaning |
 | --- | --- |
 | `name`, `variety`, `supplier_name`, `botanical_name`, `crop_family`, `seed_type`, `nutrient_demand`, `cultivation_types`, `tags` | Existing shared form labels; choices remain localized. |
-| `growth_duration_days`, `harvest_duration_days`, `propagation_duration_days` | Form/germination duration labels, in days; harvest is a duration, not a harvest window. |
-| `pre_cultivation_windows`, `direct_sowing_windows`, `planting_windows`, `harvest_windows` | Shared timing-window kind labels in form, details and sheets. See the [localized labels](timing-windows.md#kinds-and-terms). |
+| `growth_duration_days`, `harvest_duration_days`, `propagation_duration_days` | Form/germination duration labels, in days (Wachstumsdauer, Erntedauer, Anzuchtdauer (Tage)); harvest is a duration, not a harvest window. |
+| `pre_cultivation_windows`, `direct_sowing_windows`, `planting_windows`, `harvest_windows` | Standalone timing-window names (Anzuchtfenster, …), shared with the editor's accessible labels. See the [localized labels](timing-windows.md#kinds-and-terms). |
 | Germination's five numeric endpoints, two requirement enums, four stratification endpoints and `germination_pretreatment` | Shared germination field labels, Celsius and whole days. |
 | `germination_temperature_optimal`, `germination_days`, `germination_types`, `germination_cold`, `germination_frost`, `germination_light`, `germination_dark` | Existing range/compatibility columns; examples agree with the canonical requirements. Explicit No demonstrates a valid negative flag without inventing a frost requirement. |
 | `light_requirement`, `water_requirement`, `life_cycle`, `winter_hardiness`, `pests_diseases` | Shared site/health labels; sample life cycles use Annual/Perennial. |
@@ -2430,13 +2430,14 @@ Other empty optional cells retain normal import/inheritance behavior. Timing
 examples demonstrate numeric thirds and ISO weeks; no day dates are invented.
 Default harvest units/weights from #918 are not added until they are importable.
 
-Prior canonical headers remain aliases when labels are aligned. The one explicit
+Prior canonical headers remain aliases when labels are aligned (for example
+Direktsaatzeitraum and Erntezeit (Tage) after #2133). The one explicit
 exception required by #1017 is **Aussaat Freiland**, which is no longer recognized,
-including case/whitespace variants; use Direktsaatzeitraum. The underlying
+including case/whitespace variants; use Direktsaatfenster. The underlying
 `direct_sowing_windows` and `CropTimingWindow.kind = direct_sowing` are unchanged.
 Tests require a nonempty example for every current column (including registry
 columns), localized collision-free headers, identical ODS/XLSX logical data,
-and accepted imports in all four languages, so schema growth exposes missing
+and accepted imports in all seven languages, so schema growth exposes missing
 examples rather than silently leaving blank columns.
 
 ## Explicit linking from publish and import

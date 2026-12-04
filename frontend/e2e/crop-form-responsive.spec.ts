@@ -108,22 +108,22 @@ test('edits and reloads the perennial harvest window by keyboard on a phone', as
   const detailUrl = `/app/crops?cropId=${crop.id}`;
   const sections = page.getByTestId('crop-detail-sections');
   await page.goto(detailUrl);
-  await expect(sections.getByText('Wachstumszeit (Tage)', { exact: true })).toBeVisible();
-  await expect(sections.getByText('Erntezeit (Tage)', { exact: true })).toBeVisible();
+  await expect(sections.getByText('Wachstumsdauer (Tage)', { exact: true })).toBeVisible();
+  await expect(sections.getByText('Erntedauer (Tage)', { exact: true })).toBeVisible();
   await page.goto(`${detailUrl}&action=edit`);
   const dialog = page.getByRole('dialog', { name: 'Kultur bearbeiten' });
   const start = dialog.getByRole('textbox', { name: 'Jährlicher Erntebeginn', exact: true });
   const end = dialog.getByRole('textbox', { name: 'Jährliches Ernteende', exact: true });
   const delay = dialog.getByRole('spinbutton', { name: 'Jahre bis zur ersten Ernte', exact: true });
-  await expect(dialog.getByLabel('Wachstumszeit (Tage)', { exact: true })).toHaveCount(0);
-  await expect(dialog.getByLabel('Erntezeit (Tage)', { exact: true })).toHaveCount(0);
+  await expect(dialog.getByLabel('Wachstumsdauer (Tage)', { exact: true })).toHaveCount(0);
+  await expect(dialog.getByLabel('Erntedauer (Tage)', { exact: true })).toHaveCount(0);
   const lifeCycle = dialog.getByRole('combobox', { name: 'Lebensdauer', exact: true });
   const standingTime = dialog.getByRole('spinbutton', { name: 'Standzeit (Jahre)', exact: true });
   await lifeCycle.click();
   await page.getByRole('option', { name: 'Einjährig', exact: true }).click();
   await expect(standingTime).toHaveCount(0);
   await expect(start).toHaveCount(0);
-  await expect(dialog.getByLabel('Wachstumszeit (Tage)', { exact: true })).toHaveValue('760');
+  await expect(dialog.getByLabel('Wachstumsdauer (Tage)', { exact: true })).toHaveValue('760');
   await lifeCycle.click();
   await page.getByRole('option', { name: 'Mehrjährig', exact: true }).click();
   await lifeCycle.focus();
@@ -187,7 +187,7 @@ test('edits and reloads the perennial harvest window by keyboard on a phone', as
   expect(saved).toMatchObject({ annual_harvest_window: '12-15/02-29', first_harvest_delay_years: 2 });
   await page.goto(detailUrl);
   await expect(sections.getByText('Jährliches Erntefenster', { exact: true })).toBeVisible();
-  await expect(sections.getByText('Wachstumszeit (Tage)', { exact: true })).toHaveCount(0);
+  await expect(sections.getByText('Wachstumsdauer (Tage)', { exact: true })).toHaveCount(0);
   await page.goto(`${detailUrl}&action=edit`);
   await expect(start).toHaveValue('15.12.');
   await expect(end).toHaveValue('29.02.');
@@ -269,7 +269,7 @@ test.describe('crop edit dialog compact layout', () => {
     const nameBox = await inputBox(dialog.getByLabel(/^Name/));
     const botanicalBox = await inputBox(dialog.getByLabel('Lateinischer Name'));
     expect(botanicalBox.y).toBeGreaterThan(nameBox.y + nameBox.height);
-    const harvest = await fieldBox(dialog.getByLabel('Erntezeit (Tage)', { exact: true }));
+    const harvest = await fieldBox(dialog.getByLabel('Erntedauer (Tage)', { exact: true }));
     const propagation = await fieldBox(dialog.getByLabel('Anzuchtdauer (Tage)', { exact: true }));
     expect(propagation.y).toBeGreaterThan(harvest.y + harvest.height);
     expect(propagation.width).toBeCloseTo(harvest.width, 0);
@@ -300,8 +300,8 @@ test.describe('crop edit dialog compact layout', () => {
     // The three durations share one row beneath cultivation type.
     const cultivationBox = await fieldBox(dialog.getByRole('combobox', { name: 'Anbauart' }));
     const durationBoxes = [
-      await fieldBox(dialog.getByLabel('Wachstumszeit (Tage)', { exact: true })),
-      await fieldBox(dialog.getByLabel('Erntezeit (Tage)', { exact: true })),
+      await fieldBox(dialog.getByLabel('Wachstumsdauer (Tage)', { exact: true })),
+      await fieldBox(dialog.getByLabel('Erntedauer (Tage)', { exact: true })),
       await fieldBox(dialog.getByLabel('Anzuchtdauer (Tage)', { exact: true })),
     ];
     await expectOneRow(durationBoxes);
@@ -399,7 +399,7 @@ test.describe('crop form timing windows section', () => {
   });
 
   async function addDirectSowingRow(dialog: Locator): Promise<Locator> {
-    const group = dialog.getByRole('group', { name: 'Direktsaatzeitraum' });
+    const group = dialog.getByRole('group', { name: 'Direktsaatfenster' });
     const addButton = group.getByRole('button', { name: /^Hinzufügen ·/ });
     await addButton.scrollIntoViewIfNeeded();
     await addButton.click();
@@ -431,7 +431,7 @@ test.describe('crop form timing windows section', () => {
   test('stacks all four categories and keeps collapsed ranges aligned on desktop and tablet', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     const dialog = await openEditCropDialog(page);
-    const categories = ['Anzuchtzeitraum', 'Direktsaatzeitraum', 'Pflanzzeitraum', 'Erntefenster']
+    const categories = ['Anzuchtfenster', 'Direktsaatfenster', 'Pflanzfenster', 'Erntefenster']
       .map(name => dialog.getByRole('group', { name, exact: true }));
     const assertStacked = async () => {
       const boxes = await Promise.all(categories.map(inputBox));
@@ -447,7 +447,7 @@ test.describe('crop form timing windows section', () => {
     const group = await addDirectSowingRow(dialog);
     await assertStacked();
     await group.getByRole('button', { name: 'Fertig' }).press('Enter');
-    const summary = group.getByRole('button', { name: /Bearbeiten · Direktsaatzeitraum 1 · Mitte November bis Ende Februar/ });
+    const summary = group.getByRole('button', { name: /Bearbeiten · Direktsaatfenster 1 · Mitte November bis Ende Februar/ });
     await expect(summary).toBeFocused();
     await page.screenshot({ path: test.info().outputPath('timing-windows-1440.png') });
 

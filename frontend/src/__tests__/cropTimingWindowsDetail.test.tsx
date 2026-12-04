@@ -1,10 +1,12 @@
 import { createTheme, ThemeProvider, type Theme } from '@mui/material/styles';
 import { render, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import type { Crop, EffectiveCropTimingWindow, TimingWindowKind } from '../api/types';
 import { CropTimingWindowsDetail } from '../crops/CropTimingWindowsDetail';
-import { emptyTimingWindow } from '../crops/timingWindows';
+import { emptyTimingWindow, TIMING_WINDOW_KINDS } from '../crops/timingWindows';
+import i18n, { loadLanguages } from '../i18n/config';
+import { SUPPORTED_LANGUAGES } from '../i18n/languages';
 import { computedHarvestSegmentSx, TIMING_WINDOW_LANE_COLORS } from '../crops/timingWindowStyles';
 import theme from '../theme';
 import { contrastRatio } from '../utils/colorContrast';
@@ -35,7 +37,7 @@ describe('CropTimingWindowsDetail', () => {
     expect(within(bar).getByTestId('timing-window-lane-direct_sowing')).toBeInTheDocument();
     expect(within(bar).getByTestId('timing-window-lane-planting')).toBeInTheDocument();
     expect(within(bar).queryByTestId('timing-window-lane-pre_cultivation')).toBeNull();
-    expect(within(bar).getByText('Pflanzzeitraum')).toBeInTheDocument();
+    expect(within(bar).getByText('Pflanzung')).toBeInTheDocument();
     // No growth duration: no calculated harvest lane.
     expect(within(bar).queryByTestId('timing-window-lane-computed-harvest')).toBeNull();
   });
@@ -69,7 +71,7 @@ describe('CropTimingWindowsDetail', () => {
     const { rerender } = render(<CropTimingWindowsDetail crop={crop} isVarietyView={false} />);
     expect(screen.getByText('Juli bis September')).toBeVisible();
     const lane = screen.getByTestId('timing-window-lane-harvest');
-    expect(within(lane).getByText('Erntefenster')).toBeVisible();
+    expect(within(lane).getByText('Ernte')).toBeVisible();
     expect(screen.queryByTestId('timing-window-lane-computed-harvest')).toBeNull();
 
     rerender(<CropTimingWindowsDetail crop={{ ...crop, life_cycle: 'perennial' }} isVarietyView={false} />);
@@ -192,5 +194,45 @@ describe('CropTimingWindowsDetail activity colours', () => {
     const [entered] = laneSegments('timing-window-lane-harvest');
     expect(entered).toHaveStyle({ backgroundColor: cropActivity.harvest });
     expect(entered).not.toHaveStyle({ borderTopStyle: 'dashed' });
+  });
+});
+
+describe('seasonal time window terminology (#2133)', () => {
+  beforeAll(async () => { await loadLanguages(); });
+  afterEach(async () => { await i18n.changeLanguage('de'); });
+
+  it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))('titles the section and labels summary and lanes with the short activity names in %s', async (language) => {
+    await i18n.changeLanguage(language);
+    const t = i18n.getFixedT(language, 'crops');
+    renderWithTheme({ name: 'Timing windows full', effective_timing_windows: FULL_WINDOWS } as Crop);
+
+    const detail = screen.getByTestId('crop-timing-windows-detail');
+    expect(within(detail).getByRole('heading')).toHaveTextContent(t('timingWindows.sectionTitle'));
+    const summaryLabels = TIMING_WINDOW_KINDS.map((kind) => {
+      const short = t(`timingWindows.categoryHeadings.${kind}`);
+      // Once in the summary, once as the lane label; the standalone window name is not repeated here.
+      const [summary, lane] = within(detail).getAllByText(short, { exact: true });
+      expect(within(screen.getByTestId(`timing-window-lane-${kind}`)).getByText(short, { exact: true })).toBe(lane);
+      expect(within(detail).queryByText(t(`timingWindows.kinds.${kind}`), { exact: true })).toBeNull();
+      return summary;
+    });
+    // Chronological order: propagation, direct sowing, transplanting, harvest.
+    for (const [index, label] of summaryLabels.slice(1).entries()) {
+      expect(summaryLabels[index].compareDocumentPosition(label) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+  });
+
+  it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))('keeps the calculated harvest separately labelled in %s', async (language) => {
+    await i18n.changeLanguage(language);
+    const t = i18n.getFixedT(language, 'crops');
+    renderWithTheme({
+      name: 'Partial', growth_duration_days: 60, harvest_duration_days: 14,
+      effective_timing_windows: [window({ kind: 'direct_sowing', unit: 'decade', start_month: 3, start_decade: 'early', end_month: 4, end_decade: 'late' })],
+    } as Crop);
+
+    expect(within(screen.getByTestId('timing-window-lane-computed-harvest')).getByText(t('timingWindows.computedHarvest'))).toBeVisible();
+    expect(t('timingWindows.computedHarvest')).not.toBe(t('timingWindows.categoryHeadings.harvest'));
+    expect(screen.queryByTestId('timing-window-lane-harvest')).toBeNull();
+    expect(screen.getAllByText(t('timingWindows.categoryHeadings.direct_sowing'), { exact: true })).toHaveLength(2);
   });
 });

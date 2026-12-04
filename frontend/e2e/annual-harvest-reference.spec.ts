@@ -27,7 +27,7 @@ test('annual harvest reference remains separate from the plan on a narrow phone'
     const dialog = page.getByRole('dialog', { name: 'Kultur bearbeiten' });
     const harvest = dialog.getByRole('group', { name: 'Erntefenster' });
     const cropSave = dialog.getByRole('button', { name: 'Speichern', exact: true });
-    await setMonthWindow(dialog.getByRole('group', { name: 'Direktsaatzeitraum' }), 3, 5);
+    await setMonthWindow(dialog.getByRole('group', { name: 'Direktsaatfenster' }), 3, 5);
     await setMonthWindow(harvest, 7, 9);
     await harvest.getByRole('button', { name: /^Hinzufügen ·/ }).tap();
     const weeks = harvest.getByTestId('timing-window-row').last();
@@ -39,7 +39,8 @@ test('annual harvest reference remains separate from the plan on a narrow phone'
     await expect(dialog).toBeHidden();
 
     await page.goto(`/app/crops?cropId=${crop.id}`);
-    await expect(page.getByTestId('timing-window-lane-harvest').getByText('Erntefenster')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Saisonale Zeiträume', exact: true })).toBeVisible();
+    await expect(page.getByTestId('timing-window-lane-harvest').getByText('Ernte', { exact: true })).toBeVisible();
     await expect(page.getByTestId('timing-window-lane-computed-harvest')).toHaveCount(0);
     // Direct sowing violet, harvest green, also for both pieces of KW 50 bis 2.
     const segments = (kind: string) => page.getByTestId(`timing-window-lane-${kind}`).getByTestId('timing-window-segment');

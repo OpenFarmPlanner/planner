@@ -158,7 +158,7 @@
       "crop_supplier_data": "Supplier offers",
       "harvest_record": "Harvests",
       "harvest_allocation": "Harvest allocations",
-      "timing_window": "Cultivation windows",
+      "timing_window": "Seasonal time windows",
       "geometry_version": "Area geometry"
     },
     "field": {

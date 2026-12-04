@@ -64,7 +64,7 @@ describe('VarietiesComparisonTable', () => {
 
       // Both varieties inherit the crop's family and nutrient demand, so
       // columns for those would be identical down the table and say nothing.
-      expect(headerCells()).toEqual(['Sorte', 'Wachstumszeit (Tage)']);
+      expect(headerCells()).toEqual(['Sorte', 'Wachstumsdauer (Tage)']);
     });
 
     it('compares the varieties against each other, not against the crop', () => {
@@ -72,7 +72,7 @@ describe('VarietiesComparisonTable', () => {
       // the column appear is the difference between the two varieties.
       renderTable(TWO);
 
-      expect(headerCells()).toContain('Wachstumszeit (Tage)');
+      expect(headerCells()).toContain('Wachstumsdauer (Tage)');
       // The cell carries the unit, so the number is readable without the
       // column header beside it once the table scrolls sideways.
       expect(within(rowFor('Matina')).getByText('80 Tage')).toBeInTheDocument();
@@ -113,7 +113,7 @@ describe('VarietiesComparisonTable', () => {
       // one -- otherwise a lone variety would always show an empty table.
       renderTable([{ crop: crop({ id: 1, growth_duration_days: 80 }), label: 'Matina' }]);
 
-      expect(headerCells()).toEqual(['Sorte', 'Wachstumszeit (Tage)']);
+      expect(headerCells()).toEqual(['Sorte', 'Wachstumsdauer (Tage)']);
       expect(within(rowFor('Matina')).getByText('80 Tage')).toBeInTheDocument();
     });
 
@@ -125,7 +125,7 @@ describe('VarietiesComparisonTable', () => {
         },
       ]);
 
-      expect(headerCells()).toContain('Wachstumszeit (Tage)');
+      expect(headerCells()).toContain('Wachstumsdauer (Tage)');
       expect(headerCells()).toContain('Nährstoffbedarf');
     });
 

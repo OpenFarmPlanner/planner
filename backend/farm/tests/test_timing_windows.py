@@ -530,6 +530,7 @@ class TimingWindowImportTest(ProjectApiTestCase):
             {'name': 'Kürbis', 'harvest_duration_days_text': 'Juli bis September'},
             {'name': 'Zucchini', 'harvest_duration_days_text': 'laufend'},
             {'name': 'Bohne', 'harvest_duration_days': 21},
+            {'name': 'Mangold', 'harvest_duration_days': '14'},
             {'name': 'Lauch', 'harvest_duration_days': 10, 'harvest_windows': 'KW 50 bis 4'},
             {'name': 'Salat', 'harvest_duration_days_text': 'Juli', 'harvest_windows': 'August'},
         ]
@@ -546,6 +547,10 @@ class TimingWindowImportTest(ProjectApiTestCase):
         self.assertEqual(TimingWindow.from_model(pumpkin.timing_windows.get()), july_to_september)
         self.assertFalse(Crop.objects.get(name='Zucchini').timing_windows.exists())
         self.assertEqual(Crop.objects.get(name='Bohne').harvest_duration_days, 21)
+        # A numeric string is days as well, never a window.
+        chard = Crop.objects.get(name='Mangold')
+        self.assertEqual(chard.harvest_duration_days, 14)
+        self.assertFalse(chard.timing_windows.exists())
         leek = Crop.objects.get(name='Lauch')
         self.assertEqual(leek.harvest_duration_days, 10)
         self.assertEqual(
@@ -555,6 +560,47 @@ class TimingWindowImportTest(ProjectApiTestCase):
             TimingWindow.from_model(Crop.objects.get(name='Salat').timing_windows.get()),
             decade(8, 'early', 8, 'late', kind='harvest'),
         )
+
+    def test_an_imported_sorte_keeps_inheriting_the_kinds_without_a_cell(self):
+        species = CropSpecies.objects.create(name='Brassica oleracea')
+        kultur = {
+            'pre_cultivation_windows': 'Mitte Februar bis Ende März',
+            'direct_sowing_windows': 'Anfang März bis Ende Mai; KW 30',
+            'planting_windows': 'KW 44 bis 8; Mitte Juli',
+            'harvest_windows': 'Anfang November bis Ende Februar; KW 50 bis 2',
+        }
+        rows = [
+            {'name': 'Kohl', 'crop_species': species.pk, 'growth_duration_days': 70,
+             'harvest_duration_days': 21, 'propagation_duration_days': 35, **kultur},
+            {'name': 'Kohl', 'variety': 'Früh', 'crop_species': species.pk},
+            {'name': 'Kohl', 'variety': 'Spät', 'crop_species': species.pk,
+             'planting_windows': 'KW 20 bis 22', 'harvest_duration_days': 30},
+        ]
+        response = self.apply(rows)
+        self.assertEqual(response.data['created_count'], 3, response.data)
+        self.assertNotIn('timing_window_issues', response.data)
+
+        expected_kultur = [
+            window for kind, text in kultur.items()
+            for window in parse_timing_window_cell(kind.removesuffix('_windows'), text)
+        ]
+        general = Crop.objects.exclude(variety__in=['Früh', 'Spät']).get(name='Kohl')
+        self.assertCountEqual(
+            [TimingWindow.from_model(row) for row in general.timing_windows.all()], expected_kultur,
+        )
+        early = self.client.get(f"{CROPS_URL}{Crop.objects.get(variety='Früh').pk}/").data
+        self.assertEqual(early['timing_windows'], [])
+        self.assertTrue(all(window['inherited'] for window in early['effective_timing_windows']))
+        self.assertEqual(len(early['effective_timing_windows']), len(expected_kultur))
+        self.assertEqual(early['effective_values']['harvest_duration_days'], 21)
+
+        late = self.client.get(f"{CROPS_URL}{Crop.objects.get(variety='Spät').pk}/").data
+        self.assertEqual(
+            [(window['kind'], window['inherited']) for window in late['effective_timing_windows']],
+            [('pre_cultivation', True), ('direct_sowing', True), ('direct_sowing', True),
+             ('planting', False), ('harvest', True), ('harvest', True)],
+        )
+        self.assertEqual(late['harvest_duration_days'], 30)
 
     def preview(self, rows):
         return self.client.post(f'{CROPS_URL}import/preview/', rows, format='json')

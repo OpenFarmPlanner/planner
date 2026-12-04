@@ -154,7 +154,8 @@
             "Voeg rassen aan een gewas toe. Wat je bij een ras niet invult, wordt van het gewas overgenomen.",
             "Het {{moreIcon}} opent verdere acties, zoals versies, exporteren of het geselecteerde gewas verwijderen.",
             "Gebruik ‘Importeren/exporteren’ om gewassen als spreadsheet uit te wisselen. In het importvenster kun je een sjabloon downloaden.",
-            "Deel je eigen gewassen via ‘Delen met de bibliotheek’ bij het gewas, of met het pictogram naast het gewas in de gewassenlijst. In de gewassenbibliotheek vind je gewassen van anderen die je in je project kunt importeren."
+            "Deel je eigen gewassen via ‘Delen met de bibliotheek’ bij het gewas, of met het pictogram naast het gewas in de gewassenlijst. In de gewassenbibliotheek vind je gewassen van anderen die je in je project kunt importeren.",
+            "De oogstduur telt de dagen van begin tot einde van de oogst van één teelt. De seizoensperioden geven de gebruikelijke maanden of weken van het jaar aan."
           ]
         },
         {

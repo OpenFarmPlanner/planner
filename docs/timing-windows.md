@@ -1,4 +1,4 @@
-# Timing Windows (Zeiträume)
+# Timing Windows (Saisonale Zeiträume)
 
 A crop can carry general **windows** from seed packets and growing guides.
 They describe propagation, direct sowing, transplanting and, for non-perennial
@@ -8,12 +8,29 @@ Frost-relative windows are tracked in #872 and #1707.
 
 ## Kinds and terms
 
+The section is **Saisonale Zeiträume** / **Seasonal time windows** in the
+editor, the read-only crop and variety details, the import help, the history
+and the project export (#2133). Inside it the categories, the detail summary
+and the year-bar lanes use the short activity names in chronological order
+(`crops:timingWindows.categoryHeadings`): Anzucht, Direktsaat, Pflanzung,
+Ernte. Wherever a label stands on its own (crop spreadsheet headers, history
+and import-preview labels, the editor's accessible group and action names,
+planting-plan hints) it is the full window name (`crops:timingWindows.kinds`):
+
 | Kind (code) | DE | EN | FR | ES | IT | PT | NL |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `pre_cultivation` | Anzuchtzeitraum | Propagation window | Période de semis en pépinière | Periodo de siembra en semillero | Periodo di semina in vivaio | Período de sementeira em viveiro | Opkweekperiode |
-| `direct_sowing` | Direktsaatzeitraum | Direct sowing window | Période de semis direct | Periodo de siembra directa | Periodo di semina diretta | Período de sementeira direta | Periode voor directe zaai |
-| `planting` | Pflanzzeitraum | Transplanting window | Période de plantation | Periodo de trasplante | Periodo di trapianto | Período de transplantação | Periode voor uitplanten |
-| `harvest` | Erntefenster | Harvest window | Fenêtre de récolte | Periodo de cosecha | Finestra di raccolta | Período de colheita | Oogstperiode |
+| `pre_cultivation` | Anzuchtfenster | Propagation window | Période de semis en pépinière | Periodo de siembra en semillero | Periodo di semina in vivaio | Período de sementeira em viveiro | Opkweekperiode |
+| `direct_sowing` | Direktsaatfenster | Direct sowing window | Période de semis direct | Periodo de siembra directa | Periodo di semina diretta | Período de sementeira direta | Periode voor directe zaai |
+| `planting` | Pflanzfenster | Transplanting window | Période de plantation | Periodo de trasplante | Periodo di trapianto | Período de transplantação | Periode voor uitplanten |
+| `harvest` | Erntefenster | Harvest window | Période de récolte | Periodo de cosecha | Periodo di raccolta | Período de colheita | Oogstperiode |
+
+Each language keeps one concept word for all four (German *-fenster*, English
+*window*, the others their word for period); the German compound pattern is
+not copied into other languages. A window is a general calendar range; the
+durations **Anzuchtdauer**, **Wachstumsdauer** and **Erntedauer (Tage)** are
+numbers of days for one planting. The harvest duration is how many days one
+planting stays harvestable, not the harvest window. See the
+[glossary](i18n-glossary.md#seasonal-time-windows-and-durations).
 
 A harvest window describes a general period for the crop. Concrete harvest
 dates come from the individual planting plan, using explicit dates or its
@@ -24,19 +41,19 @@ perennial and appear again when it returns to a non-perennial life cycle.
 
 "Anzucht", not "Vorkultur": the glossary uses *Vorkultur* for the previous
 crop on a bed. Column names from seed catalogues ("Vorkultur", "Voranzucht",
-"Anzuchtzeitraum", "Auspflanzung", "Pflanzzeitraum", "start
-indoors", "sow outdoors", "plant out", and French and Spanish equivalents) are
-spreadsheet column aliases; `spreadsheetColumns.test.ts` checks that no alias
-belongs to two columns. A kind holds any
-number of windows (e.g. a spring and a late-summer sowing).
+"Auspflanzung", "start indoors", "sow outdoors", "plant out", and French and
+Spanish equivalents) are spreadsheet column aliases; `spreadsheetColumns.test.ts`
+checks that no alias or localized header of any language belongs to two
+columns. A kind holds any number of windows (e.g. a spring and a late-summer
+sowing).
 
-The form's accessible group names, details and spreadsheet use the window
-labels above (#1017). The editor's visible column headings use the short
-activity names from the [glossary](i18n-glossary.md). The former spreadsheet
-header "Aussaat Freiland" is deliberately no longer recognized;
-users must change it to "Direktsaatzeitraum". Other documented catalogue
-aliases and prior canonical labels remain accepted. The backend kind and
-`direct_sowing_windows` key are unchanged.
+The prior canonical headers stay import aliases: "Anzuchtzeitraum",
+"Direktsaatzeitraum", "Pflanzzeitraum", "Wachstumszeit (Tage)" and
+"Erntezeit (Tage)" (German before #2133) and "Fenêtre de récolte" and
+"Finestra di raccolta" (French and Italian before #2133). The former
+spreadsheet header "Aussaat Freiland" is deliberately no longer recognized
+(#1017); users must change it to "Direktsaatfenster". The backend kinds, the
+`<kind>_windows` column keys and the API/JSON keys are unchanged.
 
 ## Units
 
@@ -146,8 +163,9 @@ country, so months copied from someone else's farm would mislead. See
 ## Crop form and detail view
 
 - The project crop and variety forms show **Seasonal time windows** immediately
-  after the durations. Propagation, Direct sowing, Transplanting and Harvest
-  stay in a single vertical list at every width. Perennials show the first
+  after the durations, under the same title as the detail view. Propagation,
+  Direct sowing, Transplanting and Harvest stay in a single vertical list at
+  every width. Perennials show the first
   three categories and keep their separate annual harvest controls.
 - Add a window directly in its category. Each configured window has its own
   localized range summary, edit action and remove action. Opening a summary
@@ -160,8 +178,9 @@ country, so months copied from someone else's farm would mislead. See
   variety form's existing Save and Cancel actions.
 - The detail view hides the section when the crop has no effective window
   ([crop-detail.md](crop-detail.md)).
-- The detail view lists the effective windows per kind and draws a year bar
-  (January to December) with one labelled lane per kind; week windows are
+- The detail view lists the effective windows per kind under the short
+  activity names and draws a year bar (January to December) with one lane per
+  kind, labelled with the same short names; week windows are
   drawn in the current year. Each kind has its own activity colour from the
   theme's `cropActivity` tokens (`timingWindowStyles.ts`), never a generic
   primary/success/warning/info state colour: Anzucht blue, Direktsaat violet,
@@ -169,10 +188,12 @@ country, so months copied from someone else's farm would mislead. See
   across the year end keep the colour of their kind. The lanes are labelled,
   so there is no separate legend and the colour is never the only cue (see
   [design-system.md](design-system.md#crop-activity-colours) for contrast and
-  colour-vision checks). Entered and calculated lane labels wrap rather than truncating the longer window names. The phone
-  label column is intentionally widened from 96px to 128px so German
-  compound words fit; the desktop column and proportional tracks are unchanged.
-- A saved **"Erntefenster"** is the crop's harvest reference lane, drawn solid.
+  colour-vision checks). Lane labels wrap rather than truncating, which keeps
+  "Ernte (berechnet)" and longer translations whole. The phone label column is
+  intentionally widened from 96px to 128px; the desktop column and
+  proportional tracks are unchanged.
+- A saved **Erntefenster** is the crop's harvest reference lane ("Ernte"),
+  drawn solid.
   The **"Ernte (berechnet)"** lane, hatched with a dashed border in the same
   harvest green and labelled in italics, is the fallback
   (`computedHarvestYearSegments` in `timingWindows.ts`),
@@ -214,15 +235,20 @@ DJANGO_ENV=development OFP_LOCAL_TEST_DATA=1 pdm run python manage.py \
 
 ## Spreadsheet import and export
 
-One localized column per kind ("Anzuchtzeitraum", "Direktsaatzeitraum",
-"Pflanzzeitraum", "Erntefenster"). Separate several windows in one cell with
+One localized column per kind, headed with the full window name
+("Anzuchtfenster", "Direktsaatfenster", "Pflanzfenster", "Erntefenster"; the
+durations are "Anzuchtdauer (Tage)", "Wachstumsdauer (Tage)" and
+"Erntedauer (Tage)"). Separate several windows in one cell with
 `;` (also accepted
 on import: a line break or the word "or": "oder", "o.", "or", "ou", "oppure", "of", so
 "02a o. 11a" is two windows). Only "or" is accepted, not "and", which could
 also be read as one range ("Mitte März und April"); a bare Spanish "o" is
 left out as too easy to misread. The
 export writes the canonical text in the UI language; importing it again gives
-the same windows (tested in all seven languages, backend and frontend).
+the same windows (tested in all seven languages and in CSV, XLSX and ODS,
+backend and frontend). The import help explains that the harvest duration
+counts days of one planting while the usual harvest months belong in the
+harvest window column.
 
 The parser (`farm/services/crop_import/timing_windows.py`) accepts the
 vocabulary of all seven app languages whatever the UI language, case- and
@@ -264,8 +290,9 @@ of its kind; kinds without a cell keep their windows. Codes and German texts:
 | `timing_window_invalid_week` | "KW 53" | Kalenderwochen von 1 bis 52 angeben. |
 
 "Erntezeitraum" remains an alias of the harvest duration in days
-(`harvest_duration_days`). Numeric cells, including numeric strings, continue
-to set days. The reader sends text separately as `harvest_duration_days_text`.
+(`harvest_duration_days`), like the prior header "Erntezeit (Tage)". Numeric
+cells, including numeric strings, continue to set days. The reader sends text
+separately as `harvest_duration_days_text`.
 A supported period such as "Juli bis September" becomes a harvest reference.
 A valid value in the dedicated Erntefenster column takes precedence. The
 historical handling of other text in the duration column is unchanged.

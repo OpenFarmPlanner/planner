@@ -615,7 +615,7 @@
       "supplier": "Fournisseur",
       "image": "Image",
       "selectedSeedDemandSupplier": "Fournisseur pour le besoin en semences",
-      "timingWindows": "Périodes"
+      "timingWindows": "Périodes saisonnières"
     },
     "objectTypes": {
       "crop": "Culture",
@@ -901,7 +901,7 @@
         "basics": "Règles de base",
         "varieties": "Culture et variété",
         "quantities": "Quantités et rendements",
-        "timing": "Périodes",
+        "timing": "Périodes saisonnières",
         "notes": "Listes avec notes",
         "suppliers": "Offres des fournisseurs",
         "plantHealth": "Ravageurs et maladies"
@@ -928,6 +928,7 @@
         "weeks": "Semaines : « {{weekExample}} »",
         "short": "Forme courte avec décades : « 03a-04c » (a = première, b = deuxième, c = dernière décade du mois)",
         "several": "Séparez plusieurs périodes par « ; ».",
+        "durations": "« {{harvest}} » compte les jours entre le début et la fin de récolte d’une série. Les mois ou semaines de récolte habituels vont dans « {{window}} ».",
         "noDates": "Les dates précises ne sont pas possibles.",
         "preview": "L’aperçu montre comment chaque valeur a été interprétée."
       },
@@ -2204,8 +2205,7 @@
     }
   },
   "timingWindows": {
-    "sectionTitle": "Périodes",
-    "editorTitle": "Périodes saisonnières",
+    "sectionTitle": "Périodes saisonnières",
     "done": "Terminé",
     "categoryHeadings": {
       "pre_cultivation": "Pépinière",
@@ -2217,7 +2217,7 @@
       "pre_cultivation": "Période de semis en pépinière",
       "direct_sowing": "Période de semis direct",
       "planting": "Période de plantation",
-      "harvest": "Fenêtre de récolte"
+      "harvest": "Période de récolte"
     },
     "removeWindow": "Supprimer la période",
     "unitLabel": "Unité",

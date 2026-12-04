@@ -151,9 +151,10 @@ for step-by-step procedures of recurring tasks, see the skills in
   typed registry, species profiles, record-local values, and localized spreadsheet exchange.
 - **[Sowing depth](./sowing-depth.md)** — the sowing depth as a range (lower and
   upper bound), the single-depth rule for old clients, form, import and export.
-- **[Timing Windows (Zeiträume)](./timing-windows.md)** — Anzucht,
-  Direktsaat and Pflanzung windows of a crop in thirds of a month or
-  calendar weeks, plus the calculated harvest lane: resolution per year and across New Year, the canonical
+- **[Timing Windows (Saisonale Zeiträume)](./timing-windows.md)** — Anzucht,
+  Direktsaat, Pflanzung and Ernte windows of a crop in thirds of a month or
+  calendar weeks, plus the calculated harvest lane: their terms versus the
+  day-based durations, resolution per year and across New Year, the canonical
   text, inheritance by Sorten, the spreadsheet parser, the sowing-month
   filter, the planting hints, and why they stay out of the crop library.
 - **[Crop Detail](./crop-detail.md)** — the read views of a crop on the

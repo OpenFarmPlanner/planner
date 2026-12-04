@@ -614,7 +614,7 @@
       "supplier": "Fornecedor",
       "image": "Imagem",
       "selectedSeedDemandSupplier": "Fornecedor das necessidades de sementes",
-      "timingWindows": "Períodos"
+      "timingWindows": "Períodos sazonais"
     },
     "objectTypes": {
       "crop": "Cultura",
@@ -892,7 +892,7 @@
         "basics": "Regras básicas",
         "varieties": "Cultura e variedade",
         "quantities": "Quantidades e rendimentos",
-        "timing": "Períodos",
+        "timing": "Períodos sazonais",
         "notes": "Listas com notas",
         "suppliers": "Ofertas de fornecedores",
         "plantHealth": "Pragas e doenças"
@@ -919,6 +919,7 @@
         "weeks": "Semanas: «{{weekExample}}»",
         "short": "Forma curta com decêndios: «03a-04c» (a = primeiro, b = segundo, c = último decêndio do mês)",
         "several": "Vários períodos separam-se com «;».",
+        "durations": "«{{harvest}}» conta os dias entre o início e o fim da colheita de uma série. Os meses ou semanas habituais de colheita indicam-se em «{{window}}».",
         "noDates": "Não são possíveis datas exatas.",
         "preview": "A pré-visualização mostra como cada valor foi interpretado."
       },
@@ -2203,8 +2204,7 @@
     "publishSkipped_many": "{{count}} vizinhos permanecem no projeto: são texto livre ou culturas sem espécie cultivada."
   },
   "timingWindows": {
-    "sectionTitle": "Períodos",
-    "editorTitle": "Períodos sazonais",
+    "sectionTitle": "Períodos sazonais",
     "done": "Concluído",
     "categoryHeadings": {
       "pre_cultivation": "Viveiro",

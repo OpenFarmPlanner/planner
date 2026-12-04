@@ -57,8 +57,8 @@
   "tooltips": {
     "areaAutoMax": "Leave blank or enter “max” to use all remaining available area.",
     "estimatedPlantCount": "≈ indicates an estimated plant count.",
-    "calculatedHarvestStartDate": "Calculated automatically from the planting date and the crop's growth duration. Perennials with a harvest window show the dates for the selected season.",
-    "calculatedHarvestEndDate": "Calculated automatically from the harvest start and the crop's harvest duration. Perennials with a harvest window show the dates for the selected season.",
+    "calculatedHarvestStartDate": "Calculated automatically from the planting date and the crop's growth duration. Perennials with an annual harvest window show the dates for the selected season.",
+    "calculatedHarvestEndDate": "Calculated automatically from the harvest start and the crop's harvest duration. Perennials with an annual harvest window show the dates for the selected season.",
     "missingGrowthDuration": "Cannot be calculated because this crop has no growth duration.",
     "missingHarvestDuration": "Cannot be calculated because this crop has no harvest duration.",
     "missingGrowthAndHarvestDuration": "Cannot be calculated because this crop has neither a growth duration nor a harvest duration.",

@@ -267,13 +267,16 @@ export const CROP_COLUMNS: SpreadsheetColumnDef[] = [
   {
     key: 'growth_duration_days',
     headerKey: 'form.growthDurationDays',
-    aliases: ['wachstumszeit', 'wachstumsdauer', 'wachstumstage', 'tage bis ernte', 'growth_duration_days'],
+    // 'wachstumszeit (tage)' is the German header before #2133.
+    aliases: ['wachstumszeit', 'wachstumszeit (tage)', 'wachstumsdauer', 'wachstumstage', 'tage bis ernte', 'growth_duration_days'],
     type: 'number',
   },
   {
     key: 'harvest_duration_days',
     headerKey: 'form.harvestDurationDays',
-    aliases: ['erntezeit', 'erntezeitraum', 'erntedauer', 'erntedauer tage', 'harvest_duration_days'],
+    // 'erntezeit (tage)' is the German header before #2133. 'erntezeitraum' is a historical
+    // column with days or printed periods: text goes to the backend as a possible harvest window.
+    aliases: ['erntezeit', 'erntezeit (tage)', 'erntezeitraum', 'erntedauer', 'erntedauer tage', 'harvest_duration_days'],
     type: 'number',
   },
   { key: 'germination_temperature_optimal_min_c', headerKey: 'germination.fields.germination_temperature_optimal_min_c', aliases: ['germination_temperature_optimal_min_c'], type: 'number' },
@@ -322,7 +325,8 @@ export const CROP_COLUMNS: SpreadsheetColumnDef[] = [
   {
     key: 'pre_cultivation_windows',
     headerKey: 'timingWindows.kinds.pre_cultivation',
-    // Seed catalogues use several names for propagation windows.
+    // Seed catalogues use several names for propagation windows. The German headers
+    // before #2133 ("Anzuchtzeitraum", "Direktsaatzeitraum", "Pflanzzeitraum") stay aliases.
     aliases: [
       'pépinière',
       'anzucht', 'anzuchtzeitraum', 'vorkultur', 'vorzucht', 'voranzucht', 'vorziehen', 'aussaat vorkultur',
@@ -360,7 +364,8 @@ export const CROP_COLUMNS: SpreadsheetColumnDef[] = [
   {
     key: 'harvest_windows',
     headerKey: 'timingWindows.kinds.harvest',
-    aliases: ['harvest_windows'],
+    // The French and Italian headers before #2133.
+    aliases: ['fenêtre de récolte', 'finestra di raccolta', 'harvest_windows'],
     type: 'timingWindows',
   },
   {

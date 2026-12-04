@@ -1,0 +1,25 @@
+id = "2133-seasonal-time-window-terms"
+category = "improved"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Kulturformular, Kulturdetails und Tabellen benennen die saisonalen Zeiträume einheitlich und trennen die Erntedauer in Tagen klar vom Erntefenster."
+
+[text.en]
+summary = "The crop form, crop details and spreadsheets name seasonal time windows consistently and keep the harvest duration in days apart from the harvest window."
+
+[text.fr]
+summary = "Le formulaire, les détails des cultures et les tableurs nomment les périodes saisonnières de façon cohérente et distinguent durée et période de récolte."
+
+[text.es]
+summary = "El formulario, los detalles de cultivos y las hojas nombran los periodos estacionales de forma coherente y distinguen duración y periodo de cosecha."
+
+[text.it]
+summary = "Modulo, dettagli delle colture e fogli usano nomi coerenti per i periodi stagionali e distinguono la durata della raccolta dal periodo di raccolta."
+
+[text.pt]
+summary = "O formulário, os detalhes das culturas e as folhas de cálculo nomeiam os períodos sazonais de forma coerente e distinguem duração e período de colheita."
+
+[text.nl]
+summary = "Gewasformulier, gewasdetails en rekenbladen benoemen seizoensperioden consequent en onderscheiden de oogstduur in dagen duidelijk van de oogstperiode."

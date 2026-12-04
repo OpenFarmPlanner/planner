@@ -77,7 +77,9 @@ describe('CropsImportStartDialog', () => {
       renderDialog();
       expect(screen.getByText('Ersetze oder lösche die Beispielzeilen vor dem Import deiner Daten.')).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: 'Welche Werte sind erlaubt?' }));
-      expect(screen.getByText(/^Gilt für die Spalten .*Direktsaatzeitraum.*„Anbauart“ legt nur fest/)).toBeInTheDocument();
+      expect(screen.getByText(/^Gilt für die Spalten .*Direktsaatfenster.*„Anbauart“ legt nur fest/)).toBeInTheDocument();
+      expect(screen.getByText('„Erntedauer (Tage)“ zählt die Tage vom Erntebeginn bis zum Ernteende eines Anbauplans. '
+        + 'Die üblichen Erntemonate oder Kalenderwochen gehören in „Erntefenster“.')).toBeInTheDocument();
       expect(screen.queryByText(/Aussaat Freiland/)).not.toBeInTheDocument();
     });
 
@@ -372,9 +374,9 @@ describe('CropsImportStartDialog', () => {
     });
 
     it.each([
-      ['de', ['Grundregeln', 'Kultur und Sorte', 'Mengen und Erträge', 'Zeiträume', 'Listen mit Notizen',
+      ['de', ['Grundregeln', 'Kultur und Sorte', 'Mengen und Erträge', 'Saisonale Zeiträume', 'Listen mit Notizen',
         'Erlaubte Werte', 'Saatgut und Keimung', 'Standort und Pflege', 'Anbau und Ertrag', 'Weitere Eigenschaften']],
-      ['en', ['Basics', 'Crop and variety', 'Quantities and yields', 'Time windows', 'Lists with notes',
+      ['en', ['Basics', 'Crop and variety', 'Quantities and yields', 'Seasonal time windows', 'Lists with notes',
         'Allowed values', 'Seeds and germination', 'Site and care', 'Cultivation and yield', 'Other properties']],
     ])('structures the help into section headings in %s, export tip first', async (language, headings) => {
       const localized = i18n.getFixedT(language, 'crops') as unknown as typeof t;

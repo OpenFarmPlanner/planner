@@ -8,12 +8,12 @@ const translations: Record<string, string> = {
   'form.cultivationType': 'Anbauart',
   'form.cultivationTypeDirectSowing': 'Direktsaat',
   'form.cultivationTypePreCultivation': 'Pflanzung',
-  'form.growthDurationDays': 'Wachstumszeit (Tage)',
+  'form.growthDurationDays': 'Wachstumsdauer (Tage)',
   'form.growthDurationDaysHelp': 'Zeit vom Pflanzdatum bis zum Erntebeginn.',
   'form.propagationDurationDays': 'Anzuchtdauer (Tage)',
   'form.propagationDurationDaysHelp': 'Zeit vom Beginn der Anzucht bis zum Pflanzdatum.',
   'form.directSowingPropagationDisabledHelp': 'Bei Direktsaat ist keine Anzuchtdauer erforderlich.',
-  'form.harvestDurationDays': 'Erntezeit (Tage)',
+  'form.harvestDurationDays': 'Erntedauer (Tage)',
   'form.fieldInfoAriaLabel': 'Info zu {{field}}',
 };
 
@@ -28,9 +28,9 @@ describe('timing section', () => {
 
     render(<TimingSection formData={{ ...PRE_CULTIVATION, harvest_duration_days: 7 }} errors={{}} onChange={onChange} t={t} />);
 
-    const growthInput = screen.getByLabelText('Wachstumszeit (Tage)');
+    const growthInput = screen.getByLabelText('Wachstumsdauer (Tage)');
     const propagationInput = screen.getByLabelText('Anzuchtdauer (Tage)');
-    const harvestInput = screen.getByLabelText('Erntezeit (Tage)');
+    const harvestInput = screen.getByLabelText('Erntedauer (Tage)');
 
     for (const input of [growthInput, propagationInput, harvestInput]) {
       expect(input).toHaveAttribute('inputmode', 'numeric');
@@ -53,7 +53,7 @@ describe('timing section', () => {
 
     const assertions = [
       ['Anzuchtdauer (Tage)', 'Zeit vom Beginn der Anzucht bis zum Pflanzdatum.'],
-      ['Wachstumszeit (Tage)', 'Zeit vom Pflanzdatum bis zum Erntebeginn.'],
+      ['Wachstumsdauer (Tage)', 'Zeit vom Pflanzdatum bis zum Erntebeginn.'],
     ] as const;
 
     for (const [label, explanation] of assertions) {
@@ -71,7 +71,7 @@ describe('timing section', () => {
       await user.keyboard('{Escape}');
       await waitFor(() => expect(screen.queryByRole('tooltip')).not.toBeInTheDocument());
     }
-    expect(screen.queryByRole('button', { name: 'Info zu Erntezeit (Tage)' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Info zu Erntedauer (Tage)' })).not.toBeInTheDocument();
     expect(screen.getAllByTestId('field-info-button')).toHaveLength(2);
   });
 
@@ -79,7 +79,7 @@ describe('timing section', () => {
     const user = userEvent.setup();
     render(<TimingSection formData={{ ...PRE_CULTIVATION }} errors={{}} onChange={vi.fn()} t={t} />);
 
-    const infoButton = screen.getByRole('button', { name: 'Info zu Wachstumszeit (Tage)' });
+    const infoButton = screen.getByRole('button', { name: 'Info zu Wachstumsdauer (Tage)' });
     infoButton.focus();
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
     await user.keyboard('{Enter}');
@@ -142,7 +142,7 @@ describe('timing section', () => {
     expect(propagationField).toBeDisabled();
     expect(screen.getByText('Fehler')).toBeInTheDocument();
     // The harvest duration keeps its validation in the timing section.
-    expect(screen.getByLabelText('Erntezeit (Tage)')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText('Erntedauer (Tage)')).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByText('Erntefehler')).toBeInTheDocument();
   });
 
@@ -178,8 +178,8 @@ describe('timing section', () => {
       );
 
       const formControl = (label: string) => screen.getByLabelText(label).closest('.MuiFormControl-root');
-      expect(formControl('Wachstumszeit (Tage)')).toHaveStyle({ backgroundColor: 'rgb(1, 2, 3)' });
-      expect(formControl('Erntezeit (Tage)')).toHaveStyle({ backgroundColor: 'rgb(1, 2, 3)' });
+      expect(formControl('Wachstumsdauer (Tage)')).toHaveStyle({ backgroundColor: 'rgb(1, 2, 3)' });
+      expect(formControl('Erntedauer (Tage)')).toHaveStyle({ backgroundColor: 'rgb(1, 2, 3)' });
       expect(formControl('Anzuchtdauer (Tage)')).not.toHaveStyle({ backgroundColor: 'rgb(1, 2, 3)' });
     });
 
@@ -213,10 +213,10 @@ describe('timing section', () => {
       />
     );
 
-    const fieldRoot = screen.getByLabelText('Erntezeit (Tage)').closest('.MuiInputBase-root');
+    const fieldRoot = screen.getByLabelText('Erntedauer (Tage)').closest('.MuiInputBase-root');
     const pinButton = screen.getByRole('button', { name: 'pin' });
     expect(fieldRoot).toContainElement(pinButton);
-    expect(screen.queryByRole('button', { name: 'Info zu Erntezeit (Tage)' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Info zu Erntedauer (Tage)' })).not.toBeInTheDocument();
   });
 
   it('keeps pins on the annual window and first-harvest delay without info icons', () => {
