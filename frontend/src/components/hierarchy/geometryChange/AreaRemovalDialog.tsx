@@ -89,12 +89,17 @@ export function AreaRemovalDialog({ request, onDone, container, canUndoRemoval =
     setProblem(null);
     setRechecked(updateNotice);
     setBusy(true);
-    const fetchPreview = async (targetSeason?: number | null) => (await growingAreaRemovalAPI.preview({
-      kind: request.kind, ids: request.targets.map(target => target.id),
-      ...(targetSeason !== undefined && { season: targetSeason }),
-      resolution: selectedResolution.current,
-      ...(page !== undefined && { dependency_page: page }),
-    }, controller.signal)).data;
+    const fetchPreview = async (targetSeason?: number | null) => {
+      // Read for each check, so a recheck after a Graphic refresh sends the current positions.
+      const graphicLayout = request.graphicLayout?.();
+      return (await growingAreaRemovalAPI.preview({
+        kind: request.kind, ids: request.targets.map(target => target.id),
+        ...(targetSeason !== undefined && { season: targetSeason }),
+        resolution: selectedResolution.current,
+        ...(page !== undefined && { dependency_page: page }),
+        ...(graphicLayout && { graphic_layout: graphicLayout }),
+      }, controller.signal)).data;
+    };
     try {
       let data = await fetchPreview(season);
       if (controller.signal.aborted) return;
@@ -122,7 +127,8 @@ export function AreaRemovalDialog({ request, onDone, container, canUndoRemoval =
     } catch (error) {
       if (!controller.signal.aborted) {
         const code = errorCode(error);
-        if (code === 'not_found') reconcile();
+        // A stale check means Graphic shows an older layout; refresh it before a recheck.
+        if (code === 'not_found' || code === 'geometry_preview_stale') reconcile();
         setPreview(null);
         setProblem(code ?? 'checkFailed');
         decisionRequired.current = true;

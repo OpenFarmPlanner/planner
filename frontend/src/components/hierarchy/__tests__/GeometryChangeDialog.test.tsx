@@ -400,6 +400,36 @@ describe('AreaRemovalDialog', () => {
     expect(onDone).not.toHaveBeenCalled();
   });
 
+  it('checks the positions Graphic currently shows and refreshes an outdated layout before a recheck', async () => {
+    const stale = new AxiosError('Conflict', '409', undefined, undefined, {
+      status: 409, statusText: 'Conflict', data: { code: 'geometry_preview_stale' }, headers: {},
+      config: { headers: new AxiosHeaders() },
+    });
+    removalPreviewMock.mockRejectedValueOnce(stale).mockResolvedValueOnce({ data: removal() });
+    removalConfirmMock.mockResolvedValue({ data: { batch_id: 18 } });
+    const shown = [
+      { scene_revision: 'a'.repeat(64), inferred_positions: [{ id: 6, x: 20, y: 30 }] },
+      { scene_revision: 'b'.repeat(64), inferred_positions: [{ id: 6, x: 20, y: 30 }],
+        location_boundary: { x: 10, y: 10 } },
+    ];
+    const graphicLayout = vi.fn(() => shown[graphicLayout.mock.calls.length - 1]);
+    const onReconcile = vi.fn();
+    const onDone = vi.fn();
+    render(<AreaRemovalDialog request={{
+      kind: 'field', targets: [{ id: 5, name: 'Frühbeete Nord' }], season: 9, onReconcile, graphicLayout,
+    }} onDone={onDone} />);
+    expect(await screen.findByText('Die Prüfung ist abgelaufen. Prüfe die Änderung erneut.')).toBeVisible();
+    expect(onReconcile).toHaveBeenCalledTimes(1);
+    expect(removalPreviewMock.mock.calls[0][0]).toMatchObject({ graphic_layout: shown[0] });
+    expect(screen.getByRole('button', { name: 'Entfernen' })).toBeDisabled();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Erneut prüfen' }));
+    expect(removalPreviewMock.mock.calls[1][0]).toMatchObject({ graphic_layout: shown[1] });
+    await userEvent.click(await screen.findByRole('button', { name: 'Entfernen' }));
+    await waitFor(() => expect(onDone).toHaveBeenCalledWith({ batch_id: 18 }));
+    expect(removalConfirmMock).toHaveBeenCalledExactlyOnceWith('signed', expect.any(String));
+  });
+
   it('ignores a delayed preview from an earlier request', async () => {
     let finishOld!: (result: { data: AreaRemovalPreview }) => void;
     const old = new Promise<{ data: AreaRemovalPreview }>(resolve => { finishOld = resolve; });

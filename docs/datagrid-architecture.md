@@ -768,7 +768,9 @@ rules live in `pages/planFormRules.ts`. Clipboard actions stay List-only. In Gra
 removal (`AreaRemovalDialog`): the server previews per area whether it is
 deleted or removed from active planning in the selected season. Affected entries
 are kept by default, with a separate checked deletion choice. Confirmation applies the
-whole set or nothing, and the success message offers Undo to project admins,
+whole set or nothing. Like creation and resizing, it saves the shown positions of
+parcels and beds that had none in the same batch, so the remaining areas stay
+where they were and a gap is left (#2128). The success message offers Undo to project admins,
 the only role the history revert allows. The trash button
 of the selected area, its menu and the Delete key on a focused area start it.
 

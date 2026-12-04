@@ -1,8 +1,10 @@
-import type { Bed, BedLayoutEntry, Field, FieldLayoutEntry, GeometryEditMatch, Location } from '../api/types';
+import type {
+  AreaRemovalGraphicLayout, Bed, BedLayoutEntry, Field, FieldLayoutEntry, GeometryEditMatch, Location,
+} from '../api/types';
 import {
   emptyDraftHistory, recordDraftStep, redoDraftStep, undoDraftStep, type DraftHistory,
 } from './draftHistory';
-import type { getGraphicalBedLayout, getSchematicLocationLayout } from './graphicalAreaGeometry';
+import type { getGraphicalBedLayout, getSchematicLocationLayout, GraphicalParcel } from './graphicalAreaGeometry';
 import type { Point } from './graphicalFieldsGeometry';
 import { rotateRect, rotateRectBetweenSizes, type GraphicalRotation } from './graphicalLayoutUtils';
 
@@ -185,4 +187,32 @@ export function unsavedBedPositions(
     const stored = rotateRectBetweenSizes(rect, layout.usableArea, layout.storedUsableArea, inverse(rotation));
     return [rect.id, { bed: rect.id, location: locationId, x: stored.x, y: stored.y }];
   }));
+}
+
+/*
+ * Removing an area would repack the unsaved ones around it, so a removal from Graphic saves
+ * where they are shown (#2128): every unsaved sibling in the targets' parents, the targets
+ * included so Undo puts them back in place, and for parcels an unsaved boundary origin.
+ */
+export function removalShownPositions(
+  kind: 'field' | 'bed',
+  ids: readonly number[],
+  location: ReturnType<typeof getSchematicLocationLayout>,
+  parcels: readonly Pick<GraphicalParcel, 'layout'>[],
+  saved: { fields: Readonly<Record<number, FieldLayoutEntry>>; beds: Readonly<Record<number, BedLayoutEntry>> },
+): Omit<AreaRemovalGraphicLayout, 'scene_revision'> | null {
+  if (kind === 'field') {
+    const positions = Object.values(unsavedFieldPositions(location, saved.fields))
+      .map(({ field, x, y }) => ({ id: field, x, y }));
+    const boundary = location.unsavedBoundaryOrigin;
+    return positions.length || boundary
+      ? { inferred_positions: positions, ...(boundary && { location_boundary: boundary }) } : null;
+  }
+  const targets = new Set(ids);
+  const positions = parcels.filter(({ layout }) => layout.bedRects.some(bed => targets.has(bed.id)))
+    .flatMap(({ layout }) => Object.values(
+      unsavedBedPositions(layout, location.rotation, location.location.id!, saved.beds),
+    ))
+    .map(({ bed, x, y }) => ({ id: bed, x, y }));
+  return positions.length ? { inferred_positions: positions } : null;
 }

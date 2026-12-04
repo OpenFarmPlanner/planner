@@ -104,8 +104,8 @@ where a position is still missing. [#1636](https://github.com/OpenFarmPlanner/pl
 | Physical change from season | any existing dated area | Preview/confirm `physical_change`. |
 | Remove from season | areas with protected records | Shared removal preview/confirm. |
 | Delete immediately | unused areas without protected records | Ordinary delete removes the setup record. |
-| Remove in Graphic | one or several of one kind | `/api/growing-area-removal/` checks the whole set and writes one batch. Unused areas can be deleted together with their subtree. Protected areas are removed from the season. A blocked set can name a common `suggested_season`. |
-| Undo | geometry change, retirement or removal | Checked inverse from version history, once per operation. A removal restores deleted rows with their IDs, layouts and dated geometry. Graphic resizes also restore their layout origin and return a checked redo receipt. |
+| Remove in Graphic | one or several of one kind | `/api/growing-area-removal/` checks the whole set and writes one batch. Unused areas can be deleted together with their subtree. Protected areas are removed from the season. A blocked set can name a common `suggested_season`. Graphic also sends `graphic_layout`: the scene revision and the shown positions of the parcels or beds without a saved one in the targets' parents (targets included), plus an unsaved site boundary origin for parcels. The same batch saves them before it removes anything, so the remaining areas keep their place instead of being packed again ([#2128](https://github.com/OpenFarmPlanner/planner/issues/2128)). A changed scene makes the check stale; nothing is written. |
+| Undo | geometry change, retirement or removal | Checked inverse from version history, once per operation. A removal restores deleted rows with their IDs, layouts and dated geometry. Graphic resizes also restore their layout origin and return a checked redo receipt. The positions a Graphic removal saved stay, so Undo brings the area back to its shown place without a separate step. |
 
 ### Local removal dependency acceptance
 

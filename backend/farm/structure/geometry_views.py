@@ -37,6 +37,10 @@ from farm.services.geometry_changes import (
     preview_geometry_change,
     proposed_base,
 )
+from farm.services.graphic_area_moves import (
+    GraphicInferredPositionSerializer,
+    GraphicPointSerializer,
+)
 from farm.services.growing_area_geometry import (
     AREA_KINDS,
     AREA_MODELS,
@@ -393,6 +397,14 @@ class AreaRemovalDependencyPageSerializer(serializers.Serializer):
     offset = serializers.IntegerField(min_value=0, max_value=2**31 - 1)
 
 
+class AreaRemovalGraphicLayoutSerializer(serializers.Serializer):
+    """Where Graphic showed the parcels or beds without a saved position (#2128)."""
+
+    scene_revision = serializers.RegexField(r'^[0-9a-f]{64}$')
+    inferred_positions = GraphicInferredPositionSerializer(many=True, max_length=10000)
+    location_boundary = GraphicPointSerializer(required=False)
+
+
 class AreaRemovalSerializer(serializers.Serializer):
     kind = serializers.ChoiceField(choices=['location', 'field', 'bed'])
     ids = serializers.ListField(
@@ -401,6 +413,7 @@ class AreaRemovalSerializer(serializers.Serializer):
     season = serializers.IntegerField(min_value=1, required=False, allow_null=True)
     resolution = serializers.ChoiceField(choices=['keep', 'delete'], required=False)
     dependency_page = AreaRemovalDependencyPageSerializer(required=False)
+    graphic_layout = AreaRemovalGraphicLayoutSerializer(required=False)
 
     def validate(self, attrs):
         page = attrs.get('dependency_page')
@@ -408,6 +421,15 @@ class AreaRemovalSerializer(serializers.Serializer):
             raise serializers.ValidationError({
                 'dependency_page': 'Choose an area in this removal.',
             })
+        layout = attrs.get('graphic_layout')
+        if layout is not None:
+            ids = [pin['id'] for pin in layout['inferred_positions']]
+            if attrs['kind'] == 'location' or len(set(ids)) != len(ids) or (
+                'location_boundary' in layout and attrs['kind'] != 'field'
+            ):
+                raise serializers.ValidationError({
+                    'graphic_layout': 'Pin each sibling parcel or bed once.',
+                })
         return attrs
 
 
@@ -429,6 +451,7 @@ class GrowingAreaRemovalPreviewView(APIView):
             preview = preview_area_removal(
                 project, data['kind'], data['ids'], season, user_id=request.user.pk,
                 dependency_page=data.get('dependency_page'), resolution=data.get('resolution'),
+                graphic_layout=data.get('graphic_layout'),
             )
         except GeometryChangeConflict as error:
             return _conflict_response(error)

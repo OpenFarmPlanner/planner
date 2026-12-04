@@ -543,6 +543,7 @@ export const growingAreaRemovalAPI = {
     season?: number | null;
     resolution?: 'keep' | 'delete';
     dependency_page?: import('./types').AreaRemovalDependencyPage;
+    graphic_layout?: import('./types').AreaRemovalGraphicLayout;
   }, signal?: AbortSignal) =>
     http.post<AreaRemovalPreview>('/growing-area-removal/preview/', data, { signal }),
   confirm: (token: string, requestId: string) =>

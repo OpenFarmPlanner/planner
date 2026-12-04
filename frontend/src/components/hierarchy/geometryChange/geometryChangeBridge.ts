@@ -1,5 +1,5 @@
 import axios from 'axios';
-import type { AreaInUse, AreaRemovalReceipt, GeometryPreviewRequired, GrowingAreaKind } from '../../../api/types';
+import type { AreaInUse, AreaRemovalGraphicLayout, AreaRemovalReceipt, GeometryPreviewRequired, GrowingAreaKind } from '../../../api/types';
 
 /**
  * Lets the HTTP client hand a `geometry_preview_required` conflict to the
@@ -61,6 +61,8 @@ export interface AreaRemovalRequest {
   season?: number | null;
   onUndone?: () => void | Promise<void>;
   onReconcile?: () => void;
+  /** Graphic's current scene and shown positions, read for each check (#2128). */
+  graphicLayout?: () => AreaRemovalGraphicLayout | undefined;
 }
 
 export type AreaRemovalHandler = (request: AreaRemovalRequest) => Promise<AreaRemovalReceipt | null>;
