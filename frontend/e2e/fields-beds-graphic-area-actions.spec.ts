@@ -293,6 +293,130 @@ test('undoes a saved removal with Ctrl+Z through the checked revert, and only on
   await expect(target(removed.id)).toHaveCount(1);
 });
 
+test('keeps the remaining areas where Graphic showed them through removal, Undo, List and reload (#2128)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphic-removal-positions', { loginAsAdmin: true });
+  const year = new Date().getFullYear();
+  const post = (path: string, data: Record<string, unknown>, season?: number) =>
+    apiRequest<{ id: number }>(page, 'POST', path, data, season);
+  const season = (value: number) => post('/seasons/', { start_date: `${value}-01-01`, end_date: `${value}-12-31` });
+  const previous = await season(year - 1);
+  const current = await season(year);
+  const later = await season(year + 1);
+  // The beds of the seed_season_geometry_acceptance parcel "Nord", none with a saved position.
+  const location = await post('/locations/', { name: LOCATION, length_m: 30, width_m: 24 });
+  const north = await post('/fields/', { name: 'Nord', location: location.id, length_m: 20, width_m: 10 });
+  const bed = (name: string, at?: number) => post('/beds/', { name, field: north.id, length_m: 10, width_m: 1 }, at);
+  await bed('Spät erfasstes Beet');
+  const harvested = await bed('Beet mit Frühlingsernte');
+  await bed('Beet mit Herbstplanung');
+  const perennial = await bed('Beet mit Dauerkultur');
+  await bed('Ungenutztes neues Beet', current.id);
+  await bed('Beet der nächsten Saison', later.id);
+  const crop = await post('/crops/', {
+    name: 'Salat', growth_duration_days: 45, harvest_duration_days: 14, cultivation_types: ['direct_sowing'],
+  });
+  const plan = (data: Record<string, unknown>) => post('/planting-plans/', {
+    crop: crop.id, cultivation_type: 'direct_sowing', area_usage_sqm: '4', ...data,
+  });
+  await plan({ bed: harvested.id, season: previous.id, planting_date: `${year - 1}-04-01` });
+  await plan({ bed: harvested.id, season: current.id, planting_date: `${year}-04-01`, actual_sowing_date: `${year}-04-01` });
+  await plan({ bed: harvested.id, season: later.id, planting_date: `${year + 1}-09-01` });
+  const south = await post('/fields/', { name: 'Süd', location: location.id, length_m: 10, width_m: 6 });
+  const southBeds = [];
+  for (const name of ['Süd 1', 'Süd 2', 'Süd 3']) {
+    southBeds.push(await post('/beds/', { name, field: south.id, length_m: 5, width_m: 1 }));
+  }
+  await page.goto('/app/fields-beds');
+  await page.evaluate(id => {
+    localStorage.setItem(`activeSeasonId:${localStorage.getItem('activeProjectId')}`, String(id));
+  }, current.id);
+  await openGraphic(page, location.id);
+  await toggleGraphicEdit(page);
+
+  const target = (kind: 'bed' | 'field', id: number) => page.locator(`[data-graphical-object-target="${kind}:${id}"]`);
+  const selectAndDelete = async (testId: string) => {
+    const point = await canvasInteractionPoint(page, testId);
+    await page.mouse.click(point.x, point.y);
+    await page.keyboard.press('Delete');
+  };
+  const shownRects = (world: boolean) => page.evaluate(async world => {
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+    const stage = (window as unknown as { Konva?: { stages: Konva.Stage[] } }).Konva?.stages
+      .find(item => item.container()?.isConnected);
+    return Object.fromEntries((stage?.find('Rect') ?? [])
+      .filter(node => /^(bed|field)-rect-\d+$|^location-boundary-\d+$/.test(String(node.getAttr('data-testid') ?? '')))
+      .map(node => {
+        const rect = node.getClientRect({ ...(world && { relativeTo: stage }), skipStroke: true });
+        return [String(node.getAttr('data-testid')),
+          [rect.x, rect.y, rect.width, rect.height].map(value => Math.round(value * 100) / 100)];
+      }));
+  }, world);
+  const expectShown = async (expected: Record<string, number[]>, world = true) => {
+    await page.waitForLoadState('networkidle');
+    await expect.poll(() => shownRects(world)).toEqual(expected);
+  };
+  const without = (rects: Record<string, number[]>, ...ids: string[]) =>
+    Object.fromEntries(Object.entries(rects).filter(([id]) => !ids.includes(id)));
+  await expect.poll(async () => Object.keys(await shownRects(true)).filter(id => id.startsWith('bed-')).length).toBe(8);
+  const before = await shownRects(true);
+  const beforeOnScreen = await shownRects(false);
+  const writes: string[] = [];
+  page.on('request', item => {
+    const path = new URL(item.url()).pathname;
+    if (path.startsWith('/api/') && item.method() !== 'GET') writes.push(path);
+  });
+
+  // An ordinary deletion of the first unused bed, then its Undo in one step.
+  await target('bed', southBeds[0].id).press('Delete');
+  await page.getByRole('alert').filter({ hasText: '„Süd 1“ entfernt.' }).hover();
+  await expectShown(without(before, `bed-rect-${southBeds[0].id}`));
+  await expectShown(without(beforeOnScreen, `bed-rect-${southBeds[0].id}`), false);
+  await page.getByRole('alert').getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect(target('bed', southBeds[0].id)).toHaveCount(1);
+  await expectShown(before);
+  expect(writes.filter(path => path.includes('/history/batch/'))).toHaveLength(1);
+  expect(writes.filter(path => path.endsWith('/layouts/'))).toEqual([]);
+
+  // A cancelled removal saves nothing and moves nothing.
+  writes.length = 0;
+  await selectAndDelete(`bed-rect-${harvested.id}`);
+  const removal = page.getByRole('dialog', { name: '„Beet mit Frühlingsernte“ entfernen?' });
+  await expect(removal.getByRole('button', { name: 'Entfernen', exact: true })).toBeEnabled();
+  await removal.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await expect(removal).toHaveCount(0);
+  await expectShown(before);
+  expect(writes.filter(path => !path.endsWith('/growing-area-removal/preview/'))).toEqual([]);
+
+  // The seasonal removal of a middle bed keeping its entries. Another writer changes the scene
+  // after the check, so the first confirmation is stale and is rechecked with the new layout.
+  await selectAndDelete(`bed-rect-${harvested.id}`);
+  await expect(removal.getByRole('button', { name: 'Entfernen', exact: true })).toBeEnabled();
+  await apiRequest(page, 'PATCH', `/beds/${perennial.id}/`, { name: 'Beet mit Dauerkultur (alt)' });
+  await removal.getByRole('button', { name: 'Entfernen', exact: true }).click();
+  await expect(removal.getByText('Die Fläche oder ihre Anbaudaten wurden geändert. Die Prüfung wurde aktualisiert.'))
+    .toBeVisible();
+  await expect(removal.getByText('Die Prüfung ist abgelaufen. Prüfe die Änderung erneut.')).toHaveCount(0);
+  await removal.getByRole('button', { name: 'Entfernen', exact: true }).click();
+  await expect(target('bed', harvested.id)).toHaveCount(0);
+  const remaining = without(before, `bed-rect-${harvested.id}`);
+  await expectShown(remaining);
+  await expectShown(without(beforeOnScreen, `bed-rect-${harvested.id}`), false);
+  await page.getByRole('button', { name: 'Liste', exact: true }).click();
+  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await expectShown(remaining);
+  await page.reload();
+  await openGraphic(page, location.id);
+  await expectShown(remaining);
+
+  // Removing a parcel keeps the other parcel, its beds and the site boundary in place.
+  await toggleGraphicEdit(page);
+  await selectAndDelete(`field-rect-${south.id}`);
+  await expect(page.getByText('„Süd“ entfernt.')).toBeVisible();
+  await expect(target('field', south.id)).toHaveCount(0);
+  await expectShown(without(remaining, `field-rect-${south.id}`, ...southBeds.map(item => `bed-rect-${item.id}`)));
+});
+
 test('adds beds with Ctrl+click and selects all beds of the kind with Ctrl+A', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, 'graphic-area-select-all', { loginAsAdmin: true });

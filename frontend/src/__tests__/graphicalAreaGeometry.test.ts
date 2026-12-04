@@ -1,4 +1,4 @@
-import type { Bed, Field, Location, LocationLayoutsResponse } from '../api/types';
+import type { Bed, BedLayoutEntry, Field, Location, LocationLayoutsResponse } from '../api/types';
 import { alpha, createTheme } from '@mui/material/styles';
 import { freeAreaColor } from '../components/hierarchy/utils/freeAreaColors';
 import { defaultLocationPathSpacing } from '../components/hierarchy/utils/locationPathSpacing';
@@ -6,7 +6,7 @@ import { analyzeGraphicalGeometry, getGraphicalBedLayout, getSavedLocationCovera
 import { rotateRect, rotateRectBetweenSizes, type GraphicalRotation } from '../pages/graphicalLayoutUtils';
 import { canvasToStem, stemToCanvas } from '../pages/individualPlantGeometry';
 import {
-  dimensionEditChanged, revertedDimensionEdit, unsavedBedPositions, unsavedFieldPositions, withBedDraft, withEditedDimensions, withFieldDraft,
+  dimensionEditChanged, removalShownPositions, revertedDimensionEdit, unsavedBedPositions, unsavedFieldPositions, withBedDraft, withEditedDimensions, withFieldDraft,
   type AreaDraft, type DimensionEdit,
 } from '../pages/graphicalAreaDraft';
 
@@ -191,6 +191,124 @@ describe('creating an area next to unsaved ones (#1635)', () => {
         expect(rect.y).toBeCloseTo(before.bedRects[index].y);
       });
     }
+  });
+});
+
+describe('removing an area next to unsaved ones (#2128)', () => {
+  const site: Location = { id: 1, name: 'Saisongarten', width_m: 24, length_m: 14 };
+  const nord: Field = { id: 1, name: 'Nord', location: 1, width_m: 10, length_m: 20 };
+  const fixtureBeds: Bed[] = [3, 4, 5, 6, 7].map(id => ({ id, field: 1, name: `Bed ${id}`, width_m: 1, length_m: 10 }));
+  type BedLayouts = Record<number, BedLayoutEntry>;
+  type Box = { id: number; x: number; y: number; width: number; height: number };
+
+  const shown = (beds: readonly Bed[], layouts: BedLayouts, rotation: GraphicalRotation) => {
+    const location = getSchematicLocationLayout(site, [nord], {}, null, rotation, 1440, 900);
+    return { location, parcels: [{ layout: getGraphicalBedLayout(nord, beds, layouts, rotation) }] };
+  };
+  const bedsById = (beds: readonly Bed[], layouts: BedLayouts, rotation: GraphicalRotation) =>
+    byId(shown(beds, layouts, rotation).parcels[0].layout.bedRects);
+  const byId = (rects: readonly Box[]) =>
+    Object.fromEntries(rects.map(({ id, x, y, width, height }) => [id, { x, y, width, height }]));
+  const expectSamePlaces = (actual: Record<number, Omit<Box, 'id'>>, expected: Record<number, Omit<Box, 'id'>>) => {
+    for (const [id, rect] of Object.entries(expected)) {
+      expect(actual[Number(id)].x).toBeCloseTo(rect.x);
+      expect(actual[Number(id)].y).toBeCloseTo(rect.y);
+      expect(actual[Number(id)]).toMatchObject({ width: rect.width, height: rect.height });
+    }
+  };
+  const without = (beds: readonly Bed[], id: number) => beds.filter(bed => bed.id !== id);
+  /** The layouts after a removal from Graphic: the shown positions saved next to the saved ones. */
+  const removeBed = (beds: readonly Bed[], saved: BedLayouts, id: number, rotation: GraphicalRotation): BedLayouts => {
+    const { location, parcels } = shown(beds, saved, rotation);
+    const pins = removalShownPositions('bed', [id], location, parcels, { fields: {}, beds: saved });
+    return {
+      ...Object.fromEntries((pins?.inferred_positions ?? [])
+        .map(pin => [pin.id, { bed: pin.id, location: 1, x: pin.x, y: pin.y }])),
+      ...saved,
+    };
+  };
+
+  it.each<[GraphicalRotation, number]>([[0, 3], [90, 3], [180, 5], [270, 5], [90, 5]])(
+    'keeps the surviving beds in place at %s degrees when bed %s is removed', (rotation, id) => {
+      const before = bedsById(fixtureBeds, {}, rotation);
+      const layouts = removeBed(fixtureBeds, {}, id, rotation);
+      const { [id]: removed, ...survivors } = before;
+      expect(removed).toBeDefined();
+      const after = bedsById(without(fixtureBeds, id), layouts, rotation);
+      expect(Object.keys(after)).toEqual(Object.keys(survivors));
+      expectSamePlaces(after, survivors);
+      // Undo brings the bed back where it was removed from.
+      expectSamePlaces(bedsById(fixtureBeds, layouts, rotation), before);
+      // Without the saved positions the remaining beds are packed again.
+      const repacked = bedsById(without(fixtureBeds, id), {}, rotation);
+      expect(Object.entries(survivors).some(([bed, rect]) => Math.abs(repacked[Number(bed)].x - rect.x) > 0.01
+        || Math.abs(repacked[Number(bed)].y - rect.y) > 0.01)).toBe(true);
+    },
+  );
+
+  it.each<GraphicalRotation>([0, 90, 180, 270])('keeps mixed saved and unsaved beds in place at %s degrees', rotation => {
+    const saved: BedLayouts = { 7: { bed: 7, location: 1, x: 90, y: 12 } };
+    const before = bedsById(fixtureBeds, saved, rotation);
+    const layouts = removeBed(fixtureBeds, saved, 4, rotation);
+    expect(layouts[7]).toBe(saved[7]);
+    const { 4: removed, ...survivors } = before;
+    expect(removed).toBeDefined();
+    expectSamePlaces(bedsById(without(fixtureBeds, 4), layouts, rotation), survivors);
+  });
+
+  it('saves only the unsaved beds of the parcels that lose a bed', () => {
+    const saved: BedLayouts = { 7: { bed: 7, location: 1, x: 90, y: 12 } };
+    const south: Field = { ...nord, id: 2, name: 'Süd' };
+    const southBed: Bed = { id: 8, field: 2, name: 'Süd 1', width_m: 1, length_m: 10 };
+    const { location, parcels } = shown(fixtureBeds, saved, 90);
+    const southParcel = { layout: getGraphicalBedLayout(south, [southBed], {}, 90) };
+    const pins = removalShownPositions('bed', [4], location, [...parcels, southParcel], { fields: {}, beds: saved });
+    expect(pins?.inferred_positions.map(pin => pin.id)).toEqual([3, 4, 5, 6]);
+    expect(pins).not.toHaveProperty('location_boundary');
+    const allSaved = { ...saved, ...Object.fromEntries([3, 4, 5, 6].map(id => [id, { bed: id, location: 1, x: 0, y: 0 }])) };
+    expect(removalShownPositions('bed', [7], location, parcels, { fields: {}, beds: allSaved })).toBeNull();
+  });
+
+  it('still places a new unsaved bed in free space after a removal', () => {
+    // The fixture parcel is too full for a sixth bed, so this one leaves room.
+    const roomy: Field = { ...nord, width_m: 20 };
+    const before = { layout: getGraphicalBedLayout(roomy, fixtureBeds, {}, 90) };
+    const pins = removalShownPositions('bed', [4], shown(fixtureBeds, {}, 90).location, [before], { fields: {}, beds: {} })!;
+    const layouts = Object.fromEntries(pins.inferred_positions.map(pin => [pin.id, { bed: pin.id, location: 1, x: pin.x, y: pin.y }]));
+    const fresh: Bed = { id: 9, field: 1, name: 'Neu', width_m: 1, length_m: 10 };
+    const { bedRects: rects } = getGraphicalBedLayout(roomy, [...without(fixtureBeds, 4), fresh], layouts, 90);
+    const { 4: removed, ...survivors } = byId(before.layout.bedRects);
+    expect(removed).toBeDefined();
+    expectSamePlaces(byId(rects), survivors);
+    const placed = rects.find(rect => rect.id === 9)!;
+    const overlaps = (a: Box, b: Box) => a.x < b.x + b.width - 0.01 && b.x < a.x + a.width - 0.01
+      && a.y < b.y + b.height - 0.01 && b.y < a.y + a.height - 0.01;
+    expect(rects.filter(rect => rect.id !== 9).some(rect => overlaps(rect, placed))).toBe(false);
+  });
+
+  it.each<GraphicalRotation>([0, 90, 180, 270])('keeps unsaved parcels and the site boundary in place at %s degrees', rotation => {
+    const plots: Field[] = [
+      { id: 1, name: 'A', location: 1, width_m: 10, length_m: 20 },
+      { id: 2, name: 'B', location: 1, width_m: 8, length_m: 12 },
+      { id: 3, name: 'C', location: 1, width_m: 6, length_m: 9 },
+    ];
+    const before = getSchematicLocationLayout(site, plots, {}, null, rotation, 1440, 900);
+    const pins = removalShownPositions('field', [1], before, [], { fields: {}, beds: {} })!;
+    expect(pins.inferred_positions.map(pin => pin.id)).toEqual([1, 2, 3]);
+    expect(pins.location_boundary).toEqual(before.unsavedBoundaryOrigin);
+    const layouts = Object.fromEntries(pins.inferred_positions
+      .map(pin => [pin.id, { field: pin.id, location: 1, x: pin.x, y: pin.y }]));
+    const after = getSchematicLocationLayout(site, plots.slice(1), layouts, pins.location_boundary!, rotation, 1440, 900);
+    const { 1: removed, ...survivors } = byId(before.fieldViewModels);
+    expect(removed).toBeDefined();
+    expect(byId(after.fieldViewModels)).toEqual(survivors);
+    expect(after.boundary).toEqual(before.boundary);
+    // Without the saved positions the remaining parcels are arranged again.
+    expect(byId(getSchematicLocationLayout(site, plots.slice(1), {}, null, rotation, 1440, 900).fieldViewModels))
+      .not.toEqual(survivors);
+    const undone = getSchematicLocationLayout(site, plots, layouts, pins.location_boundary!, rotation, 1440, 900);
+    expect(undone.fieldViewModels).toEqual(before.fieldViewModels);
+    expect(removalShownPositions('field', [1], undone, [], { fields: layouts, beds: {} })).toBeNull();
   });
 });
 

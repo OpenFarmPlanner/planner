@@ -6,6 +6,7 @@ from typing import Any
 from unittest.mock import patch
 from uuid import uuid4
 
+from django.core import signing
 from rest_framework.response import Response
 
 from farm.models import (
@@ -15,6 +16,7 @@ from farm.models import (
     Crop,
     EntityRevision,
     Field,
+    FieldLayout,
     GrowingAreaGeometryVersion,
     HarvestAllocation,
     HarvestRecord,
@@ -24,6 +26,7 @@ from farm.models import (
     Season,
     Task,
 )
+from farm.services.area_removal import TOKEN_SALT
 from farm.services.crop_inheritance import lock_crop_project
 from farm.services.growing_area_geometry import geometry_creation_season, resolve_geometry
 from farm.tests.api_base import ProjectApiTestCase
@@ -59,9 +62,9 @@ class AreaRemovalTestCase(ProjectApiTestCase):
         body = {'kind': kind, 'ids': ids, 'season': (season or self.next_season).pk, **extra}
         return self.client.post(PREVIEW_URL, body, format='json')
 
-    def confirm(self, preview, request_id=None):
+    def confirm(self, preview, request_id=None, **extra):
         return self.client.post(CONFIRM_URL, {
-            'token': preview.data['token'], 'request_id': str(request_id or uuid4()),
+            'token': preview.data['token'], 'request_id': str(request_id or uuid4()), **extra,
         }, format='json')
 
     def undo(self):
@@ -671,6 +674,183 @@ class RemovalContractTest(AreaRemovalTestCase):
         self.assertEqual(self.preview('bed', [foreign_bed.pk]).status_code, 404)
         self.assertEqual(self.preview('bed', [self.bed.pk, self.bed.pk]).status_code, 409)
         self.assertEqual(self.preview('plant', [self.bed.pk]).status_code, 400)
+
+
+class GraphicLayoutRemovalTest(AreaRemovalTestCase):
+    """A removal from Graphic keeps the positions it showed (#2128)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.third = Bed.objects.create(
+            name='Drittbeet', field=self.field, project=self.project, length_m=4, width_m=1,
+        )
+        self.saved = BedLayout.objects.create(
+            bed=self.third, location=self.location, project=self.project, x=90, y=12,
+        )
+
+    def scene_revision(self) -> str:
+        return self.client.get(
+            f'/openfarmplanner/api/locations/{self.location.pk}/layouts/',
+        ).data['move_revision']
+
+    def shown(self, *beds: Bed, revision: str | None = None) -> dict[str, Any]:
+        return {
+            'scene_revision': revision or self.scene_revision(),
+            'inferred_positions': [
+                {'id': bed.pk, 'x': 10.5 + 30 * index, 'y': 12} for index, bed in enumerate(beds)
+            ],
+        }
+
+    def positions(self) -> dict[int, tuple[float, float]]:
+        return {
+            layout.bed_id: (layout.x, layout.y)
+            for layout in BedLayout.objects.filter(project=self.project)
+        }
+
+    def test_deletion_saves_the_shown_positions_in_its_batch_and_undo_restores_the_arrangement(
+        self,
+    ) -> None:
+        layout = self.shown(self.bed, self.other)
+        preview = self.preview('bed', [self.other.pk], graphic_layout=layout)
+        self.assertEqual(preview.status_code, 200, preview.data)
+        self.assertEqual(self.positions(), {self.third.pk: (90, 12)})
+        request_id = uuid4()
+
+        response = self.confirm(preview, request_id, graphic_layout=layout)
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data['graphic_layout'], {
+            'location': self.location.pk, 'inferred_positions': layout['inferred_positions'],
+            'location_boundary': None,
+        })
+        self.assertEqual(self.confirm(preview, request_id).data, response.data)
+        self.assertFalse(Bed.objects.filter(pk=self.other.pk).exists())
+        self.assertEqual(self.positions(), {self.bed.pk: (10.5, 12), self.third.pk: (90, 12)})
+        batch = BatchOperation.objects.get(operation_type=BatchOperation.TYPE_AREA_REMOVAL)
+        self.assertEqual(batch.initiated_by_id, self.user.pk)
+        layouts = EntityRevision.objects.filter(batch_operation=batch, entity_type='bed_layout')
+        deleted = set(layouts.filter(action=EntityRevision.ACTION_DELETED).values_list(
+            'object_id', flat=True,
+        ))
+        self.assertEqual(len(deleted), 1)
+        self.assertEqual(set(layouts.filter(action=EntityRevision.ACTION_CREATED).values_list(
+            'object_id', flat=True,
+        )), {BedLayout.objects.get(bed_id=self.bed.pk).pk, *deleted})
+
+        undo = self.undo()
+        self.assertEqual(undo.status_code, 200, undo.data)
+        self.assertNotIn('batch_id', undo.data)
+        self.assertEqual(self.positions(), {
+            self.bed.pk: (10.5, 12), self.other.pk: (40.5, 12), self.third.pk: (90, 12),
+        })
+        self.assertIn(BedLayout.objects.get(bed_id=self.other.pk).pk, deleted)
+
+    def test_retirement_keeps_every_shown_position_through_undo(self) -> None:
+        self.plan(self.bed, date(NEXT_YEAR - 1, 5, 1), date(NEXT_YEAR - 1, 8, 1))
+        layout = self.shown(self.bed, self.other)
+        preview = self.preview('bed', [self.bed.pk], graphic_layout=layout)
+        response = self.confirm(preview, graphic_layout=layout)
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data['targets'][0]['outcome'], 'retire')
+        expected = {self.bed.pk: (10.5, 12), self.other.pk: (40.5, 12), self.third.pk: (90, 12)}
+        self.assertEqual(self.positions(), expected)
+        self.assertEqual(self.undo().status_code, 200)
+        later = resolve_geometry(self.project, date(NEXT_YEAR, 3, 1), beds=[self.bed.pk])
+        self.assertEqual(later.get('bed', self.bed.pk).status, 'active')
+        self.assertEqual(self.positions(), expected)
+
+    def test_parcel_removal_keeps_unsaved_parcels_and_the_boundary_origin(self) -> None:
+        sibling = Field.objects.create(project=self.project, location=self.location, name='Ost')
+        unused = Field.objects.create(project=self.project, location=self.location, name='West')
+        layout = {
+            'scene_revision': self.scene_revision(),
+            'inferred_positions': [{'id': self.field.pk, 'x': 20, 'y': 30},
+                                   {'id': sibling.pk, 'x': 400, 'y': 30}],
+            'location_boundary': {'x': 15, 'y': 25},
+        }
+        preview = self.preview('field', [unused.pk], graphic_layout=layout)
+        self.assertEqual(self.confirm(preview, graphic_layout=layout).status_code, 200)
+        self.assertEqual(dict(FieldLayout.objects.filter(project=self.project).values_list(
+            'field_id', 'x',
+        )), {self.field.pk: 20, sibling.pk: 400})
+        self.location.refresh_from_db()
+        self.assertEqual((self.location.boundary_x, self.location.boundary_y), (15, 25))
+        self.assertEqual(self.undo().status_code, 200)
+        self.assertTrue(Field.objects.filter(pk=unused.pk).exists())
+        self.location.refresh_from_db()
+        self.assertEqual((self.location.boundary_x, self.location.boundary_y), (15, 25))
+
+    def test_a_layout_change_after_the_check_refuses_the_removal_without_writes(self) -> None:
+        stale = self.preview('bed', [self.other.pk], graphic_layout=self.shown(
+            self.bed, revision='0' * 64,
+        ))
+        self.assertEqual((stale.status_code, stale.data['code']), (409, 'geometry_preview_stale'))
+        layout = self.shown(self.bed)
+        preview = self.preview('bed', [self.other.pk], graphic_layout=layout)
+        self.assertTrue(preview.data['can_confirm'], preview.data)
+        self.saved.x = 120
+        self.saved.save(update_fields=['x', 'updated_at'])
+
+        response = self.confirm(preview, graphic_layout=layout)
+        self.assertEqual((response.status_code, response.data['code']), (
+            409, 'geometry_preview_stale',
+        ))
+        self.assertTrue(Bed.objects.filter(pk=self.other.pk).exists())
+        self.assertEqual(self.positions(), {self.third.pk: (120, 12)})
+        self.assertFalse(BatchOperation.objects.filter(
+            operation_type=BatchOperation.TYPE_AREA_REMOVAL,
+        ).exists())
+
+    def test_only_unsaved_siblings_of_one_site_can_keep_a_shown_position(self) -> None:
+        saved = self.preview('bed', [self.other.pk], graphic_layout=self.shown(self.third))
+        self.assertEqual((saved.status_code, saved.data['code']), (409, 'area_removal_invalid'))
+        twice = self.shown(self.bed)
+        twice['inferred_positions'] *= 2
+        with_boundary = {**self.shown(self.bed), 'location_boundary': {'x': 0, 'y': 0}}
+        for kind, ids, layout in (
+            ('bed', [self.other.pk], twice),
+            ('location', [self.location.pk], self.shown()),
+            ('bed', [self.other.pk], with_boundary),
+        ):
+            rejected = self.preview(kind, ids, graphic_layout=layout)
+            self.assertEqual(rejected.status_code, 400, rejected.data)
+        self.assertEqual(self.positions(), {self.third.pk: (90, 12)})
+
+    def test_a_large_layout_keeps_the_token_small_and_must_be_sent_again_unchanged(self) -> None:
+        Bed.objects.bulk_create([
+            Bed(name=f'Beet {index}', field=self.field, project=self.project, length_m=1, width_m=1)
+            for index in range(1000)
+        ])
+        beds = list(Bed.objects.filter(field=self.field).exclude(pk=self.third.pk).order_by('pk'))
+        layout = {
+            'scene_revision': self.scene_revision(),
+            'inferred_positions': [
+                {'id': bed.pk, 'x': 10.5 + 3.7 * index, 'y': 12.25 + (index % 7) * 1.3}
+                for index, bed in enumerate(beds)
+            ],
+        }
+        whole = signing.dumps({'graphic_layout': layout}, salt=TOKEN_SALT, compress=True)
+        self.assertGreater(len(whole), 4096)
+        preview = self.preview('bed', [self.other.pk], graphic_layout=layout)
+        self.assertTrue(preview.data['can_confirm'], preview.data)
+        self.assertLess(len(preview.data['token']), 1024)
+
+        changed = {**layout, 'inferred_positions': [
+            {**layout['inferred_positions'][0], 'x': 11}, *layout['inferred_positions'][1:],
+        ]}
+        for resent in ({}, {'graphic_layout': changed}):
+            refused = self.confirm(preview, **resent)
+            self.assertEqual((refused.status_code, refused.data['code']), (
+                409, 'geometry_preview_stale',
+            ))
+        self.assertEqual(self.positions(), {self.third.pk: (90, 12)})
+        self.assertFalse(BatchOperation.objects.filter(
+            operation_type=BatchOperation.TYPE_AREA_REMOVAL,
+        ).exists())
+
+        response = self.confirm(preview, graphic_layout=layout)
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(len(self.positions()), len(beds))
+        self.assertFalse(Bed.objects.filter(pk=self.other.pk).exists())
 
 
 class RemovalResolutionTest(AreaRemovalTestCase):

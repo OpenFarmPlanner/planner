@@ -229,7 +229,7 @@ describe('AreaRemovalDialog', () => {
     }} onDone={onDone} />);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await waitFor(() => expect(onDone).toHaveBeenCalledWith({ batch_id: 18 }));
-    expect(removalConfirmMock).toHaveBeenCalledExactlyOnceWith('signed', expect.any(String));
+    expect(removalConfirmMock).toHaveBeenCalledExactlyOnceWith('signed', expect.any(String), undefined);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
@@ -319,7 +319,7 @@ describe('AreaRemovalDialog', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Entfernen' })).toBeEnabled());
     await userEvent.click(screen.getByRole('button', { name: 'Entfernen' }));
     await waitFor(() => expect(onDone).toHaveBeenCalledWith({ batch_id: 1 }));
-    expect(removalConfirmMock).toHaveBeenCalledWith('signed', expect.any(String));
+    expect(removalConfirmMock).toHaveBeenCalledWith('signed', expect.any(String), undefined);
   });
 
   it('shows no season choice when no later season is valid', async () => {
@@ -398,6 +398,120 @@ describe('AreaRemovalDialog', () => {
     expect(screen.getByRole('button', { name: 'Entfernen' })).toBeDisabled();
     expect(removalConfirmMock).not.toHaveBeenCalled();
     expect(onDone).not.toHaveBeenCalled();
+  });
+
+  it('checks the positions Graphic currently shows and refreshes an outdated layout before a recheck', async () => {
+    const stale = new AxiosError('Conflict', '409', undefined, undefined, {
+      status: 409, statusText: 'Conflict', data: { code: 'geometry_preview_stale' }, headers: {},
+      config: { headers: new AxiosHeaders() },
+    });
+    removalPreviewMock.mockRejectedValueOnce(stale).mockResolvedValueOnce({ data: removal() });
+    removalConfirmMock.mockResolvedValue({ data: { batch_id: 18 } });
+    const shown = [
+      { scene_revision: 'a'.repeat(64), inferred_positions: [{ id: 6, x: 20, y: 30 }] },
+      { scene_revision: 'b'.repeat(64), inferred_positions: [{ id: 6, x: 20, y: 30 }],
+        location_boundary: { x: 10, y: 10 } },
+    ];
+    const graphicLayout = vi.fn(() => shown[graphicLayout.mock.calls.length - 1]);
+    const onReconcile = vi.fn();
+    const onDone = vi.fn();
+    render(<AreaRemovalDialog request={{
+      kind: 'field', targets: [{ id: 5, name: 'Frühbeete Nord' }], season: 9, onReconcile, graphicLayout,
+    }} onDone={onDone} />);
+    expect(await screen.findByText('Die Prüfung ist abgelaufen. Prüfe die Änderung erneut.')).toBeVisible();
+    expect(onReconcile).toHaveBeenCalledTimes(1);
+    expect(removalPreviewMock.mock.calls[0][0]).toMatchObject({ graphic_layout: shown[0] });
+    expect(screen.getByRole('button', { name: 'Entfernen' })).toBeDisabled();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Erneut prüfen' }));
+    expect(removalPreviewMock.mock.calls[1][0]).toMatchObject({ graphic_layout: shown[1] });
+    await userEvent.click(await screen.findByRole('button', { name: 'Entfernen' }));
+    await waitFor(() => expect(onDone).toHaveBeenCalledWith({ batch_id: 18 }));
+    expect(removalConfirmMock).toHaveBeenCalledExactlyOnceWith('signed', expect.any(String), shown[1]);
+  });
+
+  it('keeps a stale check busy until Graphic shows the refreshed layout', async () => {
+    const stale = new AxiosError('Conflict', '409', undefined, undefined, {
+      status: 409, statusText: 'Conflict', data: { code: 'geometry_preview_stale' }, headers: {},
+      config: { headers: new AxiosHeaders() },
+    });
+    removalPreviewMock.mockRejectedValueOnce(stale).mockResolvedValueOnce({ data: removal() });
+    const before = { scene_revision: 'a'.repeat(64), inferred_positions: [{ id: 6, x: 20, y: 30 }] };
+    const after = { scene_revision: 'b'.repeat(64), inferred_positions: [{ id: 6, x: 25, y: 30 }] };
+    let shown = before;
+    let showRefreshed!: () => void;
+    const onReconcile = vi.fn(() => new Promise<void>(resolve => {
+      showRefreshed = () => { shown = after; resolve(); };
+    }));
+    render(<AreaRemovalDialog request={{
+      kind: 'field', targets: [{ id: 5, name: 'Frühbeete Nord' }], season: 9, onReconcile,
+      graphicLayout: () => shown,
+    }} onDone={vi.fn()} />);
+    await waitFor(() => expect(onReconcile).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole('status')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Erneut prüfen' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Entfernen' })).toBeDisabled();
+
+    await act(async () => { showRefreshed(); });
+    expect(await screen.findByText('Die Prüfung ist abgelaufen. Prüfe die Änderung erneut.')).toBeVisible();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Erneut prüfen' }));
+    expect(removalPreviewMock.mock.calls[1][0]).toMatchObject({ graphic_layout: after });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Entfernen' })).toBeEnabled());
+  });
+
+  it('does not recheck when the refresh finishes after the removal dialog closed', async () => {
+    removalPreviewMock.mockResolvedValue({ data: removal() });
+    removalConfirmMock.mockRejectedValueOnce(new AxiosError('Conflict', '409', undefined, undefined, {
+      status: 409, statusText: 'Conflict', data: { code: 'geometry_preview_stale' }, headers: {},
+      config: { headers: new AxiosHeaders() },
+    }));
+    let showRefreshed!: () => void;
+    const onReconcile = vi.fn(() => new Promise<void>(resolve => { showRefreshed = resolve; }));
+    const { unmount } = render(<AreaRemovalDialog request={{
+      kind: 'field', targets: [{ id: 5, name: 'Frühbeete Nord' }], season: 9, onReconcile,
+    }} onDone={vi.fn()} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Entfernen' }));
+    await waitFor(() => expect(onReconcile).toHaveBeenCalledTimes(1));
+    unmount();
+    await act(async () => { showRefreshed(); });
+    expect(removalPreviewMock).toHaveBeenCalledTimes(1);
+    expect(removalConfirmMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('rechecks a removal that became stale only after Graphic shows the refreshed layout', async () => {
+    const stale = new AxiosError('Conflict', '409', undefined, undefined, {
+      status: 409, statusText: 'Conflict', data: { code: 'geometry_preview_stale' }, headers: {},
+      config: { headers: new AxiosHeaders() },
+    });
+    removalPreviewMock.mockResolvedValue({ data: removal() });
+    removalConfirmMock.mockRejectedValueOnce(stale).mockResolvedValueOnce({ data: { batch_id: 18 } });
+    const before = { scene_revision: 'a'.repeat(64), inferred_positions: [{ id: 6, x: 20, y: 30 }] };
+    const after = { scene_revision: 'b'.repeat(64), inferred_positions: [{ id: 6, x: 25, y: 30 }] };
+    let shown = before;
+    let showRefreshed!: () => void;
+    const onReconcile = vi.fn(() => new Promise<void>(resolve => {
+      showRefreshed = () => { shown = after; resolve(); };
+    }));
+    const onDone = vi.fn();
+    render(<AreaRemovalDialog request={{
+      kind: 'field', targets: [{ id: 5, name: 'Frühbeete Nord' }], season: 9, onReconcile,
+      graphicLayout: () => shown,
+    }} onDone={onDone} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Entfernen' }));
+    await waitFor(() => expect(onReconcile).toHaveBeenCalledTimes(1));
+    expect(removalConfirmMock.mock.calls[0][2]).toEqual(before);
+    expect(removalPreviewMock).toHaveBeenCalledTimes(1);
+
+    await act(async () => { showRefreshed(); });
+    expect(await screen.findByText('Die Fläche oder ihre Anbaudaten wurden geändert. Die Prüfung wurde aktualisiert.'))
+      .toBeVisible();
+    expect(removalPreviewMock).toHaveBeenCalledTimes(2);
+    expect(removalPreviewMock.mock.calls[1][0]).toMatchObject({ graphic_layout: after });
+    expect(screen.queryByText('Die Prüfung ist abgelaufen. Prüfe die Änderung erneut.')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Entfernen' }));
+    await waitFor(() => expect(onDone).toHaveBeenCalledWith({ batch_id: 18 }));
+    expect(removalConfirmMock).toHaveBeenLastCalledWith('signed', expect.any(String), after);
   });
 
   it('ignores a delayed preview from an earlier request', async () => {

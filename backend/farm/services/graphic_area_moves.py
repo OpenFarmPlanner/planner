@@ -50,10 +50,13 @@ class _Coordinate(serializers.FloatField):
         return result
 
 
-class GraphicInferredPositionSerializer(serializers.Serializer):
-    id = serializers.IntegerField(min_value=1)
+class GraphicPointSerializer(serializers.Serializer):
     x = _Coordinate()
     y = _Coordinate()
+
+
+class GraphicInferredPositionSerializer(GraphicPointSerializer):
+    id = serializers.IntegerField(min_value=1)
 
 
 class GraphicAreaMoveSerializer(serializers.Serializer):

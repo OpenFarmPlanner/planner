@@ -6,6 +6,11 @@ retirement (`geometry_changes`). The whole set is validated, then written in
 one transaction and one batch: either every target is removed or none is.
 Undo restores the deleted rows with their IDs, layouts and dated geometry and
 makes the retired areas available again, while nothing later relies on them.
+
+Graphic packs parcels and beds without a saved position around the others, so
+removing one would move them. A removal from Graphic therefore saves the
+positions it showed for them, the targets' included, in the same batch
+(#2128); Undo keeps them, so every area returns to where it was.
 """
 
 from __future__ import annotations
@@ -34,6 +39,7 @@ from farm.models import (
     Bed,
     EntityRevision,
     Field,
+    Location,
     Project,
     ProjectMembership,
     Season,
@@ -49,7 +55,7 @@ from farm.services.area_removal_entries import (
     removal_entries,
     restore_entries,
 )
-from farm.services.bed_layouts import preserve_relocated_bed_layouts
+from farm.services.bed_layouts import preserve_relocated_bed_layouts, save_location_boundary
 from farm.services.crop_inheritance import lock_crop_project
 from farm.services.geometry_changes import (
     ACTION_RETIREMENT,
@@ -71,6 +77,8 @@ from farm.services.geometry_changes import (
     restore_superseded_setup,
     suggest_change_season,
 )
+from farm.services.graphic_area_moves import load_graphic_area_scene
+from farm.services.graphic_measurements import apply_measurement_placement, measurement_location
 from farm.services.growing_area_geometry import (
     AREA_MODELS,
     AreaKind,
@@ -89,6 +97,83 @@ class DependencyPage(TypedDict):
     area: int
     kind: Literal['plans', 'tasks']
     offset: int
+
+
+@dataclass
+class GraphicPins:
+    """The shown positions a removal from Graphic saves (#2128), checked against the scene."""
+
+    location: Location
+    areas: list[tuple[Model, dict[str, Any]]]
+    boundary: dict[str, float] | None
+
+    def apply(self, actor_label: str) -> dict[str, Any]:
+        """Save the positions inside the removal's batch; returns them for its receipt."""
+        for area, pin in self.areas:
+            placement = {'x': pin['x'], 'y': pin['y'], 'runs_across_parcel': False}
+            apply_measurement_placement(area, placement, actor_label=actor_label)
+        if self.boundary is not None:
+            save_location_boundary(self.location, self.boundary, user_name=actor_label)
+        return {
+            'location': self.location.pk,
+            'inferred_positions': [
+                {'id': pin['id'], 'x': pin['x'], 'y': pin['y']} for _, pin in self.areas
+            ],
+            'location_boundary': self.boundary,
+        }
+
+
+def _graphic_layout(layout: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Plain JSON of the scene and the positions shown in it."""
+    if layout is None:
+        return None
+    boundary = layout.get('location_boundary')
+    return {
+        'scene_revision': layout['scene_revision'],
+        'inferred_positions': [
+            {'id': pin['id'], 'x': pin['x'], 'y': pin['y']} for pin in layout['inferred_positions']
+        ],
+        **({'location_boundary': {'x': boundary['x'], 'y': boundary['y']}} if boundary else {}),
+    }
+
+
+def _layout_digest(layout: dict[str, Any] | None) -> dict[str, str]:
+    """Token entry for the checked layout: a digest, since a scene can hold thousands of areas.
+
+    The confirmation sends the layout again and must match it exactly.
+    """
+    if layout is None:
+        return {}
+    canonical = json.dumps(layout, sort_keys=True, separators=(',', ':'))
+    return {'graphic_layout': hashlib.sha256(canonical.encode()).hexdigest()}
+
+
+def _graphic_pins(
+    kind: AreaKind, areas: list[Model], layout: dict[str, Any] | None, *, lock: bool,
+) -> GraphicPins | None:
+    """Only areas still without a saved position can keep the one Graphic showed."""
+    if layout is None:
+        return None
+    if kind == 'location' or len({measurement_location(area).pk for area in areas}) != 1:
+        raise GeometryChangeConflict('area_removal_invalid', 'Shown positions belong to one site.')
+    scene = load_graphic_area_scene(measurement_location(areas[0]), lock=lock)
+    if scene.revision != layout['scene_revision']:
+        raise GeometryChangeConflict(
+            'geometry_preview_stale', 'The Graphic layout changed; check the removal again.',
+        )
+    rows, saved = (scene.fields, scene.field_layouts) if kind == 'field' else (
+        scene.beds, scene.bed_layouts,
+    )
+    pins = layout['inferred_positions']
+    boundary = layout.get('location_boundary')
+    site = scene.location
+    if not {pin['id'] for pin in pins} <= rows.keys() - saved.keys() or (
+        boundary is not None and (site.boundary_x is not None or site.boundary_y is not None)
+    ):
+        raise GeometryChangeConflict(
+            'area_removal_invalid', 'Only positions without a saved layout can be kept.',
+        )
+    return GraphicPins(site, [(rows[pin['id']], pin) for pin in pins], boundary)
 
 
 @dataclass
@@ -281,6 +366,7 @@ def _token_payload(
 def preview_area_removal(
     project: Project, kind: AreaKind, ids: list[int], season: Season | None, *, user_id: int,
     dependency_page: DependencyPage | None = None, resolution: str | None = None,
+    graphic_layout: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Dry run: what removing the areas would do, and a token to confirm exactly that."""
     items, conflicts = _build(
@@ -293,8 +379,13 @@ def preview_area_removal(
         dependency_page=dependency_page,
         resolution=resolution,
     )
+    layout = _graphic_layout(graphic_layout)
+    _graphic_pins(kind, [item.area for item in items], layout, lock=False)
     suggested = _common_suggestion(project, kind, ids, items, conflicts, resolution)
-    payload = {**_token_payload(project, kind, items, season, user_id), 'resolution': resolution}
+    payload = {
+        **_token_payload(project, kind, items, season, user_id), 'resolution': resolution,
+        **_layout_digest(layout),
+    }
     token = signing.dumps(
         payload, salt=TOKEN_SALT, compress=True,
     ) if not conflicts else None
@@ -362,6 +453,15 @@ def _public(context: dict[str, Any]) -> dict[str, Any]:
     return {key: value for key, value in context.items() if not key.startswith('_')}
 
 
+def _receipt(batch: BatchOperation) -> dict[str, Any]:
+    """The receipt names its batch, so the client can offer the checked Undo."""
+    layout = batch.context.get('_graphic_layout')
+    return {
+        **_public(batch.context), 'batch_id': batch.pk,
+        **({'graphic_layout': layout} if layout else {}),
+    }
+
+
 def _replayed(existing: BatchOperation, project: Project, user_id: int, token: str) -> dict:
     if (
         existing.project_id != project.pk or existing.initiated_by_id != user_id
@@ -372,7 +472,7 @@ def _replayed(existing: BatchOperation, project: Project, user_id: int, token: s
         raise GeometryChangeConflict(
             'geometry_request_changed', 'This request ID belongs to another change.',
         )
-    return {**_public(existing.context), 'batch_id': existing.pk}
+    return _receipt(existing)
 
 
 def _delete(project: Project, item: RemovalItem, batch: BatchOperation, actor_label: str) -> str:
@@ -411,8 +511,12 @@ def _require_current_membership(project: Project, user_id: int) -> None:
 
 def confirm_area_removal(
     project: Project, token: str, request_id: UUID, *, user_id: int, actor_label: str,
+    graphic_layout: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Recheck and remove every previewed area atomically, or replay its receipt."""
+    """Recheck and remove every previewed area atomically, or replay its receipt.
+
+    `graphic_layout` repeats the previewed one, which the token names by its digest.
+    """
     payload = _read_token(token, project, user_id)
     previous = BatchOperation.objects.filter(request_id=request_id).first()
     if previous is not None:
@@ -428,22 +532,25 @@ def confirm_area_removal(
         lock_crop_project(project.pk)
         _require_current_membership(project, user_id)
         resolution = payload.get('resolution')
+        layout = _graphic_layout(graphic_layout)
         items, conflicts = _build(
             project, payload['kind'], payload['ids'], season, lock=True, resolution=resolution
         )
         current = {
             **_token_payload(project, payload['kind'], items, season, user_id),
-            'resolution': resolution,
+            'resolution': resolution, **_layout_digest(layout),
         }
         if current != payload:
             raise GeometryChangeConflict(
-                'geometry_preview_stale', 'The areas or their plans changed; check again.',
+                'geometry_preview_stale',
+                'The areas, their plans or the checked layout changed; check again.',
             )
         if conflicts:
             raise GeometryChangeConflict(
                 'geometry_change_blocked', 'The removal conflicts with existing records.',
                 conflicts=conflicts,
             )
+        pins = _graphic_pins(payload['kind'], [item.area for item in items], layout, lock=True)
         try:
             with transaction.atomic():
                 batch = start_batch_operation(
@@ -467,6 +574,8 @@ def confirm_area_removal(
         )
         entry_guards = []
         with revision_batch(batch):
+            # Before any deletion, so a deleted target's position is restored with it.
+            shown = pins.apply(actor_label) if pins else None
             entry_changes = (
                 apply_entries(combined, resolution, batch, actor_label) if resolution else []
             )
@@ -500,11 +609,11 @@ def confirm_area_removal(
             '_superseded_setup_ids': replaced_setup,
             '_deleted_versions': deleted_versions,
             '_request_hash': _request_hash(token),
+            **({'_graphic_layout': shown} if shown else {}),
         }
         batch.completed_at = timezone.now()
         batch.save(update_fields=['context', 'completed_at'])
-    # The receipt names its batch, so the client can offer the checked Undo.
-    return {**_public(batch.context), 'batch_id': batch.pk}
+    return _receipt(batch)
 
 
 def _entry_guard(

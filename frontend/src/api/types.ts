@@ -1423,6 +1423,16 @@ export interface AreaRemovalDependencyPage {
   offset: number;
 }
 
+/**
+ * Where Graphic showed the parcels or beds without a saved position (#2128).
+ * The removal saves them, so removing one area does not repack the others.
+ */
+export interface AreaRemovalGraphicLayout {
+  scene_revision: string;
+  inferred_positions: Array<{ id: number; x: number; y: number }>;
+  location_boundary?: LocationBoundaryOrigin;
+}
+
 export interface AreaRemovalReceipt {
   kind: GrowingAreaKind;
   name: string;
@@ -1431,6 +1441,11 @@ export interface AreaRemovalReceipt {
   season_label: string;
   season?: number | null;
   batch_id: number;
+  /** The positions the removal saved, when it was checked with a Graphic layout. */
+  graphic_layout?: Omit<AreaRemovalGraphicLayout, 'scene_revision' | 'location_boundary'> & {
+    location: number;
+    location_boundary: LocationBoundaryOrigin | null;
+  };
 }
 
 export interface GeometryChangePreview {

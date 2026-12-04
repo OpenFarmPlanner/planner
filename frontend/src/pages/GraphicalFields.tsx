@@ -33,7 +33,7 @@ import { bedAPI, fieldAPI, growingAreaGeometryAPI, locationAPI, plantingPlanAPI 
 import { normalizeAreaValue, parseAreaValue } from "../components/hierarchy/utils/hierarchyAreaParsing";
 import { extractApiErrorCode, extractApiErrorMessage } from "../api/errors";
 import { graphicConflictMessage, readGraphicConflict } from '../utils/graphicConflicts';
-import type { AreaRemovalReceipt, Bed, Field, PlantingPlan } from "../api/types";
+import type { AreaRemovalGraphicLayout, AreaRemovalReceipt, Bed, Field, PlantingPlan } from "../api/types";
 import { dismissActionSnackbar, removeGlobalSnackbarAction, showGlobalSnackbar, type GlobalSnackbarAction } from "../utils/globalSnackbar";
 import { DELETE_UNDO_DURATION_MS } from "../components/data-grid/DeleteUndoSnackbar";
 import { AreaRemovalDialog } from "../components/hierarchy/geometryChange/AreaRemovalDialog";
@@ -45,7 +45,7 @@ import { useCommittedGraphicUndo } from "./useCommittedGraphicUndo";
 import { useGraphicSaveStatus } from "./graphicalSaveStatus";
 import { GraphicalAreaPositionDialog } from './GraphicalAreaPositionDialog';
 import {
-  DRAFT_AREA_ID, unsavedBedPositions, unsavedFieldPositions, withBedDraft, withEditedDimensions, withFieldDraft,
+  DRAFT_AREA_ID, removalShownPositions, unsavedBedPositions, unsavedFieldPositions, withBedDraft, withEditedDimensions, withFieldDraft,
   allowsPartialCorrection, dimensionEditBasis, dimensionEditChanged, dimensionSnapshot, recordDimensionStep, reviewDimensionEdit,
   revertedDimensionEdit, stepDimensionEdit,
   type AreaDraft, type DimensionEdit,
@@ -98,6 +98,7 @@ import {
 } from "./GraphicalObjectOverlays";
 import { GRAPHICAL_DRAG_DISTANCE, graphicalObjectAt, graphicalObjectKey, isAdditiveClick, useGraphicalObjectInteraction } from "./useGraphicalObjectInteraction";
 import { useContextMenuHint, useFirstUseHint } from "../components/data-grid/useContextMenuHint";
+import { useAfterCommit } from '../hooks/useAfterCommit';
 import { useTouchOnly } from '../hooks/useTouchOnly';
 import { GraphicalFreeRectangles } from "./GraphicalFreeAreas";
 import { GraphicalDisplayLegend } from "./GraphicalDisplayLegend";
@@ -388,6 +389,7 @@ export default function GraphicalFields({
   const [layoutAttempt, setLayoutAttempt] = useState(0);
   const [layoutLoad, setLayoutLoad] = useState({ locationId: null as number | null, attempt: -1, error: false });
   const layoutMoveRevisions = useRef(new Map<number, string>());
+  const afterCommit = useAfterCommit();
   const activeLocationRef = useRef(activeLocationId);
   useEffect(() => { activeLocationRef.current = activeLocationId; }, [activeLocationId]);
   const [moveError, setMoveError] = useState<{
@@ -859,6 +861,9 @@ export default function GraphicalFields({
     const refresh = hierarchy.fetchData({ showLoading: false });
     try {
       const { data } = await layoutAPI.listByLocation(locationId);
+      // Apply positions with the areas they belong to: an area restored by Undo must not
+      // appear before its saved position, nor the others repack before it is back (#2128).
+      await refresh;
       if (activeLocationRef.current === locationId) applyLocationLayouts(locationId, data);
       return data;
     } catch { return null; }
@@ -2632,14 +2637,18 @@ export default function GraphicalFields({
       showGlobalSnackbar({ severity: 'error', message: extractApiErrorMessage(failure, t, t('plantingPlans:errors.delete')) });
     }
   };
-  const reconcileAreaRemoval = useEventCallback(() => {
+  /** Resolves once the refreshed areas are shown, so a recheck reads their new layout (#2128). */
+  const reconcileAreaRemoval = useEventCallback(async () => {
+    let refreshed: Promise<unknown> | undefined;
     if (activeLocationId === null) refreshAreas();
     else {
       holdCamera(activeLocationId);
-      void refreshLocationAfterMove(activeLocationId);
+      refreshed = refreshLocationAfterMove(activeLocationId);
     }
     refreshPlantPlans();
     bedTasks.refresh();
+    await refreshed;
+    await afterCommit();
   });
   const refreshAfterListUndo = useEventCallback(() => {
     if (activeLocationId !== null) holdCamera(activeLocationId);
@@ -2656,6 +2665,21 @@ export default function GraphicalFields({
       setAreaSelection({ scope, keys, mode: false });
     }
   });
+  /** The positions the removal saved stay on screen until the refresh confirms them (#2128). */
+  const keepRemovalPositions = ({ kind, graphic_layout: saved }: AreaRemovalReceipt) => {
+    if (!saved || saved.location !== activeLocationId) return;
+    const { location, inferred_positions: positions, location_boundary: boundary } = saved;
+    if (kind === 'field') {
+      setLayoutsByField(previous => ({
+        ...Object.fromEntries(positions.map(({ id, x, y }) => [id, { field: id, location, x, y }])), ...previous,
+      }));
+    } else {
+      setLayoutsByBed(previous => ({
+        ...Object.fromEntries(positions.map(({ id, x, y }) => [id, { bed: id, location, x, y }])), ...previous,
+      }));
+    }
+    if (boundary) setBoundaryOriginByLocation(previous => ({ ...previous, [location]: previous[location] ?? boundary }));
+  };
   const finishAreaRemoval = (receipt: AreaRemovalReceipt) => {
     const restoredKeys = receipt.targets.map(target => graphicalObjectKey(receipt.kind, target.id));
     const scope = selectionScope;
@@ -2663,8 +2687,9 @@ export default function GraphicalFields({
     clearAreaSelection();
     if (physicalSelection) moveSelection.clear();
     setDimensionEdit(null);
+    keepRemovalPositions(receipt);
     hierarchy.applyRemoval(receipt);
-    reconcileAreaRemoval();
+    void reconcileAreaRemoval();
     const undo = canRevertHistory ? () => undoPhysicalRemoval(receipt.batch_id) : undefined;
     recordCommittedWrite(receipt.batch_id, false, true, () => {
       if (undo) dismissActionSnackbar(undo);
@@ -2685,7 +2710,7 @@ export default function GraphicalFields({
     if (outcome === 'busy') return;
     if (outcome === 'conflict') showGlobalSnackbar({ severity: 'error', message: tHierarchy('removal.undoFailed') });
     else showCommittedUndoOutcome(outcome);
-    reconcileAreaRemoval();
+    void reconcileAreaRemoval();
   });
   const stepCommittedHistory = useEventCallback((direction: 'undo' | 'redo') => {
     if (activeLocationId === null || movePending.current || moveKeys.current || moveDrag.current
@@ -2735,15 +2760,26 @@ export default function GraphicalFields({
     ? physicalSelection.items.map(item => graphicalObjectKey(physicalSelection.kind, item.id))
     : selectedAreaKeys.size ? [...selectedAreaKeys]
       : dimensionEdit ? [graphicalObjectKey(dimensionEdit.kind, dimensionEdit.id)] : [];
+  /** The current scene and shown positions, read again for each check of the removal (#2128). */
+  const removalGraphicLayout = useEventCallback((kind: AreaRemovalReceipt['kind'], ids: readonly number[]) => {
+    if (kind === 'location' || activeLocationId === null || !activeLayout || !activeScene) return undefined;
+    const sceneRevision = layoutMoveRevisions.current.get(activeLocationId);
+    const shown = sceneRevision && removalShownPositions(
+      kind, ids, activeLayout, activeScene.parcels, { fields: layoutsByField, beds: layoutsByBed },
+    );
+    return shown ? { scene_revision: sceneRevision, ...shown } satisfies AreaRemovalGraphicLayout : undefined;
+  });
   const requestAreaRemoval = (keys: readonly string[]): boolean => {
     if (!canStartPhysicalAreaAction || movePending.current || resizeStart.current || committedUndo.isPending()) return false;
     const selected = keys.flatMap(key => areaObjects.get(key) ?? []);
     const kind = selected[0]?.type;
     if (!kind || selected.length !== keys.length || selected.some(area => area.type !== kind)) return false;
+    const ids = selected.map(area => area.id);
     setAreaRemoval({
       kind, targets: selected.map(area => ({ id: area.id, name: area.name })),
       season: activeSeasonId ?? null,
       onReconcile: reconcileAreaRemoval,
+      graphicLayout: () => removalGraphicLayout(kind, ids),
     });
     return true;
   };

@@ -1,0 +1,25 @@
+id = "2128-keep-area-positions"
+category = "fixed"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "Entfernst du in der Grafik der Anbauflächen ein Beet oder eine Parzelle, bleiben die übrigen an ihrem Platz. Rückgängig stellt die Fläche dort wieder her."
+
+[text.en]
+summary = "Removing a bed or parcel in the growing areas graphic now leaves the others in place. Undo puts the area back where it was."
+
+[text.fr]
+summary = "Retirer une planche ou une parcelle dans le plan des surfaces de culture laisse les autres en place. Annuler la remet à sa place."
+
+[text.es]
+summary = "Al retirar un bancal o una parcela en el plano de las superficies de cultivo, los demás se quedan en su sitio. Deshacer la devuelve a su lugar."
+
+[text.it]
+summary = "Rimuovendo un'aiuola o un appezzamento nella mappa delle superfici coltivate, gli altri restano al loro posto. Annulla la rimette dov'era."
+
+[text.pt]
+summary = "Ao retirar um canteiro ou uma parcela no esquema das áreas de cultivo, os restantes ficam no lugar. Anular repõe-na onde estava."
+
+[text.nl]
+summary = "Verwijder je in de tekening van de teeltoppervlakken een bed of perceel, dan blijven de andere op hun plek. Ongedaan maken zet het terug."
