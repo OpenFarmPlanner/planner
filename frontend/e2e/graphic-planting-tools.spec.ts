@@ -65,6 +65,36 @@ const plansOf = async (page: Page, crop: number) => (await apiRequest<{ results:
   page, 'GET', '/planting-plans/?page_size=200')).results.filter(plan => plan.crop === crop);
 const plantCount = (page: Page) => individualPlantsPanel(page).getByText(/^\d+ Einzelpflanzen?$/);
 
+const camera = (page: Page) => page.evaluate(() => {
+  const stage = (window as unknown as { Konva: { stages: Konva.Stage[] } }).Konva.stages.find(item => item.container()?.isConnected)!;
+  return { scale: stage.scaleX(), x: stage.x(), y: stage.y() };
+});
+
+/** Waits until the target and the canvas stop moving, with the whole target on the canvas (#2145). */
+async function fittedTarget(page: Page, testId: string) {
+  let previous = '';
+  let result: { rect: ScreenRect; canvas: ScreenRect } | null = null;
+  await expect.poll(async () => {
+    const rect = await screenRect(page, testId);
+    const canvas = (await page.locator('.konvajs-content').boundingBox())!;
+    const settled = JSON.stringify([rect, canvas]) === previous;
+    previous = JSON.stringify([rect, canvas]);
+    result = { rect, canvas };
+    return settled && rect.x >= canvas.x - 1 && rect.y >= canvas.y - 1
+      && rect.x + rect.width <= canvas.x + canvas.width + 1 && rect.y + rect.height <= canvas.y + canvas.height + 1;
+  }).toBe(true);
+  // The sheet lies below the canvas, so all of the canvas stays visible.
+  const sheet = (await individualPlantsPanel(page).boundingBox())!;
+  expect(result!.canvas.y + result!.canvas.height).toBeLessThanOrEqual(sheet.y + 1);
+  return result!;
+}
+
+async function scaleBarMeters(page: Page) {
+  const text = await page.getByTestId('graphical-scale-indicator').innerText();
+  const [, value, unit] = /([\d,]+)\s*(cm|m)/.exec(text)!;
+  return Number(value.replace(',', '.')) / (unit === 'cm' ? 100 : 1);
+}
+
 test('places rows and areas in the selected parcel without a modal and saves them once', async ({ page, request }, info) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const { meadow, lettuce } = await setUp(page, request, 'planting-tools-parcel');
@@ -215,4 +245,105 @@ test.describe('on a phone', () => {
     await expect(plantCount(page)).not.toHaveText('0 Einzelpflanzen');
     await page.screenshot({ path: info.outputPath('phone-row.png'), animations: 'disabled' });
   });
+
+  // The sheet shortens the canvas; the camera fits the target into what remains above it (#2145).
+  for (const viewport of [{ width: 375, height: 800 }, { width: 320, height: 700 }]) {
+    test(`fits the selected parcel above the sheet at ${viewport.width} × ${viewport.height} for a two-tap row`, async ({
+      page, request,
+    }, info) => {
+      test.skip(test.info().project.name !== 'chromium', 'Touch input uses Chromium.');
+      await page.setViewportSize(viewport);
+      const { meadow, lettuce } = await setUp(page, request, `planting-fit-portrait-${viewport.width}`);
+      await page.locator(`[data-graphical-object-target="field:${meadow.id}"]`).press('Enter');
+      await openAddIndividualPlants(page, 'Kopfsalat', 'touch');
+      const panel = individualPlantsPanel(page);
+      await placementTool(panel, 'Reihe').tap();
+      const { rect: parcel } = await fittedTarget(page, `field-rect-${meadow.id}`);
+      await page.touchscreen.tap(at(parcel, 0.15, 0.5).x, at(parcel, 0.15, 0.5).y);
+      await page.touchscreen.tap(at(parcel, 0.85, 0.5).x, at(parcel, 0.85, 0.5).y);
+      await expect(plantCount(page)).not.toHaveText('0 Einzelpflanzen');
+      // The fit changes the camera only: the target stays and nothing is saved.
+      await expect(panel.getByTestId('planting-target')).toHaveText('Ziel: Obstwiese');
+      expect(await plansOf(page, lettuce.id)).toEqual([]);
+      await page.screenshot({ path: info.outputPath(`phone-fit-${viewport.width}.png`), animations: 'disabled' });
+    });
+  }
+
+  for (const viewport of [{ width: 667, height: 375 }, { width: 800, height: 375 }, { width: 844, height: 390 }]) {
+    test(`fits the whole location above the sheet in ${viewport.width} × ${viewport.height} landscape`, async ({
+      page, request,
+    }, info) => {
+      test.skip(test.info().project.name !== 'chromium', 'Touch input uses Chromium.');
+      await page.setViewportSize(viewport);
+      const { location } = await setUp(page, request, `planting-fit-landscape-${viewport.width}`);
+      await openAddIndividualPlants(page, 'Kopfsalat', 'touch');
+      const { rect, canvas } = await fittedTarget(page, `location-boundary-${location.id}`);
+      // A 24 × 30 m location under a scale bar of its own size, not a dot under hundreds of metres.
+      expect(rect.height).toBeGreaterThan(canvas.height / 2);
+      expect(await scaleBarMeters(page)).toBeLessThanOrEqual(20);
+      await page.screenshot({ path: info.outputPath(`phone-fit-${viewport.width}.png`), animations: 'disabled' });
+    });
+  }
+
+  test('fits the target again as the sheet resizes or the phone rotates, until the grower pinches or pans', async ({ page, request }) => {
+    test.skip(test.info().project.name !== 'chromium', 'Touch input uses Chromium.');
+    const { meadow } = await setUp(page, request, 'planting-fit-rotation');
+    await page.locator(`[data-graphical-object-target="field:${meadow.id}"]`).press('Enter');
+    await openAddIndividualPlants(page, 'Kopfsalat', 'touch');
+    const panel = individualPlantsPanel(page);
+    const target = `field-rect-${meadow.id}`;
+    const expanded = await fittedTarget(page, target);
+    // Collapsing the sheet gives the canvas its height back, and the parcel grows with it.
+    const disclosure = panel.getByRole('button', { name: 'Kopfsalat', exact: true });
+    await disclosure.tap();
+    await expect(disclosure).toHaveAttribute('aria-expanded', 'false');
+    const collapsed = await fittedTarget(page, target);
+    expect(collapsed.canvas.height).toBeGreaterThan(expanded.canvas.height);
+    expect(collapsed.rect.height).toBeGreaterThan(expanded.rect.height);
+    await page.setViewportSize({ width: 800, height: 375 });
+    await fittedTarget(page, target);
+    expect(await scaleBarMeters(page)).toBeLessThanOrEqual(10);
+    await page.setViewportSize({ width: 375, height: 800 });
+    const { canvas } = await fittedTarget(page, target);
+
+    // A pinch or pan is the grower's camera: a taller sheet no longer refits it.
+    const before = await camera(page);
+    const center = { x: canvas.x + canvas.width / 2, y: canvas.y + canvas.height / 2 };
+    const fingers = (separation: number) => [{ id: 0, x: center.x - separation, y: center.y },
+      { id: 1, x: center.x + separation, y: center.y }];
+    const touch = await page.context().newCDPSession(page);
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: fingers(20) });
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: fingers(35) });
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: fingers(50) });
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect.poll(async () => (await camera(page)).scale).toBeGreaterThan(before.scale * 1.3);
+    // One finger still pans; neither gesture places a plant.
+    const pinched = await camera(page);
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [center] });
+    for (const dx of [10, 20, 30]) {
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: center.x + dx, y: center.y }] });
+    }
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect.poll(async () => Math.round((await camera(page)).x - pinched.x)).toBe(30);
+    await expect(plantCount(page)).toHaveText('0 Einzelpflanzen');
+    const zoomed = await camera(page);
+    await disclosure.tap();
+    await expect(disclosure).toHaveAttribute('aria-expanded', 'true');
+    await expect.poll(async () => (await page.locator('.konvajs-content').boundingBox())!.height).toBeLessThan(canvas.height);
+    expect(await camera(page)).toEqual(zoomed);
+  });
+});
+
+test('keeps the desktop camera of the planting editor when the window resizes', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { meadow } = await setUp(page, request, 'planting-fit-desktop');
+  await page.locator(`[data-graphical-object-target="field:${meadow.id}"]`).press('Enter');
+  await openAddIndividualPlants(page, 'Kopfsalat');
+  await expect(individualPlantsPanel(page).getByTestId('planting-target')).toHaveText('Ziel: Obstwiese');
+  const canvas = (await page.locator('.konvajs-content').boundingBox())!;
+  const before = await camera(page);
+  // The docked sidebar takes no height from the drawing: only the phone sheet refits the target (#2145).
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await expect.poll(async () => (await page.locator('.konvajs-content').boundingBox())!.width).toBeLessThan(canvas.width);
+  expect(await camera(page)).toEqual(before);
 });

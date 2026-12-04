@@ -1,0 +1,25 @@
+id = "2145-phone-planting-target-fit"
+category = "fixed"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "Beim Hinzufügen von Pflanzen auf dem Handy zeigt die Grafik das gewählte Beet, die Parzelle oder den Standort jetzt ganz über den Eingabefeldern, auch quer."
+
+[text.en]
+summary = "When you add plants on a phone, the graphic now shows the chosen bed, plot or location in full above the input fields, in landscape too."
+
+[text.fr]
+summary = "En ajoutant des plants sur téléphone, le plan montre désormais en entier la planche, la parcelle ou le site choisi au-dessus des champs, aussi en paysage."
+
+[text.es]
+summary = "Al añadir plantas en el móvil, el plano muestra ahora completo el bancal, la parcela o la ubicación elegidos encima de los campos, también en horizontal."
+
+[text.it]
+summary = "Quando aggiungi piante sullo smartphone, la mappa mostra ora per intero l'aiuola, l'appezzamento o il sito scelto sopra i campi, anche in orizzontale."
+
+[text.pt]
+summary = "Ao adicionar plantas no telemóvel, o esquema mostra agora por inteiro o canteiro, a parcela ou a exploração escolhida acima dos campos, também na horizontal."
+
+[text.nl]
+summary = "Als je op de telefoon planten toevoegt, toont de tekening het gekozen bed, perceel of de locatie nu volledig boven de invoervelden, ook liggend."

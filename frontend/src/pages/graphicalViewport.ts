@@ -195,6 +195,69 @@ export function fitContentToStage(
   return fitBoundsToStage(toContentBounds(contentSize), stageSize, padding);
 }
 
+/** A target fit keeps this share of a short canvas's height for the target, */
+export const SHORT_STAGE_TARGET_SHARE = 0.75;
+/** but never asks for more than this many CSS pixels; taller canvases keep the usual padding. */
+export const SHORT_STAGE_TARGET_HEIGHT = 112;
+
+/**
+ * The fit padding of a canvas shortened by a bottom sheet (#2145): the usual padding while it
+ * leaves the target enough height, otherwise top and bottom shrink in proportion, so a short
+ * landscape canvas still shows the target at a usable size instead of a dot.
+ */
+export function shortStageFitPadding(padding: ViewportPadding, stageHeight: number): ViewportPadding {
+  const vertical = padding.top + padding.bottom;
+  const available = Math.max(0, stageHeight
+    - Math.min(stageHeight * SHORT_STAGE_TARGET_SHARE, SHORT_STAGE_TARGET_HEIGHT));
+  if (vertical <= available) return padding;
+  const ratio = available / vertical;
+  return { ...padding, top: padding.top * ratio, bottom: padding.bottom * ratio };
+}
+
+/**
+ * The camera that shows the whole target inside the canvas, padded as `shortStageFitPadding`
+ * allows. Where the target stays inside that frame, the camera also lies within the pan limits
+ * of the location's content (`clampViewportToStage` with `panPadding`), so the first pan after
+ * the fit continues smoothly instead of jumping.
+ */
+export function fitTargetToStage(
+  target: ContentBounds,
+  content: ContentBounds,
+  stageSize: RectSize,
+  padding: ViewportPadding,
+  maxScale = GRAPHICAL_MAX_SCALE,
+  panPadding: ViewportPadding = padding,
+): ViewportState {
+  const framePadding = shortStageFitPadding(padding, stageSize.height);
+  const fitted = fitBoundsToStage(target, stageSize, framePadding, maxScale);
+  const clamped = clampViewportToStage(fitted, content, stageSize, panPadding);
+  const frame = getViewportFrame(stageSize, framePadding);
+  const shown = projectViewportRect({ x: target.minX, y: target.minY, ...getBoundsSize(target) }, clamped);
+  const tolerance = 1e-6;
+  const inside = shown.x >= frame.x - tolerance && shown.y >= frame.y - tolerance
+    && shown.x + shown.width <= frame.x + frame.width + tolerance
+    && shown.y + shown.height <= frame.y + frame.height + tolerance;
+  return inside ? clamped : fitted;
+}
+
+/** The last automatic target fit: the request it served, the canvas width and the camera it set. */
+export interface TargetFit {
+  request: string;
+  stageWidth: number;
+  viewport: ViewportState;
+}
+
+/**
+ * Whether the target of `request` is fitted (again) at this canvas size: for a new request or a
+ * new canvas width (rotation) always, otherwise only while the camera is still the fitted one,
+ * so a sheet that changes height never replaces the grower's own pan or zoom.
+ */
+export function shouldFitTarget(
+  previous: TargetFit | null, request: string, stageWidth: number, viewport: ViewportState | undefined,
+): boolean {
+  return previous?.request !== request || previous.stageWidth !== stageWidth || previous.viewport === viewport;
+}
+
 export function zoomAroundPoint(
   viewport: ViewportState, nextScale: number, anchor: Position,
   limits: ZoomLimits = { min: GRAPHICAL_MANUAL_MIN_SCALE, max: GRAPHICAL_MAX_SCALE },

@@ -375,7 +375,8 @@ layouts (#1993). It opens the planting editor directly, without a setup dialog
 plant per click or tap. *Row* and *Area* take two points, a mouse drag or two
 clicks, taps or Enter presses on the keyboard preview point; Escape first drops
 an unfinished second point, then leaves the tool. The working target is the
-selected bed, else the selected parcel, else the location (camera unchanged);
+selected bed, else the selected parcel, else the location (camera unchanged
+on wide layouts; compact layouts fit every target above the sheet, see below);
 the editor names it, and drawn points are clamped to it and snapped to
 centimetres. A row places plants from start to end at the effective in-row
 spacing. An area fills the rectangle at the effective spacing (`areaPlants`),
@@ -432,6 +433,14 @@ On compact screens, all three graphical planting editors share a non-modal
 bottom sheet. Existing layouts open collapsed with their crop, count and
 applicable actions. New placements expose their setup fields. The drawing,
 scale and canvas tools occupy the remaining height, including in fullscreen.
+While the plant editor's sheet is open, the camera fits the editor's target
+(bed, parcel, else the location) into that remaining canvas once the sheet is
+measured, and again when the sheet changes height or the viewport rotates
+(#2145, `fitTargetToStage`). It keeps the usual fit padding unless the canvas
+is too short: then top and bottom shrink so the target keeps three quarters of
+the height, up to 112 px, instead of shrinking to a dot in short landscape.
+After the grower pans or zooms, only a new canvas width (rotation) fits the
+target again (`shouldFitTarget`). The fit writes nothing.
 The optional graphical planning notice returns after editing unless the account
 has already dismissed it.
 

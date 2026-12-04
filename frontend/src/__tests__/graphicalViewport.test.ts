@@ -13,15 +13,24 @@ import {
   getZoomLimits,
   getVisibleElements,
   getBedLabelLayout,
+  fitTargetToStage,
   panViewport,
+  projectViewportRect,
   rotateViewport,
+  shortStageFitPadding,
+  shouldFitTarget,
   shouldShowBedLabel,
   startPanSession,
   ZOOM_LEVEL_DETAIL,
   ZOOM_LEVEL_MEDIUM,
   ZOOM_LEVEL_OVERVIEW,
   zoomAroundPoint,
+  type ContentBounds,
+  type ViewportPadding,
+  type ViewportState,
 } from '../pages/graphicalViewport';
+import { getFitViewportPadding } from '../pages/graphicalFieldsGeometry';
+import { SCALE_INDICATOR_CLEARANCE } from '../pages/GraphicalScaleIndicator';
 
 describe('graphicalViewport helpers', () => {
   it('derives visible elements from zoom level', () => {
@@ -251,6 +260,114 @@ describe('graphicalViewport helpers', () => {
     expect(getMetricScaleBar(scale, 96)?.meters).toBeCloseTo(meters, 8);
     expect(getMetricScaleBar(scale, 96)?.width).toBeCloseTo(width, 8);
     expect(getMetricScaleBar(NaN, 96)).toBeNull();
+  });
+});
+
+describe('planting target fit above a bottom sheet (#2145)', () => {
+  // Graphic's fit padding: the stage padding with room for the metric scale at the bottom.
+  const fitPadding = (width: number, height: number): ViewportPadding => {
+    const padding = getFitViewportPadding(width, height);
+    return { ...padding, bottom: Math.max(padding.bottom, SCALE_INDICATOR_CLEARANCE) };
+  };
+  const metres = (value: number) => value * 18;
+  // "Selection garden" 30 × 24 m with parcel North (9 × 11 m) 1 m from its corner.
+  const location: ContentBounds = { minX: 1000, minY: 1000, maxX: 1000 + metres(30), maxY: 1000 + metres(24) };
+  const north: ContentBounds = { minX: 1000 + metres(1), minY: 1000 + metres(1),
+    maxX: 1000 + metres(10), maxY: 1000 + metres(12) };
+  const shown = (target: ContentBounds, viewport: ViewportState) => projectViewportRect(
+    { x: target.minX, y: target.minY, width: target.maxX - target.minX, height: target.maxY - target.minY }, viewport);
+  const expectInside = (target: ContentBounds, viewport: ViewportState, stage: { width: number; height: number }) => {
+    const rect = shown(target, viewport);
+    expect(rect.x).toBeGreaterThanOrEqual(0);
+    expect(rect.y).toBeGreaterThanOrEqual(0);
+    expect(rect.x + rect.width).toBeLessThanOrEqual(stage.width + 1e-6);
+    expect(rect.y + rect.height).toBeLessThanOrEqual(stage.height + 1e-6);
+    return rect;
+  };
+  const fitIn = (target: ContentBounds, stage: { width: number; height: number }) => fitTargetToStage(
+    target, location, stage, fitPadding(stage.width, stage.height), GRAPHICAL_MAX_SCALE, fitPadding(stage.width, stage.height));
+
+  it('fits a selected parcel into the canvas left above the sheet, not the canvas before it opened', () => {
+    // 375 × 800 portrait: the sheet shortens the canvas from 500 to 256 px.
+    const before = { width: 357, height: 500 };
+    const after = { width: 357, height: 256 };
+    const stale = shown(north, fitBoundsToStage(north, before, fitPadding(before.width, before.height)));
+    expect(stale.y + stale.height).toBeGreaterThan(after.height);
+    const rect = expectInside(north, fitIn(north, after), after);
+    // The usual padding still applies in portrait, and the parcel fills the padded height.
+    const padding = fitPadding(after.width, after.height);
+    expect(shortStageFitPadding(padding, after.height)).toBe(padding);
+    expect(rect.y).toBeGreaterThanOrEqual(padding.top - 1e-6);
+    expect(rect.height).toBeCloseTo(after.height - padding.top - padding.bottom, 6);
+  });
+
+  // The location also as it is drawn after a quarter turn, 24 m wide and 30 m tall.
+  const tallLocation: ContentBounds = { ...location, maxX: location.minX + metres(24), maxY: location.minY + metres(30) };
+  it.each([
+    { name: '375 × 800', width: 357, height: 256 },
+    { name: '320 × 700', width: 302, height: 218 },
+    { name: '667 × 375', width: 649, height: 94 },
+    { name: '800 × 375', width: 782, height: 94 },
+    { name: '844 × 390', width: 826, height: 100 },
+  ])('shows the whole parcel or location at a usable size at $name', ({ width, height }) => {
+    const stage = { width, height };
+    for (const [target, content] of [[north, location], [location, location], [tallLocation, tallLocation]]) {
+      const fitted = fitTargetToStage(target, content, stage, fitPadding(width, height), GRAPHICAL_MAX_SCALE,
+        fitPadding(width, height));
+      const rect = expectInside(target, fitted, stage);
+      // Fitted, not a dot: the target spans at least half of the canvas height.
+      expect(rect.height).toBeGreaterThanOrEqual(height * 0.5);
+      // The scale bar names a distance of the target's own magnitude, at most 20 m for 30 m.
+      const bar = getMetricScaleBar(fitted.scale, width < 600 ? 72 : 96)!;
+      expect(bar.meters).toBeGreaterThanOrEqual(2);
+      expect(bar.meters).toBeLessThanOrEqual(20);
+    }
+  });
+
+  it('shrinks only the vertical padding of a short canvas instead of zooming out to a dot', () => {
+    const stage = { width: 782, height: 94 };
+    const padding = fitPadding(stage.width, stage.height);
+    const short = shortStageFitPadding(padding, stage.height);
+    expect(short.top + short.bottom).toBeCloseTo(stage.height * 0.25, 8);
+    expect(short.top / short.bottom).toBeCloseTo(padding.top / padding.bottom, 8);
+    expect([short.left, short.right]).toEqual([padding.left, padding.right]);
+    // A taller canvas keeps the usual padding.
+    expect(shortStageFitPadding(padding, 400)).toBe(padding);
+    // The usual padding leaves 4 px here: the 30 × 24 m location became a dot under a 200+ m bar.
+    expect(getMetricScaleBar(fitBoundsToStage(location, stage, padding).scale, 96)!.meters).toBeGreaterThanOrEqual(200);
+    expect(getMetricScaleBar(fitIn(location, stage).scale, 96)!.meters).toBe(20);
+  });
+
+  it('keeps the fitted camera within the pan limits, so the first pan does not jump', () => {
+    const stage = { width: 357, height: 256 };
+    const padding = fitPadding(stage.width, stage.height);
+    // A parcel on the location's west edge would leave empty canvas there if it were centred.
+    const edge = { ...north, minX: location.minX, maxX: location.minX + metres(9) };
+    const fitted = fitIn(edge, stage);
+    expect(clampViewportToStage(fitted, location, stage, padding)).toEqual(fitted);
+    expect(fitted.x).not.toBeCloseTo(fitBoundsToStage(edge, stage, shortStageFitPadding(padding, stage.height)).x, 3);
+    expectInside(edge, fitted, stage);
+    const panned = clampViewportToStage(panViewport(startPanSession(fitted, { x: 100, y: 100 }), { x: 90, y: 100 },
+      fitted.scale), location, stage, padding);
+    expect(panned.x).toBeCloseTo(fitted.x - 10, 8);
+  });
+
+  it('keeps the plain fit when pan limits would push the target out of a tiny canvas', () => {
+    const stage = { width: 357, height: 40 };
+    expectInside(location, fitTargetToStage(location, location, stage, fitPadding(stage.width, stage.height)), stage);
+  });
+
+  it('fits again for a new editor or canvas width, and on sheet changes only until the grower moves the camera', () => {
+    const viewport = { x: 1, y: 2, scale: 0.5 };
+    const previous = { request: '1:draft', stageWidth: 357, viewport };
+    expect(shouldFitTarget(null, '1:draft', 357, undefined)).toBe(true);
+    expect(shouldFitTarget(previous, '1:other', 357, viewport)).toBe(true);
+    // The sheet opened, grew or collapsed: the camera is still the fitted one.
+    expect(shouldFitTarget(previous, '1:draft', 357, viewport)).toBe(true);
+    // A pan or pinch replaced the camera: sheet changes keep it.
+    expect(shouldFitTarget(previous, '1:draft', 357, { ...viewport, x: 40 })).toBe(false);
+    // Rotation changes the canvas width and fits the target again.
+    expect(shouldFitTarget(previous, '1:draft', 782, { ...viewport, x: 40 })).toBe(true);
   });
 });
 
