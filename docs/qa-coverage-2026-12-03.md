@@ -8,6 +8,28 @@ full sweep at `bae8f26c5` and the targeted Graphic follow-ups of 1 and
 their Graphic, history and restore evidence still applies where this sweep
 did not repeat it.
 
+## Targeted follow-up on 2026-12-04 — What's New release metadata (#2138)
+
+The sweep checked What's New at 1440 and 375 in German only. For #2138 (based
+on main `39004d8f1`), the production bundle was captured in Chromium in these
+states:
+
+- the overview with one publication and with highlights from two
+  publications;
+- the history with an unchanged-version hotfix on the same day as its
+  release, an unavailable entry and an earlier version, scrolled to its end.
+
+Viewports and locales: 1440×900 (de, fr, en), 375×800 with touch (de, fr,
+nl, pt) and 800×375 phone landscape with touch (de, fr). Results:
+
+- Title, metadata line, per-release headings and actions stay readable,
+  inside the dialog and free of horizontal overflow.
+- In landscape the content scrolls between the visible title and the
+  actions.
+- "Mehr lesen" holds the initial focus and Escape closes both dialogs.
+
+Screenshots and the throwaway capture script stayed local.
+
 ## Baseline for the next sweep
 
 Start the next pass with:

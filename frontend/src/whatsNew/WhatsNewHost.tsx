@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { WhatsNewEntry } from './types';
+import type { WhatsNewSummary } from './types';
 import { isSafeAppOpeningPoint } from './safeOpeningPoint';
 import { useWhatsNew } from './whatsNewContext';
 import { WhatsNewHistoryDialog } from './WhatsNewHistoryDialog';
@@ -23,7 +23,9 @@ interface WhatsNewHostProps {
 export function WhatsNewHost({ autoOpenAllowed }: WhatsNewHostProps) {
   const whatsNew = useWhatsNew();
   const latest = useRef(whatsNew);
-  const [overview, setOverview] = useState<WhatsNewEntry[] | null>(null);
+  const [overviewOpen, setOverviewOpen] = useState(false);
+  // Kept while the dialog closes, so its content does not collapse during the transition.
+  const [overview, setOverview] = useState<Pick<WhatsNewSummary, 'entries' | 'releases'>>({ entries: [], releases: [] });
   const openingStartedAt = useRef<{ account: number; at: number } | null>(null);
   const account = whatsNew?.account ?? null;
   const openingStatus = whatsNew?.openingStatus ?? null;
@@ -52,7 +54,9 @@ export function WhatsNewHost({ autoOpenAllowed }: WhatsNewHostProps) {
       if (!context || context.account !== account || !context.takeOpeningCheck() || !isSafeAppOpeningPoint()) return;
       context.claimSummary().then(summary => {
         // Already recorded as presented, so a later effect run must not drop it.
-        if (mounted.current && summary.shown && summary.entries.length > 0) setOverview(summary.entries);
+        if (!mounted.current || !summary.shown || summary.entries.length === 0) return;
+        setOverview({ entries: summary.entries, releases: summary.releases });
+        setOverviewOpen(true);
       }, () => undefined);
     }, OPENING_SETTLE_MS);
     return () => window.clearTimeout(timer);
@@ -62,11 +66,12 @@ export function WhatsNewHost({ autoOpenAllowed }: WhatsNewHostProps) {
   return (
     <>
       <WhatsNewOverviewDialog
-        open={overview !== null}
-        entries={overview ?? []}
-        onClose={() => setOverview(null)}
+        open={overviewOpen}
+        entries={overview.entries}
+        releases={overview.releases}
+        onClose={() => setOverviewOpen(false)}
         onReadMore={() => {
-          setOverview(null);
+          setOverviewOpen(false);
           whatsNew.openHistory();
         }}
       />

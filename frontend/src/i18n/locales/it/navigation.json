@@ -527,6 +527,11 @@
   },
   "whatsNew": {
     "title": "Novità",
+    "updatedTitle": "OpenFarmPlanner è stato aggiornato",
+    "releaseMeta_one": "Versione {{versions}} · {{date}}",
+    "releaseMeta_many": "Versioni {{versions}} · {{date}}",
+    "releaseMeta_other": "Versioni {{versions}} · {{date}}",
+    "releaseOccurrence": "{{label}} ({{position}})",
     "readMore": "Scopri di più",
     "categories": {
       "new": "Nuovo",

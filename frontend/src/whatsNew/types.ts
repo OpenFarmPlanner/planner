@@ -15,8 +15,19 @@ export interface WhatsNewText {
   details: string | null;
 }
 
+/** An activated publication; `id` stays distinct when a hotfix keeps the version or shares the day. */
+export interface WhatsNewPublication {
+  id: number;
+  /** Application version of the activated manifest (X.Y.Z). */
+  version: string;
+  /** ISO timestamp of the activation in this environment. */
+  date: string;
+}
+
 export interface WhatsNewEntry {
   id: string;
+  /** The publication that first activated the entry; kept across rollbacks and redeploys. */
+  release: number;
   category: WhatsNewCategory;
   highlight: boolean;
   link: string | null;
@@ -25,8 +36,7 @@ export interface WhatsNewEntry {
   text: Partial<Record<SupportedLanguage, WhatsNewText>>;
 }
 
-export interface WhatsNewRelease {
-  date: string;
+export interface WhatsNewRelease extends WhatsNewPublication {
   entries: WhatsNewEntry[];
 }
 
@@ -38,5 +48,7 @@ export interface WhatsNewFeed extends WhatsNewStatus {
 export interface WhatsNewSummary {
   shown: boolean;
   entries: WhatsNewEntry[];
+  /** The publications the shown entries come from, newest first. */
+  releases: WhatsNewPublication[];
   status: WhatsNewStatus;
 }
