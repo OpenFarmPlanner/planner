@@ -1457,6 +1457,57 @@ describe('EditableDataGrid', () => {
       expect(props.api.update).toHaveBeenCalledWith(1, expect.objectContaining({ name: 'Beet Neu' }));
     });
 
+    it('saves an edit back to the value a row had before it was reloaded', async () => {
+      // Selecting a cell keeps a copy of the row for Escape. A reload since
+      // then must not make an edit back to that copy's value look unchanged.
+      const props = basePropsWithRows([createGridRow({ id: 1, name: 'Beet A', area_sqm: 12 })]);
+      const commandApiRef: { current: EditableDataGridCommandApi | null } = { current: null };
+      const onBeforeSaveRow = vi.fn((row: TestGridRow, original?: TestGridRow) => (
+        row.name === original?.name ? 'unchanged' as const : true
+      ));
+      render(
+        <>
+          <EditableDataGrid
+            {...props}
+            commandApiRef={commandApiRef}
+            columns={[
+              { field: 'name', headerName: 'Name', editable: true },
+              { field: 'notes', headerName: 'Notizen', editable: false },
+            ]}
+            dialogEditFields={['notes']}
+            onBeforeSaveRow={onBeforeSaveRow}
+            validateRow={() => null}
+            showDeleteAction={false}
+          />
+          <button type="button">Nach der Tabelle</button>
+        </>,
+        { wrapper: hints?.Wrapper },
+      );
+      fireEvent.click(await screen.findByRole('button', { name: 'Zelle 1-name' }));
+      vi.mocked(props.api.list).mockResolvedValue({
+        data: { results: [createGridRow({ id: 1, name: 'Beet B', area_sqm: 12 })] },
+      });
+      await act(async () => {
+        await commandApiRef.current?.reload();
+      });
+
+      const nameCell = await startEditOn(1, 'name');
+      const gridApi = vi.mocked(useGridApiRef).mock.results.at(-1)?.value.current;
+      act(() => {
+        gridApi.setEditCellValue({ id: 1, field: 'name', value: 'Beet A' });
+      });
+      fireEvent.keyDown(nameCell, { ...tabKey, shiftKey: false });
+      await waitFor(() => expect(screen.getByTestId('focused-cell')).toHaveTextContent('1-notes'));
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Zelle 1-notes' }), { ...tabKey, shiftKey: false });
+
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Nach der Tabelle' })).toHaveFocus());
+      expect(onBeforeSaveRow).toHaveBeenCalledWith(
+        expect.objectContaining({ name: 'Beet A' }),
+        expect.objectContaining({ name: 'Beet B' }),
+      );
+      expect(props.api.update).toHaveBeenCalledWith(1, expect.objectContaining({ name: 'Beet A' }));
+    });
+
     it('keeps the move inside a surrounding dialog and wraps at its edge', async () => {
       const props = basePropsWithRows([createGridRow({ id: 1, name: 'Beet A', area_sqm: 12 })]);
       render(

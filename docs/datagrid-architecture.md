@@ -734,11 +734,15 @@ Tab inside a table belongs to the table, but it must not trap the user
   focus stays on the committed cell; the next Tab is a view-mode Tab and goes
   to the browser. A failed save (validation, the area-limit dialog, a server
   error) keeps the row in edit mode and focus where it was.
-- **The save compares against the row as it was when the edit began**
-  (`rowSnapshotRef`), not against `rows`. Tab into a cell with its own editor
-  (notes, `dialogEditFields`) copies the draft into `rows`; `onBeforeSaveRow`'s
-  unchanged check then saw no difference, and the planting plan kept showing
-  the edit without ever sending it. Fixed alongside #2155.
+- **The save never compares a draft with itself.** Tab into a cell with its
+  own editor (notes, `dialogEditFields`) and a dialog edit copy the draft into
+  `rows`; `onBeforeSaveRow`'s unchanged check then saw no difference, and the
+  planting plan kept showing the edit without ever sending it. Before the
+  first such copy the grid keeps the row as last loaded or saved
+  (`rowBeforeDraftSyncRef`) and hands that to the check; a save, a cancel,
+  removing the row or a reload drops it. `rowSnapshotRef` is not used for
+  this: it is taken on selection too and can be older than a reload. Fixed
+  alongside #2155.
 - **`FieldsBedsHierarchy`.** Row edit mode is unchanged: Tab does not wrap
   rows, and on a row's last cell MUI commits the row while the cell keeps
   focus. The following view-mode Tab leaves the table at the dataset's last

@@ -359,6 +359,10 @@ export function EditableDataGrid<T extends EditableRow>({
     setRowFieldErrors,
   } = useRowEditTracking();
   const rowSnapshotRef = useRef<Map<string, T>>(new Map());
+  // Rows whose draft was copied into `rows` (Tab into a cell with its own
+  // editor, a dialog edit), mapped to the row as last loaded or saved, so the
+  // before-save check never compares a draft with itself.
+  const rowBeforeDraftSyncRef = useRef<Map<string, T>>(new Map());
   const rowSavePromisesRef = useRef<Map<string, Promise<T>>>(new Map());
   const [saveStatus] = useState(createGridRowSaveStatus);
   const canceledRowIdsRef = useRef<Set<string>>(new Set());
@@ -677,6 +681,15 @@ export function EditableDataGrid<T extends EditableRow>({
   const rowsById = useMemo(() => {
     return new Map(rows.map((row) => [String(row.id), row]));
   }, [rows]);
+  const rememberRowBeforeDraftSync = useCallback((rowKey: string): void => {
+    if (rowBeforeDraftSyncRef.current.has(rowKey)) {
+      return;
+    }
+    const row = rowsById.get(rowKey);
+    if (row) {
+      rowBeforeDraftSyncRef.current.set(rowKey, row as T);
+    }
+  }, [rowsById]);
   const {
     handleEditSelectedRow,
     handleStartRowEdit,
@@ -718,6 +731,8 @@ export function EditableDataGrid<T extends EditableRow>({
     const preserveFocus = options.preserveFocus ?? true;
 
     forgetRows(rowKey, savedRowKey);
+    rowBeforeDraftSyncRef.current.delete(rowKey);
+    rowBeforeDraftSyncRef.current.delete(savedRowKey);
     setSelectedRowIds([]);
 
     const api = gridApiRef.current as typeof gridApiRef.current & {
@@ -890,6 +905,7 @@ export function EditableDataGrid<T extends EditableRow>({
       const dataRows: T[] = response.data.results
         .filter((item): item is T & { id: number } => item.id !== undefined)
         .map(mapToRow);
+      rowBeforeDraftSyncRef.current.clear();
       setRows(dataRows);
       refreshStableRowOrder(dataRows);
       setError('');
@@ -1099,6 +1115,7 @@ export function EditableDataGrid<T extends EditableRow>({
       await Promise.allSettled(editUpdates);
     }
 
+    rememberRowBeforeDraftSync(rowKey);
     setRows((previousRows) =>
       previousRows.map((row) =>
         String(row.id) === rowKey ? ({ ...row, ...values } as T) : row,
@@ -1110,7 +1127,7 @@ export function EditableDataGrid<T extends EditableRow>({
       setRowFieldErrors(rowKey, fieldErrors);
     }
     markRowDirty(rowKey);
-  }, [getRowValidationErrors, gridApiRef, isEditableCell, isReadOnlyRow, markRowDirty, rowModesModel, rowsById, setRowFieldErrors, toEditCellValue]);
+  }, [getRowValidationErrors, gridApiRef, isEditableCell, isReadOnlyRow, markRowDirty, rememberRowBeforeDraftSync, rowModesModel, rowsById, setRowFieldErrors, toEditCellValue]);
 
   const runBeforeSaveGate = useCallback(async (row: T, original?: T): Promise<T | 'unchanged' | null> => {
     if (!onBeforeSaveRow) {
@@ -1184,11 +1201,12 @@ export function EditableDataGrid<T extends EditableRow>({
       return true;
     }
 
+    rememberRowBeforeDraftSync(rowKey);
     setRows((prevRows) =>
       prevRows.map((row) => (String(row.id) === rowKey ? draftRow : row)),
     );
     return true;
-  }, [getDraftRow, markRowDirty]);
+  }, [getDraftRow, markRowDirty, rememberRowBeforeDraftSync]);
 
   const navigateFromEditedCell = useCallback((
     current: { id: GridRowId; field: string },
@@ -1453,9 +1471,7 @@ export function EditableDataGrid<T extends EditableRow>({
     if (showPendingRowSaves) saveStatus.setSaving(rowKey, true);
 
     const savePromise = (async (): Promise<T> => {
-      // Tab into a cell with its own editor copies the draft into `rows`,
-      // so the gate compares against the row as it was when the edit began.
-      const rowBeforeEdit = rowSnapshotRef.current.get(rowKey) ?? original;
+      const rowBeforeEdit = rowBeforeDraftSyncRef.current.get(rowKey) ?? original;
       const rowAfterSaveGate = await runBeforeSaveGate(newRow, rowBeforeEdit);
       if (!rowAfterSaveGate) {
         setRowModesModel((oldModel) => ({
@@ -1964,6 +1980,7 @@ export function EditableDataGrid<T extends EditableRow>({
       return next;
     });
     rowSnapshotRef.current.delete(rowKey);
+    rowBeforeDraftSyncRef.current.delete(rowKey);
     clearRowActionMenuForId(rowId);
   }, [clearRowActionMenuForId, forgetRows]);
 
@@ -2033,6 +2050,8 @@ export function EditableDataGrid<T extends EditableRow>({
     const key = String(rowId);
     const snapshot = rowSnapshotRef.current.get(key);
     if (snapshot) rowSnapshotRef.current.set(key, { ...snapshot, ...values });
+    const rowBeforeDraftSync = rowBeforeDraftSyncRef.current.get(key);
+    if (rowBeforeDraftSync) rowBeforeDraftSyncRef.current.set(key, { ...rowBeforeDraftSync, ...values });
     setRows(current => current.map(row => String(row.id) === key ? { ...row, ...values } : row));
     const api = gridApiRef.current;
     if (!api || api.getRowMode(rowId) !== GridRowModes.Edit) return;
