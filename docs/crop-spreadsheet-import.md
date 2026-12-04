@@ -353,10 +353,12 @@ positions skipped while parsing.
 
 An `update_candidate` carries the existing field diff (`compute_crop_diff`)
 plus one entry per neighbour the import would add
-(`{field: 'good_companions'|'bad_companions', action: 'add', neighbour}`) or
-whose note it would change in the import's note language (`action: 'update'`,
-`current`, `new`). An empty diff therefore means applying the row changes
-nothing. The frontend partitions the preview in `cropImportPreview.ts` and
+(`{field: 'good_companions'|'bad_companions', action: 'add', neighbour}`) and
+one per note language whose text it would change (`action: 'update'`,
+`language`, `current`, `new`), the import's note language first. A JSON note
+map can change a language other than the UI language; the dialog then names
+that language with its localized name. An empty diff therefore means applying
+the row changes nothing. The frontend partitions the preview in `cropImportPreview.ts` and
 never compares values itself:
 
 - **New crops** to add, with their values.

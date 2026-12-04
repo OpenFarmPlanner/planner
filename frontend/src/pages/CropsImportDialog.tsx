@@ -17,6 +17,7 @@ import {
 } from '@mui/material';
 import { Disclosure } from '../components/Disclosure';
 import { useTranslation } from '../i18n';
+import { FALLBACK_LANGUAGE, normalizeLanguageTag } from '../i18n/languages';
 import { groupImportPreview, isImportPreviewCurrent } from './cropImportPreview';
 import type { ImportDiffEntry, ImportPreviewResult } from './cropsPageUtils';
 import type { TFunction } from 'i18next';
@@ -68,9 +69,9 @@ function ColorValue({ value, t }: { value: unknown; t: TFunction<'crops'> }) {
   );
 }
 
-function ImportDiffLine({ change, t }: { change: ImportDiffChange; t: TFunction<'crops'> }) {
+function ImportDiffLine({ change, t, language }: { change: ImportDiffChange; t: TFunction<'crops'>; language: string }) {
   if (change.field !== 'display_color') {
-    return <>{formatImportDiffChange(change, t)}</>;
+    return <>{formatImportDiffChange(change, t, language)}</>;
   }
   return (
     <>
@@ -133,7 +134,8 @@ function UpdateCandidatesSection({
   t: Translator;
   disabled: boolean;
 }) {
-  const { t: cropsT } = useTranslation('crops');
+  const { t: cropsT, i18n } = useTranslation('crops');
+  const language = normalizeLanguageTag(i18n.resolvedLanguage ?? i18n.language) ?? FALLBACK_LANGUAGE;
 
   if (!entries.length) {
     return null;
@@ -156,7 +158,7 @@ function UpdateCandidatesSection({
               <Box sx={{ ml: 2, fontSize: '0.875rem' }}>
                 {diff.map((change, index) => (
                   <Typography key={index} variant="caption" sx={{ display: "block", }} >
-                    <ImportDiffLine change={change} t={cropsT} />
+                    <ImportDiffLine change={change} t={cropsT} language={language} />
                   </Typography>
                 ))}
               </Box>

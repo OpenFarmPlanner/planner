@@ -2160,7 +2160,8 @@
       "legacyLimitRow": "Rij {{row}}: Splits vermeldingen van buurgewassen in het oude formaat of importeer minder rijen tegelijk.",
       "legacyWarning": "Oude opmerkingen kunnen niet eenduidig worden herkend en blijven als tekst behouden: {{names}}",
       "previewAdded": "{{column}}: {{name}} wordt toegevoegd",
-      "previewNoteChanged": "{{column}}, {{name}}, notitie: {{current}} → {{new}}"
+      "previewNoteChanged": "{{column}}, {{name}}, notitie: {{current}} → {{new}}",
+      "previewNoteChangedIn": "{{column}}, {{name}}, notitie ({{language}}): {{current}} → {{new}}"
     },
     "publishSkipped_one": "{{count}} buur blijft in het project: het is vrije tekst of een gewas zonder gewassoort.",
     "publishSkipped_other": "{{count}} buren blijven in het project: het is vrije tekst of het zijn gewassen zonder gewassoort.",

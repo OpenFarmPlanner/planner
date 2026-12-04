@@ -50,8 +50,8 @@ it('makes a plant-health import diff reviewable and distinguishes a clear from i
   const identity = '00000000-0000-0000-0000-000000000001';
   expect(formatImportDiffChange({ field: 'plant_health', current: null, new: { entries: [
     { name: 'Private, with; delimiters' }, { name: 'Official snapshot', catalogue_identity: identity },
-  ] } }, translate)).toBe(`Schädlinge und Krankheiten: ${translate('plantHealth.unspecified')} → Private, with; delimiters · Privater Name; Official snapshot · Katalogeintrag (${identity})`);
-  expect(formatImportDiffChange({ field: 'plant_health', current: { entries: [] }, new: null }, translate))
+  ] } }, translate, 'de')).toBe(`Schädlinge und Krankheiten: ${translate('plantHealth.unspecified')} → Private, with; delimiters · Privater Name; Official snapshot · Katalogeintrag (${identity})`);
+  expect(formatImportDiffChange({ field: 'plant_health', current: { entries: [] }, new: null }, translate, 'de'))
     .toBe(`Schädlinge und Krankheiten: ${translate('plantHealth.emptySelection')} → ${translate('plantHealth.unspecified')}`);
 });
 
@@ -280,9 +280,22 @@ describe('preview partition (#2109)', () => {
     const tDe = i18n.getFixedT('de', 'crops');
     expect(formatImportDiffChange({
       field: 'good_companions', action: 'add', neighbour: 'Basilikum', current: null, new: 'Basilikum',
-    }, tDe)).toBe('Gute Nachbarn: Basilikum wird ergänzt');
+    }, tDe, 'de')).toBe('Gute Nachbarn: Basilikum wird ergänzt');
     expect(formatImportDiffChange({
-      field: 'bad_companions', action: 'update', neighbour: 'Kartoffel', current: '', new: 'Krautfäule',
-    }, tDe)).toBe('Schlechte Nachbarn, Kartoffel, Notiz: Nicht gesetzt → Krautfäule');
+      field: 'bad_companions', action: 'update', neighbour: 'Kartoffel', language: 'de', current: '', new: 'Krautfäule',
+    }, tDe, 'de')).toBe('Schlechte Nachbarn, Kartoffel, Notiz: Nicht gesetzt → Krautfäule');
+  });
+
+  it('names the note language an update changes when it is not the UI language', () => {
+    const french = {
+      field: 'bad_companions', action: 'update' as const, neighbour: 'Kartoffel', language: 'fr',
+      current: 'Ancienne', new: 'Nouvelle',
+    };
+    expect(formatImportDiffChange(french, i18n.getFixedT('de', 'crops'), 'de'))
+      .toBe('Schlechte Nachbarn, Kartoffel, Notiz (Französisch): Ancienne → Nouvelle');
+    expect(formatImportDiffChange(french, i18n.getFixedT('en', 'crops'), 'en'))
+      .toBe('Bad neighbors, Kartoffel, note (French): Ancienne → Nouvelle');
+    expect(formatImportDiffChange(french, i18n.getFixedT('fr', 'crops'), 'fr'))
+      .toBe('Mauvais voisins, Kartoffel, note : Ancienne → Nouvelle');
   });
 });

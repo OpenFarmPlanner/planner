@@ -2229,7 +2229,8 @@
       "legacyLimitRow": "Fila {{row}}: Divide las entradas de plantas vecinas en formato antiguo o importa menos filas a la vez.",
       "legacyWarning": "Estos comentarios antiguos no se pueden reconocer sin ambigüedad y se conservan como texto: {{names}}",
       "previewAdded": "{{column}}: se añadirá {{name}}",
-      "previewNoteChanged": "{{column}}, {{name}}, nota: {{current}} → {{new}}"
+      "previewNoteChanged": "{{column}}, {{name}}, nota: {{current}} → {{new}}",
+      "previewNoteChangedIn": "{{column}}, {{name}}, nota ({{language}}): {{current}} → {{new}}"
     },
     "publishSkipped_one": "{{count}} vecino se queda en el proyecto: es texto libre o un cultivo sin especie de cultivo.",
     "publishSkipped_many": "{{count}} vecinos se quedan en el proyecto: son texto libre o cultivos sin especie de cultivo.",

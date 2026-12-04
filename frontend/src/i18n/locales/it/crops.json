@@ -2226,6 +2226,7 @@
       "legacyWarning": "I commenti precedenti non possono essere risolti in modo univoco e vengono conservati come testo: {{names}}",
       "previewAdded": "{{column}}: verrà aggiunto {{name}}",
       "previewNoteChanged": "{{column}}, {{name}}, nota: {{current}} → {{new}}",
+      "previewNoteChangedIn": "{{column}}, {{name}}, nota ({{language}}): {{current}} → {{new}}",
       "created_many": "{{count}} vicini importati.",
       "unresolved_many": "{{count}} vicini non corrispondono a colture né famiglie botaniche e vengono importati come testo: {{names}}",
       "conflicts_many": "{{count}} vicini sono già elencati con l'altro tipo e rimangono invariati."

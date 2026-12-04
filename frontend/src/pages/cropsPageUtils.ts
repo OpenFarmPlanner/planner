@@ -32,7 +32,8 @@ export type ImportPreviewResult = {
 /**
  * One changed value; supplier-offer entries (#2000) also name the action and
  * the supplier, neighbour entries (`good_companions`, `bad_companions`) the
- * action and the neighbour, with its note as `current`/`new` for an update.
+ * action and the neighbour. A neighbour update is one note `language`, with
+ * that note as `current`/`new`; each changed language is its own entry.
  */
 export type ImportDiffEntry = {
   field: string;
@@ -43,6 +44,7 @@ export type ImportDiffEntry = {
   offer_field?: string;
   currency?: string;
   neighbour?: string;
+  language?: string;
 };
 
 export type TimingWindowImportIssue = {

@@ -599,10 +599,11 @@ def preview_import_companions(
     """:func:`preview_row_companions` plus, for an existing crop, the changes its neighbours make.
 
     The changes are diff entries under the kind's column (``good_companions``,
-    ``bad_companions``): ``add`` for a relation the import creates, ``update``
-    with the note in ``language`` for one whose notes it merges. A neighbour
-    kept as it is, a pair stored with the other kind (a conflict on apply) and
-    a repeated name are no change. A Kultur the import would create has no relations yet.
+    ``bad_companions``): ``add`` for a relation the import creates, and one
+    ``update`` per note language whose text the merge changes, with that
+    ``language`` and its ``current`` and ``new`` note. A neighbour kept as it
+    is, a pair stored with the other kind (a conflict on apply) and a repeated
+    name are no change. A Kultur the import would create has no relations yet.
     Mirrors :func:`_apply_import_item` without writing; ``index`` serves every
     row of the preview.
     """
@@ -671,12 +672,24 @@ def _import_item_changes(
         return []
     current = notes_of(existing)
     notes = _imported_notes(current, item, language, replace_notes=False)
-    if notes == current:
-        return []
-    return [{
-        'field': field_name, 'action': 'update', 'neighbour': item['name'],
-        'current': current.get(language, ''), 'new': notes.get(language, ''),
-    }]
+    return _note_changes(field_name, item['name'], current, notes, language)
+
+
+def _note_changes(
+    field_name: str, neighbour: str, current: dict[str, str], notes: dict[str, str], language: str,
+) -> list[dict[str, Any]]:
+    """One ``update`` per note language the import changes, the import's own language first."""
+    languages = sorted(
+        (code for code in {*current, *notes} if current.get(code) != notes.get(code)),
+        key=lambda code: (code != language, code),
+    )
+    return [
+        {
+            'field': field_name, 'action': 'update', 'neighbour': neighbour, 'language': code,
+            'current': current.get(code, ''), 'new': notes.get(code, ''),
+        }
+        for code in languages
+    ]
 
 
 def _imported_notes(

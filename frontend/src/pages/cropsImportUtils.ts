@@ -4,6 +4,7 @@ import type { SeedRateUnit, SeedRateUnitConstraints } from '../api/types';
 import { seedRateValueViolatesConstraint } from '../crops/seedRateConstraints';
 import { CROP_COLUMNS } from '../crops/spreadsheetColumns';
 import { INHERIT_DISPLAY_COLOR } from '../crops/displayColor';
+import { getLanguageDisplayName } from '../i18n/languages';
 import { SUPPLIER_IMPORT_ERROR_KEYS, type ImportDiffEntry, type ImportFailedEntry } from './cropsPageUtils';
 import { formatOfferDiffChange, isOfferDiffChange } from './cropImportOffers';
 import { formatHistoryChangeValue, getCropFieldLabel } from './cropsHistoryUtils';
@@ -152,18 +153,26 @@ const COMPANION_COLUMN_KEYS: Record<string, string> = Object.fromEntries(
   CROP_COLUMNS.filter((column) => column.type === 'companions').map((column) => [column.key, column.headerKey]),
 );
 
-/** "Gute Nachbarn: Basilikum wird ergänzt", or a note the import replaces. */
-const formatCompanionDiffChange = (change: ImportDiffChange, t: TFunction<'crops'>): string => {
+/**
+ * "Gute Nachbarn: Basilikum wird ergänzt", or a note the import replaces; a
+ * note in another language than `language`, the UI's, names that language.
+ */
+const formatCompanionDiffChange = (change: ImportDiffChange, t: TFunction<'crops'>, language: string): string => {
   const column = t(COMPANION_COLUMN_KEYS[change.field]);
   const name = change.neighbour ?? '';
   if (change.action === 'add') return t('companions.import.previewAdded', { column, name });
   const note = (value: unknown) => (typeof value === 'string' && value ? value : t('history.emptyValue'));
-  return t('companions.import.previewNoteChanged', { column, name, current: note(change.current), new: note(change.new) });
+  const values = { column, name, current: note(change.current), new: note(change.new) };
+  if (!change.language || change.language === language) return t('companions.import.previewNoteChanged', values);
+  return t('companions.import.previewNoteChangedIn', {
+    ...values, language: getLanguageDisplayName(change.language, language),
+  });
 };
 
-export const formatImportDiffChange = (change: ImportDiffChange, t: TFunction<'crops'>): string => {
+/** One changed value as a line; `language` is the UI language the dialog shows. */
+export const formatImportDiffChange = (change: ImportDiffChange, t: TFunction<'crops'>, language: string): string => {
   if (isOfferDiffChange(change)) return formatOfferDiffChange(change, t);
-  if (change.field in COMPANION_COLUMN_KEYS) return formatCompanionDiffChange(change, t);
+  if (change.field in COMPANION_COLUMN_KEYS) return formatCompanionDiffChange(change, t, language);
   return `${getCropFieldLabel(change.field, t)}: ${formatImportValue(change.current, change.field, t)}`
     + ` → ${formatImportValue(change.new, change.field, t)}`;
 };

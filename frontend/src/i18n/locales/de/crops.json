@@ -2160,7 +2160,8 @@
       "legacyLimitRow": "Zeile {{row}}: Teile Nachbareinträge im alten Format auf oder importiere weniger Zeilen auf einmal.",
       "legacyWarning": "Alte Kommentare sind nicht eindeutig zuordenbar und bleiben als Text erhalten: {{names}}",
       "previewAdded": "{{column}}: {{name}} wird ergänzt",
-      "previewNoteChanged": "{{column}}, {{name}}, Notiz: {{current}} → {{new}}"
+      "previewNoteChanged": "{{column}}, {{name}}, Notiz: {{current}} → {{new}}",
+      "previewNoteChangedIn": "{{column}}, {{name}}, Notiz ({{language}}): {{current}} → {{new}}"
     },
     "publishSkipped_one": "{{count}} Nachbar bleibt im Projekt: Er ist freier Text oder eine Kultur ohne Kulturart.",
     "publishSkipped_other": "{{count}} Nachbarn bleiben im Projekt: Sie sind freier Text oder Kulturen ohne Kulturart.",

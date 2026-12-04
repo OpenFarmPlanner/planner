@@ -428,10 +428,32 @@ class CompanionImportTests(CropCompanionTestCase):
             {'field': 'good_companions', 'action': 'add', 'neighbour': 'Salbei',
              'current': None, 'new': 'Salbei'},
             {'field': 'bad_companions', 'action': 'update', 'neighbour': 'Kartoffel',
-             'current': 'Ancienne', 'new': 'Nouvelle'},
+             'language': 'fr', 'current': 'Ancienne', 'new': 'Nouvelle'},
         ])
         self.assertIsNone(diff[1])
         self.assertFalse(CropCompanion.objects.filter(companion_text='Salbei').exists())
+
+    def test_the_preview_names_each_note_language_the_import_changes(self) -> None:
+        relation = self.relate(self.tomato, self.potato)
+        relation.notes = {'de': 'Quelle', 'fr': 'Ancienne'}
+        relation.save()
+
+        def note_changes(notes: dict[str, str]) -> list[tuple[str, str, str]]:
+            diff = self.preview_diff([{
+                'name': 'Tomate', 'bad_companions': [{'name': 'Kartoffel', 'notes': notes}],
+            }], language='de')
+            return [(entry['language'], entry['current'], entry['new']) for entry in diff[0]]
+
+        # Only the French note changes: the preview names it, never "Quelle → Quelle".
+        self.assertEqual(note_changes({'fr': 'Nouvelle'}), [('fr', 'Ancienne', 'Nouvelle')])
+        # The import's own language first, then the others.
+        self.assertEqual(
+            note_changes({'fr': 'Nouvelle', 'de': 'Neu'}),
+            [('de', 'Quelle', 'Neu'), ('fr', 'Ancienne', 'Nouvelle')],
+        )
+        self.assertEqual(note_changes({'de': 'Quelle', 'fr': 'Ancienne'}), [])
+        relation.refresh_from_db()
+        self.assertEqual(relation.notes, {'de': 'Quelle', 'fr': 'Ancienne'})
 
     def test_a_variety_row_without_kultur_previews_its_neighbours_as_added(self) -> None:
         Crop.objects.create(name='Paprika', variety='Frühzauber', project=self.project)

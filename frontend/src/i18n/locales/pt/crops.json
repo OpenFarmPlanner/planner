@@ -2226,6 +2226,7 @@
       "legacyWarning": "Os comentários antigos não podem ser resolvidos de forma inequívoca e são mantidos como texto: {{names}}",
       "previewAdded": "{{column}}: será adicionado {{name}}",
       "previewNoteChanged": "{{column}}, {{name}}, nota: {{current}} → {{new}}",
+      "previewNoteChangedIn": "{{column}}, {{name}}, nota ({{language}}): {{current}} → {{new}}",
       "created_many": "{{count}} vizinhos importados.",
       "unresolved_many": "{{count}} vizinhos não correspondem a nenhuma cultura nem família botânica e são importados como texto: {{names}}",
       "conflicts_many": "{{count}} vizinhos já constam da lista com o outro tipo e permanecem inalterados."

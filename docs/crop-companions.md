@@ -308,8 +308,8 @@ other kind is reported as a conflict and left as it is. The preview lists the
 names that will stay free text (names of rows in the same file count as
 known) as a warning, never as an invalid entry; the result reports created
 relations, free-text names and conflicts. For an existing crop the preview
-diff also lists each neighbour the import would add and each note it would
-change in the import's note language
+diff also lists each neighbour the import would add and, per language, each
+note text it would change
 (`preview_import_companions` in `farm/services/crop_companions.py`, against
 the project's Kulturen and relations loaded once per preview batch by
 `ImportCompanionIndex`, so the cost does not grow per row); a crop

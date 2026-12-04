@@ -2229,7 +2229,8 @@
       "legacyLimitRow": "Ligne {{row}} : Divisez les entrées de voisinage au format ancien ou importez moins de lignes à la fois.",
       "legacyWarning": "Ces anciens commentaires ne peuvent pas être reconnus sans ambiguïté et sont conservés comme texte : {{names}}",
       "previewAdded": "{{column}} : ajout de {{name}}",
-      "previewNoteChanged": "{{column}}, {{name}}, note : {{current}} → {{new}}"
+      "previewNoteChanged": "{{column}}, {{name}}, note : {{current}} → {{new}}",
+      "previewNoteChangedIn": "{{column}}, {{name}}, note ({{language}}) : {{current}} → {{new}}"
     },
     "publishSkipped_one": "{{count}} voisin reste dans le projet : c'est du texte libre ou une culture sans espèce cultivée.",
     "publishSkipped_many": "{{count}} voisins restent dans le projet : ce sont du texte libre ou des cultures sans espèce cultivée.",

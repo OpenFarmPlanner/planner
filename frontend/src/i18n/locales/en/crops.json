@@ -2160,7 +2160,8 @@
       "legacyLimitRow": "Row {{row}}: Split legacy companion entries or import fewer rows at once.",
       "legacyWarning": "Legacy comments cannot be resolved unambiguously and are preserved as text: {{names}}",
       "previewAdded": "{{column}}: {{name}} will be added",
-      "previewNoteChanged": "{{column}}, {{name}}, note: {{current}} → {{new}}"
+      "previewNoteChanged": "{{column}}, {{name}}, note: {{current}} → {{new}}",
+      "previewNoteChangedIn": "{{column}}, {{name}}, note ({{language}}): {{current}} → {{new}}"
     },
     "publishSkipped_one": "{{count}} neighbor stays in the project: it is free text or a crop without a crop species.",
     "publishSkipped_other": "{{count}} neighbors stay in the project: they are free text or crops without a crop species.",

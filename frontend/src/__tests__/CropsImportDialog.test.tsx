@@ -447,6 +447,8 @@ describe('CropsImportDialog', () => {
           }, diff: [
             { field: 'notes', current: 'alt', new: 'neu' },
             { field: 'good_companions', action: 'add', neighbour: 'Basilikum', current: null, new: 'Basilikum' },
+            { field: 'bad_companions', action: 'update', neighbour: 'Kartoffel', language: 'de', current: 'Quelle', new: 'Neu' },
+            { field: 'bad_companions', action: 'update', neighbour: 'Kartoffel', language: 'fr', current: 'Ancienne', new: 'Nouvelle' },
           ] },
           unchanged(2, 'Gurke'),
         ],
@@ -455,8 +457,11 @@ describe('CropsImportDialog', () => {
       expect(screen.queryByRole('status')).not.toBeInTheDocument();
       expect(screen.getByText('import.newCrops (1)')).toBeInTheDocument();
       expect(screen.getByText('import.updateCandidates (1)')).toBeInTheDocument();
-      expect(screen.getByText('import.fieldsChanged:2')).toBeInTheDocument();
+      expect(screen.getByText('import.fieldsChanged:4')).toBeInTheDocument();
       expect(screen.getByText('Gute Nachbarn: Basilikum wird ergänzt')).toBeInTheDocument();
+      // A note in the UI language reads as before; another language is named.
+      expect(screen.getByText('Schlechte Nachbarn, Kartoffel, Notiz: Quelle → Neu')).toBeInTheDocument();
+      expect(screen.getByText('Schlechte Nachbarn, Kartoffel, Notiz (Französisch): Ancienne → Nouvelle')).toBeInTheDocument();
       // The new crop shows its windows; the update repeats none of its unchanged ones.
       expect(screen.getAllByText(/April/)).toHaveLength(1);
       expect(screen.getByRole('button', { name: 'import.unchangedCrops (1)' })).toHaveAttribute('aria-expanded', 'false');
