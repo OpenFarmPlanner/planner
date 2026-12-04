@@ -262,6 +262,13 @@ describe('CropForm library autocomplete (real BasicInfoSection)', () => {
       fireEvent.change(getNameInput(), { target: { value } });
       return screen.findByRole('button', { name: 'form.publicCropLinkAction' });
     };
+    // The library match can arrive before the debounced duplicate-name check
+    // has finished, and Create stays disabled until it has.
+    const clickCreate = async (): Promise<void> => {
+      const createButton = screen.getByRole('button', { name: 'form.create' });
+      await waitFor(() => expect(createButton).toBeEnabled());
+      fireEvent.click(createButton);
+    };
 
     it('offers the link for typed text that matches an entry and links on the button', async () => {
       mockLibrary([GENERAL_TOMATO, MONEYMAKER]);
@@ -282,7 +289,7 @@ describe('CropForm library autocomplete (real BasicInfoSection)', () => {
       expect(screen.getByLabelText('form.growthDurationDays')).toHaveValue(80);
       expect(screen.getByText('form.publicCropLinkFilled')).toBeInTheDocument();
 
-      fireEvent.click(screen.getByRole('button', { name: 'form.create' }));
+      await clickCreate();
       await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
       expect(onSave.mock.calls[0][0]).toEqual(expect.objectContaining({
         name: 'Tomate',
@@ -302,7 +309,7 @@ describe('CropForm library autocomplete (real BasicInfoSection)', () => {
       render(<CropForm formKind="crop" onSave={onSave} onCancel={() => {}} />);
       fireEvent.click(await typeMatchingName());
       await screen.findByText('form.publicCropLinkedHint');
-      fireEvent.click(screen.getByRole('button', { name: 'form.create' }));
+      await clickCreate();
 
       await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
       expect(onSave.mock.calls[0][0].sowing_depth_cm).toBe(1.5);
@@ -363,7 +370,7 @@ describe('CropForm library autocomplete (real BasicInfoSection)', () => {
       expect(screen.getByLabelText(/form\.cropFamily/)).toHaveValue('Nachtschattengewächse');
       await waitFor(() => expect(screen.queryByRole('dialog', { name: 'form.publicCropLinkAction' })).not.toBeInTheDocument());
 
-      fireEvent.click(screen.getByRole('button', { name: 'form.create' }));
+      await clickCreate();
       await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
       expect(onSave.mock.calls[0][0]).toEqual(expect.objectContaining({
         link_public_crop: GENERAL_TOMATO.id,
@@ -414,7 +421,7 @@ describe('CropForm library autocomplete (real BasicInfoSection)', () => {
       expect(screen.getByRole('button', { name: 'form.publicCropLinkAction' })).toBeInTheDocument();
       expect(screen.getByLabelText(/form\.cropFamily/)).toHaveValue('Nachtschattengewächse');
 
-      fireEvent.click(screen.getByRole('button', { name: 'form.create' }));
+      await clickCreate();
       await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
       expect(onSave.mock.calls[0][0].link_public_crop).toBeUndefined();
       expect(onSave.mock.calls[0][0].growth_duration_days).toBe(80);

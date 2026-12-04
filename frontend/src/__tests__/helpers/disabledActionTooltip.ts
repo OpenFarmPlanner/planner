@@ -15,9 +15,17 @@ type User = ReturnType<typeof userEvent.setup>;
  * `findByRole('tooltip')` returns whichever popper happens to be open, and
  * clicking a button leaves the pointer on it, so its own tooltip is often still
  * showing while a second control is asserted.
+ *
+ * The pointer first leaves the wrapper and the helper waits until its tooltip
+ * has closed. MUI opens a tooltip from a timer that keeps the `open` value of
+ * the render it was hovered in, so hovering while a close is still uncommitted
+ * (a slow click opens the tooltip before the control turns disabled) leaves it
+ * shut for good once the close lands.
  */
 export const tooltipOf = async (user: User, control: HTMLElement): Promise<HTMLElement> => {
   const wrapper = control.parentElement as HTMLElement;
+  await user.pointer({ target: wrapper.ownerDocument.body });
+  await waitFor(() => expect(wrapper).not.toHaveAttribute('aria-describedby'));
   await user.hover(wrapper);
   const id = await waitFor(() => {
     const value = wrapper.getAttribute('aria-describedby');
