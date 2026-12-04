@@ -756,9 +756,10 @@ test.describe('responsive canvas tools', () => {
     await crop.click();
     await page.getByRole('option').first().click();
     for (const tool of ['Einzeln', 'Reihe', 'Bereich'] as const) await expect(placementTool(plants, tool)).toBeVisible();
-    // The open draft owns the Save and Cancel controls (#1777).
+    // The open draft owns the Save and Cancel controls (#1777); the editor is not modal,
+    // so the mode switch stays visible but cannot leave the draft (#2117).
     await expect(addPlants).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Flächen bearbeiten' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Flächen bearbeiten' })).toBeDisabled();
     await plants.getByRole('button', { name: 'Abbrechen' }).tap();
     await expect(plants).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Flächen bearbeiten' })).toBeEnabled();

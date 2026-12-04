@@ -441,7 +441,7 @@ export function GraphicalIndividualPlantsPanel({
                   direction={controller.editor.tool.along === 'width' ? 'across_width' : 'along_length'}
                   onChange={direction => setToolSetting({ along: direction === 'across_width' ? 'width' : 'length' })} />}
               </>}
-              {tools.onFill && <Button variant="outlined" disabled={saving || !canAdd || cropsLoading} sx={{ alignSelf: 'flex-start' }}
+              {tools.onFill && <Button variant="outlined" disabled={saving || !canAdd || cropsLoading || cropsFailed} sx={{ alignSelf: 'flex-start' }}
                 onClick={tools.onFill}>{tr('tools.fill')}</Button>}
               {controller.editor.toolNotice && <Alert severity="info">
                 {t(`fields:individualPlants.generation.${controller.editor.toolNotice.problem}`, {

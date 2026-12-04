@@ -3980,7 +3980,7 @@ export default function GraphicalFields({
     };
   }, [acceptsGraphicKeys, activeLocationId, cameraGestureActive, cancelAreaGesture, cancelLayoutMoveGesture, cancelObjectPress, areaDrag, cropDraftActive,
     handlePanByOffset, handleZoom, individualPlants, layoutFailed, layoutReady,
-    objectOwnsArrows, planningBed, resetViewport]);
+    objectOwnsArrows, planningBed, plantingAnchor, resetViewport]);
 
   if (loading || !layoutReady) {
     return (
