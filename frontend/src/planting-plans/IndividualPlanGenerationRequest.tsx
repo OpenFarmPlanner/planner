@@ -66,7 +66,8 @@ export function IndividualPlanGenerationRequest({ input, onComplete }: { input: 
   const current = result?.attempt === attempt ? result : null;
   if (current && 'geometry' in current) {
     return <IndividualPlantGenerationDialog dimensions={input.dimensions}
-      suggestedSpacing={individualCropSpacings(input.crop)} occupied={current.occupied} existingCount={0} geometry={current.geometry}
+      suggestedSpacing={individualCropSpacings(input.crop)}
+      canopy={Number(input.crop.estimated_canopy_diameter_m) || null} occupied={current.occupied} existingCount={0} geometry={current.geometry}
       initialCount={input.count} confirmLabel={t('common:actions.save')}
       onConfirm={onComplete} onClose={() => onComplete(null)} />;
   }

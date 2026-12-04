@@ -1,0 +1,32 @@
+id = "2140-plant-edge-spacing"
+category = "improved"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "Beim Füllen einer Fläche und beim Setzen von Reihen halten Pflanzen jetzt Abstand zum Rand und zu ausgesparten Beeten, sodass ihre Krone innerhalb bleibt."
+details = "Standardmäßig bleibt der halbe Pflanzabstand oder der halbe Pflanzendurchmesser frei, je nachdem, was größer ist. Unter „Weitere Optionen“ kannst du die Ränder ändern."
+
+[text.en]
+summary = "When you fill an area or place rows, plants now keep a distance from the edge and from beds left free, so their canopy stays inside."
+details = "By default, half the plant spacing or half the plant diameter stays free, whichever is larger. You can change the margins under “More options”."
+
+[text.fr]
+summary = "En remplissant une surface ou en plaçant des rangs, les plants restent à distance du bord et des planches laissées libres : leur couronne reste à l'intérieur."
+details = "Par défaut, la moitié de l'espacement ou la moitié du diamètre du plant reste libre, selon la plus grande valeur. Vous pouvez modifier les marges sous « Plus d'options »."
+
+[text.es]
+summary = "Al llenar una superficie o colocar filas, las plantas ahora guardan distancia al borde y a los bancales que quedan libres, de modo que su copa queda dentro."
+details = "Por defecto queda libre la mitad de la distancia entre plantas o la mitad del diámetro de la planta, según cuál sea mayor. Puedes cambiar los márgenes en «Más opciones»."
+
+[text.it]
+summary = "Quando riempi una superficie o posizioni file, le piante ora mantengono una distanza dal bordo e dalle aiuole lasciate libere, così la chioma resta all'interno."
+details = "Per impostazione predefinita resta libera metà della distanza tra le piante o metà del diametro della pianta, il valore maggiore. Puoi modificare i margini in «Altre opzioni»."
+
+[text.pt]
+summary = "Ao preencher uma área ou colocar linhas, as plantas mantêm agora distância à margem e aos canteiros deixados livres, para que a copa fique dentro."
+details = "Por predefinição fica livre metade do espaçamento ou metade do diâmetro da planta, o que for maior. Pode alterar as margens em «Mais opções»."
+
+[text.nl]
+summary = "Bij het vullen van een oppervlak en het plaatsen van rijen houden planten nu afstand tot de rand en tot vrijgelaten bedden, zodat hun kroon binnen blijft."
+details = "Standaard blijft de halve plantafstand of de halve plantdiameter vrij, welke groter is. Onder ‘Meer opties’ kun je de randen wijzigen."

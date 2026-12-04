@@ -18,6 +18,14 @@ export function clampToBounds(point: StemCoordinates, bounds: Rect): StemCoordin
   };
 }
 
+/** The part of `bounds` at least the margins away from its edges, or null when nothing is left. */
+export function insetRect(bounds: Rect, marginX: number, marginY: number): Rect | null {
+  const width = bounds.width - 2 * marginX;
+  const height = bounds.height - 2 * marginY;
+  if (width < -TOLERANCE || height < -TOLERANCE) return null;
+  return { x: bounds.x + marginX, y: bounds.y + marginY, width: Math.max(0, width), height: Math.max(0, height) };
+}
+
 /**
  * Plants from `start` towards `end` every `spacing` metres, both in the target's frame. The row
  * starts at `start` and never runs past `end`; a row shorter than one spacing is a single plant.

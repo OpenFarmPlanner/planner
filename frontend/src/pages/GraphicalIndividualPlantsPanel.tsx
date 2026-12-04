@@ -133,6 +133,9 @@ export function GraphicalIndividualPlantsPanel({
   tools?: {
     plantSpacing: number | null;
     rowSpacing: number | null;
+    /** Effective edge margins: entered, else the automatic clearance (#2140). */
+    marginWidth: number | null;
+    marginLength: number | null;
     /** A vegetable area in a measured bed becomes one bed-bound crop layout. */
     bedLayout: boolean;
     onFill?: () => void;
@@ -252,8 +255,9 @@ export function GraphicalIndividualPlantsPanel({
   const selectCrop = (cropId: number) => {
     setInvalidCanopy(false);
     updateDraft({ ...individualCropDefaults(cropId, crops ?? []), canopy: individualCanopyDefault(cropId, crops ?? []) });
-    // Spacing entered for the previous crop does not carry over.
-    update(value => ({ tool: { ...value.tool, plantSpacing: undefined, rowSpacing: undefined }, toolNotice: null }));
+    // Spacing and margins entered for the previous crop do not carry over.
+    update(value => ({ tool: { ...value.tool, plantSpacing: undefined, rowSpacing: undefined,
+      marginWidth: undefined, marginLength: undefined }, toolNotice: null }));
   };
 
   const closeEditor = () => {
@@ -462,11 +466,11 @@ export function GraphicalIndividualPlantsPanel({
                     onInvalidValue={() => setToolSetting({ limit: null })} />
                   <Stack direction="row" spacing={1}>
                     <LocalizedDecimalField size="small" fullWidth label={tr('generation.marginWidth')} disabled={saving}
-                      value={controller.editor.tool.marginWidth} formatOptions={CENTIMETRE_PRECISION}
+                      value={tools.marginWidth} formatOptions={CENTIMETRE_PRECISION}
                       onValueChange={marginWidth => setToolSetting({ marginWidth: marginWidth ?? 0 })}
                       onInvalidValue={() => setToolSetting({ marginWidth: null })} />
                     <LocalizedDecimalField size="small" fullWidth label={tr('generation.marginLength')} disabled={saving}
-                      value={controller.editor.tool.marginLength} formatOptions={CENTIMETRE_PRECISION}
+                      value={tools.marginLength} formatOptions={CENTIMETRE_PRECISION}
                       onValueChange={marginLength => setToolSetting({ marginLength: marginLength ?? 0 })}
                       onInvalidValue={() => setToolSetting({ marginLength: null })} />
                   </Stack>

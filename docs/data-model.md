@@ -512,7 +512,8 @@ erDiagram
   graphical draft before saving to adjust its footprint on the bed, and rows are
   previewed with the frontend twin. Other areas, rows and single plants become
   individual positions. Area-only planning remains in List. The draft can change crop spacing
-  and edge margins. A shorter spacing than the crop recommendation is advisory.
+  and edge margins; by default, individual positions keep half a spacing or half
+  the plant diameter from the edges, whichever is larger (#2140, like #961's rows). A shorter spacing than the crop recommendation is advisory.
   A saved rows layout requires measured geometry, both spacings and at least one
   whole row.
   Graphic placement resolves the deepest containing measured area from the

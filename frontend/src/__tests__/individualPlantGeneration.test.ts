@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Bed, Crop, Field, PlantingPlan } from '../api/types';
 import {
-  collectOccupiedPlantPositions, generateRegularPlants, getIndividualPlantFrames, individualCanopyDefault, individualCropSpacings,
+  collectOccupiedPlantPositions, defaultEdgeMargins, generateRegularPlants, getIndividualPlantFrames, individualCanopyDefault, individualCropSpacings,
   individualPlacementPeriod, intersectsPlantingPeriod, type RegularPlantInputs,
 } from '../pages/individualPlantGeneration';
 
@@ -181,5 +181,63 @@ describe('plant diameter default for new individual plants (#2116)', () => {
     expect(individualCanopyDefault(5, [crop({ id: 5, row_spacing_cm: 40 })])).toBeNull();
     expect(individualCanopyDefault(6, [crop({ id: 6, distance_within_row_cm: 0, estimated_canopy_diameter_m: 0 })])).toBeNull();
     expect(individualCanopyDefault(99, [])).toBeNull();
+  });
+});
+
+describe('edge clearance of regular fills (#2140)', () => {
+  it('uses half the spacing of each axis, or the canopy radius when larger, rounded up to centimetres', () => {
+    expect(defaultEdgeMargins({ plantSpacing: 0.5, rowSpacing: 1.5 }, 'length', null))
+      .toEqual({ marginWidth: 0.75, marginLength: 0.25 });
+    expect(defaultEdgeMargins({ plantSpacing: 0.5, rowSpacing: 1.5 }, 'width', null))
+      .toEqual({ marginWidth: 0.25, marginLength: 0.75 });
+    expect(defaultEdgeMargins({ plantSpacing: 4, rowSpacing: 4.5 }, 'length', 5))
+      .toEqual({ marginWidth: 2.5, marginLength: 2.5 });
+    expect(defaultEdgeMargins({ plantSpacing: 0.33, rowSpacing: null }, 'length', Number.NaN))
+      .toEqual({ marginWidth: 0, marginLength: 0.17 });
+  });
+
+  it('centres one row where the full clearance does not fit but the canopy does', () => {
+    const currant = { plantSpacing: 1.5, rowSpacing: 2 };
+    const narrowBed = { width: 1.2, height: 6 };
+    const margins = defaultEdgeMargins(currant, 'length', 1.2, narrowBed);
+    expect(margins).toEqual({ marginWidth: 0.6, marginLength: 0.75 });
+    const preview = generateRegularPlants(narrowBed, { count: 'max', along: 'length', ...currant, ...margins }, [], 0,
+      { bounds: { x: 0, y: 0, ...narrowBed }, excluded: [] });
+    expect(preview.positions).toEqual([{ x_m: 0.6, y_m: 0.75 }, { x_m: 0.6, y_m: 2.25 }, { x_m: 0.6, y_m: 3.75 }, { x_m: 0.6, y_m: 5.25 }]);
+    // Too narrow even for the canopy: the clearance stays and nothing fits.
+    expect(defaultEdgeMargins(currant, 'length', 1.2, { width: 1, height: 6 }).marginWidth).toBe(1);
+  });
+
+  it('keeps every canopy inside the target and clear of the areas a fill leaves out', () => {
+    const dimensions = { width: 6, height: 8 };
+    const spacing = { plantSpacing: 0.5, rowSpacing: 0.5 };
+    const canopy = 0.5;
+    const margins = defaultEdgeMargins(spacing, 'length', canopy);
+    const bed = { x: 0.6, y: 1.5, width: 1.2, height: 6 };
+    const preview = generateRegularPlants(dimensions, { count: 'max', along: 'length', ...spacing, ...margins }, [], 0,
+      { bounds: { x: 0, y: 0, ...dimensions }, excluded: [bed] }, 10_000);
+    const radius = canopy / 2;
+    expect(preview.positions.length).toBeGreaterThan(0);
+    for (const { x_m, y_m } of preview.positions) {
+      expect(x_m - radius).toBeGreaterThanOrEqual(0);
+      expect(y_m - radius).toBeGreaterThanOrEqual(0);
+      expect(x_m + radius).toBeLessThanOrEqual(dimensions.width);
+      expect(y_m + radius).toBeLessThanOrEqual(dimensions.height);
+      const gapX = Math.max(bed.x - x_m, x_m - (bed.x + bed.width), 0);
+      const gapY = Math.max(bed.y - y_m, y_m - (bed.y + bed.height), 0);
+      expect(Math.max(gapX, gapY)).toBeGreaterThanOrEqual(radius - 1e-9);
+    }
+    // Exactly the clearance away from the bed is allowed.
+    expect(preview.positions).toContainEqual({ x_m: 2.25, y_m: 2.25 });
+  });
+
+  it('places plants on the edge again with explicit zero margins and leaves a too narrow target empty', () => {
+    const dimensions = { width: 2, height: 2 };
+    const inputs = { count: 'max' as const, along: 'length' as const, plantSpacing: 1, rowSpacing: 1 };
+    const geometry = { bounds: { x: 0, y: 0, ...dimensions }, excluded: [] };
+    expect(generateRegularPlants(dimensions, { ...inputs, marginWidth: 0, marginLength: 0 }, [], 0, geometry).positions)
+      .toContainEqual({ x_m: 0, y_m: 0 });
+    expect(generateRegularPlants(dimensions, { ...inputs, marginWidth: 1.5, marginLength: 0.5 }, [], 0, geometry))
+      .toMatchObject({ positions: [], problem: 'noFit' });
   });
 });

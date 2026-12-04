@@ -7,7 +7,7 @@ import type { StemCoordinates } from '../api/types';
 import { LocalizedDecimalField } from '../components/inputs/LocalizedDecimalField';
 import { useTranslation } from '../i18n';
 import {
-  generateRegularPlants, MAX_INDIVIDUAL_POSITIONS, type RegularPlantInputs,
+  defaultEdgeMargins, generateRegularPlants, MAX_INDIVIDUAL_POSITIONS, type RegularPlantInputs,
 } from '../pages/individualPlantGeneration';
 import type { RectSize } from '../pages/graphicalLayoutUtils';
 import type { PlantGenerationGeometry } from '../pages/graphicalPlantPlacement';
@@ -17,6 +17,8 @@ interface Props {
   container?: () => HTMLElement;
   dimensions: RectSize;
   suggestedSpacing: Pick<RegularPlantInputs, 'plantSpacing' | 'rowSpacing'>;
+  /** Plant diameter in metres; with the spacing it sets the automatic edge margins (#2140). */
+  canopy?: number | null;
   occupied: readonly StemCoordinates[];
   existingCount: number;
   geometry?: PlantGenerationGeometry;
@@ -81,18 +83,23 @@ function PositionPreview({
 
 /** Shared by graphical placement and the planting-plan creation flow. */
 export function IndividualPlantGenerationDialog({
-  container, dimensions, suggestedSpacing, occupied, existingCount, geometry, countLimit, initialCount = null, confirmLabel, onConfirm, onClose,
+  container, dimensions, suggestedSpacing, canopy, occupied, existingCount, geometry, countLimit, initialCount = null, confirmLabel, onConfirm, onClose,
 }: Props) {
   const { t } = useTranslation(['fields', 'common']);
   const tr = (key: string) => t(`fields:individualPlants.generation.${key}`);
   const title = useId();
-  const [inputs, setInputs] = useState<RegularPlantInputs>({
-    count: typeof initialCount === 'number' ? initialCount : null,
-    marginWidth: 0, marginLength: 0, along: 'length', ...suggestedSpacing,
+  // Margins stay automatic (undefined) until entered, so they follow spacing and orientation (#2140).
+  const [inputs, setInputs] = useState<Omit<RegularPlantInputs, 'marginWidth' | 'marginLength'>
+    & Partial<Pick<RegularPlantInputs, 'marginWidth' | 'marginLength'>>>({
+    count: typeof initialCount === 'number' ? initialCount : null, along: 'length', ...suggestedSpacing,
   });
   const [mode, setMode] = useState<'exact' | 'max'>(initialCount === 'max' ? 'max' : 'exact');
   const update = (change: Partial<RegularPlantInputs>) => setInputs(previous => ({ ...previous, ...change }));
-  const preview = generateRegularPlants(dimensions, { ...inputs, count: mode === 'max' ? 'max' : inputs.count },
+  const automaticMargins = defaultEdgeMargins(inputs, inputs.along, canopy, dimensions);
+  const marginWidth = inputs.marginWidth !== undefined ? inputs.marginWidth : automaticMargins.marginWidth;
+  const marginLength = inputs.marginLength !== undefined ? inputs.marginLength : automaticMargins.marginLength;
+  const preview = generateRegularPlants(dimensions,
+    { ...inputs, marginWidth, marginLength, count: mode === 'max' ? 'max' : inputs.count },
     occupied, existingCount, geometry, countLimit);
   const number = (value: number | bigint) => new Intl.NumberFormat(getActiveFormattingLocale()).format(value);
   const summary = t('fields:individualPlants.generation.summary', {
@@ -138,10 +145,10 @@ export function IndividualPlantGenerationDialog({
               onInvalidValue={() => update({ rowSpacing: null })} />
           </Stack>
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
-            <LocalizedDecimalField fullWidth size="small" label={tr('marginWidth')} value={inputs.marginWidth}
+            <LocalizedDecimalField fullWidth size="small" label={tr('marginWidth')} value={marginWidth}
               onValueChange={marginWidth => update({ marginWidth })}
               onInvalidValue={() => update({ marginWidth: null })} />
-            <LocalizedDecimalField fullWidth size="small" label={tr('marginLength')} value={inputs.marginLength}
+            <LocalizedDecimalField fullWidth size="small" label={tr('marginLength')} value={marginLength}
               onValueChange={marginLength => update({ marginLength })}
               onInvalidValue={() => update({ marginLength: null })} />
           </Stack>

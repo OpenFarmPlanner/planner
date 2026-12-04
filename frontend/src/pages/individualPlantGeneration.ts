@@ -169,6 +169,51 @@ function centimetres(value: number | null): number | null {
   return rounded <= MAX_COORDINATE_CM && Math.abs(value * CM - rounded) <= TOLERANCE ? rounded : null;
 }
 
+/**
+ * The clearance a regular fill keeps by default from the target's edges and from the areas it leaves
+ * out (#2140), in metres per axis: half the spacing on that axis, so neighbouring areas keep the full
+ * spacing, or half the plant diameter when larger, so the canopy stays inside. When `size` is too
+ * narrow for that clearance on an axis but still holds the canopy, that axis gets one centred row.
+ * Rounded to whole centimetres, the precision of positions. Unknown values count as 0.
+ */
+export function defaultEdgeMargins(
+  { plantSpacing, rowSpacing }: Pick<RegularPlantInputs, 'plantSpacing' | 'rowSpacing'>,
+  along: RegularPlantInputs['along'], canopy: number | null | undefined, size?: RectSize | null,
+): { marginWidth: number; marginLength: number } {
+  const radius = Number.isFinite(canopy) && Number(canopy) > 0 ? Number(canopy) / 2 : 0;
+  const clearance = (step: number | null, extent: number | undefined) => {
+    const half = step !== null && Number.isFinite(step) && step > 0 ? step / 2 : 0;
+    const margin = Math.max(0, Math.ceil(Math.max(half, radius) * CM - TOLERANCE)) / CM;
+    if (extent === undefined || !(extent > 0) || extent >= 2 * margin - TOLERANCE || extent < 2 * radius - TOLERANCE) {
+      return margin;
+    }
+    return Math.floor(extent / 2 * CM + TOLERANCE) / CM;
+  };
+  const [acrossWidth, acrossLength] = along === 'width' ? [plantSpacing, rowSpacing] : [rowSpacing, plantSpacing];
+  return {
+    marginWidth: clearance(acrossWidth, size?.width),
+    marginLength: clearance(acrossLength, size?.height),
+  };
+}
+
+/** Grid points may lie on the inset edge but must stay off an excluded area's widened edge. */
+const EDGE_EPSILON_M = 1e-6;
+
+/** Keeps the margins towards the usable bounds and around every excluded area, not only the frame's edges. */
+function withClearance(geometry: PlantGenerationGeometry | undefined, marginX: number, marginY: number) {
+  if (!geometry || (marginX <= 0 && marginY <= 0)) return geometry;
+  const { bounds } = geometry;
+  const widen = (margin: number) => (margin > 0 ? margin - EDGE_EPSILON_M : 0);
+  return {
+    // A target narrower than twice its margin gets a negative extent and so no grid points.
+    bounds: { x: bounds.x + marginX, y: bounds.y + marginY, width: bounds.width - 2 * marginX, height: bounds.height - 2 * marginY },
+    excluded: geometry.excluded.map(rect => ({
+      x: rect.x - widen(marginX), y: rect.y - widen(marginY),
+      width: rect.width + 2 * widen(marginX), height: rect.height + 2 * widen(marginY),
+    })),
+  };
+}
+
 function gridAxis(size: number, margin: number, step: number): Axis {
   const last = Math.min(MAX_COORDINATE_CM, Math.floor(size * CM + TOLERANCE) - margin);
   return { first: margin, step, slots: Math.max(0, Math.floor((last - margin) / step) + 1) };
@@ -280,7 +325,8 @@ export function generateRegularPlants(
   const rows = alongWidth ? gridAxis(dimensions.height, lengthMargin, row)
     : gridAxis(dimensions.width, widthMargin, row);
   const { blocked, count: blockedSlots } = blockedCells(rows, columns, occupied, alongWidth);
-  const bands = availableBands(rows, columns, alongWidth, blocked, geometry);
+  const bands = availableBands(rows, columns, alongWidth, blocked,
+    withClearance(geometry, widthMargin / CM, lengthMargin / CM));
   const freeSlots = bands.reduce((total, band) => total + BigInt(band.last - band.first + 1)
     * BigInt(band.columns.reduce((width, span) => width + span.last - span.first + 1, 0)), 0n);
   const maxAdditional = freeSlots > BigInt(remaining) ? remaining : Number(freeSlots);

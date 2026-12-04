@@ -362,10 +362,16 @@ an unfinished second point, then leaves the tool. The working target is the
 selected bed, else the selected parcel, else the location (camera unchanged);
 the editor names it, and drawn points are clamped to it and snapped to
 centimetres. A row places plants from start to end at the effective in-row
-spacing. An area fills the rectangle from its corner at the effective spacing
-(`areaPlants`), skipping the target's excluded child areas (#1669) and occupied
-positions, and *Fill the whole area* does the same for the target's usable
-space. In a measured bed, an area of a crop without a plant diameter becomes one
+spacing. An area fills the rectangle at the effective spacing (`areaPlants`),
+skipping the target's excluded child areas (#1669) and occupied positions, and
+*Fill the whole area* does the same for the target's usable space. Fills and
+rows keep an edge clearance from the target's border and around excluded areas
+(#2140, `defaultEdgeMargins`): per axis half the spacing, or half the plant
+diameter when larger, so canopies stay inside and neighbouring areas keep the
+full spacing; an axis too narrow for that but wide enough for the canopy gets
+one centred row. The margins under More options show this value and override it
+once entered (0 places plants on the edge again); a crop change makes them
+automatic again. List's generation dialog uses the same default. In a measured bed, an area of a crop without a plant diameter becomes one
 bed-bound crop layout in the crop layout editor instead of a record per plant;
 crops with a diameter stay individual plants, and Single and Row always do. A
 drawn area keeps move and resize handles and numeric dimensions under More

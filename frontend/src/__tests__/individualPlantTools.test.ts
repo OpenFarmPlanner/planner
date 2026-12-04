@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  areaFromCorners, areaPlants, clampToBounds, createTargetFrame, rowPoints, worldRectOf,
-} from '../pages/individualPlantTools';
+import { areaFromCorners, areaPlants, clampToBounds, createTargetFrame, insetRect, rowPoints, worldRectOf } from '../pages/individualPlantTools';
 
 const spacing = { plantSpacing: 0.5, rowSpacing: 1, marginWidth: 0, marginLength: 0, along: 'length' as const };
 const wholeBed = { bounds: { x: 0, y: 0, width: 2, height: 4 }, excluded: [] };
@@ -74,5 +72,13 @@ describe('target frame (#2117)', () => {
     expect(frame.toLocal({ x: 250, y: 200 })).toEqual({ x_m: 2, y_m: 1 });
     expect(worldRectOf(frame, { x: 0, y: 0, width: 2, height: 1 })).toEqual({ x: 250, y: 100, width: 50, height: 100 });
     expect(createTargetFrame(() => null)).toBeNull();
+  });
+});
+
+describe('insetRect (#2140)', () => {
+  it('keeps the margins inside the bounds and reports when nothing is left', () => {
+    expect(insetRect({ x: 1, y: 2, width: 6, height: 8 }, 0.25, 0.75)).toEqual({ x: 1.25, y: 2.75, width: 5.5, height: 6.5 });
+    expect(insetRect({ x: 0, y: 0, width: 1, height: 1 }, 0.5, 0.5)).toEqual({ x: 0.5, y: 0.5, width: 0, height: 0 });
+    expect(insetRect({ x: 0, y: 0, width: 1, height: 1 }, 0.6, 0)).toBeNull();
   });
 });
