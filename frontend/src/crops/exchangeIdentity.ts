@@ -30,18 +30,33 @@ const foldCodePoint = (char: string): string => {
  */
 const caseFold = (text: string): string => Array.from(text, foldCodePoint).join('');
 
+/**
+ * Python's whitespace (`str.isspace()`, used by `split()`, `strip()` and the
+ * backend's `\s`). Unlike JavaScript's `\s` it has U+001C–U+001F and U+0085
+ * but not U+FEFF.
+ */
+const SPACE = '[\\t\\n\\v\\f\\r\\x1c-\\x20\\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]';
+const SPACES = new RegExp(`${SPACE}+`);
+const OUTER_SPACES = new RegExp(`^${SPACE}+|${SPACE}+$`, 'g');
+
+/** Python's `' '.join(text.split())`. */
+const collapseSpaces = (text: string): string => text.split(SPACES).filter(Boolean).join(' ');
+
 export const normalizeIdentityText = (value: unknown): string => (
-  typeof value === 'string' || typeof value === 'number' ? caseFold(String(value).trim().split(/\s+/).join(' ')) : ''
+  typeof value === 'string' || typeof value === 'number' ? caseFold(collapseSpaces(String(value))) : ''
 );
 
-// Longer patterns first, as in the backend.
+/**
+ * The backend's legal suffixes, longer patterns first. Its case-insensitive
+ * match also lets "i" match the dotless "ı" that folding keeps.
+ */
 const LEGAL_SUFFIXES = [
-  /\s+co\.?\s+kg\s*$/, /\s+e\.u\.\s*$/, /\s+ltd\.?\s*$/, /\s+inc\.?\s*$/,
-  /\s+gmbh\s*$/, /\s+gbr\s*$/, /\s+kg\s*$/, /\s+og\s*$/, /\s+ag\s*$/,
-];
+  '\\s+co\\.?\\s+kg\\s*$', '\\s+e\\.u\\.\\s*$', '\\s+ltd\\.?\\s*$', '\\s+[iı]nc\\.?\\s*$',
+  '\\s+gmbh\\s*$', '\\s+gbr\\s*$', '\\s+kg\\s*$', '\\s+og\\s*$', '\\s+ag\\s*$',
+].map(pattern => new RegExp(pattern.replaceAll('\\s', SPACE)));
 
 export const normalizeSupplierIdentity = (value: unknown): string => (
-  LEGAL_SUFFIXES.reduce((name, suffix) => name.replace(suffix, ''), normalizeIdentityText(value)).trim()
+  LEGAL_SUFFIXES.reduce((name, suffix) => name.replace(suffix, ''), normalizeIdentityText(value)).replace(OUTER_SPACES, '')
 );
 
 /** One key per crop: name and variety, an absent variety being the general crop. */

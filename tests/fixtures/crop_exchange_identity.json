@@ -19,6 +19,10 @@
     ["ı", "ı"],
     ["ᏚᎢᎵᎬᎢᎬᏒ", "ᏚᎢᎵᎬᎢᎬᏒ"],
     ["ꮪꭲꮅꭼꭲꭼꮢ", "ᏚᎢᎵᎬᎢᎬᏒ"],
+    ["a\u001fb", "a b"],
+    ["a\u0085b", "a b"],
+    ["a\ufeffb", "a\ufeffb"],
+    ["\u3000Karotte\u2028", "karotte"],
     ["   ", ""]
   ],
   "supplier": [
@@ -31,6 +35,9 @@
     ["Arche Noah", "arche noah"],
     ["Sativa e.U.", "sativa"],
     ["Maſs Seeds GmbH", "mass seeds"],
+    ["Seeds\u00a0GmbH", "seeds"],
+    ["Seeds\ufeffGmbH", "seeds\ufeffgmbh"],
+    ["Green ınc", "green"],
     ["   ", ""]
   ]
 }
