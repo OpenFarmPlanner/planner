@@ -179,3 +179,12 @@ describe('workbook formulas and layout (#2001)', () => {
     }
   });
 });
+
+describe('distinctHeadings', () => {
+  it('keeps numbered headings unique when a heading already looks numbered', async () => {
+    const { distinctHeadings } = await import('../export/tabularSheet');
+    const result = distinctHeadings(['Notes', 'notes', 'Notes (2)']);
+    expect(new Set(result.map(h => h.toLowerCase())).size).toBe(3);
+    expect(result[0]).toBe('Notes');
+  });
+});

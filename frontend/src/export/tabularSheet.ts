@@ -71,11 +71,18 @@ export function sheetFromRecords<Key extends string>(
 
 /** Numbers repeated headings of one sheet ("Notes (2)"), ignoring case, so every heading maps to one column. */
 export function distinctHeadings(headings: readonly string[]): string[] {
-  const seen = new Map<string, number>();
+  const used = new Set<string>();
+  const counts = new Map<string, number>();
   return headings.map(heading => {
-    const count = (seen.get(heading.toLowerCase()) ?? 0) + 1;
-    seen.set(heading.toLowerCase(), count);
-    return count > 1 ? `${heading} (${count})` : heading;
+    let count = counts.get(heading.toLowerCase()) ?? 0;
+    let candidate: string;
+    do {
+      count += 1;
+      candidate = count > 1 ? `${heading} (${count})` : heading;
+    } while (used.has(candidate.toLowerCase()));
+    counts.set(heading.toLowerCase(), count);
+    used.add(candidate.toLowerCase());
+    return candidate;
   });
 }
 
