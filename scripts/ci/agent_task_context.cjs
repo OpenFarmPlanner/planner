@@ -66,7 +66,8 @@ function github(endpoint, ...args) {
   if (result.error || result.status !== 0 || !response || response.status !== 200) {
     throw verificationError(endpoint, result, response);
   }
-  const value = JSON.parse(response.body);
+  let value;
+  try { value = JSON.parse(response.body); } catch { throw new Error('Incomplete GitHub task context.'); }
   if (value.errors) throw new Error('Incomplete GitHub task context.');
   return value;
 }
