@@ -310,7 +310,9 @@ known) as a warning, never as an invalid entry; the result reports created
 relations, free-text names and conflicts. For an existing crop the preview
 diff also lists each neighbour the import would add and each note it would
 change in the import's note language
-(`preview_import_companions` in `farm/services/crop_companions.py`); a crop
+(`preview_import_companions` in `farm/services/crop_companions.py`, against
+the project's Kulturen and relations loaded once per preview batch by
+`ImportCompanionIndex`, so the cost does not grow per row); a crop
 whose stored neighbours already match is shown as unchanged and is not sent
 (see [Preview groups](./crop-spreadsheet-import.md#preview-groups-2109)).
 

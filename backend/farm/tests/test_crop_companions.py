@@ -8,6 +8,7 @@ from django.utils import timezone
 from accounts.trust import grant_established_trust
 from crops.models import CropSpecies
 from farm.models import Bed, Crop, CropCompanion, EntityRevision, PlantingPlan, Project, PublicCrop
+from farm.services.crop_companions import ImportCompanionIndex, find_kultur
 from farm.tests.api_base import ProjectApiTestCase
 
 COMPANIONS_URL = '/openfarmplanner/api/crop-companions/'
@@ -443,6 +444,33 @@ class CompanionImportTests(CropCompanionTestCase):
             [(entry['action'], entry['neighbour']) for entry in diff[0]], [('add', 'Kartoffel')],
         )
         self.assertFalse(Crop.objects.filter(name='Paprika', variety='').exists())
+
+    def test_the_preview_index_finds_the_kultur_find_kultur_finds(self) -> None:
+        species = CropSpecies.objects.create(name='Companion index species')
+        other_species = CropSpecies.objects.create(name='Companion index other species')
+        linked_kultur = Crop.objects.create(
+            name='Indexkultur', crop_species=species, project=self.project,
+        )
+        crops = [
+            self.tomato,
+            Crop.objects.create(
+                name='Indexkultur', variety='Linked', crop_species=species, project=self.project,
+            ),
+            Crop.objects.create(name='Tomate', variety='Unlinked', project=self.project),
+            # A linked Sorte has the Kultur of its species only, never one by name.
+            Crop.objects.create(
+                name='Tomate', variety='Other species', crop_species=other_species,
+                project=self.project,
+            ),
+            Crop.objects.create(name='Ohne Kultur', variety='Sorte', project=self.project),
+        ]
+        index = ImportCompanionIndex(self.project.id)
+
+        with self.assertNumQueries(1):
+            found = [index.kultur_id(crop) for crop in crops]
+
+        self.assertEqual(found, [getattr(find_kultur(crop), 'pk', None) for crop in crops])
+        self.assertEqual(found, [self.tomato.pk, linked_kultur.pk, self.tomato.pk, None, None])
 
     def test_preview_counts_names_of_the_same_file_as_known(self):
         response = self.client.post(PREVIEW_URL, [

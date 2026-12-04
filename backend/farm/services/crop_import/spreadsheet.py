@@ -19,6 +19,7 @@ from farm.models import Crop, Project, Supplier
 from farm.services.crop_companions import (
     LEGACY_COMPANION_LIMIT_CODE,
     CompanionNameResolver,
+    ImportCompanionIndex,
     apply_import_companions,
     link_free_text_companions,
     preview_import_companions,
@@ -507,6 +508,7 @@ def preview_crop_import(
               if _is_importable_row(row) and isinstance(row.get('name'), str)),
         ],
     )
+    companion_index = ImportCompanionIndex(project.id)
 
     for idx, crop_data in enumerate(rows):
         if idx in duplicates:
@@ -540,7 +542,8 @@ def preview_crop_import(
             apply_plant_health_cell(crop_data, project.pk, matching_crop)
             apply_specific_property_cells(crop_data, matching_crop)
             companions, companion_changes = preview_import_companions(
-                resolver, crop_data, matching_crop, language=companion_note_language,
+                resolver, crop_data, matching_crop,
+                index=companion_index, language=companion_note_language,
             )
             timing_window_issues = [
                 *germination_issues, *apply_timing_window_cells(crop_data, matching_crop),

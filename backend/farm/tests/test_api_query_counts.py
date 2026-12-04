@@ -74,6 +74,11 @@ PLANT_FAMILY_KEYS = ('Brassicaceae', 'Solanaceae', 'Apiaceae')
 # migration, so that one list serves a full page instead of the fixture rows.
 PAGE_SIZE = 100
 
+# What comparing an import preview's neighbours costs on top of the same rows
+# without neighbours: the Kultur index, the project's relations, and resolving
+# the three distinct neighbour names.
+COMPANION_PREVIEW_QUERIES = 9
+
 
 class ListEndpointQueryCountTest(ProjectApiTestCase):
     """Each list endpoint must cost the same number of queries for every row."""
@@ -1688,3 +1693,71 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
                 if row['source_public_crop'] is None:
                     self.assertFalse(row['public_update_available'])
                     self.assertEqual(row['description_language_code'], 'en')
+
+    def _import_preview_rows(self, count: int, *, neighbours: bool) -> list[dict[str, object]]:
+        """``count`` existing Kulturen and Sorten whose rows name the same three neighbours.
+
+        Every Kultur has a stored pair with the crop neighbour; half the rows
+        change its note. Shared names keep the per-name resolution constant,
+        so only lookups made per row or per neighbour change the count.
+        """
+        basil, _ = Crop.objects.get_or_create(
+            project=self.project, name='Preview basil', variety='',
+        )
+        rows: list[dict[str, object]] = []
+        for index in range(count):
+            kultur, _ = Crop.objects.get_or_create(
+                project=self.project, name=f'Preview crop {index}', variety='',
+            )
+            Crop.objects.get_or_create(
+                project=self.project, name=kultur.name, variety=f'Sorte {index}',
+            )
+            first, second = sorted((kultur, basil), key=lambda crop: crop.pk)
+            CropCompanion.objects.get_or_create(
+                project=self.project, crop=first, companion_crop=second,
+                defaults={'kind': CropCompanion.KIND_GOOD, 'notes': {'de': 'Stored'}},
+            )
+            kultur_row: dict[str, object] = {'name': kultur.name}
+            variety_row: dict[str, object] = {'name': kultur.name, 'variety': f'Sorte {index}'}
+            if neighbours:
+                kultur_row['good_companions'] = [
+                    {'name': 'Preview basil', 'note': 'Changed' if index % 2 else 'Stored'},
+                    {'name': 'Brassicaceae'}, {'name': 'Blühstreifen'},
+                ]
+                variety_row['good_companions'] = [
+                    {'name': 'Preview basil'}, {'name': 'Brassicaceae'},
+                ]
+            rows.extend([kultur_row, variety_row])
+        return rows
+
+    def test_crop_import_preview_compares_neighbours_with_constant_queries(self) -> None:
+        """Comparing every row's neighbours with the stored relations (#2109) adds
+        the same queries for 3 crops as for 6: the Kultur index and the
+        project's relations load once per preview, and each distinct name is
+        resolved once."""
+        url = '/openfarmplanner/api/crops/import/preview/?companion_note_language=de'
+
+        def post(rows: list[dict[str, object]]) -> list[dict[str, object]]:
+            response = self.client.post(url, rows, format='json')
+            self.assertEqual(response.status_code, 200)
+            return response.data['results']
+
+        # Plant families and species names are cached per process after first use.
+        post(self._import_preview_rows(ROW_COUNT, neighbours=True))
+        overheads = []
+        for count in (ROW_COUNT, ROW_COUNT * 2):
+            plain_rows = self._import_preview_rows(count, neighbours=False)
+            rows = self._import_preview_rows(count, neighbours=True)
+            with CaptureQueriesContext(connection) as plain:
+                post(plain_rows)
+            with CaptureQueriesContext(connection) as compared:
+                results = post(rows)
+            overheads.append(len(compared) - len(plain))
+            self.assertEqual({row['status'] for row in results}, {'update_candidate'})
+            notes = [
+                change for row in results for change in row['diff']
+                if change['field'] == 'good_companions'
+            ]
+            # Two new neighbours per Kultur, one per Sorte; every other Kultur re-notes basil.
+            self.assertEqual(len(notes), count * 3 + count // 2)
+        self.assertEqual(overheads, [COMPANION_PREVIEW_QUERIES, COMPANION_PREVIEW_QUERIES])
