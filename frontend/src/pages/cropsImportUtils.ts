@@ -148,11 +148,25 @@ export const formatImportValue = (value: unknown, field: string, t: TFunction<'c
   return formatHistoryChangeValue(toDisplayValue(value, field), field, t);
 };
 
-export const formatImportDiffChange = (change: ImportDiffChange, t: TFunction<'crops'>): string => (
-  isOfferDiffChange(change) ? formatOfferDiffChange(change, t)
-    : `${getCropFieldLabel(change.field, t)}: ${formatImportValue(change.current, change.field, t)}`
-      + ` → ${formatImportValue(change.new, change.field, t)}`
+const COMPANION_COLUMN_KEYS: Record<string, string> = Object.fromEntries(
+  CROP_COLUMNS.filter((column) => column.type === 'companions').map((column) => [column.key, column.headerKey]),
 );
+
+/** "Gute Nachbarn: Basilikum wird ergänzt", or a note the import replaces. */
+const formatCompanionDiffChange = (change: ImportDiffChange, t: TFunction<'crops'>): string => {
+  const column = t(COMPANION_COLUMN_KEYS[change.field]);
+  const name = change.neighbour ?? '';
+  if (change.action === 'add') return t('companions.import.previewAdded', { column, name });
+  const note = (value: unknown) => (typeof value === 'string' && value ? value : t('history.emptyValue'));
+  return t('companions.import.previewNoteChanged', { column, name, current: note(change.current), new: note(change.new) });
+};
+
+export const formatImportDiffChange = (change: ImportDiffChange, t: TFunction<'crops'>): string => {
+  if (isOfferDiffChange(change)) return formatOfferDiffChange(change, t);
+  if (change.field in COMPANION_COLUMN_KEYS) return formatCompanionDiffChange(change, t);
+  return `${getCropFieldLabel(change.field, t)}: ${formatImportValue(change.current, change.field, t)}`
+    + ` → ${formatImportValue(change.new, change.field, t)}`;
+};
 
 const SEED_RATE_UNIT_FIELD_BY_VALUE_FIELD: Record<string, string> = {
   seed_rate_direct_value: 'seed_rate_direct_unit',
@@ -176,6 +190,23 @@ const knownRuleMessage = (
   return null;
 };
 
+const IMPORT_ERROR_CODE_KEYS: Record<string, string> = {
+  not_sent: 'import.errors.notSent', unknown: 'import.errors.unknown',
+  companions_not_sent: 'import.errors.companionsNotSent', companions_unknown: 'import.errors.companionsUnknown',
+  invalid_crop_import_reference: 'import.errors.invalidReference',
+  ...SUPPLIER_IMPORT_ERROR_KEYS,
+  companion_notes_invalid: 'companions.import.invalid',
+  legacy_companion_import_limit: 'companions.import.legacyLimit',
+  specific_properties_invalid: 'specificProperties.importInvalid',
+  invalid_color: 'form.displayColorError',
+  color_inherit_requires_variety: 'import.colorInheritRequiresVariety',
+};
+
+/** The message key of an import error code the UI explains, if any. */
+export const importErrorCodeKey = (code: string | undefined): string | undefined => (
+  code ? IMPORT_ERROR_CODE_KEYS[code] : undefined
+);
+
 /**
  * One localized line per rejected field. Backend validation messages are
  * technical English, so a line names the field and either the rule it broke
@@ -186,18 +217,8 @@ export const formatImportFailure = (
   t: TFunction<'crops'>,
   seedRateConstraints?: Partial<SeedRateUnitConstraints> | null,
 ): string => {
-  const outcomeKeys: Record<string, string> = {
-    not_sent: 'import.errors.notSent', unknown: 'import.errors.unknown',
-    companions_not_sent: 'import.errors.companionsNotSent', companions_unknown: 'import.errors.companionsUnknown',
-    invalid_crop_import_reference: 'import.errors.invalidReference',
-    ...SUPPLIER_IMPORT_ERROR_KEYS,
-  };
-  if (entry.error_code && outcomeKeys[entry.error_code]) return t(outcomeKeys[entry.error_code]);
-  if (entry.error_code === 'companion_notes_invalid') return t('companions.import.invalid');
-  if (entry.error_code === 'legacy_companion_import_limit') return t('companions.import.legacyLimit');
-  if (entry.error_code === 'specific_properties_invalid') return t('specificProperties.importInvalid');
-  if (entry.error_code === 'invalid_color') return t('form.displayColorError');
-  if (entry.error_code === 'color_inherit_requires_variety') return t('import.colorInheritRequiresVariety');
+  const codeKey = importErrorCodeKey(entry.error_code);
+  if (codeKey) return t(codeKey);
   const importData = entry.importData ?? {};
   const fieldErrors = typeof entry.error === 'object' && entry.error !== null ? Object.keys(entry.error) : [];
   const lines = fieldErrors

@@ -447,8 +447,13 @@ class CropViewSet(ProjectScopedMixin, viewsets.ModelViewSet):
                 detail='Known crop names must be an array of strings.',
                 status_code=status.HTTP_400_BAD_REQUEST,
             )
-        note_language({'request': request}, request.query_params.get('companion_note_language'))
-        results = preview_crop_import(request.active_project, rows, known_names=known_names)
+        language = note_language(
+            {'request': request}, request.query_params.get('companion_note_language'),
+        )
+        results = preview_crop_import(
+            request.active_project, rows, known_names=known_names,
+            companion_note_language=language,
+        )
         return Response({'results': results}, status=status.HTTP_200_OK)
 
     @action(detail=False, methods=['post'], url_path='import/apply')

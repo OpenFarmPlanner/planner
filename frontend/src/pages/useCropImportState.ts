@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useReducer } from 'react';
 import type { SeedRateUnitConstraints } from '../api/types';
+import { hasActionableImportRows } from './cropImportPreview';
 import type { ImportFailedEntry, ImportPreviewResult } from './cropsPageUtils';
 
 type ImportStatus = 'idle' | 'ready' | 'preview_error' | 'applying' | 'finished';
@@ -19,6 +20,8 @@ type CropImportState = {
   previewCount: number;
   validCount: number;
   invalidEntries: string[];
+  /** Notes about values the import drops or keeps as text; never invalid entries (#2109). */
+  warnings: string[];
   payload: Record<string, unknown>[];
   previewResults: ImportPreviewResult[];
   status: ImportStatus;
@@ -37,6 +40,7 @@ type SetPreviewReadyPayload = {
   previewCount: number;
   validCount: number;
   invalidEntries: string[];
+  warnings: string[];
   payload: Record<string, unknown>[];
   previewResults: ImportPreviewResult[];
 };
@@ -52,6 +56,7 @@ const INITIAL_IMPORT_STATE: CropImportState = {
   previewCount: 0,
   validCount: 0,
   invalidEntries: [],
+  warnings: [],
   payload: [],
   previewResults: [],
   status: 'idle',
@@ -72,6 +77,7 @@ const cropImportReducer = (state: CropImportState, action: ImportAction): CropIm
         previewCount: action.payload.previewCount ?? state.previewCount,
         validCount: action.payload.validCount ?? state.validCount,
         invalidEntries: action.payload.invalidEntries ?? state.invalidEntries,
+        warnings: [],
       };
     case 'set_preview_ready':
       return {
@@ -82,6 +88,7 @@ const cropImportReducer = (state: CropImportState, action: ImportAction): CropIm
         previewCount: action.payload.previewCount,
         validCount: action.payload.validCount,
         invalidEntries: action.payload.invalidEntries,
+        warnings: action.payload.warnings,
         payload: action.payload.payload,
         previewResults: action.payload.previewResults,
       };
@@ -117,7 +124,9 @@ export const useCropImportState = () => {
     dispatch({ type: 'finish_apply', payload });
   }, []);
 
-  const hasImportableEntries = state.status === 'ready' && state.validCount > 0 && state.payload.length > 0;
+  // Rows that only match their crop are skipped, so they alone give the import nothing to do.
+  const hasImportableEntries = state.status === 'ready' && state.validCount > 0 && state.payload.length > 0
+    && hasActionableImportRows(state.previewResults);
 
   return useMemo(() => ({
     state,

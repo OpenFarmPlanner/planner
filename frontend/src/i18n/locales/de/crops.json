@@ -828,6 +828,9 @@
     "invalidEntry": "Ungültiger Eintrag",
     "newCrops": "Neue Kulturen",
     "updateCandidates": "Überschreiben möglich",
+    "unchangedCrops": "Unverändert",
+    "allCurrent_one": "Die Kultur ist bereits aktuell.",
+    "allCurrent_other": "Alle {{count}} Kulturen sind bereits aktuell.",
     "invalidEntries": "Ungültige Einträge",
     "failedEntries": "Fehler beim Import",
     "fieldsChanged_one": "{{count}} Feld ändern",
@@ -2155,7 +2158,9 @@
       "invalidRow": "Zeile {{row}}: Ungültiger Nachbarname oder ungültige Notiz. Prüfe die Namensauflösung, Sprachcodes und Textlängen.",
       "legacyLimit": "Teile Nachbareinträge im alten Format auf oder importiere weniger Zeilen auf einmal.",
       "legacyLimitRow": "Zeile {{row}}: Teile Nachbareinträge im alten Format auf oder importiere weniger Zeilen auf einmal.",
-      "legacyWarning": "Alte Kommentare sind nicht eindeutig zuordenbar und bleiben als Text erhalten: {{names}}"
+      "legacyWarning": "Alte Kommentare sind nicht eindeutig zuordenbar und bleiben als Text erhalten: {{names}}",
+      "previewAdded": "{{column}}: {{name}} wird ergänzt",
+      "previewNoteChanged": "{{column}}, {{name}}, Notiz: {{current}} → {{new}}"
     },
     "publishSkipped_one": "{{count}} Nachbar bleibt im Projekt: Er ist freier Text oder eine Kultur ohne Kulturart.",
     "publishSkipped_other": "{{count}} Nachbarn bleiben im Projekt: Sie sind freier Text oder Kulturen ohne Kulturart.",

@@ -29,7 +29,11 @@ export type ImportPreviewResult = {
   timing_window_issues?: TimingWindowImportIssue[];
 };
 
-/** One changed value; supplier-offer entries (#2000) also name the action and the supplier. */
+/**
+ * One changed value; supplier-offer entries (#2000) also name the action and
+ * the supplier, neighbour entries (`good_companions`, `bad_companions`) the
+ * action and the neighbour, with its note as `current`/`new` for an update.
+ */
 export type ImportDiffEntry = {
   field: string;
   current: unknown;
@@ -38,6 +42,7 @@ export type ImportDiffEntry = {
   supplier?: string;
   offer_field?: string;
   currency?: string;
+  neighbour?: string;
 };
 
 export type TimingWindowImportIssue = {

@@ -21,6 +21,7 @@ from farm.services.crop_companions import (
     CompanionNameResolver,
     apply_import_companions,
     link_free_text_companions,
+    preview_import_companions,
     preview_row_companions,
 )
 from farm.services.crop_inheritance import CROP_SPECIES_INVARIANT_FIELDS, lock_crop_project
@@ -486,11 +487,14 @@ def _validate_display_color_cell(data: dict[str, Any], serializer: CropSerialize
 
 def preview_crop_import(
     project: Project, rows: list, *, known_names: Iterable[str] = (),
+    companion_note_language: str = 'de',
 ) -> list[dict]:
     """One outcome per row — `create`, `update_candidate`, `duplicate`, or an error.
 
     A row naming neighbours also reports which of them would stay free text
-    (`companions`); names of rows in the same file count as known.
+    (`companions`); names of rows in the same file count as known. The diff
+    of an existing crop includes the neighbours the import would add or
+    re-note, so an empty diff means applying the row changes nothing.
     """
     results: list[dict] = []
     duplicates = _duplicate_row_indices(rows)
@@ -535,7 +539,9 @@ def preview_crop_import(
             matching_crop = _match_import_row(project, crop_data)
             apply_plant_health_cell(crop_data, project.pk, matching_crop)
             apply_specific_property_cells(crop_data, matching_crop)
-            companions = preview_row_companions(resolver, crop_data)
+            companions, companion_changes = preview_import_companions(
+                resolver, crop_data, matching_crop, language=companion_note_language,
+            )
             timing_window_issues = [
                 *germination_issues, *apply_timing_window_cells(crop_data, matching_crop),
             ]
@@ -546,9 +552,10 @@ def preview_crop_import(
                     'index': idx,
                     'status': 'update_candidate',
                     'matched_crop_id': matching_crop.id,
-                    'diff': compute_crop_diff(
-                        matching_crop, crop_data, supplier_names, offer_import,
-                    ),
+                    'diff': [
+                        *compute_crop_diff(matching_crop, crop_data, supplier_names, offer_import),
+                        *companion_changes,
+                    ],
                     'import_data': crop_data,
                 }
             else:

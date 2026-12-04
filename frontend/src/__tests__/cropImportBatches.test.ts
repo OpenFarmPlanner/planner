@@ -161,6 +161,28 @@ it('keeps update confirmation and never links companions for a skipped row', asy
   expect(applyAPI.mock.calls[0][0].confirm_updates).toBe(false);
 });
 
+it('never sends a row that matches its crop, and counts it as skipped (#2109)', async () => {
+  const payload = [
+    { name: 'Same', good_companions: [{ name: 'Basil' }] },
+    { name: 'Changed', notes: 'new' },
+    { name: 'New' },
+  ];
+  const preview: ImportPreviewResult[] = [
+    { ...previews(payload)[0], status: 'update_candidate', matched_crop_id: 11, diff: [] },
+    { ...previews(payload)[1], status: 'update_candidate', matched_crop_id: 12,
+      diff: [{ field: 'notes', current: 'old', new: 'new' }] },
+    previews(payload)[2],
+  ];
+  applyAPI.mockResolvedValueOnce({ data: { created_count: 1, updated_count: 1, skipped_count: 0,
+    errors: [], results: [{ index: 0, status: 'updated', crop_id: 12 }, { index: 1, status: 'created', crop_id: 13 }],
+  } } as never);
+  const result = await applyCropImportBatches(payload, preview, { ...options, confirm_updates: true }, progress);
+  expect(applyAPI.mock.calls[0][0].items).toEqual([payload[1], payload[2]]);
+  expect(applyAPI.mock.calls.map(([body]) => body.phase)).toEqual(['crops', 'finalize']);
+  expect(result).toMatchObject({ created_count: 1, updated_count: 1, skipped_count: 1, errors: [] });
+  expect(result.outcomes[0]).toEqual({ index: 0, status: 'skipped', crop_id: 11 });
+});
+
 it('recognizes server body-limit pages without rendering them', () => {
   expect(isImportBodyLimitError({ response: { status: 400, data: '<!doctype html>RequestDataTooBig' } })).toBe(true);
   expect(isImportBodyLimitError({ response: { status: 400, data: { detail: 'Invalid context' } } })).toBe(false);

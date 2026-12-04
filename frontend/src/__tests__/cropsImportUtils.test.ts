@@ -8,7 +8,11 @@ import {
 } from '../pages/cropsImportUtils';
 import {
   buildCompanionPreviewErrors, buildSupplierNamesPreviewErrors, buildTimingWindowPreviewWarnings,
+  type ImportPreviewResult,
 } from '../pages/cropsPageUtils';
+import {
+  buildImportPreviewMessages, groupImportPreview, hasActionableImportRows, isImportPreviewCurrent,
+} from '../pages/cropImportPreview';
 
 const t = (key: string): string => key;
 
@@ -214,5 +218,71 @@ describe('buildTimingWindowPreviewWarnings', () => {
       'Zeile 2, Direktsaatfenster, „KW 53“: Kalenderwochen von 1 bis 52 angeben. Der Wert wird nicht übernommen.',
       'Zeile 2, Keimdauer (Tage), „fk“: Bitte eine Zahl oder einen Bereich wie „18–25“ angeben. Der Wert wird nicht übernommen.',
     ]);
+  });
+});
+
+describe('preview partition (#2109)', () => {
+  const tCrops = i18n.getFixedT('de', 'crops') as unknown as (key: string, options?: Record<string, unknown>) => string;
+  const row = (index: number, extra: Partial<ImportPreviewResult>): ImportPreviewResult => ({
+    index, status: 'create', import_data: { name: `Crop ${index}` }, ...extra,
+  });
+  const results: ImportPreviewResult[] = [
+    row(0, {}),
+    row(1, { status: 'update_candidate', matched_crop_id: 1, diff: [{ field: 'notes', current: 'a', new: 'b' }] }),
+    row(2, { status: 'update_candidate', matched_crop_id: 2, diff: [],
+      companions: { count: 1, unresolved: ['Blühstreifen'] } }),
+    row(3, { status: 'update_candidate', matched_crop_id: 3,
+      timing_window_issues: [{ field: 'planting_windows', value: 'KW 53', code: 'timing_window_invalid_week' }] }),
+    row(4, { status: 'duplicate', duplicate_of_index: 0 }),
+    row(5, { error: 'Invalid', error_code: 'invalid_supplier_names' }),
+    row(6, { error: 'Invalid', error_code: 'invalid_color' }),
+    row(7, { error: 'Invalid' }),
+  ];
+
+  it('groups new, changed, unchanged, duplicate and rejected rows', () => {
+    const groups = groupImportPreview(results);
+    expect(Object.fromEntries(Object.entries(groups).map(([key, rows]) => [key, rows.map(item => item.index)])))
+      .toEqual({ created: [0], changed: [1], unchanged: [2, 3], duplicates: [4], rejected: [5, 6, 7] });
+    expect(hasActionableImportRows(results)).toBe(true);
+    expect(hasActionableImportRows([results[2], results[3], results[4], results[5]])).toBe(false);
+  });
+
+  it('keeps warnings out of the invalid entries and lists every rejected row once', () => {
+    const messages = buildImportPreviewMessages(results, index => index + 2, tCrops, {
+      invalidEntries: ['2 Zeilen ohne gültigen Namen wurden übersprungen.'],
+      warnings: ['Nicht erkannte Spalten werden ignoriert: Farbe'],
+    });
+    expect(messages.warnings).toEqual([
+      'Nicht erkannte Spalten werden ignoriert: Farbe',
+      '1 Nachbar passt zu keiner Kultur und keiner Pflanzenfamilie und wird als Text übernommen: Blühstreifen',
+      'Zeile 5, Pflanzfenster, „KW 53“: Kalenderwochen von 1 bis 52 angeben. Der Wert wird nicht übernommen.',
+    ]);
+    expect(messages.invalidEntries).toEqual([
+      '2 Zeilen ohne gültigen Namen wurden übersprungen.',
+      `Ungültiger Eintrag 7. ${tCrops('import.errors.supplierNamesInvalid')}`,
+      `Ungültiger Eintrag 8. ${tCrops('form.displayColorError')}`,
+      'Ungültiger Eintrag 9',
+    ]);
+  });
+
+  it('calls a file current only when every valid row matches and nothing was rejected', () => {
+    const unchanged = [results[2], results[3]];
+    expect(isImportPreviewCurrent(groupImportPreview(unchanged), [])).toBe(true);
+    expect(isImportPreviewCurrent(groupImportPreview(unchanged), ['1 Zeile ohne gültigen Namen wurde übersprungen.']))
+      .toBe(false);
+    for (const extra of [results[0], results[1], results[4], results[7]]) {
+      expect(isImportPreviewCurrent(groupImportPreview([...unchanged, extra]), [])).toBe(false);
+    }
+    expect(isImportPreviewCurrent(groupImportPreview([]), [])).toBe(false);
+  });
+
+  it('describes the neighbours an update adds or re-notes', () => {
+    const tDe = i18n.getFixedT('de', 'crops');
+    expect(formatImportDiffChange({
+      field: 'good_companions', action: 'add', neighbour: 'Basilikum', current: null, new: 'Basilikum',
+    }, tDe)).toBe('Gute Nachbarn: Basilikum wird ergänzt');
+    expect(formatImportDiffChange({
+      field: 'bad_companions', action: 'update', neighbour: 'Kartoffel', current: '', new: 'Krautfäule',
+    }, tDe)).toBe('Schlechte Nachbarn, Kartoffel, Notiz: Nicht gesetzt → Krautfäule');
   });
 });

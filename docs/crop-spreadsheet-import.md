@@ -163,13 +163,13 @@ existing crop the import merges, after the normal update confirmation:
 A currency change on supplier data whose target-only packages have prices is
 refused (`supplier_offer_currency_conflict`), because those prices would
 silently change currency. Invalid values report `invalid_supplier_offers`.
-Reimporting the same file is a no-op: the preview shows no change and apply
-writes no revision.
+Reimporting the same file is a no-op: the preview shows the crop as unchanged
+and the browser does not send it (see [Preview groups](#preview-groups-2109)).
 
 The preview lists new supplier data with their package count, changed values,
-added and repriced packages and a changed selection. Exemption notes from the
-file show a hint to recheck their applicability for the target farm, use and
-period. Supplier data, suppliers and the selection are written in the same
+added and repriced packages and a changed selection. Exemption notes in rows
+the import writes show a hint to recheck their applicability for the target
+farm, use and period. Supplier data, suppliers and the selection are written in the same
 transaction and grouped history entry as the crop, so the grouped undo
 reverts them together.
 
@@ -348,6 +348,39 @@ the first occurrence wins, even if it later fails validation. Supplier names
 do not distinguish crops. Results use zero-based payload indexes; the UI maps
 them back to the original spreadsheet row or JSON array position, including
 positions skipped while parsing.
+
+## Preview groups (#2109)
+
+An `update_candidate` carries the existing field diff (`compute_crop_diff`)
+plus one entry per neighbour the import would add
+(`{field: 'good_companions'|'bad_companions', action: 'add', neighbour}`) or
+whose note it would change in the import's note language (`action: 'update'`,
+`current`, `new`). An empty diff therefore means applying the row changes
+nothing. The frontend partitions the preview in `cropImportPreview.ts` and
+never compares values itself:
+
+- **New crops** to add, with their values.
+- **Changed crops** (heading "Überschreiben möglich"), listing only the
+  changed values; timing windows appear only when they change. Updates keep
+  the existing confirmation checkbox.
+- **Unchanged crops**: a count in a collapsed disclosure that lists them on
+  demand. They are never called overwrite candidates.
+- **Duplicate rows**, as before.
+- **Invalid entries**: rows without a valid name and one line per rejected
+  row with its reason where the UI knows it.
+- **Warnings** (heading "Hinweise"): neighbours kept as text, dropped cells and
+  timing-window notes. A warning never counts as an invalid entry, so the
+  app's own export round-trips without one.
+
+When every row is unchanged and nothing is new, changed, rejected, duplicate or
+unreadable, the dialog says that all crops are already current and offers
+only Close; warnings stay visible. It never says so while any row was
+rejected or skipped. The reminder to recheck seed exemption notes only
+counts rows the import writes.
+
+Unchanged rows are never sent to apply: they count as skipped in the
+result ("übersprungen") without a request, write, revision or `updated_at`
+change. Rows that changed still go through the phases below.
 
 ## Apply phases
 

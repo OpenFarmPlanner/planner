@@ -1,5 +1,6 @@
 import { cropAPI } from '../api/api';
 import type { CropImportApplyResult, CropImportRowResult } from '../api/types';
+import { isUnchangedImportRow } from './cropImportPreview';
 import type { ImportPreviewResult } from './cropsPageUtils';
 
 export const CROP_IMPORT_BATCH_ROWS = 200;
@@ -184,9 +185,13 @@ export async function applyCropImportBatches(
     } else if (row.error) {
       outcomes[row.index].status = 'error';
       result.errors.push({ index: row.index, error: row.error, error_code: row.error_code });
+    } else if (isUnchangedImportRow(row)) {
+      // Nothing to write, so no request, revision or timestamp either (#2109).
+      Object.assign(outcomes[row.index], { status: 'skipped', crop_id: row.matched_crop_id });
+      result.skipped_count += 1;
     }
   }
-  const core = preview.filter(row => !row.error && row.status !== 'duplicate')
+  const core = preview.filter(row => !row.error && row.status !== 'duplicate' && !isUnchangedImportRow(row))
     .sort((a, b) => Number(a.normalized_identity?.variety !== null) - Number(b.normalized_identity?.variety !== null)
       || a.index - b.index)
     .map(row => ({ index: row.index, data: Object.fromEntries(

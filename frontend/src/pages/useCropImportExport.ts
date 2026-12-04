@@ -14,16 +14,8 @@ import {
 } from '../crops/exportUtils';
 import { exportCropsToSpreadsheet, buildSpreadsheetFilename, type SpreadsheetExportFormat } from '../crops/spreadsheetExport';
 import { parseSpreadsheetFile } from '../crops/spreadsheetImport';
-import {
-  buildCompanionImportMessages,
-  buildCompanionPreviewWarning,
-  buildTimingWindowPreviewWarnings,
-  buildSpecificPropertyPreviewErrors,
-  buildSupplierNamesPreviewErrors,
-  buildCompanionPreviewErrors,
-  buildImportSuccessMessage,
-  mapImportErrors,
-} from './cropsPageUtils';
+import { buildCompanionImportMessages, buildImportSuccessMessage, mapImportErrors } from './cropsPageUtils';
+import { buildImportPreviewMessages } from './cropImportPreview';
 import { analyzeCropImportJson, readFileAsText } from './cropsImportUtils';
 import { useCropImportState } from './useCropImportState';
 import { applyCropImportBatches, previewCropImportBatches, CropImportBatchError, isImportBodyLimitError, isImportProjectChangedError, type ImportProgress } from './cropImportBatches';
@@ -126,23 +118,14 @@ export function useCropImportExport({
 
         try {
           const results = await previewCropImportBatches(entries, importLanguageRef.current, setImportProgress, importProjectRef.current);
-          const invalidEntries: string[] = [];
-          if (skippedRows > 0) invalidEntries.push(t('import.skippedRows', { count: skippedRows }));
-          warnings.forEach((w) => invalidEntries.push(w));
-          const companionWarning = buildCompanionPreviewWarning(results, t);
-          if (companionWarning) invalidEntries.push(companionWarning);
-          invalidEntries.push(...buildTimingWindowPreviewWarnings(
-            results,
-            (index) => rowNumbers[index] ?? index + 2,
-            t,
-          ));
-          invalidEntries.push(...buildCompanionPreviewErrors(results, (index) => rowNumbers[index] ?? index + 2, t));
-          invalidEntries.push(...buildSpecificPropertyPreviewErrors(results, (index) => rowNumbers[index] ?? index + 2, t));
-          invalidEntries.push(...buildSupplierNamesPreviewErrors(results, (index) => rowNumbers[index] ?? index + 2, t));
+          const messages = buildImportPreviewMessages(results, (index) => rowNumbers[index] ?? index + 2, t, {
+            invalidEntries: skippedRows > 0 ? [t('import.skippedRows', { count: skippedRows })] : [],
+            warnings,
+          });
           setPreviewReadyState({
             previewCount: entries.length + skippedRows,
             validCount: entries.length - results.filter((result) => result.error).length,
-            invalidEntries,
+            ...messages,
             payload: entries,
             previewResults: results.map((result) => ({
               ...result,
@@ -184,18 +167,12 @@ export function useCropImportExport({
 
         try {
           const results = await previewCropImportBatches(importAnalysis.validEntries, importLanguageRef.current, setImportProgress, importProjectRef.current);
-          const companionWarning = buildCompanionPreviewWarning(results, t);
           setPreviewReadyState({
             previewCount: importAnalysis.originalCount,
             validCount: importAnalysis.validEntries.length - results.filter((result) => result.error).length,
-            invalidEntries: [
-              ...importAnalysis.invalidEntries,
-              ...(companionWarning ? [companionWarning] : []),
-              ...buildTimingWindowPreviewWarnings(results, (index) => importAnalysis.rowNumbers[index], t),
-              ...buildCompanionPreviewErrors(results, (index) => importAnalysis.rowNumbers[index], t),
-              ...buildSpecificPropertyPreviewErrors(results, (index) => importAnalysis.rowNumbers[index], t),
-              ...buildSupplierNamesPreviewErrors(results, (index) => importAnalysis.rowNumbers[index], t),
-            ],
+            ...buildImportPreviewMessages(results, (index) => importAnalysis.rowNumbers[index], t, {
+              invalidEntries: importAnalysis.invalidEntries,
+            }),
             payload: importAnalysis.validEntries,
             previewResults: results.map(result => ({
               ...result, row_number: importAnalysis.rowNumbers[result.index],

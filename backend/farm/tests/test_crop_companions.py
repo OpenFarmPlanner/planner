@@ -372,6 +372,78 @@ class CompanionImportTests(CropCompanionTestCase):
         kulturen = {relation.crop.variety, relation.companion_crop.variety}
         self.assertEqual(kulturen, {''})
 
+    def preview_diff(
+        self, rows: list[dict[str, Any]], language: str = 'de',
+    ) -> list[list[dict[str, Any]] | None]:
+        response = self.client.post(
+            f'{PREVIEW_URL}?companion_note_language={language}', rows, format='json',
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        return [row.get('diff') for row in response.data['results']]
+
+    def test_a_reimport_of_the_stored_neighbours_previews_no_change(self) -> None:
+        # Everything an export writes: a pair, a family, free text, a pair of the
+        # other kind (a conflict, kept) and the Kultur itself (ignored).
+        relation = self.relate(self.tomato, self.potato)
+        relation.notes = {'de': 'Krautfäule', 'fr': 'Mildiou'}
+        relation.save()
+        CropCompanion.objects.create(
+            project=self.project, crop=self.tomato, companion_family_id='Brassicaceae', kind='good',
+        )
+        CropCompanion.objects.create(
+            project=self.project, crop=self.tomato, companion_text='Blühstreifen', kind='good',
+        )
+        Crop.objects.create(name='Kartoffel', variety='Linda', project=self.project)
+        revisions = EntityRevision.objects.count()
+
+        diff = self.preview_diff([{
+            'name': 'Tomate',
+            'good_companions': [
+                {'name': 'Kohlgewächse'}, {'name': 'Blühstreifen'}, {'name': 'Tomate'},
+                {'name': 'Kartoffel'},
+            ],
+            'bad_companions': [{'name': 'Kartoffel', 'note': 'Krautfäule'}, {'name': 'Kartoffel'}],
+        }])
+
+        self.assertEqual(diff, [[]])
+        self.assertEqual(CropCompanion.objects.count(), 3)
+        self.assertEqual(EntityRevision.objects.count(), revisions)
+
+    def test_the_preview_lists_neighbours_the_import_adds_or_re_notes(self) -> None:
+        relation = self.relate(self.tomato, self.potato)
+        relation.notes = {'de': 'Quelle', 'fr': 'Ancienne'}
+        relation.save()
+
+        diff = self.preview_diff([
+            {'name': 'Tomate',
+             'good_companions': [{'name': 'Basilikum'}, {'name': 'Salbei'}, {'name': 'Basilikum'}],
+             'bad_companions': [{'name': 'Kartoffel', 'note': 'Nouvelle'}]},
+            {'name': 'Basilikum'},
+        ], language='fr')
+
+        self.assertEqual(diff[0], [
+            {'field': 'good_companions', 'action': 'add', 'neighbour': 'Basilikum',
+             'current': None, 'new': 'Basilikum'},
+            {'field': 'good_companions', 'action': 'add', 'neighbour': 'Salbei',
+             'current': None, 'new': 'Salbei'},
+            {'field': 'bad_companions', 'action': 'update', 'neighbour': 'Kartoffel',
+             'current': 'Ancienne', 'new': 'Nouvelle'},
+        ])
+        self.assertIsNone(diff[1])
+        self.assertFalse(CropCompanion.objects.filter(companion_text='Salbei').exists())
+
+    def test_a_variety_row_without_kultur_previews_its_neighbours_as_added(self) -> None:
+        Crop.objects.create(name='Paprika', variety='Frühzauber', project=self.project)
+
+        diff = self.preview_diff([{
+            'name': 'Paprika', 'variety': 'Frühzauber', 'bad_companions': [{'name': 'Kartoffel'}],
+        }])
+
+        self.assertEqual(
+            [(entry['action'], entry['neighbour']) for entry in diff[0]], [('add', 'Kartoffel')],
+        )
+        self.assertFalse(Crop.objects.filter(name='Paprika', variety='').exists())
+
     def test_preview_counts_names_of_the_same_file_as_known(self):
         response = self.client.post(PREVIEW_URL, [
             {'name': 'Gurke', 'bad_companions': [{'name': 'Melone'}, {'name': 'Unbekanntes Kraut'}]},
