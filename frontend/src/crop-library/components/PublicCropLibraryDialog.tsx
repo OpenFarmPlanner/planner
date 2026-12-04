@@ -58,6 +58,9 @@ interface PublicCropLibraryDialogProps {
   onImportVarieties?: (crop: PublicCrop) => void;
   activeProjectId?: number | null;
   onBatchComplete?: (result: PublicCropBatchImportResult) => Promise<void>;
+  /** Whether the page shows a dialog it opened from an entry (variety import, link to an existing crop) on top. */
+  stackedDialogOpen?: boolean;
+  onCloseStackedDialog?: () => void;
 }
 
 const previewBadgeSx = {
@@ -69,6 +72,7 @@ const previewBadgeSx = {
 
 const PUBLIC_CROP_LIBRARY_HISTORY_KEY = 'openFarmPlannerPublicCropLibrary';
 const PUBLIC_CROP_LIBRARY_DETAIL_HISTORY_KEY = 'openFarmPlannerPublicCropLibraryDetail';
+const PUBLIC_CROP_LIBRARY_STACKED_DIALOG_HISTORY_KEY = 'openFarmPlannerPublicCropLibraryStackedDialog';
 const FULL_LIBRARY_PATH = '/app/crop-library';
 
 function LibraryEmptyState({
@@ -151,6 +155,8 @@ export function PublicCropLibraryDialog({
   onImportVarieties,
   activeProjectId,
   onBatchComplete,
+  stackedDialogOpen = false,
+  onCloseStackedDialog,
 }: PublicCropLibraryDialogProps) {
   const { t, i18n } = useTranslation('crops');
   const plantFamilies = usePlantFamilies();
@@ -244,6 +250,14 @@ export function PublicCropLibraryDialog({
     open: open && isMobileDetailStep,
     onClose: returnToResults,
     historyKey: PUBLIC_CROP_LIBRARY_DETAIL_HISTORY_KEY,
+  });
+  // A dialog the page opens from an entry has no entry of its own, so it
+  // stacks one here: Back closes it first and leaves the entry underneath.
+  useOverlayHistory({
+    open: open && stackedDialogOpen,
+    onClose: () => onCloseStackedDialog?.(),
+    historyKey: PUBLIC_CROP_LIBRARY_STACKED_DIALOG_HISTORY_KEY,
+    enabled: useMobileFilterLayout,
   });
 
   const navigate = useNavigate();

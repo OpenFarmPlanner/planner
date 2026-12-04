@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Button, Dialog, DialogActions, DialogTitle } from '@mui/material';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PublicCropLibraryDialog } from '../crop-library/components/PublicCropLibraryDialog';
@@ -689,6 +690,65 @@ describe('PublicCropLibraryDialog', () => {
     expect(goSpy).toHaveBeenCalledWith(-2);
     expect(onClose).toHaveBeenCalledTimes(1);
     goSpy.mockRestore();
+  });
+
+  it('lets Back close a dialog the page stacked on a mobile entry before returning to the results', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    const species: PublicCrop = { ...crop, id: 30, variety: '', crop_species: 101 };
+    const variety: PublicCrop = { ...crop, id: 31, crop_species: 101 };
+    function PageWithVarietyImport() {
+      const [varietyParent, setVarietyParent] = useState<PublicCrop | null>(null);
+      return (
+        <>
+          <PublicCropLibraryDialog open loading={false} error={null} importingId={null} crops={[species, variety, lettuceCrop]}
+            onClose={onClose} onSearch={vi.fn()} onImport={vi.fn()} onImportVarieties={setVarietyParent}
+            stackedDialogOpen={varietyParent !== null} onCloseStackedDialog={() => setVarietyParent(null)} />
+          <Dialog open={varietyParent !== null} aria-labelledby="stacked-variety-title">
+            <DialogTitle id="stacked-variety-title">Sorten auswählen</DialogTitle>
+            <DialogActions><Button onClick={() => setVarietyParent(null)}>Schließen</Button></DialogActions>
+          </Dialog>
+        </>
+      );
+    }
+    render(<MemoryRouter><PageWithVarietyImport /></MemoryRouter>);
+    const varietyDialog = () => screen.queryByRole('dialog', { name: 'Sorten auswählen' });
+    const historyKeys = () => Object.keys(window.history.state ?? {}).sort();
+    const entryKeys = ['openFarmPlannerPublicCropLibrary', 'openFarmPlannerPublicCropLibraryDetail', 'page'];
+
+    await user.click(await screen.findByRole('option', { name: 'Tomate' }));
+    await waitFor(() => expect(historyKeys()).toEqual(entryKeys));
+    await user.click(screen.getByRole('button', { name: i18n.t('library.varietyImport.action', { ns: 'crops' }) }));
+    expect(varietyDialog()).toBeInTheDocument();
+    await waitFor(() => expect(window.history.state).toHaveProperty('openFarmPlannerPublicCropLibraryStackedDialog'));
+
+    // Closing it with its own button consumes its entry and keeps the entry step.
+    await user.click(screen.getByRole('button', { name: 'Schließen' }));
+    await waitFor(() => expect(varietyDialog()).not.toBeInTheDocument());
+    await waitFor(() => expect(historyKeys()).toEqual(entryKeys));
+    expect(screen.getByRole('heading', { level: 6, name: 'Tomate' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: i18n.t('library.varietyImport.action', { ns: 'crops' }) }));
+    await waitFor(() => expect(window.history.state).toHaveProperty('openFarmPlannerPublicCropLibraryStackedDialog'));
+    act(() => {
+      window.history.back();
+    });
+
+    await waitFor(() => expect(varietyDialog()).not.toBeInTheDocument());
+    expect(screen.getByRole('heading', { level: 6, name: 'Tomate' })).toBeInTheDocument();
+    expect(historyKeys()).toEqual(entryKeys);
+
+    act(() => {
+      window.history.back();
+    });
+    const selectedResult = await screen.findByRole('option', { name: 'Tomate' });
+    await waitFor(() => expect(selectedResult).toHaveFocus());
+    expect(onClose).not.toHaveBeenCalled();
+
+    act(() => {
+      window.history.back();
+    });
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   });
 
   it('shows the community contribution empty state on mobile when the library is empty', async () => {

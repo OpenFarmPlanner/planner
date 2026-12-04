@@ -241,6 +241,27 @@ async function importOpenLibraryEntry(page: Page, entry: PublishResponse['public
   return crop.id;
 }
 
+/** Returns the species' general library entry (without a variety), publishing one if it is missing. */
+async function ensureGeneralLibraryEntry(page: Page): Promise<{ species: CropSpecies; entry: PublishResponse['public_crop'] }> {
+  const { results } = await apiRequest<{ results: CropSpecies[] }>(page, 'GET', '/crop-species/');
+  const species = results[0];
+  expect(species).toBeTruthy();
+  const catalog = await apiRequest<{ results: (PublishResponse['public_crop'] & { crop_species: number | null })[] }>(
+    page, 'GET', `/public-crops/?q=${encodeURIComponent(species.name)}&page_size=500`,
+  );
+  const existing = catalog.results.find((entry) => !entry.variety && entry.crop_species === species.id);
+  if (existing) {
+    return { species, entry: existing };
+  }
+  const crop = await apiRequest<Crop>(page, 'POST', '/crops/', {
+    name: species.name, crop_species: species.id, variety: '', growth_duration_days: 42, harvest_duration_days: 14,
+  });
+  const published = await apiRequest<PublishResponse>(page, 'POST', `/crops/${crop.id}/publish-public/`, {
+    accepted_public_library_terms: true, crop_species_id: species.id, publish_as_general: true, original_language_code: 'de',
+  });
+  return { species, entry: published.public_crop };
+}
+
 const libraryHistoryKeys = (page: Page): Promise<string[]> => page.evaluate(
   () => Object.keys(window.history.state ?? {}).filter((key) => key.startsWith('openFarmPlannerPublicCropLibrary')),
 );
@@ -332,6 +353,70 @@ test.describe('quick import dialog on touch phones', () => {
       }
     });
   }
+
+  test('lets Back close the variety selection on top of an entry first at 375x800', async ({ page, request }) => {
+    const scenarioId = `public-crop-library-variety-back-${Date.now()}`;
+
+    try {
+      await loginWithDeterministicProject(page, request, scenarioId, { loginAsAdmin: true });
+      const { species, entry } = await ensureGeneralLibraryEntry(page);
+      await publishTwoEntriesForAnotherProject(page, `E2E Sortenauswahl ${Date.now()}`);
+      await page.setViewportSize({ width: 375, height: 800 });
+      const dialog = quickImportDialog(page);
+      const speciesResult = dialog.getByRole('option', { name: species.name, exact: true });
+      const speciesHeading = dialog.getByRole('heading', { level: 6, name: species.name, exact: true });
+      const varietySelection = page.getByRole('dialog', { name: 'Sorten auswählen' });
+      const entryHistoryKeys = ['openFarmPlannerPublicCropLibrary', 'openFarmPlannerPublicCropLibraryDetail'];
+      const openVarietySelection = async (): Promise<void> => {
+        await openQuickImportDialog(page, species.name);
+        await speciesResult.tap();
+        await expect(speciesHeading).toBeVisible();
+        await dialog.getByRole('button', { name: 'Sorten importieren', exact: true }).tap();
+        await expect(varietySelection).toBeVisible();
+      };
+
+      // Back closes the variety selection and keeps the entry underneath,
+      // then returns to the results and finally closes the dialog.
+      await page.goto('/app/suppliers');
+      await openVarietySelection();
+      await page.goBack();
+      await expect(varietySelection).toBeHidden();
+      await expect(speciesHeading).toBeVisible();
+      await expect.poll(() => libraryHistoryKeys(page)).toEqual(entryHistoryKeys);
+      await page.goBack();
+      await expect(speciesResult).toBeFocused();
+      await page.goBack();
+      await expect(dialog).toBeHidden();
+      await page.goBack();
+      await expect(page).toHaveURL(/\/app\/suppliers$/);
+
+      // A successful import closes the selection itself and selects the new
+      // crop by replacing the URL; the entry and the history below it stay.
+      await openVarietySelection();
+      await varietySelection.getByRole('checkbox', { name: /^Alle auswählbaren Sorten/ }).uncheck();
+      const [importResponse] = await Promise.all([
+        page.waitForResponse((response) => (
+          response.url().includes(`/api/public-crops/${entry.id}/import-selection/`)
+          && response.request().method() === 'POST'
+        )),
+        varietySelection.getByRole('button', { name: 'Kultur importieren', exact: true }).tap(),
+      ]);
+      expect(importResponse.ok()).toBeTruthy();
+      const { entries } = await importResponse.json() as { entries: { crop_id: number }[] };
+      await expect(varietySelection).toBeHidden();
+      await expect(speciesHeading).toBeVisible();
+      await expect(page).toHaveURL(new RegExp(`/app/crops\\?cropId=${entries[0].crop_id}$`));
+      await expect.poll(() => libraryHistoryKeys(page)).toEqual(entryHistoryKeys);
+      await page.goBack();
+      await expect(speciesResult).toBeFocused();
+      await page.goBack();
+      await expect(dialog).toBeHidden();
+      await page.goBack();
+      await expect(page).toHaveURL(/\/app\/suppliers$/);
+    } finally {
+      await resetE2EScenario(request, scenarioId);
+    }
+  });
 });
 
 test('quick import dialog keeps its desktop split view without a back control', async ({ page, request }) => {
