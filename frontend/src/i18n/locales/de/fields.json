@@ -97,13 +97,26 @@
     },
     "objects": {
       "dimensions": "{{width}} × {{length}} m",
-      "viewDetails": "Details anzeigen",
+      "layoutType": "Pflanzmuster",
+      "plantCount_one": "{{formatted}} Pflanze",
+      "plantCount_other": "{{formatted}} Pflanzen",
+      "plantingDate": "Pflanztermin {{date}}",
       "backToGraphic": "Zurück zur Grafik",
       "desktopHint": "Rechtsklick auf einen Standort, eine Parzelle oder ein Beet öffnet das Kontextmenü.",
       "touchHint": "Standort, Parzelle oder Beet gedrückt halten, um das Kontextmenü zu öffnen.",
       "noOpenTasks": "Keine offenen Aufgaben für dieses Beet.",
+      "openDetails": {
+        "location": "Standortdetails öffnen",
+        "field": "Parzellendetails öffnen",
+        "bed": "Beetdetails öffnen",
+        "plan": "Anbauplan öffnen"
+      },
       "moreTasks_one": "+{{count}} weitere Aufgabe",
-      "moreTasks_other": "+{{count}} weitere Aufgaben"
+      "moreTasks_other": "+{{count}} weitere Aufgaben",
+      "fewerTasks": "Weniger Aufgaben anzeigen"
+    },
+    "plantings": {
+      "title": "Pflanzungen"
     },
     "taskLayer": {
       "tomorrow": "Morgen",
@@ -200,9 +213,6 @@
       "field": "Parzellendetails",
       "bed": "Beetdetails"
     },
-    "location": "Standort",
-    "parentField": "Parzelle",
-    "area": "Fläche",
     "areaSelection": {
       "label": "Auswahl von Anbauflächen",
       "count_one": "{{formatted}} Anbaufläche ausgewählt",
@@ -566,8 +576,7 @@
       "count_other": "{{formatted}} Pflanzen ausgewählt",
       "hint": "Pflanzen antippen oder anklicken, um sie auszuwählen",
       "remove": "Pflanzen entfernen",
-      "clear": "Auswahl aufheben",
-      "start": "Mehrere auswählen"
+      "clear": "Auswahl aufheben"
     },
     "tools": {
       "label": "Platzierungswerkzeug",

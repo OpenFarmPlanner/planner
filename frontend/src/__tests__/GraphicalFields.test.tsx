@@ -477,7 +477,14 @@ describe("GraphicalFields", async () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(onOpenDetails).not.toHaveBeenCalled();
     expect(listAreaPlansMock).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Details anzeigen' }));
+    // The name, then its kind and parent, then its size, without a generic heading (#2124).
+    const preview = screen.getByRole('region', { name: 'Beet 1' });
+    expect(within(preview).getByRole('heading', { level: 2 })).toHaveTextContent(/^Beet 1$/);
+    expect(within(preview).getByText('Beet · Parzelle A')).toBeVisible();
+    expect(within(preview).getByText('4 × 10 m · 80 m²')).toBeVisible();
+    expect(within(preview).queryByRole('button', { name: 'Mehrere auswählen' })).not.toBeInTheDocument();
+    expect(within(preview).queryByRole('button', { name: 'Pflanzen hinzufügen' })).not.toBeInTheDocument();
+    fireEvent.click(within(preview).getByRole('button', { name: 'Beetdetails öffnen' }));
     expect(onOpenDetails).toHaveBeenCalledWith('bed', 100);
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('region', { name: 'Beet 1' })).not.toBeInTheDocument();

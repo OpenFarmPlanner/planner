@@ -97,13 +97,26 @@
     },
     "objects": {
       "dimensions": "{{width}} × {{length}} m",
-      "viewDetails": "View details",
+      "layoutType": "Planting layout",
+      "plantCount_one": "{{formatted}} plant",
+      "plantCount_other": "{{formatted}} plants",
+      "plantingDate": "Planting date {{date}}",
       "backToGraphic": "Back to graphic",
       "desktopHint": "Right-click a location, parcel, or bed to open its context menu.",
       "touchHint": "Press and hold a location, parcel, or bed to open its context menu.",
       "noOpenTasks": "No open tasks for this bed.",
+      "openDetails": {
+        "location": "Open location details",
+        "field": "Open field details",
+        "bed": "Open bed details",
+        "plan": "Open planting plan"
+      },
       "moreTasks_one": "+{{count}} more task",
-      "moreTasks_other": "+{{count}} more tasks"
+      "moreTasks_other": "+{{count}} more tasks",
+      "fewerTasks": "Show fewer tasks"
+    },
+    "plantings": {
+      "title": "Plantings"
     },
     "taskLayer": {
       "tomorrow": "Tomorrow",
@@ -200,9 +213,6 @@
       "field": "Field details",
       "bed": "Bed details"
     },
-    "location": "Location",
-    "parentField": "Field",
-    "area": "Area",
     "areaSelection": {
       "label": "Growing area selection",
       "count_one": "{{formatted}} growing area selected",
@@ -566,8 +576,7 @@
       "count_other": "{{formatted}} plants selected",
       "hint": "Tap or click plants to select them",
       "remove": "Remove plants",
-      "clear": "Clear selection",
-      "start": "Select multiple"
+      "clear": "Clear selection"
     },
     "tools": {
       "label": "Placement tool",

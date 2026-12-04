@@ -160,8 +160,8 @@ test('shows phases and shared plan tasks on orchard and mixed-bed markers in all
   await expect(tooltip).toHaveCount(0);
   await clickStem(page, first.id);
   const selected = preview(page);
-  await expect(selected).toContainText('Pflanze 1 von 2 · Geplantes Wachstum');
-  await expect(selected).toContainText(bed.name);
+  await expect(selected).toContainText(`Pflanze 1 von 2 · ${bed.name}`);
+  await expect(selected).toContainText('Geplantes Wachstum');
   await expect(selected.getByText(overdueTitle, { exact: true })).toHaveCount(1);
   await expect(selected.getByRole('listitem').filter({ hasText: overdueTitle })).toContainText(/Überfällig.*12.5.2026/);
   await expect(selected.getByRole('listitem').filter({ hasText: upcomingTitle })).toContainText('in 2 Tagen');
@@ -172,11 +172,11 @@ test('shows phases and shared plan tasks on orchard and mixed-bed markers in all
   page.on('request', request => {
     if (request.method() === 'PATCH' && new URL(request.url()).pathname.includes('/tasks/')) writes.push(request.url());
   });
-  await preview(page).getByRole('button', { name: new RegExp(overdueTitle) }).click();
+  await preview(page).getByRole('checkbox', { name: new RegExp(overdueTitle) }).click();
   await expect.poll(() => stem(page, first.id)).toMatchObject({ urgency: 'upcoming', taskCount: 1 });
   const upcomingFill = (await stem(page, first.id))!.fill;
   await expect.poll(() => stem(page, second.id)).toMatchObject({ fill: upcomingFill, taskCount: null });
-  await preview(page).getByRole('button', { name: new RegExp(upcomingTitle) }).click();
+  await preview(page).getByRole('checkbox', { name: new RegExp(upcomingTitle) }).click();
   await expect.poll(() => stem(page, first.id)).toMatchObject({ urgency: null, fill: neutral });
   await expect.poll(() => shape(page, `bed-rect-${bed.id}`)).toMatchObject({ urgency: null });
   expect(writes).toHaveLength(2);
@@ -427,15 +427,27 @@ test('nudges and drags compatible saved stems together in browsing mode', async 
 test.describe('plant multi-selection by touch', () => {
   test.use({ hasTouch: true });
 
-  test('starts a selection from the inspector and toggles plants by tapping', async ({ page, request }) => {
+  test('starts a selection from the long-press menu and toggles plants by tapping', async ({ page, request }) => {
     await page.setViewportSize({ width: 768, height: 900 });
     const { plan } = await fixture(page, request, 'individual-multi-select-touch');
     const [first, second] = plan.individual_positions;
     await openGraphic(page);
     await stemTarget(page, first.id).press('Enter');
     const inspector = page.getByTestId('graphical-object-preview');
-    await inspector.getByRole('button', { name: 'Mehrere auswählen' }).tap();
+    // The inspector does not repeat the selection start; the long-press menu offers it (#2124).
+    await expect(inspector.getByRole('heading', { level: 2 })).toBeVisible();
+    await expect(inspector.getByRole('button', { name: 'Mehrere auswählen' })).toHaveCount(0);
+    await inspector.getByRole('button', { name: 'Schließen', exact: true }).tap();
+    await expect(inspector).toHaveCount(0);
+
     const bar = page.getByTestId('individual-plant-selection');
+    const firstPoint = await point(page, first.id);
+    const touch = await page.context().newCDPSession(page);
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [firstPoint] });
+    const menu = page.getByRole('menu');
+    await expect(menu).toBeVisible();
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await menu.getByRole('menuitem', { name: 'Mehrere auswählen' }).tap();
     await expect(bar.getByRole('status')).toHaveText('1 Pflanze ausgewählt');
     const target = await point(page, second.id);
     await page.touchscreen.tap(target.x, target.y);
@@ -445,18 +457,6 @@ test.describe('plant multi-selection by touch', () => {
     await expect(inspector).toHaveCount(0);
     await bar.getByRole('button', { name: 'Auswahl aufheben' }).tap();
     await expect(bar).toHaveCount(0);
-
-    const firstPoint = await point(page, first.id);
-    const touch = await page.context().newCDPSession(page);
-    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [firstPoint] });
-    const menu = page.getByRole('menu');
-    await expect(menu).toBeVisible();
-    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    await menu.getByRole('menuitem', { name: 'Mehrere auswählen' }).tap();
-    await expect(bar.getByRole('status')).toHaveText('1 Pflanze ausgewählt');
-    const next = await point(page, second.id);
-    await page.touchscreen.tap(next.x, next.y);
-    await expect(bar.getByRole('status')).toHaveText('2 Pflanzen ausgewählt');
   });
 });
 

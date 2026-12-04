@@ -1,0 +1,32 @@
+id = "2124-graphic-selection-details"
+category = "improved"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "In der Grafik zeigt eine Auswahl Name, Art und Größe, die Pflanzungen des Beets und eine übersichtliche Aufgaben-Checkliste."
+details = "Aufgaben hakst du links ab, rechts steht das Fälligkeitsdatum. Weitere Aufgaben klappst du direkt in der Seitenleiste auf, und Schaltflächen wie „Beetdetails öffnen“ sagen, wohin sie führen."
+
+[text.en]
+summary = "In the graphic, a selection shows its name, type and size, the bed’s plantings and a clear task checklist."
+details = "Tick off tasks on the left; the due date sits on the right. Further tasks expand right in the sidebar, and buttons such as “Open bed details” say where they lead."
+
+[text.fr]
+summary = "Dans le plan, une sélection affiche son nom, son type et sa taille, les séries de la planche et une liste de tâches à cocher."
+details = "Cochez les tâches à gauche ; l’échéance figure à droite. Les autres tâches se déplient dans le panneau latéral, et des boutons comme « Ouvrir les détails de la planche » indiquent où ils mènent."
+
+[text.es]
+summary = "En el plano, una selección muestra su nombre, tipo y tamaño, las series del bancal y una lista de tareas clara."
+details = "Marca las tareas a la izquierda; la fecha límite aparece a la derecha. Las demás tareas se despliegan en el panel lateral, y botones como «Abrir los detalles del bancal» indican adónde llevan."
+
+[text.it]
+summary = "Nella mappa, una selezione mostra nome, tipo e dimensioni, le serie dell’aiuola e una checklist delle attività chiara."
+details = "Spunta le attività a sinistra; la scadenza è a destra. Le altre attività si aprono direttamente nel pannello laterale, e pulsanti come «Apri i dettagli dell’aiuola» dicono dove portano."
+
+[text.pt]
+summary = "No esquema, uma seleção mostra o nome, o tipo e o tamanho, as séries do canteiro e uma lista de tarefas clara."
+details = "As tarefas marcam-se à esquerda; o prazo aparece à direita. As restantes tarefas abrem-se no painel lateral, e botões como «Abrir os detalhes do canteiro» indicam para onde levam."
+
+[text.nl]
+summary = "In de tekening toont een selectie naam, soort en grootte, de teelten van het bed en een overzichtelijke takenlijst."
+details = "Vink taken links af; de vervaldatum staat rechts. Meer taken klap je direct in de zijbalk open, en knoppen als ‘Beddetails openen’ zeggen waar ze naartoe leiden."

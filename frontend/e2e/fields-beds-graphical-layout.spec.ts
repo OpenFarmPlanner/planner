@@ -182,7 +182,7 @@ test('fits unsaved plots together and shows readable beds in the schematic view'
   await expect(page).toHaveURL(/fields-beds$/);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   const camera = await activeCamera(page);
-  await preview.getByRole('button', { name: 'Details anzeigen' }).click();
+  await preview.getByRole('button', { name: 'Beetdetails öffnen' }).click();
   await expect(page).toHaveURL(new RegExp(`/fields-beds/beds/${bedIds[0]}$`));
   await expect(page.getByRole('heading', { level: 1, name: 'Beet 1 mit einem langen lesbaren Namen' })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('graphical-bed-details.png'), animations: 'disabled' });
@@ -892,13 +892,13 @@ test.describe('location spacing in a touch-capable browser', () => {
     const scaleNames = { de: 'Maßstab', en: 'Metric scale', fr: 'Échelle métrique', es: 'Escala métrica',
       it: 'Scala metrica', pt: 'Escala métrica', nl: 'Metrische schaal' };
     for (const [locale, button, layerLabel, edit, shift, details, modeLabel, locationDetails] of [
-      ['de', 'Grafikeinstellungen', 'Ebenen', 'Flächen bearbeiten', /Umschalttaste/, 'Details anzeigen', 'Kulturen & Aufgaben', 'Standortdetails'],
-      ['en', 'Graphic settings', 'Layers', 'Edit areas', /Hold Shift/, 'View details', 'Crops & tasks', 'Location details'],
-      ['fr', 'Paramètres du graphique', 'Couches', 'Modifier les surfaces', /Maintenez Maj/, 'Voir les détails', 'Cultures et tâches', 'Détails du site'],
-      ['es', 'Ajustes del gráfico', 'Capas', 'Editar superficies', /tecla Mayús/, 'Ver detalles', 'Cultivos y tareas', 'Detalles de la ubicación'],
-      ['it', 'Impostazioni grafiche', 'Livelli', 'Modifica superfici', /premuto Maiusc/, 'Visualizza dettagli', 'Colture e attività', 'Dettagli del sito'],
-      ['pt', 'Definições do gráfico', 'Camadas', 'Editar áreas', /tecla Shift/, 'Ver detalhes', 'Culturas e tarefas', 'Detalhes da exploração'],
-      ['nl', 'Grafiekinstellingen', 'Lagen', 'Oppervlakten bewerken', /Houd Shift/, 'Details bekijken', 'Gewassen en taken', 'Locatiedetails'],
+      ['de', 'Grafikeinstellungen', 'Ebenen', 'Flächen bearbeiten', /Umschalttaste/, 'Standortdetails öffnen', 'Kulturen & Aufgaben', 'Standortdetails'],
+      ['en', 'Graphic settings', 'Layers', 'Edit areas', /Hold Shift/, 'Open location details', 'Crops & tasks', 'Location details'],
+      ['fr', 'Paramètres du graphique', 'Couches', 'Modifier les surfaces', /Maintenez Maj/, 'Ouvrir les détails du site', 'Cultures et tâches', 'Détails du site'],
+      ['es', 'Ajustes del gráfico', 'Capas', 'Editar superficies', /tecla Mayús/, 'Abrir los detalles de la ubicación', 'Cultivos y tareas', 'Detalles de la ubicación'],
+      ['it', 'Impostazioni grafiche', 'Livelli', 'Modifica superfici', /premuto Maiusc/, 'Apri i dettagli del sito', 'Colture e attività', 'Dettagli del sito'],
+      ['pt', 'Definições do gráfico', 'Camadas', 'Editar áreas', /tecla Shift/, 'Abrir os detalhes da exploração', 'Culturas e tarefas', 'Detalhes da exploração'],
+      ['nl', 'Grafiekinstellingen', 'Lagen', 'Oppervlakten bewerken', /Houd Shift/, 'Locatiedetails openen', 'Gewassen en taken', 'Locatiedetails'],
     ] as const) {
       await apiRequest(page, 'PUT', '/auth/account/language/', { ui_language: locale });
       await page.setViewportSize({ width: 375, height: 800 });
@@ -1547,11 +1547,11 @@ test('keeps an individual plant task target and its open-task state across crop 
   await dialog.getByRole('button', { name: 'Heute' }).click();
   await expect(preview).toContainText('Außerhalb des gewählten Kulturzeitraums');
   await expect(marker).toHaveAccessibleDescription(/Überfällig.*4 offene Aufgaben/);
-  await preview.getByRole('button', { name: /Zeitraumstamm prüfen.*als erledigt markieren/ }).click();
+  await preview.getByRole('checkbox', { name: /Zeitraumstamm prüfen.*als erledigt markieren/ }).click();
   await expect(marker).toHaveAccessibleDescription(/3 offene Aufgaben/);
   await expect(preview.getByText('Zeitraumstamm prüfen', { exact: true })).toHaveCount(0);
   await expect(preview.getByText(/3 offene Aufgaben/)).toHaveCount(1);
-  await preview.getByRole('button', { name: 'Anbauplan-Details', exact: true }).click();
+  await preview.getByRole('button', { name: 'Anbauplan öffnen', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/planting-plans/${plan.id}$`));
 });
 
@@ -2117,7 +2117,7 @@ test('shows the location selector only while there is a choice of locations', as
   const preview = page.getByTestId('graphical-object-preview');
   await expect(preview).toHaveAccessibleName(location.name);
   await expect(preview).not.toContainText('m²');
-  await preview.getByRole('button', { name: 'Details anzeigen' }).click();
+  await preview.getByRole('button', { name: 'Standortdetails öffnen' }).click();
   await expect(page).toHaveURL(new RegExp(`/fields-beds/locations/${location.id}$`));
   await page.getByRole('button', { name: 'Zurück zur Grafik', exact: true }).click();
   await expect(selector).toHaveCount(0);
@@ -2261,7 +2261,7 @@ test('projects demo crops by date, preserves real task urgency and remembers the
   await expect(dateButton).toBeFocused();
   await expect(dateButton).toHaveAccessibleName(/Zeitraum · .*0?1\.0?4\.2026.*10\.0?6\.2026/);
   await expect(preview).toHaveAccessibleName('Misch- und Folgebeet');
-  const projected = preview.getByRole('region', { name: 'Kulturen' });
+  const projected = preview.getByRole('region', { name: 'Pflanzungen' });
   await expect(projected.getByRole('listitem').locator('p')).toHaveText(chronologicalNames);
   await expect(projected).not.toContainText(/Geplantes Wachstum|Geplante Ernte/);
   await expect(projected.getByRole('listitem').first()).toContainText(/2026.*2026/);
@@ -2276,7 +2276,7 @@ test('projects demo crops by date, preserves real task urgency and remembers the
   await dateButton.click();
   await dateDialog.getByRole('button', { name: 'Ganze Saison' }).click();
   await target(mixed).press('Enter');
-  await expect(preview.getByRole('region', { name: 'Kulturen' }).getByRole('listitem')).toHaveCount(3);
+  await expect(preview.getByRole('region', { name: 'Pflanzungen' }).getByRole('listitem')).toHaveCount(3);
   await expect(preview).not.toContainText('Geplantes Wachstum');
   await page.keyboard.press('Escape');
   expect(reads.filter(url => url.searchParams.get('location') === String(site.id))).toHaveLength(1);

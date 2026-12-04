@@ -146,6 +146,26 @@ export function bedCropDisplayName(
   return showVariety && plan.variety ? `${name} (${plan.variety})` : name;
 }
 
+/** How the Graphic names one planting of an area: its crop, plus its plan number only when needed (#2124). */
+export interface PlantingLabel {
+  name: string;
+  /** Set when another planting of the same area has the same crop name, so the two stay distinguishable. */
+  planNumber: string | null;
+}
+
+export function plantingLabels(
+  plans: readonly BedCultivationPlan[], t: (key: string, options: { id: number | string }) => string,
+): Map<number, PlantingLabel> {
+  const names = new Map(plans.map(plan => [plan.id, bedCropDisplayName(plan, t)]));
+  const counts = new Map<string, number>();
+  for (const name of names.values()) counts.set(name, (counts.get(name) ?? 0) + 1);
+  return new Map([...names].map(([id, name]) => [id, {
+    name, planNumber: (counts.get(name) ?? 0) > 1 ? t('fields:graphical.cropLayout.planNumber', { id }) : null,
+  }]));
+}
+
+export const plantingLabelText = ({ name, planNumber }: PlantingLabel) => [name, planNumber].filter(Boolean).join(' · ');
+
 export function bedCropPhaseLabel(entry: BedCultivationEntry, t: (key: string) => string): string | null {
   if (!entry.phase) return null;
   return t(entry.recordedHarvest ? 'graphical.display.recordedHarvest' : `graphical.display.phase.${entry.phase}`);

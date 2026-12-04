@@ -99,14 +99,28 @@
     },
     "objects": {
       "dimensions": "{{width}} × {{length}} m",
-      "viewDetails": "Ver detalles",
+      "layoutType": "Disposición de la plantación",
+      "plantCount_one": "{{formatted}} planta",
+      "plantCount_many": "{{formatted}} plantas",
+      "plantCount_other": "{{formatted}} plantas",
+      "plantingDate": "Fecha de plantación {{date}}",
       "backToGraphic": "Volver al gráfico",
       "desktopHint": "Haz clic con el botón derecho en una ubicación, parcela o bancal para abrir su menú contextual.",
       "touchHint": "Mantén pulsada una ubicación, parcela o bancal para abrir su menú contextual.",
       "noOpenTasks": "No hay tareas abiertas para este bancal.",
+      "openDetails": {
+        "location": "Abrir los detalles de la ubicación",
+        "field": "Abrir los detalles de la parcela",
+        "bed": "Abrir los detalles del bancal",
+        "plan": "Abrir la serie"
+      },
       "moreTasks_one": "+{{count}} tarea más",
       "moreTasks_other": "+{{count}} tareas más",
+      "fewerTasks": "Mostrar menos tareas",
       "moreTasks_many": "+{{count}} tareas más"
+    },
+    "plantings": {
+      "title": "Series"
     },
     "taskLayer": {
       "tomorrow": "Mañana",
@@ -207,9 +221,6 @@
       "field": "Detalles de la parcela",
       "bed": "Detalles del bancal"
     },
-    "location": "Ubicación",
-    "parentField": "Parcela",
-    "area": "Superficie",
     "areaSelection": {
       "label": "Selección de superficies de cultivo",
       "count_one": "{{formatted}} superficie de cultivo seleccionada",
@@ -583,8 +594,7 @@
       "count_many": "{{formatted}} plantas seleccionadas",
       "hint": "Toca o haz clic en plantas para seleccionarlas",
       "remove": "Eliminar plantas",
-      "clear": "Borrar selección",
-      "start": "Seleccionar varios"
+      "clear": "Borrar selección"
     },
     "tools": {
       "label": "Herramienta de colocación",
