@@ -190,6 +190,7 @@ import {
   type RectViewModel,
 } from "./graphicalFieldsGeometry";
 import { previewMovedParcels, worsensAreaOverlap } from "./graphicalAreaMoves";
+import { raiseSelected } from "./graphicalDrawOrder";
 import { useAreaDrag, type AreaDragOptions, type DragSnapping } from "./graphicalAreaDrag";
 import { getGraphicalPortalContainer, useGraphicControlHeight, useGraphicalStageSize } from "./useGraphicalStageSize";
 import { formatLocalizedNumber, getActiveFormattingLocale } from "../utils/numberLocalization";
@@ -4269,6 +4270,15 @@ export default function GraphicalFields({
           };
           const overlayKey = objects.menu?.key ?? objects.selection;
           const highlight = overlayKey ? areaObjects.get(overlayKey)?.rect : null;
+          // Every outlined area is drawn above its unselected peers, with its parcel above other parcels (#2127).
+          const raisedAreaKeys = new Set([overlayKey, ...selectedAreaKeys,
+            ...(moveSelection.selection?.locationId === locationId ? moveSelection.selection.items
+              .map(item => graphicalObjectKey(moveSelection.selection!.kind, item.id)) : []),
+            dimensionEdit?.locationId === locationId ? graphicalObjectKey(dimensionEdit.kind, dimensionEdit.id) : null,
+          ].filter((key): key is string => Boolean(key)));
+          const isRaisedBed = (bed: { id: number }) => raisedAreaKeys.has(graphicalObjectKey('bed', bed.id));
+          const drawnParcels = raiseSelected(parcels, ({ rect, layout }) => (
+            raisedAreaKeys.has(graphicalObjectKey('field', rect.id)) || layout.bedRects.some(isRaisedBed)));
           const plantLabels = browseIndividualPlants && showCrops && plantObjects.size
             ? getIndividualPlantLabels([...plantObjects.values()], [...areaObjects.values()].flatMap(object =>
               object.type === 'bed' && object.rect ? [object.rect] : []), viewport,
@@ -4847,7 +4857,7 @@ export default function GraphicalFields({
                           />
                         </Group>
                       ) : null}
-                      {parcels.map(({ field, rect: currentFieldRect, layout }) => {
+                      {drawnParcels.map(({ field, rect: currentFieldRect, layout }) => {
                         const fieldId = currentFieldRect.id;
                         const { usableArea: fieldUsableArea, storedUsableArea, pixelsPerMeter, bedRects } = layout;
                         const parcelReport = geometry.parcelReports.get(fieldId);
@@ -4897,7 +4907,7 @@ export default function GraphicalFields({
                               data-outside-location={fieldsOutsideBoundary.has(fieldId) || undefined}
                               data-graphical-object-key={graphicalObjectKey('field', fieldId)}
                             />
-                            {bedRects.filter(bedVm => visibility.showBeds
+                            {raiseSelected(bedRects, isRaisedBed).filter(bedVm => visibility.showBeds
                               || matchesPlacementParent(stemDraft?.parent, { kind: 'bed', id: bedVm.id })
                               || plansByParent.has(graphicalObjectKey('bed', bedVm.id))
                             ).map((bedVm) => {
