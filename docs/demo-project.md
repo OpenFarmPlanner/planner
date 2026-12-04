@@ -52,8 +52,8 @@ open task to color each bed. Crops & tasks also shows the crop and its phase
 when the bed has room for labels. Click or tap the harvest bed, or focus it and
 press Enter, to see its open tasks in due-date order. Select a placed layout
 or an individual plant to inspect tasks for that planting plan. Each row shows
-the title, due date and, for members with permission, a completion action.
-The preview shows up to three tasks and links to the remaining tasks.
+a completion checkbox for members with permission, the title and the due date.
+The preview shows up to three tasks and expands the remaining ones in place.
 Open the crop calendar and scrub the season slider to compare phases. Choose a
 range spanning the earlier salad and the later crops in the succession bed.
 The preview lists their occupation dates in order. Check that the harvest

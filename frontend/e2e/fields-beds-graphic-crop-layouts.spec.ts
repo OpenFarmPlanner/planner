@@ -739,7 +739,7 @@ test('asks which succession layout to inspect and deletes only the selected plan
   await chooser.getByRole('menuitem', { name: new RegExp(`Anbauplan ${first.id}$`) }).click();
 
   const inspector = page.getByRole('region', { name: 'Zweifache Möhre', exact: true });
-  await expect(inspector.getByText(`Pflanztermin · 1.2.${year}`, { exact: true })).toBeVisible();
+  await expect(inspector.getByText(new RegExp(`Pflanztermin 1\\.2\\.${year}$`))).toBeVisible();
   await expect(page.getByTestId('graphical-crop-layout')).toHaveCount(0);
   const moreActions = inspector.getByRole('button', { name: 'Weitere Aktionen' });
   await moreActions.click();
@@ -1097,7 +1097,7 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   };
   await clickRegion();
   await expect(inspector).toBeVisible();
-  await expect(inspector.getByText('Pflanzen · 300')).toBeVisible();
+  await expect(inspector.getByText('300 Pflanzen')).toBeVisible();
   await expect(toolbar).toHaveCount(0);
   await expect.poll(async () => (await shapes(page, 'crop-layout-drag-proxy')).length).toBe(0);
   const layoutSnapshot = () => apiRequest<{ layout: { x_m: string; y_m: string } }>(
@@ -1255,7 +1255,7 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   await removal.getByRole('button', { name: 'Abbrechen' }).click();
   await expect(page.locator('.MuiDialog-root')).toHaveCount(0);
   await page.locator(`[data-graphical-object-target="bed:${bed.id}"]`).press('Enter');
-  await page.getByTestId('graphical-object-preview').getByRole('button', { name: /Reihenmöhre.*Anbauplan/ }).click();
+  await page.getByTestId('graphical-object-preview').getByRole('region', { name: 'Pflanzungen' }).getByRole('button', { name: /^Reihenmöhre/ }).click();
   await inspector.getByRole('button', { name: 'Weitere Aktionen' }).click();
   await cropMenu.getByRole('menuitem', { name: removeName }).click();
   await page.route(`**/api${path}`, async route => {

@@ -104,7 +104,7 @@ import { GraphicalDisplayLegend } from "./GraphicalDisplayLegend";
 import { GraphicalBedLabels } from "./GraphicalBedLabels";
 import {
   bedCropDisplayName, bedCropPhaseLabel, cropReferenceDate, includesCrops, includesTasks,
-  indexBedCultivations, projectBedCultivation, usesCropTime, type BedCultivationEntry,
+  cultivationPlan, indexBedCultivations, plantingLabels, projectBedCultivation, usesCropTime, type BedCultivationEntry,
 } from "./graphicalCultivation";
 import { graphicalBedCropFill, graphicalCropPhaseColor, graphicalGeometryOutline } from './graphicalDisplayStyle';
 import { GraphicalCanvasTools } from "./GraphicalCanvasTools";
@@ -598,6 +598,8 @@ export default function GraphicalFields({
   const previewTasks = loadLocationPlans ? bedTasks : selectedBedTasks;
   const planRequest = loadLocationPlans ? locationPlans : selectedPlans;
   const plansByBed = useMemo(() => indexBedCultivations(planRequest.plans), [planRequest.plans]);
+  const selectedBedPlantings = useMemo(() => selectedBedId === null ? undefined
+    : plantingLabels(plansByBed.get(selectedBedId) ?? [], t), [plansByBed, selectedBedId, t]);
   const cropsByBed = useMemo((): ReadonlyMap<number, readonly BedCultivationEntry[]> => {
     if (!cropReference || !individualSeason) return new Map();
     return new Map(Array.from(plansByBed, ([id, plans]) => [id, projectBedCultivation(plans, cropReference, individualSeason)]));
@@ -684,11 +686,12 @@ export default function GraphicalFields({
     refresh: planRequest.refresh,
     placePlans: placeableBedPlans,
     onPlacePlan: (id: number) => openExistingCropLayout(id),
-    positionedPlans: new Map(cropLayoutsByBed.get(selectedBedId)?.map(({ plan }) => [plan.id, planChoice(plan)])),
+    positionedPlans: new Set(cropLayoutsByBed.get(selectedBedId)?.map(({ plan }) => plan.id)),
     outsidePeriodLayouts: cropLayoutsByBed.get(selectedBedId)?.filter(entry => entry.taskOnly
       && (!objects.selectedCropLayoutIds?.length || objects.selectedCropLayoutIds.includes(entry.plan.id)))
-      .map(({ plan }) => plan.id),
+      .map(({ plan }) => cultivationPlan(plan)),
     onSelectLayout: (id: number) => objects.select(graphicalObjectKey('bed', selectedBedId), [id]),
+    labels: selectedBedPlantings,
   } : undefined;
   const coarsePointer = useMediaQuery('(pointer: coarse)');
   // The box tool is the touch route to a selection box; mice drag one directly (#2115).
@@ -5214,6 +5217,7 @@ export default function GraphicalFields({
                         setPlantSelection({ scope: selectionScope, keys: [key], mode: true });
                       },
                     } : undefined} bedTasks={previewTasks} plantTasks={bedTasks} cropPreview={cropPreview}
+                    plantingLabels={selectedBedPlantings}
                     cropLayout={selectedCropLayout} cropLayoutMenu={cropLayoutMenu}
                     onOpenCropLayoutPlan={onOpenIndividualPlan}
                     onEditCropLayout={selectedCropLayout && selectedBedId !== null && canEditPlacedCropLayout(selectedCropLayout)

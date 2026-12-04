@@ -18,7 +18,7 @@ import { GraphicalCropPreview, type CropPreviewData } from './GraphicalCropPrevi
 import { SiteSuitabilityHints } from '../components/planting-plans/rotation/SiteSuitabilityHints';
 import { BedTaskList } from '../components/tasks/BedTaskList';
 import { bedTaskUrgencyLabel, type BedTaskSummary } from '../components/tasks/bedTaskUrgency';
-import type { GrowingAreaGeometry } from '../api/types';
+import type { GrowingAreaGeometry, Task } from '../api/types';
 import type { HierarchyEntityType } from '../components/hierarchy/details/hierarchyDetailRoutes';
 import type { MetricCoverage } from '../components/hierarchy/utils/growingAreaGeometry';
 import { useTranslation } from '../i18n';
@@ -30,7 +30,7 @@ import type { useBedTasks } from '../components/tasks/useBedTasks';
 import type { Rect } from './graphicalLayoutUtils';
 import { projectViewportRect, type ViewportState } from './graphicalViewport';
 import { graphicalObjectKey, isAdditiveClick, type GraphicalObjectInteraction } from './useGraphicalObjectInteraction';
-import { bedCropPhaseLabel, type CropReference } from './graphicalCultivation';
+import { bedCropPhaseLabel, plantingLabelText, type CropReference, type PlantingLabel } from './graphicalCultivation';
 import { formatCropOccupation } from './graphicalCropTimeLabels';
 import { getGraphicalPortalContainer } from './useGraphicalStageSize';
 import type { GraphicalIndividualPlant } from './graphicalIndividualPlants';
@@ -57,37 +57,49 @@ export interface GraphicalAreaObject {
 
 export type GraphicalObject = GraphicalAreaObject | GraphicalIndividualPlant;
 
-function CropLayoutFacts({ crop, bed, phase }: { crop: CropLayoutEntry; bed: string; phase: string | null }) {
-  const { t, i18n } = useTranslation(['fields', 'plantingPlans']);
-  const locale = resolveSeasonDateLocale(i18n);
-  const { plan } = crop;
-  const format = (value: number | string, maximumFractionDigits = 3) => (
-    formatLocalizedNumber(Number(value), locale, { maximumFractionDigits })
-  );
-  return <Stack spacing={0.25}>
-    <Typography variant="caption" color="text.secondary">{[bed, phase].filter(Boolean).join(' · ')}</Typography>
-    {plan.planting_date && <Typography variant="body2">
-      {t('plantingPlans:columns.plantingDate')} · {formatSeasonDate(plan.planting_date, locale)}
-    </Typography>}
-    {plan.area_usage_sqm != null && <Typography variant="body2">
-      {t('graphical.cropLayout.allocationArea', { value: format(plan.area_usage_sqm, 2) })}
-    </Typography>}
-    {plan.row_count != null && plan.planned_row_metres != null && <Typography variant="body2">
-      {t('graphical.cropLayout.allocationRows', { count: format(plan.row_count, 0), metres: format(plan.planned_row_metres) })}
-    </Typography>}
-    {plan.plants_count != null && <Typography variant="body2">
-      {t('plantingPlans:rows.plants')} · {plan.plant_count_method === 'area'
-        ? t('plantingPlans:rows.estimate', { value: format(plan.plants_count, 0) }) : format(plan.plants_count, 0)}
-    </Typography>}
-  </Stack>;
-}
-
 const positive = (value: unknown): number | null => {
   const number = Number(value);
   return Number.isFinite(number) && number > 0 ? number : null;
 };
 
 const numberText = (value: number) => formatLocalizedNumber(value, getActiveFormattingLocale(), { maximumFractionDigits: 2 });
+
+type Fact = string | null | false | undefined;
+
+const joinFacts = (...facts: readonly Fact[]) => facts.filter(Boolean).join(' · ');
+
+/** The compact secondary lines under a selection's name (#2124): what and where it is, then its size. */
+function SelectionLines({ lines }: { lines: readonly Fact[] }) {
+  return <>{lines.filter(Boolean).map((line, index) => (
+    <Typography key={index} variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>{line}</Typography>
+  ))}</>;
+}
+
+function CropLayoutFacts({ crop, bed, phase }: { crop: CropLayoutEntry; bed: string; phase: string | null }) {
+  const { t, i18n } = useTranslation(['fields', 'plantingPlans', 'common']);
+  const locale = resolveSeasonDateLocale(i18n);
+  const { plan } = crop;
+  const format = (value: number | string, maximumFractionDigits = 3) => (
+    formatLocalizedNumber(Number(value), locale, { maximumFractionDigits })
+  );
+  const width = positive(plan.layout?.width_m);
+  const length = positive(plan.layout?.length_m);
+  const plants = plan.plants_count != null && t('graphical.objects.plantCount', {
+    count: Number(plan.plants_count),
+    formatted: plan.plant_count_method === 'area'
+      ? t('plantingPlans:rows.estimate', { value: format(plan.plants_count, 0) }) : format(plan.plants_count, 0),
+  });
+  return <SelectionLines lines={[
+    joinFacts(t('graphical.objects.layoutType'), bed),
+    joinFacts(width !== null && length !== null
+      && t('graphical.objects.dimensions', { width: numberText(width), length: numberText(length) }),
+    plan.area_usage_sqm != null && `${format(plan.area_usage_sqm, 2)} ${t('common:units.squareMeters')}`),
+    joinFacts(plan.row_count != null && plan.planned_row_metres != null
+      && t('graphical.cropLayout.allocationRows', { count: format(plan.row_count, 0), metres: format(plan.planned_row_metres) }),
+    plants),
+    joinFacts(phase, plan.planting_date && t('graphical.objects.plantingDate', { date: formatSeasonDate(plan.planting_date, locale) })),
+  ]} />;
+}
 
 function ObjectFacts({ object }: { object: GraphicalAreaObject }) {
   const { t } = useTranslation(['fields', 'hierarchy', 'common']);
@@ -96,21 +108,18 @@ function ObjectFacts({ object }: { object: GraphicalAreaObject }) {
   const area = positive(object.metrics.area_sqm) ?? (width && length ? width * length : null);
   const areaText = (value: number) => `${numberText(value)} ${t('common:units.squareMeters')}`;
   const coverage = object.coverage;
+  const single = width ?? length;
+  const dimensions = width !== null && length !== null
+    ? t('graphical.objects.dimensions', { width: numberText(width), length: numberText(length) })
+    : single !== null && `${t(width !== null ? 'hierarchy:columns.width' : 'hierarchy:columns.length')}: ${numberText(single)}`;
   return (
     <>
-      {object.parent && <Typography variant="caption" color="text.secondary">
-        {t(object.type === 'bed' ? 'graphical.parentField' : 'graphical.location')}: {object.parent}
-      </Typography>}
-      {object.metrics.geometry?.status === 'unknown' && <Typography variant="caption" color="text.secondary">
-        {t(width || length || area
-          ? 'hierarchy:geometryStatus.currentReference' : 'hierarchy:geometryStatus.unknown')}
-      </Typography>}
-      {width !== null && length !== null ? <Typography variant="caption">
-        {t('graphical.objects.dimensions', { width: numberText(width), length: numberText(length) })}
-      </Typography> : (width ?? length) !== null && <Typography variant="caption">
-        {t(width !== null ? 'hierarchy:columns.width' : 'hierarchy:columns.length')}: {numberText((width ?? length)!)}
-      </Typography>}
-      {area !== null && <Typography variant="caption">{t('graphical.area')}: {areaText(area)}</Typography>}
+      <SelectionLines lines={[
+        joinFacts(t(`hierarchy:details.entityType.${object.type}`), object.parent),
+        joinFacts(dimensions, area !== null && areaText(area)),
+        object.metrics.geometry?.status === 'unknown' && t(width || length || area
+          ? 'hierarchy:geometryStatus.currentReference' : 'hierarchy:geometryStatus.unknown'),
+      ]} />
       {coverage?.footprintArea != null && coverage.remainingArea !== null && (
         <Box component="dl" sx={{ display: 'grid', gridTemplateColumns: '1fr auto', rowGap: 0.25, columnGap: 1, m: 0 }}>
           <Typography component="dt" variant="caption">{t(object.type === 'location'
@@ -167,6 +176,8 @@ interface OverlayProps {
   bedTasks: ReturnType<typeof useBedTasks>;
   plantTasks: ReturnType<typeof useBedTasks>;
   cropPreview?: CropPreviewData;
+  /** The selected bed's planting names; a task names its planting when the bed has several (#2124). */
+  plantingLabels?: ReadonlyMap<number, PlantingLabel>;
   cropLayout?: CropLayoutEntry;
   cropLayoutMenu?: { name: string; actions: HierarchyRowAction[] };
   onEditCropLayout?: () => void;
@@ -212,7 +223,7 @@ export function GraphicalObjectOverlays({
   interaction, objects, viewport, stageWidth, stageHeight, openDetails, onOpenCrop, onStartCropPlan,
   areaActionHandlers, editPositionAction, onRemoveArea, onSelectEditArea, selectedEditAreas, areaMultiSelect,
   canEditPlant, onEditPlant, onRemovePlant, plantMultiSelect, onFocusObject, onZoomObject, editingAreas, hidePreview = false, bedTasks, plantTasks, cropPreview, cropReference, taskLayer, seasonId,
-  canComplete, showLocationLabel, cropLayout, cropLayoutMenu, onEditCropLayout, onOpenCropLayoutPlan,
+  canComplete, showLocationLabel, cropLayout, cropLayoutMenu, onEditCropLayout, onOpenCropLayoutPlan, plantingLabels,
   selectedEditPlant, inspectorTarget,
 }: OverlayProps) {
   const { t, i18n } = useTranslation(['fields', 'hierarchy', 'common', 'dashboard', 'plantingPlans']);
@@ -315,10 +326,10 @@ export function GraphicalObjectOverlays({
       ? formatCropOccupation(plant.crop.plan, resolveSeasonDateLocale(i18n), t) : null;
     const outside = Boolean(cropReference && !plant.cropProjected && taskLayer);
     return <>
-      <Typography variant="caption" color="text.secondary">{[plantPositionLabel(plant), plant.phase].filter(Boolean).join(' · ')}</Typography>
-      {occupation && <Typography variant="caption" color="text.secondary">{occupation}</Typography>}
-      {outside && <Typography variant="caption" color="text.secondary">{t('graphical.display.outsideCropPeriod')}</Typography>}
-      {parent && <Typography variant="caption" color="text.secondary">{parent.name}</Typography>}
+      <SelectionLines lines={[
+        joinFacts(plantPositionLabel(plant), parent?.name),
+        joinFacts(plant.phase, occupation, outside && t('graphical.display.outsideCropPeriod')),
+      ]} />
       <PlantCounts plant={plant} />
       <SiteSuitabilityHints findings={plant.plan.site_suitability_findings} scope={plant.parent.kind} />
     </>;
@@ -385,8 +396,11 @@ export function GraphicalObjectOverlays({
     onRemovePlant(plant);
   };
 
-  const detailsLabel = t('graphical.objects.viewDetails');
   const noPlantTasks = t('individualPlants.noOpenTasks');
+  const bedTaskContext = plantingLabels && plantingLabels.size > 1 ? (task: Task) => {
+    const label = task.planting_plan === null ? undefined : plantingLabels.get(task.planting_plan);
+    return label && <Typography variant="caption" component="div" color="text.secondary">{plantingLabelText(label)}</Typography>;
+  } : undefined;
   const selectedCultivation = cropPreview?.entries.find(entry => entry.plan.id === cropLayout?.plan.id);
   const layoutPhase = cropReference && selectedCultivation ? bedCropPhaseLabel(selectedCultivation, t)
     : cropReference && cropLayout?.taskOnly ? t('graphical.display.outsideCropPeriod') : null;
@@ -511,83 +525,79 @@ export function GraphicalObjectOverlays({
             if (selection.type === 'plant') removeWithDeleteKey(event, selection);
           }}
           sx={{ p: 1.5, outline: 'none' }}>
-          <Stack spacing={0.5}>
-            <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
-              <Typography id={titleId} component="h2" variant="subtitle2" sx={{ overflowWrap: 'anywhere', flex: 1 }}>
-                {cropLayout ? formatCropDisplayName(cropLayout.plan) : selection.name}
-              </Typography>
-              {selection.type === 'plant' && onRemovePlant && canEditPlant(selection) && (
-                <AppTooltip title={t('individualPlants.removal.title')}>
-                  <IconButton size="small" color="error" aria-label={t('individualPlants.removal.title')} aria-keyshortcuts="Delete"
-                    onClick={() => onRemovePlant(selection)} sx={{ width: 36, height: 36 }}>
-                    <DeleteOutlineIcon fontSize="small" />
-                  </IconButton>
-                </AppTooltip>
-              )}
-              {selection.type !== 'plant' && !(editingAreas && selection.type === 'location') && (
-                <AppTooltip title={t('common:actions.moreActions')}>
-                  <IconButton size="small" aria-label={t('common:actions.moreActions')} aria-haspopup="menu"
-                    aria-expanded={menuObject?.key === selection.key}
-                    onClick={event => openMenuFromTarget(event.currentTarget, selection.key, cropLayout?.plan.id)}
-                    sx={{ width: 36, height: 36 }}>
-                    <MoreVertIcon fontSize="small" />
-                  </IconButton>
-                </AppTooltip>
-              )}
-              <IconButton size="small" aria-label={t('common:actions.close')} onClick={() => {
-                close();
-                (keyboardPreview.current ?? targets.current.get(selection.key))?.focus({ preventScroll: true });
-                keyboardPreview.current = null;
-              }} sx={{ width: 36, height: 36 }}><CloseIcon fontSize="small" /></IconButton>
+          <Stack spacing={1}>
+            <Box>
+              <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
+                <Typography id={titleId} component="h2" variant="subtitle1" sx={{ overflowWrap: 'anywhere', flex: 1 }}>
+                  {cropLayout ? formatCropDisplayName(cropLayout.plan) : selection.name}
+                </Typography>
+                {selection.type === 'plant' && onRemovePlant && canEditPlant(selection) && (
+                  <AppTooltip title={t('individualPlants.removal.title')}>
+                    <IconButton size="small" color="error" aria-label={t('individualPlants.removal.title')} aria-keyshortcuts="Delete"
+                      onClick={() => onRemovePlant(selection)} sx={{ width: 36, height: 36 }}>
+                      <DeleteOutlineIcon fontSize="small" />
+                    </IconButton>
+                  </AppTooltip>
+                )}
+                {selection.type !== 'plant' && !(editingAreas && selection.type === 'location') && (
+                  <AppTooltip title={t('common:actions.moreActions')}>
+                    <IconButton size="small" aria-label={t('common:actions.moreActions')} aria-haspopup="menu"
+                      aria-expanded={menuObject?.key === selection.key}
+                      onClick={event => openMenuFromTarget(event.currentTarget, selection.key, cropLayout?.plan.id)}
+                      sx={{ width: 36, height: 36 }}>
+                      <MoreVertIcon fontSize="small" />
+                    </IconButton>
+                  </AppTooltip>
+                )}
+                <IconButton size="small" aria-label={t('common:actions.close')} onClick={() => {
+                  close();
+                  (keyboardPreview.current ?? targets.current.get(selection.key))?.focus({ preventScroll: true });
+                  keyboardPreview.current = null;
+                }} sx={{ width: 36, height: 36 }}><CloseIcon fontSize="small" /></IconButton>
+              </Stack>
+              {cropLayout ? <CropLayoutFacts crop={cropLayout} bed={selection.name} phase={layoutPhase} />
+                : selection.type === 'plant' ? plantFacts(selection) : <ObjectFacts object={selection} />}
+            </Box>
+            {/* One action per purpose (#2124): the edit command, then the specific detail navigation. */}
+            <Stack direction="row" useFlexGap sx={{ flexWrap: 'wrap', alignItems: 'center', gap: 0.5 }}>
+              {cropLayout ? <>
+                {onEditCropLayout && <Button onClick={onEditCropLayout} size="small" variant="outlined"
+                  sx={{ minHeight: 44 }}>{t('graphical.cropLayout.editAction')}</Button>}
+                {onOpenCropLayoutPlan && <Button size="small" onClick={() => onOpenCropLayoutPlan(cropLayout.plan.id)}
+                  sx={{ minHeight: 44 }}>{t('graphical.objects.openDetails.plan')}</Button>}
+              </> : <>
+                {selection.type === 'plant' && canEditPlant(selection) && <>
+                  <Button size="small" variant="outlined" onClick={() => onEditPlant(selection, 'edit')}
+                    sx={{ minHeight: 44 }}>{t('individualPlants.edit')}</Button>
+                  {(selection.plan.pending_plants_count ?? 0) > 0 && (
+                    <Button size="small" onClick={() => onEditPlant(selection, 'add')} sx={{ minHeight: 44 }}>
+                      {t('individualPlants.placePending')}</Button>
+                  )}
+                </>}
+                <Button size="small" onClick={() => openDetails(selection)} sx={{ minHeight: 44 }}>
+                  {t(`graphical.objects.openDetails.${selection.type === 'plant' ? 'plan' : selection.type}`)}
+                </Button>
+              </>}
             </Stack>
-            {cropLayout ? <>
-              <CropLayoutFacts crop={cropLayout} bed={selection.name} phase={layoutPhase} />
-              {onEditCropLayout && <Button onClick={onEditCropLayout} size="small" variant="outlined"
-                sx={{ minHeight: 44, alignSelf: 'flex-start' }}>{t('graphical.cropLayout.editAction')}</Button>}
-            </> : selection.type === 'plant' ? plantFacts(selection) : <ObjectFacts object={selection} />}
             {selection.type === 'bed' && !cropLayout && cropPreview && <GraphicalCropPreview {...cropPreview} />}
             {selection.type === 'bed' && !cropLayout && seasonId !== undefined && (
-              <>
-                {cropDateDiffers && <Typography variant="caption" color="text.secondary">
+              <Box>
+                {cropDateDiffers && <Typography variant="caption" component="p" color="text.secondary" sx={{ mb: 0.5 }}>
                   {t('graphical.display.taskDateNote')}
                 </Typography>}
                 <BedTaskList key={`${selection.id}:${seasonId}`} tasks={bedTasks.tasksByBed.get(selection.id) ?? []}
                   loading={bedTasks.loading} failed={bedTasks.failed} refresh={bedTasks.refresh}
-                  canComplete={canComplete} onOpenDetails={() => openDetails(selection)} />
-              </>
+                  canComplete={canComplete} compact renderContext={bedTaskContext} />
+              </Box>
             )}
             {selection.type === 'plant' && seasonId !== undefined && <BedTaskList key={`plant:${selection.id}:${seasonId}`}
               tasks={plantTasks.tasksByPlan.get(selection.id) ?? []} loading={plantTasks.planTasksLoading}
               failed={plantTasks.planTasksFailed} refresh={plantTasks.refresh} canComplete={canComplete}
-              noOpenTasksLabel={noPlantTasks} onOpenDetails={() => openDetails(selection)} />}
+              noOpenTasksLabel={noPlantTasks} compact />}
             {cropLayout && seasonId !== undefined && <BedTaskList key={`crop:${cropLayout.plan.id}:${seasonId}`}
               tasks={plantTasks.tasksByPlan.get(cropLayout.plan.id) ?? []} loading={plantTasks.planTasksLoading}
               failed={plantTasks.planTasksFailed} refresh={plantTasks.refresh} canComplete={canComplete}
-              noOpenTasksLabel={noPlantTasks} onOpenDetails={() => onOpenCropLayoutPlan?.(cropLayout.plan.id)} />}
-            {!cropLayout && <Button size="small" onClick={() => openDetails(selection)} sx={{ alignSelf: 'flex-start', minHeight: 44 }}>
-              {selection.type === 'plant' ? t('plantingPlans:details.title') : detailsLabel}</Button>}
-            {selection.type === 'plant' && canEditPlant(selection) && (
-              <Stack direction="row" sx={{ flexWrap: 'wrap', alignItems: 'center', gap: 0.5 }}>
-                <Button size="small" variant="outlined" onClick={() => onEditPlant(selection, 'edit')}
-                  sx={{ minHeight: 44 }}>{t('individualPlants.edit')}</Button>
-                {plantMultiSelect && (
-                  <Button size="small" onClick={() => { plantMultiSelect.start(selection.key); close(); }}
-                    sx={{ minHeight: 44 }}>{t('individualPlants.selection.start')}</Button>
-                )}
-                {(selection.plan.pending_plants_count ?? 0) > 0 && (
-                  <Button size="small" onClick={() => onEditPlant(selection, 'add')} sx={{ minHeight: 44 }}>
-                    {t('individualPlants.placePending')}</Button>
-                )}
-              </Stack>
-            )}
-            {areaMultiSelect && selection.type !== 'plant' && !cropLayout && (
-              <Button size="small" onClick={() => { areaMultiSelect.start(selection.key); close(); }}
-                sx={{ alignSelf: 'flex-start', minHeight: 44 }}>{t('graphical.areaSelection.start')}</Button>
-            )}
-            {onStartCropPlan && selection.type !== 'plant' && !cropLayout && (
-              <Button size="small" onClick={() => onStartCropPlan(selection)}
-                sx={{ alignSelf: 'flex-start', minHeight: 44 }}>{t('individualPlants.addTitle')}</Button>
-            )}
+              noOpenTasksLabel={noPlantTasks} compact />}
           </Stack>
         </Box>,
         inspectorTarget,
@@ -671,13 +681,13 @@ function PlantCounts({ plant }: { plant: GraphicalIndividualPlant }) {
   const canopy = Number(plant.plan.estimated_canopy_diameter_m ?? 0);
   const spacing = Number(plant.plan.recommended_plant_spacing_m ?? 0);
   return <>
-    <Typography variant="caption" data-testid="individual-plant-counts">
+    <Typography variant="body2" color="text.secondary" data-testid="individual-plant-counts">
       {t('individualPlants.positionedOfTotal', { positioned: numberText(positioned), total: numberText(total) })}
       {pending > 0 && ` · ${t('individualPlants.pendingCount', { count: pending, formatted: numberText(pending) })}`}
     </Typography>
-    {canopy > 0 && <Typography variant="caption" color="text.secondary">
-      {t('individualPlants.canopyValue', { distance: numberText(canopy) })}</Typography>}
-    {spacing > 0 && <Typography variant="caption" color="text.secondary">
-      {t('individualPlants.spacing', { distance: numberText(spacing) })}</Typography>}
+    <SelectionLines lines={[joinFacts(
+      canopy > 0 && t('individualPlants.canopyValue', { distance: numberText(canopy) }),
+      spacing > 0 && t('individualPlants.spacing', { distance: numberText(spacing) }),
+    )]} />
   </>;
 }

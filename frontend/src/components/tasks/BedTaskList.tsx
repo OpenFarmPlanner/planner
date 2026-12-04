@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { Alert, Box, Button, CircularProgress, List, ListItem, Stack, Typography } from '@mui/material';
 import CheckIcon from '@mui/icons-material/Check';
 import { taskAPI } from '../../api/api';
@@ -12,28 +12,33 @@ import { bedTaskUrgencyLabel, orderBedTasks, summarizeBedTasks } from './bedTask
 import { CompactBedTaskRow } from './CompactBedTaskRow';
 import { taskDisplayTitle } from './taskTitles';
 
+const COMPACT_TASKS = 3;
+
 interface BedTaskListProps {
   tasks: readonly Task[];
   loading: boolean;
   failed: boolean;
   refresh: () => void;
   canComplete?: boolean;
-  onOpenDetails?: () => void;
+  /** The Graphic selection's checklist: open tasks only, three until the rest are expanded in place (#2124). */
+  compact?: boolean;
   noOpenTasksLabel?: string;
   loadErrorMessage?: string;
   renderContext?: (task: Task) => ReactNode;
 }
 
 export function BedTaskList({
-  tasks, loading, failed, refresh, canComplete = true, onOpenDetails, noOpenTasksLabel, loadErrorMessage, renderContext,
+  tasks, loading, failed, refresh, canComplete = true, compact = false, noOpenTasksLabel, loadErrorMessage, renderContext,
 }: BedTaskListProps) {
   const { t, i18n } = useTranslation(['fields', 'dashboard', 'common']);
   const locale = resolveSeasonDateLocale(i18n);
   const [failedTask, setFailedTask] = useState<number | null>(null);
-  const [saving, setSaving] = useState(false);
+  const [savingTask, setSavingTask] = useState<number | null>(null);
+  const [expanded, setExpanded] = useState(false);
   const saveLock = useRef(false);
   const taskList = useRef<HTMLDivElement>(null);
-  const compact = onOpenDetails !== undefined;
+  const listId = useId();
+  const saving = savingTask !== null;
   const ordered = orderBedTasks(tasks);
   const open = ordered.filter(isOpenTask);
   const history = {
@@ -42,14 +47,14 @@ export function BedTaskList({
   };
   const bounds = useBedTaskDateBounds();
   const { urgency, outstanding, undated } = summarizeBedTasks(ordered, bounds);
-  const visible = compact ? open.slice(0, 3) : open;
-  const more = open.length - visible.length;
+  const visible = compact && !expanded ? open.slice(0, COMPACT_TASKS) : open;
+  const more = open.length - COMPACT_TASKS;
 
   const complete = async (id: number, button?: HTMLElement) => {
     if (!canComplete || saveLock.current || !tasks.some(task => task.id === id && isOpenTask(task))) return;
     const restoreFocus = button && document.activeElement === button;
     saveLock.current = true;
-    setSaving(true);
+    setSavingTask(id);
     setFailedTask(null);
     try {
       await taskAPI.updateStatus(id, 'completed');
@@ -61,13 +66,13 @@ export function BedTaskList({
       setFailedTask(id);
     } finally {
       saveLock.current = false;
-      setSaving(false);
+      setSavingTask(null);
     }
   };
 
   const renderTask = (task: Task) => {
     if (compact) return <CompactBedTaskRow key={task.id} task={task} bounds={bounds} saving={saving}
-      onComplete={canComplete ? complete : undefined} />;
+      completing={savingTask === task.id} onComplete={canComplete ? complete : undefined} context={renderContext?.(task)} />;
     const title = taskDisplayTitle(task, t);
     return (
       <ListItem key={task.id} disableGutters sx={{ py: 0.5, gap: 1, alignItems: 'center' }}>
@@ -102,7 +107,9 @@ export function BedTaskList({
         </Alert>
       ) : null}
       {!loading && !failed && (
-        <Typography role={compact || renderContext ? 'status' : undefined} variant="body2" color="text.secondary">
+        <Typography role={compact || renderContext ? 'status' : undefined}
+          variant={compact && open.length > 0 ? 'subtitle2' : 'body2'}
+          color={compact && open.length > 0 ? 'text.primary' : 'text.secondary'}>
           {(compact ? open.length : ordered.length) === 0
             ? noOpenTasksLabel ?? t(compact ? 'graphical.objects.noOpenTasks' : 'graphical.taskLayer.none') : (
             <>
@@ -113,7 +120,7 @@ export function BedTaskList({
           )}
         </Typography>
       )}
-      {visible.length > 0 && <List dense disablePadding>{visible.map(renderTask)}</List>}
+      {visible.length > 0 && <List id={listId} dense disablePadding>{visible.map(renderTask)}</List>}
       {!compact && (['completed', 'cancelled'] as const).map(status => history[status].length > 0 && (
         <Box component="details" key={status}>
           <Box component="summary" sx={{ cursor: 'pointer', typography: 'body2', py: 1.25, minHeight: 44 }}>
@@ -122,8 +129,9 @@ export function BedTaskList({
           <List dense disablePadding>{history[status].map(renderTask)}</List>
         </Box>
       ))}
-      {more > 0 && <Button size="small" onClick={onOpenDetails} sx={{ minHeight: 44 }}>
-        {t('graphical.objects.moreTasks', { count: more })}
+      {compact && more > 0 && <Button size="small" aria-expanded={expanded} aria-controls={listId}
+        onClick={() => setExpanded(current => !current)} sx={{ minHeight: 44 }}>
+        {expanded ? t('graphical.objects.fewerTasks') : t('graphical.objects.moreTasks', { count: more })}
       </Button>}
     </Box>
   );

@@ -62,7 +62,8 @@ test('fills and saves the same bed grid alongside area and individual plans', as
   await page.goto('/app/fields-beds');
   await page.getByRole('button', { name: 'Grafik', exact: true }).click();
   await page.locator(`[data-graphical-object-target="bed:${bed.id}"]`).press('Enter');
-  await page.getByTestId('graphical-object-preview').getByRole('button', { name: 'Pflanzen hinzufügen', exact: true }).click();
+  // Add plants sits once in the sidebar and starts on the selected bed (#2124).
+  await page.getByTestId('graphical-sidebar').getByRole('button', { name: 'Pflanzen hinzufügen', exact: true }).click();
   await continueIndividualPlacement(page, 'Stangenbohne');
 
   await configureBedFill(page);

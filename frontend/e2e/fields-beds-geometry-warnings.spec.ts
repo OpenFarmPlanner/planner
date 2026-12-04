@@ -45,8 +45,8 @@ test.describe('read-only plant and bed previews', () => {
     await activateCanvasTool(page, 'Alles einpassen', 'touch');
     const preview = page.getByTestId('graphical-object-preview');
     for (const [kind, shape, details] of [
-      ['bed', 'bed-rect-', 'Details anzeigen'],
-      ['plant', 'individual-stem-', 'Anbauplan-Details'],
+      ['bed', 'bed-rect-', 'Beetdetails öffnen'],
+      ['plant', 'individual-stem-', 'Anbauplan öffnen'],
     ] as const) {
       const target = page.locator(`[data-graphical-object-target^="${kind}:"][aria-description*="offene Aufgabe"]`).first();
       await expect(target).toHaveCount(1);
@@ -55,7 +55,7 @@ test.describe('read-only plant and bed previews', () => {
       await page.touchscreen.tap(point.x, point.y);
       await expect(preview.getByRole('status')).toContainText(/offene Aufgabe/);
       await expect(preview.getByRole('listitem').first()).toBeVisible();
-      await expect(preview.getByRole('button', { name: /als erledigt markieren/ })).toHaveCount(0);
+      await expect(preview.getByRole('checkbox', { name: /als erledigt markieren/ })).toHaveCount(0);
       await expect(preview.getByRole('button', { name: details, exact: true })).toBeVisible();
       await preview.getByRole('button', { name: 'Schließen', exact: true }).tap();
     }
@@ -175,7 +175,7 @@ test('shows scoped open task titles, dates and urgency as the task state and zoo
   await expect.poll(async () => (await getBed())?.urgency).toBe('overdue');
   const settledReads = reads;
   await expect(preview).toContainText('5 offene Aufgaben');
-  const rows = preview.getByRole('listitem').filter({ has: page.getByRole('button', { name: /als erledigt markieren/ }) });
+  const rows = preview.getByRole('listitem').filter({ has: page.getByRole('checkbox', { name: /als erledigt markieren/ }) });
   await expect(rows).toHaveCount(3);
   await expect(rows.nth(0)).toContainText(/Werkzeug prüfen.*Überfällig.*14\.0?5\.2026/s);
   await expect(rows.nth(1)).toContainText('in 7 Tagen');
@@ -211,7 +211,7 @@ test('shows scoped open task titles, dates and urgency as the task state and zoo
   for (const [title, urgency] of [
     ['Werkzeug prüfen', 'upcoming'], ['Pflanzen kontrollieren', 'later'], ['Mulch nachfüllen', 'undated'],
   ]) {
-    await preview.getByRole('button', { name: `„${title}“ als erledigt markieren` }).click();
+    await preview.getByRole('checkbox', { name: `„${title}“ als erledigt markieren` }).click();
     await expect.poll(async () => (await getBed())?.urgency).toBe(urgency);
     observedFills.push((await getBed())?.fill);
   }
@@ -331,8 +331,8 @@ for (const mobile of [false, true]) {
         await expect(preview.getByText('Material besorgen')).toBeVisible();
         await expect(preview.getByText('Parzellenzaun prüfen')).toHaveCount(0);
         await expect(preview.getByText('Bewässerung abgebrochen')).toHaveCount(0);
-        await expect(preview.getByRole('button', { name: '„Überfällige Kontrolle“ als erledigt markieren' })).toBeVisible();
-        await expect(preview.getByRole('button', { name: 'Details anzeigen' })).toBeVisible();
+        await expect(preview.getByRole('checkbox', { name: '„Überfällige Kontrolle“ als erledigt markieren' })).toBeVisible();
+        await expect(preview.getByRole('button', { name: 'Beetdetails öffnen' })).toBeVisible();
         if (mode === 'Pflanzdetails') await expect.poll(async () => (await getBed())?.fill).toBe(ordinaryFill);
         await page.keyboard.press('Escape');
         await expect(preview).toHaveCount(0);
@@ -405,7 +405,7 @@ for (const mobile of [false, true]) {
       await openBedPreview();
       await expect(preview.getByText(/14\.5\.2026/)).toBeVisible();
       await expect(preview.getByText('2 offene Aufgaben', { exact: true })).toBeVisible();
-      await preview.getByRole('button', { name: 'Details anzeigen' }).click();
+      await preview.getByRole('button', { name: 'Beetdetails öffnen' }).click();
       await expect(page).toHaveURL(new RegExp(`/fields-beds/beds/${bedId}$`));
       await expect(page.getByRole('heading', { name: 'Südbeet', level: 1 })).toBeVisible();
       await expect(page.getByRole('link', { name: 'Alle Aufgaben' })).toHaveAttribute('href', /dashboard$/);
@@ -417,8 +417,8 @@ for (const mobile of [false, true]) {
       await activateCanvasTool(page, 'Alles einpassen', mobile ? 'touch' : 'mouse');
       const graphicUrl = page.url();
       await openBedPreview();
-      await preview.getByRole('button', { name: '„Überfällige Kontrolle“ als erledigt markieren' }).click();
-      await expect(preview.getByRole('button', { name: '„Überfällige Kontrolle“ als erledigt markieren' })).toHaveCount(0);
+      await preview.getByRole('checkbox', { name: '„Überfällige Kontrolle“ als erledigt markieren' }).click();
+      await expect(preview.getByRole('checkbox', { name: '„Überfällige Kontrolle“ als erledigt markieren' })).toHaveCount(0);
       expect((await apiRequest<{ status: string }>(page, 'GET', `/tasks/${overdue.id}/`)).status).toBe('completed');
       await expect.poll(async () => (await getBed())?.urgency).toBe('undated');
       expect(taskWrites).toHaveLength(1);
@@ -429,7 +429,7 @@ for (const mobile of [false, true]) {
         if (route.request().method() === 'PATCH') await route.fulfill({ status: 500, body: 'Unavailable' });
         else await route.continue();
       });
-      await preview.getByRole('button', { name: '„Material besorgen“ als erledigt markieren' }).click();
+      await preview.getByRole('checkbox', { name: '„Material besorgen“ als erledigt markieren' }).click();
       const error = preview.getByRole('alert');
       await expect(error).toBeVisible();
       await page.unroute(`**/api/tasks/${undated.id}/`);
@@ -437,7 +437,7 @@ for (const mobile of [false, true]) {
       await expect(preview.getByText('Keine offenen Aufgaben für dieses Beet.')).toBeVisible();
       await expect.poll(getBed).toMatchObject({ fill: ordinaryFill, hasTaskIcon: false });
       expect((await getBed())?.urgency).toBeUndefined();
-      await preview.getByRole('button', { name: 'Details anzeigen' }).click();
+      await preview.getByRole('button', { name: 'Beetdetails öffnen' }).click();
       await expect(page).toHaveURL(new RegExp(`/fields-beds/beds/${bedId}$`));
       await expect(page.getByText('Material besorgen')).toBeHidden();
       await page.getByText(/^\d+ erledigte Aufgaben$/).click();
@@ -536,7 +536,7 @@ for (const input of ['mouse', 'touch'] as const) {
         const details = page.getByRole('region', { name: 'Volle Parzelle', exact: true });
         await expect(details).toBeVisible();
         await expect(details).toContainText('100 m²');
-        await details.getByRole('button', { name: 'Details anzeigen' }).click();
+        await details.getByRole('button', { name: 'Parzellendetails öffnen' }).click();
         await expect(page).toHaveURL(new RegExp(`/app/fields-beds/fields/${fullFieldId}$`));
         await expect(page.getByTestId('detail-area')).toContainText('100 m²');
         await expect(page.getByTestId('detail-covered-area')).toContainText('100 m²');

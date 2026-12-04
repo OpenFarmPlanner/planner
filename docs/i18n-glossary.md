@@ -191,6 +191,7 @@ FR/ES/IT: `_one`, `_many`, `_other`. French treats **0 as singular**
 | --- | --- | --- | --- | --- | --- | --- |
 | Anbauplan (Eintrag) | Planting plan | Série † | Serie † | serie † | série † | teelt † |
 | Anbaupläne (Einträge) | Planting plans | Séries | Series | serie | séries | teelten |
+| Pflanzungen (Anbaupläne eines Beets in der Grafik) | Plantings | Séries | Series | serie | séries | teelten |
 | Anbaupläne (Seite, Gesamtplanung) | Planting plans | Plan de culture | Plan de cultivos | piano colturale | plano de cultivo | teeltplan |
 | Anbaukalender | Crop calendar | Calendrier de culture | Calendario de cultivos | calendario colturale | calendário de cultivo | teeltkalender |
 | Saison | Season | Saison | Temporada | stagione | época † | seizoen |
@@ -298,7 +299,10 @@ and Portuguese agricultural guidance *diâmetro da copa*.
   follows with *serie*. The whole planning, and the page, is the *plan de
   culture* / *plan de cultivos* (singular). *Série* also covers the
   succession (*Satz*), since each succession is one entry. Both nouns are
-  feminine: *une série supprimée*, *una serie eliminada*.
+  feminine: *une série supprimée*, *una serie eliminada*. The Graphic
+  sidebar's *Pflanzungen* / *Plantings* list (#2124) names the planting
+  plans on a bed and uses the same plural; it is unrelated to *Pflanzung*
+  as a cultivation type (*Transplanting*).
 - **Pépinière / semillero (Anzucht):** the established terms for raising
   transplants; they replace the earlier descriptive *élevage de plants*.
   Durations are *durée en pépinière* / *duración en semillero*, the start

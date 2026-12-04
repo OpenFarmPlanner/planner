@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PlantingPlan } from '../api/types';
 import {
-  cropDateOffset, getCropReference, indexBedCultivations, isCropRangeInSeason,
+  cropDateOffset, getCropReference, indexBedCultivations, isCropRangeInSeason, plantingLabels, plantingLabelText,
   projectBedCultivation, readCropDateSelection, stepCropDate,
 } from '../pages/graphicalCultivation';
 
@@ -150,5 +150,24 @@ describe('bed cultivation projection', () => {
     expect(projectRange([recorded], '2026-05-08', '2026-05-09')).toMatchObject([{
       phase: null, recordedPeriods: [{ start_date: '2026-05-09', end_date: '2026-05-10' }],
     }]);
+  });
+});
+
+describe('planting labels', () => {
+  const t = (key: string, options: { id: number | string }) => `${key}:${options.id}`;
+
+  it('names each planting by its crop and adds the plan number only where two would look alike (#2124)', () => {
+    const labels = plantingLabels(indexBedCultivations([
+      plan({ id: 7, crop_name: 'Carrot' }), plan({ id: 3, crop_name: 'Carrot', planting_date: '2026-03-01' }),
+      plan({ id: 5, crop_name: 'Carrot', crop_variety: 'Nantaise' }), plan({ id: 9, crop_name: 'Lettuce' }),
+    ]).get(20) ?? [], t);
+    expect([...labels].sort(([a], [b]) => a - b)).toEqual([
+      [3, { name: 'Carrot', planNumber: 'fields:graphical.cropLayout.planNumber:3' }],
+      [5, { name: 'Carrot (Nantaise)', planNumber: null }],
+      [7, { name: 'Carrot', planNumber: 'fields:graphical.cropLayout.planNumber:7' }],
+      [9, { name: 'Lettuce', planNumber: null }],
+    ]);
+    expect(plantingLabelText(labels.get(7)!)).toBe('Carrot · fields:graphical.cropLayout.planNumber:7');
+    expect(plantingLabelText(labels.get(9)!)).toBe('Lettuce');
   });
 });

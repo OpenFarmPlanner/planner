@@ -99,14 +99,28 @@
     },
     "objects": {
       "dimensions": "{{width}} × {{length}} m",
-      "viewDetails": "Voir les détails",
+      "layoutType": "Disposition de plantation",
+      "plantCount_one": "{{formatted}} plant",
+      "plantCount_many": "{{formatted}} plants",
+      "plantCount_other": "{{formatted}} plants",
+      "plantingDate": "Date de plantation {{date}}",
       "backToGraphic": "Retour au graphique",
       "desktopHint": "Cliquez avec le bouton droit sur un site, une parcelle ou une planche pour ouvrir son menu contextuel.",
       "touchHint": "Appuyez longuement sur un site, une parcelle ou une planche pour ouvrir son menu contextuel.",
       "noOpenTasks": "Aucune tâche ouverte pour cette planche.",
+      "openDetails": {
+        "location": "Ouvrir les détails du site",
+        "field": "Ouvrir les détails de la parcelle",
+        "bed": "Ouvrir les détails de la planche",
+        "plan": "Ouvrir la série"
+      },
       "moreTasks_one": "+{{count}} autre tâche",
       "moreTasks_other": "+{{count}} autres tâches",
+      "fewerTasks": "Afficher moins de tâches",
       "moreTasks_many": "+{{count}} autres tâches"
+    },
+    "plantings": {
+      "title": "Séries"
     },
     "taskLayer": {
       "tomorrow": "Demain",
@@ -207,9 +221,6 @@
       "field": "Détails de la parcelle",
       "bed": "Détails de la planche"
     },
-    "location": "Site",
-    "parentField": "Parcelle",
-    "area": "Surface",
     "areaSelection": {
       "label": "Sélection de surfaces de culture",
       "count_one": "{{formatted}} surface de culture sélectionnée",
@@ -583,8 +594,7 @@
       "count_many": "{{formatted}} plants sélectionnés",
       "hint": "Touchez ou cliquez sur des plants pour les sélectionner",
       "remove": "Supprimer les plants",
-      "clear": "Effacer la sélection",
-      "start": "Sélection multiple"
+      "clear": "Effacer la sélection"
     },
     "tools": {
       "label": "Outil de placement",

@@ -99,14 +99,28 @@
     },
     "objects": {
       "dimensions": "{{width}} × {{length}} m",
-      "viewDetails": "Ver detalhes",
+      "layoutType": "Disposição da plantação",
+      "plantCount_one": "{{formatted}} planta",
+      "plantCount_many": "{{formatted}} plantas",
+      "plantCount_other": "{{formatted}} plantas",
+      "plantingDate": "Data de transplantação {{date}}",
       "backToGraphic": "Voltar ao gráfico",
       "desktopHint": "Clique com o botão direito num local, numa parcela ou num canteiro para abrir o menu de contexto.",
       "touchHint": "Prima sem soltar num local, numa parcela ou num canteiro para abrir o menu de contexto.",
       "noOpenTasks": "Não há tarefas em aberto neste canteiro.",
+      "openDetails": {
+        "location": "Abrir os detalhes da exploração",
+        "field": "Abrir os detalhes da parcela",
+        "bed": "Abrir os detalhes do canteiro",
+        "plan": "Abrir a série"
+      },
       "moreTasks_one": "+{{count}} tarefa adicional",
       "moreTasks_other": "+{{count}} tarefas adicionais",
+      "fewerTasks": "Mostrar menos tarefas",
       "moreTasks_many": "+{{count}} tarefas adicionais"
+    },
+    "plantings": {
+      "title": "Séries"
     },
     "taskLayer": {
       "tomorrow": "Amanhã",
@@ -207,9 +221,6 @@
       "field": "Detalhes da parcela",
       "bed": "Detalhes do canteiro"
     },
-    "location": "Exploração",
-    "parentField": "Parcela",
-    "area": "Área",
     "areaSelection": {
       "label": "Seleção de áreas de cultivo",
       "count_one": "{{formatted}} área de cultivo selecionada",
@@ -583,8 +594,7 @@
       "count_many": "{{formatted}} plantas selecionadas",
       "hint": "Toque ou clique nas plantas para as selecionar",
       "remove": "Remover plantas",
-      "clear": "Limpar seleção",
-      "start": "Selecionar vários"
+      "clear": "Limpar seleção"
     },
     "tools": {
       "label": "Ferramenta de posicionamento",

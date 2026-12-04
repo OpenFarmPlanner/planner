@@ -243,7 +243,23 @@ details and tasks, the multi-selection bars, the area draft, the crop layout
 editor or the dimension editor with duplicate and position actions. Narrow
 layouts show the same content as a non-modal bottom sheet below the canvas,
 compact until expanded; editors that already have a compact placement (#1979)
-keep it and hide the sheet meanwhile. The Path spacing section in Graphic settings shows the Shift hint
+keep it and hide the sheet meanwhile.
+The inspector has the same hierarchy for areas, crop layouts and individual
+plants (#2124): the actual name as its heading, then compact secondary lines
+for kind and parent ("Bed · North"), size and area ("3 × 6 m · 18 m²") and,
+for plantings, rows, counts, phase and planting date. One action row follows
+with the edit command where one applies and one specific navigation ("Open bed
+details", "Open planting plan"). Object commands stay in the ⋮ menu; Add
+plants exists only once, among the sidebar's creation actions, and starts on
+the selected bed (#2117). A bed lists its Plantings as compact rows, crop or
+variety first and the phase and occupation dates below; a placed layout's row
+selects that layout, and the plan number is added only when two plantings
+would read alike. Tasks are a checklist: the checkbox on the left for members
+who can complete them, the title, then the due date with its non-colour
+urgency mark on the right. On a bed with several plantings each task names
+its planting. The first three open tasks show and "+N more" expands the rest
+in the same sidebar; completion, load errors and a new selection keep the
+count and rows in step. The Path spacing section in Graphic settings shows the Shift hint
 for keyboard interaction. The canvas Layers button opens the four display
 modes and shows the current choice. Planting details (stored as `areas`, the
 former Growing areas mode, so saved preferences carry over) shows placed plants
@@ -394,8 +410,8 @@ only reveals that draft. Plans that still have
 unpositioned plants are listed in the panel and open the same plan's
 position editor without changing its total. Selecting a saved marker opens
 the existing object preview as the plant inspector: positioned, total and
-pending counts, canopy, spacing, site hints, tasks, plan details, "Edit
-positions" and a trash action. Deep links to a plan open that inspector, or
+pending counts, canopy, spacing, site hints, tasks, "Edit positions",
+"Open planting plan" and a trash action. Deep links to a plan open that inspector, or
 the position editor when no plant is positioned yet. The editor keeps the
 per-plant list, localized metric coordinates and keyboard preview action in
 one Plants disclosure. The placement lesson retires account-wide after dismissal
@@ -426,8 +442,10 @@ plant markers visible as references.
 
 Shift+click, or Ctrl/⌘+click on the canvas (#1779), adds or removes a plant
 or growing area from a multi-selection; "Select
-several" in the inspector starts the same selection for touch and keyboard,
-where taps and Enter then toggle plants. Selected markers stay highlighted,
+several" in the context menu (long press, the keyboard menu key or
+Shift+F10, and an area inspector's ⋮ menu) starts the same selection for
+touch and keyboard, where taps and Enter then toggle plants. The inspector
+itself no longer repeats it (#2124). Selected markers stay highlighted,
 a compact on-canvas bar shows the count with remove and clear actions, and
 Escape clears it. The selection never broadens through the hierarchy and
 drops plants that are no longer shown. Every outlined bed or parcel (single

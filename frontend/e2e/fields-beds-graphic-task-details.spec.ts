@@ -6,6 +6,7 @@ test.use({ serviceWorkers: 'block' });
 
 const layoutTask = 'Alle äußeren Blätter der Jungpflanzen auf Veränderungen kontrollieren';
 const stemTask = 'Stammposition prüfen';
+const undatedTask = 'Mulch nachlegen';
 
 async function seed(page: Page, request: APIRequestContext, scenario: string) {
   await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true });
@@ -38,7 +39,7 @@ async function seed(page: Page, request: APIRequestContext, scenario: string) {
   }
   for (const [title, due_date, planting_plan] of [
     [layoutTask, '2026-05-15', layout.id], ['Ernte beginnen', '2027-01-29', layout.id],
-    [stemTask, '2026-05-16', stem.id],
+    [stemTask, '2026-05-16', stem.id], [undatedTask, null, layout.id],
   ]) {
     await apiRequest(page, 'POST', '/tasks/', { title, due_date, planting_plan, season: season.id });
   }
@@ -47,7 +48,7 @@ async function seed(page: Page, request: APIRequestContext, scenario: string) {
   await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
   await page.getByRole('option', { name: 'Aufgabengarten', exact: true }).click();
   await selectGraphicDisplay(page, 'Kulturen & Aufgaben');
-  return { bed: bed.id, layout: layout.id, stem: stem.individual_positions![0].id };
+  return { bed: bed.id, layout: layout.id, stemPlan: stem.id, stem: stem.individual_positions![0].id };
 }
 
 for (const phone of [false, true]) {
@@ -57,11 +58,11 @@ for (const phone of [false, true]) {
     test('keeps canvas hover quiet and opens tasks for the exact bed, layout and plant', async ({ page, request }, info) => {
       const fixture = await seed(page, request, `graphic-task-details-${size}`);
       const preview = page.getByTestId('graphical-object-preview');
-      const rows = preview.getByRole('listitem').filter({ has: page.getByRole('button', { name: /als erledigt markieren/ }) });
-      for (const [kind, shape, count] of [
-        ['bed', `bed-rect-${fixture.bed}`, 3],
-        ['layout', `crop-layout-region-${fixture.layout}`, 2],
-        ['plant', `individual-stem-${fixture.stem}`, 1],
+      const rows = preview.getByRole('listitem').filter({ has: page.getByRole('checkbox', { name: /als erledigt markieren/ }) });
+      for (const [kind, shape, count, header] of [
+        ['bed', `bed-rect-${fixture.bed}`, 3, ['Mischbeet', 'Beet · Nordparzelle', '4 × 6 m · 24 m²']],
+        ['layout', `crop-layout-region-${fixture.layout}`, 3, ['Blattgemüse', 'Pflanzmuster · Mischbeet', '1 × 1,5 m']],
+        ['plant', `individual-stem-${fixture.stem}`, 1, ['Blattgemüse', 'Pflanze 1 von 1 · Mischbeet']],
       ] as const) {
         const { x, y } = await canvasInteractionPoint(page, shape);
         await page.mouse.move(x, y, { steps: 4 });
@@ -70,11 +71,20 @@ for (const phone of [false, true]) {
         if (phone) await page.touchscreen.tap(x, y);
         else await page.mouse.click(x, y);
         await expect(rows).toHaveCount(count);
+        // The selection's name, then its kind and parent, then its size (#2124).
+        await expect(preview.getByRole('heading', { level: 2 })).toHaveText(header[0]);
+        for (const line of header.slice(1)) await expect(preview).toContainText(line);
         if (kind !== 'layout') await expect(rows.filter({ hasText: stemTask })).toContainText('Morgen');
         if (kind !== 'plant') {
           await expect(rows.filter({ hasText: layoutTask })).toContainText('Heute');
           await expect(rows.filter({ hasText: 'Ernte beginnen' })).toContainText('29.1.2027');
         }
+        // The checkbox comes first and the due date last in each row.
+        const order = await rows.first().evaluate(row => [
+          row.firstElementChild?.querySelector('input[type="checkbox"]') !== null,
+          row.lastElementChild?.querySelector('time') !== null,
+        ]);
+        expect(order).toEqual([true, true]);
         await rows.first().scrollIntoViewIfNeeded();
         expect(await preview.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
         await page.screenshot({ path: info.outputPath(`${size}-selected-${kind}.png`) });
@@ -82,7 +92,25 @@ for (const phone of [false, true]) {
       }
       const target = page.locator(`[data-graphical-object-target="bed:${fixture.bed}"]`);
       await target.press('Enter');
-      await preview.getByRole('button', { name: new RegExp(`Anbauplan ${fixture.layout}\\b`) }).press('Enter');
+      // Two plantings of the same crop stay apart by their plan number, in the list and on each task.
+      const plantings = preview.getByRole('region', { name: 'Pflanzungen' });
+      await expect(plantings.getByRole('button', { name: new RegExp(`Blattgemüse ?· Anbauplan ${fixture.layout}\\b`) })).toBeVisible();
+      await expect(rows.filter({ hasText: stemTask })).toContainText(`Blattgemüse · Anbauplan ${fixture.stemPlan}`);
+      await expect(rows.filter({ hasText: layoutTask })).toContainText(`Blattgemüse · Anbauplan ${fixture.layout}`);
+      await expect(preview.getByRole('button', { name: 'Pflanzen hinzufügen' })).toHaveCount(0);
+      await expect(preview.getByRole('button', { name: 'Mehrere auswählen' })).toHaveCount(0);
+      // The rest of the open tasks expand in place, and completing one keeps the count and rows in step.
+      const url = page.url();
+      await expect(preview.getByRole('status')).toHaveText('4 offene Aufgaben');
+      await preview.getByRole('button', { name: '+1 weitere Aufgabe' }).click();
+      await expect(rows).toHaveCount(4);
+      await expect(rows.last()).toContainText(undatedTask);
+      await expect(page).toHaveURL(url);
+      await rows.filter({ hasText: undatedTask }).getByRole('checkbox').click();
+      await expect(preview.getByRole('status')).toHaveText('3 offene Aufgaben');
+      await expect(rows).toHaveCount(3);
+      await expect(preview.getByRole('button', { name: /weitere Aufgabe|Weniger Aufgaben/ })).toHaveCount(0);
+      await plantings.getByRole('button', { name: new RegExp(`Anbauplan ${fixture.layout}\\b`) }).press('Enter');
       await expect(rows).toHaveCount(2);
       await expect(rows.filter({ hasText: stemTask })).toHaveCount(0);
       await page.keyboard.press('Escape');

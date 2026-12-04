@@ -1,8 +1,11 @@
-import { act, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Task } from '../api/types';
 import { BedTaskList } from '../components/tasks/BedTaskList';
 import i18n from '../i18n';
+
+const { updateStatus } = vi.hoisted(() => ({ updateStatus: vi.fn() }));
+vi.mock('../api/api', () => ({ taskAPI: { updateStatus } }));
 
 const task = (id: number, due_date: string | null, status: Task['status'] = 'pending'): Task => ({
   id, project: 1, season: 1, planting_plan: 1, crop: 1, title: `Task ${id}`, due_date, status,
@@ -12,10 +15,10 @@ const task = (id: number, due_date: string | null, status: Task['status'] = 'pen
 
 const list = (tasks: Task[], props: Partial<Parameters<typeof BedTaskList>[0]> = {}) => (
   <BedTaskList tasks={tasks} loading={false} failed={false} refresh={vi.fn()} canComplete={false}
-    onOpenDetails={vi.fn()} {...props} />
+    compact {...props} />
 );
 
-afterEach(async () => { vi.useRealTimers(); await i18n.changeLanguage('de'); });
+afterEach(async () => { vi.useRealTimers(); updateStatus.mockReset(); await i18n.changeLanguage('de'); });
 
 describe('Graphic selection tasks', () => {
   it.each([
@@ -31,6 +34,7 @@ describe('Graphic selection tasks', () => {
     const dates = screen.getAllByRole('listitem').map(row => row.querySelector('time')?.textContent);
     expect(dates).toEqual([today, tomorrow, inThreeDays]);
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
   });
 
   it('orders equal dates by identity, limits open tasks and keeps overdue and undated work explicit', () => {
@@ -49,6 +53,49 @@ describe('Graphic selection tasks', () => {
     rerender(list(tasks.filter(item => item.id >= 4)));
     expect(within(screen.getByRole('listitem')).getByText(i18n.t('dashboard:board.noDate'))).toBeVisible();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('expands the remaining open tasks in place and collapses them again (#2124)', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 3, 12));
+    const tasks = [1, 2, 3, 4, 5].map(id => task(id, `2026-12-1${id}`));
+    render(list(tasks));
+    const more = screen.getByRole('button', { name: '+2 weitere Aufgaben' });
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(more);
+    expect(screen.getAllByRole('listitem').map(row => row.textContent?.slice(0, 6)))
+      .toEqual(['Task 1', 'Task 2', 'Task 3', 'Task 4', 'Task 5']);
+    expect(screen.getByRole('status')).toHaveTextContent(/^5 offene Aufgaben$/);
+    const fewer = screen.getByRole('button', { name: 'Weniger Aufgaben anzeigen' });
+    expect(fewer).toHaveAttribute('aria-expanded', 'true');
+    expect(fewer).toHaveAttribute('aria-controls', screen.getByRole('list').id);
+    fireEvent.click(fewer);
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+  });
+
+  it('completes a task from its left checkbox, names its planting and offers a retry on failure (#2124)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 3, 12));
+    const refresh = vi.fn();
+    updateStatus.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({});
+    render(list([task(1, '2026-12-03'), task(2, '2026-12-04')], {
+      canComplete: true, refresh, renderContext: item => <span>{`Möhre · Anbauplan ${item.id}`}</span>,
+    }));
+    const [first] = screen.getAllByRole('listitem');
+    const checkbox = within(first).getByRole('checkbox', { name: '„Task 1“ als erledigt markieren' });
+    expect(first.firstElementChild).toContainElement(checkbox);
+    expect(first.lastElementChild).toHaveTextContent('Heute');
+    expect(first).toHaveTextContent('Möhre · Anbauplan 1');
+    fireEvent.click(checkbox);
+    expect(updateStatus).toHaveBeenCalledWith(1, 'completed');
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Der Aufgabenstatus konnte nicht gespeichert werden.');
+    expect(checkbox).not.toBeChecked();
+    expect(refresh).not.toHaveBeenCalled();
+    fireEvent.click(within(alert).getByRole('button'));
+    await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+    expect(updateStatus).toHaveBeenLastCalledWith(1, 'completed');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('updates dates and urgency across local midnight while the selection stays open', () => {

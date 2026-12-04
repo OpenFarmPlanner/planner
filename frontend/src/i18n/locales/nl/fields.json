@@ -97,13 +97,26 @@
     },
     "objects": {
       "dimensions": "{{width}} × {{length}} m",
-      "viewDetails": "Details bekijken",
+      "layoutType": "Plantpatroon",
+      "plantCount_one": "{{formatted}} plant",
+      "plantCount_other": "{{formatted}} planten",
+      "plantingDate": "Plantdatum {{date}}",
       "backToGraphic": "Terug naar de grafiek",
       "desktopHint": "Klik met de rechtermuisknop op een locatie, perceel of bed om het contextmenu te openen.",
       "touchHint": "Houd een locatie, perceel of bed ingedrukt om het contextmenu te openen.",
       "noOpenTasks": "Geen openstaande taken voor dit bed.",
+      "openDetails": {
+        "location": "Locatiedetails openen",
+        "field": "Perceeldetails openen",
+        "bed": "Beddetails openen",
+        "plan": "Teelt openen"
+      },
       "moreTasks_one": "+{{count}} andere taak",
-      "moreTasks_other": "+{{count}} andere taken"
+      "moreTasks_other": "+{{count}} andere taken",
+      "fewerTasks": "Minder taken tonen"
+    },
+    "plantings": {
+      "title": "Teelten"
     },
     "taskLayer": {
       "tomorrow": "Morgen",
@@ -200,9 +213,6 @@
       "field": "Perceeldetails",
       "bed": "Beddetails"
     },
-    "location": "Locatie",
-    "parentField": "Perceel",
-    "area": "Oppervlakte",
     "areaSelection": {
       "label": "Selectie van teeltoppervlakken",
       "count_one": "{{formatted}} teeltoppervlak geselecteerd",
@@ -566,8 +576,7 @@
       "count_other": "{{formatted}} planten geselecteerd",
       "hint": "Tik of klik op planten om ze te selecteren",
       "remove": "Planten verwijderen",
-      "clear": "Selectie opheffen",
-      "start": "Meerdere selecteren"
+      "clear": "Selectie opheffen"
     },
     "tools": {
       "label": "Plaatsingsgereedschap",

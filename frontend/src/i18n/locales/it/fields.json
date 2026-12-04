@@ -99,14 +99,28 @@
     },
     "objects": {
       "dimensions": "{{width}} × {{length}} m",
-      "viewDetails": "Visualizza dettagli",
+      "layoutType": "Disposizione della coltura",
+      "plantCount_one": "{{formatted}} pianta",
+      "plantCount_many": "{{formatted}} piante",
+      "plantCount_other": "{{formatted}} piante",
+      "plantingDate": "Data di trapianto {{date}}",
       "backToGraphic": "Torna al grafico",
       "desktopHint": "Fai clic con il tasto destro su un luogo, un appezzamento o un’aiuola per aprire il menu contestuale.",
       "touchHint": "Tieni premuto su un luogo, un appezzamento o un’aiuola per aprire il menu contestuale.",
       "noOpenTasks": "Nessuna attività aperta per questa aiuola.",
+      "openDetails": {
+        "location": "Apri i dettagli del sito",
+        "field": "Apri i dettagli dell’appezzamento",
+        "bed": "Apri i dettagli dell’aiuola",
+        "plan": "Apri la serie"
+      },
       "moreTasks_one": "+{{count}} altra attività",
       "moreTasks_other": "+{{count}} altre attività",
+      "fewerTasks": "Mostra meno attività",
       "moreTasks_many": "+{{count}} altre attività"
+    },
+    "plantings": {
+      "title": "Serie"
     },
     "taskLayer": {
       "tomorrow": "Domani",
@@ -207,9 +221,6 @@
       "field": "Dettagli dell'appezzamento",
       "bed": "Dettagli dell'aiuola"
     },
-    "location": "Sito",
-    "parentField": "Appezzamento",
-    "area": "Superficie",
     "areaSelection": {
       "label": "Selezione di superfici coltivate",
       "count_one": "{{formatted}} superficie coltivata selezionata",
@@ -583,8 +594,7 @@
       "count_many": "{{formatted}} piante selezionate",
       "hint": "Tocca o fai clic sulle piante per selezionarle",
       "remove": "Rimuovi piante",
-      "clear": "Annulla selezione",
-      "start": "Seleziona più elementi"
+      "clear": "Annulla selezione"
     },
     "tools": {
       "label": "Strumento di posizionamento",

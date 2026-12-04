@@ -738,7 +738,7 @@ test('creates, drags and edits stems with the keyboard and keeps the parcel offs
   await testInfo.attach('individual-plants-desktop', { body: await page.screenshot(), contentType: 'image/png' });
 
   await inspectStem(first.id);
-  await inspector.getByRole('button', { name: 'Anbauplan-Details' }).click();
+  await inspector.getByRole('button', { name: 'Anbauplan öffnen' }).click();
   await expect(page).toHaveURL(new RegExp(`/planting-plans/${saved.id}$`));
   await expect(page.getByTestId('site-suitability-hints')).toContainText('Für die Parzelle');
   await page.getByRole('link', { name: 'In der Grafik öffnen' }).click();
@@ -869,7 +869,8 @@ test('places annual beans in a mixed bed and moves the bed separately from parce
   const panel = individualPlantsPanel(page);
   await expect(panel).toHaveCount(0);
   expect(await shape(page, surfaceId)).toBeNull();
-  await page.getByTestId('graphical-object-preview').getByRole('button', { name: 'Pflanzen hinzufügen', exact: true }).click();
+  // Add plants sits once in the sidebar and starts on the selected bed (#2124).
+  await page.getByTestId('graphical-sidebar').getByRole('button', { name: 'Pflanzen hinzufügen', exact: true }).click();
   // The editor opens directly (#2117); nothing can be placed before a crop is chosen.
   await expect(panel).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
