@@ -1,34 +1,42 @@
 import type { Crop, PlantHealthSelection } from '../api/types';
 import {
-  sheetFromRecords, tabularSheetNames, type TabularCell, type TabularColumn, type TabularLayout, type TabularSheet,
+  distinctHeadings, sheetFromRecords, tabularSheetNames, type TabularCell, type TabularColumn, type TabularLayout, type TabularSheet,
 } from '../export/tabularSheet';
 import { formatIsoDate } from '../utils/isoDate';
-import { CROP_EXPORT_SCHEMA_VERSION } from './exportUtils';
 import { PORTABLE_OFFER_VALUE_KEYS, toPortableOffers, type PortableOffer } from './supplierOffers';
 import { exportedPlantHealth } from './plantHealthExchange';
 
 /**
- * The tables of the portable crop export (#2000): one row per culture, per
- * supplier offer and per package size, linked by export-local keys. Headers
- * read "Localized label [stable_key]", so a file is recognised in every UI
- * language; the keys never are database IDs. See docs/crop-spreadsheet-import.md.
+ * The tables of the portable crop export (#2000, #2135): one row per culture,
+ * per crop-specific supplier record ("supplier data") and per package size.
+ * Related rows name their crop, variety and supplier in readable columns;
+ * export-local keys (C1, O1, never database IDs) sit in hidden columns and,
+ * with every heading and choice label, in the manifest. Headings are plain
+ * localized labels. See docs/crop-spreadsheet-import.md.
  */
 type T = (key: string, options?: Record<string, unknown>) => string;
 
 export const CROP_EXCHANGE_FORMAT = 'openfarmplanner.crops';
+/**
+ * Version of the spreadsheet layout: 2 linked rows by bracketed keys only
+ * (#2000), 3 by readable crop, variety and supplier columns plus a manifest
+ * (#2135). The JSON format keeps its own `CROP_EXPORT_SCHEMA_VERSION`.
+ */
+export const CROP_SPREADSHEET_SCHEMA_VERSION = 3;
 export const CROP_REF_KEY = 'crop_ref';
 export const OFFER_REF_KEY = 'offer_ref';
 export const PLANT_HEALTH_NAME_KEY = 'plant_health_name';
 export const CATALOGUE_IDENTITY_KEY = 'catalogue_identity';
 
-export type ExchangeTableKey = 'cultures' | 'supplier_offers' | 'package_sizes' | 'plant_health' | 'info';
+/** Canonical table keys of the manifest; `supplier_offers` is the internal name of the supplier data. */
+export type ExchangeTableKey = 'cultures' | 'supplier_offers' | 'package_sizes' | 'plant_health';
 
 export interface ExchangeColumn {
   key: string;
   headerKey: string;
   type: 'id' | 'string' | 'number' | 'enum';
-  /** Readable context only; import identifies rows by their keys, never by these. */
-  context?: boolean;
+  /** An export-local key: grouped and collapsed in a workbook. */
+  hidden?: boolean;
   /** Code → label key, for `enum` columns. */
   options?: Record<string, string>;
 }
@@ -42,7 +50,7 @@ export const SEED_EXEMPTION_OPTIONS = status('form.seedExemptionStatusOptions', 
 export const PACKAGE_UNIT_OPTIONS = { g: 'form.packageUnitGram', seeds: 'form.packageUnitSeeds' };
 
 const OFFER_VALUE_HEADERS: Record<(typeof PORTABLE_OFFER_VALUE_KEYS)[number], Omit<ExchangeColumn, 'key'>> = {
-  supplier_name: { headerKey: 'form.supplier', type: 'string' },
+  supplier_name: { headerKey: 'export.columns.supplier', type: 'string' },
   supplier_homepage_url: { headerKey: 'export.columns.supplierHomepage', type: 'string' },
   supplier_product_name: { headerKey: 'form.supplierProductNameLabel', type: 'string' },
   supplier_product_url: { headerKey: 'form.supplierProductUrl', type: 'string' },
@@ -51,31 +59,34 @@ const OFFER_VALUE_HEADERS: Record<(typeof PORTABLE_OFFER_VALUE_KEYS)[number], Om
   seed_status: { headerKey: 'form.seedStatus', type: 'enum', options: SEED_STATUS_OPTIONS },
   seed_exemption_status: { headerKey: 'form.seedExemptionStatus', type: 'enum', options: SEED_EXEMPTION_OPTIONS },
   germination_rate: { headerKey: 'form.germinationRate', type: 'number' },
-  package_currency: { headerKey: 'form.offerCurrency', type: 'string' },
+  package_currency: { headerKey: 'export.columns.currency', type: 'string' },
   legacy_price: { headerKey: 'export.columns.legacyPrice', type: 'number' },
   notes: { headerKey: 'form.notes', type: 'string' },
 };
 
-const CONTEXT_COLUMNS: ExchangeColumn[] = [
-  { key: 'crop_name', headerKey: 'form.name', type: 'string', context: true },
-  { key: 'variety', headerKey: 'form.variety', type: 'string', context: true },
+/** The readable crop of a related row; the import finds the culture by them (#2135). */
+const CROP_COLUMNS: ExchangeColumn[] = [
+  { key: 'crop_name', headerKey: 'export.columns.crop', type: 'string' },
+  { key: 'variety', headerKey: 'form.variety', type: 'string' },
 ];
+const CROP_KEY_COLUMN: ExchangeColumn = { key: CROP_REF_KEY, headerKey: 'export.columns.cropKey', type: 'id', hidden: true };
+const OFFER_KEY_COLUMN: ExchangeColumn = { key: OFFER_REF_KEY, headerKey: 'export.columns.offerKey', type: 'id', hidden: true };
 
 export const OFFER_COLUMNS: ExchangeColumn[] = [
-  { key: OFFER_REF_KEY, headerKey: 'export.columns.offerKey', type: 'id' },
-  { key: CROP_REF_KEY, headerKey: 'export.columns.cropKey', type: 'id' },
-  ...CONTEXT_COLUMNS,
+  OFFER_KEY_COLUMN,
+  CROP_KEY_COLUMN,
+  ...CROP_COLUMNS,
   ...PORTABLE_OFFER_VALUE_KEYS.map(key => ({ key, ...OFFER_VALUE_HEADERS[key] })),
 ];
 
 export const PACKAGE_COLUMNS: ExchangeColumn[] = [
-  { key: OFFER_REF_KEY, headerKey: 'export.columns.offerKey', type: 'id' },
-  ...CONTEXT_COLUMNS,
-  { key: 'supplier_name', headerKey: 'form.supplier', type: 'string', context: true },
+  OFFER_KEY_COLUMN,
+  ...CROP_COLUMNS,
+  { key: 'supplier_name', headerKey: 'export.columns.supplier', type: 'string' },
   { key: 'size_value', headerKey: 'form.packageSizeLabel', type: 'number' },
   { key: 'size_unit', headerKey: 'form.packageUnitLabel', type: 'enum', options: PACKAGE_UNIT_OPTIONS },
   { key: 'price', headerKey: 'form.offerPackagePrice', type: 'number' },
-  { key: 'package_currency', headerKey: 'form.offerCurrency', type: 'string', context: true },
+  { key: 'package_currency', headerKey: 'export.columns.currency', type: 'string' },
 ];
 
 /**
@@ -84,36 +95,54 @@ export const PACKAGE_COLUMNS: ExchangeColumn[] = [
  * catalogue identity of each name.
  */
 export const PLANT_HEALTH_COLUMNS: ExchangeColumn[] = [
-  { key: CROP_REF_KEY, headerKey: 'export.columns.cropKey', type: 'id' },
-  ...CONTEXT_COLUMNS,
+  CROP_KEY_COLUMN,
+  ...CROP_COLUMNS,
   { key: PLANT_HEALTH_NAME_KEY, headerKey: 'export.columns.plantHealthName', type: 'string' },
-  { key: CATALOGUE_IDENTITY_KEY, headerKey: 'export.columns.catalogueIdentity', type: 'id' },
+  { key: CATALOGUE_IDENTITY_KEY, headerKey: 'export.columns.catalogueIdentity', type: 'id', hidden: true },
 ];
 
-export const INFO_COLUMNS: ExchangeColumn[] = [
-  { key: 'key', headerKey: 'export.columns.infoKey', type: 'string' },
-  { key: 'value', headerKey: 'export.columns.infoValue', type: 'string' },
-];
+export const EXCHANGE_TABLE_COLUMNS: Record<Exclude<ExchangeTableKey, 'cultures'>, ExchangeColumn[]> = {
+  supplier_offers: OFFER_COLUMNS, package_sizes: PACKAGE_COLUMNS, plant_health: PLANT_HEALTH_COLUMNS,
+};
 
-export const exchangeHeader = (t: T, headerKey: string, key: string): string => `${t(headerKey)} [${key}]`;
+/**
+ * Navigation columns of an ODS/XLSX export (#2001), generated and never read.
+ * `crop_choice` and `offer_choice` are the selection labels of #2001
+ * workbooks, which a reimport still skips.
+ */
+export const WORKBOOK_COLUMN_KEYS = {
+  cropChoice: 'crop_choice', offerLinks: 'offer_links', offerChoice: 'offer_choice',
+  cultureLink: 'culture_link', packageLinks: 'package_links', offerLink: 'offer_link', guide: 'guide',
+  plantHealthLinks: 'plant_health_links',
+} as const;
+export const WORKBOOK_ONLY_KEYS: ReadonlySet<string> = new Set(Object.values(WORKBOOK_COLUMN_KEYS));
 
-/** Separates the key from its readable label in a workbook reference ("C1 · Karotte – Nantaise"). */
+/** Headings of the navigation columns current workbooks write, by key. */
+export const NAVIGATION_HEADER_KEYS: Readonly<Record<string, string>> = {
+  [WORKBOOK_COLUMN_KEYS.offerLinks]: 'export.columns.offerLinks',
+  [WORKBOOK_COLUMN_KEYS.cultureLink]: 'export.columns.cultureLink',
+  [WORKBOOK_COLUMN_KEYS.packageLinks]: 'export.columns.packageLinks',
+  [WORKBOOK_COLUMN_KEYS.offerLink]: 'export.columns.offerLink',
+  [WORKBOOK_COLUMN_KEYS.plantHealthLinks]: 'export.columns.plantHealthLinks',
+};
+
+/** The stable key in a header like "Label [key]" of a #2000–#2092 export, if any. */
+export const headerStableKey = (header: unknown): string | null => (
+  typeof header === 'string' ? /\[([a-z_]+)\]\s*$/.exec(header)?.[1] ?? null : null
+);
+
+/** Separates the key from its readable label in a #2001 reference cell ("C1 · Karotte – Nantaise"). */
 export const CHOICE_SEPARATOR = ' · ';
 
 /**
- * The export-local key a reference cell names: the whole text when that is a
- * known key, otherwise the part before the first separator of a choice label.
+ * The export-local key a #2001 reference cell names: the whole text when that
+ * is a known key, otherwise the part before the first separator of a choice label.
  */
 export const referenceKey = (text: string, isKnown: (key: string) => boolean): string => {
   if (isKnown(text)) return text;
   const index = text.indexOf(CHOICE_SEPARATOR);
   return index > 0 ? text.slice(0, index).trim() : text;
 };
-
-/** The stable key in a header like "Label [key]", if any. */
-export const headerStableKey = (header: unknown): string | null => (
-  typeof header === 'string' ? /\[([a-z_]+)\]\s*$/.exec(header)?.[1] ?? null : null
-);
 
 export const cropRefs = (crops: readonly Crop[]): string[] => crops.map((_crop, index) => `C${index + 1}`);
 
@@ -123,11 +152,13 @@ export const decimalCell = (value: string | number | null): number | null => {
   return Number.isFinite(number) ? number : null;
 };
 
-export const tabularColumns = (columns: ExchangeColumn[], t: T): TabularColumn<string>[] => columns.map(column => ({
-  key: column.key,
-  header: exchangeHeader(t, column.headerKey, column.key),
-  type: column.type === 'enum' ? 'string' : column.type,
-}));
+/** The sheet columns with their localized, per-sheet distinct headings. */
+export const tabularColumns = (columns: readonly ExchangeColumn[], t: T): TabularColumn<string>[] => {
+  const headings = distinctHeadings(columns.map(column => t(column.headerKey)));
+  return columns.map((column, index) => ({
+    key: column.key, header: headings[index], type: column.type === 'enum' ? 'string' : column.type,
+  }));
+};
 
 export interface OfferRecord { ref: string; cropRef: string; crop: Crop; offer: PortableOffer }
 
@@ -141,10 +172,12 @@ export function offerRecords(crops: readonly Crop[], refs: readonly string[]): O
   return records;
 }
 
+const cropCells = (crop: Crop) => ({ crop_name: crop.name, variety: crop.variety || null });
+
 export function* offerRows(records: OfferRecord[], t: T): Generator<Partial<Record<string, TabularCell>>> {
   for (const { ref, cropRef, crop, offer } of records) {
     yield {
-      offer_ref: ref, crop_ref: cropRef, crop_name: crop.name, variety: crop.variety || null,
+      offer_ref: ref, crop_ref: cropRef, ...cropCells(crop),
       ...Object.fromEntries(PORTABLE_OFFER_VALUE_KEYS.map(key => [key, offer[key] === '' ? null : offer[key]])),
       seed_status: t(SEED_STATUS_OPTIONS[offer.seed_status]),
       seed_exemption_status: t(SEED_EXEMPTION_OPTIONS[offer.seed_exemption_status]),
@@ -157,7 +190,7 @@ export function* packageRows(records: OfferRecord[], t: T): Generator<Partial<Re
   for (const { ref, crop, offer } of records) {
     for (const size of offer.packages) {
       yield {
-        offer_ref: ref, crop_name: crop.name, variety: crop.variety || null,
+        offer_ref: ref, ...cropCells(crop),
         supplier_name: offer.supplier_name, size_value: size.size_value,
         size_unit: t(PACKAGE_UNIT_OPTIONS[size.size_unit]), price: decimalCell(size.price),
         package_currency: offer.package_currency || null,
@@ -177,7 +210,7 @@ export const plantHealthRecords = (crops: readonly Crop[], refs: readonly string
 export function* plantHealthRows(records: readonly PlantHealthRecord[]): Generator<Partial<Record<string, TabularCell>>> {
   for (const { cropRef, crop, entry } of records) {
     yield {
-      crop_ref: cropRef, crop_name: crop.name, variety: crop.variety || null,
+      crop_ref: cropRef, ...cropCells(crop),
       [PLANT_HEALTH_NAME_KEY]: entry.name, [CATALOGUE_IDENTITY_KEY]: entry.catalogue_identity ?? null,
     };
   }
@@ -196,34 +229,106 @@ export const exchangeSheetNames = (t: T): ExchangeSheetNames => {
   return { cultures, offers, packages, info, guide, plantHealth };
 };
 
-export const exchangeInfoSheet = (names: ExchangeSheetNames, t: T, exportedAt: Date, layout?: TabularLayout): TabularSheet => {
-  const infoRows: Record<string, TabularCell>[] = [
-    { key: 'format', value: CROP_EXCHANGE_FORMAT },
-    { key: 'schema_version', value: String(CROP_EXPORT_SCHEMA_VERSION) },
-    { key: 'exported_at', value: formatIsoDate(exportedAt) },
-    { key: 'table.cultures', value: names.cultures },
-    { key: 'table.supplier_offers', value: names.offers },
-    { key: 'table.package_sizes', value: names.packages },
-    { key: 'table.plant_health', value: names.plantHealth },
-  ];
-  return sheetFromRecords(names.info, tabularColumns(INFO_COLUMNS, t), infoRows, layout);
+/** The column positions of each written sheet, for the manifest. */
+export interface ManifestTable {
+  key: ExchangeTableKey | 'guide';
+  sheet: string;
+  columns: readonly { key: string; heading: string }[];
+}
+
+/** Section headings of the manifest; a reader recognises a section by its heading row in any language. */
+export const MANIFEST_SECTIONS = {
+  properties: ['export.columns.infoKey', 'export.columns.infoValue'],
+  columns: ['export.manifest.table', 'export.manifest.sheet', 'export.manifest.position', 'export.manifest.heading', 'export.manifest.field'],
+  values: ['export.manifest.table', 'export.manifest.field', 'export.manifest.code', 'export.manifest.label'],
+  records: ['export.manifest.record', 'export.columns.crop', 'form.variety', 'export.columns.supplier'],
+} as const;
+export type ManifestSection = keyof typeof MANIFEST_SECTIONS;
+
+export interface ManifestInput {
+  tables: readonly ManifestTable[];
+  /** Localized labels of coded values: `[table, field, code, label]`. */
+  values: readonly (readonly [ExchangeTableKey, string, string, string])[];
+  crops: readonly Crop[];
+  refs: readonly string[];
+  records: readonly OfferRecord[];
+}
+
+const tableNames = (names: ExchangeSheetNames): [string, string][] => [
+  ['cultures', names.cultures], ['supplier_offers', names.offers], ['package_sizes', names.packages],
+  ['plant_health', names.plantHealth],
+];
+
+/** The coded values of the related tables with their labels, for the manifest. */
+export const relatedTableValues = (t: T): ManifestInput['values'] => [
+  ...Object.entries(SEED_STATUS_OPTIONS).map(([code, key]) => ['supplier_offers', 'seed_status', code, t(key)] as const),
+  ...Object.entries(SEED_EXEMPTION_OPTIONS).map(([code, key]) => ['supplier_offers', 'seed_exemption_status', code, t(key)] as const),
+  ...Object.entries(PACKAGE_UNIT_OPTIONS).map(([code, key]) => ['package_sizes', 'size_unit', code, t(key)] as const),
+];
+
+/**
+ * The manifest (#2135): file properties, every written column with its sheet,
+ * position, localized heading and canonical field key, every coded value with
+ * its label, and the export-time crop, variety and supplier of each
+ * export-local key. A hidden sheet in workbooks, a CSV file in the archive.
+ * Sections follow each other without blank rows, which readers drop and which
+ * would shift the row numbers of import messages.
+ */
+export const exchangeManifestSheet = (
+  names: ExchangeSheetNames, input: ManifestInput, t: T, exportedAt: Date, layout?: TabularLayout,
+): TabularSheet => {
+  const heading = (section: ManifestSection) => MANIFEST_SECTIONS[section].map(key => t(key));
+  function* rows(): Generator<TabularCell[]> {
+    yield heading('properties');
+    yield ['format', CROP_EXCHANGE_FORMAT];
+    yield ['schema_version', String(CROP_SPREADSHEET_SCHEMA_VERSION)];
+    yield ['exported_at', formatIsoDate(exportedAt)];
+    for (const [key, sheet] of tableNames(names)) yield [`table.${key}`, sheet];
+    yield heading('columns');
+    for (const table of input.tables) {
+      for (const [index, column] of table.columns.entries()) yield [table.key, table.sheet, index + 1, column.heading, column.key];
+    }
+    yield heading('values');
+    for (const value of input.values) yield [...value];
+    yield heading('records');
+    for (const [index, crop] of input.crops.entries()) yield [input.refs[index], crop.name, crop.variety || null, null];
+    for (const { ref, crop, offer } of input.records) yield [ref, crop.name, crop.variety || null, offer.supplier_name];
+  }
+  return { name: names.info, rows: rows(), layout };
 };
+
+/** Columns of a sheet built by `sheetFromRecords`, for the manifest. */
+export const manifestColumns = (columns: readonly TabularColumn<string>[]): ManifestTable['columns'] => (
+  columns.map(column => ({ key: column.key, heading: column.header }))
+);
 
 /** The tables of CSV, cultures first so readers of the first worksheet still find the crops. */
 export function exchangeSheets(
   crops: readonly Crop[],
   refs: readonly string[],
-  cultureRows: Iterable<readonly TabularCell[]>,
+  culture: { columns: ManifestTable['columns']; rows: Iterable<readonly TabularCell[]>; values: ManifestInput['values'] },
   t: T,
   exportedAt: Date,
 ): TabularSheet[] {
   const names = exchangeSheetNames(t);
   const records = offerRecords(crops, refs);
+  const offerColumns = tabularColumns(OFFER_COLUMNS, t);
+  const packageColumns = tabularColumns(PACKAGE_COLUMNS, t);
+  const healthColumns = tabularColumns(PLANT_HEALTH_COLUMNS, t);
   return [
-    { name: names.cultures, rows: cultureRows },
-    sheetFromRecords(names.offers, tabularColumns(OFFER_COLUMNS, t), offerRows(records, t)),
-    sheetFromRecords(names.packages, tabularColumns(PACKAGE_COLUMNS, t), packageRows(records, t)),
-    sheetFromRecords(names.plantHealth, tabularColumns(PLANT_HEALTH_COLUMNS, t), plantHealthRows(plantHealthRecords(crops, refs))),
-    exchangeInfoSheet(names, t, exportedAt),
+    { name: names.cultures, rows: culture.rows },
+    sheetFromRecords(names.offers, offerColumns, offerRows(records, t)),
+    sheetFromRecords(names.packages, packageColumns, packageRows(records, t)),
+    sheetFromRecords(names.plantHealth, healthColumns, plantHealthRows(plantHealthRecords(crops, refs))),
+    exchangeManifestSheet(names, {
+      tables: [
+        { key: 'cultures', sheet: names.cultures, columns: culture.columns },
+        { key: 'supplier_offers', sheet: names.offers, columns: manifestColumns(offerColumns) },
+        { key: 'package_sizes', sheet: names.packages, columns: manifestColumns(packageColumns) },
+        { key: 'plant_health', sheet: names.plantHealth, columns: manifestColumns(healthColumns) },
+      ],
+      values: [...culture.values, ...relatedTableValues(t)],
+      crops, refs, records,
+    }, t, exportedAt),
   ];
 }

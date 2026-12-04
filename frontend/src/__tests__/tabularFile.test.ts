@@ -146,6 +146,24 @@ describe('workbook formulas and layout (#2001)', () => {
     expect(strFromU8(ods['settings.xml'])).toContain('<config:config-item config:name="VerticalSplitMode" config:type="short">2</config:config-item>');
   });
 
+  it('hides a technical sheet in both workbook formats and still reads it back', async () => {
+    const { parseSpreadsheetTables } = await import('../crops/spreadsheetFile');
+    const sheets: TabularSheet[] = [
+      { name: 'Crops', rows: [['Name'], ['Karotte']] },
+      { name: 'Manifest', rows: [['Property', 'Value'], ['format', 'x']], layout: { header: true, hidden: true } },
+    ];
+    expect(strFromU8(files('xlsx', sheets)['xl/workbook.xml'])).toMatch(/<sheet name="Crops" sheetId="1" r:id="rId1"\/><sheet name="Manifest" sheetId="2" state="hidden" r:id="rId2"\/>/);
+    const content = strFromU8(files('ods', sheets)['content.xml']);
+    expect(content).toContain('<style:style style:name="tah" style:family="table"><style:table-properties table:display="false"/></style:style>');
+    expect(content).toContain('<table:table table:name="Manifest" table:style-name="tah">');
+    expect(content).not.toContain('<table:table table:name="Crops" table:style-name="tah">');
+    for (const format of ['xlsx', 'ods'] as const) {
+      const bytes = writeTabularFile(sheets, format) as Uint8Array<ArrayBuffer>;
+      const tables = parseSpreadsheetTables(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), format);
+      expect(tables.map(table => table.rows)).toEqual([[['Name'], ['Karotte']], [['Property', 'Value'], ['format', 'x']]]);
+    }
+  });
+
   it('writes the value of a generated formula to CSV', () => {
     expect(writeTabularFile([{ name: 'Offers', rows: [['Link'], [{ formula: literal('x'), value: '=label' }]] }], 'csv'))
       .toBe("Link\r\n'=label");
@@ -159,5 +177,14 @@ describe('workbook formulas and layout (#2001)', () => {
       expect(table.rows).toEqual([['Key', 'Label', 'Link'], ['O1', '=HYPERLINK("https://example.invalid","x")', 'Go "there"']]);
       expect([...table.formulas ?? []]).toEqual(['1:2']);
     }
+  });
+});
+
+describe('distinctHeadings', () => {
+  it('keeps numbered headings unique when a heading already looks numbered', async () => {
+    const { distinctHeadings } = await import('../export/tabularSheet');
+    const result = distinctHeadings(['Notes', 'notes', 'Notes (2)']);
+    expect(new Set(result.map(h => h.toLowerCase())).size).toBe(3);
+    expect(result[0]).toBe('Notes');
   });
 });

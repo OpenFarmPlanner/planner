@@ -1,4 +1,6 @@
-import { expect, test, type Page } from '@playwright/test';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import de from '../src/i18n/locales/de/crops.json' with { type: 'json' };
 import navigation from '../src/i18n/locales/de/navigation.json' with { type: 'json' };
 import { apiRequest, loginWithDeterministicProject, resetE2EScenario } from './utils';
@@ -44,7 +46,28 @@ const fill = (template: string, values: Record<string, string | number>) => (
   Object.entries(values).reduce((text, [key, value]) => text.replaceAll(`{{${key}}}`, String(value)), template)
 );
 
-test('ODS transfers complete supplier offers between projects and reimport keeps local data', async ({ page, request }, testInfo) => {
+/** Downloads "export all crops" in one format and saves it under the test's output. */
+async function exportAll(page: Page, testInfo: TestInfo, format: 'ods' | 'csv'): Promise<string> {
+  await page.getByRole('button', { name: navigation.cropActions.openImportExport, exact: true }).click();
+  await page.getByRole('menuitem', { name: navigation.commandPalette.allPageShortcuts.crops.exportAll }).click();
+  const exportDialog = page.getByRole('dialog', { name: de.export.dialogTitle, exact: true });
+  await exportDialog.getByRole('radio', { name: format === 'ods' ? de.export.formatOds : de.export.formatCsvZip, exact: true }).check();
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    exportDialog.getByRole('button', { name: de.export.submit, exact: true }).click(),
+  ]);
+  const extension = format === 'ods' ? 'ods' : 'zip';
+  expect(download.suggestedFilename()).toMatch(new RegExp(`\\.${extension}$`));
+  const path = testInfo.outputPath(`supplier-data.${extension}`);
+  await download.saveAs(path);
+  await expect(exportDialog).toBeHidden();
+  return path;
+}
+
+/** A CSV cell as the export writes it. */
+const csvCell = (value: string) => (/[",\r\n;]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value);
+
+test('ODS and zipped CSV transfer complete supplier data; an added package and reimport keep local data', async ({ page, request }, testInfo) => {
   test.setTimeout(120_000);
   const scenario = 'portable-crop-suppliers';
   await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true, languageCode: 'de' });
@@ -79,18 +102,34 @@ test('ODS transfers complete supplier offers between projects and reimport keeps
     });
 
     await page.goto(`/app/crops?cropId=${early.id}`);
-    await page.getByRole('button', { name: navigation.cropActions.openImportExport, exact: true }).click();
-    await page.getByRole('menuitem', { name: navigation.commandPalette.allPageShortcuts.crops.exportAll }).click();
-    const exportDialog = page.getByRole('dialog', { name: de.export.dialogTitle, exact: true });
-    await exportDialog.getByRole('radio', { name: de.export.formatOds, exact: true }).check();
-    const [download] = await Promise.all([
-      page.waitForEvent('download'),
-      exportDialog.getByRole('button', { name: de.export.submit, exact: true }).click(),
-    ]);
-    expect(download.suggestedFilename()).toMatch(/\.ods$/);
-    const path = testInfo.outputPath('supplier-offers.ods');
-    await download.saveAs(path);
-    await expect(exportDialog).toBeHidden();
+    const path = await exportAll(page, testInfo, 'ods');
+    // Plain German headings and sheet names, links named after suppliers, keys and the manifest out of sight (#2135).
+    const content = strFromU8(unzipSync(readFileSync(path))['content.xml']);
+    expect(content).not.toMatch(/\[[a-z_]+\]</);
+    expect(content).toContain(`table:name="${de.export.tables.supplierOffers}"`);
+    expect(content).toContain(`<text:p>${fill(de.export.links.offers, { number: 2 })}</text:p>`);
+    expect(content).toContain(`<text:p>${de.export.links.noOffers}</text:p>`);
+    expect(content).toContain(`table:name="${de.export.tables.info}" table:style-name="tah"`);
+    expect(content).not.toContain('O1 · ');
+
+    // The zipped CSV of the same data, with a 250-seed package typed by crop, variety and supplier only.
+    const archive = unzipSync(readFileSync(await exportAll(page, testInfo, 'csv')));
+    const packagesFile = `${de.export.tables.packageSizes}.csv`;
+    const packagesCsv = strFromU8(archive[packagesFile]);
+    const header = packagesCsv.split('\r\n')[0].split(',');
+    const added = header.map(() => '');
+    const set = (heading: string, value: string) => { added[header.indexOf(heading)] = csvCell(value); };
+    set(de.export.columns.crop, name);
+    set(de.form.variety, 'Early');
+    set(de.export.columns.supplier, NORTH);
+    set(de.form.packageSizeLabel, '250');
+    set(de.form.packageUnitLabel, de.form.packageUnitSeeds);
+    set(de.form.offerPackagePrice, '9.50');
+    set(de.export.columns.currency, 'EUR');
+    expect(added.filter(Boolean)).toHaveLength(7);
+    archive[packagesFile] = strToU8(`${packagesCsv}\r\n${added.join(',')}`);
+    const editedPath = testInfo.outputPath('supplier-data-edited.zip');
+    writeFileSync(editedPath, zipSync(archive));
 
     const targetName = `Portable crop supplier target ${Date.now()}`;
     const target = await apiRequest<{ id: number; slug: string }>(page, 'POST', '/projects/', { name: targetName });
@@ -151,7 +190,10 @@ test('ODS transfers complete supplier offers between projects and reimport keeps
     });
     await apiRequest(page, 'PATCH', `/crops/${importedEarly.id}/`, { selected_seed_demand_supplier: null });
 
-    const repeat = await openImport(page, path);
+    const repeat = await openImport(page, editedPath);
+    await expect(repeat.getByText(fill(de.import.offers.packageAdded, {
+      supplier: NORTH, package: '250 Korn', price: '9,50 EUR',
+    }), { exact: true })).toBeVisible();
     await expect(repeat.getByText(fill(de.import.offers.packageRepriced, {
       supplier: NORTH, package: '100 Korn', current: '5,00 EUR', new: '4,00 EUR',
     }), { exact: true })).toBeVisible();
@@ -172,8 +214,9 @@ test('ODS transfers complete supplier offers between projects and reimport keeps
     expect(afterNorth.packaging_sizes).toEqual(expect.arrayContaining([
       { size_value: 100, size_unit: 'seeds', price: '4.0000' },
       { size_value: 25, size_unit: 'g', price: '1.5000' },
+      { size_value: 250, size_unit: 'seeds', price: '9.5000' },
     ]));
-    expect(afterNorth.packaging_sizes).toHaveLength(4);
+    expect(afterNorth.packaging_sizes).toHaveLength(5);
     expect(offerOf(afterEarly, LOCAL)).toMatchObject({ notes: 'Nur im Zielprojekt' });
     expect(afterEarly.supplier_data).toHaveLength(3);
   } finally {

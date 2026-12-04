@@ -410,6 +410,15 @@ The labels for these planning concepts follow the terminology reviewed in
 | Umstellung | In conversion | En conversion | En conversión | in conversione | em conversão | in omschakeling |
 | Konventionell | Conventional | Conventionnel | Convencional | convenzionale | convencional | gangbaar |
 | Ausnahmegenehmigung | Seed exemption | Dérogation pour les semences | Excepción para las semillas | deroga per le sementi | autorização de derrogação para sementes | zaadontheffing |
+| Lieferantendaten (kulturbezogener Lieferanteneintrag, code: offer) | Supplier data | Données fournisseurs | Datos de proveedores | dati del fornitore | dados do fornecedor | leveranciersgegevens |
+| Lieferant für Saatgutbedarf | Seed demand supplier | Fournisseur pour le besoin en semences | Proveedor para la necesidad de semillas | fornitore del fabbisogno di sementi | fornecedor das necessidades de sementes | leverancier voor zaadbehoefte |
+| Packungsgröße | Package size | Conditionnement | Tamaño de envase | formato della confezione | tamanho de embalagem | verpakkingsgrootte |
+
+In crop spreadsheets (#2135) a crop-specific supplier record is
+“Lieferantendaten”, never a bare “Angebot”; links count suppliers
+(“Lieferanten (2) →”, “Keine Lieferanten”), and the culture column that picks
+the seed-demand supplier is named so it is not read as one of the linked
+suppliers.
 
 ## Crop-specific properties
 

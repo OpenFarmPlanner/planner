@@ -14,6 +14,7 @@ import { writeCsvArchive, writeTabularFile } from '../export/tabularFile';
 import type { TabularSheet, TabularSheetCell } from '../export/tabularSheet';
 import { isTabularFormula, text as formulaText } from '../export/workbookFormula';
 import { formatPlantHealthNames, parsePlantHealthNames } from '../crops/plantHealthExchange';
+import legacyExport from './fixtures/legacyCropExchangeV2.json';
 
 // Uses the real translations (unlike spreadsheetImport.test.ts, which mocks
 // i18next) because the bug class is "the export writes a localized label the
@@ -705,6 +706,18 @@ describe('portable crop export with supplier offers (#2000)', () => {
     sheets.map(sheet => ({ name: sheet.name, rows: Array.from(sheet.rows, row => [...row]) }))
   );
 
+  /** The column of a field in a sheet, by the manifest (the last table). */
+  const manifestColumn = (tables: { rows: TabularSheetCell[][] }[], sheet: string, key: string): number => {
+    const row = tables.at(-1)!.rows.find(cells => typeof cells[2] === 'number' && cells[1] === sheet && cells[4] === key);
+    if (!row) throw new Error(`No column ${key} in ${sheet}`);
+    return Number(row[2]) - 1;
+  };
+
+  /** A message with any value in its placeholders. */
+  const messagePattern = (message: string, values: Record<string, string> = {}) => new RegExp(`^${i18n.t(`crops:${message}`, {
+    table: '\0', row: '\0', key: '\0', field: '\0', value: '\0', sheet: '\0', rows: '\0', supplier: '\0', expected: '\0', ...values,
+  }).split('\0').map(part => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`);
+
   const expected = buildAllCropsExport(OFFER_CROPS).crops;
 
   it.each(SUPPORTED_LANGUAGES.flatMap(({ code }) => (['csv', 'xlsx', 'ods'] as const)
@@ -743,24 +756,36 @@ describe('portable crop export with supplier offers (#2000)', () => {
     expect(comparable(result.entries[0].supplier_offers)).toEqual(comparable(expected[1].supplier_offers));
   });
 
+  const CULTURES = 0;
   const OFFERS = 1;
   const PACKAGES = 2;
-  const INFO = 4;
-  it.each<[string, (tables: { rows: TabularSheetCell[][] }[]) => void, string]>([
-    ['an offer pointing to an unknown crop', tables => { tables[OFFERS].rows[1][1] = 'C9'; }, 'import.exchange.unknownKey'],
-    ['a duplicate offer key', tables => { tables[OFFERS].rows[2][0] = 'O1'; }, 'import.exchange.duplicateKey'],
-    ['a missing offer key', tables => { tables[OFFERS].rows[1][0] = null; }, 'import.exchange.missingKey'],
-    ['a package of an unknown offer', tables => { tables[PACKAGES].rows[1][0] = 'O99'; }, 'import.exchange.unknownKey'],
-    ['an unknown seed status', tables => {
-      const column = tables[OFFERS].rows[0].findIndex(cell => String(cell).endsWith('[seed_status]'));
-      tables[OFFERS].rows[1][column] = 'Fantasie';
-    }, 'import.exchange.invalidValue'],
-    ['a second offer of one supplier', tables => {
+  type Tables = { name: string; rows: TabularSheetCell[][] }[];
+  /** Sets a cell by its field key, found through the manifest like the import does. */
+  const setCell = (tables: Tables, table: number, row: number, key: string, value: TabularSheetCell) => {
+    tables[table].rows[row][manifestColumn(tables, tables[table].name, key)] = value;
+  };
+  it.each<[string, (tables: Tables) => void, string]>([
+    ['supplier data of a crop that is not listed', tables => setCell(tables, OFFERS, 1, 'crop_name', 'Kale'),
+      'import.exchange.cropNotFound'],
+    ['supplier data of a crop listed twice', tables => {
+      tables[CULTURES].rows.push([null, ...tables[CULTURES].rows[2].slice(1)]);
+      setCell(tables, OFFERS, 3, 'crop_ref', null);
+    }, 'import.exchange.cropAmbiguous'],
+    ['supplier data without a supplier', tables => setCell(tables, OFFERS, 3, 'supplier_name', null), 'import.exchange.missingValue'],
+    ['a package of supplier data that does not exist', tables => setCell(tables, PACKAGES, 1, 'supplier_name', 'Nobody'),
+      'import.exchange.supplierDataNotFound'],
+    ['a package without a crop', tables => setCell(tables, PACKAGES, 1, 'crop_name', null), 'import.exchange.missingValue'],
+    ['a package size listed twice', tables => { tables[PACKAGES].rows.push([...tables[PACKAGES].rows[1]]); },
+      'import.exchange.duplicatePackage'],
+    ['a package in another currency', tables => setCell(tables, PACKAGES, 1, 'package_currency', 'USD'),
+      'import.exchange.currencyMismatch'],
+    ['an unknown seed status', tables => setCell(tables, OFFERS, 1, 'seed_status', 'Fantasie'), 'import.exchange.invalidValue'],
+    ['a second row of one supplier for one crop', tables => {
       tables[OFFERS].rows.push([...tables[OFFERS].rows[1]]);
-      tables[OFFERS].rows.at(-1)![0] = 'O9';
+      setCell(tables, OFFERS, tables[OFFERS].rows.length - 1, 'supplier_name', `${NORTH.toUpperCase()}  GmbH`);
     }, 'import.exchange.duplicateSupplier'],
     ['a file of a newer version', tables => {
-      tables[INFO].rows.find(row => row[0] === 'schema_version')![1] = '3';
+      tables.at(-1)!.rows.find(row => row[0] === 'schema_version')![1] = '4';
     }, 'import.errors.unsupportedVersion'],
   ])('blocks the whole file on %s', async (_case, edit, message) => {
     await i18n.changeLanguage('en');
@@ -770,10 +795,21 @@ describe('portable crop export with supplier offers (#2000)', () => {
     const result = await parseSpreadsheetFile(writeFile(tables, 'csv'));
 
     expect(result.entries).toEqual([]);
-    // The message with any value in its placeholders.
-    const pattern = new RegExp(`^${i18n.t(`crops:${message}`, { table: '\0', row: '\0', key: '\0', field: '\0', value: '\0' })
-      .split('\0').map(part => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`);
-    expect(result.blockingErrors?.some(error => pattern.test(error))).toBe(true);
+    expect(result.blockingErrors?.some(error => messagePattern(message).test(error)), result.blockingErrors?.join('\n')).toBe(true);
+  });
+
+  it('names the row, the field and the other row in its messages', async () => {
+    await i18n.changeLanguage('en');
+    const tables = materialize(buildCropExchangeSheets(OFFER_CROPS, i18n.getFixedT('en', 'crops')));
+    tables[PACKAGES].rows.push([...tables[PACKAGES].rows[2]]);
+    setCell(tables, PACKAGES, 1, 'crop_name', 'Karrotte');
+
+    const result = await parseSpreadsheetFile(writeFile(tables, 'csv'));
+
+    expect(result.blockingErrors).toEqual([
+      'Package sizes, row 2: “Karrotte – Nantaise 2” is not in “Crops”. Check the crop and variety.',
+      'Package sizes, row 7: The package size 10 g of this supplier data is already in row 3.',
+    ]);
   });
 
   it.each<[string, Record<string, Uint8Array>, string]>([
@@ -798,8 +834,8 @@ describe('portable crop export with supplier offers (#2000)', () => {
     const workbook = (crops: Crop[], language = 'en') => materialize(
       buildCropExchangeSheets(crops, i18n.getFixedT(language, 'crops'), undefined, 'de', new Date(), true),
     );
-    const column = (table: { rows: TabularSheetCell[][] }, key: string) => (
-      table.rows[0].findIndex(cell => typeof cell === 'string' && cell.endsWith(`[${key}]`))
+    const column = (tables: { name: string; rows: TabularSheetCell[][] }[], table: number, key: string) => (
+      manifestColumn(tables, tables[table].name, key)
     );
     const valueOf = (cell: TabularSheetCell) => (isTabularFormula(cell) ? cell.value : cell);
     const offersOf = (entry: Record<string, unknown>) => (entry.supplier_offers as PortableOffer[])
@@ -821,27 +857,42 @@ describe('portable crop export with supplier offers (#2000)', () => {
       });
     });
 
-    it('adds links, lookups, dropdowns and grouped keys only to the workbook', () => {
-      const [cultures, offers, packages, , guide, info] = workbook(OFFER_CROPS);
-      expect(cultures.rows[1].slice(0, 5).map(valueOf)).toEqual(['C1', 'C1 · Karotte – Nantaise 2', 'Karotte', 'Nantaise 2', 'Offers (2) →']);
-      expect(cultures.rows[3].slice(0, 5).map(valueOf)).toEqual(['C3', 'C3 · Phacelia', 'Phacelia', '', 'No offers']);
-      expect(offers.rows[3][column(offers, 'crop_ref')]).toBe('C2 · Karotte – Rote Riesen');
-      expect(valueOf(offers.rows[1][column(offers, 'offer_choice')])).toBe(`O1 · Karotte – Nantaise 2 · ${NORTH}`);
-      expect(valueOf(offers.rows[1][column(offers, 'package_links')])).toBe('Package sizes (3) →');
-      expect(valueOf(offers.rows[3][column(offers, 'package_links')])).toBe('No package sizes');
-      expect(valueOf(packages.rows[4][column(packages, 'supplier_name')])).toBe(SOUTH);
-      expect(packages.rows[4][column(packages, 'offer_ref')]).toBe(`O2 · Karotte – Nantaise 2 · ${SOUTH}`);
-      expect(guide.rows).toHaveLength(11);
+    it('adds links, fixed-value dropdowns and hidden keys only to the workbook', () => {
+      const sheets = buildCropExchangeSheets(OFFER_CROPS, i18n.getFixedT('en', 'crops'), undefined, 'de', new Date(), true);
+      const tables = materialize(sheets);
+      const [cultures, offers, packages, , guide, info] = tables;
+      expect(cultures.rows[0].slice(0, 4)).toEqual(['Crop key', 'Name', 'Variety', 'Supplier data']);
+      expect(cultures.rows[1].slice(0, 4).map(valueOf)).toEqual(['C1', 'Karotte', 'Nantaise 2', 'Suppliers (2) →']);
+      expect(cultures.rows[3].slice(0, 4).map(valueOf)).toEqual(['C3', 'Phacelia', '', 'No suppliers']);
+      expect(offers.rows[3][column(tables, 1, 'crop_ref')]).toBe('C2');
+      expect(offers.rows[3].slice(column(tables, 1, 'crop_name'), column(tables, 1, 'crop_name') + 2)).toEqual(['Karotte', 'Rote Riesen']);
+      expect(valueOf(offers.rows[1][column(tables, 1, 'culture_link')])).toBe('← Crop');
+      expect(valueOf(offers.rows[1][column(tables, 1, 'package_links')])).toBe('Package sizes (3) →');
+      expect(valueOf(offers.rows[3][column(tables, 1, 'package_links')])).toBe('No package sizes');
+      expect(packages.rows[4][column(tables, 2, 'supplier_name')]).toBe(SOUTH);
+      expect(packages.rows[4][column(tables, 2, 'offer_ref')]).toBe('O2');
+      expect(valueOf(packages.rows[4][column(tables, 2, 'offer_link')])).toBe('← Supplier data');
+      // Only fixed values get a dropdown; nothing asks for a key or a combined label.
+      expect(sheets[1].layout?.validations?.map(validation => validation.column)).toEqual([
+        column(tables, 1, 'seed_status'), column(tables, 1, 'seed_exemption_status'),
+      ]);
+      expect(sheets[2].layout?.validations?.map(validation => validation.column)).toEqual([column(tables, 2, 'size_unit')]);
+      expect(sheets.flatMap(sheet => sheet.layout?.validations ?? []).some(validation => validation.prompt || 'sheet' in validation.source))
+        .toBe(false);
+      expect(sheets[1].layout?.hiddenColumns).toEqual([column(tables, 1, 'offer_ref'), column(tables, 1, 'crop_ref')]);
+      expect(sheets[2].layout?.hiddenColumns).toEqual([column(tables, 2, 'offer_ref')]);
+      expect(guide.rows).toHaveLength(12);
+      expect(sheets.at(-1)!.layout).toEqual({ header: true, hidden: true });
       expect(info.rows[1]).toEqual(['format', 'openfarmplanner.crops']);
-      // CSV keeps the #2000 tables without workbook-only columns or bare-key labels.
+      // CSV keeps the same tables without workbook-only columns.
       const csv = materialize(buildCropExchangeSheets(OFFER_CROPS, i18n.getFixedT('en', 'crops')));
-      expect(csv).toHaveLength(5);
-      expect(column(csv[1], 'offer_choice')).toBe(-1);
-      expect(csv[1].rows[1][column(csv[1], 'crop_ref')]).toBe('C1');
+      expect(csv.map(table => table.name)).toEqual(['Crops', 'Supplier data', 'Package sizes', 'Pests and diseases', 'File info']);
+      expect(csv[1].rows[0]).not.toContain('Go to crop');
+      expect(csv[1].rows[1][manifestColumn(csv, csv[1].name, 'crop_ref')]).toBe('C1');
       expect(csv.flatMap(table => table.rows.flat()).some(isTabularFormula)).toBe(false);
     });
 
-    it.each(['xlsx', 'ods'] as const)('keeps references through sorted rows, duplicate names and an added package in %s', async (format) => {
+    it.each(['xlsx', 'ods'] as const)('keeps references through sorted rows, identical variety names and an added package in %s', async (format) => {
       await i18n.changeLanguage('en');
       const crops = [
         ...OFFER_CROPS,
@@ -849,19 +900,26 @@ describe('portable crop export with supplier offers (#2000)', () => {
           { supplier: { id: 2, name: NORTH }, package_currency: 'EUR', packaging_sizes: [{ size_value: 5, size_unit: 'g', price: '2.0000' }] },
         ] },
       ] as unknown as Crop[];
-      const [cultures, offers, packages, ...rest] = workbook(crops);
+      const tables = workbook(crops);
+      const [cultures, offers, packages, ...rest] = tables;
       const reversed = (rows: TabularSheetCell[][]) => [rows[0], ...rows.slice(1).reverse()];
-      // The offer of "Karotte – Rote Riesen" gets a package chosen by its label.
-      const riesen = offers.rows.find(row => row[column(offers, 'offer_ref')] === 'O3')!;
-      const added: TabularSheetCell[] = packages.rows[0].map(() => null);
-      added[column(packages, 'offer_ref')] = valueOf(riesen[column(offers, 'offer_choice')]);
-      added[column(packages, 'size_value')] = 25;
-      added[column(packages, 'size_unit')] = 'g';
-      added[column(packages, 'price')] = 1.2;
+      // Packages typed by their readable crop, variety and supplier, without keys.
+      const added = (crop: string, variety: string, supplier: string, size: number, price: number): TabularSheetCell[] => {
+        const row: TabularSheetCell[] = packages.rows[0].map(() => null);
+        row[column(tables, 2, 'crop_name')] = crop;
+        row[column(tables, 2, 'variety')] = variety;
+        row[column(tables, 2, 'supplier_name')] = supplier;
+        row[column(tables, 2, 'size_value')] = size;
+        row[column(tables, 2, 'size_unit')] = 'g';
+        row[column(tables, 2, 'price')] = price;
+        return row;
+      };
       const file = writeFile([
         { name: cultures.name, rows: reversed(cultures.rows) },
         { name: offers.name, rows: reversed(offers.rows) },
-        { name: packages.name, rows: [...reversed(packages.rows), added] },
+        { name: packages.name, rows: [
+          ...reversed(packages.rows), added('karotte', 'ROTE  riesen', SOUTH, 25, 1.2), added('Pastinake', 'Nantaise 2', NORTH, 50, 9),
+        ] },
         ...rest,
       ], format);
 
@@ -872,7 +930,7 @@ describe('portable crop export with supplier offers (#2000)', () => {
       expect(result.entries.map(entry => [entry.name, entry.variety ?? null])).toEqual([
         ['Pastinake', 'Nantaise 2'], ['Phacelia', null], ['Karotte', 'Rote Riesen'], ['Karotte', 'Nantaise 2'],
       ]);
-      expect(offersOf(result.entries[0])).toEqual([[NORTH, [[5, 'g', 2]]]]);
+      expect(offersOf(result.entries[0])).toEqual([[NORTH, [[5, 'g', 2], [50, 'g', 9]]]]);
       expect(offersOf(result.entries[2])).toEqual([[SOUTH, [[25, 'g', 1.2]]]]);
       expect(offersOf(result.entries[3])).toEqual([
         [SOUTH, [[1000, 'seeds', 12.9], [0.5, 'g', 3.5]]],
@@ -880,10 +938,14 @@ describe('portable crop export with supplier offers (#2000)', () => {
       ]);
     });
 
-    it.each<[string, (tables: { rows: TabularSheetCell[][] }[]) => void]>([
-      ['an offer reference', tables => { tables[1].rows[1][column(tables[1], 'crop_ref')] = { formula: formulaText('C2'), value: 'C2' }; }],
-      ['a package price', tables => { tables[2].rows[1][column(tables[2], 'price')] = { formula: formulaText('9'), value: 9 }; }],
+    it.each<[string, (tables: { name: string; rows: TabularSheetCell[][] }[]) => void]>([
+      ['a crop of supplier data', tables => { tables[1].rows[1][column(tables, 1, 'crop_name')] = { formula: formulaText('Karotte'), value: 'Karotte' }; }],
+      ['a package price', tables => { tables[2].rows[1][column(tables, 2, 'price')] = { formula: formulaText('9'), value: 9 }; }],
       ['a culture key', tables => { tables[0].rows[1][0] = { formula: formulaText('C1'), value: 'C1' }; }],
+      ['a culture name', tables => { tables[0].rows[1][column(tables, 0, 'name')] = { formula: formulaText('Karotte'), value: 'Karotte' }; }],
+      ['a culture variety', tables => { tables[0].rows[3][column(tables, 0, 'variety')] = { formula: formulaText(''), value: '' }; }],
+      ['the seed demand supplier', tables => { tables[0].rows[1][column(tables, 0, 'supplier_name')] = { formula: formulaText(NORTH), value: NORTH }; }],
+      ['another culture value', tables => { tables[0].rows[2][column(tables, 0, 'botanical_name')] = { formula: formulaText('Daucus'), value: 'Daucus' }; }],
     ])('blocks a formula in %s instead of importing its cached result', async (_case, edit) => {
       await i18n.changeLanguage('en');
       for (const format of ['xlsx', 'ods'] as const) {
@@ -895,6 +957,359 @@ describe('portable crop export with supplier offers (#2000)', () => {
         expect(result.entries).toEqual([]);
         expect(result.blockingErrors).toEqual([expect.stringMatching(/contains a formula/)]);
       }
+    });
+
+    it('names the culture sheet, row and column of a formula', async () => {
+      await i18n.changeLanguage('en');
+      const tables = workbook(OFFER_CROPS);
+      tables[0].rows[1][column(tables, 0, 'name')] = { formula: formulaText('Karotte'), value: 'Karotte' };
+      tables[0].rows[1][column(tables, 0, 'supplier_name')] = { formula: formulaText(NORTH), value: NORTH };
+
+      const result = await parseSpreadsheetFile(writeFile(tables, 'ods'));
+
+      expect(result.blockingErrors).toEqual([
+        `${tables[0].name}, row 2: “Name” contains a formula. Enter the value itself.`,
+        `${tables[0].name}, row 2: “Seed demand supplier” contains a formula. Enter the value itself.`,
+      ]);
+    });
+  });
+
+  describe('readable supplier data sheets (#2135)', () => {
+    type Tables = { name: string; rows: TabularSheetCell[][] }[];
+    const BRACKETED = /\[[a-z_]+\]\s*$/;
+    const exchangeTables = (crops: Crop[], language: string, workbook: boolean): Tables => materialize(
+      buildCropExchangeSheets(crops, i18n.getFixedT(language, 'crops'), undefined, 'de', new Date(), workbook),
+    );
+    const offersOf = (entry: Record<string, unknown>) => (entry.supplier_offers as PortableOffer[])
+      .map(offer => [offer.supplier_name, offer.package_currency, offer.packages
+        .map(size => [size.size_value, size.size_unit, size.price === null ? null : Number(size.price)])]);
+    /** A new row of a table with values by field key. */
+    const addRow = (tables: Tables, table: number, values: Record<string, TabularSheetCell>) => {
+      const row: TabularSheetCell[] = tables[table].rows[0].map(() => null);
+      for (const [key, value] of Object.entries(values)) row[manifestColumn(tables, tables[table].name, key)] = value;
+      tables[table].rows.push(row);
+    };
+    const setCell = (tables: Tables, table: number, row: number, key: string, value: TabularSheetCell) => {
+      tables[table].rows[row][manifestColumn(tables, tables[table].name, key)] = value;
+    };
+    const WITH_PARSNIP = [
+      ...OFFER_CROPS, { id: 4, name: 'Pastinake', variety: 'Nantaise 2', supplier_data: [] },
+    ] as unknown as Crop[];
+
+    it.each(SUPPORTED_LANGUAGES.flatMap(({ code }) => ([false, true] as const).map(workbook => [code, workbook] as const)))(
+      'writes localized headings without keys and maps every column in the manifest (%s, workbook: %s)', (language, workbook) => {
+        const t = i18n.getFixedT(language, 'crops');
+        const tables = exchangeTables(OFFER_CROPS, language, workbook);
+        const manifest = tables.at(-1)!;
+        expect(manifest.name).toBe(t('export.tables.info'));
+        expect(tables.slice(1, 4).map(table => table.name)).toEqual([
+          t('export.tables.supplierOffers'), t('export.tables.packageSizes'), t('export.tables.plantHealth'),
+        ]);
+        const columnRows = manifest.rows.filter(row => typeof row[2] === 'number');
+        for (const table of tables.slice(0, -1)) {
+          const headings = table.rows[0].map(String);
+          expect(headings.filter(heading => BRACKETED.test(heading))).toEqual([]);
+          expect(new Set(headings.map(heading => heading.toLowerCase())).size).toBe(headings.length);
+          expect(columnRows.filter(row => row[1] === table.name).map(row => [Number(row[2]) - 1, row[3]]))
+            .toEqual(headings.map((heading, index) => [index, heading]));
+        }
+        const keyOf = (table: number, heading: string) => columnRows.find(row => row[1] === tables[table].name && row[3] === heading)?.[4];
+        expect(keyOf(0, t('history.fieldLabels.selectedSeedDemandSupplier'))).toBe('supplier_name');
+        expect(keyOf(1, t('export.columns.supplier'))).toBe('supplier_name');
+        expect(keyOf(2, t('export.columns.currency'))).toBe('package_currency');
+        expect(manifest.rows).toContainEqual(['supplier_offers', 'seed_status', 'organic', t('form.seedStatusOptions.organic')]);
+        expect(manifest.rows).toContainEqual(['C1', 'Karotte', 'Nantaise 2', null]);
+        expect(manifest.rows).toContainEqual(['O2', 'Karotte', 'Nantaise 2', SOUTH]);
+        expect(manifest.rows).toContainEqual(['schema_version', '3']);
+      },
+    );
+
+    it.each(['csv', 'xlsx', 'ods'] as const)('adds supplier data and packages typed by crop, variety and supplier in %s', async (format) => {
+      await i18n.changeLanguage('de');
+      const tables = exchangeTables(OFFER_CROPS, 'de', format !== 'csv');
+      // A 250-seed package for an existing record and a new supplier with one package, without any keys.
+      addRow(tables, PACKAGES, {
+        crop_name: 'karotte', variety: ' Nantaise  2', supplier_name: 'SAATGUT, NORD; "BIO" GmbH', size_value: 250, size_unit: 'Korn',
+        price: '7,5', package_currency: 'eur',
+      });
+      addRow(tables, OFFERS, { crop_name: 'Phacelia', supplier_name: 'Neu Saatgut', seed_status: 'Bio' });
+      addRow(tables, PACKAGES, { crop_name: 'Phacelia', supplier_name: 'neu saatgut', size_value: 100, size_unit: 'g', price: 3, package_currency: 'EUR' });
+      tables[CULTURES].rows[3][manifestColumn(tables, tables[CULTURES].name, 'supplier_name')] = 'Neu Saatgut';
+      setCell(tables, PACKAGES, 2, 'price', 0.5);
+
+      const result = await parseSpreadsheetFile(writeFile(tables, format));
+
+      expect(result.blockingErrors).toBeUndefined();
+      expect(result.warnings).toEqual([]);
+      expect(offersOf(result.entries[0])[0]).toEqual([NORTH, 'EUR', [[100, 'seeds', 4], [10, 'g', 0.5], [50, 'g', null], [250, 'seeds', 7.5]]]);
+      expect(offersOf(result.entries[2])).toEqual([['Neu Saatgut', 'EUR', [[100, 'g', 3]]]]);
+      expect((result.entries[2].supplier_offers as PortableOffer[])[0].seed_status).toBe('organic');
+      expect(result.entries[2].selected_supplier_name).toBe('Neu Saatgut');
+    });
+
+    it('keeps renamed crops and suppliers with their rows', async () => {
+      await i18n.changeLanguage('en');
+      const tables = exchangeTables(OFFER_CROPS, 'en', false);
+      setCell(tables, CULTURES, 1, 'name', 'Möhre');
+      setCell(tables, OFFERS, 2, 'supplier_name', 'Sementes Coração Lda');
+
+      const result = await parseSpreadsheetFile(writeFile(tables, 'csv'));
+
+      expect(result.blockingErrors).toBeUndefined();
+      expect(result.entries[0].name).toBe('Möhre');
+      expect(offersOf(result.entries[0])).toEqual([
+        [NORTH, 'EUR', [[100, 'seeds', 4], [10, 'g', 0], [50, 'g', null]]],
+        ['Sementes Coração Lda', 'CHF', [[0.5, 'g', 3.5], [1000, 'seeds', 12.9]]],
+      ]);
+    });
+
+    it.each(['csv', 'xlsx'] as const)('follows an edited crop or supplier instead of the hidden key in %s', async (format) => {
+      await i18n.changeLanguage('en');
+      const tables = exchangeTables(WITH_PARSNIP, 'en', format !== 'csv');
+      // The South record moves from the carrot to the parsnip of the same variety; its packages follow the record.
+      setCell(tables, OFFERS, 2, 'crop_name', 'Pastinake');
+      // One North package of the carrot moves to the South record of "Rote Riesen".
+      setCell(tables, PACKAGES, 3, 'variety', 'Rote Riesen');
+      setCell(tables, PACKAGES, 3, 'supplier_name', SOUTH);
+      setCell(tables, PACKAGES, 3, 'package_currency', 'CHF');
+
+      const result = await parseSpreadsheetFile(writeFile(tables, format));
+
+      expect(result.blockingErrors).toBeUndefined();
+      expect(offersOf(result.entries[0])).toEqual([[NORTH, 'EUR', [[100, 'seeds', 4], [10, 'g', 0]]]]);
+      expect(offersOf(result.entries[1])).toEqual([[SOUTH, 'CHF', [[50, 'g', null]]]]);
+      expect(offersOf(result.entries[3])).toEqual([[SOUTH, 'CHF', [[0.5, 'g', 3.5], [1000, 'seeds', 12.9]]]]);
+    });
+
+    it('keeps a copied row apart from the record it was copied from', async () => {
+      await i18n.changeLanguage('en');
+      const tables = exchangeTables(OFFER_CROPS, 'en', false);
+      tables[OFFERS].rows.push([...tables[OFFERS].rows[1]]);
+      setCell(tables, OFFERS, 4, 'supplier_name', 'Copied Seeds');
+      tables[PACKAGES].rows.push([...tables[PACKAGES].rows[1]]);
+      setCell(tables, PACKAGES, tables[PACKAGES].rows.length - 1, 'supplier_name', 'Copied Seeds');
+
+      const result = await parseSpreadsheetFile(writeFile(tables, 'csv'));
+
+      expect(result.blockingErrors).toBeUndefined();
+      expect(offersOf(result.entries[0])).toEqual([
+        [NORTH, 'EUR', [[100, 'seeds', 4], [10, 'g', 0], [50, 'g', null]]],
+        [SOUTH, 'CHF', [[0.5, 'g', 3.5], [1000, 'seeds', 12.9]]],
+        ['Copied Seeds', 'EUR', [[100, 'seeds', 4]]],
+      ]);
+    });
+
+    it('never confuses identical variety names of different crops', async () => {
+      await i18n.changeLanguage('en');
+      const tables = exchangeTables(WITH_PARSNIP, 'en', false);
+      addRow(tables, OFFERS, { crop_name: 'Pastinake', variety: 'Nantaise 2', supplier_name: NORTH });
+      addRow(tables, PACKAGES, { crop_name: 'Pastinake', variety: 'Nantaise 2', supplier_name: NORTH, size_value: 5, size_unit: 'g' });
+      addRow(tables, PACKAGES, { crop_name: 'Karotte', variety: 'Nantaise 2', supplier_name: NORTH, size_value: 5, size_unit: 'g' });
+
+      const result = await parseSpreadsheetFile(writeFile(tables, 'csv'));
+
+      expect(result.blockingErrors).toBeUndefined();
+      expect(offersOf(result.entries[3])).toEqual([[NORTH, '', [[5, 'g', null]]]]);
+      expect(offersOf(result.entries[0])[0][2]).toEqual([[100, 'seeds', 4], [10, 'g', 0], [50, 'g', null], [5, 'g', null]]);
+    });
+
+    it('folds supplier names like the backend, so "Mass Seeds" is the supplier data of "Maſs Seeds"', async () => {
+      await i18n.changeLanguage('en');
+      const tables = exchangeTables(WITH_PARSNIP, 'en', false);
+      addRow(tables, OFFERS, { crop_name: 'Pastinake', variety: 'Nantaise 2', supplier_name: 'Maſs Seeds' });
+      addRow(tables, PACKAGES, { crop_name: 'Pastinake', variety: 'Nantaise 2', supplier_name: 'Mass Seeds', size_value: 5, size_unit: 'g' });
+      addRow(tables, PACKAGES, { crop_name: 'Pastinake', variety: 'Nantaise 2', supplier_name: 'MASS SEEDS GmbH', size_value: 10, size_unit: 'g' });
+
+      const result = await parseSpreadsheetFile(writeFile(tables, 'csv'));
+
+      expect(result.blockingErrors).toBeUndefined();
+      expect(offersOf(result.entries[3])).toEqual([['Maſs Seeds', '', [[5, 'g', null], [10, 'g', null]]]]);
+
+      addRow(tables, OFFERS, { crop_name: 'Pastinake', variety: 'Nantaise 2', supplier_name: 'Mass Seeds' });
+      const duplicate = await parseSpreadsheetFile(writeFile(tables, 'csv'));
+      expect(duplicate.blockingErrors).toEqual([expect.stringMatching(/already has supplier data from Mass Seeds/)]);
+    });
+
+    describe('formulas in cells the import reads and in the manifest', () => {
+      const formulaMessage = (sheet: string, row: number, field: string) => (
+        `${sheet}, row ${row}: “${field}” contains a formula. Enter the value itself.`
+      );
+      const asFormula = (value: string): TabularSheetCell => ({ formula: formulaText(value), value });
+      const manifestRow = (tables: Tables, matches: (row: TabularSheetCell[]) => boolean) => {
+        const index = tables.at(-1)!.rows.findIndex(matches);
+        expect(index).toBeGreaterThan(0);
+        return index;
+      };
+
+      it.each(['xlsx', 'ods'] as const)('blocks a formula in a manifest column map or property cell in %s', async (format) => {
+        await i18n.changeLanguage('en');
+        const tables = exchangeTables(OFFER_CROPS, 'en', true);
+        const manifest = tables.at(-1)!;
+        const field = manifestRow(tables, row => row[1] === tables[OFFERS].name && row[4] === 'supplier_name');
+        const version = manifestRow(tables, row => row[0] === 'schema_version');
+        manifest.rows[field][4] = asFormula('supplier_name');
+        manifest.rows[version][1] = asFormula('3');
+
+        const result = await parseSpreadsheetFile(writeFile(tables, format));
+
+        expect(result.entries).toEqual([]);
+        expect(result.blockingErrors).toEqual([
+          formulaMessage(manifest.name, version + 1, 'Value'),
+          formulaMessage(manifest.name, field + 1, 'Field'),
+        ]);
+      });
+
+      it.each(['xlsx', 'ods'] as const)('blocks formulas in a manifest section heading whose cached text changed in %s', async (format) => {
+        await i18n.changeLanguage('en');
+        const tables = exchangeTables(OFFER_CROPS, 'en', true);
+        const manifest = tables.at(-1)!;
+        const heading = manifestRow(tables, row => typeof row[2] === 'number') - 1;
+        for (const col of [2, 3, 4]) manifest.rows[heading][col] = asFormula(`Old ${col}`);
+
+        const result = await parseSpreadsheetFile(writeFile(tables, format));
+
+        expect(result.entries).toEqual([]);
+        expect(result.blockingErrors).toEqual(['C', 'D', 'E'].map(letter => formulaMessage(manifest.name, heading + 1, letter)));
+      });
+
+      it.each(['xlsx', 'ods'] as const)('blocks a formula in the coded-values section of the manifest in %s', async (format) => {
+        await i18n.changeLanguage('en');
+        const tables = exchangeTables(OFFER_CROPS, 'en', true);
+        const manifest = tables.at(-1)!;
+        const values = manifestRow(tables, row => row.length === 4 && row[0] === i18n.t('crops:export.manifest.table'));
+        manifest.rows[values][3] = asFormula(String(manifest.rows[values][3]));
+        manifest.rows[values + 1][2] = asFormula(String(manifest.rows[values + 1][2]));
+
+        const result = await parseSpreadsheetFile(writeFile(tables, format));
+
+        expect(result.entries).toEqual([]);
+        expect(result.blockingErrors).toEqual([
+          formulaMessage(manifest.name, values + 1, i18n.t('crops:export.manifest.label')),
+          formulaMessage(manifest.name, values + 2, i18n.t('crops:export.manifest.code')),
+        ]);
+      });
+
+      it.each(['xlsx', 'ods'] as const)('blocks a formula in a read heading in %s', async (format) => {
+        await i18n.changeLanguage('en');
+        const tables = exchangeTables(OFFER_CROPS, 'en', true);
+        const cultures = tables[CULTURES];
+        const nameColumn = manifestColumn(tables, cultures.name, 'name');
+        cultures.rows[0][nameColumn] = asFormula(String(cultures.rows[0][nameColumn]));
+        const priceColumn = manifestColumn(tables, tables[PACKAGES].name, 'price');
+        tables[PACKAGES].rows[0][priceColumn] = asFormula(String(tables[PACKAGES].rows[0][priceColumn]));
+
+        const result = await parseSpreadsheetFile(writeFile(tables, format));
+
+        expect(result.blockingErrors).toEqual([
+          formulaMessage(cultures.name, 1, 'Name'),
+          formulaMessage(tables[PACKAGES].name, 1, i18n.t('crops:form.offerPackagePrice')),
+        ]);
+      });
+
+      it.each(['xlsx', 'ods'] as const)('blocks a formula in a heading that maps to no column in %s', async (format) => {
+        await i18n.changeLanguage('en');
+        const tables = exchangeTables(OFFER_CROPS, 'en', true);
+        const cultures = tables[CULTURES];
+        cultures.rows[0][manifestColumn(tables, cultures.name, 'row_spacing_cm')] = asFormula('Old spacing');
+        tables[PACKAGES].rows[0][manifestColumn(tables, tables[PACKAGES].name, 'price')] = asFormula('Old price');
+
+        const result = await parseSpreadsheetFile(writeFile(tables, format));
+
+        expect(result.entries).toEqual([]);
+        expect(result.blockingErrors).toEqual([
+          formulaMessage(cultures.name, 1, 'Old spacing'),
+          formulaMessage(tables[PACKAGES].name, 1, 'Old price'),
+        ]);
+      });
+
+      it.each(['xlsx', 'ods'] as const)('blocks a formula in the file info of an older export in %s', async (format) => {
+        await i18n.changeLanguage('en');
+        const tables = materialize((legacyExport as unknown as { workbook: TabularSheet[] }).workbook);
+        const info = tables.at(-1)!;
+        const version = info.rows.findIndex(row => row[0] === 'schema_version');
+        info.rows[version][1] = asFormula('2');
+
+        const result = await parseSpreadsheetFile(writeFile(tables, format));
+
+        expect(result.blockingErrors).toEqual([formulaMessage(info.name, version + 1, 'Value')]);
+      });
+
+      it.each(['xlsx', 'ods'] as const)('blocks a formula in any heading of an older file info, named by its letter when blank, in %s', async (format) => {
+        await i18n.changeLanguage('en');
+        const tables = materialize((legacyExport as unknown as { workbook: TabularSheet[] }).workbook);
+        const info = tables.at(-1)!;
+        info.rows[0][2] = asFormula('');
+
+        const result = await parseSpreadsheetFile(writeFile(tables, format));
+
+        expect(result.entries).toEqual([]);
+        expect(result.blockingErrors).toEqual([formulaMessage(info.name, 1, 'C')]);
+      });
+    });
+
+    it.each(['de', 'fr'])('reads related rows by their localized labels when the manifest is gone (%s)', async (language) => {
+      const tables = exchangeTables(OFFER_CROPS, language, false).slice(0, -1);
+      await i18n.changeLanguage(language === 'de' ? 'en' : 'de');
+
+      const result = await parseSpreadsheetFile(writeFile(tables, 'csv'));
+
+      expect(result.blockingErrors).toBeUndefined();
+      expect(result.warnings).toEqual([]);
+      result.entries.forEach((entry, index) => {
+        expect(comparable(entry.supplier_offers)).toEqual(comparable(expected[index].supplier_offers));
+      });
+    });
+
+    describe('files exported before #2135', () => {
+      const LEGACY = legacyExport as unknown as { csv: TabularSheet[]; workbook: TabularSheet[] };
+      const MOEHRENFLIEGE = '00000000-0000-4000-8000-000000000001';
+
+      it.each([['csv', LEGACY.csv], ['xlsx', LEGACY.workbook], ['ods', LEGACY.workbook]] as const)(
+        'still reads a bracketed-key export as %s', async (format, sheets) => {
+          await i18n.changeLanguage('en');
+          const result = await parseSpreadsheetFile(writeFile(materialize(sheets), format));
+
+          expect(result.blockingErrors).toBeUndefined();
+          expect(result.warnings).toEqual([]);
+          expect(result.entries.map(entry => [entry.name, entry.variety ?? null, entry.selected_supplier_name])).toEqual([
+            ['Karotte', 'Nantaise 2', NORTH], ['Pastinake', 'Nantaise 2', null], ['Phacelia', null, null],
+          ]);
+          expect(offersOf(result.entries[0])).toEqual([
+            [NORTH, 'EUR', [[100, 'seeds', 4], [10, 'g', 0]]], ['Sementes, Coração', 'CHF', [[0.5, 'g', 3.5]]],
+          ]);
+          expect(offersOf(result.entries[1])).toEqual([[NORTH, 'EUR', [[5, 'g', 2.5]]]]);
+          expect(result.entries[0].plant_health).toEqual({ entries: [{ name: 'Möhrenfliege', catalogue_identity: MOEHRENFLIEGE }] });
+        },
+      );
+
+      it('reads a reordered file info sheet by its header keys', async () => {
+        await i18n.changeLanguage('en');
+        const tables = materialize(LEGACY.csv);
+        const info = tables.at(-1)!;
+        info.rows = info.rows.map(([key, value]) => [value, key]);
+
+        const result = await parseSpreadsheetFile(writeFile(tables, 'csv'));
+
+        expect(result.blockingErrors).toBeUndefined();
+        expect(result.entries).toHaveLength(3);
+
+        info.rows = info.rows.map(row => (row[1] === 'schema_version' ? ['9', 'schema_version'] : row));
+        const newer = await parseSpreadsheetFile(writeFile(tables, 'csv'));
+        expect(newer.blockingErrors).toEqual([expect.stringMatching(messagePattern('import.errors.unsupportedVersion'))]);
+      });
+
+      it('links a bracketed-key export by keys only, as it always did', async () => {
+        await i18n.changeLanguage('en');
+        const tables = materialize(LEGACY.csv);
+        // Readable context columns were never read: a wrong crop name there changes nothing ...
+        tables[OFFERS].rows[3][2] = 'Karotte';
+        // ... and an unknown key still blocks the file.
+        tables[PACKAGES].rows[1][0] = 'O9';
+
+        const result = await parseSpreadsheetFile(writeFile(tables, 'csv'));
+
+        expect(result.blockingErrors).toEqual([expect.stringMatching(messagePattern('import.exchange.unknownKey'))]);
+      });
     });
   });
 
@@ -922,9 +1337,6 @@ describe('portable crop export with supplier offers (#2000)', () => {
     const t = (key: string) => i18n.getFixedT('en', 'crops')(key);
     const plain = (cell: TabularSheetCell) => (isTabularFormula(cell) ? cell.value : cell);
     const headerIndex = (table: { rows: TabularSheetCell[][] }, header: string) => table.rows[0].findIndex(cell => cell === header);
-    const column = (table: { rows: TabularSheetCell[][] }, key: string) => (
-      table.rows[0].findIndex(cell => typeof cell === 'string' && cell.endsWith(`[${key}]`))
-    );
     const cultureRow = (table: { rows: TabularSheetCell[][] }, ref: string) => table.rows.find(row => row[0] === ref)!;
     const healthTable = (tables: { name: string; rows: TabularSheetCell[][] }[]) => tables.find(table => table.name === t('export.tables.plantHealth'))!;
     const setCulture = (tables: { rows: TabularSheetCell[][] }[], ref: string, header: string, value: TabularSheetCell) => {
@@ -980,7 +1392,8 @@ describe('portable crop export with supplier offers (#2000)', () => {
       const sheets = buildCropExchangeSheets(HEALTH_CROPS, i18n.getFixedT('en', 'crops'), undefined, 'de', new Date(), true);
       const tables = materialize(sheets);
       const [cultures] = tables;
-      const links = cultures.rows[0].findIndex(cell => String(cell).endsWith('[plant_health_links]'));
+      const links = headerIndex(cultures, 'Go to catalogue references');
+      expect(links).toBe(manifestColumn(tables, cultures.name, 'plant_health_links'));
       expect(links).toBe(headerIndex(cultures, SOURCE) + 1);
       expect(cultures.rows.slice(1).map(row => plain(row[links]))).toEqual([
         'Entries (4) →', 'Entries (4) →', 'Entries (3) →', 'No entries', 'No entries',
@@ -991,10 +1404,12 @@ describe('portable crop export with supplier offers (#2000)', () => {
       }]);
       const health = healthTable(tables);
       const healthSheet = sheets.find(sheet => sheet.name === health.name)!;
-      expect(healthSheet.layout?.hiddenColumns).toEqual([column(health, 'catalogue_identity')]);
-      expect(health.rows[1][column(health, 'crop_ref')]).toBe('C1 · Kohl');
-      expect(plain(health.rows[5][column(health, 'variety')])).toBe('Erbe');
-      expect(plain(health.rows[5][column(health, 'culture_link')])).toBe('← Crop');
+      const column = (key: string) => manifestColumn(tables, health.name, key);
+      expect(healthSheet.layout?.hiddenColumns).toEqual([column('crop_ref'), column('catalogue_identity')]);
+      expect(health.rows[1][column('crop_ref')]).toBe('C1');
+      expect(health.rows[1][column('crop_name')]).toBe('Kohl');
+      expect(health.rows[5][column('variety')]).toBe('Erbe');
+      expect(plain(health.rows[5][column('culture_link')])).toBe('← Crop');
     });
 
     it.each(['csv', 'xlsx', 'ods'] as const)('applies edited names and sources after sorting in %s', async (format) => {
@@ -1042,7 +1457,8 @@ describe('portable crop export with supplier offers (#2000)', () => {
         'import.exchange.plantHealthAmbiguous'],
       ['an unknown source', tables => setCulture(tables, 'C1', SOURCE, 'Maybe'), 'import.exchange.invalidValue'],
       ['a broken quote', tables => setCulture(tables, 'C1', NAMES, '"Rost; Mehltau'), 'import.exchange.invalidValue'],
-      ['an entry of an unknown crop', tables => { healthTable(tables).rows[1][0] = 'C9'; }, 'import.exchange.unknownKey'],
+      ['an entry of an unknown crop', tables => { healthTable(tables).rows[1][1] = 'Kale'; }, 'import.exchange.cropNotFound'],
+      ['an entry without a crop', tables => { healthTable(tables).rows[1][1] = null; }, 'import.exchange.missingValue'],
       ['an invalid catalogue reference', tables => { healthTable(tables).rows[1][4] = 'not-a-uuid'; }, 'import.exchange.invalidValue'],
       ['a deleted entries table', tables => { tables.splice(tables.indexOf(healthTable(tables)), 1); }, 'import.exchange.missingTable'],
     ])('blocks the whole file on %s', async (_case, edit, message) => {
@@ -1053,9 +1469,7 @@ describe('portable crop export with supplier offers (#2000)', () => {
       const result = await parseSpreadsheetFile(writeFile(tables, 'csv'));
 
       expect(result.entries).toEqual([]);
-      const pattern = new RegExp(`^${i18n.t(`crops:${message}`, {
-        table: '\0', row: '\0', key: '\0', field: '\0', value: '\0', sheet: '\0', own: 'Own selection',
-      }).split('\0').map(part => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`);
+      const pattern = messagePattern(message, { own: 'Own selection' });
       expect(result.blockingErrors?.some(error => pattern.test(error)), result.blockingErrors?.join('\n')).toBe(true);
     });
 

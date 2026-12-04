@@ -1,0 +1,124 @@
+{
+ "csv": [
+  {
+   "name": "Kulturen",
+   "rows": [
+    ["Kulturschlüssel [crop_ref]", "Name", "Sorte", "Saatgutlieferant", "Lateinischer Name", "Pflanzenfamilie", "Saatguttyp", "Nährstoffbedarf", "Anbauart", "Tags", "Wachstumsdauer (Tage)", "Erntedauer (Tage)", "Optimale Keimtemperatur von (°C)", "Optimale Keimtemperatur bis (°C)", "Mindestkeimtemperatur (°C)", "Keimdauer von (Tage)", "Keimdauer bis (Tage)", "Temperaturvorbehandlung", "Stratifikationsdauer von (Tage)", "Stratifikationsdauer bis (Tage)", "Stratifikationstemperatur von (°C)", "Stratifikationstemperatur bis (°C)", "Lichtbedarf bei der Keimung", "Vorbehandlung", "Geeignete Lichtverhältnisse", "Wasserbedarf", "Lebensdauer", "Standzeit (Jahre)", "Jährliches Erntefenster", "Jahre bis zur ersten Ernte", "Winterhärte", "Hinweise zu Schädlingen und Krankheiten", "Schädlings- und Krankheitseinträge", "Herkunft der Schädlings- und Krankheitseinträge", "Keimtemperatur optimal (°C)", "Keimdauer (Tage)", "Keimverhalten", "Kaltkeimer", "Frostkeimer", "Lichtkeimer", "Dunkelkeimer", "Anzuchtdauer (Tage)", "Anzuchtfenster", "Direktsaatfenster", "Pflanzfenster", "Erntefenster", "Ertragseinheit", "Erwarteter Ertrag", "Standard-Ernteeinheit", "Durchschnittsgewicht (g je Stück)", "Durchschnittsgewicht (g je Bund)", "Abstand in der Reihe (cm)", "Reihenabstand (cm)", "Saattiefe (cm)", "1000-Korn-Gewicht (g)", "Sicherheitszuschlag für Saatgut (%)", "Direktsaat: Menge", "Direktsaat: Einheit", "Direktsaat: Sicherheitszuschlag für Saatgut (%)", "Pflanzung: Menge", "Pflanzung: Einheit", "Pflanzung: Sicherheitszuschlag für Saatgut (%)", "Anzeigefarbe", "Notizen", "Gute Nachbarn", "Schlechte Nachbarn"],
+    ["C1", "Karotte", "Nantaise 2", "Saatgut, Nord; \"Bio\"", null, null, null, null, null, null, null, null, null, null, null, null, null, "", null, null, null, null, "", "", "", "", "", null, null, null, "", "", "Möhrenfliege", "Eigene Auswahl", null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null],
+    ["C2", "Pastinake", "Nantaise 2", "", null, null, null, null, null, null, null, null, null, null, null, null, null, "", null, null, null, null, "", "", "", "", "", null, null, null, "", "", null, "Nicht angegeben", null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null],
+    ["C3", "Phacelia", "", "", null, null, null, null, null, null, null, null, null, null, null, null, null, "", null, null, null, null, "", "", "", "", "", null, null, null, "", "", null, "Nicht angegeben", null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]
+   ]
+  },
+  {
+   "name": "Lieferantenangebote",
+   "rows": [
+    ["Angebotsschlüssel [offer_ref]", "Kulturschlüssel [crop_ref]", "Name [crop_name]", "Sorte [variety]", "Saatgutlieferant [supplier_name]", "Website des Lieferanten [supplier_homepage_url]", "Artikelbezeichnung beim Lieferanten [supplier_product_name]", "Produktlink [supplier_product_url]", "Lieferanten-Link des Angebots [supplier_url]", "Quellenlink [source_url]", "Saatgutstatus [seed_status]", "Ausnahmegenehmigung [seed_exemption_status]", "Keimrate (%) [germination_rate]", "Währung des Angebots [package_currency]", "Preis ohne Packungsgröße [legacy_price]", "Notizen [notes]"],
+    ["O1", "C1", "Karotte", "Nantaise 2", "Saatgut, Nord; \"Bio\"", "https://nord.example", "Nantaise 2 – Bio", "https://nord.example/p?x=1&y=2", null, null, "Bio", "Nicht erforderlich", 92, "EUR", null, "Zeile 1; \"zitiert\""],
+    ["O2", "C1", "Karotte", "Nantaise 2", "Sementes, Coração", null, null, null, null, null, "Konventionell", "Unbekannt", null, "CHF", null, null],
+    ["O3", "C2", "Pastinake", "Nantaise 2", "Saatgut, Nord; \"Bio\"", null, null, null, null, null, "Unbekannt", "Unbekannt", null, "EUR", null, null]
+   ]
+  },
+  {
+   "name": "Packungsgrößen",
+   "rows": [
+    ["Angebotsschlüssel [offer_ref]", "Name [crop_name]", "Sorte [variety]", "Saatgutlieferant [supplier_name]", "Packungsgröße [size_value]", "Packungseinheit [size_unit]", "Packungspreis [price]", "Währung des Angebots [package_currency]"],
+    ["O1", "Karotte", "Nantaise 2", "Saatgut, Nord; \"Bio\"", 100, "Korn", 4, "EUR"],
+    ["O1", "Karotte", "Nantaise 2", "Saatgut, Nord; \"Bio\"", 10, "g", 0, "EUR"],
+    ["O2", "Karotte", "Nantaise 2", "Sementes, Coração", 0.5, "g", 3.5, "CHF"],
+    ["O3", "Pastinake", "Nantaise 2", "Saatgut, Nord; \"Bio\"", 5, "g", 2.5, "EUR"]
+   ]
+  },
+  {
+   "name": "Schädlinge und Krankheiten",
+   "rows": [
+    ["Kulturschlüssel [crop_ref]", "Name [crop_name]", "Sorte [variety]", "Eintrag [plant_health_name]", "Katalogverweis [catalogue_identity]"],
+    ["C1", "Karotte", "Nantaise 2", "Möhrenfliege", "00000000-0000-4000-8000-000000000001"]
+   ]
+  },
+  {
+   "name": "Dateiinfo",
+   "rows": [
+    ["Eigenschaft [key]", "Wert [value]"],
+    ["format", "openfarmplanner.crops"],
+    ["schema_version", "2"],
+    ["exported_at", "2026-11-30"],
+    ["table.cultures", "Kulturen"],
+    ["table.supplier_offers", "Lieferantenangebote"],
+    ["table.package_sizes", "Packungsgrößen"],
+    ["table.plant_health", "Schädlinge und Krankheiten"]
+   ]
+  }
+ ],
+ "workbook": [
+  {
+   "name": "Kulturen",
+   "layout": {"header": true, "hiddenColumns": [0, 1], "validations": [{"column": 35, "source": {"values": ["Eigene Auswahl", "Von der Kultur übernommen", "Ausdrücklich keine Einträge", "Nicht angegeben"]}}]},
+   "rows": [
+    ["Kulturschlüssel [crop_ref]", "Kulturauswahl [crop_choice]", "Name", "Sorte", "Angebote [offer_links]", "Saatgutlieferant", "Lateinischer Name", "Pflanzenfamilie", "Saatguttyp", "Nährstoffbedarf", "Anbauart", "Tags", "Wachstumsdauer (Tage)", "Erntedauer (Tage)", "Optimale Keimtemperatur von (°C)", "Optimale Keimtemperatur bis (°C)", "Mindestkeimtemperatur (°C)", "Keimdauer von (Tage)", "Keimdauer bis (Tage)", "Temperaturvorbehandlung", "Stratifikationsdauer von (Tage)", "Stratifikationsdauer bis (Tage)", "Stratifikationstemperatur von (°C)", "Stratifikationstemperatur bis (°C)", "Lichtbedarf bei der Keimung", "Vorbehandlung", "Geeignete Lichtverhältnisse", "Wasserbedarf", "Lebensdauer", "Standzeit (Jahre)", "Jährliches Erntefenster", "Jahre bis zur ersten Ernte", "Winterhärte", "Hinweise zu Schädlingen und Krankheiten", "Schädlings- und Krankheitseinträge", "Herkunft der Schädlings- und Krankheitseinträge", "Schädlinge und Krankheiten [plant_health_links]", "Keimtemperatur optimal (°C)", "Keimdauer (Tage)", "Keimverhalten", "Kaltkeimer", "Frostkeimer", "Lichtkeimer", "Dunkelkeimer", "Anzuchtdauer (Tage)", "Anzuchtfenster", "Direktsaatfenster", "Pflanzfenster", "Erntefenster", "Ertragseinheit", "Erwarteter Ertrag", "Standard-Ernteeinheit", "Durchschnittsgewicht (g je Stück)", "Durchschnittsgewicht (g je Bund)", "Abstand in der Reihe (cm)", "Reihenabstand (cm)", "Saattiefe (cm)", "1000-Korn-Gewicht (g)", "Sicherheitszuschlag für Saatgut (%)", "Direktsaat: Menge", "Direktsaat: Einheit", "Direktsaat: Sicherheitszuschlag für Saatgut (%)", "Pflanzung: Menge", "Pflanzung: Einheit", "Pflanzung: Sicherheitszuschlag für Saatgut (%)", "Anzeigefarbe", "Notizen", "Gute Nachbarn", "Schlechte Nachbarn"],
+    ["C1", {"formula": {"op": "text", "value": "C1 · Karotte – Nantaise 2"}, "value": "C1 · Karotte – Nantaise 2"}, "Karotte", "Nantaise 2", {"formula": {"op": "text", "value": "Angebote (2) →"}, "value": "Angebote (2) →", "link": true}, "Saatgut, Nord; \"Bio\"", null, null, null, null, null, null, null, null, null, null, null, null, null, "", null, null, null, null, "", "", "", "", "", null, null, null, "", "", "Möhrenfliege", "Eigene Auswahl", {"formula": {"op": "text", "value": "Einträge (1) →"}, "value": "Einträge (1) →", "link": true}, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null],
+    ["C2", {"formula": {"op": "text", "value": "C2 · Pastinake – Nantaise 2"}, "value": "C2 · Pastinake – Nantaise 2"}, "Pastinake", "Nantaise 2", {"formula": {"op": "text", "value": "Angebote (1) →"}, "value": "Angebote (1) →", "link": true}, "", null, null, null, null, null, null, null, null, null, null, null, null, null, "", null, null, null, null, "", "", "", "", "", null, null, null, "", "", null, "Nicht angegeben", {"formula": {"op": "text", "value": "Keine Einträge"}, "value": "Keine Einträge"}, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null],
+    ["C3", {"formula": {"op": "text", "value": "C3 · Phacelia"}, "value": "C3 · Phacelia"}, "Phacelia", "", {"formula": {"op": "text", "value": "Keine Angebote"}, "value": "Keine Angebote"}, "", null, null, null, null, null, null, null, null, null, null, null, null, null, "", null, null, null, null, "", "", "", "", "", null, null, null, "", "", null, "Nicht angegeben", {"formula": {"op": "text", "value": "Keine Einträge"}, "value": "Keine Einträge"}, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]
+   ]
+  },
+  {
+   "name": "Lieferantenangebote",
+   "layout": {"header": true, "hiddenColumns": [0, 1], "validations": [{"column": 2, "source": {"sheet": "Kulturen", "column": 1, "firstRow": 2, "lastRow": 4}, "prompt": "Wähle die Kultur aus der Liste. Für eine neue Kultur gib ihren Schlüssel ein, z. B. C4."}, {"column": 13, "source": {"values": ["Bio", "Umstellung", "Konventionell", "Unbekannt"]}}, {"column": 14, "source": {"values": ["Genehmigung vorhanden", "Keine Genehmigung", "Nicht erforderlich", "Unbekannt"]}}]},
+   "rows": [
+    ["Angebotsschlüssel [offer_ref]", "Angebotsauswahl [offer_choice]", "Kulturschlüssel [crop_ref]", "Name [crop_name]", "Sorte [variety]", "Zur Kultur [culture_link]", "Saatgutlieferant [supplier_name]", "Packungsgrößen [package_links]", "Website des Lieferanten [supplier_homepage_url]", "Artikelbezeichnung beim Lieferanten [supplier_product_name]", "Produktlink [supplier_product_url]", "Lieferanten-Link des Angebots [supplier_url]", "Quellenlink [source_url]", "Saatgutstatus [seed_status]", "Ausnahmegenehmigung [seed_exemption_status]", "Keimrate (%) [germination_rate]", "Währung des Angebots [package_currency]", "Preis ohne Packungsgröße [legacy_price]", "Notizen [notes]"],
+    ["O1", {"formula": {"op": "text", "value": "O1 · Karotte – Nantaise 2 · Saatgut, Nord; \"Bio\""}, "value": "O1 · Karotte – Nantaise 2 · Saatgut, Nord; \"Bio\""}, "C1 · Karotte – Nantaise 2", {"formula": {"op": "text", "value": "Karotte"}, "value": "Karotte"}, {"formula": {"op": "text", "value": "Nantaise 2"}, "value": "Nantaise 2"}, {"formula": {"op": "text", "value": "← Kultur"}, "value": "← Kultur", "link": true}, "Saatgut, Nord; \"Bio\"", {"formula": {"op": "text", "value": "Packungsgrößen (2) →"}, "value": "Packungsgrößen (2) →", "link": true}, "https://nord.example", "Nantaise 2 – Bio", "https://nord.example/p?x=1&y=2", null, null, "Bio", "Nicht erforderlich", 92, "EUR", null, "Zeile 1; \"zitiert\""],
+    ["O2", {"formula": {"op": "text", "value": "O2 · Karotte – Nantaise 2 · Sementes, Coração"}, "value": "O2 · Karotte – Nantaise 2 · Sementes, Coração"}, "C1 · Karotte – Nantaise 2", {"formula": {"op": "text", "value": "Karotte"}, "value": "Karotte"}, {"formula": {"op": "text", "value": "Nantaise 2"}, "value": "Nantaise 2"}, {"formula": {"op": "text", "value": "← Kultur"}, "value": "← Kultur", "link": true}, "Sementes, Coração", {"formula": {"op": "text", "value": "Packungsgrößen (1) →"}, "value": "Packungsgrößen (1) →", "link": true}, null, null, null, null, null, "Konventionell", "Unbekannt", null, "CHF", null, null],
+    ["O3", {"formula": {"op": "text", "value": "O3 · Pastinake – Nantaise 2 · Saatgut, Nord; \"Bio\""}, "value": "O3 · Pastinake – Nantaise 2 · Saatgut, Nord; \"Bio\""}, "C2 · Pastinake – Nantaise 2", {"formula": {"op": "text", "value": "Pastinake"}, "value": "Pastinake"}, {"formula": {"op": "text", "value": "Nantaise 2"}, "value": "Nantaise 2"}, {"formula": {"op": "text", "value": "← Kultur"}, "value": "← Kultur", "link": true}, "Saatgut, Nord; \"Bio\"", {"formula": {"op": "text", "value": "Packungsgrößen (1) →"}, "value": "Packungsgrößen (1) →", "link": true}, null, null, null, null, null, "Unbekannt", "Unbekannt", null, "EUR", null, null]
+   ]
+  },
+  {
+   "name": "Packungsgrößen",
+   "layout": {"header": true, "validations": [{"column": 0, "source": {"sheet": "Lieferantenangebote", "column": 1, "firstRow": 2, "lastRow": 4}, "prompt": "Wähle das Angebot aus der Liste. Für ein neues Angebot gib seinen Schlüssel ein, z. B. O4."}, {"column": 6, "source": {"values": ["g", "Korn"]}}]},
+   "rows": [
+    ["Angebotsschlüssel [offer_ref]", "Name [crop_name]", "Sorte [variety]", "Saatgutlieferant [supplier_name]", "Zum Angebot [offer_link]", "Packungsgröße [size_value]", "Packungseinheit [size_unit]", "Packungspreis [price]", "Währung des Angebots [package_currency]"],
+    ["O1 · Karotte – Nantaise 2 · Saatgut, Nord; \"Bio\"", {"formula": {"op": "text", "value": "Karotte"}, "value": "Karotte"}, {"formula": {"op": "text", "value": "Nantaise 2"}, "value": "Nantaise 2"}, {"formula": {"op": "text", "value": "Saatgut, Nord; \"Bio\""}, "value": "Saatgut, Nord; \"Bio\""}, {"formula": {"op": "text", "value": "← Angebot"}, "value": "← Angebot", "link": true}, 100, "Korn", 4, {"formula": {"op": "text", "value": "EUR"}, "value": "EUR"}],
+    ["O1 · Karotte – Nantaise 2 · Saatgut, Nord; \"Bio\"", {"formula": {"op": "text", "value": "Karotte"}, "value": "Karotte"}, {"formula": {"op": "text", "value": "Nantaise 2"}, "value": "Nantaise 2"}, {"formula": {"op": "text", "value": "Saatgut, Nord; \"Bio\""}, "value": "Saatgut, Nord; \"Bio\""}, {"formula": {"op": "text", "value": "← Angebot"}, "value": "← Angebot", "link": true}, 10, "g", 0, {"formula": {"op": "text", "value": "EUR"}, "value": "EUR"}],
+    ["O2 · Karotte – Nantaise 2 · Sementes, Coração", {"formula": {"op": "text", "value": "Karotte"}, "value": "Karotte"}, {"formula": {"op": "text", "value": "Nantaise 2"}, "value": "Nantaise 2"}, {"formula": {"op": "text", "value": "Sementes, Coração"}, "value": "Sementes, Coração"}, {"formula": {"op": "text", "value": "← Angebot"}, "value": "← Angebot", "link": true}, 0.5, "g", 3.5, {"formula": {"op": "text", "value": "CHF"}, "value": "CHF"}],
+    ["O3 · Pastinake – Nantaise 2 · Saatgut, Nord; \"Bio\"", {"formula": {"op": "text", "value": "Pastinake"}, "value": "Pastinake"}, {"formula": {"op": "text", "value": "Nantaise 2"}, "value": "Nantaise 2"}, {"formula": {"op": "text", "value": "Saatgut, Nord; \"Bio\""}, "value": "Saatgut, Nord; \"Bio\""}, {"formula": {"op": "text", "value": "← Angebot"}, "value": "← Angebot", "link": true}, 5, "g", 2.5, {"formula": {"op": "text", "value": "EUR"}, "value": "EUR"}]
+   ]
+  },
+  {
+   "name": "Schädlinge und Krankheiten",
+   "layout": {"header": true, "hiddenColumns": [5], "validations": [{"column": 0, "source": {"sheet": "Kulturen", "column": 1, "firstRow": 2, "lastRow": 4}, "prompt": "Wähle die Kultur aus der Liste. Für eine neue Kultur gib ihren Schlüssel ein, z. B. C4."}]},
+   "rows": [
+    ["Kulturschlüssel [crop_ref]", "Name [crop_name]", "Sorte [variety]", "Zur Kultur [culture_link]", "Eintrag [plant_health_name]", "Katalogverweis [catalogue_identity]"],
+    ["C1 · Karotte – Nantaise 2", {"formula": {"op": "text", "value": "Karotte"}, "value": "Karotte"}, {"formula": {"op": "text", "value": "Nantaise 2"}, "value": "Nantaise 2"}, {"formula": {"op": "text", "value": "← Kultur"}, "value": "← Kultur", "link": true}, "Möhrenfliege", "00000000-0000-4000-8000-000000000001"]
+   ]
+  },
+  {
+   "name": "Bearbeitungshilfe",
+   "layout": {"header": true},
+   "rows": [
+    ["Bearbeitungshilfe [guide]"],
+    ["Links wie „Angebote (2) →“ springen zu den zugehörigen Zeilen, „← Kultur“ und „← Angebot“ führen zurück. In LibreOffice dazu Strg gedrückt halten und klicken."],
+    ["Zeilen sind über Schlüssel wie C1 und O1 verknüpft. Sie stehen in den eingeklappten Spalten links in „Kulturen“ und „Lieferantenangebote“ (mit + einblenden). Ändere bestehende Schlüssel nicht."],
+    ["Neue Kultur: Zeile in „Kulturen“ hinzufügen. Bekommt sie Angebote, trage in ihrer Schlüsselspalte einen neuen Schlüssel wie C4 ein."],
+    ["Neues Angebot: Zeile in „Lieferantenangebote“ hinzufügen, die Kultur aus der Liste wählen und in der Schlüsselspalte einen neuen Angebotsschlüssel wie O4 eintragen."],
+    ["Neue Packungsgröße: Zeile in „Packungsgrößen“ hinzufügen und das Angebot aus der Liste wählen."],
+    ["Sortieren und Filtern ist sicher. Der Import verwendet nur die Schlüssel, nicht Zeilenpositionen, Links oder per Formel angezeigte Namen."],
+    ["Die Spalte „Saatgutlieferant“ in „Kulturen“ wählt den Lieferanten für den Saatgutbedarf; er braucht ein Angebot für diese Kultur."],
+    ["Schädlinge und Krankheiten: Bearbeite die Namen in der Spalte „Schädlings- und Krankheitseinträge“ in „Kulturen“, getrennt durch „; “. Setze einen Namen mit „;“ oder Anführungszeichen in Anführungszeichen, z. B. \"Rost; Blätter\"."],
+    ["„Herkunft der Schädlings- und Krankheitseinträge“ legt fest, was gilt: „Eigene Auswahl“ übernimmt die Namen, „Von der Kultur übernommen“ verwendet die Einträge der Kultur, „Ausdrücklich keine Einträge“ speichert eine leere Auswahl. Geänderte Namen brauchen „Eigene Auswahl“."],
+    ["„Schädlinge und Krankheiten“ hält die Katalogverweise zu den Namen fest. Füge dort keine Einträge hinzu: Neue Namen in „Kulturen“ werden private Namen, gelöschte Namen werden nicht importiert."]
+   ]
+  },
+  {
+   "name": "Dateiinfo",
+   "layout": {"header": true},
+   "rows": [
+    ["Eigenschaft [key]", "Wert [value]"],
+    ["format", "openfarmplanner.crops"],
+    ["schema_version", "2"],
+    ["exported_at", "2026-11-30"],
+    ["table.cultures", "Kulturen"],
+    ["table.supplier_offers", "Lieferantenangebote"],
+    ["table.package_sizes", "Packungsgrößen"],
+    ["table.plant_health", "Schädlinge und Krankheiten"]
+   ]
+  }
+ ]
+}

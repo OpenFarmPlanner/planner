@@ -707,55 +707,63 @@
       "safetyPercentDirect": "Directe zaai: veiligheidstoeslag voor zaad (%)",
       "safetyPercentPreCultivation": "Uitplanten: veiligheidstoeslag voor zaad (%)",
       "cropKey": "Gewassleutel",
-      "offerKey": "Aanbiedingssleutel",
+      "crop": "Gewas",
+      "supplier": "Leverancier",
+      "currency": "Valuta",
+      "offerKey": "Sleutel van de leveranciersgegevens",
       "supplierHomepage": "Website van de leverancier",
-      "offerSupplierUrl": "Leverancierslink van de aanbieding",
+      "offerSupplierUrl": "Leverancierslink voor dit gewas",
       "legacyPrice": "Prijs zonder verpakkingsgrootte",
       "infoKey": "Eigenschap",
       "infoValue": "Waarde",
-      "cropChoice": "Gewaskeuze",
-      "offerChoice": "Aanbiedingskeuze",
-      "offerLinks": "Aanbiedingen",
+      "offerLinks": "Leveranciersgegevens",
       "cultureLink": "Naar gewas",
       "packageLinks": "Verpakkingsgroottes",
-      "offerLink": "Naar aanbieding",
+      "offerLink": "Naar leveranciersgegevens",
       "plantHealthName": "Vermelding",
       "catalogueIdentity": "Catalogusverwijzing",
-      "plantHealthLinks": "Plagen en ziekten"
+      "plantHealthLinks": "Naar catalogusverwijzingen"
     },
     "formatCsvZip": "CSV (.zip)",
     "tables": {
-      "supplierOffers": "Aanbiedingen van leveranciers",
+      "supplierOffers": "Leveranciersgegevens",
       "packageSizes": "Verpakkingsgroottes",
       "info": "Bestandsinfo",
       "guide": "Bewerkingshulp",
       "plantHealth": "Plagen en ziekten"
     },
     "links": {
-      "offers": "Aanbiedingen ({{number}}) →",
-      "noOffers": "Geen aanbiedingen",
+      "offers": "Leveranciers ({{number}}) →",
+      "noOffers": "Geen leveranciers",
       "packages": "Verpakkingsgroottes ({{number}}) →",
       "noPackages": "Geen verpakkingsgroottes",
       "crop": "← Gewas",
-      "offer": "← Aanbieding",
+      "offer": "← Leveranciersgegevens",
       "plantHealth": "Vermeldingen ({{number}}) →",
       "noPlantHealth": "Geen vermeldingen"
     },
-    "prompts": {
-      "chooseCrop": "Kies het gewas uit de lijst. Voer voor een nieuw gewas de sleutel in, bijv. {{key}}.",
-      "chooseOffer": "Kies de aanbieding uit de lijst. Voer voor een nieuwe aanbieding de sleutel in, bijv. {{key}}."
-    },
     "guide": {
-      "links": "Links zoals ‘Aanbiedingen (2) →’ gaan naar de bijbehorende rijen; ‘← Gewas’ en ‘← Aanbieding’ gaan terug. Houd in LibreOffice Ctrl ingedrukt bij het klikken.",
-      "keys": "Rijen zijn gekoppeld via sleutels zoals C1 en O1. Ze staan in de samengevouwen kolommen links in ‘{{crops}}’ en ‘{{offers}}’ (toon ze met +). Wijzig bestaande sleutels niet.",
-      "addCrop": "Nieuw gewas: voeg een rij toe in ‘{{crops}}’. Krijgt het aanbiedingen, voer dan een nieuwe sleutel zoals {{cropKey}} in de sleutelkolom in.",
-      "addOffer": "Nieuwe aanbieding: voeg een rij toe in ‘{{offers}}’, kies het gewas uit de lijst en voer een nieuwe aanbiedingssleutel zoals {{offerKey}} in de sleutelkolom in.",
-      "addPackage": "Nieuwe verpakkingsgrootte: voeg een rij toe in ‘{{packages}}’ en kies de aanbieding uit de lijst.",
-      "sorting": "Sorteren en filteren is veilig. De import gebruikt alleen de sleutels, niet de rijposities, links of door formules getoonde namen.",
-      "selection": "De kolom ‘{{supplier}}’ in ‘{{crops}}’ kiest de leverancier voor de zaadbehoefte; die moet een aanbieding voor dat gewas hebben.",
+      "links": "Links zoals ‘Leveranciers (2) →’ gaan naar de bijbehorende rijen; ‘← Gewas’ en ‘← Leveranciersgegevens’ gaan terug. Houd in LibreOffice Ctrl ingedrukt bij het klikken. Nieuwe rijen krijgen links bij de volgende export.",
+      "addCrop": "Nieuw gewas: voeg een rij toe in ‘{{crops}}’.",
+      "addOffer": "Nieuwe leveranciersgegevens: voeg een rij toe in ‘{{offers}}’ en vul ‘{{crop}}’, ‘{{variety}}’ en ‘{{supplier}}’ in. Gewas en ras moeten overeenkomen met ‘{{crops}}’.",
+      "addPackage": "Nieuwe verpakkingsgrootte: voeg een rij toe in ‘{{packages}}’ en vul ‘{{crop}}’, ‘{{variety}}’ en ‘{{supplier}}’ in zoals in ‘{{offers}}’. Het eenvoudigst is een bestaande rij te kopiëren.",
+      "rename": "Je kunt namen wijzigen: rijen die nog de oude naam dragen, blijven gekoppeld. Bij het koppelen tellen hoofdletters, kleine letters en extra spaties niet.",
+      "keys": "Samengevouwen kolommen (toon ze met +) en het verborgen blad ‘{{info}}’ bevatten sleutels en de kolomtoewijzing voor de import. Wijzig of verwijder ze niet.",
+      "sorting": "Sorteren en filteren is veilig. De import koppelt rijen via gewas, ras en leverancier, niet via rijposities, links of formules.",
+      "selection": "‘{{selection}}’ in ‘{{crops}}’ kiest de leverancier voor de zaadbehoefte. Het gewas heeft daarvoor leveranciersgegevens van die leverancier in ‘{{offers}}’ nodig.",
       "plantHealthNames": "Plagen en ziekten: bewerk de namen in de kolom ‘{{names}}’ van ‘{{crops}}’, gescheiden door ‘; ’. Zet een naam met ‘;’ of aanhalingstekens tussen aanhalingstekens, bijv. \"Roest; bladeren\".",
       "plantHealthSource": "‘{{source}}’ bepaalt wat geldt: ‘{{own}}’ gebruikt de namen, ‘{{inherited}}’ gebruikt de vermeldingen van het gewas, ‘{{empty}}’ slaat een lege selectie op. Gewijzigde namen hebben ‘{{own}}’ nodig.",
       "plantHealthReferences": "‘{{plantHealth}}’ bewaart de catalogusverwijzingen van de namen. Voeg daar geen vermeldingen toe: nieuwe namen in ‘{{crops}}’ worden privénamen en verwijderde namen worden niet geïmporteerd."
+    },
+    "manifest": {
+      "table": "Tabel",
+      "sheet": "Blad",
+      "position": "Positie",
+      "heading": "Kop",
+      "field": "Veld",
+      "code": "Code",
+      "label": "Label",
+      "record": "Sleutel"
     }
   },
   "buttons": {
@@ -846,9 +854,9 @@
       "archiveTooLarge": "Het ZIP-archief is te groot of bevat te veel bestanden.",
       "archiveEntry": "Het ZIP-archief bevat het onverwachte bestand ‘{{name}}’. Importeer alleen archieven die je uit OpenFarmPlanner hebt geëxporteerd.",
       "archiveNotExport": "Het ZIP-archief is geen gewasexport van OpenFarmPlanner.",
-      "supplierOffersInvalid": "De aanbiedingen van leveranciers voor dit gewas bevatten ongeldige waarden.",
-      "supplierOfferCurrencyConflict": "De valuta van een aanbieding wijkt af van bestaande verpakkingsprijzen. Pas de valuta aan in het bestand of in het project.",
-      "selectedSupplierWithoutOffer": "De voor de zaadbehoefte gekozen leverancier heeft geen aanbieding voor dit gewas."
+      "supplierOffersInvalid": "De leveranciersgegevens van dit gewas bevatten ongeldige waarden.",
+      "supplierOfferCurrencyConflict": "De valuta van leveranciersgegevens wijkt af van bestaande verpakkingsprijzen. Pas de valuta aan in het bestand of in het project.",
+      "selectedSupplierWithoutOffer": "De voor de zaadbehoefte gekozen leverancier heeft geen leveranciersgegevens voor dit gewas."
     },
     "template": {
       "speciesName": "Tomaat",
@@ -877,7 +885,7 @@
         "quantities": "Hoeveelheden en opbrengsten",
         "timing": "Seizoensperioden",
         "notes": "Lijsten met notities",
-        "suppliers": "Aanbiedingen van leveranciers",
+        "suppliers": "Leveranciersgegevens",
         "plantHealth": "Plagen en ziekten"
       },
       "basics": {
@@ -924,10 +932,10 @@
       "templateSamples": "Vervang of verwijder de voorbeeldrijen voordat je je gegevens importeert.",
       "templateError": "Het sjabloon kon niet worden geladen.",
       "suppliers": {
-        "tables": "Naast de gewassen bevatten geëxporteerde bestanden de tabellen ‘{{offers}}’ en ‘{{packages}}’, met één rij per aanbieding of verpakkingsgrootte.",
-        "keys": "Rijen zijn gekoppeld via sleutels zoals C1 en O1. Wijzig ze niet; een ontbrekende of onbekende sleutel stopt de import.",
+        "tables": "Naast de gewassen bevatten geëxporteerde bestanden de tabellen ‘{{offers}}’ en ‘{{packages}}’, met één rij per leverancier en gewas of per verpakkingsgrootte.",
+        "keys": "Rijen worden gekoppeld via gewas, ras en leverancier; hoofdletters, kleine letters en extra spaties tellen niet. Onbekende, dubbelzinnige of dubbele gegevens stoppen de import met een melding die de rij noemt.",
         "selection": "‘{{column}}’ in de gewassen bepaalt de leverancier voor de zaadbehoefte. Een lege cel heft de keuze op.",
-        "merge": "Bestaande aanbiedingen worden aangevuld, niet vervangen: lege cellen veranderen niets en aanbiedingen die alleen in het project staan, blijven behouden."
+        "merge": "Bestaande leveranciersgegevens worden aangevuld, niet vervangen: lege cellen veranderen niets en leveranciersgegevens die alleen in het project staan, blijven behouden."
       },
       "plantHealth": {
         "names": "‘{{names}}’: losse namen, gescheiden door ‘; ’, bijv. {{example}}. Namen met ‘;’ of aanhalingstekens staan tussen aanhalingstekens. Een lege cel betekent niet dat het gewas resistent is.",
@@ -958,23 +966,29 @@
       "duplicateKey": "{{table}}, rij {{row}}: de sleutel {{key}} komt meer dan eens voor.",
       "unknownKey": "{{table}}, rij {{row}}: de sleutel {{key}} verwijst naar geen enkele rij.",
       "invalidValue": "{{table}}, rij {{row}}: ‘{{value}}’ is niet geldig in ‘{{field}}’.",
-      "duplicateSupplier": "{{table}}, rij {{row}}: dit gewas heeft al een aanbieding van {{value}}.",
+      "duplicateSupplier": "{{table}}, rij {{row}}: rij {{rows}} bevat al leveranciersgegevens van {{value}} voor dit gewas. Voeg de rijen samen.",
       "missingColumn": "{{table}}: de kolom ‘{{field}}’ ontbreekt.",
       "missingTable": "De tabel ‘{{table}}’ ontbreekt.",
       "formulaCell": "{{table}}, rij {{row}}: ‘{{field}}’ bevat een formule. Voer de waarde zelf in.",
       "plantHealthEdited": "{{table}}, rij {{row}}: de vermeldingen van plagen en ziekten zijn gewijzigd, maar als herkomst staat ‘{{value}}’. Kies ‘{{own}}’ om de wijziging te behouden, of maak de vermeldingen leeg.",
       "plantHealthAmbiguous": "{{table}}, rij {{row}}: ‘{{value}}’ past bij meerdere catalogusverwijzingen in ‘{{sheet}}’. Verwijder daar de rijen die niet meer gelden.",
-      "plantHealthUnlisted": "{{table}}, rij {{row}}: ‘{{value}}’ staat niet meer bij {{key}} en wordt niet geïmporteerd."
+      "plantHealthUnlisted": "{{table}}, rij {{row}}: ‘{{value}}’ staat niet meer bij {{key}} en wordt niet geïmporteerd.",
+      "missingValue": "{{table}}, rij {{row}}: ‘{{field}}’ is leeg.",
+      "cropNotFound": "{{table}}, rij {{row}}: ‘{{value}}’ staat niet in ‘{{sheet}}’. Controleer gewas en ras.",
+      "cropAmbiguous": "{{table}}, rij {{row}}: ‘{{value}}’ staat meerdere keren in ‘{{sheet}}’ (rijen {{rows}}). Geef de gewassen verschillende rassen of verwijder de dubbele rij.",
+      "supplierDataNotFound": "{{table}}, rij {{row}}: in ‘{{sheet}}’ ontbreken leveranciersgegevens van {{supplier}} voor ‘{{value}}’. Voeg daar een rij toe of controleer de spelling.",
+      "duplicatePackage": "{{table}}, rij {{row}}: de verpakkingsgrootte {{value}} van deze leveranciersgegevens staat al in rij {{rows}}.",
+      "currencyMismatch": "{{table}}, rij {{row}}: de valuta {{value}} wijkt af van {{expected}}. Alle verpakkingsprijzen van dezelfde leveranciersgegevens hebben één valuta nodig."
     },
     "offers": {
-      "summary": "Aanbiedingen van leveranciers: {{offers}} · Verpakkingsgroottes: {{packages}}",
+      "summary": "Leveranciersgegevens: {{offers}} · Verpakkingsgroottes: {{packages}}",
       "selection": "Gekozen voor de zaadbehoefte: {{supplier}}",
       "noSelection": "geen leverancier",
       "selectionChanged": "Gekozen voor de zaadbehoefte: {{current}} → {{new}}",
-      "added": "Nieuwe aanbieding van {{supplier}} · Verpakkingsgroottes: {{packages}}",
-      "valueChanged": "Aanbieding van {{supplier}}, {{field}}: {{current}} → {{new}}",
-      "packageAdded": "Aanbieding van {{supplier}}: nieuwe verpakkingsgrootte {{package}} voor {{price}}",
-      "packageRepriced": "Aanbieding van {{supplier}}, verpakkingsgrootte {{package}}: {{current}} → {{new}}",
+      "added": "Nieuwe leveranciersgegevens van {{supplier}} · Verpakkingsgroottes: {{packages}}",
+      "valueChanged": "Leveranciersgegevens van {{supplier}}, {{field}}: {{current}} → {{new}}",
+      "packageAdded": "Leveranciersgegevens van {{supplier}}: nieuwe verpakkingsgrootte {{package}} voor {{price}}",
+      "packageRepriced": "Leveranciersgegevens van {{supplier}}, verpakkingsgrootte {{package}}: {{current}} → {{new}}",
       "exemptionRecheck": "Het bestand bevat notities over zaadontheffingen. Controleer na de import of ze gelden voor je bedrijf, het beoogde gebruik en de periode."
     }
   },

@@ -44,12 +44,13 @@ them in the intended project. Recheck exemption applicability after transfer.
 
 Portable crop exports (#2000) carry every offer with its statuses, product
 and links, germination rate, notes, currency and package prices, plus the
-saved seed-demand selection, in ODS, XLSX, CSV (.zip) and JSON. Import merges
-them into the target project without clearing stored values; target-only
-offers and packages stay. Exemption notes are statements about one farm, use
+saved seed-demand selection, in ODS, XLSX, CSV (.zip) and JSON. Spreadsheets
+call these records **Supplier data** and link them by readable crop, variety
+and supplier (#2135). Import merges them into the target project without
+clearing stored values; target-only offers and packages stay. Exemption notes are statements about one farm, use
 and period, so the import preview asks to recheck them after a transfer. The
 format, merge rules and limits are in
-[crop spreadsheet import](crop-spreadsheet-import.md#supplier-offers-2000).
+[crop spreadsheet import](crop-spreadsheet-import.md#supplier-data-2000-2135).
 
 Files from before #2000 stay importable. Their supplier field
 (`supplierName` in JSON, **Supplier** in sheets) and the JSON array of offer

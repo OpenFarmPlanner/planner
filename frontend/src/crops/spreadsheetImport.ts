@@ -13,10 +13,12 @@ import {
   type SpreadsheetColumnDef,
 } from './spreadsheetColumns';
 import { isFormulaCell, parseSpreadsheetTables, type SpreadsheetCell, type SpreadsheetTable } from './spreadsheetFile';
-import { WORKBOOK_ONLY_KEYS } from './cropWorkbook';
 import { SafeUnzipError } from '../utils/safeUnzip';
-import { CROP_REF_KEY, headerStableKey } from './cropExchangeColumns';
-import { attachExchangeOffers, classifyExchangeTables, formatExchangeIssue } from './cropExchangeImport';
+import { CROP_REF_KEY, WORKBOOK_COLUMN_KEYS, headerStableKey } from './cropExchangeColumns';
+import {
+  attachExchangeOffers, classifyExchangeTables, cultureIndex, formatExchangeIssue, headerFormulaIssue, isWorkbookOnlyKey,
+  navigationHeadings, plantHealthReadColumns, type ExchangeIssue, type ExchangeTables,
+} from './cropExchangeImport';
 import { PLANT_HEALTH_NAMES_KEY, PLANT_HEALTH_STATE_KEY } from './plantHealthExchange';
 import { applyPlantHealthCells, type PlantHealthCultureCells } from './plantHealthExchangeImport';
 
@@ -98,30 +100,51 @@ interface CultureParseResult extends SpreadsheetParseResult {
   formulaRefRows: number[];
   /** The readable pest and disease cells of each entry (#2065), resolved after the related tables. */
   plantHealth: (PlantHealthCultureCells | null)[];
+  /** Formulas in read culture columns of a portable export; those cells would import a cached result. */
+  formulaIssues: ExchangeIssue[];
 }
 
 const PLANT_HEALTH_CELL_KEYS: ReadonlySet<string> = new Set([PLANT_HEALTH_NAMES_KEY, PLANT_HEALTH_STATE_KEY]);
 
 /**
+ * The column key of each culture header of a portable export: the manifest's
+ * mapping first, then the bracketed keys of #2000–#2092 files, then the key
+ * and navigation labels of every language; null leaves it to the label lookup.
+ */
+const portableCultureKeys = (headerRow: readonly (string | null)[], exchange: ExchangeTables, translators: CropT[]) => {
+  const refLabels = new Set(translators.map(t => normalizeHeaderForLookup(t('export.columns.cropKey'))));
+  const navigation = navigationHeadings(translators);
+  return headerRow.map((h): string | null => {
+    if (!h) return null;
+    const heading = normalizeHeaderForLookup(String(h));
+    if (exchange.cultureHeadings.has(heading)) return exchange.cultureHeadings.get(heading)!;
+    const stable = headerStableKey(h);
+    if (stable === CROP_REF_KEY || isWorkbookOnlyKey(stable)) return stable;
+    if (refLabels.has(heading)) return CROP_REF_KEY;
+    return navigation.has(heading) ? WORKBOOK_COLUMN_KEYS.offerLinks : null;
+  });
+};
+
+/**
  * The culture rows of a flat sheet or of the cultures table. In a portable
- * export (`portable`), the Supplier column states the seed-demand selection
+ * export (`exchange`), the Supplier column states the seed-demand selection
  * explicitly: a blank cell means none.
  */
 const parseCultureRows = (
-  table: SpreadsheetTable, translators: CropT[], portable: boolean,
+  table: SpreadsheetTable, translators: CropT[], exchange: ExchangeTables | null,
 ): CultureParseResult => {
   const { rows } = table;
+  const portable = Boolean(exchange);
   const headerRow = rows[0] as (string | null)[];
   const headerToKey = buildHeaderToKeyMap(...translators);
   const enumImportMaps = buildEnumImportMaps(...translators);
-  const refLabels = new Set(translators.map(t => normalizeHeaderForLookup(t('export.columns.cropKey'))));
-  const refColumn = portable ? headerRow.findIndex((h) => headerStableKey(h) === CROP_REF_KEY
-    || (typeof h === 'string' && refLabels.has(normalizeHeaderForLookup(h)))) : -1;
-  // Links and selection labels of an ODS/XLSX export (#2001) are generated, never data.
-  const workbookOnly = headerRow.map((h) => portable && WORKBOOK_ONLY_KEYS.has(headerStableKey(h) ?? ''));
+  const portableKeys = exchange ? portableCultureKeys(headerRow, exchange, translators) : headerRow.map(() => null);
+  const refColumn = portableKeys.indexOf(CROP_REF_KEY);
+  // Navigation links of an ODS/XLSX export (#2001) are generated, never data.
+  const workbookOnly = portableKeys.map(isWorkbookOnlyKey);
   const columnMap: (string | null)[] = headerRow.map((h, index) => {
     if (!h || index === refColumn || workbookOnly[index]) return null;
-    return headerToKey.get(normalizeHeaderForLookup(String(h))) ?? null;
+    return portableKeys[index] ?? headerToKey.get(normalizeHeaderForLookup(String(h))) ?? null;
   });
 
   const keyToColDef = new Map(CROP_COLUMNS.map((col) => [col.key, col]));
@@ -140,7 +163,21 @@ const parseCultureRows = (
   const refs: (string | null)[] = [];
   const formulaRefRows: number[] = [];
   const plantHealth: (PlantHealthCultureCells | null)[] = [];
+  const formulaIssues: ExchangeIssue[] = [];
   const hasPlantHealth = columnMap.some((key) => key !== null && PLANT_HEALTH_CELL_KEYS.has(key));
+  const formulaIssue = (rowNumber: number, key: string, colDef?: SpreadsheetColumnDef): ExchangeIssue => ({
+    code: 'formula_cell', table: table.name, row: rowNumber, field: key,
+    fieldLabelKey: colDef && (colDef.portableHeaderKey ?? colDef.headerKey),
+  });
+  // A heading decides whether and which field a column feeds, so a portable export takes literal headings only.
+  if (portable) {
+    headerRow.forEach((_heading, i) => {
+      if (!isFormulaCell(table, 0, i)) return;
+      const key = i === refColumn ? CROP_REF_KEY : columnMap[i];
+      const colDef = key ? keyToColDef.get(key) : undefined;
+      formulaIssues.push(headerFormulaIssue(table, i, key, colDef && (colDef.portableHeaderKey ?? colDef.headerKey)));
+    });
+  }
 
   for (const [dataIndex, rawRow] of dataRows.entries()) {
     const row = rawRow as (unknown | null)[];
@@ -153,6 +190,10 @@ const parseCultureRows = (
       const colDef = keyToColDef.get(key);
       if (!colDef) continue;
       const raw = i < row.length ? row[i] : null;
+      // Rows are linked by these values, so a portable export takes literals only; flat sheets keep their behaviour.
+      if (portable && !PLANT_HEALTH_CELL_KEYS.has(key) && isFormulaCell(table, dataIndex + 1, i)) {
+        formulaIssues.push(formulaIssue(dataIndex + 2, key, colDef));
+      }
       if (PLANT_HEALTH_CELL_KEYS.has(key)) {
         if (isFormulaCell(table, dataIndex + 1, i)) healthCells.formulaFields.push(key);
         if (key === PLANT_HEALTH_NAMES_KEY) healthCells.names = raw === undefined ? null : raw as SpreadsheetCell;
@@ -195,7 +236,9 @@ const parseCultureRows = (
     if (refColumn !== -1 && isFormulaCell(table, dataIndex + 1, refColumn)) formulaRefRows.push(dataIndex + 2);
   }
 
-  return { entries, rowNumbers, skippedRows, warnings: [...warnings, ...numberCellWarnings], refs, formulaRefRows, plantHealth };
+  return {
+    entries, rowNumbers, skippedRows, warnings: [...warnings, ...numberCellWarnings], refs, formulaRefRows, plantHealth, formulaIssues,
+  };
 };
 
 const SPREADSHEET_EXTENSIONS = ['xlsx', 'ods', 'csv', 'zip'] as const;
@@ -243,12 +286,18 @@ export const parseSpreadsheetFile = async (file: File): Promise<SpreadsheetParse
   if (cultures.rows.length < 1) {
     return emptyResult(i18n.t('crops:import.errors.noSpreadsheetTable'));
   }
-  const { refs, formulaRefRows, plantHealth, ...parsed } = parseCultureRows(cultures, translators, Boolean(exchange));
-  const issues = exchange
-    ? attachExchangeOffers(exchange, parsed.entries, refs, parsed.rowNumbers, translators, formulaRefRows) : [];
+  const { refs, formulaRefRows, plantHealth, formulaIssues, ...parsed } = parseCultureRows(cultures, translators, exchange);
+  const issues = [...exchange?.issues ?? [], ...formulaIssues];
+  const cultureIndexOf = exchange && cultureIndex(exchange, {
+    entries: parsed.entries, refs, rowNumbers: parsed.rowNumbers, table: cultures.name,
+  }, issues);
+  if (exchange && cultureIndexOf) {
+    issues.push(...attachExchangeOffers(exchange, parsed.entries, cultureIndexOf, { refs, formulaRefRows }, translators));
+  }
   const health = applyPlantHealthCells({
-    entries: parsed.entries, cells: plantHealth, refs, rowNumbers: parsed.rowNumbers,
-    cultureTable: cultures.name, table: exchange?.plantHealth, requireTable: Boolean(exchange),
+    entries: parsed.entries, cells: plantHealth, rowNumbers: parsed.rowNumbers, cultureTable: cultures.name,
+    table: exchange?.plantHealth, cultures: cultureIndexOf ?? undefined,
+    readColumns: exchange ? plantHealthReadColumns(exchange.layout) : undefined, requireTable: Boolean(exchange),
   });
   issues.push(...health.issues);
   const t = i18n.getFixedT(currentLanguage, 'crops');

@@ -10,8 +10,8 @@ import type { TimingWindowKind } from '../api/types';
 import { formatIsoDate } from '../utils/isoDate';
 import { downloadTabularFile } from '../export/tabularFile';
 import type { SpreadsheetFormat } from './spreadsheetTypes';
-import { CROP_REF_KEY, cropRefs as buildCropRefs, exchangeHeader, exchangeSheets } from './cropExchangeColumns';
-import type { TabularSheet } from '../export/tabularSheet';
+import { CROP_REF_KEY, cropRefs as buildCropRefs, exchangeSheets, type ExchangeTableKey } from './cropExchangeColumns';
+import { distinctHeadings, type TabularSheet } from '../export/tabularSheet';
 import { workbookSheets } from './cropWorkbook';
 import { exportedPlantHealth, formatPlantHealthNames } from './plantHealthExchange';
 
@@ -28,7 +28,7 @@ const formatWindowCell = (crop: Crop, columnKey: string, t: SheetT): string | nu
 
 /**
  * The culture columns. In the multi-table export (#2000, `portable`) the
- * names-only supplier column is left out, because the offers table lists
+ * names-only supplier column is left out, because the supplier data table lists
  * every supplier.
  */
 const cultureColumns = (crops: readonly Crop[], t: SheetT, portable: boolean) => {
@@ -37,6 +37,28 @@ const cultureColumns = (crops: readonly Crop[], t: SheetT, portable: boolean) =>
     && (!column.key.startsWith(SPECIFIC_PROPERTY_PREFIX) || relevantProperties.has(column.key.slice(SPECIFIC_PROPERTY_PREFIX.length)))
     && !(portable && column.key === 'supplier_names'));
 };
+
+/**
+ * The key and distinct heading of each column of the multi-table export's
+ * cultures table, the export-local key first; the Supplier column reads as
+ * the seed-demand selection there.
+ */
+const portableCultureColumns = (crops: readonly Crop[], t: SheetT): { key: string; heading: string }[] => {
+  const columns = [
+    { key: CROP_REF_KEY, header: t('export.columns.cropKey') },
+    ...cultureColumns(crops, t, true).map(column => ({
+      key: column.key, header: column.portableHeaderKey ? t(column.portableHeaderKey) : column.header,
+    })),
+  ];
+  const headings = distinctHeadings(columns.map(column => column.header));
+  return columns.map((column, index) => ({ key: column.key, heading: headings[index] }));
+};
+
+/** The localized labels of the cultures table's coded values, for the manifest. */
+const cultureValueLabels = (crops: readonly Crop[], t: SheetT): [ExchangeTableKey, string, string, string][] => (
+  cultureColumns(crops, t, true).flatMap(column => Object.entries(column.enumExport ?? {})
+    .map(([code, label]): [ExchangeTableKey, string, string, string] => ['cultures', column.key, code, label]))
+);
 
 /** The culture rows. With `cropRefs` (the multi-table export) each row starts with its export-local key. */
 function* cropSheetRows(
@@ -47,8 +69,7 @@ function* cropSheetRows(
   cropRefs?: readonly string[],
 ): Generator<(string | number | null)[]> {
   const cropColumns = cultureColumns(crops, t, Boolean(cropRefs));
-  const headers = cropColumns.map(col => col.header);
-  yield cropRefs ? [exchangeHeader(t, 'export.columns.cropKey', CROP_REF_KEY), ...headers] : headers;
+  yield cropRefs ? portableCultureColumns(crops, t).map(column => column.heading) : cropColumns.map(col => col.header);
   for (const [index, crop] of crops.entries()) {
     const portableCrop = toPortableCrop(crop, crop.id === undefined ? undefined : companionsByCrop?.get(crop.id));
     // The JSON format names the supplier `supplierName`; the sheet column is `supplier_name`.
@@ -96,8 +117,9 @@ function* cropSheetRows(
 export const buildSheetData = (...args: Parameters<typeof cropSheetRows>) => Array.from(cropSheetRows(...args));
 
 /**
- * Cultures, supplier offers, package sizes and the info table of the portable
- * export. A `workbook` (ODS, XLSX) adds navigation, dropdowns and editing help.
+ * Cultures, supplier data, package sizes, pest and disease entries and the
+ * manifest of the portable export. A `workbook` (ODS, XLSX) adds navigation,
+ * dropdowns and editing help, and hides the export-local keys and the manifest.
  */
 export const buildCropExchangeSheets = (
   crops: Crop[],
@@ -108,10 +130,12 @@ export const buildCropExchangeSheets = (
   workbook = false,
 ): TabularSheet[] => {
   const refs = buildCropRefs(crops);
-  const rows = cropSheetRows(crops, t, companionsByCrop, companionNoteLanguage, refs);
-  if (!workbook) return exchangeSheets(crops, refs, rows, t, exportedAt);
-  const keys = [CROP_REF_KEY, ...cultureColumns(crops, t, true).map(column => column.key)];
-  return workbookSheets(crops, refs, rows, t, exportedAt, keys);
+  const culture = {
+    columns: portableCultureColumns(crops, t),
+    rows: cropSheetRows(crops, t, companionsByCrop, companionNoteLanguage, refs),
+    values: cultureValueLabels(crops, t),
+  };
+  return workbook ? workbookSheets(crops, refs, culture, t, exportedAt) : exchangeSheets(crops, refs, culture, t, exportedAt);
 };
 
 /** ODS and XLSX write one workbook, CSV one ZIP archive of the same tables. */

@@ -1,4 +1,12 @@
-from django.test import TestCase
+import json
+from pathlib import Path
+
+from django.test import SimpleTestCase, TestCase
+
+EXCHANGE_IDENTITY_FIXTURE = (
+    Path(__file__).resolve().parents[3] / 'tests' / 'fixtures' / 'crop_exchange_identity.json'
+)
+
 
 class NormalizationUtilsTest(TestCase):
     """Tests for text normalization utilities."""
@@ -40,6 +48,22 @@ class NormalizationUtilsTest(TestCase):
         self.assertEqual(normalize_supplier_name("Partners GbR"), "partners")
         self.assertEqual(normalize_supplier_name("Seeds Co. KG"), "seeds")
 
+
+class CropExchangeIdentityFixtureTest(SimpleTestCase):
+    """The workbook import (crops/exchangeIdentity.ts) matches names like the backend."""
+
+    def test_shared_fixture_cases(self) -> None:
+        from farm.utils import normalize_supplier_name, normalize_text
+
+        fixture = json.loads(EXCHANGE_IDENTITY_FIXTURE.read_text(encoding='utf-8'))
+        normalizers = (
+            (normalize_text, fixture['text']),
+            (normalize_supplier_name, fixture['supplier']),
+        )
+        for normalize, cases in normalizers:
+            for value, expected in cases:
+                with self.subTest(normalize=normalize.__name__, value=value):
+                    self.assertEqual(normalize(value) or '', expected)
 
 
 class EnumNormalizationTest(TestCase):

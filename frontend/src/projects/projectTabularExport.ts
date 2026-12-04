@@ -2,7 +2,7 @@ import http from '../api/httpClient';
 import { HISTORY_FIELD_LABEL_KEYS } from '../crops/historyFieldLabels';
 import { assertActiveProject } from '../api/projectRequestScope';
 import type { TabularFormat } from '../export/tabularFormats';
-import { tabularSheetNames, type TabularCell, type TabularSheet } from '../export/tabularSheet';
+import { distinctHeadings, tabularSheetNames, type TabularCell, type TabularSheet } from '../export/tabularSheet';
 import { buildDownloadFilename } from '../utils/downloadFilename';
 import { domainFieldLabels, domainLabels, fieldLabels } from './projectExportLabels';
 import { projectValueLabels } from './projectExportValues';
@@ -84,16 +84,6 @@ interface OutputColumn {
   reference: boolean;
 }
 
-/** Numbers repeated headings of one sheet; the schema keeps them distinct in every shipped language. */
-function distinctHeadings(columns: OutputColumn[]): void {
-  const seen = new Map<string, number>();
-  for (const column of columns) {
-    const count = (seen.get(column.heading.toLowerCase()) ?? 0) + 1;
-    seen.set(column.heading.toLowerCase(), count);
-    if (count > 1) column.heading = `${column.heading} (${count})`;
-  }
-}
-
 export function projectSheets(dataset: ProjectDataset, format: TabularFormat, t: Translate): TabularSheet[] {
   const names = recordNames(dataset.domains);
   const domainName = (key: string) => t(domainLabels[key] ?? `projectInvitations:tabular.domain.${key}`);
@@ -138,7 +128,8 @@ export function projectSheets(dataset: ProjectDataset, format: TabularFormat, t:
         { source, key: field.replace(/_id$/, '_name'), heading: qualified(label, 'name'), reference: true },
       ];
     });
-    distinctHeadings(output);
+    // The schema keeps headings distinct in every shipped language; a remaining clash is numbered.
+    distinctHeadings(output.map(column => column.heading)).forEach((heading, i) => { output[i].heading = heading; });
     output.forEach((column, position) => columnMap.push([name, key, position + 1, column.heading, column.key]));
     const labels = domain.columns.map(column => (column.type === 'string' ? projectValueLabels(key, column.key, t) : undefined));
     labels.forEach((values, i) => Object.entries(values ?? {}).forEach(([code, label]) => {
