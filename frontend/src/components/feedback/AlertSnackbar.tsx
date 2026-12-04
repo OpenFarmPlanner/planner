@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import {
   Alert,
+  Portal,
   Snackbar,
   type AlertProps,
   type SnackbarOrigin,
@@ -8,6 +9,7 @@ import {
   type SxProps,
   type Theme,
 } from '@mui/material';
+import { useFullscreenElement } from '../../hooks/useFullscreenElement';
 
 const DEFAULT_ANCHOR_ORIGIN: SnackbarOrigin = {
   vertical: 'bottom',
@@ -51,25 +53,29 @@ export function AlertSnackbar({
   const handleAlertClose: NonNullable<AlertProps['onClose']> = () => {
     onClose();
   };
+  const fullscreen = useFullscreenElement();
 
   return (
-    <Snackbar
-      open={open}
-      autoHideDuration={autoHideDuration}
-      onClose={handleSnackbarClose}
-      anchorOrigin={anchorOrigin}
-      sx={snackbarSx}
-    >
-      <Alert
-        onClose={handleAlertClose}
-        severity={severity}
-        variant={variant}
-        closeText={closeText}
-        sx={alertSx}
-        action={action}
+    // A fullscreen view (e.g. the Graphic) hides everything outside it, so show the message inside.
+    <Portal container={fullscreen} disablePortal={!fullscreen}>
+      <Snackbar
+        open={open}
+        autoHideDuration={autoHideDuration}
+        onClose={handleSnackbarClose}
+        anchorOrigin={anchorOrigin}
+        sx={snackbarSx}
       >
-        {message}
-      </Alert>
-    </Snackbar>
+        <Alert
+          onClose={handleAlertClose}
+          severity={severity}
+          variant={variant}
+          closeText={closeText}
+          sx={alertSx}
+          action={action}
+        >
+          {message}
+        </Alert>
+      </Snackbar>
+    </Portal>
   );
 }
