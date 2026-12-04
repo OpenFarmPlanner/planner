@@ -805,10 +805,11 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
         revert(redo)
         check(self.bed.pk, accepted_at, None)
 
-    def move(self, plan, points, *, version=None, status=200):
+    def move(self, plan, points, *, version=None, status=200, consolidate=True):
+        legacy = {} if consolidate is None else {'consolidate': consolidate}
         response = self.client.post(f"{URL}{plan['id']}/graphic-move/", {
             'scene': self.graphic_scene(), 'placement_updated_at': version or plan['updated_at'],
-            'points': points,
+            'points': points, **legacy,
         }, format='json')
         self.assertEqual(response.status_code, status, response.data)
         return response
@@ -988,6 +989,61 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
         self.assertEqual(self.allocation_rows(moved_share.harvest),
                          [(moved_share.pk, source['id'], Decimal('3'), None)])
         self.assertEqual(PlantingPlan.objects.get(pk=target['id']).individual_total, 1)
+
+    def test_requests_without_consolidate_keep_the_source_plan_for_open_tabs(self):
+        """Deprecated shim (#2126): tabs opened before the update never see a plan retired."""
+        scene = self.graphic_scene()
+        target = self.create_plan(
+            individual_positions=[{'x_m': 0.5, 'y_m': 0.5}],
+            parcel=None, bed=self.bed.pk, placement_mode='individual_bed',
+        ).json()
+        source = self.create_plan(individual_positions=[{'x_m': 6, 'y_m': 4}]).json()
+        share = self.allocate(source, Decimal('3'))
+        self.checkpoint()
+        stem, = source['individual_positions']
+        point = self.stem_point(stem, self.bed, 2, 3)
+        unmoved = [(share.pk, source['id'], Decimal('3'), None)]
+
+        def post(endpoint, plan, flag):
+            data = {'scene': scene, 'placement_updated_at': plan['updated_at'],
+                    'points': [point], **flag}
+            if endpoint == 'graphic-placement':
+                data.update(request_id=str(uuid4()), plan=plan['id'])
+            response = self.client.post(
+                f"{URL}{plan['id']}/graphic-move/" if endpoint == 'graphic-move'
+                else f'{URL}graphic-placement/', data, format='json',
+            )
+            self.assertEqual(response.status_code, 200, response.data)
+            return response
+
+        def current():
+            return self.client.get(f"{URL}{source['id']}/").json()
+
+        for endpoint in ('graphic-move', 'graphic-placement'):
+            with self.subTest(endpoint=endpoint):
+                legacy = post(endpoint, current(), {})
+                moved, = legacy.json()['plans']
+                self.assertEqual(legacy.data['retired_plans'], [])
+                self.assertEqual(legacy.data['reassignment'],
+                                 {'split': False, 'merged': False, 'harvest_shares': False})
+                self.assertEqual((moved['id'], moved['bed'], moved['plants_count']),
+                                 (source['id'], self.bed.pk, 1))
+                self.assertEqual(PlantingPlan.objects.get(pk=target['id']).individual_total, 1)
+                self.assertEqual(self.allocation_rows(share.harvest), unmoved)
+                batch = BatchOperation.objects.get(pk=legacy.data['undo_batch_id'])
+                self.assertTrue(batch.context['individual_move'])
+                undo = self.revert(legacy.data['undo_batch_id'])
+                self.assertEqual((current()['parcel'], current()['bed']), (self.field.pk, None))
+                redo = self.revert(undo.data['batch_id'])
+                self.assertEqual(current()['bed'], self.bed.pk)
+                self.revert(redo.data['batch_id'])
+
+                merged = post(endpoint, current(), {'consolidate': True})
+                self.assertEqual(merged.data['retired_plans'], [source['id']])
+                self.assertEqual(merged.json()['plans'][0]['id'], target['id'])
+                self.revert(merged.data['undo_batch_id'])
+                self.assertEqual(self.allocation_rows(share.harvest), unmoved)
+                self.assertEqual(current()['individual_positions'], source['individual_positions'])
 
     def test_whole_plan_without_a_compatible_target_keeps_its_id_and_records(self):
         original = self.create_plan(

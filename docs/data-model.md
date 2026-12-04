@@ -433,7 +433,11 @@ erDiagram
   and plan settings, no losses, attachments or manual, assigned or completed
   tasks, and matching harvested-area entries. Its ID stays, allocations of the
   same harvest record add up and a fully consumed source is retired after its
-  allocations moved. Otherwise the plants form their own plan. Notes, manual and
+  allocations moved. Only requests with `consolidate: true` may retire a source:
+  tabs opened before #2126 omit it and only add or update returned plans, so for
+  them a whole plan keeps its ID instead (deprecated shim; drop the flag and
+  treat it as always true one release after #2126 is deployed). Otherwise the
+  plants form their own plan. Notes, manual and
   completed tasks, attachments and losses stay with the plan that keeps the
   source ID; a total, percentage or larger plant-count loss and a share below
   0.001 stop a split and name the record (`individual_split_protected`).

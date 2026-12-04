@@ -357,9 +357,13 @@ def _retire(writer: _Writer, source: PlantingPlan, tasks: list[Task]) -> None:
 def reassign_plants(
     view: Any, source: PlantingPlan, scene: GraphicScene, *,
     kept: list[dict[str, Any]], remaining: int, groups: dict[ParentKey, list[dict[str, Any]]],
-    explicit: bool, canopy: Decimal | None, population_changed: bool,
+    explicit: bool, canopy: Decimal | None, population_changed: bool, consolidate: bool,
 ) -> MoveResult:
-    """Apply one cross-parent correction atomically and return its exact before/after state."""
+    """Apply one cross-parent correction atomically and return its exact before/after state.
+
+    Without `consolidate` (deprecated, see `consolidate_field`) the source plan is never
+    retired: a whole plan keeps its ID instead of joining a matching plan.
+    """
     for kind, pk in groups:
         check_move_parent(source, kind, scene.area((kind, pk)).entity)
     allocations, losses, attachments, tasks = linked_records(source)
@@ -374,7 +378,8 @@ def reassign_plants(
     for group in moved:
         group.target = _merge_target(source, group, canopy, allocations)
     kept_group = _Group(plan_parent_key(source), kept, remaining) if remaining else None
-    keeper = kept_group or _choose_keeper(moved, _retirable(losses, attachments, tasks))
+    retirable = consolidate and _retirable(losses, attachments, tasks)
+    keeper = kept_group or _choose_keeper(moved, retirable)
     resulting = [group for group in (kept_group, *moved) if group is not None]
     _check_losses(blocked, losses, keeper.count if keeper else 0, sum(g.count for g in resulting))
     shares = _harvest_shares(blocked, allocations, resulting)

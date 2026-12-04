@@ -448,7 +448,10 @@ so a tap selects first; arrow keys move a selected compatible group. A move
 within one area saves through `graphic-translation`, one into another area
 through `graphic-move`, which splits, merges and divides harvest allocations by
 plant count in one transaction (rules in `docs/data-model.md`,
-`farm/planning/individual_moves.py`). When a plan was split or merged, or
+`farm/planning/individual_moves.py`). The client sends `consolidate: true` with
+`graphic-move` and `graphic-placement`; without it the server never retires a
+plan, because tabs opened before #2126 cannot drop one (deprecated shim, removed
+one release after #2126 is deployed). When a plan was split or merged, or
 allocations were divided, one short info snackbar says so. A record that
 cannot follow a split opens a read-only dialog naming it, with a link to the
 plan; nothing is saved. Undo and Redo restore the exact plans, allocations

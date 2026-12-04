@@ -62,8 +62,19 @@ class MoveResolutionSerializer(serializers.Serializer):
     records = serializers.ListField(child=serializers.CharField(max_length=100))
 
 
+def consolidate_field() -> serializers.BooleanField:
+    """Deprecated shim (#2126): a request without `consolidate` never retires its source plan.
+
+    Tabs opened before #2126 only add or update the plans a move returns, so a plan
+    retired into a matching plan would stay visible there. Remove the field and treat
+    its absence as true one release after #2126 is deployed.
+    """
+    return serializers.BooleanField(required=False)
+
+
 class GraphicPlacementRequestSerializer(serializers.Serializer):
     resolution = MoveResolutionSerializer(required=False)
+    consolidate = consolidate_field()
     request_id = serializers.UUIDField()
     scene = GraphicSceneSerializer()
     points = GraphicPlacementPointSerializer(
@@ -131,6 +142,7 @@ class GraphicMoveRequestSerializer(serializers.Serializer):
                                            max_length=MAX_INDIVIDUAL_POSITIONS)
     placement_updated_at = serializers.DateTimeField()
     resolution = MoveResolutionSerializer(required=False)
+    consolidate = consolidate_field()
 
     def validate(self, attrs):
         if 'points' in attrs:
@@ -270,6 +282,7 @@ def _fill_plan(view, source, groups, data, scene) -> MoveResult:
         groups={key: _with_ids(stems) for key, stems in groups.items()},
         explicit=exact_count is not None, canopy=canopy,
         population_changed=not unchanged_population,
+        consolidate=data.get('consolidate', False),
     )
 
 

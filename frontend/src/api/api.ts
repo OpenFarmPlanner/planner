@@ -580,6 +580,12 @@ interface CalendarHarvestPage {
   next_start_date: string | null;
 }
 
+/**
+ * Lets a plant move retire a plan whose plants all joined a matching plan (#2126). The server
+ * treats a request without it as coming from a tab opened before that and keeps the plan.
+ */
+const CONSOLIDATING_MOVE = { consolidate: true } as const;
+
 export const plantingPlanAPI = {
   list: () => http.get<PaginatedResponse<PlantingPlan>>('/planting-plans/'),
   listAll: (signal?: AbortSignal, sourceSeason?: number | null) =>
@@ -621,11 +627,11 @@ export const plantingPlanAPI = {
     points: (import('./types').GraphicStemPoint & { id: string })[];
   }) => http.post<import('./types').IndividualMoveResponse>(`/planting-plans/${id}/graphic-move/`,
     data.points.length === 1 ? { placement_updated_at: data.placement_updated_at, scene: data.scene,
-      point: data.points[0], stem: data.points[0].id } : data),
+      point: data.points[0], stem: data.points[0].id, ...CONSOLIDATING_MOVE } : { ...data, ...CONSOLIDATING_MOVE }),
   previewGraphicPlacement: (data: import('./types').GraphicPlacementInput, signal?: AbortSignal) =>
     http.post<{ groups: import('./types').GraphicAppendGroup[] }>('/planting-plans/graphic-placement-preview/', data, { signal }),
   saveGraphicPlacement: (data: import('./types').GraphicPlacementInput) =>
-    http.post<import('./types').IndividualMoveResponse>('/planting-plans/graphic-placement/', data),
+    http.post<import('./types').IndividualMoveResponse>('/planting-plans/graphic-placement/', { ...data, ...CONSOLIDATING_MOVE }),
   moveCropLayouts: (data: {
     bed: number; members: { id: number; updated_at: string }[]; dx_m: number; dy_m: number;
   }) => http.post<{
