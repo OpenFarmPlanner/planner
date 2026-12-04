@@ -25,10 +25,49 @@ function projectContext(item) {
   };
 }
 
-function github(...args) {
-  const result = cp.spawnSync('gh', ['api', ...args], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
-  if (result.error || result.status !== 0) throw new Error('Cannot verify GitHub task context.');
-  const value = JSON.parse(result.stdout);
+function httpResponse(output) {
+  const status = /^HTTP\/\S+ (\d{3})/.exec(output ?? '');
+  const separator = /\r?\n\r?\n/.exec(output ?? '');
+  if (!status || !separator) return null;
+  return { status: Number(status[1]), headers: output.slice(0, separator.index),
+    body: output.slice(separator.index + separator[0].length) };
+}
+
+// Fixed messages only: refusal bodies from GitHub or an intermediary are never echoed into agent input.
+function failureCause(result, response) {
+  if (result.error) return ['client', `the GitHub CLI could not run (${result.error.code ?? 'error'})`];
+  if (!response && result.status === 0) return ['client', 'the GitHub CLI returned no readable HTTP response'];
+  if (!response) return ['network', 'GitHub could not be reached (network, proxy or TLS failure)'];
+  const { status, headers } = response;
+  if (!/^x-github-request-id:/im.test(headers)) {
+    return ['environment-policy', `the execution environment refused it (HTTP ${status} not issued by GitHub)`];
+  }
+  if (status === 401) return ['authentication', 'GitHub rejected the credentials (HTTP 401)'];
+  if (status === 429 || /^(retry-after:|x-ratelimit-remaining:\s*0\s*$)/im.test(headers)) {
+    return ['rate-limit', `GitHub rate-limited it (HTTP ${status})`];
+  }
+  if (status === 403 || status === 404) return ['authorization', `GitHub denied access (HTTP ${status})`];
+  return ['github-error', `GitHub answered HTTP ${status}`];
+}
+
+function verificationError(endpoint, result, response) {
+  const [code, cause] = failureCause(result, response);
+  const api = endpoint === 'graphql' ? 'GraphQL' : 'REST';
+  const hint = code === 'environment-policy' && api === 'GraphQL'
+    ? ' REST cannot prove the last editor, so there is no fallback; see docs/work-execution-queue.md#reader-environments-and-recovery.' : '';
+  return Object.assign(new Error(`Cannot verify GitHub task context: the ${api} request failed because ${cause}.${hint}`),
+    { code });
+}
+
+function github(endpoint, ...args) {
+  const result = cp.spawnSync('gh', ['api', '--include', endpoint, ...args],
+    { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+  const response = httpResponse(result.stdout);
+  if (result.error || result.status !== 0 || !response || response.status !== 200) {
+    throw verificationError(endpoint, result, response);
+  }
+  let value;
+  try { value = JSON.parse(response.body); } catch { throw new Error('Incomplete GitHub task context.'); }
   if (value.errors) throw new Error('Incomplete GitHub task context.');
   return value;
 }
@@ -75,4 +114,4 @@ if (require.main === module) {
     process.stdout.write(JSON.stringify(readTask(Number(process.argv[2]), { comments: true }), null, 2) + '\n');
   } catch (error) { console.error(error.message); process.exitCode = 1; }
 }
-module.exports = { approvedUser, approvedText, projectContext, readTask };
+module.exports = { approvedUser, approvedText, projectContext, readTask, httpResponse };
