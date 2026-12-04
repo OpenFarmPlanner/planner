@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ThemeProvider, createTheme } from '@mui/material/styles';
 import { describe, expect, it, vi } from 'vitest';
 import { GraphicalCanvasTools } from '../pages/GraphicalCanvasTools';
@@ -24,6 +24,28 @@ describe('GraphicalCanvasTools', () => {
     expect(screen.getByRole('button', { name: 'Layoutwarnung' })).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: labels.zoom }));
     expect(onZoom).toHaveBeenCalledWith(1);
+  });
+
+  it('adds the touch box tool to the workspace toolbar only when it is offered (#2115)', () => {
+    const toolbar = document.createElement('div');
+    document.body.appendChild(toolbar);
+    const toggle = vi.fn();
+    const props = {
+      width: 1500, height: 900, fullscreen: false, onZoom: vi.fn(), onFit: vi.fn(), onFullscreen: vi.fn(),
+      onRotate: vi.fn(), onTriggerChange: vi.fn(), warnings: null, wideHistoryTarget: toolbar,
+      history: { canUndo: true, canRedo: false, onUndo: vi.fn(), onRedo: vi.fn() },
+    };
+    const labels = () => [...toolbar.querySelectorAll('button')].map(button => button.getAttribute('aria-label'));
+    try {
+      const { rerender } = render(<GraphicalCanvasTools {...props} />);
+      expect(labels()).toEqual(['Rückgängig', 'Wiederholen']);
+      rerender(<GraphicalCanvasTools {...props} selectionBox={{ active: false, toggle }} />);
+      expect(labels()).toEqual(['Rückgängig', 'Wiederholen', 'Mit Rahmen auswählen']);
+      fireEvent.click(within(toolbar).getByRole('button', { name: 'Mit Rahmen auswählen' }));
+      expect(toggle).toHaveBeenCalledOnce();
+    } finally {
+      toolbar.remove();
+    }
   });
 
   it('discloses compact camera tools without pan and returns focus on Escape', () => {

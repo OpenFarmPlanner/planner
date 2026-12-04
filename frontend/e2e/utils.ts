@@ -156,7 +156,7 @@ export async function activateCanvasTool(page: Page, name: string, input: 'mouse
   await expect(toolbar).toBeVisible();
   const direct = toolbar.getByRole('button', { name, exact: true });
   const tapOrClick = input === 'touch' ? 'tap' : 'click';
-  // Wide workspaces keep Undo, Redo and the selection rectangle in the toolbar (#1993).
+  // Wide workspaces keep Undo and Redo in the toolbar (#1993).
   const workspaceTool = page.getByTestId('graphical-history-tools').getByRole('button', { name, exact: true });
   if (await workspaceTool.isVisible()) {
     await workspaceTool[tapOrClick]();

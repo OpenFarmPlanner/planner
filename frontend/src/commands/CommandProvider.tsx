@@ -39,10 +39,11 @@ const CONTEXT_TITLE_KEYS: Record<CommandContextTag, string> = {
 const CREATE_SHORTCUT_HINT = 'Alt+Shift+N';
 const CREATE_SHORTCUT_KEYS = { alt: true, shift: true, key: 'n' } as const;
 
-type ShortcutHelpEntry = {
-  labelKey: string;
-  shortcutHint: string;
-};
+/** A literal key combination, or a localized gesture such as a mouse drag. */
+type ShortcutHelpEntry = { labelKey: string } & (
+  | { shortcutHint: string; shortcutHintKey?: never }
+  | { shortcutHintKey: string; shortcutHint?: never }
+);
 
 type PageShortcutHelpGroup = {
   titleKey: string;
@@ -88,7 +89,8 @@ const PAGE_SHORTCUT_HELP_GROUPS: PageShortcutHelpGroup[] = [
       { labelKey: 'commandPalette.allPageShortcuts.areas.selectAllOfKind', shortcutHint: 'Ctrl+A' },
       { labelKey: 'commandPalette.allPageShortcuts.areas.multipleSelection', shortcutHint: 'Shift / Ctrl / ⌘' },
       { labelKey: 'commandPalette.allPageShortcuts.areas.moveSelection', shortcutHint: '←/→/↑/↓' },
-      { labelKey: 'commandPalette.allPageShortcuts.areas.selectionBox', shortcutHint: 'Shift' },
+      { labelKey: 'commandPalette.allPageShortcuts.areas.selectionBox', shortcutHintKey: 'commandPalette.allPageShortcuts.areas.selectionBoxGesture' },
+      { labelKey: 'commandPalette.allPageShortcuts.areas.pan', shortcutHintKey: 'commandPalette.allPageShortcuts.areas.panGesture' },
       { labelKey: 'commandPalette.allPageShortcuts.areas.duplicateSelection', shortcutHint: 'Ctrl+D' },
     ],
   },
@@ -577,7 +579,8 @@ export function CommandProvider({ children }: { children: React.ReactNode }) {
                 </ListItem>
                 {group.entries.map((entry) => (
                   <Fragment key={`${group.titleKey}-${entry.labelKey}`}>
-                    <ShortcutHelpRow label={t(entry.labelKey)} shortcutHint={entry.shortcutHint} />
+                    <ShortcutHelpRow label={t(entry.labelKey)}
+                      shortcutHint={entry.shortcutHintKey === undefined ? entry.shortcutHint : t(entry.shortcutHintKey)} />
                   </Fragment>
                 ))}
               </Fragment>

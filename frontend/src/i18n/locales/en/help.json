@@ -273,10 +273,10 @@
           "points": [
             "Click a bed, field or planting to show its details and tasks in the sidebar.",
             "Switch to Edit areas to add, move or resize parcels and beds. Delete checks removal of the selection.",
-            "Drag empty space to pan the view.",
+            "Drag with the middle mouse button or while holding Space to pan the view, also over objects. On touchscreens, drag with one finger.",
             "Zoom with the mouse wheel or a pinch gesture.",
             "Shift-click or Ctrl/⌘-click to add or remove objects. On touchscreens, long-press an object, choose “Select multiple”, then tap other objects.",
-            "Use the selection rectangle or Shift-drag from empty space. Drag any selected object to move the group."
+            "Drag a selection rectangle from empty space. On touchscreens, use “Select with a box” in the canvas tools. Drag any selected object to move the group."
           ]
         },
         {

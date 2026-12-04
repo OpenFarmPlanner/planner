@@ -16,6 +16,7 @@ import type Konva from "konva";
 import { alpha } from "@mui/material/styles";
 import useEventCallback from '@mui/utils/useEventCallback';
 import type { KonvaEventObject } from "konva/lib/Node";
+import { useGraphicalExplicitPan } from './useGraphicalExplicitPan';
 import { GROWING_AREA_UNDONE_EVENT, useHierarchyData } from "../components/hierarchy/hooks/useHierarchyData";
 import { useBedOperations } from "../components/hierarchy/hooks/useBedOperations";
 import { useFieldDuplication } from "../components/hierarchy/hooks/useFieldDuplication";
@@ -532,9 +533,13 @@ export default function GraphicalFields({
   });
   // Several stems of the open position-editor draft, moved together by the arrow keys (#1779).
   const [draftStemSelection, setDraftStemSelection] = useState<{ requestId: string; keys: string[] } | null>(null);
-  // The selection box (#1779): one box from the tool, or Shift+drag from empty canvas space.
+  // The selection box (#1779): a mouse drag from free canvas space (#2115), or one box from the touch tool.
   const [boxToolLocation, setBoxToolLocation] = useState<number | null>(null);
   const consumedBox = useRef(false);
+  /** A primary mouse press on free space; it becomes the selection box after the drag distance. */
+  const pendingBox = useRef<{
+    locationId: number; screen: Point; start: Point; additive: boolean; target: 'move' | 'select';
+  } | null>(null);
   const [selectionBox, setSelectionBox] = useState<{
     locationId: number; start: Point; current: Point; additive: boolean;
     /** In Edit graphic the box feeds the move selection, otherwise the plant or area multi-selection. */
@@ -677,6 +682,8 @@ export default function GraphicalFields({
     onSelectLayout: (id: number) => objects.select(graphicalObjectKey('bed', selectedBedId), [id]),
   } : undefined;
   const coarsePointer = useMediaQuery('(pointer: coarse)');
+  // The box tool is the touch route to a selection box; mice drag one directly (#2115).
+  const touchInput = useMediaQuery('(any-pointer: coarse)');
   const finePointer = useMediaQuery('(pointer: fine)');
   const hoverPointer = useMediaQuery('(any-hover: hover)');
   const touchOnly = useTouchOnly();
@@ -717,6 +724,26 @@ export default function GraphicalFields({
     Record<number, { distance: number; center: Point } | null>
   >({});
   const activePinches = useRef(new Set<number>());
+  // Middle-button drag and Space + drag pan the mouse/trackpad view, also over objects (#2115).
+  const explicitPanSession = useRef<PanSession | null>(null);
+  const explicitPan = useGraphicalExplicitPan({
+    acceptsSpace: target => acceptsGraphicKeys(target),
+    canStart: locationId => !activePinches.current.has(locationId),
+    onStart: (locationId, pointer) => {
+      pendingBox.current = null;
+      savedStemPress.current = null;
+      objects.cancelPress();
+      endPanSession(locationId);
+      const overview = fitCanvas(getContentBoundsForLocation(locationId));
+      explicitPanSession.current = startPanSession(readViewport(viewportByLocation[locationId], overview), pointer);
+    },
+    onMove: (locationId, pointer) => {
+      const session = explicitPanSession.current;
+      if (session) updateViewport(locationId, current => panViewport(session, pointer, current.scale));
+    },
+    onEnd: () => { explicitPanSession.current = null; },
+  });
+  useEffect(() => { explicitPan.sync(stageRefs.current); });
   const {
     stageWidth,
     stageHeight: measuredStageHeight,
@@ -3249,9 +3276,12 @@ export default function GraphicalFields({
     event: KonvaEventObject<MouseEvent>,
   ): void => {
     consumedBox.current = false;
+    pendingBox.current = null;
     if (drawPointerDown(locationId, event)) return;
     if (boxPointerDown(locationId, event)) return;
     captureSavedStemPress(objects.beginStage(event));
+    if (beginPendingBox(locationId, event)) return;
+    // Without any selection to make, a plain drag keeps panning the view.
     beginPanSession(locationId, viewport, event);
   };
 
@@ -3261,6 +3291,7 @@ export default function GraphicalFields({
   ): void => {
     if (drawPointerMove(locationId)) return;
     if (boxPointerMove(locationId)) return;
+    if (promotePendingBox(locationId, event)) return;
     objects.moveStage(event);
     if (editingAreas && hoverPointer && !event.evt.buttons) {
       const key = graphicalObjectAt(event);
@@ -3274,6 +3305,7 @@ export default function GraphicalFields({
   };
 
   const handleStageMouseUp = (locationId: number): void => {
+    pendingBox.current = null;
     drawPointerUp();
     finishSelectionBox();
     endPanSession(locationId);
@@ -3302,13 +3334,7 @@ export default function GraphicalFields({
   const boxPointerDown = (locationId: number, event: KonvaEventObject<MouseEvent | TouchEvent>): boolean => {
     if (drawing || ('button' in event.evt && event.evt.button !== 0)) return false;
     const editing = isLocationEditMode(locationId);
-    const fromTool = boxToolLocation === locationId;
-    // Empty space is the canvas itself or the free area inside the location boundary.
-    const fromEmptySpace = event.evt.shiftKey && (event.target === event.target.getStage()
-      || String((event.target as Konva.Node).getAttr('data-graphical-object-key') ?? '').startsWith('location:'));
-    if (!fromTool && !fromEmptySpace) return false;
-    // Outside Edit graphic, Shift+drag selects plants or areas like Shift+click does.
-    if (!editing && !browseIndividualPlants && !selectAreas && !activeDraft) return false;
+    if (boxToolLocation !== locationId || !canBoxSelect(locationId)) return false;
     const point = boxPoint(locationId);
     if (!point) return false;
     consumedBox.current = true;
@@ -3317,6 +3343,55 @@ export default function GraphicalFields({
     setSelectionBox({
       locationId, start: point, current: point, additive: isAdditiveClick(event.evt), target: editing ? 'move' : 'select',
     });
+    return true;
+  };
+  /** Outside Edit graphic the box selects plants, layouts or areas like Shift+click does. */
+  const canBoxSelect = (locationId: number) => !drawing && (isLocationEditMode(locationId)
+    || browseIndividualPlants || selectAreas || Boolean(activeDraft));
+  /**
+   * Free space for a mouse selection box (#2115): the canvas, the free location area and areas or
+   * objects that do not drag themselves. Placement tools and draggable objects keep their gesture.
+   */
+  const isFreeBoxSpace = (event: KonvaEventObject<MouseEvent>) => {
+    const target = event.target as Konva.Node;
+    const stage = target.getStage();
+    if (target === stage) return true;
+    if (target.hasName('individual-placement-surface')) return false;
+    for (let node: Konva.Node | null = target; node && node !== stage; node = node.getParent()) {
+      if (node.draggable()) return false;
+    }
+    return canStartPanSession(event);
+  };
+  const beginPendingBox = (locationId: number, event: KonvaEventObject<MouseEvent>): boolean => {
+    if (event.evt.button !== 0 || !areaInteractionEnabled || cropLayout.edit || planCreateTarget
+      || !canBoxSelect(locationId) || !isFreeBoxSpace(event)) return false;
+    const screen = stageRefs.current[locationId]?.getPointerPosition();
+    const start = boxPoint(locationId);
+    if (!screen || !start) return false;
+    pendingBox.current = {
+      locationId, screen, start, additive: isAdditiveClick(event.evt),
+      target: isLocationEditMode(locationId) ? 'move' : 'select',
+    };
+    return true;
+  };
+  /** A short press stays a click; past the drag distance the press draws the box instead. */
+  const promotePendingBox = (locationId: number, event: KonvaEventObject<MouseEvent>): boolean => {
+    const pending = pendingBox.current;
+    if (pending?.locationId !== locationId) return false;
+    // A release outside the stage never reaches mouseup; a move without the button must not start a box.
+    if (!(event.evt.buttons & 1)) {
+      pendingBox.current = null;
+      return false;
+    }
+    const pointer = stageRefs.current[locationId]?.getPointerPosition();
+    const point = boxPoint(locationId);
+    if (!pointer || !point
+      || Math.hypot(pointer.x - pending.screen.x, pointer.y - pending.screen.y) <= GRAPHICAL_DRAG_DISTANCE) return false;
+    pendingBox.current = null;
+    consumedBox.current = true;
+    savedStemPress.current = null;
+    objects.cancelPress();
+    setSelectionBox({ locationId, start: pending.start, current: point, additive: pending.additive, target: pending.target });
     return true;
   };
   const insideBox = (rect: PlacementRect, point: Point) => point.x >= rect.x && point.y >= rect.y
@@ -3337,7 +3412,8 @@ export default function GraphicalFields({
     objects.close();
     return true;
   };
-  const finishSelectBox = (rect: PlacementRect, additive: boolean) => {
+  /** Returns false when the box found nothing to select. */
+  const finishSelectBox = (rect: PlacementRect, additive: boolean): boolean => {
     const inside = (point: Point) => insideBox(rect, point);
     if (activeDraft && stemMoveContext) {
       const keys = activeDraft.stems.filter(stem => {
@@ -3347,7 +3423,7 @@ export default function GraphicalFields({
       const selected = additive ? [...new Set([...selectedDraftStems, ...keys])] : keys;
       setDraftStemSelection({ requestId: activeDraft.requestId, keys: selected });
       individualPlants.select(activeDraft.planId ?? null, activeDraft.parent, selected[0] ?? null);
-      return;
+      return true;
     }
     const stage = activeLocationId !== null && stageRefs.current[activeLocationId];
     const layouts = stage && !isLayoutMoveBlocked() ? stage.find('Rect').flatMap(node => {
@@ -3363,7 +3439,7 @@ export default function GraphicalFields({
       const bedId = layouts[0].bedId;
       if (layouts.some(entry => entry.bedId !== bedId) || (additive && layoutMoveSelection && layoutMoveSelection.parentId !== bedId)) {
         setMoveError({ locationId: activeLocationId!, message: t('fields:graphical.moveSelection.layouts.sameBed') });
-        return;
+        return true;
       }
       const target = layoutMoveTarget(bedId);
       if (target && selectionModel.select(target, layouts.map(entry => entry.item), additive)) {
@@ -3372,25 +3448,26 @@ export default function GraphicalFields({
         clearAreaSelection();
         setMoveError(null);
       }
-      return;
+      return true;
     }
     if (layoutMoveSelection) {
-      if (additive) return;
+      if (additive) return true;
       selectionModel.clear();
     }
-    if (browseIndividualPlants && !(additive && selectedAreaKeys.size) && selectBoxedPlants(rect, additive)) return;
-    if (!selectAreas || (additive && selectedPlantKeys.size)) return;
+    if (browseIndividualPlants && !(additive && selectedAreaKeys.size) && selectBoxedPlants(rect, additive)) return true;
+    if (!selectAreas || (additive && selectedPlantKeys.size)) return false;
     const contained = [...areaObjects.values()].filter(area => (area.type === 'bed' || area.type === 'field') && area.rect
       && inside(area.rect) && inside({ x: area.rect.x + area.rect.width, y: area.rect.y + area.rect.height }));
     const fields = contained.filter(area => area.type === 'field');
     const picked = (fields.length ? fields : contained).map(area => area.key);
-    if (!picked.length) return;
+    if (!picked.length) return false;
     clearPlantSelection();
     setAreaSelection(value => {
       const base = additive && value.scope === selectionScope && value.keys.every(key => sameAreaKind(key, picked[0]))
         ? value.keys : [];
       return { scope: selectionScope, keys: [...new Set([...base, ...picked])], mode: false };
     });
+    return true;
   };
   const boxPointerMove = (locationId: number): boolean => {
     if (selectionBox?.locationId !== locationId) return false;
@@ -3409,7 +3486,13 @@ export default function GraphicalFields({
     setSelectionBox(null);
     setBoxToolLocation(null);
     if (box.target === 'select') {
-      finishSelectBox(boxRect(box), box.additive);
+      // Like a click on empty space, an empty plain box clears the selection.
+      if (!finishSelectBox(boxRect(box), box.additive) && !box.additive) {
+        clearPlantSelection();
+        clearAreaSelection();
+        if (layoutMoveSelection && !movePending.current) selectionModel.clear();
+        objects.close();
+      }
       return true;
     }
     const visible = new Set(stageRefs.current[box.locationId]?.find('.graphical-editable')
@@ -3425,7 +3508,15 @@ export default function GraphicalFields({
     const picked = pickBoxedAreas(boxRect(box), areas);
     if (!picked) {
       if (editGraphicStems && (!box.additive || !physicalSelection) && selectBoxedPlants(boxRect(box), box.additive)) return true;
-      if (!box.additive && !moveSelection.moved) moveSelection.clear();
+      if (!box.additive && !moveSelection.moved) {
+        moveSelection.clear();
+        clearPlantSelection();
+        objects.close();
+        if (leaveDimensions()) {
+          setDimensionEdit(null);
+          setGraphicEditPlant(null);
+        }
+      }
       return true;
     }
     if ('mixedParents' in picked) {
@@ -3752,7 +3843,8 @@ export default function GraphicalFields({
   const cameraGestureActive = useEventCallback(() => Boolean(activeLocationId !== null
     && (moveDrag.current || moveKeys.current || movePending.current || layoutMoveGesture.current
       || stemMoveKeys.current || layoutMoveKeys.current.size || draggedStem || selectionBox || drawPress.current
-      || resizeStart.current || activePinches.current.has(activeLocationId) || panSessionRef.current[activeLocationId])));
+      || resizeStart.current || activePinches.current.has(activeLocationId) || panSessionRef.current[activeLocationId]
+      || explicitPan.isPanning())));
   const objectOwnsArrows = Boolean((compatibleStemGroup[0] && canMoveGraphicStem(compatibleStemGroup[0])) || layoutMoveSelection || cropLayout.edit || (activeDraft && individualPlants.editor.selectedKey)
     || editingAreas && (physicalSelection || (dimensionEdit && dimensionEdit.kind !== 'location')));
   const zoomSelectionKey = (() => {
@@ -4537,10 +4629,10 @@ export default function GraphicalFields({
                     onRotate={direction => handleRotate(locationId, direction)}
                     warnings={<GraphicalGeometryWarnings t={t} parcels={parcels} analysis={geometry}
                       outsideParcels={fieldsOutsideBoundary} focusArea={focusArea} />}
-                    selectionBox={{
+                    selectionBox={touchInput ? {
                       active: boxToolLocation === locationId, toggle: () => toggleSelectionBoxTool(locationId),
                       disabled: !areaInteractionEnabled || Boolean(cropLayout.edit || planCreateTarget),
-                    }}
+                    } : undefined}
                     individualPlants={individualSeason && individualPlants.canEdit && !individualPlantsInWorkspaceToolbar
                       && !locationIsEditable && fullscreenLocationId !== locationId ? {
                       active: Boolean(showIndividualPanel),

@@ -112,8 +112,10 @@ In the Growing Areas Graphic, focused workspace keys use the registered camera
 commands. `0` fits all, `1` zooms to a single selected parcel or bed, `R` turns
 the view right, `Shift+R` turns it left, and `F` toggles fullscreen. The action
 search and shortcut help show the same commands. Arrows pan the camera unless
-an eligible object selection owns them. Input and menu focus keeps its own
-keys, and Calendar retains its separate bindings.
+an eligible object selection owns them. Holding Space under the same focus
+guard turns a primary mouse drag into a pan (#2115); controls that use Space
+themselves keep it. Input and menu focus keeps its own keys, and Calendar
+retains its separate bindings.
 
 In **Edit areas**, clicking or tapping a location, parcel or bed gives Graphic
 focus. `Delete` starts the same checked removal as the area menu or selection
