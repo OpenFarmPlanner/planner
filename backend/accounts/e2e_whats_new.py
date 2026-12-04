@@ -26,7 +26,6 @@ from .release_note_activation import DeploymentIdentity, RunningRelease, activat
 from .release_note_manifest import (
     CATEGORIES,
     LANGUAGES,
-    VERSION_PATTERN,
     content_digest,
     is_entry_id,
     parse_manifest,
@@ -34,6 +33,12 @@ from .release_note_manifest import (
 
 JOINED_DAYS_AGO = 30
 COOLDOWN_SHIFT = timedelta(days=8)
+
+
+def _is_release_version(value: str) -> bool:
+    """``X.Y.Z`` with ASCII digits, checked without a regex on request input."""
+    parts = value.split('.')
+    return len(parts) == 3 and all(part.isascii() and part.isdigit() for part in parts)
 
 
 def _prefix(scenario: str) -> str:
@@ -80,7 +85,7 @@ def publish(
     at that deployment (default: the real one); the manifest and the running
     release carry the same value, so the activation checks stay unchanged.
     """
-    if version and not VERSION_PATTERN.fullmatch(version):
+    if version and not _is_release_version(version):
         raise ValidationError({'version': 'Use X.Y.Z.'})
     app_version = version or get_version()
     _backdate_users(emails)
