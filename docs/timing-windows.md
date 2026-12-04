@@ -162,12 +162,19 @@ country, so months copied from someone else's farm would mislead. See
   ([crop-detail.md](crop-detail.md)).
 - The detail view lists the effective windows per kind and draws a year bar
   (January to December) with one labelled lane per kind; week windows are
-  drawn in the current year. Colours come from the theme palette
-  (`timingWindowStyles.ts`). Entered and calculated lane labels wrap rather than truncating the longer window names. The phone
+  drawn in the current year. Each kind has its own activity colour from the
+  theme's `cropActivity` tokens (`timingWindowStyles.ts`), never a generic
+  primary/success/warning/info state colour: Anzucht blue, Direktsaat violet,
+  Pflanzung orange, Ernte green. Every window and both pieces of a window
+  across the year end keep the colour of their kind. The lanes are labelled,
+  so there is no separate legend and the colour is never the only cue (see
+  [design-system.md](design-system.md#crop-activity-colours) for contrast and
+  colour-vision checks). Entered and calculated lane labels wrap rather than truncating the longer window names. The phone
   label column is intentionally widened from 96px to 128px so German
   compound words fit; the desktop column and proportional tracks are unchanged.
-- A saved **"Erntefenster"** is the crop's harvest reference lane. The hatched
-  **"Ernte (berechnet)"** lane is the fallback
+- A saved **"Erntefenster"** is the crop's harvest reference lane, drawn solid.
+  The **"Ernte (berechnet)"** lane, hatched with a dashed border in the same
+  harvest green and labelled in italics, is the fallback
   (`computedHarvestYearSegments` in `timingWindows.ts`),
   from the effective windows and durations (Sorte before Kultur): per
   Direktsaat or Pflanzung window, start + growth duration to end + growth

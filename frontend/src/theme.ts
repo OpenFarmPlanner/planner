@@ -87,6 +87,18 @@ declare module '@mui/material/styles' {
     underline: string;
   }
 
+  /**
+   * The four seasonal crop activities (Anzucht, Direktsaat, Pflanzung,
+   * Ernte), apart from the generic primary/success/warning/info state
+   * colours. Each holds ≥ 3:1 against `surface.surfaceSubtleBackground`.
+   */
+  interface CropActivityPalette {
+    propagation: string;
+    directSowing: string;
+    transplanting: string;
+    harvest: string;
+  }
+
   interface Palette {
     /**
      * "Kept locally" in the crop-library sync: a value pinned against the
@@ -97,6 +109,7 @@ declare module '@mui/material/styles' {
     surface: SurfacePalette;
     chart: ChartPalette;
     searchHighlight: SearchHighlightPalette;
+    cropActivity: CropActivityPalette;
     brandDark: BrandDarkPalette;
     navigation: {
       inactiveText: string;
@@ -122,6 +135,7 @@ declare module '@mui/material/styles' {
     surface?: SurfacePalette;
     chart?: ChartPalette;
     searchHighlight?: SearchHighlightPalette;
+    cropActivity?: CropActivityPalette;
     brandDark?: BrandDarkPalette;
     navigation?: {
       inactiveText: string;
@@ -219,6 +233,14 @@ const theme = createTheme({
     searchHighlight: {
       background: '#fff176',
       underline: '#c49000',
+    },
+    cropActivity: {
+      propagation: '#0288d1',
+      directSowing: '#8e44ad',
+      // The agreed #ed6c02 reaches only 2.96:1 on the timeline track; this is
+      // the smallest darker step of the same hue that holds 3:1.
+      transplanting: '#eb6b02',
+      harvest: '#2e7d32',
     },
     navigation: {
       inactiveText: '#000000',

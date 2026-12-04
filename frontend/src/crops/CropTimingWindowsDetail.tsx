@@ -71,7 +71,7 @@ function TimingWindowYearBar({ kinds, harvest, year }: { kinds: KindWindows[]; h
           </Typography>
           <Box sx={timingWindowTrackSx}>
             {timingWindowYearSegments(windows, year).map((segment, index) => (
-              <Box key={index} sx={{ ...segmentPosition(segment), bgcolor: TIMING_WINDOW_LANE_COLORS[kind] }} />
+              <Box key={index} data-testid="timing-window-segment" sx={{ ...segmentPosition(segment), bgcolor: TIMING_WINDOW_LANE_COLORS[kind] }} />
             ))}
           </Box>
         </Box>
@@ -87,7 +87,7 @@ function TimingWindowYearBar({ kinds, harvest, year }: { kinds: KindWindows[]; h
           </Typography>
           <Box sx={timingWindowTrackSx}>
             {harvest.map((segment, index) => (
-              <Box key={index} sx={{ ...segmentPosition(segment), ...computedHarvestSegmentSx }} />
+              <Box key={index} data-testid="timing-window-segment" sx={{ ...segmentPosition(segment), ...computedHarvestSegmentSx }} />
             ))}
           </Box>
         </Box>

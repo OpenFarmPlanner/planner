@@ -1,0 +1,25 @@
+id = "2132-timing-window-activity-colors"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "In den Zeiträumen einer Kultur haben Anzucht, Direktsaat, Pflanzung und Ernte jetzt je eine eigene Farbe; Direktsaat und Ernte sind nicht mehr beide grün."
+
+[text.en]
+summary = "In a crop's time windows, propagation, direct sowing, transplanting and harvest each have their own color; direct sowing and harvest are no longer both green."
+
+[text.fr]
+summary = "Dans les périodes d'une culture, pépinière, semis direct, plantation et récolte ont chacun leur couleur ; semis direct et récolte ne sont plus tous deux verts."
+
+[text.es]
+summary = "En los periodos de un cultivo, semillero, siembra directa, trasplante y cosecha tienen cada uno su color; siembra directa y cosecha ya no son ambas verdes."
+
+[text.it]
+summary = "Nei periodi di una coltura, vivaio, semina diretta, trapianto e raccolta hanno ciascuno un colore; semina diretta e raccolta non sono più entrambe verdi."
+
+[text.pt]
+summary = "Nos períodos de uma cultura, viveiro, sementeira direta, transplantação e colheita têm cada um a sua cor; sementeira direta e colheita já não são ambas verdes."
+
+[text.nl]
+summary = "In de periodes van een gewas hebben opkweek, directe zaai, uitplanten en oogst nu elk een eigen kleur; directe zaai en oogst zijn niet langer allebei groen."

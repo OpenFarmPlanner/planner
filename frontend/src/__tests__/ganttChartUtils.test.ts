@@ -16,6 +16,8 @@ import {
   getSeedlingCalendarRange,
   getHarvestCutShort,
 } from '../pages/ganttChartUtils';
+import theme from '../theme';
+import { getGanttPhaseColors } from '../utils/colorContrast';
 import { parseIsoDate } from '../utils/isoDate';
 
 const locations = [{ id: 1, name: 'Hof' }];
@@ -1156,6 +1158,27 @@ describe('buildFieldOccupancyHierarchy', () => {
     expect(growthTask.color).not.toBe(baseColor);
     expect(growthTask.color).not.toBe(harvestTask.color);
     expect(harvestTask.color).toMatch(/^#[0-9a-f]{6}$/i);
+  });
+
+  it('keeps crop-identity colours for growth, harvest and propagation bars, not the timing-window activity colours', () => {
+    const baseColor = '#93c5fd';
+    const crops = [{ id: 42, name: 'Kohlrabi', display_color: baseColor, propagation_duration_days: 21 }];
+    const plan = {
+      id: 30, crop: 42, crop_name: 'Kohlrabi', bed: 100, cultivation_type: 'pre_cultivation',
+      planting_date: '2026-03-01', harvest_date: '2026-04-15', harvest_end_date: '2026-04-30',
+    };
+    const [growthTask, harvestTask] = buildFieldOccupancyTaskGroups({
+      labels, locations, fields, beds, crops, plantingPlans: [plan],
+    })[0].tasks;
+    const [seedlingTask] = buildSeedlingTaskGroups({
+      labels, locations, fields, beds, crops, plantingPlans: [plan],
+    })[0].tasks;
+
+    expect({ growth: growthTask.color, harvest: harvestTask.color }).toEqual(getGanttPhaseColors(baseColor));
+    expect(seedlingTask.color).toBe(baseColor);
+    const activityColors = Object.values(theme.palette.cropActivity);
+    expect(activityColors).not.toContain(harvestTask.color);
+    expect(activityColors).not.toContain(seedlingTask.color);
   });
 });
 
