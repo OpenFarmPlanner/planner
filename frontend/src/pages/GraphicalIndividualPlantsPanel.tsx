@@ -426,7 +426,8 @@ export function GraphicalIndividualPlantsPanel({
               </ToggleButtonGroup>
               {(placing === 'row' || placing === 'area') && <>
                 <Typography variant="body2" color="text.secondary">{tr(placing === 'row' ? 'tools.rowHint' : 'tools.areaHint')}</Typography>
-                <Stack direction="row" spacing={1}>
+                {/* Side by side where both labels fit; stacked in the narrow sidebar so they are not clipped. */}
+                <Stack direction="row" useFlexGap sx={{ flexWrap: 'wrap', gap: 1, '& > *': { flex: '1 1 14rem' } }}>
                   <LocalizedDecimalField size="small" fullWidth required label={tr('generation.plantSpacing')}
                     value={tools.plantSpacing} error={!tools.plantSpacing} disabled={saving} formatOptions={CENTIMETRE_PRECISION}
                     onValueChange={plantSpacing => setToolSetting({ plantSpacing })}
