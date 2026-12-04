@@ -62,6 +62,7 @@ from farm.services.demo_project import find_demo_crop_species, is_demo_project_d
 from farm.services.germination_check import check_germination
 from farm.services.growing_area_geometry import (
     AvailabilityIndex,
+    RemovedAreaIndex,
     attribution_geometry,
     geometry_view_date,
 )
@@ -251,6 +252,12 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
     actual_harvest = serializers.SerializerMethodField()
     crop_loss_count = serializers.SerializerMethodField()
     bed_name = serializers.SerializerMethodField(read_only=True)
+    historical_area = serializers.SerializerMethodField(
+        help_text=(
+            'Whether the plan keeps its bed, parcel or site as recorded history while that '
+            "area is removed from planning at the selected season's view date."
+        ),
+    )
     parcel = IndividualPlantParentField(
         queryset=Field.objects.all(), required=False, allow_null=True,
         help_text='Direct parcel assignment for individual plants.',
@@ -391,6 +398,20 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
 
     def get_bed_name(self, obj: PlantingPlan) -> str | None:
         return obj.bed.name if obj.bed else None
+
+    def get_historical_area(self, obj: PlantingPlan) -> bool:
+        area = next((
+            (kind, area_id) for kind, area_id in (
+                ('bed', obj.bed_id), ('field', obj.parcel_id), ('location', obj.site_id),
+            ) if area_id is not None
+        ), None)
+        if area is None:
+            return False
+        indexes = self.context.setdefault('_removed_area_index_by_project', {})
+        if obj.project_id not in indexes:
+            indexes[obj.project_id] = RemovedAreaIndex(obj.project_id)
+        view_day = geometry_view_date(self.context.get('harvest_season') or obj.season)
+        return indexes[obj.project_id].removed(*area, view_day)
 
     def get_parcel_location_id(self, obj: PlantingPlan) -> int | None:
         location = obj.growing_area_location if obj.is_individual else None
@@ -1315,7 +1336,6 @@ class PlantingPlanDetailSerializer(PlantingPlanSerializer):
     location_name = serializers.SerializerMethodField()
     crop_available = serializers.SerializerMethodField()
     bed_area_sqm = serializers.SerializerMethodField()
-    historical_area = serializers.SerializerMethodField()
     bed_dimensions = serializers.SerializerMethodField(
         help_text='Recorded bed sides in metres at the plan date or season view date.',
     )

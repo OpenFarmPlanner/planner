@@ -205,6 +205,10 @@ harmless and is reset on the next move.
   The existing batch capacity check supplies the free area and disables beds
   with insufficient room. Selecting a bed saves a view-mode row immediately.
   For a new row it fills the draft with the bed and the free area if known.
+  A plan that keeps a removed bed, parcel or site as recorded history sees it
+  once, marked as its current value and not selectable, above the active results;
+  the picker then opens with no result highlighted, so Enter assigns nothing
+  ([availability of removed areas](./growing-area-geometry-history.md#implementation-status)).
 - **Planting-plan dialog** (`MobilePlanFormDialog`, the mobile create/edit
   form): the same `RotationCheckPanel` below the date fields;
   `useRotationAcceptanceDraft` mirrors the backend reset rule in the form.

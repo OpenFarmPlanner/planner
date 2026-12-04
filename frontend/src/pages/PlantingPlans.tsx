@@ -116,7 +116,12 @@ import {
   getTranslatedProjectSetupActions,
 } from "./requirementFlow";
 import { PlantingPlanBedCell } from "../components/planting-plans/PlantingPlanBedCell";
-import { BED_PATH_SEPARATOR, buildBedPickerResults } from "../components/planting-plans/bedPickerOptions";
+import {
+  BED_PATH_SEPARATOR,
+  buildBedPickerResults,
+  buildHistoricalAreaOption,
+  type HistoricalAreaKind,
+} from "../components/planting-plans/bedPickerOptions";
 import EmptyStateCard from "../components/project/EmptyStateCard";
 import { formatCropDisplayName, getCropDisplayName } from "../crops/cropDisplay";
 import { usePlantingPlanSearch, type PlantingPlanSearchSnapshot } from "./usePlantingPlanSearch";
@@ -563,25 +568,39 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     closeAreaValidationDialog,
   } = useAreaValidationDialog();
 
-  const getBedLabelForRow = useCallback(
-    (row: PlantingPlanRow | null | undefined): string => {
-      if (!row) {
-        return "—";
-      }
+  // The server marks a kept assignment to an area removed in the selected
+  // season; a draft that has since picked an offered bed is no longer
+  // historical (#2130).
+  const getHistoricalAreaKind = useCallback((row: PlantingPlanRow): HistoricalAreaKind | null => {
+    if (!row.historical_area) return null;
+    const bedId = resolveBedCellValue(row.bed, row);
+    if (bedId) return bedPickerOptionsById.has(bedId) ? null : "bed";
+    return row.parcel ? "field" : row.site ? "location" : null;
+  }, [bedPickerOptionsById]);
 
+  const markHistoricalArea = useCallback((label: string, row: PlantingPlanRow): string => {
+    const kind = getHistoricalAreaKind(row);
+    return kind && label !== "—" ? `${label} ${t(`plantingPlans:historicalAreaSuffix.${kind}`)}` : label;
+  }, [getHistoricalAreaKind, t]);
+
+  // The area's label without the removal suffix; getBedLabelForRow adds it.
+  const getBedAreaLabel = useCallback(
+    (row: PlantingPlanRow): string => {
       const bedId = resolveBedCellValue(row.bed, row);
       const linkedBed = bedById.get(bedId);
       const linkedField = linkedBed ? fieldById.get(linkedBed.field) : undefined;
       const locationName = linkedField
         ? locationById.get(linkedField.location)?.name
         : toOptionalString(row.location_name);
+      // A removed area offers no capacity in this season, so its size is left out.
+      const historical = getHistoricalAreaKind(row) !== null;
 
       if (linkedBed) {
         return buildBedDisplayLabel(
           locationName,
           linkedBed.field_name ?? linkedField?.name ?? toOptionalString(row.field_name),
           linkedBed.name,
-          toNumericValue(linkedBed.area_sqm),
+          historical ? null : toNumericValue(linkedBed.area_sqm),
           hasMultipleLocationsWithBeds,
           numberLocale,
         );
@@ -599,19 +618,28 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     [
       bedById,
       fieldById,
+      getHistoricalAreaKind,
       hasMultipleLocationsWithBeds,
       locationById,
       numberLocale,
     ],
   );
 
-  const getBedPath = useCallback((row: PlantingPlanRow) => (
-    bedPickerOptionsById.get(resolveBedCellValue(row.bed, row)) ?? {
+  const getBedLabelForRow = useCallback(
+    (row: PlantingPlanRow | null | undefined): string => (
+      row ? markHistoricalArea(getBedAreaLabel(row), row) : "—"
+    ),
+    [getBedAreaLabel, markHistoricalArea],
+  );
+
+  const getBedPath = useCallback((row: PlantingPlanRow) => ({
+    ...(bedPickerOptionsById.get(resolveBedCellValue(row.bed, row)) ?? {
       locationName: toOptionalString(row.location_name) ?? toOptionalString(row.site_name) ?? "",
       fieldName: toOptionalString(row.field_name) ?? "",
       name: toOptionalString(row.bed_name) ?? "",
-    }
-  ), [bedPickerOptionsById]);
+    }),
+    historical: getHistoricalAreaKind(row),
+  }), [bedPickerOptionsById, getHistoricalAreaKind]);
 
   const getGridBedLabel = useCallback((row: PlantingPlanRow | null | undefined): string => {
     if (!row) return "—";
@@ -619,6 +647,15 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     const { locationName, fieldName, name } = getBedPath(row);
     return [locationName, fieldName, name].filter(Boolean).join(BED_PATH_SEPARATOR) || "—";
   }, [getBedPath, locationById]);
+
+  // A copy is a new plan, so it starts unassigned instead of reusing a removed bed.
+  const duplicateWithoutRemovedArea = useCallback((row: PlantingPlanRow): PlantingPlanRow => {
+    const copy = { ...duplicatePlanRow(row), historical_area: false };
+    return getHistoricalAreaKind(row) ? {
+      ...copy, bed: 0, bed_name: "", field_id: undefined, field_name: undefined,
+      location_id: undefined, location_name: undefined,
+    } : copy;
+  }, [getHistoricalAreaKind]);
 
   const applyBedSelection = useCallback(
     async (
@@ -1148,11 +1185,16 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
             ? params.api.getRowWithUpdatedValues(params.id, params.field) as PlantingPlanRow
             : row;
           const placement = planPlacementParent(row);
+          const path = getBedPath(row);
           return (
             <PlantingPlanBedCell
-              path={getBedPath(row)}
+              path={path}
               options={bedPickerOptions}
               selected={placement ? undefined : bedPickerOptionsById.get(bedId)}
+              historical={path.historical && !row.isNew ? buildHistoricalAreaOption(
+                { kind: path.historical, id: { bed: bedId, field: row.parcel, location: row.site }[path.historical] ?? 0 },
+                bedById, fieldById, locationById,
+              ) : undefined}
               placement={placement}
               individualChoices={row.isNew && draft.crop ? {
                 selected: placement,
@@ -1480,6 +1522,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       applyIndividualSelection,
       bedById,
       fieldById,
+      locationById,
       bedColumnLabel,
       bedLabelById,
       bedOptions,
@@ -2232,6 +2275,15 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     setAreaValidationDialog(null);
   };
 
+  // The edited plan's own removed bed stays its current value, shown but not selectable.
+  const mobileEditRow = mobileEditId === null ? undefined : mobileRows.find((row) => row.id === mobileEditId);
+  const mobileEditBedOptions = mobileEditRow && getHistoricalAreaKind(mobileEditRow) === "bed"
+    ? [{
+      value: Number(mobileEditRow.bed), label: getBedAreaLabel(mobileEditRow),
+      historicalSuffix: t("plantingPlans:historicalAreaSuffix.bed"),
+    }, ...bedOptions]
+    : bedOptions;
+
   const mobileRotationKey = buildRotationKey(
     mobileCreateForm.crop,
     mobileCreateForm.bed,
@@ -2448,7 +2500,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     resetRotationAcceptance(null, "");
     setMobileCreateForm({
       crop: String(row.crop ?? ""),
-      bed: String(row.bed ?? ""),
+      bed: getHistoricalAreaKind(row) ? "" : String(row.bed ?? ""),
       cultivation_type: (row.cultivation_type as PlanCultivationType) || "",
       sowing_date: formatDateAsGerman(getRowSowingSchedule(row)?.sowingDate ?? null),
       ...getSupplementalPlannedDates(row),
@@ -2737,7 +2789,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
                   <Typography variant="body2"><strong>{t("plantingPlans:columns.cultivationType")}:</strong> <SearchHighlightedText text={getCultivationTypeLabel(item) || "—"} /></Typography>
                   <Typography variant="body2"><strong>{t(item.parcel ? 'fields:individualPlants.onParcel'
                     : isIndividualPlacement(item) ? 'fields:individualPlants.inBed' : 'plantingPlans:columns.bed')}:</strong>{' '}
-                    <SearchHighlightedText text={isIndividualPlacement(item) ? getGridBedLabel(item) : getBedLabelForRow(item)} />
+                    <SearchHighlightedText text={isIndividualPlacement(item) ? markHistoricalArea(getGridBedLabel(item), item) : getBedLabelForRow(item)} />
                   </Typography>
                   {PLANTING_PLAN_DATE_COLUMNS.map(field => {
                     const dates = getColumnDates(item, field);
@@ -3199,7 +3251,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
             }] : []),
           ]}
           getInlineRowActions={getInlinePlanActions}
-          duplicateRow={duplicatePlanRow}
+          duplicateRow={duplicateWithoutRemovedArea}
           tableKey="plantingPlans"
           defaultSortModel={DEFAULT_PLAN_SORT}
           sortProjection={dateSortProjection}
@@ -3228,7 +3280,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
           mobileCreateErrorAction?.message === mobileCreateError ? mobileCreateErrorAction.action : undefined
         }
         cropOptions={cropOptions}
-        bedOptions={!mobileEditId && mobileCreateForm.crop ? mobilePlacementOptions : bedOptions}
+        bedOptions={mobileEditId ? mobileEditBedOptions : mobileCreateForm.crop ? mobilePlacementOptions : bedOptions}
         submitting={savingMobileIndividual}
         cultivationTypeOptions={cultivationTypeOptions}
         numberLocale={numberLocale}

@@ -387,3 +387,283 @@ test('preserves the mobile bed assignment when creating a plan', async ({ page, 
   expect(await apiRequest(page, 'GET', `/planting-plans/${saved.id}/`)).toMatchObject({ bed: alternative });
   await expect(form).toBeHidden();
 });
+
+// #2130: a plan keeps its removed bed as recorded history (#1976); the picker
+// shows it as the plan's current value only, never as a destination.
+const HARVESTED = 'Beet mit Frühlingsernte';
+const historicalEntry = (page: Page) => beds(page).locator('[data-historical-area]');
+const planRow = (page: Page, id: number) => page.locator(`[role="row"][data-id="${id}"]`);
+const planBedCell = (page: Page, id: number) => planRow(page, id).locator('[role="gridcell"][data-field="bed"]');
+
+async function selectPlanSeason(page: Page, seasonId: number): Promise<void> {
+  await page.evaluate((id) => {
+    localStorage.setItem(`activeSeasonId:${localStorage.getItem('activeProjectId')}`, String(id));
+  }, seasonId);
+  await page.goto('/app/planting-plans');
+  await expect(page.getByRole('heading', { name: 'Anbaupläne' })).toBeVisible();
+}
+
+async function removeBed(page: Page, bed: number, season: number): Promise<void> {
+  const preview = await apiRequest<{ token: string }>(page, 'POST', '/growing-area-removal/preview/', {
+    kind: 'bed', ids: [bed], season, resolution: 'keep',
+  });
+  await apiRequest(page, 'POST', '/growing-area-removal/confirm/', {
+    token: preview.token, request_id: crypto.randomUUID(),
+  });
+}
+
+async function seedRemovedBed(page: Page, request: APIRequestContext, scenario: string, harvestedName = HARVESTED) {
+  await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true });
+  const year = new Date().getFullYear();
+  const post = (path: string, data: Record<string, unknown>) => apiRequest<{ id: number }>(page, 'POST', path, data);
+  const season = (value: number) => post('/seasons/', { start_date: `${value}-01-01`, end_date: `${value}-12-31` });
+  const previous = await season(year - 1);
+  const current = await season(year);
+  const later = await season(year + 1);
+  const site = await post('/locations/', { name: 'Saisongarten' });
+  const parcel = await post('/fields/', { name: 'Nord', location: site.id });
+  const bed = (name: string) => post('/beds/', { name, field: parcel.id, length_m: 10, width_m: 1 });
+  const harvested = await bed(harvestedName);
+  const herbs = await bed('Kräuterbeet');
+  const south = await bed('Südbeet');
+  const crop = await post('/crops/', {
+    name: 'Salat', growth_duration_days: 45, harvest_duration_days: 14, cultivation_types: ['direct_sowing'],
+  });
+  const plan = (data: Record<string, unknown>) => post('/planting-plans/', {
+    crop: crop.id, cultivation_type: 'direct_sowing', area_usage_sqm: '4', ...data,
+  });
+  const earlier = await plan({ bed: harvested.id, season: previous.id, planting_date: `${year - 1}-04-01` });
+  await plan({ bed: herbs.id, season: previous.id, planting_date: `${year - 1}-05-01` });
+  const spring = await plan({
+    bed: harvested.id, season: current.id, planting_date: `${year}-04-01`,
+    actual_sowing_date: `${year}-04-01`, area_usage_sqm: '8',
+  });
+  const neighbour = await plan({ bed: south.id, season: current.id, planting_date: `${year}-09-01` });
+  const autumn = await plan({ bed: harvested.id, season: later.id, planting_date: `${year + 1}-09-01` });
+  const harvest = await post('/harvests/', {
+    date: `${year}-06-10`, crop: crop.id, quantity: '2', unit: 'kg',
+    allocations: [{ planting_plan: spring.id, quantity: '2' }],
+  });
+  await removeBed(page, harvested.id, current.id);
+  expect(await apiRequest(page, 'GET', `/planting-plans/${autumn.id}/`)).toMatchObject({ bed: null });
+  return {
+    seasons: { previous: previous.id, current: current.id, later: later.id },
+    beds: { harvested: harvested.id, herbs: herbs.id, south: south.id },
+    plans: { earlier: earlier.id, spring: spring.id, neighbour: neighbour.id, autumn: autumn.id },
+    harvest: harvest.id,
+  };
+}
+
+function recordPlanWrites(page: Page, plan: number): Array<Record<string, unknown>> {
+  const writes: Array<Record<string, unknown>> = [];
+  page.on('request', (sent) => {
+    if (new URL(sent.url()).pathname === `/api/planting-plans/${plan}/` && sent.method() !== 'GET') {
+      writes.push(sent.postDataJSON() as Record<string, unknown>);
+    }
+  });
+  return writes;
+}
+
+const planSaved = (page: Page, plan: number) => page.waitForResponse((response) => (
+  new URL(response.url()).pathname === `/api/planting-plans/${plan}/` && response.request().method() === 'PUT'
+));
+
+async function expectOnlyActiveBeds(page: Page, removed = /Frühlingsernte/): Promise<void> {
+  await expect(beds(page)).toHaveAttribute('aria-busy', 'false');
+  await expect(beds(page).getByRole('option', { name: /Südbeet/ })).toBeVisible();
+  await expect(beds(page).locator('[role="option"]:not([data-historical-area])').filter({ hasText: removed })).toHaveCount(0);
+}
+
+test.describe('removed bed of a plan (#2130)', () => {
+  test('marks the retained bed and keeps it through search, cancel, edits and reload until reassigned', async ({
+    page, request,
+  }, testInfo) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const { seasons, beds: area, plans, harvest } = await seedRemovedBed(page, request, 'bed-picker-removed-bed');
+    const writes = recordPlanWrites(page, plans.spring);
+    await selectPlanSeason(page, seasons.current);
+    const bedCell = planBedCell(page, plans.spring);
+    await expect(bedCell).toContainText(`${HARVESTED} (entfernt)`);
+    await bedCell.getByText(HARVESTED, { exact: true }).hover();
+    await expect(page.getByRole('tooltip')).toHaveText(`Saisongarten › Nord › ${HARVESTED} (entfernt)`);
+    await page.mouse.move(2, 2);
+    await page.screenshot({ path: testInfo.outputPath('removed-bed-grid-1440.png'), animations: 'disabled' });
+
+    await bedCell.dblclick();
+    const search = picker(page);
+    await expect(search).toBeFocused();
+    await expect(removeScope(page, 'Nord')).toBeVisible();
+    await expect(historicalEntry(page)).toHaveCount(1);
+    await expect(historicalEntry(page)).toHaveAccessibleName(`${HARVESTED} (entfernt)`);
+    await expect(historicalEntry(page)).toHaveAttribute('aria-disabled', 'true');
+    await expect(historicalEntry(page)).toHaveAttribute('aria-selected', 'true');
+    await expectOnlyActiveBeds(page);
+    await expect(activeResult(page)).toHaveCount(0);
+    await page.screenshot({ path: testInfo.outputPath('removed-bed-picker-1440.png'), animations: 'disabled' });
+    await search.press('Enter');
+    await historicalEntry(page).click({ force: true });
+    await expect(search).toBeVisible();
+    await search.fill('frühling');
+    await expect(historicalEntry(page)).toHaveCount(1);
+    await expect(beds(page).getByRole('option')).toHaveCount(1);
+    await search.fill('');
+    await search.press('ArrowDown');
+    await expect(activeResult(page)).toContainText('Südbeet');
+    await search.press('Escape');
+    await expect(search).toHaveCount(0);
+
+    // Another removed bed is offered neither to this plan, nor to a neighbour or a new plan.
+    await removeBed(page, area.herbs, seasons.current);
+    await page.reload();
+    const bothRemoved = /Frühlingsernte|Kräuterbeet/;
+    await bedCell.dblclick();
+    await expect(historicalEntry(page)).toHaveCount(1);
+    await expectOnlyActiveBeds(page, bothRemoved);
+    await picker(page).fill('kräuter');
+    await expect(beds(page).getByRole('option')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Treffer außerhalb anzeigen/ })).toHaveCount(0);
+    await picker(page).press('Escape');
+    await planBedCell(page, plans.neighbour).dblclick();
+    await expect(historicalEntry(page)).toHaveCount(0);
+    await expectOnlyActiveBeds(page, bothRemoved);
+    await picker(page).press('Escape');
+    await page.getByRole('button', { name: 'Anbauplan hinzufügen', exact: true }).click();
+    await page.locator('.MuiDataGrid-row--editing [role="gridcell"][data-field="bed"]').dblclick();
+    await expect(historicalEntry(page)).toHaveCount(0);
+    await expectOnlyActiveBeds(page, bothRemoved);
+    await picker(page).press('Escape');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.MuiDataGrid-row--editing')).toHaveCount(0);
+    expect(writes).toEqual([]);
+
+    // An unrelated edit saves the same bed, never null, and the mark survives a reload.
+    const edited = planSaved(page, plans.spring);
+    await planRow(page, plans.spring).locator('[data-field="area_m2"]').dblclick();
+    const areaInput = page.locator('.MuiDataGrid-row--editing [data-field="area_m2"] input');
+    await areaInput.fill('7');
+    await areaInput.press('Enter');
+    expect((await edited).status()).toBe(200);
+    expect(writes).toEqual([expect.objectContaining({ bed: area.harvested })]);
+    await page.reload();
+    await expect(bedCell).toContainText(`${HARVESTED} (entfernt)`);
+    expect(await apiRequest(page, 'GET', `/planting-plans/${plans.spring}/`)).toMatchObject({
+      bed: area.harvested, historical_area: true,
+    });
+    expect(await apiRequest(page, 'GET', `/harvests/${harvest}/`)).toMatchObject({
+      allocations: [expect.objectContaining({ planting_plan: plans.spring })],
+    });
+    await page.goto(`/app/planting-plans/${plans.spring}`);
+    await expect(page.getByText(`${HARVESTED} (entfernt)`, { exact: true })).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('removed-bed-detail-1440.png'), animations: 'disabled' });
+
+    // An earlier season shows the bed normally; the cleared future plan stays unassigned.
+    await selectPlanSeason(page, seasons.previous);
+    await expect(planBedCell(page, plans.earlier)).toContainText(HARVESTED);
+    await expect(planBedCell(page, plans.earlier)).not.toContainText('(entfernt)');
+    await selectPlanSeason(page, seasons.later);
+    await expect(planBedCell(page, plans.autumn)).toContainText('Anbaufläche wählen');
+    await expect(planBedCell(page, plans.autumn)).not.toContainText(/Frühlingsernte|entfernt/);
+    expect(await apiRequest(page, 'GET', `/planting-plans/${plans.autumn}/`)).toMatchObject({
+      bed: null, historical_area: false,
+    });
+
+    // A permitted reassignment ends the historical entry.
+    await selectPlanSeason(page, seasons.current);
+    await bedCell.dblclick();
+    const moved = planSaved(page, plans.spring);
+    await beds(page).getByRole('option', { name: /Südbeet/ }).click();
+    expect((await moved).status()).toBe(200);
+    await expect(bedCell).toContainText('Südbeet');
+    await expect(bedCell).not.toContainText('(entfernt)');
+    await bedCell.dblclick();
+    await expect(historicalEntry(page)).toHaveCount(0);
+    await expect(beds(page).getByRole('option', { selected: true })).toContainText('Südbeet');
+    await expect(beds(page).getByRole('option').filter({ hasText: /Frühlingsernte|Kräuterbeet/ })).toHaveCount(0);
+    await picker(page).press('Escape');
+    expect(await apiRequest(page, 'GET', `/planting-plans/${plans.spring}/`)).toMatchObject({
+      bed: area.south, historical_area: false,
+    });
+    expect(await apiRequest(page, 'GET', `/harvests/${harvest}/`)).toMatchObject({
+      allocations: [expect.objectContaining({ planting_plan: plans.spring })],
+    });
+  });
+
+  test('keeps a long removed name and its suffix inside the cell', async ({ page, request }, testInfo) => {
+    await page.setViewportSize({ width: 1024, height: 768 });
+    const name = 'Beet mit Frühlingsernte und sehr langer Bezeichnung am Südrand des Gartens';
+    const { seasons, plans } = await seedRemovedBed(page, request, 'bed-picker-removed-long', name);
+    const writes = recordPlanWrites(page, plans.spring);
+    await selectPlanSeason(page, seasons.current);
+    const bedCell = planBedCell(page, plans.spring);
+    const suffix = bedCell.getByText('(entfernt)');
+    await expect(suffix).toBeVisible();
+    const [cellBox, suffixBox] = await Promise.all([bedCell.boundingBox(), suffix.boundingBox()]);
+    expect(suffixBox!.x + suffixBox!.width).toBeLessThanOrEqual(cellBox!.x + cellBox!.width);
+    await page.screenshot({ path: testInfo.outputPath('removed-bed-long-grid-1024.png'), animations: 'disabled' });
+    await bedCell.dblclick();
+    await expect(historicalEntry(page)).toContainText(`${name} (entfernt)`);
+    await page.screenshot({ path: testInfo.outputPath('removed-bed-long-picker-1024.png'), animations: 'disabled' });
+    await picker(page).press('Escape');
+    expect(writes).toEqual([]);
+  });
+});
+
+test.describe('touch removed bed of a plan (#2130)', () => {
+  test.use({ hasTouch: true, viewport: { width: 1024, height: 768 } });
+
+  test('a tap on the historical entry keeps the picker open and assigns nothing', async ({ page, request }) => {
+    const { seasons, plans } = await seedRemovedBed(page, request, 'bed-picker-removed-touch');
+    const writes = recordPlanWrites(page, plans.spring);
+    await selectPlanSeason(page, seasons.current);
+    await planBedCell(page, plans.spring).tap();
+    await expect(historicalEntry(page)).toBeVisible();
+    expect((await historicalEntry(page).boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    await historicalEntry(page).tap({ force: true });
+    await expect(picker(page)).toBeVisible();
+    await expectOnlyActiveBeds(page);
+    expect(writes).toEqual([]);
+  });
+});
+
+test('phone form shows the removed bed as the current, non-selectable value', async ({ page, request }, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  const { seasons, beds: area, plans } = await seedRemovedBed(page, request, 'bed-picker-removed-mobile');
+  await removeBed(page, area.herbs, seasons.current);
+  const writes = recordPlanWrites(page, plans.spring);
+  await selectPlanSeason(page, seasons.current);
+  const card = page.locator(`[data-mobile-card-id="${plans.spring}"]`);
+  await expect(card).toContainText(`${HARVESTED} (entfernt)`);
+  await page.screenshot({ path: testInfo.outputPath('removed-bed-cards-375.png'), animations: 'disabled' });
+
+  await page.goto(`/app/planting-plans?planId=${plans.spring}&edit=true`);
+  const form = page.getByRole('dialog', { name: 'Anbauplan bearbeiten' });
+  const bedSelect = form.getByRole('combobox').filter({ hasText: HARVESTED });
+  await expect(bedSelect).toContainText(`${HARVESTED} (entfernt)`);
+  await page.screenshot({ path: testInfo.outputPath('removed-bed-form-375.png'), animations: 'disabled' });
+  await bedSelect.click();
+  const current = page.getByRole('option', { name: new RegExp(`${HARVESTED} \\(entfernt\\)`) });
+  await expect(current).toHaveAttribute('aria-disabled', 'true');
+  await expect(page.getByRole('option', { name: /Südbeet/ })).toBeVisible();
+  await expect(page.getByRole('option', { name: /Kräuterbeet/ })).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath('removed-bed-form-options-375.png'), animations: 'disabled' });
+  await page.keyboard.press('Escape');
+  await form.getByRole('textbox', { name: 'Notizen' }).fill('Gewogen');
+  const saved = planSaved(page, plans.spring);
+  await form.getByRole('button', { name: 'Speichern' }).click();
+  expect((await saved).status()).toBe(200);
+  expect(writes).toEqual([expect.objectContaining({ bed: area.harvested })]);
+  await expect(form).toBeHidden();
+  await expect(card).toContainText(`${HARVESTED} (entfernt)`);
+  expect(await apiRequest(page, 'GET', `/planting-plans/${plans.spring}/`)).toMatchObject({
+    bed: area.harvested, historical_area: true,
+  });
+
+  // A copy is a new plan: it starts without the removed bed.
+  await card.getByRole('button', { name: /Aktionen für Anbauplan/ }).click();
+  await page.getByRole('menuitem', { name: 'Duplizieren' }).click();
+  const copy = page.getByRole('dialog', { name: 'Anbauplan hinzufügen' });
+  await expect(copy).toBeVisible();
+  await expect(copy.getByRole('combobox').filter({ hasText: HARVESTED })).toHaveCount(0);
+  await copy.getByRole('button', { name: 'Abbrechen' }).click();
+});

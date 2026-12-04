@@ -19,6 +19,7 @@ import { DetailSection } from '../components/layout/DetailPrimitives';
 import { detailHeaderRowSx, detailHeaderTitleColumnSx, detailHeaderTitleTextSx } from '../components/layout/detailHeaderStyles';
 import LoadRetryButton from '../components/LoadRetryButton';
 import { DELETE_UNDO_DURATION_MS } from '../components/data-grid/DeleteUndoSnackbar';
+import type { HistoricalAreaKind } from '../components/planting-plans/bedPickerOptions';
 import { SiteSuitabilityHints } from '../components/planting-plans/rotation/SiteSuitabilityHints';
 import ProjectRequiredState from '../components/project/ProjectRequiredState';
 import { formatCropDisplayName } from '../crops/cropDisplay';
@@ -229,11 +230,16 @@ export function PlantingPlanDetails({ planId, sourceSeasonId, onBack, onChanged,
     : cultivation === PURCHASED_TRANSPLANT ? t('cultivationTypesLong.purchasedTransplant')
       : cultivation === DIRECT_SOWING ? t('cultivationTypesLong.directSowing') : '';
   const area = loadedPlan?.area_usage_sqm;
+  const removedKind: HistoricalAreaKind | null = !loadedPlan?.historical_area ? null
+    : loadedPlan.bed ? 'bed' : loadedPlan.parcel ? 'field' : loadedPlan.site ? 'location' : null;
+  const areaName = (kind: HistoricalAreaKind, name: string | null | undefined): string | null | undefined => (
+    name && kind === removedKind ? `${name} ${t(`historicalAreaSuffix.${kind}`)}` : name
+  );
   const contextRows = loadedPlan ? [
     { label: t('details.season'), value: season?.label },
-    { label: t('columns.location'), value: loadedPlan.location_name },
-    { label: t('columns.field'), value: loadedPlan.field_name },
-    { label: t('columns.bed'), value: loadedPlan.bed_name },
+    { label: t('columns.location'), value: areaName('location', loadedPlan.location_name) },
+    { label: t('columns.field'), value: areaName('field', loadedPlan.field_name) },
+    { label: t('columns.bed'), value: areaName('bed', loadedPlan.bed_name) },
     { label: t('columns.areaM2'), value: area == null ? '' : formatLocalizedNumber(Number(area), locale) },
     { label: t('details.bedArea'), value: loadedPlan.bed_area_sqm == null ? '' : formatLocalizedNumber(loadedPlan.bed_area_sqm, locale) },
     { label: t('columns.cultivationType'), value: cultivationLabel },

@@ -19,7 +19,7 @@ from decimal import Decimal, InvalidOperation
 from hashlib import sha256
 from typing import Any, Literal
 
-from django.db.models import Case, F, Model, When, Window
+from django.db.models import Case, F, Model, Q, When, Window
 from django.db.models.functions import RowNumber
 
 from farm.models import (
@@ -324,11 +324,44 @@ def attribution_geometry(area: Model, day: date, view_day: date) -> tuple[bool, 
     versions = list(Version.objects.filter(
         project_id=area.project_id, **{f'{area_kind(area)}_id': area.pk},
     ).order_by('effective_from', 'pk'))
+    return _removed_from_planning(versions, view_day), _physical_at(versions, day)
+
+
+def _removed_from_planning(versions: list[Version], view_day: date) -> bool:
+    """Whether the applicable version in effect on ``view_day`` retires the area."""
     marker = next(
         (v for v in reversed(versions) if not v.superseded and v.effective_from <= view_day), None
     )
-    removed = marker is not None and marker.state == Version.STATE_RETIRED
-    return removed, _physical_at(versions, day)
+    return marker is not None and marker.state == Version.STATE_RETIRED
+
+
+class RemovedAreaIndex:
+    """Plans' assigned areas removed from planning on a view date, for a whole page.
+
+    Answers ``attribution_geometry``'s removal question for many plans in one
+    query: only the timelines of areas with a retirement are loaded, so a
+    project without removals reads nothing else (#2130).
+    """
+
+    def __init__(self, project_id: int) -> None:
+        retired = Version.objects.applicable().filter(
+            project_id=project_id, state=Version.STATE_RETIRED,
+        )
+        owners = Q()
+        for kind in AREA_KINDS:
+            owners |= Q(**{f'{kind}_id__in': retired.filter(
+                **{f'{kind}_id__isnull': False},
+            ).values(f'{kind}_id')})
+        self._timelines: dict[tuple[AreaKind, int], list[Version]] = {}
+        versions = Version.objects.applicable().filter(owners, project_id=project_id).order_by(
+            'effective_from', 'pk',
+        ).only('location_id', 'field_id', 'bed_id', 'effective_from', 'state', 'superseded')
+        for version in versions:
+            self._timelines.setdefault((version.kind, version.owner_id), []).append(version)
+
+    def removed(self, kind: AreaKind, area_id: int, view_day: date) -> bool:
+        """Whether the area is removed from planning on ``view_day``."""
+        return _removed_from_planning(self._timelines.get((kind, area_id), []), view_day)
 
 
 def _physical_at(versions: list[Version], day: date) -> Version | None:

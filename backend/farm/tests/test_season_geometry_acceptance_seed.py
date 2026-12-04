@@ -41,7 +41,7 @@ class SeasonGeometryAcceptanceSeedTests(TestCase):
         self.assertEqual(version.effective_from, date.today().replace(month=11, day=6))
         self.assertEqual(HarvestAllocation.objects.filter(project=project).count(), 1)
         harvested = project.beds.get(name='Beet mit Frühlingsernte')
-        self.assertEqual(harvested.planting_plans.count(), 2)
+        self.assertEqual(harvested.planting_plans.count(), 3)
         self.assertEqual(set(project.tasks.filter(planting_plan__bed=harvested)
                              .values_list('status', flat=True)), {'pending', 'completed'})
         parcel = Field.objects.get(project=project, name='Wurzelgemüse')

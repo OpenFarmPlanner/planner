@@ -1091,7 +1091,11 @@ The planting-plans bed column renders its value and inline autocomplete from
 A single mouse click, Tab or an arrow key focuses the cell. Double-click,
 Enter, F2 or typing opens the picker. A touch tap also opens it. When opening
 from a typed character, the grid includes that character in the initial search.
-The picker returns focus to the cell after selection or Esc.
+The picker returns focus to the cell after selection or Esc. A plan's own
+retained bed, parcel or site that was removed in the selected season is passed as
+`historical`: the picker pins it as a marked, non-selectable current value and
+opens with no result highlighted, so Enter, a click or a tap on it writes
+nothing ([#2130](./growing-area-geometry-history.md#implementation-status)).
 
 `DialogEditCellContext.tsx` carries each explicit edit request with the cell
 identity, a new token and the optional initial search. The cell consumes the

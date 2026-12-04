@@ -72,7 +72,8 @@ interface MobilePlanFormDialogProps {
   errorAction?: ReactNode;
   cropOptions: SearchableSelectOption[];
   cropHelperText?: string;
-  bedOptions: { value: string | number; label: string }[];
+  /** A suffix marks the edited plan's own removed bed: its current value, not selectable (#2130). */
+  bedOptions: { value: string | number; label: string; historicalSuffix?: string }[];
   hideBed?: boolean;
   cultivationTypeOptions: CultivationTypeSelectOption[];
   numberLocale: string;
@@ -176,6 +177,7 @@ export function MobilePlanFormDialog({
     areaSqm: placementAreaSqm ?? toAreaNumericValue(form.area_m2, numberLocale),
   };
   const individual = Boolean(readIndividualPlacementChoice(form.bed));
+  const removedBed = bedOptions.find((option) => option.historicalSuffix && String(option.value) === form.bed);
   const showSuggestions = Boolean(rotation) && !individual && isSuggestionsOpen;
   const harvestOverlapCheck = useHarvestOverlapCheck(rotationInput);
   const sowingPickerValue = toIsoDateString(parseGermanDateText(form.sowing_date)) ?? "";
@@ -290,6 +292,15 @@ export function MobilePlanFormDialog({
               MenuProps={{ container }}
               value={form.bed}
               label={t("plantingPlans:columns.bed")}
+              // A long removed name yields to its suffix, which stays visible.
+              renderValue={removedBed && (() => (
+                <Box component="span" sx={{ display: "flex", minWidth: 0 }}>
+                  <Box component="span" sx={{ overflow: "hidden", textOverflow: "ellipsis" }}>{removedBed.label}</Box>
+                  <Box component="span" sx={{ flexShrink: 0, ml: 0.5, color: "text.secondary" }}>
+                    {` ${removedBed.historicalSuffix}`}
+                  </Box>
+                </Box>
+              ))}
               onChange={(event) => {
                 const bed = String(event.target.value);
                 const nextIndividual = Boolean(readIndividualPlacementChoice(bed));
@@ -299,7 +310,10 @@ export function MobilePlanFormDialog({
               }}
             >
               {bedOptions.map((option) => (
-                <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>
+                <MenuItem key={option.value} value={option.value}
+                  disabled={Boolean(option.historicalSuffix)} divider={Boolean(option.historicalSuffix)}>
+                  {option.historicalSuffix ? `${option.label} ${option.historicalSuffix}` : option.label}
+                </MenuItem>
               ))}
             </Select>
             {rotation && !individual ? (

@@ -71,6 +71,7 @@ function renderDialog(
     plantsFromRows?: boolean;
     getPlantsPerSqm?: (cropId: string) => number | null;
     placementAreaSqm?: number | null;
+    bedOptions?: { value: string | number; label: string; historicalSuffix?: string }[];
   } = {},
 ) {
   function Wrapper() {
@@ -87,7 +88,7 @@ function renderDialog(
           { value: "2", label: "Mystery" },
           { value: "3", label: "Karotte" },
         ]}
-        bedOptions={[{ value: "101", label: "Parzelle | Beet" }]}
+        bedOptions={options.bedOptions ?? [{ value: "101", label: "Parzelle | Beet" }]}
         cultivationTypeOptions={[
           { value: "pre_cultivation", label: "Vorkultur", shortLabel: "Vorkultur" },
           { value: "direct_sowing", label: "Direktsaat", shortLabel: "Direktsaat" },
@@ -116,6 +117,24 @@ describe("MobilePlanFormDialog", () => {
 
     expect(screen.queryByRole("textbox", { name: "Fläche (m²)" })).not.toBeInTheDocument();
     expect(vi.mocked(useHarvestOverlapCheck)).toHaveBeenLastCalledWith(expect.objectContaining({ areaSqm: 3.6 }));
+  });
+
+  it("shows a removed bed as the current value without offering it as a destination", async () => {
+    const user = userEvent.setup();
+    renderDialog({ ...initialForm, bed: "100" }, {
+      bedOptions: [
+        { value: 100, label: "Parzelle | Beet mit Frühlingsernte", historicalSuffix: "(entfernt)" },
+        { value: 101, label: "Parzelle | Beet" },
+      ],
+    });
+
+    const bed = screen.getAllByRole("combobox").find((select) => select.textContent?.includes("(entfernt)"));
+    expect(bed).toHaveTextContent("Parzelle | Beet mit Frühlingsernte (entfernt)");
+    await user.click(bed!);
+    expect(screen.getByRole("option", { name: "Parzelle | Beet mit Frühlingsernte (entfernt)" }))
+      .toHaveAttribute("aria-disabled", "true");
+    await user.click(screen.getByRole("option", { name: "Parzelle | Beet" }));
+    expect(bed).toHaveTextContent(/^Parzelle \| Beet$/);
   });
 
   it("keeps the count of a plan with explicit rows out of the area link", () => {

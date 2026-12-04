@@ -921,6 +921,62 @@ class RemovalResolutionTest(AreaRemovalTestCase):
         self.future.refresh_from_db()
         self.assertEqual((self.future.bed_id, self.future.quantity), (self.other.pk, 22))
 
+    def test_plan_lists_mark_only_retained_assignments_of_the_selected_season(self) -> None:
+        current = Season.objects.create(
+            project=self.project, start_date=date(NEXT_YEAR - 1, 1, 1),
+            end_date=date(NEXT_YEAR - 1, 12, 31),
+        )
+        grown = self.plan(self.bed, date(NEXT_YEAR - 1, 4, 1), date(NEXT_YEAR - 1, 6, 1))
+        grown.season = current
+        grown.save(update_fields=['season'])
+        destination = Bed.objects.create(
+            project=self.project, name='Neues Beet', length_m=4, width_m=2,
+            field=Field.objects.create(project=self.project, location=self.location, name='Neu'),
+        )
+        self.assertEqual(self.confirm(self.retained()).status_code, 200)
+        api = '/openfarmplanner/api/planting-plans/'
+        later = {'HTTP_X_SEASON_ID': str(self.next_season.pk)}
+
+        def listed(season: Season) -> dict[int, dict[str, Any]]:
+            response = self.client.get(api, HTTP_X_SEASON_ID=str(season.pk))
+            self.assertEqual(response.status_code, 200, response.data)
+            return {row['id']: row for row in response.data['results']}
+
+        rows = listed(self.next_season)
+        self.assertEqual(
+            (rows[self.recorded.pk]['bed'], rows[self.recorded.pk]['historical_area']),
+            (self.bed.pk, True),
+        )
+        self.assertEqual(
+            (rows[self.future.pk]['bed'], rows[self.future.pk]['historical_area']), (None, False),
+        )
+        self.assertFalse(listed(current)[grown.pk]['historical_area'])
+        self.assertFalse(self.client.get(
+            f'{api}{grown.pk}/', HTTP_X_SEASON_ID=str(current.pk),
+        ).data['historical_area'])
+
+        edited = self.client.patch(
+            f'{api}{self.recorded.pk}/', {'notes': 'Weighed', 'bed': self.bed.pk},
+            format='json', **later,
+        )
+        self.assertEqual(edited.status_code, 200, edited.data)
+        self.assertEqual((edited.data['bed'], edited.data['historical_area']), (self.bed.pk, True))
+        moved = self.client.patch(
+            f'{api}{self.recorded.pk}/', {'bed': destination.pk}, format='json', **later,
+        )
+        self.assertEqual(moved.status_code, 200, moved.data)
+        self.assertEqual(
+            (moved.data['bed'], moved.data['historical_area']), (destination.pk, False),
+        )
+        self.assertEqual(
+            HarvestAllocation.objects.get(pk=self.allocation.pk).planting_plan_id, self.recorded.pk,
+        )
+        rejected = self.client.patch(
+            f'{api}{self.recorded.pk}/', {'bed': self.bed.pk}, format='json', **later,
+        )
+        self.assertEqual(rejected.status_code, 400, rejected.data)
+        self.assertIn('bed', rejected.data)
+
     def test_earlier_task_link_is_protected_on_planned_bed(self) -> None:
         earlier = Task.objects.create(
             project=self.project, planting_plan=self.future, field=self.field, title='Earlier note',

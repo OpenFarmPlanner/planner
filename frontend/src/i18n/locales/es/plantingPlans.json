@@ -137,6 +137,11 @@
       "info": "Por qué no se pudo comprobar la rotación"
     }
   },
+  "historicalAreaSuffix": {
+    "bed": "(retirado)",
+    "field": "(retirada)",
+    "location": "(retirada)"
+  },
   "mobile": {
     "showDetails": "Mostrar detalles",
     "hideDetails": "Ocultar detalles",
