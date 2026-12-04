@@ -39,6 +39,8 @@ function isFocusStillOnRow(root: HTMLElement, rowId: GridRowId): boolean {
  * the table — what the browser's own Tab would reach. A failed commit keeps
  * the row in edit mode and never requests the exit. Inside a modal the move
  * stays within it; at the page's edge focus stays on the committed cell.
+ * Request the exit with the saved row's id: a created row's save replaces
+ * its temporary id with the server's.
  */
 export function useBoundaryTabExit({
   gridApiRef,

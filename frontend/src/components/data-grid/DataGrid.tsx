@@ -1601,10 +1601,12 @@ export function EditableDataGrid<T extends EditableRow>({
     rowsById,
   ]);
 
-  const handleSaveRow = useCallback(async (rowId: GridRowId): Promise<boolean> => {
+  /** Saves the row and resolves to the saved row (a created row carries its
+   * server id), or to null when the save was blocked or failed. */
+  const saveRow = useCallback(async (rowId: GridRowId): Promise<T | null> => {
     const preparedRow = await prepareRowForSave(rowId);
     if (!preparedRow) {
-      return false;
+      return null;
     }
 
     try {
@@ -1620,16 +1622,21 @@ export function EditableDataGrid<T extends EditableRow>({
           )
           : prevRows,
       );
-      return true;
+      return savedRow;
     } catch (error) {
       handleProcessRowUpdateError(error);
-      return false;
+      return null;
     }
   }, [
     handleProcessRowUpdateError,
     prepareRowForSave,
     processRowUpdate,
   ]);
+
+  const handleSaveRow = useCallback(
+    async (rowId: GridRowId): Promise<boolean> => (await saveRow(rowId)) !== null,
+    [saveRow],
+  );
 
   const handleSelectEditMenuClose = useCallback((rowId: GridRowId, _field: string, event: unknown): void => {
     const rowMode = rowModesModel[rowId] ?? rowModesModel[String(rowId)];
@@ -1751,9 +1758,9 @@ export function EditableDataGrid<T extends EditableRow>({
     if (!target) {
       // The dataset's first/last editable cell: commit the row and, only if
       // that succeeds, let the Tab leave the table.
-      void handleSaveRow(current.id).then((saved) => {
-        if (saved) {
-          requestBoundaryTabExit(current, direction);
+      void saveRow(current.id).then((savedRow) => {
+        if (savedRow) {
+          requestBoundaryTabExit({ id: savedRow.id, field: current.field }, direction);
         }
       });
       return true;
@@ -1772,7 +1779,6 @@ export function EditableDataGrid<T extends EditableRow>({
     columns,
     getHorizontalNavigationTarget,
     gridApiRef,
-    handleSaveRow,
     hasDedicatedEditor,
     isActionCellKeyboardNavigable,
     isReadOnlyCell,
@@ -1781,6 +1787,7 @@ export function EditableDataGrid<T extends EditableRow>({
     rowsById,
     rowsForGrid,
     saveEditedRowAndFocusTarget,
+    saveRow,
   ]);
 
   const handleGridEditNavigation = useCallback((event: KeyboardEvent): void => {

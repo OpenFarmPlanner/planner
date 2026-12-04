@@ -1508,6 +1508,31 @@ describe('EditableDataGrid', () => {
       expect(props.api.update).toHaveBeenCalledWith(1, expect.objectContaining({ name: 'Beet A' }));
     });
 
+    it('keeps focus on the created row when Tab commits a new row at the page edge', async () => {
+      const props = basePropsWithRows([createGridRow({ id: 1, name: 'Beet A', area_sqm: 12 })]);
+      const createSpy = vi.spyOn(props.api, 'create');
+      render(
+        <EditableDataGrid {...props} validateRow={() => null} showDeleteAction={false} />,
+        { wrapper: hints?.Wrapper },
+      );
+      await screen.findByRole('button', { name: 'Zelle 1-name' });
+      fireEvent.click(screen.getByLabelText('Neu'));
+      await waitFor(() => expect(screen.getByTestId('focused-cell')).toHaveTextContent('-1-name'));
+      expect(screen.getByTestId('mode--1')).toHaveTextContent('edit');
+      const gridApi = vi.mocked(useGridApiRef).mock.results.at(-1)?.value.current;
+      act(() => {
+        gridApi.setEditCellValue({ id: -1, field: 'name', value: 'Beet Neu' });
+      });
+
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Zelle -1-name' }), { ...tabKey, shiftKey: false });
+      await waitFor(() => expect(screen.getByTestId('focused-cell')).toHaveTextContent('-1-area_sqm'));
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Zelle -1-area_sqm' }), { ...tabKey, shiftKey: false });
+
+      await waitFor(() => expect(createSpy).toHaveBeenCalledWith(expect.objectContaining({ name: 'Beet Neu' })));
+      await waitFor(() => expect(screen.getByTestId('focused-cell')).toHaveTextContent('100-area_sqm'));
+      expect(screen.queryByRole('button', { name: 'Zelle -1-area_sqm' })).not.toBeInTheDocument();
+    });
+
     it('keeps the move inside a surrounding dialog and wraps at its edge', async () => {
       const props = basePropsWithRows([createGridRow({ id: 1, name: 'Beet A', area_sqm: 12 })]);
       render(

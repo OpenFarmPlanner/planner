@@ -732,8 +732,9 @@ Tab inside a table belongs to the table, but it must not trap the user
   (before) the table, wrapping inside a modal. At the page's edge — nothing
   follows the planting-plans table, whose notes column is the last stop —
   focus stays on the committed cell; the next Tab is a view-mode Tab and goes
-  to the browser. A failed save (validation, the area-limit dialog, a server
-  error) keeps the row in edit mode and focus where it was.
+  to the browser. A new row is re-keyed by its save, so the exit is requested
+  with the saved row's server id. A failed save (validation, the area-limit
+  dialog, a server error) keeps the row in edit mode and focus where it was.
 - **The save never compares a draft with itself.** Tab into a cell with its
   own editor (notes, `dialogEditFields`) and a dialog edit copy the draft into
   `rows`; `onBeforeSaveRow`'s unchanged check then saw no difference, and the
