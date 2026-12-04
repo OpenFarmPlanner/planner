@@ -165,6 +165,18 @@ const parseCultureRows = (
   const plantHealth: (PlantHealthCultureCells | null)[] = [];
   const formulaIssues: ExchangeIssue[] = [];
   const hasPlantHealth = columnMap.some((key) => key !== null && PLANT_HEALTH_CELL_KEYS.has(key));
+  const formulaIssue = (rowNumber: number, key: string, colDef?: SpreadsheetColumnDef): ExchangeIssue => ({
+    code: 'formula_cell', table: table.name, row: rowNumber, field: key,
+    fieldLabelKey: colDef && (colDef.portableHeaderKey ?? colDef.headerKey),
+  });
+  // A heading decides which field a column feeds, so a portable export takes literal headings only.
+  if (portable) {
+    headerRow.forEach((_heading, i) => {
+      const key = i === refColumn ? CROP_REF_KEY : columnMap[i];
+      const read = key === CROP_REF_KEY || (key !== null && keyToColDef.has(key));
+      if (read && isFormulaCell(table, 0, i)) formulaIssues.push(formulaIssue(1, key, keyToColDef.get(key)));
+    });
+  }
 
   for (const [dataIndex, rawRow] of dataRows.entries()) {
     const row = rawRow as (unknown | null)[];
@@ -179,10 +191,7 @@ const parseCultureRows = (
       const raw = i < row.length ? row[i] : null;
       // Rows are linked by these values, so a portable export takes literals only; flat sheets keep their behaviour.
       if (portable && !PLANT_HEALTH_CELL_KEYS.has(key) && isFormulaCell(table, dataIndex + 1, i)) {
-        formulaIssues.push({
-          code: 'formula_cell', table: table.name, row: dataIndex + 2, field: key,
-          fieldLabelKey: colDef.portableHeaderKey ?? colDef.headerKey,
-        });
+        formulaIssues.push(formulaIssue(dataIndex + 2, key, colDef));
       }
       if (PLANT_HEALTH_CELL_KEYS.has(key)) {
         if (isFormulaCell(table, dataIndex + 1, i)) healthCells.formulaFields.push(key);

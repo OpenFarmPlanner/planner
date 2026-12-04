@@ -271,6 +271,8 @@ export const relatedTableValues = (t: T): ManifestInput['values'] => [
  * position, localized heading and canonical field key, every coded value with
  * its label, and the export-time crop, variety and supplier of each
  * export-local key. A hidden sheet in workbooks, a CSV file in the archive.
+ * Sections follow each other without blank rows, which readers drop and which
+ * would shift the row numbers of import messages.
  */
 export const exchangeManifestSheet = (
   names: ExchangeSheetNames, input: ManifestInput, t: T, exportedAt: Date, layout?: TabularLayout,
@@ -282,15 +284,12 @@ export const exchangeManifestSheet = (
     yield ['schema_version', String(CROP_SPREADSHEET_SCHEMA_VERSION)];
     yield ['exported_at', formatIsoDate(exportedAt)];
     for (const [key, sheet] of tableNames(names)) yield [`table.${key}`, sheet];
-    yield [null];
     yield heading('columns');
     for (const table of input.tables) {
       for (const [index, column] of table.columns.entries()) yield [table.key, table.sheet, index + 1, column.heading, column.key];
     }
-    yield [null];
     yield heading('values');
     for (const value of input.values) yield [...value];
-    yield [null];
     yield heading('records');
     for (const [index, crop] of input.crops.entries()) yield [input.refs[index], crop.name, crop.variety || null, null];
     for (const { ref, crop, offer } of input.records) yield [ref, crop.name, crop.variety || null, offer.supplier_name];

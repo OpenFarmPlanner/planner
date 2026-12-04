@@ -1130,6 +1130,65 @@ describe('portable crop export with supplier offers (#2000)', () => {
       expect(duplicate.blockingErrors).toEqual([expect.stringMatching(/already has supplier data from Mass Seeds/)]);
     });
 
+    describe('formulas in cells the import reads', () => {
+      const formulaMessage = (sheet: string, row: number, field: string) => (
+        `${sheet}, row ${row}: “${field}” contains a formula. Enter the value itself.`
+      );
+      const asFormula = (value: string): TabularSheetCell => ({ formula: formulaText(value), value });
+      const manifestRow = (tables: Tables, matches: (row: TabularSheetCell[]) => boolean) => {
+        const index = tables.at(-1)!.rows.findIndex(matches);
+        expect(index).toBeGreaterThan(0);
+        return index;
+      };
+
+      it.each(['xlsx', 'ods'] as const)('blocks a formula in a manifest column map or property cell in %s', async (format) => {
+        await i18n.changeLanguage('en');
+        const tables = exchangeTables(OFFER_CROPS, 'en', true);
+        const manifest = tables.at(-1)!;
+        const field = manifestRow(tables, row => row[1] === tables[OFFERS].name && row[4] === 'supplier_name');
+        const version = manifestRow(tables, row => row[0] === 'schema_version');
+        manifest.rows[field][4] = asFormula('supplier_name');
+        manifest.rows[version][1] = asFormula('3');
+
+        const result = await parseSpreadsheetFile(writeFile(tables, format));
+
+        expect(result.entries).toEqual([]);
+        expect(result.blockingErrors).toEqual([
+          formulaMessage(manifest.name, version + 1, 'Value'),
+          formulaMessage(manifest.name, field + 1, 'Field'),
+        ]);
+      });
+
+      it.each(['xlsx', 'ods'] as const)('blocks a formula in a read heading in %s', async (format) => {
+        await i18n.changeLanguage('en');
+        const tables = exchangeTables(OFFER_CROPS, 'en', true);
+        const cultures = tables[CULTURES];
+        const nameColumn = manifestColumn(tables, cultures.name, 'name');
+        cultures.rows[0][nameColumn] = asFormula(String(cultures.rows[0][nameColumn]));
+        const priceColumn = manifestColumn(tables, tables[PACKAGES].name, 'price');
+        tables[PACKAGES].rows[0][priceColumn] = asFormula(String(tables[PACKAGES].rows[0][priceColumn]));
+
+        const result = await parseSpreadsheetFile(writeFile(tables, format));
+
+        expect(result.blockingErrors).toEqual([
+          formulaMessage(cultures.name, 1, 'Name'),
+          formulaMessage(tables[PACKAGES].name, 1, i18n.t('crops:form.offerPackagePrice')),
+        ]);
+      });
+
+      it.each(['xlsx', 'ods'] as const)('blocks a formula in the file info of an older export in %s', async (format) => {
+        await i18n.changeLanguage('en');
+        const tables = materialize((legacyExport as unknown as { workbook: TabularSheet[] }).workbook);
+        const info = tables.at(-1)!;
+        const version = info.rows.findIndex(row => row[0] === 'schema_version');
+        info.rows[version][1] = asFormula('2');
+
+        const result = await parseSpreadsheetFile(writeFile(tables, format));
+
+        expect(result.blockingErrors).toEqual([formulaMessage(info.name, version + 1, 'Value')]);
+      });
+    });
+
     it.each(['de', 'fr'])('reads related rows by their localized labels when the manifest is gone (%s)', async (language) => {
       const tables = exchangeTables(OFFER_CROPS, language, false).slice(0, -1);
       await i18n.changeLanguage(language === 'de' ? 'en' : 'de');

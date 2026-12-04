@@ -286,9 +286,14 @@ is never read back as data:
   and package sizes.
 
 Only literal values are imported: row positions, link targets and formula
-results are not. A formula in any column the import reads (keys, crop,
-variety, supplier and the other values) blocks the file (`formula_cell`),
-because its cached result may be stale or come from another application.
+results are not. A formula in any cell the import reads blocks the file
+(`formula_cell`), because its cached result may be stale or come from
+another application: the headings and values of every read column on all
+sheets (keys, crop, variety, supplier and the other values), the read
+sections of the manifest (properties, column map, records; a manifest with a
+formula is not used) and the key and value columns of an older info sheet.
+Navigation links, the context columns of older files and the manifest's
+coded-values section are not read and may hold anything.
 Generated formulas use only references built by the writer
 (`export/workbookFormula.ts`); user text, including text that starts with
 `=`, is always written as a literal string cell.

@@ -57,6 +57,8 @@ export interface KeyedTable {
   keys: (string | null)[];
   /** Data rows with their sheet row numbers (header = 1) and the indexes of formula cells. */
   rows: { cells: SpreadsheetCell[]; rowNumber: number; formulaColumns: number[] }[];
+  /** Header cells holding a formula; their cached text decided the column's key. */
+  headerFormulaColumns: number[];
 }
 
 /** What an export-local key named when the file was exported. */
@@ -98,11 +100,16 @@ const labelLookup = (columns: readonly ExchangeColumn[], translators: T[], legac
   return lookup;
 };
 
+const formulaColumnsOf = (table: SpreadsheetTable, row: number, width: number): number[] => (
+  Array.from({ length: width }, (_cell, col) => col).filter(col => isFormulaCell(table, row, col))
+);
+
 const toKeyedTable = (table: SpreadsheetTable, keyOf: (header: SpreadsheetCell) => string | null): KeyedTable => {
   const [header = [], ...rows] = table.rows;
   return {
     name: table.name,
     keys: header.map(keyOf),
+    headerFormulaColumns: formulaColumnsOf(table, 0, header.length),
     rows: rows.map((cells, index) => ({
       cells, rowNumber: index + 2,
       formulaColumns: cells.flatMap((_cell, col) => (isFormulaCell(table, index + 1, col) ? [col] : [])),
@@ -118,12 +125,13 @@ export const keyedTable = (table: SpreadsheetTable, columns: readonly ExchangeCo
 };
 
 /**
- * A formula in a column the import reads would import its cached result,
- * which the application calculated and may be stale; only literal values
- * count. Navigation links (and the context columns of older files) may hold formulas.
+ * A formula in a column the import reads, its heading included, would import
+ * its cached result, which the application calculated and may be stale; only
+ * literal values count. Navigation links (and the context columns of older
+ * files) may hold formulas.
  */
 export const formulaIssues = (table: KeyedTable, read: ReadonlySet<string>): ExchangeIssue[] => (
-  table.rows.flatMap(({ rowNumber, formulaColumns }) => formulaColumns
+  [{ rowNumber: 1, formulaColumns: table.headerFormulaColumns }, ...table.rows].flatMap(({ rowNumber, formulaColumns }) => formulaColumns
     .filter(col => read.has(table.keys[col] ?? ''))
     .map(col => ({ code: 'formula_cell' as const, table: table.name, row: rowNumber, field: table.keys[col] ?? '' })))
 );
@@ -159,11 +167,18 @@ function classifyLegacyTables(tables: SpreadsheetTable[], translators: T[]): Exc
   const issues: ExchangeIssue[] = [];
   if (info) {
     // The columns are found by their header keys, so a reordered info sheet still reads.
-    const header = (info.rows[0] ?? []).map(headerStableKey);
+    const table = info;
+    const header = (table.rows[0] ?? []).map(headerStableKey);
     const [keyColumn, valueColumn] = [header.indexOf('key'), header.indexOf('value')];
-    const values = new Map(info.rows.slice(1).map(row => [String(row[keyColumn] ?? ''), row[valueColumn]]));
+    const labelKeys = new Map([[keyColumn, 'export.columns.infoKey'], [valueColumn, 'export.columns.infoValue']]);
+    const formulas = table.rows.flatMap((_row, row) => [...labelKeys].filter(([col]) => isFormulaCell(table, row, col))
+      .map(([col, fieldLabelKey]): ExchangeIssue => ({
+        code: 'formula_cell', table: table.name, row: row + 1, field: header[col] ?? '', fieldLabelKey,
+      })));
+    const values = new Map(table.rows.slice(1).map(row => [String(row[keyColumn] ?? ''), row[valueColumn]]));
     const version = Number(values.get('schema_version'));
-    if (values.get('format') !== CROP_EXCHANGE_FORMAT || !(version <= CROP_EXPORT_SCHEMA_VERSION)) {
+    issues.push(...formulas);
+    if (!formulas.length && (values.get('format') !== CROP_EXCHANGE_FORMAT || !(version <= CROP_EXPORT_SCHEMA_VERSION))) {
       issues.push({ code: 'unsupported_version', table: info.name });
     }
   }
@@ -193,7 +208,12 @@ interface Manifest {
   /** Table key → sheet name. */
   sheets: Map<string, string>;
   records: Map<string, ExportedRecord>;
+  /** Formulas in the cells the import reads; a manifest with any is never used. */
+  formulaIssues: ExchangeIssue[];
 }
+
+/** The manifest sections the import reads; `values` only documents the codes for other tools. */
+const READ_MANIFEST_SECTIONS: ReadonlySet<ManifestSection> = new Set(['properties', 'columns', 'records']);
 
 /** The manifest's sections, recognised by their heading rows in any supported language. */
 function readManifest(table: SpreadsheetTable, translators: T[]): Manifest {
@@ -203,16 +223,22 @@ function readManifest(table: SpreadsheetTable, translators: T[]): Manifest {
       sectionRows.set(keys.map(key => normalizeHeaderForLookup(t(key))).join('\u0000'), section);
     }
   }
-  const manifest: Manifest = { properties: new Map(), headings: new Map(), sheets: new Map(), records: new Map() };
+  const manifest: Manifest = {
+    properties: new Map(), headings: new Map(), sheets: new Map(), records: new Map(), formulaIssues: [],
+  };
   let section: ManifestSection = 'properties';
-  for (const row of table.rows) {
+  for (const [index, row] of table.rows.entries()) {
     const cells = row.map(text);
     while (cells.length && !cells.at(-1)) cells.pop();
     const heading = sectionRows.get(cells.map(normalizeHeaderForLookup).join('\u0000'));
-    if (heading) {
-      section = heading;
-      continue;
+    section = heading ?? section;
+    if (READ_MANIFEST_SECTIONS.has(section)) {
+      const labelKeys = MANIFEST_SECTIONS[section];
+      manifest.formulaIssues.push(...formulaColumnsOf(table, index, labelKeys.length).map((col): ExchangeIssue => ({
+        code: 'formula_cell', table: table.name, row: index + 1, field: labelKeys[col], fieldLabelKey: labelKeys[col],
+      })));
     }
+    if (heading) continue;
     if (section === 'properties') manifest.properties.set(cells[0] ?? '', cells[1] ?? '');
     else if (section === 'columns') {
       const [tableKey = '', sheet = '', , columnHeading = '', field = ''] = cells;
@@ -263,7 +289,9 @@ function relatedKind(table: SpreadsheetTable, manifest: Manifest | undefined, tr
  */
 function classifyCurrentTables(tables: SpreadsheetTable[], translators: T[]): ExchangeTables | null {
   const manifestTable = tables.find(isManifest);
-  const manifest = manifestTable ? readManifest(manifestTable, translators) : undefined;
+  const read = manifestTable ? readManifest(manifestTable, translators) : undefined;
+  // Cached formula results may map columns to the wrong fields: such a manifest blocks the file and is not used.
+  const manifest = read && !read.formulaIssues.length ? read : undefined;
   const related: Partial<Record<RelatedTableKey, KeyedTable>> = {};
   const others: SpreadsheetTable[] = [];
   for (const table of tables) {
@@ -276,8 +304,8 @@ function classifyCurrentTables(tables: SpreadsheetTable[], translators: T[]): Ex
   const keyLabels = new Set(translators.flatMap(t => ['export.columns.cropKey', 'export.columns.offerKey']
     .map(key => normalizeHeaderForLookup(t(key)))));
   const hasKeyColumn = tables.some(table => (table.rows[0] ?? []).some(cell => keyLabels.has(normalizeHeaderForLookup(text(cell)))));
-  if (!manifest && !(tables.length > 1 && hasKeyColumn && Object.keys(related).length)) return null;
-  const issues: ExchangeIssue[] = [];
+  if (!manifestTable && !(tables.length > 1 && hasKeyColumn && Object.keys(related).length)) return null;
+  const issues: ExchangeIssue[] = [...read?.formulaIssues ?? []];
   if (manifest) {
     const version = Number(manifest.properties.get('schema_version'));
     if (!(version <= CROP_SPREADSHEET_SCHEMA_VERSION)) issues.push({ code: 'unsupported_version', table: manifestTable!.name });
