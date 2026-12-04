@@ -300,7 +300,7 @@
         "layoutWarnings": "Aviso (camino demasiado estrecho) o problema (solapamiento, fuera del límite) en el esquema. Abre las superficies afectadas.",
         "freeSite": "El azul claro indica la superficie libre fuera de las parcelas.",
         "freeParcel": "El verde claro indica la superficie libre dentro de las parcelas y fuera de los bancales.",
-        "individualPlant": "El punto indica la posición del tronco. El círculo translúcido muestra la copa estimada."
+        "individualPlant": "El punto indica la posición del tronco. El círculo translúcido muestra el diámetro de la planta."
       }
     },
     "yieldOverview": {

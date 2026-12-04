@@ -420,7 +420,7 @@
     "recovery": {
       "move": "A deslocação não foi guardada. Carrega os dados atuais e tenta novamente.",
       "remove": "A remoção não foi guardada. Carrega os dados atuais e tenta novamente.",
-      "plantDraft": "O rascunho continua aberto. Ao recarregar, perdes as posições, quantidades de plantas e diâmetros da copa por guardar.",
+      "plantDraft": "O rascunho continua aberto. Ao recarregar, perdes as posições, quantidades de plantas e diâmetros das plantas por guardar.",
       "layoutDraft": "O rascunho continua aberto. Ao recarregar, perdes as posições, dimensões, espaçamentos e a orientação das linhas por guardar.",
       "measurements": "Revê os valores atuais. As dimensões introduzidas são mantidas.",
       "resizeHandle": "As tuas dimensões são mantidas. A revisão dos valores atuais repõe a posição por guardar."
@@ -517,7 +517,6 @@
     "noCrops": "Adicione primeiro uma cultura.",
     "pausePlacement": "Pausar a colocação",
     "placementLesson": "Toque ou clique no desenho para colocar uma planta.",
-    "useSpacingEstimate": "Usar a distância entre plantas na linha como estimativa ({{distance}} m)",
     "placementNeedsInputs": "Selecione uma cultura, um método de cultivo e uma data de plantação dentro da época.",
     "positionIndex": "Planta {{index}}",
     "positionInPlan": "Planta {{index}} de {{total}}",
@@ -527,8 +526,8 @@
     "dimensionsConflict": "Todas as posições de tronco guardadas têm de ficar dentro da parcela.",
     "loadFailed": "Não foi possível carregar as plantas individuais.",
     "cropsFailed": "Não foi possível carregar as culturas.",
-    "canopy": "Diâmetro estimado da copa (m)",
-    "addCanopy": "Indicar o diâmetro da copa (opcional)",
+    "canopy": "Diâmetro da planta (m)",
+    "resetCanopy": "Repor o valor predefinido ({{distance}} m)",
     "canopyInvalid": "Introduza pelo menos 0,01 m ou deixe o campo em branco.",
     "spacing": "Distância de plantação recomendada: {{distance}} m",
     "shortSpacing": "Os troncos mais próximos estão a {{distance}} m um do outro, abaixo da distância recomendada.",
@@ -554,7 +553,7 @@
     "plantList": "Plantas ({{formatted}})",
     "undoLastPlacement": "Desfazer a última colocação",
     "positionedOfTotal": "{{positioned}} de {{total}} posicionadas",
-    "canopyValue": "Diâmetro estimado da copa: {{distance}} m",
+    "canopyValue": "Diâmetro da planta: {{distance}} m",
     "removal": {
       "savedPlants": "Plantas individuais removidas.",
       "savedPositions": "Posições das plantas removidas.",

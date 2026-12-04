@@ -420,7 +420,7 @@
     "recovery": {
       "move": "Lo spostamento non è stato salvato. Carica i dati attuali e riprova.",
       "remove": "La rimozione non è stata salvata. Carica i dati attuali e riprova.",
-      "plantDraft": "La bozza resta aperta. Ricaricando perderai le posizioni, il numero di piante e i diametri della chioma non salvati.",
+      "plantDraft": "La bozza resta aperta. Ricaricando perderai le posizioni, il numero di piante e i diametri delle piante non salvati.",
       "layoutDraft": "La bozza resta aperta. Ricaricando perderai le posizioni, dimensioni, distanze e l’orientamento delle file non salvati.",
       "measurements": "Controlla i valori attuali. Le dimensioni che hai inserito vengono conservate.",
       "resizeHandle": "Le tue dimensioni vengono conservate. Controllando i valori attuali si ripristina la posizione non salvata."
@@ -517,7 +517,6 @@
     "noCrops": "Aggiungi prima una coltura.",
     "pausePlacement": "Sospendi il posizionamento",
     "placementLesson": "Tocca o fai clic sul disegno per posizionare una pianta.",
-    "useSpacingEstimate": "Usa la distanza sulla fila come stima ({{distance}} m)",
     "placementNeedsInputs": "Seleziona una coltura, un metodo di coltivazione e una data di impianto nella stagione.",
     "positionIndex": "Pianta {{index}}",
     "positionInPlan": "Pianta {{index}} di {{total}}",
@@ -527,8 +526,8 @@
     "dimensionsConflict": "Tutte le posizioni dei tronchi salvate devono rientrare nella parcella.",
     "loadFailed": "Impossibile caricare le piante singole.",
     "cropsFailed": "Impossibile caricare le colture.",
-    "canopy": "Diametro stimato della chioma (m)",
-    "addCanopy": "Indica il diametro della chioma (facoltativo)",
+    "canopy": "Diametro della pianta (m)",
+    "resetCanopy": "Ripristina il valore predefinito ({{distance}} m)",
     "canopyInvalid": "Inserisci almeno 0,01 m o lascia il campo vuoto.",
     "spacing": "Distanza di impianto consigliata: {{distance}} m",
     "shortSpacing": "I tronchi più vicini distano {{distance}} m, meno della distanza consigliata.",
@@ -554,7 +553,7 @@
     "plantList": "Piante ({{formatted}})",
     "undoLastPlacement": "Annulla l'ultimo posizionamento",
     "positionedOfTotal": "{{positioned}} di {{total}} posizionate",
-    "canopyValue": "Diametro stimato della chioma: {{distance}} m",
+    "canopyValue": "Diametro della pianta: {{distance}} m",
     "removal": {
       "savedPlants": "Piante singole rimosse.",
       "savedPositions": "Posizioni delle piante rimosse.",

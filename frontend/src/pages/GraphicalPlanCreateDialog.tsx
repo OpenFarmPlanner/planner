@@ -24,6 +24,7 @@ import {
   buildMobileCreateForm, clearSupplementalPlannedDates, getAllowedCultivationTypesForCrop,
   getSupplementalPlannedDates, individualCropDefaults,
 } from './plantingPlansUtils';
+import { individualCanopyDefault } from './individualPlantGeneration';
 import { cultivationTypeSelectOptions } from './usePlantingPlanHierarchy';
 import { GraphicalRowDirectionField } from './GraphicalRowDirectionField';
 import { GraphicalRowSpacingFields, type RowSpacingDraft } from './GraphicalRowSpacingFields';
@@ -190,7 +191,8 @@ export function GraphicalPlanCreateDialog({ bed, beds, season, onClose, onCreate
     if (asIndividual && !problem) {
       const defaults = individualCropDefaults(Number(form.crop), cropList);
       onIndividual!({
-        ...defaults, cultivation: form.cultivation_type || defaults.cultivation,
+        ...defaults, canopy: individualCanopyDefault(Number(form.crop), cropList),
+        cultivation: form.cultivation_type || defaults.cultivation,
         plantingDate: toIsoDateString(parseGermanDateText(form.planting_date)) ?? form.planting_date,
       });
       return;

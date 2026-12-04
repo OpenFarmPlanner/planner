@@ -1,0 +1,25 @@
+id = "2116-plant-diameter-prefill"
+category = "improved"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "Beim Platzieren von Einzelpflanzen steht der Pflanzendurchmesser direkt im Formular, vorbelegt aus der Kultur oder ihrem Pflanzabstand in der Reihe."
+
+[text.en]
+summary = "When placing individual plants, the plant diameter is right in the form, prefilled from the crop or its within-row spacing."
+
+[text.fr]
+summary = "Pour les plantes individuelles, le diamètre de la plante figure directement dans le formulaire, prérempli d'après la culture ou l'espacement sur le rang."
+
+[text.es]
+summary = "Al colocar plantas individuales, el diámetro de la planta aparece directamente en el formulario, rellenado a partir del cultivo o de su distancia entre plantas."
+
+[text.it]
+summary = "Quando posizioni piante singole, il diametro della pianta è subito nel modulo, precompilato dalla coltura o dalla sua distanza sulla fila."
+
+[text.pt]
+summary = "Ao posicionar plantas individuais, o diâmetro da planta aparece logo no formulário, preenchido a partir da cultura ou da distância entre plantas na linha."
+
+[text.nl]
+summary = "Bij het plaatsen van individuele planten staat de plantdiameter direct in het formulier, vooraf ingevuld vanuit het gewas of de plantafstand."

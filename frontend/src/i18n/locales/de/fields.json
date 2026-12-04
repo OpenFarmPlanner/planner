@@ -408,7 +408,7 @@
     "recovery": {
       "move": "Die Verschiebung wurde nicht gespeichert. Lade die aktuellen Daten und versuche es erneut.",
       "remove": "Das Entfernen wurde nicht gespeichert. Lade die aktuellen Daten und versuche es erneut.",
-      "plantDraft": "Dein Entwurf bleibt geöffnet. Beim Neuladen gehen ungespeicherte Positionen, Pflanzenzahlen und Kronendurchmesser verloren.",
+      "plantDraft": "Dein Entwurf bleibt geöffnet. Beim Neuladen gehen ungespeicherte Positionen, Pflanzenzahlen und Pflanzendurchmesser verloren.",
       "layoutDraft": "Dein Entwurf bleibt geöffnet. Beim Neuladen gehen ungespeicherte Positionen, Maße, Abstände und die Reihenrichtung verloren.",
       "measurements": "Prüfe den aktuellen Stand. Deine eingegebenen Maße bleiben erhalten.",
       "resizeHandle": "Deine Maße bleiben erhalten. Beim Prüfen des aktuellen Stands wird die ungespeicherte Position zurückgesetzt."
@@ -504,7 +504,6 @@
     "noCrops": "Lege zuerst eine Kultur an.",
     "pausePlacement": "Platzierung pausieren",
     "placementLesson": "Tippe oder klicke in die Grafik, um eine Pflanze zu setzen.",
-    "useSpacingEstimate": "Pflanzabstand in der Reihe als Schätzwert verwenden ({{distance}} m)",
     "placementNeedsInputs": "Wähle eine Kultur, eine Anbauart und einen Pflanztermin innerhalb der Saison.",
     "positionIndex": "Pflanze {{index}}",
     "positionInPlan": "Pflanze {{index}} von {{total}}",
@@ -514,8 +513,8 @@
     "dimensionsConflict": "Alle gespeicherten Stammpositionen müssen innerhalb der Parzelle liegen.",
     "loadFailed": "Einzelpflanzen konnten nicht geladen werden.",
     "cropsFailed": "Kulturen konnten nicht geladen werden.",
-    "canopy": "Kronendurchmesser (geschätzt, m)",
-    "addCanopy": "Kronendurchmesser angeben (optional)",
+    "canopy": "Pflanzendurchmesser (m)",
+    "resetCanopy": "Auf Standardwert zurücksetzen ({{distance}} m)",
     "canopyInvalid": "Gib einen Wert ab 0,01 m ein oder lass das Feld leer.",
     "spacing": "Empfohlener Pflanzabstand: {{distance}} m",
     "shortSpacing": "Der kleinste Stammabstand beträgt {{distance}} m und liegt unter dem empfohlenen Abstand.",
@@ -540,7 +539,7 @@
     "plantList": "Pflanzen ({{formatted}})",
     "undoLastPlacement": "Letzte Platzierung rückgängig",
     "positionedOfTotal": "{{positioned}} von {{total}} positioniert",
-    "canopyValue": "Kronendurchmesser (geschätzt): {{distance}} m",
+    "canopyValue": "Pflanzendurchmesser: {{distance}} m",
     "removal": {
       "savedPlants": "Einzelpflanzen entfernt.",
       "savedPositions": "Pflanzenpositionen entfernt.",

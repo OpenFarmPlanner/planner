@@ -64,7 +64,7 @@ describe('PageHelp', () => {
     expect(screen.getByTestId('WarningAmberIcon')).toBeInTheDocument();
     expect(screen.getByTestId('EditOutlinedIcon')).toBeInTheDocument();
     // The stem/canopy explanation moved here from the individual-plant panel (#1575).
-    expect(screen.getByText('Der Punkt zeigt die Stammposition. Der durchscheinende Kreis zeigt die geschätzte Krone.'))
+    expect(screen.getByText('Der Punkt zeigt die Stammposition. Der durchscheinende Kreis zeigt den Pflanzendurchmesser.'))
       .toBeInTheDocument();
     expect(screen.queryByText('Modus')).not.toBeInTheDocument();
     expect(screen.queryByText('Ansicht')).not.toBeInTheDocument();

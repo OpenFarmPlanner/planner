@@ -557,31 +557,35 @@ test('creates, drags and edits stems with the keyboard and keeps the parcel offs
   await expect(panel.getByRole('heading', { name: 'Anbauplan', level: 3 })).toHaveCount(0);
   await expect(panel.getByText(/Der Punkt zeigt die Stammposition/)).toHaveCount(0);
   await expect(panel.getByRole('heading', { name: 'Platzierung', level: 3 })).toBeVisible();
-  // A crop without a canopy estimate keeps the diameter behind an optional disclosure.
-  await expect(panel.getByRole('textbox', { name: /Kronendurchmesser/ })).toHaveCount(0);
-  await panel.getByRole('button', { name: 'Kronendurchmesser angeben (optional)' }).click();
-  await expect(panel.getByRole('textbox', { name: /Kronendurchmesser/ })).toHaveValue('');
+  // The plant diameter is directly editable (#2116), without a disclosure or an estimate action.
+  // Rhubarb has neither a diameter nor a within-row spacing, so the field starts empty without a reset.
+  const diameter = panel.getByRole('textbox', { name: 'Pflanzendurchmesser (m)', exact: true });
+  const resetDiameter = panel.getByRole('button', { name: /^Auf Standardwert zurücksetzen/ });
+  await expect(diameter).toHaveValue('');
+  await expect(resetDiameter).toHaveCount(0);
+  await expect(panel.getByRole('button', { name: /angeben \(optional\)|Schätzwert/ })).toHaveCount(0);
   const picker = panel.getByRole('combobox', { name: 'Kultur (Sorte)', exact: true });
-  const roughEstimate = panel.getByRole('button', { name: /Pflanzabstand.*Schätzwert/ });
-  await expect(roughEstimate).toHaveCount(0);
   await picker.click();
   await page.getByRole('option', { name: 'Rote Bete', exact: true }).click();
-  const diameter = panel.getByRole('textbox', { name: /Kronendurchmesser/ });
-  await expect(diameter).toHaveCount(0);
-  await panel.getByRole('button', { name: 'Kronendurchmesser angeben (optional)' }).click();
-  await expect(diameter).toHaveValue('');
-  await expect(roughEstimate).toContainText('0,12 m');
-  await roughEstimate.click();
+  // Without a diameter, the 12 cm within-row spacing is the rough default; the 40 cm row spacing never is.
   await expect(diameter).toHaveValue('0,12');
+  await expect(resetDiameter).toHaveCount(0);
   await diameter.fill('0,2');
   await diameter.blur();
-  await expect(diameter).toHaveValue('0,2');
+  await expect(diameter).toHaveValue('0,20');
+  await expect(resetDiameter).toHaveAccessibleName('Auf Standardwert zurücksetzen (0,12 m)');
+  await resetDiameter.click();
+  await expect(diameter).toHaveValue('0,12');
+  await expect(resetDiameter).toHaveCount(0);
   await diameter.fill('');
   await diameter.blur();
   await expect(diameter).toHaveValue('');
-  await panel.getByRole('combobox', { name: 'Kultur (Sorte)', exact: true }).click();
+  await expect(resetDiameter).toBeVisible();
+  // A deliberate crop change refreshes the default; an explicit diameter wins over the spacing.
+  await picker.click();
   await page.getByRole('option', { name: 'Apfel', exact: true }).click();
-  await expect(panel.getByRole('textbox', { name: /Kronendurchmesser/ })).toHaveValue('3,8');
+  await expect(diameter).toHaveValue('3,80');
+  await expect(resetDiameter).toHaveCount(0);
   await expect(panel.getByRole('button', { name: 'Platzierung pausieren', exact: true })).toBeVisible();
   await expect(panel.getByText('0 Einzelpflanzen', { exact: true })).toBeVisible();
 
@@ -664,10 +668,9 @@ test('creates, drags and edits stems with the keyboard and keeps the parcel offs
   await expect(inspector.getByTestId('site-suitability-hints')).toContainText('Für die Parzelle');
   await page.keyboard.press('Escape');
 
-  // After saving, the next draft starts with the optional canopy disclosure collapsed again.
+  // After saving, the next draft starts from its own crop's default, not the previous value.
   await openAddIndividualPlants(page, 'Rhabarber');
-  await expect(panel.getByRole('textbox', { name: /Kronendurchmesser/ })).toHaveCount(0);
-  await expect(panel.getByRole('button', { name: 'Kronendurchmesser angeben (optional)' })).toBeVisible();
+  await expect(panel.getByRole('textbox', { name: 'Pflanzendurchmesser (m)', exact: true })).toHaveValue('');
   await panel.getByRole('button', { name: 'Abbrechen', exact: true }).click();
   await expect(panel).toHaveCount(0);
 
@@ -1590,7 +1593,7 @@ test.describe('individual plants on a phone', () => {
     const frenchSheet = french.locator('button[aria-controls][aria-expanded]').first();
     await expect(frenchSheet).toHaveAttribute('aria-expanded', 'false');
     await frenchSheet.tap();
-    await expect(french.getByRole('textbox', { name: 'Diamètre estimé du houppier (m)' })).toHaveValue('3,8');
+    await expect(french.getByRole('textbox', { name: 'Diamètre de la plante (m)' })).toHaveValue('3,80');
     expect(await french.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
     await testInfo.attach('individual-plants-phone-french', { body: await french.screenshot(), contentType: 'image/png' });
     await page.setViewportSize({ width: 800, height: 375 });
@@ -1713,8 +1716,7 @@ test('keeps a pending stem in place and handles failed direct and draft edits', 
   await moveAlert.getByRole('button', { name: 'Aktuelle Daten laden' }).click();
   await page.screenshot({ path: info.outputPath('direct-plant-conflict.png'), animations: 'disabled' });
 
-  const canopy = panel.getByRole('textbox', { name: /Kronendurchmesser/ });
-  if (!(await canopy.isVisible())) await panel.getByRole('button', { name: /Kronendurchmesser angeben/ }).click();
+  const canopy = panel.getByRole('textbox', { name: 'Pflanzendurchmesser (m)', exact: true });
   await canopy.fill('4,2');
   const legacyPlacement = /\/planting-plans\/\d+\/individual-placement\/$/;
   await page.route(legacyPlacement, async route => {
@@ -1729,7 +1731,8 @@ test('keeps a pending stem in place and handles failed direct and draft edits', 
   const draftAlert = panel.getByRole('alert');
   await expect(moveAlert).toBeHidden();
   await expect(draftAlert).toContainText('Dein Entwurf bleibt geöffnet.');
-  await expect(canopy).toHaveValue('4,2');
+  // Metres show centimetre precision (#2116).
+  await expect(canopy).toHaveValue('4,20');
   await canopy.fill('4,3');
   await expect(draftAlert).toContainText('Dein Entwurf bleibt geöffnet.');
   await expect(panel.getByRole('button', { name: 'Speichern', exact: true })).toBeDisabled();
