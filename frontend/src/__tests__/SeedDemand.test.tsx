@@ -1,12 +1,14 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useLocation } from 'react-router';
+import type { Crop, CropSupplierData } from '../api/types';
 import SeedDemandPage from '../pages/SeedDemand';
 import { CommandProvider } from '../commands/CommandProvider';
 import { FocusManagerProvider } from '../focus/FocusManager';
 
-const { listMock, saveSelectionMock, cropListMock, planListMock, locationListMock, fieldListMock, bedListMock, supplierListMock } = vi.hoisted(() => ({
+const { listMock, saveSelectionMock, cropListMock, cropGetMock, planListMock, locationListMock, fieldListMock, bedListMock, supplierListMock } = vi.hoisted(() => ({
   supplierListMock: vi.fn(),
+  cropGetMock: vi.fn(),
   listMock: vi.fn(),
   saveSelectionMock: vi.fn(),
   cropListMock: vi.fn(),
@@ -31,6 +33,7 @@ vi.mock('../api/api', async () => {
     cropAPI: {
       list: cropListMock,
       listAll: async () => (await cropListMock()).data,
+      get: cropGetMock,
     },
     plantingPlanAPI: {
       list: planListMock,
@@ -75,6 +78,20 @@ vi.mock('../i18n', () => ({
       );
     },
   }),
+}));
+
+// The editor itself is covered by CropSupplierDataSection/CropForm tests; here
+// only its placement over Seed demand matters.
+vi.mock('../crops/CropSupplierOfferEditor', () => ({
+  CropSupplierOfferEditor: ({ crop, offer, onSaved, onClose }: {
+    crop: Crop; offer?: CropSupplierData; onSaved: (crop: Crop) => void; onClose: () => void;
+  }) => (
+    <div role="dialog" aria-label="offer-editor">
+      <span>{`${crop.name}:${offer?.id ?? 'new'}`}</span>
+      <button type="button" onClick={() => { onSaved(crop); onClose(); }}>editor-save</button>
+      <button type="button" onClick={onClose}>editor-cancel</button>
+    </div>
+  ),
 }));
 
 vi.mock('../hooks/useProjectRequirement', () => ({
@@ -1475,5 +1492,124 @@ describe('SeedDemandPage', () => {
       fireEvent.contextMenu(cress);
       expect(screen.getByRole('menuitem', { name: 'seedDemand.contextMenu.openCrop' })).toBeInTheDocument();
     });
+  });
+});
+
+function LocationProbe() {
+  const location = useLocation();
+  return <output data-testid="location">{`${location.pathname}${location.search}`}</output>;
+}
+
+const seedDemandRow = (overrides: Record<string, unknown>) => ({
+  crop_id: 4,
+  crop_name: 'Kohlrabi',
+  supplier: '',
+  selected_supplier_id: null,
+  supplier_options: [],
+  required_amount_value: 4,
+  required_amount_unit: 'g',
+  total_grams: 4,
+  seed_packages: [],
+  package_suggestion: null,
+  warning: null,
+  ...overrides,
+});
+
+const listResponse = (rows: Record<string, unknown>[]) => ({ data: { count: rows.length, next: null, previous: null, results: rows } });
+
+function renderSeedDemandPage() {
+  return render(
+    <MemoryRouter initialEntries={['/app/seed-demand']}>
+      <FocusManagerProvider><CommandProvider>
+        <SeedDemandPage />
+        <LocationProbe />
+      </CommandProvider></FocusManagerProvider>
+    </MemoryRouter>,
+  );
+}
+
+describe('SeedDemandPage offer editor', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    window.localStorage.clear();
+    projectRequirementState.shouldShowProjectRequiredState = false;
+    projectRequirementState.missingProjectReason = null;
+    cropListMock.mockResolvedValue({ data: { results: [{ id: 4, name: 'Kohlrabi' }] } });
+    planListMock.mockResolvedValue({ data: { results: [{ id: 1 }] } });
+    locationListMock.mockResolvedValue({ data: { results: [{ id: 1, name: 'Hof' }] } });
+    fieldListMock.mockResolvedValue({ data: { results: [{ id: 1, name: 'Feld 1', location: 1 }] } });
+    bedListMock.mockResolvedValue({ data: { results: [{ id: 1, name: 'Beet 1' }] } });
+    supplierListMock.mockResolvedValue({ data: { count: 1, results: [{ id: 10 }] } });
+  });
+
+  it('opens Assign supplier as a dialog over Seed demand and refreshes the rows in place after saving', async () => {
+    listMock
+      .mockResolvedValueOnce(listResponse([seedDemandRow({})]))
+      .mockResolvedValueOnce(listResponse([seedDemandRow({
+        supplier: 'Reinsaat', selected_supplier_id: 10,
+        supplier_options: [{ supplier_id: 10, offer_id: 27, supplier_name: 'Reinsaat' }],
+      })]));
+    cropGetMock.mockResolvedValue({ data: { id: 4, name: 'Kohlrabi', supplier_data: [] } });
+    renderSeedDemandPage();
+
+    const assign = await screen.findByRole('link', { name: 'seedDemand.assignSupplierAction' });
+    // The Cultures deep link stays available for a new tab.
+    expect(assign).toHaveAttribute('href', '/app/crops?cropId=4&offer=new');
+    expect(assign).toHaveAttribute('aria-haspopup', 'dialog');
+    fireEvent.click(assign);
+
+    const editor = await screen.findByRole('dialog', { name: 'offer-editor' });
+    expect(editor).toHaveTextContent('Kohlrabi:new');
+    expect(cropGetMock).toHaveBeenCalledWith(4);
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/app\/seed-demand$/);
+
+    fireEvent.click(within(editor).getByRole('button', { name: 'editor-save' }));
+    expect(screen.queryByRole('dialog', { name: 'offer-editor' })).not.toBeInTheDocument();
+    expect(await screen.findByTestId('seed-demand-supplier-4')).toHaveTextContent('Reinsaat');
+    expect(listMock).toHaveBeenCalledTimes(2);
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/app\/seed-demand$/);
+  });
+
+  it('opens the exact offer from Add package size and closes on cancel without reloading', async () => {
+    listMock.mockResolvedValue(listResponse([seedDemandRow({
+      supplier: 'Reinsaat', selected_supplier_id: 10,
+      supplier_options: [{ supplier_id: 10, offer_id: 27, supplier_name: 'Reinsaat' }],
+    })]));
+    cropGetMock.mockResolvedValue({ data: { id: 4, name: 'Kohlrabi', supplier_data: [{ id: 27, supplier_id: 10, packaging_sizes: [] }] } });
+    renderSeedDemandPage();
+
+    const addPackage = await screen.findByRole('link', { name: /seedDemand.addPackageSize/ });
+    expect(addPackage).toHaveAttribute('href', '/app/crops?cropId=4&offer=27');
+    fireEvent.click(addPackage);
+    const editor = await screen.findByRole('dialog', { name: 'offer-editor' });
+    expect(editor).toHaveTextContent('Kohlrabi:27');
+
+    fireEvent.click(within(editor).getByRole('button', { name: 'editor-cancel' }));
+    expect(screen.queryByRole('dialog', { name: 'offer-editor' })).not.toBeInTheDocument();
+    expect(listMock).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('link', { name: /seedDemand.addPackageSize/ })).toBeInTheDocument();
+  });
+
+  it('leaves modified clicks to the browser instead of opening the dialog', async () => {
+    listMock.mockResolvedValue(listResponse([seedDemandRow({})]));
+    renderSeedDemandPage();
+
+    fireEvent.click(await screen.findByRole('link', { name: 'seedDemand.assignSupplierAction' }), { ctrlKey: true });
+    expect(cropGetMock).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog', { name: 'offer-editor' })).not.toBeInTheDocument();
+  });
+
+  it('reports an offer removed in the meantime and reloads the rows', async () => {
+    listMock.mockResolvedValue(listResponse([seedDemandRow({
+      supplier: 'Reinsaat', selected_supplier_id: 10,
+      supplier_options: [{ supplier_id: 10, offer_id: 27, supplier_name: 'Reinsaat' }],
+    })]));
+    cropGetMock.mockResolvedValue({ data: { id: 4, name: 'Kohlrabi', supplier_data: [] } });
+    renderSeedDemandPage();
+
+    fireEvent.click(await screen.findByRole('link', { name: /seedDemand.addPackageSize/ }));
+    expect(await screen.findByText('seedDemand.offerUnavailable')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'offer-editor' })).not.toBeInTheDocument();
+    await waitFor(() => expect(listMock).toHaveBeenCalledTimes(2));
   });
 });

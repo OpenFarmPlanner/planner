@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { Link as RouterLink } from 'react-router';
 import { Box, FormControl, Link, MenuItem, Stack, Typography } from '@mui/material';
 import type { SxProps, Theme } from '@mui/material/styles';
@@ -15,10 +15,29 @@ import {
   getRequiredAmountDiagnostic,
   getSeedDemandInputLinks,
   type SeedDemandInputLabelContext,
+  type SeedDemandOfferTarget,
 } from './seedDemandDiagnostics';
 import { formatPackageSelection, formatSeedDemandAmount } from './seedDemandFormat';
 
 const SEED_DEMAND_NAMESPACES = ['crops', 'common', 'fields', 'plantingPlans'];
+
+export type OpenSeedDemandOffer = (target: SeedDemandOfferTarget) => void;
+
+/**
+ * Offer links keep their Cultures deep link for a new tab or window; a plain
+ * click opens the shared offer editor over Seed demand instead.
+ */
+function offerLinkProps(target: SeedDemandOfferTarget, onOpenOffer: OpenSeedDemandOffer | undefined) {
+  if (!onOpenOffer) return {};
+  return {
+    'aria-haspopup': 'dialog' as const,
+    onClick: (event: MouseEvent<HTMLAnchorElement>) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      onOpenOffer(target);
+    },
+  };
+}
 
 interface SeedDemandAmountProps {
   row: SeedDemand;
@@ -37,10 +56,11 @@ export function SeedDemandAmount({ row, sx }: SeedDemandAmountProps) {
 interface SeedDemandBlockersProps {
   row: SeedDemand;
   labelContext: SeedDemandInputLabelContext;
+  onOpenOffer?: OpenSeedDemandOffer;
 }
 
 /** Every reason the total is missing, each with the links that correct it. */
-export function SeedDemandBlockers({ row, labelContext }: SeedDemandBlockersProps) {
+export function SeedDemandBlockers({ row, labelContext, onOpenOffer }: SeedDemandBlockersProps) {
   const { t } = useTranslation(SEED_DEMAND_NAMESPACES);
   const diagnostic = getRequiredAmountDiagnostic(row, t);
   if (!diagnostic) {
@@ -55,7 +75,8 @@ export function SeedDemandBlockers({ row, labelContext }: SeedDemandBlockersProp
             {label}
           </Typography>
           {getSeedDemandInputLinks(row, inputs, t, labelContext).map(link => (
-            <Link key={link.path} component={RouterLink} to={link.path} variant="body2" underline="hover">
+            <Link key={link.path} component={RouterLink} to={link.path} variant="body2" underline="hover"
+              {...(link.offer ? offerLinkProps(link.offer, onOpenOffer) : {})}>
               {link.label}
             </Link>
           ))}
@@ -68,14 +89,16 @@ export function SeedDemandBlockers({ row, labelContext }: SeedDemandBlockersProp
 interface SeedDemandSupplierProps {
   row: SeedDemand;
   onChange: (cropId: number, supplierId: number | null) => void;
+  onOpenOffer?: OpenSeedDemandOffer;
 }
 
-export function SeedDemandSupplier({ row, onChange }: SeedDemandSupplierProps) {
+export function SeedDemandSupplier({ row, onChange, onOpenOffer }: SeedDemandSupplierProps) {
   const { t } = useTranslation(SEED_DEMAND_NAMESPACES);
   const supplierOptions = row.supplier_options ?? [];
   if (supplierOptions.length === 0) {
     return (
-      <Link component={RouterLink} to={`/app/crops?cropId=${row.crop_id}&offer=new`} underline="hover" variant="body2">
+      <Link component={RouterLink} to={`/app/crops?cropId=${row.crop_id}&offer=new`} underline="hover" variant="body2"
+        {...offerLinkProps({ cropId: row.crop_id, offerId: 'new' }, onOpenOffer)}>
         <span aria-hidden="true">+ </span>{t('seedDemand.assignSupplierAction')}
       </Link>
     );
@@ -121,9 +144,10 @@ interface SeedDemandPackagesProps {
   row: SeedDemand;
   /** In a card the explanation stays inline instead of covering a table cell. */
   compact?: boolean;
+  onOpenOffer?: OpenSeedDemandOffer;
 }
 
-export function SeedDemandPackages({ row, compact = false }: SeedDemandPackagesProps) {
+export function SeedDemandPackages({ row, compact = false, onOpenOffer }: SeedDemandPackagesProps) {
   const { t } = useTranslation(SEED_DEMAND_NAMESPACES);
   const offerId = getPackageOfferId(row);
   const tooltip = getPackageBlockerTooltip(row, t);
@@ -153,6 +177,7 @@ export function SeedDemandPackages({ row, compact = false }: SeedDemandPackagesP
             underline="hover"
             variant="body2"
             sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5 }}
+            {...offerLinkProps({ cropId: row.crop_id, offerId }, onOpenOffer)}
           >
             <Inventory2OutlinedIcon fontSize="inherit" />
             {t('seedDemand.addPackageSize')}

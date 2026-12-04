@@ -41,18 +41,12 @@ import {
   Box,
   Button,
   Typography,
-  TextField,
-  FormControl,
-  InputLabel,
-  MenuItem,
-  IconButton,
   Checkbox,
   FormControlLabel,
   useMediaQuery,
   useTheme,
 } from '@mui/material';
 import type { AutocompleteChangeReason } from '@mui/material/Autocomplete';
-import DeleteIcon from '@mui/icons-material/Delete';
 import { cropAPI, supplierAPI } from '../api/api';
 import { useActiveSaveShortcut } from '../hooks/useActiveSaveShortcut';
 import { useDialogKeyboardScroll } from '../hooks/useDialogKeyboardScroll';
@@ -61,10 +55,6 @@ import { AppTooltip } from '../components/AppTooltip';
 import { hasEffectiveCropFormChanges } from './cropFormChangeDetection';
 import { isValidRotationBreakYears, validateCrop } from './validation';
 import { buildCropIdentityKey, normalizeCropIdentityValue } from './cropIdentity';
-import { TypeaheadSelect as Select } from '../components/inputs/TypeaheadSelect';
-import { LocalizedDecimalField } from '../components/inputs/LocalizedDecimalField';
-import { CurrencyField } from '../components/inputs/CurrencyField';
-import { SeedExemptionStatusField } from './SeedExemptionStatusField';
 import { BasicInfoSection } from './sections/BasicInfoSection';
 import { TimingSection } from './sections/TimingSection';
 import { YieldSection } from './sections/YieldSection';
@@ -79,7 +69,14 @@ import { TimingWindowsSection } from './sections/TimingWindowsSection';
 import { collectProjectTags } from './cropTags';
 import { useCompanionFormRows } from './useCompanionFormRows';
 import type { CompanionFormRow } from './companions';
-import { hasSupplierDataRowMissingSupplier, hasSupplierInformation } from './supplierDataRows';
+import { hasSupplierInformation } from './supplierDataRows';
+import {
+  getSupplierEntryIssues,
+  hasSupplierEntryIssue,
+  supplierEntryIndexesForSaveError,
+  useSupplierOfferEntries,
+} from './supplierOfferEntries';
+import { SupplierOffersSection } from './sections/SupplierOffersSection';
 import { SupplierFormDialog } from '../components/suppliers/SupplierFormDialog';
 import { findSpeciesCrop } from './cropHierarchy';
 import {
@@ -104,10 +101,6 @@ import { PublicCropSyncPanel } from './PublicCropSyncPanel';
 import { buildDefaultSyncChoices, type PublicCropSyncChoices } from './publicCropSync';
 import { pickLibraryChoices, pickLibraryLinkValues, planLibraryLink } from './libraryLink';
 import type { PublicCropSyncFieldChange } from '../api/types';
-import {
-  mediumStackedFieldSx,
-  wideSingleColumnFieldSx,
-} from '../components/forms/formLayout';
 
 /**
  * The optional first variety created alongside a brand-new crop. `draft`
@@ -149,6 +142,8 @@ interface CropFormProps {
    */
   onSwitchToAddVariety?: (speciesCrop: Crop) => void;
   title?: string;
+  /** Identifies the edited record beneath the title, e.g. the crop of the supplier editor. */
+  subtitle?: string;
   variant?: 'project' | 'publicLibrary';
   /** The dedicated supplier editor reuses these controls without general crop fields. */
   section?: 'crop' | 'supplierData';
@@ -200,9 +195,6 @@ const cropFormLayoutSx = {
   flex: '1 1 auto',
   minHeight: 0,
 } as const;
-
-// Vertical rhythm of the supplier data section (MUI spacing unit = 8px -> 14px).
-const SUPPLIER_SECTION_GAP = 1.75;
 
 // Neutral info right after a library entry was picked in this dialog. The
 // theme's info Alert is green, as is the variety highlight that marks a
@@ -277,6 +269,7 @@ export function CropForm({
   onEditCompanions,
   onSwitchToAddVariety,
   title,
+  subtitle,
   variant = 'project',
   section = 'crop',
   demandFocus,
@@ -469,6 +462,8 @@ export function CropForm({
   const [hasSubmitted, setHasSubmitted] = useState(false);
   const [showDiscardConfirm, setShowDiscardConfirm] = useState(false);
   const [supplierCreateTargetIndex, setSupplierCreateTargetIndex] = useState<number | null>(null);
+  const supplierEntries = useSupplierOfferEntries(formData.supplier_data?.length ?? 0);
+  const resetSupplierEntries = supplierEntries.reset;
   const isSavingRef = useRef(false);
   const [userInteracted, setUserInteracted] = useState(false);
   const createSupplierButtonRefs = useRef<Record<number, HTMLButtonElement | null>>({});
@@ -559,9 +554,10 @@ export function CropForm({
     setHasSubmitted(false);
     setSaveError('');
     setSupplierCreateTargetIndex(null);
+    resetSupplierEntries(buildInitialFormData(crop, initialDraft).supplier_data?.length ?? 0);
     isSavingRef.current = false;
     setUserInteracted(false);
-  }, [crop, initialDraft]);
+  }, [crop, initialDraft, resetSupplierEntries]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
   useEffect(() => {
@@ -1159,15 +1155,16 @@ export function CropForm({
     setHasSubmitted(true);
     const companionsValid = showSupplierDataSection || companionRows.validate();
     if (!validateAndSet(formData, 'submit') || !companionsValid) return;
-    if (showSupplierDataSection && hasSupplierDataRowMissingSupplier(formData.supplier_data)) {
-      setSaveError(t('form.supplierDataMissingSupplier'));
-      return;
-    }
-    if (showSupplierDataSection && formData.supplier_data?.some(
-      (row) => !row.package_currency && row.packaging_sizes?.some((pkg) => pkg.price != null),
-    )) {
-      setSaveError(t('form.offerCurrencyRequired'));
-      return;
+    if (showSupplierDataSection) {
+      const entryIssues = (formData.supplier_data ?? []).map(getSupplierEntryIssues);
+      const affected = entryIssues.flatMap((issues, index) => (hasSupplierEntryIssue(issues) ? [index] : []));
+      if (affected.length > 0) {
+        setSaveError(entryIssues.some((issues) => issues.missingSupplier)
+          ? t('form.supplierDataMissingSupplier')
+          : t('form.offerCurrencyRequired'));
+        supplierEntries.reveal(affected);
+        return;
+      }
     }
     if (!showSupplierDataSection && (duplicateErrorKey || isDuplicateChecking)) return;
     isSavingRef.current = true;
@@ -1225,6 +1222,9 @@ export function CropForm({
         describeLibraryPinError(extractApiErrorCode(error), t)
           ?? extractApiErrorMessage(error, t, t('messages.updateError'), 'crop_save'),
       );
+      if (showSupplierDataSection) {
+        supplierEntries.reveal(supplierEntryIndexesForSaveError(error, formData.supplier_data ?? []));
+      }
     } finally {
       isSavingRef.current = false;
       setIsSaving(false);
@@ -1345,34 +1345,6 @@ export function CropForm({
     onSave: submitActiveForm,
   });
 
-  const updateSupplierRow = (index: number, patch: Record<string, unknown>) => {
-    const nextRows = supplierRows.map((row, rowIndex) => (rowIndex === index ? { ...row, ...patch } : row));
-    handleChange('supplier_data', nextRows);
-  };
-  const addSupplierRow = () => {
-    handleChange('supplier_data', [...supplierRows, {
-      supplier_name_input: '',
-      packaging_sizes: [],
-      ...(defaultOfferCurrency ? { package_currency: defaultOfferCurrency } : {}),
-    }]);
-  };
-  const removeSupplierRow = (index: number) => {
-    handleChange('supplier_data', supplierRows.filter((_row, rowIndex) => rowIndex !== index));
-  };
-  const addPackageRow = (supplierIndex: number) => {
-    const currentPackages = supplierRows[supplierIndex]?.packaging_sizes ?? [];
-    updateSupplierRow(supplierIndex, { packaging_sizes: [...currentPackages, { size_value: 0, size_unit: 'g' }] });
-  };
-  const updatePackageRow = (supplierIndex: number, packageIndex: number, patch: Record<string, unknown>) => {
-    const currentPackages = supplierRows[supplierIndex]?.packaging_sizes ?? [];
-    const nextPackages = currentPackages.map((pkg, index) => (index === packageIndex ? { ...pkg, ...patch } : pkg));
-    updateSupplierRow(supplierIndex, { packaging_sizes: nextPackages });
-  };
-  const removePackageRow = (supplierIndex: number, packageIndex: number) => {
-    const currentPackages = supplierRows[supplierIndex]?.packaging_sizes ?? [];
-    updateSupplierRow(supplierIndex, { packaging_sizes: currentPackages.filter((_pkg, index) => index !== packageIndex) });
-  };
-
   // What every field section needs: values, errors, the variety highlight and library pins.
   const sectionProps = {
     formData,
@@ -1397,6 +1369,7 @@ export function CropForm({
         }
       }}
       aria-labelledby="crop-form-dialog-title"
+      aria-describedby={subtitle ? 'crop-form-dialog-subtitle' : undefined}
       maxWidth="md"
       fullWidth
       fullScreen={fullScreen}
@@ -1412,13 +1385,19 @@ export function CropForm({
       {/* A column flexbox, so the content scrolls between the title and the
           fixed footer also when the dialog fills the screen on a phone. */}
       <Box component="form" ref={formRef} onSubmit={handleSubmit} sx={cropFormLayoutSx}>
-        <DialogTitle id="crop-form-dialog-title">
+        <DialogTitle id="crop-form-dialog-title" sx={subtitle ? { pb: 0 } : undefined}>
           {title ?? (
             isProjectForm && formKind === 'variety'
               ? (isEdit ? t('form.editVarietyTitle') : t('form.createVarietyTitle'))
               : (isEdit ? t('form.editTitle') : t('form.createTitle'))
           )}
         </DialogTitle>
+        {subtitle ? (
+          <Typography id="crop-form-dialog-subtitle" variant="body2" color="text.secondary"
+            sx={{ px: 3, pb: 1.5, overflowWrap: 'anywhere' }}>
+            {subtitle}
+          </Typography>
+        ) : null}
         <DialogContent
           ref={dialogContentRef}
           dividers
@@ -1637,261 +1616,18 @@ export function CropForm({
             {extraSections}
             </>}
             {showSupplierDataSection ? (
-              <Box
-                data-testid="crop-supplier-data-section"
-                sx={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: SUPPLIER_SECTION_GAP,
-                  mt: 1,
+              <SupplierOffersSection
+                rows={supplierRows}
+                onRowsChange={(rows) => handleChange('supplier_data', rows)}
+                entries={supplierEntries}
+                supplierOptions={supplierOptions}
+                defaultOfferCurrency={defaultOfferCurrency}
+                showIssues={hasSubmitted}
+                onCreateSupplier={handleCreateSupplierClick}
+                registerCreateSupplierButton={(index, element) => {
+                  createSupplierButtonRefs.current[index] = element;
                 }}
-              >
-                <Typography variant="body2" color="text.secondary">
-                  {t('form.supplierDataSectionDescription')}
-                </Typography>
-                {supplierRows.length === 0 ? (
-                  <Typography variant="body2" color="text.secondary">
-                    {t('form.noSupplierDataRows')}
-                  </Typography>
-                ) : null}
-                {supplierRows.map((row, supplierIndex) => {
-                  const selectedSupplierId = row.supplier_id ?? row.supplier?.id ?? null;
-                  const availableSupplierIds = new Set(supplierOptions.map((supplier) => supplier.id));
-                  const hasSelectedSupplier = typeof selectedSupplierId === 'number';
-                  const isSelectedSupplierAvailable = hasSelectedSupplier && availableSupplierIds.has(selectedSupplierId);
-                  const selectValue = isSelectedSupplierAvailable ? String(selectedSupplierId) : '';
-                  const hasSupplierOptions = supplierOptions.length > 0;
-                  // Supplier-specific inputs stay unmounted until a supplier is picked so the
-                  // section never reserves height for fields that cannot be filled in yet.
-                  const showSupplierFields = hasSupplierOptions && isSelectedSupplierAvailable;
-
-                  return (
-                    <Box
-                      key={`supplier-row-${supplierIndex}`}
-                      data-testid="crop-supplier-data-row"
-                      sx={{
-                        border: '1px solid',
-                        borderColor: 'divider',
-                        borderRadius: 1,
-                        p: 1,
-                        display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'flex-start',
-                        gap: SUPPLIER_SECTION_GAP,
-                        minHeight: 0,
-                        flexGrow: 0,
-                      }}
-                    >
-                      {hasSupplierOptions ? (
-                        <FormControl size="small" sx={mediumStackedFieldSx}>
-                          <InputLabel id={`supplier-label-${supplierIndex}`} shrink>{t('form.supplier')}</InputLabel>
-                          <Select
-                            fullWidth
-                            labelId={`supplier-label-${supplierIndex}`}
-                            value={selectValue}
-                            label={t('form.supplier')}
-                            renderValue={(selected) => {
-                              if (!selected) {
-                                return (
-                                  <Typography component="span" color="text.secondary">
-                                    {t('form.supplierPlaceholder')}
-                                  </Typography>
-                                );
-                              }
-                              const selectedSupplier = supplierOptions.find((supplier) => String(supplier.id) === String(selected));
-                              return selectedSupplier?.name ?? '';
-                            }}
-                            onChange={(event) => {
-                              const selectedValue = String(event.target.value ?? '');
-
-                              const parsedSupplierId = Number(selectedValue);
-                              const selectedSupplier = supplierOptions.find((supplier) => supplier.id === parsedSupplierId);
-                              updateSupplierRow(supplierIndex, {
-                                supplier_id: parsedSupplierId,
-                                supplier: selectedSupplier,
-                                supplier_name_input: selectedSupplier ? undefined : row.supplier_name_input,
-                                supplier_name: selectedSupplier?.name ?? row.supplier_name,
-                              });
-                            }}
-                            displayEmpty
-                          >
-                            {supplierOptions.map((supplier) => (
-                              <MenuItem key={supplier.id} value={String(supplier.id)}>{supplier.name}</MenuItem>
-                            ))}
-                          </Select>
-                        </FormControl>
-                      ) : (
-                        <Box
-                          sx={{
-                            display: 'flex',
-                            alignItems: { xs: 'stretch', sm: 'center' },
-                            justifyContent: 'space-between',
-                            gap: 1,
-                            flexDirection: { xs: 'column', sm: 'row' },
-                            border: '1px solid',
-                            borderColor: 'surface.surfaceSoftBorder',
-                            borderRadius: 1,
-                            bgcolor: 'surface.surfaceSubtleBackground',
-                            px: 1.5,
-                            py: 1.25,
-                          }}
-                        >
-                          <Typography variant="body2" color="text.secondary">
-                            {t('form.noSuppliers')}
-                          </Typography>
-                          <Button
-                            ref={(element) => {
-                              createSupplierButtonRefs.current[supplierIndex] = element;
-                            }}
-                            variant="outlined"
-                            size="small"
-                            onClick={() => handleCreateSupplierClick(supplierIndex)}
-                          >
-                            {t('form.createSuppliers')}
-                          </Button>
-                        </Box>
-                      )}
-                      {hasSupplierOptions && !showSupplierFields ? (
-                        <Box
-                          data-testid="crop-supplier-data-hint"
-                          sx={{
-                            border: '1px solid',
-                            borderColor: 'surface.surfaceSoftBorder',
-                            borderRadius: 1,
-                            bgcolor: 'surface.surfaceSubtleBackground',
-                            px: 1.5,
-                            py: 1,
-                          }}
-                        >
-                          <Typography variant="body2" color="text.secondary">
-                            {t('form.supplierDataSelectSupplierHint')}
-                          </Typography>
-                        </Box>
-                      ) : null}
-                      {showSupplierFields ? (
-                        <>
-                          <TextField
-                            label={t('form.supplierProductNameLabel')}
-                            value={row.supplier_product_name ?? ''}
-                            onChange={(event) => updateSupplierRow(supplierIndex, { supplier_product_name: event.target.value })}
-                            sx={wideSingleColumnFieldSx}
-                          />
-                          <TextField
-                            label={t('form.supplierProductUrl')}
-                            value={row.supplier_product_url ?? ''}
-                            onChange={(event) => updateSupplierRow(supplierIndex, { supplier_product_url: event.target.value })}
-                            sx={wideSingleColumnFieldSx}
-                          />
-                          <TextField
-                            select
-                            label={t('form.seedStatus')}
-                            value={row.seed_status ?? 'unknown'}
-                            onChange={(event) => updateSupplierRow(supplierIndex, {
-                              seed_status: event.target.value as NonNullable<typeof row.seed_status>,
-                            })}
-                            sx={mediumStackedFieldSx}
-                          >
-                            {(['organic', 'in_conversion', 'conventional', 'unknown'] as const).map((value) => (
-                              <MenuItem key={value} value={value}>{t(`form.seedStatusOptions.${value}`)}</MenuItem>
-                            ))}
-                          </TextField>
-                          <SeedExemptionStatusField
-                            value={row.seed_exemption_status ?? 'unknown'}
-                            onChange={(value) => updateSupplierRow(supplierIndex, { seed_exemption_status: value })}
-                          />
-                          <LocalizedDecimalField
-                            label={t('form.germinationRate')}
-                            value={row.germination_rate}
-                            onValueChange={(value) => updateSupplierRow(supplierIndex, { germination_rate: value })}
-                            sx={mediumStackedFieldSx}
-                          />
-                          <TextField
-                            label={t('form.supplierSourceUrl')}
-                            value={row.source_url ?? ''}
-                            onChange={(event) => updateSupplierRow(supplierIndex, { source_url: event.target.value })}
-                            sx={wideSingleColumnFieldSx}
-                          />
-                          <TextField
-                            label={t('form.notes')}
-                            value={row.notes ?? ''}
-                            onChange={(event) => updateSupplierRow(supplierIndex, { notes: event.target.value })}
-                            multiline
-                            minRows={2}
-                            sx={wideSingleColumnFieldSx}
-                          />
-                          <Typography variant="subtitle2">{t('form.seedPackagesLabel')}</Typography>
-                          {Boolean(row.packaging_sizes?.length) && (
-                            <CurrencyField
-                              label={t('form.offerCurrency')}
-                              value={row.package_currency ?? ''}
-                              onChange={(value) => updateSupplierRow(supplierIndex, { package_currency: value })}
-                              sx={wideSingleColumnFieldSx}
-                            />
-                          )}
-                          {(row.packaging_sizes ?? []).map((pkg, packageIndex) => (
-                            <Box
-                              key={`pkg-${supplierIndex}-${packageIndex}`}
-                              sx={{
-                                display: 'grid',
-                                gridTemplateColumns: {
-                                  xs: 'minmax(0, 1fr) minmax(0, 1fr) auto',
-                                  sm: 'minmax(0, 180px) minmax(0, 140px) minmax(0, 180px) auto',
-                                },
-                                justifyContent: 'start',
-                                gap: 1,
-                                alignItems: 'center',
-                              }}
-                            >
-                              <LocalizedDecimalField
-                                label={t('form.seedAmountLabel')}
-                                value={pkg.size_value}
-                                onValueChange={(value) => updatePackageRow(supplierIndex, packageIndex, { size_value: value ?? 0 })}
-                                sx={{ minWidth: 0 }}
-                                inputMode={pkg.size_unit === 'seeds' ? 'numeric' : 'decimal'}
-                              />
-                              <Select
-                                value={pkg.size_unit}
-                                inputProps={{ 'aria-label': t('form.packageUnitLabel') }}
-                                onChange={(event) => updatePackageRow(supplierIndex, packageIndex, { size_unit: event.target.value })}
-                                sx={{ minWidth: 0 }}
-                              >
-                                <MenuItem value="g">{t('form.packageUnitGram')}</MenuItem>
-                                <MenuItem value="seeds">{t('form.packageUnitSeeds')}</MenuItem>
-                              </Select>
-                              <LocalizedDecimalField
-                                label={t('form.offerPackagePrice')}
-                                value={pkg.price}
-                                onValueChange={(value) => updatePackageRow(supplierIndex, packageIndex, { price: value })}
-                                sx={{ minWidth: 0, gridColumn: { xs: '1 / span 2', sm: 'auto' } }}
-                              />
-                              <IconButton
-                                color="error"
-                                onClick={() => removePackageRow(supplierIndex, packageIndex)}
-                                aria-label={t('form.removeSeedPackageAriaLabel')}
-                                sx={{
-                                  minWidth: 44,
-                                  minHeight: 44,
-                                  gridColumn: { xs: 3, sm: 'auto' },
-                                  gridRow: { xs: 2, sm: 'auto' },
-                                }}
-                              >
-                                <DeleteIcon fontSize="small" />
-                              </IconButton>
-                            </Box>
-                          ))}
-                        </>
-                      ) : null}
-                      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-                        {showSupplierFields ? (
-                          <Button variant="outlined" onClick={() => addPackageRow(supplierIndex)}>{t('form.addSeedPackage')}</Button>
-                        ) : null}
-                        <Button variant="outlined" color="error" onClick={() => removeSupplierRow(supplierIndex)}>{t('form.removeSupplierData')}</Button>
-                      </Box>
-                    </Box>
-                  );
-                })}
-                <Button variant="outlined" onClick={addSupplierRow}>{t('form.addSupplierData')}</Button>
-              </Box>
+              />
             ) : null}
           </Box>
         </DialogContent>

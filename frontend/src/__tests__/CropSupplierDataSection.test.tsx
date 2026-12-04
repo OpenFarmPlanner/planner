@@ -80,8 +80,9 @@ describe('CropSupplierDataSection', () => {
     server = { ...initial, supplier_data: [] };
     render(<Harness crop={server} />);
     expect(screen.getByText('Noch keine kulturspezifischen Lieferanteninformationen vorhanden.')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Lieferanteninformation hinzufügen' }));
-    const dialog = screen.getByRole('dialog');
+    fireEvent.click(screen.getByRole('button', { name: 'Lieferant zuordnen' }));
+    const dialog = screen.getByRole('dialog', { name: 'Lieferanten & Packungsgrößen' });
+    expect(dialog).toHaveAccessibleDescription('Carrot');
     fireEvent.mouseDown(await within(dialog).findByRole('combobox', { name: 'Saatgutlieferant' }));
     fireEvent.click(await screen.findByRole('option', { name: 'First supplier' }));
     fireEvent.change(within(dialog).getByRole('textbox', { name: 'Artikelbezeichnung beim Lieferanten' }), { target: { value: 'New article' } });
@@ -104,6 +105,65 @@ describe('CropSupplierDataSection', () => {
       expect.objectContaining({ id: 73, notes: 'Concurrent note' }),
     ]));
     expect(screen.getByText('Added elsewhere')).toBeInTheDocument();
+  });
+
+  it('assigns another supplier in the editor and merges both offers into the latest collection', async () => {
+    render(<Harness />);
+    await openSupplierAction('Lieferantendaten bearbeiten: First supplier');
+    const dialog = screen.getByRole('dialog');
+    await waitFor(() => expect(within(dialog).getByRole('combobox', { name: 'Saatgutlieferant' })).toHaveTextContent('First supplier'));
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Artikelbezeichnung beim Lieferanten' }), { target: { value: 'Updated article' } });
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Weiteren Lieferanten zuordnen' }));
+    const [first, added] = within(dialog).getAllByTestId('crop-supplier-data-row');
+    expect(within(first).getByRole('button', { name: /^First supplier/ })).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.mouseDown(within(added).getByRole('combobox', { name: 'Saatgutlieferant' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Third supplier' }));
+    fireEvent.click(within(added).getByRole('button', { name: 'Packungsgröße hinzufügen' }));
+    fireEvent.change(within(added).getByRole('textbox', { name: 'Menge' }), { target: { value: '50' } });
+    expect(within(added).getByRole('heading', { level: 3 })).toHaveTextContent('Third supplier1 Packungsgröße');
+
+    // The collapsed entry kept its draft.
+    fireEvent.click(within(first).getByRole('button', { name: /^First supplier/ }));
+    expect(within(first).getByRole('textbox', { name: 'Artikelbezeichnung beim Lieferanten' })).toHaveValue('Updated article');
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    const rows = api.patch.mock.calls[0][1];
+    expect(rows).toHaveLength(3);
+    expect(rows).toEqual([
+      expect.objectContaining({ id: 72, supplier_product_name: 'Second article', notes: 'Keep offer notes' }),
+      expect.objectContaining({ id: 71, supplier_product_name: 'Updated article' }),
+      expect.objectContaining({ supplier_id: 3, packaging_sizes: [expect.objectContaining({ size_value: 50, size_unit: 'g' })] }),
+    ]);
+  });
+
+  it('removes only the edited supplier data from its entry header', async () => {
+    render(<Harness />);
+    await openSupplierAction('Lieferantendaten bearbeiten: First supplier');
+    const dialog = screen.getByRole('dialog');
+    await waitFor(() => expect(within(dialog).getByRole('combobox', { name: 'Saatgutlieferant' })).toHaveTextContent('First supplier'));
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Lieferantendaten entfernen: First supplier' }));
+    expect(within(dialog).queryByTestId('crop-supplier-data-row')).not.toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Lieferant zuordnen' })).toHaveFocus();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    expect(api.patch).toHaveBeenCalledWith(8, [expect.objectContaining({ id: 72, supplier_id: 2, notes: 'Keep offer notes' })]);
+    expect(screen.queryByText('First article')).not.toBeInTheDocument();
+  });
+
+  it('offers no remove action on a new offer draft but lets an additional draft be discarded', async () => {
+    render(<CropSupplierDataSection crop={initial} crops={[initial]} requestedOffer="new" onCloseOffer={vi.fn()} />);
+    const dialog = await screen.findByRole('dialog');
+    const [draft] = within(dialog).getAllByTestId('crop-supplier-data-row');
+    expect(within(draft).getAllByRole('button')).toHaveLength(1);
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Weiteren Lieferanten zuordnen' }));
+    const discard = within(dialog).getByRole('button', { name: 'Eintrag verwerfen: Kein Lieferant ausgewählt' });
+    fireEvent.click(discard);
+    expect(within(dialog).getAllByTestId('crop-supplier-data-row')).toHaveLength(1);
   });
 
   it('preserves a failed edit and lets the user retry', async () => {

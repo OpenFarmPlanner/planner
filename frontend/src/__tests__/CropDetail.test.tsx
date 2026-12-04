@@ -792,7 +792,7 @@ describe('CropDetail Component', () => {
     ]);
     expect(screen.queryByText(translations.crops.noData)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: translations.crops.taskTemplates.add })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: translations.crops.form.addSupplierData })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: translations.crops.supplierData.assign })).toBeInTheDocument();
   });
 
   it('shows only the filled-in fields of a section with mixed values, keeping 0 and false values', () => {

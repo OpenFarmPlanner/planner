@@ -493,7 +493,7 @@ test('supplier seed statuses persist and fit the existing responsive editor', as
   await expect(cropDialog).not.toBeVisible();
   await expect(page.locator('#root')).not.toHaveAttribute('aria-hidden', 'true');
   await selectSupplierOfferAction(page, 'Status supplier', 'Lieferantendaten bearbeiten: Status supplier');
-  const dialog = page.getByRole('dialog', { name: 'Kulturspezifische Lieferantendaten' });
+  const dialog = page.getByRole('dialog', { name: 'Lieferanten & Packungsgrößen' });
   const seedStatus = dialog.getByRole('combobox', { name: 'Saatgutstatus', exact: true });
   const exemptionHelp = dialog.getByRole('button', { name: 'Hilfe zur Saatgut-Ausnahme' });
   const currency = dialog.getByRole('combobox', { name: 'Währung des Angebots' });
@@ -618,14 +618,14 @@ test('supplier editor retains failed drafts and explicitly clears all supplier r
   });
   await page.goto(`/app/crops?cropId=${crop.id}`);
   await selectSupplierOfferAction(page, 'Draft supplier', 'Lieferantendaten bearbeiten: Draft supplier');
-  const dialog = page.getByRole('dialog', { name: 'Kulturspezifische Lieferantendaten' });
+  const dialog = page.getByRole('dialog', { name: 'Lieferanten & Packungsgrößen' });
   const product = dialog.getByRole('textbox', { name: 'Artikelbezeichnung beim Lieferanten' });
   await product.fill('Retained draft');
   await page.route(`**/api/crops/${crop.id}/`, (route) => route.fulfill({ status: 500, body: 'Unavailable' }), { times: 1 });
   await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(dialog.getByRole('alert')).toBeVisible();
   await expect(product).toHaveValue('Retained draft');
-  await dialog.getByRole('button', { name: 'Lieferantendaten entfernen', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Lieferantendaten entfernen: Draft supplier', exact: true }).click();
   await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(dialog).not.toBeVisible();
   const saved = await apiRequest<{ name: string; notes: string; supplier_data: unknown[] }>(page, 'GET', `/crops/${crop.id}/`);
@@ -647,10 +647,10 @@ test('supplier section adds, edits and deletes one offer without changing other 
   });
   await page.goto(`/app/crops?cropId=${crop.id}`);
   const section = page.getByRole('region', { name: 'Lieferantendaten', exact: true });
-  const add = section.getByRole('button', { name: 'Lieferanteninformation hinzufügen' });
+  const add = section.getByRole('button', { name: 'Lieferant zuordnen', exact: true });
   await add.focus();
   await page.keyboard.press('Enter');
-  const dialog = page.getByRole('dialog', { name: 'Kulturspezifische Lieferantendaten' });
+  const dialog = page.getByRole('dialog', { name: 'Lieferanten & Packungsgrößen' });
   await dialog.getByRole('combobox', { name: 'Saatgutlieferant', exact: true }).click();
   await page.getByRole('option', { name: 'Offer C', exact: true }).click();
   await dialog.getByRole('textbox', { name: 'Artikelbezeichnung beim Lieferanten' }).fill('New C');
@@ -680,4 +680,95 @@ test('supplier section adds, edits and deletes one offer without changing other 
     await page.setViewportSize(viewport);
     expect(await section.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
   }
+});
+
+test('supplier editor assigns another supplier with package sizes and discards a cancelled new offer', async ({ page, request }, testInfo) => {
+  await loginWithDeterministicProject(page, request, `supplier-entries-${testInfo.workerIndex}`);
+  const first = await apiRequest<{ id: number }>(page, 'POST', '/suppliers/', { name: 'Entry supplier A' });
+  await apiRequest(page, 'POST', '/suppliers/', { name: 'Entry supplier B' });
+  const crop = await apiRequest<{ id: number; supplier_data: { id: number }[] }>(page, 'POST', '/crops/', {
+    name: 'Entry carrot', variety: 'Nantaise',
+    supplier_data_input: [{ supplier_id: first.id, supplier_product_name: 'Article A', packaging_sizes: [{ size_value: 25, size_unit: 'g' }] }],
+  });
+
+  await page.goto(`/app/crops?cropId=${crop.id}&offer=${crop.supplier_data[0].id}`);
+  const dialog = page.getByRole('dialog', { name: 'Lieferanten & Packungsgrößen' });
+  await expect(dialog).toHaveAccessibleDescription('Entry carrot (Nantaise)');
+  const entries = dialog.getByTestId('crop-supplier-data-row');
+  const firstToggle = entries.nth(0).getByRole('button', { name: /^Entry supplier A/ });
+  await expect(firstToggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(firstToggle).toContainText('1 Packungsgröße');
+  // Suppliers load after the dialog opens; until then an entry offers to create one.
+  await expect(entries.nth(0).getByRole('combobox', { name: 'Saatgutlieferant', exact: true })).toHaveText('Entry supplier A');
+
+  await dialog.getByRole('button', { name: 'Weiteren Lieferanten zuordnen', exact: true }).click();
+  await expect(firstToggle).toHaveAttribute('aria-expanded', 'false');
+  const added = entries.nth(1);
+  const addedSupplier = added.getByRole('combobox', { name: 'Saatgutlieferant', exact: true });
+  await expect(addedSupplier).toBeFocused();
+  await addedSupplier.click();
+  await page.getByRole('option', { name: 'Entry supplier B', exact: true }).click();
+  const addPackage = added.getByRole('button', { name: 'Packungsgröße hinzufügen', exact: true });
+  await addPackage.click();
+  const amounts = added.getByRole('textbox', { name: 'Menge', exact: true });
+  await expect(amounts.last()).toBeFocused();
+  await amounts.last().fill('50');
+  await addPackage.click();
+  await expect(amounts).toHaveCount(2);
+  await added.getByRole('button', { name: 'Packungsgröße entfernen', exact: true }).last().click();
+  await expect(amounts).toHaveCount(1);
+  await expect(addPackage).toBeFocused();
+  await expect(added.getByRole('combobox', { name: 'Währung des Angebots', exact: true })).toHaveValue(/^EUR/);
+
+  const content = dialog.locator('.MuiDialogContent-root');
+  const discardAdded = added.getByRole('button', { name: 'Eintrag verwerfen: Entry supplier B', exact: true });
+  for (const [width, height] of [[320, 720], [375, 800], [800, 375], [768, 900], [1440, 900]]) {
+    await page.setViewportSize({ width, height });
+    expect(await content.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+    await expect(dialog.getByRole('button', { name: 'Speichern', exact: true })).toBeInViewport();
+    await discardAdded.scrollIntoViewIfNeeded();
+    await expect(discardAdded).toBeInViewport();
+    // Review artifacts only; the layout is asserted functionally.
+    await page.screenshot({ path: testInfo.outputPath(`supplier-entries-${width}x${height}.png`) });
+  }
+  for (const [width, height] of [[375, 800], [1440, 900]]) {
+    await page.setViewportSize({ width, height });
+    const enlargedText = await page.addStyleTag({ content: 'html { font-size: 200%; }' });
+    expect(await content.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+    await discardAdded.scrollIntoViewIfNeeded();
+    await expect(discardAdded).toBeInViewport();
+    await page.screenshot({ path: testInfo.outputPath(`supplier-entries-${width}x${height}-text-200.png`) });
+    await enlargedText.evaluate((element) => element.remove());
+  }
+
+  const write = page.waitForResponse((response) => response.url().includes(`/api/crops/${crop.id}/`) && response.request().method() === 'PATCH');
+  await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
+  expect((await write).ok()).toBe(true);
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(new RegExp(`/app/crops\\?cropId=${crop.id}$`));
+  const saved = await apiRequest<{ supplier_data: { supplier: { name: string }; supplier_product_name: string; packaging_sizes: unknown[] }[] }>(
+    page, 'GET', `/crops/${crop.id}/`,
+  );
+  expect(saved.supplier_data).toHaveLength(2);
+  expect(saved.supplier_data.find((row) => row.supplier.name === 'Entry supplier A')).toMatchObject({
+    supplier_product_name: 'Article A', packaging_sizes: [{ size_value: 25, size_unit: 'g' }],
+  });
+  expect(saved.supplier_data.find((row) => row.supplier.name === 'Entry supplier B')?.packaging_sizes)
+    .toEqual([expect.objectContaining({ size_value: 50, size_unit: 'g' })]);
+
+  await page.goto(`/app/crops?cropId=${crop.id}&offer=new`);
+  await expect(dialog).toBeVisible();
+  await expect(entries).toHaveCount(1);
+  // The requested new draft has nothing to remove; Cancel leaves it.
+  await expect(entries.nth(0).getByRole('button')).toHaveCount(1);
+  await entries.nth(0).getByRole('combobox', { name: 'Saatgutlieferant', exact: true }).click();
+  await page.getByRole('option', { name: 'Entry supplier A', exact: true }).click();
+  await dialog.getByRole('textbox', { name: 'Artikelbezeichnung beim Lieferanten' }).fill('Discarded article');
+  await dialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  const discard = page.getByRole('dialog', { name: 'Änderungen verwerfen?' });
+  await discard.getByRole('button', { name: 'Verwerfen', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(new RegExp(`/app/crops\\?cropId=${crop.id}$`));
+  const unchanged = await apiRequest<{ supplier_data: unknown[] }>(page, 'GET', `/crops/${crop.id}/`);
+  expect(unchanged.supplier_data).toHaveLength(2);
 });

@@ -1,7 +1,7 @@
 import { TableExportAction } from '../export/TableExportAction';
 import { loadRetryAlertSx } from '../components/loadRetryStyles';
 import LoadRetryButton from '../components/LoadRetryButton';
-import { useCallback, useEffect, useMemo, useState, type KeyboardEvent, type MouseEvent, type TouchEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type TouchEvent } from 'react';
 import { Link as RouterLink, useNavigate } from 'react-router';
 import {
   Alert,
@@ -26,7 +26,7 @@ import type { SystemStyleObject } from '@mui/system';
 import EditIcon from '@mui/icons-material/Edit';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import { bedAPI, cropAPI, fieldAPI, locationAPI, plantingPlanAPI, seedDemandAPI } from '../api/api';
-import type { SeedDemand } from '../api/types';
+import type { Crop, CropSupplierData, SeedDemand } from '../api/types';
 import { useTranslation } from '../i18n';
 import { ContextMenuActionItem } from '../components/contextMenu/ContextMenuActionItem';
 import { ContextMenuIndicator } from '../components/contextMenu/ContextMenuIndicator';
@@ -54,6 +54,7 @@ import {
   getRequiredAmountDiagnostic,
   hasPackageInformation,
   type SeedDemandInputLabelContext,
+  type SeedDemandOfferTarget,
 } from './seedDemandDiagnostics';
 import { formatPackageSelection, formatSeedDemandAmount } from './seedDemandFormat';
 import {
@@ -64,6 +65,8 @@ import {
   SeedDemandSupplier,
 } from './SeedDemandCells';
 import { formatCropDisplayName } from '../crops/cropDisplay';
+import { CropSupplierOfferEditor } from '../crops/CropSupplierOfferEditor';
+import { useOverlayHistory } from '../hooks/useOverlayHistory';
 import { getActiveFormattingLocale } from '../utils/numberLocalization';
 
 // Stable identity so the memos downstream do not see a new array on every
@@ -76,6 +79,13 @@ const SEED_DEMAND_ITEM_SELECTOR = '[data-seed-demand-crop-id]';
 const compactLayoutQuery = (theme: Theme): string => (
   `${theme.breakpoints.down('sm')}, (max-width: 900px) and (max-height: 500px)`
 );
+
+interface OfferEditorState {
+  crop: Crop;
+  offer?: CropSupplierData;
+}
+
+type OfferNotice = 'unavailable' | 'loadError';
 
 const formatPlanDate = (isoDate: string): string => (
   new Date(`${isoDate}T00:00:00`).toLocaleDateString(getActiveFormattingLocale())
@@ -160,6 +170,11 @@ export default function SeedDemandPage() {
   const [fetchError, setError] = useState<string | null>(null);
   const [setupCounts, setSetupCounts] = useState<ProjectSetupCounts>(NO_PROJECT_SETUP);
   const [cropLabels, setCropLabels] = useState<ReadonlyMap<number, string>>(() => new Map());
+  const [offerEditor, setOfferEditor] = useState<OfferEditorState | null>(null);
+  const [offerNotice, setOfferNotice] = useState<OfferNotice | null>(null);
+  const isOpeningOfferRef = useRef(false);
+  // After a save, the row whose refreshed content may no longer contain the link the editor was opened from.
+  const focusAfterRefreshRef = useRef<{ cropId: number; rowsBefore: SeedDemand[] } | null>(null);
   const theme = useTheme();
   const isCompactLayout = useMediaQuery(compactLayoutQuery(theme));
   const inputLabelContext = useMemo<SeedDemandInputLabelContext>(
@@ -279,6 +294,56 @@ export default function SeedDemandPage() {
       setIsLoading(false);
     }
   };
+
+  // Reloads the rows without replacing the table by a spinner, so scroll and focus stay.
+  const refreshRows = async () => {
+    try {
+      const response = await seedDemandAPI.list();
+      setRows(response.data.results ?? []);
+    } catch {
+      setError(t('seedDemand.loadError'));
+    }
+  };
+
+  const openOfferEditor = async ({ cropId, offerId }: SeedDemandOfferTarget) => {
+    if (isOpeningOfferRef.current) return;
+    isOpeningOfferRef.current = true;
+    setOfferNotice(null);
+    try {
+      const crop = (await cropAPI.get(cropId)).data;
+      const offer = offerId === 'new' ? undefined : crop.supplier_data?.find((row) => row.id === offerId);
+      if (offerId !== 'new' && !offer) {
+        setOfferNotice('unavailable');
+        await refreshRows();
+        return;
+      }
+      setOfferEditor({ crop, offer });
+    } catch {
+      setOfferNotice('loadError');
+    } finally {
+      isOpeningOfferRef.current = false;
+    }
+  };
+  const handleOpenOffer = (target: SeedDemandOfferTarget): void => {
+    void openOfferEditor(target);
+  };
+  const closeOfferEditor = useCallback(() => setOfferEditor(null), []);
+  // On phones the full-screen editor closes with the browser's Back button, as other overlays do.
+  useOverlayHistory({
+    open: offerEditor !== null,
+    onClose: closeOfferEditor,
+    historyKey: 'seedDemandOfferEditor',
+    enabled: isCompactLayout,
+  });
+
+  useEffect(() => {
+    const pending = focusAfterRefreshRef.current;
+    if (!pending || offerEditor || pending.rowsBefore === loadedRows) return;
+    focusAfterRefreshRef.current = null;
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && active !== document.body && active.isConnected) return;
+    document.querySelector<HTMLElement>(`[data-seed-demand-crop-id="${pending.cropId}"]`)?.focus();
+  }, [loadedRows, offerEditor]);
 
   const handleSupplierChange = async (cropId: number, supplierId: number | null) => {
     setIsLoading(true);
@@ -508,6 +573,11 @@ export default function SeedDemandPage() {
           <TableExportAction projectId={activeProjectId} title={t('seedDemand.title')}
             load={async ({ list }) => getTableClipboardRows(await list<SeedDemand>('/seed-demand/'))} />
         </Box>}
+        {offerNotice && (
+          <Alert severity={offerNotice === 'loadError' ? 'error' : 'info'} onClose={() => setOfferNotice(null)} sx={{ mb: 1.25 }}>
+            {offerNotice === 'loadError' ? t('seedDemand.offerLoadError') : t('seedDemand.offerUnavailable')}
+          </Alert>
+        )}
         {isLoading && <CircularProgress />}
         {error && <Alert severity="error" sx={loadRetryAlertSx} action={<LoadRetryButton disabled={isLoading} onClick={() => { void loadRows(); }} />}>{error}</Alert>}
 
@@ -567,14 +637,14 @@ export default function SeedDemandPage() {
                             sx={{ my: -0.75, '@media (hover: none)': { display: 'none' } }}
                           />
                         </Stack>
-                        <SeedDemandBlockers row={row} labelContext={inputLabelContext} />
+                        <SeedDemandBlockers row={row} labelContext={inputLabelContext} onOpenOffer={handleOpenOffer} />
                         <Box sx={seedDemandCardFieldsSx}>
                           <SeedDemandCardField label={t('seedDemand.columns.supplier')}>
-                            <SeedDemandSupplier row={row} onChange={handleSupplierSelection} />
+                            <SeedDemandSupplier row={row} onChange={handleSupplierSelection} onOpenOffer={handleOpenOffer} />
                           </SeedDemandCardField>
                           {hasPackageInformation(row) && (
                             <SeedDemandCardField label={t('seedDemand.columns.packages')}>
-                              <SeedDemandPackages row={row} compact />
+                              <SeedDemandPackages row={row} compact onOpenOffer={handleOpenOffer} />
                             </SeedDemandCardField>
                           )}
                         </Box>
@@ -630,15 +700,15 @@ export default function SeedDemandPage() {
                     <TableCell align={hasAmount ? 'right' : 'left'}>
                       {hasAmount ? <SeedDemandAmount row={row} /> : (
                         <Box sx={seedDemandBlockersCellSx}>
-                          <SeedDemandBlockers row={row} labelContext={inputLabelContext} />
+                          <SeedDemandBlockers row={row} labelContext={inputLabelContext} onOpenOffer={handleOpenOffer} />
                         </Box>
                       )}
                     </TableCell>
                     <TableCell sx={seedDemandSupplierCellSx}>
-                      <SeedDemandSupplier row={row} onChange={handleSupplierSelection} />
+                      <SeedDemandSupplier row={row} onChange={handleSupplierSelection} onOpenOffer={handleOpenOffer} />
                     </TableCell>
                     <TableCell sx={{ position: 'relative' }}>
-                      <SeedDemandPackages row={row} />
+                      <SeedDemandPackages row={row} onOpenOffer={handleOpenOffer} />
                     </TableCell>
                   </TableRow>
                 );
@@ -676,6 +746,20 @@ export default function SeedDemandPage() {
           onClose={closeContextMenu}
         />
       </CustomContextMenu>
+      {offerEditor && (
+        <CropSupplierOfferEditor
+          crop={offerEditor.crop}
+          crops={[offerEditor.crop]}
+          offer={offerEditor.offer}
+          onSaved={() => {
+            if (offerEditor.crop.id !== undefined) {
+              focusAfterRefreshRef.current = { cropId: offerEditor.crop.id, rowsBefore: loadedRows };
+            }
+            void refreshRows();
+          }}
+          onClose={closeOfferEditor}
+        />
+      )}
     </PageContainer>
   );
 }

@@ -190,6 +190,11 @@ describe('getSeedDemandInputLinks', () => {
     const offerRow = row({ supplier_options: [{ supplier_id: 10, supplier_name: 'Saatgut Nord', offer_id: 27 }] });
     expect(getSeedDemandInputLinks(offerRow, [
       { crop_id: 1, offer_id: 27, field: 'thousand_kernel_weight_g' },
-    ], t, context)).toEqual([{ label: 'TKG ergänzen\u00a0· Saatgut Nord', path: '/app/crops?cropId=1&offer=27' }]);
+    ], t, context)).toEqual([{
+      label: 'TKG ergänzen\u00a0· Saatgut Nord',
+      path: '/app/crops?cropId=1&offer=27',
+      // Seed demand opens this offer in place; the path stays the Cultures deep link.
+      offer: { cropId: 1, offerId: 27 },
+    }]);
   });
 });
