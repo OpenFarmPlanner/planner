@@ -604,7 +604,7 @@
       "supplier": "Leverancier",
       "image": "Afbeelding",
       "selectedSeedDemandSupplier": "Leverancier voor zaadbehoefte",
-      "timingWindows": "Periodes"
+      "timingWindows": "Seizoensperioden"
     },
     "objectTypes": {
       "crop": "Gewas",
@@ -873,7 +873,7 @@
         "basics": "Basisregels",
         "varieties": "Gewas en ras",
         "quantities": "Hoeveelheden en opbrengsten",
-        "timing": "Perioden",
+        "timing": "Seizoensperioden",
         "notes": "Lijsten met notities",
         "suppliers": "Aanbiedingen van leveranciers",
         "plantHealth": "Plagen en ziekten"
@@ -900,6 +900,7 @@
         "weeks": "Weken: ‘{{weekExample}}’",
         "short": "Korte vorm met maanddelen: ‘03a-04c’ (a = eerste, b = tweede, c = laatste deel van de maand)",
         "several": "Scheid meerdere perioden met ‘;’.",
+        "durations": "‘{{harvest}}’ telt de dagen van begin tot einde van de oogst van één teelt. De gebruikelijke oogstmaanden of -weken horen in ‘{{window}}’.",
         "noDates": "Exacte data zijn niet mogelijk.",
         "preview": "In het voorbeeld zie je hoe elke waarde is gelezen."
       },
@@ -2136,8 +2137,7 @@
     }
   },
   "timingWindows": {
-    "sectionTitle": "Periodes",
-    "editorTitle": "Seizoensperioden",
+    "sectionTitle": "Seizoensperioden",
     "done": "Gereed",
     "categoryHeadings": {
       "pre_cultivation": "Opkweek",

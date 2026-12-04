@@ -129,17 +129,19 @@ FR/ES/IT: `_one`, `_many`, `_other`. French treats **0 as singular**
 | Reserve für Ausfälle | Reserve for losses | Réserve pour pertes | Reserva por pérdidas | riserva per le perdite | reserva para perdas | reserve voor uitval |
 | Pflanzwoche | Planting week | Semaine de plantation | Semana de trasplante | settimana di trapianto | semana de transplantação | plantweek |
 | Anzucht | Propagation | Pépinière † | Semillero † | vivaio † | viveiro † | opkweek |
-| Zeitraum (Anzucht-, Direktsaat-, Pflanzungs-) | Time window | Période | Periodo | periodo | período | periode |
-| Anzuchtzeitraum | Propagation window | Période de semis en pépinière | Periodo de siembra en semillero | periodo di semina in vivaio | período de sementeira em viveiro | opkweekperiode |
-| Direktsaatzeitraum | Direct sowing window | Période de semis direct | Periodo de siembra directa | periodo di semina diretta | período de sementeira direta | directezaaiperiode |
-| Pflanzzeitraum | Transplanting window | Période de plantation | Periodo de trasplante | periodo di trapianto | período de transplantação | uitplantperiode |
-| Ernte (berechnet) | Harvest (calculated) | Récolte (calculée) | Cosecha (calculada) | raccolta calcolata | colheita calculada | berekende oogst |
+| Saisonale Zeiträume (section title) | Seasonal time windows | Périodes saisonnières | Periodos estacionales | periodi stagionali | períodos sazonais | seizoensperioden |
+| Zeitfenster (Anzucht-, Direktsaat-, Pflanz-, Ernte-) | Time window | Période | Periodo | periodo | período | periode |
+| Anzuchtfenster | Propagation window | Période de semis en pépinière | Periodo de siembra en semillero | periodo di semina in vivaio | período de sementeira em viveiro | opkweekperiode |
+| Direktsaatfenster | Direct sowing window | Période de semis direct | Periodo de siembra directa | periodo di semina diretta | período de sementeira direta | periode voor directe zaai |
+| Pflanzfenster | Transplanting window | Période de plantation | Periodo de trasplante | periodo di trapianto | período de transplantação | periode voor uitplanten |
+| Erntefenster | Harvest window | Période de récolte | Periodo de cosecha | periodo di raccolta | período de colheita | oogstperiode |
+| Ernte (berechnet) | Harvest (calculated) | Récolte (calculée) | Cosecha (calculada) | raccolta (calcolata) | colheita calculada | oogst (berekend) |
 | Monatsdrittel (Anfang / Mitte / Ende) | Third of the month (early / mid / late) | Décade (début / mi- / fin) | Decena del mes (principios / mediados / finales) | decade (inizio / metà / fine) | decêndio (início / meados / fim) | maanddeel (begin / midden / eind) |
 | Kalenderwoche (KW) | Calendar week (week) | Semaine (sem.) | Semana (sem.) | settimana (sett.) | semana (sem.) | week (wk.) |
 | Über den Jahreswechsel | Across the turn of the year | À cheval sur deux années | Abarca el cambio de año | a cavallo di due anni | entre dois anos | over de jaarwisseling |
-| Anzuchtdauer | Propagation duration | Durée en pépinière | Duración en semillero | durata in vivaio | duração em viveiro | opkweekduur |
-| Kulturdauer / Wachstumszeit | Growth duration | Durée de culture | Duración del cultivo | durata della coltura | duração da cultura | groeiduur |
-| Erntedauer / Erntezeit | Harvest duration | Durée de récolte | Duración de la cosecha | durata della raccolta | duração da colheita | oogstduur |
+| Anzuchtdauer (Tage) | Propagation duration (days) | Durée en pépinière (jours) | Duración en semillero (días) | durata in vivaio (giorni) | duração em viveiro (dias) | opkweekduur (dagen) |
+| Wachstumsdauer (Tage) | Growth duration (days) | Durée de culture (jours) | Duración del cultivo (días) | durata della coltura (giorni) | duração da cultura (dias) | groeiduur (dagen) |
+| Erntedauer (Tage) | Harvest duration (days) | Durée de récolte (jours) | Duración de la cosecha (días) | durata della raccolta (giorni) | duração da colheita (dias) | oogstduur (dagen) |
 | Pflanzabstand | In-row spacing | Espacement sur le rang | Distancia entre plantas | distanza sulla fila | distância entre plantas | plantafstand |
 | Reihenabstand | Row spacing | Espacement entre les rangs | Distancia entre filas | distanza tra le file | distância entre linhas | rijafstand |
 | Abstände | Spacing | Espacements | Distancias | distanze | distâncias | afstanden |
@@ -184,6 +186,39 @@ FR/ES/IT: `_one`, `_many`, `_other`. French treats **0 as singular**
 | Guter / schlechter Nachbar | Good / bad neighbor | Bon / mauvais voisin | Buen / mal vecino | buon / cattivo vicino | bom / mau vizinho | goede / slechte buur |
 | Kulturbibliothek-Eintrag | Library entry | Fiche de la bibliothèque | Ficha de la biblioteca | voce della biblioteca | entrada da biblioteca | bibliotheekitem |
 | Synonym | Synonym | Synonyme | Sinónimo | sinonimo | sinónimo | synoniem |
+
+### Seasonal time windows and durations
+
+Three concepts stay apart (#2133, replacing the open #2039 decision):
+
+- **Durations** are days of one planting: *Anzuchtdauer*, *Wachstumsdauer*
+  and *Erntedauer (Tage)*. The harvest duration counts the days one planting
+  stays harvestable. Never use *Erntezeit*, *Wachstumszeit* or *Kulturdauer*
+  for these fields; drop "(Tage)" only where the unit is shown next to the
+  value.
+- **Seasonal windows** are general calendar ranges of a crop. The section is
+  *Saisonale Zeiträume*; a label that stands on its own (spreadsheet header,
+  history or import-preview label, accessible name, planting-plan hint) is the
+  full window name from the table above. Each language uses one concept word
+  for all four kinds (German *-fenster*, English *window*, French *période*,
+  Spanish and Italian *periodo*, Portuguese *período*, Dutch *periode*); the
+  German compound pattern is not forced on other languages.
+- **Short activity labels** inside the section (editor categories, detail
+  summary, year-bar lanes, project-export values), in this order:
+
+  | DE | EN | FR | ES | IT | PT (pt-PT) | NL |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | Anzucht | Propagation | Pépinière | Semillero | Vivaio | Viveiro | Opkweek |
+  | Direktsaat | Direct sowing | Semis direct | Siembra directa | Semina diretta | Sementeira direta | Directe zaai |
+  | Pflanzung | Transplanting | Plantation | Trasplante | Trapianto | Transplantação | Uitplanten |
+  | Ernte | Harvest | Récolte | Cosecha | Raccolta | Colheita | Oogst |
+
+*Ernte (berechnet)* stays the label of the calculated fallback lane. The
+perennial *Jährliches Erntefenster*, a plan's harvest dates (*Erntebeginn*,
+*Ernteende*, the yearly harvest windows of a planting plan) and recorded
+harvests are separate concepts. Cultivation methods (*Direktsaat*,
+*Pflanzung* as *Anbauart*) keep their own labels. Prior headers remain import
+aliases ([timing windows](timing-windows.md#kinds-and-terms)).
 
 ## Planning
 

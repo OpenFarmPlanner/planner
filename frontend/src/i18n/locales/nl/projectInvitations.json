@@ -158,7 +158,7 @@
       "crop_supplier_data": "Leveranciersaanbiedingen",
       "harvest_record": "Oogsten",
       "harvest_allocation": "Oogstverdelingen",
-      "timing_window": "Teeltperioden",
+      "timing_window": "Seizoensperioden",
       "geometry_version": "Gebiedsgeometrie"
     },
     "field": {

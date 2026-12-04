@@ -126,6 +126,7 @@ export function CropImportFormatHelp({ t }: { t: Translator }) {
       }),
       t('import.help.timing.short'),
       t('import.help.timing.several'),
+      t('import.help.timing.durations', { harvest: header('harvest_duration_days'), window: header('harvest_windows') }),
       t('import.help.timing.noDates'),
       t('annualHarvest.importFormat', {
         window: header('annual_harvest_window'), delay: header('first_harvest_delay_years'),

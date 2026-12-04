@@ -158,7 +158,7 @@
       "crop_supplier_data": "Lieferangebote",
       "harvest_record": "Ernten",
       "harvest_allocation": "Erntezuordnungen",
-      "timing_window": "Anbauzeitfenster",
+      "timing_window": "Saisonale Zeiträume",
       "geometry_version": "Flächengeometrie"
     },
     "field": {

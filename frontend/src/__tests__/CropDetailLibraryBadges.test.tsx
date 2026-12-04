@@ -279,7 +279,7 @@ describe('CropDetail locally pinned fields', () => {
 
     fireEvent.mouseOver(chip);
     expect(await screen.findByRole('tooltip', {}, { timeout: 4000 })).toHaveTextContent(
-      'Diese Werte gelten nur für deinen Betrieb und werden bei Updates der Kulturbibliothek nicht überschrieben: Wachstumszeit (Tage).',
+      'Diese Werte gelten nur für deinen Betrieb und werden bei Updates der Kulturbibliothek nicht überschrieben: Wachstumsdauer (Tage).',
     );
   });
 });

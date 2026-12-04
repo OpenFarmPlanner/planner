@@ -154,7 +154,8 @@
             "Aggiungi varietà a una coltura. I valori non inseriti per una varietà vengono ereditati dalla coltura.",
             "{{moreIcon}} apre altre azioni come versioni, esportazione o eliminazione della coltura selezionata.",
             "Usa «Importa/Esporta» per scambiare colture tramite foglio di calcolo. Puoi scaricare un modello nella finestra di importazione.",
-            "Condividi le tue colture con «Condividi nella biblioteca» nella coltura oppure con l'icona accanto alla coltura nell'elenco. Nella biblioteca trovi le colture di altre persone e puoi importarle nel tuo progetto."
+            "Condividi le tue colture con «Condividi nella biblioteca» nella coltura oppure con l'icona accanto alla coltura nell'elenco. Nella biblioteca trovi le colture di altre persone e puoi importarle nel tuo progetto.",
+            "La durata della raccolta conta i giorni tra inizio e fine raccolta di una serie. I periodi stagionali indicano i mesi o le settimane abituali dell’anno."
           ]
         },
         {

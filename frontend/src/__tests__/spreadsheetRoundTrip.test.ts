@@ -486,6 +486,108 @@ describe('crop spreadsheet export → import round trip', () => {
   });
 });
 
+describe('seasonal timing-window and duration columns (#2133)', () => {
+  const originalLanguage = i18n.language;
+  afterEach(async () => {
+    await i18n.changeLanguage(originalLanguage);
+  });
+
+  const FORMATS = ['csv', 'xlsx', 'ods'] as const;
+  const decadeWindow = (kind: CropTimingWindow['kind'], start: number, startDecade: 'early' | 'mid' | 'late', end: number, endDecade: 'early' | 'mid' | 'late') =>
+    ({ ...emptyTimingWindow(kind, 'decade'), start_month: start, start_decade: startDecade, end_month: end, end_decade: endDecade }) as CropTimingWindow;
+  const weekWindow = (kind: CropTimingWindow['kind'], start: number, end: number) =>
+    ({ ...emptyTimingWindow(kind, 'iso_week'), start_week: start, end_week: end }) as CropTimingWindow;
+  // All four kinds, mixed units, several windows per kind and windows across New Year.
+  const CROP_WINDOWS = [
+    decadeWindow('pre_cultivation', 2, 'mid', 3, 'late'),
+    decadeWindow('direct_sowing', 3, 'early', 5, 'late'),
+    weekWindow('direct_sowing', 30, 30),
+    weekWindow('planting', 44, 8),
+    decadeWindow('planting', 7, 'mid', 7, 'mid'),
+    decadeWindow('harvest', 11, 'early', 2, 'late'),
+    weekWindow('harvest', 50, 2),
+  ];
+  const KINDS = ['pre_cultivation', 'direct_sowing', 'planting', 'harvest'] as const;
+  const WINDOW_KEYS = KINDS.map(kind => `${kind}_windows`);
+  const DURATION_KEYS = ['growth_duration_days', 'harvest_duration_days', 'propagation_duration_days'];
+  const CROPS = [
+    { name: 'Kohl', growth_duration_days: 70, harvest_duration_days: 21, propagation_duration_days: 35, timing_windows: CROP_WINDOWS },
+    // A Sorte without own windows or durations: blank cells, so it keeps inheriting every kind.
+    { name: 'Kohl', variety: 'Früh', timing_windows: [] },
+    // A Sorte that overrides one kind and one duration only.
+    { name: 'Kohl', variety: 'Spät', harvest_duration_days: 30, timing_windows: [weekWindow('planting', 20, 22)] },
+  ] as unknown as Crop[];
+  const pick = (entry: Record<string, unknown> | undefined, keys: string[]) =>
+    Object.fromEntries(keys.filter(key => entry && key in entry).map(key => [key, entry?.[key]]));
+
+  it.each(SUPPORTED_LANGUAGES.flatMap(({ code }) => FORMATS.map(format => [code, format] as const)))(
+    'writes the standalone headers and reads every window and duration back in %s %s', async (language, format) => {
+      const exportT = i18n.getFixedT(language, 'crops');
+      const sheet = buildSheetData(CROPS, exportT);
+      const header = (key: string) => sheet[0][EXPORTED_CROP_COLUMNS.findIndex(column => column.key === key)];
+      expect(KINDS.map(kind => header(`${kind}_windows`))).toEqual(KINDS.map(kind => exportT(`timingWindows.kinds.${kind}`)));
+      expect(header('harvest_duration_days')).toBe(exportT('form.harvestDurationDays'));
+      const data = buildSpreadsheetFile(sheet, format);
+      await i18n.changeLanguage(language === 'de' ? 'nl' : 'de');
+
+      const result = await parseSpreadsheetFile(new File([data as BlobPart], `crops.${format}`));
+
+      expect(result.warnings).toEqual([]);
+      const cells = (windows: CropTimingWindow[]) => Object.fromEntries(KINDS
+        .map(kind => [`${kind}_windows`, formatTimingWindows(windows.filter(window => window.kind === kind), exportT)])
+        .filter(([, text]) => text));
+      expect(pick(result.entries[0], [...WINDOW_KEYS, ...DURATION_KEYS])).toEqual({
+        ...cells(CROP_WINDOWS), growth_duration_days: 70, harvest_duration_days: 21, propagation_duration_days: 35,
+      });
+      expect(result.entries[1]).toMatchObject({ name: 'Kohl', variety: 'Früh' });
+      expect(pick(result.entries[1], [...WINDOW_KEYS, ...DURATION_KEYS])).toEqual({});
+      expect(pick(result.entries[2], [...WINDOW_KEYS, ...DURATION_KEYS])).toEqual({
+        planting_windows: formatTimingWindows([weekWindow('planting', 20, 22)], exportT), harvest_duration_days: 30,
+      });
+    },
+  );
+
+  const PRIOR_HEADERS = ['Name', 'Sorte', 'Wachstumszeit (Tage)', 'Erntezeit (Tage)', 'Anzuchtdauer (Tage)',
+    'Anzuchtzeitraum', 'Direktsaatzeitraum', 'Pflanzzeitraum', 'Fenêtre de récolte'];
+  const PRIOR_ROW = ['Kohl', 'Spät', 70, 21, 35, 'Mitte Februar bis Ende März', 'KW 10 bis 14; Mai', 'KW 44 bis 8', 'novembre à février'];
+
+  it.each(FORMATS)('reads a file with the headers before #2133 like a current export (%s)', async (format) => {
+    await i18n.changeLanguage('de');
+    const data = buildSpreadsheetFile([PRIOR_HEADERS, PRIOR_ROW], format);
+
+    const result = await parseSpreadsheetFile(new File([data as BlobPart], `crops.${format}`));
+
+    expect(result.warnings).toEqual([]);
+    expect(result.entries).toEqual([{
+      name: 'Kohl', variety: 'Spät', growth_duration_days: 70, harvest_duration_days: 21, propagation_duration_days: 35,
+      pre_cultivation_windows: 'Mitte Februar bis Ende März', direct_sowing_windows: 'KW 10 bis 14; Mai',
+      planting_windows: 'KW 44 bis 8', harvest_windows: 'novembre à février',
+    }]);
+  });
+
+  it.each(FORMATS)('keeps the historical Erntezeitraum column: numbers are days, text a possible harvest window (%s)', async (format) => {
+    await i18n.changeLanguage('de');
+    const data = buildSpreadsheetFile([
+      ['Name', 'Erntezeitraum', 'Erntefenster'],
+      ['Bohne', 21, null],
+      ['Lauch', '14', null],
+      ['Kürbis', 'Juli bis September', null],
+      ['Salat', 'Juli', 'August'],
+    ], format);
+
+    const result = await parseSpreadsheetFile(new File([data as BlobPart], `crops.${format}`));
+
+    expect(result.warnings).toEqual([]);
+    expect(result.entries).toEqual([
+      { name: 'Bohne', harvest_duration_days: 21 },
+      { name: 'Lauch', harvest_duration_days: 14 },
+      { name: 'Kürbis', harvest_duration_days_text: 'Juli bis September' },
+      // Both reach the backend, where the dedicated window column takes precedence.
+      { name: 'Salat', harvest_duration_days_text: 'Juli', harvest_windows: 'August' },
+    ]);
+  });
+});
+
 describe('germination spreadsheet round trip', () => {
   it.each(SUPPORTED_LANGUAGES.flatMap(({ code }) => ['csv', 'xlsx', 'ods'].map(format => [code, format] as const)))(
     'reads readable health names as private names beside separate notes in a flat %s %s sheet', async (language, format) => {

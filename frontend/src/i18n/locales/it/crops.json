@@ -614,7 +614,7 @@
       "supplier": "Fornitore",
       "image": "Immagine",
       "selectedSeedDemandSupplier": "Fornitore del fabbisogno di sementi",
-      "timingWindows": "Periodi"
+      "timingWindows": "Periodi stagionali"
     },
     "objectTypes": {
       "crop": "Coltura",
@@ -892,7 +892,7 @@
         "basics": "Regole di base",
         "varieties": "Coltura e varietà",
         "quantities": "Quantità e rese",
-        "timing": "Periodi",
+        "timing": "Periodi stagionali",
         "notes": "Elenchi con note",
         "suppliers": "Offerte dei fornitori",
         "plantHealth": "Parassiti e malattie"
@@ -919,6 +919,7 @@
         "weeks": "Settimane: «{{weekExample}}»",
         "short": "Forma breve con decadi: «03a-04c» (a = prima, b = seconda, c = ultima decade del mese)",
         "several": "Separa più periodi con «;».",
+        "durations": "«{{harvest}}» conta i giorni tra inizio e fine raccolta di una serie. I mesi o le settimane abituali di raccolta vanno in «{{window}}».",
         "noDates": "Le date precise non sono possibili.",
         "preview": "Nell’anteprima vedi come è stato interpretato ogni valore."
       },
@@ -2203,8 +2204,7 @@
     "publishSkipped_many": "{{count}} vicini restano nel progetto: sono testo libero o colture senza specie coltivata."
   },
   "timingWindows": {
-    "sectionTitle": "Periodi",
-    "editorTitle": "Periodi stagionali",
+    "sectionTitle": "Periodi stagionali",
     "done": "Fine",
     "categoryHeadings": {
       "pre_cultivation": "Vivaio",
@@ -2216,7 +2216,7 @@
       "pre_cultivation": "Periodo di semina in vivaio",
       "direct_sowing": "Periodo di semina diretta",
       "planting": "Periodo di trapianto",
-      "harvest": "Finestra di raccolta"
+      "harvest": "Periodo di raccolta"
     },
     "removeWindow": "Rimuovi periodo",
     "unitLabel": "Unità",

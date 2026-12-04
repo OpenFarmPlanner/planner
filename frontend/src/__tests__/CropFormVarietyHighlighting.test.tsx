@@ -329,7 +329,7 @@ describe('CropForm section order', () => {
     'form.generalInfoSectionTitle',
     'form.sectionCropRotation',
     'form.sectionTiming',
-    'timingWindows.editorTitle',
+    'timingWindows.sectionTitle',
     'form.sectionPlanting',
     'form.sectionYield',
     'form.seedRateSectionTitle',

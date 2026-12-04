@@ -767,7 +767,7 @@ describe('CropDetail Component', () => {
       'Pflanzabstände',
       'Ertrag',
       'Saatgutbedarf',
-      'Zeiträume',
+      'Saisonale Zeiträume',
       'Keimung',
       'Standort und Pflanzengesundheit',
       'Notizen',
@@ -1672,7 +1672,7 @@ describe('CropDetail Component', () => {
       // Spacing section, so this must be scoped to the table).
       expect(within(table).queryByText('Reihenabstand')).not.toBeInTheDocument();
       // growth_duration_days differs between the two varieties -> column shown.
-      expect(within(table).getByText('Wachstumszeit (Tage)')).toBeInTheDocument();
+      expect(within(table).getByText('Wachstumsdauer (Tage)')).toBeInTheDocument();
 
       const nantesRow = screen.getByText('Nantes').closest('.variety-row') as HTMLElement;
       expect(within(nantesRow).getByText('95 Tage')).toBeInTheDocument();

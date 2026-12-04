@@ -538,12 +538,12 @@ describe('PublicCropLibraryPage', () => {
     await screen.findByRole('heading', { level: 2, name: 'Radieschen' });
     const titles = screen.getAllByRole('heading', { level: 6 }).map((node) => node.textContent?.trim());
     expect(titles).toEqual(['Sorten', 'Allgemeine Informationen', 'Zeitplanung', 'Bibliotheksdaten']);
-    expect(screen.getByText('Wachstumszeit (Tage)')).toBeInTheDocument();
+    expect(screen.getByText('Wachstumsdauer (Tage)')).toBeInTheDocument();
     // 0 is a value, not a gap.
     const timing = screen.getByRole('heading', { name: 'Zeitplanung' }).parentElement;
     expect(timing).toContainElement(screen.getByText('Anzuchtdauer (Tage)'));
     expect(timing).toHaveTextContent('0 Tage');
-    expect(screen.queryByText('Erntezeit (Tage)')).not.toBeInTheDocument();
+    expect(screen.queryByText('Erntedauer (Tage)')).not.toBeInTheDocument();
     expect(screen.queryByText('Lateinischer Name')).not.toBeInTheDocument();
     expect(screen.queryByText('Keine Angabe')).not.toBeInTheDocument();
   });
@@ -2137,7 +2137,7 @@ describe('PublicCropLibraryPage', () => {
     renderPage(['/app/crop-library?cropId=1']);
     await user.click(await screen.findByRole('button', { name: 'Bearbeiten' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Öffentliche Kultur bearbeiten' }));
-    fireEvent.change(dialog.getByRole('spinbutton', { name: 'Erntezeit (Tage)' }), { target: { value: '4' } });
+    fireEvent.change(dialog.getByRole('spinbutton', { name: 'Erntedauer (Tage)' }), { target: { value: '4' } });
     const snackbar = new Promise<GlobalSnackbarDetail>(resolve => {
       window.addEventListener(GLOBAL_SNACKBAR_EVENT, event => resolve((event as CustomEvent).detail), { once: true });
     });
@@ -2214,7 +2214,7 @@ describe('PublicCropLibraryPage', () => {
     await user.click(screen.getByRole('button', { name: 'Bearbeiten' }));
     const editDialog = await screen.findByRole('dialog', { name: 'Öffentliche Kultur bearbeiten' });
 
-    fireEvent.change(within(editDialog).getByLabelText('Wachstumszeit (Tage)'), { target: { value: '48' } });
+    fireEvent.change(within(editDialog).getByLabelText('Wachstumsdauer (Tage)'), { target: { value: '48' } });
     await user.click(within(editDialog).getByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(publicCropApiMocks.update).toHaveBeenCalledTimes(1));
 

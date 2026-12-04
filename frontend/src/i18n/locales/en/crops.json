@@ -604,7 +604,7 @@
       "supplier": "Supplier",
       "image": "Image",
       "selectedSeedDemandSupplier": "Seed demand supplier",
-      "timingWindows": "Time windows"
+      "timingWindows": "Seasonal time windows"
     },
     "objectTypes": {
       "crop": "Crop",
@@ -873,7 +873,7 @@
         "basics": "Basics",
         "varieties": "Crop and variety",
         "quantities": "Quantities and yields",
-        "timing": "Time windows",
+        "timing": "Seasonal time windows",
         "notes": "Lists with notes",
         "suppliers": "Supplier offers",
         "plantHealth": "Pests and diseases"
@@ -900,6 +900,7 @@
         "weeks": "Calendar weeks: “{{weekExample}}”",
         "short": "Short form with thirds of a month: “03a-04c” (a = first, b = second, c = last third of the month)",
         "several": "Separate several time windows with “;”.",
+        "durations": "“{{harvest}}” counts the days from harvest start to harvest end of one planting plan. The usual harvest months or calendar weeks go in “{{window}}”.",
         "noDates": "Day dates are not possible.",
         "preview": "The preview shows how each value was read."
       },
@@ -2136,8 +2137,7 @@
     }
   },
   "timingWindows": {
-    "sectionTitle": "Time windows",
-    "editorTitle": "Seasonal time windows",
+    "sectionTitle": "Seasonal time windows",
     "done": "Done",
     "categoryHeadings": {
       "pre_cultivation": "Propagation",

@@ -58,11 +58,11 @@
   "tooltips": {
     "areaAutoMax": "Lascia vuoto o inserisci «max» per usare tutta la superficie rimanente disponibile.",
     "estimatedPlantCount": "≈ indica un numero stimato di piante.",
-    "calculatedHarvestStartDate": "Calcolato automaticamente dalla data di trapianto e dalla durata della coltura. Per le colture perenni con un periodo di raccolta si mostrano le date della stagione selezionata.",
-    "calculatedHarvestEndDate": "Calcolato automaticamente dall'inizio della raccolta e dalla durata della raccolta della coltura. Per le colture perenni con un periodo di raccolta si mostrano le date della stagione selezionata.",
-    "missingGrowthDuration": "Impossibile calcolare: questa coltura non ha una durata di crescita.",
-    "missingHarvestDuration": "Impossibile calcolare: questa coltura non ha una durata di raccolta.",
-    "missingGrowthAndHarvestDuration": "Impossibile calcolare: questa coltura non ha né una durata di crescita né una durata di raccolta.",
+    "calculatedHarvestStartDate": "Calcolato automaticamente dalla data di trapianto e dalla durata della coltura. Per le colture perenni con un periodo annuale di raccolta si mostrano le date della stagione selezionata.",
+    "calculatedHarvestEndDate": "Calcolato automaticamente dall'inizio della raccolta e dalla durata della raccolta della coltura. Per le colture perenni con un periodo annuale di raccolta si mostrano le date della stagione selezionata.",
+    "missingGrowthDuration": "Impossibile calcolare: per questa coltura non è impostata una durata della coltura.",
+    "missingHarvestDuration": "Impossibile calcolare: per questa coltura non è impostata una durata della raccolta.",
+    "missingGrowthAndHarvestDuration": "Impossibile calcolare: per questa coltura non sono impostate né la durata della coltura né la durata della raccolta.",
     "missingPropagationDuration": "Impossibile calcolare: per questa coltura non è impostata una durata in vivaio.",
     "noOwnPropagation": "Nessun vivaio proprio: le piantine vengono acquistate."
   },

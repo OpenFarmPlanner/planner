@@ -209,9 +209,9 @@ describe('buildTimingWindowPreviewWarnings', () => {
       },
     ], (index) => index + 2, tCrops);
     expect(lines).toEqual([
-      'Zeile 2, Pflanzzeitraum: „Frühjahr“ ist keine Zeitangabe. Möglich sind zum Beispiel „Anfang März bis Ende April“, „KW 10 bis 14“ oder „03a-04c“. Mehrere Zeiträume mit „;“ trennen, zum Beispiel „März; Oktober“. Der Wert wird nicht übernommen.',
+      'Zeile 2, Pflanzfenster: „Frühjahr“ ist keine Zeitangabe. Möglich sind zum Beispiel „Anfang März bis Ende April“, „KW 10 bis 14“ oder „03a-04c“. Mehrere Zeiträume mit „;“ trennen, zum Beispiel „März; Oktober“. Der Wert wird nicht übernommen.',
       'Zeile 2, Erntefenster: „Juli/September“ ist mehrdeutig. Für einen Zeitraum „März bis April“ schreiben, für zwei Zeiträume „März; April“. Der Wert wird nicht übernommen.',
-      'Zeile 2, Direktsaatzeitraum, „KW 53“: Kalenderwochen von 1 bis 52 angeben. Der Wert wird nicht übernommen.',
+      'Zeile 2, Direktsaatfenster, „KW 53“: Kalenderwochen von 1 bis 52 angeben. Der Wert wird nicht übernommen.',
       'Zeile 2, Keimdauer (Tage), „fk“: Bitte eine Zahl oder einen Bereich wie „18–25“ angeben. Der Wert wird nicht übernommen.',
     ]);
   });

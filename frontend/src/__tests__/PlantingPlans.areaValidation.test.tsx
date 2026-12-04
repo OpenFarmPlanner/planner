@@ -518,14 +518,14 @@ describe("PlantingPlans save-time area validation", () => {
     const startHeader = render(<>{harvestStartColumn.renderHeader()}</>);
     await userEvent.hover(startHeader.getByText("Erntebeginn"));
     expect(await screen.findByRole("tooltip")).toHaveTextContent(
-      "Wird automatisch aus Pflanztermin und Wachstumszeit der Kultur berechnet.",
+      "Wird automatisch aus Pflanztermin und Wachstumsdauer der Kultur berechnet.",
     );
     startHeader.unmount();
 
     const endHeader = render(<>{harvestEndColumn.renderHeader()}</>);
     await userEvent.hover(endHeader.getByText("Ernteende"));
     expect(await screen.findByRole("tooltip")).toHaveTextContent(
-      "Wird automatisch aus Erntebeginn und Erntezeit der Kultur berechnet.",
+      "Wird automatisch aus Erntebeginn und Erntedauer der Kultur berechnet.",
     );
     endHeader.unmount();
   });
@@ -773,7 +773,7 @@ describe("PlantingPlans save-time area validation", () => {
     const missingCellTrigger = missingStart.container.querySelector(".ofp-full-cell-tooltip-trigger");
     expect(missingCellTrigger).not.toBeNull();
     await userEvent.hover(missingCellTrigger as Element);
-    expect(await screen.findByText("Nicht berechenbar, da für diese Kultur keine Wachstumszeit hinterlegt ist.")).toBeInTheDocument();
+    expect(await screen.findByText("Nicht berechenbar, da für diese Kultur keine Wachstumsdauer hinterlegt ist.")).toBeInTheDocument();
     missingStart.unmount();
 
     const missingEnd = render(<>{renderCell(harvestEndColumn, {
@@ -785,7 +785,7 @@ describe("PlantingPlans save-time area validation", () => {
     const missingEndDash = missingEnd.getByText("—");
     expect(missingEndDash).toBeInTheDocument();
     await userEvent.hover(missingEndDash);
-    expect(await screen.findByText("Nicht berechenbar, da für diese Kultur weder eine Wachstumszeit noch eine Erntezeit hinterlegt ist.")).toBeInTheDocument();
+    expect(await screen.findByText("Nicht berechenbar, da für diese Kultur weder eine Wachstumsdauer noch eine Erntedauer hinterlegt ist.")).toBeInTheDocument();
     missingEnd.unmount();
 
     const partialEnd = render(<>{renderCell(harvestEndColumn, {
@@ -797,7 +797,7 @@ describe("PlantingPlans save-time area validation", () => {
     const partialDash = partialEnd.getByText("—");
     expect(partialDash).toBeInTheDocument();
     await userEvent.hover(partialDash);
-    expect(await screen.findByText("Nicht berechenbar, da für diese Kultur keine Erntezeit hinterlegt ist.")).toBeInTheDocument();
+    expect(await screen.findByText("Nicht berechenbar, da für diese Kultur keine Erntedauer hinterlegt ist.")).toBeInTheDocument();
     partialEnd.unmount();
   });
 

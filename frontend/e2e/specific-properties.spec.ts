@@ -125,8 +125,8 @@ test('first-variety values publish, edit and import independently of the project
   await chooseSpecies(page, potato);
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Sorte (optional)', { exact: true }).fill(variety);
-  await dialog.getByRole('spinbutton', { name: 'Wachstumszeit (Tage)', exact: true }).fill('90');
-  await dialog.getByRole('spinbutton', { name: 'Erntezeit (Tage)', exact: true }).fill('14');
+  await dialog.getByRole('spinbutton', { name: 'Wachstumsdauer (Tage)', exact: true }).fill('90');
+  await dialog.getByRole('spinbutton', { name: 'Erntedauer (Tage)', exact: true }).fill('14');
   await dialog.getByRole('combobox', { name: 'Kochtyp', exact: true }).click();
   await page.getByRole('option', { name: 'Festkochend', exact: true }).click();
   await dialog.getByRole('button', { name: 'Erstellen', exact: true }).click();

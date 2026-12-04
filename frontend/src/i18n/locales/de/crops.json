@@ -256,15 +256,15 @@
     "safetyMarginError": "Sicherheitsmarge muss zwischen 0 und 100 liegen",
     "notes": "Notizen",
     "notesPlaceholder": "Zusätzliche Informationen...",
-    "growthDurationDays": "Wachstumszeit (Tage)",
+    "growthDurationDays": "Wachstumsdauer (Tage)",
     "growthDurationDaysPlaceholder": "z.B. 56",
     "growthDurationDaysHelp": "Zeit vom Pflanztermin bis zum Erntebeginn.",
-    "growthDurationDaysRequired": "Wachstumszeit ist erforderlich",
-    "growthDurationDaysError": "Wachstumszeit muss ≥ 0 sein",
-    "harvestDurationDays": "Erntezeit (Tage)",
+    "growthDurationDaysRequired": "Wachstumsdauer ist erforderlich",
+    "growthDurationDaysError": "Wachstumsdauer muss ≥ 0 sein",
+    "harvestDurationDays": "Erntedauer (Tage)",
     "harvestDurationDaysPlaceholder": "z.B. 28",
-    "harvestDurationDaysRequired": "Erntezeit ist erforderlich",
-    "harvestDurationDaysError": "Erntezeit muss ≥ 0 sein",
+    "harvestDurationDaysRequired": "Erntedauer ist erforderlich",
+    "harvestDurationDaysError": "Erntedauer muss ≥ 0 sein",
     "propagationDurationDays": "Anzuchtdauer (Tage)",
     "propagationDurationDaysPlaceholder": "z.B. 14",
     "propagationDurationDaysHelp": "Zeit vom Beginn der Anzucht bis zum Pflanztermin.",
@@ -330,7 +330,7 @@
     "sowingCalculationSafetyPercentPlaceholder": "z.B. 10",
     "sowingCalculationSafetyPercentError": "Sicherheitszuschlag muss zwischen 0 und 100 liegen",
     "propagationDurationDaysRequired": "Anzuchtdauer ist erforderlich",
-    "propagationDurationDaysTooLong": "Anzuchtdauer darf nicht länger als die Wachstumszeit sein",
+    "propagationDurationDaysTooLong": "Anzuchtdauer darf nicht länger als die Wachstumsdauer sein",
     "directSowingPropagationDisabledHelp": "Bei Direktsaat ist keine Anzuchtdauer erforderlich.",
     "yieldUnitRequired": "Ertragseinheit ist bei angegebenem Ertrag erforderlich",
     "seedingRequirementTypeRequired": "Saatgutbedarf-Typ ist erforderlich, wenn ein Saatgutbedarf angegeben ist.",
@@ -604,7 +604,7 @@
       "supplier": "Lieferant",
       "image": "Bild",
       "selectedSeedDemandSupplier": "Lieferant für Saatgutbedarf",
-      "timingWindows": "Zeiträume"
+      "timingWindows": "Saisonale Zeiträume"
     },
     "objectTypes": {
       "crop": "Kultur",
@@ -873,7 +873,7 @@
         "basics": "Grundregeln",
         "varieties": "Kultur und Sorte",
         "quantities": "Mengen und Erträge",
-        "timing": "Zeiträume",
+        "timing": "Saisonale Zeiträume",
         "notes": "Listen mit Notizen",
         "suppliers": "Lieferantenangebote",
         "plantHealth": "Schädlinge und Krankheiten"
@@ -900,6 +900,7 @@
         "weeks": "Kalenderwochen: „{{weekExample}}“",
         "short": "Kurzform mit Monatsdritteln: „03a-04c“ (a = erstes, b = zweites, c = letztes Drittel des Monats)",
         "several": "Mehrere Zeiträume trennst du mit „;“.",
+        "durations": "„{{harvest}}“ zählt die Tage vom Erntebeginn bis zum Ernteende eines Anbauplans. Die üblichen Erntemonate oder Kalenderwochen gehören in „{{window}}“.",
         "noDates": "Tagesdaten sind nicht möglich.",
         "preview": "In der Vorschau siehst du, wie jeder Wert erkannt wurde."
       },
@@ -1047,8 +1048,8 @@
         "cropSpecies": "Kulturart",
         "name": "Kulturart",
         "variety": "Sorte",
-        "growthDurationDays": "Wachstumszeit (Tage)",
-        "harvestDurationDays": "Erntezeit (Tage)",
+        "growthDurationDays": "Wachstumsdauer (Tage)",
+        "harvestDurationDays": "Erntedauer (Tage)",
         "propagationDurationDays": "Anzuchtdauer (Tage)",
         "cropFamily": "Pflanzenfamilie",
         "nutrientDemand": "Nährstoffbedarf",
@@ -1170,8 +1171,8 @@
         "reviewError": "Änderungsvorschlag konnte nicht geprüft werden.",
         "fields": {
           "notes": "Notizen",
-          "growth_duration_days": "Wachstumszeit (Tage)",
-          "harvest_duration_days": "Erntezeit (Tage)"
+          "growth_duration_days": "Wachstumsdauer (Tage)",
+          "harvest_duration_days": "Erntedauer (Tage)"
         },
         "status": {
           "pending": "Offen",
@@ -1522,7 +1523,7 @@
           "nutrient_demand": "Nährstoffbedarf",
           "cultivation_type": "Primäre Anbauart",
           "cultivation_types": "Anbauarten",
-          "growth_duration_days": "Wachstumszeit (Tage)",
+          "growth_duration_days": "Wachstumsdauer (Tage)",
           "harvest_duration_days": "Erntedauer (Tage)",
           "propagation_duration_days": "Anzuchtdauer (Tage)",
           "harvest_method": "Ertragseinheit",
@@ -1618,7 +1619,7 @@
       },
       "fields": {
         "variety": "Sorte",
-        "growth_duration_days": "Kulturdauer",
+        "growth_duration_days": "Wachstumsdauer",
         "harvest_duration_days": "Erntedauer",
         "standing_time_years": "Standzeit (Jahre)"
       },
@@ -2136,8 +2137,7 @@
     }
   },
   "timingWindows": {
-    "sectionTitle": "Zeiträume",
-    "editorTitle": "Saisonale Zeiträume",
+    "sectionTitle": "Saisonale Zeiträume",
     "done": "Fertig",
     "categoryHeadings": {
       "pre_cultivation": "Anzucht",
@@ -2146,9 +2146,9 @@
       "harvest": "Ernte"
     },
     "kinds": {
-      "pre_cultivation": "Anzuchtzeitraum",
-      "direct_sowing": "Direktsaatzeitraum",
-      "planting": "Pflanzzeitraum",
+      "pre_cultivation": "Anzuchtfenster",
+      "direct_sowing": "Direktsaatfenster",
+      "planting": "Pflanzfenster",
       "harvest": "Erntefenster"
     },
     "removeWindow": "Zeitraum entfernen",

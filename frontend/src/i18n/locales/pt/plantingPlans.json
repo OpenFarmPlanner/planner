@@ -58,11 +58,11 @@
   "tooltips": {
     "areaAutoMax": "Deixe o campo vazio ou introduza «máx.» para usar toda a área restante disponível.",
     "estimatedPlantCount": "≈ indica um número estimado de plantas.",
-    "calculatedHarvestStartDate": "Calculado automaticamente a partir da data de transplantação e da duração da cultura da cultura. Para as culturas perenes com um período de colheita, são apresentadas as datas da época selecionada.",
-    "calculatedHarvestEndDate": "Calculado automaticamente a partir do início e da duração da colheita da cultura. Para as culturas perenes com um período de colheita, são apresentadas as datas da época selecionada.",
-    "missingGrowthDuration": "Não é possível calcular porque esta cultura não tem duração de crescimento definida.",
-    "missingHarvestDuration": "Não é possível calcular porque esta cultura não tem duração de colheita definida.",
-    "missingGrowthAndHarvestDuration": "Não é possível calcular porque esta cultura não tem duração de crescimento nem de colheita definida.",
+    "calculatedHarvestStartDate": "Calculado automaticamente a partir da data de transplantação e da duração da cultura. Para as culturas perenes com um período anual de colheita, são apresentadas as datas da época selecionada.",
+    "calculatedHarvestEndDate": "Calculado automaticamente a partir do início e da duração da colheita da cultura. Para as culturas perenes com um período anual de colheita, são apresentadas as datas da época selecionada.",
+    "missingGrowthDuration": "Não é possível calcular porque esta cultura não tem a duração da cultura definida.",
+    "missingHarvestDuration": "Não é possível calcular porque esta cultura não tem a duração da colheita definida.",
+    "missingGrowthAndHarvestDuration": "Não é possível calcular porque esta cultura não tem a duração da cultura nem a duração da colheita definidas.",
     "missingPropagationDuration": "Não é possível calcular porque esta cultura não tem duração de viveiro definida.",
     "noOwnPropagation": "Sem viveiro próprio: as plantas são compradas."
   },

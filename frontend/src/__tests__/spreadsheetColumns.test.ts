@@ -1,4 +1,5 @@
 import i18n, { loadLanguages } from '../i18n/config';
+import { SUPPORTED_LANGUAGES } from '../i18n/languages';
 import {
   CROP_COLUMNS,
   CULTIVATION_TYPE_EXPORT,
@@ -161,7 +162,10 @@ describe('seed-catalogue column names', () => {
 describe('localized canonical spreadsheet headers', () => {
   beforeAll(async () => { await loadLanguages(); });
 
-  it.each(['de', 'en', 'fr', 'es'])('maps every localized header without collisions and shares form labels (%s)', language => {
+  const LANGUAGES = SUPPORTED_LANGUAGES.map(({ code }) => code);
+  const allTranslators = () => LANGUAGES.map(language => i18n.getFixedT(language, 'crops'));
+
+  it.each(LANGUAGES)('maps every localized header without collisions and shares form labels (%s)', language => {
     const t = i18n.getFixedT(language, 'crops');
     const columns = getLocalizedCropColumns(t);
     const headers = columns.map(column => normalizeHeaderForLookup(column.header));
@@ -172,7 +176,9 @@ describe('localized canonical spreadsheet headers', () => {
     expect(header('expected_yield')).toBe(t('form.expectedYield'));
     expect(header('propagation_duration_days')).toBe(t('germination.fields.propagation_duration_days'));
     expect(header('sowing_calculation_safety_percent')).toBe(t('form.sowingCalculationSafetyPercentLabel'));
-    for (const [suffix, method] of [['direct', 'DirectSowing'], ['pre_cultivation', 'PreCultivation']]) {
+    // Italian, Portuguese and Dutch word their per-method headers on their own.
+    for (const [suffix, method] of ['de', 'en', 'fr', 'es'].includes(language)
+      ? [['direct', 'DirectSowing'], ['pre_cultivation', 'PreCultivation']] : []) {
       const context = t(`form.cultivationType${method}`);
       expect(header(`seed_rate_${suffix}_value`)).toBe(`${context}: ${t('form.seedAmountLabel')}`);
       expect(header(`seed_rate_${suffix}_unit`)).toBe(`${context}: ${t('form.seedUnitLabel')}`);
@@ -184,9 +190,58 @@ describe('localized canonical spreadsheet headers', () => {
   });
 
   it('rejects the removed Aussaat Freiland header in every UI language', () => {
-    const map = buildHeaderToKeyMap(...['de', 'en', 'fr', 'es'].map(language => i18n.getFixedT(language, 'crops')));
+    const map = buildHeaderToKeyMap(...allTranslators());
     expect(map.has(normalizeHeaderForLookup('  AUSSAAT   FREILAND  '))).toBe(false);
     expect(map.get(normalizeHeaderForLookup('Direktsaatzeitraum'))).toBe('direct_sowing_windows');
+    expect(map.get(normalizeHeaderForLookup('Direktsaatfenster'))).toBe('direct_sowing_windows');
     expect(map.get(normalizeHeaderForLookup('Direct sowing window'))).toBe('direct_sowing_windows');
+  });
+
+  it('writes the standalone window names and unambiguous duration labels (#2133)', () => {
+    const header = (language: string, key: string) => getLocalizedCropColumns(i18n.getFixedT(language, 'crops'))
+      .find(column => column.key === key)?.header;
+    expect(['pre_cultivation_windows', 'direct_sowing_windows', 'planting_windows', 'harvest_windows']
+      .map(key => header('de', key))).toEqual(['Anzuchtfenster', 'Direktsaatfenster', 'Pflanzfenster', 'Erntefenster']);
+    expect(['pre_cultivation_windows', 'direct_sowing_windows', 'planting_windows', 'harvest_windows']
+      .map(key => header('en', key))).toEqual(['Propagation window', 'Direct sowing window', 'Transplanting window', 'Harvest window']);
+    expect(['propagation_duration_days', 'growth_duration_days', 'harvest_duration_days']
+      .map(key => header('de', key))).toEqual(['Anzuchtdauer (Tage)', 'Wachstumsdauer (Tage)', 'Erntedauer (Tage)']);
+    for (const language of LANGUAGES) {
+      const t = i18n.getFixedT(language, 'crops');
+      // A window header is never a duration header, and the cultivation-method labels stay distinct.
+      const windowHeaders = ['pre_cultivation', 'direct_sowing', 'planting', 'harvest'].map(kind => header(language, `${kind}_windows`));
+      expect(windowHeaders).not.toContain(header(language, 'harvest_duration_days'));
+      expect(windowHeaders).not.toContain(t('form.cultivationTypeDirectSowing'));
+      expect(windowHeaders).not.toContain(t('form.cultivationTypePreCultivation'));
+    }
+  });
+
+  it.each([
+    ['Anzuchtzeitraum', 'pre_cultivation_windows'],
+    ['Direktsaatzeitraum', 'direct_sowing_windows'],
+    ['Pflanzzeitraum', 'planting_windows'],
+    ['Fenêtre de récolte', 'harvest_windows'],
+    ['Finestra di raccolta', 'harvest_windows'],
+    ['Wachstumszeit (Tage)', 'growth_duration_days'],
+    ['Erntezeit (Tage)', 'harvest_duration_days'],
+    ['Erntezeitraum', 'harvest_duration_days'],
+  ])('still reads the prior header "%s" as %s', (header, key) => {
+    expect(buildHeaderToKeyMap(...allTranslators()).get(normalizeHeaderForLookup(header))).toBe(key);
+  });
+
+  it('gives every localized header and alias of every language exactly one column', () => {
+    const owners = new Map<string, Set<string>>();
+    const claim = (label: string, key: string) => {
+      const normalized = normalizeHeaderForLookup(label);
+      owners.set(normalized, (owners.get(normalized) ?? new Set()).add(key));
+    };
+    for (const t of allTranslators()) {
+      for (const column of getLocalizedCropColumns(t)) claim(column.header, column.key);
+    }
+    for (const column of CROP_COLUMNS) {
+      for (const alias of column.aliases) claim(alias, column.key);
+    }
+    const collisions = [...owners].filter(([, keys]) => keys.size > 1).map(([label, keys]) => `${label}: ${[...keys].join(', ')}`);
+    expect(collisions).toEqual([]);
   });
 });

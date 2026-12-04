@@ -8,10 +8,14 @@
  * are all registered, and distinct concepts don't collapse onto one string.
  */
 
-import { describe, it, expect } from 'vitest';
+import { beforeAll, describe, it, expect } from 'vitest';
 import i18n from '../i18n';
+import { loadLanguages } from '../i18n/config';
+import { SUPPORTED_LANGUAGES } from '../i18n/languages';
+import cropsDE from '../i18n/locales/de/crops.json';
 import helpDE from '../i18n/locales/de/help.json';
 import helpEN from '../i18n/locales/en/help.json';
+import plantingPlansDE from '../i18n/locales/de/plantingPlans.json';
 
 describe('i18n Configuration', () => {
   it('should be configured with German as default language', () => {
@@ -81,5 +85,33 @@ describe('i18n Configuration', () => {
         });
       });
     });
+  });
+});
+
+describe('seasonal time windows and durations (#2133)', () => {
+  beforeAll(async () => { await loadLanguages(); });
+  const KINDS = ['pre_cultivation', 'direct_sowing', 'planting', 'harvest'];
+
+  it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))('keeps windows, activities and durations distinct in %s', (language) => {
+    const t = i18n.getFixedT(language, 'crops');
+    const standalone = KINDS.map((kind) => t(`timingWindows.kinds.${kind}`));
+    const short = KINDS.map((kind) => t(`timingWindows.categoryHeadings.${kind}`));
+    expect(new Set(standalone).size).toBe(4);
+    expect(new Set(short).size).toBe(4);
+    for (const label of short) expect(standalone).not.toContain(label);
+    const harvestLabels = [
+      t('timingWindows.kinds.harvest'), t('timingWindows.categoryHeadings.harvest'), t('timingWindows.computedHarvest'),
+      t('form.harvestDurationDays'), t('annualHarvest.window'),
+    ];
+    expect(new Set(harvestLabels).size).toBe(harvestLabels.length);
+    expect(t('history.fieldLabels.timingWindows')).toBe(t('timingWindows.sectionTitle'));
+    expect(t('import.help.sections.timing')).toBe(t('timingWindows.sectionTitle'));
+  });
+
+  it('no longer uses the ambiguous German duration and window labels', () => {
+    const texts = JSON.stringify([cropsDE, plantingPlansDE]);
+    // "Erntezeitraum" stays only as a plan's harvest period and an import alias, never as a crop field label.
+    expect(texts).not.toMatch(/Erntezeit(?!raum)|Wachstumszeit|Kulturdauer"|Anzuchtzeitraum|Direktsaatzeitraum|-Zeiträume/);
+    expect(JSON.stringify(cropsDE)).not.toMatch(/Pflanzzeitraum/);
   });
 });

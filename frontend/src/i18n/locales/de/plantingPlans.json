@@ -57,11 +57,11 @@
   "tooltips": {
     "areaAutoMax": "Leer oder „max“ nutzt die gesamte verfügbare Restfläche.",
     "estimatedPlantCount": "≈ kennzeichnet eine geschätzte Pflanzenanzahl.",
-    "calculatedHarvestStartDate": "Wird automatisch aus Pflanztermin und Wachstumszeit der Kultur berechnet. Bei mehrjährigen Kulturen mit Erntefenster gelten die Termine der gewählten Saison.",
-    "calculatedHarvestEndDate": "Wird automatisch aus Erntebeginn und Erntezeit der Kultur berechnet. Bei mehrjährigen Kulturen mit Erntefenster gelten die Termine der gewählten Saison.",
-    "missingGrowthDuration": "Nicht berechenbar, da für diese Kultur keine Wachstumszeit hinterlegt ist.",
-    "missingHarvestDuration": "Nicht berechenbar, da für diese Kultur keine Erntezeit hinterlegt ist.",
-    "missingGrowthAndHarvestDuration": "Nicht berechenbar, da für diese Kultur weder eine Wachstumszeit noch eine Erntezeit hinterlegt ist.",
+    "calculatedHarvestStartDate": "Wird automatisch aus Pflanztermin und Wachstumsdauer der Kultur berechnet. Bei mehrjährigen Kulturen mit jährlichem Erntefenster gelten die Termine der gewählten Saison.",
+    "calculatedHarvestEndDate": "Wird automatisch aus Erntebeginn und Erntedauer der Kultur berechnet. Bei mehrjährigen Kulturen mit jährlichem Erntefenster gelten die Termine der gewählten Saison.",
+    "missingGrowthDuration": "Nicht berechenbar, da für diese Kultur keine Wachstumsdauer hinterlegt ist.",
+    "missingHarvestDuration": "Nicht berechenbar, da für diese Kultur keine Erntedauer hinterlegt ist.",
+    "missingGrowthAndHarvestDuration": "Nicht berechenbar, da für diese Kultur weder eine Wachstumsdauer noch eine Erntedauer hinterlegt ist.",
     "missingPropagationDuration": "Nicht berechenbar, da für diese Kultur keine Anzuchtdauer hinterlegt ist.",
     "noOwnPropagation": "Keine eigene Anzucht, die Pflanzen werden zugekauft."
   },
@@ -399,9 +399,9 @@
     "iconAria": "Ernteüberlappung"
   },
   "timingWindow": {
-    "direct_sowing": "Aussaattermin liegt außerhalb der Direktsaat-Zeiträume ({{windows}}).",
-    "pre_cultivation": "Aussaattermin liegt außerhalb der Anzucht-Zeiträume ({{windows}}).",
-    "planting": "Pflanztermin liegt außerhalb der Pflanzungs-Zeiträume ({{windows}}).",
+    "direct_sowing": "Aussaattermin liegt außerhalb der Direktsaatfenster ({{windows}}).",
+    "pre_cultivation": "Aussaattermin liegt außerhalb der Anzuchtfenster ({{windows}}).",
+    "planting": "Pflanztermin liegt außerhalb der Pflanzfenster ({{windows}}).",
     "iconAria": "Termin außerhalb der Zeiträume"
   },
   "germination": {

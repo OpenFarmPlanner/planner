@@ -108,7 +108,7 @@ describe('PublicCropSyncPanel', () => {
     render(<Harness />);
 
     const row = screen.getByTestId('public-crop-sync-row-growth_duration_days');
-    expect(within(row).getByText('Wachstumszeit (Tage)')).toBeInTheDocument();
+    expect(within(row).getByText('Wachstumsdauer (Tage)')).toBeInTheDocument();
     expect(within(row).getByText('50')).toBeInTheDocument();
     expect(within(row).getByText('60')).toBeInTheDocument();
     expect(summary()).toHaveTextContent(
@@ -131,7 +131,7 @@ describe('PublicCropSyncPanel', () => {
     render(<Harness />);
 
     const row = screen.getByTestId('public-crop-sync-row-growth_duration_days');
-    expect(within(row).getByRole('radiogroup', { name: 'Welcher Wert gilt für „Wachstumszeit (Tage)“?' }))
+    expect(within(row).getByRole('radiogroup', { name: 'Welcher Wert gilt für „Wachstumsdauer (Tage)“?' }))
       .toBeInTheDocument();
     expect(within(row).getByRole('radio', { name: 'Aus Bibliothek übernehmen' })).toBeChecked();
 

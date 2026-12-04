@@ -615,7 +615,7 @@
       "supplier": "Proveedor",
       "image": "Imagen",
       "selectedSeedDemandSupplier": "Proveedor para la necesidad de semillas",
-      "timingWindows": "Periodos"
+      "timingWindows": "Periodos estacionales"
     },
     "objectTypes": {
       "crop": "Cultivo",
@@ -901,7 +901,7 @@
         "basics": "Reglas básicas",
         "varieties": "Cultivo y variedad",
         "quantities": "Cantidades y rendimientos",
-        "timing": "Periodos",
+        "timing": "Periodos estacionales",
         "notes": "Listas con notas",
         "suppliers": "Ofertas de proveedores",
         "plantHealth": "Plagas y enfermedades"
@@ -928,6 +928,7 @@
         "weeks": "Semanas: «{{weekExample}}»",
         "short": "Forma corta con decenas: «03a-04c» (a = primera, b = segunda, c = última decena del mes)",
         "several": "Separa varios periodos con «;».",
+        "durations": "«{{harvest}}» cuenta los días entre el inicio y el fin de cosecha de una serie. Los meses o semanas habituales de cosecha van en «{{window}}».",
         "noDates": "No se admiten fechas concretas.",
         "preview": "En la vista previa ves cómo se interpretó cada valor."
       },
@@ -2204,8 +2205,7 @@
     }
   },
   "timingWindows": {
-    "sectionTitle": "Periodos",
-    "editorTitle": "Periodos estacionales",
+    "sectionTitle": "Periodos estacionales",
     "done": "Listo",
     "categoryHeadings": {
       "pre_cultivation": "Semillero",

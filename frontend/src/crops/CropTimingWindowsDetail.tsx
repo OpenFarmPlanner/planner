@@ -67,7 +67,7 @@ function TimingWindowYearBar({ kinds, harvest, year }: { kinds: KindWindows[]; h
       {kinds.map(({ kind, windows }) => (
         <Box key={kind} sx={{ display: 'contents' }} data-testid={`timing-window-lane-${kind}`}>
           <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
-            {t(`crops:timingWindows.kinds.${kind}`)}
+            {t(`crops:timingWindows.categoryHeadings.${kind}`)}
           </Typography>
           <Box sx={timingWindowTrackSx}>
             {timingWindowYearSegments(windows, year).map((segment, index) => (
@@ -97,8 +97,9 @@ function TimingWindowYearBar({ kinds, harvest, year }: { kinds: KindWindows[]; h
 }
 
 /**
- * The crop detail's "Zeiträume" section: the effective windows per kind as
- * text and, below, a year bar. Week windows are drawn in the current year.
+ * The crop detail's "Saisonale Zeiträume" section, titled and labelled like
+ * the editor (short activity names): the effective windows per kind as text
+ * and, below, a year bar. Week windows are drawn in the current year.
  */
 export function CropTimingWindowsDetail({ crop, isVarietyView }: CropTimingWindowsDetailProps) {
   const { t } = useTranslation(['crops', 'common']);
@@ -127,7 +128,7 @@ export function CropTimingWindowsDetail({ crop, isVarietyView }: CropTimingWindo
         {kinds.map(({ kind, windows, inherited }) => (
           <Box key={kind}>
             <Typography variant="body2" color="text.secondary">
-              {t(`crops:timingWindows.kinds.${kind}`)}
+              {t(`crops:timingWindows.categoryHeadings.${kind}`)}
             </Typography>
             <Typography
               variant="body1"

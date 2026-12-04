@@ -57,8 +57,8 @@
   "tooltips": {
     "areaAutoMax": "Laat het veld leeg of vul ‘max’ in om alle beschikbare resterende oppervlakte te gebruiken.",
     "estimatedPlantCount": "≈ geeft een geschat aantal planten aan.",
-    "calculatedHarvestStartDate": "Automatisch berekend uit de plantdatum en de groeiduur van het gewas. Bij meerjarige gewassen met een oogstperiode staan hier de datums voor het gekozen seizoen.",
-    "calculatedHarvestEndDate": "Automatisch berekend uit het begin van de oogst en de oogstduur van het gewas. Bij meerjarige gewassen met een oogstperiode staan hier de datums voor het gekozen seizoen.",
+    "calculatedHarvestStartDate": "Automatisch berekend uit de plantdatum en de groeiduur van het gewas. Bij meerjarige gewassen met een jaarlijkse oogstperiode staan hier de datums voor het gekozen seizoen.",
+    "calculatedHarvestEndDate": "Automatisch berekend uit het begin van de oogst en de oogstduur van het gewas. Bij meerjarige gewassen met een jaarlijkse oogstperiode staan hier de datums voor het gekozen seizoen.",
     "missingGrowthDuration": "Kan niet worden berekend omdat dit gewas geen groeiduur heeft.",
     "missingHarvestDuration": "Kan niet worden berekend omdat dit gewas geen oogstduur heeft.",
     "missingGrowthAndHarvestDuration": "Kan niet worden berekend omdat dit gewas geen groei- of oogstduur heeft.",

@@ -125,7 +125,9 @@ for (const [language, { text, navigation, common }] of Object.entries(languages)
       await page.goto(`/app/crops?cropId=${existing.id}`);
       const timing = page.getByTestId('crop-timing-windows-detail');
       await expect(timing).toBeVisible();
-      const laneLabel = page.getByTestId('timing-window-lane-pre_cultivation').getByText(text.timingWindows.kinds.pre_cultivation, { exact: true });
+      // Detail and editor share the section title and the short activity names (#2133).
+      await expect(timing.getByRole('heading', { name: text.timingWindows.sectionTitle, exact: true })).toBeVisible();
+      const laneLabel = page.getByTestId('timing-window-lane-pre_cultivation').getByText(text.timingWindows.categoryHeadings.pre_cultivation, { exact: true });
       await laneLabel.scrollIntoViewIfNeeded();
       expect(await laneLabel.evaluate(element => element.scrollWidth > element.clientWidth + 1)).toBe(false);
       const harvestLabel = page.getByTestId('timing-window-lane-computed-harvest').getByText(text.timingWindows.computedHarvest, { exact: true });
@@ -133,9 +135,15 @@ for (const [language, { text, navigation, common }] of Object.entries(languages)
       await page.screenshot({ path: testInfo.outputPath(`template-timing-${language}-${format}.png`), animations: 'disabled' });
       if (format === 'ods') {
         await page.goto(`/app/crops?cropId=${existing.id}&action=edit`);
-        const group = page.getByRole('dialog').getByRole('group', { name: text.timingWindows.kinds.direct_sowing, exact: true });
+        const editor = page.getByRole('dialog');
+        const group = editor.getByRole('group', { name: text.timingWindows.kinds.direct_sowing, exact: true });
         await group.scrollIntoViewIfNeeded();
         await expect(group).toBeVisible();
+        await expect(editor.getByRole('heading', { name: text.timingWindows.sectionTitle, exact: true })).toBeVisible();
+        for (const kind of ['pre_cultivation', 'direct_sowing', 'planting', 'harvest'] as const) {
+          const kindGroup = editor.getByRole('group', { name: text.timingWindows.kinds[kind], exact: true });
+          await expect(kindGroup.getByText(text.timingWindows.categoryHeadings[kind], { exact: true })).toBeVisible();
+        }
         await page.screenshot({ path: testInfo.outputPath(`template-form-${language}.png`), animations: 'disabled' });
       }
     });

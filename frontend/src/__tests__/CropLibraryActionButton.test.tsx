@@ -135,7 +135,7 @@ describe('CropLibraryActionButton', () => {
     expect(chip).toHaveTextContent('Aktuell');
     fireEvent.mouseOver(chip);
     expect(await screen.findByRole('tooltip', {}, { timeout: 4000 }))
-      .toHaveTextContent('Lokal fixiert: Wachstumszeit (Tage).');
+      .toHaveTextContent('Lokal fixiert: Wachstumsdauer (Tage).');
   });
 
   it('replaces the pull button with a clickable "Update abgelehnt" chip after a decline', async () => {
