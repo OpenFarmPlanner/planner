@@ -1176,6 +1176,22 @@ describe('portable crop export with supplier offers (#2000)', () => {
         ]);
       });
 
+      it.each(['xlsx', 'ods'] as const)('blocks a formula in a heading that maps to no column in %s', async (format) => {
+        await i18n.changeLanguage('en');
+        const tables = exchangeTables(OFFER_CROPS, 'en', true);
+        const cultures = tables[CULTURES];
+        cultures.rows[0][manifestColumn(tables, cultures.name, 'row_spacing_cm')] = asFormula('Old spacing');
+        tables[PACKAGES].rows[0][manifestColumn(tables, tables[PACKAGES].name, 'price')] = asFormula('Old price');
+
+        const result = await parseSpreadsheetFile(writeFile(tables, format));
+
+        expect(result.entries).toEqual([]);
+        expect(result.blockingErrors).toEqual([
+          formulaMessage(cultures.name, 1, 'Old spacing'),
+          formulaMessage(tables[PACKAGES].name, 1, 'Old price'),
+        ]);
+      });
+
       it.each(['xlsx', 'ods'] as const)('blocks a formula in the file info of an older export in %s', async (format) => {
         await i18n.changeLanguage('en');
         const tables = materialize((legacyExport as unknown as { workbook: TabularSheet[] }).workbook);
@@ -1186,6 +1202,18 @@ describe('portable crop export with supplier offers (#2000)', () => {
         const result = await parseSpreadsheetFile(writeFile(tables, format));
 
         expect(result.blockingErrors).toEqual([formulaMessage(info.name, version + 1, 'Value')]);
+      });
+
+      it.each(['xlsx', 'ods'] as const)('blocks a formula in any heading of an older file info, named by its letter when blank, in %s', async (format) => {
+        await i18n.changeLanguage('en');
+        const tables = materialize((legacyExport as unknown as { workbook: TabularSheet[] }).workbook);
+        const info = tables.at(-1)!;
+        info.rows[0][2] = asFormula('');
+
+        const result = await parseSpreadsheetFile(writeFile(tables, format));
+
+        expect(result.entries).toEqual([]);
+        expect(result.blockingErrors).toEqual([formulaMessage(info.name, 1, 'C')]);
       });
     });
 

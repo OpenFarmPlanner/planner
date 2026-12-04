@@ -288,12 +288,17 @@ is never read back as data:
 Only literal values are imported: row positions, link targets and formula
 results are not. A formula in any cell the import reads blocks the file
 (`formula_cell`), because its cached result may be stale or come from
-another application: the headings and values of every read column on all
-sheets (keys, crop, variety, supplier and the other values), the read
-sections of the manifest (properties, column map, records; a manifest with a
-formula is not used) and the key and value columns of an older info sheet.
-Navigation links, the context columns of older files and the manifest's
-coded-values section are not read and may hold anything.
+another application: every heading of the cultures, supplier data, package
+sizes and pest and disease sheets and of an older info sheet, whether or not
+its text maps to a column (a heading decides whether and where a column is
+read; one that maps to none is named by its text, or its letter when blank),
+the values of every read column (keys, crop, variety, supplier and the other
+values), the read sections of the manifest (properties, column map, records;
+a manifest with a formula is not used) and the key and value columns of an
+older info sheet. The export writes every heading as literal text. Not read,
+and free to hold anything: the cells below the headings of navigation links
+and of the context columns of older files, the manifest's coded-values
+section, the editing help sheet and sheets the import does not recognise.
 Generated formulas use only references built by the writer
 (`export/workbookFormula.ts`); user text, including text that starts with
 `=`, is always written as a literal string cell.

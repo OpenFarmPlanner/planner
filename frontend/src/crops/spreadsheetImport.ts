@@ -16,8 +16,8 @@ import { isFormulaCell, parseSpreadsheetTables, type SpreadsheetCell, type Sprea
 import { SafeUnzipError } from '../utils/safeUnzip';
 import { CROP_REF_KEY, WORKBOOK_COLUMN_KEYS, headerStableKey } from './cropExchangeColumns';
 import {
-  attachExchangeOffers, classifyExchangeTables, cultureIndex, formatExchangeIssue, isWorkbookOnlyKey, navigationHeadings,
-  plantHealthReadColumns, type ExchangeIssue, type ExchangeTables,
+  attachExchangeOffers, classifyExchangeTables, cultureIndex, formatExchangeIssue, headerFormulaIssue, isWorkbookOnlyKey,
+  navigationHeadings, plantHealthReadColumns, type ExchangeIssue, type ExchangeTables,
 } from './cropExchangeImport';
 import { PLANT_HEALTH_NAMES_KEY, PLANT_HEALTH_STATE_KEY } from './plantHealthExchange';
 import { applyPlantHealthCells, type PlantHealthCultureCells } from './plantHealthExchangeImport';
@@ -169,12 +169,13 @@ const parseCultureRows = (
     code: 'formula_cell', table: table.name, row: rowNumber, field: key,
     fieldLabelKey: colDef && (colDef.portableHeaderKey ?? colDef.headerKey),
   });
-  // A heading decides which field a column feeds, so a portable export takes literal headings only.
+  // A heading decides whether and which field a column feeds, so a portable export takes literal headings only.
   if (portable) {
     headerRow.forEach((_heading, i) => {
+      if (!isFormulaCell(table, 0, i)) return;
       const key = i === refColumn ? CROP_REF_KEY : columnMap[i];
-      const read = key === CROP_REF_KEY || (key !== null && keyToColDef.has(key));
-      if (read && isFormulaCell(table, 0, i)) formulaIssues.push(formulaIssue(1, key, keyToColDef.get(key)));
+      const colDef = key ? keyToColDef.get(key) : undefined;
+      formulaIssues.push(headerFormulaIssue(table, i, key, colDef && (colDef.portableHeaderKey ?? colDef.headerKey)));
     });
   }
 

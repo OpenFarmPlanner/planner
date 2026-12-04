@@ -1,3 +1,4 @@
+import { columnLetter } from '../export/workbookFormula';
 import { isFormulaCell, type SpreadsheetCell, type SpreadsheetTable } from './spreadsheetFile';
 import {
   CROP_EXCHANGE_FORMAT, CROP_REF_KEY, CROP_SPREADSHEET_SCHEMA_VERSION, EXCHANGE_TABLE_COLUMNS, MANIFEST_SECTIONS,
@@ -41,6 +42,8 @@ export interface ExchangeIssue {
   field?: string;
   /** The label key of that column where its field key alone is ambiguous, as on the cultures sheet. */
   fieldLabelKey?: string;
+  /** The column's own heading, or its letter, where it feeds no field the message could name. */
+  heading?: string;
   value?: string;
   /** Another table the message names. */
   sheet?: string;
@@ -57,8 +60,8 @@ export interface KeyedTable {
   keys: (string | null)[];
   /** Data rows with their sheet row numbers (header = 1) and the indexes of formula cells. */
   rows: { cells: SpreadsheetCell[]; rowNumber: number; formulaColumns: number[] }[];
-  /** Header cells holding a formula; their cached text decided the column's key. */
-  headerFormulaColumns: number[];
+  /** Formulas in the header row, each blocking whether or not its cached text maps to a field. */
+  headerIssues: ExchangeIssue[];
 }
 
 /** What an export-local key named when the file was exported. */
@@ -109,7 +112,7 @@ const toKeyedTable = (table: SpreadsheetTable, keyOf: (header: SpreadsheetCell) 
   return {
     name: table.name,
     keys: header.map(keyOf),
-    headerFormulaColumns: formulaColumnsOf(table, 0, header.length),
+    headerIssues: formulaColumnsOf(table, 0, header.length).map(col => headerFormulaIssue(table, col, keyOf(header[col]))),
     rows: rows.map((cells, index) => ({
       cells, rowNumber: index + 2,
       formulaColumns: cells.flatMap((_cell, col) => (isFormulaCell(table, index + 1, col) ? [col] : [])),
@@ -125,16 +128,18 @@ export const keyedTable = (table: SpreadsheetTable, columns: readonly ExchangeCo
 };
 
 /**
- * A formula in a column the import reads, its heading included, would import
- * its cached result, which the application calculated and may be stale; only
- * literal values count. Navigation links (and the context columns of older
- * files) may hold formulas.
+ * A formula in a column the import reads would import its cached result,
+ * which the application calculated and may be stale; only literal values
+ * count. Every heading is checked, since its text decides whether and where a
+ * column is read. Navigation links (and the context columns of older files)
+ * may hold formulas below their headings.
  */
-export const formulaIssues = (table: KeyedTable, read: ReadonlySet<string>): ExchangeIssue[] => (
-  [{ rowNumber: 1, formulaColumns: table.headerFormulaColumns }, ...table.rows].flatMap(({ rowNumber, formulaColumns }) => formulaColumns
+export const formulaIssues = (table: KeyedTable, read: ReadonlySet<string>): ExchangeIssue[] => [
+  ...table.headerIssues,
+  ...table.rows.flatMap(({ rowNumber, formulaColumns }) => formulaColumns
     .filter(col => read.has(table.keys[col] ?? ''))
-    .map(col => ({ code: 'formula_cell' as const, table: table.name, row: rowNumber, field: table.keys[col] ?? '' })))
-);
+    .map(col => ({ code: 'formula_cell' as const, table: table.name, row: rowNumber, field: table.keys[col] ?? '' }))),
+];
 
 const readColumns = (columns: readonly ExchangeColumn[], layout: ExchangeTables['layout'], table: string): Set<string> => (
   new Set(columns.map(column => column.key).filter(key => layout === 'current' || !LEGACY_CONTEXT_KEYS[table]?.includes(key)))
@@ -171,10 +176,13 @@ function classifyLegacyTables(tables: SpreadsheetTable[], translators: T[]): Exc
     const header = (table.rows[0] ?? []).map(headerStableKey);
     const [keyColumn, valueColumn] = [header.indexOf('key'), header.indexOf('value')];
     const labelKeys = new Map([[keyColumn, 'export.columns.infoKey'], [valueColumn, 'export.columns.infoValue']]);
-    const formulas = table.rows.flatMap((_row, row) => [...labelKeys].filter(([col]) => isFormulaCell(table, row, col))
-      .map(([col, fieldLabelKey]): ExchangeIssue => ({
-        code: 'formula_cell', table: table.name, row: row + 1, field: header[col] ?? '', fieldLabelKey,
-      })));
+    const formulas = [
+      ...formulaColumnsOf(table, 0, header.length).map(col => headerFormulaIssue(table, col, header[col], labelKeys.get(col))),
+      ...table.rows.slice(1).flatMap((_row, index) => [...labelKeys].filter(([col]) => isFormulaCell(table, index + 1, col))
+        .map(([col, fieldLabelKey]): ExchangeIssue => ({
+          code: 'formula_cell', table: table.name, row: index + 2, field: header[col] ?? '', fieldLabelKey,
+        }))),
+    ];
     const values = new Map(table.rows.slice(1).map(row => [String(row[keyColumn] ?? ''), row[valueColumn]]));
     const version = Number(values.get('schema_version'));
     issues.push(...formulas);
@@ -689,12 +697,23 @@ const FIELD_LABEL_KEYS = new Map(
   ].map(column => [column.key, column.headerKey]),
 );
 
+/**
+ * A formula in a heading of a portable table. Its cached text decides whether
+ * and where the column is read, so it blocks the file even where it maps to
+ * nothing; such a column is named by that text, or by its letter.
+ */
+export const headerFormulaIssue = (
+  table: SpreadsheetTable, col: number, field?: string | null, fieldLabelKey?: string,
+): ExchangeIssue => (field && (fieldLabelKey || FIELD_LABEL_KEYS.has(field))
+  ? { code: 'formula_cell', table: table.name, row: 1, field, ...(fieldLabelKey && { fieldLabelKey }) }
+  : { code: 'formula_cell', table: table.name, row: 1, heading: text(table.rows[0]?.[col]) || columnLetter(col) });
+
 export const formatExchangeIssue = (issue: ExchangeIssue, t: T): string => {
   const tableKeys: Record<string, string> = {
     supplier_offers: 'export.tables.supplierOffers', plant_health: 'export.tables.plantHealth',
   };
   const table = issue.table in tableKeys ? t(tableKeys[issue.table]) : issue.table;
-  const field = issue.field ? t(issue.fieldLabelKey ?? FIELD_LABEL_KEYS.get(issue.field) ?? issue.field) : '';
+  const field = issue.heading ?? (issue.field ? t(issue.fieldLabelKey ?? FIELD_LABEL_KEYS.get(issue.field) ?? issue.field) : '');
   // The edited-entries message names the source, which the issue holds as a state code.
   const value = issue.code === 'plant_health_edited' && issue.value && issue.value in PLANT_HEALTH_STATE_LABELS
     ? t(PLANT_HEALTH_STATE_LABELS[issue.value as keyof typeof PLANT_HEALTH_STATE_LABELS]) : issue.value;
