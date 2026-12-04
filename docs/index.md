@@ -251,7 +251,7 @@ table of what is and isn't implemented.
   the areas that still require a future dedicated assessment.
 - [`qa-strategy.md`](./qa-strategy.md) — when to do a full vs. targeted
   exploratory QA sweep.
-- [`qa-coverage-2026-11-26.md`](./qa-coverage-2026-11-26.md) (or a later
+- [`qa-coverage-2026-12-03.md`](./qa-coverage-2026-12-03.md) (or a later
   `qa-coverage-*.md`, if one exists — use the most recent date; older ones are
   in [`qa-archive/`](./qa-archive/)) — what was last tested, at which commit,
   the full-sweep baseline and the areas it did not cover.

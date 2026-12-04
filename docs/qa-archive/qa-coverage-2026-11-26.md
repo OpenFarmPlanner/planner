@@ -2,13 +2,13 @@
 
 Full exploratory sweep of main `bae8f26c5e82d6dcc0e398f07ea3c25acaeb9d08`
 (v1.223.0). Findings and reproductions:
-[QA report](qa-archive/qa-report-2026-11-26.md). Earlier coverage, including
+[QA report](qa-report-2026-11-26.md). Earlier coverage, including
 the targeted acceptance runs of 16–24 November, is in
-[the archive](qa-archive/qa-coverage-2026-11-16.md).
+[the archive](qa-coverage-2026-11-16.md).
 
 ## Targeted follow-up on 2026-12-01 — Growing Areas Graphic
 
-The [German interaction audit](qa-archive/qa-report-2026-12-01.md) covers
+The [German interaction audit](qa-report-2026-12-01.md) covers
 `59fdebec077cbad210ffc1d60e995d7843392a83` (v1.284.0). It adds browser
 coverage of single and group moves, selection and shortcuts, draft and
 persisted changes, concurrent measurement editors, planting layouts,
@@ -26,7 +26,7 @@ covered measurement edits, mouse and touch moves, project restore, automatic
 backup recovery, deleted bed recovery and checked geometry Undo. Two
 reproductions concern the origin of a resized bed after Undo and the preview
 of a restore that conflicts with protected seasonal measurements.
-[Browser results, reproductions and screenshots](qa-archive/qa-report-2026-12-02.md).
+[Browser results, reproductions and screenshots](qa-report-2026-12-02.md).
 
 ## Baseline for the next sweep
 
@@ -88,8 +88,8 @@ table-column sizing, #1662) and `33ca2ffd` (season-copy preview layout, #1664).
   copy treatments, young-plant and seed demand editing.
 - PostgreSQL-specific behavior (search ranking, locking); version restore was
   covered separately on 2026-11-24 (archived coverage).
-- Firefox and WebKit. The [application PR cross-browser workflow](../.github/workflows/e2e-cross-browser.yml)
-  runs a narrower suite in those browsers. The [nightly full suite](../.github/workflows/release-e2e.yml)
+- Firefox and WebKit. The [application PR cross-browser workflow](../../.github/workflows/e2e-cross-browser.yml)
+  runs a narrower suite in those browsers. The [nightly full suite](../../.github/workflows/release-e2e.yml)
   runs Chromium.
 
 ## Known patterns that look like bugs but are by design
