@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PublicCropLibraryDialog } from '../crop-library/components/PublicCropLibraryDialog';
 import type { PublicCrop } from '../api/types';
@@ -646,6 +646,49 @@ describe('PublicCropLibraryDialog', () => {
     expect(window.history.state).toEqual({ page: 'crops' });
     await user.keyboard('{Escape}');
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves both mobile history entries before opening the full library from an entry', async () => {
+    const user = userEvent.setup();
+    const goSpy = vi.spyOn(window.history, 'go');
+    const onClose = vi.fn();
+    const historyStatesOnArrival: unknown[] = [];
+    function ClosableDialog() {
+      const [open, setOpen] = useState(true);
+      return (
+        <PublicCropLibraryDialog open={open} loading={false} error={null} importingId={null} crops={[crop, lettuceCrop]}
+          onClose={() => { onClose(); setOpen(false); }} onSearch={vi.fn()} onImport={vi.fn()} />
+      );
+    }
+    function FullLibraryPage() {
+      historyStatesOnArrival.push(window.history.state);
+      return <h1>Full library</h1>;
+    }
+    render(
+      <MemoryRouter initialEntries={['/app/crops']}>
+        <Routes>
+          <Route path="/app/crops" element={<ClosableDialog />} />
+          <Route path="/app/crop-library" element={<FullLibraryPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await user.click(await screen.findByRole('option', { name: 'Tomate' }));
+    await waitFor(() => expect(window.history.state).toMatchObject({
+      openFarmPlannerPublicCropLibrary: expect.any(String),
+      openFarmPlannerPublicCropLibraryDetail: expect.any(String),
+    }));
+    const fullLibraryLink = screen.getByRole('link', { name: i18n.t('library.openFullPage', { ns: 'crops' }) });
+    expect(fullLibraryLink).toHaveAttribute('href', '/app/crop-library');
+
+    await user.click(fullLibraryLink);
+
+    expect(await screen.findByRole('heading', { name: 'Full library' })).toBeInTheDocument();
+    expect(historyStatesOnArrival[0]).toEqual({ page: 'crops' });
+    expect(goSpy).toHaveBeenCalledTimes(1);
+    expect(goSpy).toHaveBeenCalledWith(-2);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    goSpy.mockRestore();
   });
 
   it('shows the community contribution empty state on mobile when the library is empty', async () => {

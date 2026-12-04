@@ -23,8 +23,9 @@ function replaceLikeRouter(url: string): void {
 /** A dialog with a step that has its own entry, like the library import dialog. */
 function renderNestedOverlays(onClose = vi.fn()) {
   return renderHook(({ open, step }: { open: boolean; step: boolean }) => {
-    useOverlayHistory({ open, onClose, historyKey: 'dialog' });
+    const leaveDialogHistory = useOverlayHistory({ open, onClose, historyKey: 'dialog' });
     useOverlayHistory({ open: open && step, onClose, historyKey: 'step' });
+    return leaveDialogHistory;
   }, { initialProps: { open: true, step: true } });
 }
 
@@ -186,5 +187,75 @@ describe('useOverlayHistory', () => {
     expect(currentUrl()).toBe('/app/crops/other');
     backSpy.mockRestore();
     goSpy.mockRestore();
+  });
+
+  it('leaves a dialog and the step stacked on it in one traversal before navigating away', async () => {
+    const goSpy = vi.spyOn(window.history, 'go');
+    const onClose = vi.fn();
+    const seenBeforeNavigating: unknown[] = [];
+    const navigateAway = vi.fn(() => {
+      seenBeforeNavigating.push(window.history.state, currentUrl());
+      window.history.pushState({ page: 'library' }, '', '/app/crop-library');
+    });
+    const { result, rerender } = renderNestedOverlays(onClose);
+
+    act(() => {
+      result.current(navigateAway);
+    });
+    rerender({ open: false, step: false });
+    expect(navigateAway).not.toHaveBeenCalled();
+
+    await waitFor(() => expect(navigateAway).toHaveBeenCalledTimes(1));
+    expect(goSpy).toHaveBeenCalledTimes(1);
+    expect(goSpy).toHaveBeenCalledWith(-2);
+    expect(seenBeforeNavigating).toEqual([{ page: 'crops' }, '/app/crops']);
+    expect(onClose).not.toHaveBeenCalled();
+
+    act(() => {
+      window.history.back();
+    });
+    await waitFor(() => expect(currentUrl()).toBe('/app/crops'));
+    expect(window.history.state).toEqual({ page: 'crops' });
+    goSpy.mockRestore();
+  });
+
+  it('navigates from the latest URL after the page replaced it in the stacked step', async () => {
+    const routerListener = vi.fn();
+    const navigateAway = vi.fn(() => {
+      window.history.pushState({ page: 'library' }, '', '/app/crop-library');
+    });
+    const { result, rerender } = renderNestedOverlays();
+    replaceLikeRouter('/app/crops?cropId=9');
+    window.addEventListener('popstate', routerListener);
+
+    act(() => {
+      result.current(navigateAway);
+    });
+    rerender({ open: false, step: false });
+
+    await waitFor(() => expect(navigateAway).toHaveBeenCalledTimes(1));
+    expect(routerListener).not.toHaveBeenCalled();
+    window.removeEventListener('popstate', routerListener);
+
+    act(() => {
+      window.history.back();
+    });
+    await waitFor(() => expect(currentUrl()).toBe('/app/crops?cropId=9'));
+    expect(window.history.state).toEqual(ROUTER_STATE);
+  });
+
+  it('runs the action at once when its overlay has no entry of its own', () => {
+    const action = vi.fn();
+    const { result } = renderHook(() => useOverlayHistory({
+      open: true,
+      onClose: vi.fn(),
+      historyKey: 'testOverlay',
+      enabled: false,
+    }));
+
+    result.current(action);
+
+    expect(action).toHaveBeenCalledTimes(1);
+    expect(window.history.state).toEqual({ page: 'crops' });
   });
 });

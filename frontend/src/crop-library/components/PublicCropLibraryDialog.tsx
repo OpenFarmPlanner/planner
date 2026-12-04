@@ -1,6 +1,6 @@
 import { alpha } from '@mui/material/styles';
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Link as RouterLink } from 'react-router';
+import { useCallback, useEffect, useMemo, useState, type MouseEvent, type ReactNode } from 'react';
+import { Link as RouterLink, useNavigate } from 'react-router';
 import { Trans } from 'react-i18next';
 import { useTranslation } from '../../i18n';
 import { DisabledActionTooltip } from '../../components/DisabledActionTooltip';
@@ -69,6 +69,7 @@ const previewBadgeSx = {
 
 const PUBLIC_CROP_LIBRARY_HISTORY_KEY = 'openFarmPlannerPublicCropLibrary';
 const PUBLIC_CROP_LIBRARY_DETAIL_HISTORY_KEY = 'openFarmPlannerPublicCropLibraryDetail';
+const FULL_LIBRARY_PATH = '/app/crop-library';
 
 function LibraryEmptyState({
   title,
@@ -231,7 +232,7 @@ export function PublicCropLibraryDialog({
     setMobileStep('list');
   }, []);
 
-  useOverlayHistory({
+  const leaveOverlayHistory = useOverlayHistory({
     open,
     onClose: closeDialog,
     historyKey: PUBLIC_CROP_LIBRARY_HISTORY_KEY,
@@ -244,6 +245,18 @@ export function PublicCropLibraryDialog({
     onClose: returnToResults,
     historyKey: PUBLIC_CROP_LIBRARY_DETAIL_HISTORY_KEY,
   });
+
+  const navigate = useNavigate();
+  // The link keeps its href for new tabs; a plain click leaves the dialog's
+  // history entries first, so Back from the full library returns to the page.
+  const openFullLibrary = (event: MouseEvent<HTMLAnchorElement>): void => {
+    closeDialog();
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+      return;
+    }
+    event.preventDefault();
+    leaveOverlayHistory(() => navigate(FULL_LIBRARY_PATH));
+  };
 
   useEffect(() => {
     if (loading || (initialSelectedId && selectedId === initialSelectedId && crops.length === 0)) {
@@ -508,7 +521,7 @@ export function PublicCropLibraryDialog({
         </Box>
       </DialogContent>
       <DialogActions sx={{ px: isMobile ? 1.25 : useMobileFilterLayout ? 1.5 : 3, py: isMobile ? 1 : 1.5, flexShrink: 0, bgcolor: 'background.paper', gap: 1, flexWrap: 'wrap' }}>
-        <Button component={RouterLink} to="/app/crop-library" onClick={closeDialog} sx={{ mr: 'auto' }}>
+        <Button component={RouterLink} to={FULL_LIBRARY_PATH} onClick={openFullLibrary} sx={{ mr: 'auto' }}>
           {t('library.openFullPage')}
         </Button>
         <Button onClick={closeDialog}>{t('form.cancel')}</Button>

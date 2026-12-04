@@ -311,6 +311,22 @@ test.describe('quick import dialog on touch phones', () => {
         await expect.poll(() => libraryHistoryKeys(page)).toEqual([]);
         await page.goBack();
         await expect(page).toHaveURL(/\/app\/suppliers$/);
+
+        // Opening the full library from an entry leaves both of the dialog's
+        // history steps first, so Back returns to the Crops page with the
+        // dialog closed and the next Back leaves it, without dead stops.
+        await openQuickImportDialog(page, label);
+        await openLibraryEntry(page, second.variety);
+        await dialog.getByRole('link', { name: 'Kulturbibliothek öffnen', exact: true }).tap();
+        await expect(page).toHaveURL(/\/app\/crop-library$/);
+        await expect(dialog).toBeHidden();
+        await page.goBack();
+        // The Crops page restores the crop selected by the earlier import.
+        await expect(page).toHaveURL(new RegExp(`/app/crops\\?cropId=${importedCropId}$`));
+        await expect(dialog).toBeHidden();
+        expect(await libraryHistoryKeys(page)).toEqual([]);
+        await page.goBack();
+        await expect(page).toHaveURL(/\/app\/suppliers$/);
       } finally {
         await resetE2EScenario(request, scenarioId);
       }
