@@ -135,6 +135,11 @@
       "info": "Why the crop rotation could not be checked"
     }
   },
+  "historicalAreaSuffix": {
+    "bed": "(removed)",
+    "field": "(removed)",
+    "location": "(removed)"
+  },
   "mobile": {
     "showDetails": "Show details",
     "hideDetails": "Hide details",

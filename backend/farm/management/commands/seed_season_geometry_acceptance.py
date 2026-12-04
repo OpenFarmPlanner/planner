@@ -116,6 +116,12 @@ class Command(LocalFixtureCommand):
             project=project, bed=beds['late'], crop=lettuce, season=seasons[year - 1],
             planting_date=date(year - 1, 4, 1), area_usage_sqm=Decimal('8'),
         )
+        # An earlier season in which the spring-harvest bed is still available (#2130).
+        PlantingPlan.objects.create(
+            project=project, bed=beds['harvested'], crop=lettuce, season=seasons[year - 1],
+            planting_date=date(year - 1, 4, 1), area_usage_sqm=Decimal('8'),
+            notes='Vorjahressatz auf demselben Beet',
+        )
         harvested = PlantingPlan.objects.create(
             project=project, bed=beds['harvested'], crop=lettuce, season=seasons[year],
             planting_date=date(year, 4, 1), actual_sowing_date=date(year, 4, 1),

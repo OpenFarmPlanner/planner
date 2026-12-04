@@ -10,7 +10,7 @@ import { AppTooltip } from '../AppTooltip';
 import { isAnyContextMenuOpen } from '../contextMenu/contextMenuOpenState';
 import { useDialogEditCellOpenRequest } from '../data-grid/DialogEditCellContext';
 import { dismissGridTooltipForEdit, useGridTooltipScope } from '../data-grid/gridTooltipState';
-import { BED_PATH_SEPARATOR, type BedPickerOption, type BedPickerResult } from './bedPickerOptions';
+import { BED_PATH_SEPARATOR, type BedPickerOption, type BedPickerResult, type HistoricalAreaKind } from './bedPickerOptions';
 import { InlineBedPicker, type IndividualPickerChoices } from './InlineBedPicker';
 import { IndividualPlantIcon } from '../../planting-plans/individualPlantActions';
 import { placementLabelKey, type PlacementParent } from '../../pages/individualPlantGeometry';
@@ -24,9 +24,12 @@ interface PlantingPlanBedCellProps {
   field: string;
   hasFocus: boolean;
   readOnly: boolean;
-  path: { locationName: string; fieldName: string; name: string };
+  /** `historical` names the kind of a retained area removed in the selected season (#2130). */
+  path: { locationName: string; fieldName: string; name: string; historical?: HistoricalAreaKind | null };
   options: BedPickerResult[];
   selected?: BedPickerOption;
+  /** The plan's own retained area, shown in the picker as its current, non-selectable value. */
+  historical?: BedPickerResult;
   rotation: RotationInput & {
     status: RotationStatus | null;
     findings?: RotationFinding[] | null;
@@ -41,7 +44,7 @@ interface PlantingPlanBedCellProps {
 }
 
 export function PlantingPlanBedCell({
-  rowId, field, hasFocus, readOnly, path, options, selected, rotation, numberLocale,
+  rowId, field, hasFocus, readOnly, path, options, selected, historical, rotation, numberLocale,
   onSelect, onAccept, endAdornment, individualChoices, placement,
 }: PlantingPlanBedCellProps) {
   const { t } = useTranslation('plantingPlans');
@@ -92,7 +95,10 @@ export function PlantingPlanBedCell({
 
   const prefix = [path.locationName, path.fieldName].filter(Boolean).join(BED_PATH_SEPARATOR);
   const placementLabel = placement ? t(placementLabelKey(placement.kind)) : '';
-  const tooltip = [prefix, path.name, placementLabel].filter(Boolean).join(BED_PATH_SEPARATOR);
+  const removedSuffix = path.historical ? t(`historicalAreaSuffix.${path.historical}`) : '';
+  const shrinkName = Boolean(removedSuffix && path.name);
+  const areaPath = [[prefix, path.name].filter(Boolean).join(BED_PATH_SEPARATOR), removedSuffix].filter(Boolean).join(' ');
+  const tooltip = [areaPath, placementLabel].filter(Boolean).join(BED_PATH_SEPARATOR);
   const status = getTableRotationStatus(rotation.status, rotation.findings);
   const showRotation = !readOnly && !savingBed && (status === 'conflict' || status === 'accepted' || status === 'info');
   const label = showRotation ? t(`bedPicker.rotation.${status}`) : '';
@@ -120,6 +126,7 @@ export function PlantingPlanBedCell({
           {...editor}
           options={options}
           selected={selected}
+          historical={historical}
           rotation={rotation}
           numberLocale={numberLocale}
           onClose={closeEditor}
@@ -156,9 +163,16 @@ export function PlantingPlanBedCell({
                 </Typography>
               )}
               {prefix && path.name && <Box component="span" aria-hidden sx={{ mx: 0.5, color: 'text.secondary' }}>›</Box>}
-              <Typography component="span" variant="body2" sx={{ fontWeight: path.name ? 500 : 400, flexShrink: 0 }}>
+              {/* A long removed name yields to its suffix, which stays visible. */}
+              <Typography component="span" variant="body2" noWrap={shrinkName}
+                sx={{ fontWeight: path.name ? 500 : 400, flexShrink: shrinkName ? 1 : 0, minWidth: shrinkName ? '3ch' : undefined }}>
                 {path.name ? <SearchHighlightedText text={path.name} /> : !prefix && t('placeholders.selectArea')}
               </Typography>
+              {removedSuffix && (
+                <Typography component="span" variant="body2" color="text.secondary" sx={{ flexShrink: 0, ml: 0.5 }}>
+                  {` ${removedSuffix}`}
+                </Typography>
+              )}
             </Box>
           </AppTooltip>
           {endAdornment}

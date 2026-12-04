@@ -135,6 +135,11 @@
       "info": "Warum die Fruchtfolge nicht prüfbar ist"
     }
   },
+  "historicalAreaSuffix": {
+    "bed": "(entfernt)",
+    "field": "(entfernt)",
+    "location": "(entfernt)"
+  },
   "mobile": {
     "showDetails": "Details anzeigen",
     "hideDetails": "Details ausblenden",

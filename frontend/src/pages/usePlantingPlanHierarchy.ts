@@ -188,7 +188,7 @@ export function usePlantingPlanHierarchy(shouldShowProjectRequiredState: boolean
     [fields, beds],
   );
 
-  const bedOptions: SearchableSelectOption[] = useMemo(() => {
+  const allBedOptions: SearchableSelectOption[] = useMemo(() => {
     const locationIdsWithBeds = new Set<number>();
     beds.forEach((bed) => {
       const field = fieldById.get(bed.field);
@@ -217,9 +217,15 @@ export function usePlantingPlanHierarchy(shouldShowProjectRequiredState: boolean
       });
   }, [beds, fieldById, hierarchyAvailability.fieldIdsWithBeds, locationById, numberLocale]);
 
+  // A bed removed from planning in the selected season is no new destination (#2130).
+  const bedOptions = useMemo(
+    () => allBedOptions.filter((option) => bedById.get(option.value as number)?.geometry?.assignable !== false),
+    [allBedOptions, bedById],
+  );
+
   const bedLabelById = useMemo(
-    () => new Map(bedOptions.map((option) => [option.value as number, option.label])),
-    [bedOptions],
+    () => new Map(allBedOptions.map((option) => [option.value as number, option.label])),
+    [allBedOptions],
   );
 
   const cultivationTypeOptions: CultivationTypeSelectOption[] = useMemo(

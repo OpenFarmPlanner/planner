@@ -37,6 +37,8 @@ interface InlineBedPickerProps {
   initialQuery: string;
   options: BedPickerResult[];
   selected: BedPickerOption | undefined;
+  /** The plan's own retained area, removed in this season: its current value, never a destination (#2130). */
+  historical?: BedPickerResult;
   rotation: RotationInput;
   numberLocale: string;
   onClose: (restoreFocus: boolean) => void;
@@ -48,8 +50,20 @@ const touchButtonSx = { minHeight: 44, minWidth: 44, maxWidth: '100%', overflowW
 const icons = { location: LocationOnOutlinedIcon, field: CropSquareIcon, bed: ViewAgendaOutlinedIcon };
 const resultId = (result: PickerOption): string => result.kind === 'individual'
   ? `individual-${result.area.kind}-${result.id}` : `${result.kind}-${result.id}`;
+// Opening on a historical value highlights nothing, so Enter cannot reassign by accident.
+const NO_ACTIVE_RESULT = 'none';
 
-export function InlineBedPicker({ anchor, initialQuery, options, selected, rotation, numberLocale, onClose, onSelect, individual }: InlineBedPickerProps) {
+/** The retained area's parcel or location while it is still offered, otherwise every area. */
+const historicalScope = (historical: BedPickerResult | undefined, options: BedPickerResult[]): BedPickerScope | undefined => {
+  if (!historical || historical.kind === 'location') return undefined;
+  const offered = (kind: BedPickerResult['kind'], id: number) => options.some(option => option.kind === kind && option.id === id);
+  if (historical.kind === 'bed' && offered('field', historical.fieldId)) {
+    return { locationId: historical.locationId, fieldId: historical.fieldId };
+  }
+  return offered('location', historical.locationId) ? { locationId: historical.locationId, fieldId: null } : undefined;
+};
+
+export function InlineBedPicker({ anchor, initialQuery, options, selected, historical, rotation, numberLocale, onClose, onSelect, individual }: InlineBedPickerProps) {
   const { t, i18n } = useTranslation('plantingPlans');
   const familyName = useFamilyNameResolver();
   const listId = useId();
@@ -61,11 +75,17 @@ export function InlineBedPicker({ anchor, initialQuery, options, selected, rotat
   const submittingRef = useRef(false);
   const [query, setQuery] = useState(initialQuery);
   const [scope, setScope] = useState<BedPickerScope>(() => selected ?? options.find(option =>
-    option.kind === individual?.selected?.kind && option.id === individual.selected.id) ?? ALL_BEDS);
-  const [activeId, setActiveId] = useState<string | null>(initialQuery || !selected ? null : resultId(selected));
+    option.kind === individual?.selected?.kind && option.id === individual.selected.id)
+    ?? historicalScope(historical, options) ?? ALL_BEDS);
+  const [activeId, setActiveId] = useState<string | null>(
+    initialQuery ? null : selected ? resultId(selected) : historical ? NO_ACTIVE_RESULT : null,
+  );
   const [submitting, setSubmitting] = useState(false);
   const terms = useMemo(() => tokenizeSearchQuery(query), [query]);
   const matches = useMemo(() => options.filter((option) => terms.every((term) => option.searchText.includes(term))), [options, terms]);
+  const current = historical && isBedInScope(historical, scope)
+    && terms.every((term) => historical.searchText.includes(term)) ? historical : undefined;
+  const CurrentIcon = icons[current?.kind ?? 'bed'];
   const visible = matches.flatMap((option): PickerOption[] => {
     if (!isBedInScope(option, scope)) return [];
     const showArea = option.kind === 'location' ? scope.locationId === null : option.kind === 'bed' || scope.fieldId === null;
@@ -89,7 +109,8 @@ export function InlineBedPicker({ anchor, initialQuery, options, selected, rotat
     || (!suggestions.isLoading && suggestionsByBed.get(option.id)?.has_enough_area !== false)
   );
   const enabled = visible.filter(canChoose);
-  const active = enabled.find((option) => resultId(option) === activeId) ?? enabled[0];
+  const active = activeId === NO_ACTIVE_RESULT
+    ? undefined : enabled.find((option) => resultId(option) === activeId) ?? enabled[0];
   const activeOptionId = active ? `${listId}-${resultId(active)}` : undefined;
   const activeAction = active?.kind === 'individual' ? 'fields:individualPlants.keyboardChoose'
     : active?.kind !== 'bed' ? 'bedPicker.keyboardScope'
@@ -183,8 +204,8 @@ export function InlineBedPicker({ anchor, initialQuery, options, selected, rotat
       removeScope();
     } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
-      if (!active) return;
-      const index = enabled.indexOf(active);
+      if (!enabled.length) return;
+      const index = active ? enabled.indexOf(active) : -1;
       const movement = event.key === 'ArrowDown' ? 1 : -1;
       const next = enabled[Math.max(0, Math.min(enabled.length - 1, index + movement))];
       setActiveId(resultId(next));
@@ -193,6 +214,11 @@ export function InlineBedPicker({ anchor, initialQuery, options, selected, rotat
       if (active) void pick(active);
     }
   };
+
+  const areaContext = (option: BedPickerResult): string => [
+    option.kind !== 'location' && scope.locationId === null ? option.locationName : '',
+    option.kind === 'bed' && scope.fieldId === null ? option.fieldName : '',
+  ].filter(Boolean).join(BED_PATH_SEPARATOR);
 
   const conflictReason = (suggestion: BedSuggestion | undefined): string => {
     const finding = getPrimaryFinding(suggestion?.findings);
@@ -296,6 +322,35 @@ export function InlineBedPicker({ anchor, initialQuery, options, selected, rotat
               aria-busy={suggestions.isLoading || submitting}
               sx={{ overflowY: 'auto', m: 0, p: 0.5, listStyle: 'none', overscrollBehavior: 'contain' }}
             >
+              {current && (
+                <Box
+                  component="li"
+                  id={`${listId}-historical-${resultId(current)}`}
+                  role="option"
+                  aria-selected
+                  aria-disabled
+                  data-historical-area
+                  onMouseDown={(event) => event.preventDefault()}
+                  sx={{
+                    display: 'flex', alignItems: 'flex-start', gap: 1, minHeight: 44, px: 1, py: 0.75,
+                    mb: 0.5, borderBottom: 1, borderColor: 'divider', cursor: 'default',
+                  }}
+                >
+                  <CurrentIcon fontSize="small" sx={{ mt: 0.25, color: 'text.secondary', flexShrink: 0 }} />
+                  <Box sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
+                    <Typography variant="body2">
+                      <SearchHighlightedText text={current.name} />{' '}
+                      <Box component="span" sx={{ color: 'text.secondary' }}>{t(`historicalAreaSuffix.${current.kind}`)}</Box>
+                    </Typography>
+                    {areaContext(current) && (
+                      <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                        <SearchHighlightedText text={areaContext(current)} />
+                      </Typography>
+                    )}
+                  </Box>
+                  <CheckIcon sx={{ fontSize: 18, flexShrink: 0 }} color="success" />
+                </Box>
+              )}
               {visible.map((option) => {
                 const id = `${listId}-${resultId(option)}`;
                 if (option.kind === 'individual') {
@@ -331,10 +386,7 @@ export function InlineBedPicker({ anchor, initialQuery, options, selected, rotat
                   })
                   : suggestion && getBedCapacityText(suggestion, rotation.areaSqm, t, numberLocale, i18n.language);
                 const blocker = insufficient ? suggestion.blocking_plan : null;
-                const context = [
-                  option.kind !== 'location' && scope.locationId === null ? option.locationName : '',
-                  bed && scope.fieldId === null ? option.fieldName : '',
-                ].filter(Boolean).join(BED_PATH_SEPARATOR);
+                const context = areaContext(option);
                 const Icon = icons[option.kind];
                 return (
                   <Box

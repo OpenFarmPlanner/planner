@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Bed, Field, Location } from '../api/types';
-import { ALL_BEDS, buildBedPickerResults, isBedInScope } from '../components/planting-plans/bedPickerOptions';
+import type { Bed, Field, GrowingAreaGeometry, Location } from '../api/types';
+import {
+  ALL_BEDS, buildBedPickerResults, buildHistoricalAreaOption, isBedInScope,
+} from '../components/planting-plans/bedPickerOptions';
 
 const locations: Location[] = [{ id: 1, name: 'Hof' }, { id: 2, name: 'Acker' }, { id: 3, name: 'Ohne Beete' }];
 const fields: Field[] = [
@@ -47,6 +49,47 @@ describe('buildBedPickerResults', () => {
   it('keeps a missing area as null and indexes the full path for search', () => {
     expect(options.find((option) => option.id === 101)?.areaSqm).toBeNull();
     expect(options.find((option) => option.id === 100)?.searchText).toContain('hof');
+  });
+});
+
+describe('removed growing areas (#2130)', () => {
+  const removed = { status: 'retired', assignable: false } as GrowingAreaGeometry;
+
+  it('offers no area removed from planning in the selected season, nor anything below it', () => {
+    const results = buildBedPickerResults(
+      beds.map((bed) => (bed.id === 101 ? { ...bed, geometry: removed } : bed)),
+      fields.map((field) => (field.id === 20 ? { ...field, geometry: removed } : field)),
+      locations.map((location) => (location.id === 3 ? { ...location, geometry: removed } : location)),
+      'de',
+    );
+    expect(results.map(({ kind, id }) => [kind, id])).toEqual([
+      ['location', 2],
+      ['location', 1], ['field', 10], ['bed', 100], ['field', 11], ['bed', 102],
+    ]);
+  });
+
+  it('builds the retained area with its full path for the current-value entry', () => {
+    const bedById = new Map(beds.filter((bed) => bed.id !== undefined).map((bed) => [bed.id!, bed]));
+    const fieldById = new Map(fields.map((field) => [field.id!, field]));
+    const locationById = new Map(locations.map((location) => [location.id!, location]));
+    const build = (kind: 'bed' | 'field' | 'location', id: number) => (
+      buildHistoricalAreaOption({ kind, id }, bedById, fieldById, locationById)
+    );
+    expect(build('bed', 100)).toEqual({
+      kind: 'bed', id: 100, name: 'Beet 10', fieldId: 10, fieldName: 'Feld 2', locationId: 1,
+      locationName: 'Hof', areaSqm: 5, searchText: 'hof\nfeld 2\nbeet 10',
+    });
+    expect(build('field', 20)).toEqual({
+      kind: 'field', id: 20, name: 'Nord', fieldId: 20, fieldName: 'Nord', locationId: 2,
+      locationName: 'Acker', searchText: 'acker\nnord',
+    });
+    expect(build('location', 3)).toEqual({
+      kind: 'location', id: 3, name: 'Ohne Beete', fieldId: null, fieldName: '', locationId: 3,
+      locationName: 'Ohne Beete', searchText: 'ohne beete',
+    });
+    expect(build('bed', 104)).toBeUndefined();
+    expect(build('bed', 999)).toBeUndefined();
+    expect(build('field', 99)).toBeUndefined();
   });
 });
 

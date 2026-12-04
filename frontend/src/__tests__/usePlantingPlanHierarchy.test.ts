@@ -65,6 +65,22 @@ describe('usePlantingPlanHierarchy', () => {
     ]);
   });
 
+  it('offers no bed removed from planning in the selected season (#2130)', async () => {
+    apiMocks.locationListAll.mockResolvedValue({ results: [{ id: 1, name: 'Hof' }] });
+    apiMocks.fieldListAll.mockResolvedValue({ results: [{ id: 10, name: 'Feld', location: 1 }] });
+    apiMocks.bedListAll.mockResolvedValue({
+      results: [
+        { id: 100, name: 'Beet mit Frühlingsernte', field: 10, geometry: { status: 'retired', assignable: false } },
+        { id: 101, name: 'Beet', field: 10, geometry: { status: 'active', assignable: true } },
+      ],
+    });
+    const { result } = renderHook(() => usePlantingPlanHierarchy(false));
+    await waitFor(() => expect(result.current.isHierarchyLoading).toBe(false));
+
+    expect(result.current.bedOptions.map((option) => option.value)).toEqual([101]);
+    expect(result.current.bedLabelById.get(100)).toContain('Beet mit Frühlingsernte');
+  });
+
   it('updates date widths on a live language switch and uses a compact English default', async () => {
     const { result } = renderHook(() => usePlantingPlanHierarchy(false));
     await waitFor(() => expect(result.current.isHierarchyLoading).toBe(false));

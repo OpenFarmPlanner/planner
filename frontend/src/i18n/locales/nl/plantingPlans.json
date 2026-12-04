@@ -135,6 +135,11 @@
       "info": "Waarom de vruchtwisseling niet kon worden gecontroleerd"
     }
   },
+  "historicalAreaSuffix": {
+    "bed": "(verwijderd)",
+    "field": "(verwijderd)",
+    "location": "(verwijderd)"
+  },
   "mobile": {
     "showDetails": "Details tonen",
     "hideDetails": "Details verbergen",

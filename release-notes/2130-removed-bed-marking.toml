@@ -1,0 +1,32 @@
+id = "2130-removed-bed-marking"
+category = "improved"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Ein Anbauplan auf einem entfernten Beet zeigt es jetzt mit „(entfernt)“. Die Beetauswahl zeigt es als aktuellen Wert, bietet es aber nicht mehr an."
+details = "Bearbeitest du etwas anderes, bleibt die Zuordnung erhalten. Frühere Saisons zeigen das Beet wie gewohnt, und entfernte Flächen erscheinen in keiner Auswahl mehr."
+
+[text.en]
+summary = "A planting plan on a removed bed now shows it with “(removed)”. The bed picker shows it as the current value but no longer offers it."
+details = "Other edits keep the assignment. Earlier seasons show the bed as before, and removed areas no longer appear in any selection."
+
+[text.fr]
+summary = "Une série sur une planche retirée l’affiche désormais avec « (retirée) ». Le choix de planche la montre comme valeur actuelle, sans la proposer."
+details = "Les autres modifications conservent l’affectation. Les saisons précédentes affichent la planche comme avant, et les surfaces retirées n’apparaissent plus dans aucune sélection."
+
+[text.es]
+summary = "Una serie en un bancal retirado lo muestra ahora con «(retirado)». La selección de bancal lo muestra como valor actual, pero ya no lo ofrece."
+details = "Las demás modificaciones conservan la asignación. Las temporadas anteriores muestran el bancal como antes y las superficies retiradas ya no aparecen en ninguna selección."
+
+[text.it]
+summary = "Una serie su un’aiuola rimossa ora la mostra con «(rimossa)». La scelta dell’aiuola la mostra come valore attuale, ma non la propone più."
+details = "Le altre modifiche mantengono l’assegnazione. Le stagioni precedenti mostrano l’aiuola come prima e le superfici rimosse non compaiono più in nessuna selezione."
+
+[text.pt]
+summary = "Uma série num canteiro retirado mostra-o agora com «(retirado)». A seleção de canteiro mostra-o como valor atual, mas já não o propõe."
+details = "As outras alterações mantêm a atribuição. As épocas anteriores mostram o canteiro como antes e as áreas retiradas deixam de aparecer em qualquer seleção."
+
+[text.nl]
+summary = "Een teelt op een verwijderd bed toont het nu met „(verwijderd)”. De bedkeuze toont het als huidige waarde, maar biedt het niet meer aan."
+details = "Andere wijzigingen behouden de toewijzing. Eerdere seizoenen tonen het bed zoals voorheen en verwijderde teeltoppervlakken verschijnen in geen enkele keuze meer."
