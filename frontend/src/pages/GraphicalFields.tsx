@@ -155,6 +155,7 @@ import {
 import {
   clampViewportToStage,
   fitBoundsToStage,
+  fitTargetToStage,
   getBoundsSize,
   getContentBoundsFromRects,
   getVisibleElements,
@@ -165,10 +166,12 @@ import {
   panViewport,
   projectViewportRect,
   rotateViewport,
+  shouldFitTarget,
   startPanSession,
   toContentBounds,
   type ContentBounds,
   type PanSession,
+  type TargetFit,
   type ViewportState,
   type ZoomLimits,
   zoomAroundPoint,
@@ -2954,7 +2957,8 @@ export default function GraphicalFields({
     const target: PlacementParent = reference ?? (selectedBedId !== null ? { kind: 'bed', id: selectedBedId }
       : selectedFieldId !== null ? { kind: 'field', id: selectedFieldId } : { kind: 'location', id: activeLocationId });
     startAutomaticIndividualPlan(target);
-    // A selected bed or parcel comes into view; the whole location keeps the camera.
+    // A selected bed or parcel comes into view; the whole location keeps the camera, except on
+    // compact layouts, where the planting sheet fit shows any target above the sheet (#2145).
     if (target.kind !== 'location') focusIndividualParent(target);
   });
   const focusRequestedIndividualPlan = useEventCallback(focusIndividualParent);
@@ -3150,6 +3154,33 @@ export default function GraphicalFields({
   // Runs when the toolbar opens, closes or wraps, or the stage changes size.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [placementSignal, stageWidth, stageHeight]);
+
+  // On compact layouts the planting sheet takes its height from the drawing (#2145). The camera
+  // fits the editor's target (bed, parcel, else the location) into the canvas left above the
+  // sheet once the sheet is measured, and again whenever the sheet changes height, until the
+  // grower pans or zooms; a new canvas width (rotation) always fits it again.
+  const plantingFitRequest = compactPlanting && activeLocationId !== null && individualSeason && activeDraft
+    && individualPlants.editor.open && !isLocationEditMode(activeLocationId)
+    ? `${activeLocationId}:${activeDraft.requestId}` : null;
+  const plantingFitParent = plantingFitRequest ? activeDraft?.parent : undefined;
+  const plantingFitRect = plantingFitParent && plantingFitParent.kind !== 'location'
+    ? areaObjects.get(graphicalObjectKey(plantingFitParent.kind, plantingFitParent.id))?.rect : undefined;
+  const plantingFitTarget = plantingFitParent?.kind === 'location' ? getContentBoundsForLocation(plantingFitParent.id)
+    : plantingFitRect ? getContentBoundsFromRects([plantingFitRect]) : null;
+  const plantingFitGeometry = plantingFitTarget
+    && [plantingFitTarget.minX, plantingFitTarget.minY, plantingFitTarget.maxX, plantingFitTarget.maxY].join();
+  const plantingFit = useRef<TargetFit | null>(null);
+  useLayoutEffect(() => {
+    if (!plantingFitRequest) plantingFit.current = null;
+    if (!plantingFitRequest || !plantingFitTarget || activeLocationId === null
+      || !shouldFitTarget(plantingFit.current, plantingFitRequest, stageWidth, viewportByLocation[activeLocationId])) return;
+    const next = fitTargetToStage(plantingFitTarget, getContentBoundsForLocation(activeLocationId),
+      { width: stageWidth, height: drawingHeight }, fitPadding, zoomCeiling, fitPadding);
+    plantingFit.current = { request: plantingFitRequest, stageWidth, viewport: next };
+    setViewportByLocation(viewports => ({ ...viewports, [activeLocationId]: next }));
+  // Runs when the editor opens, its target's geometry changes, or the canvas changes size.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plantingFitRequest, plantingFitGeometry, stageWidth, drawingHeight]);
 
   const handleStageWheel = (
     locationId: number,
