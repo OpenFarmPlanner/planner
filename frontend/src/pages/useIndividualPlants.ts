@@ -80,15 +80,16 @@ export interface PlantingToolSettings {
   plantSpacing?: number | null;
   rowSpacing?: number | null;
   along: 'length' | 'width';
-  marginWidth: number | null;
-  marginLength: number | null;
+  /** Edge margins; undefined keeps the automatic clearance from spacing and diameter (#2140). */
+  marginWidth?: number | null;
+  marginLength?: number | null;
   limit: number | null;
 }
 
 export interface ToolNotice { problem: string; max: number; free: number; cap: number }
 
 export const DEFAULT_TOOL_SETTINGS: PlantingToolSettings = {
-  along: 'length', marginWidth: 0, marginLength: 0, limit: null,
+  along: 'length', limit: null,
 };
 
 interface Editor {

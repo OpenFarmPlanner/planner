@@ -4640,6 +4640,7 @@ export default function GraphicalFields({
                     onFocusParent={focusIndividualParent}
                     tools={plantingTools ? {
                       plantSpacing: plantingTools.plantSpacing, rowSpacing: plantingTools.rowSpacing,
+                      marginWidth: plantingTools.marginWidth, marginLength: plantingTools.marginLength,
                       bedLayout: plantingTools.bedLayout, onFill: fillTarget,
                       area: editableArea ? { rect: editableArea.rect, count: editableArea.keys.length } : null,
                       onAreaRect: rect => { if (editableArea) fillToolArea(rect, editableArea); },

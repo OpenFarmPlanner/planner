@@ -82,9 +82,10 @@ test('places rows and areas in the selected parcel without a modal and saves the
   await expect(panel.getByRole('textbox', { name: 'Pflanzabstand in der Reihe (m)' })).toHaveValue('0,50');
   const canvas = (await page.locator('.konvajs-content').boundingBox())!;
   const rowY = at(parcel, 0, 0.1).y;
-  // Both ends lie outside the parcel: the row is clamped to its full 10 m side, 21 plants at 0,5 m.
+  // Both ends lie outside the parcel: the row is clamped to its 10 m side minus half the spacing at
+  // each edge (#2140), 20 plants at 0,5 m.
   await drag(page, { x: parcel.x - 10, y: rowY }, { x: Math.min(parcel.x + parcel.width + 40, canvas.x + canvas.width - 5), y: rowY });
-  await expect(plantCount(page)).toHaveText('21 Einzelpflanzen');
+  await expect(plantCount(page)).toHaveText('20 Einzelpflanzen');
   const afterRow = Number((await plantCount(page).textContent())!.split(' ')[0]);
 
   // Escape first drops an unfinished second point, then leaves the tool without discarding the draft.
@@ -111,8 +112,9 @@ test('places rows and areas in the selected parcel without a modal and saves the
   await panel.getByRole('textbox', { name: 'Breite (m)' }).fill('1');
   await panel.getByRole('textbox', { name: 'Länge (m)' }).fill('1');
   await panel.getByRole('button', { name: 'Bereich übernehmen' }).click();
-  await expect(summary).toHaveText('1 × 1 m · 9 Pflanzen');
-  await expect(plantCount(page)).toHaveText(`${afterRow + 9} Einzelpflanzen`);
+  // Half the 0,5 m spacing stays free at each edge (#2140): 2 × 2 plants.
+  await expect(summary).toHaveText('1 × 1 m · 4 Pflanzen');
+  await expect(plantCount(page)).toHaveText(`${afterRow + 4} Einzelpflanzen`);
   await panel.getByRole('button', { name: 'Rückgängig', exact: true }).click();
   await expect(plantCount(page)).toHaveText(`${afterRow + areaCount} Einzelpflanzen`);
   expect(await plansOf(page, lettuce.id)).toEqual(saved);
@@ -124,8 +126,9 @@ test('places rows and areas in the selected parcel without a modal and saves the
   expect(created).toHaveLength(1);
   expect(created[0]).toMatchObject({ parcel: meadow.id, bed: null });
   expect(created[0].individual_positions).toHaveLength(afterRow + areaCount);
-  expect(created[0].individual_positions!.every(stem => stem.x_m >= 0 && stem.x_m <= 12 && stem.y_m >= 0 && stem.y_m <= 10))
-    .toBe(true);
+  // Every 0,5 m canopy stays inside the 12 × 10 m parcel (#2140).
+  expect(created[0].individual_positions!.every(stem => stem.x_m >= 0.25 && stem.x_m <= 11.75
+    && stem.y_m >= 0.25 && stem.y_m <= 9.75)).toBe(true);
 });
 
 test('draws on a rotated canvas exactly where the area preview shows it', async ({ page, request }) => {
