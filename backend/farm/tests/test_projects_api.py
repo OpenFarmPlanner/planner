@@ -1219,6 +1219,49 @@ class ProjectsApiTests(APITestCase):
         trashed_project.refresh_from_db()
         self.assertIsNone(trashed_project.deleted_at)
 
+    def test_live_project_delete_and_restore_round_trip_keeps_child_records(self) -> None:
+        project = Project.objects.create(
+            name='Roundtrip farm', slug='roundtrip-farm', description='Kept in trash',
+        )
+        ProjectMembership.objects.create(user=self.user, project=project, role='admin')
+        location = Location.objects.create(name='Roundtrip north plot', project=project)
+        projects_url = '/openfarmplanner/api/projects/'
+
+        def listed_project_ids(query: str = '') -> list[int]:
+            response = self.client.get(f'{projects_url}{query}')
+            self.assertEqual(response.status_code, status.HTTP_200_OK)
+            return [row['id'] for row in response.data['results']]
+
+        delete_response = self.client.delete(f'{projects_url}{project.id}/')
+
+        self.assertEqual(delete_response.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertNotIn(project.id, listed_project_ids())
+        self.assertIn(project.id, listed_project_ids('?deleted=true'))
+
+        restore_response = self.client.post(f'{projects_url}{project.id}/restore/')
+
+        self.assertEqual(restore_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(restore_response.data['id'], project.id)
+        self.assertNotIn(project.id, listed_project_ids('?deleted=true'))
+        self.assertIn(project.id, listed_project_ids())
+
+        project_response = self.client.get(f'{projects_url}{project.id}/')
+        self.assertEqual(project_response.status_code, status.HTTP_200_OK)
+        project_data = project_response.data
+        self.assertEqual(
+            (project_data['id'], project_data['name'], project_data['description']),
+            (project.id, 'Roundtrip farm', 'Kept in trash'),
+        )
+        location_response = self.client.get(
+            f'/openfarmplanner/api/locations/{location.id}/',
+            HTTP_X_PROJECT_ID=str(project.id),
+        )
+        self.assertEqual(location_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            (location_response.data['id'], location_response.data['name']),
+            (location.id, 'Roundtrip north plot'),
+        )
+
     def test_permanent_project_delete_endpoint_removes_trashed_project_immediately(self) -> None:
         trashed_project = Project.objects.create(
             name='Delete now',
