@@ -216,12 +216,9 @@ interface Manifest {
   /** Table key → sheet name. */
   sheets: Map<string, string>;
   records: Map<string, ExportedRecord>;
-  /** Formulas in the cells the import reads; a manifest with any is never used. */
+  /** Formulas in any of its cells; a manifest with any is never used. */
   formulaIssues: ExchangeIssue[];
 }
-
-/** The manifest sections the import reads; `values` only documents the codes for other tools. */
-const READ_MANIFEST_SECTIONS: ReadonlySet<ManifestSection> = new Set(['properties', 'columns', 'records']);
 
 /** The manifest's sections, recognised by their heading rows in any supported language. */
 function readManifest(table: SpreadsheetTable, translators: T[]): Manifest {
@@ -240,12 +237,11 @@ function readManifest(table: SpreadsheetTable, translators: T[]): Manifest {
     while (cells.length && !cells.at(-1)) cells.pop();
     const heading = sectionRows.get(cells.map(normalizeHeaderForLookup).join('\u0000'));
     section = heading ?? section;
-    if (READ_MANIFEST_SECTIONS.has(section)) {
-      const labelKeys = MANIFEST_SECTIONS[section];
-      manifest.formulaIssues.push(...formulaColumnsOf(table, index, labelKeys.length).map((col): ExchangeIssue => ({
-        code: 'formula_cell', table: table.name, row: index + 1, field: labelKeys[col], fieldLabelKey: labelKeys[col],
-      })));
-    }
+    // A stale cached heading would shift the sections, so every cell counts, named by its column's label or letter.
+    const labelKeys: readonly string[] = MANIFEST_SECTIONS[section];
+    manifest.formulaIssues.push(...formulaColumnsOf(table, index, row.length).map((col): ExchangeIssue => (labelKeys[col]
+      ? { code: 'formula_cell', table: table.name, row: index + 1, field: labelKeys[col], fieldLabelKey: labelKeys[col] }
+      : { code: 'formula_cell', table: table.name, row: index + 1, heading: columnLetter(col) })));
     if (heading) continue;
     if (section === 'properties') manifest.properties.set(cells[0] ?? '', cells[1] ?? '');
     else if (section === 'columns') {

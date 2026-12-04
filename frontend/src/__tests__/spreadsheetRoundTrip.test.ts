@@ -1130,7 +1130,7 @@ describe('portable crop export with supplier offers (#2000)', () => {
       expect(duplicate.blockingErrors).toEqual([expect.stringMatching(/already has supplier data from Mass Seeds/)]);
     });
 
-    describe('formulas in cells the import reads', () => {
+    describe('formulas in cells the import reads and in the manifest', () => {
       const formulaMessage = (sheet: string, row: number, field: string) => (
         `${sheet}, row ${row}: “${field}” contains a formula. Enter the value itself.`
       );
@@ -1156,6 +1156,36 @@ describe('portable crop export with supplier offers (#2000)', () => {
         expect(result.blockingErrors).toEqual([
           formulaMessage(manifest.name, version + 1, 'Value'),
           formulaMessage(manifest.name, field + 1, 'Field'),
+        ]);
+      });
+
+      it.each(['xlsx', 'ods'] as const)('blocks formulas in a manifest section heading whose cached text changed in %s', async (format) => {
+        await i18n.changeLanguage('en');
+        const tables = exchangeTables(OFFER_CROPS, 'en', true);
+        const manifest = tables.at(-1)!;
+        const heading = manifestRow(tables, row => typeof row[2] === 'number') - 1;
+        for (const col of [2, 3, 4]) manifest.rows[heading][col] = asFormula(`Old ${col}`);
+
+        const result = await parseSpreadsheetFile(writeFile(tables, format));
+
+        expect(result.entries).toEqual([]);
+        expect(result.blockingErrors).toEqual(['C', 'D', 'E'].map(letter => formulaMessage(manifest.name, heading + 1, letter)));
+      });
+
+      it.each(['xlsx', 'ods'] as const)('blocks a formula in the coded-values section of the manifest in %s', async (format) => {
+        await i18n.changeLanguage('en');
+        const tables = exchangeTables(OFFER_CROPS, 'en', true);
+        const manifest = tables.at(-1)!;
+        const values = manifestRow(tables, row => row.length === 4 && row[0] === i18n.t('crops:export.manifest.table'));
+        manifest.rows[values][3] = asFormula(String(manifest.rows[values][3]));
+        manifest.rows[values + 1][2] = asFormula(String(manifest.rows[values + 1][2]));
+
+        const result = await parseSpreadsheetFile(writeFile(tables, format));
+
+        expect(result.entries).toEqual([]);
+        expect(result.blockingErrors).toEqual([
+          formulaMessage(manifest.name, values + 1, i18n.t('crops:export.manifest.label')),
+          formulaMessage(manifest.name, values + 2, i18n.t('crops:export.manifest.code')),
         ]);
       });
 
