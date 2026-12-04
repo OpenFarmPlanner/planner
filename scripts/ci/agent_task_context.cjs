@@ -114,4 +114,4 @@ if (require.main === module) {
     process.stdout.write(JSON.stringify(readTask(Number(process.argv[2]), { comments: true }), null, 2) + '\n');
   } catch (error) { console.error(error.message); process.exitCode = 1; }
 }
-module.exports = { approvedUser, approvedText, projectContext, readTask, httpResponse };
+module.exports = { approvedUser, approvedText, projectContext, readTask, httpResponse, failureCause };

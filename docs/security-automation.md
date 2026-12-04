@@ -606,6 +606,32 @@ node --test tests/test_codex_security_request.cjs tests/test_security_review_com
 
 ## Security decisions
 
+### 2026-12-04 — Task-input verifier workflow for Claude cloud sessions (#2070)
+
+The Claude Code cloud proxy refuses GitHub GraphQL, so those sessions cannot run
+`agent_task_context.cjs`. The owner approved running the reader in GitHub
+Actions instead. `.github/workflows/agent-task-context.yml` is dispatch-only,
+runs only on main and executes the unchanged reader with the run's
+`GITHUB_TOKEN`, limited to `contents`, `issues` and `pull-requests: read`; it
+uses no secret or personal token. Trust rests on GitHub's run metadata, not on
+who dispatched the run: `agent_task_context_verifier.cjs` accepts a result only
+from the first attempt of that workflow path on main at exactly the commit of
+its own current-main checkout, with one successful job, a matching random
+request ID, task number, run ID and workflow commit, and a task not updated
+since the read. The result travels base64-encoded with a SHA-256 in the job log,
+so task text can neither issue workflow commands nor forge result lines. The
+logs of this public repository are public, like the task text they carry.
+
+Artifacts were not used because the cloud proxy refuses their storage host; job
+logs are served. The session itself sends no GraphQL request, so no proxy rule
+is bypassed. Anyone with write access can dispatch the workflow or delete its
+logs; that only causes rejections or unavailability. A compromise of the runner,
+GitHub or main is outside this boundary, as it is for the reader. Using the
+client remains an agent instruction like the reader, not a sandbox. Whether the
+run's token may read the owner's repository permission is confirmed by the
+first run after merge; if GitHub denies it, the verifier fails closed and a
+narrower credential needs a separate owner decision.
+
 ### 2026-12-03 — Scoped npm overrides for `glob` and `minimatch` (#1219)
 
 Two frontend build-tool parents pin vulnerable versions, and neither has a
