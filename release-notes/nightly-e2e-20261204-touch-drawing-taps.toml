@@ -1,0 +1,25 @@
+id = "nightly-e2e-20261204-touch-drawing-taps"
+category = "fixed"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "Beim Zeichnen einer Parzelle oder eines Beets auf dem Touchscreen vergrößern zwei schnelle Eck-Tipps nicht mehr die Grafik."
+
+[text.en]
+summary = "When drawing a plot or bed on a touchscreen, two quick corner taps no longer zoom the graphic."
+
+[text.fr]
+summary = "En dessinant une parcelle ou une planche sur écran tactile, deux touchers rapides aux coins ne zooment plus le plan."
+
+[text.es]
+summary = "Al dibujar una parcela o un bancal en una pantalla táctil, dos toques rápidos en las esquinas ya no amplían el plano."
+
+[text.it]
+summary = "Quando disegni un appezzamento o un'aiuola sul touchscreen, due tocchi rapidi sugli angoli non ingrandiscono più la mappa."
+
+[text.pt]
+summary = "Ao desenhar uma parcela ou um canteiro num ecrã tátil, dois toques rápidos nos cantos já não ampliam o esquema."
+
+[text.nl]
+summary = "Bij het tekenen van een perceel of bed op een aanraakscherm zoomen twee snelle tikken op de hoeken de tekening niet meer in."
