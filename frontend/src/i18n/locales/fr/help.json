@@ -273,10 +273,10 @@
           "points": [
             "Cliquez sur une planche, une parcelle ou une plantation pour afficher ses détails et ses tâches dans le panneau latéral.",
             "Passez à Modifier les surfaces pour ajouter, déplacer ou redimensionner les parcelles et les planches. Suppr vérifie si la sélection peut être supprimée.",
-            "Faites glisser une zone vide pour déplacer la vue.",
+            "Faites glisser avec le bouton central de la souris ou en maintenant Espace pour déplacer la vue, même au-dessus des objets. Sur écran tactile, glissez avec un doigt.",
             "Zoomez avec la molette de la souris ou en pinçant.",
             "Maj-clic ou Ctrl/⌘-clic ajoute ou retire un objet. Sur écran tactile, appuyez longuement sur un objet, choisissez « Sélection multiple », puis touchez les autres objets.",
-            "Utilisez le rectangle de sélection ou maintenez Maj et faites glisser depuis un espace vide. Faites glisser un objet sélectionné pour déplacer le groupe."
+            "Tracez un rectangle de sélection depuis un espace vide. Sur écran tactile, utilisez « Sélectionner avec un cadre » dans les outils du plan. Faites glisser un objet sélectionné pour déplacer le groupe."
           ]
         },
         {

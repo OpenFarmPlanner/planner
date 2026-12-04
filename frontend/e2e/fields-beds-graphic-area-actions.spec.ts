@@ -1,3 +1,4 @@
+import type Konva from 'konva';
 import { expect, test, type Page } from '@playwright/test';
 import { activateCanvasTool, apiRequest, canvasInteractionPoint, loginWithDeterministicProject, toggleGraphicEdit } from './utils';
 
@@ -648,9 +649,11 @@ test('selects beds or whole parcels with a selection box in Edit graphic', async
   const writes: string[] = [];
   page.on('request', item => { if (item.url().includes('/layouts/') && item.method() !== 'GET') writes.push(item.method()); });
 
-  // The tool box picks the two fully contained beds and writes nothing.
-  await activateCanvasTool(page, 'Mit Rahmen auswählen');
-  await drag({ x: left, y: rects[0].y - 8 }, { x: right, y: (rects[1].y + rects[1].height + rects[2].y) / 2 });
+  // Mice draw the box with a plain drag from free space (#2115); the box tool is a touch route only.
+  await expect(page.getByRole('button', { name: 'Mit Rahmen auswählen' })).toHaveCount(0);
+  // The parcel itself drags in Edit graphic, so the box starts in the free location area beside it.
+  expect(left).toBeGreaterThan(parcel.x);
+  await drag({ x: parcel.x - 12, y: rects[0].y - 8 }, { x: right, y: (rects[1].y + rects[1].height + rects[2].y) / 2 });
   const bedToolbar = page.getByRole('region', { name: 'Ausgewählte Beete' });
   await expect(bedToolbar).toContainText('2 Beete ausgewählt');
   await page.keyboard.press('Escape');
@@ -663,7 +666,40 @@ test('selects beds or whole parcels with a selection box in Edit graphic', async
   await drag({ x: parcel.x + parcel.width + 12, y: parcel.y - 12 },
     { x: parcel.x - 12, y: parcel.y + parcel.height + 12 });
   await page.keyboard.up('Shift');
-  await expect(page.getByRole('region', { name: 'Ausgewählte Parzellen' })).toContainText('1 Parzelle ausgewählt');
+  const parcelToolbar = page.getByRole('region', { name: 'Ausgewählte Parzellen' });
+  await expect(parcelToolbar).toContainText('1 Parzelle ausgewählt');
+  expect(writes).toEqual([]);
+
+  // Middle-button drag and Space + drag pan over a bed in both modes; nothing is selected, moved or saved.
+  const camera = () => page.evaluate(() => {
+    const stage = (window as unknown as { Konva: { stages: Konva.Stage[] } }).Konva.stages
+      .find(item => item.container()?.isConnected)!;
+    return { scale: stage.scaleX(), x: stage.x(), y: stage.y() };
+  });
+  const bedWorld = await screenRect(page, `bed-rect-${beds[0].id}`, true);
+  const pan = async (button: 'middle' | 'left') => {
+    const bed = await screenRect(page, `bed-rect-${beds[0].id}`);
+    const from = { x: bed.x + bed.width / 2, y: bed.y + bed.height / 2 };
+    const before = await camera();
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down({ button });
+    await page.mouse.move(from.x - 30, from.y - 20, { steps: 4 });
+    await page.mouse.up({ button });
+    await expect.poll(camera).toEqual({ scale: before.scale, x: before.x - 30, y: before.y - 20 });
+  };
+  await activateCanvasTool(page, 'Hineinzoomen');
+  await activateCanvasTool(page, 'Hineinzoomen');
+  await pan('middle');
+  await page.keyboard.down('Space');
+  await pan('left');
+  await page.keyboard.up('Space');
+  await expect(parcelToolbar).toContainText('1 Parzelle ausgewählt');
+  await toggleGraphicEdit(page);
+  await pan('middle');
+  // The zoom changes the non-scaling stroke in the measured box, not the bed's centre.
+  const bedAfter = await screenRect(page, `bed-rect-${beds[0].id}`, true);
+  expect(bedAfter.x + bedAfter.width / 2).toBeCloseTo(bedWorld.x + bedWorld.width / 2, 2);
+  expect(bedAfter.y + bedAfter.height / 2).toBeCloseTo(bedWorld.y + bedWorld.height / 2, 2);
   expect(writes).toEqual([]);
 });
 

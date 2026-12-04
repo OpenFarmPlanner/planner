@@ -105,6 +105,8 @@ function startMockDrag(node: (typeof mockKonvaNodes)[string], target: MockDragTa
       getStage: () => ({}),
       getAttrs: () => ({ 'data-graphical-object-key': node.hitKey }),
       hasName: () => false,
+      draggable: () => true,
+      getParent: () => null,
     };
     target.hit = hit;
     mockStageApi.handlers.onMouseDown?.({ evt: new MouseEvent('mousedown', { button: 0 }), target: hit });
@@ -120,6 +122,29 @@ function dragMockNode(node: (typeof mockKonvaNodes)[string], position: LocationB
     node.handlers.onDragMove?.({ evt: new Event('mousemove'), target });
     node.handlers.onDragEnd?.({ evt: new Event('mouseup'), target });
   });
+}
+
+const stageCamera = () => {
+  const stage = screen.getByTestId("konva-stage");
+  return { x: Number(stage.getAttribute("data-x")), y: Number(stage.getAttribute("data-y")) };
+};
+
+/** A mouse pan gesture on the stage container, as the browser delivers it (#2115). */
+function mousePointerDrag(from: { x: number; y: number }, to: { x: number; y: number }, button: 0 | 1) {
+  const container = screen.getByTestId("konva-stage-container");
+  const buttons = button === 1 ? 4 : 1;
+  fireEvent.pointerDown(container, { pointerType: "mouse", pointerId: 7, button, buttons, clientX: from.x, clientY: from.y });
+  fireEvent.pointerMove(container, { pointerType: "mouse", pointerId: 7, button: -1, buttons, clientX: to.x, clientY: to.y });
+  fireEvent.pointerUp(container, { pointerType: "mouse", pointerId: 7, button, buttons: 0, clientX: to.x, clientY: to.y });
+}
+
+function plainStageDrag(from: { x: number; y: number }, to: { x: number; y: number }) {
+  const target = { getStage() { return this; } };
+  mockStageApi.setPointer(from.x, from.y);
+  mockStageApi.handlers.onMouseDown?.({ evt: new MouseEvent("mousedown", { button: 0, buttons: 1 }), target });
+  mockStageApi.setPointer(to.x, to.y);
+  mockStageApi.handlers.onMouseMove?.({ evt: new MouseEvent("mousemove", { button: 0, buttons: 1 }), target });
+  mockStageApi.handlers.onMouseUp?.({ evt: new MouseEvent("mouseup", { button: 0 }), target });
 }
 
 const LOCATION_EDIT_MODE_BANNER =
@@ -278,8 +303,16 @@ vi.mock("react-konva", async () => {
           onTouchEnd as typeof mockStageApi.handlers.onTouchEnd;
       }, [onMouseDown, onMouseMove, onMouseUp, onTouchEnd, onTouchMove, onTouchStart]);
 
+      const containerRef = React.useRef<HTMLDivElement>(null);
+      const contentRef = React.useRef<HTMLDivElement>(null);
       React.useImperativeHandle(ref, () => ({
+        container: () => containerRef.current,
+        getContent: () => contentRef.current,
         getPointerPosition: () => mockStageApi.pointer,
+        getRelativePointerPosition: () => ({
+          x: (mockStageApi.pointer.x - Number(x ?? 0)) / Number(scaleX ?? 1),
+          y: (mockStageApi.pointer.y - Number(y ?? 0)) / Number(scaleY ?? 1),
+        }),
         x: () => Number(x ?? 0), y: () => Number(y ?? 0), scaleX: () => Number(scaleX ?? 1),
         stopDrag: () => undefined,
         find: () => [],
@@ -292,7 +325,9 @@ vi.mock("react-konva", async () => {
       };
 
       return (
+        <div ref={containerRef} data-testid="konva-stage-container">
         <div
+          ref={contentRef}
           data-testid="konva-stage"
           data-x={String(x ?? 0)}
           data-y={String(y ?? 0)}
@@ -330,6 +365,7 @@ vi.mock("react-konva", async () => {
           }}
         >
           {children}
+        </div>
         </div>
       );
     },
@@ -817,50 +853,21 @@ describe("GraphicalFields", async () => {
     ).toBeInTheDocument();
   }, 15000);
 
-  it("allows viewport panning in view mode when dragging on empty canvas", async () => {
+  it("pans with a middle-button drag and draws a selection box on a plain drag in view mode (#2115)", async () => {
     await renderGraphic(<GraphicalFields canEditAreas />);
 
     act(() => {
       for (let i = 0; i < 12; i += 1) fireEvent.click(screen.getByRole("button", { name: "Hineinzoomen" }));
     });
 
-    const stage = screen.getByTestId("konva-stage");
-    const startX = Number(stage.getAttribute("data-x"));
-    const startY = Number(stage.getAttribute("data-y"));
-    expect(stage).toHaveAttribute("draggable", "false");
+    const start = stageCamera();
+    expect(screen.getByTestId("konva-stage")).toHaveAttribute("draggable", "false");
 
-    act(() => {
-      mockStageApi.setPointer(100, 120);
-      mockStageApi.handlers.onMouseDown?.({
-        evt: new MouseEvent("mousedown", { button: 0 }),
-        target: {
-          getStage() {
-            return this;
-          },
-        },
-      });
-      mockStageApi.setPointer(165, 195);
-      mockStageApi.handlers.onMouseMove?.({
-        evt: new MouseEvent("mousemove", { button: 0, buttons: 1 }),
-        target: {
-          getStage() {
-            return this;
-          },
-        },
-      });
-      mockStageApi.handlers.onMouseUp?.({
-        evt: new MouseEvent("mouseup", { button: 0 }),
-        target: {
-          getStage() {
-            return this;
-          },
-        },
-      });
-    });
+    act(() => plainStageDrag({ x: 100, y: 120 }, { x: 165, y: 195 }));
+    expect(stageCamera()).toEqual(start);
 
-    const movedStage = screen.getByTestId("konva-stage");
-    expect(Number(movedStage.getAttribute("data-x"))).toBeGreaterThanOrEqual(startX);
-    expect(Number(movedStage.getAttribute("data-y"))).toBeGreaterThanOrEqual(startY);
+    act(() => mousePointerDrag({ x: 100, y: 120 }, { x: 165, y: 195 }, 1));
+    expect(stageCamera()).toEqual({ x: start.x + 65, y: start.y + 75 });
   }, 15000);
 
   it("changes fit-to-view only on explicit trigger and keeps the viewport when switching modes", async () => {
@@ -874,40 +881,13 @@ describe("GraphicalFields", async () => {
     const initialX = Number(stage.getAttribute("data-x"));
     const initialY = Number(stage.getAttribute("data-y"));
 
-    act(() => {
-      mockStageApi.setPointer(40, 50);
-      mockStageApi.handlers.onMouseDown?.({
-        evt: new MouseEvent("mousedown", { button: 0 }),
-        target: {
-          getStage() {
-            return this;
-          },
-        },
-      });
-      mockStageApi.setPointer(85, 105);
-      mockStageApi.handlers.onMouseMove?.({
-        evt: new MouseEvent("mousemove", { button: 0 }),
-        target: {
-          getStage() {
-            return this;
-          },
-        },
-      });
-      mockStageApi.handlers.onMouseUp?.({
-        evt: new MouseEvent("mouseup", { button: 0 }),
-        target: {
-          getStage() {
-            return this;
-          },
-        },
-      });
-    });
+    act(() => mousePointerDrag({ x: 40, y: 50 }, { x: 85, y: 105 }, 1));
 
     const movedStage = screen.getByTestId("konva-stage");
     const movedX = Number(movedStage.getAttribute("data-x"));
     const movedY = Number(movedStage.getAttribute("data-y"));
-    expect(movedX).toBeGreaterThanOrEqual(initialX);
-    expect(movedY).toBeGreaterThanOrEqual(initialY);
+    expect(movedX).toBe(initialX + 45);
+    expect(movedY).toBe(initialY + 55);
 
     act(() => {
       fireEvent.click(screen.getByRole("button", { name: "Flächen bearbeiten" }));
@@ -927,7 +907,7 @@ describe("GraphicalFields", async () => {
     expect(Number.isFinite(Number(resetStage.getAttribute("data-y")))).toBe(true);
   }, 15000);
 
-  it("allows panning in edit mode when gesture starts on empty canvas and keeps object coordinates unchanged", async () => {
+  it("draws a selection box instead of panning on a plain drag in edit mode and pans with Space + drag (#2115)", async () => {
     await renderGraphic(<GraphicalFields canEditAreas />);
     act(() => {
       fireEvent.click(screen.getByRole("button", { name: "Flächen bearbeiten" }));
@@ -937,31 +917,74 @@ describe("GraphicalFields", async () => {
       for (let i = 0; i < 12; i += 1) fireEvent.click(screen.getByRole("button", { name: "Hineinzoomen" }));
     });
 
-    const stage = screen.getByTestId("konva-stage");
-    const startX = Number(stage.getAttribute("data-x"));
-    const startY = Number(stage.getAttribute("data-y"));
+    const start = stageCamera();
     const fieldStartPosition = mockKonvaNodes["field-group-10"].getPosition();
 
-    act(() => {
-      mockStageApi.setPointer(120, 140);
-      mockStageApi.handlers.onMouseDown?.({
-        evt: new MouseEvent("mousedown", { button: 0 }),
-        target: { getStage() { return this; } },
-      });
-      mockStageApi.setPointer(180, 210);
-      mockStageApi.handlers.onMouseMove?.({
-        evt: new MouseEvent("mousemove", { button: 0 }),
-        target: { getStage() { return this; } },
-      });
-      mockStageApi.handlers.onMouseUp?.({
-        evt: new MouseEvent("mouseup", { button: 0 }),
-        target: { getStage() { return this; } },
-      });
-    });
+    act(() => plainStageDrag({ x: 120, y: 140 }, { x: 180, y: 210 }));
+    expect(stageCamera()).toEqual(start);
 
-    expect(Number(screen.getByTestId("konva-stage").getAttribute("data-x"))).toBeGreaterThanOrEqual(startX);
-    expect(Number(screen.getByTestId("konva-stage").getAttribute("data-y"))).toBeGreaterThanOrEqual(startY);
+    // A primary drag without Space belongs to Konva: no pan.
+    act(() => mousePointerDrag({ x: 120, y: 140 }, { x: 180, y: 210 }, 0));
+    expect(stageCamera()).toEqual(start);
+
+    const workspace = screen.getByRole("region", { name: "Standort: Hof Nord" });
+    act(() => { workspace.focus(); });
+    fireEvent.keyDown(workspace, { key: " ", code: "Space" });
+    act(() => mousePointerDrag({ x: 120, y: 140 }, { x: 180, y: 210 }, 0));
+    fireEvent.keyUp(workspace, { key: " ", code: "Space" });
+    expect(stageCamera()).toEqual({ x: start.x + 60, y: start.y + 70 });
     expect(mockKonvaNodes["field-group-10"].getPosition()).toEqual(fieldStartPosition);
+
+    // Released Space no longer pans.
+    act(() => mousePointerDrag({ x: 120, y: 140 }, { x: 150, y: 150 }, 0));
+    expect(stageCamera()).toEqual({ x: start.x + 60, y: start.y + 70 });
+  }, 15000);
+
+  it("offers the box tool only where touch input is available (#2115)", async () => {
+    const { unmount } = await renderGraphic(<GraphicalFields canEditAreas />);
+    expect(screen.queryByRole("button", { name: "Mit Rahmen auswählen" })).not.toBeInTheDocument();
+    unmount();
+
+    vi.stubGlobal("matchMedia", vi.fn().mockImplementation((query: string) => ({
+      matches: query === "(any-pointer: coarse)", media: query, onchange: null,
+      addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })));
+    await renderGraphic(<GraphicalFields canEditAreas />);
+    expect(screen.getByRole("button", { name: "Mit Rahmen auswählen" })).toBeInTheDocument();
+  }, 15000);
+
+  it("leaves Space to text fields and ends a pan on Escape (#2115)", async () => {
+    await renderGraphic(<GraphicalFields canEditAreas />);
+    act(() => {
+      for (let i = 0; i < 12; i += 1) fireEvent.click(screen.getByRole("button", { name: "Hineinzoomen" }));
+    });
+    const start = stageCamera();
+    const input = document.createElement("input");
+    document.body.appendChild(input);
+    try {
+      act(() => { input.focus(); });
+      const space = fireEvent.keyDown(input, { key: " ", code: "Space" });
+      expect(space).toBe(true);
+      act(() => mousePointerDrag({ x: 100, y: 100 }, { x: 140, y: 130 }, 0));
+      fireEvent.keyUp(input, { key: " ", code: "Space" });
+      expect(stageCamera()).toEqual(start);
+    } finally {
+      input.remove();
+    }
+
+    const container = screen.getByTestId("konva-stage-container");
+    act(() => {
+      fireEvent.pointerDown(container, { pointerType: "mouse", pointerId: 3, button: 1, buttons: 4, clientX: 100, clientY: 100 });
+      fireEvent.pointerMove(container, { pointerType: "mouse", pointerId: 3, buttons: 4, clientX: 120, clientY: 110 });
+    });
+    expect(stageCamera()).toEqual({ x: start.x + 20, y: start.y + 10 });
+    fireEvent.keyDown(window, { key: "Escape" });
+    act(() => {
+      fireEvent.pointerMove(container, { pointerType: "mouse", pointerId: 3, buttons: 4, clientX: 200, clientY: 200 });
+      fireEvent.pointerUp(container, { pointerType: "mouse", pointerId: 3, button: 1, buttons: 0, clientX: 200, clientY: 200 });
+    });
+    expect(stageCamera()).toEqual({ x: start.x + 20, y: start.y + 10 });
   }, 15000);
 
   it("does not start panning in edit mode when pointer down starts on an interactive object", async () => {
@@ -975,7 +998,7 @@ describe("GraphicalFields", async () => {
     const startY = Number(stage.getAttribute("data-y"));
     const stageObject = {};
     const nonStageTarget = {
-      getStage: () => stageObject, hasName: () => false,
+      getStage: () => stageObject, hasName: () => false, draggable: () => true, getParent: () => null,
       getAttrs: () => ({ 'data-graphical-object-key': 'field:10' }),
     };
 

@@ -399,7 +399,10 @@
         "toggleGraphicalEdit": "Flächenbearbeitung ein-/ausschalten",
         "selectAllOfKind": "In der Grafik alle Anbauflächen derselben Art auswählen (Umschalt- oder Strg-Klick ergänzt die Auswahl)",
         "moveSelection": "Auswahl gemeinsam verschieben (mit Umschalt um 1 m)",
-        "selectionBox": "Auswahlrechteck auf freier Fläche ziehen",
+        "selectionBox": "Auswahlrechteck auf freier Fläche ziehen. Auf Touchscreens „Mit Rahmen auswählen“ in den Grafikwerkzeugen nutzen.",
+        "selectionBoxGesture": "Ziehen",
+        "pan": "Ansicht verschieben, auch über Objekten. Auf Touchscreens mit einem Finger ziehen.",
+        "panGesture": "Mittlere Maustaste / Leertaste + Ziehen",
         "duplicateSelection": "Ausgewählte Anbauflächen in der Grafik duplizieren",
         "multipleSelection": "Mit Umschalt-, Strg- oder ⌘-Klick Objekte zur Auswahl hinzufügen oder abwählen. Auf Touchscreens ein Objekt lange drücken, „Mehrere auswählen“ wählen und weitere Objekte antippen."
       },

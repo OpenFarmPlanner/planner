@@ -35,7 +35,7 @@ interface CanvasToolsProps {
   layers?: ReactNode;
   bottomInset?: number;
   individualPlants?: { active: boolean; toggle: () => void; add?: () => void };
-  /** The selection-box tool (#1779); disabled while a placement owns the canvas. */
+  /** The touch selection-box tool (#1779); mice drag a box directly (#2115). Disabled while a placement owns the canvas. */
   selectionBox?: { active: boolean; toggle: () => void; disabled?: boolean };
   history?: { canUndo: boolean; canRedo: boolean; onUndo: () => void; onRedo: () => void };
   /** The workspace toolbar's icon group (#1993): wide layouts show Undo, Redo and the selection box there. */

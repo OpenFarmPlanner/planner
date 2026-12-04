@@ -210,7 +210,7 @@ test('moves two layouts with one checked keyboard or mouse write and exact Undo 
 test.describe('rectangle selection on hybrid hardware', () => {
   test.use({ hasTouch: true, viewport: { width: 1440, height: 900 } });
 
-  test('selects placed layouts with the same rectangle using a mouse or one finger', async ({ page, request }, info) => {
+  test('selects placed layouts with a plain mouse drag or the one-finger box tool', async ({ page, request }, info) => {
     const { plans, region, toolbar, readPlans } = await openPlacedLayoutGroup(page, request, 'graphic-layout-box');
     const before = await readPlans();
     const writes: string[] = [];
@@ -219,7 +219,8 @@ test.describe('rectangle selection on hybrid hardware', () => {
     });
     const touch = await page.context().newCDPSession(page);
     for (const input of ['mouse', 'touch'] as const) {
-      await activateCanvasTool(page, 'Mit Rahmen auswählen', input === 'touch' ? 'touch' : undefined);
+      // The mouse needs no tool (#2115); touch keeps the one-shot box tool on the same device.
+      if (input === 'touch') await activateCanvasTool(page, 'Mit Rahmen auswählen', 'touch');
       const points = await Promise.all(plans.map(async plan => {
         const [shape] = await shapes(page, region(plan.id));
         const canvas = (await page.locator('.konvajs-content').boundingBox())!;

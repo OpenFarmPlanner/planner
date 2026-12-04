@@ -444,17 +444,24 @@ coordinates. Position-only removals restore the positions an existing plan
 was already counting. Undoing newly placed plants restores appended plans
 and removes the plans and generated tasks created by that batch. The batch
 also remains available in project history.
-A selection box picks areas the same way: the "Select with a box" canvas tool
-draws one box, and Shift+drag from empty canvas space does so without the tool
-(Shift on an area keeps its snapping meaning). Only fully contained footprints
-count; whole parcels win over their beds, and beds of several parcels are
-refused with a notice instead of being split. A box replaces an unmoved
-selection, adds to it with Shift or Ctrl/⌘, leaves a move gesture in progress alone and
-writes nothing (`pickBoxedAreas`).
-Outside Edit areas, Shift+drag from empty canvas space (also the free area
-inside the location boundary) draws the same box for the existing
-multi-selections. The rectangle tool also works with a single finger. It picks fully contained placed layouts in one bed, then plants whose stem point lies inside it, else the
+A selection box picks areas the same way (#2115). With a mouse, a primary drag
+from free space draws it without a modifier or tool: the canvas, the free area
+inside the location boundary, and areas or objects that are not themselves a
+drag target, such as a parcel outside Edit areas. An object that drags (an
+area in Edit areas, a selected group, a placement tool's surface) keeps its own
+gesture. A press shorter than the drag distance stays a click. Only fully
+contained footprints count; whole parcels win over their beds, and beds of
+several parcels are refused with a notice instead of being split. A plain box
+replaces an unmoved selection and an empty one clears it like a click on empty
+space; Shift or Ctrl/⌘ adds to it. A box leaves a move gesture in progress
+alone and writes nothing (`pickBoxedAreas`).
+Outside Edit areas the same box serves the existing multi-selections. It picks fully contained placed layouts in one bed, then plants whose stem point lies inside it, else the
 fully contained parcels, else beds, and adds to a selection of the same kind.
+Touch keeps one-finger pan and pinch. Its one-shot "Select with a box" tool
+(next to Undo and Redo on wide layouts, among the compact canvas tools
+otherwise) appears only where the device reports a touch pointer
+(`any-pointer: coarse`), so a mouse-only desktop has no box icon and hybrid
+devices offer both routes.
 Ctrl/⌘+D, with the focus on the canvas, duplicates the move selection, else the
 multi-selection, else the selected area, with the existing operations: one bed
 in place, one parcel through its duplicate dialog, and several beds of one
@@ -506,6 +513,13 @@ without dimensions keep their approximate navigation and have no metric scale.
 The parcel and bed menus offer Zoom to area using the current footprint and
 the same camera limits. Wheel and pinch zoom use the pointer or touch centre.
 The canvas buttons and the `+` and `-` keys zoom around the centre.
+Mice and trackpads pan with a middle-button drag or Space + primary drag, also
+over objects, in every mode (`useGraphicalExplicitPan`). The pan claims the press in the
+capture phase on the stage container, so no click, selection, context action
+or object drag starts, and it prevents middle-click autoscroll. Space arms only
+under the workspace focus guard and never inside text fields, menus, dialogs or
+controls that use Space themselves. Pointer or Space release, Escape, window
+blur and a hidden tab end it. Camera changes write nothing.
 
 Graphic shades reliable unoccupied location and parcel geometry by default.
 The footprint sweep clips children to the parent and counts their union once.

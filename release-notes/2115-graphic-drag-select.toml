@@ -1,0 +1,32 @@
+id = "2115-graphic-drag-select"
+category = "improved"
+highlight = true
+link = "/app/fields-beds"
+
+[text.de]
+summary = "In der Grafik der Anbauflächen ziehst du mit der Maus auf freier Fläche direkt ein Auswahlrechteck auf."
+details = "Die Ansicht verschiebst du mit der mittleren Maustaste oder mit gedrückter Leertaste, auch über Beeten und Pflanzen. Auf Touchscreens bleibt alles wie gewohnt."
+
+[text.en]
+summary = "In the growing areas graphic, a mouse drag on empty space now draws a selection rectangle straight away."
+details = "Move the view with the middle mouse button or while holding Space, also over beds and plants. Touchscreens work as before."
+
+[text.fr]
+summary = "Dans le plan des surfaces de culture, un glisser de la souris sur un espace vide trace directement un rectangle de sélection."
+details = "Déplacez la vue avec le bouton central de la souris ou en maintenant Espace, même au-dessus des planches et des plantes. Sur écran tactile, rien ne change."
+
+[text.es]
+summary = "En el plano de las superficies de cultivo, arrastrar con el ratón sobre un espacio vacío dibuja directamente un rectángulo de selección."
+details = "Desplaza la vista con el botón central del ratón o manteniendo pulsado Espacio, también sobre bancales y plantas. En pantallas táctiles todo sigue igual."
+
+[text.it]
+summary = "Nella mappa delle superfici coltivate, trascinando il mouse su uno spazio vuoto tracci subito un rettangolo di selezione."
+details = "Sposta la vista con il tasto centrale del mouse o tenendo premuto Spazio, anche sopra aiuole e piante. Sul touchscreen non cambia nulla."
+
+[text.pt]
+summary = "No esquema das áreas de cultivo, arrastar o rato num espaço vazio traça logo um retângulo de seleção."
+details = "Desloque a vista com o botão do meio do rato ou com a tecla Espaço premida, também sobre canteiros e plantas. Nos ecrãs táteis tudo continua igual."
+
+[text.nl]
+summary = "In de tekening van de teeltoppervlakken sleep je met de muis in een lege ruimte direct een selectierechthoek."
+details = "Verschuif de weergave met de middelste muisknop of met ingedrukte spatiebalk, ook boven bedden en planten. Op aanraakschermen blijft alles hetzelfde."

@@ -273,10 +273,10 @@
           "points": [
             "Clica num canteiro, parcela ou plantação para mostrar os detalhes e as tarefas no painel lateral.",
             "Muda para Editar áreas para adicionar, mover ou redimensionar parcelas e canteiros. Delete verifica se a seleção pode ser removida.",
-            "Arraste uma zona vazia para deslocar a vista.",
+            "Arraste com o botão do meio do rato ou com a tecla Espaço premida para deslocar a vista, também sobre objetos. Num ecrã tátil, arraste com um dedo.",
             "Amplie com a roda do rato ou um gesto de pinça.",
             "Use Shift-clique ou Ctrl/⌘-clique para adicionar ou remover objetos. Num ecrã tátil, prima um objeto sem soltar, escolha «Selecionar vários» e toque nos outros objetos.",
-            "Use o retângulo de seleção ou arraste a partir de um espaço vazio com Shift. Arraste um objeto selecionado para mover o grupo."
+            "Trace um retângulo de seleção a partir de um espaço vazio. Num ecrã tátil, use «Selecionar com uma caixa» nas ferramentas do esquema. Arraste um objeto selecionado para mover o grupo."
           ]
         },
         {

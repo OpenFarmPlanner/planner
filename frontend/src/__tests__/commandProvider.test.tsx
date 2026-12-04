@@ -235,6 +235,11 @@ describe('CommandProvider', () => {
     expect(screen.getByText('Anbaukalender')).toBeInTheDocument();
     expect(screen.getByText('Zur aktuellen Periode springen')).toBeInTheDocument();
     expect(screen.getByText('Lieferant hinzufügen')).toBeInTheDocument();
+    // Graphic mouse gestures show localized hints instead of key names (#2115).
+    expect(screen.getByText('Ziehen')).toBeInTheDocument();
+    expect(screen.getByText('Ansicht verschieben, auch über Objekten. Auf Touchscreens mit einem Finger ziehen.')).toBeInTheDocument();
+    expect(screen.getByText('Mittlere Maustaste')).toBeInTheDocument();
+    expect(screen.getByText('Leertaste + Ziehen')).toBeInTheDocument();
     const globalSection = screen.getByText('Global').closest('section');
     expect(globalSection).not.toBeNull();
     expect(within(globalSection as HTMLElement).queryByText('Aktionssuche')).not.toBeInTheDocument();
