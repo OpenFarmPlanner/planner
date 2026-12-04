@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { ThemeProvider } from '@mui/material/styles';
 import userEvent from '@testing-library/user-event';
 import App from '../App';
 import { AuthApiError } from '../auth/authApi';
@@ -9,6 +10,7 @@ import { FocusManagerProvider } from '../focus/FocusManager';
 import translations from '@/test-utils/translations';
 import type { AuthUser } from '../auth/types';
 import i18n from '../i18n/config';
+import theme from '../theme';
 
 const originalMatchMedia = window.matchMedia;
 
@@ -57,6 +59,22 @@ function createAuthenticatedUser(
     is_guest_demo: false,
     guest_demo_session_id: null,
   };
+}
+
+function mockDesktopViewport(): void {
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    value: vi.fn().mockImplementation((query: string) => ({
+      matches: query.includes('min-width'),
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })),
+  });
 }
 
 function mockMobileTopbarViewport(): void {
@@ -556,6 +574,27 @@ describe('App', () => {
     render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
 
     expect(await screen.findByRole('heading', { level: 1, name: title })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['/app/planting-plans/5', 'de', 'Anbaupläne'],
+    ['/app/anbauplaene/5', 'de', 'Anbaupläne'],
+    ['/app/planting-plans/5', 'en', 'Planting plans'],
+  ])('keeps the Planting plans title, sidebar entry and tab title on the detail route %s (%s)', async (path, language, title) => {
+    await i18n.changeLanguage(language);
+    mockDesktopViewport();
+    authState.user = createAuthenticatedUser();
+    authState.activeProjectId = 1;
+    window.history.pushState({}, '', path);
+
+    // The desktop sidebar reads the app theme's surface palette.
+    render(<ThemeProvider theme={theme}><FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider></ThemeProvider>);
+
+    expect(await screen.findByRole('heading', { level: 1, name: title })).toBeInTheDocument();
+    await waitFor(() => expect(document.title).toBe(`${title} – OpenFarmPlanner`));
+    const sidebar = screen.getByRole('complementary');
+    const activeEntries = within(sidebar).getAllByRole('link').filter((link) => link.classList.contains('Mui-selected'));
+    expect(activeEntries.map((link) => link.getAttribute('href'))).toEqual(['/app/planting-plans']);
   });
 
   it('redirects the deprecated /app/cultures route to /app/crops', async () => {

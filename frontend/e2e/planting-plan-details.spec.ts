@@ -191,6 +191,16 @@ test('keeps one perennial plan while switching its records between seasons', asy
   }
 });
 
+/** Detail routes keep the Planting plans topbar title, tab title and (on desktop) the active sidebar entry. */
+async function expectPlantingPlansShell(page: Page, { sidebar }: { sidebar: boolean }) {
+  await expect(page.getByRole('banner').getByRole('heading', { level: 1 })).toHaveText('Anbaupläne');
+  await expect(page).toHaveTitle('Anbaupläne – OpenFarmPlanner');
+  if (!sidebar) return;
+  const activeEntry = page.getByRole('complementary').locator('a.Mui-selected');
+  await expect(activeEntry).toHaveCount(1);
+  await expect(activeEntry).toHaveAttribute('href', table);
+}
+
 async function seedPlans(page: Page, request: APIRequestContext, scenario: string) {
   await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true });
   const create = (path: string, data: Record<string, unknown>) => apiRequest<{ id: number }>(page, 'POST', path, data);
@@ -323,6 +333,8 @@ test('desktop details preserve the table, restoring row focus on Escape, Close a
   await drawer.getByRole('button', { name: 'Als ganze Seite öffnen' }).click();
   await expect(drawer).toHaveCount(0);
   await expect(page.getByRole('heading', { name: cropName })).toBeVisible();
+  await expect(page).toHaveURL(url => url.pathname === `/app/anbauplaene/${plan.id}`);
+  await expectPlantingPlansShell(page, { sidebar: true });
   await expect(page.getByRole('grid')).toBeHidden();
   await expect(page.getByRole('button', { name: /^Anbauplan hinzufügen/ })).toHaveCount(0);
   await page.keyboard.press('Alt+Shift+n');
@@ -354,6 +366,7 @@ test('direct links retain the original season and reuse the notes, task and area
   await page.goto(`${table}/${plan.id}`);
   await expect(page.getByRole('heading', { name: cropName })).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expectPlantingPlansShell(page, { sidebar: true });
   await expect(page.getByText('Details-Hof', { exact: true })).toBeVisible();
   await expect(page.getByText('Details-Parzelle', { exact: true })).toBeVisible();
   await expect(page.getByText('Details-Beet', { exact: true })).toBeVisible();
@@ -481,6 +494,7 @@ test.describe('touch details', () => {
   test('keeps the task draft after a failed save and retries from the direct detail page', async ({ page, request }) => {
     const { plan } = await seedPlans(page, request, 'plan-details-task-touch');
     await page.goto(`${table}/${plan.id}`);
+    await expectPlantingPlansShell(page, { sidebar: false });
     await page.getByRole('button', { name: 'Aufgabe hinzufügen' }).tap();
     const dialog = page.getByRole('dialog', { name: 'Aufgabe hinzufügen' });
     const planLabel = dialog.getByRole('textbox', { name: 'Anbauplan', exact: true });
