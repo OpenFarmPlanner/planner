@@ -98,6 +98,7 @@ import {
 } from "./GraphicalObjectOverlays";
 import { GRAPHICAL_DRAG_DISTANCE, graphicalObjectAt, graphicalObjectKey, isAdditiveClick, useGraphicalObjectInteraction } from "./useGraphicalObjectInteraction";
 import { useContextMenuHint, useFirstUseHint } from "../components/data-grid/useContextMenuHint";
+import { useAfterCommit } from '../hooks/useAfterCommit';
 import { useTouchOnly } from '../hooks/useTouchOnly';
 import { GraphicalFreeRectangles } from "./GraphicalFreeAreas";
 import { GraphicalDisplayLegend } from "./GraphicalDisplayLegend";
@@ -388,6 +389,7 @@ export default function GraphicalFields({
   const [layoutAttempt, setLayoutAttempt] = useState(0);
   const [layoutLoad, setLayoutLoad] = useState({ locationId: null as number | null, attempt: -1, error: false });
   const layoutMoveRevisions = useRef(new Map<number, string>());
+  const afterCommit = useAfterCommit();
   const activeLocationRef = useRef(activeLocationId);
   useEffect(() => { activeLocationRef.current = activeLocationId; }, [activeLocationId]);
   const [moveError, setMoveError] = useState<{
@@ -2635,14 +2637,18 @@ export default function GraphicalFields({
       showGlobalSnackbar({ severity: 'error', message: extractApiErrorMessage(failure, t, t('plantingPlans:errors.delete')) });
     }
   };
-  const reconcileAreaRemoval = useEventCallback(() => {
+  /** Resolves once the refreshed areas are shown, so a recheck reads their new layout (#2128). */
+  const reconcileAreaRemoval = useEventCallback(async () => {
+    let refreshed: Promise<unknown> | undefined;
     if (activeLocationId === null) refreshAreas();
     else {
       holdCamera(activeLocationId);
-      void refreshLocationAfterMove(activeLocationId);
+      refreshed = refreshLocationAfterMove(activeLocationId);
     }
     refreshPlantPlans();
     bedTasks.refresh();
+    await refreshed;
+    await afterCommit();
   });
   const refreshAfterListUndo = useEventCallback(() => {
     if (activeLocationId !== null) holdCamera(activeLocationId);
@@ -2683,7 +2689,7 @@ export default function GraphicalFields({
     setDimensionEdit(null);
     keepRemovalPositions(receipt);
     hierarchy.applyRemoval(receipt);
-    reconcileAreaRemoval();
+    void reconcileAreaRemoval();
     const undo = canRevertHistory ? () => undoPhysicalRemoval(receipt.batch_id) : undefined;
     recordCommittedWrite(receipt.batch_id, false, true, () => {
       if (undo) dismissActionSnackbar(undo);
@@ -2704,7 +2710,7 @@ export default function GraphicalFields({
     if (outcome === 'busy') return;
     if (outcome === 'conflict') showGlobalSnackbar({ severity: 'error', message: tHierarchy('removal.undoFailed') });
     else showCommittedUndoOutcome(outcome);
-    reconcileAreaRemoval();
+    void reconcileAreaRemoval();
   });
   const stepCommittedHistory = useEventCallback((direction: 'undo' | 'redo') => {
     if (activeLocationId === null || movePending.current || moveKeys.current || moveDrag.current

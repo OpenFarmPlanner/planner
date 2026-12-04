@@ -60,7 +60,8 @@ export interface AreaRemovalRequest {
   targets: ReadonlyArray<{ id: number; name: string }>;
   season?: number | null;
   onUndone?: () => void | Promise<void>;
-  onReconcile?: () => void;
+  /** Refreshes the caller's data; a returned promise resolves once the new data is shown. */
+  onReconcile?: () => void | Promise<void>;
   /** Graphic's current scene and shown positions, read for each check (#2128). */
   graphicLayout?: () => AreaRemovalGraphicLayout | undefined;
 }

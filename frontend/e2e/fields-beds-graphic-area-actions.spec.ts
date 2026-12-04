@@ -310,7 +310,7 @@ test('keeps the remaining areas where Graphic showed them through removal, Undo,
   await bed('Spät erfasstes Beet');
   const harvested = await bed('Beet mit Frühlingsernte');
   await bed('Beet mit Herbstplanung');
-  await bed('Beet mit Dauerkultur');
+  const perennial = await bed('Beet mit Dauerkultur');
   await bed('Ungenutztes neues Beet', current.id);
   await bed('Beet der nächsten Saison', later.id);
   const crop = await post('/crops/', {
@@ -388,8 +388,15 @@ test('keeps the remaining areas where Graphic showed them through removal, Undo,
   await expectShown(before);
   expect(writes.filter(path => !path.endsWith('/growing-area-removal/preview/'))).toEqual([]);
 
-  // The seasonal removal of a middle bed keeping its entries.
+  // The seasonal removal of a middle bed keeping its entries. Another writer changes the scene
+  // after the check, so the first confirmation is stale and is rechecked with the new layout.
   await selectAndDelete(`bed-rect-${harvested.id}`);
+  await expect(removal.getByRole('button', { name: 'Entfernen', exact: true })).toBeEnabled();
+  await apiRequest(page, 'PATCH', `/beds/${perennial.id}/`, { name: 'Beet mit Dauerkultur (alt)' });
+  await removal.getByRole('button', { name: 'Entfernen', exact: true }).click();
+  await expect(removal.getByText('Die Fläche oder ihre Anbaudaten wurden geändert. Die Prüfung wurde aktualisiert.'))
+    .toBeVisible();
+  await expect(removal.getByText('Die Prüfung ist abgelaufen. Prüfe die Änderung erneut.')).toHaveCount(0);
   await removal.getByRole('button', { name: 'Entfernen', exact: true }).click();
   await expect(target('bed', harvested.id)).toHaveCount(0);
   const remaining = without(before, `bed-rect-${harvested.id}`);

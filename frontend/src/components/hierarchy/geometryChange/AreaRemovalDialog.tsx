@@ -60,6 +60,7 @@ export function AreaRemovalDialog({ request, onDone, container, canUndoRemoval =
   const confirming = useRef(false);
   const decisionRequired = useRef(!canUndoRemoval);
   const openedDependency = useRef(false);
+  const mounted = useRef(true);
   const finish = useEventCallback(onDone);
   const reconcile = useEventCallback(() => request.onReconcile?.());
   const followDependency = () => { openedDependency.current = true; };
@@ -72,8 +73,11 @@ export function AreaRemovalDialog({ request, onDone, container, canUndoRemoval =
       const { data } = await growingAreaRemovalAPI.confirm(token, crypto.randomUUID(), graphicLayout);
       receipt = data;
     } catch (error) {
-      reconcile();
-      return errorCode(error) ?? 'commitFailed';
+      const code = errorCode(error) ?? 'commitFailed';
+      const refreshed = reconcile();
+      // The recheck reads Graphic's layout, so it waits for the refresh or is stale again (#2128).
+      if (code === 'geometry_preview_stale') await Promise.resolve(refreshed).catch(() => undefined);
+      return code;
     } finally {
       confirming.current = false;
     }
@@ -145,6 +149,11 @@ export function AreaRemovalDialog({ request, onDone, container, canUndoRemoval =
       }
     }
   }, [request, reconcile, save]);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -240,7 +249,7 @@ export function AreaRemovalDialog({ request, onDone, container, canUndoRemoval =
     setRechecked(false);
     const failure = await save(preview.token, preview.graphicLayout);
     if (failure === 'geometry_preview_stale') {
-      void load(seasonId, true);
+      if (mounted.current) void load(seasonId, true);
       return;
     }
     if (!failure) return;
