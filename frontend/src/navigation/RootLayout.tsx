@@ -47,6 +47,8 @@ import AddIcon from '@mui/icons-material/Add';
 import { ProjectMenu } from './ProjectMenu';
 import { GlobalMenu } from './GlobalMenu';
 import { FeedbackDialog } from '../components/feedback/FeedbackDialog';
+import { WhatsNewHost } from '../whatsNew/WhatsNewHost';
+import { useWhatsNew } from '../whatsNew/whatsNewContext';
 import { NotificationBell } from '../notifications/NotificationBell';
 import { ConnectionStatusIndicator } from '../pwa/ConnectionStatusIndicator';
 import { useNotifications } from '../notifications/useNotifications';
@@ -218,6 +220,8 @@ function RootLayout() {
     [activeSeason.activeSeason],
   );
   const seasonSetupPrompt = useSeasonSetupPrompt(activeProjectId, location.pathname);
+  const whatsNew = useWhatsNew();
+  const whatsNewUnread = (whatsNew?.status?.unread ?? 0) > 0;
   const [globalMenuAnchor, setGlobalMenuAnchor] = useState<null | HTMLElement>(null);
   const [feedbackDialogOpen, setFeedbackDialogOpen] = useState(false);
   const [projectMenuAnchor, setProjectMenuAnchor] = useState<null | HTMLElement>(null);
@@ -1443,14 +1447,18 @@ function RootLayout() {
           <NotificationBell controller={notifications} buttonSize={TOPBAR_STATUS_ICON_SIZE} />
           </Box>
           <IconButton
-            aria-label={t('navigation:globalMenu.moreActions')}
+            aria-label={whatsNewUnread
+              ? t('navigation:globalMenu.moreActionsWithUpdates')
+              : t('navigation:globalMenu.moreActions')}
             aria-controls={globalMenuAnchor ? 'global-actions-menu' : undefined}
             aria-haspopup="true"
             onClick={handleGlobalMenuOpen}
             size="small"
             sx={{ color: 'text.primary' }}
           >
-            <MoreVertIcon fontSize="small" />
+            <Badge variant="dot" color="primary" overlap="circular" invisible={!whatsNewUnread}>
+              <MoreVertIcon fontSize="small" />
+            </Badge>
           </IconButton>
           <GlobalMenu
             anchorEl={globalMenuAnchor}
@@ -1467,6 +1475,8 @@ function RootLayout() {
             onOpenShortcuts={handleOpenShortcuts}
             onOpenHelp={openGlobalHelp}
             onOpenFeedback={openFeedbackDialog}
+            onOpenWhatsNew={whatsNew?.openHistory}
+            whatsNewUnread={whatsNewUnread}
             canLeaveDemoProject={canLeaveDemoProject}
             isGuestDemoSession={isGuestDemoSession}
             onLeaveDemoProject={handleLeaveDemoProject}
@@ -1752,7 +1762,7 @@ function RootLayout() {
                 <IconButton
                   aria-label={notifications.unreadCount > 0
                     ? tNotifications('bell.unreadAriaLabel', { unread: notifications.unreadCount })
-                    : t('globalMenu.moreActions')}
+                    : whatsNewUnread ? t('globalMenu.moreActionsWithUpdates') : t('globalMenu.moreActions')}
                   aria-controls={globalMenuAnchor ? 'global-actions-menu' : undefined}
                   aria-haspopup="true"
                   onClick={handleGlobalMenuOpen}
@@ -1760,9 +1770,15 @@ function RootLayout() {
                 >
                   {/* The compact topbar has no room for its own bell, so the
                       unread signal rides on the menu that holds the entries. */}
-                  <Badge badgeContent={notifications.unreadCount} color="error" overlap="circular">
-                    <MoreVertIcon />
-                  </Badge>
+                  {notifications.unreadCount > 0 ? (
+                    <Badge badgeContent={notifications.unreadCount} color="error" overlap="circular">
+                      <MoreVertIcon />
+                    </Badge>
+                  ) : (
+                    <Badge variant="dot" color="primary" overlap="circular" invisible={!whatsNewUnread}>
+                      <MoreVertIcon />
+                    </Badge>
+                  )}
                 </IconButton>
               </Box>
               <GlobalMenu
@@ -1781,6 +1797,8 @@ function RootLayout() {
                 onOpenShortcuts={handleOpenShortcuts}
                 onOpenHelp={openGlobalHelp}
                 onOpenFeedback={openFeedbackDialog}
+                onOpenWhatsNew={whatsNew?.openHistory}
+                whatsNewUnread={whatsNewUnread}
                 onOpenPageHelp={openCurrentPageHelp}
                 pageHelpAvailable={Boolean(topbarHelpConfig)}
                 canLeaveDemoProject={canLeaveDemoProject}
@@ -2107,6 +2125,10 @@ function RootLayout() {
       ) : null}
 
       <HelpDialog open={globalHelpOpen} onClose={closeGlobalHelp} />
+      <WhatsNewHost
+        autoOpenAllowed={hasActiveProject && !isGuestDemoSession && !seasonSetupPrompt.status
+          && !isProjectIndependentRoute(location.pathname)}
+      />
       <FeedbackDialog
         open={feedbackDialogOpen}
         projectName={activeMembership?.project_name ?? ''}

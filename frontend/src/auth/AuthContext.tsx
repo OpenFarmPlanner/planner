@@ -26,6 +26,7 @@ import { findPublicPageVariant } from "../seo/seoConfig";
 import { toAppRelativePathname } from "../i18n/routeLanguage";
 import { clearApiResponseCache } from "../api/responseCache";
 import { AccountHintsProvider } from "./AccountHintsProvider";
+import { WhatsNewProvider } from "../whatsNew/WhatsNewProvider";
 
 const GUEST_DEMO_SESSION_KEY = 'guestDemoSessionId';
 // Every language version of every registered public page (seoConfig.ts).
@@ -351,6 +352,8 @@ export function AuthProvider({
   );
 
   return <AuthContext.Provider value={value}>
-    <AccountHintsProvider user={user}>{children}</AccountHintsProvider>
+    <AccountHintsProvider user={user}>
+      <WhatsNewProvider user={user}>{children}</WhatsNewProvider>
+    </AccountHintsProvider>
   </AuthContext.Provider>;
 }

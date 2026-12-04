@@ -9,7 +9,7 @@ from django.db.models import Exists, F, OuterRef, QuerySet
 from django.http import HttpRequest
 from django.utils.translation import gettext_lazy as _
 
-from .models import UserProjectSettings
+from .models import ReleaseNoteEntry, ReleaseNotePublication, UserProjectSettings
 
 User = get_user_model()
 
@@ -74,3 +74,34 @@ class UserProjectSettingsAdmin(admin.ModelAdmin):
 
     list_display = ['user', 'default_project', 'last_project', 'updated_at']
     search_fields = ['user__email', 'user__username', 'default_project__name', 'last_project__name']
+
+
+class ReadOnlyReleaseNoteAdmin(admin.ModelAdmin):
+    """Activations change only through ``manage.py activate_release_notes``."""
+
+    def has_add_permission(self, request: HttpRequest, obj: object = None) -> bool:
+        return False
+
+    def has_change_permission(self, request: HttpRequest, obj: object = None) -> bool:
+        return False
+
+    def has_delete_permission(self, request: HttpRequest, obj: object = None) -> bool:
+        return False
+
+
+@admin.register(ReleaseNotePublication)
+class ReleaseNotePublicationAdmin(ReadOnlyReleaseNoteAdmin):
+    list_display = [
+        'environment', 'deployment_id', 'source_commit', 'app_version', 'historical',
+        'activated_at',
+    ]
+    list_filter = ['environment', 'historical']
+
+
+@admin.register(ReleaseNoteEntry)
+class ReleaseNoteEntryAdmin(ReadOnlyReleaseNoteAdmin):
+    list_display = [
+        'environment', 'entry_id', 'category', 'highlight', 'available', 'superseded_by',
+    ]
+    list_filter = ['environment', 'category', 'highlight', 'available']
+    search_fields = ['entry_id']

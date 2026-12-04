@@ -147,7 +147,7 @@
     "timestamp": "Exportzeitpunkt (UTC)",
     "schema": "Schemaversion",
     "scope": "Umfang",
-    "contents": "Aktuelle Projektdaten aller Saisons einschließlich archivierter Datensätze. Listen und mehrsprachige Inhalte sind als JSON gespeichert. Spaltennamen enthalten stabile Feldschlüssel.",
+    "contents": "Aktuelle Projektdaten aller Saisons einschließlich archivierter Datensätze. Listen und mehrsprachige Inhalte sind als JSON gespeichert. Diese Übersicht ordnet jeder Spalte ihren stabilen Feldschlüssel und jedem Auswahlwert seinen Code zu.",
     "exclusions": "Auslassungen",
     "excluded": "Bilder und Anhänge sind nur durch Metadaten vertreten. Konten, Zuweisungen an Personen, Einladungen, Zugangsdaten, Bibliotheksdatensätze, interne Verwaltungsdaten und Versionsverlauf sind ausgeschlossen. Kulturart-, Bibliotheks- und Familiencodes sowie historische Quellplan-IDs sind externe Referenzen. Bibliotheksbeiträge stehen unter CC BY-SA 4.0. Quellenangaben erscheinen für öffentlich sichtbare Einträge.",
     "domain": {
@@ -231,7 +231,40 @@
       "is_modified_from_source": "Lokal geändert",
       "source_public_version": "Verknüpfte Bibliotheksversion",
       "origin_attribution": "Ursprüngliche Bibliotheksquelle",
-      "linked_source_attribution": "Aktuell verknüpfte Bibliotheksquelle"
+      "linked_source_attribution": "Aktuell verknüpfte Bibliotheksquelle",
+      "legacy_cultivation_type": "Frühere Anbauart",
+      "seed_rate_by_cultivation": "Saatgutbedarf je Anbauart",
+      "group_id": "Fruchtfolgegruppe",
+      "harvest_id": "Ernte"
+    },
+    "sheet": "Tabellenblatt",
+    "domainKey": "Bereichsschlüssel",
+    "column": "Spalte",
+    "heading": "Überschrift",
+    "fieldKey": "Feldschlüssel",
+    "code": "Code",
+    "label": "Anzeigewert",
+    "values": {
+      "origin_type": {
+        "manual": "Manuell angelegt",
+        "imported": "Importiert"
+      },
+      "geometry_state": {
+        "active": "Aktiv",
+        "retired": "Aufgegeben"
+      },
+      "measurement_basis": {
+        "dimensions": "Länge und Breite",
+        "declared_area": "Angegebene Fläche",
+        "unknown": "Unbekannt"
+      },
+      "geometry_origin": {
+        "legacy_observation": "Altbestand übernommen",
+        "new_area": "Neue Fläche",
+        "physical_change": "Bauliche Änderung",
+        "retirement": "Aufgabe der Fläche",
+        "planning_removal": "Aus der Planung entfernt"
+      }
     }
   }
 }

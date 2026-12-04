@@ -40,7 +40,8 @@ comes from per-change fragments in `release-notes/`, which every
 release-triggering PR adds (or explicitly declines) and CI validates. Neither
 this workflow nor the version PR touches them: `make release-notes
 REVISION=<tag>` assembles the manifest of an exact release or hotfix tag as a
-packaging step, and activation after a verified deploy belongs to Ops. See
+packaging step, and activation after a verified deploy belongs to Ops
+(`manage.py activate_release_notes`). See
 [user-release-notes.md](user-release-notes.md).
 
 ## Flow and credentials

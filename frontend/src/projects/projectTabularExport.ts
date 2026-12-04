@@ -4,7 +4,8 @@ import { assertActiveProject } from '../api/projectRequestScope';
 import type { TabularFormat } from '../export/tabularFormats';
 import { tabularSheetNames, type TabularCell, type TabularSheet } from '../export/tabularSheet';
 import { buildDownloadFilename } from '../utils/downloadFilename';
-import { domainLabels, fieldLabels } from './projectExportLabels';
+import { domainFieldLabels, domainLabels, fieldLabels } from './projectExportLabels';
+import { projectValueLabels } from './projectExportValues';
 
 interface Column {
   key: string;
@@ -27,7 +28,7 @@ export interface ProjectDataset {
 
 type Translate = (key: string) => string;
 
-function cell(value: unknown, column: Column): TabularCell {
+function cell(value: unknown, column: Column, labels?: Readonly<Record<string, string>>): TabularCell {
   if (value == null) return null;
   switch (column.type) {
     case 'json': return JSON.stringify(value);
@@ -36,7 +37,10 @@ function cell(value: unknown, column: Column): TabularCell {
     case 'boolean':
       if (typeof value !== 'boolean') throw new Error('Invalid boolean in export.');
       return value;
-    default: return String(value);
+    default: {
+      const text = String(value);
+      return labels && Object.hasOwn(labels, text) ? labels[text] : text;
+    }
   }
 }
 
@@ -72,50 +76,85 @@ function recordNames(domains: Record<string, Domain>) {
   return names;
 }
 
+/** A written column: the source column's value or, for a reference, its target's name. */
+interface OutputColumn {
+  source: number;
+  key: string;
+  heading: string;
+  reference: boolean;
+}
+
+/** Numbers repeated headings of one sheet; the schema keeps them distinct in every shipped language. */
+function distinctHeadings(columns: OutputColumn[]): void {
+  const seen = new Map<string, number>();
+  for (const column of columns) {
+    const count = (seen.get(column.heading.toLowerCase()) ?? 0) + 1;
+    seen.set(column.heading.toLowerCase(), count);
+    if (count > 1) column.heading = `${column.heading} (${count})`;
+  }
+}
+
 export function projectSheets(dataset: ProjectDataset, format: TabularFormat, t: Translate): TabularSheet[] {
-  const sheets: TabularSheet[] = [];
   const names = recordNames(dataset.domains);
   const domainName = (key: string) => t(domainLabels[key] ?? `projectInvitations:tabular.domain.${key}`);
-  const fieldLabel = (key: string) => {
+  const fieldLabel = (key: string, domain?: string) => {
+    const domainKey = domain && domainFieldLabels[`${domain}.${key}`];
+    if (domainKey) return t(domainKey);
     const cropKey = HISTORY_FIELD_LABEL_KEYS[key];
     return t(fieldLabels[key] ?? (cropKey ? `crops:${cropKey}` : `projectInvitations:tabular.field.${key}`));
   };
   const local = (key: string) => t(`projectInvitations:tabular.${key}`);
+  const qualified = (label: string, part: string) => `${label} · ${fieldLabel(part)}`;
+  const keys = Object.keys(dataset.domains);
+  const [manifestName, ...titles] = tabularSheetNames([local('manifest'), ...keys.map(domainName)]);
   const manifest: TabularCell[][] = [
     [local('key'), local('value')],
-    [`${domainName('project')} [project_id]`, dataset.project_id],
+    [qualified(domainName('project'), 'id'), dataset.project_id],
     [fieldLabel('name'), names.get('project')?.get(dataset.project_id) ?? ''],
     [local('timestamp'), dataset.timestamp], [local('schema'), dataset.version],
     [t('crops:export.formatLabel'), format === 'csv' ? 'CSV (.zip)' : format.toUpperCase()],
     [local('scope'), local('contents')], [local('exclusions'), local('excluded')],
     [domainName('project'), local('history')],
   ];
-  const keys = Object.keys(dataset.domains);
-  const [manifestName, ...titles] = tabularSheetNames([local('manifest'), ...keys.map(domainName)]);
-  sheets.push({ name: manifestName, rows: manifest });
+  const columnMap: TabularCell[][] = [[local('sheet'), local('domainKey'), local('column'), local('heading'), local('fieldKey')]];
+  const valueMap: TabularCell[][] = [[local('domainKey'), local('fieldKey'), local('code'), local('label')]];
+  // Read when written, after every domain has added its columns and values.
+  function* manifestRows() {
+    yield* manifest;
+    yield [null];
+    yield* columnMap;
+    yield [null];
+    yield* valueMap;
+  }
+  const sheets: TabularSheet[] = [{ name: manifestName, rows: manifestRows() }];
   for (const [index, key] of keys.entries()) {
     const domain = dataset.domains[key];
     const name = titles[index];
-    manifest.push([key, name]);
-    const headers: string[] = [];
-    for (const { key: field, target } of domain.columns) {
-      const label = fieldLabel(field);
-      headers.push(`${label} [${field}]`);
-      if (target) headers.push(`${label} · ${fieldLabel('name')} [${field.replace(/_id$/, '_name')}]`);
-    }
+    const output: OutputColumn[] = domain.columns.flatMap(({ key: field, target }, source) => {
+      const label = fieldLabel(field, key);
+      if (!target) return [{ source, key: field, heading: label, reference: false }];
+      return [
+        { source, key: field, heading: qualified(label, 'id'), reference: false },
+        { source, key: field.replace(/_id$/, '_name'), heading: qualified(label, 'name'), reference: true },
+      ];
+    });
+    distinctHeadings(output);
+    output.forEach((column, position) => columnMap.push([name, key, position + 1, column.heading, column.key]));
+    const labels = domain.columns.map(column => (column.type === 'string' ? projectValueLabels(key, column.key, t) : undefined));
+    labels.forEach((values, i) => Object.entries(values ?? {}).forEach(([code, label]) => {
+      valueMap.push([key, domain.columns[i].key, code, label]);
+    }));
     function* rows() {
-      yield headers;
+      yield output.map(column => column.heading);
       for (const row of domain.rows) {
-        const cells: TabularCell[] = [];
-        domain.columns.forEach((column, i) => {
-          cells.push(cell(row[i], column));
-          if (!column.target) return;
-          const values = names.get(column.target);
-          const id = row[i];
-          if (id != null && !values?.has(String(id))) throw new Error('Missing project export reference.');
-          cells.push(id == null ? null : values?.get(String(id)) || null);
+        yield output.map(({ source, reference }): TabularCell => {
+          const column = domain.columns[source];
+          const value = row[source];
+          if (!reference) return cell(value, column, labels[source]);
+          const values = names.get(column.target!);
+          if (value != null && !values?.has(String(value))) throw new Error('Missing project export reference.');
+          return value == null ? null : values?.get(String(value)) || null;
         });
-        yield cells;
       }
     }
     sheets.push({ name, rows: rows() });

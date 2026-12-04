@@ -1,0 +1,39 @@
+id = "2072-readable-spreadsheet-exports"
+category = "improved"
+highlight = false
+link = "/app/project-settings"
+
+[text.de]
+summary = "Projekt- und Tabellenexporte zeigen Spaltennamen und Auswahlwerte wie Status in deiner Sprache, und Datumswerte erscheinen in LibreOffice ohne Uhrzeit."
+details = """
+Die technischen Feldschlüssel stehen nicht mehr in den Spaltenüberschriften, sondern in der Exportübersicht, die jede Spalte und jeden Auswahlwert seinem Code zuordnet. IDs für Verknüpfungen zwischen Tabellenblättern bleiben erhalten."""
+
+[text.en]
+summary = "Project and table exports show column names and choice values such as status in your language, and dates appear in LibreOffice without a time."
+details = """
+The technical field keys are no longer in the column headings but in the export manifest, which maps each column and choice value to its code. IDs for links between sheets are kept."""
+
+[text.fr]
+summary = "Les exports de projet et de tableaux affichent colonnes et valeurs comme le statut dans votre langue, et les dates sans heure dans LibreOffice."
+details = """
+Les clés techniques des champs ne figurent plus dans les en-têtes mais dans le descriptif de l'export, qui associe chaque colonne et chaque valeur à son code. Les ID qui relient les feuilles sont conservés."""
+
+[text.es]
+summary = "Las exportaciones de proyecto y de tablas muestran los nombres de columna y valores como el estado en tu idioma, y las fechas aparecen en LibreOffice sin hora."
+details = """
+Las claves técnicas de los campos ya no están en los encabezados, sino en el resumen de exportación, que asigna cada columna y cada valor a su código. Se conservan los ID que enlazan las hojas."""
+
+[text.it]
+summary = "Le esportazioni di progetto e delle tabelle mostrano i nomi delle colonne e valori come lo stato nella tua lingua, e le date appaiono in LibreOffice senza ora."
+details = """
+Le chiavi tecniche dei campi non sono più nelle intestazioni ma nel riepilogo dell'esportazione, che associa ogni colonna e ogni valore al suo codice. Gli ID che collegano i fogli restano invariati."""
+
+[text.pt]
+summary = "As exportações do projeto e das tabelas mostram os nomes das colunas e valores como o estado no seu idioma, e as datas aparecem no LibreOffice sem hora."
+details = """
+As chaves técnicas dos campos deixam de estar nos cabeçalhos e passam para o resumo da exportação, que associa cada coluna e cada valor ao seu código. Os ID que ligam as folhas mantêm-se."""
+
+[text.nl]
+summary = "Project- en tabelexports tonen kolomnamen en keuzewaarden zoals de status in je taal, en datums verschijnen in LibreOffice zonder tijd."
+details = """
+De technische veldsleutels staan niet meer in de kolomkoppen maar in het exportoverzicht, dat elke kolom en elke keuzewaarde aan zijn code koppelt. ID's voor koppelingen tussen werkbladen blijven behouden."""

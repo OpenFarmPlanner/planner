@@ -673,6 +673,11 @@ describe("PlantingPlans save-time area validation", () => {
     const user = userEvent.setup();
     render(<MemoryRouter><PlantingPlans /></MemoryRouter>);
     await waitForPlansToLoad();
+    // Content-based default widths are measured after the rows load and
+    // legitimately replace the columns once; compare only after that.
+    await waitFor(() => {
+      expect(commandApiSpies.gridProps.mock.calls.at(-1)?.[0]?.columnSizing?.defaultsPending).toBe(false);
+    });
 
     const columnsBefore = commandApiSpies.gridProps.mock.calls.at(-1)?.[0]?.columns;
     await user.click(screen.getByRole("button", { name: "Filter" }));

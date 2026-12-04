@@ -218,5 +218,13 @@
       "usageHint": "Úsalo como cabecera HTTP: Authorization: Bearer <token>",
       "confirm": "He guardado el token"
     }
+  },
+  "whatsNew": {
+    "title": "¿Qué hay de nuevo?",
+    "description": "Tras las actualizaciones importantes, un breve resumen como máximo una vez por semana. El historial sigue disponible en el menú.",
+    "autoShow": "Mostrar las actualizaciones automáticamente",
+    "openHistory": "Ver todas las novedades",
+    "saved": "Guardado.",
+    "saveFailed": "No se pudo guardar el ajuste. Inténtalo de nuevo."
   }
 }

@@ -294,7 +294,10 @@
     "expandSidebar": "Sidebar ausklappen",
     "dashboardLink": "Zur Übersicht",
     "openMobileMenu": "Menü öffnen",
-    "moreActions": "Mehr"
+    "moreActions": "Mehr",
+    "whatsNew": "Was ist neu?",
+    "whatsNewUnread": "Neu",
+    "moreActionsWithUpdates": "Mehr, neue Updates verfügbar"
   },
   "pageHelp": {
     "dashboard": "Hilfe zu Übersicht",
@@ -497,5 +500,20 @@
   "backToProject": {
     "named": "Zurück zu {{project}}",
     "overview": "Zurück zur Übersicht"
+  },
+  "whatsNew": {
+    "title": "Was ist neu?",
+    "readMore": "Mehr lesen",
+    "categories": {
+      "new": "Neu",
+      "improved": "Verbessert",
+      "fixed": "Behoben"
+    },
+    "unread": "Ungelesen",
+    "unavailable": "Nicht mehr verfügbar",
+    "details": "Details",
+    "open": "Ansehen",
+    "empty": "Noch keine Neuigkeiten.",
+    "loadFailed": "Die Neuigkeiten konnten nicht geladen werden."
   }
 }

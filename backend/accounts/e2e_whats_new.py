@@ -1,0 +1,122 @@
+"""Debug-only E2E fixture: a synthetic What's New publication timeline.
+
+Reached only through the token-guarded ``__e2e__`` endpoint (DEBUG and
+E2E_TEST_TOKEN). It activates manifests through the real activation service
+with scenario-scoped deployment and entry IDs, so the browser specs exercise
+the same path as ``manage.py activate_release_notes``.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from datetime import timedelta
+from typing import Any
+
+from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.db import transaction
+from django.utils import timezone
+from rest_framework.exceptions import ValidationError
+
+from config.version import get_version
+
+from .models import ReleaseNoteEntry, ReleaseNoteFeed, ReleaseNotePublication, UserProjectSettings
+from .release_note_activation import DeploymentIdentity, RunningRelease, activate_manifest
+from .release_note_manifest import (
+    CATEGORIES,
+    LANGUAGES,
+    content_digest,
+    is_entry_id,
+    parse_manifest,
+)
+
+JOINED_DAYS_AGO = 30
+COOLDOWN_SHIFT = timedelta(days=8)
+
+
+def _prefix(scenario: str) -> str:
+    return f'e2e-{scenario}-'
+
+
+def _entry(entry_id: str, key: str, spec: dict[str, Any]) -> dict[str, Any]:
+    category = spec.get('category', 'new')
+    if category not in CATEGORIES or not is_entry_id(entry_id):
+        raise ValidationError({'entries': f'Invalid entry {key!r}.'})
+    return {
+        'id': entry_id,
+        'category': category,
+        'highlight': bool(spec.get('highlight', True)),
+        'link': '/app/crops',
+        'replaces': [],
+        'text': {
+            language: {
+                'summary': f'Neuerung {key} ({language})',
+                'details': f'Details zu {key} ({language}).\n\nZweiter Absatz.',
+            }
+            for language in LANGUAGES
+        },
+    }
+
+
+def _backdate_users(emails: list[str]) -> None:
+    joined = timezone.now() - timedelta(days=JOINED_DAYS_AGO)
+    get_user_model().objects.filter(email__in=emails, date_joined__gt=joined).update(
+        date_joined=joined
+    )
+
+
+def publish(
+    scenario: str, release: str, specs: list[dict[str, Any]], emails: list[str]
+) -> dict[str, Any]:
+    """Activate the scenario's next deployment containing exactly ``specs``."""
+    _backdate_users(emails)
+    entries = sorted(
+        (_entry(f'{_prefix(scenario)}{spec["key"]}', str(spec['key']), spec) for spec in specs),
+        key=lambda item: item['id'],
+    )
+    raw = {
+        'format': 'openfarmplanner.user-release-notes',
+        'schema_version': 1,
+        'source': {
+            'commit': hashlib.sha1(f'{scenario}:{release}'.encode()).hexdigest(),
+            'tree': hashlib.sha1(release.encode()).hexdigest(),
+            'app_version': get_version(),
+        },
+        'languages': list(LANGUAGES),
+        'content_sha256': content_digest(entries, {}),
+        'entries': entries,
+        'replaced': {},
+    }
+    manifest = parse_manifest(json.dumps(raw).encode())
+    identity = DeploymentIdentity(
+        environment=settings.DEPLOYMENT_ENVIRONMENT,
+        deployment_id=f'{_prefix(scenario)}{release}',
+        deployed_at=timezone.now(),
+        commit=manifest.commit,
+    )
+    running = RunningRelease(settings.DEPLOYMENT_ENVIRONMENT, get_version(), checkout_commit=None)
+    return {
+        'status': activate_manifest(manifest, identity, running).status,
+        'entries': [e['id'] for e in entries],
+    }
+
+
+def expire_cooldown(emails: list[str]) -> dict[str, Any]:
+    rows = UserProjectSettings.objects.filter(
+        user__email__in=emails, whats_new_summary_at__isnull=False
+    )
+    for row in rows:
+        row.whats_new_summary_at -= COOLDOWN_SHIFT
+        row.save(update_fields=['whats_new_summary_at', 'updated_at'])
+    return {'ok': True}
+
+
+@transaction.atomic
+def reset(scenario: str) -> None:
+    """Remove the scenario's synthetic entries and publications only."""
+    prefix = _prefix(scenario)
+    ReleaseNoteEntry.objects.filter(entry_id__startswith=prefix).delete()
+    publications = ReleaseNotePublication.objects.filter(deployment_id__startswith=prefix)
+    ReleaseNoteFeed.objects.filter(active__in=publications).update(active=None)
+    publications.filter(introduced_entries__isnull=True).delete()
