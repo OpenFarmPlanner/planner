@@ -713,6 +713,37 @@ that's still true. But cell-level Tab/Arrow/Enter/F2 navigation
   Enter/Space opens their own editor instead. They remain Tab/arrow stops via
   the `isActionCell` hook, since `editable: false` alone would skip them.
 
+### Tab at the dataset boundary
+
+Tab inside a table belongs to the table, but it must not trap the user
+(owner decision in #2155; the page-level rule is in
+[keyboard-architecture.md](./keyboard-architecture.md#leaving-a-table-with-tab-or-f6)):
+
+- **View mode.** At the dataset's last cell (Shift+Tab: first) there is no
+  navigation target, so the handlers leave the key to the browser and focus
+  continues to the control after (before) the table.
+- **Row edit mode in `EditableDataGrid`.** Tab never leaves mid-row: inside a
+  row it moves cell to cell, across rows it saves and moves on, as before. On
+  the dataset's last navigable cell (Shift+Tab: first)
+  `handleEditedCellTabNavigation` saves the row, and only a successful save
+  requests the exit. `useBoundaryTabExit` waits until the row has left edit
+  mode and checks that focus is still on that row (a click elsewhere during
+  the save wins), then focuses `getTabbableBeyond`: the control after
+  (before) the table, wrapping inside a modal. At the page's edge — nothing
+  follows the planting-plans table, whose notes column is the last stop —
+  focus stays on the committed cell; the next Tab is a view-mode Tab and goes
+  to the browser. A failed save (validation, the area-limit dialog, a server
+  error) keeps the row in edit mode and focus where it was.
+- **The save compares against the row as it was when the edit began**
+  (`rowSnapshotRef`), not against `rows`. Tab into a cell with its own editor
+  (notes, `dialogEditFields`) copies the draft into `rows`; `onBeforeSaveRow`'s
+  unchanged check then saw no difference, and the planting plan kept showing
+  the edit without ever sending it. Fixed alongside #2155.
+- **`FieldsBedsHierarchy`.** Row edit mode is unchanged: Tab does not wrap
+  rows, and on a row's last cell MUI commits the row while the cell keeps
+  focus. The following view-mode Tab leaves the table at the dataset's last
+  cell.
+
 ## Hover actions / row actions / context menu
 
 Triggers: right-click, the `ContextMenu` keyboard key / `Shift+F10`, and a

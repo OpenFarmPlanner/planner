@@ -382,7 +382,7 @@
     "universalShortcuts": {
       "nextRegion": "Zone de focus suivante",
       "previousRegion": "Zone de focus précédente",
-      "withinRegion": "Naviguer dans la zone",
+      "nextControl": "Commande suivante ou précédente",
       "closeDialog": "Fermer la boîte de dialogue ou le menu"
     },
     "currentRegionShortcutsTitle": "Zone de focus actuelle",

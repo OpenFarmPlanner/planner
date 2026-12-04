@@ -566,6 +566,69 @@ describe('keyboard context menu', () => {
   });
 });
 
+describe('keyboard focus that left the table', () => {
+  // Tab past the table's edge or F6 into another region moves focus to a page
+  // control while the table is still the active surface; that control owns
+  // the keys from then on.
+  const focusPageControl = (): HTMLButtonElement => {
+    const control = document.createElement('button');
+    document.body.append(control);
+    control.focus();
+    return control;
+  };
+
+  it('leaves the arrow keys to the focused control instead of moving the tree selection', () => {
+    mountRowElements();
+    const { selectRow, toggleExpand } = setup();
+    focusPageControl();
+
+    const down = press('ArrowDown');
+    press('ArrowRight');
+
+    expect(selectRow).not.toHaveBeenCalled();
+    expect(toggleExpand).not.toHaveBeenCalled();
+    expect(down.defaultPrevented).toBe(false);
+  });
+
+  it('runs neither Insert, Ctrl+D nor the keyboard context menu', () => {
+    mountRowElements();
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue('Win32');
+    const { onInsertShortcut, onDuplicateShortcut, openContextMenuForRow } = setup();
+    focusPageControl();
+
+    press('Insert');
+    press('d', { ctrlKey: true });
+    press('ContextMenu');
+
+    expect(onInsertShortcut).not.toHaveBeenCalled();
+    expect(onDuplicateShortcut).not.toHaveBeenCalled();
+    expect(openContextMenuForRow).not.toHaveBeenCalled();
+  });
+
+  it('keeps working while focus is on a control inside the table', () => {
+    mountRowElements();
+    const { selectRow, tableWrapper } = setup();
+    const cell = document.createElement('div');
+    cell.tabIndex = 0;
+    tableWrapper.append(cell);
+    cell.focus();
+
+    press('ArrowDown');
+
+    expect(selectRow).toHaveBeenCalledWith('bed-1');
+  });
+
+  it('keeps working when focus fell back to the page body', () => {
+    mountRowElements();
+    const { selectRow } = setup();
+    expect(document.activeElement).toBe(document.body);
+
+    press('ArrowDown');
+
+    expect(selectRow).toHaveBeenCalledWith('bed-1');
+  });
+});
+
 describe('pointer outside the table', () => {
   it.each(['mousedown', 'touchstart'])('discards the open edit on %s elsewhere', (type) => {
     const { discardActiveRowEdit, setTreeActive } = setup();

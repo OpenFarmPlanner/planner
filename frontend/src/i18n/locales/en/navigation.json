@@ -361,7 +361,7 @@
     "universalShortcuts": {
       "nextRegion": "Next focus region",
       "previousRegion": "Previous focus region",
-      "withinRegion": "Navigate within the region",
+      "nextControl": "Next or previous control",
       "closeDialog": "Close dialog or menu"
     },
     "currentRegionShortcutsTitle": "Current focus region",

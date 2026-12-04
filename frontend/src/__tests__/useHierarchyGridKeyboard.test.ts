@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GridRowModes } from '@mui/x-data-grid';
 import type {
   GridCellParams,
@@ -80,7 +80,7 @@ const makeMouseEvent = (): MouseEventStub => ({
 const renderKeyboardHook = (
   rowModesModel: GridRowModesModel = {},
   hookRows: HierarchyRow[] = rows,
-  options: { deferCrossRowEditOnClick?: boolean; viewportRowPageSize?: number } = {},
+  options: { deferCrossRowEditOnClick?: boolean; viewportRowPageSize?: number; rootElement?: HTMLElement } = {},
 ) => {
   const hookRowsById = new Map(hookRows.map((row) => [String(row.id), row]));
   const discardRowEdit = vi.fn();
@@ -117,6 +117,7 @@ const renderKeyboardHook = (
     getVisibleColumns: () => columns,
     isCellEditable: (params: GridCellParams<HierarchyRow>) =>
       params.field === 'name' || params.field === 'length_m' || params.field === 'width_m',
+    rootElementRef: { current: options.rootElement ?? null },
     scrollToIndexes,
     setCellFocus: focusCell,
     setEditCellValue,
@@ -677,5 +678,97 @@ describe('useHierarchyGridKeyboard', () => {
 
     expect(selectRow).toHaveBeenCalledWith('field-1');
     expect(focusCell).toHaveBeenCalledWith('field-1', 'name');
+  });
+
+  describe('Tab leaving the controls in a column header', () => {
+    const mountGridWithHeaderControls = () => {
+      const before = document.createElement('button');
+      before.textContent = 'Tabelle exportieren';
+      const root = document.createElement('div');
+      const header = document.createElement('div');
+      header.setAttribute('role', 'columnheader');
+      header.tabIndex = 0;
+      const collapse = document.createElement('button');
+      const expand = document.createElement('button');
+      header.append(collapse, expand);
+      const cell = document.createElement('div');
+      cell.setAttribute('role', 'gridcell');
+      cell.tabIndex = -1;
+      root.append(header, cell);
+      document.body.append(before, root);
+      return { before, root, collapse, expand, cell };
+    };
+
+    afterEach(() => {
+      document.body.innerHTML = '';
+    });
+
+    it('sends Shift+Tab from the first header control to the control before the table', () => {
+      const { before, root, collapse } = mountGridWithHeaderControls();
+      const { result } = renderKeyboardHook({}, rows, { rootElement: root });
+      const event = makeKeyboardEvent('Tab', { shiftKey: true, target: collapse });
+
+      act(() => result.current.handleHeaderControlTab(event));
+
+      expect(event.preventDefault).toHaveBeenCalled();
+      expect(document.activeElement).toBe(before);
+    });
+
+    it('leaves Tab between two controls of the same header to the browser', () => {
+      const { root, collapse, expand } = mountGridWithHeaderControls();
+      const { result, focusCell } = renderKeyboardHook({}, rows, { rootElement: root });
+
+      const forward = makeKeyboardEvent('Tab', { target: collapse });
+      const backward = makeKeyboardEvent('Tab', { shiftKey: true, target: expand });
+      act(() => {
+        result.current.handleHeaderControlTab(forward);
+        result.current.handleHeaderControlTab(backward);
+      });
+
+      expect(forward.preventDefault).not.toHaveBeenCalled();
+      expect(backward.preventDefault).not.toHaveBeenCalled();
+      expect(focusCell).not.toHaveBeenCalled();
+    });
+
+    it('enters the table at its first cell on Tab from the last header control', () => {
+      const { root, expand } = mountGridWithHeaderControls();
+      const { result, focusCell, selectRow, setTreeActive } = renderKeyboardHook({}, rows, { rootElement: root });
+      const event = makeKeyboardEvent('Tab', { target: expand });
+
+      act(() => result.current.handleHeaderControlTab(event));
+
+      expect(event.preventDefault).toHaveBeenCalled();
+      expect(selectRow).toHaveBeenCalledWith('field-1');
+      expect(setTreeActive).toHaveBeenCalledWith(true);
+      expect(focusCell).toHaveBeenCalledWith('field-1', 'name');
+    });
+
+    it('lets Tab reach a cell that already holds the grid\'s tab stop', () => {
+      const { root, expand, cell } = mountGridWithHeaderControls();
+      cell.tabIndex = 0;
+      const { result, focusCell } = renderKeyboardHook({}, rows, { rootElement: root });
+      const event = makeKeyboardEvent('Tab', { target: expand });
+
+      act(() => result.current.handleHeaderControlTab(event));
+
+      expect(event.preventDefault).not.toHaveBeenCalled();
+      expect(focusCell).not.toHaveBeenCalled();
+    });
+
+    it('ignores Tab on the header itself and on cells', () => {
+      const { root, cell } = mountGridWithHeaderControls();
+      const { result } = renderKeyboardHook({}, rows, { rootElement: root });
+      const header = root.querySelector<HTMLElement>('[role="columnheader"]')!;
+      const onHeader = makeKeyboardEvent('Tab', { shiftKey: true, target: header });
+      const onCell = makeKeyboardEvent('Tab', { target: cell });
+
+      act(() => {
+        result.current.handleHeaderControlTab(onHeader);
+        result.current.handleHeaderControlTab(onCell);
+      });
+
+      expect(onHeader.preventDefault).not.toHaveBeenCalled();
+      expect(onCell.preventDefault).not.toHaveBeenCalled();
+    });
   });
 });

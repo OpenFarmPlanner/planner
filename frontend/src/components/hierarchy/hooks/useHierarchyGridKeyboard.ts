@@ -17,6 +17,7 @@ import {
   type SpreadsheetCellEditing,
 } from "../../data-grid/useSpreadsheetCellEditing";
 import { isComboboxInteractionTarget } from "../../data-grid/domEventTargets";
+import { getTabbableBeyond, getTabbableNeighbour } from "../../../focus/focusableElements";
 import type { HierarchyRow } from "../utils/types";
 
 type HierarchyKeyboardEvent = React.KeyboardEvent & {
@@ -30,6 +31,7 @@ interface HierarchyGridKeyboardApi {
   getRowIndexRelativeToVisibleRows?: (id: GridRowId) => number;
   getVisibleColumns?: () => GridColDef<HierarchyRow>[];
   isCellEditable?: (params: GridCellParams<HierarchyRow>) => boolean;
+  rootElementRef?: { current: HTMLElement | null };
   scrollToIndexes?: (indexes: { rowIndex?: number; colIndex?: number }) => void;
   setCellFocus?: (id: GridRowId, field: string) => void;
   setEditCellValue?: (params: { id: GridRowId; field: string; value: unknown }) => Promise<boolean> | boolean | void;
@@ -94,6 +96,8 @@ interface UseHierarchyGridKeyboardResult {
     params: GridCellParams<HierarchyRow>,
     event: React.KeyboardEvent,
   ) => void;
+  /** Keydown on the table wrapper: Tab leaving a column header's controls. */
+  handleHeaderControlTab: (event: React.KeyboardEvent) => void;
   cellEditing: SpreadsheetCellEditing<HierarchyRow>;
 }
 
@@ -469,9 +473,71 @@ export function useHierarchyGridKeyboard({
     toggleExpand,
   ]);
 
+  // The "Name" header hosts the level buttons. MUI hands focus that reaches a
+  // header on to the header's first focusable control, so a native Shift+Tab
+  // from that control onto the header bounced straight back and reverse Tab
+  // could never leave the table; forward Tab skipped the rows, which hold no
+  // tab stop until a cell has been focused. Leaving the header's controls
+  // therefore continues explicitly: Shift+Tab to the control before the
+  // table, Tab into its first cell (as Ctrl+Home would place it).
+  const handleHeaderControlTab = useCallback((event: React.KeyboardEvent): void => {
+    const target = event.target;
+    if (event.key !== "Tab" || event.altKey || event.ctrlKey || event.metaKey || !(target instanceof HTMLElement)) {
+      return;
+    }
+    const header = target.closest<HTMLElement>('[role="columnheader"]');
+    const direction = event.shiftKey ? -1 : 1;
+    if (!header || target === header || getTabbableNeighbour(header, target, direction)) {
+      return;
+    }
+
+    const root = gridApiRef.current?.rootElementRef?.current ?? null;
+    if (direction === -1) {
+      event.preventDefault();
+      if (root) {
+        getTabbableBeyond(root, -1)?.focus();
+      }
+      return;
+    }
+    if (root?.querySelector('[role="gridcell"][tabindex="0"]')) {
+      return;
+    }
+
+    const firstCell = getDatasetEdgeKeyboardNavigationTarget<HierarchyRow>({
+      api: gridApiRef.current,
+      columns,
+      edge: "first",
+      isActionCell: isHierarchyCellAction,
+      rows,
+    });
+    if (!firstCell) {
+      return;
+    }
+    event.preventDefault();
+    rememberFocusedField(firstCell.field);
+    selectRow(firstCell.id);
+    setTreeActive(true);
+    runAfterRowVisible(firstCell.id, () => {
+      focusKeyboardNavigableCell<HierarchyRow>({
+        api: gridApiRef.current,
+        cell: firstCell,
+      });
+    });
+  }, [
+    columns,
+    gridApiRef,
+    isHierarchyCellAction,
+    rememberFocusedField,
+    rows,
+    runAfterRowVisible,
+    selectRow,
+    setTreeActive,
+  ]);
+
   return {
     handleCellClick,
     handleCellKeyDown,
+    handleHeaderControlTab,
     cellEditing,
   };
 }

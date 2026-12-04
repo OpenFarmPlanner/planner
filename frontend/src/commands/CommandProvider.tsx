@@ -544,7 +544,7 @@ export function CommandProvider({ children }: { children: React.ReactNode }) {
             <Divider component="li" />
             <ShortcutHelpRow label={t('commandPalette.universalShortcuts.previousRegion')} shortcutHint="Shift+F6" />
             <Divider component="li" />
-            <ShortcutHelpRow label={t('commandPalette.universalShortcuts.withinRegion')} shortcutHint="Tab / Shift+Tab" />
+            <ShortcutHelpRow label={t('commandPalette.universalShortcuts.nextControl')} shortcutHint="Tab / Shift+Tab" />
             <Divider component="li" />
             <ShortcutHelpRow label={t('commandPalette.universalShortcuts.closeDialog')} shortcutHint="Esc" />
           </ShortcutHelpSection>

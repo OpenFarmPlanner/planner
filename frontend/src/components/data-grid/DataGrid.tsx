@@ -85,6 +85,7 @@ import { useDataGridRowActionMenu } from './hooks/useDataGridRowActionMenu';
 import { useDataGridRowCommands } from './hooks/useDataGridRowCommands';
 import { useScrollDrivenRowWindow } from './hooks/useScrollDrivenRowWindow';
 import { useStableDataGridScrollbar } from './hooks/useStableDataGridScrollbar';
+import { useBoundaryTabExit } from './hooks/useBoundaryTabExit';
 import { StableScrollbarTrack } from './StableScrollbarTrack';
 import { isContextMenuDismissGestureInProgress, useIsCoarsePointer } from '../../utils/contextMenu';
 import {
@@ -334,6 +335,7 @@ export function EditableDataGrid<T extends EditableRow>({
   const [stableRowOrder, setStableRowOrder] = useState<GridRowId[]>([]);
   const [projectedSortMode, setProjectedSortMode] = useState(sortProjection?.mode);
   const [rowModesModel, setRowModesModel] = useState<GridRowModesModel>({});
+  const requestBoundaryTabExit = useBoundaryTabExit({ gridApiRef, rowModesModel });
   const [error, setError] = useState<string>('');
   // Tied to the message it was created for, so any later error (or clearing
   // the error) drops the action without touching every setError call site.
@@ -1451,7 +1453,10 @@ export function EditableDataGrid<T extends EditableRow>({
     if (showPendingRowSaves) saveStatus.setSaving(rowKey, true);
 
     const savePromise = (async (): Promise<T> => {
-      const rowAfterSaveGate = await runBeforeSaveGate(newRow, original);
+      // Tab into a cell with its own editor copies the draft into `rows`,
+      // so the gate compares against the row as it was when the edit began.
+      const rowBeforeEdit = rowSnapshotRef.current.get(rowKey) ?? original;
+      const rowAfterSaveGate = await runBeforeSaveGate(newRow, rowBeforeEdit);
       if (!rowAfterSaveGate) {
         setRowModesModel((oldModel) => ({
           ...oldModel,
@@ -1728,7 +1733,13 @@ export function EditableDataGrid<T extends EditableRow>({
     event.defaultMuiPrevented = true;
 
     if (!target) {
-      void handleSaveRow(current.id);
+      // The dataset's first/last editable cell: commit the row and, only if
+      // that succeeds, let the Tab leave the table.
+      void handleSaveRow(current.id).then((saved) => {
+        if (saved) {
+          requestBoundaryTabExit(current, direction);
+        }
+      });
       return true;
     }
 
@@ -1750,6 +1761,7 @@ export function EditableDataGrid<T extends EditableRow>({
     isActionCellKeyboardNavigable,
     isReadOnlyCell,
     navigateFromEditedCell,
+    requestBoundaryTabExit,
     rowsById,
     rowsForGrid,
     saveEditedRowAndFocusTarget,

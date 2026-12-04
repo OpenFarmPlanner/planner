@@ -1771,6 +1771,7 @@ function FieldsBedsHierarchy({
   const {
     handleCellClick: handleHierarchyCellClick,
     handleCellKeyDown: handleHierarchyCellKeyDown,
+    handleHeaderControlTab: handleHierarchyHeaderControlTab,
     cellEditing: hierarchyCellEditing,
   } = useHierarchyGridKeyboard({
     columns,
@@ -2089,6 +2090,7 @@ function FieldsBedsHierarchy({
               },
             }}
             onClick={() => setTreeActive(true)}
+            onKeyDown={handleHierarchyHeaderControlTab}
             onPointerDownCapture={rememberSameRowPointerEditTarget}
             onTouchStartCapture={rememberSameRowTouchEditTarget}
             onContextMenuCapture={handleGridContextMenu}

@@ -27,6 +27,22 @@ function isInsideOwnSelectMenu(event: MouseEvent | TouchEvent, tableWrapper: HTM
   );
 }
 
+/**
+ * The table stays active after a click until a pointer press lands outside
+ * it, but keyboard focus can leave it too: Tab past its first or last cell,
+ * or F6 into another region. The control that then holds focus owns the
+ * keys, so the table's window-level shortcuts must not act on it.
+ */
+function isFocusOnControlOutsideTable(tableWrapper: HTMLElement | null): boolean {
+  const activeElement = document.activeElement;
+  return Boolean(
+    tableWrapper
+    && activeElement
+    && activeElement !== document.body
+    && !tableWrapper.contains(activeElement),
+  );
+}
+
 interface UseHierarchyKeyboardParams {
   contextMenuState: { row: HierarchyRow } | null;
   treeActiveRef: React.MutableRefObject<boolean>;
@@ -70,6 +86,10 @@ export function useHierarchyKeyboard({
   // ArrowLeft/Right expand/collapse. A separate listener handles context-menu
   // keyboard shortcuts so its dependency array stays minimal.
   useEffect(() => {
+    const tableOwnsKeys = (): boolean => (
+      treeActiveRef.current && !isFocusOnControlOutsideTable(tableWrapperRef.current)
+    );
+
     const handleDocumentPointerDown = (event: MouseEvent | TouchEvent) => {
       const tableWrapper = tableWrapperRef.current;
       if (tableWrapper?.contains(event.target as Node)) return;
@@ -84,7 +104,7 @@ export function useHierarchyKeyboard({
     // text, so it can't collide with browser/OS shortcuts or interrupt typing.
     const handleInsertShortcut = (event: KeyboardEvent) => {
       if (event.key !== "Insert") return;
-      if (!treeActiveRef.current) return;
+      if (!tableOwnsKeys()) return;
       if (isTypingInEditableElement(document.activeElement)) return;
 
       event.preventDefault();
@@ -98,7 +118,7 @@ export function useHierarchyKeyboard({
       if (!onDuplicateShortcut) return;
       if (event.key !== "d" && event.key !== "D") return;
       if (!isPrimaryModifierOnly(event)) return;
-      if (contextMenuState !== null || !treeActiveRef.current) return;
+      if (contextMenuState !== null || !tableOwnsKeys()) return;
       if (isTypingInEditableElement(document.activeElement)) return;
       if (event.repeat) {
         event.preventDefault();
@@ -129,7 +149,7 @@ export function useHierarchyKeyboard({
 
     const handleTreeNavigation = (event: KeyboardEvent) => {
       const currentSelectedRowId = selectedRowIdRef.current;
-      if (contextMenuState !== null || !treeActiveRef.current || !currentSelectedRowId) return;
+      if (contextMenuState !== null || !tableOwnsKeys() || !currentSelectedRowId) return;
       if (isTypingInEditableElement(document.activeElement)) return;
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
 
@@ -188,6 +208,7 @@ export function useHierarchyKeyboard({
       if (
         !shouldOpen ||
         !treeActiveRef.current ||
+        isFocusOnControlOutsideTable(tableWrapperRef.current) ||
         !currentSelectedRowId ||
         isTypingInEditableElement(document.activeElement)
       ) {
@@ -214,5 +235,5 @@ export function useHierarchyKeyboard({
 
     window.addEventListener("keydown", handleContextMenuKeyboard);
     return () => window.removeEventListener("keydown", handleContextMenuKeyboard);
-  }, [openContextMenuForRow, rowsRef, selectedRowIdRef, treeActiveRef]);
+  }, [openContextMenuForRow, rowsRef, selectedRowIdRef, tableWrapperRef, treeActiveRef]);
 }

@@ -361,7 +361,7 @@
     "universalShortcuts": {
       "nextRegion": "Volgend focusgebied",
       "previousRegion": "Vorig focusgebied",
-      "withinRegion": "Binnen het gebied navigeren",
+      "nextControl": "Volgend of vorig bedieningselement",
       "closeDialog": "Dialoogvenster of menu sluiten"
     },
     "currentRegionShortcutsTitle": "Huidig focusgebied",

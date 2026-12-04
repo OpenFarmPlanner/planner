@@ -4,7 +4,7 @@ import type { RefObject } from 'react';
 /** A named, keyboard-reachable area of the UI — e.g. the sidebar, the
  * topbar, a page's main content, or a chart/table/calendar inside it.
  * Regions are the unit `F6`/`Shift+F6` cycle between; `Tab`/`Shift+Tab`
- * only ever move *within* whichever region currently has focus. */
+ * follow the native focus order and cross region boundaries freely. */
 export interface FocusRegionInfo {
   id: string;
   /** Shown in the shortcuts-help dialog and used for debugging. */

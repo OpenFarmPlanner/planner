@@ -1,6 +1,7 @@
 import {
   getFirstFocusable,
   getFocusableElements,
+  getTabbableBeyond,
   getTabbableNeighbour,
 } from '../focus/focusableElements';
 
@@ -210,5 +211,71 @@ describe('getTabbableNeighbour', () => {
     `);
 
     expect(getTabbableNeighbour(container, at(container, 'a'), 1)?.id).toBe('b');
+  });
+});
+
+describe('getTabbableBeyond', () => {
+  const page = (): HTMLElement => mount(`
+    <button id="before">Davor</button>
+    <div id="grid" role="grid">
+      <div id="cell" tabindex="0">Zelle</div>
+      <button id="inside">In der Tabelle</button>
+    </div>
+    <button id="after">Danach</button>
+  `);
+
+  const at = (container: HTMLElement, id: string): HTMLElement => container.querySelector<HTMLElement>(`#${id}`)!;
+
+  it('lands on the first tabbable element after the widget on Tab, skipping its own controls', () => {
+    const container = page();
+
+    expect(getTabbableBeyond(at(container, 'grid'), 1)?.id).toBe('after');
+  });
+
+  it('lands on the last tabbable element before the widget on Shift+Tab', () => {
+    const container = page();
+
+    expect(getTabbableBeyond(at(container, 'grid'), -1)?.id).toBe('before');
+  });
+
+  it('returns null at the edge of the page instead of wrapping to its start', () => {
+    const container = mount('<button id="before">Davor</button><div id="grid"><div tabindex="0">Zelle</div></div>');
+
+    expect(getTabbableBeyond(at(container, 'grid'), 1)).toBeNull();
+  });
+
+  it('stays inside a modal dialog and wraps at its edges', () => {
+    const container = mount(`
+      <button id="page">Seite</button>
+      <div role="dialog">
+        <button id="dialog-first">Abbrechen</button>
+        <div id="grid"><div tabindex="0">Zelle</div></div>
+      </div>
+      <button id="page-after">Seite danach</button>
+    `);
+
+    expect(getTabbableBeyond(at(container, 'grid'), 1)?.id).toBe('dialog-first');
+    expect(getTabbableBeyond(at(container, 'grid'), -1)?.id).toBe('dialog-first');
+  });
+
+  it('skips controls in a popover the widget opened in a portal', () => {
+    const container = mount(`
+      <button id="before">Davor</button>
+      <div id="grid"><div tabindex="0">Zelle</div></div>
+      <div class="MuiPopover-root MuiModal-root">
+        <div tabindex="0" data-testid="sentinelStart"></div>
+        <div class="MuiPopover-paper"><button id="preview">Notiz öffnen</button></div>
+        <div tabindex="0" data-testid="sentinelEnd"></div>
+      </div>
+    `);
+
+    expect(getTabbableBeyond(at(container, 'grid'), 1)).toBeNull();
+    expect(getTabbableBeyond(at(container, 'grid'), -1)?.id).toBe('before');
+  });
+
+  it('returns null inside a dialog that holds nothing else to focus', () => {
+    const container = mount('<div role="dialog"><div id="grid"><div tabindex="0">Zelle</div></div></div>');
+
+    expect(getTabbableBeyond(at(container, 'grid'), 1)).toBeNull();
   });
 });

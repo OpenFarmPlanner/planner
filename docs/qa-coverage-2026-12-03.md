@@ -73,7 +73,7 @@ cropping (#2037).
 | Task board drag and drop between columns (mouse) | 1440 | de | Pass |
 | Growing-area removal confirmation | 1440 | de | **Fail** [#2108](https://github.com/OpenFarmPlanner/planner/issues/2108) |
 | Graphic after the sidebar change, calendar compact filters | 375, 800×375, 1440 | de, fr | Location selector **fails** [#2112](https://github.com/OpenFarmPlanner/planner/issues/2112) |
-| Keyboard Tab order in the shell | 1440, 375 | de | Region trap by design (F6), see report |
+| Keyboard Tab order in the shell | 1440, 375 | de | Region trap by design (F6), see report; replaced by natural Tab order in #2155 |
 
 ## Not covered in this sweep
 
@@ -101,10 +101,11 @@ cropping (#2037).
   enough (0.75 m beds stay unlabelled at default zoom).
 - Tapping a location/bed in the mobile list opens its edit sheet; other
   actions sit in the sheet's ⋮ menu.
-- Tab and Shift+Tab stay within the current focus region (sidebar, topbar or
-  main content); F6 and Shift+F6 move between regions
+- Tab and Shift+Tab follow the page order across sidebar, topbar and main
+  content (since #2155); F6 and Shift+F6 still jump between regions
   ([keyboard architecture](keyboard-architecture.md)).
-- Visually hidden screen-reader navigation links precede the topbar and are
-  reported as off-screen controls by naive viewport checks.
+- Visually hidden screen-reader navigation links precede the topbar; they are
+  out of the Tab order (since #2155) but still show up as off-screen links in
+  naive DOM scans.
 - The `<main>` element has no horizontal padding at the `xs` breakpoint;
   pages provide their own phone inset.

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { GridColDef } from '@mui/x-data-grid';
+import { useGridApiRef, type GridColDef } from '@mui/x-data-grid';
 import { AxiosError } from 'axios';
 import { EditableDataGrid, type EditableDataGridCommandApi } from '../components/data-grid/DataGrid';
 import { createGridApiMock, createGridRow, type TestGridRow } from './helpers/factories';
@@ -68,12 +68,14 @@ vi.mock('@mui/x-data-grid', async () => {
   }: unknown) => {
     const [, forceFocusRender] = React.useState(0);
     const [editValues, setEditValues] = React.useState<Record<string, unknown>>({});
+    const rootElementRef = React.useRef<HTMLDivElement>(null);
     const visibleColumns = columns.filter(
       (column: GridColDef) => columnVisibilityModel?.[column.field] !== false,
     );
 
     if (apiRef?.current) {
       apiRef.current.state = apiRef.current.state ?? { focus: { cell: null } };
+      apiRef.current.rootElementRef = rootElementRef;
       apiRef.current.setEditCellValue = (params: { id: string | number; field: string; value: unknown }) => {
         // Mirrors MUI's own `throwIfNotEditable`: a field without an editor in
         // the open edit session is a hard error, not a silent no-op.
@@ -145,7 +147,7 @@ vi.mock('@mui/x-data-grid', async () => {
     };
 
     return (
-      <div>
+      <div ref={rootElementRef}>
         <div data-testid="row-count">{rows.length}</div>
         <div data-testid="pagination-enabled">{String(Boolean(pagination))}</div>
         <div data-testid="pagination-page">{paginationModel?.page ?? ''}</div>
@@ -1315,6 +1317,163 @@ describe('EditableDataGrid', () => {
       expect(mockSetCellFocus).toHaveBeenCalledTimes(1);
       expect(mockSetCellFocus).toHaveBeenCalledWith(2, 'name');
       expect(screen.getByTestId('focused-cell')).toHaveTextContent('2-name');
+    });
+  });
+
+  describe('Tab at the dataset boundary in row edit mode', () => {
+    const tabKey = { key: 'Tab', altKey: false, ctrlKey: false, metaKey: false };
+
+    const renderBetweenControls = (
+      rows: TestGridRow[],
+      validateRow: (row: TestGridRow) => string | null = () => null,
+    ) => {
+      const props = basePropsWithRows(rows);
+      const updateSpy = vi.mocked(props.api.update);
+      render(
+        <>
+          <button type="button">Vor der Tabelle</button>
+          <EditableDataGrid {...props} validateRow={validateRow} showDeleteAction={false} />
+          <button type="button">Nach der Tabelle</button>
+        </>,
+        { wrapper: hints?.Wrapper },
+      );
+      return { updateSpy };
+    };
+
+    const startEditOn = async (rowId: number, field: string): Promise<HTMLElement> => {
+      const cell = await screen.findByRole('button', { name: `Zelle ${rowId}-${field}` });
+      fireEvent.doubleClick(cell);
+      await waitFor(() => expect(screen.getByTestId(`mode-${rowId}`)).toHaveTextContent('edit'));
+      act(() => cell.focus());
+      return cell;
+    };
+
+    it('saves the last row and then hands Tab to the control after the table', async () => {
+      const { updateSpy } = renderBetweenControls([
+        createGridRow({ id: 1, name: 'Beet A', area_sqm: 12 }),
+        createGridRow({ id: 2, name: 'Beet B', area_sqm: 8 }),
+      ]);
+      const lastCell = await startEditOn(2, 'area_sqm');
+
+      fireEvent.keyDown(lastCell, { ...tabKey, shiftKey: false });
+
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Nach der Tabelle' })).toHaveFocus());
+      expect(updateSpy).toHaveBeenCalledWith(2, expect.objectContaining({ name: 'Beet B' }));
+      expect(screen.getByTestId('mode-2')).toHaveTextContent('view');
+    });
+
+    it('saves the first row and then hands Shift+Tab to the control before the table', async () => {
+      const { updateSpy } = renderBetweenControls([
+        createGridRow({ id: 1, name: 'Beet A', area_sqm: 12 }),
+        createGridRow({ id: 2, name: 'Beet B', area_sqm: 8 }),
+      ]);
+      const firstCell = await startEditOn(1, 'name');
+
+      fireEvent.keyDown(firstCell, { ...tabKey, shiftKey: true });
+
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Vor der Tabelle' })).toHaveFocus());
+      expect(updateSpy).toHaveBeenCalledWith(1, expect.objectContaining({ name: 'Beet A' }));
+    });
+
+    it('leaves a one-row table in both directions', async () => {
+      renderBetweenControls([createGridRow({ id: 1, name: 'Beet A', area_sqm: 12 })]);
+
+      const lastCell = await startEditOn(1, 'area_sqm');
+      fireEvent.keyDown(lastCell, { ...tabKey, shiftKey: false });
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Nach der Tabelle' })).toHaveFocus());
+
+      const firstCell = await startEditOn(1, 'name');
+      fireEvent.keyDown(firstCell, { ...tabKey, shiftKey: true });
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Vor der Tabelle' })).toHaveFocus());
+    });
+
+    it('keeps the row in edit mode and focus in the table when the save fails validation', async () => {
+      const { updateSpy } = renderBetweenControls(
+        [createGridRow({ id: 1, name: 'Beet A', area_sqm: 12 })],
+        () => 'Name ist erforderlich',
+      );
+      const lastCell = await startEditOn(1, 'area_sqm');
+
+      fireEvent.keyDown(lastCell, { ...tabKey, shiftKey: false });
+
+      expect(await screen.findByText('Name ist erforderlich')).toBeInTheDocument();
+      expect(updateSpy).not.toHaveBeenCalled();
+      expect(screen.getByTestId('mode-1')).toHaveTextContent('edit');
+      expect(lastCell).toHaveFocus();
+    });
+
+    it('does not leave the table mid-row: Tab inside the last row moves to its next cell', async () => {
+      renderBetweenControls([createGridRow({ id: 1, name: 'Beet A', area_sqm: 12 })]);
+      const nameCell = await startEditOn(1, 'name');
+
+      fireEvent.keyDown(nameCell, { ...tabKey, shiftKey: false });
+
+      await waitFor(() => expect(screen.getByTestId('focused-cell')).toHaveTextContent('1-area_sqm'));
+      expect(screen.getByTestId('mode-1')).toHaveTextContent('edit');
+      expect(screen.getByRole('button', { name: 'Nach der Tabelle' })).not.toHaveFocus();
+    });
+
+    it('saves a draft that Tab carried through a dialog-edited cell before leaving the table', async () => {
+      // Tab into a cell with its own editor copies the row's draft into the
+      // grid rows. The save must still compare against the row as it was
+      // before the edit, or a before-save check that skips unchanged rows
+      // drops the edit while the row shows it.
+      const props = basePropsWithRows([createGridRow({ id: 1, name: 'Beet A', area_sqm: 12 })]);
+      const onBeforeSaveRow = vi.fn((row: TestGridRow, original?: TestGridRow) => (
+        row.name === original?.name ? 'unchanged' as const : true
+      ));
+      render(
+        <>
+          <EditableDataGrid
+            {...props}
+            columns={[
+              { field: 'name', headerName: 'Name', editable: true },
+              { field: 'notes', headerName: 'Notizen', editable: false },
+            ]}
+            dialogEditFields={['notes']}
+            onBeforeSaveRow={onBeforeSaveRow}
+            validateRow={() => null}
+            showDeleteAction={false}
+          />
+          <button type="button">Nach der Tabelle</button>
+        </>,
+        { wrapper: hints?.Wrapper },
+      );
+      const nameCell = await startEditOn(1, 'name');
+      const gridApi = vi.mocked(useGridApiRef).mock.results.at(-1)?.value.current;
+      act(() => {
+        gridApi.setEditCellValue({ id: 1, field: 'name', value: 'Beet Neu' });
+      });
+
+      fireEvent.keyDown(nameCell, { ...tabKey, shiftKey: false });
+      await waitFor(() => expect(screen.getByTestId('focused-cell')).toHaveTextContent('1-notes'));
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Zelle 1-notes' }), { ...tabKey, shiftKey: false });
+
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Nach der Tabelle' })).toHaveFocus());
+      expect(onBeforeSaveRow).toHaveBeenCalledWith(
+        expect.objectContaining({ name: 'Beet Neu' }),
+        expect.objectContaining({ name: 'Beet A' }),
+      );
+      expect(props.api.update).toHaveBeenCalledWith(1, expect.objectContaining({ name: 'Beet Neu' }));
+    });
+
+    it('keeps the move inside a surrounding dialog and wraps at its edge', async () => {
+      const props = basePropsWithRows([createGridRow({ id: 1, name: 'Beet A', area_sqm: 12 })]);
+      render(
+        <>
+          <div role="dialog">
+            <button type="button">Dialog schließen</button>
+            <EditableDataGrid {...props} validateRow={() => null} showDeleteAction={false} />
+          </div>
+          <button type="button">Seite hinter dem Dialog</button>
+        </>,
+        { wrapper: hints?.Wrapper },
+      );
+      const lastCell = await startEditOn(1, 'area_sqm');
+
+      fireEvent.keyDown(lastCell, { ...tabKey, shiftKey: false });
+
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Dialog schließen' })).toHaveFocus());
     });
   });
 

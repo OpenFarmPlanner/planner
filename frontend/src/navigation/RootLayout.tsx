@@ -1264,6 +1264,9 @@ function RootLayout() {
         </Box>
       ) : null}
       <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', bgcolor: 'surface.contentBackground' }}>
+      {/* Screen-reader navigation links: kept out of the Tab order, which runs
+          from the sidebar straight into the topbar, so focus never lands on
+          an invisible stop. */}
       <Box sx={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>
         {navItems.map((item) => {
           const srLinkLabel = item.to === '/app/dashboard' ? t('globalMenu.dashboardLink') : item.label;
@@ -1274,7 +1277,7 @@ function RootLayout() {
               </span>
             );
           }
-          return <RouterLink key={`sr-${item.to}`} to={item.to} aria-label={srLinkLabel}>{item.label}</RouterLink>;
+          return <RouterLink key={`sr-${item.to}`} to={item.to} aria-label={srLinkLabel} tabIndex={-1}>{item.label}</RouterLink>;
         })}
       </Box>
       <AppBar
