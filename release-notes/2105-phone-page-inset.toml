@@ -1,0 +1,25 @@
+id = "2105-phone-page-inset"
+category = "fixed"
+highlight = false
+link = "/app/harvests"
+
+[text.de]
+summary = "Auf dem Smartphone stoßen Ernten, Ertragsübersicht und Jungpflanzenbedarf nicht mehr an den Bildschirmrand, sondern halten den üblichen Seitenrand."
+
+[text.en]
+summary = "On phones, Harvests, the yield overview and young plant demand no longer touch the screen edge and keep the usual page margin."
+
+[text.fr]
+summary = "Sur smartphone, les pages Récoltes, Aperçu des rendements et Besoin en plants ne touchent plus le bord de l'écran et gardent la marge habituelle."
+
+[text.es]
+summary = "En el móvil, Cosechas, Resumen de rendimientos y Necesidad de plantel ya no tocan el borde de la pantalla y mantienen el margen habitual."
+
+[text.it]
+summary = "Su smartphone, Raccolte, Panoramica delle rese e Fabbisogno di piantine non toccano più il bordo dello schermo e mantengono il margine abituale."
+
+[text.pt]
+summary = "No telemóvel, Colheitas, Visão geral dos rendimentos e Necessidades de plantas de viveiro já não encostam à borda do ecrã e mantêm a margem habitual."
+
+[text.nl]
+summary = "Op de telefoon raken Oogsten, Opbrengstoverzicht en Plantgoedbehoefte de schermrand niet meer en houden ze de gebruikelijke paginamarge."

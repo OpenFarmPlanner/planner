@@ -1,5 +1,34 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { expectNoHorizontalPageOverflow, loginWithDeterministicProject, MAIN_ROUTES, setViewportPreset, VIEWPORTS, waitForPageStable } from './utils';
+
+// <main> has no gutter below `sm`; these pages add the shared mobile inset
+// themselves (PageContainer `mobileInset`). `gutter` is the unchanged distance
+// from main's content box from `sm` up; the young-plant demand surface is
+// centred there instead, so only its alignment with the table is fixed.
+const INSET_ROUTES: {
+  path: string;
+  first: (main: Locator) => Locator;
+  gutter: Record<number, number> | null;
+}[] = [
+  { path: '/app/harvests', first: (main) => main.getByRole('button', { name: 'Ernte hinzufügen' }), gutter: { 800: 16, 1440: 0 } },
+  { path: '/app/yield-overview', first: (main) => main.getByRole('combobox', { name: /^Kultur/ }), gutter: { 800: 16, 1440: 0 } },
+  { path: '/app/young-plant-demand', first: (main) => main.getByLabel('Reserve für Ausfälle'), gutter: null },
+  { path: '/app/public-library-moderation', first: (main) => main.getByRole('heading', { name: 'Kulturbibliothek moderieren' }), gutter: { 800: 16, 1440: 16 } },
+];
+
+const mainContentLeft = (page: Page) => page.locator('main').evaluate(
+  (main) => main.getBoundingClientRect().left + parseFloat(getComputedStyle(main).paddingLeft));
+
+// Left edge of the leftmost visible text, button or field border in <main>.
+const leftmostContentEdge = (page: Page) => page.locator('main').evaluate((main) => Math.min(
+  ...Array.from(main.querySelectorAll<HTMLElement>('*'))
+    .filter((element) => element.matches('button, input, fieldset')
+      || Array.from(element.childNodes).some((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim()))
+    .filter((element) => element.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+    .map((element) => element.getBoundingClientRect())
+    .filter((rect) => rect.width > 1 && rect.height > 1)
+    .map((rect) => rect.left),
+));
 
 // Route-wide overflow coverage complements the focused dialog, grid and
 // navigation tests without coupling ordinary UI changes to reference images.
@@ -30,6 +59,54 @@ test.describe('responsive layouts', () => {
           await testInfo.attach(`${route.key}-${viewport.key}`, { path, contentType: 'image/png' });
         });
       }
+    });
+  }
+});
+
+test.describe('mobile page inset', () => {
+  test.beforeEach(async ({ page, request }, testInfo) => {
+    await loginWithDeterministicProject(page, request, `page-inset-${testInfo.workerIndex}`, {
+      loginAsAdmin: true, libraryModerator: true, demoProject: true,
+    });
+  });
+
+  for (const viewport of [{ width: 375, height: 800 }, { width: 800, height: 375 }, { width: 1440, height: 900 }]) {
+    test(`pages keep their content inset at ${viewport.width}x${viewport.height}`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      const phone = viewport.width < 600;
+      for (const route of INSET_ROUTES) {
+        await test.step(route.path, async () => {
+          await page.goto(route.path);
+          const main = page.locator('main');
+          const first = route.first(main);
+          await expect(first).toBeVisible();
+          await expect(main.getByRole('progressbar')).toHaveCount(0);
+          await page.evaluate(() => document.fonts.ready);
+          const box = await first.boundingBox();
+          if (!box) throw new Error(`Missing first content element on ${route.path}`);
+          const inset = box.x - await mainContentLeft(page);
+          if (phone) {
+            expect(inset).toBeCloseTo(16, 0);
+            expect(await leftmostContentEdge(page)).toBeGreaterThanOrEqual(8);
+          } else if (route.gutter) {
+            expect(inset).toBeCloseTo(route.gutter[viewport.width], 0);
+          }
+          if (!route.gutter) {
+            const table = await main.getByRole('table').first().boundingBox();
+            expect(Math.abs((table?.x ?? -1) - box.x)).toBeLessThanOrEqual(1);
+          }
+          await expectNoHorizontalPageOverflow(page);
+        });
+      }
+      // The synonym table scrolls sideways on phones; its edit action stays in view.
+      const edit = page.getByRole('table', { name: 'Kulturart-Synonyme' })
+        .getByRole('button', { name: 'Synonyme bearbeiten' }).first();
+      expect(await edit.evaluate((button) => {
+        const visible = button.closest('.MuiTableContainer-root')!.getBoundingClientRect();
+        const rect = button.getBoundingClientRect();
+        return rect.left >= visible.left && rect.right <= visible.right;
+      })).toBe(true);
+      await expect(edit.getByText('Synonyme bearbeiten')).toBeVisible({ visible: !phone });
     });
   }
 });
