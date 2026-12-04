@@ -1,0 +1,45 @@
+name: Agent task context
+
+# Claude Code cloud sessions cannot reach GitHub GraphQL (#2070). This runs the unchanged task
+# reader on trusted main with the run's read-only token and prints its result into the job log;
+# scripts/ci/agent_task_context_verifier.cjs dispatches it and accepts only a first attempt of
+# this file on the exact current main commit. See docs/work-execution-queue.md#reader-environments-and-recovery.
+run-name: "Agent task context ${{ inputs.number }} ${{ inputs.request_id }}"
+
+"on":
+  workflow_dispatch:
+    inputs:
+      number:
+        description: Issue or PR number to verify
+        required: true
+        type: string
+      request_id:
+        description: Request ID chosen by the verifier client
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  read:
+    name: Read verified task context
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: Publish verified task context
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TASK_NUMBER: ${{ inputs.number }}
+          REQUEST_ID: ${{ inputs.request_id }}
+        run: node scripts/ci/agent_task_context_verifier.cjs --publish

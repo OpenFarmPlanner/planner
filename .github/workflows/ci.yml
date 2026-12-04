@@ -354,7 +354,7 @@ jobs:
           python3 -m unittest discover -s tests -p test_claude_review_fallback.py
           python3 -m unittest discover -s tests -p test_local_security_review.py
           node --test tests/test_codex_security_request.cjs tests/test_security_review_completion.cjs tests/test_signed_codex_review.cjs
-          node --test tests/test_codex_queue.cjs tests/test_work_queue_worker.cjs tests/test_cloud_work_queue.cjs
+          node --test tests/test_codex_queue.cjs tests/test_work_queue_worker.cjs tests/test_cloud_work_queue.cjs tests/test_agent_task_context_verifier.cjs
 
       - name: Test protected release preparation and publication
         run: |
