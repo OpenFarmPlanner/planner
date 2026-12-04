@@ -1,8 +1,9 @@
 import type { PlantHealthSelection, PlantHealthSelections } from '../api/types';
+import { CATALOGUE_IDENTITY_KEY, PLANT_HEALTH_NAME_KEY } from './cropExchangeColumns';
 import {
-  CATALOGUE_IDENTITY_KEY, CROP_REF_KEY, PLANT_HEALTH_COLUMNS, PLANT_HEALTH_NAME_KEY, referenceKey,
-} from './cropExchangeColumns';
-import { cellOf, formulaIssues, textOf, type ExchangeIssue, type KeyedTable } from './cropExchangeImport';
+  cellOf, formulaIssues, textOf, type CultureIndex, type ExchangeIssue, type KeyedTable,
+} from './cropExchangeImport';
+import { cropIdentityLabel } from './exchangeIdentity';
 import { parsePlantHealthNames, plantHealthNameKey, samePlantHealthNames } from './plantHealthExchange';
 import { PLANT_HEALTH_STATE_LABELS, type PlantHealthState } from './spreadsheetColumns';
 import type { SpreadsheetCell } from './spreadsheetTypes';
@@ -25,10 +26,13 @@ export interface PlantHealthImportInput {
   entries: Record<string, unknown>[];
   /** Per entry; null when the sheet has neither column. */
   cells: readonly (PlantHealthCultureCells | null)[];
-  refs: readonly (string | null)[];
   rowNumbers: readonly number[];
   cultureTable: string;
   table?: KeyedTable;
+  /** Finds the culture of a related row; required with `table`. */
+  cultures?: CultureIndex;
+  /** The columns of `table` whose formulas block the import. */
+  readColumns?: ReadonlySet<string>;
   /** A portable export needs its entries table, or catalogue references would silently turn into private names. */
   requireTable: boolean;
 }
@@ -38,22 +42,23 @@ interface HealthRow { name: string; identity: string | null; rowNumber: number; 
 const UUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
 const isState = (value: string | null): value is PlantHealthState => value !== null && value in PLANT_HEALTH_STATE_LABELS;
 
-function readRows(table: KeyedTable, known: ReadonlySet<string>, issues: ExchangeIssue[]): Map<string, HealthRow[]> {
-  const rows = new Map<string, HealthRow[]>();
-  issues.push(...formulaIssues(table, PLANT_HEALTH_COLUMNS));
+/** The related rows by the entry index of their culture. */
+function readRows(
+  table: KeyedTable, cultures: CultureIndex, read: ReadonlySet<string>, issues: ExchangeIssue[],
+): Map<number, HealthRow[]> {
+  const rows = new Map<number, HealthRow[]>();
+  issues.push(...formulaIssues(table, read));
   for (const { cells, rowNumber } of table.rows) {
-    const ref = referenceKey(textOf(cellOf(table, cells, CROP_REF_KEY)), key => known.has(key));
+    const before = issues.length;
+    const index = cultures.resolve(table, cells, rowNumber, issues);
     const name = textOf(cellOf(table, cells, PLANT_HEALTH_NAME_KEY));
     const identity = textOf(cellOf(table, cells, CATALOGUE_IDENTITY_KEY)).toLowerCase();
-    const before = issues.length;
-    if (!ref) issues.push({ code: 'missing_key', table: table.name, row: rowNumber });
-    else if (!known.has(ref)) issues.push({ code: 'unknown_key', table: table.name, row: rowNumber, key: ref });
     if (!name) issues.push({ code: 'invalid_value', table: table.name, row: rowNumber, field: PLANT_HEALTH_NAME_KEY, value: '' });
     if (identity && !UUID.test(identity)) {
       issues.push({ code: 'invalid_value', table: table.name, row: rowNumber, field: CATALOGUE_IDENTITY_KEY, value: identity });
     }
-    if (issues.length !== before) continue;
-    rows.set(ref, [...rows.get(ref) ?? [], { name, identity: identity || null, rowNumber, used: false }]);
+    if (issues.length !== before || index === null) continue;
+    rows.set(index, [...rows.get(index) ?? [], { name, identity: identity || null, rowNumber, used: false }]);
   }
   return rows;
 }
@@ -85,17 +90,13 @@ function resolveNames(
   return selections;
 }
 
-const cropLabel = (entry: Record<string, unknown>): string => (
-  entry.variety ? `${String(entry.name)} – ${String(entry.variety)}` : String(entry.name)
-);
-
 /**
  * Sets `plant_health` on the entries whose cells state one and returns
  * blocking issues and warnings. A blank source with blank names changes
  * nothing, like any empty cell.
  */
 export function applyPlantHealthCells(input: PlantHealthImportInput): { issues: ExchangeIssue[]; warnings: ExchangeIssue[] } {
-  const { entries, cells, refs, rowNumbers, cultureTable, table, requireTable } = input;
+  const { entries, cells, rowNumbers, cultureTable, table, cultures, requireTable } = input;
   const issues: ExchangeIssue[] = [];
   if (table?.rows.length && !cells.some(Boolean)) {
     return { issues: [{ code: 'missing_column', table: cultureTable, field: 'plant_health_names' }], warnings: [] };
@@ -103,8 +104,8 @@ export function applyPlantHealthCells(input: PlantHealthImportInput): { issues: 
   if (requireTable && !table && cells.some(Boolean)) {
     return { issues: [{ code: 'missing_table', table: 'plant_health' }], warnings: [] };
   }
-  const indexByRef = new Map(refs.flatMap((ref, index) => (ref ? [[ref, index] as const] : [])));
-  const rowsByRef = table ? readRows(table, new Set(indexByRef.keys()), issues) : new Map<string, HealthRow[]>();
+  const rowsByCulture = table && cultures
+    ? readRows(table, cultures, input.readColumns ?? new Set(), issues) : new Map<number, HealthRow[]>();
   const names = cells.map((cell, index) => {
     if (!cell) return null;
     const parsed = parsePlantHealthNames(cell.names);
@@ -129,7 +130,7 @@ export function applyPlantHealthCells(input: PlantHealthImportInput): { issues: 
       return;
     }
     const entry = entries[index];
-    const related = rowsByRef.get(refs[index] ?? '') ?? [];
+    const related = rowsByCulture.get(index) ?? [];
     if (cell.state && cell.state !== 'own') {
       const general = cell.state !== 'empty' && entry.variety ? generalNames.get(plantHealthNameKey(String(entry.name))) : undefined;
       const unchanged = !listed.length || samePlantHealthNames(listed, related.map(item => item.name))
@@ -147,11 +148,11 @@ export function applyPlantHealthCells(input: PlantHealthImportInput): { issues: 
   });
 
   const warnings: ExchangeIssue[] = [];
-  for (const [ref, rows] of rowsByRef) {
+  for (const [index, rows] of rowsByCulture) {
     for (const item of rows.filter(candidate => !candidate.used)) {
       warnings.push({
         code: 'plant_health_unlisted', table: table?.name ?? '', row: item.rowNumber, value: item.name,
-        key: cropLabel(entries[indexByRef.get(ref) ?? 0] ?? {}),
+        key: cropIdentityLabel(entries[index]?.name, entries[index]?.variety),
       });
     }
   }

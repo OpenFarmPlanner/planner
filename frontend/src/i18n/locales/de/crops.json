@@ -707,55 +707,63 @@
       "safetyPercentDirect": "Direktsaat: Sicherheitszuschlag für Saatgut (%)",
       "safetyPercentPreCultivation": "Pflanzung: Sicherheitszuschlag für Saatgut (%)",
       "cropKey": "Kulturschlüssel",
-      "offerKey": "Angebotsschlüssel",
+      "crop": "Kultur",
+      "supplier": "Lieferant",
+      "currency": "Währung",
+      "offerKey": "Schlüssel der Lieferantendaten",
       "supplierHomepage": "Website des Lieferanten",
-      "offerSupplierUrl": "Lieferanten-Link des Angebots",
+      "offerSupplierUrl": "Lieferanten-Link für diese Kultur",
       "legacyPrice": "Preis ohne Packungsgröße",
       "infoKey": "Eigenschaft",
       "infoValue": "Wert",
-      "cropChoice": "Kulturauswahl",
-      "offerChoice": "Angebotsauswahl",
-      "offerLinks": "Angebote",
+      "offerLinks": "Lieferantendaten",
       "cultureLink": "Zur Kultur",
       "packageLinks": "Packungsgrößen",
-      "offerLink": "Zum Angebot",
+      "offerLink": "Zu Lieferantendaten",
       "plantHealthName": "Eintrag",
       "catalogueIdentity": "Katalogverweis",
-      "plantHealthLinks": "Schädlinge und Krankheiten"
+      "plantHealthLinks": "Zu den Katalogverweisen"
     },
     "formatCsvZip": "CSV (.zip)",
     "tables": {
-      "supplierOffers": "Lieferantenangebote",
+      "supplierOffers": "Lieferantendaten",
       "packageSizes": "Packungsgrößen",
       "info": "Dateiinfo",
       "guide": "Bearbeitungshilfe",
       "plantHealth": "Schädlinge und Krankheiten"
     },
     "links": {
-      "offers": "Angebote ({{number}}) →",
-      "noOffers": "Keine Angebote",
+      "offers": "Lieferanten ({{number}}) →",
+      "noOffers": "Keine Lieferanten",
       "packages": "Packungsgrößen ({{number}}) →",
       "noPackages": "Keine Packungsgrößen",
       "crop": "← Kultur",
-      "offer": "← Angebot",
+      "offer": "← Lieferantendaten",
       "plantHealth": "Einträge ({{number}}) →",
       "noPlantHealth": "Keine Einträge"
     },
-    "prompts": {
-      "chooseCrop": "Wähle die Kultur aus der Liste. Für eine neue Kultur gib ihren Schlüssel ein, z. B. {{key}}.",
-      "chooseOffer": "Wähle das Angebot aus der Liste. Für ein neues Angebot gib seinen Schlüssel ein, z. B. {{key}}."
-    },
     "guide": {
-      "links": "Links wie „Angebote (2) →“ springen zu den zugehörigen Zeilen, „← Kultur“ und „← Angebot“ führen zurück. In LibreOffice dazu Strg gedrückt halten und klicken.",
-      "keys": "Zeilen sind über Schlüssel wie C1 und O1 verknüpft. Sie stehen in den eingeklappten Spalten links in „{{crops}}“ und „{{offers}}“ (mit + einblenden). Ändere bestehende Schlüssel nicht.",
-      "addCrop": "Neue Kultur: Zeile in „{{crops}}“ hinzufügen. Bekommt sie Angebote, trage in ihrer Schlüsselspalte einen neuen Schlüssel wie {{cropKey}} ein.",
-      "addOffer": "Neues Angebot: Zeile in „{{offers}}“ hinzufügen, die Kultur aus der Liste wählen und in der Schlüsselspalte einen neuen Angebotsschlüssel wie {{offerKey}} eintragen.",
-      "addPackage": "Neue Packungsgröße: Zeile in „{{packages}}“ hinzufügen und das Angebot aus der Liste wählen.",
-      "sorting": "Sortieren und Filtern ist sicher. Der Import verwendet nur die Schlüssel, nicht Zeilenpositionen, Links oder per Formel angezeigte Namen.",
-      "selection": "Die Spalte „{{supplier}}“ in „{{crops}}“ wählt den Lieferanten für den Saatgutbedarf; er braucht ein Angebot für diese Kultur.",
+      "links": "Links wie „Lieferanten (2) →“ springen zu den zugehörigen Zeilen, „← Kultur“ und „← Lieferantendaten“ führen zurück. In LibreOffice dazu Strg gedrückt halten und klicken. Neue Zeilen bekommen Links beim nächsten Export.",
+      "addCrop": "Neue Kultur: Zeile in „{{crops}}“ hinzufügen.",
+      "addOffer": "Neue Lieferantendaten: Zeile in „{{offers}}“ hinzufügen und „{{crop}}“, „{{variety}}“ und „{{supplier}}“ ausfüllen. Kultur und Sorte müssen so in „{{crops}}“ stehen.",
+      "addPackage": "Neue Packungsgröße: Zeile in „{{packages}}“ hinzufügen und „{{crop}}“, „{{variety}}“ und „{{supplier}}“ wie in „{{offers}}“ ausfüllen. Am einfachsten kopierst du eine vorhandene Zeile.",
+      "rename": "Umbenennen ist möglich: Zeilen, die noch den alten Namen tragen, bleiben zugeordnet. Groß- und Kleinschreibung und zusätzliche Leerzeichen spielen beim Zuordnen keine Rolle.",
+      "keys": "Eingeklappte Spalten (mit + einblenden) und das ausgeblendete Blatt „{{info}}“ enthalten Schlüssel und Spaltenzuordnung für den Import. Ändere oder lösche sie nicht.",
+      "sorting": "Sortieren und Filtern ist sicher. Der Import ordnet Zeilen über Kultur, Sorte und Lieferant zu, nicht über Zeilenpositionen, Links oder Formeln.",
+      "selection": "„{{selection}}“ in „{{crops}}“ wählt den Lieferanten für den Saatgutbedarf. Dafür braucht die Kultur Lieferantendaten dieses Lieferanten in „{{offers}}“.",
       "plantHealthNames": "Schädlinge und Krankheiten: Bearbeite die Namen in der Spalte „{{names}}“ in „{{crops}}“, getrennt durch „; “. Setze einen Namen mit „;“ oder Anführungszeichen in Anführungszeichen, z. B. \"Rost; Blätter\".",
       "plantHealthSource": "„{{source}}“ legt fest, was gilt: „{{own}}“ übernimmt die Namen, „{{inherited}}“ verwendet die Einträge der Kultur, „{{empty}}“ speichert eine leere Auswahl. Geänderte Namen brauchen „{{own}}“.",
       "plantHealthReferences": "„{{plantHealth}}“ hält die Katalogverweise zu den Namen fest. Füge dort keine Einträge hinzu: Neue Namen in „{{crops}}“ werden private Namen, gelöschte Namen werden nicht importiert."
+    },
+    "manifest": {
+      "table": "Tabelle",
+      "sheet": "Blatt",
+      "position": "Position",
+      "heading": "Überschrift",
+      "field": "Feld",
+      "code": "Code",
+      "label": "Bezeichnung",
+      "record": "Schlüssel"
     }
   },
   "buttons": {
@@ -846,9 +854,9 @@
       "archiveTooLarge": "Das ZIP-Archiv ist zu groß oder enthält zu viele Dateien.",
       "archiveEntry": "Das ZIP-Archiv enthält die unerwartete Datei „{{name}}“. Importiere nur Archive, die du aus OpenFarmPlanner exportiert hast.",
       "archiveNotExport": "Das ZIP-Archiv ist kein Kulturexport von OpenFarmPlanner.",
-      "supplierOffersInvalid": "Die Lieferantenangebote dieser Kultur enthalten ungültige Werte.",
-      "supplierOfferCurrencyConflict": "Die Währung eines Angebots weicht von vorhandenen Packungspreisen ab. Passe die Währung in der Datei oder im Projekt an.",
-      "selectedSupplierWithoutOffer": "Der für den Saatgutbedarf ausgewählte Lieferant hat kein Angebot für diese Kultur."
+      "supplierOffersInvalid": "Die Lieferantendaten dieser Kultur enthalten ungültige Werte.",
+      "supplierOfferCurrencyConflict": "Die Währung von Lieferantendaten weicht von vorhandenen Packungspreisen ab. Passe die Währung in der Datei oder im Projekt an.",
+      "selectedSupplierWithoutOffer": "Der für den Saatgutbedarf ausgewählte Lieferant hat keine Lieferantendaten für diese Kultur."
     },
     "template": {
       "speciesName": "Tomate",
@@ -877,7 +885,7 @@
         "quantities": "Mengen und Erträge",
         "timing": "Saisonale Zeiträume",
         "notes": "Listen mit Notizen",
-        "suppliers": "Lieferantenangebote",
+        "suppliers": "Lieferantendaten",
         "plantHealth": "Schädlinge und Krankheiten"
       },
       "basics": {
@@ -924,10 +932,10 @@
       "templateSamples": "Ersetze oder lösche die Beispielzeilen vor dem Import deiner Daten.",
       "templateError": "Die Vorlage konnte nicht geladen werden.",
       "suppliers": {
-        "tables": "Exportierte Dateien enthalten neben den Kulturen die Tabellen „{{offers}}“ und „{{packages}}“, mit einer Zeile je Angebot bzw. Packungsgröße.",
-        "keys": "Die Zeilen sind über Schlüssel wie C1 und O1 verknüpft. Ändere sie nicht; fehlende oder unbekannte Schlüssel stoppen den Import.",
+        "tables": "Exportierte Dateien enthalten neben den Kulturen die Tabellen „{{offers}}“ und „{{packages}}“, mit einer Zeile je Lieferant und Kultur bzw. je Packungsgröße.",
+        "keys": "Zeilen werden über Kultur, Sorte und Lieferant zugeordnet; Groß- und Kleinschreibung und zusätzliche Leerzeichen zählen nicht. Unbekannte, mehrdeutige oder doppelte Angaben stoppen den Import mit einem Hinweis auf die Zeile.",
         "selection": "„{{column}}“ in den Kulturen legt den Lieferanten für den Saatgutbedarf fest. Eine leere Zelle hebt die Auswahl auf.",
-        "merge": "Vorhandene Angebote werden ergänzt, nicht ersetzt: Leere Zellen ändern nichts, und Angebote, die nur im Projekt stehen, bleiben erhalten."
+        "merge": "Vorhandene Lieferantendaten werden ergänzt, nicht ersetzt: Leere Zellen ändern nichts, und Lieferantendaten, die nur im Projekt stehen, bleiben erhalten."
       },
       "plantHealth": {
         "names": "„{{names}}“: einzelne Namen, getrennt durch „; “, z. B. {{example}}. Namen mit „;“ oder Anführungszeichen stehen in Anführungszeichen. Eine leere Zelle bedeutet nicht, dass die Kultur resistent ist.",
@@ -958,23 +966,29 @@
       "duplicateKey": "{{table}}, Zeile {{row}}: Der Schlüssel {{key}} kommt mehrfach vor.",
       "unknownKey": "{{table}}, Zeile {{row}}: Der Schlüssel {{key}} verweist auf keine Zeile.",
       "invalidValue": "{{table}}, Zeile {{row}}: „{{value}}“ ist in „{{field}}“ nicht gültig.",
-      "duplicateSupplier": "{{table}}, Zeile {{row}}: Diese Kultur hat bereits ein Angebot von {{value}}.",
+      "duplicateSupplier": "{{table}}, Zeile {{row}}: Für diese Kultur stehen schon in Zeile {{rows}} Lieferantendaten von {{value}}. Fasse die Zeilen zusammen.",
       "missingColumn": "{{table}}: Die Spalte „{{field}}“ fehlt.",
       "missingTable": "Die Tabelle „{{table}}“ fehlt.",
       "formulaCell": "{{table}}, Zeile {{row}}: „{{field}}“ enthält eine Formel. Trage den Wert direkt ein.",
       "plantHealthEdited": "{{table}}, Zeile {{row}}: Die Schädlings- und Krankheitseinträge wurden geändert, als Herkunft steht aber „{{value}}“. Wähle „{{own}}“, um die Änderung zu übernehmen, oder leere die Einträge.",
       "plantHealthAmbiguous": "{{table}}, Zeile {{row}}: „{{value}}“ passt zu mehreren Katalogverweisen in „{{sheet}}“. Lösche dort die Zeilen, die nicht mehr gelten.",
-      "plantHealthUnlisted": "{{table}}, Zeile {{row}}: „{{value}}“ steht nicht mehr bei {{key}} und wird nicht importiert."
+      "plantHealthUnlisted": "{{table}}, Zeile {{row}}: „{{value}}“ steht nicht mehr bei {{key}} und wird nicht importiert.",
+      "missingValue": "{{table}}, Zeile {{row}}: „{{field}}“ ist leer.",
+      "cropNotFound": "{{table}}, Zeile {{row}}: „{{value}}“ steht nicht in „{{sheet}}“. Prüfe Kultur und Sorte.",
+      "cropAmbiguous": "{{table}}, Zeile {{row}}: „{{value}}“ steht mehrfach in „{{sheet}}“ (Zeilen {{rows}}). Gib den Kulturen unterschiedliche Sorten oder lösche die doppelte Zeile.",
+      "supplierDataNotFound": "{{table}}, Zeile {{row}}: In „{{sheet}}“ fehlen Lieferantendaten von {{supplier}} für „{{value}}“. Lege dort eine Zeile an oder prüfe die Schreibweise.",
+      "duplicatePackage": "{{table}}, Zeile {{row}}: Die Packungsgröße {{value}} dieser Lieferantendaten steht schon in Zeile {{rows}}.",
+      "currencyMismatch": "{{table}}, Zeile {{row}}: Die Währung {{value}} weicht von {{expected}} ab. Alle Packungspreise derselben Lieferantendaten brauchen dieselbe Währung."
     },
     "offers": {
-      "summary": "Lieferantenangebote: {{offers}} · Packungsgrößen: {{packages}}",
+      "summary": "Lieferantendaten: {{offers}} · Packungsgrößen: {{packages}}",
       "selection": "Für den Saatgutbedarf ausgewählt: {{supplier}}",
       "noSelection": "kein Lieferant",
       "selectionChanged": "Für den Saatgutbedarf ausgewählt: {{current}} → {{new}}",
-      "added": "Neues Angebot von {{supplier}} · Packungsgrößen: {{packages}}",
-      "valueChanged": "Angebot von {{supplier}}, {{field}}: {{current}} → {{new}}",
-      "packageAdded": "Angebot von {{supplier}}: neue Packungsgröße {{package}} zu {{price}}",
-      "packageRepriced": "Angebot von {{supplier}}, Packungsgröße {{package}}: {{current}} → {{new}}",
+      "added": "Neue Lieferantendaten von {{supplier}} · Packungsgrößen: {{packages}}",
+      "valueChanged": "Lieferantendaten von {{supplier}}, {{field}}: {{current}} → {{new}}",
+      "packageAdded": "Lieferantendaten von {{supplier}}: neue Packungsgröße {{package}} zu {{price}}",
+      "packageRepriced": "Lieferantendaten von {{supplier}}, Packungsgröße {{package}}: {{current}} → {{new}}",
       "exemptionRecheck": "Die Datei enthält Vermerke zur Ausnahmegenehmigung. Prüfe nach dem Import, ob sie für deinen Betrieb, die Verwendung und den Zeitraum gelten."
     }
   },

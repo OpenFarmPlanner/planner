@@ -23,6 +23,8 @@ export interface TabularLayout {
   /** Technical columns, grouped and collapsed so they can be shown again. */
   hiddenColumns?: readonly number[];
   validations?: readonly TabularValidation[];
+  /** A technical sheet (a manifest), hidden but not protected; never the first sheet. */
+  hidden?: boolean;
 }
 
 export interface TabularSheet {
@@ -65,6 +67,16 @@ export function sheetFromRecords<Key extends string>(
     for (const record of records) yield columns.map(column => fieldValue(record, column));
   }
   return { name, rows: rows(), layout };
+}
+
+/** Numbers repeated headings of one sheet ("Notes (2)"), ignoring case, so every heading maps to one column. */
+export function distinctHeadings(headings: readonly string[]): string[] {
+  const seen = new Map<string, number>();
+  return headings.map(heading => {
+    const count = (seen.get(heading.toLowerCase()) ?? 0) + 1;
+    seen.set(heading.toLowerCase(), count);
+    return count > 1 ? `${heading} (${count})` : heading;
+  });
 }
 
 export function xmlText(value: string): string {

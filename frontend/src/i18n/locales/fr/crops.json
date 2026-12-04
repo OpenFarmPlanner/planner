@@ -726,55 +726,63 @@
       "safetyPercentDirect": "Semis direct: Supplément de sécurité pour les semences (%)",
       "safetyPercentPreCultivation": "Plantation: Supplément de sécurité pour les semences (%)",
       "cropKey": "Clé de culture",
-      "offerKey": "Clé d’offre",
+      "crop": "Culture",
+      "supplier": "Fournisseur",
+      "currency": "Devise",
+      "offerKey": "Clé des données fournisseurs",
       "supplierHomepage": "Site web du fournisseur",
-      "offerSupplierUrl": "Lien fournisseur de l’offre",
+      "offerSupplierUrl": "Lien fournisseur pour cette culture",
       "legacyPrice": "Prix sans conditionnement",
       "infoKey": "Propriété",
       "infoValue": "Valeur",
-      "cropChoice": "Sélection de la culture",
-      "offerChoice": "Sélection de l’offre",
-      "offerLinks": "Offres",
+      "offerLinks": "Données fournisseurs",
       "cultureLink": "Vers la culture",
       "packageLinks": "Conditionnements",
-      "offerLink": "Vers l’offre",
+      "offerLink": "Vers les données fournisseurs",
       "plantHealthName": "Entrée",
       "catalogueIdentity": "Référence du catalogue",
-      "plantHealthLinks": "Ravageurs et maladies"
+      "plantHealthLinks": "Vers les références du catalogue"
     },
     "formatCsvZip": "CSV (.zip)",
     "tables": {
-      "supplierOffers": "Offres des fournisseurs",
+      "supplierOffers": "Données fournisseurs",
       "packageSizes": "Conditionnements",
       "info": "Infos du fichier",
       "guide": "Aide à la modification",
       "plantHealth": "Ravageurs et maladies"
     },
     "links": {
-      "offers": "Offres ({{number}}) →",
-      "noOffers": "Aucune offre",
+      "offers": "Fournisseurs ({{number}}) →",
+      "noOffers": "Aucun fournisseur",
       "packages": "Conditionnements ({{number}}) →",
       "noPackages": "Aucun conditionnement",
       "crop": "← Culture",
-      "offer": "← Offre",
+      "offer": "← Données fournisseurs",
       "plantHealth": "Entrées ({{number}}) →",
       "noPlantHealth": "Aucune entrée"
     },
-    "prompts": {
-      "chooseCrop": "Choisissez la culture dans la liste. Pour une nouvelle culture, saisissez sa clé, p. ex. {{key}}.",
-      "chooseOffer": "Choisissez l’offre dans la liste. Pour une nouvelle offre, saisissez sa clé, p. ex. {{key}}."
-    },
     "guide": {
-      "links": "Les liens comme « Offres (2) → » mènent aux lignes associées ; « ← Culture » et « ← Offre » ramènent en arrière. Dans LibreOffice, maintenez Ctrl en cliquant.",
-      "keys": "Les lignes sont reliées par des clés comme C1 et O1. Elles se trouvent dans les colonnes repliées à gauche de « {{crops}} » et « {{offers}} » (affichez-les avec +). Ne modifiez pas les clés existantes.",
-      "addCrop": "Nouvelle culture : ajoutez une ligne dans « {{crops}} ». Si elle reçoit des offres, saisissez une nouvelle clé comme {{cropKey}} dans sa colonne de clé.",
-      "addOffer": "Nouvelle offre : ajoutez une ligne dans « {{offers}} », choisissez la culture dans la liste et saisissez une nouvelle clé d’offre comme {{offerKey}} dans la colonne de clé.",
-      "addPackage": "Nouveau conditionnement : ajoutez une ligne dans « {{packages}} » et choisissez l’offre dans la liste.",
-      "sorting": "Trier et filtrer ne pose aucun problème. L’import utilise uniquement les clés, pas les positions des lignes, les liens ni les noms affichés par des formules.",
-      "selection": "La colonne « {{supplier}} » de « {{crops}} » choisit le fournisseur pour le besoin en semences ; il doit avoir une offre pour cette culture.",
+      "links": "Les liens comme « Fournisseurs (2) → » mènent aux lignes associées ; « ← Culture » et « ← Données fournisseurs » ramènent en arrière. Dans LibreOffice, maintenez Ctrl en cliquant. Les nouvelles lignes reçoivent leurs liens au prochain export.",
+      "addCrop": "Nouvelle culture : ajoutez une ligne dans « {{crops}} ».",
+      "addOffer": "Nouvelles données fournisseurs : ajoutez une ligne dans « {{offers}} » et remplissez « {{crop}} », « {{variety}} » et « {{supplier}} ». La culture et la variété doivent correspondre à « {{crops}} ».",
+      "addPackage": "Nouveau conditionnement : ajoutez une ligne dans « {{packages}} » et remplissez « {{crop}} », « {{variety}} » et « {{supplier}} » comme dans « {{offers}} ». Le plus simple est de copier une ligne existante.",
+      "rename": "Vous pouvez renommer : les lignes qui portent encore l’ancien nom restent associées. L’association ignore les majuscules, les minuscules et les espaces en trop.",
+      "keys": "Les colonnes repliées (affichez-les avec +) et la feuille masquée « {{info}} » contiennent les clés et la correspondance des colonnes pour l’import. Ne les modifiez pas et ne les supprimez pas.",
+      "sorting": "Trier et filtrer ne pose aucun problème. L’import associe les lignes par culture, variété et fournisseur, pas par position, lien ou formule.",
+      "selection": "« {{selection}} » dans « {{crops}} » choisit le fournisseur pour le besoin en semences. La culture doit avoir des données fournisseurs de ce fournisseur dans « {{offers}} ».",
       "plantHealthNames": "Ravageurs et maladies : modifiez les noms dans la colonne « {{names}} » de « {{crops}} », séparés par « ; ». Mettez entre guillemets un nom contenant « ; » ou des guillemets, p. ex. \"Rouille; feuilles\".",
       "plantHealthSource": "« {{source}} » détermine ce qui s’applique : « {{own}} » reprend les noms, « {{inherited}} » utilise les entrées de la culture, « {{empty}} » enregistre une sélection vide. Des noms modifiés nécessitent « {{own}} ».",
       "plantHealthReferences": "« {{plantHealth}} » conserve les références du catalogue des noms. N’y ajoutez pas d’entrées : les nouveaux noms dans « {{crops}} » deviennent des noms privés, les noms supprimés ne sont pas importés."
+    },
+    "manifest": {
+      "table": "Tableau",
+      "sheet": "Feuille",
+      "position": "Position",
+      "heading": "Intitulé",
+      "field": "Champ",
+      "code": "Code",
+      "label": "Libellé",
+      "record": "Clé"
     }
   },
   "buttons": {
@@ -874,9 +882,9 @@
       "archiveTooLarge": "L’archive ZIP est trop volumineuse ou contient trop de fichiers.",
       "archiveEntry": "L’archive ZIP contient le fichier inattendu « {{name}} ». N’importez que des archives exportées depuis OpenFarmPlanner.",
       "archiveNotExport": "L’archive ZIP n’est pas un export de cultures d’OpenFarmPlanner.",
-      "supplierOffersInvalid": "Les offres des fournisseurs de cette culture contiennent des valeurs non valides.",
-      "supplierOfferCurrencyConflict": "La devise d’une offre diffère des prix de conditionnement existants. Ajustez la devise dans le fichier ou dans le projet.",
-      "selectedSupplierWithoutOffer": "Le fournisseur sélectionné pour le besoin en semences n’a pas d’offre pour cette culture."
+      "supplierOffersInvalid": "Les données fournisseurs de cette culture contiennent des valeurs non valides.",
+      "supplierOfferCurrencyConflict": "La devise de données fournisseurs diffère des prix de conditionnement existants. Ajustez la devise dans le fichier ou dans le projet.",
+      "selectedSupplierWithoutOffer": "Le fournisseur sélectionné pour le besoin en semences n’a pas de données fournisseurs pour cette culture."
     },
     "template": {
       "speciesName": "Tomate",
@@ -905,7 +913,7 @@
         "quantities": "Quantités et rendements",
         "timing": "Périodes saisonnières",
         "notes": "Listes avec notes",
-        "suppliers": "Offres des fournisseurs",
+        "suppliers": "Données fournisseurs",
         "plantHealth": "Ravageurs et maladies"
       },
       "basics": {
@@ -952,10 +960,10 @@
       "templateSamples": "Remplacez ou supprimez les lignes d’exemple avant d’importer vos données.",
       "templateError": "Impossible de charger le modèle.",
       "suppliers": {
-        "tables": "En plus des cultures, les fichiers exportés contiennent les tableaux « {{offers}} » et « {{packages}} », avec une ligne par offre ou par conditionnement.",
-        "keys": "Les lignes sont reliées par des clés comme C1 et O1. Ne les modifiez pas ; une clé manquante ou inconnue arrête l’import.",
+        "tables": "En plus des cultures, les fichiers exportés contiennent les tableaux « {{offers}} » et « {{packages}} », avec une ligne par fournisseur et culture ou par conditionnement.",
+        "keys": "Les lignes sont associées par culture, variété et fournisseur, sans tenir compte des majuscules, des minuscules ni des espaces en trop. Des indications inconnues, ambiguës ou en double arrêtent l’import avec un message indiquant la ligne.",
         "selection": "« {{column}} » dans les cultures définit le fournisseur pour le besoin en semences. Une cellule vide supprime la sélection.",
-        "merge": "Les offres existantes sont complétées, pas remplacées : les cellules vides ne changent rien et les offres présentes uniquement dans le projet sont conservées."
+        "merge": "Les données fournisseurs existantes sont complétées, pas remplacées : les cellules vides ne changent rien et les données fournisseurs présentes uniquement dans le projet sont conservées."
       },
       "plantHealth": {
         "names": "« {{names}} » : noms individuels séparés par « ; », p. ex. {{example}}. Les noms contenant « ; » ou des guillemets sont mis entre guillemets. Une cellule vide ne signifie pas que la culture est résistante.",
@@ -986,23 +994,29 @@
       "duplicateKey": "{{table}}, ligne {{row}} : la clé {{key}} apparaît plusieurs fois.",
       "unknownKey": "{{table}}, ligne {{row}} : la clé {{key}} ne renvoie à aucune ligne.",
       "invalidValue": "{{table}}, ligne {{row}} : « {{value}} » n’est pas valide dans « {{field}} ».",
-      "duplicateSupplier": "{{table}}, ligne {{row}} : cette culture a déjà une offre de {{value}}.",
+      "duplicateSupplier": "{{table}}, ligne {{row}} : la ligne {{rows}} contient déjà des données fournisseurs de {{value}} pour cette culture. Regroupez les lignes.",
       "missingColumn": "{{table}} : la colonne « {{field}} » est manquante.",
       "missingTable": "Le tableau « {{table}} » est manquant.",
       "formulaCell": "{{table}}, ligne {{row}} : « {{field}} » contient une formule. Saisissez directement la valeur.",
       "plantHealthEdited": "{{table}}, ligne {{row}} : les entrées de ravageurs et maladies ont été modifiées, mais l’origine indique « {{value}} ». Choisissez « {{own}} » pour conserver la modification, ou videz les entrées.",
       "plantHealthAmbiguous": "{{table}}, ligne {{row}} : « {{value}} » correspond à plusieurs références du catalogue dans « {{sheet}} ». Supprimez-y les lignes qui ne s’appliquent plus.",
-      "plantHealthUnlisted": "{{table}}, ligne {{row}} : « {{value}} » n’est plus indiqué pour {{key}} et ne sera pas importé."
+      "plantHealthUnlisted": "{{table}}, ligne {{row}} : « {{value}} » n’est plus indiqué pour {{key}} et ne sera pas importé.",
+      "missingValue": "{{table}}, ligne {{row}} : « {{field}} » est vide.",
+      "cropNotFound": "{{table}}, ligne {{row}} : « {{value}} » ne figure pas dans « {{sheet}} ». Vérifiez la culture et la variété.",
+      "cropAmbiguous": "{{table}}, ligne {{row}} : « {{value}} » figure plusieurs fois dans « {{sheet}} » (lignes {{rows}}). Donnez des variétés différentes aux cultures ou supprimez la ligne en double.",
+      "supplierDataNotFound": "{{table}}, ligne {{row}} : « {{sheet}} » ne contient pas de données fournisseurs de {{supplier}} pour « {{value}} ». Ajoutez-y une ligne ou vérifiez l’orthographe.",
+      "duplicatePackage": "{{table}}, ligne {{row}} : le conditionnement {{value}} de ces données fournisseurs figure déjà à la ligne {{rows}}.",
+      "currencyMismatch": "{{table}}, ligne {{row}} : la devise {{value}} diffère de {{expected}}. Tous les prix de conditionnement des mêmes données fournisseurs doivent avoir la même devise."
     },
     "offers": {
-      "summary": "Offres des fournisseurs : {{offers}} · Conditionnements : {{packages}}",
+      "summary": "Données fournisseurs : {{offers}} · Conditionnements : {{packages}}",
       "selection": "Sélectionné pour le besoin en semences : {{supplier}}",
       "noSelection": "aucun fournisseur",
       "selectionChanged": "Sélectionné pour le besoin en semences : {{current}} → {{new}}",
-      "added": "Nouvelle offre de {{supplier}} · Conditionnements : {{packages}}",
-      "valueChanged": "Offre de {{supplier}}, {{field}} : {{current}} → {{new}}",
-      "packageAdded": "Offre de {{supplier}} : nouveau conditionnement {{package}} à {{price}}",
-      "packageRepriced": "Offre de {{supplier}}, conditionnement {{package}} : {{current}} → {{new}}",
+      "added": "Nouvelles données fournisseurs de {{supplier}} · Conditionnements : {{packages}}",
+      "valueChanged": "Données fournisseurs de {{supplier}}, {{field}} : {{current}} → {{new}}",
+      "packageAdded": "Données fournisseurs de {{supplier}} : nouveau conditionnement {{package}} à {{price}}",
+      "packageRepriced": "Données fournisseurs de {{supplier}}, conditionnement {{package}} : {{current}} → {{new}}",
       "exemptionRecheck": "Le fichier contient des notes de dérogation pour les semences. Après l’import, vérifiez qu’elles s’appliquent à votre exploitation, à l’usage prévu et à la période."
     }
   },

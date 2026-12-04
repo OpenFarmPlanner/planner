@@ -56,65 +56,132 @@ use `inherit` so a reimport preserves the inheritance setting. An explicit
 general row is applied before its varieties, regardless of its position in
 the file.
 
-## Supplier offers (#2000)
+## Supplier data (#2000, #2135)
 
-Crop exports carry every supplier offer of a crop or variety and the saved
-seed-demand selection, so a file restores them in another project.
+Crop exports carry every crop-specific supplier record ("supplier data",
+internally an offer) of a crop or variety and the saved seed-demand
+selection, so a file restores them in another project.
 
-- **ODS and XLSX** hold the cultures, **Supplier offers** (one row per
-  offer), **Package sizes** (one row per package), the pest and disease
-  entries (#2065, one row per entry) and a file info sheet with
-  `format = openfarmplanner.crops` and `schema_version = 2`.
-- **CSV (.zip)** holds the same tables as one UTF-8 CSV file each at the
-  archive root. The formula guard of the CSV writer is undone on import.
+- **ODS and XLSX** hold the cultures, **Supplier data** (one row per supplier
+  and crop or variety), **Package sizes** (one row per package), the pest and
+  disease entries (#2065, one row per entry), an editing help sheet and the
+  hidden **File info** sheet (the manifest, below).
+- **CSV (.zip)** holds the same tables, without the editing help, as one UTF-8
+  CSV file each at the archive root; the manifest is the **File info** file.
+  The formula guard of the CSV writer is undone on import.
 - **JSON** (`schemaVersion: 2`) nests `supplier_offers` with their `packages`
-  in each crop and adds `selected_supplier_name`.
+  in each crop and adds `selected_supplier_name`. It is unchanged by #2135.
 
-Headers read `Localized label [stable_key]`, so a file is recognised in any UI
-language. Rows are linked by export-local keys: cultures by `crop_ref`
-(`C1`…), offers by `offer_ref` (`O1`…), and package rows point to their
-offer. Database IDs never appear. Crop name, variety and supplier columns on
-the offer and package sheets are context for readers only. A missing,
-duplicate or unknown key, an unknown status or unit, a non-numeric value, two
-offers of one supplier on one crop or a newer `schema_version` blocks the
-whole file before any request, with one message per problem; nothing is
-guessed.
+### Readable rows and the manifest
 
-An offer carries the supplier name and homepage, product name and link,
-offer and source links, seed status, exemption note, germination rate, offer
-currency, the legacy offer price without package, notes and its package
-sizes with optional prices. `0` is a price and an empty cell is no price.
-The culture **Supplier** column states the seed-demand selection in these
-files: a name selects that supplier, an empty cell is an explicit "no
-selection". JSON sends `null` for that. Older flat sheets and #1986 JSON omit
-the key and leave the selection unchanged. The selection has to name a
-supplier with an offer on that crop (`selected_supplier_without_offer`).
+Since #2135 (spreadsheet `schema_version = 3`) sheet names, headings and coded
+values are plain labels in the export language; no heading shows a bracketed
+key. Every related row names its culture by **Crop** and **Variety** (empty for
+a general crop), and a package row also names its **Supplier**. Package rows
+show size, unit, price and currency. The culture **Supplier** column of these
+files is headed **Seed demand supplier**, so it reads as the selection and not
+as one of the linked suppliers.
+
+Export-local keys (`C1`… for cultures, `O1`… for supplier data, never
+database IDs) stay in columns headed **Crop key** and **Supplier data key**,
+collapsed in workbooks. The manifest lists, in sections that start with a
+heading row:
+
+- the properties `format = openfarmplanner.crops`, `schema_version`,
+  `exported_at` and the sheet name of each table;
+- every column with its table, sheet, position, heading and canonical field
+  key (`supplier_offers`, `offer_ref`, `size_value`, … stay the internal
+  names); duplicate headings are numbered at export, so each maps to one field;
+- every coded value with its label, for other tools;
+- each key with the crop, variety and supplier it named at export.
+
+The import finds the manifest by its `format` row and its sections by their
+heading rows in any supported language; it reads headings through the
+manifest first and through the localized labels of all languages otherwise,
+and recognizes coded values by their labels in every language. Without the
+manifest (deleted sheet, CSV files without it) a file with several tables and
+a key column still imports by its labels, matching rows by their visible
+values only. A newer `schema_version` blocks the file.
+
+### Matching rows
+
+The import links rows by what they show, using the backend's identity
+normalization (`normalize_text`, `normalize_supplier_name`): case and
+surrounding or repeated whitespace do not count, accents and punctuation do,
+and a supplier's trailing legal form ("GmbH", "KG", …) does not count either.
+`crops/exchangeIdentity.ts` mirrors it, pinned by
+`tests/fixtures/crop_exchange_identity.json`. With that:
+
+- crop and variety must match exactly one culture row; a crop without variety
+  matches the general crop only, and identical variety names of different
+  crops stay apart;
+- a package row joins the supplier data of its crop, variety and supplier;
+  one crop or variety may have several suppliers.
+
+A hidden key only keeps a row with its record while the row still shows what
+the manifest says the key named at export. So a crop renamed on the cultures
+sheet, or a supplier renamed on the supplier data sheet, keeps its untouched
+related rows, which follow the record; a row whose crop, variety or supplier
+was edited follows the visible values and never the stale key. Copied rows
+carry the key of their original; among rows sharing a key only the one still
+matching the export keeps it.
+
+Each of these blocks the whole file before any request, with one localized
+message naming the sheet, row and value: a missing crop or supplier, a crop
+and variety not in the cultures (`crop_not_found`) or there more than once
+(`crop_ambiguous`), a package without matching supplier data
+(`supplier_data_not_found`), the same package size twice for one supplier data
+(`duplicate_package`), a package currency other than its supplier data's
+(`currency_mismatch`; an empty supplier data currency takes the package's),
+two rows of one supplier for one crop (`duplicate_supplier`), an unknown
+status or unit, a non-numeric value, a formula in a read cell or an
+unsupported version. Nothing is guessed.
+
+### Values and merging
+
+A supplier data row carries the supplier name and homepage, product name and
+link, supplier link for this crop, source link, seed status, exemption note,
+germination rate, currency, the legacy price without package, notes and its
+package sizes with optional prices. `0` is a price and an empty cell is no
+price. The culture **Seed demand supplier** column states the selection: a
+name selects that supplier, an empty cell is an explicit "no selection". JSON
+sends `null` for that. Older flat sheets and #1986 JSON omit the key and
+leave the selection unchanged. The selection has to name a supplier with
+supplier data on that crop (`selected_supplier_without_offer`).
 
 Import resolves supplier names in the active project and creates a missing
 supplier with the file's homepage; it never edits an existing supplier. On an
 existing crop the import merges, after the normal update confirmation:
 
-- a new offer is added with all its values;
-- on an existing offer, each nonempty value from the file replaces the stored
-  one; empty cells and the status `unknown` never clear stored data;
+- new supplier data is added with all its values;
+- on existing supplier data, each nonempty value from the file replaces the
+  stored one; empty cells and the status `unknown` never clear stored data;
 - packages are matched by unit and size: new ones are added, a different
   nonempty price replaces the stored one, packages only in the target stay;
-- offers only in the target stay.
+- supplier data only in the target stays.
 
-A currency change on an offer whose target-only packages have prices is
+A currency change on supplier data whose target-only packages have prices is
 refused (`supplier_offer_currency_conflict`), because those prices would
-silently change currency. Invalid offer values report
-`invalid_supplier_offers`. Reimporting the same file is a no-op: the preview
-shows no change and apply writes no revision.
+silently change currency. Invalid values report `invalid_supplier_offers`.
+Reimporting the same file is a no-op: the preview shows no change and apply
+writes no revision.
 
-The preview lists new offers with their package count, changed offer values,
+The preview lists new supplier data with their package count, changed values,
 added and repriced packages and a changed selection. Exemption notes from the
 file show a hint to recheck their applicability for the target farm, use and
-period. Offers, suppliers and the selection are written in the same
+period. Supplier data, suppliers and the selection are written in the same
 transaction and grouped history entry as the crop, so the grouped undo
-reverts them together. Legacy flat sheets with the **Associated seed
-suppliers** column and #1986 JSON `supplier_names` still add name-only
-associations as before.
+reverts them together.
+
+### Older files
+
+Exports of #2000–#2092 (`schema_version = 2`, headings such as
+`Kultur-Schlüssel [crop_ref]`, a key/value info sheet) still import. They link
+rows by key only, as before: the crop, variety, supplier and currency columns
+on their related sheets were context, often lookup formulas, and stay
+unread; a #2001 selection label (`C1 · Karotte`) counts by its key. Legacy
+flat sheets with the **Associated seed suppliers** column and #1986 JSON
+`supplier_names` still add name-only associations as before.
 
 Archives are read with bounded extraction (`utils/safeUnzip.ts`): at most 16
 entries, root-level `.csv` files only, no duplicate (case-insensitive),
@@ -140,13 +207,15 @@ in two readable columns; the explanatory **Pest and disease notes** column
   override) or *Not specified* (culture without a selection). Workbooks offer
   these labels as a dropdown; any UI language is accepted.
 - The related table **Pests and diseases** has one row per shown entry, own or
-  inherited: crop key, crop name and variety as context, the entry name and,
-  in a collapsed column, its catalogue reference (UUID), empty for a private
-  name. Workbooks add **Entries (n) →** / **← Crop** links like the offers.
+  inherited: crop and variety (matched like the supplier data, with the
+  collapsed crop key), the entry name and, in a collapsed column, its
+  catalogue reference (UUID), empty for a private name. Workbooks add
+  **Entries (n) →** / **← Crop** links like the supplier data; the culture's
+  link column is headed **Go to catalogue references**.
 
 The source decides the state, the names cell decides which entries an own
 selection has, and the related table only supplies the catalogue identity of
-each listed name, matched by crop key and name (ignoring case and spacing):
+each listed name, matched by crop and name (ignoring case and spacing):
 
 | Source | Names cell | Import |
 |---|---|---|
@@ -165,9 +234,9 @@ name has rows with different references (two catalogue entries sharing a
 label, or a catalogue entry and a private name) and the cell lists fewer of
 them, the file is blocked (`plant_health_ambiguous`); delete the rows that no
 longer apply. Entries sharing a name keep their references and follow the
-related table's row order. Unknown or missing crop keys, an invalid UUID, a
-broken quote, an unknown source and formulas in these cells block the file
-like the offers. A file without both columns and the table leaves stored
+related table's row order. A missing, unknown or ambiguous crop (in files
+before #2135: crop key), an invalid UUID, a broken quote, an unknown source
+and formulas in these cells block the file like the supplier data. A file without both columns and the table leaves stored
 selections unchanged. Typing a catalogue name never creates a reference: a
 new reference needs a UUID in the related table, and the backend still
 refuses unavailable identities in the preview.
@@ -193,51 +262,56 @@ column holding `null`, `[]` and an empty cell.
 ## Workbook navigation (#2001)
 
 ODS and XLSX exports add editing help to the same tables; CSV and JSON stay
-the plain #2000 data. Everything added is generated by `crops/cropWorkbook.ts`
-and is never read back as data:
+the plain data. Everything added is generated by `crops/cropWorkbook.ts` and
+is never read back as data:
 
-- The key columns (`crop_ref` on the cultures, `offer_ref` on the offers) and
-  a selection label next to each (`crop_choice`, `offer_choice`, a formula
-  "C1 · Karotte – Nantaise 2") are grouped and collapsed at the left edge.
-- Links jump between related rows: **Offers (2) →** from a culture to its
-  first offer, **← Crop** back, **Package sizes (n) →** from an offer to its
-  first package and **← Offer** back. Zero related rows show "No offers" or
-  "No package sizes" without a link. They are `HYPERLINK` formulas that look
-  the target row up by key (`MATCH`), so they keep working after sorting or
-  adding rows, and target `#'Sheet'!C5`, which Excel and LibreOffice both
-  follow (LibreOffice needs Ctrl+click by default).
-- The culture reference of an offer and the offer reference of a package are
-  dropdowns over the selection labels; seed status, exemption status and
-  package unit are dropdowns of the localized labels. They only warn, so a
-  new key typed by hand stays possible. Name, variety, supplier and currency
-  next to a reference are lookup formulas that follow the chosen key.
+- The key columns (**Crop key**, **Supplier data key** and the catalogue
+  reference) are grouped and collapsed; the manifest sheet **File info** is
+  hidden, not protected (#2135).
+- Links jump between related rows: **Suppliers (2) →** from a culture to its
+  first supplier data row, **← Crop** back, **Package sizes (n) →** from
+  supplier data to its first package and **← Supplier data** back (column
+  **Go to supplier data**). Zero related rows show "No suppliers" or "No
+  package sizes" without a link. They are `HYPERLINK` formulas that look the
+  target row up by the hidden key (`COUNTIF`, `MATCH`), so they keep working
+  after sorting, and target `#'Sheet'!C5`, which Excel and LibreOffice both
+  follow (LibreOffice needs Ctrl+click by default). Rows added by hand have
+  no key and get their links at the next export.
+- Seed status, exemption status, package unit and the pest and disease
+  source are dropdowns of the localized labels. They only warn. Crop,
+  variety and supplier are typed like any other text; #2135 removed the
+  composite reference dropdowns, their selection labels and input prompts.
 - Every sheet has a bold, frozen header row, and an **Editing help** sheet
-  explains links, keys and how to add crops, offers and package sizes.
+  explains links, renaming, hidden keys and how to add crops, supplier data
+  and package sizes.
 
-A reference cell may hold the bare key (`C1`) or a selection label; the import
-takes the text before the first ` · ` as the key when the whole text is no
-known key. A renamed crop therefore keeps its offers even while an old label
-still shows the previous name. Only keys and literal values are imported:
-row positions, link targets and formula results are not. A formula in any
-column the import reads (keys, references, offer and package values) blocks
-the file (`formula_cell`), because its cached result may be stale or come
-from another application. Generated formulas use only references built by the
-writer (`export/workbookFormula.ts`); user text, including text that starts
-with `=`, is always written as a literal string cell.
+Only literal values are imported: row positions, link targets and formula
+results are not. A formula in any column the import reads (keys, crop,
+variety, supplier and the other values) blocks the file (`formula_cell`),
+because its cached result may be stale or come from another application.
+Generated formulas use only references built by the writer
+(`export/workbookFormula.ts`); user text, including text that starts with
+`=`, is always written as a literal string cell.
 
-Checked with LibreOffice Calc 24.2 (headless, through its UNO API) for both
-formats: formulas evaluate without errors, link targets resolve through the
-same jump the click uses (also after sorting both sheets), dropdowns, frozen
-headers and collapsed key columns are present, and a file sorted, extended
-(new offer with a typed key, new package chosen from the list) and saved in
-Calc imports correctly. Excel was not available; the XLSX uses Excel's
-documented syntax but is unverified there. Not supported: a dropdown for the
-culture's **Supplier** selection (its choices depend on the row's offers),
-and links or lookups for rows added by hand, which have no formulas unless an
-existing row is copied.
+Checked for #2135 with LibreOffice Calc 24.2.7.2 (headless, through its UNO
+API) on a German export in both formats: the files open with the sheets
+**Kulturen**, **Lieferantendaten**, **Packungsgrößen**, **Schädlinge und
+Krankheiten**, **Bearbeitungshilfe** and the hidden **Dateiinfo**; all 17
+formulas evaluate without errors; links such as **Lieferanten (2) →**, **Keine
+Lieferanten** and **← Lieferantendaten** resolve through the same jump the
+click uses, also after sorting three sheets; the collapsed key columns, the
+dropdowns and the hidden manifest survive saving. A file edited in Calc
+(parsnip renamed on the cultures sheet only, a 250-seed package added to an
+existing supplier, new supplier data with a package for a crop without any,
+a package repriced, three sheets sorted) and saved as ODS and as XLSX imports
+without errors or warnings and with the intended values. Excel was not
+available; the XLSX uses Excel's documented syntax but is unverified there.
+Not supported: a dropdown for the culture's **Seed demand supplier** (its
+choices depend on the row's supplier data), and links for rows added by hand
+before the next export.
 
-For manual acceptance, prepare a source project with complete offers and an
-empty target project in a local development database:
+For manual acceptance, prepare a source project with complete supplier data
+and an empty target project in a local development database:
 
 ```bash
 cd backend

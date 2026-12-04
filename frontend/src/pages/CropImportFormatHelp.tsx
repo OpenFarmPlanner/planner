@@ -65,6 +65,11 @@ export function CropImportFormatHelp({ t }: { t: Translator }) {
   };
   const columns = getLocalizedCropColumns(t);
   const header = (key: string) => columns.find((column) => column.key === key)?.header ?? key;
+  /** The heading of a culture column in exported multi-table files. */
+  const portableHeader = (key: string) => {
+    const headerKey = columns.find((column) => column.key === key)?.portableHeaderKey;
+    return headerKey ? t(headerKey) : header(key);
+  };
   const seedUnitLabels = columns.find((column) => column.key === 'seed_rate_pre_cultivation_unit')?.enumExport ?? {};
   const cultivationLabels = Object.values(columns.find((column) => column.key === 'cultivation_types')?.enumExport ?? {});
   const timingWindowExample = (start: number, startDecade: 'early' | 'late', end: number, endDecade: 'mid' | 'late') => formatTimingWindow(
@@ -94,7 +99,7 @@ export function CropImportFormatHelp({ t }: { t: Translator }) {
         offers: t('export.tables.supplierOffers'), packages: t('export.tables.packageSizes'),
       }),
       t('import.help.suppliers.keys'),
-      t('import.help.suppliers.selection', { column: header('supplier_name') }),
+      t('import.help.suppliers.selection', { column: portableHeader('supplier_name') }),
       t('import.help.suppliers.merge'),
     ] },
     { key: 'plantHealth', rules: [

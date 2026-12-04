@@ -725,55 +725,63 @@
       "safetyPercentDirect": "Sementeira direta: margem de segurança de sementes (%)",
       "safetyPercentPreCultivation": "Transplantação: margem de segurança de sementes (%)",
       "cropKey": "Chave da cultura",
-      "offerKey": "Chave da oferta",
+      "crop": "Cultura",
+      "supplier": "Fornecedor",
+      "currency": "Moeda",
+      "offerKey": "Chave dos dados do fornecedor",
       "supplierHomepage": "Sítio web do fornecedor",
-      "offerSupplierUrl": "Ligação do fornecedor para a oferta",
+      "offerSupplierUrl": "Ligação do fornecedor para esta cultura",
       "legacyPrice": "Preço sem tamanho de embalagem",
       "infoKey": "Propriedade",
       "infoValue": "Valor",
-      "cropChoice": "Seleção da cultura",
-      "offerChoice": "Seleção da oferta",
-      "offerLinks": "Ofertas",
+      "offerLinks": "Dados do fornecedor",
       "cultureLink": "Ir para a cultura",
       "packageLinks": "Tamanhos de embalagem",
-      "offerLink": "Ir para a oferta",
+      "offerLink": "Ir para os dados do fornecedor",
       "plantHealthName": "Entrada",
       "catalogueIdentity": "Referência do catálogo",
-      "plantHealthLinks": "Pragas e doenças"
+      "plantHealthLinks": "Ir para as referências do catálogo"
     },
     "formatCsvZip": "CSV (.zip)",
     "tables": {
-      "supplierOffers": "Ofertas de fornecedores",
+      "supplierOffers": "Dados do fornecedor",
       "packageSizes": "Tamanhos de embalagem",
       "info": "Info do ficheiro",
       "guide": "Ajuda de edição",
       "plantHealth": "Pragas e doenças"
     },
     "links": {
-      "offers": "Ofertas ({{number}}) →",
-      "noOffers": "Sem ofertas",
+      "offers": "Fornecedores ({{number}}) →",
+      "noOffers": "Sem fornecedores",
       "packages": "Tamanhos de embalagem ({{number}}) →",
       "noPackages": "Sem tamanhos de embalagem",
       "crop": "← Cultura",
-      "offer": "← Oferta",
+      "offer": "← Dados do fornecedor",
       "plantHealth": "Entradas ({{number}}) →",
       "noPlantHealth": "Sem entradas"
     },
-    "prompts": {
-      "chooseCrop": "Escolha a cultura na lista. Para uma nova cultura, introduza a respetiva chave, p. ex. {{key}}.",
-      "chooseOffer": "Escolha a oferta na lista. Para uma nova oferta, introduza a respetiva chave, p. ex. {{key}}."
-    },
     "guide": {
-      "links": "As ligações como «Ofertas (2) →» levam às linhas relacionadas; «← Cultura» e «← Oferta» voltam atrás. No LibreOffice, mantenha Ctrl premido ao clicar.",
-      "keys": "As linhas estão ligadas por chaves como C1 e O1. Encontram-se nas colunas recolhidas à esquerda de «{{crops}}» e «{{offers}}» (mostrar com +). Não altere as chaves existentes.",
-      "addCrop": "Nova cultura: adicionar uma linha em «{{crops}}». Se tiver ofertas, introduzir uma nova chave como {{cropKey}} na respetiva coluna de chave.",
-      "addOffer": "Nova oferta: adicionar uma linha em «{{offers}}», escolher a cultura na lista e introduzir uma nova chave de oferta como {{offerKey}} na coluna de chave.",
-      "addPackage": "Novo tamanho de embalagem: adicionar uma linha em «{{packages}}» e escolher a oferta na lista.",
-      "sorting": "Ordenar e filtrar é seguro. A importação usa apenas as chaves, não as posições das linhas, as ligações nem os nomes mostrados por fórmulas.",
-      "selection": "A coluna «{{supplier}}» em «{{crops}}» seleciona o fornecedor para as necessidades de sementes; tem de ter uma oferta para essa cultura.",
+      "links": "As ligações como «Fornecedores (2) →» levam às linhas relacionadas; «← Cultura» e «← Dados do fornecedor» voltam atrás. No LibreOffice, mantenha Ctrl premido ao clicar. As linhas novas recebem ligações na próxima exportação.",
+      "addCrop": "Nova cultura: adicione uma linha em «{{crops}}».",
+      "addOffer": "Novos dados do fornecedor: adicione uma linha em «{{offers}}» e preencha «{{crop}}», «{{variety}}» e «{{supplier}}». A cultura e a variedade têm de corresponder a «{{crops}}».",
+      "addPackage": "Novo tamanho de embalagem: adicione uma linha em «{{packages}}» e preencha «{{crop}}», «{{variety}}» e «{{supplier}}» como em «{{offers}}». O mais simples é copiar uma linha existente.",
+      "rename": "Pode mudar nomes: as linhas que ainda têm o nome antigo continuam ligadas. A correspondência ignora maiúsculas, minúsculas e espaços a mais.",
+      "keys": "As colunas recolhidas (mostrar com +) e a folha oculta «{{info}}» contêm as chaves e a correspondência das colunas para a importação. Não as altere nem elimine.",
+      "sorting": "Ordenar e filtrar é seguro. A importação liga as linhas por cultura, variedade e fornecedor, não por posição, ligações ou fórmulas.",
+      "selection": "«{{selection}}» em «{{crops}}» seleciona o fornecedor para as necessidades de sementes. A cultura precisa de dados desse fornecedor em «{{offers}}».",
       "plantHealthNames": "Pragas e doenças: edite os nomes na coluna «{{names}}» de «{{crops}}», separados por «; ». Coloque entre aspas um nome que contenha «;» ou aspas, p. ex. \"Ferrugem; folhas\".",
       "plantHealthSource": "«{{source}}» define o que se aplica: «{{own}}» usa os nomes, «{{inherited}}» usa as entradas da cultura, «{{empty}}» guarda uma seleção vazia. Nomes alterados exigem «{{own}}».",
       "plantHealthReferences": "«{{plantHealth}}» guarda as referências do catálogo dos nomes. Não adicione entradas aí: os nomes novos em «{{crops}}» passam a ser nomes privados e os nomes eliminados não são importados."
+    },
+    "manifest": {
+      "table": "Tabela",
+      "sheet": "Folha",
+      "position": "Posição",
+      "heading": "Cabeçalho",
+      "field": "Campo",
+      "code": "Código",
+      "label": "Rótulo",
+      "record": "Chave"
     }
   },
   "buttons": {
@@ -865,9 +873,9 @@
       "archiveTooLarge": "O arquivo ZIP é demasiado grande ou contém demasiados ficheiros.",
       "archiveEntry": "O arquivo ZIP contém o ficheiro inesperado «{{name}}». Importe apenas arquivos exportados do OpenFarmPlanner.",
       "archiveNotExport": "O arquivo ZIP não é uma exportação de culturas do OpenFarmPlanner.",
-      "supplierOffersInvalid": "As ofertas de fornecedores desta cultura contêm valores inválidos.",
-      "supplierOfferCurrencyConflict": "A moeda de uma oferta difere dos preços de embalagem existentes. Ajuste a moeda no ficheiro ou no projeto.",
-      "selectedSupplierWithoutOffer": "O fornecedor selecionado para as necessidades de sementes não tem oferta para esta cultura."
+      "supplierOffersInvalid": "Os dados do fornecedor desta cultura contêm valores inválidos.",
+      "supplierOfferCurrencyConflict": "A moeda dos dados de um fornecedor difere dos preços de embalagem existentes. Ajuste a moeda no ficheiro ou no projeto.",
+      "selectedSupplierWithoutOffer": "O fornecedor selecionado para as necessidades de sementes não tem dados para esta cultura."
     },
     "template": {
       "speciesName": "Tomate",
@@ -896,7 +904,7 @@
         "quantities": "Quantidades e rendimentos",
         "timing": "Períodos sazonais",
         "notes": "Listas com notas",
-        "suppliers": "Ofertas de fornecedores",
+        "suppliers": "Dados do fornecedor",
         "plantHealth": "Pragas e doenças"
       },
       "basics": {
@@ -943,10 +951,10 @@
       "templateSamples": "Substitua ou elimine as linhas de exemplo antes de importar os dados.",
       "templateError": "Não foi possível carregar o modelo.",
       "suppliers": {
-        "tables": "Além das culturas, os ficheiros exportados contêm as tabelas «{{offers}}» e «{{packages}}», com uma linha por oferta ou por tamanho de embalagem.",
-        "keys": "As linhas estão ligadas por chaves como C1 e O1. Não as altere; uma chave em falta ou desconhecida interrompe a importação.",
+        "tables": "Além das culturas, os ficheiros exportados contêm as tabelas «{{offers}}» e «{{packages}}», com uma linha por fornecedor e cultura ou por tamanho de embalagem.",
+        "keys": "As linhas são ligadas por cultura, variedade e fornecedor, ignorando maiúsculas, minúsculas e espaços a mais. Dados desconhecidos, ambíguos ou duplicados interrompem a importação com um aviso que indica a linha.",
         "selection": "«{{column}}» nas culturas define o fornecedor para as necessidades de sementes. Uma célula vazia remove a seleção.",
-        "merge": "As ofertas existentes são completadas, não substituídas: as células vazias não alteram nada e as ofertas que só existem no projeto mantêm-se."
+        "merge": "Os dados do fornecedor existentes são completados, não substituídos: as células vazias não alteram nada e os dados que só existem no projeto mantêm-se."
       },
       "plantHealth": {
         "names": "«{{names}}»: nomes individuais separados por «; », p. ex. {{example}}. Os nomes com «;» ou aspas ficam entre aspas. Uma célula vazia não significa que a cultura seja resistente.",
@@ -985,23 +993,29 @@
       "duplicateKey": "{{table}}, linha {{row}}: a chave {{key}} aparece mais de uma vez.",
       "unknownKey": "{{table}}, linha {{row}}: a chave {{key}} não remete para nenhuma linha.",
       "invalidValue": "{{table}}, linha {{row}}: «{{value}}» não é válido em «{{field}}».",
-      "duplicateSupplier": "{{table}}, linha {{row}}: esta cultura já tem uma oferta de {{value}}.",
+      "duplicateSupplier": "{{table}}, linha {{row}}: a linha {{rows}} já tem dados de {{value}} para esta cultura. Junte as linhas.",
       "missingColumn": "{{table}}: falta a coluna «{{field}}».",
       "missingTable": "Falta a tabela «{{table}}».",
       "formulaCell": "{{table}}, linha {{row}}: «{{field}}» contém uma fórmula. Introduza o valor diretamente.",
       "plantHealthEdited": "{{table}}, linha {{row}}: as entradas de pragas e doenças foram alteradas, mas a origem indica «{{value}}». Escolha «{{own}}» para manter a alteração ou esvazie as entradas.",
       "plantHealthAmbiguous": "{{table}}, linha {{row}}: «{{value}}» corresponde a várias referências do catálogo em «{{sheet}}». Elimine aí as linhas que já não se aplicam.",
-      "plantHealthUnlisted": "{{table}}, linha {{row}}: «{{value}}» já não consta de {{key}} e não será importado."
+      "plantHealthUnlisted": "{{table}}, linha {{row}}: «{{value}}» já não consta de {{key}} e não será importado.",
+      "missingValue": "{{table}}, linha {{row}}: «{{field}}» está vazio.",
+      "cropNotFound": "{{table}}, linha {{row}}: «{{value}}» não está em «{{sheet}}». Verifique a cultura e a variedade.",
+      "cropAmbiguous": "{{table}}, linha {{row}}: «{{value}}» aparece várias vezes em «{{sheet}}» (linhas {{rows}}). Dê variedades diferentes às culturas ou elimine a linha duplicada.",
+      "supplierDataNotFound": "{{table}}, linha {{row}}: em «{{sheet}}» não há dados de {{supplier}} para «{{value}}». Adicione aí uma linha ou verifique a ortografia.",
+      "duplicatePackage": "{{table}}, linha {{row}}: o tamanho de embalagem {{value}} destes dados do fornecedor já está na linha {{rows}}.",
+      "currencyMismatch": "{{table}}, linha {{row}}: a moeda {{value}} difere de {{expected}}. Todos os preços de embalagem dos mesmos dados do fornecedor precisam da mesma moeda."
     },
     "offers": {
-      "summary": "Ofertas de fornecedores: {{offers}} · Tamanhos de embalagem: {{packages}}",
+      "summary": "Dados do fornecedor: {{offers}} · Tamanhos de embalagem: {{packages}}",
       "selection": "Selecionado para as necessidades de sementes: {{supplier}}",
       "noSelection": "nenhum fornecedor",
       "selectionChanged": "Selecionado para as necessidades de sementes: {{current}} → {{new}}",
-      "added": "Nova oferta de {{supplier}} · Tamanhos de embalagem: {{packages}}",
-      "valueChanged": "Oferta de {{supplier}}, {{field}}: {{current}} → {{new}}",
-      "packageAdded": "Oferta de {{supplier}}: novo tamanho de embalagem {{package}} a {{price}}",
-      "packageRepriced": "Oferta de {{supplier}}, tamanho de embalagem {{package}}: {{current}} → {{new}}",
+      "added": "Novos dados de {{supplier}} · Tamanhos de embalagem: {{packages}}",
+      "valueChanged": "Dados de {{supplier}}, {{field}}: {{current}} → {{new}}",
+      "packageAdded": "Dados de {{supplier}}: novo tamanho de embalagem {{package}} a {{price}}",
+      "packageRepriced": "Dados de {{supplier}}, tamanho de embalagem {{package}}: {{current}} → {{new}}",
       "exemptionRecheck": "O ficheiro contém notas sobre a autorização de derrogação para sementes. Após a importação, verifique se se aplicam à exploração, à utilização prevista e ao período."
     }
   },

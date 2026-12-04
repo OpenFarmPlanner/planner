@@ -1,0 +1,39 @@
+id = "2135-supplier-spreadsheets"
+category = "improved"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "In Kultur-Exporten trägst du Lieferantendaten und Packungsgrößen jetzt einfach mit Kultur, Sorte und Lieferant ein, ganz ohne Schlüssel."
+details = """
+Alle Tabellenblätter und Spalten tragen Namen in deiner Sprache. Beim Import werden Zeilen über Kultur, Sorte und Lieferant zugeordnet, Umbenennungen bleiben verknüpft, und unklare oder doppelte Einträge werden mit Zeilenangabe gemeldet. Ältere Exporte lassen sich weiterhin importieren."""
+
+[text.en]
+summary = "In crop exports you can now add supplier data and package sizes simply by crop, variety and supplier, without any keys."
+details = """
+All sheets and columns are named in your language. The import matches rows by crop, variety and supplier, renamed entries stay linked, and unclear or duplicate entries are reported with their row. Older exports can still be imported."""
+
+[text.fr]
+summary = "Dans les exports de cultures, vous saisissez désormais données fournisseurs et conditionnements par culture, variété et fournisseur, sans clé."
+details = """
+Toutes les feuilles et colonnes portent des noms dans votre langue. L'import associe les lignes par culture, variété et fournisseur, les éléments renommés restent liés, et les entrées ambiguës ou en double sont signalées avec leur ligne. Les anciens exports restent importables."""
+
+[text.es]
+summary = "En las exportaciones de cultivos ahora añades datos de proveedores y tamaños de envase por cultivo, variedad y proveedor, sin claves."
+details = """
+Todas las hojas y columnas tienen nombres en tu idioma. La importación asigna las filas por cultivo, variedad y proveedor, los elementos renombrados siguen enlazados y las entradas ambiguas o duplicadas se indican con su fila. Las exportaciones antiguas se pueden seguir importando."""
+
+[text.it]
+summary = "Nelle esportazioni delle colture ora inserisci dati del fornitore e formati delle confezioni per coltura, varietà e fornitore, senza chiavi."
+details = """
+Tutti i fogli e le colonne hanno nomi nella tua lingua. L'importazione associa le righe per coltura, varietà e fornitore, gli elementi rinominati restano collegati e le voci ambigue o doppie vengono segnalate con la loro riga. Le esportazioni precedenti si possono ancora importare."""
+
+[text.pt]
+summary = "Nas exportações de culturas, os dados do fornecedor e os tamanhos de embalagem passam a ser indicados por cultura, variedade e fornecedor, sem chaves."
+details = """
+Todas as folhas e colunas têm nomes no idioma escolhido. A importação associa as linhas por cultura, variedade e fornecedor, os elementos renomeados continuam ligados e as entradas ambíguas ou duplicadas são indicadas com a respetiva linha. As exportações anteriores continuam a poder ser importadas."""
+
+[text.nl]
+summary = "In gewasexports voeg je leveranciersgegevens en verpakkingsgroottes nu eenvoudig toe via gewas, ras en leverancier, zonder sleutels."
+details = """
+Alle werkbladen en kolommen hebben namen in je taal. De import koppelt rijen via gewas, ras en leverancier, hernoemde items blijven gekoppeld en onduidelijke of dubbele items worden met hun rij gemeld. Oudere exports kun je nog steeds importeren."""

@@ -232,13 +232,13 @@ describe('CropsImportDialog', () => {
     );
 
     expect(screen.getByText('import.offers.exemptionRecheck')).toBeInTheDocument();
-    expect(screen.getByText('Lieferantenangebote: 2 · Packungsgrößen: 3')).toBeInTheDocument();
+    expect(screen.getByText('Lieferantendaten: 2 · Packungsgrößen: 3')).toBeInTheDocument();
     expect(screen.getByText(`Für den Saatgutbedarf ausgewählt: ${north}`)).toBeInTheDocument();
-    expect(screen.getByText('Neues Angebot von Sementes · Packungsgrößen: 2')).toBeInTheDocument();
-    expect(screen.getByText(`Angebot von ${north}, Saatgutstatus: Konventionell → Bio`)).toBeInTheDocument();
+    expect(screen.getByText('Neue Lieferantendaten von Sementes · Packungsgrößen: 2')).toBeInTheDocument();
+    expect(screen.getByText(`Lieferantendaten von ${north}, Saatgutstatus: Konventionell → Bio`)).toBeInTheDocument();
     // Testing Library collapses the no-break space Intl puts before the currency code.
-    expect(screen.getByText(`Angebot von ${north}: neue Packungsgröße 100 Korn zu 4,00 EUR`)).toBeInTheDocument();
-    expect(screen.getByText(`Angebot von ${north}, Packungsgröße 10 g: 2,50 EUR → 0,00 EUR`)).toBeInTheDocument();
+    expect(screen.getByText(`Lieferantendaten von ${north}: neue Packungsgröße 100 Korn zu 4,00 EUR`)).toBeInTheDocument();
+    expect(screen.getByText(`Lieferantendaten von ${north}, Packungsgröße 10 g: 2,50 EUR → 0,00 EUR`)).toBeInTheDocument();
     expect(screen.getByText(`Für den Saatgutbedarf ausgewählt: kein Lieferant → ${north}`)).toBeInTheDocument();
   });
 
@@ -248,7 +248,7 @@ describe('CropsImportDialog', () => {
     }] })} hasImportableEntries confirmUpdates={false} onConfirmUpdatesChange={vi.fn()}
     onClose={vi.fn()} onImportStart={vi.fn()} t={t} />);
     expect(screen.queryByText('import.offers.exemptionRecheck')).not.toBeInTheDocument();
-    expect(screen.getByText('Lieferantenangebote: 1 · Packungsgrößen: 0')).toBeInTheDocument();
+    expect(screen.getByText('Lieferantendaten: 1 · Packungsgrößen: 0')).toBeInTheDocument();
   });
 
   it('names the rejected field and value instead of the raw validation payload', () => {

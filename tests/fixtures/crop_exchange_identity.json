@@ -1,0 +1,28 @@
+{
+  "description": "Crop, variety and supplier matching of portable crop workbooks (#2135). The backend's normalize_text/normalize_supplier_name (farm/utils/normalization.py) and the frontend's crops/exchangeIdentity.ts are tested against the same cases; an empty result means no value.",
+  "text": [
+    ["Karotte", "karotte"],
+    ["  Nantaise   2 ", "nantaise 2"],
+    ["Nantaise\t2", "nantaise 2"],
+    ["Straße", "strasse"],
+    ["STRASSE", "strasse"],
+    ["Möhre", "möhre"],
+    ["Mohre", "mohre"],
+    ["Coração", "coração"],
+    ["Cœur de bœuf", "cœur de bœuf"],
+    ["Early (F1)", "early (f1)"],
+    ["Early F1", "early f1"],
+    ["   ", ""]
+  ],
+  "supplier": [
+    ["Saatgut, Nord; \"Bio\"", "saatgut, nord; \"bio\""],
+    ["Sementes, Coração", "sementes, coração"],
+    ["  Bingenheimer   Saatgut AG ", "bingenheimer saatgut"],
+    ["Reinsaat GmbH", "reinsaat"],
+    ["Seeds Co. KG", "seeds"],
+    ["Green Inc.", "green"],
+    ["Arche Noah", "arche noah"],
+    ["Sativa e.U.", "sativa"],
+    ["   ", ""]
+  ]
+}

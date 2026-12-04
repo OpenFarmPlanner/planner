@@ -4,7 +4,7 @@ The Crops dialog and its import template use the browser writers in
 `frontend/src/export/`. The format order is ODS, XLSX, CSV. The Crops dialog
 writes its CSV choice as a ZIP of CSV files, labelled **CSV (.zip)**, because
 the export has several tables (see
-[crop spreadsheet import](crop-spreadsheet-import.md#supplier-offers-2000)).
+[crop spreadsheet import](crop-spreadsheet-import.md#supplier-data-2000-2135)).
 It also offers its portable JSON format and saves the last successful choice
 under `ofp.crops.exportFormat`; the stored value `csv` keeps meaning this
 archive. The import template stays a single sheet. Other dialogs can use `TABULAR_FORMATS` and
@@ -56,9 +56,12 @@ from the crop adapter in the chosen language.
 ## Workbook formulas and layout
 
 A sheet can carry a `layout` (ignored by CSV): a bold, frozen header row,
-`hiddenColumns` written as a collapsed column group, and `validations`, list
-dropdowns over another sheet's column or fixed labels with an optional input
-hint. Dropdowns only warn. A cell can also be a `TabularFormula`, built from
+`hiddenColumns` written as a collapsed column group, `hidden` for a technical
+sheet (never the first; hidden, not protected, and still read back by the
+readers), and `validations`, list dropdowns over another sheet's column or
+fixed labels with an optional input hint. Dropdowns only warn.
+`distinctHeadings` numbers repeated headings of one sheet, so every heading
+maps to one column; the crop export records that mapping in its manifest. A cell can also be a `TabularFormula`, built from
 the expression tree in `export/workbookFormula.ts` and rendered as Excel A1
 syntax (XLSX) or OpenFormula (ODS); the formula carries its export-time value,
 which CSV writes instead. Formulas are generated only from that tree, never

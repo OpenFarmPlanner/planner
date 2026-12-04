@@ -80,7 +80,7 @@ const offersOf = (data: Record<string, unknown>): PortableOffer[] => (
   Array.isArray(data.supplier_offers) ? data.supplier_offers as PortableOffer[] : []
 );
 
-/** "Supplier offers: 2 · Package sizes: 4" and the selection, for a crop the import creates. */
+/** "Supplier data: 2 · Package sizes: 4" and the selection, for a crop the import creates. */
 export const formatNewCropOffers = (data: Record<string, unknown>, t: TFunction<'crops'>): string[] => {
   const offers = offersOf(data);
   const lines = offers.length ? [t('import.offers.summary', {

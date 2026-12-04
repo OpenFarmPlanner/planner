@@ -726,55 +726,63 @@
       "safetyPercentDirect": "Siembra directa: Recargo de seguridad de semillas (%)",
       "safetyPercentPreCultivation": "Trasplante: Recargo de seguridad de semillas (%)",
       "cropKey": "Clave del cultivo",
-      "offerKey": "Clave de la oferta",
+      "crop": "Cultivo",
+      "supplier": "Proveedor",
+      "currency": "Moneda",
+      "offerKey": "Clave de los datos de proveedores",
       "supplierHomepage": "Sitio web del proveedor",
-      "offerSupplierUrl": "Enlace del proveedor de la oferta",
+      "offerSupplierUrl": "Enlace del proveedor para este cultivo",
       "legacyPrice": "Precio sin tamaño de envase",
       "infoKey": "Propiedad",
       "infoValue": "Valor",
-      "cropChoice": "Selección del cultivo",
-      "offerChoice": "Selección de la oferta",
-      "offerLinks": "Ofertas",
+      "offerLinks": "Datos de proveedores",
       "cultureLink": "Ir al cultivo",
       "packageLinks": "Tamaños de envase",
-      "offerLink": "Ir a la oferta",
+      "offerLink": "Ir a los datos de proveedores",
       "plantHealthName": "Entrada",
       "catalogueIdentity": "Referencia del catálogo",
-      "plantHealthLinks": "Plagas y enfermedades"
+      "plantHealthLinks": "Ir a las referencias del catálogo"
     },
     "formatCsvZip": "CSV (.zip)",
     "tables": {
-      "supplierOffers": "Ofertas de proveedores",
+      "supplierOffers": "Datos de proveedores",
       "packageSizes": "Tamaños de envase",
       "info": "Info del archivo",
       "guide": "Ayuda de edición",
       "plantHealth": "Plagas y enfermedades"
     },
     "links": {
-      "offers": "Ofertas ({{number}}) →",
-      "noOffers": "Sin ofertas",
+      "offers": "Proveedores ({{number}}) →",
+      "noOffers": "Sin proveedores",
       "packages": "Tamaños de envase ({{number}}) →",
       "noPackages": "Sin tamaños de envase",
       "crop": "← Cultivo",
-      "offer": "← Oferta",
+      "offer": "← Datos de proveedores",
       "plantHealth": "Entradas ({{number}}) →",
       "noPlantHealth": "Sin entradas"
     },
-    "prompts": {
-      "chooseCrop": "Elige el cultivo de la lista. Para un cultivo nuevo, introduce su clave, p. ej. {{key}}.",
-      "chooseOffer": "Elige la oferta de la lista. Para una oferta nueva, introduce su clave, p. ej. {{key}}."
-    },
     "guide": {
-      "links": "Los enlaces como «Ofertas (2) →» llevan a las filas relacionadas; «← Cultivo» y «← Oferta» vuelven atrás. En LibreOffice, mantén pulsado Ctrl al hacer clic.",
-      "keys": "Las filas se vinculan mediante claves como C1 y O1. Están en las columnas contraídas a la izquierda de «{{crops}}» y «{{offers}}» (muéstralas con +). No cambies las claves existentes.",
-      "addCrop": "Cultivo nuevo: añade una fila en «{{crops}}». Si va a tener ofertas, introduce una clave nueva como {{cropKey}} en su columna de clave.",
-      "addOffer": "Oferta nueva: añade una fila en «{{offers}}», elige el cultivo de la lista e introduce una clave de oferta nueva como {{offerKey}} en la columna de clave.",
-      "addPackage": "Tamaño de envase nuevo: añade una fila en «{{packages}}» y elige la oferta de la lista.",
-      "sorting": "Ordenar y filtrar es seguro. La importación solo usa las claves, no las posiciones de las filas, los enlaces ni los nombres mostrados por fórmulas.",
-      "selection": "La columna «{{supplier}}» de «{{crops}}» selecciona el proveedor para la necesidad de semillas; debe tener una oferta para ese cultivo.",
+      "links": "Los enlaces como «Proveedores (2) →» llevan a las filas relacionadas; «← Cultivo» y «← Datos de proveedores» vuelven atrás. En LibreOffice, mantén pulsado Ctrl al hacer clic. Las filas nuevas reciben enlaces en la próxima exportación.",
+      "addCrop": "Cultivo nuevo: añade una fila en «{{crops}}».",
+      "addOffer": "Datos de proveedor nuevos: añade una fila en «{{offers}}» y rellena «{{crop}}», «{{variety}}» y «{{supplier}}». El cultivo y la variedad deben coincidir con «{{crops}}».",
+      "addPackage": "Tamaño de envase nuevo: añade una fila en «{{packages}}» y rellena «{{crop}}», «{{variety}}» y «{{supplier}}» como en «{{offers}}». Lo más fácil es copiar una fila existente.",
+      "rename": "Puedes cambiar nombres: las filas que aún llevan el nombre anterior siguen vinculadas. La asignación no distingue mayúsculas de minúsculas e ignora los espacios de más.",
+      "keys": "Las columnas contraídas (muéstralas con +) y la hoja oculta «{{info}}» contienen las claves y la asignación de columnas para la importación. No las cambies ni las elimines.",
+      "sorting": "Ordenar y filtrar es seguro. La importación vincula las filas por cultivo, variedad y proveedor, no por posición, enlaces ni fórmulas.",
+      "selection": "«{{selection}}» en «{{crops}}» selecciona el proveedor para la necesidad de semillas. El cultivo necesita datos de ese proveedor en «{{offers}}».",
       "plantHealthNames": "Plagas y enfermedades: edita los nombres en la columna «{{names}}» de «{{crops}}», separados por «; ». Pon entre comillas un nombre que contenga «;» o comillas, p. ej. \"Roya; hojas\".",
       "plantHealthSource": "«{{source}}» decide qué se aplica: «{{own}}» usa los nombres, «{{inherited}}» usa las entradas del cultivo, «{{empty}}» guarda una selección vacía. Los nombres modificados necesitan «{{own}}».",
       "plantHealthReferences": "«{{plantHealth}}» conserva las referencias del catálogo de los nombres. No añadas entradas allí: los nombres nuevos en «{{crops}}» se convierten en nombres privados y los nombres eliminados no se importan."
+    },
+    "manifest": {
+      "table": "Tabla",
+      "sheet": "Hoja",
+      "position": "Posición",
+      "heading": "Encabezado",
+      "field": "Campo",
+      "code": "Código",
+      "label": "Etiqueta",
+      "record": "Clave"
     }
   },
   "buttons": {
@@ -874,9 +882,9 @@
       "archiveTooLarge": "El archivo ZIP es demasiado grande o contiene demasiados archivos.",
       "archiveEntry": "El archivo ZIP contiene el archivo inesperado «{{name}}». Importa solo archivos ZIP exportados desde OpenFarmPlanner.",
       "archiveNotExport": "El archivo ZIP no es una exportación de cultivos de OpenFarmPlanner.",
-      "supplierOffersInvalid": "Las ofertas de proveedores de este cultivo contienen valores no válidos.",
-      "supplierOfferCurrencyConflict": "La moneda de una oferta no coincide con los precios de envase existentes. Ajusta la moneda en el archivo o en el proyecto.",
-      "selectedSupplierWithoutOffer": "El proveedor seleccionado para la necesidad de semillas no tiene ninguna oferta para este cultivo."
+      "supplierOffersInvalid": "Los datos de proveedores de este cultivo contienen valores no válidos.",
+      "supplierOfferCurrencyConflict": "La moneda de unos datos de proveedor no coincide con los precios de envase existentes. Ajusta la moneda en el archivo o en el proyecto.",
+      "selectedSupplierWithoutOffer": "El proveedor seleccionado para la necesidad de semillas no tiene datos de proveedor para este cultivo."
     },
     "template": {
       "speciesName": "Tomate",
@@ -905,7 +913,7 @@
         "quantities": "Cantidades y rendimientos",
         "timing": "Periodos estacionales",
         "notes": "Listas con notas",
-        "suppliers": "Ofertas de proveedores",
+        "suppliers": "Datos de proveedores",
         "plantHealth": "Plagas y enfermedades"
       },
       "basics": {
@@ -952,10 +960,10 @@
       "templateSamples": "Sustituye o elimina las filas de ejemplo antes de importar tus datos.",
       "templateError": "No se ha podido cargar la plantilla.",
       "suppliers": {
-        "tables": "Además de los cultivos, los archivos exportados contienen las tablas «{{offers}}» y «{{packages}}», con una fila por oferta o por tamaño de envase.",
-        "keys": "Las filas están vinculadas mediante claves como C1 y O1. No las cambies; una clave que falta o es desconocida detiene la importación.",
+        "tables": "Además de los cultivos, los archivos exportados contienen las tablas «{{offers}}» y «{{packages}}», con una fila por proveedor y cultivo o por tamaño de envase.",
+        "keys": "Las filas se vinculan por cultivo, variedad y proveedor, sin distinguir mayúsculas de minúsculas ni espacios de más. Los datos desconocidos, ambiguos o duplicados detienen la importación con un aviso que indica la fila.",
         "selection": "«{{column}}» en los cultivos define el proveedor para la necesidad de semillas. Una celda vacía elimina la selección.",
-        "merge": "Las ofertas existentes se completan, no se sustituyen: las celdas vacías no cambian nada y se conservan las ofertas que solo existen en el proyecto."
+        "merge": "Los datos de proveedores existentes se completan, no se sustituyen: las celdas vacías no cambian nada y se conservan los datos de proveedores que solo existen en el proyecto."
       },
       "plantHealth": {
         "names": "«{{names}}»: nombres individuales separados por «; », p. ej. {{example}}. Los nombres con «;» o comillas van entre comillas. Una celda vacía no significa que el cultivo sea resistente.",
@@ -986,23 +994,29 @@
       "duplicateKey": "{{table}}, fila {{row}}: la clave {{key}} aparece más de una vez.",
       "unknownKey": "{{table}}, fila {{row}}: la clave {{key}} no remite a ninguna fila.",
       "invalidValue": "{{table}}, fila {{row}}: «{{value}}» no es válido en «{{field}}».",
-      "duplicateSupplier": "{{table}}, fila {{row}}: este cultivo ya tiene una oferta de {{value}}.",
+      "duplicateSupplier": "{{table}}, fila {{row}}: la fila {{rows}} ya tiene datos de {{value}} para este cultivo. Une las filas.",
       "missingColumn": "{{table}}: falta la columna «{{field}}».",
       "missingTable": "Falta la tabla «{{table}}».",
       "formulaCell": "{{table}}, fila {{row}}: «{{field}}» contiene una fórmula. Introduce el valor directamente.",
       "plantHealthEdited": "{{table}}, fila {{row}}: las entradas de plagas y enfermedades se han cambiado, pero el origen indica «{{value}}». Elige «{{own}}» para conservar el cambio o vacía las entradas.",
       "plantHealthAmbiguous": "{{table}}, fila {{row}}: «{{value}}» coincide con varias referencias del catálogo en «{{sheet}}». Elimina allí las filas que ya no correspondan.",
-      "plantHealthUnlisted": "{{table}}, fila {{row}}: «{{value}}» ya no figura en {{key}} y no se importará."
+      "plantHealthUnlisted": "{{table}}, fila {{row}}: «{{value}}» ya no figura en {{key}} y no se importará.",
+      "missingValue": "{{table}}, fila {{row}}: «{{field}}» está vacío.",
+      "cropNotFound": "{{table}}, fila {{row}}: «{{value}}» no está en «{{sheet}}». Comprueba el cultivo y la variedad.",
+      "cropAmbiguous": "{{table}}, fila {{row}}: «{{value}}» aparece varias veces en «{{sheet}}» (filas {{rows}}). Da variedades distintas a los cultivos o elimina la fila duplicada.",
+      "supplierDataNotFound": "{{table}}, fila {{row}}: «{{sheet}}» no tiene datos de {{supplier}} para «{{value}}». Añade allí una fila o revisa la ortografía.",
+      "duplicatePackage": "{{table}}, fila {{row}}: el tamaño de envase {{value}} de estos datos de proveedor ya está en la fila {{rows}}.",
+      "currencyMismatch": "{{table}}, fila {{row}}: la moneda {{value}} no coincide con {{expected}}. Todos los precios de envase de los mismos datos de proveedor necesitan la misma moneda."
     },
     "offers": {
-      "summary": "Ofertas de proveedores: {{offers}} · Tamaños de envase: {{packages}}",
+      "summary": "Datos de proveedores: {{offers}} · Tamaños de envase: {{packages}}",
       "selection": "Seleccionado para la necesidad de semillas: {{supplier}}",
       "noSelection": "ningún proveedor",
       "selectionChanged": "Seleccionado para la necesidad de semillas: {{current}} → {{new}}",
-      "added": "Nueva oferta de {{supplier}} · Tamaños de envase: {{packages}}",
-      "valueChanged": "Oferta de {{supplier}}, {{field}}: {{current}} → {{new}}",
-      "packageAdded": "Oferta de {{supplier}}: nuevo tamaño de envase {{package}} a {{price}}",
-      "packageRepriced": "Oferta de {{supplier}}, tamaño de envase {{package}}: {{current}} → {{new}}",
+      "added": "Nuevos datos de {{supplier}} · Tamaños de envase: {{packages}}",
+      "valueChanged": "Datos de {{supplier}}, {{field}}: {{current}} → {{new}}",
+      "packageAdded": "Datos de {{supplier}}: nuevo tamaño de envase {{package}} a {{price}}",
+      "packageRepriced": "Datos de {{supplier}}, tamaño de envase {{package}}: {{current}} → {{new}}",
       "exemptionRecheck": "El archivo contiene notas sobre la excepción para las semillas. Tras la importación, comprueba si son válidas para tu explotación, el uso previsto y el período."
     }
   },

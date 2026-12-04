@@ -707,55 +707,63 @@
       "safetyPercentDirect": "Direct sowing: Seed safety surcharge (%)",
       "safetyPercentPreCultivation": "Transplanting: Seed safety surcharge (%)",
       "cropKey": "Crop key",
-      "offerKey": "Offer key",
+      "crop": "Crop",
+      "supplier": "Supplier",
+      "currency": "Currency",
+      "offerKey": "Supplier data key",
       "supplierHomepage": "Supplier website",
-      "offerSupplierUrl": "Supplier link of the offer",
+      "offerSupplierUrl": "Supplier link for this crop",
       "legacyPrice": "Price without package size",
       "infoKey": "Property",
       "infoValue": "Value",
-      "cropChoice": "Crop selection",
-      "offerChoice": "Offer selection",
-      "offerLinks": "Offers",
+      "offerLinks": "Supplier data",
       "cultureLink": "Go to crop",
       "packageLinks": "Package sizes",
-      "offerLink": "Go to offer",
+      "offerLink": "Go to supplier data",
       "plantHealthName": "Entry",
       "catalogueIdentity": "Catalogue reference",
-      "plantHealthLinks": "Pests and diseases"
+      "plantHealthLinks": "Go to catalogue references"
     },
     "formatCsvZip": "CSV (.zip)",
     "tables": {
-      "supplierOffers": "Supplier offers",
+      "supplierOffers": "Supplier data",
       "packageSizes": "Package sizes",
       "info": "File info",
       "guide": "Editing help",
       "plantHealth": "Pests and diseases"
     },
     "links": {
-      "offers": "Offers ({{number}}) →",
-      "noOffers": "No offers",
+      "offers": "Suppliers ({{number}}) →",
+      "noOffers": "No suppliers",
       "packages": "Package sizes ({{number}}) →",
       "noPackages": "No package sizes",
       "crop": "← Crop",
-      "offer": "← Offer",
+      "offer": "← Supplier data",
       "plantHealth": "Entries ({{number}}) →",
       "noPlantHealth": "No entries"
     },
-    "prompts": {
-      "chooseCrop": "Choose the crop from the list. For a new crop, enter its key, e.g. {{key}}.",
-      "chooseOffer": "Choose the offer from the list. For a new offer, enter its key, e.g. {{key}}."
-    },
     "guide": {
-      "links": "Links such as “Offers (2) →” jump to the related rows; “← Crop” and “← Offer” lead back. In LibreOffice, hold Ctrl while clicking.",
-      "keys": "Rows are linked by keys such as C1 and O1. They are in the collapsed columns on the left of “{{crops}}” and “{{offers}}” (show them with +). Do not change existing keys.",
-      "addCrop": "New crop: add a row in “{{crops}}”. If it gets offers, enter a new key such as {{cropKey}} in its key column.",
-      "addOffer": "New offer: add a row in “{{offers}}”, choose the crop from the list and enter a new offer key such as {{offerKey}} in the key column.",
-      "addPackage": "New package size: add a row in “{{packages}}” and choose the offer from the list.",
-      "sorting": "Sorting and filtering are safe. The import only uses the keys, not row positions, links or names shown by formulas.",
-      "selection": "The “{{supplier}}” column in “{{crops}}” selects the supplier for the seed demand; it needs an offer for that crop.",
+      "links": "Links such as “Suppliers (2) →” jump to the related rows; “← Crop” and “← Supplier data” lead back. In LibreOffice, hold Ctrl while clicking. New rows get links at the next export.",
+      "addCrop": "New crop: add a row in “{{crops}}”.",
+      "addOffer": "New supplier data: add a row in “{{offers}}” and fill in “{{crop}}”, “{{variety}}” and “{{supplier}}”. Crop and variety must match “{{crops}}”.",
+      "addPackage": "New package size: add a row in “{{packages}}” and fill in “{{crop}}”, “{{variety}}” and “{{supplier}}” as in “{{offers}}”. Copying an existing row is easiest.",
+      "rename": "Renaming is possible: rows that still show the old name stay linked. Matching ignores upper and lower case and extra spaces.",
+      "keys": "Collapsed columns (show them with +) and the hidden sheet “{{info}}” hold keys and the column mapping for the import. Do not change or delete them.",
+      "sorting": "Sorting and filtering are safe. The import links rows by crop, variety and supplier, not by row positions, links or formulas.",
+      "selection": "“{{selection}}” in “{{crops}}” selects the supplier for seed demand. The crop needs supplier data from that supplier in “{{offers}}”.",
       "plantHealthNames": "Pests and diseases: edit the names in the “{{names}}” column of “{{crops}}”, separated by “; ”. Put a name containing “;” or quotes in quotes, e.g. \"Rust; leaves\".",
       "plantHealthSource": "“{{source}}” decides what applies: “{{own}}” uses the names, “{{inherited}}” uses the crop’s entries, “{{empty}}” saves an empty selection. Changed names need “{{own}}”.",
       "plantHealthReferences": "“{{plantHealth}}” keeps the catalogue references of the names. Do not add entries there: new names in “{{crops}}” become private names, and deleted names are not imported."
+    },
+    "manifest": {
+      "table": "Table",
+      "sheet": "Sheet",
+      "position": "Position",
+      "heading": "Heading",
+      "field": "Field",
+      "code": "Code",
+      "label": "Label",
+      "record": "Key"
     }
   },
   "buttons": {
@@ -846,9 +854,9 @@
       "archiveTooLarge": "The ZIP archive is too large or contains too many files.",
       "archiveEntry": "The ZIP archive contains the unexpected file “{{name}}”. Only import archives you exported from OpenFarmPlanner.",
       "archiveNotExport": "The ZIP archive is not an OpenFarmPlanner crop export.",
-      "supplierOffersInvalid": "The supplier offers of this crop contain invalid values.",
-      "supplierOfferCurrencyConflict": "The currency of an offer differs from existing package prices. Adjust the currency in the file or in the project.",
-      "selectedSupplierWithoutOffer": "The supplier selected for seed demand has no offer for this crop."
+      "supplierOffersInvalid": "The supplier data of this crop contains invalid values.",
+      "supplierOfferCurrencyConflict": "The currency of supplier data differs from existing package prices. Adjust the currency in the file or in the project.",
+      "selectedSupplierWithoutOffer": "The supplier selected for seed demand has no supplier data for this crop."
     },
     "template": {
       "speciesName": "Tomato",
@@ -877,7 +885,7 @@
         "quantities": "Quantities and yields",
         "timing": "Seasonal time windows",
         "notes": "Lists with notes",
-        "suppliers": "Supplier offers",
+        "suppliers": "Supplier data",
         "plantHealth": "Pests and diseases"
       },
       "basics": {
@@ -924,10 +932,10 @@
       "templateSamples": "Replace or delete the example rows before importing your data.",
       "templateError": "The template could not be loaded.",
       "suppliers": {
-        "tables": "Besides the crops, exported files contain the tables “{{offers}}” and “{{packages}}”, with one row per offer or package size.",
-        "keys": "Rows are linked by keys such as C1 and O1. Do not change them; missing or unknown keys stop the import.",
+        "tables": "Besides the crops, exported files contain the tables “{{offers}}” and “{{packages}}”, with one row per supplier and crop or per package size.",
+        "keys": "Rows are matched by crop, variety and supplier, ignoring upper and lower case and extra spaces. Unknown, ambiguous or duplicate entries stop the import with a message naming the row.",
         "selection": "“{{column}}” in the crops sets the supplier for seed demand. An empty cell clears the selection.",
-        "merge": "Existing offers are added to, not replaced: empty cells change nothing, and offers that exist only in the project are kept."
+        "merge": "Existing supplier data is added to, not replaced: empty cells change nothing, and supplier data that exists only in the project is kept."
       },
       "plantHealth": {
         "names": "“{{names}}”: individual names separated by “; ”, e.g. {{example}}. Names containing “;” or quotes are put in quotes. An empty cell does not mean that the crop is resistant.",
@@ -958,23 +966,29 @@
       "duplicateKey": "{{table}}, row {{row}}: The key {{key}} appears more than once.",
       "unknownKey": "{{table}}, row {{row}}: The key {{key}} does not refer to any row.",
       "invalidValue": "{{table}}, row {{row}}: “{{value}}” is not valid in “{{field}}”.",
-      "duplicateSupplier": "{{table}}, row {{row}}: This crop already has an offer from {{value}}.",
+      "duplicateSupplier": "{{table}}, row {{row}}: Row {{rows}} already has supplier data from {{value}} for this crop. Merge the rows.",
       "missingColumn": "{{table}}: The column “{{field}}” is missing.",
       "missingTable": "The table “{{table}}” is missing.",
       "formulaCell": "{{table}}, row {{row}}: “{{field}}” contains a formula. Enter the value itself.",
       "plantHealthEdited": "{{table}}, row {{row}}: The pest and disease entries were changed, but the source says “{{value}}”. Choose “{{own}}” to keep the change, or clear the entries.",
       "plantHealthAmbiguous": "{{table}}, row {{row}}: “{{value}}” matches several catalogue references in “{{sheet}}”. Delete the rows there that no longer apply.",
-      "plantHealthUnlisted": "{{table}}, row {{row}}: “{{value}}” is no longer listed for {{key}} and will not be imported."
+      "plantHealthUnlisted": "{{table}}, row {{row}}: “{{value}}” is no longer listed for {{key}} and will not be imported.",
+      "missingValue": "{{table}}, row {{row}}: “{{field}}” is empty.",
+      "cropNotFound": "{{table}}, row {{row}}: “{{value}}” is not in “{{sheet}}”. Check the crop and variety.",
+      "cropAmbiguous": "{{table}}, row {{row}}: “{{value}}” appears more than once in “{{sheet}}” (rows {{rows}}). Give the crops different varieties or delete the duplicate row.",
+      "supplierDataNotFound": "{{table}}, row {{row}}: “{{sheet}}” has no supplier data from {{supplier}} for “{{value}}”. Add a row there or check the spelling.",
+      "duplicatePackage": "{{table}}, row {{row}}: The package size {{value}} of this supplier data is already in row {{rows}}.",
+      "currencyMismatch": "{{table}}, row {{row}}: The currency {{value}} differs from {{expected}}. All package prices of the same supplier data need one currency."
     },
     "offers": {
-      "summary": "Supplier offers: {{offers}} · Package sizes: {{packages}}",
+      "summary": "Supplier data: {{offers}} · Package sizes: {{packages}}",
       "selection": "Selected for seed demand: {{supplier}}",
       "noSelection": "no supplier",
       "selectionChanged": "Selected for seed demand: {{current}} → {{new}}",
-      "added": "New offer from {{supplier}} · Package sizes: {{packages}}",
-      "valueChanged": "Offer from {{supplier}}, {{field}}: {{current}} → {{new}}",
-      "packageAdded": "Offer from {{supplier}}: new package size {{package}} at {{price}}",
-      "packageRepriced": "Offer from {{supplier}}, package size {{package}}: {{current}} → {{new}}",
+      "added": "New supplier data from {{supplier}} · Package sizes: {{packages}}",
+      "valueChanged": "Supplier data from {{supplier}}, {{field}}: {{current}} → {{new}}",
+      "packageAdded": "Supplier data from {{supplier}}: new package size {{package}} at {{price}}",
+      "packageRepriced": "Supplier data from {{supplier}}, package size {{package}}: {{current}} → {{new}}",
       "exemptionRecheck": "The file contains seed exemption notes. After importing, check whether they apply to your farm, intended use and period."
     }
   },

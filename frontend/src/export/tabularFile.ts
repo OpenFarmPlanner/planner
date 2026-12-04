@@ -94,7 +94,7 @@ function csvCell(value: TabularCell, text: string): string {
 
 /** XLSX `cellXfs` indexes and ODS cell style names of the written styles. */
 const XLSX_STYLE = { date: 1, header: 2, link: 3 } as const;
-const ODS_STYLE = { header: 'ceh', link: 'cel', date: 'ced', dateData: 'N1' } as const;
+const ODS_STYLE = { header: 'ceh', link: 'cel', date: 'ced', dateData: 'N1', hiddenTable: 'tah' } as const;
 
 interface CellContext { row: number; col: number; header: boolean; validation?: string; dateText?: string }
 
@@ -210,7 +210,8 @@ function xlsxFile(sheets: WrittenSheet[], dateParts: DatePart[]): Uint8Array {
     files[`xl/${path}`] = strToU8(xlsxWorksheet(sheet, index));
     types.push(`<Override PartName="/xl/${path}" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`);
     relations.push(`<Relationship Id="rId${id}" Type="${OFFICE_REL}/worksheet" Target="${path}"/>`);
-    entries.push(`<sheet name="${xml(sheet.name)}" sheetId="${id}" r:id="rId${id}"/>`);
+    const state = sheet.layout.hidden && index > 0 ? ' state="hidden"' : '';
+    entries.push(`<sheet name="${xml(sheet.name)}" sheetId="${id}"${state} r:id="rId${id}"/>`);
   });
   // Generated formulas carry their export-time results; applications recalculate them on opening.
   const calc = sheets.some(sheet => sheet.hasFormula) ? '<calcPr fullCalcOnLoad="1"/>' : '';
@@ -280,18 +281,21 @@ function odsSettings(sheets: WrittenSheet[]): string {
 
 function odsFile(sheets: WrittenSheet[], dateParts: DatePart[], locale: string): Uint8Array {
   const styles = new Map<number, string>();
-  const tables = sheets.map(sheet => (
-    `<table:table table:name="${xml(sheet.name)}">${odsColumns(sheet.widths, sheet.layout, styles)}${sheet.data}${odsValidatedRows(sheet)}</table:table>`
-  )).join('');
+  const tables = sheets.map((sheet, index) => {
+    const hidden = sheet.layout.hidden && index > 0 ? ` table:style-name="${ODS_STYLE.hiddenTable}"` : '';
+    return `<table:table table:name="${xml(sheet.name)}"${hidden}>${odsColumns(sheet.widths, sheet.layout, styles)}${sheet.data}${odsValidatedRows(sheet)}</table:table>`;
+  }).join('');
   const namespaces = ['office', 'style', 'table', 'text'].map(ns => `xmlns:${ns}="${ODF}:${ns}:1.0"`).join(' ');
   const dateStyles = `${odsDateStyle(dateParts, locale)}<style:style style:name="${ODS_STYLE.date}" style:family="table-cell" style:data-style-name="${ODS_STYLE.dateData}"/>`;
+  const tableStyles = sheets.some((sheet, index) => sheet.layout.hidden && index > 0)
+    ? `<style:style style:name="${ODS_STYLE.hiddenTable}" style:family="table"><style:table-properties table:display="false"/></style:style>` : '';
   const cellStyles = `<style:style style:name="${ODS_STYLE.header}" style:family="table-cell"><style:text-properties fo:font-weight="bold"/></style:style><style:style style:name="${ODS_STYLE.link}" style:family="table-cell"><style:text-properties fo:color="#0563c1" style:text-underline-style="solid" style:text-underline-width="auto" style:text-underline-color="font-color"/></style:style>`;
-  // Lookups match "key · label" choices with a trailing wildcard, as Excel does.
+  // COUNTIF and MATCH criteria follow Excel's wildcard semantics, so both applications count alike.
   const calculation = '<table:calculation-settings table:use-wildcards="true" table:use-regular-expressions="false"/>';
   return zipSync({
     mimetype: [strToU8(TABULAR_MIME.ods), { level: 0 }],
     'META-INF/manifest.xml': strToU8(`${XML}<manifest:manifest xmlns:manifest="${ODF}:manifest:1.0" manifest:version="1.2"><manifest:file-entry manifest:full-path="/" manifest:media-type="${TABULAR_MIME.ods}"/><manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/><manifest:file-entry manifest:full-path="settings.xml" manifest:media-type="text/xml"/></manifest:manifest>`),
-    'content.xml': strToU8(`${XML}<office:document-content ${namespaces} xmlns:fo="${ODF}:xsl-fo-compatible:1.0" xmlns:number="${ODF}:datastyle:1.0" xmlns:of="${ODF}:of:1.2" office:version="1.2"><office:automatic-styles>${[...styles.values()].join('')}${dateStyles}${cellStyles}</office:automatic-styles><office:body><office:spreadsheet>${calculation}${odsValidations(sheets)}${tables}</office:spreadsheet></office:body></office:document-content>`),
+    'content.xml': strToU8(`${XML}<office:document-content ${namespaces} xmlns:fo="${ODF}:xsl-fo-compatible:1.0" xmlns:number="${ODF}:datastyle:1.0" xmlns:of="${ODF}:of:1.2" office:version="1.2"><office:automatic-styles>${[...styles.values()].join('')}${dateStyles}${cellStyles}${tableStyles}</office:automatic-styles><office:body><office:spreadsheet>${calculation}${odsValidations(sheets)}${tables}</office:spreadsheet></office:body></office:document-content>`),
     'settings.xml': strToU8(odsSettings(sheets)),
   });
 }

@@ -23,6 +23,11 @@ export type SpreadsheetColumnDef = {
   /** Still read from older files, never written. */
   importOnly?: boolean;
   /**
+   * The heading of the multi-table crop export where it means more than in a
+   * single sheet; the import reads both headings.
+   */
+  portableHeaderKey?: string;
+  /**
    * `range` only: the lower and upper field the cell is exported from
    * ("18–25", or "2" when both are equal). The backend import splits it.
    */
@@ -208,6 +213,8 @@ export const CROP_COLUMNS: SpreadsheetColumnDef[] = [
   {
     key: 'supplier_name',
     headerKey: 'form.supplier',
+    // In the multi-table export this column is the seed-demand selection, not one of the linked suppliers.
+    portableHeaderKey: 'history.fieldLabels.selectedSeedDemandSupplier',
     aliases: ['lieferant', 'seed_supplier', 'hersteller', 'lieferanten'],
     type: 'string',
   },
@@ -580,6 +587,7 @@ export const buildHeaderToKeyMap = (...translators: SpreadsheetT[]): Map<string,
   for (const t of translators) {
     for (const col of getLocalizedCropColumns(t)) {
       map.set(normalizeHeaderForLookup(col.header), col.key);
+      if (col.portableHeaderKey) map.set(normalizeHeaderForLookup(t(col.portableHeaderKey)), col.key);
     }
   }
   for (const col of CROP_COLUMNS) {
