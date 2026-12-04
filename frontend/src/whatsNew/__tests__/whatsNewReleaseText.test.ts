@@ -5,8 +5,10 @@ import type { WhatsNewPublication } from '../types';
 import { overviewMetadata, releaseLabels } from '../whatsNewReleaseText';
 
 // Midday UTC, so the calendar day is the same in every test time zone.
-const publication = (id: number, version: string, day: number, hour = 12): WhatsNewPublication => ({
-  id, version, date: `2026-12-0${day}T${hour}:00:00+00:00`,
+const publication = (
+  id: number, version: string, day: number, hour = 12, second = 0,
+): WhatsNewPublication => ({
+  id, version, date: `2026-12-0${day}T${hour}:00:${String(second).padStart(2, '0')}+00:00`,
 });
 
 function text(language: string) {
@@ -71,5 +73,14 @@ describe('release labels', () => {
     expect(labels[1]).toMatch(/^Version 1\.8\.0 · 1\. Dezember 2026 um \d{2}:\d{2}$/);
     expect(labels[0]).not.toBe(labels[1]);
     expect(labels[2]).toBe('Version 1.7.0 · 1. Dezember 2026');
+  });
+
+  it('adds seconds only where two publications share the minute as well', () => {
+    const labels = text('de').labels([
+      publication(3, '1.8.0', 1, 14), publication(2, '1.8.0', 1, 12, 40), publication(1, '1.8.0', 1, 12, 5),
+    ]);
+    expect(labels[0]).toMatch(/^Version 1\.8\.0 · 1\. Dezember 2026 um \d{2}:\d{2}$/);
+    expect(labels[1]).toMatch(/^Version 1\.8\.0 · 1\. Dezember 2026 um \d{2}:\d{2}:40$/);
+    expect(labels[2]).toMatch(/^Version 1\.8\.0 · 1\. Dezember 2026 um \d{2}:\d{2}:05$/);
   });
 });

@@ -5,7 +5,12 @@ import { resolveLocaleFromLanguage } from '../utils/numberLocalization';
 import type { WhatsNewPublication } from './types';
 
 const DAY: Intl.DateTimeFormatOptions = { dateStyle: 'long' };
-const DAY_AND_TIME: Intl.DateTimeFormatOptions = { dateStyle: 'long', timeStyle: 'short' };
+/** Ever finer dates, used only for publications whose coarser label is shared. */
+const LABEL_PRECISIONS: readonly Intl.DateTimeFormatOptions[] = [
+  DAY,
+  { dateStyle: 'long', timeStyle: 'short' },
+  { dateStyle: 'long', timeStyle: 'medium' },
+];
 
 type NavigationT = TFunction<'navigation'>;
 
@@ -21,7 +26,8 @@ function releaseLine(t: NavigationT, locale: string, versions: string[], date: s
 /**
  * "Version 1.8.0 · 4 December 2026" per publication, keyed by its identity.
  * Publications that would read alike (an unchanged-version hotfix on the
- * same day) also show the time, so separate sections never look duplicated.
+ * same day) also show the time, with seconds if the minute is shared too,
+ * so separate sections never look duplicated.
  */
 export function releaseLabels(
   releases: readonly WhatsNewPublication[], t: NavigationT, locale: string,
@@ -30,12 +36,19 @@ export function releaseLabels(
     t, locale, release.version ? [release.version] : [],
     new Intl.DateTimeFormat(locale, options).format(new Date(release.date)),
   );
-  const byDay = releases.map(release => label(release, DAY));
-  const repeated = new Set(byDay.filter((text, index) => byDay.indexOf(text) !== index));
-  return new Map(releases.map((release, index) => [
-    release.id,
-    repeated.has(byDay[index]) ? label(release, DAY_AND_TIME) : byDay[index],
-  ]));
+  const labels = new Map<number, string>();
+  let ambiguous = [...releases];
+  LABEL_PRECISIONS.forEach((options, level) => {
+    const texts = ambiguous.map(release => label(release, options));
+    const finest = level === LABEL_PRECISIONS.length - 1;
+    ambiguous = ambiguous.filter((release, index) => {
+      const shared = texts.indexOf(texts[index]) !== texts.lastIndexOf(texts[index]);
+      if (shared && !finest) return true;
+      labels.set(release.id, texts[index]);
+      return false;
+    });
+  });
+  return new Map(releases.map(release => [release.id, labels.get(release.id) ?? '']));
 }
 
 /**
