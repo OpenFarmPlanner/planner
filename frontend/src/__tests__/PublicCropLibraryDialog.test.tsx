@@ -546,6 +546,108 @@ describe('PublicCropLibraryDialog', () => {
     expect(searchInput).toHaveFocus();
   });
 
+  it('returns from a mobile entry to the filtered results with the back control', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    renderDialog({ open: true, loading: false, error: null, importingId: null, crops: [crop, lettuceCrop, carrotCrop],
+      onClose, onSearch: vi.fn(), onImport: vi.fn() });
+    const filterLabel = i18n.t('filters.openAdvanced', { ns: 'crops' });
+    const growthDaysMinLabel = i18n.t('filters.growthDaysMin', { ns: 'crops' });
+
+    await user.type(screen.getByRole('textbox'), 'a');
+    await user.click(screen.getByRole('button', { name: filterLabel }));
+    await user.type(screen.getByLabelText(growthDaysMinLabel), '50');
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('option', { name: 'Salat' })).not.toBeInTheDocument();
+    await user.click(await screen.findByRole('option', { name: 'Tomate (Roma)' }));
+
+    expect(screen.getByRole('heading', { level: 6, name: 'Tomate (Roma)' })).toBeInTheDocument();
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    await waitFor(() => expect(window.history.state).toMatchObject({
+      openFarmPlannerPublicCropLibrary: expect.any(String),
+      openFarmPlannerPublicCropLibraryDetail: expect.any(String),
+    }));
+
+    await user.click(screen.getByRole('button', { name: 'Zurück zur Liste' }));
+
+    const selectedResult = await screen.findByRole('option', { name: 'Tomate (Roma)' });
+    await waitFor(() => expect(selectedResult).toHaveFocus());
+    expect(selectedResult).toHaveAttribute('aria-selected', 'true');
+    expect(screen.queryByRole('button', { name: 'Zurück zur Liste' })).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox')).toHaveValue('a');
+    expect(screen.getByRole('option', { name: 'Möhre' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Salat' })).not.toBeInTheDocument();
+    await waitFor(() => expect(window.history.state).not.toHaveProperty('openFarmPlannerPublicCropLibraryDetail'));
+    expect(window.history.state).toMatchObject({ openFarmPlannerPublicCropLibrary: expect.any(String) });
+    await user.click(screen.getByRole('button', { name: filterLabel }));
+    expect(screen.getByLabelText(growthDaysMinLabel)).toHaveValue(50);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('steps back from a mobile entry to the results on browser Back and closes on the next Back', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    renderDialog({ open: true, loading: false, error: null, importingId: null, crops: [crop, lettuceCrop],
+      onClose, onSearch: vi.fn(), onImport: vi.fn() });
+
+    await user.click(await screen.findByRole('option', { name: 'Tomate' }));
+    expect(screen.getByRole('heading', { level: 6, name: 'Tomate (Roma)' })).toBeInTheDocument();
+    await waitFor(() => expect(window.history.state).toMatchObject({
+      openFarmPlannerPublicCropLibraryDetail: expect.any(String),
+    }));
+
+    act(() => {
+      window.history.back();
+    });
+
+    const selectedResult = await screen.findByRole('option', { name: 'Tomate (Roma)' });
+    await waitFor(() => expect(selectedResult).toHaveFocus());
+    expect(screen.queryByRole('heading', { level: 6, name: 'Tomate (Roma)' })).not.toBeInTheDocument();
+    expect(window.history.state).toMatchObject({ openFarmPlannerPublicCropLibrary: expect.any(String) });
+    expect(window.history.state).not.toHaveProperty('openFarmPlannerPublicCropLibraryDetail');
+    expect(onClose).not.toHaveBeenCalled();
+
+    act(() => {
+      window.history.back();
+    });
+
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  });
+
+  it('keeps Escape returning from a mobile entry to the results and closing from the list', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    renderDialog({ open: true, loading: false, error: null, importingId: null, crops: [crop, lettuceCrop],
+      initialSelectedId: crop.id, onClose, onSearch: vi.fn(), onImport: vi.fn() });
+
+    expect(await screen.findByRole('heading', { level: 6, name: 'Tomate (Roma)' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+
+    const selectedResult = await screen.findByRole('option', { name: 'Tomate (Roma)' });
+    await waitFor(() => expect(selectedResult).toHaveFocus());
+    expect(onClose).not.toHaveBeenCalled();
+
+    await user.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the desktop split view without a back control or step history entry', async () => {
+    mockDesktopViewport();
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    renderDialog({ open: true, loading: false, error: null, importingId: null, crops: [crop, lettuceCrop],
+      onClose, onSearch: vi.fn(), onImport: vi.fn() });
+
+    await user.click(await screen.findByRole('option', { name: 'Tomate' }));
+
+    expect(screen.getByRole('heading', { level: 6, name: 'Tomate (Roma)' })).toBeInTheDocument();
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Zurück zur Liste' })).not.toBeInTheDocument();
+    expect(window.history.state).toEqual({ page: 'crops' });
+    await user.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it('shows the community contribution empty state on mobile when the library is empty', async () => {
     renderDialog(
       {

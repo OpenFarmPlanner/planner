@@ -1008,6 +1008,7 @@
     "dialogTitle": "Import from crop library",
     "openFullPage": "Open crop library",
     "importDialog": {
+      "backToList": "Back to list",
       "noSelectionTitle": "The crop library grows with the community",
       "noSelectionDescription": "Share your proven crops and varieties with others. The more farms take part, the better the library becomes for everyone.",
       "shareHint": "Share your own crops with the icon <statusIcon/> next to the crop in your crop list, or with “{{shareAction}}” in the crop."

@@ -1008,6 +1008,7 @@
     "dialogTitle": "Aus Kulturbibliothek importieren",
     "openFullPage": "Kulturbibliothek öffnen",
     "importDialog": {
+      "backToList": "Zurück zur Liste",
       "noSelectionTitle": "Die Kulturbibliothek wächst mit der Community",
       "noSelectionDescription": "Teile deine bewährten Kulturen und Sorten mit anderen. Je mehr Betriebe mitmachen, desto besser wird die Bibliothek für alle.",
       "shareHint": "Teile eigene Kulturen über das Symbol <statusIcon/> neben der Kultur in deiner Kulturliste oder mit „{{shareAction}}“ in der Kultur."

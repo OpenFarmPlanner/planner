@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { apiRequest, loginWithDeterministicProject, resetE2EScenario, waitForPageStable } from './utils';
 
 type CropSpecies = {
@@ -20,14 +20,16 @@ type PublishResponse = {
   };
 };
 
-async function publishUniquePublicCrop(page: Page): Promise<PublishResponse['public_crop']> {
+async function publishUniquePublicCrop(
+  page: Page,
+  variety = `E2E Kollaboration ${Date.now()}`,
+): Promise<PublishResponse['public_crop']> {
   const speciesResponse = await apiRequest<{ results: CropSpecies[] }>(page, 'GET', '/crop-species/');
   const species = speciesResponse.results[0];
   expect(species).toBeTruthy();
-  const uniqueSuffix = Date.now();
   const crop = await apiRequest<Crop>(page, 'POST', '/crops/', {
     name: species.name,
-    variety: `E2E Kollaboration ${uniqueSuffix}`,
+    variety,
     crop_species: species.id,
     cultivation_type: 'pre_cultivation',
     cultivation_types: ['pre_cultivation'],
@@ -184,6 +186,126 @@ test('public crop library supports quick import, direct edit, versions, discussi
     await expect(mobileSelector).not.toBeVisible();
     await expect(page.getByText(publicCrop.variety).first()).toBeVisible();
     await expect(page.locator('body')).not.toHaveCSS('overflow-x', 'scroll');
+  } finally {
+    await resetE2EScenario(request, scenarioId);
+  }
+});
+
+const quickImportDialog = (page: Page): Locator => page.getByRole('dialog', { name: 'Aus Kulturbibliothek importieren' });
+const libraryResult = (page: Page, variety: string): Locator =>
+  quickImportDialog(page).getByRole('option', { name: new RegExp(variety) });
+const libraryEntryHeading = (page: Page, variety: string): Locator =>
+  quickImportDialog(page).getByRole('heading', { level: 6, name: new RegExp(variety) });
+
+/**
+ * Publishes two varieties from the fixture project, then switches to a new,
+ * empty project in which neither is imported yet.
+ */
+async function publishTwoEntriesForAnotherProject(page: Page, label: string): Promise<PublishResponse['public_crop'][]> {
+  const entries = [
+    await publishUniquePublicCrop(page, `${label} Alpha`),
+    await publishUniquePublicCrop(page, `${label} Beta`),
+  ];
+  const target = await apiRequest<{ id: number }>(page, 'POST', '/projects/', { name: `${label} Zielbetrieb` });
+  await apiRequest(page, 'POST', '/projects-switch/', { project_id: target.id });
+  await page.evaluate((id) => localStorage.setItem('activeProjectId', String(id)), target.id);
+  return entries;
+}
+
+async function openQuickImportDialog(page: Page, query: string): Promise<void> {
+  await page.goto('/app/crops?library=true');
+  await expect(quickImportDialog(page)).toBeVisible();
+  await quickImportDialog(page).getByLabel('Kulturen suchen').fill(query);
+}
+
+async function openLibraryEntry(page: Page, variety: string): Promise<void> {
+  await libraryResult(page, variety).tap();
+  await expect(libraryEntryHeading(page, variety)).toBeVisible();
+  await expect(libraryResult(page, variety)).toHaveCount(0);
+}
+
+const libraryHistoryKeys = (page: Page): Promise<string[]> => page.evaluate(
+  () => Object.keys(window.history.state ?? {}).filter((key) => key.startsWith('openFarmPlannerPublicCropLibrary')),
+);
+
+test.describe('quick import dialog on touch phones', () => {
+  test.use({ hasTouch: true });
+
+  for (const viewport of [{ width: 375, height: 800 }, { width: 800, height: 375 }]) {
+    test(`returns from an entry to the results at ${viewport.width}x${viewport.height}`, async ({ page, request }) => {
+      const scenarioId = `public-crop-library-back-${viewport.width}-${Date.now()}`;
+
+      try {
+        await loginWithDeterministicProject(page, request, scenarioId, { loginAsAdmin: true });
+        const label = `E2E Rückweg ${Date.now()}`;
+        const [first, second] = await publishTwoEntriesForAnotherProject(page, label);
+        await page.setViewportSize(viewport);
+        const dialog = quickImportDialog(page);
+        const search = dialog.getByLabel('Kulturen suchen');
+
+        // Browser/Android Back leaves an entry for the results first and
+        // closes the dialog only from the list.
+        await openQuickImportDialog(page, label);
+        await openLibraryEntry(page, first.variety);
+        await page.goBack();
+        await expect(libraryResult(page, first.variety)).toBeFocused();
+        await expect(libraryEntryHeading(page, first.variety)).toHaveCount(0);
+        await expect(search).toHaveValue(label);
+        await page.goBack();
+        await expect(dialog).toBeHidden();
+        await expect(page).toHaveURL(/\/app\/crops$/);
+
+        // Cancel in an entry still closes the whole dialog and consumes the
+        // entry's history step, so a later Back does not land on a stale one.
+        await openQuickImportDialog(page, label);
+        await openLibraryEntry(page, first.variety);
+        await dialog.getByRole('button', { name: 'Abbrechen', exact: true }).tap();
+        await expect(dialog).toBeHidden();
+        await expect.poll(() => libraryHistoryKeys(page)).toEqual([]);
+
+        // The back control returns to the same results; another entry can
+        // then be selected and imported.
+        await openQuickImportDialog(page, label);
+        await openLibraryEntry(page, first.variety);
+        await dialog.getByRole('button', { name: 'Zurück zur Liste', exact: true }).tap();
+        await expect(libraryResult(page, first.variety)).toBeFocused();
+        await expect(search).toHaveValue(label);
+        await expect(dialog.getByRole('button', { name: 'Zurück zur Liste', exact: true })).toHaveCount(0);
+        await openLibraryEntry(page, second.variety);
+        const [importResponse] = await Promise.all([
+          page.waitForResponse((response) => (
+            response.url().includes(`/api/public-crops/${second.id}/import/`)
+            && response.request().method() === 'POST'
+          )),
+          dialog.getByRole('button', { name: 'Importieren und verknüpfen', exact: true }).tap(),
+        ]);
+        expect(importResponse.ok()).toBeTruthy();
+        await expect(dialog.getByRole('button', { name: 'Bereits verknüpft', exact: true })).toBeDisabled();
+        await expect(libraryEntryHeading(page, second.variety)).toBeVisible();
+      } finally {
+        await resetE2EScenario(request, scenarioId);
+      }
+    });
+  }
+});
+
+test('quick import dialog keeps its desktop split view without a back control', async ({ page, request }) => {
+  const scenarioId = `public-crop-library-desktop-${Date.now()}`;
+
+  try {
+    await loginWithDeterministicProject(page, request, scenarioId, { loginAsAdmin: true });
+    const label = `E2E Geteilt ${Date.now()}`;
+    const [first] = await publishTwoEntriesForAnotherProject(page, label);
+    await page.setViewportSize({ width: 1440, height: 900 });
+
+    await openQuickImportDialog(page, label);
+    await libraryResult(page, first.variety).click();
+    await expect(libraryEntryHeading(page, first.variety)).toBeVisible();
+    await expect(libraryResult(page, first.variety)).toBeVisible();
+    await expect(quickImportDialog(page).getByRole('button', { name: 'Zurück zur Liste', exact: true })).toHaveCount(0);
+    expect(await libraryHistoryKeys(page)).toEqual([]);
+    await page.keyboard.press('Escape');
+    await expect(quickImportDialog(page)).toBeHidden();
   } finally {
     await resetE2EScenario(request, scenarioId);
   }

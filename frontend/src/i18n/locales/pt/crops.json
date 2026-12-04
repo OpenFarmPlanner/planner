@@ -1036,6 +1036,7 @@
     "dialogTitle": "Importar da biblioteca de culturas",
     "openFullPage": "Abrir biblioteca de culturas",
     "importDialog": {
+      "backToList": "Voltar à lista",
       "noSelectionTitle": "A biblioteca de culturas cresce com a comunidade",
       "noSelectionDescription": "Partilhe culturas e variedades comprovadas com outras pessoas. Quanto mais explorações participarem, melhor será a biblioteca para todos.",
       "shareHint": "Partilhe culturas através do ícone <statusIcon/> ao lado da cultura na lista ou de «{{shareAction}}» na cultura."

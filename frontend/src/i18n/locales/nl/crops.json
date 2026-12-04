@@ -1008,6 +1008,7 @@
     "dialogTitle": "Uit gewassenbibliotheek importeren",
     "openFullPage": "Gewassenbibliotheek openen",
     "importDialog": {
+      "backToList": "Terug naar de lijst",
       "noSelectionTitle": "De gewassenbibliotheek groeit met de gemeenschap",
       "noSelectionDescription": "Deel je beproefde gewassen en rassen met anderen. Hoe meer bedrijven meedoen, hoe beter de bibliotheek voor iedereen wordt.",
       "shareHint": "Deel je eigen gewassen met het pictogram <statusIcon/> naast het gewas in je gewassenlijst, of via ‘{{shareAction}}’ bij het gewas."

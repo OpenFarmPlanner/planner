@@ -19,10 +19,12 @@ import {
   useMediaQuery,
   useTheme,
 } from '@mui/material';
+import ArrowBackOutlinedIcon from '@mui/icons-material/ArrowBackOutlined';
 import SpaOutlinedIcon from '@mui/icons-material/SpaOutlined';
 import { useOverlayHistory } from '../../hooks/useOverlayHistory';
 import { PublicCropHierarchyList } from '../../crops/PublicCropHierarchyList';
 import { CropLibraryStatusCircle } from '../../crops/CropLibraryStatusIcon';
+import { MOBILE_TOUCH_TARGET_SIZE } from '../../crops/cropHierarchyRowSx';
 import { usePlantFamilies } from '../../crops/plantFamilies';
 import { CropSearchFilterButton, CropSearchToolbar } from '../../crops/CropSearchToolbar';
 import { formatAnnualHarvestWindow } from '../../crops/annualHarvestWindow';
@@ -66,6 +68,7 @@ const previewBadgeSx = {
 } as const;
 
 const PUBLIC_CROP_LIBRARY_HISTORY_KEY = 'openFarmPlannerPublicCropLibrary';
+const PUBLIC_CROP_LIBRARY_DETAIL_HISTORY_KEY = 'openFarmPlannerPublicCropLibraryDetail';
 
 function LibraryEmptyState({
   title,
@@ -159,6 +162,7 @@ export function PublicCropLibraryDialog({
   const isFilterPopoverOpen = Boolean(filterAnchorEl);
   const activeFilterCount = countActivePublicCropFilters(filters);
   const [mobileStep, setMobileStep] = useState<'list' | 'detail'>('list');
+  const [focusSelectedResult, setFocusSelectedResult] = useState(false);
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
   const useMobileFilterLayout = useMediaQuery(theme.breakpoints.down('md'));
@@ -175,6 +179,7 @@ export function PublicCropLibraryDialog({
         setFilters(EMPTY_PUBLIC_CROP_FILTERS);
         setFilterAnchorEl(null);
         setMobileStep(initialSelectedId ? 'detail' : 'list');
+        setFocusSelectedResult(false);
       });
       return () => {
         cancelled = true;
@@ -192,6 +197,7 @@ export function PublicCropLibraryDialog({
         setFilters(EMPTY_PUBLIC_CROP_FILTERS);
         setFilterAnchorEl(null);
         setMobileStep('list');
+        setFocusSelectedResult(false);
       });
     }
   }, [open]);
@@ -219,11 +225,24 @@ export function PublicCropLibraryDialog({
     onClose();
   }, [clearBatchSelection, onClose]);
 
+  const isMobileDetailStep = useMobileFilterLayout && mobileStep === 'detail';
+  const returnToResults = useCallback((): void => {
+    setFocusSelectedResult(true);
+    setMobileStep('list');
+  }, []);
+
   useOverlayHistory({
     open,
     onClose: closeDialog,
     historyKey: PUBLIC_CROP_LIBRARY_HISTORY_KEY,
     enabled: useMobileFilterLayout,
+  });
+  // The detail step stacks its own entry on the dialog's, so Back returns to
+  // the results first and closes the dialog only from the list.
+  useOverlayHistory({
+    open: open && isMobileDetailStep,
+    onClose: returnToResults,
+    historyKey: PUBLIC_CROP_LIBRARY_DETAIL_HISTORY_KEY,
   });
 
   useEffect(() => {
@@ -259,6 +278,7 @@ export function PublicCropLibraryDialog({
     setSelectedId(crop.id);
     setIsSpeciesView(kind === 'species');
     setMobileStep('detail');
+    setFocusSelectedResult(false);
   }, []);
 
   const hasLibraryEntries = crops.length > 0;
@@ -284,8 +304,8 @@ export function PublicCropLibraryDialog({
   ) : undefined;
 
   const handleDialogClose = (): void => {
-    if (useMobileFilterLayout && mobileStep === 'detail') {
-      setMobileStep('list');
+    if (isMobileDetailStep) {
+      returnToResults();
       return;
     }
     closeDialog();
@@ -377,6 +397,16 @@ export function PublicCropLibraryDialog({
 
         {error ? <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert> : null}
 
+        {isMobileDetailStep ? (
+          <Button
+            startIcon={<ArrowBackOutlinedIcon />}
+            onClick={returnToResults}
+            sx={{ alignSelf: 'flex-start', flexShrink: 0, minHeight: MOBILE_TOUCH_TARGET_SIZE, mt: -1, mb: 1 }}
+          >
+            {t('library.importDialog.backToList')}
+          </Button>
+        ) : null}
+
         <Box sx={{ position: 'relative', display: 'grid', gridTemplateColumns: useMobileFilterLayout ? '1fr' : { xs: '1fr', md: '1.2fr 1fr' }, gap: 2, minHeight: 0, flex: 1 }}>
           {loading ? (
             <Box sx={{ position: 'absolute', inset: 0, display: 'flex', justifyContent: 'center', alignItems: 'center', bgcolor: (theme) => alpha(theme.palette.background.paper, 0.6), zIndex: 1 }}>
@@ -392,6 +422,7 @@ export function PublicCropLibraryDialog({
                 isSpeciesView={isSpeciesView}
                 storageKey="publicCropLibraryDialog"
                 searchQuery={query}
+                autoFocusSelected={useMobileFilterLayout && focusSelectedResult}
                 ariaLabel={t('library.dialogTitle')}
                 onSelect={(crop, { kind }) => selectCropFromList(crop, kind)}
                 emptyState={useMobileFilterLayout ? (
