@@ -1825,7 +1825,7 @@ test('shows dimensions along the selected Graphic location axes throughout a ful
     await expect.poll(() => arrowIsHorizontal('Länge (m)')).toBe(lengthHorizontal);
     await expect.poll(() => arrowIsHorizontal('Breite (m)')).toBe(!lengthHorizontal);
     await expect(row.locator('[data-field="length_m"]')).toHaveText('24');
-    await expect(row.locator('[data-field="width_m"]')).toHaveText('12.5');
+    await expect(row.locator('[data-field="width_m"]')).toHaveText('12,5');
   };
   await expectDimensions(true);
   const headers = page.locator('.MuiDataGrid-columnHeaders');

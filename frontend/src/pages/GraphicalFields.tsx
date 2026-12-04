@@ -3109,7 +3109,8 @@ export default function GraphicalFields({
   };
 
   const handleStageDoubleTap = (locationId: number): void => {
-    if (!layoutMoveSelection && !individualPlants.editor.placing) handleZoom(locationId, ZOOM_STEP);
+    // Two quick corner taps of a drawing are not a zoom gesture.
+    if (!layoutMoveSelection && !individualPlants.editor.placing && !drawing) handleZoom(locationId, ZOOM_STEP);
   };
 
   const canStartPanSession = (

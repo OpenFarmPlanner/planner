@@ -278,7 +278,7 @@ for (const graphic of [false, true]) test(`a protected season keeps its measures
 
   await selectSeason(page, later.id);
   await expect(bedCell(page, 'area_sqm')).toContainText('15');
-  await expect(bedCell(page, 'width_m')).toContainText('1.5');
+  await expect(bedCell(page, 'width_m')).toContainText('1,5');
 });
 
 test('detail removal names the future plan and rechecks after it is moved', async ({ page, request }) => {

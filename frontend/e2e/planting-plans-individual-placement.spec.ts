@@ -204,7 +204,9 @@ test('projects a direct orchard and an annual bed plan with exact ancestor count
   const panel = individualPlantsPanel(page);
   await expect(panel).toHaveAccessibleName('Pflanzen hinzufügen');
   await expect(panel.getByRole('combobox', { name: 'Kultur (Sorte)' })).toBeVisible();
-  await panel.getByRole('button', { name: 'Schließen', exact: true }).click();
+  // A new placement offers Cancel and Save instead of a close icon.
+  await panel.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await expect(panel).toBeHidden();
   await page.locator(`[data-graphical-object-target="field:${field.id}"]`).press('Shift+F10');
   const add = page.getByRole('menuitem', { name: 'Pflanzen hinzufügen', exact: true });
   await expect(add).toHaveCount(1);
