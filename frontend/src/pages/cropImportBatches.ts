@@ -1,6 +1,5 @@
 import { cropAPI } from '../api/api';
 import type { CropImportApplyResult, CropImportRowResult } from '../api/types';
-import { isUnchangedImportRow } from './cropImportPreview';
 import type { ImportPreviewResult } from './cropsPageUtils';
 
 export const CROP_IMPORT_BATCH_ROWS = 200;
@@ -185,18 +184,14 @@ export async function applyCropImportBatches(
     } else if (row.error) {
       outcomes[row.index].status = 'error';
       result.errors.push({ index: row.index, error: row.error, error_code: row.error_code });
-    } else if (isUnchangedImportRow(row)) {
-      // Nothing to write, so no request, revision or timestamp either (#2109).
-      Object.assign(outcomes[row.index], { status: 'skipped', crop_id: row.matched_crop_id });
-      result.skipped_count += 1;
     }
   }
-  const core = preview.filter(row => !row.error && row.status !== 'duplicate' && !isUnchangedImportRow(row))
+  // Rows the preview showed unchanged are sent too, neighbours included: the
+  // backend skips one that still changes nothing, without a write (#2109).
+  const core = preview.filter(row => !row.error && row.status !== 'duplicate')
     .sort((a, b) => Number(a.normalized_identity?.variety !== null) - Number(b.normalized_identity?.variety !== null)
       || a.index - b.index)
-    .map(row => ({ index: row.index, data: Object.fromEntries(
-      Object.entries(payload[row.index]).filter(([key]) => !companionFields.includes(key as typeof companionFields[number])),
-    ) }));
+    .map(row => ({ index: row.index, data: payload[row.index] }));
 
   const run = async (rows: IndexedRow[], stage: 'crops' | 'companions'): Promise<boolean> => {
     const body = (items: ImportRow[]) => ({ items, ...options, ...operation, phase: stage });

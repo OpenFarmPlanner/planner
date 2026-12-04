@@ -2093,6 +2093,8 @@ export interface CompanionImportPreview {
   warnings?: string[];
   count: number;
   unresolved: string[];
+  /** Neighbours already stored with the other kind; the import keeps the stored one. */
+  conflicts?: string[];
 }
 
 export interface CropImportIdentity {

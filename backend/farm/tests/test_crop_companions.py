@@ -455,6 +455,62 @@ class CompanionImportTests(CropCompanionTestCase):
         relation.refresh_from_db()
         self.assertEqual(relation.notes, {'de': 'Quelle', 'fr': 'Ancienne'})
 
+    def test_the_preview_reports_a_neighbour_stored_with_the_other_kind(self) -> None:
+        self.relate(self.tomato, self.potato, kind=CropCompanion.KIND_GOOD)
+
+        response = self.client.post(PREVIEW_URL, [
+            {'name': 'Tomate', 'bad_companions': [{'name': 'Kartoffel'}]},
+            {'name': 'Kartoffel', 'good_companions': [{'name': 'Tomate'}]},
+        ], format='json')
+
+        self.assertEqual(response.status_code, 200, response.data)
+        first, second = response.data['results']
+        # Apply keeps the stored kind, so the row changes nothing, but it is no match either.
+        self.assertEqual(first['diff'], [])
+        self.assertEqual(first['companions']['conflicts'], ['Kartoffel'])
+        self.assertEqual(second['diff'], [])
+        self.assertNotIn('conflicts', second['companions'])
+
+    def apply_crop_phase(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        response = self.client.post(APPLY_URL, {
+            'phase': 'crops', 'items': rows, 'confirm_updates': True,
+            'companion_note_language': 'de',
+        }, format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+        return response.data['results']
+
+    def test_apply_skips_a_row_whose_neighbours_already_match_and_writes_nothing(self) -> None:
+        relation = self.relate(self.tomato, self.potato)
+        relation.notes = {'de': 'Krautfäule'}
+        relation.save()
+        stamp = Crop.objects.get(pk=self.tomato.pk).updated_at
+        crop_revisions = EntityRevision.objects.filter(
+            entity_type='crop', object_id__in=[self.tomato.pk, self.potato.pk],
+        )
+        revisions = crop_revisions.count()
+
+        results = self.apply_crop_phase([
+            {'name': 'Tomate', 'bad_companions': [{'name': 'Kartoffel', 'note': 'Krautfäule'}]},
+            # A pair stored with the other kind is kept, so this row changes nothing either.
+            {'name': 'Kartoffel', 'good_companions': [{'name': 'Tomate'}]},
+        ])
+
+        self.assertEqual([(row['status'], row['crop_id']) for row in results], [
+            ('skipped', self.tomato.pk), ('skipped', self.potato.pk),
+        ])
+        self.assertEqual(Crop.objects.get(pk=self.tomato.pk).updated_at, stamp)
+        self.assertEqual(crop_revisions.count(), revisions)
+
+    def test_apply_still_updates_a_row_whose_neighbours_change(self) -> None:
+        self.relate(self.tomato, self.potato)
+
+        results = self.apply_crop_phase([
+            {'name': 'Tomate', 'bad_companions': [{'name': 'Kartoffel', 'note': 'Neu'}]},
+            {'name': 'Kartoffel', 'good_companions': [{'name': 'Kohlrabi'}]},
+        ])
+
+        self.assertEqual([row['status'] for row in results], ['updated', 'updated'])
+
     def test_a_variety_row_without_kultur_previews_its_neighbours_as_added(self) -> None:
         Crop.objects.create(name='Paprika', variety='Frühzauber', project=self.project)
 

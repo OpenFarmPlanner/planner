@@ -602,22 +602,26 @@ def preview_import_companions(
     ``bad_companions``): ``add`` for a relation the import creates, and one
     ``update`` per note language whose text the merge changes, with that
     ``language`` and its ``current`` and ``new`` note. A neighbour kept as it
-    is, a pair stored with the other kind (a conflict on apply) and a repeated
-    name are no change. A Kultur the import would create has no relations yet.
-    Mirrors :func:`_apply_import_item` without writing; ``index`` serves every
-    row of the preview.
+    is and a repeated name are no change. A pair stored with the other kind is
+    no change either, as apply keeps it; the preview lists its name under
+    ``conflicts`` so the mismatch is not reported as current. A Kultur the
+    import would create has no relations yet. Mirrors :func:`_apply_import_item`
+    without writing; ``index`` serves every row of the preview.
     """
     items, warnings = _resolve_row_items(resolver, row)
     preview = _companion_preview(resolver, items, warnings)
-    if existing is None or not items:
+    if existing is None or preview is None:
         return preview, []
     kultur_id = index.kultur_id(existing)
     planned: set[tuple[Any, ...]] = set()
+    conflicts: list[str] = []
     changes: list[dict[str, Any]] = []
     for kind, item in items:
-        changes.extend(
-            _import_item_changes(index, kultur_id, kind, item, resolver, language, planned),
-        )
+        changes.extend(_import_item_changes(
+            index, kultur_id, kind, item, resolver, language, planned, conflicts,
+        ))
+    if conflicts:
+        preview['conflicts'] = conflicts
     return preview, changes
 
 
@@ -648,6 +652,7 @@ def _import_item_changes(
     resolver: CompanionNameResolver,
     language: str,
     planned: set[tuple[Any, ...]],
+    conflicts: list[str],
 ) -> list[dict[str, Any]]:
     resolved = _preview_target(index, kultur_id, item['name'], resolver)
     if resolved is None:
@@ -669,6 +674,7 @@ def _import_item_changes(
             'current': None, 'new': item['name'],
         }]
     if existing.kind != kind:
+        conflicts.append(item['name'])
         return []
     current = notes_of(existing)
     notes = _imported_notes(current, item, language, replace_notes=False)

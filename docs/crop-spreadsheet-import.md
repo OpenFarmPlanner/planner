@@ -164,7 +164,7 @@ A currency change on supplier data whose target-only packages have prices is
 refused (`supplier_offer_currency_conflict`), because those prices would
 silently change currency. Invalid values report `invalid_supplier_offers`.
 Reimporting the same file is a no-op: the preview shows the crop as unchanged
-and the browser does not send it (see [Preview groups](#preview-groups-2109)).
+and apply skips it without a write (see [Preview groups](#preview-groups-2109)).
 
 The preview lists new supplier data with their package count, changed values,
 added and repriced packages and a changed selection. Exemption notes in rows
@@ -370,19 +370,28 @@ never compares values itself:
 - **Duplicate rows**, as before.
 - **Invalid entries**: rows without a valid name and one line per rejected
   row with its reason where the UI knows it.
-- **Warnings** (heading "Hinweise"): neighbours kept as text, dropped cells and
-  timing-window notes. A warning never counts as an invalid entry, so the
-  app's own export round-trips without one.
+- **Warnings** (heading "Hinweise"): neighbours kept as text, neighbours
+  stored with the other kind (`companions.conflicts`; apply keeps the stored
+  kind), dropped cells and timing-window notes. A warning never counts as an
+  invalid entry, so the app's own export round-trips without one.
 
 When every row is unchanged and nothing is new, changed, rejected, duplicate or
 unreadable, the dialog says that all crops are already current and offers
 only Close; warnings stay visible. It never says so while any row was
-rejected or skipped. The reminder to recheck seed exemption notes only
-counts rows the import writes.
+rejected or skipped, or names a neighbour stored with the other kind: such a
+row is unchanged, but the file and the farm disagree. The reminder to recheck
+seed exemption notes only counts rows the import writes.
 
-Unchanged rows are never sent to apply: they count as skipped in the
-result ("übersprungen") without a request, write, revision or `updated_at`
-change. Rows that changed still go through the phases below.
+Apply decides "unchanged" again, against the crop as it is then: the browser
+sends every valid row, neighbours included, and the `crops` phase skips a
+confirmed match whose diff (fields, timing windows, supplier data and
+neighbours, as in the preview) is still empty. It counts as `skipped`
+("übersprungen") without a write, revision or `updated_at` change and gets
+no companion step. A crop edited in another tab after the preview is
+therefore updated like any other confirmed match. A row that sets a writable
+field the diff does not compare (`image_file_id`, `supplier_id`, …; the app's
+own exports never do) is always written. The legacy unphased request skips
+the same rows and still reports their neighbour conflicts.
 
 ## Apply phases
 
@@ -403,10 +412,11 @@ default for scalar notes.
 
 Phases:
 
-1. `crops`: general crops first, then varieties, without companion fields.
+1. `crops`: general crops first, then varieties. Companion fields are read
+   only to recognize an unchanged row (see above); linking them is deferred.
    Crop writes return one `results` receipt per item: `created`, `updated`,
-   `skipped`, `duplicate` or `error`; successful writes include `crop_id`.
-   Existing crops still require `confirm_updates`. Companion linking is deferred.
+   `skipped`, `duplicate` or `error`; successful writes and skipped matches
+   include `crop_id`. Existing crops still require `confirm_updates`.
 2. `companions`: acknowledged created/updated rows with companion fields,
    in original file order, using `{crop_id, good_companions?, bad_companions?}`.
    IDs must belong to the active project. Existing additive merge, reciprocal

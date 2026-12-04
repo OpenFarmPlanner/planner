@@ -276,6 +276,19 @@ describe('preview partition (#2109)', () => {
     expect(isImportPreviewCurrent(groupImportPreview([]), [])).toBe(false);
   });
 
+  it('warns about a neighbour stored with the other kind and never calls that row current', () => {
+    const conflicting: ImportPreviewResult = {
+      ...results[2], companions: { count: 1, unresolved: [], conflicts: ['Kartoffel'] },
+    };
+    const groups = groupImportPreview([conflicting, results[3]]);
+    // The import keeps the stored kind, so the row is unchanged, but it is no match.
+    expect(groups.unchanged.map(item => item.index)).toEqual([2, 3]);
+    expect(isImportPreviewCurrent(groups, [])).toBe(false);
+    expect(buildImportPreviewMessages([conflicting], index => index + 2, tCrops).warnings).toEqual([
+      '1 Nachbar ist bereits mit der anderen Art erfasst und bleibt unverändert.',
+    ]);
+  });
+
   it('describes the neighbours an update adds or re-notes', () => {
     const tDe = i18n.getFixedT('de', 'crops');
     expect(formatImportDiffChange({

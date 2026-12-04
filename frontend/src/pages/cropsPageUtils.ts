@@ -144,7 +144,10 @@ export const buildTimingWindowPreviewWarnings = (
   return t(key, { row: rowNumberOf(result.index), column, value: issue.value, message });
 }));
 
-/** The preview's warning about neighbours that would be kept as free text. */
+/**
+ * The preview's warning about neighbours that would be kept as free text or
+ * that are already stored with the other kind, which the import keeps.
+ */
 export const buildCompanionPreviewWarning = (
   results: ImportPreviewResult[],
   t: Translator,
@@ -152,9 +155,11 @@ export const buildCompanionPreviewWarning = (
   const warnings = [...new Set(results.flatMap((result) => result.companions?.warnings ?? []))];
   const unresolved = Array.from(new Set(results.flatMap((result) => result.companions?.unresolved ?? [])))
     .filter((name) => !warnings.includes(name));
+  const conflicts = results.reduce((count, result) => count + (result.companions?.conflicts?.length ?? 0), 0);
   const messages = [
     unresolved.length ? t('companions.import.unresolved', { count: unresolved.length, names: formatNames(unresolved) }) : '',
     warnings.length ? t('companions.import.legacyWarning', { names: formatNames(warnings) }) : '',
+    conflicts ? t('companions.import.conflicts', { count: conflicts }) : '',
   ].filter(Boolean);
   return messages.join(' ') || null;
 };

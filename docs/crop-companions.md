@@ -312,8 +312,10 @@ diff also lists each neighbour the import would add and, per language, each
 note text it would change
 (`preview_import_companions` in `farm/services/crop_companions.py`, against
 the project's Kulturen and relations loaded once per preview batch by
-`ImportCompanionIndex`, so the cost does not grow per row); a crop
-whose stored neighbours already match is shown as unchanged and is not sent
+`ImportCompanionIndex`, so the cost does not grow per row). A neighbour
+stored with the other kind is no change, but the preview warns about it
+(`companions.conflicts`). A crop whose stored neighbours already match is
+shown as unchanged, and apply skips it after the same comparison
 (see [Preview groups](./crop-spreadsheet-import.md#preview-groups-2109)).
 
 A CSV cell in quotes may contain line breaks; before this feature the parser

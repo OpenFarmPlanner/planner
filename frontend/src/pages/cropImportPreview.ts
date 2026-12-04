@@ -16,7 +16,7 @@ export type CropImportPreviewGroups = {
   created: ImportPreviewResult[];
   /** Existing crops the file changes; they are updated once the user confirms. */
   changed: ImportPreviewResult[];
-  /** Existing crops the file states as they are: skipped and never sent. */
+  /** Existing crops the file states as they are; apply skips them unless they changed since. */
   unchanged: ImportPreviewResult[];
   /** Later rows of a crop the file already named; skipped. */
   duplicates: ImportPreviewResult[];
@@ -54,10 +54,13 @@ export const hasActionableImportRows = (results: ImportPreviewResult[]): boolean
 /**
  * Every valid row already matches its crop and nothing in the file was
  * rejected, skipped as a duplicate or left unread: the import has nothing to do.
+ * A neighbour the file names with the other kind than the stored one is
+ * unchanged too, but no match, so it is never called current.
  */
 export const isImportPreviewCurrent = (groups: CropImportPreviewGroups, invalidEntries: string[]): boolean => (
   groups.unchanged.length > 0 && invalidEntries.length === 0 && groups.created.length === 0
   && groups.changed.length === 0 && groups.duplicates.length === 0 && groups.rejected.length === 0
+  && groups.unchanged.every(result => !result.companions?.conflicts?.length)
 );
 
 /** One line per rejected row: its specific reason where the UI knows one. */

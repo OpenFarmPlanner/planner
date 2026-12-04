@@ -7,6 +7,7 @@ spreadsheet the user uploaded and reports, or applies, one outcome per row.
 
 from collections.abc import Iterable
 from decimal import Decimal, InvalidOperation
+from functools import cache
 from typing import Any
 
 from django.db import transaction
@@ -608,6 +609,68 @@ def _add_supplier_rows(
         add_supplier_associations(crop, supplier_names)
 
 
+@cache
+def _undiffed_crop_fields() -> frozenset[str]:
+    """Writable crop fields :func:`compute_crop_diff` does not compare.
+
+    A row setting one of them (``image_file_id``, ``supplier_id``, …; never
+    written by the app's own exports) is written, as its change cannot be ruled out.
+    """
+    writable = {name for name, field in CropSerializer().fields.items() if not field.read_only}
+    return frozenset(writable - {*_COMPARABLE_FIELDS, 'supplier_name', 'timing_windows'})
+
+
+class _UnchangedRowCheck:
+    """Whether a matched row changes nothing, decided at apply time with the preview's diff (#2109).
+
+    The browser sends unchanged rows too, so a crop edited since the preview
+    still gets the file's values. Neighbours are compared with a resolver and
+    index of their own, keeping the apply resolver's legacy budget for the
+    rows it validates.
+    """
+
+    def __init__(
+        self, project: Project, names: list[str], *, language: str, replace_notes: bool,
+    ) -> None:
+        self._resolver = CompanionNameResolver(project.id, extra_names=names)
+        self._index = ImportCompanionIndex(project.id)
+        self._language = language
+        self._replace_notes = replace_notes
+
+    def changes_nothing(
+        self, crop: Crop | None, crop_data: dict, supplier_names: dict[str, str],
+        offer_import: OfferImport | None, companions: dict[str, Any],
+    ) -> bool:
+        """Whether the row matched ``crop`` and importing it would change nothing."""
+        if crop is None or not crop_data.keys().isdisjoint(_undiffed_crop_fields()):
+            return False
+        if compute_crop_diff(crop, crop_data, supplier_names, offer_import):
+            return False
+        # Replacing notes clears notes the preview's comparison keeps.
+        if companions and self._replace_notes:
+            return False
+        try:
+            _preview, changes = preview_import_companions(
+                self._resolver, companions, crop, index=self._index, language=self._language,
+            )
+        except ValidationError:
+            return False  # The companion step reports the invalid cell.
+        return not changes
+
+
+def _write_import_row(
+    project: Project, crop_data: dict, matching_crop: Crop | None, supplier_names: dict[str, str],
+    offer_import: OfferImport | None, *, unchanged: bool,
+) -> tuple[str, Crop | None, dict]:
+    """The row's status, crop and validation errors; a match that changes nothing is not written."""
+    if matching_crop is not None and unchanged:
+        return 'skipped', matching_crop, {}
+    saved, errors = _save_import_row(
+        project, crop_data, matching_crop, supplier_names, offer_import,
+    )
+    return 'updated' if matching_crop else 'created', saved, errors
+
+
 @transaction.atomic
 def _save_import_row(
     project: Project, crop_data: dict, matching_crop: Crop | None, supplier_names: dict[str, str],
@@ -644,6 +707,23 @@ def _save_import_row(
     return crop, {}
 
 
+def _import_summary(
+    results: list[dict[str, Any]], duplicate_count: int, errors: list[dict],
+    timing_window_issues: list[dict[str, Any]],
+) -> dict[str, Any]:
+    summary: dict[str, Any] = {
+        'created_count': sum(row['status'] == 'created' for row in results),
+        'updated_count': sum(row['status'] == 'updated' for row in results),
+        'skipped_count': sum(row['status'] in ('duplicate', 'skipped') for row in results),
+        'duplicate_count': duplicate_count,
+        'errors': errors,
+        'results': sorted(results, key=lambda result: result['index']),
+    }
+    if timing_window_issues:
+        summary['timing_window_issues'] = timing_window_issues
+    return summary
+
+
 def apply_crop_import(
     project: Project, rows: list, *, confirm_updates: bool,
     companion_note_language: str = 'de', replace_companion_notes: bool = False,
@@ -651,13 +731,19 @@ def apply_crop_import(
 ) -> dict[str, Any]:
     """Create the rows that are new and, when confirmed, update the ones that match.
 
-    Neighbours named by the imported rows are added afterwards, so a neighbour
-    created by a later row of the same file is found.
+    A confirmed match whose diff is empty, the preview's "unchanged", is
+    skipped without a write. Neighbours named by the imported rows are added
+    afterwards, so a neighbour created by a later row of the same file is found.
     """
-    companion_resolver = CompanionNameResolver(project.id, extra_names=[
+    row_names = [
         row['name'] for row in rows
         if _is_importable_row(row) and isinstance(row.get('name'), str)
-    ])
+    ]
+    companion_resolver = CompanionNameResolver(project.id, extra_names=row_names)
+    unchanged = _UnchangedRowCheck(
+        project, row_names,
+        language=companion_note_language, replace_notes=replace_companion_notes,
+    )
     duplicates = _duplicate_row_indices(rows)
     errors: list[dict] = []
     timing_window_issues: list[dict[str, Any]] = []
@@ -706,15 +792,18 @@ def apply_crop_import(
                 {'index': idx, **issue} for issue in [*germination_issues, *row_timing_issues]
             )
             _check_offer_import(matching_crop, offer_import)
-            saved, validation_errors = _save_import_row(
+            result_status, saved, validation_errors = _write_import_row(
                 project, crop_data, matching_crop, supplier_names, offer_import,
+                unchanged=unchanged.changes_nothing(
+                    matching_crop, crop_data, supplier_names, offer_import, companions,
+                ),
             )
             if saved is None:
                 errors.append({'index': idx, 'error': validation_errors})
                 results.append({'index': idx, 'status': 'error'})
                 continue
-            result_status = 'updated' if matching_crop else 'created'
             results.append({'index': idx, 'status': result_status, 'crop_id': saved.pk})
+            # A skipped row's neighbours write nothing, but a conflict is still reported.
             if companions:
                 companion_rows.append((saved, companions))
         except Exception as error:
@@ -723,16 +812,7 @@ def apply_crop_import(
             })
             results.append({'index': idx, 'status': 'error'})
 
-    summary: dict[str, Any] = {
-        'created_count': sum(row['status'] == 'created' for row in results),
-        'updated_count': sum(row['status'] == 'updated' for row in results),
-        'skipped_count': sum(row['status'] in ('duplicate', 'skipped') for row in results),
-        'duplicate_count': len(duplicates),
-        'errors': errors,
-        'results': sorted(results, key=lambda result: result['index']),
-    }
-    if timing_window_issues:
-        summary['timing_window_issues'] = timing_window_issues
+    summary = _import_summary(results, len(duplicates), errors, timing_window_issues)
     if companion_rows and not defer_companions:
         summary['companions'] = apply_import_companions(project.id, companion_rows, language=companion_note_language, replace_notes=replace_companion_notes).as_dict()
     # Once for the whole file: neighbours entered as free text before these

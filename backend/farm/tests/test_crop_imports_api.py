@@ -827,6 +827,43 @@ class CropImportAPITest(DRFAPITestCase):
         self.assertEqual(crop.growth_duration_days, 65)
         self.assertEqual(crop.notes, "Updated notes")
 
+    def test_import_apply_decides_unchanged_against_the_crop_as_it_is_now(self):
+        """#2109: the browser sends rows the preview showed unchanged; apply skips
+        them without a write, unless the crop changed since the preview."""
+        url = '/openfarmplanner/api/crops/import/apply/'
+        row = {'name': 'Tomato', 'variety': 'Cherry', 'notes': 'Existing notes',
+               'growth_duration_days': 60}
+        preview = self.client.post(
+            '/openfarmplanner/api/crops/import/preview/', [row], format='json',
+        )
+        self.assertEqual(preview.data['results'][0]['diff'], [])
+        stamp = Crop.objects.get(pk=self.existing_crop.pk).updated_at
+        crop_revisions = EntityRevision.objects.filter(
+            entity_type='crop', object_id=self.existing_crop.pk,
+        )
+        revisions = crop_revisions.count()
+
+        unchanged = self.client.post(url, {
+            'phase': 'crops', 'items': [row], 'confirm_updates': True,
+        }, format='json')
+
+        self.assertEqual(unchanged.data['results'], [
+            {'index': 0, 'status': 'skipped', 'crop_id': self.existing_crop.pk},
+        ])
+        self.assertEqual((unchanged.data['updated_count'], unchanged.data['skipped_count']), (0, 1))
+        self.assertEqual(Crop.objects.get(pk=self.existing_crop.pk).updated_at, stamp)
+        self.assertEqual(crop_revisions.count(), revisions)
+
+        # Edited in another tab after the preview: the file's value wins as for any update.
+        Crop.objects.filter(pk=self.existing_crop.pk).update(notes='Edited elsewhere')
+        stale = self.client.post(url, {
+            'phase': 'crops', 'items': [row], 'confirm_updates': True,
+        }, format='json')
+
+        self.assertEqual(stale.data['results'][0]['status'], 'updated')
+        self.assertEqual(Crop.objects.get(pk=self.existing_crop.pk).notes, 'Existing notes')
+        self.assertEqual(crop_revisions.count(), revisions + 1)
+
     def test_import_apply_mixed_operations(self):
         """Test apply endpoint with both create and update operations."""
         data = {

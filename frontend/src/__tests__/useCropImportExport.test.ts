@@ -323,9 +323,11 @@ describe('useCropImportExport', () => {
       ]);
       expect(view.result.current.importState.warnings).toEqual([]);
       expect(view.result.current.hasImportableEntries).toBe(true);
+      api.importApply.mockResolvedValueOnce({ data: { created_count: 1, updated_count: 0, skipped_count: 1, errors: [],
+        results: [{ index: 0, status: 'created', crop_id: 1 }, { index: 1, status: 'skipped', crop_id: 9 }] } });
       await act(async () => { await view.result.current.handleImportStart(); });
-      expect(api.importApply.mock.calls[0][0]).toMatchObject({ phase: 'crops', items: [entries[0]] });
-      // The rejected row stays reported; the unchanged one counts as skipped, unsent.
+      expect(api.importApply.mock.calls[0][0]).toMatchObject({ phase: 'crops', items: [entries[0], entries[2]] });
+      // The rejected row stays reported; the backend skips the unchanged one.
       expect(view.result.current.importState.result).toMatchObject({
         savedSummary: 'import.created', details: 'import.skipped', confirmedRows: [2],
       });
