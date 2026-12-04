@@ -7,8 +7,28 @@
  * `tests/fixtures/crop_exchange_identity.json` pins both implementations.
  */
 
-/** Python's `str.casefold()` as far as it differs from lower case in practice. */
-const caseFold = (text: string): string => text.toLowerCase().replace(/ß/g, 'ss').replace(/ς/g, 'σ');
+const DOTLESS_I = 0x131;
+const isCherokee = (codePoint: number): boolean => (codePoint >= 0x13a0 && codePoint <= 0x13fd)
+  || (codePoint >= 0xab70 && codePoint <= 0xabbf);
+
+/**
+ * One code point folded like Python's full case folding: upper then lower
+ * case ("ſ" → "s", "ﬀ" → "ff", "ẞ" → "ss"), except that folding keeps the
+ * dotless "ı" and maps Cherokee to its capital letters.
+ */
+const foldCodePoint = (char: string): string => {
+  const codePoint = char.codePointAt(0)!;
+  if (codePoint === DOTLESS_I) return char;
+  if (isCherokee(codePoint)) return char.toUpperCase();
+  return char.toUpperCase().toLowerCase().replace(/ß/g, 'ss');
+};
+
+/**
+ * Python's `str.casefold()`, apart from characters newer than the backend's
+ * Unicode table. Folding each code point on its own keeps JavaScript's
+ * final-sigma rule out ("ΟΔΟΣ" → "οδοσ").
+ */
+const caseFold = (text: string): string => Array.from(text, foldCodePoint).join('');
 
 export const normalizeIdentityText = (value: unknown): string => (
   typeof value === 'string' || typeof value === 'number' ? caseFold(String(value).trim().split(/\s+/).join(' ')) : ''

@@ -12,6 +12,13 @@
     ["Cœur de bœuf", "cœur de bœuf"],
     ["Early (F1)", "early (f1)"],
     ["Early F1", "early f1"],
+    ["Maſs", "mass"],
+    ["Coﬀee", "coffee"],
+    ["GROẞ", "gross"],
+    ["ΟΔΟΣ", "οδοσ"],
+    ["ı", "ı"],
+    ["ᏚᎢᎵᎬᎢᎬᏒ", "ᏚᎢᎵᎬᎢᎬᏒ"],
+    ["ꮪꭲꮅꭼꭲꭼꮢ", "ᏚᎢᎵᎬᎢᎬᏒ"],
     ["   ", ""]
   ],
   "supplier": [
@@ -23,6 +30,7 @@
     ["Green Inc.", "green"],
     ["Arche Noah", "arche noah"],
     ["Sativa e.U.", "sativa"],
+    ["Maſs Seeds GmbH", "mass seeds"],
     ["   ", ""]
   ]
 }

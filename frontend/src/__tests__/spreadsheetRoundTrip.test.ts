@@ -1095,6 +1095,23 @@ describe('portable crop export with supplier offers (#2000)', () => {
       expect(offersOf(result.entries[0])[0][2]).toEqual([[100, 'seeds', 4], [10, 'g', 0], [50, 'g', null], [5, 'g', null]]);
     });
 
+    it('folds supplier names like the backend, so "Mass Seeds" is the supplier data of "Maſs Seeds"', async () => {
+      await i18n.changeLanguage('en');
+      const tables = exchangeTables(WITH_PARSNIP, 'en', false);
+      addRow(tables, OFFERS, { crop_name: 'Pastinake', variety: 'Nantaise 2', supplier_name: 'Maſs Seeds' });
+      addRow(tables, PACKAGES, { crop_name: 'Pastinake', variety: 'Nantaise 2', supplier_name: 'Mass Seeds', size_value: 5, size_unit: 'g' });
+      addRow(tables, PACKAGES, { crop_name: 'Pastinake', variety: 'Nantaise 2', supplier_name: 'MASS SEEDS GmbH', size_value: 10, size_unit: 'g' });
+
+      const result = await parseSpreadsheetFile(writeFile(tables, 'csv'));
+
+      expect(result.blockingErrors).toBeUndefined();
+      expect(offersOf(result.entries[3])).toEqual([['Maſs Seeds', '', [[5, 'g', null], [10, 'g', null]]]]);
+
+      addRow(tables, OFFERS, { crop_name: 'Pastinake', variety: 'Nantaise 2', supplier_name: 'Mass Seeds' });
+      const duplicate = await parseSpreadsheetFile(writeFile(tables, 'csv'));
+      expect(duplicate.blockingErrors).toEqual([expect.stringMatching(/already has supplier data from Mass Seeds/)]);
+    });
+
     it.each(['de', 'fr'])('reads related rows by their localized labels when the manifest is gone (%s)', async (language) => {
       const tables = exchangeTables(OFFER_CROPS, language, false).slice(0, -1);
       await i18n.changeLanguage(language === 'de' ? 'en' : 'de');
