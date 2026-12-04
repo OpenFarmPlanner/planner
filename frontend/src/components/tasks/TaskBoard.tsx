@@ -145,9 +145,9 @@ export default function TaskBoard({
       closeText={t('common:actions.close')} sx={{ mb: 2 }} onClose={() => dragHint.retire('dismissed')}>
       {t(compact ? 'board.dragHint.mobile' : 'board.dragHint.desktop')}
     </Alert>}
-    <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ mb: 2, alignItems: { sm: 'center' } }}>
+    {/* Phones keep the full-width add button on its own line; export moves beside the title. */}
+    <Stack direction="row" useFlexGap spacing={1} sx={{ mb: 2, alignItems: 'center', flexWrap: { xs: 'wrap', sm: 'nowrap' } }}>
       <Typography component="h1" variant="h5" sx={{ flex: 1 }}>{t('board.title')}</Typography>
-      <Stack direction="row" sx={{ alignItems: 'center' }} spacing={1}>
       {exportProjectId != null && <TableExportAction projectId={exportProjectId} title={t('board.title')} load={async ({ scope, list }) => {
         const records = await list<Task>('/tasks/');
         const matches = scope === 'all' ? records : records.filter(task =>
@@ -165,10 +165,9 @@ export default function TaskBoard({
               task.assigned_to == null ? null : personById.get(task.assigned_to) ?? null];
           })];
       }} />}
-      <Button variant="contained" startIcon={<AddIcon />} onClick={onCreate}>
+      <Button variant="contained" startIcon={<AddIcon />} onClick={onCreate} sx={{ width: { xs: '100%', sm: 'auto' } }}>
         {t(hasSeason ? 'form.add' : 'form.createSeason')}
       </Button>
-      </Stack>
     </Stack>
     <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 1, mb: 2 }}>
       {(['overdue', 'today', 'week'] as const).map((key) => <Paper key={key} variant="outlined" sx={{ p: 1.5 }}>
