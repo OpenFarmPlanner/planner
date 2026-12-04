@@ -424,7 +424,15 @@ several" in the inspector starts the same selection for touch and keyboard,
 where taps and Enter then toggle plants. Selected markers stay highlighted,
 a compact on-canvas bar shows the count with remove and clear actions, and
 Escape clears it. The selection never broadens through the hierarchy and
-drops plants that are no longer shown. Shift keeps its snapping-bypass
+drops plants that are no longer shown. Every outlined bed or parcel (single
+selection or context menu, multi-selection, Edit areas move selection,
+dimension edit) is drawn above its unselected peers as a whole group with its
+fill, labels, crop layouts and plants (`raiseSelected` in
+`graphicalDrawOrder.ts`, #2127); a selected bed also raises its parcel among
+the parcels. Selected peers keep their saved relative order, and clearing the
+selection restores the normal order. Konva hit testing follows the drawing
+order, so clicks and drags target what is visible. This is display-only: it
+changes no saved order or geometry, writes nothing and adds no history entry. Shift keeps its snapping-bypass
 meaning while placing or dragging, where no selection is possible.
 Ctrl/⌘+A, with the focus on the canvas, selects the growing areas of one kind at
 the active location: the kind of the current selection, else of the selected

@@ -1,0 +1,25 @@
+id = "2127-raise-selected-areas"
+category = "fixed"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "In der Grafik der Anbauflächen liegt ein ausgewähltes Beet oder eine ausgewählte Parzelle vollständig über überlappenden Nachbarn, samt Name und Inhalt."
+
+[text.en]
+summary = "In the growing areas graphic, a selected bed or parcel is now drawn completely above overlapping neighbours, including its name and contents."
+
+[text.fr]
+summary = "Dans le plan des surfaces de culture, une planche ou parcelle sélectionnée s'affiche entièrement au-dessus des voisines qui la chevauchent, nom compris."
+
+[text.es]
+summary = "En el plano de las superficies de cultivo, un bancal o parcela seleccionados se muestran por completo sobre los vecinos solapados, con su nombre."
+
+[text.it]
+summary = "Nella mappa delle superfici coltivate, un'aiuola o un appezzamento selezionati ora appaiono interamente sopra quelli vicini sovrapposti, con nome e contenuto."
+
+[text.pt]
+summary = "No esquema das áreas de cultivo, um canteiro ou uma parcela selecionados aparecem agora por inteiro sobre os vizinhos sobrepostos, com o nome e o conteúdo."
+
+[text.nl]
+summary = "In de tekening van de teeltoppervlakken ligt een geselecteerd bed of perceel nu volledig boven overlappende buren, inclusief naam en inhoud."

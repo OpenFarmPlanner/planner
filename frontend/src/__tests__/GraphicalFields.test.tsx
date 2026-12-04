@@ -503,6 +503,38 @@ describe("GraphicalFields", async () => {
     window.sessionStorage.removeItem('graphicalSidebar');
   });
 
+  it('draws the selected bed and its parcel above their peers without saving (#2127)', async () => {
+    const data = mockUseHierarchyData();
+    const field = { ...data.fields[0], length_m: 10, width_m: 10 };
+    const bed = data.beds[0];
+    mockUseHierarchyData.mockReturnValue({ ...data,
+      fields: [field, { ...field, id: 11, name: 'Parzelle B' }],
+      beds: [bed, { ...bed, id: 101, name: 'Beet 2' }, { ...bed, id: 102, name: 'Beet 3', field: 11 }],
+    });
+    const drawOrder = (prefix: string) => screen.getAllByTestId(new RegExp(`^${prefix}-\\d+$`))
+      .map(node => node.getAttribute('data-testid'));
+    await renderGraphic(<GraphicalFields canEditAreas />);
+    await screen.findByTestId('bed-group-102');
+    expect(drawOrder('field-group')).toEqual(['field-group-10', 'field-group-11']);
+    expect(drawOrder('bed-group')).toEqual(['bed-group-100', 'bed-group-101', 'bed-group-102']);
+    const children = screen.getByTestId('bed-group-100').querySelectorAll('[data-testid]');
+    fireEvent.click(screen.getByRole('button', { name: 'Beet · Beet 1' }));
+    // The whole bed group with its fill, label and children moves; its parcel rises with it.
+    expect(drawOrder('field-group')).toEqual(['field-group-11', 'field-group-10']);
+    expect(drawOrder('bed-group')).toEqual(['bed-group-102', 'bed-group-101', 'bed-group-100']);
+    expect(screen.getByTestId('bed-group-100').querySelectorAll('[data-testid]')).toHaveLength(children.length);
+    expect(screen.getByTestId('bed-group-100')).toContainElement(screen.getByTestId('bed-rect-100'));
+    expect(screen.getByTestId('graphical-object-highlight')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Beet · Beet 3' }));
+    expect(drawOrder('field-group')).toEqual(['field-group-10', 'field-group-11']);
+    expect(drawOrder('bed-group')).toEqual(['bed-group-100', 'bed-group-101', 'bed-group-102']);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByTestId('graphical-object-highlight')).not.toBeInTheDocument());
+    expect(drawOrder('field-group')).toEqual(['field-group-10', 'field-group-11']);
+    expect(drawOrder('bed-group')).toEqual(['bed-group-100', 'bed-group-101', 'bed-group-102']);
+    expect(moveByLocationMock).not.toHaveBeenCalled();
+  });
+
   it("keeps field world geometry identical between desktop and mobile viewport sizes", async () => {
     setViewportSize(1280, 900);
     const desktopRender = await renderGraphic(<GraphicalFields canEditAreas />);
