@@ -4,8 +4,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlantingPlan, Season } from '../api/types';
 import { useIndividualPlants } from '../pages/useIndividualPlants';
 
-const { listMock, saveMock, removeMock, translateMock, getMock } = vi.hoisted(() => ({
+const { listMock, saveMock, removeMock, translateMock, getMock, moveMock } = vi.hoisted(() => ({
   listMock: vi.fn(), saveMock: vi.fn(), removeMock: vi.fn(), translateMock: vi.fn(), getMock: vi.fn(),
+  moveMock: vi.fn(),
 }));
 
 vi.mock('../api/api', async () => {
@@ -15,6 +16,7 @@ vi.mock('../api/api', async () => {
     plantingPlanAPI: {
       ...actual.plantingPlanAPI, listIndividualAtLocation: listMock, saveIndividualPlacement: saveMock,
       removeIndividualStems: removeMock, translateIndividualStems: translateMock, get: getMock,
+      moveIndividualStem: moveMock,
     },
   };
 });
@@ -237,5 +239,66 @@ describe('useIndividualPlants plant removal (#1727)', () => {
     await act(async () => { await result.current.removeSavedStems([{ planId: 7, stemIds: ['b'] }], 'plant'); });
     expect(result.current.moveError).toBe('removalProtected');
     await waitFor(() => expect(listMock).toHaveBeenCalledTimes(2));
+  });
+});
+
+describe('useIndividualPlants moves across parents (#2126)', () => {
+  const scene = { location: 5, origin_x: 0, origin_y: 0, footprints: [] };
+  const points = [{ id: 'a', parent: { kind: 'field' as const, id: 12 }, x_m: 1, y_m: 1 }];
+
+  beforeEach(() => {
+    listMock.mockReset();
+    moveMock.mockReset();
+    listMock.mockResolvedValue({ results: [plan(), plan({ id: 8, parcel: 12, individual_positions: [] })] });
+  });
+
+  it('applies the confirmed plans, drops a retired plan and reports what changed beyond positions', async () => {
+    const onReassigned = vi.fn();
+    const merged = plan({ id: 8, parcel: 12, updated_at: '2026-05-01T10:05:00Z',
+      individual_positions: [{ id: 'a', x_m: 1, y_m: 1 }, { id: 'b', x_m: 2, y_m: 3 }] });
+    const reassignment = { split: false, merged: true, harvest_shares: true };
+    moveMock.mockResolvedValue({ data: { plans: [merged], retired_plans: [7], undo_batch_id: 31, reassignment } });
+    const { result } = renderHook(() => useIndividualPlants(5, season, true, undefined, undefined, onReassigned));
+    await waitFor(() => expect(result.current.plans).toHaveLength(2));
+
+    let batch: number | null = null;
+    await act(async () => {
+      batch = await result.current.moveSavedStems(result.current.plans[0], ['a'], { dx_m: 0, dy_m: 0 }, points, scene);
+    });
+
+    expect(batch).toBe(31);
+    expect(moveMock).toHaveBeenCalledWith(7, { placement_updated_at: '2026-05-01T10:00:00Z', points, scene });
+    expect(result.current.plans).toEqual([merged]);
+    expect(onReassigned).toHaveBeenCalledWith(reassignment);
+  });
+
+  it('stays quiet when only positions changed', async () => {
+    const onReassigned = vi.fn();
+    moveMock.mockResolvedValue({ data: { plans: [plan({ parcel: 12 })], retired_plans: [], undo_batch_id: 32,
+      reassignment: { split: false, merged: false, harvest_shares: false } } });
+    const { result } = renderHook(() => useIndividualPlants(5, season, true, undefined, undefined, onReassigned));
+    await waitFor(() => expect(result.current.plans).toHaveLength(2));
+    await act(async () => {
+      await result.current.moveSavedStems(result.current.plans[0], ['a'], { dx_m: 0, dy_m: 0 }, points, scene);
+    });
+    expect(onReassigned).not.toHaveBeenCalled();
+  });
+
+  it('names the records that stopped a move instead of showing a generic error', async () => {
+    const assessment = { plan: 7, crop: 'Apple', source: 'North', destinations: ['South'], moved: 1, total: 2,
+      records: [{ key: 'loss-1', kind: 'loss', action: 'lossScope', id: 4, loss_type: 'partial', cause: 'frost',
+        unit: 'percent', quantity: 50, date: '2026-06-01' }] };
+    moveMock.mockRejectedValue(conflict({ code: 'individual_split_protected', assessment }));
+    const { result } = renderHook(() => useIndividualPlants(5, season, true));
+    await waitFor(() => expect(result.current.plans).toHaveLength(2));
+
+    await act(async () => {
+      expect(await result.current.moveSavedStems(result.current.plans[0], ['a'], { dx_m: 0, dy_m: 0 }, points, scene))
+        .toBeNull();
+    });
+    expect(result.current.blockedMove).toEqual(assessment);
+    expect(result.current.moveError).toBeNull();
+    act(() => result.current.closeBlockedMove());
+    expect(result.current.blockedMove).toBeNull();
   });
 });

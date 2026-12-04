@@ -628,6 +628,8 @@
     "batch": {
       "individualPlacement": "Individuele planten geplaatst",
       "individualRemoval": "Individuele planten verwijderd",
+      "individualMove": "Individuele planten verplaatst",
+      "individualMoveHarvestShares": "Individuele planten verplaatst, toegewezen oogst naar aantal planten verdeeld",
       "seasonCreate": "Seizoen {{season}} gemaakt",
       "seasonDelete": "Seizoen {{season}} verwijderd",
       "seasonUndelete": "Seizoen {{season}} hersteld",

@@ -25,14 +25,45 @@ AUTOMATIC_TASK_TITLES = {
     'harvest_start': 'Start harvesting',
     'harvest_end': 'Finish harvesting',
 }
+# Sowing that precedes a transplant (pre-cultivation) rather than a direct sowing.
+_PROPAGATION_SOWING_TITLE = 'Sowing'
 
 
 def _automatic_event_title(
     plan: PlantingPlan, event: str, crop_index: dict[int, Any] | None,
 ) -> str:
     if event == 'sowing' and plan_cultivation_type(plan, crop_index) != 'direct_sowing':
-        return 'Sowing'
+        return _PROPAGATION_SOWING_TITLE
     return AUTOMATIC_TASK_TITLES[event]
+
+
+def _automatic_event_titles(event: str) -> tuple[str, ...]:
+    """Every title generation gives the task of an event."""
+    if event not in AUTOMATIC_TASK_TITLES:
+        return ()
+    if event == 'sowing':
+        return (_PROPAGATION_SOWING_TITLE, AUTOMATIC_TASK_TITLES[event])
+    return (AUTOMATIC_TASK_TITLES[event],)
+
+
+def generated_task_untouched(task: Task) -> bool:
+    """Whether a generated task still holds only the content generation wrote.
+
+    Title, description and growing area are edited through the task API without any
+    marker; status, date override and assignee have their own fields. A template task
+    needs its template loaded (`select_related('template')`).
+    """
+    if task.field_id is not None:
+        return False
+    if task.origin == 'automatic':
+        event = task.source_key.partition(':event:')[2]
+        return not task.description and task.title in _automatic_event_titles(event)
+    if task.origin == 'template':
+        template = task.template
+        return template is not None and (task.title, task.description) == (
+            template.title, template.description,
+        )
+    return False
 
 
 def plan_event_dates(
@@ -392,7 +423,7 @@ def _synchronize_automatic_tasks(
             continue
         changes = {'season_id': plan.season_id, 'crop_id': plan.crop_id, 'field_id': None}
         if event in events:
-            if event == 'sowing' and task.title in ('Sowing', AUTOMATIC_TASK_TITLES['sowing']):
+            if event == 'sowing' and task.title in _automatic_event_titles(event):
                 changes['title'] = _automatic_event_title(plan, event, crop_index)
             changes['calculated_due_date'] = events[event]
             if not task.due_date_overridden:

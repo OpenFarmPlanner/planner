@@ -7,7 +7,7 @@ from django.core.management.base import CommandError
 from django.db import connection
 from django.test import TestCase, override_settings
 
-from farm.models import Bed, Crop, Field, FieldLayout, PlantingPlan, Project
+from farm.models import Bed, Crop, Field, FieldLayout, PlantingPlan, Project, Task
 
 
 @override_settings(DJANGO_ENV='development')
@@ -91,12 +91,22 @@ class GraphicalLayoutSeedTests(TestCase):
         record = project.harvest_records.get()
         plan = record.allocations.get().planting_plan
         self.assertEqual((plan.individual_total, len(plan.individual_positions)), (3, 2))
-        task = plan.tasks.get()
+        self.assertFalse(plan.tasks.exists())
+        dated = PlantingPlan.objects.get(project=project, actual_transplanting_date__isnull=False)
+        self.assertFalse(dated.tasks.exists() or dated.crop_losses.exists())
+        task = Task.objects.get(project=project, origin='manual')
+        self.assertEqual(task.planting_plan.crop.name, 'Orchard cherry')
+        self.assertTrue(task.planting_plan.crop_losses.filter(extent_unit='plants').exists())
+        self.assertEqual(
+            sorted(project.crop_losses.values_list('extent_unit', flat=True)),
+            ['percent', 'plants'],
+        )
         task.title = 'Revised task'
         task.save()
         self.seed(include_plant_moves=True, apply=True)
         self.assertEqual(project.harvest_records.get().pk, record.pk)
-        self.assertEqual(plan.tasks.get().title, 'Revised task')
+        task.refresh_from_db()
+        self.assertEqual(task.title, 'Revised task')
 
 
     def test_mobile_editors_fixture_preserves_stored_canopy_and_pending_stems(self):

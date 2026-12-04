@@ -442,20 +442,17 @@
   "individualPlants": {
     "parentUnavailable": "La zone de destination était indisponible à la date de culture. Choisissez une autre zone.",
     "reassignment": {
-      "separateEdits": "Enregistrez le changement de nombre de plants séparément, puis déplacez les plants et vérifiez ces enregistrements.",
-      "title": "Vérifier le déplacement",
+      "separateEdits": "Enregistrez d’abord le nouveau nombre de plants, puis déplacez les plantes pour que la récolte affectée puisse être répartie selon le nombre de plants.",
+      "title": "Plantes non déplacées",
       "summary": "{{crop}} · {{moved}} plants sur {{total}} · {{source}} → {{target}}",
-      "follows": "Ces enregistrements restent liés au même plan de culture.",
-      "original": "Confirmez que chaque enregistrement concerne uniquement les plants qui restent sur la zone initiale.",
-      "correction": "Confirmez que la zone de destination était le lieu de culture réel pour chaque enregistrement. Cette correction concerne tout l’historique du plan.",
-      "planWide": "Ces enregistrements concernent tout le plan. Déplacez tous les plants ensemble ou conservez leur zone actuelle.",
-      "lossScope": "La perte enregistrée ne peut pas être attribuée aux plants restants. Consultez la perte dans le plan.",
-      "taskField": "Cette tâche indique une autre parcelle. Vérifiez le lieu avant de corriger le plan.",
+      "lossScope": "Cette perte ne peut pas être répartie entre les plantes séparées. Déplacez toutes les plantes ensemble ou modifiez la perte dans la série.",
       "attachment": "Pièce jointe",
-      "note": "Note",
-      "task": "Tâche",
-      "openTask": "Ouvrir la tâche « {{name}} »",
-      "confirm": "Confirmer le déplacement"
+      "harvestPrecision": "Cette récolte est trop petite pour être répartie selon le nombre de plants. Déplacez toutes les plantes ensemble ou modifiez la récolte."
+    },
+    "moveNotice": {
+      "split": "Série divisée.",
+      "merged": "Plantes ajoutées à la série correspondante.",
+      "harvestShares": "La récolte affectée a été répartie selon le nombre de plants."
     },
     "atLocation": "Plantes individuelles sur ce site",
     "pendingCount": "{{formatted}} sans position",

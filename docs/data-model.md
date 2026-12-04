@@ -249,8 +249,11 @@ erDiagram
   local fixture safeguards from `seed_library_import_acceptance`, preserves an
   existing fixture and manual edits, and never resets accounts or other projects.
   Add `--include-plant-moves` to prepare **Graphic plant moves** with an annual
-  bed plan and parcel-direct fruit trees. One orchard plan has a harvest allocation,
-  a manual task and a pending plant. Another has an actual transplanting date.
+  bed plan and parcel-direct fruit trees. One apple plan has a 5 kg harvest
+  allocation and a pending plant, another an actual transplanting date; both
+  split when one tree moves and merge again when it moves back. A cherry plan
+  with a manual task and a one-plant loss keeps a returning tree separate, and
+  a pear plan's percentage loss stops a split of its trees.
   Inside a field, beds can only be placed in its usable area
   (`getFieldUsableArea` in `graphicalFieldsGeometry.ts`): a border and the
   label strip at the top stay free. The view paints that margin light grey
@@ -415,14 +418,35 @@ erDiagram
   to its general crop's estimate. Growers can override or clear the plan's
   value, and later crop edits leave existing plans unchanged.
   Graphic assigns a moved stem to the deepest measured area containing its centre.
-  Moving an entire plan to one area preserves its ID. A subset creates a plan at
-  each destination. Pending plants and their count stay at the source. When a
-  recorded harvest allocation, attributable loss, note, attachment or manual task
-  belongs exclusively to the remaining plants, the grower can confirm this for
-  each record. Plan-wide dates and losses whose extent would change prevent a split.
-  A whole-plan correction with recorded cultivation requires confirmation of its
-  actual location. An explicitly conflicting task parcel prevents the correction.
-  Undo and redo check geometry and linked records before changing any placement.
+  A move corrects the recorded position; it is not a transplanting event (#2126).
+  Within one area it changes positions only. Moving an entire plan to one area
+  preserves its ID and records. A subset creates a plan at each destination with
+  the source's planned values, notes and recorded actual dates; the new plans get
+  their automatic tasks from the task generator. Pending plants and their count
+  stay at the source. Each existing harvest allocation of the source is divided
+  among the resulting plans in proportion to their plant counts, pending plants
+  included (largest remainder at 0.001, exact sum, optional harvested area
+  divided the same way); its harvest record, other allocations and the
+  unallocated rest stay unchanged, and the batch context records
+  `harvest_allocation: "plant_count"`. Exactly one matching individual plan at
+  the destination takes the moved plants: same season, crop, dates, cultivation
+  and plan settings, no losses, attachments or user work in tasks, and matching
+  harvested-area entries. Only untouched generated tasks count as regenerable:
+  pending, unassigned, no date override and the content generation wrote
+  (`generated_task_untouched` in `farm/services/tasks.py`: the event's title,
+  or the template's title and description, and no growing area); every other
+  task, including an edited generated one, is user work. Its ID stays,
+  allocations of the same harvest record add up and a fully consumed source
+  without user work is retired after its allocations moved, dropping its
+  regenerable tasks. Only requests with `consolidate: true` may retire a source:
+  tabs opened before #2126 omit it and only add or update returned plans, so for
+  them a whole plan keeps its ID instead (deprecated shim; drop the flag and
+  treat it as always true one release after #2126 is deployed). Otherwise the
+  plants form their own plan. Notes, tasks with user work, attachments and
+  losses stay with the plan that keeps the source ID; a total, percentage or larger plant-count loss and a share below
+  0.001 stop a split and name the record (`individual_split_protected`).
+  Undo and redo restore the exact plans, allocations and tasks and refuse when
+  any of them changed since.
   Geometry edits use the plan's `updated_at` to reject a stale replacement.
   An area plan may instead record explicit rows (#961): `row_count`, the
   common `row_length_m` and optional plan-local `row_spacing_m` and
@@ -587,8 +611,9 @@ erDiagram
   API validates the crop, date and area against the selected plans and saves
   the record and its assignments in one transaction. The assigned sum must
   fit within the record total. Deleting a plan leaves the original harvest
-  and frees its former share for reassignment. Whole-project history includes
-  both harvests and allocations.
+  and frees its former share for reassignment. Moving individual plants into
+  another plan divides or combines allocations by plant count (see Graphic
+  moves above). Whole-project history includes both harvests and allocations.
 - **`CropLoss`** records a dated total or partial loss on one planting plan in
   the project. The incident has a cause and an optional note. Partial extent
   may be recorded as a percentage from 0 to 100, a whole plant count or square

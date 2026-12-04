@@ -1,4 +1,4 @@
-import type { GraphicStemPoint } from '../api/types';
+import type { GraphicStemPoint, IndividualMoveReassignment } from '../api/types';
 import type { DraftStem, PointToAdd } from './useIndividualPlants';
 import type { GraphicPlacementContext, GraphicPlacementError } from './graphicalPlantPlacement';
 import { matchesPlacementParent, roundStemInside, type PlacementParent } from './individualPlantGeometry';
@@ -62,4 +62,11 @@ export function reparentPoints(changes: ReadonlyMap<string, PointToAdd>, parent:
     const resolved = value.graphic ? { point: value.graphic } : context.resolveLocal(parent, value);
     return 'point' in resolved && resolved.point ? [{ ...resolved.point, id }] : [];
   });
+}
+
+/** Sentences of the notice after a saved-plant move split or merged plans or divided harvests (#2126). */
+export function reassignmentNoticeKeys({ split, merged, harvest_shares }: IndividualMoveReassignment): string[] {
+  return [
+    ...(split ? ['split'] : []), ...(merged ? ['merged'] : []), ...(harvest_shares ? ['harvestShares'] : []),
+  ].map(key => `fields:individualPlants.moveNotice.${key}`);
 }

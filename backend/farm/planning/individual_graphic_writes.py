@@ -10,12 +10,14 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from farm.history import _current_actor_label, _serialize_instance
-from farm.history.project_restore import ensure_project_checkpoint
+from farm.history.project_restore import (
+    capture_project_state,
+    ensure_project_checkpoint,
+    record_project_checkpoint,
+)
 from farm.history.records import revision_batch, start_batch_operation
 from farm.models import BatchOperation, EntityRevision, PlantingPlan
 from farm.services.crop_inheritance import lock_crop_project
-from farm.services.seasons import PLANTING_PLAN_COPY_FIELDS
-from farm.services.tasks import generate_plan_tasks
 
 from .individual_append import (
     append_candidates,
@@ -30,7 +32,7 @@ from .individual_graphic import (
     lock_graphic_scene,
     plan_parent_key,
 )
-from .individual_move_records import assess_reassignment, check_move_parent, move_records
+from .individual_moves import MoveResult, reassign_plants
 from .individual_planting import (
     MAX_INDIVIDUAL_POSITIONS,
     IndividualPlantPositionSerializer,
@@ -51,12 +53,28 @@ class GraphicAppendDecisionSerializer(serializers.Serializer):
 
 
 class MoveResolutionSerializer(serializers.Serializer):
+    """Deprecated (#2126): accepted and ignored for tabs opened before moves stopped asking.
+
+    Remove once no client sends `resolution`, i.e. one release after #2126 is deployed.
+    """
+
     token = serializers.CharField(max_length=180)
     records = serializers.ListField(child=serializers.CharField(max_length=100))
 
 
+def consolidate_field() -> serializers.BooleanField:
+    """Deprecated shim (#2126): a request without `consolidate` never retires its source plan.
+
+    Tabs opened before #2126 only add or update the plans a move returns, so a plan
+    retired into a matching plan would stay visible there. Remove the field and treat
+    its absence as true one release after #2126 is deployed.
+    """
+    return serializers.BooleanField(required=False)
+
+
 class GraphicPlacementRequestSerializer(serializers.Serializer):
     resolution = MoveResolutionSerializer(required=False)
+    consolidate = consolidate_field()
     request_id = serializers.UUIDField()
     scene = GraphicSceneSerializer()
     points = GraphicPlacementPointSerializer(
@@ -124,6 +142,7 @@ class GraphicMoveRequestSerializer(serializers.Serializer):
                                            max_length=MAX_INDIVIDUAL_POSITIONS)
     placement_updated_at = serializers.DateTimeField()
     resolution = MoveResolutionSerializer(required=False)
+    consolidate = consolidate_field()
 
     def validate(self, attrs):
         if 'points' in attrs:
@@ -162,16 +181,6 @@ def _parent_options(key):
     }
 
 
-def _parent_columns(key):
-    options = _parent_options(key)
-    return {
-        'bed_id': options['bed'],
-        'parcel_id': options['parcel'],
-        'site_id': options['site'],
-        'individual_bed': key[0] == 'bed',
-    }
-
-
 def _update_plan(view, plan, **values):
     before = _serialize_instance(plan)
     for name, value in values.items():
@@ -180,28 +189,6 @@ def _update_plan(view, plan, **values):
     plan.save(update_fields=[*values, 'updated_by', 'updated_at'])
     view.record_revision(plan, EntityRevision.ACTION_UPDATED, previous_snapshot=before)
     return plan
-
-
-def _split_plan(view, plan, key, stems, *, exact_count, canopy):
-    values = {field: getattr(plan, field) for field in PLANTING_PLAN_COPY_FIELDS}
-    values.update(_parent_columns(key))
-    values.update(
-        individual_count=len(stems) if exact_count is not None else None,
-        estimated_canopy_diameter_m=canopy,
-        individual_positions=stems,
-        harvest_window_overrides=plan.harvest_window_overrides,
-        notes='',
-        parcel_rotation_basis={},
-        project_id=plan.project_id,
-        season_id=plan.season_id,
-        created_by=view.request.user,
-        updated_by=view.request.user,
-    )
-    result = PlantingPlan.objects.create(**values)
-    # Regenerate plan-specific automatic tasks. Existing task records stay with the source.
-    generate_plan_tasks(result)
-    view.record_revision(result, EntityRevision.ACTION_CREATED)
-    return result
 
 
 def _prepare_new_plans(view, data, groups):
@@ -260,19 +247,7 @@ def _new_plans(view, prepared, targets):
     return plans
 
 
-def _check_reassignment(plan, scene, groups, data, remaining, unchanged_population):
-    targets = [scene.area(key) for key in groups]
-    for target in targets:
-        check_move_parent(plan, target.parent['kind'], target.entity)
-    assess_reassignment(
-        plan, targets, split=remaining > 0 or len(groups) > 1, remaining=remaining,
-        retained_source=remaining > 0, unchanged_population=unchanged_population,
-        proposal={key: value for key, value in data.items() if key != 'resolution'},
-        resolution=data.get('resolution'),
-    )
-
-
-def _fill_plan(view, source, groups, data, scene):
+def _fill_plan(view, source, groups, data, scene) -> MoveResult:
     moved_ids = [stem['id'] for stems in groups.values() for stem in stems if 'id' in stem]
     previous_ids = {stem['id'] for stem in source.individual_positions}
     if len(moved_ids) != len(set(moved_ids)) or not previous_ids.issuperset(moved_ids):
@@ -282,8 +257,7 @@ def _fill_plan(view, source, groups, data, scene):
         old_positions = _normalize_positions(
             data['existing_positions'], old_positions, source.placement_parent
         )
-    source_key = plan_parent_key(source)
-    within_parent = groups.pop(source_key, [])
+    within_parent = groups.pop(plan_parent_key(source), [])
     cross_parent_count = sum(len(stems) for stems in groups.values())
     added = len(within_parent) + cross_parent_count
     exact_count = data.get('individual_count', source.individual_count)
@@ -292,38 +266,24 @@ def _fill_plan(view, source, groups, data, scene):
         raise IndividualGraphicConflict('individual_count_exhausted')
     if len(old_positions) + len(within_parent) > MAX_INDIVIDUAL_POSITIONS:
         raise IndividualGraphicConflict('individual_count_exhausted')
-    parent_updates = {}
-    if groups:
-        remaining = (exact_count - cross_parent_count if exact_count is not None
-                     else len(old_positions) + len(within_parent))
-        existing = {stem['id'] for stem in old_positions} | set(moved_ids)
-        unchanged_population = (
-            source.individual_total == remaining + cross_parent_count and previous_ids <= existing
-        )
-        _check_reassignment(source, scene, groups, data, remaining, unchanged_population)
-    if (
-        groups
-        and not old_positions
-        and not within_parent
-        and exact_count in (None, cross_parent_count)
-    ):
-        # Keep the source ID when the source has no remaining plants at its old parent.
-        retained_parent = next(iter(groups))
-        within_parent = groups.pop(retained_parent)
-        cross_parent_count -= len(within_parent)
-        parent_updates = _parent_columns(retained_parent)
-    plans = [
-        _split_plan(view, source, key, _with_ids(stems), exact_count=exact_count, canopy=canopy)
-        for key, stems in groups.items()
-    ]
-    values = {
-        'individual_positions': [*old_positions, *_with_ids(within_parent)],
-        'estimated_canopy_diameter_m': canopy,
-        'individual_count': exact_count - cross_parent_count if exact_count is not None else None,
-        **parent_updates,
-    }
-    plans.insert(0, _update_plan(view, source, **values))
-    return plans
+    kept = [*old_positions, *_with_ids(within_parent)]
+    if not groups:
+        return MoveResult(plans=[_update_plan(
+            view, source, individual_positions=kept, estimated_canopy_diameter_m=canopy,
+            individual_count=exact_count,
+        )])
+    remaining = exact_count - cross_parent_count if exact_count is not None else len(kept)
+    existing = {stem['id'] for stem in old_positions} | set(moved_ids)
+    unchanged_population = (
+        source.individual_total == remaining + cross_parent_count and previous_ids <= existing
+    )
+    return reassign_plants(
+        view, source, scene, kept=kept, remaining=remaining,
+        groups={key: _with_ids(stems) for key, stems in groups.items()},
+        explicit=exact_count is not None, canopy=canopy,
+        population_changed=not unchanged_population,
+        consolidate=data.get('consolidate', False),
+    )
 
 
 def _with_ids(stems):
@@ -340,7 +300,9 @@ def _completed_plans(existing, project, user, expected_hash):
         or existing.initiated_by_id != user.pk
         or existing.operation_type != BatchOperation.TYPE_INDIVIDUAL_PLACEMENT
         or not existing.completed_at
-        or (existing.reverted_at is not None and '_placement_undo' in existing.context)
+        or (existing.reverted_at is not None and (
+            '_placement_undo' in existing.context or '_move_state' in existing.context
+        ))
         or existing.context.get('_request_hash') != expected_hash
     ):
         raise IndividualGraphicConflict('individual_request_changed')
@@ -369,26 +331,25 @@ def preview_graphic_placement(view, data):
     return describe_append_candidates(prepared, append_candidates(view.request, prepared))
 
 
-def _source_before_move(plan, scene):
-    fields = {**_parent_columns(plan_parent_key(plan)),
-              'individual_positions': plan.individual_positions,
-              'individual_count': plan.individual_count,
-              'rotation_conflict_accepted_at': (plan.rotation_conflict_accepted_at.isoformat()
-                                                if plan.rotation_conflict_accepted_at else None),
-              'rotation_conflict_accepted_by_id': plan.rotation_conflict_accepted_by_id,
-              'estimated_canopy_diameter_m': (
-                  str(plan.estimated_canopy_diameter_m)
-                  if plan.estimated_canopy_diameter_m is not None else None
-              )}
-    return {'id': plan.pk, 'fields': fields, 'scene': scene}
+def _record_move(batch, result: MoveResult, scene) -> None:
+    """Store the checked Undo receipt and the public summary of a cross-parent move."""
+    batch.context.update({
+        **result.public_context,
+        '_move_summary': {'retired_plans': result.retired, 'reassignment': result.summary},
+        '_move_state': {'scene': scene, **result.state},
+    })
 
 
-def _reassignment_undo(plans, source):
+def move_response(batch) -> dict:
+    """Response fields shared by both Graphic write endpoints, including idempotent replays."""
+    context = batch.context if batch is not None else {}
+    summary = context.get('_move_summary', {})
     return {
-        'appended': {}, 'versions': {str(plan.pk): plan.updated_at.isoformat() for plan in plans},
-        'source': {**source, 'record_versions': {
-            str(plan.pk): move_records(plan)[0] for plan in plans
-        }},
+        'undo_batch_id': batch.pk if batch is not None and (
+            '_placement_undo' in context or '_move_state' in context
+        ) else None,
+        'retired_plans': summary.get('retired_plans', []),
+        'reassignment': summary.get('reassignment'),
     }
 
 
@@ -403,8 +364,6 @@ def save_graphic_placement(view, data, source):
     if source is not None:
         _check_source(source, scene, data['placement_updated_at'])
     groups = _validated_groups(scene, data)
-    moved_source = (_source_before_move(source, data['scene']) if source is not None
-                    and any(key != plan_parent_key(source) for key in groups) else None)
     prepared = _prepare_new_plans(view, data, groups) if source is None else None
     targets = {}
     if prepared and 'append_choices' in data:
@@ -426,22 +385,34 @@ def save_graphic_placement(view, data, source):
     except IntegrityError as exc:
         raise IndividualGraphicConflict('individual_request_changed') from exc
     with revision_batch(batch):
-        plans = (
-            _new_plans(view, prepared, targets)
+        result = (
+            MoveResult(plans=_new_plans(view, prepared, targets))
             if prepared is not None
             else _fill_plan(view, source, groups, data, scene)
         )
+        _checkpoint_retirement(view, batch, result)
+    plans = result.plans
     batch.context = {'plans': [plan.pk for plan in plans], '_request_hash': expected_hash}
     if prepared is not None:
         batch.context['_placement_undo'] = {
             'appended': appended_before,
             'versions': {str(plan.pk): plan.updated_at.isoformat() for plan in plans},
         }
-    elif moved_source:
-        batch.context['_placement_undo'] = _reassignment_undo(plans, moved_source)
+    elif result.state is not None:
+        _record_move(batch, result, data['scene'])
     batch.completed_at = timezone.now()
     batch.save(update_fields=['context', 'completed_at'])
     return plans, batch
+
+
+def _checkpoint_retirement(view, batch, result: MoveResult) -> None:
+    if result.retired:
+        # Hard-deleted generated tasks: record the resulting complete project version too.
+        project = view.request.active_project
+        record_project_checkpoint(
+            project, capture_project_state(project),
+            user_name=_current_actor_label(view.request), batch_operation=batch,
+        )
 
 
 def _check_source(plan, scene, expected):
@@ -480,7 +451,6 @@ def move_graphic_stem(view, plan, data):
             deltas.append((point['x_m'] - x, point['y_m'] - y))
         if any(abs(x - deltas[0][0]) > 0.011 or abs(y - deltas[0][1]) > 0.011 for x, y in deltas):
             raise PlacementConflict()
-    source = _source_before_move(plan, data['scene'])
     ensure_project_checkpoint(project)
     batch = start_batch_operation(
         project=project,
@@ -489,9 +459,10 @@ def move_graphic_stem(view, plan, data):
         initiated_by_id=view.request.user.pk,
     )
     with revision_batch(batch):
-        plans = _fill_plan(view, plan, groups, data, scene)
-    batch.context = {'plans': [item.pk for item in plans],
-                     '_placement_undo': _reassignment_undo(plans, source)}
+        result = _fill_plan(view, plan, groups, data, scene)
+        _checkpoint_retirement(view, batch, result)
+    batch.context = {'plans': [item.pk for item in result.plans]}
+    _record_move(batch, result, data['scene'])
     batch.completed_at = timezone.now()
     batch.save(update_fields=['context', 'completed_at'])
-    return plans, batch.pk
+    return result.plans, batch

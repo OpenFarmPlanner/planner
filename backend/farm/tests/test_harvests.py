@@ -3,6 +3,8 @@
 from datetime import date
 from decimal import Decimal
 
+from django.test import SimpleTestCase
+
 from farm.history.project_restore import (
     CHECKPOINT_KEY,
     apply_project_state,
@@ -19,6 +21,7 @@ from farm.models import (
     PublicCrop,
     Season,
 )
+from farm.services.harvests import divide_by_plant_count
 from farm.tests.api_base import ProjectApiTestCase
 
 HARVESTS = "/openfarmplanner/api/harvests/"
@@ -263,3 +266,24 @@ class HarvestApiTest(ProjectApiTestCase):
         restored = HarvestAllocation.objects.get(planting_plan=plan)
         self.assertEqual(restored.quantity, Decimal("6"))
         self.assertEqual(restored.harvest.quantity, Decimal("12"))
+
+
+class PlantCountShareTest(SimpleTestCase):
+    def test_shares_follow_plant_counts_and_conserve_the_recorded_total(self):
+        cases = [
+            (Decimal("5"), [2, 1], [Decimal("3.333"), Decimal("1.667")]),
+            (Decimal("5"), [1, 2], [Decimal("1.667"), Decimal("3.333")]),
+            (Decimal("1"), [1, 1, 1], [Decimal("0.334"), Decimal("0.333"), Decimal("0.333")]),
+            (Decimal("4"), [3, 1], [Decimal("3"), Decimal("1")]),
+            (Decimal("0.001"), [2, 1], [Decimal("0.001"), Decimal("0")]),
+            (Decimal("12.345"), [5, 0, 2], [Decimal("8.818"), Decimal("0"), Decimal("3.527")]),
+        ]
+        for total, counts, expected in cases:
+            with self.subTest(total=total, counts=counts):
+                shares = divide_by_plant_count(total, counts)
+                self.assertEqual(shares, expected)
+                self.assertEqual(sum(shares), total)
+
+    def test_shares_need_at_least_one_plant(self):
+        with self.assertRaises(ValueError):
+            divide_by_plant_count(Decimal("1"), [0, 0])

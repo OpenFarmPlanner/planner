@@ -349,6 +349,10 @@ function batchBaseText(
     return count > 1 ? t('history.batch.areaRemovalMany', { count, formatted: String(count) })
       : t('history.batch.areaRemoval', { name: String(context.name ?? '') });
   }
+  if (operationType === 'individual_placement' && context.individual_move) {
+    return t(context.harvest_allocation === 'plant_count'
+      ? 'history.batch.individualMoveHarvestShares' : 'history.batch.individualMove');
+  }
   if (operationType === 'geometry_change' && context.action === 'retirement') {
     return t('history.batch.areaRetirement', {
       name: String(context.name ?? ''), season: String(context.season_label ?? ''),

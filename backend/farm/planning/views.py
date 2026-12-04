@@ -59,6 +59,7 @@ from farm.planning.individual_graphic_writes import (
     GraphicMoveRequestSerializer,
     GraphicPlacementRequestSerializer,
     move_graphic_stem,
+    move_response,
     preview_graphic_placement,
     save_graphic_placement,
 )
@@ -849,8 +850,7 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
             source = get_object_or_404(self.get_queryset(), pk=source_id)
         plans, batch = save_graphic_placement(self, data, source)
         return Response({
-            'plans': self.get_serializer(plans, many=True).data,
-            'undo_batch_id': batch.pk if '_placement_undo' in batch.context else None,
+            'plans': self.get_serializer(plans, many=True).data, **move_response(batch),
         })
 
     @extend_schema(request=GraphicPlacementRequestSerializer)
@@ -871,10 +871,9 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
         payload.is_valid(raise_exception=True)
         lock_crop_project(request.active_project.pk)
         self._lock_plan()
-        plans, batch_id = move_graphic_stem(self, self.get_object(), payload.validated_data)
+        plans, batch = move_graphic_stem(self, self.get_object(), payload.validated_data)
         return Response({
-            'plans': self.get_serializer(plans, many=True).data,
-            **({'undo_batch_id': batch_id} if batch_id is not None else {}),
+            'plans': self.get_serializer(plans, many=True).data, **move_response(batch),
         })
 
     @extend_schema(request=IndividualTranslationSerializer)

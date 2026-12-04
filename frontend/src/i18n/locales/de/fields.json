@@ -429,20 +429,17 @@
   "individualPlants": {
     "parentUnavailable": "Die Zielfläche war am Anbaudatum nicht verfügbar. Wähle eine andere Anbaufläche.",
     "reassignment": {
-      "separateEdits": "Speichere Änderungen der Pflanzenanzahl separat. Verschiebe dann die Pflanzen und prüfe diese Einträge.",
-      "title": "Pflanzenverschiebung prüfen",
+      "separateEdits": "Speichere die geänderte Pflanzenanzahl zuerst und verschiebe die Pflanzen danach, damit die Ernteanteile nach Pflanzenzahl verteilt werden können.",
+      "title": "Pflanzen nicht verschoben",
       "summary": "{{crop}} · {{moved}} von {{total}} Pflanzen · {{source}} → {{target}}",
-      "follows": "Diese Einträge bleiben beim selben Anbauplan.",
-      "original": "Bestätige für jeden Eintrag, dass er ausschließlich Pflanzen auf der ursprünglichen Fläche betrifft.",
-      "correction": "Bestätige für jeden Eintrag, dass die Zielfläche der tatsächliche Anbauort war. Damit korrigierst du den Anbauort für die gesamte Historie des Plans.",
-      "planWide": "Diese Einträge gelten für den gesamten Anbauplan. Verschiebe alle Pflanzen zusammen oder behalte die bisherige Fläche bei.",
-      "lossScope": "Der erfasste Verlust lässt sich den verbleibenden Pflanzen nicht zuordnen. Prüfe den Verlust im Anbauplan.",
-      "taskField": "Für diese Aufgabe ist eine andere Parzelle erfasst. Prüfe den Ort, bevor du den Anbauplan korrigierst.",
+      "lossScope": "Dieser Verlust lässt sich nicht auf die getrennten Pflanzen aufteilen. Verschiebe alle Pflanzen zusammen oder passe den Verlust im Anbauplan an.",
       "attachment": "Anhang",
-      "note": "Notiz",
-      "task": "Aufgabe",
-      "openTask": "Aufgabe „{{name}}“ öffnen",
-      "confirm": "Verschieben bestätigen"
+      "harvestPrecision": "Diese Ernte ist zu klein, um sie nach Pflanzenzahl aufzuteilen. Verschiebe alle Pflanzen zusammen oder passe die Ernte an."
+    },
+    "moveNotice": {
+      "split": "Anbauplan aufgeteilt.",
+      "merged": "Pflanzen dem passenden Anbauplan hinzugefügt.",
+      "harvestShares": "Ernteanteile wurden nach Pflanzenzahl verteilt."
     },
     "atLocation": "Einzelpflanzen am Standort",
     "pendingCount": "{{formatted}} noch nicht positioniert",

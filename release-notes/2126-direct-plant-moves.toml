@@ -1,0 +1,32 @@
+id = "2126-direct-plant-moves"
+category = "improved"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "In der Anbauplanung der Grafik verschiebst du eine gespeicherte Pflanze direkt per Ziehen, auch in eine andere Anbaufläche."
+details = "Der Anbauplan wird dabei bei Bedarf aufgeteilt oder mit einem passenden Plan zusammengeführt, und zugeordnete Ernten werden nach Pflanzenzahl verteilt. Ist-Termine bleiben erhalten, und Rückgängig stellt alles wieder her."
+
+[text.en]
+summary = "In the graphic’s Planning mode, drag a saved plant to move it directly, even into another growing area."
+details = "Its planting plan is split or joined with a matching plan when needed, and assigned harvests are divided by plant count. Actual dates are kept, and Undo restores everything."
+
+[text.fr]
+summary = "En mode Planification du plan, faites glisser une plante enregistrée pour la déplacer, même vers une autre surface de culture."
+details = "Si nécessaire, la série est divisée ou rejoint une série correspondante, et les récoltes affectées sont réparties selon le nombre de plants. Les dates réelles sont conservées, et l’annulation rétablit tout."
+
+[text.es]
+summary = "En el modo Planificación del plano, arrastra una planta guardada para moverla, incluso a otra superficie de cultivo."
+details = "Si hace falta, la serie se divide o se une a una serie correspondiente, y las cosechas asignadas se reparten según el número de plantas. Las fechas reales se conservan y Deshacer lo restablece todo."
+
+[text.it]
+summary = "Nella modalità Pianificazione della mappa trascini una pianta salvata per spostarla, anche in un’altra superficie coltivata."
+details = "Se serve, la serie viene divisa o unita a una serie corrispondente, e le raccolte assegnate vengono ripartite in base al numero di piante. Le date effettive restano e l’annullamento ripristina tutto."
+
+[text.pt]
+summary = "No modo Planeamento do esquema, arraste uma planta guardada para a mover, mesmo para outra área de cultivo."
+details = "Quando necessário, a série é dividida ou junta-se a uma série correspondente, e as colheitas atribuídas são repartidas pelo número de plantas. As datas reais mantêm-se e Anular repõe tudo."
+
+[text.nl]
+summary = "In Teeltplanning van de tekening versleep je een opgeslagen plant direct, ook naar een ander teeltoppervlak."
+details = "Zo nodig wordt de teelt opgesplitst of samengevoegd met een passende teelt, en toegewezen oogsten worden naar aantal planten verdeeld. Werkelijke datums blijven behouden en Ongedaan maken herstelt alles."

@@ -19,6 +19,7 @@ from farm.models import (
     Bed,
     Crop,
     CropLoss,
+    CropTaskTemplate,
     EntityRevision,
     Field,
     GrowingAreaGeometryVersion,
@@ -805,122 +806,297 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
         revert(redo)
         check(self.bed.pk, accepted_at, None)
 
-    def test_move_review_rechecks_each_independent_record_and_preserves_attribution(self):
-        scene = self.graphic_scene()
-        original = self.create_plan(individual_count=4).json()
-        plan = PlantingPlan.objects.get(pk=original['id'])
-        harvest = HarvestRecord.objects.create(project=self.project, crop=self.apple,
-                                                date=date(2026, 6, 2), quantity=7, unit='kg')
-        allocation = HarvestAllocation.objects.create(project=self.project, harvest=harvest,
-                                                      planting_plan=plan, quantity=5)
-        loss = CropLoss.objects.create(
-            project=self.project,
-            planting_plan=plan,
-            date=date(2026, 5, 1),
-            cause='frost',
-            loss_type='partial',
-            extent_unit='plants',
-            extent_value=1,
-        )
-        attachment = NoteAttachment.objects.create(
-            project=self.project, planting_plan=plan, image='notes/photo.jpg', caption='North row'
-        )
-        task = Task.objects.create(
-            project=self.project,
-            planting_plan=plan,
-            title='Check the north row',
-            due_date=date(2026, 5, 8),
-            season=self.origin,
-        )
-        stem = original['individual_positions'][0]
-        url = f'{URL}{plan.pk}/graphic-move/'
-        proposal = {
-            'scene': scene,
-            'placement_updated_at': original['updated_at'],
-            'stem': stem['id'],
-            'point': self.graphic_point(self.bed, 2, 3),
-        }
+    def move(self, plan, points, *, version=None, status=200, consolidate=True):
+        legacy = {} if consolidate is None else {'consolidate': consolidate}
+        response = self.client.post(f"{URL}{plan['id']}/graphic-move/", {
+            'scene': self.graphic_scene(), 'placement_updated_at': version or plan['updated_at'],
+            'points': points, **legacy,
+        }, format='json')
+        self.assertEqual(response.status_code, status, response.data)
+        return response
 
-        def review(request):
-            response = self.client.post(url, request, format='json')
-            self.assertEqual(response.status_code, 409, response.data)
-            assessment = response.json()['assessment']
-            self.assertEqual(
-                (assessment['source'], assessment['destinations']),
-                (self.field.name, [self.bed.name]),
-            )
-            self.assertEqual((assessment['moved'], assessment['total']), (1, 4))
-            records = assessment['records']
-            self.assertEqual(
-                {row['kind'] for row in records}, {'harvest', 'loss', 'task', 'attachment'}
-            )
-            self.assertEqual({row['action'] for row in records}, {'original'})
-            return {'records': [row['key'] for row in records], 'token': assessment['token']}
+    def stem_point(self, stem, parent, x, y):
+        return {**self.graphic_point(parent, x, y), 'id': stem['id']}
 
-        decision = review(proposal)
-        self.assertEqual(review({**proposal, 'resolution': {**decision, 'records': []}}), decision)
-        for obj, attr, value in [
-            (harvest, 'note', 'Later harvest edit'),
-            (allocation, 'quantity', 4),
-            (task, 'title', 'Recheck stakes'),
-            (attachment, 'caption', 'Later photo caption'),
-            (loss, 'note', 'Later loss edit'),
-        ]:
-            setattr(obj, attr, value)
-            obj.save()
-            fresh = review({**proposal, 'resolution': decision})
-            self.assertNotEqual(decision['token'], fresh['token'])
-            decision = fresh
-        plan.refresh_from_db()
-        self.assertEqual(plan.individual_positions, original['individual_positions'])
-        self.assertEqual(PlantingPlan.objects.filter(project=self.project).count(), 1)
-        # The independent fixture edits above deliberately bypass the REST write paths.
+    def allocate(self, plan, quantity, *, total=None, day=date(2026, 9, 2), area=None):
+        harvest = HarvestRecord.objects.create(
+            project=self.project, crop=self.apple, date=day, quantity=total or quantity, unit='kg',
+        )
+        return HarvestAllocation.objects.create(
+            project=self.project, harvest=harvest, planting_plan_id=plan['id'],
+            quantity=quantity, harvested_area_sqm=area,
+        )
+
+    def checkpoint(self):
+        # Fixture rows bypass the REST write paths; record them as a project version.
         record_project_checkpoint(self.project, capture_project_state(self.project))
-        moved = self.client.post(url, {**proposal, 'resolution': decision}, format='json')
-        self.assertEqual(moved.status_code, 200, moved.data)
-        source, split = moved.json()['plans']
-        self.assertEqual(
-            (source['plants_count'], source['pending_plants_count'], split['plants_count']),
-            (3, 2, 1),
+
+    def revert(self, batch_id, status=200):
+        response = self.client.post(f'{HISTORY_BATCH_URL}{batch_id}/revert/')
+        self.assertEqual(response.status_code, status, response.data)
+        return response
+
+    def allocation_rows(self, harvest):
+        return list(harvest.allocations.order_by('pk').values_list(
+            'pk', 'planting_plan_id', 'quantity', 'harvested_area_sqm',
+        ))
+
+    def three_plants(self, **changes):
+        positions = [{'x_m': 2, 'y_m': y} for y in (4, 9, 14)]
+        return self.create_plan(individual_positions=positions, **changes).json()
+
+    def test_subset_move_splits_and_divides_the_harvest_by_plant_count(self):
+        original = self.three_plants(
+            actual_transplanting_date='2026-04-18', notes='Staked in spring',
         )
+        other = self.create_plan(individual_positions=[{'x_m': 8, 'y_m': 4}]).json()
+        allocation = self.allocate(original, Decimal('5'), total=Decimal('7'))
+        harvest = allocation.harvest
+        other_share = HarvestAllocation.objects.create(
+            project=self.project, harvest=harvest, planting_plan_id=other['id'], quantity=1,
+        )
+        plan = PlantingPlan.objects.get(pk=original['id'])
+        task = Task.objects.create(project=self.project, planting_plan=plan, season=self.origin,
+                                   title='Inspect orchard stakes', due_date=date(2026, 5, 8))
+        attachment = NoteAttachment.objects.create(
+            project=self.project, planting_plan=plan, image='notes/photo.jpg', caption='Stakes',
+        )
+        self.checkpoint()
+        stem = original['individual_positions'][0]
+        moved = self.move(original, [self.stem_point(stem, self.bed, 2, 3)])
+        source, split = moved.json()['plans']
+        self.assertEqual(moved.data['reassignment'],
+                         {'split': True, 'merged': False, 'harvest_shares': True})
+        self.assertEqual(moved.data['retired_plans'], [])
+        self.assertEqual((source['id'], source['plants_count'], split['plants_count']),
+                         (original['id'], 2, 1))
         self.assertEqual(split['individual_positions'], [{'id': stem['id'], 'x_m': 1, 'y_m': 2}])
-        for obj in (allocation, task, attachment, loss):
-            obj.refresh_from_db()
-            self.assertEqual(obj.planting_plan_id, plan.pk)
-        summaries = self.client.get(URL, {'individual_only': 'true'}).json()['results']
-        self.assertEqual({row['id']: row['pending_plants_count'] for row in summaries},
-                         {source['id']: 2, split['id']: 0})
+        self.assertEqual((split['actual_transplanting_date'], split['notes'], split['season']),
+                         ('2026-04-18', 'Staked in spring', self.origin.pk))
+        before_rows = self.allocation_rows(harvest)
+        self.assertEqual([row[1:3] for row in before_rows], [
+            (original['id'], Decimal('3.333')), (other['id'], Decimal('1')),
+            (split['id'], Decimal('1.667')),
+        ])
+        self.assertEqual(before_rows[0][0], allocation.pk)
+        harvest.refresh_from_db()
+        self.assertEqual(harvest.quantity, Decimal('7'))
+        other_share.refresh_from_db()
+        self.assertEqual(other_share.quantity, Decimal('1'))
+        for item in (task, attachment):
+            item.refresh_from_db()
+            self.assertEqual(item.planting_plan_id, original['id'])
+        generated = set(
+            Task.objects.filter(planting_plan_id=split['id']).values_list('pk', flat=True)
+        )
+        self.assertTrue(generated)
+        batch = BatchOperation.objects.get(pk=moved.data['undo_batch_id'])
+        self.assertEqual(batch.context['harvest_allocation'], 'plant_count')
+        self.assertEqual(self.client.get(f"{URL}{split['id']}/").json()['plants_count'], 1)
         demand = self.client.get('/openfarmplanner/api/young-plant-demand/').json()['results']
         self.assertEqual(sum(row['plant_count'] for row in demand), 4)
-        allocations = self.client.get(f'/openfarmplanner/api/harvests/{harvest.pk}/').json()[
-            'allocations'
-        ]
-        self.assertEqual([(row['planting_plan'], Decimal(row['quantity'])) for row in allocations],
-                         [(plan.pk, Decimal('4'))])
-        for item in (source, split):
-            detail = self.client.get(f"{URL}{item['id']}/").json()
-            self.assertEqual((detail['season'], detail['plants_count']),
-                             (self.origin.pk, item['plants_count']))
-        generated = Task.objects.filter(planting_plan_id=split['id']).count()
-        self.assertGreater(generated, 0)
-        undo = self.client.post(f"{HISTORY_BATCH_URL}{moved.data['undo_batch_id']}/revert/")
-        self.assertEqual(undo.status_code, 200, undo.data)
-        redo = self.client.post(f"{HISTORY_BATCH_URL}{undo.data['batch_id']}/revert/")
-        self.assertEqual(redo.status_code, 200, redo.data)
+        detail = self.client.get(f'/openfarmplanner/api/harvests/{harvest.pk}/').json()
+        self.assertEqual(sum(Decimal(row['quantity']) for row in detail['allocations']),
+                         Decimal('6'))
+
+        undo = self.revert(moved.data['undo_batch_id'])
+        self.assertFalse(PlantingPlan.objects.filter(pk=split['id']).exists())
+        self.assertEqual(self.allocation_rows(harvest), [
+            (allocation.pk, original['id'], Decimal('5'), None),
+            (other_share.pk, other['id'], Decimal('1'), None),
+        ])
+        plan.refresh_from_db()
+        self.assertEqual(plan.individual_positions, original['individual_positions'])
+        redo = self.revert(undo.data['batch_id'])
+        self.assertEqual(self.allocation_rows(harvest), before_rows)
+        self.assertEqual(PlantingPlan.objects.get(pk=split['id']).individual_positions,
+                         split['individual_positions'])
         self.assertEqual(
-            PlantingPlan.objects.get(pk=split['id']).individual_positions,
-            split['individual_positions'],
+            set(Task.objects.filter(planting_plan_id=split['id']).values_list('pk', flat=True)),
+            generated,
         )
-        self.assertEqual(Task.objects.filter(planting_plan_id=split['id']).count(), generated)
         task.title = 'New work after redo'
         task.save()
-        conflict = self.client.post(f"{HISTORY_BATCH_URL}{redo.data['batch_id']}/revert/")
-        self.assertEqual(conflict.status_code, 409)
+        conflict = self.revert(redo.data['batch_id'], status=409)
         self.assertEqual(conflict.data['code'], 'individual_move_records_changed')
         self.assertTrue(PlantingPlan.objects.filter(pk=split['id']).exists())
 
-    def test_whole_plan_correction_preserves_occurrences_and_all_selected_stems(self):
+    def test_pending_plants_receive_their_share_and_stay_with_the_source(self):
+        original = self.create_plan(individual_count=4).json()
+        allocation = self.allocate(original, Decimal('4'), area=Decimal('2'))
+        self.checkpoint()
+        stem = original['individual_positions'][0]
+        moved = self.move(original, [self.stem_point(stem, self.bed, 2, 3)])
+        source, split = moved.json()['plans']
+        self.assertEqual((source['plants_count'], source['pending_plants_count']), (3, 2))
+        rows = self.allocation_rows(allocation.harvest)
+        self.assertEqual(rows[0], (allocation.pk, source['id'], Decimal('3'), Decimal('1.5')))
+        self.assertEqual(rows[1][1:], (split['id'], Decimal('1'), Decimal('0.5')))
+
+    def test_moving_back_merges_into_the_matching_plan_and_undo_restores_both(self):
+        original = self.three_plants(actual_transplanting_date='2026-04-18')
+        allocation = self.allocate(original, Decimal('5'))
+        self.checkpoint()
+        stem = original['individual_positions'][0]
+        _, split = self.move(original, [self.stem_point(stem, self.bed, 2, 3)]).json()['plans']
+        split_tasks = set(
+            Task.objects.filter(planting_plan_id=split['id']).values_list('pk', flat=True)
+        )
+        back = self.move(split, [self.stem_point(stem, self.field, 6, 4)])
+        merged, = back.json()['plans']
+        self.assertEqual(back.data['reassignment'],
+                         {'split': False, 'merged': True, 'harvest_shares': False})
+        self.assertEqual(back.data['retired_plans'], [split['id']])
+        self.assertEqual((merged['id'], merged['plants_count']), (original['id'], 3))
+        self.assertEqual(merged['individual_positions'][-1],
+                         {'id': stem['id'], 'x_m': 6, 'y_m': 4})
+        self.assertFalse(PlantingPlan.objects.filter(pk=split['id']).exists())
+        self.assertFalse(Task.objects.filter(pk__in=split_tasks).exists())
+        self.assertEqual(self.allocation_rows(allocation.harvest),
+                         [(allocation.pk, original['id'], Decimal('5'), None)])
+
+        undo = self.revert(back.data['undo_batch_id'])
+        restored = PlantingPlan.objects.get(pk=split['id'])
+        self.assertEqual(restored.individual_positions, split['individual_positions'])
+        self.assertEqual(set(restored.tasks.values_list('pk', flat=True)), split_tasks)
+        self.assertEqual(
+            [row[1:3] for row in self.allocation_rows(allocation.harvest)],
+            [(original['id'], Decimal('3.333')), (split['id'], Decimal('1.667'))],
+        )
+        self.revert(undo.data['batch_id'])
+        self.assertFalse(PlantingPlan.objects.filter(pk=split['id']).exists())
+        self.assertEqual(PlantingPlan.objects.get(pk=original['id']).individual_total, 3)
+
+    def test_merge_keeps_distinct_harvest_events_and_retires_the_empty_source(self):
+        self.graphic_scene()
+        target = self.create_plan(
+            individual_positions=[{'x_m': 0.5, 'y_m': 0.5}],
+            parcel=None, bed=self.bed.pk, placement_mode='individual_bed',
+        ).json()
+        source = self.create_plan(individual_positions=[{'x_m': 6, 'y_m': 4}]).json()
+        own = self.allocate(target, Decimal('2'), day=date(2026, 9, 1))
+        moved_share = self.allocate(source, Decimal('3'), day=date(2026, 9, 3))
+        self.checkpoint()
+        stem, = source['individual_positions']
+        response = self.move(source, [self.stem_point(stem, self.bed, 2, 3)])
+        merged, = response.json()['plans']
+        self.assertEqual((merged['id'], merged['plants_count']), (target['id'], 2))
+        self.assertEqual(response.data['retired_plans'], [source['id']])
+        self.assertEqual(self.allocation_rows(own.harvest),
+                         [(own.pk, target['id'], Decimal('2'), None)])
+        rows = self.allocation_rows(moved_share.harvest)
+        self.assertEqual([row[1:3] for row in rows], [(target['id'], Decimal('3'))])
+        self.revert(response.data['undo_batch_id'])
+        self.assertEqual(self.allocation_rows(moved_share.harvest),
+                         [(moved_share.pk, source['id'], Decimal('3'), None)])
+        self.assertEqual(PlantingPlan.objects.get(pk=target['id']).individual_total, 1)
+
+    def test_user_edited_generated_tasks_are_kept_when_consolidating(self):
+        self.graphic_scene()
+        CropTaskTemplate.objects.create(
+            project=self.project, crop=self.apple, title='Stake the trees',
+            description='Two stakes per tree', reference_event='planting', day_offset=0,
+        )
+        target = self.create_plan(
+            individual_positions=[{'x_m': 0.5, 'y_m': 0.5}],
+            parcel=None, bed=self.bed.pk, placement_mode='individual_bed',
+        ).json()
+        source = self.create_plan(individual_positions=[{'x_m': 6, 'y_m': 4}]).json()
+        self.checkpoint()
+        stem, = source['individual_positions']
+        destination = [self.stem_point(stem, self.bed, 2, 3)]
+        tasks_url = '/openfarmplanner/api/tasks/'
+
+        def generated(plan, **lookup):
+            return Task.objects.get(planting_plan_id=plan['id'], **lookup)
+
+        automatic = generated(source, source_key__endswith=':event:planting')
+        from_template = generated(source, origin='template')
+        target_task = generated(target, source_key__endswith=':event:planting')
+        for task, edit in (
+            (automatic, {'description': 'Use the long stakes'}),
+            (automatic, {'title': 'Transplant along the fence'}),
+            (from_template, {'description': 'Three stakes per tree'}),
+            (target_task, {'description': 'Water in well'}),
+        ):
+            with self.subTest(origin=task.origin, edit=edit, plan=task.planting_plan_id):
+                generated_values = {name: getattr(task, name) for name in edit}
+                patched = self.client.patch(f'{tasks_url}{task.pk}/', edit, format='json')
+                self.assertEqual(patched.status_code, 200, patched.data)
+                moved = self.move(self.client.get(f"{URL}{source['id']}/").json(), destination)
+                plan, = moved.json()['plans']
+                self.assertEqual(moved.data['retired_plans'], [])
+                self.assertFalse(moved.data['reassignment']['merged'])
+                self.assertEqual((plan['id'], plan['bed']), (source['id'], self.bed.pk))
+                task.refresh_from_db()
+                self.assertIsNone(task.deleted_at)
+                self.assertEqual(PlantingPlan.objects.get(pk=target['id']).individual_total, 1)
+                self.revert(moved.data['undo_batch_id'])
+                restored = self.client.patch(f'{tasks_url}{task.pk}/', generated_values,
+                                             format='json')
+                self.assertEqual(restored.status_code, 200, restored.data)
+
+        moved = self.move(self.client.get(f"{URL}{source['id']}/").json(), destination)
+        self.assertEqual(moved.data['retired_plans'], [source['id']])
+        self.assertEqual(moved.json()['plans'][0]['id'], target['id'])
+        self.assertFalse(Task.objects.filter(pk__in=(automatic.pk, from_template.pk)).exists())
+
+    def test_requests_without_consolidate_keep_the_source_plan_for_open_tabs(self):
+        """Deprecated shim (#2126): tabs opened before the update never see a plan retired."""
         scene = self.graphic_scene()
+        target = self.create_plan(
+            individual_positions=[{'x_m': 0.5, 'y_m': 0.5}],
+            parcel=None, bed=self.bed.pk, placement_mode='individual_bed',
+        ).json()
+        source = self.create_plan(individual_positions=[{'x_m': 6, 'y_m': 4}]).json()
+        share = self.allocate(source, Decimal('3'))
+        self.checkpoint()
+        stem, = source['individual_positions']
+        point = self.stem_point(stem, self.bed, 2, 3)
+        unmoved = [(share.pk, source['id'], Decimal('3'), None)]
+
+        def post(endpoint, plan, flag):
+            data = {'scene': scene, 'placement_updated_at': plan['updated_at'],
+                    'points': [point], **flag}
+            if endpoint == 'graphic-placement':
+                data.update(request_id=str(uuid4()), plan=plan['id'])
+            response = self.client.post(
+                f"{URL}{plan['id']}/graphic-move/" if endpoint == 'graphic-move'
+                else f'{URL}graphic-placement/', data, format='json',
+            )
+            self.assertEqual(response.status_code, 200, response.data)
+            return response
+
+        def current():
+            return self.client.get(f"{URL}{source['id']}/").json()
+
+        for endpoint in ('graphic-move', 'graphic-placement'):
+            with self.subTest(endpoint=endpoint):
+                legacy = post(endpoint, current(), {})
+                moved, = legacy.json()['plans']
+                self.assertEqual(legacy.data['retired_plans'], [])
+                self.assertEqual(legacy.data['reassignment'],
+                                 {'split': False, 'merged': False, 'harvest_shares': False})
+                self.assertEqual((moved['id'], moved['bed'], moved['plants_count']),
+                                 (source['id'], self.bed.pk, 1))
+                self.assertEqual(PlantingPlan.objects.get(pk=target['id']).individual_total, 1)
+                self.assertEqual(self.allocation_rows(share.harvest), unmoved)
+                batch = BatchOperation.objects.get(pk=legacy.data['undo_batch_id'])
+                self.assertTrue(batch.context['individual_move'])
+                undo = self.revert(legacy.data['undo_batch_id'])
+                self.assertEqual((current()['parcel'], current()['bed']), (self.field.pk, None))
+                redo = self.revert(undo.data['batch_id'])
+                self.assertEqual(current()['bed'], self.bed.pk)
+                self.revert(redo.data['batch_id'])
+
+                merged = post(endpoint, current(), {'consolidate': True})
+                self.assertEqual(merged.data['retired_plans'], [source['id']])
+                self.assertEqual(merged.json()['plans'][0]['id'], target['id'])
+                self.revert(merged.data['undo_batch_id'])
+                self.assertEqual(self.allocation_rows(share.harvest), unmoved)
+                self.assertEqual(current()['individual_positions'], source['individual_positions'])
+
+    def test_whole_plan_without_a_compatible_target_keeps_its_id_and_records(self):
         original = self.create_plan(
             individual_positions=[{'x_m': 6, 'y_m': 7}, {'x_m': 7, 'y_m': 8}],
             actual_transplanting_date='2026-04-18',
@@ -928,51 +1104,30 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
         plan = PlantingPlan.objects.get(pk=original['id'])
         plan.harvest_occurrence_actuals = {'occurrences': {'2026': {'start_date': '2026-08-11'}}}
         plan.save(update_fields=['harvest_occurrence_actuals', 'updated_at'])
-        url = f'{URL}{plan.pk}/graphic-move/'
+        allocation = self.allocate(original, Decimal('2'))
+        loss = CropLoss.objects.create(project=self.project, planting_plan=plan,
+                                       date=date(2026, 5, 1), cause='frost', loss_type='total')
+        self.checkpoint()
         points = [
-            {**self.graphic_point(self.bed, x, y), 'id': stem['id']}
-            for stem, (x, y) in zip(
-                original['individual_positions'], [(1.5, 2), (2.5, 3)], strict=True
-            )
+            self.stem_point(stem, self.bed, x, y)
+            for stem, (x, y) in zip(original['individual_positions'], [(1.5, 2), (2.5, 3)],
+                                    strict=True)
         ]
-        proposal = {
-            'scene': scene,
-            'placement_updated_at': plan.updated_at.isoformat(),
-            'points': points,
-        }
-        refused = self.client.post(url, {**proposal, 'points': points[:1]}, format='json').json()[
-            'assessment'
-        ]
-        self.assertIsNone(refused['token'])
-        self.assertEqual({row['action'] for row in refused['records']}, {'planWide'})
-        self.assertEqual({row['date'] for row in refused['records']}, {'2026-04-18', '2026-08-11'})
-        # The editor's batch placement route must apply the same history rules as a direct move.
-        legacy = self.client.post(f'{URL}graphic-placement/', {
-            **proposal, 'points': points[:1], 'plan': plan.pk, 'request_id': str(uuid4()),
-        }, format='json')
-        self.assertIsNone(legacy.json()['assessment']['token'])
-        preview = self.client.post(url, proposal, format='json').json()['assessment']
-        resolution = {
-            'token': preview['token'],
-            'records': [row['key'] for row in preview['records']],
-        }
-        self.assertEqual({row['action'] for row in preview['records']}, {'correction'})
-        moved = self.client.post(url, {**proposal, 'resolution': resolution}, format='json')
-        self.assertEqual(moved.status_code, 200, moved.data)
+        moved = self.move(original, points, version=plan.updated_at.isoformat())
         target, = moved.json()['plans']
+        self.assertEqual(moved.data['reassignment'],
+                         {'split': False, 'merged': False, 'harvest_shares': False})
         self.assertEqual((target['id'], target['bed']), (plan.pk, self.bed.pk))
-        self.assertEqual(target['individual_positions'], [
-            {'id': p['id'], 'x_m': p['x_m'] - 1, 'y_m': p['y_m'] - 1} for p in points
-        ])
-        self.assertEqual(PlantingPlan.objects.filter(project=self.project).count(), 1)
         self.assertEqual(target['actual_transplanting_date'], '2026-04-18')
-        undone = self.client.post(f"{HISTORY_BATCH_URL}{moved.data['undo_batch_id']}/revert/")
-        self.assertEqual(undone.status_code, 200, undone.data)
+        for item in (allocation, loss):
+            item.refresh_from_db()
+            self.assertEqual(item.planting_plan_id, plan.pk)
+        self.assertEqual(allocation.quantity, Decimal('2'))
+        undone = self.revert(moved.data['undo_batch_id'])
         plan.refresh_from_db()
         self.assertEqual(plan.individual_positions, original['individual_positions'])
         Task.objects.create(project=self.project, planting_plan=plan, title='Inspect stakes')
-        stale = self.client.post(f"{HISTORY_BATCH_URL}{undone.data['batch_id']}/revert/")
-        self.assertEqual(stale.status_code, 409)
+        stale = self.revert(undone.data['batch_id'], status=409)
         self.assertEqual(stale.data['code'], 'individual_move_records_changed')
         plan.refresh_from_db()
         self.assertEqual(plan.parcel_id, self.field.pk)
@@ -980,22 +1135,129 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
             plan.harvest_occurrence_actuals['occurrences']['2026']['start_date'], '2026-08-11'
         )
 
-    def test_future_parcel_task_remains_with_the_original_plan_without_a_prompt(self):
-        scene = self.graphic_scene()
-        data = self.create_plan().json()
+    def test_merge_needs_exactly_one_target_without_differing_settings_or_user_records(self):
+        self.graphic_scene()
+        source = self.create_plan(individual_positions=[{'x_m': 6, 'y_m': 4}]).json()
+        bed_plan = {'parcel': None, 'bed': self.bed.pk, 'placement_mode': 'individual_bed'}
+        self.create_plan(individual_positions=[{'x_m': 0.5, 'y_m': 0.5}],
+                         notes='Different note', **bed_plan)
+        self.create_plan(individual_positions=[{'x_m': 1.5, 'y_m': 0.5}],
+                         actual_transplanting_date='2026-04-20', **bed_plan)
+        stem, = source['individual_positions']
+        destination = [self.stem_point(stem, self.bed, 2, 3)]
+        separate = self.move(source, destination)
+        self.assertFalse(separate.data['reassignment']['merged'])
+        self.assertEqual(separate.json()['plans'][0]['id'], source['id'])
+        self.revert(separate.data['undo_batch_id'])
+        source = self.client.get(f"{URL}{source['id']}/").json()
+        matching = [
+            self.create_plan(individual_positions=[{'x_m': 0.5, 'y_m': y}], **bed_plan).json()
+            for y in (2.5, 3.5)
+        ]
+        ambiguous = self.move(source, destination)
+        self.assertEqual(ambiguous.json()['plans'][0]['id'], source['id'])
+        self.revert(ambiguous.data['undo_batch_id'])
+        source = self.client.get(f"{URL}{source['id']}/").json()
+        Task.objects.create(project=self.project, planting_plan_id=matching[1]['id'],
+                            title='Prune these trees', season=self.origin)
+        self.checkpoint()
+        merged = self.move(source, destination)
+        self.assertEqual(merged.json()['plans'][0]['id'], matching[0]['id'])
+        self.assertEqual(merged.data['retired_plans'], [source['id']])
+
+    def test_records_that_cannot_follow_a_split_stop_the_move_with_the_record(self):
+        original = self.three_plants()
+        plan = PlantingPlan.objects.get(pk=original['id'])
+        loss = CropLoss.objects.create(project=self.project, planting_plan=plan,
+                                       date=date(2026, 5, 1), cause='frost', loss_type='partial',
+                                       extent_unit='percent', extent_value=50)
+        stem = original['individual_positions'][0]
+        destination = [self.stem_point(stem, self.bed, 2, 3)]
+        for loss_type, unit, value, status in (
+            ('partial', 'percent', 50, 409), ('total', '', None, 409),
+            ('partial', 'plants', 3, 409), ('partial', 'plants', 2, 200),
+        ):
+            with self.subTest(loss_type=loss_type, unit=unit, value=value):
+                loss.loss_type, loss.extent_unit, loss.extent_value = loss_type, unit, value
+                loss.save()
+                self.checkpoint()
+                current = self.client.get(f'{URL}{plan.pk}/').json()
+                response = self.move(current, destination, status=status)
+                if status == 409:
+                    self.assertEqual(response.json()['code'], 'individual_split_protected')
+                    assessment = response.json()['assessment']
+                    self.assertIsNone(assessment['token'])
+                    record, = assessment['records']
+                    self.assertEqual((record['kind'], record['id'], record['action']),
+                                     ('loss', loss.pk, 'lossScope'))
+                    self.assertEqual(PlantingPlan.objects.filter(project=self.project).count(), 1)
+
+    def test_harvest_shares_below_the_stored_precision_stop_the_split(self):
+        original = self.three_plants()
+        allocation = self.allocate(original, Decimal('0.001'))
+        self.checkpoint()
+        stem = original['individual_positions'][0]
+        response = self.move(original, [self.stem_point(stem, self.bed, 2, 3)], status=409)
+        record, = response.json()['assessment']['records']
+        self.assertEqual((record['kind'], record['record_id'], record['action']),
+                         ('harvest', allocation.harvest_id, 'harvestPrecision'))
+        self.assertEqual(self.allocation_rows(allocation.harvest),
+                         [(allocation.pk, original['id'], Decimal('0.001'), None)])
+
+    def test_actual_dates_and_manual_tasks_alone_do_not_block_a_split(self):
+        data = self.create_plan(actual_transplanting_date='2026-04-18').json()
         plan = PlantingPlan.objects.get(pk=data['id'])
         task = Task.objects.create(project=self.project, planting_plan=plan, field=self.field,
                                    title='Inspect the parcel', season=self.origin)
-        record_project_checkpoint(self.project, capture_project_state(self.project))
-        response = self.client.post(f'{URL}{plan.pk}/graphic-move/', {
-            'scene': scene, 'placement_updated_at': data['updated_at'],
-            'stem': data['individual_positions'][0]['id'],
-            'point': self.graphic_point(self.location, 21, 12),
-        }, format='json')
-        self.assertEqual(response.status_code, 200, response.data)
-        self.assertEqual(len(response.data['plans']), 2)
+        self.checkpoint()
+        stem = data['individual_positions'][0]
+        response = self.move(data, [self.stem_point(stem, self.location, 21, 12)])
+        _, split = response.json()['plans']
+        self.assertEqual((split['actual_transplanting_date'], split['site']),
+                         ('2026-04-18', self.location.pk))
         task.refresh_from_db()
         self.assertEqual((task.planting_plan_id, task.field_id), (plan.pk, self.field.pk))
+        self.assertFalse(
+            Task.objects.filter(planting_plan_id=split['id'], origin='manual').exists()
+        )
+
+    def test_draft_population_changes_with_harvest_shares_need_a_separate_save(self):
+        original = self.create_plan(individual_count=4).json()
+        self.allocate(original, Decimal('4'))
+        self.checkpoint()
+        moved, retained = original['individual_positions']
+        response = self.client.post(f'{URL}graphic-placement/', {
+            'request_id': str(uuid4()), 'scene': self.graphic_scene(), 'plan': original['id'],
+            'placement_updated_at': original['updated_at'], 'individual_count': 5,
+            'points': [self.stem_point(moved, self.bed, 2, 3)], 'existing_positions': [retained],
+        }, format='json')
+        self.assertEqual(response.status_code, 409, response.data)
+        record, = response.json()['assessment']['records']
+        self.assertEqual(record['action'], 'separateEdits')
+
+    def test_move_undo_rejects_a_changed_plan_and_a_changed_harvest(self):
+        original = self.create_plan(
+            individual_positions=[{'x_m': 2, 'y_m': 4}, {'x_m': 2, 'y_m': 9}],
+        ).json()
+        allocation = self.allocate(original, Decimal('2'))
+        self.checkpoint()
+        stem = original['individual_positions'][0]
+        moved = self.move(original, [self.stem_point(stem, self.bed, 2, 3)])
+        source, split = moved.json()['plans']
+        harvest = allocation.harvest
+        harvest.note = 'Corrected later'
+        harvest.save()
+        self.checkpoint()
+        refused = self.revert(moved.data['undo_batch_id'], status=409)
+        self.assertEqual(refused.data['code'], 'individual_move_records_changed')
+        update = self.client.patch(f"{URL}{split['id']}/", {'notes': 'Later'}, format='json')
+        self.assertEqual(update.status_code, 200, update.data)
+        refused = self.revert(moved.data['undo_batch_id'], status=409)
+        self.assertEqual(refused.data['code'], 'individual_placement_undo_changed')
+        self.assertEqual(
+            [row[1:3] for row in self.allocation_rows(harvest)],
+            [(source['id'], Decimal('1')), (split['id'], Decimal('1'))],
+        )
 
     def test_move_rechecks_access_and_destination_availability_before_writing(self):
         scene = self.graphic_scene()
@@ -1016,33 +1278,6 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
         self.assertIn(self.client.post(url, payload, format='json').status_code, (403, 404))
         plan.refresh_from_db()
         self.assertEqual(plan.individual_positions, original['individual_positions'])
-
-    def test_loss_extent_prevents_reducing_the_historical_denominator(self):
-        scene = self.graphic_scene()
-        original = self.create_plan().json()
-        plan = PlantingPlan.objects.get(pk=original['id'])
-        loss = CropLoss.objects.create(
-            project=self.project,
-            planting_plan=plan,
-            date=date(2026, 5, 1),
-            cause='frost',
-            loss_type='partial',
-            extent_unit='percent',
-            extent_value=50,
-        )
-        request = {
-            'scene': scene,
-            'placement_updated_at': original['updated_at'],
-            'stem': original['individual_positions'][0]['id'],
-            'point': self.graphic_point(self.bed, 2, 3),
-        }
-        for unit, value in [('percent', 50), ('plants', 2)]:
-            loss.extent_unit, loss.extent_value = unit, value
-            loss.save()
-            response = self.client.post(f'{URL}{plan.pk}/graphic-move/', request, format='json')
-            assessment = response.json()['assessment']
-            self.assertIsNone(assessment['token'])
-            self.assertEqual(assessment['records'][0]['action'], 'lossScope')
 
     def test_count_only_bed_has_unmeasured_capacity_during_occupancy(self):
         self.graphic_scene()
@@ -1106,7 +1341,7 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
         self.assertEqual(suggestion['id'], plan['id'])
         self.assertEqual(suggestion['site_name'], self.location.name)
 
-    def test_graphic_rejects_overlapping_geometry_and_protected_split(self):
+    def test_graphic_rejects_overlapping_geometry_without_writing(self):
         scene = self.graphic_scene()
         other = Field.objects.create(project=self.project, location=self.location,
                                      name='Overlapping parcel', width_m=4, length_m=8)
@@ -1121,10 +1356,6 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
                                      format='json')
         self.assertEqual(ambiguous.status_code, 409)
         self.assertEqual(ambiguous.json()['code'], 'individual_parent_ambiguous')
-        protected = self.client.post(url, {**base,
-            'point': self.graphic_point(self.location, 22, 8)}, format='json')
-        self.assertEqual(protected.status_code, 409)
-        self.assertEqual(protected.json()['code'], 'individual_split_protected')
         plan_after = self.client.get(f'{URL}{plan["id"]}/').json()
         self.assertEqual(plan_after['individual_positions'], plan['individual_positions'])
         self.assertEqual(PlantingPlan.objects.filter(project=self.project).count(), 1)

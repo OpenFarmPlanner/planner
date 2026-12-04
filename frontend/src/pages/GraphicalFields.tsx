@@ -22,7 +22,7 @@ import { GraphicalPlantingToolLayer } from './GraphicalPlantingToolLayer';
 import type { PlantingTool } from './individualPlantTools';
 import { plantsPerSqmOf } from './planFormRules';
 import type { Rect as PlacementRectM } from './graphicalLayoutUtils';
-import type { StemCoordinates } from '../api/types';
+import type { IndividualMoveReassignment, StemCoordinates } from '../api/types';
 import { GROWING_AREA_UNDONE_EVENT, useHierarchyData } from "../components/hierarchy/hooks/useHierarchyData";
 import { useBedOperations } from "../components/hierarchy/hooks/useBedOperations";
 import { useFieldDuplication } from "../components/hierarchy/hooks/useFieldDuplication";
@@ -119,7 +119,7 @@ import { matchesPlacementParent, parcelMeters, planPlacementParent, stemToCanvas
 import { individualCropSpacings, individualPlacementPeriod, individualPositionLimit, intersectsPlantingPeriod, type PlantingPeriod } from './individualPlantGeneration';
 import { snapIndividualStem, type PlantDistanceGuide, type PlantSnapResult } from './individualPlantSnapping';
 import { usePlacementCrops } from './usePlacementCrops';
-import { proposeStemMove, reparentPoints, type StemMoveProposal } from './graphicalStemMoves';
+import { proposeStemMove, reassignmentNoticeKeys, reparentPoints, type StemMoveProposal } from './graphicalStemMoves';
 import { GraphicalIndividualPlantsLayer, type CanvasStem } from "./GraphicalIndividualPlantsLayer";
 import { getIndividualPlantLabels, groupPlantsByPlan, individualPlantObjectKey, placeIndividualPlantObjects, projectIndividualPlants,
   type GraphicalIndividualPlant } from "./graphicalIndividualPlants";
@@ -313,8 +313,13 @@ export default function GraphicalFields({
   const bulkCreateField = fields.find(field => field.id === bulkCreateFieldId) ?? null;
   const activeLocationId = locations.find(location => location.id === selectedLocationId)?.id
     ?? locations.find(location => typeof location.id === 'number' && location.id > 0)?.id ?? null;
+  // One non-blocking notice when a move split or merged plans or divided harvests (#2126).
+  const showMoveNotice = useEventCallback((reassignment: IndividualMoveReassignment) => showGlobalSnackbar({
+    severity: 'info', message: reassignmentNoticeKeys(reassignment).map(key => t(key)).join(' '),
+  }));
   const individualPlants = useIndividualPlants(
     activeLocationId, individualSeason, canEditIndividualPlants, requestedIndividualPlan, editRequestedIndividualPlan,
+    showMoveNotice,
   );
   const activeDraft = individualPlants.editor.draft;
   const [removingPlants, setRemovingPlants] = useState<readonly GraphicalIndividualPlant[]>([]);
@@ -329,7 +334,7 @@ export default function GraphicalFields({
   const savedStemPress = useRef<{
     plant: GraphicalIndividualPlant; source: { id: string; key: string; x_m: number; y_m: number };
     keys: string[];
-    start: Point; context: GraphicPlacementContext; rotation: GraphicalRotation;
+    start: Point; context: GraphicPlacementContext; rotation: GraphicalRotation; touch: boolean;
   } | null>(null);
   const [savedStemPreview, setSavedStemPreview] = useState<{
     plant: GraphicalIndividualPlant; keys: readonly string[]; offset: Point;
@@ -1219,13 +1224,17 @@ export default function GraphicalFields({
   const compatibleStemGroup = selectedPlants.length && selectedPlants.length === currentPlantSelection.keys.length
     && selectedPlants.every(plant => plant.id === selectedPlants[0].id) ? selectedPlants : [];
   const canMoveGraphicStem = (plant: GraphicalIndividualPlant) => !cropDraftActive && individualPlants.canEdit
-    && (editGraphicStems || (browseIndividualPlants && compatibleStemGroup.some(member => member.key === plant.key)))
+    && (editGraphicStems || browseIndividualPlants)
     && (!currentPlantSelection.keys.includes(plant.key) || compatibleStemGroup.length > 0)
     && Boolean(plant.plan.updated_at) && !individualPlants.movingPlans.has(plant.id)
     && !areaDraft && boxToolLocation !== activeLocationId && !moveSaving && !dimensionSaving
     && !individualPlants.editor.saving
     && !(dimensionEdit && dimensionEditChanged(dimensionEdit));
-  const captureSavedStemPress = (key: string | null | undefined) => {
+  /** In Planning a touch drag pans across plants unless it starts on the selected plant (#2126). */
+  const pressDragsSavedStem = (plant: GraphicalIndividualPlant | undefined, touch: boolean) => Boolean(plant
+    && canMoveGraphicStem(plant) && (editGraphicStems || !touch || selectedPlantKey === plant.key
+      || compatibleStemGroup.some(member => member.key === plant.key)));
+  const captureSavedStemPress = (key: string | null | undefined, touch = false) => {
     savedStemPress.current = null;
     const plant = key && plantObjects.get(key);
     if (!plant || !activeLayout || !activeScene || !canMoveGraphicStem(plant)
@@ -1236,7 +1245,9 @@ export default function GraphicalFields({
     if (!stem || !context || !start) return;
     const keys = compatibleStemGroup.some(member => member.key === key)
       ? compatibleStemGroup.map(member => member.stemId) : [stem.id];
-    savedStemPress.current = { plant, source: { ...stem, key: stem.id }, keys, start, context, rotation: activeLayout.rotation };
+    savedStemPress.current = {
+      plant, source: { ...stem, key: stem.id }, keys, start, context, rotation: activeLayout.rotation, touch,
+    };
   };
   const planSavedStemDrag = useEventCallback((point: Point) => {
     const press = savedStemPress.current;
@@ -2793,7 +2804,7 @@ export default function GraphicalFields({
     writing: workspaceWriting,
     failed: Boolean((moveError?.locationId === activeLocationId && moveError.message) || cropLayout.error || dimensionError
       || draftError || individualPlants.moveError || individualPlants.editor.error || activeDraft?.conflict || historyFailed),
-    confirmation: Boolean(geometryChangeOpen || cropLayout.confirmation || individualPlants.review || areaRemoval || removingPlants.length
+    confirmation: Boolean(geometryChangeOpen || cropLayout.confirmation || individualPlants.blockedMove || areaRemoval || removingPlants.length
       || removingCropLayout || deletingCropLayoutPlan),
     draft: Boolean(areaDraft || drawing || dimensionUnresolved || areaPositionDraft || cropLayoutHasDraft
       || (activeDraft && !individualPlants.purePositionEdit) || individualPlants.canRedoStems),
@@ -3171,7 +3182,8 @@ export default function GraphicalFields({
     if ("touches" in event.evt && event.evt.touches.length > 1) {
       return false;
     }
-    if (target !== stage && compatibleStemGroup.some(member => member.key === graphicalObjectAt(event)) && individualPlants.canEdit) return false;
+    const key = target === stage ? null : graphicalObjectAt(event);
+    if (key && pressDragsSavedStem(plantObjects.get(key), 'touches' in event.evt)) return false;
     if (target !== stage && layoutMoveSelection?.items.some(
       item => item.id === (target as Konva.Node).getAttr('data-crop-layout-plan'),
     )) return false;
@@ -3339,7 +3351,7 @@ export default function GraphicalFields({
     consumedBox.current = false;
     if (touches.length === 1 && boxPointerDown(locationId, event)) return;
     if (drawPointerDown(locationId, event)) return;
-    captureSavedStemPress(objects.beginStage(event));
+    captureSavedStemPress(objects.beginStage(event), true);
     if (touches.length === 1) {
       beginPanSession(locationId, viewport, event);
       return;
@@ -3631,9 +3643,14 @@ export default function GraphicalFields({
     const press = savedStemPress.current;
     if (activeLocationId === null || !press || press.source.key !== stem.key
       || !objects.claimStageDrag(event, press.plant.key)
-      || !canMoveGraphicStem(press.plant)) return false;
+      || !pressDragsSavedStem(press.plant, press.touch)) return false;
+    const grouped = compatibleStemGroup.some(member => member.key === press.plant.key);
     endPanSession(activeLocationId);
-    if (!compatibleStemGroup.some(member => member.key === press.plant.key)) selectGraphicEditTarget(press.plant.key, false, false);
+    if (!grouped && editGraphicStems) selectGraphicEditTarget(press.plant.key, false, false);
+    else if (!grouped && selectedPlantKey !== press.plant.key) {
+      clearPlantSelection();
+      objects.select(press.plant.key);
+    }
     individualPlants.showMoveError(null);
     return true;
   });
@@ -4499,7 +4516,7 @@ export default function GraphicalFields({
                 return resolvePlantSnap(raw, savedStemDragContext(), source?.period ?? null,
                   source?.plan.recommended_within_row_spacing_m, stem.key, previousKey, bypass, true);
               }}
-              onMoveWorld={placementContext || editGraphicStems || compatibleStemGroup.length ? finishRenderedStemDrag : undefined}
+              onMoveWorld={placementContext || editGraphicStems || browseIndividualPlants ? finishRenderedStemDrag : undefined}
               onMove={(key, position) => {
                 if (!added.some(stem => stem.key === key && !stem.graphic)) return;
                 const world = stemDraft && stemMoveContext?.projectToWorld(stemDraft.parent, position);
@@ -5292,11 +5309,8 @@ export default function GraphicalFields({
                   confirmButtonProps={{ color: 'error', variant: 'contained' }}
                   onCancel={() => setDeletingCropLayoutPlan(null)}
                   onConfirm={() => { void deleteCropLayoutPlan(deletingCropLayoutPlan); }} />}
-                {individualPlants.review && <IndividualMoveDialog key={individualPlants.review.assessment.token ?? 'blocked'}
-                  assessment={individualPlants.review.assessment} refreshed={individualPlants.review.refreshed}
-                  onCancel={individualPlants.cancelReview} onConfirm={resolution => {
-                    void individualPlants.confirmReview(resolution).then(id => finishCheckedPlantMove(id, selectionScope));
-                  }} />}
+                {individualPlants.blockedMove && <IndividualMoveDialog assessment={individualPlants.blockedMove}
+                  onClose={individualPlants.closeBlockedMove} />}
                 {removingPlants.length > 0 && (
                   <IndividualPlantRemovalDialog plants={removingPlants}
                     onCancel={() => setRemovingPlants([])}

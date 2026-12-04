@@ -11,6 +11,7 @@ from farm.management.commands.seed_library_import_acceptance import Command as L
 from farm.models import (
     Bed,
     Crop,
+    CropLoss,
     Field,
     HarvestAllocation,
     HarvestRecord,
@@ -108,7 +109,8 @@ class Command(LocalFixtureCommand):
                            'unknown spacing.')
         elif moves:
             description = ('a separate plant-move project with annual and perennial plants, '
-                           'pending plants, a harvest allocation, a task and an actual date.')
+                           'pending plants, a harvest allocation, a task, losses and an '
+                           'actual date.')
         elif selection:
             description = ('a separate selection project with two parcels, three beds, '
                            'three placed layouts and one plan with two individual stems.')
@@ -184,8 +186,17 @@ class Command(LocalFixtureCommand):
 
     @staticmethod
     def _populate_move_records(project: Project) -> None:
+        """Plans for moving saved plants (#2126).
+
+        The harvested and the dated apple plans split when one plant moves (the
+        harvest by plant count) and merge again when it moves back. The cherry
+        plan's manual task and loss stay with it and keep a returning plant in a
+        plan of its own; the pear plan's percentage loss cannot follow a split.
+        """
         season = project.seasons.get()
-        field = Field.objects.get(project=project, name='North')
+        north, south = (
+            Field.objects.get(project=project, name=name) for name in ('North', 'South')
+        )
         crop = Crop.objects.create(project=project, name='Orchard apple', life_cycle='perennial',
                                    standing_time_years=12, cultivation_types=['pre_cultivation'],
                                    estimated_canopy_diameter_m=4)
@@ -193,7 +204,7 @@ class Command(LocalFixtureCommand):
             project=project,
             season=season,
             crop=crop,
-            parcel=field,
+            parcel=north,
             planting_date=date.today(),
             cultivation_type='pre_cultivation',
             estimated_canopy_diameter_m=4,
@@ -207,15 +218,27 @@ class Command(LocalFixtureCommand):
         HarvestAllocation.objects.create(
             project=project, harvest=harvest, planting_plan=recorded, quantity=5
         )
-        Task.objects.create(
-            project=project,
-            season=season,
-            planting_plan=recorded,
-            title='Inspect orchard stakes',
-            due_date=date.today(),
-        )
         PlantingPlan.objects.create(
             **values,
             actual_transplanting_date=date.today(),
             individual_positions=[{'id': str(uuid4()), 'x_m': 7, 'y_m': y} for y in (8, 9)],
+        )
+        for name, x_m, stems, unit, extent in (('Orchard pear', 2, (3, 6), 'percent', 50),
+                                               ('Orchard cherry', 6, (2, 5, 8), 'plants', 1)):
+            other = Crop.objects.create(project=project, name=name, life_cycle='perennial',
+                                        standing_time_years=12,
+                                        cultivation_types=['pre_cultivation'],
+                                        estimated_canopy_diameter_m=3)
+            plan = PlantingPlan.objects.create(**{
+                **values, 'crop': other, 'parcel': south, 'estimated_canopy_diameter_m': 3,
+            }, individual_positions=[{'id': str(uuid4()), 'x_m': x_m, 'y_m': y} for y in stems])
+            CropLoss.objects.create(project=project, planting_plan=plan, date=date.today(),
+                                    cause='pests', loss_type='partial', extent_unit=unit,
+                                    extent_value=extent)
+        Task.objects.create(
+            project=project,
+            season=season,
+            planting_plan=plan,
+            title='Inspect orchard stakes',
+            due_date=date.today(),
         )

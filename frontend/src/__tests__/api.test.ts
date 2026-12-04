@@ -82,6 +82,24 @@ describe('API Client', () => {
       { ...scoped, params: { record_season: 15 } });
   });
 
+  it('lets plant moves and placements consolidate plans (#2126)', async () => {
+    const scene = { location: 5, origin_x: 0, origin_y: 0, footprints: [] };
+    const point = { parent: { kind: 'field' as const, id: 12 }, x_m: 1, y_m: 2, id: 'a' };
+    const version = '2026-05-01T10:00:00Z';
+    await plantingPlanAPI.moveIndividualStem(9, { placement_updated_at: version, scene, points: [point] });
+    expect(postMock).toHaveBeenLastCalledWith('/planting-plans/9/graphic-move/', {
+      placement_updated_at: version, scene, point, stem: 'a', consolidate: true,
+    });
+    const points = [point, { ...point, id: 'b' }];
+    await plantingPlanAPI.moveIndividualStem(9, { placement_updated_at: version, scene, points });
+    expect(postMock).toHaveBeenLastCalledWith('/planting-plans/9/graphic-move/', {
+      placement_updated_at: version, scene, points, consolidate: true,
+    });
+    const placement = { request_id: 'r1', scene, points, plan: 9, placement_updated_at: version };
+    await plantingPlanAPI.saveGraphicPlacement(placement);
+    expect(postMock).toHaveBeenLastCalledWith('/planting-plans/graphic-placement/', { ...placement, consolidate: true });
+  });
+
   it('loads every task page and sends only status when moving a task', async () => {
     getMock.mockResolvedValueOnce({ data: {
       count: 2, next: '/tasks/?page=2', previous: null, results: [{ id: 1 }],
