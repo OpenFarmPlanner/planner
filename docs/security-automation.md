@@ -224,6 +224,12 @@ downloadable (404) while the job runs, stays `review_pending` until the job's
 own conclusion is known: success completes, failure, cancellation, timeout or skip is
 `claude_failed` (#1091). Expired, missing, malformed, wrong-PR, old-attempt
 and stale-head evidence never passes.
+The gate reads the newest exact-head run whose Triage was not skipped. Runs
+are ordered by creation time, then run ID, then attempt, not by the API's
+order: label events in the same second can list an older run that concurrency
+cancelled before the run that completed. A newer failed, cancelled or still
+running run still wins over an older success. A run without a usable creation
+time or ID blocks as `evidence_unavailable` (#1179).
 
 | State | Meaning and check behavior |
 | --- | --- |

@@ -109,7 +109,7 @@ function fixture(changes = {}) {
     head: { sha: HEAD, ref: 'fix/test', repo: { full_name: 'owner/repo' } }, ...changes };
   const jobs = [{ name: 'Triage', conclusion: 'success' }, { name: 'Claude security review', conclusion: 'success' }];
   const comments = [];
-  const run = { id: 99, run_attempt: 1, head_sha: HEAD, head_branch: 'fix/test', head_repository: { full_name: 'owner/repo' }, pull_requests: [{ number: 1 }] };
+  const run = { id: 99, run_attempt: 1, created_at: '2026-11-16T21:34:30Z', head_sha: HEAD, head_branch: 'fix/test', head_repository: { full_name: 'owner/repo' }, pull_requests: [{ number: 1 }] };
   const methods = { files() {}, comments() {}, jobs() {} };
   const github = { rest: {
     pulls: { get: async () => ({ data: pr }), listFiles: methods.files },
@@ -268,6 +268,80 @@ test('own-fix pushes require genuine review of the final head, without starting 
   f.args.github.paginate = async (method, args) => method === f.args.github.rest.actions.listJobsForWorkflowRun && args.run_id === 98
     ? [{ name: 'Claude security review', status: 'in_progress', conclusion: null }] : previous(method, args);
   assert.equal((await snapshot(f.args)).state, 'review_pending');
+});
+
+// Lists an older and a newer exact-head run in the given API order, each with its own jobs and evidence.
+function sameHeadRuns(f, { older = {}, newer = {}, apiOrder = 'older-first' }) {
+  const entries = [{ run: { ...f.run, id: 98 }, jobs: f.jobs, artifacts: f.artifacts, ...older },
+    { run: f.run, jobs: f.jobs, artifacts: f.artifacts, ...newer }];
+  const listed = entries.map(entry => entry.run);
+  f.args.github.rest.actions.listWorkflowRuns = async () => ({ data: { workflow_runs:
+    apiOrder === 'older-first' ? listed : [...listed].reverse() } });
+  const byRun = run => entries.find(entry => entry.run === run);
+  const paginate = f.args.github.paginate;
+  f.args.github.paginate = async (method, args) => method === f.args.github.rest.actions.listJobsForWorkflowRun
+    ? entries.find(entry => entry.run.id === args.run_id).jobs : paginate(method, args);
+  f.args.artifactReader = async args => byRun(args.run).artifacts[args.name] ?? null;
+  return listed;
+}
+
+const runJobs = (triageConclusion, reviewConclusion, status = 'completed') => [
+  { name: 'Triage', status: 'completed', conclusion: triageConclusion },
+  { name: 'Claude security review', status, conclusion: reviewConclusion }];
+
+test('runs created in the same second select the newest run regardless of API order (#1179)', async () => {
+  for (const apiOrder of ['older-first', 'newer-first']) {
+    // Concurrency cancelled the lower run ID; the later run in the same second completed.
+    const f = fixture();
+    sameHeadRuns(f, { apiOrder, older: { run: { ...f.run, id: 43961454080 },
+      jobs: runJobs('cancelled', 'cancelled'), artifacts: {} }, newer: { run: { ...f.run, id: 43961454290 } } });
+    assert.equal((await snapshot(f.args)).state, 'claude_completed', apiOrder);
+  }
+  // Equal timestamps and run IDs fall back to the newest attempt.
+  const f = fixture();
+  const [latest] = sameHeadRuns(f, { apiOrder: 'newer-first', older: { run: { ...f.run, run_attempt: 2 } } });
+  const selected = [];
+  const reader = f.args.artifactReader;
+  f.args.artifactReader = async args => { selected.push(args.run); return reader(args); };
+  await snapshot(f.args);
+  assert.equal(selected[0], latest);
+});
+
+test('a newer same-head failure, cancellation or pending run still wins over an older success (#1179)', async () => {
+  const triageOnly = { 'security-review-triage': { ...triage, pull_request: 1 } };
+  const cases = [
+    ['claude_failed', runJobs('success', 'failure'), { ...triageOnly, 'security-review-completion': { state: 'claude_failed' } }],
+    ['claude_failed', runJobs('success', 'cancelled'), triageOnly],
+    ['review_pending', runJobs('success', null, 'in_progress'), triageOnly],
+    ['triage_failed', runJobs('failure', 'skipped'), {}],
+    ['triage_failed', runJobs('cancelled', 'cancelled'), {}],
+    ['triage_pending', [], {}],
+  ];
+  for (const [state, jobs, artifacts] of cases) {
+    for (const timing of ['earlier second', 'same second']) {
+      for (const apiOrder of ['older-first', 'newer-first']) {
+        const f = fixture();
+        sameHeadRuns(f, { apiOrder, older: timing === 'earlier second'
+          ? { run: { ...f.run, id: 100, created_at: '2026-11-16T21:34:29Z' } } : {},
+        newer: { run: timing === 'same second' ? f.run : { ...f.run, id: 98 }, jobs, artifacts } });
+        const result = await snapshot(f.args);
+        assert.deepEqual([result.state, result.allowed], [state, false], `${state}/${timing}/${apiOrder}`);
+      }
+    }
+  }
+});
+
+test('runs without a usable creation time or identity fail closed instead of guessing an order', async () => {
+  for (const changes of [{ created_at: undefined }, { created_at: 'not a date' }, { id: '100' }, { run_attempt: 1.5 }]) {
+    const f = fixture();
+    sameHeadRuns(f, { newer: { run: { ...f.run, id: 100, ...changes } } });
+    const result = await snapshot(f.args);
+    assert.deepEqual([result.state, result.allowed], ['evidence_unavailable', false], JSON.stringify(changes));
+  }
+  // Another branch's malformed run is not part of this PR's selection.
+  const f = fixture();
+  sameHeadRuns(f, { newer: { run: { ...f.run, id: 100, created_at: undefined, head_branch: 'other' } } });
+  assert.equal((await snapshot(f.args)).state, 'claude_completed');
 });
 
 test('delivered request, bot rejection, silence and a reaction are never clean completion', async () => {

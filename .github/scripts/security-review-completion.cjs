@@ -493,6 +493,10 @@ async function readArtifact({ github, coordinates, run, name, filename }) {
   } finally { fs.rmSync(directory, { recursive: true, force: true }); }
 }
 
+// Newest first by creation time, then run ID, then attempt.
+const newestRunFirst = (a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) ||
+  b.id - a.id || (b.run_attempt ?? 1) - (a.run_attempt ?? 1);
+
 async function snapshot({ github, context, expectedHead, artifactReader = readArtifact,
   codexVerifier = verifiedCodexReview }) {
   const coordinates = { ...context.repo, issue_number: context.payload.pull_request.number };
@@ -583,7 +587,7 @@ async function snapshot({ github, context, expectedHead, artifactReader = readAr
   if (scope.includes('.github/workflows/claude-pr.yml')) {
     return blocked('manual_review_required', 'The review workflow changes itself and needs explicit maintainer review.');
   }
-  const { data: { workflow_runs: runs } } = await github.rest.actions.listWorkflowRuns({
+  const { data: { workflow_runs: listedRuns } } = await github.rest.actions.listWorkflowRuns({
     ...context.repo, workflow_id: 'claude-pr.yml', event: 'pull_request', branch: pr.head.ref, per_page: 100,
   });
   let triage, claude, failed = false, providerPending = false;
@@ -591,8 +595,16 @@ async function snapshot({ github, context, expectedHead, artifactReader = readAr
   const matchingRun = run => run.head_repository?.full_name === `${coordinates.owner}/${coordinates.repo}` &&
     run.head_branch === pr.head.ref && (!run.pull_requests?.length ||
     run.pull_requests.some(item => item.number === coordinates.issue_number));
+  // The API order is not a tie-break: events in the same second can list an
+  // older, concurrency-cancelled run first (#1179). Without a total order the
+  // newest decision is unknown, so missing ordering keys fail closed.
+  const runs = listedRuns.filter(matchingRun);
+  if (runs.some(run => !Number.isFinite(Date.parse(run.created_at)) || !Number.isSafeInteger(run.id) ||
+      !Number.isSafeInteger(run.run_attempt ?? 1))) {
+    return blocked('evidence_unavailable', 'The Claude workflow run order could not be determined.');
+  }
+  runs.sort(newestRunFirst);
   for (const run of runs) {
-    if (!matchingRun(run)) continue;
     // GitHub returns an empty pull_requests array for some same-repository
     // runs. The exact branch/head and artifact PR number still bind evidence.
     // Ignore unrelated labels, whose triage job is deliberately skipped. A
@@ -630,7 +642,7 @@ async function snapshot({ github, context, expectedHead, artifactReader = readAr
   // reviewer, but only if that review finishes on this exact FINAL head/scope.
   // Never carry a pre-fix result forward just because the push is from a bot.
   if (triage?.self_push && !claude && !failed) {
-    for (const run of runs.filter(item => matchingRun(item) && item.head_sha !== expectedHead)) {
+    for (const run of runs.filter(item => item.head_sha !== expectedHead)) {
       const jobs = jobsByRun.get(run.id) ?? await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
         ...context.repo, run_id: run.id, filter: 'latest', per_page: 100,
       });
