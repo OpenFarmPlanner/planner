@@ -153,7 +153,7 @@ test.describe('shared topbar action row', () => {
   });
 
   test('keeps keyboard focus on a page action that moves between the rows', async ({ page, request }) => {
-    await loginWithDeterministicProject(page, request, 'topbar-row-refocus');
+    await loginWithDeterministicProject(page, request, 'topbar-row-refocus', { demoProject: true });
     await openRoute(page, '/app/crops', DESKTOP);
     for (const [viewport, wrapped] of [[TABLET, true], [DESKTOP, false]] as const) {
       await test.step(`open menu, resize to ${viewport.width}px`, async () => {
@@ -170,6 +170,14 @@ test.describe('shared topbar action row', () => {
       await page.setViewportSize(TABLET);
       await expect(actionRow(page)).toHaveCount(1);
       await expect(importExport(page)).toBeFocused();
+    });
+    await test.step('focused calendar view switch', async () => {
+      await openRoute(page, '/app/gantt-chart', DESKTOP);
+      const viewSwitch = banner(page).getByRole('button', { name: 'Feldbelegung', exact: true });
+      await viewSwitch.focus();
+      await page.setViewportSize(TABLET);
+      await expect(actionRow(page)).toContainText('Feldbelegung');
+      await expect(viewSwitch).toBeFocused();
     });
   });
 

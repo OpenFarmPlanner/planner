@@ -74,14 +74,20 @@ describe('naturalRowWidth', () => {
   });
 });
 
-function Topbar({ enabled = true, compact = false, toolbarWidth, actionsWidth }: {
+function Topbar({ enabled = true, compact = false, viewSwitch = false, toolbarWidth, actionsWidth }: {
   enabled?: boolean;
   compact?: boolean;
+  viewSwitch?: boolean;
   toolbarWidth: number;
   actionsWidth: number;
 }) {
-  const { wrapped, toolbarRef, titleGroupRef, titleRef, pageActionsRef, globalControlsRef } =
+  const { wrapped, toolbarRef, titleGroupRef, titleRef, controlsRef, pageActionsRef, globalControlsRef } =
     useResponsiveTopbarControls(enabled, compact, 600);
+  const controls = viewSwitch ? (
+    <div ref={(node) => { controlsRef.current = node; sized(node?.firstElementChild as HTMLElement, 100); }}>
+      <button type="button">Feldbelegung</button>
+    </div>
+  ) : null;
   const actions = (
     <div ref={(node) => { pageActionsRef.current = node; sized(node?.firstElementChild as HTMLElement, actionsWidth); }}>
       <button type="button">Import/Export</button>
@@ -95,11 +101,12 @@ function Topbar({ enabled = true, compact = false, toolbarWidth, actionsWidth }:
       }}>
         <div ref={titleGroupRef}>
           <h1 ref={(node) => { titleRef.current = node; sized(node, 120); }}>Kulturen</h1>
+          {wrapped ? null : controls}
         </div>
         {wrapped ? null : actions}
         <div ref={(node) => { globalControlsRef.current = node; sized(node, 400); }} />
       </div>
-      {wrapped ? <div data-testid="action-row">{actions}</div> : null}
+      {wrapped ? <div data-testid="action-row">{controls}{actions}</div> : null}
     </>
   );
 }
@@ -131,6 +138,16 @@ describe('useResponsiveTopbarControls', () => {
     rerender(<Topbar toolbarWidth={1000} actionsWidth={300} />);
     expect(screen.queryByTestId('action-row')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Import/Export' })).toHaveFocus();
+  });
+
+  it('hands focus to a moved title control such as a view switch', () => {
+    const { rerender } = render(<Topbar viewSwitch toolbarWidth={1000} actionsWidth={300} />);
+    screen.getByRole('button', { name: 'Feldbelegung' }).focus();
+
+    rerender(<Topbar viewSwitch toolbarWidth={700} actionsWidth={300} />);
+    const moved = screen.getByRole('button', { name: 'Feldbelegung' });
+    expect(screen.getByTestId('action-row')).toContainElement(moved);
+    expect(moved).toHaveFocus();
   });
 
   it('keeps a view without page actions on one row', () => {

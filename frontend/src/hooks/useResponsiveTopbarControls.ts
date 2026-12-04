@@ -74,8 +74,8 @@ export function needsActionRow(widths: TopbarRowWidths): boolean {
 }
 
 /**
- * Index of the focused page action, or of the trigger whose menu is open,
- * among the group's buttons; -1 when focus is elsewhere.
+ * Index of the focused title control or page action, or of the trigger whose
+ * menu is open, among the group's buttons; -1 when focus is elsewhere.
  */
 export function focusedActionIndex(group: HTMLElement | null): number {
   if (!group) return -1;
@@ -110,7 +110,7 @@ export function useResponsiveTopbarControls(
   const [wrapped, setWrapped] = useState(false);
   const [narrow, setNarrow] = useState(false);
   const wrappedRef = useRef(false);
-  const refocusRef = useRef<{ index: number; wrapped: boolean } | null>(null);
+  const refocusRef = useRef<{ group: typeof controlsRef; index: number; wrapped: boolean } | null>(null);
 
   useLayoutEffect(() => {
     if (!enabled || !toolbarRef.current) return;
@@ -118,8 +118,14 @@ export function useResponsiveTopbarControls(
     const applyWrapped = (next: boolean) => {
       if (next === wrappedRef.current) return;
       wrappedRef.current = next;
-      const index = focusedActionIndex(pageActionsRef.current);
-      refocusRef.current = index >= 0 ? { index, wrapped: next } : null;
+      refocusRef.current = null;
+      for (const group of [controlsRef, pageActionsRef]) {
+        const index = focusedActionIndex(group.current);
+        if (index >= 0) {
+          refocusRef.current = { group, index, wrapped: next };
+          break;
+        }
+      }
       setWrapped(next);
     };
     const measure = () => {
@@ -159,14 +165,15 @@ export function useResponsiveTopbarControls(
     return () => { observer?.disconnect(); window.removeEventListener('resize', measure); };
   });
 
-  // Moving the group between the rows remounts its buttons, so focus (and an
-  // open menu's focus return) would fall back to the page body. Hand it to the
-  // moved copy once the new row is rendered and any menu has closed.
+  // Moving the title controls and page actions between the rows remounts
+  // their buttons, so focus (and an open menu's focus return) would fall back
+  // to the page body. Hand it to the moved copy once the new row is rendered
+  // and any menu has closed.
   useEffect(() => {
     const pending = refocusRef.current;
     if (!pending || pending.wrapped !== wrapped) return;
     refocusRef.current = null;
-    pageActionsRef.current?.querySelectorAll('button')[pending.index]?.focus();
+    pending.group.current?.querySelectorAll('button')[pending.index]?.focus();
   });
 
   return {

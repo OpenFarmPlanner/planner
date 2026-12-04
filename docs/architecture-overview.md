@@ -222,8 +222,8 @@ page actions move together, in their order, into a left-aligned second row
 (#930), so keyboard focus follows the visual order: first row, then second
 row. The measurement does not depend on the row the groups are in, so the
 layout cannot flip back and forth; a page-action menu that is open when its
-button moves closes, and focus goes to the moved button (also when the button
-itself had focus). Views without such controls stay single-row. The compact
+button moves closes, and focus goes to the moved button (also when that button,
+or a title control, itself had focus). Views without such controls stay single-row. The compact
 phone and short-height touch topbar keeps its own icon actions and moves only
 workspace controls into the second row. Route resets clear the slot before
 the next page's registration.
