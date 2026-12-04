@@ -155,7 +155,9 @@ is never committed or carried by the version PR.
 
 - `source.commit` is the identity of the build; `app_version` is informative
   only. A hotfix keeps the stable app version, so consumers must never use the
-  version to decide whether there is something new.
+  version to decide whether there is something new. The app shows it only as
+  a label beside the activation date (see
+  [What's New in the app](#whats-new-in-the-app)).
 - `entries` holds **every** valid fragment in the revision, sorted by `id`,
   not just this release's. A deploy that skips several repository releases
   still contains all their entries.
@@ -281,14 +283,35 @@ to retry.
   (desktop and compact layouts). While the account has unread entries, the
   menu button carries a small dot (on the compact layout only when no
   notification count is shown) and the entry a "Neu" marker.
-- **History.** A dialog lists every active or retained entry grouped by the
-  date of its first activation and then by New / Improved / Fixed, in the
-  active UI language, with optional details and the entry's in-app link.
-  Opening it acknowledges exactly the unread entries of that fetched snapshot;
-  content activated afterwards stays unread.
+- **History.** A dialog titled "Was ist neu?" lists every active or retained
+  entry in one section per publication that first activated it, newest
+  first, and within it by New / Improved / Fixed, in the active UI language,
+  with optional details and the entry's in-app link. Each section is headed
+  by that publication's version and activation date ("Version 1.8.0 ·
+  4. Dezember 2026"); when two headings would read alike (an unchanged-version
+  hotfix on the same day), both also show the time. Sections are keyed by the
+  publication's identity, never by version or date, so identical versions
+  and same-day publications stay separate. Opening it acknowledges exactly
+  the unread entries of that fetched snapshot; content activated afterwards
+  stays unread.
+- **Release attribution.** The version is the activated manifest's
+  `source.app_version` and the date the activation in this environment
+  (`ReleaseNotePublication.activated_at`), never a build, merge or tag time or
+  an assumed next version. An entry always belongs to the publication that
+  first activated it: a rollback, an identical redeploy or a later release
+  changes at most its availability marker, never its section, version or
+  date, and a rejected stale activation or a `--check` adds nothing.
 - **Automatic overview.** After sign-in or a restored session, once per app
-  opening, the app may show one dialog with at most three highlights
-  (`highlight = true`, newest activation first). It appears only when an unread
+  opening, the app may show one dialog titled "OpenFarmPlanner wurde
+  aktualisiert" with at most three highlights (`highlight = true`, newest
+  activation first). A secondary line below the title names the represented
+  version and publication date ("Version 1.8.0 · 4. Dezember 2026"). When the
+  highlights come from several missed publications, the line lists each
+  version once in publication order, never as a range, because hotfixes keep
+  their version and a rollback can go back ("Versionen 1.8.0 und 1.9.0 ·
+  1.–4. Dezember 2026"), and the highlights are grouped under their own
+  publication's version and date, so earlier highlights are never attributed
+  to the latest update. It appears only when an unread
   highlight was activated after the last overview, the last overview is at
   least seven days old, the account has "Show updates automatically" on, a
   project is open outside onboarding/setup prompts, and the page is at a safe
@@ -313,19 +336,30 @@ to retry.
   `POST /api/auth/account/whats-new/` with `{"event": "seen", "entries": [...]}`
   or `{"event": "auto_show", "enabled": bool}`, and
   `POST /api/auth/account/whats-new/summary/` (the claim). GET requests never
-  write; responses are never cached by the service worker.
+  write; responses are never cached by the service worker. Each history
+  section in `releases` and each publication in the claim's `releases`
+  (the represented ones, newest first) carries `id` (the publication's
+  identity), `version` and `date` (ISO activation time); every entry carries
+  `release`, the `id` of the publication that first activated it. The dates
+  are formatted in the UI language on the client, so a language switch
+  changes no state.
 
 ### Reproducing the cases without production data
 
 - **Backend tests** (`backend/accounts/tests/test_whats_new.py`) run a
   synthetic timeline with mocked clocks: exact identity, unchanged-version
   hotfix, stale and conflicting activations, retries, rollback and redeploy,
-  replacement, baseline, the seven-day cooldown, two accounts, opt-out and the
-  query count of the history.
+  replacement, baseline, the seven-day cooldown, two accounts, opt-out,
+  another environment's rows, the release attribution of every case (single
+  and several missed publications, same-day hotfix with the same version,
+  rollback and redeploy) and the query counts of the history and the claim.
 - **Browser** (`frontend/e2e/whats-new.spec.ts`) uses the debug-only E2E
-  fixture (`whats_new_publish`, `whats_new_expire_cooldown`; only with
-  `DEBUG=True` and `E2E_TEST_TOKEN`) with two accounts and two browser
-  contexts.
+  fixture (`whats_new_publish` with an optional synthetic `version`, which the
+  manifest and the simulated running release share; `whats_new_expire_cooldown`;
+  only with `DEBUG=True` and `E2E_TEST_TOKEN`) with two accounts and two
+  browser contexts. It covers the title and metadata line of a single update,
+  an unchanged-version hotfix in its own section, one overview for two missed
+  publications, a language switch, rollback, redeploy and a new version.
 - **Manually on a local or throwaway database:** build a manifest from a
   local commit (`python3 scripts/release_notes.py build --revision HEAD
   --output /tmp/notes.json`), make sure `config/version.py` of the running
@@ -333,7 +367,11 @@ to retry.
   `--environment development --commit "$(git rev-parse HEAD)"` and an
   increasing `--deployed-at`. To see the overview again before seven days have
   passed, move `whats_new_summary_at` of your own local account back in the
-  Django shell. Never do this on production data.
+  Django shell. Never do this on production data. Check that the overview's
+  line and the history headings show the running version and the date of the
+  activation (not of the commit), that a second activation of the same
+  version gets its own section, and that switching the UI language reformats
+  the dates without reopening the overview.
 
 ## Synthetic example and tests
 

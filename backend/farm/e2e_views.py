@@ -144,6 +144,7 @@ class E2EInvitationFixtureView(APIView):
             return Response(e2e_whats_new.publish(
                 scenario, _scenario_slug(str(request.data.get('release', ''))),
                 list(request.data.get('entries', [])), _scenario_user_emails(scenario),
+                version=str(request.data.get('version', '')),
             ))
         if action == 'whats_new_expire_cooldown':
             return Response(e2e_whats_new.expire_cooldown(_scenario_user_emails(scenario)))

@@ -3,7 +3,9 @@
 An entry is *new* for an account when its environment activated it after the
 account was created and the activation was not a historical baseline. The
 full history's seen IDs and the automatic overview's presented IDs are kept
-apart, so an overview never acknowledges the entries it left out.
+apart, so an overview never acknowledges the entries it left out. Every entry
+is attributed to the publication that first activated it, with that
+publication's identity, application version and activation date.
 Rules: docs/user-release-notes.md, "What's New in the app".
 """
 
@@ -21,7 +23,12 @@ from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied
 
 from .account_hints import locked_hint_settings
-from .models import ReleaseNoteEntry, ReleaseNoteFeed, UserProjectSettings
+from .models import (
+    ReleaseNoteEntry,
+    ReleaseNoteFeed,
+    ReleaseNotePublication,
+    UserProjectSettings,
+)
 from .release_note_manifest import CATEGORIES, LANGUAGES, is_entry_id
 
 SUMMARY_COOLDOWN = timedelta(days=7)
@@ -159,11 +166,32 @@ def serialize_status(user: AbstractBaseUser, row: UserProjectSettings | None) ->
     return _status(user, _account_view(user, row), _entries(), _published(), timezone.now())
 
 
+def _release_payload(publication: ReleaseNotePublication) -> dict[str, Any]:
+    """The activated publication as users see it.
+
+    ``id`` stays distinct when a hotfix keeps the version or two publications
+    share a day; ``version`` is the manifest's application version and
+    ``date`` the activation in this environment, never a build or tag time.
+    """
+    return {
+        'id': publication.pk,
+        'version': publication.app_version,
+        'date': publication.activated_at.isoformat(),
+    }
+
+
+def _represented_releases(entries: list[ReleaseNoteEntry]) -> list[dict[str, Any]]:
+    """The publications that first activated the given entries, in the entries' order."""
+    publications = {entry.introduced_by_id: entry.introduced_by for entry in entries}
+    return [_release_payload(publication) for publication in publications.values()]
+
+
 def _entry_payload(
     entry: ReleaseNoteEntry, view: AccountView, acknowledged: set[str], languages: tuple[str, ...]
 ) -> dict[str, Any]:
     return {
         'id': entry.entry_id,
+        'release': entry.introduced_by_id,
         'category': entry.category,
         'highlight': entry.highlight,
         'link': entry.link or None,
@@ -174,7 +202,7 @@ def _entry_payload(
 
 
 def serialize_feed(user: AbstractBaseUser, language: str) -> dict[str, Any]:
-    """Return the dated history in one language, newest activation first."""
+    """Return the history in one language: one section per publication, newest first."""
     view = _account_view(user, stored_settings(user))
     entries = sorted(_entries(), key=_sort_key)
     acknowledged = view.acknowledged
@@ -182,11 +210,7 @@ def serialize_feed(user: AbstractBaseUser, language: str) -> dict[str, Any]:
     for entry in entries:
         publication = entry.introduced_by
         release = releases.setdefault(
-            publication.pk,
-            {
-                'date': publication.activated_at.isoformat(),
-                'entries': [],
-            },
+            publication.pk, {**_release_payload(publication), 'entries': []}
         )
         release['entries'].append(_entry_payload(entry, view, acknowledged, (language,)))
     return {
@@ -240,5 +264,6 @@ def claim_summary(user: AbstractBaseUser, account: int) -> dict[str, Any]:
     return {
         'shown': bool(shown),
         'entries': [_entry_payload(entry, view, acknowledged, LANGUAGES) for entry in shown],
+        'releases': _represented_releases(shown),
         'status': serialize_status(user, row),
     }

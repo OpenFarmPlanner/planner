@@ -26,6 +26,7 @@ from .release_note_activation import DeploymentIdentity, RunningRelease, activat
 from .release_note_manifest import (
     CATEGORIES,
     LANGUAGES,
+    VERSION_PATTERN,
     content_digest,
     is_entry_id,
     parse_manifest,
@@ -67,9 +68,21 @@ def _backdate_users(emails: list[str]) -> None:
 
 
 def publish(
-    scenario: str, release: str, specs: list[dict[str, Any]], emails: list[str]
+    scenario: str,
+    release: str,
+    specs: list[dict[str, Any]],
+    emails: list[str],
+    version: str = '',
 ) -> dict[str, Any]:
-    """Activate the scenario's next deployment containing exactly ``specs``."""
+    """Activate the scenario's next deployment containing exactly ``specs``.
+
+    ``version`` stands in for the application version the installation runs
+    at that deployment (default: the real one); the manifest and the running
+    release carry the same value, so the activation checks stay unchanged.
+    """
+    if version and not VERSION_PATTERN.fullmatch(version):
+        raise ValidationError({'version': 'Use X.Y.Z.'})
+    app_version = version or get_version()
     _backdate_users(emails)
     entries = sorted(
         (_entry(f'{_prefix(scenario)}{spec["key"]}', str(spec['key']), spec) for spec in specs),
@@ -81,7 +94,7 @@ def publish(
         'source': {
             'commit': hashlib.sha1(f'{scenario}:{release}'.encode()).hexdigest(),
             'tree': hashlib.sha1(release.encode()).hexdigest(),
-            'app_version': get_version(),
+            'app_version': app_version,
         },
         'languages': list(LANGUAGES),
         'content_sha256': content_digest(entries, {}),
@@ -95,7 +108,7 @@ def publish(
         deployed_at=timezone.now(),
         commit=manifest.commit,
     )
-    running = RunningRelease(settings.DEPLOYMENT_ENVIRONMENT, get_version(), checkout_commit=None)
+    running = RunningRelease(settings.DEPLOYMENT_ENVIRONMENT, app_version, checkout_commit=None)
     return {
         'status': activate_manifest(manifest, identity, running).status,
         'entries': [e['id'] for e in entries],

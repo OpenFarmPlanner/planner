@@ -18,6 +18,7 @@ from django.contrib.auth import get_user_model
 from django.core.management import CommandError, call_command
 from django.test import TestCase
 from django.utils import timezone
+from rest_framework.exceptions import ValidationError
 from rest_framework.test import APITestCase
 
 from accounts.models import (
@@ -88,10 +89,10 @@ def manifest_bytes(
     return json.dumps(data).encode()
 
 
-def running(commit: str | None = None) -> RunningRelease:
+def running(commit: str | None = None, version: str | None = None) -> RunningRelease:
     return RunningRelease(
         environment=settings.DEPLOYMENT_ENVIRONMENT,
-        app_version=get_version(),
+        app_version=version or get_version(),
         checkout_commit=commit,
     )
 
@@ -117,9 +118,10 @@ def activate(
     **fields: Any,
 ) -> str:
     replaced = fields.pop('replaced', None)
-    manifest = parse_manifest(manifest_bytes(entries, commit, replaced=replaced))
+    version = fields.pop('version', None)
+    manifest = parse_manifest(manifest_bytes(entries, commit, replaced=replaced, version=version))
     return activate_manifest(
-        manifest, identity(deployment, commit, hours, **fields), running()
+        manifest, identity(deployment, commit, hours, **fields), running(version=version)
     ).status
 
 
@@ -468,6 +470,171 @@ class WhatsNewApiTest(APITestCase):
             self.client.get(f'{ROOT}?account={self.user.pk}&language=xx').status_code, 400
         )
 
+    def release(self, deployment: str) -> dict[str, Any]:
+        publication = ReleaseNotePublication.objects.get(deployment_id=deployment)
+        return {
+            'id': publication.pk,
+            'version': publication.app_version,
+            'date': publication.activated_at.isoformat(),
+        }
+
+    def sections(self) -> list[tuple[int, str, str, list[str]]]:
+        return [
+            (
+                release['id'],
+                release['version'],
+                release['date'],
+                [item['id'] for item in release['entries']],
+            )
+            for release in self.feed()['releases']
+        ]
+
+    def test_single_release_names_its_activated_version_and_activation_date(self):
+        # Deployed at 08:00, activated after verification at 08:30: the date is the activation.
+        self.publish(
+            [entry('a'), entry('fix', 'fixed', False)],
+            'r1',
+            at=START + timedelta(minutes=30),
+            version='1.8.0',
+        )
+        expected = {
+            'id': ReleaseNotePublication.objects.get().pk,
+            'version': '1.8.0',
+            'date': '2026-12-01T08:30:00+00:00',
+        }
+        with self.at(START + timedelta(hours=1)):
+            summary = self.claim()
+        self.assertEqual(summary['releases'], [expected])
+        self.assertEqual([item['release'] for item in summary['entries']], [expected['id']])
+        self.assertEqual(self.sections(), [(*expected.values(), ['a', 'fix'])])
+        self.assertEqual(
+            {item['release'] for item in self.feed()['releases'][0]['entries']}, {expected['id']}
+        )
+
+    def test_overview_attributes_highlights_of_several_missed_releases(self):
+        self.publish([entry('a')], 'r1', at=START, version='1.7.0')
+        second = [entry('a'), entry('b'), entry('c', 'improved')]
+        self.publish(second, 'r2', COMMIT_B, at=START + timedelta(days=1), version='1.8.0')
+        third = [*second, entry('d'), entry('e')]
+        self.publish(third, 'r3', COMMIT_C, at=START + timedelta(days=2), version='1.8.1')
+        r1, r2, r3 = self.release('r1'), self.release('r2'), self.release('r3')
+        with self.at(START + timedelta(days=3)):
+            summary = self.claim()
+        self.assertEqual(
+            [(item['id'], item['release']) for item in summary['entries']],
+            [('d', r3['id']), ('e', r3['id']), ('b', r2['id'])],
+        )
+        # Only the represented publications, newest first; r1's highlight was left out.
+        self.assertEqual(summary['releases'], [r3, r2])
+        self.assertEqual(
+            self.sections(),
+            [
+                (*r3.values(), ['d', 'e']),
+                (*r2.values(), ['b', 'c']),
+                (*r1.values(), ['a']),
+            ],
+        )
+
+    def test_identical_version_hotfix_on_the_same_day_stays_a_separate_release(self):
+        self.publish([entry('a')], 'release', at=START, version='1.8.0')
+        self.publish(
+            [entry('a'), entry('b'), entry('hotfix-fix', 'fixed', False)],
+            'hotfix',
+            COMMIT_B,
+            at=START + timedelta(hours=3),
+            version='1.8.0',
+        )
+        release, hotfix = self.release('release'), self.release('hotfix')
+        self.assertNotEqual(release['id'], hotfix['id'])
+        self.assertEqual(
+            self.sections(),
+            [(*hotfix.values(), ['b', 'hotfix-fix']), (*release.values(), ['a'])],
+        )
+        with self.at(START + timedelta(hours=4)):
+            summary = self.claim()
+        self.assertEqual(summary['releases'], [hotfix, release])
+        self.assertEqual(
+            [(item['id'], item['release']) for item in summary['entries']],
+            [('b', hotfix['id']), ('a', release['id'])],
+        )
+
+    def test_rollback_redeploy_and_stale_attempts_keep_the_original_attribution(self):
+        self.publish([entry('a')], 'r1', at=START, version='1.8.0')
+        self.publish(
+            [entry('a'), entry('b')], 'r2', COMMIT_B, at=START + timedelta(hours=2), version='1.9.0'
+        )
+        r1, r2 = self.release('r1'), self.release('r2')
+        original = [(*r2.values(), ['b']), (*r1.values(), ['a'])]
+        self.assertEqual(self.sections(), original)
+        with self.assertRaises(ActivationRejected):
+            self.publish(
+                [entry('a'), entry('b'), entry('stale')],
+                'stale',
+                COMMIT_C,
+                at=START + timedelta(hours=1),
+                version='1.9.0',
+            )
+        self.publish(
+            [entry('a')], 'rollback', COMMIT_A, at=START + timedelta(hours=4), version='1.8.0'
+        )
+        rolled_back = self.feed()['releases']
+        self.assertEqual([release['id'] for release in rolled_back], [r2['id'], r1['id']])
+        self.assertFalse(rolled_back[0]['entries'][0]['available'])
+        for _ in range(2):  # the identical retry is a no-op
+            self.publish(
+                [entry('a'), entry('b')],
+                'redeploy',
+                COMMIT_B,
+                at=START + timedelta(hours=6),
+                version='1.9.0',
+            )
+        self.assertEqual(self.sections(), original)
+        self.assertTrue(self.feed()['releases'][0]['entries'][0]['available'])
+        with self.at(START + timedelta(hours=7)):
+            summary = self.claim()
+        self.assertEqual(summary['releases'], [r2, r1])
+        self.assertEqual([item['id'] for item in summary['entries']], ['b', 'a'])
+
+    def test_publications_of_other_environments_are_never_announced(self):
+        self.publish([entry('a')], 'r1', at=START, version='1.8.0')
+        elsewhere = ReleaseNotePublication.objects.create(
+            environment=f'{settings.DEPLOYMENT_ENVIRONMENT}-other',
+            deployment_id='other-1',
+            deployed_at=START,
+            source_commit=COMMIT_B,
+            source_tree='f' * 40,
+            app_version='9.9.9',
+            content_sha256='0' * 64,
+            activated_at=START + timedelta(hours=1),
+        )
+        ReleaseNoteEntry.objects.create(
+            environment=elsewhere.environment,
+            entry_id='elsewhere',
+            category='new',
+            highlight=True,
+            text=entry('elsewhere')['text'],
+            introduced_by=elsewhere,
+        )
+        with self.at(START + timedelta(hours=2)):
+            summary = self.claim()
+        self.assertEqual([item['id'] for item in summary['entries']], ['a'])
+        self.assertEqual([release['version'] for release in summary['releases']], ['1.8.0'])
+        self.assertEqual([section[1] for section in self.sections()], ['1.8.0'])
+
+    def test_summary_query_count_is_constant(self):
+        for user in (self.user, self.other):
+            UserProjectSettings.objects.create(user=user)
+        entries = [entry(f'first-{index}') for index in range(3)]
+        self.publish(entries, 'r1', at=START)
+        with self.at(START + timedelta(hours=1)), self.assertNumQueries(9):
+            self.assertEqual(len(self.claim()['releases']), 1)
+        for index in range(2, 6):
+            entries = [*entries, entry(f'r{index}-a'), entry(f'r{index}-b', 'improved')]
+            self.publish(entries, f'r{index}', COMMIT_B, at=START + timedelta(hours=index))
+        self.client.force_authenticate(self.other)
+        with self.at(START + timedelta(hours=10)), self.assertNumQueries(9):
+            self.assertEqual(len(self.claim(self.other)['releases']), 2)
+
     def test_feed_query_count_is_constant(self):
         self.publish([entry(f'entry-{index}') for index in range(3)], 'r1', at=START)
         self.feed()
@@ -507,6 +674,12 @@ class E2ETimelineFixtureTest(TestCase):
             [user.email],
         )
         self.assertEqual(first, {'status': 'activated', 'entries': ['e2e-s1-a', 'e2e-s1-fix']})
+        e2e_whats_new.publish('s1', 'r2', [{'key': 'a'}], [user.email], version='1.8.0')
+        self.assertEqual(
+            ReleaseNotePublication.objects.get(deployment_id='e2e-s1-r2').app_version, '1.8.0'
+        )
+        with self.assertRaises(ValidationError):
+            e2e_whats_new.publish('s1', 'r3', [{'key': 'a'}], [user.email], version='latest')
         user.refresh_from_db()
         self.assertLess(user.date_joined, timezone.now() - timedelta(days=29))
         UserProjectSettings.objects.create(user=user, whats_new_summary_at=timezone.now())

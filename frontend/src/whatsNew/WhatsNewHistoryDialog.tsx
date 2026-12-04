@@ -4,12 +4,12 @@ import {
   Typography, useMediaQuery,
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
-import { useMemo } from 'react';
 import LoadRetryButton from '../components/LoadRetryButton';
 import { useTranslation } from '../i18n';
 import type { WhatsNewRelease } from './types';
 import { useWhatsNewFeed } from './useWhatsNewFeed';
 import { WhatsNewEntryContent } from './WhatsNewEntryContent';
+import { useWhatsNewReleaseText } from './whatsNewReleaseText';
 import { WHATS_NEW_CATEGORIES, whatsNewLanguage } from './whatsNewText';
 
 interface WhatsNewHistoryDialogProps {
@@ -17,16 +17,20 @@ interface WhatsNewHistoryDialogProps {
   onClose: () => void;
 }
 
-function ReleaseSection({ release, onFollowLink }: { release: WhatsNewRelease; onFollowLink: () => void }) {
+interface ReleaseSectionProps {
+  release: WhatsNewRelease;
+  /** Version and publication date of this section. */
+  label: string | undefined;
+  onFollowLink: () => void;
+}
+
+function ReleaseSection({ release, label, onFollowLink }: ReleaseSectionProps) {
   const { t, i18n } = useTranslation('navigation');
   const language = whatsNewLanguage(i18n.language);
-  const date = useMemo(
-    () => new Intl.DateTimeFormat(i18n.language, { dateStyle: 'long' }).format(new Date(release.date)),
-    [i18n.language, release.date],
-  );
+  const headingId = `whats-new-release-${release.id}`;
   return (
-    <Box component="section" aria-label={date}>
-      <Typography variant="subtitle1" component="h3" sx={{ fontWeight: 600 }}>{date}</Typography>
+    <Box component="section" aria-labelledby={headingId}>
+      <Typography id={headingId} variant="subtitle1" component="h3" sx={{ fontWeight: 600 }}>{label}</Typography>
       {WHATS_NEW_CATEGORIES.map(category => {
         const entries = release.entries.filter(entry => entry.category === category);
         if (entries.length === 0) return null;
@@ -53,6 +57,7 @@ function WhatsNewHistoryContent({ onClose }: { onClose: () => void }) {
   const { t, i18n } = useTranslation('navigation');
   const { state, retry } = useWhatsNewFeed(whatsNewLanguage(i18n.language));
   const releases = state.status === 'ready' ? state.feed.releases : [];
+  const labels = useWhatsNewReleaseText().labels(releases);
   return (
     <DialogContent sx={{ pb: 3 }} aria-busy={state.status === 'loading'}>
       {state.status === 'loading' ? (
@@ -66,14 +71,14 @@ function WhatsNewHistoryContent({ onClose }: { onClose: () => void }) {
       ) : null}
       <Stack spacing={2} divider={<Divider flexItem />}>
         {releases.map(release => (
-          <ReleaseSection key={release.date} release={release} onFollowLink={onClose} />
+          <ReleaseSection key={release.id} release={release} label={labels.get(release.id)} onFollowLink={onClose} />
         ))}
       </Stack>
     </DialogContent>
   );
 }
 
-/** The dated history, grouped into New / Improved / Fixed; always reachable from the app menu. */
+/** The history per publication (version and date), grouped into New / Improved / Fixed; always in the app menu. */
 export function WhatsNewHistoryDialog({ open, onClose }: WhatsNewHistoryDialogProps) {
   const { t } = useTranslation(['navigation', 'common']);
   const theme = useTheme();

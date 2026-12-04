@@ -1,0 +1,38 @@
+id = "2138-whats-new-release-versions"
+category = "improved"
+highlight = false
+
+[text.de]
+summary = "„Was ist neu?“ zeigt jetzt zu jeder Neuerung, mit welcher Version und an welchem Tag sie in OpenFarmPlanner verfügbar wurde."
+details = """
+Nach einem Update heißt die automatische Übersicht „OpenFarmPlanner wurde aktualisiert“ und nennt darunter Version und Datum. Fasst sie mehrere verpasste Updates zusammen, steht jede Neuerung unter ihrem eigenen Update."""
+
+[text.en]
+summary = "“What's new?” now shows for every change which version made it available in OpenFarmPlanner and on which day."
+details = """
+After an update, the automatic overview is titled “OpenFarmPlanner has been updated” and shows the version and date below. If it combines several missed updates, each change appears under its own update."""
+
+[text.fr]
+summary = "« Quoi de neuf ? » indique désormais, pour chaque nouveauté, la version et le jour de sa mise à disposition dans OpenFarmPlanner."
+details = """
+Après une mise à jour, l'aperçu automatique s'intitule « OpenFarmPlanner a été mis à jour » et indique en dessous la version et la date. S'il regroupe plusieurs mises à jour manquées, chaque nouveauté figure sous sa propre mise à jour."""
+
+[text.es]
+summary = "«¿Qué hay de nuevo?» ahora muestra en cada novedad con qué versión y qué día llegó a OpenFarmPlanner."
+details = """
+Tras una actualización, el resumen automático se titula «OpenFarmPlanner se ha actualizado» y muestra debajo la versión y la fecha. Si reúne varias actualizaciones que te perdiste, cada novedad aparece bajo su propia actualización."""
+
+[text.it]
+summary = "«Novità» ora indica per ogni novità con quale versione e in quale giorno è arrivata in OpenFarmPlanner."
+details = """
+Dopo un aggiornamento, la panoramica automatica si intitola «OpenFarmPlanner è stato aggiornato» e indica sotto la versione e la data. Se riunisce più aggiornamenti persi, ogni novità compare sotto il proprio aggiornamento."""
+
+[text.pt]
+summary = "«O que há de novo?» indica agora, em cada novidade, a versão e o dia em que ficou disponível no OpenFarmPlanner."
+details = """
+Após uma atualização, o resumo automático tem o título «O OpenFarmPlanner foi atualizado» e indica por baixo a versão e a data. Quando junta várias atualizações perdidas, cada novidade aparece na sua própria atualização."""
+
+[text.nl]
+summary = "‘Wat is er nieuw?’ toont nu bij elke vernieuwing met welke versie en op welke dag die in OpenFarmPlanner beschikbaar kwam."
+details = """
+Na een update heet het automatische overzicht ‘OpenFarmPlanner is bijgewerkt’ en staan versie en datum eronder. Combineert het meerdere gemiste updates, dan staat elke vernieuwing onder haar eigen update."""

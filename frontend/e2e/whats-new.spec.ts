@@ -9,12 +9,18 @@ const SCENARIO = 'whats-new-timeline';
 const OVERVIEW_WAIT_MS = 4_000;
 const highlights = ['alpha', 'beta', 'gamma', 'delta'].map(key => ({ key }));
 const fix = { key: 'fix', category: 'fixed', highlight: false };
+const epsilon = { key: 'epsilon' };
 
 test.describe.configure({ mode: 'serial' });
 
-async function publish(request: APIRequestContext, release: string, entries: object[]) {
-  await invokeE2EAction(request, 'whats_new_publish', { scenario_id: SCENARIO, release, entries });
+/** `version` is the application version the synthetic deployment runs. */
+async function publish(request: APIRequestContext, release: string, entries: object[], version: string) {
+  await invokeE2EAction(request, 'whats_new_publish', { scenario_id: SCENARIO, release, entries, version });
 }
+
+/** "Version 1.8.0 · 4. Dezember 2026", with the time when two updates of one day share the version. */
+const releaseName = (version: string) =>
+  new RegExp(`^Version ${version.replaceAll('.', '\\.')} · .+ \\d{4}( um \\d{2}:\\d{2})?$`);
 
 async function signIn(browser: Browser, user: LoginCredentials): Promise<Page> {
   const context = await browser.newContext({ locale: 'de-DE' });
@@ -25,7 +31,8 @@ async function signIn(browser: Browser, user: LoginCredentials): Promise<Page> {
   return page;
 }
 
-const overview = (page: Page) => page.getByRole('dialog', { name: 'Was ist neu?' });
+const overview = (page: Page) => page.getByRole('dialog', { name: 'OpenFarmPlanner wurde aktualisiert' });
+const history = (page: Page) => page.getByRole('dialog', { name: 'Was ist neu?' });
 const menuButton = (page: Page) => page.getByRole('button', { name: /^Mehr(, neue Updates verfügbar)?$/ });
 
 async function expectNoOverview(page: Page) {
@@ -36,23 +43,26 @@ async function expectNoOverview(page: Page) {
 async function openHistory(page: Page) {
   await menuButton(page).click();
   await page.getByRole('menuitem', { name: /Was ist neu\?/ }).click();
-  return page.getByRole('dialog', { name: 'Was ist neu?' });
+  return history(page);
 }
 
 test('overview, history, cooldown and account isolation follow the activated timeline', async ({ browser, request }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(240_000);
   await resetE2EScenario(request, SCENARIO);
   const fixture = await invokeE2EAction(request, 'setup_demo', {
     scenario_id: SCENARIO, invitation_state: 'accepted',
   }) as { admin: LoginCredentials; invitee: LoginCredentials };
   try {
-    await publish(request, 'r1', [...highlights, fix]);
+    await publish(request, 'r1', [...highlights, fix], '1.8.0');
 
     const first = await signIn(browser, fixture.admin);
     const dialog = overview(first);
     await expect(dialog).toBeVisible({ timeout: 15_000 });
+    await expect(dialog).toHaveAccessibleDescription(releaseName('1.8.0'));
+    await expect(dialog.getByRole('heading', { level: 3 })).toHaveCount(0);
     await expect(dialog.getByRole('listitem')).toHaveCount(3);
     await expect(dialog.getByText('Neuerung fix (de)')).toHaveCount(0);
+    await expect(dialog.getByRole('button', { name: 'Mehr lesen' })).toBeFocused();
     await first.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     await expect(menuButton(first)).toHaveAccessibleName('Mehr, neue Updates verfügbar');
@@ -63,18 +73,19 @@ test('overview, history, cooldown and account isolation follow the activated tim
     const second = await signIn(browser, fixture.admin);
     await expectNoOverview(second);
 
-    const history = await openHistory(second);
-    await expect(history.getByRole('heading', { level: 3 })).toHaveCount(1);
-    await expect(history.getByRole('heading', { name: 'Behoben' })).toBeVisible();
-    await expect(history.getByText('Neuerung delta (de)')).toBeVisible();
-    await expect(history.getByText('Ungelesen')).toHaveCount(2);
-    await history.getByRole('button', { name: 'Schließen' }).click();
+    const firstHistory = await openHistory(second);
+    await expect(firstHistory.getByRole('heading', { level: 3 })).toHaveCount(1);
+    await expect(firstHistory.getByRole('region')).toHaveAccessibleName(releaseName('1.8.0'));
+    await expect(firstHistory.getByRole('heading', { name: 'Behoben' })).toBeVisible();
+    await expect(firstHistory.getByText('Neuerung delta (de)')).toBeVisible();
+    await expect(firstHistory.getByText('Ungelesen')).toHaveCount(2);
+    await firstHistory.getByRole('button', { name: 'Schließen' }).click();
     await expect(menuButton(second)).toHaveAccessibleName('Mehr');
     await first.reload();
     await expect(menuButton(first)).toHaveAccessibleName('Mehr');
 
-    // A second release within seven days updates the indicator but opens nothing.
-    await publish(request, 'r2', [...highlights, fix, { key: 'epsilon' }]);
+    // An unchanged-version hotfix within seven days updates the indicator but opens nothing.
+    await publish(request, 'r2', [...highlights, fix, epsilon], '1.8.0');
     await first.reload();
     await expectNoOverview(first);
     await expect(menuButton(first)).toHaveAccessibleName('Mehr, neue Updates verfügbar');
@@ -82,26 +93,79 @@ test('overview, history, cooldown and account isolation follow the activated tim
     await invokeE2EAction(request, 'whats_new_expire_cooldown', { scenario_id: SCENARIO });
     await first.reload();
     await expect(overview(first)).toBeVisible({ timeout: 15_000 });
+    await expect(overview(first)).toHaveAccessibleDescription(releaseName('1.8.0'));
     await expect(overview(first).getByRole('listitem')).toHaveCount(1);
     await expect(overview(first).getByText('Neuerung epsilon (de)')).toBeVisible();
     await overview(first).getByRole('button', { name: 'Mehr lesen' }).click();
-    await expect(first.getByRole('dialog', { name: 'Was ist neu?' }).getByRole('heading', { level: 3 })).toHaveCount(2);
+    // The hotfix keeps its own section although it kept the version.
+    const sections = history(first).getByRole('region');
+    await expect(sections).toHaveCount(2);
+    await expect(sections.nth(0)).toHaveAccessibleName(releaseName('1.8.0'));
+    await expect(sections.nth(1)).toHaveAccessibleName(releaseName('1.8.0'));
+    await expect(sections.nth(0).getByText('Neuerung epsilon (de)')).toBeVisible();
+    await expect(sections.nth(0).getByText('Neuerung alpha (de)')).toHaveCount(0);
+    await expect(sections.nth(1).getByText('Neuerung alpha (de)')).toBeVisible();
 
-    // The other account inherits nothing and can opt out of the automatic overview.
+    // The other account missed both: one overview attributes each highlight to its own update.
     const other = await signIn(browser, fixture.invitee);
-    await expect(overview(other)).toBeVisible({ timeout: 15_000 });
+    const combined = overview(other);
+    await expect(combined).toBeVisible({ timeout: 15_000 });
+    await expect(combined).toHaveAccessibleDescription(/^Version 1\.8\.0 · /);
+    const groups = combined.getByRole('region');
+    await expect(groups).toHaveCount(2);
+    await expect(groups.nth(0)).toHaveAccessibleName(releaseName('1.8.0'));
+    await expect(groups.nth(0).getByRole('listitem')).toHaveCount(1);
+    await expect(groups.nth(0).getByText('Neuerung epsilon (de)')).toBeVisible();
+    await expect(groups.nth(1).getByRole('listitem')).toHaveCount(2);
+    await expect(groups.nth(1).getByText('Neuerung alpha (de)')).toBeVisible();
     await other.getByRole('button', { name: 'Schließen' }).last().click();
+
+    // Switching the language keeps the account state; the history follows the new language.
     await other.goto('/app/account-settings#whats-new');
-    const toggle = other.getByRole('switch', { name: 'Updates automatisch anzeigen' });
+    await other.getByRole('combobox', { name: 'Sprache' }).click();
+    await other.getByRole('option', { name: 'English', exact: true }).click();
+    await expect(other.locator('html')).toHaveAttribute('lang', 'en');
+    const toggle = other.getByRole('switch', { name: 'Show updates automatically' });
     await toggle.click();
     await expect(toggle).not.toBeChecked();
     await other.reload();
-    await expect(other.getByRole('switch', { name: 'Updates automatisch anzeigen' })).not.toBeChecked();
+    await expect(other.getByRole('switch', { name: 'Show updates automatically' })).not.toBeChecked();
+    await other.getByRole('button', { name: 'More, new updates available' }).click();
+    await other.getByRole('menuitem', { name: /What's new\?/ }).click();
+    const englishHistory = other.getByRole('dialog', { name: "What's new?" });
+    await expect(englishHistory.getByRole('region')).toHaveCount(2);
+    await expect(englishHistory.getByRole('region').first())
+      .toHaveAccessibleName(/^Version 1\.8\.0 · \p{L}+ \d{1,2}, \d{4}/u);
+    // gamma, delta and the fix were neither in the overview nor in an opened history.
+    await expect(englishHistory.getByText('Unread')).toHaveCount(3);
+    await englishHistory.getByRole('button', { name: 'Close' }).click();
+    await expect(overview(other)).toHaveCount(0);
 
     // A rollback keeps the entry in the history, marked as no longer available.
-    await publish(request, 'r3-rollback', [highlights[0], fix]);
+    await publish(request, 'r3-rollback', [highlights[0], fix], '1.8.0');
     const rolledBack = await openHistory(second);
     await expect(rolledBack.getByText('Nicht mehr verfügbar')).toHaveCount(4);
+    await rolledBack.getByRole('button', { name: 'Schließen' }).click();
+
+    // A redeploy restores them in their original sections and announces nothing.
+    await publish(request, 'r4-redeploy', [...highlights, fix, epsilon], '1.8.0');
+    const redeployed = await openHistory(second);
+    await expect(redeployed.getByRole('region')).toHaveCount(2);
+    await expect(redeployed.getByText('Nicht mehr verfügbar')).toHaveCount(0);
+    await expect(redeployed.getByRole('region').nth(0).getByText('Neuerung epsilon (de)')).toBeVisible();
+    await redeployed.getByRole('button', { name: 'Schließen' }).click();
+
+    // A new version after the cooldown is named in the overview and gets its own section.
+    await publish(request, 'r5', [...highlights, fix, epsilon, { key: 'zeta' }], '1.9.0');
+    await invokeE2EAction(request, 'whats_new_expire_cooldown', { scenario_id: SCENARIO });
+    await first.reload();
+    await expect(overview(first)).toBeVisible({ timeout: 15_000 });
+    await expect(overview(first)).toHaveAccessibleDescription(releaseName('1.9.0'));
+    await overview(first).getByRole('button', { name: 'Mehr lesen' }).click();
+    const latest = history(first).getByRole('region');
+    await expect(latest).toHaveCount(3);
+    await expect(latest.nth(0)).toHaveAccessibleName(releaseName('1.9.0'));
+    await expect(latest.nth(0).getByText('Neuerung zeta (de)')).toBeVisible();
   } finally {
     await resetE2EScenario(request, SCENARIO);
   }
