@@ -6,26 +6,41 @@ import type { GraphicPlacementResolution } from './graphicalPlantPlacement';
 import type { Position, Rect as CanvasRect, RectSize } from './graphicalLayoutUtils';
 import type { ViewportState } from './graphicalViewport';
 import { hasShift } from './graphicalAreaDrag';
+import type { PlantingTool } from './individualPlantTools';
 
 type Press = KonvaEventObject<MouseEvent | TouchEvent>;
+const DRAG_DISTANCE = 8;
 
+/**
+ * The canvas surface of the planting tools (#2117). Single places a plant per click or tap. Row and
+ * Area take two points: a mouse drag draws from press to release; a click, tap or Enter without a
+ * drag sets the first point and the next one finishes. One-finger touch drags keep panning.
+ */
 export function GraphicalFreePlantPlacement({
-  viewport, size, surface, preview, point, onPreview, onPlace,
+  viewport, size, surface, preview, point, tool = 'add', anchor = null, onPreview, onPlace, onAnchor, onSegment,
 }: {
   viewport: ViewportState;
   size: RectSize;
   surface?: CanvasRect;
   preview: GraphicPlacementResolution | null;
   point: Position | null;
+  tool?: PlantingTool;
+  /** The first point of a row or area, in world coordinates. */
+  anchor?: Position | null;
   onPreview: (point: Position | null, bypass?: boolean) => void;
   onPlace: (point: Position, bypass?: boolean) => void;
+  onAnchor?: (point: Position | null) => void;
+  onSegment?: (start: Position, end: Position) => void;
 }) {
   const theme = useTheme();
   const press = useRef<Position | null>(null);
+  const drawing = useRef<Position | null>(null);
+  const twoPoint = tool !== 'add';
   const begin = (event: Press) => {
     const stage = event.target.getStage();
     const singlePress = 'touches' in event.evt ? event.evt.touches.length === 1 : event.evt.button === 0;
     press.current = singlePress ? stage?.getPointerPosition() ?? null : null;
+    drawing.current = null;
     onPreview(singlePress ? stage?.getRelativePointerPosition() ?? null : null, hasShift(event.evt));
   };
   const move = (event: Press) => {
@@ -36,8 +51,26 @@ export function GraphicalFreePlantPlacement({
       return;
     }
     const pointer = stage?.getPointerPosition();
-    if (press.current && pointer && Math.hypot(press.current.x - pointer.x, press.current.y - pointer.y) > 8) press.current = null;
-    onPreview(stage?.getRelativePointerPosition() ?? null, hasShift(event.evt));
+    const world = stage?.getRelativePointerPosition() ?? null;
+    if (press.current && pointer && Math.hypot(press.current.x - pointer.x, press.current.y - pointer.y) > DRAG_DISTANCE) {
+      // A mouse drag draws a row or an area; any other drag stays a pan.
+      const mouseDraw = twoPoint && !('touches' in event.evt) && !drawing.current && !anchor;
+      if (mouseDraw && stage) {
+        const start = stage.getTransform().copy().invert().point(press.current);
+        drawing.current = start;
+        onAnchor?.(start);
+      }
+      press.current = null;
+    }
+    onPreview(world, hasShift(event.evt));
+  };
+  const release = (event: Press) => {
+    const start = drawing.current;
+    drawing.current = null;
+    const world = event.target.getStage()?.getRelativePointerPosition();
+    if (!start || !world) return;
+    event.cancelBubble = true;
+    onSegment?.(start, world);
   };
   const place = (event: Press) => {
     const stage = event.target.getStage();
@@ -45,9 +78,11 @@ export function GraphicalFreePlantPlacement({
     press.current = null;
     const pixel = stage?.getPointerPosition();
     const world = stage?.getRelativePointerPosition();
-    if (!start || !world || !pixel || Math.hypot(start.x - pixel.x, start.y - pixel.y) > 8) return;
+    if (!start || !world || !pixel || Math.hypot(start.x - pixel.x, start.y - pixel.y) > DRAG_DISTANCE) return;
     event.cancelBubble = true;
-    onPlace(world, hasShift(event.evt));
+    if (!twoPoint) onPlace(world, hasShift(event.evt));
+    else if (anchor) onSegment?.(anchor, world);
+    else onAnchor?.(world);
   };
   const target = surface ?? { x: -viewport.x / viewport.scale, y: -viewport.y / viewport.scale,
     width: size.width / viewport.scale, height: size.height / viewport.scale };
@@ -61,7 +96,15 @@ export function GraphicalFreePlantPlacement({
       stroke={theme.palette.background.paper} strokeWidth={2} strokeScaleEnabled={false} />}
     <Rect {...target}
       fill="transparent" name="individual-placement-surface" data-testid="individual-free-placement-surface"
-      onMouseDown={begin} onMouseMove={move} onMouseLeave={() => { press.current = null; onPreview(null); }}
+      onMouseDown={begin} onMouseMove={move} onMouseUp={release}
+      onMouseLeave={() => {
+        press.current = null;
+        if (drawing.current) {
+          drawing.current = null;
+          onAnchor?.(null);
+        }
+        onPreview(null);
+      }}
       onTouchStart={begin} onTouchMove={move}
       onTouchCancel={() => { press.current = null; onPreview(null); }} onClick={place} onTap={place} />
   </Group>;

@@ -304,7 +304,6 @@
       "spacingInMetres": "{{name}} (m)",
       "margin": "Marge au bord (m, facultative)",
       "tighterSpacing": "Les espacements sont inférieurs à ceux recommandés pour cette culture.",
-      "suggestedRepresentation": "Suggestion : {{choice}}",
       "spacing": "Espacement de plantation",
       "editAction": "Modifier la disposition de plantation",
       "editPlan": "Modifier le plan de culture",
@@ -515,7 +514,6 @@
     "newPlan": "Nouvelle série de plantes individuelles",
     "chooseParent": "Sélectionnez une parcelle ou une planche sur le plan.",
     "noCrops": "Ajoutez d’abord une culture.",
-    "pausePlacement": "Suspendre le placement",
     "placementLesson": "Touchez le dessin ou cliquez dessus pour placer une plante.",
     "placementNeedsInputs": "Sélectionnez une culture, un mode de culture et une date de plantation dans la saison.",
     "positionIndex": "Plant {{index}}",
@@ -538,7 +536,6 @@
     "addCoordinates": "Ajouter la position",
     "newPosition": "Nouvelle position de tronc",
     "removePosition": "Supprimer la position",
-    "placeOnMap": "Placer les plantes sur le plan",
     "manualCoordinates": "Saisir les coordonnées manuellement",
     "placeHint": "Cliquez ou touchez la zone en surbrillance pour placer une tige.",
     "saveFailed": "Impossible d’enregistrer les plantes individuelles.",
@@ -588,6 +585,28 @@
       "remove": "Supprimer les plants",
       "clear": "Effacer la sélection",
       "start": "Sélection multiple"
+    },
+    "tools": {
+      "label": "Outil de placement",
+      "single": "Une à une",
+      "row": "Rang",
+      "area": "Zone",
+      "target": "Cible : {{name}}",
+      "rowHint": "Définissez le début et la fin du rang : faites glisser, ou cliquez ou touchez deux fois.",
+      "areaHint": "Tracez un rectangle ou définissez deux coins.",
+      "fill": "Remplir toute la surface",
+      "options": "Plus d'options",
+      "limit": "Nombre maximal de nouvelles plantes",
+      "areaWidth": "Largeur (m)",
+      "areaLength": "Longueur (m)",
+      "applyArea": "Appliquer la zone",
+      "areaSize": "{{width}} × {{length}} m",
+      "rowLabel_one": "{{length}} m · {{formatted}} plante",
+      "rowLabel_many": "{{length}} m · {{formatted}} plantes",
+      "rowLabel_other": "{{length}} m · {{formatted}} plantes",
+      "areaLabel_one": "{{width}} × {{length}} m · {{formatted}} plante",
+      "areaLabel_many": "{{width}} × {{length}} m · {{formatted}} plantes",
+      "areaLabel_other": "{{width}} × {{length}} m · {{formatted}} plantes"
     }
   }
 }

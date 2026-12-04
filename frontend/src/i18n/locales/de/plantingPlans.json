@@ -685,18 +685,14 @@
     "countFromRows": "Aus den Reihen berechnet. Ändere sie in den Details des Anbauplans."
   },
   "placement": {
-    "label": "Anordnung im Beet",
-    "area": "Fläche",
     "rows": "Reihen",
     "direction": {
       "label": "Reihenrichtung",
       "alongLength": "Längs",
       "acrossWidth": "Quer"
     },
-    "continueToPlacement": "Weiter zum Platzieren",
     "rowsPreview_one": "{{rows}} Reihe à {{length}} m · {{plants}} Pflanzen",
     "rowsPreview_other": "{{rows}} Reihen à {{length}} m · {{plants}} Pflanzen",
-    "needsMeasuredBed": "Für Reihen braucht das Beet Länge und Breite.",
     "needsSpacing": "Für Reihen braucht die Kultur Reihen- und Pflanzabstand.",
     "noFit": "Bei diesen Abständen passt keine Reihe ins Beet."
   }

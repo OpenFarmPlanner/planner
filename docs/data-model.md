@@ -505,14 +505,13 @@ erDiagram
   checks the recorded facts before applying an inverse allocation.
   Season copies keep a layout only where it still fits the same bed
   ([details](growing-area-geometry-history.md)).
-  Graphic's workspace toolbar and growing-area menus use one *Add plants* flow
-  (#1582). The area and rows choices use a bed from the current growing area.
-  The separate individual planting and ordinary planning actions remain in List.
-  The Graphic flow offers *Area*, *Rows* or *Individual plants*. The last hands crop, date and
-  cultivation to the individual plant editor, which places and saves the plan.
-  Rows proposes a whole-bed layout and previews rows, row length and plants with
-  the frontend twin. A new area or row plan can open a graphical draft before
-  saving to adjust its footprint on the bed. The draft can change crop spacing
+  Graphic's workspace toolbar and growing-area menus use one *Add plants*
+  editor (#1582, #2117) with *Single*, *Row* and *Area* tools. An area of a crop
+  without a plant diameter in a measured bed becomes a bed-bound layout: rows when
+  the crop has in-row and row spacing, otherwise an area layout. It opens as a
+  graphical draft before saving to adjust its footprint on the bed, and rows are
+  previewed with the frontend twin. Other areas, rows and single plants become
+  individual positions. Area-only planning remains in List. The draft can change crop spacing
   and edge margins. A shorter spacing than the crop recommendation is advisory.
   A saved rows layout requires measured geometry, both spacings and at least one
   whole row.

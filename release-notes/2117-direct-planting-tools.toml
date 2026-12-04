@@ -1,0 +1,32 @@
+id = "2117-direct-planting-tools"
+category = "improved"
+highlight = true
+link = "/app/fields-beds"
+
+[text.de]
+summary = "In der Grafik platzierst du Pflanzen direkt: einzeln, als Reihe oder als Bereich – ohne vorgeschaltete Dialoge."
+details = "„Pflanzen hinzufügen“ öffnet den Editor in der ausgewählten Fläche. Reihen und Bereiche ziehst du auf, Bereiche lassen sich danach verschieben und in der Größe ändern. Gemüse in einem Beet wird ein Pflanzmuster."
+
+[text.en]
+summary = "Place plants directly in the graphic: single, as a row or as an area, without dialogs in between."
+details = "“Add plants” opens the editor in the selected area. Drag rows and areas; areas can then be moved and resized. Vegetables in a bed become one planting layout."
+
+[text.fr]
+summary = "Placez les plants directement dans le plan : un à un, en rang ou en zone, sans boîtes de dialogue intermédiaires."
+details = "« Ajouter des plants » ouvre l'éditeur dans la surface sélectionnée. Tracez rangs et zones ; les zones se déplacent et se redimensionnent ensuite. Des légumes dans une planche deviennent une disposition de plantation."
+
+[text.es]
+summary = "Coloca plantas directamente en el plano: una a una, en fila o como zona, sin diálogos intermedios."
+details = "«Añadir plantas» abre el editor en la superficie seleccionada. Arrastra filas y zonas; después puedes mover las zonas y cambiar su tamaño. Las hortalizas en un bancal se convierten en una disposición de la plantación."
+
+[text.it]
+summary = "Posiziona le piante direttamente nella mappa: singole, in fila o come area, senza finestre intermedie."
+details = "«Aggiungi piante» apre l'editor nella superficie selezionata. Trascina file e aree; le aree si possono poi spostare e ridimensionare. Gli ortaggi in un'aiuola diventano una disposizione della coltura."
+
+[text.pt]
+summary = "Posicione plantas diretamente no esquema: uma a uma, em linha ou como zona, sem diálogos pelo meio."
+details = "«Adicionar plantas» abre o editor na área selecionada. Arraste linhas e zonas; depois pode mover as zonas e alterar o seu tamanho. Hortícolas num canteiro passam a ser uma disposição da plantação."
+
+[text.nl]
+summary = "Plaats planten direct in de tekening: los, als rij of als vlak, zonder tussenliggende dialogen."
+details = "‘Planten toevoegen’ opent de editor in het geselecteerde oppervlak. Sleep rijen en vlakken; vlakken kun je daarna verplaatsen en van grootte veranderen. Groenten in een bed worden één plantpatroon."

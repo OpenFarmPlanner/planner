@@ -293,7 +293,6 @@
       "spacingInMetres": "{{name}} (m)",
       "margin": "Afstand tot de rand (m, optioneel)",
       "tighterSpacing": "De afstand is kleiner dan aanbevolen voor dit gewas.",
-      "suggestedRepresentation": "Voorgesteld: {{choice}}",
       "spacing": "Plantafstanden",
       "editAction": "Plantpatroon bewerken",
       "editPlan": "Teeltplan bewerken",
@@ -502,7 +501,6 @@
     "newPlan": "Nieuwe teelt met individuele planten",
     "chooseParent": "Selecteer een perceel of bed op de kaart.",
     "noCrops": "Voeg eerst een gewas toe.",
-    "pausePlacement": "Plaatsing pauzeren",
     "placementLesson": "Tik of klik in de tekening om een plant te plaatsen.",
     "placementNeedsInputs": "Kies een gewas, een teeltmethode en een plantdatum binnen het seizoen.",
     "positionIndex": "Plant {{index}}",
@@ -525,7 +523,6 @@
     "addCoordinates": "Positie toevoegen",
     "newPosition": "Nieuwe stampositie",
     "removePosition": "Positie verwijderen",
-    "placeOnMap": "Planten op de kaart plaatsen",
     "manualCoordinates": "Coördinaten handmatig invoeren",
     "placeHint": "Klik of tik binnen het gemarkeerde gebied om een stengel te plaatsen.",
     "saveFailed": "Individuele planten konden niet worden opgeslagen.",
@@ -571,6 +568,26 @@
       "remove": "Planten verwijderen",
       "clear": "Selectie opheffen",
       "start": "Meerdere selecteren"
+    },
+    "tools": {
+      "label": "Plaatsingsgereedschap",
+      "single": "Los",
+      "row": "Rij",
+      "area": "Vlak",
+      "target": "Doel: {{name}}",
+      "rowHint": "Zet het begin en einde van de rij: sleep, of klik of tik twee keer.",
+      "areaHint": "Sleep een rechthoek of zet twee hoeken.",
+      "fill": "Hele oppervlak vullen",
+      "options": "Meer opties",
+      "limit": "Maximaal aantal nieuwe planten",
+      "areaWidth": "Breedte (m)",
+      "areaLength": "Lengte (m)",
+      "applyArea": "Vlak toepassen",
+      "areaSize": "{{width}} × {{length}} m",
+      "rowLabel_one": "{{length}} m · {{formatted}} plant",
+      "rowLabel_other": "{{length}} m · {{formatted}} planten",
+      "areaLabel_one": "{{width}} × {{length}} m · {{formatted}} plant",
+      "areaLabel_other": "{{width}} × {{length}} m · {{formatted}} planten"
     }
   }
 }

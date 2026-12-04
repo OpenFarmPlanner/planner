@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Bed, Crop, Field, PlantingPlan, Season } from '../src/api/types';
-import { apiRequest, individualPlantsPanel, loginWithDeterministicProject } from './utils';
+import { apiRequest, continueIndividualPlacement, individualPlantsPanel, loginWithDeterministicProject } from './utils';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -211,13 +211,11 @@ test('projects a direct orchard and an annual bed plan with exact ancestor count
   const add = page.getByRole('menuitem', { name: 'Pflanzen hinzufügen', exact: true });
   await expect(add).toHaveCount(1);
   await add.click();
-  const dialog = page.getByRole('dialog', { name: 'Pflanzen hinzufügen' });
-  await dialog.getByRole('combobox').first().click();
-  await page.getByRole('option', { name: ITEM, exact: true }).click();
-  await dialog.getByRole('radio', { name: 'Einzelpflanzen', exact: true }).check();
-  await dialog.getByRole('textbox', { name: 'Pflanztermin', exact: true }).fill('15.05.2026');
-  await dialog.getByRole('button', { name: 'Weiter zum Platzieren' }).click();
+  // The parcel's planting editor opens directly (#2117).
   await expect(panel).toHaveAccessibleName('Pflanzen hinzufügen');
+  await expect(panel.getByTestId('planting-target')).toHaveText(/^Ziel: /);
+  await continueIndividualPlacement(page, ITEM);
+  await panel.getByLabel('Pflanztermin').fill('2026-05-15');
   await expect(panel.getByRole('combobox', { name: 'Kultur (Sorte)' })).toHaveText(ITEM);
 });
 

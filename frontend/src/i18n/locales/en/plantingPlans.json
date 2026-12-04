@@ -685,18 +685,14 @@
     "countFromRows": "Calculated from the rows. Change them in the planting plan details."
   },
   "placement": {
-    "label": "Layout in the bed",
-    "area": "Area",
     "rows": "Rows",
     "direction": {
       "label": "Row direction",
       "alongLength": "Along length",
       "acrossWidth": "Across width"
     },
-    "continueToPlacement": "Continue to placement",
     "rowsPreview_one": "{{rows}} row of {{length}} m · {{plants}} plants",
     "rowsPreview_other": "{{rows}} rows of {{length}} m · {{plants}} plants",
-    "needsMeasuredBed": "Rows need the bed’s length and width.",
     "needsSpacing": "Rows need the crop’s row and in-row spacing.",
     "noFit": "No row fits into the bed at these spacings."
   }

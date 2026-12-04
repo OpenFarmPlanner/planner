@@ -1,7 +1,9 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import type Konva from 'konva';
 import type { LocationLayoutsResponse, PaginatedResponse, YoungPlantDemand } from '../src/api/types';
-import { activateCanvasTool, apiRequest, canvasInteractionPoint, expandCompactCanvasTools, graphicWorkspaceToolbar, loginWithDeterministicProject, toggleGraphicEdit, selectGraphicDisplay, individualPlantsPanel, openAddIndividualPlants, continueIndividualPlacement } from './utils';
+import {
+  activateCanvasTool, apiRequest, canvasInteractionPoint, continueIndividualPlacement, expandCompactCanvasTools, graphicWorkspaceToolbar, individualPlantsPanel, loginWithDeterministicProject, openAddIndividualPlants, pausePlacement, placementTool, selectGraphicDisplay, toggleGraphicEdit,
+} from './utils';
 
 type Stem = { id: string; x_m: number; y_m: number };
 type Plan = {
@@ -121,7 +123,7 @@ test('previews adding fresh stems to a compatible plan while preserving its pend
       await expect(panel.getByRole('status').filter({ hasText: 'Anbaufläche · Parzelle für neue Pflanzen' })).toBeVisible();
       await page.mouse.click(at.x, at.y);
     }
-    await panel.getByRole('button', { name: 'Platzierung pausieren', exact: true }).click();
+    await pausePlacement(panel);
   };
   await place([0.3, 0.5, 0.7]);
   await expect(append).toBeChecked();
@@ -221,7 +223,7 @@ test('snaps and moves an individual stem with centimetre precision at the metric
   await expect.poll(() => distanceGuide(page)).toMatchObject({ snapped: false });
   await page.keyboard.up('Shift');
   await page.mouse.click(probe.x, probe.y);
-  await panel.getByRole('button', { name: 'Platzierung pausieren', exact: true }).click();
+  await pausePlacement(panel);
   const save = page.waitForResponse(response => response.request().method() === 'POST' && response.url().endsWith('/graphic-placement/'));
   await panel.getByRole('button', { name: 'Speichern', exact: true }).click();
   const response = await save;
@@ -289,7 +291,7 @@ test('places stems at three actual parents in one operation and reassigns a drag
   }
   const groups = panel.getByRole('list', { name: 'Pflanzen nach Anbaufläche' });
   await expect(groups.getByRole('listitem')).toHaveCount(3);
-  await panel.getByRole('button', { name: 'Platzierung pausieren', exact: true }).click();
+  await pausePlacement(panel);
   await expect(groups.getByText('Neuen Anbauplan anlegen', { exact: true })).toHaveCount(3);
   const save = page.waitForResponse(response => response.request().method() === 'POST' && response.url().endsWith('/graphic-placement/'));
   await panel.getByRole('button', { name: 'Speichern', exact: true }).click();
@@ -376,7 +378,7 @@ test('snaps to an occupied neighbouring bed, previews its parent and supports Sh
   await expect(status).toContainText('Salat 1');
   await page.mouse.up();
   await expect(panel.getByRole('list', { name: 'Pflanzen nach Anbaufläche' })).toContainText('Salat 1');
-  await panel.getByRole('button', { name: 'Platzierung pausieren', exact: true }).click();
+  await pausePlacement(panel);
   await expect.poll(() => distanceGuide(page)).toBeNull();
   const save = page.waitForResponse(response => response.request().method() === 'POST' && response.url().endsWith('/graphic-placement/'));
   await panel.getByRole('button', { name: 'Speichern', exact: true }).click();
@@ -476,7 +478,7 @@ test('places a pending stem in a measured parcel of an unmeasured location', asy
   // A plan without positioned plants opens straight in its position editor, ready to place.
   const panel = individualPlantsPanel(page);
   await expect(panel).toHaveAccessibleName('Positionen bearbeiten');
-  await expect(panel.getByRole('button', { name: 'Pflanzen automatisch platzieren' })).toBeEnabled();
+  await expect(panel.getByRole('button', { name: 'Ganze Fläche füllen' })).toBeEnabled();
   await expect.poll(() => shape(page, 'individual-free-placement-surface')).not.toBeNull();
   const { screen } = (await shape(page, `field-rect-${parcel.id}`))!;
   await page.mouse.click(screen.x + screen.width / 2, screen.y + screen.height / 2);
@@ -586,7 +588,7 @@ test('creates, drags and edits stems with the keyboard and keeps the parcel offs
   await page.getByRole('option', { name: 'Apfel', exact: true }).click();
   await expect(diameter).toHaveValue('3,80');
   await expect(resetDiameter).toHaveCount(0);
-  await expect(panel.getByRole('button', { name: 'Platzierung pausieren', exact: true })).toBeVisible();
+  await expect(placementTool(panel, 'Einzeln')).toHaveAttribute('aria-pressed', 'true');
   await expect(panel.getByText('0 Einzelpflanzen', { exact: true })).toBeVisible();
 
   // Manual coordinates start collapsed and open with the keyboard.
@@ -626,7 +628,7 @@ test('creates, drags and edits stems with the keyboard and keeps the parcel offs
   await firstRow.click();
   await expect(firstRow).toHaveAttribute('aria-pressed', 'true');
   await firstRow.press('Escape');
-  await expect(panel.getByRole('button', { name: 'Pflanzen in der Grafik platzieren' })).toBeVisible();
+  await expect(placementTool(panel, 'Einzeln')).toHaveAttribute('aria-pressed', 'false');
   const saveButton = panel.getByRole('button', { name: 'Speichern', exact: true });
   const inspector = page.getByTestId('graphical-object-preview');
   const editPositions = inspector.getByRole('button', { name: 'Positionen bearbeiten' });
@@ -868,7 +870,9 @@ test('places annual beans in a mixed bed and moves the bed separately from parce
   await expect(panel).toHaveCount(0);
   expect(await shape(page, surfaceId)).toBeNull();
   await page.getByTestId('graphical-object-preview').getByRole('button', { name: 'Pflanzen hinzufügen', exact: true }).click();
-  await expect(page.getByRole('dialog', { name: 'Pflanzen hinzufügen', exact: true })).toBeVisible();
+  // The editor opens directly (#2117); nothing can be placed before a crop is chosen.
+  await expect(panel).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(await shape(page, surfaceId)).toBeNull();
   await continueIndividualPlacement(page, 'Stangenbohne');
   await expect(panel).toHaveAccessibleName('Pflanzen hinzufügen');
@@ -884,7 +888,7 @@ test('places annual beans in a mixed bed and moves the bed separately from parce
   await expect(panel.getByText('2 Einzelpflanzen', { exact: true })).toBeVisible();
   await dragScreen(page, point(0.2, 0.6), { x: 35, y: 16 });
   await expect(panel.getByText('2 Einzelpflanzen', { exact: true })).toBeVisible();
-  await panel.getByRole('button', { name: 'Platzierung pausieren' }).click();
+  await pausePlacement(panel);
   const [saved] = await Promise.all([
     page.waitForResponse(response => response.request().method() === 'POST'
       && new URL(response.url()).pathname === '/api/planting-plans/graphic-placement/'),
@@ -1564,7 +1568,7 @@ test.describe('individual plants on a phone', () => {
     await expect(panel.getByText('3 Einzelpflanzen', { exact: true })).toBeVisible();
     const sheet = panel.locator('button[aria-controls][aria-expanded]').first();
     await sheet.tap();
-    await panel.getByRole('button', { name: 'Pflanzen in der Grafik platzieren', exact: true }).tap();
+    await placementTool(panel, 'Einzeln').tap();
     await sheet.tap();
     await expect.poll(() => shape(page, surfaceId)).not.toBeNull();
     await page.locator('.konvajs-content').scrollIntoViewIfNeeded();
@@ -1572,7 +1576,7 @@ test.describe('individual plants on a phone', () => {
     await page.touchscreen.tap(add.x + add.width * 0.25, add.y + add.height * 0.7);
     await expect(panel.getByText('4 Einzelpflanzen', { exact: true })).toBeVisible();
     await sheet.tap();
-    await panel.getByRole('button', { name: 'Platzierung pausieren', exact: true }).tap();
+    await pausePlacement(panel, 'touch');
     await testInfo.attach('individual-plants-phone', { body: await panel.screenshot(), contentType: 'image/png' });
     await panel.getByRole('button', { name: 'Speichern', exact: true }).tap();
     await expect(panel).toHaveCount(0);

@@ -1,15 +1,20 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
-  Alert, Box, Button, Checkbox, Divider, FormControlLabel, IconButton, InputAdornment, MenuItem, Stack, TextField, Typography,
+  Alert, Box, Button, Checkbox, Divider, FormControlLabel, IconButton, InputAdornment, MenuItem, Stack, TextField,
+  ToggleButton, ToggleButtonGroup, Typography,
 } from '@mui/material';
+import AdsClickIcon from '@mui/icons-material/AdsClick';
+import GridOnIcon from '@mui/icons-material/GridOn';
+import LinearScaleIcon from '@mui/icons-material/LinearScale';
 import RestartAltIcon from '@mui/icons-material/RestartAlt';
 import CloseIcon from '@mui/icons-material/Close';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined';
 import UndoIcon from '@mui/icons-material/Undo';
-import PauseIcon from '@mui/icons-material/Pause';
-import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import { getGraphicalPortalContainer } from './useGraphicalStageSize';
 import { GraphicalPlantingEditor } from './GraphicalPlantingEditor';
+import { GraphicalRowDirectionField } from './GraphicalRowDirectionField';
+import type { Rect } from './graphicalLayoutUtils';
+import type { PlantingTool } from './individualPlantTools';
 import { DraftHistoryButtons } from './GraphicalContextToolbar';
 import { Link } from 'react-router';
 import type { Bed, Field, Location, PlantingPlan, PlanCultivationType, Season, StemCoordinates } from '../api/types';
@@ -20,19 +25,18 @@ import LoadRetryButton from '../components/LoadRetryButton';
 import { SiteSuitabilityHints } from '../components/planting-plans/rotation/SiteSuitabilityHints';
 import { formatCropDisplayName } from '../crops/cropDisplay';
 import { useTranslation } from '../i18n';
-import { IndividualPlantGenerationDialog } from '../planting-plans/IndividualPlantGenerationDialog';
 import { plantingPlanDetailPath } from '../planting-plans/plantingPlanDetailRoutes';
 import type { GraphicPlacementContext, GraphicPlacementResolution } from './graphicalPlantPlacement';
 import type { Position } from './graphicalLayoutUtils';
 import { formatLocalizedNumber, resolveLocaleFromLanguage } from '../utils/numberLocalization';
 import { formatSeasonDate } from '../seasons/formatSeasonDate';
-import { canRemoveIndividualStem, matchesPlacementParent, parcelMeters, planPlacementParent, roundMeters, shortStemSpacing, type PlacementDimensions, type PlacementParent } from './individualPlantGeometry';
+import { canRemoveIndividualStem, parcelMeters, planPlacementParent, roundMeters, shortStemSpacing, type PlacementDimensions, type PlacementParent } from './individualPlantGeometry';
 import { getAllowedCultivationTypesForCrop, individualCropDefaults } from './plantingPlansUtils';
 import {
-  collectOccupiedPlantPositions, individualCanopyDefault, individualCropSpacings, individualPlacementPeriod,
+  individualCanopyDefault, individualCropSpacings,
   individualPositionLimit,
 } from './individualPlantGeneration';
-import { newGraphicPlacementInput, readyForPlacement, type IndividualPlantsController } from './useIndividualPlants';
+import { newGraphicPlacementInput, readyForPlacement, type IndividualPlantsController, type PlantingToolSettings } from './useIndividualPlants';
 import { graphicConflictMessage } from '../utils/graphicConflicts';
 import { placementParentKey, useGraphicAppendPreview } from './useGraphicAppendPreview';
 import type { usePlacementCrops } from './usePlacementCrops';
@@ -84,6 +88,38 @@ function CoordinateEditor({
   );
 }
 
+/** Exact position and size of the latest drawn area, applied as one refill (#2117). */
+function AreaDimensionsEditor({ rect, disabled, onApply }: { rect: Rect; disabled: boolean; onApply: (rect: Rect) => void }) {
+  const { t } = useTranslation('fields');
+  const [values, setValues] = useState({ x: rect.x, y: rect.y, width: rect.width, height: rect.height });
+  const [shown, setShown] = useState(rect);
+  if (shown !== rect) {
+    setShown(rect);
+    setValues({ x: rect.x, y: rect.y, width: rect.width, height: rect.height });
+  }
+  const field = (key: keyof typeof values, label: string) => (
+    <LocalizedDecimalField size="small" fullWidth label={label} value={values[key]} disabled={disabled}
+      formatOptions={CENTIMETRE_PRECISION}
+      onValueChange={value => setValues(current => ({ ...current, [key]: value ?? Number.NaN }))}
+      onInvalidValue={() => setValues(current => ({ ...current, [key]: Number.NaN }))} />
+  );
+  const valid = [values.x, values.y].every(value => Number.isFinite(value) && value >= 0)
+    && [values.width, values.height].every(value => Number.isFinite(value) && value >= 0.01);
+  return (
+    <Stack spacing={1}>
+      <Stack direction="row" spacing={1}>{field('x', t('individualPlants.x'))}{field('y', t('individualPlants.y'))}</Stack>
+      <Stack direction="row" spacing={1}>
+        {field('width', t('individualPlants.tools.areaWidth'))}{field('height', t('individualPlants.tools.areaLength'))}
+      </Stack>
+      <Button variant="outlined" disabled={disabled || !valid} sx={{ alignSelf: 'flex-start' }}
+        onClick={() => onApply({ x: roundMeters(values.x), y: roundMeters(values.y),
+          width: roundMeters(values.width), height: roundMeters(values.height) })}>
+        {t('individualPlants.tools.applyArea')}
+      </Button>
+    </Stack>
+  );
+}
+
 const sectionTitleSx = { fontWeight: 600 } as const;
 
 /** Metres with centimetre precision, e.g. 0,30. */
@@ -91,8 +127,18 @@ const CENTIMETRE_PRECISION = { minimumFractionDigits: 2, maximumFractionDigits: 
 
 export function GraphicalIndividualPlantsPanel({
   sheetRef, lesson, location, fields, beds, season, controller, cropOptions, placementContext, preview, committedHistory, historyPending,
-  onKeyboardPlacement, onRefreshGeometry, onFocusParent, onPlacementSaved, onClose,
+  onKeyboardPlacement, onRefreshGeometry, onFocusParent, onPlacementSaved, onClose, tools,
 }: {
+  /** The direct planting tools of a new placement (#2117). */
+  tools?: {
+    plantSpacing: number | null;
+    rowSpacing: number | null;
+    /** A vegetable area in a measured bed becomes one bed-bound crop layout. */
+    bedLayout: boolean;
+    onFill?: () => void;
+    area: { rect: Rect; count: number } | null;
+    onAreaRect: (rect: Rect) => void;
+  };
   sheetRef: (node: HTMLElement | null) => void;
   lesson: { show: boolean; close: () => void };
   location: Location;
@@ -151,7 +197,6 @@ export function GraphicalIndividualPlantsPanel({
   const creating = Boolean(draft && !draft.planId);
   const lastAdded = [...(draft?.stems ?? [])].reverse().find(stem => stem.key.startsWith('new-'));
   const pendingPlans = creating ? plans.filter(item => (item.pending_plants_count ?? 0) > 0) : [];
-  const [generationOpen, setGenerationOpen] = useState(false);
   const { crops, failed: cropsFailed, loading: cropsLoading, retry: retryCrops } = cropOptions;
   const crop = crops?.find(item => item.id === draft?.crop);
   const cultivationTypes = getAllowedCultivationTypesForCrop(crop);
@@ -164,6 +209,9 @@ export function GraphicalIndividualPlantsPanel({
   const { pairs, closest } = shortStemSpacing(metricStems, recommended);
   const canopy = draft ? draft.canopy : plan?.estimated_canopy_diameter_m;
   const [invalidCanopy, setInvalidCanopy] = useState(false);
+  const setToolSetting = (change: Partial<PlantingToolSettings>) => update(value => ({
+    tool: { ...value.tool, ...change }, toolNotice: null,
+  }));
   const editCanopy = (value: number | null) => {
     setInvalidCanopy(false);
     updateDraft({ canopy: value });
@@ -175,8 +223,6 @@ export function GraphicalIndividualPlantsPanel({
   const validCanopy = !invalidCanopy && (canopy == null || (
     Number(canopy) >= 0.01 && Number(canopy) <= 99999.99
   ));
-  const measured = container ? parcelMeters(container) : null;
-  const generationGeometry = parent ? placementContext?.generationGeometry(parent) : null;
   const canAdd = Boolean(draft && placementContext && readyForPlacement(draft, season)
     && stems.length < individualPositionLimit(draft.count));
   const validCount = draft?.count == null || Number.isInteger(draft.count)
@@ -206,16 +252,14 @@ export function GraphicalIndividualPlantsPanel({
   const selectCrop = (cropId: number) => {
     setInvalidCanopy(false);
     updateDraft({ ...individualCropDefaults(cropId, crops ?? []), canopy: individualCanopyDefault(cropId, crops ?? []) });
+    // Spacing entered for the previous crop does not carry over.
+    update(value => ({ tool: { ...value.tool, plantSpacing: undefined, rowSpacing: undefined }, toolNotice: null }));
   };
 
   const closeEditor = () => {
     setInvalidCanopy(false);
     update({ open: false, draft: null, error: null, placing: null });
     onClose();
-  };
-  const armPlacement = () => {
-    update({ placing: 'add' });
-    if (parent) onFocusParent(parent);
   };
 
   const displayedCrop = crop ?? plan;
@@ -366,12 +410,69 @@ export function GraphicalIndividualPlantsPanel({
               <Typography id={`${titleId}-placement`} variant="subtitle2" component="h3" sx={sectionTitleSx}>
                 {tr('placementSection')}
               </Typography>
-              {placementContext && <Button size="small" disabled={saving || !placing && !canAdd}
-                startIcon={placing ? <PauseIcon /> : <PlayArrowIcon />}
-                onClick={placing ? () => update({ placing: null }) : armPlacement}>
-                {tr(placing ? 'pausePlacement' : 'placeOnMap')}
-              </Button>}
             </Stack>
+            {tools && placementContext && <Stack spacing={1.5} data-testid="planting-tools">
+              {parent && <Typography variant="body2" data-testid="planting-target">
+                {t('fields:individualPlants.tools.target', { name: containerFor(parent)?.name ?? location.name })}
+              </Typography>}
+              <ToggleButtonGroup exclusive size="small" fullWidth value={placing} aria-label={tr('tools.label')}
+                onChange={(_, value: PlantingTool | null) => update({ placing: value, toolNotice: null })}>
+                {([['add', AdsClickIcon], ['row', LinearScaleIcon], ['area', GridOnIcon]] as const).map(([tool, Icon]) => (
+                  <ToggleButton key={tool} value={tool} disabled={saving || (!canAdd && placing !== tool)}
+                    sx={{ minHeight: 44, gap: 0.5, textTransform: 'none' }}>
+                    <Icon fontSize="small" />{tr(`tools.${tool === 'add' ? 'single' : tool}`)}
+                  </ToggleButton>
+                ))}
+              </ToggleButtonGroup>
+              {(placing === 'row' || placing === 'area') && <>
+                <Typography variant="body2" color="text.secondary">{tr(placing === 'row' ? 'tools.rowHint' : 'tools.areaHint')}</Typography>
+                <Stack direction="row" spacing={1}>
+                  <LocalizedDecimalField size="small" fullWidth required label={tr('generation.plantSpacing')}
+                    value={tools.plantSpacing} error={!tools.plantSpacing} disabled={saving} formatOptions={CENTIMETRE_PRECISION}
+                    onValueChange={plantSpacing => setToolSetting({ plantSpacing })}
+                    onInvalidValue={() => setToolSetting({ plantSpacing: null })} />
+                  {placing === 'area' && <LocalizedDecimalField size="small" fullWidth required={!tools.bedLayout}
+                    label={tr('generation.rowSpacing')} value={tools.rowSpacing} disabled={saving}
+                    error={!tools.bedLayout && !tools.rowSpacing} formatOptions={CENTIMETRE_PRECISION}
+                    onValueChange={rowSpacing => setToolSetting({ rowSpacing })}
+                    onInvalidValue={() => setToolSetting({ rowSpacing: null })} />}
+                </Stack>
+                {placing === 'area' && <GraphicalRowDirectionField disabled={saving}
+                  direction={controller.editor.tool.along === 'width' ? 'across_width' : 'along_length'}
+                  onChange={direction => setToolSetting({ along: direction === 'across_width' ? 'width' : 'length' })} />}
+              </>}
+              {tools.onFill && <Button variant="outlined" disabled={saving || !canAdd || cropsLoading} sx={{ alignSelf: 'flex-start' }}
+                onClick={tools.onFill}>{tr('tools.fill')}</Button>}
+              {controller.editor.toolNotice && <Alert severity="info">
+                {t(`fields:individualPlants.generation.${controller.editor.toolNotice.problem}`, {
+                  max: number(controller.editor.toolNotice.max, 0), cap: number(controller.editor.toolNotice.cap, 0),
+                  free: number(controller.editor.toolNotice.free, 0),
+                })}
+              </Alert>}
+              {tools.area && <Typography role="status" variant="body2" data-testid="planting-area-summary">
+                {t('fields:individualPlants.tools.areaLabel', { width: number(tools.area.rect.width), length: number(tools.area.rect.height),
+                  count: tools.area.count, formatted: number(tools.area.count, 0) })}
+              </Typography>}
+              <Disclosure label={tr('tools.options')}>
+                <Stack spacing={1.5} sx={{ pt: 1 }}>
+                  <LocalizedDecimalField size="small" inputMode="numeric" label={tr('tools.limit')} disabled={saving}
+                    value={controller.editor.tool.limit}
+                    onValueChange={limit => setToolSetting({ limit: limit && limit > 0 ? Math.floor(limit) : null })}
+                    onInvalidValue={() => setToolSetting({ limit: null })} />
+                  <Stack direction="row" spacing={1}>
+                    <LocalizedDecimalField size="small" fullWidth label={tr('generation.marginWidth')} disabled={saving}
+                      value={controller.editor.tool.marginWidth} formatOptions={CENTIMETRE_PRECISION}
+                      onValueChange={marginWidth => setToolSetting({ marginWidth: marginWidth ?? 0 })}
+                      onInvalidValue={() => setToolSetting({ marginWidth: null })} />
+                    <LocalizedDecimalField size="small" fullWidth label={tr('generation.marginLength')} disabled={saving}
+                      value={controller.editor.tool.marginLength} formatOptions={CENTIMETRE_PRECISION}
+                      onValueChange={marginLength => setToolSetting({ marginLength: marginLength ?? 0 })}
+                      onInvalidValue={() => setToolSetting({ marginLength: null })} />
+                  </Stack>
+                  {tools.area && <AreaDimensionsEditor rect={tools.area.rect} disabled={saving} onApply={tools.onAreaRect} />}
+                </Stack>
+              </Disclosure>
+            </Stack>}
             {/* Placements, moves and removals share one draft history (#1780); before the first
                 step only the last placement can be taken back, as before. */}
             {history.canUndo || history.canRedo ? (
@@ -381,10 +482,6 @@ export function GraphicalIndividualPlantsPanel({
             ) : lastAdded && (
               <Button variant="text" startIcon={<UndoIcon />} disabled={saving} sx={{ alignSelf: 'flex-start' }}
                 onClick={() => changeStem(lastAdded.key, null)}>{tr('undoLastPlacement')}</Button>
-            )}
-            {draft && measured && generationGeometry && (
-              <Button variant="outlined" disabled={saving || !canAdd || cropsLoading || cropsFailed}
-                onClick={() => setGenerationOpen(true)}>{tr('generation.title')}</Button>
             )}
             {placing && canAdd && lesson.show && <Stack direction="row" sx={{ alignItems: 'center', gap: 1 }}>
               <Typography variant="body2">{tr('placementLesson')}</Typography>
@@ -492,35 +589,6 @@ export function GraphicalIndividualPlantsPanel({
           </Stack>
         </>}
       </Stack>
-      {generationOpen && draft && measured && generationGeometry && (
-        <IndividualPlantGenerationDialog container={getGraphicalPortalContainer} dimensions={measured} suggestedSpacing={spacings}
-          geometry={generationGeometry} countLimit={draft.count ?? undefined}
-          occupied={[...draft.stems.flatMap(stem => {
-            const parent = stem.graphic?.parent ?? draft.parent;
-            const projected = matchesPlacementParent(parent, draft.parent) ? stem
-              : placementContext?.projectBetweenParents(parent, draft.parent, stem);
-            return projected ? [projected] : [];
-          }), ...collectOccupiedPlantPositions({
-            parent: draft.parent, plans, planId: draft.planId,
-            projectBetweenParents: placementContext?.projectBetweenParents,
-            period: individualPlacementPeriod(draft.date, crop, plan),
-          })]}
-          existingCount={draft.stems.length} onClose={() => setGenerationOpen(false)}
-          onConfirm={positions => {
-            const resolved = positions.flatMap(point => {
-              const result = placementContext?.resolveLocal(draft.parent, point);
-              return result && 'local' in result && matchesPlacementParent(result.frame.parent, draft.parent)
-                ? [{ ...result.local, graphic: result.point }] : [];
-            });
-            if (resolved.length !== positions.length) {
-              update({ error: 'geometryChanged' });
-              return;
-            }
-            controller.addStems(resolved);
-            update({ placing: null });
-            setGenerationOpen(false);
-          }} />
-      )}
     </GraphicalPlantingEditor>
   );
 }

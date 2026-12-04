@@ -354,9 +354,28 @@ are none.
 
 Individual plants are canvas-first (#1727). Add plants is the Planning
 mode's creation action in the Graphic sidebar, or its bottom sheet on narrow
-layouts (#1993). It starts the same contextual panel as the List and Graphic object
-menus. Free placement from the toolbar keeps the camera and locks no
-parent; the deepest measured parent is still classified per stem. The preview
+layouts (#1993). It opens the planting editor directly, without a setup dialog
+(#2117): crop, date and cultivation once, then three tools. *Single* places a
+plant per click or tap. *Row* and *Area* take two points, a mouse drag or two
+clicks, taps or Enter presses on the keyboard preview point; Escape first drops
+an unfinished second point, then leaves the tool. The working target is the
+selected bed, else the selected parcel, else the location (camera unchanged);
+the editor names it, and drawn points are clamped to it and snapped to
+centimetres. A row places plants from start to end at the effective in-row
+spacing. An area fills the rectangle from its corner at the effective spacing
+(`areaPlants`), skipping the target's excluded child areas (#1669) and occupied
+positions, and *Fill the whole area* does the same for the target's usable
+space. In a measured bed, an area of a crop without a plant diameter becomes one
+bed-bound crop layout in the crop layout editor instead of a record per plant;
+crops with a diameter stay individual plants, and Single and Row always do. A
+drawn area keeps move and resize handles and numeric dimensions under More
+options; changing it refills its plants as one draft step (`DraftArea` tags).
+Missing spacing needs an explicit value; a full grid or the position cap is
+explained instead of truncated. The main canvas is the only preview: it draws the
+line or rectangle, its plant points and a size and count label in the canvas
+rotation (`createTargetFrame`). The former automatic placement dialog remains only
+in the List planting-plan flow. Every stem is still classified into its deepest
+measured parent. The preview
 checks each parent for compatible plans in the originating season. Past
 seasons keep their existing plans out of automatic append. Each group with
 no eligible match shows that Save creates a new plan. A unique match is

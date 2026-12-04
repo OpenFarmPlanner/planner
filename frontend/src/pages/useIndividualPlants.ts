@@ -14,8 +14,12 @@ import {
   type IndividualRemovalMode, type PlacementParent,
 } from './individualPlantGeometry';
 import { individualPositionLimit } from './individualPlantGeneration';
+import type { Rect } from './graphicalLayoutUtils';
+import type { PlantingTool } from './individualPlantTools';
 
-export type PointToAdd = StemCoordinates & { graphic?: GraphicStemPoint };
+/** A drawn planting area (#2117): its plants share the rectangle, in the draft parent's metres. */
+export interface DraftArea { id: string; rect: Rect }
+export type PointToAdd = StemCoordinates & { graphic?: GraphicStemPoint; area?: DraftArea };
 export type DraftStem = PointToAdd & { id?: string; key: string };
 export type IndividualPlacementAction = 'edit' | 'add' | 'remove';
 export type IndividualStemSelection = readonly { planId: number; stemIds: readonly string[] }[];
@@ -68,13 +72,35 @@ export function readyForPlacement(draft: Draft, season: Season) {
     && draft.date >= season.start_date && draft.date <= season.end_date));
 }
 
+/**
+ * Settings of the row and area tools (#2117). Spacing overrides the crop's effective spacing while
+ * set; undefined follows the crop, null is an entry that does not parse.
+ */
+export interface PlantingToolSettings {
+  plantSpacing?: number | null;
+  rowSpacing?: number | null;
+  along: 'length' | 'width';
+  marginWidth: number | null;
+  marginLength: number | null;
+  limit: number | null;
+}
+
+export interface ToolNotice { problem: string; max: number; free: number; cap: number }
+
+export const DEFAULT_TOOL_SETTINGS: PlantingToolSettings = {
+  along: 'length', marginWidth: 0, marginLength: 0, limit: null,
+};
+
 interface Editor {
   open: boolean;
   parent: PlacementParent | null;
   planId: number | null;
   selectedKey: string | null;
   draft: Draft | null;
-  placing: 'add' | null;
+  placing: PlantingTool | null;
+  tool: PlantingToolSettings;
+  /** Why the last row or area added nothing, e.g. a full grid or missing spacing. */
+  toolNotice: ToolNotice | null;
   saving: boolean;
   positionSave: boolean;
   error: PlacementError | null;
@@ -82,7 +108,7 @@ interface Editor {
 
 const initialEditor: Editor = {
   open: false, parent: null, planId: null, selectedKey: null,
-  draft: null, placing: null, saving: false, positionSave: false, error: null,
+  draft: null, placing: null, tool: DEFAULT_TOOL_SETTINGS, toolNotice: null, saving: false, positionSave: false, error: null,
 };
 
 type PlanResult = { scope: string; plans: PlantingPlan[]; failed: boolean };
@@ -260,7 +286,7 @@ export function useIndividualPlants(
     update(value => {
       if (selection && value.draft) return {};
       return {
-        open: true, error: null, parent, planId: plan?.id ?? null,
+        open: true, error: null, parent, planId: plan?.id ?? null, tool: DEFAULT_TOOL_SETTINGS, toolNotice: null,
         placing: (!plan && !allowCountOnly) || action === 'add' ? 'add' : null,
         selectedKey: (action === 'remove' ? draft.stems[0] : requestedStem || draft.stems[0])?.key ?? null,
         draft,
@@ -281,6 +307,19 @@ export function useIndividualPlants(
     });
   };
   const addStem = (point: PointToAdd) => addStems([point]);
+  /** Replaces the plants of a resized or moved area as one step. */
+  const replaceStems = (removed: ReadonlySet<string>, points: readonly PointToAdd[]) => {
+    const added = points.map(point => ({ ...point, key: `new-${nextStemId.current++}` }));
+    update(value => {
+      if (!value.draft) return {};
+      const kept = value.draft.stems.filter(stem => !removed.has(stem.key));
+      if (kept.length + added.length > individualPositionLimit(value.draft.count)) return { error: 'countExhausted' };
+      return {
+        draft: withStems(value.draft, [...kept, ...added]),
+        selectedKey: added[added.length - 1]?.key ?? kept[0]?.key ?? null, error: null,
+      };
+    });
+  };
 
   const changeStem = (stemKey: string, point: PointToAdd | null) => update(value => {
     if (!value.draft) return {};
@@ -516,7 +555,7 @@ export function useIndividualPlants(
 
   return {
     review: review?.scope === scope ? review : null,
-    cancelReview, confirmReview, plans, editor, canEdit, update, translate, purePositionEdit, refreshSavedStemDraft, removeSavedStems, updateDraft, select, startDraft, addStem, addStems, changeStem, changeStems, save,
+    cancelReview, confirmReview, plans, editor, canEdit, update, translate, purePositionEdit, refreshSavedStemDraft, removeSavedStems, updateDraft, select, startDraft, addStem, addStems, replaceStems, changeStem, changeStems, save,
     undoStems: () => stepStems('undo'), redoStems: () => stepStems('redo'),
     canUndoStems: Boolean(editor.draft?.history?.past.length), canRedoStems: Boolean(editor.draft?.history?.future.length),
     movingPlans, moveSavedStems, showMoveError, moveError: moveFailure?.scope === scope ? moveFailure.error : null,
