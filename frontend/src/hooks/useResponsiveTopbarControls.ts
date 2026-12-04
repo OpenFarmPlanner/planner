@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 function cssPixels(value: string): number {
   return Number.parseFloat(value) || 0;
@@ -74,6 +74,19 @@ export function needsActionRow(widths: TopbarRowWidths): boolean {
 }
 
 /**
+ * Index of the focused page action, or of the trigger whose menu is open,
+ * among the group's buttons; -1 when focus is elsewhere.
+ */
+export function focusedActionIndex(group: HTMLElement | null): number {
+  if (!group) return -1;
+  const active = document.activeElement;
+  const trigger = active && group.contains(active)
+    ? active.closest('button')
+    : group.querySelector<HTMLButtonElement>('button[aria-expanded="true"]');
+  return trigger ? Array.from(group.querySelectorAll('button')).indexOf(trigger) : -1;
+}
+
+/**
  * Measures the shared topbar's first row against the actual widths of its
  * groups. When the title controls and page actions do not fit beside the
  * navigation, title, help and global controls, `wrapped` asks for a second
@@ -96,21 +109,30 @@ export function useResponsiveTopbarControls(
   const globalControlsRef = useRef<HTMLDivElement | null>(null);
   const [wrapped, setWrapped] = useState(false);
   const [narrow, setNarrow] = useState(false);
+  const wrappedRef = useRef(false);
+  const refocusRef = useRef<{ index: number; wrapped: boolean } | null>(null);
 
   useLayoutEffect(() => {
     if (!enabled || !toolbarRef.current) return;
     const toolbar = toolbarRef.current;
+    const applyWrapped = (next: boolean) => {
+      if (next === wrappedRef.current) return;
+      wrappedRef.current = next;
+      const index = focusedActionIndex(pageActionsRef.current);
+      refocusRef.current = index >= 0 ? { index, wrapped: next } : null;
+      setWrapped(next);
+    };
     const measure = () => {
       setNarrow(toolbar.clientWidth < compactWidth);
       if (compact) {
-        setWrapped(true);
+        applyWrapped(true);
         return;
       }
       const style = getComputedStyle(toolbar);
       const title = titleRef.current;
       const navigation = toolbar.firstElementChild?.tagName === 'BUTTON' ? toolbar.firstElementChild : null;
       const titleGroup = titleGroupRef.current;
-      setWrapped(needsActionRow({
+      applyWrapped(needsActionRow({
         available: toolbar.clientWidth - cssPixels(style.paddingLeft) - cssPixels(style.paddingRight),
         gap: cssPixels(style.columnGap),
         navigation: navigation ? outerWidth(navigation) : 0,
@@ -135,6 +157,16 @@ export function useResponsiveTopbarControls(
     }
     window.addEventListener('resize', measure);
     return () => { observer?.disconnect(); window.removeEventListener('resize', measure); };
+  });
+
+  // Moving the group between the rows remounts its buttons, so focus (and an
+  // open menu's focus return) would fall back to the page body. Hand it to the
+  // moved copy once the new row is rendered and any menu has closed.
+  useEffect(() => {
+    const pending = refocusRef.current;
+    if (!pending || pending.wrapped !== wrapped) return;
+    refocusRef.current = null;
+    pageActionsRef.current?.querySelectorAll('button')[pending.index]?.focus();
   });
 
   return {

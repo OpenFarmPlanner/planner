@@ -116,6 +116,23 @@ describe('useResponsiveTopbarControls', () => {
     expect(screen.queryByTestId('action-row')).not.toBeInTheDocument();
   });
 
+  it('hands focus, or the focus of an open menu, to the moved page action', () => {
+    const { rerender } = render(<Topbar toolbarWidth={1000} actionsWidth={300} />);
+    screen.getByRole('button', { name: 'Import/Export' }).focus();
+
+    rerender(<Topbar toolbarWidth={700} actionsWidth={300} />);
+    const moved = screen.getByRole('button', { name: 'Import/Export' });
+    expect(screen.getByTestId('action-row')).toContainElement(moved);
+    expect(moved).toHaveFocus();
+
+    // An open menu holds focus outside the group; its trigger is the expanded button.
+    moved.setAttribute('aria-expanded', 'true');
+    moved.blur();
+    rerender(<Topbar toolbarWidth={1000} actionsWidth={300} />);
+    expect(screen.queryByTestId('action-row')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Import/Export' })).toHaveFocus();
+  });
+
   it('keeps a view without page actions on one row', () => {
     render(<Topbar toolbarWidth={300} actionsWidth={0} />);
     expect(screen.queryByTestId('action-row')).not.toBeInTheDocument();

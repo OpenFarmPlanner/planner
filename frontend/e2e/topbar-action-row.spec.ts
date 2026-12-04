@@ -152,6 +152,27 @@ test.describe('shared topbar action row', () => {
     }
   });
 
+  test('keeps keyboard focus on a page action that moves between the rows', async ({ page, request }) => {
+    await loginWithDeterministicProject(page, request, 'topbar-row-refocus');
+    await openRoute(page, '/app/crops', DESKTOP);
+    for (const [viewport, wrapped] of [[TABLET, true], [DESKTOP, false]] as const) {
+      await test.step(`open menu, resize to ${viewport.width}px`, async () => {
+        await importExport(page).focus();
+        await page.keyboard.press('Enter');
+        await expect(page.getByRole('menu')).toBeVisible();
+        await page.setViewportSize(viewport);
+        await expect(page.getByRole('menu')).toBeHidden();
+        await expect(actionRow(page)).toHaveCount(wrapped ? 1 : 0);
+        await expect(importExport(page)).toBeFocused();
+      });
+    }
+    await test.step('focused trigger without a menu', async () => {
+      await page.setViewportSize(TABLET);
+      await expect(actionRow(page)).toHaveCount(1);
+      await expect(importExport(page)).toBeFocused();
+    });
+  });
+
   test.describe('on a touch phone in landscape', () => {
     test.use({ hasTouch: true, isMobile: true, viewport: LANDSCAPE });
 

@@ -496,7 +496,8 @@ function RootLayout() {
   const titleControlsInActionRow = topbarActionsWrapped && (Boolean(topbarWorkspaceControls) || !isCompactTopbar);
   const pageActionsInActionRow = topbarActionsWrapped && !isCompactTopbar;
   // A page-action menu would lose its anchor when the action moves between the
-  // rows (e.g. a rotated tablet); close it rather than let it jump away.
+  // rows (e.g. a rotated tablet); close it rather than let it jump away. The
+  // hook then focuses the moved trigger.
   const [pageActionRowShown, setPageActionRowShown] = useState(pageActionsInActionRow);
   if (pageActionRowShown !== pageActionsInActionRow) {
     setPageActionRowShown(pageActionsInActionRow);
@@ -1044,6 +1045,8 @@ function RootLayout() {
               variant="outlined"
               onClick={(event) => setPublicLibraryModerationMenuAnchor(event.currentTarget)}
               aria-label={publicLibraryModerationAction.ariaLabel ?? publicLibraryModerationAction.label}
+              aria-haspopup="true"
+              aria-expanded={Boolean(publicLibraryModerationMenuAnchor)}
               disabled={publicLibraryModerationAction.disabled}
               endIcon={<KeyboardArrowDownIcon fontSize="small" />}
               sx={{
