@@ -41,6 +41,13 @@ test('annual harvest reference remains separate from the plan on a narrow phone'
     await page.goto(`/app/crops?cropId=${crop.id}`);
     await expect(page.getByTestId('timing-window-lane-harvest').getByText('Erntefenster')).toBeVisible();
     await expect(page.getByTestId('timing-window-lane-computed-harvest')).toHaveCount(0);
+    // Direct sowing violet, harvest green, also for both pieces of KW 50 bis 2.
+    const segments = (kind: string) => page.getByTestId(`timing-window-lane-${kind}`).getByTestId('timing-window-segment');
+    await expect(segments('direct_sowing')).toHaveCSS('background-color', 'rgb(142, 68, 173)');
+    await expect(segments('harvest')).toHaveCount(3);
+    for (const segment of await segments('harvest').all()) {
+      await expect(segment).toHaveCSS('background-color', 'rgb(46, 125, 50)');
+    }
     await expectNoHorizontalPageOverflow(page);
     await page.goto(cropEditor);
     await expect(harvest.getByTestId('timing-window-row')).toHaveCount(2);

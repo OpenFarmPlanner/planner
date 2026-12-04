@@ -69,7 +69,8 @@ landing page's Open Source section; AA-checked against `brandDark.background`
 colour, violet, for a crop-library value kept locally against the library —
 the pin in the sync and pull dialogs and on pinned crop-form fields; it stays apart
 from pull `info`, push `warning` and in-sync `success`, and `main` is ≥ 4.5:1
-against white). Read it before introducing a
+against white), and `cropActivity` (the four seasonal crop activities, see
+[Crop activity colours](#crop-activity-colours)). Read it before introducing a
 colour — there is very likely already a token for what you need.
 
 **Breakpoints** are MUI's defaults: `sm` 600, `md` 900, `lg` 1200, `xl` 1536.
@@ -131,6 +132,42 @@ state as any other field, so it sits in one grid cell on the line of its
 neighbours. The label names the group; each input has its own accessible name
 ("Saattiefe von (cm)"). From greater than To shows an inline error below the
 field.
+
+### Crop activity colours
+
+`palette.cropActivity` holds one colour per seasonal crop activity, kept apart
+from the generic `primary`/`success`/`warning`/`info` state colours so that a
+theme change to those never recolours an activity (#2132):
+
+| Token | Activity | Colour | Contrast on the track (`surface.surfaceSubtleBackground`) |
+| --- | --- | --- | --- |
+| `propagation` | Anzucht | blue `#0288d1` | 3.67:1 |
+| `directSowing` | Direktsaat | violet `#8e44ad` | 5.58:1 |
+| `transplanting` | Pflanzung | orange `#eb6b02` | 3.01:1 |
+| `harvest` | Ernte | green `#2e7d32` | 4.88:1 |
+
+The agreed orange `#ed6c02` reaches only 2.96:1 on the track, below the 3:1
+for graphical objects, so `transplanting` is the smallest darker step of the
+same hue and saturation that reaches 3:1. A unit test pins the four values and
+the 3:1 floor.
+
+Today the timing-window year bar in the crop details
+([timing-windows.md](timing-windows.md#crop-form-and-detail-view)) is the only
+view that colours these activities; it maps each kind through
+`crops/timingWindowStyles.ts`. Its lanes are labelled, so the colour is never
+the only cue, and the calculated harvest adds a hatch, a dashed border and an
+italic label. In a colour-vision simulation (Machado 2009) the closest pairs
+remain apart by lightness: blue and violet with deuteranopia (CIEDE2000 8.2),
+orange and green with protanopia (7.7); with deuteranopia the orange becomes a
+mustard yellow at about 2.6:1 on the track, still clearly visible beside its
+label.
+
+Reuse these tokens wherever one of the four activities gets a colour of its
+own. Colours with another meaning stay as they are: the planting calendar and
+the graphical bed view draw growth, harvest and propagation in shades of the
+crop's display colour (crop identity, `getGanttPhaseColors`), and task urgency
+and status, bed capacity, recorded versus planned dates and planning hints keep
+their status colours. A unit test pins that the calendar keeps crop shades.
 
 ## 4. Text that can overflow
 

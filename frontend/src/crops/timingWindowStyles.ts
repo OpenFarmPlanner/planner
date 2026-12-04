@@ -1,26 +1,30 @@
-import type { Theme } from '@mui/material/styles';
+import type { Palette } from '@mui/material/styles';
 
 import type { TimingWindowKind } from '../api/types';
 
+type CropActivityColor = `cropActivity.${keyof Palette['cropActivity'] & string}`;
+
 /**
- * Theme palette colours of the year bar's lanes, one per kind. Each lane is
- * also labelled with its kind, so the colour is never the only distinction.
+ * Activity colours of the year bar's lanes, one per kind, from the theme's
+ * `cropActivity` tokens. Each lane is also labelled with its kind, so the
+ * colour is never the only distinction.
  */
-export const TIMING_WINDOW_LANE_COLORS: Record<TimingWindowKind, string> = {
-  pre_cultivation: 'info.main',
-  direct_sowing: 'primary.main',
-  planting: 'warning.main',
-  harvest: 'success.main',
+export const TIMING_WINDOW_LANE_COLORS: Record<TimingWindowKind, CropActivityColor> = {
+  pre_cultivation: 'cropActivity.propagation',
+  direct_sowing: 'cropActivity.directSowing',
+  planting: 'cropActivity.transplanting',
+  harvest: 'cropActivity.harvest',
 };
 
 /**
- * The derived "Ernte (berechnet)" lane: hatched in a theme colour so it reads
- * as calculated, not entered, without relying on the colour alone.
+ * The derived "Ernte (berechnet)" lane: hatched in the harvest colour so it
+ * reads as calculated, not entered, without relying on the colour alone.
  */
 export const computedHarvestSegmentSx = {
-  backgroundImage: (theme: Theme) => `repeating-linear-gradient(135deg, ${theme.palette.success.main} 0 3px, transparent 3px 6px)`,
+  color: TIMING_WINDOW_LANE_COLORS.harvest,
+  backgroundImage: 'repeating-linear-gradient(135deg, currentColor 0 3px, transparent 3px 6px)',
   border: 1,
-  borderColor: 'success.main',
+  borderColor: 'currentColor',
   borderStyle: 'dashed',
   boxSizing: 'border-box',
 } as const;
