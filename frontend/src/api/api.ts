@@ -546,8 +546,11 @@ export const growingAreaRemovalAPI = {
     graphic_layout?: import('./types').AreaRemovalGraphicLayout;
   }, signal?: AbortSignal) =>
     http.post<AreaRemovalPreview>('/growing-area-removal/preview/', data, { signal }),
-  confirm: (token: string, requestId: string) =>
-    http.post<AreaRemovalReceipt>('/growing-area-removal/confirm/', { token, request_id: requestId }),
+  /** A Graphic removal sends the checked layout again; its token only names it (#2128). */
+  confirm: (token: string, requestId: string, graphicLayout?: import('./types').AreaRemovalGraphicLayout) =>
+    http.post<AreaRemovalReceipt>('/growing-area-removal/confirm/', {
+      token, request_id: requestId, ...(graphicLayout && { graphic_layout: graphicLayout }),
+    }),
 };
 
 export const harvestAPI = {

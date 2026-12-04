@@ -6,8 +6,8 @@ import { Link as RouterLink } from 'react-router';
 import { listenForAreaRemovalChanges } from '../../../api/areaRemovalChanges';
 import { growingAreaRemovalAPI } from '../../../api/api';
 import type {
-  AreaRemovalDependencyPage, AreaRemovalPreview, AreaRemovalReceipt, AreaRemovalTarget, GeometryFinding,
-  SuggestedSeason,
+  AreaRemovalDependencyPage, AreaRemovalGraphicLayout, AreaRemovalPreview, AreaRemovalReceipt, AreaRemovalTarget,
+  GeometryFinding, SuggestedSeason,
 } from '../../../api/types';
 import { useTranslation } from '../../../i18n';
 import { formatSeasonDate } from '../../../seasons/formatSeasonDate';
@@ -24,6 +24,9 @@ const LATER_SEASON_CONFLICTS = new Set([
   'geometry_retirement_plans', 'geometry_retirement_pending_tasks',
   'geometry_retirement_uncertain_use', 'geometry_retirement_recorded_use',
 ]);
+
+/** A check and the Graphic layout it covered, which the confirmation sends again (#2128). */
+type CheckedRemoval = AreaRemovalPreview & { graphicLayout?: AreaRemovalGraphicLayout };
 
 function errorCode(error: unknown): string | null {
   if (!axios.isAxiosError(error)) return null;
@@ -46,7 +49,7 @@ export function AreaRemovalDialog({ request, onDone, container, canUndoRemoval =
   const locale = resolveLocaleFromLanguage(i18n.resolvedLanguage ?? i18n.language);
   const [resolution, setResolution] = useState<'keep' | 'delete'>('keep');
   const selectedResolution = useRef(resolution);
-  const [preview, setPreview] = useState<AreaRemovalPreview | null>(null);
+  const [preview, setPreview] = useState<CheckedRemoval | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [rechecked, setRechecked] = useState(false);
   const [busy, setBusy] = useState(true);
@@ -62,11 +65,11 @@ export function AreaRemovalDialog({ request, onDone, container, canUndoRemoval =
   const followDependency = () => { openedDependency.current = true; };
   const number = useCallback((value: number) => formatLocalizedNumber(value, locale), [locale]);
   const date = useCallback((value: string) => formatSeasonDate(value, locale), [locale]);
-  const save = useCallback(async (token: string): Promise<string | null> => {
+  const save = useCallback(async (token: string, graphicLayout?: AreaRemovalGraphicLayout): Promise<string | null> => {
     confirming.current = true;
     let receipt: AreaRemovalReceipt;
     try {
-      const { data } = await growingAreaRemovalAPI.confirm(token, crypto.randomUUID());
+      const { data } = await growingAreaRemovalAPI.confirm(token, crypto.randomUUID(), graphicLayout);
       receipt = data;
     } catch (error) {
       reconcile();
@@ -89,16 +92,17 @@ export function AreaRemovalDialog({ request, onDone, container, canUndoRemoval =
     setProblem(null);
     setRechecked(updateNotice);
     setBusy(true);
-    const fetchPreview = async (targetSeason?: number | null) => {
+    const fetchPreview = async (targetSeason?: number | null): Promise<CheckedRemoval> => {
       // Read for each check, so a recheck after a Graphic refresh sends the current positions.
       const graphicLayout = request.graphicLayout?.();
-      return (await growingAreaRemovalAPI.preview({
+      const { data } = await growingAreaRemovalAPI.preview({
         kind: request.kind, ids: request.targets.map(target => target.id),
         ...(targetSeason !== undefined && { season: targetSeason }),
         resolution: selectedResolution.current,
         ...(page !== undefined && { dependency_page: page }),
         ...(graphicLayout && { graphic_layout: graphicLayout }),
-      }, controller.signal)).data;
+      }, controller.signal);
+      return { ...data, graphicLayout };
     };
     try {
       let data = await fetchPreview(season);
@@ -106,7 +110,7 @@ export function AreaRemovalDialog({ request, onDone, container, canUndoRemoval =
       if (automatic && !decisionRequired.current && data.can_confirm && data.token
         && !data.targets.some(target => target.entries && (target.entries.plan_count || target.entries.task_count))
         && (season === undefined || data.season === season)) {
-        const failure = await save(data.token);
+        const failure = await save(data.token, data.graphicLayout);
         if (!failure || controller.signal.aborted) return;
         if (failure !== 'geometry_preview_stale') {
           setPreview(null);
@@ -234,7 +238,7 @@ export function AreaRemovalDialog({ request, onDone, container, canUndoRemoval =
     if (problem || !preview?.can_confirm || !preview.token || confirming.current) return;
     setBusy(true);
     setRechecked(false);
-    const failure = await save(preview.token);
+    const failure = await save(preview.token, preview.graphicLayout);
     if (failure === 'geometry_preview_stale') {
       void load(seasonId, true);
       return;

@@ -6,6 +6,7 @@ from typing import Any
 from unittest.mock import patch
 from uuid import uuid4
 
+from django.core import signing
 from rest_framework.response import Response
 
 from farm.models import (
@@ -25,6 +26,7 @@ from farm.models import (
     Season,
     Task,
 )
+from farm.services.area_removal import TOKEN_SALT
 from farm.services.crop_inheritance import lock_crop_project
 from farm.services.growing_area_geometry import geometry_creation_season, resolve_geometry
 from farm.tests.api_base import ProjectApiTestCase
@@ -60,9 +62,9 @@ class AreaRemovalTestCase(ProjectApiTestCase):
         body = {'kind': kind, 'ids': ids, 'season': (season or self.next_season).pk, **extra}
         return self.client.post(PREVIEW_URL, body, format='json')
 
-    def confirm(self, preview, request_id=None):
+    def confirm(self, preview, request_id=None, **extra):
         return self.client.post(CONFIRM_URL, {
-            'token': preview.data['token'], 'request_id': str(request_id or uuid4()),
+            'token': preview.data['token'], 'request_id': str(request_id or uuid4()), **extra,
         }, format='json')
 
     def undo(self):
@@ -714,7 +716,7 @@ class GraphicLayoutRemovalTest(AreaRemovalTestCase):
         self.assertEqual(self.positions(), {self.third.pk: (90, 12)})
         request_id = uuid4()
 
-        response = self.confirm(preview, request_id)
+        response = self.confirm(preview, request_id, graphic_layout=layout)
         self.assertEqual(response.status_code, 200, response.data)
         self.assertEqual(response.data['graphic_layout'], {
             'location': self.location.pk, 'inferred_positions': layout['inferred_positions'],
@@ -744,10 +746,9 @@ class GraphicLayoutRemovalTest(AreaRemovalTestCase):
 
     def test_retirement_keeps_every_shown_position_through_undo(self) -> None:
         self.plan(self.bed, date(NEXT_YEAR - 1, 5, 1), date(NEXT_YEAR - 1, 8, 1))
-        preview = self.preview(
-            'bed', [self.bed.pk], graphic_layout=self.shown(self.bed, self.other),
-        )
-        response = self.confirm(preview)
+        layout = self.shown(self.bed, self.other)
+        preview = self.preview('bed', [self.bed.pk], graphic_layout=layout)
+        response = self.confirm(preview, graphic_layout=layout)
         self.assertEqual(response.status_code, 200, response.data)
         self.assertEqual(response.data['targets'][0]['outcome'], 'retire')
         expected = {self.bed.pk: (10.5, 12), self.other.pk: (40.5, 12), self.third.pk: (90, 12)}
@@ -760,13 +761,14 @@ class GraphicLayoutRemovalTest(AreaRemovalTestCase):
     def test_parcel_removal_keeps_unsaved_parcels_and_the_boundary_origin(self) -> None:
         sibling = Field.objects.create(project=self.project, location=self.location, name='Ost')
         unused = Field.objects.create(project=self.project, location=self.location, name='West')
-        preview = self.preview('field', [unused.pk], graphic_layout={
+        layout = {
             'scene_revision': self.scene_revision(),
             'inferred_positions': [{'id': self.field.pk, 'x': 20, 'y': 30},
                                    {'id': sibling.pk, 'x': 400, 'y': 30}],
             'location_boundary': {'x': 15, 'y': 25},
-        })
-        self.assertEqual(self.confirm(preview).status_code, 200)
+        }
+        preview = self.preview('field', [unused.pk], graphic_layout=layout)
+        self.assertEqual(self.confirm(preview, graphic_layout=layout).status_code, 200)
         self.assertEqual(dict(FieldLayout.objects.filter(project=self.project).values_list(
             'field_id', 'x',
         )), {self.field.pk: 20, sibling.pk: 400})
@@ -782,12 +784,13 @@ class GraphicLayoutRemovalTest(AreaRemovalTestCase):
             self.bed, revision='0' * 64,
         ))
         self.assertEqual((stale.status_code, stale.data['code']), (409, 'geometry_preview_stale'))
-        preview = self.preview('bed', [self.other.pk], graphic_layout=self.shown(self.bed))
+        layout = self.shown(self.bed)
+        preview = self.preview('bed', [self.other.pk], graphic_layout=layout)
         self.assertTrue(preview.data['can_confirm'], preview.data)
         self.saved.x = 120
         self.saved.save(update_fields=['x', 'updated_at'])
 
-        response = self.confirm(preview)
+        response = self.confirm(preview, graphic_layout=layout)
         self.assertEqual((response.status_code, response.data['code']), (
             409, 'geometry_preview_stale',
         ))
@@ -811,6 +814,43 @@ class GraphicLayoutRemovalTest(AreaRemovalTestCase):
             rejected = self.preview(kind, ids, graphic_layout=layout)
             self.assertEqual(rejected.status_code, 400, rejected.data)
         self.assertEqual(self.positions(), {self.third.pk: (90, 12)})
+
+    def test_a_large_layout_keeps_the_token_small_and_must_be_sent_again_unchanged(self) -> None:
+        Bed.objects.bulk_create([
+            Bed(name=f'Beet {index}', field=self.field, project=self.project, length_m=1, width_m=1)
+            for index in range(1000)
+        ])
+        beds = list(Bed.objects.filter(field=self.field).exclude(pk=self.third.pk).order_by('pk'))
+        layout = {
+            'scene_revision': self.scene_revision(),
+            'inferred_positions': [
+                {'id': bed.pk, 'x': 10.5 + 3.7 * index, 'y': 12.25 + (index % 7) * 1.3}
+                for index, bed in enumerate(beds)
+            ],
+        }
+        whole = signing.dumps({'graphic_layout': layout}, salt=TOKEN_SALT, compress=True)
+        self.assertGreater(len(whole), 4096)
+        preview = self.preview('bed', [self.other.pk], graphic_layout=layout)
+        self.assertTrue(preview.data['can_confirm'], preview.data)
+        self.assertLess(len(preview.data['token']), 1024)
+
+        changed = {**layout, 'inferred_positions': [
+            {**layout['inferred_positions'][0], 'x': 11}, *layout['inferred_positions'][1:],
+        ]}
+        for resent in ({}, {'graphic_layout': changed}):
+            refused = self.confirm(preview, **resent)
+            self.assertEqual((refused.status_code, refused.data['code']), (
+                409, 'geometry_preview_stale',
+            ))
+        self.assertEqual(self.positions(), {self.third.pk: (90, 12)})
+        self.assertFalse(BatchOperation.objects.filter(
+            operation_type=BatchOperation.TYPE_AREA_REMOVAL,
+        ).exists())
+
+        response = self.confirm(preview, graphic_layout=layout)
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(len(self.positions()), len(beds))
+        self.assertFalse(Bed.objects.filter(pk=self.other.pk).exists())
 
 
 class RemovalResolutionTest(AreaRemovalTestCase):

@@ -229,7 +229,7 @@ describe('AreaRemovalDialog', () => {
     }} onDone={onDone} />);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await waitFor(() => expect(onDone).toHaveBeenCalledWith({ batch_id: 18 }));
-    expect(removalConfirmMock).toHaveBeenCalledExactlyOnceWith('signed', expect.any(String));
+    expect(removalConfirmMock).toHaveBeenCalledExactlyOnceWith('signed', expect.any(String), undefined);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
@@ -319,7 +319,7 @@ describe('AreaRemovalDialog', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Entfernen' })).toBeEnabled());
     await userEvent.click(screen.getByRole('button', { name: 'Entfernen' }));
     await waitFor(() => expect(onDone).toHaveBeenCalledWith({ batch_id: 1 }));
-    expect(removalConfirmMock).toHaveBeenCalledWith('signed', expect.any(String));
+    expect(removalConfirmMock).toHaveBeenCalledWith('signed', expect.any(String), undefined);
   });
 
   it('shows no season choice when no later season is valid', async () => {
@@ -427,7 +427,7 @@ describe('AreaRemovalDialog', () => {
     expect(removalPreviewMock.mock.calls[1][0]).toMatchObject({ graphic_layout: shown[1] });
     await userEvent.click(await screen.findByRole('button', { name: 'Entfernen' }));
     await waitFor(() => expect(onDone).toHaveBeenCalledWith({ batch_id: 18 }));
-    expect(removalConfirmMock).toHaveBeenCalledExactlyOnceWith('signed', expect.any(String));
+    expect(removalConfirmMock).toHaveBeenCalledExactlyOnceWith('signed', expect.any(String), shown[1]);
   });
 
   it('ignores a delayed preview from an earlier request', async () => {

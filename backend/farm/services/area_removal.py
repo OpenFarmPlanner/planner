@@ -124,7 +124,7 @@ class GraphicPins:
 
 
 def _graphic_layout(layout: dict[str, Any] | None) -> dict[str, Any] | None:
-    """Plain JSON for the signed token: the scene and the positions shown in it."""
+    """Plain JSON of the scene and the positions shown in it."""
     if layout is None:
         return None
     boundary = layout.get('location_boundary')
@@ -135,6 +135,17 @@ def _graphic_layout(layout: dict[str, Any] | None) -> dict[str, Any] | None:
         ],
         **({'location_boundary': {'x': boundary['x'], 'y': boundary['y']}} if boundary else {}),
     }
+
+
+def _layout_digest(layout: dict[str, Any] | None) -> dict[str, str]:
+    """Token entry for the checked layout: a digest, since a scene can hold thousands of areas.
+
+    The confirmation sends the layout again and must match it exactly.
+    """
+    if layout is None:
+        return {}
+    canonical = json.dumps(layout, sort_keys=True, separators=(',', ':'))
+    return {'graphic_layout': hashlib.sha256(canonical.encode()).hexdigest()}
 
 
 def _graphic_pins(
@@ -373,7 +384,7 @@ def preview_area_removal(
     suggested = _common_suggestion(project, kind, ids, items, conflicts, resolution)
     payload = {
         **_token_payload(project, kind, items, season, user_id), 'resolution': resolution,
-        **({'graphic_layout': layout} if layout else {}),
+        **_layout_digest(layout),
     }
     token = signing.dumps(
         payload, salt=TOKEN_SALT, compress=True,
@@ -500,8 +511,12 @@ def _require_current_membership(project: Project, user_id: int) -> None:
 
 def confirm_area_removal(
     project: Project, token: str, request_id: UUID, *, user_id: int, actor_label: str,
+    graphic_layout: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Recheck and remove every previewed area atomically, or replay its receipt."""
+    """Recheck and remove every previewed area atomically, or replay its receipt.
+
+    `graphic_layout` repeats the previewed one, which the token names by its digest.
+    """
     payload = _read_token(token, project, user_id)
     previous = BatchOperation.objects.filter(request_id=request_id).first()
     if previous is not None:
@@ -517,17 +532,18 @@ def confirm_area_removal(
         lock_crop_project(project.pk)
         _require_current_membership(project, user_id)
         resolution = payload.get('resolution')
-        layout = payload.get('graphic_layout')
+        layout = _graphic_layout(graphic_layout)
         items, conflicts = _build(
             project, payload['kind'], payload['ids'], season, lock=True, resolution=resolution
         )
         current = {
             **_token_payload(project, payload['kind'], items, season, user_id),
-            'resolution': resolution, **({'graphic_layout': layout} if layout else {}),
+            'resolution': resolution, **_layout_digest(layout),
         }
         if current != payload:
             raise GeometryChangeConflict(
-                'geometry_preview_stale', 'The areas or their plans changed; check again.',
+                'geometry_preview_stale',
+                'The areas, their plans or the checked layout changed; check again.',
             )
         if conflicts:
             raise GeometryChangeConflict(
