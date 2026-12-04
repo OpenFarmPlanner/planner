@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import i18n from '../../i18n';
-import { MAIN_NAV_ITEMS, shouldDisableNavItem } from '../mainNavigation';
+import { MAIN_NAV_ITEMS, isNavItemActive, shouldDisableNavItem } from '../mainNavigation';
 
 describe('shouldDisableNavItem', () => {
   it('disables project-dependent items when there is no active project', () => {
@@ -14,6 +14,36 @@ describe('shouldDisableNavItem', () => {
   it('never disables items that do not require a project', () => {
     expect(shouldDisableNavItem({ requiresProject: false }, false)).toBe(false);
     expect(shouldDisableNavItem({ requiresProject: false }, true)).toBe(false);
+  });
+});
+
+describe('isNavItemActive', () => {
+  // RootLayout resolves the topbar title and the browser tab title from the
+  // first active item, so exactly one item has to match each page route.
+  const activeItems = (pathname: string): string[] => MAIN_NAV_ITEMS
+    .filter((item) => isNavItemActive({ ...item, activeAliases: item.activeAliases ?? [] }, pathname))
+    .map((item) => item.labelKey);
+
+  it.each([
+    '/app/planting-plans',
+    '/app/anbauplaene',
+    '/app/planting-plans/42',
+    '/app/anbauplaene/42',
+  ])('keeps Planting plans as the only active item on %s', (pathname) => {
+    expect(activeItems(pathname)).toEqual(['plantingPlans']);
+  });
+
+  it('keeps Growing Areas active on its detail routes', () => {
+    expect(activeItems('/app/fields-beds/beds/7')).toEqual(['fieldsAndBeds']);
+  });
+
+  it.each([
+    '/app/planting-plans-archive/42',
+    '/app/anbauplaene42',
+    '/app/gantt-chart',
+    '/app/dashboard',
+  ])('does not mark Planting plans active on %s', (pathname) => {
+    expect(activeItems(pathname)).not.toContain('plantingPlans');
   });
 });
 

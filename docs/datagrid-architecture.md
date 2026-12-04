@@ -161,9 +161,11 @@ If you add deep-linking into another grid page, this is the reference
 pattern to follow.
 
 `/app/planting-plans/:id` and the `/app/anbauplaene/:id` alias are shareable plan
-detail routes. The table's row menu keeps its grid mounted while the detail
-route is open. On desktop, the details appear in a drawer with an expand
-action. A mobile or direct visit uses the same detail component as a full page.
+detail routes. Like Growing Areas detail routes, both keep the Planting plans
+topbar title, active sidebar entry and browser tab title through the nav item's
+`activePathPrefixes` in `navigation/mainNavigation.ts`. The table's row menu
+keeps its grid mounted while the detail route is open. On desktop, the details
+appear in a drawer with an expand action. A mobile or direct visit uses the same detail component as a full page.
 Returning to the table restores focus to the invoking row action. The mounted
 grid retains its search, sorting, filters, selection and scroll position. The
 grid saves dirty rows before opening details. Failed saves leave the table
