@@ -250,7 +250,7 @@ export default function YoungPlantDemandPage() {
 
   if (shouldShowProjectRequiredState && missingProjectReason) {
     return (
-      <PageContainer variant="standardCenteredPage">
+      <PageContainer variant="standardCenteredPage" mobileInset>
         <PageSurface variant="contentFit">
           <ProjectRequiredState reason={missingProjectReason} />
         </PageSurface>
@@ -321,7 +321,7 @@ export default function YoungPlantDemandPage() {
   );
 
   return (
-    <PageContainer variant="standardCenteredPage">
+    <PageContainer variant="standardCenteredPage" mobileInset>
       <PageSurface variant="contentFit">
         {!isLoading && !error && <Box sx={{ width: '100%', textAlign: 'right' }}>
           <TableExportAction projectId={activeProjectId} title={t('youngPlantDemand.title')}

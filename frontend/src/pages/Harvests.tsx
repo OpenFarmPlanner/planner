@@ -17,7 +17,7 @@ export default function HarvestsPage() {
   const seasonLoaded = outlet?.activeSeasonLoaded ?? true;
   const scope = `${activeProjectId ?? ''}:${activeSeason?.id ?? ''}`;
   return (
-    <PageContainer variant="workspacePage">
+    <PageContainer variant="workspacePage" mobileInset>
       <PageSurface variant="fullWorkspace">
         {missingProjectReason ? <ProjectRequiredState reason={missingProjectReason} /> : (
           <Stack spacing={2} sx={{ maxWidth: 900 }}>

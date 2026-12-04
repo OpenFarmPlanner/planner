@@ -162,7 +162,7 @@ export default function YieldOverviewPage() {
 
   if (shouldShowProjectRequiredState && missingProjectReason) {
     return (
-      <PageContainer variant="workspacePage">
+      <PageContainer variant="workspacePage" mobileInset>
         <PageSurface variant="fullWorkspace">
           <ProjectRequiredState reason={missingProjectReason} />
         </PageSurface>
@@ -245,7 +245,7 @@ export default function YieldOverviewPage() {
   );
 
   return (
-    <PageContainer variant="workspacePage">
+    <PageContainer variant="workspacePage" mobileInset>
       <PageSurface variant="fullWorkspace">
         <Stack spacing={2}>
           {view === 'comparison' ? (

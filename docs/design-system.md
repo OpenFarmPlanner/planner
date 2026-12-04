@@ -80,7 +80,8 @@ Use the responsive object form (`px: { xs: 0, sm: 2 }`) or
 **Page gutter on phones:** below `sm` the page shells in
 `components/layout/pageContainerStyles.ts` run edge to edge (only the device
 safe-area insets apply), which suits full-bleed lists and grids. A page whose
-content is free-standing headings, buttons and cards (the task board) passes
+content is free-standing headings, buttons, fields and cards (the task board,
+harvests, yield overview, young-plant demand, crop-library moderation) passes
 `mobileInset` to `PageContainer` for a 16px inset instead — never a
 per-component margin. It uses whichever is larger, 16px or the safe-area inset.
 

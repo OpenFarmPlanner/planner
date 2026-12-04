@@ -23,6 +23,8 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
+import type { Theme } from '@mui/material/styles';
+import type { SystemStyleObject } from '@mui/system';
 import CheckOutlinedIcon from '@mui/icons-material/CheckOutlined';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import CloseOutlinedIcon from '@mui/icons-material/CloseOutlined';
@@ -91,6 +93,22 @@ const speciesLanguageCellSx = {
   width: { xs: 140, sm: 190 }, px: { xs: 1, sm: 2 },
   verticalAlign: 'top', overflowWrap: 'anywhere',
 } as const;
+// Below `sm` the synonym table scrolls sideways inside the inset page, so its
+// edit action stays pinned to the right edge as an icon button, like the
+// proposal table's actions.
+const aliasActionsCellSx = (theme: Theme): SystemStyleObject<Theme> => ({
+  [theme.breakpoints.down('sm')]: {
+    position: 'sticky', right: 0, zIndex: 1, bgcolor: 'background.paper',
+    width: 44, px: 1, borderLeft: 1, borderColor: 'divider',
+  },
+});
+const aliasEditButtonSx = (theme: Theme): SystemStyleObject<Theme> => ({
+  [theme.breakpoints.down('sm')]: {
+    minWidth: 44, minHeight: 44, px: 0,
+    '& .MuiButton-startIcon': { mx: 0 },
+  },
+});
+const aliasActionLabelSx = { display: { xs: 'none', sm: 'inline' } } as const;
 
 /** Whether a proposal already has every required common name, i.e. can be approved as stored. */
 const isSpeciesProposalComplete = (species: CropSpecies): boolean => REQUIRED_SPECIES_LANGUAGES.every(
@@ -464,14 +482,14 @@ export default function PublicLibraryModerationPage() {
 
   if (!canModerate) {
     return (
-      <PageContainer>
+      <PageContainer mobileInset>
         <Alert severity="warning">{t('library.moderation.forbidden')}</Alert>
       </PageContainer>
     );
   }
 
   return (
-    <PageContainer variant="wide">
+    <PageContainer variant="wide" mobileInset>
       <Stack spacing={2.5}>
         <PageHeader title={t('library.moderation.title')} />
         {error ? <Alert severity="error">{error}</Alert> : null}
@@ -688,7 +706,9 @@ export default function PublicLibraryModerationPage() {
                       <TableRow>
                         <TableCell>{t('library.moderation.columns.name')}</TableCell>
                         <TableCell>{t('library.moderation.speciesAliases.column')}</TableCell>
-                        <TableCell align="right">{t('library.moderation.columns.actions')}</TableCell>
+                        <TableCell align="right" sx={aliasActionsCellSx} aria-label={t('library.moderation.columns.actions')}>
+                          <Box component="span" sx={aliasActionLabelSx}>{t('library.moderation.columns.actions')}</Box>
+                        </TableCell>
                       </TableRow>
                     </TableHead>
                     <TableBody>
@@ -706,16 +726,20 @@ export default function PublicLibraryModerationPage() {
                                 ))
                                 : t('library.moderation.speciesAliases.none')}
                             </TableCell>
-                            <TableCell align="right">
+                            <TableCell align="right" sx={aliasActionsCellSx}>
                               <DisabledActionTooltip title={busyAction !== null ? t('common:disabledReasons.busy') : ''}>
                                 <Button
                                   size="small"
                                   variant="outlined"
                                   startIcon={<EditOutlinedIcon />}
                                   disabled={busyAction !== null}
+                                  aria-label={t('library.moderation.speciesAliases.edit')}
+                                  sx={aliasEditButtonSx}
                                   onClick={() => openAliasEditor(species)}
                                 >
-                                  {t('library.moderation.speciesAliases.edit')}
+                                  <Box component="span" sx={aliasActionLabelSx}>
+                                    {t('library.moderation.speciesAliases.edit')}
+                                  </Box>
                                 </Button>
                               </DisabledActionTooltip>
                             </TableCell>
