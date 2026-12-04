@@ -202,7 +202,7 @@ FR/ES/IT: `_one`, `_many`, `_other`. French treats **0 as singular**
 | Räumungsdatum † | Crop removal date | Date de fin de culture | Fecha de fin del cultivo | Data di fine coltivazione | Data de fim da cultura | Einddatum teelt |
 | Einzelpflanze | Individual plant | Plante individuelle | Planta individual | Pianta singola | Planta individual | Individuele plant |
 | Stammposition | Stem position | Position du tronc | Posición del tronco | Posizione del tronco | Posição do tronco | Stampositie |
-| Kronendurchmesser (geschätzt) | Estimated canopy diameter | Diamètre estimé du houppier | Diámetro estimado de copa | Diametro stimato della chioma | Diâmetro estimado da copa | Geschatte kroondiameter |
+| Pflanzendurchmesser | Plant diameter | Diamètre de la plante | Diámetro de la planta | Diametro della pianta | Diâmetro da planta | Plantdiameter |
 | Saisonstatus | Season status | Statut dans la saison | Estado en la temporada | Stato nella stagione | Estado na época | Seizoensstatus |
 | Weiterlaufende Kulturen | Continued crops | Cultures en cours depuis une autre saison | Cultivos que continúan | Colture che proseguono | Culturas que continuam | Doorlopende teelten |
 | Termine (Terminanzeige) | Dates | Dates | Fechas | Date | Datas | Datums |
@@ -218,9 +218,12 @@ FR/ES/IT: `_one`, `_many`, `_other`. French treats **0 as singular**
 | Pflanzen (Anzahl) | Plants | Plants | Plantas | piante | plantas | planten |
 | Aufgabe | Task | Tâche | Tarea | attività | tarefa | taak |
 
-The stem position is a point. Estimated canopy diameter describes the crown
-projection. French horticultural guidance uses *diamètre du houppier*, and
-Portuguese agricultural guidance uses *diâmetro da copa*.
+The stem position is a point. The plant diameter (#2116) is the advisory spread
+drawn around it: the crown projection of a tree, the spread of a vegetable. One
+term serves every crop in the crop form, the plant editor and the details, so it
+replaces the former "estimated canopy diameter" (*Kronendurchmesser*). For trees,
+French horticultural guidance calls the crown projection *diamètre du houppier*,
+and Portuguese agricultural guidance *diâmetro da copa*.
 [CAUE measurement guide](https://www.baremedelarbre.fr/wp-content/uploads/2020/07/Fiche-mesurer-les-arbres-CAUE77.pdf)
 [IFAP land delineation guide](https://www.ifap.pt/portal/documents/182/6687838/Conceitos_Regras%2Bde%2BDelimita%C3%A7%C3%A3oOut%2B2023.pdf/6fb2ea5b-3a19-52cd-afe1-c68dfd4ab6bc?t=1701687827805)
 

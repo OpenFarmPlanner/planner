@@ -300,7 +300,7 @@
         "layoutWarnings": "Avertissement (allée trop étroite) ou problème (chevauchement, hors de la limite) dans le schéma. Ouvre les surfaces concernées.",
         "freeSite": "Le bleu clair indique la surface libre hors des parcelles.",
         "freeParcel": "Le vert clair indique la surface libre dans les parcelles, hors des planches.",
-        "individualPlant": "Le point indique la position du tronc. Le cercle translucide représente le houppier estimé."
+        "individualPlant": "Le point indique la position du tronc. Le cercle translucide représente le diamètre de la plante."
       }
     },
     "yieldOverview": {

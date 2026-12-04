@@ -420,7 +420,7 @@
     "recovery": {
       "move": "El desplazamiento no se guardó. Carga los datos actuales y vuelve a intentarlo.",
       "remove": "La retirada no se guardó. Carga los datos actuales y vuelve a intentarlo.",
-      "plantDraft": "Tu borrador sigue abierto. Si recargas, se perderán las posiciones, cantidades de plantas y diámetros de copa sin guardar.",
+      "plantDraft": "Tu borrador sigue abierto. Si recargas, se perderán las posiciones, cantidades de plantas y diámetros de planta sin guardar.",
       "layoutDraft": "Tu borrador sigue abierto. Si recargas, se perderán las posiciones, medidas, distancias y orientación de filas sin guardar.",
       "measurements": "Revisa los valores actuales. Se conservan las medidas que has introducido.",
       "resizeHandle": "Tus medidas se conservan. Al revisar los valores actuales se restablece la posición sin guardar."
@@ -517,7 +517,6 @@
     "noCrops": "Añade primero un cultivo.",
     "pausePlacement": "Pausar la colocación",
     "placementLesson": "Toca o haz clic en el dibujo para colocar una planta.",
-    "useSpacingEstimate": "Usar la distancia entre plantas de la fila como estimación ({{distance}} m)",
     "placementNeedsInputs": "Selecciona un cultivo, un método de cultivo y una fecha de plantación dentro de la temporada.",
     "positionIndex": "Planta {{index}}",
     "positionInPlan": "Planta {{index}} de {{total}}",
@@ -527,8 +526,8 @@
     "dimensionsConflict": "Todas las posiciones de tronco guardadas deben quedar dentro de la parcela.",
     "loadFailed": "No se pudieron cargar las plantas individuales.",
     "cropsFailed": "No se pudieron cargar los cultivos.",
-    "canopy": "Diámetro estimado de copa (m)",
-    "addCanopy": "Indicar el diámetro de copa (opcional)",
+    "canopy": "Diámetro de la planta (m)",
+    "resetCanopy": "Restablecer el valor predeterminado ({{distance}} m)",
     "canopyInvalid": "Introduce al menos 0,01 m o deja el campo vacío.",
     "spacing": "Distancia de plantación recomendada: {{distance}} m",
     "shortSpacing": "La distancia mínima entre troncos es de {{distance}} m, por debajo de la recomendada.",
@@ -554,7 +553,7 @@
     "plantList": "Plantas ({{formatted}})",
     "undoLastPlacement": "Deshacer la última colocación",
     "positionedOfTotal": "{{positioned}} de {{total}} posicionadas",
-    "canopyValue": "Diámetro estimado de copa: {{distance}} m",
+    "canopyValue": "Diámetro de la planta: {{distance}} m",
     "removal": {
       "savedPlants": "Plantas individuales eliminadas.",
       "savedPositions": "Posiciones de plantas eliminadas.",

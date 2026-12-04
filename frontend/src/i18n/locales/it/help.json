@@ -300,7 +300,7 @@
         "layoutWarnings": "Avviso (passaggio troppo stretto) o problema (sovrapposizione, fuori dal limite) nello schema. Apre le superfici interessate.",
         "freeSite": "L’azzurro indica la superficie libera fuori dagli appezzamenti.",
         "freeParcel": "Il verde chiaro indica la superficie libera negli appezzamenti, fuori dalle aiuole.",
-        "individualPlant": "Il punto indica la posizione del tronco. Il cerchio traslucido mostra la chioma stimata."
+        "individualPlant": "Il punto indica la posizione del tronco. Il cerchio traslucido mostra il diametro della pianta."
       }
     },
     "yieldOverview": {

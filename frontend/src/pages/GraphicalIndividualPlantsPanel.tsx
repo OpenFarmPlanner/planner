@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
-  Alert, Box, Button, Checkbox, Divider, FormControlLabel, IconButton, MenuItem, Stack, TextField, Typography,
+  Alert, Box, Button, Checkbox, Divider, FormControlLabel, IconButton, InputAdornment, MenuItem, Stack, TextField, Typography,
 } from '@mui/material';
+import RestartAltIcon from '@mui/icons-material/RestartAlt';
 import CloseIcon from '@mui/icons-material/Close';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined';
 import UndoIcon from '@mui/icons-material/Undo';
@@ -12,6 +13,7 @@ import { GraphicalPlantingEditor } from './GraphicalPlantingEditor';
 import { DraftHistoryButtons } from './GraphicalContextToolbar';
 import { Link } from 'react-router';
 import type { Bed, Field, Location, PlantingPlan, PlanCultivationType, Season, StemCoordinates } from '../api/types';
+import { AppTooltip } from '../components/AppTooltip';
 import { Disclosure } from '../components/Disclosure';
 import { LocalizedDecimalField } from '../components/inputs/LocalizedDecimalField';
 import LoadRetryButton from '../components/LoadRetryButton';
@@ -27,7 +29,7 @@ import { formatSeasonDate } from '../seasons/formatSeasonDate';
 import { canRemoveIndividualStem, matchesPlacementParent, parcelMeters, planPlacementParent, roundMeters, shortStemSpacing, type PlacementDimensions, type PlacementParent } from './individualPlantGeometry';
 import { getAllowedCultivationTypesForCrop, individualCropDefaults } from './plantingPlansUtils';
 import {
-  collectOccupiedPlantPositions, individualCropSpacings, individualPlacementPeriod,
+  collectOccupiedPlantPositions, individualCanopyDefault, individualCropSpacings, individualPlacementPeriod,
   individualPositionLimit,
 } from './individualPlantGeneration';
 import { newGraphicPlacementInput, readyForPlacement, type IndividualPlantsController } from './useIndividualPlants';
@@ -83,6 +85,9 @@ function CoordinateEditor({
 }
 
 const sectionTitleSx = { fontWeight: 600 } as const;
+
+/** Metres with centimetre precision, e.g. 0,30. */
+const CENTIMETRE_PRECISION = { minimumFractionDigits: 2, maximumFractionDigits: 2 } as const;
 
 export function GraphicalIndividualPlantsPanel({
   sheetRef, lesson, location, fields, beds, season, controller, cropOptions, placementContext, preview, committedHistory, historyPending,
@@ -159,16 +164,14 @@ export function GraphicalIndividualPlantsPanel({
   const { pairs, closest } = shortStemSpacing(metricStems, recommended);
   const canopy = draft ? draft.canopy : plan?.estimated_canopy_diameter_m;
   const [invalidCanopy, setInvalidCanopy] = useState(false);
-  // Shown directly when a crop suggestion or a saved value exists; otherwise behind an optional disclosure.
-  const [canopyShown, setCanopyShown] = useState(false);
-  const canopyEdits = useRef(new Map<number, number | null>());
   const editCanopy = (value: number | null) => {
-    if (draft?.crop != null) canopyEdits.current.set(draft.crop, value);
-    setCanopyShown(true);
     setInvalidCanopy(false);
     updateDraft({ canopy: value });
   };
-  const estimate = spacings.plantSpacing;
+  // The plant diameter is always editable; a deliberate crop choice prefills it (#2116).
+  const canopyDefault = draft?.crop != null ? individualCanopyDefault(draft.crop, crops ?? []) : null;
+  const canopyReset = canopyDefault !== null && (invalidCanopy || canopy == null || Number(canopy) !== canopyDefault)
+    ? { value: canopyDefault, label: t('fields:individualPlants.resetCanopy', { distance: number(canopyDefault) }) } : null;
   const validCanopy = !invalidCanopy && (canopy == null || (
     Number(canopy) >= 0.01 && Number(canopy) <= 99999.99
   ));
@@ -202,14 +205,11 @@ export function GraphicalIndividualPlantsPanel({
 
   const selectCrop = (cropId: number) => {
     setInvalidCanopy(false);
-    const defaults = individualCropDefaults(cropId, crops ?? []);
-    setCanopyShown(canopyEdits.current.has(cropId));
-    updateDraft({ ...defaults, canopy: canopyEdits.current.has(cropId) ? canopyEdits.current.get(cropId) : defaults.canopy });
+    updateDraft({ ...individualCropDefaults(cropId, crops ?? []), canopy: individualCanopyDefault(cropId, crops ?? []) });
   };
 
   const closeEditor = () => {
     setInvalidCanopy(false);
-    setCanopyShown(false);
     update({ open: false, draft: null, error: null, placing: null });
     onClose();
   };
@@ -312,21 +312,23 @@ export function GraphicalIndividualPlantsPanel({
               error={!validCount} onValueChange={count => updateDraft({ count })}
               onInvalidValue={() => updateDraft({ count: -1 })} disabled={saving} />
           )}
-          {draft && (canopyShown || canopy != null || !validCanopy ? (
+          {draft && (
             <LocalizedDecimalField size="small" label={tr('canopy')} disabled={saving}
               error={!validCanopy} helperText={!validCanopy ? tr('canopyInvalid') : undefined}
-              value={canopy} onValueChange={value => editCanopy(value === null ? null : roundMeters(value))} onInvalidValue={() => { setCanopyShown(true); setInvalidCanopy(true); }} />
-          ) : (
-            <Button type="button" variant="text" size="small" sx={{ alignSelf: 'flex-start' }} disabled={saving}
-              onClick={() => setCanopyShown(true)}>{tr('addCanopy')}</Button>
-          ))}
+              value={canopy} onValueChange={value => editCanopy(value === null ? null : roundMeters(value))}
+              onInvalidValue={() => setInvalidCanopy(true)} formatOptions={CENTIMETRE_PRECISION}
+              slotProps={canopyReset ? { input: { endAdornment: (
+                <InputAdornment position="end">
+                  <AppTooltip title={canopyReset.label}>
+                    <IconButton size="small" edge="end" disabled={saving} aria-label={canopyReset.label}
+                      onClick={() => editCanopy(canopyReset.value)}>
+                      <RestartAltIcon fontSize="small" />
+                    </IconButton>
+                  </AppTooltip>
+                </InputAdornment>
+              ) } } : undefined} />
+          )}
           {!creating && recommended !== null && <Typography variant="body2">{t('fields:individualPlants.spacing', { distance: number(recommended) })}</Typography>}
-          {creating && canopyShown && canopy == null && validCanopy && estimate !== null
-            && crop?.id && individualCropDefaults(crop.id, crops ?? []).canopy == null &&
-            <Button size="small" sx={{ alignSelf: 'flex-start' }} disabled={saving}
-              onClick={() => editCanopy(roundMeters(estimate))}>
-              {t('fields:individualPlants.useSpacingEstimate', { distance: number(estimate) })}
-            </Button>}
           {canopy != null && !draft && <Typography variant="body2">{tr('canopy')}{' '}{number(Number(canopy))}</Typography>}
           {(plan || draft) && <SiteSuitabilityHints findings={plan?.site_suitability_findings} scope={parent?.kind} />}
         </Stack>

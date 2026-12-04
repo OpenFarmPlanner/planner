@@ -420,7 +420,7 @@
     "recovery": {
       "move": "Le déplacement n’a pas été enregistré. Chargez les données actuelles, puis réessayez.",
       "remove": "Le retrait n’a pas été enregistré. Chargez les données actuelles, puis réessayez.",
-      "plantDraft": "Votre brouillon reste ouvert. Le rechargement efface les positions, le nombre de plantes et les diamètres du couvert non enregistrés.",
+      "plantDraft": "Votre brouillon reste ouvert. Le rechargement efface les positions, le nombre de plantes et les diamètres des plantes non enregistrés.",
       "layoutDraft": "Votre brouillon reste ouvert. Le rechargement efface les positions, dimensions, espacements et l’orientation des rangs non enregistrés.",
       "measurements": "Vérifiez les valeurs actuelles. Les dimensions saisies sont conservées.",
       "resizeHandle": "Vos dimensions sont conservées. La vérification des valeurs actuelles réinitialise la position non enregistrée."
@@ -517,7 +517,6 @@
     "noCrops": "Ajoutez d’abord une culture.",
     "pausePlacement": "Suspendre le placement",
     "placementLesson": "Touchez le dessin ou cliquez dessus pour placer une plante.",
-    "useSpacingEstimate": "Utiliser la distance sur le rang comme estimation ({{distance}} m)",
     "placementNeedsInputs": "Sélectionnez une culture, un mode de culture et une date de plantation dans la saison.",
     "positionIndex": "Plant {{index}}",
     "positionInPlan": "Plant {{index}} sur {{total}}",
@@ -527,8 +526,8 @@
     "dimensionsConflict": "Toutes les positions de tronc enregistrées doivent rester dans la parcelle.",
     "loadFailed": "Impossible de charger les plantes individuelles.",
     "cropsFailed": "Impossible de charger les cultures.",
-    "canopy": "Diamètre estimé du houppier (m)",
-    "addCanopy": "Indiquer le diamètre du houppier (facultatif)",
+    "canopy": "Diamètre de la plante (m)",
+    "resetCanopy": "Rétablir la valeur par défaut ({{distance}} m)",
     "canopyInvalid": "Saisissez une valeur d’au moins 0,01 m ou laissez le champ vide.",
     "spacing": "Distance de plantation recommandée : {{distance}} m",
     "shortSpacing": "Les troncs les plus proches sont à {{distance}} m l’un de l’autre. Cette distance est inférieure à l’écartement recommandé.",
@@ -554,7 +553,7 @@
     "plantList": "Plants ({{formatted}})",
     "undoLastPlacement": "Annuler le dernier placement",
     "positionedOfTotal": "{{positioned}} sur {{total}} positionnés",
-    "canopyValue": "Diamètre estimé du houppier : {{distance}} m",
+    "canopyValue": "Diamètre de la plante : {{distance}} m",
     "removal": {
       "savedPlants": "Plantes individuelles supprimées.",
       "savedPositions": "Positions des plantes supprimées.",

@@ -300,7 +300,7 @@
         "layoutWarnings": "Layoutwarnung (zu geringer Wegabstand) oder Layoutproblem (Überlappung, außerhalb der Grenze). Öffnet die betroffenen Flächen.",
         "freeSite": "Hellblau zeigt freie Fläche außerhalb von Parzellen.",
         "freeParcel": "Hellgrün zeigt freie Fläche innerhalb von Parzellen, außerhalb der Beete.",
-        "individualPlant": "Der Punkt zeigt die Stammposition. Der durchscheinende Kreis zeigt die geschätzte Krone."
+        "individualPlant": "Der Punkt zeigt die Stammposition. Der durchscheinende Kreis zeigt den Pflanzendurchmesser."
       }
     },
     "yieldOverview": {

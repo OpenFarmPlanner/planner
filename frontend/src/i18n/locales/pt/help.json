@@ -300,7 +300,7 @@
         "layoutWarnings": "Aviso (caminho demasiado estreito) ou problema (sobreposição, fora do limite) no esquema. Abre as áreas afetadas.",
         "freeSite": "O azul-claro indica a área livre fora das parcelas.",
         "freeParcel": "O verde-claro indica a área livre dentro das parcelas e fora dos canteiros.",
-        "individualPlant": "O ponto indica a posição do tronco. O círculo translúcido mostra a copa estimada."
+        "individualPlant": "O ponto indica a posição do tronco. O círculo translúcido mostra o diâmetro da planta."
       }
     },
     "yieldOverview": {

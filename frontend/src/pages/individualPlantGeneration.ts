@@ -2,7 +2,8 @@ import type { Bed, BedLayoutEntry, Crop, Field, PlantingPlan, StemCoordinates } 
 import { getBulkBedPreviewContext } from '../components/hierarchy/utils/bulkBedPreview';
 import { getEffectiveCropValue } from '../crops/varietyValueSource';
 import { addUtcDays, formatIsoDate, parseIsoDate } from '../utils/isoDate';
-import { parcelMeters, planPlacementParent, type PlacementParent } from './individualPlantGeometry';
+import { parcelMeters, planPlacementParent, roundMeters, type PlacementParent } from './individualPlantGeometry';
+import { individualCropDefaults } from './plantingPlansUtils';
 import type { Rect, RectSize } from './graphicalLayoutUtils';
 import type { GraphicPlacementContext, PlantGenerationGeometry } from './graphicalPlantPlacement';
 
@@ -75,6 +76,18 @@ export function individualCropSpacings(crop: Crop | undefined) {
     plantSpacing: toMeters(getEffectiveCropValue(crop, 'distance_within_row_cm')),
     rowSpacing: toMeters(getEffectiveCropValue(crop, 'row_spacing_cm')),
   };
+}
+
+/**
+ * The plant diameter in metres a new individual-plant draft starts with (#2116): the explicit
+ * diameter of the crop or its general crop, else a rough estimate from the effective within-row
+ * plant spacing. Row spacing is never used; without either value there is no default.
+ */
+export function individualCanopyDefault(cropId: number, crops: readonly Crop[]): number | null {
+  const explicit = Number(individualCropDefaults(cropId, crops).canopy);
+  if (Number.isFinite(explicit) && explicit > 0) return explicit;
+  const spacing = individualCropSpacings(crops.find(item => item.id === cropId)).plantSpacing;
+  return spacing === null ? null : roundMeters(spacing);
 }
 
 function savedPeriod(plan: PlantingPlan): PlantingPeriod | null {

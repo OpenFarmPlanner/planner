@@ -300,7 +300,7 @@
         "layoutWarnings": "Indelingswaarschuwing (pad te smal) of indelingsprobleem (overlap, buiten de grens). Opent de betrokken oppervlakten.",
         "freeSite": "Lichtblauw toont vrije oppervlakte buiten percelen.",
         "freeParcel": "Lichtgroen toont vrije oppervlakte binnen percelen en buiten bedden.",
-        "individualPlant": "De stip geeft de stampositie aan. De doorschijnende cirkel toont de geschatte kroon."
+        "individualPlant": "De stip geeft de stampositie aan. De doorschijnende cirkel toont de plantdiameter."
       }
     },
     "yieldOverview": {

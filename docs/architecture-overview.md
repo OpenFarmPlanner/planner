@@ -376,10 +376,16 @@ per-plant list, localized metric coordinates and keyboard preview action in
 one Plants disclosure. The placement lesson retires account-wide after dismissal
 or use and returns with the other account hints after reset. While placing,
 Pause releases the canvas for stem selection and movement without saving.
-Save and Cancel finalize the draft. A new individual plan starts with the
-crop or general crop's explicit canopy estimate. Without one, a grower can
-open the optional field and copy the within-row distance as a rough estimate,
-override it or clear it. This changes only the plan draft.
+Save and Cancel finalize the draft. The optional plant diameter field is
+always visible (#2116). A deliberate crop choice for a new individual plan
+prefills it with the crop or general crop's explicit diameter, otherwise with
+the effective within-row plant spacing as a rough estimate
+(`individualCanopyDefault`); row spacing is never used, and without either
+value the field stays empty. A grower can override or clear it; a reset
+action appears only when a default exists and the value differs. Rerenders,
+edits and reloads never overwrite the value, and nothing is written back to
+crop data. The diameter stays an advisory visual spread, not an occupancy
+footprint or spacing rule.
 
 On compact screens, all three graphical planting editors share a non-modal
 bottom sheet. Existing layouts open collapsed with their crop, count and

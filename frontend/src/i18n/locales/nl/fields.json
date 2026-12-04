@@ -408,7 +408,7 @@
     "recovery": {
       "move": "De verplaatsing is niet opgeslagen. Laad de actuele gegevens en probeer het opnieuw.",
       "remove": "De verwijdering is niet opgeslagen. Laad de actuele gegevens en probeer het opnieuw.",
-      "plantDraft": "Je concept blijft open. Als je opnieuw laadt, verlies je niet-opgeslagen posities, plantaantallen en kroondiameters.",
+      "plantDraft": "Je concept blijft open. Als je opnieuw laadt, verlies je niet-opgeslagen posities, plantaantallen en plantdiameters.",
       "layoutDraft": "Je concept blijft open. Als je opnieuw laadt, verlies je niet-opgeslagen posities, afmetingen, afstanden en rijrichting.",
       "measurements": "Controleer de actuele waarden. Je ingevoerde afmetingen blijven behouden.",
       "resizeHandle": "Je afmetingen blijven behouden. Bij het controleren van de actuele waarden wordt de niet-opgeslagen positie teruggezet."
@@ -504,7 +504,6 @@
     "noCrops": "Voeg eerst een gewas toe.",
     "pausePlacement": "Plaatsing pauzeren",
     "placementLesson": "Tik of klik in de tekening om een plant te plaatsen.",
-    "useSpacingEstimate": "Gebruik de plantafstand in de rij als schatting ({{distance}} m)",
     "placementNeedsInputs": "Kies een gewas, een teeltmethode en een plantdatum binnen het seizoen.",
     "positionIndex": "Plant {{index}}",
     "positionInPlan": "Plant {{index}} van {{total}}",
@@ -514,8 +513,8 @@
     "dimensionsConflict": "Alle opgeslagen stamposities moeten binnen het perceel blijven.",
     "loadFailed": "Individuele planten konden niet worden geladen.",
     "cropsFailed": "Gewassen konden niet worden geladen.",
-    "canopy": "Geschatte kroondiameter (m)",
-    "addCanopy": "Kroondiameter opgeven (optioneel)",
+    "canopy": "Plantdiameter (m)",
+    "resetCanopy": "Standaardwaarde herstellen ({{distance}} m)",
     "canopyInvalid": "Vul ten minste 0,01 m in of laat het veld leeg.",
     "spacing": "Aanbevolen plantafstand: {{distance}} m",
     "shortSpacing": "De dichtstbijzijnde stammen staan {{distance}} m uit elkaar, minder dan de aanbevolen afstand.",
@@ -540,7 +539,7 @@
     "plantList": "Planten ({{formatted}})",
     "undoLastPlacement": "Laatste plaatsing ongedaan maken",
     "positionedOfTotal": "{{positioned}} van {{total}} geplaatst",
-    "canopyValue": "Geschatte kroondiameter: {{distance}} m",
+    "canopyValue": "Plantdiameter: {{distance}} m",
     "removal": {
       "savedPlants": "Individuele planten verwijderd.",
       "savedPositions": "Plantposities verwijderd.",

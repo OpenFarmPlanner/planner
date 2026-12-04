@@ -408,7 +408,7 @@
     "recovery": {
       "move": "The move was not saved. Load the current data, then try again.",
       "remove": "The removal was not saved. Load the current data, then try again.",
-      "plantDraft": "Your draft is still open. Reloading discards unsaved positions, plant counts, and canopy diameters.",
+      "plantDraft": "Your draft is still open. Reloading discards unsaved positions, plant counts, and plant diameters.",
       "layoutDraft": "Your draft is still open. Reloading discards unsaved positions, dimensions, spacing, and row direction.",
       "measurements": "Review the current values. Your entered dimensions are kept.",
       "resizeHandle": "Your dimensions are kept. Reviewing the current values resets the unsaved position."
@@ -504,7 +504,6 @@
     "noCrops": "Add a crop first.",
     "pausePlacement": "Pause placement",
     "placementLesson": "Tap or click the drawing to place a plant.",
-    "useSpacingEstimate": "Use within-row spacing as a rough estimate ({{distance}} m)",
     "placementNeedsInputs": "Choose a crop, a cultivation method and a planting date within the season.",
     "positionIndex": "Plant {{index}}",
     "positionInPlan": "Plant {{index}} of {{total}}",
@@ -514,8 +513,8 @@
     "dimensionsConflict": "The plot dimensions must contain every saved stem position.",
     "loadFailed": "Could not load individual plants.",
     "cropsFailed": "Could not load crops.",
-    "canopy": "Estimated canopy diameter (m)",
-    "addCanopy": "Add canopy diameter (optional)",
+    "canopy": "Plant diameter (m)",
+    "resetCanopy": "Reset to default ({{distance}} m)",
     "canopyInvalid": "Enter at least 0.01 m or leave the field empty.",
     "spacing": "Recommended plant spacing: {{distance}} m",
     "shortSpacing": "The closest stems are {{distance}} m apart, below the recommended spacing.",
@@ -540,7 +539,7 @@
     "plantList": "Plants ({{formatted}})",
     "undoLastPlacement": "Undo last placement",
     "positionedOfTotal": "{{positioned}} of {{total}} positioned",
-    "canopyValue": "Estimated canopy diameter: {{distance}} m",
+    "canopyValue": "Plant diameter: {{distance}} m",
     "removal": {
       "savedPlants": "Individual plants removed.",
       "savedPositions": "Plant positions removed.",

@@ -300,7 +300,7 @@
         "layoutWarnings": "Layout warning (path gap too small) or layout problem (overlap, outside the boundary). Opens the affected areas.",
         "freeSite": "Light blue shows free area outside parcels.",
         "freeParcel": "Light green shows free area inside parcels and outside beds.",
-        "individualPlant": "The dot marks the stem position. The translucent circle shows the estimated canopy."
+        "individualPlant": "The dot marks the stem position. The translucent circle shows the plant diameter."
       }
     },
     "yieldOverview": {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Bed, Crop, Field, PlantingPlan } from '../api/types';
 import {
-  collectOccupiedPlantPositions, generateRegularPlants, getIndividualPlantFrames, individualCropSpacings,
+  collectOccupiedPlantPositions, generateRegularPlants, getIndividualPlantFrames, individualCanopyDefault, individualCropSpacings,
   individualPlacementPeriod, intersectsPlantingPeriod, type RegularPlantInputs,
 } from '../pages/individualPlantGeneration';
 
@@ -155,5 +155,31 @@ describe('shared placement geometry and occupancy', () => {
     expect(individualPlacementPeriod('2026-05-20', crop)).toEqual({
       start: '2026-05-20', end: '2026-06-29',
     });
+  });
+});
+
+describe('plant diameter default for new individual plants (#2116)', () => {
+  const crop = (values: Partial<Crop>) => ({ name: 'Kultur', ...values }) as Crop;
+
+  it('prefers an explicit diameter, also the general crop\'s, over the within-row spacing', () => {
+    const apple = crop({ id: 1, crop_species: 7, estimated_canopy_diameter_m: '3.80', distance_within_row_cm: 400 });
+    const topaz = crop({ id: 2, crop_species: 7, variety: 'Topaz', distance_within_row_cm: 350 });
+    expect(individualCanopyDefault(1, [apple, topaz])).toBe(3.8);
+    expect(individualCanopyDefault(2, [apple, topaz])).toBe(3.8);
+  });
+
+  it('estimates from the effective within-row spacing in metres, also when inherited', () => {
+    const lettuce = crop({ id: 3, distance_within_row_cm: 30, row_spacing_cm: 25 });
+    const variety = crop({
+      id: 4, crop_species: 9, variety: 'Maikönig', effective_values: { distance_within_row_cm: 27.5 },
+    } as Partial<Crop>);
+    expect(individualCanopyDefault(3, [lettuce])).toBe(0.3);
+    expect(individualCanopyDefault(4, [variety])).toBe(0.28);
+  });
+
+  it('never uses the row spacing and leaves the value empty without a basis', () => {
+    expect(individualCanopyDefault(5, [crop({ id: 5, row_spacing_cm: 40 })])).toBeNull();
+    expect(individualCanopyDefault(6, [crop({ id: 6, distance_within_row_cm: 0, estimated_canopy_diameter_m: 0 })])).toBeNull();
+    expect(individualCanopyDefault(99, [])).toBeNull();
   });
 });
