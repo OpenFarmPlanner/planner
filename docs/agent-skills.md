@@ -39,7 +39,7 @@ and open screenshots with the available image viewer.
 
 | Procedure | Execution prerequisites (not supplied by discovery) |
 |---|---|
-| Issue/queue and review bookkeeping | Connected GitHub tools, or an authenticated `gh` account with the required repository permissions. |
+| Issue/queue and review bookkeeping | Connected GitHub tools, or an authenticated `gh` account with the required repository permissions. Verified task input also needs GitHub GraphQL; see [reader environments](work-execution-queue.md#reader-environments-and-recovery). |
 | Django migrations/tests | Python/PDM dependencies and explicit settings for the intended database; use isolated test settings for synthetic verification. A fresh worktree does not inherit an ignored `.env`. |
 | UI, public-page and mutation checks | Node/npm dependencies; Playwright and a browser for rendered checks. Mutation runs use a disposable worktree and its own dependency setup. |
 | QA | A configured synthetic test backend/frontend and browser, per `qa-strategy.md`; no separate `run` skill is required. |
