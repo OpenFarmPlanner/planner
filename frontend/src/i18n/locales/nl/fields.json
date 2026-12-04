@@ -429,20 +429,17 @@
   "individualPlants": {
     "parentUnavailable": "De bestemming was op de teeltdatum niet beschikbaar. Kies een ander teeltgebied.",
     "reassignment": {
-      "separateEdits": "Sla de wijziging van het aantal planten apart op. Verplaats daarna de planten en controleer deze registraties.",
-      "title": "Verplaatsing controleren",
+      "separateEdits": "Sla eerst het gewijzigde aantal planten op en verplaats daarna de planten, zodat de toegewezen oogst naar aantal planten kan worden verdeeld.",
+      "title": "Planten niet verplaatst",
       "summary": "{{crop}} · {{moved}} van {{total}} planten · {{source}} → {{target}}",
-      "follows": "Deze gegevens blijven bij hetzelfde teeltplan.",
-      "original": "Bevestig per registratie dat deze alleen geldt voor planten die op de oorspronkelijke plek blijven.",
-      "correction": "Bevestig per registratie dat de bestemming de werkelijke teeltplek was. Zo corrigeer je de locatie voor de hele geschiedenis van het plan.",
-      "planWide": "Deze gegevens gelden voor het hele teeltplan. Verplaats alle planten samen of behoud hun huidige teeltplek.",
-      "lossScope": "Het geregistreerde verlies kan niet aan de resterende planten worden toegeschreven. Bekijk het verlies in het teeltplan.",
-      "taskField": "Deze taak vermeldt een ander perceel. Controleer de locatie voordat je het teeltplan corrigeert.",
+      "lossScope": "Dit verlies kan niet over de gescheiden planten worden verdeeld. Verplaats alle planten samen of pas het verlies in de teelt aan.",
       "attachment": "Bijlage",
-      "note": "Notitie",
-      "task": "Taak",
-      "openTask": "Taak ‘{{name}}’ openen",
-      "confirm": "Verplaatsing bevestigen"
+      "harvestPrecision": "Deze oogst is te klein om naar aantal planten te verdelen. Verplaats alle planten samen of pas de oogst aan."
+    },
+    "moveNotice": {
+      "split": "Teelt opgesplitst.",
+      "merged": "Planten toegevoegd aan de passende teelt.",
+      "harvestShares": "Toegewezen oogst is naar aantal planten verdeeld."
     },
     "atLocation": "Individuele planten op deze locatie",
     "pendingCount": "{{formatted}} nog niet geplaatst",

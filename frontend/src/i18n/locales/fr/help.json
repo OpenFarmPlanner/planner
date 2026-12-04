@@ -273,6 +273,7 @@
           "title": "Utilisation",
           "points": [
             "Cliquez sur une planche, une parcelle ou une plantation pour afficher ses détails et ses tâches dans le panneau latéral.",
+            "Faites glisser une plante enregistrée pour corriger sa position ; sur écran tactile, touchez-la d’abord. Si elle se trouve ensuite dans une autre surface de culture, la série est divisée ou la plante rejoint une série correspondante, et la récolte affectée est répartie selon le nombre de plants.",
             "« Ajouter des plants » travaille dans la surface sélectionnée : « Une à une » place une plante par clic, « Rang » et « Zone » demandent deux points (faites glisser, ou cliquez ou touchez deux fois), et « Remplir toute la surface » plante toute la surface. Des légumes tracés en zone dans une planche deviennent une seule disposition de plantation.",
             "Passez à Modifier les surfaces pour ajouter, déplacer ou redimensionner les parcelles et les planches. Suppr vérifie si la sélection peut être supprimée.",
             "Faites glisser avec le bouton central de la souris ou en maintenant Espace pour déplacer la vue, même au-dessus des objets. Sur écran tactile, glissez avec un doigt.",

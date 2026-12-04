@@ -440,6 +440,22 @@ destination resolved from measured areas. Saving applies the new positions, whil
 discards them. Edit areas handles area geometry and leaves the saved
 plant markers visible as references.
 
+Without a draft, a saved plant moves directly in Planning as in Edit areas
+(#2126). A mouse drag moves one plant, or the selected compatible group, and
+commits on release; such a press neither pans nor starts a selection box. On
+touch in Planning a drag pans unless it starts on the selected plant or group,
+so a tap selects first; arrow keys move a selected compatible group. A move
+within one area saves through `graphic-translation`, one into another area
+through `graphic-move`, which splits, merges and divides harvest allocations by
+plant count in one transaction (rules in `docs/data-model.md`,
+`farm/planning/individual_moves.py`). When a plan was split or merged, or
+allocations were divided, one short info snackbar says so. A record that
+cannot follow a split opens a read-only dialog naming it, with a link to the
+plan; nothing is saved. Undo and Redo restore the exact plans, allocations
+and tasks from the batch's before/after state (`individual_move_undo.py`).
+Snackbars render inside the fullscreen element while one is shown
+(`AlertSnackbar`), so the notice also appears in fullscreen.
+
 Shift+click, or Ctrl/⌘+click on the canvas (#1779), adds or removes a plant
 or growing area from a multi-selection; "Select
 several" in the context menu (long press, the keyboard menu key or

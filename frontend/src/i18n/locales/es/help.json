@@ -273,6 +273,7 @@
           "title": "Cómo se usa",
           "points": [
             "Haz clic en un bancal, una parcela o una plantación para mostrar sus detalles y tareas en el panel lateral.",
+            "Arrastra una planta guardada para corregir su posición; en una pantalla táctil, tócala primero. Si queda en otra superficie de cultivo, la serie se divide o la planta se une a una serie correspondiente, y la cosecha asignada se reparte según el número de plantas.",
             "«Añadir plantas» trabaja en la superficie seleccionada: «Una a una» coloca una planta por clic, «Fila» y «Zona» necesitan dos puntos (arrastra, o haz clic o toca dos veces) y «Llenar toda la superficie» planta toda la superficie. Las hortalizas dibujadas como zona en un bancal se convierten en una sola disposición de la plantación.",
             "Cambia a Editar superficies para añadir, mover o redimensionar parcelas y bancales. Supr comprueba si se puede eliminar la selección.",
             "Arrastra con el botón central del ratón o manteniendo pulsado Espacio para desplazar la vista, también sobre objetos. En una pantalla táctil, arrastra con un dedo.",

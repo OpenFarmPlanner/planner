@@ -273,6 +273,7 @@
           "title": "Como utilizar",
           "points": [
             "Clica num canteiro, parcela ou plantação para mostrar os detalhes e as tarefas no painel lateral.",
+            "Arraste uma planta guardada para corrigir a sua posição; num ecrã tátil, toque-lhe primeiro. Se ficar noutra área de cultivo, a série é dividida ou a planta junta-se a uma série correspondente, e a colheita atribuída é repartida pelo número de plantas.",
             "«Adicionar plantas» trabalha na área selecionada: «Uma a uma» coloca uma planta por clique, «Linha» e «Zona» precisam de dois pontos (arraste, ou clique ou toque duas vezes) e «Preencher toda a área» planta a área inteira. Hortícolas desenhadas como zona num canteiro passam a ser uma única disposição da plantação.",
             "Muda para Editar áreas para adicionar, mover ou redimensionar parcelas e canteiros. Delete verifica se a seleção pode ser removida.",
             "Arraste com o botão do meio do rato ou com a tecla Espaço premida para deslocar a vista, também sobre objetos. Num ecrã tátil, arraste com um dedo.",

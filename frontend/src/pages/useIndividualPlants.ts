@@ -5,7 +5,7 @@ import {
 import { isAxiosError } from 'axios';
 import { plantingPlanAPI } from '../api/api';
 import type {
-  GraphicAppendChoice, IndividualMoveAssessment, IndividualMoveResolution, GraphicPlacementInput, GraphicPlacementScene, GraphicStemPoint, IndividualPlacementInput, PlantingPlan, PlanCultivationType, Season, StemCoordinates,
+  GraphicAppendChoice, IndividualMoveAssessment, IndividualMoveReassignment, IndividualMoveResponse, GraphicPlacementInput, GraphicPlacementScene, GraphicStemPoint, IndividualPlacementInput, PlantingPlan, PlanCultivationType, Season, StemCoordinates,
 } from '../api/types';
 import { formatDateToAPI } from '../utils/isoDate';
 import { readGraphicConflict, type GraphicConflict } from '../utils/graphicConflicts';
@@ -158,6 +158,7 @@ export function newGraphicPlacementInput(draft: Draft, scene: GraphicPlacementSc
 
 export function useIndividualPlants(
   location: number | null, season: Season | undefined, canEdit: boolean, requestedPlan?: number, requestedEdit = false,
+  onReassigned?: (reassignment: IndividualMoveReassignment) => void,
 ) {
   const scope = location && season?.id ? `${location}:${season.id}` : '';
   const [attempt, setAttempt] = useState(0);
@@ -173,28 +174,21 @@ export function useIndividualPlants(
   const [moveFailure, setMoveFailure] = useState<{
     scope: string; error: PlacementFailure; action: 'move' | 'remove';
   } | null>(null);
-  const [review, setReview] = useState<{
-    scope: string; generation: number; assessment: IndividualMoveAssessment; refreshed: boolean;
-    retry: (resolution: IndividualMoveResolution) => Promise<number | null | undefined> | null;
-  } | null>(null);
-  const reviewFailure = (error: unknown, retry: NonNullable<typeof review>['retry'], refreshed: boolean) => {
+  // A move whose records cannot follow a split stops and names them (#2126).
+  const [blockedMove, setBlockedMove] = useState<{ scope: string; assessment: IndividualMoveAssessment } | null>(null);
+  const blockedFailure = (error: unknown) => {
     if (!isAxiosError(error) || error.response?.status !== 409) return false;
     const assessment: IndividualMoveAssessment | undefined = error.response.data?.assessment;
     if (!assessment) return false;
-    setReview({ scope, generation: scopeGeneration.current, assessment, refreshed, retry });
+    setBlockedMove({ scope, assessment });
     return true;
   };
-  const cancelReview = () => setReview(null);
-  const confirmReview = async (resolution: IndividualMoveResolution) => {
-    if (!canEdit || review?.generation !== scopeGeneration.current || review.scope !== scope || saving.current) return null;
-    setReview(null);
-    return (await review.retry(resolution)) ?? null;
-  };
+  const closeBlockedMove = () => setBlockedMove(null);
   const showMoveError = (error: PlacementFailure | null, action: 'move' | 'remove' = 'move') =>
     setMoveFailure(error && { scope, error, action });
   if (state.scope !== scope) {
     setState({ scope, editor: initialEditor });
-    setReview(null);
+    setBlockedMove(null);
   }
   const editor = state.scope === scope ? state.editor : initialEditor;
   const current = result?.scope === scope ? result : null;
@@ -252,15 +246,25 @@ export function useIndividualPlants(
     draft: value.draft ? { ...value.draft, ...changes } : null, error: null,
   }));
 
-  const mergeConfirmedPlans = (saved: readonly PlantingPlan[], generation: number, mutation = false) => {
+  const mergeConfirmedPlans = (saved: readonly PlantingPlan[], generation: number, mutation = false,
+    retired: readonly number[] = []) => {
     if (scopeGeneration.current !== generation) return false;
     if (mutation) mutationGeneration.current += 1;
     setResult(value => {
       if (value?.scope !== scope) return value;
       const byId = new Map(value.plans.map(plan => [plan.id, plan]));
+      for (const id of retired) byId.delete(id);
       for (const plan of saved) byId.set(plan.id, latestPlan(byId.get(plan.id), plan));
       return { ...value, plans: [...byId.values()] };
     });
+    return true;
+  };
+  const mergeMoveResponse = (data: IndividualMoveResponse, generation: number) => {
+    if (!mergeConfirmedPlans(data.plans, generation, true, data.retired_plans)) return false;
+    const reassignment = data.reassignment;
+    if (reassignment && (reassignment.split || reassignment.merged || reassignment.harvest_shares)) {
+      onReassigned?.(reassignment);
+    }
     return true;
   };
 
@@ -356,7 +360,7 @@ export function useIndividualPlants(
   });
 
   const save = async (scene?: GraphicPlacementScene, appendChoices?: GraphicAppendChoice[],
-    resolution?: IndividualMoveResolution): Promise<number | null | undefined> => {
+  ): Promise<number | null | undefined> => {
     const draft = editor.draft;
     if (!canEdit || !draft || draft.conflict || saving.current) return;
     const generation = scopeGeneration.current;
@@ -385,12 +389,12 @@ export function useIndividualPlants(
         draft.planId ? {
           request_id: draft.requestId, scene, points: positions,
           estimated_canopy_diameter_m: draft.canopy, plan: draft.planId,
-          placement_updated_at: draft.expectedUpdatedAt, resolution, existing_positions: data.individual_positions,
+          placement_updated_at: draft.expectedUpdatedAt, existing_positions: data.individual_positions,
           individual_count: draft.count,
         } : { ...newGraphicPlacementInput(draft, scene), append_choices: appendChoices },
       )).data : { plans: [await saveLegacy()] };
       const saved = placement.plans;
-      if (!mergeConfirmedPlans(saved, generation, true)) return;
+      if (!mergeMoveResponse(placement, generation)) return;
       const plan = saved.find(item => item.id === draft.planId) ?? saved[0];
       updateSavingDraft({
         draft: null, open: false, saving: false, planId: plan?.id ?? null,
@@ -400,7 +404,7 @@ export function useIndividualPlants(
       return placement.undo_batch_id;
     } catch (error) {
       if (scopeGeneration.current === generation) {
-        if (reviewFailure(error, choice => save(scene, appendChoices, choice), Boolean(resolution))) {
+        if (blockedFailure(error)) {
           updateSavingDraft({ saving: false });
           return;
         }
@@ -415,8 +419,7 @@ export function useIndividualPlants(
   };
 
   const moveSavedStems = (plan: PlantingPlan, stems: readonly string[], delta: { dx_m: number; dy_m: number },
-    points?: (GraphicStemPoint & { id: string })[], scene?: GraphicPlacementScene,
-    resolution?: IndividualMoveResolution): Promise<number | null> | null => {
+    points?: (GraphicStemPoint & { id: string })[], scene?: GraphicPlacementScene): Promise<number | null> | null => {
     const known = plans.find(item => item.id === plan.id);
     if (plan.id === undefined || !plan.updated_at || known?.updated_at !== plan.updated_at
       || !stems.length || !stems.every(stem => known.individual_positions?.some(position => position.id === stem))
@@ -432,8 +435,8 @@ export function useIndividualPlants(
     return (async () => {
       try {
         if (points && scene) {
-          const { data } = await plantingPlanAPI.moveIndividualStem(planId, { ...expected, points, scene, resolution });
-          if (!mergeConfirmedPlans(data.plans, generation, true)) return null;
+          const { data } = await plantingPlanAPI.moveIndividualStem(planId, { ...expected, points, scene });
+          if (!mergeMoveResponse(data, generation)) return null;
           if (editor.draft) update({ ...initialEditor });
           return data.undo_batch_id ?? null;
         }
@@ -443,7 +446,7 @@ export function useIndividualPlants(
         return mergeConfirmedPlans([data.plan], generation, true) ? data.batch_id : null;
       } catch (error) {
         if (scopeGeneration.current === generation) {
-          if (reviewFailure(error, choice => moveSavedStems(plan, stems, delta, points, scene, choice), Boolean(resolution))) return null;
+          if (blockedFailure(error)) return null;
           showMoveError(saveError(error));
           if (isAxiosError(error) && error.response?.status === 409) {
             try {
@@ -555,8 +558,8 @@ export function useIndividualPlants(
   };
 
   return {
-    review: review?.scope === scope ? review : null,
-    cancelReview, confirmReview, plans, editor, canEdit, update, translate, purePositionEdit, refreshSavedStemDraft, removeSavedStems, updateDraft, select, startDraft, addStem, addStems, replaceStems, changeStem, changeStems, save,
+    blockedMove: blockedMove?.scope === scope ? blockedMove.assessment : null,
+    closeBlockedMove, plans, editor, canEdit, update, translate, purePositionEdit, refreshSavedStemDraft, removeSavedStems, updateDraft, select, startDraft, addStem, addStems, replaceStems, changeStem, changeStems, save,
     undoStems: () => stepStems('undo'), redoStems: () => stepStems('redo'),
     canUndoStems: Boolean(editor.draft?.history?.past.length), canRedoStems: Boolean(editor.draft?.history?.future.length),
     movingPlans, moveSavedStems, showMoveError, moveError: moveFailure?.scope === scope ? moveFailure.error : null,

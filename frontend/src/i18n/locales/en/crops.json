@@ -628,6 +628,8 @@
     "batch": {
       "individualPlacement": "Individual plants placed",
       "individualRemoval": "Individual plants removed",
+      "individualMove": "Individual plants moved",
+      "individualMoveHarvestShares": "Individual plants moved, assigned harvest divided by plant count",
       "seasonCreate": "Season {{season}} created",
       "seasonDelete": "Season {{season}} deleted",
       "seasonUndelete": "Season {{season}} restored",

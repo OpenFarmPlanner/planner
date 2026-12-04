@@ -17,7 +17,16 @@ from farm.crops.views.bulk_deletion import bulk_crop_deletion_error
 from farm.models import BatchOperation, Crop, EntityRevision
 from farm.planning.crop_layout_moves import revert_crop_layout_move
 from farm.planning.crop_layout_writes import undo_crop_layout
-from farm.planning.individual_placement_undo import redo_individual_move, undo_individual_placement
+from farm.planning.individual_move_undo import (
+    MOVE_RECEIPT,
+    REDO_RECEIPT,
+    redo_individual_move,
+    undo_individual_move,
+)
+from farm.planning.individual_placement_undo import (
+    redo_individual_move as redo_legacy_individual_move,
+)
+from farm.planning.individual_placement_undo import undo_individual_placement
 from farm.planning.individual_removal import undo_individual_removal
 from farm.planning.individual_translation import undo_individual_translation
 from farm.project_context import get_active_project_or_400, require_project_admin
@@ -142,7 +151,9 @@ class ProjectHistoryListView(APIView):
                 if batch.operation_type in (
                     BatchOperation.TYPE_CROP_BULK_DELETE, BatchOperation.TYPE_INDIVIDUAL_REMOVAL,
                     BatchOperation.TYPE_CROP_LAYOUT_CHANGE, BatchOperation.TYPE_AREA_MOVE,
-                ) or '_placement_undo' in batch.context or batch.context.get('position_only'):
+                ) or batch.context.keys() & {'_placement_undo', MOVE_RECEIPT} or batch.context.get(
+                    'position_only'
+                ):
                     group["batch_context"]["is_reverted"] = batch.reverted_at is not None
                 groups_by_batch[batch.id] = group
                 payload.append(group)
@@ -273,7 +284,11 @@ def _revert_other_batch(project, batch: BatchOperation, *, user_name: str) -> No
         }
     ):
         raise BatchRevertError("this checked undo cannot be reapplied")
-    if (
+    if batch.operation_type == BatchOperation.TYPE_INDIVIDUAL_PLACEMENT and (
+        MOVE_RECEIPT in batch.context
+    ):
+        undo_individual_move(project, batch, actor_label=user_name)
+    elif (
         batch.operation_type == BatchOperation.TYPE_INDIVIDUAL_PLACEMENT
         and '_placement_undo' in batch.context
     ):
@@ -283,8 +298,17 @@ def _revert_other_batch(project, batch: BatchOperation, *, user_name: str) -> No
 
 
 def _revert_checked_or_other_batch(project, batch, *, actor_id, actor_label):
-    if batch.context.get('_reparent_redo'):
+    if batch.operation_type == BatchOperation.TYPE_REVERTED and REDO_RECEIPT in batch.context:
         return redo_individual_move(project, batch, actor_label=actor_label, actor_id=actor_id)
+    if (batch.operation_type == BatchOperation.TYPE_INDIVIDUAL_PLACEMENT
+            and MOVE_RECEIPT in batch.context):
+        return undo_individual_move(project, batch, actor_label=actor_label, actor_id=actor_id)
+    # Deprecated: receipts written before #2126; remove once no such batch is within
+    # HISTORY_RETENTION_DAYS of the deploy.
+    if batch.context.get('_reparent_redo'):
+        return redo_legacy_individual_move(
+            project, batch, actor_label=actor_label, actor_id=actor_id,
+        )
     if batch.context.get('_placement_undo', {}).get('source'):
         return undo_individual_placement(project, batch, actor_label=actor_label, actor_id=actor_id)
     if (batch.operation_type == BatchOperation.TYPE_REVERTED
@@ -313,6 +337,12 @@ class BatchOperationRevertView(ProjectHistoryActorMixin, APIView):
         can_undo_own_move = (
             batch.operation_type == BatchOperation.TYPE_AREA_MOVE or is_individual_move
             or batch.context.get('_reparent_redo') or (
+                batch.operation_type == BatchOperation.TYPE_REVERTED
+                and REDO_RECEIPT in batch.context
+            ) or (
+                batch.operation_type == BatchOperation.TYPE_INDIVIDUAL_PLACEMENT
+                and MOVE_RECEIPT in batch.context
+            ) or (
                 batch.operation_type == BatchOperation.TYPE_INDIVIDUAL_PLACEMENT
                 and batch.context.get('_placement_undo', {}).get('source')
             ) or (

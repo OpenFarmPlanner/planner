@@ -340,6 +340,22 @@ describe('getBatchSummary', () => {
     }), t)).toBe('3 Anbauflächen entfernt');
   });
 
+  it('names a plant move that divided harvest shares by plant count, and its Undo', () => {
+    const shares = { individual_move: true, harvest_allocation: 'plant_count' };
+    expect(getBatchSummary(buildEntry({
+      is_batch: true, batch_operation_type: 'individual_placement', batch_context: shares,
+      children: [plan('created'), plan('updated')],
+    }), t)).toBe('Einzelpflanzen verschoben, Ernteanteile nach Pflanzenzahl verteilt: '
+      + '1 Anbauplan neu angelegt, 1 Anbauplan bearbeitet');
+    expect(getBatchSummary(buildEntry({
+      is_batch: true, batch_operation_type: 'batch_reverted',
+      batch_context: { individual_move: true, reverted_operation_type: 'individual_placement' },
+    }), t)).toBe('Wiederhergestellt: Einzelpflanzen verschoben');
+    expect(getBatchSummary(buildEntry({
+      is_batch: true, batch_operation_type: 'individual_placement', batch_context: {},
+    }), t)).toBe('Einzelpflanzen platziert');
+  });
+
   it('falls back for an operation type it does not know', () => {
     expect(getBatchSummary(buildEntry({ is_batch: true, batch_operation_type: 'etwas_neues' }), t))
       .toBe('Mehrere Änderungen');

@@ -429,20 +429,17 @@
   "individualPlants": {
     "parentUnavailable": "The destination was unavailable on the planting date. Choose another growing area.",
     "reassignment": {
-      "separateEdits": "Save changes to the plant count separately, then move the plants and review these records.",
-      "title": "Review plant move",
+      "separateEdits": "Save the changed plant count first, then move the plants so the assigned harvest can be divided by plant count.",
+      "title": "Plants not moved",
       "summary": "{{crop}} · {{moved}} of {{total}} plants · {{source}} → {{target}}",
-      "follows": "These records stay with the same planting plan.",
-      "original": "Confirm each record belongs only to plants remaining at the original area.",
-      "correction": "Confirm the destination was the actual growing area for each record. This corrects the plan’s location for its entire history.",
-      "planWide": "These records apply to the whole plan. Move all plants together, or keep their current area.",
-      "lossScope": "The recorded loss cannot be attributed to the remaining plants. Review the loss in the plan.",
-      "taskField": "This task records a different parcel. Review its location before correcting the plan.",
+      "lossScope": "This loss cannot be divided between the separated plants. Move all plants together or adjust the loss in the planting plan.",
       "attachment": "Attachment",
-      "note": "Note",
-      "task": "Task",
-      "openTask": "Open task “{{name}}”",
-      "confirm": "Confirm move"
+      "harvestPrecision": "This harvest is too small to divide by plant count. Move all plants together or adjust the harvest."
+    },
+    "moveNotice": {
+      "split": "Planting plan split.",
+      "merged": "Plants added to the matching planting plan.",
+      "harvestShares": "Assigned harvest was divided by plant count."
     },
     "atLocation": "Individual plants at this location",
     "pendingCount": "{{formatted}} not yet positioned",

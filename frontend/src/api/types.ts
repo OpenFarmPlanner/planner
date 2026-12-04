@@ -1706,21 +1706,14 @@ export interface GraphicAppendGroup {
   candidates: { plan: number; total: number; positioned: number }[];
 }
 
-export interface IndividualMoveResolution {
-  token: string;
-  records: string[];
-}
-
+/** A saved-plant move that cannot keep the meaning of these records stops with them (#2126). */
 export type IndividualMoveFact = {
   key: string;
   date: string | null;
-  action: 'follows' | 'original' | 'correction' | 'planWide' | 'lossScope' | 'taskField' | 'separateEdits';
+  action: 'lossScope' | 'harvestPrecision' | 'separateEdits';
 } & (
-  | { kind: 'event'; event: 'propagation' | 'sowing' | 'transplanting' | 'harvest_start' | 'harvest_end'; year: number | null }
-  | { kind: 'harvest'; record_id: number; quantity: string | number; unit: HarvestUnit; area_sqm: number | string | null }
-  | { kind: 'loss'; loss_type: 'total' | 'partial'; cause: CropLossCause; unit: CropLossUnit | ''; quantity: string | number | null }
-  | { kind: 'attachment' | 'note'; name: string }
-  | { kind: 'task'; name: string; id: number; season: number | null }
+  | { kind: 'harvest'; id: number; record_id: number; quantity: string | number; unit: HarvestUnit; area_sqm: number | string | null }
+  | { kind: 'loss'; id: number; loss_type: 'total' | 'partial'; cause: CropLossCause; unit: CropLossUnit | ''; quantity: string | number | null }
 );
 
 export interface IndividualMoveAssessment {
@@ -1731,7 +1724,20 @@ export interface IndividualMoveAssessment {
   moved: number;
   total: number;
   records: IndividualMoveFact[];
-  token: string | null;
+}
+
+/** What a saved-plant move changed beyond positions: a new plan, a merge, harvest shares. */
+export interface IndividualMoveReassignment {
+  split: boolean;
+  merged: boolean;
+  harvest_shares: boolean;
+}
+
+export interface IndividualMoveResponse {
+  plans: PlantingPlan[];
+  undo_batch_id?: number | null;
+  retired_plans?: number[];
+  reassignment?: IndividualMoveReassignment | null;
 }
 
 export interface GraphicPlacementInput {
@@ -1748,7 +1754,6 @@ export interface GraphicPlacementInput {
   individual_count?: number | null;
   pending_parent?: IndividualPlacementParent;
   append_choices?: GraphicAppendChoice[];
-  resolution?: IndividualMoveResolution;
 }
 
 export type IndividualPlantPlanSummary = Pick<PlantingPlan,

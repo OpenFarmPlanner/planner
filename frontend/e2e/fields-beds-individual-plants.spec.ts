@@ -252,7 +252,7 @@ test('snaps and moves an individual stem with centimetre precision at the metric
   await page.screenshot({ path: testInfo.outputPath('individual-stem-centimetre-zoom.png') });
 });
 
-test('places stems at three actual parents in one operation and reassigns a dragged stem', async ({ page, request }) => {
+test('places stems at three actual parents in one operation and lets a dragged stem join the matching plan', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.clock.setFixedTime(new Date(2026, 4, 15, 12));
   await loginWithDeterministicProject(page, request, 'graphic-free-placement', {
@@ -310,10 +310,14 @@ test('places stems at three actual parents in one operation and reassigns a drag
   await page.mouse.move(to.x, to.y, { steps: 12 });
   const moved = page.waitForResponse(/\/graphic-move\/$/);
   await page.mouse.up();
-  expect((await moved).ok()).toBe(true);
-  const updated = await apiRequest<Plan>(page, 'GET', `/planting-plans/${original.id}/`);
-  expect(updated).toMatchObject({ placement_mode: 'individual_parcel', parcel: parcel.id, site: null, plants_count: 1 });
-  expect(updated.individual_positions[0].id).toBe(stem.id);
+  const response = await moved;
+  expect(response.ok()).toBe(true);
+  // The parcel already holds the matching plan of the same placement, so the plant joins it (#2126).
+  const { plans: [merged], retired_plans: retired } = await response.json() as { plans: Plan[]; retired_plans: number[] };
+  expect(retired).toEqual([original.id]);
+  const updated = await apiRequest<Plan>(page, 'GET', `/planting-plans/${plans[1].id}/`);
+  expect(updated).toMatchObject({ id: merged.id, placement_mode: 'individual_parcel', parcel: parcel.id, plants_count: 2 });
+  expect(updated.individual_positions.map(item => item.id)).toEqual([plans[1].individual_positions[0].id, stem.id]);
   await page.reload();
   await expect.poll(() => shape(page, `individual-stem-${stem.id}`)).not.toBeNull();
 });
@@ -1310,82 +1314,146 @@ test('nudges an entire annual plan across the bed boundary with its original ID'
 });
 
 for (const touch of [false, true]) {
-  test.describe(touch ? 'touch plant attribution' : 'mouse plant attribution', () => {
+  test.describe(touch ? 'touch plant moves in Planning' : 'mouse plant moves in Planning', () => {
     test.use({ hasTouch: touch, viewport: touch ? { width: 375, height: 800 } : { width: 1440, height: 900 } });
-    test('checks specific records on a cross-parent split and restores it through undo and redo', async ({ page, request }, info) => {
-      const { sitePlan, bed, season } = await setUpOrchard(page, request, `plant-move-attribution-${touch}`);
-      const plan = await apiRequest<Plan>(page, 'PATCH', `/planting-plans/${sitePlan.id}/individual-placement/`, {
+    test('splits on drop with harvest shares by plant count and merges back through undo and redo (#2126)', async ({ page, request }, info) => {
+      const { site, sitePlan, bed, season } = await setUpOrchard(page, request, `plant-move-planning-${touch}`);
+      const plan = await apiRequest<Plan & { crop: number }>(page, 'PATCH', `/planting-plans/${sitePlan.id}/individual-placement/`, {
         individual_count: 3, individual_positions: [...sitePlan.individual_positions, { x_m: 24, y_m: 15 }],
         placement_updated_at: sitePlan.updated_at,
       }, season.id);
-      const task = await apiRequest<{ id: number }>(page, 'POST', '/tasks/', {
-        title: 'Stützen der übrigen Bäume prüfen', planting_plan: plan.id, season: season.id, due_date: '2026-05-04',
+      const harvest = await apiRequest<{ id: number }>(page, 'POST', '/harvests/', {
+        date: '2026-05-10', crop: plan.crop, quantity: '6', unit: 'kg',
+        allocations: [{ planting_plan: plan.id, quantity: '5' }],
       });
-      const tree = plan.individual_positions[0].id;
-      await page.goto('/app/fields-beds');
-      await page.getByRole('button', { name: 'Grafik', exact: true }).click();
-      await toggleGraphicEdit(page);
-      if (touch) await activateCanvasTool(page, 'Vollbild öffnen', 'touch');
-      await activateCanvasTool(page, 'Alles einpassen');
+      const shares = async () => {
+        const record = await apiRequest<{ quantity: string; allocations: { planting_plan: number; quantity: string }[] }>(
+          page, 'GET', `/harvests/${harvest.id}/`);
+        expect(record.quantity).toBe('6.000');
+        return record.allocations.map(row => [row.planting_plan, row.quantity]).sort(([a], [b]) => Number(a) - Number(b));
+      };
       const read = () => apiRequest<Plan>(page, 'GET', `/planting-plans/${plan.id}/`);
-      const drag = async () => {
-        const from = await canvasInteractionPoint(page, `individual-stem-${tree}`);
-        const target = await canvasInteractionPoint(page, `bed-rect-${bed.id}`);
-        if (!touch) {
-          await dragScreen(page, from, { x: target.x - from.x, y: target.y - from.y });
-          return;
-        }
+      const tree = plan.individual_positions[0].id;
+      const marker = `individual-stem-${tree}`;
+      const target = page.locator(`[data-graphical-object-target="plant:${tree}"]`);
+      const writes: string[] = [];
+      page.on('request', item => {
+        if (item.method() === 'POST' && /\/graphic-(move|translation)\/$/.test(item.url())) writes.push(item.url());
+      });
+      const openPlanning = async () => {
+        await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+        await selectGraphicDisplay(page, 'Pflanzdetails');
+        if (touch) await activateCanvasTool(page, 'Vollbild öffnen', 'touch');
+        await activateCanvasTool(page, 'Alles einpassen', touch ? 'touch' : 'mouse');
+      };
+      const touchDrag = async (from: { x: number; y: number }, to: { x: number; y: number }) => {
         const session = await page.context().newCDPSession(page);
         await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
         for (let step = 1; step <= 12; step += 1) {
           await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{
-            x: from.x + (target.x - from.x) * step / 12, y: from.y + (target.y - from.y) * step / 12,
+            x: from.x + (to.x - from.x) * step / 12, y: from.y + (to.y - from.y) * step / 12,
           }] });
         }
         await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
         await session.detach();
       };
-      const dialog = page.getByRole('dialog', { name: 'Pflanzenverschiebung prüfen' });
-      await drag();
-      await expect(dialog).toContainText('1 von 3 Pflanzen');
-      await expect(dialog.getByRole('link', { name: /Stützen/ })).toHaveAttribute('href', new RegExp(`taskId=${task.id}(&|$)`));
-      await expect(dialog.getByRole('link', { name: /Anbauplan/ })).toHaveAttribute('href', new RegExp(`/${plan.id}$`));
-      await expect(dialog.getByRole('button', { name: 'Verschieben bestätigen' })).toBeDisabled();
-      await page.screenshot({ path: info.outputPath('plant-attribution.png') });
-      const originalSize = page.viewportSize()!;
-      for (const viewport of touch ? [{ width: 800, height: 375 }] : [{ width: 768, height: 900 }, { width: 1024, height: 900 }]) {
-        await page.setViewportSize(viewport);
-        await expect(dialog.getByRole('button', { name: 'Abbrechen' })).toBeInViewport();
-        await expect(dialog.getByRole('button', { name: 'Verschieben bestätigen' })).toBeInViewport();
-        await page.screenshot({ path: info.outputPath(`plant-attribution-${viewport.width}.png`) });
-      }
-      await page.setViewportSize(originalSize);
-      await dialog.getByRole('button', { name: 'Abbrechen' }).click();
-      expect((await read()).individual_positions).toEqual(plan.individual_positions);
-      await drag();
-      await dialog.getByRole('checkbox', { name: /Stützen/ }).check();
-      await apiRequest(page, 'PATCH', `/tasks/${task.id}/`, { title: 'Geänderte Aufgabe am Standort' });
-      await dialog.getByRole('button', { name: 'Verschieben bestätigen' }).click();
-      await expect(dialog.getByRole('checkbox', { name: /Geänderte/ })).not.toBeChecked();
-      await dialog.getByRole('checkbox', { name: /Geänderte/ }).check();
-      const saved = page.waitForResponse(/\/graphic-move\/$/);
-      await dialog.getByRole('button', { name: 'Verschieben bestätigen' }).click();
-      const response = await saved;
-      expect(response.status(), await response.text()).toBe(200);
-      const [, split] = (await response.json()).plans as Plan[];
-      expect(split).toMatchObject({ bed: bed.id, plants_count: 1, individual_positions: [{ id: tree }] });
-      expect((await read()).plants_count).toBe(2);
-      const step = async (label: string) => {
-        if (touch) await activateCanvasTool(page, label, 'touch');
-        else await page.getByTestId('graphical-history-tools').getByRole('button', { name: label }).click();
+      // On touch a drag pans across plants; only the selected plant moves (#2126).
+      const selectOnTouch = async () => {
+        if (!touch || await target.getAttribute('aria-pressed') === 'true') return;
+        const point = await canvasInteractionPoint(page, marker);
+        await page.touchscreen.tap(point.x, point.y);
+        await expect(target).toHaveAttribute('aria-pressed', 'true');
       };
+      type Point = { x: number; y: number };
+      // Resolve the drop point after selecting: the phone inspector changes the canvas size.
+      const drag = async (destination: () => Promise<Point>) => {
+        await selectOnTouch();
+        const to = await destination();
+        const from = await canvasInteractionPoint(page, marker);
+        if (touch) await touchDrag(from, to);
+        else await dragScreen(page, from, { x: to.x - from.x, y: to.y - from.y });
+      };
+      const intoBed = () => canvasInteractionPoint(page, `bed-rect-${bed.id}`);
+      const move = async (to: () => Promise<Point>) => {
+        const written = page.waitForResponse(item => item.request().method() === 'POST' && item.url().endsWith('/graphic-move/'));
+        await drag(to);
+        const response = await written;
+        expect(response.status(), await response.text()).toBe(200);
+        return response.json() as Promise<{ plans: Plan[]; retired_plans: number[]; undo_batch_id: number;
+          reassignment: { split: boolean; merged: boolean; harvest_shares: boolean } }>;
+      };
+      const step = (label: string) => activateCanvasTool(page, label, touch ? 'touch' : 'mouse');
+
+      await page.goto('/app/fields-beds');
+      await openPlanning();
+      if (touch) {
+        const from = await canvasInteractionPoint(page, marker);
+        await touchDrag(from, { x: from.x + 40, y: from.y + 10 });
+        await expect(target).toHaveAttribute('aria-pressed', 'false');
+        expect(writes).toEqual([]);
+      }
+      // The tree returns to its place beside the other positioned tree of its plan.
+      const sibling = `individual-stem-${plan.individual_positions[1].id}`;
+      await selectOnTouch();
+      const [start, neighbour] = [await canvasInteractionPoint(page, marker), await canvasInteractionPoint(page, sibling)];
+      const home = async () => {
+        const point = await canvasInteractionPoint(page, sibling);
+        return { x: point.x + start.x - neighbour.x, y: point.y + start.y - neighbour.y };
+      };
+      const split = await move(intoBed);
+      expect(split.reassignment).toEqual({ split: true, merged: false, harvest_shares: true });
+      const [source, created] = split.plans;
+      expect(source).toMatchObject({ id: plan.id, plants_count: 2, individual_positions: [plan.individual_positions[1]] });
+      expect(created).toMatchObject({ bed: bed.id, plants_count: 1, individual_positions: [{ id: tree }] });
+      const notice = page.getByRole('alert').filter({ hasText: 'Anbauplan aufgeteilt. Ernteanteile wurden nach Pflanzenzahl verteilt.' });
+      await expect(notice).toBeVisible();
+      expect(await notice.evaluate(element => document.fullscreenElement?.contains(element) ?? true)).toBe(true);
+      await page.screenshot({ path: info.outputPath('plant-move-notice.png'), animations: 'disabled' });
+      expect(await shares()).toEqual([[plan.id, '3.333'], [created.id, '1.667']]);
+
       await step('Rückgängig');
       await expect.poll(async () => (await read()).individual_positions).toEqual(plan.individual_positions);
+      expect((await individualPlans(page, site.id)).map(item => item.id)).not.toContain(created.id);
+      expect(await shares()).toEqual([[plan.id, '5.000']]);
       await step('Wiederholen');
       await expect.poll(async () => (await read()).plants_count).toBe(2);
+      expect(await apiRequest(page, 'GET', `/planting-plans/${created.id}/`)).toMatchObject({
+        bed: bed.id, individual_positions: [{ id: tree }],
+      });
+      expect(await shares()).toEqual([[plan.id, '3.333'], [created.id, '1.667']]);
+
+      // Redo reloads the plans; the plant can be dragged again once they are current.
+      await expect.poll(async () => (await shape(page, marker))?.movable).toBe(true);
+      const back = await move(home);
+      expect(back.reassignment).toEqual({ split: false, merged: true, harvest_shares: false });
+      expect(back.retired_plans).toEqual([created.id]);
+      expect(back.plans).toMatchObject([{ id: plan.id, plants_count: 3 }]);
+      await expect(page.getByRole('alert').filter({ hasText: 'Pflanzen dem passenden Anbauplan hinzugefügt.' })).toBeVisible();
+      expect(await shares()).toEqual([[plan.id, '5.000']]);
+
+      await apiRequest(page, 'POST', '/crop-losses/', {
+        planting_plan: plan.id, date: '2026-05-12', loss_type: 'partial', cause: 'frost', extent_unit: 'percent', extent_value: 50,
+      });
+      const merged = await read();
       await page.reload();
-      expect(await apiRequest(page, 'GET', `/planting-plans/${split.id}/`)).toMatchObject({ bed: bed.id, individual_positions: [{ id: tree }] });
-      expect(await apiRequest(page, 'GET', `/tasks/${task.id}/`)).toMatchObject({ planting_plan: plan.id });
+      await openPlanning();
+      writes.length = 0;
+      await drag(intoBed);
+      const dialog = page.getByRole('dialog', { name: 'Pflanzen nicht verschoben' });
+      await expect(dialog).toContainText('1 von 3 Pflanzen');
+      await expect(dialog).toContainText('Dieser Verlust lässt sich nicht auf die getrennten Pflanzen aufteilen.');
+      await expect(dialog.getByRole('link', { name: 'Anbauplan öffnen' })).toHaveAttribute('href', new RegExp(`/${plan.id}$`));
+      await page.screenshot({ path: info.outputPath('plant-move-blocked.png'), animations: 'disabled' });
+      if (touch) {
+        await page.setViewportSize({ width: 800, height: 375 });
+        await expect(dialog.getByRole('button', { name: 'Schließen' })).toBeInViewport();
+        await page.screenshot({ path: info.outputPath('plant-move-blocked-landscape.png'), animations: 'disabled' });
+        await page.setViewportSize({ width: 375, height: 800 });
+      }
+      await dialog.getByRole('button', { name: 'Schließen' }).click();
+      await expect(dialog).toBeHidden();
+      expect(writes).toHaveLength(1);
+      expect(await read()).toEqual(merged);
     });
   });
 }

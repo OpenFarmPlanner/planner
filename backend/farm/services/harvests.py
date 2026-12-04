@@ -3,13 +3,13 @@
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal
 
 from django.db.models import Q
 from django.db.models.query import QuerySet
 
 from farm.models import Crop, PlantingPlan, Season
-from farm.models.harvests import HarvestConversionSource, HarvestUnit
+from farm.models.harvests import MIN_HARVEST_QUANTITY, HarvestConversionSource, HarvestUnit
 from farm.services.crop_inheritance import GeneralCropIndex, get_general_crop
 from farm.services.public_crops import effective_library_pinned_fields
 from farm.services.seasonal_harvest import (
@@ -24,6 +24,27 @@ REFERENCE_WEIGHT_FIELDS = {
 }
 GRAMS_PER_KILOGRAM = Decimal(1000)
 DISPLAY_PRECISION = Decimal("0.000001")
+
+
+def divide_by_plant_count(
+    total: Decimal, counts: list[int], step: Decimal = MIN_HARVEST_QUANTITY,
+) -> list[Decimal]:
+    """Split a recorded quantity in proportion to plant counts, conserving the exact sum.
+
+    Shares are truncated to the stored precision and the remaining steps go to the
+    largest remainders, earlier groups first on ties (5 kg over 2 and 1 plants gives
+    3.333 and 1.667).
+    """
+    plants = sum(counts)
+    if plants <= 0 or any(count < 0 for count in counts):
+        raise ValueError('Plant counts must be non-negative and include at least one plant.')
+    units = int((total / step).to_integral_value())
+    exact = [Decimal(units) * count / plants for count in counts]
+    shares = [int(value.to_integral_value(rounding=ROUND_DOWN)) for value in exact]
+    order = sorted(range(len(counts)), key=lambda index: (shares[index] - exact[index], index))
+    for index in order[:units - sum(shares)]:
+        shares[index] += 1
+    return [step * share for share in shares]
 
 
 def reference_weight(crop: Crop, unit: str) -> tuple[Decimal | None, str]:

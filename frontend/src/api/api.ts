@@ -619,14 +619,13 @@ export const plantingPlanAPI = {
     placement_updated_at: string;
     scene: import('./types').GraphicPlacementScene;
     points: (import('./types').GraphicStemPoint & { id: string })[];
-    resolution?: import('./types').IndividualMoveResolution;
-  }) => http.post<{ plans: PlantingPlan[]; undo_batch_id?: number }>(`/planting-plans/${id}/graphic-move/`,
+  }) => http.post<import('./types').IndividualMoveResponse>(`/planting-plans/${id}/graphic-move/`,
     data.points.length === 1 ? { placement_updated_at: data.placement_updated_at, scene: data.scene,
-      point: data.points[0], stem: data.points[0].id, resolution: data.resolution } : data),
+      point: data.points[0], stem: data.points[0].id } : data),
   previewGraphicPlacement: (data: import('./types').GraphicPlacementInput, signal?: AbortSignal) =>
     http.post<{ groups: import('./types').GraphicAppendGroup[] }>('/planting-plans/graphic-placement-preview/', data, { signal }),
   saveGraphicPlacement: (data: import('./types').GraphicPlacementInput) =>
-    http.post<{ plans: PlantingPlan[]; undo_batch_id?: number | null }>('/planting-plans/graphic-placement/', data),
+    http.post<import('./types').IndividualMoveResponse>('/planting-plans/graphic-placement/', data),
   moveCropLayouts: (data: {
     bed: number; members: { id: number; updated_at: string }[]; dx_m: number; dy_m: number;
   }) => http.post<{
