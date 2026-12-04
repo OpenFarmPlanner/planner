@@ -62,7 +62,17 @@ export function AreaRemovalDialog({ request, onDone, container, canUndoRemoval =
   const openedDependency = useRef(false);
   const mounted = useRef(true);
   const finish = useEventCallback(onDone);
-  const reconcile = useEventCallback(() => request.onReconcile?.());
+  /**
+   * Refreshes the caller's data and resolves once it is shown. Graphic's next check reads the
+   * shown layout, so a check started earlier would be stale again (#2128).
+   */
+  const reconcile = useEventCallback(async (): Promise<void> => {
+    try {
+      await request.onReconcile?.();
+    } catch {
+      // The next check reports what is still wrong.
+    }
+  });
   const followDependency = () => { openedDependency.current = true; };
   const number = useCallback((value: number) => formatLocalizedNumber(value, locale), [locale]);
   const date = useCallback((value: string) => formatSeasonDate(value, locale), [locale]);
@@ -73,11 +83,8 @@ export function AreaRemovalDialog({ request, onDone, container, canUndoRemoval =
       const { data } = await growingAreaRemovalAPI.confirm(token, crypto.randomUUID(), graphicLayout);
       receipt = data;
     } catch (error) {
-      const code = errorCode(error) ?? 'commitFailed';
-      const refreshed = reconcile();
-      // The recheck reads Graphic's layout, so it waits for the refresh or is stale again (#2128).
-      if (code === 'geometry_preview_stale') await Promise.resolve(refreshed).catch(() => undefined);
-      return code;
+      await reconcile();
+      return errorCode(error) ?? 'commitFailed';
     } finally {
       confirming.current = false;
     }
@@ -127,16 +134,22 @@ export function AreaRemovalDialog({ request, onDone, container, canUndoRemoval =
         if (controller.signal.aborted) return;
         setRechecked(true);
       }
+      if (data.conflicts.some(item => item.code === 'geometry_area_retired')) {
+        await reconcile();
+        if (controller.signal.aborted || !mounted.current) return;
+      }
       setSeasonId(data.season);
       setPreview(data);
       decisionRequired.current = true;
       setDialogOpen(true);
-      if (data.conflicts.some(item => item.code === 'geometry_area_retired')) reconcile();
     } catch (error) {
       if (!controller.signal.aborted) {
         const code = errorCode(error);
         // A stale check means Graphic shows an older layout; refresh it before a recheck.
-        if (code === 'not_found' || code === 'geometry_preview_stale') reconcile();
+        if (code === 'not_found' || code === 'geometry_preview_stale') {
+          await reconcile();
+          if (controller.signal.aborted || !mounted.current) return;
+        }
         setPreview(null);
         setProblem(code ?? 'checkFailed');
         decisionRequired.current = true;
@@ -248,11 +261,11 @@ export function AreaRemovalDialog({ request, onDone, container, canUndoRemoval =
     setBusy(true);
     setRechecked(false);
     const failure = await save(preview.token, preview.graphicLayout);
+    if (!failure || !mounted.current) return;
     if (failure === 'geometry_preview_stale') {
-      if (mounted.current) void load(seasonId, true);
+      void load(seasonId, true);
       return;
     }
-    if (!failure) return;
     setPreview(null);
     setProblem(failure);
     setBusy(false);
