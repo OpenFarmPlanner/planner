@@ -1,0 +1,25 @@
+id = "930-topbar-action-row"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "In schmalen Fenstern und auf Tablets verdecken Aktionen wie Import/Export nicht mehr Seitentitel und Hilfe, sondern rücken in eine zweite Zeile."
+
+[text.en]
+summary = "In narrow windows and on tablets, actions such as Import/Export no longer cover the page title and help: they move to a second row instead."
+
+[text.fr]
+summary = "Dans les fenêtres étroites et sur tablette, les actions comme Import/Export ne masquent plus le titre de la page ni l'aide : elles passent à la ligne."
+
+[text.es]
+summary = "En ventanas estrechas y en tabletas, acciones como Importación/Exportación ya no tapan el título ni la ayuda: pasan a una segunda fila."
+
+[text.it]
+summary = "In finestre strette e sui tablet, azioni come Importa/Esporta non coprono più il titolo della pagina e la guida: passano su una seconda riga."
+
+[text.pt]
+summary = "Em janelas estreitas e em tablets, ações como Importar/Exportar já não tapam o título da página nem a ajuda: passam para uma segunda linha."
+
+[text.nl]
+summary = "In smalle vensters en op tablets bedekken acties zoals Importeren/exporteren de paginatitel en de hulp niet meer: ze staan dan op een tweede regel."

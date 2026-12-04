@@ -210,14 +210,26 @@ provide pointer targets for the location preview in view mode
 (`getLocationBoundaryRect` / `clampInsideBoundary` / `isRectOutsideBoundary` in
 `graphicalLayoutUtils.ts`), see [`data-model.md`](./data-model.md).
 
-Pages can register labelled controls through `setTopbarWorkspaceControls` and
-`useTopbarWorkspaceControls`. RootLayout renders them beside its existing title
-actions when measured content fits. `useResponsiveTopbarControls` moves them
-and the primary action into a shared wrapping row otherwise. Route resets
-clear the slot before the next page's registration.
+The shared topbar keeps navigation, the page title with its help and the
+global controls (season, project, notifications, More) in its first row.
+Title controls sit beside the title: view switches registered as title actions
+(the calendar's Feldbelegung/Anzucht) and labelled controls registered through
+`setTopbarWorkspaceControls` and `useTopbarWorkspaceControls`. Page actions
+(Import/Export, the primary add action, other context actions) sit before the
+global controls. `useResponsiveTopbarControls` measures the natural widths of
+these groups against the toolbar. When they do not fit, the title controls and
+page actions move together, in their order, into a left-aligned second row
+(#930), so keyboard focus follows the visual order: first row, then second
+row. The measurement does not depend on the row the groups are in, so the
+layout cannot flip back and forth; a page-action menu that is open when its
+button moves closes. Views without such controls stay single-row. The compact
+phone and short-height touch topbar keeps its own icon actions and moves only
+workspace controls into the second row. Route resets clear the slot before
+the next page's registration.
 
-Growing Areas keeps List and Graphic in the shared title row. Add location
-uses the same row in List and in Graphic → Edit areas (#1963). The Graphic has
+Growing Areas keeps List and Graphic in the shared title row and never uses
+the second row (#1884). Add location uses the same row in List and in
+Graphic → Edit areas (#1963). The Graphic has
 one content toolbar above the canvas (#1993): the location selector and the
 two-option mode selector `GraphicalModeSelector` (Planning, the default, and
 Edit areas) on the left, followed on wide layouts by the Undo/Redo/selection

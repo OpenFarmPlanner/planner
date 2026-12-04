@@ -495,3 +495,36 @@ export async function expectNoHorizontalPageOverflow(page: Page): Promise<void> 
   expect(overflow.document, 'document scrolls horizontally').toBeLessThanOrEqual(1);
   expect(overflow.body, 'body scrolls horizontally').toBeLessThanOrEqual(1);
 }
+
+/**
+ * The shared topbar's visible title and controls stay inside the viewport,
+ * never intersect each other and each receives a click at its own centre.
+ * Page-level overflow checks miss a control drawn over the title (#930).
+ */
+export async function expectTopbarControlsSeparate(page: Page): Promise<void> {
+  const problems = await page.getByRole('banner').evaluate((banner) => {
+    const label = (node: Element) => node.getAttribute('aria-label') || node.textContent?.trim() || node.tagName;
+    const controls = Array.from(banner.querySelectorAll('h1, button')).filter((node) => {
+      const rect = node.getBoundingClientRect();
+      return rect.width > 0 && rect.height > 0 && getComputedStyle(node).visibility !== 'hidden';
+    });
+    const issues: string[] = [];
+    controls.forEach((control, index) => {
+      const rect = control.getBoundingClientRect();
+      if (rect.left < -1 || rect.right > window.innerWidth + 1) issues.push(`${label(control)} leaves the viewport`);
+      const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+      const clickable = getComputedStyle(control).pointerEvents !== 'none';
+      if (clickable && (!hit || !control.contains(hit))) issues.push(`${label(control)} is covered by ${hit ? label(hit) : 'nothing'}`);
+      for (const other of controls.slice(index + 1)) {
+        if (control.contains(other) || other.contains(control)) continue;
+        const box = other.getBoundingClientRect();
+        // Grouped outlined buttons share a 1px border.
+        const overlapX = Math.min(rect.right, box.right) - Math.max(rect.left, box.left);
+        const overlapY = Math.min(rect.bottom, box.bottom) - Math.max(rect.top, box.top);
+        if (overlapX > 1 && overlapY > 1) issues.push(`${label(control)} overlaps ${label(other)}`);
+      }
+    });
+    return issues;
+  });
+  expect(problems, 'topbar controls overlap, leave the viewport or are covered').toEqual([]);
+}

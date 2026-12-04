@@ -431,6 +431,10 @@
       "tests": 3,
       "duration_ms": 35712
     },
+    "e2e/topbar-action-row.spec.ts": {
+      "tests": 8,
+      "duration_ms": 90000
+    },
     "e2e/variety-parent-publication.spec.ts": {
       "tests": 3,
       "duration_ms": 33058
