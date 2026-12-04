@@ -3291,7 +3291,7 @@ export default function GraphicalFields({
   ): void => {
     if (drawPointerMove(locationId)) return;
     if (boxPointerMove(locationId)) return;
-    if (promotePendingBox(locationId)) return;
+    if (promotePendingBox(locationId, event)) return;
     objects.moveStage(event);
     if (editingAreas && hoverPointer && !event.evt.buttons) {
       const key = graphicalObjectAt(event);
@@ -3375,9 +3375,14 @@ export default function GraphicalFields({
     return true;
   };
   /** A short press stays a click; past the drag distance the press draws the box instead. */
-  const promotePendingBox = (locationId: number): boolean => {
+  const promotePendingBox = (locationId: number, event: KonvaEventObject<MouseEvent>): boolean => {
     const pending = pendingBox.current;
     if (pending?.locationId !== locationId) return false;
+    // A release outside the stage never reaches mouseup; a move without the button must not start a box.
+    if (!(event.evt.buttons & 1)) {
+      pendingBox.current = null;
+      return false;
+    }
     const pointer = stageRefs.current[locationId]?.getPointerPosition();
     const point = boxPoint(locationId);
     if (!pointer || !point
