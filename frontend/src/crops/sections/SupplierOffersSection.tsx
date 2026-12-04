@@ -1,0 +1,423 @@
+import { useEffect, useRef, type ReactNode } from 'react';
+import AddIcon from '@mui/icons-material/Add';
+import CloseIcon from '@mui/icons-material/Close';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import {
+  Accordion,
+  AccordionDetails,
+  AccordionSummary,
+  Box,
+  Button,
+  FormControl,
+  FormHelperText,
+  IconButton,
+  InputAdornment,
+  InputLabel,
+  MenuItem,
+  TextField,
+  Typography,
+} from '@mui/material';
+import type { CropSupplierData, SeedStatus, Supplier, SupplierSeedPackage } from '../../api/types';
+import { AppTooltip } from '../../components/AppTooltip';
+import { CurrencyField } from '../../components/inputs/CurrencyField';
+import { LocalizedDecimalField } from '../../components/inputs/LocalizedDecimalField';
+import { TypeaheadSelect as Select } from '../../components/inputs/TypeaheadSelect';
+import { useTranslation } from '../../i18n';
+import { SeedExemptionStatusField } from '../SeedExemptionStatusField';
+import { getSupplierEntryIssues, type SupplierEntryIssues, type SupplierOfferEntries } from '../supplierOfferEntries';
+
+// Entries switch from stacked fields to paired columns by their own width, so
+// the full-screen phone dialog and the desktop dialog both get a fitting layout.
+const WIDE_ENTRY = '@container (min-width: 34rem)';
+
+const entryGridSx = {
+  display: 'grid',
+  gap: 1.5,
+  alignItems: 'end',
+  gridTemplateColumns: 'minmax(0, 1fr)',
+  [WIDE_ENTRY]: { gridTemplateColumns: 'repeat(6, minmax(0, 1fr))' },
+} as const;
+
+const span = (columns: number) => ({
+  width: '100%',
+  minWidth: 0,
+  [WIDE_ENTRY]: { gridColumn: `span ${columns}` },
+});
+
+const subtleBoxSx = {
+  border: '1px solid',
+  borderColor: 'surface.surfaceSoftBorder',
+  borderRadius: 1,
+  bgcolor: 'surface.surfaceSubtleBackground',
+  px: 1.5,
+  py: 1,
+} as const;
+
+// Phones wrap a package into two lines (amount, unit and remove, then a
+// full-width price); a rule keeps consecutive packages apart. Wider entries
+// align them as single rows.
+const packageRowSx = {
+  display: 'grid',
+  gap: 1,
+  alignItems: 'center',
+  gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr) 44px',
+  gridTemplateAreas: '"amount unit remove" "price price price"',
+  '& + &': { borderTop: '1px solid', borderColor: 'divider', pt: 1.5 },
+  [WIDE_ENTRY]: {
+    gridTemplateColumns: 'minmax(0, 9rem) minmax(0, 8rem) minmax(0, 14rem) 44px',
+    gridTemplateAreas: '"amount unit price remove"',
+    '& + &': { borderTop: 0, pt: 0 },
+  },
+} as const;
+
+const SEED_STATUSES: SeedStatus[] = ['organic', 'in_conversion', 'conventional', 'unknown'];
+
+type FocusTarget = { key: string; target: 'package' | 'addPackage' } | 'newEntry' | 'addEntry';
+
+const SUPPLIER_FIELD_SELECTOR = '[data-entry-focus="supplier"] [role="combobox"], [data-entry-focus="supplier"] button';
+
+interface SupplierOffersSectionProps {
+  rows: CropSupplierData[];
+  onRowsChange: (rows: CropSupplierData[]) => void;
+  entries: SupplierOfferEntries;
+  supplierOptions: Supplier[];
+  defaultOfferCurrency?: string;
+  /** After a save attempt, rows with a missing supplier or currency show their error. */
+  showIssues: boolean;
+  onCreateSupplier: (index: number) => void;
+  registerCreateSupplierButton: (index: number, element: HTMLButtonElement | null) => void;
+}
+
+function GroupHeading({ children }: { children: ReactNode }) {
+  return <Typography variant="subtitle2" component="h4" sx={{ m: 0 }}>{children}</Typography>;
+}
+
+/**
+ * The supplier entries of the dedicated offer editor: one collapsible entry per
+ * supplier with its article, package sizes, seed and source information.
+ */
+export function SupplierOffersSection({
+  rows,
+  onRowsChange,
+  entries,
+  supplierOptions,
+  defaultOfferCurrency,
+  showIssues,
+  onCreateSupplier,
+  registerCreateSupplierButton,
+}: SupplierOffersSectionProps) {
+  const { t } = useTranslation('crops');
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const pendingFocusRef = useRef<FocusTarget | null>(null);
+  const handledRevealRef = useRef(entries.revealRequest.count);
+  const hasSupplierOptions = supplierOptions.length > 0;
+  const availableSupplierIds = new Set(supplierOptions.map((supplier) => supplier.id));
+
+  const entryElement = (key: string) => (
+    rootRef.current?.querySelector<HTMLElement>(`[data-supplier-entry="${key}"]`) ?? null
+  );
+
+  // Moves focus to the control that continues the user's last action, once it is rendered.
+  useEffect(() => {
+    const pending = pendingFocusRef.current;
+    if (!pending) return;
+    pendingFocusRef.current = null;
+    if (pending === 'addEntry') {
+      rootRef.current?.querySelector<HTMLElement>('[data-supplier-action="add-entry"]')?.focus();
+      return;
+    }
+    if (pending === 'newEntry') {
+      const lastKey = entries.entries.at(-1)?.key;
+      (lastKey ? entryElement(lastKey) : null)?.querySelector<HTMLElement>(SUPPLIER_FIELD_SELECTOR)?.focus();
+      return;
+    }
+    const entry = entryElement(pending.key);
+    if (pending.target === 'addPackage') {
+      entry?.querySelector<HTMLElement>('[data-entry-action="add-package"]')?.focus();
+    } else {
+      Array.from(entry?.querySelectorAll<HTMLElement>('[data-package-amount] input') ?? []).at(-1)?.focus();
+    }
+  });
+
+  useEffect(() => {
+    const { count, key } = entries.revealRequest;
+    if (count === handledRevealRef.current || !key) return;
+    handledRevealRef.current = count;
+    const entry = entryElement(key);
+    const invalid = entry?.querySelector<HTMLElement>(
+      '[data-entry-invalid] [role="combobox"], [data-entry-invalid] input:not([type="hidden"])',
+    );
+    if (invalid) invalid.focus();
+    else entry?.scrollIntoView?.({ block: 'nearest' });
+  }, [entries.revealRequest]);
+
+  const updateRow = (index: number, patch: Partial<CropSupplierData>) => {
+    onRowsChange(rows.map((row, rowIndex) => (rowIndex === index ? { ...row, ...patch } : row)));
+  };
+  const addRow = () => {
+    onRowsChange([...rows, {
+      supplier_name_input: '',
+      packaging_sizes: [],
+      ...(defaultOfferCurrency ? { package_currency: defaultOfferCurrency } : {}),
+    }]);
+    entries.add();
+    pendingFocusRef.current = 'newEntry';
+  };
+  const removeRow = (index: number) => {
+    onRowsChange(rows.filter((_row, rowIndex) => rowIndex !== index));
+    entries.remove(index);
+    pendingFocusRef.current = 'addEntry';
+  };
+  const updatePackages = (index: number, packages: SupplierSeedPackage[]) => updateRow(index, { packaging_sizes: packages });
+
+  const supplierName = (row: CropSupplierData): string | null => {
+    const selectedId = row.supplier_id ?? row.supplier?.id;
+    return supplierOptions.find((supplier) => supplier.id === selectedId)?.name
+      ?? row.supplier?.name ?? (row.supplier_name || null);
+  };
+
+  const renderSupplierField = (row: CropSupplierData, index: number, issues: SupplierEntryIssues) => {
+    if (!hasSupplierOptions) {
+      return <Box data-entry-focus="supplier" sx={[subtleBoxSx, span(6), {
+        display: 'flex', alignItems: { xs: 'stretch', sm: 'center' }, justifyContent: 'space-between',
+        gap: 1, flexDirection: { xs: 'column', sm: 'row' }, py: 1.25,
+      }]}>
+        <Typography variant="body2" color="text.secondary">{t('form.noSuppliers')}</Typography>
+        <Button ref={(element) => registerCreateSupplierButton(index, element)} variant="outlined" size="small"
+          onClick={() => onCreateSupplier(index)}>
+          {t('form.createSuppliers')}
+        </Button>
+      </Box>;
+    }
+    const selectedId = row.supplier_id ?? row.supplier?.id ?? null;
+    const selectValue = typeof selectedId === 'number' && availableSupplierIds.has(selectedId) ? String(selectedId) : '';
+    const labelId = `supplier-label-${entries.entries[index]?.key ?? index}`;
+    const showError = showIssues && issues.missingSupplier;
+    return <FormControl data-entry-focus="supplier" data-entry-invalid={showError || undefined} error={showError}
+      sx={span(3)}>
+      <InputLabel id={labelId} shrink>{t('form.supplier')}</InputLabel>
+      <Select
+        fullWidth
+        labelId={labelId}
+        value={selectValue}
+        label={t('form.supplier')}
+        displayEmpty
+        renderValue={(selected) => (selected
+          ? supplierOptions.find((supplier) => String(supplier.id) === String(selected))?.name ?? ''
+          : <Typography component="span" color="text.secondary">{t('form.supplierPlaceholder')}</Typography>)}
+        onChange={(event) => {
+          const parsedSupplierId = Number(String(event.target.value ?? ''));
+          const selectedSupplier = supplierOptions.find((supplier) => supplier.id === parsedSupplierId);
+          updateRow(index, {
+            supplier_id: parsedSupplierId,
+            supplier: selectedSupplier,
+            supplier_name_input: selectedSupplier ? undefined : row.supplier_name_input,
+            supplier_name: selectedSupplier?.name ?? row.supplier_name,
+          });
+        }}
+      >
+        {supplierOptions.map((supplier) => (
+          <MenuItem key={supplier.id} value={String(supplier.id)}>{supplier.name}</MenuItem>
+        ))}
+      </Select>
+      {showError && <FormHelperText>{t('form.supplierRequired')}</FormHelperText>}
+    </FormControl>;
+  };
+
+  const renderPackages = (row: CropSupplierData, index: number, entryKey: string, issues: SupplierEntryIssues) => {
+    const packages = row.packaging_sizes ?? [];
+    const currency = row.package_currency ?? '';
+    const currencyError = showIssues && issues.currencyRequired;
+    return <Box component="section" sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, minWidth: 0 }}>
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 1.5 }}>
+        <GroupHeading>{t('form.packageSizesGroup')}</GroupHeading>
+        <Box data-entry-invalid={currencyError || undefined} sx={{ width: '100%', [WIDE_ENTRY]: { width: '17rem' } }}>
+          <CurrencyField
+            label={t('form.offerCurrency')}
+            value={currency}
+            onChange={(value) => updateRow(index, { package_currency: value })}
+            error={currencyError}
+            helperText={currencyError ? t('form.offerCurrencyRequired') : undefined}
+          />
+        </Box>
+      </Box>
+      {packages.length > 0 && <Box component="ul" sx={{ m: 0, p: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+        {packages.map((pkg, packageIndex) => {
+          const updatePackage = (patch: Partial<SupplierSeedPackage>) => updatePackages(
+            index, packages.map((item, itemIndex) => (itemIndex === packageIndex ? { ...item, ...patch } : item)),
+          );
+          return <Box component="li" key={`${entryKey}-package-${packageIndex}`} sx={packageRowSx}>
+            <LocalizedDecimalField
+              data-package-amount
+              label={t('form.seedAmountLabel')}
+              value={pkg.size_value}
+              onValueChange={(value) => updatePackage({ size_value: value ?? 0 })}
+              sx={{ gridArea: 'amount', minWidth: 0 }}
+              inputMode={pkg.size_unit === 'seeds' ? 'numeric' : 'decimal'}
+            />
+            <Select
+              value={pkg.size_unit}
+              inputProps={{ 'aria-label': t('form.packageUnitLabel') }}
+              onChange={(event) => updatePackage({ size_unit: event.target.value as SupplierSeedPackage['size_unit'] })}
+              sx={{ gridArea: 'unit', minWidth: 0 }}
+            >
+              <MenuItem value="g">{t('form.packageUnitGram')}</MenuItem>
+              <MenuItem value="seeds">{t('form.packageUnitSeeds')}</MenuItem>
+            </Select>
+            <LocalizedDecimalField
+              label={t('form.offerPackagePrice')}
+              value={pkg.price}
+              onValueChange={(value) => updatePackage({ price: value })}
+              sx={{ gridArea: 'price', minWidth: 0 }}
+              slotProps={{ input: currency ? { endAdornment: <InputAdornment position="end">{currency}</InputAdornment> } : undefined }}
+            />
+            <IconButton
+              color="error"
+              onClick={() => {
+                updatePackages(index, packages.filter((_item, itemIndex) => itemIndex !== packageIndex));
+                pendingFocusRef.current = { key: entryKey, target: 'addPackage' };
+              }}
+              aria-label={t('form.removeSeedPackageAriaLabel')}
+              sx={{ gridArea: 'remove', width: 44, height: 44 }}
+            >
+              <DeleteOutlineIcon fontSize="small" />
+            </IconButton>
+          </Box>;
+        })}
+      </Box>}
+      <Box>
+        <Button data-entry-action="add-package" size="small" startIcon={<AddIcon />} onClick={() => {
+          updatePackages(index, [...packages, { size_value: 0, size_unit: 'g' }]);
+          pendingFocusRef.current = { key: entryKey, target: 'package' };
+        }}>
+          {t('form.addSeedPackage')}
+        </Button>
+      </Box>
+    </Box>;
+  };
+
+  const renderEntryAction = (row: CropSupplierData, index: number, added: boolean, name: string) => {
+    // Only saved data can be removed; a draft added in this dialog can be discarded.
+    // The requested new draft has neither: Cancel leaves it.
+    if (row.id === undefined && !added) return null;
+    const label = row.id !== undefined
+      ? t('form.removeSupplierDataNamed', { supplier: name })
+      : t('form.discardSupplierEntryNamed', { supplier: name });
+    return <AppTooltip title={row.id !== undefined ? t('form.removeSupplierData') : t('form.discardSupplierEntry')}>
+      <IconButton aria-label={label} onClick={() => removeRow(index)} sx={{ width: 44, height: 44, mr: 0.5 }}>
+        {row.id !== undefined ? <DeleteOutlineIcon fontSize="small" /> : <CloseIcon fontSize="small" />}
+      </IconButton>
+    </AppTooltip>;
+  };
+
+  return <Box ref={rootRef} data-testid="crop-supplier-data-section"
+    sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, mt: 1 }}>
+    {rows.length === 0 && <Typography variant="body2" color="text.secondary">{t('form.noSupplierDataRows')}</Typography>}
+    {rows.map((row, index) => {
+      const entry = entries.entries[index];
+      const entryKey = entry?.key ?? `entry-${index}`;
+      const issues = getSupplierEntryIssues(row);
+      const selectedId = row.supplier_id ?? row.supplier?.id ?? null;
+      const showFields = hasSupplierOptions && typeof selectedId === 'number' && availableSupplierIds.has(selectedId);
+      const name = supplierName(row);
+      const displayName = name ?? t('form.supplierEntryUnselected');
+      const packageCount = row.packaging_sizes?.length ?? 0;
+      const headerId = `${entryKey}-header`;
+      const regionId = `${entryKey}-content`;
+      return <Accordion
+        key={entryKey}
+        data-testid="crop-supplier-data-row"
+        data-supplier-entry={entryKey}
+        expanded={entry?.expanded ?? true}
+        onChange={(_event, expanded) => entries.setExpanded(index, expanded)}
+        disableGutters
+        elevation={0}
+        slots={{ heading: 'div' }}
+        sx={{ border: 1, borderColor: 'divider', borderRadius: 1, minWidth: 0, '&::before': { display: 'none' } }}
+      >
+        <SupplierEntryHeader id={headerId} aria-controls={regionId}
+          action={renderEntryAction(row, index, entry?.added ?? false, displayName)}>
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 1, minWidth: 0 }}>
+            <Typography variant="subtitle2" component="span" color={name ? 'text.primary' : 'text.secondary'}
+              sx={{ overflowWrap: 'anywhere' }}>
+              {displayName}
+            </Typography>
+            {(name || packageCount > 0) && <Typography variant="body2" component="span" color="text.secondary">
+              {t('form.packageCount', { count: packageCount })}
+            </Typography>}
+          </Box>
+        </SupplierEntryHeader>
+        <AccordionDetails sx={{ containerType: 'inline-size', display: 'flex', flexDirection: 'column', gap: 2.5, pt: 0.5, minWidth: 0 }}>
+          <Box sx={entryGridSx}>
+            {renderSupplierField(row, index, issues)}
+            {hasSupplierOptions && !showFields && <Box data-testid="crop-supplier-data-hint" sx={[subtleBoxSx, span(3)]}>
+              <Typography variant="body2" color="text.secondary">{t('form.supplierDataSelectSupplierHint')}</Typography>
+            </Box>}
+            {showFields && <>
+              <TextField label={t('form.supplierProductNameLabel')} value={row.supplier_product_name ?? ''}
+                onChange={(event) => updateRow(index, { supplier_product_name: event.target.value })} sx={span(3)} />
+              <TextField label={t('form.supplierProductUrl')} value={row.supplier_product_url ?? ''}
+                onChange={(event) => updateRow(index, { supplier_product_url: event.target.value })} sx={span(6)} />
+            </>}
+          </Box>
+          {showFields && <>
+            {renderPackages(row, index, entryKey, issues)}
+            <Box component="section" sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, minWidth: 0 }}>
+              <GroupHeading>{t('form.supplierSeedGroup')}</GroupHeading>
+              <Box sx={entryGridSx}>
+                <TextField select label={t('form.seedStatus')} value={row.seed_status ?? 'unknown'}
+                  onChange={(event) => updateRow(index, { seed_status: event.target.value as SeedStatus })} sx={span(2)}>
+                  {SEED_STATUSES.map((value) => (
+                    <MenuItem key={value} value={value}>{t(`form.seedStatusOptions.${value}`)}</MenuItem>
+                  ))}
+                </TextField>
+                <SeedExemptionStatusField value={row.seed_exemption_status ?? 'unknown'}
+                  onChange={(value) => updateRow(index, { seed_exemption_status: value })} sx={span(2)} />
+                <LocalizedDecimalField label={t('form.germinationRate')} value={row.germination_rate}
+                  onValueChange={(value) => updateRow(index, { germination_rate: value })} sx={span(2)} />
+              </Box>
+            </Box>
+            <Box component="section" sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, minWidth: 0 }}>
+              <GroupHeading>{t('form.supplierMoreGroup')}</GroupHeading>
+              <Box sx={entryGridSx}>
+                <TextField label={t('form.supplierSourceUrl')} value={row.source_url ?? ''}
+                  onChange={(event) => updateRow(index, { source_url: event.target.value })} sx={span(6)} />
+                <TextField label={t('form.notes')} value={row.notes ?? ''} multiline minRows={2}
+                  onChange={(event) => updateRow(index, { notes: event.target.value })} sx={span(6)} />
+              </Box>
+            </Box>
+          </>}
+        </AccordionDetails>
+      </Accordion>;
+    })}
+    <Box>
+      <Button data-supplier-action="add-entry" variant="outlined" startIcon={<AddIcon />} onClick={addRow}>
+        {rows.length > 0 ? t('form.addAnotherSupplier') : t('supplierData.assign')}
+      </Button>
+    </Box>
+  </Box>;
+}
+
+interface SupplierEntryHeaderProps {
+  id: string;
+  'aria-controls': string;
+  action: ReactNode;
+  children: ReactNode;
+}
+
+/**
+ * The accordion summary inside a heading, with the entry's own action beside
+ * the heading rather than nested in the toggle button.
+ */
+function SupplierEntryHeader({ id, 'aria-controls': controls, action, children }: SupplierEntryHeaderProps) {
+  return <Box sx={{ display: 'flex', alignItems: 'center', minWidth: 0 }}>
+    <Box component="h3" sx={{ m: 0, flex: '1 1 auto', minWidth: 0, fontSize: 'inherit', fontWeight: 'inherit' }}>
+      <AccordionSummary id={id} aria-controls={controls} expandIcon={<ExpandMoreIcon />}
+        sx={{ minHeight: 48, px: 1.5, '& .MuiAccordionSummary-content': { my: 1, minWidth: 0 } }}>
+        {children}
+      </AccordionSummary>
+    </Box>
+    {action}
+  </Box>;
+}

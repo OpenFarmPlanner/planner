@@ -124,15 +124,78 @@ test.describe('seed demand layout', () => {
     await expect.poll(() => page.evaluate(() => sessionStorage.getItem('copiedSeedDemand')))
       .toBe('Kresse\t4,00 g\tSaatgut Süd mit einem ungewöhnlich langen Firmennamen\t5 g');
 
-    await pea.getByRole('link', { name: 'Packungsgröße ergänzen' }).click();
-    await expect(page).toHaveURL(new RegExp(`/app/crops\\?cropId=${peaId}&offer=${peaOffer}`));
-    await page.goBack();
-    await expect(table.getByRole('row', { name: /^Karotte/ })).toBeVisible();
+    // The exact-offer link keeps its Cultures deep link but opens the shared editor in place.
+    const packageLink = pea.getByRole('link', { name: 'Packungsgröße ergänzen' });
+    await expect(packageLink).toHaveAttribute('href', `/app/crops?cropId=${peaId}&offer=${peaOffer}`);
+    await packageLink.click();
+    const editor = page.getByRole('dialog', { name: 'Lieferanten & Packungsgrößen' });
+    await expect(editor).toHaveAccessibleDescription('Erbse');
+    await expect(page).toHaveURL(/\/app\/seed-demand$/);
+    await editor.getByRole('button', { name: 'Packungsgröße hinzufügen', exact: true }).click();
+    await editor.getByRole('textbox', { name: 'Menge', exact: true }).fill('100');
+    const editorPath = testInfo.outputPath('seed-demand-offer-editor-1440.png');
+    await page.screenshot({ path: editorPath, animations: 'disabled' });
+    await testInfo.attach('seed-demand-offer-editor-1440', { path: editorPath, contentType: 'image/png' });
+    await editor.getByRole('button', { name: 'Speichern', exact: true }).click();
+    await expect(editor).toBeHidden();
+    await expect(page).toHaveURL(/\/app\/seed-demand$/);
+    await expect(pea.getByRole('cell').nth(3).getByRole('link')).toHaveCount(0);
+    await expect(pea).toBeFocused();
     await carrotTotal.getByRole('link').first().click();
     await expect(page).toHaveURL(/\/app\/planting-plans\?planId=\d+&edit=true&demandField=area_m2/);
     await page.goBack();
     await expect(page).toHaveURL(/\/app\/seed-demand$/);
     await expect(carrotTotal.getByRole('link')).toHaveCount(3);
+  });
+
+  test('Assign supplier opens the shared editor over the phone cards and returns in place', async ({ page, request }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await loginWithDeterministicProject(page, request, `seed-demand-offer-editor-${testInfo.workerIndex}`, { loginAsAdmin: true });
+    const { peaId } = await seedDemandFixture(page);
+    await openSeedDemand(page);
+    const card = (name: string) => page.getByRole('listitem').filter({ has: page.getByRole('link', { name, exact: true }) });
+    const editor = page.getByRole('dialog', { name: 'Lieferanten & Packungsgrößen' });
+
+    const assign = card('Karotte').getByRole('link', { name: 'Lieferant zuordnen' });
+    await assign.click();
+    await expect(editor).toHaveAccessibleDescription('Karotte');
+    await expect(page).toHaveURL(/\/app\/seed-demand$/);
+    const path = testInfo.outputPath('seed-demand-offer-editor-375.png');
+    await page.screenshot({ path, animations: 'disabled' });
+    await testInfo.attach('seed-demand-offer-editor-375', { path, contentType: 'image/png' });
+    await page.keyboard.press('Escape');
+    await expect(editor).toBeHidden();
+    await expect(assign).toBeFocused();
+
+    // Back closes the full-screen editor on phones without leaving Seed demand.
+    await assign.click();
+    await expect(editor).toBeVisible();
+    await page.goBack();
+    await expect(editor).toBeHidden();
+    await expect(page).toHaveURL(/\/app\/seed-demand$/);
+
+    await assign.click();
+    await editor.getByRole('combobox', { name: 'Saatgutlieferant', exact: true }).click();
+    await page.getByRole('option', { name: 'Saatgut Nord', exact: true }).click();
+    await editor.getByRole('button', { name: 'Packungsgröße hinzufügen', exact: true }).click();
+    await editor.getByRole('textbox', { name: 'Menge', exact: true }).fill('10');
+    await editor.getByRole('button', { name: 'Speichern', exact: true }).click();
+    await expect(editor).toBeHidden();
+    await expect(page).toHaveURL(/\/app\/seed-demand$/);
+    await expect(card('Karotte').getByText('Saatgut Nord', { exact: true })).toBeVisible();
+    await expect(card('Karotte').getByRole('link', { name: 'Lieferant zuordnen' })).toHaveCount(0);
+
+    // Cancel with a dirty draft asks before discarding and writes nothing.
+    await card('Erbse').getByRole('link', { name: 'Packungsgröße ergänzen' }).click();
+    await editor.getByRole('button', { name: 'Packungsgröße hinzufügen', exact: true }).click();
+    await editor.getByRole('textbox', { name: 'Menge', exact: true }).fill('250');
+    await editor.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Änderungen verwerfen?' }).getByRole('button', { name: 'Verwerfen', exact: true }).click();
+    await expect(editor).toBeHidden();
+    await expect(card('Erbse').getByRole('link', { name: 'Packungsgröße ergänzen' })).toBeVisible();
+    const pea = await apiRequest<{ supplier_data: { packaging_sizes: unknown[] }[] }>(page, 'GET', `/crops/${peaId}/`);
+    expect(pea.supplier_data[0].packaging_sizes).toEqual([]);
+    await expectNoHorizontalPageOverflow(page);
   });
 
   for (const viewport of [

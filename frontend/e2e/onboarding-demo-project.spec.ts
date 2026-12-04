@@ -48,7 +48,7 @@ test.describe('first-project onboarding', () => {
     await expect(page.getByText('Solanum lycopersicum', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Weitere Aktionen — Bingenheimer Saatgut', exact: true }).click();
     await page.getByRole('menuitem', { name: 'Lieferantendaten bearbeiten: Bingenheimer Saatgut', exact: true }).click();
-    const suppliers = page.getByRole('dialog', { name: 'Kulturspezifische Lieferantendaten' });
+    const suppliers = page.getByRole('dialog', { name: 'Lieferanten & Packungsgrößen' });
     await expect(suppliers).toBeVisible();
     await expect(suppliers.getByRole('combobox', { name: 'Saatgutstatus' })).toHaveCount(1);
     await suppliers.getByRole('button', { name: 'Abbrechen' }).click();

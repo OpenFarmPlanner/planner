@@ -130,6 +130,14 @@ export interface SeedDemandInputLabelContext {
 export interface SeedDemandInputLink {
   path: string;
   label: string;
+  /** Set for an input of a supplier offer, which Seed demand edits in place. */
+  offer?: SeedDemandOfferTarget;
+}
+
+/** A crop's supplier offer to edit, or a new one to assign. */
+export interface SeedDemandOfferTarget {
+  cropId: number;
+  offerId: number | 'new';
 }
 
 // Keeps the dot with the preceding part, so a wrapped label starts with a name or date.
@@ -180,6 +188,7 @@ export const getSeedDemandInputLinks = (
     const isAmbiguous = labels.indexOf(labels[index]) !== labels.lastIndexOf(labels[index]);
     return {
       path: seedDemandInputPath(input),
+      ...('offer_id' in input && input.offer_id ? { offer: { cropId: input.crop_id, offerId: input.offer_id } } : {}),
       label: isAmbiguous && 'plan_id' in input
         ? `${labels[index]}${LABEL_SEPARATOR}${planNumber(input, t)}`
         : labels[index],

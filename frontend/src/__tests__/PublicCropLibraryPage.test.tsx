@@ -2103,7 +2103,7 @@ describe('PublicCropLibraryPage', () => {
     expect(editDialog).toHaveTextContent('Diese Änderung betrifft 3 lokale Kopien');
     expect(within(editDialog).queryByLabelText('Anzeigefarbe')).not.toBeInTheDocument();
     expect(within(editDialog).getByText('Originalsprache: Deutsch')).toBeInTheDocument();
-    expect(editDialog).not.toHaveTextContent('Kulturspezifische Lieferantendaten');
+    expect(editDialog).not.toHaveTextContent('Lieferanten & Packungsgrößen');
     expect(screen.queryByLabelText('Name')).not.toBeInTheDocument();
 
     const varietyInput = within(editDialog).getByLabelText('Sorte');

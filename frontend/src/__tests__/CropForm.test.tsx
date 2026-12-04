@@ -640,8 +640,9 @@ describe('CropForm', () => {
       />
     );
 
-    await waitFor(() => expect(screen.getByText('Lieferant2')).toBeInTheDocument());
-    fireEvent.mouseDown(screen.getByText('Lieferant2'));
+    const supplierSelect = await screen.findByRole('combobox', { name: 'form.supplier' });
+    await waitFor(() => expect(supplierSelect).toHaveTextContent('Lieferant2'));
+    fireEvent.mouseDown(supplierSelect);
     fireEvent.click(screen.getByRole('option', { name: 'Reinsaat' }));
     fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
 
@@ -697,25 +698,185 @@ describe('CropForm', () => {
     expect(screen.queryByText('form.supplierDataSectionTitle')).not.toBeInTheDocument();
   });
 
-  it('keeps supplier information rows compact without stretch layout', async () => {
-    supplierListMock.mockResolvedValueOnce({ data: { results: [{ id: 10, name: 'Bingenheimer' }] } });
+  it('shows each supplier entry under a header with the supplier and its package count, the first one expanded', async () => {
+    supplierListMock.mockResolvedValueOnce({ data: { results: [{ id: 10, name: 'Bingenheimer' }, { id: 11, name: 'Dreschflegel' }] } });
 
     render(
       <CropForm section="supplierData"
-        crop={{ ...CROP_A, supplier_data: [{ supplier_id: 10, supplier_name: 'Bingenheimer', packaging_sizes: [] }] }}
+        crop={{
+          ...CROP_A,
+          supplier_data: [
+            { id: 1, supplier_id: 10, supplier_name: 'Bingenheimer', packaging_sizes: [{ size_value: 25, size_unit: 'g' }] },
+            { id: 2, supplier_id: 11, supplier_name: 'Dreschflegel', packaging_sizes: [] },
+          ],
+        }}
         onSave={vi.fn().mockResolvedValue(undefined)}
         onCancel={() => {}}
       />,
     );
 
-    const row = await screen.findByTestId('crop-supplier-data-row');
-    expect(row).toHaveStyle({
-      display: 'flex',
-      flexDirection: 'column',
-      alignItems: 'flex-start',
-      flexGrow: '0',
-      minHeight: '0',
-    });
+    const [first, second] = await screen.findAllByTestId('crop-supplier-data-row');
+    const firstHeader = within(first).getByRole('heading', { level: 3 });
+    await waitFor(() => expect(firstHeader).toHaveTextContent('Bingenheimer'));
+    expect(firstHeader).toHaveTextContent('form.packageCount');
+    expect(within(firstHeader).getByRole('button')).toHaveAttribute('aria-expanded', 'true');
+    expect(within(within(second).getByRole('heading', { level: 3 })).getByRole('button')).toHaveAttribute('aria-expanded', 'false');
+    // Supplier data is removed per entry from its header, packages one by one in their rows.
+    expect(within(first).getByRole('button', { name: 'form.removeSupplierDataNamed' })).toBeInTheDocument();
+    expect(within(first).getAllByRole('button', { name: 'form.removeSeedPackageAriaLabel' })).toHaveLength(1);
+  });
+
+  it('keeps the draft values of a collapsed entry and saves them', async () => {
+    supplierListMock.mockResolvedValueOnce({ data: { results: [{ id: 10, name: 'Bingenheimer' }] } });
+    const onSave = vi.fn().mockResolvedValue(undefined);
+
+    render(
+      <CropForm section="supplierData"
+        crop={{ ...CROP_A, supplier_data: [{ id: 5, supplier_id: 10, supplier_name: 'Bingenheimer', packaging_sizes: [] }] }}
+        onSave={onSave}
+        onCancel={() => {}}
+      />,
+    );
+
+    const article = await screen.findByLabelText('form.supplierProductNameLabel');
+    fireEvent.change(article, { target: { value: 'Draft article' } });
+    const toggle = within(screen.getByRole('heading', { level: 3 })).getByRole('button');
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await waitFor(() => expect(article).not.toBeVisible());
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByLabelText('form.supplierProductNameLabel')).toHaveValue('Draft article');
+
+    fireEvent.click(toggle);
+    fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
+      supplier_data: [expect.objectContaining({ id: 5, supplier_product_name: 'Draft article' })],
+    }), undefined));
+  });
+
+  it('adds and removes package rows, moving focus to the new amount and back to the add action', async () => {
+    supplierListMock.mockResolvedValueOnce({ data: { results: [{ id: 10, name: 'Bingenheimer' }] } });
+    const onSave = vi.fn().mockResolvedValue(undefined);
+
+    render(
+      <CropForm section="supplierData"
+        crop={{
+          ...CROP_A,
+          supplier_data: [{
+            id: 5, supplier_id: 10, supplier_name: 'Bingenheimer', package_currency: 'CHF',
+            packaging_sizes: [{ size_value: 25, size_unit: 'g', price: 0 }],
+          }],
+        }}
+        onSave={onSave}
+        onCancel={() => {}}
+      />,
+    );
+
+    // The offer currency stays visible beside the packages and on every price.
+    const currency = await screen.findByRole('combobox', { name: 'form.offerCurrency' });
+    expect((currency as HTMLInputElement).value).toMatch(/^CHF/);
+    const firstPrice = screen.getByRole('textbox', { name: 'form.offerPackagePrice' });
+    expect(firstPrice.closest('.MuiInputBase-root')).toHaveTextContent('CHF');
+
+    fireEvent.click(screen.getByRole('button', { name: 'form.addSeedPackage' }));
+    const amounts = screen.getAllByRole('textbox', { name: 'form.seedAmountLabel' });
+    expect(amounts).toHaveLength(2);
+    await waitFor(() => expect(amounts[1]).toHaveFocus());
+    fireEvent.change(amounts[1], { target: { value: '100' } });
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'form.removeSeedPackageAriaLabel' })[0]);
+    expect(screen.getAllByRole('textbox', { name: 'form.seedAmountLabel' })).toHaveLength(1);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'form.addSeedPackage' })).toHaveFocus());
+
+    fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
+      supplier_data: [expect.objectContaining({
+        package_currency: 'CHF', packaging_sizes: [expect.objectContaining({ size_value: 100, size_unit: 'g' })],
+      })],
+    }), undefined));
+  });
+
+  it('opens a collapsed entry whose prices lack a currency when saving', async () => {
+    supplierListMock.mockResolvedValueOnce({ data: { results: [{ id: 10, name: 'Bingenheimer' }, { id: 11, name: 'Dreschflegel' }] } });
+    const onSave = vi.fn().mockResolvedValue(undefined);
+
+    render(
+      <CropForm section="supplierData" hasExternalChanges
+        crop={{
+          ...CROP_A,
+          supplier_data: [
+            { id: 1, supplier_id: 10, supplier_name: 'Bingenheimer', package_currency: 'EUR', packaging_sizes: [] },
+            { id: 2, supplier_id: 11, supplier_name: 'Dreschflegel', packaging_sizes: [{ size_value: 5, size_unit: 'g', price: 2 }] },
+          ],
+        }}
+        onSave={onSave}
+        onCancel={() => {}}
+      />,
+    );
+
+    const [, second] = await screen.findAllByTestId('crop-supplier-data-row');
+    const secondToggle = within(within(second).getByRole('heading', { level: 3 })).getByRole('button');
+    expect(secondToggle).toHaveAttribute('aria-expanded', 'false');
+    await waitFor(() => expect(within(second).getByRole('heading', { level: 3 })).toHaveTextContent('Dreschflegel'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
+
+    expect((await screen.findAllByText('form.offerCurrencyRequired')).length).toBeGreaterThan(0);
+    expect(secondToggle).toHaveAttribute('aria-expanded', 'true');
+    await waitFor(() => expect(within(second).getByRole('combobox', { name: 'form.offerCurrency' })).toHaveFocus());
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it('opens a collapsed entry without a supplier when saving', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+
+    render(
+      <CropForm section="supplierData" hasExternalChanges
+        crop={{
+          ...CROP_A,
+          supplier_data: [
+            { supplier_name_input: 'Typed supplier', packaging_sizes: [] },
+            { supplier_product_name: 'Article without supplier', packaging_sizes: [] },
+          ],
+        }}
+        onSave={onSave}
+        onCancel={() => {}}
+      />,
+    );
+
+    const [, second] = await screen.findAllByTestId('crop-supplier-data-row');
+    const secondToggle = within(within(second).getByRole('heading', { level: 3 })).getByRole('button');
+    expect(secondToggle).toHaveAttribute('aria-expanded', 'false');
+    await waitFor(() => expect(supplierListMock).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
+
+    expect(await screen.findByText('form.supplierDataMissingSupplier')).toBeInTheDocument();
+    expect(secondToggle).toHaveAttribute('aria-expanded', 'true');
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it('adds another supplier entry expanded, collapses the others and discards it again', async () => {
+    supplierListMock.mockResolvedValueOnce({ data: { results: [{ id: 10, name: 'Bingenheimer' }] } });
+
+    render(
+      <CropForm section="supplierData" defaultOfferCurrency="EUR"
+        crop={{ ...CROP_A, supplier_data: [{ id: 1, supplier_id: 10, supplier_name: 'Bingenheimer', packaging_sizes: [] }] }}
+        onSave={vi.fn().mockResolvedValue(undefined)}
+        onCancel={() => {}}
+      />,
+    );
+
+    await screen.findByLabelText('form.supplierProductNameLabel');
+    fireEvent.click(screen.getByRole('button', { name: 'form.addAnotherSupplier' }));
+    const [first, added] = screen.getAllByTestId('crop-supplier-data-row');
+    expect(within(within(first).getByRole('heading', { level: 3 })).getByRole('button')).toHaveAttribute('aria-expanded', 'false');
+    expect(within(added).getByRole('heading', { level: 3 })).toHaveTextContent('form.supplierEntryUnselected');
+    await waitFor(() => expect(within(added).getByRole('combobox', { name: 'form.supplier' })).toHaveFocus());
+
+    fireEvent.click(within(added).getByRole('button', { name: 'form.discardSupplierEntryNamed' }));
+    expect(screen.getAllByTestId('crop-supplier-data-row')).toHaveLength(1);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'form.addAnotherSupplier' })).toHaveFocus());
   });
 
   it('shows only a compact hint instead of supplier fields while no supplier is selected', async () => {
@@ -731,10 +892,11 @@ describe('CropForm', () => {
 
     expect(await screen.findByTestId('crop-supplier-data-hint')).toHaveTextContent('form.supplierDataSelectSupplierHint');
     expect(screen.queryByLabelText('form.supplierProductNameLabel')).not.toBeInTheDocument();
-    expect(screen.queryByText('form.seedPackagesLabel')).not.toBeInTheDocument();
+    expect(screen.queryByText('form.packageSizesGroup')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'form.addSeedPackage' })).not.toBeInTheDocument();
-    // The row stays removable even without a selected supplier.
-    expect(screen.getByRole('button', { name: 'form.removeSupplierData' })).toBeInTheDocument();
+    // The requested new draft has nothing to remove; Cancel leaves it.
+    expect(screen.queryByRole('button', { name: 'form.removeSupplierDataNamed' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'form.discardSupplierEntryNamed' })).not.toBeInTheDocument();
   });
 
   it('reveals the supplier fields once a supplier is selected', async () => {
@@ -753,7 +915,7 @@ describe('CropForm', () => {
     fireEvent.click(screen.getByRole('option', { name: 'Bingenheimer' }));
 
     expect(await screen.findByLabelText('form.supplierProductNameLabel')).toBeInTheDocument();
-    expect(screen.getByText('form.seedPackagesLabel')).toBeInTheDocument();
+    expect(screen.getByText('form.packageSizesGroup')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'form.addSeedPackage' })).toBeInTheDocument();
     expect(screen.queryByTestId('crop-supplier-data-hint')).not.toBeInTheDocument();
   });
@@ -773,7 +935,7 @@ describe('CropForm', () => {
     expect(section).toHaveStyle({
       display: 'flex',
       flexDirection: 'column',
-      gap: '14px',
+      gap: '12px',
     });
     expect(section).not.toHaveStyle({ height: '100%' });
   });

@@ -1,0 +1,39 @@
+id = "2032-compact-supplier-editor"
+category = "improved"
+highlight = false
+link = "/app/seed-demand"
+
+[text.de]
+summary = "Lieferanten und Packungsgrößen bearbeitest du jetzt in einem kompakten Dialog, auch direkt im Saatgutbedarf, ohne die Seite zu verlassen."
+details = """
+Jeder Lieferant hat einen eigenen, einklappbaren Eintrag, die Packungsgrößen stehen direkt unter den Artikelangaben, und mit „Weiteren Lieferanten zuordnen“ ergänzt du weitere. Im Saatgutbedarf öffnen „Lieferant zuordnen“ und „Packungsgröße ergänzen“ den Dialog über der Seite; nach dem Speichern ist der Saatgutbedarf sofort aktuell."""
+
+[text.en]
+summary = "Edit suppliers and package sizes in a compact dialog, now also right from seed demand without leaving the page."
+details = """
+Each supplier has its own collapsible entry, package sizes sit right below the article details, and “Assign another supplier” adds more. In seed demand, “Assign supplier” and “Add package size” open the dialog over the page, and saving updates the seed demand right away."""
+
+[text.fr]
+summary = "Modifiez fournisseurs et conditionnements dans une fenêtre compacte, désormais aussi depuis le besoin en semences, sans quitter la page."
+details = """
+Chaque fournisseur a sa propre entrée repliable, les conditionnements figurent juste sous les informations d’article, et « Associer un autre fournisseur » en ajoute d’autres. Dans le besoin en semences, « Associer un fournisseur » et « Ajouter la taille du conditionnement » ouvrent la fenêtre par-dessus la page, et l’enregistrement met aussitôt le besoin en semences à jour."""
+
+[text.es]
+summary = "Edita proveedores y tamaños de envase en un diálogo compacto, ahora también desde la necesidad de semillas sin salir de la página."
+details = """
+Cada proveedor tiene su propia entrada plegable, los tamaños de envase aparecen justo debajo de los datos del artículo y «Asignar otro proveedor» añade más. En la necesidad de semillas, «Asignar proveedor» y «Añadir tamaño de envase» abren el diálogo sobre la página, y al guardar la necesidad de semillas se actualiza al instante."""
+
+[text.it]
+summary = "Modifica fornitori e formati delle confezioni in una finestra compatta, ora anche dal fabbisogno di sementi senza lasciare la pagina."
+details = """
+Ogni fornitore ha una propria voce comprimibile, i formati delle confezioni si trovano subito sotto i dati dell’articolo e «Assegna un altro fornitore» ne aggiunge altri. Nel fabbisogno di sementi, «Assegna fornitore» e «Aggiungi il formato della confezione» aprono la finestra sopra la pagina, e il salvataggio aggiorna subito il fabbisogno di sementi."""
+
+[text.pt]
+summary = "Fornecedores e tamanhos de embalagem editam-se agora numa janela compacta, também a partir das necessidades de sementes, sem sair da página."
+details = """
+Cada fornecedor tem uma entrada própria que pode ser recolhida, os tamanhos de embalagem aparecem logo abaixo dos dados do artigo e «Atribuir outro fornecedor» acrescenta mais. Nas necessidades de sementes, «Atribuir fornecedor» e «Adicionar tamanho de embalagem» abrem a janela sobre a página, e ao guardar as necessidades de sementes ficam logo atualizadas."""
+
+[text.nl]
+summary = "Leveranciers en verpakkingsgroottes bewerk je nu in een compact venster, ook direct vanuit de zaadbehoefte zonder de pagina te verlaten."
+details = """
+Elke leverancier heeft een eigen inklapbare invoer, de verpakkingsgroottes staan direct onder de artikelgegevens en met „Nog een leverancier toewijzen” voeg je er meer toe. In de zaadbehoefte openen „Leverancier toewijzen” en „Verpakkingsgrootte toevoegen” het venster boven de pagina, en na het opslaan is de zaadbehoefte meteen bijgewerkt."""

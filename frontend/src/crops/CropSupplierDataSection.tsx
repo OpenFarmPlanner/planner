@@ -1,17 +1,16 @@
-import { useContext, useId, useMemo, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import AddIcon from '@mui/icons-material/Add';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import { Alert, Box, Button, Link, Stack, Typography } from '@mui/material';
 import { cropAPI } from '../api/api';
 import type { Crop, CropSupplierData } from '../api/types';
-import { AuthContext } from '../auth/authContextShared';
 import { AppTooltip } from '../components/AppTooltip';
 import { ConfirmationDialog } from '../components/feedback/ConfirmationDialog';
 import { useTranslation } from '../i18n';
-import { buildCropSavePayload, mapSupplierDataRowToInput } from '../pages/cropsSaveUtils';
+import { mapSupplierDataRowToInput } from '../pages/cropsSaveUtils';
 import { resolveLocaleFromLanguage } from '../utils/numberLocalization';
-import { currencyForRegion, formatOfferPrice } from '../utils/currency';
-import { CropForm } from './CropForm';
+import { formatOfferPrice } from '../utils/currency';
+import { CropSupplierOfferEditor } from './CropSupplierOfferEditor';
 import { formatNumber, formatPackageSizes } from './cropDetailFormatters';
 import { offerSupplierId } from './supplierDataRows';
 import { CropDetailList, CropDetailListRow } from './CropDetailList';
@@ -25,22 +24,16 @@ interface CropSupplierDataSectionProps {
 }
 
 interface EditingOffer {
-  originalId?: number;
-  original?: CropSupplierData;
-  crop: Crop;
+  offer?: CropSupplierData;
 }
 
 export function CropSupplierDataSection({ crop, crops, onSaved, requestedOffer, onCloseOffer }: CropSupplierDataSectionProps) {
   const { t, i18n } = useTranslation(['crops', 'common']);
-  const auth = useContext(AuthContext);
-  const membership = auth?.user?.memberships?.find((item) => item.project_id === auth.activeProjectId);
-  const defaultOfferCurrency = membership?.project_default_currency || currencyForRegion(membership?.project_region);
   const titleId = useId();
 
   const [deleting, setDeleting] = useState<CropSupplierData | null>(null);
   const [busy, setBusy] = useState(false);
   const [deleteError, setDeleteError] = useState(false);
-  const [editError, setEditError] = useState('');
   const lock = useRef(false);
   const locale = resolveLocaleFromLanguage(i18n.resolvedLanguage ?? i18n.language);
   const rows = useMemo(() => {
@@ -50,51 +43,14 @@ export function CropSupplierDataSection({ crop, crops, onSaved, requestedOffer, 
       Number(offerSupplierId(b) === selected) - Number(offerSupplierId(a) === selected));
   }, [crop.supplier_data, crop.selected_seed_demand_supplier]);
   const supplierName = (row: CropSupplierData) => row.supplier?.name || row.supplier_name || t('crops:form.supplier');
-  const offerDraft = (row?: CropSupplierData): EditingOffer => {
-    const draft = row ?? { supplier_name_input: '', packaging_sizes: [] };
-    const packageCurrency = draft.package_currency || defaultOfferCurrency;
-    return {
-      originalId: row?.id,
-      original: row,
-      crop: {
-        ...crop, supplier_data: [{ ...draft, ...(packageCurrency ? { package_currency: packageCurrency } : {}) }],
-      },
-    };
-  };
   const [editing, setEditing] = useState<EditingOffer | null>(() => {
-    if (requestedOffer === 'new') return offerDraft();
+    if (requestedOffer === 'new') return {};
     const row = rows.find(offer => offer.id !== undefined && String(offer.id) === requestedOffer);
-    return row ? offerDraft(row) : null;
+    return row ? { offer: row } : null;
   });
   const closeEditor = () => {
     setEditing(null);
     if (requestedOffer !== undefined) onCloseOffer?.();
-  };
-  const openEditor = (row?: CropSupplierData) => {
-    setEditError('');
-    setEditing(offerDraft(row));
-  };
-
-  const saveOffer = async (draft: Crop) => {
-    if (!editing || crop.id === undefined) return;
-    setEditError('');
-    // Supplier writes replace the collection. Merge into a fresh read so an
-    // independently added offer or unrelated crop edit is preserved.
-    const latest = (await cropAPI.get(crop.id)).data;
-    const existing = latest.supplier_data ?? [];
-    if (editing.originalId !== undefined && editing.original) {
-      const current = existing.find((row) => row.id === editing.originalId);
-      if (!current || JSON.stringify(mapSupplierDataRowToInput(current))
-        !== JSON.stringify(mapSupplierDataRowToInput(editing.original))) {
-        setEditError(t('crops:supplierData.changed'));
-        throw new Error('Supplier offer changed while editing');
-      }
-    }
-    const replacement = buildCropSavePayload(draft).supplier_data_input ?? [];
-    const remaining = existing.filter((row) => row.id !== editing.originalId).map(mapSupplierDataRowToInput);
-    const response = await cropAPI.updateSupplierData(crop.id, [...remaining, ...replacement]);
-    onSaved?.(response.data);
-    closeEditor();
   };
 
   const remove = async () => {
@@ -133,7 +89,7 @@ export function CropSupplierDataSection({ crop, crops, onSaved, requestedOffer, 
         </AppTooltip>
       </Stack>
       <Button variant="outlined" startIcon={<AddIcon />} disabled={crop.id === undefined}
-        onClick={() => openEditor()}>{t('crops:form.addSupplierData')}</Button>
+        onClick={() => setEditing({})}>{t('crops:supplierData.assign')}</Button>
     </Stack>
     {rows.length === 0 && <Typography variant="body2" color="text.secondary">{t('crops:form.noSupplierDataRows')}</Typography>}
     {rows.length > 0 && <CropDetailList>
@@ -175,7 +131,7 @@ export function CropSupplierDataSection({ crop, crops, onSaved, requestedOffer, 
           disabled={crop.id === undefined || row.id === undefined}
           editLabel={t('crops:supplierData.editNamed', { supplier: name })}
           deleteLabel={t('crops:supplierData.deleteNamed', { supplier: name })}
-          onEdit={() => openEditor(row)}
+          onEdit={() => setEditing({ offer: row })}
           onDelete={() => { setDeleteError(false); setDeleting(row); }}
         />;
       })}
@@ -183,11 +139,8 @@ export function CropSupplierDataSection({ crop, crops, onSaved, requestedOffer, 
     {requestedOffer !== undefined && !editing && <Alert severity="info" onClose={onCloseOffer}>
       {t('crops:supplierData.changed')}
     </Alert>}
-    {editing && <CropForm crop={editing.crop} crops={crops} section="supplierData"
-      saveErrorOverride={editError}
-      defaultOfferCurrency={defaultOfferCurrency}
-      formKind={crop.variety?.trim() ? 'variety' : 'crop'}
-      title={t('crops:form.supplierDataSectionTitle')} onCancel={closeEditor} onSave={saveOffer} />}
+    {editing && crop.id !== undefined && <CropSupplierOfferEditor crop={crop} crops={crops} offer={editing.offer}
+      onSaved={(saved) => onSaved?.(saved)} onClose={closeEditor} />}
     <ConfirmationDialog open={Boolean(deleting)} title={t('crops:supplierData.delete')}
       message={<>{t('crops:supplierData.deleteConfirm', { supplier: deleting ? supplierName(deleting) : '' })}
         {deleteError && <Alert severity="error">{t('crops:supplierData.deleteError')}</Alert>}</>}

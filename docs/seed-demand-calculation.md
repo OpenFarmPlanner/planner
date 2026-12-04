@@ -12,9 +12,10 @@ renders the result and lets the user pick a supplier per crop.
 
 Each row aggregates a crop's planting plans in the active scope. For multiple
 supplier offers, the dropdown selects the supplier. A single supplier appears
-as plain text. **Assign supplier** opens the crop's offer form, where a user
-can select or create a supplier. Missing inputs and package sizes link to
-their editors. Amounts and package suggestions are computed server-side.
+as plain text. **Assign supplier** opens the shared supplier editor as a
+dialog over Seed demand, where a user can select or create a supplier.
+Missing inputs and package sizes link to their editors. Amounts and package
+suggestions are computed server-side.
 `frontend/src/pages/requirementFlow.ts`, despite the
 name, is *not* part of the calculation — it only decides which "you're
 missing setup step X" empty-state card to show when the project has no
@@ -253,11 +254,22 @@ names that crop by its display name from the loaded crop list; the "Kultur #ID"
 label is only the fallback when that name is unavailable. An offer input names
 its supplier.
 
-Use **Assign supplier** on a row without an offer to open that crop's offer
-form. The form supports selecting a project supplier or creating one. A
-selected offer without package sizes shows **Add package size**, which opens
-that offer by its offer ID. The crop-name link still opens details. Returning
-to Seed demand loads the saved data.
+Use **Assign supplier** on a row without an offer to start a new offer for
+that crop. The editor supports selecting a project supplier or creating one.
+A selected offer without package sizes shows **Add package size**, which
+opens that offer by its offer ID; offer correction links in the Total demand
+cell do the same. These links open the shared supplier editor of crop details
+([supplier-seed-status.md](./supplier-seed-status.md#independent-editing-898))
+as a dialog over Seed demand instead of navigating (#2032). They keep their
+Cultures deep link (`/app/crops?cropId=…&offer=new|<id>`), so a modified click
+or "open in new tab" still opens crop details with the editor, and that deep
+link keeps working. Saving refreshes the rows in place without a loading
+state: season, scroll position and the page stay; focus returns to the link,
+or to the crop row when the saved data removed the link. Cancel and Escape
+close the dialog without writing (a dirty draft asks first); on phones the
+browser's Back button closes the full-screen editor. An offer deleted in the
+meantime shows a notice and reloads the rows instead of opening an editor.
+The crop-name link still opens details.
 
 ### Layout (#2034)
 
@@ -288,8 +300,10 @@ links and the crop link. For Erbse, enter row and plant spacing of 0.2 m,
 then edit the existing plan. Its per-plant seed rate is 1. Set the area to
 2 m² (50 plants), enter 40 plants (1.60 m²), and verify that Seed demand uses
 9 g and then 7.2 g after reloading (180 g per thousand seeds). Kresse has two offers
-(one without packages), and Salat has no seed rate or offer. In **empty**, add
-the project's first supplier through the offer form. Check cancellation,
+(one without packages), and Salat has no seed rate or offer. Use **Add package
+size** on Erbse and **Assign supplier** on Salat: the editor opens over Seed
+demand, and saving refreshes the row without leaving the page. In **empty**,
+add the project's first supplier through the offer form. Check cancellation,
 reload, saving, the browser Back button, and the same actions on a phone.
 
 ### Supplier selection acceptance (#1999)

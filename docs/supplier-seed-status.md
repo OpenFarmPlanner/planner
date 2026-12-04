@@ -83,10 +83,12 @@ currency and the package amounts.
 ## Independent editing (#898)
 
 Crop details expose a compact Supplier data section next to seed requirements,
-matching the Varieties section, with an Add button and offer-level Edit/Delete
-actions. Each editor opens only the selected offer (or a new offer). It reuses the
-existing supplier/package controls, inline supplier creation, validation,
-keyboard save shortcut and draft/discard handling. Saving sends only
+matching the Varieties section, with an **Assign supplier** button and
+offer-level Edit/Delete actions. Each editor opens only the selected offer (or
+a new offer). It reuses the existing supplier/package controls, inline supplier
+creation, validation, keyboard save shortcut and draft/discard handling. Seed
+demand opens the same editor (`CropSupplierOfferEditor`) as a dialog over its
+page; see [seed-demand-calculation.md](./seed-demand-calculation.md). Saving sends only
 `supplier_data_input` through PATCH on the crop endpoint. Crop identity, timing,
 spacing and other metadata are not part of that request. Existing row IDs,
 packaging values, status fields and other offer data are preserved. Removing all
@@ -96,8 +98,9 @@ them. Failed saves retain the draft.
 An invalid product or source link is identified by its field label in the
 save error. After correcting the URL, the user can retry in the same editor.
 
-Before saving, the UI reads the latest crop and merges the edited offer into
-its supplier collection. Other offers added since opening the dialog are kept.
+Before saving, the UI reads the latest crop and merges the edited offer, and
+any entries added in the dialog, into its supplier collection. Other offers
+added since opening the dialog are kept.
 If the selected offer itself changed or was removed, saving is refused and the
 draft remains available. Deletion requires confirmation and removes only that
 crop offer, preserving the supplier entity and normalized seed packages.
@@ -108,3 +111,31 @@ selected offer's package sizes and germination rate. Crop details list the
 offer selected in Seed demand first; the retired legacy supplier does not
 affect the order, and crop edits never send the selection back. The package
 amounts and currency provide the inputs for future cost estimates tracked in #921.
+
+### Editor layout (#2032)
+
+The editor is titled **Suppliers & package sizes**, with the crop and variety
+beneath. Each supplier is one entry with a compact header showing the supplier
+name and its number of package sizes (`SupplierOffersSection`, entry state in
+`supplierOfferEntries.ts`). The requested offer or new draft starts expanded;
+other entries are collapsible. **Assign another supplier** adds an entry,
+expands it and collapses the others. Collapsing only hides an entry: its draft
+values stay and are saved. A save blocked by a missing supplier or a missing
+currency for package prices expands the affected entries and focuses the first
+marked field; a save the server rejects expands the entries that hold the
+rejected fields (all entries when that is unknown).
+
+Inside an entry, supplier and article name pair up, the product link takes the
+full width, then follow the package sizes: one compact row per size with
+quantity, unit (g or seeds), optional price and its own remove button, the
+offer currency beside the heading and on each price, and **Add package size**
+beneath the rows. Seed status, seed exemption (with its help) and germination
+rate form one group, source link and notes the last one. Fields stack on
+phones and pair up from an entry width of 34rem (a container query), so the
+full-screen phone dialog and the desktop dialog both use their width.
+
+Supplier data is removed from the entry header: a saved offer has an icon
+button named "Remove supplier data: <supplier>", an entry added in this
+dialog can be discarded, and the requested new draft has no remove action
+because Cancel leaves it. Removing an entry never deletes the project supplier
+or other offers of the crop; packages are removed one by one in their rows.
