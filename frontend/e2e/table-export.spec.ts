@@ -50,6 +50,9 @@ test('exports every matching planting plan across server pages and preserves the
   });
   const ods = await submit(page);
   expect(ods.suggestedFilename()).toBe('Anbauplane.ods');
+  // A finished export closes the dialog and hands focus back to its trigger.
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('button', { name: exportLabel, exact: true })).toBeFocused();
   const matched = await content(ods, 'content.xml');
   expect(matched.match(/<table:table-row>/g)).toHaveLength(3);
   expect(matched).toContain('Notizen');
@@ -69,6 +72,10 @@ test('exports every matching planting plan across server pages and preserves the
   await expect(dialog.getByRole('radio', { name: crops.export.formatCsv })).toBeChecked();
   await dialog.getByRole('button', { name: 'Exportieren', exact: true }).click();
   await expect(dialog.getByRole('alert')).toContainText('keine Datensätze');
+  // The empty-result error keeps the dialog open; Escape still returns focus.
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('button', { name: exportLabel, exact: true })).toBeFocused();
 });
 
 test('phone area menu exports matching descendants and hidden site conditions in Excel', async ({ page, request }, info) => {
