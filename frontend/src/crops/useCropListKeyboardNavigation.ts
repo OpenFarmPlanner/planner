@@ -36,6 +36,7 @@ export function useCropListKeyboardNavigation<TItem>({
 }: CropListKeyboardNavigationOptions<TItem>) {
   const listDomId = useId().replace(/[^a-zA-Z0-9_-]/g, '-');
   const itemRefs = useRef<Map<CropListItemId, HTMLElement>>(new Map());
+  const pendingFocusIdRef = useRef<CropListItemId | null>(null);
 
   const fallbackFocusId = useMemo(() => {
     if (selectedId !== null && selectedId !== undefined && items.some((item) => getId(item) === selectedId)) {
@@ -61,12 +62,13 @@ export function useCropListKeyboardNavigation<TItem>({
         return;
       }
       // The selected row's own element isn't mounted yet — it may still be
-      // hidden behind a collapsed parent that another effect is about to
-      // expand in this same commit. Retry once the resulting re-render (and
-      // any expansion it triggers) has painted, instead of silently giving
-      // up on the initial focus.
-      const raf = requestAnimationFrame(() => focusItem(selectedId));
-      return () => cancelAnimationFrame(raf);
+      // hidden behind a collapsed parent that is about to expand in a later
+      // commit. Focus it as soon as its element registers, however late that
+      // happens, instead of giving up after a single retry.
+      pendingFocusIdRef.current = selectedId;
+      return () => {
+        pendingFocusIdRef.current = null;
+      };
     }
     itemRefs.current.get(selectedId)?.scrollIntoView?.({ block: 'nearest' });
   }, [autoFocusSelected, focusItem, selectedId]);
@@ -175,6 +177,10 @@ export function useCropListKeyboardNavigation<TItem>({
           return undefined;
         }
         itemRefs.current.set(id, element);
+        if (pendingFocusIdRef.current === id) {
+          pendingFocusIdRef.current = null;
+          focusItem(id);
+        }
         return () => {
           itemRefs.current.delete(id);
         };
@@ -184,7 +190,7 @@ export function useCropListKeyboardNavigation<TItem>({
       tabIndex: id !== null && id !== undefined && id === fallbackFocusId ? 0 : -1,
       onKeyDown: (event) => handleKeyDown(event, id),
     };
-  }, [fallbackFocusId, getId, handleKeyDown, listDomId, selectedId]);
+  }, [fallbackFocusId, focusItem, getId, handleKeyDown, listDomId, selectedId]);
 
   const getListProps = useCallback((): CropListProps => ({
     onKeyDown: (event) => {
