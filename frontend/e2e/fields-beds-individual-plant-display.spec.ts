@@ -1,7 +1,9 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import type Konva from 'konva';
 import type { Crop, Field, IndividualPlantPosition, PaginatedResponse, PlantingPlan, Task } from '../src/api/types';
-import { apiRequest, canvasInteractionPoint, loginWithDeterministicProject, selectGraphicDisplay, individualPlantsPanel } from './utils';
+import {
+  apiRequest, canvasInteractionPoint, individualPlantsPanel, loginWithDeterministicProject, pausePlacement, placementTool, selectGraphicDisplay,
+} from './utils';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -257,8 +259,8 @@ test('opens exact plan actions by keyboard and removes the selected plant direct
   await clickStem(page, first.id, 'right');
   await menu.getByRole('menuitem', { name: 'Neue Stammposition' }).click();
   const panel = individualPlantsPanel(page);
-  await panel.getByRole('button', { name: 'Platzierung pausieren' }).click();
-  await expect(panel.getByRole('button', { name: 'Pflanzen in der Grafik platzieren' })).toBeVisible();
+  await pausePlacement(panel);
+  await expect(placementTool(panel, 'Einzeln')).toHaveAttribute('aria-pressed', 'false');
   await panel.getByRole('button', { name: 'Schließen', exact: true }).click();
   await expect(panel).toHaveCount(0);
   expect((await read()).individual_positions).toEqual([first]);

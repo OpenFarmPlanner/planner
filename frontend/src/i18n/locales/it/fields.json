@@ -304,7 +304,6 @@
       "spacingInMetres": "{{name}} (m)",
       "margin": "Margine dal bordo (m, facoltativo)",
       "tighterSpacing": "Le distanze sono inferiori a quelle consigliate per questa coltura.",
-      "suggestedRepresentation": "Suggerimento: {{choice}}",
       "spacing": "Distanze di impianto",
       "editAction": "Modifica la disposizione della coltura",
       "editPlan": "Modifica il piano di coltivazione",
@@ -515,7 +514,6 @@
     "newPlan": "Nuova serie di piante singole",
     "chooseParent": "Seleziona una parcella o un’aiuola sulla mappa.",
     "noCrops": "Aggiungi prima una coltura.",
-    "pausePlacement": "Sospendi il posizionamento",
     "placementLesson": "Tocca o fai clic sul disegno per posizionare una pianta.",
     "placementNeedsInputs": "Seleziona una coltura, un metodo di coltivazione e una data di impianto nella stagione.",
     "positionIndex": "Pianta {{index}}",
@@ -538,7 +536,6 @@
     "addCoordinates": "Aggiungi posizione",
     "newPosition": "Nuova posizione del tronco",
     "removePosition": "Rimuovi posizione",
-    "placeOnMap": "Posiziona le piante sulla mappa",
     "manualCoordinates": "Inserisci le coordinate manualmente",
     "placeHint": "Fai clic o tocca all’interno dell’area evidenziata per posizionare un fusto.",
     "saveFailed": "Impossibile salvare le piante singole.",
@@ -588,6 +585,28 @@
       "remove": "Rimuovi piante",
       "clear": "Annulla selezione",
       "start": "Seleziona più elementi"
+    },
+    "tools": {
+      "label": "Strumento di posizionamento",
+      "single": "Singola",
+      "row": "Fila",
+      "area": "Area",
+      "target": "Destinazione: {{name}}",
+      "rowHint": "Imposta inizio e fine della fila: trascina, oppure fai clic o tocca due volte.",
+      "areaHint": "Traccia un rettangolo o imposta due angoli.",
+      "fill": "Riempi tutta la superficie",
+      "options": "Altre opzioni",
+      "limit": "Numero massimo di nuove piante",
+      "areaWidth": "Larghezza (m)",
+      "areaLength": "Lunghezza (m)",
+      "applyArea": "Applica area",
+      "areaSize": "{{width}} × {{length}} m",
+      "rowLabel_one": "{{length}} m · {{formatted}} pianta",
+      "rowLabel_many": "{{length}} m · {{formatted}} piante",
+      "rowLabel_other": "{{length}} m · {{formatted}} piante",
+      "areaLabel_one": "{{width}} × {{length}} m · {{formatted}} pianta",
+      "areaLabel_many": "{{width}} × {{length}} m · {{formatted}} piante",
+      "areaLabel_other": "{{width}} × {{length}} m · {{formatted}} piante"
     }
   }
 }

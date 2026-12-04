@@ -293,7 +293,6 @@
       "spacingInMetres": "{{name}} (m)",
       "margin": "Edge margin (m, optional)",
       "tighterSpacing": "Spacing is tighter than this crop’s recommendation.",
-      "suggestedRepresentation": "Suggested: {{choice}}",
       "spacing": "Plant spacing",
       "editAction": "Edit planting layout",
       "editPlan": "Edit planting plan",
@@ -502,7 +501,6 @@
     "newPlan": "New individual plant plan",
     "chooseParent": "Select a plot or bed on the map.",
     "noCrops": "Add a crop first.",
-    "pausePlacement": "Pause placement",
     "placementLesson": "Tap or click the drawing to place a plant.",
     "placementNeedsInputs": "Choose a crop, a cultivation method and a planting date within the season.",
     "positionIndex": "Plant {{index}}",
@@ -525,7 +523,6 @@
     "addCoordinates": "Add position",
     "newPosition": "New stem position",
     "removePosition": "Remove position",
-    "placeOnMap": "Place plants on the map",
     "manualCoordinates": "Enter coordinates manually",
     "placeHint": "Click or tap inside the highlighted area to place a stem.",
     "saveFailed": "Could not save the individual plants.",
@@ -571,6 +568,26 @@
       "remove": "Remove plants",
       "clear": "Clear selection",
       "start": "Select multiple"
+    },
+    "tools": {
+      "label": "Placement tool",
+      "single": "Single",
+      "row": "Row",
+      "area": "Area",
+      "target": "Target: {{name}}",
+      "rowHint": "Set the start and end of the row: drag, or click or tap twice.",
+      "areaHint": "Drag a rectangle or set two corners.",
+      "fill": "Fill the whole area",
+      "options": "More options",
+      "limit": "Maximum new plants",
+      "areaWidth": "Width (m)",
+      "areaLength": "Length (m)",
+      "applyArea": "Apply area",
+      "areaSize": "{{width}} × {{length}} m",
+      "rowLabel_one": "{{length}} m · {{formatted}} plant",
+      "rowLabel_other": "{{length}} m · {{formatted}} plants",
+      "areaLabel_one": "{{width}} × {{length}} m · {{formatted}} plant",
+      "areaLabel_other": "{{width}} × {{length}} m · {{formatted}} plants"
     }
   }
 }

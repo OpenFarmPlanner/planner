@@ -1,7 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
-  activateCanvasTool, apiRequest, expandCompactCanvasTools, canvasInteractionPoint, expectGraphicDisplayMode, individualPlantsPanel, loginWithDeterministicProject, selectGraphicDisplay,
-  graphicZoom, toggleGraphicEdit,
+  activateCanvasTool, apiRequest, canvasInteractionPoint, continueIndividualPlacement, expandCompactCanvasTools, expectGraphicDisplayMode, graphicZoom, individualPlantsPanel, loginWithDeterministicProject, placementTool, selectGraphicDisplay, toggleGraphicEdit,
 } from './utils';
 
 // A placed crop layout (#1582) appears in its bed: Planting details draws the
@@ -790,35 +789,25 @@ test('adds a planting plan as rows over the whole bed from its Graphic menu', as
   await expect(page.getByTestId('graphical-crop-date')).toHaveCount(0);
   await page.locator(`[data-graphical-object-target="bed:${bed.id}"]`).press('Shift+F10');
   await page.getByRole('menu', { name: 'Reihenbeet' }).getByRole('menuitem', { name: 'Pflanzen hinzufügen' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Pflanzen hinzufügen' });
+  // The planting editor opens directly (#2117); filling a bed with a vegetable makes one rows layout.
+  const editor = individualPlantsPanel(page);
   await expect(page.getByTestId('graphical-display-mode')).toHaveAttribute('aria-label', 'Ebenen · Pflanzdetails');
-  await dialog.getByRole('combobox').first().click();
-  await page.getByRole('option', { name: 'Reihensalat' }).click();
-  await dialog.getByRole('textbox', { name: 'Pflanztermin', exact: true }).fill(`15.5.${year}`);
-
-  // Text left in the area input must not block a rows placement once it is hidden.
-  await dialog.getByRole('textbox', { name: /Fläche/ }).first().fill('abc');
-  await dialog.getByRole('radio', { name: 'Reihen' }).check();
-  await expect(dialog.getByTestId('plan-rows-preview')).toHaveText('4 Reihen à 3 m · 300 Pflanzen');
-  const rowSpacing = dialog.getByRole('textbox', { name: 'Reihenabstand (m)' });
-  await expect(rowSpacing).toHaveValue('0,25');
-  await rowSpacing.clear();
-  await rowSpacing.pressSequentially('0,4');
-  await expect(dialog.getByTestId('plan-rows-preview')).toHaveText('3 Reihen à 3 m · 225 Pflanzen');
-  await dialog.getByRole('button', { name: 'Rückgängig', exact: true }).click();
-  await expect(dialog.getByTestId('plan-rows-preview')).toHaveText('4 Reihen à 3 m · 300 Pflanzen');
-  const direction = dialog.getByLabel('Reihenrichtung');
-  await expect(direction).toHaveValue('along_length');
-  await direction.selectOption('across_width');
-  await expect(dialog.getByTestId('plan-rows-preview')).toHaveText('12 Reihen à 1,2 m · 360 Pflanzen');
-  // Rows decide area and count, so their inputs are left out.
-  await expect(dialog.getByRole('textbox', { name: /Fläche/ })).toHaveCount(0);
+  await expect(editor.getByTestId('planting-target')).toHaveText('Ziel: Reihenbeet');
+  await continueIndividualPlacement(page, 'Reihensalat');
+  await editor.getByLabel('Pflanztermin').fill(`${year}-05-15`);
+  await placementTool(editor, 'Bereich').click();
+  await expect(editor.getByRole('textbox', { name: 'Reihenabstand (m)' })).toHaveValue('0,25');
+  await expect(editor.getByRole('textbox', { name: 'Pflanzabstand in der Reihe (m)' })).toHaveValue('0,04');
+  await editor.getByLabel('Reihenrichtung').selectOption('across_width');
+  await editor.getByRole('button', { name: 'Ganze Fläche füllen' }).click();
+  const toolbar = page.getByTestId('graphical-crop-layout');
+  await expect(toolbar.getByTestId('crop-layout-rows')).toHaveText('12 Reihen à 1,2 m · 360 Pflanzen');
   const created = page.waitForResponse(response => (
     new URL(response.url()).pathname === '/api/planting-plans/' && response.request().method() === 'POST'
   ));
-  await dialog.getByRole('button', { name: 'Hinzufügen' }).click();
+  await toolbar.getByRole('button', { name: 'Speichern' }).click();
   expect((await created).status()).toBe(201);
-  await expect(dialog).toBeHidden();
+  await expect(toolbar).toBeHidden();
   await expectGraphicDisplayMode(page, 'Aufgaben');
   await expect(page.getByTestId('graphical-crop-date')).toHaveCount(0);
   const plans = await apiRequest<{ results: Array<{ plants_count: number; layout: { kind: string } | null }> }>(
@@ -856,36 +845,31 @@ test('previews a new crop footprint and its margins before creating a plan', asy
   await page.getByRole('option', { name: 'Blockhof', exact: true }).click();
   await selectGraphicDisplay(page, 'Kulturen');
   const bedTarget = page.locator(`[data-graphical-object-target="bed:${bed.id}"]`);
-  const dialog = page.getByRole('dialog', { name: 'Pflanzen hinzufügen' });
+  const editor = individualPlantsPanel(page);
   const toolbar = page.getByTestId('graphical-crop-layout');
-  const chooseCrop = async () => {
-    await dialog.getByRole('combobox').first().click();
-    await page.getByRole('option', { name: 'Beetblocktomate' }).click();
-  };
+  const chooseCrop = () => continueIndividualPlacement(page, 'Beetblocktomate');
   await page.locator(`[data-graphical-object-target="field:${emptyParcel.id}"]`).press('Shift+F10');
   await page.getByRole('menu', { name: 'Freie Parzelle' }).getByRole('menuitem', { name: 'Pflanzen hinzufügen' }).click();
   await chooseCrop();
-  await expect(dialog.getByRole('button', { name: 'Beet hinzufügen' })).toHaveCount(0);
-  await dialog.getByRole('button', { name: 'Abbrechen' }).click();
-  await expect(dialog).toHaveCount(0);
+  await expect(editor.getByRole('button', { name: 'Beet hinzufügen' })).toHaveCount(0);
+  await editor.getByRole('button', { name: 'Abbrechen' }).click();
+  await expect(editor).toHaveCount(0);
 
-  const openNewFootprint = async (rows: boolean) => {
+  // Filling the bed with a vegetable opens its rows footprint in the crop layout editor (#2117).
+  const openNewFootprint = async () => {
     await bedTarget.press('Shift+F10');
     await page.getByRole('menu', { name: 'Blockbeet' }).getByRole('menuitem', { name: 'Pflanzen hinzufügen' }).click();
     await chooseCrop();
-    await dialog.getByRole('textbox', { name: 'Pflanztermin', exact: true }).fill(`15.5.${year}`);
-    if (rows) await dialog.getByRole('radio', { name: 'Reihen' }).check();
-    else await dialog.getByRole('textbox', { name: /Fläche/ }).first().fill('0,60');
-    await dialog.getByRole('checkbox', { name: 'Grafisch platzieren' }).check();
-    await dialog.getByRole('button', { name: 'Weiter zum Platzieren' }).click();
+    await editor.getByLabel('Pflanztermin').fill(`${year}-05-15`);
+    await editor.getByRole('button', { name: 'Ganze Fläche füllen' }).click();
     await expect(toolbar).toBeVisible();
     await expect(offsetFields(toolbar)).toHaveCount(0);
     await expectGraphicDisplayMode(page, 'Pflanzdetails');
   };
   await activateCanvasTool(page, 'Vollbild öffnen');
   await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
-  await openNewFootprint(false);
-  await expect(toolbar.getByText(/0,6 m²/)).toBeVisible();
+  await openNewFootprint();
+  await expect(toolbar.getByText(/1,44 m²/)).toBeVisible();
   expect(await toolbar.evaluate(element => document.fullscreenElement?.contains(element))).toBe(true);
   expect((await plans()).results).toEqual([]);
   await toolbar.getByRole('button', { name: 'Abbrechen' }).click();
@@ -901,7 +885,7 @@ test('previews a new crop footprint and its margins before creating a plan', asy
   const settings = graphicControls.getByRole('button', { name: 'Grafikeinstellungen', exact: true });
   const browsePositions = await sharedPositions();
   const settingsPosition = await settings.boundingBox();
-  await openNewFootprint(true);
+  await openNewFootprint();
   // Edit areas stays in the mode selector, disabled while the draft is open (#1993).
   await expect(editAreas).toBeDisabled();
   await expect.poll(sharedPositions).toEqual(browsePositions);
@@ -1418,26 +1402,18 @@ test('hands a crop chosen in Add plants to the individual plant editor', async (
   await expect(menu.getByRole('menuitem', { name: 'Anbauplan hinzufügen' })).toHaveCount(0);
   await expect(menu.getByRole('menuitem', { name: 'Einzelpflanzen hinzufügen' })).toHaveCount(0);
   await menu.getByRole('menuitem', { name: 'Pflanzen hinzufügen' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Pflanzen hinzufügen' });
-  await expect(dialog).toBeVisible();
-  expect(await dialog.evaluate(element => document.fullscreenElement?.contains(element))).toBe(true);
-  await dialog.getByRole('combobox').first().click();
-  await page.getByRole('option', { name: 'Einzelkohl' }).click();
-  const missingSpacing = dialog.getByText('Für Reihen braucht die Kultur Reihen- und Pflanzabstand.');
-  await expect(missingSpacing).toHaveCount(0);
-  await dialog.getByRole('radio', { name: 'Reihen' }).check();
-  await expect(missingSpacing).toBeVisible();
-  await dialog.getByRole('textbox', { name: 'Pflanztermin', exact: true }).fill(`15.5.${year}`);
-  await dialog.getByRole('radio', { name: 'Einzelpflanzen' }).check();
-  await expect(dialog.getByRole('textbox', { name: /Fläche/ })).toHaveCount(0);
-  await expect(missingSpacing).toHaveCount(0);
-  await dialog.getByRole('button', { name: 'Weiter zum Platzieren' }).click();
-
-  await expect(dialog).toBeHidden();
+  // No chooser dialog: the planting editor opens inside the fullscreen workspace (#2117).
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   const panel = individualPlantsPanel(page);
   await expect(panel).toBeVisible();
   expect(await panel.evaluate(element => document.fullscreenElement?.contains(element))).toBe(true);
+  await continueIndividualPlacement(page, 'Einzelkohl');
   await expectGraphicDisplayMode(page, 'Pflanzdetails');
+  // Without the crop's spacing, a row needs an explicit value instead of an invented default.
+  await placementTool(panel, 'Reihe').click();
+  const spacing = panel.getByRole('textbox', { name: 'Pflanzabstand in der Reihe (m)' });
+  await expect(spacing).toHaveValue('');
+  await expect(spacing).toHaveAttribute('aria-invalid', 'true');
   await expect(panel.getByRole('combobox', { name: 'Kultur (Sorte)' })).toContainText('Einzelkohl');
   await expect(panel.getByRole('combobox', { name: 'Anbauart' })).toContainText('Pflanzung mit gekauften Pflanzen');
   const plans = await apiRequest<{ results: unknown[] }>(page, 'GET', `/planting-plans/?bed=${bed.id}`);

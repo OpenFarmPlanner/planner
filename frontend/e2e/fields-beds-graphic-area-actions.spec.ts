@@ -1,6 +1,8 @@
 import type Konva from 'konva';
 import { expect, test, type Page } from '@playwright/test';
-import { activateCanvasTool, apiRequest, canvasInteractionPoint, loginWithDeterministicProject, toggleGraphicEdit } from './utils';
+import {
+  activateCanvasTool, apiRequest, canvasInteractionPoint, continueIndividualPlacement, individualPlantsPanel, loginWithDeterministicProject, toggleGraphicEdit,
+} from './utils';
 
 // Graphic uses the shared area actions, with physical changes in Edit areas.
 
@@ -957,19 +959,21 @@ test('creates a planting plan for the exact bed from its Graphic menu without le
 
   await page.locator(`[data-graphical-object-target="bed:${bed.id}"]`).press('Shift+F10');
   await page.getByRole('menu', { name: 'Planbeet' }).getByRole('menuitem', { name: 'Pflanzen hinzufügen' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Pflanzen hinzufügen' });
-  await expect(dialog.getByRole('combobox').filter({ hasText: 'Planbeet' })).toBeVisible();
-  await dialog.getByRole('combobox').first().click();
-  await page.getByRole('option', { name: 'Grafiksalat' }).click();
-  await expect(dialog.getByRole('combobox').filter({ hasText: 'Direktsaat' })).toBeVisible();
-  await dialog.getByRole('textbox', { name: 'Pflanztermin', exact: true }).fill(`15.5.${year}`);
-  await dialog.getByRole('textbox', { name: /Fläche/ }).first().fill('2');
+  // The planting editor opens on that bed (#2117); an area of a vegetable becomes its crop layout.
+  const editor = individualPlantsPanel(page);
+  await expect(editor.getByTestId('planting-target')).toHaveText('Ziel: Planbeet');
+  await continueIndividualPlacement(page, 'Grafiksalat');
+  await expect(editor.getByRole('combobox', { name: 'Anbauart' })).toContainText('Direktsaat');
+  await editor.getByLabel('Pflanztermin').fill(`${year}-05-15`);
+  await editor.getByRole('button', { name: 'Ganze Fläche füllen' }).click();
+  const toolbar = page.getByTestId('graphical-crop-layout');
+  await expect(toolbar.getByText(/6 m²/)).toBeVisible();
   const created = page.waitForResponse(response => (
     new URL(response.url()).pathname === '/api/planting-plans/' && response.request().method() === 'POST'
   ));
-  await dialog.getByRole('button', { name: 'Hinzufügen' }).click();
+  await toolbar.getByRole('button', { name: 'Speichern' }).click();
   expect((await created).status()).toBe(201);
-  await expect(dialog).toBeHidden();
+  await expect(toolbar).toBeHidden();
   await expect(page.getByText('Anbauplan für „Planbeet“ angelegt.')).toBeVisible();
   expect(page.url()).toBe(url);
   const plans = await apiRequest<{ results: Array<{ bed: number; crop: number; cultivation_type: string }> }>(

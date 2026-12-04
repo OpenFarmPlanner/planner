@@ -1,6 +1,8 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import type Konva from 'konva';
-import { activateCanvasTool, apiRequest, canvasInteractionPoint, expectGraphicDisplayMode, graphicDisplayButton, graphicLegendButton, graphicWorkspaceToolbar, loginWithDeterministicProject, openGraphicLegend, selectGraphicDisplay, toggleGraphicEdit } from './utils';
+import {
+  activateCanvasTool, apiRequest, canvasInteractionPoint, expectGraphicDisplayMode, graphicDisplayButton, graphicLegendButton, graphicWorkspaceToolbar, individualPlantsPanel, loginWithDeterministicProject, openGraphicLegend, placementTool, selectGraphicDisplay, toggleGraphicEdit,
+} from './utils';
 
 // Layout failure/delay fixtures must intercept the browser's requests directly.
 test.use({ serviceWorkers: 'block' });
@@ -747,16 +749,17 @@ test.describe('responsive canvas tools', () => {
     await expect(individualPlants).toHaveCount(0);
     const addPlants = page.getByRole('button', { name: 'Pflanzen hinzufügen', exact: true });
     await addPlants.press('Enter');
-    const plants = page.getByRole('dialog', { name: 'Pflanzen hinzufügen', exact: true });
+    // The planting editor opens directly with its three tools (#2117).
+    const plants = individualPlantsPanel(page);
     await expect(plants).toBeVisible();
-    const crop = plants.getByRole('combobox').first();
+    const crop = plants.getByRole('combobox', { name: 'Kultur (Sorte)', exact: true });
     await crop.click();
     await page.getByRole('option').first().click();
-    await expect(plants.getByRole('radio', { name: 'Fläche' })).toBeVisible();
-    await expect(plants.getByRole('radio', { name: 'Einzelpflanzen' })).toBeVisible();
-    // The open draft owns the Save and Cancel controls (#1777).
+    for (const tool of ['Einzeln', 'Reihe', 'Bereich'] as const) await expect(placementTool(plants, tool)).toBeVisible();
+    // The open draft owns the Save and Cancel controls (#1777); the editor is not modal,
+    // so the mode switch stays visible but cannot leave the draft (#2117).
     await expect(addPlants).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Flächen bearbeiten' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Flächen bearbeiten' })).toBeDisabled();
     await plants.getByRole('button', { name: 'Abbrechen' }).tap();
     await expect(plants).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Flächen bearbeiten' })).toBeEnabled();
@@ -2355,10 +2358,10 @@ test('keeps the Graphic workspace toolbar compact and focused on the current mod
   await expect(date).toHaveAccessibleName(/19\.6\.2026/);
   await expect(edit).toHaveAttribute('aria-pressed', 'false');
   await plants.click();
-  const plantDialog = page.getByRole('dialog', { name: 'Pflanzen hinzufügen', exact: true });
-  await expect(plantDialog).toBeVisible();
-  await plantDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
-  await expect(plantDialog).toHaveCount(0);
+  const plantEditor = individualPlantsPanel(page);
+  await expect(plantEditor).toBeVisible();
+  await plantEditor.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await expect(plantEditor).toHaveCount(0);
   await expect(edit).toHaveAttribute('aria-pressed', 'false');
   expect(writes).toEqual([]);
   // Everything fits without horizontal scrolling.

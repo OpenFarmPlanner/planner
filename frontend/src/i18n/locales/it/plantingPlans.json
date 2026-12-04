@@ -702,19 +702,15 @@
     "countFromRows": "Calcolato dalle file. Modificale nei dettagli del piano di coltivazione."
   },
   "placement": {
-    "label": "Disposizione nell’aiuola",
-    "area": "Superficie",
     "rows": "File",
     "direction": {
       "label": "Direzione delle file",
       "alongLength": "Nel senso della lunghezza",
       "acrossWidth": "Nel senso della larghezza"
     },
-    "continueToPlacement": "Continua con il posizionamento",
     "rowsPreview_one": "{{rows}} fila da {{length}} m · {{plants}} piante",
     "rowsPreview_many": "{{rows}} file da {{length}} m · {{plants}} piante",
     "rowsPreview_other": "{{rows}} file da {{length}} m · {{plants}} piante",
-    "needsMeasuredBed": "Per le file servono lunghezza e larghezza dell’aiuola.",
     "needsSpacing": "Per le file servono la distanza tra le file e sulla fila della coltura.",
     "noFit": "Con queste distanze nessuna fila entra nell’aiuola."
   }

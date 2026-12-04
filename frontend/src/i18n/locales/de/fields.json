@@ -293,7 +293,6 @@
       "spacingInMetres": "{{name}} (m)",
       "margin": "Randabstand (m, optional)",
       "tighterSpacing": "Die Abstände sind kleiner als für diese Kultur empfohlen.",
-      "suggestedRepresentation": "Vorschlag: {{choice}}",
       "spacing": "Pflanzabstände",
       "editAction": "Pflanzmuster bearbeiten",
       "editPlan": "Anbauplan bearbeiten",
@@ -502,7 +501,6 @@
     "newPlan": "Neuer Einzelpflanzenplan",
     "chooseParent": "Wähle eine Parzelle oder ein Beet in der Grafik aus.",
     "noCrops": "Lege zuerst eine Kultur an.",
-    "pausePlacement": "Platzierung pausieren",
     "placementLesson": "Tippe oder klicke in die Grafik, um eine Pflanze zu setzen.",
     "placementNeedsInputs": "Wähle eine Kultur, eine Anbauart und einen Pflanztermin innerhalb der Saison.",
     "positionIndex": "Pflanze {{index}}",
@@ -525,7 +523,6 @@
     "addCoordinates": "Position hinzufügen",
     "newPosition": "Neue Stammposition",
     "removePosition": "Position entfernen",
-    "placeOnMap": "Pflanzen in der Grafik platzieren",
     "manualCoordinates": "Koordinaten manuell eingeben",
     "placeHint": "Klicke oder tippe in den markierten Bereich, um einen Stamm zu setzen.",
     "saveFailed": "Die Einzelpflanzen konnten nicht gespeichert werden.",
@@ -571,6 +568,26 @@
       "remove": "Pflanzen entfernen",
       "clear": "Auswahl aufheben",
       "start": "Mehrere auswählen"
+    },
+    "tools": {
+      "label": "Platzierungswerkzeug",
+      "single": "Einzeln",
+      "row": "Reihe",
+      "area": "Bereich",
+      "target": "Ziel: {{name}}",
+      "rowHint": "Anfang und Ende der Reihe setzen: ziehen oder zweimal klicken bzw. tippen.",
+      "areaHint": "Rechteck aufziehen oder zwei Ecken setzen.",
+      "fill": "Ganze Fläche füllen",
+      "options": "Weitere Optionen",
+      "limit": "Höchstzahl neuer Pflanzen",
+      "areaWidth": "Breite (m)",
+      "areaLength": "Länge (m)",
+      "applyArea": "Bereich übernehmen",
+      "areaSize": "{{width}} × {{length}} m",
+      "rowLabel_one": "{{length}} m · {{formatted}} Pflanze",
+      "rowLabel_other": "{{length}} m · {{formatted}} Pflanzen",
+      "areaLabel_one": "{{width}} × {{length}} m · {{formatted}} Pflanze",
+      "areaLabel_other": "{{width}} × {{length}} m · {{formatted}} Pflanzen"
     }
   }
 }

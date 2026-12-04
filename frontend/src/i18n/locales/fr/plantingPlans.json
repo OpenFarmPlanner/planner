@@ -702,19 +702,15 @@
     "countFromRows": "Calculé à partir des rangs. Modifiez-les dans les détails du plan de culture."
   },
   "placement": {
-    "label": "Disposition dans la planche",
-    "area": "Surface",
     "rows": "Rangs",
     "direction": {
       "label": "Sens des rangs",
       "alongLength": "En longueur",
       "acrossWidth": "En largeur"
     },
-    "continueToPlacement": "Continuer vers le placement",
     "rowsPreview_one": "{{rows}} rang de {{length}} m · {{plants}} plantes",
     "rowsPreview_many": "{{rows}} rangs de {{length}} m · {{plants}} plantes",
     "rowsPreview_other": "{{rows}} rangs de {{length}} m · {{plants}} plantes",
-    "needsMeasuredBed": "Les rangs nécessitent la longueur et la largeur de la planche.",
     "needsSpacing": "Les rangs nécessitent l’espacement entre les rangs et sur le rang de la culture.",
     "noFit": "Aucun rang ne tient dans la planche avec ces espacements."
   }

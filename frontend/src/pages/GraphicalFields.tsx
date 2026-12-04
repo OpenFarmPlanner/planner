@@ -17,6 +17,12 @@ import { alpha } from "@mui/material/styles";
 import useEventCallback from '@mui/utils/useEventCallback';
 import type { KonvaEventObject } from "konva/lib/Node";
 import { useGraphicalExplicitPan } from './useGraphicalExplicitPan';
+import { createPlantingTools, type ToolArea } from './graphicalPlantingTools';
+import { GraphicalPlantingToolLayer } from './GraphicalPlantingToolLayer';
+import type { PlantingTool } from './individualPlantTools';
+import { plantsPerSqmOf } from './planFormRules';
+import type { Rect as PlacementRectM } from './graphicalLayoutUtils';
+import type { StemCoordinates } from '../api/types';
 import { GROWING_AREA_UNDONE_EVENT, useHierarchyData } from "../components/hierarchy/hooks/useHierarchyData";
 import { useBedOperations } from "../components/hierarchy/hooks/useBedOperations";
 import { useFieldDuplication } from "../components/hierarchy/hooks/useFieldDuplication";
@@ -37,7 +43,6 @@ import {
 } from "../components/hierarchy/geometryChange/geometryChangeBridge";
 import { useCommittedGraphicUndo } from "./useCommittedGraphicUndo";
 import { useGraphicSaveStatus } from "./graphicalSaveStatus";
-import { GraphicalPlanCreateDialog } from "./GraphicalPlanCreateDialog";
 import { GraphicalAreaPositionDialog } from './GraphicalAreaPositionDialog';
 import {
   DRAFT_AREA_ID, unsavedBedPositions, unsavedFieldPositions, withBedDraft, withEditedDimensions, withFieldDraft,
@@ -304,7 +309,6 @@ export default function GraphicalFields({
   const { bulkCreateBeds, duplicateBed } = useBedOperations(hierarchy.setBeds, hierarchy.setError, tHierarchy);
   const [bulkCreateFieldId, setBulkCreateFieldId] = useState<number | null>(null);
   const [areaRemoval, setAreaRemoval] = useState<AreaRemovalRequest | null>(null);
-  const [planCreateTarget, setPlanCreateTarget] = useState<PlacementParent | null>(null);
   const bulkCreateField = fields.find(field => field.id === bulkCreateFieldId) ?? null;
   const activeLocationId = locations.find(location => location.id === selectedLocationId)?.id
     ?? locations.find(location => typeof location.id === 'number' && location.id > 0)?.id ?? null;
@@ -314,6 +318,10 @@ export default function GraphicalFields({
   const activeDraft = individualPlants.editor.draft;
   const [removingPlants, setRemovingPlants] = useState<readonly GraphicalIndividualPlant[]>([]);
   const [placementCursor, setPlacementCursor] = useState<{ location: number; point: Point } | null>(null);
+  // The first point of a row or area while the second is still open (#2117).
+  const [plantingAnchor, setPlantingAnchor] = useState<{
+    location: number; requestId: string; tool: PlantingTool; point: Point;
+  } | null>(null);
   const [stemKeyPreview, setStemKeyPreview] = useState<{ requestId: string; proposal: StemMoveProposal } | null>(null);
   const stemMoveKeys = useRef<{ requestId: string; held: Set<string>; delta: Point; proposal: StemMoveProposal } | null>(null);
   const [draggedStem, setDraggedStem] = useState<{ location: number; key: string; point: Point; proposal?: StemMoveProposal | null } | null>(null);
@@ -424,10 +432,9 @@ export default function GraphicalFields({
     setRemovingCropLayout(null);
     setDeletingCropLayoutPlan(null);
     if (cropLayout.edit) cropLayout.close();
-    setPlanCreateTarget(null);
   }
   const planningBed = bedPlanningScope === cropLayoutScope;
-  const cropDraftActive = Boolean(activeDraft || cropLayout.edit || planCreateTarget);
+  const cropDraftActive = Boolean(activeDraft || cropLayout.edit);
   const temporaryPlantingDetails = !globalEditMode && (planningBed || cropDraftActive);
   const displayMode = temporaryPlantingDetails ? 'areas' : browsingMode;
   const showCrops = includesCrops(displayMode);
@@ -573,6 +580,7 @@ export default function GraphicalFields({
     });
   const cancelObjectPress = objects.cancelPress;
   const selectedBedId = objects.selection?.startsWith('bed:') ? Number(objects.selection.slice(4)) : null;
+  const selectedFieldId = objects.selection?.startsWith('field:') ? Number(objects.selection.slice(6)) : null;
   const selectedPlantKey = objects.selection?.startsWith('plant:') ? objects.selection : null;
   const showTasks = includesTasks(displayMode);
   const loadLocationPlans = showCrops || showTasks;
@@ -629,7 +637,7 @@ export default function GraphicalFields({
   const selectedCropLayout = selectedBedId !== null && selectedCropLayoutId !== undefined
     ? cropLayoutsByBed.get(selectedBedId)?.find(entry => entry.plan.id === selectedCropLayoutId) : undefined;
   const canEditPlacedCropLayout = (entry: CropLayoutEntry) => canEditIndividualPlants
-    && canModifyCropLayout(entry.plan, activeSeasonId) && !activeDraft && !planCreateTarget && !editingAreas && !cropLayout.saving
+    && canModifyCropLayout(entry.plan, activeSeasonId) && !activeDraft && !editingAreas && !cropLayout.saving
     && (!cropLayout.edit || cropLayout.edit.plan.id === entry.plan.id);
   /** Opens a placed layout in a temporary Planting details session, outside Edit graphic. */
   const openCropLayout = (bedId: number, entry: CropLayoutEntry, locationId: number,
@@ -2584,7 +2592,6 @@ export default function GraphicalFields({
     }
   };
   const finishCropPlanCreation = (plan: PlantingPlan) => {
-    setPlanCreateTarget(null);
     locationPlans.invalidate();
     selectedPlans.refresh();
     bedTasks.refresh();
@@ -2745,7 +2752,7 @@ export default function GraphicalFields({
   // One stable Undo/Redo pair for the workspace in both modes (#1993). An open draft keeps its own
   // draft history in its editor, so the saved history waits until the draft is finished.
   const savedHistoryBlocked = Boolean(dimensionSaving || dimensionUnresolved || moveSaving || areaDraft || drawing
-    || areaRemoval || planCreateTarget || cropLayoutHasDraft || cropLayout.saving
+    || areaRemoval || cropLayoutHasDraft || cropLayout.saving
     || (activeDraft && (!individualPlants.purePositionEdit || individualPlants.canRedoStems || individualPlants.editor.saving)));
   const workspaceHistory = { ...committedControls,
     canUndo: committedControls.canUndo && !savedHistoryBlocked,
@@ -2785,7 +2792,7 @@ export default function GraphicalFields({
     confirmation: Boolean(geometryChangeOpen || cropLayout.confirmation || individualPlants.review || areaRemoval || removingPlants.length
       || removingCropLayout || deletingCropLayoutPlan),
     draft: Boolean(areaDraft || drawing || dimensionUnresolved || areaPositionDraft || cropLayoutHasDraft
-      || (activeDraft && !individualPlants.purePositionEdit) || individualPlants.canRedoStems || planCreateTarget),
+      || (activeDraft && !individualPlants.purePositionEdit) || individualPlants.canRedoStems),
   });
   const saveStatus = canEditAreas || individualPlants.canEdit ? saveState : null;
   useEffect(() => { onSaveStatusChange?.(saveStatus); }, [onSaveStatusChange, saveStatus]);
@@ -2923,12 +2930,17 @@ export default function GraphicalFields({
     setPlacementCursor(null);
     individualPlants.startDraft(reference ?? { kind: 'location', id: activeLocationId });
   });
+  /**
+   * Add plants opens the planting editor directly (#2117) on the narrowest selected area: the
+   * selected bed or parcel, else the location. Nothing is generated until a tool is used.
+   */
   const startCropPlan = useEventCallback((reference?: PlacementParent) => {
     if (activeLocationId === null || !individualSeason || !canEditIndividualPlants || cropDraftActive || editingAreas) return;
-    const target = reference ?? (selectedBedId !== null ? { kind: 'bed', id: selectedBedId }
-      : { kind: 'location', id: activeLocationId });
-    objects.close();
-    setPlanCreateTarget(target);
+    const target: PlacementParent = reference ?? (selectedBedId !== null ? { kind: 'bed', id: selectedBedId }
+      : selectedFieldId !== null ? { kind: 'field', id: selectedFieldId } : { kind: 'location', id: activeLocationId });
+    startAutomaticIndividualPlan(target);
+    // A selected bed or parcel comes into view; the whole location keeps the camera.
+    if (target.kind !== 'location') focusIndividualParent(target);
   });
   const focusRequestedIndividualPlan = useEventCallback(focusIndividualParent);
   const openExistingCropLayout = useEventCallback((planId: number) => {
@@ -3281,6 +3293,9 @@ export default function GraphicalFields({
     if (boxPointerDown(locationId, event)) return;
     captureSavedStemPress(objects.beginStage(event));
     if (beginPendingBox(locationId, event)) return;
+    // An active row or area tool draws with the mouse instead of panning (#2117).
+    const tool = individualPlants.editor.placing;
+    if ((tool === 'row' || tool === 'area') && (event.target as Konva.Node).hasName?.('individual-placement-surface')) return;
     // Without any selection to make, a plain drag keeps panning the view.
     beginPanSession(locationId, viewport, event);
   };
@@ -3363,7 +3378,7 @@ export default function GraphicalFields({
     return canStartPanSession(event);
   };
   const beginPendingBox = (locationId: number, event: KonvaEventObject<MouseEvent>): boolean => {
-    if (event.evt.button !== 0 || !areaInteractionEnabled || cropLayout.edit || planCreateTarget
+    if (event.evt.button !== 0 || !areaInteractionEnabled || cropLayout.edit
       || !canBoxSelect(locationId) || !isFreeBoxSpace(event)) return false;
     const screen = stageRefs.current[locationId]?.getPointerPosition();
     const start = boxPoint(locationId);
@@ -3917,6 +3932,10 @@ export default function GraphicalFields({
             cancelAreaGesture();
             cancelLayoutMoveGesture();
             stopKonvaDragging();
+          } else if (plantingAnchor) {
+            // The first Escape drops an unfinished row or area; the next one leaves the tool.
+            event.preventDefault();
+            setPlantingAnchor(null);
           } else if (individualPlants.editor.placing) {
             event.preventDefault();
             individualPlants.update({ placing: null });
@@ -3961,7 +3980,7 @@ export default function GraphicalFields({
     };
   }, [acceptsGraphicKeys, activeLocationId, cameraGestureActive, cancelAreaGesture, cancelLayoutMoveGesture, cancelObjectPress, areaDrag, cropDraftActive,
     handlePanByOffset, handleZoom, individualPlants, layoutFailed, layoutReady,
-    objectOwnsArrows, planningBed, resetViewport]);
+    objectOwnsArrows, planningBed, plantingAnchor, resetViewport]);
 
   if (loading || !layoutReady) {
     return (
@@ -4136,8 +4155,92 @@ export default function GraphicalFields({
             const start = raw ?? cursorPoint ?? { x: surface.x + surface.width / 2, y: surface.y + surface.height / 2 };
             if (direction) previewPlacement({ x: start.x + direction.x * FIELD_WORLD_PX_PER_METER / 2,
               y: start.y + direction.y * FIELD_WORLD_PX_PER_METER / 2 }, bypass);
-            else addStemAt(start, bypass);
+            else if (placingTool === 'row' || placingTool === 'area') {
+              // Enter sets the first point of a row or area, then finishes it.
+              if (anchor) finishSegment(anchor, start);
+              else setAnchor(start);
+            } else addStemAt(start, bypass);
           };
+
+          // The row and area tools (#2117) work in the draft target's metres.
+          const placingTool = individualPlants.editor.placing;
+          const plantingTools = stemDraft && draftPlacement ? createPlantingTools({
+            draft: stemDraft, context: draftPlacement, crops: cropOptions.crops ?? [], plans: individualPlants.plans,
+            period: draftPeriod, settings: individualPlants.editor.tool, beds: bedsById,
+          }) : null;
+          const anchor = plantingAnchor?.location === locationId && plantingAnchor.requestId === stemDraft?.requestId
+            && plantingAnchor.tool === placingTool ? plantingAnchor.point : null;
+          const setAnchor = (point: Point | null) => setPlantingAnchor(point && stemDraft && placingTool
+            ? { location: locationId, requestId: stemDraft.requestId, tool: placingTool, point } : null);
+          const toolSegment = placingStems && plantingTools && anchor && cursorPoint
+            && (placingTool === 'row' || placingTool === 'area') ? plantingTools.segment(placingTool, anchor, cursorPoint) : null;
+          const meters = (value: number) => formatLocalizedNumber(value, getActiveFormattingLocale(), { maximumFractionDigits: 2 });
+          const toolLabel = toolSegment && (toolSegment.tool === 'row'
+            ? t('fields:individualPlants.tools.rowLabel', {
+              length: meters(Math.hypot(toolSegment.end.x_m - toolSegment.start.x_m, toolSegment.end.y_m - toolSegment.start.y_m)),
+              count: toolSegment.points.length, formatted: meters(toolSegment.points.length) })
+            : toolSegment.rect && (plantingTools?.bedLayout
+              ? t('fields:individualPlants.tools.areaSize', { width: meters(toolSegment.rect.width), length: meters(toolSegment.rect.height) })
+              : t('fields:individualPlants.tools.areaLabel', {
+                width: meters(toolSegment.rect.width), length: meters(toolSegment.rect.height),
+                count: toolSegment.points.length, formatted: meters(toolSegment.points.length) })));
+          const toolProblem = (fill: { problem?: string; maxAdditional: number; freeSlots: bigint } | null, cap: number) => {
+            individualPlants.update({ toolNotice: { problem: fill?.problem ?? 'noFit', max: fill?.maxAdditional ?? 0,
+              free: Number(fill?.freeSlots ?? 0), cap } });
+          };
+          const addToolStems = (points: readonly StemCoordinates[], area?: { id: string; rect: PlacementRectM }, replacing?: ToolArea) => {
+            if (!plantingTools) return;
+            const stems = plantingTools.resolve(points, area);
+            if ('error' in stems) {
+              individualPlants.update({ error: stems.error });
+              return;
+            }
+            individualPlants.update({ toolNotice: null });
+            if (replacing) individualPlants.replaceStems(new Set(replacing.keys), stems);
+            else individualPlants.addStems(stems);
+          };
+          const startBedLayout = (rect: PlacementRectM) => {
+            const creation = plantingTools?.bedLayoutCreation(rect, draftCrop ? formatCropDisplayName(draftCrop) : '');
+            const bedId = creation?.input.bed;
+            if (!creation || typeof bedId !== 'number') return;
+            setPlantingAnchor(null);
+            individualPlants.update({ open: false, draft: null, placing: null, error: null, toolNotice: null });
+            objects.select(graphicalObjectKey('bed', bedId));
+            cropLayout.startCreation({ ...creation, plantsPerSqm: plantsPerSqmOf(draftCrop) }, locationId);
+          };
+          /** Fills an area with plants, or refills a resized one as one step. */
+          const fillToolArea = (rect: PlacementRectM, replacing?: ToolArea) => {
+            if (!plantingTools || !stemDraft) return;
+            if (plantingTools.bedLayout && !replacing) {
+              startBedLayout(rect);
+              return;
+            }
+            const fill = plantingTools.fillArea(rect, replacing && new Set(replacing.keys));
+            if (!fill || fill.problem || !fill.positions.length) {
+              toolProblem(fill, individualPositionLimit(stemDraft.count));
+              return;
+            }
+            addToolStems(fill.positions, { id: replacing?.id ?? crypto.randomUUID(), rect }, replacing);
+            // A drawn area is adjusted next: its handles take over until the tool is chosen again.
+            if (!replacing) individualPlants.update({ placing: null });
+          };
+          function finishSegment(start: Point, end: Point) {
+            setPlantingAnchor(null);
+            if (!plantingTools || (placingTool !== 'row' && placingTool !== 'area')) return;
+            const segment = plantingTools.segment(placingTool, start, end);
+            if (!segment) return;
+            if (segment.tool === 'area') {
+              if (segment.rect) fillToolArea(segment.rect);
+              return;
+            }
+            if (!segment.points.length) {
+              toolProblem({ problem: 'spacing', maxAdditional: 0, freeSlots: 0n }, 0);
+              return;
+            }
+            addToolStems(segment.points);
+          }
+          const editableArea = plantingTools?.areas.at(-1) ?? null;
+          const fillTarget = plantingTools?.targetRect ? () => fillToolArea(plantingTools.targetRect!) : undefined;
           const taskTargetsOnly = displayMode === 'tasks' && !locationIsEditable;
           const cropTimeRange = !taskTargetsOnly && cropReference != null && cropReferenceDate(cropReference) === null;
           const renderedPlantPlans = [...plansByParent].flatMap(([key, plans]) => {
@@ -4524,7 +4627,13 @@ export default function GraphicalFields({
                       batchId, t('fields:individualPlants.placementSaved'), selectionScope,
                     )}
                     onClose={() => canvasToolsRefs.current[locationId]?.focus({ preventScroll: true })}
-                    onFocusParent={focusIndividualParent} />
+                    onFocusParent={focusIndividualParent}
+                    tools={plantingTools ? {
+                      plantSpacing: plantingTools.plantSpacing, rowSpacing: plantingTools.rowSpacing,
+                      bedLayout: plantingTools.bedLayout, onFill: fillTarget,
+                      area: editableArea ? { rect: editableArea.rect, count: editableArea.keys.length } : null,
+                      onAreaRect: rect => { if (editableArea) fillToolArea(rect, editableArea); },
+                    } : undefined} />
           );
           const hasInspector = !locationIsEditable && areaInteractionEnabled && !cropLayout.edit
             && Boolean(objects.selection && objectModel.has(objects.selection));
@@ -4631,7 +4740,7 @@ export default function GraphicalFields({
                       outsideParcels={fieldsOutsideBoundary} focusArea={focusArea} />}
                     selectionBox={touchInput ? {
                       active: boxToolLocation === locationId, toggle: () => toggleSelectionBoxTool(locationId),
-                      disabled: !areaInteractionEnabled || Boolean(cropLayout.edit || planCreateTarget),
+                      disabled: !areaInteractionEnabled || Boolean(cropLayout.edit),
                     } : undefined}
                     individualPlants={individualSeason && individualPlants.canEdit && !individualPlantsInWorkspaceToolbar
                       && !locationIsEditable && fullscreenLocationId !== locationId ? {
@@ -4881,9 +4990,17 @@ export default function GraphicalFields({
                       {boundary && renderPlacement({ kind: 'location', id: locationId }, location, boundary, rotation)}
                       {placingStems && <GraphicalFreePlantPlacement viewport={viewport} size={{ width: stageWidth, height: drawingHeight }}
                         surface={localPlacement?.surface} point={cursorPoint} preview={placementPreview}
+                        tool={placingTool ?? 'add'} anchor={anchor} onAnchor={setAnchor}
+                        onSegment={(start, end) => { if (!activePinches.current.has(locationId)) finishSegment(start, end); }}
                         onPreview={previewPlacement} onPlace={(point, bypass) => {
                           if (!activePinches.current.has(locationId)) addStemAt(point, bypass);
                         }} />}
+                      {plantingTools?.frame && (toolSegment || plantingTools.areas.length > 0) && (
+                        <GraphicalPlantingToolLayer frame={plantingTools.frame} scale={viewport.scale} segment={toolSegment}
+                          label={toolLabel || null} areas={plantingTools.areas} editableArea={editableArea}
+                          disabled={individualPlants.editor.saving || Boolean(placingTool)}
+                          onAreaChange={(area, rect) => fillToolArea(rect, area)} />
+                      )}
 
                       {highlight && <Rect {...highlight} listening={false} cornerRadius={3} strokeWidth={3}
                         strokeScaleEnabled={false} stroke={theme.palette.success.dark}
@@ -5129,33 +5246,6 @@ export default function GraphicalFields({
                     }} />
                 )}
                 {canEditPhysicalAreas && duplicateFieldDialog}
-                {planCreateTarget && (() => {
-                  const target = planCreateTarget;
-                  const byId = new Map(fields.flatMap(field => typeof field.id === 'number' && field.location === locationId
-                    && (target.kind !== 'field' || field.id === target.id) ? [[field.id, field.name] as const] : []));
-                  const options = beds.flatMap(bed => typeof bed.id === 'number' && byId.has(bed.field)
-                    && (target.kind !== 'bed' || bed.id === target.id) ? [{
-                      id: bed.id, label: byId.size > 1 ? `${byId.get(bed.field)} · ${bed.name}` : bed.name,
-                      widthM: bed.width_m, lengthM: bed.length_m, reference: bed.geometry?.reference,
-                    }] : []);
-                  return <GraphicalPlanCreateDialog bed={options.length === 1 ? options[0] : undefined}
-                    beds={options} season={individualSeason} onClose={() => setPlanCreateTarget(null)}
-                    onIndividual={individualSeason && individualPlants.canEdit && !individualPlants.editor.draft ? start => {
-                      setPlanCreateTarget(null);
-                      startAutomaticIndividualPlan(target);
-                      individualPlants.updateDraft({ crop: start.crop, date: start.plantingDate,
-                        cultivation: start.cultivation, canopy: start.canopy });
-                    } : undefined}
-                    onPlace={creation => {
-                      const bedId = creation.input.bed;
-                      if (typeof bedId !== 'number') return;
-                      setPlanCreateTarget(null);
-                      objects.select(graphicalObjectKey('bed', bedId));
-                      focusIndividualParent({ kind: 'bed', id: bedId });
-                      cropLayout.startCreation(creation, locationId);
-                    }}
-                    onCreated={finishCropPlanCreation} />;
-                })()}
                 {canEditPhysicalAreas && areaRemoval && (
                   <AreaRemovalDialog request={areaRemoval} container={getGraphicalPortalContainer}
                     canUndoRemoval={canRevertHistory} onDone={receipt => {

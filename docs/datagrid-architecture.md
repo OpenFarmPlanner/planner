@@ -759,10 +759,10 @@ once. Unsaved changes stay selected until saved or cancelled. Duplicating a bed 
 the List's options (site conditions; parcel name, beds and renaming) and
 places the copy in a free spot beside the existing areas, never over them;
 Graphic then selects the copy so its preview shows where it went.
-"Add planting plan" on a bed opens the planting plans page's form dialog in
-Graphic (`GraphicalPlanCreateDialog`), prefilled with that bed; validation,
-area input and date rules come from `pages/planFormRules.ts`, which the
-planting plans page uses too. Clipboard actions stay List-only. In Graphic, deleting runs the checked
+"Add plants" on a bed opens Graphic's planting editor on that bed (#2117); an
+area of a vegetable becomes a bed-bound crop layout, and area-only planning
+stays in the planting plans page's form, whose validation, area input and date
+rules live in `pages/planFormRules.ts`. Clipboard actions stay List-only. In Graphic, deleting runs the checked
 removal (`AreaRemovalDialog`): the server previews per area whether it is
 deleted or removed from active planning in the selected season. Affected entries
 are kept by default, with a separate checked deletion choice. Confirmation applies the

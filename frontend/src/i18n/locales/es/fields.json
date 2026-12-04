@@ -304,7 +304,6 @@
       "spacingInMetres": "{{name}} (m)",
       "margin": "Margen del borde (m, opcional)",
       "tighterSpacing": "La separación es menor que la recomendada para este cultivo.",
-      "suggestedRepresentation": "Sugerencia: {{choice}}",
       "spacing": "Distancias de plantación",
       "editAction": "Editar la disposición de la plantación",
       "editPlan": "Editar el plan de cultivo",
@@ -515,7 +514,6 @@
     "newPlan": "Nueva serie de plantas individuales",
     "chooseParent": "Selecciona una parcela o un bancal en el mapa.",
     "noCrops": "Añade primero un cultivo.",
-    "pausePlacement": "Pausar la colocación",
     "placementLesson": "Toca o haz clic en el dibujo para colocar una planta.",
     "placementNeedsInputs": "Selecciona un cultivo, un método de cultivo y una fecha de plantación dentro de la temporada.",
     "positionIndex": "Planta {{index}}",
@@ -538,7 +536,6 @@
     "addCoordinates": "Añadir posición",
     "newPosition": "Nueva posición de tronco",
     "removePosition": "Eliminar posición",
-    "placeOnMap": "Colocar las plantas en el plano",
     "manualCoordinates": "Introducir coordenadas manualmente",
     "placeHint": "Haz clic o toca dentro de la zona resaltada para colocar un tallo.",
     "saveFailed": "No se pudieron guardar las plantas individuales.",
@@ -588,6 +585,28 @@
       "remove": "Eliminar plantas",
       "clear": "Borrar selección",
       "start": "Seleccionar varios"
+    },
+    "tools": {
+      "label": "Herramienta de colocación",
+      "single": "Una a una",
+      "row": "Fila",
+      "area": "Zona",
+      "target": "Destino: {{name}}",
+      "rowHint": "Marca el inicio y el final de la fila: arrastra, o haz clic o toca dos veces.",
+      "areaHint": "Dibuja un rectángulo o marca dos esquinas.",
+      "fill": "Llenar toda la superficie",
+      "options": "Más opciones",
+      "limit": "Máximo de plantas nuevas",
+      "areaWidth": "Ancho (m)",
+      "areaLength": "Largo (m)",
+      "applyArea": "Aplicar zona",
+      "areaSize": "{{width}} × {{length}} m",
+      "rowLabel_one": "{{length}} m · {{formatted}} planta",
+      "rowLabel_many": "{{length}} m · {{formatted}} plantas",
+      "rowLabel_other": "{{length}} m · {{formatted}} plantas",
+      "areaLabel_one": "{{width}} × {{length}} m · {{formatted}} planta",
+      "areaLabel_many": "{{width}} × {{length}} m · {{formatted}} plantas",
+      "areaLabel_other": "{{width}} × {{length}} m · {{formatted}} plantas"
     }
   }
 }

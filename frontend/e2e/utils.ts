@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import type Konva from 'konva';
 
 export async function canvasInteractionPoint(page: Page, testId: string) {
@@ -95,13 +95,25 @@ export const individualPlantsPanel = (page: Page) => page.getByRole('region', {
   name: /^(Pflanzen hinzufügen|Positionen bearbeiten)$/,
 });
 
+const PLACEMENT_TOOL = /^(Einzeln|Reihe|Bereich)$/;
+
+/** One of the planting editor's direct tools (#2117). */
+export const placementTool = (panel: Locator, name: 'Einzeln' | 'Reihe' | 'Bereich') =>
+  panel.getByRole('button', { name, exact: true });
+
+/** Pauses placement by releasing the active planting tool (#2117). */
+export async function pausePlacement(panel: Locator, input: 'mouse' | 'touch' = 'mouse') {
+  await panel.getByRole('button', { name: PLACEMENT_TOOL, pressed: true })[input === 'touch' ? 'tap' : 'click']();
+  await expect(panel.getByRole('button', { name: PLACEMENT_TOOL, pressed: true })).toHaveCount(0);
+}
+
+/** Chooses the crop in the planting editor that Add plants opens directly (#2117). */
 export async function continueIndividualPlacement(page: Page, crop: string) {
-  const dialog = page.getByRole('dialog', { name: 'Pflanzen hinzufügen', exact: true });
-  await dialog.getByRole('combobox').first().click();
+  const panel = individualPlantsPanel(page);
+  await expect(panel).toBeVisible();
+  await panel.getByRole('combobox', { name: 'Kultur (Sorte)', exact: true }).click();
   await page.getByRole('option', { name: crop, exact: true }).click();
-  await dialog.getByRole('radio', { name: 'Einzelpflanzen', exact: true }).check();
-  await dialog.getByRole('button', { name: 'Weiter zum Platzieren' }).click();
-  await expect(individualPlantsPanel(page)).toBeVisible();
+  await expect(panel.getByRole('combobox', { name: 'Kultur (Sorte)', exact: true })).toHaveText(crop);
 }
 
 /** Starts adding plants from the Graphic sidebar, or its bottom sheet on narrow layouts (#1993). */
@@ -111,12 +123,12 @@ export async function openAddIndividualPlants(page: Page, crop: string, input: '
   const menu = page.getByRole('menu', { name: 'Weitere Grafikwerkzeuge' });
   const menuItem = menu.getByRole('menuitem', { name: 'Pflanzen hinzufügen', exact: true });
   const activate = input === 'touch' ? 'tap' : 'click';
-  const dialog = page.getByRole('dialog', { name: 'Pflanzen hinzufügen', exact: true });
+  const panel = individualPlantsPanel(page);
   // Wait for the drawing to mount before inspecting its responsive controls.
   await expect(toolbar).toBeVisible();
   await expect(async () => {
-    // A previous click can have opened the modal before its actionability timeout.
-    if (await dialog.isVisible()) return;
+    // A previous click can have opened the editor before its actionability timeout.
+    if (await panel.isVisible()) return;
     if (await action.isVisible()) {
       await action[activate]({ timeout: 1000 });
       return;

@@ -1,0 +1,78 @@
+import { describe, expect, it } from 'vitest';
+import {
+  areaFromCorners, areaPlants, clampToBounds, createTargetFrame, rowPoints, worldRectOf,
+} from '../pages/individualPlantTools';
+
+const spacing = { plantSpacing: 0.5, rowSpacing: 1, marginWidth: 0, marginLength: 0, along: 'length' as const };
+const wholeBed = { bounds: { x: 0, y: 0, width: 2, height: 4 }, excluded: [] };
+
+describe('row tool (#2117)', () => {
+  it('places plants from the start every spacing and never past the end', () => {
+    expect(rowPoints({ x_m: 0, y_m: 0 }, { x_m: 0, y_m: 1.2 }, 0.5)).toEqual([
+      { x_m: 0, y_m: 0 }, { x_m: 0, y_m: 0.5 }, { x_m: 0, y_m: 1 },
+    ]);
+    expect(rowPoints({ x_m: 1, y_m: 1 }, { x_m: 4, y_m: 5 }, 2.5)).toEqual([
+      { x_m: 1, y_m: 1 }, { x_m: 2.5, y_m: 3 }, { x_m: 4, y_m: 5 },
+    ]);
+  });
+
+  it('keeps a short row as one plant and requires a spacing', () => {
+    expect(rowPoints({ x_m: 1, y_m: 1 }, { x_m: 1.2, y_m: 1 }, 0.5)).toEqual([{ x_m: 1, y_m: 1 }]);
+    expect(rowPoints({ x_m: 0, y_m: 0 }, { x_m: 3, y_m: 0 }, null)).toEqual([]);
+    expect(rowPoints({ x_m: 0, y_m: 0 }, { x_m: 3, y_m: 0 }, 0)).toEqual([]);
+  });
+
+  it('keeps drawn points inside the target', () => {
+    expect(clampToBounds({ x_m: -1, y_m: 5 }, wholeBed.bounds)).toEqual({ x_m: 0, y_m: 4 });
+  });
+});
+
+describe('area tool (#2117)', () => {
+  it('spans a rectangle from two corners in any order', () => {
+    expect(areaFromCorners({ x_m: 2, y_m: 3 }, { x_m: 0.5, y_m: 1 })).toEqual({ x: 0.5, y: 1, width: 1.5, height: 2 });
+    expect(areaFromCorners({ x_m: 1, y_m: 1 }, { x_m: 1, y_m: 3 })).toBeNull();
+    expect(areaFromCorners({ x_m: 0.3, y_m: 0 }, { x_m: 1.44, y_m: 0.1 + 0.2 })).toEqual({ x: 0.3, y: 0, width: 1.14, height: 0.3 });
+  });
+
+  it('fills the drawn rectangle from its corner at the effective spacing', () => {
+    const preview = areaPlants({ x: 0.5, y: 1, width: 1, height: 1 }, spacing, [], 0, wholeBed);
+    expect(preview.problem).toBeUndefined();
+    expect(preview.positions).toEqual([
+      { x_m: 0.5, y_m: 1 }, { x_m: 0.5, y_m: 1.5 }, { x_m: 0.5, y_m: 2 },
+      { x_m: 1.5, y_m: 1 }, { x_m: 1.5, y_m: 1.5 }, { x_m: 1.5, y_m: 2 },
+    ]);
+  });
+
+  it('skips excluded child areas and occupied positions', () => {
+    const geometry = { bounds: wholeBed.bounds, excluded: [{ x: 1.2, y: 0, width: 0.8, height: 4 }] };
+    const preview = areaPlants({ x: 0.5, y: 1, width: 1, height: 1 }, spacing, [{ x_m: 0.5, y_m: 1.5 }], 0, geometry);
+    expect(preview.positions).toEqual([{ x_m: 0.5, y_m: 1 }, { x_m: 0.5, y_m: 2 }]);
+  });
+
+  it('keeps the fill inside the target and stops at a deliberate limit', () => {
+    const outside = areaPlants({ x: 1.5, y: 3.5, width: 2, height: 2 }, spacing, [], 0, wholeBed);
+    expect(outside.positions.every(point => point.x_m <= 2 && point.y_m <= 4)).toBe(true);
+    const limited = areaPlants({ x: 0, y: 0, width: 2, height: 4 }, { ...spacing, limit: 4 }, [], 0, wholeBed);
+    expect(limited.positions).toHaveLength(4);
+    expect(limited.problem).toBeUndefined();
+  });
+
+  it('reports missing spacing and a full position allowance instead of truncating', () => {
+    expect(areaPlants({ x: 0, y: 0, width: 2, height: 4 }, { ...spacing, plantSpacing: null }, [], 0, wholeBed).problem)
+      .toBe('spacing');
+    const capped = areaPlants({ x: 0, y: 0, width: 2, height: 4 }, spacing, [], 0, wholeBed, 3);
+    expect(capped.problem).toBe('cap');
+    expect(capped.positions).toEqual([]);
+  });
+});
+
+describe('target frame (#2117)', () => {
+  it('round-trips points through a rotated canvas frame', () => {
+    // A quarter turn: local x runs down the canvas, local y runs to the left, 50 px per metre.
+    const frame = createTargetFrame(({ x_m, y_m }) => ({ x: 300 - y_m * 50, y: 100 + x_m * 50 }))!;
+    expect(frame.toWorld({ x_m: 2, y_m: 1 })).toEqual({ x: 250, y: 200 });
+    expect(frame.toLocal({ x: 250, y: 200 })).toEqual({ x_m: 2, y_m: 1 });
+    expect(worldRectOf(frame, { x: 0, y: 0, width: 2, height: 1 })).toEqual({ x: 250, y: 100, width: 50, height: 100 });
+    expect(createTargetFrame(() => null)).toBeNull();
+  });
+});
