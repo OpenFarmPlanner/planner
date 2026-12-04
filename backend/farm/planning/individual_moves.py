@@ -26,7 +26,7 @@ from farm.models import (
 from farm.models.crop_losses import CropLossType, CropLossUnit
 from farm.services.harvests import divide_by_plant_count
 from farm.services.seasons import PLANTING_PLAN_COPY_FIELDS
-from farm.services.tasks import generate_plan_tasks
+from farm.services.tasks import generate_plan_tasks, generated_task_untouched
 
 from .individual_graphic import GraphicScene, IndividualGraphicConflict, plan_parent_key
 from .individual_move_records import check_move_parent, linked_records
@@ -62,6 +62,7 @@ def is_regenerated_task(task: Task) -> bool:
     """Generated work without user input; the task service recreates it for every plan."""
     return task.origin in _REGENERATED_ORIGINS and (task.deleted_at is not None or (
         task.status == 'pending' and not task.due_date_overridden and task.assigned_to_id is None
+        and generated_task_untouched(task)
     ))
 
 
@@ -180,7 +181,8 @@ def _eligible(
             or candidate.individual_total + group.count > MAX_PLANT_COUNT):
         return False
     if (candidate.crop_losses.exists() or candidate.attachments.exists()
-            or any(not is_regenerated_task(task) for task in candidate.tasks.all())):
+            or any(not is_regenerated_task(task)
+                   for task in candidate.tasks.select_related('template'))):
         return False
     existing = {row.harvest_id: row for row in candidate.harvest_allocations.all()}
     # An added share must not mix a recorded harvested area with a missing one.

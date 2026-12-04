@@ -19,6 +19,7 @@ from farm.models import (
     Bed,
     Crop,
     CropLoss,
+    CropTaskTemplate,
     EntityRevision,
     Field,
     GrowingAreaGeometryVersion,
@@ -989,6 +990,56 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
         self.assertEqual(self.allocation_rows(moved_share.harvest),
                          [(moved_share.pk, source['id'], Decimal('3'), None)])
         self.assertEqual(PlantingPlan.objects.get(pk=target['id']).individual_total, 1)
+
+    def test_user_edited_generated_tasks_are_kept_when_consolidating(self):
+        self.graphic_scene()
+        CropTaskTemplate.objects.create(
+            project=self.project, crop=self.apple, title='Stake the trees',
+            description='Two stakes per tree', reference_event='planting', day_offset=0,
+        )
+        target = self.create_plan(
+            individual_positions=[{'x_m': 0.5, 'y_m': 0.5}],
+            parcel=None, bed=self.bed.pk, placement_mode='individual_bed',
+        ).json()
+        source = self.create_plan(individual_positions=[{'x_m': 6, 'y_m': 4}]).json()
+        self.checkpoint()
+        stem, = source['individual_positions']
+        destination = [self.stem_point(stem, self.bed, 2, 3)]
+        tasks_url = '/openfarmplanner/api/tasks/'
+
+        def generated(plan, **lookup):
+            return Task.objects.get(planting_plan_id=plan['id'], **lookup)
+
+        automatic = generated(source, source_key__endswith=':event:planting')
+        from_template = generated(source, origin='template')
+        target_task = generated(target, source_key__endswith=':event:planting')
+        for task, edit in (
+            (automatic, {'description': 'Use the long stakes'}),
+            (automatic, {'title': 'Transplant along the fence'}),
+            (from_template, {'description': 'Three stakes per tree'}),
+            (target_task, {'description': 'Water in well'}),
+        ):
+            with self.subTest(origin=task.origin, edit=edit, plan=task.planting_plan_id):
+                generated_values = {name: getattr(task, name) for name in edit}
+                patched = self.client.patch(f'{tasks_url}{task.pk}/', edit, format='json')
+                self.assertEqual(patched.status_code, 200, patched.data)
+                moved = self.move(self.client.get(f"{URL}{source['id']}/").json(), destination)
+                plan, = moved.json()['plans']
+                self.assertEqual(moved.data['retired_plans'], [])
+                self.assertFalse(moved.data['reassignment']['merged'])
+                self.assertEqual((plan['id'], plan['bed']), (source['id'], self.bed.pk))
+                task.refresh_from_db()
+                self.assertIsNone(task.deleted_at)
+                self.assertEqual(PlantingPlan.objects.get(pk=target['id']).individual_total, 1)
+                self.revert(moved.data['undo_batch_id'])
+                restored = self.client.patch(f'{tasks_url}{task.pk}/', generated_values,
+                                             format='json')
+                self.assertEqual(restored.status_code, 200, restored.data)
+
+        moved = self.move(self.client.get(f"{URL}{source['id']}/").json(), destination)
+        self.assertEqual(moved.data['retired_plans'], [source['id']])
+        self.assertEqual(moved.json()['plans'][0]['id'], target['id'])
+        self.assertFalse(Task.objects.filter(pk__in=(automatic.pk, from_template.pk)).exists())
 
     def test_requests_without_consolidate_keep_the_source_plan_for_open_tabs(self):
         """Deprecated shim (#2126): tabs opened before the update never see a plan retired."""

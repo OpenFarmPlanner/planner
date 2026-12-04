@@ -448,7 +448,12 @@ so a tap selects first; arrow keys move a selected compatible group. A move
 within one area saves through `graphic-translation`, one into another area
 through `graphic-move`, which splits, merges and divides harvest allocations by
 plant count in one transaction (rules in `docs/data-model.md`,
-`farm/planning/individual_moves.py`). The client sends `consolidate: true` with
+`farm/planning/individual_moves.py`). A merge may drop only regenerable tasks of
+a retired plan: generated, pending, unassigned, without a date override and with
+the content generation wrote (`generated_task_untouched` in
+`farm/services/tasks.py`). A generated task whose title, description or growing
+area the grower edited counts as user work like a manual task, so its plan is
+neither retired nor a merge target. The client sends `consolidate: true` with
 `graphic-move` and `graphic-placement`; without it the server never retires a
 plan, because tabs opened before #2126 cannot drop one (deprecated shim, removed
 one release after #2126 is deployed). When a plan was split or merged, or

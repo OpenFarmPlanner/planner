@@ -23,7 +23,9 @@ def linked_records(plan):
                        .order_by('pk'))
     losses = list(plan.crop_losses.select_for_update().order_by('pk'))
     attachments = list(plan.attachments.select_for_update().order_by('pk'))
-    tasks = list(plan.tasks.select_for_update().order_by('pk'))
+    # `of=('self',)`: the template relation is nullable (outer join).
+    tasks = list(plan.tasks.select_for_update(of=('self',)).select_related('template')
+                 .order_by('pk'))
     rows = (row for group in (allocations, losses, attachments, tasks) for row in group)
     if any(row.project_id != plan.project_id for row in rows) or any(
         row.harvest.project_id != plan.project_id for row in allocations

@@ -430,16 +430,20 @@ erDiagram
   unallocated rest stay unchanged, and the batch context records
   `harvest_allocation: "plant_count"`. Exactly one matching individual plan at
   the destination takes the moved plants: same season, crop, dates, cultivation
-  and plan settings, no losses, attachments or manual, assigned or completed
-  tasks, and matching harvested-area entries. Its ID stays, allocations of the
-  same harvest record add up and a fully consumed source is retired after its
-  allocations moved. Only requests with `consolidate: true` may retire a source:
+  and plan settings, no losses, attachments or user work in tasks, and matching
+  harvested-area entries. Only untouched generated tasks count as regenerable:
+  pending, unassigned, no date override and the content generation wrote
+  (`generated_task_untouched` in `farm/services/tasks.py`: the event's title,
+  or the template's title and description, and no growing area); every other
+  task, including an edited generated one, is user work. Its ID stays,
+  allocations of the same harvest record add up and a fully consumed source
+  without user work is retired after its allocations moved, dropping its
+  regenerable tasks. Only requests with `consolidate: true` may retire a source:
   tabs opened before #2126 omit it and only add or update returned plans, so for
   them a whole plan keeps its ID instead (deprecated shim; drop the flag and
   treat it as always true one release after #2126 is deployed). Otherwise the
-  plants form their own plan. Notes, manual and
-  completed tasks, attachments and losses stay with the plan that keeps the
-  source ID; a total, percentage or larger plant-count loss and a share below
+  plants form their own plan. Notes, tasks with user work, attachments and
+  losses stay with the plan that keeps the source ID; a total, percentage or larger plant-count loss and a share below
   0.001 stop a split and name the record (`individual_split_protected`).
   Undo and redo restore the exact plans, allocations and tasks and refuse when
   any of them changed since.
