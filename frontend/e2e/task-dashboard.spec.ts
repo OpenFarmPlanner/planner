@@ -133,6 +133,8 @@ test('mobile list supports status changes with the keyboard and filters', async 
 
 test('mobile board keeps a 16px inset to both viewport edges', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
+  // Measure only after the shell has switched to the phone layout without the sidebar.
+  await expect(page.getByRole('button', { name: 'Menü öffnen', exact: true })).toBeVisible();
   const heading = await page.getByRole('heading', { name: 'Aufgaben', exact: true }).boundingBox();
   const button = await page.getByRole('button', { name: 'Aufgabe hinzufügen' }).boundingBox();
   const column = await page.getByRole('region', { name: 'Offen', exact: true }).boundingBox();
