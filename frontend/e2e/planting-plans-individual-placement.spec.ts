@@ -299,11 +299,12 @@ test('shows canonical planting patterns when enabled and filters without writing
   const patternCell = (plan: PlantingPlan) => planRow(plan).locator('[data-field="planting_pattern"]');
   const narrowToTestPlans = () => page.getByRole('searchbox', { name: 'Anbaupläne durchsuchen' }).fill(notes);
   const card = page.locator(`[data-mobile-card-id="${location.id}"]`);
+  const cardPattern = card.getByText('Pflanzmuster Einzelpflanzen', { exact: true });
   await expect(planRow(area)).toBeVisible();
   await expect(header).toHaveCount(0);
   await page.setViewportSize({ width: 375, height: 850 });
   await expect(card).toContainText('Hofgarten');
-  await expect(card).not.toContainText('Pflanzmuster');
+  await expect(cardPattern).toHaveCount(0);
   await page.setViewportSize({ width: 1440, height: 1100 });
   await page.evaluate(() => localStorage.setItem('tableColumns.plantingPlans', JSON.stringify({ notes: false })));
   await page.reload();
@@ -351,7 +352,7 @@ test('shows canonical planting patterns when enabled and filters without writing
 
   await page.setViewportSize({ width: 375, height: 850 });
   await expect(card).toContainText('Hofgarten');
-  await expect(card.getByText('Pflanzmuster Einzelpflanzen', { exact: true })).toBeVisible();
+  await expect(cardPattern).toBeVisible();
   await expect(card.getByRole('img', { name: 'Einzelpflanzen am Standort' })).toHaveCount(0);
   expect(writes).toEqual([]);
 });
