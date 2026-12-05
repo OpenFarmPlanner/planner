@@ -103,6 +103,10 @@ own below the title only when a single word of it does not fit beside them, so
 a name like "Buschbohne" is never broken mid-word. The title column's flex
 basis is its `min-content` width, which is why the title must not use
 `overflowWrap: 'anywhere'`. Phone headers keep their single non-wrapping row.
+The shared app topbar follows the same rule with measured widths: its page
+actions move into a left-aligned second row only when they do not fit beside
+the title, help and global controls (see
+[the topbar section of the architecture overview](architecture-overview.md)).
 
 **Form fields** are compact app-wide: `theme.ts` makes `size="small"` the
 default for `TextField`, `FormControl`, `Select` and `Autocomplete`, so every

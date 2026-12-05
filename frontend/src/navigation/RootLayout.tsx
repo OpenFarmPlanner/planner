@@ -135,6 +135,8 @@ const TOPBAR_STATUS_ICON_SIZE = 36;
 const TOPBAR_STATUS_CLUSTER_GAP = TOPBAR_TRAILING_CONTROL_GAP;
 const TOPBAR_OVERFLOW_MENU_GAP = TOPBAR_TRAILING_CONTROL_GAP;
 const COMPACT_TOPBAR_TOGGLE_SIZE = 44;
+// Space between the page help and a view switch beside the title.
+const TOPBAR_TITLE_CONTROLS_MARGIN = 1;
 
 interface SnackbarState {
   open: boolean;
@@ -235,9 +237,6 @@ function RootLayout() {
   const [topbarContextActions, setTopbarContextActions] = useState<TopbarContextAction[]>([]);
   const [topbarTitleActions, setTopbarTitleActions] = useState<TopbarContextAction[]>([]);
   const [topbarWorkspaceControls, setTopbarWorkspaceControls] = useState<React.ReactNode>(null);
-  const { wrapped: workspaceControlsWrapped, narrow: topbarWorkspaceNarrow, toolbarRef: controlsToolbarRef,
-    titleRef: controlsTitleRef, controlsRef: workspaceControlsRef, pageActionsRef, globalControlsRef } =
-    useResponsiveTopbarControls(Boolean(topbarWorkspaceControls), isCompactTopbar, theme.breakpoints.values.sm);
   const [cropActionsMenuAnchor, setCropActionsMenuAnchor] = useState<null | HTMLElement>(null);
   const [mobileActionsOverflowAnchor, setMobileActionsOverflowAnchor] = useState<null | HTMLElement>(null);
   const [topbarPrimaryActionMenuAnchor, setTopbarPrimaryActionMenuAnchor] = useState<null | HTMLElement>(null);
@@ -483,6 +482,29 @@ function RootLayout() {
   const isFieldsBedsPage = location.pathname.startsWith('/app/fields-beds');
   const isCalendarPage = location.pathname.startsWith('/app/gantt-chart');
   const isPublicCropLibraryPage = location.pathname.startsWith('/app/crop-library');
+  // Growing Areas keeps its single-row topbar with compact controls (#1884,
+  // #1963); every other view moves its title controls and page actions into
+  // a second row when they do not fit beside the title and global controls.
+  const usesTopbarActionRow = !isFieldsBedsPage;
+  const { wrapped: topbarActionsWrapped, narrow: topbarWorkspaceNarrow, toolbarRef: controlsToolbarRef,
+    titleGroupRef: topbarTitleGroupRef, titleRef: controlsTitleRef, controlsRef: topbarTitleControlsRef,
+    pageActionsRef, globalControlsRef } =
+    useResponsiveTopbarControls(usesTopbarActionRow, isCompactTopbar, theme.breakpoints.values.sm,
+      topbarWorkspaceControls ? 0 : Number.parseFloat(theme.spacing(TOPBAR_TITLE_CONTROLS_MARGIN)));
+  // The compact topbar keeps its own icon actions; only labelled workspace
+  // controls use the second row there.
+  const titleControlsInActionRow = topbarActionsWrapped && (Boolean(topbarWorkspaceControls) || !isCompactTopbar);
+  const pageActionsInActionRow = topbarActionsWrapped && !isCompactTopbar;
+  // A page-action menu would lose its anchor when the action moves between the
+  // rows (e.g. a rotated tablet); close it rather than let it jump away. The
+  // hook then focuses the moved trigger.
+  const [pageActionRowShown, setPageActionRowShown] = useState(pageActionsInActionRow);
+  if (pageActionRowShown !== pageActionsInActionRow) {
+    setPageActionRowShown(pageActionsInActionRow);
+    setCropActionsMenuAnchor(null);
+    setTopbarPrimaryActionMenuAnchor(null);
+    setPublicLibraryModerationMenuAnchor(null);
+  }
   const cropLibraryAction = useMemo(
     () => topbarContextActions.find((action) => action.id === 'crops-open-library'),
     [topbarContextActions],
@@ -904,7 +926,7 @@ function RootLayout() {
               <ButtonGroup
                 size="small"
                 variant="outlined"
-                sx={{ ...segmentedButtonGroupSx, ml: 1, flexShrink: 0 }}
+                sx={{ ...segmentedButtonGroupSx, ml: usesTopbarActionRow ? 0 : 1, flexShrink: 0 }}
               >
                 {topbarTitleActions.map((action) => {
                   const button = (
@@ -933,16 +955,220 @@ function RootLayout() {
               )
             ) : null
   );
-  const workspaceTitleGroup = topbarWorkspaceControls ? (
-    <Box ref={workspaceControlsRef} role="toolbar" aria-label={currentPageTitle}
+  // View switches and workspace controls beside the title; they share the
+  // second row with the page actions when the first row is too narrow.
+  const titleControls = topbarWorkspaceControls ? (
+    <Box ref={topbarTitleControlsRef} role="toolbar" aria-label={currentPageTitle}
       data-testid="topbar-workspace-controls"
       sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap',
         width: 'max-content',
         maxWidth: '100%', minWidth: 0 }}>
       {titleActionButtons}{topbarWorkspaceControls}
-      {workspaceControlsWrapped && !isCompactTopbar ? primaryActionButton : null}
     </Box>
-  ) : null;
+  ) : titleActionButtons && usesTopbarActionRow && !isCompactTopbar ? (
+    <Box ref={topbarTitleControlsRef} sx={{ display: 'inline-flex', alignItems: 'center', flexShrink: 0,
+      ml: titleControlsInActionRow ? 0 : TOPBAR_TITLE_CONTROLS_MARGIN }}>
+      {titleActionButtons}
+    </Box>
+  ) : titleActionButtons;
+  // Page actions sit before the global controls, or lead the second row.
+  const pageActions = (
+    <>
+      {isCropsPage ? (
+        <>
+          {showCropImportExportButton ? (
+            <Button
+              size="small"
+              variant="outlined"
+              aria-label={t('cropActions.openImportExport')}
+              aria-controls={cropActionsMenuAnchor ? 'crop-actions-menu' : undefined}
+              aria-haspopup="true"
+              aria-expanded={Boolean(cropActionsMenuAnchor)}
+              onClick={handleCropActionsMenuOpen}
+              startIcon={<ImportExportIcon fontSize="small" />}
+              endIcon={!isPhone ? <KeyboardArrowDownIcon fontSize="small" /> : undefined}
+              sx={{ textTransform: 'none', whiteSpace: 'nowrap', minWidth: isPhone ? 36 : 'auto', px: isPhone ? 0.75 : 1.25, flexShrink: 0 }}
+            >
+              {isPhone ? null : t('cropActions.importExport')}
+            </Button>
+          ) : null}
+          <Menu
+            id="crop-actions-menu"
+            anchorEl={cropActionsMenuAnchor}
+            open={Boolean(cropActionsMenuAnchor)}
+            onClose={handleCropActionsMenuClose}
+          >
+            {cropLibraryAction ? (
+              <MenuItem
+                aria-label={cropLibraryAction.ariaLabel ?? cropLibraryAction.label}
+                onClick={() => {
+                  cropLibraryAction.onClick();
+                  handleCropActionsMenuClose();
+                }}
+                disabled={cropLibraryAction.disabled}
+              >
+                <ListItemIcon sx={{ minWidth: 32 }}>
+                  <NavEmojiIcon emoji={CROP_LIBRARY_EMOJI} sx={{ fontSize: 18, width: 18, height: 18 }} />
+                </ListItemIcon>
+                <ListItemText primary={cropLibraryAction.label} />
+              </MenuItem>
+            ) : null}
+            {cropImportExportActions.map((action) => (
+              <MenuItem
+                key={action.id}
+                aria-label={action.ariaLabel ?? action.label}
+                onClick={() => {
+                  action.onClick();
+                  handleCropActionsMenuClose();
+                }}
+                disabled={action.disabled}
+              >
+                <ListItemText primary={action.label} secondary={action.shortcutHint} />
+              </MenuItem>
+            ))}
+          </Menu>
+        </>
+      ) : null}
+      {isPublicCropLibraryPage && publicLibraryModerationAction ? (
+        <>
+          <Badge
+            badgeContent={publicLibraryModerationAction.badgeContent}
+            color="error"
+            overlap="rectangular"
+            sx={{
+              flexShrink: 0,
+              ...TOPBAR_BADGE_SX,
+            }}
+          >
+            <Button
+              size="medium"
+              variant="outlined"
+              onClick={(event) => setPublicLibraryModerationMenuAnchor(event.currentTarget)}
+              aria-label={publicLibraryModerationAction.ariaLabel ?? publicLibraryModerationAction.label}
+              aria-haspopup="true"
+              aria-expanded={Boolean(publicLibraryModerationMenuAnchor)}
+              disabled={publicLibraryModerationAction.disabled}
+              endIcon={<KeyboardArrowDownIcon fontSize="small" />}
+              sx={{
+                ...getStandardActionButtonSx(false),
+                flexShrink: 0,
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {publicLibraryModerationAction.label}
+            </Button>
+          </Badge>
+          <Menu
+            anchorEl={publicLibraryModerationMenuAnchor}
+            open={Boolean(publicLibraryModerationMenuAnchor)}
+            onClose={() => setPublicLibraryModerationMenuAnchor(null)}
+            anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+            transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+          >
+            {publicLibraryModerationAction.menuActions?.map((action) => (
+              <MenuItem
+                key={action.id}
+                onClick={() => { setPublicLibraryModerationMenuAnchor(null); action.onClick(); }}
+                disabled={action.disabled}
+                sx={action.destructive ? { color: 'error.main' } : undefined}
+              >
+                {action.destructive ? (
+                  <DeleteOutlineIcon fontSize="small" sx={{ mr: 1, color: 'error.main' }} />
+                ) : null}
+                {action.label}
+              </MenuItem>
+            ))}
+          </Menu>
+        </>
+      ) : null}
+      {(() => {
+        const groups: TopbarContextAction[][] = [];
+        // topbarPrimaryAction below already renders the location "add" action (via
+        // activeCreateActions), so skip it here to avoid a duplicate button on desktop.
+        [...topbarModeControls, ...topbarOverflowActions]
+          .filter((action) => action.id !== HIERARCHY_CREATE_LOCATION_ACTION_ID)
+          .forEach((action) => {
+          const lastGroup = groups[groups.length - 1];
+          if (!lastGroup || !action.groupId || lastGroup[0]?.groupId !== action.groupId) {
+            groups.push([action]);
+            return;
+          }
+          lastGroup.push(action);
+        });
+        return groups.map((group, index) => {
+          const isSegmentedGroup = group.length > 1 && group[0]?.groupId;
+          const content = group.map((action) => {
+            const isHierarchyCreateLocationAction = action.id === HIERARCHY_CREATE_LOCATION_ACTION_ID;
+            const isStandardAction = action.appearance === 'standard';
+            const button = isStandardAction ? (
+            <Button
+              key={action.id}
+              size="medium"
+              variant="outlined"
+              onClick={action.onClick}
+              aria-label={action.ariaLabel ?? action.label}
+              disabled={action.disabled}
+              sx={{
+                ...getStandardActionButtonSx(false),
+                flexShrink: 0,
+                whiteSpace: 'nowrap',
+                ...(action.hidden ? { display: 'none' } : {}),
+              }}
+            >
+              {action.label}
+            </Button>
+            ) : (
+            <Button
+              key={action.id}
+              size="small"
+              variant={isHierarchyCreateLocationAction || action.active ? 'contained' : 'outlined'}
+              color={action.active ? 'success' : isHierarchyCreateLocationAction ? 'primary' : 'inherit'}
+              onClick={action.onClick}
+              aria-label={action.ariaLabel ?? action.label}
+              aria-pressed={action.active}
+              disabled={action.disabled}
+              startIcon={isHierarchyCreateLocationAction && !isPhone ? <AddIcon fontSize="small" /> : undefined}
+              sx={isHierarchyCreateLocationAction
+                ? {
+                  textTransform: 'none',
+                  whiteSpace: 'nowrap',
+                  minWidth: isPhone ? 36 : 'auto',
+                  px: isPhone ? 0.75 : 1.25,
+                  flexShrink: 0,
+                  ...(action.hidden ? { display: 'none' } : {}),
+                }
+                : getSegmentedActionButtonSx({
+                  active: Boolean(action.active),
+                  hidden: Boolean(action.hidden),
+                })}
+              style={!isHierarchyCreateLocationAction && isMobile ? { minWidth: 0, paddingLeft: 8, paddingRight: 8, fontSize: '0.74rem' } : undefined}
+            >
+              {isHierarchyCreateLocationAction && isPhone ? <AddIcon fontSize="small" /> : action.label}
+            </Button>
+            );
+            return action.tooltip ? (
+              <AppTooltip key={action.id} title={action.tooltip}>
+                <Box component="span" sx={{ display: 'inline-flex', minWidth: 0 }}>{button}</Box>
+              </AppTooltip>
+            ) : React.cloneElement(button, { key: action.id });
+          });
+          return isSegmentedGroup ? (
+            <ButtonGroup
+              key={`group-${group[0]?.groupId}-${index}`}
+              size="small"
+              variant="outlined"
+              sx={{ ...segmentedButtonGroupSx, flexShrink: 0, minWidth: 0 }}
+            >
+              {content}
+            </ButtonGroup>
+          ) : (
+            <Box key={`group-${index}`} sx={{ display: 'inline-flex', flexShrink: 1, minWidth: 0 }}>{content}</Box>
+          );
+        });
+      })()}
+      {primaryActionButton}
+    </>
+  );
 
   return (
     <Box sx={{ display: 'flex', width: '100%', maxWidth: '100%', overflowX: 'hidden', minHeight: '100vh', bgcolor: 'surface.appBackground', position: 'relative', isolation: 'isolate', 'body.sticky-app-bar &': { overflowX: 'clip' } }}>
@@ -1084,7 +1310,7 @@ function RootLayout() {
           }}
         >
           {!isDesktopUp ? <IconButton aria-label={t('globalMenu.openMobileMenu')} onClick={() => setMobileNavOpen(true)} sx={{ width: COMPACT_TOPBAR_TOGGLE_SIZE, height: COMPACT_TOPBAR_TOGGLE_SIZE }}><MenuIcon /></IconButton> : null}
-          <Box sx={{
+          <Box ref={topbarTitleGroupRef} sx={{
             display: 'inline-flex',
             alignItems: 'center',
             gap: 0.5,
@@ -1153,203 +1379,15 @@ function RootLayout() {
                 <PageHelp pageKey={topbarHelpConfig.pageKey} ariaLabel={t('pageHelp.openAria', { label: topbarHelpConfig.label })} tooltip={topbarHelpConfig.label} />
               </Box>
             ) : null}
-            {topbarWorkspaceControls ? (!workspaceControlsWrapped ? workspaceTitleGroup : null) : titleActionButtons}
+            {titleControlsInActionRow ? null : titleControls}
           </Box>
           {!isCompactTopbar ? (
-          <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', minWidth: 0, maxWidth: '100%', flex: isFieldsBedsPage ? '1 1 auto' : 1, position: 'relative', zIndex: 1 }}>
+          <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', minWidth: 0, maxWidth: '100%', flex: isFieldsBedsPage ? '1 1 auto' : 1, position: 'relative', zIndex: 1 }}>
+            {pageActionsInActionRow ? null : (
             <Box ref={pageActionsRef} sx={{ display: 'flex', alignItems: 'center', gap: TOPBAR_ACTION_GROUP_GAP, minWidth: isFieldsBedsPage ? 'max-content' : 0, flex: 1, justifyContent: 'flex-end', pr: 0.5 }}>
-          {isCropsPage ? (
-            <>
-              {showCropImportExportButton ? (
-                <Button
-                  size="small"
-                  variant="outlined"
-                  aria-label={t('cropActions.openImportExport')}
-                  aria-controls={cropActionsMenuAnchor ? 'crop-actions-menu' : undefined}
-                  aria-haspopup="true"
-                  aria-expanded={Boolean(cropActionsMenuAnchor)}
-                  onClick={handleCropActionsMenuOpen}
-                  startIcon={<ImportExportIcon fontSize="small" />}
-                  endIcon={!isPhone ? <KeyboardArrowDownIcon fontSize="small" /> : undefined}
-                  sx={{ textTransform: 'none', whiteSpace: 'nowrap', minWidth: isPhone ? 36 : 'auto', px: isPhone ? 0.75 : 1.25, flexShrink: 0 }}
-                >
-                  {isPhone ? null : t('cropActions.importExport')}
-                </Button>
-              ) : null}
-              <Menu
-                id="crop-actions-menu"
-                anchorEl={cropActionsMenuAnchor}
-                open={Boolean(cropActionsMenuAnchor)}
-                onClose={handleCropActionsMenuClose}
-              >
-                {cropLibraryAction ? (
-                  <MenuItem
-                    aria-label={cropLibraryAction.ariaLabel ?? cropLibraryAction.label}
-                    onClick={() => {
-                      cropLibraryAction.onClick();
-                      handleCropActionsMenuClose();
-                    }}
-                    disabled={cropLibraryAction.disabled}
-                  >
-                    <ListItemIcon sx={{ minWidth: 32 }}>
-                      <NavEmojiIcon emoji={CROP_LIBRARY_EMOJI} sx={{ fontSize: 18, width: 18, height: 18 }} />
-                    </ListItemIcon>
-                    <ListItemText primary={cropLibraryAction.label} />
-                  </MenuItem>
-                ) : null}
-                {cropImportExportActions.map((action) => (
-                  <MenuItem
-                    key={action.id}
-                    aria-label={action.ariaLabel ?? action.label}
-                    onClick={() => {
-                      action.onClick();
-                      handleCropActionsMenuClose();
-                    }}
-                    disabled={action.disabled}
-                  >
-                    <ListItemText primary={action.label} secondary={action.shortcutHint} />
-                  </MenuItem>
-                ))}
-              </Menu>
-            </>
-          ) : null}
-          {isPublicCropLibraryPage && publicLibraryModerationAction ? (
-            <>
-              <Badge
-                badgeContent={publicLibraryModerationAction.badgeContent}
-                color="error"
-                overlap="rectangular"
-                sx={{
-                  flexShrink: 0,
-                  ...TOPBAR_BADGE_SX,
-                }}
-              >
-                <Button
-                  size="medium"
-                  variant="outlined"
-                  onClick={(event) => setPublicLibraryModerationMenuAnchor(event.currentTarget)}
-                  aria-label={publicLibraryModerationAction.ariaLabel ?? publicLibraryModerationAction.label}
-                  disabled={publicLibraryModerationAction.disabled}
-                  endIcon={<KeyboardArrowDownIcon fontSize="small" />}
-                  sx={{
-                    ...getStandardActionButtonSx(false),
-                    flexShrink: 0,
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {publicLibraryModerationAction.label}
-                </Button>
-              </Badge>
-              <Menu
-                anchorEl={publicLibraryModerationMenuAnchor}
-                open={Boolean(publicLibraryModerationMenuAnchor)}
-                onClose={() => setPublicLibraryModerationMenuAnchor(null)}
-                anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-                transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-              >
-                {publicLibraryModerationAction.menuActions?.map((action) => (
-                  <MenuItem
-                    key={action.id}
-                    onClick={() => { setPublicLibraryModerationMenuAnchor(null); action.onClick(); }}
-                    disabled={action.disabled}
-                    sx={action.destructive ? { color: 'error.main' } : undefined}
-                  >
-                    {action.destructive ? (
-                      <DeleteOutlineIcon fontSize="small" sx={{ mr: 1, color: 'error.main' }} />
-                    ) : null}
-                    {action.label}
-                  </MenuItem>
-                ))}
-              </Menu>
-            </>
-          ) : null}
-          {(() => {
-            const groups: TopbarContextAction[][] = [];
-            // topbarPrimaryAction below already renders the location "add" action (via
-            // activeCreateActions), so skip it here to avoid a duplicate button on desktop.
-            [...topbarModeControls, ...topbarOverflowActions]
-              .filter((action) => action.id !== HIERARCHY_CREATE_LOCATION_ACTION_ID)
-              .forEach((action) => {
-              const lastGroup = groups[groups.length - 1];
-              if (!lastGroup || !action.groupId || lastGroup[0]?.groupId !== action.groupId) {
-                groups.push([action]);
-                return;
-              }
-              lastGroup.push(action);
-            });
-            return groups.map((group, index) => {
-              const isSegmentedGroup = group.length > 1 && group[0]?.groupId;
-              const content = group.map((action) => {
-                const isHierarchyCreateLocationAction = action.id === HIERARCHY_CREATE_LOCATION_ACTION_ID;
-                const isStandardAction = action.appearance === 'standard';
-                const button = isStandardAction ? (
-                <Button
-                  key={action.id}
-                  size="medium"
-                  variant="outlined"
-                  onClick={action.onClick}
-                  aria-label={action.ariaLabel ?? action.label}
-                  disabled={action.disabled}
-                  sx={{
-                    ...getStandardActionButtonSx(false),
-                    flexShrink: 0,
-                    whiteSpace: 'nowrap',
-                    ...(action.hidden ? { display: 'none' } : {}),
-                  }}
-                >
-                  {action.label}
-                </Button>
-                ) : (
-                <Button
-                  key={action.id}
-                  size="small"
-                  variant={isHierarchyCreateLocationAction || action.active ? 'contained' : 'outlined'}
-                  color={action.active ? 'success' : isHierarchyCreateLocationAction ? 'primary' : 'inherit'}
-                  onClick={action.onClick}
-                  aria-label={action.ariaLabel ?? action.label}
-                  aria-pressed={action.active}
-                  disabled={action.disabled}
-                  startIcon={isHierarchyCreateLocationAction && !isPhone ? <AddIcon fontSize="small" /> : undefined}
-                  sx={isHierarchyCreateLocationAction
-                    ? {
-                      textTransform: 'none',
-                      whiteSpace: 'nowrap',
-                      minWidth: isPhone ? 36 : 'auto',
-                      px: isPhone ? 0.75 : 1.25,
-                      flexShrink: 0,
-                      ...(action.hidden ? { display: 'none' } : {}),
-                    }
-                    : getSegmentedActionButtonSx({
-                      active: Boolean(action.active),
-                      hidden: Boolean(action.hidden),
-                    })}
-                  style={!isHierarchyCreateLocationAction && isMobile ? { minWidth: 0, paddingLeft: 8, paddingRight: 8, fontSize: '0.74rem' } : undefined}
-                >
-                  {isHierarchyCreateLocationAction && isPhone ? <AddIcon fontSize="small" /> : action.label}
-                </Button>
-                );
-                return action.tooltip ? (
-                  <AppTooltip key={action.id} title={action.tooltip}>
-                    <Box component="span" sx={{ display: 'inline-flex', minWidth: 0 }}>{button}</Box>
-                  </AppTooltip>
-                ) : React.cloneElement(button, { key: action.id });
-              });
-              return isSegmentedGroup ? (
-                <ButtonGroup
-                  key={`group-${group[0]?.groupId}-${index}`}
-                  size="small"
-                  variant="outlined"
-                  sx={{ ...segmentedButtonGroupSx, flexShrink: 0, minWidth: 0 }}
-                >
-                  {content}
-                </ButtonGroup>
-              ) : (
-                <Box key={`group-${index}`} sx={{ display: 'inline-flex', flexShrink: 1, minWidth: 0 }}>{content}</Box>
-              );
-            });
-          })()}
-          {topbarWorkspaceControls && workspaceControlsWrapped ? null : primaryActionButton}
+              {pageActions}
             </Box>
+            )}
           {topbarPrimaryAction?.menuActions && topbarPrimaryAction.menuActions.length > 0 ? (
             <Menu
               id="topbar-primary-action-menu"
@@ -1810,9 +1848,15 @@ function RootLayout() {
             </Box>
           )}
         </Toolbar>
-        {topbarWorkspaceControls && workspaceControlsWrapped ? (
-          <Box data-testid="topbar-workspace-row" sx={{ px: { xs: 1, sm: 2, md: 3 }, pb: 1, minWidth: 0 }}>
-            {workspaceTitleGroup}
+        {(titleControlsInActionRow && titleControls) || pageActionsInActionRow ? (
+          <Box data-testid="topbar-workspace-row" sx={{ px: { xs: 1, sm: 2, md: 3 }, pb: 1, minWidth: 0,
+            display: 'flex', alignItems: 'center', flexWrap: 'wrap', columnGap: TOPBAR_ACTION_GROUP_GAP, rowGap: 1 }}>
+            {titleControlsInActionRow ? titleControls : null}
+            {pageActionsInActionRow ? (
+              <Box ref={pageActionsRef} sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: TOPBAR_ACTION_GROUP_GAP, minWidth: 0, pr: 0.5 }}>
+                {pageActions}
+              </Box>
+            ) : null}
           </Box>
         ) : null}
         {isCompactTopbar && hasMobileSecondaryRow ? (

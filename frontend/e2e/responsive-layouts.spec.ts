@@ -1,5 +1,8 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { expectNoHorizontalPageOverflow, loginWithDeterministicProject, MAIN_ROUTES, setViewportPreset, VIEWPORTS, waitForPageStable } from './utils';
+import {
+  expectNoHorizontalPageOverflow, expectTopbarControlsSeparate, loginWithDeterministicProject, MAIN_ROUTES, setViewportPreset,
+  VIEWPORTS, waitForPageStable,
+} from './utils';
 
 // <main> has no gutter below `sm`; these pages add the shared mobile inset
 // themselves (PageContainer `mobileInset`). `gutter` is the unchanged distance
@@ -53,6 +56,7 @@ test.describe('responsive layouts', () => {
           await page.evaluate(() => document.fonts.ready);
           await expect(page.getByRole('banner').getByRole('heading', { level: 1 })).toBeVisible();
           await expectNoHorizontalPageOverflow(page);
+          await expectTopbarControlsSeparate(page);
           // Artifacts support human visual review; they never gate on pixels.
           const path = testInfo.outputPath(`${route.key}-${viewport.key}.png`);
           await page.screenshot({ path, animations: 'disabled' });
