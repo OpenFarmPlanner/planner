@@ -252,6 +252,7 @@ export interface ManifestInput {
   crops: readonly Crop[];
   refs: readonly string[];
   records: readonly OfferRecord[];
+  template?: boolean;
 }
 
 const tableNames = (names: ExchangeSheetNames): [string, string][] => [
@@ -282,6 +283,7 @@ export const exchangeManifestSheet = (
     yield heading('properties');
     yield ['format', CROP_EXCHANGE_FORMAT];
     yield ['schema_version', String(CROP_SPREADSHEET_SCHEMA_VERSION)];
+    if (input.template) yield ['workbook_kind', 'import_template'];
     yield ['exported_at', formatIsoDate(exportedAt)];
     for (const [key, sheet] of tableNames(names)) yield [`table.${key}`, sheet];
     yield heading('columns');
@@ -309,26 +311,34 @@ export function exchangeSheets(
   culture: { columns: ManifestTable['columns']; rows: Iterable<readonly TabularCell[]>; values: ManifestInput['values'] },
   t: T,
   exportedAt: Date,
+  templateGuide?: { sheet: TabularSheet; table: ManifestTable },
 ): TabularSheet[] {
   const names = exchangeSheetNames(t);
   const records = offerRecords(crops, refs);
-  const offerColumns = tabularColumns(OFFER_COLUMNS, t);
-  const packageColumns = tabularColumns(PACKAGE_COLUMNS, t);
-  const healthColumns = tabularColumns(PLANT_HEALTH_COLUMNS, t);
+  const columnsFor = (columns: readonly ExchangeColumn[]) => tabularColumns(
+    templateGuide ? columns.filter(column => !column.hidden) : columns, t,
+  );
+  const offerColumns = columnsFor(OFFER_COLUMNS);
+  const packageColumns = columnsFor(PACKAGE_COLUMNS);
+  const healthColumns = columnsFor(PLANT_HEALTH_COLUMNS);
+  const layout = templateGuide ? { header: true } : undefined;
   return [
-    { name: names.cultures, rows: culture.rows },
-    sheetFromRecords(names.offers, offerColumns, offerRows(records, t)),
-    sheetFromRecords(names.packages, packageColumns, packageRows(records, t)),
-    sheetFromRecords(names.plantHealth, healthColumns, plantHealthRows(plantHealthRecords(crops, refs))),
+    { name: names.cultures, rows: culture.rows, layout },
+    sheetFromRecords(names.offers, offerColumns, offerRows(records, t), layout),
+    sheetFromRecords(names.packages, packageColumns, packageRows(records, t), layout),
+    sheetFromRecords(names.plantHealth, healthColumns, plantHealthRows(plantHealthRecords(crops, refs)), layout),
+    ...templateGuide ? [templateGuide.sheet] : [],
     exchangeManifestSheet(names, {
       tables: [
         { key: 'cultures', sheet: names.cultures, columns: culture.columns },
         { key: 'supplier_offers', sheet: names.offers, columns: manifestColumns(offerColumns) },
         { key: 'package_sizes', sheet: names.packages, columns: manifestColumns(packageColumns) },
         { key: 'plant_health', sheet: names.plantHealth, columns: manifestColumns(healthColumns) },
+        ...templateGuide ? [templateGuide.table] : [],
       ],
       values: [...culture.values, ...relatedTableValues(t)],
-      crops, refs, records,
-    }, t, exportedAt),
+      crops: templateGuide ? [] : crops, refs, records: templateGuide ? [] : records,
+      template: Boolean(templateGuide),
+    }, t, exportedAt, templateGuide ? { header: true, hidden: true } : undefined),
   ];
 }

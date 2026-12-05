@@ -880,6 +880,12 @@
       "speciesName": "Tomate",
       "varietyName": "Nantes 2",
       "supplierName": "Beispiel Saatgut",
+      "secondSupplierName": "Beispiel Gärtnerei",
+      "optionalSheets": "Du kannst „{{offers}}“, „{{packages}}“ und „{{plantHealth}}“ leer lassen oder entfernen. Befüllte Packungszeilen brauchen passende Lieferantendaten.",
+      "references": "Für die Zuordnung genügen Kultur, Sorte und Lieferant. Sprunglinks in Exporten sind Abkürzungen. Die technischen Schlüssel erzeugt der Export automatisch.",
+      "supplierExample": "Trage „{{sampleSupplier}}“ für „{{name}}“ und „{{sampleVariety}}“ in „{{offers}}“ ein. Verwende dieselben Namen in „{{packages}}“, etwa für 100 {{unit}} zu 4,50 EUR.",
+      "selection": "Trage in „{{column}}“ den Lieferanten für den Saatgutbedarf ein. Eine leere Zelle in der Vorlage behält die bisherige Auswahl bei. Die Lieferantendaten der Kultur müssen diesen Lieferanten enthalten.",
+      "plantHealth": "Wenn du „{{plantHealth}}“ verwendest, trage dieselben Namen mit der passenden Kultur und Sorte ein. Neue Namen werden als private Einträge importiert.",
       "directSownName": "Karotte",
       "goodNeighbours": "Basilikum; Tagetes | Schutz vor Schädlingen",
       "badNeighbours": "Kartoffel; Fenchel",
@@ -891,12 +897,12 @@
       "perennialName": "Rhabarber"
     },
     "help": {
-      "templateHint": "Noch keine passende Datei?",
+      "templateHint": "Die Vorlage enthält Beispiele für Kulturen und die optionalen Datenblätter.",
       "templateButton": "Vorlage herunterladen (.ods)",
       "templateButtonXlsx": "oder als Excel (.xlsx)",
       "toggle": "Welche Werte sind erlaubt?",
       "valuesTitle": "Erlaubte Werte",
-      "exportTip": "Am einfachsten: Exportiere deine Kulturen und nutze die Datei als Vorlage.",
+      "exportTip": "Nutze die Importvorlage für neue Daten oder exportiere bestehende Kulturen zum Bearbeiten.",
       "sections": {
         "basics": "Grundregeln",
         "varieties": "Kultur und Sorte",
@@ -909,7 +915,7 @@
       "basics": {
         "required": "Pflicht ist nur die Spalte „{{name}}“. Alle anderen Spalten dürfen leer sein oder ganz fehlen. Die Reihenfolge der Spalten ist egal.",
         "numbers": "Zahlen schreibst du mit Komma oder Punkt, z. B. 1,5 oder 1.5.",
-        "supplierNames": "Gib in „{{column}}“ eine JSON-Liste an, etwa {{example}}.",
+        "supplierNames": "Ältere Einblattdateien können in „{{column}}“ eine JSON-Liste angeben, etwa {{example}}.",
         "multipleValues": "Mehrere Werte in einer Zelle trennst du mit „;“, z. B. bei der Anbauart „{{example}}“.",
         "color": "Gib „{{column}}“ als Hex-Code an, z. B. #2E7D32. Neue Sorten erben bei leerer Zelle die Farbe der Kultur. Bei vorhandenen Kulturen und Sorten bleibt die Farbe bei leerer Zelle gleich. Mit inherit setzt du eine Sorte auf die Farbe der Kultur zurück."
       },
@@ -947,12 +953,12 @@
         "cultivation": "Anbau und Ertrag",
         "other": "Weitere Eigenschaften"
       },
-      "templateSamples": "Ersetze oder lösche die Beispielzeilen vor dem Import deiner Daten.",
+      "templateSamples": "Ersetze oder lösche die Beispielzeilen auf allen Datenblättern vor dem Import.",
       "templateError": "Die Vorlage konnte nicht geladen werden.",
       "suppliers": {
-        "tables": "Exportierte Dateien enthalten neben den Kulturen die Tabellen „{{offers}}“ und „{{packages}}“, mit einer Zeile je Lieferant und Kultur bzw. je Packungsgröße.",
+        "tables": "Die Vorlage und Exporte enthalten „{{offers}}“ mit einer Zeile je Lieferant und Kultur sowie „{{packages}}“ mit einer Zeile je Packungsgröße.",
         "keys": "Zeilen werden über Kultur, Sorte und Lieferant zugeordnet; Groß- und Kleinschreibung und zusätzliche Leerzeichen zählen nicht. Unbekannte, mehrdeutige oder doppelte Angaben stoppen den Import mit einem Hinweis auf die Zeile.",
-        "selection": "„{{column}}“ in den Kulturen legt den Lieferanten für den Saatgutbedarf fest. Eine leere Zelle hebt die Auswahl auf.",
+        "selection": "In einer Exportdatei hebt eine leere Zelle in „{{column}}“ die bisherige Auswahl auf.",
         "merge": "Vorhandene Lieferantendaten werden ergänzt, nicht ersetzt: Leere Zellen ändern nichts, und Lieferantendaten, die nur im Projekt stehen, bleiben erhalten."
       },
       "plantHealth": {

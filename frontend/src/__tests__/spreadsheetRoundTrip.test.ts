@@ -2,13 +2,14 @@ import i18n from '../i18n/config';
 import { SUPPORTED_LANGUAGES } from '../i18n/languages';
 import type { Crop, CropTimingWindow } from '../api/types';
 import { emptyTimingWindow, formatTimingWindows } from '../crops/timingWindows';
-import { buildCropImportTemplateRows } from '../crops/importTemplate';
+import { buildCropImportTemplateSheets } from '../crops/importTemplate';
 import { EXPORTED_CROP_COLUMNS } from '../crops/spreadsheetColumns';
-import { buildSpreadsheetFile, parseSpreadsheetRows } from '../crops/spreadsheetFile';
+import { buildSpreadsheetFile, parseSpreadsheetTables } from '../crops/spreadsheetFile';
 import { parseSpreadsheetFile } from '../crops/spreadsheetImport';
 import { strToU8, zipSync } from 'fflate';
 import { buildCropExchangeSheets, buildSheetData } from '../crops/spreadsheetExport';
 import { buildAllCropsExport } from '../crops/exportUtils';
+import { EXCHANGE_TABLE_COLUMNS, exchangeSheetNames, NAVIGATION_HEADER_KEYS } from '../crops/cropExchangeColumns';
 import type { PortableOffer } from '../crops/supplierOffers';
 import { writeCsvArchive, writeTabularFile } from '../export/tabularFile';
 import type { TabularSheet, TabularSheetCell } from '../export/tabularSheet';
@@ -433,23 +434,39 @@ describe('crop spreadsheet export → import round trip', () => {
 
   it('uses the database display name for the typed sample and refuses a missing profile', () => {
     const t = i18n.getFixedT('fr', 'crops');
-    const rows = buildCropImportTemplateRows(t, [{ ...TEMPLATE_SPECIES[0], display_name: 'Database potato label' }]);
+    const [culture] = buildCropImportTemplateSheets(t, [{ ...TEMPLATE_SPECIES[0], display_name: 'Database potato label' }]);
+    const rows = Array.from(culture.rows);
     expect(rows[3][0]).toBe('Database potato label');
-    expect(() => buildCropImportTemplateRows(t, [])).toThrow('The template crop species is unavailable.');
+    expect(() => buildCropImportTemplateSheets(t, [])).toThrow('The template crop species is unavailable.');
   });
 
-  it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))('fills every template column with a valid example and keeps ODS/XLSX identical (%s)', (language) => {
-    const rows = buildCropImportTemplateRows(i18n.getFixedT(language, 'crops'), TEMPLATE_SPECIES);
-    expect(rows[0]).toHaveLength(EXPORTED_CROP_COLUMNS.length);
-    for (const [index, column] of EXPORTED_CROP_COLUMNS.entries()) {
-      expect(rows.slice(1).some(row => row[index] !== null && row[index] !== undefined && row[index] !== ''), column.key).toBe(true);
+  it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))('fills the editable template columns and keeps ODS/XLSX identical (%s)', (language) => {
+    const t = i18n.getFixedT(language, 'crops');
+    const sheets = buildCropImportTemplateSheets(t, TEMPLATE_SPECIES).map(sheet => ({ ...sheet, rows: Array.from(sheet.rows) }));
+    const { cultures, offers, packages, plantHealth, guide, info } = exchangeSheetNames(t);
+    expect(sheets.map(sheet => sheet.name)).toEqual([cultures, offers, packages, plantHealth, guide, info]);
+    expect(sheets.at(-1)?.layout?.hidden).toBe(true);
+    const expectedTabularColumns = [
+      EXPORTED_CROP_COLUMNS.filter(column => column.key !== 'supplier_names'),
+      ...Object.values(EXCHANGE_TABLE_COLUMNS).map(columns => columns.filter(column => !column.hidden)),
+    ];
+    const navigation = Object.values(NAVIGATION_HEADER_KEYS).map(key => t(key));
+    for (const [index, columns] of expectedTabularColumns.entries()) {
+      const { rows, layout } = sheets[index];
+      expect(rows[0]).toHaveLength(columns.length);
+      expect(rows[0].some(cell => navigation.includes(String(cell)))).toBe(false);
+      expect(layout?.hiddenColumns).toBeUndefined();
+      for (const [col, column] of columns.entries()) {
+        expect(rows.slice(1).some(row => row[col] != null && row[col] !== ''), column.key).toBe(true);
+      }
     }
+    const expected = sheets.map(({ rows }) => rows.map(row => rows[0].map((_, index) => row[index] === '' ? null : row[index] ?? null)));
     const read = (format: 'ods' | 'xlsx') => {
-      const data = buildSpreadsheetFile(rows, format) as Uint8Array;
-      return parseSpreadsheetRows(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength), format)
-        .map(row => rows[0].map((_, index) => row[index] === '' ? null : row[index] ?? null));
+      const data = writeTabularFile(sheets, format) as Uint8Array<ArrayBuffer>;
+      const tables = parseSpreadsheetTables(data.buffer, format);
+      expect(tables.every(table => !table.formulas?.size)).toBe(true);
+      return tables.map(({ rows }) => rows.map(row => rows[0].map((_, index) => row[index] === '' ? null : row[index] ?? null)));
     };
-    const expected = rows.map(row => row.map(cell => cell === '' ? null : cell));
     expect(read('ods')).toEqual(expected);
     expect(read('xlsx')).toEqual(expected);
   });
@@ -461,10 +478,11 @@ describe('crop spreadsheet export → import round trip', () => {
     expect(result.warnings[0]).toContain('AUSSAAT   FREILAND');
   });
 
-  it.each(SUPPORTED_LANGUAGES.flatMap(({ code }) => (['csv', 'ods', 'xlsx'] as const).map(format => [code, format] as const)))('imports its own %s template without warnings (%s)', async (language, format) => {
+  it.each(SUPPORTED_LANGUAGES.flatMap(({ code }) => (['ods', 'xlsx'] as const).map(format => [code, format] as const)))('imports its own %s template without warnings (%s)', async (language, format) => {
     await i18n.changeLanguage(language);
-    const rows = buildCropImportTemplateRows(i18n.getFixedT(language, 'crops'), TEMPLATE_SPECIES);
-    const data = buildSpreadsheetFile(rows, format);
+    const t = i18n.getFixedT(language, 'crops');
+    const sheets = buildCropImportTemplateSheets(t, TEMPLATE_SPECIES);
+    const data = writeTabularFile(sheets, format);
     const result = await parseSpreadsheetFile(new File([data as BlobPart], `template.${format}`));
 
     expect(result.warnings).toEqual([]);
@@ -473,7 +491,13 @@ describe('crop spreadsheet export → import round trip', () => {
     expect(result.entries[0]).toMatchObject({
       nutrient_demand: 'high', cultivation_types: ['pre_cultivation'], seed_rate_pre_cultivation_unit: 'seeds_per_plant',
     });
-    expect(result.entries[1]).toMatchObject({ variety: 'Nantes 2', supplier_name: expect.any(String), cultivation_types: ['direct_sowing'], seed_rate_direct_unit: 'g_per_m2' });
+    expect(result.entries[1]).toMatchObject({
+      variety: 'Nantes 2', selected_supplier_name: t('import.template.supplierName'),
+      cultivation_types: ['direct_sowing'], seed_rate_direct_unit: 'g_per_m2', supplier_offers: [
+        { supplier_name: t('import.template.supplierName'), packages: [{ size_value: 100, size_unit: 'seeds', price: '4.5' }] },
+        { supplier_name: t('import.template.secondSupplierName'), packages: [{ size_value: 5, size_unit: 'g', price: '6' }] },
+      ],
+    });
     expect(result.entries[0]?.good_companions).toHaveLength(2);
     expect(result.entries[0]?.bad_companions).toHaveLength(2);
     expect(result.entries[2]).toMatchObject({ germination_temperature_requirement: 'cold_stratification', stratification_days_min: 28, stratification_temperature_max_c: 5 });
@@ -483,7 +507,83 @@ describe('crop spreadsheet export → import round trip', () => {
     });
     for (const entry of result.entries) expect(entry.notes).toContain(i18n.t('crops:import.template.sampleNote'));
     expect(result.entries[0].plant_health).toEqual({ entries: [{ name: i18n.t('crops:plantHealth.templateEntry') }] });
-    expect(result.entries.slice(1).map(entry => entry.plant_health)).toEqual([undefined, undefined, undefined]);
+    expect(result.entries[1].plant_health).toEqual(result.entries[0].plant_health);
+    expect(result.entries.slice(2).map(entry => entry.plant_health)).toEqual([undefined, undefined]);
+  });
+
+  const germanTemplate = () => buildCropImportTemplateSheets(i18n.getFixedT('de', 'crops'), TEMPLATE_SPECIES)
+    .map(sheet => ({ ...sheet, rows: Array.from(sheet.rows, row => [...row]) }));
+  const readTemplate = (sheets: TabularSheet[], format: 'ods' | 'xlsx') => parseSpreadsheetFile(
+    new File([writeTabularFile(sheets, format) as BlobPart], `template.${format}`),
+  );
+
+  it.each(['ods', 'xlsx'] as const)('matches edited template references in %s without row positions or keys', async format => {
+    const sheets = germanTemplate();
+    const t = i18n.getFixedT('de', 'crops');
+    const names = new Map([
+      [t('import.template.directSownName'), 'Wintermöhre'],
+      [t('import.template.varietyName'), 'Hofauswahl'],
+      [t('import.template.supplierName'), 'Samen aus der Region'],
+      [t('import.template.secondSupplierName'), 'Saatgut B'],
+    ]);
+    for (const sheet of sheets.slice(0, 4)) {
+      sheet.rows = sheet.rows.map(row => row.map(cell => typeof cell === 'string' ? names.get(cell) ?? cell : cell));
+    }
+    const [header, ...packages] = sheets[2].rows;
+    sheets[2].rows = [header, ...packages.reverse(), [' wintermöhre ', 'HOFAUSWAHL', 'Samen aus der Region', 200, t('form.packageUnitSeeds'), 7, 'EUR']];
+    const result = await readTemplate(sheets, format);
+    expect(result.blockingErrors).toBeUndefined();
+    expect(result.warnings).toEqual([]);
+    expect(result.entries.find(entry => entry.name === 'Wintermöhre')).toMatchObject({
+      variety: 'Hofauswahl', selected_supplier_name: 'Samen aus der Region',
+      supplier_offers: [
+        { supplier_name: 'Samen aus der Region', packages: [
+          { size_value: 100, size_unit: 'seeds', price: '4.5' }, { size_value: 200, size_unit: 'seeds', price: '7' },
+        ] },
+        { supplier_name: 'Saatgut B', packages: [{ size_value: 5, size_unit: 'g', price: '6' }] },
+      ],
+      plant_health: { entries: [{ name: t('plantHealth.templateEntry') }] },
+    });
+  });
+
+  it.each(['omitted', 'empty', 'packages-only'] as const)('leaves the selection unset when optional sheets are %s', async state => {
+    const [cultures, offers, packages, plantHealth, guide, info] = germanTemplate();
+    const t = i18n.getFixedT('de', 'crops');
+    const selection = cultures.rows[0].indexOf(t('history.fieldLabels.selectedSeedDemandSupplier'));
+    expect(selection).toBeGreaterThan(-1);
+    cultures.rows[2][selection] = null;
+    for (const sheet of [offers, packages, plantHealth]) sheet.rows = sheet.rows.slice(0, 1);
+    // Keep an empty packages sheet when the offers sheet has been removed.
+    const optional = state === 'empty' ? [offers, packages, plantHealth] : state === 'packages-only' ? [packages] : [];
+    const result = await readTemplate([cultures, ...optional, guide, info], 'xlsx');
+
+    expect(result.blockingErrors).toBeUndefined();
+    expect(result.entries).toHaveLength(4);
+    expect(result.entries.every(entry => !Object.hasOwn(entry, 'selected_supplier_name'))).toBe(true);
+    expect(result.entries[0].plant_health).toEqual({ entries: [{ name: t('plantHealth.templateEntry') }] });
+    if (state === 'empty') expect(result.entries.every(entry => Array.isArray(entry.supplier_offers) && !entry.supplier_offers.length)).toBe(true);
+    else expect(result.entries.every(entry => !Object.hasOwn(entry, 'supplier_offers'))).toBe(true);
+  });
+
+  it.each(['ods', 'xlsx'] as const)('accepts a minimal single-sheet %s file without metadata', async format => {
+    const t = i18n.getFixedT('de', 'crops');
+    const result = await readTemplate([{ name: 'Kulturen', rows: [[t('form.name'), t('form.variety')], ['Salat', 'Grüner Stern']] }], format);
+    expect(result.entries).toEqual([{ name: 'Salat', variety: 'Grüner Stern' }]);
+    expect(result.warnings).toEqual([]);
+  });
+
+  it('reports an ambiguous readable culture and a package row without its supplier sheet', async () => {
+    const [cultures, offers, packages, plantHealth, guide, info] = germanTemplate();
+    const missing = await readTemplate([cultures, packages, guide, info], 'ods');
+    expect(missing.entries).toEqual([]);
+    const t = i18n.getFixedT('de', 'crops');
+    expect(missing.blockingErrors).toContain(t('import.exchange.missingTable', { table: t('export.tables.supplierOffers') }));
+
+    cultures.rows.push([...cultures.rows[2]]);
+    const ambiguous = await readTemplate([cultures, offers, packages, plantHealth, guide, info], 'ods');
+    expect(ambiguous.entries).toEqual([]);
+    expect(ambiguous.blockingErrors?.some(message => message.includes(t('export.tables.supplierOffers'))
+      && message.includes(t('import.template.varietyName')) && message.includes('Zeile 2'))).toBe(true);
   });
 });
 

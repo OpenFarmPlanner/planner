@@ -106,9 +106,19 @@ for (const [language, { text, navigation, common }] of Object.entries(languages)
       for (const item of noted) expect(Object.keys(item.notes)).toEqual([language]);
       expect(saved.growth_duration_days).toBe(75);
       expect(saved.notes).toContain(text.import.template.sampleNote);
+      expect(saved.plant_health).toEqual({ entries: [{ name: text.plantHealth.templateEntry }] });
       const crops = await apiRequest<{ results: Crop[]; count: number }>(page, 'GET', '/crops/');
       const variety = crops.results.find(crop => crop.name === text.import.template.directSownName && crop.variety === text.import.template.varietyName);
       expect(variety).toBeDefined();
+      const selected = variety?.supplier_data?.find(offer => offer.supplier?.name === text.import.template.supplierName);
+      expect(variety?.selected_seed_demand_supplier).toBe(selected?.supplier?.id);
+      expect(variety?.supplier_data).toEqual(expect.arrayContaining([
+        expect.objectContaining({ supplier: expect.objectContaining({ name: text.import.template.supplierName }),
+          packaging_sizes: [{ size_value: 100, size_unit: 'seeds', price: '4.5000' }] }),
+        expect.objectContaining({ supplier: expect.objectContaining({ name: text.import.template.secondSupplierName }),
+          packaging_sizes: [{ size_value: 5, size_unit: 'g', price: '6.0000' }] }),
+      ]));
+      expect(variety?.plant_health).toEqual({ entries: [{ name: text.plantHealth.templateEntry }] });
       // Only a catalog-linked variety creates an automatic general crop.
       expect(crops.count).toBe(variety?.crop_species ? 5 : 4);
       if (variety?.crop_species) {

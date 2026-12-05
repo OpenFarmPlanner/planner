@@ -10,9 +10,9 @@ import type { TimingWindowKind } from '../api/types';
 import { formatIsoDate } from '../utils/isoDate';
 import { downloadTabularFile } from '../export/tabularFile';
 import type { SpreadsheetFormat } from './spreadsheetTypes';
-import { CROP_REF_KEY, cropRefs as buildCropRefs, exchangeSheets, type ExchangeTableKey } from './cropExchangeColumns';
-import { distinctHeadings, type TabularSheet } from '../export/tabularSheet';
-import { workbookSheets } from './cropWorkbook';
+import { CROP_REF_KEY, cropRefs as buildCropRefs, exchangeSheetNames, exchangeSheets, type ExchangeTableKey } from './cropExchangeColumns';
+import { distinctHeadings, type TabularCell, type TabularSheet } from '../export/tabularSheet';
+import { cropEditingGuide, workbookSheets } from './cropWorkbook';
 import { exportedPlantHealth, formatPlantHealthNames } from './plantHealthExchange';
 
 export type SpreadsheetExportFormat = SpreadsheetFormat;
@@ -115,6 +115,20 @@ function* cropSheetRows(
 
 // The editable import-template examples and existing round-trip callers use a matrix.
 export const buildSheetData = (...args: Parameters<typeof cropSheetRows>) => Array.from(cropSheetRows(...args));
+
+/** The editable workbook uses the portable schema and readable references without export-local keys. */
+export const buildEditableCropWorkbook = (
+  crops: Crop[], t: SheetT, exampleCells: readonly Readonly<Record<string, TabularCell>>[],
+): TabularSheet[] => {
+  const refs = buildCropRefs(crops);
+  const columns = portableCultureColumns(crops, t).slice(1);
+  const [, ...samples] = buildSheetData(crops, t, undefined, undefined, refs);
+  const rows = [columns.map(column => column.heading), ...samples.map((row, index) => (
+    columns.map((column, columnIndex) => exampleCells[index]?.[column.key] ?? row[columnIndex + 1])
+  ))];
+  const culture = { columns, rows, values: cultureValueLabels(crops, t) };
+  return exchangeSheets(crops, refs, culture, t, new Date(), cropEditingGuide(exchangeSheetNames(t), t, true));
+};
 
 /**
  * Cultures, supplier data, package sizes, pest and disease entries and the

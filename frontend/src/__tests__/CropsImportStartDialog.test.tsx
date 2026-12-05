@@ -75,7 +75,7 @@ describe('CropsImportStartDialog', () => {
 
     it('marks template rows as examples and documents the canonical timing header', () => {
       renderDialog();
-      expect(screen.getByText('Ersetze oder lösche die Beispielzeilen vor dem Import deiner Daten.')).toBeInTheDocument();
+      expect(screen.getByText('Ersetze oder lösche die Beispielzeilen auf allen Datenblättern vor dem Import.')).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: 'Welche Werte sind erlaubt?' }));
       expect(screen.getByText(/^Gilt für die Spalten .*Direktsaatfenster.*„Anbauart“ legt nur fest/)).toBeInTheDocument();
       expect(screen.getByText('„Erntedauer (Tage)“ zählt die Tage vom Erntebeginn bis zum Ernteende eines Anbauplans. '

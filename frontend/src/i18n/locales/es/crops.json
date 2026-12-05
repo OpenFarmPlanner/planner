@@ -910,6 +910,12 @@
       "speciesName": "Tomate",
       "varietyName": "Nantes 2",
       "supplierName": "Semillas Ejemplo",
+      "secondSupplierName": "Vivero de ejemplo",
+      "optionalSheets": "Puedes dejar vacías o quitar las hojas «{{offers}}», «{{packages}}» y «{{plantHealth}}». Cada fila de envase rellenada necesita datos del proveedor correspondiente.",
+      "references": "Vincula las filas por cultivo, variedad y proveedor. Los enlaces de las exportaciones son accesos directos. La exportación genera las claves técnicas automáticamente.",
+      "supplierExample": "Añade «{{sampleSupplier}}» para «{{name}}» y «{{sampleVariety}}» en «{{offers}}». Usa los mismos nombres en «{{packages}}», por ejemplo para 100 {{unit}} a 4,50 EUR.",
+      "selection": "Indica el proveedor para la demanda de semillas en «{{column}}». Una celda vacía de la plantilla conserva la selección actual. El proveedor debe figurar en los datos de proveedores del cultivo.",
+      "plantHealth": "Si usas «{{plantHealth}}», indica los mismos nombres junto con el cultivo y la variedad correspondientes. Los nombres nuevos se importan como entradas privadas.",
       "directSownName": "Zanahoria",
       "goodNeighbours": "Albahaca; Tagetes | Control de plagas",
       "badNeighbours": "Patata; Hinojo",
@@ -921,12 +927,12 @@
       "perennialName": "Ruibarbo"
     },
     "help": {
-      "templateHint": "¿Todavía no tienes un archivo adecuado?",
+      "templateHint": "La plantilla incluye ejemplos de cultivos y de las hojas de datos opcionales.",
       "templateButton": "Descargar plantilla (.ods)",
       "templateButtonXlsx": "o como Excel (.xlsx)",
       "toggle": "¿Qué valores se permiten?",
       "valuesTitle": "Valores permitidos",
-      "exportTip": "Lo más fácil: exporta tus cultivos y usa el archivo como plantilla.",
+      "exportTip": "Usa la plantilla para datos nuevos o exporta tus cultivos para editarlos.",
       "sections": {
         "basics": "Reglas básicas",
         "varieties": "Cultivo y variedad",
@@ -939,7 +945,7 @@
       "basics": {
         "required": "Solo la columna «{{name}}» es obligatoria. Las demás columnas pueden quedar vacías o faltar. El orden de las columnas no importa.",
         "numbers": "Escribe los números con coma o punto, p. ej. 1,5 o 1.5.",
-        "supplierNames": "Usa una lista JSON en «{{column}}», por ejemplo {{example}}.",
+        "supplierNames": "En archivos antiguos de una sola hoja, «{{column}}» puede contener una lista JSON, por ejemplo {{example}}.",
         "multipleValues": "Separa varios valores de una celda con «;», p. ej. tipos de cultivo «{{example}}».",
         "color": "Indica «{{column}}» en formato #RRGGBB, p. ej. #2E7D32. Si dejas la celda vacía, las variedades nuevas heredan el color del cultivo y las filas existentes conservan su color. Escribe inherit para restablecer el color heredado de una variedad."
       },
@@ -977,12 +983,12 @@
         "cultivation": "Cultivo y rendimiento",
         "other": "Otras propiedades"
       },
-      "templateSamples": "Sustituye o elimina las filas de ejemplo antes de importar tus datos.",
+      "templateSamples": "Sustituye o elimina las filas de ejemplo de todas las hojas de datos antes de importar.",
       "templateError": "No se ha podido cargar la plantilla.",
       "suppliers": {
-        "tables": "Además de los cultivos, los archivos exportados contienen las tablas «{{offers}}» y «{{packages}}», con una fila por proveedor y cultivo o por tamaño de envase.",
+        "tables": "La plantilla y las exportaciones incluyen «{{offers}}» con una fila por proveedor y cultivo, y «{{packages}}» con una fila por tamaño de envase.",
         "keys": "Las filas se vinculan por cultivo, variedad y proveedor, sin distinguir mayúsculas de minúsculas ni espacios de más. Los datos desconocidos, ambiguos o duplicados detienen la importación con un aviso que indica la fila.",
-        "selection": "«{{column}}» en los cultivos define el proveedor para la necesidad de semillas. Una celda vacía elimina la selección.",
+        "selection": "En una exportación, una celda vacía en «{{column}}» borra la selección actual.",
         "merge": "Los datos de proveedores existentes se completan, no se sustituyen: las celdas vacías no cambian nada y se conservan los datos de proveedores que solo existen en el proyecto."
       },
       "plantHealth": {

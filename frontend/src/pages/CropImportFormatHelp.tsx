@@ -1,11 +1,11 @@
 import { Alert, Box, Button, Collapse, List, ListItem, ListItemText, Typography } from '@mui/material';
 import FileDownloadOutlinedIcon from '@mui/icons-material/FileDownloadOutlined';
 import { useState } from 'react';
-import { downloadCropImportTemplate } from '../crops/importTemplate';
+import { downloadCropImportTemplate, type CropImportTemplateFormat } from '../crops/importTemplate';
 import { getLocalizedCropColumns, LIST_CELL_SEPARATOR, PLANT_HEALTH_STATE_LABELS } from '../crops/spreadsheetColumns';
 import { formatPlantHealthNames } from '../crops/plantHealthExchange';
 import { emptyTimingWindow, formatTimingWindow } from '../crops/timingWindows';
-import type { SpreadsheetExportFormat } from '../crops/spreadsheetExport';
+import { cropTemplateSupplierExample } from '../crops/cropWorkbook';
 import LoadRetryButton from '../components/LoadRetryButton';
 import { loadRetryAlertSx } from '../components/loadRetryStyles';
 
@@ -50,9 +50,9 @@ function groupEnumColumns(columns: LocalizedColumn[]): { key: ValueGroupKey; col
  */
 export function CropImportFormatHelp({ t }: { t: Translator }) {
   const [open, setOpen] = useState(false);
-  const [templatePending, setTemplatePending] = useState<SpreadsheetExportFormat | null>(null);
-  const [templateError, setTemplateError] = useState<SpreadsheetExportFormat | null>(null);
-  const downloadTemplate = async (format: SpreadsheetExportFormat) => {
+  const [templatePending, setTemplatePending] = useState<CropImportTemplateFormat | null>(null);
+  const [templateError, setTemplateError] = useState<CropImportTemplateFormat | null>(null);
+  const downloadTemplate = async (format: CropImportTemplateFormat) => {
     setTemplatePending(format);
     setTemplateError(null);
     try {
@@ -98,7 +98,14 @@ export function CropImportFormatHelp({ t }: { t: Translator }) {
       t('import.help.suppliers.tables', {
         offers: t('export.tables.supplierOffers'), packages: t('export.tables.packageSizes'),
       }),
+      t('import.template.optionalSheets', {
+        offers: t('export.tables.supplierOffers'), packages: t('export.tables.packageSizes'),
+        plantHealth: t('export.tables.plantHealth'),
+      }),
+      t('import.template.references'),
       t('import.help.suppliers.keys'),
+      cropTemplateSupplierExample(t),
+      t('import.template.selection', { column: portableHeader('supplier_name') }),
       t('import.help.suppliers.selection', { column: portableHeader('supplier_name') }),
       t('import.help.suppliers.merge'),
     ] },
@@ -112,6 +119,7 @@ export function CropImportFormatHelp({ t }: { t: Translator }) {
         ...Object.fromEntries(Object.entries(PLANT_HEALTH_STATE_LABELS).map(([state, label]) => [state, t(label)])),
       }),
       t('import.help.plantHealth.references', { table: t('export.tables.plantHealth') }),
+      t('import.template.plantHealth', { plantHealth: t('export.tables.plantHealth') }),
       t('import.help.plantHealth.legacy', { legacy: header('plant_health') }),
     ] },
     { key: 'quantities', rules: [

@@ -910,6 +910,12 @@
       "speciesName": "Tomate",
       "varietyName": "Nantes 2",
       "supplierName": "Semences Exemple",
+      "secondSupplierName": "Pépinière Exemple",
+      "optionalSheets": "Vous pouvez laisser « {{offers}} », « {{packages}} » et « {{plantHealth}} » vides ou les supprimer. Une ligne de conditionnement renseignée doit correspondre à des données fournisseur.",
+      "references": "Associez les lignes par culture, variété et fournisseur. Les liens dans les exports sont des raccourcis. L’export crée automatiquement les clés techniques.",
+      "supplierExample": "Saisissez « {{sampleSupplier}} » pour « {{name}} » et « {{sampleVariety}} » dans « {{offers}} ». Reprenez les mêmes noms dans « {{packages}} », par exemple pour 100 {{unit}} à 4,50 EUR.",
+      "selection": "Saisissez le fournisseur pour le besoin en semences dans « {{column}} ». Une cellule vide du modèle conserve le choix actuel. Ce fournisseur doit figurer dans les données fournisseur de la culture.",
+      "plantHealth": "Si vous utilisez « {{plantHealth}} », saisissez les mêmes noms avec leur culture et leur variété. Les nouveaux noms sont importés comme entrées privées.",
       "directSownName": "Carotte",
       "goodNeighbours": "Basilic; Tagète | Protection contre les ravageurs",
       "badNeighbours": "Pomme de terre; Fenouil",
@@ -921,12 +927,12 @@
       "perennialName": "Rhubarbe"
     },
     "help": {
-      "templateHint": "Pas encore de fichier adapté ?",
+      "templateHint": "Le modèle contient des exemples pour les cultures et les feuilles de données facultatives.",
       "templateButton": "Télécharger le modèle (.ods)",
       "templateButtonXlsx": "ou en Excel (.xlsx)",
       "toggle": "Quelles valeurs sont autorisées ?",
       "valuesTitle": "Valeurs autorisées",
-      "exportTip": "Le plus simple : exportez vos cultures et utilisez le fichier comme modèle.",
+      "exportTip": "Utilisez le modèle pour de nouvelles données ou exportez vos cultures pour les modifier.",
       "sections": {
         "basics": "Règles de base",
         "varieties": "Culture et variété",
@@ -939,7 +945,7 @@
       "basics": {
         "required": "Seule la colonne « {{name}} » est obligatoire. Toutes les autres colonnes peuvent rester vides ou manquer. L’ordre des colonnes n’a pas d’importance.",
         "numbers": "Écrivez les nombres avec une virgule ou un point, par ex. 1,5 ou 1.5.",
-        "supplierNames": "Utilisez une liste JSON dans « {{column}} », par exemple {{example}}.",
+        "supplierNames": "Les anciens fichiers à une seule feuille peuvent contenir une liste JSON dans « {{column}} », par exemple {{example}}.",
         "multipleValues": "Séparez plusieurs valeurs d’une cellule par « ; », par ex. les modes de culture « {{example}} ».",
         "color": "Indiquez « {{column}} » au format #RRGGBB, par exemple #2E7D32. Une cellule vide donne aux nouvelles variétés la couleur de leur culture et conserve la couleur des lignes existantes. Saisissez inherit pour rétablir la couleur héritée d’une variété."
       },
@@ -977,12 +983,12 @@
         "cultivation": "Culture et rendement",
         "other": "Autres propriétés"
       },
-      "templateSamples": "Remplacez ou supprimez les lignes d’exemple avant d’importer vos données.",
+      "templateSamples": "Avant l’import, remplacez ou supprimez les lignes d’exemple de chaque feuille de données.",
       "templateError": "Impossible de charger le modèle.",
       "suppliers": {
-        "tables": "En plus des cultures, les fichiers exportés contiennent les tableaux « {{offers}} » et « {{packages}} », avec une ligne par fournisseur et culture ou par conditionnement.",
+        "tables": "Le modèle et les exports contiennent « {{offers}} », avec une ligne par fournisseur et culture, et « {{packages}} », avec une ligne par conditionnement.",
         "keys": "Les lignes sont associées par culture, variété et fournisseur, sans tenir compte des majuscules, des minuscules ni des espaces en trop. Des indications inconnues, ambiguës ou en double arrêtent l’import avec un message indiquant la ligne.",
-        "selection": "« {{column}} » dans les cultures définit le fournisseur pour le besoin en semences. Une cellule vide supprime la sélection.",
+        "selection": "Dans un export, une cellule vide dans « {{column}} » efface le choix actuel.",
         "merge": "Les données fournisseurs existantes sont complétées, pas remplacées : les cellules vides ne changent rien et les données fournisseurs présentes uniquement dans le projet sont conservées."
       },
       "plantHealth": {

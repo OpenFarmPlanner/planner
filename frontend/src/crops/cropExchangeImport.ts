@@ -70,6 +70,8 @@ export interface ExportedRecord { crop: string; variety: string; supplier: strin
 export interface ExchangeTables {
   /** `legacy`: bracketed header keys (#2000–#2092), linked by keys only. */
   layout: 'legacy' | 'current';
+  /** Editable template without export-local keys or catalogue references. */
+  template?: boolean;
   cultures: SpreadsheetTable;
   /** The manifest's culture headings (normalized) → field key; they win over label lookups. */
   cultureHeadings: ReadonlyMap<string, string>;
@@ -314,10 +316,14 @@ function classifyCurrentTables(tables: SpreadsheetTable[], translators: T[]): Ex
     const version = Number(manifest.properties.get('schema_version'));
     if (!(version <= CROP_SPREADSHEET_SCHEMA_VERSION)) issues.push({ code: 'unsupported_version', table: manifestTable!.name });
   }
-  if (related.package_sizes && !related.supplier_offers) issues.push({ code: 'missing_table', table: 'supplier_offers' });
+  const template = manifest?.properties.get('workbook_kind') === 'import_template';
+  if (related.package_sizes && !related.supplier_offers && (!template || related.package_sizes.rows.length)) {
+    issues.push({ code: 'missing_table', table: 'supplier_offers' });
+  }
   const cultureSheet = manifest?.sheets.get('cultures');
   return {
     layout: 'current',
+    template,
     cultures: others.find(table => table.name === cultureSheet) ?? others.find(table => table.rows.length > 0) ?? { name: '', rows: [] },
     cultureHeadings: manifest?.headings.get('cultures') ?? new Map(),
     offers: related.supplier_offers,

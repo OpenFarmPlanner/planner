@@ -901,6 +901,12 @@
       "speciesName": "Tomate",
       "varietyName": "Nantes 2",
       "supplierName": "Sementes de Exemplo",
+      "secondSupplierName": "Viveiro de Exemplo",
+      "optionalSheets": "Pode deixar «{{offers}}», «{{packages}}» e «{{plantHealth}}» em branco ou removê-las. As linhas de embalagens preenchidas precisam dos dados do fornecedor correspondente.",
+      "references": "Associe as linhas pela cultura, variedade e fornecedor. As ligações nos ficheiros exportados são atalhos. A exportação cria automaticamente as chaves técnicas.",
+      "supplierExample": "Indique «{{sampleSupplier}}» para «{{name}}» e «{{sampleVariety}}» em «{{offers}}». Use os mesmos nomes em «{{packages}}», por exemplo para 100 {{unit}} a 4,50 EUR.",
+      "selection": "Indique o fornecedor para a necessidade de sementes em «{{column}}». Uma célula vazia no modelo mantém a seleção atual. O fornecedor tem de constar nos dados de fornecedores da cultura.",
+      "plantHealth": "Se utilizar «{{plantHealth}}», indique os mesmos nomes com a cultura e a variedade correspondentes. Os novos nomes são importados como entradas privadas.",
       "directSownName": "Cenoura",
       "goodNeighbours": "Manjericão; Tagetes | Controlo de pragas",
       "badNeighbours": "Batata; Funcho",
@@ -912,12 +918,12 @@
       "perennialName": "Ruibarbo"
     },
     "help": {
-      "templateHint": "Ainda não tem um ficheiro adequado?",
+      "templateHint": "O modelo inclui exemplos para as culturas e para as folhas de dados opcionais.",
       "templateButton": "Transferir modelo (.ods)",
       "templateButtonXlsx": "ou em Excel (.xlsx)",
       "toggle": "Quais os valores permitidos?",
       "valuesTitle": "Valores permitidos",
-      "exportTip": "A forma mais simples: exportar as culturas e utilizar o ficheiro como modelo.",
+      "exportTip": "Use o modelo para dados novos ou exporte as culturas existentes para as editar.",
       "sections": {
         "basics": "Regras básicas",
         "varieties": "Cultura e variedade",
@@ -930,7 +936,7 @@
       "basics": {
         "required": "Apenas a coluna «{{name}}» é obrigatória. Todas as outras colunas podem ficar vazias ou faltar por completo. A ordem das colunas não importa.",
         "numbers": "Os números escrevem-se com vírgula ou ponto, por exemplo 1,5 ou 1.5.",
-        "supplierNames": "Utiliza uma lista JSON em «{{column}}», por exemplo {{example}}.",
+        "supplierNames": "Os ficheiros antigos com uma só folha podem conter uma lista JSON em «{{column}}», por exemplo {{example}}.",
         "multipleValues": "Separe vários valores numa célula com «;», por exemplo tipos de cultivo «{{example}}».",
         "color": "Indique «{{column}}» no formato #RRGGBB, por exemplo #2E7D32. Se a célula estiver vazia, as variedades novas herdam a cor da cultura e as linhas existentes mantêm a sua cor. Introduza inherit para repor a cor herdada de uma variedade."
       },
@@ -968,12 +974,12 @@
         "cultivation": "Cultivo e rendimento",
         "other": "Outras propriedades"
       },
-      "templateSamples": "Substitua ou elimine as linhas de exemplo antes de importar os dados.",
+      "templateSamples": "Substitua ou elimine as linhas de exemplo de todas as folhas de dados antes de importar.",
       "templateError": "Não foi possível carregar o modelo.",
       "suppliers": {
-        "tables": "Além das culturas, os ficheiros exportados contêm as tabelas «{{offers}}» e «{{packages}}», com uma linha por fornecedor e cultura ou por tamanho de embalagem.",
+        "tables": "O modelo e os ficheiros exportados incluem «{{offers}}», com uma linha por fornecedor e cultura, e «{{packages}}», com uma linha por tamanho de embalagem.",
         "keys": "As linhas são ligadas por cultura, variedade e fornecedor, ignorando maiúsculas, minúsculas e espaços a mais. Dados desconhecidos, ambíguos ou duplicados interrompem a importação com um aviso que indica a linha.",
-        "selection": "«{{column}}» nas culturas define o fornecedor para as necessidades de sementes. Uma célula vazia remove a seleção.",
+        "selection": "Num ficheiro exportado, uma célula vazia em «{{column}}» limpa a seleção atual.",
         "merge": "Os dados do fornecedor existentes são completados, não substituídos: as células vazias não alteram nada e os dados que só existem no projeto mantêm-se."
       },
       "plantHealth": {

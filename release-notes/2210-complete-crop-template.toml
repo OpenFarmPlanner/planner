@@ -1,0 +1,25 @@
+id = "2210-complete-crop-template"
+category = "improved"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Die ODS- und XLSX-Importvorlagen enthalten jetzt Beispiele für Kulturen, Lieferantendaten, Packungsgrößen und Pflanzengesundheit."
+
+[text.en]
+summary = "ODS and XLSX import templates now include examples for crops, supplier data, package sizes and plant health."
+
+[text.es]
+summary = "Las plantillas ODS y XLSX incluyen ejemplos de cultivos, datos de proveedores, tamaños de envase y sanidad vegetal."
+
+[text.fr]
+summary = "Les modèles ODS et XLSX incluent des exemples de cultures, données fournisseurs, conditionnements et santé des plantes."
+
+[text.it]
+summary = "I modelli ODS e XLSX includono esempi per colture, dati dei fornitori, confezioni e salute delle piante."
+
+[text.nl]
+summary = "De ODS- en XLSX-importsjablonen bevatten nu voorbeelden voor gewassen, leveranciersgegevens, verpakkingsgroottes en plantgezondheid."
+
+[text.pt]
+summary = "Os modelos ODS e XLSX incluem exemplos de culturas, dados de fornecedores, tamanhos de embalagem e sanidade vegetal."

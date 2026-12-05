@@ -17,6 +17,28 @@ of writing into the new project. Legacy requests may omit this additive guard.
 This is the crops page's stateless import, distinct from the external agent
 API's draft-based preview/apply protocol.
 
+## Editable ODS and XLSX template (#2210)
+
+Each download uses the same localized columns and values as the portable
+export. It contains **Crops**, **Supplier data**, **Package sizes**,
+**Pests and diseases** and **Editing help**. The hidden file info sheet maps
+headings to fields. Users fill the visible names and values. The generated
+reference keys and navigation links belong to exports.
+
+Replace or delete sample rows on each data sheet before importing. A supplier
+row names its crop and variety. A package row uses the same crop, variety and
+supplier. For example, enter *Example Seeds* for *Carrot*, *Nantes 2* in
+**Supplier data**, then use those names in **Package sizes** for *100 seeds*
+at *EUR 4.50*. The preview checks conflicting or missing references and
+requires confirmation before changing existing crops.
+
+The supplier, package and plant health sheets in a template can be empty or
+removed. A blank seed demand supplier cell in a template keeps the current
+selection. A populated selection needs matching supplier data. A blank
+selection in a portable export still clears it. Template plant health names
+are private entries. Their source cell can express inheritance or an explicit
+empty selection, as in exports. Single-sheet crop files remain supported.
+
 ## Multi-value cells
 
 Inside a CSV, XLSX or ODS culture cell, `;` is the one separator between

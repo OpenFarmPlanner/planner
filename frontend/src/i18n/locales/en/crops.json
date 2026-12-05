@@ -880,6 +880,12 @@
       "speciesName": "Tomato",
       "varietyName": "Nantes 2",
       "supplierName": "Example Seeds",
+      "secondSupplierName": "Example Nursery",
+      "optionalSheets": "You can leave “{{offers}}”, “{{packages}}” and “{{plantHealth}}” empty or remove them. Filled package rows require matching supplier data.",
+      "references": "Match rows by crop, variety and supplier. Links in exports are shortcuts. The export generates the technical keys automatically.",
+      "supplierExample": "Enter “{{sampleSupplier}}” for “{{name}}” and “{{sampleVariety}}” in “{{offers}}”. Use the same names in “{{packages}}”, for example for 100 {{unit}} at EUR 4.50.",
+      "selection": "Enter the seed demand supplier in “{{column}}”. A blank template cell keeps the existing selection. The crop’s supplier data must include that supplier.",
+      "plantHealth": "If you use “{{plantHealth}}”, enter the same names with their crop and variety. New names import as private entries.",
       "directSownName": "Carrot",
       "goodNeighbours": "Basil; Marigold | Pest control",
       "badNeighbours": "Potato; Fennel",
@@ -891,12 +897,12 @@
       "perennialName": "Rhubarb"
     },
     "help": {
-      "templateHint": "No suitable file yet?",
+      "templateHint": "The template includes examples for crops and the optional data sheets.",
       "templateButton": "Download template (.ods)",
       "templateButtonXlsx": "or as Excel (.xlsx)",
       "toggle": "Which values are allowed?",
       "valuesTitle": "Allowed values",
-      "exportTip": "Easiest: export your crops and use the file as a template.",
+      "exportTip": "Use the template for new data or export your existing crops to edit them.",
       "sections": {
         "basics": "Basics",
         "varieties": "Crop and variety",
@@ -909,7 +915,7 @@
       "basics": {
         "required": "Only the “{{name}}” column is required. All other columns may be empty or missing entirely. The column order does not matter.",
         "numbers": "Write numbers with a comma or a point, e.g. 1,5 or 1.5.",
-        "supplierNames": "Use a JSON list in “{{column}}”, for example {{example}}.",
+        "supplierNames": "Older single-sheet files can include a JSON list in “{{column}}”, for example {{example}}.",
         "multipleValues": "Separate several values in one cell with “;”, e.g. cultivation types “{{example}}”.",
         "color": "Enter “{{column}}” as #RRGGBB, for example #2E7D32. New varieties inherit when the cell is blank. For existing crops, leave it blank to keep the current setting, or enter inherit to reset a variety."
       },
@@ -947,12 +953,12 @@
         "cultivation": "Cultivation and yield",
         "other": "Other properties"
       },
-      "templateSamples": "Replace or delete the example rows before importing your data.",
+      "templateSamples": "Replace or delete the sample rows on every data sheet before importing.",
       "templateError": "The template could not be loaded.",
       "suppliers": {
-        "tables": "Besides the crops, exported files contain the tables “{{offers}}” and “{{packages}}”, with one row per supplier and crop or per package size.",
+        "tables": "Templates and exports include “{{offers}}” with one row per supplier and crop, and “{{packages}}” with one row per package size.",
         "keys": "Rows are matched by crop, variety and supplier, ignoring upper and lower case and extra spaces. Unknown, ambiguous or duplicate entries stop the import with a message naming the row.",
-        "selection": "“{{column}}” in the crops sets the supplier for seed demand. An empty cell clears the selection.",
+        "selection": "In an export, a blank “{{column}}” cell clears the existing selection.",
         "merge": "Existing supplier data is added to, not replaced: empty cells change nothing, and supplier data that exists only in the project is kept."
       },
       "plantHealth": {
