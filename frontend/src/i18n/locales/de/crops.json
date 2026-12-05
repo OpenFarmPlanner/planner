@@ -1007,7 +1007,7 @@
       "valueChanged": "Lieferantendaten von {{supplier}}, {{field}}: {{current}} → {{new}}",
       "packageAdded": "Lieferantendaten von {{supplier}}: neue Packungsgröße {{package}} zu {{price}}",
       "packageRepriced": "Lieferantendaten von {{supplier}}, Packungsgröße {{package}}: {{current}} → {{new}}",
-      "exemptionRecheck": "Die Datei enthält Vermerke zur Ausnahmegenehmigung. Prüfe nach dem Import, ob sie für deinen Betrieb, die Verwendung und den Zeitraum gelten."
+      "exemptionRecheck": "Der Status zur Saatgut-Ausnahme bei {{suppliers}} ist ein manueller Vermerk. Gültigkeit für Betrieb, Verwendung und Zeitraum separat prüfen."
     }
   },
   "library": {

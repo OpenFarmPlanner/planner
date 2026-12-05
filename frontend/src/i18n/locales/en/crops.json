@@ -1007,7 +1007,7 @@
       "valueChanged": "Supplier data from {{supplier}}, {{field}}: {{current}} → {{new}}",
       "packageAdded": "Supplier data from {{supplier}}: new package size {{package}} at {{price}}",
       "packageRepriced": "Supplier data from {{supplier}}, package size {{package}}: {{current}} → {{new}}",
-      "exemptionRecheck": "The file contains seed exemption notes. After importing, check whether they apply to your farm, intended use and period."
+      "exemptionRecheck": "The seed exemption status for {{suppliers}} is a manual note. Check applicability for your farm, intended use and period."
     }
   },
   "library": {

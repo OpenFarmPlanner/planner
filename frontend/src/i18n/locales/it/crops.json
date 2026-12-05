@@ -1036,7 +1036,7 @@
       "valueChanged": "Dati di {{supplier}}, {{field}}: {{current}} → {{new}}",
       "packageAdded": "Dati di {{supplier}}: nuovo formato {{package}} a {{price}}",
       "packageRepriced": "Dati di {{supplier}}, formato {{package}}: {{current}} → {{new}}",
-      "exemptionRecheck": "Il file contiene note sulla deroga per le sementi. Dopo l’importazione verifica che valgano per la tua azienda, l’uso previsto e il periodo."
+      "exemptionRecheck": "Lo stato della deroga per le sementi di {{suppliers}} è una nota manuale. Verifica la validità per la tua azienda, l’uso previsto e il periodo."
     }
   },
   "library": {

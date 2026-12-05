@@ -89,7 +89,22 @@ function rewriteCell(path: string, editedPath: string, from: string, to: string)
   writeFileSync(editedPath, zipSync(files));
 }
 
-test('ODS and zipped CSV transfer complete supplier data; an added package and reimport keep local data', async ({ page, request }, testInfo) => {
+/** XLSX output may materialize an ODS validation range as cells with a style and no value. */
+function padCultureSheet(path: string) {
+  const files = unzipSync(readFileSync(path));
+  const name = 'xl/worksheets/sheet1.xml';
+  const sheet = strFromU8(files[name]);
+  const last = Number(Array.from(sheet.matchAll(/<row r="(\d+)"/g)).at(-1)?.[1]);
+  expect(last).toBeGreaterThan(1);
+  const padding = Array.from({ length: 1_000 }, (_, index) => {
+    const row = last + index + 1;
+    return `<row r="${row}"><c r="A${row}" s="1"/></row>`;
+  }).join('');
+  files[name] = strToU8(sheet.replace('</sheetData>', `${padding}</sheetData>`));
+  writeFileSync(path, zipSync(files));
+}
+
+test('ODS and padded XLSX preview supplier data; zipped CSV reimport keeps local packages', async ({ page, request }, testInfo) => {
   test.setTimeout(120_000);
   const scenario = 'portable-crop-suppliers';
   await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true, languageCode: 'de' });
@@ -122,6 +137,7 @@ test('ODS and zipped CSV transfer complete supplier data; an added package and r
     await apiRequest<CropRow>(page, 'POST', '/crops/', {
       name, variety: 'Late', supplier_data_input: [{ supplier_id: south.id }],
     });
+    await apiRequest<CropRow>(page, 'POST', '/crops/', { name: 'Phacelia', display_color: '#abcdef' });
 
     await page.goto(`/app/crops?cropId=${early.id}`);
     const path = await exportAll(page, testInfo, 'ods');
@@ -133,6 +149,8 @@ test('ODS and zipped CSV transfer complete supplier data; an added package and r
     expect(content).toContain(`<text:p>${de.export.links.noOffers}</text:p>`);
     expect(content).toContain(`table:name="${de.export.tables.info}" table:style-name="tah"`);
     expect(content).not.toContain('O1 · ');
+    const padded = await exportAll(page, testInfo, 'xlsx');
+    padCultureSheet(padded);
 
     // The zipped CSV of the same data, with a 250-seed package typed by crop, variety and supplier only.
     const archive = unzipSync(readFileSync(await exportAll(page, testInfo, 'csv')));
@@ -162,18 +180,32 @@ test('ODS and zipped CSV transfer complete supplier data; an added package and r
     await page.goto('/app/crops');
 
     const first = await openImport(page, path);
-    await expect(first.getByText(fill(de.import.offers.summary, { offers: 2, packages: 5 }), { exact: true }))
-      .toBeVisible();
-    await expect(first.getByText(fill(de.import.offers.selection, { supplier: NORTH }), { exact: true }))
-      .toBeVisible();
-    await expect(first.getByText(de.import.offers.exemptionRecheck, { exact: true })).toBeVisible();
-    await first.getByRole('button', { name: de.import.start, exact: true }).click();
+    await expect(first.getByText(`${de.import.newCrops} (4)`, { exact: true })).toBeVisible();
+    await first.getByRole('button', { name: de.import.close, exact: true }).click();
     await expect(first).toBeHidden();
-    await expect(page.getByText(fill(de.import.created_other, { count: 3 }), { exact: true })).toBeVisible();
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    const compact = await openImport(page, padded);
+    await expect(compact.getByText(`${de.import.newCrops} (4)`, { exact: true })).toBeVisible();
+    await expect(compact.getByText(fill(de.import.foundCount_other, { count: 4 }), { exact: true })).toBeVisible();
+    await expect(compact.getByText(de.import.invalidEntries)).toHaveCount(0);
+    await expect(compact.getByText(de.import.warnings)).toHaveCount(0);
+    await expect(compact.getByText('#abcdef')).toHaveCount(0);
+    await expect(compact.getByText(fill(de.import.offers.summary, { offers: 2, packages: 5 }), { exact: true }))
+      .toBeVisible();
+    await expect(compact.getByText(fill(de.import.offers.selection, { supplier: NORTH }), { exact: true }))
+      .toBeVisible();
+    const recheck = fill(de.import.offers.exemptionRecheck, { suppliers: NORTH });
+    await expect(compact.getByText(recheck, { exact: true })).toBeVisible();
+    await expect(compact.getByRole('alert')).toHaveCount(0);
+    await compact.getByRole('button', { name: de.import.start, exact: true }).click();
+    await expect(compact).toBeHidden();
+    await expect(page.getByText(fill(de.import.created_other, { count: 4 }), { exact: true })).toBeVisible();
+    await page.setViewportSize({ width: 1280, height: 720 });
 
     const rows = async () => (await apiRequest<{ results: CropRow[] }>(page, 'GET', '/crops/?page_size=100')).results;
     const imported = await rows();
-    expect(imported).toHaveLength(3);
+    expect(imported).toHaveLength(4);
     const importedEarly = imported.find(row => row.variety === 'Early')!;
     const importedLate = imported.find(row => row.variety === 'Late')!;
     const offerOf = (row: CropRow, supplier: string) => row.supplier_data.find(offer => offer.supplier.name === supplier)!;
@@ -215,7 +247,8 @@ test('ODS and zipped CSV transfer complete supplier data; an added package and r
     const repeat = await openImport(page, editedPath);
     // Only Early changes; the crop and Late match their rows and are not offered for overwriting (#2109).
     await expect(repeat.getByText(`${de.import.updateCandidates} (1)`, { exact: true })).toBeVisible();
-    await expect(repeat.getByRole('button', { name: `${de.import.unchangedCrops} (2)`, exact: true })).toBeVisible();
+    await expect(repeat.getByRole('button', { name: `${de.import.unchangedCrops} (3)`, exact: true })).toBeVisible();
+    await expect(repeat.getByText(recheck, { exact: true })).toHaveCount(0);
     await expect(repeat.getByText(fill(de.import.offers.packageAdded, {
       supplier: NORTH, package: '250 Korn', price: '9,50 EUR',
     }), { exact: true })).toBeVisible();
@@ -229,7 +262,7 @@ test('ODS and zipped CSV transfer complete supplier data; an added package and r
     await repeat.getByRole('button', { name: de.import.start, exact: true }).click();
     await expect(repeat).toBeHidden();
     await expect(page.getByText(
-      `${fill(de.import.updated_one, { count: 1 })}, ${fill(de.import.skipped_other, { count: 2 })}`, { exact: true },
+      `${fill(de.import.updated_one, { count: 1 })}, ${fill(de.import.skipped_other, { count: 3 })}`, { exact: true },
     )).toBeVisible();
 
     const after = await rows();
@@ -271,8 +304,8 @@ for (const format of ['xlsx', 'ods'] as const) {
       const [rejected, changed] = (await crops()).filter(crop => !crop.variety && crop.name !== 'Tomate')
         .sort((a, b) => a.id - b.id);
       await apiRequest(page, 'PATCH', `/crops/${rejected.id}/`, { display_color: '#123456' });
-      await apiRequest(page, 'PATCH', `/crops/${changed.id}/`, { notes: 'E2E Notiz aus der Datei' });
-      const added = await apiRequest<DemoCrop>(page, 'POST', '/crops/', { name: 'E2E Importkultur' });
+      await apiRequest(page, 'PATCH', `/crops/${changed.id}/`, { notes: 'E2E Notiz aus der Datei', display_color: '#aabbcc' });
+      const added = await apiRequest<DemoCrop>(page, 'POST', '/crops/', { name: 'E2E Importkultur', display_color: '#abcdef' });
       const path = await exportAll(page, testInfo, format, 'demo-crops');
       const exported = await crops();
 
@@ -295,7 +328,7 @@ for (const format of ['xlsx', 'ods'] as const) {
       await expect(roundTrip).toBeHidden();
 
       // A mixed file: one crop renamed since (new), one edited since (changed), one invalid colour (rejected).
-      await apiRequest(page, 'PATCH', `/crops/${changed.id}/`, { notes: 'E2E Notiz im Projekt' });
+      await apiRequest(page, 'PATCH', `/crops/${changed.id}/`, { notes: 'E2E Notiz im Projekt', display_color: '#abcabc' });
       await apiRequest(page, 'PATCH', `/crops/${added.id}/`, { name: 'E2E Importkultur umbenannt' });
       const editedPath = testInfo.outputPath(`demo-crops-mixed.${EXPORT_FORMATS[format].extension}`);
       rewriteCell(path, editedPath, '#123456', 'keine Farbe');
@@ -304,6 +337,9 @@ for (const format of ['xlsx', 'ods'] as const) {
       await expect(mixed.getByText(`${de.import.newCrops} (1)`, { exact: true })).toBeVisible();
       await expect(mixed.getByText(`${de.import.updateCandidates} (1)`, { exact: true })).toBeVisible();
       await expect(mixed.getByText(/E2E Notiz im Projekt → E2E Notiz aus der Datei/)).toBeVisible();
+      await expect(mixed.getByText('#abcabc', { exact: true })).toBeVisible();
+      await expect(mixed.getByText('#aabbcc', { exact: true })).toBeVisible();
+      await expect(mixed.getByText('#abcdef', { exact: true })).toHaveCount(0);
       await expect(mixed.getByRole('button', { name: `${de.import.unchangedCrops} (${exported.length - 3})`, exact: true }))
         .toHaveAttribute('aria-expanded', 'false');
       await expect(mixed.getByText(`${de.import.invalidEntries} (1)`, { exact: true })).toBeVisible();

@@ -21,11 +21,11 @@ import { FALLBACK_LANGUAGE, normalizeLanguageTag } from '../i18n/languages';
 import { groupImportPreview, isImportPreviewCurrent } from './cropImportPreview';
 import type { ImportDiffEntry, ImportPreviewResult } from './cropsPageUtils';
 import type { TFunction } from 'i18next';
-import { DISPLAY_COLOR_PATTERN, INHERIT_DISPLAY_COLOR } from '../crops/displayColor';
+import { DISPLAY_COLOR_PATTERN } from '../crops/displayColor';
 import { getCropFieldLabel } from './cropsHistoryUtils';
 import { formatImportDiffChange, formatImportFailure, formatImportValue, formatImportRowRanges } from './cropsImportUtils';
 import type { CropImportState } from './useCropImportState';
-import { formatNewCropOffers, hasExemptionNotes } from './cropImportOffers';
+import { changedOfferExemptionRecheck, formatNewCropOffers } from './cropImportOffers';
 
 type Translator = (key: string, options?: Record<string, unknown>) => string;
 
@@ -97,18 +97,13 @@ function NewCropsSection({ entries, t }: { entries: ImportPreviewResult[]; t: Tr
       </Typography>
       <List dense>
         {entries.map((result) => {
-          const color = result.import_data.display_color
-            || (result.import_data.variety ? INHERIT_DISPLAY_COLOR : undefined);
           const windows = result.import_data.timing_windows;
           const offers = formatNewCropOffers(result.import_data, cropsT);
           return (
             <ListItem key={result.index}>
               <ListItemText
                 primary={renderCropLabel(result)}
-                secondary={color || Array.isArray(windows) || offers.length ? <>
-                  {color ? <Box component="span" sx={{ display: 'block' }}>
-                    {cropsT('form.displayColor')} {'·'} <ColorValue value={color} t={cropsT} />
-                  </Box> : null}
+                secondary={Array.isArray(windows) || offers.length ? <>
                   {Array.isArray(windows) ? formatImportValue(windows, 'timing_windows', cropsT) : null}
                   {offers.map((line) => <Box key={line} component="span" sx={{ display: 'block' }}>{line}</Box>)}
                 </> : undefined}
@@ -156,11 +151,15 @@ function UpdateCandidatesSection({
                 secondary={diff.length ? t('import.fieldsChanged', { count: diff.length }) : undefined}
               />
               <Box sx={{ ml: 2, fontSize: '0.875rem' }}>
-                {diff.map((change, index) => (
-                  <Typography key={index} variant="caption" sx={{ display: "block", }} >
-                    <ImportDiffLine change={change} t={cropsT} language={language} />
-                  </Typography>
-                ))}
+                {diff.map((change, index) => {
+                  const exemption = changedOfferExemptionRecheck(change, cropsT);
+                  return (
+                    <Typography key={index} variant="caption" sx={{ display: 'block' }}>
+                      <ImportDiffLine change={change} t={cropsT} language={language} />
+                      {exemption && <Box component="span" sx={{ display: 'block' }}>{exemption}</Box>}
+                    </Typography>
+                  );
+                })}
                 {result.has_uncompared_fields && (
                   <Typography variant="caption" sx={{ display: 'block' }}>
                     {t('import.additionalFieldsForUpdate')}
@@ -308,10 +307,6 @@ export function CropsImportDialog({
               <Alert severity="info" role="status">{t('import.allCurrent', { count: groups.unchanged.length })}</Alert>
             )}
 
-            {/* Only rows the import writes bring notes to recheck. */}
-            {hasExemptionNotes([...groups.created, ...groups.changed]) && (
-              <Alert severity="info">{t('import.offers.exemptionRecheck')}</Alert>
-            )}
             <NewCropsSection entries={groups.created} t={t} />
             {duplicates.length > 0 && (
               <Box sx={{ mt: 2 }}>

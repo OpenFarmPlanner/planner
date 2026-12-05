@@ -1,0 +1,25 @@
+id = "2209-compact-crop-import"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Die Kulturimport-Vorschau ignoriert leere Tabellenzeilen und zeigt Hinweise zur Saatgut-Ausnahme direkt bei den betroffenen Lieferantendaten."
+
+[text.en]
+summary = "Crop import previews ignore empty spreadsheet rows and show seed exemption reminders next to the relevant supplier data."
+
+[text.es]
+summary = "La vista previa de la importación de cultivos omite las filas vacías y muestra los avisos sobre excepciones junto a los datos del proveedor correspondiente."
+
+[text.fr]
+summary = "L’aperçu de l’import de cultures ignore les lignes vides et affiche les rappels sur les dérogations semences près des données fournisseur concernées."
+
+[text.it]
+summary = "L’anteprima di importazione delle colture ignora le righe vuote e mostra i promemoria sulle deroghe accanto ai dati dei fornitori interessati."
+
+[text.nl]
+summary = "Het voorbeeld van de gewasimport slaat lege tabelrijen over en toont informatie over zaadontheffingen bij de betrokken leveranciersgegevens."
+
+[text.pt]
+summary = "A pré-visualização da importação de culturas ignora linhas vazias e mostra os avisos de derrogação junto aos dados dos fornecedores afetados."

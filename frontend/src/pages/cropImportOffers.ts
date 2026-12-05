@@ -5,7 +5,7 @@ import { formatOfferPrice } from '../utils/currency';
 import { getActiveFormattingLocale } from '../utils/numberLocalization';
 import type { PortableOffer, PortablePackage } from '../crops/supplierOffers';
 import { formatHistoryChangeValue } from './cropsHistoryUtils';
-import type { ImportDiffEntry, ImportPreviewResult } from './cropsPageUtils';
+import type { ImportDiffEntry } from './cropsPageUtils';
 
 /** Preview lines for the supplier offers, packages and selection of a portable file (#2000). */
 type ImportDiffChange = ImportDiffEntry;
@@ -80,6 +80,27 @@ const offersOf = (data: Record<string, unknown>): PortableOffer[] => (
   Array.isArray(data.supplier_offers) ? data.supplier_offers as PortableOffer[] : []
 );
 
+const isRecordedExemption = (status: unknown): boolean => (
+  typeof status === 'string' && status !== 'unknown' && Object.hasOwn(SEED_EXEMPTION_OPTIONS, status)
+);
+
+const formatExemptionRecheck = (names: string[], t: TFunction<'crops'>): string => (
+  t('import.offers.exemptionRecheck', {
+    suppliers: new Intl.ListFormat(getActiveFormattingLocale()).format(names),
+  })
+);
+
+export const changedOfferExemptionRecheck = (change: ImportDiffChange, t: TFunction<'crops'>): string | undefined => {
+  if (change.field !== 'supplier_offer' || !change.supplier) return undefined;
+  if (change.action === 'add' && isRecordedExemption((change.new as Partial<PortableOffer> | null)?.seed_exemption_status)) {
+    return formatExemptionRecheck([change.supplier], t);
+  }
+  if (change.action === 'update' && change.offer_field === 'seed_exemption_status' && isRecordedExemption(change.new)) {
+    return formatExemptionRecheck([change.supplier], t);
+  }
+  return undefined;
+};
+
 /** "Supplier data: 2 · Package sizes: 4" and the selection, for a crop the import creates. */
 export const formatNewCropOffers = (data: Record<string, unknown>, t: TFunction<'crops'>): string[] => {
   const offers = offersOf(data);
@@ -89,10 +110,7 @@ export const formatNewCropOffers = (data: Record<string, unknown>, t: TFunction<
   if (typeof data.selected_supplier_name === 'string' && data.selected_supplier_name) {
     lines.push(t('import.offers.selection', { supplier: data.selected_supplier_name }));
   }
+  const notedSuppliers = offers.filter(offer => isRecordedExemption(offer.seed_exemption_status)).map(offer => offer.supplier_name);
+  if (notedSuppliers.length) lines.push(formatExemptionRecheck(notedSuppliers, t));
   return lines;
 };
-
-/** Exemption notes are user statements about another farm, use or period. */
-export const hasExemptionNotes = (results: ImportPreviewResult[]): boolean => results.some(result => (
-  offersOf(result.import_data).some(offer => offer.seed_exemption_status && offer.seed_exemption_status !== 'unknown')
-));

@@ -52,7 +52,7 @@ const parseRawValue = (
   type: SpreadsheetColumnDef['type'],
   enumImport?: Record<string, string>,
 ): unknown => {
-  if (value === null || value === undefined || value === '') return undefined;
+  if (value === null || value === undefined || (typeof value === 'string' && !value.trim())) return undefined;
 
   if (type === 'timingWindows' || type === 'range' || type === 'jsonList') {
     // Kept as written: the backend import parses it and reports what it cannot.
@@ -179,8 +179,11 @@ const parseCultureRows = (
     });
   }
 
-  for (const [dataIndex, rawRow] of dataRows.entries()) {
-    const row = rawRow as (unknown | null)[];
+  for (const [dataIndex, row] of dataRows.entries()) {
+    // Office apps may materialize formatting and validation ranges as empty rows.
+    // Check the source cells before applying defaults, keeping zero, false and formulas.
+    if (!row.some((cell, index) => (cell !== null && String(cell).trim() !== '')
+      || isFormulaCell(table, dataIndex + 1, index))) continue;
     const entry: Record<string, unknown> = {};
     const healthCells: PlantHealthCultureCells = { names: null, state: null, formulaFields: [] };
 
