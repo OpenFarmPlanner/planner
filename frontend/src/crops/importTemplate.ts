@@ -1,13 +1,13 @@
 import { downloadTabularFile } from '../export/tabularFile';
 import type { Crop, CropSpecies } from '../api/types';
 import { fetchAllPaginated } from '../api/api';
-import { buildSheetData, type SpreadsheetExportFormat } from './spreadsheetExport';
-import { EXPORTED_CROP_COLUMNS } from './spreadsheetColumns';
+import { buildEditableCropWorkbook, type SpreadsheetExportFormat } from './spreadsheetExport';
 import { emptyTimingWindow } from './timingWindows';
 import { buildDownloadFilename } from '../utils/downloadFilename';
 
 type TemplateT = (key: string, options?: Record<string, unknown>) => string;
 type TemplateSpecies = Pick<CropSpecies, 'name' | 'display_name' | 'specific_property_profile'>;
+export type CropImportTemplateFormat = Exclude<SpreadsheetExportFormat, 'csv'>;
 
 
 /** Examples share the export schema; coverage tests require a value in every column. */
@@ -40,9 +40,22 @@ const buildTemplateCrops = (t: TemplateT, potatoSpecies: TemplateSpecies): Crop[
   },
   {
     name: t('import.template.directSownName'), variety: t('import.template.varietyName'),
-    seed_supplier: t('import.template.supplierName'),
     selected_seed_demand_supplier: 1,
-    supplier_data: [{ supplier_id: 1, supplier_name: t('import.template.supplierName') }],
+    supplier_data: [
+      {
+        supplier: { id: 1, name: t('import.template.supplierName'), homepage_url: 'https://seeds.example', allowed_domains: [] },
+        supplier_product_name: t('import.template.varietyName'), supplier_product_url: 'https://seeds.example/nantes',
+        supplier_url: 'https://seeds.example/shop', source_url: 'https://seeds.example/catalogue',
+        seed_status: 'organic', seed_exemption_status: 'not_required', germination_rate: 90,
+        package_currency: 'EUR', price: 4.5, notes: t('import.template.sampleNote'),
+        packaging_sizes: [{ size_value: 100, size_unit: 'seeds', price: '4.50' }],
+      },
+      {
+        supplier: { id: 2, name: t('import.template.secondSupplierName'), allowed_domains: [] },
+        seed_status: 'in_conversion', package_currency: 'EUR',
+        packaging_sizes: [{ size_value: 5, size_unit: 'g', price: '6.00' }],
+      },
+    ],
     botanical_name: 'Daucus carota', crop_family: 'Apiaceae', seed_type: 'open_pollinated', nutrient_demand: 'medium',
     cultivation_type: 'direct_sowing', cultivation_types: ['direct_sowing'],
     growth_duration_days: 100, harvest_duration_days: 28,
@@ -51,6 +64,7 @@ const buildTemplateCrops = (t: TemplateT, potatoSpecies: TemplateSpecies): Crop[
     default_harvest_unit: 'bunch', average_harvest_bunch_weight_g: 250,
     distance_within_row_cm: 4, row_spacing_cm: 25, sowing_depth_cm: 1, sowing_depth_max_cm: 1.5,
     seed_rate_direct_value: 0.7, seed_rate_direct_unit: 'g_per_m2', sowing_calculation_safety_percent_direct: 12,
+    plant_health: { entries: [{ name: t('plantHealth.templateEntry') }] },
     display_color_override: null, notes: t('import.template.sampleNote'),
     timing_windows: [
       { ...emptyTimingWindow('direct_sowing', 'decade'), start_month: 3, start_decade: 'early', end_month: 6, end_decade: 'late' },
@@ -79,30 +93,31 @@ const buildTemplateCrops = (t: TemplateT, potatoSpecies: TemplateSpecies): Crop[
   },
 ] as Crop[];
 
-export const buildCropImportTemplateRows = (t: TemplateT, species: readonly TemplateSpecies[]) => {
+export const buildCropImportTemplateSheets = (t: TemplateT, species: readonly TemplateSpecies[]) => {
   const potatoSpecies = species.find(item => item.specific_property_profile === 'solanum_tuberosum');
   if (!potatoSpecies || !(potatoSpecies.display_name || potatoSpecies.name)) {
     throw new Error('The template crop species is unavailable.');
   }
   const crops = buildTemplateCrops(t, potatoSpecies);
-  const rows = buildSheetData(crops, t);
-  const columnIndex = (key: string) => EXPORTED_CROP_COLUMNS.findIndex((column) => column.key === key);
-  rows[1][columnIndex('pre_cultivation_windows')] = '02b-03c';
-  rows[1][columnIndex('planting_windows')] = 'KW19-22';
-  rows[2][columnIndex('direct_sowing_windows')] = '03a-06c; W30';
-  rows[1][columnIndex('good_companions')] = t('import.template.goodNeighbours');
-  rows[1][columnIndex('bad_companions')] = t('import.template.badNeighbours');
+  const sampleCells: readonly Readonly<Record<string, string>>[] = [
+    {
+      pre_cultivation_windows: '02b-03c', planting_windows: 'KW19-22',
+      good_companions: t('import.template.goodNeighbours'), bad_companions: t('import.template.badNeighbours'),
+    },
+    { direct_sowing_windows: '03a-06c; W30' },
+  ];
   // Show valid negative answers in deprecated flag columns without inventing
   // a frost requirement for a crop that does not have one.
-  for (const [index, crop] of crops.entries()) {
-    for (const kind of ['cold', 'frost', 'light', 'dark'] as const) {
-      rows[index + 1][columnIndex(`germination_${kind}`)] = t(`detail.boolean.${crop.germination_types?.includes(kind) ? 'yes' : 'no'}`);
-    }
-  }
-  return rows;
+  const examples = crops.map((crop, index) => ({
+    ...sampleCells[index],
+    ...Object.fromEntries((['cold', 'frost', 'light', 'dark'] as const).map(kind => [
+      `germination_${kind}`, t(`detail.boolean.${crop.germination_types?.includes(kind) ? 'yes' : 'no'}`),
+    ])),
+  }));
+  return buildEditableCropWorkbook(crops, t, examples);
 };
 
-export const downloadCropImportTemplate = async (t: TemplateT, format: SpreadsheetExportFormat = 'ods'): Promise<void> => {
+export const downloadCropImportTemplate = async (t: TemplateT, format: CropImportTemplateFormat = 'ods'): Promise<void> => {
   const catalog = await fetchAllPaginated<CropSpecies>('/crop-species/');
-  downloadTabularFile([{ name: t('title'), rows: buildCropImportTemplateRows(t, catalog.results) }], format, buildDownloadFilename(t, 'cropTemplate', format));
+  downloadTabularFile(buildCropImportTemplateSheets(t, catalog.results), format, buildDownloadFilename(t, 'cropTemplate', format));
 };

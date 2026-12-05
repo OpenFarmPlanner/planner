@@ -152,7 +152,13 @@ const GUIDE_LINES = [
   'plantHealthNames', 'plantHealthSource', 'plantHealthReferences',
 ];
 
-function guideSheet(names: ExchangeSheetNames, t: T): { sheet: TabularSheet; table: ManifestTable } {
+export const cropTemplateSupplierExample = (t: T) => t('import.template.supplierExample', {
+  offers: t('export.tables.supplierOffers'), packages: t('export.tables.packageSizes'),
+  name: t('import.template.directSownName'), sampleVariety: t('import.template.varietyName'),
+  sampleSupplier: t('import.template.supplierName'), unit: t('form.packageUnitSeeds'),
+});
+
+export function cropEditingGuide(names: ExchangeSheetNames, t: T, template = false): { sheet: TabularSheet; table: ManifestTable } {
   const values = {
     crops: names.cultures, offers: names.offers, packages: names.packages, info: names.info,
     crop: t('export.columns.crop'), variety: t('form.variety'), supplier: t('export.columns.supplier'),
@@ -160,7 +166,16 @@ function guideSheet(names: ExchangeSheetNames, t: T): { sheet: TabularSheet; tab
     names: t('plantHealth.spreadsheet.names'), source: t('plantHealth.spreadsheet.state'),
     ...Object.fromEntries(Object.entries(PLANT_HEALTH_STATE_LABELS).map(([state, label]) => [state, t(label)])),
   };
-  const lines = GUIDE_LINES.map(line => ({ [WORKBOOK_COLUMN_KEYS.guide]: t(`export.guide.${line}`, values) }));
+  const instructions = template ? [
+    t('import.help.templateSamples'),
+    t('import.template.optionalSheets', values),
+    t('import.template.references'),
+    cropTemplateSupplierExample(t),
+    t('import.template.selection', { column: values.selection }),
+    ...['plantHealthNames', 'plantHealthSource'].map(line => t(`export.guide.${line}`, values)),
+    t('import.template.plantHealth', values),
+  ] : GUIDE_LINES.map(line => t(`export.guide.${line}`, values));
+  const lines = instructions.map(line => ({ [WORKBOOK_COLUMN_KEYS.guide]: line }));
   const columns = [{ key: WORKBOOK_COLUMN_KEYS.guide, header: t('export.tables.guide'), type: 'string' as const }];
   return {
     sheet: sheetFromRecords(names.guide, columns, lines, { header: true }),
@@ -196,7 +211,7 @@ export function workbookSheets(
   const offerColumns = workbookColumns(OFFER_KEYS, OFFER_COLUMNS, t);
   const packageColumns = workbookColumns(PACKAGE_KEYS, PACKAGE_COLUMNS, t);
   const healthColumns = workbookColumns(PLANT_HEALTH_KEYS, PLANT_HEALTH_COLUMNS, t);
-  const guide = guideSheet(names, t);
+  const guide = cropEditingGuide(names, t);
   return [
     {
       name: names.cultures,

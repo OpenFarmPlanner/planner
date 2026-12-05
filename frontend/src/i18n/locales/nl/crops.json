@@ -880,6 +880,12 @@
       "speciesName": "Tomaat",
       "varietyName": "Nantes 2",
       "supplierName": "Voorbeeldzaden",
+      "secondSupplierName": "Voorbeeldkwekerij",
+      "optionalSheets": "Je kunt ‘{{offers}}’, ‘{{packages}}’ en ‘{{plantHealth}}’ leeg laten of verwijderen. Een ingevulde verpakkingsrij heeft bijbehorende leveranciersgegevens nodig.",
+      "references": "Koppel rijen op gewas, ras en leverancier. Links in exportbestanden zijn snelkoppelingen. De export maakt de technische sleutels automatisch aan.",
+      "supplierExample": "Vul ‘{{sampleSupplier}}’ in voor ‘{{name}}’ en ‘{{sampleVariety}}’ in ‘{{offers}}’. Gebruik dezelfde namen in ‘{{packages}}’, bijvoorbeeld voor 100 {{unit}} à 4,50 EUR.",
+      "selection": "Vul de leverancier voor de zaadbehoefte in bij ‘{{column}}’. Een lege cel in het sjabloon behoudt de bestaande keuze. De leverancier moet in de leveranciersgegevens van het gewas staan.",
+      "plantHealth": "Als je ‘{{plantHealth}}’ gebruikt, vul je dezelfde namen met het bijbehorende gewas en ras in. Nieuwe namen worden als privévermeldingen geïmporteerd.",
       "directSownName": "Wortel",
       "goodNeighbours": "Basilicum; Afrikaantje | Plaagbestrijding",
       "badNeighbours": "Aardappel; Venkel",
@@ -891,12 +897,12 @@
       "perennialName": "Rabarber"
     },
     "help": {
-      "templateHint": "Nog geen geschikt bestand?",
+      "templateHint": "Het sjabloon bevat voorbeelden voor gewassen en de optionele gegevensbladen.",
       "templateButton": "Sjabloon downloaden (.ods)",
       "templateButtonXlsx": "of als Excel (.xlsx)",
       "toggle": "Welke waarden zijn toegestaan?",
       "valuesTitle": "Toegestane waarden",
-      "exportTip": "Het eenvoudigst: exporteer je gewassen en gebruik het bestand als sjabloon.",
+      "exportTip": "Gebruik het sjabloon voor nieuwe gegevens of exporteer je gewassen om ze te bewerken.",
       "sections": {
         "basics": "Basisregels",
         "varieties": "Gewas en ras",
@@ -909,14 +915,14 @@
       "basics": {
         "required": "Alleen de kolom ‘{{name}}’ is verplicht. Alle andere kolommen mogen leeg zijn of helemaal ontbreken. De volgorde van de kolommen maakt niet uit.",
         "numbers": "Schrijf getallen met een komma of een punt, bijvoorbeeld 1,5 of 1.5.",
-        "supplierNames": "Gebruik een JSON-lijst in ‘{{column}}’, bijvoorbeeld {{example}}.",
+        "supplierNames": "Oudere bestanden met één blad kunnen een JSON-lijst bevatten in ‘{{column}}’, bijvoorbeeld {{example}}.",
         "multipleValues": "Scheid meerdere waarden in één cel met ‘;’, bijvoorbeeld teeltwijzen ‘{{example}}’.",
         "color": "Geef ‘{{column}}’ op als #RRGGBB, bijvoorbeeld #2E7D32. Bij een lege cel nemen nieuwe rassen de kleur van het gewas over en behouden bestaande rijen hun kleur. Vul inherit in om een ras weer de kleur van het gewas te geven."
       },
       "varieties": {
         "withoutVariety": "Een rij zonder ‘{{variety}}’ beschrijft het gewas zelf.",
         "withVariety": "Een rij met ‘{{variety}}’ hoort bij dat gewas. Alles wat je leeg laat (bijvoorbeeld ‘{{nutrient}}’ of ‘{{cultivation}}’) wordt van het gewas overgenomen.",
-        "matching": "Een rij met dezelfde naam, hetzelfde ras en dezelfde leverancier als een bestaand gewas werkt dat pas bij na ‘{{confirm}}’."
+        "matching": "Het voorbeeld koppelt bestaande gewassen op naam en ras. Voor wijzigingen is ‘{{confirm}}’ nodig."
       },
       "quantities": {
         "wholeSeeds": "Is de eenheid ‘{{unit}}’, dan zijn alleen gehele getallen mogelijk.",
@@ -947,12 +953,12 @@
         "cultivation": "Teelt en opbrengst",
         "other": "Overige eigenschappen"
       },
-      "templateSamples": "Vervang of verwijder de voorbeeldrijen voordat je je gegevens importeert.",
+      "templateSamples": "Vervang of verwijder de voorbeeldrijen op elk gegevensblad voordat je importeert.",
       "templateError": "Het sjabloon kon niet worden geladen.",
       "suppliers": {
-        "tables": "Naast de gewassen bevatten geëxporteerde bestanden de tabellen ‘{{offers}}’ en ‘{{packages}}’, met één rij per leverancier en gewas of per verpakkingsgrootte.",
-        "keys": "Rijen worden gekoppeld via gewas, ras en leverancier; hoofdletters, kleine letters en extra spaties tellen niet. Onbekende, dubbelzinnige of dubbele gegevens stoppen de import met een melding die de rij noemt.",
-        "selection": "‘{{column}}’ in de gewassen bepaalt de leverancier voor de zaadbehoefte. Een lege cel heft de keuze op.",
+        "tables": "Het sjabloon en exportbestanden bevatten ‘{{offers}}’ met één rij per leverancier en gewas, en ‘{{packages}}’ met één rij per verpakkingsgrootte.",
+        "keys": "Bij het koppelen tellen hoofdletters en extra spaties niet mee. Onbekende, dubbelzinnige of dubbele verwijzingen geven een melding bij de betreffende rij.",
+        "selection": "In een exportbestand wist een lege cel in ‘{{column}}’ de bestaande keuze.",
         "merge": "Bestaande leveranciersgegevens worden aangevuld, niet vervangen: lege cellen veranderen niets en leveranciersgegevens die alleen in het project staan, blijven behouden."
       },
       "plantHealth": {

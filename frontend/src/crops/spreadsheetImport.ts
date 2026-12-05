@@ -127,8 +127,8 @@ const portableCultureKeys = (headerRow: readonly (string | null)[], exchange: Ex
 
 /**
  * The culture rows of a flat sheet or of the cultures table. In a portable
- * export (`exchange`), the Supplier column states the seed-demand selection
- * explicitly: a blank cell means none.
+ * export (`exchange`), an empty Supplier cell clears the seed-demand
+ * selection. An empty cell in the editable template leaves it alone.
  */
 const parseCultureRows = (
   table: SpreadsheetTable, translators: CropT[], exchange: ExchangeTables | null,
@@ -228,7 +228,8 @@ const parseCultureRows = (
     }
 
     if (portable) {
-      entry[SELECTED_SUPPLIER_KEY] = typeof entry.supplier_name === 'string' ? entry.supplier_name : null;
+      if (typeof entry.supplier_name === 'string') entry[SELECTED_SUPPLIER_KEY] = entry.supplier_name;
+      else if (!exchange?.template) entry[SELECTED_SUPPLIER_KEY] = null;
       delete entry.supplier_name;
     }
     entries.push(normalizeImportCropEntry(entry));
@@ -300,7 +301,8 @@ export const parseSpreadsheetFile = async (file: File): Promise<SpreadsheetParse
   const health = applyPlantHealthCells({
     entries: parsed.entries, cells: plantHealth, rowNumbers: parsed.rowNumbers, cultureTable: cultures.name,
     table: exchange?.plantHealth, cultures: cultureIndexOf ?? undefined,
-    readColumns: exchange ? plantHealthReadColumns(exchange.layout) : undefined, requireTable: Boolean(exchange),
+    readColumns: exchange ? plantHealthReadColumns(exchange.layout) : undefined,
+    requireTable: Boolean(exchange && !exchange.template),
   });
   issues.push(...health.issues);
   const t = i18n.getFixedT(currentLanguage, 'crops');

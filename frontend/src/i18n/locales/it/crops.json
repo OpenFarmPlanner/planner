@@ -901,6 +901,12 @@
       "speciesName": "Pomodoro",
       "varietyName": "Nantes 2",
       "supplierName": "Sementi di esempio",
+      "secondSupplierName": "Vivaio di esempio",
+      "optionalSheets": "Puoi lasciare vuoti o rimuovere «{{offers}}», «{{packages}}» e «{{plantHealth}}». Le righe di confezioni compilate richiedono i dati del fornitore corrispondente.",
+      "references": "Abbina le righe per coltura, varietà e fornitore. I collegamenti negli export sono scorciatoie. L’esportazione genera automaticamente le chiavi tecniche.",
+      "supplierExample": "Inserisci «{{sampleSupplier}}» per «{{name}}» e «{{sampleVariety}}» in «{{offers}}». Usa gli stessi nomi in «{{packages}}», per esempio per 100 {{unit}} a 4,50 EUR.",
+      "selection": "Indica il fornitore per il fabbisogno di sementi in «{{column}}». Una cella vuota nel modello conserva la scelta attuale. Il fornitore deve figurare nei dati dei fornitori della coltura.",
+      "plantHealth": "Se usi «{{plantHealth}}», inserisci gli stessi nomi con la coltura e la varietà corrispondenti. I nuovi nomi sono importati come voci private.",
       "directSownName": "Carota",
       "goodNeighbours": "Basilico; Tagete | Controllo dei parassiti",
       "badNeighbours": "Patata; Finocchio",
@@ -912,12 +918,12 @@
       "perennialName": "Rabarbaro"
     },
     "help": {
-      "templateHint": "Non hai ancora un file adatto?",
+      "templateHint": "Il modello include esempi per le colture e per i fogli di dati facoltativi.",
       "templateButton": "Scarica modello (.ods)",
       "templateButtonXlsx": "oppure come Excel (.xlsx)",
       "toggle": "Quali valori sono consentiti?",
       "valuesTitle": "Valori consentiti",
-      "exportTip": "Il modo più semplice: esporta le tue colture e usa il file come modello.",
+      "exportTip": "Usa il modello per i dati nuovi o esporta le colture esistenti per modificarle.",
       "sections": {
         "basics": "Regole di base",
         "varieties": "Coltura e varietà",
@@ -930,14 +936,14 @@
       "basics": {
         "required": "È obbligatoria solo la colonna «{{name}}». Tutte le altre colonne possono restare vuote o mancare del tutto. L’ordine delle colonne non conta.",
         "numbers": "Scrivi i numeri con la virgola o il punto, es. 1,5 o 1.5.",
-        "supplierNames": "Usa un elenco JSON in «{{column}}», ad esempio {{example}}.",
+        "supplierNames": "I vecchi file con un solo foglio possono contenere un elenco JSON in «{{column}}», ad esempio {{example}}.",
         "multipleValues": "Separa più valori in una cella con «;», es. tipi di coltivazione «{{example}}».",
         "color": "Indica «{{column}}» nel formato #RRGGBB, ad esempio #2E7D32. Con una cella vuota, le nuove varietà ereditano il colore della coltura e le righe esistenti mantengono il loro colore. Inserisci inherit per ripristinare il colore ereditato di una varietà."
       },
       "varieties": {
         "withoutVariety": "Una riga senza «{{variety}}» descrive la coltura stessa.",
         "withVariety": "Una riga con «{{variety}}» appartiene a quella coltura. Tutto ciò che lasci vuoto (es. «{{nutrient}}» o «{{cultivation}}») viene ripreso dalla coltura.",
-        "matching": "Una riga con nome, varietà e fornitore uguali a una coltura esistente la aggiorna solo dopo «{{confirm}}»."
+        "matching": "L’anteprima abbina le colture esistenti per nome e varietà. Per modificarle, seleziona «{{confirm}}»."
       },
       "quantities": {
         "wholeSeeds": "Se l’unità è «{{unit}}», sono possibili solo numeri interi.",
@@ -968,12 +974,12 @@
         "cultivation": "Coltivazione e resa",
         "other": "Altre proprietà"
       },
-      "templateSamples": "Sostituisci o elimina le righe di esempio prima di importare i tuoi dati.",
+      "templateSamples": "Sostituisci o elimina le righe di esempio da ogni foglio dei dati prima di importare.",
       "templateError": "Impossibile caricare il modello.",
       "suppliers": {
-        "tables": "Oltre alle colture, i file esportati contengono le tabelle «{{offers}}» e «{{packages}}», con una riga per fornitore e coltura o per formato.",
-        "keys": "Le righe vengono collegate per coltura, varietà e fornitore, ignorando maiuscole, minuscole e spazi in eccesso. Dati sconosciuti, ambigui o doppi interrompono l’importazione con un messaggio che indica la riga.",
-        "selection": "«{{column}}» nelle colture stabilisce il fornitore per il fabbisogno di sementi. Una cella vuota rimuove la selezione.",
+        "tables": "Il modello e gli export includono «{{offers}}», con una riga per fornitore e coltura, e «{{packages}}», con una riga per formato di confezione.",
+        "keys": "Per l’abbinamento non contano maiuscole, minuscole e spazi aggiuntivi. I riferimenti sconosciuti, ambigui o duplicati sono segnalati nella riga interessata.",
+        "selection": "In un export, una cella vuota in «{{column}}» annulla la scelta attuale.",
         "merge": "I dati del fornitore esistenti vengono completati, non sostituiti: le celle vuote non cambiano nulla e i dati presenti solo nel progetto restano."
       },
       "plantHealth": {
