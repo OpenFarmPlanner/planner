@@ -764,6 +764,34 @@ describe('portable crop export with supplier offers (#2000)', () => {
   const setCell = (tables: Tables, table: number, row: number, key: string, value: TabularSheetCell) => {
     tables[table].rows[row][manifestColumn(tables, tables[table].name, key)] = value;
   };
+
+  it.each(['xlsx', 'ods', 'csv'] as const)('ignores workbook padding in %s and keeps populated rows', async format => {
+    const exportT = i18n.getFixedT('de', 'crops');
+    const tables = materialize(buildCropExchangeSheets(OFFER_CROPS, exportT));
+    const crops = tables[CULTURES].rows;
+    const rowSpacing = manifestColumn(tables, tables[CULTURES].name, 'row_spacing_cm');
+    setCell(tables, CULTURES, 1, 'row_spacing_cm', ' \t ');
+    setCell(tables, CULTURES, 2, 'row_spacing_cm', 0);
+    crops.push(...Array.from({ length: 1_000 }, () => [null, ' \t ']));
+    tables[OFFERS].rows.push([null, ' \t ']);
+    tables[PACKAGES].rows.push([null, ' \t ']);
+
+    const clean = await parseSpreadsheetFile(writeFile(tables, format));
+    expect(clean.skippedRows).toBe(0);
+    expect(clean.warnings).toEqual([]);
+    expect(clean.blockingErrors).toBeUndefined();
+    expect(clean.entries.map(entry => entry.name)).toEqual(OFFER_CROPS.map(crop => crop.name));
+    expect(clean.entries[0]).not.toHaveProperty('row_spacing_cm');
+    expect(clean.entries[1]).toHaveProperty('row_spacing_cm', 0);
+    expect(comparable(clean.entries[0].supplier_offers)).toEqual(comparable(expected[0].supplier_offers));
+
+    const nameless = Array<TabularSheetCell>(rowSpacing + 1).fill(null);
+    nameless[rowSpacing] = 0;
+    crops.push(nameless);
+    const invalid = await parseSpreadsheetFile(writeFile(tables, format));
+    expect(invalid.skippedRows).toBe(1);
+    expect(invalid.entries).toEqual(clean.entries);
+  });
   it.each<[string, (tables: Tables) => void, string]>([
     ['supplier data of a crop that is not listed', tables => setCell(tables, OFFERS, 1, 'crop_name', 'Kale'),
       'import.exchange.cropNotFound'],

@@ -204,22 +204,25 @@ describe('CropsImportDialog', () => {
           validCount: 2,
           previewResults: [
             { index: 0, status: 'create', import_data: {
-              name: 'Karotte', selected_supplier_name: north, supplier_offers: [
+              name: 'Karotte', variety: 'Früh', display_color: '#123456', selected_supplier_name: north, supplier_offers: [
                 { supplier_name: north, seed_exemption_status: 'unknown', packages: [{}, {}] },
                 { supplier_name: 'Sementes', seed_exemption_status: 'approved', packages: [{}] },
               ],
             } },
             { index: 1, status: 'update_candidate', import_data: { name: 'Bohne' }, diff: [
               { field: 'supplier_offer', action: 'add', supplier: 'Sementes', current: null,
-                new: { supplier_name: 'Sementes', packages: [{}, {}] } },
+                new: { supplier_name: 'Sementes', seed_exemption_status: 'approved', packages: [{}, {}] } },
               { field: 'supplier_offer', action: 'update', supplier: north, offer_field: 'seed_status',
                 current: 'conventional', new: 'organic' },
+              { field: 'supplier_offer', action: 'update', supplier: north, offer_field: 'seed_exemption_status',
+                current: 'unknown', new: 'not_required' },
               { field: 'supplier_offer', action: 'add_package', supplier: north, currency: 'EUR', current: null,
                 new: { size_value: 100, size_unit: 'seeds', price: '4.0000' } },
               { field: 'supplier_offer', action: 'update_package', supplier: north, currency: 'EUR',
                 current: { size_value: 10, size_unit: 'g', price: '2.5000' },
                 new: { size_value: 10, size_unit: 'g', price: '0.0000' } },
               { field: 'selected_seed_demand_supplier', current: null, new: north },
+              { field: 'display_color', current: '#abcdef', new: '#765432' },
             ] },
           ],
         })}
@@ -232,8 +235,16 @@ describe('CropsImportDialog', () => {
       />,
     );
 
-    expect(screen.getByText('import.offers.exemptionRecheck')).toBeInTheDocument();
-    expect(screen.getByText('Lieferantendaten: 2 · Packungsgrößen: 3')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    const newCrop = screen.getByText('Karotte (Früh)').closest('li')!;
+    const changedCrop = screen.getByText('Bohne').closest('li')!;
+    expect(within(newCrop).getByText(/Saatgut-Ausnahme bei Sementes ist ein manueller Vermerk/)).toBeVisible();
+    expect(within(changedCrop).getByText(/Saatgut-Ausnahme bei Sementes ist ein manueller Vermerk/)).toBeVisible();
+    expect(within(changedCrop).getByText(`Der Status zur Saatgut-Ausnahme bei ${north} ist ein manueller Vermerk. Gültigkeit für Betrieb, Verwendung und Zeitraum separat prüfen.`)).toBeVisible();
+    expect(within(newCrop).getByText('Lieferantendaten: 2 · Packungsgrößen: 3')).toBeInTheDocument();
+    expect(within(newCrop).queryByText('#123456')).not.toBeInTheDocument();
+    expect(within(changedCrop).getByText('#abcdef')).toBeVisible();
+    expect(within(changedCrop).getByText('#765432')).toBeVisible();
     expect(screen.getByText(`Für den Saatgutbedarf ausgewählt: ${north}`)).toBeInTheDocument();
     expect(screen.getByText('Neue Lieferantendaten von Sementes · Packungsgrößen: 2')).toBeInTheDocument();
     expect(screen.getByText(`Lieferantendaten von ${north}, Saatgutstatus: Konventionell → Bio`)).toBeInTheDocument();
@@ -248,7 +259,7 @@ describe('CropsImportDialog', () => {
       import_data: { name: 'Karotte', supplier_offers: [{ supplier_name: 'A', seed_exemption_status: 'unknown', packages: [] }] },
     }] })} hasImportableEntries confirmUpdates={false} onConfirmUpdatesChange={vi.fn()}
     onClose={vi.fn()} onImportStart={vi.fn()} t={t} />);
-    expect(screen.queryByText('import.offers.exemptionRecheck')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Saatgut-Ausnahme bei/)).not.toBeInTheDocument();
     expect(screen.getByText('Lieferantendaten: 1 · Packungsgrößen: 0')).toBeInTheDocument();
   });
 
@@ -393,7 +404,7 @@ describe('CropsImportDialog', () => {
 
       expect(screen.getByRole('status')).toHaveTextContent('import.allCurrent:2');
       // Unchanged offers are not imported again, so their exemption notes need no recheck.
-      expect(screen.queryByText('import.offers.exemptionRecheck')).not.toBeInTheDocument();
+      expect(screen.queryByText(/Saatgut-Ausnahme bei/)).not.toBeInTheDocument();
       expect(screen.getByText('import.warnings (1)')).toBeInTheDocument();
       expect(screen.getByText('1 neighbour is kept as text: Blühstreifen')).toBeInTheDocument();
       expect(screen.queryByText(/import\.invalidEntries/)).not.toBeInTheDocument();

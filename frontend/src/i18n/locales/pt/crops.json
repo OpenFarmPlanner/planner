@@ -1036,7 +1036,7 @@
       "valueChanged": "Dados de {{supplier}}, {{field}}: {{current}} → {{new}}",
       "packageAdded": "Dados de {{supplier}}: novo tamanho de embalagem {{package}} a {{price}}",
       "packageRepriced": "Dados de {{supplier}}, tamanho de embalagem {{package}}: {{current}} → {{new}}",
-      "exemptionRecheck": "O ficheiro contém notas sobre a autorização de derrogação para sementes. Após a importação, verifique se se aplicam à exploração, à utilização prevista e ao período."
+      "exemptionRecheck": "O estado da autorização de derrogação para sementes de {{suppliers}} é uma nota manual. Verifique se se aplica à exploração, à utilização prevista e ao período."
     }
   },
   "library": {

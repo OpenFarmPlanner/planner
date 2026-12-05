@@ -1037,7 +1037,7 @@
       "valueChanged": "Données fournisseurs de {{supplier}}, {{field}} : {{current}} → {{new}}",
       "packageAdded": "Données fournisseurs de {{supplier}} : nouveau conditionnement {{package}} à {{price}}",
       "packageRepriced": "Données fournisseurs de {{supplier}}, conditionnement {{package}} : {{current}} → {{new}}",
-      "exemptionRecheck": "Le fichier contient des notes de dérogation pour les semences. Après l’import, vérifiez qu’elles s’appliquent à votre exploitation, à l’usage prévu et à la période."
+      "exemptionRecheck": "Le statut de dérogation semences pour {{suppliers}} est une note manuelle. Vérifiez sa validité pour votre exploitation, l’usage prévu et la période."
     }
   },
   "library": {

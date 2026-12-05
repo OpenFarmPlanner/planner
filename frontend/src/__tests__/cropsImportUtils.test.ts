@@ -156,6 +156,15 @@ describe('analyzeCropImportJson', () => {
     }
   });
 
+  it('retains explicit values and a selection clear in JSON, and rejects a populated nameless entry', () => {
+    const entry = { name: 'Tomate', row_spacing_cm: 0, germination_cold: false, selected_supplier_name: null };
+    const result = analyzeCropImportJson(JSON.stringify({ type: 'crops', crops: [entry, { row_spacing_cm: 0 }] }), t);
+
+    expect(result).toEqual({
+      status: 'ready', originalCount: 2, validEntries: [entry], rowNumbers: [1], invalidEntries: ['import.invalidEntry 2'],
+    });
+  });
+
   it('distinguishes "nothing to import" from "nothing usable"', () => {
     // The two produce different messages, because the fix is different: one
     // is the wrong file, the other is a file missing crop names.

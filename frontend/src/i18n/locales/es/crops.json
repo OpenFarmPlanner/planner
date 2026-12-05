@@ -1037,7 +1037,7 @@
       "valueChanged": "Datos de {{supplier}}, {{field}}: {{current}} → {{new}}",
       "packageAdded": "Datos de {{supplier}}: nuevo tamaño de envase {{package}} a {{price}}",
       "packageRepriced": "Datos de {{supplier}}, tamaño de envase {{package}}: {{current}} → {{new}}",
-      "exemptionRecheck": "El archivo contiene notas sobre la excepción para las semillas. Tras la importación, comprueba si son válidas para tu explotación, el uso previsto y el período."
+      "exemptionRecheck": "El estado de la excepción de semillas de {{suppliers}} es una nota manual. Comprueba si se aplica a tu explotación, uso previsto y período."
     }
   },
   "library": {

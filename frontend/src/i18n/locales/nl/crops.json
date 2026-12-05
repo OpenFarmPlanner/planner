@@ -1007,7 +1007,7 @@
       "valueChanged": "Leveranciersgegevens van {{supplier}}, {{field}}: {{current}} → {{new}}",
       "packageAdded": "Leveranciersgegevens van {{supplier}}: nieuwe verpakkingsgrootte {{package}} voor {{price}}",
       "packageRepriced": "Leveranciersgegevens van {{supplier}}, verpakkingsgrootte {{package}}: {{current}} → {{new}}",
-      "exemptionRecheck": "Het bestand bevat notities over zaadontheffingen. Controleer na de import of ze gelden voor je bedrijf, het beoogde gebruik en de periode."
+      "exemptionRecheck": "De status van de zaadontheffing voor {{suppliers}} is een handmatige notitie. Controleer of die geldt voor je bedrijf, het beoogde gebruik en de periode."
     }
   },
   "library": {

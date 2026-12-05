@@ -167,9 +167,10 @@ Reimporting the same file is a no-op: the preview shows the crop as unchanged
 and apply skips it without a write (see [Preview groups](#preview-groups-2109)).
 
 The preview lists new supplier data with their package count, changed values,
-added and repriced packages and a changed selection. Exemption notes in rows
-the import writes show a hint to recheck their applicability for the target
-farm, use and period. Supplier data, suppliers and the selection are written in the same
+added and repriced packages and a changed selection. A new or changed exemption
+note has an inline hint by the affected supplier data. It is a manual record
+whose applicability to the target farm, use and period needs a separate check.
+Supplier data, suppliers and the selection are written in the same
 transaction and grouped history entry as the crop, so the grouped undo
 reverts them together.
 
@@ -394,12 +395,17 @@ the preview in `cropImportPreview.ts` and never compares values itself:
   kind), dropped cells and timing-window notes. A warning never counts as an
   invalid entry, so the app's own export round-trips without one.
 
+Spreadsheet rows containing only empty cells or whitespace are ignored,
+including formatted padding produced by office applications. A populated row
+without a crop name still appears in the count of rejected rows. The preview
+shows meaningful display-colour changes for existing crops and invalid colour
+values that need correcting.
+
 When every row is unchanged and nothing is new, changed, rejected, duplicate or
 unreadable, the dialog says that all crops are already current and offers
 only Close; warnings stay visible. It never says so while any row was
 rejected or skipped, or names a neighbour stored with the other kind: such a
-row is unchanged, but the file and the farm disagree. The reminder to recheck
-seed exemption notes only counts rows the import writes.
+row is unchanged, but the file and the farm disagree.
 
 Apply decides "unchanged" again, against the crop as it is then: the browser
 sends every valid row, neighbours included, and the `crops` phase skips a
