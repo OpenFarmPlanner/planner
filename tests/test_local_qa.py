@@ -14,6 +14,71 @@ from unittest.mock import Mock, patch
 TOOLS = Path(__file__).resolve().parents[1] / "scripts/local_qa"
 with patch.object(sys, "path", [str(TOOLS), *sys.path]):
     import start as qa
+    from qa_evidence import screenshot_evidence
+
+
+class LocalQAScreenshotEvidenceTests(unittest.TestCase):
+    def test_gallery_and_criteria_share_the_same_scenario_evidence(self):
+        captures = {
+            "overview.png": {
+                "caption": "Nach der Anmeldung öffnet sich die Update-Übersicht automatisch.",
+                "criterionIds": ["automatic-overview", "release-metadata"],
+            },
+            "history.png": {
+                "caption": "Mehr → Was ist neu? öffnet den manuell gewählten Verlauf.",
+                "criterionIds": ["manual-history", "release-metadata"],
+            },
+        }
+        card = {
+            "criteria": [
+                {"id": "manual-history"}, {"id": "release-metadata"},
+                {"id": "automatic-overview"}, {"id": "repeat-suppression"},
+            ],
+            "screenshotEvidence": captures,
+        }
+
+        view = screenshot_evidence(card, ["overview.png", "history.png"])
+
+        self.assertEqual(view["gallery"], [
+            {"path": "overview.png", **captures["overview.png"]},
+            {"path": "history.png", **captures["history.png"]},
+        ])
+        self.assertEqual(view["byCriterion"], {
+            "manual-history": ["history.png"],
+            "release-metadata": ["overview.png", "history.png"],
+            "automatic-overview": ["overview.png"],
+            "repeat-suppression": [],
+        })
+
+    def test_legacy_gallery_keeps_viewer_paths_without_inventing_a_caption(self):
+        card = {
+            "screenshots": ["screenshots/legacy.png"],
+            "criteria": [{"text": "Original acceptance criterion", "evidence": "Interaction test"}],
+            "commit": "recorded-commit",
+        }
+        before = json.dumps(card)
+
+        self.assertEqual(screenshot_evidence(card, card["screenshots"]), {
+            "gallery": [{"path": "screenshots/legacy.png", "caption": None, "criterionIds": []}],
+            "byCriterion": {},
+        })
+        self.assertEqual(json.dumps(card), before)
+
+    def test_rejects_mislabeled_or_unmapped_evidence(self):
+        for caption, ids, path, error in (
+            (" ", ["history"], "history.png", "Missing scenario caption"),
+            ("Manual route", [], "history.png", "Provide criterion IDs"),
+            ("Manual route", ["unknown"], "history.png", "Unknown criterion ID"),
+            ("Manual route", ["history", "history"], "history.png", "Repeated criterion ID"),
+            ("Manual route", ["history"], "different.png", "unknown paths"),
+        ):
+            with self.subTest(error=error):
+                card = {
+                    "criteria": [{"id": "history"}],
+                    "screenshotEvidence": {path: {"caption": caption, "criterionIds": ids}},
+                }
+                with self.assertRaisesRegex(ValueError, error):
+                    screenshot_evidence(card, ["history.png"])
 
 
 class LocalQAUpdateTests(unittest.TestCase):

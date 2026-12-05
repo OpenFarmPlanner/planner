@@ -1136,6 +1136,91 @@ QA cards use full-viewport screenshots at their original resolution. Open
 an image to review the layout, then use the viewer’s zoom to read labels,
 values and dialog text.
 
+### Screenshot evidence
+
+Use two to four targeted captures when they cover the visual cases. Record a
+short German caption for each new capture. Name the scenario, the action or
+automatic trigger, and the result visible in the image. Include viewport or
+locale when it changes what the reviewer should see. Record the trigger when
+taking the screenshot. The image alone may look the same for two entry points.
+
+Keep `screenshots` in its existing format and preserve its paths and order.
+Add a stable `id` to each original `criteria` entry on new cards, or when
+adding evidence to an existing criterion. Use lowercase names with letters,
+digits and hyphens, beginning with a letter. Preserve the criterion text and
+retain the same ID when the order changes. Add `screenshotEvidence` by the
+exact path that the existing gallery passes to the viewer. Each entry has
+a plain-text `caption` and one or more `criterionIds` from the card. Both
+automatic and manual captures can point to the same original criterion.
+
+```json
+{
+  "screenshotEvidence": {
+    "screenshots/update-overview.png": {
+      "caption": "Nach der Anmeldung öffnet sich die Update-Übersicht automatisch. Unter ‚OpenFarmPlanner wurde aktualisiert‘ stehen Version und Veröffentlichungsdatum.",
+      "criterionIds": ["single-release-metadata"]
+    },
+    "screenshots/manual-history.png": {
+      "caption": "Mehr → Was ist neu? öffnet den Verlauf. Jeder sichtbare Release-Abschnitt zeigt seine Version und sein Veröffentlichungsdatum.",
+      "criterionIds": ["single-release-metadata"]
+    }
+  }
+}
+```
+
+These are example captions for #2138. Use the actual verified version and
+localized publication date when recording the captures. For the automatic
+overview, use an eligible local publication and observe the automatic opening
+after sign-in or reload without using the menu. For the manual history, open
+**Mehr → Was ist neu?** and confirm the title and metadata of each visible
+release section. When covering several missed releases, capture which release
+each group of highlights belongs to. Use the app's activated publication data
+on the verified QA revision. Record any missing trigger, metadata, or viewport
+coverage in the criterion's evidence. The existing interaction regression in
+`frontend/e2e/whats-new.spec.ts` covers behavior such as cooldown, reopening and
+account isolation that still images cannot prove.
+
+Use the gallery caption for each image and show links to the referenced
+criteria. From each criterion's evidence, show the matching captures with
+their captions and a link to the same viewer. Keep test and interaction
+evidence alongside the links. When a criterion has no matching capture,
+record the other evidence or what is still unverified. Keep old images without
+recorded context visible as **Szenario nicht dokumentiert**. The image remains
+available at full resolution. A capture never changes the card status or the
+owner's decision by itself.
+
+#### Integrating and checking the local dashboard
+
+1. In the owner workspace, inspect the existing gallery and criterion renderer
+   in `.qa-review/dashboard/`. In its `build()` or API data preparation, import
+   `screenshot_evidence` from `scripts/local_qa/qa_evidence.py`. Pass the card
+   and the ordered screenshot paths already used by the viewer. The helper
+   returns `gallery` entries with `path`, `caption` and `criterionIds`, and
+   `byCriterion` mapping IDs to paths. It leaves the stored card intact. If a
+   card has invalid new evidence, show the validation error and retain the
+   existing image links so the captions can be corrected locally.
+2. Render captions as text, use `caption: null` for the unknown-scenario label,
+   and point both views at the same existing image viewer. Use the issue number
+   plus criterion ID for criterion links within a card. Keep the existing zoom,
+   revision, project links, decision history and archive data. The evidence
+   fields live in `.qa-review/results.json` and travel with the card when it
+   is archived. Keep captures, data and credentials in `.qa-review/`.
+3. Use a staged local copy of one legacy card and the #2138 card before
+   updating live results. Build through the dashboard's own `build()`, then
+   open the gallery and the corresponding criterion on both cards. Check that
+   links arrive at the right image and the zoom remains readable. On #2138,
+   verify the two distinct triggers, exact German titles and release metadata.
+   Check that the generated report and `/api` reflect the new evidence, rebuild
+   once more to check for duplicates, and use `ofp-qa sync --preview` to verify
+   the same existing decisions and queue candidates.
+
+Run the tracked projection tests with
+`python3 -m unittest discover -s tests -p test_local_qa.py`. The rendered-card
+and actual screenshot checks take place in the owner workspace. Without that
+workspace, record the dashboard integration and #2138 captures as pending.
+
+### Updating the QA release and cards
+
 The launcher fetches `origin/main` at startup and every five minutes while QA
 is running. Use `ofp-qa update` for an immediate check. The dashboard stays on
 port 4174. The QA app on port 5274 and its backend on port 8274 serve the same
