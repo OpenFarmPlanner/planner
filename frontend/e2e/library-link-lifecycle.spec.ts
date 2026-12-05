@@ -99,7 +99,7 @@ test('a crop whose own library entry was withdrawn offers republishing and can b
 
   await expect(page.getByTestId('crop-detail-publish-action')).toHaveText('Wieder veröffentlichen');
 
-  await page.getByRole('button', { name: 'Weitere Aktionen' }).first().click();
+  await page.getByRole('button', { name: germanCrops.buttons.moreActions, exact: true }).click();
   await page.getByRole('menuitem', { name: 'Verknüpfung aufheben' }).click();
   const dialog = page.getByRole('dialog', { name: 'Verknüpfung aufheben?' });
   await expect(dialog).toContainText(species.name);

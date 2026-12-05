@@ -150,8 +150,12 @@ test('fits unsaved plots together and shows readable beds in the schematic view'
   expect(zoomedLabel.bounds.x + zoomedLabel.bounds.width).toBeLessThanOrEqual(zoomedLabel.stage.width);
   await page.screenshot({ path: testInfo.outputPath('graphical-mobile-zoomed.png'), animations: 'disabled' });
   await page.setViewportSize({ width: 1600, height: 900 });
-  await expect.poll(async () => (await canvasRects(page, `field-rect-${fieldIds[0]}`))[0].stage.width)
-    .toBeGreaterThan(1000);
+  const drawingColumn = card.locator('[data-graphical-workspace] > :first-child');
+  await expect.poll(async () => {
+    const availableWidth = await drawingColumn.evaluate(column => column.clientWidth);
+    const [{ stage }] = await canvasRects(page, `field-rect-${fieldIds[0]}`);
+    return stage.width === availableWidth && stage.width > zoomedLabel.stage.width;
+  }).toBe(true);
   await activateCanvasTool(page, 'Alles einpassen');
   await page.getByRole('region', { name: 'Standort: Grafik913', exact: true }).scrollIntoViewIfNeeded();
   const original = (await canvasRects(page, `field-rect-${fieldIds[0]}`))[0];
