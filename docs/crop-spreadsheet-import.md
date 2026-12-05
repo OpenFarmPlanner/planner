@@ -352,9 +352,9 @@ positions skipped while parsing.
 If a later batch temporarily planned a companion relation from a row already
 seen in an earlier batch, the browser previews the retained rows in that batch
 again. For an existing pair that appeared in an earlier batch, the browser
-also sends that pair's earlier preview state, subject to the request size
-limit. Discarded duplicates therefore cannot suppress another row's changes
-or produce a companion warning. Apply never accepts the browser's plan.
+also sends that pair's earlier preview state, splitting batches when the
+additional context would exceed the request size limit. Discarded duplicates
+therefore cannot suppress another row's changes or produce a companion warning. Apply never accepts the browser's plan.
 
 ## Preview groups (#2109)
 

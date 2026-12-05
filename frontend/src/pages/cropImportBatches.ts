@@ -116,6 +116,24 @@ export async function previewCropImportBatches(
   const results: ImportPreviewResult[] = [];
   const first = new Map<string, number>();
   const priorPlans: CompanionPairPlan = {};
+  const overlappingPlan = (plan: CompanionPairPlan): CompanionPairPlan => Object.fromEntries(
+    Object.keys(plan).filter(key => key in priorPlans).map(key => [key, priorPlans[key]]),
+  );
+  const replan = async (rows: IndexedRow[], plan: CompanionPairPlan): Promise<void> => {
+    const overlap = overlappingPlan(plan);
+    const priorPlan = Object.keys(overlap).length ? overlap : undefined;
+    if (byteLength(previewBody(rows.map(row => row.data), priorPlan)) > CROP_IMPORT_BATCH_BYTES) {
+      if (rows.length === 1) throw new CropImportBatchError('too_large', rows[0].index);
+      const midpoint = Math.floor(rows.length / 2);
+      for (const part of [rows.slice(0, midpoint), rows.slice(midpoint)]) {
+        await replan(part, (await fetchPreview(part)).plan);
+      }
+      return;
+    }
+    const replay = await fetchPreview(rows, priorPlan);
+    results.push(...replay.rows);
+    Object.assign(priorPlans, replay.plan);
+  };
   progress({ stage: 'preview', completed: 0, total: payload.length });
   for (const batch of batches) {
     const accepted: ImportPreviewResult[] = [];
@@ -143,21 +161,11 @@ export async function previewCropImportBatches(
     }
     // Keep only earlier state for pairs this request touched. Discarded
     // duplicates must not contribute to the plan kept for the rest of the file.
-    const overlap = Object.fromEntries(
-      Object.keys(initial.plan).filter(key => key in priorPlans).map(key => [key, priorPlans[key]]),
-    );
     const retained = accepted.map(row => ({ index: row.index, data: payload[row.index] }));
-    const priorPlan = Object.keys(overlap).length
-      && byteLength(previewBody(retained.map(row => row.data), overlap)) <= CROP_IMPORT_BATCH_BYTES
-      ? overlap : undefined;
     const needsNewPlan = accepted.some(row => hasCompanions(payload[row.index]))
-      && (discardedPlannedCompanions || priorPlan !== undefined);
+      && (discardedPlannedCompanions || Object.keys(overlappingPlan(initial.plan)).length > 0);
     if (needsNewPlan) {
-      const replay = await fetchPreview(retained, priorPlan);
-      results.push(...replay.rows);
-      for (const [key, state] of Object.entries(replay.plan)) {
-        if (priorPlan || !(key in priorPlans)) priorPlans[key] = state;
-      }
+      await replan(retained, initial.plan);
     } else {
       results.push(...accepted);
       if (!discardedPlannedCompanions) {

@@ -124,6 +124,39 @@ it('gives a later preview batch the earlier kind for the same canonical companio
   expect(result[200]).toMatchObject({ index: 200, diff: [], companions: { conflicts: ['Tomate'] } });
 });
 
+it('splits a replay that exceeds the byte limit with its earlier companion state', async () => {
+  const payload = rows(202);
+  payload[0] = { name: 'Tomate', good_companions: [{ name: 'Kartoffel' }] };
+  payload[200] = { name: 'Kartoffel', bad_companions: [{ name: 'Tomate' }], notes: '' };
+  payload[201] = { name: 'Basilikum', notes: '' };
+  const names = payload.map(row => row.name);
+  const bytes = new TextEncoder().encode(JSON.stringify({
+    items: payload.slice(200), known_crop_names: names, expected_project_id: 42,
+  })).length;
+  const padding = Math.floor((CROP_IMPORT_BATCH_BYTES - bytes - 10) / 2);
+  payload[200].notes = 'x'.repeat(padding);
+  payload[201].notes = 'x'.repeat(padding);
+
+  previewAPI.mockImplementation(async (items, _language, _names, _project, prior) => ({
+    data: {
+      companion_plan: items.some(item => item.name === 'Tomate' || item.name === 'Kartoffel')
+        ? { '11:20': prior?.['11:20'] ?? ['good', {}] } : {},
+      results: previews(items).map(row => ({
+        ...row,
+        status: 'update_candidate',
+        ...(prior ? { companions: { count: 1, unresolved: [], conflicts: ['Tomate'] } } : {}),
+      })),
+    },
+  }) as Awaited<ReturnType<typeof cropAPI.importPreview>>);
+
+  const result = await previewCropImportBatches(payload, 'de', progress, 42);
+  expect(previewAPI).toHaveBeenCalledWith(payload.slice(200), 'de', names, 42);
+  expect(previewAPI).toHaveBeenCalledWith([payload[200]], 'de', names, 42, { '11:20': ['good', {}] });
+  expect(result[200].companions?.conflicts).toEqual(['Tomate']);
+  expect(result[201].index).toBe(201);
+  expect(progress).toHaveBeenLastCalledWith({ stage: 'preview', completed: 202, total: 202 });
+});
+
 it('rejects missing preview rows or backend identities', async () => {
   previewAPI.mockResolvedValue({ data: { results: [] } } as never);
   await expect(previewCropImportBatches(rows(1), 'fr', progress)).rejects.toThrow('invalid_response');
