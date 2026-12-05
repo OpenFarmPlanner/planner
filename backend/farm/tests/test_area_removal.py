@@ -77,6 +77,28 @@ class AreaRemovalTestCase(ProjectApiTestCase):
 
 
 class UnusedAreaRemovalTest(AreaRemovalTestCase):
+    def test_unplaced_direct_plans_require_relocation_from_retired_parcels_and_sites(self):
+        Location.objects.create(project=self.project, name='Spare site')
+        for kind, parent, lookup in (
+            ('field', self.field, 'parcel'), ('location', self.location, 'site'),
+        ):
+            with self.subTest(kind=kind):
+                plan = PlantingPlan.objects.create(
+                    project=self.project, crop=self.crop_, season=self.next_season,
+                    planting_date=self.next_season.start_date + timedelta(days=20),
+                    direct_area=True, area_usage_sqm=5, **{lookup: parent},
+                )
+                preview = self.preview(kind, [parent.pk], resolution='keep')
+                self.assertEqual(preview.status_code, 200, preview.data)
+                self.assertFalse(preview.data['can_confirm'])
+                self.assertIn('area_removal_move_entries', [
+                    conflict['code'] for conflict in preview.data['conflicts']
+                ])
+                self.assertIsNone(preview.data['token'])
+                plan.refresh_from_db()
+                self.assertEqual(getattr(plan, f'{lookup}_id'), parent.pk)
+                plan.delete()
+
     def test_setup_in_an_earlier_non_calendar_season_keeps_its_area_and_geometry(self):
         earlier = Season.objects.create(
             project=self.project, start_date=date(NEXT_YEAR - 1, 3, 10),

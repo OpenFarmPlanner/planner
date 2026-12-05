@@ -214,6 +214,21 @@ test('draws one editable layout directly on a location and explicitly converts i
   await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
   await expect.poll(async () => (await plansOf(page, lettuce.id))[0].individual_positions?.length).toBe(0);
   await screenRect(page, `crop-layout-region-${saved.id}`);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/app/planting-plans?planId=${saved.id}`);
+  const card = page.locator(`[data-mobile-card-id="${saved.id}"]`);
+  await card.getByRole('button', { name: /Aktionen für Anbauplan/ }).click();
+  await page.getByRole('menuitem', { name: 'Bearbeiten', exact: true }).click();
+  const editor = page.getByRole('dialog', { name: 'Anbauplan bearbeiten' });
+  await editor.getByRole('textbox', { name: 'Notizen' }).fill('Pflanzmuster auf dem Standort');
+  await editor.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(editor).toBeHidden();
+  const [updated] = await plansOf(page, lettuce.id);
+  expect(updated).toMatchObject({
+    site: location.id, placement_mode: 'area', notes: 'Pflanzmuster auf dem Standort',
+    layout: saved.layout, individual_positions: [],
+  });
 });
 
 test('stores one vegetable layout in a bed and keeps an explicitly placed shrub individual', async ({ page, request }) => {
