@@ -304,6 +304,55 @@ test('changes apple spacing independently of diameter and retains a capped layou
     layout: { plant_limit: 13 }, individual_positions: [] });
 });
 
+test('explains why a narrow planting pattern does not fit and respects zero margins and a cap', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { meadow } = await setUp(page, request, 'planting-tools-clearance-diagnostic');
+  const apple = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+    name: 'Apfel mit großem Durchmesser', life_cycle: 'perennial', standing_time_years: 15, cultivation_types: ['pre_cultivation'],
+    distance_within_row_cm: 400, row_spacing_cm: 600, estimated_canopy_diameter_m: 10,
+  });
+  await page.locator(`[data-graphical-object-target="field:${meadow.id}"]`).press('Enter');
+  await openAddIndividualPlants(page, 'Apfel mit großem Durchmesser');
+  await individualPlantsPanel(page).getByRole('button', { name: 'Ganze Fläche füllen' }).click();
+  const editor = layoutToolbar(page);
+  const status = editor.getByTestId('graphic-planting-status');
+  const notice = editor.getByTestId('planting-spacing-notice');
+  const save = editor.getByRole('button', { name: 'Speichern', exact: true });
+  const preview = editor.getByTestId('crop-layout-rows');
+  await expect(preview).toContainText('1 Pflanze');
+  await expect(notice).toHaveCount(0);
+  const width = editor.getByRole('textbox', { name: 'Breite (m)', exact: true });
+  await width.fill('5');
+  await width.blur();
+  await expect(status).toContainText('Die Breite beträgt 5 m. Die Ränder benötigen zusammen 10 m.');
+  await expect(preview).toHaveCount(0);
+  await expect(save).toBeDisabled();
+  await editor.getByRole('button', { name: 'Weitere Optionen' }).click();
+  const side = editor.getByRole('textbox', { name: 'Seitlicher Rand (m)', exact: true });
+  const end = editor.getByRole('textbox', { name: 'Rand an den Kopfenden (m)', exact: true });
+  await expect(side).toHaveValue('5');
+  await expect(end).toHaveValue('5');
+  await side.fill('0');
+  await side.blur();
+  await end.fill('0');
+  await end.blur();
+  await expect(preview).toContainText('3 Pflanzen');
+  await expect(notice).toContainText('Pflanzen überlappen sich.');
+  await expect(notice).not.toContainText('enger als empfohlen');
+  await expect(save).toBeEnabled();
+  await notice.getByRole('button', { name: 'Abstandsdetails' }).click();
+  await expect(notice.getByRole('definition')).toHaveText(['4 m', '4 m', '10 m']);
+  const limit = editor.getByRole('textbox', { name: 'Höchstzahl neuer Pflanzen', exact: true });
+  await limit.fill('1');
+  await limit.blur();
+  await expect(notice).toHaveCount(0);
+  await expect(editor.getByText('Platz für 3 Pflanzen · Höchstzahl 1')).toBeVisible();
+  const saved = await saveNewLayout(page);
+  expect(saved).toMatchObject({ crop: apple.id, plants_count: 1, individual_positions: [], layout: { kind: 'rows' } });
+  expect(Number(saved.layout!.margin_width_m)).toBe(0);
+  expect(Number(saved.layout!.margin_length_m)).toBe(0);
+});
+
 test('switches crops without retaining overrides and previews explicit spacing without a recommendation', async ({
   page, request,
 }) => {
