@@ -622,6 +622,104 @@ test('keeps the remaining areas where Graphic showed them through removal, Undo,
   await expectShown(without(remaining, `field-rect-${south.id}`, ...southBeds.map(item => `bed-rect-${item.id}`)));
 });
 
+test('List removal preserves Graphic positions and rechecks a layout changed in another tab (#2205)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'list-removal-graphic-positions', { loginAsAdmin: true });
+  const post = (path: string, data: Record<string, unknown>) => apiRequest<{ id: number }>(page, 'POST', path, data);
+  const year = new Date().getFullYear();
+  await post('/seasons/', { start_date: `${year}-01-01`, end_date: `${year}-12-31` });
+  const site = await post('/locations/', { name: LOCATION, length_m: 30, width_m: 24 });
+  const parcel = await post('/fields/', { name: PARCEL, location: site.id, length_m: 15, width_m: 10 });
+  const bed = (name: string) => post('/beds/', { name, field: parcel.id, length_m: 3, width_m: 1 });
+  const removed = await bed('Beet A automatisch');
+  const survivor = await bed('Beet B automatisch');
+  const manual = await bed('Beet C gespeichert');
+  const layoutPath = `/locations/${site.id}/layouts/`;
+  const manualPosition = (bedId: number, x: number) => ({ bed: bedId, x, y: 170 });
+  await apiRequest(page, 'PUT', layoutPath, { field_layouts: [], bed_layouts: [manualPosition(manual.id, 100)] });
+  const readLayouts = () => apiRequest<{ bed_layouts: { bed: number; x: number; y: number }[] }>(page, 'GET', layoutPath);
+
+  await openGraphic(page, site.id);
+  const drawn = (id: number) => screenRect(page, `bed-rect-${id}`, true);
+  await canvasInteractionPoint(page, `bed-rect-${survivor.id}`);
+  const before = await drawn(survivor.id);
+  const removedBefore = await drawn(removed.id);
+  const layoutBefore = await readLayouts();
+  expect(layoutBefore.bed_layouts.map(row => row.bed)).toEqual([manual.id]);
+
+  const otherTab = await page.context().newPage();
+  try {
+    await otherTab.goto('/app/fields-beds');
+    await page.getByRole('button', { name: 'Liste', exact: true }).click();
+    let changed = false;
+    await page.route('**/growing-area-removal/confirm/', async route => {
+      if (!changed) {
+        changed = true;
+        await apiRequest(otherTab, 'PUT', layoutPath, { field_layouts: [], bed_layouts: [manualPosition(manual.id, 105)] });
+      }
+      await route.continue();
+    });
+    const stale = page.waitForResponse(item => item.url().endsWith('/growing-area-removal/confirm/') && item.status() === 409);
+    const row = page.locator(`[role="row"][data-id="${removed.id}"]`);
+    await row.click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Entfernen', exact: true }).click();
+    expect((await stale).status()).toBe(409);
+    await expect(row).toBeVisible();
+    const dialog = page.getByRole('dialog', { name: '„Beet A automatisch“ entfernen?' });
+    await expect(dialog.getByText('Die Fläche oder ihre Anbaudaten wurden geändert. Die Prüfung wurde aktualisiert.')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Entfernen', exact: true }).click();
+
+    await expect(row).toHaveCount(0);
+    await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+    await expect(page.locator(`[data-graphical-object-target="bed:${survivor.id}"]`)).toHaveCount(1);
+    await expect.poll(() => drawn(survivor.id)).toEqual(before);
+    const persisted = await readLayouts();
+    expect(persisted.bed_layouts.find(row => row.bed === manual.id)).toMatchObject(manualPosition(manual.id, 105));
+    expect(persisted.bed_layouts.some(row => row.bed === survivor.id)).toBe(true);
+    expect(persisted.bed_layouts.some(row => row.bed === removed.id)).toBe(false);
+
+    await page.getByRole('alert').getByRole('button', { name: 'Rückgängig', exact: true }).click();
+    await expect(page.locator(`[data-graphical-object-target="bed:${removed.id}"]`)).toHaveCount(1);
+    await expect.poll(() => drawn(removed.id)).toEqual(removedBefore);
+    await expect.poll(() => drawn(survivor.id)).toEqual(before);
+    expect((await readLayouts()).bed_layouts.find(row => row.bed === manual.id)).toMatchObject(manualPosition(manual.id, 105));
+  } finally {
+    await otherTab.close();
+  }
+});
+
+test('List removal pins auto-positioned parcels and the site boundary (#2205)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1250, height: 760 });
+  await loginWithDeterministicProject(page, request, 'list-parcel-removal-graphic-positions', { loginAsAdmin: true });
+  const site = await apiRequest<{ id: number }>(page, 'POST', '/locations/', {
+    name: LOCATION, length_m: 30, width_m: 40,
+  });
+  const parcel = (name: string, width_m: number) => apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    name, location: site.id, length_m: 8, width_m,
+  });
+  const removed = await parcel('Parzelle A', 6);
+  const remaining = [await parcel('Parzelle B', 7), await parcel('Parzelle C', 5)];
+
+  await openGraphic(page, site.id);
+  const areaIds = [...remaining.map(area => `field-rect-${area.id}`), `location-boundary-${site.id}`];
+  const drawn = () => Promise.all(areaIds.map(id => screenRect(page, id, true)));
+  await expect(page.locator(`[data-graphical-object-target="field:${removed.id}"]`)).toHaveCount(1);
+  const before = await drawn();
+  await page.getByRole('button', { name: 'Liste', exact: true }).click();
+  const row = page.locator(`[role="row"][data-id="field-${removed.id}"]`);
+  await row.click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Entfernen', exact: true }).click();
+  await expect(row).toHaveCount(0);
+  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await expect(page.locator(`[data-graphical-object-target="field:${remaining[0].id}"]`)).toHaveCount(1);
+  await expect.poll(drawn).toEqual(before);
+  const layouts = await apiRequest<{ field_layouts: { field: number }[]; location_boundary: object }>(
+    page, 'GET', `/locations/${site.id}/layouts/`,
+  );
+  expect(layouts.field_layouts.map(row => row.field).sort()).toEqual(remaining.map(area => area.id).sort());
+  expect(layouts.location_boundary).toMatchObject({ x: expect.any(Number), y: expect.any(Number) });
+});
+
 test('adds beds with Ctrl+click and selects beds and parcels with Ctrl+A in Edit areas', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, 'graphic-area-select-all', { loginAsAdmin: true });

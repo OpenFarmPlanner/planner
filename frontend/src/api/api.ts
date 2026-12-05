@@ -503,7 +503,8 @@ export const cropCompanionAPI = {
 
 export const bedAPI = {
   list: () => http.get<PaginatedResponse<Bed>>('/beds/'),
-  listAll: (sourceSeason?: number | null) => fetchAllPaginated<Bed>('/beds/', undefined, sourceSeason),
+  listAll: (sourceSeason?: number | null, signal?: AbortSignal) =>
+    fetchAllPaginated<Bed>('/beds/', signal, sourceSeason),
   get: (id: number) => http.get<Bed>(`/beds/${id}/`),
   create: (data: Bed) => http.post<Bed>('/beds/', withActiveProject(data)),
   /** Creates a whole series of beds in one field atomically (all or none). */
@@ -886,7 +887,8 @@ export const yieldCalendarAPI = {
 
 export const fieldAPI = {
   list: () => http.get<PaginatedResponse<Field>>('/fields/'),
-  listAll: (sourceSeason?: number | null) => fetchAllPaginated<Field>('/fields/', undefined, sourceSeason),
+  listAll: (sourceSeason?: number | null, signal?: AbortSignal) =>
+    fetchAllPaginated<Field>('/fields/', signal, sourceSeason),
   get: (id: number) => http.get<Field>(`/fields/${id}/`),
   create: (data: Field) => http.post<Field>('/fields/', withActiveProject(data)),
   update: (id: number, data: Field, options?: { graphicPositionEdit: boolean }) =>
@@ -900,7 +902,8 @@ export const fieldAPI = {
 
 export const locationAPI = {
   list: () => http.get<PaginatedResponse<Location>>('/locations/'),
-  listAll: (sourceSeason?: number | null) => fetchAllPaginated<Location>('/locations/', undefined, sourceSeason),
+  listAll: (sourceSeason?: number | null, signal?: AbortSignal) =>
+    fetchAllPaginated<Location>('/locations/', signal, sourceSeason),
   get: (id: number) => http.get<Location>(`/locations/${id}/`),
   create: (data: Location) => http.post<Location>('/locations/', withActiveProject(data)),
   update: (id: number, data: Location) => http.put<Location>(`/locations/${id}/`, withActiveProject(data)),

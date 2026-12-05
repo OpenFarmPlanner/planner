@@ -62,8 +62,9 @@ export interface AreaRemovalRequest {
   onUndone?: () => void | Promise<void>;
   /** Refreshes the caller's data; a returned promise resolves once the new data is shown. */
   onReconcile?: () => void | Promise<void>;
-  /** Graphic's current scene and shown positions, read for each check (#2128). */
-  graphicLayout?: () => AreaRemovalGraphicLayout | undefined;
+  /** The current Graphic scene and shown positions, read for each check (#2128). */
+  graphicLayout?: (signal: AbortSignal) => AreaRemovalGraphicLayout | undefined
+    | Promise<AreaRemovalGraphicLayout | undefined>;
 }
 
 export type AreaRemovalHandler = (request: AreaRemovalRequest) => Promise<AreaRemovalReceipt | null>;

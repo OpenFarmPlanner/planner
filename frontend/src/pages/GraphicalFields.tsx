@@ -198,6 +198,7 @@ import {
 import { previewMovedParcels, worsensAreaOverlap } from "./graphicalAreaMoves";
 import { raiseSelected } from "./graphicalDrawOrder";
 import { useAreaDrag, type AreaDragOptions, type DragSnapping } from "./graphicalAreaDrag";
+import { rememberGraphicStage } from './graphicalRemovalLayout';
 import { getGraphicalPortalContainer, useGraphicControlHeight, useGraphicalStageSize } from "./useGraphicalStageSize";
 import { formatLocalizedNumber, getActiveFormattingLocale } from "../utils/numberLocalization";
 import LoadRetryButton from '../components/LoadRetryButton';
@@ -792,6 +793,11 @@ export default function GraphicalFields({
     locationCanvasRefs,
     toggleFullscreen,
   } = useGraphicalStageSize(activeLocationId, !loading && layoutReady && !layoutFailed);
+  useEffect(() => {
+    if (activeLocationId !== null && layoutReady && !loading && !layoutFailed) {
+      rememberGraphicStage(activeLocationId, { width: stageWidth, height: measuredStageHeight });
+    }
+  }, [activeLocationId, layoutReady, loading, layoutFailed, stageWidth, measuredStageHeight]);
   const focusGraphicWorkspace = useEventCallback(() => {
     const canvas = activeLocationId === null ? null : locationCanvasRefs.current[activeLocationId];
     (document.fullscreenElement && canvas ? canvas : graphicWorkspaceRef.current)?.focus({ preventScroll: true });

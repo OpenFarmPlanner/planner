@@ -114,7 +114,8 @@ export function AreaRemovalDialog({ request, onDone, onChecked, groupNames, cont
     setBusy(true);
     const fetchPreview = async (targetSeason?: number | null): Promise<CheckedRemoval> => {
       // Read for each check, so a recheck after a Graphic refresh sends the current positions.
-      const graphicLayout = request.graphicLayout?.();
+      const graphicLayout = await request.graphicLayout?.(controller.signal);
+      controller.signal.throwIfAborted();
       const { data } = await growingAreaRemovalAPI.preview({
         kind: request.kind, ids: request.targets.map(target => target.id),
         ...(targetSeason !== undefined && { season: targetSeason }),
