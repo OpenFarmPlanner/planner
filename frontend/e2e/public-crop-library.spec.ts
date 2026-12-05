@@ -361,29 +361,32 @@ test.describe('quick import dialog on touch phones', () => {
       await loginWithDeterministicProject(page, request, scenarioId, { loginAsAdmin: true });
       const label = `E2E Filterrückweg ${Date.now()}`;
       const [first, second] = await publishTwoEntriesForAnotherProject(page, label);
-      await page.setViewportSize({ width: 375, height: 800 });
-      await openQuickImportDialog(page, label);
-      await expect(libraryResult(page, second.variety)).toBeVisible();
       const dialog = quickImportDialog(page);
       const filter = dialog.getByRole('button', { name: 'Erweiterte Filter öffnen', exact: true });
       const popover = page.locator('#public-crop-filters-popover');
-      await filter.tap();
-      await popover.getByRole('combobox', { name: 'Sorte', exact: true }).tap();
-      await page.getByRole('option', { name: first.variety, exact: true }).tap();
-      await expect(popover).toBeVisible();
 
-      await page.goBack();
-      await expect(popover).toBeHidden();
-      await expect(filter).toBeFocused();
-      await expect(dialog.getByLabel('Kulturen suchen')).toHaveValue(label);
-      await expect(libraryResult(page, first.variety)).toBeVisible();
-      await expect(libraryResult(page, second.variety)).toHaveCount(0);
-      await expect.poll(() => libraryHistoryKeys(page)).toEqual(['openFarmPlannerPublicCropLibrary']);
+      for (const viewport of [{ width: 375, height: 800 }, { width: 800, height: 375 }]) {
+        await page.setViewportSize(viewport);
+        await openQuickImportDialog(page, label);
+        await expect(libraryResult(page, second.variety)).toBeVisible();
+        await filter.tap();
+        await popover.getByRole('combobox', { name: 'Sorte', exact: true }).tap();
+        await page.getByRole('option', { name: first.variety, exact: true }).tap();
+        await expect(popover).toBeVisible();
 
-      await page.goBack();
-      await expect(dialog).toBeHidden();
-      await expect(page).toHaveURL(/\/app\/crops$/);
-      await expect.poll(() => libraryHistoryKeys(page)).toEqual([]);
+        await page.goBack();
+        await expect(popover).toBeHidden();
+        await expect(filter).toBeFocused();
+        await expect(dialog.getByLabel('Kulturen suchen')).toHaveValue(label);
+        await expect(libraryResult(page, first.variety)).toBeVisible();
+        await expect(libraryResult(page, second.variety)).toHaveCount(0);
+        await expect.poll(() => libraryHistoryKeys(page)).toEqual(['openFarmPlannerPublicCropLibrary']);
+
+        await page.goBack();
+        await expect(dialog).toBeHidden();
+        await expect(page).toHaveURL(/\/app\/crops$/);
+        await expect.poll(() => libraryHistoryKeys(page)).toEqual([]);
+      }
     } finally {
       await resetE2EScenario(request, scenarioId);
     }
