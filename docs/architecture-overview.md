@@ -391,21 +391,23 @@ an unfinished second point, then leaves the tool. The working target is the
 selected bed, else the selected parcel, else the location (camera unchanged
 on wide layouts; compact layouts fit every target above the sheet, see below);
 the editor names it, and drawn points are clamped to it and snapped to
-centimetres. A row places plants from start to end at the effective in-row
-spacing. An area fills the rectangle at the effective spacing (`areaPlants`),
-skipping the target's excluded child areas (#1669) and occupied positions, and
-*Fill the whole area* does the same for the target's usable space. Fills and
-rows keep an edge clearance from the target's border and around excluded areas
+centimetres. In an existing individual draft, a row places stems from start to
+end and an area fills the available part of the rectangle at the effective
+spacing (`areaPlants`). These tools skip excluded child areas (#1669) and
+occupied positions. New layout drawings must fit clear of excluded growing
+areas. Fills and rows keep edge clearance
 (#2140, `defaultEdgeMargins`): per axis half the spacing, or half the plant
 diameter when larger, so canopies stay inside and neighbouring areas keep the
 full spacing; an axis too narrow for that but wide enough for the canopy gets
 one centred row. The margins under More options show this value and override it
 once entered (0 places plants on the edge again); a crop change makes them
-automatic again. List's generation dialog uses the same default. In a measured bed, an area of a crop without a plant diameter becomes one
-bed-bound crop layout in the crop layout editor instead of a record per plant;
-crops with a diameter stay individual plants, and Single and Row always do. A
-drawn area keeps move and resize handles and numeric dimensions under More
-options; changing it refills its plants as one draft step (`DraftArea` tags).
+automatic again. List's generation dialog uses the same default. In Graphic,
+Row and Area create an editable layout on the selected measured growing area.
+Handles and numeric dimensions edit that footprint, and the renderer derives its
+row lines and plant centres from the stored spacings. Its generated points share
+one selection, crop label and set of task indicators. Single adds an individual
+position. When editing an existing individual plan, the generation tools can still
+fill or resize an area as one draft step (`DraftArea` tags).
 Missing spacing needs an explicit value; a full grid or the position cap is
 explained instead of truncated. The main canvas is the only preview: it draws the
 line or rectangle, its plant points and a size and count label in the canvas

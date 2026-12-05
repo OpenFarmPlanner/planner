@@ -56,6 +56,7 @@ from farm.planning.crop_layout_moves import (
     move_crop_layouts,
 )
 from farm.planning.crop_layout_writes import LAYOUT_FIELDS, SPACING_FIELDS, commit_crop_layout, record_crop_layout_creation
+from farm.planning.direct_crop_layout import direct_layout_geometry_issue
 from farm.planning.graphic_group import GraphicGroupSerializer, commit_graphic_group
 from farm.planning.individual_graphic_writes import (
     GraphicMoveRequestSerializer,
@@ -813,12 +814,12 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
         layout = data['layout']
         if layout is None and not plan.layout:
             raise serializers.ValidationError({'layout': 'This plan has no graphical placement.'})
-        if layout is None and plan.direct_area and 'graphic_scene' not in data:
-            return api_error_response(
-                code='layout_scene_required',
-                detail='Reload the growing areas before removing this placement.',
-                status_code=status.HTTP_409_CONFLICT,
-            )
+        if layout is None and plan.direct_area:
+            if issue := direct_layout_geometry_issue(plan, data.get('graphic_scene')):
+                return api_error_response(
+                    code=issue, detail='Review the current growing areas before removing this placement.',
+                    status_code=status.HTTP_409_CONFLICT,
+                )
         if layout is not None and layout['kind'] != ('rows' if plan.row_count else 'area'):
             raise serializers.ValidationError({
                 'layout': 'Place the existing area or rows representation.',

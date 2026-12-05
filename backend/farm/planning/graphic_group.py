@@ -30,7 +30,6 @@ from .individual_graphic_writes import (
     move_response,
 )
 from .individual_graphic import GraphicSceneSerializer
-from .direct_crop_layout import direct_layout_geometry_issue
 from .individual_planting import check_placement_version
 from .individual_removal import IndividualRemovalRequestSerializer, remove_individual_stems
 from .individual_translation import IndividualTranslationSerializer, translate_individual_stems
@@ -106,11 +105,9 @@ def _remove_layout(view, plan_id: int, data: dict[str, Any]) -> int | None:
             conflict=GraphicConflict.from_updated_record('crop_layout', plan, expected),
         )
     scene = data.get('graphic_scene')
-    if plan.direct_area and plan.layout and direct_layout_geometry_issue(plan, scene):
-        raise GraphicGroupConflict('layout_scene_changed', 'Reload the growing areas before removing this placement.')
     proposal = view._validated_layout_placement(plan, {'layout': None, **data}, layout_input=None)
     if isinstance(proposal, Response):
-        raise GraphicGroupConflict('layout_placement_unavailable', 'This plan cannot be placed.')
+        raise GraphicGroupConflict(proposal.data['code'], proposal.data['detail'])
     serializer, values = proposal
     proposed = copy(plan)
     for name, value in values.items():

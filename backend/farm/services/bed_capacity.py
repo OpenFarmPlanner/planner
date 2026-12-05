@@ -566,6 +566,11 @@ def harvest_timing_expands_bed_occupancy(
 
 def check_crop_layout_allocations(plans: Iterable[PlantingPlan], project: Project) -> None:
     """Verify a newly written cohort before its transaction commits."""
+    plans = list(plans)
+    rule = SuccessionRule.for_project(project)
+    for plan in plans:
+        if plan.direct_area and (issue := direct_layout_capacity_issue(plan, rule)):
+            raise CropLayoutCapacityConflict(issue)
     allocations = [plan for plan in plans if plan.bed_id and (plan.layout or plan.area_usage_sqm)]
     bed_ids = {plan.bed_id for plan in allocations}
     if not bed_ids:
@@ -577,7 +582,6 @@ def check_crop_layout_allocations(plans: Iterable[PlantingPlan], project: Projec
         bed.pk: bed for bed in Bed.objects.select_for_update()
         .filter(project=project, pk__in=positioned_beds).order_by('pk')
     }
-    rule = SuccessionRule.for_project(project)
     for plan in allocations:
         bed = beds.get(plan.bed_id)
         if bed is not None and (issue := crop_layout_capacity_issue(plan, bed, rule)):

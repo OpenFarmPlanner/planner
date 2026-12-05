@@ -1,0 +1,25 @@
+id = "2159-editable-planting-patterns"
+category = "improved"
+highlight = true
+link = "/app/fields-beds"
+
+[text.de]
+summary = "Gezeichnete Pflanzbereiche und Reihen bleiben in der Grafik nach dem Speichern verschiebbar und in der Größe veränderbar."
+
+[text.en]
+summary = "Move and resize drawn planting areas and rows in Graphic after saving them."
+
+[text.fr]
+summary = "Déplacez et redimensionnez les zones de plantation et les rangs dans la vue graphique après les avoir enregistrés."
+
+[text.es]
+summary = "Mueve y redimensiona las áreas de plantación y las hileras en la vista gráfica después de guardarlas."
+
+[text.it]
+summary = "Sposta e ridimensiona le aree di impianto e le file nella vista grafica dopo averle salvate."
+
+[text.pt]
+summary = "Move e redimensiona as áreas de plantação e as linhas na vista gráfica depois de as guardares."
+
+[text.nl]
+summary = "Verplaats en vergroot of verklein getekende plantvakken en rijen in de grafiek nadat je ze hebt opgeslagen."

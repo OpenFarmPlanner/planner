@@ -12,7 +12,7 @@ test.use({ serviceWorkers: 'block' });
 type ScreenRect = { x: number; y: number; width: number; height: number };
 
 async function screenRect(page: Page, testId: string): Promise<ScreenRect> {
-  await expect.poll(() => page.evaluate(id => Boolean((window as unknown as { Konva: { stages: Konva.Stage[] } }).Konva.stages
+  await expect.poll(() => page.evaluate(id => Boolean((window as unknown as { Konva?: { stages: Konva.Stage[] } }).Konva?.stages
     .find(item => item.container()?.isConnected)?.findOne((node: Konva.Node) => node.getAttr('data-testid') === id)), testId))
     .toBe(true);
   return page.evaluate(id => {
@@ -140,7 +140,20 @@ test('creates a diagonal row on a parcel and edits its length after reloading', 
   expect(extended.layout).toMatchObject({ angle_deg: row.layout!.angle_deg, width_m: row.layout!.width_m });
   expect(extended.individual_positions).toEqual([]);
   await page.reload();
-  await screenRect(page, `crop-layout-region-${row.id}`);
+  const reloaded = at(await screenRect(page, `crop-layout-region-${row.id}`), 0.5, 0.5);
+  await page.mouse.click(reloaded.x, reloaded.y);
+  await page.getByRole('button', { name: 'Pflanzmuster bearbeiten', exact: true }).click();
+  const start = at(await screenRect(page, 'crop-layout-row-handle-0'), 0.5, 0.5);
+  const end = at(await screenRect(page, 'crop-layout-row-handle-1'), 0.5, 0.5);
+  await drag(page, end, { x: end.x + (end.x - start.x) * 0.18, y: end.y + (end.y - start.y) * 0.18 });
+  await expect.poll(async () => Number((await length.inputValue()).replace(',', '.'))).toBeGreaterThan(6);
+  await layoutToolbar(page).getByRole('button', { name: 'Speichern', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect.poll(async () => (await plansOf(page, lettuce.id))[0].plants_count).toBeGreaterThan(12);
+  await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect.poll(async () => (await plansOf(page, lettuce.id))[0].plants_count).toBe(12);
+  await page.getByRole('button', { name: 'Wiederholen', exact: true }).click();
+  await expect.poll(async () => (await plansOf(page, lettuce.id))[0].plants_count).toBeGreaterThan(12);
 });
 
 test('draws on a rotated canvas exactly where the area preview shows it', async ({ page, request }) => {
@@ -188,7 +201,7 @@ test('draws one editable layout directly on a location and explicitly converts i
   await screenRect(page, `graphical-layout-selection-${saved.id}`);
   await page.getByRole('button', { name: 'In Einzelpflanzen umwandeln', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'In Einzelpflanzen umwandeln' });
-  await expect(dialog.getByText(/ ?Pflanzen erhalten einzeln bearbeitbare Positionen/)).toBeVisible();
+  await expect(dialog.getByText(/Pflanzen erhalten einzeln bearbeitbare Positionen/)).toBeVisible();
   await dialog.getByRole('button', { name: 'In Einzelpflanzen umwandeln', exact: true }).click();
   await expect.poll(async () => (await plansOf(page, lettuce.id))[0].individual_positions?.length).toBe(saved.plants_count);
   const [converted] = await plansOf(page, lettuce.id);
@@ -200,7 +213,7 @@ test('draws one editable layout directly on a location and explicitly converts i
 
 test('stores one vegetable layout in a bed and keeps an explicitly placed shrub individual', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  const { bed, lettuce, currant } = await setUp(page, request, 'planting-tools-bed');
+  const { bed, meadow, lettuce, currant } = await setUp(page, request, 'planting-tools-bed');
   const target = page.locator(`[data-graphical-object-target="bed:${bed.id}"]`);
   await target.press('Enter');
   await openAddIndividualPlants(page, 'Kopfsalat');
@@ -224,17 +237,24 @@ test('stores one vegetable layout in a bed and keeps an explicitly placed shrub 
   expect(layoutPlan.individual_positions ?? []).toEqual([]);
 
   // Single remains available for a shrub and writes an independent plant position.
-  await target.press('Enter');
+  await page.locator(`[data-graphical-object-target="field:${meadow.id}"]`).press('Enter');
   await openAddIndividualPlants(page, 'Johannisbeere');
-  await expect(placementTool(panel, 'Einzeln')).toHaveAttribute('aria-pressed', 'true');
-  const shrub = at(await screenRect(page, `bed-rect-${bed.id}`), 0.5, 0.5);
+  const single = placementTool(panel, 'Einzeln');
+  await expect(single).toHaveAttribute('aria-pressed', 'true');
+  await single.click();
+  await expect(single).toHaveAttribute('aria-pressed', 'false');
+  await single.click();
+  await screenRect(page, 'individual-free-placement-surface');
+  const shrub = at(await screenRect(page, `field-rect-${meadow.id}`), 0.5, 0.5);
+  await page.mouse.move(shrub.x, shrub.y);
+  await expect(panel.getByText('Anbaufläche · Obstwiese')).toBeVisible();
   await page.mouse.click(shrub.x, shrub.y);
   await expect(plantCount(page)).toHaveText('1 Einzelpflanze');
   const save = page.waitForResponse(response => response.url().endsWith('/graphic-placement/') && response.request().method() === 'POST');
   await panel.getByRole('button', { name: 'Speichern', exact: true }).click();
   expect((await save).ok()).toBe(true);
   const [shrubs] = await plansOf(page, currant.id);
-  expect(shrubs).toMatchObject({ bed: bed.id, layout: null });
+  expect(shrubs).toMatchObject({ parcel: meadow.id, layout: null });
   expect(shrubs.individual_positions).toHaveLength(1);
 });
 

@@ -693,34 +693,6 @@ export default function GraphicalFields({
   const canEditPlacedCropLayout = (entry: CropLayoutEntry) => canEditIndividualPlants
     && canModifyCropLayout(entry.plan, activeSeasonId) && !activeDraft && !editingAreas && !cropLayout.saving
     && (!cropLayout.edit || cropLayout.edit.plan.id === entry.plan.id);
-  /** Opens a placed layout in a temporary Planting details session, outside Edit graphic. */
-  const openCropLayout = (entry: CropLayoutEntry, locationId: number,
-    { focusInputs = false, switchDirection = false } = {}) => {
-    const parent = cropLayoutParent(entry.plan);
-    if (!parent || !canEditPlacedCropLayout(entry)) return;
-    const dimensions = areaObjects.get(graphicalObjectKey(parent.kind, parent.id))?.metrics;
-    if (!dimensions?.width_m || !dimensions.length_m) return;
-    objects.close();
-    cropLayout.start(entry.plan, { widthM: Number(dimensions.width_m), lengthM: Number(dimensions.length_m) },
-      locationId, focusInputs, false, undefined, parent.kind !== 'bed' ? layoutScene : undefined);
-    if (switchDirection) cropLayout.changeDirection(previous => previous === 'along_length' ? 'across_width' : 'along_length');
-  };
-  const planChoice = (plan: CropLayoutEntry['plan']) => {
-    const locale = getActiveFormattingLocale();
-    const date = plan.planting_date ? formatSeasonDate(plan.planting_date, locale) : null;
-    return [formatCropDisplayName(plan), date, t('fields:graphical.cropLayout.planNumber', { id: plan.id })].filter(Boolean).join(' · ');
-  };
-  const cropLayoutAreaActions = (key: string): HierarchyRowAction[] => {
-    const locationId = activeLocationId;
-    if (locationId === null || cropDraftActive) return [];
-    const entries = cropLayoutsByParent.get(key) ?? [];
-    return entries.filter(canEditPlacedCropLayout).map(entry => ({
-      id: `crop-layout-${entry.plan.id}`, group: 'details',
-      label: t('fields:graphical.cropLayout.edit', { name: entries.length === 1 ? formatCropDisplayName(entry.plan) : planChoice(entry.plan) }),
-      icon: <OpenWithIcon fontSize="small" />,
-      onClick: () => openCropLayout(entry, locationId, { focusInputs: true }),
-    }));
-  };
   const openTasksByBed = useMemo(() => new Map(Array.from(bedTasks.tasksByBed,
     ([id, tasks]) => [id, orderBedTasks(tasks.filter(isOpenTask))])), [bedTasks.tasksByBed]);
   const { today, upcomingEnd } = useBedTaskDateBounds();
@@ -1098,9 +1070,10 @@ export default function GraphicalFields({
     boundaryOriginByLocation[activeLayout.location.id!] ?? activeLayout.unsavedBoundaryOrigin,
     activeLayout.rotation, activeScene.parcels,
   ) : null, [activeLayout, activeScene, boundaryOriginByLocation]);
-  const layoutScene = useMemo(() => placementContext?.scene ?? (activeScene && activeLayout && activeLocationId !== null
+  const fallbackLayoutScene = useMemo(() => !placementContext && activeScene && activeLayout && activeLocationId !== null
     ? parcelLayoutScene(activeLocationId, activeLayout.sceneOrigin, activeLayout.storedContentSize,
-      activeLayout.rotation, activeScene.parcels) : undefined), [activeLayout, activeLocationId, activeScene, placementContext]);
+      activeLayout.rotation, activeScene.parcels) : undefined, [activeLayout, activeLocationId, activeScene, placementContext]);
+  const layoutScene = placementContext?.scene ?? fallbackLayoutScene;
   const stemPlacementContext = (parent: PlacementParent) => placementContext ?? (activeScene && activeLayout
     ? createParentLocalPlacement(parent, activeScene.parcels, activeLayout.rotation) : null);
   const selectedDraftStems = activeDraft && draftStemSelection?.requestId === activeDraft.requestId
@@ -1258,6 +1231,35 @@ export default function GraphicalFields({
     }
     return model;
   }, [activeLayout, previewParcels, activeLocationId, bedsById, geometry, geometryPreview]);
+
+  /** Opens a placed layout in a temporary Planting details session, outside Edit graphic. */
+  const openCropLayout = useEventCallback((entry: CropLayoutEntry, locationId: number,
+    { focusInputs = false, switchDirection = false } = {}) => {
+    const parent = cropLayoutParent(entry.plan);
+    if (!parent || !canEditPlacedCropLayout(entry)) return;
+    const dimensions = areaObjects.get(graphicalObjectKey(parent.kind, parent.id))?.metrics;
+    if (!dimensions?.width_m || !dimensions.length_m) return;
+    objects.close();
+    cropLayout.start(entry.plan, { widthM: Number(dimensions.width_m), lengthM: Number(dimensions.length_m) },
+      locationId, focusInputs, false, undefined, parent.kind !== 'bed' ? layoutScene : undefined);
+    if (switchDirection) cropLayout.changeDirection(previous => previous === 'along_length' ? 'across_width' : 'along_length');
+  });
+  const planChoice = (plan: CropLayoutEntry['plan']) => {
+    const locale = getActiveFormattingLocale();
+    const date = plan.planting_date ? formatSeasonDate(plan.planting_date, locale) : null;
+    return [formatCropDisplayName(plan), date, t('fields:graphical.cropLayout.planNumber', { id: plan.id })].filter(Boolean).join(' · ');
+  };
+  const cropLayoutAreaActions = (key: string): HierarchyRowAction[] => {
+    const locationId = activeLocationId;
+    if (locationId === null || cropDraftActive) return [];
+    const entries = cropLayoutsByParent.get(key) ?? [];
+    return entries.filter(canEditPlacedCropLayout).map(entry => ({
+      id: `crop-layout-${entry.plan.id}`, group: 'details',
+      label: t('fields:graphical.cropLayout.edit', { name: entries.length === 1 ? formatCropDisplayName(entry.plan) : planChoice(entry.plan) }),
+      icon: <OpenWithIcon fontSize="small" />,
+      onClick: () => openCropLayout(entry, locationId, { focusInputs: true }),
+    }));
+  };
 
   const plantObjects = useMemo(() => {
     const result = new Map<string, GraphicalIndividualPlant>();
