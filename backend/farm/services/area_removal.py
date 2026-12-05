@@ -59,7 +59,7 @@ from farm.services.area_removal_entries import (
     restore_entries,
 )
 from farm.services.bed_layouts import preserve_relocated_bed_layouts, save_location_boundary
-from farm.services.crop_inheritance import lock_crop_project
+from farm.services.crop_inheritance import GeneralCropIdentityConflict, lock_crop_project
 from farm.services.geometry_changes import (
     ACTION_RETIREMENT,
     MAX_LISTED_PLANS,
@@ -80,7 +80,11 @@ from farm.services.geometry_changes import (
     restore_superseded_setup,
     suggest_change_season,
 )
-from farm.services.graphic_area_moves import load_graphic_area_scene
+from farm.services.graphic_area_moves import (
+    current_graphic_history_revision,
+    graphic_history_revision,
+    load_graphic_area_scene,
+)
 from farm.services.graphic_measurements import apply_measurement_placement, measurement_location
 from farm.services.growing_area_geometry import (
     AREA_MODELS,
@@ -503,13 +507,17 @@ def _delete(project: Project, item: RemovalItem, batch: BatchOperation, actor_la
     return saved
 
 
-def _require_current_membership(project: Project, user_id: int) -> None:
+def _require_current_membership(project: Project, user_id: int, *, admin: bool = False) -> None:
     from rest_framework.exceptions import PermissionDenied
 
-    if not ProjectMembership.objects.select_for_update().filter(
+    memberships = ProjectMembership.objects.select_for_update().filter(
         project=project, user_id=user_id, project__is_active=True, project__deleted_at=None,
-    ).exists():
-        raise PermissionDenied('You are no longer a member of this project.')
+    )
+    if admin:
+        memberships = memberships.filter(role=ProjectMembership.ROLE_ADMIN)
+    if not memberships.exists():
+        detail = 'Project admin role required.' if admin else 'Project membership required.'
+        raise PermissionDenied(detail)
 
 
 @dataclass(frozen=True)
@@ -518,6 +526,39 @@ class CheckedAreaRemoval:
     items: list[RemovalItem]
     season: Season | None
     pins: GraphicPins | None
+
+
+def _removal_history_location(items: list[RemovalItem]) -> int | None:
+    sites = {measurement_location(item.area).pk for item in items}
+    return sites.pop() if len(sites) == 1 else None
+
+
+def _graphic_history_state(
+    project: Project, location_id: int | None,
+) -> tuple[str | None, str | None]:
+    if location_id is None:
+        return None, None
+    location = Location.objects.select_for_update(no_key=True).filter(
+        project=project, pk=location_id,
+    ).first()
+    if location is None:
+        return None, None
+    scene = load_graphic_area_scene(location, lock=True)
+    revision = graphic_history_revision(scene)
+    return revision, current_graphic_history_revision(scene, revision)
+
+
+def _graphic_history_context(
+    project: Project, location_id: int | None, before_logical: str | None,
+    *, after_logical: str | None = None,
+) -> dict[str, Any]:
+    if location_id is None:
+        return {}
+    revision, _ = _graphic_history_state(project, location_id)
+    history = {'location_id': location_id, '_before_logical': before_logical}
+    if revision:
+        history.update(_after_history_revision=revision, _after_logical=after_logical or revision)
+    return history
 
 
 def _check_area_removal(
@@ -554,10 +595,12 @@ def _check_area_removal(
 
 def _commit_area_removal(
     project, checked: CheckedAreaRemoval, token, request_id, *, user_id, actor_label,
-    allow_redo=False,
+    allow_redo=False, after_logical=None,
 ) -> BatchOperation:
     payload, items, season, pins = checked.payload, checked.items, checked.season, checked.pins
     resolution = payload.get('resolution')
+    location_id = _removal_history_location(items) if allow_redo else None
+    _, before_logical = _graphic_history_state(project, location_id)
     try:
         with transaction.atomic():
             batch = start_batch_operation(
@@ -618,6 +661,9 @@ def _commit_area_removal(
         '_request_hash': _request_hash(token),
         **({'_redo_resolution': resolution} if allow_redo else {}),
         **({'_graphic_layout': shown} if shown else {}),
+        **_graphic_history_context(
+            project, location_id, before_logical, after_logical=after_logical,
+        ),
     }
     batch.completed_at = timezone.now()
     batch.save(update_fields=['context', 'completed_at'])
@@ -627,7 +673,7 @@ def _commit_area_removal(
 @transaction.atomic
 def confirm_area_removal(
     project: Project, token: str, request_id: UUID, *, user_id: int, actor_label: str,
-    graphic_layout: dict[str, Any] | None = None,
+    graphic_layout: dict[str, Any] | None = None, graphic_history: bool = False,
 ) -> dict[str, Any]:
     """Recheck and remove every previewed area atomically, or replay its receipt."""
     _read_token(token, project, user_id)
@@ -639,6 +685,7 @@ def confirm_area_removal(
     checked = _check_area_removal(project, token, user_id, graphic_layout)
     return _receipt(_commit_area_removal(
         project, checked, token, request_id, user_id=user_id, actor_label=actor_label,
+        allow_redo=graphic_history,
     ))
 
 
@@ -707,6 +754,31 @@ def _entry_guard(
 AREA_REMOVAL_REDO = '_area_removal_redo'
 
 
+def _lock_removal_history(project: Project) -> None:
+    try:
+        lock_crop_project(project.pk)
+    except GeneralCropIdentityConflict as exc:
+        raise GeometryChangeConflict(
+            'geometry_undo_busy', 'Another project edit is in progress. Try again.',
+        ) from exc
+
+
+def _restored_removal_state(item: RemovalItem, *, checked_scene: bool) -> tuple:
+    if not checked_scene:
+        return item.outcome, item.fingerprint
+    # A checked resize can replay the same geometry with new timestamps and version IDs.
+    # The logical scene guards that geometry. Keep exact checks on the removal and its records.
+    area = _serialize_instance(item.area)
+    area.pop('updated_at', None)
+    retirement = item.retirement
+    return (
+        item.outcome, area, item.descendants, item.entries.fingerprint(),
+        retirement.effective_from if retirement else None,
+        retirement.interval_end if retirement else None,
+        [(plan.pk, plan.updated_at) for plan in retirement.plans] if retirement else [],
+    )
+
+
 def _restored_area_removal(project, context):
     kind, ids, season_id, resolution = (
         context['kind'], context['ids'], context['season'], context['resolution'],
@@ -725,14 +797,53 @@ def _restored_area_removal(project, context):
         child_fields, child_beds = _subtree(project, kind, area.area.pk)
         fields.update(field.pk for field in child_fields)
         beds.update(bed.pk for bed in child_beds)
+    if 'geometry_guard' not in context:
+        # Existing linked undo receipts use the original fingerprint representation.
+        old_layouts = [
+            list(model.objects.filter(pk__in=target_ids).order_by('pk').values_list(
+                'pk', 'x', 'y', 'updated_at',
+            ))
+            for model, target_ids in ((FieldLayout, fields), (BedLayout, beds))
+        ]
+        fingerprint = digest([(item.outcome, item.fingerprint) for item in items] + old_layouts)
+        return CheckedAreaRemoval(context, items, season, None), fingerprint
+    checked_scene = context.get('before_logical') is not None
+    revisions = () if checked_scene else ('updated_at',)
     layouts = [
-        list(model.objects.filter(pk__in=target_ids).order_by('pk').values_list(
-            'pk', 'x', 'y', 'updated_at',
-        ))
-        for model, target_ids in ((FieldLayout, fields), (BedLayout, beds))
+        list(FieldLayout.objects.filter(project=project, field_id__in=fields).order_by('field_id')
+             .values_list('field_id', 'x', 'y', 'scale', *revisions)),
+        list(BedLayout.objects.filter(project=project, bed_id__in=beds).order_by('bed_id')
+             .values_list('bed_id', 'x', 'y', 'scale', 'runs_across_parcel', *revisions)),
     ]
-    fingerprint = digest([(item.outcome, item.fingerprint) for item in items] + layouts)
+    fingerprint = digest([
+        [_restored_removal_state(item, checked_scene=checked_scene) for item in items], layouts,
+    ])
     return CheckedAreaRemoval(context, items, season, None), fingerprint
+
+
+def _record_restored_removal(
+    project: Project, revert: BatchOperation, context: dict[str, Any], before_logical: str | None,
+) -> None:
+    if '_redo_resolution' not in context:
+        return
+    location_id = context.get('location_id')
+    continues_history = location_id is not None and before_logical == context.get('_after_logical')
+    redo = {
+        'kind': context['kind'], 'ids': [target['id'] for target in context['targets']],
+        'season': context['season'], 'resolution': context['_redo_resolution'],
+        'geometry_guard': True,
+        'after_logical': context.get('_after_logical') if continues_history else None,
+    }
+    history = _graphic_history_context(
+        project, location_id, before_logical,
+        after_logical=context.get('_before_logical') if continues_history else None,
+    )
+    if history:
+        redo['location_id'] = location_id
+        redo['before_logical'] = history['_after_logical']
+        revert.context.update(history)
+    _, redo['fingerprint'] = _restored_area_removal(project, redo)
+    revert.context[AREA_REMOVAL_REDO] = redo
 
 
 def undo_area_removal(project: Project, batch: BatchOperation, *, actor_label: str) -> int | None:
@@ -743,10 +854,11 @@ def undo_area_removal(project: Project, batch: BatchOperation, *, actor_label: s
         raise GeometryChangeConflict('geometry_undo_done', 'This removal was already undone.')
     context = batch.context
     with transaction.atomic():
-        lock_crop_project(project.pk)
+        _lock_removal_history(project)
         batch.refresh_from_db(fields=['reverted_at'])
         if batch.reverted_at is not None:
             raise GeometryChangeConflict('geometry_undo_done', 'This removal was already undone.')
+        _, before_logical = _graphic_history_state(project, context.get('location_id'))
         retired = _checked_retirements(project, batch)
         if context.get('_harvest_ids') and (harvest_guard(project, context['_harvest_ids'])
                                              != context['_harvest_guard']):
@@ -800,24 +912,25 @@ def undo_area_removal(project: Project, batch: BatchOperation, *, actor_label: s
                 changed = _sync_mirror_after(area, kind, actor_label=actor_label)
                 _record(project, area, changed, actor_label=actor_label, batch=revert)
         revert.completed_at = timezone.now()
-        if '_redo_resolution' in context:
-            redo = {
-                'kind': context['kind'], 'ids': [target['id'] for target in context['targets']],
-                'season': context['season'], 'resolution': context['_redo_resolution'],
-            }
-            _, redo['fingerprint'] = _restored_area_removal(project, redo)
-            revert.context[AREA_REMOVAL_REDO] = redo
+        _record_restored_removal(project, revert, context, before_logical)
         revert.save(update_fields=['completed_at', 'context'])
         return revert.pk if AREA_REMOVAL_REDO in revert.context else None
 
 
 @transaction.atomic
 def redo_area_removal(project, undo, *, user_id, actor_label):
-    lock_crop_project(project.pk)
+    _lock_removal_history(project)
+    _require_current_membership(project, user_id, admin=True)
     undo = BatchOperation.objects.select_for_update().get(pk=undo.pk, project=project)
     if undo.reverted_at is not None:
         raise GeometryChangeConflict('geometry_undo_done', 'This removal was already redone.')
     context = undo.context[AREA_REMOVAL_REDO]
+    location_id = context.get('location_id')
+    _, logical = _graphic_history_state(project, location_id)
+    if location_id is not None and logical != context['before_logical']:
+        raise GeometryChangeConflict(
+            'geometry_undo_changed', 'The Graphic layout changed since Undo.',
+        )
     checked, fingerprint = _restored_area_removal(project, context)
     if context['fingerprint'] != fingerprint:
         raise GeometryChangeConflict(
@@ -825,7 +938,7 @@ def redo_area_removal(project, undo, *, user_id, actor_label):
         )
     batch = _commit_area_removal(
         project, checked, f'redo:{undo.pk}', uuid4(), user_id=user_id, actor_label=actor_label,
-        allow_redo=True,
+        allow_redo=True, after_logical=context.get('after_logical'),
     )
     undo.reverted_at = timezone.now()
     undo.save(update_fields=['reverted_at'])

@@ -1,0 +1,25 @@
+id = "2217-graphic-area-removal-redo"
+category = "improved"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "Rückgängig gemachte Flächenentfernungen in der Grafik lassen sich über die Werkzeugleiste oder per Tastenkürzel sicher wiederholen."
+
+[text.en]
+summary = "Redo a growing area removal after undoing it in Graphic, using the toolbar or a keyboard shortcut."
+
+[text.es]
+summary = "Rehaz la retirada de un área de cultivo después de deshacerla en el gráfico con la barra de herramientas o un atajo de teclado."
+
+[text.fr]
+summary = "Après avoir annulé le retrait d’une zone dans le graphique, rétablissez-le via la barre d’outils ou un raccourci clavier."
+
+[text.it]
+summary = "Dopo aver annullato la rimozione di un’area nel grafico, puoi ripeterla dalla barra degli strumenti o con una scorciatoia."
+
+[text.nl]
+summary = "Voer het verwijderen van een teeltgebied na Ongedaan maken opnieuw uit in de grafiek via de werkbalk of een sneltoets."
+
+[text.pt]
+summary = "Depois de anular a remoção de uma área no gráfico, pode refazê-la pela barra de ferramentas ou com um atalho de teclado."

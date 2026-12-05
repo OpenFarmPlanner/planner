@@ -281,6 +281,9 @@ _CHECKED_UNDO = {
 
 
 def _revert_other_batch(project, batch: BatchOperation, *, user_name: str) -> None:
+    if (batch.operation_type == BatchOperation.TYPE_REVERTED
+            and batch.context.get('reverted_operation_type') == BatchOperation.TYPE_AREA_REMOVAL):
+        raise BatchRevertError("this checked area undo cannot be reapplied")
     if (
         batch.operation_type == BatchOperation.TYPE_REVERTED
         and batch.context.get('reverted_batch_id')

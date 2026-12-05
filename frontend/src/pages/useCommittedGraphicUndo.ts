@@ -70,7 +70,7 @@ export function useCommittedGraphicUndo(enabled: boolean, allowPhysicalAreas = t
         }));
         return 'alreadyUndone';
       }
-      if (code === 'graphic_area_move_busy') return 'failed';
+      if (code === 'graphic_area_move_busy' || code === 'geometry_undo_busy') return 'failed';
       if (response?.status === 409 || response?.status === 422) {
         // A later edit blocks it; stepping past it would be out of order.
         setHistory({ past: [], future: [] });

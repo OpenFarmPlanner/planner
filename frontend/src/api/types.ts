@@ -1436,6 +1436,7 @@ export interface AreaRemovalGraphicLayout {
 export interface AreaRemovalConfirmation {
   token: string;
   request_id: string;
+  graphic_history?: boolean;
   graphic_layout?: AreaRemovalGraphicLayout;
 }
 

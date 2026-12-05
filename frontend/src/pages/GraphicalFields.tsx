@@ -592,7 +592,7 @@ export default function GraphicalFields({
     committedUndo.record(...args);
   };
   const resetCommittedHistory = committedUndo.reset;
-  useEffect(() => { queueMicrotask(resetCommittedHistory); }, [selectionScope, resetCommittedHistory]);
+  useEffect(() => { queueMicrotask(resetCommittedHistory); }, [selectedLocationId, activeSeasonId, resetCommittedHistory]);
   useEffect(() => {
     const onCommitted = (event: Event) => {
       const { batchId, graphicScope } = (event as CustomEvent<GeometryChangeCommitted>).detail;
@@ -2876,12 +2876,15 @@ export default function GraphicalFields({
     locationPlans.invalidate();
     selectedPlans.refresh();
   };
-  const showCommittedUndoOutcome = (outcome: Awaited<ReturnType<typeof committedUndo.revert>>) => {
+  const showCommittedUndoOutcome = (outcome: Awaited<ReturnType<typeof committedUndo.revert>>, direction: 'undo' | 'redo' = 'undo') => {
     if (outcome !== 'busy') setHistoryFailed(outcome !== 'undone' && outcome !== 'redone' && outcome !== 'alreadyUndone');
     if (outcome === 'busy' || outcome === 'undone' || outcome === 'redone') return;
+    const message = direction === 'redo' ? {
+      alreadyUndone: 'alreadyRedone', conflict: 'redoConflict', failed: 'redoFailed', recordsChanged: 'recordsChanged',
+    }[outcome] : outcome;
     showGlobalSnackbar({
       severity: outcome === 'alreadyUndone' ? 'info' : 'error',
-      message: t(`fields:graphical.committedUndo.${outcome}`),
+      message: t(`fields:graphical.committedUndo.${message}`),
     });
   };
   const finishPlantBatch = useEventCallback((batchId: number, message: string, scope: string) => {
@@ -3034,7 +3037,7 @@ export default function GraphicalFields({
     setMoveSaving(true);
     void action.then(async outcome => {
       if (outcome === 'busy' || activeLocationRef.current !== activeLocationId) return;
-      showCommittedUndoOutcome(outcome);
+      showCommittedUndoOutcome(outcome, direction);
       await Promise.all([cropLayout.refreshSaved(), individualPlants.refreshSavedStemDraft()]);
       if (activeLocationRef.current !== activeLocationId) return;
       refreshPlantPlans();
@@ -3089,7 +3092,7 @@ export default function GraphicalFields({
       kinds.set(area.type, [...(kinds.get(area.type) ?? []), area]);
     }
     const requests: AreaRemovalRequest[] = [...kinds].map(([kind, areas]) => ({
-      kind, targets: areas.map(area => ({ id: area.id, name: area.name })), season: activeSeasonId ?? null,
+      kind, targets: areas.map(area => ({ id: area.id, name: area.name })), season: activeSeasonId ?? null, graphicHistory: true,
       onReconcile: reconcileAreaRemoval, graphicLayout: () => removalGraphicLayout(kind, areas.map(area => area.id)),
     }));
     setMixedAreaRemoval(requests.length > 1 ? { requests, checked: [] } : null);

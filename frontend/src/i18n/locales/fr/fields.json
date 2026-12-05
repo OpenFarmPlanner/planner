@@ -407,6 +407,9 @@
       "unmeasured": "Les planches sans longueur ni largeur ne peuvent être dupliquées qu’une par une."
     },
     "committedUndo": {
+      "alreadyRedone": "Cette modification a déjà été rétablie.",
+      "redoConflict": "Des modifications ultérieures empêchent de rétablir cette action. Vérifiez l’état actuel dans le graphique.",
+      "redoFailed": "La modification n’a pas pu être rétablie. Vérifiez l’état actuel dans le graphique.",
       "recordsChanged": "Les enregistrements liés ont changé. Vérifiez le plan avant tout autre déplacement.",
       "redone": "Modification enregistrée rétablie.",
       "undone": "Modification enregistrée annulée.",

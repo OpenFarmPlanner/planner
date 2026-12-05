@@ -237,8 +237,12 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
   const selectedLocation = graphicalLocations.find(item => item.id === locationSelection.id) ?? graphicalLocations[0];
   // Retain the actual selected ID when new/renamed/removed locations change order.
   if (hierarchyData.hasCurrentSeasonData && locationSelection.locations !== locations) {
-    setLocationSelection({ locations, id: selectedLocation?.id ?? null });
-    if (locationSelection.id !== selectedLocation?.id) setIsEditingGraphic(false);
+    // A checked removal can temporarily hide the edited site. Keep its selection and history
+    // while showing a fallback site, so Undo can return to it and Redo can remove it again.
+    const keepGraphicLocation = isEditingGraphic && locationSelection.id !== null && selectedLocation;
+    const id = keepGraphicLocation ? locationSelection.id : selectedLocation?.id ?? null;
+    setLocationSelection({ locations, id });
+    if (locationSelection.id !== id) setIsEditingGraphic(false);
   }
   const selectLocation = useCallback((id: number) => {
     setLocationSelection(current => ({ ...current, id }));
@@ -704,7 +708,7 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
           <>
             {graphicToolbar}
             <GraphicalFields
-              selectedLocationId={selectedLocation?.id}
+              selectedLocationId={locationSelection.id ?? selectedLocation?.id}
               cameraState={cameraState}
               onCameraStateChange={setCameraState}
               interactionMode={graphicEditing ? 'edit' : 'view'}

@@ -390,6 +390,9 @@
       "unmeasured": "Bedden zonder lengte en breedte kunnen alleen één voor één worden gedupliceerd."
     },
     "committedUndo": {
+      "alreadyRedone": "Deze wijziging is al opnieuw uitgevoerd.",
+      "redoConflict": "Latere wijzigingen blokkeren deze stap. Controleer de huidige situatie in de grafiek.",
+      "redoFailed": "De wijziging kon niet opnieuw worden uitgevoerd. Controleer de huidige situatie in de grafiek.",
       "recordsChanged": "Gekoppelde registraties zijn gewijzigd. Controleer het teeltplan voordat je de planten opnieuw verplaatst.",
       "redone": "Opgeslagen wijziging opnieuw uitgevoerd.",
       "undone": "Opgeslagen wijziging ongedaan gemaakt.",

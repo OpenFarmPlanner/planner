@@ -414,6 +414,7 @@ class AreaRemovalConfirmSerializer(GeometryConfirmSerializer):
     """The token names the checked Graphic layout by its digest; the layout comes again here."""
 
     graphic_layout = AreaRemovalGraphicLayoutSerializer(required=False)
+    graphic_history = serializers.BooleanField(default=False)
 
 
 class MixedAreaRemovalConfirmSerializer(serializers.Serializer):
@@ -493,6 +494,7 @@ class GrowingAreaRemovalConfirmView(ProjectHistoryActorMixin, APIView):
                 serializer.validated_data['request_id'],
                 user_id=request.user.pk, actor_label=_current_actor_label(request),
                 graphic_layout=serializer.validated_data.get('graphic_layout'),
+                graphic_history=serializer.validated_data['graphic_history'],
             )
         except GeometryChangeConflict as error:
             return _conflict_response(error)
