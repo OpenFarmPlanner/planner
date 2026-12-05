@@ -5,7 +5,8 @@ import { useTheme } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import type { PlantingPlan } from '../api/types';
 import {
-  layoutExceedsBed, layoutRect, layoutRowPattern, layoutRowSegments, rowFootprint, visibleLayoutPlantGrid,
+  lastLayoutRowPlantCount, layoutExceedsBed, layoutRect, layoutRowPattern, layoutRowSegments,
+  rowFootprint, visibleLayoutPlantGrid,
   type LayoutRect, type LayoutRowPattern,
 } from '../planting-plans/plantLayouts';
 import { projectRectInParent, rotateRectBetweenSizes, type GraphicalRotation } from './graphicalLayoutUtils';
@@ -167,6 +168,7 @@ interface PlantPointGrid {
   plantStep: { x: number; y: number };
   rowCount: number;
   plantsPerRow: number;
+  lastRowPlants: number;
   radius: number;
 }
 
@@ -197,11 +199,17 @@ function rowDetail(
     const padded = visible && { x: visible.x - margin, y: visible.y - margin,
       width: visible.width + margin * 2, height: visible.height + margin * 2 };
     const grid = visibleLayoutPlantGrid(pattern, padded);
-    const count = grid.rows.count * grid.plants.count;
+    if (!grid.rows.count || !grid.plants.count) return null;
+    const rowStart = Math.round((grid.rows.first - rows.first) / rows.spacing);
+    const plantStart = Math.round((grid.plants.first - plants.first) / plants.spacing);
+    const lastRowPlants = rowStart + grid.rows.count === rows.count
+      ? Math.max(0, Math.min(grid.plants.count, lastLayoutRowPlantCount(pattern) - plantStart))
+      : grid.plants.count;
+    const count = (grid.rows.count - 1) * grid.plants.count + lastRowPlants;
     if (!count) return null;
     if (count <= pointLimit) {
       return { points: { start: projectPatternPoint(grid.rows.first, grid.plants.first),
-        rowStep, plantStep, rowCount: grid.rows.count, plantsPerRow: grid.plants.count, radius } };
+        rowStep, plantStep, rowCount: grid.rows.count, plantsPerRow: grid.plants.count, lastRowPlants, radius } };
     }
   }
 
@@ -216,7 +224,7 @@ function CropLayoutPlantPoints({ planId, points, region, fill }: {
   region: Surface;
   fill: string;
 }) {
-  const { start, rowStep, plantStep, rowCount, plantsPerRow, radius } = points;
+  const { start, rowStep, plantStep, rowCount, plantsPerRow, lastRowPlants, radius } = points;
   return <Shape {...region} fill={fill} listening={false} perfectDrawEnabled={false}
     data-testid={`crop-layout-points-${planId}`}
     sceneFunc={(context, shape) => {
@@ -224,7 +232,8 @@ function CropLayoutPlantPoints({ planId, points, region, fill }: {
       for (let row = 0; row < rowCount; row += 1) {
         const rowX = start.x - region.x + row * rowStep.x;
         const rowY = start.y - region.y + row * rowStep.y;
-        for (let plant = 0; plant < plantsPerRow; plant += 1) {
+        const rowPlants = row === rowCount - 1 ? lastRowPlants : plantsPerRow;
+        for (let plant = 0; plant < rowPlants; plant += 1) {
           const x = rowX + plant * plantStep.x;
           const y = rowY + plant * plantStep.y;
           context.moveTo(x + radius, y);

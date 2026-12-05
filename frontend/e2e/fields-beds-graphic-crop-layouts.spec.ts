@@ -905,8 +905,9 @@ test('adds a planting plan as rows over the whole bed from its Graphic menu', as
   await continueIndividualPlacement(page, 'Reihensalat');
   await editor.getByLabel('Pflanztermin').fill(`${year}-05-15`);
   await placementTool(editor, 'Bereich').click();
+  await editor.getByRole('button', { name: 'Weitere Optionen' }).click();
   await expect(editor.getByRole('textbox', { name: 'Reihenabstand (m)' })).toHaveValue('0,25');
-  await expect(editor.getByRole('textbox', { name: 'Pflanzabstand in der Reihe (m)' })).toHaveValue('0,04');
+  await expect(editor.getByRole('textbox', { name: 'Pflanzabstand (m)' })).toHaveValue('0,04');
   await editor.getByLabel('Reihenrichtung').selectOption('across_width');
   await editor.getByRole('button', { name: 'Ganze Fläche füllen' }).click();
   const toolbar = page.getByTestId('graphical-crop-layout');
@@ -1002,19 +1003,21 @@ test('previews a new crop footprint and its margins before creating a plan', asy
   await expect.poll(() => settings.boundingBox()).toEqual(settingsPosition);
 
   await expect.poll(async () => (await shapes(page, 'crop-layout-drag-proxy')).length).toBe(1);
-  const openSpacing = toolbar.getByRole('button', { name: 'Pflanzabstände', exact: true });
+  const openSpacing = toolbar.getByRole('button', { name: 'Weitere Optionen', exact: true });
   await openSpacing.click();
-  const rowSpacing = page.getByRole('textbox', { name: 'Reihenabstand (m)' });
-  await expect(rowSpacing).toHaveValue('0,6');
-  await expect(page.getByRole('textbox', { name: 'Abstand in der Reihe (m)' })).toHaveValue('0,6');
+  const rowSpacing = toolbar.getByRole('textbox', { name: 'Reihenabstand (m)' });
+  await expect(rowSpacing).toHaveValue('0,60');
+  await expect(toolbar.getByRole('textbox', { name: 'Pflanzabstand (m)' })).toHaveValue('0,60');
   await rowSpacing.fill('0,5');
-  await rowSpacing.press('Escape');
+  await rowSpacing.blur();
   await expect(toolbar.getByText('Die Abstände sind kleiner als für diese Kultur empfohlen.')).toBeVisible();
   await toolbar.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  for (const name of ['Seitlicher Rand (m)', 'Rand an den Kopfenden (m)']) {
+    const margin = toolbar.getByRole('textbox', { name });
+    await margin.fill('0,3');
+    await margin.blur();
+  }
   await openSpacing.click();
-  const margin = page.getByRole('textbox', { name: 'Randabstand (m, optional)' });
-  await margin.fill('0,3');
-  await margin.press('Escape');
   const rows = toolbar.getByTestId('crop-layout-rows');
   await expect(rows).toHaveText('2 Reihen à 1,2 m · 4 Pflanzen');
   const length = toolbar.getByRole('textbox', { name: 'Länge (m)' });
@@ -1054,11 +1057,10 @@ test('previews a new crop footprint and its margins before creating a plan', asy
   await activateCanvasTool(page, 'Vollbild öffnen');
   await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
   await openSpacing.click();
-  const spacing = page.getByRole('dialog', { name: 'Pflanzabstände', exact: true });
-  await expect(spacing.getByRole('textbox', { name: 'Reihenabstand (m)' })).toHaveValue('0,6');
-  expect(await spacing.evaluate(element => document.fullscreenElement?.contains(element))).toBe(true);
+  await expect(rowSpacing).toHaveValue('0,60');
+  expect(await rowSpacing.evaluate(element => document.fullscreenElement?.contains(element))).toBe(true);
   await page.screenshot({ path: testInfo.outputPath('new-footprint-plant-spacing-fullscreen.png'), animations: 'disabled' });
-  await page.keyboard.press('Escape');
+  await openSpacing.click();
   await activateCanvasTool(page, 'Vollbild schließen');
   const created = page.waitForResponse(response => new URL(response.url()).pathname === '/api/planting-plans/'
     && response.request().method() === 'POST');
@@ -1067,7 +1069,7 @@ test('previews a new crop footprint and its margins before creating a plan', asy
   expect(response.status(), await response.text()).toBe(201);
   expect(await response.json()).toMatchObject({
     crop: crop.id, bed: bed.id, planting_date: `${year}-05-15`, plants_count: 1, area_usage_sqm: '0.81',
-    layout: { kind: 'rows', length_m: '0.90', width_m: '0.90', margin_m: '0.300' },
+    layout: { kind: 'rows', length_m: '0.90', width_m: '0.90', margin_width_m: '0.300', margin_length_m: '0.300' },
   });
   await expectGraphicDisplayMode(page, 'Kulturen');
   expect((await plans()).results).toHaveLength(1);
@@ -1521,9 +1523,10 @@ test('hands a crop chosen in Add plants to the individual plant editor', async (
   await expectGraphicDisplayMode(page, 'Pflanzdetails');
   // Without the crop's spacing, a row needs an explicit value instead of an invented default.
   await placementTool(panel, 'Reihe').click();
-  const spacing = panel.getByRole('textbox', { name: 'Pflanzabstand in der Reihe (m)' });
+  await panel.getByRole('button', { name: 'Weitere Optionen' }).click();
+  const spacing = panel.getByRole('textbox', { name: 'Pflanzabstand (m)' });
   await expect(spacing).toHaveValue('');
-  await expect(spacing).toHaveAttribute('aria-invalid', 'true');
+  await expect(panel.getByText('Für diese Kultur gibt es keine Abstandsempfehlung. Gib einen Pflanzabstand ein.')).toBeVisible();
   await expect(panel.getByRole('combobox', { name: 'Kultur (Sorte)' })).toContainText('Einzelkohl');
   await expect(panel.getByRole('combobox', { name: 'Anbauart' })).toContainText('Pflanzung mit gekauften Pflanzen');
   const plans = await apiRequest<{ results: unknown[] }>(page, 'GET', `/planting-plans/?bed=${bed.id}`);

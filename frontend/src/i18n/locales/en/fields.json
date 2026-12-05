@@ -605,6 +605,12 @@
       "clear": "Clear selection"
     },
     "tools": {
+      "plantSpacing": "Plant spacing (m)",
+      "resetSpacing": "Reset spacing to the recommendation",
+      "resetMargins": "Use automatic margins",
+      "noSpacingRecommendation": "This crop has no spacing recommendation. Enter a plant spacing.",
+      "invalidOptions": "Check the diameter, edge margins and maximum plant count.",
+      "cappedPreview": "Room for {{capacity}} plants · Limit {{count}}",
       "label": "Placement tool",
       "single": "Single",
       "row": "Row",

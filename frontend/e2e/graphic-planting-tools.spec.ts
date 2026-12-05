@@ -113,6 +113,113 @@ async function saveNewLayout(page: Page) {
   return await response.json() as PlantingPlan;
 }
 
+test('changes apple spacing independently of diameter and retains a capped layout after resizing', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { meadow } = await setUp(page, request, 'planting-tools-apple-spacing');
+  const cropInput = {
+    name: 'Apfelbaum Test', life_cycle: 'perennial', standing_time_years: 12, cultivation_types: ['pre_cultivation'],
+    distance_within_row_cm: 400, row_spacing_cm: 400, estimated_canopy_diameter_m: 4,
+  };
+  const apple = await apiRequest<{ id: number }>(page, 'POST', '/crops/', cropInput);
+  await page.locator(`[data-graphical-object-target="field:${meadow.id}"]`).press('Enter');
+  await openAddIndividualPlants(page, cropInput.name);
+  const panel = individualPlantsPanel(page);
+  await expect(panel.getByText('Empfohlener Pflanzabstand: 4 m')).toBeVisible();
+  const canopy = panel.getByRole('textbox', { name: 'Pflanzendurchmesser (m)' });
+  await canopy.fill('1');
+  await canopy.blur();
+  await panel.getByRole('button', { name: 'Ganze Fläche füllen' }).click();
+
+  const editor = layoutToolbar(page);
+  const preview = editor.getByTestId('crop-layout-rows');
+  await expect(preview).toContainText('6 Pflanzen');
+  await editor.getByRole('button', { name: 'Weitere Optionen' }).click();
+  const spacing = editor.getByRole('textbox', { name: 'Pflanzabstand (m)' });
+  const margin = editor.getByRole('textbox', { name: 'Seitlicher Rand (m)' });
+  const cap = editor.getByRole('textbox', { name: 'Höchstzahl neuer Pflanzen' });
+  const save = editor.getByRole('button', { name: 'Speichern', exact: true });
+  await expect(spacing).toHaveValue('4,00');
+  await expect(margin).toHaveValue('2');
+  await spacing.fill('0');
+  await spacing.blur();
+  await expect(save).toBeDisabled();
+  await spacing.fill('2');
+  await spacing.blur();
+  await expect(preview).toContainText('30 Pflanzen');
+  await expect(margin).toHaveValue('1');
+  await margin.fill('0');
+  await margin.blur();
+  await editor.getByRole('button', { name: 'Abstände auf Empfehlung zurücksetzen' }).click();
+  await expect(spacing).toHaveValue('4,00');
+  await expect(margin).toHaveValue('0');
+  await editor.getByRole('button', { name: 'Automatische Ränder verwenden' }).click();
+  await expect(margin).toHaveValue('2');
+  await spacing.fill('2');
+  await spacing.blur();
+  await cap.fill('13');
+  await cap.blur();
+  await expect(preview).toContainText('13 Pflanzen');
+  await expect(editor.getByText('Platz für 30 Pflanzen · Höchstzahl 13')).toBeVisible();
+
+  const saved = await saveNewLayout(page);
+  expect(saved).toMatchObject({ parcel: meadow.id, plants_count: 13, planned_row_metres: 26,
+    layout: { plant_limit: 13 }, individual_positions: [] });
+  expect(Number(saved.layout!.plant_diameter_m)).toBe(1);
+  expect(Number(saved.in_row_spacing_m)).toBe(2);
+  expect(Number(saved.row_spacing_m)).toBe(2);
+  const crop = await apiRequest<typeof cropInput>(page, 'GET', `/crops/${apple.id}/`);
+  expect([Number(crop.distance_within_row_cm), Number(crop.row_spacing_cm), Number(crop.estimated_canopy_diameter_m)])
+    .toEqual([400, 400, 4]);
+
+  await page.reload();
+  const region = at(await screenRect(page, `crop-layout-region-${saved.id}`), 0.5, 0.5);
+  await page.mouse.click(region.x, region.y);
+  await page.getByRole('button', { name: 'Pflanzmuster bearbeiten', exact: true }).click();
+  await editor.getByRole('button', { name: 'Weitere Optionen' }).click();
+  await expect(spacing).toHaveValue('2,00');
+  await expect(cap).toHaveValue('13');
+  await editor.getByRole('textbox', { name: 'Länge (m)' }).fill('8');
+  await save.click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect.poll(async () => Number((await plansOf(page, apple.id))[0].layout!.length_m)).toBe(8);
+  const plans = await plansOf(page, apple.id);
+  expect(plans).toHaveLength(1);
+  expect(plans[0]).toMatchObject({ plants_count: 13, planned_row_metres: 26,
+    layout: { plant_limit: 13 }, individual_positions: [] });
+});
+
+test('switches crops without retaining overrides and previews explicit spacing without a recommendation', async ({
+  page, request,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { meadow, currant } = await setUp(page, request, 'planting-tools-custom-spacing');
+  const cropInput = { name: 'Birnbaum Test', life_cycle: 'perennial', standing_time_years: 12,
+    cultivation_types: ['pre_cultivation'] };
+  const pear = await apiRequest<{ id: number }>(page, 'POST', '/crops/', cropInput);
+  await page.locator(`[data-graphical-object-target="field:${meadow.id}"]`).press('Enter');
+  await openAddIndividualPlants(page, 'Johannisbeere');
+  const panel = individualPlantsPanel(page);
+  await panel.getByRole('button', { name: 'Weitere Optionen' }).click();
+  const spacing = panel.getByRole('textbox', { name: 'Pflanzabstand (m)' });
+  const rows = panel.getByRole('textbox', { name: 'Reihenabstand (m)' });
+  await expect(spacing).toHaveValue('1,50');
+  await spacing.fill('1');
+  await expect(rows).toHaveValue('2,00');
+  await panel.getByRole('combobox', { name: 'Kultur' }).click();
+  await page.getByRole('option', { name: cropInput.name, exact: true }).click();
+  await expect(spacing).toHaveValue('');
+  await expect(rows).toHaveValue('');
+  await expect(panel.getByText('Für diese Kultur gibt es keine Abstandsempfehlung.')).toBeVisible();
+  await spacing.fill('2');
+  await expect(rows).toHaveValue('2,00');
+  await panel.getByRole('button', { name: 'Ganze Fläche füllen' }).click();
+  await expect(layoutToolbar(page).getByTestId('crop-layout-rows')).toContainText('30 Pflanzen');
+  await layoutToolbar(page).getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await expect(layoutToolbar(page)).toHaveCount(0);
+  expect(await plansOf(page, currant.id)).toEqual([]);
+  expect(await plansOf(page, pear.id)).toEqual([]);
+});
+
 test('snaps a diagonal gesture on a parcel and lets the row turn and extend after reloading', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const { meadow, lettuce } = await setUp(page, request, 'planting-tools-parcel');
@@ -122,7 +229,8 @@ test('snaps a diagonal gesture on a parcel and lets the row turn and extend afte
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(panel.getByTestId('planting-target')).toHaveText('Ziel: Obstwiese');
   await placementTool(panel, 'Reihe').click();
-  await expect(panel.getByRole('textbox', { name: 'Pflanzabstand in der Reihe (m)' })).toHaveValue('0,50');
+  await panel.getByRole('button', { name: 'Weitere Optionen' }).click();
+  await expect(panel.getByRole('textbox', { name: 'Pflanzabstand (m)' })).toHaveValue('0,50');
   const { rect: parcel } = await settledTarget(page, `field-rect-${meadow.id}`);
   const first = at(parcel, 0.2, 0.25);
   const last = at(parcel, 0.55, 0.5);
@@ -352,8 +460,14 @@ test.describe('on a phone', () => {
     await expect(plantCount(page)).toHaveText('0 Einzelpflanzen');
     await page.touchscreen.tap(end.x, end.y);
     await expect(layoutToolbar(page).getByTestId('crop-layout-rows')).toContainText('Pflanzen');
+    await layoutToolbar(page).getByRole('button', { name: 'Weitere Optionen' }).tap();
+    const spacing = layoutToolbar(page).getByRole('textbox', { name: 'Pflanzabstand (m)' });
+    await expect(spacing).toHaveValue('0,50');
+    await spacing.fill('0,25');
+    await spacing.blur();
     const row = await saveNewLayout(page);
     expect(row).toMatchObject({ parcel: meadow.id, row_count: 1, individual_positions: [] });
+    expect(Number(row.in_row_spacing_m)).toBe(0.25);
     expect([0, 90]).toContain(Number(row.layout!.angle_deg));
     await page.screenshot({ path: info.outputPath('phone-row.png'), animations: 'disabled' });
   });

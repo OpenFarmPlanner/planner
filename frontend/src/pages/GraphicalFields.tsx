@@ -93,7 +93,9 @@ import { AppTooltip } from "../components/AppTooltip";
 import AddIcon from "@mui/icons-material/Add";
 import ControlPointDuplicateIcon from "@mui/icons-material/ControlPointDuplicate";
 import SpaceDashboardOutlinedIcon from "@mui/icons-material/SpaceDashboardOutlined";
-import { cropLayoutChanged, cropLayoutRect, cropLayoutSpacing, useCropLayoutEdit } from "./useCropLayoutEdit";
+import {
+  cropLayoutChanged, cropLayoutFromEdit, cropLayoutRect, cropLayoutSpacing, invalidCropLayoutOptions, useCropLayoutEdit,
+} from "./useCropLayoutEdit";
 import { AGGREGATE_MIN_STEMS, AGGREGATE_MIN_TASK_STEMS } from "./individualPlantAggregation";
 import { canModifyCropLayout, canPlaceCropLayout, cropLayoutParent, type EditableCropLayoutPlan } from '../planting-plans/cropLayoutPlacement';
 import { CropLayoutRemovalDialog } from '../planting-plans/CropLayoutRemovalDialog';
@@ -4600,11 +4602,17 @@ export default function GraphicalFields({
             setPlantingAnchor(null);
             individualPlants.update({ open: false, draft: null, placing: null, error: null, toolNotice: null });
             objects.select(graphicalObjectKey(parent.kind, parent.id));
-            cropLayout.startCreation({ ...creation, plantsPerSqm: plantsPerSqmOf(draftCrop) }, locationId);
+            cropLayout.startCreation({
+              ...creation, plantsPerSqm: plantsPerSqmOf(draftCrop), excluded: localGeometry.excluded,
+            }, locationId);
           };
           /** Fills an area with plants, or refills a resized one as one step. */
           const fillToolArea = (rect: PlacementRectM, replacing?: ToolArea) => {
             if (!plantingTools || !stemDraft) return;
+            if (plantingTools.layoutInputProblem) {
+              toolProblem({ problem: plantingTools.layoutInputProblem, maxAdditional: 0, freeSlots: 0n }, 0);
+              return;
+            }
             if (plantingTools.regularLayout && !replacing) {
               startRegularLayout(plantingTools.areaLayout(rect));
               return;
@@ -4697,9 +4705,10 @@ export default function GraphicalFields({
           }
           const cropLayoutDraft = cropLayout.edit && {
             planId: cropLayout.edit.plan.id, rect: cropLayoutRect(cropLayout.edit.values),
+            layout: cropLayoutFromEdit(cropLayout.edit),
             direction: cropLayout.edit.values.direction,
             angleDeg: cropLayout.edit.values.angleDeg,
-            spacing: cropLayoutSpacing(cropLayout.edit.values),
+            spacing: invalidCropLayoutOptions(cropLayout.edit.values) ? null : cropLayoutSpacing(cropLayout.edit.values),
             marginM: cropLayout.edit.values.marginM,
           };
           // Every outlined area is drawn above its unselected peers, with its parcel above other parcels (#2127).
@@ -5169,7 +5178,7 @@ export default function GraphicalFields({
                     tools={plantingTools ? {
                       plantSpacing: plantingTools.plantSpacing, rowSpacing: plantingTools.rowSpacing,
                       marginWidth: plantingTools.marginWidth, marginLength: plantingTools.marginLength,
-                      regularLayout: plantingTools.regularLayout, onFill: fillTarget,
+                      onFill: fillTarget,
                       area: editableArea ? { rect: editableArea.rect, count: editableArea.keys.length } : null,
                       onAreaRect: rect => { if (editableArea) fillToolArea(rect, editableArea); },
                     } : undefined} />

@@ -7,6 +7,8 @@ import { individualCropDefaults } from './plantingPlansUtils';
 import type { Rect, RectSize } from './graphicalLayoutUtils';
 import type { GraphicPlacementContext, PlantGenerationGeometry } from './graphicalPlantPlacement';
 
+export { defaultEdgeMargins } from '../planting-plans/plantLayouts';
+
 export const MAX_INDIVIDUAL_POSITIONS = 1000;
 
 export function individualPositionLimit(exactCount?: number | null) {
@@ -167,34 +169,6 @@ function centimetres(value: number | null): number | null {
   if (value === null || !Number.isFinite(value) || value < 0) return null;
   const rounded = Math.round(value * CM);
   return rounded <= MAX_COORDINATE_CM && Math.abs(value * CM - rounded) <= TOLERANCE ? rounded : null;
-}
-
-/**
- * The clearance a regular fill keeps by default from the target's edges and from the areas it leaves
- * out (#2140), in metres per axis: half the spacing on that axis, so neighbouring areas keep the full
- * spacing, or half the plant diameter when larger, so the canopy stays inside. When `size` is too
- * narrow for that clearance on an axis but still holds the canopy, that axis gets one centred row.
- * Rounded to whole centimetres, the precision of positions. Unknown values count as 0.
- */
-export function defaultEdgeMargins(
-  { plantSpacing, rowSpacing }: Pick<RegularPlantInputs, 'plantSpacing' | 'rowSpacing'>,
-  along: RegularPlantInputs['along'], canopy: number | null | undefined, size?: RectSize | null,
-  unitsPerMetre = CM,
-): { marginWidth: number; marginLength: number } {
-  const radius = Number.isFinite(canopy) && Number(canopy) > 0 ? Number(canopy) / 2 : 0;
-  const clearance = (step: number | null, extent: number | undefined) => {
-    const half = step !== null && Number.isFinite(step) && step > 0 ? step / 2 : 0;
-    const margin = Math.max(0, Math.ceil(Math.max(half, radius) * unitsPerMetre - TOLERANCE)) / unitsPerMetre;
-    if (extent === undefined || !(extent > 0) || extent >= 2 * margin - TOLERANCE || extent < 2 * radius - TOLERANCE) {
-      return margin;
-    }
-    return Math.floor(extent / 2 * unitsPerMetre + TOLERANCE) / unitsPerMetre;
-  };
-  const [acrossWidth, acrossLength] = along === 'width' ? [plantSpacing, rowSpacing] : [rowSpacing, plantSpacing];
-  return {
-    marginWidth: clearance(acrossWidth, size?.width),
-    marginLength: clearance(acrossLength, size?.height),
-  };
 }
 
 /** Grid points may lie on the inset edge but must stay off an excluded area's widened edge. */

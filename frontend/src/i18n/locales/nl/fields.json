@@ -605,6 +605,12 @@
       "clear": "Selectie opheffen"
     },
     "tools": {
+      "plantSpacing": "Plantafstand (m)",
+      "resetSpacing": "Aanbevolen afstanden herstellen",
+      "resetMargins": "Automatische marges gebruiken",
+      "noSpacingRecommendation": "Voor dit gewas is geen afstand aanbevolen. Voer een plantafstand in.",
+      "invalidOptions": "Controleer de diameter, randafstanden en het maximale aantal planten.",
+      "cappedPreview": "Ruimte voor {{capacity}} planten · Limiet {{count}}",
       "label": "Plaatsingsgereedschap",
       "single": "Los",
       "row": "Rij",

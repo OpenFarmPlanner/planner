@@ -60,7 +60,9 @@ export function createPlantingTools({ draft, context, layoutScene, crops, plans,
   const crop = crops.find(item => item.id === draft.crop);
   const cropSpacing = individualCropSpacings(crop);
   const plantSpacing = settings.plantSpacing !== undefined ? settings.plantSpacing : cropSpacing.plantSpacing;
-  const rowSpacing = settings.rowSpacing !== undefined ? settings.rowSpacing : cropSpacing.rowSpacing;
+  const regularSpacing = cropSpacing.rowSpacing === null || cropSpacing.rowSpacing === cropSpacing.plantSpacing;
+  const rowSpacing = settings.rowSpacing !== undefined ? settings.rowSpacing
+    : settings.plantSpacing !== undefined && regularSpacing ? plantSpacing : cropSpacing.rowSpacing;
   // Plants keep half their spacing, or their canopy, inside the target unless margins are entered (#2140).
   const marginsFor = (size: Rect | null) => {
     const automatic = defaultEdgeMargins({ plantSpacing, rowSpacing }, settings.along, Number(draft.canopy), size);
@@ -73,23 +75,19 @@ export function createPlantingTools({ draft, context, layoutScene, crops, plans,
   const countLimit = individualPositionLimit(draft.count);
   const regularLayout = !draft.planId;
   const spacing = plantSpacing && rowSpacing ? { in_row_m: plantSpacing, row_m: rowSpacing } : null;
-  const layoutMargins = (size: Rect, along = settings.along) => {
-    const margins = defaultEdgeMargins({ plantSpacing, rowSpacing }, along, Number(draft.canopy), size, 1000);
-    const [acrossWidth, acrossLength] = along === 'width' ? [plantSpacing, rowSpacing] : [rowSpacing, plantSpacing];
-    return {
-      margin_width_m: settings.marginWidth ?? (margins.marginWidth !== (acrossWidth ?? 0) / 2 ? margins.marginWidth : undefined),
-      margin_length_m: settings.marginLength ?? (margins.marginLength !== (acrossLength ?? 0) / 2 ? margins.marginLength : undefined),
-    };
+  const layoutOptions = {
+    plant_diameter_m: Number(draft.canopy ?? 0),
+    plant_limit: settings.limit ?? draft.count ?? undefined,
+    margin_width_m: settings.marginWidth ?? undefined,
+    margin_length_m: settings.marginLength ?? undefined,
   };
   const areaLayout = (rect: Rect): PlantLayout => {
     const along = settings.along === 'width' || rect.width > rect.height ? 'width' : 'length';
     return {
       kind: spacing ? 'rows' : 'area', x_m: rect.x, y_m: rect.y, width_m: rect.width, length_m: rect.height,
       procedural: true,
-      ...(spacing && {
-        direction: along === 'width' ? 'across_width' : 'along_length',
-        ...layoutMargins(rect, along),
-      }),
+      ...layoutOptions,
+      ...(spacing && { direction: along === 'width' ? 'across_width' : 'along_length' }),
     };
   };
   const rowLayout = (start: StemCoordinates, end: StemCoordinates, direction: RowDirection): PlantLayout | undefined => {
@@ -105,7 +103,7 @@ export function createPlantingTools({ draft, context, layoutScene, crops, plans,
       x_m: roundMeters((start.x_m + end.x_m - box.width) / 2),
       y_m: roundMeters((start.y_m + end.y_m - box.height) / 2),
       width_m: width, length_m: length,
-      ...layoutMargins({ x: 0, y: 0, width, height: length }, 'length'),
+      ...layoutOptions,
     };
   };
 
@@ -128,7 +126,7 @@ export function createPlantingTools({ draft, context, layoutScene, crops, plans,
     }),
   ];
   const fillArea = (rect: Rect, except?: ReadonlySet<string>) => geometry ? areaPlants(rect, {
-    plantSpacing, rowSpacing, along: settings.along, ...marginsFor(rect), limit: settings.limit,
+    plantSpacing, rowSpacing, along: settings.along, ...marginsFor(rect), limit: settings.limit ?? null,
   }, occupied(except), draft.stems.length - (except?.size ?? 0), geometry, countLimit) : null;
 
   const segment = (tool: Exclude<PlantingTool, 'add'>, startWorld: { x: number; y: number },
@@ -144,7 +142,7 @@ export function createPlantingTools({ draft, context, layoutScene, crops, plans,
       const layout = row ? rowLayout(start, end, row.direction) : rect ? areaLayout(rect) : undefined;
       const pattern = layout && spacing ? layoutRowPattern(layout, spacing) : null;
       return { tool, start, end, rect: tool === 'area' ? rect : null, layout, points: [], fill: null,
-        count: pattern ? pattern.rows.count * pattern.plants.count : spacing ? 0 : undefined };
+        count: pattern ? pattern.plantCount : spacing ? 0 : undefined };
     }
     if (tool === 'row') {
       // A row keeps the same clearance from the target's edges as a fill.
@@ -178,8 +176,6 @@ export function createPlantingTools({ draft, context, layoutScene, crops, plans,
 
   const layoutCreation = (layout: PlantLayout, name: string): CropLayoutCreation | null => {
     if (!regularLayout || draft.stems.length || !geometry || !crop || draft.crop === null || !draft.cultivation) return null;
-    const recommended = cropSpacing.plantSpacing && cropSpacing.rowSpacing
-      ? { in_row_m: cropSpacing.plantSpacing, row_m: cropSpacing.rowSpacing } : null;
     return {
       input: {
         crop: draft.crop, planting_date: draft.date, cultivation_type: draft.cultivation, notes: '',
@@ -189,7 +185,7 @@ export function createPlantingTools({ draft, context, layoutScene, crops, plans,
         ...(target.kind !== 'bed' && { graphic_scene: layoutScene }),
       },
       layout, name, bed: { widthM: geometry.bounds.width, lengthM: geometry.bounds.height },
-      spacing, recommendedSpacing: recommended,
+      spacing, recommendedSpacing: { in_row_m: cropSpacing.plantSpacing, row_m: cropSpacing.rowSpacing },
       suggestDirection: layout.kind === 'rows' && layout.angle_deg === undefined && settings.along === 'length',
     };
   };
@@ -197,7 +193,8 @@ export function createPlantingTools({ draft, context, layoutScene, crops, plans,
   return {
     frame, geometry, plantSpacing, rowSpacing, marginWidth, marginLength, regularLayout, segment, resolve, areas,
     fillArea, areaLayout, layoutCreation,
-    layoutInputProblem: settings.marginWidth === null || settings.marginLength === null ? 'margin'
+    layoutInputProblem: settings.limit === null ? 'count'
+      : settings.marginWidth === null || settings.marginLength === null ? 'margin'
       : settings.plantSpacing === null || settings.rowSpacing === null ? 'spacing' : null,
     /** The whole usable space of the target, as an area. */
     targetRect: geometry?.bounds ?? null,

@@ -8,16 +8,17 @@ export interface RowSpacingDraft {
   rowSpacingM: number | null;
 }
 
-function SpacingField({ label, value, disabled, automatic = false, onChange }: {
+function SpacingField({ label, value, disabled, automatic = false, minimumFractionDigits, onChange }: {
   label: string;
   value: number | null | undefined;
   disabled?: boolean;
   automatic?: boolean;
+  minimumFractionDigits?: number;
   onChange: (value: number | null | undefined) => void;
 }) {
   const locale = getActiveFormattingLocale();
   const format = (number: number | null | undefined) => number == null ? ''
-    : formatLocalizedNumberForInput(number, locale, { maximumFractionDigits: 3 });
+    : formatLocalizedNumberForInput(number, locale, { minimumFractionDigits, maximumFractionDigits: 3 });
   const parse = (input: string) => {
     if (automatic && !input.trim()) return undefined;
     const number = parseLocalizedNumber(input, locale);
@@ -38,19 +39,23 @@ function SpacingField({ label, value, disabled, automatic = false, onChange }: {
     }} />;
 }
 
-export function GraphicalRowSpacingFields({ values, disabled, onChange, onBlur, margin }: {
+export function GraphicalRowSpacingFields({ values, disabled, onChange, onBlur, margin, plantSpacingLabel }: {
   values: RowSpacingDraft;
   disabled?: boolean;
   onChange: (field: keyof RowSpacingDraft, value: number | null) => void;
   onBlur?: () => void;
+  plantSpacingLabel?: string;
   margin?: { value: number | null | undefined; onChange: (value: number | null | undefined) => void };
 }) {
   const { t } = useTranslation(['plantingPlans', 'fields']);
   const label = (name: 'rows.inRowSpacing' | 'rows.rowSpacing') => t('fields:graphical.cropLayout.spacingInMetres', { name: t(name) });
+  const minimumFractionDigits = plantSpacingLabel ? 2 : undefined;
   return <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} useFlexGap sx={{ py: 0.75 }} onBlur={onBlur}>
-    <SpacingField label={label('rows.inRowSpacing')} value={values.inRowSpacingM} disabled={disabled}
+    <SpacingField label={plantSpacingLabel ?? label('rows.inRowSpacing')} value={values.inRowSpacingM} disabled={disabled}
+      minimumFractionDigits={minimumFractionDigits}
       onChange={value => onChange('inRowSpacingM', value ?? null)} />
     <SpacingField label={label('rows.rowSpacing')} value={values.rowSpacingM} disabled={disabled}
+      minimumFractionDigits={minimumFractionDigits}
       onChange={value => onChange('rowSpacingM', value ?? null)} />
     {margin && <SpacingField label={t('fields:graphical.cropLayout.margin')} value={margin.value} disabled={disabled}
       automatic onChange={margin.onChange} />}

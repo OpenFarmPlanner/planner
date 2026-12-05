@@ -67,11 +67,23 @@ def effective_row_spacing_m(
     return Decimal(str(value)) if value else None
 
 
-def planned_row_metres(plan: PlantingPlan) -> Decimal | None:
+def _layout_plant_limit(plan: PlantingPlan) -> int | None:
+    limit = (plan.layout or {}).get('plant_limit')
+    return limit if isinstance(limit, int) and limit > 0 else None
+
+
+def planned_row_metres(
+    plan: PlantingPlan, general_crop_index: GeneralCropIndex | None = None,
+) -> Decimal | None:
     """Planned row length in total for a plan with explicit rows, else None."""
     if plant_count_method(plan) != PLANT_COUNT_METHOD_ROWS or not plan.row_length_m:
         return None
-    return Decimal(plan.row_count) * Decimal(str(plan.row_length_m))
+    length = Decimal(plan.row_count) * Decimal(str(plan.row_length_m))
+    limit = _layout_plant_limit(plan)
+    if limit is None:
+        return length
+    spacing = effective_in_row_spacing_m(plan, general_crop_index)
+    return min(length, limit * spacing) if spacing is not None else length
 
 
 def plants_in_rows(row_count: int, row_length_m: Decimal, in_row_spacing_m: Decimal) -> int:
@@ -95,9 +107,9 @@ def _row_plant_count(
         blockers.append(PLANT_COUNT_BLOCKER_MISSING_PLANT_SPACING)
     if blockers:
         return PlantCountResult(count=None, blockers=tuple(blockers))
-    return PlantCountResult(
-        count=plants_in_rows(plan.row_count, Decimal(str(plan.row_length_m)), spacing),
-    )
+    count = plants_in_rows(plan.row_count, Decimal(str(plan.row_length_m)), spacing)
+    limit = _layout_plant_limit(plan)
+    return PlantCountResult(count=min(count, limit) if limit is not None else count)
 
 
 def area_estimate_plant_count(

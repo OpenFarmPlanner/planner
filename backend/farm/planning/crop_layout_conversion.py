@@ -66,8 +66,10 @@ def _generated_positions(plan):
         margin_width_m=_decimal(layout.get('margin_width_m')),
         margin_length_m=_decimal(layout.get('margin_length_m')),
         single_row='angle_deg' in layout,
+        plant_diameter_m=_decimal(layout.get('plant_diameter_m')),
+        plant_limit=layout.get('plant_limit'),
     )
-    count = pattern.row_count * pattern.plants_per_row
+    count = pattern.plant_count
     if not count or count != compute_plan_plant_count(plan).count:
         raise ConversionConflict('pattern')
     if count > MAX_INDIVIDUAL_POSITIONS:
@@ -82,7 +84,7 @@ def _generated_positions(plan):
     positions = []
     for r in range(pattern.row_count):
         across = float(rows / 2 + r * pitch)
-        for p in range(pattern.plants_per_row):
+        for p in range(min(pattern.plants_per_row, count - len(positions))):
             along = float(plants / 2 + p * spacing)
             x, y = (across, along) if along_length else (along, across)
             positions.append(
@@ -103,7 +105,10 @@ def convert_crop_layout(view, plan, data):
     proposed.individual_positions = _generated_positions(plan)
     proposed.individual_bed = bool(plan.bed_id)
     proposed.direct_area = False
-    proposed.estimated_canopy_diameter_m = suggested_canopy_diameter(plan.crop)
+    diameter = _decimal(plan.layout.get('plant_diameter_m'))
+    proposed.estimated_canopy_diameter_m = (
+        suggested_canopy_diameter(plan.crop) if diameter is None else diameter or None
+    )
     proposed.layout = {}
     proposed.area_usage_sqm = proposed.row_count = proposed.row_length_m = None
     if plan.quantity is not None:

@@ -627,6 +627,12 @@
       "clear": "Limpar seleção"
     },
     "tools": {
+      "plantSpacing": "Distância entre plantas (m)",
+      "resetSpacing": "Repor as distâncias recomendadas",
+      "resetMargins": "Usar margens automáticas",
+      "noSpacingRecommendation": "Esta cultura não tem uma distância recomendada. Introduz uma distância entre plantas.",
+      "invalidOptions": "Verifica o diâmetro, as margens e o número máximo de plantas.",
+      "cappedPreview": "Espaço para {{capacity}} plantas · Limite {{count}}",
       "label": "Ferramenta de posicionamento",
       "single": "Uma a uma",
       "row": "Linha",

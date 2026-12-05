@@ -605,6 +605,12 @@
       "clear": "Auswahl aufheben"
     },
     "tools": {
+      "plantSpacing": "Pflanzabstand (m)",
+      "resetSpacing": "Abstände auf Empfehlung zurücksetzen",
+      "resetMargins": "Automatische Ränder verwenden",
+      "noSpacingRecommendation": "Für diese Kultur gibt es keine Abstandsempfehlung. Gib einen Pflanzabstand ein.",
+      "invalidOptions": "Prüfe Durchmesser, Randabstände und Höchstzahl.",
+      "cappedPreview": "Platz für {{capacity}} Pflanzen · Höchstzahl {{count}}",
       "label": "Platzierungswerkzeug",
       "single": "Einzeln",
       "row": "Reihe",

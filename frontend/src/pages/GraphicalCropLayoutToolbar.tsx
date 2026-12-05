@@ -1,6 +1,8 @@
 import { forwardRef, useId, useRef, useState, type Ref } from 'react';
 import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Popover, Stack, TextField, Typography } from '@mui/material';
 import { useTranslation } from '../i18n';
+import { Disclosure } from '../components/Disclosure';
+import { LocalizedDecimalField } from '../components/inputs/LocalizedDecimalField';
 import { formatSeasonDate } from '../seasons/formatSeasonDate';
 import {
   formatLocalizedNumber, formatLocalizedNumberForInput, getActiveFormattingLocale, parseLocalizedNumber,
@@ -8,13 +10,14 @@ import {
 import { DraftHistoryButtons } from './GraphicalContextToolbar';
 import { GraphicalPlantingEditor } from './GraphicalPlantingEditor';
 import { CropLayoutCorrectionContent } from '../planting-plans/CropLayoutCorrectionContent';
-import type { RowDirection } from '../planting-plans/plantLayouts';
+import { automaticRowMargins, type RowDirection } from '../planting-plans/plantLayouts';
+import { GraphicalPlacementOptions } from './GraphicalPlacementOptions';
 import { GraphicalRowDirectionField } from './GraphicalRowDirectionField';
 import { GraphicalRowSpacingFields } from './GraphicalRowSpacingFields';
 import { useFocusAfterMenu } from './useFocusAfterMenu';
 import { getGraphicalPortalContainer } from './useGraphicalStageSize';
 import {
-  cropLayoutChanged, cropLayoutDirection, cropLayoutRows, cropLayoutSpacing,
+  cropLayoutChanged, cropLayoutDirection, cropLayoutFromEdit, cropLayoutRect, cropLayoutRows, cropLayoutSpacing,
   type CropLayoutConfirmation, type CropLayoutEdit, type CropLayoutValues,
 } from './useCropLayoutEdit';
 
@@ -92,6 +95,8 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   const isSingleRow = values.angleDeg !== undefined;
   const complete = Object.values(values).every(value => value !== null);
   const placing = edit.placingExisting || Boolean(edit.creation);
+  const layout = cropLayoutFromEdit(edit);
+  const hasPlacementOptions = Boolean(edit.creation || edit.plan.layout?.procedural);
   const disclosure = useRef<HTMLButtonElement>(null);
   useFocusAfterMenu(lengthInput, edit.focusInputs, disclosure);
   const canSave = complete && !problem && !saving && !recovery?.draft && (placing || cropLayoutChanged(edit));
@@ -100,15 +105,26 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   const area = values.widthM !== null && values.lengthM !== null
     ? roundHalfEven(values.widthM * values.lengthM * 100) / 100 : null;
   const density = edit.creation?.plantsPerSqm ?? plantsPerSqm;
-  const plantCount = rows ? rows.rowCount * rows.plantsPerRow
+  const plantCount = rows ? rows.plantCount
     : edit.plan.plants_count != null && area === Number(edit.plan.area_usage_sqm) ? edit.plan.plants_count
     : density && area != null ? Math.round(area * density) : null;
   const spacing = cropLayoutSpacing(values);
-  const recommendedSpacing = edit.plan.layout_recommended_spacing;
-  const tighter = spacing && recommendedSpacing
-    && (spacing.in_row_m < recommendedSpacing.in_row_m || spacing.row_m < recommendedSpacing.row_m);
   const set = (name: 'lengthM' | 'widthM') => (value: number | null) => onChange({ ...values, [name]: value });
   const number = (value: number, digits = 2) => formatLocalizedNumber(value, locale, { maximumFractionDigits: digits });
+  const recommendedPlantSpacing = edit.plan.layout_recommended_spacing?.in_row_m ?? null;
+  const recommendedRowSpacing = edit.plan.layout_recommended_spacing?.row_m ?? null;
+  const tighter = spacing && ((recommendedPlantSpacing !== null && spacing.in_row_m < recommendedPlantSpacing)
+    || (recommendedRowSpacing !== null && spacing.row_m < recommendedRowSpacing));
+  const linkedSpacing = (recommendedRowSpacing === null || recommendedRowSpacing === recommendedPlantSpacing)
+    && (values.rowSpacingM === values.inRowSpacingM || values.rowSpacingM === undefined);
+  const effectiveMargins = automaticRowMargins(cropLayoutRect(values), layout?.direction ?? 'along_length',
+    { in_row_m: values.inRowSpacingM ?? 0, row_m: values.rowSpacingM ?? 0 }, values.plantDiameterM ?? undefined);
+  const margins = {
+    marginWidth: values.marginWidthM === undefined ? values.marginM : values.marginWidthM,
+    marginLength: values.marginLengthM === undefined ? values.marginM : values.marginLengthM,
+  };
+  const canResetSpacing = recommendedPlantSpacing !== null && values.inRowSpacingM !== recommendedPlantSpacing
+    || recommendedRowSpacing !== null && values.rowSpacingM !== recommendedRowSpacing;
   return <>
     <GraphicalPlantingEditor ref={ref} initiallyExpanded={placing} disclosureRef={disclosure}
       collapsedFeedback={values.lengthM == null || values.widthM == null ? t('fields:graphical.dimensions.invalid') : null}
@@ -150,8 +166,10 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
           inputRef={lengthInput} onChange={set('lengthM')} />
         <MetreField label={t('hierarchy:columns.width')} value={values.widthM} disabled={inputsDisabled || isSingleRow}
           onChange={set('widthM')} />
-        {values.direction && <>
-          <GraphicalRowDirectionField direction={cropLayoutDirection(values)} disabled={inputsDisabled} onChange={onChangeDirection} />
+        {layout?.kind === 'rows' && <>
+          <GraphicalRowDirectionField direction={cropLayoutDirection({ ...values, direction: layout.direction })}
+            disabled={inputsDisabled} onChange={onChangeDirection} />
+          {!hasPlacementOptions && <>
           <Button size="small" sx={{ minHeight: 44 }} disabled={inputsDisabled} aria-haspopup="dialog"
             aria-expanded={Boolean(spacingAnchor)} aria-controls={spacingAnchor ? spacingId : undefined}
             onClick={event => setSpacingAnchor(event.currentTarget)}>{t('fields:graphical.cropLayout.spacing')}</Button>
@@ -163,10 +181,47 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
               disabled={inputsDisabled} onChange={(field, value) => onChange({ ...values, [field]: value })}
               margin={{ value: values.marginM, onChange: marginM => onChange({ ...values, marginM }) }} />
           </Popover>
+          </>}
         </>}
+        {hasPlacementOptions && <Stack spacing={0.75} sx={{ width: '100%', minWidth: 0 }}>
+          <Typography variant="body2" color="text.secondary">
+            {recommendedPlantSpacing === null ? t('fields:individualPlants.tools.noSpacingRecommendation')
+              : t('fields:individualPlants.spacing', { distance: number(recommendedPlantSpacing, 3) })}
+          </Typography>
+          <Disclosure label={t('fields:individualPlants.tools.options')} buttonProps={{ sx: { minHeight: 44 } }}>
+            <Stack spacing={1.5}>
+              <GraphicalPlacementOptions
+                spacing={{ inRowSpacingM: values.inRowSpacingM ?? null, rowSpacingM: values.rowSpacingM ?? null }}
+                disabled={inputsDisabled}
+                onSpacingChange={(field, value) => onChange({ ...values, [field]: value,
+                  ...(field === 'inRowSpacingM' && linkedSpacing && { rowSpacingM: value }) })}
+                onSpacingReset={canResetSpacing ? () => onChange({
+                  ...values,
+                  inRowSpacingM: recommendedPlantSpacing ?? values.inRowSpacingM,
+                  rowSpacingM: recommendedRowSpacing ?? (linkedSpacing ? recommendedPlantSpacing : null) ?? values.rowSpacingM,
+                }) : undefined}
+                limit={values.plantLimit} onLimitChange={plantLimit => onChange({ ...values, plantLimit })}
+                margins={margins}
+                effectiveMargins={{ marginWidth: margins.marginWidth ?? effectiveMargins.marginWidth,
+                  marginLength: margins.marginLength ?? effectiveMargins.marginLength }}
+                onMarginChange={(field, value) => onChange({ ...values, marginM: undefined,
+                  marginWidthM: field === 'marginWidth' ? value : margins.marginWidth,
+                  marginLengthM: field === 'marginLength' ? value : margins.marginLength })}
+                onMarginsReset={() => onChange({ ...values, marginM: undefined,
+                  marginWidthM: undefined, marginLengthM: undefined })}
+              />
+              <LocalizedDecimalField size="small" label={t('fields:individualPlants.canopy')} disabled={inputsDisabled}
+                value={values.plantDiameterM || null} error={values.plantDiameterM === null}
+                onValueChange={value => onChange({ ...values, plantDiameterM: value === null ? 0
+                  : value >= 0.01 && value <= 99999.99
+                    && Math.abs(value * 100 - Math.round(value * 100)) < 1e-8 ? value : null })}
+                onInvalidValue={() => onChange({ ...values, plantDiameterM: null })} />
+            </Stack>
+          </Disclosure>
+        </Stack>}
         {area !== null && <Typography variant="body2">
           {t('fields:graphical.cropLayout.allocationArea', { value: number(area) })}
-          {edit.plan.layout?.kind === 'area' && plantCount != null && ` · ${t('fields:graphical.cropLayout.allocationPlants', {
+          {layout?.kind === 'area' && plantCount != null && ` · ${t('fields:graphical.cropLayout.allocationPlants', {
             value: number(plantCount, 0),
           })}`}
         </Typography>}
@@ -174,10 +229,16 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
           <Typography variant="body2" role="status" data-testid="crop-layout-rows" sx={{ overflowWrap: 'anywhere' }}>
             {t('plantingPlans:placement.rowsPreview', {
               count: rows.rowCount, rows: number(rows.rowCount, 0), length: number(rows.rowLengthM),
-              plants: number(rows.rowCount * rows.plantsPerRow, 0),
+              plants: number(rows.plantCount, 0),
             })}
           </Typography>
         )}
+        {rows && rows.plantCount < rows.capacity &&
+          <Typography role="status" variant="body2" color="text.secondary">
+            {t('fields:individualPlants.tools.cappedPreview', {
+              count: number(rows.plantCount, 0), capacity: number(rows.capacity, 0),
+            })}
+          </Typography>}
       </Stack>
     </GraphicalPlantingEditor>
     {confirmation && <Dialog open onClose={saving ? undefined : onDismissConfirmation}

@@ -1,0 +1,25 @@
+id = "2199-editable-graphic-plant-spacing"
+category = "improved"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "In der Grafik kannst du Pflanzabstände und die Höchstzahl für ein Pflanzmuster festlegen. Vorschau und automatische Ränder passen sich an."
+
+[text.en]
+summary = "Set plant spacing and a maximum count for a planting pattern in Graphic. The preview and automatic margins update as you edit."
+
+[text.es]
+summary = "Ajusta las distancias y el máximo de plantas de un patrón en el gráfico. La vista previa y los márgenes automáticos se actualizan al editar."
+
+[text.fr]
+summary = "Règle les espacements et le nombre maximal de plants d’un motif dans le graphique. L’aperçu et les marges automatiques s’ajustent."
+
+[text.it]
+summary = "Imposta le distanze e il numero massimo di piante di uno schema nel grafico. L’anteprima e i margini automatici si aggiornano."
+
+[text.nl]
+summary = "Stel in de grafiek de plantafstanden en een maximumaantal in. Het voorbeeld en de automatische marges veranderen meteen mee."
+
+[text.pt]
+summary = "Define no gráfico as distâncias e o limite de plantas de um padrão. A pré-visualização e as margens automáticas ajustam-se."
