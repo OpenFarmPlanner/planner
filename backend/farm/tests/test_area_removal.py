@@ -34,6 +34,8 @@ from farm.tests.api_base import ProjectApiTestCase
 Version = GrowingAreaGeometryVersion
 PREVIEW_URL = '/openfarmplanner/api/growing-area-removal/preview/'
 CONFIRM_URL = '/openfarmplanner/api/growing-area-removal/confirm/'
+CONFIRM_GROUP_URL = '/openfarmplanner/api/growing-area-removal/confirm-group/'
+HISTORY_BATCH_URL = '/openfarmplanner/api/history/batch/'
 NEXT_YEAR = date.today().year + 1
 
 
@@ -706,6 +708,63 @@ class GraphicLayoutRemovalTest(AreaRemovalTestCase):
             layout.bed_id: (layout.x, layout.y)
             for layout in BedLayout.objects.filter(project=self.project)
         }
+
+    def mixed_removal(self, field):
+        field_layout = {
+            'scene_revision': self.scene_revision(),
+            'inferred_positions': [{'id': field.pk, 'x': 10, 'y': 12}],
+        }
+        bed_layout = self.shown(self.bed, self.other)
+        removals = []
+        targets = [('field', field.pk, field_layout), ('bed', self.other.pk, bed_layout)]
+        for kind, pk, layout in targets:
+            response = self.preview(kind, [pk], graphic_layout=layout)
+            self.assertTrue(response.data.get('token'), response.data)
+            removals.append({
+                'token': response.data['token'], 'request_id': str(uuid4()),
+                'graphic_layout': layout,
+            })
+        return {'removals': removals}
+
+    def test_mixed_removal_undo_and_redo_preserve_other_positions(self):
+        field = Field.objects.create(
+            project=self.project, location=self.location, name='Empty parcel',
+        )
+        payload = self.mixed_removal(field)
+
+        removed = self.client.post(CONFIRM_GROUP_URL, payload, format='json')
+        self.assertEqual(removed.status_code, 200, removed.data)
+        replay = self.client.post(CONFIRM_GROUP_URL, payload, format='json')
+        self.assertEqual(replay.data, removed.data)
+        self.assertFalse(Field.objects.filter(pk=field.pk).exists())
+        self.assertFalse(Bed.objects.filter(pk=self.other.pk).exists())
+        self.assertEqual(self.positions(), {self.bed.pk: (10.5, 12), self.third.pk: (90, 12)})
+
+        undone = self.client.post(f"{HISTORY_BATCH_URL}{removed.data['batch_id']}/revert/")
+        self.assertEqual(undone.status_code, 200, undone.data)
+        self.assertTrue(Field.objects.filter(pk=field.pk).exists())
+        self.assertEqual(self.positions()[self.other.pk], (40.5, 12))
+
+        redone = self.client.post(f"{HISTORY_BATCH_URL}{undone.data['batch_id']}/revert/")
+        self.assertEqual(redone.status_code, 200, redone.data)
+        self.assertFalse(Field.objects.filter(pk=field.pk).exists())
+        self.assertFalse(Bed.objects.filter(pk=self.other.pk).exists())
+        self.assertEqual(self.positions(), {self.bed.pk: (10.5, 12), self.third.pk: (90, 12)})
+
+    def test_mixed_removal_refuses_a_stale_check_before_either_area_changes(self):
+        field = Field.objects.create(
+            project=self.project, location=self.location, name='Empty parcel',
+        )
+        payload = self.mixed_removal(field)
+        self.other.name = 'Edited after preview'
+        self.other.save()
+
+        removed = self.client.post(CONFIRM_GROUP_URL, payload, format='json')
+
+        self.assertEqual(removed.status_code, 409, removed.data)
+        self.assertTrue(Field.objects.filter(pk=field.pk).exists())
+        self.assertTrue(Bed.objects.filter(pk=self.other.pk).exists())
+        self.assertEqual(self.positions(), {self.third.pk: (90, 12)})
 
     def test_deletion_saves_the_shown_positions_in_its_batch_and_undo_restores_the_arrangement(
         self,

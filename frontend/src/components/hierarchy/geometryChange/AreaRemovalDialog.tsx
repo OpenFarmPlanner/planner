@@ -6,7 +6,7 @@ import { Link as RouterLink } from 'react-router';
 import { listenForAreaRemovalChanges } from '../../../api/areaRemovalChanges';
 import { growingAreaRemovalAPI } from '../../../api/api';
 import type {
-  AreaRemovalDependencyPage, AreaRemovalGraphicLayout, AreaRemovalPreview, AreaRemovalReceipt, AreaRemovalTarget,
+  AreaRemovalConfirmation, AreaRemovalDependencyPage, AreaRemovalGraphicLayout, AreaRemovalPreview, AreaRemovalReceipt, AreaRemovalTarget,
   GeometryFinding, SuggestedSeason,
 } from '../../../api/types';
 import { useTranslation } from '../../../i18n';
@@ -39,9 +39,11 @@ function errorCode(error: unknown): string | null {
  * server decides per area whether it is deleted (unused) or retired from the
  * season (used), and the whole set is confirmed or refused together.
  */
-export function AreaRemovalDialog({ request, onDone, container, canUndoRemoval = false }: {
+export function AreaRemovalDialog({ request, onDone, onChecked, groupNames, container, canUndoRemoval = false }: {
   request: AreaRemovalRequest;
   onDone: (receipt: AreaRemovalReceipt | null) => void;
+  onChecked?: (confirmation: AreaRemovalConfirmation, season: number | null) => Promise<void>;
+  groupNames?: string;
   container?: () => HTMLElement;
   canUndoRemoval?: boolean;
 }) {
@@ -76,11 +78,18 @@ export function AreaRemovalDialog({ request, onDone, container, canUndoRemoval =
   const followDependency = () => { openedDependency.current = true; };
   const number = useCallback((value: number) => formatLocalizedNumber(value, locale), [locale]);
   const date = useCallback((value: string) => formatSeasonDate(value, locale), [locale]);
-  const save = useCallback(async (token: string, graphicLayout?: AreaRemovalGraphicLayout): Promise<string | null> => {
+  const save = useCallback(async (
+    token: string, season: number | null, graphicLayout?: AreaRemovalGraphicLayout,
+  ): Promise<string | null> => {
     confirming.current = true;
     let receipt: AreaRemovalReceipt;
     try {
-      const { data } = await growingAreaRemovalAPI.confirm(token, crypto.randomUUID(), graphicLayout);
+      const requestId = crypto.randomUUID();
+      if (onChecked) {
+        await onChecked({ token, request_id: requestId, graphic_layout: graphicLayout }, season);
+        return null;
+      }
+      const { data } = await growingAreaRemovalAPI.confirm(token, requestId, graphicLayout);
       receipt = data;
     } catch (error) {
       await reconcile();
@@ -90,7 +99,7 @@ export function AreaRemovalDialog({ request, onDone, container, canUndoRemoval =
     }
     finish(receipt);
     return null;
-  }, [finish, reconcile]);
+  }, [finish, onChecked, reconcile]);
   const load = useCallback(async (
     season?: number | null, updateNotice = false, page?: AreaRemovalDependencyPage, automatic = false,
   ) => {
@@ -121,7 +130,7 @@ export function AreaRemovalDialog({ request, onDone, container, canUndoRemoval =
       if (automatic && !decisionRequired.current && data.can_confirm && data.token
         && !data.targets.some(target => target.entries && (target.entries.plan_count || target.entries.task_count))
         && (season === undefined || data.season === season)) {
-        const failure = await save(data.token, data.graphicLayout);
+        const failure = await save(data.token, data.season, data.graphicLayout);
         if (!failure || controller.signal.aborted) return;
         if (failure !== 'geometry_preview_stale') {
           setPreview(null);
@@ -260,7 +269,7 @@ export function AreaRemovalDialog({ request, onDone, container, canUndoRemoval =
     if (problem || !preview?.can_confirm || !preview.token || confirming.current) return;
     setBusy(true);
     setRechecked(false);
-    const failure = await save(preview.token, preview.graphicLayout);
+    const failure = await save(preview.token, preview.season, preview.graphicLayout);
     if (!failure || !mounted.current) return;
     if (failure === 'geometry_preview_stale') {
       void load(seasonId, true);
@@ -292,6 +301,9 @@ export function AreaRemovalDialog({ request, onDone, container, canUndoRemoval =
       contentSx={{ '@media (max-height: 480px)': { pb: 1 } }}
       messageTypographyProps={{ component: 'div' }}
       message={<Stack spacing={1}>
+        {groupNames && <Typography variant="body2">
+          {t('fields:graphical.selectionKinds.removeAreasTogether', { names: groupNames })}
+        </Typography>}
         {busy && <Stack role="status" direction="row" spacing={1} sx={{ alignItems: 'center' }}>
           <CircularProgress size={16} />
           <Typography variant="body2">{t('geometryChange.checking')}</Typography>

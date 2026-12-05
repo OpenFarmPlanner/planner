@@ -217,7 +217,7 @@
       "label": "Auswahl von Anbauflächen",
       "count_one": "{{formatted}} Anbaufläche ausgewählt",
       "count_other": "{{formatted}} Anbauflächen ausgewählt",
-      "hint": "Flächen derselben Art antippen oder anklicken, um sie auszuwählen",
+      "hint": "Flächen antippen oder anklicken, um sie auszuwählen",
       "remove": "Flächen entfernen",
       "clear": "Auswahl aufheben",
       "start": "Mehrere auswählen"
@@ -235,6 +235,20 @@
       "apply": "Übernehmen",
       "x": "X (m)",
       "y": "Y (m)"
+    },
+    "selectionKinds": {
+      "layout_one": "{{count}} Pflanzmuster",
+      "layout_other": "{{count}} Pflanzmuster",
+      "plant_one": "{{count}} Einzelpflanze",
+      "plant_other": "{{count}} Einzelpflanzen",
+      "bed_one": "{{count}} Beet",
+      "bed_other": "{{count}} Beete",
+      "field_one": "{{count}} Parzelle",
+      "field_other": "{{count}} Parzellen",
+      "remove": "Auswahl entfernen",
+      "duplicate": "Du kannst eine Parzelle oder Beete derselben Parzelle duplizieren.",
+      "removeAreasTogether": "Diese Flächen werden gemeinsam entfernt. {{names}}",
+      "unplaceLayouts": "Die Positionen dieser Pflanzmuster werden entfernt. Die Anbaupläne bleiben erhalten. {{names}}"
     },
     "moveSelection": {
       "layouts": {

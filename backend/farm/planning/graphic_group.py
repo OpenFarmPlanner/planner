@@ -110,7 +110,7 @@ def _remove_layout(view, plan_id: int, data: dict[str, Any]) -> int | None:
         raise GraphicGroupConflict(
             'layout_allocation_conflict', 'A recorded quantity exceeds the proposed allocation.',
         )
-    return commit_crop_layout(view, plan, proposed, values) if values else None
+    return commit_crop_layout(view, plan, proposed, values, allow_redo=True) if values else None
 
 
 def _locked_plan(view, plan_id: int) -> PlantingPlan:

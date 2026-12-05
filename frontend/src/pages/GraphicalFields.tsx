@@ -54,13 +54,14 @@ import { GraphicalAreaDraftPanel, GraphicalDimensionToolbar, GraphicalDrawingBan
 import { getNewBedDimensions } from "../components/hierarchy/utils/bedDimensions";
 import { getLocationPathSpacing } from "../components/hierarchy/utils/locationPathSpacing";
 import {
+  growingAreaRemovalAPI,
   layoutAPI,
   type BedLayoutEntry,
   type FieldLayoutEntry,
   type LocationBoundaryOrigin,
   type LocationLayoutsResponse,
 } from "../api/api";
-import type { GraphicAreaMovePayload } from "../api/types";
+import type { AreaRemovalConfirmation, GraphicAreaMoveGroup, GraphicPlantingOperation } from "../api/types";
 import { isTypingInEditableElement, useKeyboardShortcuts } from "../hooks/useKeyboardShortcuts";
 import { useRegisterCommands } from '../commands/useCommandContext';
 import type { CommandSpec } from '../commands/types';
@@ -80,8 +81,9 @@ import { layoutRect } from '../planting-plans/plantLayouts';
 import AutorenewIcon from "@mui/icons-material/Autorenew";
 import { isPrimaryModifierOnly, undoRedoShortcut } from "../utils/platform";
 import {
-  clampDelta, moveDeltaToStored, moveDeltaToView, moveFits, pickBoxedAreas, storedDelta, useGraphicalMoveSelection,
-  type BoxableArea, type MoveKind, type MoveSelection, type MoveSelectionItem, type MoveTarget,
+  clampDelta, groupMoveTargets, moveDeltaToStored, moveDeltaToView, moveFits, pickBoxedAreas, selectionGroups,
+  storedDelta, useGraphicalMoveSelection,
+  type BoxableArea, type MoveKind, type MoveSelection, type MoveSelectionGroup, type MoveSelectionItem, type MoveTarget,
 } from "./useGraphicalMoveSelection";
 import { GraphicalContextToolbar } from "./GraphicalContextToolbar";
 import { GRAPHICAL_SIDEBAR_RAIL_WIDTH, GRAPHICAL_SIDEBAR_WIDTH, GraphicalSidebar, type GraphicalSidebarAction } from "./GraphicalSidebar";
@@ -116,11 +118,11 @@ import { orderBedTasks, summarizeBedTasks } from "../components/tasks/bedTaskUrg
 import { useAreaPlantingPlans, useBedTasks } from "../components/tasks/useBedTasks";
 import { isOpenTask } from "../components/tasks/taskBoard";
 import { readyForPlacement, useIndividualPlants, type IndividualPlacementAction } from "./useIndividualPlants";
-import { matchesPlacementParent, parcelMeters, planPlacementParent, stemToCanvas, type PlacementDimensions, type PlacementParent } from "./individualPlantGeometry";
+import { matchesPlacementParent, parcelMeters, planPlacementParent, stemToCanvas, type IndividualRemovalMode, type PlacementDimensions, type PlacementParent } from "./individualPlantGeometry";
 import { individualCropSpacings, individualPlacementPeriod, individualPositionLimit, intersectsPlantingPeriod, type PlantingPeriod } from './individualPlantGeneration';
 import { snapIndividualStem, type PlantDistanceGuide, type PlantSnapResult } from './individualPlantSnapping';
 import { usePlacementCrops } from './usePlacementCrops';
-import { proposeStemMove, reassignmentNoticeKeys, reparentPoints, type StemMoveProposal } from './graphicalStemMoves';
+import { proposeStemGroupMove, proposeStemMove, reassignmentNoticeKeys, reparentPoints, type StemMoveProposal } from './graphicalStemMoves';
 import { GraphicalIndividualPlantsLayer, type CanvasStem } from "./GraphicalIndividualPlantsLayer";
 import { getIndividualPlantLabels, groupPlantsByPlan, individualPlantObjectKey, placeIndividualPlantObjects, projectIndividualPlants,
   type GraphicalIndividualPlant } from "./graphicalIndividualPlants";
@@ -210,12 +212,6 @@ function readSidebarExpanded(): boolean {
   try { return sessionStorage.getItem(SIDEBAR_STORAGE_KEY) !== 'collapsed'; } catch { return true; }
 }
 
-/** Object keys look like `bed:12`; an area selection holds one kind and no plants (#1637). */
-function sameAreaKind(first: string, second: string): boolean {
-  const kind = (key: string) => key.slice(0, key.indexOf(':'));
-  return kind(first) !== 'plant' && kind(first) === kind(second);
-}
-
 function createCanvasTextMeasurer(font: string) {
   const context = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(1, 1).getContext('2d')
     : typeof CanvasRenderingContext2D !== 'undefined' ? document.createElement('canvas').getContext('2d') : null;
@@ -228,8 +224,12 @@ type AreaMoveDragOptions = Pick<AreaDragOptions, 'area' | 'neighbors' | 'snappin
 type AreaMoveSession = {
   selection: MoveSelection;
   previousSelection: MoveSelection | null;
-  siblings: readonly RectViewModel[];
-  request: Omit<GraphicAreaMovePayload, 'dx' | 'dy'>;
+  revision: string;
+  groups: {
+    selection: MoveSelectionGroup;
+    siblings: readonly RectViewModel[];
+    request: Omit<GraphicAreaMoveGroup, 'dx' | 'dy'>;
+  }[];
 };
 
 type AreaPositionDraft = {
@@ -245,7 +245,8 @@ type CameraCommand = 'fit' | 'zoomSelection' | 'rotateLeft' | 'rotateRight' | 'f
 
 type LayoutMoveSession = {
   selection: MoveSelection<'layout'>;
-  members: { id: number; updated_at: string }[];
+  groups: { selection: MoveSelectionGroup<'layout'>; members: { id: number; updated_at: string }[] }[];
+  stems: readonly GraphicalIndividualPlant[];
 };
 
 type LayoutMoveGesture = LayoutMoveSession & {
@@ -254,6 +255,12 @@ type LayoutMoveGesture = LayoutMoveSession & {
 } & ({ held: Set<string> } | { node: Konva.Node; origin: Point });
 
 const wholeCentimetres = (amount: number) => Math.round(amount * 100) / 100;
+
+const layoutGroupMoves = (session: LayoutMoveSession, delta: Point) => session.groups.map(group => {
+  const shift = moveDeltaToStored(group.selection, delta.x, delta.y);
+  return { bed: group.selection.parentId, members: group.members,
+    dx_m: wholeCentimetres(shift.dx), dy_m: wholeCentimetres(shift.dy) };
+});
 
 const NUDGE_DIRECTIONS = new Map<string, readonly [number, number]>([
   ['ArrowLeft', [-1, 0]], ['ArrowRight', [1, 0]], ['ArrowUp', [0, -1]], ['ArrowDown', [0, 1]],
@@ -314,6 +321,11 @@ export default function GraphicalFields({
   const { bulkCreateBeds, duplicateBed } = useBedOperations(hierarchy.setBeds, hierarchy.setError, tHierarchy);
   const [bulkCreateFieldId, setBulkCreateFieldId] = useState<number | null>(null);
   const [areaRemoval, setAreaRemoval] = useState<AreaRemovalRequest | null>(null);
+  const [mixedAreaRemoval, setMixedAreaRemoval] = useState<{
+    requests: AreaRemovalRequest[];
+    checked: AreaRemovalConfirmation[];
+    season?: number | null;
+  } | null>(null);
   const bulkCreateField = fields.find(field => field.id === bulkCreateFieldId) ?? null;
   const activeLocationId = locations.find(location => location.id === selectedLocationId)?.id
     ?? locations.find(location => typeof location.id === 'number' && location.id > 0)?.id ?? null;
@@ -327,6 +339,7 @@ export default function GraphicalFields({
   );
   const activeDraft = individualPlants.editor.draft;
   const [removingPlants, setRemovingPlants] = useState<readonly GraphicalIndividualPlant[]>([]);
+  const [unplacingLayouts, setUnplacingLayouts] = useState<readonly EditableCropLayoutPlan[]>([]);
   const [placementCursor, setPlacementCursor] = useState<{ location: number; point: Point } | null>(null);
   // The first point of a row or area while the second is still open (#2117).
   const [plantingAnchor, setPlantingAnchor] = useState<{
@@ -334,10 +347,12 @@ export default function GraphicalFields({
   } | null>(null);
   const [stemKeyPreview, setStemKeyPreview] = useState<{ requestId: string; proposal: StemMoveProposal } | null>(null);
   const stemMoveKeys = useRef<{ requestId: string; held: Set<string>; delta: Point; proposal: StemMoveProposal } | null>(null);
-  const [draggedStem, setDraggedStem] = useState<{ location: number; key: string; point: Point; proposal?: StemMoveProposal | null } | null>(null);
+  const [draggedStem, setDraggedStem] = useState<{ location: number; key: string; point: Point; layoutDelta?: { dx: number; dy: number }; proposal?: StemMoveProposal | null } | null>(null);
   const savedStemPress = useRef<{
     plant: GraphicalIndividualPlant; source: { id: string; key: string; x_m: number; y_m: number };
     keys: string[];
+    selected?: readonly GraphicalIndividualPlant[];
+    layouts?: LayoutMoveSession;
     start: Point; context: GraphicPlacementContext; rotation: GraphicalRotation; touch: boolean;
   } | null>(null);
   const [savedStemPreview, setSavedStemPreview] = useState<{
@@ -441,6 +456,8 @@ export default function GraphicalFields({
     setShownCropLayoutScope(cropLayoutScope);
     setBedPlanningScope(null);
     setRemovingCropLayout(null);
+    setRemovingPlants([]);
+    setUnplacingLayouts([]);
     setDeletingCropLayoutPlan(null);
     if (cropLayout.edit) cropLayout.close();
   }
@@ -486,17 +503,14 @@ export default function GraphicalFields({
     return { ...base, keys: start.includes(key) ? start.filter(item => item !== key) : [...start, key] };
   });
   const clearPlantSelection = () => setPlantSelection({ scope: selectionScope, keys: [], mode: false });
-  // Multi-selection of growing areas of one kind (#1637), for one checked removal.
-  const selectAreas = areaInteractionEnabled && canEditAreas && !cropDraftActive;
+  const selectAreas = areaInteractionEnabled && canEditPhysicalAreas && !cropDraftActive;
   const [areaSelection, setAreaSelection] = useState({ scope: selectionScope, keys: [] as string[], mode: false });
   const currentAreaSelection = areaSelection.scope === selectionScope && selectAreas
     ? areaSelection : { scope: selectionScope, keys: [] as string[], mode: false };
   const toggleAreaSelection = (key: string, previewed: string | null = null) => setAreaSelection(value => {
     const base = value.scope === selectionScope ? value : { scope: selectionScope, keys: [], mode: false };
-    const start = !base.keys.length && previewed && previewed !== key && sameAreaKind(previewed, key)
+    const start = !base.keys.length && previewed && previewed !== key
       ? [previewed] : base.keys;
-    // Another kind would make the batch ambiguous, so it is not added.
-    if (start.length && !sameAreaKind(start[0], key)) return { ...base, keys: start };
     return { ...base, keys: start.includes(key) ? start.filter(item => item !== key) : [...start, key] };
   });
   const clearAreaSelection = () => setAreaSelection({ scope: selectionScope, keys: [], mode: false });
@@ -525,10 +539,16 @@ export default function GraphicalFields({
     : cropReference?.kind === 'range' ? `${cropReference.start}:${cropReference.end}` : cropReference?.kind;
   const cropLayoutMoveScope = `${cropLayoutScope}:${cropDateScope}`;
   const cropLayoutMoveScopeRef = useRef(cropLayoutMoveScope);
+  const clearGroupSelection = useEventCallback(() => {
+    selectionModel.clear();
+    clearPlantSelection();
+    clearAreaSelection();
+  });
   useLayoutEffect(() => {
     cropLayoutMoveScopeRef.current = cropLayoutMoveScope;
     cancelLayoutMoveGesture(false);
-  }, [cropLayoutMoveScope, cancelLayoutMoveGesture]);
+    queueMicrotask(clearGroupSelection);
+  }, [cropLayoutMoveScope, cancelLayoutMoveGesture, clearGroupSelection]);
   // Ctrl/⌘+Z for checked saved changes of this Graphic session (#1780).
   const committedUndo = useCommittedGraphicUndo(canRevertHistory, canEditPhysicalAreas);
   // Every checked write that returns a batch was acknowledged by the server, also those finished by a dialog.
@@ -566,14 +586,12 @@ export default function GraphicalFields({
   const objects = useGraphicalObjectInteraction(areaInteractionEnabled, activeLocationId, editingAreas,
     (key, additive, previewed, touch) => {
       if (key.startsWith('plant:')) {
-        if ((additive || touch) && layoutMoveSelection) return true;
         if ((additive || (touch && currentAreaSelection.mode)) && currentAreaSelection.keys.length) return true;
         if (!browseIndividualPlants) return false;
-        if (!(additive || (touch && currentPlantSelection.mode))) {
+        if (!(additive || (touch && (currentPlantSelection.mode || layoutMoveSelection)))) {
           clearPlantSelection();
           return false;
         }
-        selectionModel.clear();
         clearAreaSelection();
         togglePlantSelection(key, previewed);
         return true;
@@ -1041,6 +1059,8 @@ export default function GraphicalFields({
     boundaryOriginByLocation[activeLayout.location.id!] ?? activeLayout.unsavedBoundaryOrigin,
     activeLayout.rotation, activeScene.parcels,
   ) : null, [activeLayout, activeScene, boundaryOriginByLocation]);
+  const stemPlacementContext = (parent: PlacementParent) => placementContext ?? (activeScene && activeLayout
+    ? createParentLocalPlacement(parent, activeScene.parcels, activeLayout.rotation) : null);
   const selectedDraftStems = activeDraft && draftStemSelection?.requestId === activeDraft.requestId
     ? draftStemSelection.keys : [];
   /** Shift or Ctrl/⌘+click adds a draft stem to the stems moved together; a plain click selects one. */
@@ -1155,13 +1175,15 @@ export default function GraphicalFields({
     if (!activeLayout || !activeScene || !previewParcels) return null;
     if (!geometryPreview && !physicalPreview) return activeScene.savedGeometry;
     const saved = { ...activeScene.savedGeometry };
-    if (physicalPreview?.kind === 'field') {
+    if (physicalPreview?.kind === 'field' && !physicalPreview.peers?.length) {
       return analyzeGraphicalGeometry(activeLayout.location, activeLayout.boundary, previewParcels, activeScene.spacing,
         activeLayout.rotation, null, true, { parcelReports: saved.parcelReports });
     }
-    if (physicalPreview?.kind === 'bed') {
+    if (physicalPreview) {
       saved.parcelReports = new Map(saved.parcelReports);
-      saved.parcelReports.delete(physicalPreview.parentId);
+      for (const group of selectionGroups(physicalPreview)) {
+        if (group.kind === 'bed') saved.parcelReports.delete(group.parentId);
+      }
     }
     return analyzeGraphicalGeometry(activeLayout.location, activeLayout.boundary, previewParcels, activeScene.spacing,
       activeLayout.rotation, geometryPreview, true, saved);
@@ -1233,7 +1255,7 @@ export default function GraphicalFields({
     && selectedPlants.every(plant => plant.id === selectedPlants[0].id) ? selectedPlants : [];
   const canMoveGraphicStem = (plant: GraphicalIndividualPlant) => !cropDraftActive && individualPlants.canEdit
     && (editGraphicStems || browseIndividualPlants)
-    && (!currentPlantSelection.keys.includes(plant.key) || compatibleStemGroup.length > 0)
+    && (!currentPlantSelection.keys.includes(plant.key) || compatibleStemGroup.length > 0 || browseIndividualPlants)
     && Boolean(plant.plan.updated_at) && !individualPlants.movingPlans.has(plant.id)
     && !areaDraft && boxToolLocation !== activeLocationId && !moveSaving && !dimensionSaving
     && !individualPlants.editor.saving
@@ -1241,29 +1263,117 @@ export default function GraphicalFields({
   /** In Planning a touch drag pans across plants unless it starts on the selected plant (#2126). */
   const pressDragsSavedStem = (plant: GraphicalIndividualPlant | undefined, touch: boolean) => Boolean(plant
     && canMoveGraphicStem(plant) && (editGraphicStems || !touch || selectedPlantKey === plant.key
-      || compatibleStemGroup.some(member => member.key === plant.key)));
+      || selectedPlants.some(member => member.key === plant.key)));
+  const layoutMoveTarget = (bedId: number): MoveTarget<'layout'> | null => {
+    const bed = bedsById.get(bedId);
+    const size = bed && parcelMeters(bed);
+    const drawn = activeScene?.parcels.flatMap(parcel => parcel.layout.bedRects).find(item => item.id === bedId);
+    if (!size || !drawn || activeLocationId === null) return null;
+    return {
+      locationId: activeLocationId, kind: 'layout', parentId: bedId,
+      bounds: size,
+      viewSize: { width: drawn.width, height: drawn.height }, rotation: drawn.placementRotation,
+    };
+  };
+  const isLayoutMoveBlocked = () => !objectInteractionEnabled || cropDraftActive || movePending.current
+    || committedUndo.isPending();
+  const layoutMoveEntry = (bedId: number, planId: number) => {
+    const entry = cropLayoutsByBed.get(bedId)?.find(item => item.plan.id === planId);
+    if (!entry || !entry.plan.layout || !canEditPlacedCropLayout(entry)
+      || !canModifyCropLayout(entry.plan, activeSeasonId)) return null;
+    return { item: { id: planId, ...layoutRect(entry.plan.layout) }, updated_at: entry.plan.updated_at };
+  };
+  const startLayoutMove = (grabbedBed?: number): LayoutMoveSession | null => {
+    if (!layoutMoveSelection || isLayoutMoveBlocked()) return null;
+    const groups: LayoutMoveSession['groups'] = [];
+    for (const { parentId, items } of selectionGroups(layoutMoveSelection)) {
+      const target = layoutMoveTarget(parentId);
+      const entries = items.flatMap(item => layoutMoveEntry(parentId, item.id) ?? []);
+      if (!target || entries.length !== items.length) return null;
+      groups.push({
+        selection: { ...target, items: entries.map(entry => entry.item) },
+        members: entries.map(entry => ({ id: entry.item.id, updated_at: entry.updated_at })),
+      });
+    }
+    const primary = groups.find(group => group.selection.parentId === grabbedBed) ?? groups[0];
+    return {
+      selection: { ...primary.selection, group: true, dx: 0, dy: 0,
+        peers: groups.filter(group => group !== primary).map(group => group.selection),
+      },
+      groups, stems: selectedPlants,
+    };
+  };
+  const commitGroupedPlanting = useEventCallback(async (operations: readonly GraphicPlantingOperation[], move: boolean) => {
+    if (!operations.length || activeLocationId === null || isLayoutMoveBlocked()) return false;
+    const scope = cropLayoutMoveScope;
+    const locationId = activeLocationId;
+    movePending.current = true;
+    setMoveSaving(true);
+    setMoveError(null);
+    try {
+      const { data } = await plantingPlanAPI.applyGraphicGroup(operations);
+      if (cropLayoutMoveScopeRef.current !== scope) return false;
+      const updated = new Map(data.plans.map(plan => [plan.id, plan]));
+      locationPlans.updateRows(rows => rows.map(plan => updated.get(plan.id) ?? plan));
+      if (data.batch_id !== null) recordCommittedWrite(data.batch_id, move);
+      individualPlants.refresh();
+      locationPlans.refresh();
+      selectedPlans.refresh();
+      return true;
+    } catch (failure) {
+      if (cropLayoutMoveScopeRef.current !== scope) return false;
+      const code = extractApiErrorCode(failure);
+      const conflict = readGraphicConflict(failure);
+      const reason = code === 'crop_layout_move_outside' ? 'outside'
+        : code === 'crop_layout_move_overlap' ? 'overlap' : code === 'crop_layout_move_changed' ? 'changed' : 'saveError';
+      setMoveError(conflict ? { locationId, refresh: 'layouts', message: graphicConflictMessage(t, conflict, 'move') }
+        : { locationId, message: t(`fields:graphical.moveSelection.layouts.${reason}`) });
+      individualPlants.refresh();
+      locationPlans.refresh();
+      return false;
+    } finally {
+      movePending.current = false;
+      setMoveSaving(false);
+    }
+  });
   const captureSavedStemPress = (key: string | null | undefined, touch = false) => {
     savedStemPress.current = null;
     const plant = key && plantObjects.get(key);
     if (!plant || !activeLayout || !activeScene || !canMoveGraphicStem(plant)
       || committedUndo.isPending()) return;
     const stem = plant.plan.individual_positions?.find(item => item.id === plant.stemId);
-    const context = placementContext ?? createParentLocalPlacement(plant.parent, activeScene.parcels, activeLayout.rotation);
+    const context = stemPlacementContext(plant.parent);
     const start = stem && context?.projectToWorld(plant.parent, stem);
     if (!stem || !context || !start) return;
     const keys = compatibleStemGroup.some(member => member.key === key)
       ? compatibleStemGroup.map(member => member.stemId) : [stem.id];
+    const isMixed = browseIndividualPlants && selectedPlants.some(member => member.key === key)
+      && (Boolean(layoutMoveSelection) || !compatibleStemGroup.length);
+    const layouts = isMixed && layoutMoveSelection ? startLayoutMove() : undefined;
+    if (isMixed && layoutMoveSelection && !layouts) return;
     savedStemPress.current = {
       plant, source: { ...stem, key: stem.id }, keys, start, context, rotation: activeLayout.rotation, touch,
+      ...(isMixed && { selected: selectedPlants, layouts: layouts ?? undefined }),
     };
   };
   const planSavedStemDrag = useEventCallback((point: Point) => {
     const press = savedStemPress.current;
     if (!press) return null;
     const { plant, keys, context, start, rotation } = press;
+    const delta = { x: point.x - start.x, y: point.y - start.y };
+    if (press.selected) {
+      const stems = proposeStemGroupMove(press.selected, stemPlacementContext, delta, rotation);
+      if ('error' in stems) return stems;
+      const moves = press.layouts ? layoutGroupMoves(press.layouts, delta) : [];
+      if (moves.some((move, index) => !moveFits(press.layouts!.groups[index].selection, move.dx_m, move.dy_m))) {
+        return { error: 'geometryChanged' } as const;
+      }
+      const layouts = moves.filter(move => move.dx_m || move.dy_m)
+        .map<GraphicPlantingOperation>(data => ({ type: 'layout_move', data }));
+      return { changes: stems.changes, dx_m: 0, dy_m: 0, operations: [...layouts, ...stems.operations] };
+    }
     const stems = plant.plan.individual_positions?.map(stem => ({ ...stem, key: stem.id })) ?? [];
-    return proposeStemMove(stems, keys, plant.parent, context,
-      { x: point.x - start.x, y: point.y - start.y }, rotation);
+    return proposeStemMove(stems, keys, plant.parent, context, delta, rotation);
   });
   const savedStemDragContext = useEventCallback(() => savedStemPress.current?.context ?? null);
   const finishSavedStemDrag = useEventCallback((key: string, point: Point) => {
@@ -1274,6 +1384,10 @@ export default function GraphicalFields({
       || !canMoveGraphicStem(press.plant) || committedUndo.isPending()) return;
     if ('error' in proposal) {
       individualPlants.showMoveError(proposal.error);
+      return;
+    }
+    if (proposal.operations) {
+      void commitGroupedPlanting(proposal.operations, true);
       return;
     }
     const { plant, start, context } = press;
@@ -1292,13 +1406,21 @@ export default function GraphicalFields({
   });
   const previewStemDrag = useEventCallback((key: string, point: Point | null) => {
     if (activeLocationId === null) return;
-    setDraggedStem(point && { location: activeLocationId, key, point, proposal: planSavedStemDrag(point) });
+    const press = savedStemPress.current;
+    const layoutDelta = point && press?.layouts
+      ? { dx: point.x - press.start.x, dy: point.y - press.start.y } : undefined;
+    setDraggedStem(point && { location: activeLocationId, key, point, layoutDelta, proposal: planSavedStemDrag(point) });
     if (!point) setPlantDistanceGuide(null);
   });
   const clickDraftStem = useEventCallback((stem: CanvasStem, parent: PlacementParent, additive: boolean, touch: boolean) => {
     if (!consumedBox.current) selectDraftStem(stem, parent, additive || (touch && selectedDraftStems.length > 0));
   });
-  const savedProposal = !activeDraft && (stemKeyPreview?.proposal ?? draggedStem?.proposal);
+  const layoutMotion = layoutMoveSelection && (layoutMoveSelection.dx || layoutMoveSelection.dy)
+    && moveDeltaToView(layoutMoveSelection, layoutMoveSelection.dx, layoutMoveSelection.dy);
+  const stemPreviewFromLayout = layoutMotion && selectedPlants.length && activeLayout
+    ? proposeStemGroupMove(selectedPlants, stemPlacementContext, { x: layoutMotion.dx, y: layoutMotion.dy }, activeLayout.rotation)
+    : null;
+  const savedProposal = !activeDraft && (stemKeyPreview?.proposal ?? draggedStem?.proposal ?? stemPreviewFromLayout);
   const savedStemPositions = savedProposal && 'changes' in savedProposal ? savedProposal.changes : undefined;
   const finishRenderedStemDrag = useEventCallback((key: string, point: Point) => {
     if (savedStemPress.current?.source.key === key) finishSavedStemDrag(key, point);
@@ -1306,7 +1428,7 @@ export default function GraphicalFields({
   });
   // The held-key transaction belongs to the exact selected stems. Keep its listeners
   // through preview renders, and cancel it if selection or editing eligibility changes.
-  const selectedSavedStem = compatibleStemGroup[0];
+  const selectedSavedStem = layoutMoveSelection ? undefined : selectedPlants[0];
   const stemNudgeRequest = individualPlants.editor.placing || individualPlants.editor.saving || moveSaving ? null
     : activeDraft?.requestId ?? (selectedSavedStem && canMoveGraphicStem(selectedSavedStem)
       ? `saved:${selectionScope}:${selectedSavedStem.id}` : null);
@@ -1334,7 +1456,7 @@ export default function GraphicalFields({
     const base = old?.requestId === requestId ? old.delta : { x: 0, y: 0 };
     const delta = { x: base.x + direction[0] * step, y: base.y + direction[1] * step };
     const keys = selectedDraftStems.length ? selectedDraftStems : [selected];
-    if (!activeDraft && !old) captureSavedStemPress(selectedSavedStem.key);
+    if (!activeDraft && !old) captureSavedStemPress(selectedSavedStem?.key);
     const press = savedStemPress.current;
     const proposal = activeDraft ? translateDraftStems(keys, delta)
       : press && planSavedStemDrag({ x: press.start.x + delta.x, y: press.start.y + delta.y });
@@ -1379,10 +1501,32 @@ export default function GraphicalFields({
     [currentPlantSelection.keys, plantObjects]);
   const selectedAreaKeys = useMemo(() => new Set(currentAreaSelection.keys.filter(key => areaObjects.has(key))),
     [currentAreaSelection.keys, areaObjects]);
-  const requestPlantRemoval = (plant?: GraphicalIndividualPlant) => {
-    const selected = [...selectedPlantKeys].flatMap(key => plantObjects.get(key) ?? []);
-    setRemovingPlants(selected.length ? selected : plant ? [plant] : []);
+  const requestPlanningRemoval = (plant?: GraphicalIndividualPlant, layout?: EditableCropLayoutPlan): boolean => {
+    if (cropDraftActive || !areaInteractionEnabled || removingPlants.length || unplacingLayouts.length || removingCropLayout
+      || areaRemoval || movePending.current || committedUndo.isPending()
+      || stemMoveKeys.current || draggedStem || layoutMoveGesture.current) return false;
+    const groups = selectionGroups(layoutMoveSelection);
+    const useGroup = plant ? selectedPlantKeys.has(plant.key)
+      : !layout || groups.some(group => group.items.some(item => item.id === layout.id));
+    const plants = plant && !useGroup ? [plant] : useGroup
+      ? [...selectedPlantKeys].flatMap(key => plantObjects.get(key) ?? []) : [];
+    const items = useGroup ? groups.flatMap(group => group.items.map(item => {
+      const entry = cropLayoutsByBed.get(group.parentId)?.find(candidate => candidate.plan.id === item.id);
+      return entry && canEditPlacedCropLayout(entry) && canModifyCropLayout(entry.plan, activeSeasonId)
+        ? entry.plan : null;
+    })) : [];
+    if (items.some(item => item === null)) return false;
+    const layouts = items.filter(item => item !== null);
+    if (layout && !layouts.length) layouts.push(layout);
+    if (!(plants.length || layouts.length) || (plants.length && !individualPlants.canEdit)) return false;
+    if (layouts.length === 1 && !plants.length) setRemovingCropLayout(layouts[0]);
+    else {
+      setRemovingPlants(plants);
+      setUnplacingLayouts(layouts);
+    }
+    return true;
   };
+  const requestPlantRemoval = (plant?: GraphicalIndividualPlant) => requestPlanningRemoval(plant);
   useEffect(() => {
     if (!currentPlantSelection.keys.length && !currentPlantSelection.mode) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -1401,34 +1545,11 @@ export default function GraphicalFields({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [areaRemoval, currentAreaSelection.keys.length, currentAreaSelection.mode, selectionScope]);
-  // Ctrl/Cmd+A selects the areas of one kind at the active location (#1779): the kind of the
-  // current selection, else of the selected object, else beds. Only from the canvas, never
-  // from a text field or dialog, where the browser's own select-all stays.
-  useEffect(() => {
-    if (!selectAreas) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key.toLowerCase() !== 'a' || !isPrimaryModifierOnly(event)) return;
-      const target = event.target as HTMLElement | null;
-      if (!target || !activeCanvasRef.current?.contains(target)
-        || target.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]')) return;
-      const reference = currentAreaSelection.keys[0] ?? objects.selection ?? 'bed:';
-      const referenceKind = reference.split(':')[0];
-      const kind = referenceKind === 'plant' ? 'bed' : referenceKind;
-      const keys = [...areaObjects.keys()].filter(key => key.startsWith(`${kind}:`));
-      if (!keys.length) return;
-      event.preventDefault();
-      clearPlantSelection();
-      if (physicalSelection) moveSelection.clear();
-      setDimensionEdit(null);
-      setAreaSelection({ scope: selectionScope, keys, mode: false });
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  });
   /** The draft offset of a moved bed in the rendered frame, or null when it is not moved. */
   const moveOffsetFor = (kind: 'bed' | 'field', id: number) => {
     const current = moveSelection.selection;
-    if (current?.kind !== kind || !current.items.some(item => item.id === id)) return null;
+    if (!current || !selectionGroups(current).some(group => group.kind === kind
+      && group.items.some(item => item.id === id))) return null;
     return moveDeltaToView(current, current.dx, current.dy);
   };
   const cancelAreaGesture = useEventCallback(() => {
@@ -1443,7 +1564,14 @@ export default function GraphicalFields({
   });
   const areaMoveOverlap = (session: AreaMoveSession, dx: number, dy: number) => {
     const view = moveDeltaToView(session.selection, dx, dy);
-    return worsensAreaOverlap(session.siblings, session.request.ids, { x: view.dx, y: view.dy });
+    return session.groups.some(group => worsensAreaOverlap(group.siblings, group.request.ids, { x: view.dx, y: view.dy }));
+  };
+  const areaMoveFits = (session: AreaMoveSession, dx: number, dy: number) => {
+    const view = moveDeltaToView(session.selection, dx, dy);
+    return session.groups.every(group => {
+      const local = moveDeltaToStored(group.selection, view.dx, view.dy);
+      return moveFits(group.selection, local.dx, local.dy);
+    });
   };
   const areaMovePosition = (session: AreaMoveSession, area: RectViewModel) => {
     const { selection } = session;
@@ -1451,6 +1579,7 @@ export default function GraphicalFields({
     return {
       toStoredDelta,
       constrain: (point: Point) => {
+        if (selection.group) return point;
         const wanted = toStoredDelta(point);
         const delta = clampDelta(selection, wanted.dx, wanted.dy);
         const view = moveDeltaToView(selection, delta.dx, delta.dy);
@@ -1458,16 +1587,16 @@ export default function GraphicalFields({
       },
       acceptSnap: (point: Point) => {
         const delta = toStoredDelta(point);
-        return !areaMoveOverlap(session, delta.dx, delta.dy);
+        return areaMoveFits(session, delta.dx, delta.dy) && !areaMoveOverlap(session, delta.dx, delta.dy);
       },
     };
   };
   const previewAreaMove = (session: AreaMoveSession, dx: number, dy: number) => {
     moveSelection.show({ ...session.selection, dx, dy });
-    setMoveOverlapping(areaMoveOverlap(session, dx, dy));
+    setMoveOverlapping(!areaMoveFits(session, dx, dy) || areaMoveOverlap(session, dx, dy));
   };
   const commitAreaMove = async (session: AreaMoveSession, dx: number, dy: number) => {
-    const { selection, request } = session;
+    const { selection, revision } = session;
     const { locationId } = selection;
     setMoveOverlapping(false);
     if (!canEditPhysicalAreas || movePending.current) return false;
@@ -1475,9 +1604,11 @@ export default function GraphicalFields({
       moveSelection.show(session.previousSelection);
       return true;
     }
-    if (areaMoveOverlap(session, dx, dy)) {
+    const fits = areaMoveFits(session, dx, dy);
+    if (!fits || areaMoveOverlap(session, dx, dy)) {
       moveSelection.show(session.previousSelection);
-      setMoveError({ locationId, message: t('fields:graphical.moveSelection.overlap') });
+      setMoveError({ locationId, message: t(fits
+        ? 'fields:graphical.moveSelection.overlap' : 'fields:graphical.moveSelection.outside') });
       return false;
     }
     moveSelection.show({ ...selection, dx, dy });
@@ -1486,13 +1617,16 @@ export default function GraphicalFields({
     setMoveError(null);
     try {
       await saveTrackedFieldLayout(locationId, async () => {
-        const { data } = await layoutAPI.moveByLocation(locationId, { ...request, dx, dy });
+        const view = moveDeltaToView(selection, dx, dy);
+        const groups = session.groups.map(group => ({
+          ...group.request, ...moveDeltaToStored(group.selection, view.dx, view.dy),
+        }));
+        const payload = groups.length === 1 ? { ...groups[0], revision } : { revision, groups };
+        const { data } = await layoutAPI.moveByLocation(locationId, payload);
         applyLocationLayouts(locationId, data);
         if (activeLocationRef.current === locationId) {
           recordCommittedWrite(data.batch_id, true, true);
-          if (moveModeRef.current) moveSelection.show({ ...selection,
-            items: selection.items.map(item => ({ ...item, x: item.x + dx, y: item.y + dy })),
-          });
+          if (moveModeRef.current) moveSelection.show(session.previousSelection ?? { ...selection, dx: 0, dy: 0 });
         }
       });
       return true;
@@ -1547,27 +1681,39 @@ export default function GraphicalFields({
     return targets;
   }, [activeLayout, activeLocationId, activeScene]);
   const startAreaMove = ({ target, item }: DescribedMoveTarget, single = false): AreaMoveSession | null => {
-    const { locationId, kind, parentId, rotation } = target;
+    const { locationId, kind } = target;
     const revision = layoutMoveRevisions.current.get(locationId);
     if (!activeLayout || !activeScene || !revision || activeLocationId !== locationId
       || !isLocationEditMode(locationId) || !canEditAreas || !layoutReady || layoutFailed
       || movePending.current || committedUndo.isPending() || hasPendingFieldLayout(locationId) || areaDraft || cropDraftActive
       || individualPlants.editor.saving || dimensionSaving || (dimensionEdit && dimensionEditChanged(dimensionEdit))) return null;
     const current = moveSelection.selection;
-    const selected = !single && current?.kind === kind && current.parentId === parentId && current.items.some(area => area.id === item.id)
-      ? current : null;
-    const items = selected ? selected.items.flatMap(area => (
-      moveTargets.get(graphicalObjectKey(kind, area.id))?.item ?? []
-    )) : [item];
-    if (!items.length || (selected && items.length !== selected.items.length)) return null;
-    const selection = { ...target, items, group: selected?.group ?? false, dx: 0, dy: 0 };
-    const parcel = kind === 'bed' ? activeScene.parcels.find(entry => entry.field.id === parentId) : undefined;
-    const siblings = kind === 'field' ? activeLayout.fieldViewModels : parcel?.layout.bedRects;
-    if (!siblings) return null;
-    const inferred = kind === 'field'
-      ? Object.values(unsavedFieldPositions(activeLayout, layoutsByField)).map(({ field, x, y }) => ({ id: field, x, y }))
-      : Object.values(unsavedBedPositions(parcel!.layout, rotation, locationId, layoutsByBed))
-        .map(({ bed, x, y }) => ({ id: bed, x, y }));
+    const selected = single ? [] : selectionGroups(current);
+    const isMember = selected.some(group => group.kind === kind && group.items.some(area => area.id === item.id));
+    const entries = isMember ? selected.flatMap(group => group.items.map(area => (
+      moveTargets.get(graphicalObjectKey(group.kind, area.id))
+    ))) : [{ target, item }];
+    if (entries.some(entry => !entry)) return null;
+    const allGroups = groupMoveTargets(entries.filter(entry => entry !== undefined));
+    const movedFields = new Set(allGroups.filter(group => group.kind === 'field').flatMap(group => group.items.map(area => area.id)));
+    const groups = allGroups.filter(group => group.kind !== 'bed' || !movedFields.has(group.parentId));
+    const primary = groups.find(group => group.kind === kind && group.parentId === target.parentId) ?? groups[0];
+    if (!primary) return null;
+    const selection = { ...primary, peers: groups.filter(group => group !== primary), group: isMember, dx: 0, dy: 0 };
+    const bases: AreaMoveSession['groups'] = [];
+    for (const group of groups) {
+      const { kind: groupKind, parentId, rotation } = group;
+      const parcel = activeScene.parcels.find(entry => entry.field.id === parentId);
+      const siblings = groupKind === 'field' ? activeLayout.fieldViewModels : parcel?.layout.bedRects;
+      if (!siblings) return null;
+      const inferred = groupKind === 'field'
+        ? Object.values(unsavedFieldPositions(activeLayout, layoutsByField)).map(({ field, x, y }) => ({ id: field, x, y }))
+        : Object.values(unsavedBedPositions(parcel!.layout, rotation, locationId, layoutsByBed))
+          .map(({ bed, x, y }) => ({ id: bed, x, y }));
+      bases.push({ selection: group, siblings,
+        request: { kind: groupKind, parent: parentId, ids: group.items.map(area => area.id), inferred },
+      });
+    }
     if (dimensionEdit && (dimensionEdit.kind !== kind || dimensionEdit.id !== item.id)) setDimensionEdit(null);
     setMoveError(null);
     // Retain the actual viewport, including the space occupied by its toolbar.
@@ -1577,8 +1723,7 @@ export default function GraphicalFields({
       setViewportByLocation(previous => isValidViewport(previous[locationId]) ? previous
         : { ...previous, [locationId]: camera });
     }
-    return { selection, previousSelection: current, siblings,
-      request: { kind, parent: parentId, revision, ids: items.map(area => area.id), inferred } };
+    return { selection, previousSelection: current, revision, groups: bases };
   };
 
   const areaPositionBasis = (key: string) => {
@@ -1649,60 +1794,65 @@ export default function GraphicalFields({
     }
   };
 
-  const layoutMoveTarget = (bedId: number): MoveTarget<'layout'> | null => {
-    const bed = bedsById.get(bedId);
-    const size = bed && parcelMeters(bed);
-    const drawn = activeScene?.parcels.flatMap(parcel => parcel.layout.bedRects).find(item => item.id === bedId);
-    if (!size || !drawn || activeLocationId === null) return null;
-    return {
-      locationId: activeLocationId, kind: 'layout', parentId: bedId,
-      bounds: size,
-      viewSize: { width: drawn.width, height: drawn.height }, rotation: drawn.placementRotation,
-    };
-  };
-  const isLayoutMoveBlocked = () => !objectInteractionEnabled || cropDraftActive || movePending.current
-    || committedUndo.isPending();
-  const layoutMoveEntry = (bedId: number, planId: number) => {
-    const entry = cropLayoutsByBed.get(bedId)?.find(item => item.plan.id === planId);
-    if (!entry || !entry.plan.layout || !canEditPlacedCropLayout(entry)
-      || !canModifyCropLayout(entry.plan, activeSeasonId)) return null;
-    return { item: { id: planId, ...layoutRect(entry.plan.layout) }, updated_at: entry.plan.updated_at };
-  };
   const selectLayoutMove = useEventCallback((bedId: number, planId: number, includePreview: boolean, start = false) => {
     if (isLayoutMoveBlocked() || layoutMoveGesture.current) return false;
     const target = layoutMoveTarget(bedId);
     const entry = layoutMoveEntry(bedId, planId);
     if (!target || !entry) return false;
-    if (includePreview && (currentPlantSelection.keys.length || currentAreaSelection.keys.length)) return true;
-    if (includePreview && selectedCropLayout && selectedBedId !== bedId) {
-      setMoveError({ locationId: target.locationId, message: t('fields:graphical.moveSelection.layouts.sameBed') });
-      return true;
-    }
     setMoveError(null);
     if (layoutMoveSelection && !start) {
-      if (!selectionModel.toggle(target, entry.item)) {
-        setMoveError({ locationId: target.locationId, message: t('fields:graphical.moveSelection.layouts.sameBed') });
-      }
+      selectionModel.toggle(target, entry.item);
     } else {
-      const preview = includePreview && selectedCropLayout && selectedBedId === bedId
-        && selectedCropLayout.plan.id !== planId && layoutMoveEntry(bedId, selectedCropLayout.plan.id);
-      selectionModel.select(target, preview ? [preview.item, entry.item] : [entry.item], false);
+      const entries = [{ target, item: entry.item }];
+      const selectedLayoutId = selectedCropLayout?.plan.id;
+      if (includePreview && selectedBedId !== null && selectedLayoutId && selectedLayoutId !== planId) {
+        const previous = layoutMoveEntry(selectedBedId, selectedLayoutId);
+        const parent = layoutMoveTarget(selectedBedId);
+        if (previous && parent) entries.unshift({ target: parent, item: previous.item });
+      }
+      selectionModel.selectGroups(groupMoveTargets(entries), false);
+      if (includePreview && selectedPlantKey && !currentPlantSelection.keys.length) {
+        setPlantSelection({ scope: selectionScope, keys: [selectedPlantKey], mode: true });
+      }
     }
     objects.close();
-    clearPlantSelection();
+    if (start) clearPlantSelection();
     clearAreaSelection();
     return true;
   });
-  const startLayoutMove = (): LayoutMoveSession | null => {
-    if (!layoutMoveSelection || isLayoutMoveBlocked()) return null;
-    const { parentId, items } = layoutMoveSelection;
-    const target = layoutMoveTarget(parentId);
-    const entries = items.map(item => layoutMoveEntry(parentId, item.id));
-    if (!target || entries.some(entry => entry === null)) return null;
-    return {
-      selection: { ...target, group: true, dx: 0, dy: 0, items: entries.map(entry => entry!.item) },
-      members: entries.map(entry => ({ id: entry!.item.id, updated_at: entry!.updated_at })),
-    };
+  const layoutSelectionForBed = (bedId: number): MoveSelection<'layout'> | null => {
+    if (!layoutMoveSelection) return null;
+    const group = selectionGroups(layoutMoveSelection).find(entry => entry.parentId === bedId);
+    if (!group) return null;
+    const delta = draggedStem?.layoutDelta
+      ?? moveDeltaToView(layoutMoveSelection, layoutMoveSelection.dx, layoutMoveSelection.dy);
+    return { ...group, ...moveDeltaToStored(group, delta.dx, delta.dy), group: true };
+  };
+  const cancelPlanningRemoval = () => {
+    setRemovingPlants([]);
+    setUnplacingLayouts([]);
+  };
+  const confirmPlanningRemoval = async (mode: IndividualRemovalMode) => {
+    const groups = groupPlantsByPlan(removingPlants);
+    if (groups.some(group => group.plan.id === undefined || !group.plan.updated_at)) return;
+    const stems = groups.map(group => ({
+      plan: group.plan.id!, placement_updated_at: group.plan.updated_at!, stems: group.plants.map(plant => plant.stemId),
+    }));
+    const operations: GraphicPlantingOperation[] = unplacingLayouts.map(layout => ({
+      type: 'layout_removal', plan: layout.id, data: { expected_updated_at: layout.updated_at },
+    }));
+    if (stems.length) operations.push({ type: 'stem_removal', data: { request_id: crypto.randomUUID(), mode, plans: stems } });
+    cancelPlanningRemoval();
+    if (!unplacingLayouts.length) {
+      const batchId = await individualPlants.removeSavedStems(stems.map(stem => ({ planId: stem.plan, stemIds: stem.stems })), mode);
+      if (batchId == null) return;
+      const message = t(mode === 'position'
+        ? 'fields:individualPlants.removal.savedPositions' : 'fields:individualPlants.removal.savedPlants');
+      finishPlantBatch(batchId, message, selectionScope);
+    } else if (await commitGroupedPlanting(operations, false)) {
+      clearPlantSelection();
+      selectionModel.clear();
+    }
   };
   const previewLayoutMove = (gesture: LayoutMoveGesture, dx: number, dy: number) => {
     gesture.dx = wholeCentimetres(dx);
@@ -1714,12 +1864,29 @@ export default function GraphicalFields({
       selectionModel.show(gesture.selection);
       return;
     }
-    const { selection, dx, dy, members } = gesture;
-    const { locationId, parentId } = selection;
+    const { selection, dx, dy, groups, stems } = gesture;
+    const { locationId } = selection;
     if (!dx && !dy) return;
-    if (!moveFits(selection, dx, dy)) {
+    const delta = moveDeltaToView(selection, dx, dy);
+    const moves = layoutGroupMoves(gesture, { x: delta.dx, y: delta.dy });
+    if (moves.some((move, index) => !moveFits(groups[index].selection, move.dx_m, move.dy_m))) {
       selectionModel.show(selection);
       setMoveError({ locationId, message: t('fields:graphical.moveSelection.layouts.outside') });
+      return;
+    }
+    if (stems.length || moves.length > 1) {
+      const proposal = stems.length && activeLayout
+        ? proposeStemGroupMove(stems, stemPlacementContext, { x: delta.dx, y: delta.dy }, activeLayout.rotation)
+        : null;
+      selectionModel.show(selection);
+      if (stems.length && (!proposal || 'error' in proposal)) {
+        individualPlants.showMoveError(proposal && 'error' in proposal ? proposal.error : 'geometryUnknown');
+        return;
+      }
+      const operations = moves.filter(move => move.dx_m || move.dy_m)
+        .map<GraphicPlantingOperation>(data => ({ type: 'layout_move', data }));
+      if (proposal && 'operations' in proposal) operations.push(...proposal.operations);
+      await commitGroupedPlanting(operations, true);
       return;
     }
     const scope = cropLayoutMoveScope;
@@ -1727,16 +1894,14 @@ export default function GraphicalFields({
     setMoveSaving(true);
     setMoveError(null);
     try {
-      const { data } = await plantingPlanAPI.moveCropLayouts({ bed: parentId, members, dx_m: dx, dy_m: dy });
+      const { data } = await plantingPlanAPI.moveCropLayouts(moves[0]);
       if (cropLayoutMoveScopeRef.current !== scope) return;
       const updated = new Map(data.members.map(member => [member.id, member]));
       locationPlans.updateRows(rows => rows.map(plan => {
         const member = plan.id === undefined ? undefined : updated.get(plan.id);
         return member ? { ...plan, ...member } : plan;
       }));
-      selectionModel.show({ ...selection, items: selection.items.map(item => ({
-        id: item.id, ...layoutRect(updated.get(item.id)!.layout),
-      })) });
+      selectionModel.show(selection);
       recordCommittedWrite(data.batch_id, true);
       locationPlans.refresh();
       selectedPlans.refresh();
@@ -1813,7 +1978,9 @@ export default function GraphicalFields({
       gesture.held.add(event.key);
       const step = (event.shiftKey ? 1 : 0.1) * FIELD_WORLD_PX_PER_METER;
       const delta = moveDeltaToStored(session.selection, direction[0] * step, direction[1] * step);
-      Object.assign(gesture, clampDelta(session.selection, gesture.dx + delta.dx, gesture.dy + delta.dy));
+      const dx = gesture.dx + delta.dx;
+      const dy = gesture.dy + delta.dy;
+      Object.assign(gesture, session.selection.group ? { dx, dy } : clampDelta(session.selection, dx, dy));
       moveKeys.current = gesture;
       previewAreaMove(session, gesture.dx, gesture.dy);
     };
@@ -1905,7 +2072,11 @@ export default function GraphicalFields({
   const duplicateSelectedAreas = async (keys: readonly string[]) => {
     const kinds = new Set(keys.map(key => key.split(':')[0]));
     const ids = keys.map(key => Number(key.split(':')[1]));
-    if (kinds.size !== 1 || !ids.length) return;
+    if (!ids.length) return;
+    if (kinds.size !== 1) {
+      showGlobalSnackbar({ severity: 'info', message: t('fields:graphical.selectionKinds.duplicate') });
+      return;
+    }
     if (kinds.has('field')) {
       if (ids.length === 1) openDuplicateField(ids[0]);
       else showGlobalSnackbar({ severity: 'info', message: t('fields:graphical.duplicateSelection.parcelsOneByOne') });
@@ -1950,7 +2121,8 @@ export default function GraphicalFields({
     const focused = target.closest('[data-graphical-object-target]')?.getAttribute('data-graphical-object-target');
     if (focused && !areaObjects.has(focused)) return [];
     const current = moveSelection.selection;
-    if (current) return moveSelection.moved ? [] : current.items.map(item => graphicalObjectKey(current.kind, item.id));
+    if (current) return moveSelection.moved ? []
+      : selectionGroups(current).flatMap(group => group.items.map(item => graphicalObjectKey(group.kind, item.id)));
     if (currentAreaSelection.keys.length) return currentAreaSelection.keys;
     if (focused) return /^(bed|field):/.test(focused) ? [focused] : [];
     return dimensionEdit?.kind === 'bed' || dimensionEdit?.kind === 'field'
@@ -2162,6 +2334,7 @@ export default function GraphicalFields({
       setAreaDraft(null);
       setDrawing(null);
       setAreaRemoval(null);
+      setMixedAreaRemoval(null);
       setBulkCreateFieldId(null);
       clearAreaSelection();
     }
@@ -2172,6 +2345,7 @@ export default function GraphicalFields({
     setAreaDraft(null);
     setDrawing(null);
     setAreaRemoval(null);
+    setMixedAreaRemoval(null);
     setBulkCreateFieldId(null);
   }
   const loadCurrentDimensions = useEventCallback(async () => {
@@ -2680,25 +2854,27 @@ export default function GraphicalFields({
     }
     if (boundary) setBoundaryOriginByLocation(previous => ({ ...previous, [location]: previous[location] ?? boundary }));
   };
-  const finishAreaRemoval = (receipt: AreaRemovalReceipt) => {
-    const restoredKeys = receipt.targets.map(target => graphicalObjectKey(receipt.kind, target.id));
+  const finishAreaRemovals = (receipts: readonly AreaRemovalReceipt[], batchId: number) => {
+    const restoredKeys = receipts.flatMap(receipt => receipt.targets.map(target => graphicalObjectKey(receipt.kind, target.id)));
     const scope = selectionScope;
     closeObjectOverlays();
     clearAreaSelection();
     if (physicalSelection) moveSelection.clear();
     setDimensionEdit(null);
-    keepRemovalPositions(receipt);
-    hierarchy.applyRemoval(receipt);
+    for (const receipt of receipts) {
+      keepRemovalPositions(receipt);
+      hierarchy.applyRemoval(receipt);
+    }
     void reconcileAreaRemoval();
-    const undo = canRevertHistory ? () => undoPhysicalRemoval(receipt.batch_id) : undefined;
-    recordCommittedWrite(receipt.batch_id, false, true, () => {
+    const undo = canRevertHistory ? () => undoPhysicalRemoval(batchId) : undefined;
+    recordCommittedWrite(batchId, false, true, () => {
       if (undo) dismissActionSnackbar(undo);
       restoreRemovalSelection(scope, restoredKeys);
     });
     areaRemovalUndoAction.current = undo;
     showGlobalSnackbar({
       severity: 'success',
-      message: areaRemovalMessage(receipt, tHierarchy),
+      message: receipts.map(receipt => areaRemovalMessage(receipt, tHierarchy)).join(' '),
       // Undo reverts a history batch, which the server allows project admins only.
       ...(undo ? { actionLabel: tHierarchy('common:actions.undo'), onAction: undo } : {}),
     });
@@ -2757,7 +2933,7 @@ export default function GraphicalFields({
     && !dimensionUnresolved && !dimensionSaving && !moveSaving && !moveSelection.moved
     && !areaPositionDraft && !areaDraft && !drawing && !cropDraftActive && !draftSaving;
   const selectedPhysicalAreaKeys = physicalSelection
-    ? physicalSelection.items.map(item => graphicalObjectKey(physicalSelection.kind, item.id))
+    ? selectionGroups(physicalSelection).flatMap(group => group.items.map(item => graphicalObjectKey(group.kind, item.id)))
     : selectedAreaKeys.size ? [...selectedAreaKeys]
       : dimensionEdit ? [graphicalObjectKey(dimensionEdit.kind, dimensionEdit.id)] : [];
   /** The current scene and shown positions, read again for each check of the removal (#2128). */
@@ -2772,26 +2948,74 @@ export default function GraphicalFields({
   const requestAreaRemoval = (keys: readonly string[]): boolean => {
     if (!canStartPhysicalAreaAction || movePending.current || resizeStart.current || committedUndo.isPending()) return false;
     const selected = keys.flatMap(key => areaObjects.get(key) ?? []);
-    const kind = selected[0]?.type;
-    if (!kind || selected.length !== keys.length || selected.some(area => area.type !== kind)) return false;
-    const ids = selected.map(area => area.id);
-    setAreaRemoval({
-      kind, targets: selected.map(area => ({ id: area.id, name: area.name })),
-      season: activeSeasonId ?? null,
-      onReconcile: reconcileAreaRemoval,
-      graphicLayout: () => removalGraphicLayout(kind, ids),
-    });
+    if (!selected.length || selected.length !== keys.length) return false;
+    const fields = new Set(selected.filter(area => area.type === 'field').map(area => area.id));
+    const kinds = new Map<AreaRemovalReceipt['kind'], typeof selected>();
+    for (const area of selected) {
+      if (area.type === 'bed' && fields.has(bedsById.get(area.id)?.field ?? -1)) continue;
+      kinds.set(area.type, [...(kinds.get(area.type) ?? []), area]);
+    }
+    const requests: AreaRemovalRequest[] = [...kinds].map(([kind, areas]) => ({
+      kind, targets: areas.map(area => ({ id: area.id, name: area.name })), season: activeSeasonId ?? null,
+      onReconcile: reconcileAreaRemoval, graphicLayout: () => removalGraphicLayout(kind, areas.map(area => area.id)),
+    }));
+    setMixedAreaRemoval(requests.length > 1 ? { requests, checked: [] } : null);
+    setAreaRemoval(requests[0]);
     return true;
   };
+  const confirmMixedArea = useEventCallback(async (confirmation: AreaRemovalConfirmation, season: number | null) => {
+    if (!mixedAreaRemoval) return;
+    const { requests, checked } = mixedAreaRemoval;
+    const first = { ...requests[0], season };
+    if (!checked.length) {
+      setMixedAreaRemoval({ requests, checked: [confirmation], season });
+      setAreaRemoval({ ...requests[1], season });
+      return;
+    }
+    if (season !== mixedAreaRemoval.season) {
+      setMixedAreaRemoval({ requests, checked: [] });
+      setAreaRemoval(first);
+      return;
+    }
+    try {
+      const { data } = await growingAreaRemovalAPI.confirmGroup([...checked, confirmation]);
+      setAreaRemoval(null);
+      setMixedAreaRemoval(null);
+      finishAreaRemovals(data.removals, data.batch_id);
+    } catch (failure) {
+      if (extractApiErrorCode(failure) !== 'geometry_preview_stale') throw failure;
+      await reconcileAreaRemoval();
+      setMixedAreaRemoval({ requests, checked: [] });
+      setAreaRemoval(first);
+    }
+  });
   const removeAreaFromMenu = (key: string) => {
     requestAreaRemoval(selectedPhysicalAreaKeys.includes(key) ? selectedPhysicalAreaKeys : [key]);
   };
-  const handleAreaDelete = (event: ReactKeyboardEvent<HTMLElement>) => {
+  const handleGraphicDelete = (event: ReactKeyboardEvent<HTMLElement>) => {
     const target = event.target;
     if (event.key !== 'Delete' || event.repeat || event.defaultPrevented || event.nativeEvent.isComposing
       || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
       || !(target instanceof Element) || !acceptsGraphicKeys(target)) return;
     const key = target.closest('[data-graphical-object-target]')?.getAttribute('data-graphical-object-target');
+    const plantKey = key ?? selectedPlantKey ?? graphicEditPlantKey;
+    const plant = plantKey ? plantObjects.get(plantKey) : undefined;
+    if (plant || (!key && selectedPlantKeys.size)) {
+      if (requestPlantRemoval(plant)) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      return;
+    }
+    const focusedLayout = selectedCropLayout && canEditPlacedCropLayout(selectedCropLayout)
+      && canModifyCropLayout(selectedCropLayout.plan, activeSeasonId) ? selectedCropLayout.plan : undefined;
+    if (!key && (layoutMoveSelection || focusedLayout)) {
+      if (requestPlanningRemoval(undefined, focusedLayout)) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      return;
+    }
     // A focused stem or an active stem/crop editor cannot fall through to the area underneath.
     if (key ? !areaObjects.has(key) : graphicEditPlantKey || selectedCropLayout) return;
     const hasGroup = physicalSelection?.group || selectedAreaKeys.size > 0;
@@ -3252,9 +3476,9 @@ export default function GraphicalFields({
     }
     const key = target === stage ? null : graphicalObjectAt(event);
     if (key && pressDragsSavedStem(plantObjects.get(key), 'touches' in event.evt)) return false;
-    if (target !== stage && layoutMoveSelection?.items.some(
+    if (target !== stage && selectionGroups(layoutMoveSelection).some(group => group.items.some(
       item => item.id === (target as Konva.Node).getAttr('data-crop-layout-plan'),
-    )) return false;
+    ))) return false;
     return true;
   };
 
@@ -3495,78 +3719,86 @@ export default function GraphicalFields({
   };
   const insideBox = (rect: PlacementRect, point: Point) => point.x >= rect.x && point.y >= rect.y
     && point.x <= rect.x + rect.width && point.y <= rect.y + rect.height;
-  const selectBoxedPlants = (rect: PlacementRect, additive: boolean) => {
-    const keys = [...plantObjects.values()].filter(plant => insideBox(rect, {
-      x: plant.rect.x + plant.rect.width / 2, y: plant.rect.y + plant.rect.height / 2,
-    })).map(plant => plant.key);
-    if (!keys.length) return false;
-    clearAreaSelection();
-    setDimensionEdit(null);
-    setGraphicEditPlant(null);
-    selectionModel.clear();
+  const visibleAreaTargets = (rect?: PlacementRect) => {
+    const stage = activeLocationId !== null && stageRefs.current[activeLocationId];
+    const visible = new Set(stage ? stage.find('.graphical-editable')
+      .filter(node => node.isVisible()).map(node => node.getAttr('data-testid')) : []);
+    const areas: BoxableArea[] = [];
+    for (const area of areaObjects.values()) {
+      if (area.type !== 'bed' && area.type !== 'field') continue;
+      const target = moveTargets.get(area.key)?.target;
+      if (target && area.rect && visible.has(`${area.type}-group-${area.id}`)) {
+        areas.push({ kind: area.type, id: area.id, parentId: target.parentId, rect: area.rect });
+      }
+    }
+    const picked = rect ? pickBoxedAreas(rect, areas) : areas;
+    return picked.flatMap(({ kind, id }) => moveTargets.get(graphicalObjectKey(kind, id)) ?? []);
+  };
+  const selectPlanningTargets = (rect: PlacementRect | undefined, additive: boolean) => {
+    const stage = activeLocationId !== null && stageRefs.current[activeLocationId];
+    if (!stage || !browseIndividualPlants) return false;
+    const visibleStems = new Set(stage.find('Circle').flatMap(node => {
+      const key = node.getAttr('data-graphical-object-key');
+      return typeof key === 'string' && key.startsWith('plant:') && node.isVisible() && node.isListening() ? [key] : [];
+    }));
+    const keys = [...plantObjects.values()].filter(plant => visibleStems.has(plant.key)
+      && (!rect || insideBox(rect, { x: plant.rect.x + plant.rect.width / 2, y: plant.rect.y + plant.rect.height / 2 })))
+      .map(plant => plant.key);
+    const layouts = isLayoutMoveBlocked() ? [] : stage.find('Rect').flatMap(node => {
+      const id = node.getAttr('data-crop-layout-plan');
+      if (typeof id !== 'number' || !node.isVisible() || !node.isListening()) return [];
+      if (rect) {
+        const bounds = node.getClientRect({ relativeTo: stage, skipStroke: true });
+        if (!insideBox(rect, bounds) || !insideBox(rect, { x: bounds.x + bounds.width, y: bounds.y + bounds.height })) return [];
+      }
+      const bedId = Number(String(node.getAttr('data-graphical-object-key')).split(':')[1]);
+      const entry = layoutMoveEntry(bedId, id);
+      const target = layoutMoveTarget(bedId);
+      return entry && target ? [{ target, item: entry.item }] : [];
+    });
+    if (!keys.length && !layouts.length) return false;
+    if (layouts.length) selectionModel.selectGroups(groupMoveTargets(layouts), additive);
+    else if (!additive) selectionModel.clear();
     setPlantSelection(value => {
       const base = additive && value.scope === selectionScope ? value.keys : [];
-      return { scope: selectionScope, keys: [...new Set([...base, ...keys])], mode: true };
+      const next = new Set([...base, ...keys]);
+      return { scope: selectionScope, keys: [...next], mode: next.size > 0 };
     });
     objects.close();
+    setMoveError(null);
     return true;
   };
+  // Select all eligible objects in the current Graphic mode, leaving editable controls alone.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.key.toLowerCase() !== 'a' || !isPrimaryModifierOnly(event)
+        || !(event.target instanceof Element) || !acceptsGraphicKeys(event.target) || cropDraftActive || movePending.current) return;
+      if (selectAreas && !dimensionUnresolved) {
+        const targets = visibleAreaTargets();
+        if (!targets.length || !moveSelection.selectGroups(groupMoveTargets(targets), false)) return;
+        clearPlantSelection();
+        clearAreaSelection();
+        setDimensionEdit(null);
+        objects.close();
+        event.preventDefault();
+      } else if (browseIndividualPlants && selectPlanningTargets(undefined, false)) event.preventDefault();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
   /** Returns false when the box found nothing to select. */
   const finishSelectBox = (rect: PlacementRect, additive: boolean): boolean => {
-    const inside = (point: Point) => insideBox(rect, point);
     if (activeDraft && stemMoveContext) {
       const keys = activeDraft.stems.filter(stem => {
         const point = stemMoveContext.projectToWorld(stem.graphic?.parent ?? activeDraft.parent, stem);
-        return point && inside(point);
+        return point && insideBox(rect, point);
       }).map(stem => stem.key);
       const selected = additive ? [...new Set([...selectedDraftStems, ...keys])] : keys;
       setDraftStemSelection({ requestId: activeDraft.requestId, keys: selected });
       individualPlants.select(activeDraft.planId ?? null, activeDraft.parent, selected[0] ?? null);
       return true;
     }
-    const stage = activeLocationId !== null && stageRefs.current[activeLocationId];
-    const layouts = stage && !isLayoutMoveBlocked() ? stage.find('Rect').flatMap(node => {
-      const id = node.getAttr('data-crop-layout-plan');
-      if (typeof id !== 'number' || !node.isVisible() || !node.isListening()) return [];
-      const bedId = Number(String(node.getAttr('data-graphical-object-key')).split(':')[1]);
-      const bounds = node.getClientRect({ relativeTo: stage, skipStroke: true });
-      const entry = layoutMoveEntry(bedId, id);
-      return entry && inside(bounds) && inside({ x: bounds.x + bounds.width, y: bounds.y + bounds.height })
-        ? [{ bedId, item: entry.item }] : [];
-    }) : [];
-    if (layouts.length && !(additive && (selectedPlantKeys.size || selectedAreaKeys.size))) {
-      const bedId = layouts[0].bedId;
-      if (layouts.some(entry => entry.bedId !== bedId) || (additive && layoutMoveSelection && layoutMoveSelection.parentId !== bedId)) {
-        setMoveError({ locationId: activeLocationId!, message: t('fields:graphical.moveSelection.layouts.sameBed') });
-        return true;
-      }
-      const target = layoutMoveTarget(bedId);
-      if (target && selectionModel.select(target, layouts.map(entry => entry.item), additive)) {
-        objects.close();
-        clearPlantSelection();
-        clearAreaSelection();
-        setMoveError(null);
-      }
-      return true;
-    }
-    if (layoutMoveSelection) {
-      if (additive) return true;
-      selectionModel.clear();
-    }
-    if (browseIndividualPlants && !(additive && selectedAreaKeys.size) && selectBoxedPlants(rect, additive)) return true;
-    if (!selectAreas || (additive && selectedPlantKeys.size)) return false;
-    const contained = [...areaObjects.values()].filter(area => (area.type === 'bed' || area.type === 'field') && area.rect
-      && inside(area.rect) && inside({ x: area.rect.x + area.rect.width, y: area.rect.y + area.rect.height }));
-    const fields = contained.filter(area => area.type === 'field');
-    const picked = (fields.length ? fields : contained).map(area => area.key);
-    if (!picked.length) return false;
-    clearPlantSelection();
-    setAreaSelection(value => {
-      const base = additive && value.scope === selectionScope && value.keys.every(key => sameAreaKind(key, picked[0]))
-        ? value.keys : [];
-      return { scope: selectionScope, keys: [...new Set([...base, ...picked])], mode: false };
-    });
-    return true;
+    return selectPlanningTargets(rect, additive);
   };
   const boxPointerMove = (locationId: number): boolean => {
     if (selectionBox?.locationId !== locationId) return false;
@@ -3594,19 +3826,8 @@ export default function GraphicalFields({
       }
       return true;
     }
-    const visible = new Set(stageRefs.current[box.locationId]?.find('.graphical-editable')
-      .map(node => node.getAttr('data-testid')));
-    const areas: BoxableArea[] = [];
-    for (const area of areaObjects.values()) {
-      if (area.type !== 'bed' && area.type !== 'field') continue;
-      const target = moveTargets.get(area.key)?.target;
-      if (target && area.rect && visible.has(`${area.type}-group-${area.id}`)) {
-        areas.push({ kind: area.type, id: area.id, parentId: target.parentId, rect: area.rect });
-      }
-    }
-    const picked = pickBoxedAreas(boxRect(box), areas);
-    if (!picked) {
-      if (editGraphicStems && (!box.additive || !physicalSelection) && selectBoxedPlants(boxRect(box), box.additive)) return true;
+    const described = visibleAreaTargets(boxRect(box));
+    if (!described.length) {
       if (!box.additive && !moveSelection.moved) {
         moveSelection.clear();
         clearPlantSelection();
@@ -3618,17 +3839,10 @@ export default function GraphicalFields({
       }
       return true;
     }
-    if ('mixedParents' in picked) {
-      showGlobalSnackbar({ severity: 'info', message: t('fields:graphical.selectionBox.mixedParents') });
-      return true;
-    }
-    const described = picked.ids.map(id => moveTargets.get(graphicalObjectKey(picked.kind, id))!);
-    if (box.additive && (selectedPlantKeys.size || (physicalSelection && (physicalSelection.kind !== picked.kind
-      || physicalSelection.parentId !== picked.parentId)))) return true;
     clearPlantSelection();
     setGraphicEditPlant(null);
     setDimensionEdit(null);
-    moveSelection.select(described[0].target, described.map(entry => entry.item), box.additive);
+    moveSelection.selectGroups(groupMoveTargets(described), box.additive);
     return true;
   };
   const toggleSelectionBoxTool = (locationId: number) => {
@@ -3688,9 +3902,10 @@ export default function GraphicalFields({
       const described = moveTargets.get(key);
       if (!described) return;
       const previous = !physicalSelection && dimensionEdit && moveTargets.get(graphicalObjectKey(dimensionEdit.kind, dimensionEdit.id));
-      if (previous && (previous.target.kind !== kind || previous.target.parentId !== described.target.parentId)) return;
       setDimensionEdit(null);
-      if (previous && previous.item.id !== id) moveSelection.select(described.target, [previous.item, described.item], false);
+      if (previous && (previous.item.id !== id || previous.target.kind !== kind)) {
+        moveSelection.selectGroups(groupMoveTargets([previous, described]), false);
+      }
       else moveSelection.toggle(described.target, described.item);
     } else {
       moveSelection.clear();
@@ -3712,7 +3927,7 @@ export default function GraphicalFields({
     if (activeLocationId === null || !press || press.source.key !== stem.key
       || !objects.claimStageDrag(event, press.plant.key)
       || !pressDragsSavedStem(press.plant, press.touch)) return false;
-    const grouped = compatibleStemGroup.some(member => member.key === press.plant.key);
+    const grouped = selectedPlants.some(member => member.key === press.plant.key);
     endPanSession(activeLocationId);
     if (!grouped && editGraphicStems) selectGraphicEditTarget(press.plant.key, false, false);
     else if (!grouped && selectedPlantKey !== press.plant.key) {
@@ -3733,7 +3948,8 @@ export default function GraphicalFields({
     event.cancelBubble = true;
     const pressed = layoutMovePress.current;
     layoutMovePress.current = null;
-    const session = !layoutMoveGesture.current && startLayoutMove();
+    const bed = Number(String(event.currentTarget.getAttr('data-graphical-object-key')).split(':')[1]);
+    const session = !layoutMoveGesture.current && startLayoutMove(bed);
     if (!pressed || pressed.node !== event.currentTarget || !session) {
       event.currentTarget.stopDrag();
       return;
@@ -3797,13 +4013,14 @@ export default function GraphicalFields({
     }
     setGraphicEditPlant(null);
     endPanSession(session.selection.locationId);
-    const { selection, request } = session;
+    const { selection, groups } = session;
     const { toStoredDelta, ...rules } = areaMovePosition(session, options.area);
     moveDrag.current = { node: event.target, drag: {
       ...options,
       ...rules,
       blocked: () => activePinches.current.has(selection.locationId),
-      neighbors: options.neighbors.filter(neighbor => !request.ids.includes(neighbor.id)),
+      neighbors: options.neighbors.filter(neighbor => !groups.some(group => group.request.kind === kind
+        && group.request.parent === described?.target.parentId && group.request.ids.includes(neighbor.id))),
       onPreview: position => {
         if (position) {
           const delta = toStoredDelta(position);
@@ -3949,11 +4166,11 @@ export default function GraphicalFields({
       || stemMoveKeys.current || layoutMoveKeys.current.size || draggedStem || selectionBox || drawPress.current
       || resizeStart.current || activePinches.current.has(activeLocationId) || panSessionRef.current[activeLocationId]
       || explicitPan.isPanning())));
-  const objectOwnsArrows = Boolean((compatibleStemGroup[0] && canMoveGraphicStem(compatibleStemGroup[0])) || layoutMoveSelection || cropLayout.edit || (activeDraft && individualPlants.editor.selectedKey)
+  const objectOwnsArrows = Boolean((selectedSavedStem && canMoveGraphicStem(selectedSavedStem)) || layoutMoveSelection || cropLayout.edit || (activeDraft && individualPlants.editor.selectedKey)
     || editingAreas && (physicalSelection || (dimensionEdit && dimensionEdit.kind !== 'location')));
   const zoomSelectionKey = (() => {
     if (graphicEditPlantKey || selectedCropLayout) return null;
-    if (activeMoveSelection) return activeMoveSelection.kind !== 'layout' && activeMoveSelection.items.length === 1
+    if (activeMoveSelection) return activeMoveSelection.kind !== 'layout' && !activeMoveSelection.peers?.length && activeMoveSelection.items.length === 1
       ? graphicalObjectKey(activeMoveSelection.kind, activeMoveSelection.items[0].id) : null;
     if (dimensionEdit) return graphicalObjectKey(dimensionEdit.kind, dimensionEdit.id);
     const keys = currentAreaSelection.keys;
@@ -4360,8 +4577,7 @@ export default function GraphicalFields({
           const highlight = overlayKey ? areaObjects.get(overlayKey)?.rect : null;
           // Every outlined area is drawn above its unselected peers, with its parcel above other parcels (#2127).
           const raisedAreaKeys = new Set([overlayKey, ...selectedAreaKeys,
-            ...(moveSelection.selection?.locationId === locationId ? moveSelection.selection.items
-              .map(item => graphicalObjectKey(moveSelection.selection!.kind, item.id)) : []),
+            ...(moveSelection.selection?.locationId === locationId ? selectedPhysicalAreaKeys : []),
             dimensionEdit?.locationId === locationId ? graphicalObjectKey(dimensionEdit.kind, dimensionEdit.id) : null,
           ].filter((key): key is string => Boolean(key)));
           const isRaisedBed = (bed: { id: number }) => raisedAreaKeys.has(graphicalObjectKey('bed', bed.id));
@@ -4505,7 +4721,7 @@ export default function GraphicalFields({
               onClick: () => openCropLayout(cropMenuBedId, entry, locationId, { switchDirection: true }) });
             if (!cropDraftActive && canManage && canModifyCropLayout(plan, activeSeasonId)) {
               actions.push({ id: 'unplace-layout', group: 'destructive', label: t('fields:graphical.cropLayout.remove'),
-                onClick: () => setRemovingCropLayout(plan) });
+                onClick: () => requestPlanningRemoval(undefined, plan) });
               actions.push({ id: 'delete-plan', group: 'destructive', color: 'error',
                 label: t('fields:graphical.cropLayout.deletePlan'), icon: <DeleteOutlineIcon fontSize="small" />,
                 onClick: () => setDeletingCropLayoutPlan(plan) });
@@ -4600,6 +4816,16 @@ export default function GraphicalFields({
           const refreshConflict = plantConflict ? 'plants' : localMoveError?.refresh;
           const moveMessage = plantConflict ? graphicConflictMessage(t, plantConflict, individualPlants.moveErrorAction ?? 'move')
             : typeof plantMoveError === 'string' ? t(`fields:individualPlants.${plantMoveError}`) : localMoveError?.message;
+          const selectionCounts = new Map<MoveKind | 'plant', number>();
+          for (const group of selectionGroups(activeMoveSelection)) {
+            selectionCounts.set(group.kind, (selectionCounts.get(group.kind) ?? 0) + group.items.length);
+          }
+          if (layoutMoveSelection && selectedPlantKeys.size) selectionCounts.set('plant', selectedPlantKeys.size);
+          const selectionTitle = selectionCounts.size > 1 ? [...selectionCounts].map(([kind, count]) => (
+            t(`fields:graphical.selectionKinds.${kind}`, { count })
+          )).join(' · ') : t(layoutMoveSelection ? 'fields:graphical.moveSelection.layouts.title'
+            : activeMoveSelection?.kind === 'field' ? 'fields:graphical.moveSelection.parcels.title'
+              : 'fields:graphical.moveSelection.title', { count: [...selectionCounts.values()][0] ?? 0 });
 
           const moveToolbar = activeMoveSelection?.locationId === locationId && !dimensionEdit && !cropDraftActive
                     && (activeMoveSelection.group || !selectionModel.moved) && (
@@ -4607,17 +4833,21 @@ export default function GraphicalFields({
                       label={t(layoutMoveSelection ? 'fields:graphical.moveSelection.layouts.label'
                         : activeMoveSelection.kind === 'field'
                           ? 'fields:graphical.moveSelection.parcels.label' : 'fields:graphical.moveSelection.label')}
-                      title={t(layoutMoveSelection ? 'fields:graphical.moveSelection.layouts.title'
-                          : activeMoveSelection.kind === 'field'
-                            ? 'fields:graphical.moveSelection.parcels.title' : 'fields:graphical.moveSelection.title',
-                        { count: activeMoveSelection.items.length })}
+                      title={selectionTitle}
                       actions={<>
                         {physicalSelection && canStartPhysicalAreaAction && <IconButton color="error"
                           aria-label={t('fields:graphical.areaSelection.remove')} aria-keyshortcuts="Delete"
                           onClick={() => requestAreaRemoval(selectedPhysicalAreaKeys)} sx={{ width: 44, height: 44 }}>
                           <DeleteOutlineIcon fontSize="small" />
                         </IconButton>}
-                        <Button onClick={() => { cancelLayoutMoveGesture(); selectionModel.clear(); setMoveError(null); }}
+                        {layoutMoveSelection && <IconButton color="error"
+                          aria-label={t('fields:graphical.selectionKinds.remove')} aria-keyshortcuts="Delete"
+                          disabled={moveSaving} onClick={() => requestPlanningRemoval()} sx={{ width: 44, height: 44 }}>
+                          <DeleteOutlineIcon fontSize="small" />
+                        </IconButton>}
+                        <Button onClick={() => {
+                          cancelLayoutMoveGesture(); selectionModel.clear(); clearPlantSelection(); setMoveError(null);
+                        }}
                           aria-label={t('fields:graphical.moveSelection.clear')} title={t('fields:graphical.moveSelection.clear')}
                           disabled={moveSaving} sx={{ minHeight: 44, minWidth: 44, gap: 0.5 }}>
                           <CloseIcon fontSize="small" />
@@ -4698,13 +4928,15 @@ export default function GraphicalFields({
                       onSave={() => { void saveAreaDraft(); }} onCancel={cancelAreaDraft} inline={wideSidebar} />
                   );
           const showSelectionBars = selectedDraftStems.length > 0
-            || ((browseIndividualPlants || editGraphicStems) && (currentPlantSelection.mode || selectedPlantKeys.size > 0))
+            || (!layoutMoveSelection && (browseIndividualPlants || editGraphicStems)
+              && (currentPlantSelection.mode || selectedPlantKeys.size > 0))
             || (selectAreas && (currentAreaSelection.mode || selectedAreaKeys.size > 0));
           const selectionBars = <>
                   {selectedDraftStems.length > 0 && <GraphicalSelectionBar inline={wideSidebar} texts="individualPlants.selection"
                     testId="individual-plant-selection" count={selectedDraftStems.length}
                     onClear={() => { setDraftStemSelection(null); individualPlants.select(activeDraft?.planId ?? null, activeDraft?.parent ?? null); }} />}
-                  {(browseIndividualPlants || editGraphicStems) && (currentPlantSelection.mode || selectedPlantKeys.size > 0) && (
+                  {!layoutMoveSelection && (browseIndividualPlants || editGraphicStems)
+                    && (currentPlantSelection.mode || selectedPlantKeys.size > 0) && (
                     <GraphicalSelectionBar inline={wideSidebar} texts="individualPlants.selection" testId="individual-plant-selection"
                       count={selectedPlantKeys.size} onClear={clearPlantSelection}
                       onRemove={individualPlants.canEdit ? () => requestPlantRemoval() : undefined} />
@@ -4759,8 +4991,11 @@ export default function GraphicalFields({
           return (
             <Box key={locationId} ref={graphicWorkspaceRef} role="region" tabIndex={0} className="ofp-focus-region"
               aria-label={t("fields:graphical.locationTitle", { name: location.name })}
-              aria-keyshortcuts={canStartPhysicalAreaAction && selectedPhysicalAreaKeys.length ? 'Delete' : undefined}
-              onKeyDown={handleAreaDelete}
+              aria-keyshortcuts={((canStartPhysicalAreaAction && selectedPhysicalAreaKeys.length)
+                || (!cropDraftActive && (layoutMoveSelection
+                  || (individualPlants.canEdit && (selectedPlantKey || selectedPlantKeys.size)))))
+                ? 'Delete' : undefined}
+              onKeyDown={handleGraphicDelete}
               onPointerDownCapture={event => {
                 if (event.target instanceof HTMLCanvasElement) focusGraphicWorkspace();
               }}>
@@ -5063,7 +5298,7 @@ export default function GraphicalFields({
                                           marginM: cropLayout.edit.values.marginM,
                                         }}
                                         objectKey={objectInteractionEnabled ? bedKey : undefined}
-                                        moveSelection={layoutMoveSelection?.parentId === bedVm.id ? layoutMoveSelection : null}
+                                        moveSelection={layoutSelectionForBed(bedVm.id)}
                                         moveEvents={objectInteractionEnabled && !cropDraftActive
                                           ? (planId, selected) => cropMoveEvents(bedVm.id, planId, selected) : undefined}
                                         coarse={coarsePointer}
@@ -5110,9 +5345,9 @@ export default function GraphicalFields({
                           strokeWidth={3} strokeScaleEnabled={false} stroke={theme.palette.primary.main} dash={[6, 4]}
                           data-testid="graphical-area-selection-highlight" />;
                       })}
-                      {moveSelection.selection?.locationId === locationId && moveSelection.selection.items.map(item => {
-                        const rect = areaObjects.get(graphicalObjectKey(moveSelection.selection!.kind, item.id))?.rect;
-                        return rect && <Rect key={`moving-${item.id}`} {...rect} listening={false} cornerRadius={3} strokeWidth={3}
+                      {moveSelection.selection?.locationId === locationId && selectedPhysicalAreaKeys.map(key => {
+                        const rect = areaObjects.get(key)?.rect;
+                        return rect && <Rect key={`moving-${key}`} {...rect} listening={false} cornerRadius={3} strokeWidth={3}
                           strokeScaleEnabled={false} stroke={moveOverlapping ? theme.palette.error.main : theme.palette.primary.main}
                           data-testid="graphical-move-selection-highlight" />;
                       })}
@@ -5347,14 +5582,17 @@ export default function GraphicalFields({
                 )}
                 {canEditPhysicalAreas && duplicateFieldDialog}
                 {canEditPhysicalAreas && areaRemoval && (
-                  <AreaRemovalDialog request={areaRemoval} container={getGraphicalPortalContainer}
+                  <AreaRemovalDialog key={areaRemoval.kind} request={areaRemoval} container={getGraphicalPortalContainer}
+                    onChecked={mixedAreaRemoval ? confirmMixedArea : undefined}
+                    groupNames={mixedAreaRemoval?.requests.flatMap(request => request.targets.map(target => target.name)).join(', ')}
                     canUndoRemoval={canRevertHistory} onDone={receipt => {
                     setAreaRemoval(null);
-                    if (receipt) finishAreaRemoval(receipt);
+                    setMixedAreaRemoval(null);
+                    if (receipt) finishAreaRemovals([receipt], receipt.batch_id);
                   }} />
                 )}
                 {canEditPhysicalAreas && areaPositionDraft?.scope === selectionScope && (
-                  <GraphicalAreaPositionDialog key={areaPositionDraft.session.request.revision}
+                  <GraphicalAreaPositionDialog key={areaPositionDraft.session.revision}
                     name={areaPositionDraft.name} kind={areaPositionDraft.session.selection.kind}
                     position={areaPositionDraft.position} saving={moveSaving} error={localMoveError?.message}
                     onClose={closeAreaPosition}
@@ -5381,20 +5619,17 @@ export default function GraphicalFields({
                   onClose={individualPlants.closeBlockedMove} />}
                 {removingPlants.length > 0 && (
                   <IndividualPlantRemovalDialog plants={removingPlants}
-                    onCancel={() => setRemovingPlants([])}
-                    onConfirm={mode => {
-                      const selection = groupPlantsByPlan(removingPlants).map(group => ({
-                        planId: group.plan.id!, stemIds: group.plants.map(plant => plant.stemId),
-                      }));
-                      setRemovingPlants([]);
-                      void individualPlants.removeSavedStems(selection, mode).then(batchId => {
-                        if (batchId == null) return;
-                        const message = t(mode === 'position'
-                          ? 'fields:individualPlants.removal.savedPositions' : 'fields:individualPlants.removal.savedPlants');
-                        finishPlantBatch(batchId, message, selectionScope);
-                      });
-                    }} />
+                    layoutNames={unplacingLayouts.map(layout => formatCropDisplayName(layout))}
+                    onCancel={cancelPlanningRemoval} onConfirm={mode => { void confirmPlanningRemoval(mode); }} />
                 )}
+                {!removingPlants.length && unplacingLayouts.length > 0 && <ConfirmationDialog open
+                  title={t('fields:graphical.selectionKinds.remove')}
+                  message={t('fields:graphical.selectionKinds.unplaceLayouts', {
+                    names: unplacingLayouts.map(layout => formatCropDisplayName(layout)).join(', '),
+                  })}
+                  cancelLabel={t('common:actions.cancel')} confirmLabel={t('fields:graphical.cropLayout.remove')}
+                  confirmButtonProps={{ color: 'error' }} onCancel={cancelPlanningRemoval}
+                  onConfirm={() => { void confirmPlanningRemoval('position'); }} />}
                 {!wideSidebar && individualPanel}
                 </Box>
             </Box>

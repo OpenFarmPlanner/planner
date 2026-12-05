@@ -1,0 +1,32 @@
+id = "2152-graphic-group-selection"
+category = "improved"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "In der Grafik kannst du Pflanzmuster und Einzelpflanzen über mehrere Beete hinweg gemeinsam auswählen und bearbeiten."
+details = "In Flächen bearbeiten kannst du Beete und Parzellen gemeinsam auswählen. Gruppenaktionen lassen sich in einem Schritt rückgängig machen. Eine angeklickte Einzelpflanze kannst du auch mit Entf entfernen."
+
+[text.en]
+summary = "Select and edit planting layouts and individual plants together across beds in the graphic."
+details = "In Edit areas, select beds and parcels together. Undo a group action in one step. You can also click an individual plant and press Delete to remove it."
+
+[text.fr]
+summary = "Dans le plan, sélectionne et modifie ensemble des schémas de plantation et des plantes individuelles sur plusieurs planches."
+details = "En mode Modifier les zones, sélectionne des planches et des parcelles ensemble. Annule une action de groupe en une étape. Clique aussi sur une plante individuelle puis appuie sur Suppr pour la retirer."
+
+[text.es]
+summary = "En el plano, selecciona y edita conjuntamente diseños de plantación y plantas individuales de varios bancales."
+details = "En Editar zonas puedes seleccionar bancales y parcelas a la vez. Deshaz una acción de grupo en un paso. También puedes pulsar Supr después de seleccionar una planta individual."
+
+[text.it]
+summary = "Nella mappa puoi selezionare e modificare insieme schemi di impianto e piante singole di più aiuole."
+details = "In Modifica aree puoi selezionare aiuole e parcelle insieme. Annulla un’azione di gruppo in un passaggio. Puoi anche fare clic su una pianta singola e premere Canc per rimuoverla."
+
+[text.pt]
+summary = "No esquema, seleciona e edita em conjunto esquemas de plantação e plantas individuais de vários canteiros."
+details = "Em Editar áreas, seleciona canteiros e parcelas em conjunto. Desfaz uma ação de grupo num passo. Também podes selecionar uma planta individual e removê-la com a tecla Delete."
+
+[text.nl]
+summary = "Selecteer en bewerk plantpatronen en individuele planten uit meerdere bedden samen in de tekening."
+details = "Selecteer bedden en percelen samen bij Oppervlakken bewerken. Maak een groepsactie in één stap ongedaan. Je kunt ook een individuele plant aanklikken en op Delete drukken om die te verwijderen."

@@ -218,8 +218,6 @@ test('selects beds of one kind with Shift and removes them together with one Und
   const target = (id: number, kind = 'bed') => page.locator(`[data-graphical-object-target="${kind}:${id}"]`);
   await target(beds[0].id).press('Shift+Enter');
   await target(beds[1].id).press('Shift+Enter');
-  // A parcel would make the batch ambiguous; it is not added.
-  await target(field.id, 'field').press('Shift+Enter');
   const bar = page.getByTestId('graphical-move-selection');
   await expect(bar.getByRole('heading')).toHaveText('2 Beete ausgewählt');
   await expect(target(beds[0].id)).toHaveAttribute('aria-pressed', 'true');
@@ -624,7 +622,7 @@ test('keeps the remaining areas where Graphic showed them through removal, Undo,
   await expectShown(without(remaining, `field-rect-${south.id}`, ...southBeds.map(item => `bed-rect-${item.id}`)));
 });
 
-test('adds beds with Ctrl+click and selects all beds of the kind with Ctrl+A', async ({ page, request }) => {
+test('adds beds with Ctrl+click and selects beds and parcels with Ctrl+A in Edit areas', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, 'graphic-area-select-all', { loginAsAdmin: true });
   const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: LOCATION });
@@ -638,8 +636,9 @@ test('adds beds with Ctrl+click and selects all beds of the kind with Ctrl+A', a
     }));
   }
   await openGraphic(page, location.id);
+  await toggleGraphicEdit(page);
   const target = (id: number, kind = 'bed') => page.locator(`[data-graphical-object-target="${kind}:${id}"]`);
-  const bar = page.getByTestId('graphical-area-selection');
+  const bar = page.getByTestId('graphical-move-selection');
 
   // Ctrl/Cmd+click on the canvas adds and removes, like Shift+click.
   const ctrlClick = async (id: number) => {
@@ -649,18 +648,19 @@ test('adds beds with Ctrl+click and selects all beds of the kind with Ctrl+A', a
     await page.keyboard.up('ControlOrMeta');
   };
   await ctrlClick(beds[0].id);
-  await expect(bar.getByRole('status')).toHaveText('1 Anbaufläche ausgewählt');
+  await expect(bar.getByRole('heading')).toHaveText('1 Beet ausgewählt');
   await ctrlClick(beds[1].id);
-  await expect(bar.getByRole('status')).toHaveText('2 Anbauflächen ausgewählt');
+  await expect(bar.getByRole('heading')).toHaveText('2 Beete ausgewählt');
   await ctrlClick(beds[1].id);
-  await expect(bar.getByRole('status')).toHaveText('1 Anbaufläche ausgewählt');
+  await expect(bar.getByRole('heading')).toHaveText('1 Beet ausgewählt');
 
-  // All beds of the active location, never the parcel or location.
+  // Every eligible area in the active location participates, including the parent parcel.
   await target(beds[0].id).focus();
   await page.keyboard.press('ControlOrMeta+A');
-  await expect(bar.getByRole('status')).toHaveText('3 Anbauflächen ausgewählt');
+  await expect(bar.getByRole('heading')).toContainText('3 Beete');
+  await expect(bar.getByRole('heading')).toContainText('1 Parzelle');
   for (const bed of beds) await expect(target(bed.id)).toHaveAttribute('aria-pressed', 'true');
-  await expect(target(field.id, 'field')).not.toHaveAttribute('aria-pressed', 'true');
+  await expect(target(field.id, 'field')).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Escape');
   await expect(bar).toHaveCount(0);
 
@@ -668,6 +668,68 @@ test('adds beds with Ctrl+click and selects all beds of the kind with Ctrl+A', a
   await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).focus();
   await page.keyboard.press('ControlOrMeta+A');
   await expect(bar).toHaveCount(0);
+});
+
+test('moves a mixed area selection across parents and deletes it with one checked Undo and Redo', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphic-mixed-areas', { loginAsAdmin: true });
+  const site = await apiRequest<{ id: number }>(page, 'POST', '/locations/', {
+    name: LOCATION, width_m: 38, length_m: 36,
+  });
+  const fields = [];
+  const beds = [];
+  for (const name of ['Nord', 'Süd']) {
+    const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+      name, location: site.id, length_m: 12, width_m: 8,
+    });
+    fields.push(field);
+    beds.push(await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+      name: `Beet ${name}`, field: field.id, length_m: 3, width_m: 1.2,
+    }));
+  }
+  const layouts = `/locations/${site.id}/layouts/`;
+  await apiRequest(page, 'PUT', layouts, {
+    location_boundary: { x: 0, y: 0 },
+    field_layouts: fields.map((field, index) => ({ field: field.id, x: 100 + index * 205, y: 120 })),
+    bed_layouts: beds.map(bed => ({ bed: bed.id, x: 30, y: 30 })),
+  });
+  await openGraphic(page, site.id);
+  await toggleGraphicEdit(page);
+  const target = (kind: 'bed' | 'field', id: number) => page.locator(`[data-graphical-object-target="${kind}:${id}"]`);
+  for (const bed of beds) await target('bed', bed.id).press('Shift+Enter');
+  const bar = page.getByTestId('graphical-move-selection');
+  await expect(bar.getByRole('heading')).toHaveText('2 Beete ausgewählt');
+  await target('field', fields[0].id).press('Shift+Enter');
+  await expect(bar.getByRole('heading')).toContainText('2 Beete');
+  await expect(bar.getByRole('heading')).toContainText('1 Parzelle');
+
+  const moved = page.waitForResponse(item => item.request().method() === 'PATCH' && item.url().endsWith(layouts));
+  await page.keyboard.press('ArrowRight');
+  const move = await moved;
+  expect(move.status(), await move.text()).toBe(200);
+  const groups = move.request().postDataJSON().groups;
+  expect(groups.map((group: { kind: string; ids: number[] }) => [group.kind, group.ids])).toEqual(
+    expect.arrayContaining([['field', [fields[0].id]], ['bed', [beds[1].id]]]),
+  );
+  expect(groups).toHaveLength(2);
+  const movedLayouts = await move.json();
+  expect(movedLayouts.bed_layouts.find((bed: { bed: number }) => bed.bed === beds[0].id)).toMatchObject({ x: 30, y: 30 });
+
+  const removed = page.waitForResponse(item => item.request().method() === 'POST' && item.url().endsWith('/growing-area-removal/confirm-group/'));
+  await bar.getByRole('button', { name: 'Flächen entfernen' }).click();
+  const removal = await removed;
+  expect(removal.status(), await removal.text()).toBe(200);
+  await expect(target('field', fields[0].id)).toHaveCount(0);
+  await expect(target('bed', beds[1].id)).toHaveCount(0);
+  const history = page.getByTestId('graphical-history-tools');
+  await history.getByRole('button', { name: 'Rückgängig' }).click();
+  await expect(target('field', fields[0].id)).toHaveCount(1);
+  await expect(target('bed', beds[0].id)).toHaveCount(1);
+  await expect(target('bed', beds[1].id)).toHaveCount(1);
+  await history.getByRole('button', { name: 'Wiederholen' }).click();
+  await expect(target('field', fields[0].id)).toHaveCount(0);
+  await expect(target('bed', beds[1].id)).toHaveCount(0);
+  await expect(target('field', fields[1].id)).toHaveCount(1);
 });
 
 test('duplicates the selected beds with Ctrl+D in one batch and selects the copies', async ({ page, request }) => {
@@ -722,7 +784,7 @@ test('duplicates the selected beds with Ctrl+D in one batch and selects the copi
   await expect(page.getByText('„Beet Süd 2“ angelegt und auf einem freien Platz angeordnet.')).toBeVisible();
 });
 
-test('selects beds with Shift+drag outside Edit graphic for the area selection', async ({ page, request }) => {
+test('keeps physical areas out of a Planning marquee while retaining single-bed inspection', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, 'graphic-area-box-browse', { loginAsAdmin: true });
   const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: LOCATION });
@@ -749,8 +811,12 @@ test('selects beds with Shift+drag outside Edit graphic for the area selection',
   await page.mouse.up();
   await page.keyboard.up('Shift');
   const bar = page.getByTestId('graphical-area-selection');
-  await expect(bar.getByRole('status')).toHaveText('2 Anbauflächen ausgewählt');
+  await expect(bar).toHaveCount(0);
+  await expect(page.getByTestId('graphical-move-selection')).toHaveCount(0);
   await expect(page.locator(`[data-graphical-object-target="field:${field.id}"]`)).not.toHaveAttribute('aria-pressed', 'true');
+  const point = await canvasInteractionPoint(page, `bed-rect-${beds[0].id}`);
+  await page.mouse.click(point.x, point.y);
+  await expect(page.getByTestId('graphical-object-preview')).toContainText('Beet Nord');
 });
 
 test('coalesces keyboard repeats into one checked bed move with undo and redo', async ({ page, request }) => {
@@ -992,7 +1058,7 @@ test('selects beds or whole parcels with a selection box in Edit graphic', async
   await page.keyboard.press('Escape');
   await expect(bedToolbar).toHaveCount(0);
 
-  // Shift+drag from empty canvas space around the whole parcel picks the parcel, not its beds.
+  // Shift+drag from empty canvas space keeps the whole parcel and its beds selected.
   // Closing the selection toolbar restores the drawing height on its next resize observation.
   await expect.poll(() => screenRect(page, `field-rect-${field.id}`)).toEqual(parcel);
   await page.keyboard.down('Shift');
@@ -1000,7 +1066,8 @@ test('selects beds or whole parcels with a selection box in Edit graphic', async
     { x: parcel.x - 12, y: parcel.y + parcel.height + 12 });
   await page.keyboard.up('Shift');
   const parcelToolbar = page.getByRole('region', { name: 'Ausgewählte Parzellen' });
-  await expect(parcelToolbar).toContainText('1 Parzelle ausgewählt');
+  await expect(parcelToolbar).toContainText('1 Parzelle');
+  await expect(parcelToolbar).toContainText('3 Beete');
   expect(writes).toEqual([]);
 
   // Middle-button drag and Space + drag pan over a bed in both modes; nothing is selected, moved or saved.
@@ -1011,14 +1078,17 @@ test('selects beds or whole parcels with a selection box in Edit graphic', async
   });
   const bedWorld = await screenRect(page, `bed-rect-${beds[0].id}`, true);
   const pan = async (button: 'middle' | 'left') => {
-    const bed = await screenRect(page, `bed-rect-${beds[0].id}`);
-    const from = { x: bed.x + bed.width / 2, y: bed.y + bed.height / 2 };
+    const from = await canvasInteractionPoint(page, `bed-rect-${beds[0].id}`);
     const before = await camera();
     await page.mouse.move(from.x, from.y);
     await page.mouse.down({ button });
     await page.mouse.move(from.x - 30, from.y - 20, { steps: 4 });
     await page.mouse.up({ button });
-    await expect.poll(camera).toEqual({ scale: before.scale, x: before.x - 30, y: before.y - 20 });
+    await expect.poll(async () => {
+      const current = await camera();
+      return Math.max(Math.abs(current.x - before.x + 30), Math.abs(current.y - before.y + 20));
+    }).toBeLessThan(0.1);
+    expect((await camera()).scale).toBe(before.scale);
   };
   await activateCanvasTool(page, 'Hineinzoomen');
   await activateCanvasTool(page, 'Hineinzoomen');
@@ -1026,13 +1096,42 @@ test('selects beds or whole parcels with a selection box in Edit graphic', async
   await page.keyboard.down('Space');
   await pan('left');
   await page.keyboard.up('Space');
-  await expect(parcelToolbar).toContainText('1 Parzelle ausgewählt');
+  for (const interruption of ['blur', 'visibilitychange'] as const) {
+    const point = await canvasInteractionPoint(page, `bed-rect-${beds[0].id}`);
+    await page.mouse.move(point.x, point.y);
+    await page.mouse.down({ button: 'middle' });
+    await page.mouse.move(point.x + 12, point.y + 8, { steps: 3 });
+    await page.evaluate(event => {
+      if (event === 'blur') window.dispatchEvent(new Event('blur'));
+      else {
+        Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
+        document.dispatchEvent(new Event('visibilitychange'));
+        Reflect.deleteProperty(document, 'visibilityState');
+      }
+    }, interruption);
+    const released = await camera();
+    await page.mouse.move(point.x + 32, point.y + 23, { steps: 4 });
+    await page.mouse.up({ button: 'middle' });
+    expect(await camera()).toEqual(released);
+  }
+  expect(await page.locator('canvas').first().evaluate(canvas => {
+    const middle = new MouseEvent('mousedown', { button: 1, buttons: 4, cancelable: true, bubbles: true });
+    return !canvas.dispatchEvent(middle) && middle.defaultPrevented;
+  })).toBe(true);
+  await expect(parcelToolbar).toContainText('1 Parzelle');
+  await expect(parcelToolbar).toContainText('3 Beete');
   await toggleGraphicEdit(page);
   await pan('middle');
   // The zoom changes the non-scaling stroke in the measured box, not the bed's centre.
   const bedAfter = await screenRect(page, `bed-rect-${beds[0].id}`, true);
   expect(bedAfter.x + bedAfter.width / 2).toBeCloseTo(bedWorld.x + bedWorld.width / 2, 2);
   expect(bedAfter.y + bedAfter.height / 2).toBeCloseTo(bedWorld.y + bedWorld.height / 2, 2);
+  await activateCanvasTool(page, 'Vollbild öffnen');
+  await activateCanvasTool(page, 'Ansicht um 90° nach rechts drehen');
+  await activateCanvasTool(page, 'Alles einpassen');
+  await activateCanvasTool(page, 'Hineinzoomen');
+  await activateCanvasTool(page, 'Hineinzoomen');
+  await pan('middle');
   expect(writes).toEqual([]);
 });
 
@@ -1234,6 +1333,11 @@ test.describe('numeric position and group movement on touch', () => {
     await expect(toolbar).toContainText('1 Beet ausgewählt');
     await tap(beds[1].id);
     await expect(toolbar).toContainText('2 Beete ausgewählt');
+    const parcel = await canvasInteractionPoint(page, `field-rect-${field.id}`);
+    await page.touchscreen.tap(parcel.x, parcel.y);
+    await expect(page.getByTestId('graphical-move-selection').getByRole('heading')).toContainText('1 Parzelle');
+    await page.touchscreen.tap(parcel.x, parcel.y);
+    await expect(toolbar).toContainText('2 Beete ausgewählt');
     await tap(beds[1].id);
     await expect(toolbar).toContainText('1 Beet ausgewählt');
     await tap(beds[1].id);
@@ -1242,7 +1346,7 @@ test.describe('numeric position and group movement on touch', () => {
     const start = await bedPoint(beds[0].id);
     const move = page.waitForResponse(item => item.url().endsWith(path) && item.request().method() === 'PATCH');
     await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [start] });
-    for (const offset of [12, 24]) {
+    for (const offset of [8, 12]) {
       await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: start.x + offset, y: start.y + offset }] });
     }
     await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });

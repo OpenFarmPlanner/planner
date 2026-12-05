@@ -13,8 +13,8 @@ export interface MoveSelectionItem {
 type AreaMoveKind = 'bed' | 'field';
 export type MoveKind = AreaMoveKind | 'layout';
 
-/** Siblings selected for translation by one common stored delta. */
-export interface MoveSelection<Kind extends MoveKind = AreaMoveKind> {
+/** Siblings sharing a coordinate frame within a Graphic selection. */
+export interface MoveSelectionGroup<Kind extends MoveKind = AreaMoveKind> {
   locationId: number;
   kind: Kind;
   /** The location of parcels, the parcel of beds, or the bed of crop layouts. */
@@ -26,6 +26,11 @@ export interface MoveSelection<Kind extends MoveKind = AreaMoveKind> {
   /** Beds are drawn in a different parent frame from the one used for saved offsets. */
   viewSize?: RectSize;
   items: MoveSelectionItem[];
+}
+
+export interface MoveSelection<Kind extends MoveKind = AreaMoveKind> extends MoveSelectionGroup<Kind> {
+  /** Other selected parents and kinds. The first group supplies the gesture frame. */
+  peers?: MoveSelectionGroup<Kind>[];
   group: boolean;
   /** The common draft delta, in stored layout units. */
   dx: number;
@@ -35,7 +40,29 @@ export interface MoveSelection<Kind extends MoveKind = AreaMoveKind> {
 const moved = ({ dx, dy }: Pick<MoveSelection, 'dx' | 'dy'>): boolean => Boolean(dx || dy);
 
 /** What a move selection is about: the location, kind, parent, bounds and rotation. */
-export type MoveTarget<Kind extends MoveKind = AreaMoveKind> = Omit<MoveSelection<Kind>, 'items' | 'dx' | 'dy' | 'group'>;
+export type MoveTarget<Kind extends MoveKind = AreaMoveKind> = Omit<MoveSelectionGroup<Kind>, 'items'>;
+
+export function selectionGroups<Kind extends MoveKind>(selection: MoveSelection<Kind> | null): MoveSelectionGroup<Kind>[] {
+  if (!selection) return [];
+  const { locationId, kind, parentId, bounds, rotation, viewSize, items, peers } = selection;
+  return [{ locationId, kind, parentId, bounds, rotation, viewSize, items }, ...(peers ?? [])];
+}
+
+const sameGroup = (a: MoveTarget<MoveKind>, b: MoveTarget<MoveKind>) =>
+  a.locationId === b.locationId && a.kind === b.kind && a.parentId === b.parentId;
+
+export function groupMoveTargets<Kind extends MoveKind>(
+  entries: readonly { target: MoveTarget<Kind>; item: MoveSelectionItem }[],
+): MoveSelectionGroup<Kind>[] {
+  const grouped = new Map<string, MoveSelectionGroup<Kind>>();
+  for (const { target, item } of entries) {
+    const key = `${target.locationId}:${target.kind}:${target.parentId}`;
+    const group = grouped.get(key);
+    if (group) group.items.push(item);
+    else grouped.set(key, { ...target, items: [item] });
+  }
+  return [...grouped.values()];
+}
 
 /** A visual nudge in the stored frame of a canvas turned by `rotation`. */
 export function storedDelta(dx: number, dy: number, rotation: GraphicalRotation): { dx: number; dy: number } {
@@ -91,52 +118,51 @@ export function clampDelta(selection: Pick<MoveSelection, 'bounds' | 'items'>, d
 export function useGraphicalMoveSelection<Kind extends MoveKind = AreaMoveKind>() {
   const [selection, setSelection] = useState<MoveSelection<Kind> | null>(null);
 
-  /**
-   * Adds an area or removes it again. An area of another kind or parent would make
-   * the batch ambiguous, so it is not added and false is returned.
-   */
+  const replaceGroups = (groups: readonly MoveSelectionGroup<Kind>[]) => {
+    const [first, ...peers] = groups;
+    setSelection(first ? { ...first, peers, group: true, dx: 0, dy: 0 } : null);
+  };
+
+  /** Add or remove one object. Movement constraints apply only during a gesture. */
   const toggle = (
     target: MoveTarget<Kind>, item: MoveSelectionItem,
   ): boolean => {
-    if (selection && (selection.locationId !== target.locationId || selection.kind !== target.kind
-      || selection.parentId !== target.parentId)) return false;
-    if (!selection) {
-      setSelection({ ...target, items: [item], group: true, dx: 0, dy: 0 });
-      return true;
+    if (selection && (selection.locationId !== target.locationId || moved(selection))) return false;
+    const groups = selectionGroups(selection);
+    const index = groups.findIndex(group => sameGroup(group, target));
+    if (index < 0) groups.push({ ...target, items: [item] });
+    else {
+      const current = groups[index].items;
+      const items = current.some(member => member.id === item.id)
+        ? current.filter(member => member.id !== item.id) : [...current, item];
+      if (items.length) groups[index] = { ...target, items };
+      else groups.splice(index, 1);
     }
-    const present = selection.items.some(current => current.id === item.id);
-    const items = present ? selection.items.filter(current => current.id !== item.id) : [...selection.items, item];
-    // A bed added after the draft moved must also fit inside its parent at the current delta.
-    if (!present && !moveFits({ bounds: selection.bounds, items }, selection.dx, selection.dy)) return false;
-    setSelection(items.length ? { ...selection, items, group: true } : null);
+    replaceGroups(groups);
     return true;
   };
 
-  /**
-   * Selects several areas at once, as a selection box does. Added to a selection of the same kind
-   * and parent, they must fit at its current delta; otherwise they replace an unmoved selection.
-   * A moved draft is never replaced, and false is returned.
-   */
-  const select = (
-    target: MoveTarget<Kind>, items: MoveSelectionItem[], additive = true,
-  ): boolean => {
-    if (!items.length) return false;
-    const compatible = selection && selection.locationId === target.locationId && selection.kind === target.kind
-      && selection.parentId === target.parentId;
-    if (compatible && (additive || moved(selection))) {
-      const added = items.filter(item => !selection.items.some(current => current.id === item.id));
-      const merged = [...selection.items, ...added];
-      if (!moveFits({ bounds: selection.bounds, items: merged }, selection.dx, selection.dy)) return false;
-      setSelection({ ...selection, items: merged, group: true });
-      return true;
-    }
+  const selectGroups = (incoming: readonly MoveSelectionGroup<Kind>[], additive = true): boolean => {
     if (selection && moved(selection)) return false;
-    setSelection({ ...target, items, group: true, dx: 0, dy: 0 });
+    const groups = additive && selection?.locationId === incoming[0]?.locationId
+      ? selectionGroups(selection) : [];
+    for (const group of incoming) {
+      const index = groups.findIndex(current => sameGroup(current, group));
+      if (index < 0) groups.push(group);
+      else groups[index] = {
+        ...group,
+        items: [...new Map([...groups[index].items, ...group.items].map(item => [item.id, item])).values()],
+      };
+    }
+    replaceGroups(groups);
     return true;
   };
 
   return {
-    selection, moved: Boolean(selection && moved(selection)), toggle, select,
+    selection, moved: Boolean(selection && moved(selection)), toggle, selectGroups,
+    select: (target: MoveTarget<Kind>, items: MoveSelectionItem[], additive = true) => (
+      items.length > 0 && selectGroups([{ ...target, items }], additive)
+    ),
     show: setSelection, clear: () => setSelection(null),
   };
 }
@@ -150,23 +176,9 @@ export interface BoxableArea {
   rect: { x: number; y: number; width: number; height: number };
 }
 
-export type BoxedAreas =
-  | { kind: MoveSelection['kind']; parentId: number; ids: number[] }
-  | { kind: 'bed'; mixedParents: true };
-
-/**
- * The areas a selection box picks (#1779): only fully contained footprints. Whole parcels win
- * over their beds, since moving a parcel moves its beds; beds of several parcels cannot be
- * moved as one batch and are refused instead of being split silently.
- */
-export function pickBoxedAreas(box: BoxableArea['rect'], areas: readonly BoxableArea[]): BoxedAreas | null {
+/** Select every fully contained footprint. Normalize ancestors at action time. */
+export function pickBoxedAreas(box: BoxableArea['rect'], areas: readonly BoxableArea[]): BoxableArea[] {
   const tolerance = 1e-6;
-  const inside = areas.filter(({ rect }) => rect.x >= box.x - tolerance && rect.y >= box.y - tolerance
+  return areas.filter(({ rect }) => rect.x >= box.x - tolerance && rect.y >= box.y - tolerance
     && rect.x + rect.width <= box.x + box.width + tolerance && rect.y + rect.height <= box.y + box.height + tolerance);
-  const fields = inside.filter(area => area.kind === 'field');
-  const picked = fields.length ? fields : inside.filter(area => area.kind === 'bed');
-  if (!picked.length) return null;
-  const parents = new Set(picked.map(area => area.parentId));
-  if (parents.size > 1) return picked[0].kind === 'bed' ? { kind: 'bed', mixedParents: true } : null;
-  return { kind: picked[0].kind, parentId: picked[0].parentId, ids: picked.map(area => area.id) };
 }

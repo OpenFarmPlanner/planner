@@ -311,12 +311,26 @@ class GraphicGroupTest(CropLayoutFixture):
         self.assertEqual({plan['id'] for plan in moved.data['plans']},
                          {self.area.pk, self.other.pk, self.trees.pk})
         after = (self.layouts(), self.stems())
-        undone = self.revert(moved.data['batch_id'])
+        receipt = BatchOperation.objects.get(pk=moved.data['batch_id'])
+        undone = self.revert(receipt.context['_linked_batches'][0])
         self.assertEqual(undone.status_code, 200, undone.data)
         self.assertEqual((self.layouts(), self.stems()), before)
         self.assertEqual(self.revert(moved.data['batch_id']).status_code, 409)
         redone = self.revert(undone.data['batch_id'])
         self.assertEqual(redone.status_code, 200, redone.data)
+        self.assertEqual((self.layouts(), self.stems()), after)
+
+    def test_incomplete_group_history_rejects_undo_without_restoring_a_subset(self):
+        moved = self.group(*self.moves())
+        self.assertEqual(moved.status_code, 200, moved.data)
+        after = (self.layouts(), self.stems())
+        receipt = BatchOperation.objects.get(pk=moved.data['batch_id'])
+        member = BatchOperation.objects.get(pk=receipt.context['_linked_batches'][0])
+        member.delete()
+
+        rejected = self.revert(receipt.pk)
+
+        self.assertEqual(rejected.status_code, 409, rejected.data)
         self.assertEqual((self.layouts(), self.stems()), after)
 
     def test_one_invalid_member_rejects_the_whole_group(self):
@@ -352,4 +366,11 @@ class GraphicGroupTest(CropLayoutFixture):
         self.assertEqual(undone.status_code, 200, undone.data)
         self.other.refresh_from_db()
         self.assertEqual(self.other.layout['x_m'], 1)
+        self.assertEqual(self.stems(), [(2, 4), (2, 9)])
+        redone = self.revert(undone.data['batch_id'])
+        self.assertEqual(redone.status_code, 200, redone.data)
+        self.other.refresh_from_db()
+        self.assertEqual(self.other.layout, {})
+        self.assertEqual(self.stems(), [(2, 9)])
+        self.assertEqual(self.revert(redone.data['batch_id']).status_code, 200)
         self.assertEqual(self.stems(), [(2, 4), (2, 9)])

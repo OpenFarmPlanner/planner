@@ -28,10 +28,14 @@ from farm.planning.individual_placement_undo import (
     redo_individual_move as redo_legacy_individual_move,
 )
 from farm.planning.individual_placement_undo import undo_individual_placement
-from farm.planning.individual_removal import undo_individual_removal
+from farm.planning.individual_removal import (
+    REMOVAL_REDO,
+    redo_individual_removal,
+    undo_individual_removal,
+)
 from farm.planning.individual_translation import undo_individual_translation
 from farm.project_context import get_active_project_or_400, require_project_admin
-from farm.services.area_removal import undo_area_removal
+from farm.services.area_removal import AREA_REMOVAL_REDO, redo_area_removal, undo_area_removal
 from farm.services.crop_deletion import BulkCropDeletionConflict, recover_crop_deletion
 from farm.services.geometry_changes import (
     GeometryChangeConflict,
@@ -42,7 +46,7 @@ from farm.services.graphic_area_moves import revert_graphic_area_move
 
 from .actors import ProjectHistoryActorMixin
 from .import_operations import ImportOperationConflict, import_undo_preview, undo_crop_import
-from .linked_batches import link_batches, linked_members
+from .linked_batches import LinkedBatchUnavailable, link_batches, linked_members
 from .payloads import build_crop_history_payload
 from .project_restore import (
     AUTOMATIC_BACKUP_KEY,
@@ -300,6 +304,10 @@ def _revert_other_batch(project, batch: BatchOperation, *, user_name: str) -> No
 
 
 def _revert_checked_or_other_batch(project, batch, *, actor_id, actor_label):
+    if batch.operation_type == BatchOperation.TYPE_REVERTED and AREA_REMOVAL_REDO in batch.context:
+        return redo_area_removal(project, batch, user_id=actor_id, actor_label=actor_label)
+    if batch.operation_type == BatchOperation.TYPE_REVERTED and REMOVAL_REDO in batch.context:
+        return redo_individual_removal(project, batch, actor_label=actor_label)
     if batch.operation_type == BatchOperation.TYPE_REVERTED and REDO_RECEIPT in batch.context:
         return redo_individual_move(project, batch, actor_label=actor_label, actor_id=actor_id)
     if (batch.operation_type == BatchOperation.TYPE_INDIVIDUAL_PLACEMENT
@@ -355,7 +363,14 @@ class BatchOperationRevertView(ProjectHistoryActorMixin, APIView):
             BatchOperation.objects.filter(project=active_project),
             id=batch_id,
         )
-        members = linked_members(batch) or [batch]
+        try:
+            members = linked_members(batch) or [batch]
+        except LinkedBatchUnavailable:
+            return api_error_response(
+                code='batch_not_revertible',
+                detail='The complete history of this Graphic action is unavailable.',
+                status_code=status.HTTP_409_CONFLICT,
+            )
         if not all(
             _can_undo_own_move(member) and member.initiated_by_id == request.user.pk
             for member in members

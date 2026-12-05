@@ -1189,6 +1189,57 @@ async function setUpOrchard(page: Page, request: APIRequestContext, scenario: st
   return { site, field, bed, layoutPath, sitePlan, fieldPlan, season };
 }
 
+test('Delete on a mouse-selected saved plant matches the inspector and supports checked Undo and Redo', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { sitePlan, season } = await setUpOrchard(page, request, 'graphic-delete-saved-stem');
+  const initial = await apiRequest<Plan>(page, 'PATCH', `/planting-plans/${sitePlan.id}/individual-placement/`, {
+    individual_count: 2, individual_positions: [...sitePlan.individual_positions, { x_m: 25, y_m: 15 }],
+    placement_updated_at: sitePlan.updated_at,
+  }, season.id);
+  const read = () => apiRequest<Plan>(page, 'GET', `/planting-plans/${sitePlan.id}/`);
+  const stemId = initial.individual_positions[0].id;
+  const select = async () => {
+    const point = await canvasInteractionPoint(page, `individual-stem-${stemId}`);
+    await page.mouse.click(point.x, point.y);
+  };
+  await page.goto('/app/fields-beds');
+  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await selectGraphicDisplay(page, 'Pflanzdetails');
+  await activateCanvasTool(page, 'Alles einpassen');
+  await select();
+  const inspector = page.getByTestId('graphical-object-preview');
+  const dialog = page.getByRole('dialog', { name: 'Pflanze entfernen' });
+  await inspector.getByRole('button', { name: 'Pflanze entfernen', exact: true }).click();
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+  await page.evaluate(() => {
+    const input = document.createElement('input');
+    input.id = 'graphic-delete-guard';
+    document.querySelector('[data-graphical-workspace]')?.append(input);
+    input.focus();
+  });
+  await page.keyboard.press('Delete');
+  await expect(dialog).toHaveCount(0);
+  await page.evaluate(() => document.getElementById('graphic-delete-guard')?.remove());
+
+  await select();
+  await page.keyboard.press('Delete');
+  await expect(dialog).toBeVisible();
+  const applied = page.waitForResponse(item => item.request().method() === 'POST' && item.url().endsWith('/individual-removal/'));
+  await dialog.getByRole('button', { name: 'Pflanze entfernen', exact: true }).click();
+  const response = await applied;
+  expect(response.status(), await response.text()).toBe(200);
+  expect(response.request().postDataJSON().plans).toEqual([
+    expect.objectContaining({ plan: sitePlan.id, stems: [stemId] }),
+  ]);
+  await expect.poll(async () => (await read()).plants_count).toBe(1);
+  const history = page.getByTestId('graphical-history-tools');
+  await history.getByRole('button', { name: 'Rückgängig' }).click();
+  await expect.poll(async () => (await read()).individual_positions).toEqual(initial.individual_positions);
+  await history.getByRole('button', { name: 'Wiederholen' }).click();
+  await expect.poll(async () => (await read()).individual_positions).toEqual(initial.individual_positions.slice(1));
+});
+
 test('keeps canopy hits on their area and moves saved parcel and location stems by exact ID', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const { site, fieldPlan, sitePlan, bed, layoutPath } = await setUpOrchard(page, request, 'individual-plants-exact-graphic-targets');

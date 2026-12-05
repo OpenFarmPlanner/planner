@@ -25,7 +25,12 @@ from farm.history.actors import ProjectHistoryActorMixin
 from farm.history.project_restore import ensure_project_checkpoint
 from farm.models import Bed, Field, GrowingAreaGeometryVersion
 from farm.project_context import get_active_project_or_400, resolve_season_id_from_request
-from farm.services.area_removal import MAX_TARGETS, confirm_area_removal, preview_area_removal
+from farm.services.area_removal import (
+    MAX_TARGETS,
+    confirm_area_removal,
+    confirm_mixed_area_removal,
+    preview_area_removal,
+)
 from farm.services.geometry_changes import (
     ACTION_CORRECTION,
     ACTION_PHYSICAL_CHANGE,
@@ -411,6 +416,15 @@ class AreaRemovalConfirmSerializer(GeometryConfirmSerializer):
     graphic_layout = AreaRemovalGraphicLayoutSerializer(required=False)
 
 
+class MixedAreaRemovalConfirmSerializer(serializers.Serializer):
+    removals = AreaRemovalConfirmSerializer(many=True, min_length=2, max_length=2)
+
+    def validate_removals(self, removals):
+        if removals[0]['request_id'] == removals[1]['request_id']:
+            raise serializers.ValidationError('Name a different request ID for each removal.')
+        return removals
+
+
 class AreaRemovalSerializer(serializers.Serializer):
     kind = serializers.ChoiceField(choices=['location', 'field', 'bed'])
     ids = serializers.ListField(
@@ -479,6 +493,26 @@ class GrowingAreaRemovalConfirmView(ProjectHistoryActorMixin, APIView):
                 serializer.validated_data['request_id'],
                 user_id=request.user.pk, actor_label=_current_actor_label(request),
                 graphic_layout=serializer.validated_data.get('graphic_layout'),
+            )
+        except GeometryChangeConflict as error:
+            return _conflict_response(error)
+        return Response(result)
+
+
+class MixedAreaRemovalConfirmView(ProjectHistoryActorMixin, APIView):
+    """Apply both checked kinds in one atomic Graphic removal."""
+
+    def post(self, request: Request) -> Response:
+        project = get_active_project_or_400(request)
+        serializer = MixedAreaRemovalConfirmSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        self.bind_project_history_actor(project)
+        actor = _current_actor_label(request)
+        ensure_project_checkpoint(project, user_name=actor)
+        try:
+            result = confirm_mixed_area_removal(
+                project, serializer.validated_data['removals'], user_id=request.user.pk,
+                actor_label=actor,
             )
         except GeometryChangeConflict as error:
             return _conflict_response(error)

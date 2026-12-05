@@ -535,7 +535,7 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
         removed = self.removal(selection, mode='position')
         self.assertEqual(removed.status_code, 200, removed.data)
 
-    def test_checked_undo_restores_a_whole_removal_and_cannot_replay_it(self):
+    def test_checked_undo_and_redo_preserve_removal_history_and_idempotency(self):
         exact = self.create_plan(individual_count=5).json()
         derived = self.create_plan(individual_positions=[
             {'x_m': 5, 'y_m': 1}, {'x_m': 6, 'y_m': 2}, {'x_m': 7, 'y_m': 3},
@@ -553,7 +553,8 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
         self.assertEqual(batch.context['_before'][str(derived['id'])]['removed'], [
             [0, derived['individual_positions'][0]], [2, derived['individual_positions'][2]],
         ])
-        self.assertEqual(self.client.post(undo_url).status_code, 200)
+        undone = self.client.post(undo_url)
+        self.assertEqual(undone.status_code, 200)
         for previous, removed in zip((exact, derived), receipt['plans'], strict=True):
             stored = self.client.get(f"{URL}{previous['id']}/").json()
             for field in (
@@ -571,8 +572,14 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
         self.assertEqual(
             replay.json()['plans'][0]['individual_positions'], exact['individual_positions'],
         )
-        undo = BatchOperation.objects.get(operation_type=BatchOperation.TYPE_REVERTED)
-        self.assertEqual(self.client.post(f"{HISTORY_BATCH_URL}{undo.pk}/revert/").status_code, 422)
+        redo_url = f"{HISTORY_BATCH_URL}{undone.data['batch_id']}/revert/"
+        redone = self.client.post(redo_url)
+        self.assertEqual(redone.status_code, 200, redone.data)
+        self.assertEqual(self.client.post(redo_url).status_code, 409)
+        for removed in receipt['plans']:
+            stored = self.client.get(f"{URL}{removed['id']}/").json()
+            self.assertEqual(stored['individual_positions'], removed['individual_positions'])
+            self.assertEqual(stored['individual_count'], removed['individual_count'])
 
     def test_undo_position_removal_checks_permission_and_later_edits_for_the_whole_batch(self):
         first = self.create_plan(individual_count=5).json()

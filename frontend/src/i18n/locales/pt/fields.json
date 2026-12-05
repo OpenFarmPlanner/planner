@@ -226,7 +226,7 @@
       "count_one": "{{formatted}} área de cultivo selecionada",
       "count_many": "{{formatted}} áreas de cultivo selecionadas",
       "count_other": "{{formatted}} áreas de cultivo selecionadas",
-      "hint": "Toque ou clique em áreas do mesmo tipo para as selecionar",
+      "hint": "Toca ou clica nas áreas para as selecionar",
       "remove": "Remover áreas",
       "clear": "Limpar seleção",
       "start": "Selecionar vários"
@@ -244,6 +244,20 @@
       "apply": "Aplicar",
       "x": "X (m)",
       "y": "Y (m)"
+    },
+    "selectionKinds": {
+      "layout_one": "{{count}} esquema de plantação",
+      "layout_other": "{{count}} esquemas de plantação",
+      "plant_one": "{{count}} planta individual",
+      "plant_other": "{{count}} plantas individuais",
+      "bed_one": "{{count}} canteiro",
+      "bed_other": "{{count}} canteiros",
+      "field_one": "{{count}} parcela",
+      "field_other": "{{count}} parcelas",
+      "remove": "Remover seleção",
+      "duplicate": "Duplica uma parcela ou canteiros da mesma parcela.",
+      "removeAreasTogether": "Estas áreas serão removidas em conjunto. {{names}}",
+      "unplaceLayouts": "As posições destes esquemas serão removidas. Os planos de plantação serão mantidos. {{names}}"
     },
     "moveSelection": {
       "layouts": {

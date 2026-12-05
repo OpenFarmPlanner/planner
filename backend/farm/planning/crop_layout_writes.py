@@ -70,7 +70,9 @@ def _position_only(before, after):
     )
 
 
-def commit_crop_layout(view, before: PlantingPlan, proposed: PlantingPlan, fields: dict) -> int:
+def commit_crop_layout(
+    view, before: PlantingPlan, proposed: PlantingPlan, fields: dict, *, allow_redo: bool = False,
+) -> int:
     previous = _serialize_instance(before)
     position_before = (
         current_position_revision(before, snapshot=previous) if _position_only(before, proposed)
@@ -85,6 +87,7 @@ def commit_crop_layout(view, before: PlantingPlan, proposed: PlantingPlan, field
             'plan': before.pk,
             '_before': {field: previous[field] for field in LAYOUT_FIELDS},
             '_basis': _allocation_basis(before),
+            **({'_allow_redo': True} if allow_redo else {}),
         },
     )
     proposed.updated_by = view.request.user
@@ -167,9 +170,10 @@ def undo_crop_layout(
 
     ensure_project_checkpoint(project)
     previous = _serialize_instance(plan)
+    reversible = position_after or batch.context.get('_allow_redo')
     revision = start_batch_operation(
         project=project,
-        operation_type=batch.operation_type if position_after else BatchOperation.TYPE_REVERTED,
+        operation_type=batch.operation_type if reversible else BatchOperation.TYPE_REVERTED,
         user_name=actor_label,
         initiated_by_id=user.pk if user is not None else None,
         context={
@@ -179,9 +183,12 @@ def undo_crop_layout(
             **({
                 '_before': {field: previous[field] for field in LAYOUT_FIELDS},
                 '_basis': _allocation_basis(plan),
+            } if reversible else {}),
+            **({
                 '_position_before': position_after,
                 '_position_after': batch.context['_position_before'],
             } if position_after else {}),
+            **({'_allow_redo': True} if batch.context.get('_allow_redo') else {}),
         },
     )
     if user is not None:
@@ -199,4 +206,4 @@ def undo_crop_layout(
     revision.completed_at = batch.reverted_at = timezone.now()
     revision.save(update_fields=['completed_at'])
     batch.save(update_fields=['reverted_at'])
-    return revision.pk if position_after else None
+    return revision.pk if reversible else None

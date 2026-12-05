@@ -1,5 +1,5 @@
 import type { GraphicalParcel } from './graphicalAreaGeometry';
-import { moveDeltaToView, type MoveSelection } from './useGraphicalMoveSelection';
+import { moveDeltaToView, selectionGroups, type MoveSelection } from './useGraphicalMoveSelection';
 import type { Point, RectViewModel } from './graphicalFieldsGeometry';
 
 function overlapArea(first: RectViewModel, second: RectViewModel) {
@@ -21,14 +21,19 @@ export function worsensAreaOverlap(siblings: readonly RectViewModel[], ids: read
 
 /** The visual positions of a move, including the parent frame used by its descendants. */
 export function previewMovedParcels(parcels: readonly GraphicalParcel[], selection: MoveSelection) {
-  const { kind, parentId, items, dx, dy } = selection;
-  const selected = new Set(items.map(item => item.id));
-  const offset = moveDeltaToView(selection, dx, dy);
-  const shift = <T extends RectViewModel>(rect: T): T => selected.has(rect.id)
-    ? { ...rect, x: rect.x + offset.dx, y: rect.y + offset.dy } : rect;
+  const groups = selectionGroups(selection);
+  const fields = new Set(groups.filter(group => group.kind === 'field').flatMap(group => group.items.map(item => item.id)));
+  const bedsByParent = new Map(groups.filter(group => group.kind === 'bed').map(group => (
+    [group.parentId, new Set(group.items.map(item => item.id))]
+  )));
+  const offset = moveDeltaToView(selection, selection.dx, selection.dy);
+  const shift = <T extends RectViewModel>(rect: T): T => ({ ...rect, x: rect.x + offset.dx, y: rect.y + offset.dy });
   return parcels.map(parcel => {
-    if (kind === 'field') return { ...parcel, rect: shift(parcel.rect) };
-    if (parcel.rect.id !== parentId) return parcel;
-    return { ...parcel, layout: { ...parcel.layout, bedRects: parcel.layout.bedRects.map(shift) } };
+    if (fields.has(parcel.rect.id)) return { ...parcel, rect: shift(parcel.rect) };
+    const beds = bedsByParent.get(parcel.rect.id);
+    if (!beds) return parcel;
+    return { ...parcel, layout: { ...parcel.layout,
+      bedRects: parcel.layout.bedRects.map(bed => beds.has(bed.id) ? shift(bed) : bed),
+    } };
   });
 }

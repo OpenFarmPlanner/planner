@@ -217,7 +217,7 @@
       "label": "Selectie van teeltoppervlakken",
       "count_one": "{{formatted}} teeltoppervlak geselecteerd",
       "count_other": "{{formatted}} teeltoppervlakken geselecteerd",
-      "hint": "Tik of klik op oppervlakken van hetzelfde soort om ze te selecteren",
+      "hint": "Tik of klik op teeltoppervlakken om ze te selecteren",
       "remove": "Oppervlakken verwijderen",
       "clear": "Selectie wissen",
       "start": "Meerdere selecteren"
@@ -235,6 +235,20 @@
       "apply": "Toepassen",
       "x": "X (m)",
       "y": "Y (m)"
+    },
+    "selectionKinds": {
+      "layout_one": "{{count}} plantpatroon",
+      "layout_other": "{{count}} plantpatronen",
+      "plant_one": "{{count}} individuele plant",
+      "plant_other": "{{count}} individuele planten",
+      "bed_one": "{{count}} bed",
+      "bed_other": "{{count}} bedden",
+      "field_one": "{{count}} perceel",
+      "field_other": "{{count}} percelen",
+      "remove": "Selectie verwijderen",
+      "duplicate": "Dupliceer één perceel of meerdere bedden in hetzelfde perceel.",
+      "removeAreasTogether": "Deze teeltoppervlakken worden samen verwijderd. {{names}}",
+      "unplaceLayouts": "De posities van deze plantpatronen worden verwijderd. De plantplannen blijven behouden. {{names}}"
     },
     "moveSelection": {
       "layouts": {

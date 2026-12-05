@@ -554,6 +554,10 @@ export const growingAreaRemovalAPI = {
     http.post<AreaRemovalReceipt>('/growing-area-removal/confirm/', {
       token, request_id: requestId, ...(graphicLayout && { graphic_layout: graphicLayout }),
     }),
+  confirmGroup: (removals: readonly import('./types').AreaRemovalConfirmation[]) =>
+    http.post<{ batch_id: number; removals: AreaRemovalReceipt[] }>(
+      '/growing-area-removal/confirm-group/', { removals },
+    ),
 };
 
 export const harvestAPI = {
@@ -644,6 +648,8 @@ export const plantingPlanAPI = {
   }) => http.post<{
     batch_id: number; members: { id: number; layout: import('./types').PlantLayout; updated_at: string }[];
   }>('/planting-plans/layout-move/', data),
+  applyGraphicGroup: (operations: readonly import('./types').GraphicPlantingOperation[]) =>
+    http.post<{ batch_id: number | null; plans: PlantingPlan[] }>('/planting-plans/graphic-group/', { operations }),
   previewCropLayoutPlacement: (id: number, layout: import('./types').PlantLayout | null, expected_updated_at: string,
     spacing?: import('./types').CropLayoutSpacingInput) =>
     http.post<import('./types').CropLayoutPlacementPreview>(`/planting-plans/${id}/layout-placement/`, {

@@ -32,6 +32,7 @@ from .individual_planting import (
 MAX_REMOVAL_PLANS = 100
 REMOVE_PLANT = 'plant'
 REMOVE_POSITION = 'position'
+REMOVAL_REDO = '_individual_removal_redo'
 
 
 class IndividualRemovalPlanSerializer(serializers.Serializer):
@@ -198,8 +199,27 @@ def _before_removal(
     return prior.snapshot['individual_positions'], prior.snapshot['individual_count']
 
 
+def _write_removal_positions(project, batch, updates):
+    with revision_batch(batch):
+        for plan, positions, count in updates:
+            previous = _serialize_instance(plan)
+            plan.individual_positions = positions
+            plan.individual_count = count
+            plan.save(update_fields=['individual_positions', 'individual_count', 'updated_at'])
+            snapshot = _serialize_instance(plan)
+            record_entity_revision(
+                project=project, entity_type='planting_plan', object_id=plan.pk,
+                action=EntityRevision.ACTION_UPDATED, snapshot=snapshot,
+                display_name=_entity_display_name(plan),
+                changed_fields=_diff_changed_fields(previous, snapshot),
+            )
+            synchronize_plan_tasks(plan)
+
+
 @transaction.atomic
-def undo_individual_removal(project: Project, batch: BatchOperation, *, actor_label: str) -> None:
+def undo_individual_removal(
+    project: Project, batch: BatchOperation, *, actor_label: str,
+) -> int | None:
     """Restore the selected plants or positions from one committed removal."""
     lock_crop_project(project.pk)
     batch = BatchOperation.objects.select_for_update().get(pk=batch.pk, project=project)
@@ -232,28 +252,65 @@ def undo_individual_removal(project: Project, batch: BatchOperation, *, actor_la
         updates.append((plan, positions, count))
 
     ensure_project_checkpoint(project)
+    can_redo = bool(batch.context.get('_before'))
     revert = start_batch_operation(
         project=project, operation_type=BatchOperation.TYPE_REVERTED, user_name=actor_label,
         context={
             **{name: value for name, value in batch.context.items() if not name.startswith('_')},
             'reverted_operation_type': batch.operation_type,
             'reverted_batch_id': batch.pk,
+            **({REMOVAL_REDO: batch.pk} if can_redo else {}),
         },
     )
-    with revision_batch(revert):
-        for plan, positions, count in updates:
-            previous = _serialize_instance(plan)
-            plan.individual_positions = positions
-            plan.individual_count = count
-            plan.save(update_fields=['individual_positions', 'individual_count', 'updated_at'])
-            snapshot = _serialize_instance(plan)
-            record_entity_revision(
-                project=project, entity_type='planting_plan', object_id=plan.pk,
-                action=EntityRevision.ACTION_UPDATED, snapshot=snapshot,
-                display_name=_entity_display_name(plan),
-                changed_fields=_diff_changed_fields(previous, snapshot),
-            )
-            synchronize_plan_tasks(plan)
+    _write_removal_positions(project, revert, updates)
     revert.completed_at = batch.reverted_at = timezone.now()
     revert.save(update_fields=['completed_at'])
     batch.save(update_fields=['reverted_at'])
+    return revert.pk if can_redo else None
+
+
+@transaction.atomic
+def redo_individual_removal(project: Project, undo: BatchOperation, *, actor_label: str) -> int:
+    """Remove the same stems again only while the checked restoration still matches."""
+    lock_crop_project(project.pk)
+    undo = BatchOperation.objects.select_for_update().get(pk=undo.pk, project=project)
+    if undo.reverted_at is not None:
+        raise IndividualGraphicConflict('individual_removal_undo_done')
+    original = BatchOperation.objects.filter(
+        pk=undo.context.get(REMOVAL_REDO), project=project,
+        operation_type=BatchOperation.TYPE_INDIVIDUAL_REMOVAL, reverted_at__isnull=False,
+    ).first()
+    if original is None or not undo.completed_at or not original.context.get('_before'):
+        raise IndividualGraphicConflict('individual_removal_undo_changed')
+    before = original.context['_before']
+    plans = list(PlantingPlan.objects.select_for_update().filter(
+        project=project, pk__in=original.context['plans'],
+    ).order_by('pk'))
+    if len(plans) != len(before):
+        raise IndividualGraphicConflict('individual_removal_undo_changed')
+
+    updates = []
+    for plan in plans:
+        if (unchanged_batch_revision(plan, undo) is None or not plan.season_id
+                or plan.season.deleted_at is not None
+                or plan.harvest_allocations.filter(updated_at__gt=undo.completed_at).exists()
+                or plan.crop_losses.filter(updated_at__gt=undo.completed_at).exists()):
+            raise IndividualGraphicConflict('individual_removal_undo_changed')
+        stems = {str(stem['id']) for _, stem in before[str(plan.pk)]['removed']}
+        positions, count = _planned_change(plan, stems, original.context['mode'])
+        updates.append((plan, positions, count))
+
+    ensure_project_checkpoint(project)
+    context = {
+        name: original.context[name] for name in ('plans', 'removed_count', 'mode', '_before')
+    }
+    reapplied = start_batch_operation(
+        project=project, operation_type=BatchOperation.TYPE_INDIVIDUAL_REMOVAL,
+        user_name=actor_label, context=context,
+    )
+    _write_removal_positions(project, reapplied, updates)
+    reapplied.context['_versions'] = {str(plan.pk): plan.updated_at.isoformat() for plan in plans}
+    reapplied.completed_at = undo.reverted_at = timezone.now()
+    reapplied.save(update_fields=['context', 'completed_at'])
+    undo.save(update_fields=['reverted_at'])
+    return reapplied.pk

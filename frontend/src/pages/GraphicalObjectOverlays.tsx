@@ -160,7 +160,7 @@ interface OverlayProps {
   canEditPlant: (plant: GraphicalIndividualPlant) => boolean;
   onEditPlant: (plant: GraphicalIndividualPlant, action: IndividualPlacementAction) => void;
   /** Starts the validated removal of the selected plant; absent for read-only access. */
-  onRemovePlant?: (plant: GraphicalIndividualPlant) => void;
+  onRemovePlant?: (plant: GraphicalIndividualPlant) => boolean;
   /** Multi-selection of individual plants: Shift+Enter or, while active, Enter toggles a plant. */
   plantMultiSelect?: {
     active: boolean;
@@ -389,11 +389,13 @@ export function GraphicalObjectOverlays({
 
   // Delete (Entf) removes only the exact focused or selected plant, never from a text field or a held key.
   const removeWithDeleteKey = (event: KeyboardEvent<HTMLElement>, plant: GraphicalIndividualPlant) => {
-    if (event.key !== 'Delete' || event.repeat || !onRemovePlant || !canEditPlant(plant)) return;
-    if ((event.target as HTMLElement).closest('input, textarea, select, [contenteditable="true"]')) return;
+    if (event.key !== 'Delete' || event.repeat || event.defaultPrevented || event.nativeEvent.isComposing
+      || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+      || !onRemovePlant || !canEditPlant(plant)) return;
+    if ((event.target as HTMLElement).closest('input, textarea, select, [contenteditable="true"], [role="dialog"], [role="grid"]')
+      || !onRemovePlant(plant)) return;
     event.preventDefault();
     event.stopPropagation();
-    onRemovePlant(plant);
   };
 
   const noPlantTasks = t('individualPlants.noOpenTasks');
