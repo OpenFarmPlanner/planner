@@ -613,6 +613,16 @@ saves nothing. Request IDs make retries idempotent. The client checks the
 same rules for the active season; the server also sees losses and harvests
 from other seasons and rejects the batch with a clear message.
 
+A mixed or cross-parent selection (#2152) commits through
+`POST /planting-plans/graphic-group/` (`farm/planning/graphic_group.py`): a
+list of typed operations (`layout_move`, `layout_removal`, `stem_translation`,
+`stem_move`, `stem_removal`; either all moves or all removals), each running its
+existing checked operation in one transaction, so one rejected member saves
+nothing. Area moves of several parents use `groups` on the layout PATCH. The
+member batches are linked (`farm/history/linked_batches.py`): the last batch
+lists every member, and one Undo on it reverses them in opposite order inside
+one transaction.
+
 The schematic camera caps measured geometry at 500 CSS pixels per metre and
 allows zooming back to the fitted overview of a large site. The lower canvas
 edge shows a metric scale for areas with reliable dimensions. Schematic areas
