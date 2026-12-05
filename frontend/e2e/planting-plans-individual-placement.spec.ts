@@ -354,5 +354,18 @@ test('shows canonical planting patterns when enabled and filters without writing
   await expect(card).toContainText('Hofgarten');
   await expect(cardPattern).toBeVisible();
   await expect(card.getByRole('img', { name: 'Einzelpflanzen am Standort' })).toHaveCount(0);
+
+  await card.getByRole('button', { name: /^Stangenbohne für Einzelpflanzung/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/planting-plans/${location.id}(?:[?#]|$)`));
+  const pendingPlants = page.getByText('3 noch nicht positioniert', { exact: true });
+  await expect(pendingPlants).toBeVisible();
+  // Simulate reloading an entry left in browser history by an older app version.
+  await page.evaluate(() => {
+    const state = window.history.state;
+    delete state.usr.view.filters.plantingPatterns;
+    window.history.replaceState(state, '');
+  });
+  await page.reload();
+  await expect(pendingPlants).toBeVisible();
   expect(writes).toEqual([]);
 });
