@@ -12,6 +12,7 @@ import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined';
 import UndoIcon from '@mui/icons-material/Undo';
 import { getGraphicalPortalContainer } from './useGraphicalStageSize';
 import { GraphicalPlantingEditor } from './GraphicalPlantingEditor';
+import { GraphicalPlantingSpacingNotice } from './GraphicalPlantingSpacingNotice';
 import { GraphicalMetricField } from './GraphicalMetricField';
 import { GraphicalRowDirectionField } from './GraphicalRowDirectionField';
 import type { Rect } from './graphicalLayoutUtils';
@@ -32,12 +33,13 @@ import type { GraphicPlacementContext, GraphicPlacementResolution } from './grap
 import type { Position } from './graphicalLayoutUtils';
 import { formatLocalizedNumber, resolveLocaleFromLanguage } from '../utils/numberLocalization';
 import { formatSeasonDate } from '../seasons/formatSeasonDate';
-import { canRemoveIndividualStem, parcelMeters, planPlacementParent, roundMeters, shortStemSpacing, type PlacementDimensions, type PlacementParent } from './individualPlantGeometry';
+import { canRemoveIndividualStem, matchesPlacementParent, parcelMeters, planPlacementParent, roundMeters, type PlacementDimensions, type PlacementParent } from './individualPlantGeometry';
 import { getAllowedCultivationTypesForCrop, individualCropDefaults } from './plantingPlansUtils';
 import {
-  individualCanopyDefault, individualCropSpacings,
-  individualPositionLimit,
+  individualCanopyDefault, individualCropSpacings, individualPlacementPeriod,
+  individualPositionLimit, plantingPeriodsMayOverlap,
 } from './individualPlantGeneration';
+import { individualSpacingDiagnostics, individualSpacingRecommendation, positiveMetres } from './plantingSpacingDiagnostics';
 import { newGraphicPlacementInput, readyForPlacement, type IndividualPlantsController, type PlantingToolSettings } from './useIndividualPlants';
 import { graphicConflictMessage } from '../utils/graphicConflicts';
 import { placementParentKey, useGraphicAppendPreview } from './useGraphicAppendPreview';
@@ -50,11 +52,6 @@ const cultivationLabels = {
 function placementPlanLabel(plan: PlantingPlan, locale: string) {
   return [plan.crop_display_name || plan.crop_name, plan.crop_variety,
     plan.planting_date && formatSeasonDate(plan.planting_date, locale)].filter(Boolean).join(' · ');
-}
-
-function positive(value: unknown): number | null {
-  const number = Number(value);
-  return Number.isFinite(number) && number > 0 ? number : null;
 }
 
 function CoordinateHelp({ field }: { field: PlacementDimensions }) {
@@ -221,20 +218,51 @@ export function GraphicalIndividualPlantsPanel({
   const crop = crops?.find(item => item.id === draft?.crop);
   const cultivationTypes = getAllowedCultivationTypesForCrop(crop);
   const spacings = individualCropSpacings(crop);
-  const suggestedDistance = spacings.plantSpacing ?? spacings.rowSpacing;
-  const recommended = creating ? suggestedDistance : positive(plan?.recommended_plant_spacing_m);
-  const siteParent: PlacementParent | null = location.id === undefined ? null : { kind: 'location', id: location.id };
-  const metricStems = stems.map(stem => ('graphic' in stem && stem.graphic) ? stem.graphic
-    : (placementContext && parent && siteParent ? placementContext.projectBetweenParents(parent, siteParent, stem) : null) ?? stem);
-  const { pairs, closest } = shortStemSpacing(metricStems, recommended);
+  const { distance: recommended, fromRows } = individualSpacingRecommendation(
+    creating ? spacings.plantSpacing : plan?.recommended_within_row_spacing_m,
+    creating ? spacings.rowSpacing : plan?.recommended_plant_spacing_m,
+  );
   const canopy = draft ? draft.canopy : plan?.estimated_canopy_diameter_m;
   const [invalidCanopy, setInvalidCanopy] = useState(false);
+  const diameter = invalidCanopy ? null : positiveMetres(canopy);
+  const spacingDiagnostics = (() => {
+    if (!draft || !parent || !areaBounds || !draft.stems.length) return [];
+    const toMetric = (source: PlacementParent, point: StemCoordinates) => matchesPlacementParent(source, parent) ? point
+      : placementContext?.projectBetweenParents(source, parent, point);
+    const label = (index: number) => t('fields:individualPlants.positionIndex', {
+      index: formatLocalizedNumber(index + 1, locale, { maximumFractionDigits: 0 }),
+    });
+    const metricStems = draft.stems.flatMap((stem, index) => {
+      const point = toMetric(stem.graphic?.parent ?? draft.parent, stem);
+      return point ? [{ ...point, key: stem.key, diameter, label: label(index) }] : [];
+    });
+    const period = individualPlacementPeriod(draft.date, crop, plan);
+    const neighbors = diameter !== null ? plans.flatMap(neighbor => {
+      if (neighbor.id === draft.planId) return [];
+      const otherParent = planPlacementParent(neighbor);
+      const otherPeriod = individualPlacementPeriod(neighbor.planting_date ?? '', undefined, neighbor);
+      const otherDiameter = positiveMetres(neighbor.estimated_canopy_diameter_m);
+      if (!otherParent || otherDiameter === null || !plantingPeriodsMayOverlap(period, otherPeriod)) return [];
+      const cropName = formatCropDisplayName(neighbor);
+      return (neighbor.individual_positions ?? []).flatMap((stem, index) => {
+        const point = toMetric(otherParent, stem);
+        return point ? [{ ...point, key: stem.id, diameter: otherDiameter,
+          label: `${cropName} (${label(index)})` }] : [];
+      });
+    }) : [];
+    return individualSpacingDiagnostics(metricStems, neighbors, recommended, selectedKey, fromRows);
+  })();
+  const recommendationText = recommended === null ? null : t(
+    fromRows ? 'fields:individualPlants.rowSpacingReference' : 'fields:individualPlants.spacing',
+    { distance: number(recommended, 3) },
+  );
   const setToolSetting = (change: Partial<PlantingToolSettings>) => update(value => ({
     tool: { ...value.tool, ...change }, toolNotice: null,
   }));
   const editCanopy = (value: number | null) => {
     setInvalidCanopy(false);
     updateDraft({ canopy: value });
+    update({ toolNotice: null });
   };
   // The plant diameter is always editable; a deliberate crop choice prefills it (#2116).
   const canopyDefault = draft?.crop != null ? individualCanopyDefault(draft.crop, crops ?? []) : null;
@@ -345,7 +373,7 @@ export function GraphicalIndividualPlantsPanel({
       actions={finalization || <IconButton aria-label={t('common:actions.close')} onClick={closeEditor}
         disabled={saving} sx={{ width: 44, height: 44 }}><CloseIcon /></IconButton>}
       footer={Boolean(controller.failed || cropsFailed || append.failed || editor.error || conflict || invalidMetric
-        || editor.toolNotice || placing && preview && 'error' in preview || pairs > 0) && <>
+        || editor.toolNotice || placing && preview && 'error' in preview || spacingDiagnostics.length) && <>
         {controller.failed && <Alert severity="error" action={<LoadRetryButton onClick={controller.refresh} />}>{tr('loadFailed')}</Alert>}
         {cropsFailed && <Alert severity="error" action={<LoadRetryButton onClick={retryCrops} />}>{tr('cropsFailed')}</Alert>}
         {append.failed && <Alert severity="error" action={<LoadRetryButton onClick={() => {
@@ -373,15 +401,15 @@ export function GraphicalIndividualPlantsPanel({
         )}
         {invalidMetric && <Alert severity="error">{tr('invalidMetric')}</Alert>}
         {editor.toolNotice && <Alert severity="info">
-          {t(`fields:individualPlants.generation.${editor.toolNotice.problem}`, {
+          {editor.toolNotice.clearance ? t(`fields:individualPlants.diagnostics.noFit.${editor.toolNotice.clearance.axis}`, {
+            extent: number(editor.toolNotice.clearance.extent, 3), required: number(editor.toolNotice.clearance.required, 3),
+          }) : t(`fields:individualPlants.generation.${editor.toolNotice.problem}`, {
             max: number(editor.toolNotice.max, 0), cap: number(editor.toolNotice.cap, 0),
             free: number(editor.toolNotice.free, 0),
           })}
         </Alert>}
         {placing && preview && 'error' in preview && <Alert severity="warning">{tr(preview.error)}</Alert>}
-        {pairs > 0 && closest !== null && <Alert severity="warning">
-          {t('fields:individualPlants.shortSpacing', { distance: number(closest) })}
-        </Alert>}
+        <GraphicalPlantingSpacingNotice comparisons={spacingDiagnostics} />
       </>}>
       <Stack spacing={1.5}>
         {controller.loading && <Typography role="status" variant="body2">{t('common:messages.loading')}</Typography>}
@@ -407,8 +435,8 @@ export function GraphicalIndividualPlantsPanel({
               value={draft?.crop ?? ''} slotProps={{ inputLabel: { shrink: true }, select: { MenuProps: { container: getGraphicalPortalContainer } } }} onChange={event => selectCrop(Number(event.target.value))}>
               {(crops ?? []).map(item => <MenuItem key={item.id} value={item.id}>{formatCropDisplayName(item)}</MenuItem>)}
             </TextField>
-            {recommended !== null && (
-              <Typography variant="body2">{t('fields:individualPlants.spacing', { distance: number(recommended) })}</Typography>
+            {recommendationText && (
+              <Typography variant="body2">{recommendationText}</Typography>
             )}
             <TextField type="date" size="small" label={t('plantingPlans:columns.plantingDate')} disabled={saving}
               value={draft?.date ?? ''} onChange={event => updateDraft({ date: event.target.value })}
@@ -439,7 +467,7 @@ export function GraphicalIndividualPlantsPanel({
                 </InputAdornment>
               ) } } : undefined} />
           )}
-          {!creating && recommended !== null && <Typography variant="body2">{t('fields:individualPlants.spacing', { distance: number(recommended) })}</Typography>}
+          {!creating && recommendationText && <Typography variant="body2">{recommendationText}</Typography>}
           {canopy != null && !draft && <Typography variant="body2">{tr('canopy')}{' '}{number(Number(canopy))}</Typography>}
           {(plan || draft) && <SiteSuitabilityHints findings={plan?.site_suitability_findings} scope={parent?.kind} />}
         </Stack>

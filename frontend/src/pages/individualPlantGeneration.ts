@@ -33,6 +33,11 @@ export function intersectsPlantingPeriod(first: PlantingPeriod, second: Planting
   return first.start <= second.end && second.start <= first.end;
 }
 
+/** An undated placement can still occupy space while another plan is growing. */
+export function plantingPeriodsMayOverlap(first: PlantingPeriod | null, second: PlantingPeriod | null): boolean {
+  return first === null || second === null || intersectsPlantingPeriod(first, second);
+}
+
 export interface PlacementFrame {
   dimensions: RectSize;
   /** Extent of the parent in unrotated parcel metres, matching the graphic. */
@@ -139,7 +144,7 @@ export function collectOccupiedPlantPositions({
     const peer = planPlacementParent(plan);
     if (!peer) return [];
     const planted = savedPeriod(plan);
-    if (period && planted && !intersectsPlantingPeriod(period, planted)) return [];
+    if (!plantingPeriodsMayOverlap(period, planted)) return [];
     const peerKey = placementFrameKey(peer);
     const stems = plan.individual_positions ?? [];
     if (key === peerKey) return stems;

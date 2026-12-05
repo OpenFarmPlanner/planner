@@ -10,11 +10,13 @@ import {
 } from '../utils/numberLocalization';
 import { DraftHistoryButtons } from './GraphicalContextToolbar';
 import { GraphicalPlantingEditor } from './GraphicalPlantingEditor';
+import { GraphicalPlantingSpacingNotice } from './GraphicalPlantingSpacingNotice';
 import { CropLayoutCorrectionContent } from '../planting-plans/CropLayoutCorrectionContent';
-import { automaticRowMargins, type RowDirection } from '../planting-plans/plantLayouts';
+import { rowLayoutMargins, type RowDirection } from '../planting-plans/plantLayouts';
 import { GraphicalPlacementOptions } from './GraphicalPlacementOptions';
 import { GraphicalRowDirectionField } from './GraphicalRowDirectionField';
 import { GraphicalRowSpacingFields } from './GraphicalRowSpacingFields';
+import { positiveMetres, rowSpacingDiagnostics } from './plantingSpacingDiagnostics';
 import { useFocusAfterMenu } from './useFocusAfterMenu';
 import { getGraphicalPortalContainer } from './useGraphicalStageSize';
 import {
@@ -135,12 +137,13 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   const number = (value: number, digits = 2) => formatLocalizedNumber(value, locale, { maximumFractionDigits: digits });
   const recommendedPlantSpacing = edit.plan.layout_recommended_spacing?.in_row_m ?? null;
   const recommendedRowSpacing = edit.plan.layout_recommended_spacing?.row_m ?? null;
-  const tighter = spacing && ((recommendedPlantSpacing !== null && spacing.in_row_m < recommendedPlantSpacing)
-    || (recommendedRowSpacing !== null && spacing.row_m < recommendedRowSpacing));
+  const spacingDiagnostics = rowSpacingDiagnostics(rows, spacing,
+    { in_row_m: recommendedPlantSpacing, row_m: recommendedRowSpacing }, positiveMetres(values.plantDiameterM));
   const linkedSpacing = (recommendedRowSpacing === null || recommendedRowSpacing === recommendedPlantSpacing)
     && (values.rowSpacingM === values.inRowSpacingM || values.rowSpacingM === undefined);
-  const effectiveMargins = automaticRowMargins(cropLayoutRect(values), layout?.direction ?? 'along_length',
-    { in_row_m: values.inRowSpacingM ?? 0, row_m: values.rowSpacingM ?? 0 }, values.plantDiameterM ?? undefined);
+  const effectiveMargins = rowLayoutMargins(cropLayoutRect(values), layout?.direction ?? 'along_length',
+    { in_row_m: values.inRowSpacingM ?? 0, row_m: values.rowSpacingM ?? 0 },
+    { ...values, plantDiameterM: values.plantDiameterM ?? undefined });
   const margins = {
     marginWidth: values.marginWidthM === undefined ? values.marginM : values.marginWidthM,
     marginLength: values.marginLengthM === undefined ? values.marginM : values.marginLengthM,
@@ -165,8 +168,8 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
           {t(recovery.draft ? 'fields:graphicConflict.discardDraft' : 'fields:graphicConflict.refresh')}
         </Button>
       )}>{error ?? problem}</Alert> : hasInvalidMetric
-        ? <Alert severity="error" sx={{ py: 0 }}>{t('fields:individualPlants.invalidMetric')}</Alert> : tighter &&
-        <Typography variant="body2" color="text.secondary">{t('fields:graphical.cropLayout.tighterSpacing')}</Typography>}
+        ? <Alert severity="error" sx={{ py: 0 }}>{t('fields:individualPlants.invalidMetric')}</Alert> : spacingDiagnostics.length > 0 &&
+        <GraphicalPlantingSpacingNotice comparisons={spacingDiagnostics} />}
       onKeyDown={event => {
         if (event.key !== 'Escape' || spacingAnchor) return;
         event.preventDefault();
@@ -250,8 +253,7 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
                 }) : undefined}
                 limit={values.plantLimit} onLimitChange={plantLimit => onChange({ ...values, plantLimit })}
                 margins={margins}
-                effectiveMargins={{ marginWidth: margins.marginWidth ?? effectiveMargins.marginWidth,
-                  marginLength: margins.marginLength ?? effectiveMargins.marginLength }}
+                effectiveMargins={effectiveMargins}
                 onMarginChange={(field, value) => onChange({ ...values, marginM: undefined,
                   marginWidthM: field === 'marginWidth' ? value : margins.marginWidth,
                   marginLengthM: field === 'marginLength' ? value : margins.marginLength })}

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Field } from '../api/types';
 import {
   canvasToStem, individualCountAfterRemoval, individualRemovalBlock, isIndividualPlacement,
-  shortStemSpacing, stemToCanvas,
+  stemToCanvas,
 } from '../pages/individualPlantGeometry';
 
 const field: Field = { name: 'Orchard', location: 1, width_m: 12, length_m: 20 };
@@ -36,13 +36,6 @@ describe('individual plant geometry', () => {
     expect(canvasToStem({ x: 600, y: -20 }, { ...field, width_m: 12.005 }, surface, 0))
       .toEqual({ x_m: 12, y_m: 0 });
     expect(stemToCanvas({ x_m: 2, y_m: 4 }, { ...field, length_m: undefined }, surface, 0)).toBeNull();
-  });
-
-  it('checks the centre-to-centre spacing without using the canopy', () => {
-    const positions = [{ x_m: 0, y_m: 0 }, { x_m: 3, y_m: 4 }, { x_m: 3, y_m: 5 }];
-    expect(shortStemSpacing(positions, 5)).toEqual({ pairs: 1, closest: 1 });
-    expect(shortStemSpacing(positions, 1)).toEqual({ pairs: 0, closest: null });
-    expect(shortStemSpacing(positions, null)).toEqual({ pairs: 0, closest: null });
   });
 });
 

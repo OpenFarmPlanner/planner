@@ -623,7 +623,7 @@ test('creates, drags and edits stems with the keyboard and keeps the parcel offs
     await panel.getByRole('button', { name: 'Position hinzufügen' }).focus();
     await page.keyboard.press('Enter');
   }
-  await expect(panel.getByText(/kleinste Stammabstand beträgt 3,4 m/)).toBeVisible();
+  await expect(panel.getByTestId('planting-spacing-notice')).toContainText('Pflanzen überlappen sich und stehen enger als empfohlen.');
   await expect(panel.getByText('2 Einzelpflanzen', { exact: true })).toBeVisible();
   // Undo preserves draft identity allocation: the preview stem had the first key.
   await expect.poll(() => shape(page, 'individual-stem-new-1')).not.toBeNull();
@@ -843,6 +843,110 @@ async function expectCanopyCentered(page: Page, stemId: string) {
   expect(outline.y).toBeCloseTo(marker.y, 5);
   return marker;
 }
+
+test('distinguishes actual apple spacing, overlap and a genuine shortfall in the Graphic inspector', async ({ page, request }, info) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.clock.setFixedTime(new Date(2026, 4, 15, 12));
+  await loginWithDeterministicProject(page, request, 'graphic-apple-spacing-diagnostic', { loginAsAdmin: true });
+  const { results: [site] } = await apiRequest<PaginatedResponse<{ id: number }>>(page, 'GET', '/locations/');
+  await apiRequest(page, 'PATCH', `/locations/${site.id}/`, { width_m: 24, length_m: 30 });
+  const parcel = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    location: site.id, name: 'Apfelwiese', width_m: 14, length_m: 20,
+  });
+  const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+    start_date: '2026-01-01', end_date: '2026-12-31',
+  });
+  await apiRequest(page, 'POST', '/crops/', {
+    name: 'Apfel', life_cycle: 'perennial', standing_time_years: 15, cultivation_types: ['pre_cultivation'],
+    distance_within_row_cm: 400, row_spacing_cm: 600, estimated_canopy_diameter_m: 10,
+  });
+  await apiRequest(page, 'POST', '/crops/', {
+    name: 'Birne mit Reihenabstand', life_cycle: 'perennial', standing_time_years: 15, cultivation_types: ['pre_cultivation'],
+    row_spacing_cm: 600,
+  });
+  const early = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+    name: 'Frühe Vorkultur', life_cycle: 'annual', growth_duration_days: 10, cultivation_types: ['direct_sowing'],
+  });
+  const earlyPlan = await apiRequest<Plan>(page, 'POST', '/planting-plans/', {
+    season: season.id, crop: early.id, parcel: parcel.id, planting_date: '2026-01-15',
+    harvest_end_date: '2026-02-01', clearing_date: '2026-02-01', cultivation_type: 'direct_sowing',
+    individual_positions: [{ x_m: 2, y_m: 2 }], estimated_canopy_diameter_m: 16,
+  });
+
+  await page.goto('/app/fields-beds');
+  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await page.locator(`[data-graphical-object-target="field:${parcel.id}"]`).press('Enter');
+  await openAddIndividualPlants(page, 'Birne mit Reihenabstand');
+  const panel = individualPlantsPanel(page);
+  const notice = panel.getByTestId('planting-spacing-notice');
+  const diameter = panel.getByRole('textbox', { name: 'Pflanzendurchmesser (m)', exact: true });
+  await expect(panel.getByText('Empfohlener Reihenabstand: 6 m', { exact: true })).toBeVisible();
+  await expect(diameter).toHaveValue('');
+  await panel.getByRole('combobox', { name: 'Kultur (Sorte)', exact: true }).click();
+  await page.getByRole('option', { name: 'Apfel', exact: true }).click();
+  await expect(diameter).toHaveValue('10,00');
+  await panel.getByRole('button', { name: 'Pflanzen (0)', exact: true }).click();
+  for (const [index, x] of ['0,1', '4,1'].entries()) {
+    if (index) await panel.getByRole('button', { name: 'Weitere Pflanze setzen', exact: true }).click();
+    await panel.getByRole('textbox', { name: 'X (m)', exact: true }).fill(x);
+    await panel.getByRole('textbox', { name: 'Y (m)', exact: true }).fill('2');
+    await panel.getByRole('button', { name: 'Position hinzufügen' }).click();
+    if (!index) await expect(notice).toHaveCount(0);
+  }
+  await expect(notice).toContainText('Pflanzen überlappen sich.');
+  await expect(notice).not.toContainText('enger als empfohlen');
+  const details = notice.getByRole('button', { name: 'Abstandsdetails' });
+  await details.click();
+  await expect(notice.getByRole('definition')).toHaveText(['4 m', '4 m', '10 m']);
+  await expect(notice).not.toContainText('Frühe Vorkultur');
+  await details.click();
+
+  const selected = panel.getByTestId('selected-plant-properties');
+  await selected.getByRole('textbox', { name: 'X (m)', exact: true }).fill('0,36');
+  await selected.getByRole('textbox', { name: 'X (m)', exact: true }).press('Enter');
+  await selected.getByRole('textbox', { name: 'Y (m)', exact: true }).fill('5,99');
+  await selected.getByRole('textbox', { name: 'Y (m)', exact: true }).press('Enter');
+  await diameter.fill('3');
+  await diameter.blur();
+  await expect(notice).toContainText('Pflanzen stehen enger als empfohlen.');
+  await details.click();
+  await expect(notice.getByRole('definition')).toHaveText(['3,998 m', '4 m', '3 m']);
+  await details.click();
+  await panel.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await panel.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect(notice).toHaveCount(0);
+  await diameter.fill('10');
+  await diameter.blur();
+  await page.setViewportSize({ width: 375, height: 700 });
+  const save = panel.getByRole('button', { name: 'Speichern', exact: true });
+  const content = panel.getByTestId('graphic-planting-properties');
+  await content.evaluate(element => { element.scrollTop = element.scrollHeight; });
+  await expect(notice).toContainText('Pflanzen überlappen sich.');
+  await expect(notice).toBeInViewport();
+  await expect(save).toBeInViewport();
+  await expect(save).toBeEnabled();
+  await page.screenshot({ path: info.outputPath('mobile-spacing-notice.png'), animations: 'disabled' });
+  const response = await saveStemDraft(page, 'graphic-placement');
+  const { plans: [saved] } = await response.json() as { plans: Plan[] };
+  expect(saved).toMatchObject({ plants_count: 2, estimated_canopy_diameter_m: '10.00' });
+  expect(saved.individual_positions[1].x_m).toBe(4.1);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  // The write API prevents creating an undated stem plan. Model the read of an existing legacy plan.
+  await page.route(url => url.pathname === '/api/planting-plans/' && url.searchParams.has('individual_location'), async route => {
+    const response = await route.fetch();
+    const payload = await response.json() as PaginatedResponse<Plan>;
+    const results = payload.results.map(plan => plan.id === earlyPlan.id
+      ? { ...plan, planting_date: null, seasonal_harvest: null, actual_sowing_date: null, actual_transplanting_date: null } : plan);
+    await route.fulfill({ response, json: { ...payload, results } });
+  });
+  await page.goto(`/app/fields-beds?individualPlan=${saved.id}&locationId=${site.id}`);
+  await page.getByTestId('graphical-object-preview').getByRole('button', { name: 'Positionen bearbeiten' }).click();
+  await expect(notice).toContainText('Pflanzen überlappen sich.');
+  await notice.getByRole('button', { name: 'Abstandsdetails' }).click();
+  await expect(notice).toContainText('Frühe Vorkultur');
+  await expect(notice.getByRole('definition')).toHaveText(['1,9 m', '13 m']);
+});
 
 test('places annual beans in a mixed bed and moves the bed separately from parcel-direct stems', async ({ page, request }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });

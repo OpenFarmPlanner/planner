@@ -123,23 +123,3 @@ export function canvasToStem(
   );
   return roundStemInside({ x_m: model.x, y_m: model.y }, dimensions);
 }
-
-export function shortStemSpacing(stems: readonly StemCoordinates[], recommended: number | null) {
-  if (!recommended) return { pairs: 0, closest: null };
-  const threshold = recommended * recommended;
-  let pairs = 0;
-  let closestSquared = threshold;
-  stems.forEach((stem, index) => {
-    for (let previous = 0; previous < index; previous += 1) {
-      const peer = stems[previous];
-      const dx = stem.x_m - peer.x_m;
-      const dy = stem.y_m - peer.y_m;
-      const squared = dx * dx + dy * dy;
-      if (squared < threshold) {
-        pairs += 1;
-        closestSquared = Math.min(closestSquared, squared);
-      }
-    }
-  });
-  return { pairs, closest: pairs > 0 ? Math.sqrt(closestSquared) : null };
-}

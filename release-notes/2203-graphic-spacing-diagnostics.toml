@@ -1,0 +1,25 @@
+id = "2203-graphic-spacing-diagnostics"
+category = "improved"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "Die Grafik erklärt Überlappungen und enge Abstände beim Bearbeiten. Wenn ein Pflanzmuster nicht passt, zeigt sie das begrenzende Maß."
+
+[text.en]
+summary = "Graphic explains plant overlap and tight spacing while you edit. If a regular planting cannot fit, it shows which dimension needs more room."
+
+[text.es]
+summary = "El gráfico explica el solapamiento y la separación insuficiente al editar. Si una plantación regular no cabe, indica qué dimensión necesita más espacio."
+
+[text.fr]
+summary = "Le graphique explique le chevauchement et l’écartement insuffisant. Si le motif de plantation ne tient pas, il indique la dimension à agrandir."
+
+[text.it]
+summary = "Il grafico spiega sovrapposizioni e distanze ridotte durante la modifica. Se una piantagione regolare non entra, indica quale dimensione richiede più spazio."
+
+[text.nl]
+summary = "De grafiek verklaart overlap en krappe plantafstanden. Past een plantpatroon niet, dan zie je welke afmeting groter moet zijn."
+
+[text.pt]
+summary = "O gráfico explica sobreposições e espaçamentos reduzidos durante a edição. Se uma plantação regular não couber, indica a dimensão que precisa de mais espaço."
