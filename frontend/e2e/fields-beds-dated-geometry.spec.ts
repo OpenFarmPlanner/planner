@@ -362,11 +362,17 @@ test('recorded use links to the exact plan and task and survives removal from Gr
       crop: crop.id, bed: bed.id, season: season.id, planting_date: `${year}-01-01`,
       cultivation_type: 'direct_sowing', actual_sowing_date: `${year}-01-01`, area_usage_sqm: '2',
     });
-    const { results: events } = await apiRequest<{ results: { id: number; source_key: string }[] }>(
+    const { results: events } = await apiRequest<{
+      results: { id: number; source_key: string; due_date: string | null; status: string }[];
+    }>(
       page, 'GET', `/tasks/?planting_plan=${plan.id}&origin=automatic`,
     );
     const sowingTask = events.find(task => task.source_key === `plan:${plan.id}:event:sowing`);
     expect(sowingTask).toBeDefined();
+    const manualSowing = await post('/tasks/', {
+      title: 'Direktsaat', planting_plan: plan.id, season: season.id, due_date: sowingTask?.due_date,
+      status: sowingTask?.status,
+    });
     const title = 'Synthetic checked work';
     const recordedTask = await post('/tasks/', {
       title, planting_plan: plan.id, season: season.id, due_date: `${year}-01-01`,
@@ -384,8 +390,10 @@ test('recorded use links to the exact plan and task and survives removal from Gr
     await expect(planLink).toHaveAttribute('href', `/app/planting-plans/${plan.id}?sourceSeason=${season.id}`);
     const taskLink = removal.getByRole('link', { name: /Synthetic checked work/ });
     await expect(taskLink).toHaveAttribute('href', `/app/dashboard?taskId=${recordedTask.id}&taskSeason=${season.id}`);
-    await expect(removal.getByRole('link', { name: /^Direktsaat ·/ }))
+    await expect(removal.getByRole('link', { name: new RegExp(`^Direktsaat · .* · #${sowingTask?.id}$`) }))
       .toHaveAttribute('href', `/app/dashboard?taskId=${sowingTask?.id}&taskSeason=${season.id}`);
+    await expect(removal.getByRole('link', { name: new RegExp(`^Direktsaat · .* · #${manualSowing.id}$`) }))
+      .toHaveAttribute('href', `/app/dashboard?taskId=${manualSowing.id}&taskSeason=${season.id}`);
     const [taskPage] = await Promise.all([page.waitForEvent('popup'), taskLink.click()]);
     try {
       const taskDialog = taskPage.getByRole('dialog', { name: 'Aufgabe bearbeiten' });

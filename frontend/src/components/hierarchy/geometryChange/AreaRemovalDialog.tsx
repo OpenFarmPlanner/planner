@@ -229,10 +229,28 @@ export function AreaRemovalDialog({ request, onDone, onChecked, groupNames, cont
     return t(inside ? 'removal.deletedWithInside' : 'removal.deleted', values);
   };
 
-  const taskLink = (task: NonNullable<GeometryFinding['tasks']>[number]) => {
-    const label = [taskDisplayTitle(task, t), task.season?.label, task.due_date && date(task.due_date),
-      task.status && t(`dashboard:board.status.${task.status}`),
-      task.show_task_id ? `#${task.id}` : null].filter(Boolean).join(' · ');
+  type DependencyTask = NonNullable<GeometryFinding['tasks']>[number];
+  const taskLabel = (task: DependencyTask) => [
+    taskDisplayTitle(task, t), task.season?.label, task.due_date && date(task.due_date),
+    task.status && t(`dashboard:board.status.${task.status}`),
+  ].filter(Boolean).join(' · ');
+
+  const dependencyTasks = [
+    ...(preview?.conflicts ?? []).flatMap(conflict => conflict.tasks ?? []),
+    ...(preview?.targets ?? []).flatMap(target => target.entries?.tasks ?? []),
+  ];
+  const taskIdsByLabel = new Map<string, Set<number>>();
+  for (const task of dependencyTasks) {
+    const label = taskLabel(task);
+    const ids = taskIdsByLabel.get(label) ?? new Set<number>();
+    ids.add(task.id);
+    taskIdsByLabel.set(label, ids);
+  }
+
+  const taskLink = (task: DependencyTask) => {
+    const title = taskLabel(task);
+    const showId = task.show_task_id || (taskIdsByLabel.get(title)?.size ?? 0) > 1;
+    const label = showId ? `${title} · #${task.id}` : title;
     return <li key={task.id}>
       {task.linkable !== false && Number.isSafeInteger(task.id) && task.id > 0 ? (
         <Link component={RouterLink} to={taskDependencyPath({ id: task.id, season: task.season?.id ?? null })}

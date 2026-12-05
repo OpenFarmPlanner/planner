@@ -411,12 +411,13 @@ describe('AreaRemovalDialog', () => {
       { id: 96, title: 'Transplant', origin: 'automatic', source_key: 'plan:15:event:planting', status: 'pending', season },
       { id: 97, title: 'Start harvesting', origin: 'automatic', source_key: 'plan:15:event:harvest_start', status: 'pending', season },
       { id: 98, title: 'Direct sowing', origin: 'manual', status: 'pending', season },
+      { id: 99, title: 'Direktsaat', origin: 'manual', status: 'completed', season },
     ];
     removalPreviewMock.mockResolvedValue({ data: removal({
       targets: [{
         ...removal().targets[0], entries: {
           tasks, task_count: tasks.length, plan_count: 1, unassign_plans: 0, unassign_tasks: 0, actuals: 0,
-          allocations: 0, losses: 0, completed_tasks: 1, attachments: 0, delete_restricted: true,
+          allocations: 0, losses: 0, completed_tasks: 2, attachments: 0, delete_restricted: true,
         },
       }],
     }) });
@@ -424,8 +425,10 @@ describe('AreaRemovalDialog', () => {
       kind: 'field', targets: [{ id: 5, name: 'Frühbeete Nord' }], season: 9,
     }} onDone={vi.fn()} /></MemoryRouter>);
 
-    expect(await screen.findByRole('link', { name: 'Direktsaat · 2026 · Erledigt' }))
+    expect(await screen.findByRole('link', { name: 'Direktsaat · 2026 · Erledigt · #95' }))
       .toHaveAttribute('href', '/app/dashboard?taskId=95&taskSeason=9');
+    expect(screen.getByRole('link', { name: 'Direktsaat · 2026 · Erledigt · #99' }))
+      .toHaveAttribute('href', '/app/dashboard?taskId=99&taskSeason=9');
     expect(screen.getByRole('link', { name: 'Pflanzen · 2026 · Offen' })).toBeVisible();
     expect(screen.getByRole('link', { name: 'Ernte beginnen · 2026 · Offen' })).toBeVisible();
     expect(screen.getByRole('link', { name: 'Direct sowing · 2026 · Offen' })).toBeVisible();
