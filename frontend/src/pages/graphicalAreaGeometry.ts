@@ -222,10 +222,12 @@ export function getSchematicLocationLayout(
   }
   const storedFieldRects = placeFieldRects(defaultFieldRects, savedPositions, fieldsContentSize);
   const storedFieldBounds = getContentBoundsFromRects(storedFieldRects);
+  const sceneOrigin = savedBoundaryOrigin ?? (storedFieldBounds
+    ? { x: storedFieldBounds.minX, y: storedFieldBounds.minY } : { x: originX, y: originY });
   const storedBoundary = getLocationBoundaryRect(
     location,
     FIELD_WORLD_PX_PER_METER,
-    savedBoundaryOrigin ?? (storedFieldBounds ? { x: storedFieldBounds.minX, y: storedFieldBounds.minY } : { x: originX, y: originY }),
+    sceneOrigin,
   );
   const storedContentSize = {
     width: Math.max(fieldsContentSize.width, storedBoundary ? storedBoundary.x + storedBoundary.width + LOCATION_LAYOUT_PADDING : 0),
@@ -241,6 +243,7 @@ export function getSchematicLocationLayout(
   }));
   return {
     location, defaultFieldRects, fieldViewModels, rotation,
+    sceneOrigin, storedContentSize,
     boundary: storedBoundary ? rotateRect(storedBoundary, storedContentSize, rotation) : null,
     unsavedBoundaryOrigin: storedBoundary && !savedBoundaryOrigin ? { x: storedBoundary.x, y: storedBoundary.y } : null,
     contentWidth: rotatedContent.width,

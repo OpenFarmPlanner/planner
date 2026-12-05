@@ -49,12 +49,23 @@ from farm.models import (
     Task,
 )
 from farm.planning.crop_layout_consequences import assess_crop_layout, read_layout_confirmation
+from farm.planning.crop_layout_conversion import (
+    ConversionConflict,
+    CropLayoutConversionSerializer,
+    convert_crop_layout,
+)
 from farm.planning.crop_layout_moves import (
     CropLayoutMoveReceiptSerializer,
     CropLayoutMoveSerializer,
     move_crop_layouts,
 )
-from farm.planning.crop_layout_writes import LAYOUT_FIELDS, SPACING_FIELDS, commit_crop_layout
+from farm.planning.crop_layout_writes import (
+    LAYOUT_FIELDS,
+    SPACING_FIELDS,
+    commit_crop_layout,
+    record_crop_layout_creation,
+)
+from farm.planning.direct_crop_layout import direct_layout_geometry_issue, pin_direct_layout_frame
 from farm.planning.graphic_group import GraphicGroupSerializer, commit_graphic_group
 from farm.planning.individual_graphic_writes import (
     GraphicMoveRequestSerializer,
@@ -597,10 +608,11 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
             if name == 'field':
                 area_filter |= Q(parcel_id=area_id)
             if name == 'location':
-                area_filter |= Q(site_id=area_id)
+                area_filter |= Q(site_id=area_id) | Q(direct_area=True, parcel__location_id=area_id)
             if name == 'individual_location':
                 area_filter |= Q(individual_bed=True, bed__field__location_id=area_id)
                 area_filter |= Q(site_id=area_id)
+                area_filter &= PlantingPlan.individual_placements()
             queryset = queryset.filter(area_filter)
         return queryset
 
@@ -662,11 +674,23 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
             When(carried_over, then=Value(True)), default=Value(False), output_field=BooleanField(),
         ))
 
+    def create(self, request, *args, **kwargs):
+        response = super().create(request, *args, **kwargs)
+        batch = getattr(self, '_created_layout_batch', None)
+        if batch is not None:
+            response.data['undo_batch_id'] = batch
+        return response
+
     @transaction.atomic
     def perform_create(self, serializer: PlantingPlanSerializer) -> None:
         data = serializer.validated_data
         serializer.check_layout_occupancy(self.request.active_project)
-        direct_parent = data.get('parcel') or data.get('site')
+        if data.get('direct_area') and data.get('layout'):
+            pin_direct_layout_frame(
+                self.request.active_project, data.get('parcel') or data['site'],
+                serializer.layout_scene, user_name=_current_actor_label(self.request),
+            )
+        direct_parent = None if data.get('direct_area') else data.get('parcel') or data.get('site')
         parent = data.get('bed') if data.get('individual_bed') else direct_parent
         if parent is not None:
             lock_and_check_individual_crop(data['crop'])
@@ -680,8 +704,13 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
         instance = serializer.save(
             created_by=current_user, updated_by=current_user, project=self.request.active_project, **extra_fields,
         )
-        generate_plan_tasks(instance)
-        self.record_revision(instance, EntityRevision.ACTION_CREATED)
+        if instance.layout.get('procedural'):
+            self._created_layout_batch = record_crop_layout_creation(
+                self, instance, serializer.layout_scene
+            )
+        else:
+            generate_plan_tasks(instance)
+            self.record_revision(instance, EntityRevision.ACTION_CREATED)
 
     @transaction.atomic
     def update(self, request, *args, **kwargs):
@@ -772,7 +801,11 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
                 detail='The allocation changed. Reload it and review the placement.',
                 status_code=status.HTTP_409_CONFLICT,
             )
-        batch_id = commit_crop_layout(self, plan, proposed, values) if values else None
+        batch_id = commit_crop_layout(
+            self, plan, proposed, values,
+            allow_redo=plan.direct_area or bool((plan.layout or proposed.layout).get('procedural')),
+            graphic_scene=serializer.layout_scene,
+        ) if values else None
         return Response({**self.get_serializer(proposed).data, 'undo_batch_id': batch_id})
 
     def _validated_layout_placement(
@@ -783,9 +816,10 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
         spacing = {name: data[name] for name in SPACING_FIELDS if name in data}
         if layout_input is ...:
             layout_input = self.request.data['layout']
-        serializer = self.get_serializer(
-            plan, data={'layout': layout_input, **spacing}, partial=True,
-        )
+        payload = {'layout': layout_input, **spacing}
+        if 'graphic_scene' in data:
+            payload['graphic_scene'] = data['graphic_scene']
+        serializer = self.get_serializer(plan, data=payload, partial=True)
         season_id = resolve_season_id_from_request(self.request)
         if not serializer.get_layout_location_id(plan) or plan.season_id != season_id:
             return api_error_response(
@@ -796,6 +830,13 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
         layout = data['layout']
         if layout is None and not plan.layout:
             raise serializers.ValidationError({'layout': 'This plan has no graphical placement.'})
+        if layout is None and plan.direct_area:
+            if issue := direct_layout_geometry_issue(plan, data.get('graphic_scene')):
+                return api_error_response(
+                    code=issue,
+                    detail='Review the current growing areas before removing this placement.',
+                    status_code=status.HTTP_409_CONFLICT,
+                )
         if layout is not None and layout['kind'] != ('rows' if plan.row_count else 'area'):
             raise serializers.ValidationError({
                 'layout': 'Place the existing area or rows representation.',
@@ -816,6 +857,19 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
             conflict=GraphicConflict.from_updated_record('crop_layout', plan, expected)
             .payload(self.request),
         )
+
+    @extend_schema(request=CropLayoutConversionSerializer)
+    @action(detail=True, methods=['post'], url_path='layout-conversion')
+    @transaction.atomic
+    def layout_conversion(self, request, pk: str | None = None) -> Response:
+        payload = CropLayoutConversionSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        lock_crop_layout_project(request.active_project.pk)
+        self._lock_plan()
+        plan = self.get_object()
+        if not plan.season_id or plan.season_id != resolve_season_id_from_request(request):
+            raise ConversionConflict('changed')
+        return Response(convert_crop_layout(self, plan, payload.validated_data))
 
     @action(detail=True, methods=['patch'], url_path='individual-placement')
     @transaction.atomic
@@ -939,6 +993,11 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
         if self.action in {'update', 'partial_update'}:
             self._require_checked_ordinary_layout(serializer)
         serializer.check_layout_occupancy(self.request.active_project)
+        if plan.direct_area and not plan.layout and data.get('layout'):
+            pin_direct_layout_frame(
+                self.request.active_project, plan.crop_layout_parent, serializer.layout_scene,
+                user_name=_current_actor_label(self.request),
+            )
         crop = data.get('crop')
         if plan.is_individual and crop is not None and crop.pk != plan.crop_id:
             lock_and_check_individual_crop(crop)

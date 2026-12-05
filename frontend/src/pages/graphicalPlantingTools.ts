@@ -1,4 +1,5 @@
-import type { Bed, Crop, PlantingPlan, StemCoordinates } from '../api/types';
+import type { Crop, GraphicPlacementScene, PlantLayout, PlantingPlan, StemCoordinates } from '../api/types';
+import { layoutRowPattern, rowFootprint } from '../planting-plans/plantLayouts';
 import type { CropLayoutCreation } from './useCropLayoutEdit';
 import type { GraphicPlacementContext, GraphicPlacementError } from './graphicalPlantPlacement';
 import type { Rect } from './graphicalLayoutUtils';
@@ -9,7 +10,6 @@ import { matchesPlacementParent, roundMeters, type PlacementParent } from './ind
 import {
   areaFromCorners, areaPlants, clampToBounds, createTargetFrame, insetRect, rowPoints, type PlantingTool, type TargetFrame,
 } from './individualPlantTools';
-import { individualCropDefaults } from './plantingPlansUtils';
 import type { DraftArea, DraftStem, PlantingToolSettings, PointToAdd } from './useIndividualPlants';
 
 interface ToolDraft {
@@ -27,11 +27,11 @@ interface ToolDraft {
 export interface PlantingToolInput {
   draft: ToolDraft;
   context: GraphicPlacementContext;
+  layoutScene?: GraphicPlacementScene;
   crops: readonly Crop[];
   plans: readonly PlantingPlan[];
   period: PlantingPeriod | null;
   settings: PlantingToolSettings;
-  beds: ReadonlyMap<number | undefined, Bed>;
 }
 
 export interface ToolSegment {
@@ -42,16 +42,17 @@ export interface ToolSegment {
   points: StemCoordinates[];
   /** Only for area fills: why nothing or less than expected fits. */
   fill: RegularPlantPreview | null;
+  layout?: PlantLayout;
+  count?: number;
 }
 
 export interface ToolArea extends DraftArea { keys: string[] }
 
 /**
  * The row and area tools of the Graphic planting editor (#2117), in the draft target's metres:
- * previews, resolved stems for the draft, the drawn areas and the hand-off of a vegetable area in
- * a measured bed to its bed-bound crop layout.
+ * New regular plantings use crop layouts. Existing individual drafts retain their stem editing tools.
  */
-export function createPlantingTools({ draft, context, crops, plans, period, settings, beds }: PlantingToolInput) {
+export function createPlantingTools({ draft, context, layoutScene, crops, plans, period, settings }: PlantingToolInput) {
   const target = draft.parent;
   const frame: TargetFrame | null = createTargetFrame(point => context.projectToWorld(target, point));
   const geometry = context.generationGeometry(target);
@@ -69,13 +70,43 @@ export function createPlantingTools({ draft, context, crops, plans, period, sett
   };
   const { marginWidth, marginLength } = marginsFor(geometry?.bounds ?? null);
   const countLimit = individualPositionLimit(draft.count);
-  const bed = target.kind === 'bed' ? beds.get(target.id) : undefined;
-  const bedSize = bed && !bed.geometry?.reference && Number(bed.width_m) > 0 && Number(bed.length_m) > 0
-    ? { widthM: Number(bed.width_m), lengthM: Number(bed.length_m) } : null;
-  // An area of vegetables in a measured bed stays one editable crop layout instead of a record
-  // per plant. Crops with a diameter (trees, shrubs) are true individuals; Single and Row always are.
-  const trueIndividual = Number(crop && draft.crop !== null && individualCropDefaults(draft.crop, crops).canopy) > 0;
-  const bedLayout = Boolean(bedSize && crop && !draft.planId && !trueIndividual);
+  const regularLayout = !draft.planId;
+  const spacing = plantSpacing && rowSpacing ? { in_row_m: plantSpacing, row_m: rowSpacing } : null;
+  const layoutMargins = (size: Rect, along = settings.along) => {
+    const margins = defaultEdgeMargins({ plantSpacing, rowSpacing }, along, Number(draft.canopy), size, 1000);
+    const [acrossWidth, acrossLength] = along === 'width' ? [plantSpacing, rowSpacing] : [rowSpacing, plantSpacing];
+    return {
+      margin_width_m: settings.marginWidth ?? (margins.marginWidth !== (acrossWidth ?? 0) / 2 ? margins.marginWidth : undefined),
+      margin_length_m: settings.marginLength ?? (margins.marginLength !== (acrossLength ?? 0) / 2 ? margins.marginLength : undefined),
+    };
+  };
+  const areaLayout = (rect: Rect): PlantLayout => {
+    const along = settings.along === 'width' || rect.width > rect.height ? 'width' : 'length';
+    return {
+      kind: spacing ? 'rows' : 'area', x_m: rect.x, y_m: rect.y, width_m: rect.width, length_m: rect.height,
+      procedural: true,
+      ...(spacing && {
+        direction: along === 'width' ? 'across_width' : 'along_length',
+        ...layoutMargins(rect, along),
+      }),
+    };
+  };
+  const rowLayout = (start: StemCoordinates, end: StemCoordinates): PlantLayout | undefined => {
+    const dx = end.x_m - start.x_m, dy = end.y_m - start.y_m;
+    const length = roundMeters(Math.hypot(dx, dy));
+    if (!length || !spacing) return undefined;
+    const angle = roundMeters(Math.atan2(dx, dy) * 180 / Math.PI);
+    const clearance = settings.marginWidth ?? Math.max(spacing.row_m / 2, Number(draft.canopy ?? 0) / 2);
+    const width = Math.ceil(100 * Math.max(spacing.row_m, 2 * clearance) - 1e-8) / 100;
+    const box = rowFootprint({ x: 0, y: 0, width, height: length }, angle).bounds;
+    return {
+      kind: 'rows', procedural: true, angle_deg: angle, direction: 'along_length',
+      x_m: roundMeters((start.x_m + end.x_m - box.width) / 2),
+      y_m: roundMeters((start.y_m + end.y_m - box.height) / 2),
+      width_m: width, length_m: length,
+      ...layoutMargins({ x: 0, y: 0, width, height: length }, 'length'),
+    };
+  };
 
   // Drawn points snap to centimetres, the precision of typed positions, and stay inside the target.
   const toTarget = (world: { x: number; y: number }) => {
@@ -104,6 +135,13 @@ export function createPlantingTools({ draft, context, crops, plans, period, sett
     const start = toTarget(startWorld);
     const end = toTarget(endWorld);
     if (!start || !end) return null;
+    if (regularLayout) {
+      const rect = areaFromCorners(start, end);
+      const layout = tool === 'row' ? rowLayout(start, end) : rect ? areaLayout(rect) : undefined;
+      const pattern = layout && spacing ? layoutRowPattern(layout, spacing) : null;
+      return { tool, start, end, rect: tool === 'area' ? rect : null, layout, points: [], fill: null,
+        count: pattern ? pattern.rows.count * pattern.plants.count : spacing ? 0 : undefined };
+    }
     if (tool === 'row') {
       // A row keeps the same clearance from the target's edges as a fill.
       const inner = geometry && insetRect(geometry.bounds, marginWidth ?? 0, marginLength ?? 0);
@@ -111,7 +149,7 @@ export function createPlantingTools({ draft, context, crops, plans, period, sett
       return { tool, start, end, rect: null, points, fill: null };
     }
     const rect = areaFromCorners(start, end);
-    const fill = rect && !bedLayout ? fillArea(rect) : null;
+    const fill = rect ? fillArea(rect) : null;
     return { tool, start, end, rect, points: fill?.positions ?? [], fill };
   };
 
@@ -134,28 +172,29 @@ export function createPlantingTools({ draft, context, crops, plans, period, sett
     else areas.push({ ...stem.area, keys: [stem.key] });
   }
 
-  /** The bed-bound crop layout a vegetable area becomes; the crop layout editor takes over. */
-  const bedLayoutCreation = (rect: Rect, name: string): CropLayoutCreation | null => {
-    if (!bedLayout || !bedSize || !crop || draft.crop === null || !draft.cultivation || target.kind !== 'bed') return null;
-    const spacing = plantSpacing && rowSpacing ? { in_row_m: plantSpacing, row_m: rowSpacing } : null;
+  const layoutCreation = (layout: PlantLayout, name: string): CropLayoutCreation | null => {
+    if (!regularLayout || draft.stems.length || !geometry || !crop || draft.crop === null || !draft.cultivation) return null;
     const recommended = cropSpacing.plantSpacing && cropSpacing.rowSpacing
       ? { in_row_m: cropSpacing.plantSpacing, row_m: cropSpacing.rowSpacing } : null;
     return {
       input: {
-        crop: draft.crop, bed: target.id, planting_date: draft.date, cultivation_type: draft.cultivation, notes: '',
+        crop: draft.crop, planting_date: draft.date, cultivation_type: draft.cultivation, notes: '',
+        bed: target.kind === 'bed' ? target.id : null, placement_mode: 'area',
+        ...(target.kind === 'field' && { parcel: target.id }),
+        ...(target.kind === 'location' && { site: target.id }),
+        ...(target.kind !== 'bed' && { graphic_scene: layoutScene }),
       },
-      layout: {
-        kind: spacing ? 'rows' : 'area', x_m: rect.x, y_m: rect.y, width_m: rect.width, length_m: rect.height,
-        ...(spacing && { direction: settings.along === 'width' ? 'across_width' : 'along_length' }),
-      },
-      name, bed: bedSize, spacing, recommendedSpacing: recommended,
-      // Until a direction is chosen, rows follow the longer side of the layout, as before (#1582).
-      suggestDirection: Boolean(spacing) && settings.along === 'length',
+      layout, name, bed: { widthM: geometry.bounds.width, lengthM: geometry.bounds.height },
+      spacing, recommendedSpacing: recommended,
+      suggestDirection: layout.kind === 'rows' && layout.angle_deg === undefined && settings.along === 'length',
     };
   };
 
   return {
-    frame, geometry, plantSpacing, rowSpacing, marginWidth, marginLength, bedLayout, segment, resolve, areas, fillArea, bedLayoutCreation,
+    frame, geometry, plantSpacing, rowSpacing, marginWidth, marginLength, regularLayout, segment, resolve, areas,
+    fillArea, areaLayout, layoutCreation,
+    layoutInputProblem: settings.marginWidth === null || settings.marginLength === null ? 'margin'
+      : settings.plantSpacing === null || settings.rowSpacing === null ? 'spacing' : null,
     /** The whole usable space of the target, as an area. */
     targetRect: geometry?.bounds ?? null,
   };

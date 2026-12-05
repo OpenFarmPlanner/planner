@@ -170,6 +170,7 @@ import {
 } from "./individualPlantGeometry";
 import { individualPlantGraphicPath } from "../planting-plans/individualPlantRoutes";
 import { explicitRowFields, hasExplicitRows, type ExplicitRowFields } from "../planting-plans/explicitRows";
+import { isDirectAreaPlacement } from "../planting-plans/cropLayoutPlacement";
 import { useIndividualPlanGeneration } from '../planting-plans/useIndividualPlanGeneration';
 import { IndividualPlanGenerationRequest } from '../planting-plans/IndividualPlanGenerationRequest';
 import {
@@ -255,6 +256,10 @@ const formatGridDate = (date: Date | null | undefined) => date ? formatCalendarD
 const isCarriedOverPlan = (row: PlantingPlanRow): boolean => Boolean(row.carried_over);
 const duplicatePlanRow = (row: PlantingPlanRow): PlantingPlanRow => ({
   ...row,
+  ...(isDirectAreaPlacement(row) && {
+    parcel: null, site: null, layout: null, bed: 0,
+    location_name: undefined, field_name: undefined, site_name: undefined,
+  }),
   ...Object.fromEntries(Object.values(ACTUAL_DATE_FIELDS).map(field => [field, null])),
   id: -Date.now(),
   isNew: true,
@@ -1184,7 +1189,8 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
           const draft = isEditing
             ? params.api.getRowWithUpdatedValues(params.id, params.field) as PlantingPlanRow
             : row;
-          const placement = planPlacementParent(row);
+          const parent = planPlacementParent(row);
+          const placement = isIndividualPlacement(row) ? parent : null;
           const path = getBedPath(row);
           return (
             <PlantingPlanBedCell
@@ -1203,7 +1209,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
               } : undefined}
               numberLocale={numberLocale}
               hasFocus={params.hasFocus}
-              readOnly={Boolean(row.carried_over || (placement && !row.isNew))}
+              readOnly={Boolean(row.carried_over || (parent && !row.isNew))}
               rowId={params.id}
               field={params.field}
               onSelect={(nextBedId, freeAreaSqm) => applyBedSelection(params.id, row, nextBedId, freeAreaSqm)}
@@ -2277,6 +2283,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
 
   // The edited plan's own removed bed stays its current value, shown but not selectable.
   const mobileEditRow = mobileEditId === null ? undefined : mobileRows.find((row) => row.id === mobileEditId);
+  const mobileDirectArea = mobileEditRow && isDirectAreaPlacement(mobileEditRow) ? mobileEditRow : null;
   const mobileEditBedOptions = mobileEditRow && getHistoricalAreaKind(mobileEditRow) === "bed"
     ? [{
       value: Number(mobileEditRow.bed), label: getBedAreaLabel(mobileEditRow),
@@ -2294,7 +2301,10 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     const problem = planFormProblem(
       mobileCreateForm, findPlanCrop(crops, mobileCreateForm.crop),
       { bounds: seasonBounds, contains: isPlantingDateWithinSeason }, numberLocale, t,
-      { individual: Boolean(readIndividualPlacementChoice(mobileCreateForm.bed)) },
+      {
+        individual: Boolean(readIndividualPlacementChoice(mobileCreateForm.bed)),
+        requiresBed: !mobileDirectArea,
+      },
     );
     if (problem) setMobileCreateError(problem);
     return problem === null;
@@ -2533,7 +2543,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       mobileLastEditedField === "plants_count" ||
       (!mobileLastEditedField && !hasAreaInput && hasPlantsInput));
     let areaPayload: Partial<PlantingPlan> = {};
-    if (hasAreaInput || (hasPlantsInput && usePlantsInput)) {
+    if (!mobileDirectArea?.layout && (hasAreaInput || (hasPlantsInput && usePlantsInput))) {
       areaPayload = {
         area_input_value: usePlantsInput
           ? parsedPlants ?? undefined
@@ -2546,7 +2556,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     try {
       await plantingPlanAPI.update(mobileEditId, {
         crop: Number(mobileCreateForm.crop),
-        bed: Number(mobileCreateForm.bed),
+        bed: mobileDirectArea ? undefined : Number(mobileCreateForm.bed),
         planting_date: updateDateIso,
         ...getMobilePropagationChange(mobileCreateForm),
         cultivation_type: mobileCreateForm.cultivation_type,
@@ -2787,9 +2797,10 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
                     sowingDate={item.planned_sowing_date ?? getRowSowingSchedule(item)?.sowingDate}
                   />
                   <Typography variant="body2"><strong>{t("plantingPlans:columns.cultivationType")}:</strong> <SearchHighlightedText text={getCultivationTypeLabel(item) || "—"} /></Typography>
-                  <Typography variant="body2"><strong>{t(item.parcel ? 'fields:individualPlants.onParcel'
+                  <Typography variant="body2"><strong>{t(item.site ? 'fields:individualPlants.atLocation' : item.parcel ? 'fields:individualPlants.onParcel'
                     : isIndividualPlacement(item) ? 'fields:individualPlants.inBed' : 'plantingPlans:columns.bed')}:</strong>{' '}
-                    <SearchHighlightedText text={isIndividualPlacement(item) ? markHistoricalArea(getGridBedLabel(item), item) : getBedLabelForRow(item)} />
+                    <SearchHighlightedText text={item.parcel || item.site || isIndividualPlacement(item)
+                      ? markHistoricalArea(getGridBedLabel(item), item) : getBedLabelForRow(item)} />
                   </Typography>
                   {PLANTING_PLAN_DATE_COLUMNS.map(field => {
                     const dates = getColumnDates(item, field);
@@ -2910,7 +2921,10 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
             api={plantingPlanGridAPI}
             dialogEditFields={PLANTING_PLAN_DIALOG_EDIT_FIELDS}
             isStandaloneEditCell={isActualDateEditor}
-            getCellReadOnlyReason={(row, field) => isIndividualPlacement(row) && (field === 'area_m2'
+            getCellReadOnlyReason={(row, field) => isDirectAreaPlacement(row) && (field === 'bed'
+              || (row.layout && (field === 'area_m2' || field === 'plants_count')))
+              ? t('fields:graphical.cropLayout.editAction')
+              : isIndividualPlacement(row) && (field === 'area_m2'
               || (!row.isNew && field === 'bed'))
               ? t('fields:individualPlants.editInGraphic')
               : field === 'plants_count' && hasExplicitRows(row)
@@ -3023,6 +3037,10 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
               }
               return countWasEdited ? { ...apiData, individual_count: exactIndividualCount(row.plants_count),
                 placement_updated_at: row.updated_at } : apiData;
+            }
+            if (isDirectAreaPlacement(row) && row.layout) {
+              lastEditedFieldRef.current = null;
+              return apiData;
             }
             // Determine which field to send based on last edit
             const source = lastEditedFieldRef.current || "area_m2";
@@ -3281,6 +3299,11 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         }
         cropOptions={cropOptions}
         bedOptions={mobileEditId ? mobileEditBedOptions : mobileCreateForm.crop ? mobilePlacementOptions : bedOptions}
+        hideBed={Boolean(mobileDirectArea)}
+        placement={mobileDirectArea && <Typography variant="body2">
+          {markHistoricalArea(getGridBedLabel(mobileDirectArea), mobileDirectArea)}
+        </Typography>}
+        placementAreaSqm={mobileDirectArea?.layout ? getDerivedAreaFromRow(mobileDirectArea) : null}
         submitting={savingMobileIndividual}
         cultivationTypeOptions={cultivationTypeOptions}
         numberLocale={numberLocale}
@@ -3298,7 +3321,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         getPlantingDateFromSowingDate={getMobilePlantingDateFromSowingDate}
         onLinkedFieldEdited={handleMobileLinkedFieldEdited}
         plantsFromRows={mobileFormRows !== null}
-        rotation={{
+        rotation={mobileDirectArea ? undefined : {
           planId: mobileEditId,
           cultureLabel: cropOptions.find((option) => String(option.value) === mobileCreateForm.crop)?.label ?? "",
           bedLabel: bedById.get(Number(mobileCreateForm.bed))?.name ?? "",

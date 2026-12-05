@@ -19,6 +19,7 @@ export interface MoveSelectionGroup<Kind extends MoveKind = AreaMoveKind> {
   kind: Kind;
   /** The location of parcels, the parcel of beds, or the bed of crop layouts. */
   parentId: number;
+  parentType?: 'bed' | 'field' | 'location';
   /** The stored area the positions must stay inside: a parcel's inner frame, or a location's workspace or boundary. */
   bounds: { x?: number; y?: number; width: number; height: number };
   /** How the parent's stored frame is turned on the canvas; arrow keys follow what is drawn. */
@@ -44,19 +45,19 @@ export type MoveTarget<Kind extends MoveKind = AreaMoveKind> = Omit<MoveSelectio
 
 export function selectionGroups<Kind extends MoveKind>(selection: MoveSelection<Kind> | null): MoveSelectionGroup<Kind>[] {
   if (!selection) return [];
-  const { locationId, kind, parentId, bounds, rotation, viewSize, items, peers } = selection;
-  return [{ locationId, kind, parentId, bounds, rotation, viewSize, items }, ...(peers ?? [])];
+  const { locationId, kind, parentId, parentType, bounds, rotation, viewSize, items, peers } = selection;
+  return [{ locationId, kind, parentId, parentType, bounds, rotation, viewSize, items }, ...(peers ?? [])];
 }
 
 const sameGroup = (a: MoveTarget<MoveKind>, b: MoveTarget<MoveKind>) =>
-  a.locationId === b.locationId && a.kind === b.kind && a.parentId === b.parentId;
+  a.locationId === b.locationId && a.kind === b.kind && a.parentId === b.parentId && a.parentType === b.parentType;
 
 export function groupMoveTargets<Kind extends MoveKind>(
   entries: readonly { target: MoveTarget<Kind>; item: MoveSelectionItem }[],
 ): MoveSelectionGroup<Kind>[] {
   const grouped = new Map<string, MoveSelectionGroup<Kind>>();
   for (const { target, item } of entries) {
-    const key = `${target.locationId}:${target.kind}:${target.parentId}`;
+    const key = `${target.locationId}:${target.kind}:${target.parentType ?? ''}:${target.parentId}`;
     const group = grouped.get(key);
     if (group) group.items.push(item);
     else grouped.set(key, { ...target, items: [item] });

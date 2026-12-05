@@ -13,7 +13,7 @@ constant query (a new prefetch) is normally fine; a count that grows with
 `ROW_COUNT` is an N+1 and needs a queryset fix, not a bigger number here.
 """
 
-from datetime import date
+from datetime import date, timedelta
 
 from django.contrib.auth import get_user_model
 from django.db import connection
@@ -928,6 +928,14 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
 
     def test_individual_plans_use_joined_bed_and_parcel_ancestry(self):
         url = f'/openfarmplanner/api/planting-plans/?individual_location={self.location.pk}'
+        layouts_url = f'/openfarmplanner/api/planting-plans/?location={self.location.pk}'
+        today = timezone.localdate()
+        layout_season = Season.objects.create(
+            project=self.project, start_date=today, end_date=today + timedelta(days=180),
+        )
+        for parent in (self.field, self.location):
+            parent.width_m = parent.length_m = 10
+            parent.save(update_fields=['width_m', 'length_m'])
         for index in range(ROW_COUNT):
             shared = {
                 'project': self.project, 'crop': self.crops[index], 'season': self.seasons[index],
@@ -936,10 +944,19 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             PlantingPlan.objects.create(parcel=self.field, **shared)
             PlantingPlan.objects.create(bed=self.bed, individual_bed=True, **shared)
             PlantingPlan.objects.create(site=self.location, **shared)
+            direct = {
+                **shared, 'direct_area': True, 'area_usage_sqm': 1,
+                'season': layout_season, 'planting_date': today,
+                'layout': {'kind': 'area', 'x_m': 0, 'y_m': 0, 'width_m': 1, 'length_m': 1},
+            }
+            PlantingPlan.objects.create(parcel=self.field, **direct)
+            PlantingPlan.objects.create(site=self.location, **direct)
             if index == 0:
                 with CaptureQueriesContext(connection) as baseline:
                     response = self.client.get(url)
                 self.assertEqual(response.data['count'], 3)
+                with CaptureQueriesContext(connection) as layout_queries:
+                    self.client.get(layouts_url)
         with self.assertNumQueries(len(baseline)):
             response = self.client.get(url)
         self.assertEqual(response.data['count'], 3 * ROW_COUNT)
@@ -952,6 +969,12 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
                 ('individual_site', self.location.pk),
             },
         )
+        with self.assertNumQueries(len(layout_queries)):
+            response = self.client.get(layouts_url, {'page_size': 200})
+        layouts = [plan for plan in response.data['results'] if plan['layout']]
+        self.assertEqual(len(layouts), 2 * ROW_COUNT)
+        self.assertEqual({(plan['placement_mode'], plan['layout_location_id']) for plan in layouts},
+                         {('area', self.location.pk)})
 
     def test_individual_hierarchy_summaries_keep_query_count_constant(self):
         url = '/openfarmplanner/api/planting-plans/?individual_only=true'

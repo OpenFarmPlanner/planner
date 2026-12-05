@@ -1,6 +1,7 @@
 """API endpoints for the farm structure domain (locations, fields, beds, layouts)."""
 
 import logging
+from contextlib import contextmanager
 
 from django.core import signing
 from django.db import IntegrityError, transaction
@@ -53,6 +54,11 @@ from farm.services.graphic_area_moves import (
     load_graphic_area_scene,
     move_graphic_areas,
 )
+from farm.services.graphic_child_placement import (
+    automatic_child_position,
+    check_child_area_position,
+    placed_direct_layouts,
+)
 from farm.services.growing_area_geometry import (
     batched_initial_versions,
     geometry_creation_season,
@@ -80,11 +86,12 @@ from .serializers import (
 logger = logging.getLogger(__name__)
 
 
+@contextmanager
 def creation_season(request):
     """New areas start in the season the user has selected (X-Season-Id)."""
-    return geometry_creation_season(
-        project_season(request.active_project, resolve_season_id_from_request(request)),
-    )
+    season = project_season(request.active_project, resolve_season_id_from_request(request))
+    with geometry_creation_season(season):
+        yield season
 
 
 BULK_BED_UNDO_SALT = 'farm.bulk_bed_create.undo'
@@ -101,9 +108,21 @@ def _layout_scene_payload(scene: GraphicAreaScene) -> dict:
 
 def _begin_area_position_edit(serializer, placement, parent_field):
     graphic = serializer.validated_data.pop('graphic_position_edit', False) or placement is not None
-    if graphic or parent_field in serializer.validated_data:
+    geometry_keys = {parent_field, 'width_m', 'length_m', 'area_sqm'}
+    if graphic or geometry_keys.intersection(serializer.validated_data):
         lock_crop_layout_project(serializer.instance.project_id)
     return graphic
+
+
+def _place_new_child(parent, area, placement, crops, *, user_name, boundary=None):
+    if placement is None:
+        placement = automatic_child_position(parent, area, crops)
+    if placement is None:
+        return None
+    check_child_area_position(parent, area, placement, crops, boundary=boundary)
+    if isinstance(area, Bed):
+        return create_bed_layout(area, placement, user_name=user_name)
+    return create_field_layout(area, placement, user_name=user_name, boundary=boundary)
 
 
 class BedLayoutByLocationView(ProjectHistoryActorMixin, APIView):
@@ -148,6 +167,7 @@ class BedLayoutByLocationView(ProjectHistoryActorMixin, APIView):
 
         self.bind_project_history_actor(active_project)
         lock_crop_layout_project(active_project.pk)
+        location.refresh_from_db()
         ensure_project_checkpoint(active_project)
         pin_missing_only = (
             isinstance(request.data, dict) and request.data.get('pin_missing_only') is True
@@ -156,14 +176,19 @@ class BedLayoutByLocationView(ProjectHistoryActorMixin, APIView):
             raise DRFValidationError({
                 'location_boundary': 'Only missing placements can be pinned.',
             })
+        boundary_changed = (
+            boundary_present and boundary_origin != serialize_location_boundary(location)
+        )
+        site_crops = placed_direct_layouts(location) if field_payload or boundary_changed else ()
         outcome = save_location_layouts(
             location, bed_payload, field_payload, user_name=_current_actor_label(request),
-            pin_missing_only=pin_missing_only,
+            pin_missing_only=pin_missing_only, site_crops=site_crops,
+            proposed_boundary=boundary_origin,
         )
-        if pin_missing_only and outcome.error_detail:
+        if (pin_missing_only or (boundary_changed and site_crops)) and outcome.error_detail:
             raise DRFValidationError({'layout': outcome.error_detail})
-        if boundary_present and not outcome.error_detail and save_location_boundary(
-            location, boundary_origin, user_name=_current_actor_label(request)
+        if boundary_changed and not outcome.error_detail and save_location_boundary(
+            location, boundary_origin, user_name=_current_actor_label(request),
         ):
             outcome.changed_count += 1
         if outcome.changed_count:
@@ -221,7 +246,7 @@ class LocationViewSet(
     @transaction.atomic
     def perform_update(self, serializer):
         boundary = serializer.validated_data.pop('location_boundary', None)
-        if 'expected_geometry' in serializer.validated_data:
+        if boundary is not None or 'expected_geometry' in serializer.validated_data:
             lock_crop_layout_project(serializer.instance.project_id)
         serializer.instance = lock_placement_parent(serializer.instance)
         guard_geometry_update(
@@ -269,22 +294,27 @@ class FieldViewSet(
         guard_area_deletion(self.request, instance)
         super().perform_destroy(instance)
 
+    @transaction.atomic
     def perform_create(self, serializer):
         placement = serializer.validated_data.pop('layout', None)
         boundary = serializer.validated_data.pop('location_boundary', None)
         serializer.validated_data.pop('graphic_position_edit', None)
+        project = self.request.active_project
+        lock_crop_layout_project(project.pk)
+        parent = lock_placement_parent(serializer.validated_data['location'])
+        if parent.boundary_x is not None or parent.boundary_y is not None:
+            boundary = None
         try:
-            with creation_season(self.request):
-                instance = serializer.save(project=self.request.active_project)
+            with creation_season(self.request) as season:
+                instance = serializer.save(project=project, location=parent)
         except IntegrityError as exc:
             raise DRFValidationError({'name': [FIELD_NAME_DUPLICATE_MESSAGE]}) from exc
-        if placement is not None:
-            # The request is atomic: the parcel and its placement are saved together,
-            # before the revision so its project version includes the placement.
-            create_field_layout(
-                instance, placement, boundary=boundary,
-                user_name=_current_actor_label(self.request),
-            )
+        _place_new_child(
+            parent, instance, placement, placed_direct_layouts(
+                parent, starts_on=season.start_date if season else None,
+            ),
+            user_name=_current_actor_label(self.request), boundary=boundary,
+        )
         self.record_revision(instance, EntityRevision.ACTION_CREATED)
 
     @transaction.atomic
@@ -328,7 +358,10 @@ class FieldViewSet(
         try:
             with transaction.atomic():
                 # The dated setup records precede the completed version (#1981).
-                with creation_season(request), batched_initial_versions():
+                lock_crop_layout_project(source.project_id)
+                source.refresh_from_db(fields=['location'])
+                with creation_season(request) as season, batched_initial_versions():
+                    parent = lock_placement_parent(source.location)
                     result = duplicate_field(
                         source,
                         name=data['name'],
@@ -336,6 +369,12 @@ class FieldViewSet(
                         search=data['replace_search'],
                         replacement=data['replace_with'],
                     )
+                _place_new_child(
+                    parent, result.field, None, placed_direct_layouts(
+                        parent, starts_on=season.start_date if season else None,
+                    ),
+                    user_name=_current_actor_label(request),
+                )
                 with internal_project_versions():
                     for bed in result.beds:
                         self.record_revision(bed, EntityRevision.ACTION_CREATED)
@@ -397,18 +436,24 @@ class BedViewSet(
         guard_area_deletion(self.request, instance)
         super().perform_destroy(instance)
 
+    @transaction.atomic
     def perform_create(self, serializer):
         placement = serializer.validated_data.pop('layout', None)
         serializer.validated_data.pop('graphic_position_edit', None)
+        project = self.request.active_project
+        lock_crop_layout_project(project.pk)
+        parent = lock_individual_parcel(serializer.validated_data['field'])
         try:
-            with creation_season(self.request):
-                instance = serializer.save(project=self.request.active_project)
+            with creation_season(self.request) as season:
+                instance = serializer.save(project=project, field=parent)
         except IntegrityError as exc:
             raise DRFValidationError({'name': [BED_NAME_DUPLICATE_MESSAGE]}) from exc
-        if placement is not None:
-            # The request is atomic: the bed and its placement are saved together,
-            # before the revision so its project version includes the placement.
-            create_bed_layout(instance, placement, user_name=_current_actor_label(self.request))
+        _place_new_child(
+            parent, instance, placement, placed_direct_layouts(
+                parent, starts_on=season.start_date if season else None,
+            ),
+            user_name=_current_actor_label(self.request),
+        )
         self.record_revision(instance, EntityRevision.ACTION_CREATED)
 
     @transaction.atomic
@@ -472,11 +517,15 @@ class BedViewSet(
         undo_snapshot: dict[int, list[str | None]] = {}
         user_name = _current_actor_label(request)
         try:
-            with transaction.atomic(), creation_season(request):
+            with transaction.atomic(), creation_season(request) as season:
                 with batched_initial_versions():
+                    lock_crop_layout_project(request.active_project.pk)
                     field = lock_individual_parcel(field)
                     created_layouts = self._create_bulk_beds(
                         request, field, serializer.validated_data['beds'], user_name,
+                        placed_direct_layouts(
+                            field, starts_on=season.start_date if season else None,
+                        ),
                     )
                 # The dated setup records precede the completed versions (#1981).
                 for bed, layout in created_layouts:
@@ -497,7 +546,7 @@ class BedViewSet(
 
     @staticmethod
     def _create_bulk_beds(
-        request, field: Field, entries: list[dict], user_name: str,
+        request, field: Field, entries: list[dict], user_name: str, direct_layouts: list[dict],
     ) -> list[tuple[Bed, BedLayout | None]]:
         created: list[tuple[Bed, BedLayout | None]] = []
         for entry in entries:
@@ -512,9 +561,9 @@ class BedViewSet(
                 irrigation=entry.get('irrigation'),
                 soil_type=entry.get('soil_type'),
             )
-            layout = None
-            if 'layout' in entry:
-                layout = create_bed_layout(bed, entry['layout'], user_name=user_name)
+            layout = _place_new_child(
+                field, bed, entry.get('layout'), direct_layouts, user_name=user_name,
+            )
             created.append((bed, layout))
         return created
 

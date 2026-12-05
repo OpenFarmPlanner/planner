@@ -42,6 +42,7 @@ PLANTING_PLAN_COPY_FIELDS = (
     'bed_id',
     'parcel_id',
     'site_id',
+    'direct_area',
     'individual_bed',
     'individual_count',
     'estimated_canopy_diameter_m',

@@ -11,6 +11,7 @@ so entries upserted before the invalid one stay committed.
 import math
 from collections import defaultdict
 from dataclasses import dataclass, field
+from functools import cache
 
 from django.db import transaction
 from django.db.models import QuerySet
@@ -22,6 +23,11 @@ from farm.history import (
     record_entity_revision,
 )
 from farm.models import Bed, BedLayout, EntityRevision, Field, FieldLayout, Location
+from farm.services.graphic_child_placement import (
+    check_child_area_position,
+    check_site_boundary,
+    placed_direct_layouts,
+)
 
 
 def extract_layout_payloads(data: object) -> tuple[object, object]:
@@ -157,6 +163,7 @@ def save_location_boundary(
     new_y = origin['y'] if origin else None
     if location.boundary_x == new_x and location.boundary_y == new_y:
         return False
+    check_site_boundary(location, origin, placed_direct_layouts(location))
     previous = _serialize_instance(location)
     location.boundary_x = new_x
     location.boundary_y = new_y
@@ -178,6 +185,7 @@ class LayoutSaveOutcome:
 def save_location_layouts(
     location: Location, bed_payload: list, field_payload: list, *,
     user_name: str = '', pin_missing_only: bool = False,
+    site_crops=(), proposed_boundary=None,
 ) -> LayoutSaveOutcome:
     """Upsert the graphical layout entries for all beds/fields of a location."""
     bed_ids = [
@@ -191,6 +199,7 @@ def save_location_layouts(
     saved_bed_layouts: list[BedLayout] = []
     saved_field_layouts: list[FieldLayout] = []
     changed_count = 0
+    parcel_crops = cache(placed_direct_layouts)
 
     with transaction.atomic():
         # Parent changes take the same locks before repointing bed layouts.
@@ -223,6 +232,13 @@ def save_location_layouts(
                 continue
             bed.field = fields[bed.field_id]
             defaults = _layout_defaults(location, item)
+            before = previous_beds.get(bed.pk)
+            if _changed_position(defaults, before):
+                across = (before or {}).get('runs_across_parcel', False)
+                check_child_area_position(
+                    bed.field, bed, {**defaults, 'runs_across_parcel': across},
+                    parcel_crops(bed.field),
+                )
             layout, _ = BedLayout.objects.update_or_create(
                 bed=bed,
                 defaults=defaults,
@@ -242,6 +258,10 @@ def save_location_layouts(
             if pin_missing_only and field_obj.pk in previous_fields:
                 continue
             defaults = _layout_defaults(location, item)
+            if _changed_position(defaults, previous_fields.get(field_obj.pk)):
+                check_child_area_position(
+                    location, field_obj, defaults, site_crops, boundary=proposed_boundary,
+                )
             layout, _ = FieldLayout.objects.update_or_create(
                 field=field_obj,
                 defaults=defaults,
@@ -285,6 +305,10 @@ def _layout_defaults(location: Location, item: dict) -> dict:
         'scale': float(scale) if scale is not None else None,
         'version': int(item.get('version', 1)),
     }
+
+
+def _changed_position(defaults: dict, previous: dict | None) -> bool:
+    return previous is None or (defaults['x'], defaults['y']) != (previous['x'], previous['y'])
 
 
 def _bed_entry_error(

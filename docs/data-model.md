@@ -475,10 +475,11 @@ erDiagram
   estimate (`area_estimate_plants_count`). The frontend preview
   (`planting-plans/explicitRows.ts`) is pinned to the service by
   `tests/fixtures/explicit_rows.json`.
-  An area plan in a measured bed may also carry an optional graphical
-  `layout` (#1582): `kind` `area` (a placed sub-area) or `rows` (generated
-  rows), a rectangle in metres in the bed frame of individual plants (`x_m`
-  and `width_m` across the bed width, `y_m` and `length_m` along its length),
+  An area plan in a measured bed, parcel or location may carry a graphical
+  `layout` (#1582, #2159). Direct plans use the `parcel` or `site` relation and
+  the internal `direct_area` flag. Their API placement mode is `area`.
+  The layout has `kind` `area` (a placed sub-area) or `rows` (generated rows),
+  with `x_m`, `y_m`, `width_m` and `length_m` in the parent's metric frame,
   and for rows their `direction` (`along_length` or `across_width`) and
   `margin_m`. Graphic suggests the longer measured side of a new footprint
   until the grower chooses a direction. The API fallback for an omitted
@@ -493,6 +494,11 @@ erDiagram
   bed, area and numeric rows follow the layout and changed spacings regenerate its
   rows; `layout: null` removes the placement and keeps the numeric rows and
   area. Remove the placement before editing numeric rows in the plan details.
+  New layouts drawn with the Graphic tools use `procedural: true` and can
+  store separate `margin_width_m` and `margin_length_m`. An explicit
+  `angle_deg` gives one row with a fixed-width strip. The angle runs from the
+  parent's length axis toward its width axis, and `x_m` and `y_m` are the
+  top-left coordinates of the strip's bounding box.
   Rejections answer `{code, detail}` with a `layout_*` code.
   New or moved footprints and changed occupancy periods use the existing bed
   succession calendar. Exclusive rectangles may touch or share a footprint in
@@ -527,15 +533,18 @@ erDiagram
   plan can require reloading it. A saved change returns an `undo_batch_id` for
   [checked undo](versioning-and-history.md#graphical-planting-layouts), which also
   checks the recorded facts before applying an inverse allocation.
-  Season copies keep a layout only where it still fits the same bed
-  ([details](growing-area-geometry-history.md)).
+  Season copies keep a bed layout where it still fits the same bed
+  ([details](growing-area-geometry-history.md)). Direct parcel and location
+  copies keep their parent and numerical allocation. Replacing their
+  footprint in Graphic checks the current nested growing areas.
   Graphic's workspace toolbar and growing-area menus use one *Add plants*
-  editor (#1582, #2117) with *Single*, *Row* and *Area* tools. An area of a crop
-  without a plant diameter in a measured bed becomes a bed-bound layout: rows when
-  the crop has in-row and row spacing, otherwise an area layout. It opens as a
-  graphical draft before saving to adjust its footprint on the bed, and rows are
-  previewed with the frontend twin. Other areas, rows and single plants become
-  individual positions. Area-only planning remains in List. The draft can change crop spacing
+  editor (#1582, #2117) with *Single*, *Row* and *Area* tools. A new drawing with
+  Row or Area opens a graphical layout draft with a count preview. An Area
+  uses a row pattern with both spacings, or retains the area estimate when the
+  spacings are unavailable. Single creates individual positions. A grower can
+  explicitly convert a generated layout after seeing the count and removed
+  area allocation. Protected quantities and recorded work block conversion.
+  The draft can change crop spacing
   and edge margins; by default, individual positions keep half a spacing or half
   the plant diameter from the edges, whichever is larger (#2140, like #961's rows). A shorter spacing than the crop recommendation is advisory.
   A saved rows layout requires measured geometry, both spacings and at least one

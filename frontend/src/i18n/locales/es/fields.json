@@ -280,6 +280,7 @@
       "title_other": "{{count}} bancales seleccionados",
       "saveError": "No se pudieron guardar las posiciones.",
       "clear": "Borrar selección",
+      "layoutOverlap": "Mueve la superficie de cultivo fuera de la distribución guardada.",
       "overlap": "Esta posición se superpone con una superficie de cultivo vecina.",
       "changed": "Las superficies de cultivo han cambiado. Revisa el gráfico actualizado e inténtalo de nuevo.",
       "busy": "Se está guardando otro cambio en este proyecto. Inténtalo de nuevo.",
@@ -295,6 +296,7 @@
     "openPlan": "Abrir serie",
     "duplicated": "«{{name}}» creada y colocada en un espacio libre.",
     "draft": {
+      "positionRequired": "Coloca la zona de cultivo en el gráfico para evitar solaparla con patrones de plantación existentes.",
       "newParcel": "Nueva parcela",
       "newBed": "Nuevo bancal",
       "name": "Nombre",
@@ -330,6 +332,16 @@
       "retry": "Volver a intentar"
     },
     "cropLayout": {
+      "conversion": {
+        "title": "Convertir en plantas individuales",
+        "preview": "{{plants}} plantas tendrán posiciones editables. Se eliminará la asignación anterior de {{area}} m².",
+        "details": "El cultivo, la fecha de plantación y las tareas se mantienen en el mismo plan. Puedes deshacer la conversión.",
+        "pattern": "Esta distribución no define posiciones individuales inequívocas.",
+        "precision": "Las posiciones están demasiado juntas para guardarlas con precisión de un centímetro.",
+        "limit": "Hay demasiadas plantas para un plan de plantas individuales.",
+        "protected": "Una cantidad manual o el trabajo registrado impiden convertir este plan.",
+        "geometry": "La distribución no cabe en las dimensiones guardadas de su superficie."
+      },
       "spacingInMetres": "{{name}} (m)",
       "margin": "Margen del borde (m, opcional)",
       "tighterSpacing": "La separación es menor que la recomendada para este cultivo.",
@@ -514,6 +526,9 @@
       "spacing": "Introduce distancias de al menos 0,01 m entre plantas y filas, con dos decimales como máximo.",
       "margin": "Introduce márgenes de 0 m o más, con dos decimales como máximo.",
       "count": "Introduce un número entero positivo.",
+      "saveSingles": "Guarda o elimina primero las plantas individuales del borrador.",
+      "layoutOutside": "La distribución debe quedar dentro de su superficie de cultivo.",
+      "layoutChildArea": "Dibuja la distribución fuera de las superficies de cultivo que contiene.",
       "noFit": "Estas distancias no dejan espacio para más plantas.",
       "cap": "La cuadrícula tiene {{free}} posiciones libres. Cada plan admite hasta {{cap}} tallos. Elige hasta {{max}} plantas adicionales.",
       "notEnough": "Con estas distancias caben hasta {{max}} plantas adicionales.",

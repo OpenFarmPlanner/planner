@@ -1,13 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import type { Field } from '../api/types';
 import {
-  canvasToStem, individualCountAfterRemoval, individualRemovalBlock, shortStemSpacing, stemToCanvas,
+  canvasToStem, individualCountAfterRemoval, individualRemovalBlock, isIndividualPlacement,
+  shortStemSpacing, stemToCanvas,
 } from '../pages/individualPlantGeometry';
 
 const field: Field = { name: 'Orchard', location: 1, width_m: 12, length_m: 20 };
 const surface = { x: 10, y: 34, width: 340, height: 192 };
 
 describe('individual plant geometry', () => {
+  it('lets the explicit placement mode distinguish patterns and individual plants at the same parent', () => {
+    expect(isIndividualPlacement({ placement_mode: 'area', parcel: 1 })).toBe(false);
+    expect(isIndividualPlacement({ placement_mode: 'area', site: 2 })).toBe(false);
+    expect(isIndividualPlacement({ placement_mode: 'individual_parcel', parcel: 1 })).toBe(true);
+    expect(isIndividualPlacement({ placement_mode: 'individual_bed' })).toBe(true);
+    expect(isIndividualPlacement({ placement_mode: 'individual_site', site: 2 })).toBe(true);
+    expect(isIndividualPlacement({ parcel: 1 })).toBe(true);
+    expect(isIndividualPlacement({})).toBe(false);
+  });
+
   it('uses the same metre coordinates through view rotations and parcel movements', () => {
     const stem = { x_m: 2.45, y_m: 16.25 };
     for (const rotation of [0, 90, 180, 270] as const) {

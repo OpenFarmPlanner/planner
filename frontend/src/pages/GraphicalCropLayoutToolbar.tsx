@@ -88,6 +88,7 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   const formId = useId();
   const [spacingAnchor, setSpacingAnchor] = useState<HTMLButtonElement | null>(null);
   const { values } = edit;
+  const isSingleRow = edit.plan.layout?.angle_deg !== undefined;
   const complete = Object.values(values).every(value => value !== null);
   const placing = edit.placingExisting || Boolean(edit.creation);
   const disclosure = useRef<HTMLButtonElement>(null);
@@ -146,10 +147,10 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
         </Typography>}
         <MetreField label={t('hierarchy:columns.length')} value={values.lengthM} disabled={inputsDisabled}
           inputRef={lengthInput} onChange={set('lengthM')} />
-        <MetreField label={t('hierarchy:columns.width')} value={values.widthM} disabled={inputsDisabled}
+        <MetreField label={t('hierarchy:columns.width')} value={values.widthM} disabled={inputsDisabled || isSingleRow}
           onChange={set('widthM')} />
         {values.direction && <>
-          <GraphicalRowDirectionField direction={values.direction} disabled={inputsDisabled} onChange={onChangeDirection} />
+          {!isSingleRow && <GraphicalRowDirectionField direction={values.direction} disabled={inputsDisabled} onChange={onChangeDirection} />}
           <Button size="small" sx={{ minHeight: 44 }} disabled={inputsDisabled} aria-haspopup="dialog"
             aria-expanded={Boolean(spacingAnchor)} aria-controls={spacingAnchor ? spacingId : undefined}
             onClick={event => setSpacingAnchor(event.currentTarget)}>{t('fields:graphical.cropLayout.spacing')}</Button>

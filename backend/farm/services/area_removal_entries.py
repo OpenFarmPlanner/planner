@@ -364,7 +364,7 @@ def _classify_plans(entries: RemovalEntries, history: set[int], start: date) -> 
             )
         ):
             continue
-        if plan.is_individual or plan.layout or not plan.crop_id:
+        if plan.is_individual or plan.direct_area or plan.layout or not plan.crop_id:
             entries.positioned.add(plan.pk)
         else:
             entries.unassign_plans.add(plan.pk)

@@ -55,7 +55,8 @@ export function readIndividualPlacementChoice(value: string): PlacementParent | 
 }
 
 export function isIndividualPlacement(plan: Pick<PlantingPlan, 'placement_mode' | 'parcel' | 'site'>): boolean {
-  return plan.placement_mode === 'individual_bed' || plan.placement_mode === 'individual_site' || plan.parcel != null || plan.site != null;
+  if (plan.placement_mode != null) return plan.placement_mode !== 'area';
+  return plan.parcel != null || plan.site != null;
 }
 
 export function planPlacementParent(plan: Pick<PlantingPlan, 'placement_mode' | 'bed' | 'parcel' | 'site'>): PlacementParent | null {

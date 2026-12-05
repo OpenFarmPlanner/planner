@@ -280,6 +280,7 @@
       "title_other": "{{count}} canteiros selecionados",
       "saveError": "Não foi possível guardar as posições.",
       "clear": "Limpar seleção",
+      "layoutOverlap": "Move a área de cultivo para fora da disposição guardada.",
       "overlap": "Esta posição sobrepõe-se a uma área de cultivo vizinha.",
       "changed": "As áreas de cultivo foram alteradas. Verifica o gráfico atualizado e tenta novamente.",
       "busy": "Está a ser guardada outra alteração neste projeto. Tenta novamente.",
@@ -295,6 +296,7 @@
     "openPlan": "Abrir série",
     "duplicated": "«{{name}}» criada e colocada num espaço livre.",
     "draft": {
+      "positionRequired": "Posiciona a área de cultivo no gráfico para evitar sobrepor um padrão de plantação existente.",
       "newParcel": "Nova parcela",
       "newBed": "Novo canteiro",
       "name": "Nome",
@@ -330,6 +332,16 @@
       "retry": "Tentar novamente"
     },
     "cropLayout": {
+      "conversion": {
+        "title": "Converter em plantas individuais",
+        "preview": "{{plants}} plantas terão posições editáveis individualmente. A atribuição anterior de {{area}} m² será removida.",
+        "details": "A cultura, a data de plantação e as tarefas mantêm-se no mesmo plano. Podes desfazer a conversão.",
+        "pattern": "Esta disposição não define posições individuais inequívocas.",
+        "precision": "As posições estão demasiado próximas para serem guardadas ao centímetro.",
+        "limit": "Esta disposição tem demasiadas plantas para um plano de plantas individuais.",
+        "protected": "Uma quantidade manual ou trabalho registado impede a conversão deste plano.",
+        "geometry": "A disposição não cabe nas dimensões guardadas da sua área de cultivo."
+      },
       "spacingInMetres": "{{name}} (m)",
       "margin": "Margem da borda (m, opcional)",
       "tighterSpacing": "O espaçamento é menor do que o recomendado para esta cultura.",
@@ -514,6 +526,9 @@
       "spacing": "Introduza espaçamentos de pelo menos 0,01 m entre plantas e linhas, com até duas casas decimais.",
       "margin": "Introduza margens de pelo menos 0 m, com até duas casas decimais.",
       "count": "Introduza um número inteiro positivo.",
+      "saveSingles": "Guarda ou retira primeiro as plantas individuais do rascunho.",
+      "layoutOutside": "A disposição tem de ficar dentro da sua área de cultivo.",
+      "layoutChildArea": "Desenha a disposição fora das áreas de cultivo que esta contém.",
       "noFit": "Estes espaçamentos não deixam espaço para mais plantas.",
       "cap": "A grelha tem {{free}} posições livres. Cada plano admite até {{cap}} caules. Escolha até {{max}} plantas adicionais.",
       "notEnough": "Com estes espaçamentos cabem até {{max}} plantas adicionais.",

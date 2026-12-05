@@ -265,6 +265,7 @@
       "title_other": "{{count}} Beete ausgewählt",
       "saveError": "Die Positionen konnten nicht gespeichert werden.",
       "clear": "Auswahl aufheben",
+      "layoutOverlap": "Verschiebe die Anbaufläche so, dass sie kein gespeichertes Pflanzmuster überdeckt.",
       "overlap": "Die Position überschneidet sich mit einer benachbarten Anbaufläche.",
       "changed": "Die Anbauflächen wurden inzwischen geändert. Prüfe die aktualisierte Grafik und verschiebe die Auswahl erneut.",
       "busy": "Im Projekt wird gerade eine andere Änderung gespeichert. Versuche es erneut.",
@@ -279,6 +280,7 @@
     "openPlan": "Anbauplan öffnen",
     "duplicated": "„{{name}}“ angelegt und auf einem freien Platz angeordnet.",
     "draft": {
+      "positionRequired": "Platziere die Anbaufläche in der Grafik, damit sie kein gespeichertes Pflanzmuster überdeckt.",
       "newParcel": "Neue Parzelle",
       "newBed": "Neues Beet",
       "name": "Name",
@@ -314,6 +316,16 @@
       "retry": "Erneut versuchen"
     },
     "cropLayout": {
+      "conversion": {
+        "title": "In Einzelpflanzen umwandeln",
+        "preview": "{{plants}} Pflanzen erhalten einzeln bearbeitbare Positionen. Die bisherige Flächenzuordnung von {{area}} m² entfällt.",
+        "details": "Kultur, Pflanztermin und Aufgaben bleiben im selben Plan. Die Umwandlung lässt sich rückgängig machen.",
+        "pattern": "Die Positionen lassen sich aus diesem Pflanzmuster nicht eindeutig erzeugen.",
+        "precision": "Die Positionen liegen zu dicht beieinander, um sie zentimetergenau zu speichern.",
+        "limit": "Dieses Pflanzmuster hat zu viele Pflanzen für einen Einzelpflanzenplan.",
+        "protected": "Manuelle Mengen oder erfasste Arbeiten schützen diesen Plan vor der Umwandlung.",
+        "geometry": "Das Muster passt nicht in die gespeicherten Maße der Anbaufläche."
+      },
       "spacingInMetres": "{{name}} (m)",
       "margin": "Randabstand (m, optional)",
       "tighterSpacing": "Die Abstände sind kleiner als für diese Kultur empfohlen.",
@@ -496,6 +508,9 @@
       "spacing": "Gib für Pflanz- und Reihenabstand mindestens 0,01 m mit höchstens zwei Dezimalstellen ein.",
       "margin": "Gib Randabstände ab 0 m mit höchstens zwei Dezimalstellen ein.",
       "count": "Gib eine positive ganze Anzahl ein.",
+      "saveSingles": "Speichere oder entferne zuerst die einzelnen Pflanzen im Entwurf.",
+      "layoutOutside": "Das Pflanzmuster muss innerhalb seiner Anbaufläche liegen.",
+      "layoutChildArea": "Zeichne das Pflanzmuster außerhalb der untergeordneten Anbauflächen.",
       "noFit": "Mit diesen Abständen ist keine weitere Platzierung möglich.",
       "cap": "Das Raster bietet {{free}} freie Positionen. Pro Plan sind höchstens {{cap}} Stämme möglich. Wähle bis zu {{max}} zusätzliche Pflanzen.",
       "notEnough": "Bei diesen Abständen sind bis zu {{max}} zusätzliche Pflanzen möglich.",

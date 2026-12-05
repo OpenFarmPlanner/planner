@@ -25,6 +25,11 @@ const STALE_CODES = new Set(['geometry_preview_stale', 'geometry_version_changed
 const PLAN_CONFLICTS = new Set([
   'geometry_capacity_exceeded', 'geometry_positions_outside', 'geometry_layouts_outside', 'geometry_physical_use',
 ]);
+const POSITION_CONFLICTS: Record<string, string> = {
+  graphic_area_child_position_required: 'fields:graphical.draft.positionRequired',
+  graphic_area_move_layout_overlap: 'fields:graphical.moveSelection.layoutOverlap',
+  graphic_area_move_layout_unmeasured: 'fields:individualPlants.geometryUnknown',
+};
 type MeasurementAction = Exclude<GeometryChangeAction, 'retirement'>;
 
 function changeRequest(
@@ -86,14 +91,15 @@ export function GeometryChangeDialog({ request, onDone }: {
       length: number(value.length_m), width: number(value.width_m), area,
     });
   }, [number, t]);
-  const finding = useCallback((item: GeometryFinding) => t(`hierarchy:geometryChange.findings.${item.code}`, {
+  const finding = useCallback((item: GeometryFinding) => t(POSITION_CONFLICTS[item.code]
+    ?? `hierarchy:geometryChange.findings.${item.code}`, {
     used: number(Number(item.used_area_sqm ?? 0)), area: number(Number(item.area_sqm ?? 0)),
     children: number(Number(item.children_area_sqm ?? 0)),
     date: typeof item.effective_from === 'string' ? date(item.effective_from) : '',
     defaultValue: t('hierarchy:geometryChange.findings.fallback'),
   }), [date, number, t]);
   const errorMessage = useCallback((code: string | null) => {
-    return t(`hierarchy:geometryChange.errors.${code ?? 'generic'}`, {
+    return t(POSITION_CONFLICTS[code ?? ''] ?? `hierarchy:geometryChange.errors.${code ?? 'generic'}`, {
       defaultValue: t('hierarchy:geometryChange.errors.generic'),
     });
   }, [t]);

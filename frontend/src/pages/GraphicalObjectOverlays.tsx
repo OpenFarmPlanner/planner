@@ -181,6 +181,7 @@ interface OverlayProps {
   cropLayout?: CropLayoutEntry;
   cropLayoutMenu?: { name: string; actions: HierarchyRowAction[] };
   onEditCropLayout?: () => void;
+  onConvertCropLayout?: () => void;
   onOpenCropLayoutPlan?: (id: number) => void;
   cropReference?: CropReference;
   taskLayer?: {
@@ -223,7 +224,7 @@ export function GraphicalObjectOverlays({
   interaction, objects, viewport, stageWidth, stageHeight, openDetails, onOpenCrop, onStartCropPlan,
   areaActionHandlers, editPositionAction, onRemoveArea, onSelectEditArea, selectedEditAreas, areaMultiSelect,
   canEditPlant, onEditPlant, onRemovePlant, plantMultiSelect, onFocusObject, onZoomObject, editingAreas, hidePreview = false, bedTasks, plantTasks, cropPreview, cropReference, taskLayer, seasonId,
-  canComplete, showLocationLabel, cropLayout, cropLayoutMenu, onEditCropLayout, onOpenCropLayoutPlan, plantingLabels,
+  canComplete, showLocationLabel, cropLayout, cropLayoutMenu, onEditCropLayout, onConvertCropLayout, onOpenCropLayoutPlan, plantingLabels,
   selectedEditPlant, inspectorTarget,
 }: OverlayProps) {
   const { t, i18n } = useTranslation(['fields', 'hierarchy', 'common', 'dashboard', 'plantingPlans']);
@@ -567,6 +568,8 @@ export function GraphicalObjectOverlays({
                   sx={{ minHeight: 44 }}>{t('graphical.cropLayout.editAction')}</Button>}
                 {onOpenCropLayoutPlan && <Button size="small" onClick={() => onOpenCropLayoutPlan(cropLayout.plan.id)}
                   sx={{ minHeight: 44 }}>{t('graphical.objects.openDetails.plan')}</Button>}
+                {onConvertCropLayout && <Button size="small" onClick={onConvertCropLayout}
+                  sx={{ minHeight: 44 }}>{t('graphical.cropLayout.conversion.title')}</Button>}
               </> : <>
                 {selection.type === 'plant' && canEditPlant(selection) && <>
                   <Button size="small" variant="outlined" onClick={() => onEditPlant(selection, 'edit')}

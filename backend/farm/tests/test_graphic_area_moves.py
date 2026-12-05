@@ -1,6 +1,7 @@
 """Checked Graphic translations and their inverse HTTP contract."""
 
 from django.contrib.auth import get_user_model
+from django.utils import timezone
 
 from farm.models import (
     BatchOperation,
@@ -8,6 +9,7 @@ from farm.models import (
     BedLayout,
     Field,
     FieldLayout,
+    PlantingPlan,
     ProjectMembership,
 )
 
@@ -178,6 +180,48 @@ class GraphicAreaMoveTest(ProjectApiTestCase):
         original.refresh_from_db()
         self.assertEqual((original.x, original.y, original.runs_across_parcel), (6, 0, True))
         self.assertEqual(self.positions(), (0, 120, 280))
+
+    def test_move_and_inverse_keep_parcels_clear_of_site_layouts(self):
+        layout = {'kind': 'area', 'x_m': 4.5, 'y_m': 1, 'width_m': .5, 'length_m': 2}
+        plan = PlantingPlan.objects.create(
+            project=self.project, crop=self.crop, planting_date=timezone.localdate(),
+            site=self.location, direct_area=True, area_usage_sqm=1, layout=layout,
+        )
+        selected = {'ids': [self.first.field_id]}
+        blocked = self.move(18, **selected)
+        self.assertEqual(
+            (blocked.status_code, blocked.data['code']), (409, 'graphic_area_move_layout_overlap'),
+        )
+        self.assertEqual(self.positions(), (0, 120, 280))
+        plan.layout = {**layout, 'x_m': 0.1}
+        plan.save(update_fields=['layout'])
+
+        moved = self.move(18, **selected)
+        self.assertEqual(moved.status_code, 200, moved.data)
+        undo = self.revert(moved)
+        self.assertEqual(
+            (undo.status_code, undo.data['code']), (409, 'graphic_area_move_layout_overlap'),
+        )
+        self.assertEqual(self.positions(), (18, 120, 280))
+        self.assertIsNone(BatchOperation.objects.get(pk=moved.data['batch_id']).reverted_at)
+
+    def test_bed_move_keeps_scaled_footprint_clear_of_a_parcel_layout(self):
+        self.bed.width_m, self.bed.length_m = .8, 1.8
+        self.bed.save()
+        original = BedLayout.objects.create(
+            bed=self.bed, project=self.project, location=self.location, x=0, y=0,
+        )
+        PlantingPlan.objects.create(
+            project=self.project, crop=self.crop, planting_date=timezone.localdate(),
+            parcel=self.field, direct_area=True, area_usage_sqm=1,
+            layout={'kind': 'area', 'x_m': 1.1, 'y_m': 0, 'width_m': .5, 'length_m': 2},
+        )
+        blocked = self.move(13, kind='bed', parent=self.field.pk, ids=[self.bed.pk])
+        self.assertEqual(
+            (blocked.status_code, blocked.data['code']), (409, 'graphic_area_move_layout_overlap'),
+        )
+        original.refresh_from_db()
+        self.assertEqual((original.x, original.y), (0, 0))
 
     def test_member_can_undo_own_move_but_cannot_undo_another_users_move(self):
         owner_move = self.move(30)

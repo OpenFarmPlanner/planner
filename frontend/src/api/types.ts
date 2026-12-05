@@ -1622,11 +1622,19 @@ export type GraphicAreaMovePayload = { revision: string } & (
   GraphicAreaMoveGroup | { groups: GraphicAreaMoveGroup[] }
 );
 
+export interface CropLayoutMoveInput {
+  bed?: number;
+  parcel?: number;
+  site?: number;
+  graphic_scene?: GraphicPlacementScene;
+  members: { id: number; updated_at: string }[];
+  dx_m: number;
+  dy_m: number;
+}
+
 export type GraphicPlantingOperation =
-  | { type: 'layout_move'; data: {
-    bed: number; members: { id: number; updated_at: string }[]; dx_m: number; dy_m: number;
-  } }
-  | { type: 'layout_removal'; plan: number; data: { expected_updated_at: string } }
+  | { type: 'layout_move'; data: CropLayoutMoveInput }
+  | { type: 'layout_removal'; plan: number; data: { expected_updated_at: string; graphic_scene?: GraphicPlacementScene } }
   | { type: 'stem_translation'; plan: number; data: {
     placement_updated_at: string; stems: string[]; dx_m: number; dy_m: number; scene?: GraphicPlacementScene;
   } }
@@ -1803,6 +1811,7 @@ export type IndividualPlantPlanSummary = Pick<PlantingPlan,
   & { plants_count: number };
 
 export interface PlantingPlan extends PlantingPlanActualDates {
+  undo_batch_id?: number | null;
   id?: number;
   carried_over?: boolean;
   origin_season_label?: string | null;
@@ -1833,6 +1842,8 @@ export interface PlantingPlan extends PlantingPlanActualDates {
   site_name?: string | null;
   parcel_location_id?: number | null;
   placement_mode?: PlantingPlanPlacementMode;
+  /** Scene used to validate a direct crop footprint when saving in Graphic. */
+  graphic_scene?: GraphicPlacementScene;
   individual_positions?: IndividualPlantPosition[];
   individual_count?: number | null;
   positioned_plants_count?: number | null;
@@ -1917,6 +1928,9 @@ export type PlantCountMethod = 'individual' | 'rows' | 'area';
  * Rows also carry their direction and the least margin to the edge.
  */
 export interface PlantLayout {
+  angle_deg?: string | number;
+  margin_width_m?: string | number;
+  margin_length_m?: string | number;
   kind: 'area' | 'rows';
   x_m: string | number;
   y_m: string | number;
@@ -1924,6 +1938,7 @@ export interface PlantLayout {
   length_m: string | number;
   direction?: 'along_length' | 'across_width';
   margin_m?: string | number | null;
+  procedural?: boolean;
 }
 
 export interface CropLayoutAllocation {

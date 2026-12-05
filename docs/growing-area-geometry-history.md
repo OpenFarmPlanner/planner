@@ -22,9 +22,9 @@ Delivery of [#1634](https://github.com/OpenFarmPlanner/planner/issues/1634) foll
   - **Physical change from season** creates a `physical_change` version of the same identity at the selected season's start. The parent stays the same. A first legacy observation within that season or a first setup on its boundary can be superseded, preserving the original row's date and facts. An existing physical change on this boundary can be adjusted through the same checks and keeps its ID. Earlier unknown or unavailable intervals keep their status and a subsequent explicit version stays in effect from its own date. A genuinely later setup or a removal still blocks the change.
   - **Correction**: the named version and revision get new facts in place, keeping their interval. A parcel or location move of a used child is such a correction of its parent.
 - **Checks.** The preview checks the affected interval up to the next version. Correcting a first legacy observation also checks the earlier plans, which keep using it. Blocking conflicts:
-  - firm bed occupancy above the new area (the existing succession rules);
+  - firm occupancy above the new area for plans assigned directly to it (the existing succession rules);
   - stem positions outside the new dimensions;
-  - placed crop layouts (#1582) of the bed outside its new width or length (`geometry_layouts_outside`);
+  - crop layouts placed on this bed, parcel or location outside its new width or length (`geometry_layouts_outside`);
   - used children whose dated areas no longer fit;
   - a missing parent;
   - for a physical change, actual sowing, transplanting, harvests, losses, executed tasks and plans that may already have started within the affected interval. Recorded use on descendants counts, even when scheduled dates put the plan in an earlier season. An earlier recorded planting can still occupy the area until a recorded harvest end for a non-perennial, a clearing date, or a total crop loss. The preview offers the first later season that passes the same checks, including capacity and layout, when there is one.
@@ -106,6 +106,16 @@ where a position is still missing. [#1636](https://github.com/OpenFarmPlanner/pl
 | Delete immediately | unused areas without protected records | Ordinary delete removes the setup record. |
 | Remove in Graphic | one or several of one kind | `/api/growing-area-removal/` checks the whole set and writes one batch. Unused areas can be deleted together with their subtree. Protected areas are removed from the season. A blocked set can name a common `suggested_season`. Graphic also sends `graphic_layout`: the scene revision and the shown positions of the parcels or beds without a saved one in the targets' parents (targets included), plus an unsaved site boundary origin for parcels. The same batch saves them before it removes anything, so the remaining areas keep their place instead of being packed again ([#2128](https://github.com/OpenFarmPlanner/planner/issues/2128)). The token holds only a digest of that layout, and the confirmation sends the same layout again. A changed scene or a different layout makes the check stale; nothing is written. After a stale check or confirmation, the next check waits until Graphic shows the refreshed areas, so it carries their current revision and layout. |
 | Undo | geometry change, retirement or removal | Checked inverse from version history, once per operation. A removal restores deleted rows with their IDs, layouts and dated geometry. Graphic resizes also restore their layout origin and return a checked redo receipt. The positions a Graphic removal saved stay, so Undo brings the area back to its shown place without a separate step. |
+
+Moving or resizing a parcel or bed checks the resulting footprint against
+planting layouts placed directly in its parent. The same check applies when an
+edit is undone or redone. Changing a site boundary origin checks the new
+relative positions of its parcels.
+Saving a direct planting fixes the existing child positions in its frame so
+the automatic packing cannot move them into the planting. When creating or
+copying a child, the server validates a supplied position or finds free space
+in the measured parent. A batch that would cover a planting layout is rolled
+back in full.
 
 ### Local removal dependency acceptance
 

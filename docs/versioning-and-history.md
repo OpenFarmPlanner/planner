@@ -229,8 +229,12 @@ The checked undo requires the saved plan revision to still be current. It checks
 that the prior footprint fits the present bed, the restored allocation still
 uses the recorded plant count and effective spacings, and no newer harvest or
 loss records depend on the layout. It restores only those layout and allocation
-fields and records a `batch_reverted` entry. The original batch can be undone
-once. Its inverse cannot be reapplied.
+fields. For layouts drawn in Graphic, each checked inverse returns a receipt for
+redo. A new layout's receipt checks the plan and generated tasks before undoing
+creation. Redo restores the plan ID and regenerates its tasks after checking
+geometry and capacity. A conversion receipt restores the previous representation
+of the same plan and reuses the converted stem IDs on redo. Members can reverse
+their own committed procedural layout operations.
 
 ## Bulk crop deletion
 

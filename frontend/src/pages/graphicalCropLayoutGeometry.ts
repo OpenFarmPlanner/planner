@@ -19,6 +19,6 @@ export function displayedCropLayout(layout: NonNullable<PlantingPlan['layout']>,
     x_m: draft.rect.x, y_m: draft.rect.y, width_m: draft.rect.width, length_m: draft.rect.height,
   } : layout;
   return moving && delta && (delta.dx || delta.dy) ? {
-    ...edited, x_m: moving.x + delta.dx, y_m: moving.y + delta.dy, width_m: moving.width, length_m: moving.height,
+    ...edited, x_m: moving.x + delta.dx, y_m: moving.y + delta.dy,
   } : edited;
 }

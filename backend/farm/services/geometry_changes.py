@@ -74,6 +74,7 @@ from farm.services.graphic_area_moves import (
     graphic_history_revision,
     load_graphic_area_scene,
 )
+from farm.services.graphic_child_placement import child_area_position_issue, placed_direct_layouts
 from farm.services.graphic_measurements import (
     apply_measurement_placement,
     check_measurement_match,
@@ -107,6 +108,12 @@ _MIRROR_FIELDS: dict[AreaKind, tuple[str, ...]] = {
     'field': ('length_m', 'width_m', 'area_sqm', 'location_id'),
     'bed': ('length_m', 'width_m', 'area_sqm', 'field_id'),
 }
+_PLAN_PARENT_FIELD: dict[AreaKind, str] = {
+    'bed': 'bed_id',
+    'field': 'parcel_id',
+    'location': 'site_id',
+}
+USE_CURRENT_POSITION = object()
 
 
 class GeometryChangeConflict(Exception):
@@ -553,11 +560,16 @@ def can_change_from_season(versions: QuerySet[Version], season: Season | None) -
 
 # --- Checks -----------------------------------------------------------------
 
+def _own_area_plans(preview: GeometryPreview) -> list[PlantingPlan]:
+    parent_field = _PLAN_PARENT_FIELD[preview.request.kind]
+    return [plan for plan in preview.plans
+            if getattr(plan, parent_field) == preview.area.pk and not plan.is_individual]
+
+
 def _area_capacity_conflict(
     project: Project, preview: GeometryPreview, facts: GeometryFacts,
 ) -> None:
-    area_plans = [plan for plan in preview.plans if not plan.individual_bed
-                  and plan.area_usage_sqm is not None and plan.bed_id == preview.area.pk]
+    area_plans = [plan for plan in _own_area_plans(preview) if plan.area_usage_sqm is not None]
     if not area_plans:
         return
     if facts.area_sqm is None:
@@ -611,15 +623,12 @@ def _positions_conflict(
 def _layouts_conflict(
     project: Project, preview: GeometryPreview, facts: GeometryFacts,
 ) -> None:
-    """Placed crop layouts (#1582) must still lie inside the bed's new measurements."""
-    if preview.request.kind != 'bed':
-        return
-    bed_id = preview.area.pk
-    dated = [plan for plan in preview.plans
-             if plan.layout and plan.bed_id == bed_id and not plan.individual_bed]
+    """Placed crop layouts must still fit their parent's proposed measurements."""
+    parent_field = _PLAN_PARENT_FIELD[preview.request.kind]
+    dated = [plan for plan in _own_area_plans(preview) if plan.layout]
     dateless = PlantingPlan.objects.filter(
-        project=project, bed_id=bed_id, planting_date__isnull=True,
-    ).exclude(layout={})
+        project=project, planting_date__isnull=True, **{parent_field: preview.area.pk},
+    ).exclude(PlantingPlan.individual_placements() | Q(layout={}))
     measured = facts.width_m and facts.length_m
     outside = [plan for plan in [*dated, *dateless]
                if not measured or not layout_inside(plan.layout, facts.width_m, facts.length_m)]
@@ -628,6 +637,35 @@ def _layouts_conflict(
             'code': 'geometry_layouts_outside',
             'plans': [plan.pk for plan in outside],
         })
+
+
+def child_geometry_layout_issue(project, kind, facts, placement, *, starts_on=None, ends_on=None):
+    if kind == 'location' or not facts.parent_id:
+        return None
+    model = Field if kind == 'bed' else Location
+    parent = model.objects.filter(project=project, pk=facts.parent_id).first()
+    if parent is None:
+        return None
+    crops = placed_direct_layouts(parent, starts_on=starts_on, ends_on=ends_on)
+    return child_area_position_issue(parent, facts, placement, crops)
+
+
+def _check_child_geometry_layout(project, preview, *, placement):
+    request, facts = preview.request, preview.request.facts
+    if request.kind == 'location':
+        return
+    if placement is USE_CURRENT_POSITION:
+        placement = _previewed_resize_placement(request) or measurement_placement(preview.area)
+        if placement is None:
+            placement = next(
+                (pin for pin in _previewed_pins(request) if pin['id'] == preview.area.pk), None,
+            )
+    issue = child_geometry_layout_issue(
+        project, request.kind, facts, placement,
+        starts_on=preview.check_from, ends_on=preview.interval_end,
+    )
+    if issue is not None:
+        preview.conflicts.append({'code': issue})
 
 
 def _children_conflict(preview: GeometryPreview, facts: GeometryFacts) -> None:
@@ -946,8 +984,7 @@ def _run_checks(project: Project, preview: GeometryPreview, facts: GeometryFacts
         preview.conflicts.append({'code': 'geometry_physical_use'})
         return
     _parent_conflict(project, preview, facts)
-    if preview.request.kind == 'bed':
-        _area_capacity_conflict(project, preview, facts)
+    _area_capacity_conflict(project, preview, facts)
     _children_conflict(preview, facts)
     _positions_conflict(project, preview, facts)
     _layouts_conflict(project, preview, facts)
@@ -1071,6 +1108,7 @@ def _check_initial_measurement_setup(project, kind, area_id, versions):
 
 def _build_preview(
     project: Project, request: GeometryChangeRequest, *, lock: bool,
+    child_placement=USE_CURRENT_POSITION,
 ) -> GeometryPreview:
     area = _load_area(project, request.kind, request.area_id, lock=lock)
     versions = _timeline(request.kind, area.pk, lock=lock)
@@ -1126,6 +1164,8 @@ def _build_preview(
         descendants=descendants, timeline=versions if retiring else [], replaced_setup=setups,
     )
     _run_checks(project, preview, request.facts)
+    if not retiring and not preview.conflicts:
+        _check_child_geometry_layout(project, preview, placement=child_placement)
     preview.fingerprint = _fingerprint(preview, versions)
     return preview
 
@@ -1549,7 +1589,10 @@ def _checked_measurement_inverse(project, batch, kind, area):
         kind=kind, area_id=area.pk, action=ACTION_CORRECTION, facts=previous,
         version_id=version.pk, revision=version.revision,
     )
-    preview = _build_preview(project, inverse, lock=True)
+    preview = _build_preview(
+        project, inverse, lock=True,
+        child_placement=context.get('_placement_before', USE_CURRENT_POSITION),
+    )
     if context['action'] == ACTION_PHYSICAL_CHANGE and _physical_use_conflict(project, preview):
         preview.conflicts.append({'code': 'geometry_physical_use'})
     if not preview.can_confirm:
@@ -1665,7 +1708,10 @@ def redo_graphic_measurement(
         kind=kind, area_id=area_id, action=action, season=season, version_id=version_id,
         facts=_facts_from_dict(context['proposed']), graphic_position_edit=True,
     )
-    preview = _build_preview(project, request, lock=True)
+    preview = _build_preview(
+        project, request, lock=True,
+        child_placement=context.get('_placement_after', USE_CURRENT_POSITION),
+    )
     if preview.previous != previous or preview.effective_from != effective:
         raise GeometryChangeConflict('geometry_undo_changed', 'The original measurements changed.')
     if not preview.can_confirm:

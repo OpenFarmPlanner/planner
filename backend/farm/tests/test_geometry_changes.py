@@ -94,6 +94,53 @@ class GeometryChangeTestCase(ProjectApiTestCase):
 
 
 class GraphicMeasurementMatchTest(GeometryChangeTestCase):
+    def test_expanding_a_parcel_or_undoing_its_shrink_preserves_site_plantings(self):
+        self.location.width_m, self.location.length_m = 20, 20
+        self.location.boundary_x, self.location.boundary_y = 0, 0
+        self.location.save()
+        self.field.width_m, self.field.length_m = 3, 2
+        self.field.save()
+        FieldLayout.objects.create(
+            project=self.project, location=self.location, field=self.field, x=0, y=0,
+        )
+        url = f'/openfarmplanner/api/fields/{self.field.pk}/'
+        version = self.measurement_match(url)['version_id']
+        values = {
+            'kind': 'field', 'id': self.field.pk, 'action': 'correction', 'season': None,
+            'version_id': version,
+        }
+        shrink = self.preview(**values, width_m=2)
+        self.assertEqual(shrink.status_code, 200, shrink.data)
+        self.assertTrue(shrink.data['can_confirm'], shrink.data)
+        shrunk = self.confirm(shrink)
+        self.assertEqual(shrunk.status_code, 200, shrunk.data)
+        PlantingPlan.objects.create(
+            project=self.project, crop=self.crop, planting_date=date.today(),
+            site=self.location, direct_area=True, area_usage_sqm=1,
+            layout={'kind': 'area', 'x_m': 2.5, 'y_m': 0, 'width_m': 1, 'length_m': 1},
+        )
+        blocked = self.preview(**values, width_m=3)
+        self.assertFalse(blocked.data['can_confirm'])
+        self.assertIn({'code': 'graphic_area_move_layout_overlap'}, blocked.data['conflicts'])
+        for edit in ({'width_m': 3, 'layout': {'x': 0, 'y': 0}}, {'layout': {'x': 54, 'y': 0}}):
+            direct = self.client.patch(url, edit, format='json')
+            self.assertEqual(direct.status_code, 409)
+            self.assertEqual(direct.data['code'], 'graphic_area_move_layout_overlap')
+        layouts_url = f'/openfarmplanner/api/locations/{self.location.pk}/layouts/'
+        for edit in (
+            {'field_layouts': [{'field': self.field.pk, 'x': 54, 'y': 0}]},
+            {'location_boundary': {'x': -54, 'y': 0}},
+        ):
+            payload = {'bed_layouts': [], 'field_layouts': [], **edit}
+            legacy = self.client.put(layouts_url, payload, format='json')
+            self.assertEqual(legacy.status_code, 409, legacy.data)
+            self.assertEqual(legacy.data['code'], 'graphic_area_move_layout_overlap')
+        undo = self.undo(shrunk)
+        self.assertEqual(undo.status_code, 409)
+        self.assertEqual(undo.data['code'], 'geometry_undo_blocked')
+        self.field.refresh_from_db()
+        self.assertEqual(self.field.width_m, 2)
+
     def test_seasonless_setup_resize_is_reversible_until_it_has_recorded_use(self):
         url = f'/openfarmplanner/api/beds/{self.bed.pk}/'
 
@@ -303,6 +350,53 @@ class PhysicalChangeTest(GeometryChangeTestCase):
         conflict = preview.data['conflicts'][0]
         self.assertEqual(conflict['code'], 'geometry_capacity_exceeded')
         self.assertEqual(conflict['used_area_sqm'], 8.0)
+
+    def test_direct_layouts_and_allocations_still_fit_the_proposed_parent_dimensions(self):
+        separate_site = Location.objects.create(name='Separate site', project=self.project)
+        for kind, parent, lookup in (
+            ('location', separate_site, 'site'),
+            ('field', self.field, 'parcel'),
+        ):
+            with self.subTest(kind=kind):
+                parent.width_m = parent.length_m = 10
+                parent.save()
+                planting = date(NEXT_YEAR, 2, 1)
+                base = {
+                    'project': self.project, 'crop': self.crop_, 'planting_date': planting,
+                    'area_usage_sqm': Decimal('9.00'), 'direct_area': True, lookup: parent,
+                }
+                placed = PlantingPlan.objects.create(
+                    **base,
+                    layout={
+                        'kind': 'area',
+                        'procedural': True,
+                        'x_m': 0,
+                        'y_m': 0,
+                        'width_m': 3,
+                        'length_m': 3,
+                    },
+                )
+                PlantingPlan.objects.create(**base)
+
+                outside = self.preview(kind=kind, id=parent.pk, width_m=2)
+                self.assertEqual(outside.status_code, 200, outside.data)
+                self.assertFalse(outside.data['can_confirm'])
+                self.assertIn(
+                    {'code': 'geometry_layouts_outside', 'plans': [placed.pk]},
+                    outside.data['conflicts'],
+                )
+                self.assertIsNone(outside.data['token'])
+
+                capacity = self.preview(kind=kind, id=parent.pk, width_m=3, length_m=3)
+                self.assertEqual(capacity.status_code, 200, capacity.data)
+                self.assertFalse(capacity.data['can_confirm'])
+                self.assertIn(
+                    {'code': 'geometry_capacity_exceeded', 'used_area_sqm': 18.0, 'area_sqm': 9.0},
+                    capacity.data['conflicts'],
+                )
+                self.assertTrue(
+                    self.preview(kind=kind, id=parent.pk, width_m=11).data['can_confirm']
+                )
 
     def test_confirmation_replays_and_rejects_a_reused_request_id(self):
         preview = self.preview(width_m=1.5)

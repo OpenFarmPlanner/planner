@@ -265,6 +265,7 @@
       "title_other": "{{count}} bedden geselecteerd",
       "saveError": "De posities konden niet worden opgeslagen.",
       "clear": "Selectie wissen",
+      "layoutOverlap": "Verplaats het teeltgebied zodat het de opgeslagen plantindeling vrijlaat.",
       "overlap": "Deze positie overlapt met een aangrenzend teeltgebied.",
       "changed": "De teeltgebieden zijn gewijzigd. Controleer de bijgewerkte weergave en probeer het opnieuw.",
       "busy": "Er wordt een andere wijziging opgeslagen in dit project. Probeer het opnieuw.",
@@ -279,6 +280,7 @@
     "openPlan": "Teelt openen",
     "duplicated": "‘{{name}}’ aangemaakt en op een vrije plek geplaatst.",
     "draft": {
+      "positionRequired": "Plaats het teeltgebied in de grafiek zodat het geen bestaand plantpatroon overlapt.",
       "newParcel": "Nieuw perceel",
       "newBed": "Nieuw bed",
       "name": "Naam",
@@ -314,6 +316,16 @@
       "retry": "Opnieuw proberen"
     },
     "cropLayout": {
+      "conversion": {
+        "title": "Omzetten naar losse planten",
+        "preview": "{{plants}} planten krijgen afzonderlijk bewerkbare posities. De eerdere toewijzing van {{area}} m² vervalt.",
+        "details": "Gewas, plantdatum en taken blijven bij hetzelfde plan. Je kunt de omzetting ongedaan maken.",
+        "pattern": "De indeling levert geen eenduidige afzonderlijke posities op.",
+        "precision": "De posities liggen te dicht bij elkaar om ze op de centimeter nauwkeurig op te slaan.",
+        "limit": "Deze indeling bevat te veel planten voor een plan met losse planten.",
+        "protected": "Een handmatig aantal of geregistreerd werk verhindert de omzetting.",
+        "geometry": "De indeling past niet binnen de opgeslagen afmetingen van het teeltgebied."
+      },
       "spacingInMetres": "{{name}} (m)",
       "margin": "Afstand tot de rand (m, optioneel)",
       "tighterSpacing": "De afstand is kleiner dan aanbevolen voor dit gewas.",
@@ -496,6 +508,9 @@
       "spacing": "Vul een plant- en rijafstand van minimaal 0,01 m in, met maximaal twee decimalen.",
       "margin": "Vul marges van minimaal 0 m in, met maximaal twee decimalen.",
       "count": "Vul een positief geheel getal in.",
+      "saveSingles": "Sla eerst de losse planten in het concept op of verwijder ze.",
+      "layoutOutside": "De indeling moet binnen het teeltgebied blijven.",
+      "layoutChildArea": "Teken de indeling buiten de teeltgebieden die hierin liggen.",
       "noFit": "Met deze afstanden passen er geen extra planten.",
       "cap": "Het raster heeft {{free}} vrije posities. Elk plan kan maximaal {{cap}} stengels bevatten. Kies maximaal {{max}} extra planten.",
       "notEnough": "Met deze afstanden passen er maximaal {{max}} extra planten.",

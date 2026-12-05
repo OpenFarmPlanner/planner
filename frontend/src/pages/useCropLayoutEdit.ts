@@ -2,12 +2,12 @@ import { useRef, useState } from 'react';
 import { isAxiosError } from 'axios';
 import { plantingPlanAPI } from '../api/api';
 import { extractApiErrorMessage } from '../api/errors';
-import type { CropLayoutPlacementPreview, CropLayoutRecordedConflict, CropLayoutSpacingInput, PlantLayout, PlantingPlan } from '../api/types';
+import type { CropLayoutPlacementPreview, CropLayoutRecordedConflict, CropLayoutSpacingInput, GraphicPlacementScene, PlantLayout, PlantingPlan } from '../api/types';
 import { formatCropDisplayName } from '../crops/cropDisplay';
 import { cropLayoutCorrectionMessage } from '../planting-plans/cropLayoutCorrectionMessage';
 import { proposeCropLayout } from '../planting-plans/cropLayoutPlacement';
 import { useTranslation } from '../i18n';
-import { generateRows, layoutExceedsBed, layoutRect, preferredRowDirection, type RowDirection } from '../planting-plans/plantLayouts';
+import { generateRows, layoutExceedsBed, layoutRect, preferredRowDirection, rowFootprint, type RowDirection } from '../planting-plans/plantLayouts';
 import {
   emptyDraftHistory, recordDraftStep, redoDraftStep, undoDraftStep, type DraftHistory,
 } from './draftHistory';
@@ -49,6 +49,7 @@ export interface CropLayoutEdit {
   name: string;
   locationId: number;
   bed: { widthM: number; lengthM: number };
+  scene?: GraphicPlacementScene;
   original: CropLayoutValues;
   values: CropLayoutValues;
   placingExisting?: boolean;
@@ -84,11 +85,15 @@ export function cropLayoutRect(values: CropLayoutValues) {
 export function cropLayoutRows(edit: CropLayoutEdit) {
   const rect = cropLayoutRect(edit.values);
   const spacing = cropLayoutSpacing(edit.values);
-  if (edit.plan.layout?.kind !== 'rows' || !rect || !spacing || edit.values.marginM === null) return null;
+  const layout = edit.plan.layout;
+  if (layout?.kind !== 'rows' || !rect || !spacing || edit.values.marginM === null) return null;
   return generateRows({
     widthM: rect.width, lengthM: rect.height, direction: edit.values.direction ?? 'along_length',
     inRowSpacingM: spacing.in_row_m, rowSpacingM: spacing.row_m,
     marginM: edit.values.marginM,
+    marginWidthM: layout.margin_width_m === undefined ? undefined : Number(layout.margin_width_m),
+    marginLengthM: layout.margin_length_m === undefined ? undefined : Number(layout.margin_length_m),
+    singleRow: layout.angle_deg !== undefined,
   });
 }
 
@@ -136,7 +141,8 @@ export function useCropLayoutEdit() {
   const editGeneration = useRef(0);
 
   const start = (plan: PlantingPlan & { id: number }, bed: { widthM: number; lengthM: number },
-    locationId: number, focusInputs = false, placingExisting = false, creation?: CropLayoutCreation) => {
+    locationId: number, focusInputs = false, placingExisting = false, creation?: CropLayoutCreation,
+    scene?: GraphicPlacementScene) => {
     if (placingExisting) plan = { ...plan, layout: proposeCropLayout(plan, bed) };
     if (!plan.layout) return;
     if (edit?.plan.id === plan.id) {
@@ -151,7 +157,7 @@ export function useCropLayoutEdit() {
     setError(null);
     setRecovery(null);
     setConfirmation(null);
-    setEdit({ plan, name: creation?.name ?? formatCropDisplayName(plan), locationId, bed, original, values: original,
+    setEdit({ plan, name: creation?.name ?? formatCropDisplayName(plan), locationId, bed, scene, original, values: original,
       focusInputs, placingExisting, creation });
   };
   const startCreation = (creation: CropLayoutCreation, locationId: number) => {
@@ -206,9 +212,11 @@ export function useCropLayoutEdit() {
     const rect = cropLayoutRect(active.values);
     if (!rect) return false;
     const round = (value: number) => Math.round(value * 100) / 100;
+    const angle = edit.plan.layout?.angle_deg;
+    const bounds = rowFootprint(rect, angle === undefined ? undefined : Number(angle)).bounds;
     changeByGesture({
-      xM: Math.max(0, Math.min(edit.bed.widthM - rect.width, round(rect.x + dx))),
-      yM: Math.max(0, Math.min(edit.bed.lengthM - rect.height, round(rect.y + dy))),
+      xM: Math.max(0, Math.min(Math.floor((edit.bed.widthM - bounds.width) * 100 + 1e-8) / 100, round(rect.x + dx))),
+      yM: Math.max(0, Math.min(Math.floor((edit.bed.lengthM - bounds.height) * 100 + 1e-8) / 100, round(rect.y + dy))),
       widthM: rect.width, lengthM: rect.height,
     });
     return true;
@@ -242,30 +250,36 @@ export function useCropLayoutEdit() {
     if (!edit) return null;
     const rect = cropLayoutRect(edit.values);
     if (!rect || rect.width <= 0 || rect.height <= 0) return null;
-    if (layoutExceedsBed(rect, { width: edit.bed.widthM, height: edit.bed.lengthM })) {
+    const angle = edit.plan.layout?.angle_deg;
+    const bounds = rowFootprint(rect, angle === undefined ? undefined : Number(angle)).bounds;
+    if (rect.x < 0 || rect.y < 0 || layoutExceedsBed(bounds, { width: edit.bed.widthM, height: edit.bed.lengthM })) {
+      if (edit.plan.layout?.procedural) return t('fields:individualPlants.generation.layoutOutside');
       return t('fields:graphical.cropLayout.outside');
     }
     if (edit.values.direction && !cropLayoutSpacing(edit.values)) return t('plantingPlans:placement.needsSpacing');
     const rows = cropLayoutRows(edit);
-    return rows && !rows.rowCount ? t('plantingPlans:placement.noFit') : null;
+    return rows && !rows.rowCount ? t(edit.plan.layout?.procedural
+      ? 'fields:individualPlants.generation.noFit' : 'plantingPlans:placement.noFit') : null;
   })();
 
   const create = async (layout: PlantLayout, onCreated: (plan: PlantingPlan) => void) => {
-    if (!edit?.creation || saving) return;
+    if (!edit?.creation || pendingWrite.current) return;
     const { inRowSpacingM, rowSpacingM } = edit.values;
+    pendingWrite.current = true;
     setSaving(true);
     setError(null);
     try {
       const { data } = await plantingPlanAPI.create({
         ...edit.creation.input, layout,
-        ...(inRowSpacingM && inRowSpacingM !== edit.original.inRowSpacingM && { in_row_spacing_m: inRowSpacingM }),
-        ...(rowSpacingM && rowSpacingM !== edit.original.rowSpacingM && { row_spacing_m: rowSpacingM }),
+        ...(inRowSpacingM && inRowSpacingM !== edit.creation.recommendedSpacing?.in_row_m && { in_row_spacing_m: inRowSpacingM }),
+        ...(rowSpacingM && rowSpacingM !== edit.creation.recommendedSpacing?.row_m && { row_spacing_m: rowSpacingM }),
       });
       close();
       onCreated(data);
     } catch (failure) {
       setError(extractApiErrorMessage(failure, t, t('fields:graphical.cropLayout.saveError')));
     } finally {
+      pendingWrite.current = false;
       setSaving(false);
     }
   };
@@ -320,7 +334,7 @@ export function useCropLayoutEdit() {
     setRecovery(null);
     try {
       const preview = confirm && confirmation
-        ? confirmation : (await plantingPlanAPI.previewCropLayoutPlacement(id, layout, updated_at, spacing)).data;
+        ? confirmation : (await plantingPlanAPI.previewCropLayoutPlacement(id, layout, updated_at, spacing, currentEdit.scene)).data;
       if (editGeneration.current !== generation) return;
       const { before, after } = preview;
       const changed = before.area_sqm !== after.area_sqm || before.row_count !== after.row_count
@@ -333,7 +347,7 @@ export function useCropLayoutEdit() {
         return;
       }
       const result = await plantingPlanAPI.saveCropLayoutPlacement(
-        id, layout, preview.expected_updated_at ?? updated_at, after, spacing, preview.confirmation_token,
+        id, layout, preview.expected_updated_at ?? updated_at, after, spacing, preview.confirmation_token, currentEdit.scene,
       );
       if (editGeneration.current === generation) {
         if (automatic) {
@@ -343,7 +357,8 @@ export function useCropLayoutEdit() {
           } : current);
         } else close();
       }
-      onSaved(result.data.undo_batch_id, t('fields:graphical.cropLayout.saved', { name: currentEdit.name }), automatic);
+      const reversible = automatic || Boolean(layout.procedural || currentEdit.plan.parcel || currentEdit.plan.site);
+      onSaved(result.data.undo_batch_id, t('fields:graphical.cropLayout.saved', { name: currentEdit.name }), reversible);
     } catch (failure) {
       if (editGeneration.current !== generation) return;
       const response = isAxiosError<{

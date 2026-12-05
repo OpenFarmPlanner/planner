@@ -280,6 +280,7 @@
       "title_other": "{{count}} aiuole selezionate",
       "saveError": "Impossibile salvare le posizioni.",
       "clear": "Deseleziona",
+      "layoutOverlap": "Sposta l’area di coltivazione fuori dalla disposizione salvata.",
       "overlap": "Questa posizione si sovrappone a un’area di coltivazione adiacente.",
       "changed": "Le aree di coltivazione sono cambiate. Verifica la grafica aggiornata e riprova.",
       "busy": "È in corso il salvataggio di un’altra modifica nel progetto. Riprova.",
@@ -295,6 +296,7 @@
     "openPlan": "Apri serie",
     "duplicated": "«{{name}}» creata e posizionata in uno spazio libero.",
     "draft": {
+      "positionRequired": "Posiziona l’area di coltivazione nel grafico per evitare di sovrapporla a uno schema di impianto esistente.",
       "newParcel": "Nuovo appezzamento",
       "newBed": "Nuova aiuola",
       "name": "Nome",
@@ -330,6 +332,16 @@
       "retry": "Riprova"
     },
     "cropLayout": {
+      "conversion": {
+        "title": "Converti in piante singole",
+        "preview": "{{plants}} piante avranno posizioni modificabili singolarmente. L’assegnazione precedente di {{area}} m² verrà rimossa.",
+        "details": "Coltura, data di impianto e attività rimangono nello stesso piano. Puoi annullare la conversione.",
+        "pattern": "La disposizione non definisce posizioni individuali univoche.",
+        "precision": "Le posizioni sono troppo vicine per il salvataggio al centimetro.",
+        "limit": "Ci sono troppe piante per un piano di piante singole.",
+        "protected": "Una quantità manuale o un lavoro registrato impedisce la conversione del piano.",
+        "geometry": "La disposizione non rientra nelle dimensioni salvate dell’area di coltivazione."
+      },
       "spacingInMetres": "{{name}} (m)",
       "margin": "Margine dal bordo (m, facoltativo)",
       "tighterSpacing": "Le distanze sono inferiori a quelle consigliate per questa coltura.",
@@ -514,6 +526,9 @@
       "spacing": "Inserisci una distanza di almeno 0,01 m tra le piante e tra le file, con al massimo due decimali.",
       "margin": "Inserisci margini di almeno 0 m, con al massimo due decimali.",
       "count": "Inserisci un numero intero positivo.",
+      "saveSingles": "Salva o rimuovi prima le piante singole nella bozza.",
+      "layoutOutside": "La disposizione deve rimanere nella propria area di coltivazione.",
+      "layoutChildArea": "Disegna la disposizione fuori dalle aree di coltivazione che contiene.",
       "noFit": "Queste distanze non lasciano spazio per altre piante.",
       "cap": "La griglia ha {{free}} posizioni libere. Ogni piano ammette fino a {{cap}} fusti. Scegli fino a {{max}} piante aggiuntive.",
       "notEnough": "Con queste distanze entrano fino a {{max}} piante aggiuntive.",

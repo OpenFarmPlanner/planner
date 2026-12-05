@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from hashlib import sha256
 from json import dumps
-from math import floor, isfinite
+from math import isfinite
 
 from django.db import transaction
 from django.db.models import Q
@@ -33,8 +33,13 @@ from farm.services.bed_layouts import (
     save_location_boundary,
 )
 from farm.services.crop_inheritance import GeneralCropIdentityConflict, lock_crop_project
+from farm.services.graphic_child_placement import (
+    area_dimensions,
+    area_units_per_meter,
+    check_child_area_position,
+    placed_direct_layouts,
+)
 
-WORLD_UNITS_PER_METER = 18
 POSITION_TOLERANCE = 1e-6
 
 
@@ -196,25 +201,6 @@ def _locked_scene(project, location_id):
     return load_graphic_area_scene(location, lock=True)
 
 
-def _dimensions(area, *, across=False):
-    width, length = area.width_m, area.length_m
-    if not all(value and value > 0 and isfinite(value) for value in (width, length)):
-        return None
-    return (length, width) if across else (width, length)
-
-
-def _units_per_meter(kind, parent_size):
-    if kind == 'field' or parent_size is None:
-        return WORLD_UNITS_PER_METER, WORLD_UNITS_PER_METER
-    # Bed offsets are stored in the editor's original, padded parcel frame.
-    width, height = (max(1, value * WORLD_UNITS_PER_METER) for value in parent_size)
-    short_side = min(width, height)
-    if short_side < 72:
-        factor = 72 / short_side
-        width, height = floor(width * factor + 0.5), floor(height * factor + 0.5)
-    return (width - 20) / parent_size[0], (height - 44) / parent_size[1]
-
-
 def _overlap(first, second):
     x, y, width, height = first
     other_x, other_y, other_width, other_height = second
@@ -234,12 +220,12 @@ def _inside_axis(position, extent, parent_origin, parent_extent):
 
 
 def _check_translation(kind, parent, siblings, layouts, before, moved, dx, dy, origin):
-    parent_size = _dimensions(parent)
-    sx, sy = _units_per_meter(kind, parent_size)
+    parent_size = area_dimensions(parent)
+    sx, sy = area_units_per_meter(kind, parent_size)
     shift_x, shift_y = dx / sx, dy / sy
     rects = {}
     for pk, area in siblings.items():
-        size = _dimensions(area, across=getattr(layouts.get(pk), 'runs_across_parcel', False))
+        size = area_dimensions(area, across=getattr(layouts.get(pk), 'runs_across_parcel', False))
         if size:
             x, y = before[pk]
             rects[pk] = (x / sx, y / sy, *size)
@@ -305,9 +291,25 @@ def _apply(kind, siblings, layouts, positions, *, actor_label):
             record_layout_revision(layout, previous, user_name=actor_label)
 
 
+def _check_direct_layouts(parent, siblings, layouts, positions, *, boundary):
+    crops = placed_direct_layouts(parent)
+    if not crops:
+        return
+    for pk, point in positions.items():
+        existing = layouts.get(pk)
+        if existing is not None and (existing.x, existing.y) == tuple(point):
+            continue
+        x, y = point
+        placement = {
+            'x': x, 'y': y, 'runs_across_parcel': getattr(existing, 'runs_across_parcel', False),
+        }
+        check_child_area_position(parent, siblings[pk], placement, crops, boundary=boundary)
+
+
 def _record_move(project, scene, kind, parent, before, after, *, user, actor_label,
                  boundary=None, prior_batch=None):
-    siblings, layouts, _ = scene.siblings(kind, parent)
+    siblings, layouts, container = scene.siblings(kind, parent)
+    _check_direct_layouts(container, siblings, layouts, after, boundary=boundary)
     before_revision = scene.revision
     before_logical = current_graphic_history_revision(scene, graphic_history_revision(scene))
     batch = start_batch_operation(
@@ -356,7 +358,7 @@ def _move_group(project, scene, group, *, user, actor_label):
     if kind == 'field':
         if parent.boundary_x is not None and parent.boundary_y is not None:
             origin = parent.boundary_x, parent.boundary_y
-        elif _dimensions(parent):
+        elif area_dimensions(parent):
             origin = tuple(map(min, zip(*starts.values(), strict=True)))
             boundary = dict(zip(('x', 'y'), origin, strict=True))
     _check_translation(kind, parent, siblings, layouts, starts, selected, dx, dy, origin)

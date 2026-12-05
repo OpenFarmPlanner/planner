@@ -1,4 +1,4 @@
-"""Checked translation and exact inverses for placed layouts of one bed."""
+"""Checked translation and exact inverses for layouts sharing a parent."""
 
 import json
 from dataclasses import dataclass
@@ -17,11 +17,14 @@ from farm.models import (
     Bed,
     CropLoss,
     EntityRevision,
+    Field,
     HarvestAllocation,
+    Location,
     PlantingPlan,
 )
 from farm.services.bed_capacity import (
     SuccessionRule,
+    direct_layout_capacity_issue,
     lock_crop_layout_project,
     translated_crop_layouts_overlap,
 )
@@ -30,6 +33,8 @@ from farm.services.plant_layouts import layout_inside
 from farm.services.usage_capture import observe_entity_revision
 
 from .crop_layout_writes import CropLayoutUndoConflict
+from .direct_crop_layout import direct_layout_geometry_issue
+from .individual_graphic import GraphicSceneSerializer
 from .position_history import current_position_revisions, position_fingerprint
 
 
@@ -38,13 +43,24 @@ class CropLayoutMoveMemberSerializer(serializers.Serializer):
     updated_at = serializers.DateTimeField()
 
 
+LAYOUT_PARENTS = {'bed': Bed, 'parcel': Field, 'site': Location}
+
+
 class CropLayoutMoveSerializer(serializers.Serializer):
-    bed = serializers.IntegerField(min_value=1)
+    bed = serializers.IntegerField(min_value=1, required=False)
+    parcel = serializers.IntegerField(min_value=1, required=False)
+    site = serializers.IntegerField(min_value=1, required=False)
+    graphic_scene = GraphicSceneSerializer(required=False)
     members = CropLayoutMoveMemberSerializer(many=True, allow_empty=False, max_length=100)
     dx_m = serializers.DecimalField(max_digits=12, decimal_places=2)
     dy_m = serializers.DecimalField(max_digits=12, decimal_places=2)
 
     def validate(self, data):
+        parents = LAYOUT_PARENTS.keys() & data.keys()
+        if len(parents) != 1 or ('bed' not in parents and 'graphic_scene' not in data):
+            raise serializers.ValidationError(
+                'Include one parent and the current scene for a parcel or location.'
+            )
         if len({member['id'] for member in data['members']}) != len(data['members']):
             raise serializers.ValidationError({
                 'members': 'Include each selected layout only once.',
@@ -67,7 +83,8 @@ class CropLayoutMoveConflict(GraphicMutationConflict):
     def __init__(self, reason, *, conflict=None):
         detail = {
             'changed': 'A selected layout or its bed changed. Review the current positions.',
-            'outside': 'The selection must stay inside its bed.',
+            'outside': 'The selection must stay inside its growing area.',
+            'geometry': 'The selected layout no longer fits the current growing areas.',
             'overlap': 'Another crop occupies part of the destination during the same period.',
         }
         super().__init__({'code': f'crop_layout_move_{reason}', 'detail': detail[reason]},
@@ -76,35 +93,45 @@ class CropLayoutMoveConflict(GraphicMutationConflict):
 
 @dataclass(frozen=True)
 class LockedLayoutSelection:
-    bed: Bed
+    parent_field: str
+    parent: Bed | Field | Location
     plans: list[PlantingPlan]
     width_m: float
     length_m: float
 
 
-def _bed_dimensions(project, bed, season):
+def _parent_dimensions(project, key, parent, season):
     as_of = geometry_view_date(season)
-    geometry = resolve_geometry(project, as_of, loaded=[bed], with_ancestors=False).get(
-        'bed', bed.pk,
+    geometry = resolve_geometry(project, as_of, loaded=[parent], with_ancestors=False).get(
+        {'bed': 'bed', 'parcel': 'field', 'site': 'location'}[key], parent.pk,
     )
     if geometry is None or not geometry.assignable:
         return None, None
     # Graphic shows present dimensions when no version is recorded at this date.
     if geometry.version_id is None:
-        return bed.width_m, bed.length_m
+        return parent.width_m, parent.length_m
     return geometry.width_m, geometry.length_m
 
 
-def _locked_selection(project, bed_id, plan_ids, season_id, *, inverse=False):
+def _locked_selection(project, parent_field, parent_id, plan_ids, season_id, *, inverse=False):
     error = CropLayoutUndoConflict() if inverse else CropLayoutMoveConflict('changed')
-    bed = Bed.objects.select_for_update(of=('self',)).select_related('field').filter(
-        pk=bed_id, project=project, field__project=project, field__location__project=project,
-    ).first()
-    if bed is None or season_id is None:
+    ownership = {
+        'bed': {'field__project': project, 'field__location__project': project},
+        'parcel': {'location__project': project},
+        'site': {},
+    }
+    parent = LAYOUT_PARENTS[parent_field].objects.filter(
+        pk=parent_id, project=project, **ownership[parent_field],
+    )
+    if parent_field == 'bed':
+        parent = parent.select_for_update(of=('self',)).select_related('field')
+    parent = parent.first()
+    if parent is None or season_id is None:
         raise error
     plans = list(PlantingPlan.objects.select_for_update(of=('self',)).filter(
-        pk__in=plan_ids, project=project, bed=bed, season_id=season_id, season__project=project,
+        pk__in=plan_ids, project=project, season_id=season_id, season__project=project,
         season__deleted_at__isnull=True, crop__deleted_at__isnull=True,
+        **{parent_field: parent},
     ).select_related('crop', 'season').exclude(layout={}).order_by('pk'))
     if not plans or len(plans) != len(plan_ids) or any(
         not plan.layout or plan.is_individual or not plan.crop_id
@@ -112,12 +139,12 @@ def _locked_selection(project, bed_id, plan_ids, season_id, *, inverse=False):
         for plan in plans
     ):
         raise error
-    width, length = _bed_dimensions(project, bed, plans[0].season)
+    width, length = _parent_dimensions(project, parent_field, parent, plans[0].season)
     if not width or not length:
         raise error
     for plan in plans:
-        plan.bed = bed
-    return LockedLayoutSelection(bed, plans, width, length)
+        setattr(plan, parent_field, parent)
+    return LockedLayoutSelection(parent_field, parent, plans, width, length)
 
 
 def _snapshots(project, plans):
@@ -133,8 +160,10 @@ def _translate(layout, dx, dy):
     }
 
 
-def _apply(project, selection, layouts, previous, before, *, user, actor_label, inverse=None):
-    bed, plans = selection.bed, selection.plans
+def _apply(
+    project, selection, layouts, previous, before, *, user, actor_label, scene=None, inverse=None
+):
+    parent, plans = selection.parent, selection.plans
     for plan in plans:
         layout = layouts[plan.pk]
         if min(layout['x_m'], layout['y_m']) < 0 or not layout_inside(
@@ -142,7 +171,15 @@ def _apply(project, selection, layouts, previous, before, *, user, actor_label, 
         ):
             raise CropLayoutUndoConflict() if inverse else CropLayoutMoveConflict('outside')
         plan.layout = layout
-    if translated_crop_layouts_overlap(bed, plans, SuccessionRule.for_project(project)):
+    rule = SuccessionRule.for_project(project)
+    if selection.parent_field == 'bed':
+        overlap = translated_crop_layouts_overlap(parent, plans, rule)
+    else:
+        moving = tuple(plans)
+        if any(direct_layout_geometry_issue(plan, scene) for plan in plans):
+            raise CropLayoutUndoConflict() if inverse else CropLayoutMoveConflict('geometry')
+        overlap = any(direct_layout_capacity_issue(plan, rule, moving=moving) for plan in plans)
+    if overlap:
         raise CropLayoutUndoConflict() if inverse else CropLayoutMoveConflict('overlap')
 
     changed_at = timezone.now()
@@ -157,11 +194,12 @@ def _apply(project, selection, layouts, previous, before, *, user, actor_label, 
         project=project, operation_type=BatchOperation.TYPE_CROP_LAYOUT_CHANGE,
         user_name=actor_label, initiated_by_id=user.pk,
         context={
-            'bed': bed.pk, 'count': len(plans),
+            selection.parent_field: parent.pk, 'count': len(plans),
             '_layout_move': {
                 'season': plans[0].season_id,
                 'layouts': {str(key): row['layout'] for key, row in previous.items()},
                 'before': before,
+                **({'graphic_scene': scene} if scene is not None else {}),
                 'after': (
                     inverse.context['_layout_move']['before'] if inverse else
                     {str(key): position_fingerprint(row) for key, row in current.items()}
@@ -194,7 +232,8 @@ def _apply(project, selection, layouts, previous, before, *, user, actor_label, 
 def move_crop_layouts(project, season_id, data, *, user, actor_label):
     lock_crop_layout_project(project.pk)
     members = {member['id']: member['updated_at'] for member in data['members']}
-    selection = _locked_selection(project, data['bed'], members, season_id)
+    parent_field = next(iter(LAYOUT_PARENTS.keys() & data.keys()))
+    selection = _locked_selection(project, parent_field, data[parent_field], members, season_id)
     plans = selection.plans
     changed = [plan for plan in plans if plan.updated_at != members[plan.pk]]
     if changed:
@@ -207,7 +246,14 @@ def move_crop_layouts(project, season_id, data, *, user, actor_label):
     before = current_position_revisions(project.pk, previous)
     layouts = {plan.pk: _translate(plan.layout, data['dx_m'], data['dy_m']) for plan in plans}
     batch = _apply(
-        project, selection, layouts, previous, before, user=user, actor_label=actor_label,
+        project,
+        selection,
+        layouts,
+        previous,
+        before,
+        user=user,
+        actor_label=actor_label,
+        scene=data.get('graphic_scene'),
     )
     return batch, plans
 
@@ -222,8 +268,9 @@ def revert_crop_layout_move(project, batch, *, user, actor_label):
     layouts = {int(key): layout for key, layout in move['layouts'].items()}
     if not batch.completed_at or not layouts:
         raise CropLayoutUndoConflict()
+    parent_field = next(iter(LAYOUT_PARENTS.keys() & batch.context.keys()))
     selection = _locked_selection(
-        project, batch.context['bed'], layouts, move['season'], inverse=True,
+        project, parent_field, batch.context[parent_field], layouts, move['season'], inverse=True
     )
     previous = _snapshots(project, selection.plans)
     before = current_position_revisions(project.pk, previous)
@@ -237,5 +284,5 @@ def revert_crop_layout_move(project, batch, *, user, actor_label):
     ensure_project_checkpoint(project, user_name=actor_label)
     return _apply(
         project, selection, layouts, previous, before,
-        user=user, actor_label=actor_label, inverse=batch,
+        user=user, actor_label=actor_label, scene=move.get('graphic_scene'), inverse=batch,
     )

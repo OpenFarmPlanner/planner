@@ -63,14 +63,24 @@ def generate_rows(
     in_row_spacing_m: Decimal,
     row_spacing_m: Decimal,
     margin_m: Decimal | None = None,
+    margin_width_m: Decimal | None = None,
+    margin_length_m: Decimal | None = None,
+    single_row: bool = False,
 ) -> GeneratedRows:
     """The whole rows of a layout rectangle; a null margin keeps half a spacing."""
     along_length = direction == DIRECTION_ALONG_LENGTH
     along, across = (length_m, width_m) if along_length else (width_m, length_m)
-    along_margin = in_row_spacing_m / 2 if margin_m is None else margin_m
-    across_margin = row_spacing_m / 2 if margin_m is None else margin_m
+    along_margin, across_margin = (
+        (margin_length_m, margin_width_m) if along_length else (margin_width_m, margin_length_m)
+    )
+    if margin_m is not None:
+        along_margin = across_margin = margin_m
+    along_margin = in_row_spacing_m / 2 if along_margin is None else along_margin
+    across_margin = row_spacing_m / 2 if across_margin is None else across_margin
     per_row = _fitting(along, in_row_spacing_m, along_margin)
     rows = _fitting(across, row_spacing_m, across_margin)
+    if single_row:
+        rows = min(rows, 1)
     if not per_row or not rows:
         return GeneratedRows(row_count=0, plants_per_row=0, in_row_spacing_m=in_row_spacing_m)
     return GeneratedRows(row_count=rows, plants_per_row=per_row, in_row_spacing_m=in_row_spacing_m)
@@ -81,6 +91,10 @@ def layout_bounds(layout: dict) -> tuple[Decimal, Decimal, Decimal, Decimal]:
     x, y, width, length = (
         Decimal(str(layout[key])) for key in ('x_m', 'y_m', 'width_m', 'length_m')
     )
+    if layout.get('angle_deg') is not None:
+        angle = math.radians(float(layout['angle_deg']))
+        sine, cosine = Decimal(str(abs(math.sin(angle)))), Decimal(str(abs(math.cos(angle))))
+        width, length = width * cosine + length * sine, width * sine + length * cosine
     return x, y, x + width, y + length
 
 
@@ -92,7 +106,48 @@ def layout_inside(layout: dict, width_m: object, length_m: object) -> bool:
     return right <= width and bottom <= length
 
 
+def layout_footprint(layout: dict) -> tuple[Decimal, ...]:
+    """Compare the shape and orientation, even when two bounding boxes coincide."""
+    values = (
+        layout['x_m'],
+        layout['y_m'],
+        layout['width_m'],
+        layout['length_m'],
+        layout.get('angle_deg') or 0,
+    )
+    return tuple(Decimal(str(value)) for value in values)
+
+
 def layouts_intersect(a: dict, b: dict) -> bool:
     left, top, right, bottom = layout_bounds(a)
     other_left, other_top, other_right, other_bottom = layout_bounds(b)
-    return left < other_right and other_left < right and top < other_bottom and other_top < bottom
+    if not (
+        left < other_right and other_left < right and top < other_bottom and other_top < bottom
+    ):
+        return False
+    if a.get('angle_deg') is None and b.get('angle_deg') is None:
+        return True
+
+    def oriented(layout, bounds):
+        x, y, right, bottom = map(float, bounds)
+        angle = math.radians(float(layout.get('angle_deg') or 0))
+        sine, cosine = math.sin(angle), math.cos(angle)
+        return (
+            ((x + right) / 2, (y + bottom) / 2),
+            ((cosine, -sine), (sine, cosine)),
+            (float(layout['width_m']) / 2, float(layout['length_m']) / 2),
+        )
+
+    center_a, axes_a, half_a = oriented(a, (left, top, right, bottom))
+    center_b, axes_b, half_b = oriented(b, (other_left, other_top, other_right, other_bottom))
+    offset = center_a[0] - center_b[0], center_a[1] - center_b[1]
+    for x, y in (*axes_a, *axes_b):
+        extent_a = sum(
+            extent * abs(x * ax + y * ay) for extent, (ax, ay) in zip(half_a, axes_a, strict=True)
+        )
+        extent_b = sum(
+            extent * abs(x * bx + y * by) for extent, (bx, by) in zip(half_b, axes_b, strict=True)
+        )
+        if abs(x * offset[0] + y * offset[1]) >= extent_a + extent_b - float(_TOLERANCE):
+            return False
+    return True

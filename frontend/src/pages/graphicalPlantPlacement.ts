@@ -2,7 +2,7 @@ import type { GraphicPlacementScene, GraphicStemPoint, Location, StemCoordinates
 import { getBedWorldRect, type GraphicalParcel } from './graphicalAreaGeometry';
 import { FIELD_WORLD_PX_PER_METER } from './graphicalFieldsGeometry';
 import { canvasToStem, parcelMeters, matchesPlacementParent, stemToCanvas, type PlacementParent } from './individualPlantGeometry';
-import { rotateRectBetweenSizes, type GraphicalRotation, type Position, type Rect } from './graphicalLayoutUtils';
+import { rotateRect, rotateRectBetweenSizes, type GraphicalRotation, type Position, type Rect } from './graphicalLayoutUtils';
 
 type PlacementFrame = Rect & {
   parent: PlacementParent;
@@ -136,6 +136,24 @@ export function createGraphicPlacementContext(location: Location, boundary: Rect
     return point ? stemToCanvas({ x_m: point.x, y_m: point.y }, location, boundary, rotation) : null;
   };
   return { scene, resolveWorld, resolveLocal, resolveMetric, generationGeometry, projectBetweenParents, projectToWorld };
+}
+
+/** A measured parcel still has a metric placement frame at a site without dimensions. */
+export function parcelLayoutScene(location: number, origin: Position, workspace: { width: number; height: number },
+  rotation: GraphicalRotation, parcels: readonly GraphicalParcel[]): GraphicPlacementScene {
+  const inverse = ((360 - rotation) % 360) as GraphicalRotation;
+  const toFootprint = (kind: 'field' | 'bed', id: number, rect: Rect) => {
+    const stored = rotateRect(rect, rotation % 180 === 0 ? workspace : {
+      width: workspace.height, height: workspace.width,
+    }, inverse);
+    return { kind, id, x: (stored.x - origin.x) / FIELD_WORLD_PX_PER_METER,
+      y: (stored.y - origin.y) / FIELD_WORLD_PX_PER_METER,
+      width: stored.width / FIELD_WORLD_PX_PER_METER, height: stored.height / FIELD_WORLD_PX_PER_METER };
+  };
+  return { location, origin_x: origin.x, origin_y: origin.y, footprints: parcels.flatMap(parcel => [
+    toFootprint('field', parcel.rect.id, parcel.rect),
+    ...parcel.layout.bedRects.map(bed => toFootprint('bed', bed.id, getBedWorldRect(parcel, bed))),
+  ]) };
 }
 
 /** Preserve measured-parent placement for sites that predate location dimensions. */

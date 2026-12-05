@@ -1,5 +1,5 @@
 import { useTheme } from '@mui/material/styles';
-import { Circle, Group, Rect } from 'react-konva';
+import { Circle, Group, Line, Rect } from 'react-konva';
 import type { Rect as PlacementRect } from './graphicalLayoutUtils';
 
 const MIN_RECT_PX = 10;
@@ -11,6 +11,7 @@ export interface GraphicalSelectionTarget {
   kind: keyof typeof drawingOrder;
   /** Exact world geometry. A stem supplies a zero-size rectangle at its centre. */
   rect: PlacementRect;
+  outline?: number[];
   testId: string;
   invalid?: boolean;
 }
@@ -72,6 +73,16 @@ export function GraphicalSelectionLayer({ targets, scale }: {
               <Circle {...point} radius={radius} {...halo} />
               <Circle {...point} radius={radius} {...edge} {...testAttrs} />
               {target.invalid && <Circle {...point} radius={radius + 5 / scale} {...invalid}
+                data-testid="graphical-selection-invalid-outline" />}
+            </Group>
+          );
+        }
+        if (target.outline) {
+          return (
+            <Group key={target.key}>
+              <Line points={target.outline} closed lineJoin="round" {...halo} />
+              <Line points={target.outline} closed lineJoin="round" {...edge} {...testAttrs} />
+              {target.invalid && <Line points={target.outline} closed lineJoin="round" {...invalid}
                 data-testid="graphical-selection-invalid-outline" />}
             </Group>
           );
