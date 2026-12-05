@@ -172,8 +172,10 @@ test('moves and removes a mixed Planning selection in single checked steps', asy
   const remaining = await apiRequest<{ individual_positions: { id: string }[] }>(page, 'GET', `/planting-plans/${planting.id}/`);
   expect(remaining.individual_positions.map(stem => stem.id)).toEqual([planting.individual_positions[1].id]);
   await page.getByTestId('graphical-history-tools').getByRole('button', { name: 'Rückgängig' }).click();
-  await expect.poll(async () => (await apiRequest<{ layout: { kind: string } }>(page, 'GET', `/planting-plans/${layout}/`)).layout.kind)
-    .toBe('area');
+  await expect.poll(async () => {
+    const restored = await apiRequest<{ layout: { kind: string } | null }>(page, 'GET', `/planting-plans/${layout}/`);
+    return restored.layout?.kind;
+  }).toBe('area');
 });
 
 test('moves two layouts with one checked keyboard or mouse write and exact Undo and Redo', async ({ page, request }) => {

@@ -102,13 +102,18 @@ export function invalidCropLayoutOptions(values: CropLayoutValues): boolean {
     || values.plantDiameterM === null || values.plantLimit === null;
 }
 
+function hasCropLayoutRowOptions(values: CropLayoutValues): boolean {
+  return values.plantLimit !== undefined || values.marginWidthM !== undefined || values.marginLengthM !== undefined;
+}
+
 /** Canvas and checked save use the same rectangle and optional layout settings. */
 export function cropLayoutFromEdit(edit: CropLayoutEdit): PlantLayout | null {
   const { values, original, plan } = edit;
   const rect = cropLayoutRect(values);
   if (!plan.layout || !rect) return null;
   const changedSpacing = values.inRowSpacingM !== original.inRowSpacingM || values.rowSpacingM !== original.rowSpacingM;
-  const addsRows = plan.layout.procedural && (edit.creation || changedSpacing) && cropLayoutSpacing(values);
+  const addsRows = plan.layout.procedural && cropLayoutSpacing(values)
+    && (edit.creation || changedSpacing || hasCropLayoutRowOptions(values));
   const kind = addsRows ? 'rows' : plan.layout.kind;
   return {
     ...plan.layout, kind, x_m: rect.x, y_m: rect.y, width_m: rect.width, length_m: rect.height,
@@ -322,7 +327,7 @@ export function useCropLayoutEdit() {
     if (edit.creation?.excluded?.some(child => layoutIntersectsRect(rect, child, edit.values.angleDeg))) {
       return t('fields:individualPlants.generation.layoutChildArea');
     }
-    if ((edit.values.direction || edit.values.plantLimit !== undefined
+    if ((edit.values.direction || hasCropLayoutRowOptions(edit.values)
       || edit.values.inRowSpacingM === null || edit.values.rowSpacingM === null) && !cropLayoutSpacing(edit.values)) {
       return t('plantingPlans:placement.needsSpacing');
     }
