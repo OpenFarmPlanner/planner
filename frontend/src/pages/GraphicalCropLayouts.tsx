@@ -6,7 +6,7 @@ import { alpha } from '@mui/material/styles';
 import type { PlantingPlan } from '../api/types';
 import {
   layoutExceedsBed, layoutRect, layoutRowPattern, layoutRowSegments, visibleLayoutPlantGrid,
-  type LayoutRect, type LayoutRowPattern, type RowDirection,
+  type LayoutRect, type LayoutRowPattern,
 } from '../planting-plans/plantLayouts';
 import { projectRectInParent, rotateRectBetweenSizes, type GraphicalRotation } from './graphicalLayoutUtils';
 import { graphicalCropPhaseColor } from './graphicalDisplayStyle';
@@ -17,6 +17,7 @@ import { bedTaskColors, BED_TASK_SYMBOLS } from './graphicalBedTaskStyle';
 import { formatCropDisplayName } from '../crops/cropDisplay';
 import type { CropLayoutGestureKind } from './useCropLayoutEdit';
 import type { MoveSelection } from './useGraphicalMoveSelection';
+import { displayedCropLayout, type CropLayoutDraft } from './graphicalCropLayoutGeometry';
 
 export interface CropLayoutEntry {
   plan: PlantingPlan & { id: number };
@@ -192,8 +193,7 @@ export function GraphicalCropLayouts({
   timeRange?: boolean;
   highlightedPlanId?: number;
   /** The layout being edited and its unsaved rectangle in metres, if complete. */
-  selected?: { planId: number; rect: LayoutRect | null; direction?: RowDirection;
-    spacing?: PlantingPlan['layout_spacing']; marginM?: number | null } | null;
+  selected?: CropLayoutDraft | null;
   /** The bed's graphical object key; set only where layouts can be selected. */
   objectKey?: string;
   /** Lets the edited layout be dragged and resized on the canvas. */
@@ -237,18 +237,12 @@ export function GraphicalCropLayouts({
     const highlighted = isHighlighted(plan.id);
     const succession = timeRange && !isSelected;
     const draft = isSelected && selected.rect;
-    const layout = draft ? {
-      ...plan.layout, direction: selected.direction, margin_m: selected.marginM ?? null,
-      x_m: draft.x, y_m: draft.y, width_m: draft.width, length_m: draft.height,
-    } : plan.layout;
-    const movingLayout = moving && moveSelection && (moveSelection.dx || moveSelection.dy)
-      ? { ...layout, x_m: moving.x + moveSelection.dx, y_m: moving.y + moveSelection.dy,
-        width_m: moving.width, length_m: moving.height } : layout;
-    const region = toCanvas(layoutRect(movingLayout));
+    const layout = displayedCropLayout(plan.layout, isSelected ? selected : undefined, moving, moveSelection);
+    const region = toCanvas(layoutRect(layout));
     const spacing = isSelected && selected.marginM === null ? null : isSelected ? selected.spacing : plan.layout_spacing;
     const validDraft = !isSelected || (draft && !layoutExceedsBed(draft, size));
     const pattern = detailed && layout.kind === 'rows' && spacing && validDraft
-      ? layoutRowPattern(movingLayout, spacing) : null;
+      ? layoutRowPattern(layout, spacing) : null;
     const detail = pattern && rowDetail(pattern, visible, toCanvas, scale, pointLimit);
     const taskLabel = urgency && task ? `${BED_TASK_SYMBOLS[urgency]} ${task.outstanding}` : '';
     const label = mode === 'tasks' || taskOnly ? taskLabel : formatCropDisplayName(plan);
@@ -261,7 +255,7 @@ export function GraphicalCropLayouts({
         <Rect {...region} fill={taskColors?.fill ?? alpha(color, succession ? 0.08 : detailed || taskLayer ? 0.18 : 0.4)}
           {...events} draggable={draggable} name={draggable ? 'graphical-editable' : undefined}
           dragBoundFunc={draggable ? function (this: Konva.Node) { return this.absolutePosition(); } : undefined}
-          stroke={highlighted ? theme.palette.primary.main : alpha(color, 0.9)}
+          stroke={alpha(color, 0.9)}
           strokeWidth={(highlighted ? 3 : 1.5) / scale}
           dash={layout.kind === 'area' || succession ? [6 / scale, 4 / scale] : undefined}
           data-graphical-object-key={objectKey} data-crop-layout-plan={plan.id}

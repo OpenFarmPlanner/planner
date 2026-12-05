@@ -68,6 +68,8 @@ import type { CommandSpec } from '../commands/types';
 import { isAnyContextMenuOpen } from '../components/contextMenu/contextMenuOpenState';
 import { useTranslation } from "../i18n";
 import { GraphicalCropLayouts, type CropLayoutEntry } from "./GraphicalCropLayouts";
+import { displayedCropLayout } from './graphicalCropLayoutGeometry';
+import { GraphicalSelectionLayer, type GraphicalSelectionTarget } from './GraphicalSelectionLayer';
 import { GraphicalCropLayoutToolbar } from "./GraphicalCropLayoutToolbar";
 import OpenWithIcon from "@mui/icons-material/OpenWith";
 import ZoomInMapIcon from '@mui/icons-material/ZoomInMapOutlined';
@@ -77,7 +79,7 @@ import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import { ConfirmationDialog } from '../components/feedback/ConfirmationDialog';
 import { formatCropDisplayName } from '../crops/cropDisplay';
 import { formatSeasonDate } from '../seasons/formatSeasonDate';
-import { layoutRect } from '../planting-plans/plantLayouts';
+import { layoutExceedsBed, layoutRect } from '../planting-plans/plantLayouts';
 import AutorenewIcon from "@mui/icons-material/Autorenew";
 import { isPrimaryModifierOnly, undoRedoShortcut } from "../utils/platform";
 import {
@@ -118,7 +120,7 @@ import { orderBedTasks, summarizeBedTasks } from "../components/tasks/bedTaskUrg
 import { useAreaPlantingPlans, useBedTasks } from "../components/tasks/useBedTasks";
 import { isOpenTask } from "../components/tasks/taskBoard";
 import { readyForPlacement, useIndividualPlants, type IndividualPlacementAction } from "./useIndividualPlants";
-import { matchesPlacementParent, parcelMeters, planPlacementParent, stemToCanvas, type IndividualRemovalMode, type PlacementDimensions, type PlacementParent } from "./individualPlantGeometry";
+import { displayedStemPoint, matchesPlacementParent, parcelMeters, planPlacementParent, stemToCanvas, type IndividualRemovalMode, type PlacementDimensions, type PlacementParent } from "./individualPlantGeometry";
 import { individualCropSpacings, individualPlacementPeriod, individualPositionLimit, intersectsPlantingPeriod, type PlantingPeriod } from './individualPlantGeneration';
 import { snapIndividualStem, type PlantDistanceGuide, type PlantSnapResult } from './individualPlantSnapping';
 import { usePlacementCrops } from './usePlacementCrops';
@@ -4591,7 +4593,37 @@ export default function GraphicalFields({
             else onOpenDetails?.(object.type, object.id);
           };
           const overlayKey = objects.menu?.key ?? objects.selection;
-          const highlight = overlayKey ? areaObjects.get(overlayKey)?.rect : null;
+          const selectionTargets: GraphicalSelectionTarget[] = [];
+          const areaMarkers = new Map<string, { testId: string; invalid?: boolean }>();
+          if (overlayKey) areaMarkers.set(overlayKey, { testId: 'graphical-object-highlight' });
+          for (const key of selectedAreaKeys) {
+            areaMarkers.set(key, { testId: 'graphical-area-selection-highlight' });
+          }
+          if (moveSelection.selection?.locationId === locationId) {
+            for (const key of selectedPhysicalAreaKeys) {
+              areaMarkers.set(key, { testId: 'graphical-move-selection-highlight', invalid: moveOverlapping });
+            }
+          }
+          if (dimensionEdit?.locationId === locationId) {
+            areaMarkers.set(graphicalObjectKey(dimensionEdit.kind, dimensionEdit.id), { testId: 'graphical-dimension-preview' });
+          }
+          for (const [key, marker] of areaMarkers) {
+            const area = areaObjects.get(key);
+            if (!area?.rect) continue;
+            const sameDrag = geometryPreview?.locationId === locationId
+              && geometryPreview.type === area.type && geometryPreview.id === area.id;
+            const warning = sameDrag && (area.type === 'field' ? parcelWarnings.get(area.id) : bedWarnings.get(area.id));
+            selectionTargets.push({
+              key, kind: area.type, rect: area.rect, ...marker,
+              invalid: marker.invalid || warning === 'overlap' || warning === 'outside',
+            });
+          }
+          const cropLayoutDraft = cropLayout.edit && {
+            planId: cropLayout.edit.plan.id, rect: cropLayoutRect(cropLayout.edit.values),
+            direction: cropLayout.edit.values.direction,
+            spacing: cropLayoutSpacing(cropLayout.edit.values),
+            marginM: cropLayout.edit.values.marginM,
+          };
           // Every outlined area is drawn above its unselected peers, with its parcel above other parcels (#2127).
           const raisedAreaKeys = new Set([overlayKey, ...selectedAreaKeys,
             ...(moveSelection.selection?.locationId === locationId ? selectedPhysicalAreaKeys : []),
@@ -4761,7 +4793,7 @@ export default function GraphicalFields({
             focusIndividualParent(plant.parent);
           };
           const renderPlacement = (parent: PlacementParent, dimensions: PlacementDimensions, surface: PlacementRect,
-            placementRotation: GraphicalRotation) => {
+            placementRotation: GraphicalRotation, worldOrigin?: Point) => {
             if (!parcelMeters(dimensions)) return null;
             const draft = matchesPlacementParent(stemDraft?.parent, parent) ? stemDraft : null;
             const parentKey = graphicalObjectKey(parent.kind, parent.id);
@@ -4798,6 +4830,18 @@ export default function GraphicalFields({
               canopy: Number(stemDraft?.canopy ?? 0),
               selected: stem.key === individualPlants.editor.selectedKey || selectedDraftStems.includes(stem.key) })));
             if (!stems.length) return null;
+            for (const stem of stems) {
+              if (!stem.selected) continue;
+              const drag = movingStem?.key === stem.key ? movingStem : null;
+              const point = drag?.point ?? displayedStemPoint(stem, dimensions, surface, placementRotation);
+              if (!point) continue;
+              selectionTargets.push({
+                key: `stem:${stem.key}`, kind: 'stem', testId: `graphical-stem-selection-${stem.key}`,
+                rect: { x: point.x + (drag ? 0 : worldOrigin?.x ?? 0),
+                  y: point.y + (drag ? 0 : worldOrigin?.y ?? 0), width: 0, height: 0 },
+                invalid: Boolean(drag?.proposal && !('changes' in drag.proposal)),
+              });
+            }
             const footprint = areaObjects.get(parentKey)?.rect;
             const visibleRect = footprint && !geometryPreview ? { ...plantViewport,
               x: plantViewport.x - footprint.x + surface.x, y: plantViewport.y - footprint.y + surface.y } : undefined;
@@ -5278,6 +5322,23 @@ export default function GraphicalFields({
                                   y: -viewport.y / viewport.scale - worldRect.y,
                                   width: stageWidth / viewport.scale, height: drawingHeight / viewport.scale,
                                 } : undefined;
+                                const bedLayoutSelection = layoutSelectionForBed(bedVm.id);
+                                if (measured && worldRect && !locationIsEditable) {
+                                  const moving = new Map(bedLayoutSelection?.items.map(item => [item.id, item]));
+                                  const activeId = cropLayoutDraft?.planId ?? selectedCropLayout?.plan.id;
+                                  for (const { plan } of cropLayouts) {
+                                    if (!plan.layout || (plan.id !== activeId && !moving.has(plan.id))
+                                      || (displayMode === 'tasks' && !plantTaskSummaries.get(plan.id)?.outstanding)) continue;
+                                    const draft = cropLayoutDraft?.planId === plan.id ? cropLayoutDraft : undefined;
+                                    const layout = displayedCropLayout(plan.layout, draft, moving.get(plan.id), bedLayoutSelection);
+                                    const rect = layoutRect(layout);
+                                    selectionTargets.push({
+                                      key: `layout:${plan.id}`, kind: 'layout', testId: `graphical-layout-selection-${plan.id}`,
+                                      rect: projectRectInParent(rect, measured, worldRect, bedVm.placementRotation),
+                                      invalid: Boolean(draft?.rect && layoutExceedsBed(rect, measured)),
+                                    });
+                                  }
+                                }
                                 return (
                                   <Group key={bedVm.id} name="graphical-editable" data-testid={`bed-group-${bedVm.id}`}
                                     data-graphical-drag-key={bedKey}
@@ -5308,14 +5369,9 @@ export default function GraphicalFields({
                                         taskSummaries={plantTaskSummaries} visibleRect={layoutViewport}
                                         scale={viewport.scale}
                                         highlightedPlanId={selectedCropLayout?.plan.id}
-                                        selected={cropLayout.edit && {
-                                          planId: cropLayout.edit.plan.id, rect: cropLayoutRect(cropLayout.edit.values),
-                                          direction: cropLayout.edit.values.direction,
-                                          spacing: cropLayoutSpacing(cropLayout.edit.values),
-                                          marginM: cropLayout.edit.values.marginM,
-                                        }}
+                                        selected={cropLayoutDraft}
                                         objectKey={objectInteractionEnabled ? bedKey : undefined}
-                                        moveSelection={layoutSelectionForBed(bedVm.id)}
+                                        moveSelection={bedLayoutSelection}
                                         moveEvents={objectInteractionEnabled && !cropDraftActive
                                           ? (planId, selected) => cropMoveEvents(bedVm.id, planId, selected) : undefined}
                                         coarse={coarsePointer}
@@ -5330,11 +5386,13 @@ export default function GraphicalFields({
                                       mode={shownMode} detailedArea={visibility.showDetailedBedLabels}
                                       crops={entries} tasks={tasks} urgency={urgency} />}
                                     {bed && renderPlacement({ kind: 'bed', id: bedVm.id }, bed,
-                                      { x: 0, y: 0, width: bedVm.width, height: bedVm.height }, bedVm.placementRotation)}
+                                      { x: 0, y: 0, width: bedVm.width, height: bedVm.height }, bedVm.placementRotation,
+                                      worldRect ?? undefined)}
                                   </Group>
                                 );
                               })}
-                            {pixelsPerMeter && renderPlacement({ kind: 'field', id: fieldId }, field, fieldUsableArea, rotation)}
+                            {pixelsPerMeter && renderPlacement({ kind: 'field', id: fieldId }, field, fieldUsableArea, rotation,
+                              areaObjects.get(graphicalObjectKey('field', fieldId))?.rect ?? undefined)}
                           </Group>
                         );
                       })}
@@ -5353,32 +5411,12 @@ export default function GraphicalFields({
                           onAreaChange={(area, rect) => fillToolArea(rect, area)} />
                       )}
 
-                      {highlight && <Rect {...highlight} listening={false} cornerRadius={3} strokeWidth={3}
-                        strokeScaleEnabled={false} stroke={theme.palette.success.dark}
-                        data-testid="graphical-object-highlight" />}
-                      {[...selectedAreaKeys].map(key => {
-                        const rect = areaObjects.get(key)?.rect;
-                        return rect && <Rect key={`selected-${key}`} {...rect} listening={false} cornerRadius={3}
-                          strokeWidth={3} strokeScaleEnabled={false} stroke={theme.palette.primary.main} dash={[6, 4]}
-                          data-testid="graphical-area-selection-highlight" />;
-                      })}
-                      {moveSelection.selection?.locationId === locationId && selectedPhysicalAreaKeys.map(key => {
-                        const rect = areaObjects.get(key)?.rect;
-                        return rect && <Rect key={`moving-${key}`} {...rect} listening={false} cornerRadius={3} strokeWidth={3}
-                          strokeScaleEnabled={false} stroke={moveOverlapping ? theme.palette.error.main : theme.palette.primary.main}
-                          data-testid="graphical-move-selection-highlight" />;
-                      })}
+                      <GraphicalSelectionLayer targets={selectionTargets} scale={viewport.scale} />
                       {selectionBox?.locationId === locationId && (
                         <Rect {...boxRect(selectionBox)} listening={false} strokeWidth={1} strokeScaleEnabled={false}
                           stroke={theme.palette.primary.main} dash={[6, 4]} fill={alpha(theme.palette.primary.main, 0.08)}
                           data-testid="graphical-selection-box" />
                       )}
-                      {dimensionEdit?.locationId === locationId && (() => {
-                        const rect = areaObjects.get(graphicalObjectKey(dimensionEdit.kind, dimensionEdit.id))?.rect;
-                        return rect && <Rect {...rect} listening={false} cornerRadius={3} strokeWidth={3}
-                          strokeScaleEnabled={false} stroke={theme.palette.primary.main} dash={[6, 4]}
-                          data-testid="graphical-dimension-preview" />;
-                      })()}
                       {resizeRect && dimensionEdit?.locationId === locationId && (
                         <>
                           <Rect ref={resizeProxyRef} {...resizeRect} listening={false} data-testid="graphical-resize-proxy" />
