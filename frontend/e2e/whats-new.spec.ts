@@ -14,16 +14,18 @@ const epsilon = { key: 'epsilon' };
 test.describe.configure({ mode: 'serial' });
 
 /** `version` is the application version the synthetic deployment runs. */
-async function publish(request: APIRequestContext, release: string, entries: object[], version: string) {
-  await invokeE2EAction(request, 'whats_new_publish', { scenario_id: SCENARIO, release, entries, version });
+async function publish(request: APIRequestContext, release: string, entries: object[], version: string, activatedAt?: Date) {
+  await invokeE2EAction(request, 'whats_new_publish', {
+    scenario_id: SCENARIO, release, entries, version, activated_at: activatedAt?.toISOString(),
+  });
 }
 
-/** "Version 1.8.0 · 4. Dezember 2026", with the time when two updates of one day share the version. */
+/** Localised date with optional hours, minutes, seconds and an occurrence number. */
 const releaseName = (version: string) =>
-  new RegExp(`^Version ${version.replaceAll('.', '\\.')} · .+ \\d{4}( um \\d{2}:\\d{2})?$`);
+  new RegExp(`^Version ${version.replaceAll('.', '[.]')} · \\d{1,2}\\. \\p{L}+ \\d{4}(?: um \\d{2}:\\d{2}(?::\\d{2}(?: \\([1-9]\\d*\\))?)?)?$`, 'u');
 
 async function signIn(browser: Browser, user: LoginCredentials): Promise<Page> {
-  const context = await browser.newContext({ locale: 'de-DE' });
+  const context = await browser.newContext({ locale: 'de-DE', timezoneId: 'UTC' });
   const page = await context.newPage();
   await page.goto('/login');
   await fillLoginForm(page, user);
@@ -166,6 +168,60 @@ test('overview, history, cooldown and account isolation follow the activated tim
     await expect(latest).toHaveCount(3);
     await expect(latest.nth(0)).toHaveAccessibleName(releaseName('1.9.0'));
     await expect(latest.nth(0).getByText('Neuerung zeta (de)')).toBeVisible();
+  } finally {
+    await resetE2EScenario(request, SCENARIO);
+  }
+});
+
+test('distinguishes publications in the same day, minute and second', async ({ browser, request }) => {
+  await resetE2EScenario(request, SCENARIO);
+  const { admin } = await invokeE2EAction(request, 'setup_demo', {
+    scenario_id: SCENARIO, invitation_state: 'accepted',
+  }) as { admin: LoginCredentials };
+  const day = new Date();
+  day.setUTCDate(day.getUTCDate() - 1);
+  const at = (hours: number, minutes: number, seconds: number) => {
+    const date = new Date(day);
+    date.setUTCHours(hours, minutes, seconds, 0);
+    return date;
+  };
+  const version = '1.8.0';
+  const date = new Intl.DateTimeFormat('de-DE', { dateStyle: 'long', timeZone: 'UTC' }).format(day);
+  const label = `Version ${version} · ${date}`;
+  const publications = [
+    { key: 'alpha', time: at(9, 59, 15), label: `${label} um 09:59` },
+    { key: 'beta', time: at(10, 0, 11), label: `${label} um 10:00:11` },
+    { key: 'gamma', time: at(10, 0, 35), label: `${label} um 10:00:35 (1)` },
+    { key: 'delta', time: at(10, 0, 35), label: `${label} um 10:00:35 (2)` },
+  ];
+  try {
+    for (const [index, publication] of publications.entries()) {
+      await publish(request, `precision-${index}`, publications.slice(0, index + 1).map(({ key }) => ({ key })),
+        version, publication.time);
+    }
+
+    const page = await signIn(browser, admin);
+    const dialog = overview(page);
+    await expect(dialog).toHaveAccessibleDescription(label, { timeout: 15_000 });
+    const newestFirst = [...publications].reverse();
+    const groups = dialog.getByRole('region');
+    await expect(groups).toHaveCount(3);
+    for (const [index, publication] of newestFirst.slice(0, 3).entries()) {
+      const group = groups.nth(index);
+      await expect(group).toHaveAccessibleName(publication.label);
+      await expect(group.getByRole('listitem')).toHaveCount(1);
+      await expect(group.getByText(`Neuerung ${publication.key} (de)`)).toBeVisible();
+    }
+
+    await dialog.getByRole('button', { name: 'Mehr lesen' }).click();
+    const sections = history(page).getByRole('region');
+    await expect(sections).toHaveCount(4);
+    for (const [index, publication] of newestFirst.entries()) {
+      const section = sections.nth(index);
+      await expect(section).toHaveAccessibleName(releaseName(version));
+      await expect(section).toHaveAccessibleName(publication.label);
+      await expect(section.getByText(`Neuerung ${publication.key} (de)`)).toBeVisible();
+    }
   } finally {
     await resetE2EScenario(request, SCENARIO);
   }
