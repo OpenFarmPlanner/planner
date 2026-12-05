@@ -13,6 +13,7 @@ from rest_framework import serializers
 
 from farm.history import _serialize_instance, record_entity_revision
 from farm.history.graphic_conflicts import GraphicConflict, GraphicMutationConflict
+from farm.history.linked_batches import link_batches
 from farm.history.project_restore import ensure_project_checkpoint
 from farm.history.records import revision_batch, start_batch_operation
 from farm.models import (
@@ -59,10 +60,11 @@ class GraphicInferredPositionSerializer(GraphicPointSerializer):
     id = serializers.IntegerField(min_value=1)
 
 
-class GraphicAreaMoveSerializer(serializers.Serializer):
+class GraphicAreaMoveGroupSerializer(serializers.Serializer):
+    """Siblings of one parent translated by one stored delta."""
+
     kind = serializers.ChoiceField(choices=('field', 'bed'))
     parent = serializers.IntegerField(min_value=1)
-    revision = serializers.RegexField(r'^[0-9a-f]{64}$')
     ids = serializers.ListField(
         child=serializers.IntegerField(min_value=1), allow_empty=False, max_length=1000,
     )
@@ -78,6 +80,31 @@ class GraphicAreaMoveSerializer(serializers.Serializer):
         if not attrs['dx'] and not attrs['dy']:
             raise serializers.ValidationError('Enter a nonzero translation.')
         return attrs
+
+
+class GraphicAreaMoveSerializer(serializers.Serializer):
+    """One checked move: a single sibling group, or `groups` of several parents (#2152)."""
+
+    revision = serializers.RegexField(r'^[0-9a-f]{64}$')
+    groups = GraphicAreaMoveGroupSerializer(many=True, required=False, allow_empty=False,
+                                            max_length=200)
+
+    def to_internal_value(self, data):
+        attrs = super().to_internal_value(data)
+        if 'groups' not in attrs:
+            single = {key: value for key, value in data.items() if key != 'revision'}
+            group = GraphicAreaMoveGroupSerializer(data=single)
+            if not group.is_valid():
+                raise serializers.ValidationError(group.errors)
+            attrs['groups'] = [group.validated_data]
+        return attrs
+
+    def validate_groups(self, groups):
+        parents = [(group['kind'], group['parent']) for group in groups]
+        moved = [(group['kind'], pk) for group in groups for pk in group['ids']]
+        if len(set(parents)) != len(parents) or len(set(moved)) != len(moved):
+            raise serializers.ValidationError('Each area can occur only once in the move.')
+        return groups
 
 
 @dataclass(frozen=True)
@@ -316,18 +343,11 @@ def _record_move(project, scene, kind, parent, before, after, *, user, actor_lab
     return result, batch
 
 
-@transaction.atomic
-def move_graphic_areas(project, location_id, data, *, user, actor_label):
-    scene = _locked_scene(project, location_id)
-    actual_revision = scene.revision
-    if actual_revision != data['revision']:
-        raise GraphicAreaMoveConflict('graphic_area_move_changed', conflict=graphic_scene_conflict(
-            scene, data['revision'], actual_revision,
-        ))
-    kind, parent_id, dx, dy = data['kind'], data['parent'], data['dx'], data['dy']
+def _move_group(project, scene, group, *, user, actor_label):
+    kind, parent_id, dx, dy = group['kind'], group['parent'], group['dx'], group['dy']
     siblings, layouts, parent = scene.siblings(kind, parent_id)
-    selected = set(data['ids'])
-    inferred = {row['id']: (row['x'], row['y']) for row in data['inferred']}
+    selected = set(group['ids'])
+    inferred = {row['id']: (row['x'], row['y']) for row in group['inferred']}
     if not selected <= siblings.keys() or inferred.keys() != siblings.keys() - layouts.keys():
         raise GraphicAreaMoveConflict('graphic_area_move_changed')
     starts = {pk: (layout.x, layout.y) for pk, layout in layouts.items()} | inferred
@@ -344,9 +364,29 @@ def move_graphic_areas(project, location_id, data, *, user, actor_label):
     # Materialize previously inferred positions in the same commit, so the
     # editor's automatic packing cannot move stationary siblings on reload.
     before = {pk: starts[pk] for pk in selected | inferred.keys()}
-    ensure_project_checkpoint(project)
     return _record_move(project, scene, kind, parent_id, before, inferred | after,
                         user=user, actor_label=actor_label, boundary=boundary)
+
+
+@transaction.atomic
+def move_graphic_areas(project, location_id, data, *, user, actor_label):
+    scene = _locked_scene(project, location_id)
+    actual_revision = scene.revision
+    if actual_revision != data['revision']:
+        raise GraphicAreaMoveConflict('graphic_area_move_changed', conflict=graphic_scene_conflict(
+            scene, data['revision'], actual_revision,
+        ))
+    groups = data['groups']
+    moved_fields = {pk for group in groups if group['kind'] == 'field' for pk in group['ids']}
+    if any(group['kind'] == 'bed' and group['parent'] in moved_fields for group in groups):
+        # A moved parcel already carries its beds; moving them again would double the delta.
+        raise GraphicAreaMoveConflict('graphic_area_move_changed')
+    ensure_project_checkpoint(project)
+    batches = []
+    for group in groups:
+        scene, batch = _move_group(project, scene, group, user=user, actor_label=actor_label)
+        batches.append(batch)
+    return scene, link_batches(batches)
 
 
 @transaction.atomic

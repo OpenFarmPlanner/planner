@@ -2,6 +2,7 @@
 
 from datetime import timedelta
 
+from django.db import transaction
 from django.db.models import BooleanField, Case, Q, When
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -41,6 +42,7 @@ from farm.services.graphic_area_moves import revert_graphic_area_move
 
 from .actors import ProjectHistoryActorMixin
 from .import_operations import ImportOperationConflict, import_undo_preview, undo_crop_import
+from .linked_batches import link_batches, linked_members
 from .payloads import build_crop_history_payload
 from .project_restore import (
     AUTOMATIC_BACKUP_KEY,
@@ -320,6 +322,29 @@ def _revert_checked_or_other_batch(project, batch, *, actor_id, actor_label):
     return None
 
 
+def _can_undo_own_move(batch) -> bool:
+    """Members may undo their own committed Graphic moves; other batches need an admin."""
+    context = batch.context
+    kind = batch.operation_type
+    return bool(
+        kind == BatchOperation.TYPE_AREA_MOVE
+        or (kind == BatchOperation.TYPE_INDIVIDUAL_PLACEMENT and context.get('position_only'))
+        or context.get('_reparent_redo')
+        or (kind == BatchOperation.TYPE_REVERTED and REDO_RECEIPT in context)
+        or (kind == BatchOperation.TYPE_INDIVIDUAL_PLACEMENT and MOVE_RECEIPT in context)
+        or (kind == BatchOperation.TYPE_INDIVIDUAL_PLACEMENT
+            and context.get('_placement_undo', {}).get('source'))
+        or (kind == BatchOperation.TYPE_CROP_LAYOUT_CHANGE
+            and (context.get('_position_after') or context.get('_layout_move')))
+    )
+
+
+class _LinkedRevertFailed(Exception):
+    def __init__(self, response: Response) -> None:
+        super().__init__()
+        self.response = response
+
+
 class BatchOperationRevertView(ProjectHistoryActorMixin, APIView):
     """Undo a whole `BatchOperation` — the single revert action behind a
     grouped history entry."""
@@ -330,34 +355,47 @@ class BatchOperationRevertView(ProjectHistoryActorMixin, APIView):
             BatchOperation.objects.filter(project=active_project),
             id=batch_id,
         )
+        members = linked_members(batch) or [batch]
+        if not all(
+            _can_undo_own_move(member) and member.initiated_by_id == request.user.pk
+            for member in members
+        ):
+            require_project_admin(request.user, active_project.id, request=request)
+        self.bind_project_history_actor(active_project)
+        if len(members) > 1:
+            return self._revert_linked(request, active_project, members)
+        return self._revert_one(request, active_project, batch)
+
+    @classmethod
+    def _revert_one(cls, request, project, batch):
         is_individual_move = (
             batch.operation_type == BatchOperation.TYPE_INDIVIDUAL_PLACEMENT
             and batch.context.get('position_only')
         )
-        can_undo_own_move = (
-            batch.operation_type == BatchOperation.TYPE_AREA_MOVE or is_individual_move
-            or batch.context.get('_reparent_redo') or (
-                batch.operation_type == BatchOperation.TYPE_REVERTED
-                and REDO_RECEIPT in batch.context
-            ) or (
-                batch.operation_type == BatchOperation.TYPE_INDIVIDUAL_PLACEMENT
-                and MOVE_RECEIPT in batch.context
-            ) or (
-                batch.operation_type == BatchOperation.TYPE_INDIVIDUAL_PLACEMENT
-                and batch.context.get('_placement_undo', {}).get('source')
-            ) or (
-                batch.operation_type == BatchOperation.TYPE_CROP_LAYOUT_CHANGE
-                and (batch.context.get('_position_after') or batch.context.get('_layout_move'))
-            )
-        )
-        if not can_undo_own_move or batch.initiated_by_id != request.user.pk:
-            require_project_admin(request.user, active_project.id, request=request)
-        self.bind_project_history_actor(active_project)
         if is_individual_move or batch.operation_type in (
             BatchOperation.TYPE_AREA_MOVE, BatchOperation.TYPE_CROP_LAYOUT_CHANGE,
         ):
-            return self._revert_graphic(request, active_project, batch)
-        return self._revert(request, active_project, batch)
+            return cls._revert_graphic(request, project, batch)
+        return cls._revert(request, project, batch)
+
+    @classmethod
+    def _revert_linked(cls, request, project, members):
+        """Reverse a Graphic group in the opposite order; one failure restores nothing."""
+        inverses = []
+        try:
+            with transaction.atomic():
+                for member in reversed(members):
+                    response = cls._revert_one(request, project, member)
+                    if response.status_code >= 400:
+                        raise _LinkedRevertFailed(response)
+                    inverses.append(response.data.get('batch_id'))
+                receipt = None
+                if all(inverses):
+                    rows = BatchOperation.objects.in_bulk(inverses)
+                    receipt = link_batches([rows[pk] for pk in inverses])
+        except _LinkedRevertFailed as failure:
+            return failure.response
+        return Response({'detail': 'Reverted.', **({'batch_id': receipt.pk} if receipt else {})})
 
     @staticmethod
     def _revert_graphic(request, project, batch):

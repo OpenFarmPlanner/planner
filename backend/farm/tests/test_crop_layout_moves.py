@@ -2,6 +2,7 @@
 
 from datetime import timedelta
 from decimal import Decimal
+from uuid import uuid4
 
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
@@ -20,7 +21,7 @@ from farm.planning.crop_layout_moves import move_crop_layouts
 from .api_base import ProjectApiTestCase
 
 
-class CropLayoutMovesTest(ProjectApiTestCase):
+class CropLayoutFixture(ProjectApiTestCase):
     url = '/openfarmplanner/api/planting-plans/layout-move/'
 
     def setUp(self):
@@ -64,6 +65,9 @@ class CropLayoutMovesTest(ProjectApiTestCase):
             pk__in=[plan.pk for plan in self.members],
         ).order_by('pk').values())
 
+
+
+class CropLayoutMovesTest(CropLayoutFixture):
     def test_group_can_enter_each_others_old_footprint_and_undo_exactly(self):
         before = self.snapshots()
         saved = self.move()
@@ -248,3 +252,104 @@ class CropLayoutMovesTest(ProjectApiTestCase):
         self.assertEqual(rejected.status_code, 409, rejected.data)
         self.assertEqual(rejected.data['code'], 'crop_layout_undo_changed')
         self.assertEqual([row['layout']['x_m'] for row in self.snapshots()], [0, 0])
+
+
+class GraphicGroupTest(CropLayoutFixture):
+    """#2152: one checked step for layouts of several beds and individual plants."""
+
+    group_url = '/openfarmplanner/api/planting-plans/graphic-group/'
+
+    def setUp(self):
+        super().setUp()
+        self.field.width_m, self.field.length_m = 12, 20
+        self.field.save()
+        self.other_bed = Bed.objects.create(
+            name='Second bed', field=self.field, project=self.project, width_m=4, length_m=8,
+        )
+        self.other = self.plan(x=1, y=1, bed=self.other_bed)
+        self.trees = PlantingPlan.objects.create(
+            crop=self.crop, project=self.project, parcel=self.field, season=self.season,
+            planting_date=self.today, individual_positions=[
+                {'id': str(uuid4()), 'x_m': 2, 'y_m': 4}, {'id': str(uuid4()), 'x_m': 2, 'y_m': 9},
+            ],
+        )
+
+    @staticmethod
+    def member(plan):
+        return {'id': plan.pk, 'updated_at': plan.updated_at.isoformat()}
+
+    def stems(self):
+        self.trees.refresh_from_db()
+        return [(stem['x_m'], stem['y_m']) for stem in self.trees.individual_positions]
+
+    def layouts(self):
+        return [PlantingPlan.objects.get(pk=plan.pk).layout for plan in (self.area, self.other)]
+
+    def group(self, *operations):
+        return self.client.post(self.group_url, {'operations': list(operations)}, format='json')
+
+    def moves(self, other_dy=0.5):
+        stem = self.trees.individual_positions[0]['id']
+        return (
+            {'type': 'layout_move', 'data': {
+                'bed': self.bed.pk, 'members': [self.member(self.area)], 'dx_m': 1, 'dy_m': 0}},
+            {'type': 'layout_move', 'data': {
+                'bed': self.other_bed.pk, 'members': [self.member(self.other)],
+                'dx_m': 0, 'dy_m': other_dy}},
+            {'type': 'stem_translation', 'plan': self.trees.pk, 'data': {
+                'placement_updated_at': self.trees.updated_at.isoformat(), 'stems': [stem],
+                'dx_m': 1, 'dy_m': 0}},
+        )
+
+    def test_cross_bed_and_mixed_move_is_one_step_with_one_undo_and_redo(self):
+        before = (self.layouts(), self.stems())
+        moved = self.group(*self.moves())
+        self.assertEqual(moved.status_code, 200, moved.data)
+        self.assertEqual([(layout['x_m'], layout['y_m']) for layout in self.layouts()],
+                         [(1, 0), (1, 1.5)])
+        self.assertEqual(self.stems(), [(3, 4), (2, 9)])
+        self.assertEqual({plan['id'] for plan in moved.data['plans']},
+                         {self.area.pk, self.other.pk, self.trees.pk})
+        after = (self.layouts(), self.stems())
+        undone = self.revert(moved.data['batch_id'])
+        self.assertEqual(undone.status_code, 200, undone.data)
+        self.assertEqual((self.layouts(), self.stems()), before)
+        self.assertEqual(self.revert(moved.data['batch_id']).status_code, 409)
+        redone = self.revert(undone.data['batch_id'])
+        self.assertEqual(redone.status_code, 200, redone.data)
+        self.assertEqual((self.layouts(), self.stems()), after)
+
+    def test_one_invalid_member_rejects_the_whole_group(self):
+        before = (self.layouts(), self.stems())
+        rejected = self.group(*self.moves(other_dy=8))
+        self.assertEqual(rejected.status_code, 409, rejected.data)
+        self.assertEqual(rejected.data['code'], 'crop_layout_move_outside')
+        self.assertEqual((self.layouts(), self.stems()), before)
+        self.assertFalse(BatchOperation.objects.exists())
+        removal = {'type': 'layout_removal', 'plan': self.other.pk,
+                   'data': {'expected_updated_at': self.other.updated_at}}
+        mixed = self.group(self.moves()[0], removal)
+        self.assertEqual(mixed.status_code, 400, mixed.data)
+
+    def test_removal_unplaces_layouts_and_removes_plants_as_one_reversible_step(self):
+        stem = self.trees.individual_positions[0]['id']
+        removed = self.group(
+            {'type': 'layout_removal', 'plan': self.other.pk,
+             'data': {'expected_updated_at': self.other.updated_at.isoformat()}},
+            {'type': 'stem_removal', 'data': {
+                'request_id': str(uuid4()), 'mode': 'plant', 'plans': [{
+                    'plan': self.trees.pk, 'stems': [stem],
+                    'placement_updated_at': self.trees.updated_at.isoformat()}]}},
+        )
+        self.assertEqual(removed.status_code, 200, removed.data)
+        self.other.refresh_from_db()
+        self.assertEqual((self.other.layout, str(self.other.area_usage_sqm)), ({}, '0.25'))
+        self.assertEqual(self.stems(), [(2, 9)])
+        stale = self.group({'type': 'layout_removal', 'plan': self.area.pk,
+                            'data': {'expected_updated_at': self.other.updated_at.isoformat()}})
+        self.assertEqual(stale.data['code'], 'layout_preview_stale')
+        undone = self.revert(removed.data['batch_id'])
+        self.assertEqual(undone.status_code, 200, undone.data)
+        self.other.refresh_from_db()
+        self.assertEqual(self.other.layout['x_m'], 1)
+        self.assertEqual(self.stems(), [(2, 4), (2, 9)])
