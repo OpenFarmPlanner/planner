@@ -1,0 +1,25 @@
+id = "culture-row-actions"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "In der Kulturenliste findest du die Aktionen jeder Zeile in einem gemeinsamen Menü, das du auch mit der Tastatur öffnen kannst."
+
+[text.en]
+summary = "In the Cultures list, each row’s actions are available from one menu that you can open with the keyboard."
+
+[text.fr]
+summary = "Dans la liste des cultures, les actions de chaque ligne sont regroupées dans un menu accessible au clavier."
+
+[text.es]
+summary = "En la lista de cultivos, las acciones de cada fila están en un único menú que puedes abrir con el teclado."
+
+[text.it]
+summary = "Nell’elenco delle colture, le azioni di ogni riga sono raccolte in un menu che puoi aprire con la tastiera."
+
+[text.pt]
+summary = "Na lista de culturas, as ações de cada linha estão reunidas num menu que podes abrir com o teclado."
+
+[text.nl]
+summary = "In de teeltlijst staan de acties voor elke rij in één menu dat je met het toetsenbord kunt openen."

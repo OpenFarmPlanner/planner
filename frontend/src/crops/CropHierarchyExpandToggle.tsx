@@ -11,6 +11,7 @@ interface CropHierarchyExpandToggleProps {
   expandLabel: string;
   collapseLabel: string;
   sx?: SxProps<Theme>;
+  tabIndex?: number;
   /** Width of the spacer rendered for rows without children, in pixels. */
   placeholderWidth?: number;
 }
@@ -27,6 +28,7 @@ export function CropHierarchyExpandToggle({
   expandLabel,
   collapseLabel,
   sx = cropChevronButtonSx,
+  tabIndex,
   placeholderWidth = 24,
 }: CropHierarchyExpandToggleProps) {
   if (!hasChildren) {
@@ -37,6 +39,7 @@ export function CropHierarchyExpandToggle({
     <IconButton
       size="small"
       aria-label={isExpanded ? collapseLabel : expandLabel}
+      tabIndex={tabIndex}
       onMouseDown={(event) => event.preventDefault()}
       onClick={(event) => {
         event.preventDefault();

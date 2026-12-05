@@ -24,6 +24,7 @@ import { CropSelectionButton } from './CropSelectionButton';
 import { CropSearchFilterButton, CropSearchToolbar } from './CropSearchToolbar';
 import type { ProjectCropSelection } from './useProjectCropSelection';
 import { CropHeaderActionsMenu } from './CropHeaderActionsMenu';
+import { CropRowActionsMenu, type CropRowAction } from './CropRowActionsMenu';
 import { CropTitleSelectorButton } from './CropTitleSelectorButton';
 import CloseIcon from '@mui/icons-material/Close';
 import EditIcon from '@mui/icons-material/Edit';
@@ -36,7 +37,7 @@ import { CropLibraryPinnedChip } from './CropLibraryPinnedChip';
 import { LibraryPinIndicator, ValueWithLibraryPin } from './LibraryPinIndicator';
 import { getLibraryPinnedValueLabel, isLibraryFieldPinned, type LibraryPinFormField } from './libraryFieldPin';
 import { CropLibraryStatusIcon } from './CropLibraryStatusIcon';
-import { canUnlinkPublicCrop, type CropLibraryTrigger } from './cropLibraryAction';
+import { canUnlinkPublicCrop, resolveCropLibraryAction, type CropLibraryTrigger } from './cropLibraryAction';
 import { CropSpeciesPendingChip } from './CropSpeciesPendingChip';
 import { getSeedTypeLabel, matchesSeedTypeFilter } from './seedType';
 import { usePublicCropUpdate } from './usePublicCropUpdate';
@@ -890,67 +891,87 @@ const detailSectionGridSx = {
                   && selectedCrop?.id === crop.id
                   && (node.kind === 'species' ? isSpeciesView : !isSpeciesView),
                 );
+                const selectRow = () => {
+                  if (crop) {
+                    cropListNavigation.selectItem(node);
+                  } else if (firstVariety) {
+                    cropListNavigation.selectItem(firstVariety);
+                  }
+                };
+                const expanded = expandedCropRows.has(node.id);
+                const toggleRow = () => toggleCropRow(node.id);
+                const actions: CropRowAction[] = isClickable ? [{ label: t('selectCrop'), run: selectRow }] : [];
+                if (hasChildren) {
+                  actions.push({ label: t(expanded ? 'hierarchy.collapseCrop' : 'hierarchy.expandCrop'), run: toggleRow });
+                }
+                const libraryAction = onPublishCrop && crop ? resolveCropLibraryAction(crop) : null;
+                const libraryTrigger = libraryAction?.trigger;
+                if (libraryAction && libraryTrigger && !libraryAction.disabled) {
+                  actions.push({
+                    label: t(`library.${libraryAction.labelKey}`),
+                    run: () => handleListLibraryAction(node, libraryTrigger),
+                  });
+                }
 
                 return (
                   <CropBulkSelectionRow key={node.id} selection={bulkSelection} crop={crop}>
-                    <CropHierarchyRow
-                      itemProps={itemProps}
-                      depth={depth}
-                      hasChildren={hasChildren}
-                      isExpanded={expandedCropRows.has(node.id)}
-                      onToggleExpand={() => toggleCropRow(node.id)}
-                      expandLabel={t('hierarchy.expandCrop')}
-                      collapseLabel={t('hierarchy.collapseCrop')}
-                      isSelected={isRowSelected}
-                      isClickable={isClickable}
-                      detailsButton={bulkSelecting}
-                      ariaLabel={node.kind === 'species' ? node.label : undefined}
-                      primary={node.label}
-                      isPrimaryEmphasized={node.kind === 'species'}
-                      secondary={undefined}
-                      varietyCount={node.kind === 'species' ? node.varietyCount : undefined}
-                      showZeroVarietyCount={node.kind === 'species'}
-                      highlightQuery={normalizedSearchQuery}
-                      statusAdornment={onPublishCrop ? (
-                        crop ? (
-                          <CropLibraryStatusIcon
-                            crop={crop}
-                            onActivate={(trigger) => handleListLibraryAction(node, trigger)}
-                          />
-                        ) : (
-                          // A Kultur header without its own entry has nothing to
-                          // publish; the empty slot keeps its count in the column.
-                          <Box component="span" />
-                        )
-                      ) : undefined}
-                      onKeyboardActivate={() => {
-                        // Enter on a Kultur group header opens or closes the
-                        // group and leaves the selection alone; the Sorte rows
-                        // keep Enter as "select this Sorte".
-                        if (node.kind !== 'species' || !hasChildren) {
-                          return false;
-                        }
-                        toggleCropRow(node.id);
-                        return true;
-                      }}
-                      onClick={() => {
-                        if (crop) {
-                          cropListNavigation.selectItem(node);
-                          return;
-                        }
-                        if (firstVariety) {
-                          cropListNavigation.selectItem(firstVariety);
-                        }
-                      }}
-                      onDoubleClick={(event) => {
-                        if (!hasChildren) {
-                          return;
-                        }
-                        event.preventDefault();
-                        event.stopPropagation();
-                        toggleCropRow(node.id);
-                      }}
-                    />
+                    <Box component={bulkSelecting ? 'div' : 'li'} role={bulkSelecting ? undefined : 'presentation'}
+                      sx={{ display: 'flex', alignItems: 'center', minWidth: 0 }}
+                    >
+                      <CropHierarchyRow
+                        itemProps={itemProps}
+                        depth={depth}
+                        hasChildren={hasChildren}
+                        isExpanded={expanded}
+                        onToggleExpand={toggleRow}
+                        expandTabIndex={-1}
+                        expandLabel={t('hierarchy.expandCrop')}
+                        collapseLabel={t('hierarchy.collapseCrop')}
+                        isSelected={isRowSelected}
+                        isClickable={isClickable}
+                        detailsButton={bulkSelecting}
+                        ariaLabel={node.kind === 'species' ? node.label : undefined}
+                        primary={node.label}
+                        isPrimaryEmphasized={node.kind === 'species'}
+                        secondary={undefined}
+                        varietyCount={node.kind === 'species' ? node.varietyCount : undefined}
+                        showZeroVarietyCount={node.kind === 'species'}
+                        highlightQuery={normalizedSearchQuery}
+                        statusAdornment={onPublishCrop ? (
+                          crop ? (
+                            <CropLibraryStatusIcon
+                              crop={crop}
+                              onActivate={(trigger) => handleListLibraryAction(node, trigger)}
+                              tabIndex={-1}
+                            />
+                          ) : (
+                            // A Kultur header without its own entry has nothing to
+                            // publish; the empty slot keeps its count in the column.
+                            <Box component="span" />
+                          )
+                        ) : undefined}
+                        onKeyboardActivate={() => {
+                          // Enter on a Kultur group header opens or closes the
+                          // group and leaves the selection alone; the Sorte rows
+                          // keep Enter as "select this Sorte".
+                          if (node.kind !== 'species' || !hasChildren) {
+                            return false;
+                          }
+                          toggleRow();
+                          return true;
+                        }}
+                        onClick={selectRow}
+                        onDoubleClick={(event) => {
+                          if (!hasChildren) {
+                            return;
+                          }
+                          event.preventDefault();
+                          event.stopPropagation();
+                          toggleRow();
+                        }}
+                      />
+                      {actions.length > 0 && <CropRowActionsMenu name={node.label} actions={actions} />}
+                    </Box>
                   </CropBulkSelectionRow>
                 );
               })}

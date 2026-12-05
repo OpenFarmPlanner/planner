@@ -98,6 +98,7 @@ interface CropLibraryStatusIconProps {
   crop: Crop;
   /** Opens the same dialog the detail badge row's button would for this crop. */
   onActivate: (trigger: CropLibraryTrigger) => void;
+  tabIndex?: number;
 }
 
 /**
@@ -105,7 +106,7 @@ interface CropLibraryStatusIconProps {
  * state resolution (`resolveCropLibraryAction`), same tooltips and the same
  * dialog targets; only the presentation is an 18px status circle.
  */
-export function CropLibraryStatusIcon({ crop, onActivate }: CropLibraryStatusIconProps) {
+export function CropLibraryStatusIcon({ crop, onActivate, tabIndex }: CropLibraryStatusIconProps) {
   const { t } = useTranslation('crops');
   const action = resolveCropLibraryAction(crop);
   const visual = resolveCropLibraryStatusVisual(action);
@@ -130,7 +131,7 @@ export function CropLibraryStatusIcon({ crop, onActivate }: CropLibraryStatusIco
           role="img"
           aria-label={tooltip}
           aria-disabled={action.disabled || undefined}
-          tabIndex={action.disabled ? 0 : undefined}
+          tabIndex={action.disabled ? (tabIndex ?? 0) : undefined}
           onClick={(event) => event.stopPropagation()}
           onDoubleClick={(event) => event.stopPropagation()}
           {...dataProps}
@@ -158,6 +159,7 @@ export function CropLibraryStatusIcon({ crop, onActivate }: CropLibraryStatusIco
       <IconButton
         size="small"
         aria-label={tooltip}
+        tabIndex={tabIndex}
         {...dataProps}
         // Keeps focus on the row instead of moving it to the icon on click,
         // like the row's chevron.
