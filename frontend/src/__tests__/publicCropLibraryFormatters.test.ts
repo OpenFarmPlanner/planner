@@ -534,7 +534,9 @@ describe('formatPublicCropValue', () => {
   });
 
   it('localizes an enum value for the fields that carry one', () => {
-    expect(formatPublicCropValue('nutrient_demand', 'high', t)).toBe('Hoch');
+    expect(formatPublicCropValue('nutrient_demand', 'low', t)).toBe('Schwachzehrer');
+    expect(formatPublicCropValue('nutrient_demand', 'medium', t)).toBe('Mittelzehrer');
+    expect(formatPublicCropValue('nutrient_demand', 'high', t)).toBe('Starkzehrer');
     expect(formatPublicCropValue('harvest_method', 'per_sqm', t)).toBe('Pro Quadratmeter');
   });
 

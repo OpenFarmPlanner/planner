@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { apiRequest, loginWithDeterministicProject, resetE2EScenario, waitForPageStable } from './utils';
+import fr from '../src/i18n/locales/fr/crops.json' with { type: 'json' };
 
 type CropSpecies = {
   id: number;
@@ -23,6 +24,7 @@ type PublishResponse = {
 async function publishUniquePublicCrop(
   page: Page,
   variety = `E2E Kollaboration ${Date.now()}`,
+  nutrientDemand?: 'low' | 'medium' | 'high',
 ): Promise<PublishResponse['public_crop']> {
   const speciesResponse = await apiRequest<{ results: CropSpecies[] }>(page, 'GET', '/crop-species/');
   const species = speciesResponse.results[0];
@@ -33,6 +35,7 @@ async function publishUniquePublicCrop(
     crop_species: species.id,
     cultivation_type: 'pre_cultivation',
     cultivation_types: ['pre_cultivation'],
+    nutrient_demand: nutrientDemand,
     growth_duration_days: 42,
     harvest_duration_days: 14,
     thousand_kernel_weight_g: 1.2,
@@ -45,6 +48,38 @@ async function publishUniquePublicCrop(
   });
   return published.public_crop;
 }
+
+test('selected nutrient demand stays readable in both French filters', async ({ page, request }) => {
+  const scenarioId = `nutrient-demand-filters-${Date.now()}`;
+  try {
+    await page.setViewportSize({ width: 768, height: 900 });
+    await loginWithDeterministicProject(page, request, scenarioId, { loginAsAdmin: true, languageCode: 'de' });
+    const crop = await publishUniquePublicCrop(page, `Filtre nutritif ${scenarioId}`, 'medium');
+    await apiRequest(page, 'PUT', '/auth/account/language/', { ui_language: 'fr' });
+
+    for (const [path, popover] of [
+      ['/app/crops', '#crop-filters-popover'],
+      [`/app/crop-library?cropId=${crop.id}`, '#public-crop-filters-popover'],
+    ]) {
+      await page.goto(path);
+      await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
+      const advanced = page.getByRole('button', { name: fr.filters.openAdvanced, exact: true });
+      const selector = page.getByRole('button', { name: fr.selectCrop, exact: true });
+      await expect(advanced.or(selector).first()).toBeVisible();
+      if (!await advanced.isVisible()) await selector.click();
+      await advanced.click();
+      const filter = page.locator(popover).getByRole('combobox', { name: fr.filters.nutrientDemand, exact: true });
+      await filter.click();
+      const label = fr.form.nutrientDemandMedium;
+      await page.getByRole('option', { name: label, exact: true }).click();
+      await expect(filter).toHaveText(label);
+      await expect.poll(() => filter.evaluate((element) => element.scrollWidth - element.clientWidth))
+        .toBeLessThanOrEqual(1);
+    }
+  } finally {
+    await resetE2EScenario(request, scenarioId);
+  }
+});
 
 test('public crop library supports quick import, direct edit, versions, discussion, and mobile layout', async ({ page, request }) => {
   // Covers import, library browsing, a reload, a discussion thread, an edit,

@@ -11,6 +11,7 @@ import { getLanguageDisplayName, normalizeLanguageTag } from '../../../i18n/lang
 import { stripCitationMarkers } from '../../../components/data-grid/markdown';
 import { getPublicCropTitle } from '../../publicCropDisplay';
 import { formatPlantHealthValue, formatSeedRateByCultivation } from '../../../pages/cropsHistoryUtils';
+import { getNutrientDemandLabel } from '../../../crops/nutrientDemand';
 import { getSeedTypeLabel } from '../../../crops/seedType';
 import { readWithLegacyKey } from '../../../compat/legacyCropNames';
 import { formatCropDetailRange } from '../../../crops/cropDetailFormatters';
@@ -360,7 +361,8 @@ export function formatPublicCropValue(field: string, value: unknown, t: TFunctio
   }
   if (field === 'seed_rate_by_cultivation') return formatSeedRateByCultivation(normalized, t);
   if (typeof normalized === 'object') return JSON.stringify(normalized);
-  if (['nutrient_demand', 'cultivation_type', 'harvest_method', 'seed_rate_unit', 'seeding_requirement_type'].includes(field)) {
+  if (field === 'nutrient_demand') return getNutrientDemandLabel(normalized, t, String(normalized));
+  if (['cultivation_type', 'harvest_method', 'seed_rate_unit', 'seeding_requirement_type'].includes(field)) {
     return t(`library.publishWizard.comparison.values.${String(normalized)}`, String(normalized));
   }
   return String(normalized);
