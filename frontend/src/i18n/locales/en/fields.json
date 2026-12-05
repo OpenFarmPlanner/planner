@@ -280,7 +280,7 @@
     "openPlan": "Open planting plan",
     "duplicated": "“{{name}}” created and placed in a free spot.",
     "draft": {
-      "positionRequired": "Place the new growing area in Graphic so it stays clear of existing planting patterns.",
+      "positionRequired": "Place the growing area in Graphic so it stays clear of existing planting patterns.",
       "newParcel": "New plot",
       "newBed": "New bed",
       "name": "Name",

@@ -11,7 +11,7 @@ selected season can be corrected directly. Other dated changes use
 from __future__ import annotations
 
 import json
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -28,12 +28,16 @@ from farm.services.geometry_changes import (
     area_is_used,
     area_removal_preserves_records,
     can_change_from_season,
+    child_geometry_layout_issue,
     facts_as_dict,
     is_initial_measurement_setup,
     keeps_location,
 )
-from farm.services.graphic_area_moves import GraphicInferredPositionSerializer
-from farm.services.graphic_measurements import check_measurement_match
+from farm.services.graphic_area_moves import (
+    GraphicAreaMoveConflict,
+    GraphicInferredPositionSerializer,
+)
+from farm.services.graphic_measurements import check_measurement_match, measurement_placement
 from farm.services.growing_area_geometry import (
     STATUS_RETIRED,
     AreaKind,
@@ -199,6 +203,28 @@ def _require_assignable_geometry(
         })
 
 
+def _validate_direct_child_geometry(
+    project, instance, kind, proposed, placement, versions, target, *, measurements_changed=True,
+):
+    if kind == 'location' or (not measurements_changed and placement is None):
+        return
+    starts_on = ends_on = None
+    if target is not None:
+        if target.origin != GrowingAreaGeometryVersion.ORIGIN_LEGACY_OBSERVATION:
+            starts_on = target.effective_from
+        following = versions.filter(effective_from__gt=target.effective_from).order_by(
+            'effective_from', 'pk',
+        ).first()
+        if following is not None:
+            ends_on = following.effective_from - timedelta(days=1)
+    issue = child_geometry_layout_issue(
+        project, kind, proposed, placement or measurement_placement(instance),
+        starts_on=starts_on, ends_on=ends_on,
+    )
+    if issue is not None:
+        raise GraphicAreaMoveConflict(issue)
+
+
 def guard_geometry_update(
     request: Any, instance: Model, validated_data: dict[str, Any], *,
     graphic_position_edit=False, placement: dict[str, Any] | None = None,
@@ -235,6 +261,10 @@ def guard_geometry_update(
     base = GeometryFacts.from_version(target) if target else GeometryFacts.from_area(instance)
     proposed = _proposed_facts(kind, base, validated_data)
     if proposed == base:
+        _validate_direct_child_geometry(
+            request.active_project, instance, kind, proposed, placement, versions, target,
+            measurements_changed=False,
+        )
         _strip(kind, validated_data)
         return
     if target is not None and target.state != GrowingAreaGeometryVersion.STATE_ACTIVE:
@@ -257,6 +287,9 @@ def guard_geometry_update(
         if checked_graphic:
             initial_setup = season is None and is_initial_measurement_setup(list(versions[:2]))
         else:
+            _validate_direct_child_geometry(
+                request.active_project, instance, kind, proposed, placement, versions, target,
+            )
             if target is None or mirrored is None or target.pk == mirrored.pk:
                 return  # the save corrects the mirrored version
             correct_version(target, proposed)

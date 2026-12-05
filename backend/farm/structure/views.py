@@ -51,11 +51,10 @@ from farm.services.field_duplication import (
 from farm.services.graphic_area_moves import (
     GraphicAreaMoveSerializer,
     GraphicAreaScene,
-    check_child_area_position,
     load_graphic_area_scene,
     move_graphic_areas,
-    placed_direct_layouts,
 )
+from farm.services.graphic_child_placement import check_child_area_position, placed_direct_layouts
 from farm.services.growing_area_geometry import (
     batched_initial_versions,
     geometry_creation_season,
@@ -105,7 +104,8 @@ def _layout_scene_payload(scene: GraphicAreaScene) -> dict:
 
 def _begin_area_position_edit(serializer, placement, parent_field):
     graphic = serializer.validated_data.pop('graphic_position_edit', False) or placement is not None
-    if graphic or parent_field in serializer.validated_data:
+    geometry_keys = {parent_field, 'width_m', 'length_m', 'area_sqm'}
+    if graphic or geometry_keys.intersection(serializer.validated_data):
         lock_crop_layout_project(serializer.instance.project_id)
     return graphic
 
@@ -152,6 +152,7 @@ class BedLayoutByLocationView(ProjectHistoryActorMixin, APIView):
 
         self.bind_project_history_actor(active_project)
         lock_crop_layout_project(active_project.pk)
+        location.refresh_from_db()
         ensure_project_checkpoint(active_project)
         pin_missing_only = (
             isinstance(request.data, dict) and request.data.get('pin_missing_only') is True
@@ -160,14 +161,19 @@ class BedLayoutByLocationView(ProjectHistoryActorMixin, APIView):
             raise DRFValidationError({
                 'location_boundary': 'Only missing placements can be pinned.',
             })
+        boundary_changed = (
+            boundary_present and boundary_origin != serialize_location_boundary(location)
+        )
+        site_crops = placed_direct_layouts(location) if field_payload or boundary_changed else ()
         outcome = save_location_layouts(
             location, bed_payload, field_payload, user_name=_current_actor_label(request),
-            pin_missing_only=pin_missing_only,
+            pin_missing_only=pin_missing_only, site_crops=site_crops,
+            proposed_boundary=boundary_origin,
         )
-        if pin_missing_only and outcome.error_detail:
+        if (pin_missing_only or (boundary_changed and site_crops)) and outcome.error_detail:
             raise DRFValidationError({'layout': outcome.error_detail})
-        if boundary_present and not outcome.error_detail and save_location_boundary(
-            location, boundary_origin, user_name=_current_actor_label(request)
+        if boundary_changed and not outcome.error_detail and save_location_boundary(
+            location, boundary_origin, user_name=_current_actor_label(request),
         ):
             outcome.changed_count += 1
         if outcome.changed_count:
@@ -225,7 +231,7 @@ class LocationViewSet(
     @transaction.atomic
     def perform_update(self, serializer):
         boundary = serializer.validated_data.pop('location_boundary', None)
-        if 'expected_geometry' in serializer.validated_data:
+        if boundary is not None or 'expected_geometry' in serializer.validated_data:
             lock_crop_layout_project(serializer.instance.project_id)
         serializer.instance = lock_placement_parent(serializer.instance)
         guard_geometry_update(
@@ -289,7 +295,9 @@ class FieldViewSet(
         except IntegrityError as exc:
             raise DRFValidationError({'name': [FIELD_NAME_DUPLICATE_MESSAGE]}) from exc
         check_child_area_position(
-            parent, instance, placement, placed_direct_layouts(parent, first_season=season),
+            parent, instance, placement, placed_direct_layouts(
+                parent, starts_on=season.start_date if season else None,
+            ),
             boundary=boundary,
         )
         if placement is not None:
@@ -347,7 +355,9 @@ class FieldViewSet(
                 with creation_season(request) as season, batched_initial_versions():
                     parent = lock_placement_parent(source.location)
                     check_child_area_position(
-                        parent, source, None, placed_direct_layouts(parent, first_season=season),
+                        parent, source, None, placed_direct_layouts(
+                            parent, starts_on=season.start_date if season else None,
+                        ),
                     )
                     result = duplicate_field(
                         source,
@@ -430,7 +440,9 @@ class BedViewSet(
         except IntegrityError as exc:
             raise DRFValidationError({'name': [BED_NAME_DUPLICATE_MESSAGE]}) from exc
         check_child_area_position(
-            parent, instance, placement, placed_direct_layouts(parent, first_season=season),
+            parent, instance, placement, placed_direct_layouts(
+                parent, starts_on=season.start_date if season else None,
+            ),
         )
         if placement is not None:
             # The request is atomic: the bed and its placement are saved together,
@@ -505,7 +517,9 @@ class BedViewSet(
                     field = lock_individual_parcel(field)
                     created_layouts = self._create_bulk_beds(
                         request, field, serializer.validated_data['beds'], user_name,
-                        placed_direct_layouts(field, first_season=season),
+                        placed_direct_layouts(
+                            field, starts_on=season.start_date if season else None,
+                        ),
                     )
                 # The dated setup records precede the completed versions (#1981).
                 for bed, layout in created_layouts:

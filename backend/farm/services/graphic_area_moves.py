@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from hashlib import sha256
 from json import dumps
-from math import floor, isfinite
+from math import isfinite
 
 from django.db import transaction
 from django.db.models import Q
@@ -25,7 +25,6 @@ from farm.models import (
     FieldLayout,
     GrowingAreaGeometryVersion,
     Location,
-    PlantingPlan,
 )
 from farm.services.bed_layouts import (
     create_bed_layout,
@@ -34,9 +33,13 @@ from farm.services.bed_layouts import (
     save_location_boundary,
 )
 from farm.services.crop_inheritance import GeneralCropIdentityConflict, lock_crop_project
-from farm.services.plant_layouts import layouts_intersect
+from farm.services.graphic_child_placement import (
+    area_dimensions,
+    area_units_per_meter,
+    check_child_area_position,
+    placed_direct_layouts,
+)
 
-WORLD_UNITS_PER_METER = 18
 POSITION_TOLERANCE = 1e-6
 
 
@@ -198,25 +201,6 @@ def _locked_scene(project, location_id):
     return load_graphic_area_scene(location, lock=True)
 
 
-def _dimensions(area, *, across=False):
-    width, length = area.width_m, area.length_m
-    if not all(value and value > 0 and isfinite(value) for value in (width, length)):
-        return None
-    return (length, width) if across else (width, length)
-
-
-def _units_per_meter(kind, parent_size):
-    if kind == 'field' or parent_size is None:
-        return WORLD_UNITS_PER_METER, WORLD_UNITS_PER_METER
-    # Bed offsets are stored in the editor's original, padded parcel frame.
-    width, height = (max(1, value * WORLD_UNITS_PER_METER) for value in parent_size)
-    short_side = min(width, height)
-    if short_side < 72:
-        factor = 72 / short_side
-        width, height = floor(width * factor + 0.5), floor(height * factor + 0.5)
-    return (width - 20) / parent_size[0], (height - 44) / parent_size[1]
-
-
 def _overlap(first, second):
     x, y, width, height = first
     other_x, other_y, other_width, other_height = second
@@ -236,12 +220,12 @@ def _inside_axis(position, extent, parent_origin, parent_extent):
 
 
 def _check_translation(kind, parent, siblings, layouts, before, moved, dx, dy, origin):
-    parent_size = _dimensions(parent)
-    sx, sy = _units_per_meter(kind, parent_size)
+    parent_size = area_dimensions(parent)
+    sx, sy = area_units_per_meter(kind, parent_size)
     shift_x, shift_y = dx / sx, dy / sy
     rects = {}
     for pk, area in siblings.items():
-        size = _dimensions(area, across=getattr(layouts.get(pk), 'runs_across_parcel', False))
+        size = area_dimensions(area, across=getattr(layouts.get(pk), 'runs_across_parcel', False))
         if size:
             x, y = before[pk]
             rects[pk] = (x / sx, y / sy, *size)
@@ -305,46 +289,6 @@ def _apply(kind, siblings, layouts, positions, *, actor_label):
             layout.x, layout.y = point
             layout.save(update_fields=['x', 'y', 'updated_at'])
             record_layout_revision(layout, previous, user_name=actor_label)
-
-
-def placed_direct_layouts(parent, *, first_season=None):
-    parent_lookup = 'site_id' if isinstance(parent, Location) else 'parcel_id'
-    plans = PlantingPlan.objects.filter(
-        project_id=parent.project_id, direct_area=True, season__deleted_at__isnull=True,
-        **{parent_lookup: parent.pk},
-    ).exclude(layout={})
-    if first_season is not None:
-        plans = plans.filter(
-            Q(season__isnull=True) | Q(season__end_date__gte=first_season.start_date),
-        )
-    return list(plans.values_list('layout', flat=True))
-
-
-def check_child_area_position(parent, area, placement, crops, *, boundary=None):
-    """Check a child's stored footprint against direct plantings in its parent."""
-    if not crops:
-        return
-    if placement is None:
-        raise GraphicAreaMoveConflict('graphic_area_child_position_required')
-    parent_size = _dimensions(parent)
-    size = _dimensions(area, across=placement.get('runs_across_parcel', False))
-    if parent_size is None or size is None:
-        raise GraphicAreaMoveConflict('graphic_area_move_layout_unmeasured')
-    x0 = y0 = 0
-    site = isinstance(parent, Location)
-    if site:
-        x0, y0 = parent.boundary_x, parent.boundary_y
-        if boundary is not None:
-            x0, y0 = boundary['x'], boundary['y']
-    if x0 is None or y0 is None:
-        raise GraphicAreaMoveConflict('graphic_area_move_layout_unmeasured')
-    sx, sy = _units_per_meter('field' if site else 'bed', parent_size)
-    child = {
-        'x_m': (placement['x'] - x0) / sx, 'y_m': (placement['y'] - y0) / sy,
-        'width_m': size[0], 'length_m': size[1],
-    }
-    if any(layouts_intersect(child, crop) for crop in crops):
-        raise GraphicAreaMoveConflict('graphic_area_move_layout_overlap')
 
 
 def _check_direct_layouts(parent, siblings, layouts, positions, *, boundary):
@@ -414,7 +358,7 @@ def _move_group(project, scene, group, *, user, actor_label):
     if kind == 'field':
         if parent.boundary_x is not None and parent.boundary_y is not None:
             origin = parent.boundary_x, parent.boundary_y
-        elif _dimensions(parent):
+        elif area_dimensions(parent):
             origin = tuple(map(min, zip(*starts.values(), strict=True)))
             boundary = dict(zip(('x', 'y'), origin, strict=True))
     _check_translation(kind, parent, siblings, layouts, starts, selected, dx, dy, origin)

@@ -296,7 +296,7 @@
     "openPlan": "Apri serie",
     "duplicated": "«{{name}}» creata e posizionata in uno spazio libero.",
     "draft": {
-      "positionRequired": "Posiziona la nuova area di coltivazione nel grafico per evitare di sovrapporla a uno schema di impianto esistente.",
+      "positionRequired": "Posiziona l’area di coltivazione nel grafico per evitare di sovrapporla a uno schema di impianto esistente.",
       "newParcel": "Nuovo appezzamento",
       "newBed": "Nuova aiuola",
       "name": "Nome",
