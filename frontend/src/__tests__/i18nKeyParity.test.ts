@@ -171,3 +171,38 @@ describe('translation bundle parity', () => {
     }
   });
 });
+
+// German capitalizes the third-person pronoun at the beginning of a sentence.
+// Exempt those phrases individually so other uses at the same key are checked.
+const THIRD_PERSON_PHRASES: Readonly<Record<string, string>> = {
+  'common:notesDrawer.camera.noSignal': 'Sie wird möglicherweise von einer anderen App verwendet',
+  'crops:import.help.notes.legacy': 'Sie gehören dann zum Namen direkt vor dem Strich.',
+  'crops:import.help.notes.keepQuotes': 'Sie sorgen dafür, dass Trennzeichen und Zeilenumbrüche in Notizen erhalten bleiben.',
+  'crops:library.translation.sectionGeneralHint': 'Sie gelten für alle Sprachen und werden nicht übersetzt.',
+  'crops:library.sync.localInfo': 'Sie werden nicht geteilt und bei Updates der Kulturbibliothek nicht überschrieben.',
+  'crops:colorReset.confirm_one': 'Sie übernimmt die Farbe ihrer Kultur.',
+  'crops:colorReset.confirm_other': 'Sie übernehmen die Farben ihrer Kulturen.',
+  'crops:bulkDelete.errors.writeFailed': 'Sie sind weiterhin im Projekt.',
+  'crops:companions.form.varietyReadOnlyEmpty': 'Sie gelten für alle Sorten und werden im Formular von {{name}} bearbeitet.',
+  'crops:companions.publishSkipped_other': 'Sie sind freier Text oder Kulturen ohne Kulturart.',
+  'crops:plantHealth.publishSkipped': 'Sie bleiben im Projekt erhalten.',
+  'help:pages.locations.intro': 'Sie bilden die oberste Ebene deiner Flächenstruktur.',
+  'help:pages.cropLibrary.sections.1.points.2': 'Sie werden dann bei Updates aus der Kulturbibliothek nicht überschrieben.',
+  'help:pages.plantingPlans.intro': 'Sie erscheinen dann im Jungpflanzenbedarf statt im Saatgutbedarf.',
+};
+
+describe('German form of address', () => {
+  it.each(namespaceFiles)('%s uses informal address outside legal documents', (file) => {
+    const namespace = file.replace(/\.json$/, '');
+    const formalAddress = /(?<![\p{L}\p{M}])(?:Sie|Ihnen|Ihr(?:e[nrms]?)?)(?![\p{L}\p{M}])/u;
+    const legalDocument = /^legal\.(?:imprint|privacy|terms)(?:\.|$)/;
+    const formalKeys = [...readBundle(REFERENCE_LANGUAGE, file)]
+      .filter(([key, value]) => {
+        if (typeof value !== 'string' || (namespace === 'home' && legalDocument.test(key))) return false;
+        const phrase = THIRD_PERSON_PHRASES[`${namespace}:${key}`];
+        return formalAddress.test(phrase ? value.replace(phrase, '') : value);
+      })
+      .map(([key]) => key);
+    expect(formalKeys).toEqual([]);
+  });
+});
