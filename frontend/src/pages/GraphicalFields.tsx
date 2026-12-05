@@ -1318,6 +1318,7 @@ export default function GraphicalFields({
       locationPlans.updateRows(rows => rows.filter(plan => !retired.has(plan.id!)).map(plan => updated.get(plan.id) ?? plan));
       individualPlants.applyConfirmedGroupPlans(data.plans, data.retired_plans);
       if (data.batch_id !== null) recordCommittedWrite(data.batch_id, move);
+      if (reassignmentNoticeKeys(data.reassignment).length) showMoveNotice(data.reassignment);
       individualPlants.refresh();
       locationPlans.refresh();
       selectedPlans.refresh();
@@ -1690,7 +1691,7 @@ export default function GraphicalFields({
       || movePending.current || committedUndo.isPending() || hasPendingFieldLayout(locationId) || areaDraft || cropDraftActive
       || individualPlants.editor.saving || dimensionSaving || (dimensionEdit && dimensionEditChanged(dimensionEdit))) return null;
     const current = moveSelection.selection;
-    const selected = single ? [] : selectionGroups(current);
+    const selected = !single && current?.group ? selectionGroups(current) : [];
     const isMember = selected.some(group => group.kind === kind && group.items.some(area => area.id === item.id));
     const entries = isMember ? selected.flatMap(group => group.items.map(area => (
       moveTargets.get(graphicalObjectKey(group.kind, area.id))

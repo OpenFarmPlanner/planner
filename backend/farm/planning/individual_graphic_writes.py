@@ -248,7 +248,7 @@ def _new_plans(view, prepared, targets):
     return plans
 
 
-def _fill_plan(view, source, groups, data, scene) -> MoveResult:
+def _fill_plan(view, source, groups, data, scene, *, excluded_targets=frozenset()) -> MoveResult:
     moved_ids = [stem['id'] for stems in groups.values() for stem in stems if 'id' in stem]
     previous_ids = {stem['id'] for stem in source.individual_positions}
     if len(moved_ids) != len(set(moved_ids)) or not previous_ids.issuperset(moved_ids):
@@ -283,7 +283,7 @@ def _fill_plan(view, source, groups, data, scene) -> MoveResult:
         groups={key: _with_ids(stems) for key, stems in groups.items()},
         explicit=exact_count is not None, canopy=canopy,
         population_changed=not unchanged_population,
-        consolidate=data.get('consolidate', False),
+        consolidate=data.get('consolidate', False), excluded_targets=excluded_targets,
     )
 
 
@@ -422,7 +422,7 @@ def _check_source(plan, scene, expected):
     check_placement_version(plan, expected)
 
 
-def move_graphic_stem(view, plan, data, *, require_receipt=False):
+def move_graphic_stem(view, plan, data, *, require_receipt=False, excluded_targets=frozenset()):
     project = view.request.active_project
     scene = lock_graphic_scene(project, data['scene'])
     _check_source(plan, scene, data['placement_updated_at'])
@@ -471,7 +471,7 @@ def move_graphic_stem(view, plan, data, *, require_receipt=False):
         initiated_by_id=view.request.user.pk,
     )
     with revision_batch(batch):
-        result = _fill_plan(view, plan, groups, data, scene)
+        result = _fill_plan(view, plan, groups, data, scene, excluded_targets=excluded_targets)
         _checkpoint_retirement(view, batch, result)
     batch.context = {'plans': [item.pk for item in result.plans]}
     _record_move(batch, result, data['scene'])

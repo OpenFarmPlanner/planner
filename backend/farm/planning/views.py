@@ -903,7 +903,7 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
         """Move or remove a mixed or cross-parent selection in one checked step (#2152)."""
         payload = GraphicGroupSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
-        batch, plan_ids = commit_graphic_group(
+        batch, plan_ids, reassignment = commit_graphic_group(
             self, payload.validated_data['operations'], resolve_season_id_from_request(request),
             _current_actor_label(request),
         )
@@ -911,7 +911,8 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
         return Response({
             'batch_id': batch.pk if batch else None,
             'plans': self.get_serializer(plans, many=True).data,
-            'retired_plans': sorted(set(plan_ids) - {plan.pk for plan in plans}),
+            'retired_plans': sorted(plan_ids - {plan.pk for plan in plans}),
+            'reassignment': reassignment,
         })
 
     @extend_schema(request=IndividualRemovalRequestSerializer)

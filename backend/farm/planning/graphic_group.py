@@ -29,6 +29,7 @@ from .individual_graphic_writes import (
     move_graphic_stem,
     move_response,
 )
+from .individual_planting import check_placement_version
 from .individual_removal import IndividualRemovalRequestSerializer, remove_individual_stems
 from .individual_translation import IndividualTranslationSerializer, translate_individual_stems
 
@@ -47,7 +48,8 @@ OPERATION_SERIALIZERS: dict[str, type[serializers.Serializer]] = {
     'stem_removal': IndividualRemovalRequestSerializer,
 }
 PLAN_OPERATIONS = {'layout_removal', 'stem_translation', 'stem_move'}
-MOVES = {'layout_move', 'stem_translation', 'stem_move'}
+STEM_MOVES = {'stem_translation', 'stem_move'}
+MOVES = {'layout_move', *STEM_MOVES}
 REMOVALS = {'layout_removal', 'stem_removal'}
 
 
@@ -123,7 +125,8 @@ def _locked_plan(view, plan_id: int) -> PlantingPlan:
     return get_object_or_404(view.get_queryset(), pk=plan_id)
 
 
-def _run(view, operation: dict[str, Any], season_id: int | None, actor_label: str):
+def _run(view, operation: dict[str, Any], season_id: int | None, actor_label: str,
+         sources: dict[int, PlantingPlan], excluded_targets: frozenset[int]):
     """Run one member with its own checks; returns its batch and touched plan IDs."""
     request = view.request
     kind, data = operation['type'], operation['data']
@@ -139,25 +142,43 @@ def _run(view, operation: dict[str, Any], season_id: int | None, actor_label: st
     if kind == 'layout_removal':
         batch_id = _remove_layout(view, plan_id, data)
         return (BatchOperation.objects.get(pk=batch_id) if batch_id else None), [plan_id]
-    plan = _locked_plan(view, plan_id)
+    plan = sources[plan_id]
     if kind == 'stem_translation':
         batch = translate_individual_stems(
             request.active_project, plan, data, user=request.user, actor_label=actor_label,
         )
         return batch, [plan_id]
-    plans, batch = move_graphic_stem(view, plan, data, require_receipt=True)
-    return batch, [plan_id, *(row.pk for row in plans), *move_response(batch)['retired_plans']]
+    plans, batch = move_graphic_stem(
+        view, plan, data, require_receipt=True, excluded_targets=excluded_targets,
+    )
+    return batch, [plan_id, *(row.pk for row in plans)]
 
 
 @transaction.atomic
-def commit_graphic_group(view, operations: list[dict[str, Any]], season_id: int | None,
-                         actor_label: str) -> tuple[BatchOperation | None, list[int]]:
+def commit_graphic_group(
+    view, operations: list[dict[str, Any]], season_id: int | None, actor_label: str,
+) -> tuple[BatchOperation | None, set[int], dict[str, bool]]:
     """Commit every member or none; the receipt is the linked batch of the whole group."""
+    stem_moves = {op['plan']: op['data'] for op in operations if op['type'] in STEM_MOVES}
+    sources: dict[int, PlantingPlan] = {}
+    for plan_id in sorted(stem_moves):
+        plan = _locked_plan(view, plan_id)
+        check_placement_version(plan, stem_moves[plan_id]['placement_updated_at'])
+        sources[plan_id] = plan
+    # Another selected source can be moving out of the destination. Keeping it
+    # out of merge-target searches also leaves every source version intact.
+    excluded_targets = frozenset(sources)
     batches: list[BatchOperation] = []
-    touched: list[int] = []
+    touched: set[int] = set()
+    reassignment = {'split': False, 'merged': False, 'harvest_shares': False}
     for operation in operations:
-        batch, plan_ids = _run(view, operation, season_id, actor_label)
+        batch, plan_ids = _run(view, operation, season_id, actor_label, sources, excluded_targets)
+        touched.update(plan_ids)
         if batch is not None:
             batches.append(batch)
-        touched.extend(pk for pk in plan_ids if pk not in touched)
-    return (link_batches(batches) if batches else None), touched
+        if operation['type'] == 'stem_move':
+            response = move_response(batch)
+            touched.update(response['retired_plans'])
+            for key, changed in (response['reassignment'] or {}).items():
+                reassignment[key] |= changed
+    return (link_batches(batches) if batches else None), touched, reassignment
