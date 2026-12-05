@@ -59,10 +59,16 @@ describe('GraphicalSelectionLayer', () => {
     expect(layer.getByTestId('graphical-selection-invalid-outline')).toHaveAttribute('data-dash', '0.4,0.4');
     expect(layer.getByTestId('layout-outline')).not.toHaveAttribute('data-dash');
 
-    view.rerender(<GraphicalSelectionLayer targets={[parent, tinyLayout]} scale={1.23} />);
-    expect(layer.queryByTestId('graphical-selection-group-outline')).not.toBeInTheDocument();
-
     view.rerender(<GraphicalSelectionLayer targets={[]} scale={10} />);
     expect(screen.queryByTestId('graphical-selection-layer')).not.toBeInTheDocument();
+  });
+
+  it('omits a redundant group outline at a fractional position and zoom', () => {
+    const parent: GraphicalSelectionTarget = {
+      key: 'field:2', kind: 'field', testId: 'parcel-outline', rect: { x: 345.45, y: 0, width: 100, height: 100 },
+    };
+    const child = { ...tinyLayout, rect: { ...tinyLayout.rect, x: 375, y: 30 } };
+    render(<GraphicalSelectionLayer targets={[parent, child]} scale={0.37} />);
+    expect(screen.queryByTestId('graphical-selection-group-outline')).not.toBeInTheDocument();
   });
 });
