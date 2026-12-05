@@ -4131,17 +4131,22 @@ export default function GraphicalFields({
     const peers = gesture.groups.map(({ selection: group }) => {
       const target = { kind: group.parentType ?? 'bed', id: group.parentId } as const;
       const entries = cropLayoutsByParent.get(graphicalObjectKey(target.kind, target.id)) ?? [];
-      return { group, members: group.items.map(item => entries.find(entry => entry.plan.id === item.id)?.plan.layout),
-        local: cropSnapScene(target, moving, frame.screenPixelsPerMetre, period, excludedStems) };
+      const members = group.items.map(item => {
+        const member = entries.find(entry => entry.plan.id === item.id)?.plan;
+        const memberPeriod = individualPlacementPeriod(member?.planting_date ?? '', undefined, member);
+        return { layout: member?.layout,
+          local: cropSnapScene(target, moving, frame.screenPixelsPerMetre, memberPeriod, excludedStems) };
+      });
+      return { group, members };
     });
     const accepts = (rect: LayoutRect) => {
       const world = moveDeltaToView(selection, rect.x - initial.x, rect.y - initial.y);
       if (!stemParentsStay({ x: world.dx, y: world.dy })) return false;
-      return peers.every(({ group, members, local }) => {
+      return peers.every(({ group, members }) => {
         const shift = moveDeltaToStored(group, world.dx, world.dy);
-        if (!local || !moveFits(group, shift.dx, shift.dy)) return false;
-        return members.every(layout => {
-          if (!layout) return false;
+        if (!moveFits(group, shift.dx, shift.dy)) return false;
+        return members.every(({ layout, local }) => {
+          if (!layout || !local) return false;
           const from = layoutRect(layout);
           const angle = layout.angle_deg === undefined ? undefined : Number(layout.angle_deg);
           return cropLayoutSnapFits({ ...from, x: from.x + shift.dx, y: from.y + shift.dy }, angle, local);

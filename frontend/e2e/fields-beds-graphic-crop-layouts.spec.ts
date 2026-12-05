@@ -22,7 +22,7 @@ const offsetFields = (toolbar: import('@playwright/test').Locator) =>
   toolbar.getByRole('textbox', { name: /Abstand (längs|quer)/ });
 
 async function openPlacedLayoutGroup(page: Page, request: Parameters<typeof loginWithDeterministicProject>[1],
-  scenario: string, snap = false) {
+  scenario: string, { snap = false, staggered = false } = {}) {
   await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true });
   const year = new Date().getFullYear();
   const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
@@ -47,13 +47,16 @@ async function openPlacedLayoutGroup(page: Page, request: Parameters<typeof logi
     id: number; layout: { x_m: number | string; y_m: number | string; kind: string };
     plants_count: number; area_usage_sqm: string; row_count: number;
   };
-  const createPlan = (kind: 'area' | 'rows', bedId: number, y: number) => apiRequest<Plan>(page, 'POST', '/planting-plans/', {
-    crop: crop.id, bed: bedId, season: season.id, planting_date: `${year}-01-02`, cultivation_type: 'direct_sowing',
-    layout: { kind, x_m: 0.2, y_m: y, width_m: 0.6, length_m: 0.75 },
+  const createPlan = (kind: 'area' | 'rows', bedId: number, y: number, date = `${year}-01-02`, length = 0.75) =>
+    apiRequest<Plan>(page, 'POST', '/planting-plans/', {
+      crop: crop.id, bed: bedId, season: season.id, planting_date: date, cultivation_type: 'direct_sowing',
+      layout: { kind, x_m: 0.2, y_m: y, width_m: 0.6, length_m: length },
   });
-  const plans = [await createPlan('area', bed.id, 0.3), await createPlan('rows', bed.id, 1.25)];
+  const plans = [await createPlan('area', bed.id, 0.3),
+    await createPlan('rows', bed.id, 1.25, staggered ? `${year}-04-01` : undefined)];
   const otherPlan = await createPlan('area', other.id, 0.3);
-  await page.clock.setFixedTime(new Date(year, 0, 15, 12));
+  if (staggered) await createPlan('area', bed.id, 0.92, `${year}-08-01`, 0.06);
+  await page.clock.setFixedTime(new Date(year, staggered ? 4 : 0, 15, 12));
   await page.goto('/app/fields-beds');
   await page.getByRole('button', { name: 'Grafik', exact: true }).click();
   await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
@@ -360,59 +363,63 @@ test.describe('rectangle selection on hybrid hardware', () => {
 test.describe('grouped planting layouts on a phone', () => {
   test.use({ viewport: { width: 375, height: 700 }, hasTouch: true, isMobile: true });
 
-  test('adds a second outline by tapping and snaps both layouts with one touch drag', async ({ browserName, page, request }, info) => {
-    test.skip(browserName !== 'chromium', 'The touch drag uses Chromium CDP.');
-    const { plans, otherPlan, region, readPlans, offset, getGeometry, toolbar } =
-      await openPlacedLayoutGroup(page, request, 'graphic-group-layout-touch', true);
-    await activateCanvasTool(page, 'Vollbild öffnen', 'touch');
-    await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
-    const initial = await readPlans();
-    const first = await canvasInteractionPoint(page, region(plans[0].id));
-    const touch = await page.context().newCDPSession(page);
-    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [first] });
-    const menu = page.getByRole('menu', { name: 'Mustermöhre' });
-    await expect(menu).toBeVisible();
-    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    await menu.getByRole('menuitem', { name: 'Mehrere auswählen' }).tap();
-    await expect(toolbar).toContainText('1 Pflanzmuster ausgewählt');
-    const second = await canvasInteractionPoint(page, region(plans[1].id));
-    await page.touchscreen.tap(second.x, second.y);
-    await expect(toolbar).toContainText('2 Pflanzmuster ausgewählt');
-    const third = await canvasInteractionPoint(page, region(otherPlan.id));
-    await page.touchscreen.tap(third.x, third.y);
-    await expect(toolbar).toContainText('3 Pflanzmuster ausgewählt');
-    await page.touchscreen.tap(third.x, third.y);
-    await expect(toolbar).toContainText('2 Pflanzmuster ausgewählt');
-    await expect(page.getByTestId('graphical-crop-layout')).toHaveCount(0);
-    const before = await getGeometry();
-    const drag = await offset(-0.25);
-    const approach = await offset(0.5);
-    const saved = page.waitForResponse(layoutMovePath);
-    const destination = { x: drag.first.x + drag.dx, y: drag.first.y + drag.dy };
-    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [drag.first] });
-    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{
-      x: drag.first.x + approach.dx, y: drag.first.y + approach.dy,
-    }] });
-    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [destination] });
-    await expect.poll(getGeometry).not.toEqual(before);
-    const preview = await getGeometry();
-    expect(preview[0].x - before[0].x).toBeCloseTo(preview[1].x - before[1].x, 6);
-    expect(preview[0].y - before[0].y).toBeCloseTo(preview[1].y - before[1].y, 6);
-    expect(await readPlans()).toEqual(initial);
-    expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.tagName, destination)).toBe('CANVAS');
-    await page.screenshot({ path: info.outputPath('graphic-group-layout-drag.png'), animations: 'disabled' });
-    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    const response = await saved;
-    expect(response.ok(), await response.text()).toBe(true);
-    await expect(toolbar).toContainText('2 Pflanzmuster ausgewählt');
-    const moved = await readPlans();
-    const firstDelta = Number(moved[0].layout.y_m) - Number(initial[0].layout.y_m);
-    expect(firstDelta).toBeCloseTo(-0.3, 8);
-    expect(Number(moved[1].layout.y_m) - Number(initial[1].layout.y_m)).toBeCloseTo(firstDelta, 8);
-    // Phones reach saved history through the canvas tools disclosure (#1993).
-    await activateCanvasTool(page, 'Rückgängig', 'touch');
-    await expect.poll(async () => (await readPlans()).map(plan => plan.layout)).toEqual(initial.map(plan => plan.layout));
-  });
+  for (const staggered of [false, true]) {
+    test(staggered ? 'rejects a shared snap blocked during a different member’s occupancy'
+      : 'adds a second outline by tapping and snaps both layouts with one touch drag', async ({ browserName, page, request }, info) => {
+      test.skip(browserName !== 'chromium', 'The touch drag uses Chromium CDP.');
+      const { plans, otherPlan, region, readPlans, offset, getGeometry, toolbar } =
+        await openPlacedLayoutGroup(page, request, staggered ? 'graphic-group-layout-periods' : 'graphic-group-layout-touch',
+          { snap: true, staggered });
+      await activateCanvasTool(page, 'Vollbild öffnen', 'touch');
+      await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
+      const initial = await readPlans();
+      const first = await canvasInteractionPoint(page, region(plans[0].id));
+      const touch = await page.context().newCDPSession(page);
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [first] });
+      const menu = page.getByRole('menu', { name: 'Mustermöhre' });
+      await expect(menu).toBeVisible();
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await menu.getByRole('menuitem', { name: 'Mehrere auswählen' }).tap();
+      await expect(toolbar).toContainText('1 Pflanzmuster ausgewählt');
+      const second = await canvasInteractionPoint(page, region(plans[1].id));
+      await page.touchscreen.tap(second.x, second.y);
+      await expect(toolbar).toContainText('2 Pflanzmuster ausgewählt');
+      const third = await canvasInteractionPoint(page, region(otherPlan.id));
+      await page.touchscreen.tap(third.x, third.y);
+      await expect(toolbar).toContainText('3 Pflanzmuster ausgewählt');
+      await page.touchscreen.tap(third.x, third.y);
+      await expect(toolbar).toContainText('2 Pflanzmuster ausgewählt');
+      await expect(page.getByTestId('graphical-crop-layout')).toHaveCount(0);
+      const before = await getGeometry();
+      const drag = await offset(-0.25);
+      const approach = await offset(0.5);
+      const saved = page.waitForResponse(layoutMovePath);
+      const destination = { x: drag.first.x + drag.dx, y: drag.first.y + drag.dy };
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [drag.first] });
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{
+        x: drag.first.x + approach.dx, y: drag.first.y + approach.dy,
+      }] });
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [destination] });
+      await expect.poll(getGeometry).not.toEqual(before);
+      const preview = await getGeometry();
+      expect(preview[0].x - before[0].x).toBeCloseTo(preview[1].x - before[1].x, 6);
+      expect(preview[0].y - before[0].y).toBeCloseTo(preview[1].y - before[1].y, 6);
+      expect(await readPlans()).toEqual(initial);
+      expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.tagName, destination)).toBe('CANVAS');
+      await page.screenshot({ path: info.outputPath('graphic-group-layout-drag.png'), animations: 'disabled' });
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      const response = await saved;
+      expect(response.ok(), await response.text()).toBe(true);
+      await expect(toolbar).toContainText('2 Pflanzmuster ausgewählt');
+      const moved = await readPlans();
+      const firstDelta = Number(moved[0].layout.y_m) - Number(initial[0].layout.y_m);
+      expect(firstDelta).toBeCloseTo(staggered ? -0.25 : -0.3, 8);
+      expect(Number(moved[1].layout.y_m) - Number(initial[1].layout.y_m)).toBeCloseTo(firstDelta, 8);
+      // Phones reach saved history through the canvas tools disclosure (#1993).
+      await activateCanvasTool(page, 'Rückgängig', 'touch');
+      await expect.poll(async () => (await readPlans()).map(plan => plan.layout)).toEqual(initial.map(plan => plan.layout));
+    });
+  }
 });
 
 async function whileTasksRefresh(page: Page, check: () => Promise<void>) {
