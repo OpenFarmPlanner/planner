@@ -1,6 +1,7 @@
 {
   "title": "Anbaupläne",
   "columns": {
+    "plantingPattern": "Pflanzmuster",
     "crop": "Kultur (Sorte)",
     "location": "Standort",
     "field": "Parzelle",
@@ -688,6 +689,10 @@
     "saveFailed": "Die Reihen konnten nicht gespeichert werden.",
     "unsaved": "Deine Änderung an den Reihen wurde noch nicht gespeichert.",
     "countFromRows": "Aus den Reihen berechnet. Ändere sie in den Details des Anbauplans."
+  },
+  "plantingPattern": {
+    "allocation": "Flächenanbau",
+    "rectangle": "Rechteck"
   },
   "placement": {
     "rows": "Reihen",

@@ -1,6 +1,7 @@
 {
   "title": "Plan de culture",
   "columns": {
+    "plantingPattern": "Motif de plantation",
     "crop": "Culture (variété)",
     "location": "Site",
     "field": "Parcelle",
@@ -705,6 +706,10 @@
     "saveFailed": "Les rangs n’ont pas pu être enregistrés.",
     "unsaved": "Votre modification des rangs n’a pas encore été enregistrée.",
     "countFromRows": "Calculé à partir des rangs. Modifiez-les dans les détails du plan de culture."
+  },
+  "plantingPattern": {
+    "allocation": "Surface attribuée",
+    "rectangle": "Rectangle"
   },
   "placement": {
     "rows": "Rangs",

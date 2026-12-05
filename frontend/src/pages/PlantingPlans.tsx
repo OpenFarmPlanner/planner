@@ -171,6 +171,7 @@ import {
 import { individualPlantGraphicPath } from "../planting-plans/individualPlantRoutes";
 import { explicitRowFields, hasExplicitRows, type ExplicitRowFields } from "../planting-plans/explicitRows";
 import { isDirectAreaPlacement } from "../planting-plans/cropLayoutPlacement";
+import { getPlantingPattern, PLANTING_PATTERN_LABELS, type PlantingPattern } from "../planting-plans/plantingPattern";
 import { useIndividualPlanGeneration } from '../planting-plans/useIndividualPlanGeneration';
 import { IndividualPlanGenerationRequest } from '../planting-plans/IndividualPlanGenerationRequest';
 import {
@@ -238,7 +239,7 @@ const PLANTING_PLAN_DIALOG_EDIT_FIELDS = ["bed"];
  * render — visible as the header/toolbar jitter this constant fixes.
  */
 const DEFAULT_HIDDEN_FIELDS_ON_SMALL_SCREEN = ["harvest_date", "harvest_end_date"];
-const DEFAULT_HIDDEN_FIELDS = ["season_status", "actual_harvest", "crop_loss_count"];
+const DEFAULT_HIDDEN_FIELDS = ["season_status", "actual_harvest", "crop_loss_count", "planting_pattern"];
 const FOCUSABLE_SUMMARY_FIELDS = ["actual_harvest", "crop_loss_count"];
 const DEFAULT_PLAN_SORT: GridSortModel = [{ field: "planting_date", sort: "asc" }];
 const PLAN_NOTES = {
@@ -884,11 +885,17 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
   const getDisplayedDate = useCallback((row: PlantingPlanRow, field: PlantingPlanDateColumn) => (
     displayedPlanDate(getColumnDates(row, field), displayDateMode)
   ), [displayDateMode, getColumnDates]);
-  const dateSortProjection = useMemo(() => ({
-    mode: displayDateMode,
-    getValue: (row: PlantingPlanRow, field: string) => PLANTING_PLAN_DATE_COLUMNS.includes(field as PlantingPlanDateColumn)
-      ? getDisplayedDate(row, field as PlantingPlanDateColumn) : row[field],
-  }), [displayDateMode, getDisplayedDate]);
+  const sortProjection = useMemo(() => ({
+    mode: `${displayDateMode}:${numberLocale}`,
+    getValue: (row: PlantingPlanRow, field: string) => {
+      if (field === 'planting_pattern') {
+        const pattern = getPlantingPattern(row);
+        return pattern ? t(PLANTING_PATTERN_LABELS[pattern]) : null;
+      }
+      return PLANTING_PLAN_DATE_COLUMNS.includes(field as PlantingPlanDateColumn)
+        ? getDisplayedDate(row, field as PlantingPlanDateColumn) : row[field];
+    },
+  }), [displayDateMode, getDisplayedDate, numberLocale, t]);
 
   const applySavedActualDates = useCallback((id: number, dates: Partial<PlantingPlan>) => {
     gridCommandApiRef.current?.applySavedRowValues?.(id, dates);
@@ -1201,7 +1208,6 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
                 { kind: path.historical, id: { bed: bedId, field: row.parcel, location: row.site }[path.historical] ?? 0 },
                 bedById, fieldById, locationById,
               ) : undefined}
-              placement={placement}
               individualChoices={row.isNew && draft.crop ? {
                 selected: placement,
                 canChoose: () => true,
@@ -1235,6 +1241,18 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
             />
           );
         },
+      },
+      {
+        field: 'planting_pattern',
+        headerName: t('plantingPlans:columns.plantingPattern'),
+        type: 'singleSelect',
+        valueOptions: Object.entries(PLANTING_PATTERN_LABELS).map(([value, key]) => ({ value, label: t(key) })),
+        valueGetter: (_value, row) => getPlantingPattern(row),
+        valueFormatter: (value: PlantingPattern | null) => value ? t(PLANTING_PATTERN_LABELS[value]) : '—',
+        width: 154,
+        minWidth: 126,
+        editable: false,
+        disableExport: true,
       },
       {
         field: "sowing_date",
@@ -1762,6 +1780,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       fieldId: linkedField?.id ?? row.field_id ?? null,
       fieldName: linkedBed?.field_name ?? linkedField?.name ?? toOptionalString(row.field_name) ?? "",
       bedName: linkedBed?.name ?? toOptionalString(row.bed_name) ?? "",
+      plantingPattern: getPlantingPattern(row),
       notesText: stripMarkdown(row.notes ?? ""),
       plantingDate: getDisplayedDate(row, 'planting_date'),
       sowingDate: getDisplayedDate(row, 'sowing_date'),
@@ -2789,8 +2808,9 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
                   </AppTooltip>
                 </Stack>
               )}
-              renderDetails={(item) => (
-                <Stack spacing={0.75}>
+              renderDetails={(item) => {
+                const pattern = getPlantingPattern(item);
+                return <Stack spacing={0.75}>
                   <SiteSuitabilityHints findings={item.site_suitability_findings} scope={item.parcel ? 'field' : 'bed'} />
                   <GerminationInfo
                     {...item}
@@ -2802,6 +2822,11 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
                     <SearchHighlightedText text={item.parcel || item.site || isIndividualPlacement(item)
                       ? markHistoricalArea(getGridBedLabel(item), item) : getBedLabelForRow(item)} />
                   </Typography>
+                  {columnVisibilityModel.planting_pattern === true && pattern && (
+                    <Typography variant="body2"><strong>{t('plantingPlans:columns.plantingPattern')}</strong>{' '}
+                      {t(PLANTING_PATTERN_LABELS[pattern])}
+                    </Typography>
+                  )}
                   {PLANTING_PLAN_DATE_COLUMNS.map(field => {
                     const dates = getColumnDates(item, field);
                     const displayed = displayedPlanDates(dates, 'planned');
@@ -2819,8 +2844,8 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
                       : "—"}
                   </Typography>
                   <Typography variant="body2"><strong>{t("common:fields.notes")}:</strong> {item.notes?.trim() ? item.notes : "—"}</Typography>
-                </Stack>
-              )}
+                </Stack>;
+              }}
               renderActions={(item) => (
                 <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", }} >
                   <Button
@@ -3272,7 +3297,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
           duplicateRow={duplicateWithoutRemovedArea}
           tableKey="plantingPlans"
           defaultSortModel={DEFAULT_PLAN_SORT}
-          sortProjection={dateSortProjection}
+          sortProjection={sortProjection}
           persistSortInUrl={true}
           columnVisibilityModel={columnVisibilityModel}
           onColumnVisibilityModelChange={setColumnVisibilityModel}

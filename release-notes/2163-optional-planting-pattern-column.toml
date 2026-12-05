@@ -1,0 +1,25 @@
+id = "2163-optional-planting-pattern-column"
+category = "improved"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "In Anbauplänen kannst du die Spalte „Pflanzmuster“ bei Bedarf einblenden."
+
+[text.en]
+summary = "Show the optional Planting pattern column in Planting Plans."
+
+[text.es]
+summary = "Muestra la columna opcional «Patrón de plantación» en los planes de cultivo."
+
+[text.fr]
+summary = "Affichez la colonne facultative « Motif de plantation » dans les plans de culture."
+
+[text.it]
+summary = "Mostra la colonna facoltativa «Schema di impianto» nei piani di coltivazione."
+
+[text.nl]
+summary = "Toon de optionele kolom ‘Plantpatroon’ in de teeltplannen."
+
+[text.pt]
+summary = "Mostra a coluna opcional «Padrão de plantação» nos planos de cultivo."

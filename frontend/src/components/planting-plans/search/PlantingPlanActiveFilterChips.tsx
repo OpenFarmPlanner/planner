@@ -14,6 +14,7 @@ import {
 } from '../../../pages/plantingPlanSearch';
 import type { PlantingPlanSearchControls } from '../../../pages/usePlantingPlanSearch';
 import { MONTH_KEYS } from './months';
+import { PLANTING_PATTERN_LABELS } from '../../../planting-plans/plantingPattern';
 
 interface ActiveFilterChip {
   group: PlantingPlanFilterGroup;
@@ -31,7 +32,7 @@ const isDateFilterField = (group: PlantingPlanFilterGroup): group is DateFilterF
   (DATE_FILTER_FIELDS as readonly string[]).includes(group);
 
 function useActiveFilterChips(search: PlantingPlanSearchControls): ActiveFilterChip[] {
-  const { t } = useTranslation(['plantingPlans', 'common']);
+  const { t } = useTranslation(['plantingPlans', 'common', 'fields']);
   const { filters, options } = search;
   const monthLabel = (month: number): string => t(`common:monthsShort.${MONTH_KEYS[month - 1]}`);
   const rotationOptions = ROTATION_FILTER_STATUSES.map((status) => ({
@@ -61,6 +62,11 @@ function useActiveFilterChips(search: PlantingPlanSearchControls): ActiveFilterC
         label = t('plantingPlans:search.chipMonthRange.to', { filter: filterLabel, to: monthLabel(to as number) });
       }
       return { group, filterLabel, label };
+    }
+    if (group === 'plantingPattern') {
+      const filterLabel = t('plantingPlans:columns.plantingPattern');
+      const values = filters.plantingPatterns.map((pattern) => t(PLANTING_PATTERN_LABELS[pattern])).join(', ');
+      return { group, filterLabel, label: t('plantingPlans:search.chip', { filter: filterLabel, values }) };
     }
     const byGroup = {
       location: { key: 'location', values: joinLabels(options.locations, filters.locationIds) },

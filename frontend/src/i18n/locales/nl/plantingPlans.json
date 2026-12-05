@@ -1,6 +1,7 @@
 {
   "title": "Teeltplan",
   "columns": {
+    "plantingPattern": "Plantpatroon",
     "crop": "Gewas (ras)",
     "location": "Locatie",
     "field": "Perceel",
@@ -688,6 +689,10 @@
     "saveFailed": "De rijen konden niet worden opgeslagen.",
     "unsaved": "Je wijziging aan de rijen is nog niet opgeslagen.",
     "countFromRows": "Berekend uit de rijen. Wijzig ze in de details van het teeltplan."
+  },
+  "plantingPattern": {
+    "allocation": "Toegewezen oppervlakte",
+    "rectangle": "Rechthoek"
   },
   "placement": {
     "rows": "Rijen",

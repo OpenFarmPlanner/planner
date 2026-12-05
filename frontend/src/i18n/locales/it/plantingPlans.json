@@ -1,6 +1,7 @@
 {
   "title": "Piano colturale",
   "columns": {
+    "plantingPattern": "Schema di impianto",
     "crop": "Coltura (varietà)",
     "location": "Sito",
     "field": "Appezzamento",
@@ -705,6 +706,10 @@
     "saveFailed": "Non è stato possibile salvare le file.",
     "unsaved": "La modifica alle file non è ancora stata salvata.",
     "countFromRows": "Calcolato dalle file. Modificale nei dettagli del piano di coltivazione."
+  },
+  "plantingPattern": {
+    "allocation": "Superficie assegnata",
+    "rectangle": "Rettangolo"
   },
   "placement": {
     "rows": "File",

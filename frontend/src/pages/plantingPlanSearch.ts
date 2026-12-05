@@ -5,6 +5,7 @@
  * The rules are specified in `docs/search.md`.
  */
 import { normalizeSearchText } from '../search/searchText';
+import type { PlantingPattern } from '../planting-plans/plantingPattern';
 
 export const PLANTING_PLAN_SORT_KEYS = [
   'plantingDateAsc',
@@ -52,6 +53,8 @@ export interface PlantingPlanFilters {
   cultivationTypes: string[];
   /** Normalized Kultur names, so every Sorte of a Kultur is covered. */
   cropKeys: string[];
+  /** Kept in memory only. */
+  plantingPatterns: PlantingPattern[];
   /** Kept in memory only, never carried across a season switch. */
   rotationStatuses: RotationFilterStatus[];
   /** Kept in memory only, like the rotation filter. */
@@ -66,6 +69,7 @@ export const EMPTY_PLANTING_PLAN_FILTERS: PlantingPlanFilters = {
   fieldIds: [],
   cultivationTypes: [],
   cropKeys: [],
+  plantingPatterns: [],
   rotationStatuses: [],
   occupancy: [],
   timing: [],
@@ -81,6 +85,7 @@ export type PlantingPlanFilterGroup =
   | 'field'
   | 'cultivationType'
   | 'crop'
+  | 'plantingPattern'
   | 'rotation'
   | 'occupancy'
   | 'timing'
@@ -115,6 +120,7 @@ export interface PlantingPlanSearchRecordInput {
   fieldId: number | null;
   fieldName: string;
   bedName: string;
+  plantingPattern?: PlantingPattern | null;
   /** Plain notes text (markdown stripped). */
   notesText: string;
   /** ISO `YYYY-MM-DD` or null. */
@@ -245,6 +251,7 @@ export function matchesPlantingPlanFilters(record: PlantingPlanSearchRecord, fil
   if (!includesIfSelected(filters.fieldIds, record.fieldId)) return false;
   if (!includesIfSelected(filters.cultivationTypes, record.cultivationType || null)) return false;
   if (!includesIfSelected(filters.cropKeys, record.cropKey || null)) return false;
+  if (!includesIfSelected(filters.plantingPatterns, record.plantingPattern ?? null)) return false;
   if (!includesIfSelected<string>(filters.rotationStatuses, record.rotationStatus ?? null)) return false;
   if (filters.occupancy.length && !filters.occupancy.some(option => (
     option === 'continued' ? record.carriedOver : record.hasHarvestOverlap
@@ -295,6 +302,7 @@ export function getActivePlantingPlanFilterGroups(filters: PlantingPlanFilters):
   if (filters.fieldIds.length > 0) groups.push('field');
   if (filters.cultivationTypes.length > 0) groups.push('cultivationType');
   if (filters.cropKeys.length > 0) groups.push('crop');
+  if (filters.plantingPatterns.length > 0) groups.push('plantingPattern');
   if (filters.rotationStatuses.length > 0) groups.push('rotation');
   if (filters.occupancy.length > 0) groups.push('occupancy');
   if (filters.timing.length > 0) groups.push('timing');
@@ -317,6 +325,8 @@ export function clearPlantingPlanFilterGroup(
       return { ...filters, cultivationTypes: [] };
     case 'crop':
       return { ...filters, cropKeys: [] };
+    case 'plantingPattern':
+      return { ...filters, plantingPatterns: [] };
     case 'rotation':
       return { ...filters, rotationStatuses: [] };
     case 'occupancy':

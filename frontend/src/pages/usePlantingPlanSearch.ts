@@ -99,6 +99,7 @@ const parseSnapshot = (value: unknown): PlantingPlanSearchSnapshot | null => {
       fieldIds: filterRecord.fieldIds,
       cultivationTypes: filterRecord.cultivationTypes,
       cropKeys: filterRecord.cropKeys,
+      plantingPatterns: [],
       rotationStatuses: [],
       occupancy: [],
       timing: [],
@@ -204,12 +205,12 @@ export function usePlantingPlanSearch<Row extends SearchRow>({
     }
   }, [projectId]);
 
-  // The rotation, occupancy and timing filters are deliberately left out: they live in memory only.
+  // Planting pattern, rotation, occupancy and timing filters live in memory only.
   const snapshotRef = useRef<PlantingPlanSearchSnapshot>({
-    query, filters: { ...filters, rotationStatuses: [], occupancy: [], timing: [] }, sortKey,
+    query, filters: { ...filters, plantingPatterns: [], rotationStatuses: [], occupancy: [], timing: [] }, sortKey,
   });
   useEffect(() => {
-    snapshotRef.current = { query, filters: { ...filters, rotationStatuses: [], occupancy: [], timing: [] }, sortKey };
+    snapshotRef.current = { query, filters: { ...filters, plantingPatterns: [], rotationStatuses: [], occupancy: [], timing: [] }, sortKey };
   }, [filters, query, sortKey]);
   useEffect(
     () => registerSeasonSwitchState(SEASON_SWITCH_STATE_KEY, () => snapshotRef.current),

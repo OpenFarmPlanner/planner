@@ -76,6 +76,7 @@ test('records an exact location count from the table before any position is chos
   await expect(page.locator(`[role="row"][data-id="${saved.id}"] [data-field="plants_count"]`)).toHaveText('3');
   const growingArea = page.locator(`[role="row"][data-id="${saved.id}"] [data-field="bed"]`);
   await expect(growingArea).toContainText('Hofgarten');
+  await expect(growingArea.getByRole('img', { name: 'Einzelpflanzen am Standort' })).toHaveCount(0);
   await expect(growingArea).not.toHaveClass(/ofp-cell-error/);
   await page.goto(`/app/planting-plans/${saved.id}`);
   await expect(page.getByText('3 noch nicht positioniert', { exact: true })).toBeVisible();
@@ -154,7 +155,9 @@ test('previews a bed plan, cancels without writing, and saves exact stems beside
   await page.reload();
   const row = page.getByRole('grid').locator(`[data-id="${saved.id}"]`);
   await expect(row.locator('[data-field="plants_count"]')).toHaveText('3');
-  await expect(row.getByRole('img', { name: 'Einzelpflanzen im Beet' })).toBeVisible();
+  const areaPath = row.locator('[data-field="bed"]');
+  await expect(areaPath).toContainText(bed.name);
+  await expect(areaPath.getByRole('img', { name: 'Einzelpflanzen im Beet' })).toHaveCount(0);
   await row.locator('[data-field="crop"]').click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Einzelpflanzen bearbeiten' }).click();
   const panel = individualPlantsPanel(page);

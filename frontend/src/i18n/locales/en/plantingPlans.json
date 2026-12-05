@@ -1,6 +1,7 @@
 {
   "title": "Planting plans",
   "columns": {
+    "plantingPattern": "Planting pattern",
     "crop": "Crop (Variety)",
     "location": "Location",
     "field": "Field",
@@ -688,6 +689,10 @@
     "saveFailed": "The rows could not be saved.",
     "unsaved": "Your change to the rows has not been saved yet.",
     "countFromRows": "Calculated from the rows. Change them in the planting plan details."
+  },
+  "plantingPattern": {
+    "allocation": "Area allocation",
+    "rectangle": "Rectangle"
   },
   "placement": {
     "rows": "Rows",
