@@ -107,6 +107,7 @@ _MIRROR_FIELDS: dict[AreaKind, tuple[str, ...]] = {
     'field': ('length_m', 'width_m', 'area_sqm', 'location_id'),
     'bed': ('length_m', 'width_m', 'area_sqm', 'field_id'),
 }
+_PLAN_PARENT_FIELD: dict[AreaKind, str] = {'bed': 'bed_id', 'field': 'parcel_id', 'location': 'site_id'}
 
 
 class GeometryChangeConflict(Exception):
@@ -553,11 +554,16 @@ def can_change_from_season(versions: QuerySet[Version], season: Season | None) -
 
 # --- Checks -----------------------------------------------------------------
 
+def _own_area_plans(preview: GeometryPreview) -> list[PlantingPlan]:
+    parent_field = _PLAN_PARENT_FIELD[preview.request.kind]
+    return [plan for plan in preview.plans
+            if getattr(plan, parent_field) == preview.area.pk and not plan.is_individual]
+
+
 def _area_capacity_conflict(
     project: Project, preview: GeometryPreview, facts: GeometryFacts,
 ) -> None:
-    area_plans = [plan for plan in preview.plans if not plan.individual_bed
-                  and plan.area_usage_sqm is not None and plan.bed_id == preview.area.pk]
+    area_plans = [plan for plan in _own_area_plans(preview) if plan.area_usage_sqm is not None]
     if not area_plans:
         return
     if facts.area_sqm is None:
@@ -611,15 +617,12 @@ def _positions_conflict(
 def _layouts_conflict(
     project: Project, preview: GeometryPreview, facts: GeometryFacts,
 ) -> None:
-    """Placed crop layouts (#1582) must still lie inside the bed's new measurements."""
-    if preview.request.kind != 'bed':
-        return
-    bed_id = preview.area.pk
-    dated = [plan for plan in preview.plans
-             if plan.layout and plan.bed_id == bed_id and not plan.individual_bed]
+    """Placed crop layouts must still fit their parent's proposed measurements."""
+    parent_field = _PLAN_PARENT_FIELD[preview.request.kind]
+    dated = [plan for plan in _own_area_plans(preview) if plan.layout]
     dateless = PlantingPlan.objects.filter(
-        project=project, bed_id=bed_id, planting_date__isnull=True,
-    ).exclude(layout={})
+        project=project, planting_date__isnull=True, **{parent_field: preview.area.pk},
+    ).exclude(PlantingPlan.individual_placements() | Q(layout={}))
     measured = facts.width_m and facts.length_m
     outside = [plan for plan in [*dated, *dateless]
                if not measured or not layout_inside(plan.layout, facts.width_m, facts.length_m)]
@@ -946,8 +949,7 @@ def _run_checks(project: Project, preview: GeometryPreview, facts: GeometryFacts
         preview.conflicts.append({'code': 'geometry_physical_use'})
         return
     _parent_conflict(project, preview, facts)
-    if preview.request.kind == 'bed':
-        _area_capacity_conflict(project, preview, facts)
+    _area_capacity_conflict(project, preview, facts)
     _children_conflict(preview, facts)
     _positions_conflict(project, preview, facts)
     _layouts_conflict(project, preview, facts)

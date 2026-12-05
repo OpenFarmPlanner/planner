@@ -70,8 +70,8 @@ const camera = (page: Page) => page.evaluate(() => {
   return { scale: stage.scaleX(), x: stage.x(), y: stage.y() };
 });
 
-/** Waits until the target and the canvas stop moving, with the whole target on the canvas (#2145). */
-async function fittedTarget(page: Page, testId: string) {
+/** Wait for the camera and canvas to settle before using the target's screen coordinates. */
+async function settledTarget(page: Page, testId: string) {
   let previous = '';
   let result: { rect: ScreenRect; canvas: ScreenRect } | null = null;
   await expect.poll(async () => {
@@ -83,10 +83,15 @@ async function fittedTarget(page: Page, testId: string) {
     return settled && rect.x >= canvas.x - 1 && rect.y >= canvas.y - 1
       && rect.x + rect.width <= canvas.x + canvas.width + 1 && rect.y + rect.height <= canvas.y + canvas.height + 1;
   }).toBe(true);
-  // The sheet lies below the canvas, so all of the canvas stays visible.
-  const sheet = (await individualPlantsPanel(page).boundingBox())!;
-  expect(result!.canvas.y + result!.canvas.height).toBeLessThanOrEqual(sheet.y + 1);
   return result!;
+}
+
+async function fittedTarget(page: Page, testId: string) {
+  const result = await settledTarget(page, testId);
+  // The sheet lies below the canvas, so all of the canvas stays visible (#2145).
+  const sheet = (await individualPlantsPanel(page).boundingBox())!;
+  expect(result.canvas.y + result.canvas.height).toBeLessThanOrEqual(sheet.y + 1);
+  return result;
 }
 
 async function scaleBarMeters(page: Page) {
@@ -114,9 +119,9 @@ test('creates a diagonal row on a parcel and edits its length after reloading', 
   const panel = individualPlantsPanel(page);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(panel.getByTestId('planting-target')).toHaveText('Ziel: Obstwiese');
-  const parcel = await screenRect(page, `field-rect-${meadow.id}`);
   await placementTool(panel, 'Reihe').click();
   await expect(panel.getByRole('textbox', { name: 'Pflanzabstand in der Reihe (m)' })).toHaveValue('0,50');
+  const { rect: parcel } = await settledTarget(page, `field-rect-${meadow.id}`);
   await drag(page, at(parcel, 0.2, 0.25), at(parcel, 0.55, 0.5));
   await expect(layoutToolbar(page).getByTestId('crop-layout-rows')).toContainText('Pflanzen');
   const row = await saveNewLayout(page);
@@ -163,8 +168,8 @@ test('draws on a rotated canvas exactly where the area preview shows it', async 
   await page.locator(`[data-graphical-object-target="field:${meadow.id}"]`).press('Enter');
   await openAddIndividualPlants(page, 'Johannisbeere');
   const panel = individualPlantsPanel(page);
-  const parcel = await screenRect(page, `field-rect-${meadow.id}`);
   await placementTool(panel, 'Bereich').click();
+  const { rect: parcel } = await settledTarget(page, `field-rect-${meadow.id}`);
   const from = at(parcel, 0.1, 0.1);
   const to = at(parcel, 0.6, 0.5);
   await drag(page, from, to);
@@ -245,7 +250,7 @@ test('stores one vegetable layout in a bed and keeps an explicitly placed shrub 
   await expect(single).toHaveAttribute('aria-pressed', 'false');
   await single.click();
   await screenRect(page, 'individual-free-placement-surface');
-  const shrub = at(await screenRect(page, `field-rect-${meadow.id}`), 0.5, 0.5);
+  const shrub = at((await settledTarget(page, `field-rect-${meadow.id}`)).rect, 0.5, 0.5);
   await page.mouse.move(shrub.x, shrub.y);
   await expect(panel.getByText('Anbaufläche · Obstwiese')).toBeVisible();
   await page.mouse.click(shrub.x, shrub.y);

@@ -22,9 +22,9 @@ Delivery of [#1634](https://github.com/OpenFarmPlanner/planner/issues/1634) foll
   - **Physical change from season** creates a `physical_change` version of the same identity at the selected season's start. The parent stays the same. A first legacy observation within that season or a first setup on its boundary can be superseded, preserving the original row's date and facts. An existing physical change on this boundary can be adjusted through the same checks and keeps its ID. Earlier unknown or unavailable intervals keep their status and a subsequent explicit version stays in effect from its own date. A genuinely later setup or a removal still blocks the change.
   - **Correction**: the named version and revision get new facts in place, keeping their interval. A parcel or location move of a used child is such a correction of its parent.
 - **Checks.** The preview checks the affected interval up to the next version. Correcting a first legacy observation also checks the earlier plans, which keep using it. Blocking conflicts:
-  - firm bed occupancy above the new area (the existing succession rules);
+  - firm occupancy above the new area for plans assigned directly to it (the existing succession rules);
   - stem positions outside the new dimensions;
-  - placed crop layouts (#1582) of the bed outside its new width or length (`geometry_layouts_outside`);
+  - crop layouts placed on this bed, parcel or location outside its new width or length (`geometry_layouts_outside`);
   - used children whose dated areas no longer fit;
   - a missing parent;
   - for a physical change, actual sowing, transplanting, harvests, losses, executed tasks and plans that may already have started within the affected interval. Recorded use on descendants counts, even when scheduled dates put the plan in an earlier season. An earlier recorded planting can still occupy the area until a recorded harvest end for a non-perennial, a clearing date, or a total crop loss. The preview offers the first later season that passes the same checks, including capacity and layout, when there is one.

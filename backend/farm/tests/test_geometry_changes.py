@@ -304,6 +304,36 @@ class PhysicalChangeTest(GeometryChangeTestCase):
         self.assertEqual(conflict['code'], 'geometry_capacity_exceeded')
         self.assertEqual(conflict['used_area_sqm'], 8.0)
 
+    def test_direct_layouts_and_allocations_still_fit_the_proposed_parent_dimensions(self):
+        for kind, parent, lookup in (('location', self.location, 'site'), ('field', self.field, 'parcel')):
+            with self.subTest(kind=kind):
+                parent.width_m = parent.length_m = 10
+                parent.save()
+                planting = date(NEXT_YEAR, 2, 1)
+                base = {
+                    'project': self.project, 'crop': self.crop_, 'planting_date': planting,
+                    'area_usage_sqm': Decimal('9.00'), 'direct_area': True, lookup: parent,
+                }
+                placed = PlantingPlan.objects.create(**base, layout={
+                    'kind': 'area', 'procedural': True, 'x_m': 0, 'y_m': 0, 'width_m': 3, 'length_m': 3,
+                })
+                PlantingPlan.objects.create(**base)
+
+                outside = self.preview(kind=kind, id=parent.pk, width_m=2)
+                self.assertEqual(outside.status_code, 200, outside.data)
+                self.assertFalse(outside.data['can_confirm'])
+                self.assertIn({'code': 'geometry_layouts_outside', 'plans': [placed.pk]}, outside.data['conflicts'])
+                self.assertIsNone(outside.data['token'])
+
+                capacity = self.preview(kind=kind, id=parent.pk, width_m=3, length_m=3)
+                self.assertEqual(capacity.status_code, 200, capacity.data)
+                self.assertFalse(capacity.data['can_confirm'])
+                self.assertIn(
+                    {'code': 'geometry_capacity_exceeded', 'used_area_sqm': 18.0, 'area_sqm': 9.0},
+                    capacity.data['conflicts'],
+                )
+                self.assertTrue(self.preview(kind=kind, id=parent.pk, width_m=11).data['can_confirm'])
+
     def test_confirmation_replays_and_rejects_a_reused_request_id(self):
         preview = self.preview(width_m=1.5)
         request_id = uuid4()
