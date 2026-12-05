@@ -80,9 +80,7 @@ export async function previewCropImportBatches(
       items, ...(names ? { known_crop_names: names } : {}),
       ...(expectedProjectId !== undefined ? { expected_project_id: expectedProjectId } : {}),
     } : items);
-  const results: ImportPreviewResult[] = [];
-  progress({ stage: 'preview', completed: 0, total: payload.length });
-  for (const batch of batches) {
+  const fetchPreview = async (batch: IndexedRow[]): Promise<ImportPreviewResult[]> => {
     const rows = batch.map(row => row.data);
     const response = expectedProjectId !== undefined ? await cropAPI.importPreview(rows, language, names, expectedProjectId)
       : names ? await cropAPI.importPreview(rows, language, names)
@@ -92,7 +90,7 @@ export async function previewCropImportBatches(
       || new Set(received.map(row => row.index)).size !== batch.length) {
       throw new CropImportBatchError('invalid_response', batch[0].index);
     }
-    for (const row of received) {
+    return received.map(row => {
       const source = batch[row.index];
       const identity = row.normalized_identity;
       const validIdentity = identity !== null && identity !== undefined
@@ -103,27 +101,51 @@ export async function previewCropImportBatches(
         || (!row.error && (!validIdentity || !['create', 'update_candidate', 'duplicate'].includes(row.status)))) {
         throw new CropImportBatchError('invalid_response', batch[0].index);
       }
-      results.push({
+      return {
         ...row, index: source.index,
         duplicate_of_index: row.duplicate_of_index === undefined ? undefined
           : batch[row.duplicate_of_index]?.index,
+      };
+    }).sort((a, b) => a.index - b.index);
+  };
+
+  const results: ImportPreviewResult[] = [];
+  const first = new Map<string, number>();
+  progress({ stage: 'preview', completed: 0, total: payload.length });
+  for (const batch of batches) {
+    const accepted: ImportPreviewResult[] = [];
+    let discardedPlannedCompanions = false;
+    for (const row of await fetchPreview(batch)) {
+      const identity = row.normalized_identity;
+      const key = identity && JSON.stringify([identity.name, identity.variety]);
+      const previous = key ? first.get(key) : undefined;
+      if (previous === undefined) {
+        if (key) first.set(key, row.index);
+        accepted.push(row);
+        continue;
+      }
+
+      if (previous < batch[0].index && row.status === 'update_candidate' && !row.error
+        && hasCompanions(payload[row.index])) {
+        discardedPlannedCompanions = true;
+      }
+      results.push({
+        ...row, status: 'duplicate', duplicate_of_index: previous,
+        error: undefined, error_code: undefined, diff: undefined, matched_crop_id: undefined,
+        has_uncompared_fields: undefined, companions: undefined,
       });
     }
+    // A row accepted by this request can still be a duplicate elsewhere in
+    // the file. Rebuild only the affected batch's plan with the rows we keep.
+    const needsNewPlan = discardedPlannedCompanions
+      && accepted.some(row => hasCompanions(payload[row.index]));
+    const retained = needsNewPlan
+      ? await fetchPreview(accepted.map(row => ({ index: row.index, data: payload[row.index] })))
+      : accepted;
+    results.push(...retained);
     progress({ stage: 'preview', completed: results.length, total: payload.length });
   }
-  const first = new Map<string, number>();
-  return results.sort((a, b) => a.index - b.index).map(row => {
-    const identity = row.normalized_identity;
-    if (!identity) return row;
-    const key = JSON.stringify([identity.name, identity.variety]);
-    const previous = first.get(key);
-    if (previous !== undefined) return {
-      ...row, status: 'duplicate', duplicate_of_index: previous,
-      error: undefined, error_code: undefined, diff: undefined, matched_crop_id: undefined,
-    };
-    first.set(key, row.index);
-    return row;
-  });
+  return results.sort((a, b) => a.index - b.index);
 }
 
 function validateReceipts(response: CropImportApplyResult, count: number, companions: boolean): void {

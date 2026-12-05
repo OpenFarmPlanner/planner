@@ -349,6 +349,11 @@ do not distinguish crops. Results use zero-based payload indexes; the UI maps
 them back to the original spreadsheet row or JSON array position, including
 positions skipped while parsing.
 
+If a later batch temporarily planned a companion relation from a row already
+seen in an earlier batch, the browser previews the retained rows in that batch
+again. Discarded duplicates therefore cannot suppress another row's changes or
+produce a companion warning.
+
 ## Preview groups (#2109)
 
 An `update_candidate` carries the existing field diff (`compute_crop_diff`)

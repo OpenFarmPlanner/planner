@@ -75,6 +75,32 @@ it('passes the whole file name context to every companion preview batch', async 
   for (const call of previewAPI.mock.calls) expect(call[2]).toEqual(payload.map(row => row.name));
 });
 
+it('replans retained companions after discarding a duplicate from an earlier batch', async () => {
+  const payload = rows(202);
+  payload[0] = { name: 'Straße' };
+  payload[200] = { name: 'STRASSE', bad_companions: [{ name: 'Basilikum' }] };
+  payload[201] = { name: 'Basilikum', good_companions: [{ name: 'Straße' }] };
+  previewAPI.mockImplementation(async items => ({ data: { results: previews(items).map(row => {
+    const name = String(row.import_data.name);
+    const diff = name === 'Basilikum' && items.length === 1
+      ? [{ field: 'good_companions', action: 'add', neighbour: 'Straße', current: null, new: 'Straße' }]
+      : [];
+    return {
+      ...row, status: 'update_candidate', diff,
+      normalized_identity: { name: ['Straße', 'STRASSE'].includes(name) ? 'strasse' : name, variety: null },
+    };
+  }) } }) as Awaited<ReturnType<typeof cropAPI.importPreview>>);
+
+  const result = await previewCropImportBatches(payload, 'de', progress, 42);
+  expect(previewAPI).toHaveBeenCalledTimes(3);
+  expect(previewAPI).toHaveBeenLastCalledWith([payload[201]], 'de', payload.map(row => row.name), 42);
+  expect(result[200]).toMatchObject({ index: 200, status: 'duplicate', duplicate_of_index: 0 });
+  expect(result[201]).toMatchObject({
+    index: 201, status: 'update_candidate', diff: [{ action: 'add', neighbour: 'Straße' }],
+  });
+  expect(progress).toHaveBeenLastCalledWith({ stage: 'preview', completed: 202, total: 202 });
+});
+
 it('rejects missing preview rows or backend identities', async () => {
   previewAPI.mockResolvedValue({ data: { results: [] } } as never);
   await expect(previewCropImportBatches(rows(1), 'fr', progress)).rejects.toThrow('invalid_response');
