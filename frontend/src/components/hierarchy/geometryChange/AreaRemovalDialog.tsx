@@ -14,6 +14,7 @@ import { formatSeasonDate } from '../../../seasons/formatSeasonDate';
 import { formatLocalizedNumber, resolveLocaleFromLanguage } from '../../../utils/numberLocalization';
 import { ConfirmationDialog } from '../../feedback/ConfirmationDialog';
 import { taskDependencyPath } from '../../tasks/taskDependencyRoutes';
+import { taskDisplayTitle } from '../../tasks/taskTitles';
 import { AffectedPlanList } from './AffectedPlanList';
 import { SuggestedSeasonAlert } from './SuggestedSeasonAlert';
 import type { AreaRemovalRequest } from './geometryChangeBridge';
@@ -229,7 +230,7 @@ export function AreaRemovalDialog({ request, onDone, onChecked, groupNames, cont
   };
 
   const taskLink = (task: NonNullable<GeometryFinding['tasks']>[number]) => {
-    const label = [task.title, task.season?.label, task.due_date && date(task.due_date),
+    const label = [taskDisplayTitle(task, t), task.season?.label, task.due_date && date(task.due_date),
       task.status && t(`dashboard:board.status.${task.status}`),
       task.show_task_id ? `#${task.id}` : null].filter(Boolean).join(' · ');
     return <li key={task.id}>

@@ -4,7 +4,7 @@ import { AxiosError, AxiosHeaders } from 'axios';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router';
 
-import type { AreaRemovalPreview, GeometryChangePreview, GeometryPreviewRequired } from '../../../api/types';
+import type { AreaRemovalEntries, AreaRemovalPreview, GeometryChangePreview, GeometryPreviewRequired } from '../../../api/types';
 import { AffectedPlanList } from '../geometryChange/AffectedPlanList';
 import { AreaRemovalDialog } from '../geometryChange/AreaRemovalDialog';
 import { GeometryChangeDialog } from '../geometryChange/GeometryChangeDialog';
@@ -402,6 +402,34 @@ describe('AreaRemovalDialog', () => {
     expect(screen.getByRole('button', { name: 'Entfernen' })).toBeDisabled();
     expect(removalConfirmMock).not.toHaveBeenCalled();
     expect(onDone).not.toHaveBeenCalled();
+  });
+
+  it('localizes automatic plan tasks in a German removal preview and preserves manual titles', async () => {
+    const season = { id: 9, label: '2026', start_date: '2026-01-01' };
+    const tasks: AreaRemovalEntries['tasks'] = [
+      { id: 95, title: 'Direct sowing', origin: 'automatic', source_key: 'plan:15:event:sowing', status: 'completed', season },
+      { id: 96, title: 'Transplant', origin: 'automatic', source_key: 'plan:15:event:planting', status: 'pending', season },
+      { id: 97, title: 'Start harvesting', origin: 'automatic', source_key: 'plan:15:event:harvest_start', status: 'pending', season },
+      { id: 98, title: 'Direct sowing', origin: 'manual', status: 'pending', season },
+    ];
+    removalPreviewMock.mockResolvedValue({ data: removal({
+      targets: [{
+        ...removal().targets[0], entries: {
+          tasks, task_count: tasks.length, plan_count: 1, unassign_plans: 0, unassign_tasks: 0, actuals: 0,
+          allocations: 0, losses: 0, completed_tasks: 1, attachments: 0, delete_restricted: true,
+        },
+      }],
+    }) });
+    render(<MemoryRouter><AreaRemovalDialog request={{
+      kind: 'field', targets: [{ id: 5, name: 'Frühbeete Nord' }], season: 9,
+    }} onDone={vi.fn()} /></MemoryRouter>);
+
+    expect(await screen.findByRole('link', { name: 'Direktsaat · 2026 · Erledigt' }))
+      .toHaveAttribute('href', '/app/dashboard?taskId=95&taskSeason=9');
+    expect(screen.getByRole('link', { name: 'Pflanzen · 2026 · Offen' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Ernte beginnen · 2026 · Offen' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Direct sowing · 2026 · Offen' })).toBeVisible();
+    expect(screen.queryByRole('link', { name: /Transplant|Start harvesting/ })).not.toBeInTheDocument();
   });
 
   it('checks the positions Graphic currently shows and refreshes an outdated layout before a recheck', async () => {

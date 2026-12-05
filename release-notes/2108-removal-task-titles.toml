@@ -1,0 +1,25 @@
+id = "2108-removal-task-titles"
+category = "fixed"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "Der Entfernen-Dialog für Anbauflächen zeigt automatisch erzeugte Aufgaben in der Sprache der App an."
+
+[text.en]
+summary = "The growing area removal dialog shows automatic task titles in the app’s language."
+
+[text.es]
+summary = "El diálogo para retirar áreas de cultivo muestra los títulos de las tareas automáticas en el idioma de la aplicación."
+
+[text.fr]
+summary = "La boîte de dialogue de retrait d’une zone affiche les titres des tâches automatiques dans la langue de l’application."
+
+[text.it]
+summary = "Il dialogo di rimozione di un’area mostra i titoli delle attività automatiche nella lingua dell’app."
+
+[text.nl]
+summary = "Bij het verwijderen van een teeltgebied verschijnen automatische taken in de taal van de app."
+
+[text.pt]
+summary = "A caixa de diálogo de remoção de áreas de cultivo apresenta os títulos das tarefas automáticas no idioma da aplicação."
