@@ -5,20 +5,20 @@ import re
 
 def screenshot_evidence(card, screenshot_paths):
     """Use the gallery's existing paths, in order, and leave the card untouched."""
+    annotations = card.get("screenshotEvidence", {})
+    if not isinstance(annotations, dict):
+        raise ValueError("screenshotEvidence must be an object keyed by screenshot path.")
     criterion_paths = {}
     for criterion in card.get("criteria", []):
-        if "id" not in criterion:
+        if "id" not in criterion and not annotations:
             continue
-        criterion_id = criterion["id"]
+        criterion_id = criterion.get("id")
         if not isinstance(criterion_id, str) or not re.fullmatch(r"[a-z][a-z0-9-]*", criterion_id):
             raise ValueError(f"Invalid criterion ID: {criterion_id!r}")
         if criterion_id in criterion_paths:
             raise ValueError(f"Duplicate criterion ID: {criterion_id}")
         criterion_paths[criterion_id] = []
 
-    annotations = card.get("screenshotEvidence", {})
-    if not isinstance(annotations, dict):
-        raise ValueError("screenshotEvidence must be an object keyed by screenshot path.")
     paths = list(screenshot_paths)
     if missing := annotations.keys() - set(paths):
         raise ValueError(f"Screenshot evidence names unknown paths: {', '.join(sorted(missing))}")

@@ -1145,8 +1145,8 @@ locale when it changes what the reviewer should see. Record the trigger when
 taking the screenshot. The image alone may look the same for two entry points.
 
 Keep `screenshots` in its existing format and preserve its paths and order.
-Add a stable `id` to each original `criteria` entry on new cards, or when
-adding evidence to an existing criterion. Use lowercase names with letters,
+Add a stable `id` to every original `criteria` entry when adding screenshot
+evidence to a card, including criteria without a capture. Use lowercase names with letters,
 digits and hyphens, beginning with a letter. Preserve the criterion text and
 retain the same ID when the order changes. Add `screenshotEvidence` by the
 exact path that the existing gallery passes to the viewer. Each entry has

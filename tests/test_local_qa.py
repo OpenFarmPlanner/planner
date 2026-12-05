@@ -80,6 +80,17 @@ class LocalQAScreenshotEvidenceTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, error):
                     screenshot_evidence(card, ["history.png"])
 
+    def test_requires_an_id_for_criteria_without_a_capture_on_annotated_cards(self):
+        card = {
+            "criteria": [{"id": "manual-history"}, {"text": "Account isolation"}],
+            "screenshotEvidence": {
+                "history.png": {"caption": "Verlauf über das Menü geöffnet.", "criterionIds": ["manual-history"]},
+            },
+        }
+
+        with self.assertRaisesRegex(ValueError, "Invalid criterion ID"):
+            screenshot_evidence(card, ["history.png"])
+
 
 class LocalQAUpdateTests(unittest.TestCase):
     def test_refresh_finishes_sync_and_update_before_planning_new_qa(self):
