@@ -24,13 +24,9 @@ export type CropImportPreviewGroups = {
   rejected: ImportPreviewResult[];
 };
 
-/**
- * An existing crop whose row would change nothing. The backend's diff decides,
- * the one the preview has always shown as "no changes": it covers every
- * imported value, timing windows, supplier data and the neighbours.
- */
+/** An existing crop whose row the backend can confirm as unchanged. */
 export const isUnchangedImportRow = (result: ImportPreviewResult): boolean => (
-  result.status === 'update_candidate' && !result.error && !result.diff?.length
+  result.status === 'update_candidate' && !result.error && !result.diff?.length && !result.has_uncompared_fields
 );
 
 export function groupImportPreview(results: ImportPreviewResult[]): CropImportPreviewGroups {

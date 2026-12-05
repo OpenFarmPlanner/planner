@@ -833,6 +833,7 @@
     "allCurrent_other": "All {{count}} crops are already up to date.",
     "invalidEntries": "Invalid entries",
     "failedEntries": "Import errors",
+    "additionalFieldsForUpdate": "The file includes additional fields to import for this crop.",
     "imageAdded": "Add image",
     "imageReplaced": "Replace image",
     "imageRemoved": "Remove image",

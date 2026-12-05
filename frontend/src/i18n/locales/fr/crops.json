@@ -861,6 +861,7 @@
     "allCurrent_other": "Les {{count}} cultures sont déjà à jour.",
     "invalidEntries": "Entrées non valides",
     "failedEntries": "Erreurs d'import",
+    "additionalFieldsForUpdate": "Le fichier contient d’autres champs à importer pour cette culture.",
     "imageAdded": "Ajouter une image",
     "imageReplaced": "Remplacer l’image",
     "imageRemoved": "Retirer l’image",

@@ -562,6 +562,7 @@ class ImportCompanionIndex:
         self.project_id = project_id
         self._relations = CompanionRelationIndex(project_id)
         self._by_kultur: dict[int, dict[tuple[str, Any], CropCompanion]] = {}
+        self.planned_pairs: dict[tuple[Any, ...], tuple[str, dict[str, str]]] = {}
 
     @cached_property
     def _kulturen(self) -> KulturIndex:
@@ -594,7 +595,7 @@ def preview_import_companions(
     resolver: CompanionNameResolver,
     row: dict[str, Any],
     existing: Crop | None,
-    *, index: ImportCompanionIndex, language: str,
+    *, index: ImportCompanionIndex, language: str, track_planned_pairs: bool = False,
 ) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
     """:func:`preview_row_companions` plus, for an existing crop, the changes its neighbours make.
 
@@ -606,19 +607,21 @@ def preview_import_companions(
     no change either, as apply keeps it; the preview lists its name under
     ``conflicts`` so the mismatch is not reported as current. A Kultur the
     import would create has no relations yet. Mirrors :func:`_apply_import_item`
-    without writing; ``index`` serves every row of the preview.
+    without writing. A file preview shares planned crop pairs between rows.
+    Apply's unchanged check uses stored relations to keep retries and batches
+    independent of rows that have not yet applied their companions.
     """
     items, warnings = _resolve_row_items(resolver, row)
     preview = _companion_preview(resolver, items, warnings)
     if existing is None or preview is None:
         return preview, []
     kultur_id = index.kultur_id(existing)
-    planned: set[tuple[Any, ...]] = set()
+    planned: dict[tuple[Any, ...], tuple[str, dict[str, str]]] = {}
     conflicts: list[str] = []
     changes: list[dict[str, Any]] = []
     for kind, item in items:
         changes.extend(_import_item_changes(
-            index, kultur_id, kind, item, resolver, language, planned, conflicts,
+            index, kultur_id, kind, item, resolver, language, planned, conflicts, track_planned_pairs,
         ))
     if conflicts:
         preview['conflicts'] = conflicts
@@ -651,33 +654,36 @@ def _import_item_changes(
     item: dict[str, Any],
     resolver: CompanionNameResolver,
     language: str,
-    planned: set[tuple[Any, ...]],
+    planned: dict[tuple[Any, ...], tuple[str, dict[str, str]]],
     conflicts: list[str],
+    track_planned_pairs: bool,
 ) -> list[dict[str, Any]]:
     resolved = _preview_target(index, kultur_id, item['name'], resolver)
     if resolved is None:
         return []
     identity, key = resolved
     field_name = f'{kind}_companions'
-    existing = (
-        index.relation(kultur_id, identity)
-        if kultur_id is not None and identity is not None
-        else None
-    )
-    if existing is None:
-        # A later item for the same neighbour finds the relation the first one adds.
-        if key in planned:
-            return []
-        planned.add(key)
+    if track_planned_pairs and kultur_id is not None and identity is not None and identity[0] == TARGET_CROP:
+        # A crop pair has the same identity from either end.
+        key = tuple(sorted((kultur_id, identity[1])))
+        planned = index.planned_pairs
+    state = planned.get(key)
+    if state is None and kultur_id is not None and identity is not None:
+        existing = index.relation(kultur_id, identity)
+        if existing is not None:
+            state = (existing.kind, notes_of(existing))
+    if state is None:
+        planned[key] = (kind, _imported_notes({}, item, language, replace_notes=False))
         return [{
             'field': field_name, 'action': 'add', 'neighbour': item['name'],
             'current': None, 'new': item['name'],
         }]
-    if existing.kind != kind:
+    stored_kind, current = state
+    if stored_kind != kind:
         conflicts.append(item['name'])
         return []
-    current = notes_of(existing)
     notes = _imported_notes(current, item, language, replace_notes=False)
+    planned[key] = (kind, notes)
     return _note_changes(field_name, item['name'], current, notes, language)
 
 

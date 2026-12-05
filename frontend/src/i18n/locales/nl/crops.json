@@ -833,6 +833,7 @@
     "allCurrent_other": "Alle {{count}} gewassen zijn al actueel.",
     "invalidEntries": "Ongeldige items",
     "failedEntries": "Importfouten",
+    "additionalFieldsForUpdate": "Het bestand bevat extra velden om voor dit gewas te importeren.",
     "imageAdded": "Afbeelding toevoegen",
     "imageReplaced": "Afbeelding vervangen",
     "imageRemoved": "Afbeelding verwijderen",

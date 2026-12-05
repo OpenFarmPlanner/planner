@@ -833,6 +833,7 @@
     "allCurrent_other": "Alle {{count}} Kulturen sind bereits aktuell.",
     "invalidEntries": "Ungültige Einträge",
     "failedEntries": "Fehler beim Import",
+    "additionalFieldsForUpdate": "Die Datei enthält weitere Felder für diese Kultur.",
     "imageAdded": "Bild hinzufügen",
     "imageReplaced": "Bild ersetzen",
     "imageRemoved": "Bild entfernen",

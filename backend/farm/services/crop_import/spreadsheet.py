@@ -538,7 +538,7 @@ def preview_crop_import(
     A row naming neighbours also reports which of them would stay free text
     (`companions`); names of rows in the same file count as known. The diff
     of an existing crop includes the neighbours the import would add or
-    re-note, so an empty diff means applying the row changes nothing.
+    re-note. Writable fields outside the diff are reported separately.
     """
     results: list[dict] = []
     duplicates = _duplicate_row_indices(rows)
@@ -585,29 +585,32 @@ def preview_crop_import(
             _drop_supplier_input_naming_selection(crop_data, matching_crop)
             apply_plant_health_cell(crop_data, project.pk, matching_crop)
             apply_specific_property_cells(crop_data, matching_crop)
-            companions, companion_changes = preview_import_companions(
-                resolver, crop_data, matching_crop,
-                index=companion_index, language=companion_note_language,
-            )
             timing_window_issues = [
                 *germination_issues, *apply_timing_window_cells(crop_data, matching_crop),
             ]
             _check_offer_import(matching_crop, offer_import)
 
+            diff = (
+                compute_crop_diff(
+                    matching_crop, crop_data, supplier_names, offer_import,
+                    language=companion_note_language,
+                )
+                if matching_crop else []
+            )
+            companions, companion_changes = preview_import_companions(
+                resolver, crop_data, matching_crop,
+                index=companion_index, language=companion_note_language, track_planned_pairs=True,
+            )
             if matching_crop:
                 result = {
                     'index': idx,
                     'status': 'update_candidate',
                     'matched_crop_id': matching_crop.id,
-                    'diff': [
-                        *compute_crop_diff(
-                            matching_crop, crop_data, supplier_names, offer_import,
-                            language=companion_note_language,
-                        ),
-                        *companion_changes,
-                    ],
+                    'diff': [*diff, *companion_changes],
                     'import_data': crop_data,
                 }
+                if not crop_data.keys().isdisjoint(_undiffed_crop_fields()):
+                    result['has_uncompared_fields'] = True
             else:
                 result = {
                     'index': idx,

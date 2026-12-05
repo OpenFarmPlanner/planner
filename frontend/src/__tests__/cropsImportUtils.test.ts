@@ -300,6 +300,15 @@ describe('preview partition (#2109)', () => {
     ]);
   });
 
+  it('keeps a row with additional writable fields actionable without an exact diff', () => {
+    const row = { ...results[2], diff: [], has_uncompared_fields: true };
+    const groups = groupImportPreview([row]);
+    expect(groups.changed).toEqual([row]);
+    expect(groups.unchanged).toEqual([]);
+    expect(hasActionableImportRows([row])).toBe(true);
+    expect(isImportPreviewCurrent(groups, [])).toBe(false);
+  });
+
   it('describes the neighbours an update adds or re-notes', () => {
     const tDe = i18n.getFixedT('de', 'crops');
     expect(formatImportDiffChange({

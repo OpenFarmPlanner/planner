@@ -153,7 +153,7 @@ function UpdateCandidatesSection({
             <ListItem key={result.index} sx={{ flexDirection: 'column', alignItems: 'flex-start' }}>
               <ListItemText
                 primary={renderCropLabel(result)}
-                secondary={t('import.fieldsChanged', { count: diff.length })}
+                secondary={diff.length ? t('import.fieldsChanged', { count: diff.length }) : undefined}
               />
               <Box sx={{ ml: 2, fontSize: '0.875rem' }}>
                 {diff.map((change, index) => (
@@ -161,6 +161,11 @@ function UpdateCandidatesSection({
                     <ImportDiffLine change={change} t={cropsT} language={language} />
                   </Typography>
                 ))}
+                {result.has_uncompared_fields && (
+                  <Typography variant="caption" sx={{ display: 'block' }}>
+                    {t('import.additionalFieldsForUpdate')}
+                  </Typography>
+                )}
               </Box>
             </ListItem>
           );

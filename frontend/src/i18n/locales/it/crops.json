@@ -853,6 +853,7 @@
     "allCurrent_other": "Tutte le {{count}} colture sono già aggiornate.",
     "invalidEntries": "Voci non valide",
     "failedEntries": "Errori di importazione",
+    "additionalFieldsForUpdate": "Il file contiene altri campi da importare per questa coltura.",
     "imageAdded": "Aggiungi immagine",
     "imageReplaced": "Sostituisci immagine",
     "imageRemoved": "Rimuovi immagine",

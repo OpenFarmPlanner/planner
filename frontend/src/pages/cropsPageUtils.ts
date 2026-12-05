@@ -17,6 +17,7 @@ export type ImportPreviewResult = {
   duplicate_of_row_number?: number;
   matched_crop_id?: number;
   diff?: ImportDiffEntry[];
+  has_uncompared_fields?: boolean;
   import_data: Record<string, unknown>;
   normalized_identity?: CropImportIdentity | null;
   error?: string;

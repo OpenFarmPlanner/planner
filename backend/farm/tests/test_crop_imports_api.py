@@ -404,6 +404,19 @@ class CropImportAPITest(DRFAPITestCase):
                 self.assertNotIn(supplier.name, str(result))
                 self.assertNotIn(image.storage_path, str(result))
 
+    def test_preview_keeps_uncompared_writable_values_actionable(self):
+        row = {'name': 'Tomato', 'variety': 'Cherry', 'rotation_break_years': 5}
+        preview = self.client.post('/api/crops/import/preview/', [row], format='json')
+        result = preview.data['results'][0]
+        self.assertEqual(result['diff'], [])
+        self.assertTrue(result['has_uncompared_fields'])
+        applied = self.client.post(
+            '/api/crops/import/apply/', {'items': [row], 'confirm_updates': True}, format='json',
+        )
+        self.assertEqual(applied.data['errors'], [])
+        self.existing_crop.refresh_from_db()
+        self.assertEqual(self.existing_crop.rotation_break_years, 5)
+
     def test_a_row_naming_another_supplier_updates_the_variety(self):
         """One crop per name and variety: another supplier is a change, not a new crop
         (which the serializer would reject as a duplicate)."""

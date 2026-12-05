@@ -357,8 +357,11 @@ plus one entry per neighbour the import would add
 one per note language whose text it would change (`action: 'update'`,
 `language`, `current`, `new`), the import's note language first. A JSON note
 map can change a language other than the UI language; the dialog then names
-that language with its localized name. An empty diff therefore means applying
-the row changes nothing. The frontend partitions the preview in `cropImportPreview.ts` and
+that language with its localized name. Within one preview request, reciprocal
+crop neighbours share the first planned relation and its kind. A conflicting
+kind in a later row produces a warning; the preview does not count the same
+pair twice. An empty diff with no additional writable fields means the row has
+no detected changes. The frontend partitions the preview in `cropImportPreview.ts` and
 never compares values itself:
 
 - **New crops** to add, with their values.
@@ -393,8 +396,9 @@ neighbours, as in the preview) is still empty. It counts as `skipped`
 ("übersprungen") without a write, revision or `updated_at` change and gets
 no companion step. A crop edited in another tab after the preview is
 therefore updated like any other confirmed match. A row that sets another
-writable field the diff does not compare is always written. The legacy unphased request skips
-the same rows and still reports their neighbour conflicts.
+writable field the diff does not compare is flagged in the preview for update
+confirmation and still passed to the serializer. The legacy unphased request
+skips the same rows and still reports their neighbour conflicts.
 
 ## Apply phases
 

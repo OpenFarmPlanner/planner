@@ -471,6 +471,30 @@ class CompanionImportTests(CropCompanionTestCase):
         self.assertEqual(second['diff'], [])
         self.assertNotIn('conflicts', second['companions'])
 
+    def test_preview_reconciles_reciprocal_new_relations_in_file_order(self) -> None:
+        first = {'name': 'Tomate', 'good_companions': [{'name': 'Kartoffel', 'note': 'Erste Notiz'}]}
+        for second_kind in ('good', 'bad'):
+            with self.subTest(second_kind=second_kind):
+                second = {'name': 'Kartoffel', f'{second_kind}_companions': [{'name': 'Tomate'}]}
+                response = self.client.post(PREVIEW_URL, [first, second], format='json')
+                self.assertEqual(response.status_code, 200, response.data)
+                initial, reciprocal = response.data['results']
+                self.assertEqual([change['action'] for change in initial['diff']], ['add'])
+                self.assertEqual(reciprocal['diff'], [])
+                if second_kind == 'good':
+                    self.assertNotIn('conflicts', reciprocal['companions'])
+                else:
+                    self.assertEqual(reciprocal['companions']['conflicts'], ['Tomate'])
+                self.assertFalse(CropCompanion.objects.exists())
+
+        diff = self.preview_diff([
+            first, {'name': 'Kartoffel', 'good_companions': [{'name': 'Tomate', 'note': 'Zweite Notiz'}]},
+        ])
+        self.assertEqual(diff[1], [{
+            'field': 'good_companions', 'action': 'update', 'neighbour': 'Tomate', 'language': 'de',
+            'current': 'Erste Notiz', 'new': 'Zweite Notiz',
+        }])
+
     def apply_crop_phase(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         response = self.client.post(APPLY_URL, {
             'phase': 'crops', 'items': rows, 'confirm_updates': True,

@@ -861,6 +861,7 @@
     "allCurrent_other": "Los {{count}} cultivos ya están actualizados.",
     "invalidEntries": "Entradas no válidas",
     "failedEntries": "Errores de importación",
+    "additionalFieldsForUpdate": "El archivo incluye otros campos para importar de este cultivo.",
     "imageAdded": "Añadir imagen",
     "imageReplaced": "Sustituir imagen",
     "imageRemoved": "Eliminar imagen",
