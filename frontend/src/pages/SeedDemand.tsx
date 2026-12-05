@@ -66,7 +66,6 @@ import {
 } from './SeedDemandCells';
 import { formatCropDisplayName } from '../crops/cropDisplay';
 import { CropSupplierOfferEditor } from '../crops/CropSupplierOfferEditor';
-import { useOverlayHistory } from '../hooks/useOverlayHistory';
 import { getActiveFormattingLocale } from '../utils/numberLocalization';
 
 // Stable identity so the memos downstream do not see a new array on every
@@ -328,14 +327,6 @@ export default function SeedDemandPage() {
     void openOfferEditor(target);
   };
   const closeOfferEditor = useCallback(() => setOfferEditor(null), []);
-  // On phones the full-screen editor closes with the browser's Back button, as other overlays do.
-  useOverlayHistory({
-    open: offerEditor !== null,
-    onClose: closeOfferEditor,
-    historyKey: 'seedDemandOfferEditor',
-    enabled: isCompactLayout,
-  });
-
   useEffect(() => {
     const pending = focusAfterRefreshRef.current;
     if (!pending || offerEditor || pending.rowsBefore === loadedRows) return;

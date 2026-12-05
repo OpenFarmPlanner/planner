@@ -632,6 +632,57 @@ test('supplier editor retains failed drafts and explicitly clears all supplier r
   expect(saved).toMatchObject({ name: 'Keep identity', notes: 'Keep notes', supplier_data: [] });
 });
 
+test('phone supplier editor confirms Close and Back from Cultures and returns focus', async ({ page, request }, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await loginWithDeterministicProject(page, request, `supplier-editor-close-${testInfo.workerIndex}`);
+  const supplier = await apiRequest<{ id: number; name: string }>(page, 'POST', '/suppliers/', { name: 'Mobile test supplier' });
+  const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+    name: 'Mobile test crop',
+    supplier_data_input: [{ supplier_id: supplier.id, supplier_product_name: 'Old article' }],
+  });
+  await page.goto(`/app/crops?cropId=${crop.id}`);
+
+  const opener = page.getByRole('listitem').filter({ has: page.getByText(supplier.name, { exact: true }) }).getByRole('button');
+  const edit = () => selectSupplierOfferAction(page, supplier.name, `Lieferantendaten bearbeiten: ${supplier.name}`);
+  const editor = page.getByRole('dialog', { name: 'Lieferanten & Packungsgrößen' });
+  const close = editor.getByRole('button', { name: 'Schließen', exact: true });
+  const product = editor.getByRole('textbox', { name: 'Artikelbezeichnung beim Lieferanten' });
+  const discard = page.getByRole('dialog', { name: 'Änderungen verwerfen?' });
+
+  await edit();
+  await close.click();
+  await expect(editor).toBeHidden();
+  await expect(opener).toBeFocused();
+  await edit();
+  await expect(close).toBeVisible();
+  await page.goBack();
+  await expect(editor).toBeHidden();
+  await expect(opener).toBeFocused();
+  await expect(page).toHaveURL(new RegExp(`/app/crops\\?cropId=${crop.id}$`));
+
+  await edit();
+  await product.fill('Discard this');
+  await close.click();
+  await expect(discard).toBeVisible();
+  await discard.getByRole('button', { name: 'Weiter bearbeiten', exact: true }).click();
+  await expect(product).toHaveValue('Discard this');
+  await page.goBack();
+  await discard.getByRole('button', { name: 'Verwerfen', exact: true }).click();
+  await expect(editor).toBeHidden();
+  await expect(opener).toBeFocused();
+
+  await edit();
+  await expect(product).toHaveValue('Old article');
+  await product.fill('Saved article');
+  await page.goBack();
+  await discard.getByRole('button', { name: 'Weiter bearbeiten', exact: true }).click();
+  await expect(product).toHaveValue('Saved article');
+  await editor.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(editor).toBeHidden();
+  await expect(opener).toBeFocused();
+  await expect(page.getByText('Saved article', { exact: true })).toBeVisible();
+});
+
 test('supplier section adds, edits and deletes one offer without changing other crop data', async ({ page, request }, testInfo) => {
   await loginWithDeterministicProject(page, request, `supplier-section-${testInfo.workerIndex}`);
   const suppliers: { id: number; name: string }[] = [];
