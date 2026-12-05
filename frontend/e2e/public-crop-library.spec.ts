@@ -354,6 +354,41 @@ test.describe('quick import dialog on touch phones', () => {
     });
   }
 
+  test('lets Back close only the mobile filter and keep the current results', async ({ page, request }) => {
+    const scenarioId = `public-crop-library-filter-back-${Date.now()}`;
+
+    try {
+      await loginWithDeterministicProject(page, request, scenarioId, { loginAsAdmin: true });
+      const label = `E2E Filterrückweg ${Date.now()}`;
+      const [first, second] = await publishTwoEntriesForAnotherProject(page, label);
+      await page.setViewportSize({ width: 375, height: 800 });
+      await openQuickImportDialog(page, label);
+      await expect(libraryResult(page, second.variety)).toBeVisible();
+      const dialog = quickImportDialog(page);
+      const filter = dialog.getByRole('button', { name: 'Erweiterte Filter öffnen', exact: true });
+      const popover = page.locator('#public-crop-filters-popover');
+      await filter.tap();
+      await popover.getByRole('combobox', { name: 'Sorte', exact: true }).tap();
+      await page.getByRole('option', { name: first.variety, exact: true }).tap();
+      await expect(popover).toBeVisible();
+
+      await page.goBack();
+      await expect(popover).toBeHidden();
+      await expect(filter).toBeFocused();
+      await expect(dialog.getByLabel('Kulturen suchen')).toHaveValue(label);
+      await expect(libraryResult(page, first.variety)).toBeVisible();
+      await expect(libraryResult(page, second.variety)).toHaveCount(0);
+      await expect.poll(() => libraryHistoryKeys(page)).toEqual(['openFarmPlannerPublicCropLibrary']);
+
+      await page.goBack();
+      await expect(dialog).toBeHidden();
+      await expect(page).toHaveURL(/\/app\/crops$/);
+      await expect.poll(() => libraryHistoryKeys(page)).toEqual([]);
+    } finally {
+      await resetE2EScenario(request, scenarioId);
+    }
+  });
+
   test('lets Back close the variety selection on top of an entry first at 375x800', async ({ page, request }) => {
     const scenarioId = `public-crop-library-variety-back-${Date.now()}`;
 
@@ -432,7 +467,15 @@ test('quick import dialog keeps its desktop split view without a back control', 
     await libraryResult(page, first.variety).click();
     await expect(libraryEntryHeading(page, first.variety)).toBeVisible();
     await expect(libraryResult(page, first.variety)).toBeVisible();
-    await expect(quickImportDialog(page).getByRole('button', { name: 'Zurück zur Liste', exact: true })).toHaveCount(0);
+    const dialog = quickImportDialog(page);
+    await expect(dialog.getByRole('button', { name: 'Zurück zur Liste', exact: true })).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Erweiterte Filter öffnen', exact: true }).click();
+    const popover = page.locator('#public-crop-filters-popover');
+    await expect(popover).toBeVisible();
+    expect(await libraryHistoryKeys(page)).toEqual([]);
+    await page.keyboard.press('Escape');
+    await expect(popover).toBeHidden();
+    await expect(libraryEntryHeading(page, first.variety)).toBeVisible();
     expect(await libraryHistoryKeys(page)).toEqual([]);
     await page.keyboard.press('Escape');
     await expect(quickImportDialog(page)).toBeHidden();
