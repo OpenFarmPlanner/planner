@@ -17,7 +17,6 @@ import { useTranslation } from '../../i18n';
 import { authSecondaryButtonSx } from '../../pages/auth/authPageStyles';
 import { PROVIDER_ICONS } from './socialProviderIcons';
 import { socialLoginErrorKey } from './socialLoginErrors';
-import SocialLoginLegalNotice from './SocialLoginLegalNotice';
 
 const socialButtonSx: SxProps<Theme> = {
   ...authSecondaryButtonSx,
@@ -35,18 +34,7 @@ const socialButtonSx: SxProps<Theme> = {
   },
 };
 
-interface SocialLoginButtonsProps {
-  /**
-   * Skips rendering the inline "signing in creates an account" notice
-   * below the button(s) — for pages that render `SocialLoginLegalNotice`
-   * themselves elsewhere (LoginPage puts a compact version at the bottom
-   * of the card). Defaults to showing it inline, RegisterPage's unchanged
-   * placement.
-   */
-  hideLegalNotice?: boolean;
-}
-
-export default function SocialLoginButtons({ hideLegalNotice = false }: SocialLoginButtonsProps = {}) {
+export default function SocialLoginButtons() {
   const { t } = useTranslation('auth');
   const location = useLocation();
   const { providers } = useSocialProviders();
@@ -100,14 +88,11 @@ export default function SocialLoginButtons({ hideLegalNotice = false }: SocialLo
       })}
 
       {providers.length > 0 ? (
-        <>
-          {!hideLegalNotice ? <SocialLoginLegalNotice /> : null}
-          <Divider>
-            <Box component="span" sx={{ color: 'text.secondary', fontSize: '0.85rem', px: 0.5 }}>
-              {t('socialLogin.dividerLabel')}
-            </Box>
-          </Divider>
-        </>
+        <Divider>
+          <Box component="span" sx={{ color: 'text.secondary', fontSize: '0.85rem', px: 0.5 }}>
+            {t('socialLogin.dividerLabel')}
+          </Box>
+        </Divider>
       ) : null}
     </Stack>
   );

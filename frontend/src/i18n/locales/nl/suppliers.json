@@ -39,7 +39,6 @@
     "unlinkAndDelete": "Leverancier verwijderen"
   },
   "invalidDomain": "Ongeldig domein: {{domain}}. Domeinen moeten geldige hostnamen zonder schema of pad zijn, bijvoorbeeld example.com.",
-  "domainValidationError": "Sommige domeinen zijn ongeldig. Corrigeer de invoer.",
   "invalidUrl": "Voer een geldige URL in, bijvoorbeeld https://example.com.",
   "emptyState": {
     "title": "Nog geen leveranciers",

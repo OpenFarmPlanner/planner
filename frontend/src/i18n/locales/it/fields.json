@@ -16,7 +16,6 @@
     "nameRequired": "Il nome è obbligatorio",
     "locationRequired": "Il sito è obbligatorio"
   },
-  "confirmDelete": "Vuoi davvero eliminare questo appezzamento?",
   "addButton": "Aggiungi nuovo appezzamento",
   "createNew": "Crea nuovo appezzamento",
   "cancel": "Annulla",

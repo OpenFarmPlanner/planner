@@ -3,8 +3,6 @@
   "searchPlaceholder": "Pesquisar culturas",
   "searchInputPlaceholder": "Introduzir nome da cultura...",
   "noOptions": "Não foram encontradas culturas",
-  "searchHelperText_one": "{{count}} cultura encontrada. Utilize os filtros para restringir a pesquisa.",
-  "searchHelperText_other": "{{count}} culturas encontradas. Utilize os filtros para restringir a pesquisa.",
   "clearSearch": "Limpar pesquisa",
   "noOptionsEnhanced": "Nenhuma cultura corresponde. Verifique a pesquisa ou os filtros.",
   "selectPrompt": "Selecione uma cultura da lista para ver os detalhes.",
@@ -800,7 +798,6 @@
     "exportCrop": "Exportar cultura",
     "delete": "Eliminar",
     "moreActions": "Mais ações",
-    "deleteConfirm": "Pretende eliminar esta cultura?",
     "createPlantingPlan": "Adicionar série",
     "goToFieldsBeds": "Ir para as áreas de cultivo",
     "createField": "Adicionar parcela",
@@ -1245,7 +1242,6 @@
       }
     },
     "searchLabel": "Pesquisar culturas",
-    "selectPrompt": "Selecione uma cultura pública para consultar os detalhes e a importar.",
     "empty": "Não foram encontradas culturas públicas.",
     "emptyState": {
       "noSelectionTitle": "A biblioteca de culturas cresce com a comunidade",
@@ -1525,7 +1521,6 @@
       "intro": "«{{name}}» será publicada como registo de dados de cultivo.",
       "items": {
         "permanent": "O registo passa a fazer parte permanente da biblioteca de culturas.",
-        "privateData": "Os dados privados, como o endereço de e-mail, notas privadas e fotografias, não são publicados. Apenas é visível o nome público de apresentação, se estiver definido.",
         "reuse": "Outras pessoas podem importar, utilizar e desenvolver o registo de forma permanente.",
         "license": "Licença: CC BY-SA 4.0. Na prática, a utilização e a alteração são permitidas desde que a fonte seja identificada e as melhorias sejam partilhadas nas mesmas condições."
       },
@@ -2479,7 +2474,6 @@
     },
     "importRowInvalid": "Linha {{row}}: as propriedades não se aplicam a esta espécie ou contêm valores não suportados."
   },
-  "searchHelperText_many": "{{count}} culturas encontradas. Utilize os filtros para restringir a pesquisa.",
   "plantHealthCatalogue": {
     "title": "Catálogo de pragas e doenças",
     "intro": "Reveja as identidades, os nomes traduzidos e as relações com plantas hospedeiras documentadas por fontes. Uma ligação a um hospedeiro não descreve uma infestação observada nem resistência.",

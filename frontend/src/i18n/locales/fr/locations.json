@@ -11,7 +11,6 @@
     "longitudeRange": "La longitude doit être comprise entre -180 et 180.",
     "coordinateFormat": "Veuillez saisir les coordonnées au format « latitude, longitude »."
   },
-  "confirmDelete": "Voulez-vous vraiment supprimer ce site ?",
   "addButton": "Ajouter un site",
   "editTitle": "Modifier le site",
   "emptyState": {

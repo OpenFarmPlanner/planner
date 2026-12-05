@@ -83,7 +83,7 @@ test('seed requirements save and reopen without overriding explicit, inherited o
             category: 'unknown_message', operation: 'crop_save', field: 'rotation_break_years',
             code: 'invalid_integer', status: 400, locale: 'de',
           });
-          await expect(dialog.getByRole('alert').filter({ hasText: 'Bitte versuchen Sie es erneut' })).toBeVisible();
+          await expect(dialog.getByRole('alert').filter({ hasText: 'Bitte versuche es erneut' })).toBeVisible();
           await expect(dialog.getByRole('textbox', { name: 'Menge', exact: true })).toHaveValue('1');
           await expect(save).toBeEnabled();
         } finally {

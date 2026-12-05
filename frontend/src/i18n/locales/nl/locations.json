@@ -11,7 +11,6 @@
     "longitudeRange": "De lengtegraad moet tussen -180 en 180 liggen.",
     "coordinateFormat": "Voer coördinaten in als ‘breedtegraad, lengtegraad’."
   },
-  "confirmDelete": "Wil je deze locatie echt verwijderen?",
   "addButton": "Locatie toevoegen",
   "editTitle": "Locatie bewerken",
   "emptyState": {

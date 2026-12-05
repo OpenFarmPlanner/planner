@@ -3,9 +3,6 @@
   "searchPlaceholder": "Buscar cultivos",
   "searchInputPlaceholder": "Introduce el nombre del cultivo…",
   "noOptions": "No se han encontrado cultivos",
-  "searchHelperText_one": "{{count}} cultivo encontrado. Usa los filtros para acotar más.",
-  "searchHelperText_other": "{{count}} cultivos encontrados. Usa los filtros para acotar más.",
-  "searchHelperText_many": "{{count}} cultivos encontrados. Usa los filtros para acotar más.",
   "clearSearch": "Borrar búsqueda",
   "noOptionsEnhanced": "Ningún cultivo coincide. Revisa la búsqueda o los filtros.",
   "selectPrompt": "Selecciona un cultivo de la lista para ver sus detalles.",
@@ -801,7 +798,6 @@
     "exportCrop": "Exportar cultivo",
     "delete": "Eliminar",
     "moreActions": "Más acciones",
-    "deleteConfirm": "¿Seguro que quieres eliminar este cultivo?",
     "createPlantingPlan": "Añadir serie",
     "goToFieldsBeds": "Ir a las superficies de cultivo",
     "createField": "Añadir parcela",
@@ -1246,7 +1242,6 @@
       }
     },
     "searchLabel": "Buscar cultivos",
-    "selectPrompt": "Selecciona un cultivo público para ver sus detalles e importarlo.",
     "empty": "No se han encontrado cultivos públicos.",
     "emptyState": {
       "noSelectionTitle": "La biblioteca de cultivos crece con la comunidad",
@@ -1528,7 +1523,6 @@
       "intro": "«{{name}}» se publicará como ficha de datos de cultivo.",
       "items": {
         "permanent": "La ficha pasa a formar parte permanente de la biblioteca de cultivos.",
-        "privateData": "Los datos privados, como tu dirección de correo, tus notas privadas y tus fotos, no se publican. Solo es visible tu nombre visible público, si lo has definido.",
         "reuse": "Otras personas pueden importar, usar y ampliar la ficha de forma permanente.",
         "license": "Licencia: CC BY-SA 4.0. En la práctica significa que se permite usarla y modificarla siempre que se cite la fuente y las mejoras se compartan en las mismas condiciones."
       },

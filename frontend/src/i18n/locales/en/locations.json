@@ -11,7 +11,6 @@
     "longitudeRange": "Longitude must be between -180 and 180.",
     "coordinateFormat": "Please enter coordinates in the format \"latitude, longitude\"."
   },
-  "confirmDelete": "Do you really want to delete this location?",
   "addButton": "Add location",
   "editTitle": "Edit location",
   "emptyState": {

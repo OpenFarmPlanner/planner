@@ -156,7 +156,7 @@ export default function RegisterPage() {
   return (
     <AuthPageShell title={t('auth:register.title')} subtitle={t('auth:register.subtitle')} legalLinksDense>
       {isLoggedIn || confirmation ? null : <AccountCreationLegalNotice />}
-      {isLoggedIn || confirmation ? null : <SocialLoginButtons hideLegalNotice />}
+      {isLoggedIn || confirmation ? null : <SocialLoginButtons />}
       {confirmation && !isLoggedIn ? (
         <RegistrationConfirmationView
           confirmation={confirmation}

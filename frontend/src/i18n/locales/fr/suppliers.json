@@ -43,7 +43,6 @@
     "unlinkAndDelete": "Supprimer le fournisseur"
   },
   "invalidDomain": "Domaine non valide : {{domain}}. Les domaines doivent être des noms d'hôte valides, sans schéma ni chemin (p. ex. example.com).",
-  "domainValidationError": "Certains domaines ne sont pas valides. Veuillez corriger la saisie.",
   "invalidUrl": "Veuillez saisir une URL valide (p. ex. https://example.com).",
   "emptyState": {
     "title": "Aucun fournisseur pour l'instant",

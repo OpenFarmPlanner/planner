@@ -74,7 +74,7 @@
   },
   "validation": {
     "nameRequired": "Name ist ein Pflichtfeld",
-    "bedAreaExceedsField": "Die Summe der Beetflächen ({{sum}} m²) überschreitet die Fläche der Parzelle ({{max}} m²). Bitte passen Sie die Flächen an.",
+    "bedAreaExceedsField": "Die Summe der Beetflächen ({{sum}} m²) überschreitet die Fläche der Parzelle ({{max}} m²). Passe die Flächen bitte an.",
     "areaMustBePositive": "Die Fläche muss größer als 0 sein.",
     "areaTooLarge": "Die eingegebene Fläche ist zu groß. Bitte einen kleineren Wert eingeben.",
     "lengthNonNegative": "Länge muss größer oder gleich 0 sein.",
@@ -85,10 +85,9 @@
     "duplicateBedName": "Ein Beet mit diesem Namen existiert in dieser Parzelle bereits.",
     "locationDimensionPositive": "Länge und Breite des Standorts müssen größer als 0 sein."
   },
-  "confirmDelete": "Möchten Sie diesen Eintrag wirklich löschen?",
   "footer": {
-    "singleLocation": "Erweitern Sie Parzellen um Beete hinzuzufügen",
-    "multipleLocations": "Erweitern Sie Standorte/Parzellen um neue Parzellen/Beete hinzuzufügen"
+    "singleLocation": "Klappe Parzellen auf, um Beete hinzuzufügen",
+    "multipleLocations": "Klappe Standorte oder Parzellen auf, um Parzellen oder Beete hinzuzufügen"
   },
   "tooltips": {
     "expand": "Eintrag aufklappen",
@@ -97,9 +96,9 @@
     "calculatedArea": "Die Fläche wird automatisch aus Länge × Breite berechnet und kann nicht direkt bearbeitet werden."
   },
   "messages": {
-    "createLocationFirst": "Bitte erstellen Sie zuerst einen Standort.",
+    "createLocationFirst": "Erstelle bitte zuerst einen Standort.",
     "singleLocationHint": "Standort: {{name}}",
-    "invalidLocationSelection": "Bitte wählen Sie einen gültigen Standort aus.",
+    "invalidLocationSelection": "Wähle bitte einen gültigen Standort aus.",
     "noBedsHintTitle": "Es sind noch keine Beete vorhanden.",
     "noBedsHintBeforeIcon": "Füge Beete über das",
     "noBedsHintAfterIcon": "Symbol bei der jeweiligen Parzelle hinzu. Es erscheint beim Darüberfahren.",
@@ -263,8 +262,8 @@
     }
   },
   "confirm": {
-    "deleteFieldWithBeds": "Möchten Sie diese Parzelle wirklich löschen? Alle zugehörigen Beete werden ebenfalls gelöscht.",
-    "deleteBed": "Möchten Sie dieses Beet wirklich löschen?"
+    "deleteFieldWithBeds": "Möchtest du diese Parzelle löschen? Alle zugehörigen Beete werden ebenfalls gelöscht.",
+    "deleteBed": "Möchtest du dieses Beet löschen?"
   },
   "commands": {
     "create": "Neu erstellen",

@@ -90,7 +90,6 @@
     "duplicateBedName": "In questo appezzamento esiste già un'aiuola con questo nome.",
     "locationDimensionPositive": "Lunghezza e larghezza del sito devono essere maggiori di 0."
   },
-  "confirmDelete": "Vuoi davvero eliminare questa voce?",
   "footer": {
     "singleLocation": "Espandi gli appezzamenti per aggiungere aiuole",
     "multipleLocations": "Espandi siti e appezzamenti per aggiungere nuovi appezzamenti e aiuole"

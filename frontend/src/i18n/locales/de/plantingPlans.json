@@ -95,7 +95,7 @@
     "availableArea": "Verfügbare Restfläche",
     "noAvailableArea": "Für dieses Beet ist im gewählten Zeitraum keine freie Fläche mehr verfügbar."
   },
-  "confirmDelete": "Möchten Sie diesen Anbauplan wirklich löschen?",
+  "confirmDelete": "Möchtest du diesen Anbauplan löschen?",
   "addButton": "Anbauplan hinzufügen",
   "cultivationTypes": {
     "directSowing": "Direktsaat",

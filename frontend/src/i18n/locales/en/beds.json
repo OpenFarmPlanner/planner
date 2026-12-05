@@ -16,7 +16,6 @@
     "nameRequired": "Name is required",
     "fieldRequired": "Field is required"
   },
-  "confirmDelete": "Do you really want to delete this bed?",
   "addButton": "Add bed",
   "selectField": "Select field"
 }

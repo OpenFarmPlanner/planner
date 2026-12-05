@@ -16,7 +16,6 @@
     "nameRequired": "El nombre es obligatorio",
     "fieldRequired": "La parcela es obligatoria"
   },
-  "confirmDelete": "¿Seguro que quieres eliminar este bancal?",
   "addButton": "Añadir bancal",
   "selectField": "Seleccionar parcela"
 }

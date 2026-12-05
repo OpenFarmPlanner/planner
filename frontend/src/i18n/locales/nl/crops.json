@@ -3,8 +3,6 @@
   "searchPlaceholder": "Gewassen zoeken",
   "searchInputPlaceholder": "Gewasnaam invoeren...",
   "noOptions": "Geen gewassen gevonden",
-  "searchHelperText_one": "{{count}} gewas gevonden. Gebruik de filters om verder te verfijnen.",
-  "searchHelperText_other": "{{count}} gewassen gevonden. Gebruik de filters om verder te verfijnen.",
   "clearSearch": "Zoekveld wissen",
   "noOptionsEnhanced": "Geen overeenkomend gewas. Controleer je zoekopdracht of filters.",
   "selectPrompt": "Kies een gewas uit de lijst om de details te zien.",
@@ -781,7 +779,6 @@
     "exportCrop": "Gewas exporteren",
     "delete": "Verwijderen",
     "moreActions": "Meer acties",
-    "deleteConfirm": "Wil je dit gewas echt verwijderen?",
     "createPlantingPlan": "Teelt toevoegen",
     "goToFieldsBeds": "Naar Teeltoppervlakken",
     "createField": "Perceel toevoegen",
@@ -1215,7 +1212,6 @@
       }
     },
     "searchLabel": "Gewassen zoeken",
-    "selectPrompt": "Kies een openbaar gewas om de details te zien en het te importeren.",
     "empty": "Geen openbare gewassen gevonden.",
     "emptyState": {
       "noSelectionTitle": "De gewassenbibliotheek groeit met de gemeenschap",
@@ -1487,7 +1483,6 @@
       "intro": "‘{{name}}’ wordt als teeltgegevensrecord gepubliceerd.",
       "items": {
         "permanent": "Het record wordt een permanent onderdeel van de gewassenbibliotheek.",
-        "privateData": "Privégegevens zoals je e-mailadres, privénotities en foto's worden niet gepubliceerd. Alleen je openbare weergavenaam is zichtbaar als je die hebt ingesteld.",
         "reuse": "Anderen kunnen het record blijvend importeren, gebruiken en erop voortbouwen.",
         "license": "Licentie: CC BY-SA 4.0. In de praktijk betekent dit dat gebruik en aanpassing zijn toegestaan, zolang de bron wordt vermeld en verbeteringen onder dezelfde voorwaarden worden gedeeld."
       },

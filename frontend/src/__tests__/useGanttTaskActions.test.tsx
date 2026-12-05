@@ -330,7 +330,7 @@ describe('deletePlantingPlanFromTask', () => {
     await act(async () => { await result.current.deletePlantingPlanFromTask(task()); });
 
     expect(setError).toHaveBeenCalledWith(
-      'Ein unerwarteter Fehler ist aufgetreten. Bitte versuchen Sie es erneut.',
+      'Ein unerwarteter Fehler ist aufgetreten. Bitte versuche es erneut.',
     );
     expect(setPlantingPlans).not.toHaveBeenCalled();
   });

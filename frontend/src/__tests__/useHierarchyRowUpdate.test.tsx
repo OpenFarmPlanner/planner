@@ -510,7 +510,7 @@ describe('processRowUpdate — field rows', () => {
 
     await act(async () => {
       await expect(result.current.processRowUpdate(fieldRow({})))
-        .rejects.toThrow('Ein unerwarteter Fehler ist aufgetreten. Bitte versuchen Sie es erneut.');
+        .rejects.toThrow('Ein unerwarteter Fehler ist aufgetreten. Bitte versuche es erneut.');
     });
   });
 });

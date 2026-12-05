@@ -16,7 +16,6 @@
     "nameRequired": "Naam is verplicht",
     "locationRequired": "Locatie is verplicht"
   },
-  "confirmDelete": "Wil je dit perceel echt verwijderen?",
   "addButton": "Nieuw perceel toevoegen",
   "createNew": "Nieuw perceel maken",
   "cancel": "Annuleren",

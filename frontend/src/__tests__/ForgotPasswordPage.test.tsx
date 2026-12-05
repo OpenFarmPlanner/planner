@@ -24,7 +24,7 @@ describe('ForgotPasswordPage', () => {
     // the shared shell, not the page-local Container layout it used before.
     expect(screen.getByText('OpenFarmPlanner')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Passwort vergessen' })).toBeInTheDocument();
-    expect(screen.getByText('Wir senden Ihnen einen Link zum Zurücksetzen Ihres Passworts.')).toBeInTheDocument();
+    expect(screen.getByText('Wir senden dir einen Link, mit dem du dein Passwort zurücksetzen kannst.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Impressum' })).toBeInTheDocument();
   });
 

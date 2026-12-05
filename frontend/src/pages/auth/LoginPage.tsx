@@ -115,7 +115,7 @@ export default function LoginPage() {
 
   return (
     <AuthPageShell title={t('auth:login.title')} subtitle={t('auth:login.subtitle')}>
-      <SocialLoginButtons hideLegalNotice />
+      <SocialLoginButtons />
       <Box component="form" onSubmit={handleSubmit} sx={authFormSx}>
         <Stack spacing={2.25}>
           {pendingInvitation ? (
@@ -174,7 +174,7 @@ export default function LoginPage() {
         </Stack>
       </Box>
       <Box sx={{ mt: 2.5 }}>
-        <SocialLoginLegalNotice compact />
+        <SocialLoginLegalNotice />
       </Box>
     </AuthPageShell>
   );

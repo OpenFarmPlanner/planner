@@ -16,7 +16,6 @@
     "nameRequired": "Naam is verplicht",
     "fieldRequired": "Perceel is verplicht"
   },
-  "confirmDelete": "Wil je dit bed echt verwijderen?",
   "addButton": "Bed toevoegen",
   "selectField": "Perceel kiezen"
 }

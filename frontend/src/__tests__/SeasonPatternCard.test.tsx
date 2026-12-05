@@ -438,7 +438,7 @@ describe('SeasonPatternCard', () => {
       await waitFor(() => expect(saveButton()).toBeEnabled());
       await user.click(saveButton());
 
-      expect(await screen.findByText('Ein unerwarteter Fehler ist aufgetreten. Bitte versuchen Sie es erneut.')).toBeInTheDocument();
+      expect(await screen.findByText('Ein unerwarteter Fehler ist aufgetreten. Bitte versuche es erneut.')).toBeInTheDocument();
       expect(screen.queryByText(/Der 31. Februar existiert nicht/)).not.toBeInTheDocument();
     });
 

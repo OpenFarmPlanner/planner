@@ -16,7 +16,6 @@
     "nameRequired": "Name ist ein Pflichtfeld",
     "locationRequired": "Standort ist ein Pflichtfeld"
   },
-  "confirmDelete": "Möchten Sie diese Parzelle wirklich löschen?",
   "addButton": "Parzelle hinzufügen",
   "createNew": "Parzelle hinzufügen",
   "cancel": "Abbrechen",

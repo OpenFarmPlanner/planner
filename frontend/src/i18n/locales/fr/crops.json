@@ -3,9 +3,6 @@
   "searchPlaceholder": "Chercher des cultures",
   "searchInputPlaceholder": "Saisir le nom de la culture…",
   "noOptions": "Aucune culture trouvée",
-  "searchHelperText_one": "{{count}} culture trouvée. Utilisez les filtres pour affiner davantage.",
-  "searchHelperText_other": "{{count}} cultures trouvées. Utilisez les filtres pour affiner davantage.",
-  "searchHelperText_many": "{{count}} cultures trouvées. Utilisez les filtres pour affiner davantage.",
   "clearSearch": "Effacer la recherche",
   "noOptionsEnhanced": "Aucune culture correspondante. Vérifiez votre recherche ou vos filtres.",
   "selectPrompt": "Sélectionnez une culture dans la liste pour afficher ses détails.",
@@ -801,7 +798,6 @@
     "exportCrop": "Exporter la culture",
     "delete": "Supprimer",
     "moreActions": "Plus d'actions",
-    "deleteConfirm": "Voulez-vous vraiment supprimer cette culture ?",
     "createPlantingPlan": "Ajouter une série",
     "goToFieldsBeds": "Aller aux surfaces de culture",
     "createField": "Ajouter une parcelle",
@@ -1246,7 +1242,6 @@
       }
     },
     "searchLabel": "Chercher des cultures",
-    "selectPrompt": "Sélectionnez une culture publique pour afficher ses détails et l'importer.",
     "empty": "Aucune culture publique trouvée.",
     "emptyState": {
       "noSelectionTitle": "La bibliothèque de cultures grandit avec la communauté",
@@ -1528,7 +1523,6 @@
       "intro": "« {{name}} » sera publiée en tant que fiche de données de culture.",
       "items": {
         "permanent": "La fiche devient une partie permanente de la bibliothèque de cultures.",
-        "privateData": "Les données privées telles que votre adresse e-mail, vos notes privées et vos photos ne sont pas publiées. Seul votre nom d'affichage public est visible, si vous en avez défini un.",
         "reuse": "D'autres personnes peuvent importer, utiliser et enrichir durablement la fiche.",
         "license": "Licence : CC BY-SA 4.0. Concrètement : l'utilisation et la modification sont autorisées à condition de citer la source et de partager les améliorations dans les mêmes conditions."
       },
