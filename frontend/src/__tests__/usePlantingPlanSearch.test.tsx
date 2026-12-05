@@ -566,6 +566,26 @@ describe('usePlantingPlanSearch', () => {
     });
   });
 
+  it('restores a detail view saved before the planting-pattern filter existed', () => {
+    const savedFilters: Partial<PlantingPlanFilters> = { ...EMPTY_PLANTING_PLAN_FILTERS, locationIds: [20] };
+    delete savedFilters.plantingPatterns;
+    const { result } = renderHook(() => usePlantingPlanSearch({
+      rows: [CARROT, TOMATO],
+      toRecordInput,
+      projectId: 1,
+      restoredView: {
+        query: 'tomate',
+        sortKey: 'plantingDateDesc',
+        filters: savedFilters as PlantingPlanFilters,
+      },
+    }));
+
+    expect(result.current.filters.plantingPatterns).toEqual([]);
+    expect(result.current.activeFilterGroups).toEqual(['location']);
+    expect(result.current.sortKey).toBe('plantingDateDesc');
+    expect(result.current.sortedRows).toEqual([TOMATO]);
+  });
+
   describe('switching season', () => {
     const stashFor = (projectId: number, snapshot: unknown) => {
       const unregister = registerSeasonSwitchState('plantingPlanSearch', () => snapshot);

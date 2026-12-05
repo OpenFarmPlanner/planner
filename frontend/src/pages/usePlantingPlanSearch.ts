@@ -116,7 +116,8 @@ const createInitialState = (projectId: number | null, restoredView?: PlantingPla
     projectId,
     query: snapshot?.query ?? '',
     appliedQuery: snapshot?.query ?? '',
-    filters: snapshot?.filters ?? EMPTY_PLANTING_PLAN_FILTERS,
+    // A detail entry in browser history can contain an older set of filters.
+    filters: { ...EMPTY_PLANTING_PLAN_FILTERS, ...snapshot?.filters },
     sortKey: snapshot?.sortKey ?? DEFAULT_PLANTING_PLAN_SORT,
   };
 };
