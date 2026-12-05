@@ -2743,6 +2743,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
               renderSecondary={(item) => {
                 const rotationStatus = getTableRotationStatus(item.rotation_status, item.rotation_findings);
                 const dates = getColumnDates(item, 'planting_date');
+                const pattern = columnVisibilityModel.planting_pattern === true ? getPlantingPattern(item) : null;
                 return (
                   <>
                     {dates.planned && <>
@@ -2783,6 +2784,12 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
                       fontSize="inherit"
                       sx={{ ml: 0.5, verticalAlign: "middle" }}
                     />
+                    {pattern && (
+                      <Box component="span" sx={{ display: 'block' }}>
+                        <strong>{t('plantingPlans:columns.plantingPattern')}</strong>{' '}
+                        {t(PLANTING_PATTERN_LABELS[pattern])}
+                      </Box>
+                    )}
                   </>
                 );
               }}
@@ -2809,7 +2816,6 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
                 </Stack>
               )}
               renderDetails={(item) => {
-                const pattern = getPlantingPattern(item);
                 return <Stack spacing={0.75}>
                   <SiteSuitabilityHints findings={item.site_suitability_findings} scope={item.parcel ? 'field' : 'bed'} />
                   <GerminationInfo
@@ -2822,11 +2828,6 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
                     <SearchHighlightedText text={item.parcel || item.site || isIndividualPlacement(item)
                       ? markHistoricalArea(getGridBedLabel(item), item) : getBedLabelForRow(item)} />
                   </Typography>
-                  {columnVisibilityModel.planting_pattern === true && pattern && (
-                    <Typography variant="body2"><strong>{t('plantingPlans:columns.plantingPattern')}</strong>{' '}
-                      {t(PLANTING_PATTERN_LABELS[pattern])}
-                    </Typography>
-                  )}
                   {PLANTING_PLAN_DATE_COLUMNS.map(field => {
                     const dates = getColumnDates(item, field);
                     const displayed = displayedPlanDates(dates, 'planned');
