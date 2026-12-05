@@ -333,6 +333,18 @@ class CropImportAPITest(DRFAPITestCase):
         self.assertIsInstance(result['diff'], list)
         self.assertGreater(len(result['diff']), 0)
 
+    def test_import_apply_reports_unknown_reference_as_field_validation_error(self):
+        """An unknown supplier_id is a field error on the row, not a stringified exception."""
+        data = {'items': [{'name': 'Tomato', 'variety': 'Cherry', 'supplier_id': 999999}],
+                'confirm_updates': True}
+
+        response = self.client.post('/openfarmplanner/api/crops/import/apply/', data, format='json')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['results'][0]['status'], 'error')
+        self.assertIsInstance(response.data['errors'][0]['error'], dict)
+        self.assertIn('supplier_id', response.data['errors'][0]['error'])
+
     def test_import_preview_ignores_numbers_that_only_differ_in_notation(self):
         """A re-imported export reports no change for "5.60" vs 5.6 or 55 cm vs 0.55 m."""
         self.existing_crop.expected_yield = '5.60'

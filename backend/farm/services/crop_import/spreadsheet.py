@@ -711,9 +711,12 @@ class _UnchangedRowCheck:
         """Check for a no-op and stage pair changes until this row succeeds."""
         if crop is None:
             return False, {}
-        fields_unchanged = not _has_uncompared_fields(crop_data) and not compute_crop_diff(
-            crop, crop_data, supplier_names, offer_import,
-        )
+        try:
+            fields_unchanged = not _has_uncompared_fields(crop_data) and not compute_crop_diff(
+                crop, crop_data, supplier_names, offer_import,
+            )
+        except ValidationError:
+            return False, {}  # The save reports the invalid reference as validation errors.
         if not companions:
             return fields_unchanged, {}
         # A relink can change which general crops own the pair. Replacing notes
