@@ -4,7 +4,8 @@ import { createTransientId } from '../utils/transientId';
 
 interface UseOverlayHistoryOptions {
   open: boolean;
-  onClose: () => void;
+  /** Return false to keep the overlay and its Back entry open. */
+  onClose: () => void | false;
   historyKey?: string;
   enabled?: boolean;
 }
@@ -248,7 +249,9 @@ export function useOverlayHistory({
       }
       closingFromHistoryRef.current = true;
       releaseEntry();
-      onCloseRef.current();
+      if (onCloseRef.current() === false) {
+        pushOverlayEntry();
+      }
       queueMicrotask(() => {
         closingFromHistoryRef.current = false;
       });

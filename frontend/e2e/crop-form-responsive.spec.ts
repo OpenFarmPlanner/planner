@@ -681,6 +681,45 @@ test('phone supplier editor confirms Close and Back from Cultures and returns fo
   await expect(editor).toBeHidden();
   await expect(opener).toBeFocused();
   await expect(page.getByText('Saved article', { exact: true })).toBeVisible();
+
+  let releaseSave!: () => void;
+  const holdSave = new Promise<void>(resolve => { releaseSave = resolve; });
+  let creatingSupplier = false;
+  await page.route(/\/api\/suppliers\/(\?.*)?$/, async route => {
+    if (route.request().method() === 'GET' && !creatingSupplier) {
+      // The nested create button appears when the offer editor has no supplier options.
+      await route.fulfill({ json: { count: 0, next: null, previous: null, results: [] } });
+      return;
+    }
+    if (route.request().method() === 'POST') {
+      creatingSupplier = true;
+      await holdSave;
+    }
+    await route.continue();
+  });
+  await edit();
+  await editor.getByRole('button', { name: 'Lieferant anlegen', exact: true }).click();
+  const supplierDialog = page.getByRole('dialog', { name: 'Lieferant anlegen' });
+  await supplierDialog.getByRole('textbox', { name: 'Name', exact: true }).fill('New mobile supplier');
+  const supplierSave = page.waitForRequest(request => request.url().endsWith('/api/suppliers/') && request.method() === 'POST');
+  try {
+    const submitSupplier = supplierDialog.getByRole('button', { name: 'Lieferant anlegen', exact: true });
+    await submitSupplier.click();
+    await supplierSave;
+    await expect(submitSupplier).toBeDisabled();
+    await page.goBack();
+    await expect(supplierDialog).toBeVisible();
+    await page.goBack();
+    await expect(supplierDialog).toBeVisible();
+  } finally {
+    releaseSave();
+  }
+  await expect(supplierDialog).toBeHidden();
+  await expect(editor.getByRole('combobox', { name: 'Saatgutlieferant', exact: true })).toHaveText('New mobile supplier');
+  await page.goBack();
+  await discard.getByRole('button', { name: 'Verwerfen', exact: true }).click();
+  await expect(editor).toBeHidden();
+  await expect(opener).toBeFocused();
 });
 
 test('supplier section adds, edits and deletes one offer without changing other crop data', async ({ page, request }, testInfo) => {

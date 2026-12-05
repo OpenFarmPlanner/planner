@@ -1271,11 +1271,12 @@ export function CropForm({
   }, [supplierCreateTargetIndex]);
 
   const requestClose = () => {
+    if (isPhoneOfferEditor && isSavingRef.current) return false;
     if (hasUnsavedChanges) {
       setShowDiscardConfirm(true);
-    } else {
-      onCancel();
+      return false;
     }
+    onCancel();
   };
   const cancelDiscard = () => setShowDiscardConfirm(false);
   useOverlayHistory({
@@ -1287,11 +1288,6 @@ export function CropForm({
     open: isPhoneOfferEditor && showDiscardConfirm,
     historyKey: 'supplierOfferDiscard',
     onClose: cancelDiscard,
-  });
-  useOverlayHistory({
-    open: isPhoneOfferEditor && isSupplierCreateDialogOpen,
-    historyKey: 'supplierOfferCreateSupplier',
-    onClose: handleCloseSupplierCreateDialog,
   });
 
   const mergeSupplierOption = useCallback((createdSupplier: Supplier): void => {
@@ -1742,13 +1738,14 @@ export function CropForm({
           onCancel();
         }}
         cancelButtonProps={{ autoFocus: true }}
-        confirmButtonProps={{ variant: 'contained', color: 'error', disabled: isPhoneOfferEditor && isSaving }}
+        confirmButtonProps={{ variant: 'contained', color: 'error' }}
       />
       {showSupplierDataSection ? (
         <SupplierFormDialog
           open={isSupplierCreateDialogOpen}
           title={t('form.createSuppliers')}
           submitLabel={t('form.createSuppliers')}
+          trackHistory={isPhoneOfferEditor}
           onClose={handleCloseSupplierCreateDialog}
           onSaved={handleSupplierCreated}
         />
