@@ -1036,6 +1036,7 @@
     "dialogTitle": "Importa dalla biblioteca delle colture",
     "openFullPage": "Apri biblioteca delle colture",
     "importDialog": {
+      "backToList": "Torna all'elenco",
       "noSelectionTitle": "La biblioteca delle colture cresce con la comunità",
       "noSelectionDescription": "Condividi con altri le tue colture e varietà collaudate. Più aziende partecipano, migliore diventa la biblioteca per tutti.",
       "shareHint": "Condividi le tue colture con l'icona <statusIcon/> accanto alla coltura nell'elenco oppure con «{{shareAction}}» nella coltura."

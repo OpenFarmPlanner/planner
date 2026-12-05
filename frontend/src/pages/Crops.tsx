@@ -1011,6 +1011,8 @@ function Crops() {
           void fetchPublicCrops(query);
         }}
         onImportVarieties={crop => setVarietyImport(crop)}
+        stackedDialogOpen={Boolean(varietyImport || importLink)}
+        onCloseStackedDialog={() => { setVarietyImport(null); setImportLink(null); }}
         onImport={(crop) => {
           void handleImportPublicCrop(crop);
         }}

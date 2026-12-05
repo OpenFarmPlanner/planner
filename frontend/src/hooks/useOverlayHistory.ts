@@ -9,11 +9,195 @@ interface UseOverlayHistoryOptions {
   enabled?: boolean;
 }
 
+type HistoryState = Record<string, unknown>;
+
+/** The same-URL history entry an open overlay pushed. */
+interface OverlayEntry {
+  key: string;
+  id: string;
+  /** Push order: a later entry sits above an earlier one. */
+  order: number;
+  /** The entry's URL, following the page's replaceState calls on it. */
+  url: string;
+  /** Whether the page replaced the entry's state or URL while it was open. */
+  replaced: boolean;
+}
+
 const DEFAULT_OVERLAY_HISTORY_KEY = 'openFarmPlannerOverlay';
 
-function getHistoryState(): Record<string, unknown> {
+/** Entries leaving together in the next traversal, and what runs once it landed. */
+interface PendingConsumption {
+  entries: OverlayEntry[];
+  afterLeaving: Array<() => void>;
+}
+
+const openEntries = new Set<OverlayEntry>();
+let nextEntryOrder = 0;
+let pendingConsumption: PendingConsumption | null = null;
+let guardedReplaceState: History['replaceState'] | null = null;
+let restoreReplaceState: (() => void) | null = null;
+
+function getHistoryState(): HistoryState {
   const state = window.history.state;
-  return state && typeof state === 'object' ? state as Record<string, unknown> : {};
+  return state && typeof state === 'object' ? state as HistoryState : {};
+}
+
+function isCurrentEntry(entry: OverlayEntry): boolean {
+  return getHistoryState()[entry.key] === entry.id;
+}
+
+function topCurrentEntry(entries: Iterable<OverlayEntry>): OverlayEntry | null {
+  let top: OverlayEntry | null = null;
+  for (const entry of entries) {
+    if (isCurrentEntry(entry) && (top === null || entry.order > top.order)) {
+      top = entry;
+    }
+  }
+  return top;
+}
+
+/**
+ * Pages replace the current entry for their own URL state, and React Router's
+ * `navigate(..., { replace: true })` writes a fresh state object. While an
+ * overlay entry is current, the replacement keeps the overlay markers so the
+ * overlay still recognises its entry and can consume it when it closes.
+ */
+function installReplaceStateGuard(): void {
+  const history = window.history;
+  if (guardedReplaceState !== null && history.replaceState === guardedReplaceState) {
+    return;
+  }
+  const hadOwnReplaceState = Object.prototype.hasOwnProperty.call(history, 'replaceState');
+  const nativeReplaceState = history.replaceState;
+  const guarded: History['replaceState'] = (data, unused, url) => {
+    const currentEntries = [...openEntries].filter(isCurrentEntry);
+    const canKeepMarkers = data === null || data === undefined || (typeof data === 'object' && !Array.isArray(data));
+    if (currentEntries.length === 0 || !canKeepMarkers) {
+      nativeReplaceState.call(history, data, unused, url);
+      return;
+    }
+    const markers = Object.fromEntries(currentEntries.map((entry) => [entry.key, entry.id]));
+    nativeReplaceState.call(history, { ...(data ?? {}) as HistoryState, ...markers }, unused, url);
+    const owner = topCurrentEntry(currentEntries);
+    if (owner !== null) {
+      owner.url = window.location.href;
+      owner.replaced = true;
+    }
+  };
+  history.replaceState = guarded;
+  guardedReplaceState = guarded;
+  restoreReplaceState = () => {
+    if (history.replaceState !== guarded) {
+      return;
+    }
+    if (hadOwnReplaceState) {
+      history.replaceState = nativeReplaceState;
+    } else {
+      Reflect.deleteProperty(history, 'replaceState');
+    }
+  };
+}
+
+function openEntry(key: string): OverlayEntry {
+  const entry: OverlayEntry = {
+    key,
+    id: createTransientId(key),
+    order: ++nextEntryOrder,
+    url: window.location.href,
+    replaced: false,
+  };
+  window.history.pushState({ ...getHistoryState(), [key]: entry.id }, '', entry.url);
+  openEntries.add(entry);
+  installReplaceStateGuard();
+  return entry;
+}
+
+/** Returns false for an entry that was already forgotten, e.g. taken along by an outer overlay. */
+function forgetEntry(entry: OverlayEntry): boolean {
+  const wasOpen = openEntries.delete(entry);
+  if (openEntries.size === 0) {
+    restoreReplaceState?.();
+    restoreReplaceState = null;
+    guardedReplaceState = null;
+  }
+  return wasOpen;
+}
+
+function canLeaveTogether(consumed: OverlayEntry[]): boolean {
+  if (consumed.length === 0 || !consumed.every(isCurrentEntry)) {
+    return false;
+  }
+  const lowestOrder = Math.min(...consumed.map((entry) => entry.order));
+  const top = topCurrentEntry([...consumed, ...openEntries]);
+  const coversStillOpenEntry = [...openEntries].some((entry) => entry.order > lowestOrder && isCurrentEntry(entry));
+  return top !== null && consumed.includes(top) && !coversStillOpenEntry && top.url === window.location.href;
+}
+
+/**
+ * When the page replaced the entries' state or URL, the entry the traversal
+ * lands on gets the latest state and URL, and the router, which already shows
+ * that URL, does not see the intermediate history step. `afterLeaving` runs
+ * once the traversal landed and the router handled it, so a navigation it
+ * starts pushes from the entry below the overlays.
+ */
+function leaveEntries(consumed: OverlayEntry[], afterLeaving: () => void): void {
+  const consumedKeys = new Set(consumed.map((entry) => entry.key));
+  const carried = consumed.some((entry) => entry.replaced)
+    ? {
+      state: Object.fromEntries(Object.entries(getHistoryState()).filter(([key]) => !consumedKeys.has(key))),
+      url: window.location.href,
+    }
+    : null;
+
+  const finishLeaving = (): void => {
+    window.removeEventListener('popstate', carryLatestState, { capture: true });
+    window.removeEventListener('popstate', finishLeaving);
+    queueMicrotask(afterLeaving);
+  };
+  // Capture listeners on window run before the router's own popstate listener.
+  const carryLatestState = (event: PopStateEvent): void => {
+    if (carried === null || consumed.some(isCurrentEntry)) {
+      return;
+    }
+    event.stopImmediatePropagation();
+    window.history.replaceState(carried.state, '', carried.url);
+    finishLeaving();
+  };
+  window.addEventListener('popstate', carryLatestState, { capture: true });
+  window.addEventListener('popstate', finishLeaving);
+
+  if (consumed.length === 1) {
+    window.history.back();
+  } else {
+    window.history.go(-consumed.length);
+  }
+}
+
+/**
+ * Overlays closing together (a step inside a dialog and the dialog itself)
+ * leave in one traversal, but only while their entries are the topmost ones,
+ * so this never steps over an entry another overlay or the page added.
+ */
+function flushConsumption(): void {
+  const { entries, afterLeaving } = pendingConsumption ?? { entries: [], afterLeaving: [] };
+  pendingConsumption = null;
+  const runAfterLeaving = (): void => afterLeaving.forEach((action) => action());
+  if (canLeaveTogether(entries)) {
+    leaveEntries(entries, runAfterLeaving);
+  } else {
+    runAfterLeaving();
+  }
+}
+
+function consumeEntries(entries: OverlayEntry[], afterLeaving?: () => void): void {
+  if (pendingConsumption === null) {
+    pendingConsumption = { entries: [], afterLeaving: [] };
+    queueMicrotask(flushConsumption);
+  }
+  pendingConsumption.entries.push(...entries);
+  if (afterLeaving !== undefined) {
+    pendingConsumption.afterLeaving.push(afterLeaving);
+  }
 }
 
 export function useOverlayHistory({
@@ -22,8 +206,7 @@ export function useOverlayHistory({
   historyKey = DEFAULT_OVERLAY_HISTORY_KEY,
   enabled = true,
 }: UseOverlayHistoryOptions): (action: () => void) => void {
-  const entryIdRef = useRef<string | null>(null);
-  const pushedUrlRef = useRef<string | null>(null);
+  const entryRef = useRef<OverlayEntry | null>(null);
   const closingFromHistoryRef = useRef(false);
   const onCloseRef = useRef(onClose);
 
@@ -31,27 +214,17 @@ export function useOverlayHistory({
     onCloseRef.current = onClose;
   }, [onClose]);
 
-  const isCurrentOverlayEntry = useCallback((): boolean => {
-    if (entryIdRef.current === null || typeof window === 'undefined') {
-      return false;
-    }
-    return getHistoryState()[historyKey] === entryIdRef.current;
-  }, [historyKey]);
+  const releaseEntry = useCallback((): OverlayEntry | null => {
+    const entry = entryRef.current;
+    entryRef.current = null;
+    return entry !== null && forgetEntry(entry) ? entry : null;
+  }, []);
 
   const pushOverlayEntry = useCallback((): void => {
-    if (typeof window === 'undefined' || entryIdRef.current !== null) {
+    if (typeof window === 'undefined' || entryRef.current !== null) {
       return;
     }
-    entryIdRef.current = createTransientId(historyKey);
-    pushedUrlRef.current = window.location.href;
-    window.history.pushState(
-      {
-        ...getHistoryState(),
-        [historyKey]: entryIdRef.current,
-      },
-      '',
-      window.location.href,
-    );
+    entryRef.current = openEntry(historyKey);
   }, [historyKey]);
 
   useEffect(() => {
@@ -62,20 +235,19 @@ export function useOverlayHistory({
 
   useEffect(() => {
     if (!open || !enabled || typeof window === 'undefined') {
-      entryIdRef.current = null;
-      pushedUrlRef.current = null;
+      releaseEntry();
       return undefined;
     }
 
     pushOverlayEntry();
 
     const handlePopState = (): void => {
-      if (entryIdRef.current === null || isCurrentOverlayEntry()) {
+      const entry = entryRef.current;
+      if (entry === null || isCurrentEntry(entry)) {
         return;
       }
       closingFromHistoryRef.current = true;
-      entryIdRef.current = null;
-      pushedUrlRef.current = null;
+      releaseEntry();
       onCloseRef.current();
       queueMicrotask(() => {
         closingFromHistoryRef.current = false;
@@ -86,26 +258,24 @@ export function useOverlayHistory({
 
     return () => {
       window.removeEventListener('popstate', handlePopState);
-      const shouldConsumeOverlayEntry = !closingFromHistoryRef.current
-        && isCurrentOverlayEntry()
-        && pushedUrlRef.current === window.location.href;
-      entryIdRef.current = null;
-      pushedUrlRef.current = null;
-      if (shouldConsumeOverlayEntry) {
-        window.history.back();
+      const entry = releaseEntry();
+      if (entry !== null && !closingFromHistoryRef.current && isCurrentEntry(entry)) {
+        consumeEntries([entry]);
       }
     };
-  }, [enabled, historyKey, isCurrentOverlayEntry, open, pushOverlayEntry]);
+  }, [enabled, historyKey, open, pushOverlayEntry, releaseEntry]);
 
-  // A new route would strand the overlay's same-URL history entry behind it.
+  // A new route would strand the overlay's same-URL history entry behind it,
+  // together with the entries of overlays stacked on this one (a step inside
+  // a dialog), so they all leave before the action runs.
   return useCallback((action: () => void): void => {
-    if (!isCurrentOverlayEntry()) {
+    const entry = entryRef.current !== null && isCurrentEntry(entryRef.current) ? releaseEntry() : null;
+    if (entry === null) {
       action();
       return;
     }
-    entryIdRef.current = null;
-    pushedUrlRef.current = null;
-    window.addEventListener('popstate', () => queueMicrotask(action), { once: true });
-    window.history.back();
-  }, [isCurrentOverlayEntry]);
+    const stackedEntries = [...openEntries].filter((open) => open.order > entry.order && isCurrentEntry(open));
+    stackedEntries.forEach(forgetEntry);
+    consumeEntries([entry, ...stackedEntries], action);
+  }, [releaseEntry]);
 }

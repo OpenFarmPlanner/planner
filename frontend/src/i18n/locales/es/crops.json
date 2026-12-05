@@ -1037,6 +1037,7 @@
     "dialogTitle": "Importar desde la biblioteca de cultivos",
     "openFullPage": "Abrir la biblioteca de cultivos",
     "importDialog": {
+      "backToList": "Volver a la lista",
       "noSelectionTitle": "La biblioteca de cultivos crece con la comunidad",
       "noSelectionDescription": "Comparte tus cultivos y variedades probados con los demás. Cuantas más fincas participen, mejor será la biblioteca para todos.",
       "shareHint": "Comparte tus propios cultivos con el icono <statusIcon/> junto al cultivo en tu lista de cultivos, o con «{{shareAction}}» en el cultivo."

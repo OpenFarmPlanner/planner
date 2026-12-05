@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { Button, Dialog, DialogActions, DialogTitle } from '@mui/material';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PublicCropLibraryDialog } from '../crop-library/components/PublicCropLibraryDialog';
 import type { PublicCrop } from '../api/types';
@@ -544,6 +545,210 @@ describe('PublicCropLibraryDialog', () => {
 
     expect(screen.getByText('Die Kulturbibliothek wächst mit der Community')).toBeInTheDocument();
     expect(searchInput).toHaveFocus();
+  });
+
+  it('returns from a mobile entry to the filtered results with the back control', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    renderDialog({ open: true, loading: false, error: null, importingId: null, crops: [crop, lettuceCrop, carrotCrop],
+      onClose, onSearch: vi.fn(), onImport: vi.fn() });
+    const filterLabel = i18n.t('filters.openAdvanced', { ns: 'crops' });
+    const growthDaysMinLabel = i18n.t('filters.growthDaysMin', { ns: 'crops' });
+
+    await user.type(screen.getByRole('textbox'), 'a');
+    await user.click(screen.getByRole('button', { name: filterLabel }));
+    await user.type(screen.getByLabelText(growthDaysMinLabel), '50');
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('option', { name: 'Salat' })).not.toBeInTheDocument();
+    await user.click(await screen.findByRole('option', { name: 'Tomate (Roma)' }));
+
+    expect(screen.getByRole('heading', { level: 6, name: 'Tomate (Roma)' })).toBeInTheDocument();
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    await waitFor(() => expect(window.history.state).toMatchObject({
+      openFarmPlannerPublicCropLibrary: expect.any(String),
+      openFarmPlannerPublicCropLibraryDetail: expect.any(String),
+    }));
+
+    await user.click(screen.getByRole('button', { name: 'Zurück zur Liste' }));
+
+    const selectedResult = await screen.findByRole('option', { name: 'Tomate (Roma)' });
+    await waitFor(() => expect(selectedResult).toHaveFocus());
+    expect(selectedResult).toHaveAttribute('aria-selected', 'true');
+    expect(screen.queryByRole('button', { name: 'Zurück zur Liste' })).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox')).toHaveValue('a');
+    expect(screen.getByRole('option', { name: 'Möhre' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Salat' })).not.toBeInTheDocument();
+    await waitFor(() => expect(window.history.state).not.toHaveProperty('openFarmPlannerPublicCropLibraryDetail'));
+    expect(window.history.state).toMatchObject({ openFarmPlannerPublicCropLibrary: expect.any(String) });
+    await user.click(screen.getByRole('button', { name: filterLabel }));
+    expect(screen.getByLabelText(growthDaysMinLabel)).toHaveValue(50);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('steps back from a mobile entry to the results on browser Back and closes on the next Back', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    renderDialog({ open: true, loading: false, error: null, importingId: null, crops: [crop, lettuceCrop],
+      onClose, onSearch: vi.fn(), onImport: vi.fn() });
+
+    await user.click(await screen.findByRole('option', { name: 'Tomate' }));
+    expect(screen.getByRole('heading', { level: 6, name: 'Tomate (Roma)' })).toBeInTheDocument();
+    await waitFor(() => expect(window.history.state).toMatchObject({
+      openFarmPlannerPublicCropLibraryDetail: expect.any(String),
+    }));
+
+    act(() => {
+      window.history.back();
+    });
+
+    const selectedResult = await screen.findByRole('option', { name: 'Tomate (Roma)' });
+    await waitFor(() => expect(selectedResult).toHaveFocus());
+    expect(screen.queryByRole('heading', { level: 6, name: 'Tomate (Roma)' })).not.toBeInTheDocument();
+    expect(window.history.state).toMatchObject({ openFarmPlannerPublicCropLibrary: expect.any(String) });
+    expect(window.history.state).not.toHaveProperty('openFarmPlannerPublicCropLibraryDetail');
+    expect(onClose).not.toHaveBeenCalled();
+
+    act(() => {
+      window.history.back();
+    });
+
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  });
+
+  it('keeps Escape returning from a mobile entry to the results and closing from the list', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    renderDialog({ open: true, loading: false, error: null, importingId: null, crops: [crop, lettuceCrop],
+      initialSelectedId: crop.id, onClose, onSearch: vi.fn(), onImport: vi.fn() });
+
+    expect(await screen.findByRole('heading', { level: 6, name: 'Tomate (Roma)' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+
+    const selectedResult = await screen.findByRole('option', { name: 'Tomate (Roma)' });
+    await waitFor(() => expect(selectedResult).toHaveFocus());
+    expect(onClose).not.toHaveBeenCalled();
+
+    await user.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the desktop split view without a back control or step history entry', async () => {
+    mockDesktopViewport();
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    renderDialog({ open: true, loading: false, error: null, importingId: null, crops: [crop, lettuceCrop],
+      onClose, onSearch: vi.fn(), onImport: vi.fn() });
+
+    await user.click(await screen.findByRole('option', { name: 'Tomate' }));
+
+    expect(screen.getByRole('heading', { level: 6, name: 'Tomate (Roma)' })).toBeInTheDocument();
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Zurück zur Liste' })).not.toBeInTheDocument();
+    expect(window.history.state).toEqual({ page: 'crops' });
+    await user.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves both mobile history entries before opening the full library from an entry', async () => {
+    const user = userEvent.setup();
+    const goSpy = vi.spyOn(window.history, 'go');
+    const onClose = vi.fn();
+    const historyStatesOnArrival: unknown[] = [];
+    function ClosableDialog() {
+      const [open, setOpen] = useState(true);
+      return (
+        <PublicCropLibraryDialog open={open} loading={false} error={null} importingId={null} crops={[crop, lettuceCrop]}
+          onClose={() => { onClose(); setOpen(false); }} onSearch={vi.fn()} onImport={vi.fn()} />
+      );
+    }
+    function FullLibraryPage() {
+      historyStatesOnArrival.push(window.history.state);
+      return <h1>Full library</h1>;
+    }
+    render(
+      <MemoryRouter initialEntries={['/app/crops']}>
+        <Routes>
+          <Route path="/app/crops" element={<ClosableDialog />} />
+          <Route path="/app/crop-library" element={<FullLibraryPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await user.click(await screen.findByRole('option', { name: 'Tomate' }));
+    await waitFor(() => expect(window.history.state).toMatchObject({
+      openFarmPlannerPublicCropLibrary: expect.any(String),
+      openFarmPlannerPublicCropLibraryDetail: expect.any(String),
+    }));
+    const fullLibraryLink = screen.getByRole('link', { name: i18n.t('library.openFullPage', { ns: 'crops' }) });
+    expect(fullLibraryLink).toHaveAttribute('href', '/app/crop-library');
+
+    await user.click(fullLibraryLink);
+
+    expect(await screen.findByRole('heading', { name: 'Full library' })).toBeInTheDocument();
+    expect(historyStatesOnArrival[0]).toEqual({ page: 'crops' });
+    expect(goSpy).toHaveBeenCalledTimes(1);
+    expect(goSpy).toHaveBeenCalledWith(-2);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    goSpy.mockRestore();
+  });
+
+  it('lets Back close a dialog the page stacked on a mobile entry before returning to the results', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    const species: PublicCrop = { ...crop, id: 30, variety: '', crop_species: 101 };
+    const variety: PublicCrop = { ...crop, id: 31, crop_species: 101 };
+    function PageWithVarietyImport() {
+      const [varietyParent, setVarietyParent] = useState<PublicCrop | null>(null);
+      return (
+        <>
+          <PublicCropLibraryDialog open loading={false} error={null} importingId={null} crops={[species, variety, lettuceCrop]}
+            onClose={onClose} onSearch={vi.fn()} onImport={vi.fn()} onImportVarieties={setVarietyParent}
+            stackedDialogOpen={varietyParent !== null} onCloseStackedDialog={() => setVarietyParent(null)} />
+          <Dialog open={varietyParent !== null} aria-labelledby="stacked-variety-title">
+            <DialogTitle id="stacked-variety-title">Sorten auswählen</DialogTitle>
+            <DialogActions><Button onClick={() => setVarietyParent(null)}>Schließen</Button></DialogActions>
+          </Dialog>
+        </>
+      );
+    }
+    render(<MemoryRouter><PageWithVarietyImport /></MemoryRouter>);
+    const varietyDialog = () => screen.queryByRole('dialog', { name: 'Sorten auswählen' });
+    const historyKeys = () => Object.keys(window.history.state ?? {}).sort();
+    const entryKeys = ['openFarmPlannerPublicCropLibrary', 'openFarmPlannerPublicCropLibraryDetail', 'page'];
+
+    await user.click(await screen.findByRole('option', { name: 'Tomate' }));
+    await waitFor(() => expect(historyKeys()).toEqual(entryKeys));
+    await user.click(screen.getByRole('button', { name: i18n.t('library.varietyImport.action', { ns: 'crops' }) }));
+    expect(varietyDialog()).toBeInTheDocument();
+    await waitFor(() => expect(window.history.state).toHaveProperty('openFarmPlannerPublicCropLibraryStackedDialog'));
+
+    // Closing it with its own button consumes its entry and keeps the entry step.
+    await user.click(screen.getByRole('button', { name: 'Schließen' }));
+    await waitFor(() => expect(varietyDialog()).not.toBeInTheDocument());
+    await waitFor(() => expect(historyKeys()).toEqual(entryKeys));
+    expect(screen.getByRole('heading', { level: 6, name: 'Tomate' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: i18n.t('library.varietyImport.action', { ns: 'crops' }) }));
+    await waitFor(() => expect(window.history.state).toHaveProperty('openFarmPlannerPublicCropLibraryStackedDialog'));
+    act(() => {
+      window.history.back();
+    });
+
+    await waitFor(() => expect(varietyDialog()).not.toBeInTheDocument());
+    expect(screen.getByRole('heading', { level: 6, name: 'Tomate' })).toBeInTheDocument();
+    expect(historyKeys()).toEqual(entryKeys);
+
+    act(() => {
+      window.history.back();
+    });
+    const selectedResult = await screen.findByRole('option', { name: 'Tomate' });
+    await waitFor(() => expect(selectedResult).toHaveFocus());
+    expect(onClose).not.toHaveBeenCalled();
+
+    act(() => {
+      window.history.back();
+    });
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   });
 
   it('shows the community contribution empty state on mobile when the library is empty', async () => {

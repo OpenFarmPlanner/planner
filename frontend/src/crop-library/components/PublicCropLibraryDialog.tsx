@@ -1,6 +1,6 @@
 import { alpha } from '@mui/material/styles';
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Link as RouterLink } from 'react-router';
+import { useCallback, useEffect, useMemo, useState, type MouseEvent, type ReactNode } from 'react';
+import { Link as RouterLink, useNavigate } from 'react-router';
 import { Trans } from 'react-i18next';
 import { useTranslation } from '../../i18n';
 import { DisabledActionTooltip } from '../../components/DisabledActionTooltip';
@@ -19,10 +19,12 @@ import {
   useMediaQuery,
   useTheme,
 } from '@mui/material';
+import ArrowBackOutlinedIcon from '@mui/icons-material/ArrowBackOutlined';
 import SpaOutlinedIcon from '@mui/icons-material/SpaOutlined';
 import { useOverlayHistory } from '../../hooks/useOverlayHistory';
 import { PublicCropHierarchyList } from '../../crops/PublicCropHierarchyList';
 import { CropLibraryStatusCircle } from '../../crops/CropLibraryStatusIcon';
+import { MOBILE_TOUCH_TARGET_SIZE } from '../../crops/cropHierarchyRowSx';
 import { usePlantFamilies } from '../../crops/plantFamilies';
 import { CropSearchFilterButton, CropSearchToolbar } from '../../crops/CropSearchToolbar';
 import { formatAnnualHarvestWindow } from '../../crops/annualHarvestWindow';
@@ -56,6 +58,9 @@ interface PublicCropLibraryDialogProps {
   onImportVarieties?: (crop: PublicCrop) => void;
   activeProjectId?: number | null;
   onBatchComplete?: (result: PublicCropBatchImportResult) => Promise<void>;
+  /** Whether the page shows a dialog it opened from an entry (variety import, link to an existing crop) on top. */
+  stackedDialogOpen?: boolean;
+  onCloseStackedDialog?: () => void;
 }
 
 const previewBadgeSx = {
@@ -66,6 +71,9 @@ const previewBadgeSx = {
 } as const;
 
 const PUBLIC_CROP_LIBRARY_HISTORY_KEY = 'openFarmPlannerPublicCropLibrary';
+const PUBLIC_CROP_LIBRARY_DETAIL_HISTORY_KEY = 'openFarmPlannerPublicCropLibraryDetail';
+const PUBLIC_CROP_LIBRARY_STACKED_DIALOG_HISTORY_KEY = 'openFarmPlannerPublicCropLibraryStackedDialog';
+const FULL_LIBRARY_PATH = '/app/crop-library';
 
 function LibraryEmptyState({
   title,
@@ -147,6 +155,8 @@ export function PublicCropLibraryDialog({
   onImportVarieties,
   activeProjectId,
   onBatchComplete,
+  stackedDialogOpen = false,
+  onCloseStackedDialog,
 }: PublicCropLibraryDialogProps) {
   const { t, i18n } = useTranslation('crops');
   const plantFamilies = usePlantFamilies();
@@ -159,6 +169,7 @@ export function PublicCropLibraryDialog({
   const isFilterPopoverOpen = Boolean(filterAnchorEl);
   const activeFilterCount = countActivePublicCropFilters(filters);
   const [mobileStep, setMobileStep] = useState<'list' | 'detail'>('list');
+  const [focusSelectedResult, setFocusSelectedResult] = useState(false);
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
   const useMobileFilterLayout = useMediaQuery(theme.breakpoints.down('md'));
@@ -175,6 +186,7 @@ export function PublicCropLibraryDialog({
         setFilters(EMPTY_PUBLIC_CROP_FILTERS);
         setFilterAnchorEl(null);
         setMobileStep(initialSelectedId ? 'detail' : 'list');
+        setFocusSelectedResult(false);
       });
       return () => {
         cancelled = true;
@@ -192,6 +204,7 @@ export function PublicCropLibraryDialog({
         setFilters(EMPTY_PUBLIC_CROP_FILTERS);
         setFilterAnchorEl(null);
         setMobileStep('list');
+        setFocusSelectedResult(false);
       });
     }
   }, [open]);
@@ -219,12 +232,45 @@ export function PublicCropLibraryDialog({
     onClose();
   }, [clearBatchSelection, onClose]);
 
-  useOverlayHistory({
+  const isMobileDetailStep = useMobileFilterLayout && mobileStep === 'detail';
+  const returnToResults = useCallback((): void => {
+    setFocusSelectedResult(true);
+    setMobileStep('list');
+  }, []);
+
+  const leaveOverlayHistory = useOverlayHistory({
     open,
     onClose: closeDialog,
     historyKey: PUBLIC_CROP_LIBRARY_HISTORY_KEY,
     enabled: useMobileFilterLayout,
   });
+  // The detail step stacks its own entry on the dialog's, so Back returns to
+  // the results first and closes the dialog only from the list.
+  useOverlayHistory({
+    open: open && isMobileDetailStep,
+    onClose: returnToResults,
+    historyKey: PUBLIC_CROP_LIBRARY_DETAIL_HISTORY_KEY,
+  });
+  // A dialog the page opens from an entry has no entry of its own, so it
+  // stacks one here: Back closes it first and leaves the entry underneath.
+  useOverlayHistory({
+    open: open && stackedDialogOpen,
+    onClose: () => onCloseStackedDialog?.(),
+    historyKey: PUBLIC_CROP_LIBRARY_STACKED_DIALOG_HISTORY_KEY,
+    enabled: useMobileFilterLayout,
+  });
+
+  const navigate = useNavigate();
+  // The link keeps its href for new tabs; a plain click leaves the dialog's
+  // history entries first, so Back from the full library returns to the page.
+  const openFullLibrary = (event: MouseEvent<HTMLAnchorElement>): void => {
+    closeDialog();
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+      return;
+    }
+    event.preventDefault();
+    leaveOverlayHistory(() => navigate(FULL_LIBRARY_PATH));
+  };
 
   useEffect(() => {
     if (loading || (initialSelectedId && selectedId === initialSelectedId && crops.length === 0)) {
@@ -259,6 +305,7 @@ export function PublicCropLibraryDialog({
     setSelectedId(crop.id);
     setIsSpeciesView(kind === 'species');
     setMobileStep('detail');
+    setFocusSelectedResult(false);
   }, []);
 
   const hasLibraryEntries = crops.length > 0;
@@ -284,8 +331,8 @@ export function PublicCropLibraryDialog({
   ) : undefined;
 
   const handleDialogClose = (): void => {
-    if (useMobileFilterLayout && mobileStep === 'detail') {
-      setMobileStep('list');
+    if (isMobileDetailStep) {
+      returnToResults();
       return;
     }
     closeDialog();
@@ -377,6 +424,16 @@ export function PublicCropLibraryDialog({
 
         {error ? <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert> : null}
 
+        {isMobileDetailStep ? (
+          <Button
+            startIcon={<ArrowBackOutlinedIcon />}
+            onClick={returnToResults}
+            sx={{ alignSelf: 'flex-start', flexShrink: 0, minHeight: MOBILE_TOUCH_TARGET_SIZE, mt: -1, mb: 1 }}
+          >
+            {t('library.importDialog.backToList')}
+          </Button>
+        ) : null}
+
         <Box sx={{ position: 'relative', display: 'grid', gridTemplateColumns: useMobileFilterLayout ? '1fr' : { xs: '1fr', md: '1.2fr 1fr' }, gap: 2, minHeight: 0, flex: 1 }}>
           {loading ? (
             <Box sx={{ position: 'absolute', inset: 0, display: 'flex', justifyContent: 'center', alignItems: 'center', bgcolor: (theme) => alpha(theme.palette.background.paper, 0.6), zIndex: 1 }}>
@@ -392,6 +449,7 @@ export function PublicCropLibraryDialog({
                 isSpeciesView={isSpeciesView}
                 storageKey="publicCropLibraryDialog"
                 searchQuery={query}
+                autoFocusSelected={useMobileFilterLayout && focusSelectedResult}
                 ariaLabel={t('library.dialogTitle')}
                 onSelect={(crop, { kind }) => selectCropFromList(crop, kind)}
                 emptyState={useMobileFilterLayout ? (
@@ -477,7 +535,7 @@ export function PublicCropLibraryDialog({
         </Box>
       </DialogContent>
       <DialogActions sx={{ px: isMobile ? 1.25 : useMobileFilterLayout ? 1.5 : 3, py: isMobile ? 1 : 1.5, flexShrink: 0, bgcolor: 'background.paper', gap: 1, flexWrap: 'wrap' }}>
-        <Button component={RouterLink} to="/app/crop-library" onClick={closeDialog} sx={{ mr: 'auto' }}>
+        <Button component={RouterLink} to={FULL_LIBRARY_PATH} onClick={openFullLibrary} sx={{ mr: 'auto' }}>
           {t('library.openFullPage')}
         </Button>
         <Button onClick={closeDialog}>{t('form.cancel')}</Button>
