@@ -1756,10 +1756,14 @@ test.describe('individual plants on a phone', () => {
     expect(await french.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
     await testInfo.attach('individual-plants-phone-french', { body: await french.screenshot(), contentType: 'image/png' });
     await page.setViewportSize({ width: 800, height: 375 });
-    // The origin and bounds guidance sits in the collapsed manual-coordinates section (#1575).
+    // The selected plant has its own collapsed coordinate help, even in landscape.
     await expect(french.getByText(/Depuis le coin supérieur gauche/)).toBeHidden();
     await french.getByRole('button', { name: 'Plants (4)' }).tap();
-    await expect(french.getByText(/Depuis le coin supérieur gauche/)).toBeVisible();
+    const frenchProperties = french.getByTestId('selected-plant-properties');
+    await expect(frenchProperties).toHaveAccessibleName('Plant 1');
+    await expect(frenchProperties.getByText(/Depuis le coin supérieur gauche/)).toBeHidden();
+    await frenchProperties.getByRole('button', { name: 'Aide sur les coordonnées' }).tap();
+    await expect(frenchProperties.getByText(/Depuis le coin supérieur gauche/)).toBeVisible();
     expect(await french.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
   });
 });
