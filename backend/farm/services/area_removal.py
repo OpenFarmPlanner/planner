@@ -887,6 +887,11 @@ def undo_area_removal(project: Project, batch: BatchOperation, *, actor_label: s
         if batch.reverted_at is not None:
             raise GeometryChangeConflict('geometry_undo_done', 'This removal was already undone.')
         _, before_logical = _graphic_history_state(project, context.get('location_id'))
+        after_logical = context.get('_after_logical')
+        if after_logical is not None and before_logical != after_logical:
+            raise GeometryChangeConflict(
+                'geometry_undo_changed', 'The Graphic layout changed since the removal.',
+            )
         retired = _checked_retirements(project, batch)
         if context.get('_harvest_ids') and (harvest_guard(project, context['_harvest_ids'])
                                              != context['_harvest_guard']):

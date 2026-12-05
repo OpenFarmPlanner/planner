@@ -809,6 +809,8 @@ class GraphicLayoutRemovalTest(AreaRemovalTestCase):
         self.assertEqual(removed.status_code, 200, removed.data)
         batch = BatchOperation.objects.get(pk=removed.data['batch_id'])
         batch.context['location_id'] = Location.objects.latest('pk').pk + 1
+        batch.context.pop('_after_logical')
+        batch.context.pop('_after_history_revision')
         batch.save(update_fields=['context'])
 
         undone = self.client.post(f'{HISTORY_BATCH_URL}{batch.pk}/revert/')
