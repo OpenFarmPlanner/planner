@@ -2108,6 +2108,7 @@ export interface CropImportRowResult {
   status: 'created' | 'updated' | 'skipped' | 'duplicate' | 'error' | 'companions_applied';
   crop_id?: number;
   duplicate_of_index?: number;
+  species_changed?: boolean;
 }
 
 export interface CropImportApplyResult {

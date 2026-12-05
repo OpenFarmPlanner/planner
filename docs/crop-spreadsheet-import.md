@@ -368,11 +368,13 @@ that language with its localized name. Reciprocal existing crops, including
 varieties whose Kultur stays the same, share the first planned relation and
 its kind. If a row both changes its crop species and specifies neighbours,
 the preview flags those additional fields for confirmation without comparing
-them against the old Kultur. A conflicting
-kind in a later row produces a warning; the preview does not count the same
-pair twice. An empty diff with no additional writable fields means the row has
-no detected changes. The frontend partitions the preview in `cropImportPreview.ts` and
-never compares values itself:
+them against the old Kultur. Other existing rows with neighbour inputs also
+require confirmation when the file changes a crop species reference, since
+the new Kultur can change what a neighbour name resolves to. A conflicting
+kind in a later row produces a warning when the pair can be compared. The
+preview does not count the same pair twice. An empty diff with no additional
+writable fields means the row has no detected changes. The frontend partitions
+the preview in `cropImportPreview.ts` and never compares values itself:
 
 - **New crops** to add, with their values.
 - **Changed crops** (heading "Überschreiben möglich"), listing only the
@@ -403,11 +405,13 @@ Apply decides "unchanged" again, against the crop as it is then: the browser
 sends every valid row, neighbours included, and the `crops` phase skips a
 confirmed match whose diff (fields, timing windows, supplier data and
 neighbours, as in the preview) is still empty. It counts as `skipped`
-("übersprungen") without a write, revision or `updated_at` change and gets
-no companion step. A phased import keeps its own plan of reciprocal pairs
-across successful crop requests so a repeated relation does not cause a
-second crop write or inflate the update count. A crop edited in another tab after the preview is
-therefore updated like any other confirmed match. A row that sets another
+("übersprungen") without a write, revision or `updated_at` change. If any crop
+write changed its species, the companion phase checks skipped rows' neighbour
+inputs against the updated relations too. A phased import keeps its own plan
+of reciprocal pairs across successful crop requests so a repeated relation
+does not cause a second crop write or inflate the update count. A crop edited
+in another tab after the preview is updated like any other confirmed match.
+A row that sets another
 writable field the diff does not compare is flagged in the preview for update
 confirmation and still passed to the serializer. The legacy unphased request
 skips the same rows and still reports their neighbour conflicts.
@@ -435,8 +439,10 @@ Phases:
    only to recognize an unchanged row (see above); linking them is deferred.
    Crop writes return one `results` receipt per item: `created`, `updated`,
    `skipped`, `duplicate` or `error`; successful writes and skipped matches
-   include `crop_id`. Existing crops still require `confirm_updates`.
+   include `crop_id`. Writes that change an existing species reference also
+   return `species_changed: true`. Existing crops still require `confirm_updates`.
 2. `companions`: acknowledged created/updated rows with companion fields,
+   plus confirmed skipped rows with companion fields after a species change,
    in original file order, using `{crop_id, good_companions?, bad_companions?}`.
    IDs must belong to the active project. Existing additive merge, reciprocal
    pairs, first-kind-wins conflicts, reasons and localized note rules apply.

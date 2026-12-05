@@ -176,7 +176,17 @@ export async function previewCropImportBatches(
     }
     progress({ stage: 'preview', completed: results.length, total: payload.length });
   }
-  return results.sort((a, b) => a.index - b.index);
+  results.sort((a, b) => a.index - b.index);
+  if (!results.some(row => row.diff?.some(change => change.field === 'crop_species'))) return results;
+  // A relink can affect neighbours named by other rows, including aliases
+  // whose target is known only to the backend. The old pair may not survive.
+  return results.map(row => row.status === 'update_candidate' && !row.error
+    && hasCompanions(payload[row.index]) ? {
+      ...row,
+      diff: row.diff?.filter(change => !companionFields.some(field => field === change.field)),
+      has_uncompared_fields: true,
+      companions: row.companions && { ...row.companions, conflicts: undefined },
+    } : row);
 }
 
 function validateReceipts(response: CropImportApplyResult, count: number, companions: boolean): void {
@@ -224,6 +234,7 @@ export async function applyCropImportBatches(
   progress: ProgressCallback,
 ): Promise<BatchedImportResult> {
   const operation = { import_operation_id: crypto.randomUUID() };
+  let speciesChanged = false;
   const outcomes: ImportOutcome[] = payload.map((_, index) => ({ index, status: 'not_sent' }));
   const result: BatchedImportResult = {
     created_count: 0, updated_count: 0, skipped_count: 0, duplicate_count: 0,
@@ -263,8 +274,12 @@ export async function applyCropImportBatches(
         validateReceipts(response, batch.length, stage === 'companions');
         for (const receipt of response.results!) {
           const index = batch[receipt.index].index;
-          if (stage === 'crops') Object.assign(outcomes[index], { status: receipt.status, crop_id: receipt.crop_id });
-          else outcomes[index].companions = receipt.status === 'error' ? 'error' : 'applied';
+          if (stage === 'crops') {
+            Object.assign(outcomes[index], { status: receipt.status, crop_id: receipt.crop_id });
+            speciesChanged ||= receipt.species_changed === true;
+          } else {
+            outcomes[index].companions = receipt.status === 'error' ? 'error' : 'applied';
+          }
         }
         result.errors.push(...response.errors.map(row => ({ ...row, index: batch[row.index].index })));
         result.created_count += response.created_count;
@@ -298,8 +313,10 @@ export async function applyCropImportBatches(
     return true;
   };
 
-  const candidates = (): IndexedRow[] => outcomes.filter(row => ['created', 'updated'].includes(row.status)
-    && hasCompanions(payload[row.index])).map(row => ({
+  const candidates = (): IndexedRow[] => outcomes.filter(row => (
+    row.status === 'created' || row.status === 'updated'
+    || (row.status === 'skipped' && options.confirm_updates && speciesChanged)
+  ) && hasCompanions(payload[row.index])).map(row => ({
     index: row.index, data: {
       crop_id: row.crop_id,
       ...Object.fromEntries(companionFields.filter(key => key in payload[row.index])

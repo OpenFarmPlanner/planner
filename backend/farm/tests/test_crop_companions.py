@@ -503,19 +503,37 @@ class CompanionImportTests(CropCompanionTestCase):
         new_species = CropSpecies.objects.create(name='New tomato species')
         self.tomato.crop_species = old_species
         self.tomato.save()
-        Crop.objects.create(name='New tomato', crop_species=new_species, project=self.project)
-        Crop.objects.create(
-            name='Tomate', variety='Salat', crop_species=old_species, project=self.project,
+        new_kultur = Crop.objects.create(
+            name='New tomato', crop_species=new_species, project=self.project,
+        )
+        variety = Crop.objects.create(
+            name='Salattomate', variety='Salat', crop_species=old_species, project=self.project,
         )
         self.relate(self.tomato, self.potato, kind=CropCompanion.KIND_GOOD)
         response = self.client.post(PREVIEW_URL, [{
-            'name': 'Tomate', 'variety': 'Salat', 'crop_species': new_species.pk,
+            'name': 'Salattomate', 'variety': 'Salat', 'crop_species': new_species.pk,
             'bad_companions': [{'name': 'Kartoffel'}],
         }], format='json')
         result = response.data['results'][0]
         self.assertEqual([entry['field'] for entry in result['diff']], ['crop_species'])
         self.assertTrue(result['has_uncompared_fields'])
         self.assertNotIn('conflicts', result['companions'])
+
+        neighbours = {'good_companions': [{'name': 'Salattomate'}]}
+        results = self.apply_crop_phase([
+            {'name': 'Kartoffel', **neighbours},
+            {'name': 'Salattomate', 'variety': 'Salat', 'crop_species': new_species.pk},
+        ])
+        self.assertEqual(results, [
+            {'index': 0, 'status': 'skipped', 'crop_id': self.potato.pk},
+            {'index': 1, 'status': 'updated', 'crop_id': variety.pk, 'species_changed': True},
+        ])
+        linked = self.client.post(APPLY_URL, {
+            'phase': 'companions', 'items': [{'crop_id': self.potato.pk, **neighbours}],
+        }, format='json')
+        self.assertEqual(linked.status_code, 200, linked.data)
+        self.assertEqual(linked.data['companions']['created'], 1)
+        self.assertTrue(CropCompanion.objects.filter(companion_crop=new_kultur).exists())
 
     def test_stable_variety_shares_its_kultur_pair_with_a_reciprocal_row(self) -> None:
         Crop.objects.create(name='Tomate', variety='Salat', project=self.project)

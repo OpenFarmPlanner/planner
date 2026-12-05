@@ -882,6 +882,7 @@ def apply_crop_import(
                 {'index': idx, **issue} for issue in [*germination_issues, *row_timing_issues]
             )
             _check_offer_import(matching_crop, offer_import)
+            previous_species = matching_crop.crop_species_id if matching_crop else None
             no_changes, staged = unchanged.check(
                 matching_crop, crop_data, supplier_names, offer_import, companions,
             )
@@ -895,8 +896,14 @@ def apply_crop_import(
                 continue
             if result_status != 'skipped':
                 unchanged.record(staged)
-            results.append({'index': idx, 'status': result_status, 'crop_id': saved.pk})
-            # A skipped row's neighbours write nothing, but a conflict is still reported.
+            species_changed = (
+                matching_crop is not None and saved.crop_species_id != previous_species
+            )
+            results.append({
+                'index': idx, 'status': result_status, 'crop_id': saved.pk,
+                **({'species_changed': True} if species_changed else {}),
+            })
+            # Unphased clients still need the companion result for skipped rows.
             if companions:
                 companion_rows.append((saved, companions))
         except Exception as error:
