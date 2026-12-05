@@ -55,6 +55,17 @@ it('makes a plant-health import diff reviewable and distinguishes a clear from i
     .toBe(`Schädlinge und Krankheiten: ${translate('plantHealth.emptySelection')} → ${translate('plantHealth.unspecified')}`);
 });
 
+it('shows image operations and the names of changed crop references without database IDs', () => {
+  const translate = i18n.getFixedT('de', 'crops');
+  const line = (field: string, current: unknown, next: unknown) =>
+    formatImportDiffChange({ field, current, new: next }, translate, 'de');
+  expect(line('image_file_id', false, true)).toBe('Bild hinzufügen');
+  expect(line('image_file_id', true, true)).toBe('Bild ersetzen');
+  expect(line('image_file_id', true, false)).toBe('Bild entfernen');
+  expect(line('supplier_id', 'Hof A', 'Hof B')).toBe('Lieferant: Hof A → Hof B');
+  expect(line('crop_species', 'Möhre', 'Pastinake')).toBe('Kulturart: Möhre → Pastinake');
+});
+
 it('retains original JSON positions through non-record and invalid-name filtering', () => {
   const result = analyzeCropImportJson('[null, {"name":"A"}, [], {}, {"name":"B"}]', t);
   expect(result).toMatchObject({ status: 'ready', rowNumbers: [2, 5],

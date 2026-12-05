@@ -173,6 +173,10 @@ const formatCompanionDiffChange = (change: ImportDiffChange, t: TFunction<'crops
 export const formatImportDiffChange = (change: ImportDiffChange, t: TFunction<'crops'>, language: string): string => {
   if (isOfferDiffChange(change)) return formatOfferDiffChange(change, t);
   if (change.field in COMPANION_COLUMN_KEYS) return formatCompanionDiffChange(change, t, language);
+  if (change.field === 'image_file_id') {
+    if (!change.current) return t('import.imageAdded');
+    return change.new ? t('import.imageReplaced') : t('import.imageRemoved');
+  }
   return `${getCropFieldLabel(change.field, t)}: ${formatImportValue(change.current, change.field, t)}`
     + ` → ${formatImportValue(change.new, change.field, t)}`;
 };

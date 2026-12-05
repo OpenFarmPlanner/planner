@@ -352,6 +352,58 @@ class CropImportAPITest(DRFAPITestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data['results'][0]['diff'], [])
 
+    def test_explicit_references_are_compared_individually_and_identical_values_are_skipped(self):
+        crop = Crop.objects.create(project=self.project, name='Reference test')
+        image = MediaFile.objects.create(project=self.project, storage_path='crops/reference.png')
+        another_image = MediaFile.objects.create(project=self.project, storage_path='crops/replacement.png')
+        species = CropSpecies.objects.create(name='Reference species')
+        for field, attr, value, current, new in [
+            ('image_file_id', 'image_file_id', image.pk, False, True),
+            ('image_file_id', 'image_file_id', another_image.pk, True, True),
+            ('supplier_id', 'supplier_id', self.supplier.pk, None, self.supplier.name),
+            ('crop_species', 'crop_species_id', species.pk, None, species.name),
+            ('image_file_id', 'image_file_id', None, True, False),
+            ('supplier_id', 'supplier_id', None, self.supplier.name, None),
+            ('crop_species', 'crop_species_id', None, species.name, None),
+        ]:
+            with self.subTest(field=field, value=value):
+                row = {'name': crop.name, field: value}
+                preview = self.client.post('/api/crops/import/preview/', [row], format='json')
+                self.assertEqual(preview.data['results'][0]['diff'], [
+                    {'field': field, 'current': current, 'new': new},
+                ])
+                payload = {'items': [row], 'confirm_updates': True}
+                applied = self.client.post('/api/crops/import/apply/', payload, format='json')
+                self.assertEqual(applied.data['errors'], [])
+                self.assertEqual(applied.data['updated_count'], 1)
+                crop.refresh_from_db()
+                self.assertEqual(getattr(crop, attr), value)
+                updated_at = crop.updated_at
+                revisions = EntityRevision.objects.filter(project=self.project).count()
+
+                preview = self.client.post('/api/crops/import/preview/', [row], format='json')
+                self.assertEqual(preview.data['results'][0]['diff'], [])
+                repeated = self.client.post('/api/crops/import/apply/', payload, format='json')
+                self.assertEqual(repeated.data['errors'], [])
+                self.assertEqual(repeated.data['skipped_count'], 1)
+                crop.refresh_from_db()
+                self.assertEqual(crop.updated_at, updated_at)
+                self.assertEqual(EntityRevision.objects.filter(project=self.project).count(), revisions)
+
+    def test_preview_rejects_references_from_another_project(self):
+        other = Project.objects.create(name='Other Project', slug='other-reference-project')
+        image = MediaFile.objects.create(project=other, storage_path='crops/other-reference.png')
+        supplier = Supplier.objects.create(project=other, name='Other project supplier')
+        for field, pk in [('image_file_id', image.pk), ('supplier_id', supplier.pk)]:
+            with self.subTest(field=field):
+                row = {'name': self.existing_crop.name, 'variety': self.existing_crop.variety, field: pk}
+                preview = self.client.post('/api/crops/import/preview/', [row], format='json')
+                result = preview.data['results'][0]
+                self.assertIn('error', result)
+                self.assertNotIn('diff', result)
+                self.assertNotIn(supplier.name, str(result))
+                self.assertNotIn(image.storage_path, str(result))
+
     def test_a_row_naming_another_supplier_updates_the_variety(self):
         """One crop per name and variety: another supplier is a change, not a new crop
         (which the serializer would reject as a duplicate)."""

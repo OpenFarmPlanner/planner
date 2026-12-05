@@ -68,6 +68,11 @@ from .timing_windows import (
 
 _ROW_SHAPE_ERROR = 'Entry must be an object with at least a "name" field.'
 _COMPANION_FIELDS = ('good_companions', 'bad_companions')
+_REFERENCE_FIELDS = ('image_file_id', 'supplier_id', 'crop_species')
+_PROJECT_REFERENCE_ERRORS = {
+    'image_file_id': 'image_file_project_mismatch',
+    'supplier_id': 'supplier_project_mismatch',
+}
 
 
 def _pop_companions(crop_data: dict) -> dict[str, Any]:
@@ -295,11 +300,12 @@ def _values_equal(import_value: Any, existing_value: Any) -> bool:
 
 def compute_crop_diff(
     existing_crop: Crop, import_data: dict, supplier_names: dict[str, str],
-    offer_import: OfferImport | None = None,
+    offer_import: OfferImport | None = None, *, language: str = 'de',
 ) -> list[dict]:
     """Field-by-field differences the import row would apply to the crop."""
     diff = []
-    existing_data = CropSerializer(existing_crop).data
+    serializer = CropSerializer(existing_crop)
+    existing_data = serializer.data
     effective_values = existing_data.get('effective_values') or {}
 
     for field in _COMPARABLE_FIELDS:
@@ -329,9 +335,43 @@ def compute_crop_diff(
                     'new': import_value,
                 })
 
+    diff.extend(_reference_diffs(existing_crop, import_data, serializer, language=language))
     diff.extend(_timing_window_diff(existing_crop, import_data))
     diff.extend(_supplier_diffs(existing_crop, import_data, supplier_names, offer_import))
     return diff
+
+
+def _reference_diffs(
+    crop: Crop, import_data: dict, serializer: CropSerializer, *, language: str,
+) -> list[dict]:
+    """Compare explicit references by ID, exposing only display values from the project."""
+    changes = []
+    for name in _REFERENCE_FIELDS:
+        if name not in import_data:
+            continue
+        field = serializer.fields[name]
+        incoming = field.run_validation(import_data[name])
+        scope_error = _PROJECT_REFERENCE_ERRORS.get(name)
+        if scope_error and incoming is not None and incoming.project_id != crop.project_id:
+            raise ValidationError({name: scope_error})
+        current_id = getattr(crop, f'{field.source}_id')
+        if current_id == (incoming.pk if incoming is not None else None):
+            continue
+        if name == 'image_file_id':
+            current_value, incoming_value = current_id is not None, incoming is not None
+        else:
+            current = getattr(crop, field.source)
+            if name == 'supplier_id':
+                current_value = current.name if current and current.project_id == crop.project_id else None
+                incoming_value = incoming.name if incoming else None
+            else:
+                region = crop.project.region
+                current_value = current.localized_name(language, region)[0] if current else None
+                incoming_value = incoming.localized_name(language, region)[0] if incoming else None
+                if current is not None and incoming is not None and current_value == incoming_value:
+                    current_value, incoming_value = current.name, incoming.name
+        changes.append({'field': name, 'current': current_value, 'new': incoming_value})
+    return changes
 
 
 def _supplier_diffs(
@@ -379,6 +419,8 @@ def _drop_supplier_input_naming_selection(crop_data: dict, matching_crop: Crop |
 
 def _supplier_diff(existing_crop: Crop, import_data: dict) -> dict | None:
     """The legacy supplier change a row would make, if it names another one."""
+    if 'supplier_id' in import_data:
+        return None  # The explicit reference takes precedence over the supplier name.
     import_supplier = import_data.get('supplier_name') or import_data.get('seed_supplier')
     if not normalize_supplier_name(import_supplier):
         return None
@@ -540,6 +582,7 @@ def preview_crop_import(
             _normalize_crop_family(crop_data)
             _strip_selection_inputs(crop_data)
             matching_crop = _match_import_row(project, crop_data)
+            _drop_supplier_input_naming_selection(crop_data, matching_crop)
             apply_plant_health_cell(crop_data, project.pk, matching_crop)
             apply_specific_property_cells(crop_data, matching_crop)
             companions, companion_changes = preview_import_companions(
@@ -557,7 +600,10 @@ def preview_crop_import(
                     'status': 'update_candidate',
                     'matched_crop_id': matching_crop.id,
                     'diff': [
-                        *compute_crop_diff(matching_crop, crop_data, supplier_names, offer_import),
+                        *compute_crop_diff(
+                            matching_crop, crop_data, supplier_names, offer_import,
+                            language=companion_note_language,
+                        ),
                         *companion_changes,
                     ],
                     'import_data': crop_data,
@@ -613,11 +659,10 @@ def _add_supplier_rows(
 def _undiffed_crop_fields() -> frozenset[str]:
     """Writable crop fields :func:`compute_crop_diff` does not compare.
 
-    A row setting one of them (``image_file_id``, ``supplier_id``, …; never
-    written by the app's own exports) is written, as its change cannot be ruled out.
+    A row setting one of them is written, as its change cannot be ruled out.
     """
     writable = {name for name, field in CropSerializer().fields.items() if not field.read_only}
-    return frozenset(writable - {*_COMPARABLE_FIELDS, 'supplier_name', 'timing_windows'})
+    return frozenset(writable - {*_COMPARABLE_FIELDS, *_REFERENCE_FIELDS, 'supplier_name', 'timing_windows'})
 
 
 class _UnchangedRowCheck:

@@ -364,7 +364,11 @@ never compares values itself:
 - **New crops** to add, with their values.
 - **Changed crops** (heading "Überschreiben möglich"), listing only the
   changed values; timing windows appear only when they change. Updates keep
-  the existing confirmation checkbox.
+  the existing confirmation checkbox. For JSON/API rows that explicitly
+  supply an image, legacy supplier or crop species, each reference is
+  compared by ID, including an explicit null. The preview describes the
+  image change and displays supplier and species names. Media and supplier
+  references must belong to the active project.
 - **Unchanged crops**: a count in a collapsed disclosure that lists them on
   demand. They are never called overwrite candidates.
 - **Duplicate rows**, as before.
@@ -388,9 +392,8 @@ confirmed match whose diff (fields, timing windows, supplier data and
 neighbours, as in the preview) is still empty. It counts as `skipped`
 ("übersprungen") without a write, revision or `updated_at` change and gets
 no companion step. A crop edited in another tab after the preview is
-therefore updated like any other confirmed match. A row that sets a writable
-field the diff does not compare (`image_file_id`, `supplier_id`, …; the app's
-own exports never do) is always written. The legacy unphased request skips
+therefore updated like any other confirmed match. A row that sets another
+writable field the diff does not compare is always written. The legacy unphased request skips
 the same rows and still reports their neighbour conflicts.
 
 ## Apply phases
