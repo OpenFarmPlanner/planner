@@ -965,7 +965,10 @@ const detailSectionGridSx = {
                         onSelect={isClickable ? selectRow : undefined}
                         expanded={expanded}
                         onToggle={hasChildren ? toggleRow : undefined}
-                        libraryLabel={libraryAction ? t(`library.${libraryAction.labelKey}`) : undefined}
+                        libraryLabel={libraryAction && (libraryTrigger || libraryAction.disabled)
+                          ? t(`library.${libraryAction.labelKey}`) : undefined}
+                        libraryReason={libraryAction?.disabled && libraryAction.tooltipKey
+                          ? t(`library.${libraryAction.tooltipKey}`) : undefined}
                         onLibraryAction={libraryTrigger ? () => handleListLibraryAction(node, libraryTrigger) : undefined}
                       />
                     </Box>

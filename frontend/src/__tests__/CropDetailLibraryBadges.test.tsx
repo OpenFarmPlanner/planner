@@ -184,6 +184,32 @@ describe('CropDetail list library status icons', () => {
     expect(onPublishCrop).toHaveBeenCalledTimes(1);
   });
 
+  it('explains a disabled library action from the keyboard row menu', async () => {
+    const pending = { ...tomatoSibling, public_crop_species_pending: true };
+    const onPublishCrop = vi.fn();
+    render(
+      <SelectionHarness crops={[localCrop, pending]} initialId={pending.id!} onPublishCrop={onPublishCrop} />,
+      { wrapper: MemoryRouter },
+    );
+
+    expect(rowIcon('Roma')).toHaveAttribute('tabindex', '-1');
+    fireEvent.click(screen.getByRole('button', { name: 'Weitere Aktionen — Tomate (Roma)' }));
+    const menu = screen.getByRole('menu');
+    const select = within(menu).getByRole('menuitem', { name: 'Kultur auswählen' });
+    const disabled = within(menu).getByRole('menuitem', { name: 'Kultur aktualisieren' });
+    expect(disabled).toHaveAttribute('aria-disabled', 'true');
+    expect(disabled).toHaveAccessibleDescription(
+      'Diese Funktion ist erst verfügbar, sobald der Kulturart-Vorschlag von einem Moderator geprüft wurde.',
+    );
+    await waitFor(() => expect(select).toHaveFocus());
+    fireEvent.keyDown(select, { key: 'ArrowDown' });
+    expect(disabled).toHaveFocus();
+    fireEvent.keyDown(disabled, { key: 'Enter' });
+    expect(menu).toBeVisible();
+    expect(apiMocks.publicUpdate).not.toHaveBeenCalled();
+    expect(onPublishCrop).not.toHaveBeenCalled();
+  });
+
   it('does not reopen the publishing wizard while the selected crop is being published', () => {
     const onPublishCrop = vi.fn();
     render(
