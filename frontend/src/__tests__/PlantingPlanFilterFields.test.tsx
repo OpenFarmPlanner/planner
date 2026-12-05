@@ -195,6 +195,18 @@ describe('PlantingPlanFilterFields', () => {
       expect(chip('Fruchtfolge', 'Nicht prüfbar')).toBeInTheDocument();
     });
 
+    it('combines planting patterns while keeping the crop filter', async () => {
+      const user = userEvent.setup();
+      const { search } = renderFields(withFilters({ cropKeys: ['Karotte'], plantingPatterns: ['rectangle'] }));
+
+      expect(chip('Pflanzmuster', 'Rechteck')).toHaveAttribute('aria-pressed', 'true');
+      await user.click(chip('Pflanzmuster', 'Reihen'));
+
+      expect(search.setFilters).toHaveBeenCalledWith(
+        expect.objectContaining({ cropKeys: ['Karotte'], plantingPatterns: ['rectangle', 'rows'] }),
+      );
+    });
+
     it('removes a value that was already selected', async () => {
       const user = userEvent.setup();
       const { search } = renderFields(withFilters({ cropKeys: ['Karotte', 'Tomate'] }));
