@@ -1,5 +1,5 @@
 import { cropAPI } from '../api/api';
-import type { CropImportApplyResult, CropImportRowResult } from '../api/types';
+import type { CompanionPairPlan, CropImportApplyResult, CropImportRowResult } from '../api/types';
 import type { ImportPreviewResult } from './cropsPageUtils';
 
 export const CROP_IMPORT_BATCH_ROWS = 200;
@@ -75,22 +75,25 @@ export async function previewCropImportBatches(
   const names = payload.some(hasCompanions)
     ? [...new Set(payload.map(row => row.name).filter((name): name is string => typeof name === 'string'))]
     : undefined;
-  const batches = buildCropImportBatches(payload.map((data, index) => ({ data, index })),
-    items => names || expectedProjectId !== undefined ? {
+  const previewBody = (items: ImportRow[], priorPlan?: CompanionPairPlan): unknown =>
+    names || expectedProjectId !== undefined || priorPlan ? {
       items, ...(names ? { known_crop_names: names } : {}),
       ...(expectedProjectId !== undefined ? { expected_project_id: expectedProjectId } : {}),
-    } : items);
-  const fetchPreview = async (batch: IndexedRow[]): Promise<ImportPreviewResult[]> => {
+      ...(priorPlan ? { prior_companion_plan: priorPlan } : {}),
+    } : items;
+  const batches = buildCropImportBatches(payload.map((data, index) => ({ data, index })), previewBody);
+  const fetchPreview = async (batch: IndexedRow[], priorPlan?: CompanionPairPlan) => {
     const rows = batch.map(row => row.data);
-    const response = expectedProjectId !== undefined ? await cropAPI.importPreview(rows, language, names, expectedProjectId)
-      : names ? await cropAPI.importPreview(rows, language, names)
-      : await cropAPI.importPreview(rows, language);
+    const response = priorPlan ? await cropAPI.importPreview(rows, language, names, expectedProjectId, priorPlan)
+      : expectedProjectId !== undefined ? await cropAPI.importPreview(rows, language, names, expectedProjectId)
+        : names ? await cropAPI.importPreview(rows, language, names)
+          : await cropAPI.importPreview(rows, language);
     const received = response.data.results;
     if (!Array.isArray(received) || received.length !== batch.length
       || new Set(received.map(row => row.index)).size !== batch.length) {
       throw new CropImportBatchError('invalid_response', batch[0].index);
     }
-    return received.map(row => {
+    const receivedRows = received.map(row => {
       const source = batch[row.index];
       const identity = row.normalized_identity;
       const validIdentity = identity !== null && identity !== undefined
@@ -107,15 +110,18 @@ export async function previewCropImportBatches(
           : batch[row.duplicate_of_index]?.index,
       };
     }).sort((a, b) => a.index - b.index);
+    return { rows: receivedRows, plan: response.data.companion_plan ?? {} };
   };
 
   const results: ImportPreviewResult[] = [];
   const first = new Map<string, number>();
+  const priorPlans: CompanionPairPlan = {};
   progress({ stage: 'preview', completed: 0, total: payload.length });
   for (const batch of batches) {
     const accepted: ImportPreviewResult[] = [];
     let discardedPlannedCompanions = false;
-    for (const row of await fetchPreview(batch)) {
+    const initial = await fetchPreview(batch);
+    for (const row of initial.rows) {
       const identity = row.normalized_identity;
       const key = identity && JSON.stringify([identity.name, identity.variety]);
       const previous = key ? first.get(key) : undefined;
@@ -135,14 +141,31 @@ export async function previewCropImportBatches(
         has_uncompared_fields: undefined, companions: undefined,
       });
     }
-    // A row accepted by this request can still be a duplicate elsewhere in
-    // the file. Rebuild only the affected batch's plan with the rows we keep.
-    const needsNewPlan = discardedPlannedCompanions
-      && accepted.some(row => hasCompanions(payload[row.index]));
-    const retained = needsNewPlan
-      ? await fetchPreview(accepted.map(row => ({ index: row.index, data: payload[row.index] })))
-      : accepted;
-    results.push(...retained);
+    // Keep only earlier state for pairs this request touched. Discarded
+    // duplicates must not contribute to the plan kept for the rest of the file.
+    const overlap = Object.fromEntries(
+      Object.keys(initial.plan).filter(key => key in priorPlans).map(key => [key, priorPlans[key]]),
+    );
+    const retained = accepted.map(row => ({ index: row.index, data: payload[row.index] }));
+    const priorPlan = Object.keys(overlap).length
+      && byteLength(previewBody(retained.map(row => row.data), overlap)) <= CROP_IMPORT_BATCH_BYTES
+      ? overlap : undefined;
+    const needsNewPlan = accepted.some(row => hasCompanions(payload[row.index]))
+      && (discardedPlannedCompanions || priorPlan !== undefined);
+    if (needsNewPlan) {
+      const replay = await fetchPreview(retained, priorPlan);
+      results.push(...replay.rows);
+      for (const [key, state] of Object.entries(replay.plan)) {
+        if (priorPlan || !(key in priorPlans)) priorPlans[key] = state;
+      }
+    } else {
+      results.push(...accepted);
+      if (!discardedPlannedCompanions) {
+        for (const [key, state] of Object.entries(initial.plan)) {
+          if (!(key in priorPlans)) priorPlans[key] = state;
+        }
+      }
+    }
     progress({ stage: 'preview', completed: results.length, total: payload.length });
   }
   return results.sort((a, b) => a.index - b.index);

@@ -2054,6 +2054,7 @@ export interface RotationCheckResponse {
 }
 
 export type CompanionKind = 'good' | 'bad';
+export type CompanionPairPlan = Record<string, [CompanionKind, Record<string, string>]>;
 
 export type CompanionReason =
   | 'competition'

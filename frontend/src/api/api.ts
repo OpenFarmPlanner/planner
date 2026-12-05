@@ -1,4 +1,4 @@
-import type { StagedPlantHealthMapping } from './types';
+import type { CompanionPairPlan, StagedPlantHealthMapping } from './types';
 import http from './httpClient';
 import { getCurrentUiLanguage } from '../i18n';
 import type {
@@ -232,7 +232,7 @@ export const cropAPI = {
   // Legacy import flow split into preview/apply endpoints.
   importPreview: (
     data: Record<string, unknown>[], companionNoteLanguage?: string, knownCropNames?: string[],
-    expectedProjectId?: number,
+    expectedProjectId?: number, priorCompanionPlan?: CompanionPairPlan,
   ) => http.post<{
     results: Array<{
       index: number;
@@ -240,6 +240,7 @@ export const cropAPI = {
       duplicate_of_index?: number;
       matched_crop_id?: number;
       diff?: Array<{ field: string; current: unknown; new: unknown }>;
+      has_uncompared_fields?: boolean;
       import_data: Record<string, unknown>;
       normalized_identity?: CropImportIdentity | null;
       error?: string;
@@ -247,9 +248,11 @@ export const cropAPI = {
       /** Only for rows naming neighbours: the names that would stay free text. */
       companions?: CompanionImportPreview;
     }>;
-  }>('/crops/import/preview/', knownCropNames || expectedProjectId !== undefined ? {
+    companion_plan?: CompanionPairPlan;
+  }>('/crops/import/preview/', knownCropNames || expectedProjectId !== undefined || priorCompanionPlan ? {
     items: data, ...(knownCropNames ? { known_crop_names: knownCropNames } : {}),
     ...(expectedProjectId !== undefined ? { expected_project_id: expectedProjectId } : {}),
+    ...(priorCompanionPlan ? { prior_companion_plan: priorCompanionPlan } : {}),
   } : data,
     { params: companionNoteLanguage ? { companion_note_language: companionNoteLanguage } : undefined }),
   importApply: (data: {

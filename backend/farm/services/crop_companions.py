@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import re
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Iterable, MutableMapping
 from dataclasses import dataclass, field
 from datetime import date
 from functools import cached_property
@@ -562,7 +562,7 @@ class ImportCompanionIndex:
         self.project_id = project_id
         self._relations = CompanionRelationIndex(project_id)
         self._by_kultur: dict[int, dict[tuple[str, Any], CropCompanion]] = {}
-        self.planned_pairs: dict[tuple[Any, ...], tuple[str, dict[str, str]]] = {}
+        self.planned_pairs: dict[str, tuple[str, dict[str, str]]] = {}
 
     @cached_property
     def _kulturen(self) -> KulturIndex:
@@ -595,7 +595,8 @@ def preview_import_companions(
     resolver: CompanionNameResolver,
     row: dict[str, Any],
     existing: Crop | None,
-    *, index: ImportCompanionIndex, language: str, track_planned_pairs: bool = False,
+    *, index: ImportCompanionIndex, language: str,
+    planned_pairs: MutableMapping[str, tuple[str, dict[str, str]]] | None = None,
 ) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
     """:func:`preview_row_companions` plus, for an existing crop, the changes its neighbours make.
 
@@ -607,9 +608,7 @@ def preview_import_companions(
     no change either, as apply keeps it; the preview lists its name under
     ``conflicts`` so the mismatch is not reported as current. A Kultur the
     import would create has no relations yet. Mirrors :func:`_apply_import_item`
-    without writing. A file preview shares planned crop pairs between rows.
-    Apply's unchanged check uses stored relations to keep retries and batches
-    independent of rows that have not yet applied their companions.
+    without writing. Callers may share planned crop pairs between rows.
     """
     items, warnings = _resolve_row_items(resolver, row)
     preview = _companion_preview(resolver, items, warnings)
@@ -621,7 +620,7 @@ def preview_import_companions(
     changes: list[dict[str, Any]] = []
     for kind, item in items:
         changes.extend(_import_item_changes(
-            index, kultur_id, kind, item, resolver, language, planned, conflicts, track_planned_pairs,
+            index, kultur_id, kind, item, resolver, language, planned, conflicts, planned_pairs,
         ))
     if conflicts:
         preview['conflicts'] = conflicts
@@ -656,34 +655,43 @@ def _import_item_changes(
     language: str,
     planned: dict[tuple[Any, ...], tuple[str, dict[str, str]]],
     conflicts: list[str],
-    track_planned_pairs: bool,
+    planned_pairs: MutableMapping[str, tuple[str, dict[str, str]]] | None,
 ) -> list[dict[str, Any]]:
     resolved = _preview_target(index, kultur_id, item['name'], resolver)
     if resolved is None:
         return []
     identity, key = resolved
     field_name = f'{kind}_companions'
-    if track_planned_pairs and kultur_id is not None and identity is not None and identity[0] == TARGET_CROP:
+    pair_key = None
+    plan: MutableMapping[Any, tuple[str, dict[str, str]]] = planned
+    if (
+        planned_pairs is not None and kultur_id is not None
+        and identity is not None and identity[0] == TARGET_CROP
+    ):
         # A crop pair has the same identity from either end.
-        key = tuple(sorted((kultur_id, identity[1])))
-        planned = index.planned_pairs
-    state = planned.get(key)
-    if state is None and kultur_id is not None and identity is not None:
+        first, second = sorted((kultur_id, identity[1]))
+        pair_key = f'{first}:{second}'
+        plan = planned_pairs
+    key = pair_key or key
+    state = plan.get(key)
+    if kultur_id is not None and identity is not None:
         existing = index.relation(kultur_id, identity)
-        if existing is not None:
+        if existing is not None and (state is None or state[0] != existing.kind):
             state = (existing.kind, notes_of(existing))
     if state is None:
-        planned[key] = (kind, _imported_notes({}, item, language, replace_notes=False))
+        plan[key] = (kind, _imported_notes({}, item, language, replace_notes=False))
         return [{
             'field': field_name, 'action': 'add', 'neighbour': item['name'],
             'current': None, 'new': item['name'],
         }]
     stored_kind, current = state
     if stored_kind != kind:
+        if pair_key is not None:
+            plan[key] = state
         conflicts.append(item['name'])
         return []
     notes = _imported_notes(current, item, language, replace_notes=False)
-    planned[key] = (kind, notes)
+    plan[key] = (kind, notes)
     return _note_changes(field_name, item['name'], current, notes, language)
 
 

@@ -472,7 +472,9 @@ class CompanionImportTests(CropCompanionTestCase):
         self.assertNotIn('conflicts', second['companions'])
 
     def test_preview_reconciles_reciprocal_new_relations_in_file_order(self) -> None:
-        first = {'name': 'Tomate', 'good_companions': [{'name': 'Kartoffel', 'note': 'Erste Notiz'}]}
+        first = {
+            'name': 'Tomate', 'good_companions': [{'name': 'Kartoffel', 'note': 'Erste Notiz'}],
+        }
         for second_kind in ('good', 'bad'):
             with self.subTest(second_kind=second_kind):
                 second = {'name': 'Kartoffel', f'{second_kind}_companions': [{'name': 'Tomate'}]}
@@ -488,12 +490,58 @@ class CompanionImportTests(CropCompanionTestCase):
                 self.assertFalse(CropCompanion.objects.exists())
 
         diff = self.preview_diff([
-            first, {'name': 'Kartoffel', 'good_companions': [{'name': 'Tomate', 'note': 'Zweite Notiz'}]},
+            first,
+            {'name': 'Kartoffel', 'good_companions': [{'name': 'Tomate', 'note': 'Zweite Notiz'}]},
         ])
         self.assertEqual(diff[1], [{
             'field': 'good_companions', 'action': 'update', 'neighbour': 'Tomate', 'language': 'de',
             'current': 'Erste Notiz', 'new': 'Zweite Notiz',
         }])
+
+    def test_preview_reuses_the_plan_for_a_pair_in_a_later_request(self) -> None:
+        rows = [
+            {'name': 'Tomate', 'good_companions': [{'name': 'Kartoffel'}]},
+            {'name': 'Kartoffel', 'bad_companions': [{'name': 'Tomate'}]},
+        ]
+        first = self.client.post(PREVIEW_URL, rows[:1], format='json')
+        self.assertEqual(first.status_code, 200, first.data)
+        next_batch = self.client.post(PREVIEW_URL, {
+            'items': rows[1:], 'prior_companion_plan': first.data['companion_plan'],
+        }, format='json')
+        self.assertEqual(next_batch.status_code, 200, next_batch.data)
+        result = next_batch.data['results'][0]
+        self.assertEqual(result['diff'], [])
+        self.assertEqual(result['companions']['conflicts'], ['Tomate'])
+        self.assertFalse(CropCompanion.objects.exists())
+
+    def test_apply_reciprocal_addition_skips_the_second_crop_write(self) -> None:
+        from uuid import uuid4
+
+        rows = [
+            {'name': 'Tomate', 'good_companions': [{'name': 'Kartoffel'}]},
+            {'name': 'Kartoffel', 'good_companions': [{'name': 'Tomate'}]},
+        ]
+        timestamp = self.potato.updated_at
+        crop_revisions = EntityRevision.objects.filter(entity_type='crop', object_id=self.potato.pk)
+        revision_count = crop_revisions.count()
+        for groups in ([rows], [rows[:1], rows[1:]]):
+            with self.subTest(batches=len(groups)):
+                import_id = str(uuid4())
+                counts = []
+                statuses = []
+                for batch in groups:
+                    response = self.client.post(APPLY_URL, {
+                        'phase': 'crops', 'items': batch, 'confirm_updates': True,
+                        'import_operation_id': import_id,
+                    }, format='json')
+                    self.assertEqual(response.status_code, 200, response.data)
+                    counts.append(response.data['updated_count'])
+                    statuses.extend(record['status'] for record in response.data['results'])
+                self.assertEqual(statuses, ['updated', 'skipped'])
+                self.assertEqual(sum(counts), 1)
+                self.potato.refresh_from_db()
+                self.assertEqual(self.potato.updated_at, timestamp)
+                self.assertEqual(crop_revisions.count(), revision_count)
 
     def apply_crop_phase(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         response = self.client.post(APPLY_URL, {

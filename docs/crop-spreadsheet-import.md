@@ -351,8 +351,10 @@ positions skipped while parsing.
 
 If a later batch temporarily planned a companion relation from a row already
 seen in an earlier batch, the browser previews the retained rows in that batch
-again. Discarded duplicates therefore cannot suppress another row's changes or
-produce a companion warning.
+again. For an existing pair that appeared in an earlier batch, the browser
+also sends that pair's earlier preview state, subject to the request size
+limit. Discarded duplicates therefore cannot suppress another row's changes
+or produce a companion warning. Apply never accepts the browser's plan.
 
 ## Preview groups (#2109)
 
@@ -362,8 +364,8 @@ plus one entry per neighbour the import would add
 one per note language whose text it would change (`action: 'update'`,
 `language`, `current`, `new`), the import's note language first. A JSON note
 map can change a language other than the UI language; the dialog then names
-that language with its localized name. Within one preview request, reciprocal
-crop neighbours share the first planned relation and its kind. A conflicting
+that language with its localized name. Reciprocal existing general crops
+share the first planned relation and its kind. A conflicting
 kind in a later row produces a warning; the preview does not count the same
 pair twice. An empty diff with no additional writable fields means the row has
 no detected changes. The frontend partitions the preview in `cropImportPreview.ts` and
@@ -399,7 +401,9 @@ sends every valid row, neighbours included, and the `crops` phase skips a
 confirmed match whose diff (fields, timing windows, supplier data and
 neighbours, as in the preview) is still empty. It counts as `skipped`
 ("übersprungen") without a write, revision or `updated_at` change and gets
-no companion step. A crop edited in another tab after the preview is
+no companion step. A phased import keeps its own plan of reciprocal pairs
+across successful crop requests so a repeated relation does not cause a
+second crop write or inflate the update count. A crop edited in another tab after the preview is
 therefore updated like any other confirmed match. A row that sets another
 writable field the diff does not compare is flagged in the preview for update
 confirmation and still passed to the serializer. The legacy unphased request

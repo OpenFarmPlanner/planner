@@ -355,7 +355,9 @@ class CropImportAPITest(DRFAPITestCase):
     def test_explicit_references_are_compared_individually_and_identical_values_are_skipped(self):
         crop = Crop.objects.create(project=self.project, name='Reference test')
         image = MediaFile.objects.create(project=self.project, storage_path='crops/reference.png')
-        another_image = MediaFile.objects.create(project=self.project, storage_path='crops/replacement.png')
+        another_image = MediaFile.objects.create(
+            project=self.project, storage_path='crops/replacement.png',
+        )
         species = CropSpecies.objects.create(name='Reference species')
         for field, attr, value, current, new in [
             ('image_file_id', 'image_file_id', image.pk, False, True),
@@ -388,7 +390,9 @@ class CropImportAPITest(DRFAPITestCase):
                 self.assertEqual(repeated.data['skipped_count'], 1)
                 crop.refresh_from_db()
                 self.assertEqual(crop.updated_at, updated_at)
-                self.assertEqual(EntityRevision.objects.filter(project=self.project).count(), revisions)
+                self.assertEqual(
+                    EntityRevision.objects.filter(project=self.project).count(), revisions,
+                )
 
     def test_preview_rejects_references_from_another_project(self):
         other = Project.objects.create(name='Other Project', slug='other-reference-project')
@@ -396,7 +400,11 @@ class CropImportAPITest(DRFAPITestCase):
         supplier = Supplier.objects.create(project=other, name='Other project supplier')
         for field, pk in [('image_file_id', image.pk), ('supplier_id', supplier.pk)]:
             with self.subTest(field=field):
-                row = {'name': self.existing_crop.name, 'variety': self.existing_crop.variety, field: pk}
+                row = {
+                    'name': self.existing_crop.name,
+                    'variety': self.existing_crop.variety,
+                    field: pk,
+                }
                 preview = self.client.post('/api/crops/import/preview/', [row], format='json')
                 result = preview.data['results'][0]
                 self.assertIn('error', result)

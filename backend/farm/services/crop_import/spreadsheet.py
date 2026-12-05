@@ -5,7 +5,8 @@ draft-based import: this one takes already-parsed rows straight from the
 spreadsheet the user uploaded and reports, or applies, one outcome per row.
 """
 
-from collections.abc import Iterable
+from collections import ChainMap
+from collections.abc import Iterable, MutableMapping
 from decimal import Decimal, InvalidOperation
 from functools import cache
 from typing import Any
@@ -362,7 +363,9 @@ def _reference_diffs(
         else:
             current = getattr(crop, field.source)
             if name == 'supplier_id':
-                current_value = current.name if current and current.project_id == crop.project_id else None
+                current_value = (
+                    current.name if current and current.project_id == crop.project_id else None
+                )
                 incoming_value = incoming.name if incoming else None
             else:
                 region = crop.project.region
@@ -532,6 +535,7 @@ def _validate_display_color_cell(data: dict[str, Any], serializer: CropSerialize
 def preview_crop_import(
     project: Project, rows: list, *, known_names: Iterable[str] = (),
     companion_note_language: str = 'de',
+    companion_plan: MutableMapping[str, tuple[str, dict[str, str]]] | None = None,
 ) -> list[dict]:
     """One outcome per row — `create`, `update_candidate`, `duplicate`, or an error.
 
@@ -552,6 +556,8 @@ def preview_crop_import(
         ],
     )
     companion_index = ImportCompanionIndex(project.id)
+    if companion_plan is None:
+        companion_plan = companion_index.planned_pairs
 
     for idx, crop_data in enumerate(rows):
         if idx in duplicates:
@@ -597,9 +603,14 @@ def preview_crop_import(
                 )
                 if matching_crop else []
             )
+            use_pair_plan = (
+                matching_crop and not matching_crop.variety_normalized
+                and not any(entry['field'] == 'crop_species' for entry in diff)
+            )
             companions, companion_changes = preview_import_companions(
                 resolver, crop_data, matching_crop,
-                index=companion_index, language=companion_note_language, track_planned_pairs=True,
+                index=companion_index, language=companion_note_language,
+                planned_pairs=companion_plan if use_pair_plan else None,
             )
             if matching_crop:
                 result = {
@@ -607,10 +618,9 @@ def preview_crop_import(
                     'status': 'update_candidate',
                     'matched_crop_id': matching_crop.id,
                     'diff': [*diff, *companion_changes],
+                    'has_uncompared_fields': _has_uncompared_fields(crop_data),
                     'import_data': crop_data,
                 }
-                if not crop_data.keys().isdisjoint(_undiffed_crop_fields()):
-                    result['has_uncompared_fields'] = True
             else:
                 result = {
                     'index': idx,
@@ -665,7 +675,12 @@ def _undiffed_crop_fields() -> frozenset[str]:
     A row setting one of them is written, as its change cannot be ruled out.
     """
     writable = {name for name, field in CropSerializer().fields.items() if not field.read_only}
-    return frozenset(writable - {*_COMPARABLE_FIELDS, *_REFERENCE_FIELDS, 'supplier_name', 'timing_windows'})
+    compared = {*_COMPARABLE_FIELDS, *_REFERENCE_FIELDS, 'supplier_name', 'timing_windows'}
+    return frozenset(writable - compared)
+
+
+def _has_uncompared_fields(crop_data: dict) -> bool:
+    return not crop_data.keys().isdisjoint(_undiffed_crop_fields())
 
 
 class _UnchangedRowCheck:
@@ -679,31 +694,45 @@ class _UnchangedRowCheck:
 
     def __init__(
         self, project: Project, names: list[str], *, language: str, replace_notes: bool,
+        planned_pairs: dict | None,
     ) -> None:
         self._resolver = CompanionNameResolver(project.id, extra_names=names)
         self._index = ImportCompanionIndex(project.id)
         self._language = language
         self._replace_notes = replace_notes
+        self._planned_pairs = (
+            planned_pairs if planned_pairs is not None else self._index.planned_pairs
+        )
 
-    def changes_nothing(
+    def check(
         self, crop: Crop | None, crop_data: dict, supplier_names: dict[str, str],
         offer_import: OfferImport | None, companions: dict[str, Any],
-    ) -> bool:
-        """Whether the row matched ``crop`` and importing it would change nothing."""
-        if crop is None or not crop_data.keys().isdisjoint(_undiffed_crop_fields()):
-            return False
-        if compute_crop_diff(crop, crop_data, supplier_names, offer_import):
-            return False
-        # Replacing notes clears notes the preview's comparison keeps.
-        if companions and self._replace_notes:
-            return False
+    ) -> tuple[bool, dict]:
+        """Check for a no-op and stage pair changes until this row succeeds."""
+        if crop is None:
+            return False, {}
+        fields_unchanged = not _has_uncompared_fields(crop_data) and not compute_crop_diff(
+            crop, crop_data, supplier_names, offer_import,
+        )
+        if not companions:
+            return fields_unchanged, {}
+        # A relink can change which general crops own the pair. Replacing notes
+        # can clear notes that the additive preview keeps.
+        if self._replace_notes or ('crop_species' in crop_data and not fields_unchanged):
+            return False, {}
+        staged = {}
+        pair_plan = ChainMap(staged, self._planned_pairs) if not crop.variety_normalized else None
         try:
             _preview, changes = preview_import_companions(
                 self._resolver, companions, crop, index=self._index, language=self._language,
+                planned_pairs=pair_plan,
             )
         except ValidationError:
-            return False  # The companion step reports the invalid cell.
-        return not changes
+            return False, {}  # The companion step reports the invalid cell.
+        return fields_unchanged and not changes, staged
+
+    def record(self, staged: dict) -> None:
+        self._planned_pairs.update(staged)
 
 
 def _write_import_row(
@@ -776,6 +805,7 @@ def apply_crop_import(
     project: Project, rows: list, *, confirm_updates: bool,
     companion_note_language: str = 'de', replace_companion_notes: bool = False,
     defer_companions: bool = False,
+    planned_companion_pairs: dict | None = None,
 ) -> dict[str, Any]:
     """Create the rows that are new and, when confirmed, update the ones that match.
 
@@ -791,6 +821,7 @@ def apply_crop_import(
     unchanged = _UnchangedRowCheck(
         project, row_names,
         language=companion_note_language, replace_notes=replace_companion_notes,
+        planned_pairs=planned_companion_pairs,
     )
     duplicates = _duplicate_row_indices(rows)
     errors: list[dict] = []
@@ -840,16 +871,19 @@ def apply_crop_import(
                 {'index': idx, **issue} for issue in [*germination_issues, *row_timing_issues]
             )
             _check_offer_import(matching_crop, offer_import)
+            no_changes, staged = unchanged.check(
+                matching_crop, crop_data, supplier_names, offer_import, companions,
+            )
             result_status, saved, validation_errors = _write_import_row(
                 project, crop_data, matching_crop, supplier_names, offer_import,
-                unchanged=unchanged.changes_nothing(
-                    matching_crop, crop_data, supplier_names, offer_import, companions,
-                ),
+                unchanged=no_changes,
             )
             if saved is None:
                 errors.append({'index': idx, 'error': validation_errors})
                 results.append({'index': idx, 'status': 'error'})
                 continue
+            if result_status != 'skipped':
+                unchanged.record(staged)
             results.append({'index': idx, 'status': result_status, 'crop_id': saved.pk})
             # A skipped row's neighbours write nothing, but a conflict is still reported.
             if companions:
