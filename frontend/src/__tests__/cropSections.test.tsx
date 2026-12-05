@@ -78,7 +78,7 @@ describe('crop form UI sections', () => {
     render(
       <ColorSection
         formData={{ display_color: '#12ZZ00' }}
-        errors={{ display_color: 'Ungültiges Farbformat (verwenden Sie #RRGGBB)' }}
+        errors={{ display_color: 'Ungültiges Farbformat. Verwende #RRGGBB.' }}
         onChange={vi.fn()}
         t={t}
         defaultColor="#00ff00"
@@ -87,7 +87,7 @@ describe('crop form UI sections', () => {
 
     expect(screen.getByLabelText('Anzeigefarbe')).toHaveValue('#00ff00');
     expect(screen.getByText('#12ZZ00')).toBeInTheDocument();
-    expect(screen.getByText('Ungültiges Farbformat (verwenden Sie #RRGGBB)')).toBeInTheDocument();
+    expect(screen.getByText('Ungültiges Farbformat. Verwende #RRGGBB.')).toBeInTheDocument();
   });
 
   it('renders NotesSection as a rich-text editor and emits note changes', async () => {
