@@ -107,8 +107,11 @@ def layout_inside(layout: dict, width_m: object, length_m: object) -> bool:
 
 
 def layout_footprint(layout: dict) -> tuple[Decimal, ...]:
-    """Include the strip's orientation when comparing equal bounding boxes."""
-    return (*layout_bounds(layout), Decimal(str(layout.get('angle_deg') or 0)))
+    """Compare the shape and orientation, even when two bounding boxes coincide."""
+    values = (
+        layout['x_m'], layout['y_m'], layout['width_m'], layout['length_m'], layout.get('angle_deg') or 0,
+    )
+    return tuple(Decimal(str(value)) for value in values)
 
 
 def layouts_intersect(a: dict, b: dict) -> bool:

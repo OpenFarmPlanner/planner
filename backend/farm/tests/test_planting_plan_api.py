@@ -1009,7 +1009,8 @@ def test_new_procedural_layout_undo_and_redo_preserve_plan_identity():
 
 
 @pytest.mark.django_db
-def test_reflected_row_rechecks_overlap_even_with_the_same_bounding_box():
+@pytest.mark.parametrize('change', [{'angle_deg': -45}, {'width_m': 2, 'length_m': .25}])
+def test_reoriented_row_rechecks_overlap_even_with_the_same_bounding_box(change):
     client, project, crop, bed = _inheritance_fixture('layout-reflected-row')
     today = timezone.localdate()
     season = Season.objects.create(project=project, start_date=today, end_date=today + timedelta(days=180))
@@ -1025,11 +1026,11 @@ def test_reflected_row_rechecks_overlap_even_with_the_same_bounding_box():
     }, format='json')
     assert blocker.status_code == 201, blocker.content
     current = created.json()
-    reflected = client.post(f"{root}{current['id']}/layout-placement/", {
-        'layout': {**row, 'angle_deg': -45}, 'expected_updated_at': current['updated_at'],
+    reshaped = client.post(f"{root}{current['id']}/layout-placement/", {
+        'layout': {**row, **change}, 'expected_updated_at': current['updated_at'],
     }, format='json')
-    assert reflected.status_code == 400
-    assert reflected.json()['code'] == 'layout_overlapping_footprint'
+    assert reshaped.status_code == 400
+    assert reshaped.json()['code'] == 'layout_overlapping_footprint'
 
 
 @pytest.mark.django_db
