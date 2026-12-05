@@ -19,9 +19,6 @@
     "preCultivation": "Transplantação",
     "both": "Ambos",
     "nutrientDemand": "Necessidades nutritivas",
-    "nutrientLow": "Baixas",
-    "nutrientMedium": "Médias",
-    "nutrientHigh": "Elevadas",
     "growthDaysMin": "Duração mínima da cultura",
     "growthDaysMax": "Duração máxima da cultura",
     "yieldMin": "Rendimento/m² mínimo",
@@ -1141,12 +1138,7 @@
         "updatedAt": "Última alteração",
         "status": "Estado",
         "displayColor": "Cor de apresentação",
-        "notes": "Notas",
-        "nutrientDemandValues": {
-          "low": "Baixas",
-          "medium": "Médias",
-          "high": "Elevadas"
-        }
+        "notes": "Notas"
       },
       "discussion": {
         "newTopic": "Nova discussão",

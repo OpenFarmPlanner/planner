@@ -39,6 +39,14 @@ describe('spreadsheet enum round trip', () => {
     }
   });
 
+  it.each([
+    ['Niedrig', 'low'],
+    ['Mittel', 'medium'],
+    ['Hoch', 'high'],
+  ])('still imports the old nutrient demand label %s as %s', (label, value) => {
+    expect(NUTRIENT_DEMAND_IMPORT[normalizeHeaderForLookup(label)]).toBe(value);
+  });
+
   it.each(ENUM_PAIRS)('%s import keys are all normalised already', (_label, _exportMap, importMap) => {
     // A key that does not survive normalisation can never be matched, since
     // lookups always normalise first.

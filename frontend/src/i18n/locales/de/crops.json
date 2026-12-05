@@ -19,9 +19,6 @@
     "preCultivation": "Pflanzung",
     "both": "Beides",
     "nutrientDemand": "Nährstoffbedarf",
-    "nutrientLow": "Niedrig",
-    "nutrientMedium": "Mittel",
-    "nutrientHigh": "Hoch",
     "growthDaysMin": "Wachstumsdauer min",
     "growthDaysMax": "Wachstumsdauer max",
     "yieldMin": "Ertrag/m² min",
@@ -1112,12 +1109,7 @@
         "updatedAt": "Zuletzt geändert",
         "status": "Status",
         "displayColor": "Anzeigefarbe",
-        "notes": "Notizen",
-        "nutrientDemandValues": {
-          "low": "Niedrig",
-          "medium": "Mittel",
-          "high": "Hoch"
-        }
+        "notes": "Notizen"
       },
       "discussion": {
         "newTopic": "Neue Diskussion",

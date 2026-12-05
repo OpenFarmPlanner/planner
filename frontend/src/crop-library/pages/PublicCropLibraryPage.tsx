@@ -112,6 +112,7 @@ import {
   publicCropMatchesSearchQuery,
 } from '../../crops/publicCropSearchMatch';
 import { PublicCropFiltersPopover } from '../components/PublicCropFiltersPopover';
+import { getNutrientDemandLabel } from '../../crops/nutrientDemand';
 import { getSeedTypeLabel } from '../../crops/seedType';
 import {
   EMPTY_PUBLIC_CROP_FILTERS,
@@ -148,7 +149,6 @@ import {
   getCropTitle,
   getHarvestMethodLabel,
   getLanguageLabel,
-  getNutrientDemandLabel,
   getPublicCropOriginalLanguageCode,
   getPublicCropTabIndex,
   getStoredPublicCropLibraryViewState,

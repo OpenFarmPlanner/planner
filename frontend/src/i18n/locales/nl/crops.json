@@ -19,9 +19,6 @@
     "preCultivation": "Uitplanten",
     "both": "Beide",
     "nutrientDemand": "Voedingsbehoefte",
-    "nutrientLow": "Laag",
-    "nutrientMedium": "Gemiddeld",
-    "nutrientHigh": "Hoog",
     "growthDaysMin": "Groeiduur min.",
     "growthDaysMax": "Groeiduur max.",
     "yieldMin": "Opbrengst/m² min.",
@@ -1112,12 +1109,7 @@
         "updatedAt": "Laatst gewijzigd",
         "status": "Status",
         "displayColor": "Weergavekleur",
-        "notes": "Notities",
-        "nutrientDemandValues": {
-          "low": "Laag",
-          "medium": "Gemiddeld",
-          "high": "Hoog"
-        }
+        "notes": "Notities"
       },
       "discussion": {
         "newTopic": "Nieuwe discussie",

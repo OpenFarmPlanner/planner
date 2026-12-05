@@ -235,17 +235,6 @@ export function formatMetersRangeAsCentimeters(
   return formatCropDetailRange(from, to, 'centimeters', t, locale);
 }
 
-export function getNutrientDemandLabel(
-  value: PublicCrop['nutrient_demand'],
-  t: (key: string, options?: Record<string, unknown>) => string,
-  fallback: string,
-): string {
-  if (value === 'low' || value === 'medium' || value === 'high') {
-    return t(`library.page.fields.nutrientDemandValues.${value}`);
-  }
-  return fallback;
-}
-
 export function getHarvestMethodLabel(
   value: PublicCrop['harvest_method'],
   t: (key: string, options?: Record<string, unknown>) => string,
