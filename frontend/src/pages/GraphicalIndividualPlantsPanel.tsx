@@ -12,6 +12,7 @@ import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined';
 import UndoIcon from '@mui/icons-material/Undo';
 import { getGraphicalPortalContainer } from './useGraphicalStageSize';
 import { GraphicalPlantingEditor } from './GraphicalPlantingEditor';
+import { GraphicalMetricField } from './GraphicalMetricField';
 import { GraphicalRowDirectionField } from './GraphicalRowDirectionField';
 import type { Rect } from './graphicalLayoutUtils';
 import type { PlantingTool } from './individualPlantTools';
@@ -56,67 +57,61 @@ function positive(value: unknown): number | null {
   return Number.isFinite(number) && number > 0 ? number : null;
 }
 
-function CoordinateEditor({
-  initial, field, onApply,
-}: {
-  initial: StemCoordinates | null;
-  field: PlacementDimensions;
-  onApply: (point: StemCoordinates) => void;
-}) {
+function CoordinateHelp({ field }: { field: PlacementDimensions }) {
   const { t, i18n } = useTranslation('fields');
+  const dimensions = parcelMeters(field);
   const locale = resolveLocaleFromLanguage(i18n.resolvedLanguage ?? i18n.language);
-  const [x, setX] = useState<number | null>(initial?.x_m ?? null);
-  const [y, setY] = useState<number | null>(initial?.y_m ?? null);
+  if (!dimensions) return null;
+  const number = (value: number) => formatLocalizedNumber(value, locale, { maximumFractionDigits: 2 });
+  return <Disclosure label={t('individualPlants.coordinateHelp')}>
+    <Typography variant="caption" color="text.secondary">
+      {t('individualPlants.coordinateRanges', { width: number(dimensions.width), length: number(dimensions.height) })}
+    </Typography>
+  </Disclosure>;
+}
+
+function AddPlantCoordinates({ field, onAdd }: { field: PlacementDimensions; onAdd: (point: StemCoordinates) => void }) {
+  const { t } = useTranslation('fields');
+  const [x, setX] = useState<number | null>(null);
+  const [y, setY] = useState<number | null>(null);
   const dimensions = parcelMeters(field);
   const within = dimensions && x !== null && y !== null
     && x >= 0 && y >= 0 && roundMeters(x) <= dimensions.width && roundMeters(y) <= dimensions.height;
-  return (
-    <Stack spacing={1}>
-      {dimensions && <Typography variant="body2" color="text.secondary">{t('individualPlants.coordinateRanges', {
-        width: formatLocalizedNumber(dimensions.width, locale, { maximumFractionDigits: 2 }),
-        length: formatLocalizedNumber(dimensions.height, locale, { maximumFractionDigits: 2 }),
-      })}</Typography>}
-      <Stack direction="row" spacing={1}>
-        <LocalizedDecimalField fullWidth size="small" label={t('individualPlants.x')} value={x}
-          onValueChange={setX} onInvalidValue={() => setX(null)} />
-        <LocalizedDecimalField fullWidth size="small" label={t('individualPlants.y')} value={y}
-          onValueChange={setY} onInvalidValue={() => setY(null)} />
-      </Stack>
-      <Button variant="outlined" disabled={!within} onClick={() => {
-        if (within && x !== null && y !== null) onApply({ x_m: roundMeters(x), y_m: roundMeters(y) });
-      }}>{t(initial ? 'individualPlants.applyCoordinates' : 'individualPlants.addCoordinates')}</Button>
+  return <Stack spacing={1}>
+    <Stack direction="row" spacing={1}>
+      <LocalizedDecimalField fullWidth size="small" label={t('individualPlants.x')} value={x}
+        onValueChange={setX} onInvalidValue={() => setX(null)} />
+      <LocalizedDecimalField fullWidth size="small" label={t('individualPlants.y')} value={y}
+        onValueChange={setY} onInvalidValue={() => setY(null)} />
     </Stack>
-  );
+    <Button variant="outlined" disabled={!within} onClick={() => {
+      if (within && x !== null && y !== null) onAdd({ x_m: roundMeters(x), y_m: roundMeters(y) });
+    }}>{t('individualPlants.addCoordinates')}</Button>
+  </Stack>;
 }
 
-/** Exact position and size of the latest drawn area, applied as one refill (#2117). */
-function AreaDimensionsEditor({ rect, disabled, onApply }: { rect: Rect; disabled: boolean; onApply: (rect: Rect) => void }) {
+/** Exact metrics for a previously filled area use the existing checked refill. */
+function AreaDimensionsEditor({ rect, bounds, disabled, onCommit, onValidityChange }: {
+  rect: Rect;
+  bounds: NonNullable<ReturnType<typeof parcelMeters>>;
+  disabled: boolean;
+  onCommit: (rect: Rect) => void;
+  onValidityChange: (field: keyof Rect, valid: boolean) => void;
+}) {
   const { t } = useTranslation('fields');
-  const [values, setValues] = useState({ x: rect.x, y: rect.y, width: rect.width, height: rect.height });
-  const [shown, setShown] = useState(rect);
-  if (shown !== rect) {
-    setShown(rect);
-    setValues({ x: rect.x, y: rect.y, width: rect.width, height: rect.height });
-  }
-  const field = (key: keyof typeof values, label: string) => (
-    <LocalizedDecimalField size="small" fullWidth label={label} value={values[key]} disabled={disabled}
-      formatOptions={CENTIMETRE_PRECISION}
-      onValueChange={value => setValues(current => ({ ...current, [key]: value ?? Number.NaN }))}
-      onInvalidValue={() => setValues(current => ({ ...current, [key]: Number.NaN }))} />
-  );
-  const valid = [values.x, values.y].every(value => Number.isFinite(value) && value >= 0)
-    && [values.width, values.height].every(value => Number.isFinite(value) && value >= 0.01);
+  const axis = (key: keyof Rect, label: string, min: number, max: number) =>
+    <GraphicalMetricField label={label} value={rect[key]} disabled={disabled} min={min} max={max}
+      onCommit={value => onCommit({ ...rect, [key]: value })} onValidityChange={valid => onValidityChange(key, valid)} />;
   return (
     <Stack spacing={1}>
-      <Stack direction="row" spacing={1}>{field('x', t('individualPlants.x'))}{field('y', t('individualPlants.y'))}</Stack>
       <Stack direction="row" spacing={1}>
-        {field('width', t('individualPlants.tools.areaWidth'))}{field('height', t('individualPlants.tools.areaLength'))}
+        {axis('x', t('individualPlants.x'), 0, bounds.width - rect.width)}
+        {axis('y', t('individualPlants.y'), 0, bounds.height - rect.height)}
       </Stack>
-      <Button variant="outlined" disabled={disabled || !valid} sx={{ alignSelf: 'flex-start' }}
-        onClick={() => onApply({ x: roundMeters(values.x), y: roundMeters(values.y),
-          width: roundMeters(values.width), height: roundMeters(values.height) })}>
-        {t('individualPlants.tools.applyArea')}
-      </Button>
+      <Stack direction="row" spacing={1}>
+        {axis('width', t('individualPlants.tools.areaWidth'), 0.01, bounds.width - rect.x)}
+        {axis('height', t('individualPlants.tools.areaLength'), 0.01, bounds.height - rect.y)}
+      </Stack>
     </Stack>
   );
 }
@@ -196,6 +191,17 @@ export function GraphicalIndividualPlantsPanel({
   const selectedGraphic = selected && 'graphic' in selected ? selected.graphic : undefined;
   const coordinatesParent = selectedGraphic?.parent ?? parent;
   const coordinatesContainer = containerFor(coordinatesParent);
+  const coordinateBounds = coordinatesContainer && parcelMeters(coordinatesContainer);
+  const areaBounds = container && parcelMeters(container);
+  const metricKey = `${draft?.requestId ?? ''}:${selected?.key ?? ''}:${Boolean(tools?.area)}`;
+  const [metricValidity, setMetricValidity] = useState({ key: metricKey, invalid: [] as string[] });
+  if (metricValidity.key !== metricKey) setMetricValidity({ key: metricKey, invalid: [] });
+  const setMetricValidityFor = (field: string, valid: boolean) => setMetricValidity(current => {
+    const invalid = current.key === metricKey ? current.invalid : [];
+    if (valid) return invalid.includes(field) ? { key: metricKey, invalid: invalid.filter(item => item !== field) } : current;
+    return invalid.includes(field) ? current : { key: metricKey, invalid: [...invalid, field] };
+  });
+  const invalidMetric = metricValidity.key === metricKey && metricValidity.invalid.length > 0;
   const creating = Boolean(draft && !draft.planId);
   const lastAdded = [...(draft?.stems ?? [])].reverse().find(stem => stem.key.startsWith('new-'));
   const pendingPlans = creating ? plans.filter(item => (item.pending_plants_count ?? 0) > 0) : [];
@@ -249,7 +255,7 @@ export function GraphicalIndividualPlantsPanel({
   const scene = placementContext?.scene;
   const append = useGraphicAppendPreview(validDraft && draft && creating && scene && groups.size
     ? newGraphicPlacementInput(draft, scene) : null);
-  const canSave = validDraft && !saving && append.ready;
+  const canSave = validDraft && !invalidMetric && !saving && append.ready;
 
   const selectCrop = (cropId: number) => {
     setInvalidCanopy(false);
@@ -268,6 +274,16 @@ export function GraphicalIndividualPlantsPanel({
   const displayedCrop = crop ?? plan;
   const name = displayedCrop && formatCropDisplayName(displayedCrop);
   const title = tr(creating ? 'addTitle' : 'edit');
+  const commitCoordinates = (point: StemCoordinates) => {
+    if (selected && !selectedGraphic) {
+      changeStem(selected.key, point);
+    } else if (coordinatesParent && placementContext) {
+      const resolution = placementContext.resolveLocal(coordinatesParent, point);
+      if ('error' in resolution) update({ error: resolution.error });
+      else if (selected) changeStem(selected.key, { ...resolution.local, graphic: resolution.point });
+      else addStem({ ...resolution.local, graphic: resolution.point });
+    }
+  };
   const finalization = draft && !editor.positionSave && (!controller.purePositionEdit || !validCanopy) && (
     <Stack direction="row" sx={{ gap: 0.5, flexWrap: 'wrap' }}>
       <Button disabled={saving} onClick={closeEditor}>{t('common:actions.cancel')}</Button>
@@ -283,13 +299,16 @@ export function GraphicalIndividualPlantsPanel({
   );
   return (
     <GraphicalPlantingEditor label={title} title={name || title} individual initiallyExpanded={creating}
+      summaryTestId={!creating && plan ? 'individual-plants-plan' : undefined}
+      target={parent ? t('fields:individualPlants.tools.target', { name: container?.name ?? location.name }) : undefined}
       ref={attachPanel} collapsedFeedback={!validCount ? tr('exactCountRequired') : !validCanopy ? tr('canopyInvalid')
         : append.groups?.some(group => group.candidates.length > 1 && append.selected(group) === undefined)
         ? t('fields:graphical.cropLayout.choosePlan') : null}
       count={t('fields:individualPlants.count', { count: total, formatted: number(total, 0) })}
       actions={finalization || <IconButton aria-label={t('common:actions.close')} onClick={closeEditor}
         disabled={saving} sx={{ width: 44, height: 44 }}><CloseIcon /></IconButton>}
-      footer={Boolean(controller.failed || cropsFailed || append.failed || editor.error || conflict || placing && preview && 'error' in preview || pairs > 0) && <>
+      footer={Boolean(controller.failed || cropsFailed || append.failed || editor.error || conflict || invalidMetric
+        || editor.toolNotice || placing && preview && 'error' in preview || pairs > 0) && <>
         {controller.failed && <Alert severity="error" action={<LoadRetryButton onClick={controller.refresh} />}>{tr('loadFailed')}</Alert>}
         {cropsFailed && <Alert severity="error" action={<LoadRetryButton onClick={retryCrops} />}>{tr('cropsFailed')}</Alert>}
         {append.failed && <Alert severity="error" action={<LoadRetryButton onClick={() => {
@@ -315,27 +334,58 @@ export function GraphicalIndividualPlantsPanel({
               : editor.error && tr(editor.error)}
           </Alert>
         )}
+        {invalidMetric && <Alert severity="error">{tr('invalidMetric')}</Alert>}
+        {editor.toolNotice && <Alert severity="info">
+          {t(`fields:individualPlants.generation.${editor.toolNotice.problem}`, {
+            max: number(editor.toolNotice.max, 0), cap: number(editor.toolNotice.cap, 0),
+            free: number(editor.toolNotice.free, 0),
+          })}
+        </Alert>}
         {placing && preview && 'error' in preview && <Alert severity="warning">{tr(preview.error)}</Alert>}
         {pairs > 0 && closest !== null && <Alert severity="warning">
           {t('fields:individualPlants.shortSpacing', { distance: number(closest) })}
         </Alert>}
       </>}>
       <Stack spacing={1.5}>
-        {!creating && plan && (
-          <Box data-testid="individual-plants-plan">
-            <Typography variant="subtitle1" component="p" sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>
-              {placementPlanLabel(plan, locale)}
-            </Typography>
-            {path && <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>{path}</Typography>}
-          </Box>
-        )}
         {controller.loading && <Typography role="status" variant="body2">{t('common:messages.loading')}</Typography>}
         {draft && !placementContext && <Alert severity="info">{tr('geometryUnknown')}</Alert>}
         {pending > 0 && <Typography role="status" variant="body2">{t('fields:individualPlants.pendingCount', { count: pending, formatted: number(pending, 0) })}</Typography>}
 
-        <Stack spacing={1.5}>
+        {draft && selected && coordinatesContainer && coordinateBounds && (
+          <Stack key={selected.key} component="fieldset" data-testid="selected-plant-properties" spacing={1}
+            sx={{ m: 0, px: 1.25, py: 1, minWidth: 0, border: '1px solid', borderColor: 'divider', borderRadius: 1 }}>
+            <Typography component="legend" variant="subtitle2" sx={sectionTitleSx}>
+              {t('fields:individualPlants.positionIndex', { index: number(stems.findIndex(stem => stem.key === selected.key) + 1, 0) })}
+            </Typography>
+            <Typography variant="caption" color="text.secondary">
+              {t('fields:individualPlants.relativeTo', { name: coordinatesContainer.name })}
+            </Typography>
+            <Stack direction="row" spacing={1}>
+              <GraphicalMetricField label={tr('x')} value={selected.x_m} max={coordinateBounds.width} disabled={saving}
+                onCommit={x_m => commitCoordinates({ x_m, y_m: selected.y_m })}
+                onValidityChange={valid => setMetricValidityFor('plant:x', valid)} />
+              <GraphicalMetricField label={tr('y')} value={selected.y_m} max={coordinateBounds.height} disabled={saving}
+                onCommit={y_m => commitCoordinates({ x_m: selected.x_m, y_m })}
+                onValidityChange={valid => setMetricValidityFor('plant:y', valid)} />
+            </Stack>
+            <CoordinateHelp field={coordinatesContainer} />
+            <Button size="small" sx={{ alignSelf: 'flex-start', minHeight: 44 }} disabled={saving}
+              onClick={() => update({ selectedKey: null, ...(canAdd && { placing: 'add' }) })}>
+              {tr(canAdd ? 'newPosition' : 'selection.clear')}
+            </Button>
+          </Stack>
+        )}
+
+        <Stack component="section" aria-labelledby={`${titleId}-plan`} spacing={1.5}>
+          <Typography id={`${titleId}-plan`} component="h3" variant="subtitle2" sx={sectionTitleSx}>{tr('planSection')}</Typography>
           {!creating && plan?.id && (
-            <Button component={Link} to={plantingPlanDetailPath(plan.id)} sx={{ alignSelf: 'flex-start' }}>{tr('details')}</Button>
+            <>
+              {path && path !== container?.name && <Typography variant="body2" color="text.secondary">{path}</Typography>}
+              {plan.planting_date && <Typography variant="body2" color="text.secondary">
+                {formatSeasonDate(plan.planting_date, locale)}
+              </Typography>}
+              <Button component={Link} to={plantingPlanDetailPath(plan.id)} sx={{ alignSelf: 'flex-start' }}>{tr('details')}</Button>
+            </>
           )}
           {creating && <>
             {crops?.length === 0 && <Alert severity="info">{tr('noCrops')}</Alert>}
@@ -415,9 +465,6 @@ export function GraphicalIndividualPlantsPanel({
               </Typography>
             </Stack>
             {tools && placementContext && <Stack spacing={1.5} data-testid="planting-tools">
-              {parent && <Typography variant="body2" data-testid="planting-target">
-                {t('fields:individualPlants.tools.target', { name: containerFor(parent)?.name ?? location.name })}
-              </Typography>}
               <ToggleButtonGroup exclusive size="small" fullWidth value={placing} aria-label={tr('tools.label')}
                 onChange={(_, value: PlantingTool | null) => update({ placing: value, toolNotice: null })}>
                 {([['add', AdsClickIcon], ['row', LinearScaleIcon], ['area', GridOnIcon]] as const).map(([tool, Icon]) => (
@@ -436,12 +483,6 @@ export function GraphicalIndividualPlantsPanel({
               {tools.onFill && placing !== 'row' && <Button variant="outlined"
                 disabled={saving || !canAdd || !validCanopy || cropsLoading || cropsFailed} sx={{ alignSelf: 'flex-start' }}
                 onClick={tools.onFill}>{tr('tools.fill')}</Button>}
-              {controller.editor.toolNotice && <Alert severity="info">
-                {t(`fields:individualPlants.generation.${controller.editor.toolNotice.problem}`, {
-                  max: number(controller.editor.toolNotice.max, 0), cap: number(controller.editor.toolNotice.cap, 0),
-                  free: number(controller.editor.toolNotice.free, 0),
-                })}
-              </Alert>}
               {tools.area && <Typography role="status" variant="body2" data-testid="planting-area-summary">
                 {t('fields:individualPlants.tools.areaLabel', { width: number(tools.area.rect.width), length: number(tools.area.rect.height),
                   count: tools.area.count, formatted: number(tools.area.count, 0) })}
@@ -463,9 +504,10 @@ export function GraphicalIndividualPlantsPanel({
                     onMarginChange={(field, value) => setToolSetting({ [field]: value })}
                     onMarginsReset={() => setToolSetting({ marginWidth: undefined, marginLength: undefined })}
                   />
-                  {tools.area && <AreaDimensionsEditor rect={tools.area.rect} disabled={saving} onApply={tools.onAreaRect} />}
                 </Stack>
               </Disclosure>
+              {tools.area && areaBounds && <AreaDimensionsEditor rect={tools.area.rect} bounds={areaBounds} disabled={saving}
+                onCommit={tools.onAreaRect} onValidityChange={(field, valid) => setMetricValidityFor(`area:${field}`, valid)} />}
             </Stack>}
             {/* Placements, moves and removals share one draft history (#1780); before the first
                 step only the last placement can be taken back, as before. */}
@@ -530,7 +572,7 @@ export function GraphicalIndividualPlantsPanel({
                     || Boolean(draft?.planId && !canRemoveIndividualStem(stems.length, draft.count));
                   return <Stack key={stem.key} component="li" direction="row" sx={{ alignItems: 'center',
                     contentVisibility: 'auto', containIntrinsicSize: 'auto 44px' }}>
-                    <Button disabled={saving} aria-pressed={stem.key === selectedKey} onClick={() => update({ selectedKey: stem.key })}
+                    <Button disabled={saving} aria-pressed={stem.key === selectedKey} onClick={() => update({ selectedKey: stem.key === selectedKey ? null : stem.key })}
                       sx={{ flex: 1, justifyContent: 'flex-start', minHeight: 44,
                         bgcolor: stem.key === selectedKey ? 'action.selected' : undefined }}>
                       {label}
@@ -554,29 +596,10 @@ export function GraphicalIndividualPlantsPanel({
                   event.preventDefault();
                   onKeyboardPlacement(directions[event.key], event.shiftKey);
                 }}>{tr('placeAtCursor')}</Button>}
-              {coordinatesContainer && parcelMeters(coordinatesContainer) && (
+              {!selected && canAdd && coordinatesContainer && coordinateBounds && (
                 <Box component="fieldset" disabled={saving} sx={{ m: 0, p: 0, border: 0, minWidth: 0 }}>
-                  <Stack spacing={1}>
-                    {selected && (
-                      <Button size="small" sx={{ alignSelf: 'flex-start' }} onClick={() => update({ selectedKey: null })}>
-                        {tr('newPosition')}
-                      </Button>
-                    )}
-                    {(selected || canAdd) && (
-                      <CoordinateEditor key={selected ? `${selected.key}:${selected.x_m}:${selected.y_m}` : 'new'}
-                        initial={selected ?? null} field={coordinatesContainer}
-                        onApply={point => {
-                          if (selected && !selectedGraphic) {
-                            changeStem(selected.key, point);
-                          } else if (coordinatesParent && placementContext) {
-                            const resolution = placementContext.resolveLocal(coordinatesParent, point);
-                            if ('error' in resolution) update({ error: resolution.error });
-                            else if (selected) changeStem(selected.key, { ...resolution.local, graphic: resolution.point });
-                            else addStem({ ...resolution.local, graphic: resolution.point });
-                          }
-                        }} />
-                    )}
-                  </Stack>
+                  <AddPlantCoordinates key={metricKey} field={coordinatesContainer} onAdd={commitCoordinates} />
+                  <CoordinateHelp field={coordinatesContainer} />
                 </Box>
               )}
             </Disclosure>

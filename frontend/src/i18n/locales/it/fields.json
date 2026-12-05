@@ -535,6 +535,9 @@
       "apply": "Applica le posizioni"
     },
     "coordinateRanges": "Dall’angolo in alto a sinistra dell’area non ruotata. X 0–{{width}} m, Y 0–{{length}} m.",
+    "coordinateHelp": "Aiuto sulle coordinate",
+    "relativeTo": "Rispetto a {{name}}",
+    "invalidMetric": "Verifica che la posizione e le dimensioni rientrino nell’area di coltivazione.",
     "openGraphic": "Apri nella vista grafica",
     "editInGraphic": "Modifica le posizioni dei tronchi nella vista grafica.",
     "title": "Piante singole",
@@ -575,7 +578,7 @@
     "y": "Y (m)",
     "applyCoordinates": "Applica posizione",
     "addCoordinates": "Aggiungi posizione",
-    "newPosition": "Nuova posizione del tronco",
+    "newPosition": "Aggiungi un’altra pianta",
     "removePosition": "Rimuovi posizione",
     "manualCoordinates": "Inserisci le coordinate manualmente",
     "placeHint": "Fai clic o tocca all’interno dell’area evidenziata per posizionare un fusto.",

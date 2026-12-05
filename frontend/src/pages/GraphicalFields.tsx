@@ -5264,8 +5264,11 @@ export default function GraphicalFields({
                       </>}>
                     </GraphicalContextToolbar>
                   );
+          const editedCropParent = cropLayout.edit && cropLayoutParent(cropLayout.edit.plan);
           const cropLayoutEditor = cropLayout.edit?.locationId === locationId && !dimensionEdit && (
                     <GraphicalCropLayoutToolbar ref={editorToolbarRef} key={`crop-layout-${cropLayout.edit.plan.id}`}
+                      targetName={editedCropParent
+                        ? areaObjects.get(graphicalObjectKey(editedCropParent.kind, editedCropParent.id))?.name : undefined}
                       plantsPerSqm={cropOptions.crops?.find(crop => crop.id === editingAreaCrop)?.plants_per_m2}
                       edit={cropLayout.edit} saving={cropLayout.saving || moveSaving} error={cropLayout.error}
                       recovery={cropLayout.recovery ? { draft: cropLayout.recovery === 'draft',
@@ -5930,7 +5933,7 @@ export default function GraphicalFields({
                 </Box>
                 {showWideSidebar && (
                   <GraphicalSidebar variant="side" expanded={sidebarOpen} onExpandedChange={toggleSidebar}
-                    actions={sidebarActions} hasContent={sidebarHasContent}>
+                    actions={sidebarActions} hasContent={sidebarHasContent} plantingEditor={Boolean(individualPanel || cropLayoutEditor)}>
                     {sidebarEditor}
                     {showSelectionBars && selectionBars}
                     {inspectorNode}

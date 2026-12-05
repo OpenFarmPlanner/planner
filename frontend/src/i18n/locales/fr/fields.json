@@ -535,6 +535,9 @@
       "apply": "Appliquer les positions"
     },
     "coordinateRanges": "Depuis le coin supérieur gauche de la zone avant rotation. X 0–{{width}} m, Y 0–{{length}} m.",
+    "coordinateHelp": "Aide sur les coordonnées",
+    "relativeTo": "Par rapport à {{name}}",
+    "invalidMetric": "Vérifie que la position et les dimensions restent dans la zone de culture.",
     "openGraphic": "Ouvrir dans la vue graphique",
     "editInGraphic": "Modifiez les positions des troncs dans la vue graphique.",
     "title": "Plantes individuelles",
@@ -575,7 +578,7 @@
     "y": "Y (m)",
     "applyCoordinates": "Appliquer la position",
     "addCoordinates": "Ajouter la position",
-    "newPosition": "Nouvelle position de tronc",
+    "newPosition": "Ajouter un autre plant",
     "removePosition": "Supprimer la position",
     "manualCoordinates": "Saisir les coordonnées manuellement",
     "placeHint": "Cliquez ou touchez la zone en surbrillance pour placer une tige.",

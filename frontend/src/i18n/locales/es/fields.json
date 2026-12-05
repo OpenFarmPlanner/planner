@@ -535,6 +535,9 @@
       "apply": "Aplicar posiciones"
     },
     "coordinateRanges": "Desde la esquina superior izquierda de la zona sin girar. X 0–{{width}} m, Y 0–{{length}} m.",
+    "coordinateHelp": "Ayuda con las coordenadas",
+    "relativeTo": "Respecto a {{name}}",
+    "invalidMetric": "Comprueba que la posición y las dimensiones caben en la zona de cultivo.",
     "openGraphic": "Abrir en la vista gráfica",
     "editInGraphic": "Edita las posiciones de los troncos en la vista gráfica.",
     "title": "Plantas individuales",
@@ -575,7 +578,7 @@
     "y": "Y (m)",
     "applyCoordinates": "Aplicar posición",
     "addCoordinates": "Añadir posición",
-    "newPosition": "Nueva posición de tronco",
+    "newPosition": "Añadir otra planta",
     "removePosition": "Eliminar posición",
     "manualCoordinates": "Introducir coordenadas manualmente",
     "placeHint": "Haz clic o toca dentro de la zona resaltada para colocar un tallo.",

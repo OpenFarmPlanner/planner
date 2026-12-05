@@ -1,0 +1,25 @@
+id = "2202-graphic-planting-properties"
+category = "improved"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "Die Grafik zeigt Koordinaten bei der ausgewählten Einzelpflanze und die Maße beim Pflanzmuster. Speichern und Abbrechen bleiben beim Scrollen erreichbar."
+
+[text.en]
+summary = "Graphic shows coordinates for the selected individual plant and dimensions for a planting pattern. Save and Cancel stay visible as you scroll."
+
+[text.es]
+summary = "El gráfico muestra las coordenadas de la planta seleccionada y las dimensiones del patrón. Guardar y Cancelar siguen visibles al desplazarte."
+
+[text.fr]
+summary = "Le graphique affiche les coordonnées du plant sélectionné et les dimensions du motif. Enregistrer et Annuler restent visibles pendant le défilement."
+
+[text.it]
+summary = "Nel grafico trovi le coordinate della pianta selezionata e le dimensioni dello schema. Salva e Annulla restano visibili mentre scorri."
+
+[text.nl]
+summary = "De grafiek toont de coördinaten van de geselecteerde plant en de afmetingen van het plantpatroon. Opslaan en Annuleren blijven zichtbaar bij het scrollen."
+
+[text.pt]
+summary = "O gráfico mostra as coordenadas da planta selecionada e as dimensões do padrão. Guardar e Cancelar continuam visíveis ao deslocar a barra lateral."
