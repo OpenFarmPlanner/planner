@@ -92,6 +92,15 @@ export function stemToCanvas(
   return { x: point.x + surface.x, y: point.y + surface.y };
 }
 
+export function displayedStemPoint(
+  stem: StemCoordinates & { previewOffset?: Position }, field: PlacementDimensions, surface: Rect, rotation: GraphicalRotation,
+): Position | null {
+  const point = stemToCanvas(stem, field, surface, rotation);
+  return point && stem.previewOffset
+    ? { x: point.x + stem.previewOffset.x, y: point.y + stem.previewOffset.y }
+    : point;
+}
+
 export function roundMeters(value: number): number {
   return Number(value.toFixed(2));
 }

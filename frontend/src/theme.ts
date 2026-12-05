@@ -111,6 +111,8 @@ declare module '@mui/material/styles' {
     searchHighlight: SearchHighlightPalette;
     cropActivity: CropActivityPalette;
     brandDark: BrandDarkPalette;
+    /** Selected footprints and stems in Graphic, distinct from crop, focus and warning colors. */
+    graphicSelection: string;
     navigation: {
       inactiveText: string;
       inactiveIcon: string;
@@ -137,6 +139,7 @@ declare module '@mui/material/styles' {
     searchHighlight?: SearchHighlightPalette;
     cropActivity?: CropActivityPalette;
     brandDark?: BrandDarkPalette;
+    graphicSelection?: string;
     navigation?: {
       inactiveText: string;
       inactiveIcon: string;
@@ -207,6 +210,7 @@ const theme = createTheme({
       dark: '#38006b',
       contrastText: '#ffffff',
     },
+    graphicSelection: '#6326a3',
     background: {
       default: surfaceColors.appBackground,
       paper: surfaceColors.surfaceBackground,

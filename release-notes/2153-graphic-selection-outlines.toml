@@ -1,0 +1,25 @@
+id = "graphic-selection-outlines"
+category = "improved"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "Ausgewählte Pflanzen, Pflanzmuster und Anbauflächen sind in der Grafik auch beim Zoomen und bei Überlappungen klar umrandet."
+
+[text.en]
+summary = "Selected plants, planting layouts and growing areas have clear outlines in Graphic, even when zoomed or overlapping."
+
+[text.fr]
+summary = "Dans la vue graphique, le contour des plantes, plans de plantation et surfaces sélectionnés reste net à tout zoom, même en cas de superposition."
+
+[text.es]
+summary = "Las plantas, los patrones de plantación y las zonas de cultivo seleccionadas tienen contornos claros en la vista gráfica, incluso con zoom o superposiciones."
+
+[text.it]
+summary = "Nella vista grafica, piante, schemi di piantagione e aree selezionate hanno contorni ben visibili anche con lo zoom o se si sovrappongono."
+
+[text.pt]
+summary = "Na vista gráfica, plantas, esquemas de plantação e áreas selecionadas têm contornos nítidos mesmo com zoom ou sobreposição."
+
+[text.nl]
+summary = "In de grafische weergave blijven geselecteerde planten, plantpatronen en teeltoppervlakken duidelijk omlijnd bij zoomen en overlap."

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
-  activateCanvasTool, apiRequest, canvasInteractionPoint, continueIndividualPlacement, expandCompactCanvasTools, expectGraphicDisplayMode, graphicZoom, individualPlantsPanel, loginWithDeterministicProject, placementTool, selectGraphicDisplay, toggleGraphicEdit,
+  activateCanvasTool, apiRequest, canvasInteractionPoint, continueIndividualPlacement, expandCompactCanvasTools, expectGraphicDisplayMode, graphicSelectionMarker, graphicZoom, individualPlantsPanel, loginWithDeterministicProject, placementTool, selectGraphicDisplay, toggleGraphicEdit,
 } from './utils';
 
 // A placed crop layout (#1582) appears in its bed: Planting details draws the
@@ -103,7 +103,7 @@ test('moves layouts in separate beds by one checked gesture', async ({ page, req
   await expect.poll(read).toEqual(before);
 });
 
-test('moves and removes a mixed Planning selection in single checked steps', async ({ page, request }) => {
+test('moves and removes a mixed Planning selection in single checked steps', async ({ page, request }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const { plans, region, offset, toolbar, field, season } = await openPlacedLayoutGroup(page, request, 'graphic-layout-and-stem');
   const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
@@ -116,6 +116,12 @@ test('moves and removes a mixed Planning selection in single checked steps', asy
   });
   await page.reload();
   await selectGraphicDisplay(page, 'Pflanzdetails');
+  const selectionWrites: string[] = [];
+  page.on('request', request => {
+    if (request.method() !== 'GET' && /\/api\/(planting-plans|locations|fields|beds)\//.test(request.url())) {
+      selectionWrites.push(request.url());
+    }
+  });
   const plant = planting.individual_positions[0].id;
   const layout = plans[0].id;
   for (const id of [region(layout), `individual-stem-${plant}`]) {
@@ -126,6 +132,26 @@ test('moves and removes a mixed Planning selection in single checked steps', asy
   }
   await expect(toolbar.getByRole('heading')).toContainText('1 Pflanzmuster');
   await expect(toolbar.getByRole('heading')).toContainText('1 Einzelpflanze');
+  const outlineStyle = { width: 3, scalesStroke: false, listening: false, dash: [] };
+  await expect.poll(() => graphicSelectionMarker(page, `graphical-layout-selection-${layout}`)).toMatchObject(outlineStyle);
+  await expect.poll(() => graphicSelectionMarker(page, `graphical-stem-selection-${plant}`)).toMatchObject(outlineStyle);
+  expect(await graphicSelectionMarker(page, `graphical-stem-selection-${planting.individual_positions[1].id}`)).toBeNull();
+  await expect.poll(() => graphicSelectionMarker(page, 'graphical-selection-group-outline'))
+    .toMatchObject({ scalesStroke: false, listening: false });
+  await page.screenshot({ path: testInfo.outputPath('mixed-layout-and-stem-1440.png'), animations: 'disabled' });
+  const overview = await graphicZoom(page);
+  await activateCanvasTool(page, 'Hineinzoomen', 'mouse');
+  await expect.poll(() => graphicZoom(page)).toBeGreaterThan(overview);
+  await expect.poll(() => graphicSelectionMarker(page, `graphical-layout-selection-${layout}`)).toMatchObject(outlineStyle);
+  await expect.poll(async () => (await graphicSelectionMarker(page, `graphical-stem-selection-${plant}`))?.rect.width)
+    .toBeCloseTo(16);
+  await activateCanvasTool(page, 'Alles einpassen', 'mouse');
+  await activateCanvasTool(page, 'Vollbild öffnen', 'mouse');
+  await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
+  await expect.poll(() => graphicSelectionMarker(page, `graphical-stem-selection-${plant}`)).toMatchObject(outlineStyle);
+  await activateCanvasTool(page, 'Vollbild schließen', 'mouse');
+  await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(false);
+  expect(selectionWrites).toEqual([]);
   const { dx, dy } = await offset(0.1);
   const arrow = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'ArrowRight' : 'ArrowLeft') : (dy > 0 ? 'ArrowDown' : 'ArrowUp');
   const move = page.waitForResponse(item => item.request().method() === 'POST' && item.url().endsWith('/planting-plans/graphic-group/'));
@@ -1641,6 +1667,19 @@ test('draws dense individual plants of a plan as one count at low zoom and zooms
     }
     if (mode !== 'Aufgaben') {
       for (const stem of sparse.individual_positions) expect(await groups(`individual-stem-${stem.id}`)).toHaveLength(1);
+    }
+    if (mode !== 'Pflanzdetails') {
+      const [selectedStem, neighbour] = plan.individual_positions;
+      const selected = page.locator(`[data-graphical-object-target="plant:${selectedStem.id}"]`);
+      await selected.press('Enter');
+      await expect(selected).toHaveAttribute('aria-pressed', 'true');
+      await expect.poll(() => graphicSelectionMarker(page, `graphical-stem-selection-${selectedStem.id}`))
+        .toMatchObject({ width: 3, scalesStroke: false, listening: false, dash: [] });
+      expect(await graphicSelectionMarker(page, `graphical-stem-selection-${neighbour.id}`)).toBeNull();
+      expect((await groups(`individual-aggregate-${plan.id}`)).map(item => item.count)).toEqual([40]);
+      expect(await visibleDenseStems()).toHaveLength(0);
+      await page.keyboard.press('Escape');
+      await expect(selected).toHaveAttribute('aria-pressed', 'false');
     }
   }
   await whileTasksRefresh(page, async () => {

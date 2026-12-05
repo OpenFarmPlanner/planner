@@ -11,7 +11,7 @@ import type { BedCultivationEntry, GraphicalDisplayMode } from './graphicalCulti
 import { graphicalPlantColors } from './graphicalDisplayStyle';
 import { FIELD_WORLD_PX_PER_METER } from './graphicalFieldsGeometry';
 import { hasShift } from './graphicalAreaDrag';
-import { canvasToStem, stemToCanvas, type PlacementDimensions } from './individualPlantGeometry';
+import { canvasToStem, displayedStemPoint, stemToCanvas, type PlacementDimensions } from './individualPlantGeometry';
 import { AGGREGATE_MIN_TASK_STEMS, aggregateDenseStems, aggregateZoomTarget, isInViewport } from './individualPlantAggregation';
 import type { GraphicalRotation, Position, Rect as CanvasRect } from './graphicalLayoutUtils';
 import type { PlantSnapResult } from './individualPlantSnapping';
@@ -140,10 +140,8 @@ export function GraphicalIndividualPlantsLayer({
       })}
       {stems.map(stem => {
         if (stem.planId !== null && aggregates.has(stem.planId)) return null;
-        const position = stemToCanvas(stem, field, surface, rotation);
-        if (!position) return null;
-        const point = stem.previewOffset
-          ? { x: position.x + stem.previewOffset.x, y: position.y + stem.previewOffset.y } : position;
+        const point = displayedStemPoint(stem, field, surface, rotation);
+        if (!point) return null;
         const canopyRadius = stem.canopy > 0 ? stem.canopy * FIELD_WORLD_PX_PER_METER / 2 : 0;
         const extent = canopyRadius + markerMargin;
         // Keep the canopy visible at an edge even when its stem has left the viewport.
@@ -229,7 +227,7 @@ export function GraphicalIndividualPlantsLayer({
             fill={colors.canopyFill} stroke={colors.canopyOutline}
             strokeWidth={1} strokeScaleEnabled={false} />}
           <Circle radius={radius / zoom} fill={colors.stem}
-            stroke={stem.selected ? theme.palette.primary.dark : theme.palette.common.white}
+            stroke={theme.palette.common.white}
             strokeWidth={2} strokeScaleEnabled={false}
             listening={Boolean(stem.objectKey || selectStem || canDrag)} hitStrokeWidth={(stem.draft && canDrag ? 26 : 16) / zoom}
             data-graphical-object-key={stem.objectKey} data-task-urgency={taskBadge} data-task-count={taskBadge ? stem.taskCount : undefined}
