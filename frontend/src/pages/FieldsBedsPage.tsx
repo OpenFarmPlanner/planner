@@ -228,6 +228,7 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
   }, [location.key, navigate, projectId]);
   const restoredListPosition = restoredWorkspace?.view === 'list' ? restoredWorkspace.position : undefined;
   const [isEditingGraphic, setIsEditingGraphic] = useState(false);
+  const [removedGraphicLocation, setRemovedGraphicLocation] = useState<{ id: number; season: number | undefined } | null>(null);
   const [cropDraftActive, setCropDraftActive] = useState(false);
   const [dimensionDraftStatus, setDimensionDraftStatus] = useState<DimensionDraftStatus>('clean');
   const [historyToolbarTarget, setHistoryToolbarTarget] = useState<HTMLDivElement | null>(null);
@@ -239,12 +240,18 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
   if (hierarchyData.hasCurrentSeasonData && locationSelection.locations !== locations) {
     // A checked removal can temporarily hide the edited site. Keep its selection and history
     // while showing a fallback site, so Undo can return to it and Redo can remove it again.
-    const keepGraphicLocation = isEditingGraphic && locationSelection.id !== null && selectedLocation;
+    const keepGraphicLocation = removedGraphicLocation && removedGraphicLocation.id === locationSelection.id
+      && removedGraphicLocation.season === activeSeason?.id && selectedLocation;
     const id = keepGraphicLocation ? locationSelection.id : selectedLocation?.id ?? null;
     setLocationSelection({ locations, id });
     if (locationSelection.id !== id) setIsEditingGraphic(false);
   }
+  const keepRemovedGraphicLocation = (id: number) => {
+    setRemovedGraphicLocation(current => current && current.season === activeSeason?.id && current.id === locationSelection.id
+      ? current : { id, season: activeSeason?.id });
+  };
   const selectLocation = useCallback((id: number) => {
+    setRemovedGraphicLocation(null);
     setLocationSelection(current => ({ ...current, id }));
     setIsEditingGraphic(false);
     try { sessionStorage.setItem(`graphicalLocation.${projectId}`, String(id)); } catch { /* Storage may be disabled. */ }
@@ -255,6 +262,7 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
     showGraphicalView();
   }, [requestedIndividualPlan, requestedCropLayoutPlan, requestedPlanLocation, editRequestedIndividualPlan, selectLocation, showGraphicalView]);
   const switchToTable = useCallback(() => {
+    setRemovedGraphicLocation(null);
     setIsEditingGraphic(false);
     setViewMode('table');
     if (requestedIndividualPlan || requestedCropLayoutPlan) {
@@ -709,6 +717,7 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
             {graphicToolbar}
             <GraphicalFields
               selectedLocationId={locationSelection.id ?? selectedLocation?.id}
+              onLocationRemovedWithHistory={keepRemovedGraphicLocation}
               cameraState={cameraState}
               onCameraStateChange={setCameraState}
               interactionMode={graphicEditing ? 'edit' : 'view'}

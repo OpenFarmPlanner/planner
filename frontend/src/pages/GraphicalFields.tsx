@@ -318,6 +318,7 @@ export default function GraphicalFields({
   canCompleteTasks = false,
   hierarchyData,
   selectedLocationId,
+  onLocationRemovedWithHistory,
   cameraState: controlledCameraState,
   onCameraStateChange,
   onSaveStatusChange,
@@ -520,13 +521,14 @@ export default function GraphicalFields({
   const browseIndividualPlants = objectInteractionEnabled && !individualPlants.editor.draft;
   // Multi-selection of individual plants (#1727): Shift+click, or taps while its mode is on.
   const selectionScope = `${activeLocationId ?? ''}:${activeSeasonId ?? ''}`;
+  const historyLocationId = selectedLocationId ?? activeLocationId;
   const selectionScopeRef = useRef(selectionScope);
   useLayoutEffect(() => { selectionScopeRef.current = selectionScope; }, [selectionScope]);
   const areaRemovalUndoAction = useRef<GlobalSnackbarAction | undefined>(undefined);
   useLayoutEffect(() => () => {
     if (areaRemovalUndoAction.current) removeGlobalSnackbarAction(areaRemovalUndoAction.current);
     areaRemovalUndoAction.current = undefined;
-  }, [canEditPhysicalAreas, selectionScope]);
+  }, [canEditPhysicalAreas, historyLocationId, activeSeasonId]);
   const [plantSelection, setPlantSelection] = useState({ scope: selectionScope, keys: [] as string[], mode: false });
   const currentPlantSelection = plantSelection.scope === selectionScope && (browseIndividualPlants || editGraphicStems)
     ? plantSelection : { scope: selectionScope, keys: [] as string[], mode: false };
@@ -592,7 +594,7 @@ export default function GraphicalFields({
     committedUndo.record(...args);
   };
   const resetCommittedHistory = committedUndo.reset;
-  useEffect(() => { queueMicrotask(resetCommittedHistory); }, [selectedLocationId, activeSeasonId, resetCommittedHistory]);
+  useEffect(() => { queueMicrotask(resetCommittedHistory); }, [historyLocationId, activeSeasonId, resetCommittedHistory]);
   useEffect(() => {
     const onCommitted = (event: Event) => {
       const { batchId, graphicScope } = (event as CustomEvent<GeometryChangeCommitted>).detail;
@@ -2998,6 +3000,10 @@ export default function GraphicalFields({
     if (physicalSelection) moveSelection.clear();
     setDimensionEdit(null);
     for (const receipt of receipts) {
+      if (canRevertHistory && activeLocationId !== null && receipt.kind === 'location'
+        && receipt.targets.some(target => target.id === activeLocationId)) {
+        onLocationRemovedWithHistory?.(activeLocationId);
+      }
       keepRemovalPositions(receipt);
       hierarchy.applyRemoval(receipt);
     }
