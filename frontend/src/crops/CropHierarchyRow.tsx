@@ -28,6 +28,8 @@ interface CropHierarchyRowProps {
    * uncounted.
    */
   showZeroVarietyCount?: boolean;
+  /** Private crop rows offer expansion from their separate actions menu. */
+  expandTabIndex?: number;
   /**
    * Lower-cased needle whose occurrences are marked inside `primary`. Left
    * unset, the row renders plain text.
@@ -81,6 +83,7 @@ export function CropHierarchyRow({
   secondary,
   varietyCount,
   showZeroVarietyCount = false,
+  expandTabIndex,
   highlightQuery,
   ariaLabel,
   onClick,
@@ -166,6 +169,7 @@ export function CropHierarchyRow({
         onToggle={onToggleExpand}
         expandLabel={expandLabel}
         collapseLabel={collapseLabel}
+        tabIndex={expandTabIndex}
         sx={compactCropChevronButtonSx}
       />
       <ListItemText

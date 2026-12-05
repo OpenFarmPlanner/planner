@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useEffect, useMemo } from 'react';
 import {
+  Box,
   Dialog,
   DialogContent,
   DialogTitle,
@@ -13,11 +14,12 @@ import type { TFunction } from 'i18next';
 
 import type { Crop } from '../api/api';
 import { useOverlayHistory } from '../hooks/useOverlayHistory';
-import { getCropDisplayName } from './cropDisplay';
+import { formatCropDisplayName, getCropDisplayName } from './cropDisplay';
 import { buildCropHierarchy, getFirstVarietyItem, type CropHierarchyItemKind } from './cropHierarchy';
 import { flattenTreeRows } from '../components/hierarchy/utils/treeRows';
 import { useExpandedState } from '../components/hierarchy/hooks/useExpandedState';
 import { CropHierarchyExpandToggle } from './CropHierarchyExpandToggle';
+import { CropRowActionsMenu } from './CropRowActionsMenu';
 import {
   MOBILE_ROW_MIN_HEIGHT,
   MOBILE_TOUCH_TARGET_SIZE,
@@ -142,55 +144,67 @@ export function CropMobileSelectorDialog({
                 ? selectedSpeciesViewKey === node.speciesKey || !(crop.variety || '').trim()
                 : selectedSpeciesViewKey !== node.speciesKey),
             );
+            const selectRow = () => {
+              if (crop) {
+                onSelect(crop, node.kind, node.speciesKey);
+              } else if (firstVarietyCrop) {
+                ensureExpanded(node.id);
+                onSelect(firstVarietyCrop, 'variety', node.speciesKey);
+              }
+            };
+            const expanded = expandedRows.has(node.id);
+            const toggleRow = () => toggleExpand(node.id);
             return (
               <CropBulkSelectionRow key={`mobile-${node.id}`} selection={bulkSelection} crop={crop}>
-                <ListItemButton
-                  role={isClickable ? (bulkSelecting ? 'button' : 'option') : 'presentation'}
-                  aria-label={node.kind === 'species' ? node.label : undefined}
-                  aria-selected={isClickable && !bulkSelecting ? isRowSelected : undefined}
-                  aria-current={bulkSelecting && isRowSelected ? 'true' : undefined}
-                  selected={isRowSelected}
-                  disabled={!isClickable}
-                  onClick={() => {
-                    if (crop) {
-                      onSelect(crop, node.kind, node.speciesKey);
-                    } else if (firstVarietyCrop) {
-                      ensureExpanded(node.id);
-                      onSelect(firstVarietyCrop, 'variety', node.speciesKey);
-                    }
-                  }}
-                  onDoubleClick={(event) => {
-                    if (!hasChildren) {
-                      return;
-                    }
-                    event.preventDefault();
-                    event.stopPropagation();
-                    toggleExpand(node.id);
-                  }}
-                  sx={{
-                    borderRadius: 1.25,
-                    mb: 0.375,
-                    pl: `calc(${0.75 + depth * 0.85}rem)`,
-                    minHeight: MOBILE_ROW_MIN_HEIGHT,
-                  }}
-                >
-                  <CropHierarchyExpandToggle
-                    hasChildren={hasChildren}
-                    isExpanded={expandedRows.has(node.id)}
-                    onToggle={() => toggleExpand(node.id)}
-                    expandLabel={t('hierarchy.expandCrop')}
-                    collapseLabel={t('hierarchy.collapseCrop')}
-                    sx={mobileCropChevronButtonSx}
-                    placeholderWidth={MOBILE_TOUCH_TARGET_SIZE}
+                <Box component={bulkSelecting ? 'div' : 'li'} sx={{ display: 'flex', alignItems: 'center', minWidth: 0 }}>
+                  <ListItemButton
+                    role={isClickable ? (bulkSelecting ? 'button' : 'option') : 'presentation'}
+                    aria-label={node.kind === 'species' ? node.label : undefined}
+                    aria-selected={isClickable && !bulkSelecting ? isRowSelected : undefined}
+                    aria-current={bulkSelecting && isRowSelected ? 'true' : undefined}
+                    selected={isRowSelected}
+                    disabled={!isClickable}
+                    onClick={selectRow}
+                    onDoubleClick={(event) => {
+                      if (!hasChildren) {
+                        return;
+                      }
+                      event.preventDefault();
+                      event.stopPropagation();
+                      toggleRow();
+                    }}
+                    sx={{
+                      borderRadius: 1.25,
+                      mb: 0.375,
+                      pl: `calc(${0.75 + depth * 0.85}rem)`,
+                      minHeight: MOBILE_ROW_MIN_HEIGHT,
+                    }}
+                  >
+                    <CropHierarchyExpandToggle
+                      hasChildren={hasChildren}
+                      isExpanded={expanded}
+                      onToggle={toggleRow}
+                      tabIndex={-1}
+                      expandLabel={t('hierarchy.expandCrop')}
+                      collapseLabel={t('hierarchy.collapseCrop')}
+                      sx={mobileCropChevronButtonSx}
+                      placeholderWidth={MOBILE_TOUCH_TARGET_SIZE}
+                    />
+                    <ListItemText
+                      primary={highlightQuery
+                        ? <HighlightedText text={rowLabel} query={highlightQuery} />
+                        : rowLabel}
+                      slotProps={{
+                        primary: { sx: { fontSize: '0.95rem', fontWeight: node.kind === 'species' ? 700 : 500 } },
+                      }} />
+                  </ListItemButton>
+                  <CropRowActionsMenu
+                    name={node.kind === 'variety' && crop ? formatCropDisplayName(crop) : rowLabel}
+                    onSelect={isClickable ? selectRow : undefined}
+                    expanded={expanded}
+                    onToggle={hasChildren ? toggleRow : undefined}
                   />
-                  <ListItemText
-                    primary={highlightQuery
-                      ? <HighlightedText text={rowLabel} query={highlightQuery} />
-                      : rowLabel}
-                    slotProps={{
-                      primary: { sx: { fontSize: '0.95rem', fontWeight: node.kind === 'species' ? 700 : 500 } },
-                    }} />
-                </ListItemButton>
+                </Box>
               </CropBulkSelectionRow>
             );
           })}
