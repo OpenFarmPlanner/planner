@@ -90,7 +90,6 @@
     "duplicateBedName": "Ya existe un bancal con este nombre en esta parcela.",
     "locationDimensionPositive": "El largo y el ancho de la ubicación deben ser mayores que 0."
   },
-  "confirmDelete": "¿Seguro que quieres eliminar esta entrada?",
   "footer": {
     "singleLocation": "Despliega las parcelas para añadir bancales",
     "multipleLocations": "Despliega las ubicaciones/parcelas para añadir nuevas parcelas/bancales"

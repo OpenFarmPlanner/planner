@@ -85,7 +85,6 @@
     "duplicateBedName": "A bed with this name already exists in this field.",
     "locationDimensionPositive": "The location's length and width must be greater than 0."
   },
-  "confirmDelete": "Do you really want to delete this entry?",
   "footer": {
     "singleLocation": "Expand fields to add beds",
     "multipleLocations": "Expand locations/fields to add new fields/beds"

@@ -16,7 +16,6 @@
     "nameRequired": "Il nome è obbligatorio",
     "fieldRequired": "L'appezzamento è obbligatorio"
   },
-  "confirmDelete": "Vuoi davvero eliminare questa aiuola?",
   "addButton": "Aggiungi aiuola",
   "selectField": "Seleziona appezzamento"
 }

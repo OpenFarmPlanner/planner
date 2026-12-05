@@ -44,7 +44,7 @@ vi.mock('../i18n', () => ({
       }
       const map: Record<string, string> = {
         'auth:register.title': 'Registrieren',
-        'auth:register.subtitle': 'Erstellen Sie Ihr kostenloses OpenFarmPlanner-Konto.',
+        'auth:register.subtitle': 'Erstelle dein kostenloses OpenFarmPlanner-Konto.',
         'auth:register.logoutAndCreate': 'Abmelden & neuen Account erstellen',
         'auth:register.backToApp': 'Zur App zurückkehren',
         'auth:register.email': 'E-Mail',
@@ -57,9 +57,9 @@ vi.mock('../i18n', () => ({
         'auth:register.hasAccount': 'Bereits ein Konto? Anmelden',
         'auth:register.showPassword': 'Passwort anzeigen',
         'auth:register.hidePassword': 'Passwort ausblenden',
-        'auth:register.termsNoticePrefix': 'Mit dem Erstellen eines Kontos stimmen Sie den ',
+        'auth:register.termsNoticePrefix': 'Wenn du ein Konto erstellst, stimmst du den ',
         'auth:register.termsNoticeTermsLinkLabel': 'Nutzungsbedingungen',
-        'auth:register.termsNoticeMiddle': ' zu. Informationen zur Verarbeitung Ihrer personenbezogenen Daten finden Sie in der ',
+        'auth:register.termsNoticeMiddle': ' zu. Wie wir deine personenbezogenen Daten verarbeiten, erfährst du in der ',
         'auth:register.termsNoticePrivacyLinkLabel': 'Datenschutzerklärung',
         'auth:register.termsNoticeSuffix': '.',
       };

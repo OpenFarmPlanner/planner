@@ -90,7 +90,6 @@
     "duplicateBedName": "Une planche portant ce nom existe déjà dans cette parcelle.",
     "locationDimensionPositive": "La longueur et la largeur du site doivent être supérieures à 0."
   },
-  "confirmDelete": "Voulez-vous vraiment supprimer cette entrée ?",
   "footer": {
     "singleLocation": "Dépliez les parcelles pour ajouter des planches",
     "multipleLocations": "Dépliez les sites/parcelles pour ajouter de nouvelles parcelles/planches"

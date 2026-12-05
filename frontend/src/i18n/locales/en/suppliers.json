@@ -39,7 +39,6 @@
     "unlinkAndDelete": "Delete supplier"
   },
   "invalidDomain": "Invalid domain: {{domain}}. Domains must be valid hostnames without a scheme or path (e.g. example.com).",
-  "domainValidationError": "Some domains are invalid. Please correct the input.",
   "invalidUrl": "Please enter a valid URL (e.g. https://example.com).",
   "emptyState": {
     "title": "No suppliers yet",

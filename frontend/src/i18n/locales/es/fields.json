@@ -16,7 +16,6 @@
     "nameRequired": "El nombre es obligatorio",
     "locationRequired": "La ubicación es obligatoria"
   },
-  "confirmDelete": "¿Seguro que quieres eliminar esta parcela?",
   "addButton": "Añadir parcela",
   "createNew": "Crear parcela",
   "cancel": "Cancelar",

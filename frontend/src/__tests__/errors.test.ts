@@ -56,7 +56,7 @@ describe('extractApiErrorMessage', () => {
 
   it('returns a session-expired message for missing authentication credentials', () => {
     const t = createT({
-      'errors.sessionExpired': 'Ihre Sitzung ist abgelaufen.',
+      'errors.sessionExpired': 'Deine Sitzung ist abgelaufen.',
     });
     const error = createAxiosError(403, {
       detail: 'Authentication credentials were not provided.',
@@ -64,7 +64,7 @@ describe('extractApiErrorMessage', () => {
 
     const result = extractApiErrorMessage(error, t, fallbackMessage);
 
-    expect(result).toBe('Ihre Sitzung ist abgelaufen.');
+    expect(result).toBe('Deine Sitzung ist abgelaufen.');
   });
 
   it('detects stale authenticated sessions', () => {

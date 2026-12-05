@@ -43,7 +43,6 @@
     "seedDemandUsage_many": "{{count}} colture utilizzano questo fornitore nella pianificazione del fabbisogno di sementi."
   },
   "invalidDomain": "Dominio non valido: {{domain}}. I domini devono essere nomi host validi senza schema o percorso (es. example.com).",
-  "domainValidationError": "Alcuni domini non sono validi. Correggi i dati inseriti.",
   "invalidUrl": "Inserisci un URL valido (es. https://example.com).",
   "emptyState": {
     "title": "Nessun fornitore ancora presente",

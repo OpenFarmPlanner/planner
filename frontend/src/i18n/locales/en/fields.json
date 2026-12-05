@@ -16,7 +16,6 @@
     "nameRequired": "Name is required",
     "locationRequired": "Location is required"
   },
-  "confirmDelete": "Do you really want to delete this field?",
   "addButton": "Add new field",
   "createNew": "Create new field",
   "cancel": "Cancel",

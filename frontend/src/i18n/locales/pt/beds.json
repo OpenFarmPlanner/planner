@@ -16,7 +16,6 @@
     "nameRequired": "O nome é obrigatório",
     "fieldRequired": "A parcela é obrigatória"
   },
-  "confirmDelete": "Pretende eliminar este canteiro?",
   "addButton": "Adicionar canteiro",
   "selectField": "Selecionar parcela"
 }

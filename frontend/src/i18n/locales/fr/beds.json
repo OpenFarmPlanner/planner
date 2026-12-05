@@ -16,7 +16,6 @@
     "nameRequired": "Le nom est obligatoire",
     "fieldRequired": "La parcelle est obligatoire"
   },
-  "confirmDelete": "Voulez-vous vraiment supprimer cette planche ?",
   "addButton": "Ajouter une planche",
   "selectField": "Choisir une parcelle"
 }

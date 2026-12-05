@@ -43,7 +43,6 @@
     "unlinkAndDelete": "Eliminar proveedor"
   },
   "invalidDomain": "Dominio no válido: {{domain}}. Los dominios deben ser nombres de host válidos, sin esquema ni ruta (p. ej. example.com).",
-  "domainValidationError": "Algunos dominios no son válidos. Corrige los datos introducidos.",
   "invalidUrl": "Introduce una URL válida (p. ej. https://example.com).",
   "emptyState": {
     "title": "Todavía no hay proveedores",

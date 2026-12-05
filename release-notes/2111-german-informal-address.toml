@@ -1,0 +1,24 @@
+id = "2111-german-informal-address"
+category = "fixed"
+highlight = false
+
+[text.de]
+summary = "Die deutsche Oberfläche spricht dich durchgängig mit „du“ an."
+
+[text.en]
+summary = "The German interface consistently uses the informal form of address."
+
+[text.es]
+summary = "La interfaz en alemán mantiene un trato informal uniforme."
+
+[text.fr]
+summary = "L’interface en allemand emploie systématiquement le tutoiement."
+
+[text.it]
+summary = "L’interfaccia in tedesco usa in modo coerente la forma informale."
+
+[text.nl]
+summary = "De Duitstalige interface gebruikt consequent de informele aanspreekvorm."
+
+[text.pt]
+summary = "A interface em alemão usa de forma consistente o tratamento informal."

@@ -186,7 +186,7 @@ describe('SupplierFormDialog', () => {
       await saveWith(user, { name: 'Reinsaat', website: 'https://' });
 
       expect(
-        await screen.findByText('Bitte geben Sie eine gültige URL ein (z.B. https://example.com).'),
+        await screen.findByText('Gib eine gültige URL ein, z. B. https://example.com.'),
       ).toBeInTheDocument();
       expect(mocks.create).not.toHaveBeenCalled();
     });
@@ -196,14 +196,14 @@ describe('SupplierFormDialog', () => {
       renderDialog();
 
       await saveWith(user, { name: 'Reinsaat', website: 'https://' });
-      await screen.findByText('Bitte geben Sie eine gültige URL ein (z.B. https://example.com).');
+      await screen.findByText('Gib eine gültige URL ein, z. B. https://example.com.');
 
       await user.type(websiteField(), 'reinsaat.at');
 
       // Leaving the error under a field the user is already fixing reads as
       // though the correction has not been noticed.
       expect(
-        screen.queryByText('Bitte geben Sie eine gültige URL ein (z.B. https://example.com).'),
+        screen.queryByText('Gib eine gültige URL ein, z. B. https://example.com.'),
       ).not.toBeInTheDocument();
     });
 
@@ -216,7 +216,7 @@ describe('SupplierFormDialog', () => {
       // The website is optional, so an empty one is not an invalid one.
       await waitFor(() => expect(mocks.create).toHaveBeenCalledWith('Reinsaat', '', []));
       expect(
-        screen.queryByText('Bitte geben Sie eine gültige URL ein (z.B. https://example.com).'),
+        screen.queryByText('Gib eine gültige URL ein, z. B. https://example.com.'),
       ).not.toBeInTheDocument();
     });
   });
@@ -494,7 +494,7 @@ describe('SupplierFormDialog', () => {
       // DRF returns a list per field; showing only the first would hide the
       // second reason the save was refused.
       expect(
-        await screen.findByText('Bitte geben Sie eine gültige URL ein (z.B. https://example.com). Dieses Feld ist erforderlich.'),
+        await screen.findByText('Gib eine gültige URL ein, z. B. https://example.com. Dieses Feld ist erforderlich.'),
       ).toBeInTheDocument();
     });
 
@@ -506,7 +506,7 @@ describe('SupplierFormDialog', () => {
       await saveWith(user, { name: 'Reinsaat' });
 
       expect(
-        await screen.findByText('Ein unerwarteter Fehler ist aufgetreten. Bitte versuchen Sie es erneut.'),
+        await screen.findByText('Ein unerwarteter Fehler ist aufgetreten. Bitte versuche es erneut.'),
       ).toBeInTheDocument();
     });
 
@@ -528,7 +528,7 @@ describe('SupplierFormDialog', () => {
       const { onClose } = renderDialog();
 
       await saveWith(user, { name: 'Reinsaat' });
-      await screen.findByText('Ein unerwarteter Fehler ist aufgetreten. Bitte versuchen Sie es erneut.');
+      await screen.findByText('Ein unerwarteter Fehler ist aufgetreten. Bitte versuche es erneut.');
 
       expect(onClose).not.toHaveBeenCalled();
       expect(nameField()).toHaveValue('Reinsaat');
@@ -577,12 +577,12 @@ describe('SupplierFormDialog', () => {
 
       await saveWith(user, { name: 'Reinsaat', website: 'reinsaat.at' });
       await screen.findByText('Ein Lieferant mit diesem Namen existiert bereits.');
-      expect(screen.getByText('Bitte geben Sie eine gültige URL ein (z.B. https://example.com).')).toBeInTheDocument();
+      expect(screen.getByText('Gib eine gültige URL ein, z. B. https://example.com.')).toBeInTheDocument();
 
       await user.type(nameField(), ' GmbH');
 
       expect(screen.queryByText('Ein Lieferant mit diesem Namen existiert bereits.')).not.toBeInTheDocument();
-      expect(screen.getByText('Bitte geben Sie eine gültige URL ein (z.B. https://example.com).')).toBeInTheDocument();
+      expect(screen.getByText('Gib eine gültige URL ein, z. B. https://example.com.')).toBeInTheDocument();
     });
   });
 

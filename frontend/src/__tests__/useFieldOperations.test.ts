@@ -33,7 +33,7 @@ describe('useFieldOperations', () => {
 
     await result.current.addField(undefined, 'Parzelle 1');
 
-    expect(setError).toHaveBeenCalledWith('Bitte erstellen Sie zuerst einen Standort.');
+    expect(setError).toHaveBeenCalledWith('Erstelle bitte zuerst einen Standort.');
     expect(createFieldMock).not.toHaveBeenCalled();
     expect(fetchData).not.toHaveBeenCalled();
   });

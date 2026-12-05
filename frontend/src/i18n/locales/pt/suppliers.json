@@ -43,7 +43,6 @@
     "seedDemandUsage_many": "{{count}} culturas utilizam este fornecedor no planeamento das necessidades de sementes."
   },
   "invalidDomain": "Domínio inválido: {{domain}}. Os domínios têm de ser nomes de anfitrião válidos sem protocolo nem caminho (por exemplo example.com).",
-  "domainValidationError": "Alguns domínios são inválidos. Corrija os dados introduzidos.",
   "invalidUrl": "Introduza um URL válido (por exemplo https://example.com).",
   "emptyState": {
     "title": "Ainda não existem fornecedores",

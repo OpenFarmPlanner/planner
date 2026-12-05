@@ -50,8 +50,8 @@
     "tableEditHintDismiss": "Hinweis schließen",
     "confirmation": "Bestätigung",
     "rowChanged": "Geändert",
-    "unsavedChanges": "Sie haben ungespeicherte Änderungen in der Tabelle. Wenn Sie außerhalb einer Zeile klicken, wird gespeichert. Möchten Sie wirklich fortfahren?",
-    "validationErrors": "Es gibt Validierungsfehler, die behoben werden müssen, bevor Sie fortfahren können. Bitte korrigieren Sie die Fehler oder brechen Sie die Bearbeitung ab (Escape-Taste).",
+    "unsavedChanges": "Du hast ungespeicherte Änderungen in der Tabelle. Wenn du außerhalb einer Zeile klickst, wird gespeichert. Möchtest du fortfahren?",
+    "validationErrors": "Korrigiere die Fehler oder brich die Bearbeitung mit Escape ab.",
     "noRows": "Keine Einträge vorhanden",
     "noResults": "Keine passenden Einträge gefunden"
   },
@@ -125,7 +125,7 @@
     },
     "unsavedDialog": {
       "title": "Ungespeicherte Notizen",
-      "message": "Die Notizen enthalten ungespeicherte Änderungen. Möchten Sie weiter bearbeiten oder die Änderungen verwerfen?",
+      "message": "Deine Notizen enthalten ungespeicherte Änderungen. Möchtest du weiter bearbeiten oder die Änderungen verwerfen?",
       "continueEditing": "Weiter bearbeiten",
       "discardAndClose": "Verwerfen"
     },
@@ -152,8 +152,8 @@
     }
   },
   "errors": {
-    "generic": "Ein unerwarteter Fehler ist aufgetreten. Bitte versuchen Sie es erneut.",
-    "sessionExpired": "Ihre Sitzung ist abgelaufen. Bitte melden Sie sich erneut an.",
+    "generic": "Ein unerwarteter Fehler ist aufgetreten. Bitte versuche es erneut.",
+    "sessionExpired": "Deine Sitzung ist abgelaufen. Melde dich bitte erneut an.",
     "noPublicCrops": "Es wurden keine öffentlichen Kulturen gefunden.",
     "bedNotFound": "Das Beet wurde nicht gefunden.",
     "fileTooLarge": "Die Datei ist zu groß (maximal 10 MB).",
@@ -168,7 +168,7 @@
   "validation": {
     "integer": "Bitte gib eine ganze Zahl ein.",
     "required": "Dieses Feld ist erforderlich.",
-    "invalidEmail": "Bitte geben Sie eine gültige E-Mail-Adresse ein.",
+    "invalidEmail": "Gib eine gültige E-Mail-Adresse ein.",
     "minLength": "Mindestens {{count}} Zeichen erforderlich.",
     "invalidNumberExample": "Bitte gib einen gültigen Zahlenwert ein, z. B. 3,9",
     "areaInputPositive": "Der Wert muss größer als 0 sein.",

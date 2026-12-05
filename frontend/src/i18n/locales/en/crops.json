@@ -3,8 +3,6 @@
   "searchPlaceholder": "Search crops",
   "searchInputPlaceholder": "Enter crop name...",
   "noOptions": "No crops found",
-  "searchHelperText_one": "{{count}} crop found. Use the filters to narrow it down further.",
-  "searchHelperText_other": "{{count}} crops found. Use the filters to narrow it down further.",
   "clearSearch": "Clear search",
   "noOptionsEnhanced": "No matching crop. Check your search or filters.",
   "selectPrompt": "Select a crop from the list to see its details.",
@@ -781,7 +779,6 @@
     "exportCrop": "Export crop",
     "delete": "Delete",
     "moreActions": "More actions",
-    "deleteConfirm": "Do you really want to delete this crop?",
     "createPlantingPlan": "Add planting plan",
     "goToFieldsBeds": "Go to growing areas",
     "createField": "Add plot",
@@ -1215,7 +1212,6 @@
       }
     },
     "searchLabel": "Search crops",
-    "selectPrompt": "Select a public crop to see its details and import it.",
     "empty": "No public crops found.",
     "emptyState": {
       "noSelectionTitle": "The crop library grows with the community",
@@ -1487,7 +1483,6 @@
       "intro": "\"{{name}}\" will be published as a growing data record.",
       "items": {
         "permanent": "The record becomes a permanent part of the crop library.",
-        "privateData": "Private data such as your email address, private notes and photos are not published. Only your public display name is visible, if you have set one.",
         "reuse": "Others can permanently import, use and build on the record.",
         "license": "Licence: CC BY-SA 4.0. In practice this means: use and modification are allowed as long as the source is credited and improvements are shared under the same conditions."
       },

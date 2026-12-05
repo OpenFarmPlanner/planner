@@ -11,7 +11,6 @@
     "longitudeRange": "Der Längengrad muss zwischen -180 und 180 liegen.",
     "coordinateFormat": "Bitte Koordinaten im Format „Breitengrad, Längengrad“ eingeben."
   },
-  "confirmDelete": "Möchten Sie diesen Standort wirklich löschen?",
   "addButton": "Standort hinzufügen",
   "editTitle": "Standort bearbeiten",
   "emptyState": {

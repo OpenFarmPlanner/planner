@@ -16,7 +16,6 @@
     "nameRequired": "Name ist ein Pflichtfeld",
     "fieldRequired": "Parzelle ist ein Pflichtfeld"
   },
-  "confirmDelete": "Möchten Sie dieses Beet wirklich löschen?",
   "addButton": "Beet hinzufügen",
   "selectField": "Parzelle auswählen"
 }

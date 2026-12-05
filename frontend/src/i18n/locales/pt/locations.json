@@ -11,7 +11,6 @@
     "longitudeRange": "A longitude tem de estar entre -180 e 180.",
     "coordinateFormat": "Introduza as coordenadas no formato «latitude, longitude»."
   },
-  "confirmDelete": "Pretende eliminar esta exploração?",
   "addButton": "Adicionar exploração",
   "editTitle": "Editar exploração",
   "emptyState": {

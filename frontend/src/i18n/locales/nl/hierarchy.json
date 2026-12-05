@@ -85,7 +85,6 @@
     "duplicateBedName": "Er bestaat al een bed met deze naam in dit perceel.",
     "locationDimensionPositive": "Lengte en breedte van de locatie moeten groter zijn dan 0."
   },
-  "confirmDelete": "Wil je dit item echt verwijderen?",
   "footer": {
     "singleLocation": "Klap percelen uit om bedden toe te voegen",
     "multipleLocations": "Klap locaties of percelen uit om nieuwe percelen of bedden toe te voegen"

@@ -90,7 +90,6 @@
     "duplicateBedName": "Já existe um canteiro com este nome nesta parcela.",
     "locationDimensionPositive": "O comprimento e a largura da exploração têm de ser superiores a 0."
   },
-  "confirmDelete": "Pretende eliminar este registo?",
   "footer": {
     "singleLocation": "Expandir parcelas para adicionar canteiros",
     "multipleLocations": "Expandir explorações/parcelas para adicionar parcelas/canteiros"

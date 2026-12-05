@@ -3,8 +3,6 @@
   "searchPlaceholder": "Cerca colture",
   "searchInputPlaceholder": "Inserisci nome della coltura…",
   "noOptions": "Nessuna coltura trovata",
-  "searchHelperText_one": "{{count}} coltura trovata. Usa i filtri per restringere ulteriormente la ricerca.",
-  "searchHelperText_other": "{{count}} colture trovate. Usa i filtri per restringere ulteriormente la ricerca.",
   "clearSearch": "Cancella ricerca",
   "noOptionsEnhanced": "Nessuna coltura corrispondente. Controlla la ricerca o i filtri.",
   "selectPrompt": "Seleziona una coltura dall'elenco per vederne i dettagli.",
@@ -800,7 +798,6 @@
     "exportCrop": "Esporta coltura",
     "delete": "Elimina",
     "moreActions": "Altre azioni",
-    "deleteConfirm": "Vuoi davvero eliminare questa coltura?",
     "createPlantingPlan": "Aggiungi serie",
     "goToFieldsBeds": "Vai a Superfici coltivate",
     "createField": "Aggiungi appezzamento",
@@ -1245,7 +1242,6 @@
       }
     },
     "searchLabel": "Cerca colture",
-    "selectPrompt": "Seleziona una coltura pubblica per vederne i dettagli e importarla.",
     "empty": "Nessuna coltura pubblica trovata.",
     "emptyState": {
       "noSelectionTitle": "La biblioteca delle colture cresce con la comunità",
@@ -1525,7 +1521,6 @@
       "intro": "«{{name}}» verrà pubblicata come scheda di dati colturali.",
       "items": {
         "permanent": "La scheda diventa parte permanente della biblioteca delle colture.",
-        "privateData": "I dati privati, come indirizzo e-mail, note private e foto, non vengono pubblicati. È visibile solo il nome pubblico visualizzato, se lo hai impostato.",
         "reuse": "Altri possono importare, usare e sviluppare stabilmente la scheda.",
         "license": "Licenza: CC BY-SA 4.0. In pratica: uso e modifica sono consentiti purché venga citata la fonte e i miglioramenti siano condivisi alle stesse condizioni."
       },
@@ -2479,7 +2474,6 @@
     },
     "importRowInvalid": "Riga {{row}}: le proprietà non si applicano a questa specie o contengono valori non supportati."
   },
-  "searchHelperText_many": "{{count}} colture trovate. Usa i filtri per restringere ulteriormente la ricerca.",
   "plantHealthCatalogue": {
     "title": "Catalogo di parassiti e malattie",
     "intro": "Verifica identità, nomi tradotti e relazioni con le piante ospiti documentate da fonti. Un collegamento a un ospite non descrive un’infestazione osservata né una resistenza.",

@@ -39,8 +39,7 @@
     "unlinkAndDelete": "Lieferant löschen"
   },
   "invalidDomain": "Ungültige Domain: {{domain}}. Domains müssen gültige Hostnamen ohne Schema oder Pfad sein (z.B. example.com).",
-  "domainValidationError": "Einige Domains sind ungültig. Bitte korrigieren Sie die Eingabe.",
-  "invalidUrl": "Bitte geben Sie eine gültige URL ein (z.B. https://example.com).",
+  "invalidUrl": "Gib eine gültige URL ein, z. B. https://example.com.",
   "emptyState": {
     "title": "Noch keine Lieferanten vorhanden",
     "description": "Lieferanten helfen dir bei der Saatgutplanung und beim Paketvergleich. Du kannst auch ohne Lieferanten starten."

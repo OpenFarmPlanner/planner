@@ -16,7 +16,6 @@
     "nameRequired": "O nome é obrigatório",
     "locationRequired": "A exploração é obrigatória"
   },
-  "confirmDelete": "Pretende eliminar esta parcela?",
   "addButton": "Adicionar parcela",
   "createNew": "Criar parcela",
   "cancel": "Cancelar",
