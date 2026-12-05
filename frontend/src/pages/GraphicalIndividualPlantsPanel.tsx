@@ -39,7 +39,7 @@ import {
   individualCanopyDefault, individualCropSpacings, individualPlacementPeriod,
   individualPositionLimit, plantingPeriodsMayOverlap,
 } from './individualPlantGeneration';
-import { individualSpacingDiagnostics, positiveMetres } from './plantingSpacingDiagnostics';
+import { individualSpacingDiagnostics, individualSpacingRecommendation, positiveMetres } from './plantingSpacingDiagnostics';
 import { newGraphicPlacementInput, readyForPlacement, type IndividualPlantsController, type PlantingToolSettings } from './useIndividualPlants';
 import { graphicConflictMessage } from '../utils/graphicConflicts';
 import { placementParentKey, useGraphicAppendPreview } from './useGraphicAppendPreview';
@@ -218,7 +218,10 @@ export function GraphicalIndividualPlantsPanel({
   const crop = crops?.find(item => item.id === draft?.crop);
   const cultivationTypes = getAllowedCultivationTypesForCrop(crop);
   const spacings = individualCropSpacings(crop);
-  const recommended = creating ? spacings.plantSpacing : positiveMetres(plan?.recommended_within_row_spacing_m);
+  const { distance: recommended, fromRows } = individualSpacingRecommendation(
+    creating ? spacings.plantSpacing : plan?.recommended_within_row_spacing_m,
+    creating ? spacings.rowSpacing : plan?.recommended_plant_spacing_m,
+  );
   const canopy = draft ? draft.canopy : plan?.estimated_canopy_diameter_m;
   const [invalidCanopy, setInvalidCanopy] = useState(false);
   const diameter = invalidCanopy ? null : positiveMetres(canopy);
@@ -247,8 +250,12 @@ export function GraphicalIndividualPlantsPanel({
           label: `${cropName} (${label(index)})` }] : [];
       });
     }) : [];
-    return individualSpacingDiagnostics(metricStems, neighbors, recommended, selectedKey);
+    return individualSpacingDiagnostics(metricStems, neighbors, recommended, selectedKey, fromRows);
   })();
+  const recommendationText = recommended === null ? null : t(
+    fromRows ? 'fields:individualPlants.rowSpacingReference' : 'fields:individualPlants.spacing',
+    { distance: number(recommended, 3) },
+  );
   const setToolSetting = (change: Partial<PlantingToolSettings>) => update(value => ({
     tool: { ...value.tool, ...change }, toolNotice: null,
   }));
@@ -428,8 +435,8 @@ export function GraphicalIndividualPlantsPanel({
               value={draft?.crop ?? ''} slotProps={{ inputLabel: { shrink: true }, select: { MenuProps: { container: getGraphicalPortalContainer } } }} onChange={event => selectCrop(Number(event.target.value))}>
               {(crops ?? []).map(item => <MenuItem key={item.id} value={item.id}>{formatCropDisplayName(item)}</MenuItem>)}
             </TextField>
-            {recommended !== null && (
-              <Typography variant="body2">{t('fields:individualPlants.spacing', { distance: number(recommended, 3) })}</Typography>
+            {recommendationText && (
+              <Typography variant="body2">{recommendationText}</Typography>
             )}
             <TextField type="date" size="small" label={t('plantingPlans:columns.plantingDate')} disabled={saving}
               value={draft?.date ?? ''} onChange={event => updateDraft({ date: event.target.value })}
@@ -460,7 +467,7 @@ export function GraphicalIndividualPlantsPanel({
                 </InputAdornment>
               ) } } : undefined} />
           )}
-          {!creating && recommended !== null && <Typography variant="body2">{t('fields:individualPlants.spacing', { distance: number(recommended, 3) })}</Typography>}
+          {!creating && recommendationText && <Typography variant="body2">{recommendationText}</Typography>}
           {canopy != null && !draft && <Typography variant="body2">{tr('canopy')}{' '}{number(Number(canopy))}</Typography>}
           {(plan || draft) && <SiteSuitabilityHints findings={plan?.site_suitability_findings} scope={parent?.kind} />}
         </Stack>
@@ -531,7 +538,7 @@ export function GraphicalIndividualPlantsPanel({
                     spacing={{ inRowSpacingM: tools.plantSpacing, rowSpacingM: tools.rowSpacing }} disabled={saving}
                     onSpacingChange={(field, value) => setToolSetting(field === 'inRowSpacingM'
                       ? { plantSpacing: value } : { rowSpacing: value })}
-                    onSpacingReset={(recommended !== null || spacings.rowSpacing !== null)
+                    onSpacingReset={recommended !== null
                       && (editor.tool.plantSpacing !== undefined || editor.tool.rowSpacing !== undefined)
                       ? () => setToolSetting({ plantSpacing: undefined, rowSpacing: undefined }) : undefined}
                     limit={editor.tool.limit} onLimitChange={limit => setToolSetting({ limit })}

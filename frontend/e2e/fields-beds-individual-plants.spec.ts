@@ -860,6 +860,10 @@ test('distinguishes actual apple spacing, overlap and a genuine shortfall in the
     name: 'Apfel', life_cycle: 'perennial', standing_time_years: 15, cultivation_types: ['pre_cultivation'],
     distance_within_row_cm: 400, row_spacing_cm: 600, estimated_canopy_diameter_m: 10,
   });
+  await apiRequest(page, 'POST', '/crops/', {
+    name: 'Birne mit Reihenabstand', life_cycle: 'perennial', standing_time_years: 15, cultivation_types: ['pre_cultivation'],
+    row_spacing_cm: 600,
+  });
   const early = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
     name: 'Frühe Vorkultur', life_cycle: 'annual', growth_duration_days: 10, cultivation_types: ['direct_sowing'],
   });
@@ -872,10 +876,14 @@ test('distinguishes actual apple spacing, overlap and a genuine shortfall in the
   await page.goto('/app/fields-beds');
   await page.getByRole('button', { name: 'Grafik', exact: true }).click();
   await page.locator(`[data-graphical-object-target="field:${parcel.id}"]`).press('Enter');
-  await openAddIndividualPlants(page, 'Apfel');
+  await openAddIndividualPlants(page, 'Birne mit Reihenabstand');
   const panel = individualPlantsPanel(page);
   const notice = panel.getByTestId('planting-spacing-notice');
   const diameter = panel.getByRole('textbox', { name: 'Pflanzendurchmesser (m)', exact: true });
+  await expect(panel.getByText('Empfohlener Reihenabstand: 6 m', { exact: true })).toBeVisible();
+  await expect(diameter).toHaveValue('');
+  await panel.getByRole('combobox', { name: 'Kultur (Sorte)', exact: true }).click();
+  await page.getByRole('option', { name: 'Apfel', exact: true }).click();
   await expect(diameter).toHaveValue('10,00');
   await panel.getByRole('button', { name: 'Pflanzen (0)', exact: true }).click();
   for (const [index, x] of ['0,1', '4,1'].entries()) {

@@ -553,6 +553,7 @@
     "resetCanopy": "Auf Standardwert zurücksetzen ({{distance}} m)",
     "canopyInvalid": "Gib einen Wert ab 0,01 m ein oder lass das Feld leer.",
     "spacing": "Empfohlener Pflanzabstand: {{distance}} m",
+    "rowSpacingReference": "Empfohlener Reihenabstand: {{distance}} m",
     "diagnostics": {
       "overlap": "Pflanzen überlappen sich.",
       "shortfall": "Pflanzen stehen enger als empfohlen.",
@@ -561,6 +562,8 @@
       "actual": "Tatsächlicher Abstand",
       "recommended": "Empfohlener Pflanzabstand",
       "chosen": "Gewählter Pflanzabstand",
+      "recommendedRows": "Empfohlener Reihenabstand",
+      "chosenRows": "Gewählter Reihenabstand",
       "overlapFree": "Abstand ohne Überlappung",
       "inRow": "In der Reihe",
       "betweenRows": "Zwischen den Reihen",

@@ -553,6 +553,7 @@
     "resetCanopy": "Reset to default ({{distance}} m)",
     "canopyInvalid": "Enter at least 0.01 m or leave the field empty.",
     "spacing": "Recommended plant spacing: {{distance}} m",
+    "rowSpacingReference": "Recommended row spacing: {{distance}} m",
     "diagnostics": {
       "overlap": "Plants overlap.",
       "shortfall": "Plants are closer than recommended.",
@@ -561,6 +562,8 @@
       "actual": "Actual distance",
       "recommended": "Recommended plant spacing",
       "chosen": "Chosen plant spacing",
+      "recommendedRows": "Recommended row spacing",
+      "chosenRows": "Chosen row spacing",
       "overlapFree": "Distance without overlap",
       "inRow": "Within the row",
       "betweenRows": "Between rows",

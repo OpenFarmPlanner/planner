@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { generateRows, limitingRowClearance, rowLayoutMargins } from '../planting-plans/plantLayouts';
-import { individualSpacingDiagnostics, rowSpacingDiagnostics, spacingComparisonPrecision } from '../pages/plantingSpacingDiagnostics';
+import { individualSpacingDiagnostics, individualSpacingRecommendation, rowSpacingDiagnostics, spacingComparisonPrecision } from '../pages/plantingSpacingDiagnostics';
 
 const plant = (key: string, x_m: number, y_m: number, diameter: number | null = 10) => ({ key, x_m, y_m, diameter });
 
@@ -44,6 +44,17 @@ describe('Graphic planting spacing', () => {
       { actual: 2, overlapFree: null, recommended: 4, overlap: false, shortfall: true },
     ]);
     expect(individualSpacingDiagnostics(plants, [], null, null)).toEqual([]);
+  });
+
+  it('distinguishes the existing row-only recommendation from within-row spacing for individual placement', () => {
+    expect(individualSpacingRecommendation(4, 6)).toEqual({ distance: 4, fromRows: false });
+    const { distance, fromRows } = individualSpacingRecommendation(null, 6);
+    expect(distance).toBe(6);
+    const plants = [plant('a', 0, 0, null), plant('b', 4, 0, null)];
+    expect(individualSpacingDiagnostics(plants, [], distance, 'a', fromRows)).toMatchObject([
+      { actual: 4, recommended: 6, rowRecommendation: true, overlap: false, shortfall: true },
+    ]);
+    expect(individualSpacingRecommendation(null, null)).toEqual({ distance: null, fromRows: false });
   });
 
   it('uses distinct pitches and recommendations for each axis and respects the cap', () => {

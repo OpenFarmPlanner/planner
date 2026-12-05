@@ -553,6 +553,7 @@
     "resetCanopy": "Standaardwaarde herstellen ({{distance}} m)",
     "canopyInvalid": "Vul ten minste 0,01 m in of laat het veld leeg.",
     "spacing": "Aanbevolen plantafstand: {{distance}} m",
+    "rowSpacingReference": "Aanbevolen rijafstand: {{distance}} m",
     "diagnostics": {
       "overlap": "De planten overlappen elkaar.",
       "shortfall": "De planten staan dichter op elkaar dan aanbevolen.",
@@ -561,6 +562,8 @@
       "actual": "Werkelijke afstand",
       "recommended": "Aanbevolen plantafstand",
       "chosen": "Gekozen plantafstand",
+      "recommendedRows": "Aanbevolen rijafstand",
+      "chosenRows": "Gekozen rijafstand",
       "overlapFree": "Afstand zonder overlap",
       "inRow": "In de rij",
       "betweenRows": "Tussen de rijen",

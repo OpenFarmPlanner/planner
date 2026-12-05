@@ -13,6 +13,7 @@ export interface SpacingComparison {
   overlapFree: number | null;
   chosen?: number;
   axis?: SpacingAxis;
+  rowRecommendation?: boolean;
   pair?: [string, string];
   shortfall: boolean;
   overlap: boolean;
@@ -29,6 +30,13 @@ export function positiveMetres(value: unknown): number | null {
   return Number.isFinite(metres) && metres > 0 ? metres : null;
 }
 
+/** Free individual placements use the existing row-spacing fallback, with its source visible. */
+export function individualSpacingRecommendation(withinRow: unknown, fallback: unknown) {
+  const plantSpacing = positiveMetres(withinRow);
+  const rowSpacing = positiveMetres(fallback);
+  return { distance: plantSpacing ?? rowSpacing, fromRows: plantSpacing === null && rowSpacing !== null };
+}
+
 function compareSpacing(actual: number, recommended: number | null, overlapFree: number | null): SpacingComparison {
   return {
     actual, recommended, overlapFree,
@@ -39,7 +47,7 @@ function compareSpacing(actual: number, recommended: number | null, overlapFree:
 
 /** Within a draft, compare plant spacing. Across plans, only compare known circles. */
 export function individualSpacingDiagnostics(plants: readonly DiagnosticPlant[], neighbors: readonly DiagnosticPlant[],
-  recommended: number | null, selectedKey: string | null): SpacingComparison[] {
+  recommended: number | null, selectedKey: string | null, fromRows = false): SpacingComparison[] {
   let shortfall: SpacingComparison | undefined;
   let overlap: SpacingComparison | undefined;
   let largestOverlap = METRE_TOLERANCE;
@@ -50,6 +58,7 @@ export function individualSpacingDiagnostics(plants: readonly DiagnosticPlant[],
     if (!(squared < threshold ** 2)) return;
     const actual = Math.sqrt(squared);
     const comparison = compareSpacing(actual, reference, overlapFree);
+    if (reference !== null && fromRows) comparison.rowRecommendation = true;
     if (plant.label && other.label) comparison.pair = [plant.label, other.label];
     if (comparison.shortfall && (!shortfall || actual < shortfall.actual)) shortfall = comparison;
     if (overlapFree !== null && overlapFree - actual > largestOverlap) {

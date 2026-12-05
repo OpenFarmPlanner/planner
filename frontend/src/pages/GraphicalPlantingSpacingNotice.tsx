@@ -18,9 +18,11 @@ export function GraphicalPlantingSpacingNotice({ comparisons }: { comparisons: r
       <Stack spacing={1}>
         {comparisons.map((comparison, index) => {
           const digits = spacingComparisonPrecision(comparison, locale);
+          const betweenRows = comparison.axis === 'betweenRows';
           const distances = [
-            ['actual', comparison.actual], ['recommended', comparison.recommended],
-            ['chosen', comparison.chosen], ['overlapFree', comparison.overlapFree],
+            ['actual', comparison.actual],
+            [betweenRows || comparison.rowRecommendation ? 'recommendedRows' : 'recommended', comparison.recommended],
+            [betweenRows ? 'chosenRows' : 'chosen', comparison.chosen], ['overlapFree', comparison.overlapFree],
           ] as const;
           const label = comparison.axis ? tr(comparison.axis) : comparison.pair?.join(' · ');
           return <Box key={comparison.axis ?? index}>

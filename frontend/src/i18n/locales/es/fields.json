@@ -571,6 +571,7 @@
     "resetCanopy": "Restablecer el valor predeterminado ({{distance}} m)",
     "canopyInvalid": "Introduce al menos 0,01 m o deja el campo vacío.",
     "spacing": "Distancia de plantación recomendada: {{distance}} m",
+    "rowSpacingReference": "Separación recomendada entre filas: {{distance}} m",
     "diagnostics": {
       "overlap": "Las plantas se solapan.",
       "shortfall": "Las plantas están más juntas de lo recomendado.",
@@ -579,6 +580,8 @@
       "actual": "Distancia real",
       "recommended": "Separación recomendada",
       "chosen": "Separación elegida",
+      "recommendedRows": "Separación recomendada entre filas",
+      "chosenRows": "Separación elegida entre filas",
       "overlapFree": "Distancia sin solapamiento",
       "inRow": "En la fila",
       "betweenRows": "Entre filas",

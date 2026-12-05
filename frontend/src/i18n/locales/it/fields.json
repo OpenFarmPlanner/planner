@@ -571,6 +571,7 @@
     "resetCanopy": "Ripristina il valore predefinito ({{distance}} m)",
     "canopyInvalid": "Inserisci almeno 0,01 m o lascia il campo vuoto.",
     "spacing": "Distanza di impianto consigliata: {{distance}} m",
+    "rowSpacingReference": "Distanza consigliata tra le file: {{distance}} m",
     "diagnostics": {
       "overlap": "Le piante si sovrappongono.",
       "shortfall": "Le piante sono più vicine del consigliato.",
@@ -579,6 +580,8 @@
       "actual": "Distanza effettiva",
       "recommended": "Distanza consigliata tra le piante",
       "chosen": "Distanza scelta tra le piante",
+      "recommendedRows": "Distanza consigliata tra le file",
+      "chosenRows": "Distanza scelta tra le file",
       "overlapFree": "Distanza senza sovrapposizione",
       "inRow": "Lungo la fila",
       "betweenRows": "Tra le file",
