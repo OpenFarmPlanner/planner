@@ -603,9 +603,13 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
               [GRAPHIC_PHONE_DATE_LABEL_QUERY]: {
                 // Share 82px between the date and the save status (32px plus a 6px gap).
                 width: saveStatus ? 44 : 82,
-                '& > button': { px: 0.25, gap: 0.25, fontSize: '0.875rem' },
-                '& > button > svg': { fontSize: 16 },
-                ...(saveStatus && { '& > button > span': { display: 'none' } }),
+                '& > button': { px: 0.25, py: 0.25, fontSize: '0.875rem' },
+                ...(saveStatus ? {
+                  '& > button > span': { display: 'none' },
+                } : {
+                  '& > button > svg': { display: 'none' },
+                  '& > button > span': { whiteSpace: 'normal', overflowWrap: 'anywhere', lineHeight: 1.15 },
+                }),
               },
             }),
           }),

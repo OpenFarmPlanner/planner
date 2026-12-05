@@ -1395,6 +1395,15 @@ test.describe('Graphic location selection on a phone', () => {
     await expect(selector).toHaveAccessibleName('Standort · Acker am Bach');
     await expect.poll(() => toolbar.evaluate(element => element.scrollWidth - element.clientWidth))
       .toBeLessThanOrEqual(1);
+
+    await apiRequest(page, 'PUT', '/auth/account/language/', { ui_language: 'fr' });
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.reload();
+    const today = toolbar.getByTestId('graphical-crop-date').getByText('Aujourd’hui', { exact: true });
+    await expect(today).toBeVisible();
+    await expect.poll(() => today.evaluate(element => element.scrollWidth - element.clientWidth))
+      .toBeLessThanOrEqual(1);
+    expect((await toolbar.boundingBox())?.height).toBe(44);
   });
 });
 
