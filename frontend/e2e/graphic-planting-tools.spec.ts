@@ -124,7 +124,15 @@ test('snaps a diagonal gesture on a parcel and lets the row turn and extend afte
   await placementTool(panel, 'Reihe').click();
   await expect(panel.getByRole('textbox', { name: 'Pflanzabstand in der Reihe (m)' })).toHaveValue('0,50');
   const { rect: parcel } = await settledTarget(page, `field-rect-${meadow.id}`);
-  await drag(page, at(parcel, 0.2, 0.25), at(parcel, 0.55, 0.5));
+  const first = at(parcel, 0.2, 0.25);
+  const last = at(parcel, 0.55, 0.5);
+  await page.mouse.move(first.x, first.y);
+  await page.mouse.down();
+  await page.mouse.move(last.x, last.y, { steps: 6 });
+  const preview = await screenRect(page, 'planting-tool-row');
+  expect(Math.min(preview.width, preview.height)).toBeLessThan(0.5);
+  expect(Math.max(preview.width, preview.height)).toBeGreaterThan(30);
+  await page.mouse.up();
   await expect(layoutToolbar(page).getByTestId('crop-layout-rows')).toContainText('Pflanzen');
   const row = await saveNewLayout(page);
   expect(row).toMatchObject({ parcel: meadow.id, bed: null, placement_mode: 'area', row_count: 1, individual_positions: [] });
