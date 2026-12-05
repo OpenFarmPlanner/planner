@@ -264,6 +264,8 @@ def _task_dependency_summary(task: Task) -> dict[str, Any]:
     row: dict[str, Any] = {
         'id': task.pk,
         'title': task.title,
+        'origin': task.origin,
+        'source_key': task.source_key,
         'season': season,
         'linkable': task.season_id is None or season is not None,
         'due_date': task.due_date,

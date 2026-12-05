@@ -7,6 +7,8 @@ from unittest.mock import patch
 from uuid import uuid4
 
 from django.core import signing
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from rest_framework.response import Response
 
 from farm.models import (
@@ -560,7 +562,7 @@ class RemovalChronologyTest(AreaRemovalTestCase):
         self.assertEqual(
             preview.data['conflicts'][0]['tasks'], [{
                 'id': task.pk, 'title': task.title, 'linkable': True, 'season': None,
-                'due_date': task.due_date,
+                'due_date': task.due_date, 'origin': task.origin, 'source_key': task.source_key,
             }],
         )
         self.assertEqual(preview.data['suggested_season']['id'], self.next_season.pk)
@@ -585,11 +587,44 @@ class RemovalChronologyTest(AreaRemovalTestCase):
         self.assertEqual(
             preview.data['conflicts'][1]['tasks'], [{
                 'id': task.pk, 'title': task.title, 'linkable': True, 'due_date': planting,
+                'origin': task.origin, 'source_key': task.source_key,
                 'season': {'id': self.next_season.pk, 'label': self.next_season.label,
                            'start_date': self.next_season.start_date},
             }],
         )
         self.assertIsNone(preview.data['token'])
+
+    def test_removal_dependency_titles_have_task_context_without_per_task_queries(self):
+        planting = date(NEXT_YEAR, 4, 1)
+        plan = self.plan(self.bed, planting, planting + timedelta(days=70))
+
+        def create_event(event, title):
+            return Task.objects.create(
+                project=self.project, planting_plan=plan, season=self.next_season,
+                title=title, origin='automatic', source_key=f'plan:{plan.pk}:event:{event}',
+                due_date=planting,
+            )
+
+        sowing = create_event('sowing', 'Direct sowing')
+        self.preview('bed', [self.bed.pk], resolution='keep')
+        with CaptureQueriesContext(connection) as initial_queries:
+            single = self.preview('bed', [self.bed.pk], resolution='keep')
+        self.assertEqual(single.status_code, 200, single.data)
+        self.assertEqual(single.data['targets'][0]['entries']['task_count'], 1)
+
+        transplant = create_event('planting', 'Transplant')
+        harvest = create_event('harvest_start', 'Start harvesting')
+        with self.assertNumQueries(len(initial_queries)):
+            several = self.preview('bed', [self.bed.pk], resolution='keep')
+        self.assertEqual(several.status_code, 200, several.data)
+        tasks = several.data['targets'][0]['entries']['tasks']
+        self.assertEqual(
+            [(row['id'], row['title'], row['origin'], row['source_key']) for row in tasks],
+            [
+                (task.pk, task.title, task.origin, task.source_key)
+                for task in (sowing, transplant, harvest)
+            ],
+        )
 
     def test_list_more_uses_the_same_removal_and_exact_same_name_blockers(self):
         planting = date(NEXT_YEAR, 4, 1)
