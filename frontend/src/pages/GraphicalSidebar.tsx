@@ -29,7 +29,7 @@ const touchTarget = { width: 44, height: 44 } as const;
  * only hides the content: an open draft and its typed values stay as they are.
  */
 export function GraphicalSidebar({
-  variant, expanded, onExpandedChange, actions, children, hasContent, contentRef, sheetRef,
+  variant, expanded, onExpandedChange, actions, children, hasContent, plantingEditor = false, contentRef, sheetRef,
 }: {
   variant: 'side' | 'sheet';
   expanded: boolean;
@@ -38,6 +38,7 @@ export function GraphicalSidebar({
   children?: ReactNode;
   /** Whether the content area has something to show (a selection, an editor). */
   hasContent: boolean;
+  plantingEditor?: boolean;
   contentRef?: Ref<HTMLDivElement>;
   /** Measures the bottom sheet, whose height the drawing gives up. */
   sheetRef?: Ref<HTMLElement>;
@@ -120,6 +121,10 @@ export function GraphicalSidebar({
         )}
         <Box ref={contentRef} id={contentId} data-graphical-sidebar-content hidden={!expanded}
           sx={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain',
+            ...(plantingEditor && expanded && {
+              display: 'flex', flexDirection: 'column', overflow: 'hidden',
+              '& > [data-planting-editor]': { flex: '1 1 auto', minHeight: 0 },
+            }),
             borderTop: hasContent ? '1px solid' : 0, borderColor: 'divider' }}>
           {children}
         </Box>

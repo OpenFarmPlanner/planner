@@ -192,6 +192,43 @@ test('moves a planting draft freely when the existing snapping preference is off
   expect(await plansOf(page, lettuce.id)).toEqual([]);
 });
 
+test('keeps pattern actions visible and edits the whole rectangle with numeric fields', async ({ page, request }, info) => {
+  await page.setViewportSize({ width: 1440, height: 660 });
+  const { meadow, currant } = await setUp(page, request, 'planting-tools-property-sidebar');
+  await page.locator(`[data-graphical-object-target="field:${meadow.id}"]`).press('Enter');
+  await openAddIndividualPlants(page, 'Johannisbeere');
+  await placementTool(individualPlantsPanel(page), 'Bereich').click();
+  const { rect: parcel } = await settledTarget(page, `field-rect-${meadow.id}`);
+  await drag(page, at(parcel, 0.26, 0.26), at(parcel, 0.67, 0.67));
+  const editor = layoutToolbar(page);
+  const save = editor.getByRole('button', { name: 'Speichern', exact: true });
+  const cancel = editor.getByRole('button', { name: 'Abbrechen', exact: true });
+  const x = editor.getByRole('textbox', { name: 'X (m)', exact: true });
+  await expect(editor.getByTestId('planting-target')).toHaveText('Ziel: Obstwiese');
+  await expect(editor.getByRole('button', { name: /^Pflanzen \(/ })).toHaveCount(0);
+  const before = await screenRect(page, 'crop-layout-drag-proxy');
+  await x.fill('2,');
+  await expect(save).toBeDisabled();
+  const still = await screenRect(page, 'crop-layout-drag-proxy');
+  expect(still).toEqual(before);
+  await x.fill('2');
+  await expect.poll(async () => await screenRect(page, 'crop-layout-drag-proxy')).not.toEqual(before);
+  await editor.getByRole('button', { name: 'Weitere Optionen' }).click();
+  const content = editor.getByTestId('graphic-planting-properties');
+  await expect.poll(() => content.evaluate(node => node.scrollHeight - node.clientHeight)).toBeGreaterThan(0);
+  const header = (await save.boundingBox())!;
+  await content.evaluate(node => { node.scrollTop = node.scrollHeight; });
+  await expect.poll(() => content.evaluate(node => node.scrollTop)).toBeGreaterThan(0);
+  expect((await save.boundingBox())?.y).toBeCloseTo(header.y, 0);
+  await expect(save).toBeInViewport();
+  await expect(cancel).toBeInViewport();
+  await page.screenshot({ path: info.outputPath('desktop-pattern-properties.png'), animations: 'disabled' });
+  expect(await plansOf(page, currant.id)).toEqual([]);
+  const saved = await saveNewLayout(page);
+  expect(Number(saved.layout!.x_m)).toBe(2);
+  expect(saved).toMatchObject({ parcel: meadow.id, layout: { kind: 'rows' }, individual_positions: [] });
+});
+
 test('changes apple spacing independently of diameter and retains a capped layout after resizing', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const { meadow } = await setUp(page, request, 'planting-tools-apple-spacing');
@@ -544,6 +581,10 @@ test.describe('on a phone', () => {
     await expect(spacing).toHaveValue('0,50');
     await spacing.fill('0,25');
     await spacing.blur();
+    await page.setViewportSize({ width: 375, height: 480 });
+    await expect(layoutToolbar(page).getByRole('button', { name: 'Speichern', exact: true })).toBeInViewport();
+    await expect(layoutToolbar(page).getByRole('button', { name: 'Abbrechen', exact: true })).toBeInViewport();
+    await page.setViewportSize({ width: 375, height: 800 });
     const row = await saveNewLayout(page);
     expect(row).toMatchObject({ parcel: meadow.id, row_count: 1, individual_positions: [] });
     expect(Number(row.in_row_spacing_m)).toBe(0.25);
@@ -567,6 +608,8 @@ test.describe('on a phone', () => {
       await page.touchscreen.tap(at(parcel, 0.15, 0.5).x, at(parcel, 0.15, 0.5).y);
       await page.touchscreen.tap(at(parcel, 0.85, 0.5).x, at(parcel, 0.85, 0.5).y);
       await expect(layoutToolbar(page).getByTestId('crop-layout-rows')).toContainText('Pflanzen');
+      await expect(layoutToolbar(page).getByRole('button', { name: 'Speichern', exact: true })).toBeInViewport();
+      await expect(layoutToolbar(page).getByRole('button', { name: 'Abbrechen', exact: true })).toBeInViewport();
       // Fitting the target and drawing the row leave the layout unsaved.
       expect(await plansOf(page, lettuce.id)).toEqual([]);
       await page.screenshot({ path: info.outputPath(`phone-fit-${viewport.width}.png`), animations: 'disabled' });

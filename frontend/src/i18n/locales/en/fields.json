@@ -517,6 +517,9 @@
       "apply": "Apply positions"
     },
     "coordinateRanges": "From the top-left corner of the unrotated area. X 0–{{width}} m, Y 0–{{length}} m.",
+    "coordinateHelp": "Coordinate help",
+    "relativeTo": "Relative to {{name}}",
+    "invalidMetric": "Check that the position and dimensions fit the growing area.",
     "openGraphic": "Open in graphic",
     "editInGraphic": "Edit stem positions in the graphical view.",
     "title": "Individual plants",
@@ -557,7 +560,7 @@
     "y": "Y (m)",
     "applyCoordinates": "Apply position",
     "addCoordinates": "Add position",
-    "newPosition": "New stem position",
+    "newPosition": "Add another plant",
     "removePosition": "Remove position",
     "manualCoordinates": "Enter coordinates manually",
     "placeHint": "Click or tap inside the highlighted area to place a stem.",

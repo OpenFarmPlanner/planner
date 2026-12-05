@@ -517,6 +517,9 @@
       "apply": "Posities toepassen"
     },
     "coordinateRanges": "Vanaf de linkerbovenhoek van het gebied vóór rotatie. X 0–{{width}} m, Y 0–{{length}} m.",
+    "coordinateHelp": "Hulp bij coördinaten",
+    "relativeTo": "Ten opzichte van {{name}}",
+    "invalidMetric": "Controleer of de positie en afmetingen binnen het teeltgebied passen.",
     "openGraphic": "Openen in de grafische weergave",
     "editInGraphic": "Bewerk de stamposities in de grafische weergave.",
     "title": "Individuele planten",
@@ -557,7 +560,7 @@
     "y": "Y (m)",
     "applyCoordinates": "Positie toepassen",
     "addCoordinates": "Positie toevoegen",
-    "newPosition": "Nieuwe stampositie",
+    "newPosition": "Nog een plant plaatsen",
     "removePosition": "Positie verwijderen",
     "manualCoordinates": "Coördinaten handmatig invoeren",
     "placeHint": "Klik of tik binnen het gemarkeerde gebied om een stengel te plaatsen.",

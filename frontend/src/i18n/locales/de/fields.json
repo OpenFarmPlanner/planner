@@ -517,6 +517,9 @@
       "apply": "Positionen übernehmen"
     },
     "coordinateRanges": "Ab der oberen linken Ecke des ungedrehten Bereichs. X 0–{{width}} m, Y 0–{{length}} m.",
+    "coordinateHelp": "Koordinatenhilfe",
+    "relativeTo": "Relativ zu {{name}}",
+    "invalidMetric": "Prüfe Position und Maße innerhalb der Anbaufläche.",
     "openGraphic": "In der Grafik öffnen",
     "editInGraphic": "Bearbeite die Stammpositionen in der Grafik.",
     "title": "Einzelpflanzen",
@@ -557,7 +560,7 @@
     "y": "Y (m)",
     "applyCoordinates": "Position übernehmen",
     "addCoordinates": "Position hinzufügen",
-    "newPosition": "Neue Stammposition",
+    "newPosition": "Weitere Pflanze setzen",
     "removePosition": "Position entfernen",
     "manualCoordinates": "Koordinaten manuell eingeben",
     "placeHint": "Klicke oder tippe in den markierten Bereich, um einen Stamm zu setzen.",

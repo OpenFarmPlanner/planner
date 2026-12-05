@@ -535,6 +535,9 @@
       "apply": "Aplicar posições"
     },
     "coordinateRanges": "A partir do canto superior esquerdo da área antes da rotação. X 0–{{width}} m, Y 0–{{length}} m.",
+    "coordinateHelp": "Ajuda com as coordenadas",
+    "relativeTo": "Em relação a {{name}}",
+    "invalidMetric": "Confirma que a posição e as dimensões cabem na área de cultivo.",
     "openGraphic": "Abrir na vista gráfica",
     "editInGraphic": "Edite as posições dos troncos na vista gráfica.",
     "title": "Plantas individuais",
@@ -575,7 +578,7 @@
     "y": "Y (m)",
     "applyCoordinates": "Aplicar posição",
     "addCoordinates": "Adicionar posição",
-    "newPosition": "Nova posição do tronco",
+    "newPosition": "Colocar outra planta",
     "removePosition": "Remover posição",
     "manualCoordinates": "Introduzir coordenadas manualmente",
     "placeHint": "Clique ou toque dentro da área destacada para colocar um caule.",
