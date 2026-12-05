@@ -804,6 +804,23 @@ class GraphicLayoutRemovalTest(AreaRemovalTestCase):
         self.assertTrue(PlantingPlan.objects.filter(pk=plan.pk, bed=self.other).exists())
         self.assertIsNone(BatchOperation.objects.get(pk=undone.data['batch_id']).reverted_at)
 
+    def test_undo_restores_the_area_without_redo_if_the_original_scene_is_unavailable(self):
+        removed = self.confirm(self.preview('bed', [self.other.pk]), graphic_history=True)
+        self.assertEqual(removed.status_code, 200, removed.data)
+        batch = BatchOperation.objects.get(pk=removed.data['batch_id'])
+        batch.context['location_id'] = Location.objects.latest('pk').pk + 1
+        batch.save(update_fields=['context'])
+
+        undone = self.client.post(f'{HISTORY_BATCH_URL}{batch.pk}/revert/')
+        self.assertEqual(undone.status_code, 200, undone.data)
+        self.assertNotIn('batch_id', undone.data)
+        self.assertTrue(Bed.objects.filter(pk=self.other.pk).exists())
+        restoration = BatchOperation.objects.get(
+            project=self.project, operation_type=BatchOperation.TYPE_REVERTED,
+        )
+        refused = self.client.post(f'{HISTORY_BATCH_URL}{restoration.pk}/revert/')
+        self.assertEqual((refused.status_code, refused.data['code']), (422, 'batch_not_revertible'))
+
     def test_mixed_removal_undo_and_redo_preserve_other_positions(self):
         field = Field.objects.create(
             project=self.project, location=self.location, name='Empty parcel',

@@ -536,6 +536,11 @@ def _removal_history_location(items: list[RemovalItem]) -> int | None:
     return sites.pop() if len(sites) == 1 else None
 
 
+def _removal_parents(items: list[RemovalItem]) -> list[int | None]:
+    return [getattr(item.area, 'field_id' if item.kind == 'bed' else 'location_id', None)
+            for item in items]
+
+
 def _graphic_history_state(
     project: Project, location_id: int | None,
 ) -> tuple[str | None, str | None]:
@@ -604,6 +609,10 @@ def _commit_area_removal(
     resolution = payload.get('resolution')
     location_id = _removal_history_location(items) if allow_redo else None
     _, before_logical = _graphic_history_state(project, location_id)
+    redo_context = (
+        {'_redo_resolution': resolution, '_redo_parents': _removal_parents(items)}
+        if allow_redo else {}
+    )
     try:
         with transaction.atomic():
             batch = start_batch_operation(
@@ -662,7 +671,7 @@ def _commit_area_removal(
         '_superseded_setup_ids': replaced_setup,
         '_deleted_versions': deleted_versions,
         '_request_hash': _request_hash(token),
-        **({'_redo_resolution': resolution} if allow_redo else {}),
+        **redo_context,
         **({'_graphic_layout': shown} if shown else {}),
         **_graphic_history_context(
             project, location_id, before_logical, after_logical=after_logical,
@@ -842,10 +851,26 @@ def _record_restored_removal(
         after_logical=context.get('_before_logical') if continues_history else None,
     )
     if history:
+        if history.get('_after_logical') is None:
+            for key in ('location_id', '_before_logical', '_after_logical',
+                        '_after_history_revision'):
+                revert.context.pop(key, None)
+            return
         redo['location_id'] = location_id
-        redo['before_logical'] = history.get('_after_logical')
+        redo['before_logical'] = history['_after_logical']
         revert.context.update(history)
-    _, redo['fingerprint'] = _restored_area_removal(project, redo)
+    try:
+        checked, fingerprint = _restored_area_removal(project, redo)
+    except GeometryChangeConflict:
+        # Undo succeeded. Current dependencies would require a separate removal preview.
+        return
+    original_parents = context.get('_redo_parents')
+    if original_parents is not None and _removal_parents(checked.items) != original_parents:
+        return
+    original_outcomes = [target['outcome'] for target in context['targets']]
+    if [item.outcome for item in checked.items] != original_outcomes:
+        return
+    redo['fingerprint'] = fingerprint
     revert.context[AREA_REMOVAL_REDO] = redo
 
 
