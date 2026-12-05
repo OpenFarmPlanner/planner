@@ -293,6 +293,213 @@ test('undoes a saved removal with Ctrl+Z through the checked revert, and only on
   await expect(target(removed.id)).toHaveCount(1);
 });
 
+/** A location with free canvas around its parcel and the helpers for history without a selection (#2129). */
+async function openHistoryWorkspace(page: Page, request: Parameters<typeof loginWithDeterministicProject>[1], scenario: string,
+  bedNames: string[]) {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', {
+    name: LOCATION, width_m: 30, length_m: 36,
+  });
+  const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    name: PARCEL, location: location.id, length_m: 20, width_m: 10,
+  });
+  const beds = [];
+  for (const name of bedNames) {
+    beds.push(await apiRequest<{ id: number }>(page, 'POST', '/beds/', { name, field: field.id, length_m: 5, width_m: 1.2 }));
+  }
+  await apiRequest(page, 'PUT', `/locations/${location.id}/layouts/`, {
+    location_boundary: { x: 0, y: 0 }, field_layouts: [{ field: field.id, x: 130, y: 105 }], bed_layouts: [],
+  });
+  await openGraphic(page, location.id);
+  await toggleGraphicEdit(page);
+  const workspace = page.getByRole('region', { name: `Standort: ${LOCATION}`, exact: true });
+  const reverts: string[] = [];
+  page.on('request', item => { if (item.url().includes('/history/batch/')) reverts.push(item.url()); });
+  const pick = async (testId: string) => {
+    const point = await canvasInteractionPoint(page, testId);
+    await page.mouse.click(point.x, point.y);
+  };
+  const expectNothingSelected = async () => {
+    await expect(page.getByTestId('graphical-move-selection')).toHaveCount(0);
+    await expect(page.getByTestId('graphical-area-dimensions')).toBeHidden();
+    await expect(page.locator('[data-graphical-object-target][aria-pressed="true"]')).toHaveCount(0);
+  };
+  /** Clicks canvas that no area covers: the focus stays in the drawing, on no surviving object. */
+  const clickEmptyCanvas = async () => {
+    let point: { x: number; y: number } | null = null;
+    await expect.poll(async () => {
+      point = await page.evaluate(() => {
+        const stage = (window as unknown as { Konva?: { stages: Konva.Stage[] } }).Konva?.stages
+          .find(item => item.container()?.isConnected);
+        if (!stage) return null;
+        const canvas = stage.getContent().getBoundingClientRect();
+        for (let y = 12; y < canvas.height - 12; y += 12) {
+          for (let x = 12; x < canvas.width - 12; x += 12) {
+            if (document.elementFromPoint(canvas.x + x, canvas.y + y)?.tagName === 'CANVAS'
+              && !stage.getIntersection({ x, y })) return { x: canvas.x + x, y: canvas.y + y };
+          }
+        }
+        return null;
+      });
+      return point;
+    }).not.toBeNull();
+    await page.mouse.click(point!.x, point!.y);
+    expect(await workspace.evaluate(region => region.contains(document.activeElement)
+      && !document.activeElement?.closest('[data-graphical-object-target]'))).toBe(true);
+    await expectNothingSelected();
+  };
+  const history = page.getByTestId('graphical-history-tools');
+  return {
+    location, field, beds, workspace, reverts, pick, expectNothingSelected, clickEmptyCanvas,
+    undoButton: history.getByRole('button', { name: 'Rückgängig', exact: true }),
+    redoButton: history.getByRole('button', { name: 'Wiederholen', exact: true }),
+  };
+}
+
+test('undoes removals with Ctrl+Z from the Graphic workspace, in order and independently of the selection (#2129)', async ({ page, request }) => {
+  const {
+    field, beds: [north, south], workspace, reverts, pick, expectNothingSelected, clickEmptyCanvas, undoButton,
+  } = await openHistoryWorkspace(page, request, 'graphic-area-undo-without-selection', ['Beet Nord', 'Beet Süd']);
+  const target = (id: number, kind = 'bed') => page.locator(`[data-graphical-object-target="${kind}:${id}"]`);
+  // A mouse pick hands the keyboard focus to the workspace region itself.
+  const remove = async (testId: string, name: string) => {
+    await pick(testId);
+    await expect(workspace).toBeFocused();
+    await page.keyboard.press('Delete');
+    await expect(page.getByText(`„${name}“ entfernt.`)).toBeVisible();
+  };
+  const snackbarUndo = page.getByRole('alert').getByRole('button', { name: 'Rückgängig', exact: true });
+  // Undo selects the restored area again when nothing else is selected.
+  const restoredSelection = page.getByText('1 Anbaufläche ausgewählt', { exact: true });
+
+  // Right after a removal the workspace keeps the focus and nothing is selected.
+  await remove(`bed-rect-${north.id}`, 'Beet Nord');
+  await expect(target(north.id)).toHaveCount(0);
+  await expectNothingSelected();
+  await expect(workspace).toBeFocused();
+  await expect(undoButton).toBeEnabled();
+  await page.keyboard.press('ControlOrMeta+Z');
+  await expect(target(north.id)).toHaveCount(1);
+  expect(reverts).toHaveLength(1);
+  // The snackbar offered the same checked revert and is withdrawn, so nothing is undone twice.
+  await expect(snackbarUndo).toHaveCount(0);
+  await expect(undoButton).toBeDisabled();
+  await expect(restoredSelection).toBeVisible();
+
+  // Escape, selecting and deselecting, and a different selected object keep the history as it is.
+  await page.keyboard.press('Escape');
+  await expectNothingSelected();
+  await remove(`bed-rect-${north.id}`, 'Beet Nord');
+  await pick(`bed-rect-${south.id}`);
+  await page.keyboard.press('Escape');
+  await expectNothingSelected();
+  await pick(`bed-rect-${south.id}`);
+  await expect(page.getByRole('region', { name: 'Abmessungen von „Beet Süd“' })).toBeVisible();
+  await page.keyboard.press('ControlOrMeta+Z');
+  await expect(target(north.id)).toHaveCount(1);
+  expect(reverts).toHaveLength(2);
+
+  // Removing the last bed and then the last parcel still undoes, newest first.
+  await clickEmptyCanvas();
+  await remove(`bed-rect-${north.id}`, 'Beet Nord');
+  await remove(`bed-rect-${south.id}`, 'Beet Süd');
+  await remove(`field-rect-${field.id}`, PARCEL);
+  await expect(target(field.id, 'field')).toHaveCount(0);
+  await expectNothingSelected();
+  await page.keyboard.press('ControlOrMeta+Z');
+  await expect(target(field.id, 'field')).toHaveCount(1);
+  await expect(target(south.id)).toHaveCount(0);
+  await expect(restoredSelection).toBeVisible();
+  await page.keyboard.press('Escape');
+  await clickEmptyCanvas();
+  await page.keyboard.press('ControlOrMeta+Z');
+  await expect(target(south.id)).toHaveCount(1);
+  await expect(target(north.id)).toHaveCount(0);
+  await expect(restoredSelection).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expectNothingSelected();
+  await page.keyboard.press('ControlOrMeta+Z');
+  await expect(target(north.id)).toHaveCount(1);
+  expect(reverts).toHaveLength(5);
+  // Removals have no redo receipt, and the history is used up.
+  await page.keyboard.press('ControlOrMeta+Y');
+  await page.keyboard.press('ControlOrMeta+Z');
+  expect(reverts).toHaveLength(5);
+  await expect(undoButton).toBeDisabled();
+});
+
+test('steps a saved move with shortcuts and buttons without a selection, but not from fields, menus or dialogs (#2129)', async ({ page, request }) => {
+  const {
+    beds: [bed], workspace, reverts, pick, expectNothingSelected, clickEmptyCanvas, undoButton, redoButton,
+  } = await openHistoryWorkspace(page, request, 'graphic-area-redo-without-selection', ['Beet Süd']);
+  const position = () => screenRect(page, `bed-rect-${bed.id}`, true);
+  const point = await canvasInteractionPoint(page, `bed-rect-${bed.id}`);
+  await page.keyboard.down('Shift');
+  await page.mouse.click(point.x, point.y);
+  await page.keyboard.up('Shift');
+  await expect(page.getByRole('region', { name: 'Ausgewählte Beete' })).toContainText('1 Beet ausgewählt');
+  const before = await position();
+  const saved = page.waitForResponse(response => response.url().endsWith('/layouts/') && response.request().method() === 'PATCH');
+  await page.keyboard.press('ArrowDown');
+  expect((await saved).ok()).toBe(true);
+  await expect(undoButton).toBeEnabled();
+  await expect.poll(async () => (await position()).y).toBeGreaterThan(before.y);
+  const moved = await position();
+
+  // Escape clears the selection and leaves the focus on the workspace region.
+  await page.keyboard.press('Escape');
+  await expectNothingSelected();
+  await expect(workspace).toBeFocused();
+  await expect(redoButton).toBeDisabled();
+  await page.keyboard.press('ControlOrMeta+Z');
+  await expect.poll(position).toEqual(before);
+  await expect(redoButton).toBeEnabled();
+  await page.keyboard.press('ControlOrMeta+Shift+Z');
+  await expect.poll(position).toEqual(moved);
+  await expect(redoButton).toBeDisabled();
+  // The toolbar steps the same history and returns the focus to the workspace for the next shortcut.
+  await undoButton.click();
+  await expect.poll(position).toEqual(before);
+  await expect(workspace).toBeFocused();
+  await page.keyboard.press('ControlOrMeta+Y');
+  await expect.poll(position).toEqual(moved);
+  await clickEmptyCanvas();
+  await page.keyboard.press('ControlOrMeta+Z');
+  await expect.poll(position).toEqual(before);
+  await redoButton.click();
+  await expect.poll(position).toEqual(moved);
+  await expect(undoButton).toBeEnabled();
+  await expect(redoButton).toBeDisabled();
+  const steps = reverts.length;
+  expect(steps).toBeGreaterThanOrEqual(6);
+
+  // A text field keeps its native undo, and an open menu or dialog keeps the shortcut from the drawing.
+  await pick(`bed-rect-${bed.id}`);
+  const width = page.getByRole('region', { name: 'Abmessungen von „Beet Süd“' })
+    .getByRole('textbox', { name: 'Breite (m)' });
+  await width.focus();
+  await width.press('ControlOrMeta+Z');
+  await clickEmptyCanvas();
+  const menuPoint = await canvasInteractionPoint(page, `bed-rect-${bed.id}`);
+  await page.mouse.click(menuPoint.x, menuPoint.y, { button: 'right' });
+  const menu = page.getByRole('menu', { name: 'Beet Süd' });
+  await expect(menu).toBeVisible();
+  await page.keyboard.press('ControlOrMeta+Z');
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await clickEmptyCanvas();
+  await page.keyboard.press('?');
+  const help = page.getByRole('dialog', { name: /Tastenkürzel/ });
+  await expect(help).toBeVisible();
+  await page.keyboard.press('ControlOrMeta+Z');
+  await page.keyboard.press('Escape');
+  await expect(help).toHaveCount(0);
+  expect(reverts).toHaveLength(steps);
+  expect(await position()).toEqual(moved);
+  await expect(undoButton).toBeEnabled();
+});
+
 test('keeps the remaining areas where Graphic showed them through removal, Undo, List and reload (#2128)', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, 'graphic-removal-positions', { loginAsAdmin: true });
