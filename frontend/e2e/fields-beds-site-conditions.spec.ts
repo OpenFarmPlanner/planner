@@ -122,14 +122,15 @@ test.describe('growing-area details on a phone', () => {
     const toolbar = page.getByTestId('growing-area-search-toolbar');
     await toolbar.getByRole('searchbox').fill('Hofgarten');
     const row = page.locator(`[data-hierarchy-mobile-row-id="${bed.id}"]`);
-    const individualRow = page.locator('[data-hierarchy-mobile-row-type="individualPlan"]').first();
+    const cropPlanRow = page.locator(`[data-hierarchy-mobile-row-id="individual-plan-${sitePlan.id}"]`);
     await expect(row).toBeVisible();
-    await expect(individualRow).toBeVisible();
+    await expect(cropPlanRow).toBeVisible();
+    await expect(cropPlanRow).toHaveAttribute('data-hierarchy-mobile-row-type', 'plantingPlan');
     await page.evaluate(() => window.scrollTo({ top: 150, behavior: 'instant' }));
     await row.scrollIntoViewIfNeeded();
     const scroll = await page.evaluate(() => window.scrollY);
     expect(scroll).toBeGreaterThan(0);
-    await row.getByRole('button', { name: /Salat 1/ }).tap();
+    await row.getByRole('button', { name: /^Salat 1/ }).tap();
     await page.getByRole('dialog').getByRole('button', { name: 'Weitere Aktionen', exact: true }).tap();
     await page.getByRole('menuitem', { name: 'Beetdetails', exact: true }).tap();
     await expect(page).toHaveURL(new RegExp(`/fields-beds/beds/${bed.id}$`));
@@ -171,7 +172,7 @@ test.describe('growing-area details on a phone', () => {
     let releasePlans = () => {};
     const delayedPlans = new Promise<void>(resolve => { releasePlans = resolve; });
     let plansRequested = false;
-    await page.route(url => url.pathname.endsWith('/planting-plans/') && url.searchParams.get('individual_only') === 'true',
+    await page.route(url => url.pathname.endsWith('/planting-plans/') && url.searchParams.get('growing_area_hierarchy') === 'true',
       async route => {
         plansRequested = true;
         await delayedPlans;
@@ -186,7 +187,7 @@ test.describe('growing-area details on a phone', () => {
     } finally {
       releasePlans();
     }
-    await expect(individualRow).toBeVisible();
+    await expect(cropPlanRow).toBeVisible();
     await expect(row).toBeInViewport();
     await expect.poll(async () => Math.abs(await page.evaluate(() => window.scrollY) - scroll)).toBeLessThanOrEqual(5);
     await expect(page.getByRole('dialog', { name: 'Beet bearbeiten', exact: true })).toHaveCount(0);

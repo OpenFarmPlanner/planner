@@ -253,7 +253,7 @@ describe('renderNameCell', () => {
       expect(within(overlay()).getAllByRole('button')).toEqual([actions()]);
     });
 
-    it.each(['location', 'field', 'bed', 'individualPlan'] as const)('is offered on a %s row', (type) => {
+    it.each(['location', 'field', 'bed', 'plantingPlan'] as const)('is offered on a %s row', (type) => {
       renderCell({
         row: row({ type }),
         options: { showPersistentContextMenuButton: true },
