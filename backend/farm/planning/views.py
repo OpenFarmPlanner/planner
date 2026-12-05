@@ -863,9 +863,15 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
                     status_code=status.HTTP_409_CONFLICT,
                 )
         if layout is not None and layout['kind'] != ('rows' if plan.row_count else 'area'):
-            raise serializers.ValidationError({
-                'layout': 'Place the existing area or rows representation.',
-            })
+            previous = plan.layout or {}
+            enables_procedural_rows = (
+                previous.get('kind') == 'area' and previous.get('procedural')
+                and layout['kind'] == 'rows' and layout.get('procedural')
+            )
+            if not enables_procedural_rows:
+                raise serializers.ValidationError({
+                    'layout': 'Place the existing area or rows representation.',
+                })
         serializer.is_valid(raise_exception=True)
         values = {
             name: value for name, value in serializer.validated_data.items()

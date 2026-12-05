@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 
 LAYOUT_AREA = 'area'
 LAYOUT_ROWS = 'rows'
@@ -36,6 +36,12 @@ class GeneratedRows:
     row_count: int
     plants_per_row: int
     in_row_spacing_m: Decimal
+    plant_limit: int | None = None
+
+    @property
+    def plant_count(self) -> int:
+        capacity = self.row_count * self.plants_per_row
+        return min(capacity, self.plant_limit) if self.plant_limit is not None else capacity
 
     @property
     def row_length_m(self) -> Decimal:
@@ -55,6 +61,16 @@ def _fitting(extent: Decimal, spacing: Decimal, margin: Decimal) -> int:
     return math.floor(max(free, Decimal(0)) / spacing + _TOLERANCE) + 1
 
 
+def _automatic_margin(extent: Decimal, spacing: Decimal, diameter: Decimal | None) -> Decimal:
+    if diameter is None:
+        return spacing / 2
+    millimetre = Decimal('0.001')
+    margin = (max(spacing, diameter) / 2).quantize(millimetre, rounding=ROUND_CEILING)
+    if diameter <= extent < 2 * margin:
+        return (extent / 2).quantize(millimetre, rounding=ROUND_FLOOR)
+    return margin
+
+
 def generate_rows(
     *,
     width_m: Decimal,
@@ -66,6 +82,8 @@ def generate_rows(
     margin_width_m: Decimal | None = None,
     margin_length_m: Decimal | None = None,
     single_row: bool = False,
+    plant_diameter_m: Decimal | None = None,
+    plant_limit: int | None = None,
 ) -> GeneratedRows:
     """The whole rows of a layout rectangle; a null margin keeps half a spacing."""
     along_length = direction == DIRECTION_ALONG_LENGTH
@@ -75,15 +93,20 @@ def generate_rows(
     )
     if margin_m is not None:
         along_margin = across_margin = margin_m
-    along_margin = in_row_spacing_m / 2 if along_margin is None else along_margin
-    across_margin = row_spacing_m / 2 if across_margin is None else across_margin
+    if along_margin is None:
+        along_margin = _automatic_margin(along, in_row_spacing_m, plant_diameter_m)
+    if across_margin is None:
+        across_margin = _automatic_margin(across, row_spacing_m, plant_diameter_m)
     per_row = _fitting(along, in_row_spacing_m, along_margin)
     rows = _fitting(across, row_spacing_m, across_margin)
     if single_row:
         rows = min(rows, 1)
     if not per_row or not rows:
         return GeneratedRows(row_count=0, plants_per_row=0, in_row_spacing_m=in_row_spacing_m)
-    return GeneratedRows(row_count=rows, plants_per_row=per_row, in_row_spacing_m=in_row_spacing_m)
+    if plant_limit is not None:
+        per_row = min(per_row, plant_limit)
+        rows = min(rows, (plant_limit + per_row - 1) // per_row)
+    return GeneratedRows(rows, per_row, in_row_spacing_m, plant_limit)
 
 
 def layout_bounds(layout: dict) -> tuple[Decimal, Decimal, Decimal, Decimal]:

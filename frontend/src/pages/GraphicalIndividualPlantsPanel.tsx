@@ -15,6 +15,7 @@ import { GraphicalPlantingEditor } from './GraphicalPlantingEditor';
 import { GraphicalRowDirectionField } from './GraphicalRowDirectionField';
 import type { Rect } from './graphicalLayoutUtils';
 import type { PlantingTool } from './individualPlantTools';
+import { GraphicalPlacementOptions } from './GraphicalPlacementOptions';
 import { DraftHistoryButtons } from './GraphicalContextToolbar';
 import { Link } from 'react-router';
 import type { Bed, Field, Location, PlantingPlan, PlanCultivationType, Season, StemCoordinates } from '../api/types';
@@ -136,8 +137,6 @@ export function GraphicalIndividualPlantsPanel({
     /** Effective edge margins: entered, else the automatic clearance (#2140). */
     marginWidth: number | null;
     marginLength: number | null;
-    /** A vegetable area in a measured bed becomes one bed-bound crop layout. */
-    regularLayout: boolean;
     onFill?: () => void;
     area: { rect: Rect; count: number } | null;
     onAreaRect: (rect: Rect) => void;
@@ -430,24 +429,12 @@ export function GraphicalIndividualPlantsPanel({
               </ToggleButtonGroup>
               {(placing === 'row' || placing === 'area') && <>
                 <Typography variant="body2" color="text.secondary">{tr(placing === 'row' ? 'tools.rowHint' : 'tools.areaHint')}</Typography>
-                {/* Side by side where both labels fit; stacked in the narrow sidebar so they are not clipped. */}
-                <Stack direction="row" useFlexGap sx={{ flexWrap: 'wrap', gap: 1, '& > *': { flex: '1 1 14rem' } }}>
-                  <LocalizedDecimalField size="small" fullWidth required label={tr('generation.plantSpacing')}
-                    value={tools.plantSpacing} error={!tools.plantSpacing} disabled={saving} formatOptions={CENTIMETRE_PRECISION}
-                    onValueChange={plantSpacing => setToolSetting({ plantSpacing })}
-                    onInvalidValue={() => setToolSetting({ plantSpacing: null })} />
-                  {(placing === 'area' || tools.regularLayout) && <LocalizedDecimalField size="small" fullWidth
-                    required={placing === 'row' || !tools.regularLayout}
-                    label={tr('generation.rowSpacing')} value={tools.rowSpacing} disabled={saving}
-                    error={(placing === 'row' || !tools.regularLayout) && !tools.rowSpacing} formatOptions={CENTIMETRE_PRECISION}
-                    onValueChange={rowSpacing => setToolSetting({ rowSpacing })}
-                    onInvalidValue={() => setToolSetting({ rowSpacing: null })} />}
-                </Stack>
                 {placing === 'area' && <GraphicalRowDirectionField disabled={saving}
                   direction={controller.editor.tool.along === 'width' ? 'across_width' : 'along_length'}
                   onChange={direction => setToolSetting({ along: direction === 'across_width' ? 'width' : 'length' })} />}
               </>}
-              {tools.onFill && placing !== 'row' && <Button variant="outlined" disabled={saving || !canAdd || cropsLoading || cropsFailed} sx={{ alignSelf: 'flex-start' }}
+              {tools.onFill && placing !== 'row' && <Button variant="outlined"
+                disabled={saving || !canAdd || !validCanopy || cropsLoading || cropsFailed} sx={{ alignSelf: 'flex-start' }}
                 onClick={tools.onFill}>{tr('tools.fill')}</Button>}
               {controller.editor.toolNotice && <Alert severity="info">
                 {t(`fields:individualPlants.generation.${controller.editor.toolNotice.problem}`, {
@@ -460,21 +447,22 @@ export function GraphicalIndividualPlantsPanel({
                   count: tools.area.count, formatted: number(tools.area.count, 0) })}
               </Typography>}
               <Disclosure label={tr('tools.options')}>
-                <Stack spacing={1.5} sx={{ pt: 1 }}>
-                  {!tools.regularLayout && <LocalizedDecimalField size="small" inputMode="numeric" label={tr('tools.limit')} disabled={saving}
-                    value={controller.editor.tool.limit}
-                    onValueChange={limit => setToolSetting({ limit: limit && limit > 0 ? Math.floor(limit) : null })}
-                    onInvalidValue={() => setToolSetting({ limit: null })} />}
-                  <Stack direction="row" spacing={1}>
-                    <LocalizedDecimalField size="small" fullWidth label={tr('generation.marginWidth')} disabled={saving}
-                      value={tools.marginWidth} formatOptions={CENTIMETRE_PRECISION}
-                      onValueChange={marginWidth => setToolSetting({ marginWidth: marginWidth ?? 0 })}
-                      onInvalidValue={() => setToolSetting({ marginWidth: null })} />
-                    <LocalizedDecimalField size="small" fullWidth label={tr('generation.marginLength')} disabled={saving}
-                      value={tools.marginLength} formatOptions={CENTIMETRE_PRECISION}
-                      onValueChange={marginLength => setToolSetting({ marginLength: marginLength ?? 0 })}
-                      onInvalidValue={() => setToolSetting({ marginLength: null })} />
-                  </Stack>
+                <Stack spacing={1.5}>
+                  {recommended === null && <Typography variant="body2" color="text.secondary">
+                    {tr('tools.noSpacingRecommendation')}
+                  </Typography>}
+                  <GraphicalPlacementOptions
+                    spacing={{ inRowSpacingM: tools.plantSpacing, rowSpacingM: tools.rowSpacing }} disabled={saving}
+                    onSpacingChange={(field, value) => setToolSetting(field === 'inRowSpacingM'
+                      ? { plantSpacing: value } : { rowSpacing: value })}
+                    onSpacingReset={recommended !== null
+                      && (editor.tool.plantSpacing !== undefined || editor.tool.rowSpacing !== undefined)
+                      ? () => setToolSetting({ plantSpacing: undefined, rowSpacing: undefined }) : undefined}
+                    limit={editor.tool.limit} onLimitChange={limit => setToolSetting({ limit })}
+                    margins={editor.tool} effectiveMargins={tools}
+                    onMarginChange={(field, value) => setToolSetting({ [field]: value })}
+                    onMarginsReset={() => setToolSetting({ marginWidth: undefined, marginLength: undefined })}
+                  />
                   {tools.area && <AreaDimensionsEditor rect={tools.area.rect} disabled={saving} onApply={tools.onAreaRect} />}
                 </Stack>
               </Disclosure>

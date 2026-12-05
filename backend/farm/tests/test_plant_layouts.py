@@ -42,14 +42,19 @@ class GenerateRowsFixtureTests(SimpleTestCase):
                     in_row_spacing_m=Decimal(case['in_row_spacing_m']),
                     row_spacing_m=Decimal(case['row_spacing_m']),
                     margin_m=_decimal(case['margin_m']),
+                    margin_width_m=_decimal(case.get('margin_width_m')),
+                    plant_diameter_m=_decimal(case.get('plant_diameter_m')),
+                    plant_limit=case.get('plant_limit'),
                 )
                 expected = (case['row_count'], case['plants_per_row'])
                 self.assertEqual((rows.row_count, rows.plants_per_row), expected)
                 self.assertEqual(rows.fits, case['plants'] > 0)
+                self.assertEqual(rows.plant_count, case['plants'])
                 if rows.fits:
                     self.assertEqual(rows.row_length_m, Decimal(case['row_length_m']))
-                    # The stored numeric rows count the same plants (#961 stays the authority).
+                    capacity = plants_in_rows(
+                        rows.row_count, rows.row_length_m, rows.in_row_spacing_m,
+                    )
                     self.assertEqual(
-                        plants_in_rows(rows.row_count, rows.row_length_m, rows.in_row_spacing_m),
-                        case['plants'],
+                        min(capacity, case.get('plant_limit', capacity)), case['plants'],
                     )

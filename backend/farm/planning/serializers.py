@@ -196,6 +196,10 @@ class PlantLayoutSerializer(serializers.Serializer):
     margin_length_m = serializers.DecimalField(
         max_digits=6, decimal_places=3, min_value=Decimal('0'), required=False,
     )
+    plant_diameter_m = serializers.DecimalField(
+        max_digits=7, decimal_places=2, min_value=Decimal('0'), required=False,
+    )
+    plant_limit = serializers.IntegerField(min_value=1, max_value=2147483647, required=False)
     margin_m = serializers.DecimalField(
         max_digits=6, decimal_places=3, min_value=Decimal('0'), required=False, allow_null=True,
         help_text=(
@@ -221,8 +225,13 @@ class PlantLayoutSerializer(serializers.Serializer):
             if 'angle_deg' in attrs:
                 attrs['direction'] = DIRECTION_ALONG_LENGTH
         else:
-            for name in ('direction', 'margin_m', 'angle_deg', 'margin_width_m', 'margin_length_m'):
+            for name in (
+                'direction', 'margin_m', 'angle_deg', 'margin_width_m', 'margin_length_m',
+                'plant_limit',
+            ):
                 attrs.pop(name, None)
+            if not attrs.get('procedural'):
+                attrs.pop('plant_diameter_m', None)
         return attrs
 
 
@@ -237,10 +246,10 @@ class CropLayoutPlacementSerializer(serializers.Serializer):
     layout = PlantLayoutSerializer(allow_null=True)
     graphic_scene = GraphicSceneSerializer(required=False)
     in_row_spacing_m = serializers.DecimalField(
-        max_digits=6, decimal_places=3, min_value=Decimal('0.001'), required=False,
+        max_digits=6, decimal_places=3, min_value=Decimal('0.001'), required=False, allow_null=True,
     )
     row_spacing_m = serializers.DecimalField(
-        max_digits=6, decimal_places=3, min_value=Decimal('0.001'), required=False,
+        max_digits=6, decimal_places=3, min_value=Decimal('0.001'), required=False, allow_null=True,
     )
     expected_updated_at = serializers.DateTimeField()
     confirmed_allocation = CropLayoutAllocationSerializer(required=False)
@@ -742,11 +751,19 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         between = effective_row_spacing_m(obj, index)
         return {'in_row_m': float(in_row), 'row_m': float(between)} if in_row and between else None
 
-    def get_layout_recommended_spacing(self, obj: PlantingPlan) -> dict[str, float] | None:
-        if not obj.crop_id or not obj.row_count:
+    def get_layout_recommended_spacing(self, obj: PlantingPlan) -> dict[str, float | None] | None:
+        if not obj.crop_id or not (obj.row_count or (obj.layout or {}).get('procedural')):
             return None
         probe = PlantingPlan(crop=obj.crop, project_id=obj.project_id, row_count=obj.row_count)
-        return self.get_layout_spacing(probe)
+        index = self._general_crop_index(obj)
+        in_row = effective_in_row_spacing_m(probe, index)
+        between = effective_row_spacing_m(probe, index)
+        if in_row is None and between is None:
+            return None
+        return {
+            'in_row_m': float(in_row) if in_row is not None else None,
+            'row_m': float(between) if between is not None else None,
+        }
 
     def get_layout_location_id(self, obj: PlantingPlan) -> int | None:
         parent, season = obj.crop_layout_parent, obj.season
@@ -762,7 +779,7 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         return {
             'area_sqm': plan.area_usage_sqm,
             'row_count': plan.row_count,
-            'row_metres': planned_row_metres(plan),
+            'row_metres': planned_row_metres(plan, self._general_crop_index(plan)),
             'plants': self.get_plants_count(plan),
         }
 
@@ -770,7 +787,7 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         return plant_count_method(obj)
 
     def get_planned_row_metres(self, obj: PlantingPlan) -> float | None:
-        metres = planned_row_metres(obj)
+        metres = planned_row_metres(obj, self._general_crop_index(obj) if obj.crop_id else None)
         return float(metres) if metres is not None else None
 
     def validate(self, attrs):
@@ -880,6 +897,7 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
             **current,
             **{name: Decimal(str(current[name])) for name in (
                 'x_m', 'y_m', 'width_m', 'length_m', 'margin_width_m', 'margin_length_m',
+                'plant_diameter_m',
             ) if name in current},
             'margin_m': None if margin is None else Decimal(str(margin)),
         }
@@ -1001,6 +1019,8 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
             margin_width_m=layout.get('margin_width_m'),
             margin_length_m=layout.get('margin_length_m'),
             single_row='angle_deg' in layout,
+            plant_diameter_m=layout.get('plant_diameter_m'),
+            plant_limit=layout.get('plant_limit'),
         )
         if not rows.fits:
             raise _layout_error('layout_does_not_fit')

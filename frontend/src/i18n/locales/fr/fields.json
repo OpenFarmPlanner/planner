@@ -627,6 +627,12 @@
       "clear": "Effacer la sélection"
     },
     "tools": {
+      "plantSpacing": "Espacement des plants (m)",
+      "resetSpacing": "Rétablir les espacements recommandés",
+      "resetMargins": "Utiliser les marges automatiques",
+      "noSpacingRecommendation": "Aucun espacement recommandé pour cette culture. Saisis un espacement entre les plants.",
+      "invalidOptions": "Vérifie le diamètre, les marges et le nombre maximal de plants.",
+      "cappedPreview": "Place pour {{capacity}} plants · Limite {{count}}",
       "label": "Outil de placement",
       "single": "Une à une",
       "row": "Rang",

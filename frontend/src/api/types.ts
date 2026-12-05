@@ -1885,7 +1885,7 @@ export interface PlantingPlan extends PlantingPlanActualDates {
   planned_row_metres?: number | null;
   /** Optional graphical placement in the bed (#1582); null when unplaced or to remove it. */
   layout?: PlantLayout | null;
-  layout_recommended_spacing?: { in_row_m: number; row_m: number } | null;
+  layout_recommended_spacing?: { in_row_m: number | null; row_m: number | null } | null;
   /** Read-only: effective spacings in metres for numeric or positioned rows. */
   layout_spacing?: { in_row_m: number; row_m: number } | null;
   layout_location_id?: number | null;
@@ -1931,6 +1931,8 @@ export interface PlantLayout {
   angle_deg?: string | number;
   margin_width_m?: string | number;
   margin_length_m?: string | number;
+  plant_diameter_m?: string | number;
+  plant_limit?: number;
   kind: 'area' | 'rows';
   x_m: string | number;
   y_m: string | number;
@@ -2008,8 +2010,8 @@ export interface CropLayoutRecordedConflict {
 }
 
 export interface CropLayoutSpacingInput {
-  in_row_spacing_m?: number;
-  row_spacing_m?: number;
+  in_row_spacing_m?: number | null;
+  row_spacing_m?: number | null;
 }
 
 export interface PlantingPlanDetail extends PlantingPlan {

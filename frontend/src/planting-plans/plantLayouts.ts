@@ -16,9 +16,41 @@ export interface GeneratedRows {
   plantsPerRow: number;
   /** Occupied length of one row: one in-row spacing per plant. */
   rowLengthM: number;
+  plantCount: number;
+  capacity: number;
 }
 
 const TOLERANCE = 1e-9;
+const MARGIN_TOLERANCE = 1e-8;
+
+/**
+ * The clearance a regular fill keeps by default from the target's edges and from the areas it leaves
+ * out (#2140), in metres per axis: half the spacing on that axis, so neighbouring areas keep the full
+ * spacing, or half the plant diameter when larger, so the canopy stays inside. When `size` is too
+ * narrow for that clearance on an axis but still holds the canopy, that axis gets one centred row.
+ * Rounded to whole centimetres, the precision of positions. Unknown values count as 0.
+ */
+export function defaultEdgeMargins(
+  { plantSpacing, rowSpacing }: { plantSpacing: number | null; rowSpacing: number | null },
+  along: 'length' | 'width', canopy: number | null | undefined, size?: { width: number; height: number } | null,
+  unitsPerMetre = 100,
+): { marginWidth: number; marginLength: number } {
+  const radius = Number.isFinite(canopy) && Number(canopy) > 0 ? Number(canopy) / 2 : 0;
+  const clearance = (step: number | null, extent: number | undefined) => {
+    const half = step !== null && Number.isFinite(step) && step > 0 ? step / 2 : 0;
+    const margin = Math.max(0, Math.ceil(Math.max(half, radius) * unitsPerMetre - MARGIN_TOLERANCE)) / unitsPerMetre;
+    if (extent === undefined || !(extent > 0) || extent >= 2 * margin - MARGIN_TOLERANCE || extent < 2 * radius - MARGIN_TOLERANCE) {
+      return margin;
+    }
+    return Math.floor(extent / 2 * unitsPerMetre + MARGIN_TOLERANCE) / unitsPerMetre;
+  };
+  const [acrossWidth, acrossLength] = along === 'width' ? [plantSpacing, rowSpacing] : [rowSpacing, plantSpacing];
+  return {
+    marginWidth: clearance(acrossWidth, size?.width),
+    marginLength: clearance(acrossLength, size?.height),
+  };
+}
+
 
 function fitting(extent: number, spacing: number, margin: number): number {
   const free = extent - 2 * margin;
@@ -30,8 +62,24 @@ export function fitRowCount(across: number, rowSpacingM: number, marginM: number
   return fitting(across, rowSpacingM, marginM ?? rowSpacingM / 2);
 }
 
+export function automaticRowMargins(
+  size: { width: number; height: number } | null,
+  direction: RowDirection,
+  spacing: { in_row_m: number; row_m: number },
+  plantDiameterM?: number,
+) {
+  const acrossWidth = direction === 'across_width';
+  return plantDiameterM === undefined ? {
+    marginWidth: (acrossWidth ? spacing.in_row_m : spacing.row_m) / 2,
+    marginLength: (acrossWidth ? spacing.row_m : spacing.in_row_m) / 2,
+  } : defaultEdgeMargins(
+    { plantSpacing: spacing.in_row_m, rowSpacing: spacing.row_m }, acrossWidth ? 'width' : 'length',
+    plantDiameterM, size, 1000,
+  );
+}
+
 export function generateRows({ widthM, lengthM, direction, inRowSpacingM, rowSpacingM, marginM = null,
-  marginWidthM, marginLengthM, singleRow = false }: {
+  marginWidthM, marginLengthM, singleRow = false, plantDiameterM, plantLimit }: {
   widthM: number;
   lengthM: number;
   direction: RowDirection;
@@ -41,16 +89,26 @@ export function generateRows({ widthM, lengthM, direction, inRowSpacingM, rowSpa
   marginWidthM?: number;
   marginLengthM?: number;
   singleRow?: boolean;
+  plantDiameterM?: number;
+  plantLimit?: number;
 }): GeneratedRows {
   const alongLength = direction === 'along_length';
   const [along, across] = alongLength ? [lengthM, widthM] : [widthM, lengthM];
-  const alongMargin = alongLength ? marginLengthM : marginWidthM;
-  const acrossMargin = alongLength ? marginWidthM : marginLengthM;
-  const plantsPerRow = fitting(along, inRowSpacingM, marginM ?? alongMargin ?? inRowSpacingM / 2);
-  const fittedRows = fitRowCount(across, rowSpacingM, marginM ?? acrossMargin ?? null);
-  const rowCount = singleRow ? Math.min(fittedRows, 1) : fittedRows;
-  if (!plantsPerRow || !rowCount) return { rowCount: 0, plantsPerRow: 0, rowLengthM: 0 };
-  return { rowCount, plantsPerRow, rowLengthM: plantsPerRow * inRowSpacingM };
+  const automatic = automaticRowMargins(
+    { width: widthM, height: lengthM }, direction, { in_row_m: inRowSpacingM, row_m: rowSpacingM }, plantDiameterM,
+  );
+  const widthMargin = marginWidthM ?? automatic.marginWidth;
+  const lengthMargin = marginLengthM ?? automatic.marginLength;
+  const alongMargin = alongLength ? lengthMargin : widthMargin;
+  const acrossMargin = alongLength ? widthMargin : lengthMargin;
+  const fittedPlants = fitting(along, inRowSpacingM, marginM ?? alongMargin);
+  const fittedRows = fitRowCount(across, rowSpacingM, marginM ?? acrossMargin);
+  const capacity = (singleRow ? Math.min(fittedRows, 1) : fittedRows) * fittedPlants;
+  const plantCount = Math.min(capacity, plantLimit ?? capacity);
+  if (!plantCount) return { rowCount: 0, plantsPerRow: 0, rowLengthM: 0, plantCount, capacity };
+  const plantsPerRow = Math.min(fittedPlants, plantCount);
+  return { rowCount: Math.ceil(plantCount / plantsPerRow), plantsPerRow,
+    rowLengthM: plantsPerRow * inRowSpacingM, plantCount, capacity };
 }
 
 export interface LayoutRect { x: number; y: number; width: number; height: number }
@@ -115,6 +173,7 @@ export interface LayoutRowPattern {
   alongLength: boolean;
   rows: PatternAxis;
   plants: PatternAxis;
+  plantCount: number;
 }
 
 /** Whole rows and plant centres share one centred fit in the bed frame. */
@@ -122,6 +181,7 @@ export function layoutRowPattern(layout: {
   x_m: string | number; y_m: string | number; width_m: string | number; length_m: string | number;
   direction?: RowDirection; margin_m?: string | number | null;
   margin_width_m?: string | number; margin_length_m?: string | number; angle_deg?: string | number;
+  plant_diameter_m?: string | number; plant_limit?: number;
 }, spacing: { in_row_m: number; row_m: number }): LayoutRowPattern | null {
   const rect = layoutRect(layout);
   const direction = layout.direction ?? 'along_length';
@@ -131,19 +191,21 @@ export function layoutRowPattern(layout: {
       value => Number.isFinite(value) && value > 0,
     ) || (margin !== null && (!Number.isFinite(margin) || margin < 0))) return null;
 
-  const { rowCount, plantsPerRow } = generateRows({
+  const { rowCount, plantsPerRow, plantCount } = generateRows({
     widthM: rect.width, lengthM: rect.height, direction,
     inRowSpacingM: spacing.in_row_m, rowSpacingM: spacing.row_m, marginM: margin,
     marginWidthM: layout.margin_width_m === undefined ? undefined : Number(layout.margin_width_m),
     marginLengthM: layout.margin_length_m === undefined ? undefined : Number(layout.margin_length_m),
     singleRow: layout.angle_deg !== undefined,
+    plantDiameterM: layout.plant_diameter_m === undefined ? undefined : Number(layout.plant_diameter_m),
+    plantLimit: layout.plant_limit,
   });
   if (!rowCount) return null;
   const alongLength = direction === 'along_length';
   const [along, across] = alongLength ? [rect.height, rect.width] : [rect.width, rect.height];
   const [alongOrigin, acrossOrigin] = alongLength ? [rect.y, rect.x] : [rect.x, rect.y];
   return {
-    rect, alongLength,
+    rect, alongLength, plantCount,
     rows: {
       first: acrossOrigin + (across - (rowCount - 1) * spacing.row_m) / 2,
       spacing: spacing.row_m, count: rowCount,
@@ -153,6 +215,10 @@ export function layoutRowPattern(layout: {
       spacing: spacing.in_row_m, count: plantsPerRow,
     },
   };
+}
+
+export function lastLayoutRowPlantCount(pattern: LayoutRowPattern): number {
+  return pattern.plantCount - (pattern.rows.count - 1) * pattern.plants.count;
 }
 
 function visibleAxis(axis: PatternAxis, start: number, extent: number): PatternAxis {
@@ -172,7 +238,7 @@ export function visibleLayoutPlantGrid(pattern: LayoutRowPattern, visible?: Layo
 
 /** The intermediate detail lines span the occupied length within the footprint. */
 export function layoutRowSegments(pattern: LayoutRowPattern, visible?: LayoutRect): RowSegment[] {
-  const { rect, alongLength, plants } = pattern;
+  const { rect, alongLength, plants, rows: allRows } = pattern;
   const origin = alongLength ? rect.y : rect.x;
   const extent = alongLength ? rect.height : rect.width;
   const start = Math.max(origin, plants.first - plants.spacing / 2);
@@ -184,8 +250,12 @@ export function layoutRowSegments(pattern: LayoutRowPattern, visible?: LayoutRec
   const { rows } = visibleLayoutPlantGrid(pattern, visible);
   return Array.from({ length: rows.count }, (_, index) => {
     const offset = rows.first + index * rows.spacing;
+    const lastRow = Math.abs(offset - (allRows.first + (allRows.count - 1) * allRows.spacing)) <= TOLERANCE;
+    const rowEnd = lastRow
+      ? Math.min(end, plants.first + (lastLayoutRowPlantCount(pattern) - 0.5) * plants.spacing)
+      : end;
     return alongLength
-      ? { x1: offset, y1: start, x2: offset, y2: end }
-      : { x1: start, y1: offset, x2: end, y2: offset };
+      ? { x1: offset, y1: start, x2: offset, y2: rowEnd }
+      : { x1: start, y1: offset, x2: rowEnd, y2: offset };
   });
 }

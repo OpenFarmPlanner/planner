@@ -10,17 +10,28 @@ describe('generated crop rows (shared fixture)', () => {
       widthM: Number(item.width_m), lengthM: Number(item.length_m), direction: item.direction as RowDirection,
       inRowSpacingM: Number(item.in_row_spacing_m), rowSpacingM: Number(item.row_spacing_m),
       marginM: item.margin_m === null ? null : Number(item.margin_m),
+      marginWidthM: item.margin_width_m === undefined ? undefined : Number(item.margin_width_m),
+      plantDiameterM: item.plant_diameter_m === undefined ? undefined : Number(item.plant_diameter_m),
+      plantLimit: item.plant_limit,
     });
     expect([rows.rowCount, rows.plantsPerRow]).toEqual([item.row_count, item.plants_per_row]);
     expect(rows.rowLengthM).toBeCloseTo(Number(item.row_length_m), 9);
-    // The stored numeric rows count the same plants as #961.
+    expect(rows.plantCount).toBe(item.plants);
     if (item.plants > 0) {
-      expect(plantsInRows(rows.rowCount, rows.rowLengthM, Number(item.in_row_spacing_m))).toBe(item.plants);
+      const capacity = plantsInRows(rows.rowCount, rows.rowLengthM, Number(item.in_row_spacing_m))!;
+      expect(Math.min(capacity, item.plant_limit ?? capacity)).toBe(item.plants);
     }
   });
 });
 
 describe('row segments of a layout', () => {
+  it('draws a partial last row when the layout reaches its plant limit', () => {
+    const layout = { x_m: 0, y_m: 0, width_m: 12, length_m: 10, plant_diameter_m: 1, plant_limit: 13 };
+    const pattern = layoutRowPattern(layout, { in_row_m: 2, row_m: 2 })!;
+    expect(pattern.plantCount).toBe(13);
+    expect(layoutRowSegments(pattern).map(row => row.y2 - row.y1)).toEqual([10, 10, 6]);
+  });
+
   it('fits a single diagonal row with separate margins and tests its actual footprint', () => {
     const layout = { x_m: 0, y_m: 0, width_m: 0.6, length_m: 3, angle_deg: 45,
       margin_width_m: 0, margin_length_m: 0.3 };

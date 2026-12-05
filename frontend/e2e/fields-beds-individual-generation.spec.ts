@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { PlantingPlan } from '../src/api/types';
 import {
-  apiRequest, continueIndividualPlacement, individualPlantsPanel, loginWithDeterministicProject, placementTool,
+  apiRequest, individualPlantsPanel, loginWithDeterministicProject, placementTool,
 } from './utils';
 
 test.use({ serviceWorkers: 'block' });
@@ -14,10 +14,10 @@ const panel = (page: Page) => individualPlantsPanel(page);
 async function configureBedFill(page: Page) {
   const editor = panel(page);
   await placementTool(editor, 'Bereich').click();
-  await expect(editor.getByRole('textbox', { name: 'Pflanzabstand in der Reihe (m)' })).toHaveValue('0,50');
+  await editor.getByRole('button', { name: 'Weitere Optionen' }).click();
+  await expect(editor.getByRole('textbox', { name: 'Pflanzabstand (m)' })).toHaveValue('0,50');
   await expect(editor.getByRole('textbox', { name: 'Reihenabstand (m)' })).toHaveValue('1,50');
   await editor.getByLabel('Reihenrichtung').selectOption('across_width');
-  await editor.getByRole('button', { name: 'Weitere Optionen' }).click();
   const margin = editor.getByRole('textbox', { name: 'Seitlicher Rand (m)' });
   await margin.fill('0,5');
   await margin.blur();
@@ -41,7 +41,7 @@ test('fills and saves the same bed grid alongside area and individual plans', as
   const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
     start_date: '2026-01-01', end_date: '2026-12-31',
   });
-  // A crop with a plant diameter stays individual plants in a bed; vegetables become one layout (#2117).
+  // An existing individual plan can position its pending plants together.
   const beans = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
     name: 'Stangenbohne', life_cycle: 'annual', cultivation_types: ['direct_sowing'],
     distance_within_row_cm: 50, row_spacing_cm: 150, growth_duration_days: 50, estimated_canopy_diameter_m: 0.4,
@@ -58,26 +58,25 @@ test('fills and saves the same bed grid alongside area and individual plans', as
   const existing = await apiRequest<PlantingPlan>(page, 'POST', '/planting-plans/', {
     ...planting, placement_mode: 'individual_bed', individual_positions: [{ x_m: 0.5, y_m: 0.5 }],
   });
+  const pending = await apiRequest<PlantingPlan>(page, 'POST', '/planting-plans/', {
+    ...planting, crop: beans.id, placement_mode: 'individual_bed', individual_count: 8,
+  });
 
-  await page.goto('/app/fields-beds');
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
-  await page.locator(`[data-graphical-object-target="bed:${bed.id}"]`).press('Enter');
-  // Add plants sits once in the sidebar and starts on the selected bed (#2124).
-  await page.getByTestId('graphical-sidebar').getByRole('button', { name: 'Pflanzen hinzufügen', exact: true }).click();
-  await continueIndividualPlacement(page, 'Stangenbohne');
+  await page.goto(`/app/fields-beds?individualPlan=${pending.id}&locationId=${site.id}`);
+  await expect(panel(page)).toHaveAccessibleName('Positionen bearbeiten');
 
   await configureBedFill(page);
-  // Nothing is generated before a deliberate fill.
-  await expect(panel(page).getByText('0 Einzelpflanzen', { exact: true })).toBeVisible();
+  const grid = panel(page).getByTestId('planting-area-summary');
+  await expect(panel(page).getByText('8 noch nicht positioniert', { exact: true })).toBeVisible();
+  await expect(grid).toHaveCount(0);
   await panel(page).getByRole('button', { name: fillTitle, exact: true }).press('Enter');
-  await expect(panel(page).getByText('8 Einzelpflanzen', { exact: true })).toBeVisible();
-  await expect(panel(page).getByTestId('planting-area-summary')).toHaveText('2 × 4 m · 8 Pflanzen');
+  await expect(grid).toHaveText('2 × 4 m · 8 Pflanzen');
   await testInfo.attach('bed-grid-fill', { body: await panel(page).screenshot(), contentType: 'image/png' });
   // Undo takes the whole fill back as one step; Redo restores it.
   await panel(page).getByRole('button', { name: 'Rückgängig', exact: true }).click();
-  await expect(panel(page).getByText('0 Einzelpflanzen', { exact: true })).toBeVisible();
+  await expect(grid).toHaveCount(0);
   await panel(page).getByRole('button', { name: 'Wiederholen', exact: true }).click();
-  await expect(panel(page).getByText('8 Einzelpflanzen', { exact: true })).toBeVisible();
+  await expect(grid).toHaveText('2 × 4 m · 8 Pflanzen');
   const [response] = await Promise.all([
     page.waitForResponse(candidate => candidate.request().method() === 'POST'
       && new URL(candidate.url()).pathname === '/api/planting-plans/graphic-placement/'),
@@ -90,7 +89,7 @@ test('fills and saves the same bed grid alongside area and individual plans', as
     { x_m: 0.5, y_m: 2 }, { x_m: 1, y_m: 2 }, { x_m: 1.5, y_m: 2 },
     { x_m: 0.5, y_m: 3.5 }, { x_m: 1, y_m: 3.5 }, { x_m: 1.5, y_m: 3.5 },
   ];
-  expect(saved).toMatchObject({ crop: beans.id, bed: bed.id, area_usage_sqm: null, plants_count: 8 });
+  expect(saved).toMatchObject({ id: pending.id, crop: beans.id, bed: bed.id, area_usage_sqm: null, plants_count: 8 });
   expect(saved.individual_positions).toMatchObject(expected);
   await page.goto(`/app/fields-beds?individualPlan=${saved.id}&locationId=${site.id}`);
   await expect(page.getByTestId('graphical-object-preview').getByTestId('individual-plant-counts')).toHaveText('8 von 8 positioniert');
@@ -131,9 +130,9 @@ test.describe('orchard generation on a phone', () => {
     ]);
     expect(cropDetails.ok()).toBeTruthy();
     await placementTool(panel(page), 'Bereich').tap();
-    await expect(panel(page).getByRole('textbox', { name: 'Pflanzabstand in der Reihe (m)' })).toHaveValue('4,00');
-    await expect(panel(page).getByRole('textbox', { name: 'Reihenabstand (m)' })).toHaveValue('4,50');
     await panel(page).getByRole('button', { name: 'Weitere Optionen' }).tap();
+    await expect(panel(page).getByRole('textbox', { name: 'Pflanzabstand (m)' })).toHaveValue('4,00');
+    await expect(panel(page).getByRole('textbox', { name: 'Reihenabstand (m)' })).toHaveValue('4,50');
     const limit = panel(page).getByRole('textbox', { name: 'Höchstzahl neuer Pflanzen' });
     await limit.fill('2');
     await limit.blur();
