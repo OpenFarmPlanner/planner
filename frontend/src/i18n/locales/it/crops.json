@@ -19,9 +19,6 @@
     "preCultivation": "Trapianto",
     "both": "Entrambi",
     "nutrientDemand": "Fabbisogno nutritivo",
-    "nutrientLow": "Basso",
-    "nutrientMedium": "Medio",
-    "nutrientHigh": "Alto",
     "growthDaysMin": "Durata della coltura min",
     "growthDaysMax": "Durata della coltura max",
     "yieldMin": "Resa/m² min",
@@ -1141,12 +1138,7 @@
         "updatedAt": "Ultima modifica",
         "status": "Stato",
         "displayColor": "Colore visualizzato",
-        "notes": "Note",
-        "nutrientDemandValues": {
-          "low": "Basso",
-          "medium": "Medio",
-          "high": "Alto"
-        }
+        "notes": "Note"
       },
       "discussion": {
         "newTopic": "Nuova discussione",

@@ -1,0 +1,25 @@
+id = "2110-nutrient-demand-terms"
+category = "fixed"
+highlight = false
+link = "/app/crop-library"
+
+[text.de]
+summary = "Die Kulturbibliothek und die Filter zeigen den Nährstoffbedarf einheitlich als Schwach-, Mittel- oder Starkzehrer an."
+
+[text.en]
+summary = "The crop library and filters use the same light, medium and heavy feeder labels as the crop details."
+
+[text.es]
+summary = "La biblioteca de cultivos y los filtros usan las mismas categorías de necesidades de nutrientes que la ficha del cultivo."
+
+[text.fr]
+summary = "La bibliothèque et les filtres reprennent les mêmes catégories de besoins nutritifs que la fiche de la culture."
+
+[text.it]
+summary = "La biblioteca e i filtri usano le stesse categorie di fabbisogno nutritivo della scheda della coltura."
+
+[text.nl]
+summary = "De gewassenbibliotheek en filters gebruiken dezelfde categorieën voor voedingsbehoefte als de gewasdetails."
+
+[text.pt]
+summary = "A biblioteca de culturas e os filtros usam as mesmas categorias de necessidades de nutrientes que a ficha da cultura."

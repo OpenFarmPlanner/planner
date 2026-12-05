@@ -265,16 +265,16 @@ describe('CropFiltersPopover', () => {
       await user.click(select('Nährstoffbedarf'));
       expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
         'Alle',
-        'Niedrig',
-        'Mittel',
-        'Hoch',
+        'Schwachzehrer',
+        'Mittelzehrer',
+        'Starkzehrer',
       ]);
     });
 
     it.each([
-      ['Niedrig', 'low'],
-      ['Mittel', 'medium'],
-      ['Hoch', 'high'],
+      ['Schwachzehrer', 'low'],
+      ['Mittelzehrer', 'medium'],
+      ['Starkzehrer', 'high'],
     ])('writes %s as %s', async (label, value) => {
       const user = userEvent.setup();
       const { onFilterChange } = renderPrivate();
@@ -386,16 +386,16 @@ describe('PublicCropFiltersPopover', () => {
     await user.click(select('Nährstoffbedarf'));
     expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
       'Alle',
-      'Hoch',
-      'Niedrig',
-      'Mittel',
+      'Starkzehrer',
+      'Schwachzehrer',
+      'Mittelzehrer',
     ]);
   });
 
   it('writes the raw nutrient value, not its label', async () => {
     const user = userEvent.setup();
     const { onFilterChange } = renderPublic();
-    await pick(user, 'Nährstoffbedarf', 'Mittel');
+    await pick(user, 'Nährstoffbedarf', 'Mittelzehrer');
     expect(onFilterChange).toHaveBeenCalledWith('nutrientDemand', 'medium');
   });
 

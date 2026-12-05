@@ -476,6 +476,7 @@ describe('PublicCropLibraryPage', () => {
     renderPage(['/app/crop-library?cropId=20']);
 
     await screen.findByRole('heading', { level: 2, name: 'Möhre' });
+    expect(screen.getByText('Mittelzehrer', { exact: true })).toBeVisible();
     const titles = screen.getAllByRole('heading', { level: 6 }).map((node) => node.textContent?.trim());
     expect(titles).toEqual([
       'Sorten',

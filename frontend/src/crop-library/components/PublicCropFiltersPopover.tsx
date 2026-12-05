@@ -7,6 +7,7 @@ import { FilterSelectField } from '../../components/filters/FilterSelectField';
 import type { PublicCropFilterOptions, PublicCropFilterState } from '../publicCropFilters';
 import { buildPlantFamilyFilterOptions, usePlantFamilies } from '../../crops/plantFamilies';
 import { SEED_TYPE_OPTIONS, SEED_TYPE_UNKNOWN_FILTER, SEED_TYPE_UNKNOWN_LABEL_KEY } from '../../crops/seedType';
+import { getNutrientDemandLabel } from '../../crops/nutrientDemand';
 import { PlantHealthField } from '../../crops/sections/PlantHealthField';
 
 interface PublicCropFiltersPopoverProps {
@@ -38,13 +39,6 @@ export function PublicCropFiltersPopover({
 }: PublicCropFiltersPopoverProps): ReactElement {
   const { t, i18n } = useTranslation('crops');
   const plantFamilies = usePlantFamilies();
-
-  const nutrientLabel = (value: string): string => {
-    if (value === 'low') return t('filters.nutrientLow');
-    if (value === 'medium') return t('filters.nutrientMedium');
-    if (value === 'high') return t('filters.nutrientHigh');
-    return value;
-  };
 
   return (
     <FilterPopoverShell
@@ -107,13 +101,14 @@ export function PublicCropFiltersPopover({
       </FilterSelectField>
       <FilterSelectField
         id="public-crop-nutrient-filter"
+        SelectDisplayProps={{ style: { whiteSpace: 'normal', overflowWrap: 'anywhere' } }}
         label={t('filters.nutrientDemand')}
         value={filters.nutrientDemand}
         onChange={(event) => onFilterChange('nutrientDemand', event.target.value as string)}
       >
         <MenuItem value="">{t('filters.all')}</MenuItem>
         {options.nutrientOptions.map((option) => (
-          <MenuItem key={option} value={option}>{nutrientLabel(option)}</MenuItem>
+          <MenuItem key={option} value={option}>{getNutrientDemandLabel(option, t, option)}</MenuItem>
         ))}
       </FilterSelectField>
       <FilterNumberField

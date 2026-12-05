@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { TFunction } from 'i18next';
 import i18n from '../i18n';
+import { loadLanguages } from '../i18n/config';
+import { getNutrientDemandLabel } from '../crops/nutrientDemand';
 import type { PublicCrop, PublicCropDiscussionComment } from '../api/types';
 import {
   LEGACY_SELECTED_PUBLIC_CROP_STORAGE_KEY,
@@ -19,7 +21,6 @@ import {
   getCommentTimestamp,
   getDeletedCommentPlaceholder,
   getHarvestMethodLabel,
-  getNutrientDemandLabel,
   getPublicCropFieldLabel,
   getPublicCropComparisonFieldLabel,
   getPublicCropFormUnitFieldLabel,
@@ -366,15 +367,25 @@ describe('formatMetersAsCentimeters', () => {
 });
 
 describe('enum labels', () => {
-  it('localizes each nutrient demand level', () => {
-    expect(getNutrientDemandLabel('low', t, '—')).toBe('Niedrig');
-    expect(getNutrientDemandLabel('medium', t, '—')).toBe('Mittel');
-    expect(getNutrientDemandLabel('high', t, '—')).toBe('Hoch');
+  it.each([
+    ['de', 'Schwachzehrer', 'Mittelzehrer', 'Starkzehrer'],
+    ['en', 'Light feeder', 'Medium feeder', 'Heavy feeder'],
+    ['es', 'Cultivo poco exigente', 'Cultivo medianamente exigente', 'Cultivo muy exigente'],
+    ['fr', 'Culture peu exigeante', 'Culture moyennement exigeante', 'Culture très exigeante'],
+    ['it', 'Poco esigente', 'Mediamente esigente', 'Molto esigente'],
+    ['nl', 'Lage voedingsbehoefte', 'Gemiddelde voedingsbehoefte', 'Hoge voedingsbehoefte'],
+    ['pt', 'Pouco exigente', 'Moderadamente exigente', 'Muito exigente'],
+  ] as const)('uses the crop form terms for nutrient demand in %s', async (language, low, medium, high) => {
+    await loadLanguages([language]);
+    const translate = i18n.getFixedT(language, 'crops');
+    expect(getNutrientDemandLabel('low', translate, '—')).toBe(low);
+    expect(getNutrientDemandLabel('medium', translate, '—')).toBe(medium);
+    expect(getNutrientDemandLabel('high', translate, '—')).toBe(high);
   });
 
-  it('never renders an unknown demand value raw', () => {
-    expect(getNutrientDemandLabel('enormous' as never, t, '—')).toBe('—');
-    expect(getNutrientDemandLabel(null as never, t, '—')).toBe('—');
+  it('uses the caller’s fallback for a missing or unknown nutrient demand', () => {
+    expect(getNutrientDemandLabel('enormous', t, '—')).toBe('—');
+    expect(getNutrientDemandLabel(null, t, '—')).toBe('—');
   });
 
   it('localizes each harvest method', () => {
@@ -523,7 +534,9 @@ describe('formatPublicCropValue', () => {
   });
 
   it('localizes an enum value for the fields that carry one', () => {
-    expect(formatPublicCropValue('nutrient_demand', 'high', t)).toBe('Hoch');
+    expect(formatPublicCropValue('nutrient_demand', 'low', t)).toBe('Schwachzehrer');
+    expect(formatPublicCropValue('nutrient_demand', 'medium', t)).toBe('Mittelzehrer');
+    expect(formatPublicCropValue('nutrient_demand', 'high', t)).toBe('Starkzehrer');
     expect(formatPublicCropValue('harvest_method', 'per_sqm', t)).toBe('Pro Quadratmeter');
   });
 

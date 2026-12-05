@@ -11,6 +11,7 @@ import { getLanguageDisplayName, normalizeLanguageTag } from '../../../i18n/lang
 import { stripCitationMarkers } from '../../../components/data-grid/markdown';
 import { getPublicCropTitle } from '../../publicCropDisplay';
 import { formatPlantHealthValue, formatSeedRateByCultivation } from '../../../pages/cropsHistoryUtils';
+import { getNutrientDemandLabel } from '../../../crops/nutrientDemand';
 import { getSeedTypeLabel } from '../../../crops/seedType';
 import { readWithLegacyKey } from '../../../compat/legacyCropNames';
 import { formatCropDetailRange } from '../../../crops/cropDetailFormatters';
@@ -235,17 +236,6 @@ export function formatMetersRangeAsCentimeters(
   return formatCropDetailRange(from, to, 'centimeters', t, locale);
 }
 
-export function getNutrientDemandLabel(
-  value: PublicCrop['nutrient_demand'],
-  t: (key: string, options?: Record<string, unknown>) => string,
-  fallback: string,
-): string {
-  if (value === 'low' || value === 'medium' || value === 'high') {
-    return t(`library.page.fields.nutrientDemandValues.${value}`);
-  }
-  return fallback;
-}
-
 export function getHarvestMethodLabel(
   value: PublicCrop['harvest_method'],
   t: (key: string, options?: Record<string, unknown>) => string,
@@ -371,7 +361,8 @@ export function formatPublicCropValue(field: string, value: unknown, t: TFunctio
   }
   if (field === 'seed_rate_by_cultivation') return formatSeedRateByCultivation(normalized, t);
   if (typeof normalized === 'object') return JSON.stringify(normalized);
-  if (['nutrient_demand', 'cultivation_type', 'harvest_method', 'seed_rate_unit', 'seeding_requirement_type'].includes(field)) {
+  if (field === 'nutrient_demand') return getNutrientDemandLabel(normalized, t, String(normalized));
+  if (['cultivation_type', 'harvest_method', 'seed_rate_unit', 'seeding_requirement_type'].includes(field)) {
     return t(`library.publishWizard.comparison.values.${String(normalized)}`, String(normalized));
   }
   return String(normalized);

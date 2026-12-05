@@ -8,6 +8,7 @@ import { FilterNumberField } from '../components/filters/FilterNumberField';
 import { FilterPopoverShell } from '../components/filters/FilterPopoverShell';
 import { FilterSelectField } from '../components/filters/FilterSelectField';
 import { SEED_TYPE_OPTIONS, SEED_TYPE_UNKNOWN_FILTER, SEED_TYPE_UNKNOWN_LABEL_KEY } from './seedType';
+import { NUTRIENT_DEMAND_OPTIONS } from './nutrientDemand';
 import { normalizeCropTags } from './cropTags';
 import type { PlantHealthSelection } from '../api/types';
 import { PlantHealthField } from './sections/PlantHealthField';
@@ -144,14 +145,15 @@ export function CropFiltersPopover({
       </FilterSelectField>
       <FilterSelectField
         id="crop-nutrient-filter"
+        SelectDisplayProps={{ style: { whiteSpace: 'normal', overflowWrap: 'anywhere' } }}
         label={t('filters.nutrientDemand')}
         value={filters.selectedNutrientFilter}
         onChange={(event) => onFilterChange('selectedNutrientFilter', event.target.value as PersistedCropFilters['selectedNutrientFilter'])}
       >
         <MenuItem value="">{t('filters.all')}</MenuItem>
-        <MenuItem value="low">{t('filters.nutrientLow')}</MenuItem>
-        <MenuItem value="medium">{t('filters.nutrientMedium')}</MenuItem>
-        <MenuItem value="high">{t('filters.nutrientHigh')}</MenuItem>
+        {NUTRIENT_DEMAND_OPTIONS.map(({ value, labelKey }) => (
+          <MenuItem key={value} value={value}>{t(labelKey)}</MenuItem>
+        ))}
       </FilterSelectField>
       <FilterSelectField
         id="crop-seed-type-filter"
