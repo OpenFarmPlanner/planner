@@ -632,7 +632,10 @@ test('supplier editor retains failed drafts and explicitly clears all supplier r
   expect(saved).toMatchObject({ name: 'Keep identity', notes: 'Keep notes', supplier_data: [] });
 });
 
-test('phone supplier editor confirms Close and Back from Cultures and returns focus', async ({ page, request }, testInfo) => {
+// The production service worker's NetworkOnly request bypasses page.route.
+const mockedSupplierTest = test.extend({ serviceWorkers: 'block' });
+
+mockedSupplierTest('phone supplier editor confirms Close and Back from Cultures and returns focus', async ({ page, request }, testInfo) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await loginWithDeterministicProject(page, request, `supplier-editor-close-${testInfo.workerIndex}`);
   const supplier = await apiRequest<{ id: number; name: string }>(page, 'POST', '/suppliers/', { name: 'Mobile test supplier' });
@@ -697,7 +700,10 @@ test('phone supplier editor confirms Close and Back from Cultures and returns fo
     }
     await route.continue();
   });
+  const emptySuppliers = page.waitForResponse(response => /\/api\/suppliers\/(\?.*)?$/.test(response.url())
+    && response.request().method() === 'GET');
   await edit();
+  expect(await (await emptySuppliers).json()).toMatchObject({ results: [] });
   await editor.getByRole('button', { name: 'Lieferant anlegen', exact: true }).click();
   const supplierDialog = page.getByRole('dialog', { name: 'Lieferant anlegen' });
   await supplierDialog.getByRole('textbox', { name: 'Name', exact: true }).fill('New mobile supplier');
