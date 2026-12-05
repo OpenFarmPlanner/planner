@@ -573,7 +573,13 @@ class CompanionImportTests(CropCompanionTestCase):
 
     def test_preview_rejects_a_malformed_prior_companion_plan(self) -> None:
         rows = [{'name': 'Tomate', 'good_companions': [{'name': 'Kartoffel'}]}]
-        for plan in ({'1:2': ['sideways', {}]}, {'1:2': ['good']}, {'1:2': ['good', {'xx': 'n'}]}, []):
+        invalid_plans = [
+            {'1:2': ['sideways', {}]},
+            {'1:2': ['good']},
+            {'1:2': ['good', {'xx': 'n'}]},
+            [],
+        ]
+        for plan in invalid_plans:
             with self.subTest(plan=plan):
                 response = self.client.post(
                     PREVIEW_URL, {'items': rows, 'prior_companion_plan': plan}, format='json',
