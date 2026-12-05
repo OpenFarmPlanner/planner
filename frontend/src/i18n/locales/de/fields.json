@@ -265,6 +265,7 @@
       "title_other": "{{count}} Beete ausgewählt",
       "saveError": "Die Positionen konnten nicht gespeichert werden.",
       "clear": "Auswahl aufheben",
+      "layoutOverlap": "Verschiebe die Anbaufläche so, dass sie kein gespeichertes Pflanzmuster überdeckt.",
       "overlap": "Die Position überschneidet sich mit einer benachbarten Anbaufläche.",
       "changed": "Die Anbauflächen wurden inzwischen geändert. Prüfe die aktualisierte Grafik und verschiebe die Auswahl erneut.",
       "busy": "Im Projekt wird gerade eine andere Änderung gespeichert. Versuche es erneut.",

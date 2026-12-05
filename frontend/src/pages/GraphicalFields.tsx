@@ -1687,6 +1687,7 @@ export default function GraphicalFields({
         const code = extractApiErrorCode(failure);
         const messages = {
           graphic_area_move_overlap: 'overlap',
+          graphic_area_move_layout_overlap: 'layoutOverlap',
           graphic_area_move_changed: 'changed',
           graphic_area_move_busy: 'busy',
           graphic_area_move_outside: 'outside',
@@ -1694,7 +1695,8 @@ export default function GraphicalFields({
         const message = code && code in messages ? messages[code as keyof typeof messages] : 'saveError';
         const conflict = readGraphicConflict(failure);
         setMoveError(conflict ? { locationId, refresh: 'areas', message: graphicConflictMessage(t, conflict, 'move') }
-          : { locationId, message: t(`fields:graphical.moveSelection.${message}`),
+          : { locationId, message: code === 'graphic_area_move_layout_unmeasured'
+            ? t('fields:individualPlants.geometryUnknown') : t(`fields:graphical.moveSelection.${message}`),
           refresh: code === 'graphic_area_move_changed' ? 'areas' : undefined });
         if (moveModeRef.current) moveSelection.show(session.previousSelection);
         await refreshLocationAfterMove(locationId);

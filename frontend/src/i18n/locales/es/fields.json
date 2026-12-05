@@ -280,6 +280,7 @@
       "title_other": "{{count}} bancales seleccionados",
       "saveError": "No se pudieron guardar las posiciones.",
       "clear": "Borrar selección",
+      "layoutOverlap": "Mueve la superficie de cultivo fuera de la distribución guardada.",
       "overlap": "Esta posición se superpone con una superficie de cultivo vecina.",
       "changed": "Las superficies de cultivo han cambiado. Revisa el gráfico actualizado e inténtalo de nuevo.",
       "busy": "Se está guardando otro cambio en este proyecto. Inténtalo de nuevo.",

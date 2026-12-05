@@ -280,6 +280,7 @@
       "title_other": "{{count}} canteiros selecionados",
       "saveError": "Não foi possível guardar as posições.",
       "clear": "Limpar seleção",
+      "layoutOverlap": "Move a área de cultivo para fora da disposição guardada.",
       "overlap": "Esta posição sobrepõe-se a uma área de cultivo vizinha.",
       "changed": "As áreas de cultivo foram alteradas. Verifica o gráfico atualizado e tenta novamente.",
       "busy": "Está a ser guardada outra alteração neste projeto. Tenta novamente.",

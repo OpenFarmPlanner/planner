@@ -265,6 +265,7 @@
       "title_other": "{{count}} bedden geselecteerd",
       "saveError": "De posities konden niet worden opgeslagen.",
       "clear": "Selectie wissen",
+      "layoutOverlap": "Verplaats het teeltgebied zodat het de opgeslagen plantindeling vrijlaat.",
       "overlap": "Deze positie overlapt met een aangrenzend teeltgebied.",
       "changed": "De teeltgebieden zijn gewijzigd. Controleer de bijgewerkte weergave en probeer het opnieuw.",
       "busy": "Er wordt een andere wijziging opgeslagen in dit project. Probeer het opnieuw.",

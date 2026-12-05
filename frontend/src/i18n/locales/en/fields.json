@@ -265,6 +265,7 @@
       "title_other": "{{count}} beds selected",
       "saveError": "The positions could not be saved.",
       "clear": "Clear selection",
+      "layoutOverlap": "Move the growing area clear of the saved planting layout.",
       "overlap": "This position overlaps a neighboring growing area.",
       "changed": "The growing areas changed. Check the updated Graphic and try the move again.",
       "busy": "Another change is saving in this project. Try again.",

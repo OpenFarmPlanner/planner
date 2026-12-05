@@ -280,6 +280,7 @@
       "title_other": "{{count}} planches sélectionnées",
       "saveError": "Les positions n’ont pas pu être enregistrées.",
       "clear": "Effacer la sélection",
+      "layoutOverlap": "Déplacez la zone de culture en dehors de la disposition enregistrée.",
       "overlap": "Cette position chevauche une surface de culture voisine.",
       "changed": "Les surfaces de culture ont changé. Vérifiez le graphique actualisé puis réessayez.",
       "busy": "Une autre modification est en cours d’enregistrement dans ce projet. Réessayez.",

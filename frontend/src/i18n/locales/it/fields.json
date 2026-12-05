@@ -280,6 +280,7 @@
       "title_other": "{{count}} aiuole selezionate",
       "saveError": "Impossibile salvare le posizioni.",
       "clear": "Deseleziona",
+      "layoutOverlap": "Sposta l’area di coltivazione fuori dalla disposizione salvata.",
       "overlap": "Questa posizione si sovrappone a un’area di coltivazione adiacente.",
       "changed": "Le aree di coltivazione sono cambiate. Verifica la grafica aggiornata e riprova.",
       "busy": "È in corso il salvataggio di un’altra modifica nel progetto. Riprova.",

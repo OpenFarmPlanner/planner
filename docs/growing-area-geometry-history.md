@@ -107,6 +107,10 @@ where a position is still missing. [#1636](https://github.com/OpenFarmPlanner/pl
 | Remove in Graphic | one or several of one kind | `/api/growing-area-removal/` checks the whole set and writes one batch. Unused areas can be deleted together with their subtree. Protected areas are removed from the season. A blocked set can name a common `suggested_season`. Graphic also sends `graphic_layout`: the scene revision and the shown positions of the parcels or beds without a saved one in the targets' parents (targets included), plus an unsaved site boundary origin for parcels. The same batch saves them before it removes anything, so the remaining areas keep their place instead of being packed again ([#2128](https://github.com/OpenFarmPlanner/planner/issues/2128)). The token holds only a digest of that layout, and the confirmation sends the same layout again. A changed scene or a different layout makes the check stale; nothing is written. After a stale check or confirmation, the next check waits until Graphic shows the refreshed areas, so it carries their current revision and layout. |
 | Undo | geometry change, retirement or removal | Checked inverse from version history, once per operation. A removal restores deleted rows with their IDs, layouts and dated geometry. Graphic resizes also restore their layout origin and return a checked redo receipt. The positions a Graphic removal saved stay, so Undo brings the area back to its shown place without a separate step. |
 
+Moving a parcel or bed, undoing the move, or redoing it checks the destination
+against planting layouts placed directly in its parent. A move that would cover
+one of those layouts or cannot be checked with measured dimensions is rejected.
+
 ### Local removal dependency acceptance
 
 Preview the private fixture from `backend/` against the exact local database.

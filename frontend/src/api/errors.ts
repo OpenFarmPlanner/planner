@@ -121,6 +121,8 @@ const backendMessageMap: Record<string, string> = {
   'layout_crosses_child_area': 'fields:individualPlants.generation.layoutChildArea',
   'layout_parent_capacity': 'fields:individualPlants.generation.layoutOutside',
   'crop_layout_move_geometry': 'fields:individualPlants.generation.layoutChildArea',
+  'graphic_area_move_layout_overlap': 'fields:graphical.moveSelection.layoutOverlap',
+  'graphic_area_move_layout_unmeasured': 'fields:individualPlants.geometryUnknown',
   'layout_conversion_pattern': 'fields:graphical.cropLayout.conversion.pattern',
   'layout_conversion_precision': 'fields:graphical.cropLayout.conversion.precision',
   'layout_conversion_limit': 'fields:graphical.cropLayout.conversion.limit',

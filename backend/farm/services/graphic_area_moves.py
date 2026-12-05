@@ -25,6 +25,7 @@ from farm.models import (
     FieldLayout,
     GrowingAreaGeometryVersion,
     Location,
+    PlantingPlan,
 )
 from farm.services.bed_layouts import (
     create_bed_layout,
@@ -33,6 +34,7 @@ from farm.services.bed_layouts import (
     save_location_boundary,
 )
 from farm.services.crop_inheritance import GeneralCropIdentityConflict, lock_crop_project
+from farm.services.plant_layouts import layouts_intersect
 
 WORLD_UNITS_PER_METER = 18
 POSITION_TOLERANCE = 1e-6
@@ -305,9 +307,46 @@ def _apply(kind, siblings, layouts, positions, *, actor_label):
             record_layout_revision(layout, previous, user_name=actor_label)
 
 
+def _check_direct_layouts(project, kind, parent, siblings, layouts, positions, *, boundary):
+    """Keep translated child footprints clear of layouts assigned to their parent."""
+    parent_lookup = 'site_id' if kind == 'field' else 'parcel_id'
+    crops = list(PlantingPlan.objects.filter(
+        project=project, direct_area=True, season__deleted_at__isnull=True,
+        **{parent_lookup: parent.pk},
+    ).exclude(layout={}).values_list('layout', flat=True))
+    if not crops:
+        return
+    parent_size = _dimensions(parent)
+    if parent_size is None:
+        raise GraphicAreaMoveConflict('graphic_area_move_layout_unmeasured')
+    sx, sy = _units_per_meter(kind, parent_size)
+    x0 = y0 = 0
+    if kind == 'field':
+        x0, y0 = (
+            (boundary['x'], boundary['y']) if boundary else (parent.boundary_x, parent.boundary_y)
+        )
+    if x0 is None or y0 is None:
+        raise GraphicAreaMoveConflict('graphic_area_move_layout_unmeasured')
+    for pk, point in positions.items():
+        area = siblings[pk]
+        existing = layouts.get(pk)
+        if existing is not None and (existing.x, existing.y) == tuple(point):
+            continue
+        size = _dimensions(area, across=getattr(existing, 'runs_across_parcel', False))
+        if size is None:
+            raise GraphicAreaMoveConflict('graphic_area_move_layout_unmeasured')
+        x, y = point
+        child = {
+            'x_m': (x - x0) / sx, 'y_m': (y - y0) / sy, 'width_m': size[0], 'length_m': size[1],
+        }
+        if any(layouts_intersect(child, crop) for crop in crops):
+            raise GraphicAreaMoveConflict('graphic_area_move_layout_overlap')
+
+
 def _record_move(project, scene, kind, parent, before, after, *, user, actor_label,
                  boundary=None, prior_batch=None):
-    siblings, layouts, _ = scene.siblings(kind, parent)
+    siblings, layouts, container = scene.siblings(kind, parent)
+    _check_direct_layouts(project, kind, container, siblings, layouts, after, boundary=boundary)
     before_revision = scene.revision
     before_logical = current_graphic_history_revision(scene, graphic_history_revision(scene))
     batch = start_batch_operation(
