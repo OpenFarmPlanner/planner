@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type Konva from 'konva';
-import { activateCanvasTool, apiRequest, loginWithDeterministicProject, toggleGraphicEdit } from './utils';
+import { activateCanvasTool, apiRequest, graphicSelectionMarker, loginWithDeterministicProject, toggleGraphicEdit } from './utils';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -150,6 +150,8 @@ test('raises selected overlapping beds and parcels with their content in both mo
   await expect.poll(async () => (await overlap()).owner).toBe(covered);
   expect(await drawOrder(page)).toEqual([south, `bed-group-${ids.other}`, north, covering, covered]);
   await expect.poll(() => shapeCount(page, 'graphical-object-highlight')).toBe(1);
+  await expect.poll(() => graphicSelectionMarker(page, 'graphical-object-highlight'))
+    .toMatchObject({ width: 3, scalesStroke: false, listening: false, dash: [] });
   await page.screenshot({ path: testInfo.outputPath('selected-covered-bed-1440.png'), animations: 'disabled' });
 
   // Switching the selection raises the other bed; clearing it restores the deterministic order.
@@ -181,24 +183,42 @@ test('raises selected overlapping beds and parcels with their content in both mo
   await page.keyboard.press('Escape');
   await expect.poll(async () => (await parcelOverlap()).owner).toBe(south);
 
-  // Multi-selection keeps the original order within the selected beds.
-  await page.keyboard.down('Shift');
-  await page.mouse.click(exposed.x, exposed.y);
-  await page.mouse.click(otherExposed.x, otherExposed.y);
-  await page.keyboard.up('Shift');
-  await expect.poll(() => shapeCount(page, 'graphical-area-selection-highlight')).toBe(2);
-  expect(await drawOrder(page)).toEqual([south, `bed-group-${ids.other}`, north, covered, covering]);
-  await page.keyboard.press('Escape');
-  await expect.poll(() => shapeCount(page, 'graphical-area-selection-highlight')).toBe(0);
-  await expect.poll(() => drawOrder(page)).toEqual(initialOrder);
-
-  // Edit areas: the raised bed owns a drag that starts in the overlap; Escape cancels it unsaved.
+  // Physical multi-selection uses Edit areas. Planning supports inspection of single areas.
   await toggleGraphicEdit(page);
   const undo = page.getByTestId('graphical-history-tools').getByRole('button', { name: 'Rückgängig', exact: true });
   await expect(undo).toBeDisabled();
+  const multiExposed = await probe(page, [rects.covered], [rects.covering]);
+  const multiOther = await probe(page, [rects.covering], [rects.covered]);
+  await page.keyboard.down('Shift');
+  await page.mouse.click(multiExposed.x, multiExposed.y);
+  await page.mouse.click(multiOther.x, multiOther.y);
+  await page.keyboard.up('Shift');
+  await expect.poll(() => shapeCount(page, 'graphical-move-selection-highlight')).toBe(2);
+  await expect.poll(() => graphicSelectionMarker(page, 'graphical-selection-group-outline'))
+    .toMatchObject({ scalesStroke: false, listening: false });
+  expect(await drawOrder(page)).toEqual([south, `bed-group-${ids.other}`, north, covered, covering]);
+  await page.screenshot({ path: testInfo.outputPath('selected-overlap-beds-edit-1440.png'), animations: 'disabled' });
+  await page.keyboard.press('Escape');
+  await expect.poll(() => shapeCount(page, 'graphical-move-selection-highlight')).toBe(0);
+  await expect.poll(() => drawOrder(page)).toEqual(initialOrder);
+
+  // The selected parcel remains behind its selected bed. Its border already encloses the group.
+  const parcelWithBed = await probe(page, [rects.north], [rects.south, rects.covered, rects.covering]);
+  await page.keyboard.down('Shift');
+  await page.mouse.click(multiExposed.x, multiExposed.y);
+  await page.mouse.click(parcelWithBed.x, parcelWithBed.y);
+  await page.keyboard.up('Shift');
+  await expect.poll(() => shapeCount(page, 'graphical-move-selection-highlight')).toBe(2);
+  expect(await shapeCount(page, 'graphical-selection-group-outline')).toBe(0);
+  await page.keyboard.press('Escape');
+  await expect.poll(() => drawOrder(page)).toEqual(initialOrder);
+
+  // Edit areas: the raised bed owns a drag that starts in the overlap; Escape cancels it unsaved.
   const editExposed = await probe(page, [rects.covered], [rects.covering]);
   await page.mouse.click(editExposed.x, editExposed.y);
   await expect.poll(async () => (await overlap()).owner).toBe(covered);
+  const originalOutline = await graphicSelectionMarker(page, 'graphical-dimension-preview');
+  expect(originalOutline).toMatchObject({ width: 3, scalesStroke: false, listening: false });
   const groupPosition = (testId: string) => page.evaluate(id => {
     const stage = (window as unknown as { Konva?: { stages: Konva.Stage[] } }).Konva?.stages
       .find(item => item.container()?.isConnected);
@@ -212,10 +232,30 @@ test('raises selected overlapping beds and parcels with their content in both mo
   await page.mouse.move(start.x + 30, start.y + 10, { steps: 5 });
   await expect.poll(async () => (await groupPosition(covered))?.x).not.toBe(coveredStart?.x);
   expect(await groupPosition(covering)).toEqual(coveringStart);
+  await expect.poll(async () => {
+    const dimension = await graphicSelectionMarker(page, 'graphical-dimension-preview');
+    const move = await graphicSelectionMarker(page, 'graphical-move-selection-highlight');
+    return (move ?? dimension)?.rect.x;
+  }).not.toBe(originalOutline?.rect.x);
+  expect(await graphicSelectionMarker(page, 'graphical-selection-invalid-outline')).toBeNull();
+  expect(coveredStart).not.toBeNull();
+  expect(coveringStart).not.toBeNull();
+  const towardSibling = { x: (coveringStart!.x - coveredStart!.x) * 0.6, y: (coveringStart!.y - coveredStart!.y) * 0.6 };
+  await page.mouse.move(start.x + towardSibling.x, start.y + towardSibling.y, { steps: 5 });
+  await expect.poll(async () => (await graphicSelectionMarker(page, 'graphical-selection-invalid-outline'))?.dash.length)
+    .toBe(2);
+  await page.screenshot({ path: testInfo.outputPath('invalid-overlap-preview-1440.png'), animations: 'disabled' });
   await page.keyboard.press('Escape');
   await page.mouse.up();
   await expect.poll(() => groupPosition(covered)).toEqual(coveredStart);
+  await expect.poll(() => shapeCount(page, 'graphical-selection-invalid-outline')).toBe(0);
   await expect(undo).toBeDisabled();
+
+  await activateCanvasTool(page, 'Ansicht um 90° nach rechts drehen', 'mouse');
+  const rotated = await probe(page, [rects.covered], [rects.covering]);
+  await page.mouse.click(rotated.x, rotated.y);
+  await expect.poll(() => graphicSelectionMarker(page, 'graphical-dimension-preview'))
+    .toMatchObject({ width: 3, scalesStroke: false, listening: false });
   expect(writes).toEqual([]);
 });
 
@@ -238,6 +278,8 @@ test.describe('touch selection order', () => {
     await page.touchscreen.tap(exposed.x, exposed.y);
     await expect(page.getByTestId('graphical-object-preview')).toHaveAccessibleName('Beet mit Frühlingsernte');
     await expect.poll(async () => (await overlap()).owner).toBe(covered);
+    await expect.poll(() => graphicSelectionMarker(page, 'graphical-object-highlight'))
+      .toMatchObject({ width: 3, scalesStroke: false, listening: false, dash: [] });
     await page.screenshot({ path: testInfo.outputPath('selected-covered-bed-375-touch.png'), animations: 'disabled' });
     const other = await probe(page, [rects[1]], [rects[0]]);
     await page.touchscreen.tap(other.x, other.y);

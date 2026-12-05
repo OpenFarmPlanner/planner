@@ -1,6 +1,22 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import type Konva from 'konva';
 
+export async function graphicSelectionMarker(page: Page, testId: string) {
+  return page.evaluate(id => {
+    const stage = (window as unknown as { Konva?: { stages: Konva.Stage[] } }).Konva?.stages
+      .find(item => item.container()?.isConnected);
+    const marker = stage?.findOne((shape: Konva.Node) => shape.getAttr('data-testid') === id);
+    if (!marker) return null;
+    return {
+      rect: marker.getClientRect({ skipStroke: true }),
+      width: marker.getAttr('strokeWidth'),
+      scalesStroke: marker.getAttr('strokeScaleEnabled'),
+      listening: marker.isListening(),
+      dash: marker.getAttr('dash') ?? [],
+    };
+  }, testId);
+}
+
 export async function canvasInteractionPoint(page: Page, testId: string) {
   await page.locator('.konvajs-content').scrollIntoViewIfNeeded();
   let point = { x: 0, y: 0 };

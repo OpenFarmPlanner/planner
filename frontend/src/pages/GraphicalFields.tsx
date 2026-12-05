@@ -4605,7 +4605,8 @@ export default function GraphicalFields({
             }
           }
           if (dimensionEdit?.locationId === locationId) {
-            areaMarkers.set(graphicalObjectKey(dimensionEdit.kind, dimensionEdit.id), { testId: 'graphical-dimension-preview' });
+            const key = graphicalObjectKey(dimensionEdit.kind, dimensionEdit.id);
+            areaMarkers.set(key, { testId: 'graphical-dimension-preview', invalid: areaMarkers.get(key)?.invalid });
           }
           for (const [key, marker] of areaMarkers) {
             const area = areaObjects.get(key);
