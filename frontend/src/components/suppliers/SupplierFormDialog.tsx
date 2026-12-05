@@ -16,6 +16,7 @@ import type { Supplier } from '../../api/types';
 import { useTranslation } from '../../i18n';
 import { wideFieldSx } from '../forms/formLayout';
 import { DisabledActionTooltip } from '../DisabledActionTooltip';
+import { useOverlayHistory } from '../../hooks/useOverlayHistory';
 
 interface SupplierDraft {
   name: string;
@@ -32,6 +33,7 @@ interface SupplierFormDialogProps {
   supplier?: Supplier | null;
   title?: ReactNode;
   submitLabel?: ReactNode;
+  trackHistory?: boolean;
   onClose: () => void;
   onSaved: (supplier: Supplier) => Promise<void> | void;
 }
@@ -61,6 +63,7 @@ export function SupplierFormDialog({
   supplier,
   title,
   submitLabel,
+  trackHistory = false,
   onClose,
   onSaved,
 }: SupplierFormDialogProps) {
@@ -142,11 +145,11 @@ export function SupplierFormDialog({
     void saveSupplier();
   };
 
-  const handleClose = useCallback((): void => {
-    if (!isSavingRef.current) {
-      onClose();
-    }
+  const handleClose = useCallback((): void | false => {
+    if (isSavingRef.current) return false;
+    onClose();
   }, [onClose]);
+  useOverlayHistory({ open, onClose: handleClose, enabled: trackHistory, historyKey: 'supplierFormDialog' });
 
   useEffect(() => {
     if (!open) {

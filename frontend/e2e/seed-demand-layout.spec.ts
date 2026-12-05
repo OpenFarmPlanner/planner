@@ -130,6 +130,7 @@ test.describe('seed demand layout', () => {
     await packageLink.click();
     const editor = page.getByRole('dialog', { name: 'Lieferanten & Packungsgrößen' });
     await expect(editor).toHaveAccessibleDescription('Erbse');
+    await expect(editor.getByRole('button', { name: 'Schließen', exact: true })).toHaveCount(0);
     await expect(page).toHaveURL(/\/app\/seed-demand$/);
     await editor.getByRole('button', { name: 'Packungsgröße hinzufügen', exact: true }).click();
     await editor.getByRole('textbox', { name: 'Menge', exact: true }).fill('100');
@@ -155,6 +156,8 @@ test.describe('seed demand layout', () => {
     await openSeedDemand(page);
     const card = (name: string) => page.getByRole('listitem').filter({ has: page.getByRole('link', { name, exact: true }) });
     const editor = page.getByRole('dialog', { name: 'Lieferanten & Packungsgrößen' });
+    const close = editor.getByRole('button', { name: 'Schließen', exact: true });
+    const discard = page.getByRole('dialog', { name: 'Änderungen verwerfen?' });
 
     const assign = card('Karotte').getByRole('link', { name: 'Lieferant zuordnen' });
     await assign.click();
@@ -163,7 +166,7 @@ test.describe('seed demand layout', () => {
     const path = testInfo.outputPath('seed-demand-offer-editor-375.png');
     await page.screenshot({ path, animations: 'disabled' });
     await testInfo.attach('seed-demand-offer-editor-375', { path, contentType: 'image/png' });
-    await page.keyboard.press('Escape');
+    await close.click();
     await expect(editor).toBeHidden();
     await expect(assign).toBeFocused();
 
@@ -173,6 +176,7 @@ test.describe('seed demand layout', () => {
     await page.goBack();
     await expect(editor).toBeHidden();
     await expect(page).toHaveURL(/\/app\/seed-demand$/);
+    await expect(assign).toBeFocused();
 
     await assign.click();
     await editor.getByRole('combobox', { name: 'Saatgutlieferant', exact: true }).click();
@@ -184,15 +188,30 @@ test.describe('seed demand layout', () => {
     await expect(page).toHaveURL(/\/app\/seed-demand$/);
     await expect(card('Karotte').getByText('Saatgut Nord', { exact: true })).toBeVisible();
     await expect(card('Karotte').getByRole('link', { name: 'Lieferant zuordnen' })).toHaveCount(0);
+    await expect(card('Karotte')).toBeFocused();
 
-    // Cancel with a dirty draft asks before discarding and writes nothing.
-    await card('Erbse').getByRole('link', { name: 'Packungsgröße ergänzen' }).click();
+    const peaPackage = card('Erbse').getByRole('link', { name: 'Packungsgröße ergänzen' });
+    await peaPackage.click();
     await editor.getByRole('button', { name: 'Packungsgröße hinzufügen', exact: true }).click();
-    await editor.getByRole('textbox', { name: 'Menge', exact: true }).fill('250');
-    await editor.getByRole('button', { name: 'Abbrechen', exact: true }).click();
-    await page.getByRole('dialog', { name: 'Änderungen verwerfen?' }).getByRole('button', { name: 'Verwerfen', exact: true }).click();
+    const amount = editor.getByRole('textbox', { name: 'Menge', exact: true });
+    await amount.fill('250');
+    await page.goBack();
+    await expect(discard).toBeVisible();
+    const cancelDiscard = discard.getByRole('button', { name: 'Weiter bearbeiten', exact: true });
+    await expect(cancelDiscard).toBeFocused();
+    await cancelDiscard.click();
+    await expect(amount).toHaveValue('250');
+
+    await close.click();
+    await expect(discard).toBeVisible();
+    await page.goBack();
+    await expect(discard).toBeHidden();
+    await expect(amount).toHaveValue('250');
+    await close.click();
+    await discard.getByRole('button', { name: 'Verwerfen', exact: true }).click();
     await expect(editor).toBeHidden();
-    await expect(card('Erbse').getByRole('link', { name: 'Packungsgröße ergänzen' })).toBeVisible();
+    await expect(page).toHaveURL(/\/app\/seed-demand$/);
+    await expect(peaPackage).toBeFocused();
     const pea = await apiRequest<{ supplier_data: { packaging_sizes: unknown[] }[] }>(page, 'GET', `/crops/${peaId}/`);
     expect(pea.supplier_data[0].packaging_sizes).toEqual([]);
     await expectNoHorizontalPageOverflow(page);

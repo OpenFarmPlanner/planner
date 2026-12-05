@@ -67,6 +67,23 @@ describe('useOverlayHistory', () => {
     });
   });
 
+  it('restores a popped entry when the overlay refuses to close', async () => {
+    const onClose = vi.fn().mockReturnValueOnce(false);
+    renderHook(() => useOverlayHistory({ open: true, onClose, historyKey: 'testOverlay' }));
+    const firstEntry = window.history.state.testOverlay;
+
+    act(() => window.history.back());
+    await waitFor(() => {
+      expect(onClose).toHaveBeenCalledTimes(1);
+      expect(window.history.state.testOverlay).toEqual(expect.any(String));
+      expect(window.history.state.testOverlay).not.toBe(firstEntry);
+    });
+
+    act(() => window.history.back());
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(2));
+    expect(window.history.state).not.toHaveProperty('testOverlay');
+  });
+
   it('consumes the transient entry when the overlay closes programmatically', async () => {
     const backSpy = vi.spyOn(window.history, 'back').mockImplementation(() => undefined);
     const { rerender } = renderHook(

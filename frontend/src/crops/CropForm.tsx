@@ -22,6 +22,7 @@ import { collectLocalPlantHealth, mergeOfficialPlantHealth } from './plantHealth
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useTranslation } from '../i18n';
+import CloseIcon from '@mui/icons-material/Close';
 import type {
   Crop,
   PublicCrop,
@@ -40,6 +41,7 @@ import {
   Alert,
   Box,
   Button,
+  IconButton,
   Typography,
   Checkbox,
   FormControlLabel,
@@ -50,6 +52,7 @@ import type { AutocompleteChangeReason } from '@mui/material/Autocomplete';
 import { cropAPI, supplierAPI } from '../api/api';
 import { useActiveSaveShortcut } from '../hooks/useActiveSaveShortcut';
 import { useDialogKeyboardScroll } from '../hooks/useDialogKeyboardScroll';
+import { useOverlayHistory } from '../hooks/useOverlayHistory';
 import { ConfirmationDialog } from '../components/feedback/ConfirmationDialog';
 import { AppTooltip } from '../components/AppTooltip';
 import { hasEffectiveCropFormChanges } from './cropFormChangeDetection';
@@ -283,7 +286,7 @@ export function CropForm({
   publicIdentityReadOnly = false,
   saveErrorOverride,
 }: CropFormProps) {
-  const { t, i18n } = useTranslation(['crops', 'fields']);
+  const { t, i18n } = useTranslation(['crops', 'fields', 'common']);
   const isEdit = Boolean(crop);
   const isProjectForm = variant === 'project';
   // Groups are the project's own labels; the library form has none.
@@ -470,6 +473,8 @@ export function CropForm({
   const dialogContentRef = useDialogKeyboardScroll(true);
   const theme = useTheme();
   const fullScreen = useMediaQuery(theme.breakpoints.down('sm'));
+  const shortLandscape = useMediaQuery('(max-width: 900px) and (max-height: 500px)');
+  const isPhoneOfferEditor = showSupplierDataSection && (fullScreen || shortLandscape);
   const formRef = useRef<HTMLFormElement | null>(null);
   const supplierOptionsRef = useRef<Supplier[]>([]);
   const duplicateCheckSequenceRef = useRef(0);
@@ -1265,6 +1270,26 @@ export function CropForm({
     }, 0);
   }, [supplierCreateTargetIndex]);
 
+  const requestClose = () => {
+    if (isPhoneOfferEditor && isSavingRef.current) return false;
+    if (hasUnsavedChanges) {
+      setShowDiscardConfirm(true);
+      return false;
+    }
+    onCancel();
+  };
+  const cancelDiscard = () => setShowDiscardConfirm(false);
+  useOverlayHistory({
+    open: isPhoneOfferEditor,
+    historyKey: 'supplierOfferEditor',
+    onClose: requestClose,
+  });
+  useOverlayHistory({
+    open: isPhoneOfferEditor && showDiscardConfirm,
+    historyKey: 'supplierOfferDiscard',
+    onClose: cancelDiscard,
+  });
+
   const mergeSupplierOption = useCallback((createdSupplier: Supplier): void => {
     supplierOptionsRef.current = [
       ...supplierOptionsRef.current.filter((supplier) => supplier.id !== createdSupplier.id),
@@ -1362,11 +1387,7 @@ export function CropForm({
       onClose={(_event, reason) => {
         if (reason === 'backdropClick') return;
         if (isSupplierCreateDialogOpen && reason === 'escapeKeyDown') return;
-        if (hasUnsavedChanges) {
-          setShowDiscardConfirm(true);
-        } else {
-          onCancel();
-        }
+        requestClose();
       }}
       aria-labelledby="crop-form-dialog-title"
       aria-describedby={subtitle ? 'crop-form-dialog-subtitle' : undefined}
@@ -1385,13 +1406,26 @@ export function CropForm({
       {/* A column flexbox, so the content scrolls between the title and the
           fixed footer also when the dialog fills the screen on a phone. */}
       <Box component="form" ref={formRef} onSubmit={handleSubmit} sx={cropFormLayoutSx}>
-        <DialogTitle id="crop-form-dialog-title" sx={subtitle ? { pb: 0 } : undefined}>
-          {title ?? (
-            isProjectForm && formKind === 'variety'
-              ? (isEdit ? t('form.editVarietyTitle') : t('form.createVarietyTitle'))
-              : (isEdit ? t('form.editTitle') : t('form.createTitle'))
+        <Box sx={{ display: isPhoneOfferEditor ? 'flex' : 'contents', alignItems: 'start', justifyContent: 'space-between' }}>
+          <DialogTitle id="crop-form-dialog-title" sx={subtitle ? { pb: 0 } : undefined}>
+            {title ?? (
+              isProjectForm && formKind === 'variety'
+                ? (isEdit ? t('form.editVarietyTitle') : t('form.createVarietyTitle'))
+                : (isEdit ? t('form.editTitle') : t('form.createTitle'))
+            )}
+          </DialogTitle>
+          {isPhoneOfferEditor && (
+            <IconButton
+              type="button"
+              aria-label={t('common:actions.close')}
+              disabled={isSaving}
+              onClick={requestClose}
+              sx={{ width: 44, height: 44, flexShrink: 0, mt: 1, mr: 1.5 }}
+            >
+              <CloseIcon />
+            </IconButton>
           )}
-        </DialogTitle>
+        </Box>
         {subtitle ? (
           <Typography id="crop-form-dialog-subtitle" variant="body2" color="text.secondary"
             sx={{ px: 3, pb: 1.5, overflowWrap: 'anywhere' }}>
@@ -1644,13 +1678,7 @@ export function CropForm({
                 : t('messages.fixErrors')}
             </Typography>
           )}
-          <Button variant="outlined" onClick={() => {
-            if (hasUnsavedChanges) {
-              setShowDiscardConfirm(true);
-            } else {
-              onCancel();
-            }
-          }} disabled={isSaving}>
+          <Button variant="outlined" onClick={requestClose} disabled={isSaving}>
             {t('form.cancel')}
           </Button>
           <AppTooltip title={saveDisabledTooltip}>
@@ -1704,7 +1732,7 @@ export function CropForm({
         message={t('form.discardChangesMessage')}
         cancelLabel={t('form.discardCancel')}
         confirmLabel={t('form.discardConfirm')}
-        onCancel={() => setShowDiscardConfirm(false)}
+        onCancel={cancelDiscard}
         onConfirm={() => {
           setShowDiscardConfirm(false);
           onCancel();
@@ -1717,6 +1745,7 @@ export function CropForm({
           open={isSupplierCreateDialogOpen}
           title={t('form.createSuppliers')}
           submitLabel={t('form.createSuppliers')}
+          trackHistory={isPhoneOfferEditor}
           onClose={handleCloseSupplierCreateDialog}
           onSaved={handleSupplierCreated}
         />

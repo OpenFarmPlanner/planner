@@ -1,0 +1,25 @@
+id = "mobile-supplier-offer-close"
+category = "fixed"
+highlight = false
+link = "/app/seed-demand"
+
+[text.de]
+summary = "Auf dem Handy fragen Schließen und die Zurück-Taste beim Bearbeiten eines Lieferantenangebots nach, bevor ungespeicherte Änderungen verworfen werden."
+
+[text.en]
+summary = "On phones, Close and the Back button ask before discarding unsaved changes to a supplier offer."
+
+[text.fr]
+summary = "Sur téléphone, Fermer et le bouton Retour demandent une confirmation avant d’abandonner les modifications non enregistrées d’une offre fournisseur."
+
+[text.es]
+summary = "En el móvil, Cerrar y el botón Atrás piden confirmación antes de descartar los cambios sin guardar en una oferta de proveedor."
+
+[text.it]
+summary = "Su telefono, Chiudi e il pulsante Indietro chiedono conferma prima di scartare le modifiche non salvate a un’offerta di un fornitore."
+
+[text.pt]
+summary = "No telemóvel, Fechar e o botão Voltar pedem confirmação antes de descartar alterações não guardadas numa oferta de fornecedor."
+
+[text.nl]
+summary = "Op je telefoon vragen Sluiten en de terugknop om bevestiging voordat niet-opgeslagen wijzigingen aan een leveranciersaanbod worden verworpen."
