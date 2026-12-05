@@ -48,9 +48,11 @@ from django.db.migrations.executor import MigrationExecutor
 MigrationTargets = list[tuple[str, str]]
 
 
-def migrate_to_state(targets: MigrationTargets) -> Apps:
-    """Migrate the test database to ``targets`` and return its historical apps."""
+def migrate_to_state(targets: MigrationTargets | None) -> Apps:
+    """Return the model registry after migrating to the targets or current leaves."""
     executor = MigrationExecutor(connection)
+    if targets is None:
+        targets = executor.loader.graph.leaf_nodes()
     executor.migrate(targets)
     executor.loader.build_graph()
     return executor.loader.project_state(targets).apps
@@ -66,7 +68,8 @@ class MigrationTestBase:
     """Migrates back, seeds and migrates forward once for the whole class."""
 
     migrate_from: ClassVar[MigrationTargets]
-    migrate_to: ClassVar[MigrationTargets]
+    # Live API tests can upgrade a historical fixture through the current schema.
+    migrate_to: ClassVar[MigrationTargets | None]
     old_apps: ClassVar[Apps]
     new_apps: ClassVar[Apps]
 

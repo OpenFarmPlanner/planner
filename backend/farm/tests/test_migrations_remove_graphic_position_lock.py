@@ -13,10 +13,8 @@ from rest_framework.test import APIClient
 from farm.tests.migration_base import MigrationTestBase
 
 
-@pytest.mark.django_db
-class TestRemoveGraphicPositionLockMigration(MigrationTestBase):
+class GraphicPositionLockFixture(MigrationTestBase):
     migrate_from: ClassVar = [('farm', '0185_entity_revision_actor_account')]
-    migrate_to: ClassVar = [('farm', '0186_remove_graphic_position_lock')]
 
     @classmethod
     def seed_before_migration(cls, apps: Apps) -> None:
@@ -91,11 +89,21 @@ class TestRemoveGraphicPositionLockMigration(MigrationTestBase):
             )
         }
 
+
+@pytest.mark.django_db
+class TestRemoveGraphicPositionLockMigration(GraphicPositionLockFixture):
+    migrate_to: ClassVar = [('farm', '0186_remove_graphic_position_lock')]
+
     def test_discards_only_preferences_and_preserves_every_related_row(self):
         assert self.lock_table not in connection.introspection.table_names()
         for name, old_rows in self.before.items():
             rows = self.new_apps.get_model('farm', name).objects.filter(project_id=self.project.pk)
             assert list(rows.order_by('pk').values()) == old_rows
+
+
+@pytest.mark.django_db
+class TestUpgradedGraphicPositionLockAPI(GraphicPositionLockFixture):
+    migrate_to = None
 
     def test_can_move_previously_locked_areas_stems_and_crop_layouts_after_upgrade(self):
         client = APIClient()
