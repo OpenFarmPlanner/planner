@@ -626,6 +626,41 @@ class RemovalChronologyTest(AreaRemovalTestCase):
             ],
         )
 
+    def test_paginated_dependencies_show_ids_for_possible_localized_title_collisions(self):
+        planting = date(NEXT_YEAR, 4, 1)
+        plan = self.plan(self.bed, planting, planting + timedelta(days=70))
+        facts = {
+            'project': self.project, 'planting_plan': plan, 'season': self.next_season,
+            'status': 'completed',
+        }
+        automatic = Task.objects.create(
+            title='Direct sowing', origin='automatic', source_key=f'plan:{plan.pk}:event:sowing',
+            due_date=planting, **facts,
+        )
+        Task.objects.bulk_create([
+            Task(title=f'Other task {index}', due_date=planting - timedelta(days=1), **facts)
+            for index in range(19)
+        ])
+        manual = Task.objects.create(title='Direktsaat', due_date=planting, **facts)
+
+        dependency_page = {'area': self.bed.pk, 'kind': 'tasks', 'offset': 20}
+        for options in ({'resolution': 'keep'}, {}):
+            with self.subTest(options=options):
+                first = self.preview('bed', [self.bed.pk], **options)
+                later = self.preview(
+                    'bed', [self.bed.pk], dependency_page=dependency_page, **options,
+                )
+                self.assertEqual((first.status_code, later.status_code), (200, 200))
+                pages = [
+                    result.data['targets'][0]['entries']['tasks'] if options else next(
+                        issue['tasks'] for issue in result.data['conflicts'] if 'tasks' in issue
+                    ) for result in (first, later)
+                ]
+                automatic_row = next(row for row in pages[0] if row['id'] == automatic.pk)
+                self.assertTrue(automatic_row['show_task_id'])
+                self.assertEqual([row['id'] for row in pages[1]], [manual.pk])
+                self.assertTrue(pages[1][0]['show_task_id'])
+
     def test_list_more_uses_the_same_removal_and_exact_same_name_blockers(self):
         planting = date(NEXT_YEAR, 4, 1)
         plans = [self.plan(self.bed, planting, planting + timedelta(days=70)) for _ in range(21)]

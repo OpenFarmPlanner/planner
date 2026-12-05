@@ -259,7 +259,9 @@ def _dependency_season(record: PlantingPlan | Task) -> dict[str, Any] | None:
     return _season_summary(season)
 
 
-def _task_dependency_summary(task: Task) -> dict[str, Any]:
+def _task_dependency_summary(
+    task: Task, *, possible_localized_collision: bool = False,
+) -> dict[str, Any]:
     season = _dependency_season(task)
     row: dict[str, Any] = {
         'id': task.pk,
@@ -270,7 +272,7 @@ def _task_dependency_summary(task: Task) -> dict[str, Any]:
         'linkable': task.season_id is None or season is not None,
         'due_date': task.due_date,
     }
-    if task.same_display_task_count > 1:
+    if task.same_display_task_count > 1 or possible_localized_collision:
         row['show_task_id'] = True
     return row
 
@@ -968,8 +970,26 @@ def _task_dependencies(
             Count('pk'), partition_by=[F('title'), F('season_id'), F('due_date')],
         ),
     ).order_by('due_date', 'pk')
+    paginated = total > MAX_LISTED_PLANS
+    if paginated:
+        # A localizable automatic task can match a differently stored title
+        # on another page. The remaining details of a conflict-row label are its season and date.
+        schedule = [F('season_id'), F('due_date')]
+        ordered = ordered.annotate(
+            same_schedule_task_count=Window(Count('pk'), partition_by=schedule),
+            same_schedule_automatic_count=Window(
+                Count('pk', filter=Q(origin='automatic')), partition_by=schedule,
+            ),
+        )
     page = ordered[offset:offset + MAX_LISTED_PLANS]
-    return {'tasks': [_task_dependency_summary(task) for task in page], 'task_count': total}
+    summaries = [
+        _task_dependency_summary(task, possible_localized_collision=(
+            paginated and task.same_schedule_task_count > 1
+            and task.same_schedule_automatic_count > 0
+        ))
+        for task in page
+    ]
+    return {'tasks': summaries, 'task_count': total}
 
 
 def _run_checks(project: Project, preview: GeometryPreview, facts: GeometryFacts) -> None:
