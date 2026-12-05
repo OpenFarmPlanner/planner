@@ -468,6 +468,27 @@ test('keeps checked history when removing the open site shows another site', asy
   await expect(undoButton).toBeEnabled();
 });
 
+test('reports stale removal Redo and leaves the newer bed intact', async ({ page, request }) => {
+  const { beds: [bed], undoButton, redoButton } = await openHistoryWorkspace(
+    page, request, 'graphic-stale-removal-redo', ['Beet Süd'],
+  );
+  const target = page.locator(`[data-graphical-object-target="bed:${bed.id}"]`);
+  await target.press('Delete');
+  await expect(target).toHaveCount(0);
+  await undoButton.click();
+  await expect(target).toHaveCount(1);
+  await expect(redoButton).toBeEnabled();
+
+  await apiRequest(page, 'PATCH', `/beds/${bed.id}/`, { name: 'Beet neu benannt' });
+  const refused = page.waitForResponse(item => item.url().endsWith('/revert/') && item.status() === 409);
+  await redoButton.click();
+  expect(await (await refused).json()).toMatchObject({ code: 'geometry_undo_changed' });
+  await expect(page.getByRole('alert')).toContainText('Wiederholen ist nach weiteren Änderungen gesperrt.');
+  await expect(redoButton).toBeDisabled();
+  await expect(target).toHaveCount(1);
+  expect(await apiRequest(page, 'GET', `/beds/${bed.id}/`)).toMatchObject({ name: 'Beet neu benannt' });
+});
+
 test('steps a saved move with shortcuts and buttons without a selection, but not from fields, menus or dialogs (#2129)', async ({ page, request }) => {
   const {
     beds: [bed], workspace, reverts, pick, expectNothingSelected, clickEmptyCanvas, undoButton, redoButton,

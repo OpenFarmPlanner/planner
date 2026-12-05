@@ -516,7 +516,10 @@ def _require_current_membership(project: Project, user_id: int, *, admin: bool =
     if admin:
         memberships = memberships.filter(role=ProjectMembership.ROLE_ADMIN)
     if not memberships.exists():
-        detail = 'Project admin role required.' if admin else 'Project membership required.'
+        detail = (
+            'Project admin role required.' if admin
+            else 'You are no longer a member of this project.'
+        )
         raise PermissionDenied(detail)
 
 
