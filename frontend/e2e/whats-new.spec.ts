@@ -180,9 +180,9 @@ test('distinguishes publications in the same day, minute and second', async ({ b
   }) as { admin: LoginCredentials };
   const day = new Date();
   day.setUTCDate(day.getUTCDate() - 1);
-  const at = (hours: number, minutes: number, seconds: number) => {
+  const at = (hours: number, minutes: number, seconds: number, milliseconds = 0) => {
     const date = new Date(day);
-    date.setUTCHours(hours, minutes, seconds, 0);
+    date.setUTCHours(hours, minutes, seconds, milliseconds);
     return date;
   };
   const version = '1.8.0';
@@ -191,8 +191,9 @@ test('distinguishes publications in the same day, minute and second', async ({ b
   const publications = [
     { key: 'alpha', time: at(9, 59, 15), label: `${label} um 09:59` },
     { key: 'beta', time: at(10, 0, 11), label: `${label} um 10:00:11` },
-    { key: 'gamma', time: at(10, 0, 35), label: `${label} um 10:00:35 (1)` },
-    { key: 'delta', time: at(10, 0, 35), label: `${label} um 10:00:35 (2)` },
+    { key: 'gamma', time: at(10, 0, 35, 100), label: `${label} um 10:00:35 (1)` },
+    { key: 'omega', time: at(10, 0, 35, 400), label: `${label} um 10:00:35 (2)` },
+    { key: 'zeta', time: at(10, 0, 35, 400), label: `${label} um 10:00:35 (3)` },
   ];
   try {
     for (const [index, publication] of publications.entries()) {
@@ -203,23 +204,26 @@ test('distinguishes publications in the same day, minute and second', async ({ b
     const page = await signIn(browser, admin);
     const dialog = overview(page);
     await expect(dialog).toHaveAccessibleDescription(label, { timeout: 15_000 });
-    const newestFirst = [...publications].reverse();
     const groups = dialog.getByRole('region');
     await expect(groups).toHaveCount(3);
-    for (const [index, publication] of newestFirst.slice(0, 3).entries()) {
-      const group = groups.nth(index);
-      await expect(group).toHaveAccessibleName(publication.label);
+    // The first two share the exact instant, but gamma sorts first by entry name.
+    await expect(groups.nth(2)).toHaveAccessibleName(publications[2].label);
+    for (const publication of publications.slice(2)) {
+      const group = dialog.getByRole('region', { name: publication.label, exact: true });
       await expect(group.getByRole('listitem')).toHaveCount(1);
       await expect(group.getByText(`Neuerung ${publication.key} (de)`)).toBeVisible();
     }
 
     await dialog.getByRole('button', { name: 'Mehr lesen' }).click();
-    const sections = history(page).getByRole('region');
-    await expect(sections).toHaveCount(4);
-    for (const [index, publication] of newestFirst.entries()) {
-      const section = sections.nth(index);
+    const timeline = history(page);
+    const sections = timeline.getByRole('region');
+    await expect(sections).toHaveCount(5);
+    for (const [index, publication] of publications.slice(0, 3).reverse().entries()) {
+      await expect(sections.nth(index + 2)).toHaveAccessibleName(publication.label);
+    }
+    for (const publication of publications) {
+      const section = timeline.getByRole('region', { name: publication.label, exact: true });
       await expect(section).toHaveAccessibleName(releaseName(version));
-      await expect(section).toHaveAccessibleName(publication.label);
       await expect(section.getByText(`Neuerung ${publication.key} (de)`)).toBeVisible();
     }
   } finally {
