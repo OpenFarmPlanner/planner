@@ -77,6 +77,14 @@ describe('snapping a planting layout in its metric frame', () => {
     expect(result.guides[0].end).toBeCloseTo(4.1);
   });
 
+  it('aligns plant centres between adjacent layouts when the footprint edges are offset', () => {
+    const raw = { x: 2, y: 1.55, width: 4, height: 3 };
+    const peer = { id: 8, layout: { ...apple, x_m: 7, y_m: 2 }, spacing: subject.spacing };
+    const result = snapCropLayout(raw, subject, { kind: 'move' }, { ...orchard, neighbors: [peer] });
+    expect(result.rect).toEqual({ ...raw, y: 1.5 });
+    expect(result.guides).toMatchObject([{ target: 'y:row:8:0', value: 3 }]);
+  });
+
   it('extends an orthogonal row to an edge without moving the opposite endpoint', () => {
     const row = { ...apple, width_m: 0.4, angle_deg: 90 };
     const initial = { x: 1, y: 2, width: 0.4, height: 4 };

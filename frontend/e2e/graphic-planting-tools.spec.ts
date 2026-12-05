@@ -113,6 +113,85 @@ async function saveNewLayout(page: Page) {
   return await response.json() as PlantingPlan;
 }
 
+test('snaps an apple draft to orchard edges on move and resize and releases with Shift', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { location, meadow } = await setUp(page, request, 'planting-tools-snap-orchard');
+  await apiRequest(page, 'PATCH', `/locations/${location.id}/`, { snap_to_path_spacing: true });
+  const apple = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+    name: 'Apfelbaum Raster', life_cycle: 'perennial', standing_time_years: 12, cultivation_types: ['pre_cultivation'],
+    distance_within_row_cm: 200, row_spacing_cm: 200, estimated_canopy_diameter_m: 1,
+  });
+  await page.reload();
+  await page.locator(`[data-graphical-object-target="field:${meadow.id}"]`).press('Enter');
+  await openAddIndividualPlants(page, 'Apfelbaum Raster');
+  await placementTool(individualPlantsPanel(page), 'Bereich').click();
+  const { rect: parcel } = await settledTarget(page, `field-rect-${meadow.id}`);
+  await drag(page, at(parcel, 0.25, 0.25), at(parcel, 0.65, 0.65));
+  const draft = () => screenRect(page, 'crop-layout-drag-proxy');
+  const original = await draft();
+  const from = at(original, 0.5, 0.5);
+  const natural = { x: parcel.x + original.width / 2 + 5, y: parcel.y + original.height / 2 + 5 };
+  const guides = () => page.evaluate(() => (window as unknown as { Konva: { stages: Konva.Stage[] } }).Konva.stages
+    .find(stage => stage.container().isConnected)!.find(node => node.getAttr('data-testid') === 'planting-layout-snap-guide').length);
+  const offsets = async () => {
+    const rect = await draft();
+    return [Math.round(rect.x - parcel.x), Math.round(rect.y - parcel.y)];
+  };
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(natural.x, natural.y, { steps: 8 });
+  await expect.poll(offsets).toEqual([0, 0]);
+  await expect.poll(guides).toBe(2);
+  await page.keyboard.down('Shift');
+  await expect.poll(guides).toBe(0);
+  await expect.poll(offsets).toEqual([5, 5]);
+  await page.keyboard.up('Shift');
+  await expect.poll(offsets).toEqual([0, 0]);
+  await page.mouse.up();
+  await expect.poll(guides).toBe(0);
+  await expect.poll(offsets).toEqual([0, 0]);
+
+  const before = await draft();
+  await drag(page, at(before, 1, 1), { x: parcel.x + parcel.width - 5, y: before.y + before.height });
+  const rightOffset = async () => {
+    const rect = await draft();
+    return Math.round(parcel.x + parcel.width - rect.x - rect.width);
+  };
+  await expect.poll(rightOffset).toBe(0);
+  expect((await draft()).height).toBeCloseTo(before.height, 0);
+  await expect.poll(guides).toBe(0);
+  const saved = await saveNewLayout(page);
+  expect(Number(saved.layout!.x_m)).toBe(0);
+  expect(Number(saved.layout!.y_m)).toBe(0);
+  expect(saved).toMatchObject({ parcel: meadow.id, individual_positions: [], layout: { kind: 'rows' } });
+  await page.reload();
+  await expect.poll(async () => (await plansOf(page, apple.id))[0].layout).toEqual(saved.layout);
+  await screenRect(page, `crop-layout-region-${saved.id}`);
+});
+
+test('moves a planting draft freely when the existing snapping preference is off', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { location, meadow, lettuce } = await setUp(page, request, 'planting-tools-snap-off');
+  await apiRequest(page, 'PATCH', `/locations/${location.id}/`, { snap_to_path_spacing: false });
+  await page.reload();
+  await page.locator(`[data-graphical-object-target="field:${meadow.id}"]`).press('Enter');
+  await openAddIndividualPlants(page, 'Kopfsalat');
+  await placementTool(individualPlantsPanel(page), 'Bereich').click();
+  const { rect: parcel } = await settledTarget(page, `field-rect-${meadow.id}`);
+  await drag(page, at(parcel, 0.25, 0.25), at(parcel, 0.65, 0.65));
+  const draft = () => screenRect(page, 'crop-layout-drag-proxy');
+  const before = await draft();
+  await drag(page, at(before, 0.5, 0.5), {
+    x: parcel.x + before.width / 2 + 5, y: parcel.y + before.height / 2 + 5,
+  });
+  const moved = await draft();
+  expect(Math.round(moved.x - parcel.x)).toBe(5);
+  expect(Math.round(moved.y - parcel.y)).toBe(5);
+  await layoutToolbar(page).getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await expect(layoutToolbar(page)).toHaveCount(0);
+  expect(await plansOf(page, lettuce.id)).toEqual([]);
+});
+
 test('changes apple spacing independently of diameter and retains a capped layout after resizing', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const { meadow } = await setUp(page, request, 'planting-tools-apple-spacing');

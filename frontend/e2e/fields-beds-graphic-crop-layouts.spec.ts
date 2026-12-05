@@ -21,13 +21,16 @@ const shapes = (page: Page, prefix: string) => page.evaluate(start => {
 const offsetFields = (toolbar: import('@playwright/test').Locator) =>
   toolbar.getByRole('textbox', { name: /Abstand (längs|quer)/ });
 
-async function openPlacedLayoutGroup(page: Page, request: Parameters<typeof loginWithDeterministicProject>[1], scenario: string) {
+async function openPlacedLayoutGroup(page: Page, request: Parameters<typeof loginWithDeterministicProject>[1],
+  scenario: string, snap = false) {
   await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true });
   const year = new Date().getFullYear();
   const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
     start_date: `${year}-01-01`, end_date: `${year}-12-31`,
   });
-  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: 'Musterhof' });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', {
+    name: 'Musterhof', snap_to_path_spacing: snap,
+  });
   const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
     name: 'Musterparzelle', location: location.id, length_m: 8, width_m: 6,
   });
@@ -357,10 +360,10 @@ test.describe('rectangle selection on hybrid hardware', () => {
 test.describe('grouped planting layouts on a phone', () => {
   test.use({ viewport: { width: 375, height: 700 }, hasTouch: true, isMobile: true });
 
-  test('adds a second outline by tapping and moves the selection with one touch drag', async ({ browserName, page, request }, info) => {
+  test('adds a second outline by tapping and snaps both layouts with one touch drag', async ({ browserName, page, request }, info) => {
     test.skip(browserName !== 'chromium', 'The touch drag uses Chromium CDP.');
     const { plans, otherPlan, region, readPlans, offset, getGeometry, toolbar } =
-      await openPlacedLayoutGroup(page, request, 'graphic-group-layout-touch');
+      await openPlacedLayoutGroup(page, request, 'graphic-group-layout-touch', true);
     await activateCanvasTool(page, 'Vollbild öffnen', 'touch');
     await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
     const initial = await readPlans();
@@ -382,15 +385,15 @@ test.describe('grouped planting layouts on a phone', () => {
     await expect(toolbar).toContainText('2 Pflanzmuster ausgewählt');
     await expect(page.getByTestId('graphical-crop-layout')).toHaveCount(0);
     const before = await getGeometry();
-    const drag = await offset(0.5);
+    const drag = await offset(-0.25);
+    const approach = await offset(0.5);
     const saved = page.waitForResponse(layoutMovePath);
     const destination = { x: drag.first.x + drag.dx, y: drag.first.y + drag.dy };
     await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [drag.first] });
-    for (const fraction of [0.3, 0.6, 1]) {
-      await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{
-        x: drag.first.x + drag.dx * fraction, y: drag.first.y + drag.dy * fraction,
-      }] });
-    }
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{
+      x: drag.first.x + approach.dx, y: drag.first.y + approach.dy,
+    }] });
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [destination] });
     await expect.poll(getGeometry).not.toEqual(before);
     const preview = await getGeometry();
     expect(preview[0].x - before[0].x).toBeCloseTo(preview[1].x - before[1].x, 6);
@@ -404,7 +407,7 @@ test.describe('grouped planting layouts on a phone', () => {
     await expect(toolbar).toContainText('2 Pflanzmuster ausgewählt');
     const moved = await readPlans();
     const firstDelta = Number(moved[0].layout.y_m) - Number(initial[0].layout.y_m);
-    expect(firstDelta).toBeCloseTo(0.5, 1);
+    expect(firstDelta).toBeCloseTo(-0.3, 8);
     expect(Number(moved[1].layout.y_m) - Number(initial[1].layout.y_m)).toBeCloseTo(firstDelta, 8);
     // Phones reach saved history through the canvas tools disclosure (#1993).
     await activateCanvasTool(page, 'Rückgängig', 'touch');
