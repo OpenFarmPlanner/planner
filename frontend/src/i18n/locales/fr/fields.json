@@ -296,6 +296,7 @@
     "openPlan": "Ouvrir la série",
     "duplicated": "« {{name}} » créée et placée sur un emplacement libre.",
     "draft": {
+      "positionRequired": "Place la nouvelle zone de culture dans le graphique pour éviter de recouvrir un motif de plantation existant.",
       "newParcel": "Nouvelle parcelle",
       "newBed": "Nouvelle planche",
       "name": "Nom",

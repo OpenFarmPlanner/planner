@@ -419,6 +419,53 @@ class StructureApiTest(ProjectApiTestCase):
 class GraphicCreationApiTest(ProjectApiTestCase):
     """A parcel or bed created in Graphic is saved with its placement in one request (#1635)."""
 
+    def test_create_parcel_checks_its_footprint_with_the_initial_site_boundary(self):
+        self.location.width_m, self.location.length_m = 20, 20
+        self.location.save()
+        PlantingPlan.objects.create(
+            project=self.project, crop=self.crop, planting_date=date.today(),
+            site=self.location, direct_area=True, area_usage_sqm=2,
+            layout={'kind': 'area', 'x_m': 2, 'y_m': 1, 'width_m': 1, 'length_m': 2},
+        )
+        url = '/openfarmplanner/api/fields/'
+        values = {'name': 'New parcel', 'location': self.location.pk, 'width_m': 2, 'length_m': 3}
+        missing_position = self.client.post(url, values, format='json')
+        self.assertEqual(missing_position.status_code, 409)
+        self.assertEqual(missing_position.data['code'], 'graphic_area_child_position_required')
+        payload = {**values, 'location_boundary': {'x': 40, 'y': 30}}
+        overlap = self.client.post(url, {**payload, 'layout': {'x': 76, 'y': 48}}, format='json')
+        self.assertEqual(overlap.status_code, 409)
+        self.assertEqual(overlap.data['code'], 'graphic_area_move_layout_overlap')
+        self.assertFalse(Field.objects.filter(location=self.location, name=values['name']).exists())
+        self.location.refresh_from_db()
+        self.assertIsNone(self.location.boundary_x)
+        clear = self.client.post(url, {**payload, 'layout': {'x': 120, 'y': 48}}, format='json')
+        self.assertEqual(clear.status_code, 201, clear.data)
+
+    def test_single_and_bulk_beds_keep_clear_of_a_direct_parcel_pattern(self):
+        self.field.width_m, self.field.length_m = 4, 5
+        self.field.save()
+        PlantingPlan.objects.create(
+            project=self.project, crop=self.crop, planting_date=date.today(),
+            parcel=self.field, direct_area=True, area_usage_sqm=1,
+            layout={'kind': 'area', 'x_m': 1, 'y_m': 0, 'width_m': .5, 'length_m': 2},
+        )
+        overlapping = {'name': 'Crosses planting', 'width_m': 1, 'length_m': 2,
+                       'layout': {'x': 13, 'y': 0}}
+        clear = {**overlapping, 'name': 'Has room', 'layout': {'x': 26, 'y': 0}}
+        single = self.client.post('/openfarmplanner/api/beds/', {
+            **overlapping, 'field': self.field.pk,
+        }, format='json')
+        self.assertEqual(single.status_code, 409)
+        self.assertEqual(single.data['code'], 'graphic_area_move_layout_overlap')
+        bulk = self.client.post('/openfarmplanner/api/beds/bulk-create/', {
+            'field': self.field.pk, 'beds': [clear, overlapping],
+        }, format='json')
+        self.assertEqual(bulk.status_code, 409)
+        self.assertEqual(bulk.data['code'], 'graphic_area_move_layout_overlap')
+        self.assertEqual(list(self.field.beds.values_list('pk', flat=True)), [self.bed.pk])
+        self.assertFalse(BedLayout.objects.filter(location=self.location).exists())
+
     def test_a_parcel_is_created_with_its_placement_and_the_first_boundary_origin(self):
         response = self.client.post('/openfarmplanner/api/fields/', {
             'name': 'Gezeichnet', 'location': self.location.id, 'length_m': 12, 'width_m': 4.5,

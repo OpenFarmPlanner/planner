@@ -60,7 +60,9 @@ LAYOUT_CAPACITY_ERRORS = {
         'Another crop occupies part of this footprint during the same period.'
     ),
     'layout_bed_capacity': 'The bed has insufficient area for these plans during this period.',
-    'layout_parent_capacity': 'The growing area has insufficient area for these plans during this period.',
+    'layout_parent_capacity': (
+        'The growing area has insufficient area for these plans during this period.'
+    ),
 }
 
 
@@ -492,15 +494,30 @@ def direct_layout_capacity_issue(
         )
 
     target = period(plan)
-    siblings = _plans_with_period().filter(
-        project_id=plan.project_id, direct_area=True, parcel_id=plan.parcel_id, site_id=plan.site_id,
-        area_usage_sqm__gt=0, planting_date__isnull=False, season__deleted_at__isnull=True,
-        occupied_until__gte=target.start,
-    ).filter(
-        Q(planting_date__lte=target.firm_end) | early_recorded_planting_candidates(target.start, target.firm_end),
-    ).exclude(pk__in=(plan.pk, *(peer.pk for peer in moving))).select_related('crop')
+    siblings = (
+        _plans_with_period()
+        .filter(
+            project_id=plan.project_id,
+            direct_area=True,
+            parcel_id=plan.parcel_id,
+            site_id=plan.site_id,
+            area_usage_sqm__gt=0,
+            planting_date__isnull=False,
+            season__deleted_at__isnull=True,
+            occupied_until__gte=target.start,
+        )
+        .filter(
+            Q(planting_date__lte=target.firm_end)
+            | early_recorded_planting_candidates(target.start, target.firm_end),
+        )
+        .exclude(pk__in=(plan.pk, *(peer.pk for peer in moving)))
+        .select_related('crop')
+    )
     periods = []
-    for existing in [*siblings, *(peer for peer in moving if peer.pk != plan.pk and peer.planting_date)]:
+    for existing in [
+        *siblings,
+        *(peer for peer in moving if peer.pk != plan.pk and peer.planting_date),
+    ]:
         occupancy = period(existing)
         if not occupancy.firmly_overlaps(target.start, target.firm_end):
             continue
@@ -509,8 +526,14 @@ def direct_layout_capacity_issue(
         periods.append(occupancy)
     parent = plan.crop_layout_parent
     if parent and parent.width_m and parent.length_m:
-        available = (Decimal(str(parent.width_m)) * Decimal(str(parent.length_m))).quantize(Decimal('0.01'))
-        if target.area_sqm + _peak_area(periods, target.start, target.firm_end, BedOccupancy.firmly_covers) > available:
+        available = (Decimal(str(parent.width_m)) * Decimal(str(parent.length_m))).quantize(
+            Decimal('0.01')
+        )
+        if (
+            target.area_sqm
+            + _peak_area(periods, target.start, target.firm_end, BedOccupancy.firmly_covers)
+            > available
+        ):
             return 'layout_parent_capacity'
     return None
 

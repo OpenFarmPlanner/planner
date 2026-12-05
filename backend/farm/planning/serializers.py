@@ -184,7 +184,11 @@ class PlantLayoutSerializer(serializers.Serializer):
     direction = serializers.ChoiceField(choices=ROW_DIRECTIONS, required=False)
     procedural = serializers.BooleanField(required=False)
     angle_deg = serializers.DecimalField(
-        max_digits=5, decimal_places=2, min_value=Decimal('-180'), max_value=Decimal('180'), required=False,
+        max_digits=5,
+        decimal_places=2,
+        min_value=Decimal('-180'),
+        max_value=Decimal('180'),
+        required=False,
     )
     margin_width_m = serializers.DecimalField(
         max_digits=6, decimal_places=3, min_value=Decimal('0'), required=False,
@@ -892,7 +896,10 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
                 setattr(proposed, field, data[field])
         if proposed.direct_area:
             self._check_direct_layout_allocation(project, current, proposed, data)
-            return
+        else:
+            self._check_bed_layout_allocation(project, current, proposed, data, locked_bed)
+
+    def _check_bed_layout_allocation(self, project, current, proposed, data, locked_bed):
         has_allocation = proposed.layout or proposed.area_usage_sqm
         if not (proposed.bed_id and proposed.planting_date and has_allocation):
             return
@@ -918,8 +925,9 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
     def _check_direct_layout_allocation(self, project, current, proposed, data) -> None:
         if not proposed.area_usage_sqm or not proposed.planting_date:
             return
-        if not _planned_bed_allocation_changed(current, proposed) and not _earlier_recorded_date_changed(
-            current, proposed,
+        if not (
+            _planned_bed_allocation_changed(current, proposed)
+            or _earlier_recorded_date_changed(current, proposed)
         ):
             return
         self._lock_layout_allocation_inputs(project, proposed)
@@ -984,9 +992,14 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         if not in_row or not between or in_row <= 0 or between <= 0:
             raise _layout_error('layout_needs_spacing')
         rows = generate_rows(
-            width_m=layout['width_m'], length_m=layout['length_m'], direction=layout['direction'],
-            in_row_spacing_m=in_row, row_spacing_m=between, margin_m=layout.get('margin_m'),
-            margin_width_m=layout.get('margin_width_m'), margin_length_m=layout.get('margin_length_m'),
+            width_m=layout['width_m'],
+            length_m=layout['length_m'],
+            direction=layout['direction'],
+            in_row_spacing_m=in_row,
+            row_spacing_m=between,
+            margin_m=layout.get('margin_m'),
+            margin_width_m=layout.get('margin_width_m'),
+            margin_length_m=layout.get('margin_length_m'),
             single_row='angle_deg' in layout,
         )
         if not rows.fits:

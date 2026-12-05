@@ -58,7 +58,9 @@ class CropLayoutMoveSerializer(serializers.Serializer):
     def validate(self, data):
         parents = LAYOUT_PARENTS.keys() & data.keys()
         if len(parents) != 1 or ('bed' not in parents and 'graphic_scene' not in data):
-            raise serializers.ValidationError('Include one parent and the current scene for a parcel or location.')
+            raise serializers.ValidationError(
+                'Include one parent and the current scene for a parcel or location.'
+            )
         if len({member['id'] for member in data['members']}) != len(data['members']):
             raise serializers.ValidationError({
                 'members': 'Include each selected layout only once.',
@@ -158,7 +160,9 @@ def _translate(layout, dx, dy):
     }
 
 
-def _apply(project, selection, layouts, previous, before, *, user, actor_label, scene=None, inverse=None):
+def _apply(
+    project, selection, layouts, previous, before, *, user, actor_label, scene=None, inverse=None
+):
     parent, plans = selection.parent, selection.plans
     for plan in plans:
         layout = layouts[plan.pk]
@@ -242,7 +246,14 @@ def move_crop_layouts(project, season_id, data, *, user, actor_label):
     before = current_position_revisions(project.pk, previous)
     layouts = {plan.pk: _translate(plan.layout, data['dx_m'], data['dy_m']) for plan in plans}
     batch = _apply(
-        project, selection, layouts, previous, before, user=user, actor_label=actor_label, scene=data.get('graphic_scene'),
+        project,
+        selection,
+        layouts,
+        previous,
+        before,
+        user=user,
+        actor_label=actor_label,
+        scene=data.get('graphic_scene'),
     )
     return batch, plans
 
@@ -258,7 +269,9 @@ def revert_crop_layout_move(project, batch, *, user, actor_label):
     if not batch.completed_at or not layouts:
         raise CropLayoutUndoConflict()
     parent_field = next(iter(LAYOUT_PARENTS.keys() & batch.context.keys()))
-    selection = _locked_selection(project, parent_field, batch.context[parent_field], layouts, move['season'], inverse=True)
+    selection = _locked_selection(
+        project, parent_field, batch.context[parent_field], layouts, move['season'], inverse=True
+    )
     previous = _snapshots(project, selection.plans)
     before = current_position_revisions(project.pk, previous)
     if before != move['after'] or any(

@@ -296,6 +296,7 @@
     "openPlan": "Abrir serie",
     "duplicated": "«{{name}}» creada y colocada en un espacio libre.",
     "draft": {
+      "positionRequired": "Coloca la nueva zona de cultivo en el gráfico para evitar solaparla con patrones de plantación existentes.",
       "newParcel": "Nueva parcela",
       "newBed": "Nuevo bancal",
       "name": "Nombre",

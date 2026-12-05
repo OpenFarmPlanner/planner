@@ -7,7 +7,11 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 from rest_framework.exceptions import APIException
 
-from farm.history.project_restore import capture_project_state, ensure_project_checkpoint, record_project_checkpoint
+from farm.history.project_restore import (
+    capture_project_state,
+    ensure_project_checkpoint,
+    record_project_checkpoint,
+)
 from farm.history.records import (
     _current_actor_label,
     _diff_changed_fields,
@@ -18,7 +22,16 @@ from farm.history.records import (
     start_batch_operation,
     unchanged_batch_revision,
 )
-from farm.models import BatchOperation, Bed, Crop, EntityRevision, PlantingPlan, Project, Season, Task
+from farm.models import (
+    BatchOperation,
+    Bed,
+    Crop,
+    EntityRevision,
+    PlantingPlan,
+    Project,
+    Season,
+    Task,
+)
 from farm.planning.direct_crop_layout import direct_layout_geometry_issue
 from farm.services.bed_capacity import (
     SuccessionRule,
@@ -47,7 +60,11 @@ DECIMAL_FIELDS = {'area_usage_sqm', 'row_length_m', 'estimated_canopy_diameter_m
 
 
 def has_protected_layout_tasks(plan):
-    return plan.tasks.filter(project_id=plan.project_id, deleted_at__isnull=True).exclude(status='pending').exists()
+    return (
+        plan.tasks.filter(project_id=plan.project_id, deleted_at__isnull=True)
+        .exclude(status='pending')
+        .exists()
+    )
 
 
 def conversion_geometry_valid(layout_plan, individual_plan, graphic_scene):
@@ -115,13 +132,21 @@ def commit_crop_layout(
         initiated_by_id=view.request.user.pk,
         context={
             'plan': before.pk,
-            '_before': {field: previous[field] for field in (CONVERSION_FIELDS if conversion else LAYOUT_FIELDS)},
+            '_before': {
+                field: previous[field]
+                for field in (CONVERSION_FIELDS if conversion else LAYOUT_FIELDS)
+            },
             '_basis': _allocation_basis(before),
             **({'_allow_redo': True} if allow_redo else {}),
             **({'_graphic_scene': graphic_scene} if graphic_scene is not None else {}),
             **({'_layout_conversion': True} if conversion else {}),
-            **({'_procedural_layout': True} if conversion or before.direct_area
-               or (before.layout or proposed.layout).get('procedural') else {}),
+            **(
+                {'_procedural_layout': True}
+                if conversion
+                or before.direct_area
+                or (before.layout or proposed.layout).get('procedural')
+                else {}
+            ),
         },
     )
     proposed.updated_by = view.request.user
@@ -144,8 +169,12 @@ def _restore_layout_values(project, plan, before, basis, graphic_scene=None):
         plan.crop_layout_parent if plan.direct_area
         else Bed.objects.select_for_update().get(pk=plan.bed_id)
     )
-    if before['layout'] and (not parent or not parent.width_m or not parent.length_m
-                             or not layout_inside(before['layout'], parent.width_m, parent.length_m)):
+    if before['layout'] and (
+        not parent
+        or not parent.width_m
+        or not parent.length_m
+        or not layout_inside(before['layout'], parent.width_m, parent.length_m)
+    ):
         raise CropLayoutUndoConflict()
 
     restored = copy(plan)
@@ -183,7 +212,11 @@ def _restore_conversion(project, plan, before, basis, graphic_scene):
     restored = copy(plan)
     for field in CONVERSION_FIELDS:
         value = before[field]
-        setattr(restored, field, Decimal(value) if field in DECIMAL_FIELDS and value is not None else value)
+        setattr(
+            restored,
+            field,
+            Decimal(value) if field in DECIMAL_FIELDS and value is not None else value,
+        )
     regular, individual = (restored, plan) if restored.layout else (plan, restored)
     if not plan.crop_id or plan.crop.deleted_at is not None or not conversion_geometry_valid(
         regular, individual, graphic_scene,
@@ -220,20 +253,31 @@ def record_crop_layout_creation(view, plan, scene):
 def _delete_created_layout(project, batch, plan_id):
     plan = PlantingPlan.objects.select_for_update().filter(project=project, pk=plan_id).first()
     revision = plan and unchanged_batch_revision(plan, batch)
-    if not revision or revision.action != EntityRevision.ACTION_CREATED or has_recorded_outcomes(plan) or (
-        plan.attachments.exists() or _allocation_basis(plan) != batch.context['_basis']
+    if (
+        not revision
+        or revision.action != EntityRevision.ACTION_CREATED
+        or has_recorded_outcomes(plan)
+        or (plan.attachments.exists() or _allocation_basis(plan) != batch.context['_basis'])
     ):
         raise CropLayoutUndoConflict()
-    tasks = list(Task.objects.select_for_update().filter(project=project, planting_plan=plan).order_by('pk'))
+    tasks = list(
+        Task.objects.select_for_update().filter(project=project, planting_plan=plan).order_by('pk')
+    )
     task_ids = set(batch.revisions.filter(entity_type='task', action=EntityRevision.ACTION_CREATED)
                    .values_list('object_id', flat=True))
-    if {task.pk for task in tasks} != task_ids or any(not unchanged_batch_revision(task, batch) for task in tasks):
+    if {task.pk for task in tasks} != task_ids or any(
+        not unchanged_batch_revision(task, batch) for task in tasks
+    ):
         raise CropLayoutUndoConflict()
     for model, records in (('task', tasks), ('planting_plan', [plan])):
         for item in records:
             record_entity_revision(
-                project=project, entity_type=model, object_id=item.pk, action=EntityRevision.ACTION_DELETED,
-                snapshot=_serialize_instance(item), display_name=_entity_display_name(item),
+                project=project,
+                entity_type=model,
+                object_id=item.pk,
+                action=EntityRevision.ACTION_DELETED,
+                snapshot=_serialize_instance(item),
+                display_name=_entity_display_name(item),
             )
             item.delete()
 
@@ -241,18 +285,28 @@ def _delete_created_layout(project, batch, plan_id):
 def _restore_created_layout(project, batch, plan_id):
     deletion = batch.revisions.filter(entity_type='planting_plan', object_id=plan_id,
                                       action=EntityRevision.ACTION_DELETED).first()
-    if not deletion or PlantingPlan.objects.filter(pk=plan_id).exists() or EntityRevision.objects.filter(
-        project=project, entity_type='planting_plan', object_id=plan_id, pk__gt=deletion.pk,
-    ).exists():
-        raise CropLayoutUndoConflict()
-    plan = PlantingPlan(**{
-        field.attname: field.target_field.to_python(deletion.snapshot[field.attname]) if field.is_relation
-        else field.to_python(deletion.snapshot[field.attname])
-        for field in PlantingPlan._meta.concrete_fields
-    })
-    if not Season.objects.filter(pk=plan.season_id, project=project, deleted_at__isnull=True).exists() or not (
-        Crop.objects.filter(pk=plan.crop_id, project=project).exists()
+    if (
+        not deletion
+        or PlantingPlan.objects.filter(pk=plan_id).exists()
+        or EntityRevision.objects.filter(
+            project=project,
+            entity_type='planting_plan',
+            object_id=plan_id,
+            pk__gt=deletion.pk,
+        ).exists()
     ):
+        raise CropLayoutUndoConflict()
+    plan = PlantingPlan(
+        **{
+            field.attname: field.target_field.to_python(deletion.snapshot[field.attname])
+            if field.is_relation
+            else field.to_python(deletion.snapshot[field.attname])
+            for field in PlantingPlan._meta.concrete_fields
+        }
+    )
+    if not Season.objects.filter(
+        pk=plan.season_id, project=project, deleted_at__isnull=True
+    ).exists() or not (Crop.objects.filter(pk=plan.crop_id, project=project).exists()):
         raise CropLayoutUndoConflict()
     parent = plan.crop_layout_parent
     if not parent or parent.project_id != project.pk:
@@ -260,10 +314,18 @@ def _restore_created_layout(project, batch, plan_id):
     if plan.direct_area and direct_layout_geometry_issue(plan, batch.context['_graphic_scene']):
         raise CropLayoutUndoConflict()
     parent = lock_placement_parent(parent)
-    if not parent.width_m or not parent.length_m or not layout_inside(plan.layout, parent.width_m, parent.length_m):
+    if (
+        not parent.width_m
+        or not parent.length_m
+        or not layout_inside(plan.layout, parent.width_m, parent.length_m)
+    ):
         raise CropLayoutUndoConflict()
     rule = SuccessionRule.for_project(project)
-    issue = direct_layout_capacity_issue(plan, rule) if plan.direct_area else crop_layout_capacity_issue(plan, parent, rule)
+    issue = (
+        direct_layout_capacity_issue(plan, rule)
+        if plan.direct_area
+        else crop_layout_capacity_issue(plan, parent, rule)
+    )
     if issue or _allocation_basis(plan) != batch.context['_basis']:
         raise CropLayoutUndoConflict()
     try:
@@ -272,8 +334,12 @@ def _restore_created_layout(project, batch, plan_id):
         raise CropLayoutUndoConflict() from exc
     generate_plan_tasks(plan)
     record_entity_revision(
-        project=project, entity_type='planting_plan', object_id=plan.pk, action=EntityRevision.ACTION_CREATED,
-        snapshot=_serialize_instance(plan), display_name=_entity_display_name(plan),
+        project=project,
+        entity_type='planting_plan',
+        object_id=plan.pk,
+        action=EntityRevision.ACTION_CREATED,
+        snapshot=_serialize_instance(plan),
+        display_name=_entity_display_name(plan),
     )
 
 
@@ -282,8 +348,15 @@ def _reverse_layout_creation(project, batch, user, actor_label):
     plan_id = batch.context['plan']
     ensure_project_checkpoint(project)
     inverse = start_batch_operation(
-        project=project, operation_type=batch.operation_type, initiated_by_id=user.pk, user_name=actor_label,
-        context={**batch.context, 'reverted_batch_id': batch.pk, '_layout_creation': 'restore' if removing else 'remove'},
+        project=project,
+        operation_type=batch.operation_type,
+        initiated_by_id=user.pk,
+        user_name=actor_label,
+        context={
+            **batch.context,
+            'reverted_batch_id': batch.pk,
+            '_layout_creation': 'restore' if removing else 'remove',
+        },
     )
     with revision_batch(inverse):
         if removing:
@@ -291,7 +364,9 @@ def _reverse_layout_creation(project, batch, user, actor_label):
         else:
             _restore_created_layout(project, batch, plan_id)
     if removing:
-        record_project_checkpoint(project, capture_project_state(project), user_name=actor_label, batch_operation=inverse)
+        record_project_checkpoint(
+            project, capture_project_state(project), user_name=actor_label, batch_operation=inverse
+        )
     inverse.completed_at = batch.reverted_at = timezone.now()
     inverse.save(update_fields=['context', 'completed_at'])
     batch.save(update_fields=['reverted_at'])
@@ -346,14 +421,25 @@ def undo_crop_layout(
             'plan': plan.pk,
             'reverted_operation_type': batch.operation_type,
             'reverted_batch_id': batch.pk,
-            **({
-                '_before': {field: previous[field] for field in (CONVERSION_FIELDS if conversion else LAYOUT_FIELDS)},
-                '_basis': _allocation_basis(plan),
-            } if reversible else {}),
-            **({
-                '_position_before': position_after,
-                '_position_after': batch.context['_position_before'],
-            } if position_after else {}),
+            **(
+                {
+                    '_before': {
+                        field: previous[field]
+                        for field in (CONVERSION_FIELDS if conversion else LAYOUT_FIELDS)
+                    },
+                    '_basis': _allocation_basis(plan),
+                }
+                if reversible
+                else {}
+            ),
+            **(
+                {
+                    '_position_before': position_after,
+                    '_position_after': batch.context['_position_before'],
+                }
+                if position_after
+                else {}
+            ),
             **({'_allow_redo': True} if batch.context.get('_allow_redo') else {}),
             **({'_graphic_scene': graphic_scene} if graphic_scene is not None else {}),
             **({'_layout_conversion': True} if conversion else {}),

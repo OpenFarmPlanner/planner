@@ -69,7 +69,9 @@ class PlantingPlan(TimestampedModel):
     )
     direct_area = models.BooleanField(
         default=False,
-        help_text='A direct parcel or location plan with an area allocation instead of individual plants.',
+        help_text=(
+            'A direct parcel or location plan with an area allocation instead of individual plants.'
+        ),
     )
     individual_bed = models.BooleanField(default=False)
     individual_count = models.PositiveIntegerField(
@@ -495,8 +497,9 @@ class PlantingPlan(TimestampedModel):
                 name='individual_site_plan_has_one_parent_and_crop',
             ),
             models.CheckConstraint(
-                condition=Q(individual_count__isnull=True) | Q(individual_count__gte=0, direct_area=False) & (
-                    Q(individual_bed=True) | Q(parcel__isnull=False) | Q(site__isnull=False)
+                condition=Q(individual_count__isnull=True) | (
+                    Q(individual_count__gte=0, direct_area=False)
+                    & (Q(individual_bed=True) | Q(parcel__isnull=False) | Q(site__isnull=False))
                 ),
                 name='exact_plant_count_requires_individual_plan',
             ),

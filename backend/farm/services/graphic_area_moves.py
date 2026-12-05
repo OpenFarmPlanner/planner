@@ -307,46 +307,65 @@ def _apply(kind, siblings, layouts, positions, *, actor_label):
             record_layout_revision(layout, previous, user_name=actor_label)
 
 
-def _check_direct_layouts(project, kind, parent, siblings, layouts, positions, *, boundary):
-    """Keep translated child footprints clear of layouts assigned to their parent."""
-    parent_lookup = 'site_id' if kind == 'field' else 'parcel_id'
-    crops = list(PlantingPlan.objects.filter(
-        project=project, direct_area=True, season__deleted_at__isnull=True,
+def placed_direct_layouts(parent, *, first_season=None):
+    parent_lookup = 'site_id' if isinstance(parent, Location) else 'parcel_id'
+    plans = PlantingPlan.objects.filter(
+        project_id=parent.project_id, direct_area=True, season__deleted_at__isnull=True,
         **{parent_lookup: parent.pk},
-    ).exclude(layout={}).values_list('layout', flat=True))
+    ).exclude(layout={})
+    if first_season is not None:
+        plans = plans.filter(
+            Q(season__isnull=True) | Q(season__end_date__gte=first_season.start_date),
+        )
+    return list(plans.values_list('layout', flat=True))
+
+
+def check_child_area_position(parent, area, placement, crops, *, boundary=None):
+    """Check a child's stored footprint against direct plantings in its parent."""
     if not crops:
         return
+    if placement is None:
+        raise GraphicAreaMoveConflict('graphic_area_child_position_required')
     parent_size = _dimensions(parent)
-    if parent_size is None:
+    size = _dimensions(area, across=placement.get('runs_across_parcel', False))
+    if parent_size is None or size is None:
         raise GraphicAreaMoveConflict('graphic_area_move_layout_unmeasured')
-    sx, sy = _units_per_meter(kind, parent_size)
     x0 = y0 = 0
-    if kind == 'field':
-        x0, y0 = (
-            (boundary['x'], boundary['y']) if boundary else (parent.boundary_x, parent.boundary_y)
-        )
+    site = isinstance(parent, Location)
+    if site:
+        x0, y0 = parent.boundary_x, parent.boundary_y
+        if boundary is not None:
+            x0, y0 = boundary['x'], boundary['y']
     if x0 is None or y0 is None:
         raise GraphicAreaMoveConflict('graphic_area_move_layout_unmeasured')
+    sx, sy = _units_per_meter('field' if site else 'bed', parent_size)
+    child = {
+        'x_m': (placement['x'] - x0) / sx, 'y_m': (placement['y'] - y0) / sy,
+        'width_m': size[0], 'length_m': size[1],
+    }
+    if any(layouts_intersect(child, crop) for crop in crops):
+        raise GraphicAreaMoveConflict('graphic_area_move_layout_overlap')
+
+
+def _check_direct_layouts(parent, siblings, layouts, positions, *, boundary):
+    crops = placed_direct_layouts(parent)
+    if not crops:
+        return
     for pk, point in positions.items():
-        area = siblings[pk]
         existing = layouts.get(pk)
         if existing is not None and (existing.x, existing.y) == tuple(point):
             continue
-        size = _dimensions(area, across=getattr(existing, 'runs_across_parcel', False))
-        if size is None:
-            raise GraphicAreaMoveConflict('graphic_area_move_layout_unmeasured')
         x, y = point
-        child = {
-            'x_m': (x - x0) / sx, 'y_m': (y - y0) / sy, 'width_m': size[0], 'length_m': size[1],
+        placement = {
+            'x': x, 'y': y, 'runs_across_parcel': getattr(existing, 'runs_across_parcel', False),
         }
-        if any(layouts_intersect(child, crop) for crop in crops):
-            raise GraphicAreaMoveConflict('graphic_area_move_layout_overlap')
+        check_child_area_position(parent, siblings[pk], placement, crops, boundary=boundary)
 
 
 def _record_move(project, scene, kind, parent, before, after, *, user, actor_label,
                  boundary=None, prior_batch=None):
     siblings, layouts, container = scene.siblings(kind, parent)
-    _check_direct_layouts(project, kind, container, siblings, layouts, after, boundary=boundary)
+    _check_direct_layouts(container, siblings, layouts, after, boundary=boundary)
     before_revision = scene.revision
     before_logical = current_graphic_history_revision(scene, graphic_history_revision(scene))
     batch = start_batch_operation(

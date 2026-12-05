@@ -701,15 +701,32 @@ class SeasonCopyServiceTest(ProjectApiTestCase):
         self.field.length_m = 5
         self.field.save()
         source_plan = PlantingPlan.objects.create(
-            crop=self.crop, parcel=self.field, direct_area=True, project=self.project, season=source,
-            planting_date=date(2026, 4, 1), area_usage_sqm=Decimal('2.00'), row_count=2, row_length_m=Decimal('2'),
-            layout={'kind': 'rows', 'procedural': True, 'x_m': 0, 'y_m': 0, 'width_m': 1, 'length_m': 2},
+            crop=self.crop,
+            parcel=self.field,
+            direct_area=True,
+            project=self.project,
+            season=source,
+            planting_date=date(2026, 4, 1),
+            area_usage_sqm=Decimal('2.00'),
+            row_count=2,
+            row_length_m=Decimal('2'),
+            layout={
+                'kind': 'rows',
+                'procedural': True,
+                'x_m': 0,
+                'y_m': 0,
+                'width_m': 1,
+                'length_m': 2,
+            },
         )
         copy_planting_plans(source_season=source, target_season=target)
         copied = PlantingPlan.objects.get(season=target)
         self.assertEqual(copied.parcel_id, source_plan.parcel_id)
         self.assertEqual(copied.placement_mode, 'area')
-        self.assertEqual((copied.row_count, copied.row_length_m, copied.area_usage_sqm), (2, Decimal('2'), Decimal('2')))
+        self.assertEqual(
+            (copied.row_count, copied.row_length_m, copied.area_usage_sqm),
+            (2, Decimal('2'), Decimal('2')),
+        )
         self.assertEqual((copied.layout, copied.individual_positions), ({}, []))
 
     def test_copy_preview_counts_layouts_that_will_be_copied_unplaced(self):

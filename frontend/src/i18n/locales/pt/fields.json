@@ -296,6 +296,7 @@
     "openPlan": "Abrir série",
     "duplicated": "«{{name}}» criada e colocada num espaço livre.",
     "draft": {
+      "positionRequired": "Posiciona a nova área de cultivo no gráfico para evitar sobrepor um padrão de plantação existente.",
       "newParcel": "Nova parcela",
       "newBed": "Novo canteiro",
       "name": "Nome",

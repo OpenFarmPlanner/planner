@@ -26,8 +26,12 @@ class GenerateRowsFixtureTests(SimpleTestCase):
         )
         self.assertEqual((rows.row_count, rows.plants_per_row), (1, 10))
         layout = {'x_m': 0, 'y_m': 0, 'width_m': .6, 'length_m': 3, 'angle_deg': 45}
-        self.assertTrue(layouts_intersect(layout, {'x_m': .5, 'y_m': .7, 'width_m': .1, 'length_m': .1}))
-        self.assertFalse(layouts_intersect(layout, {'x_m': 2, 'y_m': .05, 'width_m': .1, 'length_m': .1}))
+        self.assertTrue(
+            layouts_intersect(layout, {'x_m': 0.5, 'y_m': 0.7, 'width_m': 0.1, 'length_m': 0.1})
+        )
+        self.assertFalse(
+            layouts_intersect(layout, {'x_m': 2, 'y_m': 0.05, 'width_m': 0.1, 'length_m': 0.1})
+        )
 
     def test_fits_whole_rows_like_the_frontend(self) -> None:
         for case in FIXTURE['generateRows']:

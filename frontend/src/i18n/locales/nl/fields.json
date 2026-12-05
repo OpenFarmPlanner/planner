@@ -280,6 +280,7 @@
     "openPlan": "Teelt openen",
     "duplicated": "‘{{name}}’ aangemaakt en op een vrije plek geplaatst.",
     "draft": {
+      "positionRequired": "Plaats het nieuwe teeltgebied in de grafiek zodat het geen bestaand plantpatroon overlapt.",
       "newParcel": "Nieuw perceel",
       "newBed": "Nieuw bed",
       "name": "Naam",

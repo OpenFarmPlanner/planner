@@ -280,6 +280,7 @@
     "openPlan": "Anbauplan öffnen",
     "duplicated": "„{{name}}“ angelegt und auf einem freien Platz angeordnet.",
     "draft": {
+      "positionRequired": "Platziere die neue Anbaufläche in der Grafik, damit sie kein gespeichertes Pflanzmuster überdeckt.",
       "newParcel": "Neue Parzelle",
       "newBed": "Neues Beet",
       "name": "Name",

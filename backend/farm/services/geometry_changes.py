@@ -107,7 +107,11 @@ _MIRROR_FIELDS: dict[AreaKind, tuple[str, ...]] = {
     'field': ('length_m', 'width_m', 'area_sqm', 'location_id'),
     'bed': ('length_m', 'width_m', 'area_sqm', 'field_id'),
 }
-_PLAN_PARENT_FIELD: dict[AreaKind, str] = {'bed': 'bed_id', 'field': 'parcel_id', 'location': 'site_id'}
+_PLAN_PARENT_FIELD: dict[AreaKind, str] = {
+    'bed': 'bed_id',
+    'field': 'parcel_id',
+    'location': 'site_id',
+}
 
 
 class GeometryChangeConflict(Exception):

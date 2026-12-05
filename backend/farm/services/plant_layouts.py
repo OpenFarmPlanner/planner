@@ -109,7 +109,11 @@ def layout_inside(layout: dict, width_m: object, length_m: object) -> bool:
 def layout_footprint(layout: dict) -> tuple[Decimal, ...]:
     """Compare the shape and orientation, even when two bounding boxes coincide."""
     values = (
-        layout['x_m'], layout['y_m'], layout['width_m'], layout['length_m'], layout.get('angle_deg') or 0,
+        layout['x_m'],
+        layout['y_m'],
+        layout['width_m'],
+        layout['length_m'],
+        layout.get('angle_deg') or 0,
     )
     return tuple(Decimal(str(value)) for value in values)
 
@@ -117,7 +121,9 @@ def layout_footprint(layout: dict) -> tuple[Decimal, ...]:
 def layouts_intersect(a: dict, b: dict) -> bool:
     left, top, right, bottom = layout_bounds(a)
     other_left, other_top, other_right, other_bottom = layout_bounds(b)
-    if not (left < other_right and other_left < right and top < other_bottom and other_top < bottom):
+    if not (
+        left < other_right and other_left < right and top < other_bottom and other_top < bottom
+    ):
         return False
     if a.get('angle_deg') is None and b.get('angle_deg') is None:
         return True
@@ -136,8 +142,12 @@ def layouts_intersect(a: dict, b: dict) -> bool:
     center_b, axes_b, half_b = oriented(b, (other_left, other_top, other_right, other_bottom))
     offset = center_a[0] - center_b[0], center_a[1] - center_b[1]
     for x, y in (*axes_a, *axes_b):
-        extent_a = sum(extent * abs(x * ax + y * ay) for extent, (ax, ay) in zip(half_a, axes_a))
-        extent_b = sum(extent * abs(x * bx + y * by) for extent, (bx, by) in zip(half_b, axes_b))
+        extent_a = sum(
+            extent * abs(x * ax + y * ay) for extent, (ax, ay) in zip(half_a, axes_a, strict=True)
+        )
+        extent_b = sum(
+            extent * abs(x * bx + y * by) for extent, (bx, by) in zip(half_b, axes_b, strict=True)
+        )
         if abs(x * offset[0] + y * offset[1]) >= extent_a + extent_b - float(_TOLERANCE):
             return False
     return True

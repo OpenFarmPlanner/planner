@@ -868,7 +868,11 @@ def test_direct_crop_layout_persists_rows_and_checks_footprint_changes(parent_fi
     created = client.post(root, {**payload, 'graphic_scene': scene}, format='json')
     assert created.status_code == 201, created.content
     data = created.json()
-    assert (data['row_count'], data['plants_count'], data['layout_location_id']) == (4, 240, site.pk)
+    assert (data['row_count'], data['plants_count'], data['layout_location_id']) == (
+        4,
+        240,
+        site.pk,
+    )
     assert data['placement_mode'] == 'area' and data['individual_positions'] == []
     assert data['bed'] is None
     duplicate = client.post(root, {**payload, 'graphic_scene': scene}, format='json')
@@ -887,7 +891,9 @@ def test_direct_crop_layout_persists_rows_and_checks_footprint_changes(parent_fi
         **resize, 'confirmed_allocation': preview.json()['after'],
     }, format='json')
     assert saved.status_code == 200, saved.content
-    undo = client.post(f"/openfarmplanner/api/history/batch/{saved.json()['undo_batch_id']}/revert/")
+    undo = client.post(
+        f"/openfarmplanner/api/history/batch/{saved.json()['undo_batch_id']}/revert/"
+    )
     assert undo.status_code == 200, undo.content
     assert client.get(url).json()['plants_count'] == 240
     redo = client.post(f"/openfarmplanner/api/history/batch/{undo.json()['batch_id']}/revert/")
@@ -906,8 +912,13 @@ def test_direct_crop_layout_persists_rows_and_checks_footprint_changes(parent_fi
     assert float(client.get(url).json()['layout']['x_m']) == x
     current = client.get(url).json()
     removal = {'layout': None, 'expected_updated_at': current['updated_at'], 'graphic_scene': scene}
-    stale_scene = {**scene, 'footprints': [{**scene['footprints'][0], 'width': 11}, scene['footprints'][1]]}
-    rejected = client.post(f'{url}layout-placement/', {**removal, 'graphic_scene': stale_scene}, format='json')
+    stale_scene = {
+        **scene,
+        'footprints': [{**scene['footprints'][0], 'width': 11}, scene['footprints'][1]],
+    }
+    rejected = client.post(
+        f'{url}layout-placement/', {**removal, 'graphic_scene': stale_scene}, format='json'
+    )
     assert rejected.status_code == 409 and rejected.json()['code'] == 'layout_scene_changed'
     assert client.get(url).json()['layout'] == current['layout']
     preview = client.post(f'{url}layout-placement/', removal, format='json')
@@ -916,7 +927,9 @@ def test_direct_crop_layout_persists_rows_and_checks_footprint_changes(parent_fi
         **removal, 'confirmed_allocation': preview.json()['after'],
     }, format='json')
     assert removed.status_code == 200 and removed.json()['layout'] is None, removed.content
-    restored = client.post(f"/openfarmplanner/api/history/batch/{removed.json()['undo_batch_id']}/revert/")
+    restored = client.post(
+        f"/openfarmplanner/api/history/batch/{removed.json()['undo_batch_id']}/revert/"
+    )
     assert restored.status_code == 200, restored.content
     assert client.get(url).json()['layout'] == current['layout']
 
@@ -925,7 +938,9 @@ def test_direct_crop_layout_persists_rows_and_checks_footprint_changes(parent_fi
 def test_diagonal_row_conversion_preserves_plan_tasks_and_stem_ids():
     client, project, crop, bed = _inheritance_fixture('layout-diagonal-conversion')
     today = timezone.localdate()
-    season = Season.objects.create(project=project, start_date=today, end_date=today + timedelta(days=180))
+    season = Season.objects.create(
+        project=project, start_date=today, end_date=today + timedelta(days=180)
+    )
     client.defaults['HTTP_X_SEASON_ID'] = str(season.pk)
     _measured_bed(bed, '3', '5')
     root = '/openfarmplanner/api/planting-plans/'
@@ -964,19 +979,25 @@ def test_diagonal_row_conversion_preserves_plan_tasks_and_stem_ids():
     assert len({stem['id'] for stem in stems}) == 10
     assert stems[-1]['x_m'] > stems[0]['x_m'] and stems[-1]['y_m'] > stems[0]['y_m']
     assert list(plan.tasks.order_by('pk').values_list('pk', flat=True)) == task_ids
-    undo = client.post(f"/openfarmplanner/api/history/batch/{receipt.json()['undo_batch_id']}/revert/")
+    undo = client.post(
+        f"/openfarmplanner/api/history/batch/{receipt.json()['undo_batch_id']}/revert/"
+    )
     assert undo.status_code == 200, undo.content
     restored = client.get(f'{root}{plan.pk}/').json()
     assert restored['layout'] == initial['layout'] and restored['individual_positions'] == []
     redo = client.post(f"/openfarmplanner/api/history/batch/{undo.json()['batch_id']}/revert/")
     assert redo.status_code == 200, redo.content
     assert client.get(f'{root}{plan.pk}/').json()['individual_positions'] == stems
-    undo_again = client.post(f"/openfarmplanner/api/history/batch/{redo.json()['batch_id']}/revert/")
+    undo_again = client.post(
+        f"/openfarmplanner/api/history/batch/{redo.json()['batch_id']}/revert/"
+    )
     assert undo_again.status_code == 200, undo_again.content
 
     planned = client.get(f'{root}{plan.pk}/').json()
     plan.tasks.filter(pk=task_ids[0]).update(status='completed')
-    blocked = client.post(conversion_url, {'expected_updated_at': planned['updated_at']}, format='json')
+    blocked = client.post(
+        conversion_url, {'expected_updated_at': planned['updated_at']}, format='json'
+    )
     assert blocked.status_code == 409 and blocked.json()['code'] == 'layout_conversion_protected'
 
 
@@ -984,14 +1005,30 @@ def test_diagonal_row_conversion_preserves_plan_tasks_and_stem_ids():
 def test_new_procedural_layout_undo_and_redo_preserve_plan_identity():
     client, project, crop, bed = _inheritance_fixture('new-layout-history')
     today = timezone.localdate()
-    season = Season.objects.create(project=project, start_date=today, end_date=today + timedelta(days=180))
+    season = Season.objects.create(
+        project=project, start_date=today, end_date=today + timedelta(days=180)
+    )
     client.defaults['HTTP_X_SEASON_ID'] = str(season.pk)
     _measured_bed(bed, '3', '5')
     root = '/openfarmplanner/api/planting-plans/'
-    created = client.post(root, {
-        'crop': crop.pk, 'bed': bed.pk, 'planting_date': today.isoformat(), 'cultivation_type': 'direct_sowing',
-        'layout': {'kind': 'rows', 'procedural': True, 'x_m': 0, 'y_m': 0, 'width_m': 1, 'length_m': 2},
-    }, format='json')
+    created = client.post(
+        root,
+        {
+            'crop': crop.pk,
+            'bed': bed.pk,
+            'planting_date': today.isoformat(),
+            'cultivation_type': 'direct_sowing',
+            'layout': {
+                'kind': 'rows',
+                'procedural': True,
+                'x_m': 0,
+                'y_m': 0,
+                'width_m': 1,
+                'length_m': 2,
+            },
+        },
+        format='json',
+    )
     assert created.status_code == 201, created.content
     data = created.json()
     plan_id = data['id']
@@ -1013,7 +1050,9 @@ def test_new_procedural_layout_undo_and_redo_preserve_plan_identity():
 def test_reoriented_row_rechecks_overlap_even_with_the_same_bounding_box(change):
     client, project, crop, bed = _inheritance_fixture('layout-reflected-row')
     today = timezone.localdate()
-    season = Season.objects.create(project=project, start_date=today, end_date=today + timedelta(days=180))
+    season = Season.objects.create(
+        project=project, start_date=today, end_date=today + timedelta(days=180)
+    )
     client.defaults['HTTP_X_SEASON_ID'] = str(season.pk)
     _measured_bed(bed, '3', '5')
     root = '/openfarmplanner/api/planting-plans/'
@@ -1021,9 +1060,14 @@ def test_reoriented_row_rechecks_overlap_even_with_the_same_bounding_box(change)
     row = {'kind': 'rows', 'angle_deg': 45, 'x_m': 0, 'y_m': 0, 'width_m': .25, 'length_m': 2}
     created = client.post(root, {**payload, 'layout': row}, format='json')
     assert created.status_code == 201, created.content
-    blocker = client.post(root, {
-        **payload, 'layout': {'kind': 'area', 'x_m': 1.13, 'y_m': .32, 'width_m': .15, 'length_m': .23},
-    }, format='json')
+    blocker = client.post(
+        root,
+        {
+            **payload,
+            'layout': {'kind': 'area', 'x_m': 1.13, 'y_m': 0.32, 'width_m': 0.15, 'length_m': 0.23},
+        },
+        format='json',
+    )
     assert blocker.status_code == 201, blocker.content
     current = created.json()
     reshaped = client.post(f"{root}{current['id']}/layout-placement/", {

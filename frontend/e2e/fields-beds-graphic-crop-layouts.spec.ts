@@ -985,6 +985,7 @@ test('previews a new crop footprint and its margins before creating a plan', asy
   await expectGraphicDisplayMode(page, 'Kulturen');
   expect((await plans()).results).toEqual([]);
   await activateCanvasTool(page, 'Vollbild schließen');
+  await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(false);
 
   const banner = page.getByRole('banner');
   const sharedControls = ['Liste', 'Grafik'].map(name => banner.getByRole('button', { name }));

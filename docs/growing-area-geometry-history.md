@@ -110,6 +110,9 @@ where a position is still missing. [#1636](https://github.com/OpenFarmPlanner/pl
 Moving a parcel or bed, undoing the move, or redoing it checks the destination
 against planting layouts placed directly in its parent. A move that would cover
 one of those layouts or cannot be checked with measured dimensions is rejected.
+When a parent contains a placed planting layout in an affected season, new
+children need a measured position in Graphic so the same check can run during
+creation. A batch that would cover a planting layout is rolled back in full.
 
 ### Local removal dependency acceptance
 

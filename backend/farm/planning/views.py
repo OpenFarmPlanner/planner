@@ -49,13 +49,22 @@ from farm.models import (
     Task,
 )
 from farm.planning.crop_layout_consequences import assess_crop_layout, read_layout_confirmation
-from farm.planning.crop_layout_conversion import ConversionConflict, CropLayoutConversionSerializer, convert_crop_layout
+from farm.planning.crop_layout_conversion import (
+    ConversionConflict,
+    CropLayoutConversionSerializer,
+    convert_crop_layout,
+)
 from farm.planning.crop_layout_moves import (
     CropLayoutMoveReceiptSerializer,
     CropLayoutMoveSerializer,
     move_crop_layouts,
 )
-from farm.planning.crop_layout_writes import LAYOUT_FIELDS, SPACING_FIELDS, commit_crop_layout, record_crop_layout_creation
+from farm.planning.crop_layout_writes import (
+    LAYOUT_FIELDS,
+    SPACING_FIELDS,
+    commit_crop_layout,
+    record_crop_layout_creation,
+)
 from farm.planning.direct_crop_layout import direct_layout_geometry_issue
 from farm.planning.graphic_group import GraphicGroupSerializer, commit_graphic_group
 from farm.planning.individual_graphic_writes import (
@@ -691,7 +700,9 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
             created_by=current_user, updated_by=current_user, project=self.request.active_project, **extra_fields,
         )
         if instance.layout.get('procedural'):
-            self._created_layout_batch = record_crop_layout_creation(self, instance, serializer.layout_scene)
+            self._created_layout_batch = record_crop_layout_creation(
+                self, instance, serializer.layout_scene
+            )
         else:
             generate_plan_tasks(instance)
             self.record_revision(instance, EntityRevision.ACTION_CREATED)
@@ -817,7 +828,8 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
         if layout is None and plan.direct_area:
             if issue := direct_layout_geometry_issue(plan, data.get('graphic_scene')):
                 return api_error_response(
-                    code=issue, detail='Review the current growing areas before removing this placement.',
+                    code=issue,
+                    detail='Review the current growing areas before removing this placement.',
                     status_code=status.HTTP_409_CONFLICT,
                 )
         if layout is not None and layout['kind'] != ('rows' if plan.row_count else 'area'):

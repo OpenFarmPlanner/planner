@@ -8,10 +8,18 @@ from uuid import uuid4
 from rest_framework import serializers
 from rest_framework.exceptions import APIException
 
-from farm.services.plant_count import compute_plan_plant_count, effective_in_row_spacing_m, effective_row_spacing_m
+from farm.services.plant_count import (
+    compute_plan_plant_count,
+    effective_in_row_spacing_m,
+    effective_row_spacing_m,
+)
 from farm.services.plant_layouts import generate_rows, layout_bounds
 
-from .crop_layout_consequences import assess_crop_layout, layout_allocation_snapshot, read_layout_confirmation
+from .crop_layout_consequences import (
+    assess_crop_layout,
+    layout_allocation_snapshot,
+    read_layout_confirmation,
+)
 from .crop_layout_writes import (
     CONVERSION_FIELDS,
     commit_crop_layout,
@@ -49,9 +57,15 @@ def _generated_positions(plan):
     direction = layout.get('direction', 'along_length')
     along_length = direction == 'along_length'
     pattern = generate_rows(
-        width_m=width, length_m=length, direction=direction, in_row_spacing_m=spacing, row_spacing_m=pitch,
-        margin_m=_decimal(layout.get('margin_m')), margin_width_m=_decimal(layout.get('margin_width_m')),
-        margin_length_m=_decimal(layout.get('margin_length_m')), single_row='angle_deg' in layout,
+        width_m=width,
+        length_m=length,
+        direction=direction,
+        in_row_spacing_m=spacing,
+        row_spacing_m=pitch,
+        margin_m=_decimal(layout.get('margin_m')),
+        margin_width_m=_decimal(layout.get('margin_width_m')),
+        margin_length_m=_decimal(layout.get('margin_length_m')),
+        single_row='angle_deg' in layout,
     )
     count = pattern.row_count * pattern.plants_per_row
     if not count or count != compute_plan_plant_count(plan).count:
@@ -71,7 +85,9 @@ def _generated_positions(plan):
         for p in range(pattern.plants_per_row):
             along = float(plants / 2 + p * spacing)
             x, y = (across, along) if along_length else (along, across)
-            positions.append((round(left + x * cosine + y * sine, 2), round(top - x * sine + y * cosine, 2)))
+            positions.append(
+                (round(left + x * cosine + y * sine, 2), round(top - x * sine + y * cosine, 2))
+            )
     if len(set(positions)) != count:
         raise ConversionConflict('precision')
     return [{'id': str(uuid4()), 'x_m': x, 'y_m': y} for x, y in positions]
@@ -105,5 +121,7 @@ def convert_crop_layout(view, plan, data):
     if not assessment.accepts(read_layout_confirmation(confirmation)):
         raise ConversionConflict('changed')
     fields = {field: getattr(proposed, field) for field in CONVERSION_FIELDS}
-    batch = commit_crop_layout(view, plan, proposed, fields, allow_redo=True, graphic_scene=scene, conversion=True)
+    batch = commit_crop_layout(
+        view, plan, proposed, fields, allow_redo=True, graphic_scene=scene, conversion=True
+    )
     return {'plan': view.get_serializer(proposed).data, 'undo_batch_id': batch}

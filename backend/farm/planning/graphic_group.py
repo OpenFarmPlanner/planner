@@ -24,12 +24,12 @@ from farm.services.crop_inheritance import lock_crop_project
 from .crop_layout_consequences import assess_crop_layout
 from .crop_layout_moves import LAYOUT_PARENTS, CropLayoutMoveSerializer, move_crop_layouts
 from .crop_layout_writes import commit_crop_layout
+from .individual_graphic import GraphicSceneSerializer
 from .individual_graphic_writes import (
     GraphicMoveRequestSerializer,
     move_graphic_stem,
     move_response,
 )
-from .individual_graphic import GraphicSceneSerializer
 from .individual_planting import check_placement_version
 from .individual_removal import IndividualRemovalRequestSerializer, remove_individual_stems
 from .individual_translation import IndividualTranslationSerializer, translate_individual_stems
@@ -79,8 +79,12 @@ class GraphicGroupSerializer(serializers.Serializer):
         if not (kinds <= MOVES or kinds <= REMOVALS):
             raise serializers.ValidationError('Move or remove the selection, not both at once.')
         plans = [operation['plan'] for operation in operations if 'plan' in operation]
-        parents = [(key, operation['data'][key]) for operation in operations if operation['type'] == 'layout_move'
-                   for key in LAYOUT_PARENTS.keys() & operation['data'].keys()]
+        parents = [
+            (key, operation['data'][key])
+            for operation in operations
+            if operation['type'] == 'layout_move'
+            for key in LAYOUT_PARENTS.keys() & operation['data'].keys()
+        ]
         if len(set(plans)) != len(plans) or len(set(parents)) != len(parents) or (
             sum(operation['type'] == 'stem_removal' for operation in operations) > 1
         ):
@@ -119,7 +123,11 @@ def _remove_layout(view, plan_id: int, data: dict[str, Any]) -> int | None:
         raise GraphicGroupConflict(
             'layout_allocation_conflict', 'A recorded quantity exceeds the proposed allocation.',
         )
-    return commit_crop_layout(view, plan, proposed, values, allow_redo=True, graphic_scene=scene) if values else None
+    return (
+        commit_crop_layout(view, plan, proposed, values, allow_redo=True, graphic_scene=scene)
+        if values
+        else None
+    )
 
 
 def _locked_plan(view, plan_id: int) -> PlantingPlan:
