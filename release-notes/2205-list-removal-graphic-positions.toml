@@ -1,0 +1,25 @@
+id = "list-removal-graphic-positions"
+category = "fixed"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "Wenn du ein Beet oder eine Parzelle in der Liste entfernst, behalten die übrigen Anbauflächen ihre Position in der Grafik."
+
+[text.en]
+summary = "When you remove a bed or plot from the List, the remaining growing areas keep their positions in Graphic."
+
+[text.fr]
+summary = "Quand vous retirez une planche ou une parcelle de la liste, les autres surfaces de culture gardent leur position dans la vue graphique."
+
+[text.es]
+summary = "Al quitar un bancal o una parcela de la lista, las demás zonas de cultivo conservan su posición en la vista gráfica."
+
+[text.it]
+summary = "Quando rimuovi un’aiuola o una parcella dall’elenco, le altre aree di coltivazione mantengono la loro posizione nella vista grafica."
+
+[text.pt]
+summary = "Ao remover um canteiro ou uma parcela da lista, as outras áreas de cultivo mantêm a sua posição na vista gráfica."
+
+[text.nl]
+summary = "Als je een bed of perceel uit de lijst verwijdert, behouden de andere teeltoppervlakken hun positie in de grafische weergave."

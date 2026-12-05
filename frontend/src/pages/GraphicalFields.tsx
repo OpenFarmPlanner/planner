@@ -138,7 +138,7 @@ import { createGraphicPlacementContext, createParentLocalPlacement, type Graphic
 import { GraphicalGeometryWarnings } from "./GraphicalGeometryWarnings";
 import { GraphicalScaleIndicator, QUALIFIED_SCALE_INDICATOR_CLEARANCE, SCALE_INDICATOR_CLEARANCE } from './GraphicalScaleIndicator';
 import { GraphicalPlantDistanceGuide, GraphicalSnapGuides } from "./GraphicalSnapGuides";
-import { analyzeGraphicalGeometry, getBedWorldRect, getGeometryOutlines, getGraphicalBedLayout, getGraphicalFreeRects, getSchematicLocationLayout, previewPosition, type GeometryPreview, type GraphicalParcel, type OutlineKind } from "./graphicalAreaGeometry";
+import { analyzeGraphicalGeometry, getBedWorldRect, getGeometryOutlines, getGraphicalBedLayout, getGraphicalFreeRects, getSchematicLocationLayout, previewPosition, readParcelPackingSize, type GeometryPreview, type GraphicalParcel, type OutlineKind } from "./graphicalAreaGeometry";
 import ModeToggle from "../components/ModeToggle";
 import {
   clampInsideBoundary,
@@ -198,6 +198,7 @@ import {
 import { previewMovedParcels, worsensAreaOverlap } from "./graphicalAreaMoves";
 import { raiseSelected } from "./graphicalDrawOrder";
 import { useAreaDrag, type AreaDragOptions, type DragSnapping } from "./graphicalAreaDrag";
+import { rememberGraphicParcels } from './graphicalRemovalLayout';
 import { getGraphicalPortalContainer, useGraphicControlHeight, useGraphicalStageSize } from "./useGraphicalStageSize";
 import { formatLocalizedNumber, getActiveFormattingLocale } from "../utils/numberLocalization";
 import LoadRetryButton from '../components/LoadRetryButton';
@@ -961,6 +962,7 @@ export default function GraphicalFields({
   );
 
   // While an area is created or resized, unsaved siblings keep their place (see unsavedFieldPositions).
+  const { width: parcelPackingWidth, height: parcelPackingHeight } = readParcelPackingSize();
   const pinFieldLocationId = areaDraft?.kind === 'field' ? areaDraft.locationId
     : dimensionPreview?.kind === 'field' ? dimensionPreview.locationId : null;
   const pinFieldLocation = pinFieldLocationId === null ? undefined
@@ -968,9 +970,9 @@ export default function GraphicalFields({
   const pinnedFieldPositions = useMemo(() => (pinFieldLocation ? unsavedFieldPositions(getSchematicLocationLayout(
     pinFieldLocation, fields.filter(field => field.location === pinFieldLocation.id && field.id !== undefined),
     layoutsByField, boundaryOriginByLocation[pinFieldLocation.id!] ?? null,
-    rotationByLocation[pinFieldLocation.id!] ?? DEFAULT_GRAPHICAL_ROTATION, stageWidth, stageHeight,
+    rotationByLocation[pinFieldLocation.id!] ?? DEFAULT_GRAPHICAL_ROTATION, parcelPackingWidth, parcelPackingHeight,
   ), layoutsByField) : {}), [
-    pinFieldLocation, fields, layoutsByField, boundaryOriginByLocation, rotationByLocation, stageWidth, stageHeight,
+    pinFieldLocation, fields, layoutsByField, boundaryOriginByLocation, rotationByLocation, parcelPackingWidth, parcelPackingHeight,
   ]);
   const pinBedParcelId = areaDraft?.kind === 'bed' ? areaDraft.parentId
     : dimensionPreview?.kind === 'bed' ? beds.find(bed => bed.id === dimensionPreview.id)?.field ?? null : null;
@@ -1018,10 +1020,10 @@ export default function GraphicalFields({
       layoutFieldPositions,
       layoutBoundaryOrigins[location.id] ?? null,
       rotationByLocation[location.id] ?? DEFAULT_GRAPHICAL_ROTATION,
-      stageWidth,
-      stageHeight,
+      parcelPackingWidth,
+      parcelPackingHeight,
     )];
-  }), [layoutLocations, layoutFields, layoutFieldPositions, layoutBoundaryOrigins, rotationByLocation, stageWidth, stageHeight]);
+  }), [layoutLocations, layoutFields, layoutFieldPositions, layoutBoundaryOrigins, rotationByLocation, parcelPackingWidth, parcelPackingHeight]);
 
   const bedsById = useMemo(() => new Map(beds.map(bed => [bed.id, bed])), [beds]);
   const activeLayout = locationLayouts.find(layout => layout.location.id === activeLocationId);
@@ -1043,6 +1045,18 @@ export default function GraphicalFields({
     const contentBounds = getContentBoundsFromRects([...(boundary ? [boundary] : []), ...fieldViewModels, ...bedBounds]);
     return { parcels, fieldRectsById, spacing, savedGeometry, contentBounds };
   }, [activeLayout, layoutBeds, layoutBedPositions]);
+  useEffect(() => {
+    if (!activeLayout || activeLocationId === null || !layoutReady || loading || layoutFailed
+      || areaDraft || dimensionPreview || movedArea || moveSaving || moveSelection.moved) return;
+    const revision = layoutMoveRevisions.current.get(activeLocationId);
+    if (!revision) return;
+    const shown = removalShownPositions('field', [], activeLayout, [], { fields: layoutsByField, beds: layoutsByBed });
+    rememberGraphicParcels(activeLocationId, {
+      season: activeSeasonId ?? null, revision,
+      layout: shown ? { ...shown, scene_revision: revision } : undefined,
+    });
+  }, [activeLayout, activeLocationId, activeSeasonId, areaDraft, dimensionPreview, layoutReady, layoutsByBed,
+    layoutsByField, loading, layoutFailed, movedArea, moveSaving, moveSelection.moved]);
   const hasMetricGeometry = Boolean(activeLayout?.boundary || activeScene?.parcels.some(parcel => parcel.layout.pixelsPerMeter));
   const hasApproximateGeometry = !activeLayout?.boundary || Boolean(activeScene?.parcels.some(({ layout }) =>
     !layout.pixelsPerMeter || layout.bedRects.some(bed => !bed.supportsMetricSpacing)));

@@ -181,6 +181,11 @@ function getParcelMetricGeometry(layout: GraphicalBedLayout, preview: GeometryPr
   return { bounds, footprints };
 }
 
+/** Use the same automatic packing frame whether the canvas is mounted or not. */
+export function readParcelPackingSize(): RectSize {
+  return { width: window.innerWidth, height: window.innerHeight };
+}
+
 export function getSchematicLocationLayout(
   location: Location,
   fields: readonly Field[],

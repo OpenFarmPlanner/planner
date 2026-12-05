@@ -3,6 +3,7 @@ import { useOutletContext } from 'react-router';
 import type { GridRowModesModel } from '@mui/x-data-grid';
 import type { Bed, Field, Location as FarmLocation } from '../../../api/api';
 import type { RootLayoutOutletContext } from '../../../navigation/topbarTypes';
+import { loadListRemovalGraphicLayout } from '../../../pages/graphicalRemovalLayout';
 import { requestAreaRemoval } from '../geometryChange/geometryChangeBridge';
 import type { HierarchyRow } from '../utils/types';
 import { hasPersistedEntityId } from '../utils/hierarchyUtils';
@@ -62,10 +63,15 @@ export function useHierarchyDelete({
       return;
     }
 
+    const kind = row.type;
+    const parentFieldId = row.fieldId ?? (kind === 'bed' ? beds.find(bed => bed.id === targetId)?.field : targetId);
+    const locationId = row.locationId ?? fields.find(field => field.id === parentFieldId)?.location;
+    const graphicLayout = kind === 'location' ? undefined : (signal: AbortSignal) =>
+      loadListRemovalGraphicLayout({ kind, targetId, locationId, fieldId: parentFieldId, displayedSeason: season }, signal);
     const refresh = () => fetchData({ showLoading: false });
     const receipt = await requestAreaRemoval({
-      kind: row.type, targets: [{ id: targetId, name: row.name ?? '' }], season,
-      onReconcile: () => { void refresh(); },
+      kind, targets: [{ id: targetId, name: row.name ?? '' }], season, graphicLayout,
+      onReconcile: refresh,
       onUndone: () => {
         setSelectedRowId(current => current ?? row.id);
       },
