@@ -79,7 +79,12 @@ import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import { ConfirmationDialog } from '../components/feedback/ConfirmationDialog';
 import { formatCropDisplayName } from '../crops/cropDisplay';
 import { formatSeasonDate } from '../seasons/formatSeasonDate';
-import { layoutExceedsBed, layoutIntersectsRect, layoutRect, rowFootprint } from '../planting-plans/plantLayouts';
+import {
+  layoutExceedsBed, layoutIntersectsRect, layoutRect, layoutRowPattern, preferredRowDirection, rowFootprint, type LayoutRect,
+} from '../planting-plans/plantLayouts';
+import {
+  cropLayoutSnapFits, cropLayoutSnapFrame, snapCropLayout, type CropLayoutSnapGesture, type SnapLayout,
+} from './cropLayoutSnapping';
 import AutorenewIcon from "@mui/icons-material/Autorenew";
 import { isPrimaryModifierOnly, undoRedoShortcut } from "../utils/platform";
 import {
@@ -202,7 +207,7 @@ import {
 } from "./graphicalFieldsGeometry";
 import { previewMovedParcels, worsensAreaOverlap } from "./graphicalAreaMoves";
 import { raiseSelected } from "./graphicalDrawOrder";
-import { useAreaDrag, type AreaDragOptions, type DragSnapping } from "./graphicalAreaDrag";
+import { hasShift, useAreaDrag, type AreaDragOptions, type DragSnapping } from "./graphicalAreaDrag";
 import { rememberGraphicParcels } from './graphicalRemovalLayout';
 import { getGraphicalPortalContainer, useGraphicControlHeight, useGraphicalStageSize } from "./useGraphicalStageSize";
 import { formatLocalizedNumber, getActiveFormattingLocale } from "../utils/numberLocalization";
@@ -429,9 +434,19 @@ export default function GraphicalFields({
   const moveKeys = useRef<{ session: AreaMoveSession; held: Set<string>; dx: number; dy: number } | null>(null);
   const layoutMoveGesture = useRef<LayoutMoveGesture | null>(null);
   const layoutMovePress = useRef<{ node: Konva.Node; origin: Point } | null>(null);
+  const cropSnapReplay = useRef<((bypass: boolean) => LayoutRect) | null>(null);
+  const cropSnapHeld = useRef<string[]>([]);
+  const cropHandleGesture = useRef(false);
+  const stopCropHandle = useRef<(() => void) | null>(null);
   const layoutReady = activeLocationId === null || (layoutLoad.locationId === activeLocationId && layoutLoad.attempt === layoutAttempt);
   const layoutFailed = activeLocationId !== null && layoutReady && layoutLoad.error;
   const [activeGuides, setActiveGuides] = useState<GuideLine[]>([]);
+  const [cropSnapGuides, setCropSnapGuides] = useState<GuideLine[]>([]);
+  const clearCropSnap = useEventCallback(() => {
+    cropSnapReplay.current = null;
+    cropSnapHeld.current = [];
+    setCropSnapGuides(guides => guides.length ? [] : guides);
+  });
   const [geometryPreview, setGeometryPreview] = useState<GeometryPreview | null>(null);
   const areaDrag = useAreaDrag();
   const [localInteractionMode, setLocalInteractionMode] =
@@ -453,6 +468,13 @@ export default function GraphicalFields({
   // a temporary mode switch so the exact layout stays available to the editor.
   const locationPlans = useAreaPlantingPlans('location', activeLocationId, activeSeasonId);
   const cropLayout = useCropLayoutEdit();
+  const { cancelGesture: cancelCropHandleGesture } = cropLayout;
+  const editedCropLayoutId = cropLayout.edit?.plan.id;
+  useEffect(() => {
+    cropHandleGesture.current = false;
+    stopCropHandle.current = null;
+    clearCropSnap();
+  }, [editedCropLayoutId, clearCropSnap]);
   const editingAreaCrop = cropLayout.edit?.plan.layout?.kind === 'area' && !cropLayout.edit.creation
     ? cropLayout.edit.plan.crop : null;
   const cropOptions = usePlacementCrops(activeDraft && !activeDraft.planId ? 'all' : activeDraft?.crop ?? editingAreaCrop);
@@ -542,6 +564,7 @@ export default function GraphicalFields({
     const gesture = layoutMoveGesture.current;
     if (!gesture) return false;
     layoutMoveGesture.current = null;
+    clearCropSnap();
     if (restore) selectionModel.show(gesture.selection);
     if ('node' in gesture && gesture.node.isDragging()) gesture.node.stopDrag();
     return true;
@@ -1184,6 +1207,55 @@ export default function GraphicalFields({
         return point ? [{ key: stem.id, point }] : [];
       }) : null }];
   }), [individualPlants.plans, placementContext]);
+  const layoutsForSnap = useMemo(() => {
+    const parents = new Map<string, PlantingPlan[]>();
+    for (const plan of layoutSourcePlans) {
+      const parent = cropLayoutParent(plan);
+      if (!parent || !plan.layout || plan.id === undefined) continue;
+      const key = graphicalObjectKey(parent.kind, parent.id);
+      const entries = parents.get(key);
+      if (entries) entries.push(plan);
+      else parents.set(key, [plan]);
+    }
+    return parents;
+  }, [layoutSourcePlans]);
+  const cropSnapScene = (parent: PlacementParent, skip: ReadonlySet<number>, screenPixelsPerMetre: Point,
+    period: PlantingPeriod | null, excludedStems?: ReadonlySet<string>) => {
+    const context = placementContext ?? (activeScene && activeLayout
+      ? createParentLocalPlacement(parent, activeScene.parcels, activeLayout.rotation) : null);
+    const geometry = context?.generationGeometry(parent);
+    if (!geometry) return null;
+    const key = graphicalObjectKey(parent.kind, parent.id);
+    const shown = new Set((cropLayoutsByParent.get(key) ?? []).filter(entry => !entry.taskOnly).map(entry => entry.plan.id));
+    const neighbors = (layoutsForSnap.get(key) ?? [])
+      .flatMap(plan => {
+        if (!plan.layout || plan.id === undefined || skip.has(plan.id)) return [];
+        const peer = individualPlacementPeriod(plan.planting_date ?? '', undefined, plan);
+        return period && peer && !intersectsPlantingPeriod(period, peer)
+          ? [] : [{ id: plan.id, layout: plan.layout, spacing: plan.layout_spacing, reference: shown.has(plan.id) }];
+      });
+    const stems = plantSnapPlans.flatMap(entry => {
+      if (!matchesPlacementParent(entry.parent, parent) || period && !intersectsPlantingPeriod(period, entry.period)) return [];
+      return entry.stems.flatMap(stem => excludedStems?.has(stem.id)
+        ? [] : [{ key: stem.id, point: { x: stem.x_m, y: stem.y_m } }]);
+    });
+    // A selected bed already fixes the parent. Its siblings only matter when routing free stems.
+    const excluded = parent.kind === 'bed' ? [] : geometry.excluded;
+    return { ...geometry, excluded, neighbors, stems, screenPixelsPerMetre };
+  };
+  const setCropSnapPreview = (raw: LayoutRect, bypass: boolean, frame: ReturnType<typeof cropLayoutSnapFrame>,
+    resolve: (held: readonly string[]) => ReturnType<typeof snapCropLayout>, apply: (rect: LayoutRect) => void,
+  ) => {
+    const preview = (skip: boolean) => {
+      const { rect, guides } = skip ? { rect: raw, guides: [] } : resolve(cropSnapHeld.current);
+      cropSnapHeld.current = guides.map(guide => guide.target);
+      setCropSnapGuides(current => guides.length ? frame.projectGuides(guides) : current.length ? [] : current);
+      apply(rect);
+      return rect;
+    };
+    cropSnapReplay.current = preview;
+    return preview(bypass);
+  };
   const physicalPreview = physicalSelection?.locationId === activeLocationId
     && (physicalSelection.dx || physicalSelection.dy) ? physicalSelection : null;
   const previewParcels = useMemo(() => activeScene && physicalPreview
@@ -4022,8 +4094,65 @@ export default function GraphicalFields({
     }
     objects.cancelPress();
     setMoveError(null);
+    clearCropSnap();
     layoutMoveGesture.current = { ...session, ...pressed, dx: 0, dy: 0 };
   });
+  const snapLayoutSelection = (gesture: LayoutMoveGesture & { node: Konva.Node }, delta: Point, bypass: boolean) => {
+    const selection = gesture.selection;
+    const parent: PlacementParent = { kind: selection.parentType ?? 'bed', id: selection.parentId };
+    const key = graphicalObjectKey(parent.kind, parent.id);
+    const surface = areaObjects.get(key)?.rect;
+    const planId = Number(gesture.node.getAttr('data-crop-layout-plan'));
+    const plan = cropLayoutsByParent.get(key)?.find(entry => entry.plan.id === planId)?.plan;
+    const applyRaw = () => previewLayoutMove(gesture, delta.x, delta.y);
+    if (!activeScene?.spacing.snap_to_path_spacing || !activeLayout || !surface || !plan?.layout) {
+      applyRaw();
+      return;
+    }
+    const frame = cropLayoutSnapFrame(selection.bounds, surface, selection.rotation, gesture.node.getStage()?.scaleX() ?? 1);
+    const moving = new Set(gesture.groups.flatMap(group => group.members.map(member => member.id)));
+    const period = individualPlacementPeriod(plan.planting_date ?? '', undefined, plan);
+    const excludedStems = new Set(gesture.stems.map(stem => stem.stemId));
+    const scene = cropSnapScene(parent, moving, frame.screenPixelsPerMetre, period, excludedStems);
+    if (!scene) {
+      applyRaw();
+      return;
+    }
+    const initial = layoutRect(plan.layout);
+    const raw = { ...initial, x: wholeCentimetres(initial.x + delta.x), y: wholeCentimetres(initial.y + delta.y) };
+    const stemParentsStay = (worldDelta: Point) => gesture.stems.every(stem => {
+      const result = stemPlacementContext(stem.parent)?.resolveWorld({
+        x: stem.rect.x + worldDelta.x, y: stem.rect.y + worldDelta.y,
+      });
+      return result && 'frame' in result && matchesPlacementParent(stem.parent, result.frame.parent);
+    });
+    const rawWorld = moveDeltaToView(selection, delta.x, delta.y);
+    const canSnap = stemParentsStay({ x: rawWorld.dx, y: rawWorld.dy });
+    const peers = gesture.groups.map(({ selection: group }) => {
+      const target = { kind: group.parentType ?? 'bed', id: group.parentId } as const;
+      const entries = cropLayoutsByParent.get(graphicalObjectKey(target.kind, target.id)) ?? [];
+      return { group, members: group.items.map(item => entries.find(entry => entry.plan.id === item.id)?.plan.layout),
+        local: cropSnapScene(target, moving, frame.screenPixelsPerMetre, period, excludedStems) };
+    });
+    const accepts = (rect: LayoutRect) => {
+      const world = moveDeltaToView(selection, rect.x - initial.x, rect.y - initial.y);
+      if (!stemParentsStay({ x: world.dx, y: world.dy })) return false;
+      return peers.every(({ group, members, local }) => {
+        const shift = moveDeltaToStored(group, world.dx, world.dy);
+        if (!local || !moveFits(group, shift.dx, shift.dy)) return false;
+        return members.every(layout => {
+          if (!layout) return false;
+          const from = layoutRect(layout);
+          const angle = layout.angle_deg === undefined ? undefined : Number(layout.angle_deg);
+          return cropLayoutSnapFits({ ...from, x: from.x + shift.dx, y: from.y + shift.dy }, angle, local);
+        });
+      });
+    };
+    const subject: SnapLayout = { id: planId, layout: plan.layout, spacing: plan.layout_spacing };
+    setCropSnapPreview(raw, bypass || !canSnap, frame,
+      held => snapCropLayout(raw, subject, { kind: 'move' }, scene, held, accepts),
+      rect => previewLayoutMove(gesture, rect.x - initial.x, rect.y - initial.y));
+  };
   const dragLayoutSelection = useEventCallback((event: KonvaEventObject<Event>, finished = false) => {
     event.cancelBubble = true;
     const gesture = layoutMoveGesture.current;
@@ -4035,10 +4164,11 @@ export default function GraphicalFields({
     const point = gesture.node.getStage()?.getRelativePointerPosition();
     if (point) {
       const delta = moveDeltaToStored(gesture.selection, point.x - gesture.origin.x, point.y - gesture.origin.y);
-      previewLayoutMove(gesture, delta.dx, delta.dy);
+      snapLayoutSelection(gesture, { x: delta.dx, y: delta.dy }, hasShift(event.evt));
     }
     if (finished) {
       layoutMoveGesture.current = null;
+      clearCropSnap();
       void commitLayoutMove(gesture);
     }
   });
@@ -4293,11 +4423,23 @@ export default function GraphicalFields({
         case "Shift":
           areaDrag.preview(true);
           plantDragReapply.current?.(true);
+          cropSnapReplay.current?.(true);
           if (individualPlants.editor.placing) plantPlacementSnap.current?.preview(true);
           break;
         case "Escape":
           cancelObjectPress();
           savedStemPress.current = null;
+          if (cropHandleGesture.current) {
+            event.preventDefault();
+            cropHandleGesture.current = false;
+            const stop = stopCropHandle.current;
+            stopCropHandle.current = null;
+            clearCropSnap();
+            cancelCropHandleGesture();
+            stop?.();
+            stopKonvaDragging();
+            break;
+          }
           if (stageRefs.current[activeLocationId]?.find?.(".graphical-editable")
             .some(node => node.isDragging())) {
             event.preventDefault();
@@ -4336,6 +4478,7 @@ export default function GraphicalFields({
       if (event.key !== "Shift" || event.shiftKey) return;
       areaDrag.preview(false);
       plantDragReapply.current?.(false);
+      cropSnapReplay.current?.(false);
       if (individualPlants.editor.placing) plantPlacementSnap.current?.preview(false);
     };
     const captureEscape = (event: KeyboardEvent) => {
@@ -4351,6 +4494,7 @@ export default function GraphicalFields({
       window.removeEventListener("keyup", handleKeyUp);
     };
   }, [acceptsGraphicKeys, activeLocationId, cameraGestureActive, cancelAreaGesture, cancelLayoutMoveGesture, cancelObjectPress, areaDrag, cropDraftActive,
+    cancelCropHandleGesture, clearCropSnap,
     handlePanByOffset, handleZoom, individualPlants, layoutFailed, layoutReady,
     objectOwnsArrows, planningBed, plantingAnchor, resetViewport]);
 
@@ -4603,7 +4747,7 @@ export default function GraphicalFields({
             individualPlants.update({ open: false, draft: null, placing: null, error: null, toolNotice: null });
             objects.select(graphicalObjectKey(parent.kind, parent.id));
             cropLayout.startCreation({
-              ...creation, plantsPerSqm: plantsPerSqmOf(draftCrop), excluded: localGeometry.excluded,
+              ...creation, plantsPerSqm: plantsPerSqmOf(draftCrop), excluded: localGeometry.excluded, period: draftPeriod,
             }, locationId);
           };
           /** Fills an area with plants, or refills a resized one as one step. */
@@ -4934,6 +5078,38 @@ export default function GraphicalFields({
               x: plantViewport.x - worldRect.x + surface.x, y: plantViewport.y - worldRect.y + surface.y,
               width: plantViewport.width, height: plantViewport.height,
             };
+            const previewHandles = (raw: LayoutRect, motion: CropLayoutSnapGesture, bypass: boolean) => {
+              const edit = cropLayout.edit;
+              if (!edit || !cropHandleGesture.current) return raw;
+              const apply = (rect: LayoutRect) => cropLayout.changeByGesture({
+                xM: rect.x, yM: rect.y, widthM: rect.width, lengthM: rect.height,
+              });
+              const layout = cropLayoutFromEdit(edit);
+              if (!layout || !pathSpacing.snap_to_path_spacing) {
+                apply(raw);
+                return raw;
+              }
+              const frame = cropLayoutSnapFrame(size, worldRect, placementRotation, viewport.scale);
+              const period = edit.creation?.period
+                ?? individualPlacementPeriod(edit.plan.planting_date ?? '', undefined, edit.plan);
+              const scene = cropSnapScene(parent, new Set([edit.plan.id]), frame.screenPixelsPerMetre, period);
+              if (!scene) {
+                apply(raw);
+                return raw;
+              }
+              const spacing = cropLayoutSpacing(edit.values);
+              const subject: SnapLayout = { id: edit.plan.id, layout, spacing };
+              const suggested = motion.kind !== 'move' && edit.values.suggestDirection;
+              const direction = suggested ? preferredRowDirection(raw.height, raw.width) : layout.direction;
+              const accepts = (rect: LayoutRect) => {
+                if (suggested && preferredRowDirection(rect.height, rect.width) !== direction) return false;
+                return layout.kind !== 'rows' || !spacing || layoutRowPattern({
+                  ...layout, direction, x_m: rect.x, y_m: rect.y, width_m: rect.width, length_m: rect.height,
+                }, spacing) !== null;
+              };
+              return setCropSnapPreview(raw, bypass, frame,
+                held => snapCropLayout(raw, subject, motion, scene, held, accepts), apply);
+            };
             return <GraphicalCropLayouts entries={entries} bed={dimensions} surface={surface}
               rotation={placementRotation} mode={displayMode} timeRange={cropTimeRange}
               taskSummaries={plantTaskSummaries} visibleRect={visibleRect} scale={viewport.scale}
@@ -4942,11 +5118,19 @@ export default function GraphicalFields({
               moveEvents={objectInteractionEnabled && !cropDraftActive
                 ? (planId, selected) => cropMoveEvents(parentKey, planId, selected) : undefined}
               coarse={coarsePointer}
-              onDraft={cropLayout.saving || moveSaving ? undefined : rect => cropLayout.changeByGesture({
-                xM: rect.x, yM: rect.y, widthM: rect.width, lengthM: rect.height,
-              })}
-              onGesture={(phase, kind, cancelled) => (phase === 'start'
-                ? cropLayout.beginGesture(kind) : cropLayout.endGesture(finishCropLayoutChange, cancelled))} />;
+              onDraft={cropLayout.saving || moveSaving ? undefined : previewHandles}
+              onGesture={(phase, kind, cancelled, stop) => {
+                clearCropSnap();
+                if (phase === 'start') {
+                  cropHandleGesture.current = cropLayout.beginGesture(kind);
+                  stopCropHandle.current = cropHandleGesture.current ? stop ?? null : null;
+                  if (!cropHandleGesture.current) stop?.();
+                } else if (cropHandleGesture.current) {
+                  cropHandleGesture.current = false;
+                  stopCropHandle.current = null;
+                  cropLayout.endGesture(finishCropLayoutChange, cancelled);
+                }
+              }} />;
           };
           const renderPlacement = (parent: PlacementParent, dimensions: PlacementDimensions, surface: PlacementRect,
             placementRotation: GraphicalRotation, worldOrigin?: Point) => {
@@ -5571,6 +5755,7 @@ export default function GraphicalFields({
                         </>
                       )}
                       <GraphicalSnapGuides guides={activeGuides} scale={viewport.scale} />
+                      <GraphicalSnapGuides guides={cropSnapGuides} scale={viewport.scale} planting />
                       {activePlantGuide && <GraphicalPlantDistanceGuide guide={activePlantGuide} scale={viewport.scale} />}
                       {drawing?.locationId === locationId && drawnRect && (
                         <Group listening={false}>

@@ -186,6 +186,16 @@ const OTHER_AXIS = { x: "y", y: "x" } as const;
 const COORDINATE_EPSILON = 1e-7;
 const TARGET_HYSTERESIS_PX = 2;
 
+/** Prefer the held target when another eligible target is only slightly closer. */
+export function preferHeldSnap<T extends { target: string }>(
+  ordered: readonly T[], held: readonly string[], distancePx: (candidate: T) => number,
+): T | undefined {
+  const nearest = ordered[0];
+  const previous = ordered.find(candidate => held.includes(candidate.target));
+  return nearest && previous && distancePx(previous) - distancePx(nearest) <= TARGET_HYSTERESIS_PX
+    ? previous : nearest;
+}
+
 function overlapAlong(axis: SnapAxis, position: Point, size: SnapSize, neighbor: RectViewModel) {
   const extent = AXIS_SIZE[axis];
   return {
@@ -240,12 +250,7 @@ function findSnapTarget(
     || Number(Boolean(b.gapSide)) - Number(Boolean(a.gapSide))
     || a.neighbor.id - b.neighbor.id
     || a.target.localeCompare(b.target));
-  const nearest = candidates[0];
-  const previous = candidates.find(candidate => options.previousTargets?.includes(candidate.target));
-  if (nearest && previous && distance(previous) - distance(nearest) <= TARGET_HYSTERESIS_PX / zoom) {
-    return previous;
-  }
-  return nearest;
+  return preferHeldSnap(candidates, options.previousTargets ?? [], candidate => distance(candidate) * zoom);
 }
 
 function guideForTarget(

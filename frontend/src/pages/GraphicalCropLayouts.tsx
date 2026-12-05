@@ -19,12 +19,19 @@ import { formatCropDisplayName } from '../crops/cropDisplay';
 import type { CropLayoutGestureKind } from './useCropLayoutEdit';
 import type { MoveSelection } from './useGraphicalMoveSelection';
 import { displayedCropLayout, type CropLayoutDraft } from './graphicalCropLayoutGeometry';
+import { hasShift } from './graphicalAreaDrag';
+import { resizeCropRow, type CropLayoutSnapGesture } from './cropLayoutSnapping';
 
 export interface CropLayoutEntry {
   plan: PlantingPlan & { id: number };
   phase: BedCultivationEntry['phase'];
   taskOnly?: boolean;
 }
+
+type DraftLayoutGesture = (rect: LayoutRect, motion: CropLayoutSnapGesture, bypass: boolean) => LayoutRect;
+type LayoutGestureLifecycle = (
+  phase: 'start' | 'end', kind: CropLayoutGestureKind, cancelled?: boolean, stop?: () => void,
+) => void;
 
 function RowLayoutHandles({ rect, angle, scale, coarse, toCanvas, toLocal, corners, onDraft, onGesture }: {
   rect: LayoutRect;
@@ -34,50 +41,55 @@ function RowLayoutHandles({ rect, angle, scale, coarse, toCanvas, toLocal, corne
   toCanvas: (rect: LayoutRect) => LayoutRect;
   toLocal: (rect: LayoutRect) => LayoutRect;
   corners: number[];
-  onDraft: (rect: LayoutRect) => void;
-  onGesture?: (phase: 'start' | 'end', kind: CropLayoutGestureKind, cancelled?: boolean) => void;
+  onDraft: DraftLayoutGesture;
+  onGesture?: LayoutGestureLifecycle;
 }) {
   const theme = useTheme();
-  const drag = useRef<{ rect: LayoutRect; point: { x: number; y: number }; end?: number } | null>(null);
+  const drag = useRef<{ rect: LayoutRect; point: { x: number; y: number }; end?: 0 | 1 } | null>(null);
+  const pressed = useRef<{ x: number; y: number } | null>(null);
   const footprint = rowFootprint(rect, angle);
   const ends = [0, rect.height].map(length => footprint.project(rect.x + rect.width / 2, rect.y + length));
   const pointer = (node: Konva.Node) => {
     const point = node.getParent()?.getRelativePointerPosition();
     return point && toLocal({ ...point, width: 0, height: 0 });
   };
-  const events = (kind: CropLayoutGestureKind, end?: number) => ({
-    dragBoundFunc: function (this: Konva.Node) { return this.absolutePosition(); },
-    onDragStart: (event: Konva.KonvaEventObject<MouseEvent | TouchEvent>) => {
-      const point = pointer(event.target);
-      if (!point) return;
-      drag.current = { rect, point, end };
-      onGesture?.('start', kind);
-    },
-    onDragMove: (event: Konva.KonvaEventObject<MouseEvent | TouchEvent>) => {
-      const active = drag.current;
-      const point = pointer(event.target);
-      if (!active || !point) return;
-      const dx = point.x - active.point.x, dy = point.y - active.point.y;
-      const original = active.rect;
-      if (active.end === undefined) {
-        onDraft({ ...original, x: snap(original.x + dx), y: snap(original.y + dy) });
-        return;
-      }
-      const theta = angle * Math.PI / 180;
-      const direction = { x: Math.sin(theta), y: Math.cos(theta) };
-      const distance = dx * direction.x + dy * direction.y;
-      const height = Math.max(SNAP_M, snap(original.height + (active.end === 1 ? distance : -distance)));
-      const before = rowFootprint(original, angle).project(original.x + original.width / 2,
-        original.y + (active.end === 0 ? original.height : 0));
-      const after = rowFootprint({ ...original, height }, angle).project(original.x + original.width / 2,
-        original.y + (active.end === 0 ? height : 0));
-      onDraft({ ...original, height, x: snap(original.x + before.x - after.x), y: snap(original.y + before.y - after.y) });
-    },
-    onDragEnd: (event: Konva.KonvaEventObject<MouseEvent | TouchEvent>) => {
-      drag.current = null;
-      onGesture?.('end', kind, !event.evt || event.evt.type.endsWith('cancel'));
-    },
-  });
+  const report = (event: Konva.KonvaEventObject<Event>) => {
+    const active = drag.current;
+    const point = pointer(event.target);
+    if (!active || !point) return;
+    const delta = { x: point.x - active.point.x, y: point.y - active.point.y };
+    const original = active.rect;
+    if (active.end === undefined) {
+      onDraft({ ...original, x: snap(original.x + delta.x), y: snap(original.y + delta.y) },
+        { kind: 'move' }, hasShift(event.evt));
+    } else {
+      onDraft(resizeCropRow(original, angle, active.end, delta), { kind: 'endpoint', end: active.end }, hasShift(event.evt));
+    }
+  };
+  const events = (kind: CropLayoutGestureKind, end?: 0 | 1) => {
+    const press = (event: Konva.KonvaEventObject<Event>) => { pressed.current = pointer(event.target) ?? null; };
+    return {
+      dragBoundFunc: function (this: Konva.Node) { return this.absolutePosition(); },
+      onMouseDown: press, onTouchStart: press,
+      onDragStart: (event: Konva.KonvaEventObject<Event>) => {
+        const point = pressed.current ?? pointer(event.target);
+        pressed.current = null;
+        if (!point) return;
+        drag.current = { rect, point, end };
+        onGesture?.('start', kind, undefined, () => {
+          drag.current = null;
+          event.target.stopDrag();
+        });
+      },
+      onDragMove: report,
+      onDragEnd: (event: Konva.KonvaEventObject<Event>) => {
+        const cancelled = !event.evt || event.evt.type.endsWith('cancel');
+        if (!cancelled) report(event);
+        drag.current = null;
+        onGesture?.('end', kind, cancelled);
+      },
+    };
+  };
   return <>
     <Line points={corners} closed fill="transparent" draggable name="graphical-editable"
       data-testid="crop-layout-drag-proxy" {...events('move')} />
@@ -86,74 +98,109 @@ function RowLayoutHandles({ rect, angle, scale, coarse, toCanvas, toLocal, corne
       return <Circle key={index} x={x} y={y} radius={(coarse ? 11 : 6) / scale}
         stroke={theme.palette.primary.main} fill={theme.palette.background.paper} strokeScaleEnabled={false}
         draggable name="graphical-editable" data-testid={`crop-layout-row-handle-${index}`}
-        {...events('resize', index)} />;
+        {...events('resize', index === 0 ? 0 : 1)} />;
     })}
   </>;
 }
 
 interface Surface { x: number; y: number; width: number; height: number }
 
-/** Drawn layouts snap to whole centimetres. */
 const SNAP_M = 0.01;
-const snap = (value: number) => Number((Math.round(value / SNAP_M) * SNAP_M).toFixed(2));
+const snap = (value: number) => Math.round(value * 100) / 100;
 
-/**
- * Drag and resize handles of the edited layout. They sit on a proxy without an
- * object key, so a drag moves the layout instead of panning the canvas, and
- * report the rectangle in bed metres, inside the bed and on a 1 cm grid.
- */
-function CropLayoutHandles({ region, surface, size, rotation, coarse, onDraft, onGesture }: {
-  region: Surface;
+function localResizeEdges(anchor: string, rotation: GraphicalRotation): CropLayoutSnapGesture {
+  const horizontal = anchor.includes('left') ? 'near' : anchor.includes('right') ? 'far' : undefined;
+  const vertical = anchor.includes('top') ? 'near' : anchor.includes('bottom') ? 'far' : undefined;
+  const invert = (side: 'near' | 'far' | undefined) => side && (side === 'near' ? 'far' : 'near');
+  switch (rotation) {
+    case 90: return { kind: 'resize', x: vertical, y: invert(horizontal) };
+    case 180: return { kind: 'resize', x: invert(horizontal), y: invert(vertical) };
+    case 270: return { kind: 'resize', x: invert(vertical), y: horizontal };
+    default: return { kind: 'resize', x: horizontal, y: vertical };
+  }
+}
+
+function resizeAxis(origin: number, size: number, limit: number, delta: number, edge: 'near' | 'far' | undefined) {
+  if (edge === 'near') {
+    const offset = snap(Math.max(-origin, Math.min(size - SNAP_M, delta)));
+    return { origin: snap(origin + offset), size: snap(size - offset) };
+  }
+  if (edge === 'far') return { origin, size: snap(Math.min(limit - origin, Math.max(SNAP_M, size + delta))) };
+  return { origin, size };
+}
+
+/** Keep pointer input separate from the snapped proxy, including at the end of a transform. */
+function CropLayoutHandles({ rect, surface, size, rotation, coarse, onDraft, onGesture }: {
+  rect: LayoutRect;
   surface: Surface;
   size: { width: number; height: number };
   rotation: GraphicalRotation;
-  /** Larger handles for touch. */
   coarse: boolean;
-  onDraft: (rect: LayoutRect) => void;
-  /** A drag or resize starts or ends, so it can count as one undo step (#1780). */
-  onGesture?: (phase: 'start' | 'end', kind: CropLayoutGestureKind, cancelled?: boolean) => void;
+  onDraft: DraftLayoutGesture;
+  onGesture?: LayoutGestureLifecycle;
 }) {
   const theme = useTheme();
   const proxy = useRef<Konva.Rect | null>(null);
   const transformer = useRef<Konva.Transformer | null>(null);
+  const gesture = useRef<{ rect: LayoutRect; point: { x: number; y: number }; motion: CropLayoutSnapGesture } | null>(null);
+  const pressed = useRef<{ x: number; y: number } | null>(null);
   useEffect(() => {
     transformer.current?.nodes(proxy.current ? [proxy.current] : []);
     transformer.current?.getLayer()?.batchDraw();
   }, []);
   const inverse = ((360 - rotation) % 360) as GraphicalRotation;
-  const report = () => {
-    const node = proxy.current;
-    if (!node) return;
-    const width = Math.min(surface.width, Math.max(1, node.width() * node.scaleX()));
-    const height = Math.min(surface.height, Math.max(1, node.height() * node.scaleY()));
-    const x = Math.min(Math.max(node.x(), surface.x), surface.x + surface.width - width);
-    const y = Math.min(Math.max(node.y(), surface.y), surface.y + surface.height - height);
-    node.setAttrs({ x, y, width, height, scaleX: 1, scaleY: 1 });
-    const metres = rotateRectBetweenSizes({ x: x - surface.x, y: y - surface.y, width, height }, surface, size, inverse);
-    const rect = {
-      width: Math.max(SNAP_M, Math.min(size.width, snap(metres.width))),
-      height: Math.max(SNAP_M, Math.min(size.height, snap(metres.height))),
-      x: 0, y: 0,
-    };
-    rect.x = snap(Math.max(0, Math.min(size.width - rect.width, metres.x)));
-    rect.y = snap(Math.max(0, Math.min(size.height - rect.height, metres.y)));
-    onDraft(rect);
+  const pointer = () => {
+    const point = proxy.current?.getParent()?.getRelativePointerPosition();
+    return point && rotateRectBetweenSizes({ x: point.x - surface.x, y: point.y - surface.y, width: 0, height: 0 },
+      surface, size, inverse);
   };
+  const begin = (motion: CropLayoutSnapGesture) => {
+    const point = (motion.kind === 'move' ? pressed.current : null) ?? pointer();
+    pressed.current = null;
+    if (!point) return;
+    gesture.current = { rect, point, motion };
+    onGesture?.('start', motion.kind === 'move' ? 'move' : 'resize', undefined, () => {
+      gesture.current = null;
+      transformer.current?.stopTransform();
+      proxy.current?.stopDrag();
+    });
+  };
+  const report = (event: Konva.KonvaEventObject<Event>) => {
+    const active = gesture.current;
+    const point = pointer();
+    if (!active || !point || !proxy.current) return;
+    const { motion, rect: origin } = active;
+    const dx = point.x - active.point.x;
+    const dy = point.y - active.point.y;
+    const moved = motion.kind === 'move';
+    const x = resizeAxis(origin.x, origin.width, size.width, dx, motion.kind === 'resize' ? motion.x : undefined);
+    const y = resizeAxis(origin.y, origin.height, size.height, dy, motion.kind === 'resize' ? motion.y : undefined);
+    const raw = moved ? { ...origin, x: snap(Math.max(0, Math.min(size.width - origin.width, origin.x + dx))),
+      y: snap(Math.max(0, Math.min(size.height - origin.height, origin.y + dy))) }
+      : { x: x.origin, y: y.origin, width: x.size, height: y.size };
+    const shown = onDraft(raw, motion, hasShift(event.evt));
+    proxy.current.setAttrs({ ...projectRectInParent(shown, size, surface, rotation), scaleX: 1, scaleY: 1 });
+  };
+  const end = (event: Konva.KonvaEventObject<Event>) => {
+    const active = gesture.current;
+    if (!active) return;
+    const cancelled = !event.evt || event.evt.type.endsWith('cancel');
+    if (!cancelled) report(event);
+    gesture.current = null;
+    onGesture?.('end', active.motion.kind === 'move' ? 'move' : 'resize', cancelled);
+  };
+  const press = () => { pressed.current = pointer() ?? null; };
   return <>
-    <Rect ref={proxy} {...region} fill="transparent" draggable name="graphical-editable" data-testid="crop-layout-drag-proxy"
-      onDragStart={() => onGesture?.('start', 'move')} onDragMove={report}
-      onDragEnd={event => {
-        const cancelled = !event.evt || event.evt.type.endsWith('cancel');
-        if (!cancelled) report();
-        onGesture?.('end', 'move', cancelled);
-      }} />
+    <Rect ref={proxy} {...projectRectInParent(rect, size, surface, rotation)} fill="transparent" draggable
+      name="graphical-editable" data-testid="crop-layout-drag-proxy" onMouseDown={press} onTouchStart={press}
+      onDragStart={() => begin({ kind: 'move' })} onDragMove={report} onDragEnd={end} />
     <Transformer ref={transformer} rotateEnabled={false} flipEnabled={false} keepRatio={false} ignoreStroke
       anchorSize={coarse ? 22 : 11} anchorCornerRadius={2}
       borderStroke={theme.palette.primary.main} anchorStroke={theme.palette.primary.main}
       anchorFill={theme.palette.background.paper}
       boundBoxFunc={(oldBox, newBox) => (newBox.width < 4 || newBox.height < 4 ? oldBox : newBox)}
-      onTransformStart={() => onGesture?.('start', 'resize')} onTransform={report}
-      onTransformEnd={() => { report(); onGesture?.('end', 'resize'); }} />
+      onTransformStart={() => begin(localResizeEdges(transformer.current?.getActiveAnchor() ?? '', rotation))}
+      onTransform={report} onTransformEnd={end} />
   </>;
 }
 
@@ -271,8 +318,8 @@ export function GraphicalCropLayouts({
   /** The bed's graphical object key; set only where layouts can be selected. */
   objectKey?: string;
   /** Lets the edited layout be dragged and resized on the canvas. */
-  onDraft?: (rect: LayoutRect) => void;
-  onGesture?: (phase: 'start' | 'end', kind: CropLayoutGestureKind, cancelled?: boolean) => void;
+  onDraft?: DraftLayoutGesture;
+  onGesture?: LayoutGestureLifecycle;
   moveSelection?: MoveSelection<'layout'> | null;
   moveEvents?: (planId: number, selected: boolean) => KonvaNodeEvents;
   coarse?: boolean;
@@ -366,7 +413,7 @@ export function GraphicalCropLayouts({
               surface, size, inverse)}
             corners={corners} onDraft={onDraft} onGesture={onGesture} />
           : (
-          <CropLayoutHandles region={region} surface={surface} size={size} rotation={rotation}
+          <CropLayoutHandles rect={rect} surface={surface} size={size} rotation={rotation}
             coarse={coarse} onDraft={onDraft} onGesture={onGesture} />
           ))}
       </Group>
