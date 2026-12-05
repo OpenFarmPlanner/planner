@@ -649,7 +649,8 @@ export const plantingPlanAPI = {
     batch_id: number; members: { id: number; layout: import('./types').PlantLayout; updated_at: string }[];
   }>('/planting-plans/layout-move/', data),
   applyGraphicGroup: (operations: readonly import('./types').GraphicPlantingOperation[]) =>
-    http.post<{ batch_id: number | null; plans: PlantingPlan[] }>('/planting-plans/graphic-group/', { operations }),
+    http.post<{ batch_id: number | null; plans: PlantingPlan[]; retired_plans: number[] }>(
+      '/planting-plans/graphic-group/', { operations }),
   previewCropLayoutPlacement: (id: number, layout: import('./types').PlantLayout | null, expected_updated_at: string,
     spacing?: import('./types').CropLayoutSpacingInput) =>
     http.post<import('./types').CropLayoutPlacementPreview>(`/planting-plans/${id}/layout-placement/`, {

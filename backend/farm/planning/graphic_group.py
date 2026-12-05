@@ -24,7 +24,11 @@ from farm.services.crop_inheritance import lock_crop_project
 from .crop_layout_consequences import assess_crop_layout
 from .crop_layout_moves import CropLayoutMoveSerializer, move_crop_layouts
 from .crop_layout_writes import commit_crop_layout
-from .individual_graphic_writes import GraphicMoveRequestSerializer, move_graphic_stem
+from .individual_graphic_writes import (
+    GraphicMoveRequestSerializer,
+    move_graphic_stem,
+    move_response,
+)
 from .individual_removal import IndividualRemovalRequestSerializer, remove_individual_stems
 from .individual_translation import IndividualTranslationSerializer, translate_individual_stems
 
@@ -141,8 +145,8 @@ def _run(view, operation: dict[str, Any], season_id: int | None, actor_label: st
             request.active_project, plan, data, user=request.user, actor_label=actor_label,
         )
         return batch, [plan_id]
-    plans, batch = move_graphic_stem(view, plan, data)
-    return batch, [plan_id, *(row.pk for row in plans)]
+    plans, batch = move_graphic_stem(view, plan, data, require_receipt=True)
+    return batch, [plan_id, *(row.pk for row in plans), *move_response(batch)['retired_plans']]
 
 
 @transaction.atomic

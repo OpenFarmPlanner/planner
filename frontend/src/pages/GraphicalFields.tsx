@@ -1314,7 +1314,9 @@ export default function GraphicalFields({
       const { data } = await plantingPlanAPI.applyGraphicGroup(operations);
       if (cropLayoutMoveScopeRef.current !== scope) return false;
       const updated = new Map(data.plans.map(plan => [plan.id, plan]));
-      locationPlans.updateRows(rows => rows.map(plan => updated.get(plan.id) ?? plan));
+      const retired = new Set(data.retired_plans);
+      locationPlans.updateRows(rows => rows.filter(plan => !retired.has(plan.id!)).map(plan => updated.get(plan.id) ?? plan));
+      individualPlants.applyConfirmedGroupPlans(data.plans, data.retired_plans);
       if (data.batch_id !== null) recordCommittedWrite(data.batch_id, move);
       individualPlants.refresh();
       locationPlans.refresh();
@@ -1501,7 +1503,7 @@ export default function GraphicalFields({
     [currentPlantSelection.keys, plantObjects]);
   const selectedAreaKeys = useMemo(() => new Set(currentAreaSelection.keys.filter(key => areaObjects.has(key))),
     [currentAreaSelection.keys, areaObjects]);
-  const requestPlanningRemoval = (plant?: GraphicalIndividualPlant, layout?: EditableCropLayoutPlan): boolean => {
+  const requestPlanningRemoval = useEventCallback((plant?: GraphicalIndividualPlant, layout?: EditableCropLayoutPlan): boolean => {
     if (cropDraftActive || !areaInteractionEnabled || removingPlants.length || unplacingLayouts.length || removingCropLayout
       || areaRemoval || movePending.current || committedUndo.isPending()
       || stemMoveKeys.current || draggedStem || layoutMoveGesture.current) return false;
@@ -1525,7 +1527,7 @@ export default function GraphicalFields({
       setUnplacingLayouts(layouts);
     }
     return true;
-  };
+  });
   const requestPlantRemoval = (plant?: GraphicalIndividualPlant) => requestPlanningRemoval(plant);
   useEffect(() => {
     if (!currentPlantSelection.keys.length && !currentPlantSelection.mode) return;
@@ -2992,7 +2994,7 @@ export default function GraphicalFields({
   const removeAreaFromMenu = (key: string) => {
     requestAreaRemoval(selectedPhysicalAreaKeys.includes(key) ? selectedPhysicalAreaKeys : [key]);
   };
-  const handleGraphicDelete = (event: ReactKeyboardEvent<HTMLElement>) => {
+  const handleGraphicDelete = useEventCallback((event: ReactKeyboardEvent<HTMLElement>) => {
     const target = event.target;
     if (event.key !== 'Delete' || event.repeat || event.defaultPrevented || event.nativeEvent.isComposing
       || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
@@ -3024,7 +3026,7 @@ export default function GraphicalFields({
       event.preventDefault();
       event.stopPropagation();
     }
-  };
+  });
   const cropLayoutHasDraft = Boolean(cropLayout.edit && (cropLayout.edit.creation || cropLayout.edit.placingExisting
     || cropLayoutChanged(cropLayout.edit) || cropLayout.canRedo));
   // One stable Undo/Redo pair for the workspace in both modes (#1993). An open draft keeps its own

@@ -230,6 +230,46 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
         self.assertEqual(redone.status_code, 200, redone.data)
         self.assertEqual(self.client.get(detail).json()['individual_positions'], expected)
 
+    def test_graphic_group_keeps_same_parent_point_move_in_undo_and_redo(self):
+        scene = self.graphic_scene()
+        original = self.create_plan(individual_positions=[{'x_m': 4, 'y_m': 8}]).json()
+        stem, = original['individual_positions']
+        layout = PlantingPlan.objects.create(
+            project=self.project, crop=self.apple, bed=self.bed, season=self.origin,
+            planting_date=date(2026, 4, 18), area_usage_sqm=Decimal('0.25'),
+            layout={'kind': 'area', 'x_m': 0, 'y_m': 0, 'width_m': 0.5, 'length_m': 0.5},
+        )
+        operations = [
+            {'type': 'layout_move', 'data': {
+                'bed': self.bed.pk, 'dx_m': 1, 'dy_m': 0.5,
+                'members': [{'id': layout.pk, 'updated_at': layout.updated_at.isoformat()}],
+            }},
+            {'type': 'stem_move', 'plan': original['id'], 'data': {
+                'scene': scene, 'placement_updated_at': original['updated_at'], 'stem': stem['id'],
+                'point': self.graphic_point(self.field, 5, 8.5),
+            }},
+        ]
+
+        moved = self.client.post(f'{URL}graphic-group/', {'operations': operations}, format='json')
+
+        self.assertEqual(moved.status_code, 200, moved.data)
+        self.assertEqual(moved.data['retired_plans'], [])
+        detail = f"{URL}{original['id']}/"
+        expected = [{**stem, 'x_m': 5, 'y_m': 8.5}]
+        self.assertEqual(self.client.get(detail).json()['individual_positions'], expected)
+        layout.refresh_from_db()
+        self.assertEqual((layout.layout['x_m'], layout.layout['y_m']), (1, 0.5))
+        undone = self.client.post(f"{HISTORY_BATCH_URL}{moved.data['batch_id']}/revert/")
+        self.assertEqual(undone.status_code, 200, undone.data)
+        self.assertEqual(self.client.get(detail).json()['individual_positions'], [stem])
+        layout.refresh_from_db()
+        self.assertEqual((layout.layout['x_m'], layout.layout['y_m']), (0, 0))
+        redone = self.client.post(f"{HISTORY_BATCH_URL}{undone.data['batch_id']}/revert/")
+        self.assertEqual(redone.status_code, 200, redone.data)
+        self.assertEqual(self.client.get(detail).json()['individual_positions'], expected)
+        layout.refresh_from_db()
+        self.assertEqual((layout.layout['x_m'], layout.layout['y_m']), (1, 0.5))
+
     def test_legacy_same_parent_translation_rejects_stale_undo_without_moving_any_stem(self):
         original = self.create_plan().json()
         first, second = original['individual_positions']

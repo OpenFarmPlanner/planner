@@ -907,10 +907,11 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
             self, payload.validated_data['operations'], resolve_season_id_from_request(request),
             _current_actor_label(request),
         )
-        plans = self.get_queryset().filter(pk__in=plan_ids).order_by('pk')
+        plans = list(self.get_queryset().filter(pk__in=plan_ids).order_by('pk'))
         return Response({
             'batch_id': batch.pk if batch else None,
             'plans': self.get_serializer(plans, many=True).data,
+            'retired_plans': sorted(set(plan_ids) - {plan.pk for plan in plans}),
         })
 
     @extend_schema(request=IndividualRemovalRequestSerializer)

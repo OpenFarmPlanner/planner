@@ -1077,7 +1077,7 @@ test('selects beds or whole parcels with a selection box in Edit graphic', async
     return { scale: stage.scaleX(), x: stage.x(), y: stage.y() };
   });
   const bedWorld = await screenRect(page, `bed-rect-${beds[0].id}`, true);
-  const pan = async (button: 'middle' | 'left') => {
+  const pan = async (button: 'middle' | 'left', verticalOnly = false) => {
     const from = await canvasInteractionPoint(page, `bed-rect-${beds[0].id}`);
     const before = await camera();
     await page.mouse.move(from.x, from.y);
@@ -1086,7 +1086,8 @@ test('selects beds or whole parcels with a selection box in Edit graphic', async
     await page.mouse.up({ button });
     await expect.poll(async () => {
       const current = await camera();
-      return Math.max(Math.abs(current.x - before.x + 30), Math.abs(current.y - before.y + 20));
+      const vertical = Math.abs(current.y - before.y + 20);
+      return verticalOnly ? vertical : Math.max(Math.abs(current.x - before.x + 30), vertical);
     }).toBeLessThan(0.1);
     expect((await camera()).scale).toBe(before.scale);
   };
@@ -1131,7 +1132,8 @@ test('selects beds or whole parcels with a selection box in Edit graphic', async
   await activateCanvasTool(page, 'Alles einpassen');
   await activateCanvasTool(page, 'Hineinzoomen');
   await activateCanvasTool(page, 'Hineinzoomen');
-  await pan('middle');
+  // The rotated footprint can be narrower than the stage, locking the horizontal axis.
+  await pan('middle', true);
   expect(writes).toEqual([]);
 });
 
