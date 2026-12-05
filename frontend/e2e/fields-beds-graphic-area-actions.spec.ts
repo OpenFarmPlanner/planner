@@ -688,37 +688,55 @@ test('List removal preserves Graphic positions and rechecks a layout changed in 
   }
 });
 
-test('List removal pins auto-positioned parcels and the site boundary (#2205)', async ({ page, request }) => {
-  await page.setViewportSize({ width: 1250, height: 760 });
-  await loginWithDeterministicProject(page, request, 'list-parcel-removal-graphic-positions', { loginAsAdmin: true });
-  const site = await apiRequest<{ id: number }>(page, 'POST', '/locations/', {
-    name: LOCATION, length_m: 30, width_m: 40,
-  });
-  const parcel = (name: string, width_m: number) => apiRequest<{ id: number }>(page, 'POST', '/fields/', {
-    name, location: site.id, length_m: 8, width_m,
-  });
-  const removed = await parcel('Parzelle A', 6);
-  const remaining = [await parcel('Parzelle B', 7), await parcel('Parzelle C', 5)];
+for (const listEntry of ['after reloading List', 'without first opening Graphic']) {
+  test(`List removal pins parcels and the site boundary ${listEntry} (#2205)`, async ({ page, request }) => {
+    const viewport = { width: 1250, height: 760 };
+    await page.setViewportSize(viewport);
+    const listFirst = listEntry === 'without first opening Graphic';
+    await loginWithDeterministicProject(page, request, `list-parcel-removal-${listFirst ? 'list-first' : 'reload'}`, {
+      loginAsAdmin: true,
+    });
+    const site = await apiRequest<{ id: number }>(page, 'POST', '/locations/', {
+      name: LOCATION, length_m: 30, width_m: 40,
+    });
+    const parcel = (name: string, width_m: number) => apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+      name, location: site.id, length_m: 8, width_m,
+    });
+    const removed = await parcel('Parzelle A', 6);
+    const remaining = [await parcel('Parzelle B', 7), await parcel('Parzelle C', 5)];
 
-  await openGraphic(page, site.id);
-  const areaIds = [...remaining.map(area => `field-rect-${area.id}`), `location-boundary-${site.id}`];
-  const drawn = () => Promise.all(areaIds.map(id => screenRect(page, id, true)));
-  await expect(page.locator(`[data-graphical-object-target="field:${removed.id}"]`)).toHaveCount(1);
-  const before = await drawn();
-  await page.getByRole('button', { name: 'Liste', exact: true }).click();
-  const row = page.locator(`[role="row"][data-id="field-${removed.id}"]`);
-  await row.click({ button: 'right' });
-  await page.getByRole('menuitem', { name: 'Entfernen', exact: true }).click();
-  await expect(row).toHaveCount(0);
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
-  await expect(page.locator(`[data-graphical-object-target="field:${remaining[0].id}"]`)).toHaveCount(1);
-  await expect.poll(drawn).toEqual(before);
-  const layouts = await apiRequest<{ field_layouts: { field: number }[]; location_boundary: object }>(
-    page, 'GET', `/locations/${site.id}/layouts/`,
-  );
-  expect(layouts.field_layouts.map(row => row.field).sort()).toEqual(remaining.map(area => area.id).sort());
-  expect(layouts.location_boundary).toMatchObject({ x: expect.any(Number), y: expect.any(Number) });
-});
+    const list = listFirst ? await page.context().newPage() : page;
+    const row = list.locator(`[role="row"][data-id="field-${removed.id}"]`);
+    if (listFirst) {
+      await list.setViewportSize(viewport);
+      await list.goto('/app/fields-beds');
+      await expect(row).toBeVisible();
+    }
+    await openGraphic(page, site.id);
+    const areaIds = [...remaining.map(area => `field-rect-${area.id}`), `location-boundary-${site.id}`];
+    const drawn = (tab: Page) => Promise.all(areaIds.map(id => screenRect(tab, id, true)));
+    await expect(page.locator(`[data-graphical-object-target="field:${removed.id}"]`)).toHaveCount(1);
+    const before = await drawn(page);
+
+    if (!listFirst) {
+      await list.getByRole('button', { name: 'Liste', exact: true }).click();
+      await expect(row).toBeVisible();
+      await list.reload();
+    }
+    await row.click({ button: 'right' });
+    await list.getByRole('menuitem', { name: 'Entfernen', exact: true }).click();
+    await expect(row).toHaveCount(0);
+    if (listFirst) await openGraphic(list, site.id);
+    else await list.getByRole('button', { name: 'Grafik', exact: true }).click();
+    await expect(list.locator(`[data-graphical-object-target="field:${remaining[0].id}"]`)).toHaveCount(1);
+    await expect.poll(() => drawn(list)).toEqual(before);
+    const layouts = await apiRequest<{ field_layouts: { field: number }[]; location_boundary: object }>(
+      list, 'GET', `/locations/${site.id}/layouts/`,
+    );
+    expect(layouts.field_layouts.map(row => row.field).sort()).toEqual(remaining.map(area => area.id).sort());
+    expect(layouts.location_boundary).toMatchObject({ x: expect.any(Number), y: expect.any(Number) });
+  });
+}
 
 test('adds beds with Ctrl+click and selects beds and parcels with Ctrl+A in Edit areas', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });

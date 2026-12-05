@@ -1,21 +1,35 @@
 import { bedAPI, fieldAPI, layoutAPI, locationAPI } from '../api/api';
 import type { AreaRemovalGraphicLayout } from '../api/types';
 import { removalShownPositions } from './graphicalAreaDraft';
-import { getGraphicalBedLayout, getSchematicLocationLayout } from './graphicalAreaGeometry';
-import { WORKSPACE_MIN_HEIGHT, WORKSPACE_MIN_WIDTH } from './graphicalFieldsGeometry';
-import type { RectSize } from './graphicalLayoutUtils';
+import { getGraphicalBedLayout, getSchematicLocationLayout, readParcelPackingSize } from './graphicalAreaGeometry';
 
 interface ShownParcels {
   season: number | null;
   revision: string;
-  stage: RectSize;
   layout?: AreaRemovalGraphicLayout;
 }
 const lastShownParcels = new Map<number, ShownParcels>();
+const snapshotKey = (locationId: number) => `graphicRemovalParcels.${locationId}`;
+
+function readShownParcels(locationId: number): ShownParcels | undefined {
+  const inMemory = lastShownParcels.get(locationId);
+  if (inMemory) return inMemory;
+  try {
+    const scene = JSON.parse(sessionStorage.getItem(snapshotKey(locationId)) ?? 'null') as ShownParcels | null;
+    if (typeof scene?.revision !== 'string') return;
+    if (scene.layout && (scene.layout.scene_revision !== scene.revision || !Array.isArray(scene.layout.inferred_positions))) return;
+    return scene;
+  } catch {
+    return undefined;
+  }
+}
 
 /** Keep the exact automatic parcel positions shown before switching to List in this tab. */
 export function rememberGraphicParcels(locationId: number, scene: ShownParcels) {
   lastShownParcels.set(locationId, scene);
+  try {
+    sessionStorage.setItem(snapshotKey(locationId), JSON.stringify(scene));
+  } catch { /* The in-memory snapshot still works when storage is disabled. */ }
 }
 
 /** Load a checked removal's Graphic positions even when its canvas is unmounted. */
@@ -33,7 +47,7 @@ export async function loadListRemovalGraphicLayout(
 
   const first = (await layoutAPI.listByLocation(locationId, signal)).data;
   if (!first.move_revision) throw new Error('The Graphic layout has no checked revision.');
-  const shownParcels = lastShownParcels.get(locationId);
+  const shownParcels = readShownParcels(locationId);
   if (kind === 'field' && shownParcels?.revision === first.move_revision
     && shownParcels.season === (displayedSeason ?? null)) return shownParcels.layout;
   const [locations, fields, beds] = await Promise.all([
@@ -54,9 +68,9 @@ export async function loadListRemovalGraphicLayout(
     fields: Object.fromEntries(current.field_layouts.map(layout => [layout.field, layout])),
     beds: Object.fromEntries(current.bed_layouts.map(layout => [layout.bed, layout])),
   };
-  const stage = shownParcels?.stage ?? { width: WORKSPACE_MIN_WIDTH, height: WORKSPACE_MIN_HEIGHT };
+  const packing = readParcelPackingSize();
   const scene = getSchematicLocationLayout(location, localFields, saved.fields, current.location_boundary ?? null,
-    0, stage.width, stage.height);
+    0, packing.width, packing.height);
   const parcels = kind === 'bed' ? localFields.filter(area => area.id === fieldId)
     .map(area => ({ layout: getGraphicalBedLayout(area, siblings, saved.beds, scene.rotation) })) : [];
   const shown = removalShownPositions(kind, [targetId], scene, parcels, saved);
