@@ -3,6 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import SocialLoginButtons from '../components/auth/SocialLoginButtons';
+import SocialLoginLegalNotice from '../components/auth/SocialLoginLegalNotice';
 import type { SocialProvider } from '../auth/socialAuth';
 
 const getSocialProvidersMock = vi.fn();
@@ -30,6 +31,14 @@ function renderButtons(initialPath = '/login') {
   );
 }
 
+function renderNotice() {
+  return render(
+    <MemoryRouter>
+      <SocialLoginLegalNotice />
+    </MemoryRouter>,
+  );
+}
+
 describe('SocialLoginButtons', () => {
   beforeEach(() => {
     getSocialProvidersMock.mockReset();
@@ -44,25 +53,6 @@ describe('SocialLoginButtons', () => {
     expect(await screen.findByRole('button', { name: 'Mit Google anmelden' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Mit Microsoft anmelden' })).toBeInTheDocument();
     expect(screen.getByText('oder')).toBeInTheDocument();
-  });
-
-  it('names only the configured provider in the legal notice when just Google is enabled', async () => {
-    getSocialProvidersMock.mockResolvedValue([providers[0]]);
-
-    renderButtons();
-
-    expect(await screen.findByText(/Bei der ersten Anmeldung über Google wird/)).toBeInTheDocument();
-    expect(screen.queryByText(/Microsoft/)).not.toBeInTheDocument();
-  });
-
-  it('names both providers in the legal notice once Google and Microsoft are enabled', async () => {
-    getSocialProvidersMock.mockResolvedValue(providers);
-
-    renderButtons();
-
-    expect(
-      await screen.findByText(/Bei der ersten Anmeldung über Google oder Microsoft wird/),
-    ).toBeInTheDocument();
   });
 
   it('renders nothing when the deployment has no provider configured', async () => {
@@ -134,6 +124,31 @@ describe('SocialLoginButtons', () => {
 
     expect(
       await screen.findByText(/Die Anmeldung über den externen Anbieter ist fehlgeschlagen/),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('SocialLoginLegalNotice', () => {
+  beforeEach(() => {
+    getSocialProvidersMock.mockReset();
+  });
+
+  it('names only the configured provider in the legal notice when just Google is enabled', async () => {
+    getSocialProvidersMock.mockResolvedValue([providers[0]]);
+
+    renderNotice();
+
+    expect(await screen.findByText(/Bei der ersten Anmeldung mit Google wird/)).toBeInTheDocument();
+    expect(screen.queryByText(/Microsoft/)).not.toBeInTheDocument();
+  });
+
+  it('names both providers in the legal notice once Google and Microsoft are enabled', async () => {
+    getSocialProvidersMock.mockResolvedValue(providers);
+
+    renderNotice();
+
+    expect(
+      await screen.findByText(/Bei der ersten Anmeldung mit Google oder Microsoft wird/),
     ).toBeInTheDocument();
   });
 });

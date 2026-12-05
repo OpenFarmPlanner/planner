@@ -71,7 +71,7 @@ describe('LoginPage layout', () => {
     expect(sorted).toEqual(elementsInDomOrder);
   });
 
-  it('shows only the compact legal notice once, not the longer inline version too', async () => {
+  it('shows the sign-in legal notice once', async () => {
     render(
       <MemoryRouter>
         <LoginPage />
@@ -80,8 +80,7 @@ describe('LoginPage layout', () => {
 
     await screen.findByRole('button', { name: 'Mit Google anmelden' });
 
-    expect(screen.getByText(/Bei der ersten Anmeldung mit Google wird ein Konto erstellt\./)).toBeInTheDocument();
-    expect(screen.queryByText(/wird ein Konto erstellt und Sie stimmen den/)).not.toBeInTheDocument();
+    expect(screen.getAllByText(/Bei der ersten Anmeldung mit Google wird ein Konto erstellt\./)).toHaveLength(1);
   });
 
   it('keeps the terms and privacy links clickable inside the compact notice', async () => {
