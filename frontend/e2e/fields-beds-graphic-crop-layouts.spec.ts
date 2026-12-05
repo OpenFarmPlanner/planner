@@ -1668,6 +1668,19 @@ test('draws dense individual plants of a plan as one count at low zoom and zooms
     if (mode !== 'Aufgaben') {
       for (const stem of sparse.individual_positions) expect(await groups(`individual-stem-${stem.id}`)).toHaveLength(1);
     }
+    if (mode !== 'Pflanzdetails') {
+      const [selectedStem, neighbour] = plan.individual_positions;
+      const selected = page.locator(`[data-graphical-object-target="plant:${selectedStem.id}"]`);
+      await selected.press('Enter');
+      await expect(selected).toHaveAttribute('aria-pressed', 'true');
+      await expect.poll(() => graphicSelectionMarker(page, `graphical-stem-selection-${selectedStem.id}`))
+        .toMatchObject({ width: 3, scalesStroke: false, listening: false, dash: [] });
+      expect(await graphicSelectionMarker(page, `graphical-stem-selection-${neighbour.id}`)).toBeNull();
+      expect((await groups(`individual-aggregate-${plan.id}`)).map(item => item.count)).toEqual([40]);
+      expect(await visibleDenseStems()).toHaveLength(0);
+      await page.keyboard.press('Escape');
+      await expect(selected).toHaveAttribute('aria-pressed', 'false');
+    }
   }
   await whileTasksRefresh(page, async () => {
     expect((await groups(`individual-aggregate-${plan.id}`)).map(item => item.count)).toEqual([40]);

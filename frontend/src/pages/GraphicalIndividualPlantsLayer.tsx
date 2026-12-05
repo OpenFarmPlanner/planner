@@ -100,7 +100,7 @@ export function GraphicalIndividualPlantsLayer({
   // Browsing keeps dense patterns condensed even when the map is magnified.
   const aggregates = aggregateDenseStems(stems, stem => stemToCanvas(stem, field, surface, rotation),
     detail ? zoom : Math.min(zoom, 1), planId => planId === draftPlanId || canopyPlans.has(planId),
-    { viewport: visibleRect,
+    { preserveSelection: detail, viewport: visibleRect,
       ...(mode === 'tasks' && { minimum: AGGREGATE_MIN_TASK_STEMS, maximumSpacing: Infinity }) });
   const shownTaskBadges = new Set<number>();
   const markerMargin = 32 / zoom;
