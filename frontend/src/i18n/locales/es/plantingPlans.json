@@ -1,6 +1,7 @@
 {
   "title": "Plan de cultivos",
   "columns": {
+    "plantingPattern": "Patrón de plantación",
     "crop": "Cultivo (variedad)",
     "location": "Ubicación",
     "field": "Parcela",
@@ -705,6 +706,10 @@
     "saveFailed": "No se pudieron guardar las filas.",
     "unsaved": "Tu cambio en las filas aún no se ha guardado.",
     "countFromRows": "Calculado a partir de las filas. Cámbialas en los detalles del plan de cultivo."
+  },
+  "plantingPattern": {
+    "allocation": "Superficie asignada",
+    "rectangle": "Rectángulo"
   },
   "placement": {
     "rows": "Hileras",

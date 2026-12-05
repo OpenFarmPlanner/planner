@@ -1,6 +1,7 @@
 {
   "title": "Plano de cultivo",
   "columns": {
+    "plantingPattern": "Padrão de plantação",
     "crop": "Cultura (variedade)",
     "location": "Exploração",
     "field": "Parcela",
@@ -705,6 +706,10 @@
     "saveFailed": "Não foi possível guardar as linhas.",
     "unsaved": "A alteração das linhas ainda não foi guardada.",
     "countFromRows": "Calculado a partir das linhas. Altere-as nos detalhes do plano de cultivo."
+  },
+  "plantingPattern": {
+    "allocation": "Área atribuída",
+    "rectangle": "Retângulo"
   },
   "placement": {
     "rows": "Linhas",

@@ -9,7 +9,7 @@ const PREVIEW = 'Pflanzen automatisch platzieren';
 const PLANS = '/app/planting-plans';
 const AREAS = '/app/fields-beds';
 
-async function seedMixedBed(page: Page) {
+async function seedMixedBed(page: Page, notes?: string) {
   const { results: fields } = await apiRequest<{ results: Field[] }>(page, 'GET', '/fields/');
   const field = fields.find(item => item.name === 'Frühbeete Nord')!;
   const { results: seasons } = await apiRequest<{ results: Season[] }>(page, 'GET', '/seasons/');
@@ -25,7 +25,7 @@ async function seedMixedBed(page: Page) {
     name: 'Karotte für das Mischbeet', life_cycle: 'annual', cultivation_types: ['direct_sowing'],
   });
   const area = await apiRequest<PlantingPlan>(page, 'POST', '/planting-plans/', {
-    season: season.id, crop: carrots.id, bed: bed.id, planting_date: '2026-05-15', cultivation_type: 'direct_sowing', area_usage_sqm: 2,
+    season: season.id, crop: carrots.id, bed: bed.id, planting_date: '2026-05-15', cultivation_type: 'direct_sowing', area_usage_sqm: 2, notes,
   });
   return { field, bed, beans, area, season };
 }
@@ -76,6 +76,7 @@ test('records an exact location count from the table before any position is chos
   await expect(page.locator(`[role="row"][data-id="${saved.id}"] [data-field="plants_count"]`)).toHaveText('3');
   const growingArea = page.locator(`[role="row"][data-id="${saved.id}"] [data-field="bed"]`);
   await expect(growingArea).toContainText('Hofgarten');
+  await expect(growingArea.getByRole('img', { name: 'Einzelpflanzen am Standort' })).toHaveCount(0);
   await expect(growingArea).not.toHaveClass(/ofp-cell-error/);
   await page.goto(`/app/planting-plans/${saved.id}`);
   await expect(page.getByText('3 noch nicht positioniert', { exact: true })).toBeVisible();
@@ -154,7 +155,9 @@ test('previews a bed plan, cancels without writing, and saves exact stems beside
   await page.reload();
   const row = page.getByRole('grid').locator(`[data-id="${saved.id}"]`);
   await expect(row.locator('[data-field="plants_count"]')).toHaveText('3');
-  await expect(row.getByRole('img', { name: 'Einzelpflanzen im Beet' })).toBeVisible();
+  const areaPath = row.locator('[data-field="bed"]');
+  await expect(areaPath).toContainText(bed.name);
+  await expect(areaPath.getByRole('img', { name: 'Einzelpflanzen im Beet' })).toHaveCount(0);
   await row.locator('[data-field="crop"]').click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Einzelpflanzen bearbeiten' }).click();
   const panel = individualPlantsPanel(page);
@@ -255,4 +258,114 @@ test('mobile creation previews a parcel maximum and opens the saved planting pla
   await card.getByRole('button', { name: /^Aktionen/ }).click();
   await page.getByRole('menuitem', { name: 'Einzelpflanzen bearbeiten' }).click();
   await expect(individualPlantsPanel(page).getByTestId('individual-plants-plan')).toContainText(field.name);
+});
+
+test('shows canonical planting patterns when enabled and filters without writing plans', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 1100 });
+  await loginWithDeterministicProject(page, request, 'plans-optional-pattern', {
+    demoProject: true, demoYear: 2026, loginAsAdmin: true,
+  });
+  const notes = 'Pflanzmuster-Testpläne';
+  const { field, bed, beans, season, area } = await seedMixedBed(page, notes);
+  const common = { season: season.id, crop: beans.id, cultivation_type: 'direct_sowing', notes };
+  const createPlan = (input: Partial<PlantingPlan>) =>
+    apiRequest<PlantingPlan>(page, 'POST', '/planting-plans/', { ...common, ...input }, season.id);
+  const rectangle = await createPlan({
+    bed: bed.id, planting_date: '2026-03-15',
+    layout: { kind: 'area', x_m: 0, y_m: 0, width_m: 1.5, length_m: 2 },
+  });
+  const rows = await createPlan({
+    bed: bed.id, planting_date: '2026-09-15',
+    layout: { kind: 'rows', x_m: 0, y_m: 0, width_m: 1.5, length_m: 2 },
+  });
+  const parcel = await createPlan({
+    bed: null, parcel: field.id, placement_mode: 'individual_parcel', planting_date: '2026-05-15', individual_count: 2,
+  });
+  const location = await createPlan({
+    bed: null, site: field.location, placement_mode: 'individual_site', planting_date: '2026-05-15', individual_count: 3,
+  });
+  expect(parcel.pending_plants_count).toBe(2);
+  expect(location.pending_plants_count).toBe(3);
+
+  const writes: string[] = [];
+  page.on('request', request => {
+    if (/\/api\/planting-plans\//.test(request.url()) && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method())) {
+      writes.push(request.method());
+    }
+  });
+  await page.goto(PLANS);
+  const header = page.getByRole('columnheader', { name: 'Pflanzmuster' });
+  const planRow = (plan: PlantingPlan) => page.getByRole('grid').locator(`[role="row"][data-id="${plan.id}"]`);
+  const patternCell = (plan: PlantingPlan) => planRow(plan).locator('[data-field="planting_pattern"]');
+  const narrowToTestPlans = () => page.getByRole('searchbox', { name: 'Anbaupläne durchsuchen' }).fill(notes);
+  const card = page.locator(`[data-mobile-card-id="${location.id}"]`);
+  const cardPattern = card.getByText('Pflanzmuster Einzelpflanzen', { exact: true });
+  await expect(planRow(area)).toBeVisible();
+  await expect(header).toHaveCount(0);
+  await page.setViewportSize({ width: 375, height: 850 });
+  await expect(card).toContainText('Hofgarten');
+  await expect(cardPattern).toHaveCount(0);
+  await page.setViewportSize({ width: 1440, height: 1100 });
+  await page.evaluate(() => localStorage.setItem('tableColumns.plantingPlans', JSON.stringify({ notes: false })));
+  await page.reload();
+  await expect(planRow(area)).toBeVisible();
+  await expect(header).toHaveCount(0);
+  await narrowToTestPlans();
+  await page.getByRole('button', { name: 'Spalten', exact: true }).click();
+  const toggle = page.getByRole('checkbox', { name: 'Pflanzmuster', exact: true });
+  await expect(toggle).not.toBeChecked();
+  await toggle.check();
+  await page.keyboard.press('Escape');
+
+  await expect(header).toBeVisible();
+  await expect(patternCell(area)).toHaveText('Flächenanbau');
+  await expect(patternCell(rectangle)).toHaveText('Rechteck');
+  await expect(patternCell(rows)).toHaveText('Reihen');
+  await expect(patternCell(parcel)).toHaveText('Einzelpflanzen');
+  await expect(patternCell(location)).toHaveText('Einzelpflanzen');
+  const parcelPath = planRow(parcel).locator('[data-field="bed"]');
+  await expect(parcelPath).toContainText(field.name);
+  await expect(parcelPath.getByRole('img', { name: 'Einzelpflanzen auf der Parzelle' })).toHaveCount(0);
+  await expect(planRow(location).locator('[data-field="plants_count"]')).toHaveText('3');
+
+  await header.click();
+  await expect(header).toHaveAttribute('aria-sort', 'ascending');
+  const selectedPatterns = [area, rectangle, rows, parcel, location]
+    .map(plan => `[role="row"][data-id="${plan.id}"] [data-field="planting_pattern"]`).join(', ');
+  await expect(page.getByRole('grid').locator(selectedPatterns)).toHaveText([
+    'Einzelpflanzen', 'Einzelpflanzen', 'Flächenanbau', 'Rechteck', 'Reihen',
+  ]);
+
+  await page.getByRole('button', { name: 'Filter', exact: true }).click();
+  const filter = page.getByRole('dialog', { name: 'Filter', exact: true });
+  await filter.getByRole('group', { name: 'Pflanzmuster' }).getByRole('button', { name: 'Reihen', exact: true }).click();
+  await page.keyboard.press('Escape');
+  await expect(patternCell(rows)).toHaveText('Reihen');
+  await expect(planRow(rectangle)).toHaveCount(0);
+  await expect(planRow(parcel)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Filter Pflanzmuster entfernen' }).click();
+  await expect(patternCell(rectangle)).toHaveText('Rechteck');
+  await page.reload();
+  await expect(header).toBeVisible();
+  await narrowToTestPlans();
+  await expect(patternCell(location)).toHaveText('Einzelpflanzen');
+
+  await page.setViewportSize({ width: 375, height: 850 });
+  await expect(card).toContainText('Hofgarten');
+  await expect(cardPattern).toBeVisible();
+  await expect(card.getByRole('img', { name: 'Einzelpflanzen am Standort' })).toHaveCount(0);
+
+  await card.getByRole('button', { name: /^Stangenbohne für Einzelpflanzung/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/planting-plans/${location.id}(?:[?#]|$)`));
+  const pendingPlants = page.getByText('3 noch nicht positioniert', { exact: true });
+  await expect(pendingPlants).toBeVisible();
+  // Simulate reloading an entry left in browser history by an older app version.
+  await page.evaluate(() => {
+    const state = window.history.state;
+    delete state.usr.view.filters.plantingPatterns;
+    window.history.replaceState(state, '');
+  });
+  await page.reload();
+  await expect(pendingPlants).toBeVisible();
+  expect(writes).toEqual([]);
 });

@@ -17,6 +17,7 @@ import type { PlantingPlanSearchControls } from '../../../pages/usePlantingPlanS
 import { TypeaheadSelect } from '../../inputs/TypeaheadSelect';
 import { MONTH_KEYS } from './months';
 import { FilterChipGroup } from '../../filters/FilterChipGroup';
+import { PLANTING_PATTERN_LABELS, type PlantingPattern } from '../../../planting-plans/plantingPattern';
 
 interface PlantingPlanFilterFieldsProps {
   search: PlantingPlanSearchControls;
@@ -89,7 +90,7 @@ function MonthRangeField({ label, range, onChange }: MonthRangeFieldProps) {
  * filter popover and the mobile bottom sheet. Filters apply immediately.
  */
 export function PlantingPlanFilterFields({ search, showSort = false }: PlantingPlanFilterFieldsProps) {
-  const { t } = useTranslation(['plantingPlans', 'common']);
+  const { t } = useTranslation(['plantingPlans', 'common', 'fields']);
   const sortLabelId = useId();
   const { filters, options, setFilters, setLocationIds } = search;
 
@@ -137,6 +138,15 @@ export function PlantingPlanFilterFields({ search, showSort = false }: PlantingP
         options={options.crops}
         selected={filters.cropKeys}
         onChange={(cropKeys) => setFilters({ ...filters, cropKeys })}
+      />
+      <FilterChipGroup<PlantingPattern>
+        label={t('plantingPlans:columns.plantingPattern')}
+        options={(Object.keys(PLANTING_PATTERN_LABELS) as PlantingPattern[]).map((value) => ({
+          value,
+          label: t(PLANTING_PATTERN_LABELS[value]),
+        }))}
+        selected={filters.plantingPatterns}
+        onChange={(plantingPatterns) => setFilters({ ...filters, plantingPatterns })}
       />
       <FilterChipGroup
         label={t('plantingPlans:search.fields.rotation')}
