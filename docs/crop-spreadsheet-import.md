@@ -364,8 +364,11 @@ plus one entry per neighbour the import would add
 one per note language whose text it would change (`action: 'update'`,
 `language`, `current`, `new`), the import's note language first. A JSON note
 map can change a language other than the UI language; the dialog then names
-that language with its localized name. Reciprocal existing general crops
-share the first planned relation and its kind. A conflicting
+that language with its localized name. Reciprocal existing crops, including
+varieties whose Kultur stays the same, share the first planned relation and
+its kind. If a row both changes its crop species and specifies neighbours,
+the preview flags those additional fields for confirmation without comparing
+them against the old Kultur. A conflicting
 kind in a later row produces a warning; the preview does not count the same
 pair twice. An empty diff with no additional writable fields means the row has
 no detected changes. The frontend partitions the preview in `cropImportPreview.ts` and

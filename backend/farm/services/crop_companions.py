@@ -617,13 +617,17 @@ def preview_import_companions(
     kultur_id = index.kultur_id(existing)
     planned: dict[tuple[Any, ...], tuple[str, dict[str, str]]] = {}
     conflicts: list[str] = []
+    planned_conflicts: list[str] = []
     changes: list[dict[str, Any]] = []
     for kind, item in items:
         changes.extend(_import_item_changes(
             index, kultur_id, kind, item, resolver, language, planned, conflicts, planned_pairs,
+            planned_conflicts,
         ))
     if conflicts:
         preview['conflicts'] = conflicts
+    if planned_conflicts:
+        preview['planned_conflicts'] = planned_conflicts
     return preview, changes
 
 
@@ -656,6 +660,7 @@ def _import_item_changes(
     planned: dict[tuple[Any, ...], tuple[str, dict[str, str]]],
     conflicts: list[str],
     planned_pairs: MutableMapping[str, tuple[str, dict[str, str]]] | None,
+    planned_conflicts: list[str],
 ) -> list[dict[str, Any]]:
     resolved = _preview_target(index, kultur_id, item['name'], resolver)
     if resolved is None:
@@ -674,6 +679,7 @@ def _import_item_changes(
         plan = planned_pairs
     key = pair_key or key
     state = plan.get(key)
+    existing = None
     if kultur_id is not None and identity is not None:
         existing = index.relation(kultur_id, identity)
         if existing is not None and (state is None or state[0] != existing.kind):
@@ -688,6 +694,8 @@ def _import_item_changes(
     if stored_kind != kind:
         if pair_key is not None:
             plan[key] = state
+            if existing is None:
+                planned_conflicts.append(item['name'])
         conflicts.append(item['name'])
         return []
     notes = _imported_notes(current, item, language, replace_notes=False)

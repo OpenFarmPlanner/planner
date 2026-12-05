@@ -603,14 +603,11 @@ def preview_crop_import(
                 )
                 if matching_crop else []
             )
-            use_pair_plan = (
-                matching_crop and not matching_crop.variety_normalized
-                and not any(entry['field'] == 'crop_species' for entry in diff)
-            )
+            changes_species = any(entry['field'] == 'crop_species' for entry in diff)
             companions, companion_changes = preview_import_companions(
-                resolver, crop_data, matching_crop,
+                resolver, crop_data, None if changes_species else matching_crop,
                 index=companion_index, language=companion_note_language,
-                planned_pairs=companion_plan if use_pair_plan else None,
+                planned_pairs=companion_plan,
             )
             if matching_crop:
                 result = {
@@ -618,7 +615,10 @@ def preview_crop_import(
                     'status': 'update_candidate',
                     'matched_crop_id': matching_crop.id,
                     'diff': [*diff, *companion_changes],
-                    'has_uncompared_fields': _has_uncompared_fields(crop_data),
+                    'has_uncompared_fields': (
+                        _has_uncompared_fields(crop_data)
+                        or (changes_species and companions is not None)
+                    ),
                     'import_data': crop_data,
                 }
             else:
@@ -721,18 +721,26 @@ class _UnchangedRowCheck:
             return fields_unchanged, {}
         # A relink can change which general crops own the pair. Replacing notes
         # can clear notes that the additive preview keeps.
-        if self._replace_notes or ('crop_species' in crop_data and not fields_unchanged):
+        changes_species = 'crop_species' in crop_data and not _values_equal(
+            crop_data['crop_species'], crop.crop_species_id,
+        )
+        if self._replace_notes or changes_species:
             return False, {}
         staged = {}
-        pair_plan = ChainMap(staged, self._planned_pairs) if not crop.variety_normalized else None
+        pair_plan = ChainMap(staged, self._planned_pairs)
         try:
-            _preview, changes = preview_import_companions(
+            preview, changes = preview_import_companions(
                 self._resolver, companions, crop, index=self._index, language=self._language,
                 planned_pairs=pair_plan,
             )
         except ValidationError:
             return False, {}  # The companion step reports the invalid cell.
-        return fields_unchanged and not changes, staged
+        # Core writes run general crops first, while companion operations
+        # follow the file. A conflicting variety may win in that later phase.
+        planned_conflict = bool(
+            crop.variety_normalized and preview and preview.get('planned_conflicts')
+        )
+        return fields_unchanged and not changes and not planned_conflict, staged
 
     def record(self, staged: dict) -> None:
         self._planned_pairs.update(staged)

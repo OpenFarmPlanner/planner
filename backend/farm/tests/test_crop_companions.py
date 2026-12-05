@@ -498,6 +498,45 @@ class CompanionImportTests(CropCompanionTestCase):
             'current': 'Erste Notiz', 'new': 'Zweite Notiz',
         }])
 
+    def test_preview_flags_neighbours_for_review_when_variety_changes_species(self) -> None:
+        old_species = CropSpecies.objects.create(name='Old tomato species')
+        new_species = CropSpecies.objects.create(name='New tomato species')
+        self.tomato.crop_species = old_species
+        self.tomato.save()
+        Crop.objects.create(name='New tomato', crop_species=new_species, project=self.project)
+        Crop.objects.create(
+            name='Tomate', variety='Salat', crop_species=old_species, project=self.project,
+        )
+        self.relate(self.tomato, self.potato, kind=CropCompanion.KIND_GOOD)
+        response = self.client.post(PREVIEW_URL, [{
+            'name': 'Tomate', 'variety': 'Salat', 'crop_species': new_species.pk,
+            'bad_companions': [{'name': 'Kartoffel'}],
+        }], format='json')
+        result = response.data['results'][0]
+        self.assertEqual([entry['field'] for entry in result['diff']], ['crop_species'])
+        self.assertTrue(result['has_uncompared_fields'])
+        self.assertNotIn('conflicts', result['companions'])
+
+    def test_stable_variety_shares_its_kultur_pair_with_a_reciprocal_row(self) -> None:
+        Crop.objects.create(name='Tomate', variety='Salat', project=self.project)
+        rows = [
+            {'name': 'Tomate', 'variety': 'Salat', 'good_companions': [{'name': 'Kartoffel'}]},
+            {'name': 'Kartoffel', 'good_companions': [{'name': 'Tomate'}]},
+        ]
+        first, reciprocal = self.preview_diff(rows)
+        self.assertEqual([entry['action'] for entry in first], ['add'])
+        self.assertEqual(reciprocal, [])
+        results = self.apply_crop_phase(rows)
+        self.assertCountEqual([row['status'] for row in results], ['updated', 'skipped'])
+
+    def test_planned_kind_conflict_keeps_a_variety_eligible_for_companion_apply(self) -> None:
+        Crop.objects.create(name='Tomate', variety='Salat', project=self.project)
+        results = self.apply_crop_phase([
+            {'name': 'Tomate', 'variety': 'Salat', 'bad_companions': [{'name': 'Kartoffel'}]},
+            {'name': 'Kartoffel', 'good_companions': [{'name': 'Tomate'}]},
+        ])
+        self.assertCountEqual([row['status'] for row in results], ['updated', 'updated'])
+
     def test_preview_reuses_the_plan_for_a_pair_in_a_later_request(self) -> None:
         rows = [
             {'name': 'Tomate', 'good_companions': [{'name': 'Kartoffel'}]},
