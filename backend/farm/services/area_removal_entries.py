@@ -162,10 +162,24 @@ class RemovalEntries:
         shown = visible[task_offset : task_offset + page_size]
         seen_tasks.update(t.pk for t in visible)
         display = Counter((task.title, task.season_id, task.due_date) for task in visible)
+        possible_collisions = set()
+        if len(visible) > page_size:
+            schedule_counts = Counter(
+                (task.season_id, task.due_date, task.status) for task in visible
+            )
+            automatic_schedules = {
+                (task.season_id, task.due_date, task.status)
+                for task in visible if task.origin == 'automatic'
+            }
+            possible_collisions = {key for key in automatic_schedules if schedule_counts[key] > 1}
         tasks = []
         for task in shown:
             task.same_display_task_count = display[task.title, task.season_id, task.due_date]
-            tasks.append({**_task_dependency_summary(task), 'status': task.status})
+            schedule = (task.season_id, task.due_date, task.status)
+            summary = _task_dependency_summary(
+                task, possible_localized_collision=schedule in possible_collisions,
+            )
+            tasks.append({**summary, 'status': task.status})
         return {
             'tasks': tasks,
             'task_count': len(visible),

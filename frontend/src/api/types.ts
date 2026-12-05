@@ -1360,7 +1360,14 @@ export interface GeometryChangeRequest {
 
 export interface GeometryFinding {
   code: string;
-  tasks?: Array<GeometryDependency & { title: string; due_date?: string | null; show_task_id?: boolean; status?: TaskStatus }>;
+  tasks?: Array<GeometryDependency & {
+    title: string;
+    origin?: TaskOrigin;
+    source_key?: string;
+    due_date?: string | null;
+    show_task_id?: boolean;
+    status?: TaskStatus;
+  }>;
   task_count?: number;
   [detail: string]: unknown;
 }
