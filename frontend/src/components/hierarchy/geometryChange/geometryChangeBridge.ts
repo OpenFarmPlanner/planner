@@ -59,6 +59,7 @@ export interface AreaRemovalRequest {
   kind: GrowingAreaKind;
   targets: ReadonlyArray<{ id: number; name: string }>;
   season?: number | null;
+  graphicHistory?: boolean;
   onUndone?: () => void | Promise<void>;
   /** Refreshes the caller's data; a returned promise resolves once the new data is shown. */
   onReconcile?: () => void | Promise<void>;

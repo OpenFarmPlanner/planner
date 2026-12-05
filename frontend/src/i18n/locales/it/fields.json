@@ -407,6 +407,9 @@
       "unmeasured": "Le aiuole senza lunghezza e larghezza si possono duplicare solo una alla volta."
     },
     "committedUndo": {
+      "alreadyRedone": "Questa modifica è già stata ripristinata.",
+      "redoConflict": "Le modifiche successive impediscono di ripristinare questa azione. Verifica lo stato attuale nel grafico.",
+      "redoFailed": "Impossibile ripristinare la modifica. Verifica lo stato attuale nel grafico.",
       "recordsChanged": "I dati collegati sono cambiati. Controlla il piano prima di spostare di nuovo le piante.",
       "redone": "Modifica salvata ripristinata.",
       "undone": "Modifica salvata annullata.",

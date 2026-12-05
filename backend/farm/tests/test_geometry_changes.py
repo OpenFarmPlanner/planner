@@ -192,6 +192,10 @@ class GraphicMeasurementMatchTest(GeometryChangeTestCase):
         other = Bed.objects.create(
             project=self.project, field=self.field, name='Unplaced', length_m=3, width_m=1,
         )
+        retirement = Season.objects.create(
+            project=self.project, start_date=self.next_season.end_date + timedelta(days=1),
+            end_date=self.next_season.end_date.replace(year=self.next_season.end_date.year + 1),
+        )
         scene_url = f'/openfarmplanner/api/locations/{self.location.pk}/layouts/'
         moved = self.client.patch(scene_url, {
             'kind': 'field', 'parent': self.location.pk, 'ids': [self.field.pk], 'inferred': [],
@@ -229,6 +233,19 @@ class GraphicMeasurementMatchTest(GeometryChangeTestCase):
         self.assertEqual(self.bed_at(date.today()).width_m, 1)
         self.assertEqual(self.undo(moved).data['code'], 'graphic_area_move_changed')
 
+        proposal = self.client.post('/openfarmplanner/api/growing-area-removal/preview/', {
+            'kind': 'bed', 'ids': [self.bed.pk], 'season': retirement.pk, 'resolution': 'keep',
+        }, format='json')
+        self.assertTrue(proposal.data['can_confirm'], proposal.data)
+        removal = self.client.post('/openfarmplanner/api/growing-area-removal/confirm/', {
+            'token': proposal.data['token'], 'request_id': str(uuid4()), 'graphic_history': True,
+        }, format='json')
+        self.assertEqual(removal.status_code, 200, removal.data)
+        self.assertEqual(self.bed_at(retirement.start_date).status, 'retired')
+        restored = self.undo(removal)
+        self.assertEqual(restored.status_code, 200, restored.data)
+        self.assertEqual(state(), (54, 18, 1.8, True))
+
         inverse = []
         for receipt, expected in (
             (typed, (54, 18, 1.4, False)), (handle, (54, 9, 1, False)),
@@ -245,6 +262,11 @@ class GraphicMeasurementMatchTest(GeometryChangeTestCase):
             result = self.undo(receipt)
             self.assertEqual(result.status_code, 200, result.data)
             self.assertEqual(state(), expected)
+        reapplied = self.undo(restored)
+        self.assertEqual(reapplied.status_code, 200, reapplied.data)
+        self.assertEqual(self.bed_at(retirement.start_date).status, 'retired')
+        self.assertEqual(self.undo(reapplied).status_code, 200)
+        self.assertEqual(state(), (54, 18, 1.8, True))
         version = Version.objects.get(bed=self.bed, effective_from=self.next_season.start_date)
         correct_version(version, GeometryFacts.from_version(version))
         self.assertEqual(self.undo(result).data['code'], 'geometry_undo_changed')

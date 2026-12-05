@@ -355,9 +355,9 @@ async function openHistoryWorkspace(page: Page, request: Parameters<typeof login
   };
 }
 
-test('undoes removals with Ctrl+Z from the Graphic workspace, in order and independently of the selection (#2129)', async ({ page, request }) => {
+test('undoes and redoes checked removals in order and independently of the Graphic selection', async ({ page, request }) => {
   const {
-    field, beds: [north, south], workspace, reverts, pick, expectNothingSelected, clickEmptyCanvas, undoButton,
+    field, beds: [north, south], workspace, reverts, pick, expectNothingSelected, clickEmptyCanvas, undoButton, redoButton,
   } = await openHistoryWorkspace(page, request, 'graphic-area-undo-without-selection', ['Beet Nord', 'Beet Süd']);
   const target = (id: number, kind = 'bed') => page.locator(`[data-graphical-object-target="${kind}:${id}"]`);
   // A mouse pick hands the keyboard focus to the workspace region itself.
@@ -383,12 +383,15 @@ test('undoes removals with Ctrl+Z from the Graphic workspace, in order and indep
   // The snackbar offered the same checked revert and is withdrawn, so nothing is undone twice.
   await expect(snackbarUndo).toHaveCount(0);
   await expect(undoButton).toBeDisabled();
+  await expect(redoButton).toBeEnabled();
   await expect(restoredSelection).toBeVisible();
 
   // Escape, selecting and deselecting, and a different selected object keep the history as it is.
   await page.keyboard.press('Escape');
   await expectNothingSelected();
   await remove(`bed-rect-${north.id}`, 'Beet Nord');
+  // A new checked removal after Undo replaces the redo branch.
+  await expect(redoButton).toBeDisabled();
   await pick(`bed-rect-${south.id}`);
   await page.keyboard.press('Escape');
   await expectNothingSelected();
@@ -420,11 +423,70 @@ test('undoes removals with Ctrl+Z from the Graphic workspace, in order and indep
   await page.keyboard.press('ControlOrMeta+Z');
   await expect(target(north.id)).toHaveCount(1);
   expect(reverts).toHaveLength(5);
-  // Removals have no redo receipt, and the history is used up.
-  await page.keyboard.press('ControlOrMeta+Y');
-  await page.keyboard.press('ControlOrMeta+Z');
-  expect(reverts).toHaveLength(5);
   await expect(undoButton).toBeDisabled();
+  await expect(redoButton).toBeEnabled();
+  await page.keyboard.press('Escape');
+  await expectNothingSelected();
+  await page.keyboard.press('ControlOrMeta+Y');
+  await expect(target(north.id)).toHaveCount(0);
+  await expect(target(south.id)).toHaveCount(1);
+  await pick(`bed-rect-${south.id}`);
+  await page.keyboard.press('ControlOrMeta+Shift+Z');
+  await expect(target(south.id)).toHaveCount(0);
+  await expect(target(field.id, 'field')).toHaveCount(1);
+  await clickEmptyCanvas();
+  await redoButton.click();
+  await expect(target(field.id, 'field')).toHaveCount(0);
+  await expect(redoButton).toBeDisabled();
+  expect(reverts).toHaveLength(8);
+  await undoButton.click();
+  await expect(target(field.id, 'field')).toHaveCount(1);
+  await expect(target(south.id)).toHaveCount(0);
+  await redoButton.click();
+  await expect(target(field.id, 'field')).toHaveCount(0);
+  await page.reload();
+  await expect(target(field.id, 'field')).toHaveCount(0);
+});
+
+test('keeps checked history when removing the open site shows another site', async ({ page, request }) => {
+  const { location, workspace, undoButton, redoButton } = await openHistoryWorkspace(
+    page, request, 'graphic-site-removal-redo', [],
+  );
+  const site = page.locator(`[data-graphical-object-target="location:${location.id}"]`);
+  const removed = page.waitForResponse(response => response.url().endsWith('/growing-area-removal/confirm/')
+    && response.request().method() === 'POST');
+  await site.press('Delete');
+  const response = await removed;
+  expect(response.ok(), await response.text()).toBe(true);
+  await expect(workspace).toHaveCount(0);
+  await expect(undoButton).toBeEnabled();
+  await undoButton.click();
+  await expect(workspace).toBeVisible();
+  await expect(redoButton).toBeEnabled();
+  await redoButton.click();
+  await expect(workspace).toHaveCount(0);
+  await expect(undoButton).toBeEnabled();
+});
+
+test('reports stale removal Redo and leaves the newer bed intact', async ({ page, request }) => {
+  const { beds: [bed], undoButton, redoButton } = await openHistoryWorkspace(
+    page, request, 'graphic-stale-removal-redo', ['Beet Süd'],
+  );
+  const target = page.locator(`[data-graphical-object-target="bed:${bed.id}"]`);
+  await target.press('Delete');
+  await expect(target).toHaveCount(0);
+  await undoButton.click();
+  await expect(target).toHaveCount(1);
+  await expect(redoButton).toBeEnabled();
+
+  await apiRequest(page, 'PATCH', `/beds/${bed.id}/`, { name: 'Beet neu benannt' });
+  const refused = page.waitForResponse(item => item.url().endsWith('/revert/') && item.status() === 409);
+  await redoButton.click();
+  expect(await (await refused).json()).toMatchObject({ code: 'geometry_undo_changed' });
+  await expect(page.getByRole('alert')).toContainText('Wiederholen ist nach weiteren Änderungen gesperrt.');
+  await expect(redoButton).toBeDisabled();
+  await expect(target).toHaveCount(1);
+  expect(await apiRequest(page, 'GET', `/beds/${bed.id}/`)).toMatchObject({ name: 'Beet neu benannt' });
 });
 
 test('steps a saved move with shortcuts and buttons without a selection, but not from fields, menus or dialogs (#2129)', async ({ page, request }) => {
@@ -524,9 +586,9 @@ test('keeps the remaining areas where Graphic showed them through removal, Undo,
   const plan = (data: Record<string, unknown>) => post('/planting-plans/', {
     crop: crop.id, cultivation_type: 'direct_sowing', area_usage_sqm: '4', ...data,
   });
-  await plan({ bed: harvested.id, season: previous.id, planting_date: `${year - 1}-04-01` });
-  await plan({ bed: harvested.id, season: current.id, planting_date: `${year}-04-01`, actual_sowing_date: `${year}-04-01` });
-  await plan({ bed: harvested.id, season: later.id, planting_date: `${year + 1}-09-01` });
+  const earlyPlan = await plan({ bed: harvested.id, season: previous.id, planting_date: `${year - 1}-04-01` });
+  const recordedPlan = await plan({ bed: harvested.id, season: current.id, planting_date: `${year}-04-01`, actual_sowing_date: `${year}-04-01` });
+  const latePlan = await plan({ bed: harvested.id, season: later.id, planting_date: `${year + 1}-09-01` });
   const south = await post('/fields/', { name: 'Süd', location: location.id, length_m: 10, width_m: 6 });
   const southBeds = [];
   for (const name of ['Süd 1', 'Süd 2', 'Süd 3']) {
@@ -607,6 +669,25 @@ test('keeps the remaining areas where Graphic showed them through removal, Undo,
   const remaining = without(before, `bed-rect-${harvested.id}`);
   await expectShown(remaining);
   await expectShown(without(beforeOnScreen, `bed-rect-${harvested.id}`), false);
+  const plans = [[previous, earlyPlan], [current, recordedPlan], [later, latePlan]];
+  const planStates = () => Promise.all(plans.map(async ([season, saved]) => {
+    const { id, bed } = await apiRequest<{ id: number; bed: number | null }>(
+      page, 'GET', `/planting-plans/${saved.id}/`, undefined, season.id,
+    );
+    return { id, bed };
+  }));
+  const retained = await planStates();
+  expect(retained).toEqual([
+    { id: earlyPlan.id, bed: harvested.id }, { id: recordedPlan.id, bed: harvested.id }, { id: latePlan.id, bed: null },
+  ]);
+  const history = page.getByTestId('graphical-history-tools');
+  await history.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expectShown(before);
+  expect(await planStates()).toEqual(plans.map(([, saved]) => ({ id: saved.id, bed: harvested.id })));
+  await page.keyboard.press('Escape');
+  await history.getByRole('button', { name: 'Wiederholen', exact: true }).click();
+  await expectShown(remaining);
+  expect(await planStates()).toEqual(retained);
   await page.getByRole('button', { name: 'Liste', exact: true }).click();
   await page.getByRole('button', { name: 'Grafik', exact: true }).click();
   await expectShown(remaining);
@@ -842,6 +923,16 @@ test('moves a mixed area selection across parents and deletes it with one checke
   await expect(target('field', fields[0].id)).toHaveCount(1);
   await expect(target('bed', beds[0].id)).toHaveCount(1);
   await expect(target('bed', beds[1].id)).toHaveCount(1);
+  await history.getByRole('button', { name: 'Rückgängig' }).click();
+  await expect.poll(async () => {
+    const saved = await apiRequest<{ field_layouts: { field: number; x: number }[] }>(page, 'GET', layouts);
+    return saved.field_layouts.find(row => row.field === fields[0].id)?.x;
+  }).toBe(100);
+  await history.getByRole('button', { name: 'Wiederholen' }).click();
+  await expect.poll(async () => {
+    const saved = await apiRequest<{ field_layouts: { field: number; x: number }[] }>(page, 'GET', layouts);
+    return saved.field_layouts.find(row => row.field === fields[0].id)?.x;
+  }).toBe(movedLayouts.field_layouts.find((row: { field: number }) => row.field === fields[0].id)?.x);
   await history.getByRole('button', { name: 'Wiederholen' }).click();
   await expect(target('field', fields[0].id)).toHaveCount(0);
   await expect(target('bed', beds[1].id)).toHaveCount(0);

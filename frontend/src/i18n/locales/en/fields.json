@@ -390,6 +390,9 @@
       "unmeasured": "Beds without length and width can only be duplicated one at a time."
     },
     "committedUndo": {
+      "alreadyRedone": "This change has already been redone.",
+      "redoConflict": "Later edits prevent Redo. Check the current state in Graphic.",
+      "redoFailed": "The change could not be redone. Check the current state in Graphic.",
       "recordsChanged": "Linked records changed. Review the planting plan before making another move.",
       "redone": "Saved change redone.",
       "undone": "Saved change undone.",

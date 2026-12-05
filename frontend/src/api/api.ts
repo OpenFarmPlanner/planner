@@ -551,10 +551,8 @@ export const growingAreaRemovalAPI = {
   }, signal?: AbortSignal) =>
     http.post<AreaRemovalPreview>('/growing-area-removal/preview/', data, { signal }),
   /** A Graphic removal sends the checked layout again; its token only names it (#2128). */
-  confirm: (token: string, requestId: string, graphicLayout?: import('./types').AreaRemovalGraphicLayout) =>
-    http.post<AreaRemovalReceipt>('/growing-area-removal/confirm/', {
-      token, request_id: requestId, ...(graphicLayout && { graphic_layout: graphicLayout }),
-    }),
+  confirm: (confirmation: import('./types').AreaRemovalConfirmation) =>
+    http.post<AreaRemovalReceipt>('/growing-area-removal/confirm/', confirmation),
   confirmGroup: (removals: readonly import('./types').AreaRemovalConfirmation[]) =>
     http.post<{ batch_id: number; removals: AreaRemovalReceipt[] }>(
       '/growing-area-removal/confirm-group/', { removals },

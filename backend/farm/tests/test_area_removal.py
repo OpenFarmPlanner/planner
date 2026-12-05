@@ -23,11 +23,12 @@ from farm.models import (
     Location,
     PlantingPlan,
     Project,
+    ProjectMembership,
     Season,
     Task,
 )
 from farm.services.area_removal import TOKEN_SALT
-from farm.services.crop_inheritance import lock_crop_project
+from farm.services.crop_inheritance import GeneralCropIdentityConflict, lock_crop_project
 from farm.services.growing_area_geometry import geometry_creation_season, resolve_geometry
 from farm.tests.api_base import ProjectApiTestCase
 
@@ -185,6 +186,7 @@ class UnusedAreaRemovalTest(AreaRemovalTestCase):
 
         undo = self.undo()
         self.assertEqual(undo.status_code, 200, undo.data)
+        self.assertNotIn('batch_id', undo.data)
         self.assertEqual(Bed.objects.filter(pk__in=[self.bed.pk, self.other.pk]).count(), 2)
         layout = BedLayout.objects.get(bed_id=self.bed.pk)
         self.assertEqual((layout.x, layout.y), (12, 34))
@@ -748,6 +750,79 @@ class GraphicLayoutRemovalTest(AreaRemovalTestCase):
             })
         return {'removals': removals}
 
+    def test_graphic_bed_removal_repeats_checked_undo_and_redo_without_moving_survivors(self):
+        layout = self.shown(self.bed, self.other)
+        removed = self.confirm(
+            self.preview('bed', [self.other.pk], graphic_layout=layout),
+            graphic_layout=layout, graphic_history=True,
+        )
+        self.assertEqual(removed.status_code, 200, removed.data)
+        survivors = {self.bed.pk: (10.5, 12), self.third.pk: (90, 12)}
+        self.assertEqual(self.positions(), survivors)
+        for _ in range(2):
+            undone = self.client.post(f"{HISTORY_BATCH_URL}{removed.data['batch_id']}/revert/")
+            self.assertEqual(undone.status_code, 200, undone.data)
+            self.assertEqual(self.positions(), {**survivors, self.other.pk: (40.5, 12)})
+            inverse_url = f"{HISTORY_BATCH_URL}{undone.data['batch_id']}/revert/"
+            with patch(
+                'farm.services.area_removal.lock_crop_project',
+                side_effect=GeneralCropIdentityConflict,
+            ):
+                busy = self.client.post(inverse_url)
+                self.assertEqual((busy.status_code, busy.data['code']), (409, 'geometry_undo_busy'))
+            self.assertTrue(Bed.objects.filter(pk=self.other.pk).exists())
+            removed = self.client.post(inverse_url)
+            self.assertEqual(removed.status_code, 200, removed.data)
+            self.assertFalse(Bed.objects.filter(pk=self.other.pk).exists())
+            self.assertEqual(self.positions(), survivors)
+            duplicate = self.client.post(inverse_url)
+            self.assertEqual(
+                (duplicate.status_code, duplicate.data['code']), (409, 'geometry_undo_done'),
+            )
+
+    def test_redo_checks_current_admin_role_and_does_not_remove_new_records_or_other_targets(self):
+        removed = self.confirm(
+            self.preview('bed', [self.bed.pk, self.other.pk]), graphic_history=True,
+        )
+        self.assertEqual(removed.status_code, 200, removed.data)
+        undone = self.client.post(f"{HISTORY_BATCH_URL}{removed.data['batch_id']}/revert/")
+        self.assertEqual(undone.status_code, 200, undone.data)
+        inverse_url = f"{HISTORY_BATCH_URL}{undone.data['batch_id']}/revert/"
+        membership = ProjectMembership.objects.get(project=self.project, user=self.user)
+        membership.role = ProjectMembership.ROLE_MEMBER
+        membership.save(update_fields=['role'])
+        self.assertEqual(self.client.post(inverse_url).status_code, 403)
+        membership.role = ProjectMembership.ROLE_ADMIN
+        membership.save(update_fields=['role'])
+        planting = self.next_season.start_date + timedelta(days=30)
+        plan = self.plan(self.other, planting, planting + timedelta(days=60))
+        refused = self.client.post(inverse_url)
+        self.assertEqual(
+            (refused.status_code, refused.data['code']), (409, 'geometry_undo_changed'),
+        )
+        self.assertTrue(Bed.objects.filter(pk=self.bed.pk).exists())
+        self.assertTrue(PlantingPlan.objects.filter(pk=plan.pk, bed=self.other).exists())
+        self.assertIsNone(BatchOperation.objects.get(pk=undone.data['batch_id']).reverted_at)
+
+    def test_undo_restores_the_area_without_redo_if_the_original_scene_is_unavailable(self):
+        removed = self.confirm(self.preview('bed', [self.other.pk]), graphic_history=True)
+        self.assertEqual(removed.status_code, 200, removed.data)
+        batch = BatchOperation.objects.get(pk=removed.data['batch_id'])
+        batch.context['location_id'] = Location.objects.latest('pk').pk + 1
+        batch.context.pop('_after_logical')
+        batch.context.pop('_after_history_revision')
+        batch.save(update_fields=['context'])
+
+        undone = self.client.post(f'{HISTORY_BATCH_URL}{batch.pk}/revert/')
+        self.assertEqual(undone.status_code, 200, undone.data)
+        self.assertNotIn('batch_id', undone.data)
+        self.assertTrue(Bed.objects.filter(pk=self.other.pk).exists())
+        restoration = BatchOperation.objects.get(
+            project=self.project, operation_type=BatchOperation.TYPE_REVERTED,
+        )
+        refused = self.client.post(f'{HISTORY_BATCH_URL}{restoration.pk}/revert/')
+        self.assertEqual((refused.status_code, refused.data['code']), (422, 'batch_not_revertible'))
+
     def test_mixed_removal_undo_and_redo_preserve_other_positions(self):
         field = Field.objects.create(
             project=self.project, location=self.location, name='Empty parcel',
@@ -973,14 +1048,14 @@ class RemovalResolutionTest(AreaRemovalTestCase):
     def retained(self) -> Response:
         return self.preview('field', [self.field.pk], resolution='keep')
 
-    def test_retains_facts_unassigns_only_future_work_and_restores_exact_ids(self) -> None:
+    def test_retains_facts_unassigns_only_future_work_and_repeats_the_checked_removal(self) -> None:
         proposed = self.retained()
         self.assertTrue(proposed.data['can_confirm'], proposed.data)
         scope = proposed.data['targets'][0]['entries']
         self.assertEqual(
             (scope['plan_count'], scope['allocations'], scope['completed_tasks']), (2, 1, 1)
         )
-        self.assertEqual(self.confirm(proposed).status_code, 200)
+        self.assertEqual(self.confirm(proposed, graphic_history=True).status_code, 200)
         for row in (self.future, self.recorded, self.done, self.pending):
             row.refresh_from_db()
         self.assertEqual(self.recorded.bed_id, self.bed.pk)
@@ -1003,12 +1078,31 @@ class RemovalResolutionTest(AreaRemovalTestCase):
         detail = self.client.get(f'/openfarmplanner/api/planting-plans/{self.recorded.pk}/',
                                  HTTP_X_SEASON_ID=str(self.next_season.pk))
         self.assertTrue(detail.data['historical_area'])
-        self.assertEqual(self.undo().status_code, 200)
+        undone = self.undo()
+        self.assertEqual(undone.status_code, 200, undone.data)
         self.future.refresh_from_db()
         self.pending.refresh_from_db()
         self.assertEqual((self.future.bed_id, self.pending.field_id), (self.bed.pk, self.field.pk))
         self.assertEqual(
             HarvestAllocation.objects.get(pk=self.allocation.pk).planting_plan_id, self.recorded.pk
+        )
+        redone = self.client.post(f"{HISTORY_BATCH_URL}{undone.data['batch_id']}/revert/")
+        self.assertEqual(redone.status_code, 200, redone.data)
+        for row in (self.future, self.recorded, self.done, self.pending):
+            row.refresh_from_db()
+        self.assertEqual(
+            (self.recorded.bed_id, self.recorded.actual_sowing_date), (self.bed.pk, self.start),
+        )
+        self.assertEqual(
+            (self.done.field_id, self.done.planting_plan_id), (self.field.pk, self.recorded.pk),
+        )
+        self.assertEqual((self.future.bed_id, self.pending.field_id), (None, None))
+        self.assertFalse(
+            resolve_geometry(self.project, self.start, beds=[self.bed.pk]).get('bed', self.bed.pk)
+            .assignable
+        )
+        self.assertEqual(
+            HarvestAllocation.objects.get(pk=self.allocation.pk).planting_plan_id, self.recorded.pk,
         )
 
     def test_deletion_discloses_attribution_preserves_unallocated_harvest_and_undo_links(
@@ -1028,7 +1122,7 @@ class RemovalResolutionTest(AreaRemovalTestCase):
         self.assertEqual(
             (scope['losses'], scope['allocations'], scope['completed_tasks']), (1, 1, 1)
         )
-        receipt = self.confirm(proposed)
+        receipt = self.confirm(proposed, graphic_history=True)
         self.assertEqual(receipt.status_code, 200, receipt.data)
         self.assertFalse(PlantingPlan.objects.filter(pk=self.recorded.pk).exists())
         self.assertFalse(CropLoss.objects.filter(pk=loss.pk).exists())
@@ -1047,6 +1141,12 @@ class RemovalResolutionTest(AreaRemovalTestCase):
         self.assertEqual(self.done.planting_plan_id, self.recorded.pk)
         self.assertEqual((loss.planting_plan_id, self.allocation.harvest_id),
                          (self.recorded.pk, self.harvest.pk))
+        redone = self.client.post(f"{HISTORY_BATCH_URL}{undone.data['batch_id']}/revert/")
+        self.assertEqual(redone.status_code, 200, redone.data)
+        self.assertFalse(PlantingPlan.objects.filter(pk=self.recorded.pk).exists())
+        self.assertFalse(CropLoss.objects.filter(pk=loss.pk).exists())
+        self.assertFalse(HarvestAllocation.objects.filter(pk=self.allocation.pk).exists())
+        self.assertTrue(HarvestRecord.objects.filter(pk=self.harvest.pk).exists())
 
     def test_stale_preview_and_inverse_reject_entire_set(self) -> None:
         unused = Field.objects.create(project=self.project, location=self.location, name='Empty')

@@ -407,6 +407,9 @@
       "unmeasured": "Los bancales sin largo y ancho solo se pueden duplicar de uno en uno."
     },
     "committedUndo": {
+      "alreadyRedone": "Este cambio ya se ha rehecho.",
+      "redoConflict": "Los cambios posteriores impiden rehacerlo. Revisa el estado actual en el gráfico.",
+      "redoFailed": "No se ha podido rehacer el cambio. Revisa el estado actual en el gráfico.",
       "recordsChanged": "Los registros vinculados han cambiado. Revisa el plan antes de mover las plantas de nuevo.",
       "redone": "Se ha rehecho el cambio guardado.",
       "undone": "Cambio guardado deshecho.",

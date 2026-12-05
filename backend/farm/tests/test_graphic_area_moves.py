@@ -1,5 +1,7 @@
 """Checked Graphic translations and their inverse HTTP contract."""
 
+from uuid import uuid4
+
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 
@@ -85,6 +87,57 @@ class GraphicAreaMoveTest(ProjectApiTestCase):
         batches = BatchOperation.objects.filter(operation_type=BatchOperation.TYPE_AREA_MOVE)
         self.assertEqual(batches.count(), 6)
         self.assertTrue(all(batch.initiated_by_id == self.user.pk for batch in batches))
+
+    def test_move_and_removal_of_the_same_parcel_share_checked_undo_and_redo(self):
+        moved = self.move(30)
+        self.assertEqual(moved.status_code, 200, moved.data)
+        self.assertEqual(self.positions(), (30, 150, 280))
+        target = self.second.field_id
+        preview = self.client.post('/openfarmplanner/api/growing-area-removal/preview/', {
+            'kind': 'field', 'ids': [target],
+        }, format='json')
+        self.assertTrue(preview.data['can_confirm'], preview.data)
+        removed = self.client.post('/openfarmplanner/api/growing-area-removal/confirm/', {
+            'token': preview.data['token'], 'request_id': str(uuid4()), 'graphic_history': True,
+        }, format='json')
+        self.assertEqual(removed.status_code, 200, removed.data)
+        self.assertFalse(Field.objects.filter(pk=target).exists())
+        restored = self.revert(removed)
+        self.assertEqual(restored.status_code, 200, restored.data)
+        self.assertEqual(self.positions(), (30, 150, 280))
+        unmoved = self.revert(moved)
+        self.assertEqual(unmoved.status_code, 200, unmoved.data)
+        self.assertEqual(self.positions(), (0, 120, 280))
+        self.assertEqual(self.revert(unmoved).status_code, 200)
+        self.assertEqual(self.positions(), (30, 150, 280))
+        reapplied = self.revert(restored)
+        self.assertEqual(reapplied.status_code, 200, reapplied.data)
+        self.assertFalse(Field.objects.filter(pk=target).exists())
+        self.assertEqual(FieldLayout.objects.get(field=self.field).x, 30)
+        self.assertEqual(FieldLayout.objects.get(field_id=self.third.field_id).x, 280)
+
+    def test_removal_cannot_be_undone_before_a_later_move_into_its_place(self):
+        target = self.second.field_id
+        preview = self.client.post('/openfarmplanner/api/growing-area-removal/preview/', {
+            'kind': 'field', 'ids': [target],
+        }, format='json')
+        self.assertTrue(preview.data['can_confirm'], preview.data)
+        removed = self.client.post('/openfarmplanner/api/growing-area-removal/confirm/', {
+            'token': preview.data['token'], 'request_id': str(uuid4()), 'graphic_history': True,
+        }, format='json')
+        self.assertEqual(removed.status_code, 200, removed.data)
+        moved = self.move(120, ids=[self.first.field_id])
+        self.assertEqual(moved.status_code, 200, moved.data)
+
+        refused = self.revert(removed)
+        self.assertEqual(
+            (refused.status_code, refused.data['code']), (409, 'geometry_undo_changed'),
+        )
+        self.assertFalse(Field.objects.filter(pk=target).exists())
+        self.assertEqual(FieldLayout.objects.get(field=self.field).x, 120)
+        self.assertEqual(self.revert(moved).status_code, 200)
+        self.assertEqual(self.revert(removed).status_code, 200)
+        self.assertEqual(self.positions(), (0, 120, 280))
 
     def test_stale_scene_only_attributes_the_exact_confirmed_transition(self):
         previous = self.client.get(self.url).data['move_revision']

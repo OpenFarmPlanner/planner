@@ -96,6 +96,7 @@ export interface GraphicalFieldsProps {
   canCompleteTasks?: boolean;
   hierarchyData?: HierarchyDataState;
   selectedLocationId?: number | null;
+  onLocationRemovedWithHistory?: (locationId: number) => void;
   cameraState?: GraphicalCameraState;
   onCameraStateChange?: Dispatch<SetStateAction<GraphicalCameraState>>;
   /** The workspace save status for the toolbar indicator (#1993); null when there is nothing to report. */

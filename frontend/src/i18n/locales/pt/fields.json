@@ -407,6 +407,9 @@
       "unmeasured": "Canteiros sem comprimento e largura só podem ser duplicados um de cada vez."
     },
     "committedUndo": {
+      "alreadyRedone": "Esta alteração já foi refeita.",
+      "redoConflict": "Há alterações posteriores que impedem refazer esta ação. Verifique o estado atual no gráfico.",
+      "redoFailed": "Não foi possível refazer a alteração. Verifique o estado atual no gráfico.",
       "recordsChanged": "Os registos associados mudaram. Verifique o plano antes de voltar a mover as plantas.",
       "redone": "Alteração guardada refeita.",
       "undone": "Alteração guardada anulada.",

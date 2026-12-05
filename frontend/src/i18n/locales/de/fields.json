@@ -390,6 +390,9 @@
       "unmeasured": "Beete ohne Länge und Breite lassen sich nur einzeln duplizieren."
     },
     "committedUndo": {
+      "alreadyRedone": "Diese Änderung wurde bereits wiederholt.",
+      "redoConflict": "Wiederholen ist nach weiteren Änderungen gesperrt. Prüfe den aktuellen Stand in der Grafik.",
+      "redoFailed": "Die Änderung konnte nicht wiederholt werden. Prüfe den aktuellen Stand in der Grafik.",
       "recordsChanged": "Verknüpfte Einträge haben sich geändert. Prüfe vor dem nächsten Verschieben den Anbauplan.",
       "redone": "Gespeicherte Änderung wiederholt.",
       "undone": "Gespeicherte Änderung rückgängig gemacht.",

@@ -84,12 +84,13 @@ export function AreaRemovalDialog({ request, onDone, onChecked, groupNames, cont
     confirming.current = true;
     let receipt: AreaRemovalReceipt;
     try {
-      const requestId = crypto.randomUUID();
+      const confirmation = { token, request_id: crypto.randomUUID(), graphic_layout: graphicLayout,
+        graphic_history: request.graphicHistory };
       if (onChecked) {
-        await onChecked({ token, request_id: requestId, graphic_layout: graphicLayout }, season);
+        await onChecked(confirmation, season);
         return null;
       }
-      const { data } = await growingAreaRemovalAPI.confirm(token, requestId, graphicLayout);
+      const { data } = await growingAreaRemovalAPI.confirm(confirmation);
       receipt = data;
     } catch (error) {
       await reconcile();
@@ -99,7 +100,7 @@ export function AreaRemovalDialog({ request, onDone, onChecked, groupNames, cont
     }
     finish(receipt);
     return null;
-  }, [finish, onChecked, reconcile]);
+  }, [finish, onChecked, reconcile, request.graphicHistory]);
   const load = useCallback(async (
     season?: number | null, updateNotice = false, page?: AreaRemovalDependencyPage, automatic = false,
   ) => {

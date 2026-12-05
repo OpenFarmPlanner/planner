@@ -38,10 +38,10 @@ describe('useCommittedGraphicUndo', () => {
     expect(result.current.canUndo).toBe(false);
   });
 
-  it('keeps the inverse available when undo or redo is temporarily busy', async () => {
-    api.revertBatch.mockRejectedValueOnce(conflict('graphic_area_move_busy'))
+  it.each(['graphic_area_move_busy', 'geometry_undo_busy'])('keeps the inverse available for %s', async code => {
+    api.revertBatch.mockRejectedValueOnce(conflict(code))
       .mockResolvedValueOnce({ data: { batch_id: 12 } })
-      .mockRejectedValueOnce(conflict('graphic_area_move_busy'))
+      .mockRejectedValueOnce(conflict(code))
       .mockResolvedValueOnce({ data: { batch_id: 13 } });
     const { result } = renderHook(() => useCommittedGraphicUndo(true));
     act(() => { result.current.record(11); });
